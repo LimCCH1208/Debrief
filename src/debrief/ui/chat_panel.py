@@ -8,8 +8,8 @@ from typing import Callable
 
 from PySide6.QtCore import QPointF, QRectF, QObject, QSize, Qt, QThread, QTimer, Signal
 from PySide6.QtGui import (
-    QBrush, QColor, QFont, QKeyEvent, QLinearGradient, QPainter, QPen,
-    QTextCharFormat, QTextCursor, QTextLength, QTextTableFormat,
+    QBrush, QColor, QFont, QKeyEvent, QLinearGradient, QPainter, QPainterPath, QPen,
+    QPolygonF, QTextCharFormat, QTextCursor, QTextLength, QTextTableFormat,
 )
 from PySide6.QtWidgets import (
     QFrame, QHBoxLayout, QLabel, QPushButton, QStackedWidget, QTextBrowser, QTextEdit,
@@ -274,6 +274,266 @@ class _ChatRepairLens(QWidget):
         )
 
 
+class _ChatReplayHelix(QWidget):
+    """Compact spatial signal for the chat replay generation state."""
+
+    _STAGES = ("代码", "问题", "复盘")
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._phase = 0.0
+        self._mode = "running"
+        self.setMinimumSize(178, 72)
+        self.setAccessibleName("复盘生成信号图")
+        self.setToolTip("代码证据、用户问题和 AI 复盘正在连接")
+        self.setStyleSheet("background: transparent;")
+
+    def sizeHint(self) -> QSize:
+        return QSize(198, 78)
+
+    def set_state(self, mode: str, phase: float) -> None:
+        self._mode = mode if mode in {"running", "error"} else "running"
+        self._phase = phase % 1.0
+        self.update()
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(4, 7, -4, -7)
+        floor = rect.adjusted(4, 11, -2, -11)
+
+        deck = QPolygonF([
+            QPointF(floor.left() + 20, floor.top()),
+            QPointF(floor.right() - 10, floor.top()),
+            QPointF(floor.right(), floor.bottom()),
+            QPointF(floor.left(), floor.bottom()),
+        ])
+        material = QLinearGradient(floor.topLeft(), floor.bottomRight())
+        material.setColorAt(0.0, QColor(255, 255, 255, 12))
+        material.setColorAt(0.45, _tone(theme.DEBT_PRIMARY, 26))
+        material.setColorAt(1.0, QColor(0, 0, 0, 28))
+        painter.setPen(QPen(QColor(255, 255, 255, 20), 0.8))
+        painter.setBrush(QBrush(material))
+        painter.drawPolygon(deck)
+
+        self._paint_floor_grid(painter, floor)
+        self._paint_helix(painter, floor)
+        painter.end()
+
+    def _paint_floor_grid(self, painter: QPainter, floor: QRectF) -> None:
+        for row in range(1, 4):
+            t = row / 4
+            y = floor.top() + floor.height() * t
+            inset = 18 * (1 - t)
+            painter.setPen(QPen(QColor(255, 255, 255, 10 + row * 3), 0.7))
+            painter.drawLine(QPointF(floor.left() + inset, y), QPointF(floor.right() - inset, y))
+
+        for index in range(7):
+            t = index / 6
+            x_top = floor.left() + 18 + (floor.width() - 30) * t
+            x_bottom = floor.left() + floor.width() * t
+            painter.setPen(QPen(QColor(255, 255, 255, 9), 0.7))
+            painter.drawLine(QPointF(x_top, floor.top()), QPointF(x_bottom, floor.bottom()))
+
+        if self._mode == "running":
+            beam_center = floor.left() + floor.width() * (0.12 + 0.76 * self._phase)
+            beam = QRectF(beam_center - 30, floor.top(), 60, floor.height())
+            glow = QLinearGradient(beam.topLeft(), beam.bottomRight())
+            glow.setColorAt(0.0, QColor(255, 255, 255, 0))
+            glow.setColorAt(0.5, _tone(theme.ACCENT, 28))
+            glow.setColorAt(1.0, QColor(255, 255, 255, 0))
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QBrush(glow))
+            painter.drawRoundedRect(beam, theme.RADIUS_LG, theme.RADIUS_LG)
+
+    def _paint_helix(self, painter: QPainter, floor: QRectF) -> None:
+        center_y = floor.center().y() - 2
+        left = floor.left() + 16
+        right = floor.right() - 14
+        width = max(1.0, right - left)
+        amp = min(13.0, floor.height() * 0.22)
+        phase = self._phase * math.tau
+        samples = 34
+        tone = theme.DEBT_RISK if self._mode == "error" else theme.DEBT_PRIMARY
+
+        paths: list[QPainterPath] = []
+        for strand in (0, math.pi):
+            path = QPainterPath()
+            for sample in range(samples):
+                t = sample / (samples - 1)
+                x = left + width * t
+                y = center_y + math.sin(t * math.tau * 1.35 + phase + strand) * amp
+                if sample == 0:
+                    path.moveTo(x, y)
+                else:
+                    path.lineTo(x, y)
+            paths.append(path)
+
+        painter.setPen(QPen(QColor(0, 0, 0, 58), 3.4))
+        for path in paths:
+            painter.drawPath(path.translated(1.5, 2.2))
+
+        painter.setPen(QPen(_tone(tone, 78), 1.5))
+        painter.drawPath(paths[0])
+        painter.setPen(QPen(QColor(255, 255, 255, 38), 1.0))
+        painter.drawPath(paths[1])
+
+        for sample in range(0, samples, 5):
+            t = sample / (samples - 1)
+            x = left + width * t
+            y1 = center_y + math.sin(t * math.tau * 1.35 + phase) * amp
+            y2 = center_y + math.sin(t * math.tau * 1.35 + phase + math.pi) * amp
+            painter.setPen(QPen(QColor(255, 255, 255, 17), 0.8))
+            painter.drawLine(QPointF(x, y1), QPointF(x, y2))
+
+        active_index = 1 if self._mode == "error" else int(self._phase * len(self._STAGES)) % len(self._STAGES)
+        stage_y = floor.bottom() - 2
+        for index, label in enumerate(self._STAGES):
+            x = left + width * index / max(1, len(self._STAGES) - 1)
+            active = index == active_index
+            radius = 6.8 if active else 5.2
+            node_tone = theme.DEBT_RISK if self._mode == "error" and active else (
+                theme.ACCENT if active else theme.DEBT_SECONDARY
+            )
+            node = QLinearGradient(QPointF(x - radius, center_y - radius), QPointF(x + radius, center_y + radius))
+            node.setColorAt(0.0, QColor(255, 255, 255, 52 if active else 30))
+            node.setColorAt(0.48, _tone(node_tone, 126 if active else 78))
+            node.setColorAt(1.0, QColor(0, 0, 0, 64))
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(0, 0, 0, 52))
+            painter.drawEllipse(QPointF(x + 1.2, center_y + 2.0), radius + 2.6, radius + 2.6)
+            painter.setPen(QPen(_tone(node_tone, 128), 1.0))
+            painter.setBrush(QBrush(node))
+            painter.drawEllipse(QPointF(x, center_y), radius, radius)
+
+            font = QFont()
+            font.setPointSize(7)
+            font.setBold(active)
+            painter.setFont(font)
+            painter.setPen(QColor(theme.FG if active else theme.FG_DIM))
+            painter.drawText(QRectF(x - 26, stage_y - 7, 52, 13), Qt.AlignmentFlag.AlignCenter, label)
+
+
+class _ChatReplaySignal(QFrame):
+    """Text-backed micro interaction for chat replay generation and interruption."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._phase = 0.0
+        self._mode = "running"
+        self._visibility_token = 0
+        self.setObjectName("ChatReplaySignal")
+        self.setAccessibleName("复盘生成状态")
+        self.setVisible(False)
+        self.setMinimumHeight(94)
+        self.setStyleSheet("QFrame#ChatReplaySignal { background: transparent; border: none; } QLabel { background: transparent; }")
+
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(18, 12, 14, 12)
+        layout.setSpacing(14)
+
+        copy = QVBoxLayout()
+        copy.setSpacing(4)
+        self._title_label = QLabel("复盘信号生成中")
+        self._title_label.setStyleSheet(f"color: {theme.FG}; font-size: 13px; font-weight: 750;")
+        self._detail_label = QLabel("")
+        self._detail_label.setWordWrap(True)
+        self._detail_label.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 12px; line-height: 1.35;")
+        self._meta_label = QLabel("")
+        self._meta_label.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 11px; font-weight: 600;")
+        copy.addWidget(self._title_label)
+        copy.addWidget(self._detail_label)
+        copy.addWidget(self._meta_label)
+        layout.addLayout(copy, 1)
+
+        self._helix = _ChatReplayHelix()
+        layout.addWidget(self._helix, 0, Qt.AlignmentFlag.AlignVCenter)
+
+        self._timer = QTimer(self)
+        self._timer.setInterval(46)
+        self._timer.timeout.connect(self._advance)
+
+    def show_running(self, context_label: str | None = None) -> None:
+        self._visibility_token += 1
+        self._mode = "running"
+        self._title_label.setText("复盘信号生成中")
+        self._detail_label.setText("正在把当前代码证据、你的问题和 AI 解释接成一条可回放的学习路径。")
+        self._meta_label.setText(f"{context_label or '代码证据'} · 证据 → 推理 → 复盘")
+        self.setAccessibleDescription(self._detail_label.text())
+        self._helix.set_state(self._mode, self._phase)
+        self.setVisible(True)
+        if theme.reduce_motion_enabled():
+            self._timer.stop()
+        elif not self._timer.isActive():
+            self._timer.start()
+
+    def show_error(self, reason: str, *, auto_hide_ms: int = 10000) -> None:
+        self._visibility_token += 1
+        token = self._visibility_token
+        self._mode = "error"
+        self._timer.stop()
+        short_reason = _shorten(reason, 92)
+        self._title_label.setText("复盘中断")
+        self._detail_label.setText(short_reason)
+        self._meta_label.setText("上下文已保留 · 检查模型连接后可直接重试")
+        self.setAccessibleDescription(f"复盘中断: {short_reason}")
+        self._helix.set_state(self._mode, 0.72)
+        self.setVisible(True)
+        if auto_hide_ms > 0:
+            QTimer.singleShot(auto_hide_ms, lambda: self._hide_if_current(token))
+
+    def stop(self) -> None:
+        self._visibility_token += 1
+        if self._timer.isActive():
+            self._timer.stop()
+        self.setVisible(False)
+
+    def set_animation_phase(self, phase: float) -> None:
+        self._phase = phase % 1.0
+        self._helix.set_state(self._mode, self._phase)
+        self.update()
+
+    def _advance(self) -> None:
+        if theme.reduce_motion_enabled():
+            self._timer.stop()
+            return
+        self.set_animation_phase(self._phase + 0.018)
+
+    def _hide_if_current(self, token: int) -> None:
+        if token == self._visibility_token:
+            self.stop()
+
+    def hideEvent(self, event):  # noqa: N802 - Qt override
+        if self._timer.isActive():
+            self._timer.stop()
+        super().hideEvent(event)
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        tone = theme.DEBT_RISK if self._mode == "error" else theme.DEBT_PRIMARY
+
+        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
+        material.setColorAt(0.0, QColor(255, 255, 255, 10))
+        material.setColorAt(0.38, _tone(tone, 20))
+        material.setColorAt(1.0, QColor(0, 0, 0, 0))
+        painter.setPen(QPen(QColor(255, 255, 255, 22), 1))
+        painter.setBrush(QBrush(material))
+        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+
+        painter.setPen(Qt.PenStyle.NoPen)
+        beam = QLinearGradient(QPointF(rect.left(), rect.top()), QPointF(rect.left() + 18, rect.bottom()))
+        beam.setColorAt(0.0, _tone(tone, 0))
+        beam.setColorAt(0.52, _tone(tone, 92))
+        beam.setColorAt(1.0, _tone(tone, 0))
+        painter.setBrush(QBrush(beam))
+        painter.drawRoundedRect(QRectF(rect.left() + 1, rect.top() + 8, 3, rect.height() - 16), 1.5, 1.5)
+        painter.end()
+
+
 class ChatPanel(QWidget):
     """聊天面板。
 
@@ -357,21 +617,9 @@ class ChatPanel(QWidget):
         self._body_stack.setCurrentWidget(self._lens)
         layout.addWidget(self._body_stack, 1)
 
-        # Step 2c+: 「思考中…」指示器. 在 _view 和 _input 之间, 平时隐藏.
-        # Workflow B+: 默认样式加左 3px accent 竖线 — 区别于普通 label, 醒目度↑
-        self._thinking_label = QLabel("")
-        self._thinking_label.setStyleSheet(
-            f"color: {theme.FG_DIM}; font-size: 12px; padding: 4px 12px; "
-            f"background: {theme.BG_SURFACE}; "
-            f"border: 1px solid {theme.BORDER_SOFT}; "
-            f"border-left: 3px solid {theme.ACCENT}; "
-            f"border-radius: {theme.RADIUS_LG}px;"
-        )
-        self._thinking_label.setVisible(False)
-        layout.addWidget(self._thinking_label)
-        self._thinking_timer = QTimer(self)
-        self._thinking_timer.setInterval(400)
-        self._thinking_timer.timeout.connect(self._tick_thinking)
+        self._thinking_signal = _ChatReplaySignal()
+        layout.addWidget(self._thinking_signal)
+        self._thinking_timer = self._thinking_signal._timer
         self._thinking_dots = 0
 
         self._composer = QFrame()
@@ -517,42 +765,18 @@ class ChatPanel(QWidget):
     # ---------- 思考中 / 思考失败 指示器 (Step 2c+) ----------
     def _start_thinking_indicator(self) -> None:
         self._thinking_dots = 0
-        self._thinking_label.setText("AI 思考中")
-        # Workflow B+: 蓝底 + 左 3px accent 竖线 (区别于普通 label)
-        self._thinking_label.setStyleSheet(
-            f"color: {theme.FG_DIM}; font-size: 12px; padding: 6px 12px; "
-            f"background: {theme.BG_SURFACE}; "
-            f"border: 1px solid {theme.BORDER_SOFT}; "
-            f"border-left: 3px solid {theme.ACCENT}; "
-            f"border-radius: {theme.RADIUS_LG}px;"
-        )
-        self._thinking_label.setVisible(True)
-        self._thinking_timer.start()
+        context = f"第 {self._current_line} 行" if self._current_line else "代码证据"
+        self._thinking_signal.show_running(context)
 
     def _tick_thinking(self) -> None:
         self._thinking_dots = (self._thinking_dots + 1) % 4
-        self._thinking_label.setText(f"AI 思考中{'.' * self._thinking_dots}")
+        self._thinking_signal.set_animation_phase(self._thinking_signal._phase + 0.12)
 
     def _stop_thinking_indicator(self) -> None:
-        if self._thinking_timer.isActive():
-            self._thinking_timer.stop()
-        self._thinking_label.setVisible(False)
+        self._thinking_signal.stop()
 
     def _show_thinking_failed(self, reason: str) -> None:
-        self._thinking_timer.stop()
-        # Failure is part of the learning surface: show it as a calm repair state,
-        # not a loud system error.
-        self._thinking_label.setText(f"复盘中断 — {reason}")
-        self._thinking_label.setStyleSheet(
-            f"color: {theme.DEBT_RISK}; font-size: 12px; padding: 6px 12px; font-weight: 650; "
-            f"background: rgba(182,168,137,18); "
-            f"border: 1px solid rgba(182,168,137,76); "
-            f"border-left: 3px solid {theme.DEBT_RISK}; "
-            f"border-radius: {theme.RADIUS_LG}px;"
-        )
-        self._thinking_label.setVisible(True)
-        # 10 秒后自动隐藏 (不让红框一直挂着)
-        QTimer.singleShot(10000, lambda: self._thinking_label.setVisible(False))
+        self._thinking_signal.show_error(reason)
 
     def append_assistant_start(self) -> None:
         """流式开头：插入"复盘"标题，把光标定位到正文起点。"""
@@ -561,15 +785,7 @@ class ChatPanel(QWidget):
         cur.movePosition(QTextCursor.MoveOperation.End)
         if self._view.document().characterCount() > 1:
             cur.insertBlock()
-        # Workflow B+: 复盘标题加 accent 色 + 加粗 + 用 border-left 模拟 section title
-        # (QTextBrowser HTML 支持 border-left)
-        cur.insertHtml(
-            f'<div style="margin:10px 0; padding-left:10px; '
-            f'border-left:2px solid {theme.ACCENT}; color:{theme.ACCENT}; '
-            f'font-weight:600">复盘</div>'
-        )
-        # 进入一个新 block 作为正文容器
-        cur.insertBlock()
+        cur = self._insert_assistant_replay_header(cur)
         # 设置 char format 让后续 insertText 走默认前景色 + 12px 左缩进
         fmt = QTextCharFormat()
         # 把 'rgba(245,246,248,230)' 解析回 QColor
@@ -671,17 +887,59 @@ class ChatPanel(QWidget):
         cur = self._view.textCursor()
         cur.movePosition(QTextCursor.MoveOperation.End)
         if role == "user":
-            html = (
-                f'<div style="margin:10px 0;color:{theme.ACCENT}"><b>你</b></div>'
-                f'<div style="margin:0 0 12px 12px;color:{theme.FG};'
-                f'white-space:pre-wrap">{_escape(text)}</div>'
-            )
+            self._insert_user_replay_card(cur, text)
+            return
         else:
             html = f'<div style="margin:10px 0;color:#ff6b6b">{_escape(text)}</div>'
         cur.insertHtml(html)
         cur.insertBlock()
         self._view.setTextCursor(cur)
         self._view.ensureCursorVisible()
+
+    def _insert_user_replay_card(self, cur: QTextCursor, text: str) -> None:
+        if self._view.document().characterCount() > 1:
+            cur.insertBlock()
+        table_fmt = QTextTableFormat()
+        table_fmt.setWidth(QTextLength(QTextLength.Type.PercentageLength, 100))
+        table_fmt.setBorder(1)
+        table_fmt.setBorderBrush(QBrush(_tone(theme.ACCENT, 42)))
+        table_fmt.setBackground(QBrush(QColor(theme.BG_ELEVATED)))
+        table_fmt.setCellPadding(10)
+        table_fmt.setCellSpacing(0)
+        table = cur.insertTable(1, 1, table_fmt)
+        cell_cursor = table.cellAt(0, 0).firstCursorPosition()
+        cell_cursor.insertHtml(
+            f'<div style="color:{theme.ACCENT}; font-size:11px; font-weight:700;">'
+            f'你 · 当前问题</div>'
+            f'<div style="color:{theme.FG}; font-size:13px; margin-top:5px; '
+            f'white-space:pre-wrap;">{_escape(text)}</div>'
+        )
+        cur = self._view.textCursor()
+        cur.movePosition(QTextCursor.MoveOperation.End)
+        cur.insertBlock()
+        self._view.setTextCursor(cur)
+        self._view.ensureCursorVisible()
+
+    def _insert_assistant_replay_header(self, cur: QTextCursor) -> QTextCursor:
+        table_fmt = QTextTableFormat()
+        table_fmt.setWidth(QTextLength(QTextLength.Type.PercentageLength, 100))
+        table_fmt.setBorder(1)
+        table_fmt.setBorderBrush(QBrush(QColor(255, 255, 255, 26)))
+        table_fmt.setBackground(QBrush(QColor(theme.BG_PANEL)))
+        table_fmt.setCellPadding(10)
+        table_fmt.setCellSpacing(0)
+        table = cur.insertTable(1, 1, table_fmt)
+        cell_cursor = table.cellAt(0, 0).firstCursorPosition()
+        cell_cursor.insertHtml(
+            f'<div style="color:{theme.ACCENT}; font-size:11px; font-weight:700;">'
+            f'AI 复盘</div>'
+            f'<div style="color:{theme.FG_DIM}; font-size:11px; margin-top:4px;">'
+            f'代码证据 → 推理 → 练习固化</div>'
+        )
+        cur = self._view.textCursor()
+        cur.movePosition(QTextCursor.MoveOperation.End)
+        cur.insertBlock()
+        return cur
 
     def set_stream_mode(self, mode: str) -> None:
         """main_window 在 start_stream 前调一下, 告诉 panel 这次是 anchor 还是 free.

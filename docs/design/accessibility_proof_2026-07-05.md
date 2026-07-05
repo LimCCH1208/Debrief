@@ -42,7 +42,7 @@ Keyboard and Focus:
 - Practice validation exposes runtime, timeout, run state, output state, sandbox blocked state, pass/fail text, and syntax status as text in addition to rail color.
 - Lesson exercise cards expose exercise type, answer state, grading state, pass/repair result, expected output, and explanation text, not color alone.
 - Learning pulse exposes rank, XP, next-rank distance, mastered count, due-review count, and reward text in addition to the visual progress rail.
-- Chat replay composer exposes bound/unbound code state, input placeholder, send button, user question label, AI replay label, compact-width behavior, and replay-interruption recovery guidance as text.
+- Chat replay composer exposes bound/unbound code state, input placeholder, send button, user question label, AI replay label, generation-signal state, compact-width behavior, and replay-interruption recovery guidance as text.
 
 Screen Reader Labels:
 
@@ -138,6 +138,8 @@ Visual Evidence:
 - Chat replay composer bound: `tools/test_reports/ui_audit/107_chat_replay_composer_bound.png`
 - Compact chat replay composer: `tools/test_reports/ui_audit/108_chat_replay_composer_compact.png`
 - Chat replay error card: `tools/test_reports/ui_audit/145_chat_replay_error_card.png`
+- Chat replay generation signal: `tools/test_reports/ui_audit/149_chat_replay_signal.png`
+- Compact chat replay generation signal: `tools/test_reports/ui_audit/150_chat_replay_signal_compact.png`
 - Onboarding focus layer: `tools/test_reports/ui_audit/43_onboarding_muted_focus_tooltip.png`
 - Project transition motion: `tools/test_reports/ui_audit/52_project_to_cockpit_motion.gif`
 - Project transition depth state: `tools/test_reports/ui_audit/55_project_transition_depth_overlay.png`

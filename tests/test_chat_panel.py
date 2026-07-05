@@ -62,7 +62,6 @@ def test_chat_panel_error_uses_replay_card(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication
 
-    from debrief.ui import theme
     from debrief.ui.chat_panel import ChatPanel
 
     app = QApplication.instance() or QApplication([])
@@ -78,7 +77,64 @@ def test_chat_panel_error_uses_replay_card(monkeypatch) -> None:
         assert "AI 复盘中断" in plain
         assert "当前代码上下文已经保留" in plain
         assert "检查模型连接" in plain
-        assert panel._thinking_label.text().startswith("复盘中断")
-        assert theme.DEBT_RISK in panel._thinking_label.styleSheet()
+        assert panel._thinking_signal.isVisible()
+        assert panel._thinking_signal._title_label.text() == "复盘中断"
+        assert "LLM 调用失败" in panel._thinking_signal._detail_label.text()
+        assert panel._thinking_signal._helix._mode == "error"
+        assert not panel._thinking_signal._timer.isActive()
+    finally:
+        panel.close()
+
+
+def test_chat_panel_thinking_uses_replay_signal(monkeypatch) -> None:
+    monkeypatch.delenv("DEBRIEF_REDUCE_MOTION", raising=False)
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.chat_panel import ChatPanel
+
+    app = QApplication.instance() or QApplication([])
+    panel = ChatPanel()
+    panel.set_current_context("src/app.py", 12, "await run_task()")
+    panel.show()
+    app.processEvents()
+
+    try:
+        panel.append_assistant_start()
+        app.processEvents()
+
+        assert panel._thinking_signal.isVisible()
+        assert panel._thinking_signal._title_label.text() == "复盘信号生成中"
+        assert "第 12 行" in panel._thinking_signal._meta_label.text()
+        assert panel._thinking_signal._timer.isActive()
+
+        panel.append_assistant_chunk("解释内容")
+        app.processEvents()
+
+        assert not panel._thinking_signal.isVisible()
+        assert not panel._thinking_signal._timer.isActive()
+    finally:
+        panel.close()
+
+
+def test_chat_panel_thinking_signal_respects_reduce_motion(monkeypatch) -> None:
+    monkeypatch.setenv("DEBRIEF_REDUCE_MOTION", "1")
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.chat_panel import ChatPanel
+
+    app = QApplication.instance() or QApplication([])
+    panel = ChatPanel()
+    panel.show()
+    app.processEvents()
+
+    try:
+        panel.append_assistant_start()
+        app.processEvents()
+
+        assert panel._thinking_signal.isVisible()
+        assert not panel._thinking_signal._timer.isActive()
+        assert panel._thinking_signal.accessibleName() == "复盘生成状态"
     finally:
         panel.close()

@@ -92,7 +92,7 @@ Exercise feedback governance: lesson exercises now behave like validation cards 
 
 Learning-feedback governance: XP and rewards no longer live in a hidden gamification object. The app shell now carries a compact learning pulse with rank, XP, next-rank progress, due-review/mastery summary, and short reward feedback, so progress is visible without turning the interface into a game dashboard.
 
-Chat governance: the AI panel now behaves like a code-bound replay composer instead of a generic chat box. It exposes whether a code line is bound, keeps the send action discoverable, separates user questions from AI replay blocks, turns model failures into calm replay-interruption cards, and preserves compact-width usability.
+Chat governance: the AI panel now behaves like a code-bound replay composer instead of a generic chat box. It exposes whether a code line is bound, keeps the send action discoverable, separates user questions from AI replay blocks, replaces generic waiting dots with a restrained replay-signal helix, turns model failures into calm replay-interruption cards, and preserves compact-width usability.
 
 ## Submission Evidence
 
@@ -157,6 +157,8 @@ Chat governance: the AI panel now behaves like a code-bound replay composer inst
 - Chat replay composer bound: `tools/test_reports/ui_audit/107_chat_replay_composer_bound.png`
 - Compact chat replay composer: `tools/test_reports/ui_audit/108_chat_replay_composer_compact.png`
 - Chat replay error card: `tools/test_reports/ui_audit/145_chat_replay_error_card.png`
+- Chat replay generation signal: `tools/test_reports/ui_audit/149_chat_replay_signal.png`
+- Compact chat replay generation signal: `tools/test_reports/ui_audit/150_chat_replay_signal_compact.png`
 - Onboarding focus: `tools/test_reports/ui_audit/43_onboarding_muted_focus_tooltip.png`
 - Depth motion strip: `tools/test_reports/ui_audit/54_debt_map_depth_motion_strip.png`
 - Project transition depth: `tools/test_reports/ui_audit/55_project_transition_depth_overlay.png`
