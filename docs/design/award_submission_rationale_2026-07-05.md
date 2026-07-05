@@ -68,7 +68,7 @@ Curriculum state governance: the curriculum sidebar no longer falls back to raw 
 
 Single-lesson recovery governance: a failed lesson detail generation no longer appears as raw red error text. The sidebar repair path stays intact while the main surface shows a contained repair card with a text-backed reason, a subdued 3D lesson-node signal, and a single retry action scoped to the current lesson. Motion is local to the repair signal and stops under reduced-motion settings, so the futuristic treatment is reserved for the moment where it explains recovery.
 
-Lesson rhythm governance: the in-lesson stepper is now a static checkpoint rail instead of a row of generic pills and arrows. It exposes the current learning phase as text and uses restrained node/connector states to show understand, validate, and archive without adding motion to the reading surface; the final lesson actions now sit in a closure dock with a static evidence -> validation -> archive signal instead of generic next/chat buttons.
+Lesson rhythm governance: the in-lesson stepper is now a static checkpoint rail instead of a row of generic pills and arrows. It exposes the current learning phase as text and uses restrained node/connector states to show understand, validate, and archive without adding motion to the reading surface; before a lesson is selected, the main surface now shows a static project memory -> lesson node -> practice path intake instead of generic "select a lesson" copy; the final lesson actions now sit in a closure dock with a static evidence -> validation -> archive signal instead of generic next/chat buttons.
 
 Onboarding governance: the first curriculum guide now behaves like a path-orientation layer instead of a long tutorial tooltip. It uses short task-focused copy, a three-step progress rail, explicit skip/continue actions, and a restrained focus cutout so users can understand the learning surface without leaving the product context.
 
@@ -200,6 +200,8 @@ Chat governance: the AI panel now behaves like a code-bound replay composer inst
 - Curriculum sidebar error state: `tools/test_reports/ui_audit/121_curriculum_sidebar_state_error.png`
 - Single lesson repair card: `tools/test_reports/ui_audit/159_lesson_issue_repair_card.png`
 - Compact single lesson repair card: `tools/test_reports/ui_audit/160_lesson_issue_repair_card_compact.png`
+- Lesson path intake empty state: `tools/test_reports/ui_audit/185_lesson_empty_path_intake.png`
+- Compact lesson path intake empty state: `tools/test_reports/ui_audit/186_lesson_empty_path_intake_compact.png`
 - Lesson checkpoint rail understanding: `tools/test_reports/ui_audit/113_lesson_checkpoint_rail_understanding.png`
 - Lesson checkpoint rail archived: `tools/test_reports/ui_audit/114_lesson_checkpoint_rail_archived.png`
 - Compact lesson checkpoint rail: `tools/test_reports/ui_audit/115_lesson_checkpoint_rail_compact.png`

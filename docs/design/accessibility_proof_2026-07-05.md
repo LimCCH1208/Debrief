@@ -29,7 +29,7 @@ Keyboard and Focus:
 - The curriculum sidebar exposes lesson sequence, status text, part, duration, concept count, and code-evidence count in each repair-path row instead of relying on color or icons alone.
 - Curriculum sidebar waiting, generating, and error states expose status text and short recovery guidance in addition to the subdued signal rail.
 - Single-lesson generation failures expose the failed lesson title, plain-text model reason, preserved-sidebar continuity, and a standard retry button scoped to the current lesson; the 3D repair signal is explanatory support only.
-- The lesson checkpoint rail and final action dock expose the active phase and closure choices as text: understanding project evidence, validating with practice, asking AI, and archiving into project memory.
+- The lesson path intake, checkpoint rail, and final action dock expose the learning path as text: source, content, next step, understanding project evidence, validating with practice, asking AI, and archiving into project memory.
 - The onboarding path guide exposes current step count, title, short description, skip action, continue/start action, and focus cutout target without depending on motion.
 - Agent discovery has a designed empty memory state with text labels for source, index, review readiness, and the memory-intake trace, so users without discovered agent projects are not left with an empty interactive container.
 - Project intake exposes the drag target as text and as a reduced-motion-safe signal with local folder, index, and replay stages. Invalid folders and stale agent paths expose title, failed stage, path, reason, and recovery guidance in the project issue dialog; its spatial signal core is decorative support only and stops animation when reduced motion is enabled.
@@ -48,7 +48,7 @@ Keyboard and Focus:
 
 Screen Reader Labels:
 
-- Added accessible names for app-shell navigation, calendar replay page, calendar empty replay trail, project import issue dialog and signal core, project diagnosis, debt maps, debt insight banner and signal, AI generation stage rail, loading/transition states, settings controls, onboarding actions, curriculum progress, curriculum sidebar, and regeneration.
+- Added accessible names for app-shell navigation, calendar replay page, calendar empty replay trail, lesson path intake, project import issue dialog and signal core, project diagnosis, debt maps, debt insight banner and signal, AI generation stage rail, loading/transition states, settings controls, onboarding actions, curriculum progress, curriculum sidebar, and regeneration.
 
 Visual Evidence:
 
@@ -77,6 +77,8 @@ Visual Evidence:
 - Curriculum sidebar error state: `tools/test_reports/ui_audit/121_curriculum_sidebar_state_error.png`
 - Single lesson repair card: `tools/test_reports/ui_audit/159_lesson_issue_repair_card.png`
 - Compact single lesson repair card: `tools/test_reports/ui_audit/160_lesson_issue_repair_card_compact.png`
+- Lesson path intake empty state: `tools/test_reports/ui_audit/185_lesson_empty_path_intake.png`
+- Compact lesson path intake empty state: `tools/test_reports/ui_audit/186_lesson_empty_path_intake_compact.png`
 - Lesson checkpoint rail understanding: `tools/test_reports/ui_audit/113_lesson_checkpoint_rail_understanding.png`
 - Lesson checkpoint rail archived: `tools/test_reports/ui_audit/114_lesson_checkpoint_rail_archived.png`
 - Compact lesson checkpoint rail: `tools/test_reports/ui_audit/115_lesson_checkpoint_rail_compact.png`

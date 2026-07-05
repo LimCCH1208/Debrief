@@ -1183,6 +1183,161 @@ class _LessonAssistCard(QFrame):
         self.setAccessibleDescription(clean)
 
 
+class _LessonEmptySignal(QWidget):
+    """Static intake path before a lesson is selected."""
+
+    _STEPS = (
+        ("项目", theme.DEBT_PRIMARY),
+        ("课程", theme.ACCENT),
+        ("练习", theme.STATUS_MASTERED),
+    )
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setMinimumHeight(76)
+        self.setMaximumHeight(90)
+        self.setAccessibleName("课程路径接入信号")
+        self.setStyleSheet("background: transparent;")
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 2.5, -0.5, -2.5)
+
+        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
+        material.setColorAt(0.0, QColor(255, 255, 255, 8))
+        material.setColorAt(0.48, _tone(theme.DEBT_PRIMARY, 18))
+        material.setColorAt(1.0, QColor(0, 0, 0, 14))
+        painter.setPen(QPen(QColor(255, 255, 255, 20), 1))
+        painter.setBrush(QBrush(material))
+        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+
+        floor = rect.adjusted(20, rect.height() * 0.58, -20, -9)
+        vanishing = QPointF(rect.center().x(), rect.top() + 12)
+        for row in range(3):
+            y = floor.top() + floor.height() * row / 2
+            painter.setPen(QPen(QColor(255, 255, 255, 8 + row * 5), 0.8))
+            painter.drawLine(QPointF(floor.left(), y), QPointF(floor.right(), y))
+        for index in range(5):
+            x = floor.left() + floor.width() * index / 4
+            painter.setPen(QPen(QColor(255, 255, 255, 9), 0.8))
+            painter.drawLine(QPointF(x, floor.bottom()), vanishing)
+
+        left = rect.left() + 34
+        right = rect.right() - 34
+        y = rect.center().y() - 5
+        points = [QPointF(left + (right - left) * index / 2, y) for index in range(3)]
+        painter.setPen(QPen(QColor(0, 0, 0, 46), 3.0))
+        painter.drawLine(QPointF(left, y + 1.8), QPointF(right, y + 1.8))
+        painter.setPen(QPen(QColor(255, 255, 255, 30), 1.0))
+        painter.drawLine(QPointF(left, y), QPointF(right, y))
+
+        for index, ((label, tone), point) in enumerate(zip(self._STEPS, points)):
+            active = index == 1
+            radius = 6.2 if active else 5.0
+            node = QLinearGradient(
+                QPointF(point.x() - radius, point.y() - radius),
+                QPointF(point.x() + radius, point.y() + radius),
+            )
+            node.setColorAt(0.0, QColor(255, 255, 255, 48 if active else 28))
+            node.setColorAt(0.52, _tone(tone, 118 if active else 76))
+            node.setColorAt(1.0, QColor(0, 0, 0, 64))
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(0, 0, 0, 46))
+            painter.drawEllipse(QPointF(point.x() + 1.1, point.y() + 1.9), radius + 2.2, radius + 2.2)
+            painter.setBrush(QBrush(node))
+            painter.setPen(QPen(_tone(tone, 122 if active else 86), 1.0))
+            painter.drawEllipse(point, radius, radius)
+
+            font = QFont()
+            font.setPointSize(8)
+            font.setBold(active)
+            painter.setFont(font)
+            painter.setPen(QColor(theme.FG if active else theme.FG_DIM))
+            painter.drawText(
+                QRectF(point.x() - 32, rect.bottom() - 20, 64, 12),
+                Qt.AlignmentFlag.AlignCenter,
+                label,
+            )
+        painter.end()
+
+
+class _LessonEmptyPathCard(QFrame):
+    """Text-backed empty state for the curriculum lesson surface."""
+
+    def __init__(self, message: str, parent=None):
+        super().__init__(parent)
+        self.setObjectName("LessonEmptyPathCard")
+        self.setAccessibleName("课程复盘路径空状态")
+        self.setStyleSheet(
+            f"QFrame#LessonEmptyPathCard {{ background: {theme.BG_SURFACE}; "
+            f"border: 1px solid {theme.BORDER_SOFT}; border-left: 3px solid {theme.ACCENT}; "
+            f"border-radius: {theme.RADIUS_LG}px; }}"
+            "QLabel { background: transparent; }"
+        )
+        root = QVBoxLayout(self)
+        root.setContentsMargins(20, 18, 20, 18)
+        root.setSpacing(10)
+
+        top = QHBoxLayout()
+        top.setContentsMargins(0, 0, 0, 0)
+        top.setSpacing(10)
+        badge = QLabel("课程路径待接入")
+        badge.setStyleSheet(
+            f"color: {theme.ACCENT}; background: rgba(126,174,211,18); "
+            f"border: 1px solid {theme.BORDER_SOFT}; border-radius: 7px; "
+            "padding: 4px 8px; font-size: 10px; font-weight: 760;"
+        )
+        top.addWidget(badge, 0)
+        self._detail = QLabel("项目记忆 -> 课程节点 -> 练习固化")
+        self._detail.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 11px;")
+        top.addWidget(self._detail, 0)
+        top.addStretch(1)
+        root.addLayout(top)
+
+        self._title = QLabel("选择一节课开始复盘")
+        self._title.setWordWrap(True)
+        self._title.setStyleSheet(f"color: {theme.FG}; font-size: 18px; font-weight: 760;")
+        root.addWidget(self._title)
+
+        clean_message = (message or "").strip()
+        if clean_message:
+            stop = "" if clean_message.endswith(("。", "！", "？", ".", "!", "?")) else "。"
+            body = f"{clean_message}{stop}debrief 会把讲解、代码证据和练习验证接成一条复盘路径。"
+        else:
+            body = "从左侧课程路径选择一个节点，debrief 会把讲解、代码证据和练习验证接成一条复盘路径。"
+        self._body = QLabel(body)
+        self._body.setWordWrap(True)
+        self._body.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 13px; line-height: 150%;")
+        root.addWidget(self._body)
+
+        self._signal = _LessonEmptySignal()
+        root.addWidget(self._signal)
+
+        rows = QHBoxLayout()
+        rows.setContentsMargins(0, 0, 0, 0)
+        rows.setSpacing(10)
+        for label, value in (
+            ("来源", "左侧课程路径"),
+            ("内容", "讲解 · 代码证据 · 例题"),
+            ("下一步", "选择课程节点进入复盘"),
+        ):
+            item = QVBoxLayout()
+            item.setContentsMargins(0, 0, 0, 0)
+            item.setSpacing(2)
+            key = QLabel(label)
+            key.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 10px; font-weight: 720;")
+            val = QLabel(value)
+            val.setWordWrap(True)
+            val.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 11px;")
+            item.addWidget(key)
+            item.addWidget(val)
+            rows.addLayout(item, 1)
+        root.addLayout(rows)
+        self.setAccessibleDescription(self._body.text())
+
+
 class LessonPage(QWidget):
     """显示一个 lesson 的完整内容. 详情没有的时候显示 loading."""
 
@@ -1207,6 +1362,7 @@ class LessonPage(QWidget):
         self._archive_banner: _ArchiveBanner | None = None
         self._action_dock: _LessonActionDock | None = None
         self._assist_card: _LessonAssistCard | None = None
+        self._empty_path_card: _LessonEmptyPathCard | None = None
         self.setStyleSheet(f"background: {theme.BG};")
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
@@ -1249,6 +1405,7 @@ class LessonPage(QWidget):
         self._archive_banner = None
         self._action_dock = None
         self._assist_card = None
+        self._empty_path_card = None
 
     def _dispose_layout_item(self, item) -> None:
         widget = item.widget()
@@ -1282,7 +1439,11 @@ class LessonPage(QWidget):
         self._v.addStretch(1)
 
     def show_empty_state(self, text: str = "从左侧选一节课开始") -> None:
-        self.show_loading(text)
+        self._clear()
+        message = text or "从左侧选一节课开始"
+        self._empty_path_card = _LessonEmptyPathCard(message)
+        self._v.addWidget(self._empty_path_card)
+        self._v.addStretch(1)
 
     def show_error(self, text: str) -> None:
         self._clear()

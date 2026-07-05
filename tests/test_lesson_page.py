@@ -73,6 +73,30 @@ def test_lesson_page_stepper_advances_with_answer(monkeypatch) -> None:
         page.close()
 
 
+def test_lesson_page_empty_state_uses_path_intake_card(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.lesson_page import LessonPage
+
+    app = QApplication.instance() or QApplication([])
+    page = LessonPage()
+    page.show_empty_state()
+    page.resize(820, 520)
+    page.show()
+    app.processEvents()
+
+    try:
+        assert page._empty_path_card is not None
+        assert page._empty_path_card.accessibleName() == "课程复盘路径空状态"
+        assert page._empty_path_card._signal.accessibleName() == "课程路径接入信号"
+        assert page._empty_path_card._title.text() == "选择一节课开始复盘"
+        assert "从左侧选一节课开始" in page._empty_path_card._body.text()
+        assert "从左侧选一节课开始" in page._empty_path_card.accessibleDescription()
+    finally:
+        page.close()
+
+
 def test_lesson_page_action_dock_emits_lesson_actions(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication
