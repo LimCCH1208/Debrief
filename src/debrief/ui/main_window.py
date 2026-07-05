@@ -28,6 +28,7 @@ from ..engine import agent_icons, agent_discovery, project_namer
 from ..util.line_context import LineContext
 from . import theme
 from .agent_discovery_view import AgentDiscoveryView
+from .app_navigation_rail import AppNavigationRail
 from .calendar_panel import CalendarPanel, DaySummaryDialog
 from .chat_panel import ChatPanel
 from .code_panel import CodePanel
@@ -119,9 +120,20 @@ class MainWindow(QMainWindow):
         act_tree.triggered.connect(self._show_knowledge_tree)
         m_view.addAction(act_tree)
 
-        # --- central stack: AgentDiscoveryView | split view | curriculum view ---
+        # --- central stack: app navigation rail + AgentDiscoveryView | split view | curriculum view ---
+        self._shell_root = QWidget()
+        self._shell_root.setObjectName("AppShellRoot")
+        shell_layout = QVBoxLayout(self._shell_root)
+        shell_layout.setContentsMargins(0, 0, 0, 0)
+        shell_layout.setSpacing(0)
+        self.setCentralWidget(self._shell_root)
+
+        self._app_nav = AppNavigationRail()
+        self._app_nav.view_selected.connect(self._on_navigation_selected)
+        shell_layout.addWidget(self._app_nav)
+
         self._stack = QStackedWidget()
-        self.setCentralWidget(self._stack)
+        shell_layout.addWidget(self._stack, 1)
 
         self._agent_view = AgentDiscoveryView()
         self._agent_view.project_selected.connect(self._import_ctrl.on_agent_project_selected)
@@ -159,6 +171,7 @@ class MainWindow(QMainWindow):
         # 启动总显示 agent 选择页 — 让用户每次都从「找老师」入口走起.
         # 历史项目通过 agent_view 的 5 张卡片 + 列表能直接找到, 不丢失.
         self._stack.setCurrentWidget(self._agent_view)
+        self._sync_navigation_for_widget(self._agent_view)
 
         # --- statusbar ---
         sb = QStatusBar()
@@ -374,6 +387,7 @@ class MainWindow(QMainWindow):
 
     def _show_page(self, widget: QWidget, *, duration_ms: int = 180) -> None:
         """Switch central stack pages with a brief material fade."""
+        self._sync_navigation_for_widget(widget)
         if self._stack.currentWidget() is widget:
             return
         self._stack.setCurrentWidget(widget)
@@ -396,6 +410,34 @@ class MainWindow(QMainWindow):
         anim.finished.connect(_cleanup)
         self._page_anims.append(anim)
         anim.start()
+
+    def _sync_navigation_for_widget(self, widget: QWidget) -> None:
+        if not hasattr(self, "_app_nav"):
+            return
+        if getattr(self, "_project_root", None) is not None:
+            self._app_nav.set_project_context(self._project_root.name)
+        else:
+            self._app_nav.set_project_context(None)
+        if widget is getattr(self, "_agent_view", None):
+            self._app_nav.set_current("agent")
+        elif widget is getattr(self, "_curriculum_view", None):
+            self._app_nav.set_current("curriculum")
+        elif widget is getattr(self, "_split_view", None):
+            self._app_nav.set_current("split")
+        elif widget is getattr(self, "_knowledge_tree_view", None):
+            self._app_nav.set_current("knowledge")
+
+    def _on_navigation_selected(self, key: str) -> None:
+        if key == "agent":
+            self._show_agent_view()
+        elif key == "curriculum":
+            self._curriculum_ctrl.show_curriculum()
+        elif key == "split":
+            self._show_split_view()
+        elif key == "knowledge":
+            self._show_knowledge_tree()
+        elif key == "calendar":
+            self._open_calendar()
 
     # ------------------ v0.3: 我的 agent 入口 ------------------
 
@@ -447,6 +489,7 @@ class MainWindow(QMainWindow):
     def _show_split_view(self) -> None:
         if self._project_id is None:
             self._status_label.setText("先在「我的 agent」选个项目, 再切代码面板")
+            self._sync_navigation_for_widget(self._stack.currentWidget())
             return
         self._show_page(self._split_view)
 

@@ -25,6 +25,7 @@ That grammar now appears across:
 - AI repair lens inside the empty chat state.
 - Practice and concept-mastery action rails in the bottom workbench.
 - Mac shell status rail as selective process feedback.
+- Mac app-shell navigation rail for first-class view switching.
 - Concept-repair signal atlas for the knowledge tree, with a static ledger for dense recall.
 - Long-running AI generation.
 - Lesson cockpit and completion archive.
@@ -52,6 +53,8 @@ Differentiation: debrief is not a chatbot, LMS, or static code explanation tool.
 Sustainability: The design reduces cognitive load, replaces blank AI states with visual next-action guidance, respects reduced-motion preferences, keeps contrast guarded by tests, and treats long-session learning comfort as a first-class requirement.
 
 Motion governance: debrief does not make every surface dynamic. Motion is reserved for state changes that help the learner understand "what is happening now" or "where this project moved next." Idle and completed states stay still; the app-shell rail only animates during import, diagnosis, AI review, scanning, generation, or practice-running states.
+
+App-shell navigation governance: the Mac client no longer hides primary paths behind the system menu. A slim in-app navigation rail exposes project memory, curriculum, code Q&A, knowledge tree, and history as the product's core loop, while staying visually quieter than the learning surface below.
 
 AI-generation governance: long waiting states now expose a compact generation rail instead of a generic dot loader. The rail shows stage names, elapsed time, a low-contrast perspective floor, and a single restrained pulse, so the user sees progress structure without turning reading surfaces into animated decoration.
 
@@ -113,6 +116,8 @@ Chat governance: the AI panel now behaves like a code-bound replay composer inst
 - Home learning pulse: `tools/test_reports/ui_audit/134_home_learning_pulse.png`
 - Home learning pulse reward: `tools/test_reports/ui_audit/135_home_learning_pulse_reward.png`
 - Shell learning pulse integration: `tools/test_reports/ui_audit/136_shell_learning_pulse_statusbar.png`
+- App shell navigation rail: `tools/test_reports/ui_audit/140_app_shell_navigation_rail.png`
+- Compact app shell navigation rail: `tools/test_reports/ui_audit/141_app_shell_navigation_rail_compact.png`
 - Calendar replay trail: `tools/test_reports/ui_audit/82_calendar_replay_trail.png`
 - Compact calendar replay trail: `tools/test_reports/ui_audit/83_calendar_replay_trail_compact.png`
 - Day summary dialog: `tools/test_reports/ui_audit/84_day_summary_dialog_material.png`

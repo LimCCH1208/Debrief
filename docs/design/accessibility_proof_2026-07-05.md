@@ -14,7 +14,7 @@ Contrast:
 
 Reduced Motion:
 
-- Automated tests: `tests/test_theme_accessibility.py`, `tests/test_settings_dialog.py`, `tests/test_project_intake_signal.py`, `tests/test_home_widget.py`, `tests/test_main_window_shell.py`, `tests/test_thinking_indicator.py`, and component-specific UI tests.
+- Automated tests: `tests/test_theme_accessibility.py`, `tests/test_settings_dialog.py`, `tests/test_project_intake_signal.py`, `tests/test_app_navigation_rail.py`, `tests/test_home_widget.py`, `tests/test_main_window_shell.py`, `tests/test_thinking_indicator.py`, and component-specific UI tests.
 - Runtime flags: `DEBRIEF_REDUCE_MOTION` and `QT_ACCESSIBILITY_REDUCE_MOTION`.
 - Components respecting reduced motion: `DebtMapWidget` spatial repair pulses, agent discovery memory-intake trace, project-intake drag signal, AI generation stage rail, curriculum project handoff rail, split-workbench repair context ribbon, chat repair lens, practice action rail, concept mastery rail, settings model-link signal, Mac shell status rail, lesson feedback animation, app-shell page fade, onboarding tooltip fade, and project transition overlay.
 - Selective motion guard: the shell status rail stays static in idle and completed states, and only animates during active process states such as import, diagnosis, AI review, scanning, generation, or practice-running. The AI generation rail animates only the active-stage pulse and stays still under reduced motion. The knowledge-tree concept signal strip also respects reduced-motion settings; the concept ledger and evidence inspector remain static.
@@ -23,6 +23,7 @@ Keyboard and Focus:
 
 - Agent cards, project cards, diagnosis panel, code reference bars, and lesson controls expose keyboard activation or standard button behavior.
 - Focus states use `FOCUS_RING` / `BORDER_HOT` instead of color-only hover.
+- The app-shell navigation rail exposes primary views as focusable buttons with text labels, icons, tooltips, and a text-backed active state rather than relying on the system menu alone.
 - The knowledge tree uses a concept-repair signal strip with text-backed metrics, readable domain grouping, and a right-side text inspector rather than motion-dependent spatial navigation.
 - The curriculum sidebar exposes lesson sequence, status text, part, duration, concept count, and code-evidence count in each repair-path row instead of relying on color or icons alone.
 - Curriculum sidebar waiting, generating, and error states expose status text and short recovery guidance in addition to the subdued signal rail.
@@ -44,7 +45,7 @@ Keyboard and Focus:
 
 Screen Reader Labels:
 
-- Added accessible names for project diagnosis, debt maps, AI generation stage rail, loading/transition states, settings controls, onboarding actions, curriculum progress, curriculum sidebar, and regeneration.
+- Added accessible names for app-shell navigation, project diagnosis, debt maps, AI generation stage rail, loading/transition states, settings controls, onboarding actions, curriculum progress, curriculum sidebar, and regeneration.
 
 Visual Evidence:
 
@@ -97,6 +98,8 @@ Visual Evidence:
 - Home learning pulse: `tools/test_reports/ui_audit/134_home_learning_pulse.png`
 - Home learning pulse reward: `tools/test_reports/ui_audit/135_home_learning_pulse_reward.png`
 - Shell learning pulse integration: `tools/test_reports/ui_audit/136_shell_learning_pulse_statusbar.png`
+- App shell navigation rail: `tools/test_reports/ui_audit/140_app_shell_navigation_rail.png`
+- Compact app shell navigation rail: `tools/test_reports/ui_audit/141_app_shell_navigation_rail_compact.png`
 - Calendar replay trail: `tools/test_reports/ui_audit/82_calendar_replay_trail.png`
 - Compact calendar replay trail: `tools/test_reports/ui_audit/83_calendar_replay_trail_compact.png`
 - Day summary dialog: `tools/test_reports/ui_audit/84_day_summary_dialog_material.png`
