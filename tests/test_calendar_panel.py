@@ -56,6 +56,7 @@ def test_heatmap_grid_fits_compact_width(monkeypatch) -> None:
         cell, gap, left = heatmap._grid_metrics()
         weeks = heatmap._days_back // 7 + 1
         grid_width = weeks * cell + (weeks - 1) * gap
+        assert heatmap.accessibleName() == "复盘轨迹材料账本"
         assert left >= 0
         assert grid_width <= heatmap.width()
     finally:
@@ -81,6 +82,8 @@ def test_calendar_panel_updates_replay_signal(monkeypatch) -> None:
 
     try:
         assert panel._signal_strip.accessibleName() == "复盘历史信号带"
+        assert panel._heatmap.accessibleName() == "复盘轨迹材料账本"
+        assert panel._heatmap.accessibleDescription() == "2 个活跃复盘日, 1 个已生成总结"
         assert max(panel._signal_strip._samples) == 30
         assert panel._signal_strip._metrics["peak_day"] == "2026-07-03"
         assert panel._active_metric._value.text() == "2"

@@ -14,6 +14,7 @@ from typing import Callable
 from PySide6.QtCore import QPointF, QRect, QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import (
     QBrush, QColor, QFont, QLinearGradient, QMouseEvent, QPainter, QPainterPath, QPen,
+    QRadialGradient,
 )
 from PySide6.QtWidgets import (
     QDialog, QFrame, QHBoxLayout, QLabel, QPushButton, QTextBrowser, QVBoxLayout, QWidget,
@@ -247,9 +248,15 @@ class HeatmapView(QWidget):
         self.setMinimumHeight(7 * (self.CELL + self.GAP) + self.HEADER_H + 8)
         self.setMouseTracking(True)
         self._hover: tuple[int, int] | None = None
+        self.setAccessibleName("复盘轨迹材料账本")
+        self.setAccessibleDescription("等待复盘轨迹写入")
+        self.setStyleSheet("background: transparent;")
 
     def set_activity(self, activity_rows: list[dict]) -> None:
         self._activity = {r["d"]: r for r in activity_rows}
+        active = sum(1 for row in activity_rows if int(row.get("mc", 0) or 0) > 0)
+        summaries = sum(1 for row in activity_rows if row.get("has_summary"))
+        self.setAccessibleDescription(f"{active} 个活跃复盘日, {summaries} 个已生成总结")
         self.update()
 
     def sizeHint(self) -> QSize:
@@ -281,11 +288,16 @@ class HeatmapView(QWidget):
 
     def paintEvent(self, ev):
         p = QPainter(self)
-        p.setRenderHint(QPainter.RenderHint.Antialiasing, False)
-        p.fillRect(self.rect(), QColor(theme.BG_SURFACE))
+        p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        shell = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        self._paint_material_shell(p, shell)
 
         weeks = self._days_back // 7 + 1
         cell, gap, left = self._grid_metrics()
+        grid_top = self.HEADER_H
+        grid_bottom = self.HEADER_H + 7 * (cell + gap) - gap
+        grid_rect = QRectF(left, grid_top, weeks * cell + (weeks - 1) * gap, 7 * cell + 6 * gap)
+        self._paint_replay_floor(p, grid_rect, weeks, cell, gap)
 
         # 头部 月份标签
         p.setPen(QColor(theme.FG_FAINT))
@@ -293,15 +305,21 @@ class HeatmapView(QWidget):
         font.setPointSize(9)
         p.setFont(font)
         last_month = -1
+        month_columns: list[int] = []
         for c in range(weeks):
             d = self._day_at(c, 0)
             if d and d.month != last_month:
+                month_columns.append(c)
                 p.drawText(QRect(left + c * (cell + gap), 0, 50, self.HEADER_H),
                            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
                            f"{d.month}月")
                 last_month = d.month
+        self._paint_month_separators(p, month_columns, left, cell, gap, grid_top, grid_bottom)
 
         # 格子
+        active_points: list[QPointF] = []
+        summary_points: list[QPointF] = []
+        cells: list[tuple[QRectF, int, bool, bool]] = []
         for c in range(weeks):
             for r in range(7):
                 d = self._day_at(c, r)
@@ -312,21 +330,134 @@ class HeatmapView(QWidget):
                 ds = d.isoformat()
                 row = self._activity.get(ds, {})
                 level = _bucket(int(row.get("mc", 0)))
-                color = _HEAT_COLORS[level]
-                rect = QRect(x, y, cell, cell)
-                p.setBrush(QBrush(color))
-                if self._hover == (c, r):
-                    p.setPen(QPen(QColor(theme.FOCUS_RING), 1))
-                else:
-                    p.setPen(QPen(QColor(theme.BORDER_SOFT), 1))
-                p.drawRoundedRect(rect, 3, 3)
+                rect = QRectF(x, y, cell, cell)
+                has_summary = bool(row.get("has_summary"))
+                is_hover = self._hover == (c, r)
+                cells.append((rect, level, has_summary, is_hover))
+                if level > 0:
+                    active_points.append(rect.center())
+                if has_summary:
+                    summary_points.append(rect.center())
 
-                # 有 summary 标记
-                if row.get("has_summary"):
-                    p.setPen(QColor(theme.FG))
-                    p.drawText(rect, Qt.AlignmentFlag.AlignCenter, "·")
+        self._paint_activity_trace(p, active_points)
+        for rect, level, has_summary, is_hover in cells:
+            self._paint_day_cell(p, rect, level, has_summary, is_hover)
 
         p.end()
+
+    def _paint_material_shell(self, painter: QPainter, rect: QRectF) -> None:
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(0, 0, 0, 64))
+        painter.drawRoundedRect(rect.adjusted(2.0, 5.0, -2.0, 2.0), theme.RADIUS_LG + 1, theme.RADIUS_LG + 1)
+
+        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
+        material.setColorAt(0.0, QColor(255, 255, 255, 8))
+        material.setColorAt(0.38, QColor(126, 174, 211, 12))
+        material.setColorAt(0.72, QColor(theme.BG_PANEL))
+        material.setColorAt(1.0, QColor(0, 0, 0, 28))
+        painter.setBrush(QBrush(material))
+        painter.setPen(QPen(QColor(255, 255, 255, 18), 1))
+        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+
+        top_light = QLinearGradient(QPointF(rect.left() + 16, rect.top()), QPointF(rect.right() - 16, rect.top()))
+        top_light.setColorAt(0.0, QColor(126, 174, 211, 0))
+        top_light.setColorAt(0.25, QColor(126, 174, 211, 30))
+        top_light.setColorAt(0.58, QColor(255, 255, 255, 20))
+        top_light.setColorAt(1.0, QColor(126, 174, 211, 0))
+        painter.setPen(QPen(QBrush(top_light), 1.0))
+        painter.drawLine(QPointF(rect.left() + 14, rect.top() + 1.2), QPointF(rect.right() - 14, rect.top() + 1.2))
+
+    def _paint_replay_floor(self, painter: QPainter, grid: QRectF, weeks: int, cell: int, gap: int) -> None:
+        floor = QRectF(grid.left() - 6, grid.top() + grid.height() * 0.58, grid.width() + 12, grid.height() * 0.46)
+        floor_grad = QLinearGradient(floor.topLeft(), floor.topRight())
+        floor_grad.setColorAt(0.0, QColor(126, 174, 211, 0))
+        floor_grad.setColorAt(0.50, QColor(126, 174, 211, 18))
+        floor_grad.setColorAt(1.0, QColor(182, 168, 137, 0))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QBrush(floor_grad))
+        painter.drawRoundedRect(floor, 6, 6)
+
+        vanishing = QPointF(grid.center().x(), grid.top() - 18)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        for row in range(4):
+            y = floor.top() + floor.height() * row / 3
+            painter.setPen(QPen(QColor(255, 255, 255, 8 + row * 4), 0.8))
+            painter.drawLine(QPointF(floor.left(), y), QPointF(floor.right(), y))
+        for index in range(0, weeks, 6):
+            x = grid.left() + index * (cell + gap)
+            painter.setPen(QPen(QColor(255, 255, 255, 7), 0.8))
+            painter.drawLine(QPointF(x, floor.bottom()), vanishing)
+
+    def _paint_month_separators(
+        self,
+        painter: QPainter,
+        columns: list[int],
+        left: int,
+        cell: int,
+        gap: int,
+        top: int,
+        bottom: int,
+    ) -> None:
+        for col in columns[1:]:
+            x = left + col * (cell + gap) - gap / 2
+            separator = QLinearGradient(QPointF(x, top), QPointF(x, bottom))
+            separator.setColorAt(0.0, QColor(255, 255, 255, 0))
+            separator.setColorAt(0.45, QColor(255, 255, 255, 18))
+            separator.setColorAt(1.0, QColor(255, 255, 255, 0))
+            painter.setPen(QPen(QBrush(separator), 0.8))
+            painter.drawLine(QPointF(x, top + 2), QPointF(x, bottom - 2))
+
+    def _paint_activity_trace(self, painter: QPainter, points: list[QPointF]) -> None:
+        if len(points) < 2:
+            return
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        for start, end in zip(points, points[1:]):
+            distance = math.hypot(end.x() - start.x(), end.y() - start.y())
+            if distance > 135:
+                continue
+            painter.setPen(QPen(QColor(0, 0, 0, 34), 2.2))
+            painter.drawLine(start, end)
+            grad = QLinearGradient(start, end)
+            grad.setColorAt(0.0, QColor(126, 174, 211, 16))
+            grad.setColorAt(0.55, QColor(159, 184, 199, 38))
+            grad.setColorAt(1.0, QColor(182, 168, 137, 14))
+            painter.setPen(QPen(QBrush(grad), 0.9))
+            painter.drawLine(start, end)
+
+    def _paint_day_cell(self, painter: QPainter, rect: QRectF, level: int, has_summary: bool, hover: bool) -> None:
+        radius = max(2.5, min(4.0, rect.width() * 0.24))
+        if level <= 0:
+            material = QLinearGradient(rect.topLeft(), rect.bottomRight())
+            material.setColorAt(0.0, QColor(255, 255, 255, 5))
+            material.setColorAt(1.0, QColor(0, 0, 0, 14))
+            border = QColor(255, 255, 255, 16 if not hover else 70)
+            painter.setBrush(QBrush(material))
+            painter.setPen(QPen(border, 1))
+            painter.drawRoundedRect(rect, radius, radius)
+            return
+
+        tone = QColor(_HEAT_COLORS[level])
+        halo = QRadialGradient(rect.center(), rect.width() * 0.88)
+        halo.setColorAt(0.0, QColor(tone.red(), tone.green(), tone.blue(), 42 + level * 10))
+        halo.setColorAt(1.0, QColor(tone.red(), tone.green(), tone.blue(), 0))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QBrush(halo))
+        painter.drawEllipse(rect.center(), rect.width() * 0.82, rect.height() * 0.72)
+
+        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
+        material.setColorAt(0.0, QColor(255, 255, 255, 24 + level * 7))
+        material.setColorAt(0.48, tone)
+        material.setColorAt(1.0, QColor(0, 0, 0, 58))
+        painter.setBrush(QBrush(material))
+        border = QColor(theme.FOCUS_RING) if hover else QColor(255, 255, 255, 24 + level * 7)
+        painter.setPen(QPen(border, 1.1 if hover else 0.9))
+        painter.drawRoundedRect(rect, radius, radius)
+
+        if has_summary:
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.setPen(QPen(QColor(255, 255, 255, 92), 0.9))
+            inset = max(2.0, rect.width() * 0.22)
+            painter.drawEllipse(rect.adjusted(inset, inset, -inset, -inset))
 
     def mouseMoveEvent(self, ev: QMouseEvent):
         c, r = self._coord_to_cell(ev.position().x(), ev.position().y())
@@ -1078,10 +1209,6 @@ class CalendarPanel(QWidget):
         layout.addWidget(self._empty_trail)
 
         self._heatmap = HeatmapView()
-        self._heatmap.setStyleSheet(
-            f"background: {theme.BG_SURFACE}; border: 1px solid {theme.BORDER_SOFT}; "
-            f"border-radius: {theme.RADIUS_LG}px;"
-        )
         self._heatmap.day_clicked.connect(self.day_clicked.emit)
         layout.addWidget(self._heatmap, 1)
 
