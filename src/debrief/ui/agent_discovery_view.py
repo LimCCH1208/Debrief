@@ -106,7 +106,7 @@ class AgentDiscoveryView(QWidget):
         self._agents: dict[str, AgentInfo] = {}
         self._cards: dict[str, AgentCard] = {}
         self._active_id: str | None = None
-        self._taglines: dict[str, str] = {}  # path -> 中文短描述
+        self._project_indexes: dict[str, dict] = {}  # path -> 记忆索引
         self.setStyleSheet(f"AgentDiscoveryView {{ background: {theme.BG}; }}")
         self._build()
 
@@ -163,13 +163,15 @@ class AgentDiscoveryView(QWidget):
 
     def set_agents(self, agents: list[AgentInfo]) -> None:
         self._agents = {a.id: a for a in agents}
-        # 预填缓存里已有的标签 (新项目要等 LLM 跑完才有, 缓存命中的瞬时出来)
+        # 预填缓存里已有的项目记忆索引; 没有缓存时用本地文件做一个轻量索引.
         cached = project_namer.load_cache()
         for a in agents:
             for p in a.projects:
-                tag = cached.get(p.path, {}).get("tagline")
-                if tag:
-                    self._taglines[p.path] = tag
+                idx = project_namer.get_cached_project_index(p.path)
+                if idx is None and p.path not in cached:
+                    idx = project_namer.build_local_project_index(p.path)
+                if idx:
+                    self._project_indexes[p.path] = idx
         # 清空旧卡片
         while self._cards_row.count():
             item = self._cards_row.takeAt(0)
@@ -209,7 +211,9 @@ class AgentDiscoveryView(QWidget):
             return
         for p in a.projects:
             item = QListWidgetItem(self._format_project(p))
+            item.setSizeHint(QSize(0, 82))
             item.setData(Qt.ItemDataRole.UserRole, (a.id, p))
+            item.setToolTip(p.path)
             self._project_list.addItem(item)
 
     def _empty_message(self, agent_id: str, agent_name: str) -> str:
@@ -222,16 +226,37 @@ class AgentDiscoveryView(QWidget):
 
     def _format_project(self, p: AgentProject) -> str:
         date = p.last_active[:10] if p.last_active else "?"
-        tag = self._taglines.get(p.path)
-        if tag:
-            return f"{p.name}  —  {tag}    ·  {date}    ·  {p.path}"
-        return f"{p.name}    ·  {date}    ·  {p.path}"
+        idx = self._project_indexes.get(p.path)
+        if idx is None:
+            idx = project_namer.build_local_project_index(p.path)
+            self._project_indexes[p.path] = idx
+        title = idx.get("title") or p.name
+        tagline = idx.get("tagline") or ""
+        detail = idx.get("detail") or ""
+        cues = idx.get("cues") or []
+        tech = idx.get("tech") or []
+        line1 = f"{title}  —  {tagline}    ·  {date}" if tagline else f"{title}    ·  {date}"
+        line2 = f"  {detail}" if detail else f"  文件夹: {p.name}"
+        extras = []
+        if cues:
+            extras.append("记忆点: " + " / ".join(cues[:4]))
+        if tech:
+            extras.append("技术: " + " / ".join(tech[:4]))
+        line3 = "  " + "    ·    ".join(extras) if extras else f"  路径: {p.path}"
+        return "\n".join([line1, line2, line3])
 
     def apply_taglines(self, taglines: dict[str, str]) -> None:
         """合并新拿到的标签 (路径 -> 短描述), 当前列表立即重绘."""
         if not taglines:
             return
-        self._taglines.update(taglines)
+        cache = project_namer.load_cache()
+        for path, tag in taglines.items():
+            idx = project_namer.get_cached_project_index(path)
+            if idx is None and path in cache:
+                idx = cache[path]
+            if idx is None:
+                idx = {"title": Path(path).name, "tagline": tag, "detail": tag}
+            self._project_indexes[path] = idx
         if self._active_id and self._active_id in self._agents:
             self._on_card_clicked(self._active_id)
 

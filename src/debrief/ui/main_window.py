@@ -366,7 +366,10 @@ class MainWindow(QMainWindow):
             return
         cached = project_namer.load_cache()
         all_paths = self._agent_view.all_project_paths()
-        need = [p for p in all_paths if p not in cached or not cached[p].get("tagline")]
+        need = [
+            p for p in all_paths
+            if not project_namer.cache_entry_is_complete(cached.get(p))
+        ]
         if not need:
             return
         if not (self._router.config.api_key or os.environ.get("OPENAI_API_KEY")):

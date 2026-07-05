@@ -67,7 +67,7 @@ class ImportWorker(QThread):
 
 
 class TaglineWorker(AsyncWorker):
-    """LLM 给每个项目生成中文标签 (10-15 字). 跑完一个就 emit one_done."""
+    """LLM 给每个项目生成中文记忆索引. 跑完一个就 emit one_done."""
     one_done = Signal(str, str)
     all_done = Signal()
 

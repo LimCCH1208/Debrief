@@ -1,10 +1,10 @@
-"""调 LLM 给项目生成中文「这是个啥」标签.
+"""调 LLM 给项目生成中文「这是个啥」记忆索引.
 
 输入: 项目路径 (本地存在的目录)
-输出: 10-15 字中文短描述, 如 "GUI agent 桌面助手" / "飞书消息桥接 daemon"
+输出: 标题 + 一句话用途 + 细节提示 + 记忆点, 帮用户一眼想起项目.
 
-缓存: %APPDATA%/debrief/project_tagline_cache.json
-    {<path>: {"tagline": "...", "name_hint": "<原文件夹名>"}}
+缓存: 平台数据目录/debrief/project_tagline_cache.json
+    {<path>: {"schema": 2, "title": "...", "tagline": "...", "detail": "..."}}
 
 LLM 失败 / 超时 / 没有 key → 返回 None, UI 退化为文件夹名显示.
 """
@@ -12,6 +12,9 @@ from __future__ import annotations
 
 import json
 import os
+import platform
+import re
+import tomllib
 from pathlib import Path
 
 from loguru import logger
@@ -19,13 +22,25 @@ from loguru import logger
 from ..core.llm_router import LLMRouter
 
 
+_CACHE_SCHEMA = 2
 _MAX_README_LINES = 60
 _MAX_TREE_ENTRIES = 25
 _MAX_FILE_BYTES = 6000  # 单文件读取上限
+_SKIP_DIRS = {"node_modules", "__pycache__", "build", "dist", ".venv", "venv", ".git"}
 
 
 def _appdata() -> Path:
-    p = Path(os.environ.get("APPDATA") or Path.home()) / "debrief"
+    override = os.environ.get("DEBRIEF_DATA_DIR")
+    if override:
+        p = Path(override).expanduser()
+    else:
+        system = platform.system().lower()
+        if system == "darwin":
+            p = Path.home() / "Library" / "Application Support" / "debrief"
+        elif system == "windows":
+            p = Path(os.environ.get("APPDATA") or Path.home()) / "debrief"
+        else:
+            p = Path(os.environ.get("XDG_DATA_HOME") or (Path.home() / ".local" / "share")) / "debrief"
     p.mkdir(parents=True, exist_ok=True)
     return p
 
@@ -58,6 +73,27 @@ def get_cached_tagline(path: str) -> str | None:
     return load_cache().get(path, {}).get("tagline")
 
 
+def cache_entry_is_complete(entry: dict | None) -> bool:
+    """Return True when a cache entry has the v2 detailed memory index."""
+    if not isinstance(entry, dict):
+        return False
+    try:
+        schema = int(entry.get("schema") or 1)
+    except (TypeError, ValueError):
+        return False
+    if schema < _CACHE_SCHEMA:
+        return False
+    return bool(entry.get("title") and entry.get("tagline") and entry.get("detail"))
+
+
+def get_cached_project_index(path: str) -> dict | None:
+    """Return a normalized project index from cache, supporting old v1 entries."""
+    entry = load_cache().get(path)
+    if not isinstance(entry, dict):
+        return None
+    return _normalize_index(entry, Path(path))
+
+
 def _read_head_bytes(p: Path, max_bytes: int) -> str:
     try:
         with p.open("r", encoding="utf-8", errors="replace") as fh:
@@ -66,26 +102,31 @@ def _read_head_bytes(p: Path, max_bytes: int) -> str:
         return ""
 
 
+def _iter_visible_children(path: Path) -> list[Path]:
+    try:
+        children = []
+        for c in sorted(path.iterdir(), key=lambda x: x.name.lower()):
+            if c.name.startswith(".") and c.name not in {".env.example", ".github"}:
+                continue
+            if c.name in _SKIP_DIRS:
+                continue
+            children.append(c)
+            if len(children) >= _MAX_TREE_ENTRIES:
+                break
+        return children
+    except OSError:
+        return []
+
+
 def _gather_context(path: Path) -> str:
     """收集 LLM 输入: 一级文件树 + README + pyproject/package.json/Cargo.toml 头部."""
     parts: list[str] = []
 
     # 1) 一级目录树
-    try:
-        children = []
-        for c in sorted(path.iterdir(), key=lambda x: x.name):
-            if c.name.startswith(".") and c.name not in {".env.example"}:
-                continue
-            if c.name in {"node_modules", "__pycache__", "build", "dist", ".venv", "venv"}:
-                continue
-            children.append(c)
-            if len(children) >= _MAX_TREE_ENTRIES:
-                break
-        if children:
-            tree = "\n".join(f"{'📁' if c.is_dir() else '📄'} {c.name}" for c in children)
-            parts.append(f"项目文件树 (顶层):\n{tree}")
-    except OSError:
-        pass
+    children = _iter_visible_children(path)
+    if children:
+        tree = "\n".join(f"{'[dir]' if c.is_dir() else '[file]'} {c.name}" for c in children)
+        parts.append(f"项目文件树 (顶层):\n{tree}")
 
     # 2) README
     for name in ("README.md", "readme.md", "README.rst", "README.txt"):
@@ -108,6 +149,169 @@ def _gather_context(path: Path) -> str:
     return "\n\n---\n\n".join(parts) if parts else "(没找到 README 或元文件)"
 
 
+def _first_readme(path: Path) -> tuple[str, str] | None:
+    for name in ("README.md", "readme.md", "README.rst", "README.txt"):
+        f = path / name
+        if f.exists() and f.is_file():
+            head = _read_head_bytes(f, _MAX_FILE_BYTES)
+            if head.strip():
+                return name, head
+    return None
+
+
+def _compact_space(text: str) -> str:
+    return re.sub(r"\s+", " ", (text or "").strip())
+
+
+def _clip(text: str, limit: int) -> str:
+    text = _compact_space(text)
+    return text[:limit].rstrip(" ,，。.;；:：/-") if len(text) > limit else text
+
+
+def _read_project_metadata(path: Path) -> dict:
+    """Best-effort local metadata from pyproject/package/Cargo/go files."""
+    pyproject = path / "pyproject.toml"
+    if pyproject.exists():
+        try:
+            data = tomllib.loads(pyproject.read_text(encoding="utf-8", errors="replace"))
+            project = data.get("project") or {}
+            return {
+                "name": project.get("name"),
+                "description": project.get("description"),
+                "dependencies": project.get("dependencies") or [],
+            }
+        except Exception:
+            pass
+    package = path / "package.json"
+    if package.exists():
+        try:
+            data = json.loads(package.read_text(encoding="utf-8", errors="replace"))
+            deps = list((data.get("dependencies") or {}).keys())
+            deps += list((data.get("devDependencies") or {}).keys())
+            return {
+                "name": data.get("name"),
+                "description": data.get("description"),
+                "dependencies": deps,
+            }
+        except Exception:
+            pass
+    cargo = path / "Cargo.toml"
+    if cargo.exists():
+        try:
+            data = tomllib.loads(cargo.read_text(encoding="utf-8", errors="replace"))
+            package_data = data.get("package") or {}
+            return {
+                "name": package_data.get("name"),
+                "description": package_data.get("description"),
+                "dependencies": list((data.get("dependencies") or {}).keys()),
+            }
+        except Exception:
+            pass
+    go_mod = path / "go.mod"
+    if go_mod.exists():
+        head = _read_head_bytes(go_mod, 1000)
+        m = re.search(r"^module\s+(.+)$", head, re.MULTILINE)
+        return {"name": m.group(1).strip() if m else None, "description": None, "dependencies": []}
+    return {}
+
+
+def _read_readme_summary(path: Path) -> tuple[str | None, str | None]:
+    found = _first_readme(path)
+    if not found:
+        return None, None
+    _name, text = found
+    lines = [line.strip() for line in text.splitlines()[:_MAX_README_LINES]]
+    title = None
+    body_lines: list[str] = []
+    for line in lines:
+        if not line:
+            continue
+        if title is None and line.startswith("#"):
+            title = line.lstrip("#").strip()
+            continue
+        if line.startswith("!") or line.startswith("[!") or line.startswith("```"):
+            continue
+        body_lines.append(line.lstrip("-* ").strip())
+        if len(body_lines) >= 4:
+            break
+    return title, _compact_space(" ".join(body_lines)) or None
+
+
+def _detect_tech(path: Path, dependencies: list | None = None) -> list[str]:
+    names = {c.name for c in _iter_visible_children(path)}
+    deps = " ".join(map(str, dependencies or [])).lower()
+    tech: list[str] = []
+    checks = [
+        ("Python", "pyproject.toml" in names or "requirements.txt" in names or any(path.glob("*.py"))),
+        ("PySide6", "pyside6" in deps),
+        ("Qt", "pyqt" in deps or "pyside" in deps),
+        ("LLM", "litellm" in deps or "openai" in deps or "anthropic" in deps),
+        ("Node", "package.json" in names),
+        ("React", "react" in deps or "vite" in deps or "next" in deps),
+        ("Rust", "Cargo.toml" in names),
+        ("Go", "go.mod" in names),
+        ("SQLite", "sqlite" in deps or any(path.rglob("*.db"))),
+        ("Docker", "Dockerfile" in names or "docker-compose.yml" in names),
+        ("Tests", "tests" in names or "test" in names),
+    ]
+    for label, ok in checks:
+        if ok and label not in tech:
+            tech.append(label)
+    return tech[:6]
+
+
+def _path_cues(path: Path) -> list[str]:
+    children = _iter_visible_children(path)
+    names = [c.name for c in children[:10]]
+    cues: list[str] = []
+    for preferred in ("src", "app", "debrief", "main.py", "README.md", "package.json", "pyproject.toml", "tests"):
+        if preferred in names:
+            cues.append(preferred)
+    for name in names:
+        if len(cues) >= 4:
+            break
+        if name not in cues:
+            cues.append(name)
+    return cues[:4]
+
+
+def build_local_project_index(path: str | Path) -> dict:
+    """Build a no-LLM memory index from local files.
+
+    This is intentionally cheap and deterministic; the LLM later upgrades the
+    same fields with richer wording.
+    """
+    p = Path(path)
+    metadata = _read_project_metadata(p)
+    readme_title, readme_body = _read_readme_summary(p)
+    display_title = _clip(str(metadata.get("name") or readme_title or p.name), 24)
+    description = _clip(str(metadata.get("description") or readme_body or ""), 48)
+    tech = _detect_tech(p, metadata.get("dependencies") or [])
+    cues = _path_cues(p)
+    if description:
+        tagline = description
+    elif tech:
+        tagline = f"{'/'.join(tech[:3])} 项目"
+    else:
+        tagline = "本地代码项目"
+    detail_bits = []
+    if tech:
+        detail_bits.append("技术: " + " / ".join(tech[:4]))
+    if cues:
+        detail_bits.append("入口线索: " + " / ".join(cues[:4]))
+    detail = "；".join(detail_bits) or f"路径: {p}"
+    return {
+        "schema": _CACHE_SCHEMA,
+        "title": display_title,
+        "tagline": _clip(tagline, 56),
+        "detail": _clip(detail, 90),
+        "cues": cues,
+        "tech": tech,
+        "name_hint": p.name,
+        "source": "local",
+    }
+
+
 def _clean_tagline(text: str) -> str | None:
     text = text.strip()
     # 去掉前后引号 / 中文括号 / 多余空白
@@ -122,53 +326,175 @@ def _clean_tagline(text: str) -> str | None:
     return text
 
 
-async def summarize_project(router: LLMRouter, path: str) -> str | None:
-    """调 LLM 生成一句中文标签. 失败/无 key/超时 → None."""
+def _extract_json_object(raw: str) -> dict | None:
+    """Parse a single JSON object from a sometimes-chatty LLM response."""
+    if not raw:
+        return None
+    text = raw.strip()
+    fence = re.search(r"```(?:json)?\s*(.*?)\s*```", text, re.DOTALL | re.IGNORECASE)
+    if fence:
+        text = fence.group(1)
+
+    candidates = [text]
+    start = text.find("{")
+    if start >= 0:
+        depth = 0
+        in_string = False
+        escaped = False
+        for i, ch in enumerate(text[start:], start=start):
+            if in_string:
+                if escaped:
+                    escaped = False
+                elif ch == "\\":
+                    escaped = True
+                elif ch == '"':
+                    in_string = False
+                continue
+            if ch == '"':
+                in_string = True
+            elif ch == "{":
+                depth += 1
+            elif ch == "}":
+                depth -= 1
+                if depth == 0:
+                    candidates.append(text[start:i + 1])
+                    break
+
+    for candidate in candidates:
+        candidate = candidate.strip()
+        if not candidate:
+            continue
+        try:
+            parsed = json.loads(candidate)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(parsed, dict):
+            return parsed
+    return None
+
+
+def _clean_str(value, limit: int) -> str:
+    return _clip(str(value or ""), limit)
+
+
+def _clean_list(value, *, limit: int, item_limit: int = 18) -> list[str]:
+    if isinstance(value, str):
+        parts = re.split(r"[,，/、|]\s*", value)
+    elif isinstance(value, list):
+        parts = value
+    else:
+        parts = []
+    out: list[str] = []
+    for part in parts:
+        s = _clean_str(part, item_limit)
+        if s and s not in out:
+            out.append(s)
+        if len(out) >= limit:
+            break
+    return out
+
+
+def _normalize_index(raw: dict, path: Path, fallback: dict | None = None) -> dict:
+    fallback_data = fallback
+
+    def fb(key: str):
+        nonlocal fallback_data
+        if fallback_data is None:
+            fallback_data = build_local_project_index(path)
+        return fallback_data.get(key)
+
+    title = _clean_str(raw.get("title") or raw.get("display_name") or fb("title") or path.name, 24)
+    tagline = _clean_str(raw.get("tagline") or raw.get("summary") or fb("tagline") or "", 56)
+    detail = _clean_str(raw.get("detail") or raw.get("memory_detail") or raw.get("description") or fb("detail") or "", 90)
+    cues = _clean_list(raw.get("cues") or raw.get("memory_cues") or fb("cues"), limit=4)
+    tech = _clean_list(raw.get("tech") or raw.get("tech_stack") or fb("tech"), limit=6)
+    if not tagline:
+        tagline = _clean_str(detail or title, 56)
+    if not detail:
+        detail = _clean_str(tagline, 90)
+    return {
+        "schema": _CACHE_SCHEMA,
+        "title": title,
+        "tagline": tagline,
+        "detail": detail,
+        "cues": cues,
+        "tech": tech,
+        "name_hint": path.name,
+        "source": raw.get("source") or "llm",
+    }
+
+
+async def summarize_project_index(router: LLMRouter, path: str) -> dict | None:
+    """调 LLM 生成详细项目记忆索引. 失败/无 key/超时 → None."""
     p = Path(path)
     if not p.exists() or not p.is_dir():
         return None
+    local = build_local_project_index(p)
     context = _gather_context(p)
-    # 实测: Gemini 不喜欢 "只输出标签本身, 不要前缀" 这种死命令, 容易卡在「一个」.
-    # 改成例子驱动 + 单条 user 消息, 它能稳定吐 15 字内中文.
     prompt = (
         f"项目文件夹名: {p.name}\n\n"
         f"{context}\n\n"
-        "给这个项目起个 10-15 字的中文标签, 直接说它是什么. "
-        "例如:「人人可用的 AI 桌面屏幕助手」/「飞书消息桥接 daemon」/「AI 代码复盘平台」.\n"
-        "直接输出一行标签:"
+        "请给这个项目生成一个【项目记忆索引】, 用来显示在项目列表里, 目标是: "
+        "用户一眼就知道它是做什么的, 并能想起当时项目细节。\n\n"
+        "严格输出 JSON 对象, 不要 markdown, 字段如下:\n"
+        "{\n"
+        '  "title": "8-16 字中文短标题, 不要只翻译文件夹名",\n'
+        '  "tagline": "18-32 字, 说清用户/产品用途, 不是技术栈堆砌",\n'
+        '  "detail": "35-70 字, 带一个能唤起记忆的实现细节/数据流/入口文件/功能场景",\n'
+        '  "cues": ["2-4 个记忆点, 如入口文件/核心功能/业务对象"],\n'
+        '  "tech": ["2-5 个主要技术或框架"]\n'
+        "}\n\n"
+        "规则:\n"
+        "- 禁止空泛词: 小工具、测试项目、AI 项目、代码项目。\n"
+        "- title/tagline/detail 三个字段不能互相重复。\n"
+        "- 优先从 README/文件树/依赖推断真实用途; 不确定就写推断但要具体。\n"
+        "- 直接输出 JSON:"
     )
-    # 实测 Gemini 2.5 Pro 走 dmxapi 偶尔 stream 提前结束 (只吐 1-2 字).
-    # 用「短答即重试」兜底, 最多 2 次, 每次提高 temperature 让 stream 更稳.
     last_raw = ""
-    for attempt, temp in enumerate((0.5, 0.8)):
+    for attempt, temp in enumerate((0.3, 0.6)):
         chunks: list[str] = []
         try:
             async for chunk in router.ask_with_messages(
                 [{"role": "user", "content": prompt}],
                 temperature=temp,
-                max_tokens=400,
+                max_tokens=700,
             ):
                 chunks.append(chunk)
         except Exception as e:
-            logger.warning("summarize_project failed for {} attempt {}: {}", path, attempt, e)
+            logger.warning("summarize_project_index failed for {} attempt {}: {}", path, attempt, e)
             continue
         raw = "".join(chunks).strip()
         last_raw = raw or last_raw
-        cleaned = _clean_tagline(raw)
-        if cleaned and len(cleaned) >= 6:  # 至少 6 字才算有效标签
-            return cleaned
-        logger.info("tagline too short for {} (attempt {}): {!r}", path, attempt, raw)
-    return _clean_tagline(last_raw)  # 兜底返回最后一次, 哪怕短
+        parsed = _extract_json_object(raw)
+        if parsed:
+            index = _normalize_index(parsed, p, fallback=local)
+            if len(index["tagline"]) >= 8 and len(index["detail"]) >= 12:
+                return index
+        logger.info("project index parse failed for {} (attempt {}): {!r}", path, attempt, raw[:120])
+    # Backward-compatible fallback: if the model returned a plain line, keep it.
+    cleaned = _clean_tagline(last_raw)
+    if cleaned:
+        local["tagline"] = cleaned
+        local["source"] = "llm_text"
+        return _normalize_index(local, p)
+    return None
+
+
+async def summarize_project(router: LLMRouter, path: str) -> str | None:
+    """Backward-compatible API: return the detailed index tagline."""
+    index = await summarize_project_index(router, path)
+    return index.get("tagline") if index else None
 
 
 async def summarize_and_cache(router: LLMRouter, path: str) -> str | None:
-    """带缓存的 summarize. 命中 cache 立即返回, 否则调 LLM + 写 cache."""
+    """带缓存的 summarize. 命中 v2 cache 立即返回, 否则调 LLM + 写 cache."""
     cache = load_cache()
-    hit = cache.get(path, {}).get("tagline")
-    if hit:
-        return hit
-    tag = await summarize_project(router, path)
-    if tag:
-        cache[path] = {"tagline": tag, "name_hint": Path(path).name}
+    cached = cache.get(path)
+    if cache_entry_is_complete(cached):
+        return cached.get("tagline")
+    index = await summarize_project_index(router, path)
+    if index:
+        cache[path] = index
         save_cache(cache)
-    return tag
+        return index.get("tagline")
+    return None
