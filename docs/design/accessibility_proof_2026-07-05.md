@@ -16,7 +16,7 @@ Reduced Motion:
 
 - Automated tests: `tests/test_theme_accessibility.py`, `tests/test_settings_dialog.py`, `tests/test_project_intake_signal.py`, `tests/test_app_navigation_rail.py`, `tests/test_home_widget.py`, `tests/test_main_window_shell.py`, `tests/test_thinking_indicator.py`, and component-specific UI tests.
 - Runtime flags: `DEBRIEF_REDUCE_MOTION` and `QT_ACCESSIBILITY_REDUCE_MOTION`.
-- Components respecting reduced motion: `DebtMapWidget` spatial repair pulses, debt insight banner signal, agent discovery memory-intake trace, project-intake drag signal, AI generation stage rail, curriculum project handoff rail, single-lesson repair signal, split-workbench repair context ribbon, chat repair lens, inline paragraph review question trace, practice action rail, static practice readiness fallback, concept mastery rail, calendar empty replay trail, settings model-link signal, Mac shell status rail, lesson feedback animation, app-shell page fade, onboarding tooltip fade, and project transition overlay.
+- Components respecting reduced motion: `DebtMapWidget` spatial repair pulses, debt insight banner signal, agent discovery memory-intake trace, project-intake drag signal, AI generation stage rail, curriculum project handoff rail, project-transition handoff projection stage, single-lesson repair signal, split-workbench repair context ribbon, chat repair lens, inline paragraph review question trace, practice action rail, static practice readiness fallback, concept mastery rail, calendar empty replay trail, settings model-link signal, Mac shell status rail, lesson feedback animation, app-shell page fade, onboarding tooltip fade, and project transition overlay.
 - Selective motion guard: the shell status rail stays static in idle and completed states, and only animates during active process states such as import, diagnosis, AI review, scanning, generation, or practice-running. The code/chat repair context ribbon stays still when project memory is already bound and no process is running; it animates only for active repair/generation states. The practice repair strip also stays still until sandbox execution is active. The AI generation rail animates only the active-stage pulse and stays still under reduced motion. The knowledge-tree concept signal strip also respects reduced-motion settings; the concept ledger and evidence inspector remain static.
 
 Keyboard and Focus:
@@ -33,6 +33,7 @@ Keyboard and Focus:
 - The onboarding path guide exposes current step count, title, short description, skip action, continue/start action, and focus cutout target without depending on motion.
 - Agent discovery has a designed empty memory state with text labels for source, index, review readiness, and the memory-intake trace, so users without discovered agent projects are not left with an empty interactive container.
 - The knowledge-debt repair graph exposes a stable accessible name and a text description of the current repair priority order, so the DNA lattice, volumetric nodes, and repair pulse are explanatory support rather than the only way to understand the state.
+- Project handoff transition exposes previous project, current project, current step, step-rail position, and projection-stage description as text. The material stage and scan line stop under reduced motion, so the futuristic transfer effect is not the only way to understand project switching.
 - Project intake exposes the drag target as text and as a reduced-motion-safe material signal with local folder, index, and replay stages plus an accessible description for the folder -> index -> replay path. Invalid folders and stale agent paths expose title, failed stage, path, reason, and recovery guidance in the project issue dialog; all spatial signal cores are decorative support only and stop animation when reduced motion is enabled.
 - Knowledge-debt insight exposes model setup, generation, failure, collapsed summary, and expanded summary states as text. The compact signal strip animates only while debt insight is generating and stops when reduced motion is enabled.
 - AI generation waiting exposes stage names, elapsed time, current stage, and matching text tips, so progress is not communicated by motion alone.
@@ -76,6 +77,9 @@ Visual Evidence:
 - Material repair graph diagnosis: `tools/test_reports/ui_audit/219_agent_discovery_repair_graph_material.png`
 - Repair graph hero: `tools/test_reports/ui_audit/220_debt_map_repair_graph_hero.png`
 - Compact project repair graph: `tools/test_reports/ui_audit/221_project_card_repair_graph_compact.png`
+- Material project transition handoff: `tools/test_reports/ui_audit/226_project_transition_material_handoff.png`
+- Material project switch handoff: `tools/test_reports/ui_audit/227_project_switch_material_handoff.png`
+- Compact material project handoff: `tools/test_reports/ui_audit/228_project_transition_material_handoff_compact.png`
 - Compact curriculum handoff rail: `tools/test_reports/ui_audit/58_curriculum_handoff_1024.png`
 - Handoff rail motion: `tools/test_reports/ui_audit/59_project_handoff_rail_motion_strip.png`
 - Curriculum material progress rail: `tools/test_reports/ui_audit/197_curriculum_material_progress_rail.png`
@@ -221,6 +225,9 @@ Visual Evidence:
 - Onboarding focus layer: `tools/test_reports/ui_audit/43_onboarding_muted_focus_tooltip.png`
 - Project transition motion: `tools/test_reports/ui_audit/52_project_to_cockpit_motion.gif`
 - Project transition depth state: `tools/test_reports/ui_audit/55_project_transition_depth_overlay.png`
+- Material project transition handoff: `tools/test_reports/ui_audit/226_project_transition_material_handoff.png`
+- Material project switch handoff: `tools/test_reports/ui_audit/227_project_switch_material_handoff.png`
+- Compact material project handoff: `tools/test_reports/ui_audit/228_project_transition_material_handoff_compact.png`
 
 ## Remaining Manual Checks
 

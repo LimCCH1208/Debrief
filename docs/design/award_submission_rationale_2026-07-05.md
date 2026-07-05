@@ -17,6 +17,7 @@ That grammar now appears across:
 - Agent discovery and project diagnosis.
 - First-run empty memory state with a selective memory-intake trace.
 - Project-to-curriculum transition.
+- Material project-handoff projection stage for switching between project memories.
 - Persistent project handoff rail inside the curriculum cockpit.
 - Curriculum repair-path sidebar for lesson navigation.
 - Curriculum sidebar state cards for no-project, generating, and error states.
@@ -56,6 +57,8 @@ Differentiation: debrief is not a chatbot, LMS, or static code explanation tool.
 Sustainability: The design reduces cognitive load, replaces blank AI states with visual next-action guidance, respects reduced-motion preferences, keeps contrast guarded by tests, and treats long-session learning comfort as a first-class requirement.
 
 Motion governance: debrief does not make every surface dynamic. Motion is reserved for state changes that help the learner understand "what is happening now" or "where this project moved next." Idle, completed, and context-bound states stay still; the app-shell rail only animates during import, diagnosis, AI review, scanning, generation, or practice-running states, and the code/chat repair ribbon now animates only when the repair status is actively processing.
+
+Project-handoff transition governance: project switching now uses a material projection stage rather than a flat modal. The transition combines a quiet glass slab, perspective floor, text-backed handoff chip, stage rail, and a low-saturation repair graph scan so the learner sees previous project memory becoming the current repair path. This future-facing treatment is reserved for the handoff moment only; the lesson cockpit, code reader, settings, history, and dense recall surfaces stay calmer.
 
 App-shell navigation governance: the Mac client no longer hides primary paths behind the system menu. A slim in-app navigation rail exposes project memory, curriculum, code Q&A, knowledge tree, and history as the product's core loop, while staying visually quieter than the learning surface below.
 
@@ -224,6 +227,9 @@ Chat governance: the AI panel now behaves like a code-bound replay composer inst
 - Repair graph hero: `tools/test_reports/ui_audit/220_debt_map_repair_graph_hero.png`
 - Compact project repair graph: `tools/test_reports/ui_audit/221_project_card_repair_graph_compact.png`
 - Project transition depth: `tools/test_reports/ui_audit/55_project_transition_depth_overlay.png`
+- Material project transition handoff: `tools/test_reports/ui_audit/226_project_transition_material_handoff.png`
+- Material project switch handoff: `tools/test_reports/ui_audit/227_project_switch_material_handoff.png`
+- Compact material project handoff: `tools/test_reports/ui_audit/228_project_transition_material_handoff_compact.png`
 - Curriculum handoff rail: `tools/test_reports/ui_audit/57_curriculum_project_handoff_rail.png`
 - Compact handoff rail: `tools/test_reports/ui_audit/58_curriculum_handoff_1024.png`
 - Handoff rail motion strip: `tools/test_reports/ui_audit/59_project_handoff_rail_motion_strip.png`
