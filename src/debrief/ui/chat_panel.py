@@ -2,13 +2,14 @@
 from __future__ import annotations
 
 import asyncio
+import math
 import traceback
 from typing import Callable
 
-from PySide6.QtCore import QObject, Qt, QThread, QTimer, Signal
-from PySide6.QtGui import QColor, QFont, QKeyEvent, QTextCharFormat, QTextCursor
+from PySide6.QtCore import QPointF, QRectF, QObject, QSize, Qt, QThread, QTimer, Signal
+from PySide6.QtGui import QBrush, QColor, QFont, QKeyEvent, QLinearGradient, QPainter, QPen, QTextCharFormat, QTextCursor
 from PySide6.QtWidgets import (
-    QHBoxLayout, QLabel, QPushButton, QTextBrowser, QTextEdit, QVBoxLayout, QWidget,
+    QHBoxLayout, QLabel, QPushButton, QStackedWidget, QTextBrowser, QTextEdit, QVBoxLayout, QWidget,
 )
 
 from . import theme
@@ -77,6 +78,184 @@ class _ChatInput(QTextEdit):
         super().keyPressEvent(event)
 
 
+def _tone(color: str | QColor, alpha: int) -> QColor:
+    qcolor = QColor(color)
+    qcolor.setAlpha(max(0, min(255, alpha)))
+    return qcolor
+
+
+def _shorten(text: str, limit: int) -> str:
+    text = (text or "").strip()
+    if len(text) <= limit:
+        return text
+    return text[: max(4, limit - 1)] + "…"
+
+
+class _ChatRepairLens(QWidget):
+    """Empty-state lens that turns a selected code line into a repair prompt."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._file_path = ""
+        self._line = 0
+        self._line_text = ""
+        self._phase = 0.0
+        self._timer = QTimer(self)
+        self._timer.setInterval(46)
+        self._timer.timeout.connect(self._advance)
+        self.setMinimumHeight(260)
+        self.setAccessibleName("AI 复盘修复镜头")
+        self.setToolTip("选中代码行后, debrief 会把代码证据接入 AI 复盘和练习固化")
+        self.setStyleSheet("background: transparent;")
+
+    def sizeHint(self) -> QSize:
+        return QSize(420, 300)
+
+    def set_context(self, file_path: str | None, line: int | None, line_text: str | None) -> None:
+        self._file_path = file_path or ""
+        self._line = max(0, int(line or 0))
+        self._line_text = (line_text or "").strip()
+        self.update()
+
+    def showEvent(self, event):  # noqa: N802 - Qt override
+        super().showEvent(event)
+        if not theme.reduce_motion_enabled() and not self._timer.isActive():
+            self._timer.start()
+
+    def hideEvent(self, event):  # noqa: N802 - Qt override
+        if self._timer.isActive():
+            self._timer.stop()
+        super().hideEvent(event)
+
+    def set_animation_phase(self, phase: float) -> None:
+        """Set deterministic animation phase for visual audit screenshots."""
+        self._phase = phase % 1.0
+        self.update()
+
+    def _advance(self) -> None:
+        if theme.reduce_motion_enabled():
+            return
+        self._phase = (self._phase + 0.012) % 1.0
+        self.update()
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(12, 12, -12, -12)
+
+        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
+        material.setColorAt(0.0, QColor(255, 255, 255, 9))
+        material.setColorAt(0.46, _tone(theme.DEBT_PRIMARY, 20))
+        material.setColorAt(1.0, QColor(0, 0, 0, 0))
+        painter.setPen(QPen(QColor(255, 255, 255, 24), 1))
+        painter.setBrush(QBrush(material))
+        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+
+        cx = rect.center().x()
+        cy = rect.center().y() - rect.height() * 0.06
+        radius = min(rect.width(), rect.height()) * 0.24
+        self._paint_lens(painter, QPointF(cx, cy), radius)
+        self._paint_copy(painter, rect, cy, radius)
+        painter.end()
+
+    def _paint_lens(self, painter: QPainter, center: QPointF, radius: float) -> None:
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        for layer in range(3):
+            stretch = 0.52 + layer * 0.18
+            alpha = 42 - layer * 10
+            painter.setPen(QPen(QColor(255, 255, 255, alpha), 0.8))
+            painter.drawEllipse(center, radius * (0.78 + layer * 0.18), radius * stretch)
+
+        points = [
+            ("代码证据", -0.55, theme.DEBT_PRIMARY),
+            ("疑问", 0.0, theme.ACCENT),
+            ("复盘", 0.55, theme.DEBT_RISK),
+        ]
+        node_points: list[QPointF] = []
+        for _label, offset, _tone_color in points:
+            node_points.append(QPointF(center.x() + radius * 1.08 * offset, center.y()))
+
+        painter.setPen(QPen(QColor(0, 0, 0, 46), 3.0))
+        painter.drawLine(QPointF(node_points[0].x(), center.y() + 1.6), QPointF(node_points[-1].x(), center.y() + 1.6))
+        painter.setPen(QPen(QColor(255, 255, 255, 34), 1.1))
+        painter.drawLine(node_points[0], node_points[-1])
+
+        pulse_x = node_points[0].x() + (node_points[-1].x() - node_points[0].x()) * self._phase
+        pulse = QPointF(pulse_x, center.y())
+        tail = QPointF(max(node_points[0].x(), pulse_x - radius * 0.46), center.y())
+        painter.setPen(QPen(_tone(theme.DEBT_PRIMARY, 64), 1.8))
+        painter.drawLine(tail, pulse)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(_tone(theme.FG, 82))
+        painter.drawEllipse(pulse, 2.7, 2.7)
+
+        for idx, (label, _offset, tone_color) in enumerate(points):
+            point = node_points[idx]
+            active = idx == (0 if self._file_path else 1)
+            node_r = 7 if active else 5.4
+            node_material = QLinearGradient(
+                QPointF(point.x() - node_r, point.y() - node_r),
+                QPointF(point.x() + node_r, point.y() + node_r),
+            )
+            node_material.setColorAt(0, QColor(255, 255, 255, 56 if active else 32))
+            node_material.setColorAt(0.45, _tone(tone_color, 108 if active else 74))
+            node_material.setColorAt(1, QColor(0, 0, 0, 48))
+            painter.setBrush(QColor(0, 0, 0, 42))
+            painter.drawEllipse(QPointF(point.x() + 1.2, point.y() + 2), node_r + 2, node_r + 2)
+            painter.setBrush(QBrush(node_material))
+            painter.drawEllipse(point, node_r, node_r)
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.setPen(QPen(_tone(tone_color, 118), 1.0))
+            painter.drawEllipse(point, node_r, node_r)
+
+            font = QFont()
+            font.setPointSize(8)
+            font.setBold(active)
+            painter.setFont(font)
+            painter.setPen(QPen(QColor(theme.FG_DIM if not active else theme.FG)))
+            painter.drawText(QRectF(point.x() - 38, point.y() + 11, 76, 14), Qt.AlignmentFlag.AlignCenter, label)
+
+    def _paint_copy(self, painter: QPainter, rect: QRectF, cy: float, radius: float) -> None:
+        has_context = bool(self._file_path and self._line)
+        top = rect.top() + 16
+        label = "AI 复盘镜头"
+        title = "选中一行代码, 让 debrief 开始复盘" if not has_context else f"{self._file_path}:{self._line}"
+        body = (
+            "左侧点代码行后, 这里会把证据、问题和练习动作接成一条路径。"
+            if not has_context
+            else _shorten(self._line_text or "这一行代码会作为 AI 复盘证据。", 72)
+        )
+
+        eyebrow = QFont()
+        eyebrow.setPointSize(8)
+        eyebrow.setBold(True)
+        painter.setFont(eyebrow)
+        painter.setPen(QPen(QColor(theme.ACCENT)))
+        painter.drawText(QRectF(rect.left() + 18, top, rect.width() - 36, 14), Qt.AlignmentFlag.AlignCenter, label)
+
+        title_font = QFont()
+        title_font.setPointSize(11)
+        title_font.setBold(True)
+        painter.setFont(title_font)
+        painter.setPen(QPen(QColor(theme.FG)))
+        painter.drawText(
+            QRectF(rect.left() + 28, cy + radius * 0.75, rect.width() - 56, 20),
+            Qt.AlignmentFlag.AlignCenter,
+            _shorten(title, 52),
+        )
+
+        body_font = QFont()
+        body_font.setPointSize(9)
+        painter.setFont(body_font)
+        painter.setPen(QPen(QColor(theme.FG_DIM)))
+        painter.drawText(
+            QRectF(rect.left() + 34, cy + radius * 0.75 + 25, rect.width() - 68, 38),
+            Qt.AlignmentFlag.AlignCenter | Qt.TextFlag.TextWordWrap,
+            body,
+        )
+
+
 class ChatPanel(QWidget):
     """聊天面板。
 
@@ -141,6 +320,11 @@ class ChatPanel(QWidget):
         self._current_line: int | None = None
         self._current_file_path: str | None = None
 
+        self._body_stack = QStackedWidget()
+        self._body_stack.setStyleSheet("QStackedWidget { background: transparent; border: none; }")
+        self._lens = _ChatRepairLens()
+        self._body_stack.addWidget(self._lens)
+
         self._view = QTextBrowser()
         self._view.setOpenExternalLinks(True)
         f = QFont(theme.FONT_UI.split(",")[0].strip(' "'))
@@ -151,7 +335,9 @@ class ChatPanel(QWidget):
             f"border: 1px solid {theme.BORDER_SOFT}; "
             f"border-radius: {theme.RADIUS_LG}px; padding: 12px; }}"
         )
-        layout.addWidget(self._view, 1)
+        self._body_stack.addWidget(self._view)
+        self._body_stack.setCurrentWidget(self._lens)
+        layout.addWidget(self._body_stack, 1)
 
         # Step 2c+: 「思考中…」指示器. 在 _view 和 _input 之间, 平时隐藏.
         # Workflow B+: 默认样式加左 3px accent 竖线 — 区别于普通 label, 醒目度↑
@@ -178,6 +364,7 @@ class ChatPanel(QWidget):
         self._worker: StreamWorker | None = None
         self._buffer: list[str] = []
         self._streaming = False
+        self._has_messages = False
         self._explanation_card: ExplanationCard | None = None
         # 当前流式属于哪种模式 — main_window 在 start_stream 前用 set_stream_mode 标好
         # "anchor" 表示这次流完要插 3 按钮卡片, "free" 表示不要
@@ -196,6 +383,7 @@ class ChatPanel(QWidget):
             self._quick_btn.setText("解释这一行")
             self._quick_btn.setAccessibleName("解释这一行")
             self._quick_btn.setEnabled(False)
+            self._lens.set_context(None, None, None)
             return
         # Step 2 Part C: 行或文件变了, 老的 3 按钮卡片不再适用, 清掉
         if (self._current_line != line) or (self._current_file_path != file_path):
@@ -212,6 +400,7 @@ class ChatPanel(QWidget):
             short_path = file_path
         self._context_label.setText(f"📍 <code>{short_path}</code>:{line} — <span style='color:{theme.FG_FAINT}'>{snippet}</span>")
         self._context_label.setTextFormat(Qt.TextFormat.RichText)
+        self._lens.set_context(short_path, line, line_text)
         # Step 2 Part A: 按钮文字带行号 + 启用
         self._current_line = line
         self._current_file_path = file_path
@@ -293,6 +482,7 @@ class ChatPanel(QWidget):
 
     def append_assistant_start(self) -> None:
         """流式开头：插入"复盘"标题，把光标定位到正文起点。"""
+        self._show_chat_body()
         cur = self._view.textCursor()
         cur.movePosition(QTextCursor.MoveOperation.End)
         # Workflow B+: 复盘标题加 accent 色 + 加粗 + 用 border-left 模拟 section title
@@ -361,6 +551,7 @@ class ChatPanel(QWidget):
 
     def append_error(self, msg: str) -> None:
         self._streaming = False
+        self._show_chat_body()
         # 短的原因贴到"思考失败"红框, 长的细节贴到聊天区
         short = msg.split("\n")[0].strip()[:80] or "未知原因"
         self._show_thinking_failed(short)
@@ -380,6 +571,7 @@ class ChatPanel(QWidget):
         self._append_bubble("user", text)
 
     def _append_bubble(self, role: str, text: str) -> None:
+        self._show_chat_body()
         cur = self._view.textCursor()
         cur.movePosition(QTextCursor.MoveOperation.End)
         if role == "user":
@@ -442,6 +634,13 @@ class ChatPanel(QWidget):
     def clear(self) -> None:
         self._view.clear()
         self._buffer = []
+        self._has_messages = False
+        self._body_stack.setCurrentWidget(self._lens)
+
+    def _show_chat_body(self) -> None:
+        if not self._has_messages:
+            self._has_messages = True
+            self._body_stack.setCurrentWidget(self._view)
 
 
 def _escape(text: str) -> str:

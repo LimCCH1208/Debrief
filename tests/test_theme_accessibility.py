@@ -107,3 +107,22 @@ def test_repair_context_ribbon_respects_reduce_motion(monkeypatch) -> None:
         assert not ribbon._timer.isActive()
     finally:
         ribbon.hide()
+
+
+def test_chat_repair_lens_respects_reduce_motion(monkeypatch) -> None:
+    monkeypatch.setenv("DEBRIEF_REDUCE_MOTION", "1")
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.chat_panel import _ChatRepairLens
+
+    app = QApplication.instance() or QApplication([])
+    lens = _ChatRepairLens()
+    lens.set_context("src/app.py", 12, "def run():")
+    lens.show()
+    app.processEvents()
+
+    try:
+        assert not lens._timer.isActive()
+    finally:
+        lens.hide()

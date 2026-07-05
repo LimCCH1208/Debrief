@@ -18,6 +18,7 @@ That grammar now appears across:
 - Project-to-curriculum transition.
 - Persistent project handoff rail inside the curriculum cockpit.
 - Repair context ribbon inside the code/chat workbench.
+- AI repair lens inside the empty chat state.
 - Long-running AI generation.
 - Lesson cockpit and completion archive.
 - Empty states, onboarding, settings, knowledge tree, calendar, code, and chat.
@@ -32,7 +33,7 @@ Function: The main flow is legible for zero-base users: find a project, see the 
 
 Differentiation: debrief is not a chatbot, LMS, or static code explanation tool. Its identity lives in the transition from project memory to personal repair path, and now remains visible even in the code/chat workbench.
 
-Sustainability: The design reduces cognitive load, respects reduced-motion preferences, keeps contrast guarded by tests, and treats long-session learning comfort as a first-class requirement.
+Sustainability: The design reduces cognitive load, replaces blank AI states with visual next-action guidance, respects reduced-motion preferences, keeps contrast guarded by tests, and treats long-session learning comfort as a first-class requirement.
 
 ## Submission Evidence
 
@@ -48,6 +49,10 @@ Sustainability: The design reduces cognitive load, respects reduced-motion prefe
 - Split workbench repair ribbon: `tools/test_reports/ui_audit/60_split_workbench_repair_ribbon.png`
 - Compact split workbench repair ribbon: `tools/test_reports/ui_audit/61_split_workbench_repair_ribbon_1024.png`
 - Repair ribbon motion strip: `tools/test_reports/ui_audit/62_repair_context_ribbon_motion_strip.png`
+- Split workbench chat repair lens: `tools/test_reports/ui_audit/63_split_workbench_chat_repair_lens.png`
+- Compact chat repair lens: `tools/test_reports/ui_audit/64_split_workbench_chat_lens_1024.png`
+- Chat repair lens: `tools/test_reports/ui_audit/65_chat_repair_lens_standalone.png`
+- Chat repair lens motion strip: `tools/test_reports/ui_audit/66_chat_repair_lens_motion_strip.png`
 - Project-to-cockpit motion: `tools/test_reports/ui_audit/52_project_to_cockpit_motion.gif`
 - Empty repair state: `tools/test_reports/ui_audit/56_lesson_empty_depth_state.png`
 
