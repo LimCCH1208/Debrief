@@ -116,3 +116,36 @@ def test_knowledge_tree_view_updates_concept_signal(monkeypatch) -> None:
         assert view._tree.topLevelItemCount() == 2
     finally:
         view.close()
+
+
+def test_knowledge_tree_empty_rows_use_ledger_state(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("DEBRIEF_REDUCE_MOTION", "1")
+    from PySide6.QtWidgets import QApplication
+
+    class DummyDb:
+        def get_user_knowledge_for_tree(self) -> list[dict]:
+            return []
+
+    class DummyMainWindow:
+        _db = DummyDb()
+        _concepts: list[dict] = []
+
+    app = QApplication.instance() or QApplication([])
+    view = KnowledgeTreeView()
+    view.load_data(DummyMainWindow())
+    view.resize(960, 620)
+    view.show()
+    app.processEvents()
+
+    try:
+        assert not view._tree.isVisible()
+        assert view._empty_ledger.isVisible()
+        assert view._empty_ledger.accessibleName() == "知识账本空状态"
+        assert view._empty_ledger._signal.accessibleName() == "知识账本接入信号"
+        assert view._empty_ledger._title.text() == "等待第一组项目概念"
+        assert "复盘 → 概念 → 项目记忆" in view._empty_ledger._detail.text()
+        assert view._tree.topLevelItemCount() == 0
+        assert view._summary.text() == "0 个概念"
+    finally:
+        view.close()

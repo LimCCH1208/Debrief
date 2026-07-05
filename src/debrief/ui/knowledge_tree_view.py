@@ -17,7 +17,7 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import (
     QAbstractItemView, QFrame, QHBoxLayout, QHeaderView, QLabel, QPushButton,
-    QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget,
+    QSizePolicy, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget,
 )
 
 from ..engine import mastery_ladder
@@ -406,6 +406,154 @@ class _InspectorLine(QWidget):
         self._value.setText(value or "—")
 
 
+class _LedgerEmptySignal(QWidget):
+    """Static evidence path for the empty knowledge ledger."""
+
+    _STEPS = (
+        ("复盘", theme.DEBT_PRIMARY),
+        ("概念", theme.ACCENT),
+        ("记忆", theme.STATUS_MASTERED),
+    )
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setMinimumHeight(58)
+        self.setMaximumHeight(66)
+        self.setAccessibleName("知识账本接入信号")
+        self.setToolTip("代码复盘、概念抽取和项目记忆的接入状态")
+        self.setStyleSheet("background: transparent;")
+
+    def sizeHint(self) -> QSize:
+        return QSize(520, 62)
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 4.5, -0.5, -4.5)
+
+        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
+        material.setColorAt(0.0, QColor(255, 255, 255, 8))
+        material.setColorAt(0.48, _alpha(theme.DEBT_PRIMARY, 14))
+        material.setColorAt(1.0, QColor(0, 0, 0, 0))
+        painter.setPen(QPen(QColor(255, 255, 255, 20), 1))
+        painter.setBrush(QBrush(material))
+        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+
+        left = rect.left() + rect.width() * 0.18
+        right = rect.right() - rect.width() * 0.18
+        y = rect.center().y() - 3
+        points = [QPointF(left + (right - left) * index / 2, y) for index in range(3)]
+
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(QColor(0, 0, 0, 44), 3))
+        painter.drawLine(QPointF(left, y + 1.7), QPointF(right, y + 1.7))
+        painter.setPen(QPen(QColor(255, 255, 255, 28), 1))
+        painter.drawLine(QPointF(left, y), QPointF(right, y))
+
+        font = QFont()
+        font.setPointSize(7)
+        painter.setFont(font)
+        for index, ((label, tone), point) in enumerate(zip(self._STEPS, points)):
+            active = index == 1
+            radius = 5.8 if active else 4.8
+            node = QLinearGradient(
+                QPointF(point.x() - radius, point.y() - radius),
+                QPointF(point.x() + radius, point.y() + radius),
+            )
+            node.setColorAt(0.0, QColor(255, 255, 255, 46 if active else 28))
+            node.setColorAt(0.48, _alpha(tone, 106 if active else 74))
+            node.setColorAt(1.0, QColor(0, 0, 0, 52))
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(0, 0, 0, 42))
+            painter.drawEllipse(QPointF(point.x() + 1.0, point.y() + 1.8), radius + 1.8, radius + 1.8)
+            painter.setBrush(QBrush(node))
+            painter.drawEllipse(point, radius, radius)
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.setPen(QPen(_alpha(tone, 112 if active else 76), 1))
+            painter.drawEllipse(point, radius, radius)
+            painter.setPen(QColor(theme.FG if active else theme.FG_DIM))
+            painter.drawText(
+                QRectF(point.x() - 28, rect.bottom() - 16, 56, 12),
+                Qt.AlignmentFlag.AlignCenter,
+                label,
+            )
+        painter.end()
+
+
+class _LedgerEmptyRow(QFrame):
+    def __init__(self, label: str, value: str, tone: str, parent=None):
+        super().__init__(parent)
+        self.setObjectName("LedgerEmptyRow")
+        self.setStyleSheet(
+            f"QFrame#LedgerEmptyRow {{ background: {theme.BG}; "
+            f"border: 1px solid {theme.BORDER_SOFT}; border-radius: {theme.RADIUS_MD}px; }}"
+            "QLabel { background: transparent; }"
+        )
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(11, 8, 11, 8)
+        layout.setSpacing(8)
+        left = QLabel(label)
+        left.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 11px;")
+        right = QLabel(value)
+        right.setWordWrap(True)
+        right.setStyleSheet(f"color: {tone}; font-size: 11px; font-weight: 650;")
+        layout.addWidget(left)
+        layout.addStretch(1)
+        layout.addWidget(right, 2)
+
+
+class _KnowledgeLedgerEmptyState(QFrame):
+    """Designed empty state for the grouped concept ledger."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setObjectName("KnowledgeLedgerEmptyState")
+        self.setAccessibleName("知识账本空状态")
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
+        self.setStyleSheet(
+            f"QFrame#KnowledgeLedgerEmptyState {{ background: {theme.BG_PANEL}; "
+            f"border: 1px solid {theme.BORDER_SOFT}; border-radius: {theme.RADIUS_LG}px; }}"
+            "QLabel { background: transparent; }"
+        )
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(18, 16, 18, 16)
+        layout.setSpacing(10)
+
+        eyebrow = QLabel("知识账本")
+        eyebrow.setStyleSheet(f"color: {theme.ACCENT}; font-size: 10px; font-weight: 700;")
+        layout.addWidget(eyebrow)
+
+        self._title = QLabel("等待第一组项目概念")
+        self._title.setWordWrap(True)
+        self._title.setStyleSheet(f"color: {theme.FG}; font-size: 18px; font-weight: 750;")
+        layout.addWidget(self._title)
+
+        self._body = QLabel("完成一次代码复盘后，概念会按领域、证据来源和掌握度进入这里。")
+        self._body.setWordWrap(True)
+        self._body.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 12px;")
+        layout.addWidget(self._body)
+
+        self._signal = _LedgerEmptySignal()
+        layout.addWidget(self._signal)
+
+        for label, value, tone in (
+            ("来源", "等待代码复盘", theme.DEBT_PRIMARY),
+            ("结构", "领域 · 证据 · 掌握度", theme.ACCENT),
+            ("下一步", "回到代码 + 聊天生成第一组概念", theme.STATUS_MASTERED),
+        ):
+            layout.addWidget(_LedgerEmptyRow(label, value, tone))
+
+        self._detail = QLabel("复盘 → 概念 → 项目记忆 · 等待接入")
+        self._detail.setWordWrap(True)
+        self._detail.setStyleSheet(
+            f"color: {theme.FG_FAINT}; font-size: 10px; "
+            f"border-top: 1px solid {theme.BORDER_SOFT}; padding-top: 8px;"
+        )
+        layout.addWidget(self._detail)
+        layout.addStretch(1)
+
+
 class KnowledgeTreeView(QWidget):
     """Grouped concept mastery view."""
 
@@ -456,6 +604,10 @@ class KnowledgeTreeView(QWidget):
         body.setContentsMargins(0, 0, 0, 0)
         body.setSpacing(12)
 
+        left_stack = QVBoxLayout()
+        left_stack.setContentsMargins(0, 0, 0, 0)
+        left_stack.setSpacing(0)
+
         self._tree = QTreeWidget()
         self._tree.setColumnCount(4)
         self._tree.setHeaderLabels(["概念节点", "状态", "证据", "XP"])
@@ -488,7 +640,12 @@ class KnowledgeTreeView(QWidget):
         header.setSectionResizeMode(1, QHeaderView.ResizeMode.ResizeToContents)
         header.setSectionResizeMode(2, QHeaderView.ResizeMode.ResizeToContents)
         header.setSectionResizeMode(3, QHeaderView.ResizeMode.ResizeToContents)
-        body.addWidget(self._tree, 1)
+        left_stack.addWidget(self._tree, 1)
+
+        self._empty_ledger = _KnowledgeLedgerEmptyState()
+        self._empty_ledger.hide()
+        left_stack.addWidget(self._empty_ledger, 1)
+        body.addLayout(left_stack, 1)
 
         self._inspector = _KnowledgeInspector()
         body.addWidget(self._inspector)
@@ -501,12 +658,13 @@ class KnowledgeTreeView(QWidget):
         self._overview.set_metrics(_atlas_metrics(rows))
         self._signal_strip.set_rows(rows)
         if not rows:
-            empty = QTreeWidgetItem(["还没有知识记录", "等待 AI 复盘生成", "", ""])
-            empty.setForeground(0, QBrush(QColor(theme.FG_DIM)))
-            self._tree.addTopLevelItem(empty)
+            self._tree.hide()
+            self._empty_ledger.show()
             self._summary.setText("0 个概念")
             self._inspector.set_empty("完成一次代码复盘后，概念、来源项目和练习状态会汇入这里。")
             return
+        self._empty_ledger.hide()
+        self._tree.show()
 
         grouped: dict[str, dict[str, list[dict]]] = defaultdict(lambda: defaultdict(list))
         for row in rows:
