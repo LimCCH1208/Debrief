@@ -14,9 +14,9 @@ Contrast:
 
 Reduced Motion:
 
-- Automated test: `tests/test_theme_accessibility.py`
+- Automated tests: `tests/test_theme_accessibility.py`, `tests/test_settings_dialog.py`, `tests/test_project_intake_signal.py`, and component-specific UI tests.
 - Runtime flags: `DEBRIEF_REDUCE_MOTION` and `QT_ACCESSIBILITY_REDUCE_MOTION`.
-- Components respecting reduced motion: `DebtMapWidget` spatial repair pulses, agent discovery memory-intake trace, curriculum project handoff rail, split-workbench repair context ribbon, chat repair lens, practice action rail, concept mastery rail, settings model-link signal, Mac shell status rail, lesson feedback animation, app-shell page fade, onboarding tooltip fade, and project transition overlay.
+- Components respecting reduced motion: `DebtMapWidget` spatial repair pulses, agent discovery memory-intake trace, project-intake drag signal, curriculum project handoff rail, split-workbench repair context ribbon, chat repair lens, practice action rail, concept mastery rail, settings model-link signal, Mac shell status rail, lesson feedback animation, app-shell page fade, onboarding tooltip fade, and project transition overlay.
 - Selective motion guard: the shell status rail stays static in idle and completed states, and only animates during active process states such as import, diagnosis, AI review, scanning, generation, or practice-running. The knowledge-tree concept signal strip also respects reduced-motion settings; the concept ledger and evidence inspector remain static.
 
 Keyboard and Focus:
@@ -29,6 +29,7 @@ Keyboard and Focus:
 - The lesson checkpoint rail exposes the active phase as text: understanding project evidence, validating with practice, and archiving into project memory.
 - The onboarding path guide exposes current step count, title, short description, skip action, continue/start action, and focus cutout target without depending on motion.
 - Agent discovery has a designed empty memory state with text labels for source, index, review readiness, and the memory-intake trace, so users without discovered agent projects are not left with an empty interactive container.
+- Project intake exposes the drag target as text and as a reduced-motion-safe signal with local folder, index, and replay stages.
 - Settings exposes model connection state, API key presence, local storage boundaries, and model-link node state as text, without depending on decorative graphics. The live model-link signal respects reduced-motion settings.
 - Calendar replay exposes active days, sessions, messages, summaries, peak day, and replay signal summary as text metrics in addition to the heatmap and signal strip.
 - Concept expansion choices expose standard button behavior, visible focus, text labels, tooltips, completion text, and a numeric progress label in addition to the visual rail.
@@ -50,6 +51,9 @@ Visual Evidence:
 - Compact empty memory: `tools/test_reports/ui_audit/79_agent_discovery_empty_memory_1024.png`
 - Agent memory intake trace: `tools/test_reports/ui_audit/109_agent_memory_intake_trace.png`
 - Compact memory intake trace: `tools/test_reports/ui_audit/110_agent_memory_intake_trace_1024.png`
+- Agent project-intake signal: `tools/test_reports/ui_audit/131_agent_discovery_project_intake_signal.png`
+- Drop-zone project-intake signal: `tools/test_reports/ui_audit/132_drop_zone_project_intake_signal.png`
+- Compact drop-zone project intake: `tools/test_reports/ui_audit/133_drop_zone_project_intake_compact.png`
 - Compact curriculum: `tools/test_reports/ui_audit/25_curriculum_1024_accessibility.png`
 - Reduced motion debt map: `tools/test_reports/ui_audit/23_debt_map_reduce_motion.png`
 - Depth motion debt map: `tools/test_reports/ui_audit/54_debt_map_depth_motion_strip.png`

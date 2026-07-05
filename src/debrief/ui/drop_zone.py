@@ -2,49 +2,53 @@
 from __future__ import annotations
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QLabel, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from . import theme
-from .icon_loader import load_pixmap
+from .project_intake_signal import ProjectIntakeSignal
 
 
 class DropZone(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
+        self.setStyleSheet(f"DropZone {{ background: {theme.BG}; }}")
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(40, 40, 40, 40)
+        layout.setContentsMargins(46, 42, 46, 42)
         layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
-
-        # Workflow B+: 顶部加 48px accent 色 book SVG (assets 里没 folder-open, book 是最近的)
-        # 给纯文字加图形锚点; 失败时不显示, 不破坏布局
-        icon_label = QLabel()
-        icon_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        icon_label.setStyleSheet("background: transparent;")
-        try:
-            pix = load_pixmap("book", 48, theme.ACCENT)
-            if not pix.isNull():
-                icon_label.setPixmap(pix)
-        except Exception:
-            pass
+        layout.setSpacing(18)
 
         title = QLabel("拖入项目文件夹")
         title.setAlignment(Qt.AlignmentFlag.AlignCenter)
         title.setStyleSheet(
-            f"font-size: 16px; color: {theme.FG}; font-family: {theme.FONT_UI}; "
-            f"font-weight: 600; margin-top: 12px;"
+            f"font-size: 26px; color: {theme.FG}; font-family: {theme.FONT_UI}; "
+            "font-weight: 750; background: transparent;"
         )
 
-        hint = QLabel("把你想复盘的项目目录拖进窗口任意位置")
+        hint = QLabel("把你想复盘的项目目录拖进窗口，debrief 会接入代码证据、知识负债和下一节课。")
         hint.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        hint.setStyleSheet(f"font-size: 12px; color: {theme.FG_DIM}; margin-top: 12px;")
+        hint.setWordWrap(True)
+        hint.setMaximumWidth(620)
+        hint.setStyleSheet(f"font-size: 13px; color: {theme.FG_DIM}; background: transparent;")
 
-        small = QLabel("debrief 不教你写代码——它陪你把已经写过的代码重新看一遍")
-        small.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        small.setStyleSheet(f"font-size: 12px; color: {theme.FG_FAINT}; margin-top: 32px;")
+        self._signal = ProjectIntakeSignal(compact=False, active=True)
+        self._signal.setMaximumWidth(760)
+
+        chips = QHBoxLayout()
+        chips.setContentsMargins(0, 0, 0, 0)
+        chips.setSpacing(8)
+        chips.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        for text in ("本机项目", "代码证据", "AI 复盘", "练习固化"):
+            chip = QLabel(text)
+            chip.setStyleSheet(
+                f"color: {theme.FG_DIM}; background: {theme.BG_SURFACE}; "
+                f"border: 1px solid #34383F; border-radius: {theme.RADIUS_LG}px; "
+                "padding: 5px 10px; font-size: 11px;"
+            )
+            chips.addWidget(chip)
 
         layout.addStretch(1)
-        layout.addWidget(icon_label)
         layout.addWidget(title)
         layout.addWidget(hint)
-        layout.addWidget(small)
+        layout.addWidget(self._signal)
+        layout.addLayout(chips)
         layout.addStretch(2)

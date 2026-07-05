@@ -65,6 +65,8 @@ Onboarding governance: the first curriculum guide now behaves like a path-orient
 
 Empty-state governance: the first screen no longer shows blank diagnostic containers when agent memory is unavailable. It presents a compact project-memory state with clear source, index, review readiness, and a small memory-intake trace that explains the agent memory -> local index -> review path without animating the rest of the page.
 
+Project-intake governance: drag-and-drop is no longer a fallback sentence. The first-run agent surface and legacy drop zone now share a restrained project-intake signal that makes the path from local folder -> code evidence -> AI replay visible, while keeping the main discovery and form areas quiet.
+
 Trust-surface governance: settings no longer reuses the repair-star motif as decoration. The model configuration panel now behaves like a trustable model-link surface: a restrained signal trace shows local config, API key, model service, and course generation as one chain, while the surrounding copy still prioritizes connection readiness, local config storage, API key boundaries, and the product areas affected by the model link.
 
 History governance: the calendar view now behaves like a replay ledger rather than a raw heatmap. It summarizes active days, review sessions, message evidence, generated summaries, peak review days, and a low-profile replay signal strip while keeping the grid responsive at compact widths.
@@ -91,6 +93,9 @@ Chat governance: the AI panel now behaves like a code-bound replay composer inst
 - Compact empty memory state: `tools/test_reports/ui_audit/79_agent_discovery_empty_memory_1024.png`
 - Agent memory intake trace: `tools/test_reports/ui_audit/109_agent_memory_intake_trace.png`
 - Compact memory intake trace: `tools/test_reports/ui_audit/110_agent_memory_intake_trace_1024.png`
+- Agent project-intake signal: `tools/test_reports/ui_audit/131_agent_discovery_project_intake_signal.png`
+- Drop-zone project-intake signal: `tools/test_reports/ui_audit/132_drop_zone_project_intake_signal.png`
+- Compact drop-zone project intake: `tools/test_reports/ui_audit/133_drop_zone_project_intake_compact.png`
 - Loading DNA UI: `tools/test_reports/ui_audit/39_thinking_indicator_tonal_dna_no_clip.png`
 - Secondary surfaces: `tools/test_reports/ui_audit/46_settings_material_chinese_labels.png`
 - Settings connected state: `tools/test_reports/ui_audit/80_settings_connection_ready.png`

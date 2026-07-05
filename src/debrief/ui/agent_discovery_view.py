@@ -21,6 +21,7 @@ from ..engine import project_namer
 from . import theme
 from .debt_map import DebtMapWidget, repair_order, score_from_project_index
 from .icon_loader import load_pixmap
+from .project_intake_signal import ProjectIntakeSignal
 
 
 _AGENT_ACCENTS = {
@@ -728,12 +729,8 @@ class AgentDiscoveryView(QWidget):
         root.addStretch(1)
 
         # 兜底拖文件夹提示
-        drop_hint = QLabel("也可以直接拖入一个项目文件夹")
-        drop_hint.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        drop_hint.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
-        drop_hint.setMaximumHeight(22)
-        drop_hint.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 12px;")
-        root.addWidget(drop_hint)
+        self._drop_signal = ProjectIntakeSignal(compact=True, active=True)
+        root.addWidget(self._drop_signal)
 
     # ---------- 数据 ----------
 

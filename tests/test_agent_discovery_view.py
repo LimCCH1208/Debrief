@@ -19,6 +19,7 @@ def test_agent_discovery_shows_designed_empty_state(monkeypatch) -> None:
         assert view._empty_state.isVisible()
         assert view._empty_state._memory_trace.isVisible()
         assert view._empty_state._memory_trace.accessibleName() == "项目记忆接入轨道"
+        assert view._drop_signal.accessibleName() == "项目拖入接入信号"
         assert not view._diagnosis.isVisible()
         assert not view._project_list.isVisible()
     finally:
