@@ -29,6 +29,7 @@ That grammar now appears across:
 - Model connection settings as a trust surface instead of a decorative repair graphic.
 - Calendar replay trail for historical learning rhythm and summary evidence.
 - Concept expansion micro-interaction for line-level follow-up learning.
+- Inline paragraph review drawer for contextual lesson questions.
 
 ## Why It Deserves Gold Consideration
 
@@ -54,6 +55,8 @@ History governance: the calendar view now behaves like a replay ledger rather th
 
 Micro-interaction governance: the line-level explanation follow-up no longer feels like a generic row of colored buttons. It is now a compact concept expansion path with subdued material, visible completion state, and keyboard-friendly button affordances, preserving calm reading flow while making the next learning choices memorable.
 
+Contextual review governance: paragraph-level follow-up now stays inside the lesson surface as a quiet review drawer. The UI exposes scope, status, answer formation, retry states, and compact-width behavior without forcing zero-base users to context-switch into the main chat.
+
 ## Submission Evidence
 
 - Diagnosis UI: `tools/test_reports/ui_audit/37_agent_discovery_muted_geometry.png`
@@ -71,6 +74,10 @@ Micro-interaction governance: the line-level explanation follow-up no longer fee
 - Concept expansion partially open: `tools/test_reports/ui_audit/86_explanation_expansion_partially_open.png`
 - Compact concept expansion path: `tools/test_reports/ui_audit/87_explanation_expansion_compact.png`
 - Compact concept expansion open state: `tools/test_reports/ui_audit/88_explanation_expansion_compact_open.png`
+- Inline paragraph review idle: `tools/test_reports/ui_audit/89_inline_review_drawer_idle.png`
+- Inline paragraph review generating: `tools/test_reports/ui_audit/90_inline_review_drawer_generating.png`
+- Inline paragraph review answered: `tools/test_reports/ui_audit/91_inline_review_drawer_answered.png`
+- Compact inline paragraph review: `tools/test_reports/ui_audit/92_inline_review_drawer_compact.png`
 - Onboarding focus: `tools/test_reports/ui_audit/43_onboarding_muted_focus_tooltip.png`
 - Depth motion strip: `tools/test_reports/ui_audit/54_debt_map_depth_motion_strip.png`
 - Project transition depth: `tools/test_reports/ui_audit/55_project_transition_depth_overlay.png`
