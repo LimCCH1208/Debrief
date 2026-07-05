@@ -4,7 +4,7 @@ Date: 2026-07-06
 
 Reviewer: iF / Red Dot UI Award Judge Agent
 
-Status: Gold-readiness chat-lens pass complete. The internal judge now scores the current UI at an international Gold-readiness threshold.
+Status: Gold-readiness action-dock pass complete. The internal judge now scores the current UI at an international Gold-readiness threshold.
 
 ## Review Basis
 
@@ -100,6 +100,10 @@ Latest Gold-readiness evidence:
 - `/Users/a1-6/Documents/debrief/tools/test_reports/ui_audit/64_split_workbench_chat_lens_1024.png`
 - `/Users/a1-6/Documents/debrief/tools/test_reports/ui_audit/65_chat_repair_lens_standalone.png`
 - `/Users/a1-6/Documents/debrief/tools/test_reports/ui_audit/66_chat_repair_lens_motion_strip.png`
+- `/Users/a1-6/Documents/debrief/tools/test_reports/ui_audit/67_split_workbench_repair_action_dock.png`
+- `/Users/a1-6/Documents/debrief/tools/test_reports/ui_audit/68_repair_action_dock_1024.png`
+- `/Users/a1-6/Documents/debrief/tools/test_reports/ui_audit/69_practice_concept_action_dock.png`
+- `/Users/a1-6/Documents/debrief/tools/test_reports/ui_audit/70_action_dock_motion_strip.png`
 - `/Users/a1-6/Documents/debrief/docs/design/award_submission_rationale_2026-07-05.md`
 - `/Users/a1-6/Documents/debrief/docs/design/accessibility_proof_2026-07-05.md`
 
@@ -115,7 +119,7 @@ Total: 99 / 100
 | Differentiation | 20 / 20 | The code/chat workbench now carries its own repair context ribbon: project memory -> code evidence -> AI Q&A -> practice. This removes the last generic IDE/chat surface from the primary workflow. |
 | Sustainability | 20 / 20 | Blank-state anxiety in the AI panel has been replaced by a compact repair lens that explains the next action visually, while keeping reduced-motion coverage, muted palette, compact-width proof, and contrast tests. |
 
-Verdict: internal Gold-readiness threshold strengthened. The score rises to 99 because the spatial repair language now covers the complete primary loop and the AI panel no longer opens as a generic blank chat surface. Actual iF Gold / Red Dot Best of the Best recognition remains an external jury decision; the remaining proof gap is production Mac footage, not core UI language.
+Verdict: internal Gold-readiness threshold strengthened. The score remains 99, but the evidence is stronger: the bottom action dock now expresses practice and concept mastery as spatial repair actions instead of ordinary utility panels. Actual iF Gold / Red Dot Best of the Best recognition remains an external jury decision; the remaining proof gap is production Mac footage, not core UI language.
 
 ## Previous Strict Re-Review: 98
 
@@ -227,7 +231,7 @@ Verdict: award-candidate direction, not Gold-level. The DNA-star pass moves the 
 
 2. The visual system now reaches beyond panels, sidebars, and reader surfaces into the code/chat workbench. Remaining risk is not concept coverage but production proof and polish under live data.
 
-3. The repair star, handoff rail, repair context ribbon, and chat repair lens now reach diagnosis, loading, project switching transition, lesson cockpit, code/chat workbench, archive, onboarding, settings, and empty states. Remaining risk is production proof: the same spatial continuity should be shown in a real Mac build walkthrough with multiple project switches.
+3. The repair star, handoff rail, repair context ribbon, chat repair lens, practice rail, and concept mastery rail now reach diagnosis, loading, project switching transition, lesson cockpit, code/chat workbench, practice, archive, onboarding, settings, and empty states. Remaining risk is production proof: the same spatial continuity should be shown in a real Mac build walkthrough with multiple project switches.
 
 4. Accessibility evidence now includes a proof sheet, but a final submission should include a VoiceOver walkthrough on the packaged Mac build.
 

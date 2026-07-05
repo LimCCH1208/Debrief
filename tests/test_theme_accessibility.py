@@ -126,3 +126,28 @@ def test_chat_repair_lens_respects_reduce_motion(monkeypatch) -> None:
         assert not lens._timer.isActive()
     finally:
         lens.hide()
+
+
+def test_action_dock_rails_respect_reduce_motion(monkeypatch) -> None:
+    monkeypatch.setenv("DEBRIEF_REDUCE_MOTION", "1")
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.concept_panel import _ConceptMasteryRail
+    from debrief.ui.exercise_panel import _PracticeRepairStrip
+
+    app = QApplication.instance() or QApplication([])
+    strip = _PracticeRepairStrip()
+    rail = _ConceptMasteryRail()
+    strip.set_status("running", "运行中")
+    rail.set_counts(2, 1, 1)
+    strip.show()
+    rail.show()
+    app.processEvents()
+
+    try:
+        assert not strip._timer.isActive()
+        assert not rail._timer.isActive()
+    finally:
+        strip.hide()
+        rail.hide()

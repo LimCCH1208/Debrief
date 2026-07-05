@@ -16,7 +16,7 @@ Reduced Motion:
 
 - Automated test: `tests/test_theme_accessibility.py`
 - Runtime flags: `DEBRIEF_REDUCE_MOTION` and `QT_ACCESSIBILITY_REDUCE_MOTION`.
-- Components respecting reduced motion: `DebtMapWidget` spatial repair pulses, curriculum project handoff rail, split-workbench repair context ribbon, chat repair lens, lesson feedback animation, app-shell page fade, onboarding tooltip fade, and project transition overlay.
+- Components respecting reduced motion: `DebtMapWidget` spatial repair pulses, curriculum project handoff rail, split-workbench repair context ribbon, chat repair lens, practice action rail, concept mastery rail, lesson feedback animation, app-shell page fade, onboarding tooltip fade, and project transition overlay.
 
 Keyboard and Focus:
 
@@ -39,6 +39,8 @@ Visual Evidence:
 - Repair context ribbon motion: `tools/test_reports/ui_audit/62_repair_context_ribbon_motion_strip.png`
 - Compact chat repair lens: `tools/test_reports/ui_audit/64_split_workbench_chat_lens_1024.png`
 - Chat repair lens motion: `tools/test_reports/ui_audit/66_chat_repair_lens_motion_strip.png`
+- Compact action dock: `tools/test_reports/ui_audit/68_repair_action_dock_1024.png`
+- Action dock motion: `tools/test_reports/ui_audit/70_action_dock_motion_strip.png`
 - Onboarding focus layer: `tools/test_reports/ui_audit/43_onboarding_muted_focus_tooltip.png`
 - Project transition motion: `tools/test_reports/ui_audit/52_project_to_cockpit_motion.gif`
 - Project transition depth state: `tools/test_reports/ui_audit/55_project_transition_depth_overlay.png`

@@ -17,9 +17,10 @@ import tempfile
 import time
 from pathlib import Path
 
-from PySide6.QtCore import QObject, Qt, QThread, QTimer, Signal
+from PySide6.QtCore import QPointF, QRectF, QObject, QSize, Qt, QThread, QTimer, Signal
 from PySide6.QtGui import (
-    QColor, QFont, QSyntaxHighlighter, QTextCharFormat, QTextCursor,
+    QBrush, QColor, QFont, QLinearGradient, QPainter, QPen, QSyntaxHighlighter,
+    QTextCharFormat, QTextCursor,
 )
 from PySide6.QtWidgets import (
     QHBoxLayout, QLabel, QPlainTextEdit, QPushButton, QSplitter, QTextEdit,
@@ -90,6 +91,133 @@ class _RunWorker(QObject):
                 pass
 
 
+def _alpha(color: str | QColor, value: int) -> QColor:
+    qcolor = QColor(color)
+    qcolor.setAlpha(max(0, min(255, value)))
+    return qcolor
+
+
+class _PracticeRepairStrip(QWidget):
+    """Micro spatial status for writing, running, and consolidating practice."""
+
+    _STEPS = [
+        ("写代码", theme.DEBT_PRIMARY),
+        ("运行", theme.ACCENT),
+        ("固化", theme.DEBT_RISK),
+    ]
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._phase = 0.0
+        self._active_index = 0
+        self._status = "语法正确"
+        self._tone = "ready"
+        self._timer = QTimer(self)
+        self._timer.setInterval(46)
+        self._timer.timeout.connect(self._advance)
+        self.setMinimumHeight(42)
+        self.setMaximumHeight(46)
+        self.setAccessibleName("练习修复动作轨道")
+        self.setToolTip("写代码、运行、固化概念的练习路径")
+        self.setStyleSheet("background: transparent;")
+
+    def sizeHint(self) -> QSize:
+        return QSize(520, 44)
+
+    def set_status(self, tone: str, text: str) -> None:
+        self._tone = tone
+        self._status = text
+        self._active_index = {"ready": 0, "running": 1, "done": 2, "error": 1}.get(tone, 0)
+        self.update()
+
+    def showEvent(self, event):  # noqa: N802 - Qt override
+        super().showEvent(event)
+        if not theme.reduce_motion_enabled() and not self._timer.isActive():
+            self._timer.start()
+
+    def hideEvent(self, event):  # noqa: N802 - Qt override
+        if self._timer.isActive():
+            self._timer.stop()
+        super().hideEvent(event)
+
+    def set_animation_phase(self, phase: float) -> None:
+        self._phase = phase % 1.0
+        self.update()
+
+    def _advance(self) -> None:
+        if theme.reduce_motion_enabled():
+            return
+        self._phase = (self._phase + 0.018) % 1.0
+        self.update()
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 3.5, -0.5, -3.5)
+
+        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
+        material.setColorAt(0, QColor(255, 255, 255, 7))
+        material.setColorAt(0.48, _alpha(theme.DEBT_PRIMARY, 18))
+        material.setColorAt(1, QColor(0, 0, 0, 0))
+        painter.setPen(QPen(QColor(255, 255, 255, 22), 1))
+        painter.setBrush(QBrush(material))
+        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+
+        left = rect.left() + rect.width() * 0.16
+        right = rect.right() - rect.width() * 0.30
+        y = rect.center().y() + 2
+        points = [QPointF(left + (right - left) * i / 2, y) for i in range(3)]
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(QColor(0, 0, 0, 44), 3))
+        painter.drawLine(QPointF(left, y + 1.8), QPointF(right, y + 1.8))
+        painter.setPen(QPen(QColor(255, 255, 255, 32), 1.1))
+        painter.drawLine(QPointF(left, y), QPointF(right, y))
+
+        pulse_x = left + (right - left) * self._phase
+        painter.setPen(QPen(_alpha(theme.DEBT_PRIMARY if self._tone != "error" else "#ef4444", 72), 1.8))
+        painter.drawLine(QPointF(max(left, pulse_x - rect.width() * 0.08), y), QPointF(pulse_x, y))
+
+        for index, (label, tone) in enumerate(self._STEPS):
+            point = points[index]
+            active = index == self._active_index
+            if self._tone == "error" and index == self._active_index:
+                tone = "#ef4444"
+            radius = 5.8 if active else 4.8
+            node = QLinearGradient(
+                QPointF(point.x() - radius, point.y() - radius),
+                QPointF(point.x() + radius, point.y() + radius),
+            )
+            node.setColorAt(0, QColor(255, 255, 255, 52 if active else 30))
+            node.setColorAt(0.48, _alpha(tone, 108 if active else 72))
+            node.setColorAt(1, QColor(0, 0, 0, 46))
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(0, 0, 0, 42))
+            painter.drawEllipse(QPointF(point.x() + 1.2, point.y() + 2), radius + 1.9, radius + 1.9)
+            painter.setBrush(QBrush(node))
+            painter.drawEllipse(point, radius, radius)
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.setPen(QPen(_alpha(tone, 120 if active else 76), 1))
+            painter.drawEllipse(point, radius, radius)
+
+            font = QFont()
+            font.setPointSize(7)
+            font.setBold(active)
+            painter.setFont(font)
+            painter.setPen(QPen(QColor(theme.FG if active else theme.FG_DIM)))
+            painter.drawText(QRectF(point.x() - 30, point.y() + 8, 60, 12), Qt.AlignmentFlag.AlignCenter, label)
+
+        status_rect = QRectF(right + 18, rect.top() + 8, rect.right() - right - 28, rect.height() - 12)
+        font = QFont()
+        font.setPointSize(8)
+        font.setBold(True)
+        painter.setFont(font)
+        color = {"ready": theme.STATUS_MASTERED, "running": theme.ACCENT, "done": theme.DEBT_RISK, "error": "#ef4444"}.get(self._tone, theme.FG_DIM)
+        painter.setPen(QPen(QColor(color)))
+        painter.drawText(status_rect, Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight, self._status)
+        painter.end()
+
+
 class ExercisePanel(QWidget):
     """真练习区: 编辑 + Run + 输出"""
     attempt_finished = Signal(str, str, str, int, int)  # code, stdout, stderr, exit_code, elapsed_ms
@@ -121,6 +249,9 @@ class ExercisePanel(QWidget):
         self._run_btn.clicked.connect(self._on_run)
         head.addWidget(self._run_btn)
         v.addLayout(head)
+
+        self._repair_strip = _PracticeRepairStrip()
+        v.addWidget(self._repair_strip)
 
         splitter = QSplitter(Qt.Orientation.Vertical)
         v.addWidget(splitter, 1)
@@ -167,6 +298,7 @@ class ExercisePanel(QWidget):
     def _on_error_state(self, msg: str) -> None:
         # Workflow B+: 状态行加左 3px 竖线 (红/绿) + 加粗, 给状态更强视觉信号
         if msg:
+            self._repair_strip.set_status("error", "语法需修复")
             self._status_bar.setText(msg)
             self._status_bar.setStyleSheet(
                 f"color: #ef4444; background: {theme.BG_PANEL}; padding: 3px 8px; "
@@ -175,6 +307,7 @@ class ExercisePanel(QWidget):
                 f"font-size: 11px; font-weight: 600;"
             )
         else:
+            self._repair_strip.set_status("ready", "语法正确")
             self._status_bar.setText("语法正确")
             self._status_bar.setStyleSheet(
                 f"color: #7ed98a; background: {theme.BG_PANEL}; padding: 3px 8px; "
@@ -186,10 +319,12 @@ class ExercisePanel(QWidget):
     def _on_run(self):
         code = self._editor.toPlainText()
         if not code.strip():
+            self._repair_strip.set_status("ready", "等待代码")
             self._output.setHtml(f'<span style="color:{theme.FG_FAINT}">先写点代码再 Run</span>')
             return
         bad = safety_check(code)
         if bad:
+            self._repair_strip.set_status("error", "沙箱拦截")
             self._output.setHtml(
                 f'<span style="color:#ff6b6b">沙箱拦截: 检测到禁用关键字 <code>{bad}</code></span>'
             )
@@ -197,6 +332,7 @@ class ExercisePanel(QWidget):
         if self._thread is not None:
             return
         self._output.setPlainText("运行中...")
+        self._repair_strip.set_status("running", "运行中")
         self._run_btn.setEnabled(False)
 
         self._thread = QThread()
@@ -219,6 +355,12 @@ class ExercisePanel(QWidget):
         else:
             parts.append(f'<br/><span style="color:{theme.FG_DIM}">退出码 {exit_code}, {elapsed_ms}ms</span>')
         self._output.setHtml("".join(parts) or '<span style="color:#aaa">(无输出)</span>')
+        if exit_code == 0 and not stderr:
+            self._repair_strip.set_status("done", f"固化完成 · {elapsed_ms}ms")
+        elif exit_code == -1:
+            self._repair_strip.set_status("error", "运行超时")
+        else:
+            self._repair_strip.set_status("error", f"退出码 {exit_code}")
         self._run_btn.setEnabled(True)
         code = self._editor.toPlainText()
         self.attempt_finished.emit(code, stdout, stderr, exit_code, elapsed_ms)

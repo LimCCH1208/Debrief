@@ -19,6 +19,7 @@ That grammar now appears across:
 - Persistent project handoff rail inside the curriculum cockpit.
 - Repair context ribbon inside the code/chat workbench.
 - AI repair lens inside the empty chat state.
+- Practice and concept-mastery action rails in the bottom workbench.
 - Long-running AI generation.
 - Lesson cockpit and completion archive.
 - Empty states, onboarding, settings, knowledge tree, calendar, code, and chat.
@@ -53,6 +54,10 @@ Sustainability: The design reduces cognitive load, replaces blank AI states with
 - Compact chat repair lens: `tools/test_reports/ui_audit/64_split_workbench_chat_lens_1024.png`
 - Chat repair lens: `tools/test_reports/ui_audit/65_chat_repair_lens_standalone.png`
 - Chat repair lens motion strip: `tools/test_reports/ui_audit/66_chat_repair_lens_motion_strip.png`
+- Split workbench action dock: `tools/test_reports/ui_audit/67_split_workbench_repair_action_dock.png`
+- Compact action dock: `tools/test_reports/ui_audit/68_repair_action_dock_1024.png`
+- Practice/concept action dock: `tools/test_reports/ui_audit/69_practice_concept_action_dock.png`
+- Action dock motion strip: `tools/test_reports/ui_audit/70_action_dock_motion_strip.png`
 - Project-to-cockpit motion: `tools/test_reports/ui_audit/52_project_to_cockpit_motion.gif`
 - Empty repair state: `tools/test_reports/ui_audit/56_lesson_empty_depth_state.png`
 
