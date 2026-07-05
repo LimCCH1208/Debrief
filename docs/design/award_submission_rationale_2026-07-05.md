@@ -34,6 +34,7 @@ That grammar now appears across:
 - Calendar replay trail and signal strip for historical learning rhythm and summary evidence.
 - Concept expansion micro-interaction for line-level follow-up learning.
 - Inline paragraph review drawer for contextual lesson questions.
+- Inline paragraph review recovery card for failed contextual questions.
 - Code evidence reader for line-focused repair context.
 - Concept mastery ledger for reviewable learning memory.
 - Practice validation surface for sandboxed concept checks.
@@ -83,7 +84,7 @@ History governance: the calendar view now behaves like a first-class shell page 
 
 Micro-interaction governance: the line-level explanation follow-up no longer feels like a generic row of colored buttons. It is now a compact concept expansion path with subdued material, visible completion state, and keyboard-friendly button affordances, preserving calm reading flow while making the next learning choices memorable.
 
-Contextual review governance: paragraph-level follow-up now stays inside the lesson surface as a quiet review drawer. The UI exposes scope, status, a paragraph-evidence generation signal, answer formation, retry states, and compact-width behavior without forcing zero-base users to context-switch into the main chat.
+Contextual review governance: paragraph-level follow-up now stays inside the lesson surface as a quiet review drawer. The UI exposes scope, status, a paragraph-evidence generation signal, answer formation, retry states, and compact-width behavior without forcing zero-base users to context-switch into the main chat. Failed contextual questions now resolve into a contained recovery card with preserved paragraph context, text-backed reason, and a static paragraph -> question -> replay signal instead of raw HTML error copy.
 
 Code evidence governance: the code panel now behaves like an evidence reader instead of a generic IDE clone. It exposes the current file, line count, symbol count, class count, selected line, and subdued syntax color, keeping code inspection calm enough for beginners while still preserving precise line-level repair context.
 
@@ -145,6 +146,8 @@ Chat governance: the AI panel now behaves like a code-bound replay composer inst
 - Compact inline paragraph review: `tools/test_reports/ui_audit/92_inline_review_drawer_compact.png`
 - Inline paragraph review signal: `tools/test_reports/ui_audit/151_inline_review_signal_generating.png`
 - Compact inline paragraph review signal: `tools/test_reports/ui_audit/152_inline_review_signal_compact.png`
+- Inline paragraph review recovery card: `tools/test_reports/ui_audit/161_inline_review_error_recovery_card.png`
+- Compact inline paragraph review recovery card: `tools/test_reports/ui_audit/162_inline_review_error_recovery_card_compact.png`
 - Code evidence reader: `tools/test_reports/ui_audit/93_code_evidence_reader.png`
 - Compact code evidence reader: `tools/test_reports/ui_audit/94_code_evidence_reader_compact.png`
 - Concept mastery ledger: `tools/test_reports/ui_audit/95_concept_mastery_ledger.png`

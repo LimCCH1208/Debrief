@@ -260,6 +260,77 @@ class _InlineReviewSignalPath(QFrame):
             painter.drawText(QRectF(point.x() - 22, floor.bottom() - 9, 44, 11), Qt.AlignmentFlag.AlignCenter, label)
 
 
+class _InlineReviewErrorCard(QFrame):
+    """Text-backed recovery card for paragraph review failures."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setObjectName("InlineReviewErrorCard")
+        self.setAccessibleName("段落追问恢复卡")
+        self.setVisible(False)
+        self.setStyleSheet(
+            f"QFrame#InlineReviewErrorCard {{ background: {theme.BG_PANEL}; "
+            f"border: 1px solid {theme.BORDER_SOFT}; border-left: 3px solid {theme.DEBT_RISK}; "
+            f"border-radius: {theme.RADIUS_LG}px; }}"
+            "QLabel { background: transparent; }"
+        )
+
+        root = QVBoxLayout(self)
+        root.setContentsMargins(12, 10, 12, 10)
+        root.setSpacing(8)
+
+        top = QHBoxLayout()
+        top.setContentsMargins(0, 0, 0, 0)
+        top.setSpacing(8)
+        badge = QLabel("追问中断")
+        badge.setStyleSheet(
+            f"color: {theme.DEBT_RISK}; background: rgba(182,168,137,22); "
+            f"border: 1px solid {theme.BORDER_SOFT}; border-radius: 7px; "
+            "padding: 3px 7px; font-size: 10px; font-weight: 750;"
+        )
+        top.addWidget(badge, 0)
+        hint = QLabel("段落上下文已保留")
+        hint.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 11px;")
+        top.addWidget(hint, 0)
+        top.addStretch(1)
+        root.addLayout(top)
+
+        self._path = _InlineReviewSignalPath()
+        self._path.set_state("error", 0.76)
+        self._path.setMinimumWidth(0)
+        self._path.setMaximumWidth(10_000)
+        root.addWidget(self._path)
+
+        copy = QVBoxLayout()
+        copy.setContentsMargins(0, 0, 0, 0)
+        copy.setSpacing(5)
+
+        title = QLabel("这次短复盘没有完成")
+        title.setStyleSheet(f"color: {theme.FG}; font-size: 12px; font-weight: 750;")
+        copy.addWidget(title)
+
+        self._message = QLabel("未知错误")
+        self._message.setWordWrap(True)
+        self._message.setTextFormat(Qt.TextFormat.PlainText)
+        self._message.setStyleSheet(
+            f"color: {theme.FG_DIM}; font-size: 11px; line-height: 140%; "
+            f"background: {theme.BG_EDITOR}; border: 1px solid {theme.BORDER_SOFT}; "
+            f"border-radius: {theme.RADIUS_MD}px; padding: 7px 8px;"
+        )
+        copy.addWidget(self._message)
+
+        guidance = QLabel("检查模型连接后点「重试」，或切到右侧聊天继续问同一段。")
+        guidance.setWordWrap(True)
+        guidance.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 11px;")
+        copy.addWidget(guidance)
+        root.addLayout(copy)
+
+    def set_message(self, message: str) -> None:
+        detail = _shorten(message or "未知错误", 140)
+        self._message.setText(detail)
+        self.setAccessibleDescription(f"段落追问中断: {detail}")
+
+
 class InlineReviewWidget(QFrame):
     """A compact in-place question box plus streaming answer area."""
 
@@ -345,6 +416,9 @@ class InlineReviewWidget(QFrame):
         self._signal = _InlineReviewSignal()
         layout.addWidget(self._signal)
 
+        self._error_card = _InlineReviewErrorCard()
+        layout.addWidget(self._error_card)
+
         self._answer = QTextBrowser()
         self._answer.setAccessibleName("段落追问回答")
         self._answer.setOpenExternalLinks(True)
@@ -379,6 +453,7 @@ class InlineReviewWidget(QFrame):
         self._submit_btn.setText("梳理中")
         self._set_status("生成中", theme.ACCENT)
         self._answer_label.setText("AI 正在把问题对齐到当前段落")
+        self._error_card.hide()
         self._signal.show_running()
         self._answer.setVisible(True)
         self._answer.setPlainText("正在对齐段落证据...")
@@ -390,12 +465,15 @@ class InlineReviewWidget(QFrame):
         self._buffer.append(text)
         self._set_status("回答中", theme.ACCENT)
         self._answer_label.setText("保持在当前段落内解释")
+        self._error_card.hide()
         self._signal.show_answering()
         self._answer.setPlainText("".join(self._buffer))
         self._answer.moveCursor(self._answer.textCursor().MoveOperation.End)
 
     def mark_done(self, full_text: str) -> None:
         final = full_text or "".join(self._buffer)
+        self._error_card.hide()
+        self._answer.setVisible(True)
         self._answer.setPlainText(final.strip() or "(AI 这次没有生成回复)")
         self._input.setEnabled(True)
         self._submit_btn.setEnabled(True)
@@ -407,15 +485,12 @@ class InlineReviewWidget(QFrame):
         self._input.setFocus()
 
     def append_error(self, message: str) -> None:
-        self._answer.setVisible(True)
+        self._answer.setVisible(False)
         self._set_status("失败", theme.GRADE_WRONG)
         self._answer_label.setText("这次没有完成，可以重试或切到右侧聊天")
-        self._signal.show_error(message)
-        self._answer.setHtml(
-            f"<div style='color:{theme.GRADE_WRONG}; font-weight:600;'>提问失败</div>"
-            f"<div style='color:{theme.FG_DIM}; white-space:pre-wrap;'>"
-            f"{html.escape(message or '未知错误')}</div>"
-        )
+        self._signal.stop()
+        self._error_card.set_message(message)
+        self._error_card.show()
         self._input.setEnabled(True)
         self._submit_btn.setEnabled(True)
         self._submit_btn.setText("重试")

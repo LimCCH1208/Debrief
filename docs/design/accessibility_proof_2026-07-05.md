@@ -37,7 +37,7 @@ Keyboard and Focus:
 - Settings exposes model connection state, API key presence, local storage boundaries, and model-link node state as text, without depending on decorative graphics. The live model-link signal respects reduced-motion settings.
 - Calendar replay is reachable as a shell page from the app navigation rail and exposes active days, sessions, messages, summaries, peak day, and replay signal summary as text metrics in addition to the heatmap and signal strip. The single-day replay card exposes session count, message count, summary state, generation/error/setup state, and evidence rail labels as text; the day-summary rail animates only while generation is active and stops when reduced motion is enabled.
 - Concept expansion choices expose standard button behavior, visible focus, text labels, tooltips, completion text, and a numeric progress label in addition to the visual rail.
-- Inline paragraph review exposes scope, status, input, submit, collapse, paragraph-evidence generation signal, answer, retry, and follow-up states as text, not color alone.
+- Inline paragraph review exposes scope, status, input, submit, collapse, paragraph-evidence generation signal, answer, retry, follow-up, and recovery states as text, not color alone. Failed contextual questions expose preserved paragraph context, plain-text error detail, retry guidance, and a static paragraph -> question -> replay signal without relying on animation or color alone.
 - Code evidence reader exposes current file, line count, symbol count, class count, selected line, line numbers, and selected-line tooltip text in addition to syntax color.
 - Concept mastery ledger exposes pending, learning, mastered, total count, source location text, tooltips, and empty state text in addition to icons and rail color.
 - Practice validation exposes runtime, timeout, run state, output state, sandbox blocked state, pass/fail text, and syntax status as text in addition to rail color.
@@ -128,6 +128,8 @@ Visual Evidence:
 - Compact inline paragraph review: `tools/test_reports/ui_audit/92_inline_review_drawer_compact.png`
 - Inline paragraph review signal: `tools/test_reports/ui_audit/151_inline_review_signal_generating.png`
 - Compact inline paragraph review signal: `tools/test_reports/ui_audit/152_inline_review_signal_compact.png`
+- Inline paragraph review recovery card: `tools/test_reports/ui_audit/161_inline_review_error_recovery_card.png`
+- Compact inline paragraph review recovery card: `tools/test_reports/ui_audit/162_inline_review_error_recovery_card_compact.png`
 - Code evidence reader: `tools/test_reports/ui_audit/93_code_evidence_reader.png`
 - Compact code evidence reader: `tools/test_reports/ui_audit/94_code_evidence_reader_compact.png`
 - Concept mastery ledger: `tools/test_reports/ui_audit/95_concept_mastery_ledger.png`

@@ -5,7 +5,7 @@ def test_inline_review_widget_question_lifecycle(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication
 
-    from debrief.ui.inline_review_widget import InlineReviewWidget
+    from debrief.ui.inline_review_widget import InlineReviewWidget, _InlineReviewErrorCard
 
     app = QApplication.instance() or QApplication([])
     widget = InlineReviewWidget()
@@ -31,6 +31,7 @@ def test_inline_review_widget_question_lifecycle(monkeypatch) -> None:
         widget.append_chunk("await 会等待协程结果。")
         assert widget._status_label.text() == "回答中"
         assert widget._signal._mode == "answering"
+        assert not widget._error_card.isVisible()
         assert "协程结果" in widget._answer.toPlainText()
 
         widget.mark_done("")
@@ -42,10 +43,14 @@ def test_inline_review_widget_question_lifecycle(monkeypatch) -> None:
         widget.append_error("网络断开")
         assert widget._status_label.text() == "失败"
         assert widget._submit_btn.text() == "重试"
-        assert widget._signal.isVisible()
-        assert widget._signal._mode == "error"
+        assert not widget._signal.isVisible()
         assert not widget._signal._timer.isActive()
-        assert "网络断开" in widget._signal.accessibleDescription()
+        assert isinstance(widget._error_card, _InlineReviewErrorCard)
+        assert widget._error_card.isVisible()
+        assert widget._error_card.accessibleName() == "段落追问恢复卡"
+        assert "网络断开" in widget._error_card._message.text()
+        assert "网络断开" in widget._error_card.accessibleDescription()
+        assert not widget._answer.isVisible()
     finally:
         widget.close()
 
