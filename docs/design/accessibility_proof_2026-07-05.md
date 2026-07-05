@@ -16,7 +16,7 @@ Reduced Motion:
 
 - Automated tests: `tests/test_theme_accessibility.py`, `tests/test_settings_dialog.py`, `tests/test_project_intake_signal.py`, `tests/test_app_navigation_rail.py`, `tests/test_home_widget.py`, `tests/test_main_window_shell.py`, `tests/test_thinking_indicator.py`, and component-specific UI tests.
 - Runtime flags: `DEBRIEF_REDUCE_MOTION` and `QT_ACCESSIBILITY_REDUCE_MOTION`.
-- Components respecting reduced motion: `DebtMapWidget` spatial repair pulses, debt insight banner signal, agent discovery memory-intake trace, project-intake drag signal, AI generation stage rail, curriculum project handoff rail, single-lesson repair signal, split-workbench repair context ribbon, chat repair lens, practice action rail, concept mastery rail, settings model-link signal, Mac shell status rail, lesson feedback animation, app-shell page fade, onboarding tooltip fade, and project transition overlay.
+- Components respecting reduced motion: `DebtMapWidget` spatial repair pulses, debt insight banner signal, agent discovery memory-intake trace, project-intake drag signal, AI generation stage rail, curriculum project handoff rail, single-lesson repair signal, split-workbench repair context ribbon, chat repair lens, practice action rail, static practice readiness fallback, concept mastery rail, settings model-link signal, Mac shell status rail, lesson feedback animation, app-shell page fade, onboarding tooltip fade, and project transition overlay.
 - Selective motion guard: the shell status rail stays static in idle and completed states, and only animates during active process states such as import, diagnosis, AI review, scanning, generation, or practice-running. The AI generation rail animates only the active-stage pulse and stays still under reduced motion. The knowledge-tree concept signal strip also respects reduced-motion settings; the concept ledger and evidence inspector remain static.
 
 Keyboard and Focus:
@@ -146,6 +146,8 @@ Visual Evidence:
 - Compact practice validation: `tools/test_reports/ui_audit/101_practice_validation_compact.png`
 - Practice output receipt passed: `tools/test_reports/ui_audit/165_practice_output_receipt_passed.png`
 - Compact practice output receipt blocked: `tools/test_reports/ui_audit/166_practice_output_receipt_blocked_compact.png`
+- Practice readiness fallback: `tools/test_reports/ui_audit/171_practice_readiness_placeholder.png`
+- Compact practice readiness fallback: `tools/test_reports/ui_audit/172_practice_readiness_placeholder_compact.png`
 - Lesson exercise validation idle: `tools/test_reports/ui_audit/102_lesson_exercise_validation_idle.png`
 - Lesson exercise validation correct: `tools/test_reports/ui_audit/103_lesson_exercise_validation_correct.png`
 - Lesson exercise validation repair: `tools/test_reports/ui_audit/104_lesson_exercise_validation_wrong.png`
