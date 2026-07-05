@@ -44,7 +44,7 @@ Keyboard and Focus:
 - Practice validation exposes runtime, timeout, run state, output state, pre-run sandbox validation guidance, sandbox blocked state, pass/fail text, syntax status, and a plain-text validation receipt in addition to rail color.
 - Lesson exercise cards expose exercise type, answer state, answer-validation signal state, pass/repair result, expected output, explanation text, and stuck-state AI handoff actions, not color alone.
 - Learning pulse exposes rank, XP, next-rank distance, mastered count, due-review count, and reward text in addition to the visual progress rail.
-- Chat replay composer exposes bound/unbound code state, input placeholder, send button, user question label, AI replay label, generation-signal state, empty-reply recovery state, compact-width behavior, and replay-interruption recovery guidance as text.
+- Chat replay composer exposes bound/unbound code state, material input-slot description, input placeholder, send button, user question label, AI replay label, generation-signal state, empty-reply recovery state, compact-width behavior, and replay-interruption recovery guidance as text.
 
 Screen Reader Labels:
 
@@ -185,6 +185,8 @@ Visual Evidence:
 - Chat replay composer unbound: `tools/test_reports/ui_audit/106_chat_replay_composer_unbound.png`
 - Chat replay composer bound: `tools/test_reports/ui_audit/107_chat_replay_composer_bound.png`
 - Compact chat replay composer: `tools/test_reports/ui_audit/108_chat_replay_composer_compact.png`
+- Chat composer material input: `tools/test_reports/ui_audit/199_chat_composer_material_input.png`
+- Compact chat composer material input: `tools/test_reports/ui_audit/200_chat_composer_material_input_compact.png`
 - Chat replay error card: `tools/test_reports/ui_audit/145_chat_replay_error_card.png`
 - Chat replay generation signal: `tools/test_reports/ui_audit/149_chat_replay_signal.png`
 - Compact chat replay generation signal: `tools/test_reports/ui_audit/150_chat_replay_signal_compact.png`

@@ -5,7 +5,7 @@ def test_chat_panel_composer_scope_and_send(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication
 
-    from debrief.ui.chat_panel import ChatPanel
+    from debrief.ui.chat_panel import ChatPanel, _ComposerInputShell
 
     app = QApplication.instance() or QApplication([])
     panel = ChatPanel()
@@ -17,10 +17,13 @@ def test_chat_panel_composer_scope_and_send(monkeypatch) -> None:
     try:
         assert panel._composer_scope.text() == "未绑定代码"
         assert "先在左侧" in panel._input.placeholderText()
+        assert isinstance(panel._input_shell, _ComposerInputShell)
+        assert panel._input_shell.accessibleDescription() == "输入尚未绑定代码证据"
 
         panel.set_current_context("src/app.py", 12, "await run_task()")
         assert panel._composer_scope.text() == "绑定第 12 行"
         assert panel._quick_btn.isEnabled()
+        assert panel._input_shell.accessibleDescription() == "输入已绑定第 12 行代码证据"
 
         panel._input.setPlainText("为什么这里要 await？")
         panel._submit_input_text()

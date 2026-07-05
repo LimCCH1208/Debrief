@@ -64,12 +64,10 @@ class _ChatInput(QTextEdit):
         super().__init__(parent)
         self.setAccessibleName("AI 复盘输入框")
         self.setPlaceholderText("继续追问这一行代码，Enter 发送，Shift+Enter 换行")
-        self.setFixedHeight(70)
+        self.setFixedHeight(64)
         self.setStyleSheet(
-            f"QTextEdit {{ background: {theme.BG_EDITOR}; color: {theme.FG}; "
-            f"border: 1px solid {theme.BORDER_SOFT}; "
-            f"border-radius: {theme.RADIUS_LG}px; padding: 9px 10px; }}"
-            f"QTextEdit:focus {{ border: 1px solid {theme.FOCUS_RING}; }}"
+            f"QTextEdit {{ background: transparent; color: {theme.FG}; border: none; padding: 8px 9px; }}"
+            f"QTextEdit:focus {{ border: none; }}"
         )
 
     def take_text(self) -> str:
@@ -92,6 +90,67 @@ def _tone(color: str | QColor, alpha: int) -> QColor:
     qcolor = QColor(color)
     qcolor.setAlpha(max(0, min(255, alpha)))
     return qcolor
+
+
+class _ComposerInputShell(QFrame):
+    """Static material slot around the replay input."""
+
+    def __init__(self, input_widget: _ChatInput, parent=None):
+        super().__init__(parent)
+        self._input = input_widget
+        self._bound_line: int | None = None
+        self.setAccessibleName("复盘输入材料槽")
+        self.setMinimumHeight(76)
+        self.setStyleSheet("background: transparent; border: none;")
+
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(10, 6, 10, 6)
+        layout.setSpacing(0)
+        layout.addWidget(self._input, 1)
+
+    def set_bound_line(self, line: int | None) -> None:
+        self._bound_line = line if line and line > 0 else None
+        if self._bound_line:
+            self.setAccessibleDescription(f"输入已绑定第 {self._bound_line} 行代码证据")
+        else:
+            self.setAccessibleDescription("输入尚未绑定代码证据")
+        self.update()
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        active = self._bound_line is not None
+        tone = theme.ACCENT if active else theme.FG_FAINT
+
+        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
+        material.setColorAt(0.0, QColor(255, 255, 255, 9 if active else 6))
+        material.setColorAt(0.46, _tone(tone, 18 if active else 8))
+        material.setColorAt(1.0, QColor(0, 0, 0, 30))
+        painter.setPen(QPen(_tone(tone, 72 if active else 26), 1))
+        painter.setBrush(QBrush(material))
+        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+
+        glow = QLinearGradient(QPointF(rect.left(), rect.top()), QPointF(rect.left(), rect.bottom()))
+        glow.setColorAt(0.0, _tone(tone, 0))
+        glow.setColorAt(0.5, _tone(tone, 112 if active else 40))
+        glow.setColorAt(1.0, _tone(tone, 0))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QBrush(glow))
+        painter.drawRoundedRect(QRectF(rect.left() + 2, rect.top() + 9, 2.2, rect.height() - 18), 1.1, 1.1)
+
+        floor = QRectF(rect.left() + 13, rect.bottom() - 9, rect.width() - 26, 2)
+        painter.setBrush(_tone(tone, 36 if active else 16))
+        painter.drawRoundedRect(floor, 1, 1)
+
+        for idx in range(3):
+            x = rect.right() - 27 + idx * 8
+            radius = 2.1 if active and idx == 1 else 1.7
+            painter.setPen(QPen(QColor(255, 255, 255, 30 if active else 16), 0.8))
+            painter.setBrush(_tone(tone, 126 if active and idx == 1 else 42))
+            painter.drawEllipse(QPointF(x, rect.top() + 13), radius, radius)
+        painter.end()
 
 
 def _shorten(text: str, limit: int) -> str:
@@ -651,7 +710,9 @@ class ChatPanel(QWidget):
         self._input = _ChatInput()
         self._input.setPlaceholderText("先在左侧点一行代码，再问 AI")
         self._input.submitted.connect(self._on_user_submit)
-        composer_body.addWidget(self._input, 1)
+        self._input_shell = _ComposerInputShell(self._input)
+        self._input_shell.set_bound_line(None)
+        composer_body.addWidget(self._input_shell, 1)
         self._send_btn = QPushButton("发送")
         self._send_btn.setAccessibleName("发送复盘问题")
         self._send_btn.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -691,6 +752,7 @@ class ChatPanel(QWidget):
             self._lens.set_context(None, None, None)
             self._composer_scope.setText("未绑定代码")
             self._composer_scope.setStyleSheet(_pill_qss(theme.FG_FAINT, theme.BG_PANEL))
+            self._input_shell.set_bound_line(None)
             self._input.setPlaceholderText("先在左侧点一行代码，再问 AI")
             return
         # Step 2 Part C: 行或文件变了, 老的 3 按钮卡片不再适用, 清掉
@@ -720,6 +782,7 @@ class ChatPanel(QWidget):
         self._quick_btn.setEnabled(True)
         self._composer_scope.setText(f"绑定第 {line} 行")
         self._composer_scope.setStyleSheet(_pill_qss(theme.ACCENT, theme.BG_PANEL))
+        self._input_shell.set_bound_line(line)
         self._input.setPlaceholderText("继续追问这一行代码，Enter 发送，Shift+Enter 换行")
 
     def _on_quick_btn_clicked(self) -> None:
