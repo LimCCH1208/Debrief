@@ -235,6 +235,120 @@ class _PracticeRepairStrip(QWidget):
         painter.end()
 
 
+class _PracticeOutputSignal(QWidget):
+    """Static receipt rail for practice output states."""
+
+    _STEPS = ("代码", "沙箱", "结果")
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._mode = "idle"
+        self._detail = "等待代码"
+        self.setMinimumHeight(50)
+        self.setMaximumHeight(58)
+        self.setAccessibleName("练习输出验证信号")
+        self.setStyleSheet("background: transparent;")
+
+    def set_mode(self, mode: str, detail: str) -> None:
+        self._mode = mode or "idle"
+        self._detail = detail or "等待代码"
+        self.setAccessibleDescription(self._detail)
+        self.update()
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 1.5, -0.5, -1.5)
+
+        tone = self._tone()
+        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
+        material.setColorAt(0.0, QColor(255, 255, 255, 7))
+        material.setColorAt(0.48, _alpha(tone, 18))
+        material.setColorAt(1.0, QColor(0, 0, 0, 0))
+        painter.setPen(QPen(QColor(255, 255, 255, 20), 1))
+        painter.setBrush(QBrush(material))
+        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+
+        left = rect.left() + 16
+        right = rect.right() - 16
+        y = rect.center().y() + 3
+        span = max(1.0, right - left)
+        points = [QPointF(left + span * index / 2, y) for index in range(3)]
+
+        painter.setPen(QPen(QColor(0, 0, 0, 44), 3.0))
+        painter.drawLine(QPointF(left, y + 1.6), QPointF(right, y + 1.6))
+        painter.setPen(QPen(QColor(255, 255, 255, 28), 1.0))
+        painter.drawLine(QPointF(left, y), QPointF(right, y))
+        active_index = self._active_index()
+        if active_index > 0:
+            painter.setPen(QPen(_alpha(tone, 86), 1.4))
+            painter.drawLine(points[0], points[active_index])
+
+        for index, (label, point) in enumerate(zip(self._STEPS, points)):
+            active = index == active_index
+            complete = index < active_index and self._mode in {"passed", "failed", "timeout", "blocked"}
+            node_tone = tone if active or complete else theme.DEBT_SECONDARY
+            radius = 5.6 if active else 4.7
+            node = QLinearGradient(
+                QPointF(point.x() - radius, point.y() - radius),
+                QPointF(point.x() + radius, point.y() + radius),
+            )
+            node.setColorAt(0, QColor(255, 255, 255, 46 if active else 26))
+            node.setColorAt(0.5, _alpha(node_tone, 120 if active else 78))
+            node.setColorAt(1, QColor(0, 0, 0, 56))
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(0, 0, 0, 42))
+            painter.drawEllipse(QPointF(point.x() + 1.0, point.y() + 1.7), radius + 2.0, radius + 2.0)
+            painter.setBrush(QBrush(node))
+            painter.setPen(QPen(_alpha(node_tone, 126 if active else 84), 1.0))
+            painter.drawEllipse(point, radius, radius)
+
+            font = QFont()
+            font.setPointSize(7)
+            font.setBold(active)
+            painter.setFont(font)
+            painter.setPen(QColor(theme.FG if active else theme.FG_DIM))
+            painter.drawText(
+                QRectF(point.x() - 24, rect.top() + 5, 48, 12),
+                Qt.AlignmentFlag.AlignCenter,
+                label,
+            )
+
+        font = QFont()
+        font.setPointSize(8)
+        font.setBold(True)
+        painter.setFont(font)
+        painter.setPen(QColor(tone))
+        painter.drawText(
+            QRectF(rect.left() + 10, rect.bottom() - 15, rect.width() - 20, 12),
+            Qt.AlignmentFlag.AlignRight,
+            self._detail,
+        )
+        painter.end()
+
+    def _active_index(self) -> int:
+        return {
+            "idle": 0,
+            "empty": 0,
+            "syntax": 0,
+            "blocked": 1,
+            "running": 1,
+            "passed": 2,
+            "failed": 2,
+            "timeout": 2,
+        }.get(self._mode, 0)
+
+    def _tone(self) -> str:
+        if self._mode == "passed":
+            return theme.STATUS_MASTERED
+        if self._mode == "running":
+            return theme.ACCENT
+        if self._mode in {"blocked", "failed", "timeout", "syntax"}:
+            return theme.DEBT_RISK
+        return theme.DEBT_PRIMARY
+
+
 class ExercisePanel(QWidget):
     """真练习区: 编辑 + Run + 输出"""
     attempt_finished = Signal(str, str, str, int, int)  # code, stdout, stderr, exit_code, elapsed_ms
@@ -331,6 +445,9 @@ class ExercisePanel(QWidget):
         output_head.addWidget(self._output_state)
         output_layout.addLayout(output_head)
 
+        self._output_signal = _PracticeOutputSignal()
+        output_layout.addWidget(self._output_signal)
+
         self._output = QTextEdit()
         self._output.setAccessibleName("练习运行输出")
         self._output.setReadOnly(True)
@@ -370,12 +487,14 @@ class ExercisePanel(QWidget):
             self._run_state_pill.setStyleSheet(_pill_qss(theme.GRADE_WRONG, theme.BG_PANEL))
             self._output_state.setText("未运行")
             self._output_state.setStyleSheet(_pill_qss(theme.FG_FAINT, theme.BG_PANEL))
+            self._output_signal.set_mode("syntax", "语法需修复")
             self._status_bar.setText(msg)
             self._status_bar.setStyleSheet(_status_bar_qss(theme.GRADE_WRONG, theme.GRADE_WRONG))
         else:
             self._repair_strip.set_status("ready", "语法正确")
             self._run_state_pill.setText("可运行")
             self._run_state_pill.setStyleSheet(_pill_qss(theme.STATUS_MASTERED, theme.BG_PANEL))
+            self._output_signal.set_mode("idle", "等待运行")
             self._status_bar.setText("语法正确")
             self._status_bar.setStyleSheet(_status_bar_qss(theme.STATUS_MASTERED, theme.STATUS_MASTERED))
 
@@ -387,7 +506,8 @@ class ExercisePanel(QWidget):
             self._run_state_pill.setStyleSheet(_pill_qss(theme.FG_FAINT, theme.BG_PANEL))
             self._output_state.setText("无代码")
             self._output_state.setStyleSheet(_pill_qss(theme.FG_FAINT, theme.BG_PANEL))
-            self._output.setHtml(f'<span style="color:{theme.FG_FAINT}">先写一点 Python 代码，再运行验证。</span>')
+            self._output_signal.set_mode("empty", "等待代码")
+            self._output.setPlainText("先写一点 Python 代码，再运行验证。")
             return
         bad = safety_check(code)
         if bad:
@@ -396,13 +516,16 @@ class ExercisePanel(QWidget):
             self._run_state_pill.setStyleSheet(_pill_qss(theme.GRADE_WRONG, theme.BG_PANEL))
             self._output_state.setText("沙箱拦截")
             self._output_state.setStyleSheet(_pill_qss(theme.GRADE_WRONG, theme.BG_PANEL))
-            self._output.setHtml(
-                f'<span style="color:{theme.GRADE_WRONG}">沙箱拦截: 检测到禁用关键字 <code>{bad}</code></span>'
+            self._output_signal.set_mode("blocked", f"禁用关键字 {bad}")
+            self._output.setPlainText(
+                f"沙箱拦截\n禁用关键字: {bad}\n\n"
+                "这类调用可能访问系统、网络或文件。换成纯 Python/标准库练习后再运行。"
             )
             return
         if self._thread is not None:
             return
         self._output.setPlainText("正在隔离沙箱中运行...")
+        self._output_signal.set_mode("running", "沙箱运行中")
         self._repair_strip.set_status("running", "运行中")
         self._run_state_pill.setText("运行中")
         self._run_state_pill.setStyleSheet(_pill_qss(theme.ACCENT, theme.BG_PANEL))
@@ -418,31 +541,23 @@ class ExercisePanel(QWidget):
         self._thread.start()
 
     def _on_done(self, exit_code: int, stdout: str, stderr: str, elapsed_ms: int):
-        parts: list[str] = []
-        if stdout:
-            parts.append(f'<span style="color:{theme.FG}">{_escape(stdout)}</span>')
-        if stderr:
-            parts.append(f'<span style="color:#ff8c8c">{_escape(stderr)}</span>')
+        self._output.setPlainText(_format_run_receipt(exit_code, stdout, stderr, elapsed_ms))
         if exit_code == 0 and not stderr:
-            parts.append(f'<br/><span style="color:#7ed98a">退出码 0, {elapsed_ms}ms</span>')
-        elif exit_code == -1:
-            pass  # stderr 已含超时提示
-        else:
-            parts.append(f'<br/><span style="color:{theme.FG_DIM}">退出码 {exit_code}, {elapsed_ms}ms</span>')
-        self._output.setHtml("".join(parts) or '<span style="color:#aaa">(无输出)</span>')
-        if exit_code == 0 and not stderr:
+            self._output_signal.set_mode("passed", f"通过 · {elapsed_ms}ms")
             self._repair_strip.set_status("done", f"固化完成 · {elapsed_ms}ms")
             self._run_state_pill.setText("已验证")
             self._run_state_pill.setStyleSheet(_pill_qss(theme.STATUS_MASTERED, theme.BG_PANEL))
             self._output_state.setText("通过")
             self._output_state.setStyleSheet(_pill_qss(theme.STATUS_MASTERED, theme.BG_PANEL))
         elif exit_code == -1:
+            self._output_signal.set_mode("timeout", f"超时 · {elapsed_ms}ms")
             self._repair_strip.set_status("error", "运行超时")
             self._run_state_pill.setText("超时")
             self._run_state_pill.setStyleSheet(_pill_qss(theme.GRADE_WRONG, theme.BG_PANEL))
             self._output_state.setText("超时")
             self._output_state.setStyleSheet(_pill_qss(theme.GRADE_WRONG, theme.BG_PANEL))
         else:
+            self._output_signal.set_mode("failed", f"退出码 {exit_code}")
             self._repair_strip.set_status("error", f"退出码 {exit_code}")
             self._run_state_pill.setText("未通过")
             self._run_state_pill.setStyleSheet(_pill_qss(theme.GRADE_WRONG, theme.BG_PANEL))
@@ -460,8 +575,13 @@ class ExercisePanel(QWidget):
         self._worker = None
 
 
-def _escape(s: str) -> str:
-    return (s.replace("&", "&amp;")
-             .replace("<", "&lt;")
-             .replace(">", "&gt;")
-             .replace("\n", "<br/>"))
+def _format_run_receipt(exit_code: int, stdout: str, stderr: str, elapsed_ms: int) -> str:
+    parts: list[str] = []
+    if stdout:
+        parts.append("[stdout]\n" + stdout.rstrip())
+    if stderr:
+        parts.append("[stderr]\n" + stderr.rstrip())
+    if not stdout and not stderr:
+        parts.append("(无输出)")
+    parts.append(f"exit_code={exit_code} · {elapsed_ms}ms")
+    return "\n\n".join(parts)

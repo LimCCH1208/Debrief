@@ -40,7 +40,7 @@ Keyboard and Focus:
 - Inline paragraph review exposes scope, status, input, submit, collapse, paragraph-evidence generation signal, answer, retry, follow-up, and recovery states as text, not color alone. Failed contextual questions expose preserved paragraph context, plain-text error detail, retry guidance, and a static paragraph -> question -> replay signal without relying on animation or color alone.
 - Code evidence reader exposes current file, line count, symbol count, class count, selected line, line numbers, and selected-line tooltip text in addition to syntax color.
 - Concept mastery ledger exposes pending, learning, mastered, total count, source location text, tooltips, and empty state text in addition to icons and rail color.
-- Practice validation exposes runtime, timeout, run state, output state, sandbox blocked state, pass/fail text, and syntax status as text in addition to rail color.
+- Practice validation exposes runtime, timeout, run state, output state, sandbox blocked state, pass/fail text, syntax status, and a plain-text validation receipt in addition to rail color.
 - Lesson exercise cards expose exercise type, answer state, answer-validation signal state, pass/repair result, expected output, explanation text, and stuck-state AI handoff actions, not color alone.
 - Learning pulse exposes rank, XP, next-rank distance, mastered count, due-review count, and reward text in addition to the visual progress rail.
 - Chat replay composer exposes bound/unbound code state, input placeholder, send button, user question label, AI replay label, generation-signal state, compact-width behavior, and replay-interruption recovery guidance as text.
@@ -141,6 +141,8 @@ Visual Evidence:
 - Practice validation passed: `tools/test_reports/ui_audit/99_practice_validation_passed.png`
 - Practice sandbox blocked: `tools/test_reports/ui_audit/100_practice_validation_sandbox_block.png`
 - Compact practice validation: `tools/test_reports/ui_audit/101_practice_validation_compact.png`
+- Practice output receipt passed: `tools/test_reports/ui_audit/165_practice_output_receipt_passed.png`
+- Compact practice output receipt blocked: `tools/test_reports/ui_audit/166_practice_output_receipt_blocked_compact.png`
 - Lesson exercise validation idle: `tools/test_reports/ui_audit/102_lesson_exercise_validation_idle.png`
 - Lesson exercise validation correct: `tools/test_reports/ui_audit/103_lesson_exercise_validation_correct.png`
 - Lesson exercise validation repair: `tools/test_reports/ui_audit/104_lesson_exercise_validation_wrong.png`
