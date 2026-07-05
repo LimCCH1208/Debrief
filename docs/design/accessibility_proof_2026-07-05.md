@@ -17,13 +17,13 @@ Reduced Motion:
 - Automated test: `tests/test_theme_accessibility.py`
 - Runtime flags: `DEBRIEF_REDUCE_MOTION` and `QT_ACCESSIBILITY_REDUCE_MOTION`.
 - Components respecting reduced motion: `DebtMapWidget` spatial repair pulses, agent discovery memory-intake trace, curriculum project handoff rail, split-workbench repair context ribbon, chat repair lens, practice action rail, concept mastery rail, Mac shell status rail, lesson feedback animation, app-shell page fade, onboarding tooltip fade, and project transition overlay.
-- Selective motion guard: the shell status rail stays static in idle and completed states, and only animates during active process states such as import, diagnosis, AI review, scanning, generation, or practice-running.
+- Selective motion guard: the shell status rail stays static in idle and completed states, and only animates during active process states such as import, diagnosis, AI review, scanning, generation, or practice-running. The knowledge-tree concept signal strip also respects reduced-motion settings; the concept ledger and evidence inspector remain static.
 
 Keyboard and Focus:
 
 - Agent cards, project cards, diagnosis panel, code reference bars, and lesson controls expose keyboard activation or standard button behavior.
 - Focus states use `FOCUS_RING` / `BORDER_HOT` instead of color-only hover.
-- The knowledge tree uses a static concept atlas with readable domain grouping and a right-side text inspector rather than motion-dependent spatial navigation.
+- The knowledge tree uses a concept-repair signal strip with text-backed metrics, readable domain grouping, and a right-side text inspector rather than motion-dependent spatial navigation.
 - The curriculum sidebar exposes lesson sequence, status text, part, duration, concept count, and code-evidence count in each repair-path row instead of relying on color or icons alone.
 - Curriculum sidebar waiting, generating, and error states expose status text and short recovery guidance in addition to the subdued signal rail.
 - The lesson checkpoint rail exposes the active phase as text: understanding project evidence, validating with practice, and archiving into project memory.
@@ -77,6 +77,9 @@ Visual Evidence:
 - App shell integration: `tools/test_reports/ui_audit/74_app_shell_status_rail.png`
 - Knowledge tree concept atlas: `tools/test_reports/ui_audit/75_knowledge_tree_concept_atlas.png`
 - Compact knowledge atlas: `tools/test_reports/ui_audit/76_knowledge_tree_concept_atlas_1024.png`
+- Knowledge tree concept signal: `tools/test_reports/ui_audit/125_knowledge_tree_concept_signal.png`
+- Empty knowledge signal: `tools/test_reports/ui_audit/126_knowledge_tree_concept_signal_empty.png`
+- Compact knowledge signal: `tools/test_reports/ui_audit/127_knowledge_tree_concept_signal_compact.png`
 - Settings connected state: `tools/test_reports/ui_audit/80_settings_connection_ready.png`
 - Settings missing-key state: `tools/test_reports/ui_audit/81_settings_connection_missing_key.png`
 - Calendar replay trail: `tools/test_reports/ui_audit/82_calendar_replay_trail.png`

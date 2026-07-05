@@ -1,7 +1,10 @@
 from __future__ import annotations
 
 from debrief.ui.knowledge_tree_view import (
+    KnowledgeTreeView,
+    _ConceptSignalStrip,
     _atlas_metrics,
+    _concept_signal_profile,
     _level_from_row,
     _source_summary,
     _source_text,
@@ -34,3 +37,82 @@ def test_knowledge_tree_source_copy_hides_raw_json() -> None:
 def test_knowledge_tree_level_falls_back_to_mastery_text() -> None:
     assert _level_from_row({"mastery": "mastered"}) == 3
     assert _level_from_row({"mastery_level": "2"}) == 2
+
+
+def test_knowledge_tree_signal_profile_groups_domains_and_sources() -> None:
+    rows = [
+        {"concept_name": "函数", "mastery_level": 0, "domain": "Python", "source_projects": "[1, 2]"},
+        {"concept_name": "闭包", "mastery_level": 1, "domain": "Python", "source_projects": "[2]"},
+        {"concept_name": "测试桩", "mastery_level": 3, "domain": "测试", "source_projects": "[3]"},
+        {"concept_name": "事件循环", "mastery_level": 2, "domain": "运行时", "source_projects": "bad-json"},
+    ]
+
+    profile = _concept_signal_profile(rows)
+
+    assert profile["total"] == 4
+    assert profile["pending"] == 1
+    assert profile["learning"] == 2
+    assert profile["mastered"] == 1
+    assert profile["domains"] == 3
+    assert profile["source_projects"] == 3
+    assert profile["primary_domain"] == "Python"
+    assert profile["domain_nodes"][0] == {
+        "domain": "Python",
+        "count": 2,
+        "mastered": 0,
+        "learning": 1,
+        "source_projects": 2,
+    }
+
+
+def test_knowledge_tree_signal_strip_respects_reduced_motion(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("DEBRIEF_REDUCE_MOTION", "1")
+    from PySide6.QtWidgets import QApplication
+
+    app = QApplication.instance() or QApplication([])
+    strip = _ConceptSignalStrip()
+    strip.set_rows([
+        {"concept_name": "函数", "mastery_level": 1, "domain": "Python", "source_projects": "[1]"},
+        {"concept_name": "测试桩", "mastery_level": 3, "domain": "测试", "source_projects": "[2]"},
+    ])
+    strip.show()
+    app.processEvents()
+
+    try:
+        assert strip.accessibleName() == "概念修复信号带"
+        assert strip._profile["total"] == 2
+        assert not strip._timer.isActive()
+    finally:
+        strip.hide()
+
+
+def test_knowledge_tree_view_updates_concept_signal(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("DEBRIEF_REDUCE_MOTION", "1")
+    from PySide6.QtWidgets import QApplication
+
+    class DummyDb:
+        def get_user_knowledge_for_tree(self) -> list[dict]:
+            return [
+                {"concept_name": "函数", "mastery_level": 1, "domain": "Python", "source_projects": "[1]"},
+                {"concept_name": "测试桩", "mastery_level": 3, "domain": "测试", "source_projects": "[2]"},
+            ]
+
+    class DummyMainWindow:
+        _db = DummyDb()
+        _concepts: list[dict] = []
+
+    app = QApplication.instance() or QApplication([])
+    view = KnowledgeTreeView()
+    view.load_data(DummyMainWindow())
+    view.resize(960, 620)
+    view.show()
+    app.processEvents()
+
+    try:
+        assert view._signal_strip._profile["total"] == 2
+        assert view._signal_strip._profile["primary_domain"] in {"Python", "测试"}
+        assert view._tree.topLevelItemCount() == 2
+    finally:
+        view.close()

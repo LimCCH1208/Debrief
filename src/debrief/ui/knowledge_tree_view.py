@@ -1,16 +1,20 @@
 """Knowledge tree view.
 
-This renders the restored v3 knowledge data as a calm concept atlas: a summary
-strip, a grouped concept ledger, and a static inspector for the selected repair
-node. It keeps the public API expected by ``MainWindow``.
+This renders the restored v3 knowledge data as a calm concept signal atlas: a
+summary strip, a spatial repair trace, a grouped concept ledger, and a static
+inspector for the selected repair node. It keeps the public API expected by
+``MainWindow``.
 """
 from __future__ import annotations
 
 from collections import defaultdict
 import json
+import math
 
-from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QBrush, QColor
+from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer, Signal
+from PySide6.QtGui import (
+    QBrush, QColor, QFont, QLinearGradient, QPainter, QPainterPath, QPen,
+)
 from PySide6.QtWidgets import (
     QAbstractItemView, QFrame, QHBoxLayout, QHeaderView, QLabel, QPushButton,
     QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget,
@@ -34,6 +38,19 @@ _LEVEL_LABEL_ZH = {
     2: "可复述",
     3: "已掌握",
 }
+
+
+def _alpha(color: str | QColor, value: int) -> QColor:
+    qcolor = QColor(color)
+    qcolor.setAlpha(max(0, min(255, value)))
+    return qcolor
+
+
+def _shorten(text: object, limit: int) -> str:
+    value = str(text or "")
+    if len(value) <= limit:
+        return value
+    return value[: max(1, limit - 1)] + "…"
 
 
 class _MetricPill(QFrame):
@@ -60,7 +77,7 @@ class _MetricPill(QFrame):
 
 
 class _KnowledgeOverview(QFrame):
-    """Static summary strip for the concept atlas."""
+    """Static summary strip for the concept signal atlas."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -87,6 +104,231 @@ class _KnowledgeOverview(QFrame):
         self._mastered.set_value(str(mastered))
         self._domains.set_value(str(metrics.get("domains", 0)))
         self._rate.set_value(f"{rate}%")
+
+
+class _ConceptSignalStrip(QFrame):
+    """Restrained spatial signal for the knowledge-repair atlas."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._profile = _concept_signal_profile([])
+        self._phase = 0.0
+        self._timer = QTimer(self)
+        self._timer.setInterval(58)
+        self._timer.timeout.connect(self._advance)
+        self.setMinimumHeight(106)
+        self.setMaximumHeight(124)
+        self.setAccessibleName("概念修复信号带")
+        self.setToolTip("领域、掌握度和来源证据汇成的知识修复轨迹")
+        self.setStyleSheet("background: transparent;")
+
+    def sizeHint(self) -> QSize:
+        return QSize(860, 116)
+
+    def set_rows(self, rows: list[dict]) -> None:
+        self._profile = _concept_signal_profile(rows)
+        self._sync_timer()
+        self.update()
+
+    def showEvent(self, event):  # noqa: N802 - Qt override
+        super().showEvent(event)
+        self._sync_timer()
+
+    def hideEvent(self, event):  # noqa: N802 - Qt override
+        if self._timer.isActive():
+            self._timer.stop()
+        super().hideEvent(event)
+
+    def set_animation_phase(self, phase: float) -> None:
+        """Set deterministic animation phase for visual audit screenshots."""
+        self._phase = phase % 1.0
+        self.update()
+
+    def _sync_timer(self) -> None:
+        should_animate = bool(self._profile["total"]) and not theme.reduce_motion_enabled() and self.isVisible()
+        if should_animate and not self._timer.isActive():
+            self._timer.start()
+        elif not should_animate and self._timer.isActive():
+            self._timer.stop()
+
+    def _advance(self) -> None:
+        if theme.reduce_motion_enabled():
+            self._sync_timer()
+            return
+        self._phase = (self._phase + 0.014) % 1.0
+        self.update()
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 2.5, -0.5, -2.5)
+
+        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
+        material.setColorAt(0.0, QColor(255, 255, 255, 9))
+        material.setColorAt(0.44, _alpha(theme.DEBT_PRIMARY, 19))
+        material.setColorAt(0.78, _alpha(theme.STATUS_MASTERED, 11))
+        material.setColorAt(1.0, QColor(0, 0, 0, 0))
+        painter.setPen(QPen(QColor(255, 255, 255, 23), 1))
+        painter.setBrush(QBrush(material))
+        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+
+        compact = rect.width() < 760
+        copy_w = min(250.0 if not compact else 205.0, max(184.0, rect.width() * 0.29))
+        copy_rect = QRectF(rect.left() + 14, rect.top() + 12, copy_w, rect.height() - 24)
+        self._paint_copy(painter, copy_rect, compact)
+
+        plot = QRectF(copy_rect.right() + 16, rect.top() + 12, rect.right() - copy_rect.right() - 30, rect.height() - 24)
+        if plot.width() < 220:
+            plot = rect.adjusted(14, 42, -14, -11)
+        self._paint_signal(painter, plot)
+        painter.end()
+
+    def _paint_copy(self, painter: QPainter, rect: QRectF, compact: bool) -> None:
+        title_font = QFont()
+        title_font.setPointSize(9)
+        title_font.setBold(True)
+        painter.setFont(title_font)
+        painter.setPen(QPen(QColor(theme.ACCENT)))
+        painter.drawText(QRectF(rect.left(), rect.top(), rect.width(), 14), Qt.AlignmentFlag.AlignLeft, "概念修复信号")
+
+        primary = self._profile["primary_domain"] or "等待概念接入"
+        value_font = QFont()
+        value_font.setPointSize(15 if not compact else 13)
+        value_font.setBold(True)
+        painter.setFont(value_font)
+        painter.setPen(QPen(QColor(theme.FG)))
+        painter.drawText(
+            QRectF(rect.left(), rect.top() + 20, rect.width(), 23),
+            Qt.AlignmentFlag.AlignLeft,
+            _shorten(primary, 18 if not compact else 14),
+        )
+
+        meta = (
+            f"{self._profile['total']} 概念 · {self._profile['domains']} 领域 · "
+            f"{self._profile['source_projects']} 来源"
+        )
+        meta_font = QFont()
+        meta_font.setPointSize(8)
+        painter.setFont(meta_font)
+        painter.setPen(QPen(QColor(theme.FG_FAINT)))
+        painter.drawText(
+            QRectF(rect.left(), rect.top() + 47, rect.width(), 14),
+            Qt.AlignmentFlag.AlignLeft,
+            _shorten(meta, 31 if not compact else 24),
+        )
+
+        bar = QRectF(rect.left(), rect.bottom() - 13, rect.width(), 4)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(_alpha(theme.FG, 22))
+        painter.drawRoundedRect(bar, 2, 2)
+        total = max(1, int(self._profile["total"]))
+        repair_ratio = (int(self._profile["mastered"]) + int(self._profile["learning"]) * 0.45) / total
+        painter.setBrush(_alpha(theme.STATUS_MASTERED, 118))
+        painter.drawRoundedRect(QRectF(bar.left(), bar.top(), bar.width() * min(1.0, repair_ratio), bar.height()), 2, 2)
+
+    def _paint_signal(self, painter: QPainter, rect: QRectF) -> None:
+        painter.setClipRect(rect.adjusted(-2, -2, 2, 2))
+        mid_y = rect.center().y()
+        left = rect.left() + 8
+        right = rect.right() - 8
+        width = max(1.0, right - left)
+        amplitude = min(24.0, max(12.0, rect.height() * 0.25))
+        cycles = 2.65
+        phase = self._phase * math.pi * 2
+
+        painter.setPen(QPen(QColor(255, 255, 255, 13), 1))
+        for index in range(4):
+            y = rect.top() + rect.height() * (index + 1) / 5
+            painter.drawLine(QPointF(left, y), QPointF(right, y))
+
+        upper = QPainterPath()
+        lower = QPainterPath()
+        rungs: list[tuple[QPointF, QPointF, float]] = []
+        samples = 64
+        for index in range(samples + 1):
+            t = index / samples
+            x = left + width * t
+            taper = math.sin(math.pi * t)
+            wave = math.sin(t * math.pi * cycles + phase)
+            amp = amplitude * (0.62 + 0.38 * taper)
+            point_a = QPointF(x, mid_y + wave * amp)
+            point_b = QPointF(x, mid_y - wave * amp)
+            rungs.append((point_a, point_b, taper))
+            if index == 0:
+                upper.moveTo(point_a)
+                lower.moveTo(point_b)
+            else:
+                upper.lineTo(point_a)
+                lower.lineTo(point_b)
+
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(_alpha(theme.DEBT_PRIMARY, 86), 1.35))
+        painter.drawPath(upper)
+        painter.setPen(QPen(_alpha(theme.DEBT_SECONDARY, 66), 1.2))
+        painter.drawPath(lower)
+        for index, (point_a, point_b, taper) in enumerate(rungs[4:-4:6], start=4):
+            shimmer = 0.5 + 0.5 * math.sin(phase + index * 0.45)
+            painter.setPen(QPen(_alpha(theme.STATUS_LEARNING, int(16 + taper * 22 + shimmer * 12)), 1.0))
+            painter.drawLine(point_a, point_b)
+
+        total = max(1, int(self._profile["total"]))
+        progress = (int(self._profile["mastered"]) + int(self._profile["learning"]) * 0.45) / total
+        painter.setPen(QPen(_alpha(theme.STATUS_MASTERED, 72), 2.0))
+        painter.drawLine(QPointF(left, rect.bottom() - 8), QPointF(left + width * min(1.0, progress), rect.bottom() - 8))
+
+        nodes = list(self._profile["domain_nodes"])
+        if not nodes:
+            self._paint_empty_signal(painter, rect)
+            painter.setClipping(False)
+            return
+
+        for index, node in enumerate(nodes):
+            t = (index + 1) / (len(nodes) + 1)
+            wave = math.sin(t * math.pi * cycles + phase)
+            point = QPointF(left + width * t, mid_y + wave * amplitude * 0.72)
+            mastery_ratio = node["mastered"] / max(1, node["count"])
+            tone = theme.STATUS_MASTERED if mastery_ratio >= 0.66 else (theme.DEBT_PRIMARY if mastery_ratio >= 0.28 else theme.STATUS_LEARNING)
+            radius = 5.5 + min(5.0, node["count"] * 0.65)
+            self._paint_node(painter, point, radius, tone)
+            label_font = QFont()
+            label_font.setPointSize(7)
+            painter.setFont(label_font)
+            painter.setPen(QPen(QColor(theme.FG_FAINT)))
+            align_rect = QRectF(point.x() - 42, rect.bottom() - 24, 84, 12)
+            painter.drawText(align_rect, Qt.AlignmentFlag.AlignCenter, _shorten(node["domain"], 8))
+            painter.setPen(QPen(_alpha(tone, 118), 1))
+            painter.drawLine(QPointF(point.x(), point.y() + radius + 2), QPointF(point.x(), rect.bottom() - 27))
+
+        pulse_t = self._phase
+        pulse_x = left + width * pulse_t
+        pulse_y = mid_y + math.sin(pulse_t * math.pi * cycles + phase) * amplitude * 0.62
+        painter.setPen(QPen(_alpha(theme.ACCENT, 82), 1.7))
+        painter.drawLine(QPointF(max(left, pulse_x - width * 0.08), pulse_y), QPointF(pulse_x, pulse_y))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(_alpha(theme.FG, 86))
+        painter.drawEllipse(QPointF(pulse_x, pulse_y), 2.6, 2.6)
+        painter.setClipping(False)
+
+    def _paint_empty_signal(self, painter: QPainter, rect: QRectF) -> None:
+        painter.setPen(QPen(QColor(theme.FG_FAINT), 1))
+        painter.drawText(rect, Qt.AlignmentFlag.AlignCenter, "等待代码复盘生成概念信号")
+
+    def _paint_node(self, painter: QPainter, point: QPointF, radius: float, tone: str) -> None:
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(0, 0, 0, 54))
+        painter.drawEllipse(QPointF(point.x() + 1.8, point.y() + 2.4), radius + 3.2, radius + 3.2)
+
+        material = QLinearGradient(
+            QPointF(point.x() - radius, point.y() - radius),
+            QPointF(point.x() + radius, point.y() + radius),
+        )
+        material.setColorAt(0.0, QColor(255, 255, 255, 52))
+        material.setColorAt(0.42, _alpha(tone, 126))
+        material.setColorAt(1.0, QColor(0, 0, 0, 72))
+        painter.setBrush(QBrush(material))
+        painter.setPen(QPen(_alpha(tone, 138), 1))
+        painter.drawEllipse(point, radius, radius)
 
 
 class _KnowledgeInspector(QFrame):
@@ -207,6 +449,9 @@ class KnowledgeTreeView(QWidget):
         self._overview = _KnowledgeOverview()
         layout.addWidget(self._overview)
 
+        self._signal_strip = _ConceptSignalStrip()
+        layout.addWidget(self._signal_strip)
+
         body = QHBoxLayout()
         body.setContentsMargins(0, 0, 0, 0)
         body.setSpacing(12)
@@ -225,7 +470,15 @@ class KnowledgeTreeView(QWidget):
             f"QTreeWidget::item:hover {{ background: rgba(255,255,255,16); }}\n"
             f"QTreeWidget::item:selected {{ background: {theme.BG_SELECTED}; color: {theme.FG}; }}\n"
             f"QHeaderView::section {{ background: {theme.BG}; color: {theme.FG_DIM}; "
-            f"border: none; border-bottom: 1px solid {theme.BORDER_SOFT}; padding: 8px; }}"
+            f"border: none; border-bottom: 1px solid {theme.BORDER_SOFT}; padding: 8px; }}\n"
+            "QScrollBar:vertical { background: transparent; width: 8px; margin: 0; }\n"
+            "QScrollBar::handle:vertical { background: rgba(255,255,255,58); border-radius: 4px; min-height: 24px; }\n"
+            "QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; background: transparent; border: none; }\n"
+            "QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical { background: transparent; }\n"
+            "QScrollBar:horizontal { background: transparent; height: 8px; margin: 0; }\n"
+            "QScrollBar::handle:horizontal { background: rgba(255,255,255,58); border-radius: 4px; min-width: 24px; }\n"
+            "QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal { width: 0; background: transparent; border: none; }\n"
+            "QScrollBar::add-page:horizontal, QScrollBar::sub-page:horizontal { background: transparent; }"
         )
         self._tree.setRootIsDecorated(True)
         self._tree.setUniformRowHeights(True)
@@ -246,6 +499,7 @@ class KnowledgeTreeView(QWidget):
         rows = self._read_rows(main_window)
         self._tree.clear()
         self._overview.set_metrics(_atlas_metrics(rows))
+        self._signal_strip.set_rows(rows)
         if not rows:
             empty = QTreeWidgetItem(["还没有知识记录", "等待 AI 复盘生成", "", ""])
             empty.setForeground(0, QBrush(QColor(theme.FG_DIM)))
@@ -388,6 +642,19 @@ def _source_count(row: dict) -> int:
     return len(value) if isinstance(value, list) else 0
 
 
+def _source_keys(row: dict) -> set[str]:
+    raw = row.get("source_projects")
+    if not raw:
+        return set()
+    if isinstance(raw, list):
+        return {str(item) for item in raw}
+    try:
+        value = json.loads(str(raw))
+    except (json.JSONDecodeError, TypeError, ValueError):
+        return set()
+    return {str(item) for item in value} if isinstance(value, list) else set()
+
+
 def _atlas_metrics(rows: list[dict]) -> dict[str, int]:
     total = len(rows)
     mastered = sum(1 for row in rows if _level_from_row(row) >= 3)
@@ -398,4 +665,49 @@ def _atlas_metrics(rows: list[dict]) -> dict[str, int]:
         "learning": learning,
         "mastered": mastered,
         "domains": domains,
+    }
+
+
+def _concept_signal_profile(rows: list[dict]) -> dict:
+    """Summarize concept rows for the spatial repair signal."""
+    domain_rows: dict[str, list[dict]] = defaultdict(list)
+    source_keys: set[str] = set()
+    pending = learning = mastered = 0
+    for row in rows:
+        domain = (row.get("domain") or "未分类").strip() or "未分类"
+        domain_rows[domain].append(row)
+        source_keys.update(_source_keys(row))
+        level = _level_from_row(row)
+        if level >= 3:
+            mastered += 1
+        elif level > 0:
+            learning += 1
+        else:
+            pending += 1
+
+    nodes = []
+    for domain, domain_items in domain_rows.items():
+        domain_mastered = sum(1 for item in domain_items if _level_from_row(item) >= 3)
+        domain_learning = sum(1 for item in domain_items if 0 < _level_from_row(item) < 3)
+        domain_sources: set[str] = set()
+        for item in domain_items:
+            domain_sources.update(_source_keys(item))
+        nodes.append({
+            "domain": domain,
+            "count": len(domain_items),
+            "mastered": domain_mastered,
+            "learning": domain_learning,
+            "source_projects": len(domain_sources),
+        })
+    nodes.sort(key=lambda item: (-item["count"], -item["mastered"], item["domain"]))
+    primary = nodes[0]["domain"] if nodes else ""
+    return {
+        "total": len(rows),
+        "pending": pending,
+        "learning": learning,
+        "mastered": mastered,
+        "domains": len(domain_rows),
+        "source_projects": len(source_keys),
+        "primary_domain": primary,
+        "domain_nodes": nodes[:6],
     }

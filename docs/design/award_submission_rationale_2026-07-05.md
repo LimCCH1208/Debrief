@@ -25,7 +25,7 @@ That grammar now appears across:
 - AI repair lens inside the empty chat state.
 - Practice and concept-mastery action rails in the bottom workbench.
 - Mac shell status rail as selective process feedback.
-- Static concept-repair atlas for the knowledge tree.
+- Concept-repair signal atlas for the knowledge tree, with a static ledger for dense recall.
 - Long-running AI generation.
 - Lesson cockpit and completion archive.
 - Empty states, onboarding path guide, settings, knowledge tree, calendar, code, and chat.
@@ -53,7 +53,7 @@ Sustainability: The design reduces cognitive load, replaces blank AI states with
 
 Motion governance: debrief does not make every surface dynamic. Motion is reserved for state changes that help the learner understand "what is happening now" or "where this project moved next." Idle and completed states stay still; the app-shell rail only animates during import, diagnosis, AI review, scanning, generation, or practice-running states.
 
-Information architecture governance: dense learning surfaces should become calmer, not flashier. The knowledge tree is now a static concept atlas with summary metrics, domain grouping, concept rows, and a right-side evidence inspector so users can recall project details without being distracted by unnecessary motion.
+Information architecture governance: dense learning surfaces should become clearer, not louder. The knowledge tree is now a concept-repair signal atlas: the top signal strip turns domains, mastery level, and source evidence into a subdued DNA-like repair trace, while the concept ledger and right-side evidence inspector remain static so users can recall project details without being distracted by unnecessary motion.
 
 Curriculum navigation governance: the lesson sidebar now behaves like a repair-path navigator instead of a generic list. Each lesson row exposes status, sequence, part, duration, concept count, and code-evidence count, while the selected state uses a quiet material shift rather than motion.
 
@@ -159,6 +159,9 @@ Chat governance: the AI panel now behaves like a code-bound replay composer inst
 - App shell integration: `tools/test_reports/ui_audit/74_app_shell_status_rail.png`
 - Knowledge tree concept atlas: `tools/test_reports/ui_audit/75_knowledge_tree_concept_atlas.png`
 - Compact knowledge atlas: `tools/test_reports/ui_audit/76_knowledge_tree_concept_atlas_1024.png`
+- Knowledge tree concept signal: `tools/test_reports/ui_audit/125_knowledge_tree_concept_signal.png`
+- Empty knowledge signal: `tools/test_reports/ui_audit/126_knowledge_tree_concept_signal_empty.png`
+- Compact knowledge signal: `tools/test_reports/ui_audit/127_knowledge_tree_concept_signal_compact.png`
 - Project-to-cockpit motion: `tools/test_reports/ui_audit/52_project_to_cockpit_motion.gif`
 - Empty repair state: `tools/test_reports/ui_audit/56_lesson_empty_depth_state.png`
 
