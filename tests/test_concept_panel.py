@@ -14,7 +14,11 @@ def test_concept_panel_ledger_counts_and_signals(monkeypatch) -> None:
 
     try:
         panel.set_concepts([])
-        assert panel._empty_label.isVisible()
+        assert panel._empty_state.isVisible()
+        assert panel._empty_state.accessibleName() == "概念索引空状态"
+        assert panel._empty_state._trace.accessibleName() == "概念证据接入轨道"
+        assert panel._empty_state._title.text() == "等待第一条概念证据"
+        assert "代码证据 → AI 解释 → 可复习索引" in panel._empty_state._detail.text()
         assert not panel._list.isVisible()
         assert panel._count_label.text() == "0 项"
 
@@ -25,7 +29,7 @@ def test_concept_panel_ledger_counts_and_signals(monkeypatch) -> None:
         ]
         panel.set_concepts(concepts)
 
-        assert not panel._empty_label.isVisible()
+        assert not panel._empty_state.isVisible()
         assert panel._list.isVisible()
         assert panel._count_label.text() == "3 项"
         assert panel._pending_metric._value.text() == "1"

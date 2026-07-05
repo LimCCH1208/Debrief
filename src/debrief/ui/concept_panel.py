@@ -1,8 +1,10 @@
 """概念追踪面板。状态徽章 + 列表。"""
 from __future__ import annotations
 
+import math
+
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QBrush, QColor, QFont, QLinearGradient, QPainter, QPen
+from PySide6.QtGui import QBrush, QColor, QFont, QLinearGradient, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import (
     QFrame, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QVBoxLayout, QWidget,
 )
@@ -184,6 +186,183 @@ class _ConceptMetric(QFrame):
         self._value.setText(value)
 
 
+class _ConceptSeedTrace(QWidget):
+    """Small concept-intake signal for the empty mastery ledger."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._phase = 0.0
+        self._timer = QTimer(self)
+        self._timer.setInterval(58)
+        self._timer.timeout.connect(self._advance)
+        self.setMinimumHeight(64)
+        self.setMaximumHeight(74)
+        self.setAccessibleName("概念证据接入轨道")
+        self.setToolTip("代码证据、AI 解释和复习索引的接入状态")
+        self.setStyleSheet("background: transparent;")
+
+    def sizeHint(self) -> QSize:
+        return QSize(280, 70)
+
+    def showEvent(self, event):  # noqa: N802 - Qt override
+        super().showEvent(event)
+        if not theme.reduce_motion_enabled() and not self._timer.isActive():
+            self._timer.start()
+
+    def hideEvent(self, event):  # noqa: N802 - Qt override
+        if self._timer.isActive():
+            self._timer.stop()
+        super().hideEvent(event)
+
+    def set_animation_phase(self, phase: float) -> None:
+        """Set deterministic animation phase for visual audit screenshots."""
+        self._phase = phase % 1.0
+        self.update()
+
+    def _advance(self) -> None:
+        if theme.reduce_motion_enabled():
+            if self._timer.isActive():
+                self._timer.stop()
+            return
+        self._phase = (self._phase + 0.014) % 1.0
+        self.update()
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 4.5, -0.5, -4.5)
+
+        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
+        material.setColorAt(0.0, QColor(255, 255, 255, 8))
+        material.setColorAt(0.50, _alpha(theme.DEBT_PRIMARY, 14))
+        material.setColorAt(1.0, QColor(0, 0, 0, 0))
+        painter.setPen(QPen(QColor(255, 255, 255, 20), 1))
+        painter.setBrush(QBrush(material))
+        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+
+        labels = ["代码", "解释", "索引"]
+        tones = [theme.DEBT_MUTED, theme.DEBT_PRIMARY, theme.STATUS_MASTERED]
+        left = rect.left() + rect.width() * 0.16
+        right = rect.right() - rect.width() * 0.16
+        center_y = rect.center().y() - 4
+        points = [QPointF(left + (right - left) * index / 2, center_y) for index in range(3)]
+
+        upper = QPainterPath()
+        lower = QPainterPath()
+        samples = 26
+        rung_points: list[tuple[QPointF, QPointF, float]] = []
+        for index in range(samples + 1):
+            t = index / samples
+            x = left + (right - left) * t
+            taper = math.sin(math.pi * t)
+            wave = math.sin((t * 2.5 + self._phase) * math.pi * 2)
+            amp = rect.height() * 0.15 * (0.45 + taper * 0.55)
+            point_a = QPointF(x, center_y + wave * amp)
+            point_b = QPointF(x, center_y - wave * amp)
+            rung_points.append((point_a, point_b, taper))
+            if index == 0:
+                upper.moveTo(point_a)
+                lower.moveTo(point_b)
+            else:
+                upper.lineTo(point_a)
+                lower.lineTo(point_b)
+
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(QColor(0, 0, 0, 44), 3))
+        painter.drawLine(QPointF(left, center_y + 2), QPointF(right, center_y + 2))
+        painter.setPen(QPen(_alpha(theme.DEBT_PRIMARY, 76), 1.15))
+        painter.drawPath(upper)
+        painter.setPen(QPen(_alpha(theme.DEBT_SECONDARY, 58), 1.15))
+        painter.drawPath(lower)
+        for point_a, point_b, taper in rung_points[3:-3:5]:
+            painter.setPen(QPen(_alpha(theme.DEBT_RISK, int(18 + taper * 34)), 0.9))
+            painter.drawLine(point_a, point_b)
+
+        pulse_t = self._phase
+        pulse_x = left + (right - left) * pulse_t
+        pulse_y = center_y + math.sin((pulse_t * 2.5 + self._phase) * math.pi * 2) * rect.height() * 0.11
+        painter.setPen(QPen(_alpha(theme.DEBT_PRIMARY, 66), 1.4))
+        painter.drawLine(QPointF(max(left, pulse_x - rect.width() * 0.10), pulse_y), QPointF(pulse_x, pulse_y))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(_alpha(theme.FG, 76))
+        painter.drawEllipse(QPointF(pulse_x, pulse_y), 2.1, 2.1)
+
+        font = QFont()
+        font.setPointSize(7)
+        painter.setFont(font)
+        for index, point in enumerate(points):
+            active = index == 1
+            radius = 5.6 if active else 4.8
+            tone = tones[index]
+            node = QLinearGradient(
+                QPointF(point.x() - radius, point.y() - radius),
+                QPointF(point.x() + radius, point.y() + radius),
+            )
+            node.setColorAt(0.0, QColor(255, 255, 255, 48 if active else 30))
+            node.setColorAt(0.48, _alpha(tone, 106 if active else 78))
+            node.setColorAt(1.0, QColor(0, 0, 0, 50))
+            painter.setBrush(QColor(0, 0, 0, 40))
+            painter.drawEllipse(QPointF(point.x() + 1.0, point.y() + 1.7), radius + 1.8, radius + 1.8)
+            painter.setBrush(QBrush(node))
+            painter.drawEllipse(point, radius, radius)
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.setPen(QPen(_alpha(tone, 112 if active else 76), 1))
+            painter.drawEllipse(point, radius, radius)
+            painter.setPen(QColor(theme.FG if active else theme.FG_DIM))
+            painter.drawText(
+                QRectF(point.x() - 24, rect.bottom() - 16, 48, 12),
+                Qt.AlignmentFlag.AlignCenter,
+                labels[index],
+            )
+
+        painter.end()
+
+
+class _ConceptEmptyState(QFrame):
+    """Designed empty state before the first concept has been extracted."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setObjectName("ConceptEmptyState")
+        self.setMinimumHeight(178)
+        self.setMaximumHeight(218)
+        self.setAccessibleName("概念索引空状态")
+        self.setStyleSheet(
+            f"QFrame#ConceptEmptyState {{ background: {theme.BG_SURFACE}; "
+            f"border: 1px solid {theme.BORDER_SOFT}; border-radius: {theme.RADIUS_LG}px; }}"
+            "QLabel { background: transparent; }"
+        )
+        root = QVBoxLayout(self)
+        root.setContentsMargins(14, 13, 14, 13)
+        root.setSpacing(8)
+
+        eyebrow = QLabel("概念索引")
+        eyebrow.setStyleSheet(f"color: {theme.ACCENT}; font-size: 10px; font-weight: 700;")
+        root.addWidget(eyebrow)
+
+        self._title = QLabel("等待第一条概念证据")
+        self._title.setWordWrap(True)
+        self._title.setStyleSheet(f"color: {theme.FG}; font-size: 13px; font-weight: 750;")
+        root.addWidget(self._title)
+
+        self._body = QLabel("选中一行代码并让 AI 解释，术语会进入待学、学习中、已掌握账本。")
+        self._body.setWordWrap(True)
+        self._body.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 11px;")
+        root.addWidget(self._body)
+
+        self._trace = _ConceptSeedTrace()
+        root.addWidget(self._trace)
+
+        self._detail = QLabel("代码证据 → AI 解释 → 可复习索引")
+        self._detail.setWordWrap(True)
+        self._detail.setStyleSheet(
+            f"color: {theme.FG_FAINT}; font-size: 10px; "
+            f"border-top: 1px solid {theme.BORDER_SOFT}; padding-top: 8px;"
+        )
+        root.addWidget(self._detail)
+
+
 class ConceptPanel(QWidget):
     concept_clicked = Signal(int, str)         # 单击: 跳代码出处
     concept_ask_ai = Signal(int, str)          # 双击: 让右边 AI 解释这个概念
@@ -243,15 +422,8 @@ class ConceptPanel(QWidget):
         self._mastery_rail = _ConceptMasteryRail()
         layout.addWidget(self._mastery_rail)
 
-        self._empty_label = QLabel("还没有概念索引。选一行代码并让 AI 解释后，这里会形成可复习的术语账本。")
-        self._empty_label.setWordWrap(True)
-        self._empty_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self._empty_label.setStyleSheet(
-            f"color: {theme.FG_DIM}; background: {theme.BG_SURFACE}; "
-            f"border: 1px solid #343840; border-radius: {theme.RADIUS_LG}px; "
-            "padding: 14px; font-size: 11px;"
-        )
-        layout.addWidget(self._empty_label)
+        self._empty_state = _ConceptEmptyState()
+        layout.addWidget(self._empty_state)
 
         self._list = QListWidget()
         self._list.setAccessibleName("概念列表")
@@ -304,7 +476,7 @@ class ConceptPanel(QWidget):
         mastered = sum(1 for c in concepts if c.get("status") == "mastered")
         self._apply_counts(pending, learning, mastered)
         self._mastery_rail.set_counts(pending, learning, mastered)
-        self._empty_label.setVisible(not concepts_sorted)
+        self._empty_state.setVisible(not concepts_sorted)
         self._list.setVisible(bool(concepts_sorted))
         # 避免默认选中第一项
         self._list.clearSelection()

@@ -25,6 +25,7 @@ Keyboard and Focus:
 - Focus states use `FOCUS_RING` / `BORDER_HOT` instead of color-only hover.
 - The app-shell navigation rail exposes primary views as focusable buttons with text labels, icons, tooltips, and a text-backed active state rather than relying on the system menu alone.
 - The knowledge tree uses a concept-repair signal strip with text-backed metrics, readable domain grouping, and a right-side text inspector rather than motion-dependent spatial navigation.
+- The concept panel empty state exposes title, body, code-evidence -> AI-explanation -> review-index steps, and a reduced-motion-safe trace instead of a decorative-only placeholder.
 - The curriculum sidebar exposes lesson sequence, status text, part, duration, concept count, and code-evidence count in each repair-path row instead of relying on color or icons alone.
 - Curriculum sidebar waiting, generating, and error states expose status text and short recovery guidance in addition to the subdued signal rail.
 - Single-lesson generation failures expose the failed lesson title, plain-text model reason, preserved-sidebar continuity, and a standard retry button scoped to the current lesson; the 3D repair signal is explanatory support only.
@@ -137,6 +138,8 @@ Visual Evidence:
 - Concept mastery ledger: `tools/test_reports/ui_audit/95_concept_mastery_ledger.png`
 - Compact concept mastery ledger: `tools/test_reports/ui_audit/96_concept_mastery_ledger_compact.png`
 - Empty concept mastery ledger: `tools/test_reports/ui_audit/97_concept_mastery_empty_ledger.png`
+- Concept empty signal card: `tools/test_reports/ui_audit/169_concept_empty_signal_card.png`
+- Compact concept empty signal card: `tools/test_reports/ui_audit/170_concept_empty_signal_card_compact.png`
 - Practice validation idle: `tools/test_reports/ui_audit/98_practice_validation_idle.png`
 - Practice validation passed: `tools/test_reports/ui_audit/99_practice_validation_passed.png`
 - Practice sandbox blocked: `tools/test_reports/ui_audit/100_practice_validation_sandbox_block.png`
