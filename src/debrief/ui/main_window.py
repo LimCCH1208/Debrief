@@ -35,6 +35,7 @@ from .concept_panel import ConceptPanel
 from .exercise_panel import ExercisePanel
 from .icon_loader import load_icon
 from .project_transition import ProjectTransitionOverlay
+from .repair_context_ribbon import RepairContextRibbon
 from .settings_dialog import SettingsDialog
 
 
@@ -200,6 +201,11 @@ class MainWindow(QMainWindow):
         v = QVBoxLayout(wrap)
         v.setContentsMargins(0, 0, 0, 0)
         v.setSpacing(0)
+
+        self._repair_ribbon = RepairContextRibbon()
+        self._repair_ribbon.hide()
+        self._repair_ribbon.mousePressEvent = self._import_ctrl.toggle_debt_banner  # type: ignore
+        v.addWidget(self._repair_ribbon)
 
         # 顶部 debt banner — 单行折叠 + tooltip 看全文 + 点击展开/折叠
         self._debt_banner = QLabel("")

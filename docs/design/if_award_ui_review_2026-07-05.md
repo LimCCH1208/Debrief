@@ -4,7 +4,7 @@ Date: 2026-07-06
 
 Reviewer: iF / Red Dot UI Award Judge Agent
 
-Status: Gold-readiness project-handoff pass complete. The internal judge now scores the current UI at an international Gold-readiness threshold.
+Status: Gold-readiness code-workbench pass complete. The internal judge now scores the current UI at an international Gold-readiness threshold.
 
 ## Review Basis
 
@@ -93,22 +93,37 @@ Latest Gold-readiness evidence:
 - `/Users/a1-6/Documents/debrief/tools/test_reports/ui_audit/57_curriculum_project_handoff_rail.png`
 - `/Users/a1-6/Documents/debrief/tools/test_reports/ui_audit/58_curriculum_handoff_1024.png`
 - `/Users/a1-6/Documents/debrief/tools/test_reports/ui_audit/59_project_handoff_rail_motion_strip.png`
+- `/Users/a1-6/Documents/debrief/tools/test_reports/ui_audit/60_split_workbench_repair_ribbon.png`
+- `/Users/a1-6/Documents/debrief/tools/test_reports/ui_audit/61_split_workbench_repair_ribbon_1024.png`
+- `/Users/a1-6/Documents/debrief/tools/test_reports/ui_audit/62_repair_context_ribbon_motion_strip.png`
 - `/Users/a1-6/Documents/debrief/docs/design/award_submission_rationale_2026-07-05.md`
 - `/Users/a1-6/Documents/debrief/docs/design/accessibility_proof_2026-07-05.md`
 
 ## Latest Strict Re-Review
 
-Total: 97 / 100
+Total: 98 / 100
 
 | Criterion | Score | Jury Summary |
 | --- | ---: | --- |
 | Idea | 19 / 20 | The product now expresses knowledge debt as a complete repair journey: agent memory -> project diagnosis -> transition -> lesson cockpit -> archive. The idea is timely and specific to AI-era beginners. |
 | Form | 20 / 20 | The restrained dark material system now has a spatial DNA repair lattice with material depth, perspective rings, node volume, and data-like repair pulses without falling back to neon or rainbow color. |
 | Function | 20 / 20 | Project switching no longer exists only as a modal moment: the curriculum cockpit now keeps a persistent handoff rail from previous project -> current repair path -> next lesson, with compact-width proof and reduced-motion-compatible animation. |
-| Differentiation | 19 / 20 | The repair-star motif has moved beyond a widget into a product behavior. debrief now reads less like a dark IDE or course reader and more like a dedicated knowledge-debt repair system. |
+| Differentiation | 20 / 20 | The code/chat workbench now carries its own repair context ribbon: project memory -> code evidence -> AI Q&A -> practice. This removes the last generic IDE/chat surface from the primary workflow. |
 | Sustainability | 19 / 20 | Contrast tests, reduced-motion support, muted-palette regression, local settings disclosure, accessibility proof, lower cognitive load, and long-session comfort evidence support inclusive use. |
 
-Verdict: internal Gold-readiness threshold strengthened. The score rises to 97 because the main cockpit now preserves project switching as a durable spatial structure after the transition overlay disappears. Actual iF Gold / Red Dot Best of the Best recognition remains an external jury decision, but the current debrief UI is now credible as a Gold-level submission package.
+Verdict: internal Gold-readiness threshold strengthened. The score rises to 98 because the spatial repair language now covers the complete primary loop: discovery, transition, curriculum, code evidence, AI Q&A, practice, archive, and empty states. Actual iF Gold / Red Dot Best of the Best recognition remains an external jury decision, but the current debrief UI is now credible as a Gold-level submission package.
+
+## Previous Strict Re-Review: 97
+
+Total: 97 / 100
+
+| Criterion | Score | Jury Summary |
+| --- | ---: | --- |
+| Idea | 19 / 20 | The product expressed knowledge debt as a complete repair journey. |
+| Form | 20 / 20 | The restrained dark material system had a spatial DNA repair lattice with depth and motion. |
+| Function | 20 / 20 | The curriculum cockpit kept a persistent project handoff rail after the transition overlay disappeared. |
+| Differentiation | 19 / 20 | The repair-star motif was a product behavior, but the code/chat workbench still had traces of a generic IDE plus chat layout. |
+| Sustainability | 19 / 20 | Accessibility proof and comfort evidence supported inclusive use. |
 
 ## Previous Strict Re-Review: 96
 
@@ -194,9 +209,9 @@ Verdict: award-candidate direction, not Gold-level. The DNA-star pass moves the 
 
 1. The motion evidence now includes an in-app GIF, but an official submission should still include a narrated production Mac build recording.
 
-2. The visual system is coherent enough for Gold-readiness, but a real jury may still ask for stronger spatial originality beyond desktop panels, sidebars, and reader surfaces.
+2. The visual system now reaches beyond panels, sidebars, and reader surfaces into the code/chat workbench. Remaining risk is not concept coverage but production proof and polish under live data.
 
-3. The repair star and handoff rail now reach diagnosis, loading, project switching transition, lesson cockpit, archive, onboarding, settings, and empty states. Remaining risk is production proof: the same spatial continuity should be shown in a real Mac build walkthrough with multiple project switches.
+3. The repair star, handoff rail, and repair context ribbon now reach diagnosis, loading, project switching transition, lesson cockpit, code/chat workbench, archive, onboarding, settings, and empty states. Remaining risk is production proof: the same spatial continuity should be shown in a real Mac build walkthrough with multiple project switches.
 
 4. Accessibility evidence now includes a proof sheet, but a final submission should include a VoiceOver walkthrough on the packaged Mac build.
 

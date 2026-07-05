@@ -87,3 +87,23 @@ def test_project_handoff_rail_respects_reduce_motion(monkeypatch) -> None:
         assert not rail._timer.isActive()
     finally:
         rail.hide()
+
+
+def test_repair_context_ribbon_respects_reduce_motion(monkeypatch) -> None:
+    monkeypatch.setenv("DEBRIEF_REDUCE_MOTION", "1")
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.repair_context_ribbon import RepairContextRibbon
+
+    app = QApplication.instance() or QApplication([])
+    ribbon = RepairContextRibbon()
+    ribbon.set_project("/tmp/debrief", 8)
+    ribbon.set_code_context("src/app.py", 12, "def run():")
+    ribbon.show()
+    app.processEvents()
+
+    try:
+        assert not ribbon._timer.isActive()
+    finally:
+        ribbon.hide()

@@ -32,6 +32,8 @@ class ChatController:
     def on_line_focused(self, file_rel: str, line: int, line_text: str) -> None:
         self._mw._current_ctx = LineContext(file_rel=file_rel, line=line, line_text=line_text)
         self._mw._chat_panel.set_current_context(file_rel, line, line_text)
+        if hasattr(self._mw, "_repair_ribbon"):
+            self._mw._repair_ribbon.set_code_context(file_rel, line, line_text)
 
     # ===================== 用户画像 =====================
 

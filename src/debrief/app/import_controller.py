@@ -78,6 +78,8 @@ class ImportController:
         previous_root = mw._project_root if mw._project_root and mw._project_root != root else None
         if hasattr(mw, "_curriculum_view"):
             mw._curriculum_view.set_project_context(root, previous_root)
+        if hasattr(mw, "_repair_ribbon"):
+            mw._repair_ribbon.set_project(root, 0)
         if hasattr(mw, "_project_transition"):
             mw._project_transition.begin(root, previous_path=previous_root)
         mw._status_label.setText(f"导入中: {root}")
@@ -107,6 +109,8 @@ class ImportController:
             mw._concepts = mw._db.list_concepts(project_id)
             mw._code_panel.set_project(root)
             mw._concept_panel.set_concepts(mw._concepts)
+            if hasattr(mw, "_repair_ribbon"):
+                mw._repair_ribbon.set_project(root, len(mw._concepts))
             # 导入完成默认直接进课程页 (AI 老师带着走 = 主路径)
             mw._curriculum_ctrl.show_curriculum()
             mw._status_label.setText(
@@ -152,6 +156,8 @@ class ImportController:
         mw._concepts = mw._db.list_concepts(mw._project_id)
         mw._code_panel.set_project(root)
         mw._concept_panel.set_concepts(mw._concepts)
+        if hasattr(mw, "_repair_ribbon"):
+            mw._repair_ribbon.set_project(root, len(mw._concepts))
         if hasattr(mw, "_curriculum_view"):
             mw._curriculum_view.set_project_context(root)
         mw._show_page(mw._split_view)
@@ -167,6 +173,8 @@ class ImportController:
     def kick_debt_generation(self) -> None:
         mw = self._mw
         if not mw._cfg.get("api_key"):
+            if hasattr(mw, "_repair_ribbon"):
+                mw._repair_ribbon.set_debt_status("配置 API Key 后自动生成知识负债摘要")
             mw._debt_banner.setText(
                 "<b>知识负债</b>：配置 API Key 后将自动生成。"
                 "  <a href='#'>打开设置</a>"
@@ -176,8 +184,10 @@ class ImportController:
                 mw._debt_link_wired = True
             mw._debt_banner.show()
             return
+        if hasattr(mw, "_repair_ribbon"):
+            mw._repair_ribbon.set_debt_status("正在生成知识负债摘要")
         mw._debt_banner.setText("⏳ 正在生成知识负债摘要…")
-        mw._debt_banner.show()
+        mw._debt_banner.hide()
         if not mw._concepts:
             return
         name = mw._project_root.name if mw._project_root else "项目"
@@ -194,7 +204,10 @@ class ImportController:
         self.show_debt(summary)
 
     def on_debt_err(self, msg: str) -> None:
+        if hasattr(self._mw, "_repair_ribbon"):
+            self._mw._repair_ribbon.set_debt_status(f"知识负债生成失败: {msg[:120]}")
         self._mw._debt_banner.setText(f"⚠️ 知识负债生成失败: {msg[:200]}")
+        self._mw._debt_banner.show()
 
     def show_debt(self, summary: str) -> None:
         mw = self._mw
@@ -204,6 +217,8 @@ class ImportController:
         first_line = first_line.replace("**", "").replace("*", "").replace("`", "")
         if len(first_line) > 90:
             first_line = first_line[:88] + "…"
+        if hasattr(mw, "_repair_ribbon"):
+            mw._repair_ribbon.set_debt_summary(summary)
         mw._debt_banner.setText(
             f"<b>📋 知识负债</b>  <span style='color:{theme.FG_DIM}'>{first_line}</span>  "
             f"<span style='color:{theme.FG_FAINT}'>(点击展开)</span>"
@@ -211,7 +226,7 @@ class ImportController:
         mw._debt_banner.setToolTip(summary)
         mw._debt_banner.setMaximumHeight(34)
         mw._debt_banner.setWordWrap(False)
-        mw._debt_banner.show()
+        mw._debt_banner.hide()
 
     def toggle_debt_banner(self, _ev=None) -> None:
         mw = self._mw
@@ -226,6 +241,7 @@ class ImportController:
                 f"<b>📋 知识负债</b>  <span style='color:{theme.FG_FAINT}'>(点击折叠)</span><br/>"
                 f"{_mini_md_to_html(mw._debt_full_text)}"
             )
+            mw._debt_banner.show()
         else:
             self.show_debt(mw._debt_full_text)
 

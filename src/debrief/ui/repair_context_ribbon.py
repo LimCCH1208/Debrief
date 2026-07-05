@@ -1,0 +1,241 @@
+"""Spatial repair context ribbon for the code/chat workbench."""
+from __future__ import annotations
+
+import math
+from pathlib import Path
+
+from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer
+from PySide6.QtGui import QBrush, QColor, QFont, QLinearGradient, QPainter, QPen
+from PySide6.QtWidgets import QFrame
+
+from . import theme
+
+
+def _alpha(color: str | QColor, value: int) -> QColor:
+    qcolor = QColor(color)
+    qcolor.setAlpha(max(0, min(255, value)))
+    return qcolor
+
+
+def _shorten(value: str, limit: int) -> str:
+    value = value.strip()
+    if len(value) <= limit:
+        return value
+    keep = max(5, (limit - 1) // 2)
+    return f"{value[:keep]}…{value[-keep:]}"
+
+
+class RepairContextRibbon(QFrame):
+    """A durable repair path for code evidence, chat, and practice."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._project_path: Path | None = None
+        self._concept_count = 0
+        self._file_rel = ""
+        self._line = 0
+        self._line_text = ""
+        self._debt_summary = ""
+        self._status = "等待项目接入"
+        self._phase = 0.0
+        self._timer = QTimer(self)
+        self._timer.setInterval(44)
+        self._timer.timeout.connect(self._advance)
+        self.setMinimumHeight(70)
+        self.setMaximumHeight(76)
+        self.setAccessibleName("代码聊天修复上下文轨道")
+        self.setToolTip("项目记忆、代码证据、AI 问答和练习固化的当前修复路径")
+        self.setStyleSheet("background: transparent;")
+
+    def sizeHint(self) -> QSize:
+        return QSize(1180, 72)
+
+    def set_project(self, path: Path | str | None, concept_count: int = 0) -> None:
+        self._project_path = Path(path) if path else None
+        self._concept_count = max(0, int(concept_count or 0))
+        if self._project_path:
+            self._status = f"{self._concept_count} 个概念已接入修复路径"
+            self.show()
+        else:
+            self._status = "等待项目接入"
+            self.hide()
+        self.update()
+
+    def set_code_context(self, file_rel: str, line: int, line_text: str) -> None:
+        self._file_rel = file_rel or ""
+        self._line = max(0, int(line or 0))
+        self._line_text = (line_text or "").strip()
+        self.update()
+
+    def set_debt_status(self, text: str) -> None:
+        self._status = text.strip() or self._status
+        self.update()
+
+    def set_debt_summary(self, summary: str) -> None:
+        self._debt_summary = summary.strip()
+        first = self._debt_summary.splitlines()[0] if self._debt_summary else ""
+        first = first.replace("**", "").replace("*", "").replace("`", "")
+        self._status = first or self._status
+        self.setToolTip(self._debt_summary or self.toolTip())
+        self.update()
+
+    def showEvent(self, event):  # noqa: N802 - Qt override
+        super().showEvent(event)
+        if not theme.reduce_motion_enabled() and not self._timer.isActive():
+            self._timer.start()
+
+    def hideEvent(self, event):  # noqa: N802 - Qt override
+        if self._timer.isActive():
+            self._timer.stop()
+        super().hideEvent(event)
+
+    def set_animation_phase(self, phase: float) -> None:
+        """Set deterministic animation phase for visual audit screenshots."""
+        self._phase = phase % 1.0
+        self.update()
+
+    def _advance(self) -> None:
+        if theme.reduce_motion_enabled():
+            return
+        self._phase = (self._phase + 0.014) % 1.0
+        self.update()
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(12.5, 8.5, -12.5, -7.5)
+
+        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
+        material.setColorAt(0.0, QColor(255, 255, 255, 7))
+        material.setColorAt(0.44, _alpha(theme.DEBT_PRIMARY, 17))
+        material.setColorAt(1.0, QColor(0, 0, 0, 0))
+        painter.setPen(QPen(QColor(255, 255, 255, 24), 1))
+        painter.setBrush(QBrush(material))
+        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+
+        left_w = min(280.0, max(220.0, rect.width() * 0.24))
+        right_w = min(300.0, max(220.0, rect.width() * 0.25))
+        path_left = rect.left() + left_w + 18
+        path_right = rect.right() - right_w - 18
+        path_y = rect.center().y() + 1
+        if path_right < path_left + 260:
+            path_left = rect.left() + 176
+            path_right = rect.right() - 176
+
+        self._paint_project_copy(painter, QRectF(rect.left() + 16, rect.top() + 8, left_w, rect.height() - 16))
+        self._paint_debt_copy(painter, QRectF(rect.right() - right_w - 12, rect.top() + 8, right_w, rect.height() - 16))
+        self._paint_repair_path(painter, path_left, path_right, path_y)
+        painter.end()
+
+    def _paint_project_copy(self, painter: QPainter, rect: QRectF) -> None:
+        project = self._project_path.name if self._project_path else "等待项目"
+        caption = str(self._project_path) if self._project_path else "拖入项目或从 agent 记忆选择"
+        title_font = QFont()
+        title_font.setPointSize(10)
+        title_font.setBold(True)
+        painter.setFont(title_font)
+        painter.setPen(QPen(QColor(theme.FG)))
+        painter.drawText(QRectF(rect.left(), rect.top(), rect.width(), 17), Qt.AlignmentFlag.AlignLeft, _shorten(project, 26))
+
+        small = QFont()
+        small.setPointSize(8)
+        painter.setFont(small)
+        painter.setPen(QPen(QColor(theme.FG_FAINT)))
+        painter.drawText(QRectF(rect.left(), rect.top() + 19, rect.width(), 13), Qt.AlignmentFlag.AlignLeft, _shorten(caption, 40))
+
+        painter.setPen(QPen(_alpha(theme.DEBT_PRIMARY, 70), 1.2))
+        painter.drawLine(QPointF(rect.left(), rect.bottom() - 2), QPointF(rect.left() + min(rect.width(), 120), rect.bottom() - 2))
+
+    def _paint_debt_copy(self, painter: QPainter, rect: QRectF) -> None:
+        label_font = QFont()
+        label_font.setPointSize(8)
+        label_font.setBold(True)
+        painter.setFont(label_font)
+        painter.setPen(QPen(QColor(theme.DEBT_RISK)))
+        painter.drawText(QRectF(rect.left(), rect.top(), rect.width(), 14), Qt.AlignmentFlag.AlignRight, "知识负债状态")
+
+        value_font = QFont()
+        value_font.setPointSize(8)
+        painter.setFont(value_font)
+        painter.setPen(QPen(QColor(theme.FG_DIM)))
+        painter.drawText(
+            QRectF(rect.left(), rect.top() + 17, rect.width(), 32),
+            Qt.AlignmentFlag.AlignRight | Qt.TextFlag.TextWordWrap,
+            _shorten(self._status, 54),
+        )
+
+    def _paint_repair_path(self, painter: QPainter, left: float, right: float, y: float) -> None:
+        labels = [
+            ("项目记忆", self._project_path.name if self._project_path else "未接入", theme.DEBT_MUTED),
+            ("代码证据", self._code_label(), theme.DEBT_PRIMARY),
+            ("AI 问答", "当前行上下文", theme.ACCENT),
+            ("练习固化", f"{self._concept_count or 0} 概念", theme.DEBT_RISK),
+        ]
+        span = max(1.0, right - left)
+        points = [QPointF(left + span * (i / (len(labels) - 1)), y) for i in range(len(labels))]
+
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(QColor(0, 0, 0, 46), 3.4))
+        painter.drawLine(QPointF(left, y + 2.0), QPointF(right, y + 2.0))
+        painter.setPen(QPen(QColor(255, 255, 255, 30), 1.1))
+        painter.drawLine(QPointF(left, y), QPointF(right, y))
+
+        for start, end in zip(points, points[1:]):
+            painter.setPen(QPen(_alpha(theme.DEBT_PRIMARY, 55), 1.3))
+            painter.drawLine(start, end)
+
+        pulse_x = left + span * self._phase
+        pulse = QPointF(pulse_x, y)
+        tail = QPointF(max(left, pulse_x - span * 0.10), y)
+        pulse_alpha = 64 + int((1 + math.sin(self._phase * math.tau)) * 24)
+        painter.setPen(QPen(_alpha(theme.DEBT_RISK, pulse_alpha), 2.0))
+        painter.drawLine(tail, pulse)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(_alpha(theme.FG, 88))
+        painter.drawEllipse(pulse, 2.6, 2.6)
+
+        for index, (label, value, tone) in enumerate(labels):
+            point = points[index]
+            active = index == (1 if self._file_rel else 0)
+            radius = 6.4 if active else 5.2
+            node_material = QLinearGradient(
+                QPointF(point.x() - radius, point.y() - radius),
+                QPointF(point.x() + radius, point.y() + radius),
+            )
+            node_material.setColorAt(0.0, QColor(255, 255, 255, 58 if active else 34))
+            node_material.setColorAt(0.45, _alpha(tone, 110 if active else 72))
+            node_material.setColorAt(1.0, QColor(0, 0, 0, 48))
+            painter.setBrush(QColor(0, 0, 0, 42))
+            painter.drawEllipse(QPointF(point.x() + 1.2, point.y() + 2.0), radius + 2.0, radius + 2.0)
+            painter.setBrush(QBrush(node_material))
+            painter.drawEllipse(point, radius, radius)
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.setPen(QPen(_alpha(tone, 120 if active else 82), 1.1))
+            painter.drawEllipse(point, radius, radius)
+
+            small = QFont()
+            small.setPointSize(7)
+            small.setBold(True)
+            painter.setFont(small)
+            painter.setPen(QPen(QColor(theme.FG_FAINT)))
+            painter.drawText(
+                QRectF(point.x() - 54, point.y() - 24, 108, 12),
+                Qt.AlignmentFlag.AlignCenter,
+                label,
+            )
+            value_font = QFont()
+            value_font.setPointSize(8)
+            value_font.setBold(active)
+            painter.setFont(value_font)
+            painter.setPen(QPen(QColor(theme.FG if active else theme.FG_DIM)))
+            painter.drawText(
+                QRectF(point.x() - 58, point.y() + 10, 116, 14),
+                Qt.AlignmentFlag.AlignCenter,
+                _shorten(value, 18),
+            )
+
+    def _code_label(self) -> str:
+        if not self._file_rel:
+            return "等待选中"
+        return f"{_shorten(self._file_rel, 13)}:{self._line or 1}"
