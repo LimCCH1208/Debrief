@@ -9,7 +9,6 @@ from PySide6.QtWidgets import (
 
 from ..data.config_store import ConfigManager
 from . import theme
-from .debt_map import DebtMapWidget
 from .icon_loader import load_icon
 
 
@@ -45,6 +44,83 @@ class _SettingsField(QLineEdit):
             f"font-family: {theme.FONT_UI}; }}"
             f"QLineEdit:focus {{ border: 1px solid {theme.FOCUS_RING}; }}"
         )
+
+
+def _mask_secret(value: str) -> str:
+    text = (value or "").strip()
+    if not text:
+        return "未配置"
+    if len(text) <= 8:
+        return "已保存"
+    return f"{text[:4]}…{text[-4:]}"
+
+
+def _connection_state(config: ConfigManager) -> tuple[str, str, str]:
+    model = str(config.get("model", "") or "").strip()
+    api_key = str(config.get("api_key", "") or "").strip()
+    api_base = str(config.get("api_base", "") or "").strip()
+    if not api_key:
+        return "需要 API Key", "课程生成、判题和代码复盘会在保存后启用", theme.DEBT_RISK
+    if model and api_base:
+        return "模型链路已就绪", f"{model} · {_mask_secret(api_key)}", theme.STATUS_MASTERED
+    return "链路信息不完整", "补齐模型名称和 API Base 后再保存", theme.DEBT_RISK
+
+
+def _short_path(value: object, limit: int = 42) -> str:
+    text = str(value or "").strip()
+    if len(text) <= limit:
+        return text
+    filename = text.rsplit("/", 1)[-1]
+    if len(filename) + 2 >= limit:
+        return "…" + filename[-(limit - 1):]
+    prefix_len = max(4, limit - len(filename) - 3)
+    return f"{text[:prefix_len]}…/{filename}"
+
+
+class _ConnectionSummary(QFrame):
+    """Quiet system-style summary for model connectivity."""
+
+    def __init__(self, config: ConfigManager, parent=None):
+        super().__init__(parent)
+        self.setObjectName("ConnectionSummary")
+        self.setAccessibleName("模型链路状态")
+        self.setStyleSheet("QFrame#ConnectionSummary { background: transparent; border: none; }")
+
+        state, detail, tone = _connection_state(config)
+        root = QVBoxLayout(self)
+        root.setContentsMargins(0, 0, 0, 0)
+        root.setSpacing(9)
+
+        status = QLabel(state)
+        status.setStyleSheet(
+            f"background: transparent; color: {tone}; "
+            f"font-size: 13px; font-weight: 750;"
+        )
+        root.addWidget(status)
+
+        sub = QLabel(detail)
+        sub.setWordWrap(True)
+        sub.setStyleSheet(f"background: transparent; color: {theme.FG_DIM}; font-size: 12px;")
+        root.addWidget(sub)
+
+        rows = [
+            ("保存位置", _short_path(config.path)),
+            ("使用范围", "课程生成 / 判题 / 代码复盘"),
+            ("数据边界", "密钥留在本机配置文件"),
+        ]
+        for label, value in rows:
+            row = QHBoxLayout()
+            row.setContentsMargins(0, 0, 0, 0)
+            row.setSpacing(10)
+            left = QLabel(label)
+            left.setStyleSheet(f"background: transparent; color: {theme.FG_FAINT}; font-size: 11px;")
+            right = QLabel(value)
+            right.setWordWrap(True)
+            right.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+            right.setStyleSheet(f"background: transparent; color: {theme.FG_DIM}; font-size: 11px;")
+            row.addWidget(left)
+            row.addWidget(right, 1)
+            root.addLayout(row)
 
 
 class SettingsDialog(QDialog):
@@ -107,13 +183,9 @@ class SettingsDialog(QDialog):
         copy.addLayout(pills)
         hero_layout.addLayout(copy, 3)
 
-        map_widget = DebtMapWidget(
-            {"path": 3, "concept": 4, "test": 2, "arch": 3, "dep": 5},
-            compact=False,
-        )
-        map_widget.setMinimumWidth(310)
-        map_widget.setAccessibleName("模型链路知识负债星图")
-        hero_layout.addWidget(map_widget, 2)
+        summary = _ConnectionSummary(config)
+        summary.setMinimumWidth(300)
+        hero_layout.addWidget(summary, 2)
         root.addWidget(hero)
 
         form_panel = QFrame()

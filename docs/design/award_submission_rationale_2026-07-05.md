@@ -26,6 +26,7 @@ That grammar now appears across:
 - Long-running AI generation.
 - Lesson cockpit and completion archive.
 - Empty states, onboarding, settings, knowledge tree, calendar, code, and chat.
+- Model connection settings as a trust surface instead of a decorative repair graphic.
 
 ## Why It Deserves Gold Consideration
 
@@ -45,6 +46,8 @@ Information architecture governance: dense learning surfaces should become calme
 
 Empty-state governance: the first screen no longer shows blank diagnostic containers when agent memory is unavailable. It presents a compact project-memory state with clear source, index, and review readiness, preserving the product promise even before automatic discovery finds a project.
 
+Trust-surface governance: settings no longer reuses the repair-star motif as decoration. The model configuration panel now prioritizes connection readiness, local config storage, API key boundaries, and the product areas affected by the model link.
+
 ## Submission Evidence
 
 - Diagnosis UI: `tools/test_reports/ui_audit/37_agent_discovery_muted_geometry.png`
@@ -53,6 +56,8 @@ Empty-state governance: the first screen no longer shows blank diagnostic contai
 - Compact empty memory state: `tools/test_reports/ui_audit/79_agent_discovery_empty_memory_1024.png`
 - Loading DNA UI: `tools/test_reports/ui_audit/39_thinking_indicator_tonal_dna_no_clip.png`
 - Secondary surfaces: `tools/test_reports/ui_audit/46_settings_material_chinese_labels.png`
+- Settings connected state: `tools/test_reports/ui_audit/80_settings_connection_ready.png`
+- Settings missing-key state: `tools/test_reports/ui_audit/81_settings_connection_missing_key.png`
 - Onboarding focus: `tools/test_reports/ui_audit/43_onboarding_muted_focus_tooltip.png`
 - Depth motion strip: `tools/test_reports/ui_audit/54_debt_map_depth_motion_strip.png`
 - Project transition depth: `tools/test_reports/ui_audit/55_project_transition_depth_overlay.png`

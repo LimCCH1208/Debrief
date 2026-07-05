@@ -25,6 +25,7 @@ Keyboard and Focus:
 - Focus states use `FOCUS_RING` / `BORDER_HOT` instead of color-only hover.
 - The knowledge tree uses a static concept atlas with readable domain grouping and a right-side text inspector rather than motion-dependent spatial navigation.
 - Agent discovery has a designed empty memory state, so users without discovered agent projects are not left with an empty interactive container.
+- Settings exposes model connection state, API key presence, and local storage boundaries as text, without depending on decorative graphics.
 
 Screen Reader Labels:
 
@@ -51,6 +52,8 @@ Visual Evidence:
 - App shell integration: `tools/test_reports/ui_audit/74_app_shell_status_rail.png`
 - Knowledge tree concept atlas: `tools/test_reports/ui_audit/75_knowledge_tree_concept_atlas.png`
 - Compact knowledge atlas: `tools/test_reports/ui_audit/76_knowledge_tree_concept_atlas_1024.png`
+- Settings connected state: `tools/test_reports/ui_audit/80_settings_connection_ready.png`
+- Settings missing-key state: `tools/test_reports/ui_audit/81_settings_connection_missing_key.png`
 - Onboarding focus layer: `tools/test_reports/ui_audit/43_onboarding_muted_focus_tooltip.png`
 - Project transition motion: `tools/test_reports/ui_audit/52_project_to_cockpit_motion.gif`
 - Project transition depth state: `tools/test_reports/ui_audit/55_project_transition_depth_overlay.png`
