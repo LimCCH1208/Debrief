@@ -32,6 +32,7 @@ Keyboard and Focus:
 - The lesson path intake, checkpoint rail, and final action dock expose the learning path as text: source, content, next step, understanding project evidence, validating with practice, asking AI, and archiving into project memory.
 - The onboarding path guide exposes current step count, title, short description, skip action, continue/start action, and focus cutout target without depending on motion.
 - Agent discovery has a designed empty memory state with text labels for source, index, review readiness, and the memory-intake trace, so users without discovered agent projects are not left with an empty interactive container.
+- Project memory cards expose title, purpose, last active date, technology cues, entry cues, suggested repair route, and a static file -> cue -> repair -> course index rail as text-backed accessible descriptions, so project recall is not dependent on the visual rail alone.
 - The knowledge-debt repair graph exposes a stable accessible name and a text description of the current repair priority order, so the DNA lattice, volumetric nodes, and repair pulse are explanatory support rather than the only way to understand the state.
 - Project handoff transition exposes previous project, current project, current step, step-rail position, and projection-stage description as text. The material stage and scan line stop under reduced motion, so the futuristic transfer effect is not the only way to understand project switching.
 - Project intake exposes the drag target as text and as a reduced-motion-safe material signal with local folder, index, and replay stages plus an accessible description for the folder -> index -> replay path. Invalid folders and stale agent paths expose title, failed stage, path, reason, and recovery guidance in the project issue dialog; all spatial signal cores are decorative support only and stop animation when reduced motion is enabled.
@@ -67,6 +68,9 @@ Visual Evidence:
 - Compact material project-intake signal: `tools/test_reports/ui_audit/217_project_intake_signal_compact_material.png`
 - Full material project-intake signal: `tools/test_reports/ui_audit/218_project_intake_signal_full_material.png`
 - Project import issue dialog: `tools/test_reports/ui_audit/146_project_import_issue_dialog.png`
+- Project memory index card: `tools/test_reports/ui_audit/229_project_memory_index_card.png`
+- Agent discovery project memory cards: `tools/test_reports/ui_audit/230_agent_discovery_project_memory_cards.png`
+- Compact project memory cards: `tools/test_reports/ui_audit/231_agent_discovery_project_memory_cards_compact.png`
 - Debt insight banner: `tools/test_reports/ui_audit/147_debt_insight_banner_expanded.png`
 - AI generation stage rail: `tools/test_reports/ui_audit/137_thinking_generation_stage_skeleton.png`
 - Lesson generation stage rail: `tools/test_reports/ui_audit/138_thinking_generation_stage_lesson.png`

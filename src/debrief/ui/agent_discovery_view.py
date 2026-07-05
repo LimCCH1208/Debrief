@@ -10,7 +10,7 @@ import math
 from pathlib import Path
 
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QBrush, QColor, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap
+from PySide6.QtGui import QBrush, QColor, QFont, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap
 from PySide6.QtWidgets import (
     QFrame, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QSizePolicy,
     QVBoxLayout, QWidget,
@@ -74,6 +74,13 @@ def _with_alpha(color: str | QColor, alpha: int) -> QColor:
     return qcolor
 
 
+def _clip_line(text: str, limit: int) -> str:
+    value = " ".join(str(text or "").split())
+    if len(value) <= limit:
+        return value
+    return value[: max(0, limit - 1)].rstrip(" ,，。.;；:：/-") + "…"
+
+
 _ACTIVATION_KEYS = {
     Qt.Key.Key_Return,
     Qt.Key.Key_Enter,
@@ -101,26 +108,112 @@ class _Chip(QLabel):
         )
 
 
+class _ProjectMemoryIndexStrip(QFrame):
+    """Static memory-index rail for a project card."""
+
+    def __init__(self, cues: list[str], tech: list[str], order: list[str], *, compact: bool = False, parent=None):
+        super().__init__(parent)
+        self._cues = list(cues)
+        self._tech = list(tech)
+        self._order = list(order)
+        self._compact = compact
+        self.setMinimumHeight(46 if compact else 54)
+        self.setMaximumHeight(50 if compact else 58)
+        self.setAccessibleName("项目记忆索引轨道")
+        self.setAccessibleDescription(self._description())
+        self.setStyleSheet("background: transparent; border: none;")
+
+    def _description(self) -> str:
+        route = " -> ".join(self._order[:3]) if self._order else "等待修复路线"
+        cues = " / ".join(self._cues[:4]) if self._cues else "暂无线索"
+        tech = " / ".join(self._tech[:4]) if self._tech else "未知技术"
+        return f"记忆点: {cues}; 技术: {tech}; 建议路线: {route}"
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 2.5, -0.5, -2.5)
+
+        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
+        material.setColorAt(0.0, QColor(255, 255, 255, 8))
+        material.setColorAt(0.42, _with_alpha(theme.DEBT_PRIMARY, 18))
+        material.setColorAt(1.0, QColor(0, 0, 0, 18))
+        painter.setPen(QPen(QColor(255, 255, 255, 17), 1))
+        painter.setBrush(QBrush(material))
+        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+
+        labels = ("文件", "线索", "修复", "课程")
+        y = rect.center().y() - (4 if self._compact else 5)
+        left = rect.left() + 22
+        right = rect.right() - 22
+        points = [
+            QPointF(left + (right - left) * idx / (len(labels) - 1), y + (2 if idx in (1, 2) else 0))
+            for idx in range(len(labels))
+        ]
+
+        painter.setPen(QPen(QColor(0, 0, 0, 48), 3.0))
+        painter.drawLine(points[0], points[-1])
+        line = QLinearGradient(points[0], points[-1])
+        line.setColorAt(0.0, _with_alpha(theme.ACCENT_MINT, 58))
+        line.setColorAt(0.48, _with_alpha(theme.ACCENT, 90))
+        line.setColorAt(1.0, _with_alpha(theme.DEBT_RISK, 34))
+        painter.setPen(QPen(QBrush(line), 1.25))
+        painter.drawLine(points[0], points[-1])
+
+        for idx, point in enumerate(points):
+            radius = 4.8 if idx in (1, 2) else 4.0
+            tone = (theme.ACCENT_MINT, theme.ACCENT, theme.DEBT_RISK, theme.DEBT_PRIMARY)[idx]
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(0, 0, 0, 44))
+            painter.drawEllipse(QPointF(point.x() + 1.2, point.y() + 1.5), radius + 2.2, radius + 2.2)
+            node = QLinearGradient(
+                QPointF(point.x() - radius, point.y() - radius),
+                QPointF(point.x() + radius, point.y() + radius),
+            )
+            node.setColorAt(0.0, QColor(255, 255, 255, 38))
+            node.setColorAt(0.52, _with_alpha(tone, 104))
+            node.setColorAt(1.0, QColor(0, 0, 0, 64))
+            painter.setBrush(QBrush(node))
+            painter.setPen(QPen(_with_alpha(tone, 112), 1.0))
+            painter.drawEllipse(point, radius, radius)
+
+        font = QFont()
+        font.setPointSize(8)
+        font.setBold(False)
+        painter.setFont(font)
+        painter.setPen(QPen(QColor(theme.FG_DIM)))
+        for idx, label in enumerate(labels):
+            painter.drawText(
+                QRectF(points[idx].x() - 28, rect.bottom() - 16, 56, 12),
+                Qt.AlignmentFlag.AlignCenter,
+                label,
+            )
+
+        metric = f"{len(self._cues)} 线索 · {len(self._tech)} 技术"
+        painter.setPen(QPen(QColor(theme.FG_FAINT)))
+        painter.drawText(
+            QRectF(rect.left() + 12, rect.top() + 5, rect.width() - 24, 12),
+            Qt.AlignmentFlag.AlignRight,
+            metric,
+        )
+        painter.end()
+
+
 class ProjectCard(QFrame):
     """A review-ready project row rendered inside the list widget."""
     clicked = Signal()
 
     def __init__(self, project: AgentProject, index: dict, *, compact_row: bool = False, parent=None):
         super().__init__(parent)
+        self._compact_row = compact_row
         self.setObjectName("ProjectCard")
-        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
-        self.setStyleSheet(
-            f"QFrame#ProjectCard {{ background: {theme.BG_SURFACE}; "
-            f"border: 1px solid {theme.BORDER_SOFT}; border-radius: {theme.RADIUS_LG}px; }}"
-            f"QFrame#ProjectCard:hover {{ background: {theme.BG_ELEVATED}; "
-            f"border: 1px solid {theme.BORDER}; }}"
-            f"QFrame#ProjectCard:focus {{ background: {theme.BG_ELEVATED}; "
-            f"border: 1px solid {theme.FOCUS_RING}; }}"
-        )
+        self.setStyleSheet("QFrame#ProjectCard { background: transparent; border: none; }")
+        self.setMinimumHeight(150 if compact_row else 206)
         root = QVBoxLayout(self)
-        root.setContentsMargins(14, 11, 14, 10)
-        root.setSpacing(6)
+        root.setContentsMargins(16, 12, 16, 12)
+        root.setSpacing(7)
 
         title = str(index.get("title") or project.name)
         tagline = str(index.get("tagline") or "")
@@ -129,55 +222,119 @@ class ProjectCard(QFrame):
         tech = [str(x) for x in (index.get("tech") or []) if x][:5]
         debt_signal_count = max(1, min(9, len(cues) + len(tech)))
         debt_scores = score_from_project_index(index)
+        order = repair_order(debt_scores, limit=3)
         if detail:
             self.setToolTip(detail)
         self.setAccessibleName(f"项目复盘: {title}")
+        self.setAccessibleDescription(
+            "; ".join(
+                part for part in [
+                    tagline,
+                    detail,
+                    f"最近 {_short_date(project.last_active)}",
+                    f"记忆点 {' / '.join(cues) if cues else '暂无'}",
+                    f"技术 {' / '.join(tech) if tech else '未知'}",
+                    f"建议路线 {' -> '.join(order) if order else '先修路径'}",
+                ] if part
+            )
+        )
 
         head = QHBoxLayout()
         head.setContentsMargins(0, 0, 0, 0)
         head.setSpacing(10)
         name = QLabel(title)
-        name.setStyleSheet(f"color: {theme.FG}; font-size: 15px; font-weight: 650;")
+        name.setWordWrap(True)
+        name.setStyleSheet(f"color: {theme.FG}; font-size: 15px; font-weight: 720; background: transparent;")
         head.addWidget(name, 1)
         date = _Chip(_short_date(project.last_active), tone="neutral")
         head.addWidget(date)
-        action = QLabel("开始复盘")
+        action = QLabel("进入复盘")
         action.setStyleSheet(
-            f"color: white; font-size: 12px; font-weight: 650; "
-            f"background: {theme.ACCENT_ACTION}; border-radius: {theme.RADIUS_LG}px; "
-            f"padding: 4px 10px;"
+            f"color: {theme.FG}; font-size: 12px; font-weight: 680; "
+            f"background: rgba(126,174,211,34); border: 1px solid {theme.BORDER_HOT}; "
+            f"border-radius: {theme.RADIUS_LG}px; padding: 4px 10px;"
         )
         head.addWidget(action)
         root.addLayout(head)
 
         if tagline:
-            summary = QLabel(tagline)
-            summary.setWordWrap(True)
-            summary.setStyleSheet(f"color: {theme.FG}; font-size: 13px;")
+            summary = QLabel(_clip_line(tagline, 92) if compact_row else tagline)
+            summary.setWordWrap(not compact_row)
+            summary.setStyleSheet(f"color: {theme.FG}; font-size: 13px; background: transparent;")
             root.addWidget(summary)
-
+        if detail and not compact_row:
+            detail_label = QLabel(_clip_line(detail, 112))
+            detail_label.setWordWrap(True)
+            detail_label.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 11px; background: transparent;")
+            root.addWidget(detail_label)
         if compact_row:
-            return
+            meta_parts = []
+            if tech:
+                meta_parts.append("技术 " + " / ".join(tech[:3]))
+            if cues:
+                meta_parts.append("入口 " + " / ".join(cues[:3]))
+            if meta_parts:
+                meta = QLabel(_clip_line(" · ".join(meta_parts), 112))
+                meta.setWordWrap(False)
+                meta.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 11px; background: transparent;")
+                root.addWidget(meta)
 
-        loop = QHBoxLayout()
-        loop.setContentsMargins(0, 0, 0, 0)
-        loop.setSpacing(6)
-        loop.addWidget(_Chip(f"知识负债线索 {debt_signal_count}", tone="amber"))
-        loop.addWidget(_Chip("理解路径", tone="accent"))
-        loop.addWidget(_Chip("练习入口", tone="mint"))
-        loop.addStretch(1)
-        root.addLayout(loop)
+        if not compact_row:
+            chips = QHBoxLayout()
+            chips.setContentsMargins(0, 0, 0, 0)
+            chips.setSpacing(6)
+            chips.addWidget(_Chip(f"线索 {debt_signal_count}", tone="amber"))
+            for cue in cues[:2]:
+                chips.addWidget(_Chip(_clip_line(cue, 16), tone="neutral"))
+            for item in tech[:3]:
+                chips.addWidget(_Chip(_clip_line(item, 16), tone="mint"))
+            chips.addStretch(1)
+            root.addLayout(chips)
 
-        root.addWidget(DebtMapWidget(debt_scores, compact=True))
+        root.addWidget(_ProjectMemoryIndexStrip(cues, tech, order, compact=compact_row))
 
-        order = "  →  ".join(repair_order(debt_scores, limit=3))
-        if order:
-            recommendation = QLabel(order)
-            recommendation.setStyleSheet(
-                f"color: {theme.FG_DIM}; font-size: 11px; "
-                f"background: transparent;"
-            )
-            root.addWidget(recommendation)
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(0, 0, 0, 60))
+        painter.drawRoundedRect(rect.adjusted(2.0, 5.0, -2.0, 2.0), theme.RADIUS_LG + 1, theme.RADIUS_LG + 1)
+
+        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
+        material.setColorAt(0.0, QColor(255, 255, 255, 9))
+        material.setColorAt(0.32, _with_alpha(theme.ACCENT_CYAN, 14))
+        material.setColorAt(0.72, QColor(theme.BG_SURFACE))
+        material.setColorAt(1.0, QColor(0, 0, 0, 30))
+        border = theme.FOCUS_RING if self.hasFocus() else theme.BORDER_SOFT
+        painter.setPen(QPen(QColor(border), 1.0))
+        painter.setBrush(QBrush(material))
+        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+
+        inset = rect.adjusted(7, 7, -7, -7)
+        painter.setPen(QPen(QColor(255, 255, 255, 8), 0.8))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.drawRoundedRect(inset, theme.RADIUS_MD, theme.RADIUS_MD)
+
+        top_light = QLinearGradient(QPointF(rect.left() + 14, rect.top()), QPointF(rect.right() - 14, rect.top()))
+        top_light.setColorAt(0.0, _with_alpha(theme.ACCENT, 0))
+        top_light.setColorAt(0.34, _with_alpha(theme.ACCENT, 46))
+        top_light.setColorAt(0.64, QColor(255, 255, 255, 24))
+        top_light.setColorAt(1.0, _with_alpha(theme.DEBT_RISK, 0))
+        painter.setPen(QPen(QBrush(top_light), 1.0))
+        painter.drawLine(QPointF(rect.left() + 14, rect.top() + 1.2), QPointF(rect.right() - 14, rect.top() + 1.2))
+
+        side = QLinearGradient(QPointF(rect.left(), rect.top() + 20), QPointF(rect.left(), rect.bottom() - 20))
+        side.setColorAt(0.0, _with_alpha(theme.ACCENT, 0))
+        side.setColorAt(0.5, _with_alpha(theme.ACCENT, 74))
+        side.setColorAt(1.0, _with_alpha(theme.ACCENT, 0))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QBrush(side))
+        painter.drawRoundedRect(QRectF(rect.left() + 2, rect.top() + 20, 2, rect.height() - 40), 1, 1)
+
+        painter.end()
+        super().paintEvent(event)
 
     def mousePressEvent(self, ev):
         if ev.button() == Qt.MouseButton.LeftButton:
@@ -886,7 +1043,7 @@ class AgentDiscoveryView(QWidget):
         for p in other_projects:
             idx = self._index_for(p)
             item = QListWidgetItem()
-            item.setSizeHint(QSize(0, 88))
+            item.setSizeHint(QSize(0, 164))
             item.setData(Qt.ItemDataRole.UserRole, (a.id, p))
             item.setToolTip(p.path)
             self._project_list.addItem(item)

@@ -16,6 +16,7 @@ That grammar now appears across:
 
 - Agent discovery and project diagnosis.
 - First-run empty memory state with a selective memory-intake trace.
+- Project memory index cards for recalling what each project actually contains.
 - Project-to-curriculum transition.
 - Material project-handoff projection stage for switching between project memories.
 - Persistent project handoff rail inside the curriculum cockpit.
@@ -78,6 +79,8 @@ Onboarding governance: the first curriculum guide now behaves like a path-orient
 
 Empty-state governance: the first screen no longer shows blank diagnostic containers when agent memory is unavailable. It presents a compact project-memory state with clear source, index, review readiness, and a small memory-intake trace that explains the agent memory -> local index -> review path without animating the rest of the page.
 
+Project-memory index governance: secondary project entries no longer read as old backend list rows or generic launch cards. Each project card now behaves as a static memory chip with a material shell, project purpose, technology/entry cues, date, action, and a text-backed file -> cue -> repair -> course rail, so users can recognize project details at a glance without adding continuous motion to a dense list.
+
 Project-intake governance: drag-and-drop is no longer a fallback sentence. The first-run agent surface and legacy drop zone now share a restrained material project-intake signal that makes the path from local folder -> code evidence -> AI replay visible through a low-saturation DNA helix, spatial floor, node volume, and a small data pulse. The first-run memory panel now uses the same deep material shell, while invalid folders and stale agent paths resolve into a material project-issue dialog instead of a system alert. These future-facing treatments are reserved for intake and recovery moments, so the app gains spatial identity without turning every surface into an animated object.
 
 Knowledge-debt insight governance: the split workbench no longer uses a raw RichText banner with emoji status. Missing model setup, generation progress, generation failure, and expanded debt summaries now share a material insight banner with text-backed state, a compact evidence-to-repair signal, and motion only while debt insight is actively generating.
@@ -118,6 +121,9 @@ Chat governance: the AI panel now behaves like a code-bound replay composer inst
 - Compact material project-intake signal: `tools/test_reports/ui_audit/217_project_intake_signal_compact_material.png`
 - Full material project-intake signal: `tools/test_reports/ui_audit/218_project_intake_signal_full_material.png`
 - Project import issue dialog: `tools/test_reports/ui_audit/146_project_import_issue_dialog.png`
+- Project memory index card: `tools/test_reports/ui_audit/229_project_memory_index_card.png`
+- Agent discovery project memory cards: `tools/test_reports/ui_audit/230_agent_discovery_project_memory_cards.png`
+- Compact project memory cards: `tools/test_reports/ui_audit/231_agent_discovery_project_memory_cards_compact.png`
 - Loading DNA UI: `tools/test_reports/ui_audit/39_thinking_indicator_tonal_dna_no_clip.png`
 - AI generation stage rail: `tools/test_reports/ui_audit/137_thinking_generation_stage_skeleton.png`
 - Lesson generation stage rail: `tools/test_reports/ui_audit/138_thinking_generation_stage_lesson.png`
