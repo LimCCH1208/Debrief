@@ -2,10 +2,11 @@
 from __future__ import annotations
 
 import html
+import math
 import re
 
-from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QKeyEvent
+from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer, Signal
+from PySide6.QtGui import QBrush, QColor, QFont, QKeyEvent, QLinearGradient, QPainter, QPen
 from PySide6.QtWidgets import (
     QFrame, QHBoxLayout, QLabel, QLineEdit, QPushButton, QTextBrowser, QVBoxLayout,
 )
@@ -38,6 +39,225 @@ class _QuestionInput(QLineEdit):
             event.accept()
             return
         super().keyPressEvent(event)
+
+
+def _tone(color: str | QColor, alpha: int) -> QColor:
+    qcolor = QColor(color)
+    qcolor.setAlpha(max(0, min(255, alpha)))
+    return qcolor
+
+
+def _shorten(text: str, limit: int) -> str:
+    text = (text or "").strip()
+    if len(text) <= limit:
+        return text
+    return text[: max(4, limit - 1)] + "…"
+
+
+class _InlineReviewSignal(QFrame):
+    """Selective motion for paragraph-bound review generation."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._phase = 0.0
+        self._mode = "idle"
+        self.setObjectName("InlineReviewSignal")
+        self.setAccessibleName("段落证据信号")
+        self.setVisible(False)
+        self.setMinimumHeight(58)
+        self.setMaximumHeight(68)
+        self.setStyleSheet(
+            "QFrame#InlineReviewSignal { background: transparent; border: none; } "
+            "QLabel { background: transparent; }"
+        )
+
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(12, 8, 12, 8)
+        layout.setSpacing(12)
+
+        copy = QVBoxLayout()
+        copy.setContentsMargins(0, 0, 0, 0)
+        copy.setSpacing(2)
+        self._title = QLabel("段落证据接入中")
+        self._title.setStyleSheet(f"color: {theme.FG}; font-size: 12px; font-weight: 750;")
+        self._detail = QLabel("正在把当前段落、你的问题和短复盘对齐")
+        self._detail.setWordWrap(True)
+        self._detail.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 11px;")
+        copy.addWidget(self._title)
+        copy.addWidget(self._detail)
+        layout.addLayout(copy, 1)
+
+        self._path = _InlineReviewSignalPath()
+        layout.addWidget(self._path, 0, Qt.AlignmentFlag.AlignVCenter)
+
+        self._timer = QTimer(self)
+        self._timer.setInterval(52)
+        self._timer.timeout.connect(self._advance)
+
+    def show_running(self) -> None:
+        self._mode = "running"
+        self._title.setText("段落证据接入中")
+        self._detail.setText("正在把当前段落、你的问题和短复盘对齐")
+        self.setAccessibleDescription(self._detail.text())
+        self._path.set_state(self._mode, self._phase)
+        self.setVisible(True)
+        if theme.reduce_motion_enabled():
+            self._timer.stop()
+        elif not self._timer.isActive():
+            self._timer.start()
+
+    def show_answering(self) -> None:
+        self._mode = "answering"
+        self._title.setText("短复盘形成中")
+        self._detail.setText("回答会保持在当前段落内，不切走学习现场")
+        self.setAccessibleDescription(self._detail.text())
+        self._path.set_state(self._mode, self._phase)
+        if self.isVisible() and not theme.reduce_motion_enabled() and not self._timer.isActive():
+            self._timer.start()
+
+    def show_error(self, message: str) -> None:
+        self._mode = "error"
+        self._timer.stop()
+        self._title.setText("段落复盘中断")
+        self._detail.setText(_shorten(message or "未知错误", 72))
+        self.setAccessibleDescription(f"段落复盘中断: {self._detail.text()}")
+        self._path.set_state(self._mode, 0.76)
+        self.setVisible(True)
+
+    def stop(self) -> None:
+        if self._timer.isActive():
+            self._timer.stop()
+        self.setVisible(False)
+
+    def set_animation_phase(self, phase: float) -> None:
+        self._phase = phase % 1.0
+        self._path.set_state(self._mode, self._phase)
+        self.update()
+
+    def _advance(self) -> None:
+        if theme.reduce_motion_enabled():
+            self._timer.stop()
+            return
+        self.set_animation_phase(self._phase + 0.02)
+
+    def hideEvent(self, event):  # noqa: N802 - Qt override
+        if self._timer.isActive():
+            self._timer.stop()
+        super().hideEvent(event)
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        tone = theme.DEBT_RISK if self._mode == "error" else theme.DEBT_PRIMARY
+        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
+        material.setColorAt(0.0, QColor(255, 255, 255, 9))
+        material.setColorAt(0.42, _tone(tone, 18))
+        material.setColorAt(1.0, QColor(0, 0, 0, 0))
+        painter.setPen(QPen(QColor(255, 255, 255, 21), 1))
+        painter.setBrush(QBrush(material))
+        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+        painter.end()
+
+
+class _InlineReviewSignalPath(QFrame):
+    """Small paragraph -> question -> replay signal."""
+
+    _NODES = ("段落", "问题", "复盘")
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._phase = 0.0
+        self._mode = "idle"
+        self.setMinimumSize(150, 44)
+        self.setMaximumHeight(48)
+        self.setStyleSheet("background: transparent;")
+
+    def sizeHint(self) -> QSize:
+        return QSize(156, 46)
+
+    def set_state(self, mode: str, phase: float) -> None:
+        self._mode = mode
+        self._phase = phase % 1.0
+        self.update()
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(4, 5, -4, -5)
+        floor = rect.adjusted(2, 8, -2, -5)
+        self._paint_floor(painter, floor)
+        self._paint_signal(painter, floor)
+        painter.end()
+
+    def _paint_floor(self, painter: QPainter, floor: QRectF) -> None:
+        material = QLinearGradient(floor.topLeft(), floor.bottomRight())
+        material.setColorAt(0.0, QColor(255, 255, 255, 9))
+        material.setColorAt(0.5, _tone(theme.DEBT_PRIMARY, 20))
+        material.setColorAt(1.0, QColor(0, 0, 0, 20))
+        painter.setPen(QPen(QColor(255, 255, 255, 14), 0.8))
+        painter.setBrush(QBrush(material))
+        painter.drawRoundedRect(floor, theme.RADIUS_LG, theme.RADIUS_LG)
+        for index in range(4):
+            t = index / 3
+            x = floor.left() + floor.width() * t
+            painter.setPen(QPen(QColor(255, 255, 255, 8), 0.7))
+            painter.drawLine(QPointF(x, floor.top()), QPointF(x, floor.bottom()))
+
+    def _paint_signal(self, painter: QPainter, floor: QRectF) -> None:
+        left = floor.left() + 12
+        right = floor.right() - 12
+        y = floor.center().y() - 1
+        width = max(1.0, right - left)
+        points = [QPointF(left + width * i / 2, y) for i in range(3)]
+        tone = theme.DEBT_RISK if self._mode == "error" else theme.ACCENT
+        amp = min(7.0, floor.height() * 0.24)
+
+        painter.setPen(QPen(QColor(0, 0, 0, 48), 3.0))
+        painter.drawLine(QPointF(left, y + 1.6), QPointF(right, y + 1.6))
+        painter.setPen(QPen(QColor(255, 255, 255, 28), 1.0))
+        painter.drawLine(QPointF(left, y), QPointF(right, y))
+
+        wave_points = []
+        for sample in range(28):
+            t = sample / 27
+            x = left + width * t
+            wave_y = y + math.sin(t * math.tau * 1.4 + self._phase * math.tau) * amp
+            wave_points.append(QPointF(x, wave_y))
+        painter.setPen(QPen(_tone(tone, 70), 1.2))
+        for index in range(len(wave_points) - 1):
+            painter.drawLine(wave_points[index], wave_points[index + 1])
+
+        pulse_x = left + width * self._phase
+        painter.setPen(QPen(_tone(tone, 72), 1.6))
+        painter.drawLine(QPointF(max(left, pulse_x - width * 0.18), y), QPointF(pulse_x, y))
+
+        active_index = {"idle": 0, "running": 1, "answering": 2, "error": 1}.get(self._mode, 0)
+        for index, (label, point) in enumerate(zip(self._NODES, points)):
+            active = index == active_index
+            node_tone = theme.DEBT_RISK if self._mode == "error" and active else (
+                theme.ACCENT if active else theme.DEBT_SECONDARY
+            )
+            radius = 5.6 if active else 4.7
+            node = QLinearGradient(QPointF(point.x() - radius, point.y() - radius), QPointF(point.x() + radius, point.y() + radius))
+            node.setColorAt(0.0, QColor(255, 255, 255, 48 if active else 28))
+            node.setColorAt(0.5, _tone(node_tone, 118 if active else 72))
+            node.setColorAt(1.0, QColor(0, 0, 0, 56))
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(0, 0, 0, 48))
+            painter.drawEllipse(QPointF(point.x() + 1.0, point.y() + 1.8), radius + 2.2, radius + 2.2)
+            painter.setPen(QPen(_tone(node_tone, 122), 1))
+            painter.setBrush(QBrush(node))
+            painter.drawEllipse(point, radius, radius)
+
+            font = QFont()
+            font.setPointSize(7)
+            font.setBold(active)
+            painter.setFont(font)
+            painter.setPen(QColor(theme.FG if active else theme.FG_DIM))
+            painter.drawText(QRectF(point.x() - 22, floor.bottom() - 9, 44, 11), Qt.AlignmentFlag.AlignCenter, label)
 
 
 class InlineReviewWidget(QFrame):
@@ -122,6 +342,9 @@ class InlineReviewWidget(QFrame):
         self._answer_label.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 11px;")
         layout.addWidget(self._answer_label)
 
+        self._signal = _InlineReviewSignal()
+        layout.addWidget(self._signal)
+
         self._answer = QTextBrowser()
         self._answer.setAccessibleName("段落追问回答")
         self._answer.setOpenExternalLinks(True)
@@ -156,8 +379,9 @@ class InlineReviewWidget(QFrame):
         self._submit_btn.setText("梳理中")
         self._set_status("生成中", theme.ACCENT)
         self._answer_label.setText("AI 正在把问题对齐到当前段落")
+        self._signal.show_running()
         self._answer.setVisible(True)
-        self._answer.setPlainText("正在梳理这一段...")
+        self._answer.setPlainText("正在对齐段落证据...")
         self.submitted.emit(question)
 
     def append_chunk(self, text: str) -> None:
@@ -166,6 +390,7 @@ class InlineReviewWidget(QFrame):
         self._buffer.append(text)
         self._set_status("回答中", theme.ACCENT)
         self._answer_label.setText("保持在当前段落内解释")
+        self._signal.show_answering()
         self._answer.setPlainText("".join(self._buffer))
         self._answer.moveCursor(self._answer.textCursor().MoveOperation.End)
 
@@ -177,6 +402,7 @@ class InlineReviewWidget(QFrame):
         self._submit_btn.setText("继续问")
         self._set_status("可追问", theme.ACCENT_MINT)
         self._answer_label.setText("已生成段落复盘，可以继续追问")
+        self._signal.stop()
         self._input.setPlaceholderText("继续追问这一段")
         self._input.setFocus()
 
@@ -184,6 +410,7 @@ class InlineReviewWidget(QFrame):
         self._answer.setVisible(True)
         self._set_status("失败", theme.GRADE_WRONG)
         self._answer_label.setText("这次没有完成，可以重试或切到右侧聊天")
+        self._signal.show_error(message)
         self._answer.setHtml(
             f"<div style='color:{theme.GRADE_WRONG}; font-weight:600;'>提问失败</div>"
             f"<div style='color:{theme.FG_DIM}; white-space:pre-wrap;'>"
