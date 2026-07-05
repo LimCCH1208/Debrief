@@ -8,7 +8,7 @@ Scope: Mac desktop UI, dark appearance, zero-base AI developer learning flow.
 
 Contrast:
 
-- Automated test: `tests/test_theme_accessibility.py`
+- Automated tests: `tests/test_theme_accessibility.py`, `tests/test_settings_dialog.py`, and component-specific UI tests.
 - Verified foreground contrast tokens: `FG`, `FG_DIM`, `ACCENT`, and primary action color.
 - Palette guard: support and debt-map colors stay muted for long-session dark UI comfort.
 
@@ -16,7 +16,7 @@ Reduced Motion:
 
 - Automated test: `tests/test_theme_accessibility.py`
 - Runtime flags: `DEBRIEF_REDUCE_MOTION` and `QT_ACCESSIBILITY_REDUCE_MOTION`.
-- Components respecting reduced motion: `DebtMapWidget` spatial repair pulses, agent discovery memory-intake trace, curriculum project handoff rail, split-workbench repair context ribbon, chat repair lens, practice action rail, concept mastery rail, Mac shell status rail, lesson feedback animation, app-shell page fade, onboarding tooltip fade, and project transition overlay.
+- Components respecting reduced motion: `DebtMapWidget` spatial repair pulses, agent discovery memory-intake trace, curriculum project handoff rail, split-workbench repair context ribbon, chat repair lens, practice action rail, concept mastery rail, settings model-link signal, Mac shell status rail, lesson feedback animation, app-shell page fade, onboarding tooltip fade, and project transition overlay.
 - Selective motion guard: the shell status rail stays static in idle and completed states, and only animates during active process states such as import, diagnosis, AI review, scanning, generation, or practice-running. The knowledge-tree concept signal strip also respects reduced-motion settings; the concept ledger and evidence inspector remain static.
 
 Keyboard and Focus:
@@ -29,7 +29,7 @@ Keyboard and Focus:
 - The lesson checkpoint rail exposes the active phase as text: understanding project evidence, validating with practice, and archiving into project memory.
 - The onboarding path guide exposes current step count, title, short description, skip action, continue/start action, and focus cutout target without depending on motion.
 - Agent discovery has a designed empty memory state with text labels for source, index, review readiness, and the memory-intake trace, so users without discovered agent projects are not left with an empty interactive container.
-- Settings exposes model connection state, API key presence, and local storage boundaries as text, without depending on decorative graphics.
+- Settings exposes model connection state, API key presence, local storage boundaries, and model-link node state as text, without depending on decorative graphics. The live model-link signal respects reduced-motion settings.
 - Calendar replay exposes active days, sessions, messages, summaries, peak day, and replay signal summary as text metrics in addition to the heatmap and signal strip.
 - Concept expansion choices expose standard button behavior, visible focus, text labels, tooltips, completion text, and a numeric progress label in addition to the visual rail.
 - Inline paragraph review exposes scope, status, input, submit, collapse, answer, retry, and follow-up states as text, not color alone.
@@ -82,6 +82,9 @@ Visual Evidence:
 - Compact knowledge signal: `tools/test_reports/ui_audit/127_knowledge_tree_concept_signal_compact.png`
 - Settings connected state: `tools/test_reports/ui_audit/80_settings_connection_ready.png`
 - Settings missing-key state: `tools/test_reports/ui_audit/81_settings_connection_missing_key.png`
+- Settings model-link signal: `tools/test_reports/ui_audit/128_settings_model_link_signal_ready.png`
+- Settings missing-key signal: `tools/test_reports/ui_audit/129_settings_model_link_signal_missing_key.png`
+- Compact settings model-link signal: `tools/test_reports/ui_audit/130_settings_model_link_signal_compact.png`
 - Calendar replay trail: `tools/test_reports/ui_audit/82_calendar_replay_trail.png`
 - Compact calendar replay trail: `tools/test_reports/ui_audit/83_calendar_replay_trail_compact.png`
 - Day summary dialog: `tools/test_reports/ui_audit/84_day_summary_dialog_material.png`

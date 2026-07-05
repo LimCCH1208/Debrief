@@ -1,7 +1,12 @@
 """Local model configuration dialog."""
 from __future__ import annotations
 
-from PySide6.QtCore import Qt
+import math
+
+from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer
+from PySide6.QtGui import (
+    QBrush, QColor, QFont, QLinearGradient, QPainter, QPainterPath, QPen,
+)
 from PySide6.QtWidgets import (
     QDialog, QFrame, QFormLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton,
     QVBoxLayout,
@@ -46,6 +51,12 @@ class _SettingsField(QLineEdit):
         )
 
 
+def _alpha(color: str | QColor, value: int) -> QColor:
+    qcolor = QColor(color)
+    qcolor.setAlpha(max(0, min(255, value)))
+    return qcolor
+
+
 def _mask_secret(value: str) -> str:
     text = (value or "").strip()
     if not text:
@@ -77,6 +88,225 @@ def _short_path(value: object, limit: int = 42) -> str:
     return f"{text[:prefix_len]}…/{filename}"
 
 
+def _model_link_profile(config: ConfigManager) -> dict:
+    model = str(config.get("model", "") or "").strip()
+    api_key = str(config.get("api_key", "") or "").strip()
+    api_base = str(config.get("api_base", "") or "").strip()
+    ready = bool(model and api_key and api_base)
+    missing_key = not bool(api_key)
+    incomplete = bool(api_key) and not ready
+    if ready:
+        state = "ready"
+        title = "模型链路已闭合"
+        detail = "本机配置、密钥、模型服务与课程生成已形成完整回路"
+        active_index = 3
+    elif missing_key:
+        state = "missing_key"
+        title = "密钥节点未接入"
+        detail = "API Key 保存后，模型服务和课程生成会接入复盘链路"
+        active_index = 1
+    else:
+        state = "incomplete"
+        title = "模型节点待校准"
+        detail = "补齐模型名称和 API Base 后，课程生成链路才会闭合"
+        active_index = 2
+    node_states = []
+    labels = ["本机", "密钥", "模型", "课程"]
+    for index, label in enumerate(labels):
+        if ready or index < active_index:
+            node_state = "complete"
+        elif index == active_index:
+            node_state = "attention"
+        else:
+            node_state = "pending"
+        node_states.append({"label": label, "state": node_state})
+    return {
+        "state": state,
+        "title": title,
+        "detail": detail,
+        "model": model or "未命名模型",
+        "base": api_base or "等待 API Base",
+        "nodes": node_states,
+        "active_index": active_index,
+        "live": ready,
+    }
+
+
+class _ModelLinkSignal(QFrame):
+    """Subtle spatial signal for model connectivity."""
+
+    def __init__(self, config: ConfigManager, parent=None):
+        super().__init__(parent)
+        self._profile = _model_link_profile(config)
+        self._phase = 0.0
+        self._timer = QTimer(self)
+        self._timer.setInterval(58)
+        self._timer.timeout.connect(self._advance)
+        self.setMinimumHeight(112)
+        self.setMaximumHeight(126)
+        self.setAccessibleName("模型链路信号")
+        self.setToolTip("本机配置、API Key、模型服务和课程生成的接入状态")
+        self.setStyleSheet("background: transparent;")
+
+    def sizeHint(self) -> QSize:
+        return QSize(320, 118)
+
+    def set_config(self, config: ConfigManager) -> None:
+        self._profile = _model_link_profile(config)
+        self._sync_timer()
+        self.update()
+
+    def showEvent(self, event):  # noqa: N802 - Qt override
+        super().showEvent(event)
+        self._sync_timer()
+
+    def hideEvent(self, event):  # noqa: N802 - Qt override
+        if self._timer.isActive():
+            self._timer.stop()
+        super().hideEvent(event)
+
+    def set_animation_phase(self, phase: float) -> None:
+        """Set deterministic animation phase for visual audit screenshots."""
+        self._phase = phase % 1.0
+        self.update()
+
+    def _sync_timer(self) -> None:
+        should_animate = (
+            bool(self._profile["live"])
+            and self.isVisible()
+            and not theme.reduce_motion_enabled()
+        )
+        if should_animate and not self._timer.isActive():
+            self._timer.start()
+        elif not should_animate and self._timer.isActive():
+            self._timer.stop()
+
+    def _advance(self) -> None:
+        if theme.reduce_motion_enabled():
+            self._sync_timer()
+            return
+        self._phase = (self._phase + 0.016) % 1.0
+        self.update()
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 3.5, -0.5, -3.5)
+
+        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
+        material.setColorAt(0.0, QColor(255, 255, 255, 8))
+        material.setColorAt(0.45, _alpha(theme.DEBT_PRIMARY, 16))
+        material.setColorAt(1.0, QColor(0, 0, 0, 0))
+        painter.setPen(QPen(QColor(255, 255, 255, 22), 1))
+        painter.setBrush(QBrush(material))
+        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+
+        title_font = QFont()
+        title_font.setPointSize(8)
+        title_font.setBold(True)
+        painter.setFont(title_font)
+        tone = theme.STATUS_MASTERED if self._profile["state"] == "ready" else theme.DEBT_RISK
+        painter.setPen(QPen(QColor(tone)))
+        painter.drawText(
+            QRectF(rect.left() + 12, rect.top() + 10, rect.width() - 24, 13),
+            Qt.AlignmentFlag.AlignLeft,
+            self._profile["title"],
+        )
+
+        meta_font = QFont()
+        meta_font.setPointSize(7)
+        painter.setFont(meta_font)
+        painter.setPen(QPen(QColor(theme.FG_FAINT)))
+        painter.drawText(
+            QRectF(rect.left() + 12, rect.top() + 25, rect.width() - 24, 24),
+            Qt.AlignmentFlag.AlignLeft | Qt.TextFlag.TextWordWrap,
+            self._profile["detail"],
+        )
+
+        plot = QRectF(rect.left() + 14, rect.top() + 55, rect.width() - 28, rect.height() - 64)
+        self._paint_path(painter, plot)
+        painter.end()
+
+    def _paint_path(self, painter: QPainter, rect: QRectF) -> None:
+        nodes = self._profile["nodes"]
+        if len(nodes) < 2:
+            return
+        left = rect.left() + 8
+        right = rect.right() - 8
+        span = max(1.0, right - left)
+        mid = rect.center().y()
+        points = []
+        for index in range(len(nodes)):
+            x = left + span * index / (len(nodes) - 1)
+            y = mid + math.sin(index * math.pi * 0.72) * rect.height() * 0.16
+            points.append(QPointF(x, y))
+
+        path = QPainterPath(points[0])
+        for point in points[1:]:
+            path.lineTo(point)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(QColor(0, 0, 0, 46), 3.4))
+        painter.drawPath(path)
+        painter.setPen(QPen(QColor(255, 255, 255, 28), 1.0))
+        painter.drawPath(path)
+
+        active_index = int(self._profile["active_index"])
+        if active_index > 0:
+            completed = QPainterPath(points[0])
+            for point in points[1: min(active_index + 1, len(points))]:
+                completed.lineTo(point)
+            painter.setPen(QPen(_alpha(theme.STATUS_MASTERED, 92), 2.0))
+            painter.drawPath(completed)
+
+        if self._profile["live"]:
+            pulse_x = left + span * self._phase
+            segment = min(len(points) - 2, max(0, int(self._phase * (len(points) - 1))))
+            start = points[segment]
+            end = points[segment + 1]
+            local = (pulse_x - start.x()) / max(1.0, end.x() - start.x())
+            pulse_y = start.y() + (end.y() - start.y()) * max(0.0, min(1.0, local))
+            painter.setPen(QPen(_alpha(theme.ACCENT, 86), 1.7))
+            painter.drawLine(QPointF(max(left, pulse_x - span * 0.10), pulse_y), QPointF(pulse_x, pulse_y))
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(_alpha(theme.FG, 92))
+            painter.drawEllipse(QPointF(pulse_x, pulse_y), 2.6, 2.6)
+
+        for index, (node, point) in enumerate(zip(nodes, points)):
+            self._paint_node(painter, point, node["state"])
+            label_font = QFont()
+            label_font.setPointSize(7)
+            painter.setFont(label_font)
+            painter.setPen(QColor(theme.FG_FAINT))
+            painter.drawText(
+                QRectF(point.x() - 30, rect.bottom() - 12, 60, 12),
+                Qt.AlignmentFlag.AlignCenter,
+                node["label"],
+            )
+
+    def _paint_node(self, painter: QPainter, point: QPointF, state: str) -> None:
+        tone = {
+            "complete": theme.STATUS_MASTERED,
+            "attention": theme.DEBT_RISK,
+            "pending": theme.FG_FAINT,
+        }.get(state, theme.FG_DIM)
+        radius = 7.4 if state == "attention" else 6.4
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(0, 0, 0, 50))
+        painter.drawEllipse(QPointF(point.x() + 1.4, point.y() + 2.0), radius + 3, radius + 3)
+
+        node_material = QLinearGradient(
+            QPointF(point.x() - radius, point.y() - radius),
+            QPointF(point.x() + radius, point.y() + radius),
+        )
+        node_material.setColorAt(0.0, QColor(255, 255, 255, 50 if state != "pending" else 26))
+        node_material.setColorAt(0.48, _alpha(tone, 124 if state != "pending" else 58))
+        node_material.setColorAt(1.0, QColor(0, 0, 0, 70))
+        painter.setBrush(QBrush(node_material))
+        painter.setPen(QPen(_alpha(tone, 132), 1))
+        painter.drawEllipse(point, radius, radius)
+
+
 class _ConnectionSummary(QFrame):
     """Quiet system-style summary for model connectivity."""
 
@@ -90,6 +320,9 @@ class _ConnectionSummary(QFrame):
         root = QVBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
         root.setSpacing(9)
+
+        self._signal = _ModelLinkSignal(config)
+        root.addWidget(self._signal)
 
         status = QLabel(state)
         status.setStyleSheet(

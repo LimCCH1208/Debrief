@@ -65,7 +65,7 @@ Onboarding governance: the first curriculum guide now behaves like a path-orient
 
 Empty-state governance: the first screen no longer shows blank diagnostic containers when agent memory is unavailable. It presents a compact project-memory state with clear source, index, review readiness, and a small memory-intake trace that explains the agent memory -> local index -> review path without animating the rest of the page.
 
-Trust-surface governance: settings no longer reuses the repair-star motif as decoration. The model configuration panel now prioritizes connection readiness, local config storage, API key boundaries, and the product areas affected by the model link.
+Trust-surface governance: settings no longer reuses the repair-star motif as decoration. The model configuration panel now behaves like a trustable model-link surface: a restrained signal trace shows local config, API key, model service, and course generation as one chain, while the surrounding copy still prioritizes connection readiness, local config storage, API key boundaries, and the product areas affected by the model link.
 
 History governance: the calendar view now behaves like a replay ledger rather than a raw heatmap. It summarizes active days, review sessions, message evidence, generated summaries, peak review days, and a low-profile replay signal strip while keeping the grid responsive at compact widths.
 
@@ -95,6 +95,9 @@ Chat governance: the AI panel now behaves like a code-bound replay composer inst
 - Secondary surfaces: `tools/test_reports/ui_audit/46_settings_material_chinese_labels.png`
 - Settings connected state: `tools/test_reports/ui_audit/80_settings_connection_ready.png`
 - Settings missing-key state: `tools/test_reports/ui_audit/81_settings_connection_missing_key.png`
+- Settings model-link signal: `tools/test_reports/ui_audit/128_settings_model_link_signal_ready.png`
+- Settings missing-key signal: `tools/test_reports/ui_audit/129_settings_model_link_signal_missing_key.png`
+- Compact settings model-link signal: `tools/test_reports/ui_audit/130_settings_model_link_signal_compact.png`
 - Calendar replay trail: `tools/test_reports/ui_audit/82_calendar_replay_trail.png`
 - Compact calendar replay trail: `tools/test_reports/ui_audit/83_calendar_replay_trail_compact.png`
 - Day summary dialog: `tools/test_reports/ui_audit/84_day_summary_dialog_material.png`

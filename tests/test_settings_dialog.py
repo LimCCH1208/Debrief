@@ -1,7 +1,13 @@
 from __future__ import annotations
 
 from debrief.data.config_store import ConfigManager
-from debrief.ui.settings_dialog import _connection_state, _mask_secret, _short_path
+from debrief.ui.settings_dialog import (
+    _ModelLinkSignal,
+    _connection_state,
+    _mask_secret,
+    _model_link_profile,
+    _short_path,
+)
 
 
 def test_settings_dialog_masks_api_key() -> None:
@@ -43,3 +49,65 @@ def test_settings_connection_state_ready(tmp_path) -> None:
     assert state == "模型链路已就绪"
     assert "openai/gemini-2.5-pro" in detail
     assert "sk-a…3456" in detail
+
+
+def test_settings_model_link_profile_marks_missing_key(tmp_path) -> None:
+    cfg = ConfigManager(tmp_path / "config.json")
+    cfg.update({
+        "model": "openai/gemini-2.5-pro",
+        "api_base": "https://example.test/v1",
+        "api_key": "",
+    }, save=False)
+
+    profile = _model_link_profile(cfg)
+
+    assert profile["state"] == "missing_key"
+    assert profile["active_index"] == 1
+    assert profile["live"] is False
+    assert [node["state"] for node in profile["nodes"]] == [
+        "complete",
+        "attention",
+        "pending",
+        "pending",
+    ]
+
+
+def test_settings_model_link_profile_ready_is_live(tmp_path) -> None:
+    cfg = ConfigManager(tmp_path / "config.json")
+    cfg.update({
+        "model": "openai/gemini-2.5-pro",
+        "api_base": "https://example.test/v1",
+        "api_key": "sk-abcdef123456",
+    }, save=False)
+
+    profile = _model_link_profile(cfg)
+
+    assert profile["state"] == "ready"
+    assert profile["active_index"] == 3
+    assert profile["live"] is True
+    assert all(node["state"] == "complete" for node in profile["nodes"])
+
+
+def test_settings_model_link_signal_respects_reduced_motion(monkeypatch, tmp_path) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("DEBRIEF_REDUCE_MOTION", "1")
+    from PySide6.QtWidgets import QApplication
+
+    cfg = ConfigManager(tmp_path / "config.json")
+    cfg.update({
+        "model": "openai/gemini-2.5-pro",
+        "api_base": "https://example.test/v1",
+        "api_key": "sk-abcdef123456",
+    }, save=False)
+
+    app = QApplication.instance() or QApplication([])
+    signal = _ModelLinkSignal(cfg)
+    signal.show()
+    app.processEvents()
+
+    try:
+        assert signal.accessibleName() == "模型链路信号"
+        assert signal._profile["live"] is True
+        assert not signal._timer.isActive()
+    finally:
+        signal.hide()
