@@ -7,7 +7,10 @@ import traceback
 from typing import Callable
 
 from PySide6.QtCore import QPointF, QRectF, QObject, QSize, Qt, QThread, QTimer, Signal
-from PySide6.QtGui import QBrush, QColor, QFont, QKeyEvent, QLinearGradient, QPainter, QPen, QTextCharFormat, QTextCursor
+from PySide6.QtGui import (
+    QBrush, QColor, QFont, QKeyEvent, QLinearGradient, QPainter, QPen,
+    QTextCharFormat, QTextCursor, QTextLength, QTextTableFormat,
+)
 from PySide6.QtWidgets import (
     QFrame, QHBoxLayout, QLabel, QPushButton, QStackedWidget, QTextBrowser, QTextEdit,
     QVBoxLayout, QWidget,
@@ -537,14 +540,15 @@ class ChatPanel(QWidget):
 
     def _show_thinking_failed(self, reason: str) -> None:
         self._thinking_timer.stop()
-        # Workflow B+: 红底 + 左 3px 红竖线 (跟思考中的蓝竖线对应, 一眼区分成败)
-        self._thinking_label.setText(f"思考失败 — {reason}")
+        # Failure is part of the learning surface: show it as a calm repair state,
+        # not a loud system error.
+        self._thinking_label.setText(f"复盘中断 — {reason}")
         self._thinking_label.setStyleSheet(
-            f"color: #ff6b6b; font-size: 12px; padding: 6px 12px; font-weight: 600; "
-            f"background: rgba(255,107,107,18); "
-            f"border: 1px solid rgba(255,107,107,80); "
-            f"border-left: 3px solid #ff6b6b; "
-            f"border-radius: 4px;"
+            f"color: {theme.DEBT_RISK}; font-size: 12px; padding: 6px 12px; font-weight: 650; "
+            f"background: rgba(182,168,137,18); "
+            f"border: 1px solid rgba(182,168,137,76); "
+            f"border-left: 3px solid {theme.DEBT_RISK}; "
+            f"border-radius: {theme.RADIUS_LG}px;"
         )
         self._thinking_label.setVisible(True)
         # 10 秒后自动隐藏 (不让红框一直挂着)
@@ -630,12 +634,31 @@ class ChatPanel(QWidget):
         self._show_thinking_failed(short)
         cur = self._view.textCursor()
         cur.movePosition(QTextCursor.MoveOperation.End)
-        cur.insertHtml(
-            f'<div style="margin:10px 0;color:#ff6b6b">'
-            f'<b>AI 思考失败</b><br>'
-            f'<span style="font-size:11px;color:rgba(255,107,107,0.75);white-space:pre-wrap">'
-            f'{_escape(msg)}</span></div>'
+        detail = _escape(msg)
+        if self._view.document().characterCount() > 1:
+            cur.insertBlock()
+        table_fmt = QTextTableFormat()
+        table_fmt.setWidth(QTextLength(QTextLength.Type.PercentageLength, 100))
+        table_fmt.setBorder(1)
+        table_fmt.setBorderBrush(QBrush(QColor(255, 255, 255, 30)))
+        table_fmt.setBackground(QBrush(QColor(theme.BG_SURFACE)))
+        table_fmt.setCellPadding(12)
+        table_fmt.setCellSpacing(0)
+        table = cur.insertTable(1, 1, table_fmt)
+        cell_cursor = table.cellAt(0, 0).firstCursorPosition()
+        cell_cursor.insertHtml(
+            f'<div style="color:{theme.DEBT_RISK}; font-size:12px; font-weight:700;">'
+            f'AI 复盘中断</div>'
+            f'<div style="color:{theme.FG}; font-size:13px; margin-top:4px;">'
+            f'这次回复没有完成，当前代码上下文已经保留。</div>'
+            f'<div style="color:{theme.FG_DIM}; font-size:11px; margin-top:8px; '
+            f'white-space:pre-wrap;">{detail}</div>'
+            f'<div style="color:{theme.FG_FAINT}; font-size:11px; margin-top:10px;">'
+            f'检查模型连接 · 保留当前行 · 可以直接重试这次问题</div>'
         )
+        cur = self._view.textCursor()
+        cur.movePosition(QTextCursor.MoveOperation.End)
+        cur.insertBlock()
         self._view.setTextCursor(cur)
         self._view.ensureCursorVisible()
 
