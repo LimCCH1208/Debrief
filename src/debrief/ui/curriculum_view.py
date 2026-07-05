@@ -332,6 +332,151 @@ class _LessonListItem(QListWidgetItem):
         self.setSizeHint(QSize(0, 76))
 
 
+class _SidebarSignalStrip(QFrame):
+    """Subtle signal strip for non-list curriculum states."""
+
+    def __init__(self, *, tone: str = "neutral", active: bool = False, parent=None):
+        super().__init__(parent)
+        self._tone = tone
+        self._active = active
+        self._phase = 0.0
+        self._timer = QTimer(self)
+        self._timer.setInterval(54)
+        self._timer.timeout.connect(self._advance)
+        self.setFixedHeight(34)
+        self.setAccessibleName("课程状态信号轨道")
+        self.setStyleSheet("background: transparent;")
+
+    def showEvent(self, event):  # noqa: N802 - Qt override
+        super().showEvent(event)
+        if self._active and not theme.reduce_motion_enabled() and not self._timer.isActive():
+            self._timer.start()
+
+    def hideEvent(self, event):  # noqa: N802 - Qt override
+        if self._timer.isActive():
+            self._timer.stop()
+        super().hideEvent(event)
+
+    def _advance(self) -> None:
+        self._phase = (self._phase + 0.035) % 1.0
+        self.update()
+
+    def set_animation_phase(self, phase: float) -> None:
+        self._phase = phase % 1.0
+        self.update()
+
+    def _tone_color(self) -> QColor:
+        color = {
+            "accent": theme.ACCENT,
+            "amber": theme.DEBT_RISK,
+            "risk": theme.GRADE_WRONG,
+        }.get(self._tone, theme.FG_DIM)
+        return QColor(color)
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 5.5, -0.5, -5.5)
+        tone = self._tone_color()
+
+        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
+        material.setColorAt(0.0, QColor(255, 255, 255, 8))
+        glow = QColor(tone)
+        glow.setAlpha(26 if self._active else 16)
+        material.setColorAt(0.48, glow)
+        material.setColorAt(1.0, QColor(0, 0, 0, 0))
+        painter.setPen(QPen(QColor(255, 255, 255, 20), 1))
+        painter.setBrush(QBrush(material))
+        painter.drawRoundedRect(rect, theme.RADIUS_MD, theme.RADIUS_MD)
+
+        y = rect.center().y()
+        xs = [
+            rect.left() + rect.width() * 0.16,
+            rect.left() + rect.width() * 0.50,
+            rect.left() + rect.width() * 0.84,
+        ]
+        painter.setPen(QPen(QColor(255, 255, 255, 28), 1))
+        painter.drawLine(QPointF(xs[0], y), QPointF(xs[-1], y))
+        for i, x in enumerate(xs):
+            alpha = 96 if i == 1 else 64
+            node = QColor(tone)
+            node.setAlpha(alpha)
+            painter.setPen(QPen(node, 1.2))
+            painter.setBrush(QColor(255, 255, 255, 12))
+            painter.drawEllipse(QPointF(x, y), 4.5 if i == 1 else 3.5, 4.5 if i == 1 else 3.5)
+
+        pulse_x = xs[0] + (xs[-1] - xs[0]) * self._phase
+        pulse = QColor(tone)
+        pulse.setAlpha(88 if self._active else 42)
+        painter.setPen(QPen(pulse, 1.8 if self._active else 1.0))
+        painter.drawLine(QPointF(max(xs[0], pulse_x - rect.width() * 0.12), y), QPointF(pulse_x, y))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(pulse)
+        painter.drawEllipse(QPointF(pulse_x, y), 2.0, 2.0)
+        painter.end()
+
+
+class _SidebarStateCard(QFrame):
+    """Quiet state card for curriculum sidebar when no lesson list is available."""
+
+    def __init__(self, title: str, body: str, *, status: str, tone: str = "neutral", parent=None):
+        super().__init__(parent)
+        self.setObjectName("SidebarStateCard")
+        color = {
+            "accent": theme.ACCENT,
+            "amber": theme.DEBT_RISK,
+            "risk": theme.GRADE_WRONG,
+        }.get(tone, theme.FG_DIM)
+        glow = {
+            "accent": theme.ACCENT_SOFT,
+            "amber": "rgba(182,168,137,20)",
+            "risk": "rgba(255,138,138,22)",
+        }.get(tone, "rgba(255,255,255,14)")
+        self.setAccessibleName(title)
+        self.setStyleSheet(
+            f"QFrame#SidebarStateCard {{ background: {theme.BG_SURFACE}; "
+            f"border: 1px solid {theme.BORDER_SOFT}; "
+            f"border-left: 3px solid {color}; border-radius: {theme.RADIUS_LG}px; }}"
+        )
+
+        root = QVBoxLayout(self)
+        root.setContentsMargins(13, 12, 13, 12)
+        root.setSpacing(9)
+
+        top = QHBoxLayout()
+        top.setContentsMargins(0, 0, 0, 0)
+        top.setSpacing(8)
+        badge = QLabel(status)
+        badge.setStyleSheet(
+            f"color: {color}; background: {glow}; "
+            f"border: 1px solid {theme.BORDER_SOFT}; border-radius: 7px; "
+            "padding: 3px 7px; font-size: 10px; font-weight: 700;"
+        )
+        top.addWidget(badge, 0)
+        top.addStretch(1)
+        root.addLayout(top)
+
+        self._signal_strip = _SidebarSignalStrip(tone=tone, active=(tone == "accent"))
+        root.addWidget(self._signal_strip)
+
+        title_label = QLabel(title)
+        title_label.setWordWrap(True)
+        title_label.setStyleSheet(
+            f"color: {theme.FG}; background: transparent; "
+            "font-size: 13px; font-weight: 700;"
+        )
+        root.addWidget(title_label)
+
+        body_label = QLabel(body)
+        body_label.setWordWrap(True)
+        body_label.setStyleSheet(
+            f"color: {theme.FG_DIM}; background: transparent; "
+            "font-size: 11px; line-height: 145%;"
+        )
+        root.addWidget(body_label)
+
+
 class CurriculumView(QWidget):
     """Stack 第 3 页. 没课表显示生成中, 有课表显示 sidebar + lesson page."""
 
@@ -455,6 +600,11 @@ class CurriculumView(QWidget):
         outer.addWidget(self._splitter, 1)
 
         # 默认空状态
+        self._set_sidebar_state(
+            "等待项目接入",
+            "导入项目后，这里会生成课程修复路径。",
+            status="未接入",
+        )
         self._lesson_page.show_loading("还没生成课程, 切到这个视图时 AI 会自动开始备课…")
 
     # ---------- 状态管理 ----------
@@ -478,8 +628,12 @@ class CurriculumView(QWidget):
         self._handoff_rail.set_paths(current, previous)
 
     def show_generating(self, msg: str | None = None) -> None:
-        self._sidebar.clear()
-        self._sidebar.addItem(msg or "AI 正在备课, 看右边进度...")
+        self._set_sidebar_state(
+            "AI 正在设计课程路径",
+            msg or "正在把项目证据、概念依赖和练习节点排成可学习的顺序。",
+            status="生成中",
+            tone="accent",
+        )
         # 用动画 indicator (skeleton preset, 显示分钟级耗时 + 阶段性提示)
         # 若已经有 skeleton worker 在跑 (用户切走又切回), 拿它的 start_ts 显示真实 elapsed
         start_ts = self._skeleton_worker_start_ts()
@@ -536,15 +690,23 @@ class CurriculumView(QWidget):
 
     def show_no_project(self) -> None:
         self.set_project_context(None)
-        self._sidebar.clear()
-        self._sidebar.addItem("(请先导入项目)")
+        self._set_sidebar_state(
+            "还没有可上课的项目",
+            "先从「我的 agent」选择项目，或直接拖入项目文件夹。",
+            status="等待项目",
+            tone="neutral",
+        )
         self._lesson_page.show_loading("先从「视图 → 我的 agent」选个项目, 再回来上课")
         self._regen_btn.setEnabled(False)
 
     def show_error(self, msg: str) -> None:
         """整体出错 (例如骨架都生不出来) — 才动 sidebar."""
-        self._sidebar.clear()
-        self._sidebar.addItem("(出错了, 看右边)")
+        self._set_sidebar_state(
+            "课程路径生成中断",
+            "右侧会显示具体原因。修复配置或稍后重试即可继续。",
+            status="需处理",
+            tone="risk",
+        )
         self._lesson_page.show_error(msg)
         self._regen_btn.setEnabled(True)
 
@@ -667,6 +829,22 @@ class CurriculumView(QWidget):
             self._lesson_cards[spec.id] = card
         if self._active_lesson_id:
             self._set_active_lesson(self._active_lesson_id)
+
+    def _set_sidebar_state(
+        self,
+        title: str,
+        body: str,
+        *,
+        status: str,
+        tone: str = "neutral",
+    ) -> None:
+        self._sidebar.clear()
+        self._lesson_cards.clear()
+        item = QListWidgetItem()
+        item.setFlags(Qt.ItemFlag.NoItemFlags)
+        item.setSizeHint(QSize(0, 168))
+        self._sidebar.addItem(item)
+        self._sidebar.setItemWidget(item, _SidebarStateCard(title, body, status=status, tone=tone))
 
     def show_lesson(self, lesson_id: str) -> None:
         """详情已 ready, 真显示."""

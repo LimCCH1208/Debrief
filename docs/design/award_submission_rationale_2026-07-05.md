@@ -19,6 +19,7 @@ That grammar now appears across:
 - Project-to-curriculum transition.
 - Persistent project handoff rail inside the curriculum cockpit.
 - Curriculum repair-path sidebar for lesson navigation.
+- Curriculum sidebar state cards for no-project, generating, and error states.
 - Lesson checkpoint rail for understand -> validate -> archive flow.
 - Repair context ribbon inside the code/chat workbench.
 - AI repair lens inside the empty chat state.
@@ -55,6 +56,8 @@ Motion governance: debrief does not make every surface dynamic. Motion is reserv
 Information architecture governance: dense learning surfaces should become calmer, not flashier. The knowledge tree is now a static concept atlas with summary metrics, domain grouping, concept rows, and a right-side evidence inspector so users can recall project details without being distracted by unnecessary motion.
 
 Curriculum navigation governance: the lesson sidebar now behaves like a repair-path navigator instead of a generic list. Each lesson row exposes status, sequence, part, duration, concept count, and code-evidence count, while the selected state uses a quiet material shift rather than motion.
+
+Curriculum state governance: the curriculum sidebar no longer falls back to raw placeholder strings when there is no project, when AI is generating, or when course generation fails. These states now use compact signal cards with status text, short recovery guidance, a subdued data-rail, and restrained tone colors that match the right-side repair state.
 
 Lesson rhythm governance: the in-lesson stepper is now a static checkpoint rail instead of a row of generic pills and arrows. It exposes the current learning phase as text and uses restrained node/connector states to show understand, validate, and archive without adding motion to the reading surface.
 
@@ -127,6 +130,9 @@ Chat governance: the AI panel now behaves like a code-bound replay composer inst
 - Handoff rail motion strip: `tools/test_reports/ui_audit/59_project_handoff_rail_motion_strip.png`
 - Curriculum repair-path sidebar: `tools/test_reports/ui_audit/111_curriculum_repair_path_sidebar.png`
 - Compact curriculum repair-path sidebar: `tools/test_reports/ui_audit/112_curriculum_repair_path_sidebar_1024.png`
+- Curriculum sidebar no-project state: `tools/test_reports/ui_audit/119_curriculum_sidebar_state_no_project.png`
+- Curriculum sidebar generating state: `tools/test_reports/ui_audit/120_curriculum_sidebar_state_generating.png`
+- Curriculum sidebar error state: `tools/test_reports/ui_audit/121_curriculum_sidebar_state_error.png`
 - Lesson checkpoint rail understanding: `tools/test_reports/ui_audit/113_lesson_checkpoint_rail_understanding.png`
 - Lesson checkpoint rail archived: `tools/test_reports/ui_audit/114_lesson_checkpoint_rail_archived.png`
 - Compact lesson checkpoint rail: `tools/test_reports/ui_audit/115_lesson_checkpoint_rail_compact.png`

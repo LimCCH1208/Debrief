@@ -96,3 +96,59 @@ def test_curriculum_sidebar_card_opens_lesson(monkeypatch) -> None:
         assert not view._lesson_cards["l1"]._active
     finally:
         view.close()
+
+
+def test_curriculum_sidebar_state_cards(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.curriculum_view import CurriculumView, _SidebarSignalStrip, _SidebarStateCard
+
+    app = QApplication.instance() or QApplication([])
+    view = CurriculumView()
+    view.show()
+    app.processEvents()
+
+    try:
+        default_item = view._sidebar.item(0)
+        default_card = view._sidebar.itemWidget(default_item)
+        assert isinstance(default_card, _SidebarStateCard)
+        assert default_card.accessibleName() == "等待项目接入"
+        assert isinstance(default_card._signal_strip, _SidebarSignalStrip)
+        assert not default_card._signal_strip._active
+
+        view.show_generating()
+        generating_card = view._sidebar.itemWidget(view._sidebar.item(0))
+        assert isinstance(generating_card, _SidebarStateCard)
+        assert generating_card.accessibleName() == "AI 正在设计课程路径"
+        assert generating_card._signal_strip._active
+
+        view.show_error("模型返回格式错误")
+        error_card = view._sidebar.itemWidget(view._sidebar.item(0))
+        assert isinstance(error_card, _SidebarStateCard)
+        assert error_card.accessibleName() == "课程路径生成中断"
+        assert not error_card._signal_strip._active
+    finally:
+        view.close()
+
+
+def test_curriculum_sidebar_no_project_state(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.curriculum_view import CurriculumView, _SidebarStateCard
+
+    app = QApplication.instance() or QApplication([])
+    view = CurriculumView()
+    view.show_no_project()
+    view.show()
+    app.processEvents()
+
+    try:
+        item = view._sidebar.item(0)
+        card = view._sidebar.itemWidget(item)
+        assert isinstance(card, _SidebarStateCard)
+        assert card.accessibleName() == "还没有可上课的项目"
+        assert not view._lesson_cards
+    finally:
+        view.close()
