@@ -18,6 +18,7 @@ That grammar now appears across:
 - First-run empty memory state with a selective memory-intake trace.
 - Project-to-curriculum transition.
 - Persistent project handoff rail inside the curriculum cockpit.
+- Curriculum repair-path sidebar for lesson navigation.
 - Repair context ribbon inside the code/chat workbench.
 - AI repair lens inside the empty chat state.
 - Practice and concept-mastery action rails in the bottom workbench.
@@ -51,6 +52,8 @@ Sustainability: The design reduces cognitive load, replaces blank AI states with
 Motion governance: debrief does not make every surface dynamic. Motion is reserved for state changes that help the learner understand "what is happening now" or "where this project moved next." Idle and completed states stay still; the app-shell rail only animates during import, diagnosis, AI review, scanning, generation, or practice-running states.
 
 Information architecture governance: dense learning surfaces should become calmer, not flashier. The knowledge tree is now a static concept atlas with summary metrics, domain grouping, concept rows, and a right-side evidence inspector so users can recall project details without being distracted by unnecessary motion.
+
+Curriculum navigation governance: the lesson sidebar now behaves like a repair-path navigator instead of a generic list. Each lesson row exposes status, sequence, part, duration, concept count, and code-evidence count, while the selected state uses a quiet material shift rather than motion.
 
 Empty-state governance: the first screen no longer shows blank diagnostic containers when agent memory is unavailable. It presents a compact project-memory state with clear source, index, review readiness, and a small memory-intake trace that explains the agent memory -> local index -> review path without animating the rest of the page.
 
@@ -117,6 +120,8 @@ Chat governance: the AI panel now behaves like a code-bound replay composer inst
 - Curriculum handoff rail: `tools/test_reports/ui_audit/57_curriculum_project_handoff_rail.png`
 - Compact handoff rail: `tools/test_reports/ui_audit/58_curriculum_handoff_1024.png`
 - Handoff rail motion strip: `tools/test_reports/ui_audit/59_project_handoff_rail_motion_strip.png`
+- Curriculum repair-path sidebar: `tools/test_reports/ui_audit/111_curriculum_repair_path_sidebar.png`
+- Compact curriculum repair-path sidebar: `tools/test_reports/ui_audit/112_curriculum_repair_path_sidebar_1024.png`
 - Split workbench repair ribbon: `tools/test_reports/ui_audit/60_split_workbench_repair_ribbon.png`
 - Compact split workbench repair ribbon: `tools/test_reports/ui_audit/61_split_workbench_repair_ribbon_1024.png`
 - Repair ribbon motion strip: `tools/test_reports/ui_audit/62_repair_context_ribbon_motion_strip.png`

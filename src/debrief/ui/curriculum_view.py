@@ -181,19 +181,155 @@ def _color(color: str | QColor, alpha: int) -> QColor:
     return qcolor
 
 
+_STATUS_ROW_SPEC = {
+    "completed": ("已读", theme.STATUS_MASTERED),
+    "current": ("当前", theme.ACCENT),
+    "pending": ("待修", theme.FG_DIM),
+}
+
+
+def _lesson_meta(spec: LessonSpec) -> str:
+    concepts = len(getattr(spec, "concept_refs", []) or [])
+    refs = len(getattr(spec, "user_code_refs", []) or [])
+    minutes = max(1, int(getattr(spec, "estimated_minutes", 5) or 5))
+    bits = [f"Part {getattr(spec, 'part', 1)}", f"{minutes} 分钟"]
+    if concepts:
+        bits.append(f"{concepts} 概念")
+    if refs:
+        bits.append(f"{refs} 证据")
+    return " · ".join(bits)
+
+
+class _LessonRowCard(QFrame):
+    """Calm repair-path row used inside the curriculum sidebar."""
+
+    clicked = Signal(str)
+
+    def __init__(self, spec: LessonSpec, index: int, parent=None):
+        super().__init__(parent)
+        self.spec = spec
+        self._index = index
+        self._active = False
+        self.setObjectName("LessonRowCard")
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self.setAccessibleName(f"课程修复节点: {index + 1}. {spec.title}")
+        self.setToolTip(self._tooltip_text())
+
+        root = QHBoxLayout(self)
+        root.setContentsMargins(0, 0, 0, 0)
+        root.setSpacing(0)
+
+        self._bar = QFrame()
+        self._bar.setFixedWidth(3)
+        root.addWidget(self._bar)
+
+        body_wrap = QHBoxLayout()
+        body_wrap.setContentsMargins(10, 9, 10, 9)
+        body_wrap.setSpacing(10)
+
+        self._node = QLabel(f"{index + 1:02d}")
+        self._node.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self._node.setFixedSize(32, 32)
+        self._node.setStyleSheet("background: transparent;")
+        body_wrap.addWidget(self._node, 0, Qt.AlignmentFlag.AlignTop)
+
+        text_box = QVBoxLayout()
+        text_box.setContentsMargins(0, 0, 0, 0)
+        text_box.setSpacing(4)
+        self._title = QLabel(spec.title)
+        self._title.setWordWrap(True)
+        self._title.setMaximumHeight(38)
+        self._title.setStyleSheet("background: transparent;")
+        text_box.addWidget(self._title)
+
+        self._meta_label = QLabel(_lesson_meta(spec))
+        self._meta_label.setWordWrap(False)
+        self._meta_label.setStyleSheet("background: transparent;")
+        text_box.addWidget(self._meta_label)
+        body_wrap.addLayout(text_box, 1)
+
+        label, _tone = _STATUS_ROW_SPEC.get(spec.status, _STATUS_ROW_SPEC["pending"])
+        self._status_label = QLabel(label)
+        self._status_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self._status_label.setFixedWidth(40)
+        body_wrap.addWidget(self._status_label, 0, Qt.AlignmentFlag.AlignTop)
+        root.addLayout(body_wrap, 1)
+
+        self._refresh_style()
+
+    def set_active(self, active: bool) -> None:
+        if self._active != active:
+            self._active = active
+            self._refresh_style()
+
+    def _tooltip_text(self) -> str:
+        concepts = ", ".join((getattr(self.spec, "concept_refs", []) or [])[:4])
+        meta = _lesson_meta(self.spec)
+        if concepts:
+            return f"{self.spec.title}\n{meta}\n概念: {concepts}"
+        return f"{self.spec.title}\n{meta}"
+
+    def _refresh_style(self) -> None:
+        status_label, tone = _STATUS_ROW_SPEC.get(self.spec.status, _STATUS_ROW_SPEC["pending"])
+        border = theme.BORDER_HOT if self._active else theme.BORDER_SOFT
+        background = theme.BG_ELEVATED if self._active else theme.BG_SURFACE
+        title_color = theme.FG if self._active else "#E4E6EB"
+        meta_color = theme.FG_DIM if self._active else theme.FG_FAINT
+        node_bg = theme.ACCENT_SOFT if self._active else "rgba(255,255,255,14)"
+        self.setStyleSheet(
+            f"QFrame#LessonRowCard {{ background: {background}; "
+            f"border: 1px solid {border}; border-radius: {theme.RADIUS_LG}px; }}"
+            f"QFrame#LessonRowCard:hover {{ background: {theme.BG_ELEVATED}; "
+            f"border: 1px solid {theme.BORDER}; }}"
+            f"QFrame#LessonRowCard:focus {{ border: 1px solid {theme.FOCUS_RING}; }}"
+        )
+        self._bar.setStyleSheet(
+            f"background: {tone if self._active else 'rgba(255,255,255,24)'}; "
+            f"border-top-left-radius: {theme.RADIUS_LG}px; "
+            f"border-bottom-left-radius: {theme.RADIUS_LG}px;"
+        )
+        self._node.setStyleSheet(
+            f"color: {theme.FG if self._active else theme.FG_DIM}; "
+            f"background: {node_bg}; border: 1px solid {tone}; "
+            "border-radius: 16px; font-size: 11px; font-weight: 700;"
+        )
+        self._title.setStyleSheet(
+            f"color: {title_color}; background: transparent; "
+            "font-size: 12px; font-weight: 650;"
+        )
+        self._meta_label.setStyleSheet(
+            f"color: {meta_color}; background: transparent; font-size: 10px;"
+        )
+        self._status_label.setText(status_label)
+        self._status_label.setStyleSheet(
+            f"color: {tone}; background: rgba(255,255,255,16); "
+            f"border: 1px solid {theme.BORDER_SOFT}; border-radius: 7px; "
+            "padding: 3px 5px; font-size: 10px; font-weight: 700;"
+        )
+
+    def mousePressEvent(self, ev):  # noqa: N802 - Qt override
+        if ev.button() == Qt.MouseButton.LeftButton:
+            self.clicked.emit(self.spec.id)
+            ev.accept()
+            return
+        super().mousePressEvent(ev)
+
+    def keyPressEvent(self, ev):  # noqa: N802 - Qt override
+        if ev.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Space):
+            self.clicked.emit(self.spec.id)
+            ev.accept()
+            return
+        super().keyPressEvent(ev)
+
+
 class _LessonListItem(QListWidgetItem):
     def __init__(self, spec: LessonSpec, index: int):
         super().__init__()
         self.spec = spec
-        # 标题去掉 ASCII prefix, 改为 setIcon() 挂 SVG; QListWidget 会自动在 text 前画 icon
         self.setText(f"{index + 1}. {spec.title}")
-        icon_name, color = _STATUS_ICON_SPEC.get(spec.status, _STATUS_ICON_SPEC["pending"])
-        try:
-            self.setIcon(load_icon(icon_name, 16, color))
-        except Exception:
-            # SVG 加载失败时退回老 prefix, 保证不丢状态信息
-            prefix = {"completed": "[done]", "current": ">", "pending": "  "}.get(spec.status, "  ")
-            self.setText(f"{prefix}  {index + 1}. {spec.title}")
+        self.setSizeHint(QSize(0, 76))
 
 
 class CurriculumView(QWidget):
@@ -210,6 +346,8 @@ class CurriculumView(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         self._curriculum: Curriculum | None = None
+        self._lesson_cards: dict[str, _LessonRowCard] = {}
+        self._active_lesson_id: str | None = None
         self.setStyleSheet(f"background: {theme.BG};")
         self._build()
 
@@ -292,16 +430,14 @@ class CurriculumView(QWidget):
         self._sidebar.setTextElideMode(Qt.TextElideMode.ElideRight)
         self._sidebar.setStyleSheet(
             f"QListWidget {{ background: {theme.BG_PANEL}; border: none; "
-            f"border-right: 1px solid {theme.BORDER_SOFT}; outline: 0; padding: 8px; }}"
-            f"QListWidget::item {{ padding: 11px 12px; "
-            f"border-bottom: 1px solid {theme.BORDER_SOFT}; "
-            f"border-radius: {theme.RADIUS_MD}px; }}"
-            f"QListWidget::item:hover {{ background: rgba(255,255,255,16); }}"
-            f"QListWidget::item:selected {{ background: {theme.BG_SELECTED}; color: {theme.FG}; "
-            f"border-left: 3px solid {theme.ACCENT}; padding-left: 9px; }}"
+            f"border-right: 1px solid {theme.BORDER_SOFT}; outline: 0; padding: 10px; }}"
+            "QListWidget::item { background: transparent; border: none; padding: 0; }"
+            "QListWidget::item:hover { background: transparent; }"
+            "QListWidget::item:selected { background: transparent; }"
         )
         self._sidebar.setMinimumWidth(0)
         self._sidebar.itemClicked.connect(self._on_sidebar_clicked)
+        self._sidebar.itemActivated.connect(self._on_sidebar_clicked)
         self._splitter.addWidget(self._sidebar)
 
         self._lesson_page = LessonPage()
@@ -498,6 +634,7 @@ class CurriculumView(QWidget):
 
     def _refresh_sidebar(self) -> None:
         self._sidebar.clear()
+        self._lesson_cards.clear()
         if not self._curriculum:
             return
         total = len(self._curriculum.skeleton)
@@ -519,6 +656,7 @@ class CurriculumView(QWidget):
                 # 配合 Medium 500 (QListWidgetItem 框架不支持 border-left, 用字符模拟最稳)
                 title_text = part_titles.get(spec.part, f"Part {spec.part}")
                 header = QListWidgetItem(f"▎ {title_text}")
+                header.setSizeHint(QSize(0, 28))
                 header.setFlags(Qt.ItemFlag.NoItemFlags)  # 不可选
                 # 字体加粗 + 颜色突出 (用 theme.ACCENT, 与 SVG icon 颜色统一)
                 from PySide6.QtGui import QFont, QBrush, QColor
@@ -530,7 +668,14 @@ class CurriculumView(QWidget):
                 header.setForeground(QBrush(QColor(theme.ACCENT)))
                 self._sidebar.addItem(header)
                 prev_part = spec.part
-            self._sidebar.addItem(_LessonListItem(spec, i))
+            item = _LessonListItem(spec, i)
+            self._sidebar.addItem(item)
+            card = _LessonRowCard(spec, i)
+            card.clicked.connect(self._on_lesson_card_clicked)
+            self._sidebar.setItemWidget(item, card)
+            self._lesson_cards[spec.id] = card
+        if self._active_lesson_id:
+            self._set_active_lesson(self._active_lesson_id)
 
     def show_lesson(self, lesson_id: str) -> None:
         """详情已 ready, 真显示."""
@@ -545,6 +690,7 @@ class CurriculumView(QWidget):
             item = self._sidebar.item(i)
             if isinstance(item, _LessonListItem) and item.spec.id == lesson_id:
                 self._sidebar.setCurrentItem(item)
+                self._set_active_lesson(lesson_id)
                 break
         self._lesson_page.show_lesson(spec, detail)
 
@@ -625,6 +771,7 @@ class CurriculumView(QWidget):
         spec = self._find_spec(lesson_id)
         if not spec or not self._curriculum:
             return
+        self._set_active_lesson(lesson_id)
         # 如果详情已缓存, 直接显示; 否则触发外层去生成
         if lesson_id in self._curriculum.details:
             self.show_lesson(lesson_id)
@@ -632,10 +779,23 @@ class CurriculumView(QWidget):
             self.show_lesson_loading(lesson_id)
             self.lesson_open_requested.emit(lesson_id)
 
+    def _set_active_lesson(self, lesson_id: str | None) -> None:
+        self._active_lesson_id = lesson_id
+        for lid, card in self._lesson_cards.items():
+            card.set_active(lid == lesson_id)
+
     def _on_sidebar_clicked(self, item: QListWidgetItem) -> None:
         if not isinstance(item, _LessonListItem):
             return
         self._open_lesson(item.spec.id)
+
+    def _on_lesson_card_clicked(self, lesson_id: str) -> None:
+        for i in range(self._sidebar.count()):
+            item = self._sidebar.item(i)
+            if isinstance(item, _LessonListItem) and item.spec.id == lesson_id:
+                self._sidebar.setCurrentItem(item)
+                break
+        self._open_lesson(lesson_id)
 
     def _on_lesson_completed(self, lesson_id: str) -> None:
         """用户点了"下一课" — emit 给 main_window 决定下一步."""
