@@ -32,7 +32,7 @@ Keyboard and Focus:
 - The lesson path intake, checkpoint rail, and final action dock expose the learning path as text: source, content, next step, understanding project evidence, validating with practice, asking AI, and archiving into project memory.
 - The onboarding path guide exposes current step count, title, short description, skip action, continue/start action, and focus cutout target without depending on motion.
 - Agent discovery has a designed empty memory state with text labels for source, index, review readiness, and the memory-intake trace, so users without discovered agent projects are not left with an empty interactive container.
-- Project intake exposes the drag target as text and as a reduced-motion-safe signal with local folder, index, and replay stages. Invalid folders and stale agent paths expose title, failed stage, path, reason, and recovery guidance in the project issue dialog; its spatial signal core is decorative support only and stops animation when reduced motion is enabled.
+- Project intake exposes the drag target as text and as a reduced-motion-safe material signal with local folder, index, and replay stages plus an accessible description for the folder -> index -> replay path. Invalid folders and stale agent paths expose title, failed stage, path, reason, and recovery guidance in the project issue dialog; all spatial signal cores are decorative support only and stop animation when reduced motion is enabled.
 - Knowledge-debt insight exposes model setup, generation, failure, collapsed summary, and expanded summary states as text. The compact signal strip animates only while debt insight is generating and stops when reduced motion is enabled.
 - AI generation waiting exposes stage names, elapsed time, current stage, and matching text tips, so progress is not communicated by motion alone.
 - Settings exposes model connection state, API key presence, local storage boundaries, model-link node state, and material field-slot descriptions as text, without depending on decorative graphics. The API Key slot reports filled/hidden state instead of exposing the secret. The live model-link signal respects reduced-motion settings.
@@ -60,6 +60,10 @@ Visual Evidence:
 - Agent project-intake signal: `tools/test_reports/ui_audit/131_agent_discovery_project_intake_signal.png`
 - Drop-zone project-intake signal: `tools/test_reports/ui_audit/132_drop_zone_project_intake_signal.png`
 - Compact drop-zone project intake: `tools/test_reports/ui_audit/133_drop_zone_project_intake_compact.png`
+- Material first-run project intake: `tools/test_reports/ui_audit/215_agent_discovery_project_intake_material.png`
+- Material drop-zone project intake: `tools/test_reports/ui_audit/216_drop_zone_project_intake_material.png`
+- Compact material project-intake signal: `tools/test_reports/ui_audit/217_project_intake_signal_compact_material.png`
+- Full material project-intake signal: `tools/test_reports/ui_audit/218_project_intake_signal_full_material.png`
 - Project import issue dialog: `tools/test_reports/ui_audit/146_project_import_issue_dialog.png`
 - Debt insight banner: `tools/test_reports/ui_audit/147_debt_insight_banner_expanded.png`
 - AI generation stage rail: `tools/test_reports/ui_audit/137_thinking_generation_stage_skeleton.png`

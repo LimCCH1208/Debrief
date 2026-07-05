@@ -475,8 +475,7 @@ class EmptyMemoryPanel(QFrame):
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self.setAccessibleName("项目记忆空状态")
         self.setStyleSheet(
-            f"QFrame#EmptyMemoryPanel {{ background: {theme.BG_PANEL}; "
-            f"border: 1px solid {theme.BORDER_SOFT}; border-radius: {theme.RADIUS_LG}px; }}"
+            "QFrame#EmptyMemoryPanel { background: transparent; border: none; }"
         )
         root = QHBoxLayout(self)
         root.setContentsMargins(22, 20, 22, 20)
@@ -545,6 +544,43 @@ class EmptyMemoryPanel(QFrame):
         self._title.setText(title)
         self._body.setText(body)
         self._detail.setText(detail)
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+
+        shadow = rect.adjusted(2.0, 5.0, -2.0, 2.0)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(0, 0, 0, 70))
+        painter.drawRoundedRect(shadow, theme.RADIUS_LG + 1, theme.RADIUS_LG + 1)
+
+        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
+        material.setColorAt(0.0, QColor(255, 255, 255, 9))
+        material.setColorAt(0.34, _with_alpha(theme.DEBT_PRIMARY, 16))
+        material.setColorAt(0.72, QColor(theme.BG_PANEL))
+        material.setColorAt(1.0, QColor(0, 0, 0, 26))
+        painter.setPen(QPen(QColor(255, 255, 255, 24), 1))
+        painter.setBrush(QBrush(material))
+        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+
+        top_light = QLinearGradient(QPointF(rect.left() + 18, rect.top()), QPointF(rect.right() - 18, rect.top()))
+        top_light.setColorAt(0.0, _with_alpha(theme.ACCENT, 0))
+        top_light.setColorAt(0.22, _with_alpha(theme.ACCENT, 42))
+        top_light.setColorAt(0.58, QColor(255, 255, 255, 32))
+        top_light.setColorAt(1.0, _with_alpha(theme.DEBT_RISK, 0))
+        painter.setPen(QPen(QBrush(top_light), 1.0))
+        painter.drawLine(QPointF(rect.left() + 16, rect.top() + 1.2), QPointF(rect.right() - 16, rect.top() + 1.2))
+
+        side = QLinearGradient(QPointF(rect.left(), rect.top() + 22), QPointF(rect.left(), rect.bottom() - 22))
+        side.setColorAt(0.0, _with_alpha(theme.ACCENT, 0))
+        side.setColorAt(0.5, _with_alpha(theme.ACCENT, 108))
+        side.setColorAt(1.0, _with_alpha(theme.ACCENT, 0))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QBrush(side))
+        painter.drawRoundedRect(QRectF(rect.left() + 2, rect.top() + 22, 2, rect.height() - 44), 1, 1)
+        painter.end()
 
 
 class AgentCard(QFrame):
