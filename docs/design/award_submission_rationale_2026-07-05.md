@@ -34,6 +34,7 @@ That grammar now appears across:
 - Calendar replay trail and signal strip for historical learning rhythm and summary evidence.
 - Concept expansion micro-interaction for line-level follow-up learning.
 - Inline paragraph review drawer for contextual lesson questions.
+- Inline paragraph review question material slot for focused paragraph follow-up.
 - Inline paragraph review recovery card for failed contextual questions.
 - Code evidence reader for line-focused repair context.
 - Concept mastery ledger for reviewable learning memory.
@@ -84,7 +85,7 @@ History governance: the calendar view now behaves like a first-class shell page 
 
 Micro-interaction governance: the line-level explanation follow-up no longer feels like a generic row of colored buttons. It is now a compact concept expansion path with subdued material, visible completion state, and keyboard-friendly button affordances, preserving calm reading flow while making the next learning choices memorable.
 
-Contextual review governance: paragraph-level follow-up now stays inside the lesson surface as a quiet review drawer. The UI exposes scope, status, a paragraph-evidence generation signal, answer formation, retry states, and compact-width behavior without forcing zero-base users to context-switch into the main chat. Failed contextual questions now resolve into a contained recovery card with preserved paragraph context, text-backed reason, and a static paragraph -> question -> replay signal instead of raw HTML error copy.
+Contextual review governance: paragraph-level follow-up now stays inside the lesson surface as a quiet review drawer. The UI exposes scope, status, a paragraph-evidence generation signal, answer formation, retry states, and compact-width behavior without forcing zero-base users to context-switch into the main chat. The question entry now uses a restrained material slot with a DNA-like evidence trace; it stays still while ready, then animates only during generating and answering states. Failed contextual questions now resolve into a contained recovery card with preserved paragraph context, text-backed reason, and a static paragraph -> question -> replay signal instead of raw HTML error copy.
 
 Code evidence governance: the code panel now behaves like an evidence reader instead of a generic IDE clone. It exposes the current file, line count, symbol count, class count, selected file, selected line, and subdued syntax color, keeping code inspection calm enough for beginners while still preserving precise line-level repair context. The file tree now uses a full-row material evidence state instead of a hard IDE highlight, and auto-opened Python files become the visible current evidence in the tree. Before a project or Python file is available, it now uses a static project -> Python file -> selected line intake card instead of leaving a blank editor, so the evidence path is legible before code is loaded.
 
@@ -150,6 +151,9 @@ Chat governance: the AI panel now behaves like a code-bound replay composer inst
 - Inline paragraph review generating: `tools/test_reports/ui_audit/90_inline_review_drawer_generating.png`
 - Inline paragraph review answered: `tools/test_reports/ui_audit/91_inline_review_drawer_answered.png`
 - Compact inline paragraph review: `tools/test_reports/ui_audit/92_inline_review_drawer_compact.png`
+- Inline paragraph review question material slot: `tools/test_reports/ui_audit/203_inline_review_question_material_slot.png`
+- Compact inline paragraph review question material slot: `tools/test_reports/ui_audit/204_inline_review_question_material_slot_compact.png`
+- Active inline paragraph review question material slot: `tools/test_reports/ui_audit/205_inline_review_question_material_slot_active.png`
 - Inline paragraph review signal: `tools/test_reports/ui_audit/151_inline_review_signal_generating.png`
 - Compact inline paragraph review signal: `tools/test_reports/ui_audit/152_inline_review_signal_compact.png`
 - Inline paragraph review recovery card: `tools/test_reports/ui_audit/161_inline_review_error_recovery_card.png`

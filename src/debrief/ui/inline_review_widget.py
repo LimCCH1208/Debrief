@@ -54,6 +54,132 @@ def _shorten(text: str, limit: int) -> str:
     return text[: max(4, limit - 1)] + "…"
 
 
+class _InlineQuestionMaterialSlot(QFrame):
+    """Static material slot around the paragraph question input."""
+
+    _STATE_TONES = {
+        "ready": theme.ACCENT_LILAC,
+        "generating": theme.ACCENT,
+        "answering": theme.ACCENT_CYAN,
+        "answered": theme.STATUS_MASTERED,
+        "error": theme.DEBT_RISK,
+    }
+
+    def __init__(self, input_widget: _QuestionInput, parent=None):
+        super().__init__(parent)
+        self._input = input_widget
+        self._state = "ready"
+        self._phase = 0.0
+        self.setAccessibleName("段落追问材料槽")
+        self.setMinimumHeight(44)
+        self.setStyleSheet("background: transparent; border: none;")
+
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(10, 3, 54, 3)
+        layout.setSpacing(0)
+        layout.addWidget(self._input, 1)
+
+        self._timer = QTimer(self)
+        self._timer.setInterval(64)
+        self._timer.timeout.connect(self._advance)
+        self.set_state("ready")
+
+    def set_state(self, state: str) -> None:
+        self._state = state if state in self._STATE_TONES else "ready"
+        descriptions = {
+            "ready": "等待输入段落追问",
+            "generating": "段落追问正在对齐证据",
+            "answering": "段落追问正在生成复盘",
+            "answered": "段落追问已有复盘答案",
+            "error": "段落追问需要重试",
+        }
+        self.setAccessibleDescription(descriptions.get(self._state, descriptions["ready"]))
+        if self._state in {"generating", "answering"} and not theme.reduce_motion_enabled():
+            if not self._timer.isActive():
+                self._timer.start()
+        elif self._timer.isActive():
+            self._timer.stop()
+        self.update()
+
+    def _advance(self) -> None:
+        if theme.reduce_motion_enabled():
+            self._timer.stop()
+            return
+        self._phase = (self._phase + 0.035) % 1.0
+        self.update()
+
+    def hideEvent(self, event):  # noqa: N802 - Qt override
+        if self._timer.isActive():
+            self._timer.stop()
+        super().hideEvent(event)
+
+    def showEvent(self, event):  # noqa: N802 - Qt override
+        super().showEvent(event)
+        if self._state in {"generating", "answering"} and not theme.reduce_motion_enabled() and not self._timer.isActive():
+            self._timer.start()
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        tone = self._STATE_TONES.get(self._state, theme.ACCENT)
+        active = self._state in {"generating", "answering"}
+
+        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
+        material.setColorAt(0.0, QColor(255, 255, 255, 10 if active else 7))
+        material.setColorAt(0.42, _tone(tone, 22 if active else 13))
+        material.setColorAt(1.0, QColor(0, 0, 0, 30))
+        painter.setPen(QPen(_tone(tone, 86 if active else 42), 1))
+        painter.setBrush(QBrush(material))
+        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(_tone(tone, 130 if active else 76))
+        painter.drawRoundedRect(QRectF(rect.left() + 2, rect.top() + 8, 2.2, rect.height() - 16), 1.1, 1.1)
+
+        floor = QLinearGradient(QPointF(rect.left() + 14, rect.bottom() - 6), QPointF(rect.right() - 14, rect.bottom() - 6))
+        floor.setColorAt(0.0, _tone(tone, 0))
+        floor.setColorAt(0.5, _tone(tone, 45 if active else 22))
+        floor.setColorAt(1.0, _tone(tone, 0))
+        painter.setBrush(QBrush(floor))
+        painter.drawRoundedRect(QRectF(rect.left() + 14, rect.bottom() - 6.5, rect.width() - 28, 1.8), 1, 1)
+
+        if rect.width() >= 190:
+            glyph = QRectF(rect.right() - 48, rect.top() + 8, 34, rect.height() - 16)
+            self._paint_trace_glyph(painter, glyph, tone, active)
+        painter.end()
+
+    def _paint_trace_glyph(self, painter: QPainter, rect: QRectF, tone: str, active: bool) -> None:
+        points_left: list[QPointF] = []
+        points_right: list[QPointF] = []
+        amp = min(8.5, rect.width() * 0.24)
+        center = rect.center().x()
+        count = 5
+        phase = self._phase if active else 0.0
+        for index in range(count):
+            t = index / (count - 1)
+            y = rect.top() + rect.height() * t
+            x_shift = math.sin(t * math.tau + phase * math.tau + math.pi / 5) * amp
+            points_left.append(QPointF(center - x_shift, y))
+            points_right.append(QPointF(center + x_shift, y))
+
+        painter.setPen(QPen(_tone(tone, 28 if active else 15), 1.0))
+        for index in range(count - 1):
+            painter.drawLine(points_left[index], points_left[index + 1])
+            painter.drawLine(points_right[index], points_right[index + 1])
+            painter.drawLine(points_left[index], points_right[index])
+
+        hot_index = int((phase * count) % count)
+        for index, (left, right) in enumerate(zip(points_left, points_right)):
+            hot = active and index == hot_index
+            radius = 2.4 if hot else 1.9
+            painter.setPen(QPen(_tone(tone, 88 if hot else 48), 0.8))
+            painter.setBrush(_tone(tone, 96 if hot else 46))
+            painter.drawEllipse(left, radius, radius)
+            painter.drawEllipse(right, radius, radius)
+
+
 class _InlineReviewSignal(QFrame):
     """Selective motion for paragraph-bound review generation."""
 
@@ -343,8 +469,7 @@ class InlineReviewWidget(QFrame):
         self.setObjectName("InlineReviewWidget")
         self.setAccessibleName("段落追问面板")
         self.setStyleSheet(
-            f"QFrame#InlineReviewWidget {{ background: {theme.BG_SURFACE}; "
-            f"border: 1px solid {theme.BORDER_SOFT}; border-radius: {theme.RADIUS_LG}px; }}\n"
+            "QFrame#InlineReviewWidget { background: transparent; border: none; }\n"
             "QLabel { background: transparent; }"
         )
         layout = QVBoxLayout(self)
@@ -379,16 +504,16 @@ class InlineReviewWidget(QFrame):
         self._input = _QuestionInput()
         self._input.setAccessibleName("段落追问输入框")
         self._input.setPlaceholderText("哪里没懂？直接问这一段")
+        self._input.setMinimumHeight(34)
         self._input.setStyleSheet(
-            f"QLineEdit {{ background: {theme.BG_EDITOR}; color: {theme.FG}; "
-            f"border: 1px solid {theme.BORDER_SOFT}; border-radius: {theme.RADIUS_LG}px; "
-            "padding: 7px 10px; selection-background-color: "
-            f"{theme.ACCENT_DIM}; }}"
-            f"QLineEdit:focus {{ border: 1px solid {theme.BORDER_HOT}; }}"
-            f"QLineEdit:disabled {{ color: {theme.FG_FAINT}; background: {theme.BG_PANEL}; }}"
+            f"QLineEdit {{ background: transparent; color: {theme.FG}; border: none; "
+            f"padding: 6px 8px; selection-background-color: {theme.ACCENT_DIM}; }}"
+            "QLineEdit:focus { border: none; }"
+            f"QLineEdit:disabled {{ color: {theme.FG_FAINT}; }}"
         )
         self._input.submitted.connect(self._on_submit)
-        row.addWidget(self._input, 1)
+        self._input_slot = _InlineQuestionMaterialSlot(self._input)
+        row.addWidget(self._input_slot, 1)
 
         self._submit_btn = QPushButton("提问")
         self._submit_btn.setAccessibleName("提交段落追问")
@@ -431,6 +556,39 @@ class InlineReviewWidget(QFrame):
         )
         layout.addWidget(self._answer)
 
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(0, 0, 0, 48))
+        painter.drawRoundedRect(rect.adjusted(0, 1.5, 0, 1.5), theme.RADIUS_LG, theme.RADIUS_LG)
+
+        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
+        material.setColorAt(0.0, QColor(theme.BG_ELEVATED))
+        material.setColorAt(0.46, QColor(theme.BG_SURFACE))
+        material.setColorAt(1.0, QColor(theme.BG_PANEL))
+        painter.setPen(QPen(QColor(255, 255, 255, 20), 1))
+        painter.setBrush(QBrush(material))
+        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+
+        rim = QLinearGradient(rect.topLeft(), QPointF(rect.right(), rect.top()))
+        rim.setColorAt(0.0, _tone(theme.DEBT_PRIMARY, 56))
+        rim.setColorAt(0.42, QColor(255, 255, 255, 20))
+        rim.setColorAt(1.0, _tone(theme.DEBT_PRIMARY, 0))
+        painter.setPen(QPen(QBrush(rim), 1.0))
+        painter.drawLine(QPointF(rect.left() + 9, rect.top() + 1), QPointF(rect.right() - 9, rect.top() + 1))
+
+        floor = QLinearGradient(QPointF(rect.left() + 14, rect.bottom() - 2), QPointF(rect.right() - 14, rect.bottom() - 2))
+        floor.setColorAt(0.0, _tone(theme.ACCENT, 0))
+        floor.setColorAt(0.5, _tone(theme.ACCENT, 22))
+        floor.setColorAt(1.0, _tone(theme.ACCENT, 0))
+        painter.setPen(QPen(QBrush(floor), 1.0))
+        painter.drawLine(QPointF(rect.left() + 14, rect.bottom() - 2), QPointF(rect.right() - 14, rect.bottom() - 2))
+        painter.end()
+
     def _status_qss(self, color: str, background: str) -> str:
         return (
             f"color: {color}; background: {background}; "
@@ -449,6 +607,7 @@ class InlineReviewWidget(QFrame):
         self._buffer = []
         self._input.clear()
         self._input.setEnabled(False)
+        self._input_slot.set_state("generating")
         self._submit_btn.setEnabled(False)
         self._submit_btn.setText("梳理中")
         self._set_status("生成中", theme.ACCENT)
@@ -463,6 +622,7 @@ class InlineReviewWidget(QFrame):
         if not text:
             return
         self._buffer.append(text)
+        self._input_slot.set_state("answering")
         self._set_status("回答中", theme.ACCENT)
         self._answer_label.setText("保持在当前段落内解释")
         self._error_card.hide()
@@ -476,6 +636,7 @@ class InlineReviewWidget(QFrame):
         self._answer.setVisible(True)
         self._answer.setPlainText(final.strip() or "(AI 这次没有生成回复)")
         self._input.setEnabled(True)
+        self._input_slot.set_state("answered")
         self._submit_btn.setEnabled(True)
         self._submit_btn.setText("继续问")
         self._set_status("可追问", theme.ACCENT_MINT)
@@ -489,6 +650,7 @@ class InlineReviewWidget(QFrame):
         self._set_status("失败", theme.GRADE_WRONG)
         self._answer_label.setText("这次没有完成，可以重试或切到右侧聊天")
         self._signal.stop()
+        self._input_slot.set_state("error")
         self._error_card.set_message(message)
         self._error_card.show()
         self._input.setEnabled(True)

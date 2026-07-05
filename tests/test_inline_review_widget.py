@@ -5,7 +5,11 @@ def test_inline_review_widget_question_lifecycle(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication
 
-    from debrief.ui.inline_review_widget import InlineReviewWidget, _InlineReviewErrorCard
+    from debrief.ui.inline_review_widget import (
+        InlineReviewWidget,
+        _InlineQuestionMaterialSlot,
+        _InlineReviewErrorCard,
+    )
 
     app = QApplication.instance() or QApplication([])
     widget = InlineReviewWidget()
@@ -15,6 +19,10 @@ def test_inline_review_widget_question_lifecycle(monkeypatch) -> None:
     app.processEvents()
 
     try:
+        assert isinstance(widget._input_slot, _InlineQuestionMaterialSlot)
+        assert widget._input_slot.accessibleName() == "段落追问材料槽"
+        assert widget._input_slot.accessibleDescription() == "等待输入段落追问"
+
         widget._on_submit()
         assert submitted == []
 
@@ -27,18 +35,22 @@ def test_inline_review_widget_question_lifecycle(monkeypatch) -> None:
         assert widget._signal.isVisible()
         assert widget._signal._timer.isActive()
         assert widget._signal._title.text() == "段落证据接入中"
+        assert widget._input_slot.accessibleDescription() == "段落追问正在对齐证据"
 
         widget.append_chunk("await 会等待协程结果。")
         assert widget._status_label.text() == "回答中"
         assert widget._signal._mode == "answering"
         assert not widget._error_card.isVisible()
         assert "协程结果" in widget._answer.toPlainText()
+        assert widget._input_slot.accessibleDescription() == "段落追问正在生成复盘"
 
         widget.mark_done("")
         assert widget._status_label.text() == "可追问"
         assert widget._input.isEnabled()
         assert widget._submit_btn.text() == "继续问"
         assert not widget._signal.isVisible()
+        assert not widget._input_slot._timer.isActive()
+        assert widget._input_slot.accessibleDescription() == "段落追问已有复盘答案"
 
         widget.append_error("网络断开")
         assert widget._status_label.text() == "失败"
@@ -51,6 +63,7 @@ def test_inline_review_widget_question_lifecycle(monkeypatch) -> None:
         assert "网络断开" in widget._error_card._message.text()
         assert "网络断开" in widget._error_card.accessibleDescription()
         assert not widget._answer.isVisible()
+        assert widget._input_slot.accessibleDescription() == "段落追问需要重试"
     finally:
         widget.close()
 
@@ -75,5 +88,6 @@ def test_inline_review_signal_respects_reduce_motion(monkeypatch) -> None:
         assert widget._signal.isVisible()
         assert not widget._signal._timer.isActive()
         assert widget._signal.accessibleName() == "段落证据信号"
+        assert not widget._input_slot._timer.isActive()
     finally:
         widget.close()
