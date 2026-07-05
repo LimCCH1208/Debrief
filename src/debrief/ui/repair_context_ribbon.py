@@ -36,7 +36,7 @@ class RepairContextRibbon(QFrame):
         self._line = 0
         self._line_text = ""
         self._debt_summary = ""
-        self._status = "等待项目接入"
+        self._status = "项目记忆待接入"
         self._phase = 0.0
         self._timer = QTimer(self)
         self._timer.setInterval(44)
@@ -46,6 +46,7 @@ class RepairContextRibbon(QFrame):
         self.setAccessibleName("代码聊天修复上下文轨道")
         self.setToolTip("项目记忆、代码证据、AI 问答和练习固化的当前修复路径")
         self.setStyleSheet("background: transparent;")
+        self._update_accessibility()
 
     def sizeHint(self) -> QSize:
         return QSize(1180, 72)
@@ -57,18 +58,23 @@ class RepairContextRibbon(QFrame):
             self._status = f"{self._concept_count} 个概念已接入修复路径"
             self.show()
         else:
-            self._status = "等待项目接入"
+            self._status = "项目记忆待接入"
             self.hide()
+        self._sync_timer()
+        self._update_accessibility()
         self.update()
 
     def set_code_context(self, file_rel: str, line: int, line_text: str) -> None:
         self._file_rel = file_rel or ""
         self._line = max(0, int(line or 0))
         self._line_text = (line_text or "").strip()
+        self._update_accessibility()
         self.update()
 
     def set_debt_status(self, text: str) -> None:
         self._status = text.strip() or self._status
+        self._sync_timer()
+        self._update_accessibility()
         self.update()
 
     def set_debt_summary(self, summary: str) -> None:
@@ -77,12 +83,13 @@ class RepairContextRibbon(QFrame):
         first = first.replace("**", "").replace("*", "").replace("`", "")
         self._status = first or self._status
         self.setToolTip(self._debt_summary or self.toolTip())
+        self._sync_timer()
+        self._update_accessibility()
         self.update()
 
     def showEvent(self, event):  # noqa: N802 - Qt override
         super().showEvent(event)
-        if not theme.reduce_motion_enabled() and not self._timer.isActive():
-            self._timer.start()
+        self._sync_timer()
 
     def hideEvent(self, event):  # noqa: N802 - Qt override
         if self._timer.isActive():
@@ -96,9 +103,27 @@ class RepairContextRibbon(QFrame):
 
     def _advance(self) -> None:
         if theme.reduce_motion_enabled():
+            self._sync_timer()
             return
         self._phase = (self._phase + 0.014) % 1.0
         self.update()
+
+    def _motion_active(self) -> bool:
+        status = self._status
+        active_keywords = ("正在", "生成", "扫描", "导入", "分析", "运行中", "接入中", "复盘中")
+        return any(keyword in status for keyword in active_keywords)
+
+    def _sync_timer(self) -> None:
+        live = self._motion_active() and self.isVisible() and not theme.reduce_motion_enabled()
+        if live and not self._timer.isActive():
+            self._timer.start()
+        elif not live and self._timer.isActive():
+            self._timer.stop()
+
+    def _update_accessibility(self) -> None:
+        project = self._project_path.name if self._project_path else "项目记忆待接入"
+        code = self._code_label()
+        self.setAccessibleDescription(f"{project} · {code} · {self._status}")
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)
@@ -129,7 +154,7 @@ class RepairContextRibbon(QFrame):
         painter.end()
 
     def _paint_project_copy(self, painter: QPainter, rect: QRectF) -> None:
-        project = self._project_path.name if self._project_path else "等待项目"
+        project = self._project_path.name if self._project_path else "项目记忆待接入"
         caption = str(self._project_path) if self._project_path else "拖入项目或从 agent 记忆选择"
         title_font = QFont()
         title_font.setPointSize(10)
@@ -169,7 +194,7 @@ class RepairContextRibbon(QFrame):
         labels = [
             ("项目记忆", self._project_path.name if self._project_path else "未接入", theme.DEBT_MUTED),
             ("代码证据", self._code_label(), theme.DEBT_PRIMARY),
-            ("AI 问答", "当前行上下文", theme.ACCENT),
+            ("AI 问答", "当前行上下文" if self._file_rel else "等待代码行", theme.ACCENT),
             ("练习固化", f"{self._concept_count or 0} 概念", theme.DEBT_RISK),
         ]
         span = max(1.0, right - left)
@@ -185,15 +210,16 @@ class RepairContextRibbon(QFrame):
             painter.setPen(QPen(_alpha(theme.DEBT_PRIMARY, 55), 1.3))
             painter.drawLine(start, end)
 
-        pulse_x = left + span * self._phase
-        pulse = QPointF(pulse_x, y)
-        tail = QPointF(max(left, pulse_x - span * 0.10), y)
-        pulse_alpha = 64 + int((1 + math.sin(self._phase * math.tau)) * 24)
-        painter.setPen(QPen(_alpha(theme.DEBT_RISK, pulse_alpha), 2.0))
-        painter.drawLine(tail, pulse)
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(_alpha(theme.FG, 88))
-        painter.drawEllipse(pulse, 2.6, 2.6)
+        if self._motion_active():
+            pulse_x = left + span * self._phase
+            pulse = QPointF(pulse_x, y)
+            tail = QPointF(max(left, pulse_x - span * 0.10), y)
+            pulse_alpha = 64 + int((1 + math.sin(self._phase * math.tau)) * 24)
+            painter.setPen(QPen(_alpha(theme.DEBT_RISK, pulse_alpha), 2.0))
+            painter.drawLine(tail, pulse)
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(_alpha(theme.FG, 88))
+            painter.drawEllipse(pulse, 2.6, 2.6)
 
         for index, (label, value, tone) in enumerate(labels):
             point = points[index]
@@ -237,5 +263,5 @@ class RepairContextRibbon(QFrame):
 
     def _code_label(self) -> str:
         if not self._file_rel:
-            return "等待选中"
+            return "代码证据待绑定"
         return f"{_shorten(self._file_rel, 13)}:{self._line or 1}"

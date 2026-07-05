@@ -54,7 +54,7 @@ Differentiation: debrief is not a chatbot, LMS, or static code explanation tool.
 
 Sustainability: The design reduces cognitive load, replaces blank AI states with visual next-action guidance, respects reduced-motion preferences, keeps contrast guarded by tests, and treats long-session learning comfort as a first-class requirement.
 
-Motion governance: debrief does not make every surface dynamic. Motion is reserved for state changes that help the learner understand "what is happening now" or "where this project moved next." Idle and completed states stay still; the app-shell rail only animates during import, diagnosis, AI review, scanning, generation, or practice-running states.
+Motion governance: debrief does not make every surface dynamic. Motion is reserved for state changes that help the learner understand "what is happening now" or "where this project moved next." Idle, completed, and context-bound states stay still; the app-shell rail only animates during import, diagnosis, AI review, scanning, generation, or practice-running states, and the code/chat repair ribbon now animates only when the repair status is actively processing.
 
 App-shell navigation governance: the Mac client no longer hides primary paths behind the system menu. A slim in-app navigation rail exposes project memory, curriculum, code Q&A, knowledge tree, and history as the product's core loop, while staying visually quieter than the learning surface below.
 
@@ -211,6 +211,8 @@ Chat governance: the AI panel now behaves like a code-bound replay composer inst
 - Split workbench repair ribbon: `tools/test_reports/ui_audit/60_split_workbench_repair_ribbon.png`
 - Compact split workbench repair ribbon: `tools/test_reports/ui_audit/61_split_workbench_repair_ribbon_1024.png`
 - Repair ribbon motion strip: `tools/test_reports/ui_audit/62_repair_context_ribbon_motion_strip.png`
+- Repair ribbon code-binding idle: `tools/test_reports/ui_audit/181_repair_context_ribbon_code_binding_idle.png`
+- Compact repair ribbon code-binding idle: `tools/test_reports/ui_audit/182_repair_context_ribbon_code_binding_compact.png`
 - Split workbench chat repair lens: `tools/test_reports/ui_audit/63_split_workbench_chat_repair_lens.png`
 - Compact chat repair lens: `tools/test_reports/ui_audit/64_split_workbench_chat_lens_1024.png`
 - Chat repair lens: `tools/test_reports/ui_audit/65_chat_repair_lens_standalone.png`

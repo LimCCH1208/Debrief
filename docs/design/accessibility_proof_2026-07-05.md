@@ -17,7 +17,7 @@ Reduced Motion:
 - Automated tests: `tests/test_theme_accessibility.py`, `tests/test_settings_dialog.py`, `tests/test_project_intake_signal.py`, `tests/test_app_navigation_rail.py`, `tests/test_home_widget.py`, `tests/test_main_window_shell.py`, `tests/test_thinking_indicator.py`, and component-specific UI tests.
 - Runtime flags: `DEBRIEF_REDUCE_MOTION` and `QT_ACCESSIBILITY_REDUCE_MOTION`.
 - Components respecting reduced motion: `DebtMapWidget` spatial repair pulses, debt insight banner signal, agent discovery memory-intake trace, project-intake drag signal, AI generation stage rail, curriculum project handoff rail, single-lesson repair signal, split-workbench repair context ribbon, chat repair lens, practice action rail, static practice readiness fallback, concept mastery rail, calendar empty replay trail, settings model-link signal, Mac shell status rail, lesson feedback animation, app-shell page fade, onboarding tooltip fade, and project transition overlay.
-- Selective motion guard: the shell status rail stays static in idle and completed states, and only animates during active process states such as import, diagnosis, AI review, scanning, generation, or practice-running. The practice repair strip also stays still until sandbox execution is active. The AI generation rail animates only the active-stage pulse and stays still under reduced motion. The knowledge-tree concept signal strip also respects reduced-motion settings; the concept ledger and evidence inspector remain static.
+- Selective motion guard: the shell status rail stays static in idle and completed states, and only animates during active process states such as import, diagnosis, AI review, scanning, generation, or practice-running. The code/chat repair context ribbon stays still when project memory is already bound and no process is running; it animates only for active repair/generation states. The practice repair strip also stays still until sandbox execution is active. The AI generation rail animates only the active-stage pulse and stays still under reduced motion. The knowledge-tree concept signal strip also respects reduced-motion settings; the concept ledger and evidence inspector remain static.
 
 Keyboard and Focus:
 
@@ -87,6 +87,8 @@ Visual Evidence:
 - Compact onboarding path guide: `tools/test_reports/ui_audit/118_onboarding_path_guide_compact.png`
 - Compact split workbench repair ribbon: `tools/test_reports/ui_audit/61_split_workbench_repair_ribbon_1024.png`
 - Repair context ribbon motion: `tools/test_reports/ui_audit/62_repair_context_ribbon_motion_strip.png`
+- Repair ribbon code-binding idle: `tools/test_reports/ui_audit/181_repair_context_ribbon_code_binding_idle.png`
+- Compact repair ribbon code-binding idle: `tools/test_reports/ui_audit/182_repair_context_ribbon_code_binding_compact.png`
 - Compact chat repair lens: `tools/test_reports/ui_audit/64_split_workbench_chat_lens_1024.png`
 - Chat repair lens motion: `tools/test_reports/ui_audit/66_chat_repair_lens_motion_strip.png`
 - Compact action dock: `tools/test_reports/ui_audit/68_repair_action_dock_1024.png`

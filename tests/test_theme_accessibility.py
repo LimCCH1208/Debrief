@@ -109,6 +109,36 @@ def test_repair_context_ribbon_respects_reduce_motion(monkeypatch) -> None:
         ribbon.hide()
 
 
+def test_repair_context_ribbon_uses_selective_motion(monkeypatch) -> None:
+    monkeypatch.delenv("DEBRIEF_REDUCE_MOTION", raising=False)
+    monkeypatch.delenv("QT_ACCESSIBILITY_REDUCE_MOTION", raising=False)
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.repair_context_ribbon import RepairContextRibbon
+
+    app = QApplication.instance() or QApplication([])
+    ribbon = RepairContextRibbon()
+    ribbon.set_project("/tmp/debrief", 8)
+    ribbon.show()
+    app.processEvents()
+
+    try:
+        assert ribbon._code_label() == "代码证据待绑定"
+        assert "代码证据待绑定" in ribbon.accessibleDescription()
+        assert not ribbon._timer.isActive()
+
+        ribbon.set_debt_status("AI 复盘正在生成知识负债摘要")
+        app.processEvents()
+        assert ribbon._timer.isActive()
+
+        ribbon.set_debt_status("8 个概念已接入修复路径")
+        app.processEvents()
+        assert not ribbon._timer.isActive()
+    finally:
+        ribbon.hide()
+
+
 def test_chat_repair_lens_respects_reduce_motion(monkeypatch) -> None:
     monkeypatch.setenv("DEBRIEF_REDUCE_MOTION", "1")
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
