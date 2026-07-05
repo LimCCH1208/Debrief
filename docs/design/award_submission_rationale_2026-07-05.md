@@ -74,7 +74,7 @@ Project-intake governance: drag-and-drop is no longer a fallback sentence. The f
 
 Trust-surface governance: settings no longer reuses the repair-star motif as decoration. The model configuration panel now behaves like a trustable model-link surface: a restrained signal trace shows local config, API key, model service, and course generation as one chain, while the surrounding copy still prioritizes connection readiness, local config storage, API key boundaries, and the product areas affected by the model link.
 
-History governance: the calendar view now behaves like a first-class shell page rather than a modal utility. It summarizes active days, review sessions, message evidence, generated summaries, peak review days, and a low-profile replay signal strip while keeping the grid responsive at compact widths; only the single-day summary opens as a focused dialog.
+History governance: the calendar view now behaves like a first-class shell page rather than a modal utility. It summarizes active days, review sessions, message evidence, generated summaries, peak review days, and a low-profile replay signal strip while keeping the grid responsive at compact widths; the single-day summary opens as a focused replay card with evidence metrics instead of a plain text popup.
 
 Micro-interaction governance: the line-level explanation follow-up no longer feels like a generic row of colored buttons. It is now a compact concept expansion path with subdued material, visible completion state, and keyboard-friendly button affordances, preserving calm reading flow while making the next learning choices memorable.
 
@@ -123,6 +123,7 @@ Chat governance: the AI panel now behaves like a code-bound replay composer inst
 - Calendar replay trail: `tools/test_reports/ui_audit/82_calendar_replay_trail.png`
 - Compact calendar replay trail: `tools/test_reports/ui_audit/83_calendar_replay_trail_compact.png`
 - Day summary dialog: `tools/test_reports/ui_audit/84_day_summary_dialog_material.png`
+- Day summary replay card: `tools/test_reports/ui_audit/144_day_summary_replay_card.png`
 - Calendar replay signal strip: `tools/test_reports/ui_audit/122_calendar_replay_signal_strip.png`
 - Empty calendar replay signal: `tools/test_reports/ui_audit/123_calendar_replay_signal_empty.png`
 - Compact calendar replay signal: `tools/test_reports/ui_audit/124_calendar_replay_signal_compact.png`

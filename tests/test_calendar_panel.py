@@ -86,3 +86,28 @@ def test_calendar_panel_updates_replay_signal(monkeypatch) -> None:
         assert panel._active_metric._value.text() == "2"
     finally:
         panel.close()
+
+
+def test_day_summary_dialog_exposes_replay_evidence(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.calendar_panel import DaySummaryDialog
+
+    app = QApplication.instance() or QApplication([])
+    dialog = DaySummaryDialog("2026-07-03")
+    dialog.set_meta(3, 42)
+    dialog.set_summary("## 当日复盘\n\n完成了项目入口和测试路径的梳理。")
+    dialog.show()
+    app.processEvents()
+
+    try:
+        assert dialog.accessibleName() == "单日复盘详情"
+        assert dialog._session_metric._value.text() == "3"
+        assert dialog._message_metric._value.text() == "42"
+        assert dialog._summary_metric._value.text() == "已生成"
+        assert dialog._day_strip.accessibleName() == "单日复盘证据轨道"
+        assert dialog._day_strip._summary_ready is True
+        assert dialog._summary_state.text() == "已生成总结"
+    finally:
+        dialog.close()

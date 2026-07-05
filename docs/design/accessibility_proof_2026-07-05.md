@@ -33,7 +33,7 @@ Keyboard and Focus:
 - Project intake exposes the drag target as text and as a reduced-motion-safe signal with local folder, index, and replay stages.
 - AI generation waiting exposes stage names, elapsed time, current stage, and matching text tips, so progress is not communicated by motion alone.
 - Settings exposes model connection state, API key presence, local storage boundaries, and model-link node state as text, without depending on decorative graphics. The live model-link signal respects reduced-motion settings.
-- Calendar replay is reachable as a shell page from the app navigation rail and exposes active days, sessions, messages, summaries, peak day, and replay signal summary as text metrics in addition to the heatmap and signal strip.
+- Calendar replay is reachable as a shell page from the app navigation rail and exposes active days, sessions, messages, summaries, peak day, and replay signal summary as text metrics in addition to the heatmap and signal strip. The single-day replay card exposes session count, message count, summary state, and evidence rail labels as text.
 - Concept expansion choices expose standard button behavior, visible focus, text labels, tooltips, completion text, and a numeric progress label in addition to the visual rail.
 - Inline paragraph review exposes scope, status, input, submit, collapse, answer, retry, and follow-up states as text, not color alone.
 - Code evidence reader exposes current file, line count, symbol count, class count, selected line, line numbers, and selected-line tooltip text in addition to syntax color.
@@ -105,6 +105,7 @@ Visual Evidence:
 - Calendar replay trail: `tools/test_reports/ui_audit/82_calendar_replay_trail.png`
 - Compact calendar replay trail: `tools/test_reports/ui_audit/83_calendar_replay_trail_compact.png`
 - Day summary dialog: `tools/test_reports/ui_audit/84_day_summary_dialog_material.png`
+- Day summary replay card: `tools/test_reports/ui_audit/144_day_summary_replay_card.png`
 - Calendar replay signal strip: `tools/test_reports/ui_audit/122_calendar_replay_signal_strip.png`
 - Empty calendar replay signal: `tools/test_reports/ui_audit/123_calendar_replay_signal_empty.png`
 - Compact calendar replay signal: `tools/test_reports/ui_audit/124_calendar_replay_signal_compact.png`

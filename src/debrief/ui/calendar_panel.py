@@ -353,22 +353,73 @@ class DaySummaryDialog(QDialog):
     def __init__(self, date_str: str, parent=None):
         super().__init__(parent)
         self.setWindowTitle(f"复盘 — {date_str}")
-        self.setMinimumWidth(560)
-        self.setStyleSheet(f"background: {theme.BG}; color: {theme.FG};")
+        self.setAccessibleName("单日复盘详情")
+        self.setMinimumSize(620, 430)
+        self.setStyleSheet(
+            f"QDialog {{ background: {theme.BG}; color: {theme.FG}; }}"
+            "QLabel { background: transparent; }"
+        )
         v = QVBoxLayout(self)
         v.setContentsMargins(18, 18, 18, 16)
-        v.setSpacing(10)
-        self._header = QLabel(f"<b>{date_str}</b>")
-        self._header.setStyleSheet(f"background: transparent; font-size: 17px; color: {theme.FG};")
-        v.addWidget(self._header)
-        self._meta = QLabel("...")
-        self._meta.setStyleSheet(f"background: transparent; color: {theme.FG_DIM}; font-size: 12px;")
-        v.addWidget(self._meta)
+        v.setSpacing(12)
+
+        hero = QFrame()
+        hero.setObjectName("DaySummaryHero")
+        hero.setStyleSheet(
+            f"QFrame#DaySummaryHero {{ background: {theme.BG_SURFACE}; "
+            f"border: 1px solid {theme.BORDER_SOFT}; border-radius: {theme.RADIUS_LG}px; }}"
+            "QLabel { background: transparent; }"
+        )
+        hero_lay = QVBoxLayout(hero)
+        hero_lay.setContentsMargins(14, 12, 14, 12)
+        hero_lay.setSpacing(10)
+
+        top = QHBoxLayout()
+        top.setContentsMargins(0, 0, 0, 0)
+        top.setSpacing(12)
+        title_box = QVBoxLayout()
+        title_box.setContentsMargins(0, 0, 0, 0)
+        title_box.setSpacing(3)
+        eyebrow = QLabel("复盘日卡片")
+        eyebrow.setStyleSheet(f"color: {theme.ACCENT}; font-size: 11px; font-weight: 750;")
+        self._header = QLabel(date_str)
+        self._header.setStyleSheet(f"font-size: 20px; font-weight: 760; color: {theme.FG};")
+        self._meta = QLabel("等待会话证据")
+        self._meta.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 12px;")
+        title_box.addWidget(eyebrow)
+        title_box.addWidget(self._header)
+        title_box.addWidget(self._meta)
+        top.addLayout(title_box, 1)
+
+        self._summary_state = QLabel("等待总结")
+        self._summary_state.setStyleSheet(
+            f"color: {theme.FG_DIM}; background: {theme.BG_ELEVATED}; "
+            f"border: 1px solid {theme.BORDER_SOFT}; border-radius: {theme.RADIUS_LG}px; "
+            "padding: 6px 10px; font-size: 11px; font-weight: 650;"
+        )
+        top.addWidget(self._summary_state, 0, Qt.AlignmentFlag.AlignTop)
+        hero_lay.addLayout(top)
+
+        metrics = QHBoxLayout()
+        metrics.setContentsMargins(0, 0, 0, 0)
+        metrics.setSpacing(8)
+        self._session_metric = _CalendarMetric("会话", "0")
+        self._message_metric = _CalendarMetric("消息", "0")
+        self._summary_metric = _CalendarMetric("总结", "待生成")
+        for metric in (self._session_metric, self._message_metric, self._summary_metric):
+            metric.setStyleSheet("QFrame#CalendarMetric { background: transparent; border: none; }")
+            metrics.addWidget(metric, 1)
+        hero_lay.addLayout(metrics)
+
+        self._day_strip = _DaySummarySignalStrip()
+        hero_lay.addWidget(self._day_strip)
+        v.addWidget(hero)
+
         self._summary = QTextBrowser()
         self._summary.setStyleSheet(
-            f"QTextBrowser {{ background: {theme.BG_SURFACE}; color: {theme.FG}; "
+            f"QTextBrowser {{ background: {theme.BG_PANEL}; color: {theme.FG}; "
             f"border: 1px solid {theme.BORDER_SOFT}; "
-            f"border-radius: {theme.RADIUS_LG}px; padding: 12px; }}"
+            f"border-radius: {theme.RADIUS_LG}px; padding: 13px; }}"
         )
         v.addWidget(self._summary, 1)
         btns = QHBoxLayout()
@@ -384,15 +435,110 @@ class DaySummaryDialog(QDialog):
 
     def set_meta(self, sessions: int, messages: int) -> None:
         self._meta.setText(f"{sessions} 个会话 · {messages} 条消息")
+        self._session_metric.set_value(str(sessions))
+        self._message_metric.set_value(str(messages))
+        self._day_strip.set_meta(sessions, messages)
 
     def set_summary(self, text: str) -> None:
         if not text:
-            self._summary.setPlainText("（今天没有对话, 或总结还没生成）")
+            self._summary_state.setText("待生成")
+            self._summary_metric.set_value("待生成")
+            self._day_strip.set_summary_ready(False)
+            self._summary.setPlainText("今天没有对话，或总结还没生成。")
         else:
+            self._summary_state.setText("已生成总结")
+            self._summary_metric.set_value("已生成")
+            self._day_strip.set_summary_ready(True)
             # 简单 markdown
             html = (text.replace("**", "")
                         .replace("\n", "<br/>"))
             self._summary.setHtml(html)
+
+
+class _DaySummarySignalStrip(QFrame):
+    """Small evidence rail for one replay day."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._sessions = 0
+        self._messages = 0
+        self._summary_ready = False
+        self.setMinimumHeight(58)
+        self.setMaximumHeight(68)
+        self.setAccessibleName("单日复盘证据轨道")
+        self.setStyleSheet("background: transparent;")
+
+    def set_meta(self, sessions: int, messages: int) -> None:
+        self._sessions = max(0, int(sessions or 0))
+        self._messages = max(0, int(messages or 0))
+        self.update()
+
+    def set_summary_ready(self, ready: bool) -> None:
+        self._summary_ready = bool(ready)
+        self.update()
+
+    def paintEvent(self, ev):  # noqa: N802 - Qt override
+        super().paintEvent(ev)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 2.5, -0.5, -2.5)
+
+        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
+        material.setColorAt(0.0, QColor(255, 255, 255, 8))
+        material.setColorAt(0.55, QColor(126, 174, 211, 18))
+        material.setColorAt(1.0, QColor(0, 0, 0, 0))
+        painter.setBrush(QBrush(material))
+        painter.setPen(QPen(QColor(255, 255, 255, 20), 1))
+        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+
+        labels = [
+            ("会话", self._sessions > 0, f"{self._sessions}"),
+            ("消息", self._messages > 0, f"{self._messages}"),
+            ("总结", self._summary_ready, "OK" if self._summary_ready else "待"),
+        ]
+        left = rect.left() + 22
+        right = rect.right() - 22
+        y = rect.center().y() - 4
+        points = [
+            QPointF(left + (right - left) * index / max(1, len(labels) - 1), y)
+            for index in range(len(labels))
+        ]
+        painter.setPen(QPen(QColor(255, 255, 255, 24), 1))
+        painter.drawLine(points[0], points[-1])
+
+        for index, (label, ready, value) in enumerate(labels):
+            point = points[index]
+            tone = theme.ACCENT if ready else theme.FG_FAINT
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(0, 0, 0, 45))
+            painter.drawEllipse(QPointF(point.x() + 1.2, point.y() + 1.6), 7.4, 7.4)
+            node = QLinearGradient(QPointF(point.x() - 6, point.y() - 6), QPointF(point.x() + 6, point.y() + 6))
+            node.setColorAt(0.0, QColor(255, 255, 255, 40 if ready else 20))
+            node.setColorAt(0.55, QColor(tone))
+            node.setColorAt(1.0, QColor(0, 0, 0, 64))
+            painter.setBrush(QBrush(node))
+            painter.setPen(QPen(QColor(tone), 1))
+            painter.drawEllipse(point, 5.8, 5.8)
+
+            font = QFont()
+            font.setPointSize(7)
+            font.setBold(True)
+            painter.setFont(font)
+            painter.setPen(QColor(theme.FG if ready else theme.FG_DIM))
+            painter.drawText(
+                QRectF(point.x() - 34, rect.top() + 6, 68, 12),
+                Qt.AlignmentFlag.AlignCenter,
+                label,
+            )
+            font.setBold(False)
+            painter.setFont(font)
+            painter.setPen(QColor(theme.FG_FAINT))
+            painter.drawText(
+                QRectF(point.x() - 34, rect.bottom() - 15, 68, 12),
+                Qt.AlignmentFlag.AlignCenter,
+                value,
+            )
+        painter.end()
 
 
 class CalendarPanel(QWidget):
