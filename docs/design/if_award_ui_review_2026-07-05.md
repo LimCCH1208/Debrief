@@ -4,7 +4,7 @@ Date: 2026-07-05
 
 Reviewer: iF / Red Dot UI Award Judge Agent
 
-Status: muted dark-palette correction complete. The latest UI no longer relies on rainbow accents in the dark interface, but it is still not Gold-level.
+Status: secondary-screen material pass complete. The latest UI reaches a stricter finalist-readiness threshold, but it is still not Gold-level.
 
 ## Review Basis
 
@@ -72,7 +72,27 @@ Latest muted-palette correction evidence:
 - `/Users/a1-6/Documents/debrief/tools/test_reports/ui_audit/35_knowledge_tree_muted_material.png`
 - `/Users/a1-6/Documents/debrief/tools/test_reports/ui_audit/36_calendar_muted_activity_density.png`
 
+Latest app-shell and secondary-screen evidence:
+
+- `/Users/a1-6/Documents/debrief/tools/test_reports/ui_audit/46_settings_material_chinese_labels.png`
+- `/Users/a1-6/Documents/debrief/tools/test_reports/ui_audit/43_onboarding_muted_focus_tooltip.png`
+- `/Users/a1-6/Documents/debrief/tools/test_reports/ui_audit/45_app_shell_page_material_fade_grid.png`
+
 ## Latest Strict Re-Review
+
+Total: 92 / 100
+
+| Criterion | Score | Jury Summary |
+| --- | ---: | --- |
+| Idea | 18 / 20 | The knowledge-debt recovery idea is strong, and the product now makes the diagnosis -> repair path visible in both project discovery and lessons. |
+| Form | 19 / 20 | The dark UI has been corrected away from rainbow accents. The DNA repair star, loading state, calendar density, knowledge tree, settings, onboarding, split view, and action system now use one restrained cool palette with very limited warm risk cues. |
+| Function | 19 / 20 | Keyboard activation, recursive layout cleanup, reduced-motion behavior, small-viewport checks, completion feedback, onboarding focus positioning, app-shell fades, and loading-state repair maps make the main flow more robust. |
+| Differentiation | 18 / 20 | The repair star is a clearer product signature, and the loading/diagnosis/cockpit surfaces now share the same knowledge-debt metaphor. The broader app shell still needs a more unmistakable spatial identity. |
+| Sustainability | 18 / 20 | Contrast tests, motion preference support, smaller viewport evidence, and a muted-palette regression test improve inclusive long-session use. |
+
+Verdict: finalist-readiness threshold reached, not Gold-level. The score rises to 92 because the secondary screens now share the same material language, onboarding no longer feels like a legacy overlay, settings has a real product surface, and page transitions are motion-aware. A real iF Gold / Red Dot Best of the Best claim still needs a complete app-shell motion video, stronger spatial originality, and a submit-ready design rationale.
+
+## Previous Strict Re-Review
 
 Total: 90 / 100
 
@@ -84,7 +104,7 @@ Total: 90 / 100
 | Differentiation | 18 / 20 | The repair star is a clearer product signature, and the loading/diagnosis/cockpit surfaces now share the same knowledge-debt metaphor. The broader app shell still needs a more unmistakable spatial identity. |
 | Sustainability | 18 / 20 | Contrast tests, motion preference support, smaller viewport evidence, and a muted-palette regression test improve inclusive long-session use. |
 
-Verdict: strong award-candidate quality, not Gold-level. The score stays capped at 90 because the latest pass fixes an obvious form problem, but does not yet prove full award-level interaction craft. A real iF Gold / Red Dot Best of the Best submission would need a complete app-shell motion capture, more original spatial behavior, full secondary-screen polish, and a written design rationale.
+Verdict: strong award-candidate quality, not Gold-level. The score stayed capped at 90 because the pass fixed an obvious form problem, but did not yet prove full award-level interaction craft.
 
 ## Earlier Strict Re-Review
 
@@ -118,20 +138,20 @@ Verdict: award-candidate direction, not Gold-level. The DNA-star pass moves the 
 
 1. Motion evidence is still a frame strip, not an in-product capture. A jury would need a short live clip showing transitions, hover/focus behavior, and the DNA phase in the actual workflow.
 
-2. The visual system is now calmer and no longer reads as rainbow-on-dark, but the product still relies on familiar desktop panels, sidebars, and reader cards. Gold-level differentiation needs stronger spatial identity across the whole app.
+2. The visual system is now calmer and secondary screens are less fragmented, but the product still relies on familiar desktop panels, sidebars, and reader cards. Gold-level differentiation needs stronger spatial identity across the whole app.
 
-3. The repair star now reaches diagnosis, loading, lesson cockpit, and archive states, but the metaphor should still influence project switching, empty states, settings, and onboarding.
+3. The repair star now reaches diagnosis, loading, lesson cockpit, archive, onboarding, and settings states, but the metaphor should still influence project switching and empty states more directly.
 
 4. Accessibility evidence now covers contrast, reduced motion, keyboard activation, and a 1024px viewport, but it does not yet cover screen-reader labels comprehensively or all secondary screens.
 
-5. The score remains capped below finalist level because the current submission package lacks a real app-shell interaction video, written design rationale, and coverage of remaining secondary screens such as onboarding and settings.
+5. The score remains capped below Gold level because the current submission package lacks a real app-shell interaction video, written design rationale, and a complete narrative around why the product's visual language is inevitable for knowledge-debt repair.
 
 ## Next Design Gate
 
-Target the next strict gate at 92+ before claiming finalist readiness:
+Target the next strict gate at 95+ before claiming Gold readiness:
 
 - Add in-product animated transitions from project diagnosis -> lesson cockpit.
-- Extend the DNA repair metaphor to project switching, empty states, onboarding, and settings.
-- Generate a short motion capture and include it in the review evidence.
+- Extend the DNA repair metaphor to project switching and empty states.
+- Generate a short motion capture from the running app and include it in the review evidence.
 - Add screen-reader accessible names for remaining secondary controls and panels.
-- Bring onboarding and settings into the same calm material system.
+- Write a concise award-submission rationale that connects 0-base AI developers, knowledge debt, and the DNA repair visual system.

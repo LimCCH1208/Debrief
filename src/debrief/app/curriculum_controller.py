@@ -39,9 +39,9 @@ class CurriculumController:
         try:
             if mw._project_id is None or mw._project_root is None:
                 mw._curriculum_view.show_no_project()
-                mw._stack.setCurrentWidget(mw._curriculum_view)
+                mw._show_page(mw._curriculum_view)
                 return
-            mw._stack.setCurrentWidget(mw._curriculum_view)
+            mw._show_page(mw._curriculum_view)
             from ..engine import curriculum_planner
             if mw._curriculum is None:
                 mw._curriculum = curriculum_planner.load_curriculum(mw._project_id)
@@ -57,7 +57,7 @@ class CurriculumController:
                 mw._curriculum_view.show_error(
                     f"课程页加载失败: {type(e).__name__}: {str(e)[:200]}"
                 )
-                mw._stack.setCurrentWidget(mw._curriculum_view)
+                mw._show_page(mw._curriculum_view)
             except Exception:
                 logger.exception("show_curriculum fallback 也失败")
 
@@ -459,7 +459,7 @@ class CurriculumController:
     def on_curriculum_code_ref(self, file_rel: str, line: int) -> None:
         """课程页点了"项目里这一行" → 切到分屏视图 + code_panel 跳到那行."""
         mw = self._mw
-        mw._stack.setCurrentWidget(mw._split_view)
+        mw._show_page(mw._split_view)
         if mw._project_root is None:
             return
         full = mw._project_root / file_rel
@@ -470,7 +470,7 @@ class CurriculumController:
     def on_lesson_ask_chat(self, lesson_id: str) -> None:
         """课程页点"还有问题?" → 切分屏 + chat 注入 lesson context."""
         mw = self._mw
-        mw._stack.setCurrentWidget(mw._split_view)
+        mw._show_page(mw._split_view)
         if mw._curriculum:
             spec = next((s for s in mw._curriculum.skeleton if s.id == lesson_id), None)
             if spec:

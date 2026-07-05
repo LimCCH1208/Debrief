@@ -6,10 +6,10 @@ import platform
 import re
 from pathlib import Path
 
-from PySide6.QtCore import Qt, QThread, QTimer
+from PySide6.QtCore import QEasingCurve, QPropertyAnimation, Qt, QThread, QTimer
 from PySide6.QtGui import QAction, QDragEnterEvent, QDropEvent, QFont
 from PySide6.QtWidgets import (
-    QLabel, QMainWindow, QSplitter, QStackedWidget, QStatusBar,
+    QGraphicsOpacityEffect, QLabel, QMainWindow, QSplitter, QStackedWidget, QStatusBar,
     QVBoxLayout, QWidget,
 )
 from loguru import logger
@@ -188,6 +188,7 @@ class MainWindow(QMainWindow):
         self._import_worker: ImportWorker | None = None
         self._debt_worker: DebtWorker | None = None
         self._tagline_worker: TaglineWorker | None = None
+        self._page_anims: list[QPropertyAnimation] = []
 
     # ------------------ UI 构造 ------------------
 
@@ -339,6 +340,33 @@ class MainWindow(QMainWindow):
         if any(k in changed for k in ("model", "api_key", "api_base", "max_tokens", "temperature")):
             self._router.update_config(self._build_llm_config())
 
+    # ------------------ App-shell navigation ------------------
+
+    def _show_page(self, widget: QWidget, *, duration_ms: int = 180) -> None:
+        """Switch central stack pages with a brief material fade."""
+        if self._stack.currentWidget() is widget:
+            return
+        self._stack.setCurrentWidget(widget)
+        if theme.reduce_motion_enabled() or duration_ms <= 0:
+            return
+        effect = QGraphicsOpacityEffect(widget)
+        effect.setOpacity(0.56)
+        widget.setGraphicsEffect(effect)
+        anim = QPropertyAnimation(effect, b"opacity", self)
+        anim.setDuration(duration_ms)
+        anim.setStartValue(0.56)
+        anim.setEndValue(1.0)
+        anim.setEasingCurve(QEasingCurve.Type.OutCubic)
+
+        def _cleanup() -> None:
+            widget.setGraphicsEffect(None)
+            if anim in self._page_anims:
+                self._page_anims.remove(anim)
+
+        anim.finished.connect(_cleanup)
+        self._page_anims.append(anim)
+        anim.start()
+
     # ------------------ v0.3: 我的 agent 入口 ------------------
 
     def _refresh_agents(self) -> None:
@@ -384,13 +412,13 @@ class MainWindow(QMainWindow):
         self._agent_view.apply_taglines({path: tagline})
 
     def _show_agent_view(self) -> None:
-        self._stack.setCurrentWidget(self._agent_view)
+        self._show_page(self._agent_view)
 
     def _show_split_view(self) -> None:
         if self._project_id is None:
             self._status_label.setText("先在「我的 agent」选个项目, 再切代码面板")
             return
-        self._stack.setCurrentWidget(self._split_view)
+        self._show_page(self._split_view)
 
     def _show_knowledge_tree(self) -> None:
         """Workflow D: 切到黄金树知识树视图.
@@ -407,7 +435,7 @@ class MainWindow(QMainWindow):
             self._knowledge_tree_view.load_data(self)
         except Exception:
             logger.exception("知识树 load_data 失败")
-        self._stack.setCurrentWidget(self._knowledge_tree_view)
+        self._show_page(self._knowledge_tree_view)
         # 等 stack 切换 + paint 一帧后再放动画, 避免初帧黑屏闪
         QTimer.singleShot(80, self._knowledge_tree_view.play_entrance)
 

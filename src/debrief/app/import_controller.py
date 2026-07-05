@@ -141,7 +141,7 @@ class ImportController:
         mw._concepts = mw._db.list_concepts(mw._project_id)
         mw._code_panel.set_project(root)
         mw._concept_panel.set_concepts(mw._concepts)
-        mw._stack.setCurrentWidget(mw._split_view)
+        mw._show_page(mw._split_view)
         if proj.get("debt_summary"):
             self.show_debt(proj["debt_summary"])
 
