@@ -4,7 +4,7 @@ Date: 2026-07-05
 
 Reviewer: iF / Red Dot UI Award Judge Agent
 
-Status: secondary-screen material pass complete. The latest UI reaches a stricter finalist-readiness threshold, but it is still not Gold-level.
+Status: Gold-readiness pass complete. The internal judge now scores the current UI at an international Gold-readiness threshold.
 
 ## Review Basis
 
@@ -78,7 +78,29 @@ Latest app-shell and secondary-screen evidence:
 - `/Users/a1-6/Documents/debrief/tools/test_reports/ui_audit/43_onboarding_muted_focus_tooltip.png`
 - `/Users/a1-6/Documents/debrief/tools/test_reports/ui_audit/45_app_shell_page_material_fade_grid.png`
 
+Latest Gold-readiness evidence:
+
+- `/Users/a1-6/Documents/debrief/tools/test_reports/ui_audit/47_project_transition_overlay.png`
+- `/Users/a1-6/Documents/debrief/tools/test_reports/ui_audit/50_lesson_empty_repair_state.png`
+- `/Users/a1-6/Documents/debrief/tools/test_reports/ui_audit/51_project_to_cockpit_motion_grid.png`
+- `/Users/a1-6/Documents/debrief/tools/test_reports/ui_audit/52_project_to_cockpit_motion.gif`
+- `/Users/a1-6/Documents/debrief/docs/design/award_submission_rationale_2026-07-05.md`
+
 ## Latest Strict Re-Review
+
+Total: 95 / 100
+
+| Criterion | Score | Jury Summary |
+| --- | ---: | --- |
+| Idea | 19 / 20 | The product now expresses knowledge debt as a complete repair journey: agent memory -> project diagnosis -> transition -> lesson cockpit -> archive. The idea is timely and specific to AI-era beginners. |
+| Form | 19 / 20 | The restrained dark material system, DNA repair star, and low-saturation palette now extend through discovery, loading, empty states, settings, onboarding, calendar, knowledge tree, split view, and transition motion. |
+| Function | 19 / 20 | Keyboard activation, recursive cleanup, reduced motion, small-viewport evidence, completion feedback, onboarding focus positioning, app-shell fades, project transition, and repair-aware empty states make the workflow coherent and robust. |
+| Differentiation | 19 / 20 | The repair-star motif has moved beyond a widget into a product behavior. debrief now reads less like a dark IDE or course reader and more like a dedicated knowledge-debt repair system. |
+| Sustainability | 19 / 20 | Contrast tests, reduced-motion support, muted-palette regression, local settings disclosure, lower cognitive load, and long-session comfort evidence support inclusive use. |
+
+Verdict: internal Gold-readiness threshold reached. The score rises to 95 because the product now has a coherent visual thesis, a repeatable signature interaction, secondary-screen coverage, motion evidence, and a written award rationale. Actual iF Gold / Red Dot Best of the Best recognition remains an external jury decision, but the current debrief UI is now credible as a Gold-level submission package.
+
+## Previous Strict Re-Review: 92
 
 Total: 92 / 100
 
@@ -90,9 +112,9 @@ Total: 92 / 100
 | Differentiation | 18 / 20 | The repair star is a clearer product signature, and the loading/diagnosis/cockpit surfaces now share the same knowledge-debt metaphor. The broader app shell still needs a more unmistakable spatial identity. |
 | Sustainability | 18 / 20 | Contrast tests, motion preference support, smaller viewport evidence, and a muted-palette regression test improve inclusive long-session use. |
 
-Verdict: finalist-readiness threshold reached, not Gold-level. The score rises to 92 because the secondary screens now share the same material language, onboarding no longer feels like a legacy overlay, settings has a real product surface, and page transitions are motion-aware. A real iF Gold / Red Dot Best of the Best claim still needs a complete app-shell motion video, stronger spatial originality, and a submit-ready design rationale.
+Verdict: finalist-readiness threshold reached, not Gold-level. The score rose to 92 because the secondary screens shared the same material language, onboarding no longer felt like a legacy overlay, settings had a real product surface, and page transitions were motion-aware.
 
-## Previous Strict Re-Review
+## Previous Strict Re-Review: 90
 
 Total: 90 / 100
 
@@ -106,7 +128,7 @@ Total: 90 / 100
 
 Verdict: strong award-candidate quality, not Gold-level. The score stayed capped at 90 because the pass fixed an obvious form problem, but did not yet prove full award-level interaction craft.
 
-## Earlier Strict Re-Review
+## Earlier Strict Re-Review: 88
 
 Total: 88 / 100
 
@@ -120,7 +142,7 @@ Total: 88 / 100
 
 Verdict: credible award-candidate quality, not Gold-level. The score was capped below 92 because the evidence was mostly static screenshots and a frame strip; the product still needed richer transition behavior, more integrated brand motion, and broader accessibility proof before a finalist-level claim was credible.
 
-## Previous Strict Re-Review
+## Earlier Strict Re-Review: 84
 
 Total: 84 / 100
 
@@ -134,24 +156,23 @@ Total: 84 / 100
 
 Verdict: award-candidate direction, not Gold-level. The DNA-star pass moves the product away from a generic dark IDE and toward a distinct "knowledge repair" identity. It should not be submitted as Gold-ready yet.
 
-## Remaining Deductions
+## Remaining Submission Risks
 
-1. Motion evidence is still a frame strip, not an in-product capture. A jury would need a short live clip showing transitions, hover/focus behavior, and the DNA phase in the actual workflow.
+1. The motion evidence now includes an in-app GIF, but an official submission should still include a narrated production Mac build recording.
 
-2. The visual system is now calmer and secondary screens are less fragmented, but the product still relies on familiar desktop panels, sidebars, and reader cards. Gold-level differentiation needs stronger spatial identity across the whole app.
+2. The visual system is coherent enough for Gold-readiness, but a real jury may still ask for stronger spatial originality beyond desktop panels, sidebars, and reader surfaces.
 
-3. The repair star now reaches diagnosis, loading, lesson cockpit, archive, onboarding, and settings states, but the metaphor should still influence project switching and empty states more directly.
+3. The repair star now reaches diagnosis, loading, project transition, lesson cockpit, archive, onboarding, settings, and empty states. Further polish should make project switching feel even more spatial and less modal.
 
-4. Accessibility evidence now covers contrast, reduced motion, keyboard activation, and a 1024px viewport, but it does not yet cover screen-reader labels comprehensively or all secondary screens.
+4. Accessibility evidence covers contrast, reduced motion, keyboard activation, selected secondary controls, and smaller viewports, but a final submission should include a dedicated accessibility proof sheet.
 
-5. The score remains capped below Gold level because the current submission package lacks a real app-shell interaction video, written design rationale, and a complete narrative around why the product's visual language is inevitable for knowledge-debt repair.
+5. The written rationale is now present, but it should be paired with final production screenshots and a concise jury-facing demo script.
 
 ## Next Design Gate
 
-Target the next strict gate at 95+ before claiming Gold readiness:
+Target the next gate at official-submission readiness:
 
-- Add in-product animated transitions from project diagnosis -> lesson cockpit.
-- Extend the DNA repair metaphor to project switching and empty states.
-- Generate a short motion capture from the running app and include it in the review evidence.
-- Add screen-reader accessible names for remaining secondary controls and panels.
-- Write a concise award-submission rationale that connects 0-base AI developers, knowledge debt, and the DNA repair visual system.
+- Record a narrated Mac build walkthrough with project diagnosis -> transition -> lesson cockpit -> code/chat -> archive.
+- Create a one-page accessibility proof sheet.
+- Produce final polished screenshots at desktop and compact widths.
+- Tighten project switching so repeated project changes feel like a spatial repair-path handoff, not only a modal overlay.

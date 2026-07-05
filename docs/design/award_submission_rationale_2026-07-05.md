@@ -1,0 +1,47 @@
+# debrief Award Submission Rationale
+
+Date: 2026-07-05
+
+Target: iF DESIGN AWARD Gold / Red Dot: Best of the Best readiness
+
+## Core Idea
+
+AI-assisted beginners ship code faster than they can understand it. debrief treats that gap as knowledge debt: invisible, compounding, and repairable. The product does not present another code editor or course library. It turns local agent memory, project code, and the learner's mistakes into a visible repair path.
+
+## Design Thesis
+
+The interface uses a quiet dark material system because the user is already cognitively loaded. The signature DNA repair star gives the product one repeatable visual grammar: concepts are not random tasks, they are dependencies being repaired into a learnable sequence.
+
+That grammar now appears across:
+
+- Agent discovery and project diagnosis.
+- Project-to-curriculum transition.
+- Long-running AI generation.
+- Lesson cockpit and completion archive.
+- Empty states, onboarding, settings, knowledge tree, calendar, code, and chat.
+
+## Why It Deserves Gold Consideration
+
+Idea: The product reframes AI coding education around knowledge debt, a real pain created by modern coding agents.
+
+Form: The UI avoids generic neon IDE styling. It uses restrained cool materials, soft borders, low-saturation focus, and one recognizable repair-star motif.
+
+Function: The main flow is legible for zero-base users: find a project, see the debt, enter a lesson cockpit, jump to code evidence, ask questions, practice, and archive progress.
+
+Differentiation: debrief is not a chatbot, LMS, or static code explanation tool. Its identity lives in the transition from project memory to personal repair path.
+
+Sustainability: The design reduces cognitive load, respects reduced-motion preferences, keeps contrast guarded by tests, and treats long-session learning comfort as a first-class requirement.
+
+## Submission Evidence
+
+- Diagnosis UI: `tools/test_reports/ui_audit/37_agent_discovery_muted_geometry.png`
+- Loading DNA UI: `tools/test_reports/ui_audit/39_thinking_indicator_tonal_dna_no_clip.png`
+- Secondary surfaces: `tools/test_reports/ui_audit/46_settings_material_chinese_labels.png`
+- Onboarding focus: `tools/test_reports/ui_audit/43_onboarding_muted_focus_tooltip.png`
+- Project transition still: `tools/test_reports/ui_audit/47_project_transition_overlay.png`
+- Project-to-cockpit motion: `tools/test_reports/ui_audit/52_project_to_cockpit_motion.gif`
+- Empty repair state: `tools/test_reports/ui_audit/50_lesson_empty_repair_state.png`
+
+## Remaining Submission Risk
+
+The product is ready for an internal Gold-readiness score, but an actual award submission should still include a polished narrated video, production Mac build footage, and a short accessibility proof sheet.

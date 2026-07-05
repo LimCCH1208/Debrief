@@ -71,6 +71,7 @@ class CurriculumView(QWidget):
         topbar.addWidget(self._title_label)
 
         self._progress = QProgressBar()
+        self._progress.setAccessibleName("课程阅读进度")
         self._progress.setMaximum(100)
         self._progress.setValue(0)
         self._progress.setFormat("0/0")
@@ -87,6 +88,7 @@ class CurriculumView(QWidget):
         topbar.addStretch(1)
 
         self._regen_btn = QPushButton("重新生成课程")
+        self._regen_btn.setAccessibleName("重新生成课程")
         # Workflow B+: 重生成 = secondary, 用 refresh-cw SVG 加视觉锚点
         try:
             self._regen_btn.setIcon(load_icon("refresh-cw", 14, theme.FG_DIM))
@@ -108,6 +110,7 @@ class CurriculumView(QWidget):
         self._splitter = QSplitter(Qt.Orientation.Horizontal)
 
         self._sidebar = QListWidget()
+        self._sidebar.setAccessibleName("课程大纲列表")
         self._sidebar.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self._sidebar.setTextElideMode(Qt.TextElideMode.ElideRight)
         self._sidebar.setStyleSheet(

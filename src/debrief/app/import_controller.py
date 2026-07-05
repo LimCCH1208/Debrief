@@ -75,6 +75,8 @@ class ImportController:
         except project_scanner.InvalidProject as e:
             QMessageBox.warning(mw, "无法导入", str(e))
             return
+        if hasattr(mw, "_project_transition"):
+            mw._project_transition.begin(root)
         mw._status_label.setText(f"导入中: {root}")
         from .workers import ImportWorker
         mw._import_worker = ImportWorker(root, mw._db)
@@ -114,16 +116,22 @@ class ImportController:
                 self.show_debt(proj["debt_summary"])
             else:
                 self.kick_debt_generation()
+            if hasattr(mw, "_project_transition"):
+                mw._project_transition.finish("课程 cockpit 准备就绪")
         except Exception:
             # Hotfix 2: 不再强制切 split_view, 让 show_curriculum 自己的 try/except 显示错误页
             # 至少在 status bar 提示用户去看日志
             logger.exception("on_import_done 失败")
             try:
                 mw._status_label.setText("导入完成但课程页打开失败, 查看日志")
+                if hasattr(mw, "_project_transition"):
+                    mw._project_transition.abort("课程页打开失败")
             except Exception:
                 pass
 
     def on_import_err(self, msg: str) -> None:
+        if hasattr(self._mw, "_project_transition"):
+            self._mw._project_transition.abort("项目导入失败")
         QMessageBox.critical(self._mw, "导入失败", msg)
         self._mw._status_label.setText("导入失败")
 

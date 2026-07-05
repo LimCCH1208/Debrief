@@ -34,6 +34,7 @@ from .code_panel import CodePanel
 from .concept_panel import ConceptPanel
 from .exercise_panel import ExercisePanel
 from .icon_loader import load_icon
+from .project_transition import ProjectTransitionOverlay
 from .settings_dialog import SettingsDialog
 
 
@@ -148,6 +149,8 @@ class MainWindow(QMainWindow):
         self._curriculum_view.lesson_open_requested.connect(self._curriculum_ctrl.on_lesson_open_requested)
         self._curriculum_view.inline_review_submitted.connect(self._curriculum_ctrl.on_inline_review_submitted)
         self._stack.addWidget(self._curriculum_view)
+        self._project_transition = ProjectTransitionOverlay(self._stack)
+        self._project_transition.setGeometry(self._stack.rect())
         self._curriculum: object = None  # Curriculum
         self._curriculum_worker = None
         self._lesson_workers: dict[str, QThread] = {}
@@ -285,6 +288,8 @@ class MainWindow(QMainWindow):
     # Qt 默认只走 OLE IDropTarget; 我们额外注册 DragAcceptFiles 让 WM_DROPFILES 也能进。
     def showEvent(self, event):
         super().showEvent(event)
+        if hasattr(self, "_project_transition"):
+            self._project_transition.setGeometry(self._stack.rect())
         if not getattr(self, "_dropfiles_ready", False):
             try:
                 import ctypes
@@ -319,6 +324,11 @@ class MainWindow(QMainWindow):
                     logger.exception("WM_DROPFILES 处理失败")
                 return True, 0
         return super().nativeEvent(eventType, message)
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        if hasattr(self, "_project_transition"):
+            self._project_transition.setGeometry(self._stack.rect())
 
     # ------------------ 配置 ------------------
 

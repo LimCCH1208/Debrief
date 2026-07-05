@@ -687,10 +687,9 @@ class LessonPage(QWidget):
             indicator.start(preset, start_ts=start_ts)
             self._v.addWidget(indicator)
         else:
-            lbl = QLabel(text)
-            lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            lbl.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 13px; padding: 60px;")
-            self._v.addWidget(lbl)
+            self._v.addWidget(self._state_panel("等待复盘路径", text, {
+                "path": 4, "concept": 3, "test": 1, "arch": 2, "dep": 2,
+            }))
         self._v.addStretch(1)
 
     def show_empty_state(self, text: str = "从左侧选一节课开始") -> None:
@@ -698,11 +697,55 @@ class LessonPage(QWidget):
 
     def show_error(self, text: str) -> None:
         self._clear()
-        lbl = QLabel(text)
-        lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        lbl.setStyleSheet(f"color: #f48771; font-size: 13px; padding: 60px;")
-        self._v.addWidget(lbl)
+        self._v.addWidget(self._state_panel("修复路径中断", text, {
+            "path": 5, "concept": 2, "test": 3, "arch": 3, "dep": 4,
+        }, risk=True))
         self._v.addStretch(1)
+
+    def _state_panel(self, title: str, body: str, scores: dict[str, int], *,
+                     risk: bool = False) -> QFrame:
+        panel = QFrame()
+        panel.setObjectName("LessonStatePanel")
+        panel.setAccessibleName(title)
+        panel.setStyleSheet(
+            f"QFrame#LessonStatePanel {{ background: {theme.BG_SURFACE}; "
+            f"border: 1px solid {theme.BORDER_SOFT}; "
+            f"border-radius: {theme.RADIUS_LG}px; }}"
+        )
+        row = QHBoxLayout(panel)
+        row.setContentsMargins(22, 18, 22, 18)
+        row.setSpacing(20)
+
+        copy = QVBoxLayout()
+        copy.setContentsMargins(0, 0, 0, 0)
+        copy.setSpacing(8)
+        eyebrow = QLabel("知识路径")
+        eyebrow.setStyleSheet(
+            f"color: {theme.DEBT_RISK if risk else theme.ACCENT}; "
+            f"font-size: 11px; font-weight: 750; background: transparent;"
+        )
+        copy.addWidget(eyebrow)
+        title_label = QLabel(title)
+        title_label.setWordWrap(True)
+        title_label.setStyleSheet(
+            f"color: {theme.FG}; font-size: 18px; font-weight: 750; "
+            "background: transparent;"
+        )
+        copy.addWidget(title_label)
+        body_label = QLabel(body)
+        body_label.setWordWrap(True)
+        body_label.setStyleSheet(
+            f"color: {theme.FG_DIM}; font-size: 13px; line-height: 150%; "
+            "background: transparent;"
+        )
+        copy.addWidget(body_label)
+        copy.addStretch(1)
+        row.addLayout(copy, 3)
+
+        repair = DebtMapWidget(scores, compact=False)
+        repair.setAccessibleName(f"{title}修复星图")
+        row.addWidget(repair, 4)
+        return panel
 
     def show_lesson(self, spec: LessonSpec, detail: LessonDetail) -> None:
         self._clear()
