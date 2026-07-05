@@ -125,6 +125,9 @@ def _draw_fallback(name: str, size: int, color: str) -> QPixmap:
     elif name == "refresh-cw":
         painter.drawArc(r, 30 * 16, 285 * 16)
         _polyline(painter, [(0.72, 0.17), (0.84, 0.21), (0.76, 0.34)], size)
+    elif name == "arrow-left":
+        painter.drawLine(QPointF(size * 0.24, size * 0.50), QPointF(size * 0.78, size * 0.50))
+        _polyline(painter, [(0.42, 0.30), (0.24, 0.50), (0.42, 0.70)], size)
     elif name == "message-circle":
         bubble = QRectF(size * 0.18, size * 0.20, size * 0.64, size * 0.50)
         painter.drawRoundedRect(bubble, size * 0.12, size * 0.12)

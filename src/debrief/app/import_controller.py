@@ -8,11 +8,11 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from PySide6.QtWidgets import QMessageBox
 from loguru import logger
 
 from ..engine import project_scanner
 from ..ui import theme
+from ..ui.import_issue_dialog import ProjectImportIssueDialog
 
 if TYPE_CHECKING:
     from ..ui.main_window import MainWindow
@@ -23,6 +23,7 @@ class ImportController:
 
     def __init__(self, mw: "MainWindow"):
         self._mw = mw
+        self._pending_import_root: Path | None = None
 
     # ===================== 拖拽业务 (Qt 事件入口在 MainWindow) =====================
 
@@ -73,8 +74,14 @@ class ImportController:
         try:
             root = project_scanner.validate(path)
         except project_scanner.InvalidProject as e:
-            QMessageBox.warning(mw, "无法导入", str(e))
+            self._show_project_issue(
+                "这个文件夹暂时不能复盘",
+                str(e),
+                path_text=str(path),
+                failed_step=1,
+            )
             return
+        self._pending_import_root = root
         previous_root = mw._project_root if mw._project_root and mw._project_root != root else None
         if hasattr(mw, "_curriculum_view"):
             mw._curriculum_view.set_project_context(root, previous_root)
@@ -135,11 +142,20 @@ class ImportController:
                     mw._project_transition.abort("课程页打开失败")
             except Exception:
                 pass
+        finally:
+            self._pending_import_root = None
 
     def on_import_err(self, msg: str) -> None:
         if hasattr(self._mw, "_project_transition"):
             self._mw._project_transition.abort("项目导入失败")
-        QMessageBox.critical(self._mw, "导入失败", msg)
+        self._show_project_issue(
+            "项目接入失败",
+            msg,
+            path_text=str(self._pending_import_root or self._mw._project_root or ""),
+            recovery="项目没有被写入课程路径。可以重新拖入文件夹，或回到 agent 入口选择另一条项目记忆。",
+            failed_step=2,
+        )
+        self._pending_import_root = None
         self._mw._status_label.setText("导入失败")
 
     def latest_project(self) -> dict | None:
@@ -250,7 +266,13 @@ class ImportController:
     def on_agent_project_selected(self, path: str) -> None:
         p = Path(path)
         if not p.exists():
-            QMessageBox.warning(self._mw, "项目不存在", f"找不到: {path}")
+            self._show_project_issue(
+                "项目线索已失效",
+                f"找不到: {path}",
+                path_text=path,
+                recovery="这个 agent 记忆里的路径可能已经移动或删除。可以拖入新的项目文件夹重新建立复盘路径。",
+                failed_step=0,
+            )
             return
         self.import_project(p)
 
@@ -261,3 +283,22 @@ class ImportController:
         QTimer.singleShot(3000, lambda: mw._status_label.setText(
             "准备就绪。选你的 agent，或直接拖项目文件夹。"
         ))
+
+    def _show_project_issue(
+        self,
+        title: str,
+        detail: str,
+        *,
+        path_text: str = "",
+        recovery: str = "拖入包含代码的项目文件夹，或回到 agent 列表选择另一条项目记忆。",
+        failed_step: int = 1,
+    ) -> None:
+        dialog = ProjectImportIssueDialog(
+            title,
+            detail,
+            path_text=path_text,
+            recovery=recovery,
+            failed_step=failed_step,
+            parent=self._mw,
+        )
+        dialog.exec()

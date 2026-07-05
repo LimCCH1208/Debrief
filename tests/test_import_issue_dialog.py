@@ -1,0 +1,56 @@
+from __future__ import annotations
+
+
+def test_project_import_issue_dialog_exposes_recovery_path(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.delenv("DEBRIEF_REDUCE_MOTION", raising=False)
+    monkeypatch.delenv("QT_ACCESSIBILITY_REDUCE_MOTION", raising=False)
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.import_issue_dialog import ProjectImportIssueDialog
+
+    app = QApplication.instance() or QApplication([])
+    dialog = ProjectImportIssueDialog(
+        "这个文件夹暂时不能复盘",
+        "目录里没找到可复盘的代码/文档文件",
+        path_text="/tmp/empty-folder",
+        failed_step=1,
+    )
+    dialog.show()
+    app.processEvents()
+
+    try:
+        assert dialog.accessibleName() == "项目接入问题"
+        assert dialog._title.text() == "这个文件夹暂时不能复盘"
+        assert "代码/文档" in dialog._detail.text()
+        assert dialog._path.text() == "/tmp/empty-folder"
+        assert dialog._rail.accessibleName() == "项目接入问题信号"
+        assert dialog._rail._failed_step == 1
+        assert dialog._rail._timer.isActive()
+        assert "项目文件夹" in dialog._recovery.text()
+    finally:
+        dialog.close()
+
+
+def test_project_import_issue_dialog_respects_reduce_motion(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("DEBRIEF_REDUCE_MOTION", "1")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.import_issue_dialog import ProjectImportIssueDialog
+
+    app = QApplication.instance() or QApplication([])
+    dialog = ProjectImportIssueDialog(
+        "项目接入失败",
+        "找不到: /tmp/missing-project",
+        path_text="/tmp/missing-project",
+        failed_step=0,
+    )
+    dialog.show()
+    app.processEvents()
+
+    try:
+        assert dialog._stage.text() == "失败定位 · 文件夹不可读"
+        assert not dialog._rail._timer.isActive()
+    finally:
+        dialog.close()

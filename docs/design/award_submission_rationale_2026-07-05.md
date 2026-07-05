@@ -70,7 +70,7 @@ Onboarding governance: the first curriculum guide now behaves like a path-orient
 
 Empty-state governance: the first screen no longer shows blank diagnostic containers when agent memory is unavailable. It presents a compact project-memory state with clear source, index, review readiness, and a small memory-intake trace that explains the agent memory -> local index -> review path without animating the rest of the page.
 
-Project-intake governance: drag-and-drop is no longer a fallback sentence. The first-run agent surface and legacy drop zone now share a restrained project-intake signal that makes the path from local folder -> code evidence -> AI replay visible, while keeping the main discovery and form areas quiet.
+Project-intake governance: drag-and-drop is no longer a fallback sentence. The first-run agent surface and legacy drop zone now share a restrained project-intake signal that makes the path from local folder -> code evidence -> AI replay visible, while invalid folders and stale agent paths resolve into a material project-issue dialog instead of a system alert. That failure state uses a contained spatial signal core with a perspective floor, muted DNA-like evidence trace, failed-node rail, and reduced-motion fallback so the future-facing motion stays limited to the moment where the system is explaining an intake problem.
 
 Trust-surface governance: settings no longer reuses the repair-star motif as decoration. The model configuration panel now behaves like a trustable model-link surface: a restrained signal trace shows local config, API key, model service, and course generation as one chain, while the surrounding copy still prioritizes connection readiness, local config storage, API key boundaries, and the product areas affected by the model link.
 
@@ -103,6 +103,7 @@ Chat governance: the AI panel now behaves like a code-bound replay composer inst
 - Agent project-intake signal: `tools/test_reports/ui_audit/131_agent_discovery_project_intake_signal.png`
 - Drop-zone project-intake signal: `tools/test_reports/ui_audit/132_drop_zone_project_intake_signal.png`
 - Compact drop-zone project intake: `tools/test_reports/ui_audit/133_drop_zone_project_intake_compact.png`
+- Project import issue dialog: `tools/test_reports/ui_audit/146_project_import_issue_dialog.png`
 - Loading DNA UI: `tools/test_reports/ui_audit/39_thinking_indicator_tonal_dna_no_clip.png`
 - AI generation stage rail: `tools/test_reports/ui_audit/137_thinking_generation_stage_skeleton.png`
 - Lesson generation stage rail: `tools/test_reports/ui_audit/138_thinking_generation_stage_lesson.png`
