@@ -1,45 +1,55 @@
 """配色 / 字体 / QSS 片段 / spacing & radius tokens.
 
-Workflow B 2026-06-11: 切到更深 / 更冷 / 更"专业 IDE"配色:
-- 比 VSCode Dark+ 更深一档 (BG_DEEPEST #0e0e0e / BG_PANEL #141414 / BG_EDITOR #181818)
-- accent 蓝偏冷, status 色稍降饱和
-- 新增 SPACE_*/RADIUS_* token, 给 layout 用统一节奏
-- 字体优先 Inter / JetBrains Mono (assets/fonts 没 bundle 时 fallback 系统)
+Award UI pass: 从"专业 IDE 深黑"转向 macOS 式高级简约:
+- 中性炭黑多层材质, 减少纯黑大块和硬边框.
+- 蓝色只用于当前位置 / 关键行动, 其它状态用 mint / amber 分担语义.
+- 提高灰字可读性, 让 0 基础用户长时间阅读不累.
+- 字体优先系统 UI face, 代码区用系统等宽字体.
 """
 from __future__ import annotations
 
 import platform
 
 
-# ---------- 颜色 token (Workflow B 重写) ----------
-BG_DEEPEST  = "#0e0e0e"   # 最深底, 用于全局背景 / window
+# ---------- 颜色 token ----------
+BG_DEEPEST  = "#101113"   # window base, not pure black
 BG          = BG_DEEPEST  # 兼容旧引用
-BG_PANEL    = "#141414"   # sidebar / panel
-BG_EDITOR   = "#181818"   # 代码区 / editor
-BG_HOVER    = "#1a1a1a"   # hover 态
-BG_SELECTED = "#292929"   # 选中态
-BG_OVERLAY  = "#141414"   # popup / menu 底, 与 panel 同档
+BG_PANEL    = "#181A1D"   # sidebar / large surface
+BG_SURFACE  = "#202328"   # raised card
+BG_ELEVATED = "#272B31"   # active card / popover
+BG_EDITOR   = "#0D0E10"   # code canvas
+BG_HOVER    = "#24282E"   # hover 态
+BG_SELECTED = "#1E3144"   # selected, blue but muted
+BG_OVERLAY  = "#202328"   # popup / menu
 
-FG          = "#d6d6dd"   # 主前景
-FG_DIM      = "#6d6d6d"   # 次要文字 / 提示
-FG_FAINT    = "#4a4a4a"   # 极弱 (注释/占位)
+FG          = "#F2F2F7"   # 主前景
+FG_DIM      = "#A2A7B0"   # 次要文字 / 提示
+FG_FAINT    = "#747B86"   # 极弱但仍可读
 
-ACCENT      = "#228df2"   # 主蓝
-ACCENT_DIM  = "rgba(34,141,242,90)"  # 半透明蓝 (selection / hover overlay)
+ACCENT      = "#0A84FF"   # macOS system blue, only for primary focus
+ACCENT_DIM  = "rgba(10,132,255,62)"
+ACCENT_SOFT = "rgba(10,132,255,24)"
+ACCENT_MINT = "#8FCFBA"
+ACCENT_AMBER = "#D7C48A"
+ACCENT_LILAC = "#B7ADD7"
+ACCENT_CYAN = "#9BC7D8"
+ACCENT_CORAL = "#D8A69B"
+ACCENT_PLUM = "#BCAAD9"
 
-BORDER      = "#2a2a2a"   # 通用边
-BORDER_HOT  = "#228df2"   # focus 边 = ACCENT
+BORDER      = "rgba(255,255,255,26)"
+BORDER_SOFT = "rgba(255,255,255,14)"
+BORDER_HOT  = "rgba(10,132,255,180)"
 
-# 概念状态色 (Workflow B 降饱和)
-STATUS_PENDING  = "#6d6d6d"
-STATUS_LEARNING = "#c98c4a"
-STATUS_MASTERED = "#5fb88f"
+# 概念状态色
+STATUS_PENDING  = FG_FAINT
+STATUS_LEARNING = ACCENT_AMBER
+STATUS_MASTERED = ACCENT_MINT
 
 # ---------- 字体 ----------
 # Inter / JetBrains Mono 优先, assets/fonts/ 没 bundle 时退到系统字体
 if platform.system().lower() == "darwin":
-    FONT_UI = '"PingFang SC", "Hiragino Sans GB", "Inter", "Segoe UI", "Microsoft YaHei UI"'
-    FONT_MONO = '"Menlo", "Monaco"'
+    FONT_UI = '"SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Inter", "Segoe UI", "Microsoft YaHei UI"'
+    FONT_MONO = '"SF Mono", "Menlo", "Monaco"'
 else:
     FONT_UI = '"Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "Segoe UI"'
     FONT_MONO = '"JetBrains Mono", "Cascadia Code", "Consolas", "SF Mono"'
@@ -52,10 +62,11 @@ SPACE_MD  = 12
 SPACE_LG  = 16
 SPACE_XL  = 24
 SPACE_2XL = 32
+SPACE_3XL = 40
 
 RADIUS_SM = 3
-RADIUS_MD = 4
-RADIUS_LG = 6
+RADIUS_MD = 5
+RADIUS_LG = 8
 
 
 # ---------- 全局 QSS ----------
@@ -68,7 +79,7 @@ QWidget {{
 QMainWindow {{ background: {BG}; }}
 
 QSplitter::handle {{
-    background: {BORDER};
+    background: {BORDER_SOFT};
 }}
 QSplitter::handle:horizontal {{ width: 1px; }}
 QSplitter::handle:vertical   {{ height: 1px; }}
@@ -77,7 +88,7 @@ QScrollBar:vertical {{
     background: transparent; width: 8px; margin: 0;
 }}
 QScrollBar::handle:vertical {{
-    background: {FG_FAINT}; border-radius: 4px; min-height: 24px;
+    background: rgba(255,255,255,58); border-radius: 4px; min-height: 24px;
 }}
 QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {{ height: 0; }}
 
@@ -85,7 +96,7 @@ QScrollBar:horizontal {{
     background: transparent; height: 8px; margin: 0;
 }}
 QScrollBar::handle:horizontal {{
-    background: {FG_FAINT}; border-radius: 4px; min-width: 24px;
+    background: rgba(255,255,255,58); border-radius: 4px; min-width: 24px;
 }}
 QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal {{ height: 0; }}
 
@@ -111,7 +122,7 @@ QPlainTextEdit, QTextEdit, QLineEdit {{
     background: {BG_EDITOR};
     color: {FG};
     border: 1px solid {BORDER};
-    border-radius: 4px;
+    border-radius: {RADIUS_MD}px;
     font-family: {FONT_MONO};
     selection-background-color: {ACCENT_DIM};
 }}
@@ -120,11 +131,11 @@ QLineEdit:focus, QPlainTextEdit:focus, QTextEdit:focus {{
 }}
 
 QPushButton {{
-    background: {BG_PANEL};
+    background: {BG_SURFACE};
     color: {FG};
     border: 1px solid {BORDER};
-    border-radius: 4px;
-    padding: 6px 14px;
+    border-radius: {RADIUS_LG}px;
+    padding: 7px 14px;
     font-family: {FONT_UI};
 }}
 QPushButton:hover {{
@@ -138,11 +149,11 @@ QPushButton:pressed {{
 QLabel {{ background: transparent; }}
 
 QMenuBar {{
-    background: {BG_PANEL};
+    background: {BG};
     color: {FG};
     font-family: {FONT_UI};
     font-size: 13px;
-    border-bottom: 1px solid {BORDER};
+    border-bottom: 1px solid {BORDER_SOFT};
 }}
 QMenuBar::item {{
     background: transparent;
@@ -160,7 +171,7 @@ QMenu {{
     font-size: 13px;
     padding: 4px;
 }}
-QMenu::item {{ padding: 6px 18px; border-radius: 3px; color: {FG}; }}
+QMenu::item {{ padding: 6px 18px; border-radius: {RADIUS_MD}px; color: {FG}; }}
 QMenu::item:selected {{ background: {BG_SELECTED}; }}
 
 QDialog {{ background: {BG}; }}
@@ -174,15 +185,15 @@ QPushButton {{
     background: {ACCENT};
     color: white;
     border: 1px solid {BORDER_HOT};
-    border-radius: {RADIUS_MD}px;
-    padding: 6px 14px;
+    border-radius: {RADIUS_LG}px;
+    padding: 7px 16px;
     font-weight: 600;
 }}
 QPushButton:hover {{
-    background: #4a9cf5;
+    background: #2F9BFF;
 }}
 QPushButton:pressed {{
-    background: #1a73d4;
+    background: #006EDB;
 }}
 QPushButton:disabled {{
     background: {BG_HOVER};
@@ -197,8 +208,8 @@ QPushButton {{
     background: transparent;
     color: {FG};
     border: 1px solid {BORDER};
-    border-radius: {RADIUS_MD}px;
-    padding: 6px 14px;
+    border-radius: {RADIUS_LG}px;
+    padding: 7px 14px;
 }}
 QPushButton:hover {{
     border: 1px solid {ACCENT};
@@ -215,6 +226,6 @@ QPushButton:disabled {{
 
 
 # ---------- 反馈色 (lesson grade / 状态行) ----------
-GRADE_CORRECT = STATUS_MASTERED   # 软绿 #5fb88f
-GRADE_PARTIAL = STATUS_LEARNING   # 暖橙 #c98c4a
-GRADE_WRONG   = "#d96b6b"         # 软红 (比纯 #f48771 略稳)
+GRADE_CORRECT = STATUS_MASTERED
+GRADE_PARTIAL = STATUS_LEARNING
+GRADE_WRONG   = "#FF8A8A"

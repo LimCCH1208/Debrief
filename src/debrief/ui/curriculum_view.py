@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
-    QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QProgressBar,
+    QFrame, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QProgressBar,
     QPushButton, QSplitter, QVBoxLayout, QWidget,
 )
 
@@ -58,22 +58,30 @@ class CurriculumView(QWidget):
         outer.setContentsMargins(0, 0, 0, 0)
 
         # 顶部条: 项目名 + 进度 + 重新生成
-        topbar = QHBoxLayout()
-        topbar.setContentsMargins(16, 10, 16, 8)
+        top_wrap = QFrame()
+        top_wrap.setStyleSheet(
+            f"QFrame {{ background: {theme.BG}; "
+            f"border-bottom: 1px solid {theme.BORDER_SOFT}; }}"
+        )
+        topbar = QHBoxLayout(top_wrap)
+        topbar.setContentsMargins(18, 10, 16, 10)
+        topbar.setSpacing(12)
         self._title_label = QLabel("课程大纲")
-        self._title_label.setStyleSheet(f"color: {theme.FG}; font-size: 15px; font-weight: 600;")
+        self._title_label.setStyleSheet(f"color: {theme.FG}; font-size: 15px; font-weight: 650;")
         topbar.addWidget(self._title_label)
 
-        topbar.addSpacing(20)
         self._progress = QProgressBar()
         self._progress.setMaximum(100)
         self._progress.setValue(0)
         self._progress.setFormat("0/0")
-        self._progress.setMaximumWidth(200)
+        self._progress.setMaximumWidth(190)
         self._progress.setStyleSheet(
-            f"QProgressBar {{ background: {theme.BG_PANEL}; border: 1px solid {theme.BORDER}; "
-            f"border-radius: 4px; text-align: center; color: {theme.FG_DIM}; height: 16px; }}"
-            f"QProgressBar::chunk {{ background: {theme.ACCENT}; border-radius: 3px; }}"
+            f"QProgressBar {{ background: {theme.BG_SURFACE}; "
+            f"border: 1px solid {theme.BORDER_SOFT}; "
+            f"border-radius: {theme.RADIUS_LG}px; text-align: center; "
+            f"color: {theme.FG_DIM}; height: 17px; }}"
+            f"QProgressBar::chunk {{ background: {theme.ACCENT_MINT}; "
+            f"border-radius: {theme.RADIUS_LG}px; }}"
         )
         topbar.addWidget(self._progress)
         topbar.addStretch(1)
@@ -86,14 +94,15 @@ class CurriculumView(QWidget):
             pass
         self._regen_btn.setStyleSheet(
             f"QPushButton {{ background: transparent; color: {theme.FG_DIM}; "
-            f"border: 1px solid {theme.BORDER}; border-radius: 4px; padding: 4px 12px; font-size: 11px; }}"
+            f"border: 1px solid {theme.BORDER_SOFT}; "
+            f"border-radius: {theme.RADIUS_LG}px; padding: 5px 12px; font-size: 11px; }}"
             f"QPushButton:hover {{ color: {theme.ACCENT}; border-color: {theme.BORDER_HOT}; }}"
         )
         self._regen_btn.clicked.connect(self.regenerate_requested)
         self._regen_btn.setEnabled(False)
         topbar.addWidget(self._regen_btn)
 
-        outer.addLayout(topbar)
+        outer.addWidget(top_wrap)
 
         # 主体: 左 sidebar + 右 lesson page
         self._splitter = QSplitter(Qt.Orientation.Horizontal)
@@ -101,11 +110,13 @@ class CurriculumView(QWidget):
         self._sidebar = QListWidget()
         self._sidebar.setStyleSheet(
             f"QListWidget {{ background: {theme.BG_PANEL}; border: none; "
-            f"border-right: 1px solid {theme.BORDER}; outline: 0; }}"
-            f"QListWidget::item {{ padding: 10px 14px; border-bottom: 1px solid {theme.BORDER}; }}"
-            f"QListWidget::item:hover {{ background: rgba(255,255,255,12); }}"
-            f"QListWidget::item:selected {{ background: rgba(0,122,204,40); color: {theme.FG}; "
-            f"border-left: 3px solid {theme.ACCENT}; padding-left: 11px; }}"
+            f"border-right: 1px solid {theme.BORDER_SOFT}; outline: 0; padding: 8px; }}"
+            f"QListWidget::item {{ padding: 11px 12px; "
+            f"border-bottom: 1px solid {theme.BORDER_SOFT}; "
+            f"border-radius: {theme.RADIUS_MD}px; }}"
+            f"QListWidget::item:hover {{ background: rgba(255,255,255,16); }}"
+            f"QListWidget::item:selected {{ background: {theme.BG_SELECTED}; color: {theme.FG}; "
+            f"border-left: 3px solid {theme.ACCENT}; padding-left: 9px; }}"
         )
         self._sidebar.setMinimumWidth(0)
         self._sidebar.itemClicked.connect(self._on_sidebar_clicked)

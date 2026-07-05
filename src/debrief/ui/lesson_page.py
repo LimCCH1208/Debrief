@@ -18,6 +18,7 @@ from loguru import logger
 
 from ..engine.curriculum_planner import LessonDetail, LessonSpec
 from . import theme
+from .debt_map import DebtMapWidget, score_from_lesson
 from .icon_loader import load_icon
 from .inline_review_widget import InlineReviewWidget, _mini_md_to_html
 from .thinking_indicator import ThinkingIndicator
@@ -58,23 +59,44 @@ class _ParagraphWidget(QFrame):
         self._md = paragraph_md
         self._review_widget: InlineReviewWidget | None = None
         self.setStyleSheet(
-            f"_ParagraphWidget {{ background: {theme.BG_PANEL}; "
-            f"border: 1px solid {theme.BORDER}; border-radius: 6px; }}"
+            f"_ParagraphWidget {{ background: {theme.BG_SURFACE}; "
+            f"border: 1px solid {theme.BORDER_SOFT}; "
+            f"border-radius: {theme.RADIUS_LG}px; }}"
+            f"_ParagraphWidget:hover {{ border: 1px solid {theme.BORDER}; }}"
         )
         self._v = QVBoxLayout(self)
-        self._v.setContentsMargins(14, 10, 14, 8)
-        self._v.setSpacing(4)
+        self._v.setContentsMargins(18, 14, 18, 12)
+        self._v.setSpacing(8)
 
-        label = QLabel(_mini_md_to_html(paragraph_md))
+        lines = paragraph_md.strip().splitlines()
+        heading = ""
+        body_md = paragraph_md
+        if lines and lines[0].startswith("## "):
+            heading = lines[0].lstrip("#").strip()
+            body_md = "\n".join(lines[1:]).strip()
+
+        if heading:
+            title = QLabel(heading)
+            title.setStyleSheet(
+                f"color: {theme.FG}; font-size: 14px; font-weight: 650; "
+                f"background: transparent; border-left: 3px solid {theme.ACCENT_MINT}; "
+                f"padding-left: 10px;"
+            )
+            self._v.addWidget(title)
+
+        label = QLabel(_mini_md_to_html(body_md or paragraph_md))
         label.setWordWrap(True)
         label.setTextFormat(Qt.TextFormat.RichText)
-        label.setStyleSheet(f"color: {theme.FG}; font-size: 13px;")
+        label.setStyleSheet(
+            f"color: {theme.FG}; font-size: 13px; line-height: 155%; "
+            f"background: transparent;"
+        )
         self._v.addWidget(label)
 
         btn_row = QHBoxLayout()
         btn_row.setContentsMargins(0, 0, 0, 0)
         btn_row.addStretch(1)
-        self._review_btn = QPushButton("这段不懂? 问 AI")
+        self._review_btn = QPushButton("问这一段")
         # Workflow B+: 加 message-circle SVG + border (1px solid), hover 变 accent
         # 替代之前裸文字 + 完全靠 hover 颜色变化 — 给静态状态加视觉锚点
         try:
@@ -84,8 +106,9 @@ class _ParagraphWidget(QFrame):
         self._review_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._review_btn.setStyleSheet(
             f"QPushButton {{ background: transparent; color: {theme.FG_DIM}; "
-            f"border: 1px solid {theme.BORDER}; border-radius: 3px; "
-            f"padding: 3px 10px; font-size: 11px; }}"
+            f"border: 1px solid {theme.BORDER_SOFT}; "
+            f"border-radius: {theme.RADIUS_LG}px; "
+            f"padding: 4px 10px; font-size: 11px; }}"
             f"QPushButton:hover {{ color: {theme.ACCENT}; "
             f"border: 1px solid {theme.ACCENT}; }}"
         )
@@ -133,20 +156,22 @@ class _CodeRefBar(QFrame):
         self._line = lines[0] if lines else 1
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setStyleSheet(
-            f"_CodeRefBar {{ background: rgba(0,122,204,18); "
-            f"border-left: 3px solid {theme.ACCENT}; padding: 4px 8px; }}"
-            f"_CodeRefBar:hover {{ background: rgba(0,122,204,36); }}"
+            f"_CodeRefBar {{ background: {theme.BG_SURFACE}; "
+            f"border: 1px solid {theme.BORDER_SOFT}; "
+            f"border-left: 3px solid {theme.ACCENT}; "
+            f"border-radius: {theme.RADIUS_LG}px; }}"
+            f"_CodeRefBar:hover {{ background: {theme.BG_ELEVATED}; }}"
         )
         h = QHBoxLayout(self)
-        h.setContentsMargins(8, 4, 8, 4)
+        h.setContentsMargins(12, 8, 12, 8)
         line_label = QLabel(f"<b>{file}</b>:{','.join(map(str, lines))}")
-        line_label.setStyleSheet(f"color: {theme.FG}; font-size: 12px;")
+        line_label.setStyleSheet(f"color: {theme.FG}; font-size: 12px; background: transparent;")
         line_label.setTextFormat(Qt.TextFormat.RichText)
         h.addWidget(line_label)
         h.addStretch(1)
         if why:
             why_label = QLabel(why)
-            why_label.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 11px;")
+            why_label.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 11px; background: transparent;")
             why_label.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
             h.addWidget(why_label, 2)
 
@@ -179,11 +204,13 @@ class PredictOutputWidget(QFrame):
         self._mcq_group: QButtonGroup | None = None
         self._answer_input: QLineEdit | None = None
         self.setStyleSheet(
-            f"PredictOutputWidget {{ background: {theme.BG_PANEL}; "
-            f"border: 1px solid {theme.BORDER}; border-radius: 6px; padding: 12px; }}"
+            f"PredictOutputWidget {{ background: {theme.BG_SURFACE}; "
+            f"border: 1px solid {theme.BORDER_SOFT}; "
+            f"border-radius: {theme.RADIUS_LG}px; padding: 12px; }}"
         )
         v = QVBoxLayout(self)
-        v.setSpacing(10)
+        v.setContentsMargins(18, 16, 18, 16)
+        v.setSpacing(11)
 
         # 根据题型显示不同标题
         if title_text is None:
@@ -197,15 +224,15 @@ class PredictOutputWidget(QFrame):
         self._ex_type = ex_type
         # Workflow B+: 例题标题加左 2px accent 竖线 (section title 样式), font-weight 600 保留
         title.setStyleSheet(
-            f"color: {theme.FG}; font-size: 13px; font-weight: 600; "
+            f"color: {theme.FG}; font-size: 14px; font-weight: 650; "
             f"background: transparent; "
-            f"border-left: 2px solid {theme.ACCENT}; padding-left: 10px;"
+            f"border-left: 3px solid {theme.ACCENT_AMBER}; padding-left: 10px;"
         )
         v.addWidget(title)
 
         if intro:
             intro_label = QLabel(intro)
-            intro_label.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 12px;")
+            intro_label.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 12px; background: transparent;")
             intro_label.setWordWrap(True)
             v.addWidget(intro_label)
 
@@ -220,9 +247,10 @@ class PredictOutputWidget(QFrame):
             f.setPointSize(10)
             self._code_view.setFont(f)
             self._code_view.setStyleSheet(
-                f"QTextBrowser {{ background: rgb(20, 20, 20); color: {theme.FG}; "
-                f"border: 1px solid {theme.BORDER}; border-radius: 4px; padding: 8px; "
-                f"selection-background-color: #163761; }}"
+                f"QTextBrowser {{ background: {theme.BG_EDITOR}; color: {theme.FG}; "
+                f"border: 1px solid {theme.BORDER_SOFT}; "
+                f"border-radius: {theme.RADIUS_LG}px; padding: 10px; "
+                f"selection-background-color: {theme.ACCENT_DIM}; }}"
             )
             v.addWidget(self._code_view)
 
@@ -236,11 +264,12 @@ class PredictOutputWidget(QFrame):
             for i, opt in enumerate(options):
                 rb = QRadioButton(opt)
                 rb.setStyleSheet(
-                    f"QRadioButton {{ background: rgb(28, 28, 28); color: {theme.FG}; "
-                    f"border: 1px solid {theme.BORDER}; border-radius: 4px; "
+                    f"QRadioButton {{ background: {theme.BG_PANEL}; color: {theme.FG}; "
+                    f"border: 1px solid {theme.BORDER_SOFT}; "
+                    f"border-radius: {theme.RADIUS_LG}px; "
                     f"padding: 7px 10px; font-size: 12px; }}"
                     f"QRadioButton:hover {{ border: 1px solid {theme.BORDER_HOT}; }}"
-                    f"QRadioButton:checked {{ background: rgba(0,122,204,40); }}"
+                    f"QRadioButton:checked {{ background: {theme.ACCENT_SOFT}; }}"
                 )
                 self._mcq_group.addButton(rb, i)
                 self._mcq_buttons.append(rb)
@@ -252,8 +281,9 @@ class PredictOutputWidget(QFrame):
                 self.PLACEHOLDERS.get(ex_type, "在这里写答案")
             )
             self._answer_input.setStyleSheet(
-                f"QLineEdit {{ background: {theme.BG}; color: {theme.FG}; "
-                f"border: 1px solid {theme.BORDER}; border-radius: 4px; padding: 6px 10px; }}"
+                f"QLineEdit {{ background: {theme.BG_EDITOR}; color: {theme.FG}; "
+                f"border: 1px solid {theme.BORDER_SOFT}; "
+                f"border-radius: {theme.RADIUS_LG}px; padding: 8px 11px; }}"
                 f"QLineEdit:focus {{ border: 1px solid {theme.BORDER_HOT}; }}"
             )
             self._answer_input.returnPressed.connect(self._on_submit)
@@ -366,20 +396,19 @@ class _StepperBar(QFrame):
     """Step 2h.B: lesson 顶部的 3 步进度条 (看讲解 → 做例题 → 完成)."""
 
     STEPS = [
-        ("1.", "看讲解"),
-        ("2.", "做例题"),
-        ("3.", "完成"),
+        ("1.", "理解"),
+        ("2.", "练习"),
+        ("3.", "归档"),
     ]
 
     def __init__(self, parent=None):
         super().__init__(parent)
         self._current = 0  # 0/1/2
         self.setStyleSheet(
-            f"_StepperBar {{ background: transparent; border: none; "
-            f"border-bottom: 1px solid {theme.BORDER}; }}"
+            f"_StepperBar {{ background: transparent; border: none; }}"
         )
         h = QHBoxLayout(self)
-        h.setContentsMargins(0, 6, 0, 6)
+        h.setContentsMargins(0, 4, 0, 4)
         h.setSpacing(8)
         self._labels: list[QLabel] = []
         for i, (prefix, text) in enumerate(self.STEPS):
@@ -395,17 +424,18 @@ class _StepperBar(QFrame):
         self._apply_active(0)
 
     def _style_for(self, active: bool) -> str:
-        # Workflow F: 激活步纯 border-bottom 2px accent (去胶囊圆角), 非激活步透明占位
         if active:
             return (
-                f"color: {theme.ACCENT}; background: transparent; "
-                f"border-bottom: 2px solid {theme.ACCENT}; "
-                f"padding: 3px 10px; font-size: 12px; font-weight: 600;"
+                f"color: #D7EBFF; background: rgba(10,132,255,42); "
+                f"border: 1px solid rgba(10,132,255,116); "
+                f"border-radius: {theme.RADIUS_LG}px; "
+                f"padding: 4px 10px; font-size: 12px; font-weight: 650;"
             )
         return (
-            f"color: {theme.FG_FAINT}; background: transparent; "
-            f"border-bottom: 2px solid transparent; "
-            f"padding: 3px 10px; font-size: 12px;"
+            f"color: {theme.FG_DIM}; background: rgba(255,255,255,18); "
+            f"border: 1px solid {theme.BORDER_SOFT}; "
+            f"border-radius: {theme.RADIUS_LG}px; "
+            f"padding: 4px 10px; font-size: 12px;"
         )
 
     def _apply_active(self, idx: int) -> None:
@@ -415,6 +445,110 @@ class _StepperBar(QFrame):
 
     def set_step(self, idx: int) -> None:
         self._apply_active(idx)
+
+
+class _LessonPill(QLabel):
+    def __init__(self, text: str, *, tone: str = "neutral", parent=None):
+        super().__init__(text, parent)
+        color = {
+            "accent": theme.ACCENT,
+            "mint": theme.ACCENT_MINT,
+            "amber": theme.ACCENT_AMBER,
+        }.get(tone, theme.FG_DIM)
+        bg = {
+            "accent": theme.ACCENT_SOFT,
+            "mint": "rgba(143,207,186,22)",
+            "amber": "rgba(215,196,138,22)",
+        }.get(tone, "rgba(255,255,255,18)")
+        self.setStyleSheet(
+            f"QLabel {{ color: {color}; background: {bg}; "
+            f"border: 1px solid {theme.BORDER_SOFT}; "
+            f"border-radius: {theme.RADIUS_LG}px; padding: 4px 9px; "
+            f"font-size: 11px; }}"
+        )
+
+
+class _CockpitTile(QFrame):
+    def __init__(self, title: str, body: str, *, tone: str = "accent", parent=None):
+        super().__init__(parent)
+        self.setObjectName("CockpitTile")
+        color = {
+            "mint": theme.ACCENT_MINT,
+            "amber": theme.ACCENT_AMBER,
+            "lilac": theme.ACCENT_LILAC,
+        }.get(tone, theme.ACCENT)
+        self.setStyleSheet(
+            "QFrame#CockpitTile { background: transparent; border: none; }"
+        )
+        v = QVBoxLayout(self)
+        v.setContentsMargins(0, 3, 0, 3)
+        v.setSpacing(5)
+        title_label = QLabel(title)
+        title_label.setStyleSheet(
+            f"color: {color}; font-size: 11px; font-weight: 650; "
+            f"background: transparent; border-left: 3px solid {color}; "
+            f"padding-left: 9px;"
+        )
+        v.addWidget(title_label)
+        body_label = QLabel(body)
+        body_label.setWordWrap(True)
+        body_label.setStyleSheet(
+            f"color: {theme.FG}; font-size: 12px; line-height: 145%; "
+            f"background: transparent;"
+        )
+        v.addWidget(body_label)
+
+
+class _LessonCockpit(QFrame):
+    def __init__(self, spec: LessonSpec, detail: LessonDetail, exercise_count: int, parent=None):
+        super().__init__(parent)
+        self.setObjectName("LessonCockpit")
+        self.setStyleSheet(
+            f"QFrame#LessonCockpit {{ background: {theme.BG_SURFACE}; "
+            f"border: 1px solid {theme.BORDER_SOFT}; "
+            f"border-radius: {theme.RADIUS_LG}px; }}"
+        )
+        root = QVBoxLayout(self)
+        root.setContentsMargins(20, 18, 20, 18)
+        root.setSpacing(12)
+
+        part_names = {1: "Part 1 · Python 入门", 2: "Part 2 · 项目代码",
+                      3: "Part 3 · 进阶概念", 4: "Part 4 · 综合复盘"}
+        top = QHBoxLayout()
+        top.setContentsMargins(0, 0, 0, 0)
+        top.setSpacing(8)
+        top.addWidget(_LessonPill(part_names.get(spec.part, f"Part {spec.part}"), tone="accent"))
+        top.addWidget(_LessonPill(f"{spec.estimated_minutes} 分钟", tone="neutral"))
+        top.addWidget(_LessonPill(f"{exercise_count or 1} 个完成动作", tone="amber"))
+        top.addStretch(1)
+        root.addLayout(top)
+
+        title = QLabel(spec.title)
+        title.setWordWrap(True)
+        title.setStyleSheet(
+            f"color: {theme.FG}; font-size: 20px; font-weight: 700; "
+            f"background: transparent;"
+        )
+        root.addWidget(title)
+
+        refs = detail.user_code_refs or spec.user_code_refs
+        ref_text = refs[0].file if refs else "当前项目"
+        concepts = ", ".join(spec.concept_refs[:5]) if spec.concept_refs else "本节关联代码和上下文"
+        scores = score_from_lesson(spec, detail, exercise_count)
+
+        console = QHBoxLayout()
+        console.setContentsMargins(0, 0, 0, 0)
+        console.setSpacing(14)
+        console.addWidget(DebtMapWidget(scores, compact=False), 3)
+
+        tiles = QVBoxLayout()
+        tiles.setContentsMargins(0, 0, 0, 0)
+        tiles.setSpacing(8)
+        tiles.addWidget(_CockpitTile("本节修复", concepts, tone="mint"))
+        tiles.addWidget(_CockpitTile("入口线索", ref_text, tone="accent"))
+        tiles.addWidget(_CockpitTile("完成条件", "理解讲解, 定位用法, 完成练习后归档。", tone="amber"))
+        console.addLayout(tiles, 2)
+        root.addLayout(console)
 
 
 class LessonPage(QWidget):
@@ -444,14 +578,21 @@ class LessonPage(QWidget):
         # 滚动容器
         self._scroll = QScrollArea()
         self._scroll.setWidgetResizable(True)
-        self._scroll.setStyleSheet("QScrollArea { border: none; }")
+        self._scroll.setAlignment(Qt.AlignmentFlag.AlignHCenter)
+        self._scroll.setStyleSheet(
+            f"QScrollArea {{ border: none; background: {theme.BG}; }}"
+            f"QScrollArea > QWidget > QWidget {{ background: {theme.BG}; }}"
+        )
         outer.addWidget(self._scroll, 1)
 
         # 滚动内的实际内容容器
         self._content = QWidget()
+        self._content.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        self._content.setStyleSheet(f"background: {theme.BG};")
+        self._content.setMaximumWidth(920)
         self._scroll.setWidget(self._content)
         self._v = QVBoxLayout(self._content)
-        self._v.setContentsMargins(24, 20, 24, 20)
+        self._v.setContentsMargins(26, 22, 26, 24)
         self._v.setSpacing(14)
 
         # 默认显示 loading
@@ -460,14 +601,25 @@ class LessonPage(QWidget):
     def _clear(self) -> None:
         while self._v.count():
             item = self._v.takeAt(0)
-            w = item.widget()
-            if w is not None:
-                w.deleteLater()
+            self._dispose_layout_item(item)
         self._exercise_widget = None
         self._exercise_widgets = []
         self._exercise_index = 0  # 当前判分回来时是第几道题
         self._stepper = None
         self._shake_anims = []
+
+    def _dispose_layout_item(self, item) -> None:
+        widget = item.widget()
+        if widget is not None:
+            widget.setParent(None)
+            widget.deleteLater()
+            return
+        layout = item.layout()
+        if layout is None:
+            return
+        while layout.count():
+            self._dispose_layout_item(layout.takeAt(0))
+        layout.setParent(None)
 
     def show_loading(self, text: str | None = None, preset: str = "lesson_detail",
                      start_ts: float | None = None) -> None:
@@ -505,39 +657,24 @@ class LessonPage(QWidget):
         self._current_spec = spec
         self._current_detail = detail
 
-        # Part 角标 (Step 2g)
-        part_names = {1: "Part 1 · Python 入门", 2: "Part 2 · 你项目里的 Python",
-                      3: "Part 3 · 进阶概念", 4: "Part 4 · 综合复盘"}
-        part_label = QLabel(part_names.get(spec.part, f"Part {spec.part}"))
-        part_label.setStyleSheet(
-            f"color: {theme.ACCENT}; font-size: 11px; font-weight: 600; "
-            f"letter-spacing: 1px; padding-bottom: 2px;"
+        ex_list = list(detail.exercises) if detail.exercises else (
+            [detail.exercise] if detail.exercise else []
         )
-        self._v.addWidget(part_label)
+
+        self._v.addWidget(_LessonCockpit(spec, detail, len(ex_list)))
 
         # Step 2h.B: 3 步 stepper, 默认第 1 步「看讲解」高亮
         self._stepper = _StepperBar()
         self._v.addWidget(self._stepper)
 
-        # 标题
-        title = QLabel(spec.title)
-        title.setWordWrap(True)
-        title.setStyleSheet(f"color: {theme.FG}; font-size: 15px; font-weight: 600; padding-bottom: 4px;")
-        self._v.addWidget(title)
-
-        # 元信息: 预计时长 + 概念
-        meta_bits = [f"约 {spec.estimated_minutes} 分钟"]
-        if spec.concept_refs:
-            meta_bits.append("概念: " + ", ".join(spec.concept_refs[:5]))
-        meta = QLabel("  ·  ".join(meta_bits))
-        meta.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 11px;")
-        self._v.addWidget(meta)
-
         # 代码引用 (lesson 关联的项目实际代码位置)
         refs = detail.user_code_refs or spec.user_code_refs
         if refs:
-            refs_title = QLabel("你的项目里在这些地方用到:")
-            refs_title.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 12px; padding-top: 6px;")
+            refs_title = QLabel("项目里的证据")
+            refs_title.setStyleSheet(
+                f"color: {theme.FG}; font-size: 13px; font-weight: 650; "
+                f"background: transparent; padding-top: 2px;"
+            )
             self._v.addWidget(refs_title)
             for r in refs[:5]:
                 bar = _CodeRefBar(r.file, r.lines, getattr(r, "why_relevant", ""))
@@ -554,9 +691,6 @@ class LessonPage(QWidget):
 
         # 例题
         # Step 2g: 支持多道例题 (exercises 数组), 兼容老的单题 (exercise)
-        ex_list = list(detail.exercises) if detail.exercises else (
-            [detail.exercise] if detail.exercise else []
-        )
         for i, ex in enumerate(ex_list):
             title_text = f"例题 {i+1}/{len(ex_list)}: " + {
                 "predict_output": "猜输出",
@@ -595,7 +729,7 @@ class LessonPage(QWidget):
         btn_row.addWidget(ask_btn)
         btn_row.addStretch(1)
 
-        next_btn = QPushButton("这一课我懂了, 下一课 →")
+        next_btn = QPushButton("这一课我懂了, 下一课")
         next_btn.setStyleSheet(theme.PRIMARY_BTN_QSS)
         next_btn.clicked.connect(lambda: self.lesson_completed.emit(spec.id))
         btn_row.addWidget(next_btn)

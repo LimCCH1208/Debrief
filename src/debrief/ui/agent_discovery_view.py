@@ -11,13 +11,264 @@ from pathlib import Path
 from PySide6.QtCore import QSize, Qt, Signal
 from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import (
-    QFrame, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QPushButton,
-    QScrollArea, QVBoxLayout, QWidget,
+    QFrame, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QVBoxLayout,
+    QWidget,
 )
 
 from ..engine.agent_discovery import AgentInfo, AgentProject
 from ..engine import project_namer
 from . import theme
+from .debt_map import DebtMapWidget, repair_order, score_from_project_index
+from .icon_loader import load_pixmap
+
+
+_AGENT_ACCENTS = {
+    "claude_code": theme.ACCENT_AMBER,
+    "codex": theme.ACCENT_MINT,
+    "cursor": theme.ACCENT_LILAC,
+    "vscode": theme.ACCENT_CYAN,
+    "hermes": theme.ACCENT_CORAL,
+}
+
+_AGENT_ICONS = {
+    "claude_code": "message-circle",
+    "codex": "git-compare",
+    "cursor": "play-circle",
+    "vscode": "book",
+    "hermes": "clock-3",
+}
+
+_AGENT_BLURBS = {
+    "claude_code": "对话历史里的项目线索",
+    "codex": "本机 Codex 工作区记忆",
+    "cursor": "编辑器里的开发轨迹",
+    "vscode": "最近打开的工作区",
+    "hermes": "会话记录待绑定项目",
+}
+
+
+def _agent_accent(agent_id: str) -> str:
+    return _AGENT_ACCENTS.get(agent_id, theme.ACCENT)
+
+
+def _agent_blurb(agent: AgentInfo) -> str:
+    return _AGENT_BLURBS.get(agent.id, "可复盘的 AI 开发来源")
+
+
+def _short_date(value: str) -> str:
+    return value[:10] if value else "未记录"
+
+
+def _latest_active(projects: list[AgentProject]) -> str:
+    if not projects:
+        return "暂无项目"
+    latest = max((p.last_active for p in projects if p.last_active), default="")
+    return f"最近 {_short_date(latest)}" if latest else "最近未记录"
+
+
+class _Chip(QLabel):
+    def __init__(self, text: str, *, tone: str = "neutral", parent=None):
+        super().__init__(text, parent)
+        color = {
+            "accent": theme.ACCENT,
+            "mint": theme.ACCENT_MINT,
+            "amber": theme.ACCENT_AMBER,
+        }.get(tone, theme.FG_DIM)
+        bg = {
+            "accent": theme.ACCENT_SOFT,
+            "mint": "rgba(143,207,186,22)",
+            "amber": "rgba(215,196,138,22)",
+        }.get(tone, "rgba(255,255,255,20)")
+        self.setStyleSheet(
+            f"QLabel {{ color: {color}; background: {bg}; "
+            f"border: 1px solid {theme.BORDER_SOFT}; border-radius: 7px; "
+            f"padding: 3px 8px; font-size: 11px; }}"
+        )
+
+
+class ProjectCard(QFrame):
+    """A review-ready project row rendered inside the list widget."""
+    clicked = Signal()
+
+    def __init__(self, project: AgentProject, index: dict, *, compact_row: bool = False, parent=None):
+        super().__init__(parent)
+        self.setObjectName("ProjectCard")
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        self.setStyleSheet(
+            f"QFrame#ProjectCard {{ background: {theme.BG_SURFACE}; "
+            f"border: 1px solid {theme.BORDER_SOFT}; border-radius: {theme.RADIUS_LG}px; }}"
+            f"QFrame#ProjectCard:hover {{ background: {theme.BG_ELEVATED}; "
+            f"border: 1px solid {theme.BORDER}; }}"
+        )
+        root = QVBoxLayout(self)
+        root.setContentsMargins(14, 11, 14, 10)
+        root.setSpacing(6)
+
+        title = str(index.get("title") or project.name)
+        tagline = str(index.get("tagline") or "")
+        detail = str(index.get("detail") or "")
+        cues = [str(x) for x in (index.get("cues") or []) if x][:4]
+        tech = [str(x) for x in (index.get("tech") or []) if x][:5]
+        debt_signal_count = max(1, min(9, len(cues) + len(tech)))
+        debt_scores = score_from_project_index(index)
+        if detail:
+            self.setToolTip(detail)
+
+        head = QHBoxLayout()
+        head.setContentsMargins(0, 0, 0, 0)
+        head.setSpacing(10)
+        name = QLabel(title)
+        name.setStyleSheet(f"color: {theme.FG}; font-size: 15px; font-weight: 650;")
+        head.addWidget(name, 1)
+        date = _Chip(_short_date(project.last_active), tone="neutral")
+        head.addWidget(date)
+        action = QLabel("开始复盘")
+        action.setStyleSheet(
+            f"color: white; font-size: 12px; font-weight: 650; "
+            f"background: {theme.ACCENT}; border-radius: {theme.RADIUS_LG}px; "
+            f"padding: 4px 10px;"
+        )
+        head.addWidget(action)
+        root.addLayout(head)
+
+        if tagline:
+            summary = QLabel(tagline)
+            summary.setWordWrap(True)
+            summary.setStyleSheet(f"color: {theme.FG}; font-size: 13px;")
+            root.addWidget(summary)
+
+        if compact_row:
+            return
+
+        loop = QHBoxLayout()
+        loop.setContentsMargins(0, 0, 0, 0)
+        loop.setSpacing(6)
+        loop.addWidget(_Chip(f"知识负债线索 {debt_signal_count}", tone="amber"))
+        loop.addWidget(_Chip("理解路径", tone="accent"))
+        loop.addWidget(_Chip("练习入口", tone="mint"))
+        loop.addStretch(1)
+        root.addLayout(loop)
+
+        root.addWidget(DebtMapWidget(debt_scores, compact=True))
+
+        order = "  →  ".join(repair_order(debt_scores, limit=3))
+        if order:
+            recommendation = QLabel(order)
+            recommendation.setStyleSheet(
+                f"color: {theme.FG_DIM}; font-size: 11px; "
+                f"background: transparent;"
+            )
+            root.addWidget(recommendation)
+
+    def mousePressEvent(self, ev):
+        if ev.button() == Qt.MouseButton.LeftButton:
+            self.clicked.emit()
+        super().mousePressEvent(ev)
+
+
+class DiagnosisPanel(QFrame):
+    """The selected agent's recommended next review."""
+    clicked = Signal(str)
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._project_path = ""
+        self.setObjectName("DiagnosisPanel")
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setStyleSheet(
+            f"QFrame#DiagnosisPanel {{ background: {theme.BG_SURFACE}; "
+            f"border: 1px solid {theme.BORDER_SOFT}; "
+            f"border-radius: {theme.RADIUS_LG}px; }}"
+            f"QFrame#DiagnosisPanel:hover {{ background: {theme.BG_ELEVATED}; "
+            f"border: 1px solid {theme.BORDER}; }}"
+        )
+        self.setMinimumHeight(222)
+        self._root = QHBoxLayout(self)
+        self._root.setContentsMargins(20, 18, 20, 18)
+        self._root.setSpacing(20)
+
+    def set_project(self, project: AgentProject | None, index: dict | None) -> None:
+        while self._root.count():
+            item = self._root.takeAt(0)
+            widget = item.widget()
+            if widget is not None:
+                widget.deleteLater()
+        self._project_path = project.path if project else ""
+        if not project or not index:
+            self.hide()
+            return
+        self.show()
+        scores = score_from_project_index(index)
+        order = repair_order(scores, limit=3)
+
+        copy = QVBoxLayout()
+        copy.setContentsMargins(0, 0, 0, 0)
+        copy.setSpacing(8)
+        eyebrow = QLabel("下一次复盘诊断")
+        eyebrow.setStyleSheet(
+            f"color: {theme.ACCENT_AMBER}; font-size: 11px; font-weight: 700; "
+            f"background: transparent;"
+        )
+        copy.addWidget(eyebrow)
+        title = QLabel(str(index.get("title") or project.name))
+        title.setWordWrap(True)
+        title.setStyleSheet(
+            f"color: {theme.FG}; font-size: 20px; font-weight: 750; "
+            f"background: transparent;"
+        )
+        copy.addWidget(title)
+        summary = QLabel(str(index.get("tagline") or "从这个项目开始修复知识负债。"))
+        summary.setWordWrap(True)
+        summary.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 12px; background: transparent;")
+        copy.addWidget(summary)
+        route = QLabel("建议路线: " + ("  →  ".join(order) if order else "先修路径"))
+        route.setWordWrap(True)
+        route.setStyleSheet(
+            f"color: {theme.FG}; font-size: 12px; font-weight: 600; "
+            f"background: transparent;"
+        )
+        copy.addWidget(route)
+        copy.addStretch(1)
+        self._root.addLayout(copy, 3)
+
+        self._root.addWidget(DebtMapWidget(scores, compact=False, hero=True), 5)
+
+        action_box = QVBoxLayout()
+        action_box.setContentsMargins(0, 0, 0, 0)
+        action_box.setSpacing(10)
+        action_box.addStretch(1)
+        status = QLabel("诊断准备就绪")
+        status.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        status.setStyleSheet(
+            f"color: {theme.ACCENT_MINT}; font-size: 11px; font-weight: 700; "
+            f"background: transparent;"
+        )
+        action_box.addWidget(status)
+        impact = QLabel("预计修复 3 类知识缺口")
+        impact.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        impact.setWordWrap(True)
+        impact.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 11px; background: transparent;")
+        action_box.addWidget(impact)
+        action = QLabel("进入诊断")
+        action.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        action.setStyleSheet(
+            f"color: white; background: {theme.ACCENT}; "
+            f"border-radius: 12px; padding: 10px 18px; "
+            f"font-size: 13px; font-weight: 750;"
+        )
+        action_box.addWidget(action)
+        hint = QLabel(_short_date(project.last_active))
+        hint.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        hint.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 11px; background: transparent;")
+        action_box.addWidget(hint)
+        action_box.addStretch(1)
+        self._root.addLayout(action_box, 1)
+
+    def mousePressEvent(self, ev):
+        if ev.button() == Qt.MouseButton.LeftButton and self._project_path:
+            self.clicked.emit(self._project_path)
+        super().mousePressEvent(ev)
 
 
 class AgentCard(QFrame):
@@ -27,49 +278,64 @@ class AgentCard(QFrame):
     def __init__(self, agent: AgentInfo, parent=None):
         super().__init__(parent)
         self._agent_id = agent.id
+        self._agent = agent
         self._active = False
-        self.setFixedSize(140, 170)
+        self.setFixedSize(206, 132)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         self._build(agent)
         self._refresh_style()
 
     def _build(self, agent: AgentInfo) -> None:
         v = QVBoxLayout(self)
-        v.setContentsMargins(10, 14, 10, 10)
+        v.setContentsMargins(13, 12, 13, 11)
         v.setSpacing(6)
-        v.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
+        top = QHBoxLayout()
+        top.setContentsMargins(0, 0, 0, 0)
+        top.setSpacing(10)
         icon = QLabel()
         icon.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        icon.setFixedSize(80, 80)
+        icon.setFixedSize(34, 34)
+        accent = _agent_accent(agent.id)
         if agent.icon_path and Path(agent.icon_path).exists():
             pix = QPixmap(str(agent.icon_path)).scaled(
-                80, 80, Qt.AspectRatioMode.KeepAspectRatio,
+                34, 34, Qt.AspectRatioMode.KeepAspectRatio,
                 Qt.TransformationMode.SmoothTransformation,
             )
             icon.setPixmap(pix)
         else:
-            # Workflow B+: fallback 用 agent 名首字母, 套 accent chip 边框
-            # (替代 80px '?' 一字, 视觉上太大太空)
-            initial = (agent.name or "?").strip()[:1].upper() or "?"
-            icon.setText(initial)
+            pix = load_pixmap(_AGENT_ICONS.get(agent.id, "robot"), 22, accent)
+            icon.setPixmap(pix)
             icon.setStyleSheet(
-                f"color: {theme.ACCENT}; font-size: 28px; font-weight: 600; "
-                f"background: rgba(34,141,242,20); "
-                f"border: 1px solid {theme.ACCENT}; "
-                f"border-radius: 40px;"
+                f"background: rgba(255,255,255,18); "
+                f"border: 1px solid {theme.BORDER_SOFT}; border-radius: 17px;"
             )
-        v.addWidget(icon, 0, Qt.AlignmentFlag.AlignHCenter)
+        top.addWidget(icon)
 
+        name_box = QVBoxLayout()
+        name_box.setContentsMargins(0, 0, 0, 0)
+        name_box.setSpacing(2)
         name = QLabel(agent.name)
-        name.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        name.setStyleSheet(f"color: {theme.FG}; font-size: 13px; font-weight: 600;")
-        v.addWidget(name)
+        name.setStyleSheet(f"color: {theme.FG}; font-size: 14px; font-weight: 650;")
+        name_box.addWidget(name)
+        blurb = QLabel(_agent_blurb(agent))
+        blurb.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 11px;")
+        name_box.addWidget(blurb)
+        top.addLayout(name_box, 1)
+        v.addLayout(top)
 
-        count = QLabel(f"{agent.project_count} 个项目")
-        count.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        count.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 11px;")
-        v.addWidget(count)
+        metric = QLabel(f"{agent.project_count} 个项目")
+        metric.setStyleSheet(
+            f"color: {theme.FG}; font-size: 20px; font-weight: 700; "
+            "background: transparent;"
+        )
+        v.addWidget(metric)
+
+        latest = QLabel(_latest_active(agent.projects))
+        latest.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 12px;")
+        v.addWidget(latest)
+        v.addStretch(1)
 
     def set_active(self, active: bool) -> None:
         if self._active != active:
@@ -79,15 +345,17 @@ class AgentCard(QFrame):
     def _refresh_style(self) -> None:
         if self._active:
             self.setStyleSheet(
-                f"AgentCard {{ background: rgba(110,168,254,30); "
-                f"border: 1px solid {theme.BORDER_HOT}; border-radius: 6px; }}"
-                f"AgentCard:hover {{ background: rgba(110,168,254,45); }}"
+                f"AgentCard {{ background: {theme.BG_ELEVATED}; "
+                f"border: 1px solid {theme.BORDER_HOT}; border-radius: {theme.RADIUS_LG}px; }}"
+                f"AgentCard:hover {{ background: {theme.BG_ELEVATED}; }}"
             )
         else:
             self.setStyleSheet(
-                f"AgentCard {{ background: {theme.BG_PANEL}; "
-                f"border: 1px solid {theme.BORDER}; border-radius: 6px; }}"
-                f"AgentCard:hover {{ background: rgba(245,246,248,16); }}"
+                f"AgentCard {{ background: {theme.BG_SURFACE}; "
+                f"border: 1px solid {theme.BORDER_SOFT}; "
+                f"border-radius: {theme.RADIUS_LG}px; }}"
+                f"AgentCard:hover {{ background: {theme.BG_ELEVATED}; "
+                f"border: 1px solid {theme.BORDER}; }}"
             )
 
     def mousePressEvent(self, ev):
@@ -112,27 +380,31 @@ class AgentDiscoveryView(QWidget):
 
     def _build(self) -> None:
         root = QVBoxLayout(self)
-        root.setContentsMargins(40, 30, 40, 30)
-        root.setSpacing(20)
+        root.setContentsMargins(46, 28, 46, 26)
+        root.setSpacing(14)
 
-        title = QLabel("选你的 agent")
+        title = QLabel("复盘你的 AI 项目")
         title.setAlignment(Qt.AlignmentFlag.AlignCenter)
         title.setStyleSheet(
-            f"color: {theme.FG}; font-size: 16px; font-weight: 600; "
+            f"color: {theme.FG}; font-size: 22px; font-weight: 700; "
             f"font-family: {theme.FONT_UI};"
         )
         root.addWidget(title)
 
-        subtitle = QLabel("你的 agent 带你写过哪些项目, 回来复盘一遍")
+        subtitle = QLabel("从 agent 记忆里找回项目、知识负债和下一节课")
         subtitle.setAlignment(Qt.AlignmentFlag.AlignCenter)
         subtitle.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 13px;")
         root.addWidget(subtitle)
 
         # 卡片横排
         self._cards_row = QHBoxLayout()
-        self._cards_row.setSpacing(14)
+        self._cards_row.setSpacing(12)
         self._cards_row.setAlignment(Qt.AlignmentFlag.AlignCenter)
         root.addLayout(self._cards_row)
+
+        self._diagnosis = DiagnosisPanel()
+        self._diagnosis.clicked.connect(self.project_selected.emit)
+        root.addWidget(self._diagnosis)
 
         # 分隔提示
         self._section_label = QLabel("")
@@ -143,18 +415,19 @@ class AgentDiscoveryView(QWidget):
 
         # 项目列表 (滚动)
         self._project_list = QListWidget()
+        self._project_list.setSpacing(10)
+        self._project_list.setFrameShape(QFrame.Shape.NoFrame)
         self._project_list.setStyleSheet(
-            f"QListWidget {{ background: {theme.BG_PANEL}; border: 1px solid {theme.BORDER}; "
-            f"border-radius: 6px; padding: 4px; }}"
-            f"QListWidget::item {{ padding: 8px 12px; border-radius: 4px; }}"
-            f"QListWidget::item:hover {{ background: rgba(245,246,248,14); }}"
+            f"QListWidget {{ background: transparent; border: none; padding: 2px; }}"
+            f"QListWidget::item {{ background: transparent; border: none; }}"
+            f"QListWidget::item:selected {{ background: transparent; }}"
         )
         # 单击即进 (用户偏好: 选了 agent 后再点项目直接打开, 不要双击)
         self._project_list.itemClicked.connect(self._on_project_activated)
         root.addWidget(self._project_list, 1)
 
         # 兜底拖文件夹提示
-        drop_hint = QLabel("…  或者直接拖一个项目文件夹进来  …")
+        drop_hint = QLabel("也可以直接拖入一个项目文件夹")
         drop_hint.setAlignment(Qt.AlignmentFlag.AlignCenter)
         drop_hint.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 12px;")
         root.addWidget(drop_hint)
@@ -163,6 +436,7 @@ class AgentDiscoveryView(QWidget):
 
     def set_agents(self, agents: list[AgentInfo]) -> None:
         self._agents = {a.id: a for a in agents}
+        self._project_indexes.clear()
         # 预填缓存里已有的项目记忆索引; 没有缓存时用本地文件做一个轻量索引.
         cached = project_namer.load_cache()
         for a in agents:
@@ -197,8 +471,15 @@ class AgentDiscoveryView(QWidget):
         for aid, card in self._cards.items():
             card.set_active(aid == agent_id)
         a = self._agents[agent_id]
+        first_project = a.projects[0] if a.projects else None
+        self._diagnosis.set_project(first_project, self._index_for(first_project) if first_project else None)
+        other_projects = [
+            p for p in a.projects
+            if first_project is None or p.path != first_project.path
+        ]
         self._section_label.setText(
-            f"「<b style='color:{theme.FG}'>{a.name}</b>」带你写过的项目 ({a.project_count})"
+            f"<span style='color:{theme.FG}; font-weight:650'>{a.name}</span>"
+            f"<span style='color:{theme.FG_DIM}'> 的其他复盘线索 ({len(other_projects)})</span>"
         )
         self._section_label.setTextFormat(Qt.TextFormat.RichText)
         self._project_list.clear()
@@ -209,12 +490,21 @@ class AgentDiscoveryView(QWidget):
             placeholder.setFlags(Qt.ItemFlag.NoItemFlags)
             self._project_list.addItem(placeholder)
             return
-        for p in a.projects:
-            item = QListWidgetItem(self._format_project(p))
-            item.setSizeHint(QSize(0, 82))
+        if not other_projects:
+            placeholder = QListWidgetItem("这个 agent 当前只有一个高优先级复盘项目。")
+            placeholder.setFlags(Qt.ItemFlag.NoItemFlags)
+            self._project_list.addItem(placeholder)
+            return
+        for p in other_projects:
+            idx = self._index_for(p)
+            item = QListWidgetItem()
+            item.setSizeHint(QSize(0, 88))
             item.setData(Qt.ItemDataRole.UserRole, (a.id, p))
             item.setToolTip(p.path)
             self._project_list.addItem(item)
+            card = ProjectCard(p, idx, compact_row=True)
+            card.clicked.connect(lambda item=item: self._on_project_activated(item))
+            self._project_list.setItemWidget(item, card)
 
     def _empty_message(self, agent_id: str, agent_name: str) -> str:
         if agent_id == "hermes":
@@ -226,10 +516,7 @@ class AgentDiscoveryView(QWidget):
 
     def _format_project(self, p: AgentProject) -> str:
         date = p.last_active[:10] if p.last_active else "?"
-        idx = self._project_indexes.get(p.path)
-        if idx is None:
-            idx = project_namer.build_local_project_index(p.path)
-            self._project_indexes[p.path] = idx
+        idx = self._index_for(p)
         title = idx.get("title") or p.name
         tagline = idx.get("tagline") or ""
         detail = idx.get("detail") or ""
@@ -244,6 +531,13 @@ class AgentDiscoveryView(QWidget):
             extras.append("技术: " + " / ".join(tech[:4]))
         line3 = "  " + "    ·    ".join(extras) if extras else f"  路径: {p.path}"
         return "\n".join([line1, line2, line3])
+
+    def _index_for(self, p: AgentProject) -> dict:
+        idx = self._project_indexes.get(p.path)
+        if idx is None:
+            idx = project_namer.build_local_project_index(p.path)
+            self._project_indexes[p.path] = idx
+        return idx
 
     def apply_taglines(self, taglines: dict[str, str]) -> None:
         """合并新拿到的标签 (路径 -> 短描述), 当前列表立即重绘."""
