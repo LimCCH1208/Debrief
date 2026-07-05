@@ -29,6 +29,7 @@ Keyboard and Focus:
 - Calendar replay exposes active days, sessions, messages, summaries, and peak day as text metrics in addition to the heatmap.
 - Concept expansion choices expose standard button behavior, visible focus, text labels, tooltips, completion text, and a numeric progress label in addition to the visual rail.
 - Inline paragraph review exposes scope, status, input, submit, collapse, answer, retry, and follow-up states as text, not color alone.
+- Code evidence reader exposes current file, line count, symbol count, class count, selected line, line numbers, and selected-line tooltip text in addition to syntax color.
 
 Screen Reader Labels:
 
@@ -68,6 +69,8 @@ Visual Evidence:
 - Inline paragraph review generating: `tools/test_reports/ui_audit/90_inline_review_drawer_generating.png`
 - Inline paragraph review answered: `tools/test_reports/ui_audit/91_inline_review_drawer_answered.png`
 - Compact inline paragraph review: `tools/test_reports/ui_audit/92_inline_review_drawer_compact.png`
+- Code evidence reader: `tools/test_reports/ui_audit/93_code_evidence_reader.png`
+- Compact code evidence reader: `tools/test_reports/ui_audit/94_code_evidence_reader_compact.png`
 - Onboarding focus layer: `tools/test_reports/ui_audit/43_onboarding_muted_focus_tooltip.png`
 - Project transition motion: `tools/test_reports/ui_audit/52_project_to_cockpit_motion.gif`
 - Project transition depth state: `tools/test_reports/ui_audit/55_project_transition_depth_overlay.png`

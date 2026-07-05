@@ -1,6 +1,7 @@
 """代码阅读器：文件树 + Pygments 高亮的只读代码区。"""
 from __future__ import annotations
 
+import ast
 from pathlib import Path
 
 from PySide6.QtCore import QModelIndex, QSortFilterProxyModel, Qt, Signal
@@ -9,8 +10,8 @@ from PySide6.QtGui import (
     QTextCharFormat, QTextCursor, QTextFormat,
 )
 from PySide6.QtWidgets import (
-    QFileSystemModel, QFrame, QPlainTextEdit, QSplitter, QTreeView, QVBoxLayout,
-    QWidget,
+    QFileSystemModel, QFrame, QHBoxLayout, QLabel, QPlainTextEdit, QSplitter, QTreeView,
+    QVBoxLayout, QWidget,
 )
 
 from pygments import lex
@@ -23,19 +24,19 @@ from . import theme
 # ---------- Pygments-driven syntax highlighter ----------
 
 _TOKEN_COLORS: dict = {
-    Token.Keyword:                "#C586C0",  # 紫
-    Token.Keyword.Namespace:      "#C586C0",
-    Token.Keyword.Constant:       "#CE9178",  # 橙
-    Token.Name.Function:          "#DCDCAA",  # 米黄
-    Token.Name.Class:             "#4EC9B0",  # 青
-    Token.Name.Builtin:           "#DCDCAA",
-    Token.Name.Decorator:         "#4EC9B0",
-    Token.String:                 "#CE9178",  # 橙
-    Token.String.Doc:             "#6d6d6d",  # Cursor 灰
-    Token.Number:                 "#B5CEA8",  # 绿
-    Token.Comment:                "#6d6d6d",  # Cursor 灰
-    Token.Operator:               "#9CDCFE",  # 浅蓝
-    Token.Punctuation:            "#9CDCFE",  # 浅蓝
+    Token.Keyword:                theme.ACCENT_LILAC,
+    Token.Keyword.Namespace:      theme.ACCENT_LILAC,
+    Token.Keyword.Constant:       theme.ACCENT_CORAL,
+    Token.Name.Function:          theme.ACCENT_AMBER,
+    Token.Name.Class:             theme.ACCENT_MINT,
+    Token.Name.Builtin:           theme.ACCENT_AMBER,
+    Token.Name.Decorator:         theme.ACCENT_MINT,
+    Token.String:                 theme.ACCENT_CORAL,
+    Token.String.Doc:             theme.FG_FAINT,
+    Token.Number:                 theme.ACCENT_MINT,
+    Token.Comment:                theme.FG_FAINT,
+    Token.Operator:               theme.ACCENT_CYAN,
+    Token.Punctuation:            theme.ACCENT_CYAN,
 }
 
 
@@ -46,6 +47,32 @@ def _resolve_color(tok) -> str | None:
             return _TOKEN_COLORS[cur]
         cur = cur.parent
     return None
+
+
+def _code_metrics(text: str) -> dict[str, int]:
+    lines = text.splitlines()
+    non_empty = sum(1 for line in lines if line.strip())
+    try:
+        tree = ast.parse(text or "\n")
+    except SyntaxError:
+        return {"lines": len(lines), "non_empty": non_empty, "symbols": 0, "classes": 0}
+    symbols = 0
+    classes = 0
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ClassDef):
+            classes += 1
+            symbols += 1
+        elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            symbols += 1
+    return {"lines": len(lines), "non_empty": non_empty, "symbols": symbols, "classes": classes}
+
+
+def _metric_label_qss(color: str = theme.FG_DIM) -> str:
+    return (
+        f"color: {color}; background: {theme.BG_ELEVATED}; "
+        f"border: 1px solid {theme.BORDER_SOFT}; border-radius: {theme.RADIUS_LG}px; "
+        "padding: 5px 9px; font-size: 11px; font-weight: 600;"
+    )
 
 
 class PythonHighlighter(QSyntaxHighlighter):
@@ -87,6 +114,7 @@ class CodeView(QPlainTextEdit):
 
     def __init__(self, parent=None):
         super().__init__(parent)
+        self.setAccessibleName("代码证据阅读器")
         self.setReadOnly(True)
         self.setLineWrapMode(QPlainTextEdit.LineWrapMode.NoWrap)
         self.setFrameShape(QFrame.Shape.NoFrame)
@@ -249,13 +277,57 @@ class CodePanel(QWidget):
         self.setStyleSheet(f"CodePanel {{ background: {theme.BG}; }}")
         layout = QVBoxLayout(self)
         layout.setContentsMargins(8, 8, 4, 8)
-        layout.setSpacing(0)
+        layout.setSpacing(8)
+
+        header = QFrame()
+        header.setObjectName("CodeEvidenceHeader")
+        header.setMinimumHeight(66)
+        header.setMaximumHeight(74)
+        header.setStyleSheet(
+            f"QFrame#CodeEvidenceHeader {{ background: {theme.BG_SURFACE}; "
+            f"border: 1px solid {theme.BORDER_SOFT}; border-radius: {theme.RADIUS_LG}px; }}"
+            "QLabel { background: transparent; }"
+        )
+        header_layout = QHBoxLayout(header)
+        header_layout.setContentsMargins(12, 9, 12, 9)
+        header_layout.setSpacing(10)
+
+        title_box = QVBoxLayout()
+        title_box.setContentsMargins(0, 0, 0, 0)
+        title_box.setSpacing(2)
+        title = QLabel("代码证据")
+        title.setStyleSheet(f"color: {theme.FG}; font-size: 13px; font-weight: 750;")
+        self._file_label = QLabel("打开项目后自动载入第一份 Python 文件")
+        self._file_label.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 11px;")
+        title_box.addWidget(title)
+        title_box.addWidget(self._file_label)
+        header_layout.addLayout(title_box, 1)
+
+        self._line_metric = QLabel("0 行")
+        self._line_metric.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self._line_metric.setMinimumWidth(58)
+        self._line_metric.setMaximumHeight(30)
+        self._line_metric.setStyleSheet(_metric_label_qss())
+        self._symbol_metric = QLabel("0 个入口")
+        self._symbol_metric.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self._symbol_metric.setMinimumWidth(76)
+        self._symbol_metric.setMaximumHeight(30)
+        self._symbol_metric.setStyleSheet(_metric_label_qss())
+        self._focus_metric = QLabel("未选行")
+        self._focus_metric.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self._focus_metric.setMinimumWidth(68)
+        self._focus_metric.setMaximumHeight(30)
+        self._focus_metric.setStyleSheet(_metric_label_qss(theme.ACCENT))
+        for metric in (self._line_metric, self._symbol_metric, self._focus_metric):
+            header_layout.addWidget(metric, 0, Qt.AlignmentFlag.AlignVCenter)
+        layout.addWidget(header)
 
         self._splitter = QSplitter(Qt.Orientation.Horizontal, self)
         self._splitter.setStyleSheet(
             f"QSplitter::handle {{ background: {theme.BORDER_SOFT}; }}"
         )
         self._tree = QTreeView()
+        self._tree.setAccessibleName("Python 文件证据树")
         self._tree.setHeaderHidden(True)
         self._tree.setMinimumWidth(180)
         self._tree.setMaximumWidth(360)
@@ -335,6 +407,8 @@ class CodePanel(QWidget):
         self._code.set_source(text)
         self._code.select_line(1)
         rel = self._rel(path)
+        self._update_file_context(rel, text)
+        self._update_focus_context(1)
         self.file_opened.emit(rel, 1)
         self.line_focused.emit(rel, 1, self._code.get_line_text(1))
 
@@ -342,7 +416,26 @@ class CodePanel(QWidget):
         if not self._current_file:
             return
         rel = self._rel(self._current_file)
+        self._update_focus_context(line)
         self.line_focused.emit(rel, line, self._code.get_line_text(line))
+
+    def _update_file_context(self, rel: str, text: str) -> None:
+        metrics = _code_metrics(text)
+        self._file_label.setText(rel)
+        self._file_label.setToolTip(rel)
+        self._line_metric.setText(f"{metrics['lines']} 行")
+        symbol_label = f"{metrics['symbols']} 个入口"
+        if metrics["classes"]:
+            symbol_label += f" · {metrics['classes']} 类"
+        self._symbol_metric.setText(symbol_label)
+        self._symbol_metric.setToolTip(f"{metrics['non_empty']} 行有效代码线索")
+
+    def _update_focus_context(self, line: int) -> None:
+        snippet = self._code.get_line_text(line).strip()
+        if len(snippet) > 28:
+            snippet = snippet[:28] + "…"
+        self._focus_metric.setText(f"第 {line} 行")
+        self._focus_metric.setToolTip(snippet or "空行")
 
     def _rel(self, path: Path) -> str:
         if not self._project_root:

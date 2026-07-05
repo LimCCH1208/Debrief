@@ -30,6 +30,7 @@ That grammar now appears across:
 - Calendar replay trail for historical learning rhythm and summary evidence.
 - Concept expansion micro-interaction for line-level follow-up learning.
 - Inline paragraph review drawer for contextual lesson questions.
+- Code evidence reader for line-focused repair context.
 
 ## Why It Deserves Gold Consideration
 
@@ -57,6 +58,8 @@ Micro-interaction governance: the line-level explanation follow-up no longer fee
 
 Contextual review governance: paragraph-level follow-up now stays inside the lesson surface as a quiet review drawer. The UI exposes scope, status, answer formation, retry states, and compact-width behavior without forcing zero-base users to context-switch into the main chat.
 
+Code evidence governance: the code panel now behaves like an evidence reader instead of a generic IDE clone. It exposes the current file, line count, symbol count, class count, selected line, and subdued syntax color, keeping code inspection calm enough for beginners while still preserving precise line-level repair context.
+
 ## Submission Evidence
 
 - Diagnosis UI: `tools/test_reports/ui_audit/37_agent_discovery_muted_geometry.png`
@@ -78,6 +81,8 @@ Contextual review governance: paragraph-level follow-up now stays inside the les
 - Inline paragraph review generating: `tools/test_reports/ui_audit/90_inline_review_drawer_generating.png`
 - Inline paragraph review answered: `tools/test_reports/ui_audit/91_inline_review_drawer_answered.png`
 - Compact inline paragraph review: `tools/test_reports/ui_audit/92_inline_review_drawer_compact.png`
+- Code evidence reader: `tools/test_reports/ui_audit/93_code_evidence_reader.png`
+- Compact code evidence reader: `tools/test_reports/ui_audit/94_code_evidence_reader_compact.png`
 - Onboarding focus: `tools/test_reports/ui_audit/43_onboarding_muted_focus_tooltip.png`
 - Depth motion strip: `tools/test_reports/ui_audit/54_debt_map_depth_motion_strip.png`
 - Project transition depth: `tools/test_reports/ui_audit/55_project_transition_depth_overlay.png`
