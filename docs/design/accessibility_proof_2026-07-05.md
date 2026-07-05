@@ -17,7 +17,7 @@ Reduced Motion:
 - Automated tests: `tests/test_theme_accessibility.py`, `tests/test_settings_dialog.py`, `tests/test_project_intake_signal.py`, `tests/test_app_navigation_rail.py`, `tests/test_home_widget.py`, `tests/test_main_window_shell.py`, `tests/test_thinking_indicator.py`, and component-specific UI tests.
 - Runtime flags: `DEBRIEF_REDUCE_MOTION` and `QT_ACCESSIBILITY_REDUCE_MOTION`.
 - Components respecting reduced motion: `DebtMapWidget` spatial repair pulses, debt insight banner signal, agent discovery memory-intake trace, project-intake drag signal, AI generation stage rail, curriculum project handoff rail, single-lesson repair signal, split-workbench repair context ribbon, chat repair lens, practice action rail, static practice readiness fallback, concept mastery rail, calendar empty replay trail, settings model-link signal, Mac shell status rail, lesson feedback animation, app-shell page fade, onboarding tooltip fade, and project transition overlay.
-- Selective motion guard: the shell status rail stays static in idle and completed states, and only animates during active process states such as import, diagnosis, AI review, scanning, generation, or practice-running. The AI generation rail animates only the active-stage pulse and stays still under reduced motion. The knowledge-tree concept signal strip also respects reduced-motion settings; the concept ledger and evidence inspector remain static.
+- Selective motion guard: the shell status rail stays static in idle and completed states, and only animates during active process states such as import, diagnosis, AI review, scanning, generation, or practice-running. The practice repair strip also stays still until sandbox execution is active. The AI generation rail animates only the active-stage pulse and stays still under reduced motion. The knowledge-tree concept signal strip also respects reduced-motion settings; the concept ledger and evidence inspector remain static.
 
 Keyboard and Focus:
 
@@ -41,7 +41,7 @@ Keyboard and Focus:
 - Inline paragraph review exposes scope, status, input, submit, collapse, paragraph-evidence generation signal, answer, retry, follow-up, and recovery states as text, not color alone. Failed contextual questions expose preserved paragraph context, plain-text error detail, retry guidance, and a static paragraph -> question -> replay signal without relying on animation or color alone.
 - Code evidence reader exposes current file, line count, symbol count, class count, selected line, line numbers, and selected-line tooltip text in addition to syntax color.
 - Concept mastery ledger exposes pending, learning, mastered, total count, source location text, tooltips, and empty state text in addition to icons and rail color.
-- Practice validation exposes runtime, timeout, run state, output state, sandbox blocked state, pass/fail text, syntax status, and a plain-text validation receipt in addition to rail color.
+- Practice validation exposes runtime, timeout, run state, output state, pre-run sandbox validation guidance, sandbox blocked state, pass/fail text, syntax status, and a plain-text validation receipt in addition to rail color.
 - Lesson exercise cards expose exercise type, answer state, answer-validation signal state, pass/repair result, expected output, explanation text, and stuck-state AI handoff actions, not color alone.
 - Learning pulse exposes rank, XP, next-rank distance, mastered count, due-review count, and reward text in addition to the visual progress rail.
 - Chat replay composer exposes bound/unbound code state, input placeholder, send button, user question label, AI replay label, generation-signal state, empty-reply recovery state, compact-width behavior, and replay-interruption recovery guidance as text.
@@ -152,6 +152,8 @@ Visual Evidence:
 - Compact practice validation: `tools/test_reports/ui_audit/101_practice_validation_compact.png`
 - Practice output receipt passed: `tools/test_reports/ui_audit/165_practice_output_receipt_passed.png`
 - Compact practice output receipt blocked: `tools/test_reports/ui_audit/166_practice_output_receipt_blocked_compact.png`
+- Practice output validation well: `tools/test_reports/ui_audit/179_practice_output_empty_validation_well.png`
+- Compact practice output validation well: `tools/test_reports/ui_audit/180_practice_output_empty_validation_compact.png`
 - Practice readiness fallback: `tools/test_reports/ui_audit/171_practice_readiness_placeholder.png`
 - Compact practice readiness fallback: `tools/test_reports/ui_audit/172_practice_readiness_placeholder_compact.png`
 - Lesson exercise validation idle: `tools/test_reports/ui_audit/102_lesson_exercise_validation_idle.png`

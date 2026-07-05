@@ -20,18 +20,26 @@ def test_exercise_panel_updates_verification_states(monkeypatch) -> None:
     app.processEvents()
 
     try:
+        assert panel._output_stack.currentWidget() is panel._output_empty
+        assert panel._output_empty.accessibleName() == "练习输出空状态"
+        assert panel._output_empty._signal.accessibleName() == "练习输出接入信号"
+        assert panel._output_empty._title.text() == "等待沙箱验证"
+        assert not panel._repair_strip._timer.isActive()
+
         panel._on_run()
         assert panel._run_state_pill.text() == "待输入"
         assert panel._output_state.text() == "无代码"
         assert isinstance(panel._output_signal, _PracticeOutputSignal)
         assert panel._output_signal._mode == "empty"
-        assert "先写一点 Python" in panel._output.toPlainText()
+        assert panel._output_stack.currentWidget() is panel._output_empty
+        assert panel._output_empty._title.text() == "还没有可运行代码"
 
         panel.set_code("import subprocess\n")
         panel._on_run()
         assert panel._run_state_pill.text() == "已拦截"
         assert panel._output_state.text() == "沙箱拦截"
         assert panel._output_signal._mode == "blocked"
+        assert panel._output_stack.currentWidget() is panel._output
         assert "禁用关键字: subprocess" in panel._output.toPlainText()
 
         emitted: list[tuple[int, int]] = []
@@ -41,6 +49,7 @@ def test_exercise_panel_updates_verification_states(monkeypatch) -> None:
         assert panel._run_state_pill.text() == "已验证"
         assert panel._output_state.text() == "通过"
         assert panel._output_signal._mode == "passed"
+        assert panel._output_stack.currentWidget() is panel._output
         assert "[stdout]" in panel._output.toPlainText()
         assert "exit_code=0 · 24ms" in panel._output.toPlainText()
         assert emitted == [(0, 24)]
@@ -51,5 +60,52 @@ def test_exercise_panel_updates_verification_states(monkeypatch) -> None:
         assert panel._output_signal._mode == "failed"
         assert "[stderr]" in panel._output.toPlainText()
         assert "boom" in panel._output.toPlainText()
+    finally:
+        panel.close()
+
+
+def test_exercise_panel_repair_strip_uses_selective_motion(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.delenv("DEBRIEF_REDUCE_MOTION", raising=False)
+    monkeypatch.delenv("QT_ACCESSIBILITY_REDUCE_MOTION", raising=False)
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.exercise_panel import ExercisePanel
+
+    app = QApplication.instance() or QApplication([])
+    panel = ExercisePanel()
+    panel.show()
+    app.processEvents()
+
+    try:
+        assert not panel._repair_strip._timer.isActive()
+        panel._repair_strip.set_status("running", "运行中")
+        app.processEvents()
+        assert panel._repair_strip._timer.isActive()
+        panel._repair_strip.set_status("done", "固化完成")
+        app.processEvents()
+        assert not panel._repair_strip._timer.isActive()
+    finally:
+        panel.close()
+
+
+def test_exercise_panel_output_empty_state_exposes_syntax_repair(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.exercise_panel import ExercisePanel
+
+    app = QApplication.instance() or QApplication([])
+    panel = ExercisePanel()
+    panel.show()
+    app.processEvents()
+
+    try:
+        panel._on_error_state("SyntaxError: invalid syntax")
+        assert panel._output_stack.currentWidget() is panel._output_empty
+        assert panel._output_empty._title.text() == "先修复语法再运行"
+        assert panel._output_empty._badge.text() == "语法待修复"
+        assert panel._output_empty._signal._mode == "syntax"
+        assert "先修复语法再运行" in panel._output_empty.accessibleDescription()
     finally:
         panel.close()
