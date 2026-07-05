@@ -158,6 +158,7 @@ class MainWindow(QMainWindow):
         self._curriculum_view.lesson_open_requested.connect(self._curriculum_ctrl.on_lesson_open_requested)
         self._curriculum_view.inline_review_submitted.connect(self._curriculum_ctrl.on_inline_review_submitted)
         self._stack.addWidget(self._curriculum_view)
+        self._calendar_panel: CalendarPanel | None = None
         self._project_transition = ProjectTransitionOverlay(self._stack)
         self._project_transition.setGeometry(self._stack.rect())
         self._curriculum: object = None  # Curriculum
@@ -426,6 +427,8 @@ class MainWindow(QMainWindow):
             self._app_nav.set_current("split")
         elif widget is getattr(self, "_knowledge_tree_view", None):
             self._app_nav.set_current("knowledge")
+        elif widget is getattr(self, "_calendar_panel", None):
+            self._app_nav.set_current("calendar")
 
     def _on_navigation_selected(self, key: str) -> None:
         if key == "agent":
@@ -521,19 +524,14 @@ class MainWindow(QMainWindow):
 
     # ------------------ v0.2: 日历复盘 ------------------
     def _open_calendar(self) -> None:
-        panel = CalendarPanel(self)
+        if self._calendar_panel is None:
+            self._calendar_panel = CalendarPanel()
+            self._calendar_panel.day_clicked.connect(lambda d: self._show_day_summary(d, self))
+            self._stack.addWidget(self._calendar_panel)
         rows = self._db.list_active_days(self._project_id)
-        panel.set_activity(rows)
-        # 套一个 Dialog 弹出
-        from PySide6.QtWidgets import QDialog, QVBoxLayout as _V
-        dlg = QDialog(self)
-        dlg.setWindowTitle("debrief — 日历复盘")
-        dlg.resize(960, 320)
-        dlg.setStyleSheet(theme.GLOBAL_QSS)
-        v = _V(dlg)
-        v.addWidget(panel)
-        panel.day_clicked.connect(lambda d: self._show_day_summary(d, dlg))
-        dlg.exec()
+        self._calendar_panel.set_activity(rows)
+        self._status_label.setText("复盘轨迹已更新。点一个日期查看当天总结。")
+        self._show_page(self._calendar_panel)
 
     def _show_day_summary(self, date_str: str, parent_dialog) -> None:
         dlg = DaySummaryDialog(date_str, parent_dialog)

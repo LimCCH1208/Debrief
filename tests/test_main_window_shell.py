@@ -57,3 +57,33 @@ def test_main_window_mounts_app_navigation_rail(monkeypatch, tmp_path) -> None:
         assert window._app_nav._buttons["agent"].isChecked()
     finally:
         window.close()
+
+
+def test_main_window_opens_calendar_as_shell_page(monkeypatch, tmp_path) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.data.config_store import ConfigManager
+    from debrief.data.db import DB
+    from debrief.ui.main_window import MainWindow
+
+    app = QApplication.instance() or QApplication([])
+    cfg = ConfigManager(tmp_path / "config.json")
+    db = DB(tmp_path / "debrief.sqlite3")
+    window = MainWindow(cfg, db)
+    window.show()
+    app.processEvents()
+
+    try:
+        window._open_calendar()
+        app.processEvents()
+
+        assert window._calendar_panel is not None
+        assert window._calendar_panel.accessibleName() == "复盘历史页面"
+        assert window._stack.currentWidget() is window._calendar_panel
+        assert window._app_nav._buttons["calendar"].isChecked()
+        assert not window._app_nav._buttons["agent"].isChecked()
+        assert "复盘轨迹" in window._status_label.text()
+    finally:
+        window.close()

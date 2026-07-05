@@ -401,6 +401,7 @@ class CalendarPanel(QWidget):
 
     def __init__(self, parent=None):
         super().__init__(parent)
+        self.setAccessibleName("复盘历史页面")
         self.setStyleSheet(f"CalendarPanel {{ background: {theme.BG}; }}")
         layout = QVBoxLayout(self)
         layout.setContentsMargins(22, 20, 22, 18)

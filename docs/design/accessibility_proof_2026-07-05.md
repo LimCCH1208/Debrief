@@ -33,7 +33,7 @@ Keyboard and Focus:
 - Project intake exposes the drag target as text and as a reduced-motion-safe signal with local folder, index, and replay stages.
 - AI generation waiting exposes stage names, elapsed time, current stage, and matching text tips, so progress is not communicated by motion alone.
 - Settings exposes model connection state, API key presence, local storage boundaries, and model-link node state as text, without depending on decorative graphics. The live model-link signal respects reduced-motion settings.
-- Calendar replay exposes active days, sessions, messages, summaries, peak day, and replay signal summary as text metrics in addition to the heatmap and signal strip.
+- Calendar replay is reachable as a shell page from the app navigation rail and exposes active days, sessions, messages, summaries, peak day, and replay signal summary as text metrics in addition to the heatmap and signal strip.
 - Concept expansion choices expose standard button behavior, visible focus, text labels, tooltips, completion text, and a numeric progress label in addition to the visual rail.
 - Inline paragraph review exposes scope, status, input, submit, collapse, answer, retry, and follow-up states as text, not color alone.
 - Code evidence reader exposes current file, line count, symbol count, class count, selected line, line numbers, and selected-line tooltip text in addition to syntax color.
@@ -45,7 +45,7 @@ Keyboard and Focus:
 
 Screen Reader Labels:
 
-- Added accessible names for app-shell navigation, project diagnosis, debt maps, AI generation stage rail, loading/transition states, settings controls, onboarding actions, curriculum progress, curriculum sidebar, and regeneration.
+- Added accessible names for app-shell navigation, calendar replay page, project diagnosis, debt maps, AI generation stage rail, loading/transition states, settings controls, onboarding actions, curriculum progress, curriculum sidebar, and regeneration.
 
 Visual Evidence:
 
@@ -100,6 +100,8 @@ Visual Evidence:
 - Shell learning pulse integration: `tools/test_reports/ui_audit/136_shell_learning_pulse_statusbar.png`
 - App shell navigation rail: `tools/test_reports/ui_audit/140_app_shell_navigation_rail.png`
 - Compact app shell navigation rail: `tools/test_reports/ui_audit/141_app_shell_navigation_rail_compact.png`
+- Calendar shell page: `tools/test_reports/ui_audit/142_calendar_shell_page.png`
+- Compact calendar shell page: `tools/test_reports/ui_audit/143_calendar_shell_page_compact.png`
 - Calendar replay trail: `tools/test_reports/ui_audit/82_calendar_replay_trail.png`
 - Compact calendar replay trail: `tools/test_reports/ui_audit/83_calendar_replay_trail_compact.png`
 - Day summary dialog: `tools/test_reports/ui_audit/84_day_summary_dialog_material.png`
@@ -137,5 +139,5 @@ Visual Evidence:
 ## Remaining Manual Checks
 
 - VoiceOver walkthrough on a packaged Mac build.
-- Full keyboard-only traversal across calendar dialogs and daily summary generation.
+- Full keyboard-only traversal across the calendar shell page and daily summary dialog generation.
 - Color/contrast verification on an actual P3 Mac display in both bright and low-light rooms.

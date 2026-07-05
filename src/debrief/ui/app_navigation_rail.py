@@ -14,6 +14,7 @@ _VIEWS = (
     ("curriculum", "课程", "book", "修复路径"),
     ("split", "代码问答", "message-circle", "代码证据"),
     ("knowledge", "知识树", "git-compare", "概念地图"),
+    ("calendar", "日历", "clock-3", "复盘历史"),
 )
 
 
@@ -148,11 +149,6 @@ class AppNavigationRail(QFrame):
             self._group.addButton(button)
             layout.addWidget(button)
 
-        layout.addStretch(1)
-        self._calendar_button = self._make_button("calendar", "日历", "clock-3", "复盘历史")
-        self._calendar_button.setCheckable(False)
-        layout.addWidget(self._calendar_button)
-
         self.set_current("agent")
 
     def _make_button(self, key: str, label: str, icon_name: str, tooltip: str) -> QToolButton:
@@ -193,13 +189,13 @@ class AppNavigationRail(QFrame):
         if key not in self._buttons:
             return
         self._current_key = key
-        button = self._buttons[key]
-        if not button.isChecked():
-            button.setChecked(True)
+        for view_key, button in self._buttons.items():
+            button.setChecked(view_key == key)
         for view_key, _label, icon_name, _tooltip in _VIEWS:
             btn = self._buttons[view_key]
             color = theme.FG if view_key == key else theme.FG_DIM
             btn.setIcon(load_icon(icon_name, 15, color))
+        self._buttons[key].setFocus(Qt.FocusReason.OtherFocusReason)
         self._strip.set_current(key)
 
     def set_project_context(self, name: str | None) -> None:

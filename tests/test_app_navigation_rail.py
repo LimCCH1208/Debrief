@@ -20,10 +20,13 @@ def test_app_navigation_rail_switches_active_view(monkeypatch) -> None:
 
         rail.set_current("knowledge")
         assert rail._buttons["knowledge"].isChecked()
+        assert not rail._buttons["agent"].isChecked()
         assert rail._strip.accessibleName() == "应用视图路径信号"
 
         rail._buttons["curriculum"].click()
         assert seen == ["curriculum"]
+        rail._buttons["calendar"].click()
+        assert seen == ["curriculum", "calendar"]
 
         rail.set_project_context("demo-app")
         assert rail._context_label.text() == "demo-app"
