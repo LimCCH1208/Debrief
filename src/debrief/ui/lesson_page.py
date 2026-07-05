@@ -470,56 +470,126 @@ class PredictOutputWidget(QFrame):
         self._feedback_view.setVisible(True)
 
 
+class _CheckpointNode(QFrame):
+    """One static checkpoint in the lesson repair rail."""
+
+    def __init__(self, number: int, title: str, detail: str, parent=None):
+        super().__init__(parent)
+        self._number = QLabel(f"{number:02d}")
+        self._number.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self._number.setFixedSize(30, 30)
+
+        self._title = QLabel(title)
+        self._title.setStyleSheet("background: transparent;")
+        self._detail = QLabel(detail)
+        self._detail.setStyleSheet("background: transparent;")
+
+        root = QHBoxLayout(self)
+        root.setContentsMargins(8, 7, 10, 7)
+        root.setSpacing(9)
+        root.addWidget(self._number, 0, Qt.AlignmentFlag.AlignTop)
+        copy = QVBoxLayout()
+        copy.setContentsMargins(0, 0, 0, 0)
+        copy.setSpacing(2)
+        copy.addWidget(self._title)
+        copy.addWidget(self._detail)
+        root.addLayout(copy)
+
+    def set_state(self, state: str) -> None:
+        tone = {
+            "done": theme.STATUS_MASTERED,
+            "active": theme.ACCENT,
+            "future": theme.FG_FAINT,
+        }.get(state, theme.FG_FAINT)
+        background = theme.ACCENT_SOFT if state == "active" else "rgba(255,255,255,14)"
+        border = theme.BORDER_HOT if state == "active" else theme.BORDER_SOFT
+        title_color = theme.FG if state in {"active", "done"} else theme.FG_DIM
+        detail_color = theme.FG_DIM if state == "active" else theme.FG_FAINT
+        self.setStyleSheet(
+            f"_CheckpointNode {{ background: {background}; "
+            f"border: 1px solid {border}; border-radius: {theme.RADIUS_LG}px; }}"
+        )
+        self._number.setStyleSheet(
+            f"color: {tone}; background: rgba(255,255,255,16); "
+            f"border: 1px solid {tone}; border-radius: 15px; "
+            "font-size: 10px; font-weight: 750;"
+        )
+        self._title.setStyleSheet(
+            f"color: {title_color}; background: transparent; "
+            "font-size: 12px; font-weight: 700;"
+        )
+        self._detail.setStyleSheet(
+            f"color: {detail_color}; background: transparent; font-size: 10px;"
+        )
+
+
 class _StepperBar(QFrame):
-    """Step 2h.B: lesson 顶部的 3 步进度条 (看讲解 → 做例题 → 完成)."""
+    """Static repair checkpoint rail for a lesson."""
 
     STEPS = [
-        ("1.", "理解"),
-        ("2.", "练习"),
-        ("3.", "归档"),
+        ("理解", "读讲解和证据"),
+        ("验证", "做例题校准"),
+        ("归档", "写回项目记忆"),
+    ]
+
+    CAPTIONS = [
+        "当前检查点: 理解讲解与项目证据",
+        "当前检查点: 用练习验证概念",
+        "当前检查点: 归档这一课的知识路径",
     ]
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self._current = 0  # 0/1/2
-        self.setStyleSheet(
-            f"_StepperBar {{ background: transparent; border: none; }}"
-        )
-        h = QHBoxLayout(self)
-        h.setContentsMargins(0, 4, 0, 4)
-        h.setSpacing(8)
-        self._labels: list[QLabel] = []
-        for i, (prefix, text) in enumerate(self.STEPS):
+        self._current = 0
+        self.setAccessibleName("课程复盘检查点")
+        self.setStyleSheet("_StepperBar { background: transparent; border: none; }")
+
+        root = QVBoxLayout(self)
+        root.setContentsMargins(0, 4, 0, 4)
+        root.setSpacing(7)
+        row = QHBoxLayout()
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(8)
+
+        self._nodes: list[_CheckpointNode] = []
+        self._connectors: list[QFrame] = []
+        for i, (title, detail) in enumerate(self.STEPS):
             if i > 0:
-                arrow = QLabel("→")
-                arrow.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 13px;")
-                h.addWidget(arrow)
-            lbl = QLabel(f"{prefix} {text}")
-            lbl.setStyleSheet(self._style_for(False))
-            h.addWidget(lbl)
-            self._labels.append(lbl)
-        h.addStretch(1)
+                connector = QFrame()
+                connector.setFixedHeight(1)
+                connector.setMinimumWidth(18)
+                row.addWidget(connector, 1)
+                self._connectors.append(connector)
+            node = _CheckpointNode(i + 1, title, detail)
+            row.addWidget(node, 0)
+            self._nodes.append(node)
+        row.addStretch(1)
+        root.addLayout(row)
+
+        self._caption = QLabel("")
+        self._caption.setStyleSheet(
+            f"color: {theme.FG_FAINT}; background: transparent; "
+            "font-size: 10px; padding-left: 2px;"
+        )
+        root.addWidget(self._caption)
         self._apply_active(0)
 
-    def _style_for(self, active: bool) -> str:
-        if active:
-            return (
-                f"color: {theme.FG}; background: {theme.ACCENT_SOFT}; "
-                f"border: 1px solid {theme.BORDER_HOT}; "
-                f"border-radius: {theme.RADIUS_LG}px; "
-                f"padding: 4px 10px; font-size: 12px; font-weight: 650;"
-            )
-        return (
-            f"color: {theme.FG_DIM}; background: rgba(255,255,255,18); "
-            f"border: 1px solid {theme.BORDER_SOFT}; "
-            f"border-radius: {theme.RADIUS_LG}px; "
-            f"padding: 4px 10px; font-size: 12px;"
-        )
-
     def _apply_active(self, idx: int) -> None:
-        self._current = max(0, min(idx, len(self._labels) - 1))
-        for i, lbl in enumerate(self._labels):
-            lbl.setStyleSheet(self._style_for(i == self._current))
+        self._current = max(0, min(idx, len(self._nodes) - 1))
+        for i, node in enumerate(self._nodes):
+            if i < self._current:
+                node.set_state("done")
+            elif i == self._current:
+                node.set_state("active")
+            else:
+                node.set_state("future")
+        for i, connector in enumerate(self._connectors):
+            done = i < self._current
+            connector.setStyleSheet(
+                f"background: {theme.STATUS_MASTERED if done else theme.BORDER_SOFT}; "
+                "border: none;"
+            )
+        self._caption.setText(self.CAPTIONS[self._current])
 
     def set_step(self, idx: int) -> None:
         self._apply_active(idx)

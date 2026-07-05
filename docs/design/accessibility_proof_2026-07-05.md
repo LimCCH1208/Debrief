@@ -25,6 +25,7 @@ Keyboard and Focus:
 - Focus states use `FOCUS_RING` / `BORDER_HOT` instead of color-only hover.
 - The knowledge tree uses a static concept atlas with readable domain grouping and a right-side text inspector rather than motion-dependent spatial navigation.
 - The curriculum sidebar exposes lesson sequence, status text, part, duration, concept count, and code-evidence count in each repair-path row instead of relying on color or icons alone.
+- The lesson checkpoint rail exposes the active phase as text: understanding project evidence, validating with practice, and archiving into project memory.
 - Agent discovery has a designed empty memory state with text labels for source, index, review readiness, and the memory-intake trace, so users without discovered agent projects are not left with an empty interactive container.
 - Settings exposes model connection state, API key presence, and local storage boundaries as text, without depending on decorative graphics.
 - Calendar replay exposes active days, sessions, messages, summaries, and peak day as text metrics in addition to the heatmap.
@@ -54,6 +55,9 @@ Visual Evidence:
 - Handoff rail motion: `tools/test_reports/ui_audit/59_project_handoff_rail_motion_strip.png`
 - Curriculum repair-path sidebar: `tools/test_reports/ui_audit/111_curriculum_repair_path_sidebar.png`
 - Compact curriculum repair-path sidebar: `tools/test_reports/ui_audit/112_curriculum_repair_path_sidebar_1024.png`
+- Lesson checkpoint rail understanding: `tools/test_reports/ui_audit/113_lesson_checkpoint_rail_understanding.png`
+- Lesson checkpoint rail archived: `tools/test_reports/ui_audit/114_lesson_checkpoint_rail_archived.png`
+- Compact lesson checkpoint rail: `tools/test_reports/ui_audit/115_lesson_checkpoint_rail_compact.png`
 - Compact split workbench repair ribbon: `tools/test_reports/ui_audit/61_split_workbench_repair_ribbon_1024.png`
 - Repair context ribbon motion: `tools/test_reports/ui_audit/62_repair_context_ribbon_motion_strip.png`
 - Compact chat repair lens: `tools/test_reports/ui_audit/64_split_workbench_chat_lens_1024.png`
