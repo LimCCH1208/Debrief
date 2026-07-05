@@ -2,15 +2,16 @@
 from __future__ import annotations
 
 import html
+import math
 
 from PySide6.QtCore import (
-    Property, QEasingCurve, QPoint, QPropertyAnimation, Qt, QTimer, Signal,
+    Property, QEasingCurve, QPoint, QPointF, QPropertyAnimation, QRectF, QSize, Qt, QTimer, Signal,
 )
 
 
 def _qpoint(dx: int, dy: int) -> QPoint:
     return QPoint(dx, dy)
-from PySide6.QtGui import QFont
+from PySide6.QtGui import QBrush, QColor, QFont, QLinearGradient, QPainter, QPen
 from PySide6.QtWidgets import (
     QButtonGroup, QFrame, QGraphicsOpacityEffect, QHBoxLayout, QLabel, QLineEdit,
     QPushButton, QRadioButton, QScrollArea, QSizePolicy, QTextBrowser, QVBoxLayout,
@@ -52,6 +53,12 @@ def _split_md_into_paragraphs(md: str) -> list[str]:
     if current:
         parts.append("\n".join(current))
     return [p for p in parts if p.strip()]
+
+
+def _tone(color: str | QColor, alpha: int) -> QColor:
+    qcolor = QColor(color)
+    qcolor.setAlpha(max(0, min(255, alpha)))
+    return qcolor
 
 
 class _ParagraphWidget(QFrame):
@@ -200,6 +207,191 @@ class _CodeRefBar(QFrame):
             ev.accept()
             return
         super().keyPressEvent(ev)
+
+
+class _ExerciseValidationSignal(QFrame):
+    """Compact grading signal for lesson exercises."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._phase = 0.0
+        self._mode = "running"
+        self.setObjectName("ExerciseValidationSignal")
+        self.setAccessibleName("例题答案验证信号")
+        self.setMinimumHeight(74)
+        self.setMaximumHeight(86)
+        self.setStyleSheet(
+            "QFrame#ExerciseValidationSignal { background: transparent; border: none; } "
+            "QLabel { background: transparent; }"
+        )
+
+        row = QHBoxLayout(self)
+        row.setContentsMargins(14, 10, 14, 10)
+        row.setSpacing(12)
+
+        copy = QVBoxLayout()
+        copy.setContentsMargins(0, 0, 0, 0)
+        copy.setSpacing(3)
+        self._title = QLabel("答案验证中")
+        self._title.setStyleSheet(f"color: {theme.FG}; font-size: 12px; font-weight: 750;")
+        self._detail = QLabel("正在把你的答案、预期结果和代码证据对齐")
+        self._detail.setWordWrap(True)
+        self._detail.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 11px;")
+        copy.addWidget(self._title)
+        copy.addWidget(self._detail)
+        row.addLayout(copy, 1)
+
+        self._path = _ExerciseValidationPath()
+        row.addWidget(self._path, 0, Qt.AlignmentFlag.AlignVCenter)
+
+        self._timer = QTimer(self)
+        self._timer.setInterval(48)
+        self._timer.timeout.connect(self._advance)
+
+    def start(self) -> None:
+        self._mode = "running"
+        self._title.setText("答案验证中")
+        self._detail.setText("正在把你的答案、预期结果和代码证据对齐")
+        self.setAccessibleDescription(self._detail.text())
+        self._path.set_state(self._mode, self._phase)
+        self.show()
+        if theme.reduce_motion_enabled():
+            self._timer.stop()
+        elif not self._timer.isActive():
+            self._timer.start()
+
+    def stop(self) -> None:
+        if self._timer.isActive():
+            self._timer.stop()
+        self.hide()
+
+    def set_animation_phase(self, phase: float) -> None:
+        self._phase = phase % 1.0
+        self._path.set_state(self._mode, self._phase)
+        self.update()
+
+    def _advance(self) -> None:
+        if theme.reduce_motion_enabled():
+            self._timer.stop()
+            return
+        self.set_animation_phase(self._phase + 0.018)
+
+    def hideEvent(self, event):  # noqa: N802 - Qt override
+        if self._timer.isActive():
+            self._timer.stop()
+        super().hideEvent(event)
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
+        material.setColorAt(0.0, QColor(255, 255, 255, 9))
+        material.setColorAt(0.42, _tone(theme.DEBT_PRIMARY, 19))
+        material.setColorAt(1.0, QColor(0, 0, 0, 0))
+        painter.setPen(QPen(QColor(255, 255, 255, 21), 1))
+        painter.setBrush(QBrush(material))
+        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+        painter.end()
+
+
+class _ExerciseValidationPath(QFrame):
+    """Small answer -> expected -> feedback rail."""
+
+    _NODES = ("答案", "预期", "反馈")
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._phase = 0.0
+        self._mode = "running"
+        self.setMinimumSize(174, 54)
+        self.setMaximumHeight(58)
+        self.setStyleSheet("background: transparent;")
+
+    def sizeHint(self) -> QSize:
+        return QSize(184, 56)
+
+    def set_state(self, mode: str, phase: float) -> None:
+        self._mode = mode
+        self._phase = phase % 1.0
+        self.update()
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(4, 6, -4, -6)
+
+        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
+        material.setColorAt(0.0, QColor(255, 255, 255, 9))
+        material.setColorAt(0.48, _tone(theme.DEBT_PRIMARY, 20))
+        material.setColorAt(1.0, QColor(0, 0, 0, 22))
+        painter.setPen(QPen(QColor(255, 255, 255, 14), 0.8))
+        painter.setBrush(QBrush(material))
+        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+
+        left = rect.left() + 15
+        right = rect.right() - 15
+        y = rect.center().y() - 2
+        width = max(1.0, right - left)
+        points = [QPointF(left + width * i / 2, y) for i in range(3)]
+
+        for index in range(4):
+            t = (index + 1) / 5
+            grid_y = rect.top() + rect.height() * t
+            painter.setPen(QPen(QColor(255, 255, 255, 8), 0.7))
+            painter.drawLine(QPointF(rect.left() + 8 * (1 - t), grid_y), QPointF(rect.right() - 8 * (1 - t), grid_y))
+
+        painter.setPen(QPen(QColor(0, 0, 0, 48), 3.0))
+        painter.drawLine(QPointF(left, y + 1.8), QPointF(right, y + 1.8))
+        painter.setPen(QPen(QColor(255, 255, 255, 29), 1.0))
+        painter.drawLine(QPointF(left, y), QPointF(right, y))
+
+        active_span = 0.15 + 0.7 * self._phase
+        pulse_x = left + width * active_span
+        painter.setPen(QPen(_tone(theme.ACCENT, 72), 1.7))
+        painter.drawLine(QPointF(max(left, pulse_x - width * 0.18), y), QPointF(pulse_x, y))
+
+        amp = min(8.0, rect.height() * 0.18)
+        prev: QPointF | None = None
+        painter.setPen(QPen(_tone(theme.DEBT_PRIMARY, 62), 1.1))
+        for sample in range(30):
+            t = sample / 29
+            point = QPointF(
+                left + width * t,
+                y + math.sin(t * math.tau * 1.25 + self._phase * math.tau) * amp,
+            )
+            if prev is not None:
+                painter.drawLine(prev, point)
+            prev = point
+
+        active_index = int(self._phase * len(self._NODES)) % len(self._NODES)
+        for index, (label, point) in enumerate(zip(self._NODES, points)):
+            active = index == active_index
+            tone = theme.ACCENT if active else theme.DEBT_SECONDARY
+            radius = 6.2 if active else 5.0
+            node = QLinearGradient(
+                QPointF(point.x() - radius, point.y() - radius),
+                QPointF(point.x() + radius, point.y() + radius),
+            )
+            node.setColorAt(0.0, QColor(255, 255, 255, 50 if active else 30))
+            node.setColorAt(0.48, _tone(tone, 120 if active else 74))
+            node.setColorAt(1.0, QColor(0, 0, 0, 58))
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(0, 0, 0, 48))
+            painter.drawEllipse(QPointF(point.x() + 1.1, point.y() + 1.9), radius + 2.4, radius + 2.4)
+            painter.setPen(QPen(_tone(tone, 124), 1))
+            painter.setBrush(QBrush(node))
+            painter.drawEllipse(point, radius, radius)
+
+            font = QFont()
+            font.setPointSize(7)
+            font.setBold(active)
+            painter.setFont(font)
+            painter.setPen(QColor(theme.FG if active else theme.FG_DIM))
+            painter.drawText(QRectF(point.x() - 24, rect.bottom() - 11, 48, 12), Qt.AlignmentFlag.AlignCenter, label)
+        painter.end()
 
 
 class PredictOutputWidget(QFrame):
@@ -391,6 +583,15 @@ class PredictOutputWidget(QFrame):
             self._hint_btn.setText(f"提示: {self._hint_text}")
             self._hint_btn.setEnabled(False)
 
+    def _show_grading_state(self) -> None:
+        self._submit_btn.setEnabled(False)
+        self._submit_btn.setText("判分中…")
+        self._grade_pill.setText("判分中")
+        self._grade_pill.setStyleSheet(self._pill_qss(theme.ACCENT, theme.BG_PANEL))
+        self._grade_indicator = _ExerciseValidationSignal()
+        self.layout().addWidget(self._grade_indicator)
+        self._grade_indicator.start()
+
     def _on_submit(self) -> None:
         if self._answered:
             return
@@ -405,13 +606,7 @@ class PredictOutputWidget(QFrame):
                 return  # 没选不发
             for rb in self._mcq_buttons:
                 rb.setEnabled(False)
-            self._submit_btn.setEnabled(False)
-            self._submit_btn.setText("判分中…")
-            self._grade_pill.setText("判分中")
-            self._grade_pill.setStyleSheet(self._pill_qss(theme.ACCENT, theme.BG_PANEL))
-            self._grade_indicator = ThinkingIndicator()
-            self._grade_indicator.start("grade")
-            self.layout().addWidget(self._grade_indicator)
+            self._show_grading_state()
             self.submit_requested.emit(ans)
             return
         # 非 mcq 走老路径
@@ -420,14 +615,7 @@ class PredictOutputWidget(QFrame):
         ans = self._answer_input.text().strip()
         if not ans:
             return
-        self._submit_btn.setEnabled(False)
-        self._submit_btn.setText("判分中…")
-        self._grade_pill.setText("判分中")
-        self._grade_pill.setStyleSheet(self._pill_qss(theme.ACCENT, theme.BG_PANEL))
-        # 插入「AI 判分中」动画指示器, show_feedback 时会被覆盖
-        self._grade_indicator = ThinkingIndicator()
-        self._grade_indicator.start("grade")
-        self.layout().addWidget(self._grade_indicator)
+        self._show_grading_state()
         self.submit_requested.emit(ans)
 
     def show_feedback(self, grade: str, feedback: str, expected: str, explanation: str) -> None:

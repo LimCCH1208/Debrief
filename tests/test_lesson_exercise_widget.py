@@ -1,10 +1,12 @@
 from __future__ import annotations
 
 def test_predict_output_widget_feedback_lifecycle(monkeypatch) -> None:
+    monkeypatch.delenv("DEBRIEF_REDUCE_MOTION", raising=False)
+    monkeypatch.delenv("QT_ACCESSIBILITY_REDUCE_MOTION", raising=False)
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication
 
-    from debrief.ui.lesson_page import PredictOutputWidget
+    from debrief.ui.lesson_page import PredictOutputWidget, _ExerciseValidationSignal
 
     app = QApplication.instance() or QApplication([])
     widget = PredictOutputWidget(
@@ -26,11 +28,15 @@ def test_predict_output_widget_feedback_lifecycle(monkeypatch) -> None:
         assert submitted == ["<ok>"]
         assert widget._grade_pill.text() == "判分中"
         assert not widget._submit_btn.isEnabled()
+        assert isinstance(widget._grade_indicator, _ExerciseValidationSignal)
+        assert widget._grade_indicator.accessibleName() == "例题答案验证信号"
+        assert widget._grade_indicator._timer.isActive()
 
         widget.show_feedback("correct", "完全正确 <nice>", "<ok>", "输出来自 print")
         assert widget._grade_pill.text() == "通过"
         assert not widget._submit_btn.isEnabled()
         assert not widget._answer_input.isEnabled()
+        assert widget._grade_indicator is None
         assert widget._feedback_view.isVisible()
         assert "完全正确 &lt;nice&gt;" in widget._feedback_view.toHtml()
         assert "&lt;ok&gt;" in widget._feedback_view.toHtml()
@@ -39,10 +45,12 @@ def test_predict_output_widget_feedback_lifecycle(monkeypatch) -> None:
 
 
 def test_predict_output_widget_mcq_submit(monkeypatch) -> None:
+    monkeypatch.delenv("DEBRIEF_REDUCE_MOTION", raising=False)
+    monkeypatch.delenv("QT_ACCESSIBILITY_REDUCE_MOTION", raising=False)
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication
 
-    from debrief.ui.lesson_page import PredictOutputWidget
+    from debrief.ui.lesson_page import PredictOutputWidget, _ExerciseValidationSignal
 
     app = QApplication.instance() or QApplication([])
     widget = PredictOutputWidget(
@@ -64,6 +72,35 @@ def test_predict_output_widget_mcq_submit(monkeypatch) -> None:
         widget._on_submit()
         assert submitted == ["B"]
         assert widget._grade_pill.text() == "判分中"
+        assert isinstance(widget._grade_indicator, _ExerciseValidationSignal)
         assert all(not button.isEnabled() for button in widget._mcq_buttons)
+    finally:
+        widget.close()
+
+
+def test_predict_output_validation_signal_respects_reduce_motion(monkeypatch) -> None:
+    monkeypatch.setenv("DEBRIEF_REDUCE_MOTION", "1")
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.lesson_page import PredictOutputWidget
+
+    app = QApplication.instance() or QApplication([])
+    widget = PredictOutputWidget(
+        intro="看这段代码会输出什么",
+        code="print('ok')",
+        ex_type="predict_output",
+    )
+    widget.show()
+    app.processEvents()
+
+    try:
+        widget._answer_input.setText("ok")
+        widget._on_submit()
+        app.processEvents()
+
+        assert widget._grade_indicator is not None
+        assert widget._grade_indicator.isVisible()
+        assert not widget._grade_indicator._timer.isActive()
     finally:
         widget.close()
