@@ -24,7 +24,7 @@ Keyboard and Focus:
 - Agent cards, project cards, diagnosis panel, code reference bars, and lesson controls expose keyboard activation or standard button behavior.
 - Focus states use `FOCUS_RING` / `BORDER_HOT` instead of color-only hover.
 - The app-shell navigation rail exposes primary views as focusable buttons with text labels, icons, tooltips, and a text-backed active state rather than relying on the system menu alone.
-- The knowledge tree uses a concept-repair signal strip with text-backed metrics, readable domain grouping, a text-backed empty ledger state, and a right-side text inspector rather than motion-dependent spatial navigation or raw empty table rows.
+- The knowledge tree uses a concept-repair signal strip with text-backed metrics, readable domain grouping, a text-backed empty ledger state, and a right-side text inspector with a static evidence-intake state rather than motion-dependent spatial navigation, raw empty table rows, or placeholder-only inspector fields.
 - The concept panel empty state exposes title, body, code-evidence -> AI-explanation -> review-index steps, and a reduced-motion-safe trace instead of a decorative-only placeholder.
 - The curriculum sidebar exposes lesson sequence, status text, part, duration, concept count, and code-evidence count in each repair-path row instead of relying on color or icons alone.
 - Curriculum sidebar waiting, generating, and error states expose status text and short recovery guidance in addition to the subdued signal rail.
@@ -103,6 +103,8 @@ Visual Evidence:
 - Compact knowledge signal: `tools/test_reports/ui_audit/127_knowledge_tree_concept_signal_compact.png`
 - Knowledge ledger empty state: `tools/test_reports/ui_audit/173_knowledge_ledger_empty_state.png`
 - Compact knowledge ledger empty state: `tools/test_reports/ui_audit/174_knowledge_ledger_empty_state_compact.png`
+- Knowledge inspector evidence intake: `tools/test_reports/ui_audit/183_knowledge_inspector_empty_evidence_intake.png`
+- Compact knowledge inspector evidence intake: `tools/test_reports/ui_audit/184_knowledge_inspector_empty_evidence_compact.png`
 - Settings connected state: `tools/test_reports/ui_audit/80_settings_connection_ready.png`
 - Settings missing-key state: `tools/test_reports/ui_audit/81_settings_connection_missing_key.png`
 - Settings model-link signal: `tools/test_reports/ui_audit/128_settings_model_link_signal_ready.png`

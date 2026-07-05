@@ -331,6 +331,86 @@ class _ConceptSignalStrip(QFrame):
         painter.drawEllipse(point, radius, radius)
 
 
+class _InspectorEmptySignal(QWidget):
+    """Static intake rail for the concept evidence inspector."""
+
+    _STEPS = (
+        ("项目", theme.DEBT_PRIMARY),
+        ("概念", theme.ACCENT),
+        ("证据", theme.STATUS_MASTERED),
+    )
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setMinimumHeight(64)
+        self.setMaximumHeight(74)
+        self.setAccessibleName("概念证据检查器接入信号")
+        self.setStyleSheet("background: transparent;")
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 3.5, -0.5, -3.5)
+
+        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
+        material.setColorAt(0.0, QColor(255, 255, 255, 8))
+        material.setColorAt(0.52, _alpha(theme.DEBT_PRIMARY, 16))
+        material.setColorAt(1.0, QColor(0, 0, 0, 10))
+        painter.setPen(QPen(QColor(255, 255, 255, 20), 1))
+        painter.setBrush(QBrush(material))
+        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+
+        floor = rect.adjusted(16, rect.height() * 0.57, -16, -8)
+        vanishing = QPointF(rect.center().x(), rect.top() + 10)
+        for row in range(3):
+            y = floor.top() + floor.height() * row / 2
+            painter.setPen(QPen(QColor(255, 255, 255, 8 + row * 5), 0.8))
+            painter.drawLine(QPointF(floor.left(), y), QPointF(floor.right(), y))
+        for index in range(5):
+            x = floor.left() + floor.width() * index / 4
+            painter.setPen(QPen(QColor(255, 255, 255, 9), 0.8))
+            painter.drawLine(QPointF(x, floor.bottom()), vanishing)
+
+        left = rect.left() + 24
+        right = rect.right() - 24
+        y = rect.center().y() - 4
+        points = [QPointF(left + (right - left) * index / 2, y) for index in range(3)]
+        painter.setPen(QPen(QColor(0, 0, 0, 42), 3.0))
+        painter.drawLine(QPointF(left, y + 1.6), QPointF(right, y + 1.6))
+        painter.setPen(QPen(QColor(255, 255, 255, 28), 1.0))
+        painter.drawLine(QPointF(left, y), QPointF(right, y))
+
+        for index, ((label, tone), point) in enumerate(zip(self._STEPS, points)):
+            active = index == 1
+            radius = 5.8 if active else 4.8
+            node = QLinearGradient(
+                QPointF(point.x() - radius, point.y() - radius),
+                QPointF(point.x() + radius, point.y() + radius),
+            )
+            node.setColorAt(0.0, QColor(255, 255, 255, 46 if active else 28))
+            node.setColorAt(0.52, _alpha(tone, 114 if active else 72))
+            node.setColorAt(1.0, QColor(0, 0, 0, 62))
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(0, 0, 0, 44))
+            painter.drawEllipse(QPointF(point.x() + 1.0, point.y() + 1.8), radius + 2.0, radius + 2.0)
+            painter.setBrush(QBrush(node))
+            painter.setPen(QPen(_alpha(tone, 118 if active else 82), 1.0))
+            painter.drawEllipse(point, radius, radius)
+
+            font = QFont()
+            font.setPointSize(7)
+            font.setBold(active)
+            painter.setFont(font)
+            painter.setPen(QColor(theme.FG if active else theme.FG_DIM))
+            painter.drawText(
+                QRectF(point.x() - 28, rect.bottom() - 17, 56, 12),
+                Qt.AlignmentFlag.AlignCenter,
+                label,
+            )
+        painter.end()
+
+
 class _KnowledgeInspector(QFrame):
     """Right-side static inspector for the selected concept."""
 
@@ -362,6 +442,9 @@ class _KnowledgeInspector(QFrame):
         self._status.setStyleSheet(f"background: transparent; color: {theme.FG_DIM}; font-size: 12px;")
         layout.addWidget(self._status)
 
+        self._empty_signal = _InspectorEmptySignal()
+        layout.addWidget(self._empty_signal)
+
         self._domain = _InspectorLine("领域")
         self._parent = _InspectorLine("上游概念")
         self._source = _InspectorLine("证据来源")
@@ -369,15 +452,21 @@ class _KnowledgeInspector(QFrame):
         for line in (self._domain, self._parent, self._source, self._review):
             layout.addWidget(line)
         layout.addStretch(1)
+        self.set_empty("选择左侧概念后，这里会显示领域、来源项目和下一次复习。")
 
     def set_empty(self, message: str) -> None:
-        self._title.setText("等待知识记录")
+        self._title.setText("概念证据待绑定")
         self._status.setText(message)
-        for line in (self._domain, self._parent, self._source, self._review):
-            line.set_value("—")
+        self._empty_signal.show()
+        self._domain.set_value("等待概念节点")
+        self._parent.set_value("等待上游关系")
+        self._source.set_value("等待项目复盘证据")
+        self._review.set_value("完成练习后生成")
+        self.setAccessibleDescription(f"概念证据待绑定: {message}")
 
     def set_row(self, row: dict) -> None:
         level = _level_from_row(row)
+        self._empty_signal.hide()
         self._title.setText(str(row.get("concept_name") or "未命名概念"))
         self._status.setText(f"{_LEVEL_LABEL_ZH.get(level, '练习中')} · XP {row.get('xp') or 0}")
         domain = (row.get("domain") or "未分类").strip() or "未分类"
@@ -386,6 +475,7 @@ class _KnowledgeInspector(QFrame):
         self._parent.set_value(str(row.get("parent_concept") or "独立概念"))
         self._source.set_value(_source_summary(row))
         self._review.set_value(str(row.get("next_review_due_at") or "完成下一次练习后生成"))
+        self.setAccessibleDescription(f"{self._title.text()} · {self._status.text()} · {self._source._value.text()}")
 
 
 class _InspectorLine(QWidget):

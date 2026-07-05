@@ -60,7 +60,7 @@ App-shell navigation governance: the Mac client no longer hides primary paths be
 
 AI-generation governance: long waiting states now expose a compact generation rail instead of a generic dot loader. The rail shows stage names, elapsed time, a low-contrast perspective floor, and a single restrained pulse, so the user sees progress structure without turning reading surfaces into animated decoration.
 
-Information architecture governance: dense learning surfaces should become clearer, not louder. The knowledge tree is now a concept-repair signal atlas: the top signal strip turns domains, mastery level, and source evidence into a subdued DNA-like repair trace, while the concept ledger, empty-ledger state, and right-side evidence inspector remain static so users can recall project details without being distracted by unnecessary motion or raw empty-table rows.
+Information architecture governance: dense learning surfaces should become clearer, not louder. The knowledge tree is now a concept-repair signal atlas: the top signal strip turns domains, mastery level, and source evidence into a subdued DNA-like repair trace, while the concept ledger, empty-ledger state, and right-side evidence inspector remain static. The inspector now exposes a text-backed concept-evidence intake state instead of raw placeholder lines, so users can recall project details without being distracted by unnecessary motion or raw empty-table rows.
 
 Curriculum navigation governance: the lesson sidebar now behaves like a repair-path navigator instead of a generic list. Each lesson row exposes status, sequence, part, duration, concept count, and code-evidence count, while the selected state uses a quiet material shift rather than motion.
 
@@ -232,6 +232,8 @@ Chat governance: the AI panel now behaves like a code-bound replay composer inst
 - Compact knowledge signal: `tools/test_reports/ui_audit/127_knowledge_tree_concept_signal_compact.png`
 - Knowledge ledger empty state: `tools/test_reports/ui_audit/173_knowledge_ledger_empty_state.png`
 - Compact knowledge ledger empty state: `tools/test_reports/ui_audit/174_knowledge_ledger_empty_state_compact.png`
+- Knowledge inspector evidence intake: `tools/test_reports/ui_audit/183_knowledge_inspector_empty_evidence_intake.png`
+- Compact knowledge inspector evidence intake: `tools/test_reports/ui_audit/184_knowledge_inspector_empty_evidence_compact.png`
 - Project-to-cockpit motion: `tools/test_reports/ui_audit/52_project_to_cockpit_motion.gif`
 - Empty repair state: `tools/test_reports/ui_audit/56_lesson_empty_depth_state.png`
 

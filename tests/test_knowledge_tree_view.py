@@ -114,6 +114,8 @@ def test_knowledge_tree_view_updates_concept_signal(monkeypatch) -> None:
         assert view._signal_strip._profile["total"] == 2
         assert view._signal_strip._profile["primary_domain"] in {"Python", "测试"}
         assert view._tree.topLevelItemCount() == 2
+        assert not view._inspector._empty_signal.isVisible()
+        assert view._inspector._title.text() in {"函数", "测试桩"}
     finally:
         view.close()
 
@@ -145,6 +147,11 @@ def test_knowledge_tree_empty_rows_use_ledger_state(monkeypatch) -> None:
         assert view._empty_ledger._signal.accessibleName() == "知识账本接入信号"
         assert view._empty_ledger._title.text() == "等待第一组项目概念"
         assert "复盘 → 概念 → 项目记忆" in view._empty_ledger._detail.text()
+        assert view._inspector._empty_signal.isVisible()
+        assert view._inspector._empty_signal.accessibleName() == "概念证据检查器接入信号"
+        assert view._inspector._title.text() == "概念证据待绑定"
+        assert view._inspector._domain._value.text() == "等待概念节点"
+        assert "概念证据待绑定" in view._inspector.accessibleDescription()
         assert view._tree.topLevelItemCount() == 0
         assert view._summary.text() == "0 个概念"
     finally:
