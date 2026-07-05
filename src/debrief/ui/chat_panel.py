@@ -9,7 +9,8 @@ from typing import Callable
 from PySide6.QtCore import QPointF, QRectF, QObject, QSize, Qt, QThread, QTimer, Signal
 from PySide6.QtGui import QBrush, QColor, QFont, QKeyEvent, QLinearGradient, QPainter, QPen, QTextCharFormat, QTextCursor
 from PySide6.QtWidgets import (
-    QHBoxLayout, QLabel, QPushButton, QStackedWidget, QTextBrowser, QTextEdit, QVBoxLayout, QWidget,
+    QFrame, QHBoxLayout, QLabel, QPushButton, QStackedWidget, QTextBrowser, QTextEdit,
+    QVBoxLayout, QWidget,
 )
 
 from . import theme
@@ -58,7 +59,8 @@ class _ChatInput(QTextEdit):
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setPlaceholderText("继续问下去 (Enter 发送, Shift+Enter 换行)…")
+        self.setAccessibleName("AI 复盘输入框")
+        self.setPlaceholderText("继续追问这一行代码，Enter 发送，Shift+Enter 换行")
         self.setFixedHeight(70)
         self.setStyleSheet(
             f"QTextEdit {{ background: {theme.BG_EDITOR}; color: {theme.FG}; "
@@ -67,11 +69,16 @@ class _ChatInput(QTextEdit):
             f"QTextEdit:focus {{ border: 1px solid {theme.FOCUS_RING}; }}"
         )
 
+    def take_text(self) -> str:
+        text = self.toPlainText().strip()
+        if text:
+            self.clear()
+        return text
+
     def keyPressEvent(self, event: QKeyEvent) -> None:
         if event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter) and not (event.modifiers() & Qt.KeyboardModifier.ShiftModifier):
-            text = self.toPlainText().strip()
+            text = self.take_text()
             if text:
-                self.clear()
                 self.submitted.emit(text)
             event.accept()
             return
@@ -89,6 +96,14 @@ def _shorten(text: str, limit: int) -> str:
     if len(text) <= limit:
         return text
     return text[: max(4, limit - 1)] + "…"
+
+
+def _pill_qss(color: str = theme.FG_DIM, background: str | None = None) -> str:
+    return (
+        f"color: {color}; background: {background or theme.BG_ELEVATED}; "
+        f"border: 1px solid #343840; border-radius: {theme.RADIUS_LG}px; "
+        "padding: 5px 9px; font-size: 11px; font-weight: 600;"
+    )
 
 
 class _ChatRepairLens(QWidget):
@@ -356,9 +371,48 @@ class ChatPanel(QWidget):
         self._thinking_timer.timeout.connect(self._tick_thinking)
         self._thinking_dots = 0
 
+        self._composer = QFrame()
+        self._composer.setObjectName("ChatComposer")
+        self._composer.setAccessibleName("AI 复盘输入台")
+        self._composer.setStyleSheet(
+            f"QFrame#ChatComposer {{ background: {theme.BG_SURFACE}; "
+            f"border: 1px solid {theme.BORDER_SOFT}; border-radius: {theme.RADIUS_LG}px; }}"
+            "QLabel { background: transparent; }"
+        )
+        composer_layout = QVBoxLayout(self._composer)
+        composer_layout.setContentsMargins(10, 8, 10, 10)
+        composer_layout.setSpacing(7)
+        composer_head = QHBoxLayout()
+        composer_head.setSpacing(8)
+        composer_title = QLabel("复盘输入")
+        composer_title.setStyleSheet(f"color: {theme.FG}; font-size: 12px; font-weight: 700;")
+        composer_head.addWidget(composer_title)
+        composer_head.addStretch(1)
+        self._composer_scope = QLabel("未绑定代码")
+        self._composer_scope.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self._composer_scope.setMinimumWidth(82)
+        self._composer_scope.setStyleSheet(_pill_qss(theme.FG_FAINT, theme.BG_PANEL))
+        composer_head.addWidget(self._composer_scope)
+        composer_layout.addLayout(composer_head)
+
+        composer_body = QHBoxLayout()
+        composer_body.setSpacing(8)
         self._input = _ChatInput()
+        self._input.setPlaceholderText("先在左侧点一行代码，再问 AI")
         self._input.submitted.connect(self._on_user_submit)
-        layout.addWidget(self._input)
+        composer_body.addWidget(self._input, 1)
+        self._send_btn = QPushButton("发送")
+        self._send_btn.setAccessibleName("发送复盘问题")
+        self._send_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        try:
+            self._send_btn.setIcon(load_icon("message-circle", 14, "white"))
+        except Exception:
+            pass
+        self._send_btn.setStyleSheet(theme.PRIMARY_BTN_QSS)
+        self._send_btn.clicked.connect(self._submit_input_text)
+        composer_body.addWidget(self._send_btn)
+        composer_layout.addLayout(composer_body)
+        layout.addWidget(self._composer)
 
         self._thread: QThread | None = None
         self._worker: StreamWorker | None = None
@@ -384,6 +438,9 @@ class ChatPanel(QWidget):
             self._quick_btn.setAccessibleName("解释这一行")
             self._quick_btn.setEnabled(False)
             self._lens.set_context(None, None, None)
+            self._composer_scope.setText("未绑定代码")
+            self._composer_scope.setStyleSheet(_pill_qss(theme.FG_FAINT, theme.BG_PANEL))
+            self._input.setPlaceholderText("先在左侧点一行代码，再问 AI")
             return
         # Step 2 Part C: 行或文件变了, 老的 3 按钮卡片不再适用, 清掉
         if (self._current_line != line) or (self._current_file_path != file_path):
@@ -398,7 +455,10 @@ class ChatPanel(QWidget):
             short_path = "/".join(parts[-2:]) if len(parts) > 2 else file_path
         except Exception:
             short_path = file_path
-        self._context_label.setText(f"📍 <code>{short_path}</code>:{line} — <span style='color:{theme.FG_FAINT}'>{snippet}</span>")
+        self._context_label.setText(
+            f"<b>代码证据</b> <code>{short_path}</code>:{line} — "
+            f"<span style='color:{theme.FG_FAINT}'>{snippet}</span>"
+        )
         self._context_label.setTextFormat(Qt.TextFormat.RichText)
         self._lens.set_context(short_path, line, line_text)
         # Step 2 Part A: 按钮文字带行号 + 启用
@@ -407,6 +467,9 @@ class ChatPanel(QWidget):
         self._quick_btn.setText(f"解释第 {line} 行")
         self._quick_btn.setAccessibleName(f"解释第 {line} 行")
         self._quick_btn.setEnabled(True)
+        self._composer_scope.setText(f"绑定第 {line} 行")
+        self._composer_scope.setStyleSheet(_pill_qss(theme.ACCENT, theme.BG_PANEL))
+        self._input.setPlaceholderText("继续追问这一行代码，Enter 发送，Shift+Enter 换行")
 
     def _on_quick_btn_clicked(self) -> None:
         """按钮点击: 发 explain_line_requested 信号, main_window 用 anchor 模式调 LLM."""
@@ -440,6 +503,13 @@ class ChatPanel(QWidget):
     def _on_user_submit(self, text: str) -> None:
         self.user_sent.emit(text)
         self._append_bubble("user", text)
+
+    def _submit_input_text(self) -> None:
+        text = self._input.take_text()
+        if not text:
+            self._input.setFocus()
+            return
+        self._on_user_submit(text)
 
     # ---------- 思考中 / 思考失败 指示器 (Step 2c+) ----------
     def _start_thinking_indicator(self) -> None:
@@ -485,6 +555,8 @@ class ChatPanel(QWidget):
         self._show_chat_body()
         cur = self._view.textCursor()
         cur.movePosition(QTextCursor.MoveOperation.End)
+        if self._view.document().characterCount() > 1:
+            cur.insertBlock()
         # Workflow B+: 复盘标题加 accent 色 + 加粗 + 用 border-left 模拟 section title
         # (QTextBrowser HTML 支持 border-left)
         cur.insertHtml(
@@ -519,8 +591,9 @@ class ChatPanel(QWidget):
         self._buffer.append(chunk)
         cur = self._view.textCursor()
         cur.movePosition(QTextCursor.MoveOperation.End)
-        # insertText 会用当前 charFormat —— 我们 start 时设的 FG 色 + 缩进 block
-        cur.insertText(chunk)
+        fmt = QTextCharFormat()
+        fmt.setForeground(QColor(theme.FG))
+        cur.insertText(chunk, fmt)
         self._view.setTextCursor(cur)
         self._view.ensureCursorVisible()
 
@@ -583,6 +656,7 @@ class ChatPanel(QWidget):
         else:
             html = f'<div style="margin:10px 0;color:#ff6b6b">{_escape(text)}</div>'
         cur.insertHtml(html)
+        cur.insertBlock()
         self._view.setTextCursor(cur)
         self._view.ensureCursorVisible()
 

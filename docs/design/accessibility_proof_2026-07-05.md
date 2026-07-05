@@ -33,6 +33,7 @@ Keyboard and Focus:
 - Concept mastery ledger exposes pending, learning, mastered, total count, source location text, tooltips, and empty state text in addition to icons and rail color.
 - Practice validation exposes runtime, timeout, run state, output state, sandbox blocked state, pass/fail text, and syntax status as text in addition to rail color.
 - Lesson exercise cards expose exercise type, answer state, grading state, pass/repair result, expected output, and explanation text, not color alone.
+- Chat replay composer exposes bound/unbound code state, input placeholder, send button, user question label, AI replay label, and compact-width behavior as text.
 
 Screen Reader Labels:
 
@@ -85,6 +86,9 @@ Visual Evidence:
 - Lesson exercise validation correct: `tools/test_reports/ui_audit/103_lesson_exercise_validation_correct.png`
 - Lesson exercise validation repair: `tools/test_reports/ui_audit/104_lesson_exercise_validation_wrong.png`
 - Compact lesson exercise validation: `tools/test_reports/ui_audit/105_lesson_exercise_validation_compact.png`
+- Chat replay composer unbound: `tools/test_reports/ui_audit/106_chat_replay_composer_unbound.png`
+- Chat replay composer bound: `tools/test_reports/ui_audit/107_chat_replay_composer_bound.png`
+- Compact chat replay composer: `tools/test_reports/ui_audit/108_chat_replay_composer_compact.png`
 - Onboarding focus layer: `tools/test_reports/ui_audit/43_onboarding_muted_focus_tooltip.png`
 - Project transition motion: `tools/test_reports/ui_audit/52_project_to_cockpit_motion.gif`
 - Project transition depth state: `tools/test_reports/ui_audit/55_project_transition_depth_overlay.png`

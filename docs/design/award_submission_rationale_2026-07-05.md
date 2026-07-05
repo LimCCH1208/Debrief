@@ -34,6 +34,7 @@ That grammar now appears across:
 - Concept mastery ledger for reviewable learning memory.
 - Practice validation surface for sandboxed concept checks.
 - Lesson exercise validation cards for graded learning feedback.
+- Chat replay composer for code-bound AI questions.
 
 ## Why It Deserves Gold Consideration
 
@@ -69,6 +70,8 @@ Practice governance: the practice panel now behaves like a validation surface in
 
 Exercise feedback governance: lesson exercises now behave like validation cards instead of generic answer forms. They expose exercise type, answer state, grading state, pass/repair result, expected output, and explanation in a calm card that keeps the learner inside the lesson flow.
 
+Chat governance: the AI panel now behaves like a code-bound replay composer instead of a generic chat box. It exposes whether a code line is bound, keeps the send action discoverable, separates user questions from AI replay blocks, and preserves compact-width usability.
+
 ## Submission Evidence
 
 - Diagnosis UI: `tools/test_reports/ui_audit/37_agent_discovery_muted_geometry.png`
@@ -103,6 +106,9 @@ Exercise feedback governance: lesson exercises now behave like validation cards 
 - Lesson exercise validation correct: `tools/test_reports/ui_audit/103_lesson_exercise_validation_correct.png`
 - Lesson exercise validation repair: `tools/test_reports/ui_audit/104_lesson_exercise_validation_wrong.png`
 - Compact lesson exercise validation: `tools/test_reports/ui_audit/105_lesson_exercise_validation_compact.png`
+- Chat replay composer unbound: `tools/test_reports/ui_audit/106_chat_replay_composer_unbound.png`
+- Chat replay composer bound: `tools/test_reports/ui_audit/107_chat_replay_composer_bound.png`
+- Compact chat replay composer: `tools/test_reports/ui_audit/108_chat_replay_composer_compact.png`
 - Onboarding focus: `tools/test_reports/ui_audit/43_onboarding_muted_focus_tooltip.png`
 - Depth motion strip: `tools/test_reports/ui_audit/54_debt_map_depth_motion_strip.png`
 - Project transition depth: `tools/test_reports/ui_audit/55_project_transition_depth_overlay.png`
