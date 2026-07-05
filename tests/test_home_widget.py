@@ -1,0 +1,54 @@
+from __future__ import annotations
+
+from debrief.ui.home_widget import _rank_for_xp, _rank_progress
+
+
+def test_home_widget_rank_progress_between_thresholds() -> None:
+    assert _rank_for_xp(0) == "8 kyu"
+    assert _rank_for_xp(5200) == "1 kyu"
+    assert _rank_for_xp(9000) == "1 dan"
+
+    progress = _rank_progress(250)
+
+    assert progress == {
+        "rank": "7 kyu",
+        "next_rank": "6 kyu",
+        "remaining": 250,
+        "progress": 17,
+    }
+
+
+def test_home_widget_updates_shell_pulse(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.home_widget import HomeWidget
+
+    app = QApplication.instance() or QApplication([])
+    widget = HomeWidget()
+    widget.update_state(525, mastered_count=3, due_count=1, reward_count=0)
+    widget.show()
+    app.processEvents()
+
+    try:
+        assert widget.accessibleName() == "学习进度脉冲"
+        assert widget._rank_label.text() == "6 kyu"
+        assert widget._xp_label.text() == "525 XP"
+        assert widget._progress._progress == 6
+        assert "3 掌握" in widget._detail_label.text()
+        assert "1 待复习" in widget._detail_label.text()
+    finally:
+        widget.close()
+
+
+def test_home_widget_surfaces_reward(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.home_widget import HomeWidget
+
+    app = QApplication.instance() or QApplication([])
+    widget = HomeWidget()
+    widget.show_reward({"title": "Clean Solve", "xp": 20})
+
+    assert widget._detail_label.text() == "Clean +20 XP"

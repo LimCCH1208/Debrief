@@ -299,15 +299,17 @@ class CurriculumController:
         try:
             from ..engine import variable_reward, xp_calculator
             xp_gained = xp_calculator.xp_for_grade(grade)
+            reward = None
             if grade == "correct":
                 reward = variable_reward.roll()
                 if reward:
                     logger.info("variable reward triggered: {}", reward)
-                    # MVP: 仅 log, 不弹窗 (后续接 home_widget.show_reward)
             if hasattr(mw, "_total_xp"):
                 mw._total_xp = (mw._total_xp or 0) + xp_gained
                 if hasattr(mw, "_home_widget") and mw._home_widget is not None:
                     mw._home_widget.update_state(mw._total_xp, 0, 0, 0)
+            if reward and hasattr(mw, "_home_widget") and mw._home_widget is not None:
+                mw._home_widget.show_reward(reward)
         except Exception:
             logger.exception("XP/reward 计算挂了, 忽略")
 

@@ -83,6 +83,8 @@ Practice governance: the practice panel now behaves like a validation surface in
 
 Exercise feedback governance: lesson exercises now behave like validation cards instead of generic answer forms. They expose exercise type, answer state, grading state, pass/repair result, expected output, and explanation in a calm card that keeps the learner inside the lesson flow.
 
+Learning-feedback governance: XP and rewards no longer live in a hidden gamification object. The app shell now carries a compact learning pulse with rank, XP, next-rank progress, due-review/mastery summary, and short reward feedback, so progress is visible without turning the interface into a game dashboard.
+
 Chat governance: the AI panel now behaves like a code-bound replay composer instead of a generic chat box. It exposes whether a code line is bound, keeps the send action discoverable, separates user questions from AI replay blocks, and preserves compact-width usability.
 
 ## Submission Evidence
@@ -103,6 +105,9 @@ Chat governance: the AI panel now behaves like a code-bound replay composer inst
 - Settings model-link signal: `tools/test_reports/ui_audit/128_settings_model_link_signal_ready.png`
 - Settings missing-key signal: `tools/test_reports/ui_audit/129_settings_model_link_signal_missing_key.png`
 - Compact settings model-link signal: `tools/test_reports/ui_audit/130_settings_model_link_signal_compact.png`
+- Home learning pulse: `tools/test_reports/ui_audit/134_home_learning_pulse.png`
+- Home learning pulse reward: `tools/test_reports/ui_audit/135_home_learning_pulse_reward.png`
+- Shell learning pulse integration: `tools/test_reports/ui_audit/136_shell_learning_pulse_statusbar.png`
 - Calendar replay trail: `tools/test_reports/ui_audit/82_calendar_replay_trail.png`
 - Compact calendar replay trail: `tools/test_reports/ui_audit/83_calendar_replay_trail_compact.png`
 - Day summary dialog: `tools/test_reports/ui_audit/84_day_summary_dialog_material.png`

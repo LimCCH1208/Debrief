@@ -131,15 +131,9 @@ class MainWindow(QMainWindow):
         self._split_view = self._build_split_view()
         self._stack.addWidget(self._split_view)
 
-        # Workflow E: 闯关游戏化 MVP — XP 内存累计 + HomeWidget 实例化
-        # 不入主布局 (避免破坏 splitter), v2 决定挂哪. import smoke 通过即可.
+        # Workflow E: XP memory, mounted after the status bar exists.
         self._total_xp = 0
-        try:
-            from .home_widget import HomeWidget
-            self._home_widget = HomeWidget(self)
-            self._home_widget.hide()
-        except Exception:
-            self._home_widget = None
+        self._home_widget = None
 
         # Step 2f: 课程大纲 view (第 2 页)
         from .curriculum_view import CurriculumView
@@ -185,6 +179,13 @@ class MainWindow(QMainWindow):
         self._debt_label.hide()
         self._debt_label.setStyleSheet(f"color: {theme.FG_DIM};")
         self._debt_label.text_changed.connect(self._shell_status.set_debt)
+        try:
+            from .home_widget import HomeWidget
+            self._home_widget = HomeWidget(self)
+            sb.addPermanentWidget(self._home_widget)
+        except Exception:
+            logger.exception("HomeWidget 初始化失败")
+            self._home_widget = None
 
         # Hotfix 4: 最简方案 — 先 setStyleSheet (GLOBAL_QSS 已删 QWidget font-family),
         # 再统一 setFont. 不再用多个 setStyleSheet 反复设, 避免渲染 bug.

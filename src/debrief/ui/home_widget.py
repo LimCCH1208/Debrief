@@ -1,58 +1,121 @@
-"""Minimal gamification home widget.
-
-The restored MainWindow keeps this widget off-layout for now, but the controller
-already updates it after exercise grading. Keeping the real API in place lets
-the next UI pass mount it without touching the learning flow again.
-"""
+"""Compact learning progress pulse for the app shell."""
 from __future__ import annotations
 
-from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QProgressBar, QVBoxLayout
+from PySide6.QtCore import QRectF, QSize, Qt
+from PySide6.QtGui import QBrush, QColor, QLinearGradient, QPainter, QPen
+from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QWidget
 
 from . import theme
 
 
+_RANK_THRESHOLDS = [
+    (0, "8 kyu"),
+    (200, "7 kyu"),
+    (500, "6 kyu"),
+    (900, "5 kyu"),
+    (1400, "4 kyu"),
+    (2200, "3 kyu"),
+    (3500, "2 kyu"),
+    (5200, "1 kyu"),
+    (8000, "1 dan"),
+]
+
+
+def _alpha(color: str | QColor, value: int) -> QColor:
+    qcolor = QColor(color)
+    qcolor.setAlpha(max(0, min(255, value)))
+    return qcolor
+
+
+class _XpSignalRail(QWidget):
+    """Tiny shell rail for rank progress."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._progress = 0
+        self.setMinimumWidth(72)
+        self.setMaximumWidth(92)
+        self.setFixedHeight(12)
+        self.setAccessibleName("XP 段位进度")
+        self.setStyleSheet("background: transparent;")
+
+    def sizeHint(self) -> QSize:
+        return QSize(84, 12)
+
+    def set_progress(self, value: int) -> None:
+        self._progress = max(0, min(100, int(value or 0)))
+        self.update()
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 3.5, -0.5, -3.5)
+        painter.setPen(QPen(QColor(255, 255, 255, 24), 1))
+        painter.setBrush(QColor(theme.BG_EDITOR))
+        painter.drawRoundedRect(rect, 3, 3)
+        if self._progress <= 0:
+            painter.end()
+            return
+        fill = QRectF(rect.left(), rect.top(), rect.width() * self._progress / 100, rect.height())
+        material = QLinearGradient(fill.topLeft(), fill.topRight())
+        material.setColorAt(0.0, _alpha(theme.DEBT_PRIMARY, 92))
+        material.setColorAt(1.0, _alpha(theme.STATUS_MASTERED, 118))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QBrush(material))
+        painter.drawRoundedRect(fill, 3, 3)
+        painter.end()
+
+
 class HomeWidget(QFrame):
-    """Compact XP/rank summary used by the gamification layer."""
+    """Compact XP/rank summary mounted in the shell status bar."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
         self._total_xp = 0
+        self.setObjectName("HomeWidget")
+        self.setAccessibleName("学习进度脉冲")
+        self.setMinimumWidth(292)
+        self.setMaximumWidth(360)
+        self.setFixedHeight(34)
         self.setStyleSheet(
-            f"QFrame {{ background: {theme.BG_PANEL}; border: 1px solid {theme.BORDER}; "
-            "border-radius: 6px; }\n"
+            f"QFrame#HomeWidget {{ background: {theme.BG_SURFACE}; "
+            f"border: 1px solid {theme.BORDER_SOFT}; "
+            f"border-radius: {theme.RADIUS_LG}px; }}\n"
             "QLabel { background: transparent; }"
         )
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(12, 10, 12, 10)
-        layout.setSpacing(8)
 
-        row = QHBoxLayout()
+        row = QHBoxLayout(self)
+        row.setContentsMargins(10, 5, 10, 5)
+        row.setSpacing(8)
+
         self._rank_label = QLabel("8 kyu")
-        self._rank_label.setStyleSheet(f"color: {theme.FG}; font-size: 13px; font-weight: 600;")
+        self._rank_label.setMinimumWidth(42)
+        self._rank_label.setStyleSheet(f"color: {theme.FG}; font-size: 12px; font-weight: 750;")
         row.addWidget(self._rank_label)
-        row.addStretch(1)
+
+        self._progress = _XpSignalRail()
+        row.addWidget(self._progress)
+
+        copy = QHBoxLayout()
+        copy.setContentsMargins(0, 0, 0, 0)
+        copy.setSpacing(5)
         self._xp_label = QLabel("0 XP")
-        self._xp_label.setAlignment(Qt.AlignmentFlag.AlignRight)
-        self._xp_label.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 12px;")
-        row.addWidget(self._xp_label)
-        layout.addLayout(row)
+        self._xp_label.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        self._xp_label.setStyleSheet(f"color: {theme.ACCENT}; font-size: 11px; font-weight: 700;")
+        copy.addWidget(self._xp_label)
 
-        self._progress = QProgressBar()
-        self._progress.setRange(0, 100)
-        self._progress.setValue(12)
-        self._progress.setTextVisible(False)
-        self._progress.setFixedHeight(8)
-        self._progress.setStyleSheet(
-            f"QProgressBar {{ background: {theme.BG_EDITOR}; border: 1px solid {theme.BORDER}; "
-            "border-radius: 4px; }\n"
-            f"QProgressBar::chunk {{ background: {theme.ACCENT}; border-radius: 3px; }}"
-        )
-        layout.addWidget(self._progress)
+        self._detail_label = QLabel("等待练习")
+        self._detail_label.setMinimumWidth(72)
+        self._detail_label.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        self._detail_label.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 10px;")
+        copy.addWidget(self._detail_label)
+        row.addLayout(copy, 1)
 
-        self._detail_label = QLabel("开始复盘后会积累 XP")
-        self._detail_label.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 11px;")
-        layout.addWidget(self._detail_label)
+        self.update_state(0, 0, 0, 0)
+
+    def sizeHint(self) -> QSize:
+        return QSize(332, 34)
 
     def update_state(
         self,
@@ -63,40 +126,52 @@ class HomeWidget(QFrame):
     ) -> None:
         """Update the visible XP summary."""
         self._total_xp = max(0, int(total_xp or 0))
-        self._rank_label.setText(_rank_for_xp(self._total_xp))
+        progress = _rank_progress(self._total_xp)
+        self._rank_label.setText(progress["rank"])
         self._xp_label.setText(f"{self._total_xp} XP")
-        self._progress.setValue(max(12, min(100, self._total_xp % 100)))
+        self._progress.set_progress(progress["progress"])
         bits = []
         if mastered_count:
-            bits.append(f"{mastered_count} 个概念已掌握")
+            bits.append(f"{mastered_count} 掌握")
         if due_count:
-            bits.append(f"{due_count} 个概念今日复习")
+            bits.append(f"{due_count} 待复习")
         if reward_count:
-            bits.append(f"{reward_count} 次奖励")
-        self._detail_label.setText(" · ".join(bits) if bits else "继续做题会推进段位")
+            bits.append(f"{reward_count} 奖励")
+        self._detail_label.setText(" · ".join(bits) if bits else f"距 {progress['next_rank']} {progress['remaining']}XP")
+        self.setToolTip(f"{progress['rank']} · {self._total_xp} XP · 距 {progress['next_rank']} 还差 {progress['remaining']} XP")
 
     def show_reward(self, reward: dict) -> None:
         """Surface a reward in the compact widget."""
         title = str(reward.get("title") or "奖励")
+        title = title.strip().split()[0] if title.strip() else "奖励"
         xp = int(reward.get("xp") or 0)
         suffix = f" +{xp} XP" if xp else ""
         self._detail_label.setText(f"{title}{suffix}")
 
 
 def _rank_for_xp(xp: int) -> str:
-    thresholds = [
-        (0, "8 kyu"),
-        (200, "7 kyu"),
-        (500, "6 kyu"),
-        (900, "5 kyu"),
-        (1400, "4 kyu"),
-        (2200, "3 kyu"),
-        (3500, "2 kyu"),
-        (5200, "1 kyu"),
-        (8000, "1 dan"),
-    ]
-    rank = thresholds[0][1]
-    for threshold, label in thresholds:
+    rank = _RANK_THRESHOLDS[0][1]
+    for threshold, label in _RANK_THRESHOLDS:
         if xp >= threshold:
             rank = label
     return rank
+
+
+def _rank_progress(xp: int) -> dict[str, int | str]:
+    xp = max(0, int(xp or 0))
+    current_index = 0
+    for index, (threshold, _label) in enumerate(_RANK_THRESHOLDS):
+        if xp >= threshold:
+            current_index = index
+    current_threshold, rank = _RANK_THRESHOLDS[current_index]
+    if current_index >= len(_RANK_THRESHOLDS) - 1:
+        return {"rank": rank, "next_rank": rank, "remaining": 0, "progress": 100}
+    next_threshold, next_rank = _RANK_THRESHOLDS[current_index + 1]
+    span = max(1, next_threshold - current_threshold)
+    progress = int(round((xp - current_threshold) / span * 100))
+    return {
+        "rank": rank,
+        "next_rank": next_rank,
+        "remaining": max(0, next_threshold - xp),
+        "progress": max(0, min(100, progress)),
+    }

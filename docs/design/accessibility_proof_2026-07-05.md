@@ -14,7 +14,7 @@ Contrast:
 
 Reduced Motion:
 
-- Automated tests: `tests/test_theme_accessibility.py`, `tests/test_settings_dialog.py`, `tests/test_project_intake_signal.py`, and component-specific UI tests.
+- Automated tests: `tests/test_theme_accessibility.py`, `tests/test_settings_dialog.py`, `tests/test_project_intake_signal.py`, `tests/test_home_widget.py`, `tests/test_main_window_shell.py`, and component-specific UI tests.
 - Runtime flags: `DEBRIEF_REDUCE_MOTION` and `QT_ACCESSIBILITY_REDUCE_MOTION`.
 - Components respecting reduced motion: `DebtMapWidget` spatial repair pulses, agent discovery memory-intake trace, project-intake drag signal, curriculum project handoff rail, split-workbench repair context ribbon, chat repair lens, practice action rail, concept mastery rail, settings model-link signal, Mac shell status rail, lesson feedback animation, app-shell page fade, onboarding tooltip fade, and project transition overlay.
 - Selective motion guard: the shell status rail stays static in idle and completed states, and only animates during active process states such as import, diagnosis, AI review, scanning, generation, or practice-running. The knowledge-tree concept signal strip also respects reduced-motion settings; the concept ledger and evidence inspector remain static.
@@ -38,6 +38,7 @@ Keyboard and Focus:
 - Concept mastery ledger exposes pending, learning, mastered, total count, source location text, tooltips, and empty state text in addition to icons and rail color.
 - Practice validation exposes runtime, timeout, run state, output state, sandbox blocked state, pass/fail text, and syntax status as text in addition to rail color.
 - Lesson exercise cards expose exercise type, answer state, grading state, pass/repair result, expected output, and explanation text, not color alone.
+- Learning pulse exposes rank, XP, next-rank distance, mastered count, due-review count, and reward text in addition to the visual progress rail.
 - Chat replay composer exposes bound/unbound code state, input placeholder, send button, user question label, AI replay label, and compact-width behavior as text.
 
 Screen Reader Labels:
@@ -89,6 +90,9 @@ Visual Evidence:
 - Settings model-link signal: `tools/test_reports/ui_audit/128_settings_model_link_signal_ready.png`
 - Settings missing-key signal: `tools/test_reports/ui_audit/129_settings_model_link_signal_missing_key.png`
 - Compact settings model-link signal: `tools/test_reports/ui_audit/130_settings_model_link_signal_compact.png`
+- Home learning pulse: `tools/test_reports/ui_audit/134_home_learning_pulse.png`
+- Home learning pulse reward: `tools/test_reports/ui_audit/135_home_learning_pulse_reward.png`
+- Shell learning pulse integration: `tools/test_reports/ui_audit/136_shell_learning_pulse_statusbar.png`
 - Calendar replay trail: `tools/test_reports/ui_audit/82_calendar_replay_trail.png`
 - Compact calendar replay trail: `tools/test_reports/ui_audit/83_calendar_replay_trail_compact.png`
 - Day summary dialog: `tools/test_reports/ui_audit/84_day_summary_dialog_material.png`
