@@ -26,7 +26,7 @@ Keyboard and Focus:
 - The app-shell navigation rail exposes primary views as focusable buttons with text labels, icons, tooltips, and a text-backed active state rather than relying on the system menu alone.
 - The knowledge tree uses a concept-repair signal strip with text-backed metrics, readable domain grouping, a full-row material selection state, a text-backed empty ledger state, and a right-side text inspector with static empty and selected-concept evidence rails rather than motion-dependent spatial navigation, raw empty table rows, hard per-cell selection blocks, or placeholder-only inspector fields.
 - The concept panel empty state exposes title, body, code-evidence -> AI-explanation -> review-index steps, and a reduced-motion-safe trace instead of a decorative-only placeholder.
-- The curriculum sidebar exposes lesson sequence, status text, part, duration, concept count, and code-evidence count in each repair-path row instead of relying on color or icons alone.
+- The curriculum sidebar and top progress rail expose lesson sequence, status text, part, duration, concept count, code-evidence count, and read/total progress text instead of relying on color, icons, or rail fill alone.
 - Curriculum sidebar waiting, generating, and error states expose status text and short recovery guidance in addition to the subdued signal rail.
 - Single-lesson generation failures expose the failed lesson title, plain-text model reason, preserved-sidebar continuity, and a standard retry button scoped to the current lesson; the 3D repair signal is explanatory support only.
 - The lesson path intake, checkpoint rail, and final action dock expose the learning path as text: source, content, next step, understanding project evidence, validating with practice, asking AI, and archiving into project memory.
@@ -70,6 +70,8 @@ Visual Evidence:
 - Depth motion debt map: `tools/test_reports/ui_audit/54_debt_map_depth_motion_strip.png`
 - Compact curriculum handoff rail: `tools/test_reports/ui_audit/58_curriculum_handoff_1024.png`
 - Handoff rail motion: `tools/test_reports/ui_audit/59_project_handoff_rail_motion_strip.png`
+- Curriculum material progress rail: `tools/test_reports/ui_audit/197_curriculum_material_progress_rail.png`
+- Compact curriculum material progress rail: `tools/test_reports/ui_audit/198_curriculum_material_progress_rail_compact.png`
 - Curriculum repair-path sidebar: `tools/test_reports/ui_audit/111_curriculum_repair_path_sidebar.png`
 - Compact curriculum repair-path sidebar: `tools/test_reports/ui_audit/112_curriculum_repair_path_sidebar_1024.png`
 - Curriculum sidebar no-project state: `tools/test_reports/ui_audit/119_curriculum_sidebar_state_no_project.png`

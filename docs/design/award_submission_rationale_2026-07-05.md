@@ -62,7 +62,7 @@ AI-generation governance: long waiting states now expose a compact generation ra
 
 Information architecture governance: dense learning surfaces should become clearer, not louder. The knowledge tree is now a concept-repair signal atlas: the top signal strip turns domains, mastery level, and source evidence into a subdued DNA-like repair trace, while the concept ledger, empty-ledger state, and right-side evidence inspector remain static. The concept ledger now uses a calm full-row material selection instead of the old per-cell table highlight, and the inspector exposes both a text-backed concept-evidence intake state and a selected-concept evidence rail for concept -> source -> review, so users can recall project details without being distracted by unnecessary motion, generic field rows, or raw empty-table placeholders.
 
-Curriculum navigation governance: the lesson sidebar now behaves like a repair-path navigator instead of a generic list. Each lesson row exposes status, sequence, part, duration, concept count, and code-evidence count, while the selected state uses a quiet material shift rather than motion.
+Curriculum navigation governance: the lesson sidebar now behaves like a repair-path navigator instead of a generic list. Each lesson row exposes status, sequence, part, duration, concept count, and code-evidence count, while the selected state uses a quiet material shift rather than motion. The top-bar reading progress now uses a static material rail with lesson nodes and text-backed progress instead of a flat single-color system progress chunk.
 
 Curriculum state governance: the curriculum sidebar no longer falls back to raw placeholder strings when there is no project, when AI is generating, or when course generation fails. These states now use compact signal cards with status text, short recovery guidance, a subdued data-rail, and restrained tone colors that match the right-side repair state.
 
@@ -199,6 +199,8 @@ Chat governance: the AI panel now behaves like a code-bound replay composer inst
 - Curriculum handoff rail: `tools/test_reports/ui_audit/57_curriculum_project_handoff_rail.png`
 - Compact handoff rail: `tools/test_reports/ui_audit/58_curriculum_handoff_1024.png`
 - Handoff rail motion strip: `tools/test_reports/ui_audit/59_project_handoff_rail_motion_strip.png`
+- Curriculum material progress rail: `tools/test_reports/ui_audit/197_curriculum_material_progress_rail.png`
+- Compact curriculum material progress rail: `tools/test_reports/ui_audit/198_curriculum_material_progress_rail_compact.png`
 - Curriculum repair-path sidebar: `tools/test_reports/ui_audit/111_curriculum_repair_path_sidebar.png`
 - Compact curriculum repair-path sidebar: `tools/test_reports/ui_audit/112_curriculum_repair_path_sidebar_1024.png`
 - Curriculum sidebar no-project state: `tools/test_reports/ui_audit/119_curriculum_sidebar_state_no_project.png`

@@ -184,6 +184,77 @@ def _color(color: str | QColor, alpha: int) -> QColor:
     return qcolor
 
 
+class _LessonProgressRail(QProgressBar):
+    """Material lesson-progress rail for the always-visible curriculum top bar."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setTextVisible(False)
+        self.setMinimumSize(142, 28)
+        self.setMaximumWidth(176)
+        self.setStyleSheet("background: transparent; border: none;")
+
+    def sizeHint(self) -> QSize:
+        return QSize(164, 28)
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 3.5, -0.5, -3.5)
+
+        shell = QLinearGradient(rect.topLeft(), rect.bottomRight())
+        shell.setColorAt(0.0, QColor(255, 255, 255, 9))
+        shell.setColorAt(0.54, QColor(39, 43, 49, 206))
+        shell.setColorAt(1.0, QColor(0, 0, 0, 28))
+        painter.setPen(QPen(QColor(255, 255, 255, 20), 1))
+        painter.setBrush(QBrush(shell))
+        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+
+        track = QRectF(rect.left() + 9, rect.center().y() - 3.3, rect.width() - 18, 6.6)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(0, 0, 0, 76))
+        painter.drawRoundedRect(track.adjusted(0, 1.2, 0, 1.2), 3.3, 3.3)
+        painter.setBrush(QColor(255, 255, 255, 18))
+        painter.drawRoundedRect(track, 3.3, 3.3)
+
+        minimum = self.minimum()
+        maximum = self.maximum()
+        span = max(1, maximum - minimum)
+        ratio = max(0.0, min(1.0, (self.value() - minimum) / span))
+        if ratio > 0:
+            fill = QRectF(track)
+            fill.setWidth(max(7.0, track.width() * ratio))
+            glow = QLinearGradient(fill.topLeft(), fill.topRight())
+            glow.setColorAt(0.0, _color(theme.ACCENT, 66))
+            glow.setColorAt(0.58, _color(theme.DEBT_PRIMARY, 126))
+            glow.setColorAt(1.0, _color(theme.STATUS_MASTERED, 80))
+            painter.setBrush(QBrush(glow))
+            painter.drawRoundedRect(fill, 3.3, 3.3)
+            painter.setPen(QPen(QColor(255, 255, 255, 42), 0.8))
+            painter.drawLine(
+                QPointF(fill.left() + 4, fill.top() + 1.1),
+                QPointF(fill.right() - 4, fill.top() + 1.1),
+            )
+
+        if 1 < maximum <= 8:
+            for idx in range(maximum):
+                x = track.left() + track.width() * idx / max(1, maximum - 1)
+                completed = idx < self.value()
+                radius = 2.8 if completed else 2.2
+                painter.setPen(QPen(QColor(255, 255, 255, 46 if completed else 22), 0.8))
+                painter.setBrush(_color(theme.ACCENT, 160) if completed else QColor(255, 255, 255, 38))
+                painter.drawEllipse(QPointF(x, track.center().y()), radius, radius)
+
+        text = self.format() or f"{self.value()}/{maximum}"
+        font = QFont()
+        font.setPointSize(9)
+        font.setWeight(QFont.Weight.DemiBold)
+        painter.setFont(font)
+        painter.setPen(QColor(theme.FG_DIM))
+        painter.drawText(rect, Qt.AlignmentFlag.AlignCenter, text)
+        painter.end()
+
+
 _STATUS_ROW_SPEC = {
     "completed": ("已读", theme.STATUS_MASTERED),
     "current": ("当前", theme.ACCENT),
@@ -811,20 +882,11 @@ class CurriculumView(QWidget):
         self._handoff_rail = _ProjectHandoffRail()
         topbar.addWidget(self._handoff_rail, 1)
 
-        self._progress = QProgressBar()
+        self._progress = _LessonProgressRail()
         self._progress.setAccessibleName("课程阅读进度")
         self._progress.setMaximum(100)
         self._progress.setValue(0)
         self._progress.setFormat("0/0")
-        self._progress.setMaximumWidth(160)
-        self._progress.setStyleSheet(
-            f"QProgressBar {{ background: {theme.BG_SURFACE}; "
-            f"border: 1px solid {theme.BORDER_SOFT}; "
-            f"border-radius: {theme.RADIUS_LG}px; text-align: center; "
-            f"color: {theme.FG_DIM}; height: 17px; }}"
-            f"QProgressBar::chunk {{ background: {theme.ACCENT}; "
-            f"border-radius: {theme.RADIUS_LG}px; }}"
-        )
         topbar.addWidget(self._progress)
 
         self._regen_btn = QPushButton("重新生成课程")
@@ -1060,6 +1122,7 @@ class CurriculumView(QWidget):
         self._progress.setMaximum(max(total, 1))
         self._progress.setValue(done)
         self._progress.setFormat(f"{done}/{total} 已读")
+        self._progress.setAccessibleDescription(f"课程阅读进度: {done} / {total} 已读")
         # Step 2g: 按 Part 分组, 每 Part 前面插一行不可选 header
         part_titles = {
             1: "Part 1 · Python 入门",

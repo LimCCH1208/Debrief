@@ -43,7 +43,7 @@ def test_curriculum_sidebar_uses_repair_row_cards(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication
 
-    from debrief.ui.curriculum_view import CurriculumView, _LessonListItem
+    from debrief.ui.curriculum_view import CurriculumView, _LessonListItem, _LessonProgressRail
 
     app = QApplication.instance() or QApplication([])
     view = CurriculumView()
@@ -54,6 +54,9 @@ def test_curriculum_sidebar_uses_repair_row_cards(monkeypatch) -> None:
 
     try:
         assert view._progress.format() == "1/3 已读"
+        assert isinstance(view._progress, _LessonProgressRail)
+        assert "QProgressBar::chunk" not in view._progress.styleSheet()
+        assert view._progress.accessibleDescription() == "课程阅读进度: 1 / 3 已读"
         assert set(view._lesson_cards) == {"l1", "l2", "l3"}
         current_card = view._lesson_cards["l2"]
         assert current_card._status_label.text() == "当前"
