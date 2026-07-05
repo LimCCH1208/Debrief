@@ -4,14 +4,14 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
-from PySide6.QtCore import QModelIndex, QSortFilterProxyModel, Qt, Signal
+from PySide6.QtCore import QModelIndex, QPointF, QRectF, QSortFilterProxyModel, Qt, Signal
 from PySide6.QtGui import (
-    QColor, QFont, QFontMetrics, QPainter, QSyntaxHighlighter, QTextBlockFormat,
-    QTextCharFormat, QTextCursor, QTextFormat,
+    QBrush, QColor, QFont, QFontMetrics, QLinearGradient, QPainter, QPen,
+    QSyntaxHighlighter, QTextBlockFormat, QTextCharFormat, QTextCursor, QTextFormat,
 )
 from PySide6.QtWidgets import (
-    QFileSystemModel, QFrame, QHBoxLayout, QLabel, QPlainTextEdit, QSplitter, QTreeView,
-    QVBoxLayout, QWidget,
+    QFileSystemModel, QFrame, QHBoxLayout, QLabel, QPlainTextEdit, QSizePolicy, QSplitter,
+    QTreeView, QVBoxLayout, QWidget,
 )
 
 from pygments import lex
@@ -73,6 +73,12 @@ def _metric_label_qss(color: str = theme.FG_DIM) -> str:
         f"border: 1px solid {theme.BORDER_SOFT}; border-radius: {theme.RADIUS_LG}px; "
         "padding: 5px 9px; font-size: 11px; font-weight: 600;"
     )
+
+
+def _tone(color: str, alpha: int) -> QColor:
+    qcolor = QColor(color)
+    qcolor.setAlpha(alpha)
+    return qcolor
 
 
 class PythonHighlighter(QSyntaxHighlighter):
@@ -268,6 +274,199 @@ class _PyOnlyProxy(QSortFilterProxyModel):
         return name.endswith(".py")
 
 
+class _CodeEvidenceIntakeSignal(QWidget):
+    """Static project -> file -> line signal for the empty code reader."""
+
+    _STEPS = (
+        ("项目", theme.DEBT_PRIMARY),
+        ("文件", theme.ACCENT),
+        ("行号", theme.STATUS_MASTERED),
+    )
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setAccessibleName("代码证据接入信号")
+        self.setMinimumHeight(104)
+        self.setMaximumHeight(126)
+        self.setStyleSheet("background: transparent;")
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 3.5, -0.5, -3.5)
+
+        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
+        material.setColorAt(0.0, QColor(255, 255, 255, 9))
+        material.setColorAt(0.52, _tone(theme.DEBT_PRIMARY, 18))
+        material.setColorAt(1.0, QColor(0, 0, 0, 20))
+        painter.setPen(QPen(QColor(255, 255, 255, 18), 1))
+        painter.setBrush(QBrush(material))
+        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+
+        floor = rect.adjusted(26, rect.height() * 0.52, -26, -14)
+        vanish = QPointF(rect.center().x(), rect.top() + 16)
+        for row in range(4):
+            y = floor.top() + floor.height() * row / 3
+            painter.setPen(QPen(QColor(255, 255, 255, 8 + row * 4), 0.8))
+            painter.drawLine(QPointF(floor.left(), y), QPointF(floor.right(), y))
+        for index in range(7):
+            x = floor.left() + floor.width() * index / 6
+            painter.setPen(QPen(QColor(255, 255, 255, 8), 0.8))
+            painter.drawLine(QPointF(x, floor.bottom()), vanish)
+
+        y = rect.top() + rect.height() * 0.43
+        left = rect.left() + 42
+        right = rect.right() - 42
+        points = [QPointF(left + (right - left) * index / 2, y) for index in range(3)]
+
+        painter.setPen(QPen(QColor(0, 0, 0, 56), 3.4))
+        painter.drawLine(QPointF(left, y + 2.1), QPointF(right, y + 2.1))
+        painter.setPen(QPen(QColor(255, 255, 255, 32), 1.0))
+        painter.drawLine(QPointF(left, y), QPointF(right, y))
+
+        scan_left = points[1].x() - 34
+        scan_rect = QRectF(scan_left, y - 24, 68, 48)
+        scan = QLinearGradient(scan_rect.topLeft(), scan_rect.bottomRight())
+        scan.setColorAt(0.0, _tone(theme.ACCENT, 32))
+        scan.setColorAt(1.0, QColor(255, 255, 255, 4))
+        painter.setPen(QPen(_tone(theme.ACCENT, 44), 1))
+        painter.setBrush(QBrush(scan))
+        painter.drawRoundedRect(scan_rect, 6, 6)
+
+        for offset in (-11, 0, 11):
+            painter.setPen(QPen(QColor(255, 255, 255, 18), 1))
+            painter.drawLine(
+                QPointF(scan_rect.left() + 10, y + offset),
+                QPointF(scan_rect.right() - 10, y + offset),
+            )
+
+        for index, ((label, tone), point) in enumerate(zip(self._STEPS, points)):
+            active = index == 1
+            radius = 6.8 if active else 5.2
+            node = QLinearGradient(
+                QPointF(point.x() - radius, point.y() - radius),
+                QPointF(point.x() + radius, point.y() + radius),
+            )
+            node.setColorAt(0.0, QColor(255, 255, 255, 50 if active else 28))
+            node.setColorAt(0.55, _tone(tone, 116 if active else 72))
+            node.setColorAt(1.0, QColor(0, 0, 0, 72))
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(0, 0, 0, 50))
+            painter.drawEllipse(QPointF(point.x() + 1.3, point.y() + 2.1), radius + 2.2, radius + 2.2)
+            painter.setBrush(QBrush(node))
+            painter.setPen(QPen(_tone(tone, 128 if active else 82), 1.0))
+            painter.drawEllipse(point, radius, radius)
+
+            font = QFont()
+            font.setPointSize(8)
+            font.setBold(active)
+            painter.setFont(font)
+            painter.setPen(QColor(theme.FG if active else theme.FG_DIM))
+            painter.drawText(
+                QRectF(point.x() - 32, rect.bottom() - 25, 64, 14),
+                Qt.AlignmentFlag.AlignCenter,
+                label,
+            )
+        painter.end()
+
+
+class _CodeEvidenceIntakeCard(QFrame):
+    """Text-backed empty state before code evidence is available."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setObjectName("CodeEvidenceIntakeCard")
+        self.setAccessibleName("代码证据接入空状态")
+        self.setMinimumHeight(320)
+        self.setMaximumHeight(390)
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        self.setStyleSheet(
+            f"QFrame#CodeEvidenceIntakeCard {{ background: {theme.BG_SURFACE}; "
+            f"border: 1px solid {theme.BORDER_SOFT}; border-left: 3px solid {theme.ACCENT}; "
+            f"border-radius: {theme.RADIUS_LG}px; }}"
+            "QLabel { background: transparent; }"
+        )
+        root = QVBoxLayout(self)
+        root.setContentsMargins(20, 18, 20, 18)
+        root.setSpacing(12)
+
+        top = QHBoxLayout()
+        top.setContentsMargins(0, 0, 0, 0)
+        top.setSpacing(10)
+        self._badge = QLabel("证据待接入")
+        self._badge.setStyleSheet(
+            f"color: {theme.ACCENT}; background: rgba(126,174,211,18); "
+            f"border: 1px solid {theme.BORDER_SOFT}; border-radius: 7px; "
+            "padding: 4px 8px; font-size: 10px; font-weight: 760;"
+        )
+        self._badge.setFixedHeight(28)
+        top.addWidget(self._badge, 0, Qt.AlignmentFlag.AlignTop)
+        self._detail = QLabel("项目 -> Python 文件 -> 选中行")
+        self._detail.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 11px;")
+        top.addWidget(self._detail, 0, Qt.AlignmentFlag.AlignTop)
+        top.addStretch(1)
+        root.addLayout(top)
+
+        self._title = QLabel()
+        self._title.setWordWrap(True)
+        self._title.setStyleSheet(f"color: {theme.FG}; font-size: 18px; font-weight: 760;")
+        root.addWidget(self._title)
+
+        self._body = QLabel()
+        self._body.setWordWrap(True)
+        self._body.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 13px; line-height: 150%;")
+        root.addWidget(self._body)
+
+        self._signal = _CodeEvidenceIntakeSignal()
+        root.addWidget(self._signal)
+
+        rows = QHBoxLayout()
+        rows.setContentsMargins(0, 0, 0, 0)
+        rows.setSpacing(10)
+        self._row_values: dict[str, QLabel] = {}
+        for label, value in (
+            ("来源", "本地项目文件"),
+            ("证据", "Python 文件 · 符号 · 行号"),
+            ("下一步", "选择项目或等待自动载入"),
+        ):
+            item = QVBoxLayout()
+            item.setContentsMargins(0, 0, 0, 0)
+            item.setSpacing(2)
+            key = QLabel(label)
+            key.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 10px; font-weight: 720;")
+            val = QLabel(value)
+            val.setWordWrap(True)
+            val.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 11px;")
+            item.addWidget(key)
+            item.addWidget(val)
+            rows.addLayout(item, 1)
+            self._row_values[label] = val
+        root.addLayout(rows)
+        root.addStretch(1)
+
+        self.configure(
+            "等待代码证据接入",
+            "打开项目后，debrief 会从 Python 文件中抽取行级证据，把讲解和追问绑定到具体代码。",
+        )
+
+    def configure(
+        self,
+        title: str,
+        body: str,
+        *,
+        source: str = "本地项目文件",
+        evidence: str = "Python 文件 · 符号 · 行号",
+        next_step: str = "选择项目或等待自动载入",
+    ) -> None:
+        self._title.setText(title)
+        self._body.setText(body)
+        self._row_values["来源"].setText(source)
+        self._row_values["证据"].setText(evidence)
+        self._row_values["下一步"].setText(next_step)
+        self.setAccessibleDescription(f"{title}。{body}")
+
+
 class CodePanel(QWidget):
     file_opened = Signal(str, int)         # (file_path, line=1)
     line_focused = Signal(str, int, str)   # (file_path, line, line_text)
@@ -350,12 +549,21 @@ class CodePanel(QWidget):
         self._splitter.setStretchFactor(1, 1)
         self._splitter.setSizes([220, 600])
 
-        layout.addWidget(self._splitter)
+        layout.addWidget(self._splitter, 100)
+
+        self._empty_card = _CodeEvidenceIntakeCard()
+        layout.addWidget(self._empty_card)
+        layout.addStretch(1)
+        self._splitter.hide()
 
         self._project_root: Path | None = None
         self._current_file: Path | None = None
         self._fs_model: QFileSystemModel | None = None
         self._proxy: _PyOnlyProxy | None = None
+        self._show_evidence_intake(
+            "等待代码证据接入",
+            "打开项目后，debrief 会从 Python 文件中抽取行级证据，把讲解和追问绑定到具体代码。",
+        )
 
     def set_project(self, root: Path) -> None:
         self._project_root = root
@@ -384,6 +592,14 @@ class CodePanel(QWidget):
         first = self._find_first_py(root)
         if first:
             self.open_file(first)
+        else:
+            self._show_evidence_intake(
+                "这个项目暂未找到 Python 证据",
+                f"{root.name} 里没有可载入的 .py 文件。拖入包含 Python 代码的项目后，行级证据会在这里接入课程和追问。",
+                source=root.name,
+                evidence="未发现 .py 文件",
+                next_step="选择含 Python 代码的项目",
+            )
 
     def _find_first_py(self, root: Path) -> Path | None:
         from ..engine.project_scanner import list_python_files
@@ -402,8 +618,18 @@ class CodePanel(QWidget):
         try:
             text = path.read_text(encoding="utf-8", errors="replace")
         except OSError:
+            self._show_evidence_intake(
+                "这份代码证据暂时无法读取",
+                f"{path.name} 无法打开。保留项目路径后，可以换一份文件继续绑定行级复盘。",
+                source=self._rel(path),
+                evidence="读取被系统拒绝",
+                next_step="选择另一份 Python 文件",
+            )
             return
         self._current_file = path
+        self._empty_card.hide()
+        self._splitter.setMaximumHeight(16777215)
+        self._splitter.show()
         self._code.set_source(text)
         self._code.select_line(1)
         rel = self._rel(path)
@@ -436,6 +662,30 @@ class CodePanel(QWidget):
             snippet = snippet[:28] + "…"
         self._focus_metric.setText(f"第 {line} 行")
         self._focus_metric.setToolTip(snippet or "空行")
+
+    def _show_evidence_intake(
+        self,
+        title: str,
+        body: str,
+        *,
+        source: str = "本地项目文件",
+        evidence: str = "Python 文件 · 符号 · 行号",
+        next_step: str = "选择项目或等待自动载入",
+    ) -> None:
+        self._current_file = None
+        self._code.set_source("")
+        self._empty_card.configure(title, body, source=source, evidence=evidence, next_step=next_step)
+        self._empty_card.show()
+        self._splitter.hide()
+        self._splitter.setMaximumHeight(0)
+        self._file_label.setText(title)
+        self._file_label.setToolTip(body)
+        self._line_metric.setText("0 行")
+        self._line_metric.setToolTip("等待代码证据")
+        self._symbol_metric.setText("0 个入口")
+        self._symbol_metric.setToolTip("等待 Python 符号")
+        self._focus_metric.setText("未选行")
+        self._focus_metric.setToolTip(next_step)
 
     def _rel(self, path: Path) -> str:
         if not self._project_root:

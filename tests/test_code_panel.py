@@ -28,3 +28,82 @@ def test_code_metrics_tolerate_syntax_error() -> None:
         "symbols": 0,
         "classes": 0,
     }
+
+
+def test_code_panel_initial_state_uses_evidence_intake_card(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.code_panel import CodePanel
+
+    app = QApplication.instance() or QApplication([])
+    panel = CodePanel()
+    panel.resize(760, 520)
+    panel.show()
+    app.processEvents()
+
+    try:
+        assert panel._empty_card.isVisible()
+        assert not panel._splitter.isVisible()
+        assert panel._empty_card.accessibleName() == "代码证据接入空状态"
+        assert panel._empty_card._signal.accessibleName() == "代码证据接入信号"
+        assert panel._file_label.text() == "等待代码证据接入"
+        assert "项目 -> Python 文件 -> 选中行" in panel._empty_card._detail.text()
+    finally:
+        panel.close()
+
+
+def test_code_panel_no_python_project_uses_text_backed_intake(monkeypatch, tmp_path) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.code_panel import CodePanel
+
+    project = tmp_path / "notes-only"
+    project.mkdir()
+    (project / "README.md").write_text("not python", encoding="utf-8")
+
+    app = QApplication.instance() or QApplication([])
+    panel = CodePanel()
+    panel.set_project(project)
+    panel.resize(760, 520)
+    panel.show()
+    app.processEvents()
+
+    try:
+        assert panel._empty_card.isVisible()
+        assert not panel._splitter.isVisible()
+        assert panel.current_file_rel() is None
+        assert panel._empty_card._title.text() == "这个项目暂未找到 Python 证据"
+        assert panel._empty_card._row_values["证据"].text() == "未发现 .py 文件"
+        assert "notes-only" in panel._empty_card.accessibleDescription()
+    finally:
+        panel.close()
+
+
+def test_code_panel_project_opens_first_python_file(monkeypatch, tmp_path) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.code_panel import CodePanel
+
+    project = tmp_path / "py-project"
+    project.mkdir()
+    (project / "app.py").write_text("class App:\n    pass\n", encoding="utf-8")
+
+    app = QApplication.instance() or QApplication([])
+    panel = CodePanel()
+    panel.set_project(project)
+    panel.resize(760, 520)
+    panel.show()
+    app.processEvents()
+
+    try:
+        assert not panel._empty_card.isVisible()
+        assert panel._splitter.isVisible()
+        assert panel.current_file_rel() == "app.py"
+        assert panel._file_label.text() == "app.py"
+        assert panel._line_metric.text() == "2 行"
+        assert panel._symbol_metric.text() == "1 个入口 · 1 类"
+    finally:
+        panel.close()
