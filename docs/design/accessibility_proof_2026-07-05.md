@@ -24,6 +24,7 @@ Keyboard and Focus:
 - Agent cards, project cards, diagnosis panel, code reference bars, and lesson controls expose keyboard activation or standard button behavior.
 - Focus states use `FOCUS_RING` / `BORDER_HOT` instead of color-only hover.
 - The knowledge tree uses a static concept atlas with readable domain grouping and a right-side text inspector rather than motion-dependent spatial navigation.
+- Agent discovery has a designed empty memory state, so users without discovered agent projects are not left with an empty interactive container.
 
 Screen Reader Labels:
 
@@ -32,6 +33,8 @@ Screen Reader Labels:
 Visual Evidence:
 
 - Compact viewport: `tools/test_reports/ui_audit/24_agent_discovery_1024_accessibility.png`
+- Agent discovery empty memory: `tools/test_reports/ui_audit/77_agent_discovery_empty_memory_state.png`
+- Compact empty memory: `tools/test_reports/ui_audit/79_agent_discovery_empty_memory_1024.png`
 - Compact curriculum: `tools/test_reports/ui_audit/25_curriculum_1024_accessibility.png`
 - Reduced motion debt map: `tools/test_reports/ui_audit/23_debt_map_reduce_motion.png`
 - Depth motion debt map: `tools/test_reports/ui_audit/54_debt_map_depth_motion_strip.png`

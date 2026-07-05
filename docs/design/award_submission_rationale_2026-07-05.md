@@ -15,6 +15,7 @@ The interface uses a quiet dark material system because the user is already cogn
 That grammar now appears across:
 
 - Agent discovery and project diagnosis.
+- First-run empty memory state for agent discovery.
 - Project-to-curriculum transition.
 - Persistent project handoff rail inside the curriculum cockpit.
 - Repair context ribbon inside the code/chat workbench.
@@ -42,9 +43,14 @@ Motion governance: debrief does not make every surface dynamic. Motion is reserv
 
 Information architecture governance: dense learning surfaces should become calmer, not flashier. The knowledge tree is now a static concept atlas with summary metrics, domain grouping, concept rows, and a right-side evidence inspector so users can recall project details without being distracted by unnecessary motion.
 
+Empty-state governance: the first screen no longer shows blank diagnostic containers when agent memory is unavailable. It presents a compact project-memory state with clear source, index, and review readiness, preserving the product promise even before automatic discovery finds a project.
+
 ## Submission Evidence
 
 - Diagnosis UI: `tools/test_reports/ui_audit/37_agent_discovery_muted_geometry.png`
+- Agent discovery empty memory state: `tools/test_reports/ui_audit/77_agent_discovery_empty_memory_state.png`
+- Agent discovery memory ready: `tools/test_reports/ui_audit/78_agent_discovery_memory_ready.png`
+- Compact empty memory state: `tools/test_reports/ui_audit/79_agent_discovery_empty_memory_1024.png`
 - Loading DNA UI: `tools/test_reports/ui_audit/39_thinking_indicator_tonal_dna_no_clip.png`
 - Secondary surfaces: `tools/test_reports/ui_audit/46_settings_material_chinese_labels.png`
 - Onboarding focus: `tools/test_reports/ui_audit/43_onboarding_muted_focus_tooltip.png`

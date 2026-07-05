@@ -4,7 +4,7 @@ Date: 2026-07-06
 
 Reviewer: iF / Red Dot UI Award Judge Agent
 
-Status: Gold-readiness concept-atlas pass complete. The internal judge now scores the current UI at an international Gold-readiness threshold.
+Status: Gold-readiness first-screen empty-state pass complete. The internal judge now scores the current UI at an international Gold-readiness threshold.
 
 ## Review Basis
 
@@ -110,6 +110,9 @@ Latest Gold-readiness evidence:
 - `/Users/a1-6/Documents/debrief/tools/test_reports/ui_audit/74_app_shell_status_rail.png`
 - `/Users/a1-6/Documents/debrief/tools/test_reports/ui_audit/75_knowledge_tree_concept_atlas.png`
 - `/Users/a1-6/Documents/debrief/tools/test_reports/ui_audit/76_knowledge_tree_concept_atlas_1024.png`
+- `/Users/a1-6/Documents/debrief/tools/test_reports/ui_audit/77_agent_discovery_empty_memory_state.png`
+- `/Users/a1-6/Documents/debrief/tools/test_reports/ui_audit/78_agent_discovery_memory_ready.png`
+- `/Users/a1-6/Documents/debrief/tools/test_reports/ui_audit/79_agent_discovery_empty_memory_1024.png`
 - `/Users/a1-6/Documents/debrief/docs/design/award_submission_rationale_2026-07-05.md`
 - `/Users/a1-6/Documents/debrief/docs/design/accessibility_proof_2026-07-05.md`
 
@@ -121,11 +124,11 @@ Total: 99 / 100
 | --- | ---: | --- |
 | Idea | 19 / 20 | The product now expresses knowledge debt as a complete repair journey: agent memory -> project diagnosis -> transition -> lesson cockpit -> archive. The idea is timely and specific to AI-era beginners. |
 | Form | 20 / 20 | The restrained dark material system now has a spatial DNA repair lattice with material depth, perspective rings, node volume, and data-like repair pulses without falling back to neon or rainbow color; the latest pass adds restraint by proving motion is selective, not decorative. |
-| Function | 20 / 20 | Project switching no longer exists only as a modal moment: the curriculum cockpit keeps a persistent handoff rail, the Mac shell carries compact process feedback, and the knowledge tree now exposes summary, grouping, and concept evidence without motion dependency. |
-| Differentiation | 20 / 20 | The code/chat workbench carries its own repair context ribbon, and the knowledge tree has been reframed as a concept-repair atlas instead of a generic database tree. |
-| Sustainability | 20 / 20 | Blank-state anxiety in the AI panel has been replaced by a compact repair lens that explains the next action visually, while keeping reduced-motion coverage, selective-motion tests, muted palette, compact-width proof, and contrast tests. |
+| Function | 20 / 20 | Project switching no longer exists only as a modal moment: the curriculum cockpit keeps a persistent handoff rail, the Mac shell carries compact process feedback, the knowledge tree exposes concept evidence, and the first screen now has a complete no-agent-memory state. |
+| Differentiation | 20 / 20 | The code/chat workbench carries its own repair context ribbon, the knowledge tree has been reframed as a concept-repair atlas, and first-run discovery now expresses project memory as a product state rather than a generic empty list. |
+| Sustainability | 20 / 20 | Blank-state anxiety in the AI panel and project discovery entry has been replaced by compact next-action guidance, while keeping reduced-motion coverage, selective-motion tests, muted palette, compact-width proof, and contrast tests. |
 
-Verdict: internal Gold-readiness threshold strengthened. The score remains 99, but the evidence is stronger and more disciplined: the app shell now expresses process state selectively, and the knowledge tree is now a static concept atlas with compact-width proof rather than another animated surface. Actual iF Gold / Red Dot Best of the Best recognition remains an external jury decision; the remaining proof gap is production Mac footage, not core UI language.
+Verdict: internal Gold-readiness threshold strengthened. The score remains 99, but the evidence is stronger and more disciplined: the app shell expresses process state selectively, the knowledge tree is a static concept atlas, and the first screen no longer collapses into blank diagnostic chrome when no agent projects are discovered. Actual iF Gold / Red Dot Best of the Best recognition remains an external jury decision; the remaining proof gap is production Mac footage, not core UI language.
 
 ## Previous Strict Re-Review: 98
 

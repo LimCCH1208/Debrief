@@ -11,8 +11,8 @@ from pathlib import Path
 from PySide6.QtCore import QSize, Qt, Signal
 from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import (
-    QFrame, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QVBoxLayout,
-    QWidget,
+    QFrame, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QSizePolicy,
+    QVBoxLayout, QWidget,
 )
 
 from ..engine.agent_discovery import AgentInfo, AgentProject
@@ -205,9 +205,12 @@ class DiagnosisPanel(QFrame):
             f"border: 1px solid {theme.FOCUS_RING}; }}"
         )
         self.setMinimumHeight(268)
+        self.setMaximumHeight(296)
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self._root = QHBoxLayout(self)
         self._root.setContentsMargins(22, 20, 22, 20)
         self._root.setSpacing(22)
+        self.hide()
 
     def set_project(self, project: AgentProject | None, index: dict | None) -> None:
         while self._root.count():
@@ -308,6 +311,87 @@ class DiagnosisPanel(QFrame):
             ev.accept()
             return
         super().keyPressEvent(ev)
+
+
+class EmptyMemoryPanel(QFrame):
+    """Designed empty state for agent discovery before any project is available."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setObjectName("EmptyMemoryPanel")
+        self.setMinimumHeight(226)
+        self.setMaximumHeight(260)
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        self.setAccessibleName("项目记忆空状态")
+        self.setStyleSheet(
+            f"QFrame#EmptyMemoryPanel {{ background: {theme.BG_PANEL}; "
+            f"border: 1px solid {theme.BORDER_SOFT}; border-radius: {theme.RADIUS_LG}px; }}"
+        )
+        root = QHBoxLayout(self)
+        root.setContentsMargins(22, 20, 22, 20)
+        root.setSpacing(24)
+
+        copy = QVBoxLayout()
+        copy.setContentsMargins(0, 0, 0, 0)
+        copy.setSpacing(8)
+        eyebrow = QLabel("项目记忆")
+        eyebrow.setStyleSheet(
+            f"background: transparent; color: {theme.ACCENT}; "
+            f"font-size: 11px; font-weight: 700;"
+        )
+        copy.addWidget(eyebrow)
+
+        self._title = QLabel("正在等待可复盘的项目")
+        self._title.setWordWrap(True)
+        self._title.setStyleSheet(
+            f"background: transparent; color: {theme.FG}; "
+            f"font-size: 20px; font-weight: 750;"
+        )
+        copy.addWidget(self._title)
+
+        self._body = QLabel("拖入一个项目文件夹，debrief 会直接建立项目索引。")
+        self._body.setWordWrap(True)
+        self._body.setStyleSheet(f"background: transparent; color: {theme.FG_DIM}; font-size: 12px;")
+        copy.addWidget(self._body)
+        copy.addStretch(1)
+
+        self._detail = QLabel("agent 记忆 · 本地代码 · 下一节课")
+        self._detail.setWordWrap(True)
+        self._detail.setStyleSheet(f"background: transparent; color: {theme.FG_FAINT}; font-size: 11px;")
+        copy.addWidget(self._detail)
+        root.addLayout(copy, 3)
+
+        rail = QVBoxLayout()
+        rail.setContentsMargins(0, 2, 0, 2)
+        rail.setSpacing(8)
+        for label, value, tone in (
+            ("来源", "等待 agent 记忆", theme.DEBT_PRIMARY),
+            ("索引", "等待本地项目", theme.ACCENT),
+            ("复盘", "准备生成路径", theme.DEBT_RISK),
+        ):
+            row = QFrame()
+            row.setObjectName("EmptyMemoryRow")
+            row.setStyleSheet(
+                f"QFrame#EmptyMemoryRow {{ background: {theme.BG_SURFACE}; "
+                f"border: 1px solid {theme.BORDER_SOFT}; border-radius: {theme.RADIUS_MD}px; }}"
+            )
+            row_l = QHBoxLayout(row)
+            row_l.setContentsMargins(10, 8, 10, 8)
+            left = QLabel(label)
+            left.setStyleSheet(f"background: transparent; color: {theme.FG_FAINT}; font-size: 11px;")
+            right = QLabel(value)
+            right.setStyleSheet(f"background: transparent; color: {tone}; font-size: 12px; font-weight: 650;")
+            row_l.addWidget(left)
+            row_l.addStretch(1)
+            row_l.addWidget(right)
+            rail.addWidget(row)
+        rail.addStretch(1)
+        root.addLayout(rail, 2)
+
+    def set_message(self, title: str, body: str, detail: str) -> None:
+        self._title.setText(title)
+        self._body.setText(body)
+        self._detail.setText(detail)
 
 
 class AgentCard(QFrame):
@@ -433,9 +517,12 @@ class AgentDiscoveryView(QWidget):
         root = QVBoxLayout(self)
         root.setContentsMargins(46, 28, 46, 26)
         root.setSpacing(14)
+        root.setAlignment(Qt.AlignmentFlag.AlignTop)
 
         title = QLabel("复盘你的 AI 项目")
         title.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        title.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
+        title.setMaximumHeight(34)
         title.setStyleSheet(
             f"color: {theme.FG}; font-size: 22px; font-weight: 700; "
             f"font-family: {theme.FONT_UI};"
@@ -444,6 +531,8 @@ class AgentDiscoveryView(QWidget):
 
         subtitle = QLabel("从 agent 记忆里找回项目、知识负债和下一节课")
         subtitle.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        subtitle.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
+        subtitle.setMaximumHeight(22)
         subtitle.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 13px;")
         root.addWidget(subtitle)
 
@@ -457,17 +546,23 @@ class AgentDiscoveryView(QWidget):
         self._diagnosis.clicked.connect(self.project_selected.emit)
         root.addWidget(self._diagnosis)
 
+        self._empty_state = EmptyMemoryPanel()
+        root.addWidget(self._empty_state)
+
         # 分隔提示
         self._section_label = QLabel("")
         self._section_label.setStyleSheet(
             f"color: {theme.FG_DIM}; font-size: 12px; margin-top: 8px;"
         )
         root.addWidget(self._section_label)
+        self._section_label.hide()
 
         # 项目列表 (滚动)
         self._project_list = QListWidget()
         self._project_list.setSpacing(10)
         self._project_list.setFrameShape(QFrame.Shape.NoFrame)
+        self._project_list.setMaximumHeight(320)
+        self._project_list.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self._project_list.setStyleSheet(
             f"QListWidget {{ background: transparent; border: none; padding: 2px; }}"
             f"QListWidget::item {{ background: transparent; border: none; }}"
@@ -475,11 +570,16 @@ class AgentDiscoveryView(QWidget):
         )
         # 单击即进 (用户偏好: 选了 agent 后再点项目直接打开, 不要双击)
         self._project_list.itemClicked.connect(self._on_project_activated)
-        root.addWidget(self._project_list, 1)
+        root.addWidget(self._project_list)
+        self._project_list.hide()
+
+        root.addStretch(1)
 
         # 兜底拖文件夹提示
         drop_hint = QLabel("也可以直接拖入一个项目文件夹")
         drop_hint.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        drop_hint.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
+        drop_hint.setMaximumHeight(22)
         drop_hint.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 12px;")
         root.addWidget(drop_hint)
 
@@ -514,6 +614,18 @@ class AgentDiscoveryView(QWidget):
         first_with = next((a for a in agents if a.project_count > 0), None)
         if first_with:
             self._on_card_clicked(first_with.id)
+        elif agents:
+            self._on_card_clicked(agents[0].id)
+        else:
+            self._diagnosis.hide()
+            self._section_label.hide()
+            self._project_list.hide()
+            self._empty_state.set_message(
+                "还没找到 agent 记忆",
+                "可以直接拖入一个项目文件夹；等 Claude Code、Codex 或编辑器记录出现后，这里会自动整理复盘入口。",
+                "本机扫描完成 · 等待项目接入",
+            )
+            self._empty_state.show()
 
     def _on_card_clicked(self, agent_id: str) -> None:
         if agent_id not in self._agents:
@@ -524,6 +636,16 @@ class AgentDiscoveryView(QWidget):
         a = self._agents[agent_id]
         first_project = a.projects[0] if a.projects else None
         self._diagnosis.set_project(first_project, self._index_for(first_project) if first_project else None)
+        if first_project:
+            self._empty_state.hide()
+        else:
+            self._diagnosis.hide()
+            self._empty_state.set_message(
+                f"{a.name} 暂时没有可复盘项目",
+                self._empty_message(a.id, a.name),
+                "也可以直接拖入项目文件夹开始复盘",
+            )
+            self._empty_state.show()
         other_projects = [
             p for p in a.projects
             if first_project is None or p.path != first_project.path
@@ -535,17 +657,15 @@ class AgentDiscoveryView(QWidget):
         self._section_label.setTextFormat(Qt.TextFormat.RichText)
         self._project_list.clear()
         if not a.projects:
-            # 友好说明 (Hermes 主要走这条路 — 它的 session 不绑文件夹)
-            msg = self._empty_message(a.id, a.name)
-            placeholder = QListWidgetItem(msg)
-            placeholder.setFlags(Qt.ItemFlag.NoItemFlags)
-            self._project_list.addItem(placeholder)
+            self._section_label.hide()
+            self._project_list.hide()
             return
         if not other_projects:
-            placeholder = QListWidgetItem("这个 agent 当前只有一个高优先级复盘项目。")
-            placeholder.setFlags(Qt.ItemFlag.NoItemFlags)
-            self._project_list.addItem(placeholder)
+            self._section_label.hide()
+            self._project_list.hide()
             return
+        self._section_label.show()
+        self._project_list.show()
         for p in other_projects:
             idx = self._index_for(p)
             item = QListWidgetItem()
