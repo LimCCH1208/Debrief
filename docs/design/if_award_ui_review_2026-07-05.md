@@ -4,7 +4,7 @@ Date: 2026-07-05
 
 Reviewer: iF / Red Dot UI Award Judge Agent
 
-Status: accessibility and motion-evidence pass complete. The latest UI is a credible award-candidate direction, but it is still not Gold-level.
+Status: split-view material and archive-transition pass complete. The latest UI is a stronger award-candidate direction, but it is still not Gold-level.
 
 ## Review Basis
 
@@ -59,7 +59,26 @@ Latest accessibility and motion evidence:
 - `/Users/a1-6/Documents/debrief/tools/test_reports/ui_audit/24_agent_discovery_1024_accessibility.png`
 - `/Users/a1-6/Documents/debrief/tools/test_reports/ui_audit/25_curriculum_1024_accessibility.png`
 
+Latest split-view and archive-transition evidence:
+
+- `/Users/a1-6/Documents/debrief/tools/test_reports/ui_audit/26_split_view_material_pass.png`
+- `/Users/a1-6/Documents/debrief/tools/test_reports/ui_audit/27_lesson_archive_transition.png`
+
 ## Latest Strict Re-Review
+
+Total: 90 / 100
+
+| Criterion | Score | Jury Summary |
+| --- | ---: | --- |
+| Idea | 18 / 20 | The knowledge-debt recovery idea is strong, and the product now makes the diagnosis -> repair path visible in both project discovery and lessons. |
+| Form | 18 / 20 | The lower-saturation system now extends into the code/chat split view, and the archive transition gives lessons a more polished state change. |
+| Function | 18 / 20 | Keyboard activation, recursive layout cleanup, reduced-motion behavior, small-viewport checks, and completion feedback make the main flow more robust. |
+| Differentiation | 18 / 20 | The repair star is a clearer product signature, and the archive feedback starts to extend the metaphor beyond a single widget. |
+| Sustainability | 18 / 20 | Contrast tests, motion preference support, smaller viewport evidence, and reduced color load improve inclusive long-session use. |
+
+Verdict: strong award-candidate quality, not Gold-level. The score is capped below 92 because the current evidence still lacks a real interaction video, full chat/code workflow coverage inside the running app shell, and a complete brand-motion system across loading, completion, archive, and project switching.
+
+## Earlier Strict Re-Review
 
 Total: 88 / 100
 
@@ -71,7 +90,7 @@ Total: 88 / 100
 | Differentiation | 18 / 20 | The repair star is now a clearer product signature and no longer reads as generic project/course UI alone. |
 | Sustainability | 17 / 20 | Contrast tests, motion preference support, and smaller viewport evidence improve inclusive design, but full accessibility coverage is still incomplete. |
 
-Verdict: credible award-candidate quality, not Gold-level. The score is capped below 92 because the current evidence is still mostly static screenshots and a frame strip; the product needs richer transition behavior, more integrated brand motion, and broader accessibility proof before a finalist-level claim is credible.
+Verdict: credible award-candidate quality, not Gold-level. The score was capped below 92 because the evidence was mostly static screenshots and a frame strip; the product still needed richer transition behavior, more integrated brand motion, and broader accessibility proof before a finalist-level claim was credible.
 
 ## Previous Strict Re-Review
 
@@ -97,14 +116,14 @@ Verdict: award-candidate direction, not Gold-level. The DNA-star pass moves the 
 
 4. Accessibility evidence now covers contrast, reduced motion, keyboard activation, and a 1024px viewport, but it does not yet cover screen-reader labels comprehensively or all secondary screens.
 
-5. The score remains capped below finalist level because the current submission package lacks a real interaction video, written design rationale, and coverage of the chat/code split view.
+5. The score remains capped below finalist level because the current submission package lacks a real app-shell interaction video, written design rationale, and coverage of secondary screens such as calendar, knowledge tree, onboarding, and settings.
 
 ## Next Design Gate
 
 Target the next strict gate at 92+ before claiming finalist readiness:
 
 - Add in-product animated transitions from project diagnosis -> lesson cockpit.
-- Extend the DNA repair metaphor to loading, completion, and archive states.
+- Extend the DNA repair metaphor to loading, project switching, and long-running generation states.
 - Generate a short motion capture and include it in the review evidence.
 - Add screen-reader accessible names for remaining secondary controls and panels.
-- Bring the chat/code split view into the same calm material system.
+- Bring calendar, knowledge tree, onboarding, and settings into the same calm material system.

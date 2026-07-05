@@ -9,7 +9,8 @@ from PySide6.QtGui import (
     QTextCharFormat, QTextCursor, QTextFormat,
 )
 from PySide6.QtWidgets import (
-    QFileSystemModel, QPlainTextEdit, QSplitter, QTreeView, QVBoxLayout, QWidget,
+    QFileSystemModel, QFrame, QPlainTextEdit, QSplitter, QTreeView, QVBoxLayout,
+    QWidget,
 )
 
 from pygments import lex
@@ -88,6 +89,12 @@ class CodeView(QPlainTextEdit):
         super().__init__(parent)
         self.setReadOnly(True)
         self.setLineWrapMode(QPlainTextEdit.LineWrapMode.NoWrap)
+        self.setFrameShape(QFrame.Shape.NoFrame)
+        self.setStyleSheet(
+            f"QPlainTextEdit {{ background: {theme.BG_EDITOR}; "
+            f"color: {theme.FG}; border: none; "
+            f"selection-background-color: {theme.ACCENT_DIM}; }}"
+        )
         f = QFont()
         families = [name.strip().strip('"') for name in theme.FONT_MONO.split(",")]
         f.setFamilies(families)
@@ -113,7 +120,7 @@ class CodeView(QPlainTextEdit):
         """选中行整行加半透明黄底 — 在 VSCode 暗底之上很显眼, 强化"点了哪行"."""
         from PySide6.QtWidgets import QTextEdit
         sel = QTextEdit.ExtraSelection()
-        sel.format.setBackground(QColor(255, 255, 255, 18))  # VSCode 风灰
+        sel.format.setBackground(QColor(126, 174, 211, 18))
         sel.format.setProperty(QTextFormat.Property.FullWidthSelection, True)
         sel.cursor = self.textCursor()
         sel.cursor.clearSelection()
@@ -158,7 +165,7 @@ class CodeView(QPlainTextEdit):
     def line_number_area_paint_event(self, event):
         painter = QPainter(self._line_number_area)
         # 行号区底色 — VSCode editorGutter.background 暗一点
-        painter.fillRect(event.rect(), QColor(37, 37, 38))
+        painter.fillRect(event.rect(), QColor(theme.BG_EDITOR))
         block = self.firstVisibleBlock()
         block_number = block.blockNumber()
         offset_y = self.contentOffset().y()
@@ -171,12 +178,12 @@ class CodeView(QPlainTextEdit):
             if block.isVisible() and bottom >= event.rect().top():
                 # Step 2e+: 选中行的行号区底色也变黄, 与代码区高亮连成一片
                 if block_number == cur_line:
-                    painter.fillRect(0, top, lna_w, fm.height(), QColor(255, 255, 255, 18))
+                    painter.fillRect(0, top, lna_w, fm.height(), QColor(126, 174, 211, 18))
                 number = str(block_number + 1)
                 if block_number == cur_line:
-                    painter.setPen(QColor(214, 214, 221, 255))  # FG #d6d6dd
+                    painter.setPen(QColor(theme.FG))
                 else:
-                    painter.setPen(QColor(109, 109, 109, 200))  # FG_DIM #6d6d6d
+                    painter.setPen(QColor(theme.FG_FAINT))
                 painter.drawText(
                     0, top, lna_w - 6, fm.height(),
                     Qt.AlignmentFlag.AlignRight, number,
@@ -239,16 +246,28 @@ class CodePanel(QWidget):
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setStyleSheet(f"background: {theme.BG_PANEL};")
+        self.setStyleSheet(f"CodePanel {{ background: {theme.BG}; }}")
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setContentsMargins(8, 8, 4, 8)
         layout.setSpacing(0)
 
         self._splitter = QSplitter(Qt.Orientation.Horizontal, self)
+        self._splitter.setStyleSheet(
+            f"QSplitter::handle {{ background: {theme.BORDER_SOFT}; }}"
+        )
         self._tree = QTreeView()
         self._tree.setHeaderHidden(True)
         self._tree.setMinimumWidth(180)
         self._tree.setMaximumWidth(360)
+        self._tree.setStyleSheet(
+            f"QTreeView {{ background: {theme.BG_PANEL}; "
+            f"border: 1px solid {theme.BORDER_SOFT}; "
+            f"border-radius: {theme.RADIUS_LG}px; padding: 6px; }}"
+            f"QTreeView::item {{ padding: 7px 8px; border-radius: {theme.RADIUS_MD}px; }}"
+            f"QTreeView::item:hover {{ background: rgba(255,255,255,16); }}"
+            f"QTreeView::item:selected {{ background: {theme.BG_SELECTED}; "
+            f"color: {theme.FG}; border-left: 2px solid {theme.ACCENT_CYAN}; }}"
+        )
 
         self._code = CodeView()
         self._code.line_clicked.connect(self._on_line_clicked)

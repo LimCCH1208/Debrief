@@ -570,6 +570,34 @@ class _LessonCockpit(QFrame):
         root.addLayout(console)
 
 
+class _ArchiveBanner(QFrame):
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setObjectName("ArchiveBanner")
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        self.setStyleSheet(
+            f"QFrame#ArchiveBanner {{ background: {theme.BG_ELEVATED}; "
+            f"border: 1px solid {theme.FOCUS_RING}; "
+            f"border-radius: {theme.RADIUS_LG}px; }}"
+        )
+        row = QHBoxLayout(self)
+        row.setContentsMargins(14, 10, 14, 10)
+        row.setSpacing(12)
+        status = QLabel("已归档")
+        status.setStyleSheet(
+            f"color: {theme.ACCENT_MINT}; font-size: 12px; font-weight: 750; "
+            f"background: transparent; border-left: 3px solid {theme.ACCENT_MINT}; "
+            f"padding-left: 10px;"
+        )
+        row.addWidget(status)
+        body = QLabel("知识路径已写入项目记忆")
+        body.setStyleSheet(f"color: {theme.FG}; font-size: 12px; background: transparent;")
+        row.addWidget(body, 1)
+        next_step = QLabel("下一节课准备中")
+        next_step.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 12px; background: transparent;")
+        row.addWidget(next_step)
+
+
 class LessonPage(QWidget):
     """显示一个 lesson 的完整内容. 详情没有的时候显示 loading."""
 
@@ -590,6 +618,8 @@ class LessonPage(QWidget):
         self._exercise_widgets: list[PredictOutputWidget] = []
         self._stepper: _StepperBar | None = None
         self._shake_anims: list[QPropertyAnimation] = []  # 防 GC
+        self._entry_anims: list[QPropertyAnimation] = []
+        self._archive_banner: _ArchiveBanner | None = None
         self.setStyleSheet(f"background: {theme.BG};")
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
@@ -618,6 +648,9 @@ class LessonPage(QWidget):
         self.show_loading()
 
     def _clear(self) -> None:
+        for anim in self._entry_anims:
+            anim.stop()
+        self._entry_anims = []
         while self._v.count():
             item = self._v.takeAt(0)
             self._dispose_layout_item(item)
@@ -626,6 +659,7 @@ class LessonPage(QWidget):
         self._exercise_index = 0  # 当前判分回来时是第几道题
         self._stepper = None
         self._shake_anims = []
+        self._archive_banner = None
 
     def _dispose_layout_item(self, item) -> None:
         widget = item.widget()
@@ -680,7 +714,9 @@ class LessonPage(QWidget):
             [detail.exercise] if detail.exercise else []
         )
 
-        self._v.addWidget(_LessonCockpit(spec, detail, len(ex_list)))
+        cockpit = _LessonCockpit(spec, detail, len(ex_list))
+        self._v.addWidget(cockpit)
+        self._fade_in(cockpit, duration_ms=260)
 
         # Step 2h.B: 3 步 stepper, 默认第 1 步「看讲解」高亮
         self._stepper = _StepperBar()
@@ -756,6 +792,38 @@ class LessonPage(QWidget):
 
         self._v.addStretch(1)
         self._scroll.verticalScrollBar().setValue(0)
+
+    def show_archive_transition(self) -> None:
+        if self._stepper:
+            self._stepper.set_step(2)
+        if self._archive_banner is not None:
+            return
+        banner = _ArchiveBanner(self)
+        self._archive_banner = banner
+        insert_at = 2 if self._v.count() >= 2 else self._v.count()
+        self._v.insertWidget(insert_at, banner)
+        self._fade_in(banner, duration_ms=220)
+
+    def _fade_in(self, widget: QWidget, *, duration_ms: int) -> None:
+        if theme.reduce_motion_enabled():
+            return
+        effect = QGraphicsOpacityEffect(widget)
+        effect.setOpacity(0.0)
+        widget.setGraphicsEffect(effect)
+        anim = QPropertyAnimation(effect, b"opacity", widget)
+        anim.setDuration(duration_ms)
+        anim.setStartValue(0.0)
+        anim.setEndValue(1.0)
+        anim.setEasingCurve(QEasingCurve.Type.OutCubic)
+
+        def _cleanup() -> None:
+            widget.setGraphicsEffect(None)
+            if anim in self._entry_anims:
+                self._entry_anims.remove(anim)
+
+        anim.finished.connect(_cleanup)
+        self._entry_anims.append(anim)
+        anim.start()
 
     def _on_user_submit(self, lesson_id: str, ex_idx: int, ans: str) -> None:
         """用户提交答案 — stepper 推进到「做例题」(若还在 1) 然后转发给外层."""

@@ -59,6 +59,12 @@ class _ChatInput(QTextEdit):
         super().__init__(parent)
         self.setPlaceholderText("继续问下去 (Enter 发送, Shift+Enter 换行)…")
         self.setFixedHeight(70)
+        self.setStyleSheet(
+            f"QTextEdit {{ background: {theme.BG_EDITOR}; color: {theme.FG}; "
+            f"border: 1px solid {theme.BORDER_SOFT}; "
+            f"border-radius: {theme.RADIUS_LG}px; padding: 9px 10px; }}"
+            f"QTextEdit:focus {{ border: 1px solid {theme.FOCUS_RING}; }}"
+        )
 
     def keyPressEvent(self, event: QKeyEvent) -> None:
         if event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter) and not (event.modifiers() & Qt.KeyboardModifier.ShiftModifier):
@@ -86,17 +92,17 @@ class ChatPanel(QWidget):
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setStyleSheet(f"background: {theme.BG_PANEL};")
+        self.setStyleSheet(f"ChatPanel {{ background: {theme.BG}; }}")
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(8, 8, 8, 8)
-        layout.setSpacing(6)
+        layout.setContentsMargins(4, 8, 8, 8)
+        layout.setSpacing(8)
 
         header_row = QHBoxLayout()
         self._context_label = QLabel("尚未选中代码")
         # Workflow B+: 加左 2px accent 竖线让 "选中代码上下文" 区域有视觉锚点
         self._context_label.setStyleSheet(
             f"color: {theme.FG_DIM}; font-size: 12px; background: transparent; "
-            f"border-left: 2px solid {theme.ACCENT}; padding-left: 10px;"
+            f"border-left: 2px solid {theme.ACCENT_CYAN}; padding-left: 10px;"
         )
         # Step 2e+: 防止长文件路径/长行 snippet 撑宽 chat 区导致 splitter 抖动
         from PySide6.QtWidgets import QSizePolicy
@@ -141,8 +147,9 @@ class ChatPanel(QWidget):
         f.setPointSize(10)
         self._view.setFont(f)
         self._view.setStyleSheet(
-            f"QTextBrowser {{ background: {theme.BG_PANEL}; color: {theme.FG}; "
-            f"border: 1px solid {theme.BORDER}; border-radius: 4px; padding: 8px; }}"
+            f"QTextBrowser {{ background: {theme.BG_SURFACE}; color: {theme.FG}; "
+            f"border: 1px solid {theme.BORDER_SOFT}; "
+            f"border-radius: {theme.RADIUS_LG}px; padding: 12px; }}"
         )
         layout.addWidget(self._view, 1)
 
@@ -151,10 +158,10 @@ class ChatPanel(QWidget):
         self._thinking_label = QLabel("")
         self._thinking_label.setStyleSheet(
             f"color: {theme.FG_DIM}; font-size: 12px; padding: 4px 12px; "
-            f"background: rgba(110,168,254,12); "
-            f"border: 1px solid {theme.BORDER}; "
-            f"border-left: 3px solid {theme.ACCENT}; "
-            f"border-radius: 4px;"
+            f"background: {theme.BG_SURFACE}; "
+            f"border: 1px solid {theme.BORDER_SOFT}; "
+            f"border-left: 3px solid {theme.ACCENT_CYAN}; "
+            f"border-radius: {theme.RADIUS_LG}px;"
         )
         self._thinking_label.setVisible(False)
         layout.addWidget(self._thinking_label)
@@ -252,10 +259,10 @@ class ChatPanel(QWidget):
         # Workflow B+: 蓝底 + 左 3px accent 竖线 (区别于普通 label)
         self._thinking_label.setStyleSheet(
             f"color: {theme.FG_DIM}; font-size: 12px; padding: 6px 12px; "
-            f"background: rgba(110,168,254,18); "
-            f"border: 1px solid {theme.BORDER}; "
-            f"border-left: 3px solid {theme.ACCENT}; "
-            f"border-radius: 4px;"
+            f"background: {theme.BG_SURFACE}; "
+            f"border: 1px solid {theme.BORDER_SOFT}; "
+            f"border-left: 3px solid {theme.ACCENT_CYAN}; "
+            f"border-radius: {theme.RADIUS_LG}px;"
         )
         self._thinking_label.setVisible(True)
         self._thinking_timer.start()
@@ -292,7 +299,7 @@ class ChatPanel(QWidget):
         # (QTextBrowser HTML 支持 border-left)
         cur.insertHtml(
             f'<div style="margin:10px 0; padding-left:10px; '
-            f'border-left:2px solid {theme.ACCENT}; color:{theme.ACCENT}; '
+            f'border-left:2px solid {theme.ACCENT_CYAN}; color:{theme.ACCENT}; '
             f'font-weight:600">复盘</div>'
         )
         # 进入一个新 block 作为正文容器
