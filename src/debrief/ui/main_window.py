@@ -537,20 +537,20 @@ class MainWindow(QMainWindow):
             dlg._regen.clicked.connect(lambda: self._generate_summary_for(date_str, msgs, dlg))
         else:
             if not msgs:
-                dlg.set_summary("")
+                dlg.set_empty()
                 dlg._regen.setEnabled(False)
             elif not self._cfg.get("api_key"):
-                dlg.set_summary("⚠ 配置 API Key 后才能生成 LLM 总结")
+                dlg.set_config_missing()
             else:
-                dlg.set_summary("⏳ 正在生成总结...")
                 dlg._regen.clicked.connect(lambda: self._generate_summary_for(date_str, msgs, dlg))
                 self._generate_summary_for(date_str, msgs, dlg)
         dlg.exec()
 
     def _generate_summary_for(self, date_str: str, day_messages: list[dict], dlg) -> None:
+        dlg.set_generating()
         worker = DailySummaryWorker(self._router, date_str, day_messages)
         worker.finished_ok.connect(lambda s: self._on_daily_ok(date_str, s, day_messages, dlg))
-        worker.finished_err.connect(lambda e: dlg.set_summary(f"⚠ 生成失败: {e[:200]}"))
+        worker.finished_err.connect(lambda e: dlg.set_error(e))
         worker.start()
         # 持引用避免被 gc
         self._last_daily_worker = worker

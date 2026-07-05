@@ -111,3 +111,70 @@ def test_day_summary_dialog_exposes_replay_evidence(monkeypatch) -> None:
         assert dialog._summary_state.text() == "已生成总结"
     finally:
         dialog.close()
+
+
+def test_day_summary_dialog_generating_uses_selective_motion(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.delenv("DEBRIEF_REDUCE_MOTION", raising=False)
+    monkeypatch.delenv("QT_ACCESSIBILITY_REDUCE_MOTION", raising=False)
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.calendar_panel import DaySummaryDialog
+
+    app = QApplication.instance() or QApplication([])
+    dialog = DaySummaryDialog("2026-07-03")
+    dialog.set_meta(2, 18)
+    dialog.set_generating()
+    dialog.show()
+    app.processEvents()
+
+    try:
+        assert dialog._summary_state.text() == "正在生成复盘"
+        assert dialog._summary_metric._value.text() == "生成中"
+        assert dialog._day_strip._mode == "generating"
+        assert dialog._day_strip._timer.isActive()
+        assert not dialog._regen.isEnabled()
+    finally:
+        dialog.close()
+
+
+def test_day_summary_dialog_respects_reduce_motion(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("DEBRIEF_REDUCE_MOTION", "1")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.calendar_panel import DaySummaryDialog
+
+    app = QApplication.instance() or QApplication([])
+    dialog = DaySummaryDialog("2026-07-03")
+    dialog.set_generating()
+    dialog.show()
+    app.processEvents()
+
+    try:
+        assert dialog._day_strip._mode == "generating"
+        assert not dialog._day_strip._timer.isActive()
+    finally:
+        dialog.close()
+
+
+def test_day_summary_dialog_error_state_is_text_backed(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.calendar_panel import DaySummaryDialog
+
+    app = QApplication.instance() or QApplication([])
+    dialog = DaySummaryDialog("2026-07-03")
+    dialog.set_error("模型暂时不可用")
+    dialog.show()
+    app.processEvents()
+
+    try:
+        assert dialog._summary_state.text() == "生成中断"
+        assert dialog._summary_metric._value.text() == "失败"
+        assert dialog._day_strip._mode == "error"
+        assert "模型暂时不可用" in dialog._summary.toPlainText()
+        assert dialog._regen.isEnabled()
+    finally:
+        dialog.close()

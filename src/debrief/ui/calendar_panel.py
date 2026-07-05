@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (
 )
 
 from . import theme
+from .icon_loader import load_icon
 
 
 # 5 级强度色 (透明度递增)
@@ -425,8 +426,10 @@ class DaySummaryDialog(QDialog):
         btns = QHBoxLayout()
         btns.addStretch(1)
         self._regen = QPushButton("重新生成")
+        self._regen.setIcon(load_icon("refresh-cw", 14, theme.FG_DIM))
         self._regen.setStyleSheet(theme.SECONDARY_BTN_QSS)
         self._close_btn = QPushButton("关闭")
+        self._close_btn.setIcon(load_icon("check-circle", 14, "#FFFFFF"))
         self._close_btn.setStyleSheet(theme.PRIMARY_BTN_QSS)
         self._close_btn.clicked.connect(self.accept)
         btns.addWidget(self._regen)
@@ -441,18 +444,44 @@ class DaySummaryDialog(QDialog):
 
     def set_summary(self, text: str) -> None:
         if not text:
-            self._summary_state.setText("待生成")
-            self._summary_metric.set_value("待生成")
-            self._day_strip.set_summary_ready(False)
-            self._summary.setPlainText("今天没有对话，或总结还没生成。")
+            self.set_empty()
         else:
             self._summary_state.setText("已生成总结")
             self._summary_metric.set_value("已生成")
-            self._day_strip.set_summary_ready(True)
+            self._day_strip.set_mode("ready")
             # 简单 markdown
             html = (text.replace("**", "")
                         .replace("\n", "<br/>"))
             self._summary.setHtml(html)
+            self._regen.setEnabled(True)
+
+    def set_empty(self) -> None:
+        self._summary_state.setText("无当天对话")
+        self._summary_metric.set_value("无数据")
+        self._day_strip.set_mode("empty")
+        self._summary.setPlainText("今天没有可复盘的对话证据。")
+        self._regen.setEnabled(False)
+
+    def set_generating(self) -> None:
+        self._summary_state.setText("正在生成复盘")
+        self._summary_metric.set_value("生成中")
+        self._day_strip.set_mode("generating")
+        self._summary.setPlainText("正在把当天的会话证据整理成复盘总结。")
+        self._regen.setEnabled(False)
+
+    def set_config_missing(self) -> None:
+        self._summary_state.setText("需要模型链路")
+        self._summary_metric.set_value("待配置")
+        self._day_strip.set_mode("config")
+        self._summary.setPlainText("保存 API Key 后，debrief 才能生成当天的 LLM 复盘总结。")
+        self._regen.setEnabled(False)
+
+    def set_error(self, message: str) -> None:
+        self._summary_state.setText("生成中断")
+        self._summary_metric.set_value("失败")
+        self._day_strip.set_mode("error")
+        self._summary.setPlainText(f"生成失败：{(message or '未知错误')[:220]}")
+        self._regen.setEnabled(True)
 
 
 class _DaySummarySignalStrip(QFrame):
@@ -463,6 +492,11 @@ class _DaySummarySignalStrip(QFrame):
         self._sessions = 0
         self._messages = 0
         self._summary_ready = False
+        self._mode = "empty"
+        self._phase = 0.0
+        self._timer = QTimer(self)
+        self._timer.setInterval(58)
+        self._timer.timeout.connect(self._advance)
         self.setMinimumHeight(58)
         self.setMaximumHeight(68)
         self.setAccessibleName("单日复盘证据轨道")
@@ -474,7 +508,40 @@ class _DaySummarySignalStrip(QFrame):
         self.update()
 
     def set_summary_ready(self, ready: bool) -> None:
-        self._summary_ready = bool(ready)
+        self.set_mode("ready" if ready else "empty")
+
+    def set_mode(self, mode: str) -> None:
+        self._mode = mode or "empty"
+        self._summary_ready = self._mode == "ready"
+        self._sync_timer()
+        self.update()
+
+    def set_animation_phase(self, phase: float) -> None:
+        """Set deterministic animation phase for visual audits."""
+        self._phase = float(phase or 0.0) % 1.0
+        self.update()
+
+    def showEvent(self, event):  # noqa: N802 - Qt override
+        super().showEvent(event)
+        self._sync_timer()
+
+    def hideEvent(self, event):  # noqa: N802 - Qt override
+        if self._timer.isActive():
+            self._timer.stop()
+        super().hideEvent(event)
+
+    def _sync_timer(self) -> None:
+        live = self._mode == "generating" and self.isVisible() and not theme.reduce_motion_enabled()
+        if live and not self._timer.isActive():
+            self._timer.start()
+        elif not live and self._timer.isActive():
+            self._timer.stop()
+
+    def _advance(self) -> None:
+        if theme.reduce_motion_enabled():
+            self._sync_timer()
+            return
+        self._phase = (self._phase + 0.020) % 1.0
         self.update()
 
     def paintEvent(self, ev):  # noqa: N802 - Qt override
@@ -505,15 +572,23 @@ class _DaySummarySignalStrip(QFrame):
         ]
         painter.setPen(QPen(QColor(255, 255, 255, 24), 1))
         painter.drawLine(points[0], points[-1])
+        if self._mode == "generating":
+            pulse_x = left + (right - left) * self._phase
+            painter.setPen(QPen(QColor(theme.ACCENT), 1.5))
+            painter.drawLine(QPointF(max(left, pulse_x - (right - left) * 0.14), y), QPointF(pulse_x, y))
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(theme.FG))
+            painter.drawEllipse(QPointF(pulse_x, y), 2.2, 2.2)
 
         for index, (label, ready, value) in enumerate(labels):
             point = points[index]
-            tone = theme.ACCENT if ready else theme.FG_FAINT
+            active = self._active_index() == index
+            tone = self._tone() if (ready or active) else theme.FG_FAINT
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QColor(0, 0, 0, 45))
             painter.drawEllipse(QPointF(point.x() + 1.2, point.y() + 1.6), 7.4, 7.4)
             node = QLinearGradient(QPointF(point.x() - 6, point.y() - 6), QPointF(point.x() + 6, point.y() + 6))
-            node.setColorAt(0.0, QColor(255, 255, 255, 40 if ready else 20))
+            node.setColorAt(0.0, QColor(255, 255, 255, 40 if (ready or active) else 20))
             node.setColorAt(0.55, QColor(tone))
             node.setColorAt(1.0, QColor(0, 0, 0, 64))
             painter.setBrush(QBrush(node))
@@ -539,6 +614,26 @@ class _DaySummarySignalStrip(QFrame):
                 value,
             )
         painter.end()
+
+    def _active_index(self) -> int:
+        return {
+            "empty": 0,
+            "config": 0,
+            "generating": 1,
+            "error": 2,
+            "ready": 2,
+        }.get(self._mode, 0)
+
+    def _tone(self) -> str:
+        if self._mode == "error":
+            return theme.DEBT_RISK
+        if self._mode == "config":
+            return theme.ACCENT_AMBER
+        if self._mode == "generating":
+            return theme.ACCENT
+        if self._mode == "ready":
+            return theme.STATUS_MASTERED
+        return theme.FG_FAINT
 
 
 class CalendarPanel(QWidget):
