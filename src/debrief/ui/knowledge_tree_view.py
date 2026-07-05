@@ -17,7 +17,8 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import (
     QAbstractItemView, QFrame, QHBoxLayout, QHeaderView, QLabel, QPushButton,
-    QSizePolicy, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget,
+    QSizePolicy, QStyle, QStyledItemDelegate, QStyleOptionViewItem, QTreeWidget,
+    QTreeWidgetItem, QVBoxLayout, QWidget,
 )
 
 from ..engine import mastery_ladder
@@ -751,6 +752,51 @@ class _KnowledgeLedgerEmptyState(QFrame):
         layout.addStretch(1)
 
 
+class _KnowledgeTreeItemDelegate(QStyledItemDelegate):
+    """Draw calm full-row material states for the concept ledger."""
+
+    def paint(self, painter: QPainter, option: QStyleOptionViewItem, index) -> None:
+        opt = QStyleOptionViewItem(option)
+        self.initStyleOption(opt, index)
+        opt.showDecorationSelected = False
+        selected = bool(opt.state & QStyle.StateFlag.State_Selected)
+        hovered = bool(opt.state & QStyle.StateFlag.State_MouseOver)
+        opt.state &= ~QStyle.StateFlag.State_Selected
+        opt.state &= ~QStyle.StateFlag.State_HasFocus
+
+        if selected or hovered:
+            painter.save()
+            rect = QRectF(option.rect).adjusted(0.0, 2.0, 0.0, -2.0)
+            column = index.column()
+            last_column = max(0, index.model().columnCount(index.parent()) - 1)
+            tone = _alpha(theme.ACCENT if selected else theme.FG, 22 if selected else 9)
+            border = _alpha(theme.ACCENT if selected else theme.FG_DIM, 72 if selected else 24)
+
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(tone)
+            if column == 0 and column == last_column:
+                painter.drawRoundedRect(rect, theme.RADIUS_MD, theme.RADIUS_MD)
+            elif column == 0:
+                painter.drawRoundedRect(rect, theme.RADIUS_MD, theme.RADIUS_MD)
+                painter.drawRect(QRectF(rect.center().x(), rect.top(), rect.width() / 2, rect.height()))
+            elif column == last_column:
+                painter.drawRoundedRect(rect, theme.RADIUS_MD, theme.RADIUS_MD)
+                painter.drawRect(QRectF(rect.left(), rect.top(), rect.width() / 2, rect.height()))
+            else:
+                painter.drawRect(rect)
+
+            if selected:
+                painter.setPen(QPen(border, 1))
+                y = rect.bottom() - 0.8
+                painter.drawLine(QPointF(rect.left() + 1, y), QPointF(rect.right() - 1, y))
+                if column == 0:
+                    painter.setPen(QPen(_alpha(theme.ACCENT, 135), 2.0))
+                    painter.drawLine(QPointF(rect.left() + 1.5, rect.top() + 4), QPointF(rect.left() + 1.5, rect.bottom() - 4))
+            painter.restore()
+
+        super().paint(painter, opt, index)
+
+
 class KnowledgeTreeView(QWidget):
     """Grouped concept mastery view."""
 
@@ -816,8 +862,10 @@ class KnowledgeTreeView(QWidget):
             f"border-radius: {theme.RADIUS_LG}px; outline: none; padding: 8px; }}\n"
             f"QTreeWidget::item {{ padding: 8px 9px; color: {theme.FG}; "
             f"border-radius: {theme.RADIUS_MD}px; }}\n"
-            f"QTreeWidget::item:hover {{ background: rgba(255,255,255,16); }}\n"
-            f"QTreeWidget::item:selected {{ background: {theme.BG_SELECTED}; color: {theme.FG}; }}\n"
+            "QTreeWidget::item:hover { background: transparent; }\n"
+            f"QTreeWidget::item:selected {{ background: transparent; color: {theme.FG}; }}\n"
+            "QTreeWidget::branch, QTreeWidget::branch:hover, QTreeWidget::branch:selected { "
+            "background: transparent; }\n"
             f"QHeaderView::section {{ background: {theme.BG}; color: {theme.FG_DIM}; "
             f"border: none; border-bottom: 1px solid {theme.BORDER_SOFT}; padding: 8px; }}\n"
             "QScrollBar:vertical { background: transparent; width: 8px; margin: 0; }\n"
@@ -827,10 +875,13 @@ class KnowledgeTreeView(QWidget):
             "QScrollBar:horizontal { background: transparent; height: 8px; margin: 0; }\n"
             "QScrollBar::handle:horizontal { background: rgba(255,255,255,58); border-radius: 4px; min-width: 24px; }\n"
             "QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal { width: 0; background: transparent; border: none; }\n"
-            "QScrollBar::add-page:horizontal, QScrollBar::sub-page:horizontal { background: transparent; }"
+            "QScrollBar::add-page:horizontal, QScrollBar::sub-page:horizontal { background: transparent; }\n"
+            "QTreeView { show-decoration-selected: 0; }"
         )
         self._tree.setRootIsDecorated(True)
         self._tree.setUniformRowHeights(True)
+        self._tree.setAllColumnsShowFocus(True)
+        self._tree.setItemDelegate(_KnowledgeTreeItemDelegate(self._tree))
         self._tree.itemSelectionChanged.connect(self._on_selection_changed)
         header = self._tree.header()
         header.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)

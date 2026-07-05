@@ -3,6 +3,7 @@ from __future__ import annotations
 from debrief.ui.knowledge_tree_view import (
     KnowledgeTreeView,
     _ConceptSignalStrip,
+    _KnowledgeTreeItemDelegate,
     _atlas_metrics,
     _concept_signal_profile,
     _level_from_row,
@@ -114,6 +115,8 @@ def test_knowledge_tree_view_updates_concept_signal(monkeypatch) -> None:
         assert view._signal_strip._profile["total"] == 2
         assert view._signal_strip._profile["primary_domain"] in {"Python", "测试"}
         assert view._tree.topLevelItemCount() == 2
+        assert isinstance(view._tree.itemDelegate(), _KnowledgeTreeItemDelegate)
+        assert "item:selected { background: transparent" in view._tree.styleSheet()
         assert not view._inspector._empty_signal.isVisible()
         assert view._inspector._evidence_signal.isVisible()
         assert view._inspector._evidence_signal.accessibleName() == "概念证据选中信号"

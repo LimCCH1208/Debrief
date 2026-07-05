@@ -60,7 +60,7 @@ App-shell navigation governance: the Mac client no longer hides primary paths be
 
 AI-generation governance: long waiting states now expose a compact generation rail instead of a generic dot loader. The rail shows stage names, elapsed time, a low-contrast perspective floor, and a single restrained pulse, so the user sees progress structure without turning reading surfaces into animated decoration.
 
-Information architecture governance: dense learning surfaces should become clearer, not louder. The knowledge tree is now a concept-repair signal atlas: the top signal strip turns domains, mastery level, and source evidence into a subdued DNA-like repair trace, while the concept ledger, empty-ledger state, and right-side evidence inspector remain static. The inspector now exposes both a text-backed concept-evidence intake state and a selected-concept evidence rail for concept -> source -> review, so users can recall project details without being distracted by unnecessary motion, generic field rows, or raw empty-table placeholders.
+Information architecture governance: dense learning surfaces should become clearer, not louder. The knowledge tree is now a concept-repair signal atlas: the top signal strip turns domains, mastery level, and source evidence into a subdued DNA-like repair trace, while the concept ledger, empty-ledger state, and right-side evidence inspector remain static. The concept ledger now uses a calm full-row material selection instead of the old per-cell table highlight, and the inspector exposes both a text-backed concept-evidence intake state and a selected-concept evidence rail for concept -> source -> review, so users can recall project details without being distracted by unnecessary motion, generic field rows, or raw empty-table placeholders.
 
 Curriculum navigation governance: the lesson sidebar now behaves like a repair-path navigator instead of a generic list. Each lesson row exposes status, sequence, part, duration, concept count, and code-evidence count, while the selected state uses a quiet material shift rather than motion.
 
@@ -240,6 +240,8 @@ Chat governance: the AI panel now behaves like a code-bound replay composer inst
 - Compact knowledge inspector evidence intake: `tools/test_reports/ui_audit/184_knowledge_inspector_empty_evidence_compact.png`
 - Knowledge inspector selected signal: `tools/test_reports/ui_audit/189_knowledge_inspector_selected_signal.png`
 - Compact knowledge inspector selected signal: `tools/test_reports/ui_audit/190_knowledge_inspector_selected_signal_compact.png`
+- Knowledge tree material selection: `tools/test_reports/ui_audit/191_knowledge_tree_material_selection.png`
+- Compact knowledge tree material selection: `tools/test_reports/ui_audit/192_knowledge_tree_material_selection_compact.png`
 - Project-to-cockpit motion: `tools/test_reports/ui_audit/52_project_to_cockpit_motion.gif`
 - Empty repair state: `tools/test_reports/ui_audit/56_lesson_empty_depth_state.png`
 
