@@ -4,14 +4,13 @@ from __future__ import annotations
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QBrush, QColor, QFont, QLinearGradient, QPainter, QPen
 from PySide6.QtWidgets import (
-    QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QVBoxLayout, QWidget,
+    QFrame, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QVBoxLayout, QWidget,
 )
 
 from . import theme
 from .icon_loader import load_icon
 
 
-_STATUS_ICON = {"pending": "[ ]", "learning": "[~]", "mastered": "[v]"}
 _STATUS_LABEL = {"pending": "待学", "learning": "学习中", "mastered": "已掌握"}
 # Workflow B+: 状态前缀色 — 让 [ ]/[~]/[v] 在视觉上有强烈区分
 _STATUS_COLOR = {
@@ -26,11 +25,21 @@ _STATUS_SVG = {
     "mastered": "check-circle",   # 完成
 }
 
+_ROLE_NAME = Qt.ItemDataRole.UserRole + 1
+_ROLE_STATUS = Qt.ItemDataRole.UserRole + 2
+
 
 def _alpha(color: str | QColor, value: int) -> QColor:
     qcolor = QColor(color)
     qcolor.setAlpha(max(0, min(255, value)))
     return qcolor
+
+
+def _short_location(path: str, line: object) -> str:
+    if not path:
+        return ""
+    name = str(path).replace("\\", "/").rstrip("/").split("/")[-1]
+    return f"{name}:{line}" if line else name
 
 
 class _ConceptMasteryRail(QWidget):
@@ -150,51 +159,112 @@ class _ConceptMasteryRail(QWidget):
         painter.end()
 
 
+class _ConceptMetric(QFrame):
+    def __init__(self, label: str, value: str = "0", parent=None):
+        super().__init__(parent)
+        self.setObjectName("ConceptMetric")
+        self.setStyleSheet(
+            f"QFrame#ConceptMetric {{ background: {theme.BG_SURFACE}; "
+            f"border: 1px solid {theme.BORDER_SOFT}; border-radius: {theme.RADIUS_LG}px; }}"
+            "QLabel { background: transparent; }"
+        )
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(9, 6, 9, 6)
+        layout.setSpacing(1)
+        self._value = QLabel(value)
+        self._value.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self._value.setStyleSheet(f"color: {theme.FG}; font-size: 14px; font-weight: 700;")
+        self._label = QLabel(label)
+        self._label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self._label.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 10px;")
+        layout.addWidget(self._value)
+        layout.addWidget(self._label)
+
+    def set_value(self, value: str) -> None:
+        self._value.setText(value)
+
+
 class ConceptPanel(QWidget):
     concept_clicked = Signal(int, str)         # 单击: 跳代码出处
     concept_ask_ai = Signal(int, str)          # 双击: 让右边 AI 解释这个概念
 
     def __init__(self, parent=None):
         super().__init__(parent)
+        self.setAccessibleName("概念掌握账本")
         self.setStyleSheet(f"background: {theme.BG_PANEL};")
         layout = QVBoxLayout(self)
         layout.setContentsMargins(8, 8, 8, 8)
-        layout.setSpacing(4)
+        layout.setSpacing(8)
 
         header = QHBoxLayout()
+        header.setSpacing(10)
+        title_box = QVBoxLayout()
+        title_box.setContentsMargins(0, 0, 0, 0)
+        title_box.setSpacing(2)
         title = QLabel("你学到的概念")
-        # Workflow B+: 加左 2px accent 竖线 (section title 统一样式)
         title.setStyleSheet(
-            f"color: {theme.FG}; font-size: 13px; font-weight: 600; "
-            f"background: transparent; "
-            f"border-left: 2px solid {theme.ACCENT}; padding-left: 10px;"
+            f"color: {theme.FG}; font-size: 13px; font-weight: 700; "
+            "background: transparent;"
         )
         title.setToolTip(
             "和 AI 复盘代码时，提到的关键术语会出现在这里。\n"
-            "[ ] 待学：你大概率还没真正理解\n"
-            "[~] 学习中：刚被 AI 解释过\n"
-            "[v] 已掌握：自己点过"
+            "待学：你大概率还没真正理解\n"
+            "学习中：刚被 AI 解释过\n"
+            "已掌握：自己点过"
         )
-        header.addWidget(title)
-        header.addStretch(1)
+        subtitle = QLabel("把 AI 提到的术语沉淀成可复习索引")
+        subtitle.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 11px; background: transparent;")
+        title_box.addWidget(title)
+        title_box.addWidget(subtitle)
+        header.addLayout(title_box, 1)
         self._count_label = QLabel("")
-        self._count_label.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 11px;")
-        self._count_label.setToolTip(
-            "[ ] 待学  /  [~] 学习中  /  [v] 已掌握"
-        )
+        self._count_label.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 11px; background: transparent;")
+        self._count_label.setToolTip("待学 / 学习中 / 已掌握")
+        self._count_label.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        self._count_label.setMinimumWidth(34)
         header.addWidget(self._count_label)
         layout.addLayout(header)
 
-        hint = QLabel("点一条概念 → 跳到代码出处，或在右侧问 AI 它是什么")
+        hint = QLabel("点概念跳到代码出处，双击让 AI 解释它为什么出现在这里")
         hint.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 11px;")
         hint.setWordWrap(True)
         layout.addWidget(hint)
 
+        metrics = QHBoxLayout()
+        metrics.setContentsMargins(0, 0, 0, 0)
+        metrics.setSpacing(6)
+        self._pending_metric = _ConceptMetric("待学")
+        self._learning_metric = _ConceptMetric("学习中")
+        self._mastered_metric = _ConceptMetric("已掌握")
+        for metric in (self._pending_metric, self._learning_metric, self._mastered_metric):
+            metrics.addWidget(metric, 1)
+        layout.addLayout(metrics)
+
         self._mastery_rail = _ConceptMasteryRail()
         layout.addWidget(self._mastery_rail)
 
+        self._empty_label = QLabel("还没有概念索引。选一行代码并让 AI 解释后，这里会形成可复习的术语账本。")
+        self._empty_label.setWordWrap(True)
+        self._empty_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self._empty_label.setStyleSheet(
+            f"color: {theme.FG_DIM}; background: {theme.BG_SURFACE}; "
+            f"border: 1px solid #343840; border-radius: {theme.RADIUS_LG}px; "
+            "padding: 14px; font-size: 11px;"
+        )
+        layout.addWidget(self._empty_label)
+
         self._list = QListWidget()
+        self._list.setAccessibleName("概念列表")
         self._list.setSelectionMode(QListWidget.SelectionMode.SingleSelection)
+        self._list.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self._list.setStyleSheet(
+            f"QListWidget {{ background: {theme.BG_SURFACE}; border: 1px solid {theme.BORDER_SOFT}; "
+            f"border-radius: {theme.RADIUS_LG}px; padding: 6px; outline: 0; }}"
+            f"QListWidget::item {{ color: {theme.FG}; padding: 8px 8px; "
+            f"border-radius: {theme.RADIUS_MD}px; }}"
+            f"QListWidget::item:hover {{ background: {theme.BG_HOVER}; }}"
+            f"QListWidget::item:selected {{ background: {theme.BG_SELECTED}; }}"
+        )
         self._list.itemClicked.connect(self._on_clicked)
         self._list.itemDoubleClicked.connect(self._on_double_clicked)
         layout.addWidget(self._list, 1)
@@ -209,21 +279,22 @@ class ConceptPanel(QWidget):
         concepts_sorted = sorted(concepts, key=lambda c: (order.get(c.get("status", "pending"), 0), c.get("name", "")))
         for c in concepts_sorted:
             status = c.get("status", "pending")
-            # Workflow B+: 保留 ASCII prefix (兼容 update_status_by_name 的字符串匹配),
-            # 同时叠 SVG icon + 状态色, 给纯文字加视觉锚点
-            text = f"{_STATUS_ICON.get(status, '[ ]')} {c['name']}"
+            name = str(c["name"])
             kind = c.get("kind") or ""
-            loc = f"{c.get('file_path', '?')}:{c.get('line', '?')}" if c.get("file_path") else ""
-            tooltip = f"{kind} · {loc}\n状态: {_STATUS_LABEL.get(status)}"
-            item = QListWidgetItem(text)
+            loc = _short_location(str(c.get("file_path", "")), c.get("line"))
+            full_loc = f"{c.get('file_path', '?')}:{c.get('line', '?')}" if c.get("file_path") else ""
+            descriptor = " · ".join(part for part in (name, kind, loc) if part)
+            tooltip = f"{kind} · {full_loc or loc}\n状态: {_STATUS_LABEL.get(status)}"
+            item = QListWidgetItem(descriptor or name)
             item.setData(Qt.ItemDataRole.UserRole, c["id"])
+            item.setData(_ROLE_NAME, name)
+            item.setData(_ROLE_STATUS, status)
             item.setToolTip(tooltip)
-            # Workflow B+: 状态色 + SVG icon
             try:
                 svg_name = _STATUS_SVG.get(status, "square")
                 color = _STATUS_COLOR.get(status, theme.FG_DIM)
                 item.setIcon(load_icon(svg_name, 14, color))
-                item.setForeground(QBrush(QColor(color)))
+                item.setForeground(QBrush(QColor(theme.FG if status == "mastered" else color)))
             except Exception:
                 pass
             self._list.addItem(item)
@@ -231,27 +302,27 @@ class ConceptPanel(QWidget):
         pending = sum(1 for c in concepts if c.get("status") == "pending")
         learning = sum(1 for c in concepts if c.get("status") == "learning")
         mastered = sum(1 for c in concepts if c.get("status") == "mastered")
-        self._count_label.setText(f"[ ]{pending} [~]{learning} [v]{mastered}")
+        self._apply_counts(pending, learning, mastered)
         self._mastery_rail.set_counts(pending, learning, mastered)
+        self._empty_label.setVisible(not concepts_sorted)
+        self._list.setVisible(bool(concepts_sorted))
         # 避免默认选中第一项
         self._list.clearSelection()
         self._list.setCurrentRow(-1)
 
     def update_status_by_name(self, name: str, status: str) -> None:
         """name 命中时更新状态徽章并刷新计数。"""
-        new_icon = _STATUS_ICON.get(status, "[ ]")
         changed = False
         for cid, item in self._items_by_id.items():
-            txt = item.text()
-            current_name = txt.split(" ", 1)[1] if " " in txt else txt
-            if current_name == name and not txt.startswith(new_icon):
-                item.setText(f"{new_icon} {current_name}")
-                # Workflow B+: 同步刷新 SVG icon + 颜色 (状态色)
+            current_name = str(item.data(_ROLE_NAME) or item.text())
+            current_status = str(item.data(_ROLE_STATUS) or "pending")
+            if current_name == name and current_status != status:
+                item.setData(_ROLE_STATUS, status)
                 try:
                     color = _STATUS_COLOR.get(status, theme.FG_DIM)
                     svg_name = _STATUS_SVG.get(status, "square")
                     item.setIcon(load_icon(svg_name, 14, color))
-                    item.setForeground(QBrush(QColor(color)))
+                    item.setForeground(QBrush(QColor(theme.FG if status == "mastered" else color)))
                 except Exception:
                     pass
                 changed = True
@@ -261,26 +332,33 @@ class ConceptPanel(QWidget):
     def _recount_badge(self) -> None:
         pending = learning = mastered = 0
         for _cid, item in self._items_by_id.items():
-            txt = item.text()
-            if txt.startswith(_STATUS_ICON["learning"]):
+            status = str(item.data(_ROLE_STATUS) or "pending")
+            if status == "learning":
                 learning += 1
-            elif txt.startswith(_STATUS_ICON["mastered"]):
+            elif status == "mastered":
                 mastered += 1
             else:
                 pending += 1
-        self._count_label.setText(f"[ ]{pending} [~]{learning} [v]{mastered}")
+        self._apply_counts(pending, learning, mastered)
         self._mastery_rail.set_counts(pending, learning, mastered)
+
+    def _apply_counts(self, pending: int, learning: int, mastered: int) -> None:
+        total = pending + learning + mastered
+        self._count_label.setText(f"{total} 项")
+        self._pending_metric.set_value(str(pending))
+        self._learning_metric.set_value(str(learning))
+        self._mastered_metric.set_value(str(mastered))
 
     def _on_clicked(self, item: QListWidgetItem):
         cid = item.data(Qt.ItemDataRole.UserRole)
         if cid is None:
             return
-        name = item.text().split(" ", 1)[1] if " " in item.text() else item.text()
+        name = str(item.data(_ROLE_NAME) or item.text())
         self.concept_clicked.emit(int(cid), name)
 
     def _on_double_clicked(self, item: QListWidgetItem):
         cid = item.data(Qt.ItemDataRole.UserRole)
         if cid is None:
             return
-        name = item.text().split(" ", 1)[1] if " " in item.text() else item.text()
+        name = str(item.data(_ROLE_NAME) or item.text())
         self.concept_ask_ai.emit(int(cid), name)

@@ -30,6 +30,7 @@ Keyboard and Focus:
 - Concept expansion choices expose standard button behavior, visible focus, text labels, tooltips, completion text, and a numeric progress label in addition to the visual rail.
 - Inline paragraph review exposes scope, status, input, submit, collapse, answer, retry, and follow-up states as text, not color alone.
 - Code evidence reader exposes current file, line count, symbol count, class count, selected line, line numbers, and selected-line tooltip text in addition to syntax color.
+- Concept mastery ledger exposes pending, learning, mastered, total count, source location text, tooltips, and empty state text in addition to icons and rail color.
 
 Screen Reader Labels:
 
@@ -71,6 +72,9 @@ Visual Evidence:
 - Compact inline paragraph review: `tools/test_reports/ui_audit/92_inline_review_drawer_compact.png`
 - Code evidence reader: `tools/test_reports/ui_audit/93_code_evidence_reader.png`
 - Compact code evidence reader: `tools/test_reports/ui_audit/94_code_evidence_reader_compact.png`
+- Concept mastery ledger: `tools/test_reports/ui_audit/95_concept_mastery_ledger.png`
+- Compact concept mastery ledger: `tools/test_reports/ui_audit/96_concept_mastery_ledger_compact.png`
+- Empty concept mastery ledger: `tools/test_reports/ui_audit/97_concept_mastery_empty_ledger.png`
 - Onboarding focus layer: `tools/test_reports/ui_audit/43_onboarding_muted_focus_tooltip.png`
 - Project transition motion: `tools/test_reports/ui_audit/52_project_to_cockpit_motion.gif`
 - Project transition depth state: `tools/test_reports/ui_audit/55_project_transition_depth_overlay.png`

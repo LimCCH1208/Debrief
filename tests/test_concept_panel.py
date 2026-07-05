@@ -1,0 +1,47 @@
+from __future__ import annotations
+
+
+def test_concept_panel_ledger_counts_and_signals(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.concept_panel import ConceptPanel
+
+    app = QApplication.instance() or QApplication([])
+    panel = ConceptPanel()
+    panel.show()
+    app.processEvents()
+
+    try:
+        panel.set_concepts([])
+        assert panel._empty_label.isVisible()
+        assert not panel._list.isVisible()
+        assert panel._count_label.text() == "0 项"
+
+        concepts = [
+            {"id": 1, "name": "await", "status": "pending", "kind": "syntax", "file_path": "app.py", "line": 8},
+            {"id": 2, "name": "dataclass", "status": "learning", "kind": "decorator", "file_path": "model.py", "line": 3},
+            {"id": 3, "name": "pytest", "status": "mastered", "kind": "tool", "file_path": "tests/test_app.py", "line": 1},
+        ]
+        panel.set_concepts(concepts)
+
+        assert not panel._empty_label.isVisible()
+        assert panel._list.isVisible()
+        assert panel._count_label.text() == "3 项"
+        assert panel._pending_metric._value.text() == "1"
+        assert panel._learning_metric._value.text() == "1"
+        assert panel._mastered_metric._value.text() == "1"
+        assert not panel._items_by_id[1].text().startswith("[ ]")
+        assert "app.py:8" in panel._items_by_id[1].text()
+
+        clicked: list[tuple[int, str]] = []
+        panel.concept_clicked.connect(lambda cid, name: clicked.append((cid, name)))
+        panel._on_clicked(panel._items_by_id[1])
+        assert clicked == [(1, "await")]
+
+        panel.update_status_by_name("await", "learning")
+        assert panel._count_label.text() == "3 项"
+        assert panel._pending_metric._value.text() == "0"
+        assert panel._learning_metric._value.text() == "2"
+    finally:
+        panel.close()

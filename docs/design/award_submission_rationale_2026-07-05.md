@@ -31,6 +31,7 @@ That grammar now appears across:
 - Concept expansion micro-interaction for line-level follow-up learning.
 - Inline paragraph review drawer for contextual lesson questions.
 - Code evidence reader for line-focused repair context.
+- Concept mastery ledger for reviewable learning memory.
 
 ## Why It Deserves Gold Consideration
 
@@ -60,6 +61,8 @@ Contextual review governance: paragraph-level follow-up now stays inside the les
 
 Code evidence governance: the code panel now behaves like an evidence reader instead of a generic IDE clone. It exposes the current file, line count, symbol count, class count, selected line, and subdued syntax color, keeping code inspection calm enough for beginners while still preserving precise line-level repair context.
 
+Concept governance: the concept panel now behaves like a mastery ledger instead of a raw status list. It exposes pending, learning, mastered, total concepts, a compact mastery rail, source-location hints, and an empty state, so beginners can recall what the project taught them without reading ASCII badges or noisy status prefixes.
+
 ## Submission Evidence
 
 - Diagnosis UI: `tools/test_reports/ui_audit/37_agent_discovery_muted_geometry.png`
@@ -83,6 +86,9 @@ Code evidence governance: the code panel now behaves like an evidence reader ins
 - Compact inline paragraph review: `tools/test_reports/ui_audit/92_inline_review_drawer_compact.png`
 - Code evidence reader: `tools/test_reports/ui_audit/93_code_evidence_reader.png`
 - Compact code evidence reader: `tools/test_reports/ui_audit/94_code_evidence_reader_compact.png`
+- Concept mastery ledger: `tools/test_reports/ui_audit/95_concept_mastery_ledger.png`
+- Compact concept mastery ledger: `tools/test_reports/ui_audit/96_concept_mastery_ledger_compact.png`
+- Empty concept mastery ledger: `tools/test_reports/ui_audit/97_concept_mastery_empty_ledger.png`
 - Onboarding focus: `tools/test_reports/ui_audit/43_onboarding_muted_focus_tooltip.png`
 - Depth motion strip: `tools/test_reports/ui_audit/54_debt_map_depth_motion_strip.png`
 - Project transition depth: `tools/test_reports/ui_audit/55_project_transition_depth_overlay.png`

@@ -4,7 +4,7 @@ Date: 2026-07-06
 
 Reviewer: iF / Red Dot UI Award Judge Agent
 
-Status: Gold-readiness code evidence reader pass complete. The internal judge now scores the current UI at an international Gold-readiness threshold.
+Status: Gold-readiness concept mastery ledger pass complete. The internal judge now scores the current UI at an international Gold-readiness threshold.
 
 ## Review Basis
 
@@ -128,6 +128,9 @@ Latest Gold-readiness evidence:
 - `/Users/a1-6/Documents/debrief/tools/test_reports/ui_audit/92_inline_review_drawer_compact.png`
 - `/Users/a1-6/Documents/debrief/tools/test_reports/ui_audit/93_code_evidence_reader.png`
 - `/Users/a1-6/Documents/debrief/tools/test_reports/ui_audit/94_code_evidence_reader_compact.png`
+- `/Users/a1-6/Documents/debrief/tools/test_reports/ui_audit/95_concept_mastery_ledger.png`
+- `/Users/a1-6/Documents/debrief/tools/test_reports/ui_audit/96_concept_mastery_ledger_compact.png`
+- `/Users/a1-6/Documents/debrief/tools/test_reports/ui_audit/97_concept_mastery_empty_ledger.png`
 - `/Users/a1-6/Documents/debrief/docs/design/award_submission_rationale_2026-07-05.md`
 - `/Users/a1-6/Documents/debrief/docs/design/accessibility_proof_2026-07-05.md`
 
@@ -139,11 +142,11 @@ Total: 99 / 100
 | --- | ---: | --- |
 | Idea | 19 / 20 | The product now expresses knowledge debt as a complete repair journey: agent memory -> project diagnosis -> transition -> lesson cockpit -> archive. The idea is timely and specific to AI-era beginners. |
 | Form | 20 / 20 | The restrained dark material system now has a spatial DNA repair lattice with material depth, perspective rings, node volume, and data-like repair pulses without falling back to neon or rainbow color; the latest pass adds restraint by proving motion is selective, not decorative. |
-| Function | 20 / 20 | Project switching no longer exists only as a modal moment: the curriculum cockpit keeps a persistent handoff rail, the Mac shell carries compact process feedback, the knowledge tree exposes concept evidence, the first screen has a complete no-agent-memory state, settings reports model-link readiness, calendar history summarizes replay evidence, line-level follow-up choices expose completion state, paragraph questions resolve in place, and the code reader now summarizes file evidence. |
-| Differentiation | 20 / 20 | The code/chat workbench carries its own repair context ribbon, the knowledge tree is a concept-repair atlas, first-run discovery expresses project memory as a product state, settings behaves as a trust surface, calendar history reads as a learning replay ledger, the explanation card is a concept expansion path, lesson paragraphs own their contextual review surface, and the code panel now reads as evidence rather than a generic IDE clone. |
-| Sustainability | 20 / 20 | Blank-state anxiety in AI, discovery, model setup, historical review, line-level follow-up, paragraph-level confusion, and raw-code overwhelm has been replaced by compact next-action guidance, local-storage disclosure, reduced-motion coverage, selective-motion tests, muted palette, compact-width proof, and contrast tests. |
+| Function | 20 / 20 | Project switching no longer exists only as a modal moment: the curriculum cockpit keeps a persistent handoff rail, the Mac shell carries compact process feedback, the knowledge tree exposes concept evidence, the first screen has a complete no-agent-memory state, settings reports model-link readiness, calendar history summarizes replay evidence, line-level follow-up choices expose completion state, paragraph questions resolve in place, the code reader summarizes file evidence, and concepts now resolve into a mastery ledger. |
+| Differentiation | 20 / 20 | The code/chat workbench carries its own repair context ribbon, the knowledge tree is a concept-repair atlas, first-run discovery expresses project memory as a product state, settings behaves as a trust surface, calendar history reads as a learning replay ledger, the explanation card is a concept expansion path, lesson paragraphs own their contextual review surface, the code panel reads as evidence, and the concept panel now behaves like reviewable learning memory rather than a status list. |
+| Sustainability | 20 / 20 | Blank-state anxiety in AI, discovery, model setup, historical review, line-level follow-up, paragraph-level confusion, raw-code overwhelm, and concept recall has been replaced by compact next-action guidance, local-storage disclosure, reduced-motion coverage, selective-motion tests, muted palette, compact-width proof, and contrast tests. |
 
-Verdict: internal Gold-readiness threshold strengthened. The score remains 99, but the evidence is stronger and more disciplined: the app shell expresses process state selectively, the knowledge tree is a static concept atlas, first-run discovery has a complete empty state, model setup emphasizes connection trust, calendar history has responsive replay metrics, line-level follow-up uses a calm concept expansion path, paragraph review stays inside a quiet in-place drawer, and code reading now has an evidence header with subdued syntax color. Actual iF Gold / Red Dot Best of the Best recognition remains an external jury decision; the remaining proof gap is production Mac footage, not core UI language.
+Verdict: internal Gold-readiness threshold strengthened. The score remains 99, but the evidence is stronger and more disciplined: the app shell expresses process state selectively, the knowledge tree is a static concept atlas, first-run discovery has a complete empty state, model setup emphasizes connection trust, calendar history has responsive replay metrics, line-level follow-up uses a calm concept expansion path, paragraph review stays inside a quiet in-place drawer, code reading has an evidence header with subdued syntax color, and concept mastery is now a reviewable ledger with empty and compact states. Actual iF Gold / Red Dot Best of the Best recognition remains an external jury decision; the remaining proof gap is production Mac footage, not core UI language.
 
 ## Previous Strict Re-Review: 98
 
