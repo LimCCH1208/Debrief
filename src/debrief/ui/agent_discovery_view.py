@@ -204,13 +204,7 @@ class DiagnosisPanel(QFrame):
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setStyleSheet(
-            f"QFrame#DiagnosisPanel {{ background: {theme.BG_SURFACE}; "
-            f"border: 1px solid {theme.BORDER_SOFT}; "
-            f"border-radius: {theme.RADIUS_LG}px; }}"
-            f"QFrame#DiagnosisPanel:hover {{ background: {theme.BG_ELEVATED}; "
-            f"border: 1px solid {theme.BORDER}; }}"
-            f"QFrame#DiagnosisPanel:focus {{ background: {theme.BG_ELEVATED}; "
-            f"border: 1px solid {theme.FOCUS_RING}; }}"
+            "QFrame#DiagnosisPanel { background: transparent; border: none; }"
         )
         self.setMinimumHeight(268)
         self.setMaximumHeight(296)
@@ -219,6 +213,44 @@ class DiagnosisPanel(QFrame):
         self._root.setContentsMargins(22, 20, 22, 20)
         self._root.setSpacing(22)
         self.hide()
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+
+        shadow = rect.adjusted(2.0, 6.0, -2.0, 2.0)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(0, 0, 0, 76))
+        painter.drawRoundedRect(shadow, theme.RADIUS_LG + 1, theme.RADIUS_LG + 1)
+
+        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
+        material.setColorAt(0.0, QColor(255, 255, 255, 10))
+        material.setColorAt(0.36, _with_alpha(theme.DEBT_PRIMARY, 18))
+        material.setColorAt(0.74, QColor(theme.BG_PANEL))
+        material.setColorAt(1.0, QColor(0, 0, 0, 28))
+        border = theme.FOCUS_RING if self.hasFocus() else theme.BORDER
+        painter.setPen(QPen(QColor(border), 1))
+        painter.setBrush(QBrush(material))
+        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+
+        top_light = QLinearGradient(QPointF(rect.left() + 18, rect.top()), QPointF(rect.right() - 18, rect.top()))
+        top_light.setColorAt(0.0, _with_alpha(theme.ACCENT, 0))
+        top_light.setColorAt(0.25, _with_alpha(theme.ACCENT, 36))
+        top_light.setColorAt(0.58, QColor(255, 255, 255, 24))
+        top_light.setColorAt(1.0, _with_alpha(theme.DEBT_RISK, 0))
+        painter.setPen(QPen(QBrush(top_light), 1.0))
+        painter.drawLine(QPointF(rect.left() + 16, rect.top() + 1.2), QPointF(rect.right() - 16, rect.top() + 1.2))
+
+        side = QLinearGradient(QPointF(rect.left(), rect.top() + 22), QPointF(rect.left(), rect.bottom() - 22))
+        side.setColorAt(0.0, _with_alpha(theme.ACCENT, 0))
+        side.setColorAt(0.5, _with_alpha(theme.ACCENT, 94))
+        side.setColorAt(1.0, _with_alpha(theme.ACCENT, 0))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QBrush(side))
+        painter.drawRoundedRect(QRectF(rect.left() + 2, rect.top() + 22, 2, rect.height() - 44), 1, 1)
+        painter.end()
 
     def set_project(self, project: AgentProject | None, index: dict | None) -> None:
         while self._root.count():

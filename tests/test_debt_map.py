@@ -1,0 +1,30 @@
+from __future__ import annotations
+
+
+def test_debt_map_exposes_repair_graph_accessibility(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("DEBRIEF_REDUCE_MOTION", "1")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.debt_map import DebtMapWidget
+
+    app = QApplication.instance() or QApplication([])
+    widget = DebtMapWidget(
+        {"path": 5, "concept": 3, "test": 2, "arch": 4, "dep": 1},
+        hero=True,
+    )
+    widget.show()
+    app.processEvents()
+
+    try:
+        assert widget.accessibleName() == "知识负债修复图谱"
+        assert widget.toolTip().startswith("知识负债修复图谱")
+        assert "先修路径" in widget.accessibleDescription()
+        assert "看架构" in widget.accessibleDescription()
+        assert not widget._timer.isActive()
+
+        widget.set_scores({"path": 1, "concept": 5, "test": 4, "arch": 2, "dep": 3})
+        assert "再补概念" in widget.accessibleDescription()
+        assert "补测试" in widget.accessibleDescription()
+    finally:
+        widget.close()

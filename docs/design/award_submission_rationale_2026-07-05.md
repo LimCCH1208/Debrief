@@ -10,7 +10,7 @@ AI-assisted beginners ship code faster than they can understand it. debrief trea
 
 ## Design Thesis
 
-The interface uses a quiet dark material system because the user is already cognitively loaded. The signature DNA repair star gives the product one repeatable visual grammar: concepts are not random tasks, they are dependencies being repaired into a learnable sequence. Spatial depth and motion are used selectively: they appear for process state, project handoff, and repair-path continuity, while reading surfaces, settings, lists, and dense information areas remain calm.
+The interface uses a quiet dark material system because the user is already cognitively loaded. The signature DNA repair graph gives the product one repeatable visual grammar: concepts are not random tasks, they are dependencies being repaired into a learnable sequence. Spatial depth and motion are used selectively: they appear for process state, project handoff, and repair-path continuity, while reading surfaces, settings, lists, and dense information areas remain calm.
 
 That grammar now appears across:
 
@@ -47,7 +47,7 @@ That grammar now appears across:
 
 Idea: The product reframes AI coding education around knowledge debt, a real pain created by modern coding agents.
 
-Form: The UI avoids generic neon IDE styling. It uses restrained cool materials, soft borders, low-saturation focus, and one recognizable spatial repair-star motif.
+Form: The UI avoids generic neon IDE styling. It uses restrained cool materials, soft borders, low-saturation focus, and one recognizable spatial repair-graph motif.
 
 Function: The main flow is legible for zero-base users: find a project, see the debt, switch from one project memory into the current repair path, enter a lesson cockpit, jump to code evidence, ask questions, practice, and archive progress.
 
@@ -79,7 +79,7 @@ Project-intake governance: drag-and-drop is no longer a fallback sentence. The f
 
 Knowledge-debt insight governance: the split workbench no longer uses a raw RichText banner with emoji status. Missing model setup, generation progress, generation failure, and expanded debt summaries now share a material insight banner with text-backed state, a compact evidence-to-repair signal, and motion only while debt insight is actively generating.
 
-Trust-surface governance: settings no longer reuses the repair-star motif as decoration. The model configuration panel now behaves like a trustable model-link surface: a restrained signal trace shows local config, API key, model service, and course generation as one chain, while the surrounding copy still prioritizes connection readiness, local config storage, API key boundaries, and the product areas affected by the model link. The model form now uses material field slots, so model name, API Key, API Base, token limit, and temperature read as part of the same local trust chain rather than a generic settings form.
+Trust-surface governance: settings no longer reuses the repair-graph motif as decoration. The model configuration panel now behaves like a trustable model-link surface: a restrained signal trace shows local config, API key, model service, and course generation as one chain, while the surrounding copy still prioritizes connection readiness, local config storage, API key boundaries, and the product areas affected by the model link. The model form now uses material field slots, so model name, API Key, API Base, token limit, and temperature read as part of the same local trust chain rather than a generic settings form.
 
 History governance: the calendar view now behaves like a first-class shell page rather than a modal utility. It summarizes active days, review sessions, message evidence, generated summaries, peak review days, and a low-profile replay signal strip while keeping the grid responsive at compact widths; the no-history state uses a restrained first-replay intake card with a reduced-motion-safe DNA trail instead of a plain empty sentence; the single-day summary opens as a focused replay card with evidence metrics instead of a plain text popup, and summary generation/recovery uses text-backed replay-state surfaces instead of emoji loading/error strings.
 
@@ -216,6 +216,9 @@ Chat governance: the AI panel now behaves like a code-bound replay composer inst
 - Compact chat empty reply recovery card: `tools/test_reports/ui_audit/168_chat_empty_reply_recovery_card_compact.png`
 - Onboarding focus: `tools/test_reports/ui_audit/43_onboarding_muted_focus_tooltip.png`
 - Depth motion strip: `tools/test_reports/ui_audit/54_debt_map_depth_motion_strip.png`
+- Material repair graph diagnosis: `tools/test_reports/ui_audit/219_agent_discovery_repair_graph_material.png`
+- Repair graph hero: `tools/test_reports/ui_audit/220_debt_map_repair_graph_hero.png`
+- Compact project repair graph: `tools/test_reports/ui_audit/221_project_card_repair_graph_compact.png`
 - Project transition depth: `tools/test_reports/ui_audit/55_project_transition_depth_overlay.png`
 - Curriculum handoff rail: `tools/test_reports/ui_audit/57_curriculum_project_handoff_rail.png`
 - Compact handoff rail: `tools/test_reports/ui_audit/58_curriculum_handoff_1024.png`

@@ -6,7 +6,7 @@
 - 例题判分 (~30-60s)
 
 体验设计:
-- 顶部修复星图 + 生成链路, 让用户知道 AI 正在推进哪一步
+- 顶部修复图谱 + 生成链路, 让用户知道 AI 正在推进哪一步
 - elapsed 秒数, 让用户对耗时有数
 - 每个阶段都有短提示, 防止长等待变成黑箱
 - 超过 typical 时间, 切到"可能要久一点"语气
@@ -309,7 +309,7 @@ class ThinkingIndicator(QFrame):
         self._stage_rail = _GenerationStageRail()
         v.addWidget(self._stage_rail)
 
-        # 兼容旧 emoji preset, 通常隐藏; 主视觉由修复星图承担.
+        # 兼容旧 emoji preset, 通常隐藏; 主视觉由修复图谱承担.
         self._emoji_label = _full_width(QLabel(""))
         self._emoji_label.setStyleSheet(
             f"background: transparent; padding: 2px;"
@@ -393,7 +393,7 @@ class ThinkingIndicator(QFrame):
             self._repair_map_compact.hide()
         emoji = spec.get("emoji", "")
         if emoji:
-            # 老路径兼容: 如果 preset 显式给 emoji 文字, 显示在星图下方.
+            # 老路径兼容: 如果 preset 显式给 emoji 文字, 显示在图谱下方.
             self._emoji_label.clear()
             self._emoji_label.setText(emoji)
             self._emoji_label.show()

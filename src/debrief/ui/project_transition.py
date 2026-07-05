@@ -107,7 +107,7 @@ class ProjectTransitionOverlay(QWidget):
             compact=False,
             hero=True,
         )
-        self._map.setAccessibleName("项目导入知识负债转场星图")
+        self._map.setAccessibleName("项目导入知识负债转场图谱")
         panel_layout.addWidget(self._map, 4)
 
         row = QHBoxLayout()

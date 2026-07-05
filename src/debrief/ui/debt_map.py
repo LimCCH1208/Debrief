@@ -9,7 +9,10 @@ from __future__ import annotations
 import math
 
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer
-from PySide6.QtGui import QBrush, QColor, QFont, QLinearGradient, QPainter, QPainterPath, QPen
+from PySide6.QtGui import (
+    QBrush, QColor, QFont, QLinearGradient, QPainter, QPainterPath, QPen,
+    QRadialGradient,
+)
 from PySide6.QtWidgets import QFrame
 
 from . import theme
@@ -111,15 +114,21 @@ class DebtMapWidget(QFrame):
         self._timer.timeout.connect(self._advance_phase)
         self.setMinimumHeight(50 if compact else (220 if hero else 156))
         self.setStyleSheet("background: transparent;")
-        self.setToolTip("知识负债修复星图: 路径 / 概念 / 测试 / 架构 / 依赖")
-        self.setAccessibleName("知识负债修复星图")
+        self.setToolTip("知识负债修复图谱: 路径 / 概念 / 测试 / 架构 / 依赖")
+        self.setAccessibleName("知识负债修复图谱")
+        self._sync_accessibility()
 
     def sizeHint(self) -> QSize:
         return QSize(520 if self._hero else 360, 54 if self._compact else (226 if self._hero else 166))
 
     def set_scores(self, scores: dict[str, int]) -> None:
         self._scores = {k: _clamp_score(v) for k, v in scores.items()}
+        self._sync_accessibility()
         self.update()
+
+    def _sync_accessibility(self) -> None:
+        order = " -> ".join(repair_order(self._scores, limit=3)) or "等待项目线索"
+        self.setAccessibleDescription(f"修复优先级: {order}")
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)
@@ -232,7 +241,7 @@ class DebtMapWidget(QFrame):
             node_points.append((label, key, qcolor, p, score))
 
         self._paint_depth_field(painter, center, outer_r, w, h)
-        self._paint_star_lattice(painter, center, node_points)
+        self._paint_repair_lattice(painter, center, node_points)
         self._paint_dna_helix(painter, center, outer_r)
         self._paint_repair_pulses(painter, center, outer_r)
 
@@ -245,7 +254,9 @@ class DebtMapWidget(QFrame):
         for idx, (label, key, _qcolor, point, score) in enumerate(node_points):
             pulse = (1 + math.sin(self._phase + score * 0.45)) / 2
             depth = (1 + math.sin(self._phase * 0.62 + idx * 1.27)) / 2
-            painter.setPen(QPen(QColor(255, 255, 255, 20), 1))
+            connector = _tone_for_key(key, score)
+            connector.setAlpha(18 + score * 5)
+            painter.setPen(QPen(connector, 0.9))
             painter.drawLine(center, point)
             radius = (12 if self._hero else 10) + score * (1.2 if self._hero else 0.95)
             painter.setPen(Qt.PenStyle.NoPen)
@@ -289,7 +300,11 @@ class DebtMapWidget(QFrame):
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QColor(0, 0, 0, 42))
         painter.drawEllipse(QPointF(center.x() + 2.4, center.y() + 3.2), center_r + 10, center_r + 10)
-        painter.setBrush(QColor(255, 255, 255, 18))
+        core_halo = QRadialGradient(center, center_r + 15)
+        core_halo.setColorAt(0.0, _with_alpha(theme.ACCENT, 36))
+        core_halo.setColorAt(0.55, QColor(255, 255, 255, 14))
+        core_halo.setColorAt(1.0, _with_alpha(theme.ACCENT, 0))
+        painter.setBrush(QBrush(core_halo))
         painter.drawEllipse(center, center_r + 8, center_r + 8)
         painter.setBrush(self._material_brush(center, center_r, _with_alpha(theme.BG_ELEVATED, 240), 0.65))
         painter.drawEllipse(center, center_r, center_r)
@@ -301,7 +316,7 @@ class DebtMapWidget(QFrame):
         font.setPointSize(10 if self._hero else 9)
         font.setBold(True)
         painter.setFont(font)
-        painter.drawText(QRectF(center.x() - 36, center.y() - 18, 72, 20), Qt.AlignmentFlag.AlignCenter, "概念修复")
+        painter.drawText(QRectF(center.x() - 38, center.y() - 18, 76, 20), Qt.AlignmentFlag.AlignCenter, "修复图谱")
         font.setPointSize(8 if self._hero else 8)
         font.setBold(False)
         painter.setFont(font)
@@ -387,30 +402,79 @@ class DebtMapWidget(QFrame):
         material.setColorAt(1.0, QColor(0, 0, 0, 42 + int(depth * 16)))
         return QBrush(material)
 
-    def _paint_star_lattice(
+    def _paint_repair_lattice(
         self,
         painter: QPainter,
         center: QPointF,
         node_points: list[tuple[str, str, QColor, QPointF, int]],
     ) -> None:
         painter.setBrush(Qt.BrushStyle.NoBrush)
-        for idx, (_label, _key, qcolor, point, score) in enumerate(node_points):
-            qcolor = _tone_for_key(_key, score)
-            qcolor.setAlpha(18 + score * 6)
-            painter.setPen(QPen(QColor(0, 0, 0, 38), 2.1))
-            painter.drawLine(QPointF(center.x() + 1.4, center.y() + 1.8), QPointF(point.x() + 1.4, point.y() + 1.8))
-            painter.setPen(QPen(qcolor, 1))
+        orbit_r = abs(node_points[0][3].y() - center.y())
+        for layer, scale in enumerate((0.56, 0.78, 1.0)):
+            alpha = 18 + layer * 5
+            painter.setPen(QPen(QColor(255, 255, 255, alpha), 0.8))
+            painter.drawEllipse(center, orbit_r * scale, orbit_r * (0.48 + layer * 0.15))
+
+        repair_keys = [key for _label, key, _score in _repair_order_items(self._scores, limit=4)]
+        ordered_points = [
+            (label, key, point, score)
+            for label, key, _color, point, score in node_points
+            if key in repair_keys
+        ]
+        ordered_points.sort(key=lambda item: repair_keys.index(item[1]))
+
+        path_points = [center] + [point for _label, _key, point, _score in ordered_points]
+        if len(path_points) > 1:
+            path = QPainterPath(path_points[0])
+            for idx, point in enumerate(path_points[1:], start=1):
+                previous = path_points[idx - 1]
+                curve_bias = -0.28 if point.y() < center.y() else 0.26
+                c1 = QPointF(
+                    previous.x() + (point.x() - previous.x()) * 0.36,
+                    previous.y() + (center.y() - previous.y()) * 0.24 + orbit_r * curve_bias,
+                )
+                c2 = QPointF(
+                    previous.x() + (point.x() - previous.x()) * 0.72,
+                    point.y() + (center.y() - point.y()) * 0.18 - orbit_r * curve_bias * 0.52,
+                )
+                path.cubicTo(c1, c2, point)
+            painter.setPen(QPen(QColor(0, 0, 0, 44), 3.0))
+            painter.drawPath(path)
+            path_grad = QLinearGradient(
+                QPointF(min(p.x() for p in path_points), center.y()),
+                QPointF(max(p.x() for p in path_points), center.y()),
+            )
+            path_grad.setColorAt(0.0, _with_alpha(theme.DEBT_RISK, 44))
+            path_grad.setColorAt(0.45, _with_alpha(theme.ACCENT, 112))
+            path_grad.setColorAt(1.0, _with_alpha(theme.ACCENT_MINT, 58))
+            painter.setPen(QPen(QBrush(path_grad), 1.45))
+            painter.drawPath(path)
+
+            pulse_t = (self._phase / math.tau) % 1.0
+            pulse_index = min(len(path_points) - 2, int(pulse_t * (len(path_points) - 1)))
+            start = path_points[pulse_index]
+            end = path_points[pulse_index + 1]
+            local = (pulse_t * (len(path_points) - 1)) - pulse_index
+            pulse = QPointF(start.x() + (end.x() - start.x()) * local, start.y() + (end.y() - start.y()) * local)
+            glow = QRadialGradient(pulse, 9.0 if self._hero else 7.0)
+            glow.setColorAt(0.0, QColor(255, 255, 255, 86))
+            glow.setColorAt(0.42, _with_alpha(theme.ACCENT, 72))
+            glow.setColorAt(1.0, _with_alpha(theme.ACCENT, 0))
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QBrush(glow))
+            painter.drawEllipse(pulse, 9.0 if self._hero else 7.0, 7.0 if self._hero else 5.5)
+
+        for idx, (_label, key, _qcolor, point, score) in enumerate(node_points):
+            qcolor = _tone_for_key(key, score)
+            phase = (1 + math.sin(self._phase * 0.72 + idx * 0.74)) / 2
+            qcolor.setAlpha(24 + score * 6 + int(phase * 10))
+            painter.setPen(QPen(QColor(0, 0, 0, 34), 1.8))
+            painter.drawLine(QPointF(center.x() + 1.2, center.y() + 1.6), QPointF(point.x() + 1.2, point.y() + 1.6))
+            painter.setPen(QPen(qcolor, 0.95))
             painter.drawLine(center, point)
 
-            star_target = node_points[(idx + 2) % len(node_points)][3]
-            phase = (1 + math.sin(self._phase + idx * 0.72)) / 2
-            painter.setPen(QPen(QColor(0, 0, 0, 32), 1.8))
-            painter.drawLine(QPointF(point.x() + 1.2, point.y() + 1.6), QPointF(star_target.x() + 1.2, star_target.y() + 1.6))
-            painter.setPen(QPen(QColor(255, 255, 255, 18 + int(phase * 16)), 1))
-            painter.drawLine(point, star_target)
-
-        painter.setPen(QPen(QColor(255, 255, 255, 26), 1))
-        painter.drawEllipse(center, abs(node_points[0][3].y() - center.y()), abs(node_points[0][3].y() - center.y()))
+        painter.setPen(QPen(QColor(255, 255, 255, 18), 1))
+        painter.drawEllipse(center, orbit_r, orbit_r * 0.66)
 
     def _paint_dna_helix(self, painter: QPainter, center: QPointF, outer_r: float) -> None:
         height = outer_r * 1.36

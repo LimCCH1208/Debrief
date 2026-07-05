@@ -32,6 +32,7 @@ Keyboard and Focus:
 - The lesson path intake, checkpoint rail, and final action dock expose the learning path as text: source, content, next step, understanding project evidence, validating with practice, asking AI, and archiving into project memory.
 - The onboarding path guide exposes current step count, title, short description, skip action, continue/start action, and focus cutout target without depending on motion.
 - Agent discovery has a designed empty memory state with text labels for source, index, review readiness, and the memory-intake trace, so users without discovered agent projects are not left with an empty interactive container.
+- The knowledge-debt repair graph exposes a stable accessible name and a text description of the current repair priority order, so the DNA lattice, volumetric nodes, and repair pulse are explanatory support rather than the only way to understand the state.
 - Project intake exposes the drag target as text and as a reduced-motion-safe material signal with local folder, index, and replay stages plus an accessible description for the folder -> index -> replay path. Invalid folders and stale agent paths expose title, failed stage, path, reason, and recovery guidance in the project issue dialog; all spatial signal cores are decorative support only and stop animation when reduced motion is enabled.
 - Knowledge-debt insight exposes model setup, generation, failure, collapsed summary, and expanded summary states as text. The compact signal strip animates only while debt insight is generating and stops when reduced motion is enabled.
 - AI generation waiting exposes stage names, elapsed time, current stage, and matching text tips, so progress is not communicated by motion alone.
@@ -72,6 +73,9 @@ Visual Evidence:
 - Compact curriculum: `tools/test_reports/ui_audit/25_curriculum_1024_accessibility.png`
 - Reduced motion debt map: `tools/test_reports/ui_audit/23_debt_map_reduce_motion.png`
 - Depth motion debt map: `tools/test_reports/ui_audit/54_debt_map_depth_motion_strip.png`
+- Material repair graph diagnosis: `tools/test_reports/ui_audit/219_agent_discovery_repair_graph_material.png`
+- Repair graph hero: `tools/test_reports/ui_audit/220_debt_map_repair_graph_hero.png`
+- Compact project repair graph: `tools/test_reports/ui_audit/221_project_card_repair_graph_compact.png`
 - Compact curriculum handoff rail: `tools/test_reports/ui_audit/58_curriculum_handoff_1024.png`
 - Handoff rail motion: `tools/test_reports/ui_audit/59_project_handoff_rail_motion_strip.png`
 - Curriculum material progress rail: `tools/test_reports/ui_audit/197_curriculum_material_progress_rail.png`

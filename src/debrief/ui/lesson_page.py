@@ -1564,7 +1564,7 @@ class LessonPage(QWidget):
         row.addLayout(copy, 3)
 
         repair = DebtMapWidget(scores, compact=False)
-        repair.setAccessibleName(f"{title}修复星图")
+        repair.setAccessibleName(f"{title}修复图谱")
         row.addWidget(repair, 4)
         return panel
 
