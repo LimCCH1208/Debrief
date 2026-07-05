@@ -41,7 +41,7 @@ Keyboard and Focus:
 - Inline paragraph review exposes scope, status, input, submit, collapse, question material-slot description, paragraph-evidence generation signal, answer, retry, follow-up, and recovery states as text, not color alone. Its question trace animates only while generating or answering and stops under reduced motion. Failed contextual questions expose preserved paragraph context, plain-text error detail, retry guidance, and a static paragraph -> question -> replay signal without relying on animation or color alone.
 - Code evidence reader exposes current file, selected file tree state, line count, symbol count, class count, selected line, line numbers, selected-line tooltip text, and the pre-load project -> Python file -> selected line intake path in addition to syntax color.
 - Concept mastery ledger exposes pending, learning, mastered, total count, source location text, tooltips, full-row material selection, and empty state text in addition to icons and rail color.
-- Practice validation exposes runtime, timeout, run state, output state, pre-run sandbox validation guidance, sandbox blocked state, pass/fail text, syntax status, and a plain-text validation receipt in addition to rail color.
+- Practice validation exposes runtime, timeout, run state, output state, unified sandbox-bench state, pre-run sandbox validation guidance, sandbox blocked state, pass/fail text, syntax status, and a plain-text validation receipt in addition to rail color.
 - Lesson exercise cards expose exercise type, answer state, answer material-slot description, answer-validation signal state, pass/repair result, expected output, explanation text, and stuck-state AI handoff actions, not color alone.
 - Learning pulse exposes rank, XP, next-rank distance, mastered count, due-review count, and reward text in addition to the visual progress rail.
 - Chat replay composer exposes bound/unbound code state, material input-slot description, input placeholder, send button, user question label, AI replay label, generation-signal state, empty-reply recovery state, compact-width behavior, and replay-interruption recovery guidance as text.
@@ -175,6 +175,9 @@ Visual Evidence:
 - Compact practice output receipt blocked: `tools/test_reports/ui_audit/166_practice_output_receipt_blocked_compact.png`
 - Practice output validation well: `tools/test_reports/ui_audit/179_practice_output_empty_validation_well.png`
 - Compact practice output validation well: `tools/test_reports/ui_audit/180_practice_output_empty_validation_compact.png`
+- Practice sandbox validation bench idle: `tools/test_reports/ui_audit/206_practice_sandbox_bench_idle.png`
+- Practice sandbox validation bench passed: `tools/test_reports/ui_audit/207_practice_sandbox_bench_passed.png`
+- Compact practice sandbox validation bench running: `tools/test_reports/ui_audit/208_practice_sandbox_bench_compact_running.png`
 - Practice readiness fallback: `tools/test_reports/ui_audit/171_practice_readiness_placeholder.png`
 - Compact practice readiness fallback: `tools/test_reports/ui_audit/172_practice_readiness_placeholder_compact.png`
 - Lesson exercise validation idle: `tools/test_reports/ui_audit/102_lesson_exercise_validation_idle.png`

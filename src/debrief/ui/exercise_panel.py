@@ -107,9 +107,10 @@ def _pill_qss(color: str = theme.FG_DIM, background: str | None = None) -> str:
 
 def _status_bar_qss(color: str, border: str) -> str:
     return (
-        f"color: {color}; background: {theme.BG_PANEL}; padding: 4px 9px; "
-        f"border-top: 1px solid {theme.BORDER_SOFT}; "
+        f"color: {color}; background: {theme.BG_SURFACE}; padding: 5px 10px; "
+        f"border: 1px solid {theme.BORDER_SOFT}; "
         f"border-left: 3px solid {border}; "
+        f"border-radius: {theme.RADIUS_MD}px; "
         "font-size: 11px; font-weight: 600;"
     )
 
@@ -365,8 +366,8 @@ class _PracticeOutputEmptySignal(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         self._mode = "idle"
-        self.setMinimumHeight(74)
-        self.setMaximumHeight(88)
+        self.setMinimumHeight(58)
+        self.setMaximumHeight(66)
         self.setAccessibleName("练习输出接入信号")
         self.setStyleSheet("background: transparent;")
 
@@ -475,8 +476,8 @@ class _PracticeOutputEmptyCard(QFrame):
             "QLabel { background: transparent; }"
         )
         root = QVBoxLayout(self)
-        root.setContentsMargins(14, 12, 14, 12)
-        root.setSpacing(8)
+        root.setContentsMargins(12, 10, 12, 10)
+        root.setSpacing(6)
 
         top = QHBoxLayout()
         top.setContentsMargins(0, 0, 0, 0)
@@ -500,7 +501,7 @@ class _PracticeOutputEmptyCard(QFrame):
 
         self._body = QLabel("")
         self._body.setWordWrap(True)
-        self._body.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 12px;")
+        self._body.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 11px;")
         root.addWidget(self._body)
 
         self._signal = _PracticeOutputEmptySignal()
@@ -508,7 +509,7 @@ class _PracticeOutputEmptyCard(QFrame):
 
         rows = QHBoxLayout()
         rows.setContentsMargins(0, 0, 0, 0)
-        rows.setSpacing(10)
+        rows.setSpacing(8)
         for label, value in (
             ("运行", "Python -I"),
             ("边界", "5s · 无网络"),
@@ -552,6 +553,96 @@ class _PracticeOutputEmptyCard(QFrame):
         self.setAccessibleDescription(f"{title}: {body}")
 
 
+class _PracticeSandboxBench(QFrame):
+    """Material bench that binds code, sandbox, and output into one surface."""
+
+    _STATE_TONES = {
+        "ready": theme.DEBT_PRIMARY,
+        "empty": theme.FG_FAINT,
+        "syntax": theme.DEBT_RISK,
+        "blocked": theme.DEBT_RISK,
+        "running": theme.ACCENT,
+        "passed": theme.STATUS_MASTERED,
+        "failed": theme.DEBT_RISK,
+        "timeout": theme.DEBT_RISK,
+    }
+
+    _STATE_COPY = {
+        "ready": "练习验证台等待代码输入",
+        "empty": "练习验证台缺少可运行代码",
+        "syntax": "练习验证台等待语法修复",
+        "blocked": "练习验证台已拦截危险调用",
+        "running": "练习验证台正在隔离沙箱中运行",
+        "passed": "练习验证台已通过运行验证",
+        "failed": "练习验证台运行未通过",
+        "timeout": "练习验证台运行超时",
+    }
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._state = "ready"
+        self.setObjectName("PracticeSandboxBench")
+        self.setAccessibleName("练习沙箱验证台")
+        self.setAccessibleDescription(self._STATE_COPY["ready"])
+        self.setStyleSheet("QFrame#PracticeSandboxBench { background: transparent; border: none; }")
+
+        self._layout = QVBoxLayout(self)
+        self._layout.setContentsMargins(8, 8, 8, 8)
+        self._layout.setSpacing(0)
+
+    def addWidget(self, widget: QWidget) -> None:  # noqa: N802 - Qt-style helper
+        self._layout.addWidget(widget, 1)
+
+    def set_state(self, state: str) -> None:
+        self._state = state if state in self._STATE_TONES else "ready"
+        self.setAccessibleDescription(self._STATE_COPY.get(self._state, self._STATE_COPY["ready"]))
+        self.update()
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        tone = self._STATE_TONES.get(self._state, theme.DEBT_PRIMARY)
+        active = self._state == "running"
+
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(0, 0, 0, 54))
+        painter.drawRoundedRect(rect.adjusted(0, 1.8, 0, 1.8), theme.RADIUS_LG, theme.RADIUS_LG)
+
+        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
+        material.setColorAt(0.0, QColor(255, 255, 255, 8))
+        material.setColorAt(0.34, _alpha(tone, 20 if active else 12))
+        material.setColorAt(1.0, QColor(0, 0, 0, 24))
+        painter.setPen(QPen(_alpha(tone, 82 if active else 38), 1))
+        painter.setBrush(QBrush(material))
+        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+
+        rim = QLinearGradient(rect.topLeft(), QPointF(rect.right(), rect.top()))
+        rim.setColorAt(0.0, _alpha(tone, 58 if active else 34))
+        rim.setColorAt(0.46, QColor(255, 255, 255, 16))
+        rim.setColorAt(1.0, _alpha(tone, 0))
+        painter.setPen(QPen(QBrush(rim), 1.0))
+        painter.drawLine(QPointF(rect.left() + 10, rect.top() + 1), QPointF(rect.right() - 10, rect.top() + 1))
+
+        floor = rect.adjusted(18, rect.height() * 0.75, -18, -9)
+        if floor.height() > 6 and floor.width() > 80:
+            vanish = QPointF(rect.center().x(), rect.top() + 18)
+            for row in range(3):
+                y = floor.top() + floor.height() * row / 2
+                painter.setPen(QPen(QColor(255, 255, 255, 8 + row * 4), 0.8))
+                painter.drawLine(QPointF(floor.left(), y), QPointF(floor.right(), y))
+            for index in range(5):
+                x = floor.left() + floor.width() * index / 4
+                painter.setPen(QPen(_alpha(tone, 10 if active else 7), 0.8))
+                painter.drawLine(QPointF(x, floor.bottom()), vanish)
+
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(_alpha(tone, 116 if active else 64))
+        painter.drawRoundedRect(QRectF(rect.left() + 2, rect.top() + 12, 2.2, rect.height() - 24), 1.1, 1.1)
+        painter.end()
+
+
 class ExercisePanel(QWidget):
     """真练习区: 编辑 + Run + 输出"""
     attempt_finished = Signal(str, str, str, int, int)  # code, stdout, stderr, exit_code, elapsed_ms
@@ -559,7 +650,7 @@ class ExercisePanel(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setAccessibleName("练习验证台")
-        self.setStyleSheet(f"background: {theme.BG_PANEL};")
+        self.setStyleSheet("ExercisePanel { background: transparent; }")
         v = QVBoxLayout(self)
         v.setContentsMargins(8, 8, 8, 8)
         v.setSpacing(8)
@@ -615,11 +706,15 @@ class ExercisePanel(QWidget):
         self._repair_strip = _PracticeRepairStrip()
         v.addWidget(self._repair_strip)
 
+        self._sandbox_bench = _PracticeSandboxBench()
         splitter = QSplitter(Qt.Orientation.Vertical)
-        v.addWidget(splitter, 1)
+        splitter.setHandleWidth(5)
+        self._sandbox_bench.addWidget(splitter)
+        v.addWidget(self._sandbox_bench, 1)
 
         # v0.3c IDE-grade 编辑器
         self._editor = CodeEditor()
+        self._editor.setMinimumHeight(138)
         self._editor.setPlaceholderText("# 在这里写 Python 代码试试\n# 例: 实现一个带超时的协程\n")
         self._editor.error_state_changed.connect(self._on_error_state)
         splitter.addWidget(self._editor)
@@ -679,7 +774,7 @@ class ExercisePanel(QWidget):
         self._show_output_empty("idle")
         output_layout.addWidget(self._output_stack_host, 1)
         splitter.addWidget(output_wrap)
-        splitter.setSizes([200, 100])
+        splitter.setSizes([230, 170])
 
         # 底部状态行: 语法 OK / 错误描述 (固定高度, IDE 风)
         # Workflow B+: 加左 3px 状态竖线 (绿/红) + font-weight 600, 给"状态"加视觉锚点
@@ -690,12 +785,25 @@ class ExercisePanel(QWidget):
         self._thread: QThread | None = None
         self._worker: _RunWorker | None = None
 
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect())
+        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
+        material.setColorAt(0.0, QColor(theme.BG_PANEL))
+        material.setColorAt(0.56, QColor(theme.BG))
+        material.setColorAt(1.0, QColor(theme.BG_DEEPEST))
+        painter.fillRect(rect, QBrush(material))
+        painter.end()
+
     def set_code(self, code: str) -> None:
         self._editor.setPlainText(code)
 
     def _on_error_state(self, msg: str) -> None:
         # Workflow B+: 状态行加左 3px 竖线 (红/绿) + 加粗, 给状态更强视觉信号
         if msg:
+            self._sandbox_bench.set_state("syntax")
             self._repair_strip.set_status("error", "语法需修复")
             self._run_state_pill.setText("需修复")
             self._run_state_pill.setStyleSheet(_pill_qss(theme.GRADE_WRONG, theme.BG_PANEL))
@@ -706,6 +814,7 @@ class ExercisePanel(QWidget):
             self._status_bar.setText(msg)
             self._status_bar.setStyleSheet(_status_bar_qss(theme.GRADE_WRONG, theme.GRADE_WRONG))
         else:
+            self._sandbox_bench.set_state("ready")
             self._repair_strip.set_status("ready", "语法正确")
             self._run_state_pill.setText("可运行")
             self._run_state_pill.setStyleSheet(_pill_qss(theme.STATUS_MASTERED, theme.BG_PANEL))
@@ -717,6 +826,7 @@ class ExercisePanel(QWidget):
     def _on_run(self):
         code = self._editor.toPlainText()
         if not code.strip():
+            self._sandbox_bench.set_state("empty")
             self._repair_strip.set_status("ready", "等待代码")
             self._run_state_pill.setText("待输入")
             self._run_state_pill.setStyleSheet(_pill_qss(theme.FG_FAINT, theme.BG_PANEL))
@@ -727,6 +837,7 @@ class ExercisePanel(QWidget):
             return
         bad = safety_check(code)
         if bad:
+            self._sandbox_bench.set_state("blocked")
             self._repair_strip.set_status("error", "沙箱拦截")
             self._run_state_pill.setText("已拦截")
             self._run_state_pill.setStyleSheet(_pill_qss(theme.GRADE_WRONG, theme.BG_PANEL))
@@ -741,6 +852,7 @@ class ExercisePanel(QWidget):
             return
         if self._thread is not None:
             return
+        self._sandbox_bench.set_state("running")
         self._show_output_text()
         self._output.setPlainText("正在隔离沙箱中运行...")
         self._output_signal.set_mode("running", "沙箱运行中")
@@ -762,6 +874,7 @@ class ExercisePanel(QWidget):
         self._show_output_text()
         self._output.setPlainText(_format_run_receipt(exit_code, stdout, stderr, elapsed_ms))
         if exit_code == 0 and not stderr:
+            self._sandbox_bench.set_state("passed")
             self._output_signal.set_mode("passed", f"通过 · {elapsed_ms}ms")
             self._repair_strip.set_status("done", f"固化完成 · {elapsed_ms}ms")
             self._run_state_pill.setText("已验证")
@@ -769,6 +882,7 @@ class ExercisePanel(QWidget):
             self._output_state.setText("通过")
             self._output_state.setStyleSheet(_pill_qss(theme.STATUS_MASTERED, theme.BG_PANEL))
         elif exit_code == -1:
+            self._sandbox_bench.set_state("timeout")
             self._output_signal.set_mode("timeout", f"超时 · {elapsed_ms}ms")
             self._repair_strip.set_status("error", "运行超时")
             self._run_state_pill.setText("超时")
@@ -776,6 +890,7 @@ class ExercisePanel(QWidget):
             self._output_state.setText("超时")
             self._output_state.setStyleSheet(_pill_qss(theme.GRADE_WRONG, theme.BG_PANEL))
         else:
+            self._sandbox_bench.set_state("failed")
             self._output_signal.set_mode("failed", f"退出码 {exit_code}")
             self._repair_strip.set_status("error", f"退出码 {exit_code}")
             self._run_state_pill.setText("未通过")

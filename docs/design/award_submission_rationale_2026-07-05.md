@@ -91,7 +91,7 @@ Code evidence governance: the code panel now behaves like an evidence reader ins
 
 Concept governance: the concept panel now behaves like a mastery ledger instead of a raw status list. It exposes pending, learning, mastered, total concepts, a compact mastery rail, source-location hints, a full-row material selection state, and a code-evidence -> AI-explanation -> review-index empty signal, so beginners can recall what the project taught them without reading ASCII badges, noisy status prefixes, hard list highlights, or plain placeholder copy.
 
-Practice governance: the practice panel now behaves like a validation surface instead of a generic editor/output stack. It exposes the isolated Python runtime, timeout boundary, run state, sandbox-block state, pass/fail output state, a pre-run sandbox validation well, structured validation receipt, and a polished no-concept readiness fallback so learners understand whether a concept was actually verified without reading raw terminal-style HTML or seeing version-placeholder copy. Motion is limited to active sandbox execution; idle and completed practice states stay still.
+Practice governance: the practice panel now behaves like a validation surface instead of a generic editor/output stack. It exposes the isolated Python runtime, timeout boundary, run state, sandbox-block state, pass/fail output state, a unified code -> sandbox -> result material bench, a pre-run sandbox validation well, structured validation receipt, and a polished no-concept readiness fallback so learners understand whether a concept was actually verified without reading raw terminal-style HTML or seeing version-placeholder copy. Motion is limited to active sandbox execution; idle and completed practice states stay still.
 
 Exercise feedback governance: lesson exercises now behave like validation cards instead of generic answer forms. They expose exercise type, answer state, a static answer material slot, a compact answer-validation signal, pass/repair result, expected output, explanation, and a stuck-state AI handoff card in a calm surface that keeps the learner inside the lesson flow.
 
@@ -179,6 +179,9 @@ Chat governance: the AI panel now behaves like a code-bound replay composer inst
 - Compact practice output receipt blocked: `tools/test_reports/ui_audit/166_practice_output_receipt_blocked_compact.png`
 - Practice output validation well: `tools/test_reports/ui_audit/179_practice_output_empty_validation_well.png`
 - Compact practice output validation well: `tools/test_reports/ui_audit/180_practice_output_empty_validation_compact.png`
+- Practice sandbox validation bench idle: `tools/test_reports/ui_audit/206_practice_sandbox_bench_idle.png`
+- Practice sandbox validation bench passed: `tools/test_reports/ui_audit/207_practice_sandbox_bench_passed.png`
+- Compact practice sandbox validation bench running: `tools/test_reports/ui_audit/208_practice_sandbox_bench_compact_running.png`
 - Practice readiness fallback: `tools/test_reports/ui_audit/171_practice_readiness_placeholder.png`
 - Compact practice readiness fallback: `tools/test_reports/ui_audit/172_practice_readiness_placeholder_compact.png`
 - Lesson exercise validation idle: `tools/test_reports/ui_audit/102_lesson_exercise_validation_idle.png`

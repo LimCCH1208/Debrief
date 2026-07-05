@@ -12,7 +12,7 @@ def test_exercise_panel_updates_verification_states(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication
 
-    from debrief.ui.exercise_panel import ExercisePanel, _PracticeOutputSignal
+    from debrief.ui.exercise_panel import ExercisePanel, _PracticeOutputSignal, _PracticeSandboxBench
 
     app = QApplication.instance() or QApplication([])
     panel = ExercisePanel()
@@ -24,6 +24,9 @@ def test_exercise_panel_updates_verification_states(monkeypatch) -> None:
         assert panel._output_empty.accessibleName() == "练习输出空状态"
         assert panel._output_empty._signal.accessibleName() == "练习输出接入信号"
         assert panel._output_empty._title.text() == "等待沙箱验证"
+        assert isinstance(panel._sandbox_bench, _PracticeSandboxBench)
+        assert panel._sandbox_bench.accessibleName() == "练习沙箱验证台"
+        assert panel._sandbox_bench.accessibleDescription() == "练习验证台等待代码输入"
         assert not panel._repair_strip._timer.isActive()
 
         panel._on_run()
@@ -33,6 +36,7 @@ def test_exercise_panel_updates_verification_states(monkeypatch) -> None:
         assert panel._output_signal._mode == "empty"
         assert panel._output_stack.currentWidget() is panel._output_empty
         assert panel._output_empty._title.text() == "还没有可运行代码"
+        assert panel._sandbox_bench.accessibleDescription() == "练习验证台缺少可运行代码"
 
         panel.set_code("import subprocess\n")
         panel._on_run()
@@ -41,6 +45,7 @@ def test_exercise_panel_updates_verification_states(monkeypatch) -> None:
         assert panel._output_signal._mode == "blocked"
         assert panel._output_stack.currentWidget() is panel._output
         assert "禁用关键字: subprocess" in panel._output.toPlainText()
+        assert panel._sandbox_bench.accessibleDescription() == "练习验证台已拦截危险调用"
 
         emitted: list[tuple[int, int]] = []
         panel.attempt_finished.connect(lambda _code, _out, _err, code, elapsed: emitted.append((code, elapsed)))
@@ -53,6 +58,7 @@ def test_exercise_panel_updates_verification_states(monkeypatch) -> None:
         assert "[stdout]" in panel._output.toPlainText()
         assert "exit_code=0 · 24ms" in panel._output.toPlainText()
         assert emitted == [(0, 24)]
+        assert panel._sandbox_bench.accessibleDescription() == "练习验证台已通过运行验证"
 
         panel._on_done(2, "", "boom", 31)
         assert panel._run_state_pill.text() == "未通过"
@@ -60,6 +66,7 @@ def test_exercise_panel_updates_verification_states(monkeypatch) -> None:
         assert panel._output_signal._mode == "failed"
         assert "[stderr]" in panel._output.toPlainText()
         assert "boom" in panel._output.toPlainText()
+        assert panel._sandbox_bench.accessibleDescription() == "练习验证台运行未通过"
     finally:
         panel.close()
 
