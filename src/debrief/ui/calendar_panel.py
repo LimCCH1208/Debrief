@@ -7,6 +7,7 @@
 """
 from __future__ import annotations
 
+import math
 from datetime import date, datetime, timedelta
 from typing import Callable
 
@@ -165,8 +166,24 @@ class _ReplaySignalStrip(QFrame):
 
         max_value = max(self._samples) if self._samples else 0
         if max_value <= 0:
+            center = plot.center()
+            span = plot.width()
+            for row in range(3):
+                y = plot.top() + plot.height() * (row + 1) / 4
+                painter.setPen(QPen(QColor(255, 255, 255, 10 + row * 5), 0.8))
+                painter.drawLine(QPointF(plot.left(), y), QPointF(plot.right(), y))
+            painter.setPen(QPen(QColor(159, 184, 199, 42), 1.0))
+            for index in range(6):
+                x = plot.left() + span * index / 5
+                top = center.y() - 4 - math.sin(index * math.pi / 2.5) * 5
+                bottom = center.y() + 4 + math.sin(index * math.pi / 2.5) * 5
+                painter.drawLine(QPointF(x, top), QPointF(x, bottom))
+                painter.setBrush(QColor(theme.DEBT_PRIMARY))
+                painter.setPen(Qt.PenStyle.NoPen)
+                painter.drawEllipse(QPointF(x, top), 1.8, 1.8)
+                painter.drawEllipse(QPointF(x, bottom), 1.8, 1.8)
             painter.setPen(QPen(QColor(theme.FG_FAINT), 1))
-            painter.drawText(plot, Qt.AlignmentFlag.AlignCenter, "等待复盘数据")
+            painter.drawText(plot, Qt.AlignmentFlag.AlignCenter, "轨迹信号待接入")
             painter.end()
             return
 
@@ -804,6 +821,213 @@ class _DaySummarySignalStrip(QFrame):
         return theme.FG_FAINT
 
 
+class _CalendarEmptyTrailSignal(QFrame):
+    """Low-motion replay-intake signal for an empty history page."""
+
+    _NODES = ("代码", "复盘", "轨迹")
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._phase = 0.0
+        self._timer = QTimer(self)
+        self._timer.setInterval(72)
+        self._timer.timeout.connect(self._advance)
+        self.setMinimumHeight(88)
+        self.setMaximumHeight(104)
+        self.setAccessibleName("复盘轨迹接入信号")
+        self.setStyleSheet("background: transparent;")
+
+    def set_animation_phase(self, phase: float) -> None:
+        self._phase = float(phase or 0.0) % 1.0
+        self.update()
+
+    def showEvent(self, event):  # noqa: N802 - Qt override
+        super().showEvent(event)
+        self._sync_timer()
+
+    def hideEvent(self, event):  # noqa: N802 - Qt override
+        if self._timer.isActive():
+            self._timer.stop()
+        super().hideEvent(event)
+
+    def _sync_timer(self) -> None:
+        live = self.isVisible() and not theme.reduce_motion_enabled()
+        if live and not self._timer.isActive():
+            self._timer.start()
+        elif not live and self._timer.isActive():
+            self._timer.stop()
+
+    def _advance(self) -> None:
+        if theme.reduce_motion_enabled():
+            self._sync_timer()
+            return
+        self._phase = (self._phase + 0.018) % 1.0
+        self.update()
+
+    def paintEvent(self, ev):  # noqa: N802 - Qt override
+        super().paintEvent(ev)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 1.5, -0.5, -1.5)
+
+        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
+        material.setColorAt(0.0, QColor(255, 255, 255, 10))
+        material.setColorAt(0.45, QColor(126, 174, 211, 18))
+        material.setColorAt(1.0, QColor(0, 0, 0, 18))
+        painter.setBrush(QBrush(material))
+        painter.setPen(QPen(QColor(255, 255, 255, 22), 1))
+        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+
+        floor = rect.adjusted(22, rect.height() * 0.56, -22, -10)
+        vanishing = QPointF(rect.center().x(), rect.top() + 18)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        for row in range(4):
+            y = floor.top() + floor.height() * row / 3
+            painter.setPen(QPen(QColor(255, 255, 255, 8 + row * 5), 0.8))
+            painter.drawLine(QPointF(floor.left(), y), QPointF(floor.right(), y))
+        for index in range(6):
+            x = floor.left() + floor.width() * index / 5
+            painter.setPen(QPen(QColor(255, 255, 255, 9), 0.8))
+            painter.drawLine(QPointF(x, floor.bottom()), vanishing)
+
+        plot = rect.adjusted(30, 16, -30, -24)
+        points_top: list[QPointF] = []
+        points_bottom: list[QPointF] = []
+        steps = 42
+        for index in range(steps):
+            t = index / max(1, steps - 1)
+            x = plot.left() + plot.width() * t
+            wave = math.sin(t * math.pi * 3.0)
+            y_mid = plot.center().y()
+            amplitude = plot.height() * 0.28
+            points_top.append(QPointF(x, y_mid - wave * amplitude))
+            points_bottom.append(QPointF(x, y_mid + wave * amplitude))
+
+        top_path = QPainterPath(points_top[0])
+        bottom_path = QPainterPath(points_bottom[0])
+        for point in points_top[1:]:
+            top_path.lineTo(point)
+        for point in points_bottom[1:]:
+            bottom_path.lineTo(point)
+
+        painter.setPen(QPen(QColor(159, 184, 199, 42), 1.0))
+        painter.drawPath(top_path)
+        painter.setPen(QPen(QColor(126, 174, 211, 64), 1.0))
+        painter.drawPath(bottom_path)
+
+        for index in range(0, steps, 7):
+            painter.setPen(QPen(QColor(255, 255, 255, 18), 0.8))
+            painter.drawLine(points_top[index], points_bottom[index])
+
+        node_positions = [points_top[4], points_bottom[21], points_top[37]]
+        for index, (label, point) in enumerate(zip(self._NODES, node_positions)):
+            active = index == 1
+            tone = theme.ACCENT if active else theme.DEBT_PRIMARY
+            radius = 6.6 if active else 5.0
+            node = QLinearGradient(
+                QPointF(point.x() - radius, point.y() - radius),
+                QPointF(point.x() + radius, point.y() + radius),
+            )
+            node.setColorAt(0.0, QColor(255, 255, 255, 48 if active else 26))
+            node.setColorAt(0.56, QColor(tone))
+            node.setColorAt(1.0, QColor(0, 0, 0, 72))
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(0, 0, 0, 54))
+            painter.drawEllipse(QPointF(point.x() + 1.3, point.y() + 1.8), radius + 2.2, radius + 2.2)
+            painter.setBrush(QBrush(node))
+            painter.setPen(QPen(QColor(tone), 1.0))
+            painter.drawEllipse(point, radius, radius)
+
+            font = QFont()
+            font.setPointSize(8)
+            font.setBold(active)
+            painter.setFont(font)
+            painter.setPen(QColor(theme.FG if active else theme.FG_DIM))
+            painter.drawText(
+                QRectF(point.x() - 28, rect.bottom() - 20, 56, 12),
+                Qt.AlignmentFlag.AlignCenter,
+                label,
+            )
+
+        pulse_index = int(self._phase * (steps - 1))
+        pulse = points_top[min(steps - 1, max(0, pulse_index))]
+        glow = QColor(theme.ACCENT)
+        glow.setAlpha(60)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(glow)
+        painter.drawEllipse(pulse, 5.0, 5.0)
+        painter.setBrush(QColor(theme.FG))
+        painter.drawEllipse(pulse, 1.9, 1.9)
+        painter.end()
+
+
+class _CalendarEmptyTrailState(QFrame):
+    """Text-backed empty state for the first replay trail."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setObjectName("CalendarEmptyTrailState")
+        self.setAccessibleName("复盘轨迹空状态")
+        self.setStyleSheet(
+            f"QFrame#CalendarEmptyTrailState {{ background: {theme.BG_PANEL}; "
+            f"border: 1px solid {theme.BORDER_SOFT}; border-left: 3px solid {theme.ACCENT}; "
+            f"border-radius: {theme.RADIUS_LG}px; }}"
+            "QLabel { background: transparent; }"
+        )
+        root = QVBoxLayout(self)
+        root.setContentsMargins(16, 14, 16, 14)
+        root.setSpacing(10)
+
+        top = QHBoxLayout()
+        top.setContentsMargins(0, 0, 0, 0)
+        top.setSpacing(10)
+        badge = QLabel("轨迹接入待命")
+        badge.setStyleSheet(
+            f"color: {theme.ACCENT}; background: rgba(126,174,211,18); "
+            f"border: 1px solid {theme.BORDER_SOFT}; border-radius: 7px; "
+            "padding: 4px 8px; font-size: 10px; font-weight: 760;"
+        )
+        top.addWidget(badge, 0)
+        self._detail = QLabel("代码证据 -> AI 复盘 -> 学习轨迹")
+        self._detail.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 11px;")
+        top.addWidget(self._detail, 0)
+        top.addStretch(1)
+        root.addLayout(top)
+
+        title = QLabel("等待第一次复盘轨迹")
+        title.setStyleSheet(f"color: {theme.FG}; font-size: 15px; font-weight: 780;")
+        root.addWidget(title)
+
+        body = QLabel("完成一次 AI 复盘后，日期、会话证据、概念数量和总结状态会沉淀到这里。")
+        body.setWordWrap(True)
+        body.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 12px;")
+        root.addWidget(body)
+
+        self._signal = _CalendarEmptyTrailSignal()
+        root.addWidget(self._signal)
+
+        path = QHBoxLayout()
+        path.setContentsMargins(0, 0, 0, 0)
+        path.setSpacing(12)
+        for label, value in (
+            ("来源", "等待 AI 复盘"),
+            ("记录", "日期 · 会话 · 概念"),
+            ("下一步", "回到代码或聊天完成一次复盘"),
+        ):
+            item = QVBoxLayout()
+            item.setContentsMargins(0, 0, 0, 0)
+            item.setSpacing(2)
+            label_widget = QLabel(label)
+            label_widget.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 10px; font-weight: 720;")
+            value_widget = QLabel(value)
+            value_widget.setWordWrap(True)
+            value_widget.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 11px;")
+            item.addWidget(label_widget)
+            item.addWidget(value_widget)
+            path.addLayout(item, 1)
+        root.addLayout(path)
+
+
 class CalendarPanel(QWidget):
     """日历视图 = 标题 + 热力图 + 提示行"""
     day_clicked = Signal(str)
@@ -849,6 +1073,10 @@ class CalendarPanel(QWidget):
         self._signal_strip = _ReplaySignalStrip()
         layout.addWidget(self._signal_strip)
 
+        self._empty_trail = _CalendarEmptyTrailState()
+        self._empty_trail.hide()
+        layout.addWidget(self._empty_trail)
+
         self._heatmap = HeatmapView()
         self._heatmap.setStyleSheet(
             f"background: {theme.BG_SURFACE}; border: 1px solid {theme.BORDER_SOFT}; "
@@ -885,9 +1113,11 @@ class CalendarPanel(QWidget):
         total_days = sum(1 for r in rows if r.get("mc", 0) > 0)
         self._streak_label.setText(f"连续 {streak} 天 · 累计 {total_days} 天")
         if metrics["peak_day"]:
+            self._empty_trail.hide()
             self._insight.setText(
                 f"峰值复盘日 {metrics['peak_day']} · {metrics['peak_messages']} 条消息。"
                 " 点日期查看当日总结，圆点表示已生成。"
             )
         else:
-            self._insight.setText("还没有复盘记录。完成一次 AI 复盘后，这里会生成学习轨迹。")
+            self._empty_trail.show()
+            self._insight.setText("第一次复盘完成后，debrief 会把日期、会话证据和总结状态写入轨迹。")

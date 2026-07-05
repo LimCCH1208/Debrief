@@ -84,6 +84,54 @@ def test_calendar_panel_updates_replay_signal(monkeypatch) -> None:
         assert max(panel._signal_strip._samples) == 30
         assert panel._signal_strip._metrics["peak_day"] == "2026-07-03"
         assert panel._active_metric._value.text() == "2"
+        assert not panel._empty_trail.isVisible()
+    finally:
+        panel.close()
+
+
+def test_calendar_panel_empty_history_uses_replay_trail_state(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.delenv("DEBRIEF_REDUCE_MOTION", raising=False)
+    monkeypatch.delenv("QT_ACCESSIBILITY_REDUCE_MOTION", raising=False)
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.calendar_panel import CalendarPanel
+
+    app = QApplication.instance() or QApplication([])
+    panel = CalendarPanel()
+    panel.set_activity([])
+    panel.resize(880, 620)
+    panel.show()
+    app.processEvents()
+
+    try:
+        assert panel._empty_trail.isVisible()
+        assert panel._empty_trail.accessibleName() == "复盘轨迹空状态"
+        assert panel._empty_trail._signal.accessibleName() == "复盘轨迹接入信号"
+        assert panel._empty_trail._signal._timer.isActive()
+        assert panel._active_metric._value.text() == "0"
+        assert panel._insight.text() == "第一次复盘完成后，debrief 会把日期、会话证据和总结状态写入轨迹。"
+    finally:
+        panel.close()
+
+
+def test_calendar_panel_empty_history_respects_reduce_motion(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("DEBRIEF_REDUCE_MOTION", "1")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.calendar_panel import CalendarPanel
+
+    app = QApplication.instance() or QApplication([])
+    panel = CalendarPanel()
+    panel.set_activity([])
+    panel.resize(760, 600)
+    panel.show()
+    app.processEvents()
+
+    try:
+        assert panel._empty_trail.isVisible()
+        assert not panel._empty_trail._signal._timer.isActive()
     finally:
         panel.close()
 

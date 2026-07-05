@@ -16,7 +16,7 @@ Reduced Motion:
 
 - Automated tests: `tests/test_theme_accessibility.py`, `tests/test_settings_dialog.py`, `tests/test_project_intake_signal.py`, `tests/test_app_navigation_rail.py`, `tests/test_home_widget.py`, `tests/test_main_window_shell.py`, `tests/test_thinking_indicator.py`, and component-specific UI tests.
 - Runtime flags: `DEBRIEF_REDUCE_MOTION` and `QT_ACCESSIBILITY_REDUCE_MOTION`.
-- Components respecting reduced motion: `DebtMapWidget` spatial repair pulses, debt insight banner signal, agent discovery memory-intake trace, project-intake drag signal, AI generation stage rail, curriculum project handoff rail, single-lesson repair signal, split-workbench repair context ribbon, chat repair lens, practice action rail, static practice readiness fallback, concept mastery rail, settings model-link signal, Mac shell status rail, lesson feedback animation, app-shell page fade, onboarding tooltip fade, and project transition overlay.
+- Components respecting reduced motion: `DebtMapWidget` spatial repair pulses, debt insight banner signal, agent discovery memory-intake trace, project-intake drag signal, AI generation stage rail, curriculum project handoff rail, single-lesson repair signal, split-workbench repair context ribbon, chat repair lens, practice action rail, static practice readiness fallback, concept mastery rail, calendar empty replay trail, settings model-link signal, Mac shell status rail, lesson feedback animation, app-shell page fade, onboarding tooltip fade, and project transition overlay.
 - Selective motion guard: the shell status rail stays static in idle and completed states, and only animates during active process states such as import, diagnosis, AI review, scanning, generation, or practice-running. The AI generation rail animates only the active-stage pulse and stays still under reduced motion. The knowledge-tree concept signal strip also respects reduced-motion settings; the concept ledger and evidence inspector remain static.
 
 Keyboard and Focus:
@@ -36,7 +36,7 @@ Keyboard and Focus:
 - Knowledge-debt insight exposes model setup, generation, failure, collapsed summary, and expanded summary states as text. The compact signal strip animates only while debt insight is generating and stops when reduced motion is enabled.
 - AI generation waiting exposes stage names, elapsed time, current stage, and matching text tips, so progress is not communicated by motion alone.
 - Settings exposes model connection state, API key presence, local storage boundaries, and model-link node state as text, without depending on decorative graphics. The live model-link signal respects reduced-motion settings.
-- Calendar replay is reachable as a shell page from the app navigation rail and exposes active days, sessions, messages, summaries, peak day, and replay signal summary as text metrics in addition to the heatmap and signal strip. The single-day replay card exposes session count, message count, summary state, generation/setup state, and evidence rail labels as text; failed summary generation resolves into a plain-text recovery card with preserved-evidence guidance. The day-summary rail animates only while generation is active and stops when reduced motion is enabled.
+- Calendar replay is reachable as a shell page from the app navigation rail and exposes active days, sessions, messages, summaries, peak day, and replay signal summary as text metrics in addition to the heatmap and signal strip. The first-replay empty state exposes source, record, next step, and a code-evidence -> AI-review -> learning-trail path in text; its DNA trail stops when reduced motion is enabled. The single-day replay card exposes session count, message count, summary state, generation/setup state, and evidence rail labels as text; failed summary generation resolves into a plain-text recovery card with preserved-evidence guidance. The day-summary rail animates only while generation is active and stops when reduced motion is enabled.
 - Concept expansion choices expose standard button behavior, visible focus, text labels, tooltips, completion text, and a numeric progress label in addition to the visual rail.
 - Inline paragraph review exposes scope, status, input, submit, collapse, paragraph-evidence generation signal, answer, retry, follow-up, and recovery states as text, not color alone. Failed contextual questions expose preserved paragraph context, plain-text error detail, retry guidance, and a static paragraph -> question -> replay signal without relying on animation or color alone.
 - Code evidence reader exposes current file, line count, symbol count, class count, selected line, line numbers, and selected-line tooltip text in addition to syntax color.
@@ -48,7 +48,7 @@ Keyboard and Focus:
 
 Screen Reader Labels:
 
-- Added accessible names for app-shell navigation, calendar replay page, project import issue dialog and signal core, project diagnosis, debt maps, debt insight banner and signal, AI generation stage rail, loading/transition states, settings controls, onboarding actions, curriculum progress, curriculum sidebar, and regeneration.
+- Added accessible names for app-shell navigation, calendar replay page, calendar empty replay trail, project import issue dialog and signal core, project diagnosis, debt maps, debt insight banner and signal, AI generation stage rail, loading/transition states, settings controls, onboarding actions, curriculum progress, curriculum sidebar, and regeneration.
 
 Visual Evidence:
 
@@ -125,6 +125,8 @@ Visual Evidence:
 - Calendar replay signal strip: `tools/test_reports/ui_audit/122_calendar_replay_signal_strip.png`
 - Empty calendar replay signal: `tools/test_reports/ui_audit/123_calendar_replay_signal_empty.png`
 - Compact calendar replay signal: `tools/test_reports/ui_audit/124_calendar_replay_signal_compact.png`
+- Calendar empty replay trail: `tools/test_reports/ui_audit/177_calendar_empty_replay_trail.png`
+- Compact calendar empty replay trail: `tools/test_reports/ui_audit/178_calendar_empty_replay_trail_compact.png`
 - Concept expansion path: `tools/test_reports/ui_audit/85_explanation_expansion_path.png`
 - Concept expansion partially open: `tools/test_reports/ui_audit/86_explanation_expansion_partially_open.png`
 - Compact concept expansion path: `tools/test_reports/ui_audit/87_explanation_expansion_compact.png`
