@@ -26,6 +26,7 @@ Keyboard and Focus:
 - The app-shell navigation rail exposes primary views as focusable buttons with text labels, icons, tooltips, and a text-backed active state rather than relying on the system menu alone.
 - The knowledge tree uses a concept-repair signal strip with text-backed metrics, readable domain grouping, a full-row material selection state, a text-backed empty ledger state, and a right-side text inspector with static empty and selected-concept evidence rails rather than motion-dependent spatial navigation, raw empty table rows, hard per-cell selection blocks, or placeholder-only inspector fields.
 - The concept panel empty state exposes title, body, code-evidence -> AI-explanation -> review-index steps, and a reduced-motion-safe trace instead of a decorative-only placeholder.
+- Agent source cards expose source name, provenance blurb, project count, latest activity, active state, and a static agent-memory -> project-index -> replay rail as accessible text.
 - The curriculum sidebar and top progress rail expose lesson sequence, status text, part, duration, concept count, code-evidence count, and read/total progress text instead of relying on color, icons, or rail fill alone.
 - Curriculum sidebar waiting, generating, and error states expose status text and short recovery guidance in addition to the subdued signal rail.
 - Single-lesson generation failures expose the failed lesson title, plain-text model reason, preserved-sidebar continuity, and a standard retry button scoped to the current lesson; the 3D repair signal is explanatory support only.
@@ -68,6 +69,9 @@ Visual Evidence:
 - Compact material project-intake signal: `tools/test_reports/ui_audit/217_project_intake_signal_compact_material.png`
 - Full material project-intake signal: `tools/test_reports/ui_audit/218_project_intake_signal_full_material.png`
 - Project import issue dialog: `tools/test_reports/ui_audit/146_project_import_issue_dialog.png`
+- Agent source material cards: `tools/test_reports/ui_audit/232_agent_source_material_cards.png`
+- Agent discovery source memory cards: `tools/test_reports/ui_audit/233_agent_discovery_source_memory_cards.png`
+- Compact source memory cards: `tools/test_reports/ui_audit/234_agent_discovery_source_memory_cards_compact.png`
 - Project memory index card: `tools/test_reports/ui_audit/229_project_memory_index_card.png`
 - Agent discovery project memory cards: `tools/test_reports/ui_audit/230_agent_discovery_project_memory_cards.png`
 - Compact project memory cards: `tools/test_reports/ui_audit/231_agent_discovery_project_memory_cards_compact.png`

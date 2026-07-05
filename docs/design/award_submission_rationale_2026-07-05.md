@@ -15,6 +15,7 @@ The interface uses a quiet dark material system because the user is already cogn
 That grammar now appears across:
 
 - Agent discovery and project diagnosis.
+- Material agent-source cards for choosing Claude Code, Codex, Cursor, and editor memory.
 - First-run empty memory state with a selective memory-intake trace.
 - Project memory index cards for recalling what each project actually contains.
 - Project-to-curriculum transition.
@@ -79,6 +80,8 @@ Onboarding governance: the first curriculum guide now behaves like a path-orient
 
 Empty-state governance: the first screen no longer shows blank diagnostic containers when agent memory is unavailable. It presents a compact project-memory state with clear source, index, review readiness, and a small memory-intake trace that explains the agent memory -> local index -> review path without animating the rest of the page.
 
+Agent-source governance: the top agent choices no longer behave like generic count cards. Each source card now uses a restrained material shell, provenance icon, project count, recent activity, and a static agent memory -> project index -> replay rail, so the user can choose a memory source without the first screen feeling like a dashboard.
+
 Project-memory index governance: secondary project entries no longer read as old backend list rows or generic launch cards. Each project card now behaves as a static memory chip with a material shell, project purpose, technology/entry cues, date, action, and a text-backed file -> cue -> repair -> course rail, so users can recognize project details at a glance without adding continuous motion to a dense list.
 
 Project-intake governance: drag-and-drop is no longer a fallback sentence. The first-run agent surface and legacy drop zone now share a restrained material project-intake signal that makes the path from local folder -> code evidence -> AI replay visible through a low-saturation DNA helix, spatial floor, node volume, and a small data pulse. The first-run memory panel now uses the same deep material shell, while invalid folders and stale agent paths resolve into a material project-issue dialog instead of a system alert. These future-facing treatments are reserved for intake and recovery moments, so the app gains spatial identity without turning every surface into an animated object.
@@ -121,6 +124,9 @@ Chat governance: the AI panel now behaves like a code-bound replay composer inst
 - Compact material project-intake signal: `tools/test_reports/ui_audit/217_project_intake_signal_compact_material.png`
 - Full material project-intake signal: `tools/test_reports/ui_audit/218_project_intake_signal_full_material.png`
 - Project import issue dialog: `tools/test_reports/ui_audit/146_project_import_issue_dialog.png`
+- Agent source material cards: `tools/test_reports/ui_audit/232_agent_source_material_cards.png`
+- Agent discovery source memory cards: `tools/test_reports/ui_audit/233_agent_discovery_source_memory_cards.png`
+- Compact source memory cards: `tools/test_reports/ui_audit/234_agent_discovery_source_memory_cards_compact.png`
 - Project memory index card: `tools/test_reports/ui_audit/229_project_memory_index_card.png`
 - Agent discovery project memory cards: `tools/test_reports/ui_audit/230_agent_discovery_project_memory_cards.png`
 - Compact project memory cards: `tools/test_reports/ui_audit/231_agent_discovery_project_memory_cards_compact.png`

@@ -128,3 +128,45 @@ def test_project_card_exposes_memory_index_strip(monkeypatch, tmp_path) -> None:
         assert "建议路线" in strip.accessibleDescription()
     finally:
         card.close()
+
+
+def test_agent_card_exposes_source_rail(monkeypatch, tmp_path) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.agent_discovery_view import AgentCard, _AgentSourceRail
+
+    app = QApplication.instance() or QApplication([])
+    project_root = tmp_path / "debrief"
+    project_root.mkdir()
+    agent = AgentInfo(
+        id="claude_code",
+        name="Claude Code",
+        icon_path=None,
+        projects=[
+            AgentProject(
+                path=str(project_root),
+                name="debrief",
+                last_active="2026-07-06T00:00:00",
+            )
+        ],
+    )
+
+    card = AgentCard(agent)
+    card.show()
+    app.processEvents()
+
+    try:
+        rail = card.findChild(_AgentSourceRail)
+        assert rail is not None
+        assert card.width() == 218
+        assert card.height() == 146
+        assert card.accessibleName() == "AI 来源: Claude Code"
+        assert "1 个项目" in card.accessibleDescription()
+        assert "最近 2026-07-06" in card.accessibleDescription()
+        assert rail.accessibleName() == "AI 来源项目索引轨道"
+        assert "可选择" in rail.accessibleDescription()
+        card.set_active(True)
+        assert "已选中" in rail.accessibleDescription()
+    finally:
+        card.close()

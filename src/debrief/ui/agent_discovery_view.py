@@ -772,6 +772,85 @@ class EmptyMemoryPanel(QFrame):
         painter.end()
 
 
+class _AgentSourceRail(QFrame):
+    """Static provenance rail for agent source cards."""
+
+    def __init__(self, project_count: int, *, active: bool = False, parent=None):
+        super().__init__(parent)
+        self._project_count = max(0, int(project_count or 0))
+        self._active = active
+        self.setMinimumHeight(28)
+        self.setMaximumHeight(30)
+        self.setAccessibleName("AI 来源项目索引轨道")
+        self._sync_accessibility()
+        self.setStyleSheet("background: transparent; border: none;")
+
+    def set_active(self, active: bool) -> None:
+        if self._active != active:
+            self._active = active
+            self._sync_accessibility()
+            self.update()
+
+    def _sync_accessibility(self) -> None:
+        status = "已选中" if self._active else "可选择"
+        self.setAccessibleDescription(f"{status}; agent 记忆 -> 项目索引 -> 复盘入口; {self._project_count} 个项目")
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 4.5, -0.5, -3.5)
+        if rect.width() <= 4:
+            painter.end()
+            return
+
+        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
+        material.setColorAt(0.0, QColor(255, 255, 255, 7 if self._active else 5))
+        material.setColorAt(0.55, _with_alpha(theme.ACCENT, 18 if self._active else 10))
+        material.setColorAt(1.0, QColor(0, 0, 0, 10))
+        painter.setPen(QPen(QColor(255, 255, 255, 13 if self._active else 8), 0.8))
+        painter.setBrush(QBrush(material))
+        painter.drawRoundedRect(rect, theme.RADIUS_MD, theme.RADIUS_MD)
+
+        left = rect.left() + 12
+        right = rect.right() - 12
+        y = rect.center().y() - 1
+        points = [
+            QPointF(left, y),
+            QPointF(left + (right - left) * 0.50, y + 1.5),
+            QPointF(right, y),
+        ]
+        painter.setPen(QPen(QColor(0, 0, 0, 44), 2.4))
+        painter.drawLine(points[0], points[-1])
+        line = QLinearGradient(points[0], points[-1])
+        line.setColorAt(0.0, _with_alpha(theme.DEBT_PRIMARY, 48))
+        line.setColorAt(0.48, _with_alpha(theme.ACCENT, 84 if self._active else 48))
+        line.setColorAt(1.0, _with_alpha(theme.DEBT_RISK, 38 if self._project_count else 12))
+        painter.setPen(QPen(QBrush(line), 1.0))
+        painter.drawLine(points[0], points[-1])
+
+        for idx, point in enumerate(points):
+            radius = 4.1 if (self._active and idx == 1) else 3.4
+            tone = (theme.DEBT_PRIMARY, theme.ACCENT, theme.DEBT_RISK)[idx]
+            alpha = 106 if (idx == 1 and self._active) else 70
+            if idx == 2 and self._project_count == 0:
+                alpha = 34
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(0, 0, 0, 42))
+            painter.drawEllipse(QPointF(point.x() + 1.0, point.y() + 1.2), radius + 1.8, radius + 1.8)
+            node = QLinearGradient(
+                QPointF(point.x() - radius, point.y() - radius),
+                QPointF(point.x() + radius, point.y() + radius),
+            )
+            node.setColorAt(0.0, QColor(255, 255, 255, 34 if self._active else 22))
+            node.setColorAt(0.55, _with_alpha(tone, alpha))
+            node.setColorAt(1.0, QColor(0, 0, 0, 54))
+            painter.setBrush(QBrush(node))
+            painter.setPen(QPen(_with_alpha(tone, alpha), 0.9))
+            painter.drawEllipse(point, radius, radius)
+        painter.end()
+
+
 class AgentCard(QFrame):
     """单张 agent 卡片. 默认/激活/hover 三态."""
     clicked = Signal(str)  # agent id
@@ -781,18 +860,22 @@ class AgentCard(QFrame):
         self._agent_id = agent.id
         self._agent = agent
         self._active = False
-        self.setFixedSize(206, 132)
+        self._source_rail: _AgentSourceRail | None = None
+        self.setFixedSize(218, 146)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
-        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        self.setStyleSheet("AgentCard { background: transparent; border: none; }")
         self.setAccessibleName(f"AI 来源: {agent.name}")
+        self.setAccessibleDescription(
+            f"{_agent_blurb(agent)}; {agent.project_count} 个项目; {_latest_active(agent.projects)}"
+        )
         self._build(agent)
         self._refresh_style()
 
     def _build(self, agent: AgentInfo) -> None:
         v = QVBoxLayout(self)
-        v.setContentsMargins(13, 12, 13, 11)
-        v.setSpacing(6)
+        v.setContentsMargins(14, 13, 14, 12)
+        v.setSpacing(7)
 
         top = QHBoxLayout()
         top.setContentsMargins(0, 0, 0, 0)
@@ -828,12 +911,22 @@ class AgentCard(QFrame):
         top.addLayout(name_box, 1)
         v.addLayout(top)
 
-        metric = QLabel(f"{agent.project_count} 个项目")
+        metric_row = QHBoxLayout()
+        metric_row.setContentsMargins(0, 0, 0, 0)
+        metric_row.setSpacing(8)
+        metric = QLabel(f"{agent.project_count}")
         metric.setStyleSheet(
-            f"color: {theme.FG}; font-size: 20px; font-weight: 700; "
-            "background: transparent;"
+            f"color: {theme.FG}; font-size: 24px; font-weight: 760; background: transparent;"
         )
-        v.addWidget(metric)
+        metric_row.addWidget(metric)
+        metric_label = QLabel("个项目")
+        metric_label.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 12px; font-weight: 650; background: transparent;")
+        metric_row.addWidget(metric_label)
+        metric_row.addStretch(1)
+        v.addLayout(metric_row)
+
+        self._source_rail = _AgentSourceRail(agent.project_count, active=self._active)
+        v.addWidget(self._source_rail)
 
         latest = QLabel(_latest_active(agent.projects))
         latest.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 12px;")
@@ -843,26 +936,56 @@ class AgentCard(QFrame):
     def set_active(self, active: bool) -> None:
         if self._active != active:
             self._active = active
+            if self._source_rail:
+                self._source_rail.set_active(active)
             self._refresh_style()
 
     def _refresh_style(self) -> None:
-        if self._active:
-            self.setStyleSheet(
-                f"AgentCard {{ background: {theme.BG_ELEVATED}; "
-                f"border: 1px solid {theme.BORDER_HOT}; border-radius: {theme.RADIUS_LG}px; }}"
-                f"AgentCard:focus {{ border: 1px solid {theme.FOCUS_RING}; }}"
-                f"AgentCard:hover {{ background: {theme.BG_ELEVATED}; }}"
-            )
-        else:
-            self.setStyleSheet(
-                f"AgentCard {{ background: {theme.BG_SURFACE}; "
-                f"border: 1px solid {theme.BORDER_SOFT}; "
-                f"border-radius: {theme.RADIUS_LG}px; }}"
-                f"AgentCard:hover {{ background: {theme.BG_ELEVATED}; "
-                f"border: 1px solid {theme.BORDER}; }}"
-                f"AgentCard:focus {{ background: {theme.BG_ELEVATED}; "
-                f"border: 1px solid {theme.FOCUS_RING}; }}"
-            )
+        self.update()
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        accent = QColor(_agent_accent(self._agent_id))
+
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(0, 0, 0, 58 if self._active else 42))
+        painter.drawRoundedRect(rect.adjusted(2.0, 5.0, -2.0, 2.0), theme.RADIUS_LG + 1, theme.RADIUS_LG + 1)
+
+        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
+        material.setColorAt(0.0, QColor(255, 255, 255, 12 if self._active else 8))
+        material.setColorAt(0.30, _with_alpha(accent, 24 if self._active else 12))
+        material.setColorAt(0.72, QColor(theme.BG_ELEVATED if self._active else theme.BG_SURFACE))
+        material.setColorAt(1.0, QColor(0, 0, 0, 30))
+        border = QColor(theme.FOCUS_RING if self.hasFocus() else (theme.BORDER_HOT if self._active else theme.BORDER_SOFT))
+        painter.setPen(QPen(border, 1.0))
+        painter.setBrush(QBrush(material))
+        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+
+        inset = rect.adjusted(7, 7, -7, -7)
+        painter.setPen(QPen(QColor(255, 255, 255, 10 if self._active else 6), 0.8))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.drawRoundedRect(inset, theme.RADIUS_MD, theme.RADIUS_MD)
+
+        top_light = QLinearGradient(QPointF(rect.left() + 14, rect.top()), QPointF(rect.right() - 14, rect.top()))
+        top_light.setColorAt(0.0, _with_alpha(accent, 0))
+        top_light.setColorAt(0.32, _with_alpha(accent, 64 if self._active else 32))
+        top_light.setColorAt(0.64, QColor(255, 255, 255, 30 if self._active else 18))
+        top_light.setColorAt(1.0, _with_alpha(theme.DEBT_RISK, 0))
+        painter.setPen(QPen(QBrush(top_light), 1.0))
+        painter.drawLine(QPointF(rect.left() + 14, rect.top() + 1.2), QPointF(rect.right() - 14, rect.top() + 1.2))
+
+        painter.setPen(Qt.PenStyle.NoPen)
+        side = QLinearGradient(QPointF(rect.left(), rect.top() + 20), QPointF(rect.left(), rect.bottom() - 20))
+        side.setColorAt(0.0, _with_alpha(accent, 0))
+        side.setColorAt(0.5, _with_alpha(accent, 92 if self._active else 42))
+        side.setColorAt(1.0, _with_alpha(accent, 0))
+        painter.setBrush(QBrush(side))
+        painter.drawRoundedRect(QRectF(rect.left() + 2, rect.top() + 20, 2, rect.height() - 40), 1, 1)
+
+        painter.end()
+        super().paintEvent(event)
 
     def mousePressEvent(self, ev):
         if ev.button() == Qt.MouseButton.LeftButton:
