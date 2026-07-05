@@ -37,6 +37,7 @@ def test_home_widget_updates_shell_pulse(monkeypatch) -> None:
         assert widget._progress._progress == 6
         assert "3 掌握" in widget._detail_label.text()
         assert "1 待复习" in widget._detail_label.text()
+        assert widget.accessibleDescription() == "6 kyu · 525 XP · 3 掌握 · 1 待复习"
     finally:
         widget.close()
 
@@ -59,6 +60,7 @@ def test_home_widget_zero_state_waits_for_first_debrief(monkeypatch) -> None:
         assert widget._progress._progress == 0
         assert widget._progress.accessibleDescription() == "等待首次复盘接入进度"
         assert widget._detail_label.text() == "等待首次复盘"
+        assert widget.accessibleDescription() == "8 kyu · 0 XP · 等待首次复盘"
         assert "首次代码复盘" in widget.toolTip()
         assert "距 7 kyu" not in widget._detail_label.text()
     finally:
@@ -76,3 +78,4 @@ def test_home_widget_surfaces_reward(monkeypatch) -> None:
     widget.show_reward({"title": "Clean Solve", "xp": 20})
 
     assert widget._detail_label.text() == "Clean +20 XP"
+    assert widget.accessibleDescription() == "学习奖励 Clean +20 XP"

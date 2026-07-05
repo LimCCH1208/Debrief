@@ -33,14 +33,14 @@ class _XpSignalRail(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         self._progress = 0
-        self.setMinimumWidth(72)
-        self.setMaximumWidth(92)
-        self.setFixedHeight(12)
+        self.setMinimumWidth(92)
+        self.setMaximumWidth(116)
+        self.setFixedHeight(16)
         self.setAccessibleName("XP 段位进度")
         self.setStyleSheet("background: transparent;")
 
     def sizeHint(self) -> QSize:
-        return QSize(84, 12)
+        return QSize(104, 16)
 
     def set_progress(self, value: int) -> None:
         self._progress = max(0, min(100, int(value or 0)))
@@ -53,30 +53,57 @@ class _XpSignalRail(QWidget):
         super().paintEvent(event)
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-        rect = QRectF(self.rect()).adjusted(0.5, 3.5, -0.5, -3.5)
+        rect = QRectF(self.rect()).adjusted(0.5, 2.5, -0.5, -2.5)
+
+        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
+        material.setColorAt(0.0, QColor(255, 255, 255, 8))
+        material.setColorAt(0.45, _alpha(theme.DEBT_PRIMARY, 14))
+        material.setColorAt(1.0, QColor(0, 0, 0, 30))
         painter.setPen(QPen(QColor(255, 255, 255, 24), 1))
-        painter.setBrush(QColor(theme.BG_EDITOR))
-        painter.drawRoundedRect(rect, 3, 3)
+        painter.setBrush(QBrush(material))
+        painter.drawRoundedRect(rect, 5, 5)
+
+        left = rect.left() + 9
+        right = rect.right() - 9
+        center_y = rect.center().y()
         if self._progress <= 0:
-            center_y = rect.center().y()
-            left = rect.left() + 7
-            right = rect.right() - 7
-            painter.setPen(QPen(_alpha(theme.DEBT_PRIMARY, 48), 1))
+            painter.setPen(QPen(_alpha(theme.DEBT_PRIMARY, 48), 1.0))
             painter.drawLine(QPointF(left, center_y), QPointF(right, center_y))
             painter.setPen(Qt.PenStyle.NoPen)
             for index, tone in enumerate((theme.DEBT_SECONDARY, theme.ACCENT, theme.STATUS_MASTERED)):
                 x = left + (right - left) * index / 2
-                painter.setBrush(_alpha(tone, 68 if index == 1 else 44))
-                painter.drawEllipse(QPointF(x, center_y), 1.9, 1.9)
+                node = QLinearGradient(QPointF(x - 3, center_y - 3), QPointF(x + 3, center_y + 3))
+                node.setColorAt(0.0, QColor(255, 255, 255, 36 if index == 1 else 22))
+                node.setColorAt(0.55, _alpha(tone, 76 if index == 1 else 48))
+                node.setColorAt(1.0, QColor(0, 0, 0, 54))
+                painter.setBrush(QBrush(node))
+                painter.drawEllipse(QPointF(x, center_y), 2.4 if index == 1 else 2.0, 2.4 if index == 1 else 2.0)
             painter.end()
             return
-        fill = QRectF(rect.left(), rect.top(), rect.width() * self._progress / 100, rect.height())
-        material = QLinearGradient(fill.topLeft(), fill.topRight())
-        material.setColorAt(0.0, _alpha(theme.DEBT_PRIMARY, 92))
-        material.setColorAt(1.0, _alpha(theme.STATUS_MASTERED, 118))
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QBrush(material))
-        painter.drawRoundedRect(fill, 3, 3)
+
+        progress_right = left + (right - left) * self._progress / 100
+        painter.setPen(QPen(QColor(0, 0, 0, 46), 3.0))
+        painter.drawLine(QPointF(left, center_y + 1.2), QPointF(right, center_y + 1.2))
+        painter.setPen(QPen(QColor(255, 255, 255, 24), 0.9))
+        painter.drawLine(QPointF(left, center_y), QPointF(right, center_y))
+        progress = QLinearGradient(QPointF(left, center_y), QPointF(right, center_y))
+        progress.setColorAt(0.0, _alpha(theme.DEBT_PRIMARY, 110))
+        progress.setColorAt(1.0, _alpha(theme.STATUS_MASTERED, 126))
+        painter.setPen(QPen(QBrush(progress), 2.0))
+        painter.drawLine(QPointF(left, center_y), QPointF(progress_right, center_y))
+
+        for index in range(4):
+            x = left + (right - left) * index / 3
+            complete = x <= progress_right + 0.5
+            tone = theme.STATUS_MASTERED if complete else theme.DEBT_SECONDARY
+            radius = 2.8 if complete and index in {0, 3} else 2.3
+            node = QLinearGradient(QPointF(x - radius, center_y - radius), QPointF(x + radius, center_y + radius))
+            node.setColorAt(0.0, QColor(255, 255, 255, 42 if complete else 22))
+            node.setColorAt(0.55, _alpha(tone, 104 if complete else 48))
+            node.setColorAt(1.0, QColor(0, 0, 0, 52))
+            painter.setPen(QPen(_alpha(tone, 112 if complete else 40), 0.8))
+            painter.setBrush(QBrush(node))
+            painter.drawEllipse(QPointF(x, center_y), radius, radius)
         painter.end()
 
 
@@ -88,19 +115,17 @@ class HomeWidget(QFrame):
         self._total_xp = 0
         self.setObjectName("HomeWidget")
         self.setAccessibleName("学习进度脉冲")
-        self.setMinimumWidth(292)
-        self.setMaximumWidth(360)
-        self.setFixedHeight(34)
+        self.setMinimumWidth(326)
+        self.setMaximumWidth(398)
+        self.setFixedHeight(38)
         self.setStyleSheet(
-            f"QFrame#HomeWidget {{ background: {theme.BG_SURFACE}; "
-            f"border: 1px solid {theme.BORDER_SOFT}; "
-            f"border-radius: {theme.RADIUS_LG}px; }}\n"
+            "QFrame#HomeWidget { background: transparent; border: none; }\n"
             "QLabel { background: transparent; }"
         )
 
         row = QHBoxLayout(self)
-        row.setContentsMargins(10, 5, 10, 5)
-        row.setSpacing(8)
+        row.setContentsMargins(12, 6, 12, 6)
+        row.setSpacing(9)
 
         self._rank_label = QLabel("8 kyu")
         self._rank_label.setMinimumWidth(42)
@@ -128,7 +153,39 @@ class HomeWidget(QFrame):
         self.update_state(0, 0, 0, 0)
 
     def sizeHint(self) -> QSize:
-        return QSize(332, 34)
+        return QSize(368, 38)
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        active = self._total_xp > 0
+        tone = theme.ACCENT if active else theme.DEBT_PRIMARY
+
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(0, 0, 0, 52))
+        painter.drawRoundedRect(rect.adjusted(0, 1.5, 0, 1.5), theme.RADIUS_LG, theme.RADIUS_LG)
+
+        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
+        material.setColorAt(0.0, QColor(255, 255, 255, 9 if active else 6))
+        material.setColorAt(0.48, _alpha(tone, 18 if active else 10))
+        material.setColorAt(1.0, QColor(0, 0, 0, 30))
+        painter.setPen(QPen(_alpha(tone, 72 if active else 34), 1))
+        painter.setBrush(QBrush(material))
+        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(_alpha(tone, 104 if active else 58))
+        painter.drawRoundedRect(QRectF(rect.left() + 2, rect.top() + 8, 2.2, rect.height() - 16), 1.1, 1.1)
+
+        rim = QLinearGradient(rect.topLeft(), QPointF(rect.right(), rect.top()))
+        rim.setColorAt(0.0, _alpha(tone, 42 if active else 24))
+        rim.setColorAt(0.5, QColor(255, 255, 255, 16))
+        rim.setColorAt(1.0, _alpha(tone, 0))
+        painter.setPen(QPen(QBrush(rim), 1.0))
+        painter.drawLine(QPointF(rect.left() + 9, rect.top() + 1), QPointF(rect.right() - 9, rect.top() + 1))
+        painter.end()
 
     def update_state(
         self,
@@ -157,6 +214,7 @@ class HomeWidget(QFrame):
         else:
             detail = f"距 {progress['next_rank']} {progress['remaining']}XP"
         self._detail_label.setText(detail)
+        self.setAccessibleDescription(f"{progress['rank']} · {self._total_xp} XP · {detail}")
         if self._total_xp <= 0 and not bits:
             self.setToolTip("完成首次代码复盘后，debrief 会开始记录 XP、掌握概念和待复习项")
         else:
@@ -169,6 +227,7 @@ class HomeWidget(QFrame):
         xp = int(reward.get("xp") or 0)
         suffix = f" +{xp} XP" if xp else ""
         self._detail_label.setText(f"{title}{suffix}")
+        self.setAccessibleDescription(f"学习奖励 {title}{suffix}")
 
 
 def _rank_for_xp(xp: int) -> str:

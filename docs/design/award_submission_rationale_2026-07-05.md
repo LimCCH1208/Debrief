@@ -95,7 +95,7 @@ Practice governance: the practice panel now behaves like a validation surface in
 
 Exercise feedback governance: lesson exercises now behave like validation cards instead of generic answer forms. They expose exercise type, answer state, a static answer material slot, a compact answer-validation signal, pass/repair result, expected output, explanation, and a stuck-state AI handoff card in a calm surface that keeps the learner inside the lesson flow.
 
-Learning-feedback governance: XP and rewards no longer live in a hidden gamification object. The app shell now carries a compact learning pulse with rank, XP, first-debrief idle state, next-rank progress, due-review/mastery summary, and short reward feedback, so progress is visible without turning the interface into a game dashboard or showing a cold game-like countdown before the first review.
+Learning-feedback governance: XP and rewards no longer live in a hidden gamification object. The app shell now carries a compact material learning pulse with rank, XP, first-debrief idle state, node-based next-rank progress, due-review/mastery summary, and short reward feedback, so progress is visible without turning the interface into a game dashboard or showing a cold game-like countdown before the first review.
 
 Chat governance: the AI panel now behaves like a code-bound replay composer instead of a generic chat box. It exposes whether a code line is bound, keeps the send action discoverable, uses a static material input slot for bound/unbound code evidence, separates user questions from AI replay blocks, replaces generic waiting dots with a restrained replay-signal helix, turns model failures and empty model replies into calm replay-interruption cards, and preserves compact-width usability.
 
@@ -130,6 +130,9 @@ Chat governance: the AI panel now behaves like a code-bound replay composer inst
 - Shell learning pulse integration: `tools/test_reports/ui_audit/136_shell_learning_pulse_statusbar.png`
 - Home learning pulse idle: `tools/test_reports/ui_audit/175_home_learning_pulse_idle.png`
 - Compact home learning pulse idle: `tools/test_reports/ui_audit/176_home_learning_pulse_idle_compact.png`
+- Home material learning pulse idle: `tools/test_reports/ui_audit/212_home_learning_pulse_material_idle.png`
+- Home material learning pulse active: `tools/test_reports/ui_audit/213_home_learning_pulse_material_active.png`
+- Home material learning pulse reward: `tools/test_reports/ui_audit/214_home_learning_pulse_material_reward.png`
 - App shell navigation rail: `tools/test_reports/ui_audit/140_app_shell_navigation_rail.png`
 - Compact app shell navigation rail: `tools/test_reports/ui_audit/141_app_shell_navigation_rail_compact.png`
 - Calendar shell page: `tools/test_reports/ui_audit/142_calendar_shell_page.png`

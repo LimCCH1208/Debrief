@@ -43,7 +43,7 @@ Keyboard and Focus:
 - Concept mastery ledger exposes pending, learning, mastered, total count, source location text, tooltips, full-row material selection, and empty state text in addition to icons and rail color.
 - Practice validation exposes runtime, timeout, run state, output state, unified sandbox-bench state, pre-run sandbox validation guidance, sandbox blocked state, pass/fail text, syntax status, and a plain-text validation receipt in addition to rail color.
 - Lesson exercise cards expose exercise type, answer state, answer material-slot description, answer-validation signal state, pass/repair result, expected output, explanation text, and stuck-state AI handoff actions, not color alone.
-- Learning pulse exposes rank, XP, next-rank distance, mastered count, due-review count, and reward text in addition to the visual progress rail.
+- Learning pulse exposes rank, XP, next-rank distance, mastered count, due-review count, reward text, first-debrief idle text, and full accessible descriptions in addition to the visual progress rail.
 - Chat replay composer exposes bound/unbound code state, material input-slot description, input placeholder, send button, user question label, AI replay label, generation-signal state, empty-reply recovery state, compact-width behavior, and replay-interruption recovery guidance as text.
 
 Screen Reader Labels:
@@ -126,6 +126,9 @@ Visual Evidence:
 - Shell learning pulse integration: `tools/test_reports/ui_audit/136_shell_learning_pulse_statusbar.png`
 - Home learning pulse idle: `tools/test_reports/ui_audit/175_home_learning_pulse_idle.png`
 - Compact home learning pulse idle: `tools/test_reports/ui_audit/176_home_learning_pulse_idle_compact.png`
+- Home material learning pulse idle: `tools/test_reports/ui_audit/212_home_learning_pulse_material_idle.png`
+- Home material learning pulse active: `tools/test_reports/ui_audit/213_home_learning_pulse_material_active.png`
+- Home material learning pulse reward: `tools/test_reports/ui_audit/214_home_learning_pulse_material_reward.png`
 - App shell navigation rail: `tools/test_reports/ui_audit/140_app_shell_navigation_rail.png`
 - Compact app shell navigation rail: `tools/test_reports/ui_audit/141_app_shell_navigation_rail_compact.png`
 - Calendar shell page: `tools/test_reports/ui_audit/142_calendar_shell_page.png`
