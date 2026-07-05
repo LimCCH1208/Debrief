@@ -9,7 +9,7 @@ from pathlib import Path
 from PySide6.QtCore import QEasingCurve, QPropertyAnimation, Qt, QThread, QTimer
 from PySide6.QtGui import QAction, QDragEnterEvent, QDropEvent, QFont
 from PySide6.QtWidgets import (
-    QGraphicsOpacityEffect, QLabel, QMainWindow, QSplitter, QStackedWidget, QStatusBar,
+    QGraphicsOpacityEffect, QMainWindow, QSplitter, QStackedWidget, QStatusBar,
     QVBoxLayout, QWidget,
 )
 from loguru import logger
@@ -33,6 +33,7 @@ from .calendar_panel import CalendarPanel, DaySummaryDialog
 from .chat_panel import ChatPanel
 from .code_panel import CodePanel
 from .concept_panel import ConceptPanel
+from .debt_insight_banner import DebtInsightBanner
 from .exercise_panel import ExercisePanel
 from .icon_loader import load_icon
 from .project_transition import ProjectTransitionOverlay
@@ -58,7 +59,6 @@ class MainWindow(QMainWindow):
         self._concepts: list[dict] = []
         self._current_session_id: int | None = None
         self._current_ctx: LineContext | None = None
-        self._debt_link_wired = False
         self._current_lesson_id: str | None = None  # Task A: 跟踪用户当前看的 lesson, lesson worker 完成时判断是否抢焦点
 
         # Controllers — 业务逻辑层, 拆 MainWindow 到 3 个内聚模块
@@ -235,22 +235,13 @@ class MainWindow(QMainWindow):
         self._repair_ribbon.mousePressEvent = self._import_ctrl.toggle_debt_banner  # type: ignore
         v.addWidget(self._repair_ribbon)
 
-        # 顶部 debt banner — 单行折叠 + tooltip 看全文 + 点击展开/折叠
-        self._debt_banner = QLabel("")
-        self._debt_banner.setWordWrap(False)
-        self._debt_banner.setTextFormat(Qt.TextFormat.RichText)
-        self._debt_banner.setStyleSheet(
-            f"background: {theme.BG_PANEL}; color: {theme.FG}; "
-            f"padding: 6px 14px; border-bottom: 1px solid {theme.BORDER};"
-        )
-        self._debt_banner.setMaximumHeight(34)
-        self._debt_banner.setTextInteractionFlags(Qt.TextInteractionFlag.NoTextInteraction)
-        self._debt_banner.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        self._debt_banner.setAccessibleName("知识负债摘要 (折叠)")
+        # 顶部 debt banner: 只在配置缺失、生成中、错误或用户展开摘要时出现.
+        self._debt_banner = DebtInsightBanner()
+        self._debt_banner.clicked.connect(self._import_ctrl.toggle_debt_banner)
+        self._debt_banner.action_requested.connect(self._open_settings)
         self._debt_banner.hide()
         self._debt_full_text = ""
         self._debt_expanded = False
-        self._debt_banner.mousePressEvent = self._import_ctrl.toggle_debt_banner  # type: ignore
         v.addWidget(self._debt_banner)
 
         outer = QSplitter(Qt.Orientation.Vertical)

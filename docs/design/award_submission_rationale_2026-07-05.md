@@ -72,6 +72,8 @@ Empty-state governance: the first screen no longer shows blank diagnostic contai
 
 Project-intake governance: drag-and-drop is no longer a fallback sentence. The first-run agent surface and legacy drop zone now share a restrained project-intake signal that makes the path from local folder -> code evidence -> AI replay visible, while invalid folders and stale agent paths resolve into a material project-issue dialog instead of a system alert. That failure state uses a contained spatial signal core with a perspective floor, muted DNA-like evidence trace, failed-node rail, and reduced-motion fallback so the future-facing motion stays limited to the moment where the system is explaining an intake problem.
 
+Knowledge-debt insight governance: the split workbench no longer uses a raw RichText banner with emoji status. Missing model setup, generation progress, generation failure, and expanded debt summaries now share a material insight banner with text-backed state, a compact evidence-to-repair signal, and motion only while debt insight is actively generating.
+
 Trust-surface governance: settings no longer reuses the repair-star motif as decoration. The model configuration panel now behaves like a trustable model-link surface: a restrained signal trace shows local config, API key, model service, and course generation as one chain, while the surrounding copy still prioritizes connection readiness, local config storage, API key boundaries, and the product areas affected by the model link.
 
 History governance: the calendar view now behaves like a first-class shell page rather than a modal utility. It summarizes active days, review sessions, message evidence, generated summaries, peak review days, and a low-profile replay signal strip while keeping the grid responsive at compact widths; the single-day summary opens as a focused replay card with evidence metrics instead of a plain text popup.
@@ -108,6 +110,7 @@ Chat governance: the AI panel now behaves like a code-bound replay composer inst
 - AI generation stage rail: `tools/test_reports/ui_audit/137_thinking_generation_stage_skeleton.png`
 - Lesson generation stage rail: `tools/test_reports/ui_audit/138_thinking_generation_stage_lesson.png`
 - Compact grading stage rail: `tools/test_reports/ui_audit/139_thinking_generation_stage_grade_compact.png`
+- Debt insight banner: `tools/test_reports/ui_audit/147_debt_insight_banner_expanded.png`
 - Secondary surfaces: `tools/test_reports/ui_audit/46_settings_material_chinese_labels.png`
 - Settings connected state: `tools/test_reports/ui_audit/80_settings_connection_ready.png`
 - Settings missing-key state: `tools/test_reports/ui_audit/81_settings_connection_missing_key.png`

@@ -87,3 +87,36 @@ def test_main_window_opens_calendar_as_shell_page(monkeypatch, tmp_path) -> None
         assert "复盘轨迹" in window._status_label.text()
     finally:
         window.close()
+
+
+def test_main_window_uses_debt_insight_banner_for_missing_key(monkeypatch, tmp_path) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.data.config_store import ConfigManager
+    from debrief.data.db import DB
+    from debrief.ui.debt_insight_banner import DebtInsightBanner
+    from debrief.ui.main_window import MainWindow
+
+    app = QApplication.instance() or QApplication([])
+    cfg = ConfigManager(tmp_path / "config.json")
+    db = DB(tmp_path / "debrief.sqlite3")
+    window = MainWindow(cfg, db)
+    window.show()
+    app.processEvents()
+
+    try:
+        assert isinstance(window._debt_banner, DebtInsightBanner)
+        window._import_ctrl.kick_debt_generation()
+        app.processEvents()
+
+        assert not window._debt_banner.isHidden()
+        assert window._debt_banner._title.text() == "模型链路未连接"
+        assert not window._debt_banner._action.isHidden()
+
+        window._show_page(window._split_view, duration_ms=0)
+        app.processEvents()
+        assert window._debt_banner.isVisible()
+    finally:
+        window.close()

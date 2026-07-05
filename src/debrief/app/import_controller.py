@@ -11,7 +11,6 @@ from typing import TYPE_CHECKING
 from loguru import logger
 
 from ..engine import project_scanner
-from ..ui import theme
 from ..ui.import_issue_dialog import ProjectImportIssueDialog
 
 if TYPE_CHECKING:
@@ -191,21 +190,16 @@ class ImportController:
         if not mw._cfg.get("api_key"):
             if hasattr(mw, "_repair_ribbon"):
                 mw._repair_ribbon.set_debt_status("配置 API Key 后自动生成知识负债摘要")
-            mw._debt_banner.setText(
-                "<b>知识负债</b>：配置 API Key 后将自动生成。"
-                "  <a href='#'>打开设置</a>"
-            )
-            if not mw._debt_link_wired:
-                mw._debt_banner.linkActivated.connect(lambda _l: mw._open_settings())
-                mw._debt_link_wired = True
+            mw._debt_banner.set_config_missing()
             mw._debt_banner.show()
             return
         if hasattr(mw, "_repair_ribbon"):
             mw._repair_ribbon.set_debt_status("正在生成知识负债摘要")
-        mw._debt_banner.setText("⏳ 正在生成知识负债摘要…")
-        mw._debt_banner.hide()
         if not mw._concepts:
+            mw._debt_banner.hide()
             return
+        mw._debt_banner.set_generating()
+        mw._debt_banner.show()
         name = mw._project_root.name if mw._project_root else "项目"
         from .workers import DebtWorker
         mw._debt_worker = DebtWorker(mw._router, mw._concepts, name)
@@ -222,26 +216,16 @@ class ImportController:
     def on_debt_err(self, msg: str) -> None:
         if hasattr(self._mw, "_repair_ribbon"):
             self._mw._repair_ribbon.set_debt_status(f"知识负债生成失败: {msg[:120]}")
-        self._mw._debt_banner.setText(f"⚠️ 知识负债生成失败: {msg[:200]}")
+        self._mw._debt_banner.set_error(msg)
         self._mw._debt_banner.show()
 
     def show_debt(self, summary: str) -> None:
         mw = self._mw
         mw._debt_full_text = summary
         mw._debt_expanded = False
-        first_line = summary.strip().splitlines()[0] if summary.strip() else ""
-        first_line = first_line.replace("**", "").replace("*", "").replace("`", "")
-        if len(first_line) > 90:
-            first_line = first_line[:88] + "…"
         if hasattr(mw, "_repair_ribbon"):
             mw._repair_ribbon.set_debt_summary(summary)
-        mw._debt_banner.setText(
-            f"<b>📋 知识负债</b>  <span style='color:{theme.FG_DIM}'>{first_line}</span>  "
-            f"<span style='color:{theme.FG_FAINT}'>(点击展开)</span>"
-        )
-        mw._debt_banner.setToolTip(summary)
-        mw._debt_banner.setMaximumHeight(34)
-        mw._debt_banner.setWordWrap(False)
+        mw._debt_banner.set_summary(summary, expanded=False)
         mw._debt_banner.hide()
 
     def toggle_debt_banner(self, _ev=None) -> None:
@@ -250,13 +234,7 @@ class ImportController:
             return
         mw._debt_expanded = not mw._debt_expanded
         if mw._debt_expanded:
-            mw._debt_banner.setMaximumHeight(16777215)
-            mw._debt_banner.setWordWrap(True)
-            from ..ui.main_window import _mini_md_to_html
-            mw._debt_banner.setText(
-                f"<b>📋 知识负债</b>  <span style='color:{theme.FG_FAINT}'>(点击折叠)</span><br/>"
-                f"{_mini_md_to_html(mw._debt_full_text)}"
-            )
+            mw._debt_banner.set_summary(mw._debt_full_text, expanded=True)
             mw._debt_banner.show()
         else:
             self.show_debt(mw._debt_full_text)

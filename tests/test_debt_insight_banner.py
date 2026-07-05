@@ -1,0 +1,62 @@
+from __future__ import annotations
+
+
+def test_debt_insight_banner_generating_uses_selective_motion(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.delenv("DEBRIEF_REDUCE_MOTION", raising=False)
+    monkeypatch.delenv("QT_ACCESSIBILITY_REDUCE_MOTION", raising=False)
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.debt_insight_banner import DebtInsightBanner
+
+    app = QApplication.instance() or QApplication([])
+    banner = DebtInsightBanner()
+    banner.set_generating()
+    banner.show()
+    app.processEvents()
+
+    try:
+        assert banner.accessibleName() == "知识负债洞察条 (折叠)"
+        assert banner._signal.accessibleName() == "知识负债洞察信号"
+        assert banner._signal._timer.isActive()
+    finally:
+        banner.close()
+
+
+def test_debt_insight_banner_respects_reduce_motion(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("DEBRIEF_REDUCE_MOTION", "1")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.debt_insight_banner import DebtInsightBanner
+
+    app = QApplication.instance() or QApplication([])
+    banner = DebtInsightBanner()
+    banner.set_generating()
+    banner.show()
+    app.processEvents()
+
+    try:
+        assert not banner._signal._timer.isActive()
+    finally:
+        banner.close()
+
+
+def test_debt_insight_banner_expands_summary(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.debt_insight_banner import DebtInsightBanner
+
+    app = QApplication.instance() or QApplication([])
+    banner = DebtInsightBanner()
+    banner.set_summary("**知识负债 Top 5**\n- async：还没真正理解事件循环", expanded=True)
+    banner.show()
+    app.processEvents()
+
+    try:
+        assert banner.accessibleName() == "知识负债洞察条 (展开)"
+        assert banner._body.isVisible()
+        assert "事件循环" in banner._body.text()
+    finally:
+        banner.close()

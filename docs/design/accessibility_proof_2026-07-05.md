@@ -16,7 +16,7 @@ Reduced Motion:
 
 - Automated tests: `tests/test_theme_accessibility.py`, `tests/test_settings_dialog.py`, `tests/test_project_intake_signal.py`, `tests/test_app_navigation_rail.py`, `tests/test_home_widget.py`, `tests/test_main_window_shell.py`, `tests/test_thinking_indicator.py`, and component-specific UI tests.
 - Runtime flags: `DEBRIEF_REDUCE_MOTION` and `QT_ACCESSIBILITY_REDUCE_MOTION`.
-- Components respecting reduced motion: `DebtMapWidget` spatial repair pulses, agent discovery memory-intake trace, project-intake drag signal, AI generation stage rail, curriculum project handoff rail, split-workbench repair context ribbon, chat repair lens, practice action rail, concept mastery rail, settings model-link signal, Mac shell status rail, lesson feedback animation, app-shell page fade, onboarding tooltip fade, and project transition overlay.
+- Components respecting reduced motion: `DebtMapWidget` spatial repair pulses, debt insight banner signal, agent discovery memory-intake trace, project-intake drag signal, AI generation stage rail, curriculum project handoff rail, split-workbench repair context ribbon, chat repair lens, practice action rail, concept mastery rail, settings model-link signal, Mac shell status rail, lesson feedback animation, app-shell page fade, onboarding tooltip fade, and project transition overlay.
 - Selective motion guard: the shell status rail stays static in idle and completed states, and only animates during active process states such as import, diagnosis, AI review, scanning, generation, or practice-running. The AI generation rail animates only the active-stage pulse and stays still under reduced motion. The knowledge-tree concept signal strip also respects reduced-motion settings; the concept ledger and evidence inspector remain static.
 
 Keyboard and Focus:
@@ -31,6 +31,7 @@ Keyboard and Focus:
 - The onboarding path guide exposes current step count, title, short description, skip action, continue/start action, and focus cutout target without depending on motion.
 - Agent discovery has a designed empty memory state with text labels for source, index, review readiness, and the memory-intake trace, so users without discovered agent projects are not left with an empty interactive container.
 - Project intake exposes the drag target as text and as a reduced-motion-safe signal with local folder, index, and replay stages. Invalid folders and stale agent paths expose title, failed stage, path, reason, and recovery guidance in the project issue dialog; its spatial signal core is decorative support only and stops animation when reduced motion is enabled.
+- Knowledge-debt insight exposes model setup, generation, failure, collapsed summary, and expanded summary states as text. The compact signal strip animates only while debt insight is generating and stops when reduced motion is enabled.
 - AI generation waiting exposes stage names, elapsed time, current stage, and matching text tips, so progress is not communicated by motion alone.
 - Settings exposes model connection state, API key presence, local storage boundaries, and model-link node state as text, without depending on decorative graphics. The live model-link signal respects reduced-motion settings.
 - Calendar replay is reachable as a shell page from the app navigation rail and exposes active days, sessions, messages, summaries, peak day, and replay signal summary as text metrics in addition to the heatmap and signal strip. The single-day replay card exposes session count, message count, summary state, and evidence rail labels as text.
@@ -45,7 +46,7 @@ Keyboard and Focus:
 
 Screen Reader Labels:
 
-- Added accessible names for app-shell navigation, calendar replay page, project import issue dialog and signal core, project diagnosis, debt maps, AI generation stage rail, loading/transition states, settings controls, onboarding actions, curriculum progress, curriculum sidebar, and regeneration.
+- Added accessible names for app-shell navigation, calendar replay page, project import issue dialog and signal core, project diagnosis, debt maps, debt insight banner and signal, AI generation stage rail, loading/transition states, settings controls, onboarding actions, curriculum progress, curriculum sidebar, and regeneration.
 
 Visual Evidence:
 
@@ -58,6 +59,7 @@ Visual Evidence:
 - Drop-zone project-intake signal: `tools/test_reports/ui_audit/132_drop_zone_project_intake_signal.png`
 - Compact drop-zone project intake: `tools/test_reports/ui_audit/133_drop_zone_project_intake_compact.png`
 - Project import issue dialog: `tools/test_reports/ui_audit/146_project_import_issue_dialog.png`
+- Debt insight banner: `tools/test_reports/ui_audit/147_debt_insight_banner_expanded.png`
 - AI generation stage rail: `tools/test_reports/ui_audit/137_thinking_generation_stage_skeleton.png`
 - Lesson generation stage rail: `tools/test_reports/ui_audit/138_thinking_generation_stage_lesson.png`
 - Compact grading stage rail: `tools/test_reports/ui_audit/139_thinking_generation_stage_grade_compact.png`

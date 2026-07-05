@@ -6,6 +6,7 @@ falls back to small Qt-drawn glyphs so the Mac app remains fully usable.
 """
 from __future__ import annotations
 
+import math
 import re
 import sys
 from functools import lru_cache
@@ -128,6 +129,13 @@ def _draw_fallback(name: str, size: int, color: str) -> QPixmap:
     elif name == "arrow-left":
         painter.drawLine(QPointF(size * 0.24, size * 0.50), QPointF(size * 0.78, size * 0.50))
         _polyline(painter, [(0.42, 0.30), (0.24, 0.50), (0.42, 0.70)], size)
+    elif name == "settings":
+        painter.drawEllipse(QRectF(size * 0.38, size * 0.38, size * 0.24, size * 0.24))
+        for angle in range(0, 360, 60):
+            rad = math.radians(angle)
+            inner = QPointF(size * (0.50 + 0.28 * math.cos(rad)), size * (0.50 + 0.28 * math.sin(rad)))
+            outer = QPointF(size * (0.50 + 0.40 * math.cos(rad)), size * (0.50 + 0.40 * math.sin(rad)))
+            painter.drawLine(inner, outer)
     elif name == "message-circle":
         bubble = QRectF(size * 0.18, size * 0.20, size * 0.64, size * 0.50)
         painter.drawRoundedRect(bubble, size * 0.12, size * 0.12)
