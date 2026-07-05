@@ -1,6 +1,7 @@
 """Project-to-curriculum transition overlay."""
 from __future__ import annotations
 
+from html import escape
 from pathlib import Path
 
 from PySide6.QtCore import QEasingCurve, Qt, QPropertyAnimation, QTimer
@@ -78,6 +79,17 @@ class ProjectTransitionOverlay(QWidget):
         )
         copy.addWidget(self._subtitle)
 
+        self._handoff = QLabel("")
+        self._handoff.setTextFormat(Qt.TextFormat.RichText)
+        self._handoff.setWordWrap(True)
+        self._handoff.setStyleSheet(
+            f"color: {theme.FG_DIM}; font-size: 11px; "
+            f"background: {theme.BG_ELEVATED}; "
+            f"border: 1px solid {theme.BORDER_SOFT}; "
+            f"border-radius: {theme.RADIUS_LG}px; padding: 7px 10px;"
+        )
+        copy.addWidget(self._handoff)
+
         self._step = QLabel("")
         self._step.setStyleSheet(
             f"color: {theme.FG}; font-size: 12px; font-weight: 650; "
@@ -106,14 +118,32 @@ class ProjectTransitionOverlay(QWidget):
         root.addStretch(1)
         self.hide()
 
-    def begin(self, path: Path | str) -> None:
+    def begin(self, path: Path | str, previous_path: Path | str | None = None) -> None:
         project_path = Path(path)
+        previous = Path(previous_path) if previous_path else None
         self.setGeometry(self.parentWidget().rect())
         self._step_index = 0
         self._title.setText(project_path.name or "当前项目")
-        self._subtitle.setText(
-            "debrief 正在把 agent 记忆、代码入口和概念依赖接到同一条学习路径。"
-        )
+        if previous and previous != project_path:
+            self.setAccessibleName("项目切换复盘转场")
+            self._subtitle.setText(
+                "debrief 正在收束上一条修复路径, 并把新项目接到课程 cockpit。"
+            )
+            prev_name = escape(str(previous.name or previous))
+            current_name = escape(str(project_path.name or project_path))
+            self._handoff.setText(
+                f"<span style='color:{theme.FG_FAINT}'>上一项目</span> "
+                f"<b>{prev_name}</b>"
+                f"<span style='color:{theme.FG_FAINT}'> &nbsp;→&nbsp; 新修复路径 </span>"
+                f"<b>{current_name}</b>"
+            )
+            self._handoff.show()
+        else:
+            self.setAccessibleName("项目复盘转场")
+            self._subtitle.setText(
+                "debrief 正在把 agent 记忆、代码入口和概念依赖接到同一条学习路径。"
+            )
+            self._handoff.hide()
         self._apply_step()
         self.show()
         self.raise_()

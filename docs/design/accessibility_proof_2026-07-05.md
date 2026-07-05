@@ -1,0 +1,44 @@
+# debrief Accessibility Proof
+
+Date: 2026-07-05
+
+Scope: Mac desktop UI, dark appearance, zero-base AI developer learning flow.
+
+## Evidence Summary
+
+Contrast:
+
+- Automated test: `tests/test_theme_accessibility.py`
+- Verified foreground contrast tokens: `FG`, `FG_DIM`, `ACCENT`, and primary action color.
+- Palette guard: support and debt-map colors stay muted for long-session dark UI comfort.
+
+Reduced Motion:
+
+- Automated test: `tests/test_theme_accessibility.py`
+- Runtime flags: `DEBRIEF_REDUCE_MOTION` and `QT_ACCESSIBILITY_REDUCE_MOTION`.
+- Components respecting reduced motion: `DebtMapWidget` spatial repair pulses, lesson feedback animation, app-shell page fade, onboarding tooltip fade, and project transition overlay.
+
+Keyboard and Focus:
+
+- Agent cards, project cards, diagnosis panel, code reference bars, and lesson controls expose keyboard activation or standard button behavior.
+- Focus states use `FOCUS_RING` / `BORDER_HOT` instead of color-only hover.
+
+Screen Reader Labels:
+
+- Added accessible names for project diagnosis, debt maps, loading/transition states, settings controls, onboarding actions, curriculum progress, curriculum sidebar, and regeneration.
+
+Visual Evidence:
+
+- Compact viewport: `tools/test_reports/ui_audit/24_agent_discovery_1024_accessibility.png`
+- Compact curriculum: `tools/test_reports/ui_audit/25_curriculum_1024_accessibility.png`
+- Reduced motion debt map: `tools/test_reports/ui_audit/23_debt_map_reduce_motion.png`
+- Depth motion debt map: `tools/test_reports/ui_audit/54_debt_map_depth_motion_strip.png`
+- Onboarding focus layer: `tools/test_reports/ui_audit/43_onboarding_muted_focus_tooltip.png`
+- Project transition motion: `tools/test_reports/ui_audit/52_project_to_cockpit_motion.gif`
+- Project transition depth state: `tools/test_reports/ui_audit/55_project_transition_depth_overlay.png`
+
+## Remaining Manual Checks
+
+- VoiceOver walkthrough on a packaged Mac build.
+- Full keyboard-only traversal across calendar dialogs and daily summary generation.
+- Color/contrast verification on an actual P3 Mac display in both bright and low-light rooms.

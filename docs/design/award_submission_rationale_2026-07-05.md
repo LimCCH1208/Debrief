@@ -10,7 +10,7 @@ AI-assisted beginners ship code faster than they can understand it. debrief trea
 
 ## Design Thesis
 
-The interface uses a quiet dark material system because the user is already cognitively loaded. The signature DNA repair star gives the product one repeatable visual grammar: concepts are not random tasks, they are dependencies being repaired into a learnable sequence.
+The interface uses a quiet dark material system because the user is already cognitively loaded. The signature DNA repair star gives the product one repeatable visual grammar: concepts are not random tasks, they are dependencies being repaired into a learnable sequence. The latest spatial-motion pass gives that grammar depth: perspective rings, material nodes, and repair pulses communicate the path without resorting to neon or rainbow decoration.
 
 That grammar now appears across:
 
@@ -24,7 +24,7 @@ That grammar now appears across:
 
 Idea: The product reframes AI coding education around knowledge debt, a real pain created by modern coding agents.
 
-Form: The UI avoids generic neon IDE styling. It uses restrained cool materials, soft borders, low-saturation focus, and one recognizable repair-star motif.
+Form: The UI avoids generic neon IDE styling. It uses restrained cool materials, soft borders, low-saturation focus, and one recognizable spatial repair-star motif.
 
 Function: The main flow is legible for zero-base users: find a project, see the debt, enter a lesson cockpit, jump to code evidence, ask questions, practice, and archive progress.
 
@@ -38,10 +38,11 @@ Sustainability: The design reduces cognitive load, respects reduced-motion prefe
 - Loading DNA UI: `tools/test_reports/ui_audit/39_thinking_indicator_tonal_dna_no_clip.png`
 - Secondary surfaces: `tools/test_reports/ui_audit/46_settings_material_chinese_labels.png`
 - Onboarding focus: `tools/test_reports/ui_audit/43_onboarding_muted_focus_tooltip.png`
-- Project transition still: `tools/test_reports/ui_audit/47_project_transition_overlay.png`
+- Depth motion strip: `tools/test_reports/ui_audit/54_debt_map_depth_motion_strip.png`
+- Project transition depth: `tools/test_reports/ui_audit/55_project_transition_depth_overlay.png`
 - Project-to-cockpit motion: `tools/test_reports/ui_audit/52_project_to_cockpit_motion.gif`
-- Empty repair state: `tools/test_reports/ui_audit/50_lesson_empty_repair_state.png`
+- Empty repair state: `tools/test_reports/ui_audit/56_lesson_empty_depth_state.png`
 
 ## Remaining Submission Risk
 
-The product is ready for an internal Gold-readiness score, but an actual award submission should still include a polished narrated video, production Mac build footage, and a short accessibility proof sheet.
+The product is ready for an internal Gold-readiness score, but an actual award submission should still include a polished narrated video of the spatial repair motion, production Mac build footage, and a VoiceOver walkthrough on a packaged build.

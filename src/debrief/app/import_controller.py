@@ -75,8 +75,9 @@ class ImportController:
         except project_scanner.InvalidProject as e:
             QMessageBox.warning(mw, "无法导入", str(e))
             return
+        previous_root = mw._project_root if mw._project_root and mw._project_root != root else None
         if hasattr(mw, "_project_transition"):
-            mw._project_transition.begin(root)
+            mw._project_transition.begin(root, previous_path=previous_root)
         mw._status_label.setText(f"导入中: {root}")
         from .workers import ImportWorker
         mw._import_worker = ImportWorker(root, mw._db)

@@ -9,7 +9,7 @@ from __future__ import annotations
 import math
 
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer
-from PySide6.QtGui import QColor, QFont, QPainter, QPainterPath, QPen
+from PySide6.QtGui import QBrush, QColor, QFont, QLinearGradient, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import QFrame
 
 from . import theme
@@ -38,6 +38,12 @@ def _clamp_score(value: int | float | None) -> int:
     except (TypeError, ValueError):
         n = 0
     return max(0, min(5, n))
+
+
+def _with_alpha(color: str | QColor, alpha: int) -> QColor:
+    qcolor = QColor(color)
+    qcolor.setAlpha(max(0, min(255, alpha)))
+    return qcolor
 
 
 def score_from_project_index(index: dict) -> dict[str, int]:
@@ -213,8 +219,8 @@ class DebtMapWidget(QFrame):
             painter.drawText(QRectF(node_x - max_w / 2, node_y + 10, max_w, 12), Qt.AlignmentFlag.AlignCenter, label)
 
     def _paint_full_graph(self, painter: QPainter, w: int, h: int) -> None:
-        center = QPointF(w * (0.37 if self._hero else 0.34), h * (0.52 if self._hero else 0.48))
-        outer_r = min(h * (0.43 if self._hero else 0.31), w * (0.24 if self._hero else 0.16))
+        center = QPointF(w * (0.37 if self._hero else 0.34), h * (0.54 if self._hero else 0.48))
+        outer_r = min(h * (0.38 if self._hero else 0.31), w * (0.24 if self._hero else 0.16))
         center_r = 34 if self._hero else 24
 
         node_points: list[tuple[str, str, QColor, QPointF, int]] = []
@@ -225,8 +231,10 @@ class DebtMapWidget(QFrame):
             p = QPointF(center.x() + math.cos(angle) * outer_r, center.y() + math.sin(angle) * outer_r)
             node_points.append((label, key, qcolor, p, score))
 
+        self._paint_depth_field(painter, center, outer_r, w, h)
         self._paint_star_lattice(painter, center, node_points)
         self._paint_dna_helix(painter, center, outer_r)
+        self._paint_repair_pulses(painter, center, outer_r)
 
         for idx in range(len(node_points)):
             p1 = node_points[idx][3]
@@ -234,24 +242,35 @@ class DebtMapWidget(QFrame):
             painter.setPen(QPen(QColor(255, 255, 255, 22), 1))
             painter.drawLine(p1, p2)
 
-        for label, key, _qcolor, point, score in node_points:
+        for idx, (label, key, _qcolor, point, score) in enumerate(node_points):
             pulse = (1 + math.sin(self._phase + score * 0.45)) / 2
+            depth = (1 + math.sin(self._phase * 0.62 + idx * 1.27)) / 2
             painter.setPen(QPen(QColor(255, 255, 255, 20), 1))
             painter.drawLine(center, point)
             radius = (12 if self._hero else 10) + score * (1.2 if self._hero else 0.95)
             painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(255, 255, 255, 14 + int(pulse * 8)))
+            painter.setBrush(QColor(0, 0, 0, 34 + int(depth * 20)))
+            painter.drawEllipse(QPointF(point.x() + 1.2 + depth * 1.4, point.y() + 2.2), radius + 3.6, radius + 3.6)
+            node_tone = _tone_for_key(key, score)
+            node_tone.setAlpha(46 + score * 11 + int(depth * 18))
+            painter.setBrush(self._material_brush(point, radius, node_tone, depth))
             painter.drawEllipse(point, radius, radius)
-            qcolor = _tone_for_key(key, score)
-            qcolor.setAlpha(76 + score * 14)
+            qcolor = QColor(node_tone)
+            qcolor.setAlpha(86 + score * 15)
             painter.setBrush(Qt.BrushStyle.NoBrush)
-            painter.setPen(QPen(qcolor, 1.4 + pulse * 0.6))
+            painter.setPen(QPen(qcolor, 1.35 + pulse * 0.55 + depth * 0.25))
             painter.drawEllipse(point, radius, radius)
             painter.setPen(Qt.PenStyle.NoPen)
             qcolor = _tone_for_key(key, score)
             qcolor.setAlpha(96 + score * 10)
             painter.setBrush(qcolor)
             painter.drawEllipse(point, 2.2 + score * 0.35, 2.2 + score * 0.35)
+            painter.setBrush(QColor(255, 255, 255, 38 + int(depth * 24)))
+            painter.drawEllipse(
+                QPointF(point.x() - radius * 0.28, point.y() - radius * 0.34),
+                1.3 if self._hero else 1.05,
+                1.3 if self._hero else 1.05,
+            )
             label_y = point.y() + radius + 5
             if point.y() < center.y() - outer_r * 0.24:
                 label_y = point.y() - radius - 19
@@ -268,9 +287,11 @@ class DebtMapWidget(QFrame):
             painter.drawText(QRectF(point.x() - 24, label_y + 13, 48, 12), Qt.AlignmentFlag.AlignCenter, f"{score}/5")
 
         painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(0, 0, 0, 42))
+        painter.drawEllipse(QPointF(center.x() + 2.4, center.y() + 3.2), center_r + 10, center_r + 10)
         painter.setBrush(QColor(255, 255, 255, 18))
         painter.drawEllipse(center, center_r + 8, center_r + 8)
-        painter.setBrush(QColor(theme.BG_ELEVATED))
+        painter.setBrush(self._material_brush(center, center_r, _with_alpha(theme.BG_ELEVATED, 240), 0.65))
         painter.drawEllipse(center, center_r, center_r)
         painter.setPen(QPen(QColor(255, 255, 255, 42), 1))
         painter.setBrush(Qt.BrushStyle.NoBrush)
@@ -313,6 +334,59 @@ class DebtMapWidget(QFrame):
                 label,
             )
 
+    def _paint_depth_field(self, painter: QPainter, center: QPointF, outer_r: float, w: int, h: int) -> None:
+        painter.save()
+        plane = QRectF(
+            max(6, center.x() - outer_r * 1.34),
+            max(8, center.y() - outer_r * 0.98),
+            min(w - 12, outer_r * 2.68),
+            min(h - 16, outer_r * 1.96),
+        )
+        material = QLinearGradient(plane.topLeft(), plane.bottomRight())
+        material.setColorAt(0.0, QColor(255, 255, 255, 8))
+        material.setColorAt(0.42, _with_alpha(theme.DEBT_PRIMARY, 22 if self._hero else 15))
+        material.setColorAt(1.0, QColor(0, 0, 0, 0))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QBrush(material))
+        painter.drawRoundedRect(plane, 8, 8)
+
+        for layer in range(3):
+            stretch = 0.47 + layer * 0.22
+            lift = -outer_r * (0.11 - layer * 0.035)
+            alpha = 46 - layer * 10
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.setPen(QPen(QColor(255, 255, 255, alpha), 0.75))
+            painter.drawEllipse(
+                QPointF(center.x(), center.y() + lift),
+                outer_r * (0.72 + layer * 0.18),
+                outer_r * stretch,
+            )
+
+        scan = QPainterPath()
+        scan.moveTo(center.x() - outer_r * 0.86, center.y() + outer_r * 0.38)
+        scan.cubicTo(
+            center.x() - outer_r * 0.30,
+            center.y() + outer_r * 0.52,
+            center.x() + outer_r * 0.34,
+            center.y() + outer_r * 0.22,
+            center.x() + outer_r * 0.92,
+            center.y() + outer_r * 0.36,
+        )
+        shimmer = (1 + math.sin(self._phase * 0.84)) / 2
+        painter.setPen(QPen(_with_alpha(theme.DEBT_RISK, 18 + int(shimmer * 20)), 1.1))
+        painter.drawPath(scan)
+        painter.restore()
+
+    def _material_brush(self, point: QPointF, radius: float, base: QColor, depth: float) -> QBrush:
+        material = QLinearGradient(
+            QPointF(point.x() - radius, point.y() - radius),
+            QPointF(point.x() + radius, point.y() + radius),
+        )
+        material.setColorAt(0.0, QColor(255, 255, 255, 26 + int(depth * 18)))
+        material.setColorAt(0.46, base)
+        material.setColorAt(1.0, QColor(0, 0, 0, 42 + int(depth * 16)))
+        return QBrush(material)
+
     def _paint_star_lattice(
         self,
         painter: QPainter,
@@ -322,16 +396,20 @@ class DebtMapWidget(QFrame):
         painter.setBrush(Qt.BrushStyle.NoBrush)
         for idx, (_label, _key, qcolor, point, score) in enumerate(node_points):
             qcolor = _tone_for_key(_key, score)
-            qcolor.setAlpha(12 + score * 5)
+            qcolor.setAlpha(18 + score * 6)
+            painter.setPen(QPen(QColor(0, 0, 0, 38), 2.1))
+            painter.drawLine(QPointF(center.x() + 1.4, center.y() + 1.8), QPointF(point.x() + 1.4, point.y() + 1.8))
             painter.setPen(QPen(qcolor, 1))
             painter.drawLine(center, point)
 
             star_target = node_points[(idx + 2) % len(node_points)][3]
             phase = (1 + math.sin(self._phase + idx * 0.72)) / 2
-            painter.setPen(QPen(QColor(255, 255, 255, 14 + int(phase * 14)), 1))
+            painter.setPen(QPen(QColor(0, 0, 0, 32), 1.8))
+            painter.drawLine(QPointF(point.x() + 1.2, point.y() + 1.6), QPointF(star_target.x() + 1.2, star_target.y() + 1.6))
+            painter.setPen(QPen(QColor(255, 255, 255, 18 + int(phase * 16)), 1))
             painter.drawLine(point, star_target)
 
-        painter.setPen(QPen(QColor(255, 255, 255, 18), 1))
+        painter.setPen(QPen(QColor(255, 255, 255, 26), 1))
         painter.drawEllipse(center, abs(node_points[0][3].y() - center.y()), abs(node_points[0][3].y() - center.y()))
 
     def _paint_dna_helix(self, painter: QPainter, center: QPointF, outer_r: float) -> None:
@@ -362,6 +440,11 @@ class DebtMapWidget(QFrame):
                 left_path.lineTo(left)
                 right_path.lineTo(right)
 
+        shadow = QColor(0, 0, 0, 42)
+        painter.setPen(QPen(shadow, 3.0 if self._hero else 2.4))
+        painter.drawPath(left_path)
+        painter.drawPath(right_path)
+
         primary = QColor(theme.DEBT_PRIMARY)
         primary.setAlpha(78)
         secondary = QColor(theme.DEBT_SECONDARY)
@@ -383,3 +466,33 @@ class DebtMapWidget(QFrame):
             painter.setBrush(rung)
             painter.drawEllipse(point_a, 1.8, 1.8)
             painter.drawEllipse(point_b, 1.8, 1.8)
+
+    def _paint_repair_pulses(self, painter: QPainter, center: QPointF, outer_r: float) -> None:
+        painter.save()
+        painter.setPen(Qt.PenStyle.NoPen)
+        count = 9 if self._hero else 7
+        for i in range(count):
+            angle = self._phase * (0.62 + i * 0.015) + i * (math.pi * 2 / count)
+            depth = (1 + math.sin(angle + math.pi / 3)) / 2
+            radius_x = outer_r * (0.82 + 0.04 * math.sin(i))
+            radius_y = outer_r * (0.43 if self._hero else 0.38)
+            point = QPointF(
+                center.x() + math.cos(angle) * radius_x,
+                center.y() + math.sin(angle) * radius_y + math.sin(angle * 2.0) * outer_r * 0.035,
+            )
+            size = (1.5 if self._hero else 1.2) + depth * (2.2 if self._hero else 1.7)
+            tail = QPointF(
+                point.x() - math.sin(angle) * size * 2.9,
+                point.y() + math.cos(angle) * size * 2.9,
+            )
+            glow = _with_alpha(theme.DEBT_PRIMARY if i % 3 else theme.DEBT_RISK, 24 + int(depth * 42))
+            core = _with_alpha(theme.FG, 36 + int(depth * 54))
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.setPen(QPen(glow, 0.9 + depth * 1.0))
+            painter.drawLine(tail, point)
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(glow)
+            painter.drawEllipse(point, size * 1.45, size * 1.45)
+            painter.setBrush(core)
+            painter.drawEllipse(point, size, size)
+        painter.restore()
