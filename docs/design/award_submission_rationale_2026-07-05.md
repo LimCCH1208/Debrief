@@ -64,7 +64,7 @@ Curriculum navigation governance: the lesson sidebar now behaves like a repair-p
 
 Curriculum state governance: the curriculum sidebar no longer falls back to raw placeholder strings when there is no project, when AI is generating, or when course generation fails. These states now use compact signal cards with status text, short recovery guidance, a subdued data-rail, and restrained tone colors that match the right-side repair state.
 
-Lesson rhythm governance: the in-lesson stepper is now a static checkpoint rail instead of a row of generic pills and arrows. It exposes the current learning phase as text and uses restrained node/connector states to show understand, validate, and archive without adding motion to the reading surface.
+Lesson rhythm governance: the in-lesson stepper is now a static checkpoint rail instead of a row of generic pills and arrows. It exposes the current learning phase as text and uses restrained node/connector states to show understand, validate, and archive without adding motion to the reading surface; the final lesson actions now sit in a closure dock with a static evidence -> validation -> archive signal instead of generic next/chat buttons.
 
 Onboarding governance: the first curriculum guide now behaves like a path-orientation layer instead of a long tutorial tooltip. It uses short task-focused copy, a three-step progress rail, explicit skip/continue actions, and a restrained focus cutout so users can understand the learning surface without leaving the product context.
 
@@ -177,6 +177,8 @@ Chat governance: the AI panel now behaves like a code-bound replay composer inst
 - Lesson checkpoint rail understanding: `tools/test_reports/ui_audit/113_lesson_checkpoint_rail_understanding.png`
 - Lesson checkpoint rail archived: `tools/test_reports/ui_audit/114_lesson_checkpoint_rail_archived.png`
 - Compact lesson checkpoint rail: `tools/test_reports/ui_audit/115_lesson_checkpoint_rail_compact.png`
+- Lesson action dock: `tools/test_reports/ui_audit/155_lesson_action_dock.png`
+- Compact lesson action dock: `tools/test_reports/ui_audit/156_lesson_action_dock_compact.png`
 - Onboarding path guide sidebar focus: `tools/test_reports/ui_audit/116_onboarding_path_guide_sidebar.png`
 - Onboarding path guide regenerate focus: `tools/test_reports/ui_audit/117_onboarding_path_guide_regenerate.png`
 - Compact onboarding path guide: `tools/test_reports/ui_audit/118_onboarding_path_guide_compact.png`

@@ -915,6 +915,147 @@ class _ArchiveBanner(QFrame):
         row.addWidget(next_step)
 
 
+class _LessonArchivePath(QWidget):
+    """Static lesson closure path for the bottom action dock."""
+
+    _NODES = ("证据", "验证", "归档")
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setMinimumSize(184, 54)
+        self.setMaximumHeight(58)
+        self.setAccessibleName("课程归档路径信号")
+        self.setStyleSheet("background: transparent;")
+
+    def sizeHint(self) -> QSize:
+        return QSize(196, 56)
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(4, 6, -4, -6)
+        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
+        material.setColorAt(0.0, QColor(255, 255, 255, 9))
+        material.setColorAt(0.45, _tone(theme.DEBT_PRIMARY, 20))
+        material.setColorAt(1.0, QColor(0, 0, 0, 22))
+        painter.setPen(QPen(QColor(255, 255, 255, 15), 0.8))
+        painter.setBrush(QBrush(material))
+        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+
+        left = rect.left() + 16
+        right = rect.right() - 16
+        y = rect.center().y() - 2
+        width = max(1.0, right - left)
+        points = [QPointF(left + width * i / 2, y) for i in range(3)]
+
+        for row in range(3):
+            t = (row + 1) / 4
+            grid_y = rect.top() + rect.height() * t
+            inset = 9 * (1 - t)
+            painter.setPen(QPen(QColor(255, 255, 255, 8 + row * 2), 0.7))
+            painter.drawLine(QPointF(rect.left() + inset, grid_y), QPointF(rect.right() - inset, grid_y))
+
+        painter.setPen(QPen(QColor(0, 0, 0, 48), 3.0))
+        painter.drawLine(QPointF(left, y + 1.8), QPointF(right, y + 1.8))
+        painter.setPen(QPen(_tone(theme.DEBT_PRIMARY, 72), 1.5))
+        painter.drawLine(QPointF(left, y), QPointF(right, y))
+
+        for index, (label, point) in enumerate(zip(self._NODES, points)):
+            active = index == len(self._NODES) - 1
+            tone = theme.DEBT_RISK if active else (theme.ACCENT if index == 1 else theme.DEBT_SECONDARY)
+            radius = 6.4 if active else 5.1
+            node = QLinearGradient(
+                QPointF(point.x() - radius, point.y() - radius),
+                QPointF(point.x() + radius, point.y() + radius),
+            )
+            node.setColorAt(0.0, QColor(255, 255, 255, 52 if active else 30))
+            node.setColorAt(0.48, _tone(tone, 122 if active else 78))
+            node.setColorAt(1.0, QColor(0, 0, 0, 58))
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(0, 0, 0, 48))
+            painter.drawEllipse(QPointF(point.x() + 1.1, point.y() + 1.9), radius + 2.4, radius + 2.4)
+            painter.setPen(QPen(_tone(tone, 126), 1))
+            painter.setBrush(QBrush(node))
+            painter.drawEllipse(point, radius, radius)
+
+            font = QFont()
+            font.setPointSize(7)
+            font.setBold(active)
+            painter.setFont(font)
+            painter.setPen(QColor(theme.FG if active else theme.FG_DIM))
+            painter.drawText(QRectF(point.x() - 24, rect.bottom() - 11, 48, 12), Qt.AlignmentFlag.AlignCenter, label)
+        painter.end()
+
+
+class _LessonActionDock(QFrame):
+    """Bottom lesson actions with a quiet closure signal."""
+
+    ask_requested = Signal()
+    complete_requested = Signal()
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setObjectName("LessonActionDock")
+        self.setAccessibleName("课程收束动作栏")
+        self.setStyleSheet(
+            f"QFrame#LessonActionDock {{ background: {theme.BG_SURFACE}; "
+            f"border: 1px solid {theme.BORDER_SOFT}; border-radius: {theme.RADIUS_LG}px; }}"
+            "QLabel { background: transparent; }"
+        )
+        root = QVBoxLayout(self)
+        root.setContentsMargins(16, 12, 16, 12)
+        root.setSpacing(10)
+
+        top = QHBoxLayout()
+        top.setContentsMargins(0, 0, 0, 0)
+        top.setSpacing(14)
+
+        copy = QVBoxLayout()
+        copy.setContentsMargins(0, 0, 0, 0)
+        copy.setSpacing(3)
+        title = QLabel("本课收束")
+        title.setStyleSheet(f"color: {theme.FG}; font-size: 13px; font-weight: 750;")
+        detail = QLabel("继续追问，或把这条知识路径写回项目记忆。")
+        detail.setWordWrap(True)
+        detail.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 11px;")
+        copy.addWidget(title)
+        copy.addWidget(detail)
+        top.addLayout(copy, 1)
+
+        self._path = _LessonArchivePath()
+        top.addWidget(self._path, 0, Qt.AlignmentFlag.AlignVCenter)
+        root.addLayout(top)
+
+        actions = QHBoxLayout()
+        actions.setContentsMargins(0, 0, 0, 0)
+        actions.setSpacing(10)
+        actions.addStretch(1)
+
+        self._ask_btn = QPushButton("问 AI")
+        self._ask_btn.setAccessibleName("继续向 AI 提问")
+        self._ask_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        try:
+            self._ask_btn.setIcon(load_icon("message-circle", 14, theme.FG))
+        except Exception:
+            pass
+        self._ask_btn.setStyleSheet(theme.SECONDARY_BTN_QSS)
+        self._ask_btn.clicked.connect(self.ask_requested.emit)
+        actions.addWidget(self._ask_btn)
+
+        self._next_btn = QPushButton("归档并继续")
+        self._next_btn.setAccessibleName("归档本课并继续下一课")
+        self._next_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        try:
+            self._next_btn.setIcon(load_icon("check-circle", 14, "white"))
+        except Exception:
+            pass
+        self._next_btn.setStyleSheet(theme.PRIMARY_BTN_QSS)
+        self._next_btn.clicked.connect(self.complete_requested.emit)
+        actions.addWidget(self._next_btn)
+        root.addLayout(actions)
+
+
 class LessonPage(QWidget):
     """显示一个 lesson 的完整内容. 详情没有的时候显示 loading."""
 
@@ -937,6 +1078,7 @@ class LessonPage(QWidget):
         self._shake_anims: list[QPropertyAnimation] = []  # 防 GC
         self._entry_anims: list[QPropertyAnimation] = []
         self._archive_banner: _ArchiveBanner | None = None
+        self._action_dock: _LessonActionDock | None = None
         self.setStyleSheet(f"background: {theme.BG};")
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
@@ -977,6 +1119,7 @@ class LessonPage(QWidget):
         self._stepper = None
         self._shake_anims = []
         self._archive_banner = None
+        self._action_dock = None
 
     def _dispose_layout_item(self, item) -> None:
         widget = item.widget()
@@ -1132,23 +1275,11 @@ class LessonPage(QWidget):
         if self._exercise_widgets:
             self._exercise_widget = self._exercise_widgets[0]
 
-        # 底部按钮行 — Workflow B+: ask = SECONDARY + chat icon, next = PRIMARY (主操作)
-        btn_row = QHBoxLayout()
-        ask_btn = QPushButton("还有问题? → 切到 chat 问")
-        try:
-            ask_btn.setIcon(load_icon("message-circle", 14, theme.FG))
-        except Exception:
-            pass
-        ask_btn.setStyleSheet(theme.SECONDARY_BTN_QSS)
-        ask_btn.clicked.connect(lambda: self.ask_chat.emit(spec.id))
-        btn_row.addWidget(ask_btn)
-        btn_row.addStretch(1)
-
-        next_btn = QPushButton("这一课我懂了, 下一课")
-        next_btn.setStyleSheet(theme.PRIMARY_BTN_QSS)
-        next_btn.clicked.connect(lambda: self.lesson_completed.emit(spec.id))
-        btn_row.addWidget(next_btn)
-        self._v.addLayout(btn_row)
+        action_dock = _LessonActionDock()
+        action_dock.ask_requested.connect(lambda: self.ask_chat.emit(spec.id))
+        action_dock.complete_requested.connect(lambda: self.lesson_completed.emit(spec.id))
+        self._action_dock = action_dock
+        self._v.addWidget(action_dock)
 
         self._v.addStretch(1)
         self._scroll.verticalScrollBar().setValue(0)

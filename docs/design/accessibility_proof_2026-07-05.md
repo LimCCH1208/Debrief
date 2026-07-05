@@ -27,7 +27,7 @@ Keyboard and Focus:
 - The knowledge tree uses a concept-repair signal strip with text-backed metrics, readable domain grouping, and a right-side text inspector rather than motion-dependent spatial navigation.
 - The curriculum sidebar exposes lesson sequence, status text, part, duration, concept count, and code-evidence count in each repair-path row instead of relying on color or icons alone.
 - Curriculum sidebar waiting, generating, and error states expose status text and short recovery guidance in addition to the subdued signal rail.
-- The lesson checkpoint rail exposes the active phase as text: understanding project evidence, validating with practice, and archiving into project memory.
+- The lesson checkpoint rail and final action dock expose the active phase and closure choices as text: understanding project evidence, validating with practice, asking AI, and archiving into project memory.
 - The onboarding path guide exposes current step count, title, short description, skip action, continue/start action, and focus cutout target without depending on motion.
 - Agent discovery has a designed empty memory state with text labels for source, index, review readiness, and the memory-intake trace, so users without discovered agent projects are not left with an empty interactive container.
 - Project intake exposes the drag target as text and as a reduced-motion-safe signal with local folder, index, and replay stages. Invalid folders and stale agent paths expose title, failed stage, path, reason, and recovery guidance in the project issue dialog; its spatial signal core is decorative support only and stops animation when reduced motion is enabled.
@@ -76,6 +76,8 @@ Visual Evidence:
 - Lesson checkpoint rail understanding: `tools/test_reports/ui_audit/113_lesson_checkpoint_rail_understanding.png`
 - Lesson checkpoint rail archived: `tools/test_reports/ui_audit/114_lesson_checkpoint_rail_archived.png`
 - Compact lesson checkpoint rail: `tools/test_reports/ui_audit/115_lesson_checkpoint_rail_compact.png`
+- Lesson action dock: `tools/test_reports/ui_audit/155_lesson_action_dock.png`
+- Compact lesson action dock: `tools/test_reports/ui_audit/156_lesson_action_dock_compact.png`
 - Onboarding path guide sidebar focus: `tools/test_reports/ui_audit/116_onboarding_path_guide_sidebar.png`
 - Onboarding path guide regenerate focus: `tools/test_reports/ui_audit/117_onboarding_path_guide_regenerate.png`
 - Compact onboarding path guide: `tools/test_reports/ui_audit/118_onboarding_path_guide_compact.png`

@@ -71,3 +71,44 @@ def test_lesson_page_stepper_advances_with_answer(monkeypatch) -> None:
         assert page._stepper._caption.text() == "当前检查点: 归档这一课的知识路径"
     finally:
         page.close()
+
+
+def test_lesson_page_action_dock_emits_lesson_actions(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.engine.curriculum_planner import LessonDetail, LessonSpec
+    from debrief.ui.lesson_page import LessonPage
+
+    app = QApplication.instance() or QApplication([])
+    page = LessonPage()
+    spec = LessonSpec(
+        id="lesson-2",
+        title="理解 await",
+        part=2,
+        concept_refs=["await"],
+        status="current",
+    )
+    detail = LessonDetail(content_md="## 看讲解\n\n把等待点和调用结果连起来。")
+    asked: list[str] = []
+    completed: list[str] = []
+    page.ask_chat.connect(asked.append)
+    page.lesson_completed.connect(completed.append)
+
+    page.show_lesson(spec, detail)
+    page.show()
+    app.processEvents()
+
+    try:
+        assert page._action_dock is not None
+        assert page._action_dock.accessibleName() == "课程收束动作栏"
+        assert page._action_dock._ask_btn.text() == "问 AI"
+        assert page._action_dock._next_btn.text() == "归档并继续"
+
+        page._action_dock._ask_btn.click()
+        page._action_dock._next_btn.click()
+
+        assert asked == ["lesson-2"]
+        assert completed == ["lesson-2"]
+    finally:
+        page.close()
