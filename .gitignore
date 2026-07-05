@@ -1,0 +1,41 @@
+# 真实凭证 — 永远不要提交
+config.json
+.env
+*.key
+secrets.json
+
+# 缓存 + 运行时产物
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# 构建产物
+build/
+dist/
+*.egg-info/
+*.spec.bak
+
+# 虚拟环境
+.venv/
+venv/
+
+# 测试产物
+tools/test_reports/
+temp/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+
+# OS
+.DS_Store
+Thumbs.db
+
+# 日志
+*.log
+crash.log

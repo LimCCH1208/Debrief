@@ -1,0 +1,340 @@
+"""代码阅读器：文件树 + Pygments 高亮的只读代码区。"""
+from __future__ import annotations
+
+from pathlib import Path
+
+from PySide6.QtCore import QModelIndex, QSortFilterProxyModel, Qt, Signal
+from PySide6.QtGui import (
+    QColor, QFont, QFontMetrics, QPainter, QSyntaxHighlighter, QTextBlockFormat,
+    QTextCharFormat, QTextCursor, QTextFormat,
+)
+from PySide6.QtWidgets import (
+    QFileSystemModel, QPlainTextEdit, QSplitter, QTreeView, QVBoxLayout, QWidget,
+)
+
+from pygments import lex
+from pygments.lexers import PythonLexer
+from pygments.token import Token
+
+from . import theme
+
+
+# ---------- Pygments-driven syntax highlighter ----------
+
+_TOKEN_COLORS: dict = {
+    Token.Keyword:                "#C586C0",  # 紫
+    Token.Keyword.Namespace:      "#C586C0",
+    Token.Keyword.Constant:       "#CE9178",  # 橙
+    Token.Name.Function:          "#DCDCAA",  # 米黄
+    Token.Name.Class:             "#4EC9B0",  # 青
+    Token.Name.Builtin:           "#DCDCAA",
+    Token.Name.Decorator:         "#4EC9B0",
+    Token.String:                 "#CE9178",  # 橙
+    Token.String.Doc:             "#6d6d6d",  # Cursor 灰
+    Token.Number:                 "#B5CEA8",  # 绿
+    Token.Comment:                "#6d6d6d",  # Cursor 灰
+    Token.Operator:               "#9CDCFE",  # 浅蓝
+    Token.Punctuation:            "#9CDCFE",  # 浅蓝
+}
+
+
+def _resolve_color(tok) -> str | None:
+    cur = tok
+    while cur is not None:
+        if cur in _TOKEN_COLORS:
+            return _TOKEN_COLORS[cur]
+        cur = cur.parent
+    return None
+
+
+class PythonHighlighter(QSyntaxHighlighter):
+    def __init__(self, doc):
+        super().__init__(doc)
+        self._lexer = PythonLexer(stripnl=False)
+
+    def highlightBlock(self, text: str) -> None:
+        if not text:
+            return
+        index = 0
+        for ttype, value in lex(text, self._lexer):
+            length = len(value)
+            color = _resolve_color(ttype)
+            if color:
+                fmt = QTextCharFormat()
+                fmt.setForeground(QColor(color))
+                self.setFormat(index, length, fmt)
+            index += length
+
+
+# ---------- 带行号的只读代码视图 ----------
+
+class _LineNumberArea(QWidget):
+    def __init__(self, editor: "CodeView"):
+        super().__init__(editor)
+        self._editor = editor
+
+    def sizeHint(self):
+        from PySide6.QtCore import QSize
+        return QSize(self._editor.line_number_area_width(), 0)
+
+    def paintEvent(self, event):
+        self._editor.line_number_area_paint_event(event)
+
+
+class CodeView(QPlainTextEdit):
+    line_clicked = Signal(int)
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setReadOnly(True)
+        self.setLineWrapMode(QPlainTextEdit.LineWrapMode.NoWrap)
+        f = QFont()
+        families = [name.strip().strip('"') for name in theme.FONT_MONO.split(",")]
+        f.setFamilies(families)
+        f.setStyleHint(QFont.StyleHint.Monospace)
+        f.setPointSize(10)
+        self.setFont(f)
+        self._line_number_area = _LineNumberArea(self)
+        self.blockCountChanged.connect(self._update_lna_width)
+        self.updateRequest.connect(self._update_lna)
+        self._update_lna_width(0)
+        self._highlighter: PythonHighlighter | None = None
+        self.cursorPositionChanged.connect(self._on_cursor_changed)
+        # Step 2e+: 当前行黄底高亮 — 选行的确认感
+        self.cursorPositionChanged.connect(self._highlight_current_line)
+        self._highlight_current_line()
+
+    def _on_cursor_changed(self):
+        cur = self.textCursor()
+        line = cur.blockNumber() + 1
+        self.line_clicked.emit(line)
+
+    def _highlight_current_line(self) -> None:
+        """选中行整行加半透明黄底 — 在 VSCode 暗底之上很显眼, 强化"点了哪行"."""
+        from PySide6.QtWidgets import QTextEdit
+        sel = QTextEdit.ExtraSelection()
+        sel.format.setBackground(QColor(255, 255, 255, 18))  # VSCode 风灰
+        sel.format.setProperty(QTextFormat.Property.FullWidthSelection, True)
+        sel.cursor = self.textCursor()
+        sel.cursor.clearSelection()
+        self.setExtraSelections([sel])
+        # 行号区一并刷新, 让数字底也变黄
+        self._line_number_area.update()
+
+    def set_source(self, text: str) -> None:
+        self.blockSignals(True)
+        self.setPlainText(text)
+        if self._highlighter is None:
+            self._highlighter = PythonHighlighter(self.document())
+        # Workflow F: 应用 line-height 1.5 (150% proportional) 给所有 block
+        cursor = self.textCursor()
+        cursor.select(QTextCursor.SelectionType.Document)
+        block_fmt = QTextBlockFormat()
+        # PySide6 要求 (height: float, heightType: int), enum.value 取 int
+        block_fmt.setLineHeight(150.0, QTextBlockFormat.LineHeightTypes.ProportionalHeight.value)
+        cursor.mergeBlockFormat(block_fmt)
+        self.blockSignals(False)
+
+    def line_number_area_width(self) -> int:
+        digits = max(3, len(str(max(1, self.blockCount()))))
+        return 12 + QFontMetrics(self.font()).horizontalAdvance("9") * digits
+
+    def _update_lna_width(self, _new_block_count: int) -> None:
+        self.setViewportMargins(self.line_number_area_width(), 0, 0, 0)
+
+    def _update_lna(self, rect, dy):
+        if dy:
+            self._line_number_area.scroll(0, dy)
+        else:
+            self._line_number_area.update(0, rect.y(), self._line_number_area.width(), rect.height())
+        if rect.contains(self.viewport().rect()):
+            self._update_lna_width(0)
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        cr = self.contentsRect()
+        self._line_number_area.setGeometry(cr.left(), cr.top(), self.line_number_area_width(), cr.height())
+
+    def line_number_area_paint_event(self, event):
+        painter = QPainter(self._line_number_area)
+        # 行号区底色 — VSCode editorGutter.background 暗一点
+        painter.fillRect(event.rect(), QColor(37, 37, 38))
+        block = self.firstVisibleBlock()
+        block_number = block.blockNumber()
+        offset_y = self.contentOffset().y()
+        top = int(self.blockBoundingGeometry(block).translated(0, offset_y).top())
+        bottom = top + int(self.blockBoundingRect(block).height())
+        fm = QFontMetrics(self.font())
+        cur_line = self.textCursor().blockNumber()
+        lna_w = self._line_number_area.width()
+        while block.isValid() and top <= event.rect().bottom():
+            if block.isVisible() and bottom >= event.rect().top():
+                # Step 2e+: 选中行的行号区底色也变黄, 与代码区高亮连成一片
+                if block_number == cur_line:
+                    painter.fillRect(0, top, lna_w, fm.height(), QColor(255, 255, 255, 18))
+                number = str(block_number + 1)
+                if block_number == cur_line:
+                    painter.setPen(QColor(214, 214, 221, 255))  # FG #d6d6dd
+                else:
+                    painter.setPen(QColor(109, 109, 109, 200))  # FG_DIM #6d6d6d
+                painter.drawText(
+                    0, top, lna_w - 6, fm.height(),
+                    Qt.AlignmentFlag.AlignRight, number,
+                )
+            block = block.next()
+            top = bottom
+            bottom = top + int(self.blockBoundingRect(block).height())
+            block_number += 1
+
+    def current_line_number(self) -> int:
+        return self.textCursor().blockNumber() + 1
+
+    def get_line_text(self, line_1based: int) -> str:
+        block = self.document().findBlockByNumber(max(0, line_1based - 1))
+        return block.text() if block.isValid() else ""
+
+    def get_all_lines(self) -> list[str]:
+        return self.toPlainText().splitlines()
+
+    def select_line(self, line_1based: int) -> None:
+        block = self.document().findBlockByNumber(max(0, line_1based - 1))
+        if not block.isValid():
+            return
+        cur = QTextCursor(block)
+        self.setTextCursor(cur)
+
+
+# ---------- 文件树 + 代码区 复合组件 ----------
+
+_SKIP_TREE_DIRS = {
+    ".venv", "venv", ".git", "__pycache__", "node_modules", ".idea", ".vscode", ".vs",
+    "build", "dist", ".mypy_cache", ".pytest_cache", ".ruff_cache",
+    "site-packages", ".tox", ".eggs", "egg-info",
+}
+
+
+class _PyOnlyProxy(QSortFilterProxyModel):
+    """只显示 .py 文件 + 含 .py 的子目录, 排除常见噪音目录。"""
+    def __init__(self, fs_model: QFileSystemModel, root: Path):
+        super().__init__()
+        self.setSourceModel(fs_model)
+        self._fs = fs_model
+        self._root = root
+
+    def filterAcceptsRow(self, source_row: int, source_parent: QModelIndex) -> bool:
+        src_index = self._fs.index(source_row, 0, source_parent)
+        name = self._fs.fileName(src_index)
+        if self._fs.isDir(src_index):
+            if name in _SKIP_TREE_DIRS:
+                return False
+            if name.endswith(".egg-info"):
+                return False
+            return True
+        return name.endswith(".py")
+
+
+class CodePanel(QWidget):
+    file_opened = Signal(str, int)         # (file_path, line=1)
+    line_focused = Signal(str, int, str)   # (file_path, line, line_text)
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setStyleSheet(f"background: {theme.BG_PANEL};")
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
+
+        self._splitter = QSplitter(Qt.Orientation.Horizontal, self)
+        self._tree = QTreeView()
+        self._tree.setHeaderHidden(True)
+        self._tree.setMinimumWidth(180)
+        self._tree.setMaximumWidth(360)
+
+        self._code = CodeView()
+        self._code.line_clicked.connect(self._on_line_clicked)
+
+        self._splitter.addWidget(self._tree)
+        self._splitter.addWidget(self._code)
+        self._splitter.setStretchFactor(0, 0)
+        self._splitter.setStretchFactor(1, 1)
+        self._splitter.setSizes([220, 600])
+
+        layout.addWidget(self._splitter)
+
+        self._project_root: Path | None = None
+        self._current_file: Path | None = None
+        self._fs_model: QFileSystemModel | None = None
+        self._proxy: _PyOnlyProxy | None = None
+
+    def set_project(self, root: Path) -> None:
+        self._project_root = root
+        self._fs_model = QFileSystemModel(self)
+        self._fs_model.setRootPath(str(root))
+        self._fs_model.setNameFilters(["*.py"])
+        self._fs_model.setNameFilterDisables(False)
+        # 让文件夹排在文件前面
+        from PySide6.QtCore import QDir
+        self._fs_model.setFilter(
+            QDir.Filter.AllDirs | QDir.Filter.Files | QDir.Filter.NoDotAndDotDot
+        )
+        self._proxy = _PyOnlyProxy(self._fs_model, root)
+        # SortFilterProxy 默认按文字字典序; QFileSystemModel 还有自己的 DirsFirst
+        self._proxy.setDynamicSortFilter(True)
+        self._tree.setModel(self._proxy)
+        self._tree.setSortingEnabled(False)
+        src_root_idx = self._fs_model.index(str(root))
+        proxy_root_idx = self._proxy.mapFromSource(src_root_idx)
+        self._tree.setRootIndex(proxy_root_idx)
+        # 只显示第一列
+        for col in range(1, self._fs_model.columnCount()):
+            self._tree.setColumnHidden(col, True)
+        self._tree.clicked.connect(self._on_tree_clicked)
+        # 自动打开第一个 .py
+        first = self._find_first_py(root)
+        if first:
+            self.open_file(first)
+
+    def _find_first_py(self, root: Path) -> Path | None:
+        from ..engine.project_scanner import list_python_files
+        files = list_python_files(root)
+        return files[0] if files else None
+
+    def _on_tree_clicked(self, proxy_idx: QModelIndex):
+        if not self._proxy or not self._fs_model:
+            return
+        src_idx = self._proxy.mapToSource(proxy_idx)
+        path = Path(self._fs_model.filePath(src_idx))
+        if path.is_file() and path.suffix == ".py":
+            self.open_file(path)
+
+    def open_file(self, path: Path) -> None:
+        try:
+            text = path.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            return
+        self._current_file = path
+        self._code.set_source(text)
+        self._code.select_line(1)
+        rel = self._rel(path)
+        self.file_opened.emit(rel, 1)
+        self.line_focused.emit(rel, 1, self._code.get_line_text(1))
+
+    def _on_line_clicked(self, line: int):
+        if not self._current_file:
+            return
+        rel = self._rel(self._current_file)
+        self.line_focused.emit(rel, line, self._code.get_line_text(line))
+
+    def _rel(self, path: Path) -> str:
+        if not self._project_root:
+            return str(path)
+        try:
+            return str(path.relative_to(self._project_root)).replace("\\", "/")
+        except ValueError:
+            return str(path)
+
+    def current_file_lines(self) -> list[str]:
+        return self._code.get_all_lines()
+
+    def current_file_rel(self) -> str | None:
+        return self._rel(self._current_file) if self._current_file else None

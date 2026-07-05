@@ -1,0 +1,451 @@
+"""Step 2f: 课程大纲 view — 左 sidebar (lesson list) + 主区 (LessonPage)."""
+from __future__ import annotations
+
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtWidgets import (
+    QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QProgressBar,
+    QPushButton, QSplitter, QVBoxLayout, QWidget,
+)
+
+from ..engine.curriculum_planner import Curriculum, LessonSpec
+from . import theme
+from .icon_loader import load_icon
+from .lesson_page import LessonPage
+
+
+# Workflow B+: 状态 → SVG 图标 + 颜色 (替代纯文字 prefix)
+_STATUS_ICON_SPEC = {
+    "completed": ("check-circle", theme.STATUS_MASTERED),  # 绿 ✓
+    "current":   ("play-circle", theme.ACCENT),            # 蓝 ▶
+    "pending":   ("square", theme.FG_DIM),                 # 灰 □
+}
+
+
+class _LessonListItem(QListWidgetItem):
+    def __init__(self, spec: LessonSpec, index: int):
+        super().__init__()
+        self.spec = spec
+        # 标题去掉 ASCII prefix, 改为 setIcon() 挂 SVG; QListWidget 会自动在 text 前画 icon
+        self.setText(f"{index + 1}. {spec.title}")
+        icon_name, color = _STATUS_ICON_SPEC.get(spec.status, _STATUS_ICON_SPEC["pending"])
+        try:
+            self.setIcon(load_icon(icon_name, 16, color))
+        except Exception:
+            # SVG 加载失败时退回老 prefix, 保证不丢状态信息
+            prefix = {"completed": "[done]", "current": ">", "pending": "  "}.get(spec.status, "  ")
+            self.setText(f"{prefix}  {index + 1}. {spec.title}")
+
+
+class CurriculumView(QWidget):
+    """Stack 第 3 页. 没课表显示生成中, 有课表显示 sidebar + lesson page."""
+
+    code_ref_clicked = Signal(str, int)
+    exercise_submitted = Signal(str, str)  # lesson_id, answer
+    lesson_completed = Signal(str)
+    ask_chat = Signal(str)
+    regenerate_requested = Signal()
+    # Step 2m: 段落 inline review — 传 (lesson_title, lesson_content_md, paragraph_text, question, widget)
+    inline_review_submitted = Signal(str, str, str, str, object)
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._curriculum: Curriculum | None = None
+        self.setStyleSheet(f"background: {theme.BG};")
+        self._build()
+
+    def _build(self) -> None:
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+
+        # 顶部条: 项目名 + 进度 + 重新生成
+        topbar = QHBoxLayout()
+        topbar.setContentsMargins(16, 10, 16, 8)
+        self._title_label = QLabel("课程大纲")
+        self._title_label.setStyleSheet(f"color: {theme.FG}; font-size: 15px; font-weight: 600;")
+        topbar.addWidget(self._title_label)
+
+        topbar.addSpacing(20)
+        self._progress = QProgressBar()
+        self._progress.setMaximum(100)
+        self._progress.setValue(0)
+        self._progress.setFormat("0/0")
+        self._progress.setMaximumWidth(200)
+        self._progress.setStyleSheet(
+            f"QProgressBar {{ background: {theme.BG_PANEL}; border: 1px solid {theme.BORDER}; "
+            f"border-radius: 4px; text-align: center; color: {theme.FG_DIM}; height: 16px; }}"
+            f"QProgressBar::chunk {{ background: {theme.ACCENT}; border-radius: 3px; }}"
+        )
+        topbar.addWidget(self._progress)
+        topbar.addStretch(1)
+
+        self._regen_btn = QPushButton("重新生成课程")
+        # Workflow B+: 重生成 = secondary, 用 refresh-cw SVG 加视觉锚点
+        try:
+            self._regen_btn.setIcon(load_icon("refresh-cw", 14, theme.FG_DIM))
+        except Exception:
+            pass
+        self._regen_btn.setStyleSheet(
+            f"QPushButton {{ background: transparent; color: {theme.FG_DIM}; "
+            f"border: 1px solid {theme.BORDER}; border-radius: 4px; padding: 4px 12px; font-size: 11px; }}"
+            f"QPushButton:hover {{ color: {theme.ACCENT}; border-color: {theme.BORDER_HOT}; }}"
+        )
+        self._regen_btn.clicked.connect(self.regenerate_requested)
+        self._regen_btn.setEnabled(False)
+        topbar.addWidget(self._regen_btn)
+
+        outer.addLayout(topbar)
+
+        # 主体: 左 sidebar + 右 lesson page
+        self._splitter = QSplitter(Qt.Orientation.Horizontal)
+
+        self._sidebar = QListWidget()
+        self._sidebar.setStyleSheet(
+            f"QListWidget {{ background: {theme.BG_PANEL}; border: none; "
+            f"border-right: 1px solid {theme.BORDER}; outline: 0; }}"
+            f"QListWidget::item {{ padding: 10px 14px; border-bottom: 1px solid {theme.BORDER}; }}"
+            f"QListWidget::item:hover {{ background: rgba(255,255,255,12); }}"
+            f"QListWidget::item:selected {{ background: rgba(0,122,204,40); color: {theme.FG}; "
+            f"border-left: 3px solid {theme.ACCENT}; padding-left: 11px; }}"
+        )
+        self._sidebar.setMinimumWidth(0)
+        self._sidebar.itemClicked.connect(self._on_sidebar_clicked)
+        self._splitter.addWidget(self._sidebar)
+
+        self._lesson_page = LessonPage()
+        self._lesson_page.code_ref_clicked.connect(self.code_ref_clicked)
+        self._lesson_page.exercise_submitted.connect(self.exercise_submitted)
+        self._lesson_page.lesson_completed.connect(self._on_lesson_completed)
+        self._lesson_page.ask_chat.connect(self.ask_chat)
+        self._lesson_page.inline_review_submitted.connect(self.inline_review_submitted)
+        self._splitter.addWidget(self._lesson_page)
+
+        self._splitter.setStretchFactor(0, 1)
+        self._splitter.setStretchFactor(1, 3)
+        self._splitter.setSizes([300, 900])
+        self._splitter.setChildrenCollapsible(False)
+        outer.addWidget(self._splitter, 1)
+
+        # 默认空状态
+        self._lesson_page.show_loading("还没生成课程, 切到这个视图时 AI 会自动开始备课…")
+
+    # ---------- 状态管理 ----------
+
+    def show_generating(self, msg: str | None = None) -> None:
+        self._sidebar.clear()
+        self._sidebar.addItem(msg or "AI 正在备课, 看右边进度...")
+        # 用动画 indicator (skeleton preset, 显示分钟级耗时 + 阶段性提示)
+        # 若已经有 skeleton worker 在跑 (用户切走又切回), 拿它的 start_ts 显示真实 elapsed
+        start_ts = self._skeleton_worker_start_ts()
+        self._lesson_page.show_loading(text=None, preset="skeleton", start_ts=start_ts)
+        self._regen_btn.setEnabled(False)
+
+    def show_lesson_loading(self, lesson_id: str) -> None:
+        spec = self._find_spec(lesson_id)
+        if spec:
+            # 若已有 lesson worker 在跑 (prefetch 提前起的, 或用户切回), 拿它的 start_ts
+            start_ts = self._lesson_worker_start_ts(lesson_id)
+            self._lesson_page.show_loading(
+                text=None, preset="lesson_detail", start_ts=start_ts,
+            )
+
+    def _skeleton_worker_start_ts(self) -> float | None:
+        """拿当前 skeleton worker 的 start_ts; 没在跑就 None (从 0 起)."""
+        mw = getattr(self, "_mw", None) or self.parent()
+        # CurriculumView 没存 mw 引用 — 沿 parent 链找 main_window 上的 _curriculum_worker
+        w = self._find_attr_on_mw("_curriculum_worker")
+        if w is None:
+            return None
+        try:
+            if w.isRunning():
+                return getattr(w, "start_ts", None)
+        except RuntimeError:
+            # 底层 QThread 已删
+            return None
+        return None
+
+    def _lesson_worker_start_ts(self, lesson_id: str) -> float | None:
+        """拿 lesson_id 对应 worker 的 start_ts; 没在跑就 None."""
+        workers = self._find_attr_on_mw("_lesson_workers")
+        if not workers:
+            return None
+        w = workers.get(lesson_id)
+        if w is None:
+            return None
+        try:
+            if w.isRunning():
+                return getattr(w, "start_ts", None)
+        except RuntimeError:
+            return None
+        return None
+
+    def _find_attr_on_mw(self, attr: str):
+        """沿 parent 链向上找 MainWindow 上的属性 (CurriculumView 没存 mw 引用)."""
+        node = self.parent()
+        while node is not None:
+            if hasattr(node, attr):
+                return getattr(node, attr)
+            node = node.parent() if hasattr(node, "parent") else None
+        return None
+
+    def show_no_project(self) -> None:
+        self._sidebar.clear()
+        self._sidebar.addItem("(请先导入项目)")
+        self._lesson_page.show_loading("先从「视图 → 我的 agent」选个项目, 再回来上课")
+        self._regen_btn.setEnabled(False)
+
+    def show_error(self, msg: str) -> None:
+        """整体出错 (例如骨架都生不出来) — 才动 sidebar."""
+        self._sidebar.clear()
+        self._sidebar.addItem("(出错了, 看右边)")
+        self._lesson_page.show_error(msg)
+        self._regen_btn.setEnabled(True)
+
+    def show_lesson_error(self, lesson_id: str, msg: str) -> None:
+        """单 lesson 失败 — 保留 sidebar, 只在主区显示错误 + 重试按钮."""
+        from PySide6.QtWidgets import QPushButton, QLabel, QVBoxLayout, QWidget
+        self._lesson_page._clear()
+        v = self._lesson_page._v
+        spec = self._find_spec(lesson_id)
+        label = QLabel(
+            f"<b>这一课生成挂了</b><br><br>"
+            f"<span style='color:#c98c4a'>原因: {msg}</span><br><br>"
+            f"<span style='color: #8c8c8c; font-size: 12px;'>"
+            f"可能是 DeepSeek 偶尔不按格式回, 或 prompt 太大. 点下面重试.</span>"
+        )
+        label.setTextFormat(Qt.TextFormat.RichText)
+        label.setStyleSheet("color: #f48771; font-size: 13px; padding: 20px;")
+        label.setWordWrap(True)
+        v.addWidget(label)
+        retry = QPushButton("再生成一次这一课")
+        # Workflow B+: 主操作 — refresh-cw icon + PRIMARY 样式
+        try:
+            retry.setIcon(load_icon("refresh-cw", 14, "white"))
+        except Exception:
+            pass
+        retry.setStyleSheet(theme.PRIMARY_BTN_QSS)
+        retry.clicked.connect(lambda: self.lesson_open_requested.emit(lesson_id))
+        v.addWidget(retry, 0, Qt.AlignmentFlag.AlignLeft)
+        v.addStretch(1)
+
+    def set_curriculum(self, curr: Curriculum) -> None:
+        self._curriculum = curr
+        self._refresh_sidebar()
+        # 默认打开第一个未完成的 lesson
+        first_unfinished = next((s for s in curr.skeleton if s.status != "completed"), curr.skeleton[0] if curr.skeleton else None)
+        if first_unfinished:
+            self._open_lesson(first_unfinished.id)
+        self._regen_btn.setEnabled(True)
+        # Step 2h.A: 首次进课程页弹引导蒙层
+        self._maybe_show_onboarding()
+
+    def _maybe_show_onboarding(self) -> None:
+        from .onboarding_overlay import has_seen, OnboardingOverlay
+        if has_seen():
+            return
+        if not self._curriculum or not self._curriculum.skeleton:
+            return
+        overlay = OnboardingOverlay(self)
+        overlay.set_steps([
+            {
+                "title": "左侧是你的课程大纲",
+                "desc": (
+                    "AI 老师按你项目设计了一套教科书, 分 4 个 Part 由浅入深:\n"
+                    "Part 1 是 Python 入门, 从「变量是啥」开始;\n"
+                    "Part 2 是你项目里的代码逐行讲;\n"
+                    "Part 3 是进阶概念;\n"
+                    "Part 4 是综合复盘.\n\n"
+                    "节数按你项目实际用到的概念定 — 每一步够细, 不凑数也不省事.\n"
+                    "点任意一节开始 — 没基础就从第 1 课开始."
+                ),
+                "target_fn": lambda: self._sidebar,
+            },
+            {
+                "title": "右边是这一课的完整内容",
+                "desc": (
+                    "每一课包含 6 段: 接上一课 / 你将学会 / 类比 / 用法逐步拆 / "
+                    "项目里在哪用了 / 关键点总结.\n\n"
+                    "看完往下滚, 会有 2-10 道例题 (按概念复杂度自适应). 答对了就能进下一课."
+                ),
+                "target_fn": lambda: self._lesson_page,
+            },
+            {
+                "title": "想换个课表 → 右上角重生成",
+                "desc": (
+                    "如果觉得课表不顺手, 或者改了项目, 点「重新生成课程」会让 AI "
+                    "按新规则重排课程.\n\n"
+                    "当你在读第 1 课时, AI 已经在后台默默生成第 2、3 课的详情, "
+                    "你切过去秒进, 不等.\n\n"
+                    "「还有问题?」按钮在每节末尾, 不懂的随时切回 chat 问."
+                ),
+                "target_fn": lambda: self._regen_btn,
+            },
+        ])
+        overlay.show()
+        overlay.raise_()
+
+    def _refresh_sidebar(self) -> None:
+        self._sidebar.clear()
+        if not self._curriculum:
+            return
+        total = len(self._curriculum.skeleton)
+        done = sum(1 for s in self._curriculum.skeleton if s.status == "completed")
+        self._progress.setMaximum(max(total, 1))
+        self._progress.setValue(done)
+        self._progress.setFormat(f"{done}/{total} 已读")
+        # Step 2g: 按 Part 分组, 每 Part 前面插一行不可选 header
+        part_titles = {
+            1: "Part 1 · Python 入门",
+            2: "Part 2 · 你项目里的 Python",
+            3: "Part 3 · 进阶概念",
+            4: "Part 4 · 综合复盘",
+        }
+        prev_part = None
+        for i, spec in enumerate(self._curriculum.skeleton):
+            if spec.part != prev_part:
+                # Workflow B+: Part 标题前置 "▎" Unicode 竖线 (U+258E) 模拟左 accent 竖线,
+                # 配合 Medium 500 (QListWidgetItem 框架不支持 border-left, 用字符模拟最稳)
+                title_text = part_titles.get(spec.part, f"Part {spec.part}")
+                header = QListWidgetItem(f"▎ {title_text}")
+                header.setFlags(Qt.ItemFlag.NoItemFlags)  # 不可选
+                # 字体加粗 + 颜色突出 (用 theme.ACCENT, 与 SVG icon 颜色统一)
+                from PySide6.QtGui import QFont, QBrush, QColor
+                f = header.font()
+                f.setBold(True)
+                f.setPointSize(10)
+                f.setWeight(QFont.Weight.Medium)
+                header.setFont(f)
+                header.setForeground(QBrush(QColor(theme.ACCENT)))
+                self._sidebar.addItem(header)
+                prev_part = spec.part
+            self._sidebar.addItem(_LessonListItem(spec, i))
+
+    def show_lesson(self, lesson_id: str) -> None:
+        """详情已 ready, 真显示."""
+        if not self._curriculum:
+            return
+        spec = self._find_spec(lesson_id)
+        detail = self._curriculum.details.get(lesson_id)
+        if not spec or not detail:
+            return
+        # 把当前 lesson 在 sidebar 上选中
+        for i in range(self._sidebar.count()):
+            item = self._sidebar.item(i)
+            if isinstance(item, _LessonListItem) and item.spec.id == lesson_id:
+                self._sidebar.setCurrentItem(item)
+                break
+        self._lesson_page.show_lesson(spec, detail)
+
+    def refresh_lesson(self, lesson_id: str) -> None:
+        """Task C: 答错重出新题后, 刷新当前 lesson 页 (重建 widget 列表, 把新题渲染出来).
+
+        只在用户还在该 lesson 页时调; 否则静默返回 (用户下次切回会自然从 detail.exercises 重建).
+        """
+        if not self._curriculum:
+            return
+        # 当前不在该 lesson 就不刷 (LessonPage 自己用 _lesson_id 记着当前显示哪节)
+        cur_id = getattr(self._lesson_page, "_lesson_id", "")
+        if cur_id and cur_id != lesson_id:
+            return
+        spec = self._find_spec(lesson_id)
+        detail = self._curriculum.details.get(lesson_id)
+        if not spec or not detail:
+            return
+        # Risk mitigation: 保存滚动位置, 重建完恢复 (避免用户视觉跳)
+        sb = self._lesson_page._scroll.verticalScrollBar()
+        saved_scroll = sb.value()
+        self._lesson_page.show_lesson(spec, detail)
+        # show_lesson 末尾会 setValue(0), 这里恢复
+        sb.setValue(saved_scroll)
+
+    def show_retry_capped(self, lesson_id: str, message: str) -> None:
+        """Task C: 重试达到上限 (或 LLM 出新题挂了) 时, 在 lesson 页底部插一行提示."""
+        if not self._curriculum:
+            return
+        # 用户已经切走就别加了
+        cur_id = getattr(self._lesson_page, "_lesson_id", "")
+        if cur_id and cur_id != lesson_id:
+            return
+        try:
+            self._lesson_page.show_retry_capped(message)
+        except AttributeError:
+            # 老版本 LessonPage 没这方法 — 不影响主流程
+            pass
+
+    def apply_grade(self, lesson_key: str, grade: str, feedback: str) -> None:
+        """lesson_key 是 lesson_id 或 'lesson_id#idx' (Step 2g 多题)."""
+        if not self._curriculum:
+            return
+        # 解析 key
+        if "#" in lesson_key:
+            lid, idx_str = lesson_key.split("#", 1)
+            try:
+                idx = int(idx_str)
+            except ValueError:
+                idx = 0
+        else:
+            lid, idx = lesson_key, 0
+        detail = self._curriculum.details.get(lid)
+        if not detail:
+            return
+        # 拿到对应 Exercise (优先 exercises 数组, 否则单条 exercise)
+        ex_list = detail.exercises or ([detail.exercise] if detail.exercise else [])
+        if idx >= len(ex_list):
+            return
+        ex = ex_list[idx]
+        ex.grade = grade
+        ex.feedback = feedback
+        # 通知 LessonPage 显示在哪个 widget
+        self._lesson_page.apply_grade_indexed(
+            idx, grade, feedback, ex.expected_output, ex.explanation,
+        )
+
+    def mark_completed(self, lesson_id: str) -> None:
+        if not self._curriculum:
+            return
+        spec = self._find_spec(lesson_id)
+        if spec:
+            spec.status = "completed"
+        self._refresh_sidebar()
+
+    def _open_lesson(self, lesson_id: str) -> None:
+        """sidebar 点击或外部调用 — 触发外层 listener 决定加载详情."""
+        spec = self._find_spec(lesson_id)
+        if not spec or not self._curriculum:
+            return
+        # 如果详情已缓存, 直接显示; 否则触发外层去生成
+        if lesson_id in self._curriculum.details:
+            self.show_lesson(lesson_id)
+        else:
+            self.show_lesson_loading(lesson_id)
+            self.lesson_open_requested.emit(lesson_id)
+
+    def _on_sidebar_clicked(self, item: QListWidgetItem) -> None:
+        if not isinstance(item, _LessonListItem):
+            return
+        self._open_lesson(item.spec.id)
+
+    def _on_lesson_completed(self, lesson_id: str) -> None:
+        """用户点了"下一课" — emit 给 main_window 决定下一步."""
+        self.mark_completed(lesson_id)
+        self.lesson_completed.emit(lesson_id)
+        # 自动跳下一课 (如果有)
+        next_spec = self._find_next_lesson(lesson_id)
+        if next_spec:
+            self._open_lesson(next_spec.id)
+
+    def _find_spec(self, lesson_id: str) -> LessonSpec | None:
+        if not self._curriculum:
+            return None
+        return next((s for s in self._curriculum.skeleton if s.id == lesson_id), None)
+
+    def _find_next_lesson(self, current_id: str) -> LessonSpec | None:
+        if not self._curriculum:
+            return None
+        skel = self._curriculum.skeleton
+        for i, s in enumerate(skel):
+            if s.id == current_id and i + 1 < len(skel):
+                return skel[i + 1]
+        return None
+
+    # 外部触发"打开 lesson"用 — 主窗口需要异步生成详情
+    lesson_open_requested = Signal(str)

@@ -1,0 +1,524 @@
+"""CurriculumController — 课程骨架生成 / lesson 详情懒加载+预生成 / 例题判分.
+
+从 MainWindow 抽出来的最大业务模块. 三大功能:
+- 课表骨架: 项目导入后异步出全部 lesson 标题 (节数由项目内容自然决定, 不预设)
+- lesson 详情: 用户点开才生成, 同时后台预生成 N+1/N+2
+- 例题判分: predict_output / cloze / MCQ 三种 grading
+"""
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+from loguru import logger
+
+if TYPE_CHECKING:
+    from ..ui.main_window import MainWindow
+
+
+class CurriculumController:
+    """处理: 课表骨架 / lesson 详情 / 后台预生成 / 例题判分 / 跳代码 / 切 chat."""
+
+    _MAX_CONCURRENT_PREFETCH = 5  # DeepSeek 并发上限, 实测安全 (>5 偶发 429)
+    _MAX_RETRY_PER_LESSON = 5     # Task C: 答错重出同型题, 每节课最多 5 次
+
+    def __init__(self, mw: "MainWindow"):
+        self._mw = mw
+        # Task C: lesson_id -> 已经重出过几道题 (per lesson, 非 per exercise)
+        self._retry_count: dict[str, int] = {}
+        # Task C: lesson_key -> ExerciseRetryWorker, 防 GC + dedup
+        self._retry_workers: dict[str, object] = {}
+
+    # ===================== 入口: 展示课程页 =====================
+
+    def show_curriculum(self) -> None:
+        mw = self._mw
+        logger.info(
+            "show_curriculum 触发: project_id={}, project_root={}",
+            mw._project_id, mw._project_root,
+        )
+        try:
+            if mw._project_id is None or mw._project_root is None:
+                mw._curriculum_view.show_no_project()
+                mw._stack.setCurrentWidget(mw._curriculum_view)
+                return
+            mw._stack.setCurrentWidget(mw._curriculum_view)
+            from ..engine import curriculum_planner
+            if mw._curriculum is None:
+                mw._curriculum = curriculum_planner.load_curriculum(mw._project_id)
+            if mw._curriculum is not None and mw._curriculum.skeleton:
+                mw._curriculum_view.set_curriculum(mw._curriculum)
+                return
+            self.kick_off_skeleton_worker()
+        except Exception as e:
+            # Hotfix 2: 防御性处理 — 异常不冒泡, 让用户停在 curriculum_view 看到错误
+            # 否则 on_import_done 的 except 会强制切到 split_view, 用户彻底看不到课程页
+            logger.exception("show_curriculum 失败")
+            try:
+                mw._curriculum_view.show_error(
+                    f"课程页加载失败: {type(e).__name__}: {str(e)[:200]}"
+                )
+                mw._stack.setCurrentWidget(mw._curriculum_view)
+            except Exception:
+                logger.exception("show_curriculum fallback 也失败")
+
+    # ===================== 骨架生成 =====================
+
+    def kick_off_skeleton_worker(self) -> None:
+        mw = self._mw
+        if mw._curriculum_worker and mw._curriculum_worker.isRunning():
+            return
+        if not mw._chat_ctrl.ensure_api_key():
+            mw._curriculum_view.show_error("先配置 API key 才能让 AI 备课")
+            return
+        mw._curriculum_view.show_generating()
+        profile = mw._chat_ctrl.build_user_profile()
+        # 跨项目知识 — 看用户在其它项目里已掌握/在学的概念
+        cross_mastered: list[str] = []
+        cross_learning: list[str] = []
+        if mw._db is not None:
+            try:
+                cross_mastered = mw._db.list_user_mastered_concepts()
+                cross_learning = mw._db.list_user_learning_concepts()
+            except Exception:
+                logger.exception("拉跨项目知识库失败, 用空列表")
+        from .workers import CurriculumSkeletonWorker
+        mw._curriculum_worker = CurriculumSkeletonWorker(
+            mw._router, mw._project_id, str(mw._project_root),
+            mw._concepts or [], profile,
+            cross_mastered=cross_mastered, cross_learning=cross_learning,
+        )
+        mw._curriculum_worker.finished_ok.connect(self.on_skeleton_ok)
+        mw._curriculum_worker.finished_err.connect(self.on_skeleton_err)
+        mw._curriculum_worker.start()
+
+    def on_skeleton_ok(self, curr) -> None:
+        mw = self._mw
+        mw._curriculum = curr
+        mw._curriculum_view.set_curriculum(curr)
+        logger.info("课程骨架生成: {} 个 lesson", len(curr.skeleton))
+
+    def on_skeleton_err(self, err: str) -> None:
+        self._mw._curriculum_view.show_error(f"课程生成失败: {err}")
+
+    def regenerate_curriculum(self) -> None:
+        mw = self._mw
+        if mw._project_id is None:
+            return
+        from ..engine import curriculum_planner
+        p = curriculum_planner.cache_path(mw._project_id)
+        try:
+            if p.exists():
+                p.unlink()
+        except OSError:
+            pass
+        mw._curriculum = None
+        self.kick_off_skeleton_worker()
+
+    # ===================== Lesson 详情 (懒加载 + 预生成) =====================
+
+    def on_lesson_open_requested(self, lesson_id: str) -> None:
+        """用户在 sidebar 点 lesson — 主动看, 没缓存就生成 (UI loading)."""
+        self._mw._current_lesson_id = lesson_id  # Task A: 记录当前选中, 后台 worker 完成时判断别抢焦点
+        # Task C: 切 lesson 重置重试计数 (per lesson session)
+        self._retry_count[lesson_id] = 0
+        self.kick_lesson_detail(lesson_id, prefetch=False)
+        self.prefetch_ahead(lesson_id, count=5)
+
+    def kick_lesson_detail(self, lesson_id: str, *, prefetch: bool) -> None:
+        """统一 lesson 详情调度. prefetch=True 时静默生成不刷 UI."""
+        mw = self._mw
+        if not mw._curriculum:
+            return
+        if lesson_id in mw._curriculum.details:
+            if not prefetch:
+                mw._curriculum_view.show_lesson(lesson_id)
+            return
+        existing = mw._lesson_workers.get(lesson_id)
+        if existing is not None and existing.isRunning():
+            # prefetch 中转 user-facing: 加 marker, finished_ok 时判断
+            if not prefetch:
+                setattr(existing, "_user_facing", True)
+            return
+        profile = mw._chat_ctrl.build_user_profile()
+        from .workers import LessonDetailWorker
+        w = LessonDetailWorker(mw._router, mw._curriculum, lesson_id, profile)
+        setattr(w, "_user_facing", not prefetch)
+        w.finished_ok.connect(self.on_lesson_detail_ok)
+        w.finished_err.connect(self.on_lesson_detail_err)
+        mw._lesson_workers[lesson_id] = w
+        w.start()
+        if prefetch:
+            logger.info("prefetch: 后台开始生成 {}", lesson_id)
+
+    def prefetch_ahead(self, current_id: str, count: int = 2) -> None:
+        """从 current_id 往后找 count 个未缓存的, 后台预生成."""
+        mw = self._mw
+        if not mw._curriculum:
+            return
+        skel = mw._curriculum.skeleton
+        idx = next((i for i, s in enumerate(skel) if s.id == current_id), -1)
+        if idx < 0:
+            return
+        in_flight = sum(1 for w in mw._lesson_workers.values() if w.isRunning())
+        room = self._MAX_CONCURRENT_PREFETCH - in_flight
+        if room <= 0:
+            return
+        queued = 0
+        for spec in skel[idx + 1:]:
+            if queued >= room:
+                break
+            if spec.id in mw._curriculum.details:
+                continue
+            existing = mw._lesson_workers.get(spec.id)
+            if existing is not None and existing.isRunning():
+                continue
+            self.kick_lesson_detail(spec.id, prefetch=True)
+            queued += 1
+
+    def on_lesson_detail_ok(self, lesson_id: str, detail) -> None:
+        mw = self._mw
+        w = mw._lesson_workers.get(lesson_id)
+        user_facing = bool(getattr(w, "_user_facing", True)) if w else True
+        if not user_facing:
+            logger.info(
+                "prefetch 完成: {}, content_len={}",
+                lesson_id, len(detail.content_md or ""),
+            )
+            self.prefetch_ahead(lesson_id, count=2)
+            return
+        # Task A: 用户主动点了这个 lesson, 但可能已经切走 — 完成时再判断一次
+        if lesson_id == mw._current_lesson_id:
+            mw._curriculum_view.show_lesson(lesson_id)
+        else:
+            logger.info(
+                "lesson {} 生成完成但用户已切到 {}, 静默缓存",
+                lesson_id, mw._current_lesson_id,
+            )
+        self.prefetch_ahead(lesson_id, count=5)
+
+    def on_lesson_detail_err(self, lesson_id: str, err: str) -> None:
+        mw = self._mw
+        w = mw._lesson_workers.get(lesson_id)
+        user_facing = bool(getattr(w, "_user_facing", True)) if w else True
+        if not user_facing:
+            logger.warning("prefetch {} 失败, 静默忽略: {}", lesson_id, err)
+            return
+        # Task A: 用户已切到别的 lesson, 不打断当前体验
+        if lesson_id != mw._current_lesson_id:
+            logger.warning(
+                "lesson {} 失败但用户已切到 {}, 静默忽略: {}",
+                lesson_id, mw._current_lesson_id, err,
+            )
+            return
+        mw._curriculum_view.show_lesson_error(lesson_id, err)
+
+    # ===================== 例题判分 =====================
+
+    def on_exercise_submitted(self, lesson_key: str, user_answer: str) -> None:
+        """lesson_key 形如 'lesson_05#0' (lesson_id#exercise_index)."""
+        mw = self._mw
+        if not mw._curriculum:
+            return
+        if "#" in lesson_key:
+            lid, idx_str = lesson_key.split("#", 1)
+            try:
+                idx = int(idx_str)
+            except ValueError:
+                idx = 0
+        else:
+            lid, idx = lesson_key, 0
+        detail = mw._curriculum.details.get(lid)
+        if not detail:
+            return
+        ex_list = detail.exercises or ([detail.exercise] if detail.exercise else [])
+        if idx >= len(ex_list):
+            return
+        exercise = ex_list[idx]
+        # Task C: 记下用户答案, 后续 retry prompt 需要它
+        try:
+            exercise.user_answer = user_answer
+        except AttributeError:
+            pass
+        worker_key = lesson_key
+        if worker_key in mw._grade_workers and mw._grade_workers[worker_key].isRunning():
+            return
+        from .workers import GradeWorker
+        w = GradeWorker(mw._router, worker_key, exercise, user_answer)
+        w.finished_ok.connect(self.on_grade_ok)
+        w.finished_err.connect(self.on_grade_err)
+        mw._grade_workers[worker_key] = w
+        w.start()
+
+    def on_grade_ok(self, lesson_id: str, grade: str, feedback: str) -> None:
+        mw = self._mw
+        mw._curriculum_view.apply_grade(lesson_id, grade, feedback)
+        from ..engine import curriculum_planner
+        if mw._curriculum:
+            curriculum_planner.save_curriculum(mw._curriculum)
+        # 判分 correct 时, 把本题所属 lesson 的 concept_refs 升级 mastered (跨项目知识库)
+        # Task B: 这是原有 mastery upsert, 保留 — 只在 correct 时升 mastered
+        if mw._db is not None and grade == "correct":
+            try:
+                lesson_id_only = lesson_id.split("#")[0]
+                spec = None
+                if mw._curriculum:
+                    spec = next(
+                        (s for s in mw._curriculum.skeleton if s.id == lesson_id_only),
+                        None,
+                    )
+                if spec and spec.concept_refs:
+                    mw._db.bulk_upsert_user_concepts(
+                        list(spec.concept_refs), "mastered", mw._project_id,
+                    )
+            except Exception:
+                logger.exception("bulk_upsert_user_concepts 失败 (grade correct)")
+
+        # v3 mastery_ladder 链路: 按 grade 升降 mastery_level (failsafe try/except)
+        if mw._db is not None and mw._curriculum:
+            try:
+                from ..engine import mastery_ladder
+                lesson_id_only = lesson_id.split("#")[0]
+                spec = next(
+                    (s for s in mw._curriculum.skeleton if s.id == lesson_id_only), None,
+                )
+                refs = list(spec.concept_refs) if (spec and spec.concept_refs) else []
+                for c in refs:
+                    if hasattr(mw._db, "get_mastery_level"):
+                        current = mw._db.get_mastery_level(c)
+                    else:
+                        current = 0
+                    # wrong 不带累计计数 — 单 lesson 内单次错不降级, 保守
+                    new_level = mastery_ladder.apply_grade(current, grade)
+                    if new_level != current and hasattr(mw._db, "update_mastery_level"):
+                        mw._db.update_mastery_level(c, new_level)
+            except Exception:
+                logger.exception("mastery_ladder v3 升级失败 (grade, 静默)")
+
+        # Workflow E: XP 累计 + variable reward (MVP, 失败静默)
+        try:
+            from ..engine import variable_reward, xp_calculator
+            xp_gained = xp_calculator.xp_for_grade(grade)
+            if grade == "correct":
+                reward = variable_reward.roll()
+                if reward:
+                    logger.info("variable reward triggered: {}", reward)
+                    # MVP: 仅 log, 不弹窗 (后续接 home_widget.show_reward)
+            if hasattr(mw, "_total_xp"):
+                mw._total_xp = (mw._total_xp or 0) + xp_gained
+                if hasattr(mw, "_home_widget") and mw._home_widget is not None:
+                    mw._home_widget.update_state(mw._total_xp, 0, 0, 0)
+        except Exception:
+            logger.exception("XP/reward 计算挂了, 忽略")
+
+        # Task C: 答错 + 部分对 都触发重出同型不同考点的新题 (上限 5 题/lesson).
+        # 用户原话: "做错了就一直出同类型的题目, 一直到做对为止". partial 视为没真正掌握, 也要重出.
+        if grade in ("wrong", "partial"):
+            self._maybe_kick_retry(lesson_id)
+
+    def _maybe_kick_retry(self, lesson_key: str) -> None:
+        """Task C: 答错后判断是否要 kick ExerciseRetryWorker 出新题."""
+        mw = self._mw
+        if not mw._curriculum:
+            return
+        lesson_id = lesson_key.split("#")[0]
+        idx_str = lesson_key.split("#", 1)[1] if "#" in lesson_key else "0"
+        try:
+            idx = int(idx_str)
+        except ValueError:
+            idx = 0
+        # 拿到错的那道题
+        detail = mw._curriculum.details.get(lesson_id)
+        if not detail:
+            return
+        ex_list = detail.exercises or ([detail.exercise] if detail.exercise else [])
+        if idx >= len(ex_list):
+            return
+        old_exercise = ex_list[idx]
+
+        # 重试上限检查 (per lesson, 不 per exercise)
+        used = self._retry_count.get(lesson_id, 0)
+        if used >= self._MAX_RETRY_PER_LESSON:
+            logger.info("lesson {} 重试已达上限 {}, 显示找老师提示",
+                        lesson_id, self._MAX_RETRY_PER_LESSON)
+            mw._curriculum_view.show_retry_capped(
+                lesson_id,
+                f"这块卡了 {self._MAX_RETRY_PER_LESSON} 道题了, "
+                "点下面的 [🤔 还有问题?] 让 AI 老师给你讲讲思路吧",
+            )
+            return
+
+        # Dedup: 同一 lesson_key 已经在跑 retry, 不重复 kick
+        existing = self._retry_workers.get(lesson_key)
+        if existing is not None and hasattr(existing, "isRunning") and existing.isRunning():
+            logger.info("lesson_key {} 已有 retry worker 在跑, 跳过", lesson_key)
+            return
+
+        feedback_text = old_exercise.feedback or ""
+        user_answer = old_exercise.user_answer or ""
+
+        self._retry_count[lesson_id] = used + 1
+        from .workers import ExerciseRetryWorker
+        w = ExerciseRetryWorker(
+            mw._router, lesson_key, mw._curriculum, lesson_id,
+            old_exercise, user_answer, feedback_text,
+        )
+        w.finished_ok.connect(self.on_retry_ok)
+        w.finished_err.connect(self.on_retry_err)
+        self._retry_workers[lesson_key] = w
+        w.start()
+        logger.info("kick ExerciseRetryWorker for {} (第 {} 次重试)",
+                    lesson_key, self._retry_count[lesson_id])
+
+    def on_retry_ok(self, lesson_key: str, new_exercise) -> None:
+        """Task C: 新题出好了, 追加到 detail.exercises 并刷新 lesson 页."""
+        mw = self._mw
+        lesson_id = lesson_key.split("#")[0]
+        if not mw._curriculum:
+            return
+        detail = mw._curriculum.details.get(lesson_id)
+        if detail is None:
+            logger.warning("on_retry_ok: lesson {} 没有 detail, 丢弃 new_exercise", lesson_id)
+            return
+        # append 到 exercises 列表
+        try:
+            detail.exercises.append(new_exercise)
+        except AttributeError:
+            # 老缓存可能 exercises 是 None, 兜一下
+            detail.exercises = [new_exercise]
+        # 持久化
+        from ..engine import curriculum_planner
+        curriculum_planner.save_curriculum(mw._curriculum)
+        logger.info("retry exercise 追加到 {} (现在 {} 道题)",
+                    lesson_id, len(detail.exercises))
+        # 用户还在该 lesson 才刷新 UI; 否则只缓存
+        if lesson_id == mw._current_lesson_id:
+            try:
+                mw._curriculum_view.refresh_lesson(lesson_id)
+            except Exception:
+                logger.exception("refresh_lesson 失败 (静默)")
+
+    def on_retry_err(self, lesson_key: str, err: str) -> None:
+        """Task C: LLM 出新题挂了, 不打断用户, 提示去找老师."""
+        mw = self._mw
+        lesson_id = lesson_key.split("#")[0]
+        logger.warning("retry exercise 生成失败 for {}: {}", lesson_key, err)
+        # 失败这次不算用户用掉的重试 (LLM 挂了不是用户的锅), 回退计数
+        used = self._retry_count.get(lesson_id, 0)
+        if used > 0:
+            self._retry_count[lesson_id] = used - 1
+        # 只在用户还在该 lesson 时提示
+        if lesson_id == mw._current_lesson_id:
+            try:
+                mw._curriculum_view.show_retry_capped(
+                    lesson_id,
+                    "AI 出新题挂了, 点下面 [🤔 还有问题?] 让 AI 老师直接讲讲这道题",
+                )
+            except Exception:
+                logger.exception("show_retry_capped 失败 (静默)")
+
+    def on_grade_err(self, lesson_id: str, err: str) -> None:
+        self._mw._curriculum_view.apply_grade(lesson_id, "wrong", f"判分挂了: {err}")
+
+    def on_lesson_completed(self, lesson_id: str) -> None:
+        from ..engine import curriculum_planner
+        mw = self._mw
+        if mw._curriculum:
+            curriculum_planner.save_curriculum(mw._curriculum)
+        # 用户点 "完成" 视为本课概念升级 mastered (MVP 简化, 不管 grade)
+        if mw._db is not None and mw._curriculum:
+            try:
+                spec = next(
+                    (s for s in mw._curriculum.skeleton if s.id == lesson_id), None,
+                )
+                if spec and spec.concept_refs:
+                    mw._db.bulk_upsert_user_concepts(
+                        list(spec.concept_refs), "mastered", mw._project_id,
+                    )
+            except Exception:
+                logger.exception("bulk_upsert_user_concepts 失败 (lesson_completed)")
+            # v3 mastery_ladder: lesson_completed → +1 (cap 3)
+            try:
+                from ..engine import mastery_ladder
+                spec2 = next(
+                    (s for s in mw._curriculum.skeleton if s.id == lesson_id), None,
+                )
+                if spec2 and spec2.concept_refs:
+                    for c in list(spec2.concept_refs):
+                        if hasattr(mw._db, "get_mastery_level"):
+                            current = mw._db.get_mastery_level(c)
+                        else:
+                            current = 0
+                        new_level = mastery_ladder.apply_lesson_completed(current)
+                        if new_level != current and hasattr(mw._db, "update_mastery_level"):
+                            mw._db.update_mastery_level(c, new_level)
+            except Exception:
+                logger.exception("mastery_ladder v3 升级失败 (lesson_completed, 静默)")
+
+    # ===================== 课程页 → 分屏切换 =====================
+
+    def on_curriculum_code_ref(self, file_rel: str, line: int) -> None:
+        """课程页点了"项目里这一行" → 切到分屏视图 + code_panel 跳到那行."""
+        mw = self._mw
+        mw._stack.setCurrentWidget(mw._split_view)
+        if mw._project_root is None:
+            return
+        full = mw._project_root / file_rel
+        if full.exists():
+            mw._code_panel.open_file(full)
+            mw._code_panel._code.select_line(line)
+
+    def on_lesson_ask_chat(self, lesson_id: str) -> None:
+        """课程页点"还有问题?" → 切分屏 + chat 注入 lesson context."""
+        mw = self._mw
+        mw._stack.setCurrentWidget(mw._split_view)
+        if mw._curriculum:
+            spec = next((s for s in mw._curriculum.skeleton if s.id == lesson_id), None)
+            if spec:
+                mw._chat_panel.add_user_bubble(
+                    f"我在学「{spec.title}」, 想接着问点东西"
+                )
+
+    # Step 2m: 段落 inline review chat — 不切屏, 直接在 lesson 段落下面流式答
+    def on_inline_review_submitted(
+        self,
+        lesson_title: str,
+        lesson_content_md: str,
+        paragraph_text: str,
+        question: str,
+        widget,
+    ) -> None:
+        """LessonPage 里某段下方提问 → 走 chat_controller.send_inline_review 流式回答.
+
+        widget 是 InlineReviewWidget 引用, callback 直接挂它的 slot.
+        widget 删了再被 callback 调时, Qt 信号自动 disconnect, 拿到 dead C++
+        object 会 raise RuntimeError — 用 lambda + try/except 兜底.
+        """
+        mw = self._mw
+
+        def safe_chunk(text: str) -> None:
+            try:
+                widget.append_chunk(text)
+            except RuntimeError:
+                pass
+
+        def safe_done(full_text: str) -> None:
+            try:
+                widget.mark_done(full_text)
+            except RuntimeError:
+                pass
+
+        def safe_err(err: str) -> None:
+            try:
+                widget.append_error(err)
+            except RuntimeError:
+                pass
+
+        mw._chat_ctrl.send_inline_review(
+            lesson_title=lesson_title,
+            lesson_content_md=lesson_content_md,
+            paragraph_text=paragraph_text,
+            question=question,
+            on_chunk=safe_chunk,
+            on_done=safe_done,
+            on_err=safe_err,
+        )

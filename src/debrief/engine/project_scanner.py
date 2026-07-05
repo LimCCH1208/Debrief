@@ -1,0 +1,94 @@
+"""项目目录验证 + 列文件。"""
+from __future__ import annotations
+
+from pathlib import Path
+
+_SKIP_DIRS = {
+    ".git", ".venv", "venv", "__pycache__", "node_modules", ".idea", ".vscode",
+    "build", "dist", ".mypy_cache", ".pytest_cache", ".ruff_cache", "site-packages",
+}
+
+_SYSTEM_DIRS = {
+    "C:\\Windows", "C:\\Program Files", "C:\\Program Files (x86)",
+    "/usr", "/bin", "/sbin", "/etc",
+}
+
+# 可复盘的文件类型: 主流编程语言 + Markdown/JSON (AI 也常帮写文档/配置)
+_CODE_EXTENSIONS = {
+    ".py", ".pyi",
+    ".js", ".mjs", ".cjs", ".jsx", ".ts", ".tsx",
+    ".vue", ".svelte",
+    ".go", ".rs", ".java", ".kt", ".swift",
+    ".c", ".h", ".cpp", ".hpp", ".cc", ".cs",
+    ".rb", ".php",
+    ".html", ".css", ".scss", ".less",
+    ".sql",
+    ".sh", ".ps1", ".bat",
+    ".yml", ".yaml", ".toml",
+    ".md", ".mdx",
+    ".lua", ".dart", ".scala", ".clj", ".ex", ".exs",
+}
+
+
+class InvalidProject(Exception):
+    pass
+
+
+def validate(path: str | Path) -> Path:
+    p = Path(path).resolve()
+    if not p.exists() or not p.is_dir():
+        raise InvalidProject(f"路径不存在或不是目录: {p}")
+    sp = str(p)
+    for sd in _SYSTEM_DIRS:
+        if sp.lower().startswith(sd.lower()):
+            raise InvalidProject(f"拒绝导入系统目录: {p}")
+    if not any(_iter_code_files(p, limit=1)):
+        raise InvalidProject(f"目录里没找到可复盘的代码/文档文件: {p}")
+    return p
+
+
+def _iter_code_files(root: Path, limit: int | None = None):
+    """遍历可复盘的代码/文档文件 (跳过 .git/.venv/node_modules 等)."""
+    count = 0
+    for child in root.rglob("*"):
+        if not child.is_file():
+            continue
+        if child.suffix.lower() not in _CODE_EXTENSIONS:
+            continue
+        if any(part in _SKIP_DIRS for part in child.parts):
+            continue
+        yield child
+        count += 1
+        if limit is not None and count >= limit:
+            return
+
+
+def has_code_files(path: str | Path) -> bool:
+    """快速判断目录是否含至少 1 个可复盘文件 (供 agent_discovery 预过滤)."""
+    try:
+        p = Path(path)
+        if not p.exists() or not p.is_dir():
+            return False
+        return any(_iter_code_files(p, limit=1))
+    except OSError:
+        return False
+
+
+def _iter_python_files(root: Path, limit: int | None = None):
+    """保留向后兼容 (concept_extractor 仍走 Python AST)."""
+    count = 0
+    for child in root.rglob("*.py"):
+        if any(part in _SKIP_DIRS for part in child.parts):
+            continue
+        yield child
+        count += 1
+        if limit is not None and count >= limit:
+            return
+
+
+def list_python_files(root: Path) -> list[Path]:
+    return list(_iter_python_files(root))
+
+
+def project_display_name(path: Path) -> str:
+    return path.name or str(path)

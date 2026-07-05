@@ -1,0 +1,17 @@
+# debrief runtime + 打包 + 测试依赖
+# 安装: pip install -r requirements.txt
+# 或 uv:  uv pip install -r requirements.txt
+
+# === 运行时核心 ===
+PySide6>=6.6,<7.0       # Qt GUI
+litellm>=1.50           # LLM 多 provider 抽象 (含 DeepSeek)
+loguru>=0.7             # 日志
+pygments>=2.17          # 代码语法高亮
+Pillow>=10.0            # 图标处理 (agent icons)
+requests>=2.30          # logo fetch + 通用 HTTP
+
+# === 打包 ===
+pyinstaller>=6.0        # 出 .exe
+
+# === 测试 ===
+pytest>=8.0             # 单元测试

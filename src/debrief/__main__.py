@@ -1,0 +1,111 @@
+"""debrief CLI 入口。"""
+from __future__ import annotations
+
+import argparse
+import os
+import platform
+import sys
+from pathlib import Path
+
+from dotenv import load_dotenv
+from loguru import logger
+
+from .data.config_store import ConfigManager
+from .data.db import DB
+from .util.logger import setup_logger
+
+
+def _default_user_data_dir() -> Path:
+    override = os.environ.get("DEBRIEF_DATA_DIR")
+    if override:
+        return Path(override).expanduser()
+    system = platform.system().lower()
+    if system == "darwin":
+        return Path.home() / "Library" / "Application Support" / "debrief"
+    if system == "windows":
+        return Path(os.environ.get("APPDATA") or Path.home()) / "debrief"
+    return Path(os.environ.get("XDG_DATA_HOME") or (Path.home() / ".local" / "share")) / "debrief"
+
+
+# Hotfix 2: 加 loguru file sink, 打包后也能落日志 (追 on_import_done / show_curriculum 链路)
+_LOG_DIR = _default_user_data_dir()
+try:
+    _LOG_DIR.mkdir(parents=True, exist_ok=True)
+    logger.add(str(_LOG_DIR / "debrief.log"), rotation="10 MB", retention=5, encoding="utf-8")
+    logger.info("debrief 启动, log file: {}", _LOG_DIR / "debrief.log")
+except Exception:
+    # 极端环境 (权限/磁盘满) 静默, 不让日志故障阻塞启动
+    pass
+
+
+def _project_dir() -> Path:
+    """开发模式: 源码根目录; 打包后: 用户平台数据目录作为可写数据目录."""
+    if getattr(sys, "frozen", False):
+        d = _default_user_data_dir()
+        d.mkdir(parents=True, exist_ok=True)
+        return d
+    return Path(__file__).resolve().parent.parent.parent
+
+
+def _parse_args(argv: list[str] | None) -> argparse.Namespace:
+    p = argparse.ArgumentParser(prog="debrief")
+    p.add_argument(
+        "--import", dest="import_path",
+        help="启动时自动导入此项目目录（跳过拖入），用于自动化测试 / 一键复盘",
+    )
+    return p.parse_args(argv)
+
+
+def main() -> int:
+    args = _parse_args(sys.argv[1:])
+    project_dir = _project_dir()
+    load_dotenv(project_dir / ".env")
+    setup_logger(project_dir / "temp" / "logs")
+
+    logger.info("debrief 启动: {}", project_dir)
+    if args.import_path:
+        logger.info("自动导入项目: {}", args.import_path)
+
+    config = ConfigManager(project_dir / "config.json")
+    db = DB(project_dir / "temp" / "debrief.db")
+
+    # Qt
+    from PySide6.QtGui import QFont, QFontDatabase
+    from PySide6.QtWidgets import QApplication
+
+    app = QApplication.instance() or QApplication(sys.argv)
+    app.setApplicationName("debrief")
+    app.setOrganizationName("debrief")
+
+    # Workflow B: 启动时把 assets/fonts/*.ttf 注册进 Qt 字体库
+    # assets/fonts/ 不存在或为空时静默跳过, Qt 自动 fallback 到 theme.FONT_UI 里
+    # 列的系统字体 (PingFang SC / Segoe UI / Microsoft YaHei UI 等).
+    _fonts_dir = project_dir / "assets" / "fonts"
+    if _fonts_dir.exists():
+        for ttf in _fonts_dir.glob("*.ttf"):
+            try:
+                QFontDatabase.addApplicationFont(str(ttf))
+            except Exception:
+                pass
+
+    # Hotfix 2: 直接 QFont(family, pointSize) 构造, 兼容性最强
+    # 避免 setFamilies 在某些 PySide6 版本不工作 / Windows native menu 不接受 families 列表
+    family = "PingFang SC" if platform.system().lower() == "darwin" else "Microsoft YaHei UI"
+    app.setFont(QFont(family, 10))
+
+    from .ui.main_window import MainWindow
+
+    win = MainWindow(config, db)
+    win.show()
+
+    if args.import_path:
+        from PySide6.QtCore import QTimer
+        target = Path(args.import_path).resolve()
+        # 延迟 200ms 让窗口先 paint, 再触发导入
+        QTimer.singleShot(200, lambda: win._import_project(target))
+
+    return app.exec()
+
+
+if __name__ == "__main__":
+    sys.exit(main())

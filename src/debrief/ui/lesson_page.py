@@ -1,0 +1,709 @@
+"""Step 2f: 单个 lesson 的展示页 — 解释 + 用户代码引用 + predict output 例题."""
+from __future__ import annotations
+
+from PySide6.QtCore import (
+    Property, QEasingCurve, QPoint, QPropertyAnimation, Qt, QTimer, Signal,
+)
+
+
+def _qpoint(dx: int, dy: int) -> QPoint:
+    return QPoint(dx, dy)
+from PySide6.QtGui import QFont
+from PySide6.QtWidgets import (
+    QButtonGroup, QFrame, QGraphicsOpacityEffect, QHBoxLayout, QLabel, QLineEdit,
+    QPushButton, QRadioButton, QScrollArea, QSizePolicy, QTextBrowser, QVBoxLayout,
+    QWidget,
+)
+from loguru import logger
+
+from ..engine.curriculum_planner import LessonDetail, LessonSpec
+from . import theme
+from .icon_loader import load_icon
+from .inline_review_widget import InlineReviewWidget, _mini_md_to_html
+from .thinking_indicator import ThinkingIndicator
+from .visual_helpers import section_title_qss
+
+
+def _split_md_into_paragraphs(md: str) -> list[str]:
+    """按 markdown 二级标题 `## ` 拆段, 标题留在段头. 没有 ## 时退化为单段全文.
+
+    每段返回原始 markdown 字符串, 用于 _ParagraphWidget 渲染 + inline review prompt.
+    """
+    if not md:
+        return []
+    parts: list[str] = []
+    current: list[str] = []
+    for line in md.split("\n"):
+        if line.startswith("## ") and current:
+            parts.append("\n".join(current))
+            current = [line]
+        else:
+            current.append(line)
+    if current:
+        parts.append("\n".join(current))
+    return [p for p in parts if p.strip()]
+
+
+class _ParagraphWidget(QFrame):
+    """Step 2m: 单段 lesson 内容 + 段下方 「这段不懂? 问 AI」 按钮.
+
+    点按钮 → emit review_requested(段 md 原文), LessonPage 接收后在本 widget
+    内部插入 InlineReviewWidget (通过 insert_review_widget()).
+    """
+
+    review_requested = Signal(str)  # 段原文 md
+
+    def __init__(self, paragraph_md: str, parent=None):
+        super().__init__(parent)
+        self._md = paragraph_md
+        self._review_widget: InlineReviewWidget | None = None
+        self.setStyleSheet(
+            f"_ParagraphWidget {{ background: {theme.BG_PANEL}; "
+            f"border: 1px solid {theme.BORDER}; border-radius: 6px; }}"
+        )
+        self._v = QVBoxLayout(self)
+        self._v.setContentsMargins(14, 10, 14, 8)
+        self._v.setSpacing(4)
+
+        label = QLabel(_mini_md_to_html(paragraph_md))
+        label.setWordWrap(True)
+        label.setTextFormat(Qt.TextFormat.RichText)
+        label.setStyleSheet(f"color: {theme.FG}; font-size: 13px;")
+        self._v.addWidget(label)
+
+        btn_row = QHBoxLayout()
+        btn_row.setContentsMargins(0, 0, 0, 0)
+        btn_row.addStretch(1)
+        self._review_btn = QPushButton("这段不懂? 问 AI")
+        # Workflow B+: 加 message-circle SVG + border (1px solid), hover 变 accent
+        # 替代之前裸文字 + 完全靠 hover 颜色变化 — 给静态状态加视觉锚点
+        try:
+            self._review_btn.setIcon(load_icon("message-circle", 12, theme.FG_DIM))
+        except Exception:
+            pass
+        self._review_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._review_btn.setStyleSheet(
+            f"QPushButton {{ background: transparent; color: {theme.FG_DIM}; "
+            f"border: 1px solid {theme.BORDER}; border-radius: 3px; "
+            f"padding: 3px 10px; font-size: 11px; }}"
+            f"QPushButton:hover {{ color: {theme.ACCENT}; "
+            f"border: 1px solid {theme.ACCENT}; }}"
+        )
+        self._review_btn.clicked.connect(self._on_review_clicked)
+        btn_row.addWidget(self._review_btn)
+        self._v.addLayout(btn_row)
+
+    def _on_review_clicked(self) -> None:
+        self.review_requested.emit(self._md)
+
+    def insert_review_widget(self) -> "InlineReviewWidget":
+        """LessonPage 接到 review_requested 后调 — 内部建并插入 InlineReviewWidget."""
+        if self._review_widget is not None:
+            self._review_widget._input.setFocus()
+            return self._review_widget
+        # 隐藏问 AI 按钮, 避免重复触发
+        self._review_btn.hide()
+        w = InlineReviewWidget(self)
+        self._v.addWidget(w)
+        self._review_widget = w
+        w.cancelled.connect(self._remove_review_widget)
+        return w
+
+    def _remove_review_widget(self) -> None:
+        if self._review_widget is not None:
+            self._v.removeWidget(self._review_widget)
+            self._review_widget.setParent(None)
+            self._review_widget.deleteLater()
+            self._review_widget = None
+        # 再露出按钮让用户能再问
+        self._review_btn.show()
+
+    @property
+    def paragraph_md(self) -> str:
+        return self._md
+
+
+class _CodeRefBar(QFrame):
+    """显示一条"你的代码里在 X 文件 Y 行"+ 点击跳过去."""
+    clicked = Signal(str, int)  # file, line
+
+    def __init__(self, file: str, lines: list[int], why: str, parent=None):
+        super().__init__(parent)
+        self._file = file
+        self._line = lines[0] if lines else 1
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setStyleSheet(
+            f"_CodeRefBar {{ background: rgba(0,122,204,18); "
+            f"border-left: 3px solid {theme.ACCENT}; padding: 4px 8px; }}"
+            f"_CodeRefBar:hover {{ background: rgba(0,122,204,36); }}"
+        )
+        h = QHBoxLayout(self)
+        h.setContentsMargins(8, 4, 8, 4)
+        line_label = QLabel(f"<b>{file}</b>:{','.join(map(str, lines))}")
+        line_label.setStyleSheet(f"color: {theme.FG}; font-size: 12px;")
+        line_label.setTextFormat(Qt.TextFormat.RichText)
+        h.addWidget(line_label)
+        h.addStretch(1)
+        if why:
+            why_label = QLabel(why)
+            why_label.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 11px;")
+            why_label.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+            h.addWidget(why_label, 2)
+
+    def mousePressEvent(self, ev):
+        if ev.button() == Qt.MouseButton.LeftButton:
+            self.clicked.emit(self._file, self._line)
+        super().mousePressEvent(ev)
+
+
+class PredictOutputWidget(QFrame):
+    """predict output 例题: 代码块 + 输入框 + 提交 + 反馈."""
+    submit_requested = Signal(str)  # 用户答案
+
+    PLACEHOLDERS = {
+        # 真实情况: Python 代码里中文引号 / 中文逗号 / 中文括号都会让解释器报 SyntaxError.
+        # debrief 是教真编程, 不替用户兜底中文标点 -- 必须用英文输入法.
+        "predict_output": "猜猜程序会输出什么？(多行用 \\n 分隔)",
+        "cloze": '切到英文输入法填 -- 中文引号 " " / 中文逗号 ，会让 Python 报 SyntaxError',
+        "describe_state": "用中文描述每个变量执行后装了什么 (例: x 装数字 5)",
+        "mcq": "回答你选的字母 (A/B/C/D)",
+    }
+
+    def __init__(self, intro: str, code: str, hint: str = "", parent=None,
+                 ex_type: str = "predict_output", title_text: str | None = None,
+                 options: list[str] | None = None):
+        super().__init__(parent)
+        self._answered = False
+        self._grade_indicator = None  # 提交后插入的「判分中」widget
+        self._mcq_buttons: list[QRadioButton] = []
+        self._mcq_group: QButtonGroup | None = None
+        self._answer_input: QLineEdit | None = None
+        self.setStyleSheet(
+            f"PredictOutputWidget {{ background: {theme.BG_PANEL}; "
+            f"border: 1px solid {theme.BORDER}; border-radius: 6px; padding: 12px; }}"
+        )
+        v = QVBoxLayout(self)
+        v.setSpacing(10)
+
+        # 根据题型显示不同标题
+        if title_text is None:
+            title_text = {
+                "predict_output": "例题: 猜一下输出",
+                "cloze": "例题: 填空",
+                "describe_state": "例题: 描述变量装了什么",
+                "mcq": "例题: 选择题",
+            }.get(ex_type, "例题")
+        title = QLabel(title_text)
+        self._ex_type = ex_type
+        # Workflow B+: 例题标题加左 2px accent 竖线 (section title 样式), font-weight 600 保留
+        title.setStyleSheet(
+            f"color: {theme.FG}; font-size: 13px; font-weight: 600; "
+            f"background: transparent; "
+            f"border-left: 2px solid {theme.ACCENT}; padding-left: 10px;"
+        )
+        v.addWidget(title)
+
+        if intro:
+            intro_label = QLabel(intro)
+            intro_label.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 12px;")
+            intro_label.setWordWrap(True)
+            v.addWidget(intro_label)
+
+        # 代码块 — 等宽字体. MCQ 经常没 code, 别渲染空黑框.
+        if ex_type == "mcq" and not (code or "").strip():
+            self._code_view = None
+        else:
+            self._code_view = QTextBrowser()
+            self._code_view.setPlainText(code)
+            self._code_view.setMaximumHeight(220)
+            f = QFont(theme.FONT_MONO.split(",")[0].strip(' "'))
+            f.setPointSize(10)
+            self._code_view.setFont(f)
+            self._code_view.setStyleSheet(
+                f"QTextBrowser {{ background: rgb(20, 20, 20); color: {theme.FG}; "
+                f"border: 1px solid {theme.BORDER}; border-radius: 4px; padding: 8px; "
+                f"selection-background-color: #163761; }}"
+            )
+            v.addWidget(self._code_view)
+
+        # 答题区: mcq -> 单选按钮垂直堆; 其它 -> 单行输入
+        ans_row = QHBoxLayout()
+        if ex_type == "mcq" and options:
+            mcq_box = QVBoxLayout()
+            mcq_box.setSpacing(4)
+            self._mcq_group = QButtonGroup(self)
+            self._mcq_group.setExclusive(True)
+            for i, opt in enumerate(options):
+                rb = QRadioButton(opt)
+                rb.setStyleSheet(
+                    f"QRadioButton {{ background: rgb(28, 28, 28); color: {theme.FG}; "
+                    f"border: 1px solid {theme.BORDER}; border-radius: 4px; "
+                    f"padding: 7px 10px; font-size: 12px; }}"
+                    f"QRadioButton:hover {{ border: 1px solid {theme.BORDER_HOT}; }}"
+                    f"QRadioButton:checked {{ background: rgba(0,122,204,40); }}"
+                )
+                self._mcq_group.addButton(rb, i)
+                self._mcq_buttons.append(rb)
+                mcq_box.addWidget(rb)
+            v.addLayout(mcq_box)
+        else:
+            self._answer_input = QLineEdit()
+            self._answer_input.setPlaceholderText(
+                self.PLACEHOLDERS.get(ex_type, "在这里写答案")
+            )
+            self._answer_input.setStyleSheet(
+                f"QLineEdit {{ background: {theme.BG}; color: {theme.FG}; "
+                f"border: 1px solid {theme.BORDER}; border-radius: 4px; padding: 6px 10px; }}"
+                f"QLineEdit:focus {{ border: 1px solid {theme.BORDER_HOT}; }}"
+            )
+            self._answer_input.returnPressed.connect(self._on_submit)
+            ans_row.addWidget(self._answer_input, 1)
+
+        # Workflow B+: 提交按钮 = 主操作 (PRIMARY_BTN_QSS)
+        self._submit_btn = QPushButton("提交")
+        self._submit_btn.setStyleSheet(theme.PRIMARY_BTN_QSS)
+        self._submit_btn.clicked.connect(self._on_submit)
+        ans_row.addWidget(self._submit_btn)
+        v.addLayout(ans_row)
+
+        # 提示按钮 (默认隐藏 hint 直到用户点) — Workflow B+: 加 light-bulb SVG 让"提示"语义更清楚
+        if hint:
+            self._hint_btn = QPushButton("卡了? 看提示")
+            try:
+                self._hint_btn.setIcon(load_icon("light-bulb", 12, theme.FG_DIM))
+            except Exception:
+                pass
+            self._hint_btn.setStyleSheet(
+                f"QPushButton {{ background: transparent; color: {theme.FG_DIM}; "
+                f"border: none; text-align: left; padding: 0; font-size: 11px; }}"
+                f"QPushButton:hover {{ color: {theme.ACCENT}; }}"
+            )
+            self._hint_text = hint
+            self._hint_btn.clicked.connect(self._reveal_hint)
+            v.addWidget(self._hint_btn)
+        else:
+            self._hint_btn = None
+            self._hint_text = ""
+
+        # 反馈区 (默认隐藏)
+        self._feedback_label = QLabel("")
+        self._feedback_label.setWordWrap(True)
+        self._feedback_label.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 12px; padding: 6px;")
+        self._feedback_label.setVisible(False)
+        v.addWidget(self._feedback_label)
+
+    def _reveal_hint(self) -> None:
+        if self._hint_btn and self._hint_text:
+            self._hint_btn.setText(f"提示: {self._hint_text}")
+            self._hint_btn.setEnabled(False)
+
+    def _on_submit(self) -> None:
+        if self._answered:
+            return
+        # MCQ: 找选中的 radio, 索引 -> 字母 (A/B/C/D)
+        if self._ex_type == "mcq" and self._mcq_buttons:
+            ans = ""
+            for i, rb in enumerate(self._mcq_buttons):
+                if rb.isChecked():
+                    ans = chr(ord("A") + i)
+                    break
+            if not ans:
+                return  # 没选不发
+            for rb in self._mcq_buttons:
+                rb.setEnabled(False)
+            self._submit_btn.setEnabled(False)
+            self._submit_btn.setText("判分中…")
+            self._grade_indicator = ThinkingIndicator()
+            self._grade_indicator.start("grade")
+            self.layout().addWidget(self._grade_indicator)
+            self.submit_requested.emit(ans)
+            return
+        # 非 mcq 走老路径
+        if self._answer_input is None:
+            return
+        ans = self._answer_input.text().strip()
+        if not ans:
+            return
+        self._submit_btn.setEnabled(False)
+        self._submit_btn.setText("判分中…")
+        # 插入「AI 判分中」动画指示器, show_feedback 时会被覆盖
+        self._grade_indicator = ThinkingIndicator()
+        self._grade_indicator.start("grade")
+        self.layout().addWidget(self._grade_indicator)
+        self.submit_requested.emit(ans)
+
+    def show_feedback(self, grade: str, feedback: str, expected: str, explanation: str) -> None:
+        """收到判分结果时调用."""
+        self._answered = True
+        self._submit_btn.setText("已提交")
+        # 移除判分中 indicator (如果存在)
+        gi = getattr(self, "_grade_indicator", None)
+        if gi is not None:
+            gi.stop()
+            gi.setParent(None)
+            gi.deleteLater()
+            self._grade_indicator = None
+        label = {"correct": "[对]", "partial": "[部分对]", "wrong": "[错]"}.get(grade, "[?]")
+        # Workflow B+: 用 theme.GRADE_* 常量, font-weight 600 + 字号 14px + 颜色统一
+        color = {
+            "correct": theme.GRADE_CORRECT,
+            "partial": theme.GRADE_PARTIAL,
+            "wrong":   theme.GRADE_WRONG,
+        }.get(grade, theme.FG_DIM)
+        html = (
+            f"<div style='color:{color}; font-weight:600; font-size:14px;'>{label} {feedback}</div>"
+            f"<div style='color:{theme.FG_DIM}; margin-top:6px; font-size:12px;'>"
+            f"正确输出:<br><pre style='background:rgb(20,20,20); padding:6px; border-radius:4px;'>{expected}</pre>"
+            f"</div>"
+            f"<div style='color:{theme.FG_DIM}; margin-top:6px; font-size:12px;'>{explanation}</div>"
+        )
+        self._feedback_label.setText(html)
+        self._feedback_label.setTextFormat(Qt.TextFormat.RichText)
+        self._feedback_label.setVisible(True)
+
+
+class _StepperBar(QFrame):
+    """Step 2h.B: lesson 顶部的 3 步进度条 (看讲解 → 做例题 → 完成)."""
+
+    STEPS = [
+        ("1.", "看讲解"),
+        ("2.", "做例题"),
+        ("3.", "完成"),
+    ]
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._current = 0  # 0/1/2
+        self.setStyleSheet(
+            f"_StepperBar {{ background: transparent; border: none; "
+            f"border-bottom: 1px solid {theme.BORDER}; }}"
+        )
+        h = QHBoxLayout(self)
+        h.setContentsMargins(0, 6, 0, 6)
+        h.setSpacing(8)
+        self._labels: list[QLabel] = []
+        for i, (prefix, text) in enumerate(self.STEPS):
+            if i > 0:
+                arrow = QLabel("→")
+                arrow.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 13px;")
+                h.addWidget(arrow)
+            lbl = QLabel(f"{prefix} {text}")
+            lbl.setStyleSheet(self._style_for(False))
+            h.addWidget(lbl)
+            self._labels.append(lbl)
+        h.addStretch(1)
+        self._apply_active(0)
+
+    def _style_for(self, active: bool) -> str:
+        # Workflow F: 激活步纯 border-bottom 2px accent (去胶囊圆角), 非激活步透明占位
+        if active:
+            return (
+                f"color: {theme.ACCENT}; background: transparent; "
+                f"border-bottom: 2px solid {theme.ACCENT}; "
+                f"padding: 3px 10px; font-size: 12px; font-weight: 600;"
+            )
+        return (
+            f"color: {theme.FG_FAINT}; background: transparent; "
+            f"border-bottom: 2px solid transparent; "
+            f"padding: 3px 10px; font-size: 12px;"
+        )
+
+    def _apply_active(self, idx: int) -> None:
+        self._current = max(0, min(idx, len(self._labels) - 1))
+        for i, lbl in enumerate(self._labels):
+            lbl.setStyleSheet(self._style_for(i == self._current))
+
+    def set_step(self, idx: int) -> None:
+        self._apply_active(idx)
+
+
+class LessonPage(QWidget):
+    """显示一个 lesson 的完整内容. 详情没有的时候显示 loading."""
+
+    code_ref_clicked = Signal(str, int)  # file, line
+    exercise_submitted = Signal(str, str)  # lesson_id, user_answer
+    lesson_completed = Signal(str)        # lesson_id
+    ask_chat = Signal(str)                # lesson_id
+    # Step 2m: 段落级 inline review — emit 给 CurriculumView → main_window → curriculum_ctrl
+    # 参数: lesson_title, lesson_content_md, paragraph_text, question, widget
+    inline_review_submitted = Signal(str, str, str, str, object)
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._lesson_id = ""
+        self._current_spec: LessonSpec | None = None
+        self._current_detail: LessonDetail | None = None
+        self._exercise_widget: PredictOutputWidget | None = None
+        self._exercise_widgets: list[PredictOutputWidget] = []
+        self._stepper: _StepperBar | None = None
+        self._shake_anims: list[QPropertyAnimation] = []  # 防 GC
+        self.setStyleSheet(f"background: {theme.BG};")
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+
+        # 滚动容器
+        self._scroll = QScrollArea()
+        self._scroll.setWidgetResizable(True)
+        self._scroll.setStyleSheet("QScrollArea { border: none; }")
+        outer.addWidget(self._scroll, 1)
+
+        # 滚动内的实际内容容器
+        self._content = QWidget()
+        self._scroll.setWidget(self._content)
+        self._v = QVBoxLayout(self._content)
+        self._v.setContentsMargins(24, 20, 24, 20)
+        self._v.setSpacing(14)
+
+        # 默认显示 loading
+        self.show_loading()
+
+    def _clear(self) -> None:
+        while self._v.count():
+            item = self._v.takeAt(0)
+            w = item.widget()
+            if w is not None:
+                w.deleteLater()
+        self._exercise_widget = None
+        self._exercise_widgets = []
+        self._exercise_index = 0  # 当前判分回来时是第几道题
+        self._stepper = None
+        self._shake_anims = []
+
+    def show_loading(self, text: str | None = None, preset: str = "lesson_detail",
+                     start_ts: float | None = None) -> None:
+        """text=None 时用动画 indicator + preset 文案;
+        text 给字符串则退回到静态 label (空状态/路过).
+
+        start_ts: 若给了 (worker.start_ts), indicator 跨 widget 重建也能显示真实 elapsed.
+        """
+        self._clear()
+        if text is None:
+            indicator = ThinkingIndicator()
+            indicator.start(preset, start_ts=start_ts)
+            self._v.addWidget(indicator)
+        else:
+            lbl = QLabel(text)
+            lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            lbl.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 13px; padding: 60px;")
+            self._v.addWidget(lbl)
+        self._v.addStretch(1)
+
+    def show_empty_state(self, text: str = "从左侧选一节课开始") -> None:
+        self.show_loading(text)
+
+    def show_error(self, text: str) -> None:
+        self._clear()
+        lbl = QLabel(text)
+        lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        lbl.setStyleSheet(f"color: #f48771; font-size: 13px; padding: 60px;")
+        self._v.addWidget(lbl)
+        self._v.addStretch(1)
+
+    def show_lesson(self, spec: LessonSpec, detail: LessonDetail) -> None:
+        self._clear()
+        self._lesson_id = spec.id
+        self._current_spec = spec
+        self._current_detail = detail
+
+        # Part 角标 (Step 2g)
+        part_names = {1: "Part 1 · Python 入门", 2: "Part 2 · 你项目里的 Python",
+                      3: "Part 3 · 进阶概念", 4: "Part 4 · 综合复盘"}
+        part_label = QLabel(part_names.get(spec.part, f"Part {spec.part}"))
+        part_label.setStyleSheet(
+            f"color: {theme.ACCENT}; font-size: 11px; font-weight: 600; "
+            f"letter-spacing: 1px; padding-bottom: 2px;"
+        )
+        self._v.addWidget(part_label)
+
+        # Step 2h.B: 3 步 stepper, 默认第 1 步「看讲解」高亮
+        self._stepper = _StepperBar()
+        self._v.addWidget(self._stepper)
+
+        # 标题
+        title = QLabel(spec.title)
+        title.setWordWrap(True)
+        title.setStyleSheet(f"color: {theme.FG}; font-size: 15px; font-weight: 600; padding-bottom: 4px;")
+        self._v.addWidget(title)
+
+        # 元信息: 预计时长 + 概念
+        meta_bits = [f"约 {spec.estimated_minutes} 分钟"]
+        if spec.concept_refs:
+            meta_bits.append("概念: " + ", ".join(spec.concept_refs[:5]))
+        meta = QLabel("  ·  ".join(meta_bits))
+        meta.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 11px;")
+        self._v.addWidget(meta)
+
+        # 代码引用 (lesson 关联的项目实际代码位置)
+        refs = detail.user_code_refs or spec.user_code_refs
+        if refs:
+            refs_title = QLabel("你的项目里在这些地方用到:")
+            refs_title.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 12px; padding-top: 6px;")
+            self._v.addWidget(refs_title)
+            for r in refs[:5]:
+                bar = _CodeRefBar(r.file, r.lines, getattr(r, "why_relevant", ""))
+                bar.clicked.connect(self.code_ref_clicked)
+                self._v.addWidget(bar)
+
+        # 解释 markdown — Step 2m: 按 ## 拆段, 每段 _ParagraphWidget 带 「💬 问 AI」 按钮.
+        # 旧版整块 QTextBrowser 渲染无法在段下挂 inline review widget, 这里换成 widget list.
+        paragraphs = _split_md_into_paragraphs(detail.content_md or "(暂无解释)")
+        for pmd in paragraphs:
+            pw = _ParagraphWidget(pmd)
+            pw.review_requested.connect(self._on_review_requested)
+            self._v.addWidget(pw)
+
+        # 例题
+        # Step 2g: 支持多道例题 (exercises 数组), 兼容老的单题 (exercise)
+        ex_list = list(detail.exercises) if detail.exercises else (
+            [detail.exercise] if detail.exercise else []
+        )
+        for i, ex in enumerate(ex_list):
+            title_text = f"例题 {i+1}/{len(ex_list)}: " + {
+                "predict_output": "猜输出",
+                "cloze": "填空",
+                "describe_state": "描述变量状态",
+                "mcq": "选一个",
+            }.get(ex.type, "试试看")
+            w = PredictOutputWidget(
+                intro=ex.intro, code=ex.code, hint=ex.hint,
+                ex_type=ex.type, title_text=title_text,
+                options=ex.options,
+            )
+            # 每个 widget 提交时带上自己的 index, main_window 知道判哪个
+            idx = i
+            w.submit_requested.connect(
+                lambda ans, lid=spec.id, j=idx: self._on_user_submit(lid, j, ans)
+            )
+            self._v.addWidget(w)
+            self._exercise_widgets.append(w)
+            # 老答案直接显示
+            if ex.grade:
+                w.show_feedback(ex.grade, ex.feedback, ex.expected_output, ex.explanation)
+        # 兼容老路径: _exercise_widget 指第一个, 老代码读它不挂
+        if self._exercise_widgets:
+            self._exercise_widget = self._exercise_widgets[0]
+
+        # 底部按钮行 — Workflow B+: ask = SECONDARY + chat icon, next = PRIMARY (主操作)
+        btn_row = QHBoxLayout()
+        ask_btn = QPushButton("还有问题? → 切到 chat 问")
+        try:
+            ask_btn.setIcon(load_icon("message-circle", 14, theme.FG))
+        except Exception:
+            pass
+        ask_btn.setStyleSheet(theme.SECONDARY_BTN_QSS)
+        ask_btn.clicked.connect(lambda: self.ask_chat.emit(spec.id))
+        btn_row.addWidget(ask_btn)
+        btn_row.addStretch(1)
+
+        next_btn = QPushButton("这一课我懂了, 下一课 →")
+        next_btn.setStyleSheet(theme.PRIMARY_BTN_QSS)
+        next_btn.clicked.connect(lambda: self.lesson_completed.emit(spec.id))
+        btn_row.addWidget(next_btn)
+        self._v.addLayout(btn_row)
+
+        self._v.addStretch(1)
+        self._scroll.verticalScrollBar().setValue(0)
+
+    def _on_user_submit(self, lesson_id: str, ex_idx: int, ans: str) -> None:
+        """用户提交答案 — stepper 推进到「做例题」(若还在 1) 然后转发给外层."""
+        if self._stepper and self._stepper._current < 1:
+            self._stepper.set_step(1)
+        self.exercise_submitted.emit(f"{lesson_id}#{ex_idx}", ans)
+
+    def apply_grade(self, grade: str, feedback: str, expected: str, explanation: str) -> None:
+        """main_window 拿到判分后调 (老接口, 兼容单题)."""
+        if self._exercise_widget:
+            self._exercise_widget.show_feedback(grade, feedback, expected, explanation)
+            self._play_feedback_animation(self._exercise_widget, grade)
+        if self._stepper:
+            self._stepper.set_step(2)
+
+    def apply_grade_indexed(self, idx: int, grade: str, feedback: str,
+                            expected: str, explanation: str) -> None:
+        """Step 2g: 多题时把判分应用到第 idx 个 widget. 同时 stepper 进到「完成」."""
+        if 0 <= idx < len(self._exercise_widgets):
+            w = self._exercise_widgets[idx]
+            w.show_feedback(grade, feedback, expected, explanation)
+            self._play_feedback_animation(w, grade)
+        # 任一题答完都推进到「完成」一步 (粗略, 反正颜色会指示)
+        if self._stepper:
+            self._stepper.set_step(2)
+
+    def show_retry_capped(self, message: str) -> None:
+        """Task C: 重试达到上限 (或 LLM 出新题挂了) 时, 插一条半透明提示行.
+
+        位置: 倒数第 2 个 (在 stretch 之前). 避免重复加多条同样提示.
+        """
+        # 找现存 retry-capped label (我们给它打个 objectName 防重复)
+        for i in range(self._v.count()):
+            it = self._v.itemAt(i)
+            w = it.widget() if it else None
+            if w is not None and w.objectName() == "retry_capped_label":
+                # 已经有一条, 更新文案即可
+                if isinstance(w, QLabel):
+                    w.setText(message)
+                return
+        lbl = QLabel(message)
+        lbl.setObjectName("retry_capped_label")
+        lbl.setWordWrap(True)
+        lbl.setStyleSheet(
+            f"QLabel {{ color: {theme.FG_DIM}; background: rgba(220,162,79,30); "
+            f"border: 1px solid rgba(220,162,79,80); border-radius: 4px; "
+            f"padding: 10px 14px; font-size: 12px; }}"
+        )
+        # 插到倒数第 2 个 (最后一个是 addStretch 占位), 没找到就直接 append
+        insert_at = max(0, self._v.count() - 1)
+        self._v.insertWidget(insert_at, lbl)
+        # 滚到底让用户看到
+        bar = self._scroll.verticalScrollBar()
+        bar.setValue(bar.maximum())
+
+    def _play_feedback_animation(self, target: QWidget, grade: str) -> None:
+        """Workflow F: 答题反馈动画改 border-color 淡入淡出 (去弹跳 + 抖动).
+
+        给 target 套 1px 软色边框 800ms, 然后清回原 stylesheet.
+        不动 target 的 pos / opacity, 让答题区视觉上更稳.
+        """
+        color_map = {
+            "correct": theme.GRADE_CORRECT,   # 软绿 #5fb88f
+            "wrong":   theme.GRADE_WRONG,     # 软红 #d96b6b
+            "partial": theme.GRADE_PARTIAL,   # 暖橙 #c98c4a
+        }
+        color = color_map.get(grade)
+        if not color:
+            return
+        orig_style = target.styleSheet()
+        cls = target.__class__.__name__
+        target.setStyleSheet(
+            f"{orig_style}\n{cls} {{ border: 2px solid {color}; }}"
+        )
+        QTimer.singleShot(800, lambda: target.setStyleSheet(orig_style))
+
+    # ===================== Step 2m: 段落 inline review chat =====================
+
+    def _on_review_requested(self, paragraph_md: str) -> None:
+        """段落 widget 的 💬 按钮被点击 — 在该段下方插入 InlineReviewWidget."""
+        sender = self.sender()
+        if not isinstance(sender, _ParagraphWidget):
+            return
+        widget = sender.insert_review_widget()
+        # 接 widget.submitted → 转发到外层 (CurriculumView → main_window → curriculum_ctrl)
+        widget.submitted.connect(
+            lambda question, w=widget, pmd=paragraph_md: self._emit_inline_review(pmd, question, w)
+        )
+        # followup_requested 不用单独接 — widget 内部 _on_followup 已重置 UI;
+        # 下一次 _on_submit 自动 emit submitted, 走相同链路再问一遍.
+
+    def _emit_inline_review(self, paragraph_md: str, question: str,
+                            widget: InlineReviewWidget) -> None:
+        """把 inline review 请求转给外层 — 带上 lesson 标题 + 全文 + widget 引用."""
+        if self._current_spec is None or self._current_detail is None:
+            widget.append_error("当前 lesson 上下文丢了, 切回 chat 问吧")
+            return
+        self.inline_review_submitted.emit(
+            self._current_spec.title or "",
+            self._current_detail.content_md or "",
+            paragraph_md,
+            question,
+            widget,
+        )

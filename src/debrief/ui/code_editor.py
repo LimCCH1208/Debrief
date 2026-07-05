@@ -1,0 +1,477 @@
+"""IDE-grade 可编辑代码编辑器 (PySide6).
+
+参考 VSCode / PyCharm 的"标准反馈集":
+- 行号边栏 + 当前行号高亮
+- 当前行整行淡色背景
+- Pygments 语法高亮 (Python)
+- 括号配对高亮 ( () [] {} )
+- 自动缩进 (回车继承上行缩进, 冒号尾自动 +4)
+- Smart Tab (4 空格; 多行选中后 Tab 缩进, Shift+Tab 反缩进)
+- Ctrl+/ 行注释切换
+- 红波浪线错误标记 (ast.parse) + 错误状态行回调
+
+不依赖 QScintilla (PySide6 无官方绑定). 全 PySide6 原生 + Pygments.
+"""
+from __future__ import annotations
+
+import ast
+from typing import Callable
+
+from PySide6.QtCore import QRect, QSize, Qt, QTimer, Signal
+from PySide6.QtGui import (
+    QColor, QFont, QFontMetrics, QKeyEvent, QPainter, QTextCharFormat,
+    QTextCursor,
+)
+from PySide6.QtWidgets import QPlainTextEdit, QTextEdit, QWidget
+
+from .code_panel import PythonHighlighter
+from . import theme
+
+
+# 配色
+_LINE_BG_CURRENT = QColor(110, 168, 254, 22)
+_LINE_NUMBER_BG  = QColor(28, 30, 35)
+_LINE_NUMBER_FG  = QColor(245, 246, 248, 110)
+_LINE_NUMBER_HOT = QColor(110, 168, 254, 220)
+_BRACE_BG        = QColor(110, 168, 254, 95)
+_ERROR_UNDERLINE = QColor(239, 68, 68)
+
+
+# ---------- 行号区 ----------
+
+class _LineNumberArea(QWidget):
+    def __init__(self, editor: "CodeEditor"):
+        super().__init__(editor)
+        self._editor = editor
+
+    def sizeHint(self) -> QSize:
+        return QSize(self._editor.line_number_area_width(), 0)
+
+    def paintEvent(self, event):
+        self._editor.line_number_area_paint_event(event)
+
+
+# ---------- 错误标记 (ast.parse 静态) ----------
+
+class _SyntaxErrorMarker:
+    def __init__(self, editor: "CodeEditor"):
+        self._editor = editor
+        self._timer = QTimer(editor)
+        self._timer.setSingleShot(True)
+        self._timer.timeout.connect(self._check)
+        editor.textChanged.connect(lambda: self._timer.start(350))
+        self._last_msg = ""
+
+    @property
+    def last_error(self) -> str:
+        return self._last_msg
+
+    def _check(self) -> None:
+        code = self._editor.toPlainText()
+        if not code.strip():
+            self._last_msg = ""
+            self._editor.set_error_underline(None)
+            self._editor.error_state_changed.emit("")
+            return
+        try:
+            ast.parse(code)
+        except SyntaxError as e:
+            lineno = e.lineno or 1
+            offset = e.offset or 1
+            end = e.end_offset
+            msg = e.msg or "SyntaxError"
+            self._last_msg = f"第 {lineno} 行: {msg}"
+            self._editor.set_error_underline((lineno, offset, end, msg))
+            self._editor.error_state_changed.emit(self._last_msg)
+            return
+        except Exception as e:
+            self._last_msg = f"{e}"
+            self._editor.error_state_changed.emit(self._last_msg)
+            return
+        self._last_msg = ""
+        self._editor.set_error_underline(None)
+        self._editor.error_state_changed.emit("")
+
+
+# ---------- 主编辑器 ----------
+
+_BRACE_OPEN = "([{"
+_BRACE_CLOSE = ")]}"
+_BRACE_PAIR = {"(": ")", "[": "]", "{": "}", ")": "(", "]": "[", "}": "{"}
+
+
+class CodeEditor(QPlainTextEdit):
+    """IDE-grade Python 代码编辑器."""
+    error_state_changed = Signal(str)  # "" 表示无错; 否则错误描述
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setTabChangesFocus(False)
+        f = QFont()
+        families = [name.strip().strip('"') for name in theme.FONT_MONO.split(",")]
+        f.setFamilies(families)
+        f.setStyleHint(QFont.StyleHint.Monospace)
+        f.setPointSize(10)
+        self.setFont(f)
+        # Tab 宽度 = 4 字符
+        self.setTabStopDistance(QFontMetrics(self.font()).horizontalAdvance(" ") * 4)
+        self.setLineWrapMode(QPlainTextEdit.LineWrapMode.NoWrap)
+
+        # 子组件
+        self._line_number_area = _LineNumberArea(self)
+        self._highlighter = PythonHighlighter(self.document())
+        self._error_marker = _SyntaxErrorMarker(self)
+        self._error_extra: list[QTextEdit.ExtraSelection] = []
+        self._current_line_extra: list[QTextEdit.ExtraSelection] = []
+        self._brace_extra: list[QTextEdit.ExtraSelection] = []
+
+        # 信号
+        self.blockCountChanged.connect(self._update_lna_width)
+        self.updateRequest.connect(self._update_lna)
+        self.cursorPositionChanged.connect(self._on_cursor_position)
+        self._update_lna_width(0)
+        self._on_cursor_position()
+
+    # ---------- 行号区 ----------
+
+    def line_number_area_width(self) -> int:
+        digits = max(3, len(str(max(1, self.blockCount()))))
+        return 14 + QFontMetrics(self.font()).horizontalAdvance("9") * digits
+
+    def _update_lna_width(self, _new_count: int) -> None:
+        self.setViewportMargins(self.line_number_area_width(), 0, 0, 0)
+
+    def _update_lna(self, rect, dy):
+        if dy:
+            self._line_number_area.scroll(0, dy)
+        else:
+            self._line_number_area.update(0, rect.y(), self._line_number_area.width(), rect.height())
+        if rect.contains(self.viewport().rect()):
+            self._update_lna_width(0)
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        cr = self.contentsRect()
+        self._line_number_area.setGeometry(
+            cr.left(), cr.top(), self.line_number_area_width(), cr.height()
+        )
+
+    def line_number_area_paint_event(self, event):
+        painter = QPainter(self._line_number_area)
+        painter.fillRect(event.rect(), _LINE_NUMBER_BG)
+        block = self.firstVisibleBlock()
+        block_number = block.blockNumber()
+        offset_y = self.contentOffset().y()
+        top = int(self.blockBoundingGeometry(block).translated(0, offset_y).top())
+        bottom = top + int(self.blockBoundingRect(block).height())
+        fm = QFontMetrics(self.font())
+        cur_line = self.textCursor().blockNumber()
+        while block.isValid() and top <= event.rect().bottom():
+            if block.isVisible() and bottom >= event.rect().top():
+                number = str(block_number + 1)
+                painter.setPen(_LINE_NUMBER_HOT if block_number == cur_line else _LINE_NUMBER_FG)
+                painter.drawText(
+                    0, top, self._line_number_area.width() - 8, fm.height(),
+                    Qt.AlignmentFlag.AlignRight, number,
+                )
+            block = block.next()
+            top = bottom
+            bottom = top + int(self.blockBoundingRect(block).height())
+            block_number += 1
+
+    # ---------- ExtraSelection 三套 (合并应用) ----------
+
+    def _apply_all_selections(self) -> None:
+        self.setExtraSelections(
+            self._current_line_extra + self._brace_extra + self._error_extra
+        )
+
+    def _on_cursor_position(self) -> None:
+        # 1) 当前行整行淡色背景
+        sel = QTextEdit.ExtraSelection()
+        sel.format.setBackground(_LINE_BG_CURRENT)
+        sel.format.setProperty(QTextCharFormat.Property.FullWidthSelection, True)
+        sel.cursor = self.textCursor()
+        sel.cursor.clearSelection()
+        self._current_line_extra = [sel]
+        # 2) 括号配对
+        self._compute_brace_match()
+        # 行号区刷新
+        self._line_number_area.update()
+        self._apply_all_selections()
+
+    def _compute_brace_match(self) -> None:
+        self._brace_extra = []
+        cursor = self.textCursor()
+        if cursor.hasSelection():
+            return
+        text = self.toPlainText()
+        if not text:
+            return
+        pos = cursor.position()
+        # 检查光标右边/左边相邻字符是否括号
+        for probe_pos in (pos, pos - 1):
+            if 0 <= probe_pos < len(text):
+                ch = text[probe_pos]
+                if ch in _BRACE_OPEN or ch in _BRACE_CLOSE:
+                    match_pos = self._find_match(text, probe_pos, ch)
+                    if match_pos is not None:
+                        self._brace_extra = [
+                            self._make_bg_sel(probe_pos),
+                            self._make_bg_sel(match_pos),
+                        ]
+                    return
+
+    def _make_bg_sel(self, pos: int) -> QTextEdit.ExtraSelection:
+        sel = QTextEdit.ExtraSelection()
+        sel.format.setBackground(_BRACE_BG)
+        cur = QTextCursor(self.document())
+        cur.setPosition(pos)
+        cur.setPosition(pos + 1, QTextCursor.MoveMode.KeepAnchor)
+        sel.cursor = cur
+        return sel
+
+    def _find_match(self, text: str, pos: int, ch: str) -> int | None:
+        """简单括号配对 (不识别字符串/注释)."""
+        if ch in _BRACE_OPEN:
+            target = _BRACE_PAIR[ch]
+            depth = 0
+            for i in range(pos, len(text)):
+                if text[i] == ch:
+                    depth += 1
+                elif text[i] == target:
+                    depth -= 1
+                    if depth == 0:
+                        return i
+        else:
+            target = _BRACE_PAIR[ch]
+            depth = 0
+            for i in range(pos, -1, -1):
+                if text[i] == ch:
+                    depth += 1
+                elif text[i] == target:
+                    depth -= 1
+                    if depth == 0:
+                        return i
+        return None
+
+    def set_error_underline(self, info: tuple | None) -> None:
+        """info = (lineno, offset, end_offset, msg) 或 None 清空."""
+        if info is None:
+            self._error_extra = []
+        else:
+            lineno, offset, end_offset, msg = info
+            doc = self.document()
+            block = doc.findBlockByNumber(max(0, lineno - 1))
+            if not block.isValid():
+                self._error_extra = []
+            else:
+                line_text = block.text()
+                start = max(0, min((offset or 1) - 1, len(line_text)))
+                if end_offset and end_offset > offset:
+                    end = min(end_offset - 1, len(line_text))
+                else:
+                    end = len(line_text)
+                if end <= start:
+                    end = min(start + 1, max(start + 1, len(line_text)))
+                cur = QTextCursor(self.document())
+                cur.setPosition(block.position() + start)
+                cur.setPosition(block.position() + end, QTextCursor.MoveMode.KeepAnchor)
+                fmt = QTextCharFormat()
+                fmt.setUnderlineStyle(QTextCharFormat.UnderlineStyle.WaveUnderline)
+                fmt.setUnderlineColor(_ERROR_UNDERLINE)
+                fmt.setToolTip(f"SyntaxError: {msg}")
+                sel = QTextEdit.ExtraSelection()
+                sel.cursor = cur
+                sel.format = fmt
+                self._error_extra = [sel]
+        self._apply_all_selections()
+
+    # ---------- 智能键盘 ----------
+
+    def keyPressEvent(self, event: QKeyEvent) -> None:
+        key = event.key()
+        mods = event.modifiers()
+
+        # Ctrl + / 切换行注释
+        if mods & Qt.KeyboardModifier.ControlModifier and event.text() == "/":
+            self._toggle_line_comment()
+            return
+
+        # Tab / Shift+Tab — 多行选中时缩进/反缩进
+        if key == Qt.Key.Key_Tab and not (mods & Qt.KeyboardModifier.ShiftModifier):
+            if self._handle_tab(indent=True):
+                return
+            # 单光标: 4 空格
+            self.insertPlainText("    ")
+            return
+        if key == Qt.Key.Key_Backtab or (key == Qt.Key.Key_Tab and mods & Qt.KeyboardModifier.ShiftModifier):
+            self._handle_tab(indent=False)
+            return
+
+        # Enter — 自动缩进
+        if key in (Qt.Key.Key_Return, Qt.Key.Key_Enter) and not (mods & Qt.KeyboardModifier.ShiftModifier):
+            self._auto_indent_newline()
+            return
+
+        # 输入开括号 → 自动补闭括号 (VSCode 风)
+        if event.text() in _BRACE_OPEN:
+            self._insert_brace_pair(event.text())
+            return
+        # 引号自动配对
+        if event.text() in ("'", '"'):
+            self._insert_quote_pair(event.text())
+            return
+
+        super().keyPressEvent(event)
+
+    def _auto_indent_newline(self) -> None:
+        cur = self.textCursor()
+        block = cur.block()
+        line = block.text()
+        # 当前行缩进
+        indent = ""
+        for ch in line:
+            if ch in (" ", "\t"):
+                indent += ch
+            else:
+                break
+        # 行尾冒号 → 额外 +4
+        stripped = line.rstrip()
+        extra = "    " if stripped.endswith(":") else ""
+        cur.insertText("\n" + indent + extra)
+
+    def _handle_tab(self, indent: bool) -> bool:
+        cur = self.textCursor()
+        if not cur.hasSelection():
+            if not indent:
+                # 反缩进单行: 删行首 4 个空格 (或到第一个非空格)
+                block = cur.block()
+                text = block.text()
+                trim = 0
+                for i, ch in enumerate(text[:4]):
+                    if ch == " ":
+                        trim += 1
+                    else:
+                        break
+                if trim:
+                    new_cur = QTextCursor(block)
+                    new_cur.setPosition(block.position())
+                    new_cur.setPosition(block.position() + trim, QTextCursor.MoveMode.KeepAnchor)
+                    new_cur.removeSelectedText()
+                return True
+            return False
+        # 多行选中
+        start, end = cur.selectionStart(), cur.selectionEnd()
+        cur.setPosition(start)
+        start_block = cur.block()
+        cur.setPosition(end)
+        end_block = cur.block()
+        doc = self.document()
+        cur.beginEditBlock()
+        block = start_block
+        while True:
+            cur2 = QTextCursor(block)
+            cur2.setPosition(block.position())
+            if indent:
+                cur2.insertText("    ")
+            else:
+                t = block.text()
+                trim = 0
+                for ch in t[:4]:
+                    if ch == " ":
+                        trim += 1
+                    else:
+                        break
+                if trim:
+                    cur2.setPosition(block.position())
+                    cur2.setPosition(block.position() + trim, QTextCursor.MoveMode.KeepAnchor)
+                    cur2.removeSelectedText()
+            if block == end_block:
+                break
+            block = block.next()
+            if not block.isValid():
+                break
+        cur.endEditBlock()
+        return True
+
+    def _toggle_line_comment(self) -> None:
+        cur = self.textCursor()
+        if cur.hasSelection():
+            start, end = cur.selectionStart(), cur.selectionEnd()
+            cur.setPosition(start)
+            start_block = cur.block()
+            cur.setPosition(end)
+            end_block = cur.block()
+        else:
+            start_block = end_block = cur.block()
+        # 决定加注释 or 删注释: 若所有行都已注释 → 删
+        all_commented = True
+        block = start_block
+        while True:
+            t = block.text().lstrip()
+            if t and not t.startswith("#"):
+                all_commented = False
+            if block == end_block:
+                break
+            block = block.next()
+            if not block.isValid():
+                break
+        cur.beginEditBlock()
+        block = start_block
+        while True:
+            t = block.text()
+            if all_commented:
+                # 删 "# " 或 "#"
+                stripped_idx = len(t) - len(t.lstrip())
+                if t[stripped_idx:stripped_idx + 2] == "# ":
+                    rm_len = 2
+                elif t[stripped_idx:stripped_idx + 1] == "#":
+                    rm_len = 1
+                else:
+                    rm_len = 0
+                if rm_len:
+                    c = QTextCursor(block)
+                    c.setPosition(block.position() + stripped_idx)
+                    c.setPosition(block.position() + stripped_idx + rm_len, QTextCursor.MoveMode.KeepAnchor)
+                    c.removeSelectedText()
+            else:
+                # 加 "# "
+                c = QTextCursor(block)
+                stripped_idx = len(t) - len(t.lstrip())
+                c.setPosition(block.position() + stripped_idx)
+                c.insertText("# ")
+            if block == end_block:
+                break
+            block = block.next()
+            if not block.isValid():
+                break
+        cur.endEditBlock()
+
+    def _insert_brace_pair(self, opener: str) -> None:
+        closer = _BRACE_PAIR[opener]
+        cur = self.textCursor()
+        if cur.hasSelection():
+            # 包裹选区
+            txt = cur.selectedText()
+            cur.insertText(f"{opener}{txt}{closer}")
+            return
+        cur.insertText(opener + closer)
+        cur.movePosition(QTextCursor.MoveOperation.PreviousCharacter)
+        self.setTextCursor(cur)
+
+    def _insert_quote_pair(self, q: str) -> None:
+        cur = self.textCursor()
+        # 如果光标右边已是同样引号, 直接跳过 (不重复)
+        text = self.toPlainText()
+        if cur.position() < len(text) and text[cur.position()] == q:
+            cur.movePosition(QTextCursor.MoveOperation.NextCharacter)
+            self.setTextCursor(cur)
+            return
+        if cur.hasSelection():
+            sel = cur.selectedText()
+            cur.insertText(f"{q}{sel}{q}")
+            return
+        cur.insertText(q + q)
+        cur.movePosition(QTextCursor.MoveOperation.PreviousCharacter)
+        self.setTextCursor(cur)

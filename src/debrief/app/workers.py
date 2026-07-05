@@ -1,0 +1,269 @@
+"""QThread workers — 后台异步任务 (LLM / 项目扫描).
+
+从 main_window.py 抽出, 避免 UI 文件被 worker 实现细节淹没.
+所有 AsyncWorker 子类的 `asyncio.new_event_loop()` 模板都在基类里.
+"""
+from __future__ import annotations
+
+import time
+from pathlib import Path
+from typing import TYPE_CHECKING
+
+from PySide6.QtCore import QThread, Signal
+from loguru import logger
+
+from ..engine import (
+    agent_discovery, concept_extractor, conversation_parser,
+    daily_summary, knowledge_debt, project_namer, project_scanner,
+)
+from ..util.async_worker import AsyncWorker
+
+if TYPE_CHECKING:
+    from ..core.llm_router import LLMRouter
+    from ..data.db import DB
+
+
+class ImportWorker(QThread):
+    """后台扫描项目: concept 提取 + Claude Code 历史解析."""
+    progress = Signal(str)
+    finished_ok = Signal(int, dict)   # project_id, summary_dict
+    finished_err = Signal(str)
+
+    def __init__(self, project_root: Path, db: "DB"):
+        super().__init__()
+        self._root = project_root
+        self._db = db
+
+    def run(self) -> None:
+        try:
+            self.progress.emit("正在扫描 Python 文件…")
+            files = project_scanner.list_python_files(self._root)
+            name = project_scanner.project_display_name(self._root)
+            project_id = self._db.upsert_project(str(self._root), name)
+
+            self.progress.emit(f"分析 AST 提取概念 ({len(files)} 个文件)… 大文件可能 10-30 秒")
+            concepts = concept_extractor.extract_all(files, self._root)
+            self.progress.emit(f"概念提取完成 ({len(concepts)} 个), 写入数据库…")
+            added = self._db.add_concepts(project_id, concepts)
+
+            self.progress.emit("查找 Claude Code 历史对话…")
+            session_files = agent_discovery.find_claude_session_files(self._root)
+            history_items: list[dict] = []
+            for sf in session_files:
+                history_items.extend(conversation_parser.parse_session_file(sf))
+            conversation_parser.precompute_mentioned_files(history_items)
+            self._db.replace_agent_history(project_id, "claude_code", history_items)
+
+            self.finished_ok.emit(project_id, {
+                "files": len(files),
+                "concepts_added": added,
+                "concepts_total": len(concepts),
+                "history_sessions": len(session_files),
+                "history_items": len(history_items),
+            })
+        except Exception as e:
+            logger.exception("导入失败")
+            self.finished_err.emit(str(e))
+
+
+class TaglineWorker(AsyncWorker):
+    """LLM 给每个项目生成中文标签 (10-15 字). 跑完一个就 emit one_done."""
+    one_done = Signal(str, str)
+    all_done = Signal()
+
+    def __init__(self, router: "LLMRouter", paths: list[str]):
+        super().__init__()
+        self._router = router
+        self._paths = paths
+
+    async def _work(self) -> None:
+        for path in self._paths:
+            try:
+                tag = await project_namer.summarize_and_cache(self._router, path)
+            except Exception:
+                logger.exception("summarize {} 失败", path)
+                continue
+            if tag:
+                self.one_done.emit(path, tag)
+
+    def _on_ok(self, _result) -> None:
+        self.all_done.emit()
+
+    def _on_err(self, _e: Exception) -> None:
+        self.all_done.emit()
+
+
+class DebtWorker(AsyncWorker):
+    """LLM 生成知识负债摘要."""
+    finished_ok = Signal(str)
+    finished_err = Signal(str)
+
+    def __init__(self, router: "LLMRouter", concepts: list[dict], project_name: str):
+        super().__init__()
+        self._router = router
+        self._concepts = concepts
+        self._project_name = project_name
+
+    async def _work(self) -> str:
+        return await knowledge_debt.generate_summary(
+            self._router, self._concepts, self._project_name,
+        )
+
+    def _on_ok(self, summary: str) -> None:
+        self.finished_ok.emit(summary)
+
+    def _on_err(self, e: Exception) -> None:
+        self.finished_err.emit(str(e))
+
+
+class CurriculumSkeletonWorker(AsyncWorker):
+    """LLM 生成课程骨架."""
+    finished_ok = Signal(object)
+    finished_err = Signal(str)
+
+    def __init__(self, router: "LLMRouter", project_id: int, project_path: str,
+                 concepts: list, user_profile: dict | None,
+                 cross_mastered: list[str] | None = None,
+                 cross_learning: list[str] | None = None):
+        super().__init__()
+        self._router = router
+        self._project_id = project_id
+        self._project_path = project_path
+        self._concepts = concepts
+        self._user_profile = user_profile
+        self._cross_mastered = cross_mastered or []
+        self._cross_learning = cross_learning or []
+        # 用于 thinking_indicator 跨 widget 重建时显示真实 elapsed
+        self.start_ts: float = time.time()
+
+    async def _work(self):
+        from ..engine import curriculum_planner
+        return await curriculum_planner.generate_skeleton(
+            self._router, self._project_id, self._project_path,
+            self._concepts, self._user_profile,
+            cross_mastered=self._cross_mastered,
+            cross_learning=self._cross_learning,
+        )
+
+    def _on_ok(self, curr) -> None:
+        if curr:
+            self.finished_ok.emit(curr)
+        else:
+            self.finished_err.emit("LLM 没返回合法 JSON, 重试或换个项目看看")
+
+    def _on_err(self, e: Exception) -> None:
+        self.finished_err.emit(str(e))
+
+
+class LessonDetailWorker(AsyncWorker):
+    """LLM 生成单 lesson 详情."""
+    finished_ok = Signal(str, object)
+    finished_err = Signal(str, str)
+
+    def __init__(self, router, curriculum, lesson_id: str, user_profile: dict | None):
+        super().__init__()
+        self._router = router
+        self._curr = curriculum
+        self._lesson_id = lesson_id
+        self._profile = user_profile
+        # 用于 thinking_indicator 跨 widget 重建时显示真实 elapsed
+        self.start_ts: float = time.time()
+
+    async def _work(self):
+        from ..engine import curriculum_planner
+        return await curriculum_planner.generate_lesson_detail(
+            self._router, self._curr, self._lesson_id, self._profile,
+        )
+
+    def _on_ok(self, detail) -> None:
+        if detail:
+            self.finished_ok.emit(self._lesson_id, detail)
+        else:
+            self.finished_err.emit(self._lesson_id, "LLM 没返回合法 JSON")
+
+    def _on_err(self, e: Exception) -> None:
+        self.finished_err.emit(self._lesson_id, str(e))
+
+
+class GradeWorker(AsyncWorker):
+    """LLM 判分."""
+    finished_ok = Signal(str, str, str)
+    finished_err = Signal(str, str)
+
+    def __init__(self, router, lesson_id: str, exercise, user_answer: str):
+        super().__init__()
+        self._router = router
+        self._lesson_id = lesson_id
+        self._exercise = exercise
+        self._answer = user_answer
+
+    async def _work(self):
+        from ..engine import curriculum_planner
+        return await curriculum_planner.grade_exercise(
+            self._router, self._exercise, self._answer,
+        )
+
+    def _on_ok(self, result) -> None:
+        grade, fb = result
+        self.finished_ok.emit(self._lesson_id, grade, fb)
+
+    def _on_err(self, e: Exception) -> None:
+        self.finished_err.emit(self._lesson_id, str(e))
+
+
+class ExerciseRetryWorker(AsyncWorker):
+    """Task C: 用户答错时, 后台让 LLM 出一道同 type 不同考点的新题."""
+    finished_ok = Signal(str, object)   # lesson_key, new_exercise
+    finished_err = Signal(str, str)     # lesson_key, error_msg
+
+    def __init__(self, router: "LLMRouter", lesson_key: str, curriculum,
+                 lesson_id: str, old_exercise, user_answer: str, grade_feedback: str):
+        super().__init__()
+        self._router = router
+        self._lesson_key = lesson_key
+        self._curr = curriculum
+        self._lesson_id = lesson_id
+        self._old_ex = old_exercise
+        self._answer = user_answer
+        self._feedback = grade_feedback
+        # 后台任务, 不阻 UI
+        self._user_facing = False
+
+    async def _work(self):
+        from ..engine import curriculum_planner
+        return await curriculum_planner.generate_retry_exercise(
+            self._router, self._curr, self._lesson_id,
+            self._old_ex, self._answer, self._feedback,
+        )
+
+    def _on_ok(self, new_ex) -> None:
+        if new_ex is None:
+            self.finished_err.emit(self._lesson_key, "LLM 没出合法 JSON")
+        else:
+            self.finished_ok.emit(self._lesson_key, new_ex)
+
+    def _on_err(self, e: Exception) -> None:
+        self.finished_err.emit(self._lesson_key, str(e))
+
+
+class DailySummaryWorker(AsyncWorker):
+    """LLM 生成每日复盘总结."""
+    finished_ok = Signal(str)
+    finished_err = Signal(str)
+
+    def __init__(self, router: "LLMRouter", date_str: str, day_messages: list[dict]):
+        super().__init__()
+        self._router = router
+        self._date = date_str
+        self._msgs = day_messages
+
+    async def _work(self) -> str:
+        return await daily_summary.generate_summary(
+            self._router, self._date, self._msgs,
+        )
+
+    def _on_ok(self, summary: str) -> None:
+        self.finished_ok.emit(summary)
+
+    def _on_err(self, e: Exception) -> None:
+        self.finished_err.emit(str(e))

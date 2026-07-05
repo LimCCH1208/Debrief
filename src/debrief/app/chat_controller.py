@@ -1,0 +1,291 @@
+"""ChatController — code line 选中 + 流式 LLM 调用 + concept 状态升级.
+
+从 MainWindow 抽出来. 三个主入口:
+- on_user_question: 用户在输入框打字 → free 模式
+- on_explain_line_requested: 「解释第 N 行」按钮 → anchor 模式 (≤110 字 3 段)
+- on_expansion_requested: 3 按钮 [📖原理/🔀替代/⚠如果不] → free + 预定 prompt
+"""
+from __future__ import annotations
+
+from pathlib import Path
+from typing import TYPE_CHECKING
+
+from loguru import logger
+
+from ..core.llm_router import LLMConfig
+from ..engine import debrief_prompter
+from ..util.line_context import LineContext
+from ..ui.settings_dialog import SettingsDialog
+
+if TYPE_CHECKING:
+    from ..ui.main_window import MainWindow
+
+
+class ChatController:
+    """处理: code panel 行选中 / chat panel 流式提问 / concept 状态升级 / 概念点击."""
+
+    def __init__(self, mw: "MainWindow"):
+        self._mw = mw
+
+    # ===================== 行选中 =====================
+
+    def on_line_focused(self, file_rel: str, line: int, line_text: str) -> None:
+        self._mw._current_ctx = LineContext(file_rel=file_rel, line=line, line_text=line_text)
+        self._mw._chat_panel.set_current_context(file_rel, line, line_text)
+
+    # ===================== 用户画像 =====================
+
+    def build_user_profile(self) -> dict | None:
+        """把 self._concepts 按 status 分桶, 倒序去重 — 没项目/没概念返回 None."""
+        mw = self._mw
+        if not mw._concepts:
+            return None
+        mastered, learning, pending = [], [], []
+        for c in sorted(mw._concepts, key=lambda x: x.get("id", 0), reverse=True):
+            name = (c.get("name") or "").strip()
+            if not name:
+                continue
+            status = c.get("status") or "pending"
+            if status == "mastered":
+                mastered.append(name)
+            elif status == "learning":
+                learning.append(name)
+            else:
+                pending.append(name)
+        return {"mastered": mastered, "learning": learning, "pending": pending}
+
+    # ===================== API key 检查 =====================
+
+    def ensure_api_key(self) -> bool:
+        mw = self._mw
+        if mw._cfg.get("api_key"):
+            return True
+        dlg = SettingsDialog(mw._cfg, mw)
+        if dlg.exec() == SettingsDialog.DialogCode.Accepted:
+            mw._router.update_config(mw._build_llm_config())
+            return bool(mw._cfg.get("api_key"))
+        return False
+
+    # ===================== 用户提问入口 (3 种) =====================
+
+    def on_user_question(self, question: str) -> None:
+        """输入框打字 → 自由对话 (5-10 句话)."""
+        self.send_to_llm(question, mode="free")
+
+    def on_explain_line_requested(self, line: int) -> None:
+        """「解释第 N 行」按钮 → anchor 模式."""
+        self.send_to_llm(f"解释第 {line} 行", mode="anchor")
+
+    def on_expansion_requested(self, kind: str) -> None:
+        """3 按钮 [📖原理 / 🔀替代写法 / ⚠如果不…] → 预定 prompt + free 模式."""
+        prompt = debrief_prompter.EXPANSION_PROMPTS.get(kind)
+        if not prompt:
+            logger.warning("未知 expansion kind: {}", kind)
+            return
+        label = {
+            "principle": "📖 原理",
+            "alternatives": "🔀 替代写法",
+            "if_not": "⚠ 如果不这么写",
+        }.get(kind, kind)
+        self._mw._chat_panel.add_user_bubble(f"点了 [{label}]")
+        self.send_to_llm(prompt, mode="free")
+
+    def send_to_llm(self, user_question: str, *, mode: str = "free") -> None:
+        """共用的 LLM 流式调用入口.
+
+        mode:
+          - "free" (默认 5-10 句)
+          - "anchor" (≤110 字 3 段, 「解释第 N 行」按钮用)
+        用户气泡由 chat_panel (input 提交) 或 caller 显式添加.
+        """
+        mw = self._mw
+        if not mw._current_ctx:
+            mw._chat_panel.append_error("先在左侧点一行代码再提问。")
+            return
+        if not self.ensure_api_key():
+            mw._chat_panel.append_error("未配置 API Key。")
+            return
+        file_rel = mw._current_ctx.file_rel
+        line = mw._current_ctx.line
+        line_text = mw._current_ctx.line_text
+        source_lines = mw._code_panel.current_file_lines()
+        code_ctx, _ = debrief_prompter.slice_code_context(source_lines, line)
+
+        # 历史检索 (按当前文件 stem)
+        stem = Path(file_rel).stem
+        history = (
+            mw._db.find_agent_history_for_file(mw._project_id, stem, limit=8)
+            if mw._project_id else []
+        )
+        snippets = [f"[{h['role']}] {h['content'][:600]}" for h in history]
+
+        # 同一 session 内的之前消息 (debrief 对话历史)
+        prior: list[dict] = []
+        if mw._current_session_id is None and mw._project_id is not None:
+            mw._current_session_id = mw._db.create_session(mw._project_id, file_rel, line)
+        elif mw._current_session_id is not None:
+            prior = mw._db.list_messages(mw._current_session_id)[-6:]
+
+        if mw._current_session_id is not None:
+            mw._db.add_message(mw._current_session_id, "user", user_question)
+
+        # 拼用户画像 — 按 status 分桶, 给 LLM 看 ZPD
+        user_profile = self.build_user_profile()
+
+        messages = debrief_prompter.build_messages(
+            file_path=file_rel,
+            line=line,
+            selected_line=line_text,
+            code_context=code_ctx,
+            history_snippets=snippets,
+            user_question=user_question,
+            prior_messages=prior,
+            mode=mode,
+            user_profile=user_profile,
+        )
+
+        # 告诉 chat_panel 这次流式属于哪种模式 (anchor 流完会插 3 按钮卡片)
+        mw._chat_panel.set_stream_mode(mode)
+
+        router = mw._router
+
+        def build_stream():
+            return router.ask_with_messages(messages)
+
+        mw._chat_panel.start_stream(build_stream)
+
+    # ===================== Step 2m: 段落 inline review chat =====================
+
+    def send_inline_review(
+        self,
+        *,
+        lesson_title: str,
+        lesson_content_md: str,
+        paragraph_text: str,
+        question: str,
+        on_chunk,
+        on_done,
+        on_err,
+    ):
+        """从 lesson 段落下方的 inline review widget 触发流式 LLM 调用.
+
+        callback 是 widget 的 slot (append_chunk / mark_done / append_error),
+        Signal 跨线程会自动排队到 GUI 线程, 安全.
+
+        持引用防 GC: 把 (thread, worker) 存到 self._inline_threads.
+        """
+        mw = self._mw
+        if not self.ensure_api_key():
+            on_err("未配置 API Key")
+            return None
+        from ..engine import debrief_prompter
+        from ..ui.chat_panel import StreamWorker
+        from PySide6.QtCore import QThread
+
+        profile = self.build_user_profile()
+        messages = debrief_prompter.build_inline_review_messages(
+            lesson_title=lesson_title,
+            lesson_content_md=lesson_content_md,
+            paragraph_text=paragraph_text,
+            user_question=question,
+            user_profile=profile,
+        )
+
+        router = mw._router
+
+        def build_stream():
+            return router.ask_with_messages(messages)
+
+        worker = StreamWorker(build_stream)
+        thread = QThread()
+        worker.moveToThread(thread)
+        worker.chunk.connect(on_chunk)
+        worker.finished.connect(lambda txt: (on_done(txt), thread.quit()))
+        worker.failed.connect(lambda err: (on_err(err), thread.quit()))
+        thread.started.connect(worker.run)
+
+        # 持引用防 GC. thread.finished 时清理.
+        if not hasattr(self, "_inline_threads"):
+            self._inline_threads: list[tuple] = []
+        entry = (thread, worker)
+        self._inline_threads.append(entry)
+
+        def _cleanup():
+            try:
+                self._inline_threads.remove(entry)
+            except ValueError:
+                pass
+            worker.deleteLater()
+            thread.deleteLater()
+
+        thread.finished.connect(_cleanup)
+        thread.start()
+        return worker
+
+    # ===================== 流式结束 → concept 状态升级 =====================
+
+    def on_assistant_done(self, full_text: str) -> None:
+        from ..ui.main_window import _word_match
+        mw = self._mw
+        if mw._current_session_id is not None:
+            mw._db.add_message(mw._current_session_id, "assistant", full_text)
+        if mw._project_id is None:
+            return
+        mentioned = []
+        for c in mw._concepts:
+            name = c["name"] or ""
+            if not name:
+                continue
+            candidates: set[str] = {name}
+            stripped = name
+            for prefix in ("async def ", "def ", "class "):
+                if stripped.startswith(prefix):
+                    stripped = stripped[len(prefix):]
+                    candidates.add(stripped)
+                    break
+            if "." in stripped:
+                candidates.add(stripped.rsplit(".", 1)[-1])
+            if any(_word_match(c_, full_text) for c_ in candidates):
+                mentioned.append(name)
+                mw._concept_panel.update_status_by_name(name, "learning")
+        if mentioned:
+            mw._db.update_concepts_status_by_names(mw._project_id, mentioned, "learning")
+            # 同步到跨项目知识库 (user_knowledge): chat 中提及 = learning
+            try:
+                mw._db.bulk_upsert_user_concepts(mentioned, "learning", mw._project_id)
+            except Exception:
+                logger.exception("bulk_upsert_user_concepts 失败 (chat learning)")
+            # v3 mastery_ladder 链路 (聊天 = partial, 不变 level; 留接口可扩展)
+            try:
+                from ..engine import mastery_ladder
+                for c in mentioned:
+                    if hasattr(mw._db, "get_mastery_level"):
+                        current = mw._db.get_mastery_level(c)
+                    else:
+                        current = 0
+                    new_level = mastery_ladder.apply_grade(current, "partial")
+                    if new_level != current and hasattr(mw._db, "update_mastery_level"):
+                        mw._db.update_mastery_level(c, new_level)
+            except Exception:
+                logger.exception("mastery_ladder v3 升级失败 (chat partial, 静默)")
+
+    # ===================== 概念面板交互 =====================
+
+    def on_concept_clicked(self, concept_id: int, name: str) -> None:
+        mw = self._mw
+        for c in mw._concepts:
+            if c["id"] == concept_id and c.get("file_path"):
+                full = mw._project_root / c["file_path"] if mw._project_root else None
+                if full and full.exists():
+                    mw._code_panel.open_file(full)
+                    if c.get("line"):
+                        mw._code_panel._code.select_line(int(c["line"]))
+                break
+
+    def on_concept_ask_ai(self, concept_id: int, name: str) -> None:
+        """双击概念 → 跳代码 + 让 AI 解释这个概念."""
+        mw = self._mw
+        self.on_concept_clicked(concept_id, name)
+        if mw._current_ctx is None:
+            mw._chat_panel.set_current_context(f"概念: {name}", 0, name)
+        mw._chat_panel._on_user_submit(f"什么是 {name}？我在这段代码里为什么用到它？")

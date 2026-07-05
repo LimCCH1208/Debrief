@@ -1,0 +1,90 @@
+CREATE TABLE IF NOT EXISTS project (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    path        TEXT UNIQUE NOT NULL,
+    name        TEXT NOT NULL,
+    imported_at TEXT NOT NULL,
+    debt_summary TEXT
+);
+
+CREATE TABLE IF NOT EXISTS concept (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    project_id  INTEGER NOT NULL,
+    name        TEXT NOT NULL,
+    file_path   TEXT,
+    line        INTEGER,
+    kind        TEXT,
+    status      TEXT DEFAULT 'pending',
+    first_seen  TEXT NOT NULL,
+    UNIQUE(project_id, name, file_path, line),
+    FOREIGN KEY (project_id) REFERENCES project(id)
+);
+
+CREATE TABLE IF NOT EXISTS session (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    project_id  INTEGER NOT NULL,
+    file_path   TEXT,
+    line        INTEGER,
+    started_at  TEXT NOT NULL,
+    FOREIGN KEY (project_id) REFERENCES project(id)
+);
+
+CREATE TABLE IF NOT EXISTS message (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    session_id  INTEGER NOT NULL,
+    role        TEXT NOT NULL,
+    content     TEXT NOT NULL,
+    ts          TEXT NOT NULL,
+    FOREIGN KEY (session_id) REFERENCES session(id)
+);
+
+CREATE TABLE IF NOT EXISTS agent_history (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    project_id      INTEGER NOT NULL,
+    source          TEXT NOT NULL,
+    session_uuid    TEXT,
+    ts              TEXT,
+    role            TEXT,
+    content         TEXT NOT NULL,
+    mentioned_files TEXT,
+    FOREIGN KEY (project_id) REFERENCES project(id)
+);
+
+CREATE TABLE IF NOT EXISTS daily_summary (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    project_id      INTEGER,
+    date            TEXT NOT NULL,
+    summary         TEXT NOT NULL,
+    sessions_count  INTEGER DEFAULT 0,
+    messages_count  INTEGER DEFAULT 0,
+    concepts_learned INTEGER DEFAULT 0,
+    created_at      TEXT NOT NULL,
+    UNIQUE(project_id, date)
+);
+
+CREATE TABLE IF NOT EXISTS exercise_attempt (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    session_id      INTEGER,
+    code            TEXT NOT NULL,
+    stdout          TEXT,
+    stderr          TEXT,
+    exit_code       INTEGER,
+    elapsed_ms      INTEGER,
+    ts              TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS user_knowledge (
+    concept_name    TEXT PRIMARY KEY,
+    mastery         TEXT NOT NULL DEFAULT 'learning',  -- pending / learning / mastered
+    category        TEXT,                              -- Python基础/标准库/第三方/项目特有, MVP 留 NULL
+    first_seen      TEXT NOT NULL,
+    last_updated    TEXT NOT NULL,
+    source_projects TEXT NOT NULL DEFAULT '[]',        -- JSON list of project_ids
+    sessions_count  INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE INDEX IF NOT EXISTS idx_concept_project ON concept(project_id);
+CREATE INDEX IF NOT EXISTS idx_message_session ON message(session_id);
+CREATE INDEX IF NOT EXISTS idx_agent_history_project ON agent_history(project_id);
+CREATE INDEX IF NOT EXISTS idx_daily_summary_date ON daily_summary(date);
+CREATE INDEX IF NOT EXISTS idx_message_ts ON message(ts);
+CREATE INDEX IF NOT EXISTS idx_user_knowledge_mastery ON user_knowledge(mastery);

@@ -1,0 +1,904 @@
+"""Step 2f: AI 老师带着走 — 课程大纲生成器 + JSON 缓存.
+
+工艺:
+- 阶段 A (generate_skeleton): 一次性调 LLM 出全部 lesson 标题/前置/概念引用 (节数由项目内容自然决定)
+- 阶段 B (generate_lesson_detail): 用户点开 lesson N 时按需调 LLM 出详情 (content_md + predict output 例题)
+- 阶段 C (grade_exercise): 用户答完判分
+
+缓存: %APPDATA%/debrief/curriculum_<project_id>.json
+所有 LLM 调用都用 JSON mode + 失败兜底 parse.
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+from dataclasses import asdict, dataclass, field
+from datetime import datetime
+from pathlib import Path
+
+from loguru import logger
+
+from ..core.llm_router import LLMRouter
+from . import debrief_prompter
+
+
+# =============== 数据结构 ===============
+
+@dataclass
+class CodeRef:
+    file: str
+    lines: list[int]
+    why_relevant: str = ""
+
+
+@dataclass
+class Exercise:
+    type: str = "predict_output"
+    intro: str = ""
+    code: str = ""
+    expected_output: str = ""
+    hint: str = ""
+    explanation: str = ""
+    options: list[str] = field(default_factory=list)  # MCQ 4 个选项, 其它题型空
+    user_answer: str = ""
+    grade: str = ""  # "correct" / "partial" / "wrong" / ""
+    feedback: str = ""
+
+
+@dataclass
+class LessonDetail:
+    content_md: str = ""
+    user_code_refs: list[CodeRef] = field(default_factory=list)
+    exercise: Exercise | None = None  # 旧字段, 兼容已有缓存
+    exercises: list[Exercise] = field(default_factory=list)  # Step 2g: 多道例题
+
+
+@dataclass
+class LessonSpec:
+    id: str
+    title: str
+    part: int = 1  # Step 2g: 1=Python入门 / 2=你项目里的 / 3=进阶 / 4=综合复盘
+    prereqs: list[str] = field(default_factory=list)
+    concept_refs: list[str] = field(default_factory=list)
+    user_code_refs: list[CodeRef] = field(default_factory=list)
+    estimated_minutes: int = 5
+    status: str = "pending"  # pending / current / completed
+
+
+CURRICULUM_PROMPT_VERSION = 7  # v7: 去掉数字区间, 改颗粒度铁律 (内容定数量, 每一步够细)
+
+# Step 2k+: 混合路由 — 不同任务用不同模型
+# - skeleton: 结构化大输出, 不需 reasoning. 用 flash 快 5-6 倍
+# - detail: 需要 worked example / 类比 / 例题可推, reasoning 加分大. 用 config.model (默认 v4-pro)
+# - grade: 简短判分, reasoning 帮助有限, 用 flash 省时
+# 若 config.model 本身就是 flash, fast 路径直接退化为 None (用 default)
+FAST_MODEL = "deepseek/deepseek-v4-flash"
+
+
+@dataclass
+class Curriculum:
+    project_id: int
+    project_path: str
+    generated_at: str
+    prompt_version: int = CURRICULUM_PROMPT_VERSION
+    skeleton: list[LessonSpec] = field(default_factory=list)
+    details: dict[str, LessonDetail] = field(default_factory=dict)
+
+
+# =============== 缓存路径 ===============
+
+def _appdata() -> Path:
+    p = Path(os.environ.get("APPDATA") or Path.home()) / "debrief"
+    p.mkdir(parents=True, exist_ok=True)
+    return p
+
+
+def cache_path(project_id: int) -> Path:
+    return _appdata() / f"curriculum_{project_id}.json"
+
+
+def load_curriculum(project_id: int) -> Curriculum | None:
+    p = cache_path(project_id)
+    if not p.exists():
+        return None
+    try:
+        data = json.loads(p.read_text(encoding="utf-8"))
+        # prompt 版本不匹配 → 自动作废, 强制 regenerate
+        cached_ver = int(data.get("prompt_version", 0))
+        if cached_ver < CURRICULUM_PROMPT_VERSION:
+            logger.info("curriculum cache v{} < current v{}, auto-regen",
+                        cached_ver, CURRICULUM_PROMPT_VERSION)
+            try:
+                p.unlink()
+            except OSError:
+                pass
+            return None
+        # 反序列化嵌套结构
+        skeleton = [
+            LessonSpec(
+                id=l["id"],
+                title=l["title"],
+                part=int(l.get("part", 1)),
+                prereqs=l.get("prereqs", []),
+                concept_refs=l.get("concept_refs", []),
+                user_code_refs=[CodeRef(**r) for r in l.get("user_code_refs", [])],
+                estimated_minutes=l.get("estimated_minutes", 5),
+                status=l.get("status", "pending"),
+            )
+            for l in data.get("skeleton", [])
+        ]
+        details = {}
+        for lid, d in data.get("details", {}).items():
+            ex_data = d.get("exercise")
+            ex = Exercise(**ex_data) if ex_data else None
+            exercises = [Exercise(**e) for e in d.get("exercises", []) if isinstance(e, dict)]
+            details[lid] = LessonDetail(
+                content_md=d.get("content_md", ""),
+                user_code_refs=[CodeRef(**r) for r in d.get("user_code_refs", [])],
+                exercise=ex,
+                exercises=exercises,
+            )
+        return Curriculum(
+            project_id=data["project_id"],
+            project_path=data["project_path"],
+            generated_at=data["generated_at"],
+            skeleton=skeleton,
+            details=details,
+        )
+    except (OSError, json.JSONDecodeError, KeyError, TypeError) as e:
+        logger.warning("load_curriculum failed: {}", e)
+        return None
+
+
+def save_curriculum(c: Curriculum) -> None:
+    try:
+        data = {
+            "project_id": c.project_id,
+            "project_path": c.project_path,
+            "generated_at": c.generated_at,
+            "prompt_version": c.prompt_version,
+            "skeleton": [asdict(s) for s in c.skeleton],
+            "details": {lid: asdict(d) for lid, d in c.details.items()},
+        }
+        cache_path(c.project_id).write_text(
+            json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8"
+        )
+    except OSError as e:
+        logger.warning("save_curriculum failed: {}", e)
+
+
+# =============== 项目元信息收集 ===============
+
+def _build_file_tree(project_path: Path, max_files: int = 40) -> str:
+    """顶层 + 一级子目录 + 入口文件列表, 限制总条目数."""
+    lines = []
+    try:
+        items = sorted(project_path.iterdir(), key=lambda p: (not p.is_dir(), p.name))
+        for it in items[:max_files]:
+            if it.name.startswith(".") or it.name in {"__pycache__", "node_modules", "venv", ".venv"}:
+                continue
+            lines.append(f"{'📁' if it.is_dir() else '📄'} {it.name}")
+    except OSError:
+        pass
+    return "\n".join(lines) or "(空目录)"
+
+
+def _gather_entry_code(project_path: Path, max_chars: int = 4000) -> str:
+    """收集主要入口文件的前 50 行内容, 给 LLM 看项目长啥样."""
+    candidates = [
+        "main.py", "app.py", "__main__.py", "run.py",
+        "src/main.py", "src/__main__.py",
+        "index.js", "index.ts", "server.js", "server.ts",
+        "Cargo.toml", "pyproject.toml", "package.json",
+    ]
+    out = []
+    used = 0
+    for rel in candidates:
+        f = project_path / rel
+        if not f.exists() or not f.is_file():
+            continue
+        try:
+            with f.open("r", encoding="utf-8", errors="replace") as fh:
+                head = "".join(fh.readline() for _ in range(50))
+            chunk = f"### {rel} (前 50 行)\n```\n{head}\n```\n"
+            if used + len(chunk) > max_chars:
+                break
+            out.append(chunk)
+            used += len(chunk)
+        except OSError:
+            continue
+    return "\n".join(out) or "(没找到典型入口文件)"
+
+
+def _format_concept_list(concepts: list[dict], max_items: int = 40) -> str:
+    """简短的"项目里有这些概念"列表, 让 LLM 知道边界."""
+    if not concepts:
+        return "(暂无概念扫描结果)"
+    seen = set()
+    lines = []
+    for c in concepts:
+        n = (c.get("name") or "").strip()
+        if not n or n in seen:
+            continue
+        seen.add(n)
+        kind = c.get("kind", "")
+        lines.append(f"- {n} ({kind})")
+        if len(lines) >= max_items:
+            break
+    return "\n".join(lines)
+
+
+# =============== JSON 解析容错 ===============
+
+def _extract_json(raw: str) -> dict | None:
+    """LLM 可能在 JSON 外面加各种废话, 容错抠 JSON 出来. 多种 fallback 顺序尝试."""
+    raw = (raw or "").strip()
+    if not raw:
+        return None
+
+    # Try 1: 直接 parse (LLM 严格模式时)
+    try:
+        return json.loads(raw)
+    except json.JSONDecodeError:
+        pass
+
+    # Try 2: 剥 markdown 代码块 ```json...``` 或 ```...```
+    for pattern in (r"```json\s*(\{.*?\})\s*```", r"```\s*(\{.*?\})\s*```"):
+        m = re.search(pattern, raw, re.DOTALL)
+        if m:
+            try:
+                return json.loads(m.group(1))
+            except json.JSONDecodeError:
+                pass
+
+    # Try 3: 找第一个 { 配对的 } (考虑嵌套, 计数法)
+    first = raw.find("{")
+    if first == -1:
+        logger.warning("_extract_json: no `{` in raw")
+        return None
+    depth = 0
+    in_string = False
+    escape = False
+    end = -1
+    for i in range(first, len(raw)):
+        ch = raw[i]
+        if escape:
+            escape = False
+            continue
+        if ch == "\\" and in_string:
+            escape = True
+            continue
+        if ch == '"':
+            in_string = not in_string
+            continue
+        if in_string:
+            continue
+        if ch == "{":
+            depth += 1
+        elif ch == "}":
+            depth -= 1
+            if depth == 0:
+                end = i
+                break
+    if end != -1:
+        try:
+            return json.loads(raw[first:end + 1])
+        except json.JSONDecodeError as e:
+            logger.warning("_extract_json balanced-brace fail: {}", e)
+
+    # Try 4: 最后冒险 — 第一个 { 到最后一个 } (旧逻辑)
+    last = raw.rfind("}")
+    if last > first:
+        try:
+            return json.loads(raw[first:last + 1])
+        except json.JSONDecodeError as e:
+            logger.warning("_extract_json wide-span fail: {}", e)
+
+    # Try 5: 截断恢复 — LLM reasoning 把 token 吃光, JSON 写一半被切, 自动补尾
+    # 策略: 从 first 开始扫描, 跟踪 string/object/array 栈, 在最近的"安全切点"(逗号或对象/数组开始)截掉,
+    # 然后按栈倒序补 ] } 关闭
+    recovered = _recover_truncated_json(raw[first:])
+    if recovered:
+        try:
+            return json.loads(recovered)
+        except json.JSONDecodeError as e:
+            logger.warning("_extract_json truncation-recover fail: {}", e)
+    return None
+
+
+def _recover_truncated_json(s: str) -> str | None:
+    """LLM 输出在 JSON 字符串/数组/对象中间被切, 把尾巴砍到上一个安全点 + 补关闭符号."""
+    stack: list[str] = []  # 栈, 元素是 '{', '[', '"'
+    in_string = False
+    escape = False
+    last_safe = -1  # 最后一个"安全"位置 (顶层在 array/object 内部的元素分隔点之后)
+    for i, ch in enumerate(s):
+        if escape:
+            escape = False
+            continue
+        if in_string:
+            if ch == "\\":
+                escape = True
+            elif ch == '"':
+                in_string = False
+                stack.pop()  # 弹出 '"'
+            continue
+        if ch == '"':
+            in_string = True
+            stack.append('"')
+            continue
+        if ch == "{":
+            stack.append("{")
+            last_safe = i + 1  # 进入对象后, 位置就安全
+        elif ch == "[":
+            stack.append("[")
+            last_safe = i + 1
+        elif ch == "}":
+            if stack and stack[-1] == "{":
+                stack.pop()
+                last_safe = i + 1
+            else:
+                return None
+        elif ch == "]":
+            if stack and stack[-1] == "[":
+                stack.pop()
+                last_safe = i + 1
+            else:
+                return None
+        elif ch == "," and not in_string:
+            # 逗号在 object/array 顶层 = 一个 element 结束, 安全
+            if stack and stack[-1] in ("{", "["):
+                last_safe = i  # 注意: 不包括逗号, 后面要补关闭符号
+    # 如果到末尾仍在 string 里, 砍掉这段未关闭字符串
+    if in_string and last_safe > 0:
+        truncated = s[:last_safe]
+    else:
+        truncated = s[:last_safe] if last_safe > 0 else s
+    # 找到上面 truncate 点后仍未闭合的栈, 用闭合符号补尾
+    rebuilt = truncated
+    # 重新算栈 (这里 truncated 是 s 的前缀, 简单重算)
+    stack2 = []
+    in_str2 = False
+    esc2 = False
+    for ch in rebuilt:
+        if esc2:
+            esc2 = False; continue
+        if in_str2:
+            if ch == "\\": esc2 = True
+            elif ch == '"': in_str2 = False
+            continue
+        if ch == '"': in_str2 = True
+        elif ch == "{": stack2.append("{")
+        elif ch == "[": stack2.append("[")
+        elif ch == "}":
+            if stack2 and stack2[-1] == "{": stack2.pop()
+        elif ch == "]":
+            if stack2 and stack2[-1] == "[": stack2.pop()
+    # 倒序补
+    closer = {"{": "}", "[": "]"}
+    suffix = "".join(closer[c] for c in reversed(stack2))
+    return rebuilt + suffix
+
+
+# =============== 阶段 A: 生成骨架 ===============
+
+def _dump_raw_for_debug(stage: str, model: str, raw: str) -> Path | None:
+    """LLM 输出解析挂了时, dump 原始内容到 %APPDATA%/debrief/dump_*.txt 让我们能复盘."""
+    try:
+        ts = datetime.now().strftime("%Y%m%d_%H%M%S")
+        safe_model = model.replace("/", "-")
+        p = _appdata() / f"dump_{stage}_{safe_model}_{ts}.txt"
+        p.write_text(raw, encoding="utf-8")
+        logger.warning("raw LLM 输出已 dump 到: {}", p)
+        return p
+    except OSError:
+        return None
+
+
+async def _try_skeleton_one(router: LLMRouter, prompt: str, model: str,
+                            max_tokens: int) -> tuple[dict | None, str]:
+    """单次 LLM 调用 + JSON 解析. 返回 (parsed_dict_or_None, raw_text)."""
+    chunks: list[str] = []
+    try:
+        async for c in router.ask_with_messages(
+            [{"role": "user", "content": prompt}],
+            model=model,
+            temperature=0.5,
+            max_tokens=max_tokens,
+            json_mode=True,
+        ):
+            chunks.append(c)
+    except Exception as e:
+        logger.exception("skeleton LLM 调用 ({}) 失败: {}", model, e)
+        return None, ""
+    raw = "".join(chunks)
+    data = _extract_json(raw)
+    if not data or "lessons" not in data:
+        return None, raw
+    return data, raw
+
+
+async def generate_skeleton(
+    router: LLMRouter,
+    project_id: int,
+    project_path: str,
+    concepts: list[dict],
+    user_profile: dict | None = None,
+    cross_mastered: list[str] | None = None,
+    cross_learning: list[str] | None = None,
+) -> Curriculum | None:
+    """生成 lesson 骨架. 三段 fallback 链:
+       1. FAST_MODEL (v4-flash) — 大多数项目 30-60s 出齐
+       2. router.config.model (用户选的, 通常 v4-pro) — 复杂项目 flash 吐不出合法 JSON 时兜底
+       3. 都挂就 None, 但前两次的 raw 输出都 dump 到 appdata 便于复盘
+    """
+    p = Path(project_path)
+    project_name = p.name
+    file_tree = _build_file_tree(p)
+    entry_code = _gather_entry_code(p)
+    concept_list = _format_concept_list(concepts)
+    profile_block = debrief_prompter.format_user_profile_block(user_profile)
+    cross_block = debrief_prompter.format_cross_project_block(
+        cross_mastered or [], cross_learning or [],
+    )
+
+    prompt = debrief_prompter.CURRICULUM_SKELETON_PROMPT.format(
+        project_name=project_name,
+        project_path=project_path,
+        file_tree=file_tree,
+        entry_code=entry_code,
+        concept_list=concept_list,
+        user_profile_block=profile_block,
+        cross_project_mastered_block=cross_block,
+    )
+
+    # Try 1: FAST_MODEL (v4-flash)
+    data, raw = await _try_skeleton_one(router, prompt, FAST_MODEL, 16000)
+    if data is None:
+        _dump_raw_for_debug("skeleton_flash", FAST_MODEL, raw)
+        logger.warning("skeleton flash 拿不到合法 JSON ({}字), 尝试 fallback 到 {}",
+                       len(raw), router.config.model)
+        # Try 2: config.model (v4-pro) — 同样的 prompt, 更聪明的模型, 同样的质量铁律
+        data, raw2 = await _try_skeleton_one(router, prompt, router.config.model, 16000)
+        if data is None:
+            _dump_raw_for_debug("skeleton_pro_fallback", router.config.model, raw2)
+            logger.error("skeleton 两次 LLM 调用都拿不到合法 JSON, raw 已 dump")
+            return None
+        logger.info("skeleton fallback 成功: 用 {} 取得 JSON", router.config.model)
+
+    skeleton: list[LessonSpec] = []
+    for i, l in enumerate(data["lessons"]):
+        try:
+            lid = l.get("id") or f"lesson_{i+1:02d}"
+            refs = [CodeRef(file=r.get("file", ""), lines=r.get("lines", []))
+                    for r in l.get("user_code_refs", [])]
+            skeleton.append(LessonSpec(
+                id=lid,
+                title=l.get("title", lid),
+                part=int(l.get("part", 1)),
+                prereqs=l.get("prereqs", []),
+                concept_refs=l.get("concept_refs", []),
+                user_code_refs=refs,
+                estimated_minutes=l.get("estimated_minutes", 5),
+                status="pending",
+            ))
+        except (TypeError, KeyError, ValueError) as e:
+            logger.warning("skip malformed lesson #{}: {}", i, e)
+    if not skeleton:
+        logger.error("skeleton 解析到的 lessons 全 malformed")
+        return None
+
+    # Sanity check: 不再卡 10-60 区间 (用户意图: 节数按教学需要, 10/60 只是举例).
+    # 只做防 LLM 抽风的兜底 — 通常这两个分支都不会触发, 触发了也只 warn 不 reject.
+    n = len(skeleton)
+    if n < 3:
+        logger.warning("skeleton 只解析到 {} 节, 异常偏少, 仍保留交给用户判断", n)
+    elif n > 200:
+        logger.warning("skeleton 解析到 {} 节, 异常偏多 (可能 LLM 抽风), 仍保留交给用户判断", n)
+
+    curr = Curriculum(
+        project_id=project_id,
+        project_path=project_path,
+        generated_at=datetime.now().isoformat(timespec="seconds"),
+        skeleton=skeleton,
+    )
+    save_curriculum(curr)
+    return curr
+
+
+# =============== 阶段 B: 生成单 lesson 详情 ===============
+
+def _read_code_snippet(project_path: str, file_rel: str, lines: list[int],
+                       context_each_side: int = 3) -> str:
+    """按 lesson 引用的 (file, lines) 读源代码片段."""
+    if not lines:
+        return ""
+    f = Path(project_path) / file_rel
+    if not f.exists():
+        return ""
+    try:
+        src = f.read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
+        return ""
+    out = []
+    for ln in lines[:5]:  # 最多 5 个引用
+        idx = max(0, ln - 1)
+        lo = max(0, idx - context_each_side)
+        hi = min(len(src), idx + context_each_side + 1)
+        block = []
+        for i in range(lo, hi):
+            mark = "→" if i == idx else " "
+            block.append(f"{i+1:4d} {mark} {src[i].rstrip()}")
+        out.append("\n".join(block))
+    return "\n---\n".join(out)
+
+
+async def generate_lesson_detail(
+    router: LLMRouter,
+    curriculum: Curriculum,
+    lesson_id: str,
+    user_profile: dict | None = None,
+) -> LessonDetail | None:
+    """LLM 调用 — 给定骨架, 生成 lesson 详情 (content_md + predict output 例题)."""
+    spec = next((s for s in curriculum.skeleton if s.id == lesson_id), None)
+    if spec is None:
+        logger.warning("lesson_id 不存在: {}", lesson_id)
+        return None
+
+    code_snippets = []
+    for r in spec.user_code_refs:
+        snippet = _read_code_snippet(curriculum.project_path, r.file, r.lines)
+        if snippet:
+            code_snippets.append(f"### {r.file}\n```\n{snippet}\n```")
+    code_refs_for_prompt = json.dumps(
+        [{"file": r.file, "lines": r.lines} for r in spec.user_code_refs],
+        ensure_ascii=False,
+    )
+
+    mastered = (user_profile or {}).get("mastered", [])
+    learning = (user_profile or {}).get("learning", [])
+    pending = (user_profile or {}).get("pending", [])
+
+    # Step 2j+: 算出"截止本课, 用户应该已经学过的所有概念"
+    # 严格控制后续例题的 token, 不让 LLM 偷用未教过的运算符 / 内置函数
+    taught_so_far: list[str] = []
+    prev_lesson_id = ""
+    prev_lesson_title = ""
+    for s in curriculum.skeleton:
+        if s.id == spec.id:
+            break
+        taught_so_far.extend(s.concept_refs)
+        prev_lesson_id = s.id
+        prev_lesson_title = s.title
+    # 去重保序
+    seen = set()
+    taught_so_far_uniq = []
+    for c in taught_so_far:
+        if c and c not in seen:
+            seen.add(c)
+            taught_so_far_uniq.append(c)
+    this_lesson_concepts = ", ".join(spec.concept_refs) or "(无)"
+    taught_so_far_str = ", ".join(taught_so_far_uniq) or "(空, 这是第一课)"
+    # 简单判定: 本课或之前是否教过 print
+    print_taught = any(
+        "print" in (c or "").lower() for c in (taught_so_far_uniq + spec.concept_refs)
+    )
+    # 上一课的描述 (用于 callback 段)
+    if prev_lesson_id:
+        prev_lesson_desc = f"{prev_lesson_id} 「{prev_lesson_title}」"
+    else:
+        prev_lesson_desc = "(这是第一课, 没有上一课, 直接进入正题)"
+
+    prompt = debrief_prompter.CURRICULUM_LESSON_DETAIL_PROMPT.format(
+        lesson_id=spec.id,
+        lesson_title=spec.title,
+        part=spec.part,
+        concept_refs=this_lesson_concepts,
+        taught_so_far=taught_so_far_str,
+        print_taught_flag=(
+            "✅ 用户已经学过 print, 例题 1 (predict_output) 的 code **必须** 包含 print() 调用并产生真实输出"
+            if print_taught
+            else "❌ 用户**还没学过 print()**. 例题 1 不能用 print, 改成 type=\"describe_state\" 让用户用中文描述变量执行后装的是什么"
+        ),
+        prev_lesson_desc=prev_lesson_desc,
+        user_code_refs_json=code_refs_for_prompt,
+        mastered_list=", ".join(mastered[:10]) or "(无)",
+        learning_list=", ".join(learning[:10]) or "(无)",
+        pending_list=", ".join(pending[:10]) or "(无)",
+    )
+    # 把代码片段附加到 user message 末尾
+    user_msg = prompt + "\n\n【lesson 涉及的真实代码片段】\n" + ("\n\n".join(code_snippets) or "(无)")
+
+    chunks: list[str] = []
+    try:
+        # v4-pro 的 reasoning + lesson 详情 markdown + 例题 JSON 可能要 5-7K
+        async for c in router.ask_with_messages(
+            [{"role": "user", "content": user_msg}],
+            temperature=0.5,
+            max_tokens=8000,
+            json_mode=True,
+        ):
+            chunks.append(c)
+    except Exception as e:
+        logger.exception("generate_lesson_detail LLM 失败: {}", e)
+        return None
+
+    raw = "".join(chunks)
+    data = _extract_json(raw)
+    if not data:
+        logger.warning("lesson detail 拿不到 JSON: {!r}", raw[:300])
+        return None
+
+    code_refs = [
+        CodeRef(file=r.get("file", ""), lines=r.get("lines", []),
+                why_relevant=r.get("why_relevant", ""))
+        for r in data.get("user_code_refs", [])
+    ]
+    # Step 2g: 兼容 exercises 数组 (新) + exercise 单条 (旧) 两种格式
+    exercises_raw = data.get("exercises") or []
+    if not exercises_raw and data.get("exercise"):
+        exercises_raw = [data["exercise"]]
+    exercises: list[Exercise] = []
+    for e in exercises_raw:
+        if not isinstance(e, dict):
+            continue
+        exercises.append(Exercise(
+            type=e.get("type", "predict_output"),
+            intro=e.get("intro", ""),
+            code=e.get("code", ""),
+            expected_output=str(e.get("expected_output", "")),
+            hint=e.get("hint", ""),
+            explanation=e.get("explanation", ""),
+            options=[str(o) for o in e.get("options", []) if o] if isinstance(e.get("options"), list) else [],
+        ))
+
+    detail = LessonDetail(
+        content_md=data.get("content_md", ""),
+        user_code_refs=code_refs,
+        exercise=exercises[0] if exercises else None,  # 兼容老代码读 .exercise
+        exercises=exercises,
+    )
+    curriculum.details[lesson_id] = detail
+    save_curriculum(curriculum)
+    return detail
+
+
+# =============== 阶段 C: 判分 ===============
+
+# =============== 阶段 D: 答错重出同型题 (Task C) ===============
+
+def _compute_taught_so_far(curriculum: "Curriculum", lesson_id: str) -> list[str]:
+    """跟 generate_lesson_detail 一致: 截止本课用户应该学过的概念 (含本课新教)."""
+    taught: list[str] = []
+    spec_self = None
+    for s in curriculum.skeleton:
+        if s.id == lesson_id:
+            spec_self = s
+            break
+        taught.extend(s.concept_refs)
+    if spec_self is not None:
+        # 本课自己新教的也算 taught_so_far (用户已经看过讲解了)
+        taught.extend(spec_self.concept_refs)
+    # 去重保序
+    seen = set()
+    out = []
+    for c in taught:
+        if c and c not in seen:
+            seen.add(c)
+            out.append(c)
+    return out
+
+
+async def _try_retry_one(router: LLMRouter, prompt: str, model: str | None,
+                         max_tokens: int) -> tuple[dict | None, str]:
+    """单次 LLM 调用 + JSON 解析. model=None 走 router 默认 (config.model)."""
+    chunks: list[str] = []
+    try:
+        kwargs = {
+            "temperature": 0.6,
+            "max_tokens": max_tokens,
+            "json_mode": True,
+        }
+        if model:
+            kwargs["model"] = model
+        async for c in router.ask_with_messages(
+            [{"role": "user", "content": prompt}],
+            **kwargs,
+        ):
+            chunks.append(c)
+    except Exception as e:
+        logger.exception("generate_retry_exercise ({}) 失败: {}", model or "default", e)
+        return None, ""
+    raw = "".join(chunks)
+    data = _extract_json(raw)
+    return data, raw
+
+
+# Task C: 答错时, 用 lesson 上下文重出同型不同考点的新题
+# 提供 5 题/lesson 上限的"出题"环节; 上限本身在 controller 强制.
+async def generate_retry_exercise(
+    router: LLMRouter,
+    curriculum: "Curriculum",
+    lesson_id: str,
+    old_exercise: Exercise,
+    user_answer: str,
+    grade_feedback: str,
+) -> Exercise | None:
+    """根据 lesson 内容 + 错题 + 用户答案, 出一道同 type 不同考点的新题.
+
+    返回 None 表示 LLM 两次都没出合法 JSON, 上层 (controller) 自己降级.
+    """
+    spec = next((s for s in curriculum.skeleton if s.id == lesson_id), None)
+    if spec is None:
+        logger.warning("generate_retry_exercise: lesson_id 不存在 {}", lesson_id)
+        return None
+    detail = curriculum.details.get(lesson_id)
+    lesson_content_md = (detail.content_md if detail else "") or "(本课讲解内容暂缺)"
+    # 截断防 token 爆炸 (跟 risks 列表 mitigation 对齐)
+    if len(lesson_content_md) > 4000:
+        lesson_content_md = lesson_content_md[:4000] + "\n...(后略)"
+
+    taught_so_far = _compute_taught_so_far(curriculum, lesson_id)
+    taught_so_far_block = ", ".join(taught_so_far[:30]) or "(空, 这是第一课新教内容)"
+
+    # old_exercise 序列化为 JSON 喂给 LLM
+    old_ex_dict = {
+        "type": old_exercise.type,
+        "intro": old_exercise.intro,
+        "code": old_exercise.code,
+        "options": list(old_exercise.options or []),
+        "expected_output": old_exercise.expected_output,
+        "explanation": old_exercise.explanation,
+    }
+    old_exercise_json = json.dumps(old_ex_dict, ensure_ascii=False, indent=2)
+    ex_type = old_exercise.type or "predict_output"
+
+    prompt = debrief_prompter.CURRICULUM_EXERCISE_RETRY_PROMPT.format(
+        lesson_title=spec.title,
+        lesson_content_md=lesson_content_md,
+        old_exercise_json=old_exercise_json,
+        user_answer=(user_answer or "").strip() or "(空)",
+        grade_feedback=(grade_feedback or "").strip() or "(无)",
+        ex_type=ex_type,
+        taught_so_far_block=taught_so_far_block,
+    )
+
+    # Try 1: FAST_MODEL (v4-flash) — 重试出题不需要顶配 reasoning
+    data, raw = await _try_retry_one(router, prompt, FAST_MODEL, 3000)
+    if not data or "type" not in data:
+        _dump_raw_for_debug("retry_flash", FAST_MODEL, raw)
+        logger.warning("retry exercise flash 拿不到合法 JSON, 尝试 fallback")
+        # Try 2: config.model (v4-pro) 兜底
+        data, raw2 = await _try_retry_one(router, prompt, None, 3000)
+        if not data or "type" not in data:
+            _dump_raw_for_debug("retry_pro_fallback", router.config.model, raw2)
+            logger.error("retry exercise 两次都拿不到合法 JSON")
+            return None
+
+    try:
+        new_type = data.get("type") or ex_type
+        # type 强制对齐, 防 LLM 偷换题型
+        if new_type != ex_type:
+            logger.info("retry exercise LLM 偷换 type ({} -> {}), 强制改回 {}",
+                        ex_type, new_type, ex_type)
+            new_type = ex_type
+        opts_raw = data.get("options") or []
+        options = [str(o) for o in opts_raw if o] if isinstance(opts_raw, list) else []
+        new_ex = Exercise(
+            type=new_type,
+            intro=str(data.get("intro", "")),
+            code=str(data.get("code", "")),
+            expected_output=str(data.get("expected_output", "")),
+            hint=str(data.get("hint", "")),
+            explanation=str(data.get("explanation", "")),
+            options=options,
+        )
+        return new_ex
+    except (TypeError, ValueError) as e:
+        logger.warning("retry exercise 实例化 Exercise 失败: {}", e)
+        return None
+
+
+# 中文 IME 标点 → 英文直标点. 这里不用于放水判 correct, 只用于判断
+# "思路对了但用了中文标点" 这种真实 Python 会 SyntaxError 的教学场景.
+_CN_TO_EN_PUNCT = str.maketrans({
+    "“": '"', "”": '"',  # 弯双引号 " "
+    "‘": "'", "’": "'",  # 弯单引号 ' '
+    "，": ",",                  # 中文逗号 ,
+    "。": ".",                  # 中文句号 。
+    "：": ":",                  # 中文冒号 :
+    "；": ";",                  # 中文分号 ;
+    "？": "?",                  # 中文问号 ?
+    "！": "!",                  # 中文感叹号 !
+    "（": "(",                  # 中文左括号 (
+    "）": ")",                  # 中文右括号 )
+    "【": "[",                  # 中文左方括号 【
+    "】": "]",                  # 中文右方括号 】
+    "｛": "{",                  # 全角左花括号 {
+    "｝": "}",                  # 全角右花括号 }
+    "　": " ",                  # 全角空格 → 半角空格
+})
+
+
+def _normalize_cn_punct(s: str) -> str:
+    """规范化中文 IME 标点 → 英文直标点. 不动其他字符."""
+    return s.translate(_CN_TO_EN_PUNCT)
+
+
+_CN_PUNCT_NAMES = {
+    "“": '双引号 "', "”": '双引号 "',
+    "‘": "单引号 '", "’": "单引号 '",
+    "，": "逗号 ,", "。": "句号 .", "：": "冒号 :", "；": "分号 ;",
+    "？": "问号 ?", "！": "感叹号 !",
+    "（": "左括号 (", "）": "右括号 )",
+    "【": "左方括号 [", "】": "右方括号 ]",
+    "｛": "左花括号 {", "｝": "右花括号 }",
+    "　": "全角空格",
+}
+
+
+def _detect_cn_punct(s: str) -> str:
+    """返回用户答案里出现的中文标点的友好描述。"""
+    seen: list[str] = []
+    seen_set: set[str] = set()
+    for ch in s:
+        name = _CN_PUNCT_NAMES.get(ch)
+        if name and name not in seen_set:
+            seen.append(name)
+            seen_set.add(name)
+    if not seen:
+        return ""
+    return "中文" + " / ".join(seen)
+
+
+async def grade_exercise(
+    router: LLMRouter,
+    exercise: Exercise,
+    user_answer: str,
+) -> tuple[str, str]:
+    """返回 (grade, feedback). grade ∈ correct / partial / wrong. 失败 fallback 字符串比对."""
+    # 先做最简字符串相等兜底, 之后用 LLM 精判
+    ua = (user_answer or "").strip()
+    ea = (exercise.expected_output or "").strip()
+    if ua == ea:
+        return "correct", "完全正确, 你猜对了!"
+    # 中文 IME 标点检测: 如果用户答案归一化后跟期望相等 = 仅差在中文标点。
+    # 真实 Python 代码里中文引号 / 中文逗号会 SyntaxError, 所以这里必须判 wrong 并教会原因。
+    ua_norm = _normalize_cn_punct(ua)
+    ea_norm = _normalize_cn_punct(ea)
+    if ua_norm == ea_norm and ua != ua_norm:
+        problems = _detect_cn_punct(ua)
+        return "wrong", (
+            f"思路对了, 但你用了中文标点 {problems} -- 真实 Python 代码里这些会让解释器报 "
+            "SyntaxError. 切到英文输入法, 用英文标点重做一次, 记住这个真实编程的坑."
+        )
+
+    prompt = debrief_prompter.CURRICULUM_GRADE_PROMPT.format(
+        exercise_code=exercise.code,
+        expected_output=ea,
+        user_answer=ua,
+    )
+    chunks: list[str] = []
+    try:
+        # 判分简单, 走 flash, 用户提交答案 30s 内就能看反馈
+        async for c in router.ask_with_messages(
+            [{"role": "user", "content": prompt}],
+            model=FAST_MODEL,
+            temperature=0.2,
+            max_tokens=2000,
+            json_mode=True,
+        ):
+            chunks.append(c)
+    except Exception as e:
+        logger.exception("grade_exercise LLM 失败, 走字符串兜底: {}", e)
+        return ("partial" if ea in ua or ua in ea else "wrong"), "(LLM 判分失败, 仅字符串比对)"
+
+    raw = "".join(chunks)
+    data = _extract_json(raw)
+    if not data:
+        return ("partial" if ea in ua or ua in ea else "wrong"), "(判分 JSON 解析失败)"
+    grade = data.get("grade", "wrong")
+    if grade not in ("correct", "partial", "wrong"):
+        grade = "wrong"
+    return grade, data.get("feedback", "")

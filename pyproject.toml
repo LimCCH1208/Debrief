@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "debrief"
+version = "0.1.0"
+description = "AI 时代野路子开发者的代码复盘平台 —— 不教，复盘"
+requires-python = ">=3.11"
+dependencies = [
+    "PySide6>=6.6",
+    "litellm>=1.50",
+    "loguru>=0.7",
+    "python-dotenv>=1.0",
+    "Pygments>=2.17",
+    "Pillow>=10.0",
+    "requests>=2.30",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+debrief = ["data/schema.sql"]

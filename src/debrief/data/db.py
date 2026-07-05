@@ -1,0 +1,598 @@
+"""SQLite 持久化。仿 screen-copilot/history_store.py 模式。"""
+from __future__ import annotations
+
+import json
+import sqlite3
+import threading
+from datetime import datetime
+from pathlib import Path
+from typing import Any
+
+from loguru import logger
+
+
+def _now() -> str:
+    return datetime.now().isoformat(timespec="seconds")
+
+
+def _resolve_schema_path() -> Path:
+    """PyInstaller frozen 时 __file__ 指 _MEIPASS, schema.sql 被打到 debrief/data/schema.sql。"""
+    import sys
+    p1 = Path(__file__).parent / "schema.sql"
+    if p1.exists():
+        return p1
+    base = getattr(sys, "_MEIPASS", None)
+    if base:
+        p2 = Path(base) / "debrief" / "data" / "schema.sql"
+        if p2.exists():
+            return p2
+    return p1  # 让后续 read_text 报清晰错误
+
+
+SCHEMA_FILE = _resolve_schema_path()
+
+
+class DB:
+    """所有表的访问门面。线程安全。"""
+
+    def __init__(self, db_path: Path):
+        self.path = Path(db_path)
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self._lock = threading.RLock()
+        self._conn = sqlite3.connect(
+            self.path,
+            check_same_thread=False,
+            isolation_level=None,
+        )
+        self._conn.row_factory = sqlite3.Row
+        self._init_schema()
+
+    def _init_schema(self) -> None:
+        with self._lock:
+            sql = SCHEMA_FILE.read_text(encoding="utf-8")
+            self._conn.executescript(sql)
+        # v3 增量迁移: 加 8+2 个新字段到 user_knowledge (含 tree_x/tree_y).
+        # 已 migration 过则 noop, 不丢失旧数据.
+        try:
+            self.migrate_user_knowledge_v3()
+        except sqlite3.Error:
+            logger.exception("migrate_user_knowledge_v3 失败 (启动继续, 后续 v3 字段访问会报错)")
+
+    def migrate_user_knowledge_v3(self) -> None:
+        """v3 migration: 加 8+2 个新字段到 user_knowledge. 启动时调, 已 migration 过则 noop."""
+        new_cols = [
+            ('parent_concept', 'TEXT'),
+            ('domain', 'TEXT'),
+            ('subdomain', 'TEXT'),
+            ('mastery_level', 'INTEGER NOT NULL DEFAULT 0'),
+            ('xp', 'INTEGER NOT NULL DEFAULT 0'),
+            ('last_practiced_at', 'TEXT'),
+            ('next_review_due_at', 'TEXT'),
+            ('prerequisites', "TEXT NOT NULL DEFAULT '[]'"),
+            ('tree_x', 'REAL'),
+            ('tree_y', 'REAL'),
+        ]
+        with self._lock:
+            cur = self._conn.execute("PRAGMA table_info(user_knowledge)")
+            existing = {row[1] for row in cur.fetchall()}
+            for col_name, col_type in new_cols:
+                if col_name not in existing:
+                    self._conn.execute(
+                        f"ALTER TABLE user_knowledge ADD COLUMN {col_name} {col_type}"
+                    )
+                    logger.info("migrate v3: 加列 {}", col_name)
+
+    # ---------- project ----------
+    def upsert_project(self, path: str, name: str) -> int:
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT id FROM project WHERE path = ?", (path,)
+            ).fetchone()
+            if row:
+                return int(row["id"])
+            cur = self._conn.execute(
+                "INSERT INTO project (path, name, imported_at) VALUES (?, ?, ?)",
+                (path, name, _now()),
+            )
+            return int(cur.lastrowid)
+
+    def list_projects(self) -> list[dict]:
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT id, path, name, imported_at, debt_summary FROM project ORDER BY imported_at DESC"
+            ).fetchall()
+            return [dict(r) for r in rows]
+
+    def get_project_by_path(self, path: str) -> dict | None:
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT id, path, name, imported_at, debt_summary FROM project WHERE path = ?",
+                (path,),
+            ).fetchone()
+            return dict(row) if row else None
+
+    def set_debt_summary(self, project_id: int, summary: str) -> None:
+        with self._lock:
+            self._conn.execute(
+                "UPDATE project SET debt_summary = ? WHERE id = ?", (summary, project_id)
+            )
+
+    # ---------- concept ----------
+    def add_concepts(self, project_id: int, concepts: list[dict]) -> int:
+        added = 0
+        with self._lock:
+            for c in concepts:
+                try:
+                    cur = self._conn.execute(
+                        "INSERT OR IGNORE INTO concept (project_id, name, file_path, line, kind, status, first_seen) "
+                        "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                        (project_id, c["name"], c.get("file"), c.get("line"), c.get("kind"), "pending", _now()),
+                    )
+                    if cur.rowcount and cur.rowcount > 0:
+                        added += 1
+                except sqlite3.Error:
+                    logger.exception("写 concept 失败: {}", c)
+        return added
+
+    def list_concepts(self, project_id: int) -> list[dict]:
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT id, name, file_path, line, kind, status, first_seen FROM concept "
+                "WHERE project_id = ? ORDER BY status, name",
+                (project_id,),
+            ).fetchall()
+            return [dict(r) for r in rows]
+
+    def update_concept_status(self, concept_id: int, status: str) -> None:
+        with self._lock:
+            self._conn.execute(
+                "UPDATE concept SET status = ? WHERE id = ?", (status, concept_id)
+            )
+
+    def update_concepts_status_by_names(self, project_id: int, names: list[str], status: str) -> int:
+        if not names:
+            return 0
+        with self._lock:
+            updated = 0
+            for n in names:
+                cur = self._conn.execute(
+                    "UPDATE concept SET status = ? WHERE project_id = ? AND name = ? AND status != ?",
+                    (status, project_id, n, status),
+                )
+                updated += cur.rowcount or 0
+            return updated
+
+    # ---------- session + message ----------
+    def create_session(self, project_id: int, file_path: str | None, line: int | None) -> int:
+        with self._lock:
+            cur = self._conn.execute(
+                "INSERT INTO session (project_id, file_path, line, started_at) VALUES (?, ?, ?, ?)",
+                (project_id, file_path, line, _now()),
+            )
+            return int(cur.lastrowid)
+
+    def add_message(self, session_id: int, role: str, content: str) -> None:
+        with self._lock:
+            self._conn.execute(
+                "INSERT INTO message (session_id, role, content, ts) VALUES (?, ?, ?, ?)",
+                (session_id, role, content, _now()),
+            )
+
+    def list_messages(self, session_id: int) -> list[dict]:
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT role, content, ts FROM message WHERE session_id = ? ORDER BY id",
+                (session_id,),
+            ).fetchall()
+            return [dict(r) for r in rows]
+
+    # ---------- agent_history ----------
+    def replace_agent_history(self, project_id: int, source: str, items: list[dict]) -> int:
+        """重写某 project 的 agent_history（导入时调用，幂等）。"""
+        with self._lock:
+            self._conn.execute(
+                "DELETE FROM agent_history WHERE project_id = ? AND source = ?",
+                (project_id, source),
+            )
+            for it in items:
+                self._conn.execute(
+                    "INSERT INTO agent_history (project_id, source, session_uuid, ts, role, content, mentioned_files) "
+                    "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                    (
+                        project_id,
+                        source,
+                        it.get("session_uuid"),
+                        it.get("ts"),
+                        it.get("role"),
+                        it.get("content", ""),
+                        json.dumps(it.get("mentioned_files", []), ensure_ascii=False),
+                    ),
+                )
+            return len(items)
+
+    def find_agent_history_for_file(self, project_id: int, file_stem: str, limit: int = 8) -> list[dict]:
+        """按文件名/stem 命中历史对话。"""
+        with self._lock:
+            like = f'%"{file_stem}"%'
+            rows = self._conn.execute(
+                "SELECT role, content, ts, session_uuid FROM agent_history "
+                "WHERE project_id = ? AND (mentioned_files LIKE ? OR content LIKE ?) "
+                "ORDER BY ts DESC LIMIT ?",
+                (project_id, like, f"%{file_stem}%", limit),
+            ).fetchall()
+            return [dict(r) for r in rows]
+
+    # ---------- daily_summary (v0.2) ----------
+    def upsert_daily_summary(self, project_id: int | None, date: str, summary: str,
+                              sessions_count: int, messages_count: int,
+                              concepts_learned: int) -> None:
+        with self._lock:
+            self._conn.execute(
+                "INSERT INTO daily_summary (project_id, date, summary, sessions_count, "
+                "messages_count, concepts_learned, created_at) VALUES (?, ?, ?, ?, ?, ?, ?) "
+                "ON CONFLICT(project_id, date) DO UPDATE SET "
+                "summary=excluded.summary, sessions_count=excluded.sessions_count, "
+                "messages_count=excluded.messages_count, concepts_learned=excluded.concepts_learned, "
+                "created_at=excluded.created_at",
+                (project_id, date, summary, sessions_count, messages_count, concepts_learned, _now()),
+            )
+
+    def get_daily_summary(self, project_id: int | None, date: str) -> dict | None:
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT * FROM daily_summary WHERE project_id IS ? AND date = ?",
+                (project_id, date),
+            ).fetchone()
+            return dict(row) if row else None
+
+    def list_active_days(self, project_id: int | None, since_date: str | None = None) -> list[dict]:
+        """返回 (date, sessions_count, messages_count, has_summary) 列表, 按日期升序"""
+        with self._lock:
+            # 从 message 表按天聚合 (无论有没有 daily_summary 记录)
+            sql = (
+                "SELECT substr(m.ts, 1, 10) AS d, "
+                "COUNT(DISTINCT m.session_id) AS sc, "
+                "COUNT(*) AS mc, "
+                "MAX(CASE WHEN ds.summary IS NOT NULL THEN 1 ELSE 0 END) AS has_summary "
+                "FROM message m "
+                "LEFT JOIN session s ON s.id = m.session_id "
+                "LEFT JOIN daily_summary ds ON ds.date = substr(m.ts, 1, 10) "
+                "  AND ds.project_id IS ? "
+                "WHERE (? IS NULL OR s.project_id = ?) "
+                + ("AND substr(m.ts, 1, 10) >= ? " if since_date else "")
+                + "GROUP BY d ORDER BY d ASC"
+            )
+            params: tuple = (project_id, project_id, project_id)
+            if since_date:
+                params = (project_id, project_id, project_id, since_date)
+            rows = self._conn.execute(sql, params).fetchall()
+            return [dict(r) for r in rows]
+
+    def count_concepts_learned_on(self, project_id: int | None, date: str) -> int:
+        """那天对话里 status 升级到 learning/mastered 的概念近似数 — 用 assistant message 计数代理"""
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT COUNT(*) FROM message m JOIN session s ON s.id = m.session_id "
+                "WHERE s.project_id IS ? AND substr(m.ts, 1, 10) = ? AND m.role = 'assistant'",
+                (project_id, date),
+            ).fetchone()
+            return int(row[0]) if row else 0
+
+    def get_messages_for_day(self, project_id: int | None, date: str, limit: int = 50) -> list[dict]:
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT m.role, m.content, m.ts, s.file_path, s.line "
+                "FROM message m JOIN session s ON s.id = m.session_id "
+                "WHERE s.project_id IS ? AND substr(m.ts, 1, 10) = ? "
+                "ORDER BY m.id ASC LIMIT ?",
+                (project_id, date, limit),
+            ).fetchall()
+            return [dict(r) for r in rows]
+
+    # ---------- user_knowledge (跨项目知识库, MVP) ----------
+    # mastery 升级顺序: pending=0 < learning=1 < mastered=2. 单向只升不降.
+    _MASTERY_RANK = {"pending": 0, "learning": 1, "mastered": 2}
+
+    def upsert_user_concept(
+        self,
+        concept_name: str,
+        mastery: str,
+        project_id: int | None = None,
+    ) -> None:
+        """跨项目概念 upsert. 存在则只升不降 mastery, 追加 project_id (去重), sessions_count+=1.
+        不存在则 INSERT.
+        """
+        name = (concept_name or "").strip()
+        if not name:
+            return
+        new_rank = self._MASTERY_RANK.get(mastery, 1)
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT mastery, source_projects, sessions_count FROM user_knowledge WHERE concept_name = ?",
+                (name,),
+            ).fetchone()
+            now = _now()
+            if row is None:
+                src = []
+                if project_id is not None:
+                    src.append(int(project_id))
+                self._conn.execute(
+                    "INSERT INTO user_knowledge "
+                    "(concept_name, mastery, category, first_seen, last_updated, source_projects, sessions_count) "
+                    "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                    (
+                        name,
+                        mastery if mastery in self._MASTERY_RANK else "learning",
+                        None,
+                        now,
+                        now,
+                        json.dumps(src, ensure_ascii=False),
+                        1,
+                    ),
+                )
+                return
+            cur_mastery = row["mastery"] or "learning"
+            cur_rank = self._MASTERY_RANK.get(cur_mastery, 1)
+            final_mastery = mastery if new_rank > cur_rank else cur_mastery
+            # source_projects 去重追加
+            try:
+                src_list = json.loads(row["source_projects"] or "[]")
+                if not isinstance(src_list, list):
+                    src_list = []
+            except (json.JSONDecodeError, TypeError):
+                src_list = []
+            if project_id is not None and int(project_id) not in src_list:
+                src_list.append(int(project_id))
+            sessions_count = int(row["sessions_count"] or 0) + 1
+            self._conn.execute(
+                "UPDATE user_knowledge SET mastery = ?, last_updated = ?, "
+                "source_projects = ?, sessions_count = ? WHERE concept_name = ?",
+                (
+                    final_mastery,
+                    now,
+                    json.dumps(src_list, ensure_ascii=False),
+                    sessions_count,
+                    name,
+                ),
+            )
+
+    def bulk_upsert_user_concepts(
+        self,
+        concept_names: list[str],
+        mastery: str,
+        project_id: int | None = None,
+    ) -> int:
+        """批量 upsert, 返回处理数. 单条失败不影响其他."""
+        if not concept_names:
+            return 0
+        done = 0
+        for n in concept_names:
+            try:
+                self.upsert_user_concept(n, mastery, project_id)
+                done += 1
+            except sqlite3.Error:
+                logger.exception("upsert_user_concept 失败: {}", n)
+        return done
+
+    def list_user_mastered_concepts(self) -> list[str]:
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT concept_name FROM user_knowledge WHERE mastery = 'mastered' "
+                "ORDER BY last_updated DESC"
+            ).fetchall()
+            return [r["concept_name"] for r in rows]
+
+    def list_user_learning_concepts(self) -> list[str]:
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT concept_name FROM user_knowledge WHERE mastery = 'learning' "
+                "ORDER BY last_updated DESC"
+            ).fetchall()
+            return [r["concept_name"] for r in rows]
+
+    # ---------- user_knowledge v3 (knowledge tree / mastery ladder) ----------
+
+    def upsert_user_concept_v3(
+        self,
+        concept_name: str,
+        mastery_level: int,
+        domain: str | None = None,
+        subdomain: str | None = None,
+        parent_concept: str | None = None,
+        source_project_id: int | None = None,
+    ) -> None:
+        """v3 upsert: 扩展原 upsert, 支持 domain/subdomain/parent + mastery_level.
+        存在则更新这些字段 (mastery_level 不强制升降, 由 caller 决定), 不存在则 INSERT 初始化.
+        兼容旧 mastery 字段: 同步写一份 pending/learning/mastered 文本.
+        """
+        name = (concept_name or "").strip()
+        if not name:
+            return
+        level = max(0, min(3, int(mastery_level)))
+        # 兼容旧 mastery 文本
+        from ..engine.mastery_ladder import LEVEL_TO_STATUS  # 局部 import 防循环
+        mastery_text = LEVEL_TO_STATUS.get(level, "learning")
+        now = _now()
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT concept_name, source_projects, sessions_count FROM user_knowledge "
+                "WHERE concept_name = ?",
+                (name,),
+            ).fetchone()
+            if row is None:
+                src = []
+                if source_project_id is not None:
+                    src.append(int(source_project_id))
+                self._conn.execute(
+                    "INSERT INTO user_knowledge "
+                    "(concept_name, mastery, category, first_seen, last_updated, "
+                    "source_projects, sessions_count, parent_concept, domain, subdomain, "
+                    "mastery_level, xp, prerequisites) "
+                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    (
+                        name, mastery_text, None, now, now,
+                        json.dumps(src, ensure_ascii=False), 1,
+                        parent_concept, domain, subdomain,
+                        level, 0, '[]',
+                    ),
+                )
+                return
+            try:
+                src_list = json.loads(row["source_projects"] or "[]")
+                if not isinstance(src_list, list):
+                    src_list = []
+            except (json.JSONDecodeError, TypeError):
+                src_list = []
+            if source_project_id is not None and int(source_project_id) not in src_list:
+                src_list.append(int(source_project_id))
+            self._conn.execute(
+                "UPDATE user_knowledge SET mastery = ?, last_updated = ?, "
+                "source_projects = ?, parent_concept = COALESCE(?, parent_concept), "
+                "domain = COALESCE(?, domain), subdomain = COALESCE(?, subdomain), "
+                "mastery_level = ? "
+                "WHERE concept_name = ?",
+                (
+                    mastery_text, now, json.dumps(src_list, ensure_ascii=False),
+                    parent_concept, domain, subdomain, level, name,
+                ),
+            )
+
+    def list_concepts_by_domain(self, domain: str) -> list[dict]:
+        """SELECT 全部字段, 按 subdomain/concept_name 排序, 供知识树视图筛选用."""
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT * FROM user_knowledge WHERE domain = ? "
+                "ORDER BY subdomain, concept_name",
+                (domain,),
+            ).fetchall()
+            return [dict(r) for r in rows]
+
+    def bulk_set_classifications(self, items: list[dict]) -> int:
+        """批量写 domain/subdomain/parent_concept/prerequisites. items 每个:
+        {concept_name, domain, subdomain, parent_concept, prerequisites: list[str]}.
+        返回成功更新数; 不存在的 concept 自动 noop.
+        """
+        if not items:
+            return 0
+        updated = 0
+        now = _now()
+        with self._lock:
+            for it in items:
+                name = (it.get("concept_name") or "").strip()
+                if not name:
+                    continue
+                prereqs = it.get("prerequisites") or []
+                try:
+                    prereqs_json = json.dumps(prereqs, ensure_ascii=False)
+                except (TypeError, ValueError):
+                    prereqs_json = "[]"
+                try:
+                    cur = self._conn.execute(
+                        "UPDATE user_knowledge SET domain = ?, subdomain = ?, "
+                        "parent_concept = ?, prerequisites = ?, last_updated = ? "
+                        "WHERE concept_name = ?",
+                        (
+                            it.get("domain"),
+                            it.get("subdomain"),
+                            it.get("parent_concept"),
+                            prereqs_json,
+                            now,
+                            name,
+                        ),
+                    )
+                    updated += cur.rowcount or 0
+                except sqlite3.Error:
+                    logger.exception("bulk_set_classifications 单条失败: {}", name)
+        return updated
+
+    def bulk_set_tree_coords(self, coords: list[tuple[str, float, float]]) -> int:
+        """批量写 tree_x/tree_y. coords 每个 (concept_name, x, y). 返回更新数."""
+        if not coords:
+            return 0
+        updated = 0
+        with self._lock:
+            for name, x, y in coords:
+                if not name:
+                    continue
+                try:
+                    cur = self._conn.execute(
+                        "UPDATE user_knowledge SET tree_x = ?, tree_y = ? "
+                        "WHERE concept_name = ?",
+                        (float(x), float(y), name),
+                    )
+                    updated += cur.rowcount or 0
+                except (sqlite3.Error, TypeError, ValueError):
+                    logger.exception("bulk_set_tree_coords 单条失败: {}", name)
+        return updated
+
+    def get_user_knowledge_for_tree(self) -> list[dict]:
+        """一次 SELECT 全部 user_knowledge, 含所有 v3 字段, 供知识树视图渲染."""
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT * FROM user_knowledge ORDER BY domain, subdomain, concept_name"
+            ).fetchall()
+            return [dict(r) for r in rows]
+
+    def update_mastery_level(self, concept_name: str, new_level: int) -> None:
+        """UPDATE mastery_level + last_updated. 同时同步旧 mastery 文本字段."""
+        name = (concept_name or "").strip()
+        if not name:
+            return
+        level = max(0, min(3, int(new_level)))
+        from ..engine.mastery_ladder import LEVEL_TO_STATUS
+        mastery_text = LEVEL_TO_STATUS.get(level, "learning")
+        with self._lock:
+            self._conn.execute(
+                "UPDATE user_knowledge SET mastery_level = ?, mastery = ?, "
+                "last_updated = ? WHERE concept_name = ?",
+                (level, mastery_text, _now(), name),
+            )
+
+    def get_mastery_level(self, concept_name: str) -> int:
+        """读单 concept 的 mastery_level. 不存在返回 0."""
+        name = (concept_name or "").strip()
+        if not name:
+            return 0
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT mastery_level FROM user_knowledge WHERE concept_name = ?",
+                (name,),
+            ).fetchone()
+            if row is None:
+                return 0
+            try:
+                return int(row["mastery_level"] or 0)
+            except (TypeError, ValueError):
+                return 0
+
+    def get_due_reviews(self, now_iso: str) -> list[dict]:
+        """SELECT next_review_due_at <= now 且 mastery_level < 3 的概念, 供复习队列."""
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT concept_name, mastery_level, xp, last_practiced_at, "
+                "next_review_due_at FROM user_knowledge "
+                "WHERE next_review_due_at IS NOT NULL "
+                "AND next_review_due_at <= ? "
+                "AND COALESCE(mastery_level, 0) < 3 "
+                "ORDER BY next_review_due_at ASC",
+                (now_iso,),
+            ).fetchall()
+            return [dict(r) for r in rows]
+
+    # ---------- exercise_attempt (v0.2) ----------
+    def add_exercise_attempt(self, session_id: int | None, code: str, stdout: str,
+                              stderr: str, exit_code: int, elapsed_ms: int) -> int:
+        with self._lock:
+            cur = self._conn.execute(
+                "INSERT INTO exercise_attempt (session_id, code, stdout, stderr, exit_code, elapsed_ms, ts) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (session_id, code, stdout, stderr, exit_code, elapsed_ms, _now()),
+            )
+            return int(cur.lastrowid)
+
+    def close(self) -> None:
+        with self._lock:
+            try:
+                self._conn.close()
+            except sqlite3.Error:
+                pass

@@ -1,0 +1,53 @@
+"""PyInstaller 入口脚本 —— 仅用于打包后的 .exe 启动。
+
+不直接拿 src/debrief/__main__.py 做 entry: PyInstaller 把它当顶层模块跑,
+`from . import ...` 会炸。包一层做绝对 import。
+
+新增 crash catcher: 把启动期异常写到 %APPDATA%/debrief/crash.log,
+不然 windowed 模式下用户看不到任何错误。
+"""
+from __future__ import annotations
+
+import os
+import platform
+import sys
+import traceback
+from pathlib import Path
+
+
+def _crash_log_path() -> Path:
+    system = platform.system().lower()
+    if system == "darwin":
+        base = Path.home() / "Library" / "Application Support" / "debrief"
+    elif system == "windows":
+        base = Path(os.environ.get("APPDATA") or Path.home()) / "debrief"
+    else:
+        base = Path(os.environ.get("XDG_DATA_HOME") or (Path.home() / ".local" / "share")) / "debrief"
+    base.mkdir(parents=True, exist_ok=True)
+    return base / "crash.log"
+
+
+def _safe_main() -> int:
+    try:
+        from debrief.__main__ import main
+        return main()
+    except SystemExit:
+        raise
+    except BaseException as e:
+        try:
+            path = _crash_log_path()
+            with path.open("a", encoding="utf-8") as f:
+                import datetime
+                f.write(f"\n=== {datetime.datetime.now().isoformat()} ===\n")
+                f.write(f"sys.frozen={getattr(sys, 'frozen', False)}\n")
+                f.write(f"sys._MEIPASS={getattr(sys, '_MEIPASS', None)}\n")
+                f.write(f"sys.executable={sys.executable}\n")
+                f.write(f"sys.argv={sys.argv}\n")
+                traceback.print_exc(file=f)
+        except Exception:
+            pass
+        raise
+
+
+if __name__ == "__main__":
+    sys.exit(_safe_main())
