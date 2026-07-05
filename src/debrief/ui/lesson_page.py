@@ -1056,6 +1056,133 @@ class _LessonActionDock(QFrame):
         root.addLayout(actions)
 
 
+class _LessonAssistPath(QWidget):
+    """Static stuck-state handoff path."""
+
+    _NODES = ("卡点", "思路", "问 AI")
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setMinimumSize(176, 50)
+        self.setMaximumHeight(54)
+        self.setAccessibleName("卡点求助路径信号")
+        self.setStyleSheet("background: transparent;")
+
+    def sizeHint(self) -> QSize:
+        return QSize(188, 52)
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(4, 5, -4, -5)
+        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
+        material.setColorAt(0.0, QColor(255, 255, 255, 9))
+        material.setColorAt(0.48, _tone(theme.DEBT_RISK, 20))
+        material.setColorAt(1.0, QColor(0, 0, 0, 20))
+        painter.setPen(QPen(QColor(255, 255, 255, 15), 0.8))
+        painter.setBrush(QBrush(material))
+        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+
+        left = rect.left() + 15
+        right = rect.right() - 15
+        y = rect.center().y() - 2
+        width = max(1.0, right - left)
+        points = [QPointF(left + width * i / 2, y) for i in range(3)]
+
+        painter.setPen(QPen(QColor(0, 0, 0, 48), 3.0))
+        painter.drawLine(QPointF(left, y + 1.7), QPointF(right, y + 1.7))
+        painter.setPen(QPen(_tone(theme.DEBT_RISK, 66), 1.4))
+        painter.drawLine(QPointF(left, y), QPointF(right, y))
+
+        for index, (label, point) in enumerate(zip(self._NODES, points)):
+            active = index == len(self._NODES) - 1
+            tone = theme.ACCENT if active else (theme.DEBT_RISK if index == 0 else theme.DEBT_SECONDARY)
+            radius = 6.2 if active else 5.0
+            node = QLinearGradient(
+                QPointF(point.x() - radius, point.y() - radius),
+                QPointF(point.x() + radius, point.y() + radius),
+            )
+            node.setColorAt(0.0, QColor(255, 255, 255, 50 if active else 30))
+            node.setColorAt(0.48, _tone(tone, 122 if active else 78))
+            node.setColorAt(1.0, QColor(0, 0, 0, 58))
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(0, 0, 0, 48))
+            painter.drawEllipse(QPointF(point.x() + 1.1, point.y() + 1.9), radius + 2.4, radius + 2.4)
+            painter.setPen(QPen(_tone(tone, 126), 1))
+            painter.setBrush(QBrush(node))
+            painter.drawEllipse(point, radius, radius)
+
+            font = QFont()
+            font.setPointSize(7)
+            font.setBold(active)
+            painter.setFont(font)
+            painter.setPen(QColor(theme.FG if active else theme.FG_DIM))
+            painter.drawText(QRectF(point.x() - 26, rect.bottom() - 11, 52, 12), Qt.AlignmentFlag.AlignCenter, label)
+        painter.end()
+
+
+class _LessonAssistCard(QFrame):
+    """Stuck-state card that hands the learner to AI help."""
+
+    ask_requested = Signal()
+
+    def __init__(self, message: str, parent=None):
+        super().__init__(parent)
+        self.setObjectName("retry_capped_card")
+        self.setAccessibleName("卡点求助交接卡")
+        self.setStyleSheet(
+            f"QFrame#retry_capped_card {{ background: {theme.BG_SURFACE}; "
+            f"border: 1px solid {theme.BORDER_SOFT}; border-radius: {theme.RADIUS_LG}px; }}"
+            "QLabel { background: transparent; }"
+        )
+        root = QVBoxLayout(self)
+        root.setContentsMargins(16, 12, 16, 12)
+        root.setSpacing(10)
+
+        top = QHBoxLayout()
+        top.setContentsMargins(0, 0, 0, 0)
+        top.setSpacing(14)
+
+        copy = QVBoxLayout()
+        copy.setContentsMargins(0, 0, 0, 0)
+        copy.setSpacing(4)
+        self._title = QLabel("卡点交接")
+        self._title.setStyleSheet(f"color: {theme.FG}; font-size: 13px; font-weight: 750;")
+        self._body = QLabel("")
+        self._body.setWordWrap(True)
+        self._body.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 11px; line-height: 140%;")
+        copy.addWidget(self._title)
+        copy.addWidget(self._body)
+        top.addLayout(copy, 1)
+
+        self._path = _LessonAssistPath()
+        top.addWidget(self._path, 0, Qt.AlignmentFlag.AlignVCenter)
+        root.addLayout(top)
+
+        actions = QHBoxLayout()
+        actions.setContentsMargins(0, 0, 0, 0)
+        actions.addStretch(1)
+
+        self._ask_btn = QPushButton("让 AI 讲思路")
+        self._ask_btn.setAccessibleName("让 AI 讲解卡住的题目")
+        self._ask_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        try:
+            self._ask_btn.setIcon(load_icon("message-circle", 14, "white"))
+        except Exception:
+            pass
+        self._ask_btn.setStyleSheet(theme.PRIMARY_BTN_QSS)
+        self._ask_btn.clicked.connect(self.ask_requested.emit)
+        actions.addWidget(self._ask_btn)
+        root.addLayout(actions)
+        self.set_message(message)
+
+    def set_message(self, message: str) -> None:
+        clean = (message or "这道题已经卡住，可以让 AI 直接讲解思路。").strip()
+        self._body.setText(clean)
+        self.setAccessibleDescription(clean)
+
+
 class LessonPage(QWidget):
     """显示一个 lesson 的完整内容. 详情没有的时候显示 loading."""
 
@@ -1079,6 +1206,7 @@ class LessonPage(QWidget):
         self._entry_anims: list[QPropertyAnimation] = []
         self._archive_banner: _ArchiveBanner | None = None
         self._action_dock: _LessonActionDock | None = None
+        self._assist_card: _LessonAssistCard | None = None
         self.setStyleSheet(f"background: {theme.BG};")
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
@@ -1120,6 +1248,7 @@ class LessonPage(QWidget):
         self._shake_anims = []
         self._archive_banner = None
         self._action_dock = None
+        self._assist_card = None
 
     def _dispose_layout_item(self, item) -> None:
         widget = item.widget()
@@ -1342,30 +1471,28 @@ class LessonPage(QWidget):
             self._stepper.set_step(2)
 
     def show_retry_capped(self, message: str) -> None:
-        """Task C: 重试达到上限 (或 LLM 出新题挂了) 时, 插一条半透明提示行.
+        """Task C: 重试达到上限 (或 LLM 出新题挂了) 时, 显示求助交接卡.
 
-        位置: 倒数第 2 个 (在 stretch 之前). 避免重复加多条同样提示.
+        位置: action dock 之前. 避免重复加多条同样提示.
         """
-        # 找现存 retry-capped label (我们给它打个 objectName 防重复)
+        # 找现存 card, 防重复.
         for i in range(self._v.count()):
             it = self._v.itemAt(i)
             w = it.widget() if it else None
-            if w is not None and w.objectName() == "retry_capped_label":
-                # 已经有一条, 更新文案即可
-                if isinstance(w, QLabel):
-                    w.setText(message)
+            if isinstance(w, _LessonAssistCard):
+                w.set_message(message)
                 return
-        lbl = QLabel(message)
-        lbl.setObjectName("retry_capped_label")
-        lbl.setWordWrap(True)
-        lbl.setStyleSheet(
-            f"QLabel {{ color: {theme.FG_DIM}; background: rgba(220,162,79,30); "
-            f"border: 1px solid rgba(220,162,79,80); border-radius: 4px; "
-            f"padding: 10px 14px; font-size: 12px; }}"
-        )
-        # 插到倒数第 2 个 (最后一个是 addStretch 占位), 没找到就直接 append
+        card = _LessonAssistCard(message)
+        card.ask_requested.connect(lambda: self.ask_chat.emit(self._lesson_id))
+        self._assist_card = card
         insert_at = max(0, self._v.count() - 1)
-        self._v.insertWidget(insert_at, lbl)
+        if self._action_dock is not None:
+            for i in range(self._v.count()):
+                it = self._v.itemAt(i)
+                if it and it.widget() is self._action_dock:
+                    insert_at = i
+                    break
+        self._v.insertWidget(insert_at, card)
         # 滚到底让用户看到
         bar = self._scroll.verticalScrollBar()
         bar.setValue(bar.maximum())

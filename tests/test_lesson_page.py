@@ -112,3 +112,43 @@ def test_lesson_page_action_dock_emits_lesson_actions(monkeypatch) -> None:
         assert completed == ["lesson-2"]
     finally:
         page.close()
+
+
+def test_lesson_page_retry_capped_uses_assist_card(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.engine.curriculum_planner import LessonDetail, LessonSpec
+    from debrief.ui.lesson_page import LessonPage
+
+    app = QApplication.instance() or QApplication([])
+    page = LessonPage()
+    spec = LessonSpec(
+        id="lesson-3",
+        title="理解状态变化",
+        part=2,
+        concept_refs=["state"],
+        status="current",
+    )
+    detail = LessonDetail(content_md="## 看讲解\n\n变量状态会随执行路径变化。")
+    asked: list[str] = []
+    page.ask_chat.connect(asked.append)
+
+    page.show_lesson(spec, detail)
+    page.show_retry_capped("这块卡了 2 道题了, 让 AI 讲清楚思路。")
+    page.show()
+    app.processEvents()
+
+    try:
+        assert page._assist_card is not None
+        assert page._assist_card.accessibleName() == "卡点求助交接卡"
+        assert "卡了 2 道题" in page._assist_card._body.text()
+        assert page._assist_card._ask_btn.text() == "让 AI 讲思路"
+
+        page.show_retry_capped("新题暂时没有生成成功。")
+        assert page._assist_card._body.text() == "新题暂时没有生成成功。"
+
+        page._assist_card._ask_btn.click()
+        assert asked == ["lesson-3"]
+    finally:
+        page.close()

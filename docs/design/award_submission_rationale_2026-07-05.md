@@ -88,7 +88,7 @@ Concept governance: the concept panel now behaves like a mastery ledger instead 
 
 Practice governance: the practice panel now behaves like a validation surface instead of a generic editor/output stack. It exposes the isolated Python runtime, timeout boundary, run state, sandbox-block state, pass/fail output state, and compact layout proof so learners understand whether a concept was actually verified.
 
-Exercise feedback governance: lesson exercises now behave like validation cards instead of generic answer forms. They expose exercise type, answer state, a compact answer-validation signal, pass/repair result, expected output, and explanation in a calm card that keeps the learner inside the lesson flow.
+Exercise feedback governance: lesson exercises now behave like validation cards instead of generic answer forms. They expose exercise type, answer state, a compact answer-validation signal, pass/repair result, expected output, explanation, and a stuck-state AI handoff card in a calm surface that keeps the learner inside the lesson flow.
 
 Learning-feedback governance: XP and rewards no longer live in a hidden gamification object. The app shell now carries a compact learning pulse with rank, XP, next-rank progress, due-review/mastery summary, and short reward feedback, so progress is visible without turning the interface into a game dashboard.
 
@@ -157,6 +157,8 @@ Chat governance: the AI panel now behaves like a code-bound replay composer inst
 - Compact lesson exercise validation: `tools/test_reports/ui_audit/105_lesson_exercise_validation_compact.png`
 - Lesson exercise answer-validation signal: `tools/test_reports/ui_audit/153_lesson_exercise_validation_signal.png`
 - Compact lesson exercise answer-validation signal: `tools/test_reports/ui_audit/154_lesson_exercise_validation_signal_compact.png`
+- Lesson retry assist card: `tools/test_reports/ui_audit/157_lesson_retry_assist_card.png`
+- Compact lesson retry assist card: `tools/test_reports/ui_audit/158_lesson_retry_assist_card_compact.png`
 - Chat replay composer unbound: `tools/test_reports/ui_audit/106_chat_replay_composer_unbound.png`
 - Chat replay composer bound: `tools/test_reports/ui_audit/107_chat_replay_composer_bound.png`
 - Compact chat replay composer: `tools/test_reports/ui_audit/108_chat_replay_composer_compact.png`
