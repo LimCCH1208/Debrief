@@ -27,6 +27,7 @@ Keyboard and Focus:
 - Agent discovery has a designed empty memory state, so users without discovered agent projects are not left with an empty interactive container.
 - Settings exposes model connection state, API key presence, and local storage boundaries as text, without depending on decorative graphics.
 - Calendar replay exposes active days, sessions, messages, summaries, and peak day as text metrics in addition to the heatmap.
+- Concept expansion choices expose standard button behavior, visible focus, text labels, tooltips, completion text, and a numeric progress label in addition to the visual rail.
 
 Screen Reader Labels:
 
@@ -58,6 +59,10 @@ Visual Evidence:
 - Calendar replay trail: `tools/test_reports/ui_audit/82_calendar_replay_trail.png`
 - Compact calendar replay trail: `tools/test_reports/ui_audit/83_calendar_replay_trail_compact.png`
 - Day summary dialog: `tools/test_reports/ui_audit/84_day_summary_dialog_material.png`
+- Concept expansion path: `tools/test_reports/ui_audit/85_explanation_expansion_path.png`
+- Concept expansion partially open: `tools/test_reports/ui_audit/86_explanation_expansion_partially_open.png`
+- Compact concept expansion path: `tools/test_reports/ui_audit/87_explanation_expansion_compact.png`
+- Compact concept expansion open state: `tools/test_reports/ui_audit/88_explanation_expansion_compact_open.png`
 - Onboarding focus layer: `tools/test_reports/ui_audit/43_onboarding_muted_focus_tooltip.png`
 - Project transition motion: `tools/test_reports/ui_audit/52_project_to_cockpit_motion.gif`
 - Project transition depth state: `tools/test_reports/ui_audit/55_project_transition_depth_overlay.png`

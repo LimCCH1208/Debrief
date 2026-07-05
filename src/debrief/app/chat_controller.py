@@ -3,7 +3,7 @@
 从 MainWindow 抽出来. 三个主入口:
 - on_user_question: 用户在输入框打字 → free 模式
 - on_explain_line_requested: 「解释第 N 行」按钮 → anchor 模式 (≤110 字 3 段)
-- on_expansion_requested: 3 按钮 [📖原理/🔀替代/⚠如果不] → free + 预定 prompt
+- on_expansion_requested: 概念展开面板 → free + 预定 prompt
 """
 from __future__ import annotations
 
@@ -79,15 +79,15 @@ class ChatController:
         self.send_to_llm(f"解释第 {line} 行", mode="anchor")
 
     def on_expansion_requested(self, kind: str) -> None:
-        """3 按钮 [📖原理 / 🔀替代写法 / ⚠如果不…] → 预定 prompt + free 模式."""
+        """Concept expansion card choice -> preset prompt + free mode."""
         prompt = debrief_prompter.EXPANSION_PROMPTS.get(kind)
         if not prompt:
             logger.warning("未知 expansion kind: {}", kind)
             return
         label = {
-            "principle": "📖 原理",
-            "alternatives": "🔀 替代写法",
-            "if_not": "⚠ 如果不这么写",
+            "principle": "原理",
+            "alternatives": "替代写法",
+            "if_not": "不这么写",
         }.get(kind, kind)
         self._mw._chat_panel.add_user_bubble(f"点了 [{label}]")
         self.send_to_llm(prompt, mode="free")

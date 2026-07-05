@@ -28,6 +28,7 @@ That grammar now appears across:
 - Empty states, onboarding, settings, knowledge tree, calendar, code, and chat.
 - Model connection settings as a trust surface instead of a decorative repair graphic.
 - Calendar replay trail for historical learning rhythm and summary evidence.
+- Concept expansion micro-interaction for line-level follow-up learning.
 
 ## Why It Deserves Gold Consideration
 
@@ -51,6 +52,8 @@ Trust-surface governance: settings no longer reuses the repair-star motif as dec
 
 History governance: the calendar view now behaves like a replay ledger rather than a raw heatmap. It summarizes active days, review sessions, message evidence, generated summaries, and peak review days while keeping the grid responsive at compact widths.
 
+Micro-interaction governance: the line-level explanation follow-up no longer feels like a generic row of colored buttons. It is now a compact concept expansion path with subdued material, visible completion state, and keyboard-friendly button affordances, preserving calm reading flow while making the next learning choices memorable.
+
 ## Submission Evidence
 
 - Diagnosis UI: `tools/test_reports/ui_audit/37_agent_discovery_muted_geometry.png`
@@ -64,6 +67,10 @@ History governance: the calendar view now behaves like a replay ledger rather th
 - Calendar replay trail: `tools/test_reports/ui_audit/82_calendar_replay_trail.png`
 - Compact calendar replay trail: `tools/test_reports/ui_audit/83_calendar_replay_trail_compact.png`
 - Day summary dialog: `tools/test_reports/ui_audit/84_day_summary_dialog_material.png`
+- Concept expansion path: `tools/test_reports/ui_audit/85_explanation_expansion_path.png`
+- Concept expansion partially open: `tools/test_reports/ui_audit/86_explanation_expansion_partially_open.png`
+- Compact concept expansion path: `tools/test_reports/ui_audit/87_explanation_expansion_compact.png`
+- Compact concept expansion open state: `tools/test_reports/ui_audit/88_explanation_expansion_compact_open.png`
 - Onboarding focus: `tools/test_reports/ui_audit/43_onboarding_muted_focus_tooltip.png`
 - Depth motion strip: `tools/test_reports/ui_audit/54_debt_map_depth_motion_strip.png`
 - Project transition depth: `tools/test_reports/ui_audit/55_project_transition_depth_overlay.png`
