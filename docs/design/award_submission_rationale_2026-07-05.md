@@ -27,6 +27,7 @@ That grammar now appears across:
 - Lesson cockpit and completion archive.
 - Empty states, onboarding, settings, knowledge tree, calendar, code, and chat.
 - Model connection settings as a trust surface instead of a decorative repair graphic.
+- Calendar replay trail for historical learning rhythm and summary evidence.
 
 ## Why It Deserves Gold Consideration
 
@@ -48,6 +49,8 @@ Empty-state governance: the first screen no longer shows blank diagnostic contai
 
 Trust-surface governance: settings no longer reuses the repair-star motif as decoration. The model configuration panel now prioritizes connection readiness, local config storage, API key boundaries, and the product areas affected by the model link.
 
+History governance: the calendar view now behaves like a replay ledger rather than a raw heatmap. It summarizes active days, review sessions, message evidence, generated summaries, and peak review days while keeping the grid responsive at compact widths.
+
 ## Submission Evidence
 
 - Diagnosis UI: `tools/test_reports/ui_audit/37_agent_discovery_muted_geometry.png`
@@ -58,6 +61,9 @@ Trust-surface governance: settings no longer reuses the repair-star motif as dec
 - Secondary surfaces: `tools/test_reports/ui_audit/46_settings_material_chinese_labels.png`
 - Settings connected state: `tools/test_reports/ui_audit/80_settings_connection_ready.png`
 - Settings missing-key state: `tools/test_reports/ui_audit/81_settings_connection_missing_key.png`
+- Calendar replay trail: `tools/test_reports/ui_audit/82_calendar_replay_trail.png`
+- Compact calendar replay trail: `tools/test_reports/ui_audit/83_calendar_replay_trail_compact.png`
+- Day summary dialog: `tools/test_reports/ui_audit/84_day_summary_dialog_material.png`
 - Onboarding focus: `tools/test_reports/ui_audit/43_onboarding_muted_focus_tooltip.png`
 - Depth motion strip: `tools/test_reports/ui_audit/54_debt_map_depth_motion_strip.png`
 - Project transition depth: `tools/test_reports/ui_audit/55_project_transition_depth_overlay.png`

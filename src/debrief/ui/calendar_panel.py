@@ -10,10 +10,10 @@ from __future__ import annotations
 from datetime import date, datetime, timedelta
 from typing import Callable
 
-from PySide6.QtCore import QRect, Qt, QTimer, Signal
+from PySide6.QtCore import QRect, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QBrush, QColor, QFont, QMouseEvent, QPainter, QPen
 from PySide6.QtWidgets import (
-    QDialog, QHBoxLayout, QLabel, QPushButton, QTextBrowser, QVBoxLayout, QWidget,
+    QDialog, QFrame, QHBoxLayout, QLabel, QPushButton, QTextBrowser, QVBoxLayout, QWidget,
 )
 
 from . import theme
@@ -41,6 +41,53 @@ def _bucket(mc: int) -> int:
     return 4
 
 
+def _calendar_metrics(rows: list[dict]) -> dict[str, int | str]:
+    active_rows = [r for r in rows if int(r.get("mc", 0) or 0) > 0]
+    total_messages = sum(int(r.get("mc", 0) or 0) for r in rows)
+    total_sessions = sum(int(r.get("sc", 0) or 0) for r in rows)
+    summary_days = sum(1 for r in rows if r.get("has_summary"))
+    if active_rows:
+        peak = max(active_rows, key=lambda r: int(r.get("mc", 0) or 0))
+        peak_day = str(peak.get("d") or "")
+        peak_messages = int(peak.get("mc", 0) or 0)
+    else:
+        peak_day = ""
+        peak_messages = 0
+    return {
+        "active_days": len(active_rows),
+        "messages": total_messages,
+        "sessions": total_sessions,
+        "summary_days": summary_days,
+        "peak_day": peak_day,
+        "peak_messages": peak_messages,
+    }
+
+
+class _CalendarMetric(QFrame):
+    def __init__(self, label: str, value: str = "0", parent=None):
+        super().__init__(parent)
+        self.setObjectName("CalendarMetric")
+        self.setStyleSheet(
+            f"QFrame#CalendarMetric {{ background: {theme.BG_SURFACE}; "
+            f"border: 1px solid {theme.BORDER_SOFT}; border-radius: {theme.RADIUS_LG}px; }}"
+        )
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(12, 8, 12, 8)
+        layout.setSpacing(2)
+        self._value = QLabel(value)
+        self._value.setStyleSheet(
+            f"background: transparent; color: {theme.FG}; "
+            f"font-size: 16px; font-weight: 750;"
+        )
+        self._label = QLabel(label)
+        self._label.setStyleSheet(f"background: transparent; color: {theme.FG_FAINT}; font-size: 11px;")
+        layout.addWidget(self._value)
+        layout.addWidget(self._label)
+
+    def set_value(self, value: str) -> None:
+        self._value.setText(value)
+
+
 class HeatmapView(QWidget):
     day_clicked = Signal(str)  # YYYY-MM-DD
 
@@ -61,6 +108,20 @@ class HeatmapView(QWidget):
         self._activity = {r["d"]: r for r in activity_rows}
         self.update()
 
+    def sizeHint(self) -> QSize:
+        weeks = self._days_back // 7 + 1
+        cell, gap, _left = self._grid_metrics()
+        return QSize(weeks * (cell + gap), self.HEADER_H + 7 * (cell + gap) + 8)
+
+    def _grid_metrics(self) -> tuple[int, int, int]:
+        weeks = self._days_back // 7 + 1
+        width = max(1, self.width())
+        gap = 3 if width >= 840 else 2
+        cell = min(self.CELL, max(8, int((width - (weeks - 1) * gap) / weeks)))
+        grid_w = weeks * cell + (weeks - 1) * gap
+        left = max(0, int((width - grid_w) / 2))
+        return cell, gap, left
+
     def _day_at(self, col: int, row: int) -> date | None:
         # 列 0 是最早的一周（today - 51 周对应的周一往后），列 51 是本周
         # 我们用「从最后一天反推」更直观: 最右下角是 today, 往左/上推 365 天
@@ -80,8 +141,7 @@ class HeatmapView(QWidget):
         p.fillRect(self.rect(), QColor(theme.BG_SURFACE))
 
         weeks = self._days_back // 7 + 1
-        cell = self.CELL
-        gap = self.GAP
+        cell, gap, left = self._grid_metrics()
 
         # 头部 月份标签
         p.setPen(QColor(theme.FG_FAINT))
@@ -92,7 +152,7 @@ class HeatmapView(QWidget):
         for c in range(weeks):
             d = self._day_at(c, 0)
             if d and d.month != last_month:
-                p.drawText(QRect(c * (cell + gap), 0, 50, self.HEADER_H),
+                p.drawText(QRect(left + c * (cell + gap), 0, 50, self.HEADER_H),
                            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
                            f"{d.month}月")
                 last_month = d.month
@@ -101,7 +161,7 @@ class HeatmapView(QWidget):
         for c in range(weeks):
             for r in range(7):
                 d = self._day_at(c, r)
-                x = c * (cell + gap)
+                x = left + c * (cell + gap)
                 y = self.HEADER_H + r * (cell + gap)
                 if not d:
                     continue
@@ -149,9 +209,11 @@ class HeatmapView(QWidget):
             self.day_clicked.emit(d.isoformat())
 
     def _coord_to_cell(self, x: float, y: float) -> tuple[int | None, int | None]:
-        cell = self.CELL
-        gap = self.GAP
+        cell, gap, left = self._grid_metrics()
         if y < self.HEADER_H:
+            return None, None
+        x = x - left
+        if x < 0:
             return None, None
         col = int(x // (cell + gap))
         row = int((y - self.HEADER_H) // (cell + gap))
@@ -168,11 +230,13 @@ class DaySummaryDialog(QDialog):
         self.setMinimumWidth(560)
         self.setStyleSheet(f"background: {theme.BG}; color: {theme.FG};")
         v = QVBoxLayout(self)
+        v.setContentsMargins(18, 18, 18, 16)
+        v.setSpacing(10)
         self._header = QLabel(f"<b>{date_str}</b>")
-        self._header.setStyleSheet(f"font-size: 15px; color: {theme.FG};")
+        self._header.setStyleSheet(f"background: transparent; font-size: 17px; color: {theme.FG};")
         v.addWidget(self._header)
         self._meta = QLabel("...")
-        self._meta.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 12px;")
+        self._meta.setStyleSheet(f"background: transparent; color: {theme.FG_DIM}; font-size: 12px;")
         v.addWidget(self._meta)
         self._summary = QTextBrowser()
         self._summary.setStyleSheet(
@@ -184,7 +248,9 @@ class DaySummaryDialog(QDialog):
         btns = QHBoxLayout()
         btns.addStretch(1)
         self._regen = QPushButton("重新生成")
+        self._regen.setStyleSheet(theme.SECONDARY_BTN_QSS)
         self._close_btn = QPushButton("关闭")
+        self._close_btn.setStyleSheet(theme.PRIMARY_BTN_QSS)
         self._close_btn.clicked.connect(self.accept)
         btns.addWidget(self._regen)
         btns.addWidget(self._close_btn)
@@ -211,21 +277,38 @@ class CalendarPanel(QWidget):
         super().__init__(parent)
         self.setStyleSheet(f"CalendarPanel {{ background: {theme.BG}; }}")
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(20, 18, 20, 18)
+        layout.setContentsMargins(22, 20, 22, 18)
         layout.setSpacing(12)
 
         head = QHBoxLayout()
-        title = QLabel("日历复盘")
+        title_box = QVBoxLayout()
+        title_box.setContentsMargins(0, 0, 0, 0)
+        title_box.setSpacing(4)
+        title = QLabel("复盘轨迹")
         title.setStyleSheet(
-            f"color: {theme.FG}; font-size: 18px; font-weight: 700; "
+            f"background: transparent; color: {theme.FG}; font-size: 20px; font-weight: 750; "
             f"border-left: 3px solid {theme.ACCENT}; padding-left: 12px;"
         )
-        head.addWidget(title)
-        head.addStretch(1)
+        subtitle = QLabel("用安静的日历账本回看 AI 复盘密度、总结和学习节奏")
+        subtitle.setStyleSheet(f"background: transparent; color: {theme.FG_DIM}; font-size: 12px; padding-left: 15px;")
+        title_box.addWidget(title)
+        title_box.addWidget(subtitle)
+        head.addLayout(title_box, 1)
         self._streak_label = QLabel("")
-        self._streak_label.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 11px;")
+        self._streak_label.setStyleSheet(f"background: transparent; color: {theme.FG_DIM}; font-size: 11px;")
         head.addWidget(self._streak_label)
         layout.addLayout(head)
+
+        metrics = QHBoxLayout()
+        metrics.setContentsMargins(0, 0, 0, 0)
+        metrics.setSpacing(8)
+        self._active_metric = _CalendarMetric("活跃天数")
+        self._session_metric = _CalendarMetric("复盘会话")
+        self._message_metric = _CalendarMetric("消息证据")
+        self._summary_metric = _CalendarMetric("已生成总结")
+        for metric in (self._active_metric, self._session_metric, self._message_metric, self._summary_metric):
+            metrics.addWidget(metric, 1)
+        layout.addLayout(metrics)
 
         self._heatmap = HeatmapView()
         self._heatmap.setStyleSheet(
@@ -235,12 +318,18 @@ class CalendarPanel(QWidget):
         self._heatmap.day_clicked.connect(self.day_clicked.emit)
         layout.addWidget(self._heatmap, 1)
 
-        hint = QLabel("· 表示已生成当日总结    点击格子查看详情")
-        hint.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 11px;")
-        layout.addWidget(hint)
+        self._insight = QLabel("点一个日期查看当天复盘。圆点表示已生成当日总结。")
+        self._insight.setWordWrap(True)
+        self._insight.setStyleSheet(f"background: transparent; color: {theme.FG_FAINT}; font-size: 11px;")
+        layout.addWidget(self._insight)
 
     def set_activity(self, rows: list[dict]) -> None:
         self._heatmap.set_activity(rows)
+        metrics = _calendar_metrics(rows)
+        self._active_metric.set_value(str(metrics["active_days"]))
+        self._session_metric.set_value(str(metrics["sessions"]))
+        self._message_metric.set_value(str(metrics["messages"]))
+        self._summary_metric.set_value(str(metrics["summary_days"]))
         # 计算 streak
         days_with_activity = sorted([r["d"] for r in rows if r.get("mc", 0) > 0], reverse=True)
         streak = 0
@@ -255,3 +344,10 @@ class CalendarPanel(QWidget):
                     break
         total_days = sum(1 for r in rows if r.get("mc", 0) > 0)
         self._streak_label.setText(f"连续 {streak} 天 · 累计 {total_days} 天")
+        if metrics["peak_day"]:
+            self._insight.setText(
+                f"峰值复盘日 {metrics['peak_day']} · {metrics['peak_messages']} 条消息。"
+                " 点日期查看当日总结，圆点表示已生成。"
+            )
+        else:
+            self._insight.setText("还没有复盘记录。完成一次 AI 复盘后，这里会生成学习轨迹。")

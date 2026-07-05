@@ -26,6 +26,7 @@ Keyboard and Focus:
 - The knowledge tree uses a static concept atlas with readable domain grouping and a right-side text inspector rather than motion-dependent spatial navigation.
 - Agent discovery has a designed empty memory state, so users without discovered agent projects are not left with an empty interactive container.
 - Settings exposes model connection state, API key presence, and local storage boundaries as text, without depending on decorative graphics.
+- Calendar replay exposes active days, sessions, messages, summaries, and peak day as text metrics in addition to the heatmap.
 
 Screen Reader Labels:
 
@@ -54,6 +55,9 @@ Visual Evidence:
 - Compact knowledge atlas: `tools/test_reports/ui_audit/76_knowledge_tree_concept_atlas_1024.png`
 - Settings connected state: `tools/test_reports/ui_audit/80_settings_connection_ready.png`
 - Settings missing-key state: `tools/test_reports/ui_audit/81_settings_connection_missing_key.png`
+- Calendar replay trail: `tools/test_reports/ui_audit/82_calendar_replay_trail.png`
+- Compact calendar replay trail: `tools/test_reports/ui_audit/83_calendar_replay_trail_compact.png`
+- Day summary dialog: `tools/test_reports/ui_audit/84_day_summary_dialog_material.png`
 - Onboarding focus layer: `tools/test_reports/ui_audit/43_onboarding_muted_focus_tooltip.png`
 - Project transition motion: `tools/test_reports/ui_audit/52_project_to_cockpit_motion.gif`
 - Project transition depth state: `tools/test_reports/ui_audit/55_project_transition_depth_overlay.png`
