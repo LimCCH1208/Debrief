@@ -37,6 +37,7 @@ from .icon_loader import load_icon
 from .project_transition import ProjectTransitionOverlay
 from .repair_context_ribbon import RepairContextRibbon
 from .settings_dialog import SettingsDialog
+from .shell_status_rail import ShellStatusRail, StatusTextMirror
 
 
 class MainWindow(QMainWindow):
@@ -110,7 +111,7 @@ class MainWindow(QMainWindow):
         m_view.addAction(act_calendar)
 
         # Workflow D: 知识树视图 — 黄金树仪式感
-        act_tree = QAction("🌳 知识树", self)
+        act_tree = QAction("知识树 (概念修复地图)", self)
         try:
             act_tree.setIcon(load_icon("book", 14, theme.FG))
         except Exception:
@@ -136,6 +137,7 @@ class MainWindow(QMainWindow):
         try:
             from .home_widget import HomeWidget
             self._home_widget = HomeWidget(self)
+            self._home_widget.hide()
         except Exception:
             self._home_widget = None
 
@@ -166,12 +168,23 @@ class MainWindow(QMainWindow):
 
         # --- statusbar ---
         sb = QStatusBar()
+        sb.setSizeGripEnabled(False)
+        sb.setMinimumHeight(42)
+        sb.setStyleSheet(
+            f"QStatusBar {{ background: {theme.BG_DEEPEST}; border-top: 1px solid {theme.BORDER_SOFT}; }}"
+            "QStatusBar::item { border: 0; }"
+        )
         self.setStatusBar(sb)
-        self._status_label = QLabel("准备就绪。选你的 agent，或直接拖项目文件夹。")
-        sb.addWidget(self._status_label, 1)
-        self._debt_label = QLabel("")
+        self._shell_status = ShellStatusRail()
+        sb.addWidget(self._shell_status, 1)
+        self._status_label = StatusTextMirror("准备就绪。选你的 agent，或直接拖项目文件夹。", self)
+        self._status_label.hide()
+        self._status_label.text_changed.connect(self._shell_status.set_status)
+        self._shell_status.set_status(self._status_label.text())
+        self._debt_label = StatusTextMirror("", self)
+        self._debt_label.hide()
         self._debt_label.setStyleSheet(f"color: {theme.FG_DIM};")
-        sb.addPermanentWidget(self._debt_label)
+        self._debt_label.text_changed.connect(self._shell_status.set_debt)
 
         # Hotfix 4: 最简方案 — 先 setStyleSheet (GLOBAL_QSS 已删 QWidget font-family),
         # 再统一 setFont. 不再用多个 setStyleSheet 反复设, 避免渲染 bug.

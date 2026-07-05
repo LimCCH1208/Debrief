@@ -1,6 +1,6 @@
 # debrief Accessibility Proof
 
-Date: 2026-07-05
+Date: 2026-07-06
 
 Scope: Mac desktop UI, dark appearance, zero-base AI developer learning flow.
 
@@ -16,7 +16,8 @@ Reduced Motion:
 
 - Automated test: `tests/test_theme_accessibility.py`
 - Runtime flags: `DEBRIEF_REDUCE_MOTION` and `QT_ACCESSIBILITY_REDUCE_MOTION`.
-- Components respecting reduced motion: `DebtMapWidget` spatial repair pulses, curriculum project handoff rail, split-workbench repair context ribbon, chat repair lens, practice action rail, concept mastery rail, lesson feedback animation, app-shell page fade, onboarding tooltip fade, and project transition overlay.
+- Components respecting reduced motion: `DebtMapWidget` spatial repair pulses, curriculum project handoff rail, split-workbench repair context ribbon, chat repair lens, practice action rail, concept mastery rail, Mac shell status rail, lesson feedback animation, app-shell page fade, onboarding tooltip fade, and project transition overlay.
+- Selective motion guard: the shell status rail stays static in idle and completed states, and only animates during active process states such as import, diagnosis, AI review, scanning, generation, or practice-running.
 
 Keyboard and Focus:
 
@@ -41,6 +42,9 @@ Visual Evidence:
 - Chat repair lens motion: `tools/test_reports/ui_audit/66_chat_repair_lens_motion_strip.png`
 - Compact action dock: `tools/test_reports/ui_audit/68_repair_action_dock_1024.png`
 - Action dock motion: `tools/test_reports/ui_audit/70_action_dock_motion_strip.png`
+- Compact shell status rail: `tools/test_reports/ui_audit/72_shell_status_repair_rail_1024.png`
+- Selective shell motion: `tools/test_reports/ui_audit/73_shell_status_motion_strip.png`
+- App shell integration: `tools/test_reports/ui_audit/74_app_shell_status_rail.png`
 - Onboarding focus layer: `tools/test_reports/ui_audit/43_onboarding_muted_focus_tooltip.png`
 - Project transition motion: `tools/test_reports/ui_audit/52_project_to_cockpit_motion.gif`
 - Project transition depth state: `tools/test_reports/ui_audit/55_project_transition_depth_overlay.png`

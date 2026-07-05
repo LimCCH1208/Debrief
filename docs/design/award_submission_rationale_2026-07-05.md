@@ -1,6 +1,6 @@
 # debrief Award Submission Rationale
 
-Date: 2026-07-05
+Date: 2026-07-06
 
 Target: iF DESIGN AWARD Gold / Red Dot: Best of the Best readiness
 
@@ -10,7 +10,7 @@ AI-assisted beginners ship code faster than they can understand it. debrief trea
 
 ## Design Thesis
 
-The interface uses a quiet dark material system because the user is already cognitively loaded. The signature DNA repair star gives the product one repeatable visual grammar: concepts are not random tasks, they are dependencies being repaired into a learnable sequence. The latest spatial-motion pass gives that grammar depth: perspective rings, material nodes, and repair pulses communicate the path without resorting to neon or rainbow decoration.
+The interface uses a quiet dark material system because the user is already cognitively loaded. The signature DNA repair star gives the product one repeatable visual grammar: concepts are not random tasks, they are dependencies being repaired into a learnable sequence. Spatial depth and motion are used selectively: they appear for process state, project handoff, and repair-path continuity, while reading surfaces, settings, lists, and dense information areas remain calm.
 
 That grammar now appears across:
 
@@ -20,6 +20,7 @@ That grammar now appears across:
 - Repair context ribbon inside the code/chat workbench.
 - AI repair lens inside the empty chat state.
 - Practice and concept-mastery action rails in the bottom workbench.
+- Mac shell status rail as selective process feedback.
 - Long-running AI generation.
 - Lesson cockpit and completion archive.
 - Empty states, onboarding, settings, knowledge tree, calendar, code, and chat.
@@ -35,6 +36,8 @@ Function: The main flow is legible for zero-base users: find a project, see the 
 Differentiation: debrief is not a chatbot, LMS, or static code explanation tool. Its identity lives in the transition from project memory to personal repair path, and now remains visible even in the code/chat workbench.
 
 Sustainability: The design reduces cognitive load, replaces blank AI states with visual next-action guidance, respects reduced-motion preferences, keeps contrast guarded by tests, and treats long-session learning comfort as a first-class requirement.
+
+Motion governance: debrief does not make every surface dynamic. Motion is reserved for state changes that help the learner understand "what is happening now" or "where this project moved next." Idle and completed states stay still; the app-shell rail only animates during import, diagnosis, AI review, scanning, generation, or practice-running states.
 
 ## Submission Evidence
 
@@ -58,6 +61,10 @@ Sustainability: The design reduces cognitive load, replaces blank AI states with
 - Compact action dock: `tools/test_reports/ui_audit/68_repair_action_dock_1024.png`
 - Practice/concept action dock: `tools/test_reports/ui_audit/69_practice_concept_action_dock.png`
 - Action dock motion strip: `tools/test_reports/ui_audit/70_action_dock_motion_strip.png`
+- Mac shell status rail: `tools/test_reports/ui_audit/71_shell_status_repair_rail.png`
+- Compact shell status rail: `tools/test_reports/ui_audit/72_shell_status_repair_rail_1024.png`
+- Selective shell motion strip: `tools/test_reports/ui_audit/73_shell_status_motion_strip.png`
+- App shell integration: `tools/test_reports/ui_audit/74_app_shell_status_rail.png`
 - Project-to-cockpit motion: `tools/test_reports/ui_audit/52_project_to_cockpit_motion.gif`
 - Empty repair state: `tools/test_reports/ui_audit/56_lesson_empty_depth_state.png`
 

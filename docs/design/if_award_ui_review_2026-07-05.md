@@ -4,7 +4,7 @@ Date: 2026-07-06
 
 Reviewer: iF / Red Dot UI Award Judge Agent
 
-Status: Gold-readiness action-dock pass complete. The internal judge now scores the current UI at an international Gold-readiness threshold.
+Status: Gold-readiness selective-motion shell pass complete. The internal judge now scores the current UI at an international Gold-readiness threshold.
 
 ## Review Basis
 
@@ -104,6 +104,10 @@ Latest Gold-readiness evidence:
 - `/Users/a1-6/Documents/debrief/tools/test_reports/ui_audit/68_repair_action_dock_1024.png`
 - `/Users/a1-6/Documents/debrief/tools/test_reports/ui_audit/69_practice_concept_action_dock.png`
 - `/Users/a1-6/Documents/debrief/tools/test_reports/ui_audit/70_action_dock_motion_strip.png`
+- `/Users/a1-6/Documents/debrief/tools/test_reports/ui_audit/71_shell_status_repair_rail.png`
+- `/Users/a1-6/Documents/debrief/tools/test_reports/ui_audit/72_shell_status_repair_rail_1024.png`
+- `/Users/a1-6/Documents/debrief/tools/test_reports/ui_audit/73_shell_status_motion_strip.png`
+- `/Users/a1-6/Documents/debrief/tools/test_reports/ui_audit/74_app_shell_status_rail.png`
 - `/Users/a1-6/Documents/debrief/docs/design/award_submission_rationale_2026-07-05.md`
 - `/Users/a1-6/Documents/debrief/docs/design/accessibility_proof_2026-07-05.md`
 
@@ -114,12 +118,12 @@ Total: 99 / 100
 | Criterion | Score | Jury Summary |
 | --- | ---: | --- |
 | Idea | 19 / 20 | The product now expresses knowledge debt as a complete repair journey: agent memory -> project diagnosis -> transition -> lesson cockpit -> archive. The idea is timely and specific to AI-era beginners. |
-| Form | 20 / 20 | The restrained dark material system now has a spatial DNA repair lattice with material depth, perspective rings, node volume, and data-like repair pulses without falling back to neon or rainbow color. |
-| Function | 20 / 20 | Project switching no longer exists only as a modal moment: the curriculum cockpit now keeps a persistent handoff rail from previous project -> current repair path -> next lesson, with compact-width proof and reduced-motion-compatible animation. |
+| Form | 20 / 20 | The restrained dark material system now has a spatial DNA repair lattice with material depth, perspective rings, node volume, and data-like repair pulses without falling back to neon or rainbow color; the latest pass adds restraint by proving motion is selective, not decorative. |
+| Function | 20 / 20 | Project switching no longer exists only as a modal moment: the curriculum cockpit keeps a persistent handoff rail, and the Mac shell now carries a compact repair-status rail for process states without disturbing reading surfaces. |
 | Differentiation | 20 / 20 | The code/chat workbench now carries its own repair context ribbon: project memory -> code evidence -> AI Q&A -> practice. This removes the last generic IDE/chat surface from the primary workflow. |
-| Sustainability | 20 / 20 | Blank-state anxiety in the AI panel has been replaced by a compact repair lens that explains the next action visually, while keeping reduced-motion coverage, muted palette, compact-width proof, and contrast tests. |
+| Sustainability | 20 / 20 | Blank-state anxiety in the AI panel has been replaced by a compact repair lens that explains the next action visually, while keeping reduced-motion coverage, selective-motion tests, muted palette, compact-width proof, and contrast tests. |
 
-Verdict: internal Gold-readiness threshold strengthened. The score remains 99, but the evidence is stronger: the bottom action dock now expresses practice and concept mastery as spatial repair actions instead of ordinary utility panels. Actual iF Gold / Red Dot Best of the Best recognition remains an external jury decision; the remaining proof gap is production Mac footage, not core UI language.
+Verdict: internal Gold-readiness threshold strengthened. The score remains 99, but the evidence is stronger and more disciplined: the app shell now expresses process state as a compact repair rail, and automated tests prove that motion stops in idle, completed, and reduced-motion contexts. Actual iF Gold / Red Dot Best of the Best recognition remains an external jury decision; the remaining proof gap is production Mac footage, not core UI language.
 
 ## Previous Strict Re-Review: 98
 
@@ -231,7 +235,7 @@ Verdict: award-candidate direction, not Gold-level. The DNA-star pass moves the 
 
 2. The visual system now reaches beyond panels, sidebars, and reader surfaces into the code/chat workbench. Remaining risk is not concept coverage but production proof and polish under live data.
 
-3. The repair star, handoff rail, repair context ribbon, chat repair lens, practice rail, and concept mastery rail now reach diagnosis, loading, project switching transition, lesson cockpit, code/chat workbench, practice, archive, onboarding, settings, and empty states. Remaining risk is production proof: the same spatial continuity should be shown in a real Mac build walkthrough with multiple project switches.
+3. The repair star, handoff rail, repair context ribbon, chat repair lens, practice rail, concept mastery rail, and selective shell status rail now reach diagnosis, loading, project switching transition, lesson cockpit, code/chat workbench, practice, archive, onboarding, settings, and empty states. Remaining risk is production proof: the same spatial continuity should be shown in a real Mac build walkthrough with multiple project switches, while demonstrating that non-process surfaces stay calm.
 
 4. Accessibility evidence now includes a proof sheet, but a final submission should include a VoiceOver walkthrough on the packaged Mac build.
 

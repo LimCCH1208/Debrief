@@ -151,3 +151,50 @@ def test_action_dock_rails_respect_reduce_motion(monkeypatch) -> None:
     finally:
         strip.hide()
         rail.hide()
+
+
+def test_shell_status_rail_respects_reduce_motion(monkeypatch) -> None:
+    monkeypatch.setenv("DEBRIEF_REDUCE_MOTION", "1")
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.shell_status_rail import ShellStatusRail
+
+    app = QApplication.instance() or QApplication([])
+    rail = ShellStatusRail()
+    rail.set_status("AI 复盘正在把代码证据固化成练习")
+    rail.set_debt("3 个知识负债等待修复")
+    rail.show()
+    app.processEvents()
+
+    try:
+        assert not rail._timer.isActive()
+    finally:
+        rail.hide()
+
+
+def test_shell_status_rail_uses_selective_motion(monkeypatch) -> None:
+    monkeypatch.delenv("DEBRIEF_REDUCE_MOTION", raising=False)
+    monkeypatch.delenv("QT_ACCESSIBILITY_REDUCE_MOTION", raising=False)
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.shell_status_rail import ShellStatusRail
+
+    app = QApplication.instance() or QApplication([])
+    rail = ShellStatusRail()
+    rail.show()
+    app.processEvents()
+
+    try:
+        assert not rail._timer.isActive()
+
+        rail.set_status("AI 复盘正在把代码证据固化成练习")
+        app.processEvents()
+        assert rail._timer.isActive()
+
+        rail.set_status("练习完成：概念已经固化")
+        app.processEvents()
+        assert not rail._timer.isActive()
+    finally:
+        rail.hide()
