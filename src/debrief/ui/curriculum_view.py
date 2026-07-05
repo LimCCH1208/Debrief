@@ -80,7 +80,7 @@ class CurriculumView(QWidget):
             f"border: 1px solid {theme.BORDER_SOFT}; "
             f"border-radius: {theme.RADIUS_LG}px; text-align: center; "
             f"color: {theme.FG_DIM}; height: 17px; }}"
-            f"QProgressBar::chunk {{ background: {theme.ACCENT_MINT}; "
+            f"QProgressBar::chunk {{ background: {theme.ACCENT}; "
             f"border-radius: {theme.RADIUS_LG}px; }}"
         )
         topbar.addWidget(self._progress)

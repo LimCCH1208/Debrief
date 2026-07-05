@@ -86,7 +86,7 @@ class _ParagraphWidget(QFrame):
             title = QLabel(heading)
             title.setStyleSheet(
                 f"color: {theme.FG}; font-size: 14px; font-weight: 650; "
-                f"background: transparent; border-left: 3px solid {theme.ACCENT_MINT}; "
+                f"background: transparent; border-left: 3px solid {theme.ACCENT}; "
                 f"padding-left: 10px;"
             )
             self._v.addWidget(title)
@@ -167,12 +167,12 @@ class _CodeRefBar(QFrame):
         self.setStyleSheet(
             f"_CodeRefBar {{ background: {theme.BG_SURFACE}; "
             f"border: 1px solid {theme.BORDER_SOFT}; "
-            f"border-left: 3px solid {theme.ACCENT_CYAN}; "
+            f"border-left: 3px solid {theme.ACCENT}; "
             f"border-radius: {theme.RADIUS_LG}px; }}"
             f"_CodeRefBar:hover {{ background: {theme.BG_ELEVATED}; }}"
             f"_CodeRefBar:focus {{ background: {theme.BG_ELEVATED}; "
             f"border: 1px solid {theme.FOCUS_RING}; "
-            f"border-left: 3px solid {theme.ACCENT_CYAN}; }}"
+            f"border-left: 3px solid {theme.ACCENT}; }}"
         )
         h = QHBoxLayout(self)
         h.setContentsMargins(12, 8, 12, 8)
@@ -245,7 +245,7 @@ class PredictOutputWidget(QFrame):
         title.setStyleSheet(
             f"color: {theme.FG}; font-size: 14px; font-weight: 650; "
             f"background: transparent; "
-            f"border-left: 3px solid {theme.ACCENT_AMBER}; padding-left: 10px;"
+            f"border-left: 3px solid {theme.ACCENT}; padding-left: 10px;"
         )
         v.addWidget(title)
 
@@ -471,13 +471,13 @@ class _LessonPill(QLabel):
         super().__init__(text, parent)
         color = {
             "accent": theme.ACCENT,
-            "mint": theme.ACCENT_MINT,
-            "amber": theme.ACCENT_AMBER,
+            "mint": theme.DEBT_PRIMARY,
+            "amber": theme.DEBT_RISK,
         }.get(tone, theme.FG_DIM)
         bg = {
             "accent": theme.ACCENT_SOFT,
-            "mint": "rgba(143,207,186,22)",
-            "amber": "rgba(215,196,138,22)",
+            "mint": "rgba(159,184,199,20)",
+            "amber": "rgba(182,168,137,20)",
         }.get(tone, "rgba(255,255,255,18)")
         self.setStyleSheet(
             f"QLabel {{ color: {color}; background: {bg}; "
@@ -492,9 +492,9 @@ class _CockpitTile(QFrame):
         super().__init__(parent)
         self.setObjectName("CockpitTile")
         color = {
-            "mint": theme.ACCENT_MINT,
-            "amber": theme.ACCENT_AMBER,
-            "lilac": theme.ACCENT_LILAC,
+            "mint": theme.DEBT_PRIMARY,
+            "amber": theme.DEBT_RISK,
+            "lilac": theme.DEBT_SECONDARY,
         }.get(tone, theme.ACCENT)
         self.setStyleSheet(
             "QFrame#CockpitTile { background: transparent; border: none; }"
@@ -585,8 +585,8 @@ class _ArchiveBanner(QFrame):
         row.setSpacing(12)
         status = QLabel("已归档")
         status.setStyleSheet(
-            f"color: {theme.ACCENT_MINT}; font-size: 12px; font-weight: 750; "
-            f"background: transparent; border-left: 3px solid {theme.ACCENT_MINT}; "
+            f"color: {theme.ACCENT}; font-size: 12px; font-weight: 750; "
+            f"background: transparent; border-left: 3px solid {theme.ACCENT}; "
             f"padding-left: 10px;"
         )
         row.addWidget(status)

@@ -22,7 +22,7 @@ from PySide6.QtWidgets import (
 )
 
 from . import theme
-from .icon_loader import load_pixmap
+from .debt_map import DebtMapWidget
 
 
 # 每个场景的文案 + 预期耗时
@@ -31,6 +31,7 @@ PRESETS = {
         "emoji": "",
         "title": "AI 老师正在为你设计课程大纲",
         "subtitle": "扫你的项目, 按教学需要排课 — 每一步够细, 让你能真的看懂. 走 v4-flash, 大约 30-90 秒.",
+        "scores": {"path": 5, "concept": 4, "test": 2, "arch": 4, "dep": 3},
         "tips": [
             (0,  "正在读你项目的文件树和入口代码..."),
             (15, "在算每节课的概念依赖, 排出可学路径..."),
@@ -43,6 +44,7 @@ PRESETS = {
         "emoji": "",
         "title": "AI 正在准备这一节课的内容",
         "subtitle": "v4-pro 在深推理 — 写讲解 + 出例题 + 检查概念没越级. 大约 1-2 分钟.",
+        "scores": {"path": 3, "concept": 5, "test": 4, "arch": 3, "dep": 2},
         "tips": [
             (0,   "正在读本课的概念和你项目里的相关代码..."),
             (20,  "在写讲解 + 类比 + 3 个递进例子..."),
@@ -55,6 +57,7 @@ PRESETS = {
         "emoji": "",
         "title": "AI 正在判你的答案",
         "subtitle": "对比你的回答和预期, 想清楚怎么给反馈. 走 flash, 通常 5-15 秒.",
+        "scores": {"path": 1, "concept": 3, "test": 5, "arch": 1, "dep": 1},
         "tips": [
             (0,  "在看你的答案..."),
             (10, "在对比预期输出..."),
@@ -79,8 +82,9 @@ class ThinkingIndicator(QFrame):
         self._current_tip_idx = -1
 
         self.setStyleSheet(
-            f"ThinkingIndicator {{ background: {theme.BG_PANEL}; "
-            f"border: 1px solid {theme.BORDER}; border-radius: 6px; }}"
+            f"ThinkingIndicator {{ background: {theme.BG_SURFACE}; "
+            f"border: 1px solid {theme.BORDER_SOFT}; "
+            f"border-radius: {theme.RADIUS_LG}px; }}"
         )
         # Expanding+Preferred: 横向拉满父宽, 纵向按内容自适应
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
@@ -99,21 +103,19 @@ class ThinkingIndicator(QFrame):
             label.setAlignment(Qt.AlignmentFlag.AlignCenter)
             return label
 
-        # Workflow B+: emoji 槽位改为显示 hourglass SVG (accent 色), 给加载状态一个图形锚点
-        # 失败兜底 (找不到 SVG) 仍 hide(), 与老逻辑一致
+        self._repair_map = DebtMapWidget({}, compact=False)
+        self._repair_map.setMinimumHeight(156)
+        v.addWidget(self._repair_map)
+
+        self._repair_map_compact = DebtMapWidget({}, compact=True)
+        v.addWidget(self._repair_map_compact)
+
+        # 兼容旧 emoji preset, 通常隐藏; 主视觉由修复星图承担.
         self._emoji_label = _full_width(QLabel(""))
         self._emoji_label.setStyleSheet(
             f"background: transparent; padding: 2px;"
         )
-        try:
-            pix = load_pixmap("hourglass", 24, theme.ACCENT)
-            if not pix.isNull():
-                self._emoji_label.setPixmap(pix)
-                self._emoji_label.show()
-            else:
-                self._emoji_label.hide()
-        except Exception:
-            self._emoji_label.hide()
+        self._emoji_label.hide()
         v.addWidget(self._emoji_label)
 
         self._title_label = _full_width(QLabel("AI 思考中"))
@@ -141,14 +143,17 @@ class ThinkingIndicator(QFrame):
         tip_container = QFrame()
         tip_container.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
         tip_container.setStyleSheet(
-            "QFrame { background: rgba(0,122,204,28); border-radius: 6px; }"
+            f"QFrame {{ background: {theme.BG_ELEVATED}; "
+            f"border: 1px solid {theme.BORDER_SOFT}; "
+            f"border-left: 3px solid {theme.ACCENT}; "
+            f"border-radius: {theme.RADIUS_LG}px; }}"
         )
         tip_lay = QHBoxLayout(tip_container)
         tip_lay.setContentsMargins(12, 8, 12, 8)
         self._tip_label = _full_width(QLabel(""))
         self._tip_label.setWordWrap(True)
         self._tip_label.setStyleSheet(
-            f"color: {theme.ACCENT}; font-size: 13px; background: transparent;"
+            f"color: {theme.FG_DIM}; font-size: 13px; background: transparent;"
         )
         tip_lay.addWidget(self._tip_label)
         v.addWidget(tip_container)
@@ -177,15 +182,23 @@ class ThinkingIndicator(QFrame):
         """
         self._preset = preset
         spec = PRESETS.get(preset, PRESETS["skeleton"])
-        # Workflow B+: emoji 不再是文字, 而是 SVG pixmap (在 __init__ 就挂好).
-        # preset 里没 emoji 字段时仍保持 SVG 不变 (老逻辑里 emoji=="" 就 hide, 现在我们用 SVG 替代)
+        scores = spec.get("scores", {})
+        if preset == "grade":
+            self._repair_map.hide()
+            self._repair_map_compact.set_scores(scores)
+            self._repair_map_compact.show()
+        else:
+            self._repair_map.set_scores(scores)
+            self._repair_map.show()
+            self._repair_map_compact.hide()
         emoji = spec.get("emoji", "")
         if emoji:
-            # 老路径兼容: 如果 preset 显式给 emoji 文字, 改回文字显示
-            self._emoji_label.setPixmap(self._emoji_label.pixmap() or self._emoji_label.pixmap())
+            # 老路径兼容: 如果 preset 显式给 emoji 文字, 显示在星图下方.
+            self._emoji_label.clear()
             self._emoji_label.setText(emoji)
             self._emoji_label.show()
-        # 没 emoji 字段时 SVG 已挂上, 不动 (区别于老逻辑的 hide())
+        else:
+            self._emoji_label.hide()
         self._title_label.setText(spec["title"])
         self._subtitle_label.setText(spec["subtitle"])
         self._tips = list(spec["tips"])

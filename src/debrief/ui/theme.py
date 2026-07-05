@@ -2,7 +2,7 @@
 
 Award UI pass: 从"专业 IDE 深黑"转向 macOS 式高级简约:
 - 中性炭黑多层材质, 减少纯黑大块和硬边框.
-- 蓝色只用于当前位置 / 关键行动, 其它状态用 mint / amber 分担语义.
+- 蓝色只用于当前位置 / 关键行动, 其它状态保持低饱和同温层.
 - 提高灰字可读性, 让 0 基础用户长时间阅读不累.
 - 字体优先系统 UI face, 代码区用系统等宽字体.
 """
@@ -33,12 +33,20 @@ ACCENT_ACTION_HOVER = "#1F7DBF"
 ACCENT_ACTION_PRESSED = "#115784"
 ACCENT_DIM  = "rgba(126,174,211,54)"
 ACCENT_SOFT = "rgba(126,174,211,22)"
-ACCENT_MINT = "#8FCFBA"
-ACCENT_AMBER = "#D7C48A"
-ACCENT_LILAC = "#B7ADD7"
-ACCENT_CYAN = "#9BC7D8"
-ACCENT_CORAL = "#D8A69B"
-ACCENT_PLUM = "#BCAAD9"
+ACCENT_MINT = "#86B5A7"
+ACCENT_AMBER = "#B8AA84"
+ACCENT_LILAC = "#A9A3BC"
+ACCENT_CYAN = "#8FAFC0"
+ACCENT_CORAL = "#B89B92"
+ACCENT_PLUM = "#AAA1BC"
+
+# Debt map tones: narrow hue range for dark UI, with risk shown by warmth,
+# not rainbow category colors.
+DEBT_PRIMARY = "#9FB8C7"
+DEBT_SECONDARY = "#7F93A0"
+DEBT_MUTED = "#A4AAB2"
+DEBT_RISK = "#B6A889"
+DEBT_TRACE = "rgba(159,184,199,42)"
 
 BORDER      = "rgba(255,255,255,26)"
 BORDER_SOFT = "rgba(255,255,255,14)"

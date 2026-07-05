@@ -46,7 +46,7 @@ class HomeWidget(QFrame):
         self._progress.setStyleSheet(
             f"QProgressBar {{ background: {theme.BG_EDITOR}; border: 1px solid {theme.BORDER}; "
             "border-radius: 4px; }\n"
-            f"QProgressBar::chunk {{ background: {theme.ACCENT_MINT}; border-radius: 3px; }}"
+            f"QProgressBar::chunk {{ background: {theme.ACCENT}; border-radius: 3px; }}"
         )
         layout.addWidget(self._progress)
 

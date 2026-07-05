@@ -21,11 +21,11 @@ from . import theme
 
 # 5 级强度色 (透明度递增)
 _HEAT_COLORS = [
-    QColor(40, 44, 52),       # 无活动
-    QColor(70, 110, 80, 200),
-    QColor(70, 140, 100, 220),
-    QColor(80, 180, 120, 230),
-    QColor(110, 220, 150, 240),
+    QColor(theme.BG_ELEVATED),
+    QColor(79, 91, 100, 186),
+    QColor(91, 111, 124, 204),
+    QColor(111, 135, 148, 220),
+    QColor(141, 171, 187, 232),
 ]
 
 
@@ -77,14 +77,14 @@ class HeatmapView(QWidget):
     def paintEvent(self, ev):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing, False)
-        p.fillRect(self.rect(), QColor(24, 26, 30))
+        p.fillRect(self.rect(), QColor(theme.BG_SURFACE))
 
         weeks = self._days_back // 7 + 1
         cell = self.CELL
         gap = self.GAP
 
         # 头部 月份标签
-        p.setPen(QColor(245, 246, 248, 140))
+        p.setPen(QColor(theme.FG_FAINT))
         font = QFont(theme.FONT_UI.split(",")[0].strip(' "'))
         font.setPointSize(9)
         p.setFont(font)
@@ -112,14 +112,14 @@ class HeatmapView(QWidget):
                 rect = QRect(x, y, cell, cell)
                 p.setBrush(QBrush(color))
                 if self._hover == (c, r):
-                    p.setPen(QPen(QColor(110, 168, 254, 220), 1))
+                    p.setPen(QPen(QColor(theme.FOCUS_RING), 1))
                 else:
-                    p.setPen(QPen(QColor(28, 30, 35), 1))
+                    p.setPen(QPen(QColor(theme.BORDER_SOFT), 1))
                 p.drawRoundedRect(rect, 3, 3)
 
                 # 有 summary 标记
                 if row.get("has_summary"):
-                    p.setPen(QColor(245, 246, 248, 220))
+                    p.setPen(QColor(theme.FG))
                     p.drawText(rect, Qt.AlignmentFlag.AlignCenter, "·")
 
         p.end()
@@ -176,8 +176,9 @@ class DaySummaryDialog(QDialog):
         v.addWidget(self._meta)
         self._summary = QTextBrowser()
         self._summary.setStyleSheet(
-            f"QTextBrowser {{ background: {theme.BG_PANEL}; color: {theme.FG}; "
-            f"border: 1px solid {theme.BORDER}; padding: 8px; }}"
+            f"QTextBrowser {{ background: {theme.BG_SURFACE}; color: {theme.FG}; "
+            f"border: 1px solid {theme.BORDER_SOFT}; "
+            f"border-radius: {theme.RADIUS_LG}px; padding: 12px; }}"
         )
         v.addWidget(self._summary, 1)
         btns = QHBoxLayout()
@@ -208,14 +209,17 @@ class CalendarPanel(QWidget):
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setStyleSheet(f"background: {theme.BG_PANEL};")
+        self.setStyleSheet(f"CalendarPanel {{ background: {theme.BG}; }}")
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(8, 8, 8, 8)
-        layout.setSpacing(4)
+        layout.setContentsMargins(20, 18, 20, 18)
+        layout.setSpacing(12)
 
         head = QHBoxLayout()
-        title = QLabel("📅 日历复盘")
-        title.setStyleSheet(f"color: {theme.FG}; font-size: 13px; font-weight: 600;")
+        title = QLabel("日历复盘")
+        title.setStyleSheet(
+            f"color: {theme.FG}; font-size: 18px; font-weight: 700; "
+            f"border-left: 3px solid {theme.ACCENT}; padding-left: 12px;"
+        )
         head.addWidget(title)
         head.addStretch(1)
         self._streak_label = QLabel("")
@@ -224,6 +228,10 @@ class CalendarPanel(QWidget):
         layout.addLayout(head)
 
         self._heatmap = HeatmapView()
+        self._heatmap.setStyleSheet(
+            f"background: {theme.BG_SURFACE}; border: 1px solid {theme.BORDER_SOFT}; "
+            f"border-radius: {theme.RADIUS_LG}px;"
+        )
         self._heatmap.day_clicked.connect(self.day_clicked.emit)
         layout.addWidget(self._heatmap, 1)
 

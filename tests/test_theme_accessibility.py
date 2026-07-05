@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import colorsys
+
 from debrief.ui import theme
 
 
@@ -25,11 +27,33 @@ def _contrast(a: str, b: str) -> float:
     return (l1 + 0.05) / (l2 + 0.05)
 
 
+def _saturation(hex_color: str) -> float:
+    r, g, b = _hex_to_rgb(hex_color)
+    _h, _l, s = colorsys.rgb_to_hls(r, g, b)
+    return s
+
+
 def test_core_dark_theme_contrast() -> None:
     assert _contrast(theme.FG, theme.BG) >= 12
     assert _contrast(theme.FG_DIM, theme.BG_SURFACE) >= 4.5
     assert _contrast("#FFFFFF", theme.ACCENT_ACTION) >= 4.5
     assert _contrast(theme.ACCENT, theme.BG) >= 4.5
+
+
+def test_support_palette_stays_muted_for_dark_ui() -> None:
+    support_colors = [
+        theme.ACCENT_MINT,
+        theme.ACCENT_AMBER,
+        theme.ACCENT_LILAC,
+        theme.ACCENT_CYAN,
+        theme.ACCENT_CORAL,
+        theme.ACCENT_PLUM,
+        theme.DEBT_PRIMARY,
+        theme.DEBT_SECONDARY,
+        theme.DEBT_MUTED,
+        theme.DEBT_RISK,
+    ]
+    assert all(_saturation(color) <= 0.32 for color in support_colors)
 
 
 def test_reduce_motion_env(monkeypatch) -> None:

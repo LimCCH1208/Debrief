@@ -4,7 +4,7 @@ Date: 2026-07-05
 
 Reviewer: iF / Red Dot UI Award Judge Agent
 
-Status: split-view material and archive-transition pass complete. The latest UI is a stronger award-candidate direction, but it is still not Gold-level.
+Status: muted dark-palette correction complete. The latest UI no longer relies on rainbow accents in the dark interface, but it is still not Gold-level.
 
 ## Review Basis
 
@@ -64,6 +64,14 @@ Latest split-view and archive-transition evidence:
 - `/Users/a1-6/Documents/debrief/tools/test_reports/ui_audit/26_split_view_material_pass.png`
 - `/Users/a1-6/Documents/debrief/tools/test_reports/ui_audit/27_lesson_archive_transition.png`
 
+Latest muted-palette correction evidence:
+
+- `/Users/a1-6/Documents/debrief/tools/test_reports/ui_audit/37_agent_discovery_muted_geometry.png`
+- `/Users/a1-6/Documents/debrief/tools/test_reports/ui_audit/39_thinking_indicator_tonal_dna_no_clip.png`
+- `/Users/a1-6/Documents/debrief/tools/test_reports/ui_audit/34_thinking_indicator_tonal_grade_compact.png`
+- `/Users/a1-6/Documents/debrief/tools/test_reports/ui_audit/35_knowledge_tree_muted_material.png`
+- `/Users/a1-6/Documents/debrief/tools/test_reports/ui_audit/36_calendar_muted_activity_density.png`
+
 ## Latest Strict Re-Review
 
 Total: 90 / 100
@@ -71,12 +79,12 @@ Total: 90 / 100
 | Criterion | Score | Jury Summary |
 | --- | ---: | --- |
 | Idea | 18 / 20 | The knowledge-debt recovery idea is strong, and the product now makes the diagnosis -> repair path visible in both project discovery and lessons. |
-| Form | 18 / 20 | The lower-saturation system now extends into the code/chat split view, and the archive transition gives lessons a more polished state change. |
-| Function | 18 / 20 | Keyboard activation, recursive layout cleanup, reduced-motion behavior, small-viewport checks, and completion feedback make the main flow more robust. |
-| Differentiation | 18 / 20 | The repair star is a clearer product signature, and the archive feedback starts to extend the metaphor beyond a single widget. |
-| Sustainability | 18 / 20 | Contrast tests, motion preference support, smaller viewport evidence, and reduced color load improve inclusive long-session use. |
+| Form | 18 / 20 | The dark UI has been corrected away from rainbow accents. The DNA repair star, loading state, calendar density, knowledge tree, split view, and action system now use one restrained cool palette with very limited warm risk cues. |
+| Function | 18 / 20 | Keyboard activation, recursive layout cleanup, reduced-motion behavior, small-viewport checks, completion feedback, and loading-state repair maps make the main flow more robust. |
+| Differentiation | 18 / 20 | The repair star is a clearer product signature, and the loading/diagnosis/cockpit surfaces now share the same knowledge-debt metaphor. The broader app shell still needs a more unmistakable spatial identity. |
+| Sustainability | 18 / 20 | Contrast tests, motion preference support, smaller viewport evidence, and a muted-palette regression test improve inclusive long-session use. |
 
-Verdict: strong award-candidate quality, not Gold-level. The score is capped below 92 because the current evidence still lacks a real interaction video, full chat/code workflow coverage inside the running app shell, and a complete brand-motion system across loading, completion, archive, and project switching.
+Verdict: strong award-candidate quality, not Gold-level. The score stays capped at 90 because the latest pass fixes an obvious form problem, but does not yet prove full award-level interaction craft. A real iF Gold / Red Dot Best of the Best submission would need a complete app-shell motion capture, more original spatial behavior, full secondary-screen polish, and a written design rationale.
 
 ## Earlier Strict Re-Review
 
@@ -110,20 +118,20 @@ Verdict: award-candidate direction, not Gold-level. The DNA-star pass moves the 
 
 1. Motion evidence is still a frame strip, not an in-product capture. A jury would need a short live clip showing transitions, hover/focus behavior, and the DNA phase in the actual workflow.
 
-2. The visual system is calmer, but the product still relies on familiar desktop panels, sidebars, and reader cards. Gold-level differentiation needs stronger spatial identity across the whole app.
+2. The visual system is now calmer and no longer reads as rainbow-on-dark, but the product still relies on familiar desktop panels, sidebars, and reader cards. Gold-level differentiation needs stronger spatial identity across the whole app.
 
-3. The repair star is stronger in the diagnosis panel, but the curriculum cockpit still treats it as one module. The metaphor should influence transitions, empty states, completion states, and progress.
+3. The repair star now reaches diagnosis, loading, lesson cockpit, and archive states, but the metaphor should still influence project switching, empty states, settings, and onboarding.
 
 4. Accessibility evidence now covers contrast, reduced motion, keyboard activation, and a 1024px viewport, but it does not yet cover screen-reader labels comprehensively or all secondary screens.
 
-5. The score remains capped below finalist level because the current submission package lacks a real app-shell interaction video, written design rationale, and coverage of secondary screens such as calendar, knowledge tree, onboarding, and settings.
+5. The score remains capped below finalist level because the current submission package lacks a real app-shell interaction video, written design rationale, and coverage of remaining secondary screens such as onboarding and settings.
 
 ## Next Design Gate
 
 Target the next strict gate at 92+ before claiming finalist readiness:
 
 - Add in-product animated transitions from project diagnosis -> lesson cockpit.
-- Extend the DNA repair metaphor to loading, project switching, and long-running generation states.
+- Extend the DNA repair metaphor to project switching, empty states, onboarding, and settings.
 - Generate a short motion capture and include it in the review evidence.
 - Add screen-reader accessible names for remaining secondary controls and panels.
-- Bring calendar, knowledge tree, onboarding, and settings into the same calm material system.
+- Bring onboarding and settings into the same calm material system.

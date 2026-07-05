@@ -16,11 +16,11 @@ from . import theme
 
 
 _CATEGORIES = [
-    ("路径", "path", theme.ACCENT_AMBER),
-    ("概念", "concept", theme.ACCENT_MINT),
-    ("测试", "test", theme.ACCENT_CYAN),
-    ("架构", "arch", theme.ACCENT_LILAC),
-    ("依赖", "dep", theme.ACCENT_CORAL),
+    ("路径", "path", theme.DEBT_RISK),
+    ("概念", "concept", theme.DEBT_PRIMARY),
+    ("测试", "test", theme.DEBT_SECONDARY),
+    ("架构", "arch", theme.DEBT_MUTED),
+    ("依赖", "dep", theme.DEBT_SECONDARY),
 ]
 
 _ORDER_LABELS = {
@@ -67,13 +67,26 @@ def score_from_lesson(spec, detail, exercise_count: int = 0) -> dict[str, int]:
     }
 
 
-def repair_order(scores: dict[str, int], limit: int = 3) -> list[str]:
+def _repair_order_items(scores: dict[str, int], limit: int = 3) -> list[tuple[str, str, int]]:
     ranked = sorted(
         ((key, _clamp_score(scores.get(key))) for _label, key, _color in _CATEGORIES),
         key=lambda item: item[1],
         reverse=True,
     )
-    return [_ORDER_LABELS[key] for key, score in ranked if score > 0][:limit]
+    return [(_ORDER_LABELS[key], key, score) for key, score in ranked if score > 0][:limit]
+
+
+def repair_order(scores: dict[str, int], limit: int = 3) -> list[str]:
+    return [label for label, _key, _score in _repair_order_items(scores, limit)]
+
+
+def _tone_for_key(key: str, score: int = 0) -> QColor:
+    base = theme.DEBT_RISK if score >= 4 and key in {"path", "dep"} else theme.DEBT_PRIMARY
+    if score <= 1:
+        base = theme.DEBT_MUTED
+    elif score == 2:
+        base = theme.DEBT_SECONDARY
+    return QColor(base)
 
 
 class DebtMapWidget(QFrame):
@@ -90,13 +103,17 @@ class DebtMapWidget(QFrame):
         self._timer = QTimer(self)
         self._timer.setInterval(34 if hero else 48)
         self._timer.timeout.connect(self._advance_phase)
-        self.setMinimumHeight(50 if compact else (220 if hero else 136))
+        self.setMinimumHeight(50 if compact else (220 if hero else 156))
         self.setStyleSheet("background: transparent;")
         self.setToolTip("知识负债修复星图: 路径 / 概念 / 测试 / 架构 / 依赖")
         self.setAccessibleName("知识负债修复星图")
 
     def sizeHint(self) -> QSize:
-        return QSize(520 if self._hero else 360, 54 if self._compact else (226 if self._hero else 142))
+        return QSize(520 if self._hero else 360, 54 if self._compact else (226 if self._hero else 166))
+
+    def set_scores(self, scores: dict[str, int]) -> None:
+        self._scores = {k: _clamp_score(v) for k, v in scores.items()}
+        self.update()
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)
@@ -170,9 +187,9 @@ class DebtMapWidget(QFrame):
                 bottom_path.lineTo(node_x, pair_y)
         painter.setPen(QPen(QColor(255, 255, 255, 24), 1))
         painter.drawLine(center, QPointF(start_x + 6, h / 2))
-        painter.setPen(QPen(QColor(theme.ACCENT_CYAN), 1.2))
+        painter.setPen(QPen(QColor(theme.DEBT_PRIMARY), 1.2))
         painter.drawPath(top_path)
-        painter.setPen(QPen(QColor(theme.ACCENT_PLUM), 1.2))
+        painter.setPen(QPen(QColor(theme.DEBT_SECONDARY), 1.2))
         painter.drawPath(bottom_path)
 
         for i, (label, key, color) in enumerate(_CATEGORIES):
@@ -182,8 +199,8 @@ class DebtMapWidget(QFrame):
             node_y = h / 2 + wave * 5.5
             pair_y = h / 2 - wave * 5.5
             radius = 3.5 + score * 0.85
-            qcolor = QColor(color)
-            qcolor.setAlpha(92 + score * 18)
+            qcolor = _tone_for_key(key, score)
+            qcolor.setAlpha(76 + score * 14)
             painter.setPen(QPen(QColor(255, 255, 255, 24), 1))
             painter.drawLine(QPointF(node_x, node_y), QPointF(node_x, pair_y))
             painter.setPen(Qt.PenStyle.NoPen)
@@ -196,8 +213,8 @@ class DebtMapWidget(QFrame):
             painter.drawText(QRectF(node_x - max_w / 2, node_y + 10, max_w, 12), Qt.AlignmentFlag.AlignCenter, label)
 
     def _paint_full_graph(self, painter: QPainter, w: int, h: int) -> None:
-        center = QPointF(w * (0.37 if self._hero else 0.34), h * 0.52)
-        outer_r = min(h * (0.43 if self._hero else 0.38), w * (0.24 if self._hero else 0.18))
+        center = QPointF(w * (0.37 if self._hero else 0.34), h * (0.52 if self._hero else 0.48))
+        outer_r = min(h * (0.43 if self._hero else 0.31), w * (0.24 if self._hero else 0.16))
         center_r = 34 if self._hero else 24
 
         node_points: list[tuple[str, str, QColor, QPointF, int]] = []
@@ -217,7 +234,7 @@ class DebtMapWidget(QFrame):
             painter.setPen(QPen(QColor(255, 255, 255, 22), 1))
             painter.drawLine(p1, p2)
 
-        for label, _key, qcolor, point, score in node_points:
+        for label, key, _qcolor, point, score in node_points:
             pulse = (1 + math.sin(self._phase + score * 0.45)) / 2
             painter.setPen(QPen(QColor(255, 255, 255, 20), 1))
             painter.drawLine(center, point)
@@ -225,17 +242,20 @@ class DebtMapWidget(QFrame):
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QColor(255, 255, 255, 14 + int(pulse * 8)))
             painter.drawEllipse(point, radius, radius)
-            qcolor.setAlpha(90 + score * 20)
+            qcolor = _tone_for_key(key, score)
+            qcolor.setAlpha(76 + score * 14)
             painter.setBrush(Qt.BrushStyle.NoBrush)
             painter.setPen(QPen(qcolor, 1.4 + pulse * 0.6))
             painter.drawEllipse(point, radius, radius)
             painter.setPen(Qt.PenStyle.NoPen)
-            qcolor.setAlpha(115 + score * 14)
+            qcolor = _tone_for_key(key, score)
+            qcolor.setAlpha(96 + score * 10)
             painter.setBrush(qcolor)
             painter.drawEllipse(point, 2.2 + score * 0.35, 2.2 + score * 0.35)
             label_y = point.y() + radius + 5
             if point.y() < center.y() - outer_r * 0.24:
                 label_y = point.y() - radius - 19
+            label_y = max(2, min(label_y, h - 27))
             painter.setPen(QPen(QColor(theme.FG_DIM)))
             font = QFont()
             font.setPointSize(8)
@@ -267,7 +287,7 @@ class DebtMapWidget(QFrame):
         painter.setPen(QPen(QColor(theme.FG_DIM)))
         painter.drawText(QRectF(center.x() - 32, center.y() + 1, 64, 16), Qt.AlignmentFlag.AlignCenter, "debrief")
 
-        order = repair_order(self._scores, limit=3)
+        order = _repair_order_items(self._scores, limit=3)
         text_x = w * (0.67 if self._hero else 0.62)
         painter.setPen(QPen(QColor(theme.FG)))
         font.setPointSize(10 if self._hero else 9)
@@ -276,11 +296,11 @@ class DebtMapWidget(QFrame):
         painter.drawText(QRectF(text_x, 16, w - text_x - 8, 18), Qt.AlignmentFlag.AlignLeft, "修复路径")
         font.setBold(False)
         painter.setFont(font)
-        for i, label in enumerate(order):
+        for i, (label, key, score) in enumerate(order):
             y = (46 if self._hero else 42) + i * (30 if self._hero else 24)
             painter.setPen(Qt.PenStyle.NoPen)
-            node_color = QColor(_CATEGORIES[i % len(_CATEGORIES)][2])
-            node_color.setAlpha(120)
+            node_color = _tone_for_key(key, score)
+            node_color.setAlpha(92 if score < 4 else 126)
             painter.setBrush(node_color)
             painter.drawEllipse(QPointF(text_x + 6, y + 8), 3, 3)
             if i < len(order) - 1:
@@ -301,8 +321,8 @@ class DebtMapWidget(QFrame):
     ) -> None:
         painter.setBrush(Qt.BrushStyle.NoBrush)
         for idx, (_label, _key, qcolor, point, score) in enumerate(node_points):
-            qcolor = QColor(qcolor)
-            qcolor.setAlpha(18 + score * 6)
+            qcolor = _tone_for_key(_key, score)
+            qcolor.setAlpha(12 + score * 5)
             painter.setPen(QPen(qcolor, 1))
             painter.drawLine(center, point)
 
@@ -342,21 +362,21 @@ class DebtMapWidget(QFrame):
                 left_path.lineTo(left)
                 right_path.lineTo(right)
 
-        cyan = QColor(theme.ACCENT_CYAN)
-        cyan.setAlpha(86)
-        plum = QColor(theme.ACCENT_PLUM)
-        plum.setAlpha(74)
-        painter.setPen(QPen(cyan, 1.6 if self._hero else 1.3))
+        primary = QColor(theme.DEBT_PRIMARY)
+        primary.setAlpha(78)
+        secondary = QColor(theme.DEBT_SECONDARY)
+        secondary.setAlpha(58)
+        painter.setPen(QPen(primary, 1.6 if self._hero else 1.3))
         painter.drawPath(left_path)
-        painter.setPen(QPen(plum, 1.6 if self._hero else 1.3))
+        painter.setPen(QPen(secondary, 1.6 if self._hero else 1.3))
         painter.drawPath(right_path)
 
         for index in range(4, samples, 6):
             point_a = left_points[index]
             point_b = right_points[index]
             energy = (1 + math.cos(self._phase + index * 0.21)) / 2
-            rung = QColor(theme.ACCENT_MINT if index % 12 else theme.ACCENT_AMBER)
-            rung.setAlpha(32 + int(energy * 42))
+            rung = QColor(theme.DEBT_RISK if index % 18 == 0 else theme.DEBT_PRIMARY)
+            rung.setAlpha(24 + int(energy * 34))
             painter.setPen(QPen(rung, 1))
             painter.drawLine(point_a, point_b)
             painter.setPen(Qt.PenStyle.NoPen)

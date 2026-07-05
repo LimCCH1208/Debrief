@@ -23,11 +23,11 @@ from .icon_loader import load_pixmap
 
 
 _AGENT_ACCENTS = {
-    "claude_code": theme.ACCENT_AMBER,
-    "codex": theme.ACCENT_MINT,
-    "cursor": theme.ACCENT_LILAC,
-    "vscode": theme.ACCENT_CYAN,
-    "hermes": theme.ACCENT_CORAL,
+    "claude_code": theme.DEBT_PRIMARY,
+    "codex": theme.ACCENT,
+    "cursor": theme.DEBT_SECONDARY,
+    "vscode": theme.DEBT_PRIMARY,
+    "hermes": theme.DEBT_MUTED,
 }
 
 _AGENT_ICONS = {
@@ -78,13 +78,13 @@ class _Chip(QLabel):
         super().__init__(text, parent)
         color = {
             "accent": theme.ACCENT,
-            "mint": theme.ACCENT_MINT,
-            "amber": theme.ACCENT_AMBER,
+            "mint": theme.DEBT_PRIMARY,
+            "amber": theme.DEBT_RISK,
         }.get(tone, theme.FG_DIM)
         bg = {
             "accent": theme.ACCENT_SOFT,
-            "mint": "rgba(143,207,186,22)",
-            "amber": "rgba(215,196,138,22)",
+            "mint": "rgba(159,184,199,20)",
+            "amber": "rgba(182,168,137,20)",
         }.get(tone, "rgba(255,255,255,20)")
         self.setStyleSheet(
             f"QLabel {{ color: {color}; background: {bg}; "
@@ -226,7 +226,7 @@ class DiagnosisPanel(QFrame):
         copy.setSpacing(8)
         eyebrow = QLabel("下一次复盘诊断")
         eyebrow.setStyleSheet(
-            f"color: {theme.ACCENT_AMBER}; font-size: 11px; font-weight: 700; "
+            f"color: {theme.ACCENT}; font-size: 11px; font-weight: 700; "
             f"background: transparent;"
         )
         copy.addWidget(eyebrow)
@@ -260,7 +260,7 @@ class DiagnosisPanel(QFrame):
         status = QLabel("诊断准备就绪")
         status.setAlignment(Qt.AlignmentFlag.AlignCenter)
         status.setStyleSheet(
-            f"color: {theme.ACCENT_MINT}; font-size: 11px; font-weight: 700; "
+            f"color: {theme.ACCENT}; font-size: 11px; font-weight: 700; "
             f"background: transparent;"
         )
         action_box.addWidget(status)

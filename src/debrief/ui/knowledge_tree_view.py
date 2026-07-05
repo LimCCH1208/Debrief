@@ -38,14 +38,14 @@ class KnowledgeTreeView(QWidget):
         super().__init__(parent)
         self.setStyleSheet(f"background: {theme.BG};")
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(16, 14, 16, 16)
-        layout.setSpacing(10)
+        layout.setContentsMargins(20, 18, 20, 18)
+        layout.setSpacing(12)
 
         top = QHBoxLayout()
         title = QLabel("知识树")
         title.setStyleSheet(
-            f"color: {theme.FG}; font-size: 15px; font-weight: 600; "
-            f"border-left: 2px solid {theme.ACCENT}; padding-left: 10px;"
+            f"color: {theme.FG}; font-size: 18px; font-weight: 700; "
+            f"border-left: 3px solid {theme.ACCENT}; padding-left: 12px;"
         )
         top.addWidget(title)
         top.addStretch(1)
@@ -69,13 +69,16 @@ class KnowledgeTreeView(QWidget):
         self._tree.setHeaderLabels(["概念", "掌握", "来源", "XP"])
         self._tree.setAlternatingRowColors(False)
         self._tree.setStyleSheet(
-            f"QTreeWidget {{ background: {theme.BG_PANEL}; border: 1px solid {theme.BORDER}; "
-            "border-radius: 6px; outline: none; }\n"
-            f"QTreeWidget::item {{ padding: 5px 6px; color: {theme.FG}; }}\n"
-            f"QTreeWidget::item:hover {{ background: {theme.BG_HOVER}; }}\n"
-            f"QTreeWidget::item:selected {{ background: {theme.BG_SELECTED}; }}\n"
-            f"QHeaderView::section {{ background: {theme.BG_EDITOR}; color: {theme.FG_DIM}; "
-            f"border: none; border-bottom: 1px solid {theme.BORDER}; padding: 6px; }}"
+            f"QTreeWidget {{ background: {theme.BG_SURFACE}; "
+            f"border: 1px solid {theme.BORDER_SOFT}; "
+            f"border-radius: {theme.RADIUS_LG}px; outline: none; padding: 6px; }}\n"
+            f"QTreeWidget::item {{ padding: 7px 8px; color: {theme.FG}; "
+            f"border-radius: {theme.RADIUS_MD}px; }}\n"
+            f"QTreeWidget::item:hover {{ background: rgba(255,255,255,16); }}\n"
+            f"QTreeWidget::item:selected {{ background: {theme.BG_SELECTED}; "
+            f"border-left: 2px solid {theme.ACCENT}; }}\n"
+            f"QHeaderView::section {{ background: {theme.BG_PANEL}; color: {theme.FG_DIM}; "
+            f"border: none; border-bottom: 1px solid {theme.BORDER_SOFT}; padding: 8px; }}"
         )
         self._tree.setRootIsDecorated(True)
         self._tree.setUniformRowHeights(True)

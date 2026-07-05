@@ -266,7 +266,7 @@ class CodePanel(QWidget):
             f"QTreeView::item {{ padding: 7px 8px; border-radius: {theme.RADIUS_MD}px; }}"
             f"QTreeView::item:hover {{ background: rgba(255,255,255,16); }}"
             f"QTreeView::item:selected {{ background: {theme.BG_SELECTED}; "
-            f"color: {theme.FG}; border-left: 2px solid {theme.ACCENT_CYAN}; }}"
+            f"color: {theme.FG}; border-left: 2px solid {theme.ACCENT}; }}"
         )
 
         self._code = CodeView()
