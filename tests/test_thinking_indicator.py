@@ -1,0 +1,65 @@
+from __future__ import annotations
+
+import time
+
+
+def test_thinking_indicator_stage_index_tracks_tip_thresholds() -> None:
+    from debrief.ui.thinking_indicator import _stage_index_for_elapsed
+
+    stages = ["读证据", "写讲解", "出练习"]
+    tips = [(0, "read"), (20, "write"), (60, "exercise"), (120, "slow")]
+
+    assert _stage_index_for_elapsed(0, stages, tips) == 0
+    assert _stage_index_for_elapsed(19, stages, tips) == 0
+    assert _stage_index_for_elapsed(20, stages, tips) == 1
+    assert _stage_index_for_elapsed(60, stages, tips) == 2
+    assert _stage_index_for_elapsed(180, stages, tips) == 2
+    assert _stage_index_for_elapsed(20, [], tips) == 0
+
+
+def test_thinking_indicator_shows_generation_stage_rail(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.delenv("DEBRIEF_REDUCE_MOTION", raising=False)
+    monkeypatch.delenv("QT_ACCESSIBILITY_REDUCE_MOTION", raising=False)
+
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.thinking_indicator import ThinkingIndicator
+
+    app = QApplication.instance() or QApplication([])
+    indicator = ThinkingIndicator()
+    indicator.start("lesson_detail", start_ts=time.time() - 65)
+    indicator.show()
+    app.processEvents()
+
+    try:
+        assert indicator._stage_rail.accessibleName() == "AI 生成链路"
+        assert indicator._stage_rail._stages == ["读证据", "写讲解", "出练习", "校验"]
+        assert indicator._stage_rail._active_index == 2
+        assert indicator._dots_label.isHidden()
+        assert indicator._dots_timer.isActive()
+    finally:
+        indicator.stop()
+        indicator.close()
+
+
+def test_thinking_indicator_respects_reduced_motion(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("DEBRIEF_REDUCE_MOTION", "1")
+
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.thinking_indicator import ThinkingIndicator
+
+    app = QApplication.instance() or QApplication([])
+    indicator = ThinkingIndicator()
+    indicator.start("skeleton")
+    app.processEvents()
+
+    try:
+        assert indicator._stage_rail._stages == ["读项目", "排概念", "成课表", "校验"]
+        assert not indicator._dots_timer.isActive()
+        assert indicator._elapsed_timer.isActive()
+    finally:
+        indicator.stop()
+        indicator.close()

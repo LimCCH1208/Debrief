@@ -53,6 +53,8 @@ Sustainability: The design reduces cognitive load, replaces blank AI states with
 
 Motion governance: debrief does not make every surface dynamic. Motion is reserved for state changes that help the learner understand "what is happening now" or "where this project moved next." Idle and completed states stay still; the app-shell rail only animates during import, diagnosis, AI review, scanning, generation, or practice-running states.
 
+AI-generation governance: long waiting states now expose a compact generation rail instead of a generic dot loader. The rail shows stage names, elapsed time, a low-contrast perspective floor, and a single restrained pulse, so the user sees progress structure without turning reading surfaces into animated decoration.
+
 Information architecture governance: dense learning surfaces should become clearer, not louder. The knowledge tree is now a concept-repair signal atlas: the top signal strip turns domains, mastery level, and source evidence into a subdued DNA-like repair trace, while the concept ledger and right-side evidence inspector remain static so users can recall project details without being distracted by unnecessary motion.
 
 Curriculum navigation governance: the lesson sidebar now behaves like a repair-path navigator instead of a generic list. Each lesson row exposes status, sequence, part, duration, concept count, and code-evidence count, while the selected state uses a quiet material shift rather than motion.
@@ -99,6 +101,9 @@ Chat governance: the AI panel now behaves like a code-bound replay composer inst
 - Drop-zone project-intake signal: `tools/test_reports/ui_audit/132_drop_zone_project_intake_signal.png`
 - Compact drop-zone project intake: `tools/test_reports/ui_audit/133_drop_zone_project_intake_compact.png`
 - Loading DNA UI: `tools/test_reports/ui_audit/39_thinking_indicator_tonal_dna_no_clip.png`
+- AI generation stage rail: `tools/test_reports/ui_audit/137_thinking_generation_stage_skeleton.png`
+- Lesson generation stage rail: `tools/test_reports/ui_audit/138_thinking_generation_stage_lesson.png`
+- Compact grading stage rail: `tools/test_reports/ui_audit/139_thinking_generation_stage_grade_compact.png`
 - Secondary surfaces: `tools/test_reports/ui_audit/46_settings_material_chinese_labels.png`
 - Settings connected state: `tools/test_reports/ui_audit/80_settings_connection_ready.png`
 - Settings missing-key state: `tools/test_reports/ui_audit/81_settings_connection_missing_key.png`
