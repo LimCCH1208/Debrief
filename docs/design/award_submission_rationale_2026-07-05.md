@@ -79,7 +79,7 @@ Project-intake governance: drag-and-drop is no longer a fallback sentence. The f
 
 Knowledge-debt insight governance: the split workbench no longer uses a raw RichText banner with emoji status. Missing model setup, generation progress, generation failure, and expanded debt summaries now share a material insight banner with text-backed state, a compact evidence-to-repair signal, and motion only while debt insight is actively generating.
 
-Trust-surface governance: settings no longer reuses the repair-star motif as decoration. The model configuration panel now behaves like a trustable model-link surface: a restrained signal trace shows local config, API key, model service, and course generation as one chain, while the surrounding copy still prioritizes connection readiness, local config storage, API key boundaries, and the product areas affected by the model link.
+Trust-surface governance: settings no longer reuses the repair-star motif as decoration. The model configuration panel now behaves like a trustable model-link surface: a restrained signal trace shows local config, API key, model service, and course generation as one chain, while the surrounding copy still prioritizes connection readiness, local config storage, API key boundaries, and the product areas affected by the model link. The model form now uses material field slots, so model name, API Key, API Base, token limit, and temperature read as part of the same local trust chain rather than a generic settings form.
 
 History governance: the calendar view now behaves like a first-class shell page rather than a modal utility. It summarizes active days, review sessions, message evidence, generated summaries, peak review days, and a low-profile replay signal strip while keeping the grid responsive at compact widths; the no-history state uses a restrained first-replay intake card with a reduced-motion-safe DNA trail instead of a plain empty sentence; the single-day summary opens as a focused replay card with evidence metrics instead of a plain text popup, and summary generation/recovery uses text-backed replay-state surfaces instead of emoji loading/error strings.
 
@@ -122,6 +122,9 @@ Chat governance: the AI panel now behaves like a code-bound replay composer inst
 - Settings model-link signal: `tools/test_reports/ui_audit/128_settings_model_link_signal_ready.png`
 - Settings missing-key signal: `tools/test_reports/ui_audit/129_settings_model_link_signal_missing_key.png`
 - Compact settings model-link signal: `tools/test_reports/ui_audit/130_settings_model_link_signal_compact.png`
+- Settings material field slots ready: `tools/test_reports/ui_audit/209_settings_material_field_slots_ready.png`
+- Settings material field slots missing key: `tools/test_reports/ui_audit/210_settings_material_field_slots_missing_key.png`
+- Compact settings material field slots: `tools/test_reports/ui_audit/211_settings_material_field_slots_compact.png`
 - Home learning pulse: `tools/test_reports/ui_audit/134_home_learning_pulse.png`
 - Home learning pulse reward: `tools/test_reports/ui_audit/135_home_learning_pulse_reward.png`
 - Shell learning pulse integration: `tools/test_reports/ui_audit/136_shell_learning_pulse_statusbar.png`

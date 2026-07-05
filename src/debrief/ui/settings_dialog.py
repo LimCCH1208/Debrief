@@ -41,14 +41,132 @@ class _SettingsField(QLineEdit):
         super().__init__(value, parent)
         if secret:
             self.setEchoMode(QLineEdit.EchoMode.Password)
-        self.setMinimumHeight(36)
+        self.setMinimumHeight(34)
         self.setStyleSheet(
-            f"QLineEdit {{ background: {theme.BG_EDITOR}; color: {theme.FG}; "
-            f"border: 1px solid {theme.BORDER_SOFT}; "
-            f"border-radius: {theme.RADIUS_LG}px; padding: 8px 10px; "
+            f"QLineEdit {{ background: transparent; color: {theme.FG}; "
+            f"border: none; padding: 6px 8px; "
             f"font-family: {theme.FONT_UI}; }}"
-            f"QLineEdit:focus {{ border: 1px solid {theme.FOCUS_RING}; }}"
+            "QLineEdit:focus { border: none; }"
+            f"QLineEdit:disabled {{ color: {theme.FG_FAINT}; }}"
         )
+
+
+class _SettingsFieldSlot(QFrame):
+    """Material input slot for the local model trust form."""
+
+    def __init__(self, label: str, field: _SettingsField, *, tone: str, secret: bool = False, parent=None):
+        super().__init__(parent)
+        self._label = label
+        self._field = field
+        self._tone = tone
+        self._secret = secret
+        self.setAccessibleName(f"{label}输入材料槽")
+        self.setMinimumHeight(44)
+        self.setStyleSheet("background: transparent; border: none;")
+
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(10, 4, 46, 4)
+        layout.setSpacing(0)
+        layout.addWidget(self._field, 1)
+        self._field.textChanged.connect(self._sync_description)
+        self._sync_description()
+
+    def _sync_description(self) -> None:
+        has_value = bool(self._field.text().strip())
+        if self._secret:
+            state = "已填写，内容隐藏" if has_value else "未填写"
+        else:
+            state = "已填写" if has_value else "未填写"
+        self.setAccessibleDescription(f"{self._label}字段{state}")
+        self.update()
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        filled = bool(self._field.text().strip())
+
+        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
+        material.setColorAt(0.0, QColor(255, 255, 255, 9 if filled else 6))
+        material.setColorAt(0.45, _alpha(self._tone, 20 if filled else 10))
+        material.setColorAt(1.0, QColor(0, 0, 0, 28))
+        painter.setPen(QPen(_alpha(self._tone, 78 if filled else 32), 1))
+        painter.setBrush(QBrush(material))
+        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(_alpha(self._tone, 118 if filled else 54))
+        painter.drawRoundedRect(QRectF(rect.left() + 2, rect.top() + 8, 2.2, rect.height() - 16), 1.1, 1.1)
+
+        if rect.width() >= 190:
+            self._paint_field_glyph(painter, rect.adjusted(rect.width() - 42, 8, -12, -8), filled)
+        painter.end()
+
+    def _paint_field_glyph(self, painter: QPainter, rect: QRectF, filled: bool) -> None:
+        tone_alpha = 92 if filled else 42
+        center_y = rect.center().y()
+        left = rect.left() + 3
+        right = rect.right() - 3
+        mid = rect.center().x()
+        points = [
+            QPointF(left, center_y + 4),
+            QPointF(mid, center_y - 4),
+            QPointF(right, center_y + 4),
+        ]
+        painter.setPen(QPen(_alpha(self._tone, 36 if filled else 18), 1.0))
+        painter.drawLine(points[0], points[1])
+        painter.drawLine(points[1], points[2])
+        for index, point in enumerate(points):
+            active = filled or index == 0
+            radius = 2.7 if active else 2.1
+            node = QLinearGradient(
+                QPointF(point.x() - radius, point.y() - radius),
+                QPointF(point.x() + radius, point.y() + radius),
+            )
+            node.setColorAt(0.0, QColor(255, 255, 255, 44 if active else 22))
+            node.setColorAt(0.5, _alpha(self._tone, tone_alpha if active else 36))
+            node.setColorAt(1.0, QColor(0, 0, 0, 52))
+            painter.setPen(QPen(_alpha(self._tone, tone_alpha if active else 38), 0.8))
+            painter.setBrush(QBrush(node))
+            painter.drawEllipse(point, radius, radius)
+
+
+class _SettingsFormPanel(QFrame):
+    """Trust surface for model service fields."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setObjectName("SettingsFormPanel")
+        self.setAccessibleName("模型服务表单")
+        self.setAccessibleDescription("模型名称、API Key、API Base 和生成参数保存在本机配置中")
+        self.setStyleSheet("QFrame#SettingsFormPanel { background: transparent; border: none; }")
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(0, 0, 0, 48))
+        painter.drawRoundedRect(rect.adjusted(0, 1.6, 0, 1.6), theme.RADIUS_LG, theme.RADIUS_LG)
+
+        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
+        material.setColorAt(0.0, QColor(theme.BG_ELEVATED))
+        material.setColorAt(0.5, QColor(theme.BG_SURFACE))
+        material.setColorAt(1.0, QColor(theme.BG_PANEL))
+        painter.setPen(QPen(QColor(255, 255, 255, 20), 1))
+        painter.setBrush(QBrush(material))
+        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+
+        rim = QLinearGradient(rect.topLeft(), QPointF(rect.right(), rect.top()))
+        rim.setColorAt(0.0, _alpha(theme.ACCENT, 44))
+        rim.setColorAt(0.5, QColor(255, 255, 255, 16))
+        rim.setColorAt(1.0, _alpha(theme.ACCENT, 0))
+        painter.setPen(QPen(QBrush(rim), 1.0))
+        painter.drawLine(QPointF(rect.left() + 10, rect.top() + 1), QPointF(rect.right() - 10, rect.top() + 1))
+        painter.end()
 
 
 def _alpha(color: str | QColor, value: int) -> QColor:
@@ -421,13 +539,7 @@ class SettingsDialog(QDialog):
         hero_layout.addWidget(summary, 2)
         root.addWidget(hero)
 
-        form_panel = QFrame()
-        form_panel.setObjectName("SettingsFormPanel")
-        form_panel.setStyleSheet(
-            f"QFrame#SettingsFormPanel {{ background: {theme.BG_SURFACE}; "
-            f"border: 1px solid {theme.BORDER_SOFT}; "
-            f"border-radius: {theme.RADIUS_LG}px; }}"
-        )
+        form_panel = _SettingsFormPanel()
         form_wrap = QVBoxLayout(form_panel)
         form_wrap.setContentsMargins(18, 16, 18, 16)
         form_wrap.setSpacing(12)
@@ -458,16 +570,19 @@ class SettingsDialog(QDialog):
         self._temperature.setAccessibleName("温度")
 
         rows = [
-            ("模型", self._model),
-            ("API Key", self._api_key),
-            ("API Base", self._api_base),
-            ("最大 Tokens", self._max_tokens),
-            ("温度", self._temperature),
+            ("模型", self._model, theme.ACCENT, False),
+            ("API Key", self._api_key, theme.DEBT_RISK, True),
+            ("API Base", self._api_base, theme.ACCENT_CYAN, False),
+            ("最大 Tokens", self._max_tokens, theme.ACCENT_LILAC, False),
+            ("温度", self._temperature, theme.ACCENT_MINT, False),
         ]
-        for label_text, field in rows:
+        self._field_slots: list[_SettingsFieldSlot] = []
+        for label_text, field, tone, secret in rows:
             label = QLabel(label_text)
             label.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 12px; background: transparent;")
-            form.addRow(label, field)
+            slot = _SettingsFieldSlot(label_text, field, tone=tone, secret=secret)
+            self._field_slots.append(slot)
+            form.addRow(label, slot)
         form_wrap.addLayout(form)
         root.addWidget(form_panel)
 

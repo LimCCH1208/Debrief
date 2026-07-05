@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from debrief.data.config_store import ConfigManager
 from debrief.ui.settings_dialog import (
+    SettingsDialog,
+    _SettingsFieldSlot,
     _ModelLinkSignal,
     _connection_state,
     _mask_secret,
@@ -111,3 +113,34 @@ def test_settings_model_link_signal_respects_reduced_motion(monkeypatch, tmp_pat
         assert not signal._timer.isActive()
     finally:
         signal.hide()
+
+
+def test_settings_dialog_uses_material_field_slots(monkeypatch, tmp_path) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    cfg = ConfigManager(tmp_path / "config.json")
+    cfg.update({
+        "model": "openai/gemini-2.5-pro",
+        "api_base": "https://example.test/v1",
+        "api_key": "sk-abcdef123456",
+    }, save=False)
+
+    app = QApplication.instance() or QApplication([])
+    dialog = SettingsDialog(cfg)
+    dialog.show()
+    app.processEvents()
+
+    try:
+        assert len(dialog._field_slots) == 5
+        assert all(isinstance(slot, _SettingsFieldSlot) for slot in dialog._field_slots)
+        assert dialog._field_slots[0].accessibleName() == "模型输入材料槽"
+        assert dialog._field_slots[0].accessibleDescription() == "模型字段已填写"
+        assert dialog._field_slots[1].accessibleName() == "API Key输入材料槽"
+        assert dialog._field_slots[1].accessibleDescription() == "API Key字段已填写，内容隐藏"
+
+        dialog._api_key.clear()
+        app.processEvents()
+        assert dialog._field_slots[1].accessibleDescription() == "API Key字段未填写"
+    finally:
+        dialog.close()
