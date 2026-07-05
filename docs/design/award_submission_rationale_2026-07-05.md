@@ -30,7 +30,7 @@ That grammar now appears across:
 - Lesson cockpit and completion archive.
 - Empty states, onboarding path guide, settings, knowledge tree, calendar, code, and chat.
 - Model connection settings as a trust surface instead of a decorative repair graphic.
-- Calendar replay trail for historical learning rhythm and summary evidence.
+- Calendar replay trail and signal strip for historical learning rhythm and summary evidence.
 - Concept expansion micro-interaction for line-level follow-up learning.
 - Inline paragraph review drawer for contextual lesson questions.
 - Code evidence reader for line-focused repair context.
@@ -67,7 +67,7 @@ Empty-state governance: the first screen no longer shows blank diagnostic contai
 
 Trust-surface governance: settings no longer reuses the repair-star motif as decoration. The model configuration panel now prioritizes connection readiness, local config storage, API key boundaries, and the product areas affected by the model link.
 
-History governance: the calendar view now behaves like a replay ledger rather than a raw heatmap. It summarizes active days, review sessions, message evidence, generated summaries, and peak review days while keeping the grid responsive at compact widths.
+History governance: the calendar view now behaves like a replay ledger rather than a raw heatmap. It summarizes active days, review sessions, message evidence, generated summaries, peak review days, and a low-profile replay signal strip while keeping the grid responsive at compact widths.
 
 Micro-interaction governance: the line-level explanation follow-up no longer feels like a generic row of colored buttons. It is now a compact concept expansion path with subdued material, visible completion state, and keyboard-friendly button affordances, preserving calm reading flow while making the next learning choices memorable.
 
@@ -98,6 +98,9 @@ Chat governance: the AI panel now behaves like a code-bound replay composer inst
 - Calendar replay trail: `tools/test_reports/ui_audit/82_calendar_replay_trail.png`
 - Compact calendar replay trail: `tools/test_reports/ui_audit/83_calendar_replay_trail_compact.png`
 - Day summary dialog: `tools/test_reports/ui_audit/84_day_summary_dialog_material.png`
+- Calendar replay signal strip: `tools/test_reports/ui_audit/122_calendar_replay_signal_strip.png`
+- Empty calendar replay signal: `tools/test_reports/ui_audit/123_calendar_replay_signal_empty.png`
+- Compact calendar replay signal: `tools/test_reports/ui_audit/124_calendar_replay_signal_compact.png`
 - Concept expansion path: `tools/test_reports/ui_audit/85_explanation_expansion_path.png`
 - Concept expansion partially open: `tools/test_reports/ui_audit/86_explanation_expansion_partially_open.png`
 - Compact concept expansion path: `tools/test_reports/ui_audit/87_explanation_expansion_compact.png`

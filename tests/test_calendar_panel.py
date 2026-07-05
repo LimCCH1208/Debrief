@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from debrief.ui.calendar_panel import _bucket, _calendar_metrics
+from debrief.ui.calendar_panel import _activity_signal_samples, _bucket, _calendar_metrics
 
 
 def test_calendar_metrics_summarize_activity() -> None:
@@ -28,6 +28,18 @@ def test_calendar_bucket_boundaries() -> None:
     assert _bucket(51) == 4
 
 
+def test_calendar_signal_samples_bucket_activity() -> None:
+    rows = [
+        {"d": "2026-07-01", "mc": 2},
+        {"d": "2026-07-02", "mc": 0},
+        {"d": "2026-07-03", "mc": 5},
+        {"d": "2026-07-04", "mc": 8},
+    ]
+
+    assert _activity_signal_samples(rows, buckets=2) == [2, 13]
+    assert _activity_signal_samples([], buckets=3) == [0, 0, 0]
+
+
 def test_heatmap_grid_fits_compact_width(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication
@@ -48,3 +60,29 @@ def test_heatmap_grid_fits_compact_width(monkeypatch) -> None:
         assert grid_width <= heatmap.width()
     finally:
         heatmap.close()
+
+
+def test_calendar_panel_updates_replay_signal(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.calendar_panel import CalendarPanel
+
+    app = QApplication.instance() or QApplication([])
+    panel = CalendarPanel()
+    rows = [
+        {"d": "2026-07-02", "mc": 8, "sc": 2, "has_summary": True},
+        {"d": "2026-07-03", "mc": 30, "sc": 3, "has_summary": False},
+    ]
+    panel.set_activity(rows)
+    panel.resize(880, 520)
+    panel.show()
+    app.processEvents()
+
+    try:
+        assert panel._signal_strip.accessibleName() == "复盘历史信号带"
+        assert max(panel._signal_strip._samples) == 30
+        assert panel._signal_strip._metrics["peak_day"] == "2026-07-03"
+        assert panel._active_metric._value.text() == "2"
+    finally:
+        panel.close()

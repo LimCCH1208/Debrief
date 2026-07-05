@@ -10,8 +10,10 @@ from __future__ import annotations
 from datetime import date, datetime, timedelta
 from typing import Callable
 
-from PySide6.QtCore import QRect, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QBrush, QColor, QFont, QMouseEvent, QPainter, QPen
+from PySide6.QtCore import QPointF, QRect, QRectF, QSize, Qt, QTimer, Signal
+from PySide6.QtGui import (
+    QBrush, QColor, QFont, QLinearGradient, QMouseEvent, QPainter, QPainterPath, QPen,
+)
 from PySide6.QtWidgets import (
     QDialog, QFrame, QHBoxLayout, QLabel, QPushButton, QTextBrowser, QVBoxLayout, QWidget,
 )
@@ -63,6 +65,19 @@ def _calendar_metrics(rows: list[dict]) -> dict[str, int | str]:
     }
 
 
+def _activity_signal_samples(rows: list[dict], buckets: int = 18) -> list[int]:
+    """Return compact chronological message samples for the replay signal strip."""
+    buckets = max(1, int(buckets or 1))
+    ordered = sorted(rows, key=lambda r: str(r.get("d") or ""))
+    if not ordered:
+        return [0] * buckets
+    samples = [0] * buckets
+    for index, row in enumerate(ordered):
+        slot = min(buckets - 1, int(index * buckets / max(1, len(ordered))))
+        samples[slot] += int(row.get("mc", 0) or 0)
+    return samples
+
+
 class _CalendarMetric(QFrame):
     def __init__(self, label: str, value: str = "0", parent=None):
         super().__init__(parent)
@@ -86,6 +101,117 @@ class _CalendarMetric(QFrame):
 
     def set_value(self, value: str) -> None:
         self._value.setText(value)
+
+
+class _ReplaySignalStrip(QFrame):
+    """Compact historical replay signal above the heatmap."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._samples: list[int] = [0] * 18
+        self._metrics = _calendar_metrics([])
+        self.setMinimumHeight(76)
+        self.setMaximumHeight(92)
+        self.setAccessibleName("复盘历史信号带")
+        self.setStyleSheet("background: transparent;")
+
+    def set_activity(self, rows: list[dict]) -> None:
+        self._samples = _activity_signal_samples(rows)
+        self._metrics = _calendar_metrics(rows)
+        self.update()
+
+    def paintEvent(self, ev):  # noqa: N802 - Qt override
+        super().paintEvent(ev)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+
+        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
+        material.setColorAt(0.0, QColor(255, 255, 255, 9))
+        material.setColorAt(0.52, QColor(126, 174, 211, 20))
+        material.setColorAt(1.0, QColor(0, 0, 0, 0))
+        painter.setBrush(QBrush(material))
+        painter.setPen(QPen(QColor(255, 255, 255, 22), 1))
+        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+
+        label_font = QFont()
+        label_font.setPointSize(8)
+        label_font.setBold(True)
+        painter.setFont(label_font)
+        painter.setPen(QColor(theme.ACCENT))
+        painter.drawText(
+            QRectF(rect.left() + 12, rect.top() + 9, rect.width() - 24, 13),
+            Qt.AlignmentFlag.AlignLeft,
+            "复盘信号",
+        )
+
+        meta = (
+            f"{self._metrics['active_days']} 活跃天 · "
+            f"{self._metrics['messages']} 消息 · 峰值 {self._metrics['peak_messages']}"
+        )
+        label_font.setBold(False)
+        painter.setFont(label_font)
+        painter.setPen(QColor(theme.FG_FAINT))
+        painter.drawText(
+            QRectF(rect.left() + 12, rect.top() + 23, rect.width() - 24, 13),
+            Qt.AlignmentFlag.AlignLeft,
+            meta,
+        )
+
+        plot = rect.adjusted(12, 39, -12, -11)
+        painter.setPen(QPen(QColor(255, 255, 255, 18), 1))
+        painter.drawLine(QPointF(plot.left(), plot.center().y()), QPointF(plot.right(), plot.center().y()))
+
+        max_value = max(self._samples) if self._samples else 0
+        if max_value <= 0:
+            painter.setPen(QPen(QColor(theme.FG_FAINT), 1))
+            painter.drawText(plot, Qt.AlignmentFlag.AlignCenter, "等待复盘数据")
+            painter.end()
+            return
+
+        path = QPainterPath()
+        points: list[QPointF] = []
+        count = max(1, len(self._samples) - 1)
+        for index, value in enumerate(self._samples):
+            x = plot.left() + plot.width() * index / count
+            ratio = value / max_value if max_value else 0
+            y = plot.bottom() - plot.height() * (0.18 + ratio * 0.72)
+            point = QPointF(x, y)
+            points.append(point)
+            if index == 0:
+                path.moveTo(point)
+            else:
+                prev = points[index - 1]
+                mid_x = (prev.x() + point.x()) / 2
+                path.cubicTo(QPointF(mid_x, prev.y()), QPointF(mid_x, point.y()), point)
+
+        glow = QColor(theme.ACCENT)
+        glow.setAlpha(64)
+        painter.setPen(QPen(glow, 3.0))
+        painter.drawPath(path)
+        line = QColor(theme.DEBT_PRIMARY)
+        line.setAlpha(172)
+        painter.setPen(QPen(line, 1.3))
+        painter.drawPath(path)
+
+        peak_index = self._samples.index(max_value)
+        peak = points[peak_index]
+        painter.setPen(QPen(QColor(theme.BORDER_HOT), 1.1))
+        painter.setBrush(QColor(255, 255, 255, 18))
+        painter.drawEllipse(peak, 5.2, 5.2)
+        painter.setPen(Qt.PenStyle.NoPen)
+        dot = QColor(theme.ACCENT)
+        dot.setAlpha(180)
+        painter.setBrush(dot)
+        painter.drawEllipse(peak, 2.4, 2.4)
+
+        for index in range(0, len(points), max(1, len(points) // 5)):
+            point = points[index]
+            marker = QColor(theme.DEBT_PRIMARY)
+            marker.setAlpha(55)
+            painter.setBrush(marker)
+            painter.drawEllipse(point, 1.5, 1.5)
+        painter.end()
 
 
 class HeatmapView(QWidget):
@@ -310,6 +436,9 @@ class CalendarPanel(QWidget):
             metrics.addWidget(metric, 1)
         layout.addLayout(metrics)
 
+        self._signal_strip = _ReplaySignalStrip()
+        layout.addWidget(self._signal_strip)
+
         self._heatmap = HeatmapView()
         self._heatmap.setStyleSheet(
             f"background: {theme.BG_SURFACE}; border: 1px solid {theme.BORDER_SOFT}; "
@@ -324,6 +453,7 @@ class CalendarPanel(QWidget):
         layout.addWidget(self._insight)
 
     def set_activity(self, rows: list[dict]) -> None:
+        self._signal_strip.set_activity(rows)
         self._heatmap.set_activity(rows)
         metrics = _calendar_metrics(rows)
         self._active_metric.set_value(str(metrics["active_days"]))

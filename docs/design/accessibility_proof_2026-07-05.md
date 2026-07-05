@@ -30,7 +30,7 @@ Keyboard and Focus:
 - The onboarding path guide exposes current step count, title, short description, skip action, continue/start action, and focus cutout target without depending on motion.
 - Agent discovery has a designed empty memory state with text labels for source, index, review readiness, and the memory-intake trace, so users without discovered agent projects are not left with an empty interactive container.
 - Settings exposes model connection state, API key presence, and local storage boundaries as text, without depending on decorative graphics.
-- Calendar replay exposes active days, sessions, messages, summaries, and peak day as text metrics in addition to the heatmap.
+- Calendar replay exposes active days, sessions, messages, summaries, peak day, and replay signal summary as text metrics in addition to the heatmap and signal strip.
 - Concept expansion choices expose standard button behavior, visible focus, text labels, tooltips, completion text, and a numeric progress label in addition to the visual rail.
 - Inline paragraph review exposes scope, status, input, submit, collapse, answer, retry, and follow-up states as text, not color alone.
 - Code evidence reader exposes current file, line count, symbol count, class count, selected line, line numbers, and selected-line tooltip text in addition to syntax color.
@@ -82,6 +82,9 @@ Visual Evidence:
 - Calendar replay trail: `tools/test_reports/ui_audit/82_calendar_replay_trail.png`
 - Compact calendar replay trail: `tools/test_reports/ui_audit/83_calendar_replay_trail_compact.png`
 - Day summary dialog: `tools/test_reports/ui_audit/84_day_summary_dialog_material.png`
+- Calendar replay signal strip: `tools/test_reports/ui_audit/122_calendar_replay_signal_strip.png`
+- Empty calendar replay signal: `tools/test_reports/ui_audit/123_calendar_replay_signal_empty.png`
+- Compact calendar replay signal: `tools/test_reports/ui_audit/124_calendar_replay_signal_compact.png`
 - Concept expansion path: `tools/test_reports/ui_audit/85_explanation_expansion_path.png`
 - Concept expansion partially open: `tools/test_reports/ui_audit/86_explanation_expansion_partially_open.png`
 - Compact concept expansion path: `tools/test_reports/ui_audit/87_explanation_expansion_compact.png`
