@@ -1,0 +1,74 @@
+from __future__ import annotations
+
+
+def test_onboarding_tooltip_uses_repair_path_progress(monkeypatch, tmp_path) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("APPDATA", str(tmp_path))
+    from PySide6.QtWidgets import QApplication, QFrame, QWidget
+
+    from debrief.ui import theme
+    from debrief.ui.onboarding_overlay import OnboardingOverlay
+
+    app = QApplication.instance() or QApplication([])
+    parent = QWidget()
+    parent.resize(640, 420)
+    target = QFrame(parent)
+    target.setGeometry(24, 24, 180, 96)
+    target.show()
+    overlay = OnboardingOverlay(parent)
+    overlay.set_steps([
+        {"title": "沿着修复路径上课", "desc": "第一步", "target_fn": lambda: target},
+        {"title": "在同一页完成理解和验证", "desc": "第二步", "target_fn": lambda: target},
+        {"title": "需要时重新排课", "desc": "第三步", "target_fn": lambda: target},
+    ])
+    parent.show()
+    overlay.show()
+    app.processEvents()
+
+    try:
+        tooltip = overlay._tooltip
+        assert tooltip.accessibleName() == "课程页新手引导"
+        assert tooltip._scope_label.text() == "课程导览"
+        assert tooltip._step_label.text() == "1/3 · 修复路径定位"
+        assert tooltip._next_btn.text() == "继续"
+        assert theme.ACCENT in tooltip._segments[0].styleSheet()
+
+        overlay._on_next()
+        app.processEvents()
+        assert tooltip._title_label.text() == "在同一页完成理解和验证"
+        assert theme.ACCENT in tooltip._segments[1].styleSheet()
+        assert tooltip._next_btn.text() == "继续"
+
+        overlay._on_next()
+        app.processEvents()
+        assert tooltip._title_label.text() == "需要时重新排课"
+        assert theme.ACCENT in tooltip._segments[2].styleSheet()
+        assert tooltip._next_btn.text() == "开始复盘"
+    finally:
+        overlay.close()
+        parent.close()
+
+
+def test_onboarding_finish_marks_seen(monkeypatch, tmp_path) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("APPDATA", str(tmp_path))
+    from PySide6.QtWidgets import QApplication, QWidget
+
+    from debrief.ui.onboarding_overlay import OnboardingOverlay, has_seen
+
+    app = QApplication.instance() or QApplication([])
+    parent = QWidget()
+    parent.resize(420, 280)
+    overlay = OnboardingOverlay(parent)
+    overlay.set_steps([{"title": "一步", "desc": "完成", "target_fn": lambda: None}])
+    parent.show()
+    overlay.show()
+    app.processEvents()
+
+    try:
+        assert not has_seen()
+        overlay._on_next()
+        app.processEvents()
+        assert has_seen()
+    finally:
+        parent.close()

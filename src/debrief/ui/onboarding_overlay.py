@@ -13,7 +13,7 @@ import os
 from pathlib import Path
 
 from PySide6.QtCore import QEasingCurve, QPoint, QPropertyAnimation, QRect, Qt, Signal
-from PySide6.QtGui import QColor, QPainter, QPainterPath
+from PySide6.QtGui import QBrush, QColor, QLinearGradient, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import (
     QFrame, QGraphicsOpacityEffect, QHBoxLayout, QLabel, QPushButton, QVBoxLayout,
     QWidget,
@@ -65,7 +65,7 @@ class _TooltipBox(QFrame):
         super().__init__(parent)
         self.setObjectName("OnboardingTooltip")
         self.setAccessibleName("课程页新手引导")
-        self.setFixedWidth(360)
+        self.setFixedWidth(392)
         self.setStyleSheet(
             f"QFrame#OnboardingTooltip {{ background: {theme.BG_SURFACE}; "
             f"border: 1px solid {theme.BORDER_HOT}; "
@@ -73,7 +73,7 @@ class _TooltipBox(QFrame):
         )
         self._v = QVBoxLayout(self)
         self._v.setContentsMargins(18, 16, 18, 14)
-        self._v.setSpacing(11)
+        self._v.setSpacing(10)
 
         top = QHBoxLayout()
         top.setContentsMargins(0, 0, 0, 0)
@@ -91,17 +91,42 @@ class _TooltipBox(QFrame):
         )
         top.addWidget(icon)
 
-        self._step_label = QLabel("")
-        self._step_label.setStyleSheet(
-            f"color: {theme.ACCENT}; font-size: 11px; font-weight: 750; "
+        title_box = QVBoxLayout()
+        title_box.setContentsMargins(0, 0, 0, 0)
+        title_box.setSpacing(2)
+        self._scope_label = QLabel("课程导览")
+        self._scope_label.setStyleSheet(
+            f"color: {theme.FG}; font-size: 12px; font-weight: 700; "
             "background: transparent;"
         )
-        top.addWidget(self._step_label, 1)
+        title_box.addWidget(self._scope_label)
+        self._step_label = QLabel("")
+        self._step_label.setStyleSheet(
+            f"color: {theme.ACCENT}; font-size: 11px; font-weight: 650; "
+            "background: transparent;"
+        )
+        title_box.addWidget(self._step_label)
+        top.addLayout(title_box, 1)
         self._v.addLayout(top)
+
+        self._rail = QHBoxLayout()
+        self._rail.setContentsMargins(0, 0, 0, 0)
+        self._rail.setSpacing(6)
+        self._segments: list[QFrame] = []
+        for _ in range(3):
+            segment = QFrame()
+            segment.setFixedHeight(3)
+            segment.setStyleSheet(
+                f"background: {theme.BORDER_SOFT}; border: none; "
+                f"border-radius: {theme.RADIUS_SM}px;"
+            )
+            self._rail.addWidget(segment, 1)
+            self._segments.append(segment)
+        self._v.addLayout(self._rail)
 
         self._title_label = QLabel("")
         self._title_label.setStyleSheet(
-            f"color: {theme.FG}; font-size: 15px; font-weight: 700; "
+            f"color: {theme.FG}; font-size: 16px; font-weight: 750; "
             "background: transparent;"
         )
         self._title_label.setWordWrap(True)
@@ -109,7 +134,7 @@ class _TooltipBox(QFrame):
 
         self._desc_label = QLabel("")
         self._desc_label.setStyleSheet(
-            f"color: {theme.FG_DIM}; font-size: 13px; line-height: 145%; "
+            f"color: {theme.FG_DIM}; font-size: 13px; line-height: 150%; "
             "background: transparent;"
         )
         self._desc_label.setWordWrap(True)
@@ -133,10 +158,28 @@ class _TooltipBox(QFrame):
 
     def set_step(self, current: int, total: int, title: str, desc: str,
                  is_last: bool) -> None:
-        self._step_label.setText(f"第 {current}/{total} 步")
+        total = max(1, int(total or 1))
+        while len(self._segments) < total:
+            segment = QFrame()
+            segment.setFixedHeight(3)
+            self._rail.addWidget(segment, 1)
+            self._segments.append(segment)
+        while len(self._segments) > total:
+            segment = self._segments.pop()
+            self._rail.removeWidget(segment)
+            segment.setParent(None)
+            segment.deleteLater()
+        self._step_label.setText(f"{current}/{total} · 修复路径定位")
         self._title_label.setText(title)
         self._desc_label.setText(desc)
-        self._next_btn.setText("完成" if is_last else "下一步")
+        self._next_btn.setText("开始复盘" if is_last else "继续")
+        for index, segment in enumerate(self._segments):
+            active = index < current
+            color = theme.ACCENT if active else theme.BORDER_SOFT
+            segment.setStyleSheet(
+                f"background: {color}; border: none; "
+                f"border-radius: {theme.RADIUS_SM}px;"
+            )
 
 
 class OnboardingOverlay(QWidget):
@@ -234,8 +277,12 @@ class OnboardingOverlay(QWidget):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         full = self.rect()
+        overlay = QLinearGradient(full.topLeft(), full.bottomRight())
+        overlay.setColorAt(0.0, QColor(16, 17, 19, 224))
+        overlay.setColorAt(0.55, QColor(16, 17, 19, 208))
+        overlay.setColorAt(1.0, QColor(16, 17, 19, 226))
         if self._target_rect is None:
-            painter.fillRect(full, QColor(16, 17, 19, 218))
+            painter.fillRect(full, QBrush(overlay))
             return
         path = QPainterPath()
         path.addRect(full)
@@ -244,16 +291,14 @@ class OnboardingOverlay(QWidget):
         hole = self._target_rect.adjusted(-pad, -pad, pad, pad)
         cutout.addRoundedRect(hole, 8, 8)
         path = path.subtracted(cutout)
-        painter.fillPath(path, QColor(16, 17, 19, 218))
-        pen = painter.pen()
-        pen.setColor(QColor(theme.DEBT_PRIMARY))
-        pen.setWidth(2)
-        painter.setPen(pen)
+        painter.fillPath(path, QBrush(overlay))
+        painter.setPen(QPen(QColor(theme.DEBT_PRIMARY), 2))
         painter.drawRoundedRect(hole, 8, 8)
-        pen.setColor(QColor(255, 255, 255, 34))
-        pen.setWidth(1)
-        painter.setPen(pen)
+        painter.setPen(QPen(QColor(255, 255, 255, 34), 1))
         painter.drawRoundedRect(hole.adjusted(-4, -4, 4, 4), 10, 10)
+        painter.setPen(QPen(QColor(theme.ACCENT), 1))
+        scan = hole.adjusted(8, 8, -8, -8)
+        painter.drawLine(scan.topLeft(), scan.topRight())
 
     def _animate_tooltip(self) -> None:
         if theme.reduce_motion_enabled():

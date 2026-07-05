@@ -27,7 +27,7 @@ That grammar now appears across:
 - Static concept-repair atlas for the knowledge tree.
 - Long-running AI generation.
 - Lesson cockpit and completion archive.
-- Empty states, onboarding, settings, knowledge tree, calendar, code, and chat.
+- Empty states, onboarding path guide, settings, knowledge tree, calendar, code, and chat.
 - Model connection settings as a trust surface instead of a decorative repair graphic.
 - Calendar replay trail for historical learning rhythm and summary evidence.
 - Concept expansion micro-interaction for line-level follow-up learning.
@@ -57,6 +57,8 @@ Information architecture governance: dense learning surfaces should become calme
 Curriculum navigation governance: the lesson sidebar now behaves like a repair-path navigator instead of a generic list. Each lesson row exposes status, sequence, part, duration, concept count, and code-evidence count, while the selected state uses a quiet material shift rather than motion.
 
 Lesson rhythm governance: the in-lesson stepper is now a static checkpoint rail instead of a row of generic pills and arrows. It exposes the current learning phase as text and uses restrained node/connector states to show understand, validate, and archive without adding motion to the reading surface.
+
+Onboarding governance: the first curriculum guide now behaves like a path-orientation layer instead of a long tutorial tooltip. It uses short task-focused copy, a three-step progress rail, explicit skip/continue actions, and a restrained focus cutout so users can understand the learning surface without leaving the product context.
 
 Empty-state governance: the first screen no longer shows blank diagnostic containers when agent memory is unavailable. It presents a compact project-memory state with clear source, index, review readiness, and a small memory-intake trace that explains the agent memory -> local index -> review path without animating the rest of the page.
 
@@ -128,6 +130,9 @@ Chat governance: the AI panel now behaves like a code-bound replay composer inst
 - Lesson checkpoint rail understanding: `tools/test_reports/ui_audit/113_lesson_checkpoint_rail_understanding.png`
 - Lesson checkpoint rail archived: `tools/test_reports/ui_audit/114_lesson_checkpoint_rail_archived.png`
 - Compact lesson checkpoint rail: `tools/test_reports/ui_audit/115_lesson_checkpoint_rail_compact.png`
+- Onboarding path guide sidebar focus: `tools/test_reports/ui_audit/116_onboarding_path_guide_sidebar.png`
+- Onboarding path guide regenerate focus: `tools/test_reports/ui_audit/117_onboarding_path_guide_regenerate.png`
+- Compact onboarding path guide: `tools/test_reports/ui_audit/118_onboarding_path_guide_compact.png`
 - Split workbench repair ribbon: `tools/test_reports/ui_audit/60_split_workbench_repair_ribbon.png`
 - Compact split workbench repair ribbon: `tools/test_reports/ui_audit/61_split_workbench_repair_ribbon_1024.png`
 - Repair ribbon motion strip: `tools/test_reports/ui_audit/62_repair_context_ribbon_motion_strip.png`
