@@ -827,12 +827,7 @@ class ChatPanel(QWidget):
         if not full.strip():
             cur = self._view.textCursor()
             cur.movePosition(QTextCursor.MoveOperation.End)
-            cur.insertHtml(
-                f'<div style="margin:6px 0 10px 12px;color:{theme.FG_FAINT}">'
-                f'(AI 这次没生成回复, 可能是 LLM 流提前结束. 再点一下按钮试试.)'
-                f'</div>'
-            )
-
+            self._insert_empty_replay_card(cur)
             self._view.setTextCursor(cur)
         # 收尾：插一个空 block 给下一条消息留间距
         cur = self._view.textCursor()
@@ -841,6 +836,27 @@ class ChatPanel(QWidget):
         cur.setBlockFormat(cur.blockFormat())  # reset 缩进
         self._view.setTextCursor(cur)
         self.assistant_finished.emit(full)
+
+    def _insert_empty_replay_card(self, cur: QTextCursor) -> None:
+        table_fmt = QTextTableFormat()
+        table_fmt.setWidth(QTextLength(QTextLength.Type.PercentageLength, 100))
+        table_fmt.setBorder(1)
+        table_fmt.setBorderBrush(QBrush(_tone(theme.DEBT_RISK, 42)))
+        table_fmt.setBackground(QBrush(QColor(theme.BG_PANEL)))
+        table_fmt.setCellPadding(12)
+        table_fmt.setCellSpacing(0)
+        table = cur.insertTable(1, 1, table_fmt)
+        cell_cursor = table.cellAt(0, 0).firstCursorPosition()
+        cell_cursor.insertHtml(
+            f'<div style="color:{theme.DEBT_RISK}; font-size:11px; font-weight:700;">'
+            f'复盘未形成</div>'
+            f'<div style="color:{theme.FG}; font-size:13px; margin-top:5px;">'
+            f'AI 这次没有返回可读内容。</div>'
+            f'<div style="color:{theme.FG_DIM}; font-size:11px; margin-top:8px;">'
+            f'当前代码证据和问题已保留，可以直接重试这次复盘。</div>'
+            f'<div style="color:{theme.FG_FAINT}; font-size:11px; margin-top:10px;">'
+            f'代码证据 → 问题 → 复盘 · 等待重新生成</div>'
+        )
 
     def append_error(self, msg: str) -> None:
         self._streaming = False

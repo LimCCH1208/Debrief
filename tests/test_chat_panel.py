@@ -86,6 +86,32 @@ def test_chat_panel_error_uses_replay_card(monkeypatch) -> None:
         panel.close()
 
 
+def test_chat_panel_empty_reply_uses_recovery_card(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.chat_panel import ChatPanel
+
+    app = QApplication.instance() or QApplication([])
+    panel = ChatPanel()
+    panel.show()
+    app.processEvents()
+
+    try:
+        panel.append_assistant_start()
+        panel.append_assistant_done()
+        app.processEvents()
+
+        plain = panel._view.toPlainText()
+        assert "复盘未形成" in plain
+        assert "AI 这次没有返回可读内容" in plain
+        assert "代码证据 → 问题 → 复盘" in plain
+        assert "(AI 这次没生成回复" not in plain
+        assert not panel._thinking_signal.isVisible()
+    finally:
+        panel.close()
+
+
 def test_chat_panel_thinking_uses_replay_signal(monkeypatch) -> None:
     monkeypatch.delenv("DEBRIEF_REDUCE_MOTION", raising=False)
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
