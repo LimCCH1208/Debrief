@@ -6,10 +6,11 @@
 """
 from __future__ import annotations
 
+import math
 from pathlib import Path
 
-from PySide6.QtCore import QSize, Qt, Signal
-from PySide6.QtGui import QPixmap
+from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer, Signal
+from PySide6.QtGui import QBrush, QColor, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap
 from PySide6.QtWidgets import (
     QFrame, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QSizePolicy,
     QVBoxLayout, QWidget,
@@ -64,6 +65,12 @@ def _latest_active(projects: list[AgentProject]) -> str:
         return "暂无项目"
     latest = max((p.last_active for p in projects if p.last_active), default="")
     return f"最近 {_short_date(latest)}" if latest else "最近未记录"
+
+
+def _with_alpha(color: str | QColor, alpha: int) -> QColor:
+    qcolor = QColor(color)
+    qcolor.setAlpha(max(0, min(255, alpha)))
+    return qcolor
 
 
 _ACTIVATION_KEYS = {
@@ -313,14 +320,157 @@ class DiagnosisPanel(QFrame):
         super().keyPressEvent(ev)
 
 
+class _MemoryIntakeTrace(QFrame):
+    """Small spatial signal for empty agent memory intake."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._phase = 0.0
+        self._reduced_motion = theme.reduce_motion_enabled()
+        self._timer = QTimer(self)
+        self._timer.setInterval(52)
+        self._timer.timeout.connect(self._advance)
+        self.setMinimumSize(260, 88)
+        self.setMaximumHeight(98)
+        self.setAccessibleName("项目记忆接入轨道")
+        self.setToolTip("agent 记忆、本地索引和复盘路径的接入状态")
+        self.setStyleSheet("background: transparent;")
+
+    def sizeHint(self) -> QSize:
+        return QSize(300, 94)
+
+    def showEvent(self, event):  # noqa: N802 - Qt override
+        super().showEvent(event)
+        self._reduced_motion = theme.reduce_motion_enabled()
+        if self._reduced_motion:
+            if self._timer.isActive():
+                self._timer.stop()
+            return
+        if not self._timer.isActive():
+            self._timer.start()
+
+    def hideEvent(self, event):  # noqa: N802 - Qt override
+        if self._timer.isActive():
+            self._timer.stop()
+        super().hideEvent(event)
+
+    def _advance(self) -> None:
+        if self._reduced_motion:
+            return
+        self._phase = (self._phase + 0.046) % (math.pi * 2)
+        self.update()
+
+    def set_animation_phase(self, phase: float) -> None:
+        """Set deterministic animation phase for visual audit screenshots."""
+        self._phase = phase % (math.pi * 2)
+        self.update()
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 4.5, -0.5, -4.5)
+
+        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
+        material.setColorAt(0.0, QColor(255, 255, 255, 9))
+        material.setColorAt(0.48, _with_alpha(theme.DEBT_PRIMARY, 18))
+        material.setColorAt(1.0, QColor(0, 0, 0, 0))
+        painter.setPen(QPen(QColor(255, 255, 255, 22), 1))
+        painter.setBrush(QBrush(material))
+        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+
+        center_y = rect.center().y() - 1
+        nodes = [
+            ("agent", "记忆", QPointF(rect.left() + rect.width() * 0.17, center_y), theme.DEBT_MUTED),
+            ("index", "索引", QPointF(rect.center().x(), center_y + 3), theme.DEBT_PRIMARY),
+            ("repair", "复盘", QPointF(rect.right() - rect.width() * 0.17, center_y), theme.DEBT_RISK),
+        ]
+        start = nodes[0][2]
+        end = nodes[-1][2]
+
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(QColor(0, 0, 0, 44), 3.0))
+        painter.drawLine(QPointF(start.x(), start.y() + 2), QPointF(end.x(), end.y() + 2))
+        painter.setPen(QPen(QColor(255, 255, 255, 28), 1.0))
+        painter.drawLine(start, end)
+
+        upper = QPainterPath()
+        lower = QPainterPath()
+        rung_points: list[tuple[QPointF, QPointF, float]] = []
+        samples = 34
+        for index in range(samples + 1):
+            t = index / samples
+            x = start.x() + (end.x() - start.x()) * t
+            wave = math.sin(t * math.pi * 3.2 + self._phase)
+            taper = math.sin(math.pi * t)
+            amp = rect.height() * 0.14 * (0.55 + taper * 0.45)
+            y_a = center_y + wave * amp
+            y_b = center_y - wave * amp
+            point_a = QPointF(x, y_a)
+            point_b = QPointF(x, y_b)
+            rung_points.append((point_a, point_b, taper))
+            if index == 0:
+                upper.moveTo(point_a)
+                lower.moveTo(point_b)
+            else:
+                upper.lineTo(point_a)
+                lower.lineTo(point_b)
+
+        painter.setPen(QPen(_with_alpha(theme.DEBT_PRIMARY, 82), 1.25))
+        painter.drawPath(upper)
+        painter.setPen(QPen(_with_alpha(theme.DEBT_SECONDARY, 62), 1.25))
+        painter.drawPath(lower)
+        for index, (point_a, point_b, taper) in enumerate(rung_points[3:-3:5], start=3):
+            shimmer = (1 + math.sin(self._phase + index * 0.34)) / 2
+            painter.setPen(QPen(_with_alpha(theme.DEBT_RISK, int(18 + taper * 24 + shimmer * 18)), 1.0))
+            painter.drawLine(point_a, point_b)
+
+        pulse_t = (self._phase / (math.pi * 2)) % 1.0
+        pulse_x = start.x() + (end.x() - start.x()) * pulse_t
+        pulse_y = center_y + math.sin(pulse_t * math.pi * 3.2 + self._phase) * rect.height() * 0.09
+        pulse = QPointF(pulse_x, pulse_y)
+        trail = QPointF(max(start.x(), pulse_x - rect.width() * 0.12), pulse_y)
+        painter.setPen(QPen(_with_alpha(theme.DEBT_PRIMARY, 72), 1.8))
+        painter.drawLine(trail, pulse)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(_with_alpha(theme.FG, 88))
+        painter.drawEllipse(pulse, 2.5, 2.5)
+
+        for idx, (_key, label, point, tone) in enumerate(nodes):
+            active = idx == 1
+            radius = 8.2 if active else 6.6
+            node_material = QLinearGradient(
+                QPointF(point.x() - radius, point.y() - radius),
+                QPointF(point.x() + radius, point.y() + radius),
+            )
+            node_material.setColorAt(0.0, QColor(255, 255, 255, 50 if active else 34))
+            node_material.setColorAt(0.48, _with_alpha(tone, 108 if active else 78))
+            node_material.setColorAt(1.0, QColor(0, 0, 0, 56))
+            painter.setBrush(QColor(0, 0, 0, 42))
+            painter.drawEllipse(QPointF(point.x() + 1.4, point.y() + 2.0), radius + 2.8, radius + 2.8)
+            painter.setBrush(QBrush(node_material))
+            painter.drawEllipse(point, radius, radius)
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.setPen(QPen(_with_alpha(tone, 112 if active else 86), 1.1))
+            painter.drawEllipse(point, radius, radius)
+            painter.setPen(QPen(QColor(theme.FG_DIM if not active else theme.FG)))
+            painter.drawText(
+                QRectF(point.x() - 24, rect.bottom() - 19, 48, 13),
+                Qt.AlignmentFlag.AlignCenter,
+                label,
+            )
+
+        painter.end()
+
+
 class EmptyMemoryPanel(QFrame):
     """Designed empty state for agent discovery before any project is available."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setObjectName("EmptyMemoryPanel")
-        self.setMinimumHeight(226)
-        self.setMaximumHeight(260)
+        self.setMinimumHeight(250)
+        self.setMaximumHeight(286)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self.setAccessibleName("项目记忆空状态")
         self.setStyleSheet(
@@ -364,6 +514,8 @@ class EmptyMemoryPanel(QFrame):
         rail = QVBoxLayout()
         rail.setContentsMargins(0, 2, 0, 2)
         rail.setSpacing(8)
+        self._memory_trace = _MemoryIntakeTrace()
+        rail.addWidget(self._memory_trace)
         for label, value, tone in (
             ("来源", "等待 agent 记忆", theme.DEBT_PRIMARY),
             ("索引", "等待本地项目", theme.ACCENT),

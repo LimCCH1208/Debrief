@@ -16,7 +16,7 @@ Reduced Motion:
 
 - Automated test: `tests/test_theme_accessibility.py`
 - Runtime flags: `DEBRIEF_REDUCE_MOTION` and `QT_ACCESSIBILITY_REDUCE_MOTION`.
-- Components respecting reduced motion: `DebtMapWidget` spatial repair pulses, curriculum project handoff rail, split-workbench repair context ribbon, chat repair lens, practice action rail, concept mastery rail, Mac shell status rail, lesson feedback animation, app-shell page fade, onboarding tooltip fade, and project transition overlay.
+- Components respecting reduced motion: `DebtMapWidget` spatial repair pulses, agent discovery memory-intake trace, curriculum project handoff rail, split-workbench repair context ribbon, chat repair lens, practice action rail, concept mastery rail, Mac shell status rail, lesson feedback animation, app-shell page fade, onboarding tooltip fade, and project transition overlay.
 - Selective motion guard: the shell status rail stays static in idle and completed states, and only animates during active process states such as import, diagnosis, AI review, scanning, generation, or practice-running.
 
 Keyboard and Focus:
@@ -24,7 +24,7 @@ Keyboard and Focus:
 - Agent cards, project cards, diagnosis panel, code reference bars, and lesson controls expose keyboard activation or standard button behavior.
 - Focus states use `FOCUS_RING` / `BORDER_HOT` instead of color-only hover.
 - The knowledge tree uses a static concept atlas with readable domain grouping and a right-side text inspector rather than motion-dependent spatial navigation.
-- Agent discovery has a designed empty memory state, so users without discovered agent projects are not left with an empty interactive container.
+- Agent discovery has a designed empty memory state with text labels for source, index, review readiness, and the memory-intake trace, so users without discovered agent projects are not left with an empty interactive container.
 - Settings exposes model connection state, API key presence, and local storage boundaries as text, without depending on decorative graphics.
 - Calendar replay exposes active days, sessions, messages, summaries, and peak day as text metrics in addition to the heatmap.
 - Concept expansion choices expose standard button behavior, visible focus, text labels, tooltips, completion text, and a numeric progress label in addition to the visual rail.
@@ -44,6 +44,8 @@ Visual Evidence:
 - Compact viewport: `tools/test_reports/ui_audit/24_agent_discovery_1024_accessibility.png`
 - Agent discovery empty memory: `tools/test_reports/ui_audit/77_agent_discovery_empty_memory_state.png`
 - Compact empty memory: `tools/test_reports/ui_audit/79_agent_discovery_empty_memory_1024.png`
+- Agent memory intake trace: `tools/test_reports/ui_audit/109_agent_memory_intake_trace.png`
+- Compact memory intake trace: `tools/test_reports/ui_audit/110_agent_memory_intake_trace_1024.png`
 - Compact curriculum: `tools/test_reports/ui_audit/25_curriculum_1024_accessibility.png`
 - Reduced motion debt map: `tools/test_reports/ui_audit/23_debt_map_reduce_motion.png`
 - Depth motion debt map: `tools/test_reports/ui_audit/54_debt_map_depth_motion_strip.png`
