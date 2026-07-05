@@ -32,6 +32,7 @@ That grammar now appears across:
 - Inline paragraph review drawer for contextual lesson questions.
 - Code evidence reader for line-focused repair context.
 - Concept mastery ledger for reviewable learning memory.
+- Practice validation surface for sandboxed concept checks.
 
 ## Why It Deserves Gold Consideration
 
@@ -63,6 +64,8 @@ Code evidence governance: the code panel now behaves like an evidence reader ins
 
 Concept governance: the concept panel now behaves like a mastery ledger instead of a raw status list. It exposes pending, learning, mastered, total concepts, a compact mastery rail, source-location hints, and an empty state, so beginners can recall what the project taught them without reading ASCII badges or noisy status prefixes.
 
+Practice governance: the practice panel now behaves like a validation surface instead of a generic editor/output stack. It exposes the isolated Python runtime, timeout boundary, run state, sandbox-block state, pass/fail output state, and compact layout proof so learners understand whether a concept was actually verified.
+
 ## Submission Evidence
 
 - Diagnosis UI: `tools/test_reports/ui_audit/37_agent_discovery_muted_geometry.png`
@@ -89,6 +92,10 @@ Concept governance: the concept panel now behaves like a mastery ledger instead 
 - Concept mastery ledger: `tools/test_reports/ui_audit/95_concept_mastery_ledger.png`
 - Compact concept mastery ledger: `tools/test_reports/ui_audit/96_concept_mastery_ledger_compact.png`
 - Empty concept mastery ledger: `tools/test_reports/ui_audit/97_concept_mastery_empty_ledger.png`
+- Practice validation idle: `tools/test_reports/ui_audit/98_practice_validation_idle.png`
+- Practice validation passed: `tools/test_reports/ui_audit/99_practice_validation_passed.png`
+- Practice sandbox blocked: `tools/test_reports/ui_audit/100_practice_validation_sandbox_block.png`
+- Compact practice validation: `tools/test_reports/ui_audit/101_practice_validation_compact.png`
 - Onboarding focus: `tools/test_reports/ui_audit/43_onboarding_muted_focus_tooltip.png`
 - Depth motion strip: `tools/test_reports/ui_audit/54_debt_map_depth_motion_strip.png`
 - Project transition depth: `tools/test_reports/ui_audit/55_project_transition_depth_overlay.png`

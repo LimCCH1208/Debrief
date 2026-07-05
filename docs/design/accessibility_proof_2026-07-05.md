@@ -31,6 +31,7 @@ Keyboard and Focus:
 - Inline paragraph review exposes scope, status, input, submit, collapse, answer, retry, and follow-up states as text, not color alone.
 - Code evidence reader exposes current file, line count, symbol count, class count, selected line, line numbers, and selected-line tooltip text in addition to syntax color.
 - Concept mastery ledger exposes pending, learning, mastered, total count, source location text, tooltips, and empty state text in addition to icons and rail color.
+- Practice validation exposes runtime, timeout, run state, output state, sandbox blocked state, pass/fail text, and syntax status as text in addition to rail color.
 
 Screen Reader Labels:
 
@@ -75,6 +76,10 @@ Visual Evidence:
 - Concept mastery ledger: `tools/test_reports/ui_audit/95_concept_mastery_ledger.png`
 - Compact concept mastery ledger: `tools/test_reports/ui_audit/96_concept_mastery_ledger_compact.png`
 - Empty concept mastery ledger: `tools/test_reports/ui_audit/97_concept_mastery_empty_ledger.png`
+- Practice validation idle: `tools/test_reports/ui_audit/98_practice_validation_idle.png`
+- Practice validation passed: `tools/test_reports/ui_audit/99_practice_validation_passed.png`
+- Practice sandbox blocked: `tools/test_reports/ui_audit/100_practice_validation_sandbox_block.png`
+- Compact practice validation: `tools/test_reports/ui_audit/101_practice_validation_compact.png`
 - Onboarding focus layer: `tools/test_reports/ui_audit/43_onboarding_muted_focus_tooltip.png`
 - Project transition motion: `tools/test_reports/ui_audit/52_project_to_cockpit_motion.gif`
 - Project transition depth state: `tools/test_reports/ui_audit/55_project_transition_depth_overlay.png`

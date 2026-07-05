@@ -23,7 +23,7 @@ from PySide6.QtGui import (
     QTextCharFormat, QTextCursor,
 )
 from PySide6.QtWidgets import (
-    QHBoxLayout, QLabel, QPlainTextEdit, QPushButton, QSplitter, QTextEdit,
+    QFrame, QHBoxLayout, QLabel, QPlainTextEdit, QPushButton, QSplitter, QTextEdit,
     QVBoxLayout, QWidget,
 )
 
@@ -95,6 +95,23 @@ def _alpha(color: str | QColor, value: int) -> QColor:
     qcolor = QColor(color)
     qcolor.setAlpha(max(0, min(255, value)))
     return qcolor
+
+
+def _pill_qss(color: str = theme.FG_DIM, background: str | None = None) -> str:
+    return (
+        f"color: {color}; background: {background or theme.BG_ELEVATED}; "
+        f"border: 1px solid #343840; border-radius: {theme.RADIUS_LG}px; "
+        "padding: 5px 9px; font-size: 11px; font-weight: 600;"
+    )
+
+
+def _status_bar_qss(color: str, border: str) -> str:
+    return (
+        f"color: {color}; background: {theme.BG_PANEL}; padding: 4px 9px; "
+        f"border-top: 1px solid {theme.BORDER_SOFT}; "
+        f"border-left: 3px solid {border}; "
+        "font-size: 11px; font-weight: 600;"
+    )
 
 
 class _PracticeRepairStrip(QWidget):
@@ -224,23 +241,51 @@ class ExercisePanel(QWidget):
 
     def __init__(self, parent=None):
         super().__init__(parent)
+        self.setAccessibleName("练习验证台")
         self.setStyleSheet(f"background: {theme.BG_PANEL};")
         v = QVBoxLayout(self)
         v.setContentsMargins(8, 8, 8, 8)
-        v.setSpacing(4)
+        v.setSpacing(8)
 
-        head = QHBoxLayout()
-        # Workflow B+: 练习区标题加左 2px accent 竖线 + Medium 500
-        title = QLabel("练习区")
-        title.setStyleSheet(
-            f"color: {theme.FG}; font-size: 13px; font-weight: 600; "
-            f"background: transparent; "
-            f"border-left: 2px solid {theme.ACCENT}; padding-left: 10px;"
+        header = QFrame()
+        header.setObjectName("PracticeHeader")
+        header.setStyleSheet(
+            f"QFrame#PracticeHeader {{ background: {theme.BG_SURFACE}; "
+            f"border: 1px solid {theme.BORDER_SOFT}; border-radius: {theme.RADIUS_LG}px; }}"
+            "QLabel { background: transparent; }"
         )
-        head.addWidget(title)
-        head.addStretch(1)
-        # Workflow B+: 运行 = PRIMARY + play SVG (主操作锚点)
-        self._run_btn = QPushButton("运行")
+        head = QHBoxLayout(header)
+        head.setContentsMargins(12, 9, 12, 9)
+        head.setSpacing(10)
+
+        title_box = QVBoxLayout()
+        title_box.setContentsMargins(0, 0, 0, 0)
+        title_box.setSpacing(2)
+        title = QLabel("练习验证")
+        title.setStyleSheet(f"color: {theme.FG}; font-size: 13px; font-weight: 700;")
+        subtitle = QLabel("在隔离 Python 沙箱里，把刚学到的概念跑一遍")
+        subtitle.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 11px;")
+        title_box.addWidget(title)
+        title_box.addWidget(subtitle)
+        head.addLayout(title_box, 1)
+
+        self._runtime_pill = QLabel("Python -I")
+        self._runtime_pill.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self._runtime_pill.setStyleSheet(_pill_qss())
+        self._limit_pill = QLabel("5s 超时")
+        self._limit_pill.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self._limit_pill.setStyleSheet(_pill_qss())
+        self._run_state_pill = QLabel("待运行")
+        self._run_state_pill.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self._run_state_pill.setMinimumWidth(62)
+        self._run_state_pill.setStyleSheet(_pill_qss(theme.FG_FAINT))
+        head.addWidget(self._runtime_pill)
+        head.addWidget(self._limit_pill)
+        head.addWidget(self._run_state_pill)
+
+        self._run_btn = QPushButton("运行验证")
+        self._run_btn.setAccessibleName("运行练习代码")
+        self._run_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         try:
             self._run_btn.setIcon(load_icon("play", 14, "white"))
         except Exception:
@@ -248,7 +293,7 @@ class ExercisePanel(QWidget):
         self._run_btn.setStyleSheet(theme.PRIMARY_BTN_QSS)
         self._run_btn.clicked.connect(self._on_run)
         head.addWidget(self._run_btn)
-        v.addLayout(head)
+        v.addWidget(header)
 
         self._repair_strip = _PracticeRepairStrip()
         v.addWidget(self._repair_strip)
@@ -262,8 +307,32 @@ class ExercisePanel(QWidget):
         self._editor.error_state_changed.connect(self._on_error_state)
         splitter.addWidget(self._editor)
 
-        # 输出
+        output_wrap = QFrame()
+        output_wrap.setObjectName("PracticeOutput")
+        output_wrap.setStyleSheet(
+            f"QFrame#PracticeOutput {{ background: {theme.BG_SURFACE}; "
+            f"border: 1px solid {theme.BORDER_SOFT}; border-radius: {theme.RADIUS_LG}px; }}"
+            "QLabel { background: transparent; }"
+        )
+        output_layout = QVBoxLayout(output_wrap)
+        output_layout.setContentsMargins(10, 8, 10, 10)
+        output_layout.setSpacing(7)
+        output_head = QHBoxLayout()
+        output_head.setSpacing(8)
+        output_title = QLabel("运行输出")
+        output_title.setStyleSheet(f"color: {theme.FG}; font-size: 12px; font-weight: 700;")
+        output_head.addWidget(output_title)
+        output_head.addStretch(1)
+        self._output_state = QLabel("等待代码")
+        self._output_state.setAccessibleName("练习输出状态")
+        self._output_state.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self._output_state.setMinimumWidth(72)
+        self._output_state.setStyleSheet(_pill_qss(theme.FG_FAINT, theme.BG_PANEL))
+        output_head.addWidget(self._output_state)
+        output_layout.addLayout(output_head)
+
         self._output = QTextEdit()
+        self._output.setAccessibleName("练习运行输出")
         self._output.setReadOnly(True)
         f = QFont()
         families = [name.strip().strip('"') for name in theme.FONT_MONO.split(",")]
@@ -272,21 +341,19 @@ class ExercisePanel(QWidget):
         f.setPointSize(10)
         self._output.setFont(f)
         self._output.setStyleSheet(
-            f"QTextEdit {{ background: rgb(20, 22, 26); color: {theme.FG}; "
-            f"border: 1px solid {theme.BORDER}; }}"
+            f"QTextEdit {{ background: {theme.BG_EDITOR}; color: {theme.FG}; "
+            f"border: 1px solid {theme.BORDER_SOFT}; "
+            f"border-radius: {theme.RADIUS_LG}px; padding: 8px; }}"
         )
-        splitter.addWidget(self._output)
+        self._output.setPlaceholderText("运行结果会出现在这里")
+        output_layout.addWidget(self._output, 1)
+        splitter.addWidget(output_wrap)
         splitter.setSizes([200, 100])
 
         # 底部状态行: 语法 OK / 错误描述 (固定高度, IDE 风)
         # Workflow B+: 加左 3px 状态竖线 (绿/红) + font-weight 600, 给"状态"加视觉锚点
         self._status_bar = QLabel("语法正确")
-        self._status_bar.setStyleSheet(
-            f"color: #7ed98a; background: {theme.BG_PANEL}; padding: 3px 8px; "
-            f"border-top: 1px solid {theme.BORDER}; "
-            f"border-left: 3px solid #7ed98a; "
-            f"font-size: 11px; font-weight: 600;"
-        )
+        self._status_bar.setStyleSheet(_status_bar_qss(theme.STATUS_MASTERED, theme.STATUS_MASTERED))
         v.addWidget(self._status_bar)
 
         self._thread: QThread | None = None
@@ -299,40 +366,48 @@ class ExercisePanel(QWidget):
         # Workflow B+: 状态行加左 3px 竖线 (红/绿) + 加粗, 给状态更强视觉信号
         if msg:
             self._repair_strip.set_status("error", "语法需修复")
+            self._run_state_pill.setText("需修复")
+            self._run_state_pill.setStyleSheet(_pill_qss(theme.GRADE_WRONG, theme.BG_PANEL))
+            self._output_state.setText("未运行")
+            self._output_state.setStyleSheet(_pill_qss(theme.FG_FAINT, theme.BG_PANEL))
             self._status_bar.setText(msg)
-            self._status_bar.setStyleSheet(
-                f"color: #ef4444; background: {theme.BG_PANEL}; padding: 3px 8px; "
-                f"border-top: 1px solid {theme.BORDER}; "
-                f"border-left: 3px solid #ef4444; "
-                f"font-size: 11px; font-weight: 600;"
-            )
+            self._status_bar.setStyleSheet(_status_bar_qss(theme.GRADE_WRONG, theme.GRADE_WRONG))
         else:
             self._repair_strip.set_status("ready", "语法正确")
+            self._run_state_pill.setText("可运行")
+            self._run_state_pill.setStyleSheet(_pill_qss(theme.STATUS_MASTERED, theme.BG_PANEL))
             self._status_bar.setText("语法正确")
-            self._status_bar.setStyleSheet(
-                f"color: #7ed98a; background: {theme.BG_PANEL}; padding: 3px 8px; "
-                f"border-top: 1px solid {theme.BORDER}; "
-                f"border-left: 3px solid #7ed98a; "
-                f"font-size: 11px; font-weight: 600;"
-            )
+            self._status_bar.setStyleSheet(_status_bar_qss(theme.STATUS_MASTERED, theme.STATUS_MASTERED))
 
     def _on_run(self):
         code = self._editor.toPlainText()
         if not code.strip():
             self._repair_strip.set_status("ready", "等待代码")
-            self._output.setHtml(f'<span style="color:{theme.FG_FAINT}">先写点代码再 Run</span>')
+            self._run_state_pill.setText("待输入")
+            self._run_state_pill.setStyleSheet(_pill_qss(theme.FG_FAINT, theme.BG_PANEL))
+            self._output_state.setText("无代码")
+            self._output_state.setStyleSheet(_pill_qss(theme.FG_FAINT, theme.BG_PANEL))
+            self._output.setHtml(f'<span style="color:{theme.FG_FAINT}">先写一点 Python 代码，再运行验证。</span>')
             return
         bad = safety_check(code)
         if bad:
             self._repair_strip.set_status("error", "沙箱拦截")
+            self._run_state_pill.setText("已拦截")
+            self._run_state_pill.setStyleSheet(_pill_qss(theme.GRADE_WRONG, theme.BG_PANEL))
+            self._output_state.setText("沙箱拦截")
+            self._output_state.setStyleSheet(_pill_qss(theme.GRADE_WRONG, theme.BG_PANEL))
             self._output.setHtml(
-                f'<span style="color:#ff6b6b">沙箱拦截: 检测到禁用关键字 <code>{bad}</code></span>'
+                f'<span style="color:{theme.GRADE_WRONG}">沙箱拦截: 检测到禁用关键字 <code>{bad}</code></span>'
             )
             return
         if self._thread is not None:
             return
-        self._output.setPlainText("运行中...")
+        self._output.setPlainText("正在隔离沙箱中运行...")
         self._repair_strip.set_status("running", "运行中")
+        self._run_state_pill.setText("运行中")
+        self._run_state_pill.setStyleSheet(_pill_qss(theme.ACCENT, theme.BG_PANEL))
+        self._output_state.setText("运行中")
+        self._output_state.setStyleSheet(_pill_qss(theme.ACCENT, theme.BG_PANEL))
         self._run_btn.setEnabled(False)
 
         self._thread = QThread()
@@ -357,10 +432,22 @@ class ExercisePanel(QWidget):
         self._output.setHtml("".join(parts) or '<span style="color:#aaa">(无输出)</span>')
         if exit_code == 0 and not stderr:
             self._repair_strip.set_status("done", f"固化完成 · {elapsed_ms}ms")
+            self._run_state_pill.setText("已验证")
+            self._run_state_pill.setStyleSheet(_pill_qss(theme.STATUS_MASTERED, theme.BG_PANEL))
+            self._output_state.setText("通过")
+            self._output_state.setStyleSheet(_pill_qss(theme.STATUS_MASTERED, theme.BG_PANEL))
         elif exit_code == -1:
             self._repair_strip.set_status("error", "运行超时")
+            self._run_state_pill.setText("超时")
+            self._run_state_pill.setStyleSheet(_pill_qss(theme.GRADE_WRONG, theme.BG_PANEL))
+            self._output_state.setText("超时")
+            self._output_state.setStyleSheet(_pill_qss(theme.GRADE_WRONG, theme.BG_PANEL))
         else:
             self._repair_strip.set_status("error", f"退出码 {exit_code}")
+            self._run_state_pill.setText("未通过")
+            self._run_state_pill.setStyleSheet(_pill_qss(theme.GRADE_WRONG, theme.BG_PANEL))
+            self._output_state.setText(f"退出码 {exit_code}")
+            self._output_state.setStyleSheet(_pill_qss(theme.GRADE_WRONG, theme.BG_PANEL))
         self._run_btn.setEnabled(True)
         code = self._editor.toPlainText()
         self.attempt_finished.emit(code, stdout, stderr, exit_code, elapsed_ms)
