@@ -35,7 +35,7 @@ Keyboard and Focus:
 - Knowledge-debt insight exposes model setup, generation, failure, collapsed summary, and expanded summary states as text. The compact signal strip animates only while debt insight is generating and stops when reduced motion is enabled.
 - AI generation waiting exposes stage names, elapsed time, current stage, and matching text tips, so progress is not communicated by motion alone.
 - Settings exposes model connection state, API key presence, local storage boundaries, and model-link node state as text, without depending on decorative graphics. The live model-link signal respects reduced-motion settings.
-- Calendar replay is reachable as a shell page from the app navigation rail and exposes active days, sessions, messages, summaries, peak day, and replay signal summary as text metrics in addition to the heatmap and signal strip. The single-day replay card exposes session count, message count, summary state, generation/error/setup state, and evidence rail labels as text; the day-summary rail animates only while generation is active and stops when reduced motion is enabled.
+- Calendar replay is reachable as a shell page from the app navigation rail and exposes active days, sessions, messages, summaries, peak day, and replay signal summary as text metrics in addition to the heatmap and signal strip. The single-day replay card exposes session count, message count, summary state, generation/setup state, and evidence rail labels as text; failed summary generation resolves into a plain-text recovery card with preserved-evidence guidance. The day-summary rail animates only while generation is active and stops when reduced motion is enabled.
 - Concept expansion choices expose standard button behavior, visible focus, text labels, tooltips, completion text, and a numeric progress label in addition to the visual rail.
 - Inline paragraph review exposes scope, status, input, submit, collapse, paragraph-evidence generation signal, answer, retry, follow-up, and recovery states as text, not color alone. Failed contextual questions expose preserved paragraph context, plain-text error detail, retry guidance, and a static paragraph -> question -> replay signal without relying on animation or color alone.
 - Code evidence reader exposes current file, line count, symbol count, class count, selected line, line numbers, and selected-line tooltip text in addition to syntax color.
@@ -115,6 +115,8 @@ Visual Evidence:
 - Day summary dialog: `tools/test_reports/ui_audit/84_day_summary_dialog_material.png`
 - Day summary replay card: `tools/test_reports/ui_audit/144_day_summary_replay_card.png`
 - Day summary generation state: `tools/test_reports/ui_audit/148_day_summary_generation_state.png`
+- Day summary recovery card: `tools/test_reports/ui_audit/163_day_summary_error_recovery_card.png`
+- Compact day summary recovery card: `tools/test_reports/ui_audit/164_day_summary_error_recovery_card_compact.png`
 - Calendar replay signal strip: `tools/test_reports/ui_audit/122_calendar_replay_signal_strip.png`
 - Empty calendar replay signal: `tools/test_reports/ui_audit/123_calendar_replay_signal_empty.png`
 - Compact calendar replay signal: `tools/test_reports/ui_audit/124_calendar_replay_signal_compact.png`

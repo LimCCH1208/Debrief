@@ -349,6 +349,162 @@ class HeatmapView(QWidget):
         return None, None
 
 
+class _DaySummaryRecoverySignal(QFrame):
+    """Static replay recovery signal for day-summary failures."""
+
+    _NODES = ("会话", "模型", "重试")
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setMinimumHeight(58)
+        self.setMaximumHeight(66)
+        self.setAccessibleName("单日复盘恢复信号")
+        self.setStyleSheet("background: transparent;")
+
+    def paintEvent(self, ev):  # noqa: N802 - Qt override
+        super().paintEvent(ev)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+
+        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
+        material.setColorAt(0.0, QColor(255, 255, 255, 9))
+        material.setColorAt(0.48, QColor(182, 168, 137, 22))
+        material.setColorAt(1.0, QColor(0, 0, 0, 10))
+        painter.setBrush(QBrush(material))
+        painter.setPen(QPen(QColor(255, 255, 255, 22), 1))
+        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+
+        plot = rect.adjusted(18, 10, -18, -11)
+        y = plot.center().y() - 2
+        left = plot.left()
+        right = plot.right()
+        span = max(1.0, right - left)
+        points = [QPointF(left + span * index / 2, y) for index in range(3)]
+
+        floor = QRectF(plot.left(), y + 7, plot.width(), 14)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        for row in range(2):
+            painter.setPen(QPen(QColor(255, 255, 255, 12 + row * 6), 0.8))
+            line_y = floor.top() + floor.height() * (row + 1) / 3
+            painter.drawLine(QPointF(floor.left(), line_y), QPointF(floor.right(), line_y))
+        for point in points:
+            painter.setPen(QPen(QColor(255, 255, 255, 12), 0.8))
+            painter.drawLine(QPointF(point.x(), floor.bottom()), QPointF(rect.center().x(), floor.top() - 8))
+
+        painter.setPen(QPen(QColor(0, 0, 0, 58), 3.0))
+        painter.drawLine(QPointF(left, y + 1.5), QPointF(right, y + 1.5))
+        painter.setPen(QPen(QColor(255, 255, 255, 30), 1.0))
+        painter.drawLine(QPointF(left, y), QPointF(right, y))
+
+        path = QPainterPath(points[0])
+        path.cubicTo(
+            QPointF(left + span * 0.25, y - 8),
+            QPointF(left + span * 0.35, y + 7),
+            points[1],
+        )
+        path.cubicTo(
+            QPointF(left + span * 0.65, y - 7),
+            QPointF(left + span * 0.76, y + 8),
+            points[2],
+        )
+        painter.setPen(QPen(QColor(theme.DEBT_RISK), 1.2))
+        painter.drawPath(path)
+
+        for index, (label, point) in enumerate(zip(self._NODES, points)):
+            active = index == 1
+            tone = theme.DEBT_RISK if active else theme.DEBT_PRIMARY
+            radius = 6.8 if active else 5.2
+            node = QLinearGradient(
+                QPointF(point.x() - radius, point.y() - radius),
+                QPointF(point.x() + radius, point.y() + radius),
+            )
+            node.setColorAt(0.0, QColor(255, 255, 255, 52 if active else 28))
+            node.setColorAt(0.52, QColor(tone))
+            node.setColorAt(1.0, QColor(0, 0, 0, 68))
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(0, 0, 0, 52))
+            painter.drawEllipse(QPointF(point.x() + 1.3, point.y() + 1.8), radius + 2.3, radius + 2.3)
+            painter.setBrush(QBrush(node))
+            painter.setPen(QPen(QColor(tone), 1.0))
+            painter.drawEllipse(point, radius, radius)
+
+            font = QFont()
+            font.setPointSize(8)
+            font.setBold(active)
+            painter.setFont(font)
+            painter.setPen(QColor(theme.FG if active else theme.FG_DIM))
+            painter.drawText(
+                QRectF(point.x() - 34, rect.top() + 6, 68, 12),
+                Qt.AlignmentFlag.AlignCenter,
+                label,
+            )
+        painter.end()
+
+
+class _DaySummaryRecoveryCard(QFrame):
+    """Text-backed recovery card for failed day-summary generation."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setObjectName("DaySummaryRecoveryCard")
+        self.setAccessibleName("单日复盘恢复卡")
+        self.setVisible(False)
+        self.setStyleSheet(
+            f"QFrame#DaySummaryRecoveryCard {{ background: {theme.BG_PANEL}; "
+            f"border: 1px solid {theme.BORDER_SOFT}; border-left: 3px solid {theme.DEBT_RISK}; "
+            f"border-radius: {theme.RADIUS_LG}px; }}"
+            "QLabel { background: transparent; }"
+        )
+        root = QVBoxLayout(self)
+        root.setContentsMargins(16, 13, 16, 13)
+        root.setSpacing(8)
+
+        top = QHBoxLayout()
+        top.setContentsMargins(0, 0, 0, 0)
+        top.setSpacing(9)
+        badge = QLabel("复盘生成中断")
+        badge.setStyleSheet(
+            f"color: {theme.DEBT_RISK}; background: rgba(182,168,137,22); "
+            f"border: 1px solid {theme.BORDER_SOFT}; border-radius: 7px; "
+            "padding: 4px 8px; font-size: 10px; font-weight: 750;"
+        )
+        top.addWidget(badge, 0)
+        self._continuity = QLabel("当天会话证据已保留")
+        self._continuity.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 11px;")
+        top.addWidget(self._continuity, 0)
+        top.addStretch(1)
+        root.addLayout(top)
+
+        self._signal = _DaySummaryRecoverySignal()
+        title = QLabel("这一天的总结还没有完成")
+        title.setStyleSheet(f"color: {theme.FG}; font-size: 14px; font-weight: 760;")
+        root.addWidget(title)
+        root.addWidget(self._signal)
+
+        self._message = QLabel("未知错误")
+        self._message.setTextFormat(Qt.TextFormat.PlainText)
+        self._message.setWordWrap(True)
+        self._message.setStyleSheet(
+            f"color: {theme.FG_DIM}; background: {theme.BG_EDITOR}; "
+            f"border: 1px solid {theme.BORDER_SOFT}; border-radius: {theme.RADIUS_MD}px; "
+            "padding: 9px 10px; font-size: 12px;"
+        )
+        root.addWidget(self._message)
+
+        guidance = QLabel("检查模型连接后重新生成，历史会话和当天证据不会丢失。")
+        guidance.setWordWrap(True)
+        guidance.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 12px;")
+        root.addWidget(guidance)
+
+    def set_message(self, message: str) -> None:
+        detail = (message or "未知错误").strip()
+        if len(detail) > 220:
+            detail = detail[:219] + "..."
+        self._message.setText(detail)
+        self.setAccessibleDescription(f"单日复盘生成中断: {detail}")
+
+
 class DaySummaryDialog(QDialog):
     """单日 summary 弹窗。"""
     def __init__(self, date_str: str, parent=None):
@@ -423,6 +579,8 @@ class DaySummaryDialog(QDialog):
             f"border-radius: {theme.RADIUS_LG}px; padding: 13px; }}"
         )
         v.addWidget(self._summary, 1)
+        self._summary_error_card = _DaySummaryRecoveryCard()
+        v.addWidget(self._summary_error_card, 1)
         btns = QHBoxLayout()
         btns.addStretch(1)
         self._regen = QPushButton("重新生成")
@@ -446,6 +604,8 @@ class DaySummaryDialog(QDialog):
         if not text:
             self.set_empty()
         else:
+            self._summary_error_card.hide()
+            self._summary.show()
             self._summary_state.setText("已生成总结")
             self._summary_metric.set_value("已生成")
             self._day_strip.set_mode("ready")
@@ -456,6 +616,8 @@ class DaySummaryDialog(QDialog):
             self._regen.setEnabled(True)
 
     def set_empty(self) -> None:
+        self._summary_error_card.hide()
+        self._summary.show()
         self._summary_state.setText("无当天对话")
         self._summary_metric.set_value("无数据")
         self._day_strip.set_mode("empty")
@@ -463,6 +625,8 @@ class DaySummaryDialog(QDialog):
         self._regen.setEnabled(False)
 
     def set_generating(self) -> None:
+        self._summary_error_card.hide()
+        self._summary.show()
         self._summary_state.setText("正在生成复盘")
         self._summary_metric.set_value("生成中")
         self._day_strip.set_mode("generating")
@@ -470,6 +634,8 @@ class DaySummaryDialog(QDialog):
         self._regen.setEnabled(False)
 
     def set_config_missing(self) -> None:
+        self._summary_error_card.hide()
+        self._summary.show()
         self._summary_state.setText("需要模型链路")
         self._summary_metric.set_value("待配置")
         self._day_strip.set_mode("config")
@@ -480,7 +646,9 @@ class DaySummaryDialog(QDialog):
         self._summary_state.setText("生成中断")
         self._summary_metric.set_value("失败")
         self._day_strip.set_mode("error")
-        self._summary.setPlainText(f"生成失败：{(message or '未知错误')[:220]}")
+        self._summary.hide()
+        self._summary_error_card.set_message(message)
+        self._summary_error_card.show()
         self._regen.setEnabled(True)
 
 

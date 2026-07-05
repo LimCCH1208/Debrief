@@ -162,7 +162,7 @@ def test_day_summary_dialog_error_state_is_text_backed(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication
 
-    from debrief.ui.calendar_panel import DaySummaryDialog
+    from debrief.ui.calendar_panel import DaySummaryDialog, _DaySummaryRecoveryCard
 
     app = QApplication.instance() or QApplication([])
     dialog = DaySummaryDialog("2026-07-03")
@@ -174,7 +174,12 @@ def test_day_summary_dialog_error_state_is_text_backed(monkeypatch) -> None:
         assert dialog._summary_state.text() == "生成中断"
         assert dialog._summary_metric._value.text() == "失败"
         assert dialog._day_strip._mode == "error"
-        assert "模型暂时不可用" in dialog._summary.toPlainText()
+        assert not dialog._summary.isVisible()
+        assert isinstance(dialog._summary_error_card, _DaySummaryRecoveryCard)
+        assert dialog._summary_error_card.isVisible()
+        assert dialog._summary_error_card.accessibleName() == "单日复盘恢复卡"
+        assert "模型暂时不可用" in dialog._summary_error_card._message.text()
+        assert "模型暂时不可用" in dialog._summary_error_card.accessibleDescription()
         assert dialog._regen.isEnabled()
     finally:
         dialog.close()
