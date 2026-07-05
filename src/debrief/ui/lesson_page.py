@@ -1,6 +1,8 @@
 """Step 2f: 单个 lesson 的展示页 — 解释 + 用户代码引用 + predict output 例题."""
 from __future__ import annotations
 
+import html
+
 from PySide6.QtCore import (
     Property, QEasingCurve, QPoint, QPropertyAnimation, Qt, QTimer, Signal,
 )
@@ -213,6 +215,13 @@ class PredictOutputWidget(QFrame):
         "mcq": "回答你选的字母 (A/B/C/D)",
     }
 
+    TYPE_LABELS = {
+        "predict_output": "猜输出",
+        "cloze": "填空",
+        "describe_state": "变量状态",
+        "mcq": "选择题",
+    }
+
     def __init__(self, intro: str, code: str, hint: str = "", parent=None,
                  ex_type: str = "predict_output", title_text: str | None = None,
                  options: list[str] | None = None):
@@ -225,11 +234,11 @@ class PredictOutputWidget(QFrame):
         self.setStyleSheet(
             f"PredictOutputWidget {{ background: {theme.BG_SURFACE}; "
             f"border: 1px solid {theme.BORDER_SOFT}; "
-            f"border-radius: {theme.RADIUS_LG}px; padding: 12px; }}"
+            f"border-radius: {theme.RADIUS_LG}px; }}"
         )
         v = QVBoxLayout(self)
         v.setContentsMargins(18, 16, 18, 16)
-        v.setSpacing(11)
+        v.setSpacing(12)
 
         # 根据题型显示不同标题
         if title_text is None:
@@ -239,15 +248,36 @@ class PredictOutputWidget(QFrame):
                 "describe_state": "例题: 描述变量装了什么",
                 "mcq": "例题: 选择题",
             }.get(ex_type, "例题")
-        title = QLabel(title_text)
         self._ex_type = ex_type
-        # Workflow B+: 例题标题加左 2px accent 竖线 (section title 样式), font-weight 600 保留
+
+        header = QHBoxLayout()
+        header.setContentsMargins(0, 0, 0, 0)
+        header.setSpacing(10)
+        title_box = QVBoxLayout()
+        title_box.setContentsMargins(0, 0, 0, 0)
+        title_box.setSpacing(2)
+        title = QLabel(title_text)
         title.setStyleSheet(
-            f"color: {theme.FG}; font-size: 14px; font-weight: 650; "
-            f"background: transparent; "
-            f"border-left: 3px solid {theme.ACCENT}; padding-left: 10px;"
+            f"color: {theme.FG}; font-size: 14px; font-weight: 700; "
+            "background: transparent;"
         )
-        v.addWidget(title)
+        subtitle = QLabel("先预测，再让 AI 对照代码证据判分")
+        subtitle.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 11px; background: transparent;")
+        title_box.addWidget(title)
+        title_box.addWidget(subtitle)
+        header.addLayout(title_box, 1)
+
+        self._type_pill = QLabel(self.TYPE_LABELS.get(ex_type, "例题"))
+        self._type_pill.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self._type_pill.setStyleSheet(self._pill_qss(theme.FG_DIM))
+        header.addWidget(self._type_pill)
+        self._grade_pill = QLabel("待作答")
+        self._grade_pill.setAccessibleName("例题判分状态")
+        self._grade_pill.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self._grade_pill.setMinimumWidth(66)
+        self._grade_pill.setStyleSheet(self._pill_qss(theme.FG_FAINT))
+        header.addWidget(self._grade_pill)
+        v.addLayout(header)
 
         if intro:
             intro_label = QLabel(intro)
@@ -275,6 +305,7 @@ class PredictOutputWidget(QFrame):
 
         # 答题区: mcq -> 单选按钮垂直堆; 其它 -> 单行输入
         ans_row = QHBoxLayout()
+        ans_row.setSpacing(8)
         if ex_type == "mcq" and options:
             mcq_box = QVBoxLayout()
             mcq_box.setSpacing(4)
@@ -309,7 +340,9 @@ class PredictOutputWidget(QFrame):
             ans_row.addWidget(self._answer_input, 1)
 
         # Workflow B+: 提交按钮 = 主操作 (PRIMARY_BTN_QSS)
-        self._submit_btn = QPushButton("提交")
+        self._submit_btn = QPushButton("提交验证")
+        self._submit_btn.setAccessibleName("提交例题答案")
+        self._submit_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._submit_btn.setStyleSheet(theme.PRIMARY_BTN_QSS)
         self._submit_btn.clicked.connect(self._on_submit)
         ans_row.addWidget(self._submit_btn)
@@ -334,12 +367,24 @@ class PredictOutputWidget(QFrame):
             self._hint_btn = None
             self._hint_text = ""
 
-        # 反馈区 (默认隐藏)
-        self._feedback_label = QLabel("")
-        self._feedback_label.setWordWrap(True)
-        self._feedback_label.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 12px; padding: 6px;")
-        self._feedback_label.setVisible(False)
-        v.addWidget(self._feedback_label)
+        self._feedback_view = QTextBrowser()
+        self._feedback_view.setAccessibleName("例题反馈复盘")
+        self._feedback_view.setOpenExternalLinks(True)
+        self._feedback_view.setVisible(False)
+        self._feedback_view.setMaximumHeight(240)
+        self._feedback_view.setStyleSheet(
+            f"QTextBrowser {{ background: {theme.BG_PANEL}; color: {theme.FG}; "
+            f"border: 1px solid {theme.BORDER_SOFT}; "
+            f"border-radius: {theme.RADIUS_LG}px; padding: 10px; }}"
+        )
+        v.addWidget(self._feedback_view)
+
+    def _pill_qss(self, color: str, background: str | None = None) -> str:
+        return (
+            f"color: {color}; background: {background or theme.BG_ELEVATED}; "
+            f"border: 1px solid #343840; border-radius: {theme.RADIUS_LG}px; "
+            "padding: 5px 9px; font-size: 11px; font-weight: 600;"
+        )
 
     def _reveal_hint(self) -> None:
         if self._hint_btn and self._hint_text:
@@ -362,6 +407,8 @@ class PredictOutputWidget(QFrame):
                 rb.setEnabled(False)
             self._submit_btn.setEnabled(False)
             self._submit_btn.setText("判分中…")
+            self._grade_pill.setText("判分中")
+            self._grade_pill.setStyleSheet(self._pill_qss(theme.ACCENT, theme.BG_PANEL))
             self._grade_indicator = ThinkingIndicator()
             self._grade_indicator.start("grade")
             self.layout().addWidget(self._grade_indicator)
@@ -375,6 +422,8 @@ class PredictOutputWidget(QFrame):
             return
         self._submit_btn.setEnabled(False)
         self._submit_btn.setText("判分中…")
+        self._grade_pill.setText("判分中")
+        self._grade_pill.setStyleSheet(self._pill_qss(theme.ACCENT, theme.BG_PANEL))
         # 插入「AI 判分中」动画指示器, show_feedback 时会被覆盖
         self._grade_indicator = ThinkingIndicator()
         self._grade_indicator.start("grade")
@@ -384,6 +433,11 @@ class PredictOutputWidget(QFrame):
     def show_feedback(self, grade: str, feedback: str, expected: str, explanation: str) -> None:
         """收到判分结果时调用."""
         self._answered = True
+        if self._answer_input is not None:
+            self._answer_input.setEnabled(False)
+        for rb in self._mcq_buttons:
+            rb.setEnabled(False)
+        self._submit_btn.setEnabled(False)
         self._submit_btn.setText("已提交")
         # 移除判分中 indicator (如果存在)
         gi = getattr(self, "_grade_indicator", None)
@@ -392,23 +446,28 @@ class PredictOutputWidget(QFrame):
             gi.setParent(None)
             gi.deleteLater()
             self._grade_indicator = None
-        label = {"correct": "[对]", "partial": "[部分对]", "wrong": "[错]"}.get(grade, "[?]")
-        # Workflow B+: 用 theme.GRADE_* 常量, font-weight 600 + 字号 14px + 颜色统一
+        label = {"correct": "通过", "partial": "接近", "wrong": "需修复"}.get(grade, "待确认")
         color = {
             "correct": theme.GRADE_CORRECT,
             "partial": theme.GRADE_PARTIAL,
             "wrong":   theme.GRADE_WRONG,
         }.get(grade, theme.FG_DIM)
-        html = (
-            f"<div style='color:{color}; font-weight:600; font-size:14px;'>{label} {feedback}</div>"
-            f"<div style='color:{theme.FG_DIM}; margin-top:6px; font-size:12px;'>"
-            f"正确输出:<br><pre style='background:rgb(20,20,20); padding:6px; border-radius:4px;'>{expected}</pre>"
-            f"</div>"
-            f"<div style='color:{theme.FG_DIM}; margin-top:6px; font-size:12px;'>{explanation}</div>"
+        self._grade_pill.setText(label)
+        self._grade_pill.setStyleSheet(self._pill_qss(color, theme.BG_PANEL))
+        safe_feedback = html.escape(feedback or "")
+        safe_expected = html.escape(expected or "(无输出)")
+        safe_explanation = html.escape(explanation or "")
+        html_content = (
+            f"<div style='color:{color}; font-weight:700; font-size:13px;'>结果复盘 · {label}</div>"
+            f"<div style='color:{theme.FG}; margin-top:8px; font-size:12px;'>{safe_feedback}</div>"
+            f"<div style='color:{theme.FG_DIM}; margin-top:10px; font-size:11px;'>正确输出</div>"
+            f"<pre style='background:{theme.BG_EDITOR}; color:{theme.FG}; "
+            "padding:8px; border-radius:8px; margin-top:4px;'>"
+            f"{safe_expected}</pre>"
+            f"<div style='color:{theme.FG_DIM}; margin-top:8px; font-size:12px;'>{safe_explanation}</div>"
         )
-        self._feedback_label.setText(html)
-        self._feedback_label.setTextFormat(Qt.TextFormat.RichText)
-        self._feedback_label.setVisible(True)
+        self._feedback_view.setHtml(html_content)
+        self._feedback_view.setVisible(True)
 
 
 class _StepperBar(QFrame):

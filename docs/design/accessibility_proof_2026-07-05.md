@@ -32,6 +32,7 @@ Keyboard and Focus:
 - Code evidence reader exposes current file, line count, symbol count, class count, selected line, line numbers, and selected-line tooltip text in addition to syntax color.
 - Concept mastery ledger exposes pending, learning, mastered, total count, source location text, tooltips, and empty state text in addition to icons and rail color.
 - Practice validation exposes runtime, timeout, run state, output state, sandbox blocked state, pass/fail text, and syntax status as text in addition to rail color.
+- Lesson exercise cards expose exercise type, answer state, grading state, pass/repair result, expected output, and explanation text, not color alone.
 
 Screen Reader Labels:
 
@@ -80,6 +81,10 @@ Visual Evidence:
 - Practice validation passed: `tools/test_reports/ui_audit/99_practice_validation_passed.png`
 - Practice sandbox blocked: `tools/test_reports/ui_audit/100_practice_validation_sandbox_block.png`
 - Compact practice validation: `tools/test_reports/ui_audit/101_practice_validation_compact.png`
+- Lesson exercise validation idle: `tools/test_reports/ui_audit/102_lesson_exercise_validation_idle.png`
+- Lesson exercise validation correct: `tools/test_reports/ui_audit/103_lesson_exercise_validation_correct.png`
+- Lesson exercise validation repair: `tools/test_reports/ui_audit/104_lesson_exercise_validation_wrong.png`
+- Compact lesson exercise validation: `tools/test_reports/ui_audit/105_lesson_exercise_validation_compact.png`
 - Onboarding focus layer: `tools/test_reports/ui_audit/43_onboarding_muted_focus_tooltip.png`
 - Project transition motion: `tools/test_reports/ui_audit/52_project_to_cockpit_motion.gif`
 - Project transition depth state: `tools/test_reports/ui_audit/55_project_transition_depth_overlay.png`

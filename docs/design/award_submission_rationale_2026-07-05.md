@@ -33,6 +33,7 @@ That grammar now appears across:
 - Code evidence reader for line-focused repair context.
 - Concept mastery ledger for reviewable learning memory.
 - Practice validation surface for sandboxed concept checks.
+- Lesson exercise validation cards for graded learning feedback.
 
 ## Why It Deserves Gold Consideration
 
@@ -66,6 +67,8 @@ Concept governance: the concept panel now behaves like a mastery ledger instead 
 
 Practice governance: the practice panel now behaves like a validation surface instead of a generic editor/output stack. It exposes the isolated Python runtime, timeout boundary, run state, sandbox-block state, pass/fail output state, and compact layout proof so learners understand whether a concept was actually verified.
 
+Exercise feedback governance: lesson exercises now behave like validation cards instead of generic answer forms. They expose exercise type, answer state, grading state, pass/repair result, expected output, and explanation in a calm card that keeps the learner inside the lesson flow.
+
 ## Submission Evidence
 
 - Diagnosis UI: `tools/test_reports/ui_audit/37_agent_discovery_muted_geometry.png`
@@ -96,6 +99,10 @@ Practice governance: the practice panel now behaves like a validation surface in
 - Practice validation passed: `tools/test_reports/ui_audit/99_practice_validation_passed.png`
 - Practice sandbox blocked: `tools/test_reports/ui_audit/100_practice_validation_sandbox_block.png`
 - Compact practice validation: `tools/test_reports/ui_audit/101_practice_validation_compact.png`
+- Lesson exercise validation idle: `tools/test_reports/ui_audit/102_lesson_exercise_validation_idle.png`
+- Lesson exercise validation correct: `tools/test_reports/ui_audit/103_lesson_exercise_validation_correct.png`
+- Lesson exercise validation repair: `tools/test_reports/ui_audit/104_lesson_exercise_validation_wrong.png`
+- Compact lesson exercise validation: `tools/test_reports/ui_audit/105_lesson_exercise_validation_compact.png`
 - Onboarding focus: `tools/test_reports/ui_audit/43_onboarding_muted_focus_tooltip.png`
 - Depth motion strip: `tools/test_reports/ui_audit/54_debt_map_depth_motion_strip.png`
 - Project transition depth: `tools/test_reports/ui_audit/55_project_transition_depth_overlay.png`
