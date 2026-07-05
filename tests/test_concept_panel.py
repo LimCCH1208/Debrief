@@ -5,7 +5,7 @@ def test_concept_panel_ledger_counts_and_signals(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication
 
-    from debrief.ui.concept_panel import ConceptPanel
+    from debrief.ui.concept_panel import ConceptPanel, _ConceptListItemDelegate
 
     app = QApplication.instance() or QApplication([])
     panel = ConceptPanel()
@@ -31,6 +31,8 @@ def test_concept_panel_ledger_counts_and_signals(monkeypatch) -> None:
 
         assert not panel._empty_state.isVisible()
         assert panel._list.isVisible()
+        assert isinstance(panel._list.itemDelegate(), _ConceptListItemDelegate)
+        assert "QListWidget::item:selected { background: transparent; }" in panel._list.styleSheet()
         assert panel._count_label.text() == "3 项"
         assert panel._pending_metric._value.text() == "1"
         assert panel._learning_metric._value.text() == "1"

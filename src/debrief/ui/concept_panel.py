@@ -6,7 +6,8 @@ import math
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QBrush, QColor, QFont, QLinearGradient, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import (
-    QFrame, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QVBoxLayout, QWidget,
+    QFrame, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QStyle,
+    QStyledItemDelegate, QStyleOptionViewItem, QVBoxLayout, QWidget,
 )
 
 from . import theme
@@ -363,6 +364,39 @@ class _ConceptEmptyState(QFrame):
         root.addWidget(self._detail)
 
 
+class _ConceptListItemDelegate(QStyledItemDelegate):
+    """Draw a quiet material row state for the concept ledger list."""
+
+    def paint(self, painter: QPainter, option: QStyleOptionViewItem, index) -> None:
+        opt = QStyleOptionViewItem(option)
+        self.initStyleOption(opt, index)
+        opt.showDecorationSelected = False
+        selected = bool(opt.state & QStyle.StateFlag.State_Selected)
+        hovered = bool(opt.state & QStyle.StateFlag.State_MouseOver)
+        opt.state &= ~QStyle.StateFlag.State_Selected
+        opt.state &= ~QStyle.StateFlag.State_HasFocus
+
+        if selected or hovered:
+            painter.save()
+            rect = QRectF(option.rect).adjusted(2.0, 2.0, -2.0, -2.0)
+            tone = _alpha(theme.ACCENT if selected else theme.FG, 22 if selected else 8)
+            border = _alpha(theme.ACCENT if selected else theme.FG_DIM, 86 if selected else 22)
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(tone)
+            painter.drawRoundedRect(rect, theme.RADIUS_MD, theme.RADIUS_MD)
+            if selected:
+                painter.setPen(QPen(border, 1))
+                painter.drawLine(
+                    QPointF(rect.left() + 7, rect.bottom() - 0.8),
+                    QPointF(rect.right() - 7, rect.bottom() - 0.8),
+                )
+                painter.setPen(QPen(_alpha(theme.ACCENT, 132), 2.0))
+                painter.drawLine(QPointF(rect.left() + 2, rect.top() + 5), QPointF(rect.left() + 2, rect.bottom() - 5))
+            painter.restore()
+
+        super().paint(painter, opt, index)
+
+
 class ConceptPanel(QWidget):
     concept_clicked = Signal(int, str)         # 单击: 跳代码出处
     concept_ask_ai = Signal(int, str)          # 双击: 让右边 AI 解释这个概念
@@ -434,9 +468,11 @@ class ConceptPanel(QWidget):
             f"border-radius: {theme.RADIUS_LG}px; padding: 6px; outline: 0; }}"
             f"QListWidget::item {{ color: {theme.FG}; padding: 8px 8px; "
             f"border-radius: {theme.RADIUS_MD}px; }}"
-            f"QListWidget::item:hover {{ background: {theme.BG_HOVER}; }}"
-            f"QListWidget::item:selected {{ background: {theme.BG_SELECTED}; }}"
+            "QListWidget::item:hover { background: transparent; }"
+            "QListWidget::item:selected { background: transparent; }"
+            "QListView { show-decoration-selected: 0; }"
         )
+        self._list.setItemDelegate(_ConceptListItemDelegate(self._list))
         self._list.itemClicked.connect(self._on_clicked)
         self._list.itemDoubleClicked.connect(self._on_double_clicked)
         layout.addWidget(self._list, 1)

@@ -40,7 +40,7 @@ Keyboard and Focus:
 - Concept expansion choices expose standard button behavior, visible focus, text labels, tooltips, completion text, and a numeric progress label in addition to the visual rail.
 - Inline paragraph review exposes scope, status, input, submit, collapse, paragraph-evidence generation signal, answer, retry, follow-up, and recovery states as text, not color alone. Failed contextual questions expose preserved paragraph context, plain-text error detail, retry guidance, and a static paragraph -> question -> replay signal without relying on animation or color alone.
 - Code evidence reader exposes current file, line count, symbol count, class count, selected line, line numbers, selected-line tooltip text, and the pre-load project -> Python file -> selected line intake path in addition to syntax color.
-- Concept mastery ledger exposes pending, learning, mastered, total count, source location text, tooltips, and empty state text in addition to icons and rail color.
+- Concept mastery ledger exposes pending, learning, mastered, total count, source location text, tooltips, full-row material selection, and empty state text in addition to icons and rail color.
 - Practice validation exposes runtime, timeout, run state, output state, pre-run sandbox validation guidance, sandbox blocked state, pass/fail text, syntax status, and a plain-text validation receipt in addition to rail color.
 - Lesson exercise cards expose exercise type, answer state, answer-validation signal state, pass/repair result, expected output, explanation text, and stuck-state AI handoff actions, not color alone.
 - Learning pulse exposes rank, XP, next-rank distance, mastered count, due-review count, and reward text in addition to the visual progress rail.
@@ -158,6 +158,8 @@ Visual Evidence:
 - Empty concept mastery ledger: `tools/test_reports/ui_audit/97_concept_mastery_empty_ledger.png`
 - Concept empty signal card: `tools/test_reports/ui_audit/169_concept_empty_signal_card.png`
 - Compact concept empty signal card: `tools/test_reports/ui_audit/170_concept_empty_signal_card_compact.png`
+- Concept panel material selection: `tools/test_reports/ui_audit/193_concept_panel_material_selection.png`
+- Compact concept panel material selection: `tools/test_reports/ui_audit/194_concept_panel_material_selection_compact.png`
 - Practice validation idle: `tools/test_reports/ui_audit/98_practice_validation_idle.png`
 - Practice validation passed: `tools/test_reports/ui_audit/99_practice_validation_passed.png`
 - Practice sandbox blocked: `tools/test_reports/ui_audit/100_practice_validation_sandbox_block.png`

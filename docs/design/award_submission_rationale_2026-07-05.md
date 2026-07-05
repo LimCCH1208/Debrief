@@ -88,7 +88,7 @@ Contextual review governance: paragraph-level follow-up now stays inside the les
 
 Code evidence governance: the code panel now behaves like an evidence reader instead of a generic IDE clone. It exposes the current file, line count, symbol count, class count, selected line, and subdued syntax color, keeping code inspection calm enough for beginners while still preserving precise line-level repair context. Before a project or Python file is available, it now uses a static project -> Python file -> selected line intake card instead of leaving a blank editor, so the evidence path is legible before code is loaded.
 
-Concept governance: the concept panel now behaves like a mastery ledger instead of a raw status list. It exposes pending, learning, mastered, total concepts, a compact mastery rail, source-location hints, and a code-evidence -> AI-explanation -> review-index empty signal, so beginners can recall what the project taught them without reading ASCII badges, noisy status prefixes, or plain placeholder copy.
+Concept governance: the concept panel now behaves like a mastery ledger instead of a raw status list. It exposes pending, learning, mastered, total concepts, a compact mastery rail, source-location hints, a full-row material selection state, and a code-evidence -> AI-explanation -> review-index empty signal, so beginners can recall what the project taught them without reading ASCII badges, noisy status prefixes, hard list highlights, or plain placeholder copy.
 
 Practice governance: the practice panel now behaves like a validation surface instead of a generic editor/output stack. It exposes the isolated Python runtime, timeout boundary, run state, sandbox-block state, pass/fail output state, a pre-run sandbox validation well, structured validation receipt, and a polished no-concept readiness fallback so learners understand whether a concept was actually verified without reading raw terminal-style HTML or seeing version-placeholder copy. Motion is limited to active sandbox execution; idle and completed practice states stay still.
 
@@ -163,6 +163,8 @@ Chat governance: the AI panel now behaves like a code-bound replay composer inst
 - Empty concept mastery ledger: `tools/test_reports/ui_audit/97_concept_mastery_empty_ledger.png`
 - Concept empty signal card: `tools/test_reports/ui_audit/169_concept_empty_signal_card.png`
 - Compact concept empty signal card: `tools/test_reports/ui_audit/170_concept_empty_signal_card_compact.png`
+- Concept panel material selection: `tools/test_reports/ui_audit/193_concept_panel_material_selection.png`
+- Compact concept panel material selection: `tools/test_reports/ui_audit/194_concept_panel_material_selection_compact.png`
 - Practice validation idle: `tools/test_reports/ui_audit/98_practice_validation_idle.png`
 - Practice validation passed: `tools/test_reports/ui_audit/99_practice_validation_passed.png`
 - Practice sandbox blocked: `tools/test_reports/ui_audit/100_practice_validation_sandbox_block.png`
