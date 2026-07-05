@@ -86,15 +86,17 @@ class DebtMapWidget(QFrame):
         self._compact = compact
         self._hero = hero
         self._phase = 0.0
+        self._reduced_motion = theme.reduce_motion_enabled()
         self._timer = QTimer(self)
         self._timer.setInterval(34 if hero else 48)
         self._timer.timeout.connect(self._advance_phase)
-        self.setMinimumHeight(50 if compact else (174 if hero else 118))
+        self.setMinimumHeight(50 if compact else (220 if hero else 136))
         self.setStyleSheet("background: transparent;")
         self.setToolTip("知识负债修复星图: 路径 / 概念 / 测试 / 架构 / 依赖")
+        self.setAccessibleName("知识负债修复星图")
 
     def sizeHint(self) -> QSize:
-        return QSize(420 if self._hero else 320, 54 if self._compact else (180 if self._hero else 122))
+        return QSize(520 if self._hero else 360, 54 if self._compact else (226 if self._hero else 142))
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)
@@ -110,7 +112,11 @@ class DebtMapWidget(QFrame):
 
     def showEvent(self, event):  # noqa: N802 - Qt override
         super().showEvent(event)
-        if not self._compact and not self._timer.isActive():
+        self._reduced_motion = theme.reduce_motion_enabled()
+        if self._reduced_motion and self._timer.isActive():
+            self._timer.stop()
+            return
+        if not self._compact and not self._reduced_motion and not self._timer.isActive():
             self._timer.start()
 
     def hideEvent(self, event):  # noqa: N802 - Qt override
@@ -119,7 +125,14 @@ class DebtMapWidget(QFrame):
         super().hideEvent(event)
 
     def _advance_phase(self) -> None:
+        if self._reduced_motion:
+            return
         self._phase = (self._phase + 0.055) % (math.pi * 2)
+        self.update()
+
+    def set_animation_phase(self, phase: float) -> None:
+        """Set the animation phase for deterministic visual audits."""
+        self._phase = phase % (math.pi * 2)
         self.update()
 
     def _paint_compact_graph(self, painter: QPainter, w: int, h: int) -> None:
@@ -183,9 +196,9 @@ class DebtMapWidget(QFrame):
             painter.drawText(QRectF(node_x - max_w / 2, node_y + 10, max_w, 12), Qt.AlignmentFlag.AlignCenter, label)
 
     def _paint_full_graph(self, painter: QPainter, w: int, h: int) -> None:
-        center = QPointF(w * (0.38 if self._hero else 0.34), h * 0.50)
-        outer_r = min(h * (0.42 if self._hero else 0.38), w * (0.22 if self._hero else 0.18))
-        center_r = 31 if self._hero else 24
+        center = QPointF(w * (0.37 if self._hero else 0.34), h * 0.52)
+        outer_r = min(h * (0.43 if self._hero else 0.38), w * (0.24 if self._hero else 0.18))
+        center_r = 34 if self._hero else 24
 
         node_points: list[tuple[str, str, QColor, QPointF, int]] = []
         for i, (label, key, color) in enumerate(_CATEGORIES):

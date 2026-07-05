@@ -25,6 +25,13 @@ from .thinking_indicator import ThinkingIndicator
 from .visual_helpers import section_title_qss
 
 
+_ACTIVATION_KEYS = {
+    Qt.Key.Key_Return,
+    Qt.Key.Key_Enter,
+    Qt.Key.Key_Space,
+}
+
+
 def _split_md_into_paragraphs(md: str) -> list[str]:
     """按 markdown 二级标题 `## ` 拆段, 标题留在段头. 没有 ## 时退化为单段全文.
 
@@ -155,12 +162,17 @@ class _CodeRefBar(QFrame):
         self._file = file
         self._line = lines[0] if lines else 1
         self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self.setAccessibleName(f"打开代码引用: {file}:{self._line}")
         self.setStyleSheet(
             f"_CodeRefBar {{ background: {theme.BG_SURFACE}; "
             f"border: 1px solid {theme.BORDER_SOFT}; "
-            f"border-left: 3px solid {theme.ACCENT}; "
+            f"border-left: 3px solid {theme.ACCENT_CYAN}; "
             f"border-radius: {theme.RADIUS_LG}px; }}"
             f"_CodeRefBar:hover {{ background: {theme.BG_ELEVATED}; }}"
+            f"_CodeRefBar:focus {{ background: {theme.BG_ELEVATED}; "
+            f"border: 1px solid {theme.FOCUS_RING}; "
+            f"border-left: 3px solid {theme.ACCENT_CYAN}; }}"
         )
         h = QHBoxLayout(self)
         h.setContentsMargins(12, 8, 12, 8)
@@ -179,6 +191,13 @@ class _CodeRefBar(QFrame):
         if ev.button() == Qt.MouseButton.LeftButton:
             self.clicked.emit(self._file, self._line)
         super().mousePressEvent(ev)
+
+    def keyPressEvent(self, ev):  # noqa: N802 - Qt override
+        if ev.key() in _ACTIVATION_KEYS:
+            self.clicked.emit(self._file, self._line)
+            ev.accept()
+            return
+        super().keyPressEvent(ev)
 
 
 class PredictOutputWidget(QFrame):
@@ -426,8 +445,8 @@ class _StepperBar(QFrame):
     def _style_for(self, active: bool) -> str:
         if active:
             return (
-                f"color: #D7EBFF; background: rgba(10,132,255,42); "
-                f"border: 1px solid rgba(10,132,255,116); "
+                f"color: {theme.FG}; background: {theme.ACCENT_SOFT}; "
+                f"border: 1px solid {theme.BORDER_HOT}; "
                 f"border-radius: {theme.RADIUS_LG}px; "
                 f"padding: 4px 10px; font-size: 12px; font-weight: 650;"
             )
@@ -805,6 +824,8 @@ class LessonPage(QWidget):
         }
         color = color_map.get(grade)
         if not color:
+            return
+        if theme.reduce_motion_enabled():
             return
         orig_style = target.styleSheet()
         cls = target.__class__.__name__

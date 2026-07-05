@@ -66,6 +66,13 @@ def _latest_active(projects: list[AgentProject]) -> str:
     return f"最近 {_short_date(latest)}" if latest else "最近未记录"
 
 
+_ACTIVATION_KEYS = {
+    Qt.Key.Key_Return,
+    Qt.Key.Key_Enter,
+    Qt.Key.Key_Space,
+}
+
+
 class _Chip(QLabel):
     def __init__(self, text: str, *, tone: str = "neutral", parent=None):
         super().__init__(text, parent)
@@ -94,11 +101,14 @@ class ProjectCard(QFrame):
         super().__init__(parent)
         self.setObjectName("ProjectCard")
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setStyleSheet(
             f"QFrame#ProjectCard {{ background: {theme.BG_SURFACE}; "
             f"border: 1px solid {theme.BORDER_SOFT}; border-radius: {theme.RADIUS_LG}px; }}"
             f"QFrame#ProjectCard:hover {{ background: {theme.BG_ELEVATED}; "
             f"border: 1px solid {theme.BORDER}; }}"
+            f"QFrame#ProjectCard:focus {{ background: {theme.BG_ELEVATED}; "
+            f"border: 1px solid {theme.FOCUS_RING}; }}"
         )
         root = QVBoxLayout(self)
         root.setContentsMargins(14, 11, 14, 10)
@@ -113,6 +123,7 @@ class ProjectCard(QFrame):
         debt_scores = score_from_project_index(index)
         if detail:
             self.setToolTip(detail)
+        self.setAccessibleName(f"项目复盘: {title}")
 
         head = QHBoxLayout()
         head.setContentsMargins(0, 0, 0, 0)
@@ -125,7 +136,7 @@ class ProjectCard(QFrame):
         action = QLabel("开始复盘")
         action.setStyleSheet(
             f"color: white; font-size: 12px; font-weight: 650; "
-            f"background: {theme.ACCENT}; border-radius: {theme.RADIUS_LG}px; "
+            f"background: {theme.ACCENT_ACTION}; border-radius: {theme.RADIUS_LG}px; "
             f"padding: 4px 10px;"
         )
         head.addWidget(action)
@@ -165,6 +176,13 @@ class ProjectCard(QFrame):
             self.clicked.emit()
         super().mousePressEvent(ev)
 
+    def keyPressEvent(self, ev):  # noqa: N802 - Qt override
+        if ev.key() in _ACTIVATION_KEYS:
+            self.clicked.emit()
+            ev.accept()
+            return
+        super().keyPressEvent(ev)
+
 
 class DiagnosisPanel(QFrame):
     """The selected agent's recommended next review."""
@@ -175,6 +193,7 @@ class DiagnosisPanel(QFrame):
         self._project_path = ""
         self.setObjectName("DiagnosisPanel")
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setStyleSheet(
             f"QFrame#DiagnosisPanel {{ background: {theme.BG_SURFACE}; "
@@ -182,23 +201,23 @@ class DiagnosisPanel(QFrame):
             f"border-radius: {theme.RADIUS_LG}px; }}"
             f"QFrame#DiagnosisPanel:hover {{ background: {theme.BG_ELEVATED}; "
             f"border: 1px solid {theme.BORDER}; }}"
+            f"QFrame#DiagnosisPanel:focus {{ background: {theme.BG_ELEVATED}; "
+            f"border: 1px solid {theme.FOCUS_RING}; }}"
         )
-        self.setMinimumHeight(222)
+        self.setMinimumHeight(268)
         self._root = QHBoxLayout(self)
-        self._root.setContentsMargins(20, 18, 20, 18)
-        self._root.setSpacing(20)
+        self._root.setContentsMargins(22, 20, 22, 20)
+        self._root.setSpacing(22)
 
     def set_project(self, project: AgentProject | None, index: dict | None) -> None:
         while self._root.count():
-            item = self._root.takeAt(0)
-            widget = item.widget()
-            if widget is not None:
-                widget.deleteLater()
+            self._dispose_layout_item(self._root.takeAt(0))
         self._project_path = project.path if project else ""
         if not project or not index:
             self.hide()
             return
         self.show()
+        self.setAccessibleName(f"下一次复盘诊断: {index.get('title') or project.name}")
         scores = score_from_project_index(index)
         order = repair_order(scores, limit=3)
 
@@ -232,7 +251,7 @@ class DiagnosisPanel(QFrame):
         copy.addStretch(1)
         self._root.addLayout(copy, 3)
 
-        self._root.addWidget(DebtMapWidget(scores, compact=False, hero=True), 5)
+        self._root.addWidget(DebtMapWidget(scores, compact=False, hero=True), 7)
 
         action_box = QVBoxLayout()
         action_box.setContentsMargins(0, 0, 0, 0)
@@ -253,7 +272,7 @@ class DiagnosisPanel(QFrame):
         action = QLabel("进入诊断")
         action.setAlignment(Qt.AlignmentFlag.AlignCenter)
         action.setStyleSheet(
-            f"color: white; background: {theme.ACCENT}; "
+            f"color: white; background: {theme.ACCENT_ACTION}; "
             f"border-radius: 12px; padding: 10px 18px; "
             f"font-size: 13px; font-weight: 750;"
         )
@@ -265,10 +284,30 @@ class DiagnosisPanel(QFrame):
         action_box.addStretch(1)
         self._root.addLayout(action_box, 1)
 
+    def _dispose_layout_item(self, item) -> None:
+        widget = item.widget()
+        if widget is not None:
+            widget.setParent(None)
+            widget.deleteLater()
+            return
+        layout = item.layout()
+        if layout is None:
+            return
+        while layout.count():
+            self._dispose_layout_item(layout.takeAt(0))
+        layout.setParent(None)
+
     def mousePressEvent(self, ev):
         if ev.button() == Qt.MouseButton.LeftButton and self._project_path:
             self.clicked.emit(self._project_path)
         super().mousePressEvent(ev)
+
+    def keyPressEvent(self, ev):  # noqa: N802 - Qt override
+        if ev.key() in _ACTIVATION_KEYS and self._project_path:
+            self.clicked.emit(self._project_path)
+            ev.accept()
+            return
+        super().keyPressEvent(ev)
 
 
 class AgentCard(QFrame):
@@ -282,7 +321,9 @@ class AgentCard(QFrame):
         self._active = False
         self.setFixedSize(206, 132)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        self.setAccessibleName(f"AI 来源: {agent.name}")
         self._build(agent)
         self._refresh_style()
 
@@ -347,6 +388,7 @@ class AgentCard(QFrame):
             self.setStyleSheet(
                 f"AgentCard {{ background: {theme.BG_ELEVATED}; "
                 f"border: 1px solid {theme.BORDER_HOT}; border-radius: {theme.RADIUS_LG}px; }}"
+                f"AgentCard:focus {{ border: 1px solid {theme.FOCUS_RING}; }}"
                 f"AgentCard:hover {{ background: {theme.BG_ELEVATED}; }}"
             )
         else:
@@ -356,12 +398,21 @@ class AgentCard(QFrame):
                 f"border-radius: {theme.RADIUS_LG}px; }}"
                 f"AgentCard:hover {{ background: {theme.BG_ELEVATED}; "
                 f"border: 1px solid {theme.BORDER}; }}"
+                f"AgentCard:focus {{ background: {theme.BG_ELEVATED}; "
+                f"border: 1px solid {theme.FOCUS_RING}; }}"
             )
 
     def mousePressEvent(self, ev):
         if ev.button() == Qt.MouseButton.LeftButton:
             self.clicked.emit(self._agent_id)
         super().mousePressEvent(ev)
+
+    def keyPressEvent(self, ev):  # noqa: N802 - Qt override
+        if ev.key() in _ACTIVATION_KEYS:
+            self.clicked.emit(self._agent_id)
+            ev.accept()
+            return
+        super().keyPressEvent(ev)
 
 
 class AgentDiscoveryView(QWidget):

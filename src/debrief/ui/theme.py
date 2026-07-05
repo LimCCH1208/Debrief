@@ -8,6 +8,7 @@ Award UI pass: 从"专业 IDE 深黑"转向 macOS 式高级简约:
 """
 from __future__ import annotations
 
+import os
 import platform
 
 
@@ -19,16 +20,19 @@ BG_SURFACE  = "#202328"   # raised card
 BG_ELEVATED = "#272B31"   # active card / popover
 BG_EDITOR   = "#0D0E10"   # code canvas
 BG_HOVER    = "#24282E"   # hover 态
-BG_SELECTED = "#1E3144"   # selected, blue but muted
+BG_SELECTED = "#202A32"   # selected, cool material, not bright blue
 BG_OVERLAY  = "#202328"   # popup / menu
 
 FG          = "#F2F2F7"   # 主前景
 FG_DIM      = "#A2A7B0"   # 次要文字 / 提示
 FG_FAINT    = "#747B86"   # 极弱但仍可读
 
-ACCENT      = "#0A84FF"   # macOS system blue, only for primary focus
-ACCENT_DIM  = "rgba(10,132,255,62)"
-ACCENT_SOFT = "rgba(10,132,255,24)"
+ACCENT      = "#7EAED3"   # focus/link blue, intentionally desaturated
+ACCENT_ACTION = "#176CA8" # primary action fill, darker than system blue
+ACCENT_ACTION_HOVER = "#1F7DBF"
+ACCENT_ACTION_PRESSED = "#115784"
+ACCENT_DIM  = "rgba(126,174,211,54)"
+ACCENT_SOFT = "rgba(126,174,211,22)"
 ACCENT_MINT = "#8FCFBA"
 ACCENT_AMBER = "#D7C48A"
 ACCENT_LILAC = "#B7ADD7"
@@ -38,7 +42,8 @@ ACCENT_PLUM = "#BCAAD9"
 
 BORDER      = "rgba(255,255,255,26)"
 BORDER_SOFT = "rgba(255,255,255,14)"
-BORDER_HOT  = "rgba(10,132,255,180)"
+BORDER_HOT  = "rgba(126,174,211,150)"
+FOCUS_RING  = "rgba(126,174,211,180)"
 
 # 概念状态色
 STATUS_PENDING  = FG_FAINT
@@ -142,6 +147,9 @@ QPushButton:hover {{
     background: {BG_HOVER};
     border-color: {BORDER_HOT};
 }}
+QPushButton:focus {{
+    border-color: {FOCUS_RING};
+}}
 QPushButton:pressed {{
     background: {BG_SELECTED};
 }}
@@ -182,18 +190,21 @@ QDialog {{ background: {BG}; }}
 # 主操作按钮: accent 填充 + 白字 (运行/提交/提问/下一课/重新生成/解锁)
 PRIMARY_BTN_QSS = f"""
 QPushButton {{
-    background: {ACCENT};
+    background: {ACCENT_ACTION};
     color: white;
-    border: 1px solid {BORDER_HOT};
+    border: 1px solid {FOCUS_RING};
     border-radius: {RADIUS_LG}px;
     padding: 7px 16px;
     font-weight: 600;
 }}
 QPushButton:hover {{
-    background: #2F9BFF;
+    background: {ACCENT_ACTION_HOVER};
 }}
 QPushButton:pressed {{
-    background: #006EDB;
+    background: {ACCENT_ACTION_PRESSED};
+}}
+QPushButton:focus {{
+    border: 1px solid {FOCUS_RING};
 }}
 QPushButton:disabled {{
     background: {BG_HOVER};
@@ -215,6 +226,9 @@ QPushButton:hover {{
     border: 1px solid {ACCENT};
     color: {ACCENT};
 }}
+QPushButton:focus {{
+    border: 1px solid {FOCUS_RING};
+}}
 QPushButton:pressed {{
     background: {BG_HOVER};
 }}
@@ -229,3 +243,14 @@ QPushButton:disabled {{
 GRADE_CORRECT = STATUS_MASTERED
 GRADE_PARTIAL = STATUS_LEARNING
 GRADE_WRONG   = "#FF8A8A"
+
+
+def reduce_motion_enabled() -> bool:
+    """Return True when UI motion should be reduced for screenshots/accessibility."""
+    for key in ("DEBRIEF_REDUCE_MOTION", "QT_ACCESSIBILITY_REDUCE_MOTION"):
+        value = os.environ.get(key)
+        if value is None:
+            continue
+        if value.strip().lower() in {"1", "true", "yes", "on"}:
+            return True
+    return False

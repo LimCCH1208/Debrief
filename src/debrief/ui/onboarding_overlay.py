@@ -94,10 +94,11 @@ class _TooltipBox(QFrame):
         btn_row.addStretch(1)
         self._next_btn = QPushButton("下一步 →")
         self._next_btn.setStyleSheet(
-            f"QPushButton {{ background: {theme.ACCENT}; color: white; "
-            f"border: 1px solid {theme.BORDER_HOT}; border-radius: 4px; "
+            f"QPushButton {{ background: {theme.ACCENT_ACTION}; color: white; "
+            f"border: 1px solid {theme.FOCUS_RING}; border-radius: 6px; "
             f"padding: 6px 16px; font-weight: 600; }}"
-            f"QPushButton:hover {{ background: rgba(0, 122, 204, 255); }}"
+            f"QPushButton:hover {{ background: {theme.ACCENT_ACTION_HOVER}; }}"
+            f"QPushButton:focus {{ border: 1px solid {theme.FOCUS_RING}; }}"
         )
         btn_row.addWidget(self._next_btn)
         self._v.addLayout(btn_row)

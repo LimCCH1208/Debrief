@@ -114,15 +114,15 @@ class ChatPanel(QWidget):
             pass
         self._quick_btn.setStyleSheet(
             f"QPushButton#primaryQuickBtn {{"
-            f"  background: {theme.ACCENT}; color: white; font-weight: 600;"
-            f"  border: 1px solid {theme.BORDER_HOT}; border-radius: 4px;"
+            f"  background: {theme.ACCENT_ACTION}; color: white; font-weight: 600;"
+            f"  border: 1px solid {theme.FOCUS_RING}; border-radius: 6px;"
             f"  padding: 8px 18px;"
             f"}}"
             f"QPushButton#primaryQuickBtn:hover {{"
-            f"  background: rgba(110, 168, 254, 255);"
+            f"  background: {theme.ACCENT_ACTION_HOVER};"
             f"}}"
             f"QPushButton#primaryQuickBtn:disabled {{"
-            f"  background: rgba(110, 168, 254, 60); color: rgba(255,255,255,140);"
+            f"  background: {theme.BG_HOVER}; color: {theme.FG_DIM};"
             f"  border: 1px solid {theme.BORDER};"
             f"}}"
         )

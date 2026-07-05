@@ -108,6 +108,8 @@ class CurriculumView(QWidget):
         self._splitter = QSplitter(Qt.Orientation.Horizontal)
 
         self._sidebar = QListWidget()
+        self._sidebar.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self._sidebar.setTextElideMode(Qt.TextElideMode.ElideRight)
         self._sidebar.setStyleSheet(
             f"QListWidget {{ background: {theme.BG_PANEL}; border: none; "
             f"border-right: 1px solid {theme.BORDER_SOFT}; outline: 0; padding: 8px; }}"

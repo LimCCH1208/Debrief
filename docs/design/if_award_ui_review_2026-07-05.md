@@ -4,7 +4,7 @@ Date: 2026-07-05
 
 Reviewer: iF / Red Dot UI Award Judge Agent
 
-Status: strict recalibration complete. The latest DNA-star UI pass is a stronger award-candidate direction, but it is not yet credible Gold-level work.
+Status: accessibility and motion-evidence pass complete. The latest UI is a credible award-candidate direction, but it is still not Gold-level.
 
 ## Review Basis
 
@@ -45,12 +45,35 @@ Withdrawn loose-score attempt:
 - `/Users/a1-6/Documents/debrief/tools/test_reports/ui_audit/15_agent_discovery_gold_attempt.png`
 - `/Users/a1-6/Documents/debrief/tools/test_reports/ui_audit/16_curriculum_gold_attempt.png`
 
-Latest strict re-review screenshots:
+Previous strict re-review screenshots:
 
 - `/Users/a1-6/Documents/debrief/tools/test_reports/ui_audit/17_agent_discovery_dna_star.png`
 - `/Users/a1-6/Documents/debrief/tools/test_reports/ui_audit/18_curriculum_dna_star.png`
 
+Latest accessibility and motion evidence:
+
+- `/Users/a1-6/Documents/debrief/tools/test_reports/ui_audit/20_agent_discovery_accessible_dna.png`
+- `/Users/a1-6/Documents/debrief/tools/test_reports/ui_audit/21_curriculum_accessible_dna.png`
+- `/Users/a1-6/Documents/debrief/tools/test_reports/ui_audit/22_debt_map_motion_strip.png`
+- `/Users/a1-6/Documents/debrief/tools/test_reports/ui_audit/23_debt_map_reduce_motion.png`
+- `/Users/a1-6/Documents/debrief/tools/test_reports/ui_audit/24_agent_discovery_1024_accessibility.png`
+- `/Users/a1-6/Documents/debrief/tools/test_reports/ui_audit/25_curriculum_1024_accessibility.png`
+
 ## Latest Strict Re-Review
+
+Total: 88 / 100
+
+| Criterion | Score | Jury Summary |
+| --- | ---: | --- |
+| Idea | 18 / 20 | The knowledge-debt recovery idea is strong, and the product now makes the diagnosis -> repair path visible in both project discovery and lessons. |
+| Form | 17 / 20 | The lower-saturation system, larger DNA-star diagnosis panel, quieter focus color, and motion strip improve craft. It still lacks the inevitability of a top award visual system. |
+| Function | 18 / 20 | Keyboard activation, recursive layout cleanup, reduced-motion behavior, and small-viewport checks make the main flow more robust. |
+| Differentiation | 18 / 20 | The repair star is now a clearer product signature and no longer reads as generic project/course UI alone. |
+| Sustainability | 17 / 20 | Contrast tests, motion preference support, and smaller viewport evidence improve inclusive design, but full accessibility coverage is still incomplete. |
+
+Verdict: credible award-candidate quality, not Gold-level. The score is capped below 92 because the current evidence is still mostly static screenshots and a frame strip; the product needs richer transition behavior, more integrated brand motion, and broader accessibility proof before a finalist-level claim is credible.
+
+## Previous Strict Re-Review
 
 Total: 84 / 100
 
@@ -66,22 +89,22 @@ Verdict: award-candidate direction, not Gold-level. The DNA-star pass moves the 
 
 ## Remaining Deductions
 
-1. Motion is implemented but not yet demonstrated as interaction evidence. A jury would need a short capture showing the DNA phase, node pulses, and transitions in context.
+1. Motion evidence is still a frame strip, not an in-product capture. A jury would need a short live clip showing transitions, hover/focus behavior, and the DNA phase in the actual workflow.
 
-2. Blue still carries too much visual authority in buttons, selected sidebar rows, and code-reference bars. The system needs a more restrained Mac material hierarchy where blue marks intent, not decoration.
+2. The visual system is calmer, but the product still relies on familiar desktop panels, sidebars, and reader cards. Gold-level differentiation needs stronger spatial identity across the whole app.
 
-3. The repair star is now calmer, but it is still small and somewhat diagrammatic. Gold-level form would make the DNA/knowledge-tree metaphor feel integrated with the whole product, not only one widget.
+3. The repair star is stronger in the diagnosis panel, but the curriculum cockpit still treats it as one module. The metaphor should influence transitions, empty states, completion states, and progress.
 
-4. The curriculum page is clearer, but the sidebar and lesson reader still use familiar SaaS/course-player patterns. More distinctive pacing, empty states, and transition states are needed.
+4. Accessibility evidence now covers contrast, reduced motion, keyboard activation, and a 1024px viewport, but it does not yet cover screen-reader labels comprehensively or all secondary screens.
 
-5. Accessibility is not yet proven. The next gate should include contrast checks, reduced-motion behavior, keyboard focus states, and text-fit checks on smaller Mac viewports.
+5. The score remains capped below finalist level because the current submission package lacks a real interaction video, written design rationale, and coverage of the chat/code split view.
 
 ## Next Design Gate
 
-Target the next strict gate at 88+ before claiming award readiness:
+Target the next strict gate at 92+ before claiming finalist readiness:
 
-- Show the DNA-star animation in motion and provide a reduced-motion fallback.
-- Reduce saturated blue to only primary actions and current focus.
-- Make the repair star larger or more spatially integrated in the main diagnosis panel.
-- Add visible keyboard focus and accessible contrast checks for the main flows.
-- Re-review with the strict iF / Red Dot judge only after screenshots and motion capture are both available.
+- Add in-product animated transitions from project diagnosis -> lesson cockpit.
+- Extend the DNA repair metaphor to loading, completion, and archive states.
+- Generate a short motion capture and include it in the review evidence.
+- Add screen-reader accessible names for remaining secondary controls and panels.
+- Bring the chat/code split view into the same calm material system.
