@@ -41,6 +41,7 @@ class CurriculumController:
                 mw._curriculum_view.show_no_project()
                 mw._show_page(mw._curriculum_view)
                 return
+            mw._curriculum_view.set_project_context(mw._project_root)
             mw._show_page(mw._curriculum_view)
             from ..engine import curriculum_planner
             if mw._curriculum is None:

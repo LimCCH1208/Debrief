@@ -16,6 +16,7 @@ That grammar now appears across:
 
 - Agent discovery and project diagnosis.
 - Project-to-curriculum transition.
+- Persistent project handoff rail inside the curriculum cockpit.
 - Long-running AI generation.
 - Lesson cockpit and completion archive.
 - Empty states, onboarding, settings, knowledge tree, calendar, code, and chat.
@@ -26,7 +27,7 @@ Idea: The product reframes AI coding education around knowledge debt, a real pai
 
 Form: The UI avoids generic neon IDE styling. It uses restrained cool materials, soft borders, low-saturation focus, and one recognizable spatial repair-star motif.
 
-Function: The main flow is legible for zero-base users: find a project, see the debt, enter a lesson cockpit, jump to code evidence, ask questions, practice, and archive progress.
+Function: The main flow is legible for zero-base users: find a project, see the debt, switch from one project memory into the current repair path, enter a lesson cockpit, jump to code evidence, ask questions, practice, and archive progress.
 
 Differentiation: debrief is not a chatbot, LMS, or static code explanation tool. Its identity lives in the transition from project memory to personal repair path.
 
@@ -40,6 +41,9 @@ Sustainability: The design reduces cognitive load, respects reduced-motion prefe
 - Onboarding focus: `tools/test_reports/ui_audit/43_onboarding_muted_focus_tooltip.png`
 - Depth motion strip: `tools/test_reports/ui_audit/54_debt_map_depth_motion_strip.png`
 - Project transition depth: `tools/test_reports/ui_audit/55_project_transition_depth_overlay.png`
+- Curriculum handoff rail: `tools/test_reports/ui_audit/57_curriculum_project_handoff_rail.png`
+- Compact handoff rail: `tools/test_reports/ui_audit/58_curriculum_handoff_1024.png`
+- Handoff rail motion strip: `tools/test_reports/ui_audit/59_project_handoff_rail_motion_strip.png`
 - Project-to-cockpit motion: `tools/test_reports/ui_audit/52_project_to_cockpit_motion.gif`
 - Empty repair state: `tools/test_reports/ui_audit/56_lesson_empty_depth_state.png`
 

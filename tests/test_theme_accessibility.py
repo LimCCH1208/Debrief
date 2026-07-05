@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import colorsys
+import os
 
 from debrief.ui import theme
 
@@ -67,3 +68,22 @@ def test_reduce_motion_env(monkeypatch) -> None:
     monkeypatch.setenv("DEBRIEF_REDUCE_MOTION", "false")
     monkeypatch.setenv("QT_ACCESSIBILITY_REDUCE_MOTION", "yes")
     assert theme.reduce_motion_enabled()
+
+
+def test_project_handoff_rail_respects_reduce_motion(monkeypatch) -> None:
+    monkeypatch.setenv("DEBRIEF_REDUCE_MOTION", "1")
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.curriculum_view import _ProjectHandoffRail
+
+    app = QApplication.instance() or QApplication([])
+    rail = _ProjectHandoffRail()
+    rail.set_paths("/tmp/debrief", "/tmp/previous")
+    rail.show()
+    app.processEvents()
+
+    try:
+        assert not rail._timer.isActive()
+    finally:
+        rail.hide()

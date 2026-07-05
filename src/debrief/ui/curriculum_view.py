@@ -1,7 +1,11 @@
 """Step 2f: 课程大纲 view — 左 sidebar (lesson list) + 主区 (LessonPage)."""
 from __future__ import annotations
 
-from PySide6.QtCore import Qt, QTimer, Signal
+import math
+from pathlib import Path
+
+from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer, Signal
+from PySide6.QtGui import QBrush, QColor, QFont, QLinearGradient, QPainter, QPen
 from PySide6.QtWidgets import (
     QFrame, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QProgressBar,
     QPushButton, QSplitter, QVBoxLayout, QWidget,
@@ -19,6 +23,162 @@ _STATUS_ICON_SPEC = {
     "current":   ("play-circle", theme.ACCENT),            # 蓝 ▶
     "pending":   ("square", theme.FG_DIM),                 # 灰 □
 }
+
+
+def _path_name(path: Path | None) -> str:
+    if path is None:
+        return "等待项目"
+    return path.name or str(path)
+
+
+def _elide_middle(text: str, limit: int) -> str:
+    if len(text) <= limit:
+        return text
+    keep = max(4, (limit - 1) // 2)
+    return f"{text[:keep]}…{text[-keep:]}"
+
+
+class _ProjectHandoffRail(QFrame):
+    """Persistent project-switching path in the curriculum cockpit."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._current_path: Path | None = None
+        self._previous_path: Path | None = None
+        self._phase = 0.0
+        self._timer = QTimer(self)
+        self._timer.setInterval(42)
+        self._timer.timeout.connect(self._advance)
+        self.setMinimumSize(320, 54)
+        self.setMaximumHeight(58)
+        self.setAccessibleName("项目修复路径交接轨道")
+        self.setToolTip("上一项目、当前修复路径和课程 cockpit 的空间交接")
+        self.setStyleSheet("background: transparent;")
+
+    def sizeHint(self) -> QSize:
+        return QSize(520, 56)
+
+    def set_paths(self, current_path: Path | str | None, previous_path: Path | str | None = None) -> None:
+        current = Path(current_path) if current_path else None
+        previous = Path(previous_path) if previous_path else None
+        if previous is None and self._current_path and current and self._current_path != current:
+            previous = self._current_path
+        elif previous is None and self._current_path == current:
+            previous = self._previous_path
+        self._current_path = current
+        self._previous_path = previous
+        self.update()
+
+    def showEvent(self, event):  # noqa: N802 - Qt override
+        super().showEvent(event)
+        if not theme.reduce_motion_enabled() and not self._timer.isActive():
+            self._timer.start()
+
+    def hideEvent(self, event):  # noqa: N802 - Qt override
+        if self._timer.isActive():
+            self._timer.stop()
+        super().hideEvent(event)
+
+    def _advance(self) -> None:
+        if theme.reduce_motion_enabled():
+            return
+        self._phase = (self._phase + 0.018) % 1.0
+        self.update()
+
+    def set_animation_phase(self, phase: float) -> None:
+        """Set deterministic animation phase for visual audit screenshots."""
+        self._phase = phase % 1.0
+        self.update()
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 5.5, -0.5, -5.5)
+
+        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
+        material.setColorAt(0.0, QColor(255, 255, 255, 8))
+        material.setColorAt(0.48, QColor(126, 174, 211, 16))
+        material.setColorAt(1.0, QColor(0, 0, 0, 0))
+        painter.setPen(QPen(QColor(255, 255, 255, 26), 1))
+        painter.setBrush(QBrush(material))
+        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+
+        left = QPointF(rect.left() + rect.width() * 0.18, rect.center().y() + 2)
+        mid = QPointF(rect.center().x(), rect.center().y() + 2)
+        right = QPointF(rect.right() - rect.width() * 0.18, rect.center().y() + 2)
+        nodes = [
+            ("上一项目", _path_name(self._previous_path) if self._previous_path else "项目记忆", left, theme.DEBT_MUTED),
+            ("当前修复", _path_name(self._current_path), mid, theme.DEBT_PRIMARY),
+            ("课程 cockpit", "下一节课", right, theme.DEBT_RISK),
+        ]
+
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(QColor(0, 0, 0, 48), 3.0))
+        painter.drawLine(QPointF(left.x(), left.y() + 1.8), QPointF(right.x(), right.y() + 1.8))
+        painter.setPen(QPen(QColor(255, 255, 255, 30), 1.2))
+        painter.drawLine(left, right)
+        painter.setPen(QPen(QColor(theme.DEBT_PRIMARY), 1.4))
+        painter.drawLine(left, mid)
+        painter.setPen(QPen(QColor(theme.DEBT_RISK), 1.1))
+        painter.drawLine(mid, right)
+
+        pulse_x = left.x() + (right.x() - left.x()) * self._phase
+        pulse_y = left.y()
+        trail = QPointF(max(left.x(), pulse_x - rect.width() * 0.09), pulse_y)
+        pulse = QPointF(pulse_x, pulse_y)
+        pulse_alpha = 58 + int((1 + math.sin(self._phase * math.tau)) * 26)
+        painter.setPen(QPen(_color(theme.DEBT_PRIMARY, pulse_alpha), 2.0))
+        painter.drawLine(trail, pulse)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(_color(theme.FG, 82))
+        painter.drawEllipse(pulse, 2.7, 2.7)
+
+        for idx, (label, value, point, tone) in enumerate(nodes):
+            active = idx == 1
+            radius = 6.8 if active else 5.3
+            node_material = QLinearGradient(
+                QPointF(point.x() - radius, point.y() - radius),
+                QPointF(point.x() + radius, point.y() + radius),
+            )
+            node_material.setColorAt(0.0, QColor(255, 255, 255, 58 if active else 36))
+            node_material.setColorAt(0.46, _color(tone, 100 if active else 78))
+            node_material.setColorAt(1.0, QColor(0, 0, 0, 52))
+            painter.setBrush(QColor(0, 0, 0, 42))
+            painter.drawEllipse(QPointF(point.x() + 1.3, point.y() + 2.0), radius + 2.0, radius + 2.0)
+            painter.setBrush(QBrush(node_material))
+            painter.drawEllipse(point, radius, radius)
+            painter.setPen(QPen(_color(tone, 120 if active else 82), 1.1))
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.drawEllipse(point, radius, radius)
+
+            small = QFont()
+            small.setPointSize(7)
+            small.setBold(True)
+            painter.setFont(small)
+            painter.setPen(QPen(QColor(theme.FG_FAINT)))
+            painter.drawText(
+                QRectF(point.x() - 54, rect.top() + 4, 108, 12),
+                Qt.AlignmentFlag.AlignCenter,
+                label,
+            )
+            value_font = QFont()
+            value_font.setPointSize(8)
+            value_font.setBold(active)
+            painter.setFont(value_font)
+            painter.setPen(QPen(QColor(theme.FG if active else theme.FG_DIM)))
+            painter.drawText(
+                QRectF(point.x() - 58, point.y() + 8, 116, 14),
+                Qt.AlignmentFlag.AlignCenter,
+                _elide_middle(value, 18 if active else 16),
+            )
+        painter.end()
+
+
+def _color(color: str | QColor, alpha: int) -> QColor:
+    qcolor = QColor(color)
+    qcolor.setAlpha(max(0, min(255, alpha)))
+    return qcolor
 
 
 class _LessonListItem(QListWidgetItem):
@@ -59,23 +219,41 @@ class CurriculumView(QWidget):
 
         # 顶部条: 项目名 + 进度 + 重新生成
         top_wrap = QFrame()
+        top_wrap.setObjectName("CurriculumTopBar")
         top_wrap.setStyleSheet(
-            f"QFrame {{ background: {theme.BG}; "
+            f"QFrame#CurriculumTopBar {{ background: {theme.BG}; "
             f"border-bottom: 1px solid {theme.BORDER_SOFT}; }}"
         )
         topbar = QHBoxLayout(top_wrap)
-        topbar.setContentsMargins(18, 10, 16, 10)
-        topbar.setSpacing(12)
+        topbar.setContentsMargins(18, 8, 16, 8)
+        topbar.setSpacing(14)
+
+        title_box = QVBoxLayout()
+        title_box.setContentsMargins(0, 0, 0, 0)
+        title_box.setSpacing(2)
         self._title_label = QLabel("课程大纲")
-        self._title_label.setStyleSheet(f"color: {theme.FG}; font-size: 15px; font-weight: 650;")
-        topbar.addWidget(self._title_label)
+        self._title_label.setStyleSheet(
+            f"color: {theme.FG}; font-size: 15px; font-weight: 700; background: transparent;"
+        )
+        self._title_label.setMaximumWidth(190)
+        title_box.addWidget(self._title_label)
+        self._project_caption = QLabel("等待项目接入")
+        self._project_caption.setStyleSheet(
+            f"color: {theme.FG_FAINT}; font-size: 11px; background: transparent;"
+        )
+        self._project_caption.setMaximumWidth(220)
+        title_box.addWidget(self._project_caption)
+        topbar.addLayout(title_box, 0)
+
+        self._handoff_rail = _ProjectHandoffRail()
+        topbar.addWidget(self._handoff_rail, 1)
 
         self._progress = QProgressBar()
         self._progress.setAccessibleName("课程阅读进度")
         self._progress.setMaximum(100)
         self._progress.setValue(0)
         self._progress.setFormat("0/0")
-        self._progress.setMaximumWidth(190)
+        self._progress.setMaximumWidth(160)
         self._progress.setStyleSheet(
             f"QProgressBar {{ background: {theme.BG_SURFACE}; "
             f"border: 1px solid {theme.BORDER_SOFT}; "
@@ -85,7 +263,6 @@ class CurriculumView(QWidget):
             f"border-radius: {theme.RADIUS_LG}px; }}"
         )
         topbar.addWidget(self._progress)
-        topbar.addStretch(1)
 
         self._regen_btn = QPushButton("重新生成课程")
         self._regen_btn.setAccessibleName("重新生成课程")
@@ -146,6 +323,24 @@ class CurriculumView(QWidget):
 
     # ---------- 状态管理 ----------
 
+    def set_project_context(
+        self,
+        current_path: Path | str | None,
+        previous_path: Path | str | None = None,
+    ) -> None:
+        current = Path(current_path) if current_path else None
+        previous = Path(previous_path) if previous_path else None
+        if current is None:
+            self._title_label.setText("课程大纲")
+            self._project_caption.setText("等待项目接入")
+            self._handoff_rail.set_paths(None)
+            return
+
+        self._title_label.setText(_path_name(current))
+        self._project_caption.setText(_elide_middle(str(current), 54))
+        self._project_caption.setToolTip(str(current))
+        self._handoff_rail.set_paths(current, previous)
+
     def show_generating(self, msg: str | None = None) -> None:
         self._sidebar.clear()
         self._sidebar.addItem(msg or "AI 正在备课, 看右边进度...")
@@ -204,6 +399,7 @@ class CurriculumView(QWidget):
         return None
 
     def show_no_project(self) -> None:
+        self.set_project_context(None)
         self._sidebar.clear()
         self._sidebar.addItem("(请先导入项目)")
         self._lesson_page.show_loading("先从「视图 → 我的 agent」选个项目, 再回来上课")
@@ -245,6 +441,7 @@ class CurriculumView(QWidget):
 
     def set_curriculum(self, curr: Curriculum) -> None:
         self._curriculum = curr
+        self.set_project_context(curr.project_path)
         self._refresh_sidebar()
         # 默认打开第一个未完成的 lesson
         first_unfinished = next((s for s in curr.skeleton if s.status != "completed"), curr.skeleton[0] if curr.skeleton else None)

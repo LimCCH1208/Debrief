@@ -76,6 +76,8 @@ class ImportController:
             QMessageBox.warning(mw, "无法导入", str(e))
             return
         previous_root = mw._project_root if mw._project_root and mw._project_root != root else None
+        if hasattr(mw, "_curriculum_view"):
+            mw._curriculum_view.set_project_context(root, previous_root)
         if hasattr(mw, "_project_transition"):
             mw._project_transition.begin(root, previous_path=previous_root)
         mw._status_label.setText(f"导入中: {root}")
@@ -150,6 +152,8 @@ class ImportController:
         mw._concepts = mw._db.list_concepts(mw._project_id)
         mw._code_panel.set_project(root)
         mw._concept_panel.set_concepts(mw._concepts)
+        if hasattr(mw, "_curriculum_view"):
+            mw._curriculum_view.set_project_context(root)
         mw._show_page(mw._split_view)
         if proj.get("debt_summary"):
             self.show_debt(proj["debt_summary"])

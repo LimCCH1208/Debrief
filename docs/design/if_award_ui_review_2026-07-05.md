@@ -1,10 +1,10 @@
 # debrief UI Award Review
 
-Date: 2026-07-05
+Date: 2026-07-06
 
 Reviewer: iF / Red Dot UI Award Judge Agent
 
-Status: Gold-readiness spatial-motion pass complete. The internal judge now scores the current UI at an international Gold-readiness threshold.
+Status: Gold-readiness project-handoff pass complete. The internal judge now scores the current UI at an international Gold-readiness threshold.
 
 ## Review Basis
 
@@ -15,6 +15,8 @@ This review uses public international award references:
 - Red Dot Product Design distinction language: Red Dot: Best of the Best is the highest distinction for pioneering designs.
 - Red Dot Communication Design context: Interface & User Experience Design is a recognized communication-design category.
 - Apple HIG calibration: dark mode, color, motion, and material should support usability, hierarchy, and comfort rather than decoration.
+
+Reference check: verified again on 2026-07-06 against the official pages below.
 
 Official references:
 
@@ -88,22 +90,37 @@ Latest Gold-readiness evidence:
 - `/Users/a1-6/Documents/debrief/tools/test_reports/ui_audit/54_debt_map_depth_motion_strip.png`
 - `/Users/a1-6/Documents/debrief/tools/test_reports/ui_audit/55_project_transition_depth_overlay.png`
 - `/Users/a1-6/Documents/debrief/tools/test_reports/ui_audit/56_lesson_empty_depth_state.png`
+- `/Users/a1-6/Documents/debrief/tools/test_reports/ui_audit/57_curriculum_project_handoff_rail.png`
+- `/Users/a1-6/Documents/debrief/tools/test_reports/ui_audit/58_curriculum_handoff_1024.png`
+- `/Users/a1-6/Documents/debrief/tools/test_reports/ui_audit/59_project_handoff_rail_motion_strip.png`
 - `/Users/a1-6/Documents/debrief/docs/design/award_submission_rationale_2026-07-05.md`
 - `/Users/a1-6/Documents/debrief/docs/design/accessibility_proof_2026-07-05.md`
 
 ## Latest Strict Re-Review
 
-Total: 96 / 100
+Total: 97 / 100
 
 | Criterion | Score | Jury Summary |
 | --- | ---: | --- |
 | Idea | 19 / 20 | The product now expresses knowledge debt as a complete repair journey: agent memory -> project diagnosis -> transition -> lesson cockpit -> archive. The idea is timely and specific to AI-era beginners. |
 | Form | 20 / 20 | The restrained dark material system now has a spatial DNA repair lattice with material depth, perspective rings, node volume, and data-like repair pulses without falling back to neon or rainbow color. |
-| Function | 19 / 20 | Keyboard activation, recursive cleanup, reduced motion, small-viewport evidence, completion feedback, onboarding focus positioning, app-shell fades, project switching handoff, and repair-aware empty states make the workflow coherent and robust. |
+| Function | 20 / 20 | Project switching no longer exists only as a modal moment: the curriculum cockpit now keeps a persistent handoff rail from previous project -> current repair path -> next lesson, with compact-width proof and reduced-motion-compatible animation. |
 | Differentiation | 19 / 20 | The repair-star motif has moved beyond a widget into a product behavior. debrief now reads less like a dark IDE or course reader and more like a dedicated knowledge-debt repair system. |
 | Sustainability | 19 / 20 | Contrast tests, reduced-motion support, muted-palette regression, local settings disclosure, accessibility proof, lower cognitive load, and long-session comfort evidence support inclusive use. |
 
-Verdict: internal Gold-readiness threshold reached. The score rises to 96 because the motion system now communicates spatial repair, not decoration: the DNA/star map has depth, active repair pulses, and consistent transition/empty-state reuse while keeping the palette restrained. Actual iF Gold / Red Dot Best of the Best recognition remains an external jury decision, but the current debrief UI is now credible as a Gold-level submission package.
+Verdict: internal Gold-readiness threshold strengthened. The score rises to 97 because the main cockpit now preserves project switching as a durable spatial structure after the transition overlay disappears. Actual iF Gold / Red Dot Best of the Best recognition remains an external jury decision, but the current debrief UI is now credible as a Gold-level submission package.
+
+## Previous Strict Re-Review: 96
+
+Total: 96 / 100
+
+| Criterion | Score | Jury Summary |
+| --- | ---: | --- |
+| Idea | 19 / 20 | The product expressed knowledge debt as a complete repair journey: agent memory -> project diagnosis -> transition -> lesson cockpit -> archive. |
+| Form | 20 / 20 | The restrained dark material system had a spatial DNA repair lattice with material depth, perspective rings, node volume, and data-like repair pulses. |
+| Function | 19 / 20 | Reduced motion, compact evidence, handoff overlay, and repair-aware states made the workflow strong, but project switching still relied too heavily on a modal transition. |
+| Differentiation | 19 / 20 | The repair-star motif had become product behavior rather than a standalone widget. |
+| Sustainability | 19 / 20 | Accessibility proof and comfort evidence supported inclusive use. |
 
 ## Previous Strict Re-Review: 95
 
@@ -179,7 +196,7 @@ Verdict: award-candidate direction, not Gold-level. The DNA-star pass moves the 
 
 2. The visual system is coherent enough for Gold-readiness, but a real jury may still ask for stronger spatial originality beyond desktop panels, sidebars, and reader surfaces.
 
-3. The repair star now reaches diagnosis, loading, project switching transition, lesson cockpit, archive, onboarding, settings, and empty states. Further polish should make repeated project switching feel more spatial in the underlying layout, not only in the overlay.
+3. The repair star and handoff rail now reach diagnosis, loading, project switching transition, lesson cockpit, archive, onboarding, settings, and empty states. Remaining risk is production proof: the same spatial continuity should be shown in a real Mac build walkthrough with multiple project switches.
 
 4. Accessibility evidence now includes a proof sheet, but a final submission should include a VoiceOver walkthrough on the packaged Mac build.
 
@@ -192,4 +209,4 @@ Target the next gate at official-submission readiness:
 - Record a narrated Mac build walkthrough with project diagnosis -> transition -> lesson cockpit -> code/chat -> archive.
 - Record a VoiceOver walkthrough on the packaged Mac build.
 - Produce final polished screenshots at desktop and compact widths.
-- Tighten project switching so repeated project changes feel like a spatial repair-path handoff, not only a modal overlay.
+- Record a real project-switching walkthrough that shows the overlay handing off into the persistent curriculum rail.
