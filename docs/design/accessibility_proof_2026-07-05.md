@@ -23,6 +23,7 @@ Keyboard and Focus:
 
 - Agent cards, project cards, diagnosis panel, code reference bars, and lesson controls expose keyboard activation or standard button behavior.
 - Focus states use `FOCUS_RING` / `BORDER_HOT` instead of color-only hover.
+- The knowledge tree uses a static concept atlas with readable domain grouping and a right-side text inspector rather than motion-dependent spatial navigation.
 
 Screen Reader Labels:
 
@@ -45,6 +46,8 @@ Visual Evidence:
 - Compact shell status rail: `tools/test_reports/ui_audit/72_shell_status_repair_rail_1024.png`
 - Selective shell motion: `tools/test_reports/ui_audit/73_shell_status_motion_strip.png`
 - App shell integration: `tools/test_reports/ui_audit/74_app_shell_status_rail.png`
+- Knowledge tree concept atlas: `tools/test_reports/ui_audit/75_knowledge_tree_concept_atlas.png`
+- Compact knowledge atlas: `tools/test_reports/ui_audit/76_knowledge_tree_concept_atlas_1024.png`
 - Onboarding focus layer: `tools/test_reports/ui_audit/43_onboarding_muted_focus_tooltip.png`
 - Project transition motion: `tools/test_reports/ui_audit/52_project_to_cockpit_motion.gif`
 - Project transition depth state: `tools/test_reports/ui_audit/55_project_transition_depth_overlay.png`

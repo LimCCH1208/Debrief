@@ -21,6 +21,7 @@ That grammar now appears across:
 - AI repair lens inside the empty chat state.
 - Practice and concept-mastery action rails in the bottom workbench.
 - Mac shell status rail as selective process feedback.
+- Static concept-repair atlas for the knowledge tree.
 - Long-running AI generation.
 - Lesson cockpit and completion archive.
 - Empty states, onboarding, settings, knowledge tree, calendar, code, and chat.
@@ -38,6 +39,8 @@ Differentiation: debrief is not a chatbot, LMS, or static code explanation tool.
 Sustainability: The design reduces cognitive load, replaces blank AI states with visual next-action guidance, respects reduced-motion preferences, keeps contrast guarded by tests, and treats long-session learning comfort as a first-class requirement.
 
 Motion governance: debrief does not make every surface dynamic. Motion is reserved for state changes that help the learner understand "what is happening now" or "where this project moved next." Idle and completed states stay still; the app-shell rail only animates during import, diagnosis, AI review, scanning, generation, or practice-running states.
+
+Information architecture governance: dense learning surfaces should become calmer, not flashier. The knowledge tree is now a static concept atlas with summary metrics, domain grouping, concept rows, and a right-side evidence inspector so users can recall project details without being distracted by unnecessary motion.
 
 ## Submission Evidence
 
@@ -65,6 +68,8 @@ Motion governance: debrief does not make every surface dynamic. Motion is reserv
 - Compact shell status rail: `tools/test_reports/ui_audit/72_shell_status_repair_rail_1024.png`
 - Selective shell motion strip: `tools/test_reports/ui_audit/73_shell_status_motion_strip.png`
 - App shell integration: `tools/test_reports/ui_audit/74_app_shell_status_rail.png`
+- Knowledge tree concept atlas: `tools/test_reports/ui_audit/75_knowledge_tree_concept_atlas.png`
+- Compact knowledge atlas: `tools/test_reports/ui_audit/76_knowledge_tree_concept_atlas_1024.png`
 - Project-to-cockpit motion: `tools/test_reports/ui_audit/52_project_to_cockpit_motion.gif`
 - Empty repair state: `tools/test_reports/ui_audit/56_lesson_empty_depth_state.png`
 
