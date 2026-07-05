@@ -16,7 +16,7 @@ Reduced Motion:
 
 - Automated tests: `tests/test_theme_accessibility.py`, `tests/test_settings_dialog.py`, `tests/test_project_intake_signal.py`, `tests/test_app_navigation_rail.py`, `tests/test_home_widget.py`, `tests/test_main_window_shell.py`, `tests/test_thinking_indicator.py`, and component-specific UI tests.
 - Runtime flags: `DEBRIEF_REDUCE_MOTION` and `QT_ACCESSIBILITY_REDUCE_MOTION`.
-- Components respecting reduced motion: `DebtMapWidget` spatial repair pulses, debt insight banner signal, agent discovery memory-intake trace, project-intake drag signal, AI generation stage rail, curriculum project handoff rail, split-workbench repair context ribbon, chat repair lens, practice action rail, concept mastery rail, settings model-link signal, Mac shell status rail, lesson feedback animation, app-shell page fade, onboarding tooltip fade, and project transition overlay.
+- Components respecting reduced motion: `DebtMapWidget` spatial repair pulses, debt insight banner signal, agent discovery memory-intake trace, project-intake drag signal, AI generation stage rail, curriculum project handoff rail, single-lesson repair signal, split-workbench repair context ribbon, chat repair lens, practice action rail, concept mastery rail, settings model-link signal, Mac shell status rail, lesson feedback animation, app-shell page fade, onboarding tooltip fade, and project transition overlay.
 - Selective motion guard: the shell status rail stays static in idle and completed states, and only animates during active process states such as import, diagnosis, AI review, scanning, generation, or practice-running. The AI generation rail animates only the active-stage pulse and stays still under reduced motion. The knowledge-tree concept signal strip also respects reduced-motion settings; the concept ledger and evidence inspector remain static.
 
 Keyboard and Focus:
@@ -27,6 +27,7 @@ Keyboard and Focus:
 - The knowledge tree uses a concept-repair signal strip with text-backed metrics, readable domain grouping, and a right-side text inspector rather than motion-dependent spatial navigation.
 - The curriculum sidebar exposes lesson sequence, status text, part, duration, concept count, and code-evidence count in each repair-path row instead of relying on color or icons alone.
 - Curriculum sidebar waiting, generating, and error states expose status text and short recovery guidance in addition to the subdued signal rail.
+- Single-lesson generation failures expose the failed lesson title, plain-text model reason, preserved-sidebar continuity, and a standard retry button scoped to the current lesson; the 3D repair signal is explanatory support only.
 - The lesson checkpoint rail and final action dock expose the active phase and closure choices as text: understanding project evidence, validating with practice, asking AI, and archiving into project memory.
 - The onboarding path guide exposes current step count, title, short description, skip action, continue/start action, and focus cutout target without depending on motion.
 - Agent discovery has a designed empty memory state with text labels for source, index, review readiness, and the memory-intake trace, so users without discovered agent projects are not left with an empty interactive container.
@@ -73,6 +74,8 @@ Visual Evidence:
 - Curriculum sidebar no-project state: `tools/test_reports/ui_audit/119_curriculum_sidebar_state_no_project.png`
 - Curriculum sidebar generating state: `tools/test_reports/ui_audit/120_curriculum_sidebar_state_generating.png`
 - Curriculum sidebar error state: `tools/test_reports/ui_audit/121_curriculum_sidebar_state_error.png`
+- Single lesson repair card: `tools/test_reports/ui_audit/159_lesson_issue_repair_card.png`
+- Compact single lesson repair card: `tools/test_reports/ui_audit/160_lesson_issue_repair_card_compact.png`
 - Lesson checkpoint rail understanding: `tools/test_reports/ui_audit/113_lesson_checkpoint_rail_understanding.png`
 - Lesson checkpoint rail archived: `tools/test_reports/ui_audit/114_lesson_checkpoint_rail_archived.png`
 - Compact lesson checkpoint rail: `tools/test_reports/ui_audit/115_lesson_checkpoint_rail_compact.png`

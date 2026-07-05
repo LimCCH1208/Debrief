@@ -5,7 +5,10 @@ import math
 from pathlib import Path
 
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QBrush, QColor, QFont, QLinearGradient, QPainter, QPen
+from PySide6.QtGui import (
+    QBrush, QColor, QFont, QLinearGradient, QPainter, QPainterPath, QPen,
+    QRadialGradient,
+)
 from PySide6.QtWidgets import (
     QFrame, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QProgressBar,
     QPushButton, QSplitter, QVBoxLayout, QWidget,
@@ -477,6 +480,282 @@ class _SidebarStateCard(QFrame):
         root.addWidget(body_label)
 
 
+class _LessonIssueSignal(QFrame):
+    """Contained repair signal for a single failed lesson node."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._phase = 0.0
+        self._timer = QTimer(self)
+        self._timer.setInterval(46)
+        self._timer.timeout.connect(self._advance)
+        self.setMinimumSize(246, 166)
+        self.setMaximumWidth(292)
+        self.setAccessibleName("课程节点修复信号")
+        self.setStyleSheet("background: transparent;")
+
+    def sizeHint(self) -> QSize:
+        return QSize(266, 172)
+
+    def showEvent(self, event):  # noqa: N802 - Qt override
+        super().showEvent(event)
+        if not theme.reduce_motion_enabled() and not self._timer.isActive():
+            self._timer.start()
+
+    def hideEvent(self, event):  # noqa: N802 - Qt override
+        if self._timer.isActive():
+            self._timer.stop()
+        super().hideEvent(event)
+
+    def _advance(self) -> None:
+        self._phase = (self._phase + 0.022) % 1.0
+        self.update()
+
+    def set_animation_phase(self, phase: float) -> None:
+        """Set deterministic phase for UI audit screenshots."""
+        self._phase = phase % 1.0
+        self.update()
+
+    def _draw_node(
+        self,
+        painter: QPainter,
+        point: QPointF,
+        radius: float,
+        tone: str,
+        *,
+        active: bool = False,
+    ) -> None:
+        shadow = QColor(0, 0, 0, 74 if active else 54)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(shadow)
+        painter.drawEllipse(QPointF(point.x() + 2.0, point.y() + 3.0), radius + 2.4, radius + 2.4)
+
+        orb = QRadialGradient(QPointF(point.x() - radius * 0.38, point.y() - radius * 0.44), radius * 1.7)
+        orb.setColorAt(0.0, QColor(255, 255, 255, 88 if active else 64))
+        orb.setColorAt(0.36, _color(tone, 138 if active else 96))
+        orb.setColorAt(1.0, QColor(0, 0, 0, 72))
+        painter.setBrush(QBrush(orb))
+        painter.setPen(QPen(_color(tone, 142 if active else 94), 1.1))
+        painter.drawEllipse(point, radius, radius)
+
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(QColor(255, 255, 255, 42 if active else 24), 0.8))
+        painter.drawEllipse(point, radius * 0.54, radius * 0.54)
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+
+        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
+        material.setColorAt(0.0, QColor(255, 255, 255, 18))
+        material.setColorAt(0.38, _color(theme.DEBT_PRIMARY, 42))
+        material.setColorAt(0.78, _color(theme.BG_EDITOR, 90))
+        material.setColorAt(1.0, QColor(0, 0, 0, 42))
+        painter.setPen(QPen(QColor(255, 255, 255, 34), 1))
+        painter.setBrush(QBrush(material))
+        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+
+        floor = QRectF(rect.left() + 16, rect.bottom() - 50, rect.width() - 32, 36)
+        vanishing = QPointF(rect.center().x(), floor.top() - 18)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        for i, alpha in enumerate((46, 32, 20)):
+            y = floor.top() + (i + 1) * 8
+            painter.setPen(QPen(QColor(255, 255, 255, alpha), 0.8))
+            painter.drawLine(QPointF(floor.left() + i * 8, y), QPointF(floor.right() - i * 8, y))
+        for x in (floor.left(), floor.left() + floor.width() * 0.32, floor.center().x(),
+                  floor.left() + floor.width() * 0.68, floor.right()):
+            painter.setPen(QPen(QColor(255, 255, 255, 24), 0.8))
+            painter.drawLine(QPointF(x, floor.bottom()), vanishing)
+
+        left = QPointF(rect.left() + rect.width() * 0.22, rect.top() + rect.height() * 0.55)
+        mid = QPointF(rect.center().x(), rect.top() + rect.height() * 0.36)
+        right = QPointF(rect.right() - rect.width() * 0.22, rect.top() + rect.height() * 0.55)
+
+        lower_path = QPainterPath(left)
+        lower_path.cubicTo(
+            QPointF(rect.left() + rect.width() * 0.36, rect.top() + rect.height() * 0.74),
+            QPointF(rect.left() + rect.width() * 0.64, rect.top() + rect.height() * 0.14),
+            right,
+        )
+        upper_path = QPainterPath(left)
+        upper_path.cubicTo(
+            QPointF(rect.left() + rect.width() * 0.36, rect.top() + rect.height() * 0.16),
+            QPointF(rect.left() + rect.width() * 0.64, rect.top() + rect.height() * 0.74),
+            right,
+        )
+
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(QColor(0, 0, 0, 58), 3.2))
+        painter.drawPath(lower_path)
+        painter.drawPath(upper_path)
+        painter.setPen(QPen(_color(theme.DEBT_PRIMARY, 98), 1.6))
+        painter.drawPath(lower_path)
+        painter.setPen(QPen(_color(theme.DEBT_SECONDARY, 72), 1.2))
+        painter.drawPath(upper_path)
+
+        for step in range(5):
+            t = step / 4
+            x = left.x() + (right.x() - left.x()) * t
+            y_a = rect.top() + rect.height() * (0.55 + math.sin(t * math.tau) * 0.18)
+            y_b = rect.top() + rect.height() * (0.55 - math.sin(t * math.tau) * 0.18)
+            painter.setPen(QPen(QColor(255, 255, 255, 26), 0.8))
+            painter.drawLine(QPointF(x, y_a), QPointF(x, y_b))
+
+        pulse_t = self._phase
+        pulse_x = left.x() + (right.x() - left.x()) * pulse_t
+        pulse_y = rect.top() + rect.height() * (0.55 + math.sin(pulse_t * math.tau) * 0.18)
+        trail_x = left.x() + (right.x() - left.x()) * max(0.0, pulse_t - 0.16)
+        trail_y = rect.top() + rect.height() * (0.55 + math.sin(max(0.0, pulse_t - 0.16) * math.tau) * 0.18)
+        painter.setPen(QPen(_color(theme.DEBT_PRIMARY, 104), 2.0))
+        painter.drawLine(QPointF(trail_x, trail_y), QPointF(pulse_x, pulse_y))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(_color(theme.FG, 106))
+        painter.drawEllipse(QPointF(pulse_x, pulse_y), 2.6, 2.6)
+
+        painter.setPen(QPen(_color(theme.DEBT_PRIMARY, 42), 1.0))
+        painter.drawEllipse(mid, 24.0, 13.0)
+        painter.setPen(QPen(_color(theme.DEBT_PRIMARY, 28), 1.0))
+        painter.drawEllipse(mid, 35.0, 20.0)
+        painter.setPen(QPen(_color(theme.DEBT_RISK, 122), 1.3))
+        painter.drawLine(QPointF(mid.x() - 9, mid.y() + 11), QPointF(mid.x() + 9, mid.y() - 11))
+        painter.setPen(QPen(QColor(255, 255, 255, 36), 1.0))
+        painter.drawLine(left, mid)
+        painter.drawLine(mid, right)
+
+        self._draw_node(painter, left, 7.4, theme.DEBT_MUTED)
+        self._draw_node(painter, mid, 12.4, theme.DEBT_PRIMARY, active=True)
+        self._draw_node(painter, right, 8.0, theme.DEBT_RISK)
+
+        label_font = QFont()
+        label_font.setPointSize(7)
+        label_font.setBold(True)
+        painter.setFont(label_font)
+        for label, point, color in (
+            ("证据", left, theme.FG_FAINT),
+            ("课程节点", mid, theme.FG),
+            ("重试", right, theme.DEBT_RISK),
+        ):
+            painter.setPen(QPen(QColor(color)))
+            painter.drawText(
+                QRectF(point.x() - 34, point.y() + 16, 68, 14),
+                Qt.AlignmentFlag.AlignCenter,
+                label,
+            )
+        painter.end()
+
+
+class _LessonIssueCard(QFrame):
+    """Future-facing but contained recovery surface for lesson generation failures."""
+
+    retry_requested = Signal()
+
+    def __init__(self, lesson_title: str, reason: str, parent=None):
+        super().__init__(parent)
+        self.setObjectName("LessonIssueCard")
+        self.setAccessibleName("课程节点修复卡")
+        self.setMaximumWidth(780)
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        self.setStyleSheet(
+            "QFrame#LessonIssueCard { "
+            "background: qlineargradient(x1:0, y1:0, x2:1, y2:1, "
+            "stop:0 #272B31, stop:0.42 #202328, stop:1 #181B20); "
+            f"border: 1px solid {theme.BORDER_SOFT}; border-radius: {theme.RADIUS_LG}px; }}"
+        )
+
+        root = QVBoxLayout(self)
+        root.setContentsMargins(22, 20, 22, 20)
+        root.setSpacing(16)
+
+        top = QHBoxLayout()
+        top.setContentsMargins(0, 0, 0, 0)
+        top.setSpacing(10)
+        badge = QLabel("课程节点中断")
+        badge.setStyleSheet(
+            f"color: {theme.DEBT_RISK}; background: rgba(182,168,137,24); "
+            f"border: 1px solid {theme.BORDER_SOFT}; border-radius: 7px; "
+            "padding: 4px 8px; font-size: 10px; font-weight: 700;"
+        )
+        top.addWidget(badge, 0)
+        continuity = QLabel("左侧修复路径已保留")
+        continuity.setStyleSheet(
+            f"color: {theme.FG_FAINT}; background: transparent; font-size: 11px;"
+        )
+        top.addWidget(continuity, 0)
+        top.addStretch(1)
+        root.addLayout(top)
+
+        body = QHBoxLayout()
+        body.setContentsMargins(0, 0, 0, 0)
+        body.setSpacing(20)
+        self._signal = _LessonIssueSignal()
+        body.addWidget(self._signal, 0, Qt.AlignmentFlag.AlignTop)
+
+        copy = QVBoxLayout()
+        copy.setContentsMargins(0, 2, 0, 0)
+        copy.setSpacing(10)
+
+        self._title_label = QLabel("这一课生成中断")
+        self._title_label.setWordWrap(True)
+        self._title_label.setStyleSheet(
+            f"color: {theme.FG}; background: transparent; "
+            "font-size: 20px; font-weight: 760;"
+        )
+        copy.addWidget(self._title_label)
+
+        self._lesson_label = QLabel(_elide_middle(lesson_title, 72))
+        self._lesson_label.setWordWrap(True)
+        self._lesson_label.setStyleSheet(
+            f"color: {theme.DEBT_PRIMARY}; background: transparent; "
+            "font-size: 12px; font-weight: 650;"
+        )
+        copy.addWidget(self._lesson_label)
+
+        self._reason_label = QLabel(f"原因: {reason}")
+        self._reason_label.setTextFormat(Qt.TextFormat.PlainText)
+        self._reason_label.setWordWrap(True)
+        self._reason_label.setStyleSheet(
+            f"color: {theme.FG_DIM}; background: {theme.BG_EDITOR}; "
+            f"border: 1px solid {theme.BORDER_SOFT}; border-radius: {theme.RADIUS_MD}px; "
+            "padding: 9px 10px; font-size: 12px;"
+        )
+        copy.addWidget(self._reason_label)
+
+        guidance = QLabel("这不是学习失败。通常是模型格式漂移或上下文过长，重新生成当前节点即可继续。")
+        guidance.setWordWrap(True)
+        guidance.setStyleSheet(
+            f"color: {theme.FG_FAINT}; background: transparent; "
+            "font-size: 12px;"
+        )
+        copy.addWidget(guidance)
+
+        actions = QHBoxLayout()
+        actions.setContentsMargins(0, 2, 0, 0)
+        actions.setSpacing(10)
+        self._retry_btn = QPushButton("重新生成当前课")
+        self._retry_btn.setAccessibleName("重新生成当前课")
+        self._retry_btn.setToolTip("只重新生成当前课程节点，保留左侧课程路径")
+        try:
+            self._retry_btn.setIcon(load_icon("refresh-cw", 14, "white"))
+        except Exception:
+            pass
+        self._retry_btn.setStyleSheet(theme.PRIMARY_BTN_QSS)
+        self._retry_btn.clicked.connect(self.retry_requested.emit)
+        actions.addWidget(self._retry_btn, 0)
+        hint = QLabel("保持当前位置")
+        hint.setStyleSheet(
+            f"color: {theme.FG_FAINT}; background: transparent; font-size: 11px;"
+        )
+        actions.addWidget(hint, 0)
+        actions.addStretch(1)
+        copy.addLayout(actions)
+        copy.addStretch(1)
+
+        body.addLayout(copy, 1)
+        root.addLayout(body)
+
+
 class CurriculumView(QWidget):
     """Stack 第 3 页. 没课表显示生成中, 有课表显示 sidebar + lesson page."""
 
@@ -493,6 +772,7 @@ class CurriculumView(QWidget):
         self._curriculum: Curriculum | None = None
         self._lesson_cards: dict[str, _LessonRowCard] = {}
         self._active_lesson_id: str | None = None
+        self._lesson_error_card: _LessonIssueCard | None = None
         self.setStyleSheet(f"background: {theme.BG};")
         self._build()
 
@@ -711,30 +991,15 @@ class CurriculumView(QWidget):
         self._regen_btn.setEnabled(True)
 
     def show_lesson_error(self, lesson_id: str, msg: str) -> None:
-        """单 lesson 失败 — 保留 sidebar, 只在主区显示错误 + 重试按钮."""
-        from PySide6.QtWidgets import QPushButton, QLabel, QVBoxLayout, QWidget
+        """单 lesson 失败 — 保留 sidebar, 只在主区显示修复卡."""
         self._lesson_page._clear()
         v = self._lesson_page._v
         spec = self._find_spec(lesson_id)
-        label = QLabel(
-            f"<b>这一课生成挂了</b><br><br>"
-            f"<span style='color:#c98c4a'>原因: {msg}</span><br><br>"
-            f"<span style='color: #8c8c8c; font-size: 12px;'>"
-            f"可能是 DeepSeek 偶尔不按格式回, 或 prompt 太大. 点下面重试.</span>"
-        )
-        label.setTextFormat(Qt.TextFormat.RichText)
-        label.setStyleSheet("color: #f48771; font-size: 13px; padding: 20px;")
-        label.setWordWrap(True)
-        v.addWidget(label)
-        retry = QPushButton("再生成一次这一课")
-        # Workflow B+: 主操作 — refresh-cw icon + PRIMARY 样式
-        try:
-            retry.setIcon(load_icon("refresh-cw", 14, "white"))
-        except Exception:
-            pass
-        retry.setStyleSheet(theme.PRIMARY_BTN_QSS)
-        retry.clicked.connect(lambda: self.lesson_open_requested.emit(lesson_id))
-        v.addWidget(retry, 0, Qt.AlignmentFlag.AlignLeft)
+        title = spec.title if spec else f"课程节点 {lesson_id}"
+        card = _LessonIssueCard(title, msg)
+        card.retry_requested.connect(lambda: self.lesson_open_requested.emit(lesson_id))
+        self._lesson_error_card = card
+        v.addWidget(card, 0, Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignHCenter)
         v.addStretch(1)
 
     def set_curriculum(self, curr: Curriculum) -> None:

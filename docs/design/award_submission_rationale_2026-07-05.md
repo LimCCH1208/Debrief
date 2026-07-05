@@ -39,6 +39,7 @@ That grammar now appears across:
 - Practice validation surface for sandboxed concept checks.
 - Lesson exercise validation cards for graded learning feedback.
 - Chat replay composer for code-bound AI questions.
+- Single-lesson repair card for generation interruptions.
 
 ## Why It Deserves Gold Consideration
 
@@ -63,6 +64,8 @@ Information architecture governance: dense learning surfaces should become clear
 Curriculum navigation governance: the lesson sidebar now behaves like a repair-path navigator instead of a generic list. Each lesson row exposes status, sequence, part, duration, concept count, and code-evidence count, while the selected state uses a quiet material shift rather than motion.
 
 Curriculum state governance: the curriculum sidebar no longer falls back to raw placeholder strings when there is no project, when AI is generating, or when course generation fails. These states now use compact signal cards with status text, short recovery guidance, a subdued data-rail, and restrained tone colors that match the right-side repair state.
+
+Single-lesson recovery governance: a failed lesson detail generation no longer appears as raw red error text. The sidebar repair path stays intact while the main surface shows a contained repair card with a text-backed reason, a subdued 3D lesson-node signal, and a single retry action scoped to the current lesson. Motion is local to the repair signal and stops under reduced-motion settings, so the futuristic treatment is reserved for the moment where it explains recovery.
 
 Lesson rhythm governance: the in-lesson stepper is now a static checkpoint rail instead of a row of generic pills and arrows. It exposes the current learning phase as text and uses restrained node/connector states to show understand, validate, and archive without adding motion to the reading surface; the final lesson actions now sit in a closure dock with a static evidence -> validation -> archive signal instead of generic next/chat buttons.
 
@@ -176,6 +179,8 @@ Chat governance: the AI panel now behaves like a code-bound replay composer inst
 - Curriculum sidebar no-project state: `tools/test_reports/ui_audit/119_curriculum_sidebar_state_no_project.png`
 - Curriculum sidebar generating state: `tools/test_reports/ui_audit/120_curriculum_sidebar_state_generating.png`
 - Curriculum sidebar error state: `tools/test_reports/ui_audit/121_curriculum_sidebar_state_error.png`
+- Single lesson repair card: `tools/test_reports/ui_audit/159_lesson_issue_repair_card.png`
+- Compact single lesson repair card: `tools/test_reports/ui_audit/160_lesson_issue_repair_card_compact.png`
 - Lesson checkpoint rail understanding: `tools/test_reports/ui_audit/113_lesson_checkpoint_rail_understanding.png`
 - Lesson checkpoint rail archived: `tools/test_reports/ui_audit/114_lesson_checkpoint_rail_archived.png`
 - Compact lesson checkpoint rail: `tools/test_reports/ui_audit/115_lesson_checkpoint_rail_compact.png`

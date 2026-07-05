@@ -152,3 +152,36 @@ def test_curriculum_sidebar_no_project_state(monkeypatch) -> None:
         assert not view._lesson_cards
     finally:
         view.close()
+
+
+def test_curriculum_lesson_error_uses_repair_card(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.curriculum_view import CurriculumView, _LessonIssueCard, _LessonIssueSignal
+
+    app = QApplication.instance() or QApplication([])
+    view = CurriculumView()
+    view._curriculum = _sample_curriculum()
+    view._refresh_sidebar()
+    opened: list[str] = []
+    view.lesson_open_requested.connect(opened.append)
+    view.show_lesson_error("l2", "模型返回格式错误")
+    view.show()
+    app.processEvents()
+
+    try:
+        card = view._lesson_error_card
+        assert isinstance(card, _LessonIssueCard)
+        assert card.accessibleName() == "课程节点修复卡"
+        assert isinstance(card._signal, _LessonIssueSignal)
+        assert card._lesson_label.text() == "从项目入口理解调用路径"
+        assert "模型返回格式错误" in card._reason_label.text()
+        assert set(view._lesson_cards) == {"l1", "l2", "l3"}
+
+        card._retry_btn.click()
+        app.processEvents()
+
+        assert opened == ["l2"]
+    finally:
+        view.close()
