@@ -41,6 +41,30 @@ def test_home_widget_updates_shell_pulse(monkeypatch) -> None:
         widget.close()
 
 
+def test_home_widget_zero_state_waits_for_first_debrief(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.home_widget import HomeWidget
+
+    app = QApplication.instance() or QApplication([])
+    widget = HomeWidget()
+    widget.update_state(0, mastered_count=0, due_count=0, reward_count=0)
+    widget.show()
+    app.processEvents()
+
+    try:
+        assert widget._rank_label.text() == "8 kyu"
+        assert widget._xp_label.text() == "0 XP"
+        assert widget._progress._progress == 0
+        assert widget._progress.accessibleDescription() == "等待首次复盘接入进度"
+        assert widget._detail_label.text() == "等待首次复盘"
+        assert "首次代码复盘" in widget.toolTip()
+        assert "距 7 kyu" not in widget._detail_label.text()
+    finally:
+        widget.close()
+
+
 def test_home_widget_surfaces_reward(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication

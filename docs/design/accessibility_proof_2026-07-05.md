@@ -109,6 +109,8 @@ Visual Evidence:
 - Home learning pulse: `tools/test_reports/ui_audit/134_home_learning_pulse.png`
 - Home learning pulse reward: `tools/test_reports/ui_audit/135_home_learning_pulse_reward.png`
 - Shell learning pulse integration: `tools/test_reports/ui_audit/136_shell_learning_pulse_statusbar.png`
+- Home learning pulse idle: `tools/test_reports/ui_audit/175_home_learning_pulse_idle.png`
+- Compact home learning pulse idle: `tools/test_reports/ui_audit/176_home_learning_pulse_idle_compact.png`
 - App shell navigation rail: `tools/test_reports/ui_audit/140_app_shell_navigation_rail.png`
 - Compact app shell navigation rail: `tools/test_reports/ui_audit/141_app_shell_navigation_rail_compact.png`
 - Calendar shell page: `tools/test_reports/ui_audit/142_calendar_shell_page.png`

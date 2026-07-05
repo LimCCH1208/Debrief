@@ -1,7 +1,7 @@
 """Compact learning progress pulse for the app shell."""
 from __future__ import annotations
 
-from PySide6.QtCore import QRectF, QSize, Qt
+from PySide6.QtCore import QPointF, QRectF, QSize, Qt
 from PySide6.QtGui import QBrush, QColor, QLinearGradient, QPainter, QPen
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QWidget
 
@@ -44,6 +44,9 @@ class _XpSignalRail(QWidget):
 
     def set_progress(self, value: int) -> None:
         self._progress = max(0, min(100, int(value or 0)))
+        self.setAccessibleDescription(
+            f"段位进度 {self._progress}%" if self._progress else "等待首次复盘接入进度"
+        )
         self.update()
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
@@ -55,6 +58,16 @@ class _XpSignalRail(QWidget):
         painter.setBrush(QColor(theme.BG_EDITOR))
         painter.drawRoundedRect(rect, 3, 3)
         if self._progress <= 0:
+            center_y = rect.center().y()
+            left = rect.left() + 7
+            right = rect.right() - 7
+            painter.setPen(QPen(_alpha(theme.DEBT_PRIMARY, 48), 1))
+            painter.drawLine(QPointF(left, center_y), QPointF(right, center_y))
+            painter.setPen(Qt.PenStyle.NoPen)
+            for index, tone in enumerate((theme.DEBT_SECONDARY, theme.ACCENT, theme.STATUS_MASTERED)):
+                x = left + (right - left) * index / 2
+                painter.setBrush(_alpha(tone, 68 if index == 1 else 44))
+                painter.drawEllipse(QPointF(x, center_y), 1.9, 1.9)
             painter.end()
             return
         fill = QRectF(rect.left(), rect.top(), rect.width() * self._progress / 100, rect.height())
@@ -105,7 +118,7 @@ class HomeWidget(QFrame):
         self._xp_label.setStyleSheet(f"color: {theme.ACCENT}; font-size: 11px; font-weight: 700;")
         copy.addWidget(self._xp_label)
 
-        self._detail_label = QLabel("等待练习")
+        self._detail_label = QLabel("等待首次复盘")
         self._detail_label.setMinimumWidth(72)
         self._detail_label.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         self._detail_label.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 10px;")
@@ -137,8 +150,17 @@ class HomeWidget(QFrame):
             bits.append(f"{due_count} 待复习")
         if reward_count:
             bits.append(f"{reward_count} 奖励")
-        self._detail_label.setText(" · ".join(bits) if bits else f"距 {progress['next_rank']} {progress['remaining']}XP")
-        self.setToolTip(f"{progress['rank']} · {self._total_xp} XP · 距 {progress['next_rank']} 还差 {progress['remaining']} XP")
+        if bits:
+            detail = " · ".join(bits)
+        elif self._total_xp <= 0:
+            detail = "等待首次复盘"
+        else:
+            detail = f"距 {progress['next_rank']} {progress['remaining']}XP"
+        self._detail_label.setText(detail)
+        if self._total_xp <= 0 and not bits:
+            self.setToolTip("完成首次代码复盘后，debrief 会开始记录 XP、掌握概念和待复习项")
+        else:
+            self.setToolTip(f"{progress['rank']} · {self._total_xp} XP · 距 {progress['next_rank']} 还差 {progress['remaining']} XP")
 
     def show_reward(self, reward: dict) -> None:
         """Surface a reward in the compact widget."""
