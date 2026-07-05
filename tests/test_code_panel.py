@@ -85,7 +85,7 @@ def test_code_panel_project_opens_first_python_file(monkeypatch, tmp_path) -> No
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication
 
-    from debrief.ui.code_panel import CodePanel
+    from debrief.ui.code_panel import CodePanel, _FileEvidenceTreeDelegate
 
     project = tmp_path / "py-project"
     project.mkdir()
@@ -105,5 +105,10 @@ def test_code_panel_project_opens_first_python_file(monkeypatch, tmp_path) -> No
         assert panel._file_label.text() == "app.py"
         assert panel._line_metric.text() == "2 行"
         assert panel._symbol_metric.text() == "1 个入口 · 1 类"
+        assert isinstance(panel._tree.itemDelegate(), _FileEvidenceTreeDelegate)
+        assert "QTreeView::item:selected { background: transparent;" in panel._tree.styleSheet()
+        assert panel._tree.currentIndex().isValid()
+        assert panel._tree.currentIndex().data() == "app.py"
+        assert panel._tree.selectionModel().hasSelection()
     finally:
         panel.close()

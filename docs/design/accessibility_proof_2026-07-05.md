@@ -39,7 +39,7 @@ Keyboard and Focus:
 - Calendar replay is reachable as a shell page from the app navigation rail and exposes active days, sessions, messages, summaries, peak day, and replay signal summary as text metrics in addition to the heatmap and signal strip. The first-replay empty state exposes source, record, next step, and a code-evidence -> AI-review -> learning-trail path in text; its DNA trail stops when reduced motion is enabled. The single-day replay card exposes session count, message count, summary state, generation/setup state, and evidence rail labels as text; failed summary generation resolves into a plain-text recovery card with preserved-evidence guidance. The day-summary rail animates only while generation is active and stops when reduced motion is enabled.
 - Concept expansion choices expose standard button behavior, visible focus, text labels, tooltips, completion text, and a numeric progress label in addition to the visual rail.
 - Inline paragraph review exposes scope, status, input, submit, collapse, paragraph-evidence generation signal, answer, retry, follow-up, and recovery states as text, not color alone. Failed contextual questions expose preserved paragraph context, plain-text error detail, retry guidance, and a static paragraph -> question -> replay signal without relying on animation or color alone.
-- Code evidence reader exposes current file, line count, symbol count, class count, selected line, line numbers, selected-line tooltip text, and the pre-load project -> Python file -> selected line intake path in addition to syntax color.
+- Code evidence reader exposes current file, selected file tree state, line count, symbol count, class count, selected line, line numbers, selected-line tooltip text, and the pre-load project -> Python file -> selected line intake path in addition to syntax color.
 - Concept mastery ledger exposes pending, learning, mastered, total count, source location text, tooltips, full-row material selection, and empty state text in addition to icons and rail color.
 - Practice validation exposes runtime, timeout, run state, output state, pre-run sandbox validation guidance, sandbox blocked state, pass/fail text, syntax status, and a plain-text validation receipt in addition to rail color.
 - Lesson exercise cards expose exercise type, answer state, answer-validation signal state, pass/repair result, expected output, explanation text, and stuck-state AI handoff actions, not color alone.
@@ -153,6 +153,8 @@ Visual Evidence:
 - Compact code evidence reader: `tools/test_reports/ui_audit/94_code_evidence_reader_compact.png`
 - Code evidence intake empty state: `tools/test_reports/ui_audit/187_code_evidence_intake_empty.png`
 - Compact code evidence no-Python intake: `tools/test_reports/ui_audit/188_code_evidence_intake_no_python_compact.png`
+- Code evidence tree material selection: `tools/test_reports/ui_audit/195_code_evidence_tree_material_selection.png`
+- Compact code evidence tree material selection: `tools/test_reports/ui_audit/196_code_evidence_tree_material_selection_compact.png`
 - Concept mastery ledger: `tools/test_reports/ui_audit/95_concept_mastery_ledger.png`
 - Compact concept mastery ledger: `tools/test_reports/ui_audit/96_concept_mastery_ledger_compact.png`
 - Empty concept mastery ledger: `tools/test_reports/ui_audit/97_concept_mastery_empty_ledger.png`

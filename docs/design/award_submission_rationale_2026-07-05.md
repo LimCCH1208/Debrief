@@ -86,7 +86,7 @@ Micro-interaction governance: the line-level explanation follow-up no longer fee
 
 Contextual review governance: paragraph-level follow-up now stays inside the lesson surface as a quiet review drawer. The UI exposes scope, status, a paragraph-evidence generation signal, answer formation, retry states, and compact-width behavior without forcing zero-base users to context-switch into the main chat. Failed contextual questions now resolve into a contained recovery card with preserved paragraph context, text-backed reason, and a static paragraph -> question -> replay signal instead of raw HTML error copy.
 
-Code evidence governance: the code panel now behaves like an evidence reader instead of a generic IDE clone. It exposes the current file, line count, symbol count, class count, selected line, and subdued syntax color, keeping code inspection calm enough for beginners while still preserving precise line-level repair context. Before a project or Python file is available, it now uses a static project -> Python file -> selected line intake card instead of leaving a blank editor, so the evidence path is legible before code is loaded.
+Code evidence governance: the code panel now behaves like an evidence reader instead of a generic IDE clone. It exposes the current file, line count, symbol count, class count, selected file, selected line, and subdued syntax color, keeping code inspection calm enough for beginners while still preserving precise line-level repair context. The file tree now uses a full-row material evidence state instead of a hard IDE highlight, and auto-opened Python files become the visible current evidence in the tree. Before a project or Python file is available, it now uses a static project -> Python file -> selected line intake card instead of leaving a blank editor, so the evidence path is legible before code is loaded.
 
 Concept governance: the concept panel now behaves like a mastery ledger instead of a raw status list. It exposes pending, learning, mastered, total concepts, a compact mastery rail, source-location hints, a full-row material selection state, and a code-evidence -> AI-explanation -> review-index empty signal, so beginners can recall what the project taught them without reading ASCII badges, noisy status prefixes, hard list highlights, or plain placeholder copy.
 
@@ -158,6 +158,8 @@ Chat governance: the AI panel now behaves like a code-bound replay composer inst
 - Compact code evidence reader: `tools/test_reports/ui_audit/94_code_evidence_reader_compact.png`
 - Code evidence intake empty state: `tools/test_reports/ui_audit/187_code_evidence_intake_empty.png`
 - Compact code evidence no-Python intake: `tools/test_reports/ui_audit/188_code_evidence_intake_no_python_compact.png`
+- Code evidence tree material selection: `tools/test_reports/ui_audit/195_code_evidence_tree_material_selection.png`
+- Compact code evidence tree material selection: `tools/test_reports/ui_audit/196_code_evidence_tree_material_selection_compact.png`
 - Concept mastery ledger: `tools/test_reports/ui_audit/95_concept_mastery_ledger.png`
 - Compact concept mastery ledger: `tools/test_reports/ui_audit/96_concept_mastery_ledger_compact.png`
 - Empty concept mastery ledger: `tools/test_reports/ui_audit/97_concept_mastery_empty_ledger.png`

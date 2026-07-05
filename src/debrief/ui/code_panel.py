@@ -4,14 +4,14 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
-from PySide6.QtCore import QModelIndex, QPointF, QRectF, QSortFilterProxyModel, Qt, Signal
+from PySide6.QtCore import QItemSelectionModel, QModelIndex, QPointF, QRectF, QSortFilterProxyModel, Qt, Signal
 from PySide6.QtGui import (
     QBrush, QColor, QFont, QFontMetrics, QLinearGradient, QPainter, QPen,
     QSyntaxHighlighter, QTextBlockFormat, QTextCharFormat, QTextCursor, QTextFormat,
 )
 from PySide6.QtWidgets import (
     QFileSystemModel, QFrame, QHBoxLayout, QLabel, QPlainTextEdit, QSizePolicy, QSplitter,
-    QTreeView, QVBoxLayout, QWidget,
+    QStyle, QStyledItemDelegate, QStyleOptionViewItem, QTreeView, QVBoxLayout, QWidget,
 )
 
 from pygments import lex
@@ -272,6 +272,43 @@ class _PyOnlyProxy(QSortFilterProxyModel):
                 return False
             return True
         return name.endswith(".py")
+
+
+class _FileEvidenceTreeDelegate(QStyledItemDelegate):
+    """Draw the file tree as quiet evidence rows instead of hard IDE selection."""
+
+    def paint(self, painter: QPainter, option: QStyleOptionViewItem, index) -> None:
+        opt = QStyleOptionViewItem(option)
+        self.initStyleOption(opt, index)
+        opt.showDecorationSelected = False
+        selected = bool(opt.state & QStyle.StateFlag.State_Selected)
+        hovered = bool(opt.state & QStyle.StateFlag.State_MouseOver)
+        opt.state &= ~QStyle.StateFlag.State_Selected
+        opt.state &= ~QStyle.StateFlag.State_HasFocus
+
+        if selected or hovered:
+            painter.save()
+            rect = QRectF(option.rect).adjusted(2.0, 2.0, -2.0, -2.0)
+            material = QLinearGradient(rect.topLeft(), rect.bottomRight())
+            material.setColorAt(0.0, QColor(255, 255, 255, 10 if selected else 5))
+            material.setColorAt(0.58, _tone(theme.ACCENT if selected else theme.FG, 24 if selected else 8))
+            material.setColorAt(1.0, QColor(0, 0, 0, 24 if selected else 10))
+            painter.setPen(QPen(_tone(theme.ACCENT if selected else theme.FG_DIM, 82 if selected else 20), 1))
+            painter.setBrush(QBrush(material))
+            painter.drawRoundedRect(rect, theme.RADIUS_MD, theme.RADIUS_MD)
+            if selected:
+                spine = QRectF(rect.left() + 2.0, rect.top() + 5.0, 2.2, rect.height() - 10.0)
+                painter.setPen(Qt.PenStyle.NoPen)
+                painter.setBrush(_tone(theme.ACCENT, 142))
+                painter.drawRoundedRect(spine, 1.1, 1.1)
+                painter.setPen(QPen(QColor(255, 255, 255, 26), 0.8))
+                painter.drawLine(
+                    QPointF(rect.left() + 9, rect.bottom() - 1.0),
+                    QPointF(rect.right() - 8, rect.bottom() - 1.0),
+                )
+            painter.restore()
+
+        super().paint(painter, opt, index)
 
 
 class _CodeEvidenceIntakeSignal(QWidget):
@@ -535,10 +572,11 @@ class CodePanel(QWidget):
             f"border: 1px solid {theme.BORDER_SOFT}; "
             f"border-radius: {theme.RADIUS_LG}px; padding: 6px; }}"
             f"QTreeView::item {{ padding: 7px 8px; border-radius: {theme.RADIUS_MD}px; }}"
-            f"QTreeView::item:hover {{ background: rgba(255,255,255,16); }}"
-            f"QTreeView::item:selected {{ background: {theme.BG_SELECTED}; "
-            f"color: {theme.FG}; border-left: 2px solid {theme.ACCENT}; }}"
+            "QTreeView::item:hover { background: transparent; }"
+            f"QTreeView::item:selected {{ background: transparent; color: {theme.FG}; }}"
+            "QTreeView { show-decoration-selected: 0; }"
         )
+        self._tree.setItemDelegate(_FileEvidenceTreeDelegate(self._tree))
 
         self._code = CodeView()
         self._code.line_clicked.connect(self._on_line_clicked)
@@ -627,6 +665,7 @@ class CodePanel(QWidget):
             )
             return
         self._current_file = path
+        self._select_tree_path(path)
         self._empty_card.hide()
         self._splitter.setMaximumHeight(16777215)
         self._splitter.show()
@@ -637,6 +676,22 @@ class CodePanel(QWidget):
         self._update_focus_context(1)
         self.file_opened.emit(rel, 1)
         self.line_focused.emit(rel, 1, self._code.get_line_text(1))
+
+    def _select_tree_path(self, path: Path) -> None:
+        if not self._proxy or not self._fs_model:
+            return
+        src_idx = self._fs_model.index(str(path))
+        proxy_idx = self._proxy.mapFromSource(src_idx)
+        if not proxy_idx.isValid():
+            return
+        self._tree.setCurrentIndex(proxy_idx)
+        selection = self._tree.selectionModel()
+        if selection is not None:
+            selection.select(
+                proxy_idx,
+                QItemSelectionModel.SelectionFlag.ClearAndSelect | QItemSelectionModel.SelectionFlag.Rows,
+            )
+        self._tree.scrollTo(proxy_idx, QTreeView.ScrollHint.PositionAtCenter)
 
     def _on_line_clicked(self, line: int):
         if not self._current_file:
