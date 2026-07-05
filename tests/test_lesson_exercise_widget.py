@@ -6,7 +6,7 @@ def test_predict_output_widget_feedback_lifecycle(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication
 
-    from debrief.ui.lesson_page import PredictOutputWidget, _ExerciseValidationSignal
+    from debrief.ui.lesson_page import PredictOutputWidget, _AnswerMaterialSlot, _ExerciseValidationSignal
 
     app = QApplication.instance() or QApplication([])
     widget = PredictOutputWidget(
@@ -22,11 +22,14 @@ def test_predict_output_widget_feedback_lifecycle(monkeypatch) -> None:
     try:
         widget._on_submit()
         assert submitted == []
+        assert isinstance(widget._answer_slot, _AnswerMaterialSlot)
+        assert widget._answer_slot.accessibleDescription() == "等待输入答案并提交验证"
 
         widget._answer_input.setText("<ok>")
         widget._on_submit()
         assert submitted == ["<ok>"]
         assert widget._grade_pill.text() == "判分中"
+        assert widget._answer_slot.accessibleDescription() == "答案正在和预期输出对齐验证"
         assert not widget._submit_btn.isEnabled()
         assert isinstance(widget._grade_indicator, _ExerciseValidationSignal)
         assert widget._grade_indicator.accessibleName() == "例题答案验证信号"
@@ -37,6 +40,7 @@ def test_predict_output_widget_feedback_lifecycle(monkeypatch) -> None:
         assert not widget._submit_btn.isEnabled()
         assert not widget._answer_input.isEnabled()
         assert widget._grade_indicator is None
+        assert widget._answer_slot.accessibleDescription() == "答案已通过验证"
         assert widget._feedback_view.isVisible()
         assert "完全正确 &lt;nice&gt;" in widget._feedback_view.toHtml()
         assert "&lt;ok&gt;" in widget._feedback_view.toHtml()

@@ -394,6 +394,71 @@ class _ExerciseValidationPath(QFrame):
         painter.end()
 
 
+class _AnswerMaterialSlot(QFrame):
+    """Static material slot around the exercise answer input."""
+
+    _STATE_TONES = {
+        "ready": theme.ACCENT,
+        "grading": theme.ACCENT,
+        "correct": theme.STATUS_MASTERED,
+        "partial": theme.STATUS_LEARNING,
+        "wrong": theme.GRADE_WRONG,
+        "submitted": theme.FG_DIM,
+    }
+
+    def __init__(self, input_widget: QLineEdit, parent=None):
+        super().__init__(parent)
+        self._input = input_widget
+        self._state = "ready"
+        self.setAccessibleName("例题答案材料槽")
+        self.setMinimumHeight(46)
+        self.setStyleSheet("background: transparent; border: none;")
+
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(10, 3, 10, 3)
+        layout.setSpacing(0)
+        layout.addWidget(self._input, 1)
+        self.set_state("ready")
+
+    def set_state(self, state: str) -> None:
+        self._state = state if state in self._STATE_TONES else "ready"
+        descriptions = {
+            "ready": "等待输入答案并提交验证",
+            "grading": "答案正在和预期输出对齐验证",
+            "correct": "答案已通过验证",
+            "partial": "答案接近，需要查看反馈",
+            "wrong": "答案需要修复并查看反馈",
+            "submitted": "答案已提交",
+        }
+        self.setAccessibleDescription(descriptions.get(self._state, descriptions["ready"]))
+        self.update()
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        tone = self._STATE_TONES.get(self._state, theme.ACCENT)
+        active = self._state != "submitted"
+
+        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
+        material.setColorAt(0.0, QColor(255, 255, 255, 9 if active else 5))
+        material.setColorAt(0.5, _tone(tone, 18 if active else 8))
+        material.setColorAt(1.0, QColor(0, 0, 0, 26))
+        painter.setPen(QPen(_tone(tone, 76 if active else 26), 1))
+        painter.setBrush(QBrush(material))
+        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(_tone(tone, 126 if self._state == "grading" else 82))
+        painter.drawRoundedRect(QRectF(rect.left() + 2, rect.top() + 8, 2.2, rect.height() - 16), 1.1, 1.1)
+
+        floor = QRectF(rect.left() + 13, rect.bottom() - 7, rect.width() - 26, 1.8)
+        painter.setBrush(_tone(tone, 34 if active else 14))
+        painter.drawRoundedRect(floor, 1, 1)
+        painter.end()
+
+
 class PredictOutputWidget(QFrame):
     """predict output 例题: 代码块 + 输入框 + 提交 + 反馈."""
     submit_requested = Signal(str)  # 用户答案
@@ -423,6 +488,7 @@ class PredictOutputWidget(QFrame):
         self._mcq_buttons: list[QRadioButton] = []
         self._mcq_group: QButtonGroup | None = None
         self._answer_input: QLineEdit | None = None
+        self._answer_slot: _AnswerMaterialSlot | None = None
         self.setStyleSheet(
             f"PredictOutputWidget {{ background: {theme.BG_SURFACE}; "
             f"border: 1px solid {theme.BORDER_SOFT}; "
@@ -522,14 +588,15 @@ class PredictOutputWidget(QFrame):
             self._answer_input.setPlaceholderText(
                 self.PLACEHOLDERS.get(ex_type, "在这里写答案")
             )
+            self._answer_input.setMinimumHeight(34)
             self._answer_input.setStyleSheet(
-                f"QLineEdit {{ background: {theme.BG_EDITOR}; color: {theme.FG}; "
-                f"border: 1px solid {theme.BORDER_SOFT}; "
-                f"border-radius: {theme.RADIUS_LG}px; padding: 8px 11px; }}"
-                f"QLineEdit:focus {{ border: 1px solid {theme.BORDER_HOT}; }}"
+                f"QLineEdit {{ background: transparent; color: {theme.FG}; border: none; padding: 6px 8px; }}"
+                f"QLineEdit:focus {{ border: none; }}"
+                f"QLineEdit:disabled {{ color: {theme.FG_FAINT}; }}"
             )
             self._answer_input.returnPressed.connect(self._on_submit)
-            ans_row.addWidget(self._answer_input, 1)
+            self._answer_slot = _AnswerMaterialSlot(self._answer_input)
+            ans_row.addWidget(self._answer_slot, 1)
 
         # Workflow B+: 提交按钮 = 主操作 (PRIMARY_BTN_QSS)
         self._submit_btn = QPushButton("提交验证")
@@ -588,6 +655,8 @@ class PredictOutputWidget(QFrame):
         self._submit_btn.setText("判分中…")
         self._grade_pill.setText("判分中")
         self._grade_pill.setStyleSheet(self._pill_qss(theme.ACCENT, theme.BG_PANEL))
+        if self._answer_slot is not None:
+            self._answer_slot.set_state("grading")
         self._grade_indicator = _ExerciseValidationSignal()
         self.layout().addWidget(self._grade_indicator)
         self._grade_indicator.start()
@@ -642,6 +711,8 @@ class PredictOutputWidget(QFrame):
         }.get(grade, theme.FG_DIM)
         self._grade_pill.setText(label)
         self._grade_pill.setStyleSheet(self._pill_qss(color, theme.BG_PANEL))
+        if self._answer_slot is not None:
+            self._answer_slot.set_state(grade if grade in {"correct", "partial", "wrong"} else "submitted")
         safe_feedback = html.escape(feedback or "")
         safe_expected = html.escape(expected or "(无输出)")
         safe_explanation = html.escape(explanation or "")

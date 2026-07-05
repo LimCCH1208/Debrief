@@ -42,7 +42,7 @@ Keyboard and Focus:
 - Code evidence reader exposes current file, selected file tree state, line count, symbol count, class count, selected line, line numbers, selected-line tooltip text, and the pre-load project -> Python file -> selected line intake path in addition to syntax color.
 - Concept mastery ledger exposes pending, learning, mastered, total count, source location text, tooltips, full-row material selection, and empty state text in addition to icons and rail color.
 - Practice validation exposes runtime, timeout, run state, output state, pre-run sandbox validation guidance, sandbox blocked state, pass/fail text, syntax status, and a plain-text validation receipt in addition to rail color.
-- Lesson exercise cards expose exercise type, answer state, answer-validation signal state, pass/repair result, expected output, explanation text, and stuck-state AI handoff actions, not color alone.
+- Lesson exercise cards expose exercise type, answer state, answer material-slot description, answer-validation signal state, pass/repair result, expected output, explanation text, and stuck-state AI handoff actions, not color alone.
 - Learning pulse exposes rank, XP, next-rank distance, mastered count, due-review count, and reward text in addition to the visual progress rail.
 - Chat replay composer exposes bound/unbound code state, material input-slot description, input placeholder, send button, user question label, AI replay label, generation-signal state, empty-reply recovery state, compact-width behavior, and replay-interruption recovery guidance as text.
 
@@ -178,6 +178,8 @@ Visual Evidence:
 - Lesson exercise validation correct: `tools/test_reports/ui_audit/103_lesson_exercise_validation_correct.png`
 - Lesson exercise validation repair: `tools/test_reports/ui_audit/104_lesson_exercise_validation_wrong.png`
 - Compact lesson exercise validation: `tools/test_reports/ui_audit/105_lesson_exercise_validation_compact.png`
+- Lesson answer material slot: `tools/test_reports/ui_audit/201_lesson_answer_material_slot.png`
+- Compact lesson answer material slot: `tools/test_reports/ui_audit/202_lesson_answer_material_slot_compact.png`
 - Lesson exercise answer-validation signal: `tools/test_reports/ui_audit/153_lesson_exercise_validation_signal.png`
 - Compact lesson exercise answer-validation signal: `tools/test_reports/ui_audit/154_lesson_exercise_validation_signal_compact.png`
 - Lesson retry assist card: `tools/test_reports/ui_audit/157_lesson_retry_assist_card.png`

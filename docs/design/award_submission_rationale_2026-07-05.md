@@ -92,7 +92,7 @@ Concept governance: the concept panel now behaves like a mastery ledger instead 
 
 Practice governance: the practice panel now behaves like a validation surface instead of a generic editor/output stack. It exposes the isolated Python runtime, timeout boundary, run state, sandbox-block state, pass/fail output state, a pre-run sandbox validation well, structured validation receipt, and a polished no-concept readiness fallback so learners understand whether a concept was actually verified without reading raw terminal-style HTML or seeing version-placeholder copy. Motion is limited to active sandbox execution; idle and completed practice states stay still.
 
-Exercise feedback governance: lesson exercises now behave like validation cards instead of generic answer forms. They expose exercise type, answer state, a compact answer-validation signal, pass/repair result, expected output, explanation, and a stuck-state AI handoff card in a calm surface that keeps the learner inside the lesson flow.
+Exercise feedback governance: lesson exercises now behave like validation cards instead of generic answer forms. They expose exercise type, answer state, a static answer material slot, a compact answer-validation signal, pass/repair result, expected output, explanation, and a stuck-state AI handoff card in a calm surface that keeps the learner inside the lesson flow.
 
 Learning-feedback governance: XP and rewards no longer live in a hidden gamification object. The app shell now carries a compact learning pulse with rank, XP, first-debrief idle state, next-rank progress, due-review/mastery summary, and short reward feedback, so progress is visible without turning the interface into a game dashboard or showing a cold game-like countdown before the first review.
 
@@ -181,6 +181,8 @@ Chat governance: the AI panel now behaves like a code-bound replay composer inst
 - Lesson exercise validation correct: `tools/test_reports/ui_audit/103_lesson_exercise_validation_correct.png`
 - Lesson exercise validation repair: `tools/test_reports/ui_audit/104_lesson_exercise_validation_wrong.png`
 - Compact lesson exercise validation: `tools/test_reports/ui_audit/105_lesson_exercise_validation_compact.png`
+- Lesson answer material slot: `tools/test_reports/ui_audit/201_lesson_answer_material_slot.png`
+- Compact lesson answer material slot: `tools/test_reports/ui_audit/202_lesson_answer_material_slot_compact.png`
 - Lesson exercise answer-validation signal: `tools/test_reports/ui_audit/153_lesson_exercise_validation_signal.png`
 - Compact lesson exercise answer-validation signal: `tools/test_reports/ui_audit/154_lesson_exercise_validation_signal_compact.png`
 - Lesson retry assist card: `tools/test_reports/ui_audit/157_lesson_retry_assist_card.png`
