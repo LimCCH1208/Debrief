@@ -663,39 +663,100 @@ class _AgentGlyph(QFrame):
         """Draw a compact monochrome protocol mark for the source provider."""
         hot = QColor(246, 248, 250, int(96 + intensity * 122))
         dim = QColor(246, 248, 250, int(42 + intensity * 70))
+        ghost = QColor(246, 248, 250, int(18 + intensity * 46))
+        phase = 0.22 if theme.reduce_motion_enabled() else self._phase
         painter.save()
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.setPen(QPen(hot, 1.0))
 
         if self._agent_id == "claude_code":
-            painter.drawEllipse(center, 2.6, 2.6)
-            for angle in (-0.92, -0.12, 0.78, 2.18, 3.42):
-                node = QPointF(center.x() + math.cos(angle) * 11.8, center.y() + math.sin(angle) * 8.8)
-                painter.setPen(QPen(dim, 0.75))
+            nodes = [
+                QPointF(center.x() + math.cos(angle) * 12.6, center.y() + math.sin(angle) * 8.9)
+                for angle in (-1.18, -0.20, 0.68, 2.08, 3.18)
+            ]
+            weave = QPainterPath()
+            weave.moveTo(nodes[4])
+            weave.cubicTo(
+                center.x() - 8.6,
+                center.y() - 8.8,
+                center.x() + 4.6,
+                center.y() - 9.2,
+                nodes[0].x(),
+                nodes[0].y(),
+            )
+            weave.cubicTo(
+                center.x() + 15.0,
+                center.y() - 5.0,
+                center.x() + 9.4,
+                center.y() + 8.6,
+                nodes[2].x(),
+                nodes[2].y(),
+            )
+            painter.setPen(QPen(ghost, 0.62))
+            painter.drawPath(weave)
+            painter.setPen(QPen(dim, 0.62))
+            for index, node in enumerate(nodes):
                 painter.drawLine(center, node)
-                painter.setPen(QPen(hot, 0.9))
-                painter.drawEllipse(node, 1.35, 1.35)
+                if index < len(nodes) - 1:
+                    painter.drawLine(node, nodes[index + 1])
+            painter.setPen(QPen(hot, 0.9))
+            painter.drawLine(QPointF(center.x() - 3.6, center.y()), QPointF(center.x() + 3.6, center.y()))
+            painter.drawLine(QPointF(center.x(), center.y() - 3.4), QPointF(center.x(), center.y() + 3.4))
+            painter.drawEllipse(center, 2.1, 2.1)
+            active_node = int(phase * len(nodes)) % len(nodes)
+            for index, node in enumerate(nodes):
+                painter.setPen(QPen(hot if index == active_node else dim, 0.92))
+                radius = 1.55 if index == active_node else 1.08
+                painter.drawEllipse(node, radius, radius)
         elif self._agent_id == "codex":
-            prism = QPolygonF([
-                QPointF(center.x(), center.y() - 12.5),
-                QPointF(center.x() + 11.8, center.y() + 1.5),
-                QPointF(center.x(), center.y() + 12.5),
-                QPointF(center.x() - 11.8, center.y() + 1.5),
-            ])
+            top = QPointF(center.x(), center.y() - 13.0)
+            right = QPointF(center.x() + 12.5, center.y() - 1.4)
+            lower_right = QPointF(center.x() + 7.0, center.y() + 12.0)
+            lower_left = QPointF(center.x() - 7.0, center.y() + 12.0)
+            left = QPointF(center.x() - 12.5, center.y() - 1.4)
+            spine = QPointF(center.x(), center.y() + 3.4)
+            prism = QPolygonF([top, right, lower_right, lower_left, left])
+            painter.setPen(QPen(hot, 0.95))
             painter.drawPolygon(prism)
             painter.setPen(QPen(dim, 0.75))
-            painter.drawLine(QPointF(center.x(), center.y() - 8.5), QPointF(center.x(), center.y() + 8.5))
-            painter.drawLine(QPointF(center.x() - 6.7, center.y() + 1.5), QPointF(center.x() + 6.7, center.y() + 1.5))
+            painter.drawLine(top, spine)
+            painter.drawLine(left, spine)
+            painter.drawLine(right, spine)
+            painter.drawLine(spine, QPointF(center.x(), center.y() + 11.4))
+            painter.setPen(QPen(ghost, 0.56))
+            painter.drawLine(QPointF(center.x() - 5.8, center.y() - 6.2), QPointF(center.x() + 5.8, center.y() - 6.2))
+            painter.drawLine(QPointF(center.x() - 8.0, center.y() + 3.2), QPointF(center.x() + 8.0, center.y() + 3.2))
+            painter.setPen(QPen(hot, 0.82))
+            painter.drawLine(QPointF(center.x() - 3.6, center.y() - 0.7), QPointF(center.x() - 0.8, center.y() + 2.1))
+            painter.drawLine(QPointF(center.x() - 0.8, center.y() + 2.1), QPointF(center.x() - 3.6, center.y() + 4.9))
+            painter.drawLine(QPointF(center.x() + 1.8, center.y() + 4.8), QPointF(center.x() + 5.0, center.y() - 0.8))
         elif self._agent_id == "cursor":
             path = QPainterPath()
-            path.moveTo(center.x() - 9.8, center.y() - 12.5)
-            path.lineTo(center.x() + 12.8, center.y() + 0.2)
-            path.lineTo(center.x() + 1.9, center.y() + 2.0)
-            path.lineTo(center.x() + 6.6, center.y() + 12.8)
-            path.lineTo(center.x() - 9.8, center.y() - 12.5)
+            path.moveTo(center.x() - 11.0, center.y() - 13.0)
+            path.lineTo(center.x() + 13.8, center.y() - 0.6)
+            path.lineTo(center.x() + 2.0, center.y() + 1.6)
+            path.lineTo(center.x() + 6.8, center.y() + 13.2)
+            path.lineTo(center.x() - 2.4, center.y() + 9.2)
+            path.lineTo(center.x() - 11.0, center.y() - 13.0)
             painter.drawPath(path)
             painter.setPen(QPen(dim, 0.8))
-            painter.drawLine(QPointF(center.x() + 0.4, center.y() + 3.4), QPointF(center.x() + 10.2, center.y() + 12.5))
+            painter.drawLine(QPointF(center.x() + 0.4, center.y() + 3.4), QPointF(center.x() + 10.6, center.y() + 12.8))
+            painter.drawLine(QPointF(center.x() - 6.0, center.y() - 4.4), QPointF(center.x() + 3.8, center.y() - 1.4))
+            prompt = QPainterPath()
+            prompt.moveTo(center.x() - 13.2, center.y() + 9.2)
+            prompt.cubicTo(
+                center.x() - 6.0,
+                center.y() + 5.8,
+                center.x() + 1.2,
+                center.y() + 8.8,
+                center.x() + 9.8,
+                center.y() + 5.4,
+            )
+            painter.setPen(QPen(ghost, 0.58))
+            painter.drawPath(prompt)
+            cursor_x = center.x() + 11.6 + math.sin(phase * math.tau) * 0.8
+            painter.setPen(QPen(hot, 0.9))
+            painter.drawLine(QPointF(cursor_x, center.y() + 1.8), QPointF(cursor_x, center.y() + 9.6))
         elif self._agent_id == "vscode":
             painter.drawLine(QPointF(center.x() - 13.0, center.y()), QPointF(center.x() - 3.2, center.y() - 10.5))
             painter.drawLine(QPointF(center.x() - 13.0, center.y()), QPointF(center.x() - 3.2, center.y() + 10.5))
