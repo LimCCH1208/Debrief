@@ -86,7 +86,8 @@ class ProjectIntakeSignal(QFrame):
         rect = QRectF(self.rect()).adjusted(0.5, 4.5, -0.5, -4.5)
         self._paint_shell(painter, rect)
 
-        if self._compact:
+        compact = self._compact or rect.width() < 660
+        if compact:
             self._paint_compact(painter, rect)
         else:
             self._paint_full(painter, rect)

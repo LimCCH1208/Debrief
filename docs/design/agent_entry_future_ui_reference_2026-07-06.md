@@ -389,3 +389,23 @@ Verification screenshots:
 - `tools/test_reports/ui_audit/335_onboarding_overlay_focus_path_pixel_lab.png`
 - `tools/test_reports/ui_audit/336_onboarding_overlay_centered_pixel_lab.png`
 - `tools/test_reports/ui_audit/337_onboarding_overlay_last_step_pixel_lab.png`
+
+## Drop Zone Local Intake Follow-Up
+
+The direct project-drop entry now matches the Agent entry surface:
+
+- The old blue eyebrow and mixed blue/warm wash were replaced by monochrome
+  pixel system labels: `LOCAL PROJECT / INTAKE`, `DRAG FOLDER TO START`, and
+  `LOCAL SOURCE`.
+- The background now uses a sparse moving dot field, thin diagonal vector
+  routes, and one cold-white horizon line instead of colored gradients.
+- The existing `ProjectIntakeSignal` remains the focal object, but it now
+  switches to compact drawing on narrow widths so the intake copy does not clip.
+- The result keeps the zero-onboarding drag target readable while making the
+  empty project state feel like the same de-materialized digital space as the
+  first Agent screen.
+
+Verification screenshots:
+
+- `tools/test_reports/ui_audit/338_drop_zone_local_project_intake_pixel_lab.png`
+- `tools/test_reports/ui_audit/339_drop_zone_local_project_intake_compact_pixel_lab.png`

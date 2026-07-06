@@ -28,6 +28,7 @@ def test_drop_zone_uses_project_intake_signal(monkeypatch) -> None:
     monkeypatch.setenv("DEBRIEF_REDUCE_MOTION", "1")
     from PySide6.QtWidgets import QApplication
 
+    from debrief.ui.agent_discovery_view import _PixelLabel
     from debrief.ui.drop_zone import DropZone
     from debrief.ui.project_intake_signal import ProjectIntakeSignal
 
@@ -44,6 +45,9 @@ def test_drop_zone_uses_project_intake_signal(monkeypatch) -> None:
         assert signal.accessibleDescription() == "项目文件夹接入后会依次进入本地代码、证据索引和复盘路径"
         assert zone.accessibleName() == "项目接入空状态"
         assert "证据索引" in zone.accessibleDescription()
+        pixel_labels = {label.text() for label in zone.findChildren(_PixelLabel)}
+        assert "LOCAL PROJECT / INTAKE" in pixel_labels
+        assert "DRAG FOLDER TO START" in pixel_labels
         assert not signal._timer.isActive()
     finally:
         zone.close()
