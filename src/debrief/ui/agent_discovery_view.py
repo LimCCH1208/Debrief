@@ -941,6 +941,54 @@ class _ProjectEvidenceGlyph(QFrame):
         painter.end()
 
 
+class _ProjectReplayGate(QFrame):
+    """Small dematerialized command gate for opening a project replay."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setFixedSize(104, 42)
+        self.setAccessibleName("项目复盘启动门")
+        self.setAccessibleDescription("点击项目卡进入复盘")
+        self.setStyleSheet("background: transparent; border: none;")
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 2.5, -0.5, -2.5)
+
+        _paint_corner_frame(painter, rect, alpha=12, corner=7.0)
+        top = QLinearGradient(QPointF(rect.left() + 6, rect.top() + 1.0), QPointF(rect.right() - 6, rect.top() + 1.0))
+        top.setColorAt(0.0, QColor(255, 255, 255, 0))
+        top.setColorAt(0.48, QColor(255, 255, 255, 40))
+        top.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(top), 0.72))
+        painter.drawLine(QPointF(rect.left() + 6, rect.top() + 1.0), QPointF(rect.right() - 6, rect.top() + 1.0))
+
+        _draw_pixel_text(
+            painter,
+            QPointF(rect.left() + 8, rect.top() + 5),
+            "OPEN",
+            scale=1,
+            color=_with_alpha(theme.FG_FAINT, 118),
+        )
+        font = QFont()
+        font.setPointSize(10)
+        font.setBold(True)
+        painter.setFont(font)
+        painter.setPen(QColor(theme.FG))
+        painter.drawText(rect.adjusted(7, 13, -18, -1), Qt.AlignmentFlag.AlignCenter, "进入复盘")
+
+        arrow_y = rect.center().y() + 8.0
+        painter.setPen(QPen(QColor(255, 255, 255, 66), 0.68))
+        painter.drawLine(QPointF(rect.right() - 13, arrow_y - 3.5), QPointF(rect.right() - 8, arrow_y))
+        painter.drawLine(QPointF(rect.right() - 13, arrow_y + 3.5), QPointF(rect.right() - 8, arrow_y))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(245, 248, 250, 72))
+        painter.drawEllipse(QPointF(rect.right() - 5.5, arrow_y), 1.0, 1.0)
+        painter.end()
+
+
 class ProjectCard(QFrame):
     """A review-ready project row rendered inside the list widget."""
     clicked = Signal()
@@ -995,13 +1043,7 @@ class ProjectCard(QFrame):
         head.addWidget(name, 1)
         date = _Chip(_short_date(project.last_active), tone="neutral")
         head.addWidget(date)
-        action = QLabel("进入复盘")
-        action.setStyleSheet(
-            f"color: {theme.FG}; font-size: 12px; font-weight: 680; "
-            "background: transparent; border: none; border-top: 1px solid rgba(255,255,255,38); "
-            "padding: 4px 0 2px 0;"
-        )
-        head.addWidget(action)
+        head.addWidget(_ProjectReplayGate(), 0, Qt.AlignmentFlag.AlignTop)
         root.addLayout(head)
 
         if tagline:
