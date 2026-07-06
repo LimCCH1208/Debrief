@@ -33,15 +33,42 @@ from .agent_discovery_view import _PixelLabel, _draw_pixel_text, _pixel_text_siz
 _NODE_DIM = "#777F89"
 _NODE_MID = "#B7BFC8"
 _NODE_HOT = "#F2F5F8"
-_PANEL_BASE = "#08090B"
-_PANEL_SURFACE = "#111318"
-_PANEL_LIFT = "#181B20"
-_PANEL_EDGE = "rgba(255,255,255,26)"
 
 def _alpha(color: str | QColor, value: int) -> QColor:
     qcolor = QColor(color)
     qcolor.setAlpha(max(0, min(255, int(value))))
     return qcolor
+
+
+def _paint_corner_frame(
+    painter: QPainter,
+    rect: QRectF,
+    *,
+    alpha: int = 20,
+    corner: float = 14.0,
+) -> None:
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    painter.setPen(QPen(QColor(255, 255, 255, alpha), 0.72))
+    painter.drawLine(QPointF(rect.left(), rect.top() + corner), QPointF(rect.left(), rect.top()))
+    painter.drawLine(QPointF(rect.left(), rect.top()), QPointF(rect.left() + corner, rect.top()))
+    painter.drawLine(QPointF(rect.right() - corner, rect.top()), QPointF(rect.right(), rect.top()))
+    painter.drawLine(QPointF(rect.right(), rect.top()), QPointF(rect.right(), rect.top() + corner))
+    painter.drawLine(QPointF(rect.left(), rect.bottom() - corner), QPointF(rect.left(), rect.bottom()))
+    painter.drawLine(QPointF(rect.left(), rect.bottom()), QPointF(rect.left() + corner, rect.bottom()))
+    painter.drawLine(QPointF(rect.right() - corner, rect.bottom()), QPointF(rect.right(), rect.bottom()))
+    painter.drawLine(QPointF(rect.right(), rect.bottom() - corner), QPointF(rect.right(), rect.bottom()))
+
+
+def _paint_top_signal(painter: QPainter, rect: QRectF, *, alpha: int = 34) -> None:
+    signal = QLinearGradient(
+        QPointF(rect.left() + 18, rect.top() + 1.2),
+        QPointF(rect.right() - 18, rect.top() + 1.2),
+    )
+    signal.setColorAt(0.0, QColor(255, 255, 255, 0))
+    signal.setColorAt(0.34, QColor(255, 255, 255, alpha))
+    signal.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setPen(QPen(QBrush(signal), 0.72))
+    painter.drawLine(QPointF(rect.left() + 18, rect.top() + 1.2), QPointF(rect.right() - 18, rect.top() + 1.2))
 
 
 class _ImportReturnButton(QPushButton):
@@ -64,13 +91,16 @@ class _ImportReturnButton(QPushButton):
         engaged = enabled and (self.underMouse() or self.hasFocus() or self.isDown())
         pressed = enabled and self.isDown()
 
-        painter.setPen(QPen(_alpha(_NODE_HOT, 92 if engaged else 54 if enabled else 24), 1.0))
-        painter.setBrush(QColor(10 if not pressed else 17, 11 if not pressed else 18, 13 if not pressed else 20, 242 if enabled else 156))
-        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+        painter.fillRect(
+            rect.adjusted(1, 1, -1, -1),
+            QColor(255, 255, 255, 18 if pressed else 12 if engaged else 7 if enabled else 3),
+        )
+        _paint_corner_frame(painter, rect, alpha=58 if engaged else 32 if enabled else 13, corner=11.0)
+        _paint_top_signal(painter, rect, alpha=28 if engaged else 15 if enabled else 6)
 
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(_alpha(_NODE_HOT, 104 if engaged else 58 if enabled else 18))
-        painter.drawRoundedRect(QRectF(rect.left() + 1, rect.top() + 7, 2.0, rect.height() - 14), 1, 1)
+        painter.drawRect(QRectF(rect.left() + 1, rect.top() + 7, 1.6, rect.height() - 14))
 
         node = QPointF(rect.left() + 18, rect.center().y())
         painter.setBrush(QColor(0, 0, 0, 60))
@@ -197,21 +227,9 @@ class _ImportIssueRail(QFrame):
         painter.end()
 
     def _paint_material(self, painter: QPainter, rect: QRectF) -> None:
-        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        material.setColorAt(0.0, QColor(255, 255, 255, 11))
-        material.setColorAt(0.33, _alpha(_NODE_MID, 14))
-        material.setColorAt(0.70, _alpha(_PANEL_LIFT, 218))
-        material.setColorAt(1.0, QColor(0, 0, 0, 18))
-        painter.setPen(QPen(QColor(255, 255, 255, 24), 1))
-        painter.setBrush(QBrush(material))
-        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
-
-        top_glow = QLinearGradient(rect.topLeft(), rect.topRight())
-        top_glow.setColorAt(0.0, QColor(255, 255, 255, 0))
-        top_glow.setColorAt(0.5, _alpha(_NODE_HOT, 42))
-        top_glow.setColorAt(1.0, QColor(255, 255, 255, 0))
-        painter.setPen(QPen(QBrush(top_glow), 1.2))
-        painter.drawLine(QPointF(rect.left() + 13, rect.top() + 1), QPointF(rect.right() - 13, rect.top() + 1))
+        painter.fillRect(rect.adjusted(1, 1, -1, -1), QColor(255, 255, 255, 6))
+        _paint_corner_frame(painter, rect, alpha=22, corner=16.0)
+        _paint_top_signal(painter, rect, alpha=28)
 
     def _paint_header(self, painter: QPainter, rect: QRectF) -> None:
         _draw_pixel_text(
@@ -326,7 +344,7 @@ class _ImportIssueRail(QFrame):
             QPointF(center.x() + radius, center.y() + radius),
         )
         prism_material.setColorAt(0.0, QColor(255, 255, 255, 30))
-        prism_material.setColorAt(0.46, _alpha(_PANEL_LIFT, 218))
+        prism_material.setColorAt(0.46, QColor(9, 10, 12, 218))
         prism_material.setColorAt(0.78, _alpha(_NODE_MID, 34))
         prism_material.setColorAt(1.0, QColor(0, 0, 0, 50))
         painter.setBrush(QBrush(prism_material))
@@ -443,7 +461,7 @@ class _ImportIssueRail(QFrame):
         gradient.setColorAt(1.0, QColor(255, 255, 255, 0))
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QBrush(gradient))
-        painter.drawRoundedRect(beam, theme.RADIUS_LG, theme.RADIUS_LG)
+        painter.drawRect(beam)
 
     def _paint_stage_path(self, painter: QPainter, rect: QRectF) -> None:
         left = rect.left() + 14
@@ -513,6 +531,41 @@ class _ImportIssueRail(QFrame):
             )
 
 
+class _ImportPanelFrame(QFrame):
+    """Thin dematerialized frame used by the import issue dialog."""
+
+    def __init__(
+        self,
+        *,
+        fill_alpha: int = 5,
+        frame_alpha: int = 18,
+        signal_alpha: int = 24,
+        left_signal: bool = False,
+        parent: QWidget | None = None,
+    ):
+        super().__init__(parent)
+        self._fill_alpha = fill_alpha
+        self._frame_alpha = frame_alpha
+        self._signal_alpha = signal_alpha
+        self._left_signal = left_signal
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, False)
+        self.setStyleSheet("background: transparent; border: none; QLabel { background: transparent; }")
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        painter.fillRect(rect.adjusted(1, 1, -1, -1), QColor(255, 255, 255, self._fill_alpha))
+        _paint_corner_frame(painter, rect, alpha=self._frame_alpha, corner=14.0)
+        _paint_top_signal(painter, rect, alpha=self._signal_alpha)
+        if self._left_signal:
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(_alpha(_NODE_HOT, 72))
+            painter.drawRect(QRectF(rect.left() + 1, rect.top() + 12, 1.5, rect.height() - 24))
+        painter.end()
+
+
 class ProjectImportIssueDialog(QDialog):
     """A material dialog for project intake validation/import failures."""
 
@@ -533,8 +586,9 @@ class ProjectImportIssueDialog(QDialog):
         self.setWindowTitle(title)
         self.setAccessibleName("项目接入问题")
         self.setMinimumWidth(720)
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, False)
         self.setStyleSheet(
-            f"QDialog {{ background: {_PANEL_BASE}; color: {theme.FG}; }}"
+            f"QDialog {{ background: #000000; color: {theme.FG}; }}"
             "QLabel { background: transparent; }"
         )
 
@@ -542,13 +596,8 @@ class ProjectImportIssueDialog(QDialog):
         layout.setContentsMargins(18, 18, 18, 16)
         layout.setSpacing(12)
 
-        hero = QFrame()
+        hero = _ImportPanelFrame(fill_alpha=7, frame_alpha=22, signal_alpha=28)
         hero.setObjectName("ImportIssueHero")
-        hero.setStyleSheet(
-            f"QFrame#ImportIssueHero {{ background: {_PANEL_SURFACE}; "
-            f"border: 1px solid {_PANEL_EDGE}; border-radius: {theme.RADIUS_LG}px; }}"
-            "QLabel { background: transparent; }"
-        )
         hero_layout = QHBoxLayout(hero)
         hero_layout.setContentsMargins(16, 15, 16, 16)
         hero_layout.setSpacing(16)
@@ -571,9 +620,10 @@ class ProjectImportIssueDialog(QDialog):
 
         self._stage = QLabel(f"失败定位 · {self._FAILED_LABELS[failed_step]}")
         self._stage.setStyleSheet(
-            f"color: {theme.FG}; background: rgba(255,255,255,8); "
-            f"border: 1px solid {_PANEL_EDGE}; border-radius: {theme.RADIUS_LG}px; "
-            f"border-left: 3px solid {_NODE_HOT}; "
+            f"color: {theme.FG}; background: transparent; "
+            "border: none; border-top: 1px solid rgba(255,255,255,28); "
+            "border-bottom: 1px solid rgba(255,255,255,12); "
+            "border-left: 1px solid rgba(255,255,255,82); "
             "padding: 8px 10px; font-size: 12px; font-weight: 650;"
         )
         copy.addWidget(self._stage)
@@ -584,12 +634,8 @@ class ProjectImportIssueDialog(QDialog):
         hero_layout.addWidget(self._rail, 5)
         layout.addWidget(hero)
 
-        path_box = QFrame()
+        path_box = _ImportPanelFrame(fill_alpha=4, frame_alpha=15, signal_alpha=16, left_signal=True)
         path_box.setObjectName("ImportIssuePath")
-        path_box.setStyleSheet(
-            f"QFrame#ImportIssuePath {{ background: rgba(255,255,255,6); "
-            f"border: 1px solid {_PANEL_EDGE}; border-radius: {theme.RADIUS_LG}px; }}"
-        )
         path_layout = QVBoxLayout(path_box)
         path_layout.setContentsMargins(12, 10, 12, 10)
         path_layout.setSpacing(4)
@@ -603,19 +649,15 @@ class ProjectImportIssueDialog(QDialog):
         else:
             path_box.hide()
 
-        recovery_box = QFrame()
+        recovery_box = _ImportPanelFrame(fill_alpha=5, frame_alpha=17, signal_alpha=20)
         recovery_box.setObjectName("ImportIssueRecovery")
-        recovery_box.setStyleSheet(
-            f"QFrame#ImportIssueRecovery {{ background: {_PANEL_SURFACE}; "
-            f"border: 1px solid {_PANEL_EDGE}; border-radius: {theme.RADIUS_LG}px; }}"
-        )
         recovery_layout = QHBoxLayout(recovery_box)
         recovery_layout.setContentsMargins(12, 10, 12, 10)
         recovery_layout.setSpacing(10)
         recovery_marker = QLabel()
         recovery_marker.setFixedSize(8, 8)
         recovery_marker.setStyleSheet(
-            f"background: {_NODE_HOT}; border-radius: 4px; border: 1px solid rgba(255,255,255,72);"
+            f"background: {_NODE_HOT}; border: none;"
         )
         recovery_layout.addWidget(recovery_marker, 0, Qt.AlignmentFlag.AlignTop)
         recovery_text = QVBoxLayout()
@@ -636,3 +678,20 @@ class ProjectImportIssueDialog(QDialog):
         self._ok.clicked.connect(self.accept)
         actions.addWidget(self._ok)
         layout.addLayout(actions)
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect())
+        painter.fillRect(rect, QColor(0, 0, 0))
+
+        field = rect.adjusted(16, 16, -16, -16)
+        drift = int((self._rail._phase if hasattr(self, "_rail") else 0.0) * 18)
+        painter.setPen(QPen(QColor(255, 255, 255, 9), 1))
+        for x in range(int(field.left()), int(field.right()), 32):
+            for y in range(int(field.top()), int(field.bottom()), 32):
+                if (x * 5 + y * 7 + drift) % 23 == 0:
+                    painter.drawPoint(QPointF(x, y))
+
+        _paint_corner_frame(painter, field, alpha=12, corner=22.0)
+        painter.end()
