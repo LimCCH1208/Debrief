@@ -116,3 +116,24 @@ Verification screenshots:
 - `tools/test_reports/ui_audit/308_lesson_page_error_pixel_lab.png`
 - `tools/test_reports/ui_audit/309_lesson_page_pixel_lab_bottom.png`
 - `tools/test_reports/ui_audit/310_lesson_page_archive_pixel_lab.png`
+
+## Chat Replay Surface Follow-Up
+
+The AI chat panel now uses the same replay-lab language:
+
+- The empty chat lens is a monochrome `REPLAY LENS` with a thin code ->
+  question -> replay signal path.
+- The message transcript is rendered as black replay cards with white side
+  rails instead of colored prompt/assistant cards.
+- The composer becomes a cold-white evidence-bound input bay with
+  `ASK WITH CODE` pixel labeling.
+- The streaming/error signal helix keeps subtle movement, but all nodes and
+  beams are monochrome.
+- Context binding and quick actions use the local white button system instead
+  of accent-blue controls.
+
+Verification screenshots:
+
+- `tools/test_reports/ui_audit/311_chat_panel_empty_lens_pixel_lab.png`
+- `tools/test_reports/ui_audit/312_chat_panel_bound_lens_pixel_lab.png`
+- `tools/test_reports/ui_audit/313_chat_panel_replay_thread_pixel_lab.png`

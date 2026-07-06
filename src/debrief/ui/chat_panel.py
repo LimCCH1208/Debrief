@@ -8,7 +8,7 @@ from typing import Callable
 
 from PySide6.QtCore import QPointF, QRectF, QObject, QSize, Qt, QThread, QTimer, Signal
 from PySide6.QtGui import (
-    QBrush, QColor, QFont, QKeyEvent, QLinearGradient, QPainter, QPainterPath, QPen,
+    QBrush, QColor, QFont, QKeyEvent, QPainter, QPainterPath, QPen,
     QPolygonF, QTextCharFormat, QTextCursor, QTextLength, QTextTableCellFormat, QTextTableFormat,
 )
 from PySide6.QtWidgets import (
@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (
 )
 
 from . import theme
+from .agent_discovery_view import _PixelLabel, _draw_pixel_text, _pixel_text_size
 from .explanation_card import ExplanationCard
 from .icon_loader import load_icon
 
@@ -92,6 +93,51 @@ def _tone(color: str | QColor, alpha: int) -> QColor:
     return qcolor
 
 
+CHAT_PRIMARY_QSS = f"""
+QPushButton {{
+    background: #1A1C1F;
+    color: {theme.FG};
+    border: 1px solid #3A3F46;
+    border-radius: {theme.RADIUS_LG}px;
+    padding: 8px 15px;
+    font-size: 12px;
+    font-weight: 600;
+}}
+QPushButton:hover {{
+    background: #25282D;
+    border-color: #6C737C;
+}}
+QPushButton:pressed {{
+    background: #111316;
+}}
+QPushButton:disabled {{
+    color: {theme.FG_FAINT};
+    background: #141619;
+    border-color: #25282D;
+}}
+"""
+
+
+CHAT_SECONDARY_QSS = f"""
+QPushButton {{
+    background: transparent;
+    color: {theme.FG_DIM};
+    border: 1px solid #2A2E34;
+    border-radius: {theme.RADIUS_LG}px;
+    padding: 8px 13px;
+    font-size: 12px;
+    font-weight: 600;
+}}
+QPushButton:hover {{
+    color: {theme.FG};
+    border-color: #5A626D;
+}}
+QPushButton:pressed {{
+    background: #141619;
+}}
+"""
+
+
 class _ComposerInputShell(QFrame):
     """Static material slot around the replay input."""
 
@@ -122,33 +168,24 @@ class _ComposerInputShell(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
         active = self._bound_line is not None
-        tone = theme.ACCENT if active else theme.FG_FAINT
 
-        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        material.setColorAt(0.0, QColor(255, 255, 255, 9 if active else 6))
-        material.setColorAt(0.46, _tone(tone, 18 if active else 8))
-        material.setColorAt(1.0, QColor(0, 0, 0, 30))
-        painter.setPen(QPen(_tone(tone, 72 if active else 26), 1))
-        painter.setBrush(QBrush(material))
+        painter.setPen(QPen(QColor(255, 255, 255, 62 if active else 24), 1))
+        painter.setBrush(QColor(13, 14, 16, 224))
         painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
 
-        glow = QLinearGradient(QPointF(rect.left(), rect.top()), QPointF(rect.left(), rect.bottom()))
-        glow.setColorAt(0.0, _tone(tone, 0))
-        glow.setColorAt(0.5, _tone(tone, 112 if active else 40))
-        glow.setColorAt(1.0, _tone(tone, 0))
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QBrush(glow))
+        painter.setBrush(QColor(255, 255, 255, 126 if active else 42))
         painter.drawRoundedRect(QRectF(rect.left() + 2, rect.top() + 9, 2.2, rect.height() - 18), 1.1, 1.1)
 
         floor = QRectF(rect.left() + 13, rect.bottom() - 9, rect.width() - 26, 2)
-        painter.setBrush(_tone(tone, 36 if active else 16))
+        painter.setBrush(QColor(255, 255, 255, 34 if active else 14))
         painter.drawRoundedRect(floor, 1, 1)
 
         for idx in range(3):
             x = rect.right() - 27 + idx * 8
             radius = 2.1 if active and idx == 1 else 1.7
             painter.setPen(QPen(QColor(255, 255, 255, 30 if active else 16), 0.8))
-            painter.setBrush(_tone(tone, 126 if active and idx == 1 else 42))
+            painter.setBrush(QColor(255, 255, 255, 126 if active and idx == 1 else 42))
             painter.drawEllipse(QPointF(x, rect.top() + 13), radius, radius)
         painter.end()
 
@@ -161,11 +198,17 @@ def _shorten(text: str, limit: int) -> str:
 
 
 def _pill_qss(color: str = theme.FG_DIM, background: str | None = None) -> str:
+    bg = background or "#141619"
     return (
-        f"color: {color}; background: {background or theme.BG_ELEVATED}; "
-        f"border: 1px solid #343840; border-radius: {theme.RADIUS_LG}px; "
+        f"color: {color}; background: {bg}; "
+        f"border: 1px solid #2A2E34; border-radius: {theme.RADIUS_LG}px; "
         "padding: 5px 9px; font-size: 11px; font-weight: 600;"
     )
+
+
+def _html_color(color: str) -> str:
+    qcolor = QColor(color)
+    return qcolor.name() if qcolor.isValid() else color
 
 
 class _ChatRepairLens(QWidget):
@@ -221,13 +264,16 @@ class _ChatRepairLens(QWidget):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(12, 12, -12, -12)
 
-        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        material.setColorAt(0.0, QColor(255, 255, 255, 9))
-        material.setColorAt(0.46, _tone(theme.DEBT_PRIMARY, 20))
-        material.setColorAt(1.0, QColor(0, 0, 0, 0))
         painter.setPen(QPen(QColor(255, 255, 255, 24), 1))
-        painter.setBrush(QBrush(material))
+        painter.setBrush(QColor(13, 14, 16, 216))
         painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+        _draw_pixel_text(
+            painter,
+            QPointF(rect.left() + 16, rect.top() + 14),
+            "REPLAY LENS",
+            scale=1,
+            color=QColor(255, 255, 255, 90),
+        )
 
         cx = rect.center().x()
         cy = rect.center().y() - rect.height() * 0.06
@@ -245,12 +291,12 @@ class _ChatRepairLens(QWidget):
             painter.drawEllipse(center, radius * (0.78 + layer * 0.18), radius * stretch)
 
         points = [
-            ("代码证据", -0.55, theme.DEBT_PRIMARY),
-            ("疑问", 0.0, theme.ACCENT),
-            ("复盘", 0.55, theme.DEBT_RISK),
+            ("代码证据", -0.55),
+            ("疑问", 0.0),
+            ("复盘", 0.55),
         ]
         node_points: list[QPointF] = []
-        for _label, offset, _tone_color in points:
+        for _label, offset in points:
             node_points.append(QPointF(center.x() + radius * 1.08 * offset, center.y()))
 
         painter.setPen(QPen(QColor(0, 0, 0, 46), 3.0))
@@ -261,29 +307,22 @@ class _ChatRepairLens(QWidget):
         pulse_x = node_points[0].x() + (node_points[-1].x() - node_points[0].x()) * self._phase
         pulse = QPointF(pulse_x, center.y())
         tail = QPointF(max(node_points[0].x(), pulse_x - radius * 0.46), center.y())
-        painter.setPen(QPen(_tone(theme.DEBT_PRIMARY, 64), 1.8))
+        painter.setPen(QPen(QColor(255, 255, 255, 78), 1.8))
         painter.drawLine(tail, pulse)
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(_tone(theme.FG, 82))
+        painter.setBrush(QColor(255, 255, 255, 104))
         painter.drawEllipse(pulse, 2.7, 2.7)
 
-        for idx, (label, _offset, tone_color) in enumerate(points):
+        for idx, (label, _offset) in enumerate(points):
             point = node_points[idx]
             active = idx == (0 if self._file_path else 1)
             node_r = 7 if active else 5.4
-            node_material = QLinearGradient(
-                QPointF(point.x() - node_r, point.y() - node_r),
-                QPointF(point.x() + node_r, point.y() + node_r),
-            )
-            node_material.setColorAt(0, QColor(255, 255, 255, 56 if active else 32))
-            node_material.setColorAt(0.45, _tone(tone_color, 108 if active else 74))
-            node_material.setColorAt(1, QColor(0, 0, 0, 48))
             painter.setBrush(QColor(0, 0, 0, 42))
             painter.drawEllipse(QPointF(point.x() + 1.2, point.y() + 2), node_r + 2, node_r + 2)
-            painter.setBrush(QBrush(node_material))
+            painter.setBrush(QColor(255, 255, 255, 42 if active else 18))
             painter.drawEllipse(point, node_r, node_r)
             painter.setBrush(Qt.BrushStyle.NoBrush)
-            painter.setPen(QPen(_tone(tone_color, 118), 1.0))
+            painter.setPen(QPen(QColor(255, 255, 255, 100 if active else 48), 1.0))
             painter.drawEllipse(point, node_r, node_r)
 
             font = QFont()
@@ -308,8 +347,7 @@ class _ChatRepairLens(QWidget):
         eyebrow.setPointSize(8)
         eyebrow.setBold(True)
         painter.setFont(eyebrow)
-        painter.setPen(QPen(QColor(theme.ACCENT)))
-        painter.drawText(QRectF(rect.left() + 18, top, rect.width() - 36, 14), Qt.AlignmentFlag.AlignCenter, label)
+        _ = label
 
         title_font = QFont()
         title_font.setPointSize(11)
@@ -368,12 +406,8 @@ class _ChatReplayHelix(QWidget):
             QPointF(floor.right(), floor.bottom()),
             QPointF(floor.left(), floor.bottom()),
         ])
-        material = QLinearGradient(floor.topLeft(), floor.bottomRight())
-        material.setColorAt(0.0, QColor(255, 255, 255, 12))
-        material.setColorAt(0.45, _tone(theme.DEBT_PRIMARY, 26))
-        material.setColorAt(1.0, QColor(0, 0, 0, 28))
         painter.setPen(QPen(QColor(255, 255, 255, 20), 0.8))
-        painter.setBrush(QBrush(material))
+        painter.setBrush(QColor(13, 14, 16, 214))
         painter.drawPolygon(deck)
 
         self._paint_floor_grid(painter, floor)
@@ -398,12 +432,8 @@ class _ChatReplayHelix(QWidget):
         if self._mode == "running":
             beam_center = floor.left() + floor.width() * (0.12 + 0.76 * self._phase)
             beam = QRectF(beam_center - 30, floor.top(), 60, floor.height())
-            glow = QLinearGradient(beam.topLeft(), beam.bottomRight())
-            glow.setColorAt(0.0, QColor(255, 255, 255, 0))
-            glow.setColorAt(0.5, _tone(theme.ACCENT, 28))
-            glow.setColorAt(1.0, QColor(255, 255, 255, 0))
             painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QBrush(glow))
+            painter.setBrush(QColor(255, 255, 255, 18))
             painter.drawRoundedRect(beam, theme.RADIUS_LG, theme.RADIUS_LG)
 
     def _paint_helix(self, painter: QPainter, floor: QRectF) -> None:
@@ -414,8 +444,6 @@ class _ChatReplayHelix(QWidget):
         amp = min(13.0, floor.height() * 0.22)
         phase = self._phase * math.tau
         samples = 34
-        tone = theme.DEBT_RISK if self._mode == "error" else theme.DEBT_PRIMARY
-
         paths: list[QPainterPath] = []
         for strand in (0, math.pi):
             path = QPainterPath()
@@ -433,7 +461,7 @@ class _ChatReplayHelix(QWidget):
         for path in paths:
             painter.drawPath(path.translated(1.5, 2.2))
 
-        painter.setPen(QPen(_tone(tone, 78), 1.5))
+        painter.setPen(QPen(QColor(255, 255, 255, 82), 1.5))
         painter.drawPath(paths[0])
         painter.setPen(QPen(QColor(255, 255, 255, 38), 1.0))
         painter.drawPath(paths[1])
@@ -452,18 +480,11 @@ class _ChatReplayHelix(QWidget):
             x = left + width * index / max(1, len(self._STAGES) - 1)
             active = index == active_index
             radius = 6.8 if active else 5.2
-            node_tone = theme.DEBT_RISK if self._mode == "error" and active else (
-                theme.ACCENT if active else theme.DEBT_SECONDARY
-            )
-            node = QLinearGradient(QPointF(x - radius, center_y - radius), QPointF(x + radius, center_y + radius))
-            node.setColorAt(0.0, QColor(255, 255, 255, 52 if active else 30))
-            node.setColorAt(0.48, _tone(node_tone, 126 if active else 78))
-            node.setColorAt(1.0, QColor(0, 0, 0, 64))
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QColor(0, 0, 0, 52))
             painter.drawEllipse(QPointF(x + 1.2, center_y + 2.0), radius + 2.6, radius + 2.6)
-            painter.setPen(QPen(_tone(node_tone, 128), 1.0))
-            painter.setBrush(QBrush(node))
+            painter.setPen(QPen(QColor(255, 255, 255, 104 if active else 48), 1.0))
+            painter.setBrush(QColor(255, 255, 255, 42 if active else 18))
             painter.drawEllipse(QPointF(x, center_y), radius, radius)
 
             font = QFont()
@@ -573,22 +594,12 @@ class _ChatReplaySignal(QFrame):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-        tone = theme.DEBT_RISK if self._mode == "error" else theme.DEBT_PRIMARY
-
-        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        material.setColorAt(0.0, QColor(255, 255, 255, 10))
-        material.setColorAt(0.38, _tone(tone, 20))
-        material.setColorAt(1.0, QColor(0, 0, 0, 0))
         painter.setPen(QPen(QColor(255, 255, 255, 22), 1))
-        painter.setBrush(QBrush(material))
+        painter.setBrush(QColor(14, 15, 17, 224))
         painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
 
         painter.setPen(Qt.PenStyle.NoPen)
-        beam = QLinearGradient(QPointF(rect.left(), rect.top()), QPointF(rect.left() + 18, rect.bottom()))
-        beam.setColorAt(0.0, _tone(tone, 0))
-        beam.setColorAt(0.52, _tone(tone, 92))
-        beam.setColorAt(1.0, _tone(tone, 0))
-        painter.setBrush(QBrush(beam))
+        painter.setBrush(QColor(255, 255, 255, 108 if self._mode != "error" else 72))
         painter.drawRoundedRect(QRectF(rect.left() + 1, rect.top() + 8, 3, rect.height() - 16), 1.5, 1.5)
         painter.end()
 
@@ -615,10 +626,9 @@ class ChatPanel(QWidget):
 
         header_row = QHBoxLayout()
         self._context_label = QLabel("尚未选中代码")
-        # Workflow B+: 加左 2px accent 竖线让 "选中代码上下文" 区域有视觉锚点
         self._context_label.setStyleSheet(
             f"color: {theme.FG_DIM}; font-size: 12px; background: transparent; "
-            f"border-left: 2px solid {theme.ACCENT}; padding-left: 10px;"
+            "border-left: 2px solid #8A8F98; padding-left: 10px;"
         )
         # Step 2e+: 防止长文件路径/长行 snippet 撑宽 chat 区导致 splitter 抖动
         from PySide6.QtWidgets import QSizePolicy
@@ -635,21 +645,7 @@ class ChatPanel(QWidget):
         except Exception:
             pass
         self._quick_btn.setStyleSheet(
-            f"QPushButton#primaryQuickBtn {{"
-            f"  background: {theme.BG_ELEVATED}; color: {theme.FG}; font-weight: 700;"
-            f"  border: 1px solid {theme.BORDER_HOT}; border-radius: 7px;"
-            f"  padding: 8px 17px;"
-            f"}}"
-            f"QPushButton#primaryQuickBtn:hover {{"
-            f"  background: {theme.BG_SELECTED};"
-            f"}}"
-            f"QPushButton#primaryQuickBtn:pressed {{"
-            f"  background: {theme.BG_HOVER};"
-            f"}}"
-            f"QPushButton#primaryQuickBtn:disabled {{"
-            f"  background: {theme.BG_HOVER}; color: {theme.FG_DIM};"
-            f"  border: 1px solid {theme.BORDER};"
-            f"}}"
+            CHAT_PRIMARY_QSS
         )
         self._quick_btn.setEnabled(False)  # 没选中行时不可点
         self._quick_btn.clicked.connect(self._on_quick_btn_clicked)
@@ -672,14 +668,13 @@ class ChatPanel(QWidget):
         f.setPointSize(10)
         self._view.setFont(f)
         self._view.setStyleSheet(
-            f"QTextBrowser {{ background: qlineargradient(x1:0, y1:0, x2:1, y2:1, "
-            f"stop:0 {theme.BG_SURFACE}, stop:1 {theme.BG_PANEL}); color: {theme.FG}; "
-            f"border: 1px solid {theme.BORDER_SOFT}; "
+            f"QTextBrowser {{ background: #0D0E10; color: {theme.FG}; "
+            "border: 1px solid #22262B; "
             f"border-radius: {theme.RADIUS_LG}px; padding: 4px; }}"
             f"QTextBrowser QScrollBar:vertical {{ background: transparent; width: 8px; margin: 4px 2px 4px 2px; }}"
-            f"QTextBrowser QScrollBar::handle:vertical {{ background: rgba(255,255,255,42); "
+            f"QTextBrowser QScrollBar::handle:vertical {{ background: #343A42; "
             f"border-radius: 4px; min-height: 34px; }}"
-            f"QTextBrowser QScrollBar::handle:vertical:hover {{ background: rgba(255,255,255,66); }}"
+            f"QTextBrowser QScrollBar::handle:vertical:hover {{ background: #515963; }}"
             f"QTextBrowser QScrollBar::add-line:vertical, QTextBrowser QScrollBar::sub-line:vertical {{ height: 0px; }}"
             f"QTextBrowser QScrollBar::add-page:vertical, QTextBrowser QScrollBar::sub-page:vertical {{ background: transparent; }}"
         )
@@ -696,8 +691,9 @@ class ChatPanel(QWidget):
         self._composer.setObjectName("ChatComposer")
         self._composer.setAccessibleName("AI 复盘输入台")
         self._composer.setStyleSheet(
-            f"QFrame#ChatComposer {{ background: {theme.BG_SURFACE}; "
-            f"border: 1px solid {theme.BORDER_SOFT}; border-radius: {theme.RADIUS_LG}px; }}"
+            "QFrame#ChatComposer { background: #0E0F11; "
+            "border: 1px solid #24282E; "
+            f"border-radius: {theme.RADIUS_LG}px; }}"
             "QLabel { background: transparent; }"
         )
         composer_layout = QVBoxLayout(self._composer)
@@ -705,14 +701,13 @@ class ChatPanel(QWidget):
         composer_layout.setSpacing(7)
         composer_head = QHBoxLayout()
         composer_head.setSpacing(8)
-        composer_title = QLabel("带着代码证据问")
-        composer_title.setStyleSheet(f"color: {theme.FG}; font-size: 12px; font-weight: 700;")
-        composer_head.addWidget(composer_title)
+        composer_title = _PixelLabel("ASK WITH CODE", scale=1, color=theme.FG_FAINT)
+        composer_head.addWidget(composer_title, 0)
         composer_head.addStretch(1)
         self._composer_scope = QLabel("未绑定代码")
         self._composer_scope.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self._composer_scope.setMinimumWidth(82)
-        self._composer_scope.setStyleSheet(_pill_qss(theme.FG_FAINT, theme.BG_PANEL))
+        self._composer_scope.setStyleSheet(_pill_qss(theme.FG_FAINT, "#141619"))
         composer_head.addWidget(self._composer_scope)
         composer_layout.addLayout(composer_head)
 
@@ -733,13 +728,7 @@ class ChatPanel(QWidget):
         except Exception:
             pass
         self._send_btn.setStyleSheet(
-            f"QPushButton#chatSendButton {{"
-            f"  background: {theme.BG_SELECTED}; color: {theme.FG}; font-weight: 700;"
-            f"  border: 1px solid {theme.BORDER_HOT}; border-radius: 8px;"
-            f"  padding: 10px 16px;"
-            f"}}"
-            f"QPushButton#chatSendButton:hover {{ background: {theme.BG_ELEVATED}; }}"
-            f"QPushButton#chatSendButton:pressed {{ background: {theme.BG_HOVER}; }}"
+            CHAT_PRIMARY_QSS
         )
         self._send_btn.clicked.connect(self._submit_input_text)
         composer_body.addWidget(self._send_btn)
@@ -772,7 +761,7 @@ class ChatPanel(QWidget):
             self._quick_btn.setEnabled(False)
             self._lens.set_context(None, None, None)
             self._composer_scope.setText("未绑定代码")
-            self._composer_scope.setStyleSheet(_pill_qss(theme.FG_FAINT, theme.BG_PANEL))
+            self._composer_scope.setStyleSheet(_pill_qss(theme.FG_FAINT, "#141619"))
             self._input_shell.set_bound_line(None)
             self._input.setPlaceholderText("先在左侧点一行代码，再问 AI")
             return
@@ -802,7 +791,7 @@ class ChatPanel(QWidget):
         self._quick_btn.setAccessibleName(f"解释第 {line} 行")
         self._quick_btn.setEnabled(True)
         self._composer_scope.setText(f"绑定第 {line} 行")
-        self._composer_scope.setStyleSheet(_pill_qss(theme.ACCENT, theme.BG_PANEL))
+        self._composer_scope.setStyleSheet(_pill_qss(theme.FG, "#1A1C1F"))
         self._input_shell.set_bound_line(line)
         self._input.setPlaceholderText("继续追问这一行代码，Enter 发送，Shift+Enter 换行")
 
@@ -886,8 +875,9 @@ class ChatPanel(QWidget):
         table_fmt = QTextTableFormat()
         table_fmt.setWidth(QTextLength(QTextLength.Type.PercentageLength, 100))
         table_fmt.setBorder(1)
-        table_fmt.setBorderBrush(QBrush(border))
-        table_fmt.setBackground(QBrush(QColor(background)))
+        surface = QColor("#0E0F11")
+        table_fmt.setBorderBrush(QBrush(QColor(255, 255, 255, 30)))
+        table_fmt.setBackground(QBrush(surface))
         table_fmt.setCellPadding(0)
         table_fmt.setCellSpacing(0)
         table_fmt.setTopMargin(6)
@@ -901,13 +891,13 @@ class ChatPanel(QWidget):
 
         rail = table.cellAt(0, 0)
         rail_fmt = QTextTableCellFormat()
-        rail_fmt.setBackground(QBrush(_tone(accent, 130)))
+        rail_fmt.setBackground(QBrush(QColor(255, 255, 255, 118)))
         rail_fmt.setPadding(0)
         rail.setFormat(rail_fmt)
 
         body_cell = table.cellAt(0, 1)
         body_fmt = QTextTableCellFormat()
-        body_fmt.setBackground(QBrush(QColor(background)))
+        body_fmt.setBackground(QBrush(surface))
         body_fmt.setLeftPadding(14)
         body_fmt.setRightPadding(14)
         body_fmt.setTopPadding(12)
@@ -915,14 +905,18 @@ class ChatPanel(QWidget):
         body_cell.setFormat(body_fmt)
 
         body_cursor = body_cell.firstCursorPosition()
+        eyebrow_color = _html_color(theme.FG_FAINT)
+        title_hex = _html_color(title_color)
+        body_hex = _html_color(body_color)
+        faint_hex = _html_color(theme.FG_FAINT)
         body_cursor.insertHtml(
-            f'<div style="color:{accent}; font-size:10px; font-weight:700;">'
+            f'<div style="color:{eyebrow_color}; font-size:10px; font-weight:700;">'
             f'{_escape(eyebrow)}</div>'
-            f'<div style="color:{title_color}; font-size:14px; font-weight:700; margin-top:4px;">'
+            f'<div style="color:{title_hex}; font-size:14px; font-weight:700; margin-top:4px;">'
             f'{_escape(title)}</div>'
-            f'<div style="color:{body_color}; font-size:12px; margin-top:7px; line-height:1.45;">'
+            f'<div style="color:{body_hex}; font-size:12px; margin-top:7px; line-height:1.45;">'
             f'{_escape(body)}</div>'
-            f'<div style="color:{theme.FG_FAINT}; font-size:11px; margin-top:10px;">'
+            f'<div style="color:{faint_hex}; font-size:11px; margin-top:10px;">'
             f'{_escape(meta)}</div>'
         )
         if response_slot:
@@ -996,9 +990,9 @@ class ChatPanel(QWidget):
     def _insert_empty_replay_card(self, cur: QTextCursor) -> None:
         self._insert_replay_article_card(
             cur,
-            accent=theme.DEBT_RISK,
+            accent=theme.FG_DIM,
             background=theme.BG_PANEL,
-            border=_tone(theme.DEBT_RISK, 48),
+            border=QColor(255, 255, 255, 30),
             eyebrow="需要重试",
             title="复盘未形成",
             body="AI 这次没有返回可读内容。当前代码证据和问题已保留，可以直接重试这次复盘。",
@@ -1018,7 +1012,7 @@ class ChatPanel(QWidget):
             cur.insertBlock()
         cur = self._insert_replay_article_card(
             cur,
-            accent=theme.DEBT_RISK,
+            accent=theme.FG_DIM,
             background=theme.BG_SURFACE,
             border=QColor(255, 255, 255, 30),
             eyebrow="Replay interrupted",
@@ -1054,9 +1048,9 @@ class ChatPanel(QWidget):
             cur.insertBlock()
         cur = self._insert_replay_article_card(
             cur,
-            accent=theme.ACCENT,
+            accent=theme.FG_DIM,
             background=theme.BG_ELEVATED,
-            border=_tone(theme.ACCENT, 44),
+            border=QColor(255, 255, 255, 30),
             eyebrow="你的问题",
             title=text,
             body="debrief 会把这次追问接到当前代码证据上，而不是当成孤立聊天。",
@@ -1071,7 +1065,7 @@ class ChatPanel(QWidget):
         title = "从这行代码展开复盘" if self._current_line else "把问题整理成可回放的理解路径"
         return self._insert_replay_article_card(
             cur,
-            accent=theme.DEBT_PRIMARY,
+            accent=theme.FG_DIM,
             background=theme.BG_PANEL,
             border=QColor(255, 255, 255, 26),
             eyebrow="AI 复盘草稿",
