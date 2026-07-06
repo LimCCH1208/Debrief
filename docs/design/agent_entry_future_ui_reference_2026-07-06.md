@@ -634,3 +634,55 @@ Verification screenshots:
 - `tools/test_reports/ui_audit/360_debt_map_planet_hover_orbit.png`
 - `tools/test_reports/ui_audit/361_project_intake_ai_trace_planet_hover.png`
 - `tools/test_reports/ui_audit/362_project_transition_learning_orbit_planets.png`
+
+## Agent Source Glyph Follow-Up
+
+Reference sampling was performed against live sites before this pass:
+
+- `tools/test_reports/reference_audit/nothing.png`
+- `tools/test_reports/reference_audit/raycast.png`
+- `tools/test_reports/reference_audit/vercel.png`
+- `tools/test_reports/reference_audit/cursor.png`
+- `tools/test_reports/reference_audit/neuralink.png`
+- `tools/test_reports/reference_audit/spline.png`
+- `tools/test_reports/reference_audit/endel.png`
+- `tools/test_reports/reference_audit/oura.png`
+- `tools/test_reports/reference_audit/fantasy.png`
+- `tools/test_reports/reference_audit/apple-design.png`
+
+The Agent selection page now treats each AI provider as a source node rather
+than an app-logo badge:
+
+- Reference decoupling matrix:
+  - Nothing: keep dot-matrix identity and black/white precision; do not import
+    large product-marketing white cards or the cookie-wall composition.
+  - Raycast: keep the command-panel containment, slim border hierarchy, and
+    hover affordance; do not import the saturated red hero glow.
+  - Vercel: keep the single dark field, quiet geometric signal, and code-agent
+    tone; do not turn every section into a large logo monument.
+  - Cursor: keep the dense editor/productivity legitimacy and code-workflow
+    context; do not use beige screenshots or full marketing hero blocks inside
+    the app shell.
+  - Neuralink: keep clinical calm, minimal text, and precise instrumentation;
+    do not use literal medical imagery.
+  - Spline/Fantasy: keep object-in-space and cursor-responsive energy only for
+    selected route nodes; do not flood the product with colorful blobs.
+  - Endel/Oura: keep slow breathing motion and one-object focus; do not import
+    lifestyle/product-photo language into a code teaching tool.
+  - Apple: keep legible spacing, restraint, and native-feeling hierarchy; do
+    not use their bright, glassy system-control hero palette inside Debrief's
+    dark lab shell.
+- The source glyph has been rebuilt as a cold-white aperture: black shell,
+  thin line icon, dot-matrix field, pixel code, and a restrained connector. This
+  borrows Nothing's dot typography, Vercel's monochrome geometry, and Raycast's
+  command-panel containment without copying their color-heavy hero treatments.
+- Agent cards now have a hover state that raises only the border, side rail, and
+  glyph intensity. The page avoids broad glow, material shadows, and colorful
+  blobs, so the first screen stays more like a precise lab surface.
+- The discovery background's remaining blue/mint rails were neutralized into
+  cold white and gray linework to keep the screen inside the current Debrief
+  palette.
+
+Verification screenshot:
+
+- `tools/test_reports/ui_audit/363_agent_discovery_source_node_glyphs.png`

@@ -183,11 +183,15 @@ def test_agent_card_exposes_source_rail(monkeypatch, tmp_path) -> None:
         assert card.height() == 132
         assert card.accessibleName() == "AI 来源: Claude Code"
         assert glyph.accessibleName() == "claude_code AI 记忆源节点"
-        assert glyph.width() == 52
+        assert glyph.width() == 58
         assert "1 个项目" in card.accessibleDescription()
         assert "最近 2026-07-06" in card.accessibleDescription()
         assert rail.accessibleName() == "AI 来源项目索引轨道"
         assert "可选择" in rail.accessibleDescription()
+        glyph.set_hovered(True)
+        assert glyph._hovered
+        glyph.set_hovered(False)
+        assert not glyph._hovered
         card.set_active(True)
         assert "已选中" in rail.accessibleDescription()
     finally:

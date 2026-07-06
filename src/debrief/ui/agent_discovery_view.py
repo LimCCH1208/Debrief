@@ -447,13 +447,19 @@ class _AgentGlyph(QFrame):
         super().__init__(parent)
         self._agent_id = agent_id
         self._active = False
-        self.setFixedSize(52, 46)
+        self._hovered = False
+        self.setFixedSize(58, 48)
         self.setAccessibleName(f"{agent_id} AI 记忆源节点")
         self.setStyleSheet("background: transparent; border: none;")
 
     def set_active(self, active: bool) -> None:
         if self._active != active:
             self._active = active
+            self.update()
+
+    def set_hovered(self, hovered: bool) -> None:
+        if self._hovered != hovered:
+            self._hovered = hovered
             self.update()
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
@@ -463,55 +469,60 @@ class _AgentGlyph(QFrame):
         rect = QRectF(self.rect()).adjusted(1.0, 1.0, -1.0, -1.0)
         accent = QColor(_agent_accent(self._agent_id))
         code = _agent_code(self._agent_id)
+        intensity = 1.0 if self._active else (0.70 if self._hovered else 0.42)
 
-        center = QPointF(rect.left() + 21.5, rect.center().y() - 0.5)
-        aperture = QRectF(center.x() - 17.0, center.y() - 17.0, 34.0, 34.0)
+        shell = rect.adjusted(0.5, 0.5, -0.5, -0.5)
+        center = QPointF(shell.left() + 22.0, shell.center().y())
+        aperture = QRectF(center.x() - 16.5, center.y() - 16.5, 33.0, 33.0)
         label_size = _pixel_text_size(code, scale=1)
-        label_x = rect.right() - label_size.width() - 1
+        label_x = shell.right() - label_size.width() - 2
 
         painter.setPen(Qt.PenStyle.NoPen)
-        if self._active:
-            painter.setBrush(_with_alpha(accent, 18))
-            painter.drawEllipse(center, 21.5, 21.5)
+        painter.setBrush(QColor(0, 0, 0, 86 if self._active else 54))
+        painter.drawRoundedRect(shell, 6, 6)
+        if self._active or self._hovered:
+            painter.setBrush(_with_alpha(accent, 16 if self._active else 8))
+            painter.drawEllipse(center, 22.5, 18.0)
 
-        for row in range(5):
-            for col in range(5):
-                if (row + col + len(code)) % 3 == 0 and not self._active:
+        for col in range(7):
+            for row in range(4):
+                if (row * 2 + col + len(code)) % 4 == 0 and not (self._active or self._hovered):
                     continue
-                point = QPointF(rect.left() + 4 + col * 8, rect.top() + 4 + row * 8)
+                point = QPointF(shell.left() + 4 + col * 7, shell.top() + 5 + row * 9)
                 if abs(point.x() - center.x()) < 4 and abs(point.y() - center.y()) < 4:
                     continue
-                alpha = 18 + row * 5 + col * 4
-                painter.setBrush(_with_alpha(accent, min(78 if self._active else 42, alpha)))
-                painter.drawEllipse(point, 0.72, 0.72)
+                alpha = int((13 + row * 5 + col * 3) * (1.0 + intensity * 0.55))
+                painter.setBrush(_with_alpha(accent, min(86, alpha)))
+                painter.drawEllipse(point, 0.62 + intensity * 0.18, 0.62 + intensity * 0.18)
 
         painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(QPen(QColor(255, 255, 255, 34 if self._active else 18), 0.9))
+        painter.setPen(QPen(QColor(255, 255, 255, int(16 + intensity * 38)), 0.9))
+        painter.drawRoundedRect(shell, 6, 6)
+        painter.setPen(QPen(QColor(255, 255, 255, int(16 + intensity * 44)), 0.9))
         painter.drawEllipse(aperture)
-        painter.setPen(QPen(QColor(255, 255, 255, 12), 0.7))
+        painter.setPen(QPen(QColor(255, 255, 255, int(8 + intensity * 22)), 0.7))
         painter.drawEllipse(center, 11.0, 11.0)
-        painter.drawLine(QPointF(center.x() - 19, center.y()), QPointF(center.x() - 13, center.y()))
-        painter.drawLine(QPointF(center.x() + 13, center.y()), QPointF(center.x() + 19, center.y()))
-        painter.drawLine(QPointF(center.x(), center.y() - 19), QPointF(center.x(), center.y() - 13))
-        painter.drawLine(QPointF(center.x(), center.y() + 13), QPointF(center.x(), center.y() + 19))
+        for offset in (-19, 19):
+            painter.drawLine(QPointF(center.x() + offset, center.y()), QPointF(center.x() + offset * 0.68, center.y()))
+            painter.drawLine(QPointF(center.x(), center.y() + offset), QPointF(center.x(), center.y() + offset * 0.68))
 
-        painter.setPen(QPen(QColor(245, 248, 250, 192 if self._active else 118), 1.0))
+        painter.setPen(QPen(QColor(245, 248, 250, int(104 + intensity * 100)), 1.0))
         if self._agent_id == "claude_code":
-            painter.drawEllipse(center, 5.4, 5.4)
+            painter.drawEllipse(center, 4.8, 4.8)
             for angle in (-0.82, 0.64, 2.22, 3.74):
-                node = QPointF(center.x() + math.cos(angle) * 12.2, center.y() + math.sin(angle) * 9.4)
+                node = QPointF(center.x() + math.cos(angle) * 12.6, center.y() + math.sin(angle) * 9.2)
                 painter.drawLine(center, node)
                 painter.drawEllipse(node, 1.55, 1.55)
         elif self._agent_id == "codex":
             path = QPainterPath()
-            path.moveTo(center.x(), center.y() - 13)
-            path.lineTo(center.x() + 13, center.y())
-            path.lineTo(center.x(), center.y() + 13)
-            path.lineTo(center.x() - 13, center.y())
+            path.moveTo(center.x(), center.y() - 14)
+            path.lineTo(center.x() + 13.5, center.y() + 2)
+            path.lineTo(center.x(), center.y() + 14)
+            path.lineTo(center.x() - 13.5, center.y() + 2)
             path.closeSubpath()
             painter.drawPath(path)
-            painter.drawLine(QPointF(center.x(), center.y() - 8), QPointF(center.x(), center.y() + 8))
-            painter.drawLine(QPointF(center.x() - 8, center.y()), QPointF(center.x() + 8, center.y()))
+            painter.drawLine(QPointF(center.x(), center.y() - 9), QPointF(center.x(), center.y() + 9))
+            painter.drawLine(QPointF(center.x() - 8, center.y() + 2), QPointF(center.x() + 8, center.y() + 2))
             painter.drawEllipse(center, 1.9, 1.9)
         elif self._agent_id == "cursor":
             poly = QPolygonF([
@@ -546,26 +557,26 @@ class _AgentGlyph(QFrame):
             painter.drawLine(QPointF(center.x() - 12, center.y()), QPointF(center.x() + 12, center.y()))
             painter.drawLine(QPointF(center.x(), center.y() - 12), QPointF(center.x(), center.y() + 12))
 
-        painter.setPen(QPen(_with_alpha(accent, 120 if self._active else 52), 0.8))
+        painter.setPen(QPen(_with_alpha(accent, int(42 + intensity * 96)), 0.8))
         painter.drawLine(QPointF(center.x() + 18, center.y()), QPointF(label_x - 4, center.y()))
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(_with_alpha(accent, 132 if self._active else 58))
+        painter.setBrush(_with_alpha(accent, int(50 + intensity * 94)))
         painter.drawEllipse(QPointF(label_x - 4, center.y()), 1.35, 1.35)
 
-        label_rect = QRectF(label_x - 3, rect.top() + 8, label_size.width() + 6, 12)
+        label_rect = QRectF(label_x - 3, shell.top() + 8, label_size.width() + 6, 12)
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(0, 0, 0, 118 if self._active else 72))
+        painter.setBrush(QColor(0, 0, 0, 128 if (self._active or self._hovered) else 82))
         painter.drawRoundedRect(label_rect, 2.5, 2.5)
         _draw_pixel_text(
             painter,
-            QPointF(label_x, rect.top() + 10),
+            QPointF(label_x, shell.top() + 10),
             code,
             scale=1,
-            color=QColor(247, 249, 251, 206 if self._active else 128),
+            color=QColor(247, 249, 251, int(126 + intensity * 86)),
         )
 
-        painter.setPen(QPen(_with_alpha(accent, 118 if self._active else 34), 0.75))
-        painter.drawLine(QPointF(rect.left() + 5, rect.bottom() - 2.0), QPointF(rect.right() - 6, rect.bottom() - 2.0))
+        painter.setPen(QPen(_with_alpha(accent, int(28 + intensity * 100)), 0.75))
+        painter.drawLine(QPointF(shell.left() + 5, shell.bottom() - 2.0), QPointF(shell.right() - 6, shell.bottom() - 2.0))
         if self._active:
             painter.setPen(QPen(QColor(255, 255, 255, 58), 0.9))
             painter.drawArc(aperture.adjusted(-3, -3, 3, 3), 28 * 16, 116 * 16)
@@ -1769,6 +1780,7 @@ class AgentCard(QFrame):
         self._agent_id = agent.id
         self._agent = agent
         self._active = False
+        self._hovered = False
         self._glyph: _AgentGlyph | None = None
         self._source_rail: _AgentSourceRail | None = None
         self.setFixedSize(226, 132)
@@ -1842,29 +1854,44 @@ class AgentCard(QFrame):
     def _refresh_style(self) -> None:
         self.update()
 
+    def enterEvent(self, event):  # noqa: N802 - Qt override
+        self._hovered = True
+        if self._glyph:
+            self._glyph.set_hovered(True)
+        self.update()
+        super().enterEvent(event)
+
+    def leaveEvent(self, event):  # noqa: N802 - Qt override
+        self._hovered = False
+        if self._glyph:
+            self._glyph.set_hovered(False)
+        self.update()
+        super().leaveEvent(event)
+
     def paintEvent(self, event):  # noqa: N802 - Qt override
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
         accent = QColor(_agent_accent(self._agent_id))
+        lift = self._active or self._hovered
 
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(0, 0, 0, 64 if self._active else 38))
+        painter.setBrush(QColor(0, 0, 0, 64 if lift else 38))
         painter.drawRoundedRect(rect.adjusted(1.5, 6.0, -1.5, 1.5), theme.RADIUS_LG, theme.RADIUS_LG)
 
-        border = QColor(theme.FOCUS_RING if self.hasFocus() else (QColor(255, 255, 255, 38) if self._active else QColor(255, 255, 255, 18)))
+        border = QColor(theme.FOCUS_RING if self.hasFocus() else (QColor(255, 255, 255, 42) if lift else QColor(255, 255, 255, 18)))
         painter.setPen(QPen(border, 1.0))
-        painter.setBrush(QColor(14, 16, 19, 244 if self._active else 226))
+        painter.setBrush(QColor(14, 16, 19, 244 if self._active else (235 if self._hovered else 226)))
         painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
 
-        painter.setPen(QPen(QColor(255, 255, 255, 42 if self._active else 15), 1.0))
+        painter.setPen(QPen(QColor(255, 255, 255, 42 if lift else 15), 1.0))
         painter.drawLine(QPointF(rect.left() + 14, rect.top() + 1.2), QPointF(rect.right() - 14, rect.top() + 1.2))
 
         painter.setPen(QPen(QColor(255, 255, 255, 10), 0.8))
         painter.drawRoundedRect(rect.adjusted(6, 6, -6, -6), theme.RADIUS_MD, theme.RADIUS_MD)
 
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(_with_alpha(accent, 160 if self._active else 50))
+        painter.setBrush(_with_alpha(accent, 160 if self._active else (82 if self._hovered else 50)))
         painter.drawRoundedRect(QRectF(rect.left() + 2, rect.top() + 20, 2, rect.height() - 40), 1, 1)
         if self._active:
             painter.setPen(QPen(_with_alpha(accent, 190), 1.0))
@@ -1968,7 +1995,7 @@ class AgentDiscoveryView(QWidget):
             content.right() - 12,
             band_y - 12,
         )
-        painter.setPen(QPen(QColor(118, 177, 219, 18), 1.0))
+        painter.setPen(QPen(QColor(242, 245, 248, 14), 1.0))
         painter.drawPath(flow)
         painter.setPen(QPen(QColor(222, 230, 235, 14), 0.65))
         painter.drawPath(flow)
@@ -1983,7 +2010,7 @@ class AgentDiscoveryView(QWidget):
             content.right() - 70,
             content.bottom() - 104,
         )
-        painter.setPen(QPen(QColor(146, 222, 196, 12), 0.8))
+        painter.setPen(QPen(QColor(185, 193, 202, 11), 0.8))
         painter.drawPath(lower)
 
         anchors = [
