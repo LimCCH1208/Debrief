@@ -907,62 +907,88 @@ class _ProjectEvidenceGlyph(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
         active = self._hovered
-        alpha = 42 if active else 24
 
-        painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(QPen(QColor(255, 255, 255, alpha), 0.75))
-        corner = 7.0
-        painter.drawLine(QPointF(rect.left(), rect.top() + corner), QPointF(rect.left(), rect.top()))
-        painter.drawLine(QPointF(rect.left(), rect.top()), QPointF(rect.left() + corner, rect.top()))
-        painter.drawLine(QPointF(rect.right() - corner, rect.top()), QPointF(rect.right(), rect.top()))
-        painter.drawLine(QPointF(rect.right(), rect.top()), QPointF(rect.right(), rect.top() + corner))
-        painter.drawLine(QPointF(rect.left(), rect.bottom() - corner), QPointF(rect.left(), rect.bottom()))
-        painter.drawLine(QPointF(rect.left(), rect.bottom()), QPointF(rect.left() + corner, rect.bottom()))
-
-        for x_index in range(4):
-            for y_index in range(3):
-                if (x_index + y_index + self._cue_count) % 3 == 0 and not active:
-                    continue
-                point = QPointF(rect.left() + 7 + x_index * 8, rect.top() + 7 + y_index * 8)
-                painter.setPen(Qt.PenStyle.NoPen)
-                painter.setBrush(QColor(236, 240, 242, 30 + x_index * 7 + (18 if active else 0)))
-                painter.drawEllipse(point, 0.65, 0.65)
-
-        center = QPointF(rect.left() + rect.width() * 0.48, rect.center().y() + 1)
-        radius = 9.8 if not self._compact else 8.0
-        painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(QPen(QColor(255, 255, 255, 48 if active else 26), 0.75))
-        painter.drawEllipse(center, radius, radius * 0.72)
-        painter.drawEllipse(center, radius * 0.72, radius)
-
-        path = QPainterPath()
-        path.moveTo(center.x() - radius * 0.82, center.y() + 1)
-        path.cubicTo(
-            center.x() - radius * 0.20,
-            center.y() - radius * 0.74,
-            center.x() + radius * 0.24,
-            center.y() + radius * 0.82,
-            center.x() + radius * 0.86,
-            center.y() - 1,
+        chip = rect.adjusted(3.0, 3.0, -3.0, -3.0)
+        cut = 6.0 if self._compact else 7.0
+        hull = QPolygonF(
+            [
+                QPointF(chip.left() + cut, chip.top()),
+                QPointF(chip.right() - cut * 0.55, chip.top()),
+                QPointF(chip.right(), chip.top() + cut * 0.55),
+                QPointF(chip.right(), chip.bottom() - cut),
+                QPointF(chip.right() - cut, chip.bottom()),
+                QPointF(chip.left() + cut * 0.55, chip.bottom()),
+                QPointF(chip.left(), chip.bottom() - cut * 0.55),
+                QPointF(chip.left(), chip.top() + cut),
+            ]
         )
-        painter.setPen(QPen(QColor(246, 248, 250, 110 if active else 72), 0.9))
+        fill = QLinearGradient(chip.topLeft(), chip.bottomRight())
+        fill.setColorAt(0.0, QColor(255, 255, 255, 17 if active else 10))
+        fill.setColorAt(0.46, QColor(255, 255, 255, 7 if active else 4))
+        fill.setColorAt(1.0, QColor(0, 0, 0, 0))
+        painter.setBrush(QBrush(fill))
+        painter.setPen(QPen(QColor(255, 255, 255, 86 if active else 46), 0.72))
+        painter.drawPolygon(hull)
+
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(QColor(255, 255, 255, 28 if active else 16), 0.62))
+        notch = 4.5
+        painter.drawLine(QPointF(rect.left(), rect.top() + notch), QPointF(rect.left(), rect.top()))
+        painter.drawLine(QPointF(rect.left(), rect.top()), QPointF(rect.left() + notch, rect.top()))
+        painter.drawLine(QPointF(rect.right() - notch, rect.bottom()), QPointF(rect.right(), rect.bottom()))
+        painter.drawLine(QPointF(rect.right(), rect.bottom()), QPointF(rect.right(), rect.bottom() - notch))
+
+        center = chip.center()
+        left_bus = chip.left() + 6.0
+        right_bus = chip.right() - 6.0
+        top_bus = chip.top() + 8.0
+        mid_bus = center.y() + (0.5 if self._compact else 1.0)
+        low_bus = chip.bottom() - 8.0
+        trace_alpha = 46 if active else 28
+        painter.setPen(QPen(QColor(246, 248, 250, trace_alpha), 0.64))
+        painter.drawLine(QPointF(left_bus, top_bus), QPointF(right_bus - 4.0, top_bus))
+        painter.drawLine(QPointF(left_bus + 5.0, mid_bus), QPointF(right_bus, mid_bus))
+        painter.drawLine(QPointF(left_bus + 2.0, low_bus), QPointF(right_bus - 9.0, low_bus))
+        painter.drawLine(QPointF(center.x() - 1.0, top_bus - 1.5), QPointF(center.x() - 1.0, low_bus + 1.5))
+
+        for x_index in range(3):
+            for y_index in range(2):
+                if (x_index * 2 + y_index + self._cue_count) % 4 == 0 and not active:
+                    continue
+                pixel = QRectF(chip.left() + 6 + x_index * 4.8, chip.top() + 11 + y_index * 6.5, 1.35, 1.35)
+                painter.setPen(Qt.PenStyle.NoPen)
+                painter.setBrush(QColor(238, 242, 244, 58 + x_index * 8 + (20 if active else 0)))
+                painter.drawRect(pixel)
+
+        signal = min(6, self._cue_count + self._tech_count)
+        path = QPainterPath()
+        path.moveTo(QPointF(chip.left() + 8.0, chip.bottom() - 9.0))
+        path.cubicTo(
+            chip.left() + chip.width() * 0.34,
+            chip.top() + 6.0 + signal * 0.35,
+            chip.left() + chip.width() * 0.62,
+            chip.bottom() - 4.0 - signal * 0.42,
+            chip.right() - 7.5,
+            chip.top() + 11.0,
+        )
+        painter.setPen(QPen(QColor(248, 250, 252, 122 if active else 82), 0.92))
         painter.drawPath(path)
 
-        score = min(5, self._cue_count + self._tech_count)
         for index in range(3):
             t = (index + 1) / 4
             point = QPointF(
-                center.x() - radius * 0.82 + radius * 1.64 * t,
-                center.y() + math.sin(t * math.pi * 2.0 + score) * radius * 0.34,
+                chip.left() + 8.0 + (chip.width() - 15.5) * t,
+                center.y() + math.sin(t * math.pi + signal * 0.58) * 5.2,
             )
+            radius = 1.55 if index == 1 else 1.16
             painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(246, 248, 250, 94 if index == 1 else 58))
-            painter.drawEllipse(point, 1.8 if index == 1 else 1.35, 1.8 if index == 1 else 1.35)
+            painter.setBrush(QColor(255, 255, 255, 130 if active and index == 1 else 82))
+            painter.drawRect(QRectF(point.x() - radius, point.y() - radius, radius * 2.0, radius * 2.0))
 
         code = f"{self._cue_count:02d}"
         _draw_pixel_text(
             painter,
-            QPointF(rect.right() - _pixel_text_size(code, scale=1).width() - 4, rect.top() + 5),
+            QPointF(chip.right() - _pixel_text_size(code, scale=1).width() - 3.5, chip.top() + 4.5),
             code,
             scale=1,
             color=QColor(247, 249, 251, 164 if active else 108),
