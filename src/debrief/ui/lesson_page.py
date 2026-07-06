@@ -12,7 +12,7 @@ from PySide6.QtCore import (
 def _qpoint(dx: int, dy: int) -> QPoint:
     return QPoint(dx, dy)
 from PySide6.QtGui import (
-    QColor, QFont, QFontMetrics, QLinearGradient, QPainter, QPainterPath, QPen,
+    QBrush, QColor, QFont, QFontMetrics, QLinearGradient, QPainter, QPainterPath, QPen,
 )
 from PySide6.QtWidgets import (
     QButtonGroup, QFrame, QGraphicsOpacityEffect, QHBoxLayout, QLabel, QLineEdit,
@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 from loguru import logger
+from shiboken6 import isValid
 
 from ..engine.curriculum_planner import LessonDetail, LessonSpec
 from . import theme
@@ -64,6 +65,53 @@ def _tone(color: str | QColor, alpha: int) -> QColor:
     return qcolor
 
 
+def _paint_corner_frame(
+    painter: QPainter,
+    rect: QRectF,
+    *,
+    alpha: int = 20,
+    corner: float = 14.0,
+) -> None:
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    painter.setPen(QPen(QColor(255, 255, 255, alpha), 0.72))
+    painter.drawLine(QPointF(rect.left(), rect.top() + corner), QPointF(rect.left(), rect.top()))
+    painter.drawLine(QPointF(rect.left(), rect.top()), QPointF(rect.left() + corner, rect.top()))
+    painter.drawLine(QPointF(rect.right() - corner, rect.top()), QPointF(rect.right(), rect.top()))
+    painter.drawLine(QPointF(rect.right(), rect.top()), QPointF(rect.right(), rect.top() + corner))
+    painter.drawLine(QPointF(rect.left(), rect.bottom() - corner), QPointF(rect.left(), rect.bottom()))
+    painter.drawLine(QPointF(rect.left(), rect.bottom()), QPointF(rect.left() + corner, rect.bottom()))
+    painter.drawLine(QPointF(rect.right() - corner, rect.bottom()), QPointF(rect.right(), rect.bottom()))
+    painter.drawLine(QPointF(rect.right(), rect.bottom() - corner), QPointF(rect.right(), rect.bottom()))
+
+
+def _paint_top_signal(painter: QPainter, rect: QRectF, *, alpha: int = 34) -> None:
+    signal = QLinearGradient(
+        QPointF(rect.left() + 18, rect.top() + 1.2),
+        QPointF(rect.right() - 18, rect.top() + 1.2),
+    )
+    signal.setColorAt(0.0, QColor(255, 255, 255, 0))
+    signal.setColorAt(0.36, QColor(255, 255, 255, alpha))
+    signal.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setPen(QPen(QBrush(signal), 0.72))
+    painter.drawLine(QPointF(rect.left() + 18, rect.top() + 1.2), QPointF(rect.right() - 18, rect.top() + 1.2))
+
+
+def _paint_panel_field(
+    painter: QPainter,
+    rect: QRectF,
+    *,
+    fill_alpha: int = 8,
+    frame_alpha: int = 18,
+    signal_alpha: int = 22,
+    corner: float = 14.0,
+) -> None:
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(QColor(255, 255, 255, fill_alpha))
+    painter.drawRect(rect)
+    _paint_corner_frame(painter, rect, alpha=frame_alpha, corner=corner)
+    _paint_top_signal(painter, rect, alpha=signal_alpha)
+
+
 def _mono_font(point_size: int, weight: QFont.Weight = QFont.Weight.Normal) -> QFont:
     font = QFont()
     families = [name.strip().strip('"') for name in theme.FONT_MONO.split(",")]
@@ -73,6 +121,52 @@ def _mono_font(point_size: int, weight: QFont.Weight = QFont.Weight.Normal) -> Q
     font.setPointSize(point_size)
     font.setWeight(weight)
     return font
+
+
+class _DematerializedFrame(QFrame):
+    """Transparent black-field panel with quiet lineframe feedback."""
+
+    def __init__(
+        self,
+        parent=None,
+        *,
+        fill_alpha: int = 7,
+        frame_alpha: int = 17,
+        signal_alpha: int = 22,
+        corner: float = 14.0,
+    ):
+        super().__init__(parent)
+        self._fill_alpha = fill_alpha
+        self._frame_alpha = frame_alpha
+        self._signal_alpha = signal_alpha
+        self._corner = corner
+        self._hovered = False
+        self.setMouseTracking(True)
+
+    def enterEvent(self, event):  # noqa: N802 - Qt override
+        self._hovered = True
+        self.update()
+        super().enterEvent(event)
+
+    def leaveEvent(self, event):  # noqa: N802 - Qt override
+        self._hovered = False
+        self.update()
+        super().leaveEvent(event)
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, False)
+        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        _paint_panel_field(
+            painter,
+            rect,
+            fill_alpha=self._fill_alpha + (3 if self._hovered else 0),
+            frame_alpha=self._frame_alpha + (12 if self._hovered else 0),
+            signal_alpha=self._signal_alpha + (8 if self._hovered else 0),
+            corner=self._corner,
+        )
+        painter.end()
 
 
 class _LessonCommandButton(QPushButton):
@@ -101,25 +195,27 @@ class _LessonCommandButton(QPushButton):
         engaged = enabled and (self.underMouse() or self.hasFocus() or self.isDown())
         pressed = enabled and self.isDown()
 
-        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        material.setColorAt(
-            0.0,
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(
             QColor(
-                15 if pressed else 9,
-                16 if pressed else 10,
-                18 if pressed else 12,
-                244 if enabled else 162,
-            ),
+                255,
+                255,
+                255,
+                16 if pressed else 10 if engaged else 6 if enabled else 3,
+            )
         )
-        material.setColorAt(0.62, QColor(4, 5, 6, 248 if enabled else 170))
-        material.setColorAt(1.0, QColor(15, 16, 18, 232 if enabled else 146))
-        painter.setPen(QPen(_tone(theme.FG, 96 if engaged else 50 if enabled else 22), 1.0))
-        painter.setBrush(material)
-        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+        painter.drawRect(rect)
+        _paint_corner_frame(
+            painter,
+            rect,
+            alpha=58 if engaged else 30 if enabled else 12,
+            corner=11.0,
+        )
+        _paint_top_signal(painter, rect, alpha=32 if engaged else 16 if enabled else 5)
 
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(_tone(theme.FG, 118 if engaged else 62 if enabled else 20))
-        painter.drawRoundedRect(QRectF(rect.left() + 1.5, rect.top() + 7, 2.0, rect.height() - 14), 1.0, 1.0)
+        painter.drawRect(QRectF(rect.left() + 1.5, rect.top() + 8, 1.2, rect.height() - 16))
 
         node = QPointF(rect.left() + 18, rect.center().y())
         painter.setBrush(QColor(0, 0, 0, 64))
@@ -244,24 +340,20 @@ class _ParagraphReviewCommandButton(QPushButton):
         engaged = enabled and (self.underMouse() or self.hasFocus() or self.isDown())
         pressed = enabled and self.isDown()
 
-        painter.setPen(QPen(QColor(255, 255, 255, 70 if engaged else 34 if enabled else 16), 1.0))
-        painter.setBrush(
-            QColor(
-                8 if not pressed else 15,
-                9 if not pressed else 16,
-                11 if not pressed else 18,
-                220 if enabled else 128,
-            )
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(255, 255, 255, 13 if pressed else 8 if engaged else 5 if enabled else 2))
+        painter.drawRect(rect)
+        _paint_corner_frame(
+            painter,
+            rect,
+            alpha=54 if engaged else 25 if enabled else 10,
+            corner=9.0,
         )
-        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+        _paint_top_signal(painter, rect, alpha=26 if engaged else 12 if enabled else 4)
 
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QColor(255, 255, 255, 92 if engaged else 42 if enabled else 14))
-        painter.drawRoundedRect(
-            QRectF(rect.left() + 1.4, rect.top() + 6, 2.0, rect.height() - 12),
-            1.0,
-            1.0,
-        )
+        painter.drawRect(QRectF(rect.left() + 1.4, rect.top() + 7, 1.1, rect.height() - 14))
 
         node = QPointF(rect.left() + 16, rect.center().y())
         painter.setBrush(QColor(0, 0, 0, 60))
@@ -341,24 +433,20 @@ class _LessonHintCommandButton(QPushButton):
         engaged = enabled and (self.underMouse() or self.hasFocus() or self.isDown())
         pressed = enabled and self.isDown()
 
-        painter.setPen(QPen(QColor(255, 255, 255, 58 if engaged else 28 if enabled else 20), 1.0))
-        painter.setBrush(
-            QColor(
-                7 if not pressed else 13,
-                8 if not pressed else 14,
-                10 if not pressed else 16,
-                196 if enabled else 170,
-            )
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(255, 255, 255, 11 if pressed else 7 if engaged else 4 if enabled else 3))
+        painter.drawRect(rect)
+        _paint_corner_frame(
+            painter,
+            rect,
+            alpha=46 if engaged else 20 if enabled else 12,
+            corner=9.0,
         )
-        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+        _paint_top_signal(painter, rect, alpha=22 if engaged else 10 if enabled else 5)
 
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QColor(255, 255, 255, 78 if engaged else 34 if enabled else 24))
-        painter.drawRoundedRect(
-            QRectF(rect.left() + 1.4, rect.top() + 6, 2.0, rect.height() - 12),
-            1.0,
-            1.0,
-        )
+        painter.drawRect(QRectF(rect.left() + 1.4, rect.top() + 7, 1.1, rect.height() - 14))
 
         node = QPointF(rect.left() + 16, rect.center().y())
         painter.setBrush(QColor(0, 0, 0, 54))
@@ -414,7 +502,7 @@ class _LessonHintCommandButton(QPushButton):
         painter.restore()
 
 
-class _ParagraphWidget(QFrame):
+class _ParagraphWidget(_DematerializedFrame):
     """Step 2m: 单段 lesson 内容 + 段下方 「这段不懂? 问 AI」 按钮.
 
     点按钮 → emit review_requested(段 md 原文), LessonPage 接收后在本 widget
@@ -424,17 +512,15 @@ class _ParagraphWidget(QFrame):
     review_requested = Signal(str)  # 段原文 md
 
     def __init__(self, paragraph_md: str, parent=None):
-        super().__init__(parent)
+        super().__init__(parent, fill_alpha=6, frame_alpha=15, signal_alpha=20, corner=14.0)
         self._md = paragraph_md
         self._review_widget: InlineReviewWidget | None = None
         self.setStyleSheet(
-            "_ParagraphWidget { background: rgba(14,15,17,222); "
-            "border: 1px solid rgba(255,255,255,18); "
-            f"border-radius: {theme.RADIUS_LG}px; }}"
-            "_ParagraphWidget:hover { border: 1px solid rgba(255,255,255,42); }"
+            "_ParagraphWidget { background: transparent; border: none; }"
+            "_ParagraphWidget:hover { background: transparent; border: none; }"
         )
         self._v = QVBoxLayout(self)
-        self._v.setContentsMargins(18, 14, 18, 12)
+        self._v.setContentsMargins(18, 15, 18, 13)
         self._v.setSpacing(8)
 
         lines = paragraph_md.strip().splitlines()
@@ -448,7 +534,7 @@ class _ParagraphWidget(QFrame):
             title = QLabel(heading)
             title.setStyleSheet(
                 f"color: {theme.FG}; font-size: 14px; font-weight: 650; "
-                "background: transparent; border-left: 3px solid rgba(255,255,255,150); "
+                "background: transparent; border-left: 1px solid rgba(255,255,255,132); "
                 f"padding-left: 10px;"
             )
             self._v.addWidget(title)
@@ -605,8 +691,9 @@ class _CodeRefBar(QFrame):
         self._line_badge.setStyleSheet(
             f"color: {theme.FG}; font-size: 10px; font-weight: 700; "
             "background: rgba(255,255,255,10); "
-            "border: 1px solid rgba(255,255,255,34); "
-            f"border-radius: {theme.RADIUS_SM}px; padding: 1px 5px; "
+            "border: none; border-top: 1px solid rgba(255,255,255,32); "
+            "border-bottom: 1px solid rgba(255,255,255,10); "
+            "padding: 1px 5px; "
             "font-family: Menlo, Monaco, monospace;"
         )
         self._line_badge.setToolTip(f"{file}:{line_text}")
@@ -655,14 +742,15 @@ class _CodeRefBar(QFrame):
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
         glow = self._glow
 
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(0, 0, 0, 46 + int(20 * glow)))
-        painter.drawRoundedRect(rect.adjusted(1.3, 2.0, -0.8, 1.4), theme.RADIUS_LG, theme.RADIUS_LG)
-
         border_alpha = 96 if self.hasFocus() else 72 if glow > 0.45 else 26
-        painter.setBrush(QColor(13, 14, 16, 224 + int(18 * glow)))
-        painter.setPen(QPen(QColor(255, 255, 255, border_alpha), 1.0))
-        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+        _paint_panel_field(
+            painter,
+            rect,
+            fill_alpha=7 + int(5 * glow),
+            frame_alpha=border_alpha,
+            signal_alpha=18 + int(22 * glow),
+            corner=12.0,
+        )
 
         inner = QPainterPath()
         inner.addRoundedRect(rect.adjusted(4, 4, -4, -4), theme.RADIUS_MD, theme.RADIUS_MD)
@@ -677,7 +765,7 @@ class _CodeRefBar(QFrame):
 
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QColor(255, 255, 255, 126 if glow > 0.45 else 42))
-        painter.drawRoundedRect(QRectF(rect.left(), rect.top() + 8, 3.2, rect.height() - 16), 1.6, 1.6)
+        painter.drawRect(QRectF(rect.left(), rect.top() + 9, 1.4, rect.height() - 18))
 
         rail_y = rect.bottom() - 8
         rail_left = rect.left() + 84
@@ -687,7 +775,7 @@ class _CodeRefBar(QFrame):
         painter.drawLine(QPointF(rail_left, rail_y), QPointF(rail_right, rail_y))
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QColor(255, 255, 255, 20 + int(44 * glow)))
-        painter.drawRoundedRect(QRectF(rail_left, rail_y - 0.7, (rail_right - rail_left) * (0.38 + glow * 0.24), 1.4), 0.7, 0.7)
+        painter.drawRect(QRectF(rail_left, rail_y - 0.7, (rail_right - rail_left) * (0.38 + glow * 0.24), 1.4))
         for i, alpha in enumerate((78, 62, 42)):
             x = rail_left + (rail_right - rail_left) * i / 2
             painter.setPen(QPen(QColor(255, 255, 255, alpha), 0.7))
@@ -803,9 +891,7 @@ class _ExerciseValidationSignal(QFrame):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-        painter.setPen(QPen(QColor(255, 255, 255, 21), 1))
-        painter.setBrush(QColor(13, 14, 16, 214))
-        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+        _paint_panel_field(painter, rect, fill_alpha=6, frame_alpha=18, signal_alpha=18, corner=12.0)
         painter.end()
 
 
@@ -836,9 +922,7 @@ class _ExerciseValidationPath(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(4, 6, -4, -6)
 
-        painter.setPen(QPen(QColor(255, 255, 255, 14), 0.8))
-        painter.setBrush(QColor(14, 15, 17, 208))
-        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+        _paint_panel_field(painter, rect, fill_alpha=5, frame_alpha=14, signal_alpha=15, corner=11.0)
 
         left = rect.left() + 15
         right = rect.right() - 15
@@ -942,18 +1026,23 @@ class _AnswerMaterialSlot(QFrame):
         tone = self._STATE_TONES.get(self._state, theme.FG_DIM)
         active = self._state != "submitted"
 
-        painter.setPen(QPen(QColor(255, 255, 255, 58 if active else 22), 1))
-        painter.setBrush(QColor(13, 14, 16, 222))
-        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+        _paint_panel_field(
+            painter,
+            rect,
+            fill_alpha=7 if active else 4,
+            frame_alpha=42 if active else 18,
+            signal_alpha=24 if active else 10,
+            corner=11.0,
+        )
 
         painter.setPen(Qt.PenStyle.NoPen)
         _ = tone
         painter.setBrush(QColor(255, 255, 255, 126 if self._state == "grading" else 60))
-        painter.drawRoundedRect(QRectF(rect.left() + 2, rect.top() + 8, 2.2, rect.height() - 16), 1.1, 1.1)
+        painter.drawRect(QRectF(rect.left() + 2, rect.top() + 9, 1.2, rect.height() - 18))
 
         floor = QRectF(rect.left() + 13, rect.bottom() - 7, rect.width() - 26, 1.8)
         painter.setBrush(QColor(255, 255, 255, 28 if active else 12))
-        painter.drawRoundedRect(floor, 1, 1)
+        painter.drawRect(floor)
         painter.end()
 
 
@@ -991,18 +1080,12 @@ class _ExerciseCodeViewport(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
 
-        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        material.setColorAt(0.0, QColor(8, 9, 11, 238))
-        material.setColorAt(0.58, QColor(3, 4, 5, 252))
-        material.setColorAt(1.0, QColor(10, 11, 13, 238))
-        painter.setPen(QPen(QColor(255, 255, 255, 22), 1.0))
-        painter.setBrush(material)
-        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+        _paint_panel_field(painter, rect, fill_alpha=6, frame_alpha=17, signal_alpha=22, corner=14.0)
 
         header = QRectF(rect.left() + 1, rect.top() + 1, rect.width() - 2, 25)
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QColor(255, 255, 255, 7))
-        painter.drawRoundedRect(header, theme.RADIUS_LG, theme.RADIUS_LG)
+        painter.drawRect(header)
         painter.fillRect(QRectF(header.left(), header.bottom() - 1, header.width(), 1), QColor(255, 255, 255, 18))
 
         _draw_pixel_text(
@@ -1025,7 +1108,7 @@ class _ExerciseCodeViewport(QFrame):
         inner = rect.adjusted(9, 27, -9, -9)
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.setPen(QPen(QColor(255, 255, 255, 14), 0.8))
-        painter.drawRoundedRect(inner, theme.RADIUS_MD, theme.RADIUS_MD)
+        _paint_corner_frame(painter, inner, alpha=14, corner=9.0)
 
         floor_top = inner.bottom() - min(42.0, inner.height() * 0.34)
         vanish = QPointF(inner.center().x(), floor_top - 14)
@@ -1039,7 +1122,7 @@ class _ExerciseCodeViewport(QFrame):
 
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QColor(236, 240, 242, 82))
-        painter.drawRoundedRect(QRectF(rect.left() + 2, rect.top() + 36, 2.2, rect.height() - 60), 1.1, 1.1)
+        painter.drawRect(QRectF(rect.left() + 2, rect.top() + 36, 1.2, rect.height() - 60))
 
         painter.setPen(QPen(QColor(255, 255, 255, 42), 0.8))
         corner = 13
@@ -1051,7 +1134,7 @@ class _ExerciseCodeViewport(QFrame):
         super().paintEvent(event)
 
 
-class PredictOutputWidget(QFrame):
+class PredictOutputWidget(_DematerializedFrame):
     """predict output 例题: 代码块 + 输入框 + 提交 + 反馈."""
     submit_requested = Signal(str)  # 用户答案
 
@@ -1074,7 +1157,7 @@ class PredictOutputWidget(QFrame):
     def __init__(self, intro: str, code: str, hint: str = "", parent=None,
                  ex_type: str = "predict_output", title_text: str | None = None,
                  options: list[str] | None = None):
-        super().__init__(parent)
+        super().__init__(parent, fill_alpha=7, frame_alpha=17, signal_alpha=24, corner=16.0)
         self._answered = False
         self._grade_indicator = None  # 提交后插入的「判分中」widget
         self._mcq_buttons: list[QRadioButton] = []
@@ -1082,9 +1165,7 @@ class PredictOutputWidget(QFrame):
         self._answer_input: QLineEdit | None = None
         self._answer_slot: _AnswerMaterialSlot | None = None
         self.setStyleSheet(
-            "PredictOutputWidget { background: rgba(14,15,17,226); "
-            "border: 1px solid rgba(255,255,255,20); "
-            f"border-radius: {theme.RADIUS_LG}px; }}"
+            "PredictOutputWidget { background: transparent; border: none; }"
         )
         v = QVBoxLayout(self)
         v.setContentsMargins(18, 16, 18, 16)
@@ -1157,12 +1238,14 @@ class PredictOutputWidget(QFrame):
             for i, opt in enumerate(options):
                 rb = QRadioButton(opt)
                 rb.setStyleSheet(
-                    f"QRadioButton {{ background: rgba(8,9,10,180); color: {theme.FG}; "
-                    "border: 1px solid rgba(255,255,255,20); "
-                    f"border-radius: {theme.RADIUS_LG}px; "
-                    f"padding: 7px 10px; font-size: 12px; }}"
-                    "QRadioButton:hover { border: 1px solid rgba(255,255,255,54); }"
-                    "QRadioButton:checked { background: rgba(255,255,255,14); }"
+                    f"QRadioButton {{ background: rgba(255,255,255,4); color: {theme.FG}; "
+                    "border: none; border-top: 1px solid rgba(255,255,255,18); "
+                    "border-bottom: 1px solid rgba(255,255,255,8); "
+                    "padding: 8px 10px; font-size: 12px; }}"
+                    "QRadioButton:hover { background: rgba(255,255,255,8); "
+                    "border-top: 1px solid rgba(255,255,255,42); }"
+                    "QRadioButton:checked { background: rgba(255,255,255,12); "
+                    "border-top: 1px solid rgba(255,255,255,76); }"
                 )
                 self._mcq_group.addButton(rb, i)
                 self._mcq_buttons.append(rb)
@@ -1205,17 +1288,16 @@ class PredictOutputWidget(QFrame):
         self._feedback_view.setVisible(False)
         self._feedback_view.setMaximumHeight(240)
         self._feedback_view.setStyleSheet(
-            f"QTextBrowser {{ background: #08090A; color: {theme.FG}; "
-            "border: 1px solid #25282D; "
-            f"border-radius: {theme.RADIUS_LG}px; padding: 10px; }}"
+            f"QTextBrowser {{ background: transparent; color: {theme.FG}; "
+            "border: none; padding: 10px; }"
         )
         v.addWidget(self._feedback_view)
 
     def _pill_qss(self, color: str, background: str | None = None) -> str:
         return (
             f"color: {color}; background: {background or 'rgba(255,255,255,10)'}; "
-            "border: 1px solid rgba(255,255,255,24); "
-            f"border-radius: {theme.RADIUS_LG}px; "
+            "border: none; border-top: 1px solid rgba(255,255,255,22); "
+            "border-bottom: 1px solid rgba(255,255,255,9); "
             "padding: 5px 9px; font-size: 11px; font-weight: 600;"
         )
 
@@ -1424,17 +1506,18 @@ class _CheckpointNode(QFrame):
         done = self._state == "done"
         _ = QColor(self._tone_color)
 
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(0, 0, 0, 64 if active else 42))
-        painter.drawRoundedRect(rect.adjusted(1.3, 2.0, -0.8, 1.4), theme.RADIUS_LG, theme.RADIUS_LG)
-
-        painter.setBrush(QColor(14, 15, 17, 230 if active else 208))
-        painter.setPen(QPen(QColor(255, 255, 255, 92 if active else 48 if done else 22), 1.0))
-        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+        _paint_panel_field(
+            painter,
+            rect,
+            fill_alpha=9 if active else 6 if done else 4,
+            frame_alpha=72 if active else 38 if done else 16,
+            signal_alpha=28 if active else 17 if done else 8,
+            corner=11.0,
+        )
 
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QColor(255, 255, 255, 136 if active else 64 if done else 24))
-        painter.drawRoundedRect(QRectF(rect.left(), rect.top() + 8, 2.8, rect.height() - 16), 1.4, 1.4)
+        painter.drawRect(QRectF(rect.left(), rect.top() + 9, 1.2, rect.height() - 18))
 
         rail_y = rect.bottom() - 8
         rail_left = rect.left() + 48
@@ -1558,9 +1641,7 @@ class _LessonSignalMap(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
 
-        painter.setPen(QPen(QColor(255, 255, 255, 22), 1))
-        painter.setBrush(QColor(13, 14, 16, 212))
-        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+        _paint_panel_field(painter, rect, fill_alpha=6, frame_alpha=17, signal_alpha=22, corner=13.0)
         _draw_pixel_text(
             painter,
             QPointF(rect.left() + 14, rect.top() + 12),
@@ -1625,8 +1706,9 @@ class _LessonPill(QLabel):
         bg = "rgba(255,255,255,12)" if tone == "accent" else "rgba(255,255,255,8)"
         self.setStyleSheet(
             f"QLabel {{ color: {color}; background: {bg}; "
-            "border: 1px solid rgba(255,255,255,22); "
-            f"border-radius: {theme.RADIUS_LG}px; padding: 4px 9px; "
+            "border: none; border-top: 1px solid rgba(255,255,255,22); "
+            "border-bottom: 1px solid rgba(255,255,255,8); "
+            "padding: 4px 9px; "
             f"font-size: 11px; }}"
         )
 
@@ -1645,7 +1727,7 @@ class _CockpitTile(QFrame):
         title_label = QLabel(title)
         title_label.setStyleSheet(
             f"color: {color}; font-size: 11px; font-weight: 650; "
-            "background: transparent; border-left: 3px solid rgba(255,255,255,120); "
+            "background: transparent; border-left: 1px solid rgba(255,255,255,120); "
             f"padding-left: 9px;"
         )
         v.addWidget(title_label)
@@ -1658,14 +1740,12 @@ class _CockpitTile(QFrame):
         v.addWidget(body_label)
 
 
-class _LessonCockpit(QFrame):
+class _LessonCockpit(_DematerializedFrame):
     def __init__(self, spec: LessonSpec, detail: LessonDetail, exercise_count: int, parent=None):
-        super().__init__(parent)
+        super().__init__(parent, fill_alpha=7, frame_alpha=18, signal_alpha=26, corner=16.0)
         self.setObjectName("LessonCockpit")
         self.setStyleSheet(
-            "QFrame#LessonCockpit { background: rgba(14,15,17,228); "
-            "border: 1px solid rgba(255,255,255,22); "
-            f"border-radius: {theme.RADIUS_LG}px; }}"
+            "QFrame#LessonCockpit { background: transparent; border: none; }"
         )
         root = QVBoxLayout(self)
         root.setContentsMargins(20, 18, 20, 18)
@@ -1767,9 +1847,7 @@ class _ArchiveReceiptSignal(QWidget):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 4.5, -0.5, -4.5)
 
-        painter.setPen(QPen(QColor(255, 255, 255, 24), 1.0))
-        painter.setBrush(QColor(13, 14, 16, 218))
-        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+        _paint_panel_field(painter, rect, fill_alpha=6, frame_alpha=18, signal_alpha=18, corner=12.0)
 
         floor = QRectF(rect.left() + 12, rect.bottom() - 25, rect.width() - 24, 16)
         vanishing = QPointF(rect.center().x(), floor.top() - 15)
@@ -1872,8 +1950,8 @@ class _ArchiveBanner(QFrame):
         self._next_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self._next_label.setStyleSheet(
             f"color: {theme.FG}; background: rgba(255,255,255,10); "
-            "border: 1px solid rgba(255,255,255,26); "
-            f"border-radius: {theme.RADIUS_MD}px; "
+            "border: none; border-top: 1px solid rgba(255,255,255,26); "
+            "border-bottom: 1px solid rgba(255,255,255,9); "
             "padding: 6px 10px; font-size: 11px; font-weight: 700;"
         )
         row.addWidget(self._next_label, 0, Qt.AlignmentFlag.AlignVCenter)
@@ -1882,14 +1960,7 @@ class _ArchiveBanner(QFrame):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(0, 0, 0, 58))
-        painter.drawRoundedRect(rect.adjusted(1.5, 2.0, -1.0, 1.6), theme.RADIUS_LG, theme.RADIUS_LG)
-        painter.setBrush(QColor(14, 15, 17, 230))
-        painter.setPen(QPen(QColor(255, 255, 255, 44), 1.0))
-        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
-        painter.setPen(QPen(QColor(255, 255, 255, 30), 0.8))
-        painter.drawLine(QPointF(rect.left() + 14, rect.top() + 1.2), QPointF(rect.right() - 14, rect.top() + 1.2))
+        _paint_panel_field(painter, rect, fill_alpha=7, frame_alpha=28, signal_alpha=30, corner=14.0)
         painter.end()
 
 
@@ -1913,9 +1984,7 @@ class _LessonArchivePath(QWidget):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(4, 6, -4, -6)
-        painter.setPen(QPen(QColor(255, 255, 255, 15), 0.8))
-        painter.setBrush(QColor(14, 15, 17, 208))
-        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+        _paint_panel_field(painter, rect, fill_alpha=5, frame_alpha=14, signal_alpha=14, corner=10.0)
 
         left = rect.left() + 16
         right = rect.right() - 16
@@ -1954,20 +2023,18 @@ class _LessonArchivePath(QWidget):
         painter.end()
 
 
-class _LessonActionDock(QFrame):
+class _LessonActionDock(_DematerializedFrame):
     """Bottom lesson actions with a quiet closure signal."""
 
     ask_requested = Signal()
     complete_requested = Signal()
 
     def __init__(self, parent=None):
-        super().__init__(parent)
+        super().__init__(parent, fill_alpha=6, frame_alpha=15, signal_alpha=20, corner=14.0)
         self.setObjectName("LessonActionDock")
         self.setAccessibleName("课程收束动作栏")
         self.setStyleSheet(
-            "QFrame#LessonActionDock { background: rgba(14,15,17,226); "
-            "border: 1px solid rgba(255,255,255,22); "
-            f"border-radius: {theme.RADIUS_LG}px; }}"
+            "QFrame#LessonActionDock { background: transparent; border: none; }"
             "QLabel { background: transparent; }"
         )
         root = QVBoxLayout(self)
@@ -2031,9 +2098,7 @@ class _LessonAssistPath(QWidget):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(4, 5, -4, -5)
-        painter.setPen(QPen(QColor(255, 255, 255, 15), 0.8))
-        painter.setBrush(QColor(14, 15, 17, 208))
-        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+        _paint_panel_field(painter, rect, fill_alpha=5, frame_alpha=14, signal_alpha=14, corner=10.0)
 
         left = rect.left() + 15
         right = rect.right() - 15
@@ -2065,19 +2130,17 @@ class _LessonAssistPath(QWidget):
         painter.end()
 
 
-class _LessonAssistCard(QFrame):
+class _LessonAssistCard(_DematerializedFrame):
     """Stuck-state card that hands the learner to AI help."""
 
     ask_requested = Signal()
 
     def __init__(self, message: str, parent=None):
-        super().__init__(parent)
+        super().__init__(parent, fill_alpha=6, frame_alpha=15, signal_alpha=20, corner=14.0)
         self.setObjectName("retry_capped_card")
         self.setAccessibleName("卡点求助交接卡")
         self.setStyleSheet(
-            "QFrame#retry_capped_card { background: rgba(14,15,17,226); "
-            "border: 1px solid rgba(255,255,255,22); "
-            f"border-radius: {theme.RADIUS_LG}px; }}"
+            "QFrame#retry_capped_card { background: transparent; border: none; }"
             "QLabel { background: transparent; }"
         )
         root = QVBoxLayout(self)
@@ -2143,9 +2206,7 @@ class _LessonEmptySignal(QWidget):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 2.5, -0.5, -2.5)
 
-        painter.setPen(QPen(QColor(255, 255, 255, 20), 1))
-        painter.setBrush(QColor(13, 14, 16, 214))
-        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+        _paint_panel_field(painter, rect, fill_alpha=6, frame_alpha=17, signal_alpha=18, corner=12.0)
 
         floor = rect.adjusted(20, rect.height() * 0.58, -20, -9)
         vanishing = QPointF(rect.center().x(), rect.top() + 12)
@@ -2190,17 +2251,15 @@ class _LessonEmptySignal(QWidget):
         painter.end()
 
 
-class _LessonEmptyPathCard(QFrame):
+class _LessonEmptyPathCard(_DematerializedFrame):
     """Text-backed empty state for the curriculum lesson surface."""
 
     def __init__(self, message: str, parent=None):
-        super().__init__(parent)
+        super().__init__(parent, fill_alpha=7, frame_alpha=18, signal_alpha=24, corner=16.0)
         self.setObjectName("LessonEmptyPathCard")
         self.setAccessibleName("课程复盘路径空状态")
         self.setStyleSheet(
-            "QFrame#LessonEmptyPathCard { background: rgba(14,15,17,228); "
-            "border: 1px solid rgba(255,255,255,22); border-left: 3px solid rgba(255,255,255,136); "
-            f"border-radius: {theme.RADIUS_LG}px; }}"
+            "QFrame#LessonEmptyPathCard { background: transparent; border: none; }"
             "QLabel { background: transparent; }"
         )
         root = QVBoxLayout(self)
@@ -2214,7 +2273,8 @@ class _LessonEmptyPathCard(QFrame):
         badge = QLabel("课程路径待接入")
         badge.setStyleSheet(
             f"color: {theme.FG}; background: rgba(255,255,255,10); "
-            "border: 1px solid rgba(255,255,255,24); border-radius: 7px; "
+            "border: none; border-top: 1px solid rgba(255,255,255,24); "
+            "border-bottom: 1px solid rgba(255,255,255,9); "
             "padding: 4px 8px; font-size: 10px; font-weight: 760;"
         )
         top.addWidget(badge, 0)
@@ -2264,6 +2324,17 @@ class _LessonEmptyPathCard(QFrame):
             rows.addLayout(item, 1)
         root.addLayout(rows)
         self.setAccessibleDescription(self._body.text())
+
+
+class _LessonStatePanel(_DematerializedFrame):
+    """Loading/error state panel using the same black-field language."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent, fill_alpha=6, frame_alpha=16, signal_alpha=22, corner=14.0)
+        self.setObjectName("LessonStatePanel")
+        self.setStyleSheet(
+            "QFrame#LessonStatePanel { background: transparent; border: none; }"
+        )
 
 
 class LessonPage(QWidget):
@@ -2388,14 +2459,8 @@ class LessonPage(QWidget):
 
     def _state_panel(self, title: str, body: str, scores: dict[str, int], *,
                      risk: bool = False) -> QFrame:
-        panel = QFrame()
-        panel.setObjectName("LessonStatePanel")
+        panel = _LessonStatePanel()
         panel.setAccessibleName(title)
-        panel.setStyleSheet(
-            "QFrame#LessonStatePanel { background: rgba(3,4,6,178); "
-            "border: 1px solid rgba(255,255,255,16); "
-            "border-radius: 7px; }"
-        )
         row = QHBoxLayout(panel)
         row.setContentsMargins(22, 18, 22, 18)
         row.setSpacing(20)
@@ -2589,27 +2654,28 @@ class LessonPage(QWidget):
         bar.setValue(bar.maximum())
 
     def _play_feedback_animation(self, target: QWidget, grade: str) -> None:
-        """Workflow F: 答题反馈动画改 border-color 淡入淡出 (去弹跳 + 抖动).
-
-        给 target 套 1px 软色边框 800ms, 然后清回原 stylesheet.
-        不动 target 的 pos / opacity, 让答题区视觉上更稳.
-        """
-        color_map = {
-            "correct": "rgba(255,255,255,140)",
-            "wrong": "rgba(255,255,255,92)",
-            "partial": "rgba(255,255,255,112)",
+        """Pulse the existing lineframe instead of adding a heavy temporary border."""
+        alpha_map = {
+            "correct": (56, 42),
+            "wrong": (38, 26),
+            "partial": (46, 34),
         }
-        color = color_map.get(grade)
-        if not color:
+        highlight = alpha_map.get(grade)
+        if not highlight:
             return
         if theme.reduce_motion_enabled():
             return
-        orig_style = target.styleSheet()
-        cls = target.__class__.__name__
-        target.setStyleSheet(
-            f"{orig_style}\n{cls} {{ border: 2px solid {color}; }}"
-        )
-        QTimer.singleShot(800, lambda: target.setStyleSheet(orig_style))
+        if isinstance(target, _DematerializedFrame):
+            original = (target._frame_alpha, target._signal_alpha)
+            target._frame_alpha, target._signal_alpha = highlight
+            target.update()
+
+            def _restore() -> None:
+                if isValid(target):
+                    target._frame_alpha, target._signal_alpha = original
+                    target.update()
+
+            QTimer.singleShot(800, _restore)
 
     # ===================== Step 2m: 段落 inline review chat =====================
 
