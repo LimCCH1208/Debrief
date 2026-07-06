@@ -771,3 +771,23 @@ source nodes:
 Verification screenshot:
 
 - `tools/test_reports/ui_audit/367_agent_source_memory_rings.png`
+
+## Lesson Exercise Code Viewport Follow-Up
+
+Lesson validation exercises now share the same code-evidence visual language as
+the main code reader:
+
+- The old plain `QTextBrowser` exercise code block has been replaced by a
+  dematerialized exercise code viewport with a thin instrument header, cold
+  black shell, corner ticks, side signal rail, and a faint depth grid.
+- The viewport embeds the existing `CodeView`, so lesson exercises inherit
+  stable line numbers, Python syntax highlighting, current-line feedback, and
+  the same readable code metrics as the main evidence reader.
+- Short exercise snippets are sized to show the full code whenever possible,
+  avoiding unnecessary scrolling during prediction tasks.
+- The visual treatment stays static and local; no additional timer is introduced
+  for exercise snippets, keeping the learning task calm and low power.
+
+Verification screenshot:
+
+- `tools/test_reports/ui_audit/368_lesson_exercise_code_viewport.png`

@@ -12,7 +12,7 @@ from PySide6.QtCore import (
 def _qpoint(dx: int, dy: int) -> QPoint:
     return QPoint(dx, dy)
 from PySide6.QtGui import (
-    QColor, QFont, QFontMetrics, QPainter, QPainterPath, QPen,
+    QColor, QFont, QFontMetrics, QLinearGradient, QPainter, QPainterPath, QPen,
 )
 from PySide6.QtWidgets import (
     QButtonGroup, QFrame, QGraphicsOpacityEffect, QHBoxLayout, QLabel, QLineEdit,
@@ -24,6 +24,7 @@ from loguru import logger
 from ..engine.curriculum_planner import LessonDetail, LessonSpec
 from . import theme
 from .agent_discovery_view import _PixelLabel, _draw_pixel_text, _pixel_text_size
+from .code_panel import CodeView
 from .debt_map import score_from_lesson
 from .icon_loader import load_icon
 from .inline_review_widget import InlineReviewWidget, _mini_md_to_html
@@ -692,6 +693,100 @@ class _AnswerMaterialSlot(QFrame):
         painter.end()
 
 
+class _ExerciseCodeViewport(QFrame):
+    """Small dematerialized code viewport for lesson validation exercises."""
+
+    def __init__(self, source: str, exercise_label: str, parent=None):
+        super().__init__(parent)
+        self._source = source or ""
+        self._line_count = max(1, len(self._source.splitlines()))
+        self._exercise_label = exercise_label or "例题"
+        self.setObjectName("ExerciseCodeViewport")
+        self.setAccessibleName("例题代码证据视口")
+        self.setAccessibleDescription(f"{self._exercise_label}; {self._line_count} 行代码证据")
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        self.setMinimumHeight(min(260, max(148, 80 + self._line_count * 20)))
+        self.setMaximumHeight(min(300, max(168, 94 + self._line_count * 22)))
+        self.setStyleSheet(
+            "QFrame#ExerciseCodeViewport { background: transparent; border: none; }"
+        )
+
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(10, 28, 10, 10)
+        layout.setSpacing(0)
+
+        self._browser = CodeView()
+        self._browser.setAccessibleName("例题代码内容")
+        self._browser.setMinimumHeight(0)
+        self._browser.set_source(self._source)
+        self._browser.select_line(1)
+        layout.addWidget(self._browser)
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+
+        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
+        material.setColorAt(0.0, QColor(8, 9, 11, 238))
+        material.setColorAt(0.58, QColor(3, 4, 5, 252))
+        material.setColorAt(1.0, QColor(10, 11, 13, 238))
+        painter.setPen(QPen(QColor(255, 255, 255, 22), 1.0))
+        painter.setBrush(material)
+        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+
+        header = QRectF(rect.left() + 1, rect.top() + 1, rect.width() - 2, 25)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(255, 255, 255, 7))
+        painter.drawRoundedRect(header, theme.RADIUS_LG, theme.RADIUS_LG)
+        painter.fillRect(QRectF(header.left(), header.bottom() - 1, header.width(), 1), QColor(255, 255, 255, 18))
+
+        _draw_pixel_text(
+            painter,
+            QPointF(header.left() + 12, header.top() + 7),
+            "EXERCISE CODE",
+            scale=1,
+            color=_tone(theme.FG_FAINT, 178),
+        )
+        meta = f"{self._exercise_label.upper()} / L{self._line_count:02d}"
+        meta_size = _pixel_text_size(meta, scale=1)
+        _draw_pixel_text(
+            painter,
+            QPointF(header.right() - meta_size.width() - 12, header.top() + 7),
+            meta,
+            scale=1,
+            color=_tone(theme.FG_FAINT, 146),
+        )
+
+        inner = rect.adjusted(9, 27, -9, -9)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(QColor(255, 255, 255, 14), 0.8))
+        painter.drawRoundedRect(inner, theme.RADIUS_MD, theme.RADIUS_MD)
+
+        floor_top = inner.bottom() - min(42.0, inner.height() * 0.34)
+        vanish = QPointF(inner.center().x(), floor_top - 14)
+        painter.setPen(QPen(QColor(255, 255, 255, 5), 0.6))
+        for index in range(5):
+            x = inner.left() + 20 + max(1, inner.width() - 40) * index / 4
+            painter.drawLine(QPointF(x, inner.bottom() - 2), vanish)
+        for index in range(3):
+            y = floor_top + max(1, inner.bottom() - floor_top) * index / 2
+            painter.drawLine(QPointF(inner.left() + 16, y), QPointF(inner.right() - 16, y))
+
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(236, 240, 242, 82))
+        painter.drawRoundedRect(QRectF(rect.left() + 2, rect.top() + 36, 2.2, rect.height() - 60), 1.1, 1.1)
+
+        painter.setPen(QPen(QColor(255, 255, 255, 42), 0.8))
+        corner = 13
+        painter.drawLine(QPointF(rect.left() + 9, rect.top() + 9), QPointF(rect.left() + 9 + corner, rect.top() + 9))
+        painter.drawLine(QPointF(rect.left() + 9, rect.top() + 9), QPointF(rect.left() + 9, rect.top() + 9 + corner))
+        painter.drawLine(QPointF(rect.right() - 9, rect.top() + 9), QPointF(rect.right() - 9 - corner, rect.top() + 9))
+        painter.drawLine(QPointF(rect.right() - 9, rect.top() + 9), QPointF(rect.right() - 9, rect.top() + 9 + corner))
+        painter.end()
+        super().paintEvent(event)
+
+
 class PredictOutputWidget(QFrame):
     """predict output 例题: 代码块 + 输入框 + 提交 + 反馈."""
     submit_requested = Signal(str)  # 用户答案
@@ -781,16 +876,9 @@ class PredictOutputWidget(QFrame):
         if ex_type == "mcq" and not (code or "").strip():
             self._code_view = None
         else:
-            self._code_view = QTextBrowser()
-            self._code_view.setPlainText(code)
-            self._code_view.setMaximumHeight(220)
-            f = QFont(theme.FONT_MONO.split(",")[0].strip(' "'))
-            f.setPointSize(10)
-            self._code_view.setFont(f)
-            self._code_view.setStyleSheet(
-                f"QTextBrowser {{ background: #08090A; color: {theme.FG}; "
-                "border: 1px solid #25282D; "
-                f"border-radius: {theme.RADIUS_LG}px; padding: 10px; }}"
+            self._code_view = _ExerciseCodeViewport(
+                code,
+                self.TYPE_LABELS.get(ex_type, "例题"),
             )
             v.addWidget(self._code_view)
 

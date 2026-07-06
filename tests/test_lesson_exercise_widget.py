@@ -6,7 +6,12 @@ def test_predict_output_widget_feedback_lifecycle(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication
 
-    from debrief.ui.lesson_page import PredictOutputWidget, _AnswerMaterialSlot, _ExerciseValidationSignal
+    from debrief.ui.lesson_page import (
+        PredictOutputWidget,
+        _AnswerMaterialSlot,
+        _ExerciseCodeViewport,
+        _ExerciseValidationSignal,
+    )
 
     app = QApplication.instance() or QApplication([])
     widget = PredictOutputWidget(
@@ -23,6 +28,11 @@ def test_predict_output_widget_feedback_lifecycle(monkeypatch) -> None:
         widget._on_submit()
         assert submitted == []
         assert isinstance(widget._answer_slot, _AnswerMaterialSlot)
+        assert isinstance(widget._code_view, _ExerciseCodeViewport)
+        assert widget._code_view.accessibleName() == "例题代码证据视口"
+        assert "1 行代码证据" in widget._code_view.accessibleDescription()
+        assert "print('<ok>')" in widget._code_view._browser.toPlainText()
+        assert widget._code_view._browser.current_line_number() == 1
         assert widget._answer_slot.accessibleDescription() == "等待输入答案并提交验证"
 
         widget._answer_input.setText("<ok>")
