@@ -512,7 +512,7 @@ class _ParagraphWidget(_DematerializedFrame):
     review_requested = Signal(str)  # 段原文 md
 
     def __init__(self, paragraph_md: str, parent=None):
-        super().__init__(parent, fill_alpha=6, frame_alpha=15, signal_alpha=20, corner=14.0)
+        super().__init__(parent, fill_alpha=2, frame_alpha=9, signal_alpha=12, corner=14.0)
         self._md = paragraph_md
         self._review_widget: InlineReviewWidget | None = None
         self.setStyleSheet(
@@ -534,7 +534,7 @@ class _ParagraphWidget(_DematerializedFrame):
             title = QLabel(heading)
             title.setStyleSheet(
                 f"color: {theme.FG}; font-size: 14px; font-weight: 650; "
-                "background: transparent; border-left: 1px solid rgba(255,255,255,132); "
+                "background: transparent; border-left: 1px solid rgba(255,255,255,88); "
                 f"padding-left: 10px;"
             )
             self._v.addWidget(title)
