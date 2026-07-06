@@ -4,7 +4,7 @@ from __future__ import annotations
 import math
 
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QFont, QIcon, QLinearGradient, QPainter, QPen
+from PySide6.QtGui import QBrush, QColor, QFont, QIcon, QLinearGradient, QPainter, QPen, QRadialGradient
 from PySide6.QtWidgets import QButtonGroup, QFrame, QHBoxLayout, QLabel, QSizePolicy, QToolButton, QWidget
 
 from . import theme
@@ -177,10 +177,11 @@ class _NavIconButton(QToolButton):
         rect = QRectF(self.rect()).adjusted(1.0, 1.0, -1.0, -1.0)
         checked = self.isChecked()
         hover = self.underMouse()
+        focused = self.hasFocus()
         breath = 0.5 + 0.5 * math.sin(self._phase * math.tau)
 
-        if checked or hover:
-            alpha = 48 if checked else 24
+        if checked or hover or focused:
+            alpha = 58 if checked else 38 if focused else 24
             corner = 6.5
             painter.setBrush(Qt.BrushStyle.NoBrush)
             painter.setPen(QPen(QColor(255, 255, 255, alpha), 0.62))
@@ -188,6 +189,15 @@ class _NavIconButton(QToolButton):
             painter.drawLine(QPointF(rect.left() + 8, rect.top() + 6), QPointF(rect.left() + 8, rect.top() + 6 + corner))
             painter.drawLine(QPointF(rect.right() - 8 - corner, rect.top() + 6), QPointF(rect.right() - 8, rect.top() + 6))
             painter.drawLine(QPointF(rect.right() - 8, rect.top() + 6), QPointF(rect.right() - 8, rect.top() + 6 + corner))
+
+        if checked or hover:
+            glow = QRadialGradient(rect.center(), 20.0)
+            glow.setColorAt(0.0, QColor(255, 255, 255, 22 if checked else 12))
+            glow.setColorAt(0.44, QColor(174, 231, 255, 12 if checked else 6))
+            glow.setColorAt(1.0, QColor(255, 255, 255, 0))
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QBrush(glow))
+            painter.drawEllipse(rect.center(), 18.0, 18.0)
 
         icon_size = self.iconSize()
         icon_rect = QRectF(
@@ -343,23 +353,23 @@ class AppNavigationRail(QFrame):
         return (
             "QToolButton {"
             f" background: transparent; color: {theme.FG_DIM};"
-            " border: 1px solid transparent; border-radius: 8px;"
+            " border: none;"
             " padding: 7px; font-size: 12px; font-weight: 640;"
             "}"
             "QToolButton:hover {"
             f" background: transparent; color: {theme.FG};"
-            " border: 1px solid transparent;"
+            " border: none;"
             "}"
             "QToolButton:checked {"
             f" background: transparent; color: {theme.FG};"
-            " border: 1px solid transparent;"
+            " border: none;"
             "}"
             "QToolButton:focus {"
-            " border: 1px solid rgba(255,255,255,42);"
+            " border: none;"
             "}"
             "QToolButton:checked:focus {"
             f" background: transparent; color: {theme.FG};"
-            " border: 1px solid rgba(255,255,255,56);"
+            " border: none;"
             "}"
         )
 
@@ -385,11 +395,27 @@ class AppNavigationRail(QFrame):
         super().paintEvent(event)
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-        painter.fillRect(self.rect(), QColor(0, 0, 0))
 
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-        painter.setPen(QPen(QColor(255, 255, 255, 18), 0.8))
-        painter.drawLine(QPointF(18, rect.top() + 1), QPointF(rect.right() - 18, rect.top() + 1))
+        field_width = min(745.0, max(180.0, rect.width() - 36.0))
+        field_left = rect.right() - 18.0 - field_width
+        field = QRectF(field_left, rect.top() + 7, field_width, rect.height() - 12)
+
+        horizon = QLinearGradient(QPointF(field.left(), rect.top() + 1), QPointF(field.right(), rect.top() + 1))
+        horizon.setColorAt(0.0, QColor(255, 255, 255, 0))
+        horizon.setColorAt(0.24, QColor(255, 255, 255, 16))
+        horizon.setColorAt(0.68, QColor(255, 255, 255, 20))
+        horizon.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(horizon), 0.72))
+        painter.drawLine(QPointF(field.left(), rect.top() + 1), QPointF(field.right(), rect.top() + 1))
+
+        floor = QLinearGradient(QPointF(field.left(), field.bottom()), QPointF(field.right(), field.bottom()))
+        floor.setColorAt(0.0, QColor(255, 255, 255, 0))
+        floor.setColorAt(0.42, QColor(255, 255, 255, 8))
+        floor.setColorAt(0.72, QColor(174, 231, 255, 12))
+        floor.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(floor), 0.62))
+        painter.drawLine(QPointF(field.left() + 22, field.bottom()), QPointF(field.right() - 10, field.bottom()))
 
         center_y = rect.center().y()
         for x in range(72, max(73, int(rect.width()) - 72), 42):
@@ -405,4 +431,12 @@ class AppNavigationRail(QFrame):
         pulse.setColorAt(1.0, QColor(255, 255, 255, 0))
         painter.setPen(QPen(pulse, 1.0))
         painter.drawLine(QPointF(pulse_x - 70, rect.top() + 1), QPointF(pulse_x + 70, rect.top() + 1))
+
+        halo = QRadialGradient(QPointF(field.right() - 114, rect.center().y()), max(90.0, field.width() * 0.23))
+        halo.setColorAt(0.0, QColor(168, 226, 255, 16))
+        halo.setColorAt(0.38, QColor(255, 255, 255, 6))
+        halo.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QBrush(halo))
+        painter.drawEllipse(QPointF(field.right() - 114, rect.center().y()), field.width() * 0.18, rect.height() * 0.64)
         painter.end()
