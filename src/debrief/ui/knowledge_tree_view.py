@@ -54,57 +54,133 @@ def _shorten(text: object, limit: int) -> str:
     return value[: max(1, limit - 1)] + "…"
 
 
-class _MetricPill(QFrame):
-    def __init__(self, label: str, value: str = "0", tone: str = theme.FG_DIM, parent=None):
-        super().__init__(parent)
-        self.setObjectName("knowledgeMetricPill")
-        self.setStyleSheet(
-            f"QFrame#knowledgeMetricPill {{ background: {theme.BG_SURFACE}; "
-            f"border: 1px solid {theme.BORDER_SOFT}; border-radius: {theme.RADIUS_LG}px; }}"
-        )
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(12, 8, 12, 8)
-        layout.setSpacing(2)
-
-        self._value = QLabel(value)
-        self._value.setStyleSheet(f"background: transparent; color: {tone}; font-size: 17px; font-weight: 700;")
-        self._label = QLabel(label)
-        self._label.setStyleSheet(f"background: transparent; color: {theme.FG_FAINT}; font-size: 11px;")
-        layout.addWidget(self._value)
-        layout.addWidget(self._label)
-
-    def set_value(self, value: str) -> None:
-        self._value.setText(value)
-
-
 class _KnowledgeOverview(QFrame):
-    """Static summary strip for the concept signal atlas."""
+    """Product-style ledger dock for concept mastery metrics."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setObjectName("knowledgeOverview")
         self.setAccessibleName("知识修复总览")
+        self._metrics = {"total": 0, "learning": 0, "mastered": 0, "domains": 0}
+        self.setMinimumHeight(68)
+        self.setMaximumHeight(78)
         self.setStyleSheet("QFrame#knowledgeOverview { background: transparent; border: none; }")
-        layout = QHBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(8)
-        self._total = _MetricPill("概念节点", "0", theme.FG)
-        self._learning = _MetricPill("修复中", "0", theme.STATUS_LEARNING)
-        self._mastered = _MetricPill("已固化", "0", theme.STATUS_MASTERED)
-        self._domains = _MetricPill("领域", "0", theme.DEBT_PRIMARY)
-        self._rate = _MetricPill("修复率", "0%", theme.ACCENT)
-        for pill in (self._total, self._learning, self._mastered, self._domains, self._rate):
-            layout.addWidget(pill, 1)
+
+    def sizeHint(self) -> QSize:
+        return QSize(920, 72)
 
     def set_metrics(self, metrics: dict[str, int]) -> None:
-        total = metrics.get("total", 0)
-        mastered = metrics.get("mastered", 0)
+        self._metrics = {
+            "total": int(metrics.get("total", 0)),
+            "learning": int(metrics.get("learning", 0)),
+            "mastered": int(metrics.get("mastered", 0)),
+            "domains": int(metrics.get("domains", 0)),
+        }
+        total = self._metrics["total"]
+        mastered = self._metrics["mastered"]
         rate = int(round((mastered / total) * 100)) if total else 0
-        self._total.set_value(str(total))
-        self._learning.set_value(str(metrics.get("learning", 0)))
-        self._mastered.set_value(str(mastered))
-        self._domains.set_value(str(metrics.get("domains", 0)))
-        self._rate.set_value(f"{rate}%")
+        self.setAccessibleDescription(
+            f"{total} 个概念, {self._metrics['learning']} 个修复中, "
+            f"{mastered} 个已固化, {self._metrics['domains']} 个领域, 修复率 {rate}%"
+        )
+        self.update()
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 2.5, -0.5, -2.5)
+
+        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
+        material.setColorAt(0.0, QColor(255, 255, 255, 9))
+        material.setColorAt(0.36, _alpha(theme.DEBT_PRIMARY, 16))
+        material.setColorAt(0.72, QColor(20, 23, 27, 224))
+        material.setColorAt(1.0, QColor(0, 0, 0, 22))
+        painter.setPen(QPen(QColor(255, 255, 255, 18), 0.9))
+        painter.setBrush(QBrush(material))
+        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+
+        total = self._metrics.get("total", 0)
+        learning = self._metrics.get("learning", 0)
+        mastered = self._metrics.get("mastered", 0)
+        domains = self._metrics.get("domains", 0)
+        rate = int(round((mastered / total) * 100)) if total else 0
+
+        title_font = QFont()
+        title_font.setPointSize(8)
+        title_font.setBold(True)
+        painter.setFont(title_font)
+        painter.setPen(QColor(theme.ACCENT))
+        painter.drawText(
+            QRectF(rect.left() + 15, rect.top() + 10, rect.width() * 0.28, 12),
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+            "KNOWLEDGE LEDGER",
+        )
+
+        value_font = QFont()
+        value_font.setPointSize(14)
+        value_font.setBold(True)
+        painter.setFont(value_font)
+        painter.setPen(QColor(theme.FG))
+        painter.drawText(
+            QRectF(rect.left() + 15, rect.top() + 26, rect.width() * 0.30, 20),
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+            f"{total} 个概念 · {rate}%",
+        )
+
+        meta_font = QFont()
+        meta_font.setPointSize(8)
+        painter.setFont(meta_font)
+        painter.setPen(QColor(theme.FG_FAINT))
+        painter.drawText(
+            QRectF(rect.left() + 15, rect.top() + 49, rect.width() * 0.35, 12),
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+            f"{domains} 个领域 · {learning} 修复中 · {mastered} 已固化",
+        )
+
+        rail = QRectF(rect.left() + rect.width() * 0.39, rect.top() + 15, rect.width() * 0.57, rect.height() - 26)
+        left = rail.left() + 8
+        right = rail.right() - 8
+        span = max(1.0, right - left)
+        y = rail.center().y() - 2
+        track = QLinearGradient(QPointF(left, y), QPointF(right, y))
+        track.setColorAt(0.0, _alpha(theme.DEBT_PRIMARY, 38))
+        track.setColorAt(0.48, _alpha(theme.ACCENT, 72))
+        track.setColorAt(1.0, _alpha(theme.STATUS_MASTERED, 44))
+        painter.setPen(QPen(QBrush(track), 1.0))
+        painter.drawLine(QPointF(left, y), QPointF(right, y))
+
+        steps = (
+            ("概念", str(total), theme.DEBT_PRIMARY),
+            ("修复", str(learning), theme.STATUS_LEARNING),
+            ("固化", str(mastered), theme.STATUS_MASTERED),
+            ("领域", str(domains), theme.ACCENT),
+        )
+        active_index = 2 if mastered else (1 if learning else 0)
+        for index, (label, value, tone) in enumerate(steps):
+            x = left + span * index / (len(steps) - 1)
+            active = index == active_index
+            radius = 7.0 if active else 5.0
+            node = QLinearGradient(QPointF(x - radius, y - radius), QPointF(x + radius, y + radius))
+            node.setColorAt(0.0, QColor(255, 255, 255, 64 if active else 30))
+            node.setColorAt(0.58, _alpha(tone, 112 if active else 70))
+            node.setColorAt(1.0, QColor(0, 0, 0, 68))
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(0, 0, 0, 44))
+            painter.drawEllipse(QPointF(x + 1.2, y + 1.8), radius + 2.2, radius + 2.2)
+            painter.setBrush(QBrush(node))
+            painter.setPen(QPen(_alpha(tone, 128 if active else 76), 0.9))
+            painter.drawEllipse(QPointF(x, y), radius, radius)
+
+            small = QFont()
+            small.setPointSize(7)
+            small.setBold(active)
+            painter.setFont(small)
+            painter.setPen(QColor(theme.FG if active else theme.FG_DIM))
+            painter.drawText(QRectF(x - 30, rail.bottom() - 14, 60, 12), Qt.AlignmentFlag.AlignCenter, label)
+            painter.setPen(QColor(theme.FG_FAINT))
+            painter.drawText(QRectF(x - 30, rail.top() - 1, 60, 12), Qt.AlignmentFlag.AlignCenter, value)
+        painter.end()
 
 
 class _ConceptSignalStrip(QFrame):

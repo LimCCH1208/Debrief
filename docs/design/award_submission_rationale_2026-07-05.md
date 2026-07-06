@@ -31,7 +31,7 @@ That grammar now appears across:
 - Practice and concept-mastery action rails in the bottom workbench.
 - Mac shell command status dock as selective process feedback.
 - Mac app-shell navigation rail for first-class view switching.
-- Concept-repair signal atlas for the knowledge tree, with a static ledger for dense recall.
+- Concept-repair signal atlas for the knowledge tree, with a web-product Knowledge Ledger Dock and static ledger for dense recall.
 - Long-running AI generation.
 - Lesson cockpit and completion archive.
 - Empty states, onboarding path guide, settings, knowledge tree, calendar, code, and chat.
@@ -68,7 +68,7 @@ App-shell navigation governance: the Mac client no longer hides primary paths be
 
 AI-generation governance: long waiting states now expose a compact generation rail instead of a generic dot loader. The rail shows stage names, elapsed time, a low-contrast perspective floor, and a single restrained pulse, so the user sees progress structure without turning reading surfaces into animated decoration.
 
-Information architecture governance: dense learning surfaces should become clearer, not louder. The knowledge tree is now a concept-repair signal atlas: the top signal strip turns domains, mastery level, and source evidence into a subdued DNA-like repair trace, while the concept ledger, empty-ledger state, and right-side evidence inspector remain static. The concept ledger now uses a calm full-row material selection instead of the old per-cell table highlight, and the inspector exposes both a text-backed concept-evidence intake state and a selected-concept evidence rail for concept -> source -> review, so users can recall project details without being distracted by unnecessary motion, generic field rows, or raw empty-table placeholders.
+Information architecture governance: dense learning surfaces should become clearer, not louder. The knowledge tree is now a concept-repair signal atlas: the top signal strip turns domains, mastery level, and source evidence into a subdued DNA-like repair trace, while the new Knowledge Ledger Dock consolidates total concepts, repair rate, active repair, mastered concepts, and domains into one web-product surface instead of detached KPI cards. The concept ledger, empty-ledger state, and right-side evidence inspector remain static; the ledger uses a calm full-row material selection instead of the old per-cell table highlight, and the inspector exposes both a text-backed concept-evidence intake state and a selected-concept evidence rail for concept -> source -> review, so users can recall project details without being distracted by unnecessary motion, generic field rows, or raw empty-table placeholders.
 
 Curriculum navigation governance: the lesson sidebar now behaves like a repair-path navigator instead of a generic list. Each lesson row exposes status, sequence, part, duration, concept count, and code-evidence count, while the selected state uses a quiet material shift rather than motion. The latest lesson rows add a compact material node glyph with a static DNA-like ladder, low-contrast evidence micro-rail, compressed index metadata (`P2`, duration, concept count, evidence count), and hand-painted depth, so the path feels future-facing without animating the dense learning list. The top-bar reading progress now uses a static material rail with lesson nodes and text-backed progress instead of a flat single-color system progress chunk.
 
@@ -331,6 +331,8 @@ Chat governance: the AI panel now behaves like a code-bound replay composer inst
 - Compact knowledge inspector selected signal: `tools/test_reports/ui_audit/190_knowledge_inspector_selected_signal_compact.png`
 - Knowledge tree material selection: `tools/test_reports/ui_audit/191_knowledge_tree_material_selection.png`
 - Compact knowledge tree material selection: `tools/test_reports/ui_audit/192_knowledge_tree_material_selection_compact.png`
+- Knowledge ledger overview dock: `tools/test_reports/ui_audit/268_knowledge_ledger_overview_dock.png`
+- Compact knowledge ledger overview dock: `tools/test_reports/ui_audit/269_knowledge_ledger_overview_dock_compact.png`
 - Project-to-cockpit motion: `tools/test_reports/ui_audit/52_project_to_cockpit_motion.gif`
 - Empty repair state: `tools/test_reports/ui_audit/56_lesson_empty_depth_state.png`
 
