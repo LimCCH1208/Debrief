@@ -487,3 +487,33 @@ Reference links:
 Verification screenshot:
 
 - `tools/test_reports/ui_audit/346_agent_discovery_source_aperture_glyphs.png`
+
+## Agent Diagnosis Orbit Follow-Up
+
+The selected-project diagnosis band on the first screen no longer embeds the
+old debt-map widget:
+
+- `DiagnosisPanel` now uses a local `DiagnosisLearningOrbit` with an Oura-like
+  progress arc, Vercel-style source nodes, and a Neuralink-inspired internal
+  signal trace.
+- The center language moved from `修复图谱` to a colder `REVIEW ORBIT /
+  VECTOR` instrument layer, while the Chinese route copy remains readable in
+  the side column.
+- The old blue diagnosis action was reduced into a cold-white line button so
+  the first screen remains monochrome and precise.
+- Accessibility still exposes the recommended repair route through the orbit's
+  description, preserving the product meaning while replacing the dated
+  material graph.
+
+Reference links:
+
+- https://ouraring.com/
+- https://vercel.com/
+- https://neuralink.com/
+- https://www.raycast.com/
+
+Verification screenshots:
+
+- `tools/test_reports/ui_audit/347_agent_discovery_diagnosis_learning_orbit.png`
+- `tools/test_reports/ui_audit/348_agent_discovery_diagnosis_learning_orbit_cold_action.png`
+- `tools/test_reports/ui_audit/349_agent_discovery_diagnosis_orbit_monochrome.png`
