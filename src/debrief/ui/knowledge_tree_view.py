@@ -56,6 +56,25 @@ def _alpha(color: str | QColor, value: int) -> QColor:
     return qcolor
 
 
+def _paint_corner_frame(
+    painter: QPainter,
+    rect: QRectF,
+    *,
+    alpha: int = 20,
+    corner: float = 14.0,
+) -> None:
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    painter.setPen(QPen(QColor(255, 255, 255, alpha), 0.72))
+    painter.drawLine(QPointF(rect.left(), rect.top() + corner), QPointF(rect.left(), rect.top()))
+    painter.drawLine(QPointF(rect.left(), rect.top()), QPointF(rect.left() + corner, rect.top()))
+    painter.drawLine(QPointF(rect.right() - corner, rect.top()), QPointF(rect.right(), rect.top()))
+    painter.drawLine(QPointF(rect.right(), rect.top()), QPointF(rect.right(), rect.top() + corner))
+    painter.drawLine(QPointF(rect.left(), rect.bottom() - corner), QPointF(rect.left(), rect.bottom()))
+    painter.drawLine(QPointF(rect.left(), rect.bottom()), QPointF(rect.left() + corner, rect.bottom()))
+    painter.drawLine(QPointF(rect.right() - corner, rect.bottom()), QPointF(rect.right(), rect.bottom()))
+    painter.drawLine(QPointF(rect.right(), rect.bottom() - corner), QPointF(rect.right(), rect.bottom()))
+
+
 def _shorten(text: object, limit: int) -> str:
     value = str(text or "")
     if len(value) <= limit:
@@ -302,19 +321,13 @@ class _KnowledgeOverview(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 1.5, -0.5, -1.5)
 
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(0, 0, 0, 68))
-        painter.drawRoundedRect(rect.adjusted(1.5, 4.0, -1.5, 2.0), theme.RADIUS_LG + 1, theme.RADIUS_LG + 1)
-
-        painter.setPen(QPen(QColor(255, 255, 255, 24), 0.9))
-        painter.setBrush(QColor(13, 15, 18, 246))
-        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+        _paint_corner_frame(painter, rect, alpha=18, corner=14.0)
 
         glow = QLinearGradient(QPointF(rect.left(), rect.top()), QPointF(rect.right(), rect.top()))
-        glow.setColorAt(0.0, QColor(255, 255, 255, 94))
-        glow.setColorAt(0.42, QColor(255, 255, 255, 28))
+        glow.setColorAt(0.0, QColor(255, 255, 255, 64))
+        glow.setColorAt(0.42, QColor(255, 255, 255, 18))
         glow.setColorAt(1.0, QColor(255, 255, 255, 0))
-        painter.setPen(QPen(QBrush(glow), 1.0))
+        painter.setPen(QPen(QBrush(glow), 0.75))
         painter.drawLine(QPointF(rect.left() + 18, rect.top() + 1), QPointF(rect.left() + rect.width() * 0.58, rect.top() + 1))
 
         total = self._metrics.get("total", 0)
@@ -385,10 +398,19 @@ class _KnowledgeOverview(QFrame):
             return
         level = int(self._focus.get("level", 1))
         tone = _LEVEL_COLOR.get(level, _NODE_MID)
-        capsule = QRectF(rect.left() + 18, rect.top() + 68, min(420.0, rect.width() * 0.44), 28)
-        painter.setPen(QPen(QColor(255, 255, 255, 28), 0.9))
-        painter.setBrush(QColor(255, 255, 255, 10))
-        painter.drawRoundedRect(capsule, 14, 14)
+        signal = QRectF(rect.left() + 18, rect.top() + 67, min(420.0, rect.width() * 0.44), 28)
+        y = signal.bottom() - 7
+        node = QPointF(signal.left() + 8, y)
+
+        trace = QLinearGradient(QPointF(signal.left(), y), QPointF(signal.right(), y))
+        trace.setColorAt(0.0, _alpha(tone, 82))
+        trace.setColorAt(0.42, QColor(255, 255, 255, 34))
+        trace.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(trace), 0.85))
+        painter.drawLine(QPointF(signal.left(), y), QPointF(signal.right(), y))
+        painter.setBrush(_alpha(tone, 82))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.drawEllipse(node, 3.0, 3.0)
 
         label_font = QFont()
         label_font.setPointSize(7)
@@ -396,7 +418,7 @@ class _KnowledgeOverview(QFrame):
         painter.setFont(label_font)
         painter.setPen(QColor(theme.FG_FAINT))
         painter.drawText(
-            QRectF(capsule.left() + 12, capsule.top() + 5, 54, 12),
+            QRectF(signal.left() + 16, signal.top() + 1, 54, 12),
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
             "练后会",
         )
@@ -407,7 +429,7 @@ class _KnowledgeOverview(QFrame):
         painter.setFont(value_font)
         painter.setPen(QColor(theme.FG))
         painter.drawText(
-            QRectF(capsule.left() + 68, capsule.top() + 4, capsule.width() - 82, 18),
+            QRectF(signal.left() + 72, signal.top(), signal.width() - 86, 18),
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
             _shorten(str(self._focus.get("result") or ""), 18),
         )
@@ -544,13 +566,7 @@ class _ConceptSignalStrip(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 2.5, -0.5, -2.5)
 
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(0, 0, 0, 54))
-        painter.drawRoundedRect(rect.adjusted(1.5, 4.0, -1.5, 2.0), theme.RADIUS_LG + 1, theme.RADIUS_LG + 1)
-
-        painter.setPen(QPen(QColor(255, 255, 255, 24), 1))
-        painter.setBrush(QColor(12, 14, 17, 244))
-        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+        _paint_corner_frame(painter, rect, alpha=16, corner=13.0)
 
         compact = rect.width() < 760
         copy_w = min(250.0 if not compact else 205.0, max(184.0, rect.width() * 0.29))
@@ -854,13 +870,14 @@ class _ConceptFocusLens(QWidget):
         rect = QRectF(self.rect()).adjusted(0.5, 2.5, -0.5, -2.5)
         tone = _LEVEL_COLOR.get(self._level, _NODE_MID)
 
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(0, 0, 0, 42))
-        painter.drawRoundedRect(rect.adjusted(1.5, 3.0, -1.5, 1.5), theme.RADIUS_LG + 1, theme.RADIUS_LG + 1)
+        _paint_corner_frame(painter, rect, alpha=16, corner=13.0)
 
-        painter.setPen(QPen(QColor(255, 255, 255, 22), 0.8))
-        painter.setBrush(QColor(12, 14, 17, 238))
-        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+        rail = QLinearGradient(QPointF(rect.left() + 10, rect.top() + 18), QPointF(rect.left() + 10, rect.bottom() - 18))
+        rail.setColorAt(0.0, QColor(255, 255, 255, 54))
+        rail.setColorAt(0.5, _alpha(tone, 48))
+        rail.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(rail), 0.85))
+        painter.drawLine(QPointF(rect.left() + 10, rect.top() + 18), QPointF(rect.left() + 10, rect.bottom() - 18))
 
         self._paint_header(painter, rect, tone)
         self._paint_reactor(painter, rect.adjusted(13, 72, -13, -84), tone)
@@ -1203,13 +1220,7 @@ class _ConceptRepairStage(QFrame):
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
         tone = _LEVEL_COLOR.get(int(self._focus.get("level", 1)) if self._focus else 1, _NODE_MID)
 
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(0, 0, 0, 66))
-        painter.drawRoundedRect(rect.adjusted(1.5, 4.0, -1.5, 2.0), theme.RADIUS_LG + 1, theme.RADIUS_LG + 1)
-
-        painter.setPen(QPen(QColor(255, 255, 255, 22), 1.0))
-        painter.setBrush(QColor(10, 12, 15, 244))
-        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+        _paint_corner_frame(painter, rect, alpha=16, corner=14.0)
 
         self._paint_stage_field(painter, rect, tone)
         painter.end()
@@ -1300,9 +1311,14 @@ class _LedgerEmptySignal(QWidget):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 4.5, -0.5, -4.5)
 
-        painter.setPen(QPen(QColor(255, 255, 255, 22), 1))
-        painter.setBrush(QColor(12, 14, 17, 240))
-        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+        _paint_corner_frame(painter, rect, alpha=14, corner=12.0)
+
+        top_line = QLinearGradient(QPointF(rect.left() + 18, rect.top() + 1), QPointF(rect.right() - 18, rect.top() + 1))
+        top_line.setColorAt(0.0, QColor(255, 255, 255, 0))
+        top_line.setColorAt(0.5, QColor(255, 255, 255, 34))
+        top_line.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(top_line), 0.7))
+        painter.drawLine(QPointF(rect.left() + 18, rect.top() + 1), QPointF(rect.right() - 18, rect.top() + 1))
 
         left = rect.left() + rect.width() * 0.18
         right = rect.right() - rect.width() * 0.18
@@ -1349,13 +1365,14 @@ class _LedgerEmptyRow(QFrame):
     def __init__(self, label: str, value: str, tone: str, parent=None):
         super().__init__(parent)
         self.setObjectName("LedgerEmptyRow")
+        self._tone = tone
+        self.setMinimumHeight(36)
         self.setStyleSheet(
-            f"QFrame#LedgerEmptyRow {{ background: #0D0F12; "
-            f"border: 1px solid #2E333A; border-radius: {theme.RADIUS_MD}px; }}"
+            "QFrame#LedgerEmptyRow { background: transparent; border: none; }"
             "QLabel { background: transparent; }"
         )
         layout = QHBoxLayout(self)
-        layout.setContentsMargins(11, 8, 11, 8)
+        layout.setContentsMargins(20, 8, 6, 8)
         layout.setSpacing(8)
         left = QLabel(label)
         left.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 11px;")
@@ -1365,6 +1382,22 @@ class _LedgerEmptyRow(QFrame):
         layout.addWidget(left)
         layout.addStretch(1)
         layout.addWidget(right, 2)
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        node = QPointF(rect.left() + 6, rect.center().y())
+
+        painter.setPen(QPen(QColor(255, 255, 255, 14), 0.7))
+        painter.drawLine(QPointF(rect.left() + 22, rect.bottom()), QPointF(rect.right() - 4, rect.bottom()))
+        painter.setPen(QPen(_alpha(self._tone, 64), 0.9))
+        painter.drawLine(QPointF(node.x(), rect.top() + 8), QPointF(node.x(), rect.bottom() - 8))
+        painter.setBrush(_alpha(self._tone, 82))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.drawEllipse(node, 2.8, 2.8)
+        painter.end()
 
 
 class _KnowledgeLedgerEmptyState(QFrame):
@@ -1376,13 +1409,11 @@ class _KnowledgeLedgerEmptyState(QFrame):
         self.setAccessibleName("知识账本空状态")
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.setStyleSheet(
-            f"QFrame#KnowledgeLedgerEmptyState {{ background: #101215; "
-            f"border: 1px solid #30343B; border-left: 3px solid #DDE3EA; "
-            f"border-radius: {theme.RADIUS_LG}px; }}"
+            "QFrame#KnowledgeLedgerEmptyState { background: transparent; border: none; }"
             "QLabel { background: transparent; }"
         )
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(18, 16, 18, 16)
+        layout.setContentsMargins(22, 18, 18, 16)
         layout.setSpacing(10)
 
         layout.addWidget(_PixelLabel("KNOWLEDGE LEDGER", scale=1, color=theme.FG_FAINT), 0, Qt.AlignmentFlag.AlignLeft)
@@ -1415,6 +1446,28 @@ class _KnowledgeLedgerEmptyState(QFrame):
         )
         layout.addWidget(self._detail)
         layout.addStretch(1)
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+
+        _paint_corner_frame(painter, rect, alpha=17, corner=14.0)
+        rail = QLinearGradient(QPointF(rect.left() + 11, rect.top() + 18), QPointF(rect.left() + 11, rect.bottom() - 18))
+        rail.setColorAt(0.0, QColor(255, 255, 255, 78))
+        rail.setColorAt(0.46, _alpha(_NODE_MID, 62))
+        rail.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(rail), 1.05))
+        painter.drawLine(QPointF(rect.left() + 11, rect.top() + 18), QPointF(rect.left() + 11, rect.bottom() - 18))
+
+        pulse = QLinearGradient(QPointF(rect.left() + 20, rect.top() + 2), QPointF(rect.right() - 20, rect.top() + 2))
+        pulse.setColorAt(0.0, QColor(255, 255, 255, 0))
+        pulse.setColorAt(0.28, QColor(255, 255, 255, 42))
+        pulse.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(pulse), 0.75))
+        painter.drawLine(QPointF(rect.left() + 20, rect.top() + 2), QPointF(rect.right() - 20, rect.top() + 2))
+        painter.end()
 
 
 class _KnowledgeTreeItemDelegate(QStyledItemDelegate):
@@ -1519,9 +1572,18 @@ class _KnowledgeTreeItemDelegate(QStyledItemDelegate):
 
         painter.save()
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-        painter.setPen(QPen(QColor(255, 255, 255, 88 if selected else (44 if hovered else 24)), 1.0))
-        painter.setBrush(QColor(255, 255, 255, 13 if selected else (8 if hovered else 5)))
-        painter.drawRoundedRect(rect, theme.RADIUS_MD, theme.RADIUS_MD)
+        if selected or hovered:
+            wash = QLinearGradient(rect.topLeft(), rect.topRight())
+            wash.setColorAt(0.0, QColor(255, 255, 255, 9 if selected else 5))
+            wash.setColorAt(0.55, _alpha(tone, 14 if selected else 8))
+            wash.setColorAt(1.0, QColor(255, 255, 255, 0))
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QBrush(wash))
+            painter.drawRoundedRect(rect, theme.RADIUS_SM, theme.RADIUS_SM)
+            _paint_corner_frame(painter, rect, alpha=32 if selected else 20, corner=9.0)
+        else:
+            painter.setPen(QPen(QColor(255, 255, 255, 10), 0.65))
+            painter.drawLine(QPointF(rect.left() + 28, rect.bottom()), QPointF(rect.right() - 8, rect.bottom()))
 
         line_x = rect.left() - 11
         painter.setPen(QPen(_alpha(tone, 80 if selected else 34), 1.0))
@@ -1626,9 +1688,9 @@ class KnowledgeTreeView(QWidget):
         self._summary = QLabel("")
         self._summary.setObjectName("knowledgeHeroSummary")
         self._summary.setStyleSheet(
-            f"QLabel#knowledgeHeroSummary {{ background: rgba(255,255,255,10); "
-            f"color: {theme.FG_DIM}; border: 1px solid #30343B; "
-            f"border-radius: {theme.RADIUS_LG}px; padding: 7px 11px; "
+            f"QLabel#knowledgeHeroSummary {{ background: transparent; "
+            f"color: {theme.FG_DIM}; border: none; border-left: 1px solid rgba(255,255,255,34); "
+            f"padding: 7px 0 7px 11px; "
             f"font-size: 12px; font-family: {theme.FONT_MONO}; }}"
         )
         hero_controls.addWidget(self._summary, 0, Qt.AlignmentFlag.AlignTop)
