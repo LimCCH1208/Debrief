@@ -1085,3 +1085,23 @@ secondary button:
 Verification screenshot:
 
 - `tools/test_reports/ui_audit/395_curriculum_regenerate_command_node.png`
+
+## Day Summary Regenerate Command Follow-Up
+
+The day replay dialog no longer mixes a cold-black close command with a legacy
+refresh secondary button:
+
+- The `重新生成` action is now a custom painted replay command node with a
+  compact regenerate glyph, side rail, and `REGEN` / `WAIT` pixel state.
+- The command is deliberately quieter than the `关闭` completion node, keeping
+  Apple-like hierarchy while borrowing Raycast's command certainty and
+  Nothing's machine-facing status label.
+- No new timer was added. The single-day evidence strip already owns motion, so
+  the bottom actions stay static and local instead of making the whole dialog
+  feel animated.
+- The old refresh SVG icon and calendar secondary-button QSS were removed.
+  Tests now assert the custom command node, accessible name, and click emission.
+
+Verification screenshot:
+
+- `tools/test_reports/ui_audit/396_day_summary_regenerate_command_node.png`
