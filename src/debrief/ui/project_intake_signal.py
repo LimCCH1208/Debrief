@@ -4,10 +4,7 @@ from __future__ import annotations
 import math
 
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer
-from PySide6.QtGui import (
-    QBrush, QColor, QFont, QLinearGradient, QPainter, QPainterPath, QPen,
-    QRadialGradient,
-)
+from PySide6.QtGui import QColor, QFont, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import QFrame
 
 from . import theme
@@ -101,41 +98,23 @@ class ProjectIntakeSignal(QFrame):
         painter.setBrush(QColor(0, 0, 0, 72))
         painter.drawRoundedRect(shadow, theme.RADIUS_LG + 1, theme.RADIUS_LG + 1)
 
-        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        material.setColorAt(0.0, QColor(255, 255, 255, 12))
-        material.setColorAt(0.30, _alpha(theme.DEBT_PRIMARY, 20))
-        material.setColorAt(0.72, QColor(20, 23, 27, 218))
-        material.setColorAt(1.0, QColor(0, 0, 0, 22))
         painter.setPen(QPen(QColor(255, 255, 255, 18), 1))
-        painter.setBrush(QBrush(material))
+        painter.setBrush(QColor(8, 9, 11, 232))
         painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
 
-        stage = QLinearGradient(QPointF(rect.left() + rect.width() * 0.18, rect.top()), QPointF(rect.right(), rect.bottom()))
-        stage.setColorAt(0.0, QColor(255, 255, 255, 0))
-        stage.setColorAt(0.42, QColor(255, 255, 255, 7))
-        stage.setColorAt(1.0, QColor(255, 255, 255, 0))
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QBrush(stage))
+        painter.setBrush(QColor(255, 255, 255, 5))
         painter.drawRoundedRect(
             QRectF(rect.left() + rect.width() * 0.18, rect.top() + 1, rect.width() * 0.58, rect.height() - 2),
             theme.RADIUS_LG,
             theme.RADIUS_LG,
         )
 
-        top_light = QLinearGradient(QPointF(rect.left() + 10, rect.top()), QPointF(rect.right() - 10, rect.top()))
-        top_light.setColorAt(0.0, _alpha(theme.ACCENT, 0))
-        top_light.setColorAt(0.18, _alpha(theme.ACCENT, 34))
-        top_light.setColorAt(0.52, QColor(255, 255, 255, 22))
-        top_light.setColorAt(1.0, _alpha(theme.DEBT_RISK, 0))
-        painter.setPen(QPen(QBrush(top_light), 1.1))
+        painter.setPen(QPen(QColor(255, 255, 255, 28), 1.0))
         painter.drawLine(QPointF(rect.left() + 12, rect.top() + 1.2), QPointF(rect.right() - 12, rect.top() + 1.2))
 
-        accent = QLinearGradient(QPointF(rect.left(), rect.top() + 8), QPointF(rect.left(), rect.bottom() - 8))
-        accent.setColorAt(0.0, _alpha(theme.ACCENT, 0))
-        accent.setColorAt(0.48, _alpha(theme.ACCENT, 84))
-        accent.setColorAt(1.0, _alpha(theme.ACCENT, 0))
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QBrush(accent))
+        painter.setBrush(QColor(236, 240, 242, 72))
         painter.drawRoundedRect(QRectF(rect.left() + 2, rect.top() + 9, 2.0, rect.height() - 18), 1, 1)
 
     def _paint_compact(self, painter: QPainter, rect: QRectF) -> None:
@@ -165,8 +144,9 @@ class ProjectIntakeSignal(QFrame):
         title_font = QFont()
         title_font.setPointSize(title_size)
         title_font.setBold(True)
+        title_font.setFamily("Menlo")
         painter.setFont(title_font)
-        painter.setPen(QColor(theme.ACCENT))
+        painter.setPen(QColor(theme.FG_FAINT))
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.drawText(
             QRectF(rect.left(), rect.top(), rect.width(), 15),
@@ -207,11 +187,12 @@ class ProjectIntakeSignal(QFrame):
 
         if not compact:
             command_y = rect.bottom() - 20
-            painter.setPen(QPen(_alpha(theme.ACCENT, 92), 1))
+            painter.setPen(QPen(QColor(255, 255, 255, 72), 1))
             painter.drawLine(QPointF(rect.left(), command_y + 6), QPointF(rect.left() + 28, command_y + 6))
             command_font = QFont()
             command_font.setPointSize(8)
             command_font.setBold(True)
+            command_font.setFamily("Menlo")
             painter.setFont(command_font)
             painter.setPen(QColor(theme.FG_DIM))
             painter.drawText(
@@ -241,12 +222,8 @@ class ProjectIntakeSignal(QFrame):
         )
 
         floor = QRectF(left - 8, rect.bottom() - (18 if self._compact else 24), span + 16, 11 if self._compact else 16)
-        floor_grad = QLinearGradient(floor.topLeft(), floor.topRight())
-        floor_grad.setColorAt(0.0, _alpha(theme.DEBT_PRIMARY, 0))
-        floor_grad.setColorAt(0.50, _alpha(theme.DEBT_PRIMARY, 32))
-        floor_grad.setColorAt(1.0, _alpha(theme.DEBT_RISK, 0))
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QBrush(floor_grad))
+        painter.setBrush(QColor(255, 255, 255, 6))
         painter.drawRoundedRect(floor, 5, 5)
         for idx in range(4):
             t = (idx + 1) / 5
@@ -283,40 +260,25 @@ class ProjectIntakeSignal(QFrame):
         painter.drawPath(upper)
         painter.drawPath(lower)
 
-        upper_grad = QLinearGradient(QPointF(left, mid_y), QPointF(right, mid_y))
-        upper_grad.setColorAt(0.0, _alpha(theme.DEBT_SECONDARY, 50))
-        upper_grad.setColorAt(0.48, _alpha(theme.ACCENT, 112))
-        upper_grad.setColorAt(1.0, _alpha(theme.DEBT_RISK, 58))
-        lower_grad = QLinearGradient(QPointF(left, mid_y), QPointF(right, mid_y))
-        lower_grad.setColorAt(0.0, _alpha(theme.DEBT_RISK, 44))
-        lower_grad.setColorAt(0.54, _alpha(theme.DEBT_PRIMARY, 90))
-        lower_grad.setColorAt(1.0, _alpha(theme.DEBT_SECONDARY, 48))
-        painter.setPen(QPen(QBrush(upper_grad), 1.35))
+        painter.setPen(QPen(QColor(255, 255, 255, 42), 1.0))
         painter.drawPath(upper)
-        painter.setPen(QPen(QBrush(lower_grad), 1.1))
+        painter.setPen(QPen(QColor(255, 255, 255, 26), 1.0))
         painter.drawPath(lower)
 
         for point_a, point_b, taper, sample in rungs[4:-4:6]:
             shimmer = 0.5 + 0.5 * math.sin(phase + sample * 0.22)
-            painter.setPen(QPen(_alpha(theme.ACCENT_MINT, int(14 + taper * 28 + shimmer * 16)), 0.9))
+            painter.setPen(QPen(QColor(255, 255, 255, int(14 + taper * 24 + shimmer * 12)), 0.8))
             painter.drawLine(point_a, point_b)
 
         pulse_t = self._phase if self._active else 0.55
         pulse_sample = max(0, min(samples, int(round(pulse_t * samples))))
         pulse = center_path[pulse_sample]
         trail = QPointF(max(left, pulse.x() - span * 0.13), pulse.y())
-        pulse_grad = QLinearGradient(trail, pulse)
-        pulse_grad.setColorAt(0.0, _alpha(theme.ACCENT, 0))
-        pulse_grad.setColorAt(1.0, _alpha(theme.ACCENT, 118 if self._active else 48))
-        painter.setPen(QPen(QBrush(pulse_grad), 1.9))
+        painter.setPen(QPen(QColor(255, 255, 255, 62 if self._active else 32), 1.2))
         painter.drawLine(trail, pulse)
-        pulse_core = QRadialGradient(pulse, 8.0)
-        pulse_core.setColorAt(0.0, QColor(255, 255, 255, 128 if self._active else 58))
-        pulse_core.setColorAt(0.38, _alpha(theme.ACCENT, 92 if self._active else 36))
-        pulse_core.setColorAt(1.0, _alpha(theme.ACCENT, 0))
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QBrush(pulse_core))
-        painter.drawEllipse(pulse, 8.0, 8.0)
+        painter.setBrush(QColor(242, 242, 247, 150 if self._active else 72))
+        painter.drawEllipse(pulse, 3.0, 3.0)
 
         points = []
         for index in range(len(labels)):
@@ -325,32 +287,15 @@ class ProjectIntakeSignal(QFrame):
             points.append(QPointF(left + span * t, node_y))
 
         for index, (label, point) in enumerate(zip(labels, points)):
-            tone = (
-                theme.STATUS_MASTERED
-                if index == 0
-                else (theme.DEBT_PRIMARY if index == 1 else theme.DEBT_RISK)
-            )
             radius = 8.8 if index == 1 else 7.2
-            halo = 15.5 if index == 1 else 12.0
-            halo_grad = QRadialGradient(point, halo)
-            halo_grad.setColorAt(0.0, _alpha(tone, 46 if index == 1 else 28))
-            halo_grad.setColorAt(1.0, _alpha(tone, 0))
-            painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QBrush(halo_grad))
-            painter.drawEllipse(point, halo, halo * 0.76)
-
-            material = QRadialGradient(QPointF(point.x() - radius * 0.34, point.y() - radius * 0.42), radius * 1.65)
-            material.setColorAt(0.0, QColor(255, 255, 255, 96))
-            material.setColorAt(0.42, _alpha(tone, 118))
-            material.setColorAt(1.0, QColor(0, 0, 0, 88))
             painter.setBrush(QColor(0, 0, 0, 48))
             painter.drawEllipse(
                 QPointF(point.x() + 1.4, point.y() + 2.0),
                 radius + 3.0,
                 radius + 3.0,
             )
-            painter.setBrush(QBrush(material))
-            painter.setPen(QPen(_alpha(tone, 132), 1))
+            painter.setBrush(QColor(236, 240, 242, 116 if index == 1 else 70))
+            painter.setPen(QPen(QColor(255, 255, 255, 138 if index == 1 else 86), 1))
             painter.drawEllipse(point, radius, radius)
             painter.setPen(QPen(QColor(255, 255, 255, 62), 0.8))
             painter.setBrush(Qt.BrushStyle.NoBrush)

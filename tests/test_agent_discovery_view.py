@@ -7,7 +7,7 @@ def test_agent_discovery_shows_designed_empty_state(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication
 
-    from debrief.ui.agent_discovery_view import AgentDiscoveryView, _EmptyMemoryStageRail
+    from debrief.ui.agent_discovery_view import AgentDiscoveryView, _EmptyMemoryStageRail, _PixelLabel
 
     app = QApplication.instance() or QApplication([])
     view = AgentDiscoveryView()
@@ -25,6 +25,9 @@ def test_agent_discovery_shows_designed_empty_state(monkeypatch) -> None:
         assert receipt.accessibleName() == "项目记忆接入凭证"
         assert "agent 记忆" in receipt.accessibleDescription()
         assert view._drop_signal.accessibleName() == "项目拖入接入坞"
+        pixel_labels = {label.text() for label in view.findChildren(_PixelLabel)}
+        assert "DEBRIEF / PROJECT MEMORY" in pixel_labels
+        assert "SOURCE NODES" in pixel_labels
         assert not view._diagnosis.isVisible()
         assert not view._project_list.isVisible()
     finally:
@@ -170,7 +173,7 @@ def test_agent_card_exposes_source_rail(monkeypatch, tmp_path) -> None:
         rail = card.findChild(_AgentSourceRail)
         assert rail is not None
         assert card.width() == 226
-        assert card.height() == 118
+        assert card.height() == 132
         assert card.accessibleName() == "AI 来源: Claude Code"
         assert "1 个项目" in card.accessibleDescription()
         assert "最近 2026-07-06" in card.accessibleDescription()

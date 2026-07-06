@@ -1,0 +1,40 @@
+# Agent Entry Future UI Reference - 2026-07-06
+
+This pass resets the Agent selection page around a restrained future-lab UI:
+crisp monochrome geometry, pixel status labels, and a source graph that feels
+like a product web hero instead of a desktop settings panel.
+
+## References Opened
+
+- Nothing: dot-matrix brand language and industrial system labels.
+- Raycast: near-black product hero, quiet typography, limited accent use.
+- Linear: black surface discipline, thin borders, premium monochrome depth.
+- Radix UI: sparse dark surfaces and small precise controls.
+- Resend: developer-tool dark hero with sharp interface framing.
+- Spline / Vercel / Cursor / Fantasy / Oura / Apple Vision Pro: checked for
+  spacing, product-first hero hierarchy, 3D/ambient restraint, and typography.
+
+Screenshot evidence:
+
+- `tools/test_reports/ui_audit/reference_sites_2026-07-06/`
+- `tools/test_reports/ui_audit/restrained_gradients_2026-07-06/`
+- `tools/test_reports/ui_audit/pixel_typography_refs_2026-07-06/`
+
+## Rules Applied
+
+- No rainbow gradients. Accent color is only a functional signal.
+- No blurred screenshot-like textures. All new hero/source visuals are Qt vector
+  drawing: 1px lines, dot grids, nodes, and deterministic motion.
+- Pixel typography is limited to machine-facing English labels:
+  `DEBRIEF / PROJECT MEMORY`, `SOURCE NODES`, `MEMORY / INDEX`,
+  `INTAKE RECEIPT`, `WAITING`.
+- Body copy, Chinese teaching text, and action labels stay in the normal system
+  UI font for readability.
+- Agent brand icons were replaced by unified source glyphs so the page feels
+  like debrief's own system, not a row of third-party badges.
+
+## Verification Screenshots
+
+- `tools/test_reports/ui_audit/294_agent_discovery_crisp_pixel_lab.png`
+- `tools/test_reports/ui_audit/295_agent_discovery_crisp_pixel_lab_compact.png`
+
