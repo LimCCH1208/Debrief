@@ -65,9 +65,14 @@ class _ChatInput(QTextEdit):
         self.setAccessibleName("AI 复盘输入框")
         self.setPlaceholderText("继续追问这一行代码，Enter 发送，Shift+Enter 换行")
         self.setFixedHeight(64)
+        self.setFrameShape(QFrame.Shape.NoFrame)
+        self.setAutoFillBackground(False)
+        self.viewport().setAutoFillBackground(False)
+        self.viewport().setStyleSheet("background: #010203; border: none;")
         self.setStyleSheet(
-            f"QTextEdit {{ background: transparent; color: {theme.FG}; border: none; padding: 8px 9px; }}"
-            f"QTextEdit:focus {{ border: none; }}"
+            f"QTextEdit {{ background-color: #010203; color: {theme.FG}; "
+            "border: none; padding: 8px 9px; selection-background-color: rgba(255,255,255,38); }"
+            "QTextEdit:focus { border: none; }"
         )
 
     def take_text(self) -> str:
@@ -120,24 +125,20 @@ def _paint_top_signal(painter: QPainter, rect: QRectF, *, alpha: int = 32) -> No
     painter.drawLine(QPointF(rect.left() + 18, rect.top() + 1.2), QPointF(rect.right() - 18, rect.top() + 1.2))
 
 
-CHAT_SECONDARY_QSS = f"""
-QPushButton {{
-    background: transparent;
-    color: {theme.FG_DIM};
-    border: 1px solid #2A2E34;
-    border-radius: {theme.RADIUS_LG}px;
-    padding: 8px 13px;
-    font-size: 12px;
-    font-weight: 600;
-}}
-QPushButton:hover {{
-    color: {theme.FG};
-    border-color: #5A626D;
-}}
-QPushButton:pressed {{
-    background: #141619;
-}}
-"""
+def _paint_panel_field(
+    painter: QPainter,
+    rect: QRectF,
+    *,
+    fill_alpha: int = 5,
+    frame_alpha: int = 16,
+    signal_alpha: int = 18,
+    corner: float = 12.0,
+) -> None:
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(QColor(255, 255, 255, fill_alpha))
+    painter.drawRect(rect)
+    _paint_corner_frame(painter, rect, alpha=frame_alpha, corner=corner)
+    _paint_top_signal(painter, rect, alpha=signal_alpha)
 
 
 class _LineExplainCommandButton(QPushButton):
@@ -158,16 +159,18 @@ class _LineExplainCommandButton(QPushButton):
         engaged = enabled and (self.underMouse() or self.hasFocus() or self.isDown())
         pressed = enabled and self.isDown()
 
-        _paint_corner_frame(painter, rect, alpha=34 if engaged else 18 if enabled else 8, corner=11.0)
-        _paint_top_signal(painter, rect, alpha=26 if engaged else 12)
+        _paint_panel_field(
+            painter,
+            rect,
+            fill_alpha=8 if pressed else 6 if engaged else 3 if enabled else 2,
+            frame_alpha=42 if engaged else 18 if enabled else 8,
+            signal_alpha=28 if engaged else 11 if enabled else 4,
+            corner=11.0,
+        )
 
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(_tone(theme.FG, 112 if engaged else 60 if enabled else 18))
-        painter.drawRoundedRect(
-            QRectF(rect.left() + 1.5, rect.top() + 7, 2.0, rect.height() - 14),
-            1.0,
-            1.0,
-        )
+        painter.drawRect(QRectF(rect.left() + 1.5, rect.top() + 8, 1.2, rect.height() - 16))
 
         node = QPointF(rect.left() + 18, rect.center().y())
         painter.setBrush(QColor(0, 0, 0, 64))
@@ -331,12 +334,18 @@ class _ComposerInputShell(QFrame):
         active = self._bound_line is not None
         engaged = active or self._focused or self._hovered
 
-        _paint_corner_frame(painter, rect, alpha=30 if engaged else 13, corner=12.0)
-        _paint_top_signal(painter, rect, alpha=26 if engaged else 10)
+        _paint_panel_field(
+            painter,
+            rect,
+            fill_alpha=7 if engaged else 4,
+            frame_alpha=32 if engaged else 13,
+            signal_alpha=27 if engaged else 10,
+            corner=12.0,
+        )
 
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QColor(255, 255, 255, 100 if active else 30))
-        painter.drawRoundedRect(QRectF(rect.left() + 3, rect.top() + 9, 1.7, rect.height() - 18), 0.85, 0.85)
+        painter.drawRect(QRectF(rect.left() + 3, rect.top() + 10, 1.2, rect.height() - 20))
 
         port_x = rect.left() + 25
         port_y = rect.center().y()
@@ -359,12 +368,15 @@ class _ComposerInputShell(QFrame):
         rail = QRectF(rect.left() + 48, rect.bottom() - 11, rect.width() - 76, 2)
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QColor(255, 255, 255, 36 if active else 14))
-        painter.drawRoundedRect(rail, 1, 1)
+        painter.drawRect(rail)
         if engaged:
             pulse_x = rail.left() + rail.width() * (0.08 + 0.84 * self._phase)
-            pulse = QRectF(pulse_x - 22, rail.top() - 1.6, 44, 4.8)
-            painter.setBrush(QColor(255, 255, 255, 34 if active else 20))
-            painter.drawRoundedRect(pulse, 2.2, 2.2)
+            pulse = QLinearGradient(QPointF(pulse_x - 28, rail.center().y()), QPointF(pulse_x + 28, rail.center().y()))
+            pulse.setColorAt(0.0, QColor(255, 255, 255, 0))
+            pulse.setColorAt(0.5, QColor(255, 255, 255, 44 if active else 24))
+            pulse.setColorAt(1.0, QColor(255, 255, 255, 0))
+            painter.setPen(QPen(QBrush(pulse), 1.0))
+            painter.drawLine(QPointF(pulse_x - 28, rail.center().y()), QPointF(pulse_x + 28, rail.center().y()))
 
         if active:
             line_label = f"L{self._bound_line}"
@@ -412,8 +424,14 @@ class _ChatComposerFrame(QFrame):
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
         active = self._bound_line is not None
 
-        _paint_corner_frame(painter, rect, alpha=24 if active else 13, corner=12.0)
-        _paint_top_signal(painter, rect, alpha=22 if active else 10)
+        _paint_panel_field(
+            painter,
+            rect,
+            fill_alpha=5 if active else 3,
+            frame_alpha=24 if active else 13,
+            signal_alpha=22 if active else 10,
+            corner=12.0,
+        )
 
         painter.setPen(QPen(QColor(255, 255, 255, 16), 0.8))
         painter.drawLine(QPointF(rect.left() + 16, rect.top() + 32), QPointF(rect.right() - 16, rect.top() + 32))
@@ -460,8 +478,14 @@ class _SendNodeButton(QPushButton):
         engaged = enabled and (self.underMouse() or self.hasFocus() or self.isDown())
         pressed = enabled and self.isDown()
 
-        _paint_corner_frame(painter, rect, alpha=32 if engaged else 16 if enabled else 7, corner=11.0)
-        _paint_top_signal(painter, rect, alpha=22 if engaged else 9)
+        _paint_panel_field(
+            painter,
+            rect,
+            fill_alpha=8 if pressed else 6 if engaged else 3 if enabled else 2,
+            frame_alpha=34 if engaged else 16 if enabled else 7,
+            signal_alpha=23 if engaged else 9 if enabled else 3,
+            corner=11.0,
+        )
 
         center = QPointF(rect.center().x(), rect.center().y() - 5)
         painter.setBrush(QColor(0, 0, 0, 26))
@@ -896,12 +920,18 @@ class _ChatReplaySignal(QFrame):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-        _paint_corner_frame(painter, rect, alpha=15, corner=12.0)
-        _paint_top_signal(painter, rect, alpha=22 if self._mode != "error" else 14)
+        _paint_panel_field(
+            painter,
+            rect,
+            fill_alpha=5,
+            frame_alpha=15,
+            signal_alpha=22 if self._mode != "error" else 14,
+            corner=12.0,
+        )
 
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QColor(255, 255, 255, 82 if self._mode != "error" else 58))
-        painter.drawRoundedRect(QRectF(rect.left() + 1, rect.top() + 8, 1.8, rect.height() - 16), 0.9, 0.9)
+        painter.drawRect(QRectF(rect.left() + 1, rect.top() + 9, 1.2, rect.height() - 18))
         painter.end()
 
 
