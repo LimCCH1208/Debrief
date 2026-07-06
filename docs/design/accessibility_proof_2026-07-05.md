@@ -37,7 +37,7 @@ Keyboard and Focus:
 - Project memory cards expose title, purpose, last active date, technology cues, entry cues, suggested repair route, and a static file -> cue -> repair -> course index rail as text-backed accessible descriptions, so project recall is not dependent on the visual rail alone.
 - The knowledge-debt repair graph exposes a stable accessible name and a text description of the current repair priority order, so the DNA lattice, volumetric nodes, and repair pulse are explanatory support rather than the only way to understand the state.
 - Project handoff transition exposes previous project, current project, current step, step-rail position, and projection-stage description as text. The material stage and scan line stop under reduced motion, so the futuristic transfer effect is not the only way to understand project switching.
-- Project intake exposes the drag target as text and as a reduced-motion-safe material signal with local folder, index, and replay stages plus an accessible description for the folder -> index -> replay path. Invalid folders and stale agent paths expose title, failed stage, path, reason, and recovery guidance in the project issue dialog; all spatial signal cores are decorative support only and stop animation when reduced motion is enabled.
+- Project intake exposes the drag target as text and as a reduced-motion-safe project-intake dock with local code, evidence index, and next-lesson stages plus an accessible description for the local code -> evidence -> replay path. The standalone empty state also names the intake route for screen readers, while the spatial background remains decorative. Invalid folders and stale agent paths expose title, failed stage, path, reason, and recovery guidance in the project issue dialog; all spatial signal cores are decorative support only and stop animation when reduced motion is enabled.
 - Knowledge-debt insight exposes model setup, generation, failure, collapsed summary, and expanded summary states as text. The compact signal strip animates only while debt insight is generating and stops when reduced motion is enabled.
 - AI generation waiting exposes stage names, elapsed time, current stage, and matching text tips, so progress is not communicated by motion alone.
 - Settings exposes model connection state, API key presence, local storage boundaries, model-link node state, and material field-slot descriptions as text, without depending on decorative graphics. The API Key slot reports filled/hidden state instead of exposing the secret. The live model-link signal respects reduced-motion settings.
@@ -71,6 +71,8 @@ Visual Evidence:
 - Material drop-zone project intake: `tools/test_reports/ui_audit/216_drop_zone_project_intake_material.png`
 - Compact material project-intake signal: `tools/test_reports/ui_audit/217_project_intake_signal_compact_material.png`
 - Full material project-intake signal: `tools/test_reports/ui_audit/218_project_intake_signal_full_material.png`
+- Project-intake dock: `tools/test_reports/ui_audit/262_project_drop_intake_dock.png`
+- Full project-intake surface: `tools/test_reports/ui_audit/263_project_drop_intake_dock_full.png`
 - Project import issue dialog: `tools/test_reports/ui_audit/146_project_import_issue_dialog.png`
 - Agent source material cards: `tools/test_reports/ui_audit/232_agent_source_material_cards.png`
 - Agent discovery source memory cards: `tools/test_reports/ui_audit/233_agent_discovery_source_memory_cards.png`

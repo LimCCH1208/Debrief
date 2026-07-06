@@ -30,26 +30,26 @@ class ProjectIntakeSignal(QFrame):
         self._timer = QTimer(self)
         self._timer.setInterval(56)
         self._timer.timeout.connect(self._advance)
-        self.setAccessibleName("项目拖入接入信号")
-        self.setAccessibleDescription("项目文件夹接入后会依次进入本地索引和复盘路径")
-        self.setToolTip("拖入项目文件夹后，debrief 会索引代码证据并生成复盘路径")
+        self.setAccessibleName("项目拖入接入坞")
+        self.setAccessibleDescription("项目文件夹接入后会依次进入本地代码、证据索引和复盘路径")
+        self.setToolTip("把项目目录拖进来后，debrief 会把本地代码接成证据索引和复盘路径")
         self.setStyleSheet("background: transparent;")
         if compact:
-            self.setMinimumHeight(74)
-            self.setMaximumHeight(88)
+            self.setMinimumHeight(76)
+            self.setMaximumHeight(92)
         else:
-            self.setMinimumHeight(154)
-            self.setMaximumHeight(184)
+            self.setMinimumHeight(164)
+            self.setMaximumHeight(192)
 
     def sizeHint(self) -> QSize:
-        return QSize(640 if self._compact else 760, 82 if self._compact else 170)
+        return QSize(680 if self._compact else 800, 86 if self._compact else 178)
 
     def set_active(self, active: bool) -> None:
         self._active = bool(active)
         self.setAccessibleDescription(
-            "项目接入信号运行中: 拖入 -> 索引 -> 复盘"
+            "项目接入坞运行中: 本地代码 -> 证据索引 -> 复盘路径"
             if self._active
-            else "项目接入信号静止: 拖入 -> 索引 -> 复盘"
+            else "项目接入坞静止: 本地代码 -> 证据索引 -> 复盘路径"
         )
         self._sync_timer()
         self.update()
@@ -103,12 +103,24 @@ class ProjectIntakeSignal(QFrame):
 
         material = QLinearGradient(rect.topLeft(), rect.bottomRight())
         material.setColorAt(0.0, QColor(255, 255, 255, 12))
-        material.setColorAt(0.34, _alpha(theme.DEBT_PRIMARY, 22))
-        material.setColorAt(0.70, QColor(20, 23, 27, 210))
-        material.setColorAt(1.0, QColor(0, 0, 0, 20))
-        painter.setPen(QPen(QColor(255, 255, 255, 21), 1))
+        material.setColorAt(0.30, _alpha(theme.DEBT_PRIMARY, 20))
+        material.setColorAt(0.72, QColor(20, 23, 27, 218))
+        material.setColorAt(1.0, QColor(0, 0, 0, 22))
+        painter.setPen(QPen(QColor(255, 255, 255, 18), 1))
         painter.setBrush(QBrush(material))
         painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+
+        stage = QLinearGradient(QPointF(rect.left() + rect.width() * 0.18, rect.top()), QPointF(rect.right(), rect.bottom()))
+        stage.setColorAt(0.0, QColor(255, 255, 255, 0))
+        stage.setColorAt(0.42, QColor(255, 255, 255, 7))
+        stage.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QBrush(stage))
+        painter.drawRoundedRect(
+            QRectF(rect.left() + rect.width() * 0.18, rect.top() + 1, rect.width() * 0.58, rect.height() - 2),
+            theme.RADIUS_LG,
+            theme.RADIUS_LG,
+        )
 
         top_light = QLinearGradient(QPointF(rect.left() + 10, rect.top()), QPointF(rect.right() - 10, rect.top()))
         top_light.setColorAt(0.0, _alpha(theme.ACCENT, 0))
@@ -120,25 +132,25 @@ class ProjectIntakeSignal(QFrame):
 
         accent = QLinearGradient(QPointF(rect.left(), rect.top() + 8), QPointF(rect.left(), rect.bottom() - 8))
         accent.setColorAt(0.0, _alpha(theme.ACCENT, 0))
-        accent.setColorAt(0.48, _alpha(theme.ACCENT, 118))
+        accent.setColorAt(0.48, _alpha(theme.ACCENT, 84))
         accent.setColorAt(1.0, _alpha(theme.ACCENT, 0))
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QBrush(accent))
         painter.drawRoundedRect(QRectF(rect.left() + 2, rect.top() + 9, 2.0, rect.height() - 18), 1, 1)
 
     def _paint_compact(self, painter: QPainter, rect: QRectF) -> None:
-        copy_w = min(230.0, max(166.0, rect.width() * 0.38))
+        copy_w = min(236.0, max(176.0, rect.width() * 0.35))
         copy = QRectF(rect.left() + 13, rect.top() + 10, copy_w, rect.height() - 20)
-        self._paint_copy(painter, copy, title_size=9, value_size=12, compact=True)
+        self._paint_copy(painter, copy, title_size=8, value_size=12, compact=True)
         signal = QRectF(copy.right() + 12, rect.top() + 10, rect.right() - copy.right() - 25, rect.height() - 20)
         if signal.width() < 200:
             signal = rect.adjusted(13, 35, -13, -9)
         self._paint_path(painter, signal)
 
     def _paint_full(self, painter: QPainter, rect: QRectF) -> None:
-        copy = QRectF(rect.left() + 22, rect.top() + 18, rect.width() * 0.34, rect.height() - 36)
-        self._paint_copy(painter, copy, title_size=10, value_size=19, compact=False)
-        signal = QRectF(copy.right() + 22, rect.top() + 21, rect.right() - copy.right() - 44, rect.height() - 42)
+        copy = QRectF(rect.left() + 24, rect.top() + 20, rect.width() * 0.34, rect.height() - 40)
+        self._paint_copy(painter, copy, title_size=9, value_size=18, compact=False)
+        signal = QRectF(copy.right() + 20, rect.top() + 22, rect.right() - copy.right() - 46, rect.height() - 44)
         self._paint_path(painter, signal)
 
     def _paint_copy(
@@ -159,7 +171,7 @@ class ProjectIntakeSignal(QFrame):
         painter.drawText(
             QRectF(rect.left(), rect.top(), rect.width(), 15),
             Qt.AlignmentFlag.AlignLeft,
-            "项目接入",
+            "PROJECT INTAKE",
         )
 
         value_font = QFont()
@@ -168,9 +180,9 @@ class ProjectIntakeSignal(QFrame):
         painter.setFont(value_font)
         painter.setPen(QColor(theme.FG))
         painter.drawText(
-            QRectF(rect.left(), rect.top() + (17 if compact else 25), rect.width(), 26),
+            QRectF(rect.left(), rect.top() + (16 if compact else 25), rect.width(), 24 if compact else 26),
             Qt.AlignmentFlag.AlignLeft,
-            "拖入项目文件夹",
+            "拖入项目，生成复盘",
         )
 
         meta_font = QFont()
@@ -178,29 +190,55 @@ class ProjectIntakeSignal(QFrame):
         painter.setFont(meta_font)
         painter.setPen(QColor(theme.FG_FAINT))
         detail = (
-            "本机索引 · 知识负债 · 课程复盘"
+            "本地代码 -> 证据索引 -> 下一节课"
             if compact
-            else "把任意项目目录拖到窗口，debrief 会接入代码证据、知识负债和下一节课。"
+            else "把任意项目目录拖到窗口，debrief 会接入本地代码、证据索引和下一节课。"
         )
         painter.drawText(
             QRectF(
                 rect.left(),
                 rect.top() + (42 if compact else 58),
                 rect.width(),
-                rect.height() - 54,
+                16 if compact else rect.height() - 54,
             ),
             Qt.AlignmentFlag.AlignLeft | Qt.TextFlag.TextWordWrap,
             detail,
         )
 
+        if not compact:
+            command_y = rect.bottom() - 20
+            painter.setPen(QPen(_alpha(theme.ACCENT, 92), 1))
+            painter.drawLine(QPointF(rect.left(), command_y + 6), QPointF(rect.left() + 28, command_y + 6))
+            command_font = QFont()
+            command_font.setPointSize(8)
+            command_font.setBold(True)
+            painter.setFont(command_font)
+            painter.setPen(QColor(theme.FG_DIM))
+            painter.drawText(
+                QRectF(rect.left() + 36, command_y, rect.width() - 36, 16),
+                Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+                "DRAG FOLDER TO START",
+            )
+
     def _paint_path(self, painter: QPainter, rect: QRectF) -> None:
-        labels = ["拖入", "索引", "复盘"]
+        labels = ["本地", "证据", "课程"]
         left = rect.left() + 18
         right = rect.right() - 18
         span = max(1.0, right - left)
         mid_y = rect.center().y() - (4 if self._compact else 1)
         amp = min(24.0, max(10.0, rect.height() * (0.24 if self._compact else 0.22)))
         phase = self._phase * math.tau
+
+        header_font = QFont()
+        header_font.setPointSize(7)
+        header_font.setBold(True)
+        painter.setFont(header_font)
+        painter.setPen(QPen(QColor(theme.FG_FAINT)))
+        painter.drawText(
+            QRectF(rect.left(), rect.top() - (1 if self._compact else 3), rect.width(), 11),
+            Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
+            "LOCAL CODE -> EVIDENCE -> NEXT LESSON",
+        )
 
         floor = QRectF(left - 8, rect.bottom() - (18 if self._compact else 24), span + 16, 11 if self._compact else 16)
         floor_grad = QLinearGradient(floor.topLeft(), floor.topRight())

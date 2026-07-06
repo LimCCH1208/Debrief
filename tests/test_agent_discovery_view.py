@@ -24,7 +24,7 @@ def test_agent_discovery_shows_designed_empty_state(monkeypatch) -> None:
         assert receipt is not None
         assert receipt.accessibleName() == "项目记忆接入凭证"
         assert "agent 记忆" in receipt.accessibleDescription()
-        assert view._drop_signal.accessibleName() == "项目拖入接入信号"
+        assert view._drop_signal.accessibleName() == "项目拖入接入坞"
         assert not view._diagnosis.isVisible()
         assert not view._project_list.isVisible()
     finally:

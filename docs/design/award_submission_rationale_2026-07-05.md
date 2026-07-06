@@ -88,7 +88,7 @@ Diagnosis readiness governance: the primary project diagnosis no longer ends in 
 
 Project-memory index governance: secondary project entries no longer read as old backend list rows or generic launch cards. Each project card now behaves as a static memory chip with a material shell, project purpose, technology/entry cues, date, action, and a text-backed file -> cue -> repair -> course rail, so users can recognize project details at a glance without adding continuous motion to a dense list.
 
-Project-intake governance: drag-and-drop is no longer a fallback sentence. The first-run agent surface and legacy drop zone now share a restrained material project-intake signal that makes the path from local folder -> code evidence -> AI replay visible through a low-saturation DNA helix, spatial floor, node volume, and a small data pulse. The first-run memory panel now uses the same deep material shell, while invalid folders and stale agent paths resolve into a material project-issue dialog instead of a system alert. These future-facing treatments are reserved for intake and recovery moments, so the app gains spatial identity without turning every surface into an animated object.
+Project-intake governance: drag-and-drop is no longer a fallback sentence. The first-run agent surface and legacy drop zone now share a restrained project-intake dock that makes the path from local code -> evidence index -> next lesson visible through a low-saturation DNA helix, spatial floor, node volume, and a small data pulse. The standalone empty state now uses a web-product composition: a short eyebrow, a direct headline, one evidence route, and a centered intake dock instead of old desktop prompt copy. The first-run memory panel uses the same deep material shell, while invalid folders and stale agent paths resolve into a material project-issue dialog instead of a system alert. These future-facing treatments are reserved for intake and recovery moments, so the app gains spatial identity without turning every surface into an animated object.
 
 Knowledge-debt insight governance: the split workbench no longer uses a raw RichText banner with emoji status. Missing model setup, generation progress, generation failure, and expanded debt summaries now share a material insight banner with text-backed state, a compact evidence-to-repair signal, and motion only while debt insight is actively generating.
 
@@ -131,6 +131,8 @@ Chat governance: the AI panel now behaves like a code-bound replay composer inst
 - Material drop-zone project intake: `tools/test_reports/ui_audit/216_drop_zone_project_intake_material.png`
 - Compact material project-intake signal: `tools/test_reports/ui_audit/217_project_intake_signal_compact_material.png`
 - Full material project-intake signal: `tools/test_reports/ui_audit/218_project_intake_signal_full_material.png`
+- Project-intake dock: `tools/test_reports/ui_audit/262_project_drop_intake_dock.png`
+- Full project-intake surface: `tools/test_reports/ui_audit/263_project_drop_intake_dock_full.png`
 - Project import issue dialog: `tools/test_reports/ui_audit/146_project_import_issue_dialog.png`
 - Agent source material cards: `tools/test_reports/ui_audit/232_agent_source_material_cards.png`
 - Agent discovery source memory cards: `tools/test_reports/ui_audit/233_agent_discovery_source_memory_cards.png`

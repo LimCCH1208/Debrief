@@ -14,11 +14,11 @@ def test_project_intake_signal_respects_reduced_motion(monkeypatch) -> None:
     app.processEvents()
 
     try:
-        assert signal.accessibleName() == "项目拖入接入信号"
-        assert signal.accessibleDescription() == "项目文件夹接入后会依次进入本地索引和复盘路径"
+        assert signal.accessibleName() == "项目拖入接入坞"
+        assert signal.accessibleDescription() == "项目文件夹接入后会依次进入本地代码、证据索引和复盘路径"
         assert not signal._timer.isActive()
         signal.set_active(False)
-        assert signal.accessibleDescription() == "项目接入信号静止: 拖入 -> 索引 -> 复盘"
+        assert signal.accessibleDescription() == "项目接入坞静止: 本地代码 -> 证据索引 -> 复盘路径"
     finally:
         signal.hide()
 
@@ -40,8 +40,10 @@ def test_drop_zone_uses_project_intake_signal(monkeypatch) -> None:
     try:
         signal = zone.findChild(ProjectIntakeSignal)
         assert signal is not None
-        assert signal.accessibleName() == "项目拖入接入信号"
-        assert signal.accessibleDescription() == "项目文件夹接入后会依次进入本地索引和复盘路径"
+        assert signal.accessibleName() == "项目拖入接入坞"
+        assert signal.accessibleDescription() == "项目文件夹接入后会依次进入本地代码、证据索引和复盘路径"
+        assert zone.accessibleName() == "项目接入空状态"
+        assert "证据索引" in zone.accessibleDescription()
         assert not signal._timer.isActive()
     finally:
         zone.close()
