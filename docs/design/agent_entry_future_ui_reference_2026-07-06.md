@@ -51,3 +51,19 @@ The next pass applies the same rules to the macOS app chrome:
 Verification screenshot:
 
 - `tools/test_reports/ui_audit/297_main_shell_monochrome_future_chrome.png`
+
+## Code Learning Surface Follow-Up
+
+The code evidence panel now follows the same restrained system:
+
+- Syntax colors were shifted from category colors to cold monochrome hierarchy.
+- Current-line focus uses a very light read band instead of a blue teaching
+  highlight.
+- File tree selection, evidence route, empty intake, and metrics use flat black
+  panels with hairline white borders.
+- The code viewport is the visual priority; chrome stays quiet around it.
+
+Verification screenshots:
+
+- `tools/test_reports/ui_audit/302_code_evidence_cursor_lab.png`
+- `tools/test_reports/ui_audit/303_code_evidence_cursor_lab_compact.png`

@@ -6,7 +6,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QItemSelectionModel, QModelIndex, QPointF, QRectF, QSortFilterProxyModel, Qt, Signal
 from PySide6.QtGui import (
-    QBrush, QColor, QFont, QFontMetrics, QLinearGradient, QPainter, QPen,
+    QColor, QFont, QFontMetrics, QPainter, QPen,
     QSyntaxHighlighter, QTextBlockFormat, QTextCharFormat, QTextCursor, QTextFormat,
 )
 from PySide6.QtWidgets import (
@@ -24,19 +24,19 @@ from . import theme
 # ---------- Pygments-driven syntax highlighter ----------
 
 _TOKEN_COLORS: dict = {
-    Token.Keyword:                theme.ACCENT_LILAC,
-    Token.Keyword.Namespace:      theme.ACCENT_LILAC,
-    Token.Keyword.Constant:       theme.ACCENT_CORAL,
-    Token.Name.Function:          theme.ACCENT_AMBER,
-    Token.Name.Class:             theme.ACCENT_MINT,
-    Token.Name.Builtin:           theme.ACCENT_AMBER,
-    Token.Name.Decorator:         theme.ACCENT_MINT,
-    Token.String:                 theme.ACCENT_CORAL,
-    Token.String.Doc:             theme.FG_FAINT,
-    Token.Number:                 theme.ACCENT_MINT,
-    Token.Comment:                theme.FG_FAINT,
-    Token.Operator:               theme.ACCENT_CYAN,
-    Token.Punctuation:            theme.ACCENT_CYAN,
+    Token.Keyword:                "#E6EAEE",
+    Token.Keyword.Namespace:      "#E6EAEE",
+    Token.Keyword.Constant:       "#CAD2D8",
+    Token.Name.Function:          "#F0F3F5",
+    Token.Name.Class:             "#D7DEE3",
+    Token.Name.Builtin:           "#C8D0D6",
+    Token.Name.Decorator:         "#B9C3CA",
+    Token.String:                 "#B5BEC6",
+    Token.String.Doc:             "#747D87",
+    Token.Number:                 "#CED5DA",
+    Token.Comment:                "#68717B",
+    Token.Operator:               "#909AA3",
+    Token.Punctuation:            "#89939C",
 }
 
 
@@ -69,16 +69,10 @@ def _code_metrics(text: str) -> dict[str, int]:
 
 def _metric_label_qss(color: str = theme.FG_DIM) -> str:
     return (
-        f"color: {color}; background: {theme.BG_ELEVATED}; "
-        f"border: 1px solid {theme.BORDER_SOFT}; border-radius: {theme.RADIUS_LG}px; "
-        "padding: 5px 9px; font-size: 11px; font-weight: 600;"
+        f"color: {color}; background: rgba(8,9,11,220); "
+        "border: 1px solid rgba(255,255,255,22); border-radius: 8px; "
+        "padding: 5px 9px; font-size: 11px; font-weight: 640;"
     )
-
-
-def _tone(color: str, alpha: int) -> QColor:
-    qcolor = QColor(color)
-    qcolor.setAlpha(alpha)
-    return qcolor
 
 
 class PythonHighlighter(QSyntaxHighlighter):
@@ -125,17 +119,17 @@ class CodeView(QPlainTextEdit):
         self.setLineWrapMode(QPlainTextEdit.LineWrapMode.NoWrap)
         self.setFrameShape(QFrame.Shape.NoFrame)
         self.setStyleSheet(
-            f"QPlainTextEdit {{ background: {theme.BG_EDITOR}; "
+            "QPlainTextEdit { background: #050607; "
             f"color: {theme.FG}; border: none; "
-            f"selection-background-color: {theme.ACCENT_DIM}; }}"
-            "QPlainTextEdit QScrollBar:horizontal { background: #0D0E10; height: 8px; margin: 0; }"
+            "selection-background-color: rgba(255,255,255,34); }"
+            "QPlainTextEdit QScrollBar:horizontal { background: #050607; height: 8px; margin: 0; }"
             "QPlainTextEdit QScrollBar::handle:horizontal { "
-            "background: rgba(255,255,255,54); border-radius: 4px; min-width: 28px; }"
+            "background: rgba(255,255,255,40); border-radius: 4px; min-width: 28px; }"
             "QPlainTextEdit QScrollBar::add-line:horizontal, "
             "QPlainTextEdit QScrollBar::sub-line:horizontal { width: 0; height: 0; }"
-            "QPlainTextEdit QScrollBar:vertical { background: #0D0E10; width: 8px; margin: 0; }"
+            "QPlainTextEdit QScrollBar:vertical { background: #050607; width: 8px; margin: 0; }"
             "QPlainTextEdit QScrollBar::handle:vertical { "
-            "background: rgba(255,255,255,54); border-radius: 4px; min-height: 28px; }"
+            "background: rgba(255,255,255,40); border-radius: 4px; min-height: 28px; }"
             "QPlainTextEdit QScrollBar::add-line:vertical, "
             "QPlainTextEdit QScrollBar::sub-line:vertical { width: 0; height: 0; }"
         )
@@ -151,7 +145,7 @@ class CodeView(QPlainTextEdit):
         self._update_lna_width(0)
         self._highlighter: PythonHighlighter | None = None
         self.cursorPositionChanged.connect(self._on_cursor_changed)
-        # Step 2e+: 当前行黄底高亮 — 选行的确认感
+        # 当前行使用极淡冷白面提示，避免教学代码区出现强色块。
         self.cursorPositionChanged.connect(self._highlight_current_line)
         self._highlight_current_line()
 
@@ -161,10 +155,10 @@ class CodeView(QPlainTextEdit):
         self.line_clicked.emit(line)
 
     def _highlight_current_line(self) -> None:
-        """选中行整行加半透明黄底 — 在 VSCode 暗底之上很显眼, 强化"点了哪行"."""
+        """Use a subtle full-width read line without pulling focus from code."""
         from PySide6.QtWidgets import QTextEdit
         sel = QTextEdit.ExtraSelection()
-        sel.format.setBackground(QColor(126, 174, 211, 18))
+        sel.format.setBackground(QColor(255, 255, 255, 14))
         sel.format.setProperty(QTextFormat.Property.FullWidthSelection, True)
         sel.cursor = self.textCursor()
         sel.cursor.clearSelection()
@@ -209,7 +203,9 @@ class CodeView(QPlainTextEdit):
     def line_number_area_paint_event(self, event):
         painter = QPainter(self._line_number_area)
         # 行号区底色 — VSCode editorGutter.background 暗一点
-        painter.fillRect(event.rect(), QColor(theme.BG_EDITOR))
+        painter.fillRect(event.rect(), QColor(5, 6, 7))
+        painter.setPen(QPen(QColor(255, 255, 255, 14), 0.8))
+        painter.drawLine(self._line_number_area.width() - 1, event.rect().top(), self._line_number_area.width() - 1, event.rect().bottom())
         block = self.firstVisibleBlock()
         block_number = block.blockNumber()
         offset_y = self.contentOffset().y()
@@ -220,9 +216,9 @@ class CodeView(QPlainTextEdit):
         lna_w = self._line_number_area.width()
         while block.isValid() and top <= event.rect().bottom():
             if block.isVisible() and bottom >= event.rect().top():
-                # Step 2e+: 选中行的行号区底色也变黄, 与代码区高亮连成一片
+                # Current line tint extends into the gutter.
                 if block_number == cur_line:
-                    painter.fillRect(0, top, lna_w, fm.height(), QColor(126, 174, 211, 18))
+                    painter.fillRect(0, top, lna_w, fm.height(), QColor(255, 255, 255, 14))
                 number = str(block_number + 1)
                 if block_number == cur_line:
                     painter.setPen(QColor(theme.FG))
@@ -299,17 +295,13 @@ class _FileEvidenceTreeDelegate(QStyledItemDelegate):
         if selected or hovered:
             painter.save()
             rect = QRectF(option.rect).adjusted(2.0, 2.0, -2.0, -2.0)
-            material = QLinearGradient(rect.topLeft(), rect.bottomRight())
-            material.setColorAt(0.0, QColor(255, 255, 255, 10 if selected else 5))
-            material.setColorAt(0.58, _tone(theme.ACCENT if selected else theme.FG, 24 if selected else 8))
-            material.setColorAt(1.0, QColor(0, 0, 0, 24 if selected else 10))
-            painter.setPen(QPen(_tone(theme.ACCENT if selected else theme.FG_DIM, 82 if selected else 20), 1))
-            painter.setBrush(QBrush(material))
+            painter.setPen(QPen(QColor(255, 255, 255, 36 if selected else 18), 1))
+            painter.setBrush(QColor(255, 255, 255, 9 if selected else 5))
             painter.drawRoundedRect(rect, theme.RADIUS_MD, theme.RADIUS_MD)
             if selected:
                 spine = QRectF(rect.left() + 2.0, rect.top() + 5.0, 2.2, rect.height() - 10.0)
                 painter.setPen(Qt.PenStyle.NoPen)
-                painter.setBrush(_tone(theme.ACCENT, 142))
+                painter.setBrush(QColor(236, 240, 242, 120))
                 painter.drawRoundedRect(spine, 1.1, 1.1)
                 painter.setPen(QPen(QColor(255, 255, 255, 26), 0.8))
                 painter.drawLine(
@@ -324,11 +316,7 @@ class _FileEvidenceTreeDelegate(QStyledItemDelegate):
 class _CodeEvidenceIntakeSignal(QWidget):
     """Static project -> file -> line signal for the empty code reader."""
 
-    _STEPS = (
-        ("项目", theme.DEBT_PRIMARY),
-        ("文件", theme.ACCENT),
-        ("行号", theme.STATUS_MASTERED),
-    )
+    _STEPS = ("项目", "文件", "行号")
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -343,12 +331,8 @@ class _CodeEvidenceIntakeSignal(QWidget):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 3.5, -0.5, -3.5)
 
-        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        material.setColorAt(0.0, QColor(255, 255, 255, 9))
-        material.setColorAt(0.52, _tone(theme.DEBT_PRIMARY, 18))
-        material.setColorAt(1.0, QColor(0, 0, 0, 20))
         painter.setPen(QPen(QColor(255, 255, 255, 18), 1))
-        painter.setBrush(QBrush(material))
+        painter.setBrush(QColor(8, 9, 11, 232))
         painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
 
         floor = rect.adjusted(26, rect.height() * 0.52, -26, -14)
@@ -374,11 +358,8 @@ class _CodeEvidenceIntakeSignal(QWidget):
 
         scan_left = points[1].x() - 34
         scan_rect = QRectF(scan_left, y - 24, 68, 48)
-        scan = QLinearGradient(scan_rect.topLeft(), scan_rect.bottomRight())
-        scan.setColorAt(0.0, _tone(theme.ACCENT, 32))
-        scan.setColorAt(1.0, QColor(255, 255, 255, 4))
-        painter.setPen(QPen(_tone(theme.ACCENT, 44), 1))
-        painter.setBrush(QBrush(scan))
+        painter.setPen(QPen(QColor(255, 255, 255, 26), 1))
+        painter.setBrush(QColor(255, 255, 255, 6))
         painter.drawRoundedRect(scan_rect, 6, 6)
 
         for offset in (-11, 0, 11):
@@ -388,21 +369,14 @@ class _CodeEvidenceIntakeSignal(QWidget):
                 QPointF(scan_rect.right() - 10, y + offset),
             )
 
-        for index, ((label, tone), point) in enumerate(zip(self._STEPS, points)):
+        for index, (label, point) in enumerate(zip(self._STEPS, points)):
             active = index == 1
             radius = 6.8 if active else 5.2
-            node = QLinearGradient(
-                QPointF(point.x() - radius, point.y() - radius),
-                QPointF(point.x() + radius, point.y() + radius),
-            )
-            node.setColorAt(0.0, QColor(255, 255, 255, 50 if active else 28))
-            node.setColorAt(0.55, _tone(tone, 116 if active else 72))
-            node.setColorAt(1.0, QColor(0, 0, 0, 72))
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QColor(0, 0, 0, 50))
             painter.drawEllipse(QPointF(point.x() + 1.3, point.y() + 2.1), radius + 2.2, radius + 2.2)
-            painter.setBrush(QBrush(node))
-            painter.setPen(QPen(_tone(tone, 128 if active else 82), 1.0))
+            painter.setBrush(QColor(236, 240, 242, 118 if active else 70))
+            painter.setPen(QPen(QColor(255, 255, 255, 132 if active else 82), 1.0))
             painter.drawEllipse(point, radius, radius)
 
             font = QFont()
@@ -429,9 +403,9 @@ class _CodeEvidenceIntakeCard(QFrame):
         self.setMaximumHeight(390)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self.setStyleSheet(
-            f"QFrame#CodeEvidenceIntakeCard {{ background: {theme.BG_SURFACE}; "
-            f"border: 1px solid {theme.BORDER_SOFT}; border-left: 3px solid {theme.ACCENT}; "
-            f"border-radius: {theme.RADIUS_LG}px; }}"
+            "QFrame#CodeEvidenceIntakeCard { background: #07080A; "
+            "border: 1px solid rgba(255,255,255,20); border-left: 2px solid rgba(236,240,242,110); "
+            "border-radius: 8px; }"
             "QLabel { background: transparent; }"
         )
         root = QVBoxLayout(self)
@@ -443,9 +417,9 @@ class _CodeEvidenceIntakeCard(QFrame):
         top.setSpacing(10)
         self._badge = QLabel("证据待接入")
         self._badge.setStyleSheet(
-            f"color: {theme.ACCENT}; background: rgba(126,174,211,18); "
-            f"border: 1px solid {theme.BORDER_SOFT}; border-radius: 7px; "
-            "padding: 4px 8px; font-size: 10px; font-weight: 760;"
+            "color: rgba(242,242,247,190); background: rgba(255,255,255,5); "
+            "border: 1px solid rgba(255,255,255,18); border-radius: 7px; "
+            "padding: 4px 8px; font-size: 10px; font-weight: 760; font-family: Menlo;"
         )
         self._badge.setFixedHeight(28)
         top.addWidget(self._badge, 0, Qt.AlignmentFlag.AlignTop)
@@ -481,7 +455,7 @@ class _CodeEvidenceIntakeCard(QFrame):
             item.setContentsMargins(0, 0, 0, 0)
             item.setSpacing(2)
             key = QLabel(label)
-            key.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 10px; font-weight: 720;")
+            key.setStyleSheet("color: rgba(116,123,134,210); font-size: 10px; font-weight: 720; font-family: Menlo;")
             val = QLabel(value)
             val.setWordWrap(True)
             val.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 11px;")
@@ -559,12 +533,8 @@ class _CodeEvidenceRouteStrip(QWidget):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 4.5, -0.5, -4.5)
 
-        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        material.setColorAt(0.0, QColor(255, 255, 255, 9))
-        material.setColorAt(0.42, _tone(theme.ACCENT, 16))
-        material.setColorAt(1.0, QColor(0, 0, 0, 18))
         painter.setPen(QPen(QColor(255, 255, 255, 16), 0.8))
-        painter.setBrush(QBrush(material))
+        painter.setBrush(QColor(8, 9, 11, 226))
         painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
 
         left = rect.left() + 17
@@ -572,31 +542,19 @@ class _CodeEvidenceRouteStrip(QWidget):
         span = max(1.0, right - left)
         y = rect.center().y() - 2
 
-        track = QLinearGradient(QPointF(left, y), QPointF(right, y))
-        track.setColorAt(0.0, _tone(theme.DEBT_PRIMARY, 36))
-        track.setColorAt(0.52, _tone(theme.ACCENT, 74))
-        track.setColorAt(1.0, _tone(theme.STATUS_MASTERED, 32))
-        painter.setPen(QPen(QBrush(track), 1.0))
+        painter.setPen(QPen(QColor(255, 255, 255, 36), 1.0))
         painter.drawLine(QPointF(left, y), QPointF(right, y))
 
         active_index = 2 if self._line else (1 if self._lines else 0)
         points = [QPointF(left + span * index / 2, y) for index in range(3)]
         for index, point in enumerate(points):
             active = index == active_index
-            tone = theme.ACCENT if active else (theme.DEBT_PRIMARY if index < 2 else theme.STATUS_MASTERED)
             radius = 6.8 if active else 4.8
-            node = QLinearGradient(
-                QPointF(point.x() - radius, point.y() - radius),
-                QPointF(point.x() + radius, point.y() + radius),
-            )
-            node.setColorAt(0.0, QColor(255, 255, 255, 64 if active else 32))
-            node.setColorAt(0.55, _tone(tone, 110 if active else 68))
-            node.setColorAt(1.0, QColor(0, 0, 0, 66))
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QColor(0, 0, 0, 44))
             painter.drawEllipse(QPointF(point.x() + 1.2, point.y() + 1.8), radius + 2.0, radius + 2.0)
-            painter.setBrush(QBrush(node))
-            painter.setPen(QPen(_tone(tone, 130 if active else 80), 0.9))
+            painter.setBrush(QColor(236, 240, 242, 126 if active else 68))
+            painter.setPen(QPen(QColor(255, 255, 255, 142 if active else 82), 0.9))
             painter.drawEllipse(point, radius, radius)
 
             font = QFont()
@@ -613,11 +571,12 @@ class _CodeEvidenceRouteStrip(QWidget):
         meta_font = QFont()
         meta_font.setPointSize(7)
         meta_font.setBold(True)
+        meta_font.setFamily("Menlo")
         painter.setFont(meta_font)
         painter.setPen(QColor(theme.FG_FAINT))
         focus = f"LINE {self._line}" if self._line else "WAITING LINE"
         painter.drawText(
-            QRectF(rect.left() + 10, rect.top() + 5, rect.width() - 20, 11),
+            QRectF(rect.left() + 10, rect.top() + 3, rect.width() - 20, 10),
             Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
             f"CODE EVIDENCE -> {focus}",
         )
@@ -630,18 +589,18 @@ class CodePanel(QWidget):
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setStyleSheet(f"CodePanel {{ background: {theme.BG}; }}")
+        self.setStyleSheet("CodePanel { background: #040507; }")
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(8, 8, 4, 8)
-        layout.setSpacing(8)
+        layout.setContentsMargins(10, 10, 6, 10)
+        layout.setSpacing(9)
 
         header = QFrame()
         header.setObjectName("CodeEvidenceHeader")
         header.setMinimumHeight(76)
         header.setMaximumHeight(86)
         header.setStyleSheet(
-            f"QFrame#CodeEvidenceHeader {{ background: {theme.BG_SURFACE}; "
-            f"border: 1px solid {theme.BORDER_SOFT}; border-radius: {theme.RADIUS_LG}px; }}"
+            "QFrame#CodeEvidenceHeader { background: #07080A; "
+            "border: 1px solid rgba(255,255,255,18); border-radius: 8px; }"
             "QLabel { background: transparent; }"
         )
         header_layout = QHBoxLayout(header)
@@ -652,7 +611,7 @@ class CodePanel(QWidget):
         title_box.setContentsMargins(0, 0, 0, 0)
         title_box.setSpacing(2)
         title = QLabel("CODE EVIDENCE")
-        title.setStyleSheet(f"color: {theme.ACCENT}; font-size: 10px; font-weight: 780;")
+        title.setStyleSheet("color: rgba(116,123,134,230); font-size: 10px; font-weight: 780; font-family: Menlo;")
         self._file_label = QLabel("打开项目后自动载入第一份 Python 文件")
         self._file_label.setStyleSheet(f"color: {theme.FG}; font-size: 13px; font-weight: 720;")
         title_box.addWidget(title)
@@ -676,14 +635,14 @@ class CodePanel(QWidget):
         self._focus_metric.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self._focus_metric.setMinimumWidth(68)
         self._focus_metric.setMaximumHeight(30)
-        self._focus_metric.setStyleSheet(_metric_label_qss(theme.ACCENT))
+        self._focus_metric.setStyleSheet(_metric_label_qss(theme.FG))
         for metric in (self._line_metric, self._symbol_metric, self._focus_metric):
             header_layout.addWidget(metric, 0, Qt.AlignmentFlag.AlignVCenter)
         layout.addWidget(header)
 
         self._splitter = QSplitter(Qt.Orientation.Horizontal, self)
         self._splitter.setStyleSheet(
-            f"QSplitter::handle {{ background: {theme.BORDER_SOFT}; }}"
+            "QSplitter::handle { background: rgba(255,255,255,12); }"
         )
         self._tree = QTreeView()
         self._tree.setAccessibleName("Python 文件证据树")
@@ -691,9 +650,9 @@ class CodePanel(QWidget):
         self._tree.setMinimumWidth(180)
         self._tree.setMaximumWidth(360)
         self._tree.setStyleSheet(
-            f"QTreeView {{ background: {theme.BG_PANEL}; "
-            f"border: 1px solid {theme.BORDER_SOFT}; "
-            f"border-radius: {theme.RADIUS_LG}px; padding: 6px; }}"
+            "QTreeView { background: #07080A; "
+            "border: 1px solid rgba(255,255,255,18); "
+            "border-radius: 8px; padding: 6px; color: rgba(242,242,247,218); }"
             f"QTreeView::item {{ padding: 7px 8px; border-radius: {theme.RADIUS_MD}px; }}"
             "QTreeView::item:hover { background: transparent; }"
             f"QTreeView::item:selected {{ background: transparent; color: {theme.FG}; }}"
