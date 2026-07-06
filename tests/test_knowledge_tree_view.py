@@ -119,6 +119,7 @@ def test_knowledge_tree_view_updates_concept_signal(monkeypatch) -> None:
         assert view._overview.accessibleName() == "知识修复总览"
         assert "2 个概念" in view._overview.accessibleDescription()
         assert "1 个已固化" in view._overview.accessibleDescription()
+        assert "当前焦点" in view._overview.accessibleDescription()
         assert view._tree.topLevelItemCount() == 2
         assert view._tree.columnCount() == 1
         assert view._tree.isHeaderHidden()
@@ -128,6 +129,8 @@ def test_knowledge_tree_view_updates_concept_signal(monkeypatch) -> None:
         assert view._tree.topLevelItem(0).data(0, _ROW_KIND_ROLE) == "domain"
         assert view._tree.topLevelItem(0).child(0).data(0, _ROW_KIND_ROLE) == "subdomain"
         assert view._tree.topLevelItem(0).child(0).child(0).data(0, _ROW_KIND_ROLE) == "concept"
+        assert not (view._tree.topLevelItem(0).flags() & Qt.ItemFlag.ItemIsSelectable)
+        assert not (view._tree.topLevelItem(0).child(0).flags() & Qt.ItemFlag.ItemIsSelectable)
         assert view._inspector.accessibleName() == "概念焦点镜面板"
         assert view._inspector._lens.accessibleName() == "概念焦点镜"
         assert not view._inspector._lens._empty

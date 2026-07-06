@@ -65,6 +65,7 @@ class _KnowledgeOverview(QFrame):
         self.setObjectName("knowledgeOverview")
         self.setAccessibleName("知识修复总览")
         self._metrics = {"total": 0, "learning": 0, "mastered": 0, "domains": 0}
+        self._focus: dict[str, object] | None = None
         self.setMinimumHeight(68)
         self.setMaximumHeight(78)
         self.setStyleSheet("QFrame#knowledgeOverview { background: transparent; border: none; }")
@@ -79,14 +80,44 @@ class _KnowledgeOverview(QFrame):
             "mastered": int(metrics.get("mastered", 0)),
             "domains": int(metrics.get("domains", 0)),
         }
-        total = self._metrics["total"]
-        mastered = self._metrics["mastered"]
-        rate = int(round((mastered / total) * 100)) if total else 0
-        self.setAccessibleDescription(
-            f"{total} 个概念, {self._metrics['learning']} 个修复中, "
-            f"{mastered} 个已固化, {self._metrics['domains']} 个领域, 修复率 {rate}%"
-        )
+        self._sync_accessible_description()
         self.update()
+
+    def set_focus(self, row: dict | None) -> None:
+        if not row:
+            self._focus = None
+            self._sync_accessible_description()
+            self.update()
+            return
+        level = _level_from_row(row)
+        domain = (row.get("domain") or "未分类").strip() or "未分类"
+        subdomain = (row.get("subdomain") or "基础").strip() or "基础"
+        self._focus = {
+            "concept": str(row.get("concept_name") or "未命名概念"),
+            "domain": f"{domain} / {subdomain}",
+            "source": _source_text(row),
+            "status": _LEVEL_LABEL_ZH.get(level, "练习中"),
+            "level": level,
+        }
+        self._sync_accessible_description()
+        self.update()
+
+    def _sync_accessible_description(self) -> None:
+        total = self._metrics.get("total", 0)
+        mastered = self._metrics.get("mastered", 0)
+        learning = self._metrics.get("learning", 0)
+        domains = self._metrics.get("domains", 0)
+        rate = int(round((mastered / total) * 100)) if total else 0
+        focus = ""
+        if self._focus:
+            focus = (
+                f", 当前焦点 {self._focus['concept']}, "
+                f"{self._focus['status']}, {self._focus['source']}"
+            )
+        self.setAccessibleDescription(
+            f"{total} 个概念, {learning} 个修复中, "
+            f"{mastered} 个已固化, {domains} 个领域, 修复率 {rate}%{focus}"
+        )
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)
@@ -135,10 +166,17 @@ class _KnowledgeOverview(QFrame):
         meta_font.setPointSize(8)
         painter.setFont(meta_font)
         painter.setPen(QColor(theme.FG_FAINT))
+        meta_text = f"{domains} 个领域 · {learning} 修复中 · {mastered} 已固化"
+        if self._focus:
+            painter.setPen(QColor(theme.FG_DIM))
+            meta_text = (
+                f"FOCUS · {_shorten(self._focus['concept'], 11)} · "
+                f"{self._focus['status']} · {self._focus['source']}"
+            )
         painter.drawText(
             QRectF(rect.left() + 15, rect.top() + 49, rect.width() * 0.35, 12),
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
-            f"{domains} 个领域 · {learning} 修复中 · {mastered} 已固化",
+            meta_text,
         )
 
         rail = QRectF(rect.left() + rect.width() * 0.39, rect.top() + 15, rect.width() * 0.57, rect.height() - 26)
@@ -159,7 +197,11 @@ class _KnowledgeOverview(QFrame):
             ("固化", str(mastered), theme.STATUS_MASTERED),
             ("领域", str(domains), theme.ACCENT),
         )
-        active_index = 2 if mastered else (1 if learning else 0)
+        if self._focus:
+            focus_level = int(self._focus.get("level", 0))
+            active_index = 2 if focus_level >= 3 else (1 if focus_level > 0 else 0)
+        else:
+            active_index = 2 if mastered else (1 if learning else 0)
         for index, (label, value, tone) in enumerate(steps):
             x = left + span * index / (len(steps) - 1)
             active = index == active_index
@@ -183,6 +225,10 @@ class _KnowledgeOverview(QFrame):
             painter.drawText(QRectF(x - 30, rail.bottom() - 14, 60, 12), Qt.AlignmentFlag.AlignCenter, label)
             painter.setPen(QColor(theme.FG_FAINT))
             painter.drawText(QRectF(x - 30, rail.top() - 1, 60, 12), Qt.AlignmentFlag.AlignCenter, value)
+        if self._focus:
+            focus_x = left + span * active_index / (len(steps) - 1)
+            painter.setPen(QPen(_alpha(theme.ACCENT, 70), 1.0))
+            painter.drawLine(QPointF(focus_x, rail.bottom() - 2), QPointF(focus_x, rect.bottom() - 11))
         painter.end()
 
 
@@ -1088,6 +1134,7 @@ class KnowledgeTreeView(QWidget):
             self._tree.hide()
             self._empty_ledger.show()
             self._summary.setText("0 个概念")
+            self._overview.set_focus(None)
             self._inspector.set_empty("完成一次代码复盘后，概念、来源项目和练习状态会汇入这里。")
             return
         self._empty_ledger.hide()
@@ -1119,6 +1166,7 @@ class KnowledgeTreeView(QWidget):
             })
             domain_item.setFirstColumnSpanned(True)
             domain_item.setForeground(0, QBrush(QColor(theme.FG)))
+            domain_item.setFlags(domain_item.flags() & ~Qt.ItemFlag.ItemIsSelectable)
             self._tree.addTopLevelItem(domain_item)
             for subdomain in sorted(grouped[domain]):
                 concepts = sorted(grouped[domain][subdomain], key=lambda r: (str(r.get("concept_name") or "")).lower())
@@ -1126,6 +1174,7 @@ class KnowledgeTreeView(QWidget):
                 sub_item.setData(0, _ROW_KIND_ROLE, "subdomain")
                 sub_item.setFirstColumnSpanned(True)
                 sub_item.setForeground(0, QBrush(QColor(theme.FG_DIM)))
+                sub_item.setFlags(sub_item.flags() & ~Qt.ItemFlag.ItemIsSelectable)
                 domain_item.addChild(sub_item)
                 for row in concepts:
                     level = _level_from_row(row)
@@ -1166,6 +1215,7 @@ class KnowledgeTreeView(QWidget):
             return
         row = item.data(0, Qt.ItemDataRole.UserRole)
         if isinstance(row, dict):
+            self._overview.set_focus(row)
             self._inspector.set_row(row)
 
     def _read_rows(self, main_window) -> list[dict]:

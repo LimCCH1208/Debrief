@@ -4,7 +4,7 @@ Date: 2026-07-06
 
 Reviewer: iF DESIGN AWARD 2026 strict jury Agent
 
-Status: current UI is an award-winning candidate at 90 / 100, still not Gold-ready.
+Status: current UI is a very strong award candidate at 91 / 100, still not Gold-ready.
 
 ## Award Basis
 
@@ -29,6 +29,8 @@ Official references checked on 2026-07-06:
 - Compact knowledge lineage surface: `tools/test_reports/ui_audit/271_knowledge_lineage_surface_compact.png`
 - Concept focus lens: `tools/test_reports/ui_audit/272_concept_focus_lens.png`
 - Compact concept focus lens: `tools/test_reports/ui_audit/273_concept_focus_lens_compact.png`
+- Connected knowledge focus: `tools/test_reports/ui_audit/274_knowledge_connected_focus.png`
+- Compact connected knowledge focus: `tools/test_reports/ui_audit/275_knowledge_connected_focus_compact.png`
 - Submission rationale: `docs/design/award_submission_rationale_2026-07-05.md`
 - Accessibility proof: `docs/design/accessibility_proof_2026-07-05.md`
 - Reference research: `docs/design/reference_ui_research_2026-07-06.md`
@@ -43,29 +45,29 @@ The judge evaluates debrief as an international software / app design entry, wit
 | Criterion | Score | Strict Jury Rationale |
 | --- | ---: | --- |
 | Idea | 18 / 20 | The "knowledge debt for AI-assisted beginners" premise remains timely, memorable, and more specific than a generic course app or chatbot. This pass improves execution, not the conceptual ceiling; the remaining gap is real-use proof that this becomes a new learning behavior. |
-| Form | 18 / 20 | The Concept Focus Lens is a clear upgrade over the old inspector: one material surface, light perspective grid, and a three-part evidence -> validation -> memory path reduce the property-panel feeling. The remaining weakness is page-level container density: rectangular shells, scrollbars, and adjacent modules keep the page below Apple-level proportion and restraint. |
-| Function | 18 / 20 | Project evidence -> practice validation -> memory write-back is easier to understand than a field list and better matches the product promise. The deduction is that the lens is still mostly a readable state surface; it does not yet make the whole page reorganize around the selected repair focus. |
-| Differentiation | 18 / 20 | The right side now serves debrief's own learning loop rather than generic knowledge management. The product language is more distinctive, but not yet unmistakable at a glance because the top ledger, lineage surface, and focus lens still feel like parallel modules. |
+| Form | 18 / 20 | The top FOCUS state, selected lineage row, and Concept Focus Lens now share color and semantic direction, making the page feel more like one system. The remaining weakness is still spatial: three rectangular containers, visible panel boundaries, and scrollbars keep the surface below Apple-level unity. |
+| Function | 19 / 20 | Domain and subdomain rows are nonselectable, selection now always lands on a concept, and the same selected concept updates the top Knowledge Ledger and right Concept Focus Lens. This solves the core focus-break problem. The deduction is that the page still synchronizes state more than it reorganizes around the selected repair focus. |
+| Differentiation | 18 / 20 | The selected-repair system is beginning to feel debrief-specific: a concept is carried into evidence, practice, and memory write-back rather than merely selected. The visual identity is stronger but still not so singular that it could only belong to debrief. |
 | Sustainability | 18 / 20 | Contrast, reduced-motion behavior, text-backed states, semantic row roles, accessible focus-lens descriptions, and long-session comfort remain strong. The missing proof is final-submission evidence: production Mac footage, VoiceOver walkthrough, and continuous workflow recordings. |
 
-Total: 90 / 100
+Total: 91 / 100
 
 ## Verdict
 
-The previous internal 99 / 100 Gold-readiness claim remains superseded by this stricter review. The strict score moved from 84 / 100 to 88 / 100 after the concept-lineage pass, and now rises to 90 / 100 after the Concept Focus Lens pass. debrief has moved beyond the "course-selling dark page" problem and now has a credible product direction, but it is not yet iF Gold / Red Dot Best of the Best quality.
+The previous internal 99 / 100 Gold-readiness claim remains superseded by this stricter review. The strict score moved from 84 / 100 to 88 / 100 after the concept-lineage pass, then to 90 / 100 after the Concept Focus Lens pass, and now to 91 / 100 after the connected selected-focus pass. debrief has moved beyond the "course-selling dark page" problem and now has a credible product direction, but it is not yet iF Gold / Red Dot Best of the Best quality.
 
-Current state: award-winning candidate / finalist-quality prototype, not Gold-ready.
+Current state: very strong award candidate, not Gold-ready.
 
-Gold-level target: the top Knowledge Ledger, left concept lineage, and right Concept Focus Lens must behave like one continuous selected-repair system. The page should make concept -> project evidence -> practice proof -> memory write-back feel like the central spatial experience, not three adjacent modules.
+Gold-level target: turn the synchronized selected-repair system into one continuous Concept Repair Stage. The page should feel spatially unified around concept -> project evidence -> practice proof -> memory write-back, not like three containers that happen to share state.
 
 ## Largest Risks
 
-1. Top ledger, left lineage, and right focus lens still feel like adjacent modules rather than one continuous focus system.
+1. The selected-repair state is synchronized, but the page still lacks one continuous stage-like spatial composition.
 2. Container borders, scrollbars, and panel boundaries still keep some ordinary desktop-tool residue.
 3. The focus lens is readable, but not yet interactive or spatially connected enough to feel like an inevitable debrief-only experience.
 
 ## Next UI Priorities
 
-1. Knowledge tree selection: make the selected lineage row, right focus lens, and top Knowledge Ledger respond as one connected spatial state.
+1. Convert the knowledge tree body into a Concept Repair Stage where the selected left row extends visually toward the right focus lens.
 2. Visual reduction: remove more nonessential rectangular boundaries and let only knowledge relationships carry the linework.
 3. Submission proof: capture production Mac walkthrough, reduced-motion behavior, and VoiceOver evidence when the UI reaches the next score threshold.
