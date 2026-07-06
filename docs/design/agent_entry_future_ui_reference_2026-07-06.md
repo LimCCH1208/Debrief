@@ -969,3 +969,22 @@ Verification screenshots:
 - `tools/test_reports/ui_audit/385_lesson_validation_command_node.png`
 - `tools/test_reports/ui_audit/386_lesson_archive_command_node.png`
 - `tools/test_reports/ui_audit/387_lesson_assist_command_node.png`
+
+## Practice Sandbox Run Command Follow-Up
+
+The standalone practice sandbox no longer starts from a generic translucent
+Run button:
+
+- The `运行验证` action is now a custom painted execution node with a play
+  glyph, side rail, and `RUN` / `EXEC` pixel state.
+- The button remains static and restrained. The existing repair strip and run
+  receipt signal still own motion because they communicate sandbox progress.
+- The old exercise primary QSS and imported play icon were removed, reducing
+  generic button styling in the core practice loop.
+- Tests now assert the custom run command node and guard against the previous
+  translucent primary-button style.
+
+Verification screenshots:
+
+- `tools/test_reports/ui_audit/388_practice_run_command_node_idle.png`
+- `tools/test_reports/ui_audit/389_practice_run_command_node_exec.png`

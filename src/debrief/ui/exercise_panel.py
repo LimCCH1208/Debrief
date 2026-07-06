@@ -17,7 +17,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QPointF, QRectF, QObject, QSize, Qt, QThread, QTimer, Signal
 from PySide6.QtGui import (
-    QBrush, QColor, QFont, QLinearGradient, QPainter, QPen,
+    QBrush, QColor, QFont, QLinearGradient, QPainter, QPainterPath, QPen,
 )
 from PySide6.QtWidgets import (
     QFrame, QHBoxLayout, QLabel, QPushButton, QSplitter, QStackedLayout,
@@ -25,9 +25,8 @@ from PySide6.QtWidgets import (
 )
 
 from . import theme
-from .agent_discovery_view import _PixelLabel
+from .agent_discovery_view import _PixelLabel, _draw_pixel_text, _pixel_text_size
 from .code_editor import CodeEditor  # v0.3c: IDE-grade 编辑器
-from .icon_loader import load_icon
 
 
 _FORBIDDEN_TOKENS = [
@@ -103,33 +102,6 @@ _PANEL_BG = "#0D0F12"
 _PANEL_EDGE = "#30343B"
 
 
-EXERCISE_PRIMARY_QSS = f"""
-QPushButton {{
-    background: rgba(255,255,255,6);
-    color: {theme.FG};
-    border: 1px solid rgba(255,255,255,44);
-    border-radius: {theme.RADIUS_LG}px;
-    padding: 7px 15px;
-    font-size: 12px;
-    font-weight: 680;
-    font-family: {theme.FONT_MONO};
-}}
-QPushButton:hover {{
-    background: rgba(255,255,255,12);
-    border-color: rgba(255,255,255,78);
-}}
-QPushButton:pressed {{
-    background: rgba(255,255,255,18);
-    border-color: rgba(255,255,255,96);
-}}
-QPushButton:disabled {{
-    background: rgba(255,255,255,3);
-    color: {theme.FG_FAINT};
-    border-color: rgba(255,255,255,18);
-}}
-"""
-
-
 def _pill_qss(color: str = theme.FG_DIM, background: str | None = None) -> str:
     return (
         f"color: {color}; background: {background or '#15171A'}; "
@@ -146,6 +118,100 @@ def _status_bar_qss(color: str, border: str) -> str:
         f"border-radius: {theme.RADIUS_MD}px; "
         f"font-size: 11px; font-weight: 650; font-family: {theme.FONT_MONO};"
     )
+
+
+class _RunCommandButton(QPushButton):
+    """Cold black sandbox execution node."""
+
+    def __init__(self, text: str = "运行验证", parent=None):
+        super().__init__(text, parent)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setMouseTracking(True)
+        self.setMinimumSize(128, 44)
+        self.setStyleSheet("QPushButton { background: transparent; border: none; }")
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        enabled = self.isEnabled()
+        engaged = enabled and (self.underMouse() or self.hasFocus() or self.isDown())
+        pressed = enabled and self.isDown()
+
+        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
+        material.setColorAt(
+            0.0,
+            QColor(
+                11 if not pressed else 18,
+                12 if not pressed else 19,
+                14 if not pressed else 21,
+                246 if enabled else 160,
+            ),
+        )
+        material.setColorAt(0.58, QColor(3, 4, 5, 250 if enabled else 168))
+        material.setColorAt(1.0, QColor(14, 15, 17, 236 if enabled else 150))
+        painter.setPen(QPen(_alpha(_NODE_HOT, 96 if engaged else 52 if enabled else 22), 1.0))
+        painter.setBrush(material)
+        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(_alpha(_NODE_HOT, 112 if engaged else 62 if enabled else 18))
+        painter.drawRoundedRect(
+            QRectF(rect.left() + 1.5, rect.top() + 7, 2.0, rect.height() - 14),
+            1.0,
+            1.0,
+        )
+
+        node = QPointF(rect.left() + 18, rect.center().y())
+        painter.setBrush(QColor(0, 0, 0, 64))
+        painter.drawEllipse(QPointF(node.x() + 1.1, node.y() + 1.8), 8.7, 8.7)
+        painter.setPen(QPen(_alpha(_NODE_HOT, 126 if enabled else 38), 1.0))
+        painter.setBrush(_alpha(_NODE_HOT, 24 if enabled else 8))
+        painter.drawEllipse(node, 7.0, 7.0)
+        self._paint_run_glyph(painter, node, enabled)
+
+        code = "RUN" if enabled else "EXEC"
+        pixel = _pixel_text_size(code, scale=1)
+        _draw_pixel_text(
+            painter,
+            QPointF(rect.right() - pixel.width() - 9, rect.top() + 7),
+            code,
+            scale=1,
+            color=_alpha(_NODE_HOT, 78 if enabled else 30),
+        )
+
+        font = painter.font()
+        font.setPointSize(10)
+        font.setBold(True)
+        painter.setFont(font)
+        painter.setPen(QColor(theme.FG if enabled else theme.FG_FAINT))
+        text_rect = QRectF(
+            rect.left() + 35,
+            rect.top() + 13,
+            max(34, rect.width() - 47),
+            rect.height() - 14,
+        )
+        label = painter.fontMetrics().elidedText(
+            self.text(), Qt.TextElideMode.ElideRight, int(text_rect.width())
+        )
+        painter.drawText(
+            text_rect,
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+            label,
+        )
+        painter.end()
+
+    def _paint_run_glyph(self, painter: QPainter, center: QPointF, enabled: bool) -> None:
+        painter.save()
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(_alpha(_NODE_HOT, 142 if enabled else 42))
+        path = QPainterPath()
+        path.moveTo(center.x() - 2.7, center.y() - 4.0)
+        path.lineTo(center.x() + 4.2, center.y())
+        path.lineTo(center.x() - 2.7, center.y() + 4.0)
+        path.closeSubpath()
+        painter.drawPath(path)
+        painter.restore()
 
 
 class _PracticeRepairStrip(QWidget):
@@ -755,15 +821,9 @@ class ExercisePanel(QWidget):
         head.addWidget(self._limit_pill)
         head.addWidget(self._run_state_pill)
 
-        self._run_btn = QPushButton("运行验证")
+        self._run_btn = _RunCommandButton("运行验证")
         self._run_btn.setAccessibleName("运行练习代码")
         self._run_btn.setAccessibleDescription("隔离 Python 沙箱中运行当前练习代码")
-        self._run_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        try:
-            self._run_btn.setIcon(load_icon("play", 14, theme.FG))
-        except Exception:
-            pass
-        self._run_btn.setStyleSheet(EXERCISE_PRIMARY_QSS)
         self._run_btn.clicked.connect(self._on_run)
         head.addWidget(self._run_btn)
         v.addWidget(header)
