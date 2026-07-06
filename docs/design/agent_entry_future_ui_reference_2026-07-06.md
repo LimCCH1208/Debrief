@@ -302,3 +302,22 @@ The first Agent selection page now carries a stronger ambient digital field:
 Verification screenshot:
 
 - `tools/test_reports/ui_audit/327_agent_discovery_digital_space_hero.png`
+
+## Shell Command Chrome Follow-Up
+
+The persistent app shell now better matches the same de-materialized system:
+
+- The top navigation rail was lightened from a solid toolbar into a transparent
+  command dock with cold-white icon light points, thin active rings, and a
+  restrained route signal.
+- The bottom status rail was reduced into a black vector command line with a
+  quiet evidence path, sparse dot texture, and low-alpha motion pulse.
+- Raycast's launcher-like icon strip informed the active-state treatment,
+  while Vercel / Nothing informed the line-and-dot language.
+- The chrome avoids colorful app-icon noise and heavy material fills so the
+  learning surface remains the visual focus.
+
+Verification screenshots:
+
+- `tools/test_reports/ui_audit/328_app_shell_nav_status_before.png`
+- `tools/test_reports/ui_audit/329_app_shell_transparent_command_chrome.png`

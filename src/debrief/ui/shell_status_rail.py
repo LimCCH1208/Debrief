@@ -4,7 +4,7 @@ from __future__ import annotations
 import math
 
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QFont, QPainter, QPainterPath, QPen
+from PySide6.QtGui import QBrush, QColor, QFont, QLinearGradient, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import QFrame, QLabel
 
 from . import theme
@@ -31,6 +31,7 @@ class ShellStatusRail(QFrame):
     """A compact command dock for the bottom app shell."""
 
     _STEPS = ("接入", "索引", "复盘", "固化")
+    _NODE_DIM = QColor("#777F89")
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -94,7 +95,7 @@ class ShellStatusRail(QFrame):
         super().paintEvent(event)
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-        painter.fillRect(self.rect(), QColor(4, 5, 7))
+        painter.fillRect(self.rect(), QColor(1, 2, 4))
         rect = QRectF(self.rect()).adjusted(8.5, 3.5, -8.5, -4.5)
 
         self._paint_material(painter, rect)
@@ -125,24 +126,32 @@ class ShellStatusRail(QFrame):
 
     def _paint_material(self, painter: QPainter, rect: QRectF) -> None:
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(0, 0, 0, 58))
+        painter.setBrush(QColor(0, 0, 0, 44))
         painter.drawRoundedRect(rect.adjusted(0, 1.5, 0, 1.5), theme.RADIUS_LG, theme.RADIUS_LG)
 
-        painter.setPen(QPen(QColor(255, 255, 255, 24), 1))
-        painter.setBrush(QColor(7, 8, 10, 232))
+        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
+        material.setColorAt(0.0, QColor(255, 255, 255, 9))
+        material.setColorAt(0.38, QColor(7, 8, 10, 212))
+        material.setColorAt(1.0, QColor(0, 0, 0, 232))
+        painter.setPen(QPen(QColor(255, 255, 255, 20), 1))
+        painter.setBrush(QBrush(material))
         painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
 
-        painter.setPen(QPen(QColor(255, 255, 255, 30), 1))
+        painter.setPen(QPen(QColor(255, 255, 255, 27), 1))
         painter.drawLine(QPointF(rect.left() + 11, rect.top() + 1), QPointF(rect.right() - 11, rect.top() + 1))
 
-        painter.setPen(QPen(QColor(255, 255, 255, 13), 0.8))
+        painter.setPen(QPen(QColor(255, 255, 255, 10), 0.7))
         painter.drawLine(QPointF(rect.left() + 12, rect.center().y()), QPointF(rect.right() - 12, rect.center().y()))
+
+        for x in range(int(rect.left()) + 30, int(rect.right()) - 24, 36):
+            painter.setPen(QPen(QColor(255, 255, 255, 8), 1))
+            painter.drawPoint(QPointF(x, rect.center().y() - 1))
 
     def _paint_status_text(self, painter: QPainter, rect: QRectF) -> None:
         active = self._motion_active()
         tone_alpha = 124 if active else 74
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(236, 240, 242, 96 if active else 58))
+        painter.setBrush(QColor(236, 240, 242, 82 if active else 48))
         painter.drawRoundedRect(QRectF(rect.left(), rect.top() + 5, 2.2, rect.height() - 10), 1.1, 1.1)
 
         dot_center = QPointF(rect.left() + 12, rect.center().y() + 3)
@@ -153,9 +162,9 @@ class ShellStatusRail(QFrame):
         eyebrow = QFont()
         eyebrow.setPointSize(7)
         eyebrow.setBold(True)
-        eyebrow.setFamily("Menlo")
+        eyebrow.setFamily(theme.FONT_MONO.split(",")[0].strip(' "'))
         painter.setFont(eyebrow)
-        painter.setPen(QPen(QColor(theme.FG_FAINT)))
+        painter.setPen(QPen(self._NODE_DIM))
         painter.drawText(
             QRectF(rect.left() + 27, rect.top() - 1, 140, 11),
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
@@ -177,9 +186,9 @@ class ShellStatusRail(QFrame):
         label = QFont()
         label.setPointSize(7)
         label.setBold(True)
-        label.setFamily("Menlo")
+        label.setFamily(theme.FONT_MONO.split(",")[0].strip(' "'))
         painter.setFont(label)
-        painter.setPen(QPen(QColor(theme.FG_FAINT)))
+        painter.setPen(QPen(self._NODE_DIM))
         painter.drawText(
             QRectF(rect.left(), rect.top() - 1, rect.width(), 11),
             Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
@@ -208,9 +217,9 @@ class ShellStatusRail(QFrame):
         label = QFont()
         label.setPointSize(7)
         label.setBold(True)
-        label.setFamily("Menlo")
+        label.setFamily(theme.FONT_MONO.split(",")[0].strip(' "'))
         painter.setFont(label)
-        painter.setPen(QPen(QColor(theme.FG_FAINT)))
+        painter.setPen(QPen(self._NODE_DIM))
         painter.drawText(
             QRectF(rect.left(), rect.top() - 1, rect.width(), 11),
             Qt.AlignmentFlag.AlignCenter | Qt.AlignmentFlag.AlignVCenter,
@@ -230,7 +239,7 @@ class ShellStatusRail(QFrame):
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.setPen(QPen(QColor(0, 0, 0, 48), 3.0))
         painter.drawLine(QPointF(left, y + 2.0), QPointF(right, y + 2.0))
-        painter.setPen(QPen(QColor(255, 255, 255, 42), 1.0))
+        painter.setPen(QPen(QColor(255, 255, 255, 44), 1.0))
         painter.drawPath(top_path)
         painter.setPen(QPen(QColor(255, 255, 255, 26), 1.0))
         painter.drawPath(bottom_path)
@@ -243,7 +252,7 @@ class ShellStatusRail(QFrame):
             painter.drawLine(QPointF(x, y + wave), QPointF(x, y - wave))
 
         progress_end = left + (right - left) * max(active, 0) / (len(self._STEPS) - 1)
-        painter.setPen(QPen(QColor(255, 255, 255, 62), 1.2))
+        painter.setPen(QPen(QColor(255, 255, 255, 66), 1.2))
         painter.drawLine(QPointF(left, y), QPointF(progress_end, y))
 
         if self._motion_active():
@@ -255,7 +264,7 @@ class ShellStatusRail(QFrame):
             painter.setPen(QPen(QColor(255, 255, 255, pulse_alpha), 1.4))
             painter.drawLine(trail, pulse)
             painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(242, 242, 247, 110))
+            painter.setBrush(QColor(242, 242, 247, 122))
             painter.drawEllipse(pulse, 2.0, 2.0)
 
         for index, point in enumerate(points):
@@ -281,7 +290,7 @@ class ShellStatusRail(QFrame):
         painter.setBrush(QColor(0, 0, 0, 50))
         painter.drawEllipse(QPointF(point.x() + 1.0, point.y() + 1.8), radius + 1.4, radius + 1.4)
 
-        alpha = 132 if active else 78
+        alpha = 136 if active else 72
         painter.setBrush(QColor(236, 240, 242, alpha))
         painter.setPen(QPen(QColor(255, 255, 255, min(190, alpha + 34)), 0.9))
         painter.drawEllipse(point, radius, radius)
