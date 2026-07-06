@@ -1008,3 +1008,22 @@ Verification screenshots:
 
 - `tools/test_reports/ui_audit/390_chat_line_explain_command_node_wait.png`
 - `tools/test_reports/ui_audit/391_chat_line_explain_command_node_bound.png`
+
+## Curriculum Lesson Retry Command Follow-Up
+
+The lesson-generation recovery card no longer asks the learner to recover from
+an error through a generic primary button:
+
+- The `重新生成当前课` action is now a custom painted retry command node with a
+  compact circular glyph, side rail, and `RETRY` pixel state.
+- The recovery card keeps the lesson title, failure reason, continuity copy,
+  and repair signal unchanged; only the recovery action material was replaced.
+- The old global primary button style and white refresh icon were removed from
+  this card, so the interruption state now belongs to the same restrained
+  repair-command language as chat, lesson, and practice.
+- Tests now assert the custom retry command node and guard against the old
+  `PRIMARY_BTN_QSS` / white-icon treatment.
+
+Verification screenshot:
+
+- `tools/test_reports/ui_audit/392_curriculum_lesson_retry_command_node.png`

@@ -170,7 +170,12 @@ def test_curriculum_lesson_error_uses_repair_card(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication
 
-    from debrief.ui.curriculum_view import CurriculumView, _LessonIssueCard, _LessonIssueSignal
+    from debrief.ui.curriculum_view import (
+        CurriculumView,
+        _LessonIssueCard,
+        _LessonIssueSignal,
+        _LessonRetryCommandButton,
+    )
 
     app = QApplication.instance() or QApplication([])
     view = CurriculumView()
@@ -187,6 +192,10 @@ def test_curriculum_lesson_error_uses_repair_card(monkeypatch) -> None:
         assert isinstance(card, _LessonIssueCard)
         assert card.accessibleName() == "课程节点修复卡"
         assert isinstance(card._signal, _LessonIssueSignal)
+        assert isinstance(card._retry_btn, _LessonRetryCommandButton)
+        assert card._retry_btn.accessibleName() == "重新生成当前课"
+        assert "PRIMARY_BTN_QSS" not in card._retry_btn.styleSheet()
+        assert "white" not in card._retry_btn.styleSheet().lower()
         assert card._lesson_label.text() == "从项目入口理解调用路径"
         assert "模型返回格式错误" in card._reason_label.text()
         assert set(view._lesson_cards) == {"l1", "l2", "l3"}
