@@ -1,0 +1,55 @@
+# Minimal Future UI Reference Research
+
+Date: 2026-07-06
+
+Scope: debrief Mac client, especially lesson evidence and project-memory recall surfaces.
+
+## References
+
+- Linear UI refresh: `https://linear.app/now/how-we-redesigned-the-linear-ui`
+- Raycast: `https://www.raycast.com/`
+- Vercel Geist design system: `https://vercel.com/geist/introduction`
+- Vercel Geist typeface: `https://vercel.com/font`
+- Apple Human Interface Guidelines, Materials: `https://developer.apple.com/design/human-interface-guidelines/materials`
+- Apple Human Interface Guidelines, Dark Mode: `https://developer.apple.com/design/human-interface-guidelines/dark-mode`
+- Apple Human Interface Guidelines, Motion: `https://developer.apple.com/design/human-interface-guidelines/motion`
+
+## What To Borrow
+
+Linear:
+
+- Use hierarchy before decoration. Linear describes working with black/white opacity, surface variables, contrast, and structured layouts across lists, boards, split views, and timelines.
+- Translation for debrief: future feeling should come from consistent elevation, thin dividers, selected-row material, and predictable information columns, not from ornamental glow.
+
+Raycast:
+
+- Keep power-user surfaces fast, keyboard-first, and text-dense.
+- Translation for debrief: every futuristic component must still read like a command surface. If the user cannot identify the target, status, and action in one scan, the visual is failing.
+
+Vercel / Geist:
+
+- Use grid, 1px rules, developer typography, high-contrast tokens, and precise component boundaries.
+- Translation for debrief: code evidence should feel like a coordinate system. File path, line number, reason, and route should be separate, stable parts rather than one glowing label.
+
+Apple HIG:
+
+- Materials should separate foreground from background; dark mode needs comfortable contrast; motion should clarify continuity or state.
+- Translation for debrief: motion is allowed only for process, focus, or transition. It should never be the main way to understand a learning state.
+
+## What Not To Borrow
+
+- Do not copy marketing-site hero treatment into dense learning screens.
+- Do not use neon rainbow accents, sweeping light bars, or decorative energy orbs on reading surfaces.
+- Do not make every panel 3D. Reserve depth for project handoff, active generation, and important evidence anchors.
+- Do not hide practical index information behind abstract DNA graphics.
+
+## Debrief Rule
+
+Minimal future means: precise coordinates, quiet material, sparse accent, text-first state, and one restrained motion channel. The product should feel like a serious Mac learning instrument, not a course funnel or AI landing page.
+
+## Applied In This Pass
+
+- Reworked lesson code references from a generic file link into a code-evidence coordinate anchor.
+- Replaced the earlier capsule/sweep-light direction with a thin-line coordinate marker.
+- Split file path and line range so compact widths can elide the path while preserving the line target.
+- Kept hover/focus feedback local to the clickable evidence anchor and guarded it with reduced-motion behavior.

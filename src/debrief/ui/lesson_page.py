@@ -12,7 +12,7 @@ from PySide6.QtCore import (
 def _qpoint(dx: int, dy: int) -> QPoint:
     return QPoint(dx, dy)
 from PySide6.QtGui import (
-    QBrush, QColor, QFont, QLinearGradient, QPainter, QPainterPath, QPen,
+    QBrush, QColor, QFont, QFontMetrics, QLinearGradient, QPainter, QPainterPath, QPen,
     QRadialGradient,
 )
 from PySide6.QtWidgets import (
@@ -62,6 +62,21 @@ def _tone(color: str | QColor, alpha: int) -> QColor:
     qcolor = QColor(color)
     qcolor.setAlpha(max(0, min(255, alpha)))
     return qcolor
+
+
+class _MiddleElideLabel(QLabel):
+    """Label that keeps file identity readable at compact widths."""
+
+    def __init__(self, text: str, parent=None):
+        super().__init__(parent)
+        self.full_text = text
+        self.setText(text)
+        self.setToolTip(text)
+
+    def resizeEvent(self, event):  # noqa: N802 - Qt override
+        super().resizeEvent(event)
+        width = max(32, self.width())
+        self.setText(QFontMetrics(self.font()).elidedText(self.full_text, Qt.TextElideMode.ElideMiddle, width))
 
 
 class _ParagraphWidget(QFrame):
@@ -165,6 +180,54 @@ class _ParagraphWidget(QFrame):
         return self._md
 
 
+class _CodeEvidenceGlyph(QFrame):
+    """Static glyph for a code reference inside lesson evidence."""
+
+    def __init__(self, line: int, parent=None):
+        super().__init__(parent)
+        self._line = line
+        self.setFixedSize(54, 42)
+        self.setAccessibleName(f"代码证据坐标 L{line}")
+        self.setStyleSheet("background: transparent;")
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(1.0, 2.0, -1.0, -2.0)
+        mark = QRectF(rect.left() + 1, rect.top() + 4, 35.0, rect.height() - 8)
+
+        painter.setPen(QPen(_tone(theme.BORDER_HOT, 88), 0.9))
+        painter.drawLine(mark.topLeft(), QPointF(mark.left() + 9, mark.top()))
+        painter.drawLine(mark.topLeft(), QPointF(mark.left(), mark.top() + 9))
+        painter.drawLine(mark.topRight(), QPointF(mark.right() - 9, mark.top()))
+        painter.drawLine(mark.topRight(), QPointF(mark.right(), mark.top() + 9))
+        painter.drawLine(mark.bottomLeft(), QPointF(mark.left() + 9, mark.bottom()))
+        painter.drawLine(mark.bottomLeft(), QPointF(mark.left(), mark.bottom() - 9))
+        painter.drawLine(mark.bottomRight(), QPointF(mark.right() - 9, mark.bottom()))
+        painter.drawLine(mark.bottomRight(), QPointF(mark.right(), mark.bottom() - 9))
+
+        painter.setPen(QPen(_tone(theme.FG_FAINT, 78), 0.7))
+        for y in (mark.center().y() - 6, mark.center().y() + 6):
+            painter.drawLine(QPointF(mark.left() + 6, y), QPointF(mark.right() - 6, y))
+
+        painter.setPen(_tone(theme.FG, 224))
+        font = QFont("Menlo", 8)
+        font.setBold(True)
+        painter.setFont(font)
+        painter.drawText(mark, Qt.AlignmentFlag.AlignCenter, f"L{self._line}")
+
+        rail_x = mark.right() + 7
+        painter.setPen(QPen(_tone(theme.BORDER_HOT, 62), 0.7))
+        painter.drawLine(QPointF(rail_x, mark.center().y()), QPointF(rect.right() - 2, mark.center().y()))
+        for i in range(2):
+            x = rail_x + 6 + i * 6.5
+            painter.setBrush(_tone(theme.ACCENT, 42 + i * 14))
+            painter.setPen(QPen(_tone(theme.ACCENT, 78), 0.7))
+            painter.drawEllipse(QPointF(x, mark.center().y()), 1.4, 1.4)
+        painter.end()
+
+
 class _CodeRefBar(QFrame):
     """显示一条"你的代码里在 X 文件 Y 行"+ 点击跳过去."""
     clicked = Signal(str, int)  # file, line
@@ -173,31 +236,171 @@ class _CodeRefBar(QFrame):
         super().__init__(parent)
         self._file = file
         self._line = lines[0] if lines else 1
+        self._lines = lines
+        self._why = why
+        self._hover = False
+        self._glow = 0.16
+        self._hover_anim: QPropertyAnimation | None = None
+        self.setObjectName("CodeRefBar")
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, False)
+        self.setMouseTracking(True)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setAccessibleName(f"打开代码引用: {file}:{self._line}")
+        line_text = ",".join(map(str, lines)) if lines else str(self._line)
+        description = f"代码证据: {file}:{line_text}"
+        if why:
+            description = f"{description}; {why}"
+        self.setAccessibleDescription(description)
         self.setStyleSheet(
-            f"_CodeRefBar {{ background: {theme.BG_SURFACE}; "
-            f"border: 1px solid {theme.BORDER_SOFT}; "
-            f"border-left: 3px solid {theme.ACCENT}; "
-            f"border-radius: {theme.RADIUS_LG}px; }}"
-            f"_CodeRefBar:hover {{ background: {theme.BG_ELEVATED}; }}"
-            f"_CodeRefBar:focus {{ background: {theme.BG_ELEVATED}; "
-            f"border: 1px solid {theme.FOCUS_RING}; "
-            f"border-left: 3px solid {theme.ACCENT}; }}"
+            "QFrame#CodeRefBar { background: transparent; border: none; }"
+            "QLabel { background: transparent; }"
         )
         h = QHBoxLayout(self)
-        h.setContentsMargins(12, 8, 12, 8)
-        line_label = QLabel(f"<b>{file}</b>:{','.join(map(str, lines))}")
-        line_label.setStyleSheet(f"color: {theme.FG}; font-size: 12px; background: transparent;")
-        line_label.setTextFormat(Qt.TextFormat.RichText)
-        h.addWidget(line_label)
+        h.setContentsMargins(13, 9, 12, 9)
+        h.setSpacing(10)
+        self._glyph = _CodeEvidenceGlyph(self._line)
+        h.addWidget(self._glyph, 0, Qt.AlignmentFlag.AlignVCenter)
+
+        copy = QVBoxLayout()
+        copy.setContentsMargins(0, 0, 0, 0)
+        copy.setSpacing(2)
+        self._eyebrow_label = QLabel("代码证据坐标")
+        self._eyebrow_label.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 9px;")
+        copy.addWidget(self._eyebrow_label)
+        code_row = QHBoxLayout()
+        code_row.setContentsMargins(0, 0, 0, 0)
+        code_row.setSpacing(8)
+        self._line_label = _MiddleElideLabel(file)
+        self._line_label.setStyleSheet(
+            f"color: {theme.FG}; font-size: 12px; font-weight: 700; "
+            "font-family: Menlo, Monaco, monospace;"
+        )
+        self._line_label.setTextFormat(Qt.TextFormat.PlainText)
+        self._line_label.setToolTip(f"{file}:{line_text}")
+        self._line_label.setMinimumWidth(0)
+        self._line_label.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        code_row.addWidget(self._line_label, 1)
+        self._line_badge = QLabel(f"L{line_text}")
+        self._line_badge.setStyleSheet(
+            f"color: {theme.FG}; font-size: 10px; font-weight: 700; "
+            f"background: {_tone(theme.BG_ELEVATED, 166).name(QColor.NameFormat.HexArgb)}; "
+            f"border: 1px solid {_tone(theme.BORDER_HOT, 92).name(QColor.NameFormat.HexArgb)}; "
+            f"border-radius: {theme.RADIUS_SM}px; padding: 1px 5px; "
+            "font-family: Menlo, Monaco, monospace;"
+        )
+        self._line_badge.setToolTip(f"{file}:{line_text}")
+        code_row.addWidget(self._line_badge, 0, Qt.AlignmentFlag.AlignVCenter)
+        copy.addLayout(code_row)
+        self._route_label = QLabel("代码证据 → 讲解 → 复盘")
+        self._route_label.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 10px;")
+        self._route_label.setMinimumWidth(0)
+        self._route_label.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        copy.addWidget(self._route_label)
+        h.addLayout(copy, 2)
         h.addStretch(1)
         if why:
-            why_label = QLabel(why)
-            why_label.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 11px; background: transparent;")
-            why_label.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
-            h.addWidget(why_label, 2)
+            self._why_label = QLabel(why)
+            self._why_label.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 11px;")
+            self._why_label.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+            self._why_label.setToolTip(why)
+            h.addWidget(self._why_label, 2)
+        else:
+            self._why_label = None
+
+    def _set_glow(self, value: float) -> None:
+        self._glow = max(0.0, min(1.0, float(value)))
+        self.update()
+
+    glow = Property(float, lambda self: self._glow, _set_glow)
+
+    def _set_active_glow(self, active: bool) -> None:
+        target = 0.78 if active else 0.16
+        if theme.reduce_motion_enabled():
+            self._set_glow(target)
+            return
+        if self._hover_anim is not None:
+            self._hover_anim.stop()
+        self._hover_anim = QPropertyAnimation(self, b"glow", self)
+        self._hover_anim.setStartValue(self._glow)
+        self._hover_anim.setEndValue(target)
+        self._hover_anim.setDuration(150)
+        self._hover_anim.setEasingCurve(QEasingCurve.Type.OutCubic)
+        self._hover_anim.finished.connect(lambda: setattr(self, "_hover_anim", None))
+        self._hover_anim.start()
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        glow = self._glow
+
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(0, 0, 0, 36 + int(18 * glow)))
+        painter.drawRoundedRect(rect.adjusted(1.3, 2.0, -0.8, 1.4), theme.RADIUS_LG, theme.RADIUS_LG)
+
+        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
+        material.setColorAt(0.0, QColor(255, 255, 255, 11 + int(5 * glow)))
+        material.setColorAt(0.34, QColor(30, 35, 39, 230))
+        material.setColorAt(0.74, QColor(21, 24, 28, 238))
+        material.setColorAt(1.0, QColor(7, 8, 10, 34))
+        border = theme.FOCUS_RING if self.hasFocus() else theme.BORDER_HOT if glow > 0.45 else theme.BORDER_SOFT
+        painter.setBrush(QBrush(material))
+        painter.setPen(QPen(QColor(border), 1.0))
+        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+
+        inner = QPainterPath()
+        inner.addRoundedRect(rect.adjusted(4, 4, -4, -4), theme.RADIUS_MD, theme.RADIUS_MD)
+        painter.save()
+        painter.setClipPath(inner)
+        painter.setPen(QPen(QColor(255, 255, 255, 10 + int(12 * glow)), 0.7))
+        painter.drawLine(QPointF(rect.left() + 15, rect.top() + 9), QPointF(rect.right() - 15, rect.top() + 9))
+        painter.setPen(QPen(_tone(theme.BORDER_HOT, 24 + int(42 * glow)), 0.7))
+        for x in (rect.left() + 76, rect.left() + rect.width() * 0.54, rect.right() - 22):
+            painter.drawLine(QPointF(x, rect.top() + 14), QPointF(x, rect.bottom() - 14))
+        painter.restore()
+
+        spine = QLinearGradient(QPointF(rect.left(), rect.top() + 7), QPointF(rect.left(), rect.bottom() - 7))
+        spine.setColorAt(0.0, QColor(255, 255, 255, 18 + int(18 * glow)))
+        spine.setColorAt(0.5, _tone(theme.ACCENT, 72 + int(56 * glow)))
+        spine.setColorAt(1.0, _tone(theme.STATUS_MASTERED, 46 + int(28 * glow)))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QBrush(spine))
+        painter.drawRoundedRect(QRectF(rect.left(), rect.top() + 8, 3.2, rect.height() - 16), 1.6, 1.6)
+
+        rail_y = rect.bottom() - 8
+        rail_left = rect.left() + 84
+        rail_right = rect.right() - 20
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(QColor(255, 255, 255, 12), 0.7))
+        painter.drawLine(QPointF(rail_left, rail_y), QPointF(rail_right, rail_y))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(_tone(theme.ACCENT, 22 + int(42 * glow)))
+        painter.drawRoundedRect(QRectF(rail_left, rail_y - 0.7, (rail_right - rail_left) * (0.38 + glow * 0.24), 1.4), 0.7, 0.7)
+        for i, tone in enumerate((theme.ACCENT, theme.STATUS_MASTERED, theme.FG_DIM)):
+            x = rail_left + (rail_right - rail_left) * i / 2
+            painter.setPen(QPen(_tone(tone, 76 if i < 2 else 42), 0.7))
+            painter.setBrush(_tone(tone, 34 if i < 2 else 18))
+            painter.drawEllipse(QPointF(x, rail_y), 1.7, 1.7)
+        painter.end()
+
+    def enterEvent(self, event):  # noqa: N802 - Qt override
+        self._hover = True
+        self._set_active_glow(True)
+        super().enterEvent(event)
+
+    def leaveEvent(self, event):  # noqa: N802 - Qt override
+        self._hover = False
+        self._set_active_glow(self.hasFocus())
+        super().leaveEvent(event)
+
+    def focusInEvent(self, event):  # noqa: N802 - Qt override
+        self._set_active_glow(True)
+        super().focusInEvent(event)
+
+    def focusOutEvent(self, event):  # noqa: N802 - Qt override
+        self._set_active_glow(self._hover)
+        super().focusOutEvent(event)
 
     def mousePressEvent(self, ev):
         if ev.button() == Qt.MouseButton.LeftButton:
