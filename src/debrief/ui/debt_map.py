@@ -1,8 +1,8 @@
 """Knowledge debt map widgets.
 
-The map is intentionally lightweight: it gives the UI a consistent visual model
-for where knowledge debt lives before the deeper debt engine is wired into every
-screen.
+The widget keeps the existing knowledge-debt semantics, but renders them as a
+quiet learning-orbit instrument so shared review surfaces stay in the same
+future-lab visual system as the Agent entry screen.
 """
 from __future__ import annotations
 
@@ -18,12 +18,17 @@ from PySide6.QtWidgets import QFrame
 from . import theme
 
 
+_SIGNAL_DIM = "#747C86"
+_SIGNAL_LOW = "#919AA4"
+_SIGNAL_MID = "#B9C1CA"
+_SIGNAL_HOT = "#F2F5F8"
+
 _CATEGORIES = [
-    ("路径", "path", theme.DEBT_RISK),
-    ("概念", "concept", theme.DEBT_PRIMARY),
-    ("测试", "test", theme.DEBT_SECONDARY),
-    ("架构", "arch", theme.DEBT_MUTED),
-    ("依赖", "dep", theme.DEBT_SECONDARY),
+    ("路径", "path", _SIGNAL_HOT),
+    ("概念", "concept", _SIGNAL_MID),
+    ("测试", "test", _SIGNAL_LOW),
+    ("架构", "arch", _SIGNAL_DIM),
+    ("依赖", "dep", _SIGNAL_LOW),
 ]
 
 _ORDER_LABELS = {
@@ -90,11 +95,11 @@ def repair_order(scores: dict[str, int], limit: int = 3) -> list[str]:
 
 
 def _tone_for_key(key: str, score: int = 0) -> QColor:
-    base = theme.DEBT_RISK if score >= 4 and key in {"path", "dep"} else theme.DEBT_PRIMARY
+    base = _SIGNAL_HOT if score >= 4 else _SIGNAL_MID
     if score <= 1:
-        base = theme.DEBT_MUTED
+        base = _SIGNAL_DIM
     elif score == 2:
-        base = theme.DEBT_SECONDARY
+        base = _SIGNAL_LOW
     return QColor(base)
 
 
@@ -202,9 +207,9 @@ class DebtMapWidget(QFrame):
                 bottom_path.lineTo(node_x, pair_y)
         painter.setPen(QPen(QColor(255, 255, 255, 24), 1))
         painter.drawLine(center, QPointF(start_x + 6, h / 2))
-        painter.setPen(QPen(QColor(theme.DEBT_PRIMARY), 1.2))
+        painter.setPen(QPen(_with_alpha(_SIGNAL_HOT, 62), 1.2))
         painter.drawPath(top_path)
-        painter.setPen(QPen(QColor(theme.DEBT_SECONDARY), 1.2))
+        painter.setPen(QPen(_with_alpha(_SIGNAL_MID, 44), 1.2))
         painter.drawPath(bottom_path)
 
         for i, (label, key, color) in enumerate(_CATEGORIES):
@@ -301,12 +306,12 @@ class DebtMapWidget(QFrame):
         painter.setBrush(QColor(0, 0, 0, 42))
         painter.drawEllipse(QPointF(center.x() + 2.4, center.y() + 3.2), center_r + 10, center_r + 10)
         core_halo = QRadialGradient(center, center_r + 15)
-        core_halo.setColorAt(0.0, _with_alpha(theme.ACCENT, 36))
+        core_halo.setColorAt(0.0, _with_alpha(_SIGNAL_HOT, 34))
         core_halo.setColorAt(0.55, QColor(255, 255, 255, 14))
-        core_halo.setColorAt(1.0, _with_alpha(theme.ACCENT, 0))
+        core_halo.setColorAt(1.0, _with_alpha(_SIGNAL_HOT, 0))
         painter.setBrush(QBrush(core_halo))
         painter.drawEllipse(center, center_r + 8, center_r + 8)
-        painter.setBrush(self._material_brush(center, center_r, _with_alpha(theme.BG_ELEVATED, 240), 0.65))
+        painter.setBrush(self._material_brush(center, center_r, _with_alpha("#111318", 232), 0.65))
         painter.drawEllipse(center, center_r, center_r)
         painter.setPen(QPen(QColor(255, 255, 255, 42), 1))
         painter.setBrush(Qt.BrushStyle.NoBrush)
@@ -316,7 +321,7 @@ class DebtMapWidget(QFrame):
         font.setPointSize(10 if self._hero else 9)
         font.setBold(True)
         painter.setFont(font)
-        painter.drawText(QRectF(center.x() - 38, center.y() - 18, 76, 20), Qt.AlignmentFlag.AlignCenter, "修复图谱")
+        painter.drawText(QRectF(center.x() - 38, center.y() - 18, 76, 20), Qt.AlignmentFlag.AlignCenter, "学习轨道")
         font.setPointSize(8 if self._hero else 8)
         font.setBold(False)
         painter.setFont(font)
@@ -329,7 +334,7 @@ class DebtMapWidget(QFrame):
         font.setPointSize(10 if self._hero else 9)
         font.setBold(True)
         painter.setFont(font)
-        painter.drawText(QRectF(text_x, 16, w - text_x - 8, 18), Qt.AlignmentFlag.AlignLeft, "修复路径")
+        painter.drawText(QRectF(text_x, 16, w - text_x - 8, 18), Qt.AlignmentFlag.AlignLeft, "学习路径")
         font.setBold(False)
         painter.setFont(font)
         for i, (label, key, score) in enumerate(order):
@@ -359,7 +364,7 @@ class DebtMapWidget(QFrame):
         )
         material = QLinearGradient(plane.topLeft(), plane.bottomRight())
         material.setColorAt(0.0, QColor(255, 255, 255, 8))
-        material.setColorAt(0.42, _with_alpha(theme.DEBT_PRIMARY, 22 if self._hero else 15))
+        material.setColorAt(0.42, _with_alpha(_SIGNAL_MID, 16 if self._hero else 11))
         material.setColorAt(1.0, QColor(0, 0, 0, 0))
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QBrush(material))
@@ -388,7 +393,7 @@ class DebtMapWidget(QFrame):
             center.y() + outer_r * 0.36,
         )
         shimmer = (1 + math.sin(self._phase * 0.84)) / 2
-        painter.setPen(QPen(_with_alpha(theme.DEBT_RISK, 18 + int(shimmer * 20)), 1.1))
+        painter.setPen(QPen(_with_alpha(_SIGNAL_HOT, 14 + int(shimmer * 18)), 1.1))
         painter.drawPath(scan)
         painter.restore()
 
@@ -444,9 +449,9 @@ class DebtMapWidget(QFrame):
                 QPointF(min(p.x() for p in path_points), center.y()),
                 QPointF(max(p.x() for p in path_points), center.y()),
             )
-            path_grad.setColorAt(0.0, _with_alpha(theme.DEBT_RISK, 44))
-            path_grad.setColorAt(0.45, _with_alpha(theme.ACCENT, 112))
-            path_grad.setColorAt(1.0, _with_alpha(theme.ACCENT_MINT, 58))
+            path_grad.setColorAt(0.0, _with_alpha(_SIGNAL_DIM, 36))
+            path_grad.setColorAt(0.45, _with_alpha(_SIGNAL_HOT, 108))
+            path_grad.setColorAt(1.0, _with_alpha(_SIGNAL_MID, 54))
             painter.setPen(QPen(QBrush(path_grad), 1.45))
             painter.drawPath(path)
 
@@ -458,8 +463,8 @@ class DebtMapWidget(QFrame):
             pulse = QPointF(start.x() + (end.x() - start.x()) * local, start.y() + (end.y() - start.y()) * local)
             glow = QRadialGradient(pulse, 9.0 if self._hero else 7.0)
             glow.setColorAt(0.0, QColor(255, 255, 255, 86))
-            glow.setColorAt(0.42, _with_alpha(theme.ACCENT, 72))
-            glow.setColorAt(1.0, _with_alpha(theme.ACCENT, 0))
+            glow.setColorAt(0.42, _with_alpha(_SIGNAL_HOT, 66))
+            glow.setColorAt(1.0, _with_alpha(_SIGNAL_HOT, 0))
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QBrush(glow))
             painter.drawEllipse(pulse, 9.0 if self._hero else 7.0, 7.0 if self._hero else 5.5)
@@ -509,9 +514,9 @@ class DebtMapWidget(QFrame):
         painter.drawPath(left_path)
         painter.drawPath(right_path)
 
-        primary = QColor(theme.DEBT_PRIMARY)
+        primary = QColor(_SIGNAL_HOT)
         primary.setAlpha(78)
-        secondary = QColor(theme.DEBT_SECONDARY)
+        secondary = QColor(_SIGNAL_MID)
         secondary.setAlpha(58)
         painter.setPen(QPen(primary, 1.6 if self._hero else 1.3))
         painter.drawPath(left_path)
@@ -522,7 +527,7 @@ class DebtMapWidget(QFrame):
             point_a = left_points[index]
             point_b = right_points[index]
             energy = (1 + math.cos(self._phase + index * 0.21)) / 2
-            rung = QColor(theme.DEBT_RISK if index % 18 == 0 else theme.DEBT_PRIMARY)
+            rung = QColor(_SIGNAL_HOT if index % 18 == 0 else _SIGNAL_MID)
             rung.setAlpha(24 + int(energy * 34))
             painter.setPen(QPen(rung, 1))
             painter.drawLine(point_a, point_b)
@@ -549,7 +554,7 @@ class DebtMapWidget(QFrame):
                 point.x() - math.sin(angle) * size * 2.9,
                 point.y() + math.cos(angle) * size * 2.9,
             )
-            glow = _with_alpha(theme.DEBT_PRIMARY if i % 3 else theme.DEBT_RISK, 24 + int(depth * 42))
+            glow = _with_alpha(_SIGNAL_MID if i % 3 else _SIGNAL_HOT, 20 + int(depth * 38))
             core = _with_alpha(theme.FG, 36 + int(depth * 54))
             painter.setBrush(Qt.BrushStyle.NoBrush)
             painter.setPen(QPen(glow, 0.9 + depth * 1.0))

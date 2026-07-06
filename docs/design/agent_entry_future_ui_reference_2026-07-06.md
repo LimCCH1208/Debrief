@@ -574,3 +574,31 @@ Verification screenshots:
 - `tools/test_reports/ui_audit/352_agent_empty_memory_current_before_intake_refine.png`
 - `tools/test_reports/ui_audit/353_agent_empty_memory_dematerialized_intake.png`
 - `tools/test_reports/ui_audit/354_agent_empty_memory_intake_dock_dematerialized.png`
+
+## Shared Debt Map Learning Orbit Follow-Up
+
+The shared `DebtMapWidget` has been moved out of the older colored
+knowledge-debt diagram language:
+
+- The semantic API and accessibility strings remain compatible, but the visible
+  core now reads as `学习轨道` with a cold-white route receipt instead of a
+  colored `修复图谱` badge.
+- Debt category tones are mapped to grayscale brightness levels, removing the
+  remaining amber/mint/blue debt colors from shared map rendering.
+- The DNA helix, route path, node halos, repair pulses, and compact strip now
+  use one monochrome signal palette so pages that still embed `DebtMapWidget`
+  inherit the future-lab visual system.
+- Screenshots are verified against a black parent surface because the widget is
+  intentionally transparent in production layouts.
+
+Reference links:
+
+- https://ouraring.com/
+- https://vercel.com/
+- https://neuralink.com/
+- https://nothing.tech/
+
+Verification screenshots:
+
+- `tools/test_reports/ui_audit/358_debt_map_learning_orbit_hero_black_parent.png`
+- `tools/test_reports/ui_audit/359_debt_map_learning_orbit_compact_black_parent.png`
