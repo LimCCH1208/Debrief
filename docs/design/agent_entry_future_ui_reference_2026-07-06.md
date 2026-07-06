@@ -1167,3 +1167,24 @@ Verification screenshots:
 
 - `tools/test_reports/ui_audit/400_lesson_exercise_hint_command_node_idle.png`
 - `tools/test_reports/ui_audit/401_lesson_exercise_hint_command_node_revealed.png`
+
+## Onboarding Skip Command Follow-Up
+
+The first-run curriculum guide no longer pairs its black path-advance button
+with a legacy secondary `跳过` control:
+
+- The `跳过` action is now a quiet cold-black exit command with a small cross
+  glyph, side rail, and `SKIP` pixel state.
+- The skip node is deliberately dimmer and narrower than `继续` / `开始复盘`,
+  preserving the onboarding hierarchy while keeping the tooltip in one visual
+  system from the user's first guided moment.
+- No motion was added. The overlay field and focus frame already carry the
+  guide's movement, so the exit command stays static and low-power.
+- The old guide secondary-button QSS was removed. Tests now assert the custom
+  skip command, accessible name, old-style removal, and that clicking skip
+  still marks onboarding as seen.
+
+Verification screenshots:
+
+- `tools/test_reports/ui_audit/402_onboarding_skip_command_node.png`
+- `tools/test_reports/ui_audit/403_onboarding_skip_command_node_closeup.png`

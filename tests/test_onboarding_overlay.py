@@ -6,7 +6,12 @@ def test_onboarding_tooltip_uses_repair_path_progress(monkeypatch, tmp_path) -> 
     monkeypatch.setenv("APPDATA", str(tmp_path))
     from PySide6.QtWidgets import QApplication, QFrame, QWidget
 
-    from debrief.ui.onboarding_overlay import OnboardingOverlay, _GuidePrimaryButton, _SEGMENT_ACTIVE
+    from debrief.ui.onboarding_overlay import (
+        OnboardingOverlay,
+        _GuidePrimaryButton,
+        _GuideSkipCommandButton,
+        _SEGMENT_ACTIVE,
+    )
 
     app = QApplication.instance() or QApplication([])
     parent = QWidget()
@@ -29,6 +34,10 @@ def test_onboarding_tooltip_uses_repair_path_progress(monkeypatch, tmp_path) -> 
         assert tooltip.accessibleName() == "课程页新手引导"
         assert tooltip._scope_label.text() == "课程导览"
         assert tooltip._step_label.text() == "STEP 1/3"
+        assert isinstance(tooltip._skip_btn, _GuideSkipCommandButton)
+        assert tooltip._skip_btn.accessibleName() == "跳过新手引导"
+        assert "rgba(255,255,255,6)" not in tooltip._skip_btn.styleSheet()
+        assert "border: 1px solid" not in tooltip._skip_btn.styleSheet()
         assert isinstance(tooltip._next_btn, _GuidePrimaryButton)
         assert tooltip._next_btn.text() == "继续"
         assert "#FFFFFF" not in tooltip._next_btn.styleSheet()
@@ -73,6 +82,34 @@ def test_onboarding_finish_marks_seen(monkeypatch, tmp_path) -> None:
         assert not has_seen()
         overlay._on_next()
         app.processEvents()
+        assert has_seen()
+    finally:
+        parent.close()
+
+
+def test_onboarding_skip_uses_exit_command(monkeypatch, tmp_path) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("APPDATA", str(tmp_path))
+    from PySide6.QtWidgets import QApplication, QWidget
+
+    from debrief.ui.onboarding_overlay import OnboardingOverlay, _GuideSkipCommandButton, has_seen
+
+    app = QApplication.instance() or QApplication([])
+    parent = QWidget()
+    parent.resize(420, 280)
+    overlay = OnboardingOverlay(parent)
+    overlay.set_steps([{"title": "一步", "desc": "完成", "target_fn": lambda: None}])
+    parent.show()
+    overlay.show()
+    app.processEvents()
+
+    try:
+        assert not has_seen()
+        assert isinstance(overlay._tooltip._skip_btn, _GuideSkipCommandButton)
+
+        overlay._tooltip._skip_btn.click()
+        app.processEvents()
+
         assert has_seen()
     finally:
         parent.close()

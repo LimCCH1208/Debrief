@@ -38,28 +38,6 @@ _PANEL_EDGE = "rgba(255,255,255,28)"
 _SEGMENT_ACTIVE = _NODE_HOT
 _SEGMENT_IDLE = "rgba(255,255,255,18)"
 
-_GUIDE_SECONDARY_BTN_QSS = f"""
-QPushButton {{
-    background: rgba(255,255,255,6);
-    color: {_NODE_MID};
-    border: 1px solid {_PANEL_EDGE};
-    border-radius: {theme.RADIUS_LG}px;
-    padding: 7px 14px;
-}}
-QPushButton:hover {{
-    background: rgba(255,255,255,12);
-    color: {_NODE_HOT};
-    border-color: rgba(255,255,255,74);
-}}
-QPushButton:pressed {{
-    background: rgba(255,255,255,18);
-}}
-QPushButton:focus {{
-    border-color: rgba(255,255,255,108);
-}}
-"""
-
-
 def _alpha(color: str | QColor, value: int) -> QColor:
     qcolor = QColor(color)
     qcolor.setAlpha(max(0, min(255, value)))
@@ -181,6 +159,92 @@ class _GuidePrimaryButton(QPushButton):
         painter.restore()
 
 
+class _GuideSkipCommandButton(QPushButton):
+    """Quiet exit command for dismissing the onboarding guide."""
+
+    def __init__(self, text: str = "跳过", parent=None):
+        super().__init__(text, parent)
+        self.setAccessibleName("跳过新手引导")
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setMouseTracking(True)
+        self.setMinimumHeight(38)
+        self.setMinimumWidth(96)
+        self.setStyleSheet("QPushButton { background: transparent; border: none; }")
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        enabled = self.isEnabled()
+        engaged = enabled and (self.underMouse() or self.hasFocus() or self.isDown())
+        pressed = enabled and self.isDown()
+
+        painter.setPen(QPen(_alpha(_NODE_MID, 74 if engaged else 38 if enabled else 18), 1.0))
+        painter.setBrush(
+            QColor(
+                9 if not pressed else 15,
+                10 if not pressed else 16,
+                12 if not pressed else 18,
+                184 if enabled else 128,
+            )
+        )
+        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(_alpha(_NODE_MID, 84 if engaged else 38 if enabled else 16))
+        painter.drawRoundedRect(
+            QRectF(rect.left() + 1, rect.top() + 8, 2.0, rect.height() - 16),
+            1,
+            1,
+        )
+
+        node = QPointF(rect.left() + 17, rect.center().y())
+        painter.setBrush(QColor(0, 0, 0, 48))
+        painter.drawEllipse(QPointF(node.x() + 1.0, node.y() + 1.6), 7.8, 7.8)
+        painter.setPen(QPen(_alpha(_NODE_MID, 108 if enabled else 36), 1.0))
+        painter.setBrush(_alpha(_NODE_MID, 18 if enabled else 7))
+        painter.drawEllipse(node, 6.2, 6.2)
+        self._paint_exit_glyph(painter, node, enabled)
+
+        code = "SKIP"
+        pixel = _pixel_text_size(code, scale=1)
+        _draw_pixel_text(
+            painter,
+            QPointF(rect.right() - pixel.width() - 8, rect.top() + 7),
+            code,
+            scale=1,
+            color=_alpha(_NODE_DIM, 150 if enabled else 72),
+        )
+
+        font = painter.font()
+        font.setPointSize(10)
+        font.setBold(True)
+        painter.setFont(font)
+        painter.setPen(QColor(_NODE_HOT if engaged else _NODE_MID if enabled else theme.FG_FAINT))
+        painter.drawText(
+            QRectF(rect.left() + 33, rect.top() + 11, rect.width() - 42, rect.height() - 12),
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+            self.text(),
+        )
+        painter.end()
+
+    def _paint_exit_glyph(self, painter: QPainter, center: QPointF, enabled: bool) -> None:
+        painter.save()
+        pen = QPen(_alpha(_NODE_MID, 128 if enabled else 42), 1.1)
+        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+        pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+        painter.setPen(pen)
+        painter.drawLine(
+            QPointF(center.x() - 3.6, center.y() - 3.6),
+            QPointF(center.x() + 3.6, center.y() + 3.6),
+        )
+        painter.drawLine(
+            QPointF(center.x() + 3.6, center.y() - 3.6),
+            QPointF(center.x() - 3.6, center.y() + 3.6),
+        )
+        painter.restore()
+
+
 def _flag_path() -> Path:
     root = Path(os.environ.get("APPDATA") or Path.home()) / "debrief"
     root.mkdir(parents=True, exist_ok=True)
@@ -281,9 +345,7 @@ class _TooltipBox(QFrame):
         self._v.addWidget(self._desc_label)
 
         btn_row = QHBoxLayout()
-        self._skip_btn = QPushButton("跳过")
-        self._skip_btn.setAccessibleName("跳过新手引导")
-        self._skip_btn.setStyleSheet(_GUIDE_SECONDARY_BTN_QSS)
+        self._skip_btn = _GuideSkipCommandButton("跳过")
         btn_row.addWidget(self._skip_btn)
         btn_row.addStretch(1)
         self._next_btn = _GuidePrimaryButton("下一步")
