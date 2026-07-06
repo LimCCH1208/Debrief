@@ -87,6 +87,34 @@ def _with_alpha(color: str | QColor, alpha: int) -> QColor:
     return qcolor
 
 
+def _paint_corner_frame(
+    painter: QPainter,
+    rect: QRectF,
+    *,
+    alpha: int = 20,
+    corner: float = 12.0,
+) -> None:
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    painter.setPen(QPen(QColor(255, 255, 255, alpha), 0.72))
+    painter.drawLine(QPointF(rect.left(), rect.top() + corner), QPointF(rect.left(), rect.top()))
+    painter.drawLine(QPointF(rect.left(), rect.top()), QPointF(rect.left() + corner, rect.top()))
+    painter.drawLine(QPointF(rect.right() - corner, rect.top()), QPointF(rect.right(), rect.top()))
+    painter.drawLine(QPointF(rect.right(), rect.top()), QPointF(rect.right(), rect.top() + corner))
+    painter.drawLine(QPointF(rect.left(), rect.bottom() - corner), QPointF(rect.left(), rect.bottom()))
+    painter.drawLine(QPointF(rect.left(), rect.bottom()), QPointF(rect.left() + corner, rect.bottom()))
+    painter.drawLine(QPointF(rect.right() - corner, rect.bottom()), QPointF(rect.right(), rect.bottom()))
+    painter.drawLine(QPointF(rect.right(), rect.bottom() - corner), QPointF(rect.right(), rect.bottom()))
+
+
+def _paint_top_signal(painter: QPainter, rect: QRectF, *, alpha: int = 36) -> None:
+    signal = QLinearGradient(QPointF(rect.left() + 18, rect.top() + 1.2), QPointF(rect.right() - 18, rect.top() + 1.2))
+    signal.setColorAt(0.0, QColor(255, 255, 255, 0))
+    signal.setColorAt(0.32, QColor(255, 255, 255, alpha))
+    signal.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setPen(QPen(QBrush(signal), 0.72))
+    painter.drawLine(QPointF(rect.left() + 18, rect.top() + 1.2), QPointF(rect.right() - 18, rect.top() + 1.2))
+
+
 def _clip_line(text: str, limit: int) -> str:
     value = " ".join(str(text or "").split())
     if len(value) <= limit:
@@ -234,21 +262,16 @@ class _PixelLabel(QFrame):
 class _Chip(QLabel):
     def __init__(self, text: str, *, tone: str = "neutral", parent=None):
         super().__init__(text, parent)
-        tone_alpha = {
-            "accent": 56,
-            "mint": 38,
-            "amber": 32,
-        }.get(tone, 24)
         border_alpha = {
-            "accent": 72,
-            "mint": 46,
-            "amber": 40,
-        }.get(tone, 28)
+            "accent": 86,
+            "mint": 54,
+            "amber": 48,
+        }.get(tone, 34)
         color = theme.FG if tone == "accent" else theme.FG_DIM
         self.setStyleSheet(
-            f"QLabel {{ color: {color}; background: rgba(255,255,255,{tone_alpha}); "
-            f"border: 1px solid rgba(255,255,255,{border_alpha}); border-radius: 7px; "
-            f"padding: 3px 8px; font-size: 11px; }}"
+            f"QLabel {{ color: {color}; background: transparent; "
+            f"border: none; border-left: 1px solid rgba(255,255,255,{border_alpha}); "
+            f"padding: 2px 0 2px 7px; font-size: 11px; }}"
         )
 
 
@@ -301,13 +324,8 @@ class _HeroSignalField(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
 
-        panel = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        panel.setColorAt(0.0, QColor(17, 19, 23, 238))
-        panel.setColorAt(0.48, QColor(6, 7, 9, 250))
-        panel.setColorAt(1.0, QColor(0, 0, 0, 255))
-        painter.setPen(QPen(QColor(255, 255, 255, 20), 1.0))
-        painter.setBrush(QBrush(panel))
-        painter.drawRoundedRect(rect, 8, 8)
+        _paint_corner_frame(painter, rect, alpha=18, corner=13.0)
+        _paint_top_signal(painter, rect, alpha=28)
 
         inner = rect.adjusted(14, 12, -14, -12)
         painter.setPen(QPen(QColor(255, 255, 255, 12), 0.65))
@@ -433,9 +451,6 @@ class _HeroSignalField(QFrame):
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QColor(242, 242, 247, 154))
         painter.drawEllipse(QPointF(pulse_x, line_y), 1.7, 1.7)
-
-        painter.setPen(QPen(QColor(255, 255, 255, 34), 0.8))
-        painter.drawLine(QPointF(rect.left() + 14, rect.top() + 1), QPointF(rect.right() - 14, rect.top() + 1))
 
         painter.end()
 
@@ -871,8 +886,8 @@ class ProjectCard(QFrame):
         action = QLabel("进入复盘")
         action.setStyleSheet(
             f"color: {theme.FG}; font-size: 12px; font-weight: 680; "
-            "background: rgba(255,255,255,5); border: 1px solid rgba(255,255,255,36); "
-            f"border-radius: {theme.RADIUS_LG}px; padding: 4px 10px;"
+            "background: transparent; border: none; border-top: 1px solid rgba(255,255,255,38); "
+            "padding: 4px 0 2px 0;"
         )
         head.addWidget(action)
         root.addLayout(head)
@@ -932,10 +947,19 @@ class ProjectCard(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
 
-        border = QColor(theme.FOCUS_RING) if self.hasFocus() else QColor(255, 255, 255, 28 if self._hovered else 11)
-        painter.setPen(QPen(border, 0.9))
-        painter.setBrush(QColor(0, 0, 0, 112 if self._hovered else 72))
-        painter.drawRoundedRect(rect, 7, 7)
+        if self.hasFocus():
+            _paint_corner_frame(painter, rect, alpha=42, corner=11.0)
+        else:
+            _paint_corner_frame(painter, rect, alpha=26 if self._hovered else 13, corner=11.0)
+        _paint_top_signal(painter, rect, alpha=30 if self._hovered else 15)
+        if self._hovered:
+            wash = QLinearGradient(rect.topLeft(), rect.topRight())
+            wash.setColorAt(0.0, QColor(255, 255, 255, 8))
+            wash.setColorAt(0.52, QColor(255, 255, 255, 3))
+            wash.setColorAt(1.0, QColor(255, 255, 255, 0))
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QBrush(wash))
+            painter.drawRect(rect.adjusted(1, 1, -1, -1))
 
         deck_y = rect.bottom() - 37
         deck = QPolygonF([
@@ -953,9 +977,6 @@ class ProjectCard(QFrame):
             x_bottom = deck.at(3).x() + (deck.at(2).x() - deck.at(3).x()) * t
             painter.setPen(QPen(QColor(255, 255, 255, 6 if self._hovered else 3), 0.55))
             painter.drawLine(QPointF(x_top, deck_y - 8), QPointF(x_bottom, rect.bottom() - 12))
-
-        painter.setPen(QPen(QColor(255, 255, 255, 34 if self._hovered else 16), 0.8))
-        painter.drawLine(QPointF(rect.left() + 14, rect.top() + 1.2), QPointF(rect.right() - 14, rect.top() + 1.2))
 
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QColor(236, 240, 242, 54 if self._hovered else 24))
@@ -1003,9 +1024,7 @@ class _DiagnosisReadinessRail(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 3.5, -0.5, -2.5)
 
-        painter.setPen(QPen(QColor(255, 255, 255, 12), 0.8))
-        painter.setBrush(QColor(0, 0, 0, 72))
-        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+        _paint_corner_frame(painter, rect, alpha=14, corner=9.0)
 
         labels = ("索引", "缺口", "课程")
         left = rect.left() + 18
@@ -1079,8 +1098,9 @@ class _DiagnosisReadinessDock(QFrame):
         action = QLabel("进入诊断")
         action.setAlignment(Qt.AlignmentFlag.AlignCenter)
         action.setStyleSheet(
-            "color: #F4F7FA; background: rgba(255,255,255,4); "
-            "border: 1px solid rgba(255,255,255,46); border-radius: 12px; "
+            "color: #F4F7FA; background: transparent; "
+            "border: none; border-top: 1px solid rgba(255,255,255,40); "
+            "border-bottom: 1px solid rgba(255,255,255,22); "
             f"padding: 9px 14px; font-size: 13px; font-weight: 760;"
         )
         layout.addWidget(action)
@@ -1096,12 +1116,8 @@ class _DiagnosisReadinessDock(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
 
-        painter.setPen(QPen(QColor(255, 255, 255, 13), 0.9))
-        painter.setBrush(QColor(0, 0, 0, 108))
-        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
-
-        painter.setPen(QPen(QColor(255, 255, 255, 24), 0.8))
-        painter.drawLine(QPointF(rect.left() + 10, rect.top() + 1.2), QPointF(rect.right() - 10, rect.top() + 1.2))
+        _paint_corner_frame(painter, rect, alpha=16, corner=12.0)
+        _paint_top_signal(painter, rect, alpha=24)
         painter.end()
         super().paintEvent(event)
 
@@ -1351,10 +1367,8 @@ class DiagnosisPanel(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
 
-        border = theme.FOCUS_RING if self.hasFocus() else theme.BORDER
-        painter.setPen(QPen(QColor(border), 0.9))
-        painter.setBrush(QColor(0, 0, 0, 86))
-        painter.drawRoundedRect(rect, 7, 7)
+        _paint_corner_frame(painter, rect, alpha=38 if self.hasFocus() else 16, corner=14.0)
+        _paint_top_signal(painter, rect, alpha=28)
 
         horizon = rect.top() + rect.height() * 0.72
         vanishing = QPointF(rect.left() + rect.width() * 0.60, horizon - 28)
@@ -1364,9 +1378,6 @@ class DiagnosisPanel(QFrame):
             y = horizon + index * rect.height() * 0.038
             painter.drawLine(QPointF(rect.left() + 38, y), vanishing)
             painter.drawLine(vanishing, QPointF(rect.right() - 38, y + index * 2))
-
-        painter.setPen(QPen(QColor(255, 255, 255, 24), 0.85))
-        painter.drawLine(QPointF(rect.left() + 16, rect.top() + 1.2), QPointF(rect.right() - 16, rect.top() + 1.2))
 
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QColor(236, 240, 242, 42))
@@ -1806,22 +1817,18 @@ class EmptyMemoryPanel(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
 
-        painter.setPen(QPen(QColor(255, 255, 255, 20), 1))
-        painter.setBrush(QColor(5, 6, 8, 218))
-        painter.drawRoundedRect(rect, 7, 7)
-
-        painter.setPen(QPen(QColor(255, 255, 255, 36), 1.0))
-        painter.drawLine(QPointF(rect.left() + 16, rect.top() + 1.2), QPointF(rect.right() - 16, rect.top() + 1.2))
+        _paint_corner_frame(painter, rect, alpha=18, corner=14.0)
+        _paint_top_signal(painter, rect, alpha=34)
 
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(238, 242, 244, 70))
+        painter.setBrush(QColor(238, 242, 244, 46))
         painter.drawRoundedRect(QRectF(rect.left() + 2, rect.top() + 22, 1.6, rect.height() - 44), 0.8, 0.8)
 
         split_x = rect.left() + rect.width() * 0.58
         painter.setPen(QPen(QColor(255, 255, 255, 14), 1))
         painter.drawLine(QPointF(split_x, rect.top() + 24), QPointF(split_x, rect.bottom() - 24))
 
-        painter.setPen(QPen(QColor(255, 255, 255, 16), 0.8))
+        painter.setPen(QPen(QColor(255, 255, 255, 12), 0.8))
         painter.drawLine(QPointF(rect.left() + 22, rect.bottom() - 21), QPointF(rect.right() - 22, rect.bottom() - 21))
         painter.end()
 
@@ -1858,9 +1865,7 @@ class _AgentSourceRail(QFrame):
             painter.end()
             return
 
-        painter.setPen(QPen(QColor(255, 255, 255, 12 if self._active else 7), 0.8))
-        painter.setBrush(QColor(10, 11, 13, 190))
-        painter.drawRoundedRect(rect, 6, 6)
+        _paint_corner_frame(painter, rect, alpha=12 if self._active else 7, corner=7.0)
 
         left = rect.left() + 11
         right = rect.right() - 11
@@ -2094,10 +2099,21 @@ class AgentCard(QFrame):
         accent = QColor(_agent_accent(self._agent_id))
         lift = self._active or self._hovered
 
-        border = QColor(theme.FOCUS_RING if self.hasFocus() else (QColor(255, 255, 255, 38) if lift else QColor(255, 255, 255, 13)))
-        painter.setPen(QPen(border, 0.9))
-        painter.setBrush(QColor(0, 0, 0, 116 if self._active else (88 if self._hovered else 54)))
-        painter.drawRoundedRect(rect, 7, 7)
+        _paint_corner_frame(
+            painter,
+            rect,
+            alpha=44 if self.hasFocus() else (34 if lift else 15),
+            corner=11.0,
+        )
+        _paint_top_signal(painter, rect, alpha=34 if lift else 13)
+        if lift:
+            wash = QLinearGradient(rect.topLeft(), rect.topRight())
+            wash.setColorAt(0.0, _with_alpha(accent, 18 if self._active else 9))
+            wash.setColorAt(0.45, QColor(255, 255, 255, 5))
+            wash.setColorAt(1.0, QColor(255, 255, 255, 0))
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QBrush(wash))
+            painter.drawRect(rect.adjusted(1, 1, -1, -1))
 
         for x in range(int(rect.left()) + 16, int(rect.right()) - 12, 18):
             for y in range(int(rect.top()) + 14, int(rect.bottom()) - 12, 18):
@@ -2106,11 +2122,8 @@ class AgentCard(QFrame):
                 painter.setPen(QPen(QColor(255, 255, 255, 4 + (7 if lift else 0)), 1))
                 painter.drawPoint(QPointF(x, y))
 
-        painter.setPen(QPen(QColor(255, 255, 255, 34 if lift else 10), 0.75))
-        painter.drawLine(QPointF(rect.left() + 14, rect.top() + 1.2), QPointF(rect.right() - 14, rect.top() + 1.2))
-
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(_with_alpha(accent, 104 if self._active else (44 if self._hovered else 18)))
+        painter.setBrush(_with_alpha(accent, 82 if self._active else (34 if self._hovered else 14)))
         painter.drawRoundedRect(QRectF(rect.left() + 2, rect.top() + 20, 1.6, rect.height() - 40), 0.8, 0.8)
         deck = QPolygonF([
             QPointF(rect.left() + 16, rect.bottom() - 34),
