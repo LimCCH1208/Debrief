@@ -15,7 +15,6 @@ from PySide6.QtWidgets import (
 from ..data.config_store import ConfigManager
 from . import theme
 from .agent_discovery_view import _PixelLabel, _draw_pixel_text, _pixel_text_size
-from .icon_loader import load_icon
 
 
 _NODE_DIM = "#777F89"
@@ -25,27 +24,6 @@ _PANEL_BASE = "#0B0C0F"
 _PANEL_SURFACE = "#111318"
 _PANEL_LIFT = "#181B20"
 _PANEL_EDGE = "rgba(255,255,255,26)"
-
-_PRIMARY_LINK_BTN_QSS = f"""
-QPushButton {{
-    background: {_NODE_HOT};
-    color: #101113;
-    border: 1px solid rgba(255,255,255,190);
-    border-radius: {theme.RADIUS_LG}px;
-    padding: 7px 16px;
-    font-weight: 700;
-}}
-QPushButton:hover {{
-    background: #FFFFFF;
-    border-color: rgba(255,255,255,230);
-}}
-QPushButton:pressed {{
-    background: #D9DEE4;
-}}
-QPushButton:focus {{
-    border-color: rgba(255,255,255,230);
-}}
-"""
 
 _SECONDARY_LINK_BTN_QSS = f"""
 QPushButton {{
@@ -86,6 +64,79 @@ class _SettingsPill(QLabel):
             f"border-radius: {theme.RADIUS_MD}px; padding: 4px 9px; "
             f"font-size: 11px; }}"
         )
+
+
+class _SettingsSaveButton(QPushButton):
+    """Cold black command node for saving the local model route."""
+
+    def __init__(self, text: str = "保存", parent=None):
+        super().__init__(text, parent)
+        self.setObjectName("SettingsSaveButton")
+        self.setAccessibleName("保存设置")
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setMouseTracking(True)
+        self.setMinimumSize(118, 38)
+        self.setStyleSheet("QPushButton#SettingsSaveButton { background: transparent; border: none; }")
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        enabled = self.isEnabled()
+        engaged = enabled and (self.underMouse() or self.hasFocus() or self.isDown())
+        pressed = enabled and self.isDown()
+
+        painter.setPen(QPen(_alpha(_NODE_HOT, 92 if engaged else 54 if enabled else 24), 1.0))
+        painter.setBrush(QColor(10 if not pressed else 17, 11 if not pressed else 18, 13 if not pressed else 20, 242 if enabled else 156))
+        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(_alpha(_NODE_HOT, 104 if engaged else 58 if enabled else 18))
+        painter.drawRoundedRect(QRectF(rect.left() + 1, rect.top() + 7, 2.0, rect.height() - 14), 1, 1)
+
+        node = QPointF(rect.left() + 18, rect.center().y())
+        painter.setBrush(QColor(0, 0, 0, 60))
+        painter.drawEllipse(QPointF(node.x() + 1.2, node.y() + 1.8), 8.6, 8.6)
+        painter.setPen(QPen(_alpha(_NODE_HOT, 116 if enabled else 38), 1.0))
+        painter.setBrush(_alpha(_NODE_HOT, 24 if enabled else 8))
+        painter.drawEllipse(node, 7.0, 7.0)
+        self._paint_check(painter, node, enabled)
+
+        code = "OK"
+        pixel = _pixel_text_size(code, scale=1)
+        _draw_pixel_text(
+            painter,
+            QPointF(rect.right() - pixel.width() - 9, rect.top() + 7),
+            code,
+            scale=1,
+            color=_alpha(_NODE_HOT, 74 if enabled else 28),
+        )
+
+        font = painter.font()
+        font.setPointSize(10)
+        font.setBold(True)
+        painter.setFont(font)
+        painter.setPen(QColor(theme.FG if enabled else theme.FG_FAINT))
+        painter.drawText(
+            QRectF(rect.left() + 34, rect.top() + 12, rect.width() - 44, rect.height() - 13),
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+            self.text(),
+        )
+        painter.end()
+
+    def _paint_check(self, painter: QPainter, center: QPointF, enabled: bool) -> None:
+        painter.save()
+        pen = QPen(_alpha(_NODE_HOT, 138 if enabled else 42), 1.2)
+        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+        pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+        painter.setPen(pen)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        path = QPainterPath()
+        path.moveTo(center.x() - 3.6, center.y() + 0.2)
+        path.lineTo(center.x() - 1.0, center.y() + 3.0)
+        path.lineTo(center.x() + 4.0, center.y() - 3.4)
+        painter.drawPath(path)
+        painter.restore()
 
 
 class _SettingsField(QLineEdit):
@@ -740,20 +791,14 @@ class SettingsDialog(QDialog):
         hint = QLabel("保存后立即更新当前会话的模型路由。")
         hint.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 11px; background: transparent;")
         actions.addWidget(hint, 1)
-        cancel = QPushButton("取消")
-        cancel.setAccessibleName("取消设置")
-        cancel.setStyleSheet(_SECONDARY_LINK_BTN_QSS)
-        cancel.clicked.connect(self.reject)
-        actions.addWidget(cancel)
-        save = QPushButton("保存")
-        save.setAccessibleName("保存设置")
-        try:
-            save.setIcon(load_icon("check-circle", 14, "#101113"))
-        except Exception:
-            pass
-        save.setStyleSheet(_PRIMARY_LINK_BTN_QSS)
-        save.clicked.connect(self._save)
-        actions.addWidget(save)
+        self._cancel_btn = QPushButton("取消")
+        self._cancel_btn.setAccessibleName("取消设置")
+        self._cancel_btn.setStyleSheet(_SECONDARY_LINK_BTN_QSS)
+        self._cancel_btn.clicked.connect(self.reject)
+        actions.addWidget(self._cancel_btn)
+        self._save_btn = _SettingsSaveButton("保存")
+        self._save_btn.clicked.connect(self._save)
+        actions.addWidget(self._save_btn)
         root.addLayout(actions)
 
     def _save(self) -> None:

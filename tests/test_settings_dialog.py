@@ -4,6 +4,7 @@ from debrief.data.config_store import ConfigManager
 from debrief.ui.settings_dialog import (
     SettingsDialog,
     _SettingsFieldSlot,
+    _SettingsSaveButton,
     _ModelLinkSignal,
     _connection_state,
     _mask_secret,
@@ -142,5 +143,10 @@ def test_settings_dialog_uses_material_field_slots(monkeypatch, tmp_path) -> Non
         dialog._api_key.clear()
         app.processEvents()
         assert dialog._field_slots[1].accessibleDescription() == "API Key字段未填写"
+        assert isinstance(dialog._save_btn, _SettingsSaveButton)
+        assert dialog._save_btn.accessibleName() == "保存设置"
+        assert "#FFFFFF" not in dialog._save_btn.styleSheet()
+        assert "#101113" not in dialog._save_btn.styleSheet()
+        assert dialog._cancel_btn.accessibleName() == "取消设置"
     finally:
         dialog.close()

@@ -908,3 +908,21 @@ button:
 Verification screenshot:
 
 - `tools/test_reports/ui_audit/378_import_issue_return_command_node.png`
+
+## Settings Save Command Node Follow-Up
+
+The local model settings dialog no longer uses a bright white save CTA:
+
+- The `保存` action is now a custom painted black command node with a check
+  glyph, thin side rail, and small `OK` pixel status. The Chinese command stays
+  as the readable primary label.
+- The secondary cancel action remains transparent and quiet, so the form keeps
+  Apple-like hierarchy without introducing a white marketing-style button.
+- The save control remains a normal `QPushButton`; only the paint layer changed,
+  preserving focus, click, and config-save behavior.
+- Tests now assert that the dialog uses the custom save node and does not
+  regress to the previous white primary button palette.
+
+Verification screenshot:
+
+- `tools/test_reports/ui_audit/380_settings_save_command_node_ready.png`
