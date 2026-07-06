@@ -87,7 +87,12 @@ def test_code_panel_project_opens_first_python_file(monkeypatch, tmp_path) -> No
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication
 
-    from debrief.ui.code_panel import CodePanel, _CodeEvidenceRouteStrip, _FileEvidenceTreeDelegate
+    from debrief.ui.code_panel import (
+        CodePanel,
+        _CodeEvidenceRouteStrip,
+        _CodeViewportShell,
+        _FileEvidenceTreeDelegate,
+    )
 
     project = tmp_path / "py-project"
     project.mkdir()
@@ -110,6 +115,10 @@ def test_code_panel_project_opens_first_python_file(monkeypatch, tmp_path) -> No
         assert isinstance(panel._route_strip, _CodeEvidenceRouteStrip)
         assert "app.py" in panel._route_strip.accessibleDescription()
         assert "第 1 行" in panel._route_strip.accessibleDescription()
+        assert isinstance(panel._code_shell, _CodeViewportShell)
+        assert panel._code_shell.accessibleName() == "代码证据视口"
+        assert "app.py" in panel._code_shell.accessibleDescription()
+        assert "第 1 行" in panel._code_shell.accessibleDescription()
         assert "QScrollBar:horizontal" in panel._code.styleSheet()
         assert isinstance(panel._tree.itemDelegate(), _FileEvidenceTreeDelegate)
         assert "QTreeView::item:selected { background: transparent;" in panel._tree.styleSheet()

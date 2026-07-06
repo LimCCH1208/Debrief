@@ -706,3 +706,25 @@ memory rows:
 Verification screenshot:
 
 - `tools/test_reports/ui_audit/364_agent_discovery_project_evidence_nodes.png`
+
+## Code Evidence Viewport Follow-Up
+
+The core code-reading surface now carries the same decoupled reference system
+without making the whole application theatrical:
+
+- The code reader gained a dedicated evidence viewport shell: cold-black
+  material, thin corner brackets, a small pixel-like receipt row, and a slow
+  monochrome scan line. This borrows Raycast/Vercel precision and Neuralink-like
+  instrumentation while avoiding saturated hero gradients or decorative blobs.
+- Hover interaction is local to code rows and line numbers. The user gets
+  immediate evidence targeting feedback, but the rest of the learning interface
+  stays quiet.
+- The editor plane adds a very faint perspective grid only at the bottom of the
+  viewport. It gives depth and a future-lab feeling without hiding code or
+  turning source reading into a visual effect.
+- Motion remains low cost: one lightweight timer drives the shell scan line only
+  while visible, and it respects the reduced-motion setting.
+
+Verification screenshot:
+
+- `tools/test_reports/ui_audit/365_code_evidence_viewport_shell.png`

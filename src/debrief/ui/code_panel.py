@@ -4,9 +4,9 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
-from PySide6.QtCore import QItemSelectionModel, QModelIndex, QPointF, QRectF, QSortFilterProxyModel, Qt, Signal
+from PySide6.QtCore import QItemSelectionModel, QModelIndex, QPointF, QRectF, QSortFilterProxyModel, Qt, QTimer, Signal
 from PySide6.QtGui import (
-    QColor, QFont, QFontMetrics, QPainter, QPen,
+    QColor, QFont, QFontMetrics, QLinearGradient, QPainter, QPen,
     QSyntaxHighlighter, QTextBlockFormat, QTextCharFormat, QTextCursor, QTextFormat,
 )
 from PySide6.QtWidgets import (
@@ -111,6 +111,7 @@ class _LineNumberArea(QWidget):
 
 class CodeView(QPlainTextEdit):
     line_clicked = Signal(int)
+    line_hovered = Signal(int)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -118,18 +119,20 @@ class CodeView(QPlainTextEdit):
         self.setReadOnly(True)
         self.setLineWrapMode(QPlainTextEdit.LineWrapMode.NoWrap)
         self.setFrameShape(QFrame.Shape.NoFrame)
+        self.setMouseTracking(True)
+        self.viewport().setMouseTracking(True)
         self.setStyleSheet(
-            "QPlainTextEdit { background: #050607; "
+            "QPlainTextEdit { background: #040506; "
             f"color: {theme.FG}; border: none; "
             "selection-background-color: rgba(255,255,255,34); }"
-            "QPlainTextEdit QScrollBar:horizontal { background: #050607; height: 8px; margin: 0; }"
+            "QPlainTextEdit QScrollBar:horizontal { background: #040506; height: 8px; margin: 0; }"
             "QPlainTextEdit QScrollBar::handle:horizontal { "
-            "background: rgba(255,255,255,40); border-radius: 4px; min-width: 28px; }"
+            "background: rgba(255,255,255,44); border-radius: 4px; min-width: 28px; }"
             "QPlainTextEdit QScrollBar::add-line:horizontal, "
             "QPlainTextEdit QScrollBar::sub-line:horizontal { width: 0; height: 0; }"
-            "QPlainTextEdit QScrollBar:vertical { background: #050607; width: 8px; margin: 0; }"
+            "QPlainTextEdit QScrollBar:vertical { background: #040506; width: 8px; margin: 0; }"
             "QPlainTextEdit QScrollBar::handle:vertical { "
-            "background: rgba(255,255,255,40); border-radius: 4px; min-height: 28px; }"
+            "background: rgba(255,255,255,44); border-radius: 4px; min-height: 28px; }"
             "QPlainTextEdit QScrollBar::add-line:vertical, "
             "QPlainTextEdit QScrollBar::sub-line:vertical { width: 0; height: 0; }"
         )
@@ -140,34 +143,47 @@ class CodeView(QPlainTextEdit):
         f.setPointSize(10)
         self.setFont(f)
         self._line_number_area = _LineNumberArea(self)
+        self._hovered_block_number: int | None = None
         self.blockCountChanged.connect(self._update_lna_width)
         self.updateRequest.connect(self._update_lna)
         self._update_lna_width(0)
         self._highlighter: PythonHighlighter | None = None
         self.cursorPositionChanged.connect(self._on_cursor_changed)
         # 当前行使用极淡冷白面提示，避免教学代码区出现强色块。
-        self.cursorPositionChanged.connect(self._highlight_current_line)
-        self._highlight_current_line()
+        self.cursorPositionChanged.connect(self._refresh_line_highlights)
+        self._refresh_line_highlights()
 
     def _on_cursor_changed(self):
         cur = self.textCursor()
         line = cur.blockNumber() + 1
         self.line_clicked.emit(line)
 
-    def _highlight_current_line(self) -> None:
-        """Use a subtle full-width read line without pulling focus from code."""
+    def _make_line_selection(self, line_0based: int, color: QColor):
         from PySide6.QtWidgets import QTextEdit
         sel = QTextEdit.ExtraSelection()
-        sel.format.setBackground(QColor(255, 255, 255, 14))
+        sel.format.setBackground(color)
         sel.format.setProperty(QTextFormat.Property.FullWidthSelection, True)
-        sel.cursor = self.textCursor()
+        block = self.document().findBlockByNumber(max(0, line_0based))
+        sel.cursor = QTextCursor(block) if block.isValid() else self.textCursor()
         sel.cursor.clearSelection()
-        self.setExtraSelections([sel])
+        return sel
+
+    def _refresh_line_highlights(self) -> None:
+        """Use subtle full-width read lines without pulling focus from code."""
+        selections = []
+        cur_line = self.textCursor().blockNumber()
+        if self._hovered_block_number is not None and self._hovered_block_number != cur_line:
+            selections.append(
+                self._make_line_selection(self._hovered_block_number, QColor(255, 255, 255, 7))
+            )
+        selections.append(self._make_line_selection(cur_line, QColor(255, 255, 255, 15)))
+        self.setExtraSelections(selections)
         # 行号区一并刷新, 让数字底也变黄
         self._line_number_area.update()
 
     def set_source(self, text: str) -> None:
         self.blockSignals(True)
+        self._hovered_block_number = None
         self.setPlainText(text)
         if self._highlighter is None:
             self._highlighter = PythonHighlighter(self.document())
@@ -179,6 +195,7 @@ class CodeView(QPlainTextEdit):
         block_fmt.setLineHeight(150.0, QTextBlockFormat.LineHeightTypes.ProportionalHeight.value)
         cursor.mergeBlockFormat(block_fmt)
         self.blockSignals(False)
+        self._refresh_line_highlights()
 
     def line_number_area_width(self) -> int:
         digits = max(3, len(str(max(1, self.blockCount()))))
@@ -203,8 +220,8 @@ class CodeView(QPlainTextEdit):
     def line_number_area_paint_event(self, event):
         painter = QPainter(self._line_number_area)
         # 行号区底色 — VSCode editorGutter.background 暗一点
-        painter.fillRect(event.rect(), QColor(5, 6, 7))
-        painter.setPen(QPen(QColor(255, 255, 255, 14), 0.8))
+        painter.fillRect(event.rect(), QColor(4, 5, 6))
+        painter.setPen(QPen(QColor(255, 255, 255, 16), 0.8))
         painter.drawLine(self._line_number_area.width() - 1, event.rect().top(), self._line_number_area.width() - 1, event.rect().bottom())
         block = self.firstVisibleBlock()
         block_number = block.blockNumber()
@@ -213,15 +230,21 @@ class CodeView(QPlainTextEdit):
         bottom = top + int(self.blockBoundingRect(block).height())
         fm = QFontMetrics(self.font())
         cur_line = self.textCursor().blockNumber()
+        hovered_line = self._hovered_block_number
         lna_w = self._line_number_area.width()
         while block.isValid() and top <= event.rect().bottom():
             if block.isVisible() and bottom >= event.rect().top():
                 # Current line tint extends into the gutter.
                 if block_number == cur_line:
-                    painter.fillRect(0, top, lna_w, fm.height(), QColor(255, 255, 255, 14))
+                    painter.fillRect(0, top, lna_w, fm.height(), QColor(255, 255, 255, 15))
+                    painter.fillRect(QRectF(lna_w - 3.5, top + 4.0, 1.7, fm.height() - 8.0), QColor(236, 240, 242, 112))
+                elif block_number == hovered_line:
+                    painter.fillRect(0, top, lna_w, fm.height(), QColor(255, 255, 255, 7))
                 number = str(block_number + 1)
                 if block_number == cur_line:
                     painter.setPen(QColor(theme.FG))
+                elif block_number == hovered_line:
+                    painter.setPen(QColor(theme.FG_DIM))
                 else:
                     painter.setPen(QColor(theme.FG_FAINT))
                 painter.drawText(
@@ -232,6 +255,50 @@ class CodeView(QPlainTextEdit):
             top = bottom
             bottom = top + int(self.blockBoundingRect(block).height())
             block_number += 1
+
+    def mouseMoveEvent(self, event):  # noqa: N802 - Qt override
+        block = self.cursorForPosition(event.pos()).block()
+        next_hover = block.blockNumber() if block.isValid() else None
+        if next_hover != self._hovered_block_number:
+            self._hovered_block_number = next_hover
+            self._refresh_line_highlights()
+            self.line_hovered.emit((next_hover + 1) if next_hover is not None else 0)
+        super().mouseMoveEvent(event)
+
+    def leaveEvent(self, event):  # noqa: N802 - Qt override
+        if self._hovered_block_number is not None:
+            self._hovered_block_number = None
+            self._refresh_line_highlights()
+            self.line_hovered.emit(0)
+        super().leaveEvent(event)
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        super().paintEvent(event)
+        painter = QPainter(self.viewport())
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.viewport().rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        if rect.width() <= 0 or rect.height() <= 0:
+            return
+
+        # A near-invisible evidence plane gives depth without turning code into artwork.
+        floor_top = rect.bottom() - min(150.0, rect.height() * 0.36)
+        horizon = QPointF(rect.center().x(), floor_top - 20.0)
+        painter.setPen(QPen(QColor(255, 255, 255, 7), 0.7))
+        for row in range(4):
+            y = floor_top + (rect.bottom() - floor_top) * row / 3
+            painter.drawLine(QPointF(rect.left() + 18.0, y), QPointF(rect.right() - 18.0, y))
+        painter.setPen(QPen(QColor(255, 255, 255, 5), 0.7))
+        for index in range(8):
+            x = rect.left() + 24.0 + (rect.width() - 48.0) * index / 7
+            painter.drawLine(QPointF(x, rect.bottom() - 4.0), horizon)
+
+        painter.setPen(QPen(QColor(255, 255, 255, 26), 0.8))
+        corner = 16.0
+        painter.drawLine(rect.topLeft(), QPointF(rect.left() + corner, rect.top()))
+        painter.drawLine(rect.topLeft(), QPointF(rect.left(), rect.top() + corner))
+        painter.drawLine(rect.topRight(), QPointF(rect.right() - corner, rect.top()))
+        painter.drawLine(rect.topRight(), QPointF(rect.right(), rect.top() + corner))
+        painter.end()
 
     def current_line_number(self) -> int:
         return self.textCursor().blockNumber() + 1
@@ -583,6 +650,173 @@ class _CodeEvidenceRouteStrip(QWidget):
         painter.end()
 
 
+class _CodeViewportShell(QFrame):
+    """A restrained instrument frame around the code evidence viewport."""
+
+    def __init__(self, code_view: CodeView, parent=None):
+        super().__init__(parent)
+        self._code_view = code_view
+        self._file = "等待文件"
+        self._line = 0
+        self._lines = 0
+        self._symbols = 0
+        self._hover_line = 0
+        self._phase = 0.0
+        self.setObjectName("CodeViewportShell")
+        self.setAccessibleName("代码证据视口")
+        self.setAccessibleDescription("等待代码证据接入")
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, False)
+        self.setStyleSheet(
+            "QFrame#CodeViewportShell { background: transparent; border: none; }"
+        )
+        self.setMouseTracking(True)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(8, 27, 8, 8)
+        layout.setSpacing(0)
+        layout.addWidget(self._code_view)
+
+        self._code_view.line_hovered.connect(self._set_hover_line)
+        self._timer = QTimer(self)
+        self._timer.setInterval(120)
+        self._timer.timeout.connect(self._tick)
+
+    def set_context(self, file_label: str, *, line: int, lines: int, symbols: int) -> None:
+        self._file = file_label or "等待文件"
+        self._line = max(0, int(line))
+        self._lines = max(0, int(lines))
+        self._symbols = max(0, int(symbols))
+        focus = f"第 {self._line} 行" if self._line else "未选行"
+        self.setAccessibleDescription(
+            f"{self._file}; {focus}; {self._lines} 行; {self._symbols} 个入口"
+        )
+        self.update()
+
+    def reset(self, title: str) -> None:
+        self._file = title or "等待文件"
+        self._line = 0
+        self._lines = 0
+        self._symbols = 0
+        self._hover_line = 0
+        self.setAccessibleDescription(f"等待代码证据: {self._file}")
+        self.update()
+
+    def _set_hover_line(self, line: int) -> None:
+        next_line = max(0, int(line))
+        if next_line == self._hover_line:
+            return
+        self._hover_line = next_line
+        self.update()
+
+    def _tick(self) -> None:
+        self._phase = (self._phase + 0.018) % 1.0
+        self.update()
+
+    def showEvent(self, event):  # noqa: N802 - Qt override
+        super().showEvent(event)
+        if not theme.reduce_motion_enabled() and not self._timer.isActive():
+            self._timer.start()
+
+    def hideEvent(self, event):  # noqa: N802 - Qt override
+        self._timer.stop()
+        super().hideEvent(event)
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        if rect.width() <= 0 or rect.height() <= 0:
+            return
+
+        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
+        material.setColorAt(0.0, QColor(9, 10, 12, 244))
+        material.setColorAt(0.62, QColor(4, 5, 6, 250))
+        material.setColorAt(1.0, QColor(12, 13, 15, 242))
+        painter.setPen(QPen(QColor(255, 255, 255, 24), 1.0))
+        painter.setBrush(material)
+        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+
+        header = QRectF(rect.left() + 1, rect.top() + 1, rect.width() - 2, 25)
+        header_wash = QLinearGradient(header.topLeft(), header.topRight())
+        header_wash.setColorAt(0.0, QColor(255, 255, 255, 10))
+        header_wash.setColorAt(0.48, QColor(255, 255, 255, 4))
+        header_wash.setColorAt(1.0, QColor(255, 255, 255, 9))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(header_wash)
+        painter.drawRoundedRect(header, theme.RADIUS_LG, theme.RADIUS_LG)
+        painter.fillRect(QRectF(header.left(), header.bottom() - 1.0, header.width(), 1.0), QColor(255, 255, 255, 18))
+
+        label_font = QFont("Menlo", 7)
+        label_font.setBold(True)
+        painter.setFont(label_font)
+        painter.setPen(QColor(theme.FG_FAINT))
+        painter.drawText(
+            QRectF(header.left() + 12, header.top() + 4, 155, 13),
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+            "TRACE VIEWPORT",
+        )
+
+        file_text = self._file
+        if len(file_text) > 34:
+            file_text = "..." + file_text[-31:]
+        painter.setPen(QColor(theme.FG_DIM))
+        painter.drawText(
+            QRectF(header.left() + 122, header.top() + 4, max(40.0, header.width() - 252), 13),
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+            file_text,
+        )
+
+        focus = f"L{self._line:03d}" if self._line else "L---"
+        if self._hover_line:
+            focus = f"H{self._hover_line:03d} / {focus}"
+        painter.setPen(QColor(theme.FG))
+        painter.drawText(
+            QRectF(header.right() - 116, header.top() + 4, 102, 13),
+            Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
+            focus,
+        )
+
+        pulse_x = header.left() + 16 + (header.width() - 32) * self._phase
+        scan = QLinearGradient(QPointF(pulse_x - 46, header.bottom() - 1), QPointF(pulse_x + 46, header.bottom() - 1))
+        scan.setColorAt(0.0, QColor(255, 255, 255, 0))
+        scan.setColorAt(0.48, QColor(255, 255, 255, 74))
+        scan.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(scan, 1.0))
+        painter.drawLine(QPointF(pulse_x - 46, header.bottom() - 0.8), QPointF(pulse_x + 46, header.bottom() - 0.8))
+
+        node_y = header.center().y()
+        node_right = header.right() - 136
+        active_index = 2 if self._line else (1 if self._lines else 0)
+        for index in range(3):
+            active = index == active_index
+            x = node_right + index * 10
+            radius = 2.5 if active else 1.7
+            painter.setPen(QPen(QColor(255, 255, 255, 90 if active else 38), 0.8))
+            painter.setBrush(QColor(236, 240, 242, 96 if active else 42))
+            painter.drawEllipse(QPointF(x, node_y), radius, radius)
+
+        inner = rect.adjusted(7.0, 26.0, -7.0, -7.0)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(QColor(255, 255, 255, 18), 0.9))
+        painter.drawRoundedRect(inner, theme.RADIUS_MD, theme.RADIUS_MD)
+
+        bracket = 20.0
+        painter.setPen(QPen(QColor(255, 255, 255, 66), 0.9))
+        for corner in (
+            (rect.left() + 8, rect.top() + 8, 1, 1),
+            (rect.right() - 8, rect.top() + 8, -1, 1),
+            (rect.left() + 8, rect.bottom() - 8, 1, -1),
+            (rect.right() - 8, rect.bottom() - 8, -1, -1),
+        ):
+            x, y, sx, sy = corner
+            painter.drawLine(QPointF(x, y), QPointF(x + bracket * sx, y))
+            painter.drawLine(QPointF(x, y), QPointF(x, y + bracket * sy))
+
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(255, 255, 255, 96 if self._line else 38))
+        painter.drawRoundedRect(QRectF(rect.left(), rect.top() + 38, 2.4, rect.height() - 72), 1.2, 1.2)
+        painter.end()
+
+
 class CodePanel(QWidget):
     file_opened = Signal(str, int)         # (file_path, line=1)
     line_focused = Signal(str, int, str)   # (file_path, line, line_text)
@@ -662,9 +896,10 @@ class CodePanel(QWidget):
 
         self._code = CodeView()
         self._code.line_clicked.connect(self._on_line_clicked)
+        self._code_shell = _CodeViewportShell(self._code)
 
         self._splitter.addWidget(self._tree)
-        self._splitter.addWidget(self._code)
+        self._splitter.addWidget(self._code_shell)
         self._splitter.setStretchFactor(0, 0)
         self._splitter.setStretchFactor(1, 1)
         self._splitter.setSizes([220, 600])
@@ -803,6 +1038,12 @@ class CodePanel(QWidget):
             lines=metrics["lines"],
             symbols=metrics["symbols"],
         )
+        self._code_shell.set_context(
+            rel,
+            line=current_line,
+            lines=metrics["lines"],
+            symbols=metrics["symbols"],
+        )
 
     def _update_focus_context(self, line: int) -> None:
         snippet = self._code.get_line_text(line).strip()
@@ -814,6 +1055,12 @@ class CodePanel(QWidget):
             rel = self._rel(self._current_file)
             metrics = _code_metrics(self._code.toPlainText())
             self._route_strip.set_context(
+                rel,
+                line=line,
+                lines=metrics["lines"],
+                symbols=metrics["symbols"],
+            )
+            self._code_shell.set_context(
                 rel,
                 line=line,
                 lines=metrics["lines"],
@@ -844,6 +1091,7 @@ class CodePanel(QWidget):
         self._focus_metric.setText("未选行")
         self._focus_metric.setToolTip(next_step)
         self._route_strip.reset(title)
+        self._code_shell.reset(title)
 
     def _rel(self, path: Path) -> str:
         if not self._project_root:
