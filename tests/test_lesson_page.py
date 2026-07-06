@@ -6,7 +6,7 @@ def test_stepper_bar_checkpoint_states(monkeypatch) -> None:
     from PySide6.QtWidgets import QApplication
 
     from debrief.ui import theme
-    from debrief.ui.lesson_page import _StepperBar
+    from debrief.ui.lesson_page import _CheckpointOrb, _StepperBar
 
     app = QApplication.instance() or QApplication([])
     stepper = _StepperBar()
@@ -15,11 +15,16 @@ def test_stepper_bar_checkpoint_states(monkeypatch) -> None:
 
     try:
         assert stepper.accessibleName() == "课程复盘检查点"
+        assert stepper.accessibleDescription() == "当前检查点: 理解讲解与项目证据"
         assert stepper._caption.text() == "当前检查点: 理解讲解与项目证据"
+        assert isinstance(stepper._nodes[0]._number, _CheckpointOrb)
+        assert stepper._nodes[0].accessibleName() == "课程检查点 01: 理解"
+        assert stepper._nodes[0]._number.accessibleName() == "课程检查点 01"
 
         stepper.set_step(1)
         assert stepper._current == 1
         assert stepper._caption.text() == "当前检查点: 用练习验证概念"
+        assert stepper.accessibleDescription() == "当前检查点: 用练习验证概念"
         assert theme.STATUS_MASTERED in stepper._connectors[0].styleSheet()
 
         stepper.set_step(2)

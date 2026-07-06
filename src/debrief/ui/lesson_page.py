@@ -732,14 +732,83 @@ class PredictOutputWidget(QFrame):
         self._feedback_view.setVisible(True)
 
 
+class _CheckpointOrb(QFrame):
+    """Small material orb for a lesson checkpoint."""
+
+    def __init__(self, number: int, parent=None):
+        super().__init__(parent)
+        self._number = number
+        self._state = "future"
+        self.setFixedSize(34, 34)
+        self.setAccessibleName(f"课程检查点 {number:02d}")
+        self.setStyleSheet("background: transparent;")
+
+    def set_state(self, state: str) -> None:
+        self._state = state
+        self.update()
+
+    def _tone(self) -> str:
+        return {
+            "done": theme.STATUS_MASTERED,
+            "active": theme.ACCENT,
+            "future": theme.FG_FAINT,
+        }.get(self._state, theme.FG_FAINT)
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(1.5, 1.5, -1.5, -1.5)
+        center = rect.center()
+        radius = min(rect.width(), rect.height()) / 2 - 1.4
+        tone = self._tone()
+        active = self._state == "active"
+        done = self._state == "done"
+
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(0, 0, 0, 76 if active else 52))
+        painter.drawEllipse(QPointF(center.x() + 1.4, center.y() + 2.2), radius + 2.0, radius + 2.0)
+
+        orb = QRadialGradient(QPointF(center.x() - radius * 0.38, center.y() - radius * 0.44), radius * 1.8)
+        orb.setColorAt(0.0, QColor(255, 255, 255, 86 if active else 58 if done else 36))
+        orb.setColorAt(0.38, _tone(tone, 132 if active else 98 if done else 58))
+        orb.setColorAt(0.78, QColor(38, 43, 49, 226))
+        orb.setColorAt(1.0, QColor(0, 0, 0, 76))
+        painter.setBrush(QBrush(orb))
+        painter.setPen(QPen(_tone(tone, 148 if active else 106 if done else 70), 1.0))
+        painter.drawEllipse(center, radius, radius)
+
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(QColor(255, 255, 255, 32 if active else 20), 0.75))
+        painter.drawEllipse(center, radius * 0.58, radius * 0.33)
+        painter.drawEllipse(center, radius * 0.33, radius * 0.58)
+        if active:
+            painter.setPen(QPen(_tone(tone, 50), 0.8))
+            painter.drawEllipse(center, radius + 3.4, radius + 3.4)
+
+        font = QFont()
+        font.setPointSize(8)
+        font.setBold(True)
+        painter.setFont(font)
+        painter.setPen(QColor(theme.FG if active or done else theme.FG_DIM))
+        painter.drawText(rect, Qt.AlignmentFlag.AlignCenter, f"{self._number:02d}")
+        painter.end()
+
+
 class _CheckpointNode(QFrame):
-    """One static checkpoint in the lesson repair rail."""
+    """One static material checkpoint in the lesson repair rail."""
 
     def __init__(self, number: int, title: str, detail: str, parent=None):
         super().__init__(parent)
-        self._number = QLabel(f"{number:02d}")
-        self._number.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self._number.setFixedSize(30, 30)
+        self._state = "future"
+        self._tone_color = theme.FG_FAINT
+        self.setObjectName("CheckpointNode")
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, False)
+        self.setAccessibleName(f"课程检查点 {number:02d}: {title}")
+        self.setAccessibleDescription(detail)
+        self.setStyleSheet("QFrame#CheckpointNode { background: transparent; border: none; }")
+
+        self._number = _CheckpointOrb(number)
 
         self._title = QLabel(title)
         self._title.setStyleSheet("background: transparent;")
@@ -747,35 +816,26 @@ class _CheckpointNode(QFrame):
         self._detail.setStyleSheet("background: transparent;")
 
         root = QHBoxLayout(self)
-        root.setContentsMargins(8, 7, 10, 7)
+        root.setContentsMargins(9, 8, 11, 8)
         root.setSpacing(9)
         root.addWidget(self._number, 0, Qt.AlignmentFlag.AlignTop)
         copy = QVBoxLayout()
         copy.setContentsMargins(0, 0, 0, 0)
-        copy.setSpacing(2)
+        copy.setSpacing(3)
         copy.addWidget(self._title)
         copy.addWidget(self._detail)
         root.addLayout(copy)
 
     def set_state(self, state: str) -> None:
-        tone = {
+        self._state = state
+        self._tone_color = {
             "done": theme.STATUS_MASTERED,
             "active": theme.ACCENT,
             "future": theme.FG_FAINT,
         }.get(state, theme.FG_FAINT)
-        background = theme.ACCENT_SOFT if state == "active" else "rgba(255,255,255,14)"
-        border = theme.BORDER_HOT if state == "active" else theme.BORDER_SOFT
         title_color = theme.FG if state in {"active", "done"} else theme.FG_DIM
         detail_color = theme.FG_DIM if state == "active" else theme.FG_FAINT
-        self.setStyleSheet(
-            f"_CheckpointNode {{ background: {background}; "
-            f"border: 1px solid {border}; border-radius: {theme.RADIUS_LG}px; }}"
-        )
-        self._number.setStyleSheet(
-            f"color: {tone}; background: rgba(255,255,255,16); "
-            f"border: 1px solid {tone}; border-radius: 15px; "
-            "font-size: 10px; font-weight: 750;"
-        )
+        self._number.set_state(state)
         self._title.setStyleSheet(
             f"color: {title_color}; background: transparent; "
             "font-size: 12px; font-weight: 700;"
@@ -783,6 +843,52 @@ class _CheckpointNode(QFrame):
         self._detail.setStyleSheet(
             f"color: {detail_color}; background: transparent; font-size: 10px;"
         )
+        self.update()
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        active = self._state == "active"
+        done = self._state == "done"
+        tone = QColor(self._tone_color)
+
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(0, 0, 0, 64 if active else 42))
+        painter.drawRoundedRect(rect.adjusted(1.3, 2.0, -0.8, 1.4), theme.RADIUS_LG, theme.RADIUS_LG)
+
+        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
+        material.setColorAt(0.0, QColor(255, 255, 255, 14 if active else 9))
+        glow = QColor(tone)
+        glow.setAlpha(34 if active else 22 if done else 12)
+        material.setColorAt(0.42, glow)
+        material.setColorAt(0.76, QColor(35, 39, 45, 224 if active else 204))
+        material.setColorAt(1.0, QColor(0, 0, 0, 34))
+        painter.setBrush(QBrush(material))
+        painter.setPen(QPen(_tone(tone, 122 if active else 70 if done else 36), 1.0))
+        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+
+        spine = QLinearGradient(QPointF(rect.left(), rect.top() + 6), QPointF(rect.left(), rect.bottom() - 6))
+        spine.setColorAt(0.0, QColor(255, 255, 255, 35 if active else 18))
+        spine.setColorAt(0.48, _tone(tone, 150 if active else 84 if done else 42))
+        spine.setColorAt(1.0, QColor(255, 255, 255, 10))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QBrush(spine))
+        painter.drawRoundedRect(QRectF(rect.left(), rect.top() + 8, 2.8, rect.height() - 16), 1.4, 1.4)
+
+        rail_y = rect.bottom() - 8
+        rail_left = rect.left() + 48
+        rail_right = rect.right() - 12
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(QColor(255, 255, 255, 14 if active else 8), 0.7))
+        painter.drawLine(QPointF(rail_left, rail_y), QPointF(rail_right, rail_y))
+        for i in range(3):
+            x = rail_left + (rail_right - rail_left) * i / 2
+            painter.setPen(QPen(_tone(tone, 72 if active else 44), 0.7))
+            painter.setBrush(_tone(tone, 34 if active else 20))
+            painter.drawEllipse(QPointF(x, rail_y), 1.6, 1.6)
+
+        painter.end()
 
 
 class _StepperBar(QFrame):
@@ -807,7 +913,7 @@ class _StepperBar(QFrame):
         self.setStyleSheet("_StepperBar { background: transparent; border: none; }")
 
         root = QVBoxLayout(self)
-        root.setContentsMargins(0, 4, 0, 4)
+        root.setContentsMargins(0, 4, 0, 7)
         root.setSpacing(7)
         row = QHBoxLayout()
         row.setContentsMargins(0, 0, 0, 0)
@@ -829,9 +935,10 @@ class _StepperBar(QFrame):
         root.addLayout(row)
 
         self._caption = QLabel("")
+        self._caption.setMinimumHeight(16)
         self._caption.setStyleSheet(
             f"color: {theme.FG_FAINT}; background: transparent; "
-            "font-size: 10px; padding-left: 2px;"
+            "font-size: 10px; padding-left: 2px; padding-top: 1px;"
         )
         root.addWidget(self._caption)
         self._apply_active(0)
@@ -847,11 +954,17 @@ class _StepperBar(QFrame):
                 node.set_state("future")
         for i, connector in enumerate(self._connectors):
             done = i < self._current
+            fill = (
+                "qlineargradient("
+                f"x1:0,y1:0,x2:1,y2:0,stop:0 {theme.STATUS_MASTERED}, stop:1 {theme.ACCENT})"
+                if done
+                else "rgba(255,255,255,24)"
+            )
             connector.setStyleSheet(
-                f"background: {theme.STATUS_MASTERED if done else theme.BORDER_SOFT}; "
-                "border: none;"
+                f"background: {fill}; border: none;"
             )
         self._caption.setText(self.CAPTIONS[self._current])
+        self.setAccessibleDescription(self.CAPTIONS[self._current])
 
     def set_step(self, idx: int) -> None:
         self._apply_active(idx)

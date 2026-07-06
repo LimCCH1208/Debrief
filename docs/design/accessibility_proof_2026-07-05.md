@@ -31,7 +31,7 @@ Keyboard and Focus:
 - The curriculum sidebar and top progress rail expose lesson sequence, status text, part, duration, concept count, code-evidence count, and read/total progress text instead of relying on color, icons, node glyphs, or rail fill alone. The latest lesson-node glyph is static support only; each row keeps an accessible name and description with the compressed index metadata.
 - Curriculum sidebar waiting, generating, and error states expose status text and short recovery guidance in addition to the subdued signal rail.
 - Single-lesson generation failures expose the failed lesson title, plain-text model reason, preserved-sidebar continuity, and a standard retry button scoped to the current lesson; the 3D repair signal is explanatory support only.
-- The lesson path intake, checkpoint rail, final action dock, and archive write-back receipt expose the learning path as text: source, content, next step, understanding project evidence, validating with practice, asking AI, writing back to project memory, and preparing the next lesson. The archive receipt motion stops under reduced motion and is supported by accessible labels.
+- The lesson path intake, material checkpoint rail, final action dock, and archive write-back receipt expose the learning path as text: source, content, next step, understanding project evidence, validating with practice, asking AI, writing back to project memory, and preparing the next lesson. The checkpoint rail uses volumetric nodes only as support; the active phase is exposed by caption and accessible description. The archive receipt motion stops under reduced motion and is supported by accessible labels.
 - The onboarding path guide exposes current step count, title, short description, skip action, continue/start action, and focus cutout target without depending on motion.
 - Agent discovery has a designed empty memory state with text labels for source, index, review readiness, and the memory-intake trace, so users without discovered agent projects are not left with an empty interactive container.
 - Project memory cards expose title, purpose, last active date, technology cues, entry cues, suggested repair route, and a static file -> cue -> repair -> course index rail as text-backed accessible descriptions, so project recall is not dependent on the visual rail alone.
@@ -110,6 +110,8 @@ Visual Evidence:
 - Lesson checkpoint rail understanding: `tools/test_reports/ui_audit/113_lesson_checkpoint_rail_understanding.png`
 - Lesson checkpoint rail archived: `tools/test_reports/ui_audit/114_lesson_checkpoint_rail_archived.png`
 - Compact lesson checkpoint rail: `tools/test_reports/ui_audit/115_lesson_checkpoint_rail_compact.png`
+- Material lesson checkpoint rail: `tools/test_reports/ui_audit/242_lesson_material_checkpoint_rail.png`
+- Compact material lesson checkpoint rail: `tools/test_reports/ui_audit/243_lesson_material_checkpoint_rail_compact.png`
 - Lesson action dock: `tools/test_reports/ui_audit/155_lesson_action_dock.png`
 - Compact lesson action dock: `tools/test_reports/ui_audit/156_lesson_action_dock_compact.png`
 - Lesson archive write-back receipt: `tools/test_reports/ui_audit/240_lesson_archive_receipt_signal.png`
