@@ -194,3 +194,22 @@ Verification screenshots:
 
 - `tools/test_reports/ui_audit/317_knowledge_tree_dna_pixel_lab.png`
 - `tools/test_reports/ui_audit/318_knowledge_tree_empty_ledger_pixel_lab.png`
+
+## Practice Sandbox Follow-Up
+
+The exercise / run-verification surface now matches the same future-lab system:
+
+- The old red/green/blue run states were reduced to textual states plus
+  grayscale evidence nodes, keeping feedback clear without color noise.
+- The practice editor is locally forced into a deep code viewport so the run
+  surface reads as a Cursor-like sandbox instead of a default white text area.
+- The repair strip, sandbox bench, output signal, empty output card, and status
+  bar now use black vector panels, cold-white rails, and monochrome scan motion.
+- Pixel typography is limited to `PRACTICE SANDBOX` and `RUN RECEIPT`; code,
+  output, and Chinese guidance remain in readable UI / mono fonts.
+
+Verification screenshots:
+
+- `tools/test_reports/ui_audit/319_exercise_sandbox_empty_pixel_lab.png`
+- `tools/test_reports/ui_audit/320_exercise_sandbox_passed_pixel_lab.png`
+- `tools/test_reports/ui_audit/321_exercise_sandbox_syntax_pixel_lab.png`
