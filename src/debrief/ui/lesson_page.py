@@ -1641,13 +1641,13 @@ class _LessonSignalMap(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
 
-        _paint_panel_field(painter, rect, fill_alpha=6, frame_alpha=17, signal_alpha=22, corner=13.0)
+        _paint_panel_field(painter, rect, fill_alpha=3, frame_alpha=10, signal_alpha=14, corner=13.0)
         _draw_pixel_text(
             painter,
             QPointF(rect.left() + 14, rect.top() + 12),
             "LEARNING GRAPH",
             scale=1,
-            color=QColor(255, 255, 255, 90),
+            color=QColor(255, 255, 255, 76),
         )
 
         center = QPointF(rect.center().x(), rect.center().y() + 8)
@@ -1661,25 +1661,25 @@ class _LessonSignalMap(QFrame):
             points.append((key, point, max(1, min(5, int(self._scores.get(key, 2) or 2)))))
 
         painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(QPen(QColor(255, 255, 255, 18), 0.8))
+        painter.setPen(QPen(QColor(255, 255, 255, 14), 0.72))
         for scale in (0.52, 0.78, 1.0):
             painter.drawEllipse(center, radius_x * scale, radius_y * scale)
 
         for i, (_key, point, _score) in enumerate(points):
             next_point = points[(i + 1) % len(points)][1]
-            painter.setPen(QPen(QColor(255, 255, 255, 28), 0.8))
+            painter.setPen(QPen(QColor(255, 255, 255, 22), 0.7))
             painter.drawLine(center, point)
-            painter.setPen(QPen(QColor(255, 255, 255, 18), 0.8))
+            painter.setPen(QPen(QColor(255, 255, 255, 12), 0.7))
             painter.drawLine(point, next_point)
 
         for key, point, score in points:
             active = score >= 4
             radius = 5.8 + score * 0.8
             painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(0, 0, 0, 56))
+            painter.setBrush(QColor(0, 0, 0, 44))
             painter.drawEllipse(QPointF(point.x() + 1.2, point.y() + 1.8), radius + 2, radius + 2)
-            painter.setPen(QPen(QColor(255, 255, 255, 104 if active else 54), 1.0))
-            painter.setBrush(QColor(255, 255, 255, 32 if active else 16))
+            painter.setPen(QPen(QColor(255, 255, 255, 92 if active else 44), 0.86))
+            painter.setBrush(QColor(255, 255, 255, 24 if active else 10))
             painter.drawEllipse(point, radius, radius)
             painter.setFont(_mono_font(7, QFont.Weight.DemiBold))
             painter.setPen(QColor(theme.FG if active else theme.FG_DIM))
@@ -1703,12 +1703,11 @@ class _LessonPill(QLabel):
     def __init__(self, text: str, *, tone: str = "neutral", parent=None):
         super().__init__(text, parent)
         color = theme.FG if tone == "accent" else theme.FG_DIM
-        bg = "rgba(255,255,255,12)" if tone == "accent" else "rgba(255,255,255,8)"
         self.setStyleSheet(
-            f"QLabel {{ color: {color}; background: {bg}; "
-            "border: none; border-top: 1px solid rgba(255,255,255,22); "
-            "border-bottom: 1px solid rgba(255,255,255,8); "
-            "padding: 4px 9px; "
+            f"QLabel {{ color: {color}; background: transparent; "
+            "border: none; border-top: 1px solid rgba(255,255,255,20); "
+            "border-bottom: 1px solid rgba(255,255,255,6); "
+            "padding: 4px 8px 3px 8px; "
             f"font-size: 11px; }}"
         )
 
@@ -1742,7 +1741,7 @@ class _CockpitTile(QFrame):
 
 class _LessonCockpit(_DematerializedFrame):
     def __init__(self, spec: LessonSpec, detail: LessonDetail, exercise_count: int, parent=None):
-        super().__init__(parent, fill_alpha=7, frame_alpha=18, signal_alpha=26, corner=16.0)
+        super().__init__(parent, fill_alpha=3, frame_alpha=12, signal_alpha=18, corner=16.0)
         self.setObjectName("LessonCockpit")
         self.setStyleSheet(
             "QFrame#LessonCockpit { background: transparent; border: none; }"
