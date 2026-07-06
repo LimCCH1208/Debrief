@@ -31,6 +31,11 @@ _STATUS_SVG = {
 _ROLE_NAME = Qt.ItemDataRole.UserRole + 1
 _ROLE_STATUS = Qt.ItemDataRole.UserRole + 2
 
+_CONCEPT_BLACK = "#000000"
+_CONCEPT_SURFACE = "rgba(3,4,6,162)"
+_CONCEPT_EDGE = "rgba(255,255,255,18)"
+_CONCEPT_EDGE_SOFT = "rgba(255,255,255,10)"
+
 
 def _alpha(color: str | QColor, value: int) -> QColor:
     qcolor = QColor(color)
@@ -98,10 +103,10 @@ class _ConceptMasteryRail(QWidget):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 3.5, -0.5, -3.5)
         material = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        material.setColorAt(0, QColor(255, 255, 255, 7))
-        material.setColorAt(0.5, _alpha(theme.DEBT_PRIMARY, 15))
+        material.setColorAt(0, QColor(255, 255, 255, 4))
+        material.setColorAt(0.5, _alpha(theme.DEBT_PRIMARY, 10))
         material.setColorAt(1, QColor(0, 0, 0, 0))
-        painter.setPen(QPen(QColor(255, 255, 255, 22), 1))
+        painter.setPen(QPen(QColor(255, 255, 255, 16), 1))
         painter.setBrush(QBrush(material))
         painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
 
@@ -163,12 +168,14 @@ class _ConceptMasteryRail(QWidget):
 
 
 class _ConceptMetric(QFrame):
-    def __init__(self, label: str, value: str = "0", parent=None):
+    def __init__(self, label: str, value: str = "0", tone: str | QColor = theme.FG_DIM, parent=None):
         super().__init__(parent)
         self.setObjectName("ConceptMetric")
+        self._tone = QColor(tone)
+        self.setMinimumHeight(42)
+        self.setMaximumHeight(46)
         self.setStyleSheet(
-            f"QFrame#ConceptMetric {{ background: {theme.BG_SURFACE}; "
-            f"border: 1px solid {theme.BORDER_SOFT}; border-radius: {theme.RADIUS_LG}px; }}"
+            "QFrame#ConceptMetric { background: transparent; border: none; }"
             "QLabel { background: transparent; }"
         )
         layout = QVBoxLayout(self)
@@ -185,6 +192,31 @@ class _ConceptMetric(QFrame):
 
     def set_value(self, value: str) -> None:
         self._value.setText(value)
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 1.5, -0.5, -1.0)
+        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
+        material.setColorAt(0.0, QColor(255, 255, 255, 8))
+        material.setColorAt(0.36, QColor(4, 5, 7, 196))
+        material.setColorAt(1.0, QColor(0, 0, 0, 226))
+        painter.setPen(QPen(QColor(255, 255, 255, 18), 1))
+        painter.setBrush(QBrush(material))
+        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+
+        tone = QColor(self._tone)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(_alpha(tone, 42))
+        painter.drawRoundedRect(
+            QRectF(rect.left() + 8, rect.bottom() - 3.0, rect.width() - 16, 1.2),
+            0.6,
+            0.6,
+        )
+        painter.setBrush(_alpha(tone, 92))
+        painter.drawEllipse(QPointF(rect.left() + 13, rect.top() + 12), 2.5, 2.5)
+        painter.end()
 
 
 class _ConceptSeedTrace(QWidget):
@@ -235,10 +267,10 @@ class _ConceptSeedTrace(QWidget):
         rect = QRectF(self.rect()).adjusted(0.5, 4.5, -0.5, -4.5)
 
         material = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        material.setColorAt(0.0, QColor(255, 255, 255, 8))
-        material.setColorAt(0.50, _alpha(theme.DEBT_PRIMARY, 14))
+        material.setColorAt(0.0, QColor(255, 255, 255, 4))
+        material.setColorAt(0.50, _alpha(theme.DEBT_PRIMARY, 10))
         material.setColorAt(1.0, QColor(0, 0, 0, 0))
-        painter.setPen(QPen(QColor(255, 255, 255, 20), 1))
+        painter.setPen(QPen(QColor(255, 255, 255, 14), 1))
         painter.setBrush(QBrush(material))
         painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
 
@@ -330,8 +362,8 @@ class _ConceptEmptyState(QFrame):
         self.setMaximumHeight(218)
         self.setAccessibleName("概念索引空状态")
         self.setStyleSheet(
-            f"QFrame#ConceptEmptyState {{ background: {theme.BG_SURFACE}; "
-            f"border: 1px solid {theme.BORDER_SOFT}; border-radius: {theme.RADIUS_LG}px; }}"
+            f"QFrame#ConceptEmptyState {{ background: {_CONCEPT_SURFACE}; "
+            f"border: 1px solid {_CONCEPT_EDGE}; border-radius: {theme.RADIUS_LG}px; }}"
             "QLabel { background: transparent; }"
         )
         root = QVBoxLayout(self)
@@ -359,7 +391,7 @@ class _ConceptEmptyState(QFrame):
         self._detail.setWordWrap(True)
         self._detail.setStyleSheet(
             f"color: {theme.FG_FAINT}; font-size: 10px; "
-            f"border-top: 1px solid {theme.BORDER_SOFT}; padding-top: 8px;"
+            f"border-top: 1px solid {_CONCEPT_EDGE_SOFT}; padding-top: 8px;"
         )
         root.addWidget(self._detail)
 
@@ -404,7 +436,13 @@ class ConceptPanel(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setAccessibleName("概念掌握账本")
-        self.setStyleSheet(f"background: {theme.BG_PANEL};")
+        self._phase = 0.0
+        self._ambient_timer = QTimer(self)
+        self._ambient_timer.setInterval(88)
+        self._ambient_timer.timeout.connect(self._advance_ambient)
+        self.setAttribute(Qt.WidgetAttribute.WA_OpaquePaintEvent, True)
+        self.setAutoFillBackground(False)
+        self.setStyleSheet("background: transparent;")
         layout = QVBoxLayout(self)
         layout.setContentsMargins(8, 8, 8, 8)
         layout.setSpacing(8)
@@ -446,9 +484,9 @@ class ConceptPanel(QWidget):
         metrics = QHBoxLayout()
         metrics.setContentsMargins(0, 0, 0, 0)
         metrics.setSpacing(6)
-        self._pending_metric = _ConceptMetric("待学")
-        self._learning_metric = _ConceptMetric("学习中")
-        self._mastered_metric = _ConceptMetric("已掌握")
+        self._pending_metric = _ConceptMetric("待学", tone=theme.FG_DIM)
+        self._learning_metric = _ConceptMetric("学习中", tone=theme.STATUS_LEARNING)
+        self._mastered_metric = _ConceptMetric("已掌握", tone=theme.STATUS_MASTERED)
         for metric in (self._pending_metric, self._learning_metric, self._mastered_metric):
             metrics.addWidget(metric, 1)
         layout.addLayout(metrics)
@@ -464,7 +502,7 @@ class ConceptPanel(QWidget):
         self._list.setSelectionMode(QListWidget.SelectionMode.SingleSelection)
         self._list.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self._list.setStyleSheet(
-            f"QListWidget {{ background: {theme.BG_SURFACE}; border: 1px solid {theme.BORDER_SOFT}; "
+            f"QListWidget {{ background: {_CONCEPT_SURFACE}; border: 1px solid {_CONCEPT_EDGE}; "
             f"border-radius: {theme.RADIUS_LG}px; padding: 6px; outline: 0; }}"
             f"QListWidget::item {{ color: {theme.FG}; padding: 8px 8px; "
             f"border-radius: {theme.RADIUS_MD}px; }}"
@@ -478,6 +516,77 @@ class ConceptPanel(QWidget):
         layout.addWidget(self._list, 1)
 
         self._items_by_id: dict[int, QListWidgetItem] = {}
+
+    def showEvent(self, event):  # noqa: N802 - Qt override
+        super().showEvent(event)
+        self._sync_ambient_timer()
+
+    def hideEvent(self, event):  # noqa: N802 - Qt override
+        if self._ambient_timer.isActive():
+            self._ambient_timer.stop()
+        super().hideEvent(event)
+
+    def set_animation_phase(self, phase: float) -> None:
+        self._phase = phase % 1.0
+        self.update()
+
+    def _advance_ambient(self) -> None:
+        if theme.reduce_motion_enabled():
+            self._sync_ambient_timer()
+            return
+        self._phase = (self._phase + 0.006) % 1.0
+        self.update()
+
+    def _sync_ambient_timer(self) -> None:
+        live = self.isVisible() and not theme.reduce_motion_enabled()
+        if live and not self._ambient_timer.isActive():
+            self._ambient_timer.start()
+        elif not live and self._ambient_timer.isActive():
+            self._ambient_timer.stop()
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect())
+        painter.fillRect(rect, QColor(_CONCEPT_BLACK))
+
+        inset = rect.adjusted(6, 8, -6, -8)
+        horizon = inset.top() + inset.height() * 0.47
+        vanishing = QPointF(inset.left() + inset.width() * (0.46 + math.sin(self._phase * math.pi * 2) * 0.015), horizon)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(QColor(255, 255, 255, 7), 1))
+        for index in range(6):
+            y = horizon + index * inset.height() * 0.095
+            painter.drawLine(QPointF(inset.left(), y), vanishing)
+            painter.drawLine(vanishing, QPointF(inset.right(), y + index * 1.5))
+
+        rail_top = inset.bottom() - 92
+        path = QPainterPath()
+        path.moveTo(inset.left() + 18, rail_top + 42)
+        samples = 28
+        for index in range(1, samples + 1):
+            t = index / samples
+            x = inset.left() + 18 + (inset.width() - 36) * t
+            wave = math.sin((t * 1.4 + self._phase) * math.pi * 2)
+            y = rail_top + 42 + wave * 9.0 * math.sin(math.pi * t)
+            path.lineTo(QPointF(x, y))
+        painter.setPen(QPen(_alpha(theme.DEBT_SECONDARY, 23), 1.0))
+        painter.drawPath(path)
+
+        for index, tone in enumerate((theme.FG_DIM, theme.STATUS_LEARNING, theme.STATUS_MASTERED)):
+            t = ((self._phase * 0.38) + index * 0.31) % 1.0
+            x = inset.left() + 18 + (inset.width() - 36) * t
+            wave = math.sin((t * 1.4 + self._phase) * math.pi * 2)
+            y = rail_top + 42 + wave * 9.0 * math.sin(math.pi * t)
+            radius = 2.4 + index * 0.35
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(0, 0, 0, 72))
+            painter.drawEllipse(QPointF(x + 0.8, y + 1.2), radius + 1.4, radius + 1.4)
+            painter.setBrush(_alpha(tone, 56))
+            painter.drawEllipse(QPointF(x, y), radius, radius)
+
+        painter.end()
+        super().paintEvent(event)
 
     def set_concepts(self, concepts: list[dict]) -> None:
         self._list.clear()

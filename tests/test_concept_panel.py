@@ -3,6 +3,8 @@ from __future__ import annotations
 
 def test_concept_panel_ledger_counts_and_signals(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.delenv("DEBRIEF_REDUCE_MOTION", raising=False)
+    monkeypatch.delenv("QT_ACCESSIBILITY_REDUCE_MOTION", raising=False)
     from PySide6.QtWidgets import QApplication
 
     from debrief.ui.concept_panel import ConceptPanel, _ConceptListItemDelegate
@@ -21,6 +23,9 @@ def test_concept_panel_ledger_counts_and_signals(monkeypatch) -> None:
         assert "代码证据 → AI 解释 → 可复习索引" in panel._empty_state._detail.text()
         assert not panel._list.isVisible()
         assert panel._count_label.text() == "0 项"
+        assert panel._ambient_timer.isActive()
+        assert "rgba(3,4,6,162)" in panel._list.styleSheet()
+        assert "QFrame#ConceptMetric { background: transparent; border: none; }" in panel._pending_metric.styleSheet()
 
         concepts = [
             {"id": 1, "name": "await", "status": "pending", "kind": "syntax", "file_path": "app.py", "line": 8},
@@ -49,5 +54,25 @@ def test_concept_panel_ledger_counts_and_signals(monkeypatch) -> None:
         assert panel._count_label.text() == "3 项"
         assert panel._pending_metric._value.text() == "0"
         assert panel._learning_metric._value.text() == "2"
+    finally:
+        panel.close()
+
+
+def test_concept_panel_ambient_respects_reduce_motion(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("DEBRIEF_REDUCE_MOTION", "1")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.concept_panel import ConceptPanel
+
+    app = QApplication.instance() or QApplication([])
+    panel = ConceptPanel()
+    panel.show()
+    app.processEvents()
+
+    try:
+        assert not panel._ambient_timer.isActive()
+        panel.set_animation_phase(1.4)
+        assert 0.39 < panel._phase < 0.41
     finally:
         panel.close()
