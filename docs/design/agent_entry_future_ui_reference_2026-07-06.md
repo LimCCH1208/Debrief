@@ -245,3 +245,41 @@ Verification screenshots:
 - `tools/test_reports/ui_audit/322_inline_review_question_node_pixel_lab.png`
 - `tools/test_reports/ui_audit/323_inline_review_answer_receipt_pixel_lab.png`
 - `tools/test_reports/ui_audit/324_inline_review_recovery_node_pixel_lab.png`
+
+## Agent Source Glyph Follow-Up
+
+The first-run Agent selection surface now has stronger source identity:
+
+- Real reference captures were taken from Nothing, Raycast, Neuralink, Spline,
+  Endel, Vercel, Cursor, Fantasy, Oura, and Apple before this pass. The local
+  contact sheet is saved at
+  `tools/test_reports/ui_audit/reference_sites_2026-07-06/future_ui_sources/reference_contact_sheet.png`.
+- The strongest transferable patterns were Raycast's command-launcher tiles,
+  Nothing's dot-matrix coding, Vercel's single glowing geometry, Cursor's dark
+  code-tool framing, and Oura / Apple's floating-product restraint.
+- Agent logos were replaced with compact source glyphs: black micro-glass
+  housings, cold-white geometric signatures, dot-matrix identity codes, and
+  a subtle active-state rail.
+- The glyphs intentionally avoid official colorful bitmap badges so the first
+  screen stays monochrome and precise instead of looking like a folder of mixed
+  app icons.
+- Card size and accessibility contracts were preserved while the visual
+  identity became more future-lab and product-like.
+
+Reference links:
+
+- https://nothing.tech
+- https://raycast.com
+- https://neuralink.com
+- https://spline.design
+- https://endel.io
+- https://vercel.com
+- https://cursor.com
+- https://fantasy.co
+- https://ouraring.com
+- https://www.apple.com
+
+Verification screenshots:
+
+- `tools/test_reports/ui_audit/325_agent_discovery_current_before_glyph_refine.png`
+- `tools/test_reports/ui_audit/326_agent_discovery_source_glyph_refine.png`
