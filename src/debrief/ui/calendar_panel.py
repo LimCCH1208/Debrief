@@ -105,6 +105,68 @@ class _CalendarMetric(QFrame):
     def set_value(self, value: str) -> None:
         self._value.setText(value)
 
+    def use_rail_style(self) -> None:
+        self.setStyleSheet("QFrame#CalendarMetric { background: transparent; border: none; }")
+        self._value.setStyleSheet(
+            f"background: transparent; color: {theme.FG}; font-size: 15px; font-weight: 760;"
+        )
+        self._label.setStyleSheet(
+            f"background: transparent; color: {theme.FG_FAINT}; font-size: 11px; font-weight: 600;"
+        )
+
+
+class _CalendarMetricRail(QFrame):
+    """A calm replay-summary rail that replaces detached KPI cards."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setObjectName("CalendarMetricRail")
+        self.setMinimumHeight(56)
+        self.setMaximumHeight(64)
+        self.setAccessibleName("复盘摘要索引带")
+        self.setStyleSheet("QFrame#CalendarMetricRail { background: transparent; border: none; }")
+
+    def paintEvent(self, ev):  # noqa: N802 - Qt override
+        super().paintEvent(ev)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+
+        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
+        material.setColorAt(0.0, QColor(255, 255, 255, 8))
+        material.setColorAt(0.36, QColor(126, 174, 211, 14))
+        material.setColorAt(0.78, QColor(theme.BG_SURFACE))
+        material.setColorAt(1.0, QColor(0, 0, 0, 22))
+        painter.setPen(QPen(QColor(255, 255, 255, 18), 1))
+        painter.setBrush(QBrush(material))
+        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+
+        top_light = QLinearGradient(QPointF(rect.left() + 14, rect.top()), QPointF(rect.right() - 14, rect.top()))
+        top_light.setColorAt(0.0, QColor(126, 174, 211, 0))
+        top_light.setColorAt(0.32, QColor(126, 174, 211, 32))
+        top_light.setColorAt(0.68, QColor(255, 255, 255, 18))
+        top_light.setColorAt(1.0, QColor(126, 174, 211, 0))
+        painter.setPen(QPen(QBrush(top_light), 1.0))
+        painter.drawLine(QPointF(rect.left() + 14, rect.top() + 1.2), QPointF(rect.right() - 14, rect.top() + 1.2))
+
+        for idx in range(1, 4):
+            x = rect.left() + rect.width() * idx / 4
+            divider = QLinearGradient(QPointF(x, rect.top() + 10), QPointF(x, rect.bottom() - 10))
+            divider.setColorAt(0.0, QColor(255, 255, 255, 0))
+            divider.setColorAt(0.52, QColor(255, 255, 255, 18))
+            divider.setColorAt(1.0, QColor(255, 255, 255, 0))
+            painter.setPen(QPen(QBrush(divider), 0.8))
+            painter.drawLine(QPointF(x, rect.top() + 10), QPointF(x, rect.bottom() - 10))
+
+        painter.setPen(Qt.PenStyle.NoPen)
+        side = QLinearGradient(QPointF(rect.left(), rect.top() + 10), QPointF(rect.left(), rect.bottom() - 10))
+        side.setColorAt(0.0, QColor(126, 174, 211, 0))
+        side.setColorAt(0.50, QColor(126, 174, 211, 86))
+        side.setColorAt(1.0, QColor(126, 174, 211, 0))
+        painter.setBrush(QBrush(side))
+        painter.drawRoundedRect(QRectF(rect.left() + 2, rect.top() + 10, 2, rect.height() - 20), 1, 1)
+        painter.end()
+
 
 class _ReplaySignalStrip(QFrame):
     """Compact historical replay signal above the heatmap."""
@@ -1190,16 +1252,18 @@ class CalendarPanel(QWidget):
         head.addWidget(self._streak_label)
         layout.addLayout(head)
 
-        metrics = QHBoxLayout()
-        metrics.setContentsMargins(0, 0, 0, 0)
-        metrics.setSpacing(8)
+        self._metric_rail = _CalendarMetricRail()
+        metrics = QHBoxLayout(self._metric_rail)
+        metrics.setContentsMargins(10, 8, 10, 8)
+        metrics.setSpacing(0)
         self._active_metric = _CalendarMetric("活跃天数")
         self._session_metric = _CalendarMetric("复盘会话")
         self._message_metric = _CalendarMetric("消息证据")
         self._summary_metric = _CalendarMetric("已生成总结")
         for metric in (self._active_metric, self._session_metric, self._message_metric, self._summary_metric):
+            metric.use_rail_style()
             metrics.addWidget(metric, 1)
-        layout.addLayout(metrics)
+        layout.addWidget(self._metric_rail)
 
         self._signal_strip = _ReplaySignalStrip()
         layout.addWidget(self._signal_strip)
@@ -1225,6 +1289,12 @@ class CalendarPanel(QWidget):
         self._session_metric.set_value(str(metrics["sessions"]))
         self._message_metric.set_value(str(metrics["messages"]))
         self._summary_metric.set_value(str(metrics["summary_days"]))
+        self._metric_rail.setAccessibleDescription(
+            f"{metrics['active_days']} 个活跃复盘日, "
+            f"{metrics['sessions']} 个复盘会话, "
+            f"{metrics['messages']} 条消息证据, "
+            f"{metrics['summary_days']} 个已生成总结"
+        )
         # 计算 streak
         days_with_activity = sorted([r["d"] for r in rows if r.get("mc", 0) > 0], reverse=True)
         streak = 0

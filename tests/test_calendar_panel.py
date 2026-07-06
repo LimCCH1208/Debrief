@@ -82,6 +82,8 @@ def test_calendar_panel_updates_replay_signal(monkeypatch) -> None:
 
     try:
         assert panel._signal_strip.accessibleName() == "复盘历史信号带"
+        assert panel._metric_rail.accessibleName() == "复盘摘要索引带"
+        assert "38 条消息证据" in panel._metric_rail.accessibleDescription()
         assert panel._heatmap.accessibleName() == "复盘轨迹材料账本"
         assert panel._heatmap.accessibleDescription() == "2 个活跃复盘日, 1 个已生成总结"
         assert max(panel._signal_strip._samples) == 30
