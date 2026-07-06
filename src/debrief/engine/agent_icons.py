@@ -1,16 +1,15 @@
-"""每家 agent 的 logo 解析。
+"""每家 agent 的来源图标解析。
 
-策略:
-- Hermes: 直接拷 C:\\Users\\17583\\.hermes-desktop\\hermes.ico (真官方 logo)
-- 其它 4 家: PIL 画品牌色字母圆 (Claude Code 橙、Cursor 紫、VSCode 蓝、Codex 黑)
+UI 现在不再把第三方品牌 logo 当作入口主视觉。Agent 在 debrief 里
+统一呈现为「来源协议节点」: 黑底、冷白线框、点阵和极简 sigil。
+这样用户看到的是 debrief 自己的复盘系统, 而不是一排外部产品 badge。
 
-Cache 到 %APPDATA%/debrief/agent-icons/<id>.png, 第二次启动直接命中。
+Cache 到平台数据目录/debrief/agent-icons/<id>.png, 第二次启动直接命中。
 """
 from __future__ import annotations
 
 import os
 import platform
-import shutil
 from pathlib import Path
 
 
@@ -104,37 +103,68 @@ def _load_bold_font(font_size: int):
 
 
 def _make_letter_icon(color_rgb: tuple, text: str, size: int = 256) -> "Image.Image":
-    """PIL 画极简文字圆: 品牌色底 + 白色文字 (字号统一, 支持 \\n 多行).
+    """PIL 画 debrief 统一来源协议图标.
 
-    所有 5 家 fallback 都用同一个 font_size, 视觉一致.
+    保留函数名是为了兼容旧调用, 但输出已经不是品牌色字母圆。
     """
     from PIL import Image, ImageDraw
     img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
-    pad = 4
-    d.ellipse([(pad, pad), (size - pad, size - pad)], fill=color_rgb + (255,))
 
-    # ★ 统一字号: 多行/单行都用同一个 size (不因字数自适应)
-    UNIFIED_FONT_SIZE = int(size * 0.22)
-    font = _load_bold_font(UNIFIED_FONT_SIZE)
+    pad = int(size * 0.055)
+    d.rounded_rectangle(
+        [(pad, pad), (size - pad, size - pad)],
+        radius=int(size * 0.12),
+        fill=(2, 3, 5, 236),
+        outline=(245, 248, 250, 42),
+        width=max(1, int(size * 0.008)),
+    )
 
-    lines = text.split("\n")
-    # 每行高度: textbbox 取每行单独的高, 取最大
-    line_h = 0
-    line_widths: list[tuple[int, int, int, int]] = []
-    for line in lines:
-        bbox = d.textbbox((0, 0), line, font=font)
-        line_widths.append(bbox)
-        line_h = max(line_h, bbox[3] - bbox[1])
-    line_gap = int(line_h * 0.18)
-    total_h = line_h * len(lines) + line_gap * (len(lines) - 1)
-    y0 = (size - total_h) // 2 - int(size * 0.02)
-    for i, line in enumerate(lines):
-        bbox = line_widths[i]
-        tw = bbox[2] - bbox[0]
-        x = (size - tw) // 2 - bbox[0]
-        y = y0 + i * (line_h + line_gap) - bbox[1]
-        d.text((x, y), line, fill=(245, 246, 248, 255), font=font)
+    # Fine dot field: Nothing/Vercel cue without using noisy gradients.
+    for col in range(12):
+        for row in range(10):
+            if (col * 3 + row * 5 + len(text)) % 4 == 0:
+                continue
+            x = int(size * 0.12 + col * size * 0.066)
+            y = int(size * 0.12 + row * size * 0.072)
+            alpha = 22 + ((col + row) % 4) * 10
+            d.ellipse(
+                [(x - 1, y - 1), (x + 1, y + 1)],
+                fill=(238, 242, 245, alpha),
+            )
+
+    cx = cy = size // 2
+    r = int(size * 0.245)
+    d.ellipse(
+        [(cx - r, cy - r), (cx + r, cy + r)],
+        outline=(246, 248, 250, 118),
+        width=max(1, int(size * 0.01)),
+    )
+    d.ellipse(
+        [(cx - int(r * 0.56), cy - int(r * 0.56)), (cx + int(r * 0.56), cy + int(r * 0.56))],
+        outline=(246, 248, 250, 48),
+        width=max(1, int(size * 0.006)),
+    )
+
+    code = "".join(ch for ch in text.upper() if ch.isalnum())[:2] or "AI"
+    font = _load_bold_font(int(size * 0.13))
+    bbox = d.textbbox((0, 0), code, font=font)
+    d.text(
+        (cx - (bbox[2] - bbox[0]) / 2, cy - (bbox[3] - bbox[1]) / 2 - int(size * 0.006)),
+        code,
+        fill=(246, 248, 250, 218),
+        font=font,
+    )
+
+    # Bottom protocol rail.
+    y = size - int(size * 0.17)
+    d.line(
+        [(int(size * 0.20), y), (int(size * 0.80), y)],
+        fill=(246, 248, 250, 94),
+        width=max(1, int(size * 0.006)),
+    )
+    for x in (int(size * 0.20), int(size * 0.50), int(size * 0.80)):
+        d.ellipse([(x - 3, y - 3), (x + 3, y + 3)], fill=(246, 248, 250, 132))
     return img
 
 
@@ -241,11 +271,10 @@ def ensure_icon(agent_id: str, force: bool = False) -> Path:
     spec = AGENT_BRAND.get(agent_id)
     if spec is None:
         return cache  # 不存在的 agent: 返回空路径, 上层处理
-    img = _try_load_local(spec.get("local_paths", []))
-    if img is None:
-        img = _make_letter_icon(spec["color"], spec["display_text"])
-    else:
-        img = _adapt_for_dark_bg(img, mode=_ADAPT_MODE.get(agent_id, "passthrough"))
+    # Deliberately ignore bundled/vendor logos. The app-level design language
+    # uses provider-neutral source glyphs, while the text label still names the
+    # source clearly for recognition and accessibility.
+    img = _make_letter_icon(spec["color"], spec["display_text"])
     img.save(cache, "PNG")
     return cache
 
