@@ -4,7 +4,7 @@ Date: 2026-07-06
 
 Reviewer: iF DESIGN AWARD 2026 strict jury Agent
 
-Status: current UI is Gold-ready at 97 / 100, but not a guaranteed Gold winner.
+Status: current UI is stable Gold-ready at 97.6 / 100, but not a guaranteed Gold winner.
 
 ## Award Basis
 
@@ -45,6 +45,8 @@ Official references checked on 2026-07-06:
 - Compact reactor native control: `tools/test_reports/ui_audit/287_knowledge_reactor_native_control_compact.png`
 - Knowledge result signal: `tools/test_reports/ui_audit/288_knowledge_result_signal.png`
 - Compact knowledge result signal: `tools/test_reports/ui_audit/289_knowledge_result_signal_compact.png`
+- Knowledge outcome sync: `tools/test_reports/ui_audit/290_knowledge_outcome_sync.png`
+- Compact knowledge outcome sync: `tools/test_reports/ui_audit/291_knowledge_outcome_sync_compact.png`
 - Submission rationale: `docs/design/award_submission_rationale_2026-07-05.md`
 - Accessibility proof: `docs/design/accessibility_proof_2026-07-05.md`
 - Reference research: `docs/design/reference_ui_research_2026-07-06.md`
@@ -58,30 +60,30 @@ The judge evaluates debrief as an international software / app design entry, wit
 
 | Criterion | Score | Strict Jury Rationale |
 | --- | ---: | --- |
-| Idea | 19.4 / 20 | The "knowledge debt -> Reactor repair -> practice validation -> ability result" loop is now clear. Showing the post-practice result in the first screen moves the proposition from "what is being repaired" toward "what ability the learner gains." The deduction is that this outcome is still primarily a textual promise, not yet a strong visible state transition. |
-| Form | 19.2 / 20 | The web-product hero, one-column lineage, shared Concept Repair Stage, and native Reactor core control create a calmer and more memorable surface than the earlier desktop-panel composition. The deduction remains the dark professional-tool character and residual right-side instrument-card feeling. |
-| Function | 19.7 / 20 | Selecting a concept now synchronizes the hero result signal, stage description, Reactor core action, why/result copy, and the route back to the code/chat practice context. The real QPushButton action, accessible descriptions, reduced-motion behavior, and passing tests move the design from status display to behavior driver. The remaining weakness is that the primary action could still dominate the visual hierarchy more clearly. |
-| Differentiation | 19.7 / 20 | The Concept Repair Reactor plus result signal reads as a debrief-specific component rather than a generic knowledge tree, course page, or IDE side panel. The remaining deduction is that the left lineage, stage path, Reactor core, and result preview are mostly semantically synchronized; a more visible interactive cause-and-effect response would be harder to copy. |
-| Sustainability | 19.0 / 20 | The design now expresses knowledge repair, cross-project transfer, reduced-motion behavior, screen-reader descriptions, and real accessible action controls. The remaining gap is external proof: measured learning outcomes, cognitive-load reduction, retention, and a production VoiceOver walkthrough. |
+| Idea | 19.5 / 20 | The outcome capsule lifts "what ability the learner gains after practice" into the first screen, completing the knowledge-repair loop more clearly. The remaining deduction is that the before/after ability change is still described rather than proven through a stronger live state transition. |
+| Form | 19.3 / 20 | The latest pass improves the surface without adding cheap glow: low-saturation material, thin linework, the outcome capsule, selected-row result endpoint, shared stage, and Reactor core control now read as one restrained product language. The remaining deduction is the still-visible dark professional-software character and the right Reactor's residual boundary. |
+| Function | 19.8 / 20 | The selected row, practice rail, result endpoint, Reactor primary action, and outcome capsule now form a more legible synchronized feedback loop. Compact layout remains stable, and the full test suite passes. The remaining weakness is that the primary action still does not fully dominate first visual attention. |
+| Differentiation | 19.8 / 20 | Concept Repair Reactor + outcome capsule + result endpoint has become a debrief-specific signature rather than a generic knowledge tree or course panel. The remaining deduction is that screenshots prove the language, but a memorable dynamic cause-and-effect recording would make the interaction harder to copy. |
+| Sustainability | 19.2 / 20 | The design strongly supports beginners reducing knowledge debt through accessible descriptions, reduced motion, real controls, long-session readability, and a clearer practice-result loop. The remaining gap is external evidence: learning outcomes, retention, and measured cognitive-load reduction. |
 
-Total: 97 / 100
+Total: 97.6 / 100
 
 ## Verdict
 
-The previous internal 99 / 100 claim remains superseded by this stricter review. The strict score moved from 84 / 100 to 88 / 100 after the concept-lineage pass, to 90 / 100 after the Concept Focus Lens pass, to 91 / 100 after the connected selected-focus pass, to 93 / 100 after the first Concept Repair Reactor pass, to 95 / 100 after the Reactor core action pass, and now to 97 / 100 after the native Reactor control and first-screen result signal.
+The previous internal 99 / 100 claim remains superseded by this stricter review. The strict score moved from 84 / 100 to 88 / 100 after the concept-lineage pass, to 90 / 100 after the Concept Focus Lens pass, to 91 / 100 after the connected selected-focus pass, to 93 / 100 after the first Concept Repair Reactor pass, to 95 / 100 after the Reactor core action pass, to 97 / 100 after the native Reactor control and first-screen result signal, and now to 97.6 / 100 after the outcome capsule and selected-row result endpoint.
 
-Current state: Gold-ready / edge strong candidate.
+Current state: stable Gold-ready.
 
-Gold-level caveat: this is now a credible Gold-ready entry, but not a guaranteed winner. The next leap would make concept selection visibly activate the left lineage, stage path, Reactor core, and result preview as one continuous cause-and-effect system rather than multiple regions speaking the same language.
+Gold-level caveat: this is now at international Gold-ready quality, but not a guaranteed winner. The next leap would show the same concept-selection chain as a recorded dynamic cause-and-effect interaction: left lineage, stage path, Reactor core, and result preview activating together.
 
 ## Largest Risks
 
-1. The result signal is clear, but still textual rather than a strong visual state transition.
+1. The strongest evidence is still static screenshots; a short production Mac recording should show the cause-and-effect activation.
 2. The right Reactor is distinctive, but retains some independent instrument-card feeling.
-3. The left lineage, stage path, Reactor core, and result preview are semantically synchronized; they need stronger visible cause-and-effect feedback for a safer Gold claim.
+3. Real learning-outcome evidence, retention, and cognitive-load proof are still missing from the award package.
 
 ## Next UI Priorities
 
-1. Make concept selection trigger visible synchronized feedback across the lineage, stage path, Reactor core, and result signal.
-2. Promote "practice result" into a stronger but still restrained first-screen outcome state.
-3. Capture production Mac footage, reduced-motion behavior, VoiceOver flow, and learning-outcome evidence for submission proof.
+1. Capture a production Mac walkthrough showing concept selection, synchronized outcome feedback, reduced-motion behavior, and VoiceOver flow.
+2. Further weaken the right-side boundary so the Reactor feels less like an instrument card and more like part of the shared stage.
+3. Add learning-outcome evidence: before/after recall, retention, and cognitive-load proof.

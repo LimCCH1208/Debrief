@@ -4,7 +4,7 @@ Date: 2026-07-06
 
 Reviewer: iF / Red Dot UI Award Judge Agent
 
-Status: superseded by the stricter 2026-07-06 jury review. Current strict score: 97 / 100, Gold-ready / edge strong candidate.
+Status: superseded by the stricter 2026-07-06 jury review. Current strict score: 97.6 / 100, stable Gold-ready.
 
 ## Review Basis
 
@@ -42,7 +42,7 @@ Current strict review: `docs/design/if_award_strict_jury_review_2026-07-06.md`.
 
 The earlier "92 / 100 Gold-level" verdict is withdrawn.
 
-The later internal "99 / 100 Gold-readiness" score is also superseded. Under a stricter iF DESIGN AWARD 2026 jury lens, the latest UI scores 97 / 100 after the Concept Repair Reactor, native core practice control, and first-screen result-signal passes. The design is now Gold-ready / edge strong candidate: debrief has a memorable knowledge-repair component and clear practice outcome loop, but the final submission should still prove stronger synchronized feedback, production accessibility, and real learning impact.
+The later internal "99 / 100 Gold-readiness" score is also superseded. Under a stricter iF DESIGN AWARD 2026 jury lens, the latest UI scores 97.6 / 100 after the Concept Repair Reactor, native core practice control, first-screen result-signal, outcome-capsule, and selected-row result-endpoint passes. The design is now stable Gold-ready: debrief has a memorable knowledge-repair component and clear practice outcome loop, but the final submission should still prove the dynamic cause-and-effect interaction, production accessibility, and real learning impact.
 
 That score treated a clearer product concept and a usable visual model as if they were already international-award craft. Under a stricter iF Final Jury / Red Dot Best of the Best lens, that was too generous. A Gold-level claim requires exceptional execution, mature interaction detail, accessibility proof, and a visual language that feels inevitable rather than merely improved.
 
@@ -218,6 +218,8 @@ Latest Gold-readiness evidence:
 - `/Users/a1-6/Documents/debrief/tools/test_reports/ui_audit/287_knowledge_reactor_native_control_compact.png`
 - `/Users/a1-6/Documents/debrief/tools/test_reports/ui_audit/288_knowledge_result_signal.png`
 - `/Users/a1-6/Documents/debrief/tools/test_reports/ui_audit/289_knowledge_result_signal_compact.png`
+- `/Users/a1-6/Documents/debrief/tools/test_reports/ui_audit/290_knowledge_outcome_sync.png`
+- `/Users/a1-6/Documents/debrief/tools/test_reports/ui_audit/291_knowledge_outcome_sync_compact.png`
 - `/Users/a1-6/Documents/debrief/tools/test_reports/ui_audit/77_agent_discovery_empty_memory_state.png`
 - `/Users/a1-6/Documents/debrief/tools/test_reports/ui_audit/78_agent_discovery_memory_ready.png`
 - `/Users/a1-6/Documents/debrief/tools/test_reports/ui_audit/79_agent_discovery_empty_memory_1024.png`

@@ -133,7 +133,7 @@ def test_knowledge_tree_view_updates_concept_signal(monkeypatch) -> None:
         assert view._signal_strip._profile["total"] == 2
         assert view._signal_strip._profile["primary_domain"] in {"Python", "测试"}
         assert view._overview.accessibleName() == "知识修复总览"
-        assert view._overview.minimumHeight() >= 100
+        assert view._overview.minimumHeight() >= 110
         assert view._summary.objectName() == "knowledgeHeroSummary"
         assert "2 个概念" in view._overview.accessibleDescription()
         assert "1 个已固化" in view._overview.accessibleDescription()

@@ -66,12 +66,12 @@ class _KnowledgeOverview(QFrame):
         self.setAccessibleName("知识修复总览")
         self._metrics = {"total": 0, "learning": 0, "mastered": 0, "domains": 0}
         self._focus: dict[str, object] | None = None
-        self.setMinimumHeight(106)
-        self.setMaximumHeight(118)
+        self.setMinimumHeight(116)
+        self.setMaximumHeight(128)
         self.setStyleSheet("QFrame#knowledgeOverview { background: transparent; border: none; }")
 
     def sizeHint(self) -> QSize:
-        return QSize(920, 112)
+        return QSize(920, 122)
 
     def set_metrics(self, metrics: dict[str, int]) -> None:
         self._metrics = {
@@ -193,25 +193,58 @@ class _KnowledgeOverview(QFrame):
         painter.setPen(QColor(theme.FG_FAINT))
         meta_text = "把 AI 项目里欠下的概念按领域、证据和掌握度整理成一张安静的知识账本"
         if self._focus:
-            painter.setPen(QColor(theme.FG_DIM))
-            meta_text = (
-                f"练后结果 · {_shorten(self._focus['result'], 14)} · "
-                f"{_shorten(self._focus['concept'], 12)}"
+            self._paint_outcome_capsule(painter, rect)
+        else:
+            painter.drawText(
+                QRectF(rect.left() + 18, rect.top() + 68, rect.width() * 0.48, 16),
+                Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+                meta_text,
             )
-        painter.drawText(
-            QRectF(rect.left() + 18, rect.top() + 68, rect.width() * 0.48, 16),
-            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
-            meta_text,
-        )
 
         rate_font = QFont()
         rate_font.setPointSize(8)
         painter.setFont(rate_font)
         painter.setPen(QColor(theme.FG_FAINT))
         painter.drawText(
-            QRectF(rect.left() + 18, rect.bottom() - 22, rect.width() * 0.42, 12),
+            QRectF(rect.left() + 18, rect.bottom() - 18, rect.width() * 0.42, 12),
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
             f"{total} 个概念 · {domains} 个领域 · {learning} 修复中 · {mastered} 已固化 · {rate}% 修复率",
+        )
+
+    def _paint_outcome_capsule(self, painter: QPainter, rect: QRectF) -> None:
+        if not self._focus:
+            return
+        level = int(self._focus.get("level", 1))
+        tone = _LEVEL_COLOR.get(level, theme.ACCENT)
+        capsule = QRectF(rect.left() + 18, rect.top() + 68, min(420.0, rect.width() * 0.44), 28)
+        material = QLinearGradient(capsule.topLeft(), capsule.bottomRight())
+        material.setColorAt(0.0, QColor(255, 255, 255, 18))
+        material.setColorAt(0.48, _alpha(tone, 22))
+        material.setColorAt(1.0, QColor(0, 0, 0, 26))
+        painter.setPen(QPen(_alpha(tone, 78), 0.9))
+        painter.setBrush(QBrush(material))
+        painter.drawRoundedRect(capsule, 14, 14)
+
+        label_font = QFont()
+        label_font.setPointSize(7)
+        label_font.setBold(True)
+        painter.setFont(label_font)
+        painter.setPen(QColor(theme.FG_FAINT))
+        painter.drawText(
+            QRectF(capsule.left() + 12, capsule.top() + 5, 54, 12),
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+            "练后会",
+        )
+
+        value_font = QFont()
+        value_font.setPointSize(10)
+        value_font.setBold(True)
+        painter.setFont(value_font)
+        painter.setPen(QColor(theme.FG))
+        painter.drawText(
+            QRectF(capsule.left() + 68, capsule.top() + 4, capsule.width() - 82, 18),
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+            _shorten(str(self._focus.get("result") or ""), 18),
         )
 
     def _paint_signal_rail(
@@ -1403,10 +1436,10 @@ class _KnowledgeTreeItemDelegate(QStyledItemDelegate):
         )
 
         right = QRectF(rect.right() - min(250.0, rect.width() * 0.42), rect.top() + 9, min(230.0, rect.width() * 0.39), rect.height() - 18)
-        self._paint_concept_route(painter, right, tone, level, xp)
+        self._paint_concept_route(painter, right, tone, level, xp, selected)
         painter.restore()
 
-    def _paint_concept_route(self, painter: QPainter, rect: QRectF, tone: str, level: int, xp: str) -> None:
+    def _paint_concept_route(self, painter: QPainter, rect: QRectF, tone: str, level: int, xp: str, selected: bool) -> None:
         left = rect.left() + 8
         right = rect.right() - 8
         y = rect.center().y() - 2
@@ -1415,6 +1448,13 @@ class _KnowledgeTreeItemDelegate(QStyledItemDelegate):
         painter.drawLine(QPointF(left, y), QPointF(right, y))
         painter.setPen(QPen(_alpha(tone, 100), 1.8))
         painter.drawLine(QPointF(left, y), QPointF(left + (right - left) * progress, y))
+        if selected:
+            sync = QLinearGradient(QPointF(left, y), QPointF(right, y))
+            sync.setColorAt(0.0, _alpha(tone, 0))
+            sync.setColorAt(0.62, _alpha(tone, 56))
+            sync.setColorAt(1.0, _alpha(theme.FG, 72))
+            painter.setPen(QPen(QBrush(sync), 2.6))
+            painter.drawLine(QPointF(left + (right - left) * 0.58, y), QPointF(right, y))
 
         steps = ("概念", "证据", "练习")
         font = QFont()
@@ -1429,6 +1469,13 @@ class _KnowledgeTreeItemDelegate(QStyledItemDelegate):
             painter.drawEllipse(QPointF(x, y), radius, radius)
             painter.setPen(QColor(theme.FG_DIM if active else theme.FG_FAINT))
             painter.drawText(QRectF(x - 24, rect.bottom() - 11, 48, 10), Qt.AlignmentFlag.AlignCenter, label)
+        if selected:
+            result_center = QPointF(right, y)
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.setPen(QPen(_alpha(tone, 112), 0.9))
+            painter.drawEllipse(result_center, 7.4, 7.4)
+            painter.setPen(QPen(_alpha(theme.FG, 40), 0.8))
+            painter.drawEllipse(result_center, 10.4, 10.4)
 
         painter.setPen(QColor(theme.FG_FAINT))
         painter.drawText(QRectF(rect.left(), rect.top() - 1, rect.width(), 10), Qt.AlignmentFlag.AlignRight, f"XP {xp}")
