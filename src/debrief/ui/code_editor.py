@@ -17,9 +17,17 @@ from __future__ import annotations
 import ast
 from typing import Callable
 
-from PySide6.QtCore import QRect, QSize, Qt, QTimer, Signal
+from PySide6.QtCore import QPointF, QRect, QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import (
-    QColor, QFont, QFontMetrics, QKeyEvent, QPainter, QTextCharFormat,
+    QBrush,
+    QColor,
+    QFont,
+    QFontMetrics,
+    QKeyEvent,
+    QLinearGradient,
+    QPainter,
+    QPen,
+    QTextCharFormat,
     QTextCursor,
 )
 from PySide6.QtWidgets import QPlainTextEdit, QTextEdit, QWidget
@@ -29,12 +37,12 @@ from . import theme
 
 
 # 配色
-_LINE_BG_CURRENT = QColor(110, 168, 254, 22)
-_LINE_NUMBER_BG  = QColor(28, 30, 35)
-_LINE_NUMBER_FG  = QColor(245, 246, 248, 110)
-_LINE_NUMBER_HOT = QColor(110, 168, 254, 220)
-_BRACE_BG        = QColor(110, 168, 254, 95)
-_ERROR_UNDERLINE = QColor(239, 68, 68)
+_LINE_BG_CURRENT = QColor(255, 255, 255, 16)
+_LINE_NUMBER_BG  = QColor(4, 5, 6)
+_LINE_NUMBER_FG  = QColor(245, 246, 248, 104)
+_LINE_NUMBER_HOT = QColor(246, 248, 250, 218)
+_BRACE_BG        = QColor(246, 248, 250, 58)
+_ERROR_UNDERLINE = QColor(theme.ACCENT_CORAL)
 
 
 # ---------- 行号区 ----------
@@ -159,6 +167,13 @@ class CodeEditor(QPlainTextEdit):
     def line_number_area_paint_event(self, event):
         painter = QPainter(self._line_number_area)
         painter.fillRect(event.rect(), _LINE_NUMBER_BG)
+        painter.setPen(QPen(QColor(255, 255, 255, 18), 0.8))
+        painter.drawLine(
+            self._line_number_area.width() - 1,
+            event.rect().top(),
+            self._line_number_area.width() - 1,
+            event.rect().bottom(),
+        )
         block = self.firstVisibleBlock()
         block_number = block.blockNumber()
         offset_y = self.contentOffset().y()
@@ -168,6 +183,23 @@ class CodeEditor(QPlainTextEdit):
         cur_line = self.textCursor().blockNumber()
         while block.isValid() and top <= event.rect().bottom():
             if block.isVisible() and bottom >= event.rect().top():
+                if block_number == cur_line:
+                    painter.fillRect(
+                        0,
+                        top,
+                        self._line_number_area.width(),
+                        fm.height(),
+                        _LINE_BG_CURRENT,
+                    )
+                    painter.fillRect(
+                        QRect(
+                            self._line_number_area.width() - 4,
+                            top + 4,
+                            2,
+                            max(1, fm.height() - 8),
+                        ),
+                        QColor(246, 248, 250, 126),
+                    )
                 number = str(block_number + 1)
                 painter.setPen(_LINE_NUMBER_HOT if block_number == cur_line else _LINE_NUMBER_FG)
                 painter.drawText(
@@ -178,6 +210,41 @@ class CodeEditor(QPlainTextEdit):
             top = bottom
             bottom = top + int(self.blockBoundingRect(block).height())
             block_number += 1
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        super().paintEvent(event)
+        painter = QPainter(self.viewport())
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.viewport().rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        if rect.width() <= 0 or rect.height() <= 0:
+            painter.end()
+            return
+
+        caret = QRectF(self.cursorRect(self.textCursor()))
+        if caret.isValid() and rect.contains(caret.center()):
+            line_center_y = caret.center().y()
+            signal = QLinearGradient(
+                QPointF(rect.left() + 7.0, line_center_y),
+                QPointF(rect.right() - 16.0, line_center_y),
+            )
+            signal.setColorAt(0.0, QColor(255, 255, 255, 45))
+            signal.setColorAt(0.12, QColor(255, 255, 255, 13))
+            signal.setColorAt(1.0, QColor(255, 255, 255, 0))
+            painter.setPen(QPen(QBrush(signal), 0.7))
+            painter.drawLine(
+                QPointF(rect.left() + 7.0, line_center_y),
+                QPointF(rect.right() - 16.0, line_center_y),
+            )
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(246, 248, 250, 132))
+            painter.drawRoundedRect(
+                QRectF(rect.left() + 6.0, line_center_y - 7.0, 2.0, 14.0),
+                1.0,
+                1.0,
+            )
+            painter.setBrush(QColor(246, 248, 250, 48))
+            painter.drawEllipse(QPointF(rect.left() + 7.0, line_center_y), 4.4, 4.4)
+        painter.end()
 
     # ---------- ExtraSelection 三套 (合并应用) ----------
 

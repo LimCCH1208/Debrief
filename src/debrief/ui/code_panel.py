@@ -6,7 +6,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QItemSelectionModel, QModelIndex, QPointF, QRectF, QSortFilterProxyModel, Qt, QTimer, Signal
 from PySide6.QtGui import (
-    QColor, QFont, QFontMetrics, QLinearGradient, QPainter, QPen,
+    QBrush, QColor, QFont, QFontMetrics, QLinearGradient, QPainter, QPen,
     QSyntaxHighlighter, QTextBlockFormat, QTextCharFormat, QTextCursor, QTextFormat,
 )
 from PySide6.QtWidgets import (
@@ -174,11 +174,11 @@ class CodeView(QPlainTextEdit):
         cur_line = self.textCursor().blockNumber()
         if self._hovered_block_number is not None and self._hovered_block_number != cur_line:
             selections.append(
-                self._make_line_selection(self._hovered_block_number, QColor(255, 255, 255, 7))
+                self._make_line_selection(self._hovered_block_number, QColor(255, 255, 255, 8))
             )
-        selections.append(self._make_line_selection(cur_line, QColor(255, 255, 255, 15)))
+        selections.append(self._make_line_selection(cur_line, QColor(255, 255, 255, 18)))
         self.setExtraSelections(selections)
-        # 行号区一并刷新, 让数字底也变黄
+        # 行号区一并刷新，让冷白读线提示保持同步。
         self._line_number_area.update()
 
     def set_source(self, text: str) -> None:
@@ -236,10 +236,10 @@ class CodeView(QPlainTextEdit):
             if block.isVisible() and bottom >= event.rect().top():
                 # Current line tint extends into the gutter.
                 if block_number == cur_line:
-                    painter.fillRect(0, top, lna_w, fm.height(), QColor(255, 255, 255, 15))
-                    painter.fillRect(QRectF(lna_w - 3.5, top + 4.0, 1.7, fm.height() - 8.0), QColor(236, 240, 242, 112))
+                    painter.fillRect(0, top, lna_w, fm.height(), QColor(255, 255, 255, 18))
+                    painter.fillRect(QRectF(lna_w - 3.5, top + 4.0, 1.7, fm.height() - 8.0), QColor(246, 248, 250, 132))
                 elif block_number == hovered_line:
-                    painter.fillRect(0, top, lna_w, fm.height(), QColor(255, 255, 255, 7))
+                    painter.fillRect(0, top, lna_w, fm.height(), QColor(255, 255, 255, 8))
                 number = str(block_number + 1)
                 if block_number == cur_line:
                     painter.setPen(QColor(theme.FG))
@@ -298,6 +298,34 @@ class CodeView(QPlainTextEdit):
         painter.drawLine(rect.topLeft(), QPointF(rect.left(), rect.top() + corner))
         painter.drawLine(rect.topRight(), QPointF(rect.right() - corner, rect.top()))
         painter.drawLine(rect.topRight(), QPointF(rect.right(), rect.top() + corner))
+
+        # Cursor-style line evidence marker: a tiny cold-white caret bound to the
+        # selected code line. It gives the reading viewport a live focus point
+        # without adding a large colored selection band.
+        caret = QRectF(self.cursorRect(self.textCursor()))
+        if caret.isValid() and rect.contains(caret.center()):
+            line_center_y = caret.center().y()
+            signal = QLinearGradient(
+                QPointF(rect.left() + 8.0, line_center_y),
+                QPointF(rect.right() - 8.0, line_center_y),
+            )
+            signal.setColorAt(0.0, QColor(255, 255, 255, 52))
+            signal.setColorAt(0.08, QColor(255, 255, 255, 16))
+            signal.setColorAt(1.0, QColor(255, 255, 255, 0))
+            painter.setPen(QPen(QBrush(signal), 0.8))
+            painter.drawLine(
+                QPointF(rect.left() + 8.0, line_center_y),
+                QPointF(rect.right() - 18.0, line_center_y),
+            )
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(246, 248, 250, 154))
+            painter.drawRoundedRect(
+                QRectF(rect.left() + 7.0, line_center_y - 8.5, 2.0, 17.0),
+                1.0,
+                1.0,
+            )
+            painter.setBrush(QColor(246, 248, 250, 64))
+            painter.drawEllipse(QPointF(rect.left() + 8.0, line_center_y), 5.6, 5.6)
         painter.end()
 
     def current_line_number(self) -> int:
