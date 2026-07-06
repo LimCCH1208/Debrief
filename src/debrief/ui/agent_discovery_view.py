@@ -234,19 +234,20 @@ class _PixelLabel(QFrame):
 class _Chip(QLabel):
     def __init__(self, text: str, *, tone: str = "neutral", parent=None):
         super().__init__(text, parent)
-        color = {
-            "accent": theme.ACCENT,
-            "mint": theme.DEBT_PRIMARY,
-            "amber": theme.DEBT_RISK,
-        }.get(tone, theme.FG_DIM)
-        bg = {
-            "accent": theme.ACCENT_SOFT,
-            "mint": "rgba(159,184,199,20)",
-            "amber": "rgba(182,168,137,20)",
-        }.get(tone, "rgba(255,255,255,20)")
+        tone_alpha = {
+            "accent": 56,
+            "mint": 38,
+            "amber": 32,
+        }.get(tone, 24)
+        border_alpha = {
+            "accent": 72,
+            "mint": 46,
+            "amber": 40,
+        }.get(tone, 28)
+        color = theme.FG if tone == "accent" else theme.FG_DIM
         self.setStyleSheet(
-            f"QLabel {{ color: {color}; background: {bg}; "
-            f"border: 1px solid {theme.BORDER_SOFT}; border-radius: 7px; "
+            f"QLabel {{ color: {color}; background: rgba(255,255,255,{tone_alpha}); "
+            f"border: 1px solid rgba(255,255,255,{border_alpha}); border-radius: 7px; "
             f"padding: 3px 8px; font-size: 11px; }}"
         )
 
@@ -597,33 +598,70 @@ class _ProjectMemoryIndexStrip(QFrame):
         super().paintEvent(event)
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-        rect = QRectF(self.rect()).adjusted(0.5, 2.5, -0.5, -2.5)
+        rect = QRectF(self.rect()).adjusted(0.5, 1.5, -0.5, -1.5)
 
-        painter.setPen(QPen(QColor(255, 255, 255, 17), 1))
-        painter.setBrush(QColor(9, 10, 12, 220))
-        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+        _draw_pixel_text(
+            painter,
+            QPointF(rect.left() + 2, rect.top() + 2),
+            "PROJECT TRACE",
+            scale=1,
+            color=_with_alpha(theme.FG_FAINT, 160),
+        )
+        metric = f"{len(self._cues):02d} CUES / {len(self._tech):02d} TECH"
+        metric_size = _pixel_text_size(metric, scale=1)
+        _draw_pixel_text(
+            painter,
+            QPointF(rect.right() - metric_size.width() - 2, rect.top() + 2),
+            metric,
+            scale=1,
+            color=_with_alpha(theme.FG_FAINT, 138),
+        )
 
-        labels = ("文件", "线索", "修复", "课程")
-        y = rect.center().y() - (4 if self._compact else 5)
-        left = rect.left() + 22
-        right = rect.right() - 22
+        labels = (("FILE", "文件"), ("CUE", "线索"), ("FIX", "修复"), ("LESSON", "课程"))
+        y = rect.center().y() + (1 if self._compact else 0)
+        left = rect.left() + 24
+        right = rect.right() - 24
         points = [
             QPointF(left + (right - left) * idx / (len(labels) - 1), y + (2 if idx in (1, 2) else 0))
             for idx in range(len(labels))
         ]
 
-        painter.setPen(QPen(QColor(0, 0, 0, 48), 3.0))
-        painter.drawLine(points[0], points[-1])
-        painter.setPen(QPen(QColor(255, 255, 255, 42), 1.0))
-        painter.drawLine(points[0], points[-1])
+        deck = QPolygonF([
+            QPointF(rect.left() + 8, y - 10),
+            QPointF(rect.right() - 8, y - 10),
+            QPointF(rect.right() - 1, y + 12),
+            QPointF(rect.left() + 1, y + 12),
+        ])
+        floor = QLinearGradient(rect.topLeft(), rect.bottomRight())
+        floor.setColorAt(0.0, QColor(255, 255, 255, 0))
+        floor.setColorAt(0.52, QColor(255, 255, 255, 8))
+        floor.setColorAt(1.0, QColor(255, 255, 255, 2))
+        painter.setPen(QPen(QColor(255, 255, 255, 10), 0.7))
+        painter.setBrush(QBrush(floor))
+        painter.drawPolygon(deck)
+
+        for idx in range(len(points) - 1):
+            start = points[idx]
+            end = points[idx + 1]
+            painter.setPen(QPen(QColor(255, 255, 255, 15), 0.75))
+            painter.drawLine(QPointF(start.x(), start.y() + 5), QPointF(end.x(), end.y() - 5))
+            painter.setPen(QPen(QColor(255, 255, 255, 48 if idx in (1, 2) else 32), 1.0))
+            painter.drawLine(start, end)
 
         for idx, point in enumerate(points):
             radius = 4.8 if idx in (1, 2) else 4.0
             painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(0, 0, 0, 44))
-            painter.drawEllipse(QPointF(point.x() + 1.2, point.y() + 1.5), radius + 2.2, radius + 2.2)
-            painter.setBrush(QColor(236, 240, 242, 110 if idx in (1, 2) else 72))
-            painter.setPen(QPen(QColor(255, 255, 255, 128 if idx in (1, 2) else 82), 1.0))
+            painter.setBrush(QColor(246, 248, 250, 18 if idx in (1, 2) else 10))
+            painter.drawEllipse(point, radius + 3.0, radius + 3.0)
+            node = QLinearGradient(
+                QPointF(point.x() - radius, point.y() - radius),
+                QPointF(point.x() + radius, point.y() + radius),
+            )
+            node.setColorAt(0.0, QColor(255, 255, 255, 54 if idx in (1, 2) else 32))
+            node.setColorAt(0.5, QColor(186, 194, 202, 90 if idx in (1, 2) else 58))
+            node.setColorAt(1.0, QColor(0, 0, 0, 74))
+            painter.setBrush(QBrush(node))
+            painter.setPen(QPen(QColor(255, 255, 255, 132 if idx in (1, 2) else 82), 0.95))
             painter.drawEllipse(point, radius, radius)
 
         font = QFont()
@@ -631,20 +669,23 @@ class _ProjectMemoryIndexStrip(QFrame):
         font.setBold(False)
         painter.setFont(font)
         painter.setPen(QPen(QColor(theme.FG_DIM)))
-        for idx, label in enumerate(labels):
+        for idx, (code, label) in enumerate(labels):
+            label_y = rect.bottom() - 13
+            if not self._compact:
+                code_size = _pixel_text_size(code, scale=1)
+                _draw_pixel_text(
+                    painter,
+                    QPointF(points[idx].x() - code_size.width() / 2, rect.bottom() - 22),
+                    code,
+                    scale=1,
+                    color=_with_alpha(theme.FG_FAINT, 132),
+                )
+                label_y = rect.bottom() - 11
             painter.drawText(
-                QRectF(points[idx].x() - 28, rect.bottom() - 16, 56, 12),
+                QRectF(points[idx].x() - 28, label_y, 56, 11),
                 Qt.AlignmentFlag.AlignCenter,
                 label,
             )
-
-        metric = f"{len(self._cues)} 线索 · {len(self._tech)} 技术"
-        painter.setPen(QPen(QColor(theme.FG_FAINT)))
-        painter.drawText(
-            QRectF(rect.left() + 12, rect.top() + 5, rect.width() - 24, 12),
-            Qt.AlignmentFlag.AlignRight,
-            metric,
-        )
         painter.end()
 
 

@@ -143,6 +143,7 @@ def test_project_card_exposes_memory_index_strip(monkeypatch, tmp_path) -> None:
         assert "src" in strip.accessibleDescription()
         assert "Python" in strip.accessibleDescription()
         assert "建议路线" in strip.accessibleDescription()
+        assert strip.minimumHeight() >= 46
     finally:
         card.close()
 

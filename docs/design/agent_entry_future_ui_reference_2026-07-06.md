@@ -517,3 +517,31 @@ Verification screenshots:
 - `tools/test_reports/ui_audit/347_agent_discovery_diagnosis_learning_orbit.png`
 - `tools/test_reports/ui_audit/348_agent_discovery_diagnosis_learning_orbit_cold_action.png`
 - `tools/test_reports/ui_audit/349_agent_discovery_diagnosis_orbit_monochrome.png`
+
+## Agent Project Trace Follow-Up
+
+The secondary project row under the selected Agent now reads as a memory trace
+instead of a generic list card:
+
+- `_ProjectMemoryIndexStrip` no longer draws a nested rounded panel; it is now
+  an unframed route rail with a small `PROJECT TRACE` pixel readout, a
+  `CUES / TECH` metric, and cold-white nodes.
+- Compact project rows only show the Chinese node labels to preserve
+  legibility, while full project cards can still use the extra machine-code
+  labels.
+- `_Chip` tones were moved from amber/mint semantic colors to monochrome alpha
+  levels, so project metadata no longer breaks the first screen's cold lab
+  palette.
+- The treatment borrows Raycast's command-row restraint and Vercel's thin
+  connected-path language while keeping the project title and route readable.
+
+Reference links:
+
+- https://www.raycast.com/
+- https://vercel.com/
+- https://nothing.tech/
+
+Verification screenshots:
+
+- `tools/test_reports/ui_audit/350_agent_project_trace_rail_monochrome.png`
+- `tools/test_reports/ui_audit/351_agent_project_trace_rail_compact_refined.png`
