@@ -165,30 +165,39 @@ QPushButton:pressed {{
 QLabel {{ background: transparent; }}
 
 QMenuBar {{
-    background: {BG};
-    color: {FG};
+    background: #000000;
+    color: {FG_DIM};
     font-family: {FONT_UI};
-    font-size: 13px;
-    border-bottom: 1px solid {BORDER_SOFT};
+    font-size: 12px;
+    border-bottom: 1px solid rgba(255,255,255,10);
 }}
 QMenuBar::item {{
     background: transparent;
-    padding: 6px 12px;
+    padding: 5px 12px;
+    color: {FG_DIM};
+}}
+QMenuBar::item:selected {{
+    background: rgba(255,255,255,8);
     color: {FG};
 }}
-QMenuBar::item:selected {{ background: {BG_HOVER}; }}
-QMenuBar::item:pressed {{ background: {BG_SELECTED}; }}
+QMenuBar::item:pressed {{
+    background: rgba(255,255,255,12);
+    color: {FG};
+}}
 
 QMenu {{
-    background: {BG_OVERLAY};
-    border: 1px solid {BORDER};
+    background: rgba(2,3,5,238);
+    border: 1px solid rgba(255,255,255,22);
     color: {FG};
     font-family: {FONT_UI};
-    font-size: 13px;
-    padding: 4px;
+    font-size: 12px;
+    padding: 5px;
 }}
-QMenu::item {{ padding: 6px 18px; border-radius: {RADIUS_MD}px; color: {FG}; }}
-QMenu::item:selected {{ background: {BG_SELECTED}; }}
+QMenu::item {{ padding: 7px 20px; border-radius: {RADIUS_SM}px; color: {FG_DIM}; }}
+QMenu::item:selected {{
+    background: rgba(255,255,255,10);
+    color: {FG};
+}}
 
 QDialog {{ background: {BG}; }}
 """

@@ -177,9 +177,10 @@ class MainWindow(QMainWindow):
         # --- statusbar ---
         sb = QStatusBar()
         sb.setSizeGripEnabled(False)
-        sb.setMinimumHeight(42)
+        sb.setMinimumHeight(36)
+        sb.setMaximumHeight(38)
         sb.setStyleSheet(
-            f"QStatusBar {{ background: {theme.BG_DEEPEST}; border-top: 1px solid {theme.BORDER_SOFT}; }}"
+            "QStatusBar { background: #000000; border-top: 1px solid rgba(255,255,255,10); }"
             "QStatusBar::item { border: 0; }"
         )
         self.setStatusBar(sb)

@@ -213,3 +213,43 @@ def test_agent_card_exposes_source_rail(monkeypatch, tmp_path) -> None:
         assert "已选中" in rail.accessibleDescription()
     finally:
         card.close()
+
+
+def test_agent_discovery_refresh_removes_stale_cards(monkeypatch, tmp_path) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.agent_discovery_view import AgentCard, AgentDiscoveryView
+
+    project_root = tmp_path / "debrief"
+    project_root.mkdir()
+    agents = [
+        AgentInfo(
+            id="claude_code",
+            name="Claude Code",
+            icon_path=None,
+            projects=[
+                AgentProject(
+                    path=str(project_root),
+                    name="debrief",
+                    last_active="2026-07-07T00:00:00",
+                )
+            ],
+        ),
+        AgentInfo(id="codex", name="Codex", icon_path=None, projects=[]),
+    ]
+
+    app = QApplication.instance() or QApplication([])
+    view = AgentDiscoveryView()
+    view.set_agents(agents)
+    view.set_agents(agents[:1])
+    view.show()
+    app.processEvents()
+
+    try:
+        assert view._cards_row.count() == 1
+        cards = view.findChildren(AgentCard)
+        assert len(cards) == 1
+        assert cards[0].accessibleName() == "AI 来源: Claude Code"
+    finally:
+        view.close()

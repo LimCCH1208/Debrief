@@ -112,9 +112,9 @@ class HomeWidget(QFrame):
         self._total_xp = 0
         self.setObjectName("HomeWidget")
         self.setAccessibleName("学习进度脉冲")
-        self.setMinimumWidth(310)
-        self.setMaximumWidth(374)
-        self.setFixedHeight(38)
+        self.setMinimumWidth(296)
+        self.setMaximumWidth(350)
+        self.setFixedHeight(34)
         self.setStyleSheet(
             "QFrame#HomeWidget { background: transparent; border: none; }\n"
             "QLabel { background: transparent; }"
@@ -156,7 +156,7 @@ class HomeWidget(QFrame):
         self.update_state(0, 0, 0, 0)
 
     def sizeHint(self) -> QSize:
-        return QSize(368, 38)
+        return QSize(342, 34)
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)
@@ -166,25 +166,25 @@ class HomeWidget(QFrame):
         active = self._total_xp > 0
 
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(0, 0, 0, 38))
-        painter.drawRoundedRect(rect.adjusted(0, 1.5, 0, 1.5), theme.RADIUS_LG, theme.RADIUS_LG)
+        painter.setBrush(QColor(0, 0, 0, 18))
+        painter.drawRoundedRect(rect.adjusted(0, 1.0, 0, 1.0), 6, 6)
 
         material = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        material.setColorAt(0.0, QColor(255, 255, 255, 9 if active else 6))
-        material.setColorAt(0.42, QColor(7, 8, 10, 204))
-        material.setColorAt(1.0, QColor(0, 0, 0, 232))
-        painter.setPen(QPen(QColor(255, 255, 255, 22 if active else 16), 1))
+        material.setColorAt(0.0, QColor(255, 255, 255, 6 if active else 4))
+        material.setColorAt(0.42, QColor(5, 6, 8, 184))
+        material.setColorAt(1.0, QColor(0, 0, 0, 214))
+        painter.setPen(QPen(QColor(255, 255, 255, 16 if active else 12), 0.9))
         painter.setBrush(QBrush(material))
-        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+        painter.drawRoundedRect(rect, 6, 6)
 
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(236, 240, 242, 76 if active else 42))
-        painter.drawRoundedRect(QRectF(rect.left() + 2, rect.top() + 9, 1.8, rect.height() - 18), 0.9, 0.9)
+        painter.setBrush(QColor(236, 240, 242, 62 if active else 34))
+        painter.drawRoundedRect(QRectF(rect.left() + 2, rect.top() + 8, 1.6, rect.height() - 16), 0.8, 0.8)
 
-        painter.setPen(QPen(QColor(255, 255, 255, 26 if active else 17), 0.9))
+        painter.setPen(QPen(QColor(255, 255, 255, 18 if active else 12), 0.8))
         painter.drawLine(QPointF(rect.left() + 9, rect.top() + 1), QPointF(rect.right() - 9, rect.top() + 1))
         for x in range(int(rect.left()) + 36, int(rect.right()) - 28, 34):
-            painter.setPen(QPen(QColor(255, 255, 255, 7), 1))
+            painter.setPen(QPen(QColor(255, 255, 255, 5), 1))
             painter.drawPoint(QPointF(x, rect.center().y()))
         painter.end()
 

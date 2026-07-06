@@ -926,14 +926,10 @@ class ProjectCard(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
 
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(0, 0, 0, 66 if self._hovered else 52))
-        painter.drawRoundedRect(rect.adjusted(2.0, 5.0, -2.0, 2.0), theme.RADIUS_LG + 1, theme.RADIUS_LG + 1)
-
         border = QColor(theme.FOCUS_RING) if self.hasFocus() else QColor(255, 255, 255, 32 if self._hovered else 16)
         painter.setPen(QPen(border, 1.0))
-        painter.setBrush(QColor(8, 9, 11, 242 if self._hovered else 232))
-        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+        painter.setBrush(QColor(5, 6, 8, 226 if self._hovered else 206))
+        painter.drawRoundedRect(rect, 7, 7)
 
         inset = rect.adjusted(7, 7, -7, -7)
         painter.setPen(QPen(QColor(255, 255, 255, 14 if self._hovered else 7), 0.8))
@@ -944,8 +940,8 @@ class ProjectCard(QFrame):
         painter.drawLine(QPointF(rect.left() + 14, rect.top() + 1.2), QPointF(rect.right() - 14, rect.top() + 1.2))
 
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(236, 240, 242, 82 if self._hovered else 48))
-        painter.drawRoundedRect(QRectF(rect.left() + 2, rect.top() + 20, 2, rect.height() - 40), 1, 1)
+        painter.setBrush(QColor(236, 240, 242, 66 if self._hovered else 36))
+        painter.drawRoundedRect(QRectF(rect.left() + 2, rect.top() + 20, 1.6, rect.height() - 40), 0.8, 0.8)
 
         signal = QLinearGradient(QPointF(rect.left() + 18, rect.bottom() - 1), QPointF(rect.right() - 18, rect.bottom() - 1))
         signal.setColorAt(0.0, QColor(255, 255, 255, 0))
@@ -1341,22 +1337,17 @@ class DiagnosisPanel(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
 
-        shadow = rect.adjusted(2.0, 6.0, -2.0, 2.0)
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(0, 0, 0, 76))
-        painter.drawRoundedRect(shadow, theme.RADIUS_LG + 1, theme.RADIUS_LG + 1)
-
         border = theme.FOCUS_RING if self.hasFocus() else theme.BORDER
         painter.setPen(QPen(QColor(border), 1))
-        painter.setBrush(QColor(10, 11, 13, 238))
-        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+        painter.setBrush(QColor(5, 6, 8, 220))
+        painter.drawRoundedRect(rect, 7, 7)
 
         painter.setPen(QPen(QColor(255, 255, 255, 32), 1.0))
         painter.drawLine(QPointF(rect.left() + 16, rect.top() + 1.2), QPointF(rect.right() - 16, rect.top() + 1.2))
 
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(236, 240, 242, 70))
-        painter.drawRoundedRect(QRectF(rect.left() + 2, rect.top() + 22, 2, rect.height() - 44), 1, 1)
+        painter.setBrush(QColor(236, 240, 242, 54))
+        painter.drawRoundedRect(QRectF(rect.left() + 2, rect.top() + 22, 1.6, rect.height() - 44), 0.8, 0.8)
 
         painter.end()
 
@@ -1792,21 +1783,16 @@ class EmptyMemoryPanel(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
 
-        shadow = rect.adjusted(2.0, 5.0, -2.0, 2.0)
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(0, 0, 0, 82))
-        painter.drawRoundedRect(shadow, theme.RADIUS_LG + 1, theme.RADIUS_LG + 1)
-
         painter.setPen(QPen(QColor(255, 255, 255, 20), 1))
-        painter.setBrush(QColor(10, 11, 13, 236))
-        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+        painter.setBrush(QColor(5, 6, 8, 218))
+        painter.drawRoundedRect(rect, 7, 7)
 
         painter.setPen(QPen(QColor(255, 255, 255, 36), 1.0))
         painter.drawLine(QPointF(rect.left() + 16, rect.top() + 1.2), QPointF(rect.right() - 16, rect.top() + 1.2))
 
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(238, 242, 244, 92))
-        painter.drawRoundedRect(QRectF(rect.left() + 2, rect.top() + 22, 2, rect.height() - 44), 1, 1)
+        painter.setBrush(QColor(238, 242, 244, 70))
+        painter.drawRoundedRect(QRectF(rect.left() + 2, rect.top() + 22, 1.6, rect.height() - 44), 0.8, 0.8)
 
         split_x = rect.left() + rect.width() * 0.58
         painter.setPen(QPen(QColor(255, 255, 255, 14), 1))
@@ -2087,8 +2073,8 @@ class AgentCard(QFrame):
 
         border = QColor(theme.FOCUS_RING if self.hasFocus() else (QColor(255, 255, 255, 42) if lift else QColor(255, 255, 255, 18)))
         painter.setPen(QPen(border, 1.0))
-        painter.setBrush(QColor(5, 6, 8, 218 if self._active else (202 if self._hovered else 176)))
-        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+        painter.setBrush(QColor(3, 4, 6, 206 if self._active else (188 if self._hovered else 158)))
+        painter.drawRoundedRect(rect, 7, 7)
 
         for x in range(int(rect.left()) + 18, int(rect.right()) - 12, 22):
             for y in range(int(rect.top()) + 15, int(rect.bottom()) - 12, 22):
@@ -2101,8 +2087,8 @@ class AgentCard(QFrame):
         painter.drawLine(QPointF(rect.left() + 14, rect.top() + 1.2), QPointF(rect.right() - 14, rect.top() + 1.2))
 
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(_with_alpha(accent, 132 if self._active else (66 if self._hovered else 36)))
-        painter.drawRoundedRect(QRectF(rect.left() + 2, rect.top() + 20, 2, rect.height() - 40), 1, 1)
+        painter.setBrush(_with_alpha(accent, 116 if self._active else (52 if self._hovered else 28)))
+        painter.drawRoundedRect(QRectF(rect.left() + 2, rect.top() + 20, 1.6, rect.height() - 40), 0.8, 0.8)
         painter.setPen(QPen(_with_alpha(accent, 28 if lift else 14), 0.75))
         painter.drawLine(QPointF(rect.left() + 54, rect.top() + 19), QPointF(rect.right() - 22, rect.bottom() - 20))
         painter.drawLine(QPointF(rect.left() + 26, rect.bottom() - 31), QPointF(rect.right() - 44, rect.top() + 22))
@@ -2382,6 +2368,8 @@ class AgentDiscoveryView(QWidget):
             item = self._cards_row.takeAt(0)
             w = item.widget()
             if w is not None:
+                w.hide()
+                w.setParent(None)
                 w.deleteLater()
         self._cards.clear()
         # 重建
