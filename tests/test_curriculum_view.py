@@ -43,7 +43,12 @@ def test_curriculum_sidebar_uses_repair_row_cards(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication
 
-    from debrief.ui.curriculum_view import CurriculumView, _LessonListItem, _LessonProgressRail
+    from debrief.ui.curriculum_view import (
+        CurriculumView,
+        _LessonListItem,
+        _LessonNodeGlyph,
+        _LessonProgressRail,
+    )
 
     app = QApplication.instance() or QApplication([])
     view = CurriculumView()
@@ -60,8 +65,12 @@ def test_curriculum_sidebar_uses_repair_row_cards(monkeypatch) -> None:
         assert set(view._lesson_cards) == {"l1", "l2", "l3"}
         current_card = view._lesson_cards["l2"]
         assert current_card._status_label.text() == "当前"
-        assert "3 概念" in current_card._meta_label.text()
-        assert "1 证据" in current_card._meta_label.text()
+        assert isinstance(current_card._node, _LessonNodeGlyph)
+        assert current_card._node.accessibleName() == "课程节点 02"
+        assert "P2" in current_card._meta_label.text()
+        assert "概念3" in current_card._meta_label.text()
+        assert "证据1" in current_card._meta_label.text()
+        assert "证据1" in current_card.accessibleDescription()
 
         lesson_items = [
             view._sidebar.item(i)

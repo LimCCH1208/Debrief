@@ -28,7 +28,7 @@ Keyboard and Focus:
 - The concept panel empty state exposes title, body, code-evidence -> AI-explanation -> review-index steps, and a reduced-motion-safe trace instead of a decorative-only placeholder.
 - Agent source cards expose source name, provenance blurb, project count, latest activity, active state, and a static agent-memory -> project-index -> replay rail as accessible text.
 - The diagnosis readiness dock exposes ready state, expected knowledge-gap count, last active date, enter action, and a static project-index -> knowledge-gap -> course rail as text-backed state.
-- The curriculum sidebar and top progress rail expose lesson sequence, status text, part, duration, concept count, code-evidence count, and read/total progress text instead of relying on color, icons, or rail fill alone.
+- The curriculum sidebar and top progress rail expose lesson sequence, status text, part, duration, concept count, code-evidence count, and read/total progress text instead of relying on color, icons, node glyphs, or rail fill alone. The latest lesson-node glyph is static support only; each row keeps an accessible name and description with the compressed index metadata.
 - Curriculum sidebar waiting, generating, and error states expose status text and short recovery guidance in addition to the subdued signal rail.
 - Single-lesson generation failures expose the failed lesson title, plain-text model reason, preserved-sidebar continuity, and a standard retry button scoped to the current lesson; the 3D repair signal is explanatory support only.
 - The lesson path intake, checkpoint rail, and final action dock expose the learning path as text: source, content, next step, understanding project evidence, validating with practice, asking AI, and archiving into project memory.
@@ -98,6 +98,8 @@ Visual Evidence:
 - Compact curriculum material progress rail: `tools/test_reports/ui_audit/198_curriculum_material_progress_rail_compact.png`
 - Curriculum repair-path sidebar: `tools/test_reports/ui_audit/111_curriculum_repair_path_sidebar.png`
 - Compact curriculum repair-path sidebar: `tools/test_reports/ui_audit/112_curriculum_repair_path_sidebar_1024.png`
+- Future lesson-node sidebar close-up: `tools/test_reports/ui_audit/238_curriculum_future_lesson_nodes.png`
+- Compact future lesson-node sidebar: `tools/test_reports/ui_audit/239_curriculum_future_lesson_nodes_compact.png`
 - Curriculum sidebar no-project state: `tools/test_reports/ui_audit/119_curriculum_sidebar_state_no_project.png`
 - Curriculum sidebar generating state: `tools/test_reports/ui_audit/120_curriculum_sidebar_state_generating.png`
 - Curriculum sidebar error state: `tools/test_reports/ui_audit/121_curriculum_sidebar_state_error.png`

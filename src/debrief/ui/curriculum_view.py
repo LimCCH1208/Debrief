@@ -266,12 +266,91 @@ def _lesson_meta(spec: LessonSpec) -> str:
     concepts = len(getattr(spec, "concept_refs", []) or [])
     refs = len(getattr(spec, "user_code_refs", []) or [])
     minutes = max(1, int(getattr(spec, "estimated_minutes", 5) or 5))
-    bits = [f"Part {getattr(spec, 'part', 1)}", f"{minutes} 分钟"]
+    bits = [f"P{getattr(spec, 'part', 1)}", f"{minutes}分"]
     if concepts:
-        bits.append(f"{concepts} 概念")
+        bits.append(f"概念{concepts}")
     if refs:
-        bits.append(f"{refs} 证据")
+        bits.append(f"证据{refs}")
     return " · ".join(bits)
+
+
+class _LessonNodeGlyph(QFrame):
+    """Compact material node for one lesson in the repair path list."""
+
+    def __init__(self, spec: LessonSpec, index: int, parent=None):
+        super().__init__(parent)
+        self.spec = spec
+        self._index = index
+        self._active = False
+        self.setFixedSize(38, 42)
+        self.setAccessibleName(f"课程节点 {index + 1:02d}")
+        self.setStyleSheet("background: transparent;")
+
+    def set_active(self, active: bool) -> None:
+        if self._active != active:
+            self._active = active
+            self.update()
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(1.5, 1.5, -1.5, -1.5)
+        status_label, tone = _STATUS_ROW_SPEC.get(self.spec.status, _STATUS_ROW_SPEC["pending"])
+        _ = status_label
+        tone_color = QColor(tone)
+
+        center = QPointF(rect.center().x(), rect.top() + 18.5)
+        radius = 15.0
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(0, 0, 0, 74 if self._active else 48))
+        painter.drawEllipse(QPointF(center.x() + 1.8, center.y() + 2.6), radius + 2.2, radius + 2.2)
+
+        shell = QRadialGradient(QPointF(center.x() - 5.8, center.y() - 7.2), radius * 1.75)
+        shell.setColorAt(0.0, QColor(255, 255, 255, 86 if self._active else 58))
+        shell.setColorAt(0.38, _color(tone_color, 116 if self._active else 78))
+        shell.setColorAt(0.78, QColor(38, 43, 49, 224))
+        shell.setColorAt(1.0, QColor(0, 0, 0, 78))
+        painter.setBrush(QBrush(shell))
+        painter.setPen(QPen(_color(tone_color, 142 if self._active else 86), 1.0))
+        painter.drawEllipse(center, radius, radius)
+
+        orbit_pen = QPen(QColor(255, 255, 255, 34 if self._active else 18), 0.8)
+        painter.setPen(orbit_pen)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.drawEllipse(center, radius * 0.58, radius * 0.34)
+        painter.drawEllipse(center, radius * 0.34, radius * 0.58)
+
+        concepts = min(4, len(getattr(self.spec, "concept_refs", []) or []))
+        refs = min(3, len(getattr(self.spec, "user_code_refs", []) or []))
+        ladder_count = max(2, min(5, concepts + refs))
+        for i in range(ladder_count):
+            t = i / max(1, ladder_count - 1)
+            y = center.y() - 9.2 + 18.4 * t
+            wave = math.sin(t * math.tau) * 5.1
+            painter.setPen(QPen(QColor(255, 255, 255, 24 if self._active else 14), 0.7))
+            painter.drawLine(QPointF(center.x() - wave, y), QPointF(center.x() + wave, y))
+
+        text_font = QFont()
+        text_font.setPointSize(8)
+        text_font.setBold(True)
+        painter.setFont(text_font)
+        painter.setPen(QColor(theme.FG if self._active else theme.FG_DIM))
+        painter.drawText(
+            QRectF(center.x() - 14, center.y() - 8, 28, 16),
+            Qt.AlignmentFlag.AlignCenter,
+            f"{self._index + 1:02d}",
+        )
+
+        dock = QRectF(rect.center().x() - 13, rect.bottom() - 6.5, 26, 4.2)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(0, 0, 0, 80))
+        painter.drawRoundedRect(dock.adjusted(0, 0.8, 0, 0.8), 2.1, 2.1)
+        painter.setBrush(_color(tone_color, 104 if self._active else 62))
+        painter.drawRoundedRect(dock, 2.1, 2.1)
+        painter.setPen(QPen(QColor(255, 255, 255, 28 if self._active else 14), 0.8))
+        painter.drawLine(QPointF(dock.left() + 3, dock.center().y()), QPointF(dock.right() - 3, dock.center().y()))
+        painter.end()
 
 
 class _LessonRowCard(QFrame):
@@ -284,29 +363,25 @@ class _LessonRowCard(QFrame):
         self.spec = spec
         self._index = index
         self._active = False
+        self._hover = False
         self.setObjectName("LessonRowCard")
-        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, False)
+        self.setMouseTracking(True)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setAccessibleName(f"课程修复节点: {index + 1}. {spec.title}")
+        self.setAccessibleDescription(self._accessibility_text())
         self.setToolTip(self._tooltip_text())
 
         root = QHBoxLayout(self)
-        root.setContentsMargins(0, 0, 0, 0)
+        root.setContentsMargins(12, 9, 10, 9)
         root.setSpacing(0)
 
-        self._bar = QFrame()
-        self._bar.setFixedWidth(3)
-        root.addWidget(self._bar)
-
         body_wrap = QHBoxLayout()
-        body_wrap.setContentsMargins(10, 9, 10, 9)
+        body_wrap.setContentsMargins(0, 0, 0, 0)
         body_wrap.setSpacing(10)
 
-        self._node = QLabel(f"{index + 1:02d}")
-        self._node.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self._node.setFixedSize(32, 32)
-        self._node.setStyleSheet("background: transparent;")
+        self._node = _LessonNodeGlyph(spec, index)
         body_wrap.addWidget(self._node, 0, Qt.AlignmentFlag.AlignTop)
 
         text_box = QVBoxLayout()
@@ -336,7 +411,9 @@ class _LessonRowCard(QFrame):
     def set_active(self, active: bool) -> None:
         if self._active != active:
             self._active = active
+            self._node.set_active(active)
             self._refresh_style()
+            self.update()
 
     def _tooltip_text(self) -> str:
         concepts = ", ".join((getattr(self.spec, "concept_refs", []) or [])[:4])
@@ -345,29 +422,16 @@ class _LessonRowCard(QFrame):
             return f"{self.spec.title}\n{meta}\n概念: {concepts}"
         return f"{self.spec.title}\n{meta}"
 
+    def _accessibility_text(self) -> str:
+        status_label, _tone = _STATUS_ROW_SPEC.get(self.spec.status, _STATUS_ROW_SPEC["pending"])
+        return f"{status_label}; {_lesson_meta(self.spec)}"
+
     def _refresh_style(self) -> None:
         status_label, tone = _STATUS_ROW_SPEC.get(self.spec.status, _STATUS_ROW_SPEC["pending"])
-        border = theme.BORDER_HOT if self._active else theme.BORDER_SOFT
-        background = theme.BG_ELEVATED if self._active else theme.BG_SURFACE
         title_color = theme.FG if self._active else "#E4E6EB"
         meta_color = theme.FG_DIM if self._active else theme.FG_FAINT
-        node_bg = theme.ACCENT_SOFT if self._active else "rgba(255,255,255,14)"
         self.setStyleSheet(
-            f"QFrame#LessonRowCard {{ background: {background}; "
-            f"border: 1px solid {border}; border-radius: {theme.RADIUS_LG}px; }}"
-            f"QFrame#LessonRowCard:hover {{ background: {theme.BG_ELEVATED}; "
-            f"border: 1px solid {theme.BORDER}; }}"
-            f"QFrame#LessonRowCard:focus {{ border: 1px solid {theme.FOCUS_RING}; }}"
-        )
-        self._bar.setStyleSheet(
-            f"background: {tone if self._active else 'rgba(255,255,255,24)'}; "
-            f"border-top-left-radius: {theme.RADIUS_LG}px; "
-            f"border-bottom-left-radius: {theme.RADIUS_LG}px;"
-        )
-        self._node.setStyleSheet(
-            f"color: {theme.FG if self._active else theme.FG_DIM}; "
-            f"background: {node_bg}; border: 1px solid {tone}; "
-            "border-radius: 16px; font-size: 11px; font-weight: 700;"
+            "QFrame#LessonRowCard { background: transparent; border: none; }"
         )
         self._title.setStyleSheet(
             f"color: {title_color}; background: transparent; "
@@ -382,6 +446,75 @@ class _LessonRowCard(QFrame):
             f"border: 1px solid {theme.BORDER_SOFT}; border-radius: 7px; "
             "padding: 3px 5px; font-size: 10px; font-weight: 700;"
         )
+        self.update()
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        status_label, tone = _STATUS_ROW_SPEC.get(self.spec.status, _STATUS_ROW_SPEC["pending"])
+        _ = status_label
+        tone_color = QColor(tone)
+
+        shadow_alpha = 68 if self._active else 38
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(0, 0, 0, shadow_alpha))
+        painter.drawRoundedRect(rect.adjusted(1.6, 2.4, -1.0, 1.8), theme.RADIUS_LG, theme.RADIUS_LG)
+
+        base = QLinearGradient(rect.topLeft(), rect.bottomRight())
+        base.setColorAt(0.0, QColor(255, 255, 255, 14 if self._active else 9))
+        glow = QColor(tone_color)
+        glow.setAlpha(32 if self._active else (20 if self._hover else 12))
+        base.setColorAt(0.42, glow)
+        base.setColorAt(0.72, QColor(34, 38, 44, 226 if self._active else 210))
+        base.setColorAt(1.0, QColor(13, 15, 18, 72))
+        border_alpha = 118 if self._active else (62 if self._hover else 34)
+        painter.setPen(QPen(_color(tone_color, border_alpha), 1.0))
+        painter.setBrush(QBrush(base))
+        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+
+        spine = QLinearGradient(QPointF(rect.left(), rect.top()), QPointF(rect.left(), rect.bottom()))
+        spine.setColorAt(0.0, QColor(255, 255, 255, 44 if self._active else 24))
+        spine.setColorAt(0.48, _color(tone_color, 166 if self._active else 86))
+        spine.setColorAt(1.0, QColor(255, 255, 255, 12))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QBrush(spine))
+        painter.drawRoundedRect(QRectF(rect.left(), rect.top() + 8, 3.0, rect.height() - 16), 1.5, 1.5)
+
+        rail_left = rect.left() + 56
+        rail_right = rect.right() - 24
+        rail_y = rect.bottom() - 8
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(QColor(255, 255, 255, 16 if self._active else 10), 0.8))
+        painter.drawLine(QPointF(rail_left, rail_y), QPointF(rail_right, rail_y))
+        refs = min(4, len(getattr(self.spec, "user_code_refs", []) or []))
+        concepts = min(4, len(getattr(self.spec, "concept_refs", []) or []))
+        total_marks = max(2, concepts + refs)
+        for i in range(total_marks):
+            x = rail_left + (rail_right - rail_left) * i / max(1, total_marks - 1)
+            active_mark = i < concepts
+            mark_color = tone_color if active_mark else QColor(theme.FG_DIM)
+            painter.setPen(QPen(_color(mark_color, 88 if self._active else 52), 0.8))
+            painter.setBrush(_color(mark_color, 40 if self._active else 24))
+            radius = 2.1 if active_mark else 1.7
+            painter.drawEllipse(QPointF(x, rail_y), radius, radius)
+
+        if self.hasFocus():
+            painter.setPen(QPen(QColor(theme.FOCUS_RING), 1.2))
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.drawRoundedRect(rect.adjusted(2, 2, -2, -2), theme.RADIUS_MD, theme.RADIUS_MD)
+
+        painter.end()
+
+    def enterEvent(self, event):  # noqa: N802 - Qt override
+        self._hover = True
+        self.update()
+        super().enterEvent(event)
+
+    def leaveEvent(self, event):  # noqa: N802 - Qt override
+        self._hover = False
+        self.update()
+        super().leaveEvent(event)
 
     def mousePressEvent(self, ev):  # noqa: N802 - Qt override
         if ev.button() == Qt.MouseButton.LeftButton:
@@ -402,7 +535,8 @@ class _LessonListItem(QListWidgetItem):
     def __init__(self, spec: LessonSpec, index: int):
         super().__init__()
         self.spec = spec
-        self.setText(f"{index + 1}. {spec.title}")
+        self.setText("")
+        self.setToolTip(f"{index + 1}. {spec.title}")
         self.setSizeHint(QSize(0, 76))
 
 
