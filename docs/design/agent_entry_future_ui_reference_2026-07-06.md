@@ -545,3 +545,32 @@ Verification screenshots:
 
 - `tools/test_reports/ui_audit/350_agent_project_trace_rail_monochrome.png`
 - `tools/test_reports/ui_audit/351_agent_project_trace_rail_compact_refined.png`
+
+## Agent Empty Intake Follow-Up
+
+The no-project Agent entry state now feels less like nested product cards and
+more like a waiting digital intake field:
+
+- `_MemoryIntakeTrace` and `_EmptyMemoryStageRail` no longer draw their own
+  rounded panels inside `EmptyMemoryPanel`; both are now transparent trace /
+  receipt instruments with pixel readouts and cold-white nodes.
+- Direct debt-tone references were removed from the empty intake traces, so the
+  state stays monochrome even before a project has been selected.
+- `ProjectIntakeSignal` keeps the DNA-style drag target, but its shell was
+  reduced from a heavy dock to a transparent line frame with only a faint inner
+  field and three edge points.
+- The composition follows Nothing/Vercel dot-line precision and Raycast-style
+  command restraint, keeping Endel-like quiet motion for the waiting state.
+
+Reference links:
+
+- https://nothing.tech/
+- https://vercel.com/
+- https://www.raycast.com/
+- https://endel.io/
+
+Verification screenshots:
+
+- `tools/test_reports/ui_audit/352_agent_empty_memory_current_before_intake_refine.png`
+- `tools/test_reports/ui_audit/353_agent_empty_memory_dematerialized_intake.png`
+- `tools/test_reports/ui_audit/354_agent_empty_memory_intake_dock_dematerialized.png`

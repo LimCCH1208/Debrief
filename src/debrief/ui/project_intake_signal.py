@@ -94,29 +94,25 @@ class ProjectIntakeSignal(QFrame):
         painter.end()
 
     def _paint_shell(self, painter: QPainter, rect: QRectF) -> None:
-        shadow = rect.adjusted(2.0, 5.0, -2.0, 1.5)
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(0, 0, 0, 72))
-        painter.drawRoundedRect(shadow, theme.RADIUS_LG + 1, theme.RADIUS_LG + 1)
-
-        painter.setPen(QPen(QColor(255, 255, 255, 18), 1))
-        painter.setBrush(QColor(8, 9, 11, 232))
-        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
-
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(255, 255, 255, 5))
+        painter.setBrush(QColor(255, 255, 255, 4))
         painter.drawRoundedRect(
             QRectF(rect.left() + rect.width() * 0.18, rect.top() + 1, rect.width() * 0.58, rect.height() - 2),
             theme.RADIUS_LG,
             theme.RADIUS_LG,
         )
 
-        painter.setPen(QPen(QColor(255, 255, 255, 28), 1.0))
+        painter.setPen(QPen(QColor(255, 255, 255, 18), 0.9))
+        painter.setBrush(QColor(2, 3, 5, 112))
+        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+
+        painter.setPen(QPen(QColor(255, 255, 255, 30), 0.85))
         painter.drawLine(QPointF(rect.left() + 12, rect.top() + 1.2), QPointF(rect.right() - 12, rect.top() + 1.2))
 
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(236, 240, 242, 72))
-        painter.drawRoundedRect(QRectF(rect.left() + 2, rect.top() + 9, 2.0, rect.height() - 18), 1, 1)
+        for index in range(3):
+            y = rect.top() + 13 + index * 7
+            painter.setPen(QPen(QColor(255, 255, 255, 42 - index * 10), 1.0))
+            painter.drawPoint(QPointF(rect.left() + 3, y))
 
     def _paint_compact(self, painter: QPainter, rect: QRectF) -> None:
         copy_w = min(236.0, max(176.0, rect.width() * 0.35))

@@ -1335,20 +1335,48 @@ class _MemoryIntakeTrace(QFrame):
         super().paintEvent(event)
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-        rect = QRectF(self.rect()).adjusted(0.5, 4.5, -0.5, -4.5)
+        rect = QRectF(self.rect()).adjusted(0.5, 3.5, -0.5, -3.5)
 
-        painter.setPen(QPen(QColor(255, 255, 255, 18), 1))
-        painter.setBrush(QColor(9, 10, 12, 226))
-        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+        _draw_pixel_text(
+            painter,
+            QPointF(rect.left() + 2, rect.top() + 2),
+            "MEMORY TRACE",
+            scale=1,
+            color=_with_alpha(theme.FG_FAINT, 158),
+        )
+        route = "LOCAL / INDEX / REVIEW"
+        route_size = _pixel_text_size(route, scale=1)
+        _draw_pixel_text(
+            painter,
+            QPointF(rect.right() - route_size.width() - 2, rect.top() + 2),
+            route,
+            scale=1,
+            color=_with_alpha(theme.FG_FAINT, 128),
+        )
 
-        center_y = rect.center().y() - 1
+        signal_rect = rect.adjusted(10, 16, -10, -5)
+        center_y = signal_rect.center().y() - 1
         nodes = [
-            ("agent", "记忆", QPointF(rect.left() + rect.width() * 0.17, center_y), theme.DEBT_MUTED),
-            ("index", "索引", QPointF(rect.center().x(), center_y + 3), theme.DEBT_PRIMARY),
-            ("repair", "复盘", QPointF(rect.right() - rect.width() * 0.17, center_y), theme.DEBT_RISK),
+            ("agent", "记忆", QPointF(signal_rect.left() + signal_rect.width() * 0.17, center_y)),
+            ("index", "索引", QPointF(signal_rect.center().x(), center_y + 3)),
+            ("repair", "复盘", QPointF(signal_rect.right() - signal_rect.width() * 0.17, center_y)),
         ]
         start = nodes[0][2]
         end = nodes[-1][2]
+
+        floor = QPolygonF([
+            QPointF(signal_rect.left() + 10, center_y + 15),
+            QPointF(signal_rect.right() - 10, center_y + 15),
+            QPointF(signal_rect.right() - 1, signal_rect.bottom() - 2),
+            QPointF(signal_rect.left() + 1, signal_rect.bottom() - 2),
+        ])
+        material = QLinearGradient(signal_rect.topLeft(), signal_rect.bottomRight())
+        material.setColorAt(0.0, QColor(255, 255, 255, 0))
+        material.setColorAt(0.52, QColor(255, 255, 255, 8))
+        material.setColorAt(1.0, QColor(255, 255, 255, 2))
+        painter.setPen(QPen(QColor(255, 255, 255, 9), 0.7))
+        painter.setBrush(QBrush(material))
+        painter.drawPolygon(floor)
 
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.setPen(QPen(QColor(0, 0, 0, 44), 3.0))
@@ -1398,19 +1426,26 @@ class _MemoryIntakeTrace(QFrame):
         painter.setBrush(QColor(242, 242, 247, 150))
         painter.drawEllipse(pulse, 2.5, 2.5)
 
-        for idx, (_key, label, point, tone) in enumerate(nodes):
+        for idx, (_key, label, point) in enumerate(nodes):
             active = idx == 1
             radius = 8.2 if active else 6.6
-            painter.setBrush(QColor(0, 0, 0, 42))
-            painter.drawEllipse(QPointF(point.x() + 1.4, point.y() + 2.0), radius + 2.8, radius + 2.8)
-            painter.setBrush(QColor(236, 240, 242, 120 if active else 72))
+            painter.setBrush(QColor(246, 248, 250, 20 if active else 10))
+            painter.drawEllipse(point, radius + 3.0, radius + 3.0)
+            node = QLinearGradient(
+                QPointF(point.x() - radius, point.y() - radius),
+                QPointF(point.x() + radius, point.y() + radius),
+            )
+            node.setColorAt(0.0, QColor(255, 255, 255, 58 if active else 34))
+            node.setColorAt(0.52, QColor(188, 196, 204, 96 if active else 56))
+            node.setColorAt(1.0, QColor(0, 0, 0, 76))
+            painter.setBrush(QBrush(node))
             painter.drawEllipse(point, radius, radius)
             painter.setBrush(Qt.BrushStyle.NoBrush)
             painter.setPen(QPen(QColor(255, 255, 255, 132 if active else 82), 1.1))
             painter.drawEllipse(point, radius, radius)
             painter.setPen(QPen(QColor(theme.FG_DIM if not active else theme.FG)))
             painter.drawText(
-                QRectF(point.x() - 24, rect.bottom() - 19, 48, 13),
+                QRectF(point.x() - 24, signal_rect.bottom() - 14, 48, 13),
                 Qt.AlignmentFlag.AlignCenter,
                 label,
             )
@@ -1422,9 +1457,9 @@ class _EmptyMemoryStageRail(QFrame):
     """Static intake receipt for the empty project-memory state."""
 
     _STAGES = (
-        ("来源", "agent 记忆", theme.DEBT_PRIMARY),
-        ("索引", "本地项目", theme.FG_DIM),
-        ("复盘", "学习路径", theme.DEBT_RISK),
+        ("来源", "agent 记忆"),
+        ("索引", "本地项目"),
+        ("复盘", "学习路径"),
     )
 
     def __init__(self, parent=None):
@@ -1443,13 +1478,9 @@ class _EmptyMemoryStageRail(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 1.5, -0.5, -1.5)
 
-        painter.setPen(QPen(QColor(255, 255, 255, 16), 1))
-        painter.setBrush(QColor(9, 10, 12, 228))
-        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
-
         _draw_pixel_text(
             painter,
-            QPointF(rect.left() + 12, rect.top() + 8),
+            QPointF(rect.left() + 2, rect.top() + 7),
             "INTAKE RECEIPT",
             scale=1,
             color=QColor(theme.FG_FAINT),
@@ -1457,23 +1488,38 @@ class _EmptyMemoryStageRail(QFrame):
         waiting_size = _pixel_text_size("WAITING", scale=1)
         _draw_pixel_text(
             painter,
-            QPointF(rect.right() - 12 - waiting_size.width(), rect.top() + 8),
+            QPointF(rect.right() - 2 - waiting_size.width(), rect.top() + 7),
             "WAITING",
             scale=1,
             color=QColor(theme.FG_FAINT),
         )
 
-        content = rect.adjusted(12, 28, -12, -12)
+        content = rect.adjusted(6, 28, -6, -9)
         cell_w = content.width() / len(self._STAGES)
         connector_y = content.top() + 21
         left = content.left() + cell_w * 0.16
         right = content.right() - cell_w * 0.16
+
+        floor = QPolygonF([
+            QPointF(content.left() + 12, connector_y + 13),
+            QPointF(content.right() - 12, connector_y + 13),
+            QPointF(content.right(), content.bottom() - 3),
+            QPointF(content.left(), content.bottom() - 3),
+        ])
+        material = QLinearGradient(content.topLeft(), content.bottomRight())
+        material.setColorAt(0.0, QColor(255, 255, 255, 0))
+        material.setColorAt(0.55, QColor(255, 255, 255, 7))
+        material.setColorAt(1.0, QColor(255, 255, 255, 2))
+        painter.setPen(QPen(QColor(255, 255, 255, 8), 0.7))
+        painter.setBrush(QBrush(material))
+        painter.drawPolygon(floor)
+
         painter.setPen(QPen(QColor(0, 0, 0, 42), 2.8))
         painter.drawLine(QPointF(left, connector_y + 1.3), QPointF(right, connector_y + 1.3))
         painter.setPen(QPen(QColor(255, 255, 255, 42), 1.0))
         painter.drawLine(QPointF(left, connector_y), QPointF(right, connector_y))
 
-        for index, (label, value, tone) in enumerate(self._STAGES):
+        for index, (label, value) in enumerate(self._STAGES):
             cell = QRectF(content.left() + cell_w * index, content.top(), cell_w, content.height())
             if index:
                 painter.setPen(QPen(QColor(255, 255, 255, 14), 1))
@@ -1482,9 +1528,16 @@ class _EmptyMemoryStageRail(QFrame):
             node = QPointF(cell.center().x(), connector_y)
             radius = 4.8 if index == 1 else 4.1
             painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(0, 0, 0, 44))
-            painter.drawEllipse(QPointF(node.x() + 1.0, node.y() + 1.5), radius + 1.8, radius + 1.8)
-            painter.setBrush(QColor(236, 240, 242, 112 if index == 1 else 66))
+            painter.setBrush(QColor(246, 248, 250, 18 if index == 1 else 8))
+            painter.drawEllipse(node, radius + 2.8, radius + 2.8)
+            node_brush = QLinearGradient(
+                QPointF(node.x() - radius, node.y() - radius),
+                QPointF(node.x() + radius, node.y() + radius),
+            )
+            node_brush.setColorAt(0.0, QColor(255, 255, 255, 54 if index == 1 else 30))
+            node_brush.setColorAt(0.52, QColor(186, 194, 202, 86 if index == 1 else 48))
+            node_brush.setColorAt(1.0, QColor(0, 0, 0, 72))
+            painter.setBrush(QBrush(node_brush))
             painter.setPen(QPen(QColor(255, 255, 255, 130 if index == 1 else 78), 0.9))
             painter.drawEllipse(node, radius, radius)
 
