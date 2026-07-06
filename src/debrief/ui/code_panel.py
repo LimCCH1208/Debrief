@@ -67,11 +67,39 @@ def _code_metrics(text: str) -> dict[str, int]:
     return {"lines": len(lines), "non_empty": non_empty, "symbols": symbols, "classes": classes}
 
 
+def _paint_corner_frame(
+    painter: QPainter,
+    rect: QRectF,
+    *,
+    alpha: int = 20,
+    corner: float = 14.0,
+) -> None:
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    painter.setPen(QPen(QColor(255, 255, 255, alpha), 0.72))
+    painter.drawLine(QPointF(rect.left(), rect.top() + corner), QPointF(rect.left(), rect.top()))
+    painter.drawLine(QPointF(rect.left(), rect.top()), QPointF(rect.left() + corner, rect.top()))
+    painter.drawLine(QPointF(rect.right() - corner, rect.top()), QPointF(rect.right(), rect.top()))
+    painter.drawLine(QPointF(rect.right(), rect.top()), QPointF(rect.right(), rect.top() + corner))
+    painter.drawLine(QPointF(rect.left(), rect.bottom() - corner), QPointF(rect.left(), rect.bottom()))
+    painter.drawLine(QPointF(rect.left(), rect.bottom()), QPointF(rect.left() + corner, rect.bottom()))
+    painter.drawLine(QPointF(rect.right() - corner, rect.bottom()), QPointF(rect.right(), rect.bottom()))
+    painter.drawLine(QPointF(rect.right(), rect.bottom() - corner), QPointF(rect.right(), rect.bottom()))
+
+
+def _paint_top_signal(painter: QPainter, rect: QRectF, *, alpha: int = 34) -> None:
+    signal = QLinearGradient(QPointF(rect.left() + 18, rect.top() + 1.2), QPointF(rect.right() - 18, rect.top() + 1.2))
+    signal.setColorAt(0.0, QColor(255, 255, 255, 0))
+    signal.setColorAt(0.34, QColor(255, 255, 255, alpha))
+    signal.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setPen(QPen(QBrush(signal), 0.72))
+    painter.drawLine(QPointF(rect.left() + 18, rect.top() + 1.2), QPointF(rect.right() - 18, rect.top() + 1.2))
+
+
 def _metric_label_qss(color: str = theme.FG_DIM) -> str:
     return (
-        f"color: {color}; background: rgba(8,9,11,220); "
-        "border: 1px solid rgba(255,255,255,22); border-radius: 8px; "
-        "padding: 5px 9px; font-size: 11px; font-weight: 640;"
+        f"color: {color}; background: transparent; "
+        "border: none; border-top: 1px solid rgba(255,255,255,28); "
+        "padding: 5px 2px 2px 2px; font-size: 11px; font-weight: 640;"
     )
 
 
@@ -390,9 +418,14 @@ class _FileEvidenceTreeDelegate(QStyledItemDelegate):
         if selected or hovered:
             painter.save()
             rect = QRectF(option.rect).adjusted(2.0, 2.0, -2.0, -2.0)
-            painter.setPen(QPen(QColor(255, 255, 255, 36 if selected else 18), 1))
-            painter.setBrush(QColor(255, 255, 255, 9 if selected else 5))
-            painter.drawRoundedRect(rect, theme.RADIUS_MD, theme.RADIUS_MD)
+            wash = QLinearGradient(rect.topLeft(), rect.topRight())
+            wash.setColorAt(0.0, QColor(255, 255, 255, 8 if selected else 4))
+            wash.setColorAt(0.65, QColor(255, 255, 255, 2))
+            wash.setColorAt(1.0, QColor(255, 255, 255, 0))
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QBrush(wash))
+            painter.drawRect(rect)
+            _paint_corner_frame(painter, rect, alpha=30 if selected else 17, corner=8.0)
             if selected:
                 spine = QRectF(rect.left() + 2.0, rect.top() + 5.0, 2.2, rect.height() - 10.0)
                 painter.setPen(Qt.PenStyle.NoPen)
@@ -426,9 +459,8 @@ class _CodeEvidenceIntakeSignal(QWidget):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 3.5, -0.5, -3.5)
 
-        painter.setPen(QPen(QColor(255, 255, 255, 18), 1))
-        painter.setBrush(QColor(8, 9, 11, 232))
-        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+        _paint_corner_frame(painter, rect, alpha=16, corner=12.0)
+        _paint_top_signal(painter, rect, alpha=24)
 
         floor = rect.adjusted(26, rect.height() * 0.52, -26, -14)
         vanish = QPointF(rect.center().x(), rect.top() + 16)
@@ -453,9 +485,7 @@ class _CodeEvidenceIntakeSignal(QWidget):
 
         scan_left = points[1].x() - 34
         scan_rect = QRectF(scan_left, y - 24, 68, 48)
-        painter.setPen(QPen(QColor(255, 255, 255, 26), 1))
-        painter.setBrush(QColor(255, 255, 255, 6))
-        painter.drawRoundedRect(scan_rect, 6, 6)
+        _paint_corner_frame(painter, scan_rect, alpha=20, corner=6.0)
 
         for offset in (-11, 0, 11):
             painter.setPen(QPen(QColor(255, 255, 255, 18), 1))
@@ -498,9 +528,7 @@ class _CodeEvidenceIntakeCard(QFrame):
         self.setMaximumHeight(390)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self.setStyleSheet(
-            "QFrame#CodeEvidenceIntakeCard { background: #07080A; "
-            "border: 1px solid rgba(255,255,255,20); border-left: 2px solid rgba(236,240,242,110); "
-            "border-radius: 8px; }"
+            "QFrame#CodeEvidenceIntakeCard { background: transparent; border: none; }"
             "QLabel { background: transparent; }"
         )
         root = QVBoxLayout(self)
@@ -512,9 +540,9 @@ class _CodeEvidenceIntakeCard(QFrame):
         top.setSpacing(10)
         self._badge = QLabel("证据待接入")
         self._badge.setStyleSheet(
-            "color: rgba(242,242,247,190); background: rgba(255,255,255,5); "
-            "border: 1px solid rgba(255,255,255,18); border-radius: 7px; "
-            "padding: 4px 8px; font-size: 10px; font-weight: 760; font-family: Menlo;"
+            "color: rgba(242,242,247,190); background: transparent; "
+            "border: none; border-left: 1px solid rgba(255,255,255,44); "
+            "padding: 4px 0 4px 8px; font-size: 10px; font-weight: 760; font-family: Menlo;"
         )
         self._badge.setFixedHeight(28)
         top.addWidget(self._badge, 0, Qt.AlignmentFlag.AlignTop)
@@ -582,6 +610,23 @@ class _CodeEvidenceIntakeCard(QFrame):
         self._row_values["下一步"].setText(next_step)
         self.setAccessibleDescription(f"{title}。{body}")
 
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        _paint_corner_frame(painter, rect, alpha=17, corner=14.0)
+        _paint_top_signal(painter, rect, alpha=30)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(238, 242, 244, 46))
+        painter.drawRoundedRect(QRectF(rect.left() + 2, rect.top() + 20, 1.6, rect.height() - 40), 0.8, 0.8)
+        horizon = QPointF(rect.left() + rect.width() * 0.50, rect.top() + rect.height() * 0.44)
+        painter.setPen(QPen(QColor(255, 255, 255, 5), 0.65))
+        for index in range(7):
+            x = rect.left() + 28 + (rect.width() - 56) * index / 6
+            painter.drawLine(QPointF(x, rect.bottom() - 18), horizon)
+        painter.end()
+
 
 class _CodeEvidenceRouteStrip(QWidget):
     """Compact route strip for the active code evidence context."""
@@ -628,9 +673,7 @@ class _CodeEvidenceRouteStrip(QWidget):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 4.5, -0.5, -4.5)
 
-        painter.setPen(QPen(QColor(255, 255, 255, 16), 0.8))
-        painter.setBrush(QColor(8, 9, 11, 226))
-        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+        _paint_corner_frame(painter, rect, alpha=13, corner=9.0)
 
         left = rect.left() + 17
         right = rect.right() - 17
@@ -755,22 +798,10 @@ class _CodeViewportShell(QFrame):
         if rect.width() <= 0 or rect.height() <= 0:
             return
 
-        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        material.setColorAt(0.0, QColor(9, 10, 12, 244))
-        material.setColorAt(0.62, QColor(4, 5, 6, 250))
-        material.setColorAt(1.0, QColor(12, 13, 15, 242))
-        painter.setPen(QPen(QColor(255, 255, 255, 24), 1.0))
-        painter.setBrush(material)
-        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+        _paint_corner_frame(painter, rect, alpha=18, corner=16.0)
+        _paint_top_signal(painter, rect, alpha=30)
 
         header = QRectF(rect.left() + 1, rect.top() + 1, rect.width() - 2, 25)
-        header_wash = QLinearGradient(header.topLeft(), header.topRight())
-        header_wash.setColorAt(0.0, QColor(255, 255, 255, 10))
-        header_wash.setColorAt(0.48, QColor(255, 255, 255, 4))
-        header_wash.setColorAt(1.0, QColor(255, 255, 255, 9))
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(header_wash)
-        painter.drawRoundedRect(header, theme.RADIUS_LG, theme.RADIUS_LG)
         painter.fillRect(QRectF(header.left(), header.bottom() - 1.0, header.width(), 1.0), QColor(255, 255, 255, 18))
 
         label_font = QFont("Menlo", 7)
@@ -824,8 +855,9 @@ class _CodeViewportShell(QFrame):
 
         inner = rect.adjusted(7.0, 26.0, -7.0, -7.0)
         painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(QPen(QColor(255, 255, 255, 18), 0.9))
-        painter.drawRoundedRect(inner, theme.RADIUS_MD, theme.RADIUS_MD)
+        painter.setPen(QPen(QColor(255, 255, 255, 12), 0.75))
+        painter.drawLine(QPointF(inner.left(), inner.top()), QPointF(inner.right(), inner.top()))
+        painter.drawLine(QPointF(inner.left(), inner.bottom()), QPointF(inner.right(), inner.bottom()))
 
         bracket = 20.0
         painter.setPen(QPen(QColor(255, 255, 255, 66), 0.9))
@@ -845,26 +877,44 @@ class _CodeViewportShell(QFrame):
         painter.end()
 
 
+class _CodeEvidenceHeader(QFrame):
+    """Dematerialized code-evidence status rail."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setObjectName("CodeEvidenceHeader")
+        self.setMinimumHeight(76)
+        self.setMaximumHeight(86)
+        self.setStyleSheet(
+            "QFrame#CodeEvidenceHeader { background: transparent; border: none; }"
+            "QLabel { background: transparent; }"
+        )
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        _paint_corner_frame(painter, rect, alpha=16, corner=13.0)
+        _paint_top_signal(painter, rect, alpha=30)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(238, 242, 244, 38))
+        painter.drawRoundedRect(QRectF(rect.left() + 2, rect.top() + 16, 1.5, rect.height() - 32), 0.75, 0.75)
+        painter.end()
+
+
 class CodePanel(QWidget):
     file_opened = Signal(str, int)         # (file_path, line=1)
     line_focused = Signal(str, int, str)   # (file_path, line, line_text)
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setStyleSheet("CodePanel { background: #040507; }")
+        self.setStyleSheet("CodePanel { background: #010204; }")
         layout = QVBoxLayout(self)
         layout.setContentsMargins(10, 10, 6, 10)
         layout.setSpacing(9)
 
-        header = QFrame()
-        header.setObjectName("CodeEvidenceHeader")
-        header.setMinimumHeight(76)
-        header.setMaximumHeight(86)
-        header.setStyleSheet(
-            "QFrame#CodeEvidenceHeader { background: #07080A; "
-            "border: 1px solid rgba(255,255,255,18); border-radius: 8px; }"
-            "QLabel { background: transparent; }"
-        )
+        header = _CodeEvidenceHeader()
         header_layout = QHBoxLayout(header)
         header_layout.setContentsMargins(13, 10, 13, 10)
         header_layout.setSpacing(11)
@@ -912,9 +962,8 @@ class CodePanel(QWidget):
         self._tree.setMinimumWidth(180)
         self._tree.setMaximumWidth(360)
         self._tree.setStyleSheet(
-            "QTreeView { background: #07080A; "
-            "border: 1px solid rgba(255,255,255,18); "
-            "border-radius: 8px; padding: 6px; color: rgba(242,242,247,218); }"
+            "QTreeView { background: transparent; "
+            "border: none; padding: 6px; color: rgba(242,242,247,218); }"
             f"QTreeView::item {{ padding: 7px 8px; border-radius: {theme.RADIUS_MD}px; }}"
             "QTreeView::item:hover { background: transparent; }"
             f"QTreeView::item:selected {{ background: transparent; color: {theme.FG}; }}"
