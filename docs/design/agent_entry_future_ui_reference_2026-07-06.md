@@ -430,3 +430,32 @@ Verification screenshots:
 
 - `tools/test_reports/ui_audit/340_import_issue_intake_diagnostic_pixel_lab.png`
 - `tools/test_reports/ui_audit/341_import_issue_missing_folder_pixel_lab.png`
+
+## Thinking Indicator Pixel Signal Follow-Up
+
+The long-running AI generation state now uses pixel typography as a restrained
+machine-status layer instead of a retro skin:
+
+- The old repair-map widget was replaced with a local `GenerationSignalCore`
+  that renders a grayscale knowledge-DNA signal, score nodes, and a tiny
+  `REPAIR QUEUE` readout.
+- Pixel labels are limited to system codes such as `SIGNAL CORE`, `KNOWLEDGE
+  DNA`, `GENERATION PATH`, `NODE`, and `AI GENERATION`; all Chinese teaching
+  copy stays in the normal readable UI font.
+- Blue accents and colored debt tones were removed from the stage rail, tip
+  panel, compact grading state, and active pulse. Motion now comes from a
+  cold-white scan beam and line pulse.
+- The compact grading preset keeps the same signal language but collapses into
+  a single horizontal answer-check rail so the effect is present without making
+  the whole UI feel animated or decorative.
+
+Reference links:
+
+- https://www.awwwards.com/websites/typography/
+- https://www.awwwards.com/inspiration/pixel-transition-eduard-bodak-portfolio
+- https://medium.com/design-bootcamp/web-design-style-website-with-pixels-757e41ac447e
+
+Verification screenshots:
+
+- `tools/test_reports/ui_audit/344_thinking_indicator_generation_signal_core_pixel_lab.png`
+- `tools/test_reports/ui_audit/345_thinking_indicator_grade_signal_core_pixel_lab.png`

@@ -13,6 +13,7 @@
 """
 from __future__ import annotations
 
+import math
 import time
 
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer
@@ -22,7 +23,22 @@ from PySide6.QtWidgets import (
 )
 
 from . import theme
-from .debt_map import DebtMapWidget
+from .agent_discovery_view import _PixelLabel, _draw_pixel_text, _pixel_text_size
+
+
+_NODE_DIM = "#777F89"
+_NODE_MID = "#B7BFC8"
+_NODE_HOT = "#F2F5F8"
+_PANEL_SURFACE = "#111318"
+_PANEL_EDGE = "rgba(255,255,255,26)"
+
+_SIGNAL_AXES = (
+    ("path", "路径", "PATH"),
+    ("concept", "概念", "CONCEPT"),
+    ("test", "测试", "TEST"),
+    ("arch", "架构", "ARCH"),
+    ("dep", "依赖", "DEP"),
+)
 
 
 # 每个场景的文案 + 预期耗时
@@ -122,22 +138,28 @@ class _GenerationStageRail(QFrame):
         rect = QRectF(self.rect()).adjusted(0.5, 2.5, -0.5, -2.5)
 
         material = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        material.setColorAt(0.0, QColor(255, 255, 255, 8))
-        material.setColorAt(0.46, _alpha(theme.DEBT_PRIMARY, 17))
+        material.setColorAt(0.0, QColor(255, 255, 255, 9))
+        material.setColorAt(0.46, _alpha(_NODE_MID, 12))
         material.setColorAt(1.0, QColor(0, 0, 0, 0))
         painter.setPen(QPen(QColor(255, 255, 255, 23), 1))
         painter.setBrush(QBrush(material))
         painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
 
-        title_font = QFont()
-        title_font.setPointSize(8)
-        title_font.setBold(True)
-        painter.setFont(title_font)
-        painter.setPen(QColor(theme.ACCENT))
-        painter.drawText(
-            QRectF(rect.left() + 12, rect.top() + 8, rect.width() - 24, 14),
-            Qt.AlignmentFlag.AlignLeft,
-            "生成链路",
+        _draw_pixel_text(
+            painter,
+            QPointF(rect.left() + 12, rect.top() + 9),
+            "GENERATION PATH",
+            scale=1,
+            color=_alpha(_NODE_DIM, 170),
+        )
+        active_code = f"NODE {self._active_index + 1}"
+        active_size = _pixel_text_size(active_code, scale=1)
+        _draw_pixel_text(
+            painter,
+            QPointF(rect.right() - active_size.width() - 12, rect.top() + 9),
+            active_code,
+            scale=1,
+            color=_alpha(_NODE_HOT, 170),
         )
 
         meta_font = QFont()
@@ -145,12 +167,12 @@ class _GenerationStageRail(QFrame):
         painter.setFont(meta_font)
         painter.setPen(QColor(theme.FG_FAINT))
         painter.drawText(
-            QRectF(rect.left() + 12, rect.top() + 22, rect.width() - 24, 14),
+            QRectF(rect.left() + 12, rect.top() + 24, rect.width() - 24, 14),
             Qt.AlignmentFlag.AlignLeft,
             f"{len(self._stages) or 0} 阶段 · 已等待 {self._elapsed} 秒",
         )
 
-        plot = rect.adjusted(15, 42, -15, -11)
+        plot = rect.adjusted(15, 43, -15, -11)
         self._paint_stage_path(painter, plot)
         painter.end()
 
@@ -173,19 +195,19 @@ class _GenerationStageRail(QFrame):
         painter.drawLine(QPointF(left, y), QPointF(right, y))
 
         progress_right = points[self._active_index].x()
-        painter.setPen(QPen(_alpha(theme.DEBT_PRIMARY, 86), 1.8))
+        painter.setPen(QPen(_alpha(_NODE_HOT, 90), 1.8))
         painter.drawLine(QPointF(left, y), QPointF(progress_right, y))
 
         if len(points) > 1:
             pulse_x = left + (progress_right - left) * self._phase
-            painter.setPen(QPen(_alpha(theme.ACCENT, 78), 1.5))
+            painter.setPen(QPen(_alpha(_NODE_HOT, 78), 1.5))
             painter.drawLine(QPointF(max(left, pulse_x - rect.width() * 0.08), y), QPointF(pulse_x, y))
 
         for index, (label, point) in enumerate(zip(stages, points)):
             if index < self._active_index:
-                tone = theme.STATUS_MASTERED
+                tone = _NODE_MID
             elif index == self._active_index:
-                tone = theme.ACCENT
+                tone = _NODE_HOT
             else:
                 tone = theme.FG_FAINT
             active = index == self._active_index
@@ -228,7 +250,7 @@ class _GenerationStageRail(QFrame):
         ])
         material = QLinearGradient(floor.topLeft(), floor.bottomRight())
         material.setColorAt(0.0, QColor(255, 255, 255, 10))
-        material.setColorAt(0.42, _alpha(theme.DEBT_PRIMARY, 24))
+        material.setColorAt(0.42, _alpha(_NODE_MID, 18))
         material.setColorAt(1.0, QColor(0, 0, 0, 18))
         painter.setPen(QPen(QColor(255, 255, 255, 18), 0.8))
         painter.setBrush(QBrush(material))
@@ -254,11 +276,312 @@ class _GenerationStageRail(QFrame):
         beam = QRectF(active_point.x() - beam_width / 2, floor.top(), beam_width, floor.height())
         glow = QLinearGradient(beam.topLeft(), beam.bottomRight())
         glow.setColorAt(0.0, QColor(255, 255, 255, 0))
-        glow.setColorAt(0.5, _alpha(theme.ACCENT, 32))
+        glow.setColorAt(0.5, _alpha(_NODE_HOT, 30))
         glow.setColorAt(1.0, QColor(255, 255, 255, 0))
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QBrush(glow))
         painter.drawRoundedRect(beam, theme.RADIUS_LG, theme.RADIUS_LG)
+
+
+class _GenerationSignalCore(QFrame):
+    """Quiet pixel/DNA signal for AI waiting states."""
+
+    def __init__(self, *, compact: bool = False, parent=None):
+        super().__init__(parent)
+        self._scores: dict[str, int] = {}
+        self._phase = 0.0
+        self._compact = bool(compact)
+        self.setAccessibleName("AI 生成信号核心")
+        self.setToolTip("用灰阶信号图显示 AI 当前正在处理的知识路径、概念、测试、架构与依赖")
+        self.setStyleSheet("background: transparent; border: none;")
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
+        self._sync_height()
+
+    def sizeHint(self) -> QSize:
+        return QSize(620, 80 if self._compact else 150)
+
+    def set_scores(self, scores: dict[str, int]) -> None:
+        self._scores = {
+            key: max(0, min(5, int(value or 0)))
+            for key, value in (scores or {}).items()
+        }
+        self.update()
+
+    def set_compact(self, compact: bool) -> None:
+        next_compact = bool(compact)
+        if self._compact == next_compact:
+            return
+        self._compact = next_compact
+        self._sync_height()
+        self.updateGeometry()
+        self.update()
+
+    def set_phase(self, phase: float) -> None:
+        self._phase = phase % 1.0
+        self.update()
+
+    def _sync_height(self) -> None:
+        if self._compact:
+            self.setMinimumHeight(70)
+            self.setMaximumHeight(86)
+        else:
+            self.setMinimumHeight(142)
+            self.setMaximumHeight(166)
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(2, 2, -2, -2)
+        if rect.width() < 460 or self._compact:
+            self._paint_compact(painter, rect)
+        else:
+            self._paint_full(painter, rect)
+        painter.end()
+
+    def _paint_full(self, painter: QPainter, rect: QRectF) -> None:
+        _draw_pixel_text(
+            painter,
+            QPointF(rect.left() + 18, rect.top() + 4),
+            "SIGNAL CORE",
+            scale=1,
+            color=_alpha(_NODE_DIM, 178),
+        )
+        _draw_pixel_text(
+            painter,
+            QPointF(rect.right() - _pixel_text_size("KNOWLEDGE DNA", 1).width() - 18, rect.top() + 4),
+            "KNOWLEDGE DNA",
+            scale=1,
+            color=_alpha(_NODE_DIM, 150),
+        )
+
+        graph = QRectF(rect.left() + 18, rect.top() + 24, rect.width() * 0.62, rect.height() - 34)
+        side = QRectF(graph.right() + 24, rect.top() + 28, rect.right() - graph.right() - 42, rect.height() - 42)
+        center = QPointF(graph.center().x(), graph.center().y() + 2)
+        top = graph.top() + 4
+        bottom = graph.bottom() - 8
+        amp = min(70.0, max(36.0, graph.width() * 0.18))
+
+        deck = QPolygonF([
+            QPointF(graph.left() + 30, bottom - 5),
+            QPointF(graph.right() - 24, bottom - 5),
+            QPointF(graph.right() - 2, graph.bottom() + 10),
+            QPointF(graph.left() + 8, graph.bottom() + 10),
+        ])
+        material = QLinearGradient(graph.topLeft(), graph.bottomRight())
+        material.setColorAt(0.0, QColor(255, 255, 255, 0))
+        material.setColorAt(0.62, _alpha(_NODE_MID, 13))
+        material.setColorAt(1.0, QColor(255, 255, 255, 5))
+        painter.setPen(QPen(QColor(255, 255, 255, 14), 0.8))
+        painter.setBrush(QBrush(material))
+        painter.drawPolygon(deck)
+
+        helix_a: list[QPointF] = []
+        helix_b: list[QPointF] = []
+        steps = 38
+        for index in range(steps):
+            t = index / max(1, steps - 1)
+            y = top + (bottom - top) * t
+            angle = t * math.tau * 1.42 + self._phase * math.tau
+            envelope = 0.68 + 0.32 * math.sin(t * math.pi)
+            offset = math.cos(angle) * amp * envelope
+            helix_a.append(QPointF(center.x() + offset, y))
+            helix_b.append(QPointF(center.x() - offset, y))
+
+        for strand, alpha, width in ((helix_a, 82, 1.3), (helix_b, 46, 1.1)):
+            painter.setPen(QPen(_alpha(_NODE_HOT, alpha), width))
+            for start, end in zip(strand, strand[1:]):
+                painter.drawLine(start, end)
+
+        for index in range(3, steps, 6):
+            painter.setPen(QPen(QColor(255, 255, 255, 26), 0.8))
+            painter.drawLine(helix_a[index], helix_b[index])
+
+        scan_x = center.x() - amp + (amp * 2) * self._phase
+        scan = QLinearGradient(QPointF(scan_x, top), QPointF(scan_x + 26, bottom))
+        scan.setColorAt(0.0, QColor(255, 255, 255, 0))
+        scan.setColorAt(0.5, _alpha(_NODE_HOT, 24))
+        scan.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QBrush(scan))
+        painter.drawRoundedRect(QRectF(scan_x - 13, top - 4, 26, bottom - top + 8), 12, 12)
+
+        painter.setPen(QPen(QColor(255, 255, 255, 22), 0.8))
+        painter.drawLine(QPointF(center.x(), top - 4), QPointF(center.x(), bottom + 5))
+
+        for index, (key, cn_label, code) in enumerate(_SIGNAL_AXES):
+            score = self._scores.get(key, 0)
+            t = (index + 0.5) / len(_SIGNAL_AXES)
+            y = top + (bottom - top) * t
+            side_left = index % 2 == 0
+            anchor_x = center.x() - amp - 34 if side_left else center.x() + amp + 34
+            node_x = center.x() - amp * 0.82 if side_left else center.x() + amp * 0.82
+            point = QPointF(node_x, y)
+            anchor = QPointF(anchor_x, y - 5)
+            painter.setPen(QPen(_alpha(_NODE_MID if score else _NODE_DIM, 72), 0.9))
+            painter.drawLine(point, anchor)
+            self._paint_node(painter, point, score, active=score >= 4)
+            self._paint_axis_label(painter, anchor, cn_label, code, score, side_left)
+
+        self._paint_side_queue(painter, side)
+
+    def _paint_compact(self, painter: QPainter, rect: QRectF) -> None:
+        code = "ANSWER CHECK" if self._compact else "SIGNAL"
+        _draw_pixel_text(
+            painter,
+            QPointF(rect.left() + 10, rect.top() + 5),
+            code,
+            scale=1,
+            color=_alpha(_NODE_DIM, 178),
+        )
+
+        axis = rect.adjusted(44, 22, -16, -18)
+        points: list[QPointF] = []
+        for index, (_key, _cn_label, _code) in enumerate(_SIGNAL_AXES):
+            x = axis.left() + axis.width() * index / max(1, len(_SIGNAL_AXES) - 1)
+            pulse = math.sin(self._phase * math.tau + index * 0.9) * 4
+            points.append(QPointF(x, axis.center().y() + pulse))
+
+        painter.setPen(QPen(QColor(255, 255, 255, 22), 1.0))
+        for start, end in zip(points, points[1:]):
+            painter.drawLine(start, end)
+        painter.setPen(QPen(_alpha(_NODE_HOT, 72), 1.2))
+        for start, end in zip(points[:3], points[1:4]):
+            painter.drawLine(QPointF(start.x(), start.y() - 3), QPointF(end.x(), end.y() - 3))
+
+        for index, ((key, cn_label, _code), point) in enumerate(zip(_SIGNAL_AXES, points)):
+            score = self._scores.get(key, 0)
+            self._paint_node(painter, point, score, active=index == 2 or score >= 4, compact=True)
+            label_font = QFont()
+            label_font.setPointSize(7)
+            painter.setFont(label_font)
+            painter.setPen(QColor(theme.FG_DIM))
+            painter.drawText(
+                QRectF(point.x() - 26, axis.bottom() + 2, 52, 12),
+                Qt.AlignmentFlag.AlignCenter,
+                cn_label,
+            )
+
+        self._paint_node(
+            painter,
+            QPointF(rect.left() + 22, axis.center().y()),
+            max(self._scores.values(), default=3),
+            active=True,
+            compact=True,
+        )
+
+    def _paint_node(
+        self,
+        painter: QPainter,
+        point: QPointF,
+        score: int,
+        *,
+        active: bool = False,
+        compact: bool = False,
+    ) -> None:
+        radius = 6.8 if active and not compact else 5.6
+        halo_radius = radius + (5.4 if active else 3.0)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(_alpha(_NODE_HOT, 18 if active else 8))
+        painter.drawEllipse(point, halo_radius, halo_radius)
+
+        node = QLinearGradient(
+            QPointF(point.x() - radius, point.y() - radius),
+            QPointF(point.x() + radius, point.y() + radius),
+        )
+        node.setColorAt(0.0, QColor(255, 255, 255, 58 if active else 36))
+        node.setColorAt(0.48, _alpha(_NODE_HOT if active else _NODE_MID, 116 if active else 72))
+        node.setColorAt(1.0, QColor(0, 0, 0, 84))
+        painter.setBrush(QBrush(node))
+        painter.setPen(QPen(_alpha(_NODE_HOT if active else _NODE_MID, 128), 0.9))
+        painter.drawEllipse(point, radius, radius)
+
+        dot_count = max(1, score)
+        painter.setPen(Qt.PenStyle.NoPen)
+        for dot in range(5):
+            x = point.x() - 6 + dot * 3
+            y = point.y() + radius + 5
+            painter.setBrush(_alpha(_NODE_HOT if dot < dot_count else _NODE_DIM, 150 if dot < dot_count else 55))
+            painter.drawRect(QRectF(x, y, 1.8, 1.8))
+
+    def _paint_axis_label(
+        self,
+        painter: QPainter,
+        anchor: QPointF,
+        cn_label: str,
+        code: str,
+        score: int,
+        side_left: bool,
+    ) -> None:
+        text_width = 72
+        left = anchor.x() - text_width if side_left else anchor.x()
+        _draw_pixel_text(
+            painter,
+            QPointF(left, anchor.y() - 7),
+            code,
+            scale=1,
+            color=_alpha(_NODE_DIM, 158),
+        )
+        label_font = QFont()
+        label_font.setPointSize(8)
+        label_font.setBold(score >= 4)
+        painter.setFont(label_font)
+        painter.setPen(QColor(theme.FG if score >= 4 else theme.FG_DIM))
+        painter.drawText(
+            QRectF(left, anchor.y() + 5, text_width, 14),
+            Qt.AlignmentFlag.AlignLeft,
+            f"{cn_label} {score}/5",
+        )
+
+    def _paint_side_queue(self, painter: QPainter, rect: QRectF) -> None:
+        if rect.width() < 130:
+            return
+        _draw_pixel_text(
+            painter,
+            QPointF(rect.left(), rect.top()),
+            "REPAIR QUEUE",
+            scale=1,
+            color=_alpha(_NODE_DIM, 170),
+        )
+
+        rows = (
+            ("01", "读取证据"),
+            ("02", "连接概念"),
+            ("03", "校验输出"),
+        )
+        line_x = rect.left() + 8
+        top = rect.top() + 25
+        bottom = rect.top() + 25 + (len(rows) - 1) * 26
+        painter.setPen(QPen(QColor(255, 255, 255, 22), 1))
+        painter.drawLine(QPointF(line_x, top), QPointF(line_x, bottom))
+
+        font = QFont()
+        font.setPointSize(9)
+        painter.setFont(font)
+        for index, (code, label) in enumerate(rows):
+            y = top + index * 26
+            active = index == 1
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(_alpha(_NODE_HOT if active else _NODE_DIM, 128 if active else 70))
+            painter.drawEllipse(QPointF(line_x, y), 3.2, 3.2)
+            _draw_pixel_text(
+                painter,
+                QPointF(line_x + 15, y - 8),
+                code,
+                scale=1,
+                color=_alpha(_NODE_HOT if active else _NODE_DIM, 170),
+            )
+            painter.setPen(QColor(theme.FG if active else theme.FG_DIM))
+            painter.drawText(QRectF(line_x + 38, y - 10, rect.width() - 42, 18), Qt.AlignmentFlag.AlignLeft, label)
+
+        total = sum(self._scores.get(key, 0) for key, _cn, _code in _SIGNAL_AXES)
+        _draw_pixel_text(
+            painter,
+            QPointF(rect.left(), rect.bottom() - 14),
+            f"VECTOR {total:02d}/25",
+            scale=1,
+            color=_alpha(_NODE_MID, 150),
+        )
 
 
 class ThinkingIndicator(QFrame):
@@ -278,8 +601,8 @@ class ThinkingIndicator(QFrame):
         self._current_tip_idx = -1
 
         self.setStyleSheet(
-            f"ThinkingIndicator {{ background: {theme.BG_SURFACE}; "
-            f"border: 1px solid {theme.BORDER_SOFT}; "
+            f"ThinkingIndicator {{ background: {_PANEL_SURFACE}; "
+            f"border: 1px solid {_PANEL_EDGE}; "
             f"border-radius: {theme.RADIUS_LG}px; }}"
         )
         # Expanding+Preferred: 横向拉满父宽, 纵向按内容自适应
@@ -299,17 +622,15 @@ class ThinkingIndicator(QFrame):
             label.setAlignment(Qt.AlignmentFlag.AlignCenter)
             return label
 
-        self._repair_map = DebtMapWidget({}, compact=False)
-        self._repair_map.setMinimumHeight(156)
-        v.addWidget(self._repair_map)
-
-        self._repair_map_compact = DebtMapWidget({}, compact=True)
-        v.addWidget(self._repair_map_compact)
+        self._signal_core = _GenerationSignalCore()
+        v.addWidget(self._signal_core)
 
         self._stage_rail = _GenerationStageRail()
         v.addWidget(self._stage_rail)
 
-        # 兼容旧 emoji preset, 通常隐藏; 主视觉由修复图谱承担.
+        v.addWidget(_PixelLabel("AI GENERATION", scale=1, color=_NODE_DIM), 0, Qt.AlignmentFlag.AlignCenter)
+
+        # 兼容旧 emoji preset, 通常隐藏; 主视觉由生成信号核心承担.
         self._emoji_label = _full_width(QLabel(""))
         self._emoji_label.setStyleSheet(
             f"background: transparent; padding: 2px;"
@@ -326,7 +647,7 @@ class ThinkingIndicator(QFrame):
 
         self._dots_label = _full_width(QLabel("."))
         self._dots_label.setStyleSheet(
-            f"color: {theme.ACCENT}; font-size: 16px; font-weight: 700; "
+            f"color: {_NODE_HOT}; font-size: 16px; font-weight: 700; "
             f"letter-spacing: 6px; min-height: 24px; background: transparent;"
         )
         self._dots_label.hide()
@@ -343,9 +664,9 @@ class ThinkingIndicator(QFrame):
         tip_container = QFrame()
         tip_container.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
         tip_container.setStyleSheet(
-            f"QFrame {{ background: {theme.BG_ELEVATED}; "
-            f"border: 1px solid {theme.BORDER_SOFT}; "
-            f"border-left: 3px solid {theme.ACCENT}; "
+            "QFrame { background: rgba(255,255,255,7); "
+            f"border: 1px solid {_PANEL_EDGE}; "
+            f"border-left: 3px solid {_NODE_HOT}; "
             f"border-radius: {theme.RADIUS_LG}px; }}"
         )
         tip_lay = QHBoxLayout(tip_container)
@@ -383,17 +704,11 @@ class ThinkingIndicator(QFrame):
         self._preset = preset
         spec = PRESETS.get(preset, PRESETS["skeleton"])
         scores = spec.get("scores", {})
-        if preset == "grade":
-            self._repair_map.hide()
-            self._repair_map_compact.set_scores(scores)
-            self._repair_map_compact.show()
-        else:
-            self._repair_map.set_scores(scores)
-            self._repair_map.show()
-            self._repair_map_compact.hide()
+        self._signal_core.set_compact(preset == "grade")
+        self._signal_core.set_scores(scores)
         emoji = spec.get("emoji", "")
         if emoji:
-            # 老路径兼容: 如果 preset 显式给 emoji 文字, 显示在图谱下方.
+            # 老路径兼容: 如果 preset 显式给 emoji 文字, 显示在信号核心下方.
             self._emoji_label.clear()
             self._emoji_label.setText(emoji)
             self._emoji_label.show()
@@ -431,6 +746,7 @@ class ThinkingIndicator(QFrame):
         self._dots = (self._dots + 1) % 4
         self._phase = (self._phase + 0.08) % 1.0
         self._stage_rail.set_phase(self._phase)
+        self._signal_core.set_phase(self._phase)
 
     def _tick_elapsed(self) -> None:
         if self._start_ts is not None:
