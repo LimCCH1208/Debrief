@@ -947,3 +947,25 @@ Verification screenshots:
 - `tools/test_reports/ui_audit/382_inline_review_submit_command_node_idle.png`
 - `tools/test_reports/ui_audit/383_inline_review_submit_command_node_answered.png`
 - `tools/test_reports/ui_audit/384_inline_review_submit_command_node_error.png`
+
+## Lesson Step Command Node Follow-Up
+
+The lesson page no longer mixes its dematerialized code and archive surfaces
+with generic primary buttons:
+
+- Exercise validation, lesson archive, and stuck-state AI assist now share one
+  custom painted black command node.
+- The command keeps the Chinese action as the readable label and moves machine
+  state into a tiny `CHECK` / `SYNC` / `DONE` / `WRITE` / `ASK` pixel layer.
+- The nodes stay static and local. Motion remains reserved for validation,
+  archive, and evidence signals where movement explains state rather than
+  decorating every control.
+- The old primary QSS and white action icons were removed from these lesson
+  actions. Tests now assert the custom command class and guard against white
+  CTA regressions.
+
+Verification screenshots:
+
+- `tools/test_reports/ui_audit/385_lesson_validation_command_node.png`
+- `tools/test_reports/ui_audit/386_lesson_archive_command_node.png`
+- `tools/test_reports/ui_audit/387_lesson_assist_command_node.png`

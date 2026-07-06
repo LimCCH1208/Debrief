@@ -171,7 +171,7 @@ def test_lesson_page_action_dock_emits_lesson_actions(monkeypatch) -> None:
     from PySide6.QtWidgets import QApplication
 
     from debrief.engine.curriculum_planner import LessonDetail, LessonSpec
-    from debrief.ui.lesson_page import LessonPage
+    from debrief.ui.lesson_page import LessonPage, _LessonCommandButton
 
     app = QApplication.instance() or QApplication([])
     page = LessonPage()
@@ -197,6 +197,10 @@ def test_lesson_page_action_dock_emits_lesson_actions(monkeypatch) -> None:
         assert page._action_dock.accessibleName() == "课程收束动作栏"
         assert page._action_dock._ask_btn.text() == "问 AI"
         assert page._action_dock._next_btn.text() == "归档并继续"
+        assert isinstance(page._action_dock._next_btn, _LessonCommandButton)
+        assert page._action_dock._next_btn.accessibleName() == "归档本课并继续下一课"
+        assert "#FFFFFF" not in page._action_dock._next_btn.styleSheet()
+        assert "white" not in page._action_dock._next_btn.styleSheet().lower()
 
         page._action_dock._ask_btn.click()
         page._action_dock._next_btn.click()
@@ -270,7 +274,7 @@ def test_lesson_page_retry_capped_uses_assist_card(monkeypatch) -> None:
     from PySide6.QtWidgets import QApplication
 
     from debrief.engine.curriculum_planner import LessonDetail, LessonSpec
-    from debrief.ui.lesson_page import LessonPage
+    from debrief.ui.lesson_page import LessonPage, _LessonCommandButton
 
     app = QApplication.instance() or QApplication([])
     page = LessonPage()
@@ -295,6 +299,10 @@ def test_lesson_page_retry_capped_uses_assist_card(monkeypatch) -> None:
         assert page._assist_card.accessibleName() == "卡点求助交接卡"
         assert "卡了 2 道题" in page._assist_card._body.text()
         assert page._assist_card._ask_btn.text() == "让 AI 讲思路"
+        assert isinstance(page._assist_card._ask_btn, _LessonCommandButton)
+        assert page._assist_card._ask_btn.accessibleName() == "让 AI 讲解卡住的题目"
+        assert "#FFFFFF" not in page._assist_card._ask_btn.styleSheet()
+        assert "white" not in page._assist_card._ask_btn.styleSheet().lower()
 
         page.show_retry_capped("新题暂时没有生成成功。")
         assert page._assist_card._body.text() == "新题暂时没有生成成功。"

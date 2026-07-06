@@ -76,31 +76,6 @@ def _mono_font(point_size: int, weight: QFont.Weight = QFont.Weight.Normal) -> Q
     return font
 
 
-LESSON_PRIMARY_QSS = f"""
-QPushButton {{
-    background: #1A1C1F;
-    color: {theme.FG};
-    border: 1px solid #3A3F46;
-    border-radius: {theme.RADIUS_LG}px;
-    padding: 7px 15px;
-    font-size: 12px;
-    font-weight: 600;
-}}
-QPushButton:hover {{
-    background: #25282D;
-    border-color: #6C737C;
-}}
-QPushButton:pressed {{
-    background: #111316;
-}}
-QPushButton:disabled {{
-    color: {theme.FG_FAINT};
-    background: #141619;
-    border-color: #25282D;
-}}
-"""
-
-
 LESSON_SECONDARY_QSS = f"""
 QPushButton {{
     background: transparent;
@@ -119,6 +94,141 @@ QPushButton:pressed {{
     background: #141619;
 }}
 """
+
+
+class _LessonCommandButton(QPushButton):
+    """Cold black lesson-step command with a compact machine state."""
+
+    _MIN_WIDTH = {
+        "validate": 128,
+        "archive": 154,
+        "assist": 152,
+    }
+
+    def __init__(self, text: str, *, mode: str = "validate", parent=None):
+        super().__init__(text, parent)
+        self._mode = mode if mode in self._MIN_WIDTH else "validate"
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setMouseTracking(True)
+        self.setMinimumSize(self._MIN_WIDTH[self._mode], 44)
+        self.setStyleSheet("QPushButton { background: transparent; border: none; }")
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        enabled = self.isEnabled()
+        engaged = enabled and (self.underMouse() or self.hasFocus() or self.isDown())
+        pressed = enabled and self.isDown()
+
+        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
+        material.setColorAt(
+            0.0,
+            QColor(
+                15 if pressed else 9,
+                16 if pressed else 10,
+                18 if pressed else 12,
+                244 if enabled else 162,
+            ),
+        )
+        material.setColorAt(0.62, QColor(4, 5, 6, 248 if enabled else 170))
+        material.setColorAt(1.0, QColor(15, 16, 18, 232 if enabled else 146))
+        painter.setPen(QPen(_tone(theme.FG, 96 if engaged else 50 if enabled else 22), 1.0))
+        painter.setBrush(material)
+        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(_tone(theme.FG, 118 if engaged else 62 if enabled else 20))
+        painter.drawRoundedRect(QRectF(rect.left() + 1.5, rect.top() + 7, 2.0, rect.height() - 14), 1.0, 1.0)
+
+        node = QPointF(rect.left() + 18, rect.center().y())
+        painter.setBrush(QColor(0, 0, 0, 64))
+        painter.drawEllipse(QPointF(node.x() + 1.2, node.y() + 1.8), 8.8, 8.8)
+        painter.setPen(QPen(_tone(theme.FG, 124 if enabled else 38), 1.0))
+        painter.setBrush(_tone(theme.FG, 24 if enabled else 8))
+        painter.drawEllipse(node, 7.0, 7.0)
+        self._paint_mode_glyph(painter, node, enabled)
+
+        code = self._code_label()
+        pixel = _pixel_text_size(code, scale=1)
+        _draw_pixel_text(
+            painter,
+            QPointF(rect.right() - pixel.width() - 9, rect.top() + 7),
+            code,
+            scale=1,
+            color=_tone(theme.FG, 78 if enabled else 28),
+        )
+
+        font = painter.font()
+        font.setPointSize(10)
+        font.setBold(True)
+        painter.setFont(font)
+        painter.setPen(QColor(theme.FG if enabled else theme.FG_FAINT))
+        text_rect = QRectF(
+            rect.left() + 35,
+            rect.top() + 13,
+            max(34, rect.width() - 48),
+            rect.height() - 14,
+        )
+        label = painter.fontMetrics().elidedText(
+            self.text(), Qt.TextElideMode.ElideRight, int(text_rect.width())
+        )
+        painter.drawText(text_rect, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, label)
+        painter.end()
+
+    def _code_label(self) -> str:
+        text = self.text()
+        if not self.isEnabled():
+            if "判分" in text:
+                return "SYNC"
+            if "已" in text:
+                return "DONE"
+            return "WAIT"
+        if self._mode == "archive":
+            return "WRITE"
+        if self._mode == "assist":
+            return "ASK"
+        return "CHECK"
+
+    def _paint_mode_glyph(self, painter: QPainter, center: QPointF, enabled: bool) -> None:
+        painter.save()
+        pen = QPen(_tone(theme.FG, 138 if enabled else 42), 1.15)
+        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+        pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+        painter.setPen(pen)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        if self._mode == "archive":
+            painter.drawLine(
+                QPointF(center.x() - 4.4, center.y() - 1.0),
+                QPointF(center.x() - 0.8, center.y() + 2.8),
+            )
+            painter.drawLine(
+                QPointF(center.x() - 0.8, center.y() + 2.8),
+                QPointF(center.x() + 4.6, center.y() - 4.2),
+            )
+            painter.drawLine(
+                QPointF(center.x() - 3.8, center.y() + 4.0),
+                QPointF(center.x() + 4.4, center.y() + 4.0),
+            )
+        elif self._mode == "assist":
+            bubble = QRectF(center.x() - 4.2, center.y() - 3.8, 8.4, 6.8)
+            painter.drawRoundedRect(bubble, 2.2, 2.2)
+            tail = QPainterPath()
+            tail.moveTo(center.x() - 1.0, center.y() + 3.0)
+            tail.lineTo(center.x() - 3.8, center.y() + 5.1)
+            tail.lineTo(center.x() + 1.0, center.y() + 3.3)
+            painter.drawPath(tail)
+        else:
+            painter.drawLine(
+                QPointF(center.x() - 4.4, center.y()),
+                QPointF(center.x() - 0.8, center.y() + 3.7),
+            )
+            painter.drawLine(
+                QPointF(center.x() - 0.8, center.y() + 3.7),
+                QPointF(center.x() + 4.8, center.y() - 4.0),
+            )
+            painter.drawEllipse(QPointF(center.x() + 4.0, center.y() - 4.3), 1.1, 1.1)
+        painter.restore()
 
 
 class _MiddleElideLabel(QLabel):
@@ -919,11 +1029,8 @@ class PredictOutputWidget(QFrame):
             self._answer_slot = _AnswerMaterialSlot(self._answer_input)
             ans_row.addWidget(self._answer_slot, 1)
 
-        # Workflow B+: 提交按钮 = 主操作 (PRIMARY_BTN_QSS)
-        self._submit_btn = QPushButton("提交验证")
+        self._submit_btn = _LessonCommandButton("提交验证", mode="validate")
         self._submit_btn.setAccessibleName("提交例题答案")
-        self._submit_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self._submit_btn.setStyleSheet(LESSON_PRIMARY_QSS)
         self._submit_btn.clicked.connect(self._on_submit)
         ans_row.addWidget(self._submit_btn)
         v.addLayout(ans_row)
@@ -1756,14 +1863,8 @@ class _LessonActionDock(QFrame):
         self._ask_btn.clicked.connect(self.ask_requested.emit)
         actions.addWidget(self._ask_btn)
 
-        self._next_btn = QPushButton("归档并继续")
+        self._next_btn = _LessonCommandButton("归档并继续", mode="archive")
         self._next_btn.setAccessibleName("归档本课并继续下一课")
-        self._next_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        try:
-            self._next_btn.setIcon(load_icon("check-circle", 14, "white"))
-        except Exception:
-            pass
-        self._next_btn.setStyleSheet(LESSON_PRIMARY_QSS)
         self._next_btn.clicked.connect(self.complete_requested.emit)
         actions.addWidget(self._next_btn)
         root.addLayout(actions)
@@ -1866,14 +1967,8 @@ class _LessonAssistCard(QFrame):
         actions.setContentsMargins(0, 0, 0, 0)
         actions.addStretch(1)
 
-        self._ask_btn = QPushButton("让 AI 讲思路")
+        self._ask_btn = _LessonCommandButton("让 AI 讲思路", mode="assist")
         self._ask_btn.setAccessibleName("让 AI 讲解卡住的题目")
-        self._ask_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        try:
-            self._ask_btn.setIcon(load_icon("message-circle", 14, "white"))
-        except Exception:
-            pass
-        self._ask_btn.setStyleSheet(LESSON_PRIMARY_QSS)
         self._ask_btn.clicked.connect(self.ask_requested.emit)
         actions.addWidget(self._ask_btn)
         root.addLayout(actions)
