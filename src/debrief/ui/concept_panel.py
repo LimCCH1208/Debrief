@@ -50,6 +50,50 @@ def _short_location(path: str, line: object) -> str:
     return f"{name}:{line}" if line else name
 
 
+def _paint_corner_frame(
+    painter: QPainter,
+    rect: QRectF,
+    *,
+    alpha: int = 18,
+    corner: float = 12.0,
+) -> None:
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    painter.setPen(QPen(QColor(255, 255, 255, alpha), 0.72))
+    painter.drawLine(QPointF(rect.left(), rect.top() + corner), QPointF(rect.left(), rect.top()))
+    painter.drawLine(QPointF(rect.left(), rect.top()), QPointF(rect.left() + corner, rect.top()))
+    painter.drawLine(QPointF(rect.right() - corner, rect.top()), QPointF(rect.right(), rect.top()))
+    painter.drawLine(QPointF(rect.right(), rect.top()), QPointF(rect.right(), rect.top() + corner))
+    painter.drawLine(QPointF(rect.left(), rect.bottom() - corner), QPointF(rect.left(), rect.bottom()))
+    painter.drawLine(QPointF(rect.left(), rect.bottom()), QPointF(rect.left() + corner, rect.bottom()))
+    painter.drawLine(QPointF(rect.right() - corner, rect.bottom()), QPointF(rect.right(), rect.bottom()))
+    painter.drawLine(QPointF(rect.right(), rect.bottom() - corner), QPointF(rect.right(), rect.bottom()))
+
+
+def _paint_top_signal(painter: QPainter, rect: QRectF, *, alpha: int = 22) -> None:
+    signal = QLinearGradient(QPointF(rect.left() + 18, rect.top() + 1.1), QPointF(rect.right() - 18, rect.top() + 1.1))
+    signal.setColorAt(0.0, QColor(255, 255, 255, 0))
+    signal.setColorAt(0.38, QColor(255, 255, 255, alpha))
+    signal.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setPen(QPen(QBrush(signal), 0.72))
+    painter.drawLine(QPointF(rect.left() + 18, rect.top() + 1.1), QPointF(rect.right() - 18, rect.top() + 1.1))
+
+
+def _paint_panel_field(
+    painter: QPainter,
+    rect: QRectF,
+    *,
+    fill_alpha: int = 4,
+    frame_alpha: int = 15,
+    signal_alpha: int = 18,
+    corner: float = 12.0,
+) -> None:
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(QColor(255, 255, 255, fill_alpha))
+    painter.drawRect(rect)
+    _paint_corner_frame(painter, rect, alpha=frame_alpha, corner=corner)
+    _paint_top_signal(painter, rect, alpha=signal_alpha)
+
+
 class _ConceptMasteryRail(QWidget):
     """Spatial count rail for pending, learning, and mastered concepts."""
 
@@ -102,13 +146,7 @@ class _ConceptMasteryRail(QWidget):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 3.5, -0.5, -3.5)
-        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        material.setColorAt(0, QColor(255, 255, 255, 4))
-        material.setColorAt(0.5, _alpha(theme.DEBT_PRIMARY, 10))
-        material.setColorAt(1, QColor(0, 0, 0, 0))
-        painter.setPen(QPen(QColor(255, 255, 255, 16), 1))
-        painter.setBrush(QBrush(material))
-        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+        _paint_panel_field(painter, rect, fill_alpha=3, frame_alpha=14, signal_alpha=18, corner=11.0)
 
         left = rect.left() + rect.width() * 0.16
         right = rect.right() - rect.width() * 0.16
@@ -198,24 +236,19 @@ class _ConceptMetric(QFrame):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 1.5, -0.5, -1.0)
-        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        material.setColorAt(0.0, QColor(255, 255, 255, 8))
-        material.setColorAt(0.36, QColor(4, 5, 7, 196))
-        material.setColorAt(1.0, QColor(0, 0, 0, 226))
-        painter.setPen(QPen(QColor(255, 255, 255, 18), 1))
-        painter.setBrush(QBrush(material))
-        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+        _paint_panel_field(painter, rect, fill_alpha=3, frame_alpha=13, signal_alpha=16, corner=10.0)
 
         tone = QColor(self._tone)
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(_alpha(tone, 42))
-        painter.drawRoundedRect(
-            QRectF(rect.left() + 8, rect.bottom() - 3.0, rect.width() - 16, 1.2),
-            0.6,
-            0.6,
-        )
-        painter.setBrush(_alpha(tone, 92))
-        painter.drawEllipse(QPointF(rect.left() + 13, rect.top() + 12), 2.5, 2.5)
+        rail = QLinearGradient(QPointF(rect.left() + 13, rect.bottom() - 3), QPointF(rect.right() - 13, rect.bottom() - 3))
+        rail.setColorAt(0.0, _alpha(tone, 0))
+        rail.setColorAt(0.46, _alpha(tone, 42))
+        rail.setColorAt(1.0, _alpha(tone, 0))
+        painter.setPen(QPen(QBrush(rail), 0.9))
+        painter.drawLine(QPointF(rect.left() + 13, rect.bottom() - 3), QPointF(rect.right() - 13, rect.bottom() - 3))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(_alpha(tone, 86))
+        painter.drawEllipse(QPointF(rect.left() + 13, rect.top() + 12), 2.2, 2.2)
         painter.end()
 
 
@@ -266,13 +299,7 @@ class _ConceptSeedTrace(QWidget):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 4.5, -0.5, -4.5)
 
-        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        material.setColorAt(0.0, QColor(255, 255, 255, 4))
-        material.setColorAt(0.50, _alpha(theme.DEBT_PRIMARY, 10))
-        material.setColorAt(1.0, QColor(0, 0, 0, 0))
-        painter.setPen(QPen(QColor(255, 255, 255, 14), 1))
-        painter.setBrush(QBrush(material))
-        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+        _paint_panel_field(painter, rect, fill_alpha=3, frame_alpha=12, signal_alpha=16, corner=10.0)
 
         labels = ["代码", "解释", "索引"]
         tones = [theme.DEBT_MUTED, theme.DEBT_PRIMARY, theme.STATUS_MASTERED]
@@ -362,8 +389,7 @@ class _ConceptEmptyState(QFrame):
         self.setMaximumHeight(218)
         self.setAccessibleName("概念索引空状态")
         self.setStyleSheet(
-            f"QFrame#ConceptEmptyState {{ background: {_CONCEPT_SURFACE}; "
-            f"border: 1px solid {_CONCEPT_EDGE}; border-radius: {theme.RADIUS_LG}px; }}"
+            "QFrame#ConceptEmptyState { background: transparent; border: none; }"
             "QLabel { background: transparent; }"
         )
         root = QVBoxLayout(self)
@@ -394,6 +420,17 @@ class _ConceptEmptyState(QFrame):
             f"border-top: 1px solid {_CONCEPT_EDGE_SOFT}; padding-top: 8px;"
         )
         root.addWidget(self._detail)
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        _paint_panel_field(painter, rect, fill_alpha=4, frame_alpha=15, signal_alpha=20, corner=13.0)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(255, 255, 255, 52))
+        painter.drawRect(QRectF(rect.left() + 1.2, rect.top() + 15, 1.1, rect.height() - 30))
+        painter.end()
 
 
 class _ConceptListItemDelegate(QStyledItemDelegate):
