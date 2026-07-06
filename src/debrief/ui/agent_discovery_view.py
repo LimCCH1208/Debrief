@@ -432,14 +432,14 @@ class _HeroSignalField(QFrame):
 
 
 class _AgentGlyph(QFrame):
-    """Precision source glyph inspired by command palettes and dot-matrix IDs."""
+    """Dematerialized source aperture for an AI memory provider."""
 
     def __init__(self, agent_id: str, parent=None):
         super().__init__(parent)
         self._agent_id = agent_id
         self._active = False
-        self.setFixedSize(46, 46)
-        self.setAccessibleName(f"{agent_id} source glyph")
+        self.setFixedSize(52, 46)
+        self.setAccessibleName(f"{agent_id} AI 记忆源节点")
         self.setStyleSheet("background: transparent; border: none;")
 
     def set_active(self, active: bool) -> None:
@@ -455,110 +455,112 @@ class _AgentGlyph(QFrame):
         accent = QColor(_agent_accent(self._agent_id))
         code = _agent_code(self._agent_id)
 
+        center = QPointF(rect.left() + 21.5, rect.center().y() - 0.5)
+        aperture = QRectF(center.x() - 17.0, center.y() - 17.0, 34.0, 34.0)
+        label_size = _pixel_text_size(code, scale=1)
+        label_x = rect.right() - label_size.width() - 1
+
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(255, 255, 255, 18 if self._active else 8))
-        painter.drawEllipse(rect.center(), 17.5, 17.5)
+        if self._active:
+            painter.setBrush(_with_alpha(accent, 18))
+            painter.drawEllipse(center, 21.5, 21.5)
 
-        body = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        body.setColorAt(0.0, QColor(28, 31, 36, 242))
-        body.setColorAt(0.50, QColor(8, 9, 11, 250))
-        body.setColorAt(1.0, QColor(0, 0, 0, 255))
-        painter.setPen(QPen(QColor(255, 255, 255, 42 if self._active else 22), 1.0))
-        painter.setBrush(QBrush(body))
-        painter.drawRoundedRect(rect, 9, 9)
-
-        inner = rect.adjusted(5.5, 5.5, -5.5, -5.5)
-        painter.setPen(QPen(QColor(255, 255, 255, 22 if self._active else 12), 0.8))
-        painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.drawRoundedRect(inner, 6, 6)
-
-        for row in range(4):
-            for col in range(4):
-                if (row + col) % 2 and not self._active:
+        for row in range(5):
+            for col in range(5):
+                if (row + col + len(code)) % 3 == 0 and not self._active:
                     continue
-                dot = QPointF(inner.left() + 5 + col * 8, inner.top() + 5 + row * 8)
-                alpha = 44 + row * 8 + col * 5
-                painter.setPen(Qt.PenStyle.NoPen)
-                painter.setBrush(_with_alpha(accent, min(125 if self._active else 72, alpha)))
-                painter.drawEllipse(dot, 0.75, 0.75)
+                point = QPointF(rect.left() + 4 + col * 8, rect.top() + 4 + row * 8)
+                if abs(point.x() - center.x()) < 4 and abs(point.y() - center.y()) < 4:
+                    continue
+                alpha = 18 + row * 5 + col * 4
+                painter.setBrush(_with_alpha(accent, min(78 if self._active else 42, alpha)))
+                painter.drawEllipse(point, 0.72, 0.72)
 
-        center = rect.center()
         painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(QPen(QColor(245, 248, 250, 198 if self._active else 128), 1.15))
+        painter.setPen(QPen(QColor(255, 255, 255, 34 if self._active else 18), 0.9))
+        painter.drawEllipse(aperture)
+        painter.setPen(QPen(QColor(255, 255, 255, 12), 0.7))
+        painter.drawEllipse(center, 11.0, 11.0)
+        painter.drawLine(QPointF(center.x() - 19, center.y()), QPointF(center.x() - 13, center.y()))
+        painter.drawLine(QPointF(center.x() + 13, center.y()), QPointF(center.x() + 19, center.y()))
+        painter.drawLine(QPointF(center.x(), center.y() - 19), QPointF(center.x(), center.y() - 13))
+        painter.drawLine(QPointF(center.x(), center.y() + 13), QPointF(center.x(), center.y() + 19))
+
+        painter.setPen(QPen(QColor(245, 248, 250, 192 if self._active else 118), 1.0))
         if self._agent_id == "claude_code":
-            painter.drawEllipse(center, 8.3, 8.3)
-            for angle in (-0.72, 0.72, 2.42, 3.86):
-                node = QPointF(center.x() + math.cos(angle) * 12.5, center.y() + math.sin(angle) * 9.5)
+            painter.drawEllipse(center, 5.4, 5.4)
+            for angle in (-0.82, 0.64, 2.22, 3.74):
+                node = QPointF(center.x() + math.cos(angle) * 12.2, center.y() + math.sin(angle) * 9.4)
                 painter.drawLine(center, node)
-                painter.drawEllipse(node, 1.8, 1.8)
+                painter.drawEllipse(node, 1.55, 1.55)
         elif self._agent_id == "codex":
             path = QPainterPath()
-            path.moveTo(center.x(), inner.top() + 4)
-            path.lineTo(inner.right() - 4, center.y())
-            path.lineTo(center.x(), inner.bottom() - 4)
-            path.lineTo(inner.left() + 4, center.y())
+            path.moveTo(center.x(), center.y() - 13)
+            path.lineTo(center.x() + 13, center.y())
+            path.lineTo(center.x(), center.y() + 13)
+            path.lineTo(center.x() - 13, center.y())
             path.closeSubpath()
             painter.drawPath(path)
-            painter.drawLine(QPointF(center.x(), inner.top() + 8), QPointF(center.x(), inner.bottom() - 8))
-            painter.drawLine(QPointF(inner.left() + 9, center.y()), QPointF(inner.right() - 9, center.y()))
-            painter.drawEllipse(center, 2.2, 2.2)
+            painter.drawLine(QPointF(center.x(), center.y() - 8), QPointF(center.x(), center.y() + 8))
+            painter.drawLine(QPointF(center.x() - 8, center.y()), QPointF(center.x() + 8, center.y()))
+            painter.drawEllipse(center, 1.9, 1.9)
         elif self._agent_id == "cursor":
             poly = QPolygonF([
-                QPointF(inner.left() + 7, inner.top() + 3),
-                QPointF(inner.right() - 3, center.y() + 1),
-                QPointF(center.x() + 2, center.y() + 4),
-                QPointF(center.x() + 7, inner.bottom() - 5),
-                QPointF(inner.left() + 7, inner.top() + 3),
+                QPointF(center.x() - 11, center.y() - 14),
+                QPointF(center.x() + 15, center.y() + 1),
+                QPointF(center.x() + 2, center.y() + 3),
+                QPointF(center.x() + 7, center.y() + 14),
+                QPointF(center.x() - 11, center.y() - 14),
             ])
             painter.drawPolyline(poly)
-            painter.drawLine(QPointF(center.x(), center.y() + 4), QPointF(inner.right() - 5, inner.bottom() - 5))
+            painter.drawLine(QPointF(center.x() + 1, center.y() + 4), QPointF(center.x() + 13, center.y() + 14))
         elif self._agent_id == "vscode":
             left = QPainterPath()
-            left.moveTo(inner.left() + 5, center.y())
-            left.lineTo(center.x() - 1, inner.top() + 5)
-            left.lineTo(center.x() - 1, inner.bottom() - 5)
+            left.moveTo(center.x() - 14, center.y())
+            left.lineTo(center.x() - 2, center.y() - 12)
+            left.lineTo(center.x() - 2, center.y() + 12)
             left.closeSubpath()
             right = QPainterPath()
-            right.moveTo(center.x() - 1, inner.top() + 5)
-            right.lineTo(inner.right() - 5, inner.top() + 9)
-            right.lineTo(inner.right() - 5, inner.bottom() - 9)
-            right.lineTo(center.x() - 1, inner.bottom() - 5)
+            right.moveTo(center.x() - 2, center.y() - 12)
+            right.lineTo(center.x() + 13, center.y() - 7)
+            right.lineTo(center.x() + 13, center.y() + 7)
+            right.lineTo(center.x() - 2, center.y() + 12)
             painter.drawPath(left)
             painter.drawPath(right)
         elif self._agent_id == "hermes":
-            painter.drawEllipse(center, 9.0, 9.0)
-            painter.drawLine(center, QPointF(center.x() + 1, inner.top() + 6))
-            painter.drawLine(center, QPointF(inner.right() - 5, center.y() + 4))
-            painter.drawEllipse(QPointF(inner.left() + 6, inner.bottom() - 6), 2.1, 2.1)
+            painter.drawEllipse(center, 8.8, 8.8)
+            painter.drawLine(center, QPointF(center.x() + 1, center.y() - 12))
+            painter.drawLine(center, QPointF(center.x() + 13, center.y() + 4))
+            painter.drawEllipse(QPointF(center.x() - 12, center.y() + 11), 1.9, 1.9)
         else:
-            painter.drawEllipse(center, 8.0, 8.0)
-            painter.drawLine(QPointF(inner.left() + 5, center.y()), QPointF(inner.right() - 5, center.y()))
-            painter.drawLine(QPointF(center.x(), inner.top() + 5), QPointF(center.x(), inner.bottom() - 5))
+            painter.drawEllipse(center, 7.2, 7.2)
+            painter.drawLine(QPointF(center.x() - 12, center.y()), QPointF(center.x() + 12, center.y()))
+            painter.drawLine(QPointF(center.x(), center.y() - 12), QPointF(center.x(), center.y() + 12))
 
-        label_size = _pixel_text_size(code, scale=1)
-        label_rect = QRectF(center.x() - label_size.width() / 2 - 4, rect.bottom() - 13, label_size.width() + 8, 9)
+        painter.setPen(QPen(_with_alpha(accent, 120 if self._active else 52), 0.8))
+        painter.drawLine(QPointF(center.x() + 18, center.y()), QPointF(label_x - 4, center.y()))
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(0, 0, 0, 150))
-        painter.drawRoundedRect(label_rect, 3, 3)
+        painter.setBrush(_with_alpha(accent, 132 if self._active else 58))
+        painter.drawEllipse(QPointF(label_x - 4, center.y()), 1.35, 1.35)
+
+        label_rect = QRectF(label_x - 3, rect.top() + 8, label_size.width() + 6, 12)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(0, 0, 0, 118 if self._active else 72))
+        painter.drawRoundedRect(label_rect, 2.5, 2.5)
         _draw_pixel_text(
             painter,
-            QPointF(center.x() - label_size.width() / 2, rect.bottom() - 11),
+            QPointF(label_x, rect.top() + 10),
             code,
             scale=1,
             color=QColor(247, 249, 251, 206 if self._active else 128),
         )
 
-        painter.setPen(QPen(_with_alpha(accent, 118 if self._active else 48), 0.9))
-        painter.drawLine(QPointF(rect.left() + 8, rect.top() + 1.0), QPointF(rect.right() - 8, rect.top() + 1.0))
-        painter.setPen(QPen(QColor(255, 255, 255, 32 if self._active else 14), 0.7))
-        painter.drawLine(QPointF(rect.left() + 8, rect.bottom() - 1.0), QPointF(rect.right() - 8, rect.bottom() - 1.0))
+        painter.setPen(QPen(_with_alpha(accent, 118 if self._active else 34), 0.75))
+        painter.drawLine(QPointF(rect.left() + 5, rect.bottom() - 2.0), QPointF(rect.right() - 6, rect.bottom() - 2.0))
         if self._active:
-            painter.setPen(QPen(QColor(255, 255, 255, 62), 1.0))
-            corner = 6
-            painter.drawLine(QPointF(rect.left() + 5, rect.top() + 5), QPointF(rect.left() + 5 + corner, rect.top() + 5))
-            painter.drawLine(QPointF(rect.left() + 5, rect.top() + 5), QPointF(rect.left() + 5, rect.top() + 5 + corner))
-            painter.drawLine(QPointF(rect.right() - 5, rect.top() + 5), QPointF(rect.right() - 5 - corner, rect.top() + 5))
-            painter.drawLine(QPointF(rect.right() - 5, rect.top() + 5), QPointF(rect.right() - 5, rect.top() + 5 + corner))
+            painter.setPen(QPen(QColor(255, 255, 255, 58), 0.9))
+            painter.drawArc(aperture.adjusted(-3, -3, 3, 3), 28 * 16, 116 * 16)
+            painter.drawArc(aperture.adjusted(-3, -3, 3, 3), 210 * 16, 88 * 16)
         painter.end()
 
 

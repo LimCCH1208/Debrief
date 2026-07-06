@@ -147,7 +147,7 @@ def test_agent_card_exposes_source_rail(monkeypatch, tmp_path) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication
 
-    from debrief.ui.agent_discovery_view import AgentCard, _AgentSourceRail
+    from debrief.ui.agent_discovery_view import AgentCard, _AgentGlyph, _AgentSourceRail
 
     app = QApplication.instance() or QApplication([])
     project_root = tmp_path / "debrief"
@@ -171,10 +171,14 @@ def test_agent_card_exposes_source_rail(monkeypatch, tmp_path) -> None:
 
     try:
         rail = card.findChild(_AgentSourceRail)
+        glyph = card.findChild(_AgentGlyph)
         assert rail is not None
+        assert glyph is not None
         assert card.width() == 226
         assert card.height() == 132
         assert card.accessibleName() == "AI 来源: Claude Code"
+        assert glyph.accessibleName() == "claude_code AI 记忆源节点"
+        assert glyph.width() == 52
         assert "1 个项目" in card.accessibleDescription()
         assert "最近 2026-07-06" in card.accessibleDescription()
         assert rail.accessibleName() == "AI 来源项目索引轨道"

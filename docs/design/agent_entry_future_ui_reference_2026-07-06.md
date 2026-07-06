@@ -459,3 +459,31 @@ Verification screenshots:
 
 - `tools/test_reports/ui_audit/344_thinking_indicator_generation_signal_core_pixel_lab.png`
 - `tools/test_reports/ui_audit/345_thinking_indicator_grade_signal_core_pixel_lab.png`
+
+## Agent Source Aperture Follow-Up
+
+The first visible Agent selection row no longer presents each source as a
+miniature app icon:
+
+- The previous filled rounded-square glyph was replaced with a dematerialized
+  `AgentGlyph` aperture: thin rings, sparse source dots, a provider-specific
+  vector trace, and a tiny pixel ID.
+- The treatment borrows Raycast's compact command-surface discipline, Vercel's
+  dot/line source graph language, Nothing's machine-code pixel labels, and
+  Apple's restraint around small navigation marks.
+- Active state is expressed through a low-alpha halo and partial arc, not a
+  colorful badge or app-logo tile, so the first screen feels more like a
+  precision memory-source selector.
+- The glyph remains accessible as an AI memory source node and keeps the same
+  card information density for the Agent row.
+
+Reference links:
+
+- https://www.raycast.com/
+- https://vercel.com/
+- https://nothing.tech/
+- https://www.apple.com/
+
+Verification screenshot:
+
+- `tools/test_reports/ui_audit/346_agent_discovery_source_aperture_glyphs.png`
