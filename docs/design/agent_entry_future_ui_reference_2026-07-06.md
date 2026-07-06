@@ -366,3 +366,26 @@ Verification screenshots:
 - `tools/test_reports/ui_audit/332_settings_model_link_pixel_lab_ready.png`
 - `tools/test_reports/ui_audit/333_settings_model_link_pixel_lab_missing_key.png`
 - `tools/test_reports/ui_audit/334_settings_model_link_pixel_lab_compact.png`
+
+## Onboarding Guide Pixel Follow-Up
+
+The first-run curriculum guide now matches the future-lab shell instead of
+appearing as a legacy blue tooltip:
+
+- The book icon was replaced with a monochrome vector guide beacon, and the
+  step label now uses the same crisp 5x7 pixel typography as the rest of the
+  system.
+- The overlay backdrop uses a slow dot-field and thin drifting light lines,
+  taking cues from Nothing / Vercel / Endel while staying dark enough not to
+  compete with the highlighted lesson region.
+- The target highlight is now a cold-white scanning frame with corner ticks and
+  a tiny `FOCUS` code label, closer to a lab instrument than a tutorial mask.
+- The tooltip panel, progress rail, and buttons were moved from blue accent
+  styling to grayscale vector material, preserving readability and reducing
+  visual noise for first-time users.
+
+Verification screenshots:
+
+- `tools/test_reports/ui_audit/335_onboarding_overlay_focus_path_pixel_lab.png`
+- `tools/test_reports/ui_audit/336_onboarding_overlay_centered_pixel_lab.png`
+- `tools/test_reports/ui_audit/337_onboarding_overlay_last_step_pixel_lab.png`

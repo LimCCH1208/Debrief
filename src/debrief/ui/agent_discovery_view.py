@@ -207,6 +207,15 @@ class _PixelLabel(QFrame):
     def text(self) -> str:
         return self._text
 
+    def set_text(self, text: str) -> None:
+        self._text = str(text or "")
+        self.setAccessibleName(self._text)
+        size = _pixel_text_size(self._text, self._scale)
+        self.setMinimumSize(size.width(), size.height())
+        self.setMaximumHeight(size.height())
+        self.updateGeometry()
+        self.update()
+
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)
         painter = QPainter(self)

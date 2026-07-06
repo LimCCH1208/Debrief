@@ -6,8 +6,7 @@ def test_onboarding_tooltip_uses_repair_path_progress(monkeypatch, tmp_path) -> 
     monkeypatch.setenv("APPDATA", str(tmp_path))
     from PySide6.QtWidgets import QApplication, QFrame, QWidget
 
-    from debrief.ui import theme
-    from debrief.ui.onboarding_overlay import OnboardingOverlay
+    from debrief.ui.onboarding_overlay import OnboardingOverlay, _SEGMENT_ACTIVE
 
     app = QApplication.instance() or QApplication([])
     parent = QWidget()
@@ -29,20 +28,22 @@ def test_onboarding_tooltip_uses_repair_path_progress(monkeypatch, tmp_path) -> 
         tooltip = overlay._tooltip
         assert tooltip.accessibleName() == "课程页新手引导"
         assert tooltip._scope_label.text() == "课程导览"
-        assert tooltip._step_label.text() == "1/3 · 修复路径定位"
+        assert tooltip._step_label.text() == "STEP 1/3"
         assert tooltip._next_btn.text() == "继续"
-        assert theme.ACCENT in tooltip._segments[0].styleSheet()
+        assert _SEGMENT_ACTIVE in tooltip._segments[0].styleSheet()
 
         overlay._on_next()
         app.processEvents()
         assert tooltip._title_label.text() == "在同一页完成理解和验证"
-        assert theme.ACCENT in tooltip._segments[1].styleSheet()
+        assert tooltip._step_label.text() == "STEP 2/3"
+        assert _SEGMENT_ACTIVE in tooltip._segments[1].styleSheet()
         assert tooltip._next_btn.text() == "继续"
 
         overlay._on_next()
         app.processEvents()
         assert tooltip._title_label.text() == "需要时重新排课"
-        assert theme.ACCENT in tooltip._segments[2].styleSheet()
+        assert tooltip._step_label.text() == "STEP 3/3"
+        assert _SEGMENT_ACTIVE in tooltip._segments[2].styleSheet()
         assert tooltip._next_btn.text() == "开始复盘"
     finally:
         overlay.close()

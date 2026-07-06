@@ -12,7 +12,12 @@ import json
 import os
 from pathlib import Path
 
-from PySide6.QtCore import QEasingCurve, QPoint, QPropertyAnimation, QRect, Qt, Signal
+import math
+
+from PySide6.QtCore import (
+    QEasingCurve, QPoint, QPointF, QPropertyAnimation, QRect, QRectF, Qt, QTimer,
+    Signal,
+)
 from PySide6.QtGui import QBrush, QColor, QLinearGradient, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import (
     QFrame, QGraphicsOpacityEffect, QHBoxLayout, QLabel, QPushButton, QVBoxLayout,
@@ -20,10 +25,108 @@ from PySide6.QtWidgets import (
 )
 
 from . import theme
+from .agent_discovery_view import _PixelLabel, _draw_pixel_text, _pixel_text_size
 from .icon_loader import load_icon
 
 
 _FLAG_NAME = "curriculum_v1"
+_NODE_DIM = "#777F89"
+_NODE_MID = "#B7BFC8"
+_NODE_HOT = "#F2F5F8"
+_PANEL_BASE = "#0B0C0F"
+_PANEL_SURFACE = "#111318"
+_PANEL_EDGE = "rgba(255,255,255,28)"
+_SEGMENT_ACTIVE = _NODE_HOT
+_SEGMENT_IDLE = "rgba(255,255,255,18)"
+
+_GUIDE_PRIMARY_BTN_QSS = f"""
+QPushButton {{
+    background: {_NODE_HOT};
+    color: #0B0C0F;
+    border: 1px solid rgba(255,255,255,210);
+    border-radius: {theme.RADIUS_LG}px;
+    padding: 7px 16px;
+    font-weight: 700;
+}}
+QPushButton:hover {{
+    background: #FFFFFF;
+    border-color: rgba(255,255,255,235);
+}}
+QPushButton:pressed {{
+    background: #D9DEE4;
+}}
+QPushButton:focus {{
+    border-color: rgba(255,255,255,240);
+}}
+"""
+
+_GUIDE_SECONDARY_BTN_QSS = f"""
+QPushButton {{
+    background: rgba(255,255,255,6);
+    color: {_NODE_MID};
+    border: 1px solid {_PANEL_EDGE};
+    border-radius: {theme.RADIUS_LG}px;
+    padding: 7px 14px;
+}}
+QPushButton:hover {{
+    background: rgba(255,255,255,12);
+    color: {_NODE_HOT};
+    border-color: rgba(255,255,255,74);
+}}
+QPushButton:pressed {{
+    background: rgba(255,255,255,18);
+}}
+QPushButton:focus {{
+    border-color: rgba(255,255,255,108);
+}}
+"""
+
+
+def _alpha(color: str | QColor, value: int) -> QColor:
+    qcolor = QColor(color)
+    qcolor.setAlpha(max(0, min(255, value)))
+    return qcolor
+
+
+class _GuideGlyph(QFrame):
+    """Small vector beacon for the onboarding guide."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setFixedSize(30, 30)
+        self.setAccessibleName("导览信标")
+        self.setStyleSheet("background: transparent; border: none;")
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+
+        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
+        material.setColorAt(0.0, QColor(255, 255, 255, 18))
+        material.setColorAt(0.58, QColor(0, 0, 0, 8))
+        material.setColorAt(1.0, QColor(0, 0, 0, 50))
+        painter.setPen(QPen(_alpha(_NODE_MID, 72), 1))
+        painter.setBrush(QBrush(material))
+        painter.drawEllipse(rect)
+
+        center = rect.center()
+        points = [
+            QPointF(rect.left() + 8, rect.bottom() - 9),
+            QPointF(center.x(), rect.top() + 8),
+            QPointF(rect.right() - 8, rect.bottom() - 9),
+        ]
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(_alpha(_NODE_HOT, 118), 1.2))
+        painter.drawLine(points[0], points[1])
+        painter.drawLine(points[1], points[2])
+        painter.drawLine(points[2], points[0])
+        painter.setPen(Qt.PenStyle.NoPen)
+        for index, point in enumerate(points):
+            painter.setBrush(_alpha(_NODE_HOT if index == 1 else _NODE_MID, 170 if index == 1 else 112))
+            painter.drawEllipse(point, 2.0, 2.0)
+        painter.end()
 
 
 def _flag_path() -> Path:
@@ -66,11 +169,7 @@ class _TooltipBox(QFrame):
         self.setObjectName("OnboardingTooltip")
         self.setAccessibleName("课程页新手引导")
         self.setFixedWidth(392)
-        self.setStyleSheet(
-            f"QFrame#OnboardingTooltip {{ background: {theme.BG_SURFACE}; "
-            f"border: 1px solid {theme.BORDER_HOT}; "
-            f"border-radius: {theme.RADIUS_LG}px; }}"
-        )
+        self.setStyleSheet("QFrame#OnboardingTooltip { background: transparent; border: none; }")
         self._v = QVBoxLayout(self)
         self._v.setContentsMargins(18, 16, 18, 14)
         self._v.setSpacing(10)
@@ -78,18 +177,7 @@ class _TooltipBox(QFrame):
         top = QHBoxLayout()
         top.setContentsMargins(0, 0, 0, 0)
         top.setSpacing(9)
-        icon = QLabel()
-        icon.setFixedSize(28, 28)
-        icon.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        try:
-            icon.setPixmap(load_icon("book", 16, theme.ACCENT).pixmap(16, 16))
-        except Exception:
-            icon.setText("")
-        icon.setStyleSheet(
-            f"background: {theme.ACCENT_SOFT}; border: 1px solid {theme.BORDER_SOFT}; "
-            "border-radius: 14px;"
-        )
-        top.addWidget(icon)
+        top.addWidget(_GuideGlyph())
 
         title_box = QVBoxLayout()
         title_box.setContentsMargins(0, 0, 0, 0)
@@ -100,13 +188,13 @@ class _TooltipBox(QFrame):
             "background: transparent;"
         )
         title_box.addWidget(self._scope_label)
-        self._step_label = QLabel("")
+        self._step_label = _PixelLabel("", scale=1, color=_NODE_DIM)
         self._step_label.setStyleSheet(
-            f"color: {theme.ACCENT}; font-size: 11px; font-weight: 650; "
-            "background: transparent;"
+            "background: transparent; border: none;"
         )
         title_box.addWidget(self._step_label)
         top.addLayout(title_box, 1)
+        top.addWidget(_PixelLabel("GUIDE PATH", scale=1, color=_NODE_DIM), 0, Qt.AlignmentFlag.AlignTop)
         self._v.addLayout(top)
 
         self._rail = QHBoxLayout()
@@ -117,7 +205,7 @@ class _TooltipBox(QFrame):
             segment = QFrame()
             segment.setFixedHeight(3)
             segment.setStyleSheet(
-                f"background: {theme.BORDER_SOFT}; border: none; "
+                f"background: {_SEGMENT_IDLE}; border: none; "
                 f"border-radius: {theme.RADIUS_SM}px;"
             )
             self._rail.addWidget(segment, 1)
@@ -143,18 +231,51 @@ class _TooltipBox(QFrame):
         btn_row = QHBoxLayout()
         self._skip_btn = QPushButton("跳过")
         self._skip_btn.setAccessibleName("跳过新手引导")
-        self._skip_btn.setStyleSheet(theme.SECONDARY_BTN_QSS)
+        self._skip_btn.setStyleSheet(_GUIDE_SECONDARY_BTN_QSS)
         btn_row.addWidget(self._skip_btn)
         btn_row.addStretch(1)
         self._next_btn = QPushButton("下一步")
         self._next_btn.setAccessibleName("下一步新手引导")
         try:
-            self._next_btn.setIcon(load_icon("play-circle", 14, "white"))
+            self._next_btn.setIcon(load_icon("play-circle", 14, "#0B0C0F"))
         except Exception:
             pass
-        self._next_btn.setStyleSheet(theme.PRIMARY_BTN_QSS)
+        self._next_btn.setStyleSheet(_GUIDE_PRIMARY_BTN_QSS)
         btn_row.addWidget(self._next_btn)
         self._v.addLayout(btn_row)
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(0, 0, 0, 82))
+        painter.drawRoundedRect(rect.adjusted(0, 2.0, 0, 2.0), theme.RADIUS_LG, theme.RADIUS_LG)
+
+        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
+        material.setColorAt(0.0, QColor(24, 27, 31, 238))
+        material.setColorAt(0.55, QColor(_PANEL_SURFACE))
+        material.setColorAt(1.0, QColor(_PANEL_BASE))
+        painter.setPen(QPen(QColor(255, 255, 255, 28), 1))
+        painter.setBrush(QBrush(material))
+        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        rim = QLinearGradient(rect.topLeft(), QPointF(rect.right(), rect.top()))
+        rim.setColorAt(0.0, _alpha(_NODE_HOT, 70))
+        rim.setColorAt(0.5, _alpha(_NODE_MID, 18))
+        rim.setColorAt(1.0, _alpha(_NODE_HOT, 0))
+        painter.setPen(QPen(QBrush(rim), 1.0))
+        painter.drawLine(QPointF(rect.left() + 12, rect.top() + 1), QPointF(rect.right() - 12, rect.top() + 1))
+
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(_alpha(_NODE_DIM, 35))
+        y = int(rect.bottom() - 13)
+        for x in range(int(rect.left() + 14), int(rect.right() - 14), 18):
+            painter.drawRect(x, y, 1, 1)
+        painter.end()
 
     def set_step(self, current: int, total: int, title: str, desc: str,
                  is_last: bool) -> None:
@@ -169,13 +290,13 @@ class _TooltipBox(QFrame):
             self._rail.removeWidget(segment)
             segment.setParent(None)
             segment.deleteLater()
-        self._step_label.setText(f"{current}/{total} · 修复路径定位")
+        self._step_label.set_text(f"STEP {current}/{total}")
         self._title_label.setText(title)
         self._desc_label.setText(desc)
         self._next_btn.setText("开始复盘" if is_last else "继续")
         for index, segment in enumerate(self._segments):
             active = index < current
-            color = theme.ACCENT if active else theme.BORDER_SOFT
+            color = _SEGMENT_ACTIVE if active else _SEGMENT_IDLE
             segment.setStyleSheet(
                 f"background: {color}; border: none; "
                 f"border-radius: {theme.RADIUS_SM}px;"
@@ -194,6 +315,10 @@ class OnboardingOverlay(QWidget):
         self._steps: list[dict] = []
         self._current = 0
         self._target_rect: QRect | None = None
+        self._phase = 0.0
+        self._timer = QTimer(self)
+        self._timer.setInterval(68)
+        self._timer.timeout.connect(self._advance)
 
         self._tooltip = _TooltipBox(self)
         self._tooltip._skip_btn.clicked.connect(self._on_skip)
@@ -202,6 +327,34 @@ class OnboardingOverlay(QWidget):
         self._step_anim: QPropertyAnimation | None = None
 
         self._reposition()
+
+    def showEvent(self, event):  # noqa: N802 - Qt override
+        super().showEvent(event)
+        self._sync_timer()
+
+    def hideEvent(self, event):  # noqa: N802 - Qt override
+        if self._timer.isActive():
+            self._timer.stop()
+        super().hideEvent(event)
+
+    def set_animation_phase(self, phase: float) -> None:
+        """Set deterministic phase for UI audit screenshots."""
+        self._phase = phase % 1.0
+        self.update()
+
+    def _sync_timer(self) -> None:
+        if self.isVisible() and not theme.reduce_motion_enabled():
+            if not self._timer.isActive():
+                self._timer.start()
+        elif self._timer.isActive():
+            self._timer.stop()
+
+    def _advance(self) -> None:
+        if theme.reduce_motion_enabled():
+            self._sync_timer()
+            return
+        self._phase = (self._phase + 0.012) % 1.0
+        self.update()
 
     def set_steps(self, steps: list[dict]) -> None:
         """steps = [{title, desc, target_fn: callable -> QWidget|None}, ...].
@@ -278,11 +431,12 @@ class OnboardingOverlay(QWidget):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         full = self.rect()
         overlay = QLinearGradient(full.topLeft(), full.bottomRight())
-        overlay.setColorAt(0.0, QColor(16, 17, 19, 224))
-        overlay.setColorAt(0.55, QColor(16, 17, 19, 208))
-        overlay.setColorAt(1.0, QColor(16, 17, 19, 226))
+        overlay.setColorAt(0.0, QColor(0, 0, 0, 226))
+        overlay.setColorAt(0.55, QColor(9, 10, 12, 214))
+        overlay.setColorAt(1.0, QColor(0, 0, 0, 230))
         if self._target_rect is None:
             painter.fillRect(full, QBrush(overlay))
+            self._paint_field(painter, QRectF(full))
             return
         path = QPainterPath()
         path.addRect(full)
@@ -292,24 +446,76 @@ class OnboardingOverlay(QWidget):
         cutout.addRoundedRect(hole, 8, 8)
         path = path.subtracted(cutout)
         painter.fillPath(path, QBrush(overlay))
-        painter.setPen(QPen(QColor(theme.DEBT_PRIMARY), 2))
+        self._paint_field(painter, QRectF(full))
+        self._paint_focus_frame(painter, QRectF(hole))
+
+    def _paint_field(self, painter: QPainter, rect: QRectF) -> None:
+        painter.save()
+        painter.setPen(Qt.PenStyle.NoPen)
+        drift = int(self._phase * 20)
+        for y in range(int(rect.top()) + 14, int(rect.bottom()) - 12, 20):
+            for x in range(int(rect.left()) + 12, int(rect.right()) - 12, 24):
+                if ((x + y + drift) // 12) % 5 == 0:
+                    alpha = 18 + ((x + y + drift) % 20)
+                    painter.setBrush(_alpha(_NODE_MID, alpha))
+                    painter.drawRect(x + drift % 5, y, 1, 1)
+
+        width = rect.width()
+        for index, y_factor in enumerate((0.24, 0.62, 0.82)):
+            y = rect.top() + rect.height() * y_factor + math.sin(self._phase * math.tau + index) * 3
+            beam = QLinearGradient(QPointF(rect.left(), y), QPointF(rect.right(), y))
+            beam.setColorAt(0.0, QColor(255, 255, 255, 0))
+            beam.setColorAt((self._phase + index * 0.19) % 1.0, _alpha(_NODE_HOT, 22))
+            beam.setColorAt(1.0, QColor(255, 255, 255, 0))
+            painter.setBrush(QBrush(beam))
+            painter.drawRect(QRectF(rect.left() + width * 0.06, y, width * 0.88, 1.0))
+        painter.restore()
+
+    def _paint_focus_frame(self, painter: QPainter, hole: QRectF) -> None:
+        painter.save()
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(_alpha(_NODE_HOT, 124), 1.4))
         painter.drawRoundedRect(hole, 8, 8)
         painter.setPen(QPen(QColor(255, 255, 255, 34), 1))
         painter.drawRoundedRect(hole.adjusted(-4, -4, 4, 4), 10, 10)
-        painter.setPen(QPen(QColor(theme.ACCENT), 1))
-        scan = hole.adjusted(8, 8, -8, -8)
-        painter.drawLine(scan.topLeft(), scan.topRight())
+
+        corner = 18
+        painter.setPen(QPen(_alpha(_NODE_HOT, 170), 1.1))
+        painter.drawLine(hole.topLeft(), hole.topLeft() + QPointF(corner, 0))
+        painter.drawLine(hole.topLeft(), hole.topLeft() + QPointF(0, corner))
+        painter.drawLine(hole.topRight(), hole.topRight() + QPointF(-corner, 0))
+        painter.drawLine(hole.topRight(), hole.topRight() + QPointF(0, corner))
+        painter.drawLine(hole.bottomLeft(), hole.bottomLeft() + QPointF(corner, 0))
+        painter.drawLine(hole.bottomLeft(), hole.bottomLeft() + QPointF(0, -corner))
+        painter.drawLine(hole.bottomRight(), hole.bottomRight() + QPointF(-corner, 0))
+        painter.drawLine(hole.bottomRight(), hole.bottomRight() + QPointF(0, -corner))
+
+        scan = hole.adjusted(10, 10, -10, -10)
+        scan_y = scan.top() + scan.height() * self._phase
+        painter.setPen(QPen(_alpha(_NODE_HOT, 76), 1))
+        painter.drawLine(QPointF(scan.left(), scan_y), QPointF(scan.right(), scan_y))
+
+        label = "FOCUS"
+        label_size = _pixel_text_size(label, scale=1)
+        _draw_pixel_text(
+            painter,
+            QPointF(hole.right() - label_size.width() - 8, hole.top() + 8),
+            label,
+            scale=1,
+            color=_alpha(_NODE_DIM, 170),
+        )
+        painter.restore()
 
     def _animate_tooltip(self) -> None:
         if theme.reduce_motion_enabled():
             self._tooltip.setGraphicsEffect(None)
             return
         effect = QGraphicsOpacityEffect(self._tooltip)
-        effect.setOpacity(0.0)
+        effect.setOpacity(0.12)
         self._tooltip.setGraphicsEffect(effect)
         anim = QPropertyAnimation(effect, b"opacity", self)
         anim.setDuration(180)
-        anim.setStartValue(0.0)
+        anim.setStartValue(0.12)
         anim.setEndValue(1.0)
         anim.setEasingCurve(QEasingCurve.Type.OutCubic)
         anim.finished.connect(lambda: self._tooltip.setGraphicsEffect(None))
