@@ -221,11 +221,19 @@ def test_shell_status_rail_uses_selective_motion(monkeypatch) -> None:
     app.processEvents()
 
     try:
+        assert rail.accessibleName() == "debrief 命令状态坞"
         assert not rail._timer.isActive()
+        assert "静态命令状态" in rail.accessibleDescription()
 
         rail.set_status("AI 复盘正在把代码证据固化成练习")
         app.processEvents()
         assert rail._timer.isActive()
+        assert "动态命令状态" in rail.accessibleDescription()
+        assert "证据阶段 固化" in rail.accessibleDescription()
+
+        rail.set_status("复盘轨迹页面已打开")
+        app.processEvents()
+        assert not rail._timer.isActive()
 
         rail.set_status("练习完成：概念已经固化")
         app.processEvents()

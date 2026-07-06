@@ -29,7 +29,7 @@ That grammar now appears across:
 - Repair context ribbon inside the code/chat workbench.
 - AI repair lens inside the empty chat state.
 - Practice and concept-mastery action rails in the bottom workbench.
-- Mac shell status rail as selective process feedback.
+- Mac shell command status dock as selective process feedback.
 - Mac app-shell navigation rail for first-class view switching.
 - Concept-repair signal atlas for the knowledge tree, with a static ledger for dense recall.
 - Long-running AI generation.
@@ -60,7 +60,7 @@ Differentiation: debrief is not a chatbot, LMS, or static code explanation tool.
 
 Sustainability: The design reduces cognitive load, replaces blank AI states with visual next-action guidance, respects reduced-motion preferences, keeps contrast guarded by tests, and treats long-session learning comfort as a first-class requirement.
 
-Motion governance: debrief does not make every surface dynamic. Motion is reserved for state changes that help the learner understand "what is happening now" or "where this project moved next." Idle, completed, and context-bound states stay still; the app-shell rail only animates during import, diagnosis, AI review, scanning, generation, or practice-running states, and the code/chat repair ribbon now animates only when the repair status is actively processing.
+Motion governance: debrief does not make every surface dynamic. Motion is reserved for state changes that help the learner understand "what is happening now" or "where this project moved next." Idle, completed, and context-bound states stay still; the app-shell command dock only animates during import, diagnosis, AI review, scanning, generation, or practice-running states, and the code/chat repair ribbon now animates only when the repair status is actively processing.
 
 Project-handoff transition governance: project switching now uses a material projection stage rather than a flat modal. The transition combines a quiet glass slab, perspective floor, text-backed handoff chip, stage rail, and a low-saturation repair graph scan so the learner sees previous project memory becoming the current repair path. This future-facing treatment is reserved for the handoff moment only; the lesson cockpit, code reader, settings, history, and dense recall surfaces stay calmer.
 
@@ -109,6 +109,8 @@ Practice governance: the practice panel now behaves like a validation surface in
 Exercise feedback governance: lesson exercises now behave like validation cards instead of generic answer forms. They expose exercise type, answer state, a static answer material slot, a compact answer-validation signal, pass/repair result, expected output, explanation, and a stuck-state AI handoff card in a calm surface that keeps the learner inside the lesson flow.
 
 Learning-feedback governance: XP and rewards no longer live in a hidden gamification object. The app shell now carries a compact material learning pulse with rank, XP, first-debrief idle state, node-based next-rank progress, due-review/mastery summary, and short reward feedback, so progress is visible without turning the interface into a game dashboard or showing a cold game-like countdown before the first review.
+
+Shell command governance: the bottom shell no longer reads as a legacy status bar with scattered text and a separate mini rail. It now behaves like a web-product command dock: current state, evidence line, and project-memory summary sit inside one restrained material surface, with a thin DNA-like evidence trace that animates only for live work states and stays still when a replay page or completed step is merely open.
 
 Chat governance: the AI panel now behaves like a code-bound replay composer instead of a generic chat box. It exposes whether a code line is bound, keeps the send action discoverable through muted material controls, uses a static material input slot for bound/unbound code evidence, separates user questions and AI replies into web-style replay article cards with quiet evidence rails, replaces generic waiting dots with a restrained replay-signal helix, turns model failures and empty model replies into calm replay-interruption cards, and preserves compact-width usability.
 
@@ -304,6 +306,8 @@ Chat governance: the AI panel now behaves like a code-bound replay composer inst
 - Compact shell status rail: `tools/test_reports/ui_audit/72_shell_status_repair_rail_1024.png`
 - Selective shell motion strip: `tools/test_reports/ui_audit/73_shell_status_motion_strip.png`
 - App shell integration: `tools/test_reports/ui_audit/74_app_shell_status_rail.png`
+- Shell command status dock: `tools/test_reports/ui_audit/256_shell_command_status_dock.png`
+- Compact shell command status dock: `tools/test_reports/ui_audit/257_shell_command_status_dock_compact.png`
 - Knowledge tree concept atlas: `tools/test_reports/ui_audit/75_knowledge_tree_concept_atlas.png`
 - Compact knowledge atlas: `tools/test_reports/ui_audit/76_knowledge_tree_concept_atlas_1024.png`
 - Knowledge tree concept signal: `tools/test_reports/ui_audit/125_knowledge_tree_concept_signal.png`
