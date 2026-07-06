@@ -134,7 +134,7 @@ class ProjectIntakeSignal(QFrame):
 
     def _paint_shell(self, painter: QPainter, rect: QRectF) -> None:
         painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(QPen(QColor(255, 255, 255, 13), 0.72))
+        painter.setPen(QPen(QColor(255, 255, 255, 9), 0.64))
         corner = 13.0
         painter.drawLine(QPointF(rect.left(), rect.top() + corner), QPointF(rect.left(), rect.top()))
         painter.drawLine(QPointF(rect.left(), rect.top()), QPointF(rect.left() + corner, rect.top()))
@@ -145,12 +145,17 @@ class ProjectIntakeSignal(QFrame):
         painter.drawLine(QPointF(rect.right() - corner, rect.bottom()), QPointF(rect.right(), rect.bottom()))
         painter.drawLine(QPointF(rect.right(), rect.bottom() - corner), QPointF(rect.right(), rect.bottom()))
 
-        painter.setPen(QPen(QColor(255, 255, 255, 20), 0.72))
-        painter.drawLine(QPointF(rect.left() + 12, rect.top() + 1.2), QPointF(rect.right() - 12, rect.top() + 1.2))
+        top_y = rect.top() + 1.2
+        painter.setPen(QPen(QColor(255, 255, 255, 16), 0.62))
+        painter.drawLine(QPointF(rect.left() + 12, top_y), QPointF(rect.left() + rect.width() * 0.28, top_y))
+        painter.drawLine(QPointF(rect.right() - rect.width() * 0.22, top_y), QPointF(rect.right() - 12, top_y))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(242, 245, 248, 64 if self._active else 30))
+        painter.drawEllipse(QPointF(rect.left() + rect.width() * (0.34 + 0.32 * self._phase), top_y), 1.1, 1.1)
 
         for index in range(3):
             y = rect.top() + 13 + index * 7
-            painter.setPen(QPen(QColor(255, 255, 255, 34 - index * 8), 1.0))
+            painter.setPen(QPen(QColor(255, 255, 255, 26 - index * 6), 0.8))
             painter.drawPoint(QPointF(rect.left() + 3, y))
 
     def _paint_compact(self, painter: QPainter, rect: QRectF) -> None:
@@ -164,7 +169,7 @@ class ProjectIntakeSignal(QFrame):
 
     def _paint_full(self, painter: QPainter, rect: QRectF) -> None:
         copy = QRectF(rect.left() + 24, rect.top() + 20, rect.width() * 0.34, rect.height() - 40)
-        self._paint_copy(painter, copy, title_size=9, value_size=18, compact=False)
+        self._paint_copy(painter, copy, title_size=9, value_size=16, compact=False)
         signal = QRectF(copy.right() + 20, rect.top() + 22, rect.right() - copy.right() - 46, rect.height() - 44)
         self._paint_path(painter, signal)
 
@@ -177,6 +182,12 @@ class ProjectIntakeSignal(QFrame):
         value_size: int,
         compact: bool,
     ) -> None:
+        chip_size = 35.0 if compact else 40.0
+        chip = QRectF(rect.left(), rect.top() + (5 if compact else 7), chip_size, chip_size * 0.76)
+        self._paint_intake_chip(painter, chip)
+        text_left = chip.right() + (10 if compact else 11)
+        text_width = max(80.0, rect.right() - text_left)
+
         title_font = QFont()
         title_font.setPointSize(title_size)
         title_font.setBold(True)
@@ -185,7 +196,7 @@ class ProjectIntakeSignal(QFrame):
         painter.setPen(QColor(theme.FG_FAINT))
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.drawText(
-            QRectF(rect.left(), rect.top(), rect.width(), 15),
+            QRectF(text_left, rect.top(), text_width, 15),
             Qt.AlignmentFlag.AlignLeft,
             "PROJECT INTAKE",
         )
@@ -196,7 +207,7 @@ class ProjectIntakeSignal(QFrame):
         painter.setFont(value_font)
         painter.setPen(QColor(theme.FG))
         painter.drawText(
-            QRectF(rect.left(), rect.top() + (16 if compact else 25), rect.width(), 24 if compact else 26),
+            QRectF(text_left, rect.top() + (16 if compact else 25), text_width, 24 if compact else 26),
             Qt.AlignmentFlag.AlignLeft,
             "拖入项目，生成复盘",
         )
@@ -212,9 +223,9 @@ class ProjectIntakeSignal(QFrame):
         )
         painter.drawText(
             QRectF(
-                rect.left(),
+                text_left,
                 rect.top() + (42 if compact else 58),
-                rect.width(),
+                text_width,
                 16 if compact else rect.height() - 54,
             ),
             Qt.AlignmentFlag.AlignLeft | Qt.TextFlag.TextWordWrap,
@@ -224,7 +235,7 @@ class ProjectIntakeSignal(QFrame):
         if not compact:
             command_y = rect.bottom() - 20
             painter.setPen(QPen(QColor(255, 255, 255, 72), 1))
-            painter.drawLine(QPointF(rect.left(), command_y + 6), QPointF(rect.left() + 28, command_y + 6))
+            painter.drawLine(QPointF(text_left, command_y + 6), QPointF(text_left + 28, command_y + 6))
             command_font = QFont()
             command_font.setPointSize(8)
             command_font.setBold(True)
@@ -232,10 +243,35 @@ class ProjectIntakeSignal(QFrame):
             painter.setFont(command_font)
             painter.setPen(QColor(theme.FG_DIM))
             painter.drawText(
-                QRectF(rect.left() + 36, command_y, rect.width() - 36, 16),
+                QRectF(text_left + 36, command_y, text_width - 36, 16),
                 Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
                 "DRAG FOLDER TO START",
             )
+
+    def _paint_intake_chip(self, painter: QPainter, rect: QRectF) -> None:
+        cut = min(7.0, rect.width() * 0.18)
+        chip = QPainterPath()
+        chip.moveTo(rect.left() + cut, rect.top())
+        chip.lineTo(rect.right() - cut * 0.55, rect.top())
+        chip.lineTo(rect.right(), rect.top() + cut * 0.75)
+        chip.lineTo(rect.right(), rect.bottom() - cut)
+        chip.lineTo(rect.right() - cut, rect.bottom())
+        chip.lineTo(rect.left() + cut * 0.5, rect.bottom())
+        chip.lineTo(rect.left(), rect.bottom() - cut * 0.6)
+        chip.lineTo(rect.left(), rect.top() + cut)
+        chip.closeSubpath()
+
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(QColor(255, 255, 255, 28), 0.7))
+        painter.drawPath(chip)
+        painter.setPen(QPen(QColor(255, 255, 255, 12), 0.54))
+        painter.drawLine(QPointF(rect.left() + 5, rect.center().y()), QPointF(rect.right() - 5, rect.center().y()))
+        painter.drawLine(QPointF(rect.center().x(), rect.top() + 4), QPointF(rect.center().x(), rect.bottom() - 4))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(236, 248, 255, 80 if self._active else 38))
+        painter.drawEllipse(rect.center(), 2.2, 2.2)
+        painter.setBrush(QColor(255, 255, 255, 58 if self._active else 24))
+        painter.drawEllipse(QPointF(rect.right() - 4.5, rect.top() + 4.2), 1.0, 1.0)
 
     def _paint_path(self, painter: QPainter, rect: QRectF) -> None:
         self._node_hitboxes = {}
