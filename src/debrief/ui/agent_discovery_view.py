@@ -758,6 +758,16 @@ class _ProjectMemoryIndexStrip(QFrame):
         tech = " / ".join(self._tech[:4]) if self._tech else "未知技术"
         return f"记忆点: {cues}; 技术: {tech}; 建议路线: {route}"
 
+    def _signature(self) -> str:
+        parts = []
+        if self._cues:
+            parts.append(_clip_line(self._cues[0], 18))
+        if self._tech:
+            parts.append(_clip_line(self._tech[0], 14))
+        if self._order:
+            parts.append(_clip_line(self._order[0], 12))
+        return " / ".join(parts)
+
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)
         painter = QPainter(self)
@@ -780,6 +790,25 @@ class _ProjectMemoryIndexStrip(QFrame):
             scale=1,
             color=_with_alpha(theme.FG_FAINT, 138),
         )
+        signature = self._signature()
+        if signature:
+            signature_rect = QRectF(
+                rect.left() + 112,
+                rect.top(),
+                rect.width() - metric_size.width() - 132,
+                13,
+            )
+            if signature_rect.width() > 82:
+                signature_font = QFont()
+                signature_font.setPointSize(7)
+                signature_font.setFamily("Menlo")
+                painter.setFont(signature_font)
+                painter.setPen(QColor(theme.FG_DIM))
+                painter.drawText(
+                    signature_rect,
+                    Qt.AlignmentFlag.AlignCenter | Qt.AlignmentFlag.AlignVCenter,
+                    _clip_line(signature, 44 if not self._compact else 34),
+                )
 
         labels = (("FILE", "文件"), ("CUE", "线索"), ("FIX", "修复"), ("LESSON", "课程"))
         y = rect.center().y() + (1 if self._compact else 0)
