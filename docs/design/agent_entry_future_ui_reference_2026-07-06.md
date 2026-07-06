@@ -988,3 +988,23 @@ Verification screenshots:
 
 - `tools/test_reports/ui_audit/388_practice_run_command_node_idle.png`
 - `tools/test_reports/ui_audit/389_practice_run_command_node_exec.png`
+
+## Chat Line Explain Command Follow-Up
+
+The chat panel's selected-line quick action no longer uses a generic primary
+button:
+
+- The `解释这一行` / `解释第 N 行` action is now a cold-black line command
+  node with a code-line glyph, side rail, and `WAIT` / `LINE` pixel state.
+- The node stays quiet while no code line is selected, then becomes legible
+  only after the left code evidence is bound.
+- The old chat primary QSS, `primaryQuickBtn` object styling, and light-bulb
+  icon path were removed. The quick action now belongs to the same command
+  language as the replay composer and lesson/practice actions.
+- Tests now assert the custom line command node and guard against the previous
+  generic primary-button styling.
+
+Verification screenshots:
+
+- `tools/test_reports/ui_audit/390_chat_line_explain_command_node_wait.png`
+- `tools/test_reports/ui_audit/391_chat_line_explain_command_node_bound.png`

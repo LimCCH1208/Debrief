@@ -8,7 +8,7 @@ from typing import Callable
 
 from PySide6.QtCore import QEvent, QPointF, QRectF, QObject, QSize, Qt, QThread, QTimer, Signal
 from PySide6.QtGui import (
-    QBrush, QColor, QFont, QKeyEvent, QPainter, QPainterPath, QPen,
+    QBrush, QColor, QFont, QKeyEvent, QLinearGradient, QPainter, QPainterPath, QPen,
     QPolygonF, QTextCharFormat, QTextCursor, QTextLength, QTextTableCellFormat, QTextTableFormat,
 )
 from PySide6.QtWidgets import (
@@ -19,7 +19,6 @@ from PySide6.QtWidgets import (
 from . import theme
 from .agent_discovery_view import _PixelLabel, _draw_pixel_text, _pixel_text_size
 from .explanation_card import ExplanationCard
-from .icon_loader import load_icon
 
 
 class StreamWorker(QObject):
@@ -93,31 +92,6 @@ def _tone(color: str | QColor, alpha: int) -> QColor:
     return qcolor
 
 
-CHAT_PRIMARY_QSS = f"""
-QPushButton {{
-    background: #1A1C1F;
-    color: {theme.FG};
-    border: 1px solid #3A3F46;
-    border-radius: {theme.RADIUS_LG}px;
-    padding: 8px 15px;
-    font-size: 12px;
-    font-weight: 600;
-}}
-QPushButton:hover {{
-    background: #25282D;
-    border-color: #6C737C;
-}}
-QPushButton:pressed {{
-    background: #111316;
-}}
-QPushButton:disabled {{
-    color: {theme.FG_FAINT};
-    background: #141619;
-    border-color: #25282D;
-}}
-"""
-
-
 CHAT_SECONDARY_QSS = f"""
 QPushButton {{
     background: transparent;
@@ -136,6 +110,112 @@ QPushButton:pressed {{
     background: #141619;
 }}
 """
+
+
+class _LineExplainCommandButton(QPushButton):
+    """Cold black command node for the selected-code quick explanation."""
+
+    def __init__(self, text: str = "解释这一行", parent=None):
+        super().__init__(text, parent)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setMouseTracking(True)
+        self.setMinimumSize(136, 44)
+        self.setStyleSheet("QPushButton { background: transparent; border: none; }")
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        enabled = self.isEnabled()
+        engaged = enabled and (self.underMouse() or self.hasFocus() or self.isDown())
+        pressed = enabled and self.isDown()
+
+        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
+        material.setColorAt(
+            0.0,
+            QColor(
+                11 if not pressed else 18,
+                12 if not pressed else 19,
+                14 if not pressed else 21,
+                244 if enabled else 158,
+            ),
+        )
+        material.setColorAt(0.58, QColor(3, 4, 5, 250 if enabled else 166))
+        material.setColorAt(1.0, QColor(14, 15, 17, 234 if enabled else 146))
+        painter.setPen(QPen(_tone(theme.FG, 96 if engaged else 50 if enabled else 22), 1.0))
+        painter.setBrush(material)
+        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(_tone(theme.FG, 112 if engaged else 60 if enabled else 18))
+        painter.drawRoundedRect(
+            QRectF(rect.left() + 1.5, rect.top() + 7, 2.0, rect.height() - 14),
+            1.0,
+            1.0,
+        )
+
+        node = QPointF(rect.left() + 18, rect.center().y())
+        painter.setBrush(QColor(0, 0, 0, 64))
+        painter.drawEllipse(QPointF(node.x() + 1.1, node.y() + 1.8), 8.7, 8.7)
+        painter.setPen(QPen(_tone(theme.FG, 126 if enabled else 38), 1.0))
+        painter.setBrush(_tone(theme.FG, 24 if enabled else 8))
+        painter.drawEllipse(node, 7.0, 7.0)
+        self._paint_line_glyph(painter, node, enabled)
+
+        code = "LINE" if enabled else "WAIT"
+        pixel = _pixel_text_size(code, scale=1)
+        _draw_pixel_text(
+            painter,
+            QPointF(rect.right() - pixel.width() - 9, rect.top() + 7),
+            code,
+            scale=1,
+            color=_tone(theme.FG, 78 if enabled else 30),
+        )
+
+        font = painter.font()
+        font.setPointSize(10)
+        font.setBold(True)
+        painter.setFont(font)
+        painter.setPen(QColor(theme.FG if enabled else theme.FG_FAINT))
+        text_rect = QRectF(
+            rect.left() + 35,
+            rect.top() + 13,
+            max(34, rect.width() - 48),
+            rect.height() - 14,
+        )
+        label = painter.fontMetrics().elidedText(
+            self.text(), Qt.TextElideMode.ElideRight, int(text_rect.width())
+        )
+        painter.drawText(
+            text_rect,
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+            label,
+        )
+        painter.end()
+
+    def _paint_line_glyph(self, painter: QPainter, center: QPointF, enabled: bool) -> None:
+        painter.save()
+        pen = QPen(_tone(theme.FG, 138 if enabled else 42), 1.15)
+        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+        painter.setPen(pen)
+        painter.drawLine(
+            QPointF(center.x() - 4.2, center.y() - 3.0),
+            QPointF(center.x() + 4.2, center.y() - 3.0),
+        )
+        painter.drawLine(
+            QPointF(center.x() - 4.2, center.y()),
+            QPointF(center.x() + 2.8, center.y()),
+        )
+        painter.drawLine(
+            QPointF(center.x() - 4.2, center.y() + 3.0),
+            QPointF(center.x() + 4.2, center.y() + 3.0),
+        )
+        painter.setPen(QPen(_tone(theme.FG, 154 if enabled else 44), 1.4))
+        painter.drawLine(
+            QPointF(center.x() + 4.4, center.y() - 4.8),
+            QPointF(center.x() + 4.4, center.y() + 4.8),
+        )
+        painter.restore()
 
 
 class _ComposerInputShell(QFrame):
@@ -854,17 +934,8 @@ class ChatPanel(QWidget):
         self._context_label.setMinimumWidth(0)
         header_row.addWidget(self._context_label, 1)
 
-        self._quick_btn = QPushButton("解释这一行")
-        self._quick_btn.setObjectName("primaryQuickBtn")
+        self._quick_btn = _LineExplainCommandButton("解释这一行")
         self._quick_btn.setAccessibleName("解释这一行")
-        # Workflow B+: 加 light-bulb SVG, 跟 chat 区其它按钮的视觉一致
-        try:
-            self._quick_btn.setIcon(load_icon("light-bulb", 14, theme.FG))
-        except Exception:
-            pass
-        self._quick_btn.setStyleSheet(
-            CHAT_PRIMARY_QSS
-        )
         self._quick_btn.setEnabled(False)  # 没选中行时不可点
         self._quick_btn.clicked.connect(self._on_quick_btn_clicked)
         header_row.addWidget(self._quick_btn)

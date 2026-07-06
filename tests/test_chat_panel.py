@@ -5,7 +5,13 @@ def test_chat_panel_composer_scope_and_send(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication
 
-    from debrief.ui.chat_panel import ChatPanel, _ChatComposerFrame, _ComposerInputShell, _SendNodeButton
+    from debrief.ui.chat_panel import (
+        ChatPanel,
+        _ChatComposerFrame,
+        _ComposerInputShell,
+        _LineExplainCommandButton,
+        _SendNodeButton,
+    )
 
     app = QApplication.instance() or QApplication([])
     panel = ChatPanel()
@@ -20,6 +26,10 @@ def test_chat_panel_composer_scope_and_send(monkeypatch) -> None:
         assert isinstance(panel._composer, _ChatComposerFrame)
         assert isinstance(panel._input_shell, _ComposerInputShell)
         assert isinstance(panel._send_btn, _SendNodeButton)
+        assert isinstance(panel._quick_btn, _LineExplainCommandButton)
+        assert panel._quick_btn.accessibleName() == "解释这一行"
+        assert "CHAT_PRIMARY_QSS" not in panel._quick_btn.styleSheet()
+        assert "#1A1C1F" not in panel._quick_btn.styleSheet()
         assert panel._send_btn.text() == ""
         assert panel._composer.accessibleDescription() == "输入台尚未绑定代码证据"
         assert panel._input_shell.accessibleDescription() == "输入尚未绑定代码证据"
@@ -27,6 +37,7 @@ def test_chat_panel_composer_scope_and_send(monkeypatch) -> None:
         panel.set_current_context("src/app.py", 12, "await run_task()")
         assert panel._composer_scope.text() == "绑定第 12 行"
         assert panel._quick_btn.isEnabled()
+        assert panel._quick_btn.accessibleName() == "解释第 12 行"
         assert panel._composer.accessibleDescription() == "输入台已绑定第 12 行代码证据"
         assert panel._input_shell.accessibleDescription() == "输入已绑定第 12 行代码证据"
 
