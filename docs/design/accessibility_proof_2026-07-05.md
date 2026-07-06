@@ -17,14 +17,14 @@ Reduced Motion:
 - Automated tests: `tests/test_theme_accessibility.py`, `tests/test_settings_dialog.py`, `tests/test_project_intake_signal.py`, `tests/test_app_navigation_rail.py`, `tests/test_home_widget.py`, `tests/test_main_window_shell.py`, `tests/test_thinking_indicator.py`, and component-specific UI tests.
 - Runtime flags: `DEBRIEF_REDUCE_MOTION` and `QT_ACCESSIBILITY_REDUCE_MOTION`.
 - Components respecting reduced motion: `DebtMapWidget` spatial repair pulses, debt insight banner signal, agent discovery memory-intake trace, project-intake drag signal, AI generation stage rail, curriculum project handoff rail, project-transition handoff projection stage, single-lesson repair signal, lesson archive write-back receipt, lesson code evidence coordinate hover/focus feedback, split-workbench repair context ribbon, chat repair lens, inline paragraph review question trace, practice action rail, static practice readiness preview, concept mastery rail, calendar empty replay trail, settings model-link signal, Mac shell command dock, lesson feedback animation, app-shell page fade, onboarding tooltip fade, and project transition overlay.
-- Selective motion guard: the shell command dock stays static in idle, completed, and static page-open states, and only animates during active process states such as import, diagnosis, AI review, scanning, generation, or practice-running. The code/chat repair context ribbon stays still when project memory is already bound and no process is running; it animates only for active repair/generation states. The practice repair strip also stays still until sandbox execution is active. The AI generation rail animates only the active-stage pulse and stays still under reduced motion. The knowledge-tree concept signal strip also respects reduced-motion settings; the Knowledge Ledger Dock, concept ledger, and Concept Focus Lens remain static.
+- Selective motion guard: the shell command dock stays static in idle, completed, and static page-open states, and only animates during active process states such as import, diagnosis, AI review, scanning, generation, or practice-running. The code/chat repair context ribbon stays still when project memory is already bound and no process is running; it animates only for active repair/generation states. The practice repair strip also stays still until sandbox execution is active. The AI generation rail animates only the active-stage pulse and stays still under reduced motion. The knowledge-tree concept signal strip, Concept Repair Stage, and Concept Repair Reactor also respect reduced-motion settings.
 
 Keyboard and Focus:
 
 - Agent cards, project cards, diagnosis panel, code reference bars, and lesson controls expose keyboard activation or standard button behavior.
 - Focus states use `FOCUS_RING` / `BORDER_HOT` instead of color-only hover.
 - The app-shell route bar exposes primary views as focusable buttons with text labels, icons, tooltips, text-backed active states, and a readable repair-loop signal rather than relying on the system menu or an abstract visual rail alone.
-- The knowledge tree uses a concept-repair signal strip, a Knowledge Ledger Dock with an accessible overview and selected-focus description, readable nonselectable domain grouping, a one-column semantic concept-lineage surface, a full-row material selection state, a text-backed empty ledger state, and a right-side Concept Focus Lens with an accessible concept, status, evidence, upstream, and write-back description rather than motion-dependent spatial navigation, raw empty table rows, hard per-cell selection blocks, or placeholder-only inspector fields.
+- The knowledge tree uses a concept-repair signal strip, a Knowledge Ledger Dock with an accessible overview, selected-focus description, and selected-result description, readable nonselectable domain grouping, a one-column semantic concept-lineage surface, a shared Concept Repair Stage with its own accessible focus and result description, a full-row material selection state, a text-backed empty ledger state, and a right-side Concept Repair Reactor with accessible concept, status, evidence, next action, reason, result, upstream, and write-back descriptions rather than motion-dependent spatial navigation, raw empty table rows, hard per-cell selection blocks, or placeholder-only inspector fields. The reactor's primary practice action is a real button placed in the reactor core, with native reactor-control styling, its own accessible name, accessible description, tooltip, disabled empty state, and click behavior.
 - The concept panel empty state exposes title, body, code-evidence -> AI-explanation -> review-index steps, and a reduced-motion-safe trace instead of a decorative-only placeholder.
 - Agent source cards expose source name, provenance blurb, project count, latest activity, active state, and a static agent-memory -> project-index -> replay rail as accessible text.
 - The diagnosis readiness dock exposes ready state, expected knowledge-gap count, last active date, enter action, and a static project-index -> knowledge-gap -> course rail as text-backed state.
@@ -161,6 +161,20 @@ Visual Evidence:
 - Compact concept focus lens: `tools/test_reports/ui_audit/273_concept_focus_lens_compact.png`
 - Connected knowledge focus: `tools/test_reports/ui_audit/274_knowledge_connected_focus.png`
 - Compact connected knowledge focus: `tools/test_reports/ui_audit/275_knowledge_connected_focus_compact.png`
+- Concept repair stage: `tools/test_reports/ui_audit/276_concept_repair_stage.png`
+- Compact concept repair stage: `tools/test_reports/ui_audit/277_concept_repair_stage_compact.png`
+- Knowledge web hero stage: `tools/test_reports/ui_audit/278_knowledge_web_hero_stage.png`
+- Compact knowledge web hero stage: `tools/test_reports/ui_audit/279_knowledge_web_hero_stage_compact.png`
+- Knowledge repair reactor: `tools/test_reports/ui_audit/280_knowledge_repair_reactor.png`
+- Compact knowledge repair reactor: `tools/test_reports/ui_audit/281_knowledge_repair_reactor_compact.png`
+- Reactor action entry: `tools/test_reports/ui_audit/282_knowledge_reactor_action.png`
+- Compact reactor action entry: `tools/test_reports/ui_audit/283_knowledge_reactor_action_compact.png`
+- Reactor core action: `tools/test_reports/ui_audit/284_knowledge_reactor_core_action.png`
+- Compact reactor core action: `tools/test_reports/ui_audit/285_knowledge_reactor_core_action_compact.png`
+- Reactor native control: `tools/test_reports/ui_audit/286_knowledge_reactor_native_control.png`
+- Compact reactor native control: `tools/test_reports/ui_audit/287_knowledge_reactor_native_control_compact.png`
+- Knowledge result signal: `tools/test_reports/ui_audit/288_knowledge_result_signal.png`
+- Compact knowledge result signal: `tools/test_reports/ui_audit/289_knowledge_result_signal_compact.png`
 - Settings connected state: `tools/test_reports/ui_audit/80_settings_connection_ready.png`
 - Settings missing-key state: `tools/test_reports/ui_audit/81_settings_connection_missing_key.png`
 - Settings model-link signal: `tools/test_reports/ui_audit/128_settings_model_link_signal_ready.png`

@@ -8,10 +8,13 @@ from debrief.ui.knowledge_tree_view import (
     _atlas_metrics,
     _concept_signal_profile,
     _level_from_row,
+    _repair_action_button_label,
+    _repair_action_copy,
     _source_summary,
     _source_text,
 )
 from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QFrame
 
 
 def test_knowledge_tree_atlas_metrics_group_rows() -> None:
@@ -40,6 +43,19 @@ def test_knowledge_tree_source_copy_hides_raw_json() -> None:
 def test_knowledge_tree_level_falls_back_to_mastery_text() -> None:
     assert _level_from_row({"mastery": "mastered"}) == 3
     assert _level_from_row({"mastery_level": "2"}) == 2
+
+
+def test_knowledge_tree_repair_action_copy_tracks_mastery_level() -> None:
+    row = {"source_projects": "[1, 2]", "parent_concept": "函数"}
+
+    assert _repair_action_button_label(1) == "开始练习"
+    assert _repair_action_button_label(3) == "轻复盘"
+    assert _repair_action_copy(row, 1) == (
+        "完成 1 次练习验证",
+        "来自 2 个项目的证据暴露了这个薄弱点",
+        "能独立解释并复现",
+    )
+    assert _repair_action_copy(row, 3)[0] == "安排一次轻复盘"
 
 
 def test_knowledge_tree_signal_profile_groups_domains_and_sources() -> None:
@@ -117,13 +133,22 @@ def test_knowledge_tree_view_updates_concept_signal(monkeypatch) -> None:
         assert view._signal_strip._profile["total"] == 2
         assert view._signal_strip._profile["primary_domain"] in {"Python", "测试"}
         assert view._overview.accessibleName() == "知识修复总览"
+        assert view._overview.minimumHeight() >= 100
+        assert view._summary.objectName() == "knowledgeHeroSummary"
         assert "2 个概念" in view._overview.accessibleDescription()
         assert "1 个已固化" in view._overview.accessibleDescription()
         assert "当前焦点" in view._overview.accessibleDescription()
+        assert "练后结果" in view._overview.accessibleDescription()
+        assert view._repair_stage.accessibleName() == "概念修复舞台"
+        assert "当前焦点" in view._repair_stage.accessibleDescription()
+        assert "练后结果" in view._repair_stage.accessibleDescription()
+        view._repair_stage.set_animation_phase(0.42)
+        assert not view._repair_stage._timer.isActive()
         assert view._tree.topLevelItemCount() == 2
         assert view._tree.columnCount() == 1
         assert view._tree.isHeaderHidden()
         assert view._tree.horizontalScrollBarPolicy() == Qt.ScrollBarPolicy.ScrollBarAlwaysOff
+        assert view._tree.frameShape() == QFrame.Shape.NoFrame
         assert isinstance(view._tree.itemDelegate(), _KnowledgeTreeItemDelegate)
         assert "item:selected { background: transparent" in view._tree.styleSheet()
         assert view._tree.topLevelItem(0).data(0, _ROW_KIND_ROLE) == "domain"
@@ -136,6 +161,17 @@ def test_knowledge_tree_view_updates_concept_signal(monkeypatch) -> None:
         assert not view._inspector._lens._empty
         assert view._inspector._lens._source == "1 个来源项目"
         assert view._inspector._lens._concept in {"函数", "测试桩"}
+        assert view._inspector._lens._next_action in {"完成 1 次练习验证", "安排一次轻复盘"}
+        assert "下一步" in view._inspector.accessibleDescription()
+        assert view._inspector._lens._action_button.isEnabled()
+        assert view._inspector._lens._action_button.text() in {"开始练习", "轻复盘"}
+        assert view._inspector._lens._action_button.accessibleName() == "开始概念练习"
+        triggered: list[bool] = []
+        view.back_to_main.connect(lambda: triggered.append(True))
+        view._inspector._lens._action_button.click()
+        assert triggered == [True]
+        view._inspector._lens.set_animation_phase(0.38)
+        assert not view._inspector._lens._timer.isActive()
         assert "1 个来源项目" in view._inspector.accessibleDescription()
     finally:
         view.close()
@@ -172,6 +208,7 @@ def test_knowledge_tree_empty_rows_use_ledger_state(monkeypatch) -> None:
         assert view._inspector._lens._empty
         assert view._inspector._lens._concept == "概念证据待绑定"
         assert view._inspector._lens._source == "等待项目证据"
+        assert not view._inspector._lens._action_button.isEnabled()
         assert "概念证据待绑定" in view._inspector.accessibleDescription()
         assert view._tree.topLevelItemCount() == 0
         assert view._summary.text() == "0 个概念"
