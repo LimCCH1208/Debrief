@@ -75,7 +75,7 @@ Curriculum state governance: the curriculum sidebar no longer falls back to raw 
 
 Single-lesson recovery governance: a failed lesson detail generation no longer appears as raw red error text. The sidebar repair path stays intact while the main surface shows a contained repair card with a text-backed reason, a subdued 3D lesson-node signal, and a single retry action scoped to the current lesson. Motion is local to the repair signal and stops under reduced-motion settings, so the futuristic treatment is reserved for the moment where it explains recovery.
 
-Lesson rhythm governance: the in-lesson stepper is now a static checkpoint rail instead of a row of generic pills and arrows. It exposes the current learning phase as text and uses restrained node/connector states to show understand, validate, and archive without adding motion to the reading surface; before a lesson is selected, the main surface now shows a static project memory -> lesson node -> practice path intake instead of generic "select a lesson" copy; the final lesson actions now sit in a closure dock with a static evidence -> validation -> archive signal instead of generic next/chat buttons.
+Lesson rhythm governance: the in-lesson stepper is now a static checkpoint rail instead of a row of generic pills and arrows. It exposes the current learning phase as text and uses restrained node/connector states to show understand, validate, and archive without adding motion to the reading surface; before a lesson is selected, the main surface now shows a static project memory -> lesson node -> practice path intake instead of generic "select a lesson" copy; the final lesson actions now sit in a closure dock with a static evidence -> validation -> archive signal instead of generic next/chat buttons. After completion, the archive feedback becomes a material write-back receipt with a contained evidence -> project memory -> next lesson signal, so motion appears only at the moment knowledge is written back.
 
 Onboarding governance: the first curriculum guide now behaves like a path-orientation layer instead of a long tutorial tooltip. It uses short task-focused copy, a three-step progress rail, explicit skip/continue actions, and a restrained focus cutout so users can understand the learning surface without leaving the product context.
 
@@ -269,6 +269,8 @@ Chat governance: the AI panel now behaves like a code-bound replay composer inst
 - Compact lesson checkpoint rail: `tools/test_reports/ui_audit/115_lesson_checkpoint_rail_compact.png`
 - Lesson action dock: `tools/test_reports/ui_audit/155_lesson_action_dock.png`
 - Compact lesson action dock: `tools/test_reports/ui_audit/156_lesson_action_dock_compact.png`
+- Lesson archive write-back receipt: `tools/test_reports/ui_audit/240_lesson_archive_receipt_signal.png`
+- Compact lesson archive write-back receipt: `tools/test_reports/ui_audit/241_lesson_archive_receipt_signal_compact.png`
 - Onboarding path guide sidebar focus: `tools/test_reports/ui_audit/116_onboarding_path_guide_sidebar.png`
 - Onboarding path guide regenerate focus: `tools/test_reports/ui_audit/117_onboarding_path_guide_regenerate.png`
 - Compact onboarding path guide: `tools/test_reports/ui_audit/118_onboarding_path_guide_compact.png`

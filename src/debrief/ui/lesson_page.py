@@ -11,7 +11,10 @@ from PySide6.QtCore import (
 
 def _qpoint(dx: int, dy: int) -> QPoint:
     return QPoint(dx, dy)
-from PySide6.QtGui import QBrush, QColor, QFont, QLinearGradient, QPainter, QPen
+from PySide6.QtGui import (
+    QBrush, QColor, QFont, QLinearGradient, QPainter, QPainterPath, QPen,
+    QRadialGradient,
+)
 from PySide6.QtWidgets import (
     QButtonGroup, QFrame, QGraphicsOpacityEffect, QHBoxLayout, QLabel, QLineEdit,
     QPushButton, QRadioButton, QScrollArea, QSizePolicy, QTextBrowser, QVBoxLayout,
@@ -958,32 +961,198 @@ class _LessonCockpit(QFrame):
         root.addLayout(console)
 
 
+class _ArchiveReceiptSignal(QWidget):
+    """Contained motion cue for writing a completed lesson into project memory."""
+
+    _NODES = ("证据", "项目记忆", "下一课")
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._phase = 0.0
+        self._timer = QTimer(self)
+        self._timer.setInterval(46)
+        self._timer.timeout.connect(self._advance)
+        self.setMinimumSize(190, 68)
+        self.setMaximumHeight(72)
+        self.setAccessibleName("课程归档写回信号")
+        self.setAccessibleDescription("证据、项目记忆、下一课的写回路径")
+        self.setStyleSheet("background: transparent;")
+
+    def sizeHint(self) -> QSize:
+        return QSize(208, 70)
+
+    def showEvent(self, event):  # noqa: N802 - Qt override
+        super().showEvent(event)
+        if not theme.reduce_motion_enabled() and not self._timer.isActive():
+            self._timer.start()
+
+    def hideEvent(self, event):  # noqa: N802 - Qt override
+        if self._timer.isActive():
+            self._timer.stop()
+        super().hideEvent(event)
+
+    def _advance(self) -> None:
+        if theme.reduce_motion_enabled():
+            return
+        self.set_animation_phase(self._phase + 0.024)
+
+    def set_animation_phase(self, phase: float) -> None:
+        self._phase = phase % 1.0
+        self.update()
+
+    def _draw_node(self, painter: QPainter, point: QPointF, tone: str, *, active: bool = False) -> None:
+        radius = 7.4 if active else 5.7
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(0, 0, 0, 68 if active else 48))
+        painter.drawEllipse(QPointF(point.x() + 1.4, point.y() + 2.2), radius + 2.0, radius + 2.0)
+
+        node = QRadialGradient(QPointF(point.x() - radius * 0.38, point.y() - radius * 0.42), radius * 1.8)
+        node.setColorAt(0.0, QColor(255, 255, 255, 82 if active else 52))
+        node.setColorAt(0.38, _tone(tone, 132 if active else 82))
+        node.setColorAt(1.0, QColor(0, 0, 0, 70))
+        painter.setBrush(QBrush(node))
+        painter.setPen(QPen(_tone(tone, 142 if active else 86), 1.0))
+        painter.drawEllipse(point, radius, radius)
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 4.5, -0.5, -4.5)
+
+        shell = QLinearGradient(rect.topLeft(), rect.bottomRight())
+        shell.setColorAt(0.0, QColor(255, 255, 255, 12))
+        shell.setColorAt(0.42, _tone(theme.STATUS_MASTERED, 26))
+        shell.setColorAt(0.78, _tone(theme.ACCENT, 14))
+        shell.setColorAt(1.0, QColor(0, 0, 0, 26))
+        painter.setPen(QPen(QColor(255, 255, 255, 24), 1.0))
+        painter.setBrush(QBrush(shell))
+        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+
+        floor = QRectF(rect.left() + 12, rect.bottom() - 25, rect.width() - 24, 16)
+        vanishing = QPointF(rect.center().x(), floor.top() - 15)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        for i in range(3):
+            y = floor.top() + 4.0 + i * 4.7
+            painter.setPen(QPen(QColor(255, 255, 255, 18 - i * 3), 0.7))
+            painter.drawLine(QPointF(floor.left() + i * 7, y), QPointF(floor.right() - i * 7, y))
+        for t in (0.0, 0.28, 0.5, 0.72, 1.0):
+            x = floor.left() + floor.width() * t
+            painter.setPen(QPen(QColor(255, 255, 255, 13), 0.7))
+            painter.drawLine(QPointF(x, floor.bottom()), vanishing)
+
+        left = QPointF(rect.left() + rect.width() * 0.17, rect.center().y() - 1)
+        mid = QPointF(rect.center().x(), rect.center().y() - 12)
+        right = QPointF(rect.right() - rect.width() * 0.17, rect.center().y() - 1)
+        curve = QPainterPath(left)
+        curve.cubicTo(
+            QPointF(rect.left() + rect.width() * 0.34, rect.top() + 7),
+            QPointF(rect.left() + rect.width() * 0.63, rect.bottom() - 7),
+            right,
+        )
+        mirror = QPainterPath(left)
+        mirror.cubicTo(
+            QPointF(rect.left() + rect.width() * 0.34, rect.bottom() - 7),
+            QPointF(rect.left() + rect.width() * 0.63, rect.top() + 7),
+            right,
+        )
+        painter.setPen(QPen(QColor(0, 0, 0, 58), 3.0))
+        painter.drawPath(curve)
+        painter.drawPath(mirror)
+        painter.setPen(QPen(_tone(theme.STATUS_MASTERED, 100), 1.5))
+        painter.drawPath(curve)
+        painter.setPen(QPen(_tone(theme.ACCENT, 70), 1.0))
+        painter.drawPath(mirror)
+
+        pulse_t = self._phase
+        pulse_x = left.x() + (right.x() - left.x()) * pulse_t
+        pulse_y = rect.center().y() - 1 + math.sin(pulse_t * math.tau) * (rect.height() * 0.23)
+        trail_t = max(0.0, pulse_t - 0.16)
+        trail_x = left.x() + (right.x() - left.x()) * trail_t
+        trail_y = rect.center().y() - 1 + math.sin(trail_t * math.tau) * (rect.height() * 0.23)
+        painter.setPen(QPen(_tone(theme.STATUS_MASTERED, 116), 2.0))
+        painter.drawLine(QPointF(trail_x, trail_y), QPointF(pulse_x, pulse_y))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(255, 255, 255, 120))
+        painter.drawEllipse(QPointF(pulse_x, pulse_y), 2.5, 2.5)
+
+        for label, point, tone, active in (
+            (self._NODES[0], left, theme.DEBT_SECONDARY, False),
+            (self._NODES[1], mid, theme.STATUS_MASTERED, True),
+            (self._NODES[2], right, theme.ACCENT, False),
+        ):
+            self._draw_node(painter, point, tone, active=active)
+            font = QFont()
+            font.setPointSize(7)
+            font.setBold(active)
+            painter.setFont(font)
+            painter.setPen(QColor(theme.FG if active else theme.FG_DIM))
+            painter.drawText(
+                QRectF(point.x() - 34, rect.bottom() - 16, 68, 12),
+                Qt.AlignmentFlag.AlignCenter,
+                label,
+            )
+        painter.end()
+
+
 class _ArchiveBanner(QFrame):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setObjectName("ArchiveBanner")
-        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        self.setAccessibleName("课程归档回写卡")
+        self.setAccessibleDescription("知识路径已写入项目记忆, 下一节课准备中")
         self.setStyleSheet(
-            f"QFrame#ArchiveBanner {{ background: {theme.BG_ELEVATED}; "
-            f"border: 1px solid {theme.FOCUS_RING}; "
-            f"border-radius: {theme.RADIUS_LG}px; }}"
+            "QFrame#ArchiveBanner { background: transparent; border: none; }"
         )
         row = QHBoxLayout(self)
-        row.setContentsMargins(14, 10, 14, 10)
-        row.setSpacing(12)
-        status = QLabel("已归档")
-        status.setStyleSheet(
-            f"color: {theme.ACCENT}; font-size: 12px; font-weight: 750; "
-            f"background: transparent; border-left: 3px solid {theme.ACCENT}; "
-            f"padding-left: 10px;"
+        row.setContentsMargins(15, 12, 15, 12)
+        row.setSpacing(14)
+
+        self._signal = _ArchiveReceiptSignal()
+        row.addWidget(self._signal, 0, Qt.AlignmentFlag.AlignVCenter)
+
+        copy = QVBoxLayout()
+        copy.setContentsMargins(0, 0, 0, 0)
+        copy.setSpacing(5)
+        self._status_label = QLabel("知识路径已写回")
+        self._status_label.setStyleSheet(
+            f"color: {theme.STATUS_MASTERED}; font-size: 12px; font-weight: 760; "
+            "background: transparent;"
         )
-        row.addWidget(status)
-        body = QLabel("知识路径已写入项目记忆")
-        body.setStyleSheet(f"color: {theme.FG}; font-size: 12px; background: transparent;")
-        row.addWidget(body, 1)
-        next_step = QLabel("下一节课准备中")
-        next_step.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 12px; background: transparent;")
-        row.addWidget(next_step)
+        copy.addWidget(self._status_label)
+        self._body_label = QLabel("本课证据、练习验证和复盘结论已经进入项目记忆。")
+        self._body_label.setWordWrap(True)
+        self._body_label.setStyleSheet(f"color: {theme.FG}; font-size: 12px; background: transparent;")
+        copy.addWidget(self._body_label)
+        row.addLayout(copy, 1)
+
+        self._next_label = QLabel("下一课准备中")
+        self._next_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self._next_label.setStyleSheet(
+            f"color: {theme.ACCENT}; background: {theme.ACCENT_SOFT}; "
+            f"border: 1px solid {theme.BORDER_HOT}; border-radius: {theme.RADIUS_MD}px; "
+            "padding: 6px 10px; font-size: 11px; font-weight: 700;"
+        )
+        row.addWidget(self._next_label, 0, Qt.AlignmentFlag.AlignVCenter)
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(0, 0, 0, 58))
+        painter.drawRoundedRect(rect.adjusted(1.5, 2.0, -1.0, 1.6), theme.RADIUS_LG, theme.RADIUS_LG)
+        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
+        material.setColorAt(0.0, QColor(255, 255, 255, 13))
+        material.setColorAt(0.38, _tone(theme.STATUS_MASTERED, 30))
+        material.setColorAt(0.72, QColor(34, 39, 45, 228))
+        material.setColorAt(1.0, QColor(0, 0, 0, 35))
+        painter.setBrush(QBrush(material))
+        painter.setPen(QPen(_tone(theme.STATUS_MASTERED, 108), 1.0))
+        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+        painter.setPen(QPen(QColor(255, 255, 255, 30), 0.8))
+        painter.drawLine(QPointF(rect.left() + 14, rect.top() + 1.2), QPointF(rect.right() - 14, rect.top() + 1.2))
+        painter.end()
 
 
 class _LessonArchivePath(QWidget):

@@ -138,6 +138,64 @@ def test_lesson_page_action_dock_emits_lesson_actions(monkeypatch) -> None:
         page.close()
 
 
+def test_lesson_page_archive_transition_uses_material_receipt(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.engine.curriculum_planner import LessonDetail, LessonSpec
+    from debrief.ui.lesson_page import _ArchiveBanner, _ArchiveReceiptSignal, LessonPage
+
+    app = QApplication.instance() or QApplication([])
+    page = LessonPage()
+    spec = LessonSpec(
+        id="lesson-archive",
+        title="写回项目记忆",
+        part=2,
+        concept_refs=["review"],
+        status="current",
+    )
+    detail = LessonDetail(content_md="## 看讲解\n\n把复盘结论写回项目记忆。")
+    page.show_lesson(spec, detail)
+    page.show_archive_transition()
+    page.show()
+    app.processEvents()
+
+    try:
+        banner = page._archive_banner
+        assert isinstance(banner, _ArchiveBanner)
+        assert banner.accessibleName() == "课程归档回写卡"
+        assert "项目记忆" in banner.accessibleDescription()
+        assert isinstance(banner._signal, _ArchiveReceiptSignal)
+        assert banner._signal.accessibleName() == "课程归档写回信号"
+        assert banner._status_label.text() == "知识路径已写回"
+        assert banner._next_label.text() == "下一课准备中"
+
+        banner._signal.set_animation_phase(0.42)
+        assert banner._signal._phase == 0.42
+    finally:
+        page.close()
+
+
+def test_archive_receipt_signal_respects_reduced_motion(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("DEBRIEF_REDUCE_MOTION", "1")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.lesson_page import _ArchiveReceiptSignal
+
+    app = QApplication.instance() or QApplication([])
+    signal = _ArchiveReceiptSignal()
+    signal.show()
+    app.processEvents()
+
+    try:
+        assert not signal._timer.isActive()
+        signal.set_animation_phase(0.8)
+        assert signal._phase == 0.8
+    finally:
+        signal.close()
+
+
 def test_lesson_page_retry_capped_uses_assist_card(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication
