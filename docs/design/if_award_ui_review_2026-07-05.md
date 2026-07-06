@@ -4,7 +4,7 @@ Date: 2026-07-06
 
 Reviewer: iF / Red Dot UI Award Judge Agent
 
-Status: Gold-readiness first-run intake-surface pass complete. The internal judge still scores the current UI at an international Gold-readiness threshold.
+Status: superseded by the stricter 2026-07-06 jury review. Current strict score: 84 / 100, strong candidate prototype, not Gold-ready.
 
 ## Review Basis
 
@@ -38,7 +38,11 @@ Official references:
 
 ## Calibration Correction
 
+Current strict review: `docs/design/if_award_strict_jury_review_2026-07-06.md`.
+
 The earlier "92 / 100 Gold-level" verdict is withdrawn.
+
+The later internal "99 / 100 Gold-readiness" score is also superseded. Under a stricter iF DESIGN AWARD 2026 jury lens, the latest UI scores 84 / 100: the concept is strong and the Knowledge Ledger Dock improves the knowledge index, but dense tree tables, inspector blocks, and some generic dark-productivity patterns still keep the product below Gold-ready execution.
 
 That score treated a clearer product concept and a usable visual model as if they were already international-award craft. Under a stricter iF Final Jury / Red Dot Best of the Best lens, that was too generous. A Gold-level claim requires exceptional execution, mature interaction detail, accessibility proof, and a visual language that feels inevitable rather than merely improved.
 
