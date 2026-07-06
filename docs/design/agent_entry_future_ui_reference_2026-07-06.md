@@ -283,3 +283,22 @@ Verification screenshots:
 
 - `tools/test_reports/ui_audit/325_agent_discovery_current_before_glyph_refine.png`
 - `tools/test_reports/ui_audit/326_agent_discovery_source_glyph_refine.png`
+
+## Agent Digital Space Follow-Up
+
+The first Agent selection page now carries a stronger ambient digital field:
+
+- The old page-level orbit/grid backdrop was replaced with a low-noise dot
+  matrix, sparse node network, and thin flowing signal paths so the screen
+  reads closer to Nothing / Vercel / Endel while staying readable.
+- The hero signal card moved from orbital decoration to a single source prism:
+  a black vector panel, dot field, scan line, cold-white triangle, and five
+  source nodes routed into local review.
+- Motion cadence was slowed so the background breathes quietly instead of
+  looking like a decorative screensaver.
+- The page still avoids large colorful blobs or physical-material shadows;
+  color appears only as very low-alpha signal traces.
+
+Verification screenshot:
+
+- `tools/test_reports/ui_audit/327_agent_discovery_digital_space_hero.png`

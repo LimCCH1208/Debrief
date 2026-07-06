@@ -270,7 +270,7 @@ class _HeroSignalField(QFrame):
     def _advance(self) -> None:
         if self._reduced_motion:
             return
-        self._phase = (self._phase + 0.034) % (math.pi * 2)
+        self._phase = (self._phase + 0.022) % (math.pi * 2)
         self.update()
 
     def set_animation_phase(self, phase: float) -> None:
@@ -283,42 +283,51 @@ class _HeroSignalField(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
 
-        painter.setPen(QPen(QColor(255, 255, 255, 18), 1.0))
-        painter.setBrush(QColor(9, 10, 12, 232))
+        panel = QLinearGradient(rect.topLeft(), rect.bottomRight())
+        panel.setColorAt(0.0, QColor(17, 19, 23, 238))
+        panel.setColorAt(0.48, QColor(6, 7, 9, 250))
+        panel.setColorAt(1.0, QColor(0, 0, 0, 255))
+        painter.setPen(QPen(QColor(255, 255, 255, 20), 1.0))
+        painter.setBrush(QBrush(panel))
         painter.drawRoundedRect(rect, 8, 8)
 
         inner = rect.adjusted(14, 12, -14, -12)
-        for x in range(int(inner.left()) + 4, int(inner.right()), 18):
-            for y in range(int(inner.top()) + 5, int(inner.bottom()), 18):
-                marker = (x * 17 + y * 31) % 7
-                alpha = 9 if marker else 22
-                painter.setPen(QPen(QColor(255, 255, 255, alpha), 1))
+        painter.setPen(QPen(QColor(255, 255, 255, 12), 0.65))
+        for x in range(int(inner.left()) + 8, int(inner.right()), 16):
+            for y in range(int(inner.top()) + 6, int(inner.bottom()), 16):
+                shimmer = (1 + math.sin(self._phase + x * 0.031 + y * 0.047)) / 2
+                alpha = 5 + int(shimmer * 14)
+                if (x * 13 + y * 19) % 11 == 0:
+                    alpha += 10
+                painter.setPen(QPen(QColor(255, 255, 255, min(alpha, 28)), 1))
                 painter.drawPoint(QPointF(x, y))
 
-        painter.setPen(QPen(QColor(255, 255, 255, 12), 0.8))
-        for x in range(int(inner.left()) + 22, int(inner.right()), 54):
-            painter.drawLine(QPointF(x, inner.top() + 1), QPointF(x, inner.bottom() - 1))
-        for y in range(int(inner.top()) + 23, int(inner.bottom()), 46):
-            painter.drawLine(QPointF(inner.left() + 1, y), QPointF(inner.right() - 1, y))
+        scan = QLinearGradient(QPointF(inner.left(), inner.center().y()), QPointF(inner.right(), inner.center().y()))
+        scan.setColorAt(0.0, QColor(255, 255, 255, 0))
+        scan.setColorAt(0.43, QColor(255, 255, 255, 8))
+        scan.setColorAt(0.50, QColor(255, 255, 255, 28))
+        scan.setColorAt(0.57, QColor(255, 255, 255, 8))
+        scan.setColorAt(1.0, QColor(255, 255, 255, 0))
+        y_scan = inner.top() + 18 + ((self._phase / (math.pi * 2)) * max(1, inner.height() - 36))
+        painter.setPen(QPen(QBrush(scan), 0.9))
+        painter.drawLine(QPointF(inner.left() + 5, y_scan), QPointF(inner.right() - 5, y_scan))
 
-        center = QPointF(inner.center().x() + inner.width() * 0.04, inner.center().y() + 2)
-        radius_x = inner.width() * 0.29
-        radius_y = inner.height() * 0.34
+        center = QPointF(inner.center().x() + inner.width() * 0.02, inner.center().y() - 1)
+        radius_x = inner.width() * 0.27
+        radius_y = inner.height() * 0.31
         painter.setBrush(Qt.BrushStyle.NoBrush)
-        for i in range(3):
-            inset = i * 10
-            ring = QRectF(
-                center.x() - radius_x + inset,
-                center.y() - radius_y + inset * 0.55,
-                (radius_x - inset) * 2,
-                (radius_y - inset * 0.55) * 2,
-            )
-            painter.setPen(QPen(QColor(255, 255, 255, 24 - i * 5), 0.9))
-            painter.drawEllipse(ring)
 
-        painter.setPen(QPen(QColor(255, 255, 255, 18), 0.8))
-        painter.drawLine(QPointF(center.x() - radius_x * 1.05, center.y()), QPointF(center.x() + radius_x * 1.05, center.y()))
-        painter.drawLine(QPointF(center.x(), center.y() - radius_y * 1.06), QPointF(center.x(), center.y() + radius_y * 1.06))
+        prism = QPolygonF([
+            QPointF(center.x(), center.y() - radius_y * 0.78),
+            QPointF(center.x() + radius_x * 0.72, center.y() + radius_y * 0.56),
+            QPointF(center.x() - radius_x * 0.72, center.y() + radius_y * 0.56),
+        ])
+        painter.setPen(QPen(QColor(255, 255, 255, 22), 0.9))
+        painter.drawPolygon(prism)
+        painter.setPen(QPen(QColor(255, 255, 255, 9), 0.7))
+        painter.drawLine(prism.at(0), QPointF(center.x(), center.y() + radius_y * 0.08))
+        painter.drawLine(prism.at(1), QPointF(center.x(), center.y() + radius_y * 0.08))
+        painter.drawLine(prism.at(2), QPointF(center.x(), center.y() + radius_y * 0.08))
 
         labels = (
             ("CLAUDE", -2.48, "#C9D1D6"),
@@ -344,7 +353,9 @@ class _HeroSignalField(QFrame):
                 prev = nodes[idx - 1][1]
                 mid = QPointF((prev.x() + point.x()) / 2, center.y() + math.sin(idx + self._phase) * 18)
                 route.quadTo(mid, point)
-        painter.setPen(QPen(QColor(255, 255, 255, 30), 0.9))
+        painter.setPen(QPen(QColor(255, 255, 255, 28), 0.85))
+        painter.drawPath(route)
+        painter.setPen(QPen(QColor(255, 255, 255, 9), 2.4))
         painter.drawPath(route)
 
         for idx, (text, point, tone) in enumerate(nodes):
@@ -354,8 +365,8 @@ class _HeroSignalField(QFrame):
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QColor(0, 0, 0, 120))
             painter.drawEllipse(QPointF(point.x() + 1.0, point.y() + 1.3), radius + 1.6, radius + 1.6)
-            painter.setBrush(_with_alpha(tone, 108 if active else 64))
-            painter.setPen(QPen(_with_alpha(tone, 158 if active else 88), 1.0))
+            painter.setBrush(_with_alpha(tone, 118 if active else 58))
+            painter.setPen(QPen(_with_alpha(tone, 164 if active else 82), 1.0))
             painter.drawEllipse(point, radius, radius)
             painter.setBrush(QColor(255, 255, 255, 210 if active else 118))
             painter.setPen(Qt.PenStyle.NoPen)
@@ -393,7 +404,7 @@ class _HeroSignalField(QFrame):
             if idx % 6 == 0 and 0 < idx < samples:
                 painter.setPen(QPen(QColor(255, 255, 255, 18), 0.6))
                 painter.drawLine(a, b)
-        painter.setPen(QPen(QColor(255, 255, 255, 38), 0.65))
+        painter.setPen(QPen(QColor(255, 255, 255, 36), 0.65))
         painter.drawPath(upper)
         painter.setPen(QPen(QColor(255, 255, 255, 24), 0.65))
         painter.drawPath(lower)
@@ -1587,38 +1598,107 @@ class AgentDiscoveryView(QWidget):
     def _advance_background(self) -> None:
         if self._reduced_motion:
             return
-        self._phase = (self._phase + 0.018) % (math.pi * 2)
+        self._phase = (self._phase + 0.010) % (math.pi * 2)
         self.update()
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect())
-        painter.fillRect(rect, QColor(4, 5, 7))
+        painter.fillRect(rect, QColor(1, 2, 4))
 
         content = rect.adjusted(30, 20, -30, -20)
-        painter.setPen(QPen(QColor(255, 255, 255, 9), 0.8))
-        spacing = 42
+        wash = QLinearGradient(content.topLeft(), content.bottomRight())
+        wash.setColorAt(0.0, QColor(15, 18, 23, 44))
+        wash.setColorAt(0.33, QColor(2, 3, 5, 4))
+        wash.setColorAt(0.67, QColor(5, 10, 14, 30))
+        wash.setColorAt(1.0, QColor(0, 0, 0, 0))
+        painter.fillRect(content, QBrush(wash))
+
+        spacing = 28
         phase_px = int((self._phase / (math.pi * 2)) * spacing)
         for x in range(int(content.left()) - spacing + phase_px, int(content.right()) + spacing, spacing):
-            painter.drawLine(QPointF(x, content.top()), QPointF(x, content.bottom()))
-        for y in range(int(content.top()) + 18, int(content.bottom()), spacing):
-            painter.drawLine(QPointF(content.left(), y), QPointF(content.right(), y))
+            for y in range(int(content.top()) + 6, int(content.bottom()), spacing):
+                shimmer = (1 + math.sin(self._phase + x * 0.023 + y * 0.017)) / 2
+                alpha = 4 + int(shimmer * 12)
+                if (x * 7 + y * 11) % 13 == 0:
+                    alpha += 12
+                painter.setPen(QPen(QColor(255, 255, 255, min(alpha, 26)), 1))
+                painter.drawPoint(QPointF(x, y))
 
-        painter.setPen(QPen(QColor(255, 255, 255, 20), 0.9))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        band_y = content.top() + 110 + math.sin(self._phase * 0.7) * 18
+        flow = QPainterPath()
+        flow.moveTo(content.left() + 12, band_y)
+        flow.cubicTo(
+            content.left() + content.width() * 0.30,
+            band_y - 58,
+            content.left() + content.width() * 0.58,
+            band_y + 56,
+            content.right() - 12,
+            band_y - 12,
+        )
+        painter.setPen(QPen(QColor(118, 177, 219, 18), 1.0))
+        painter.drawPath(flow)
+        painter.setPen(QPen(QColor(222, 230, 235, 14), 0.65))
+        painter.drawPath(flow)
+
+        lower = QPainterPath()
+        lower.moveTo(content.left() + 80, content.bottom() - 118)
+        lower.cubicTo(
+            content.left() + content.width() * 0.36,
+            content.bottom() - 80 + math.sin(self._phase) * 18,
+            content.left() + content.width() * 0.66,
+            content.bottom() - 150,
+            content.right() - 70,
+            content.bottom() - 104,
+        )
+        painter.setPen(QPen(QColor(146, 222, 196, 12), 0.8))
+        painter.drawPath(lower)
+
+        anchors = [
+            QPointF(content.left() + content.width() * 0.10, content.top() + content.height() * 0.21),
+            QPointF(content.left() + content.width() * 0.26, content.top() + content.height() * 0.14),
+            QPointF(content.left() + content.width() * 0.43, content.top() + content.height() * 0.24),
+            QPointF(content.left() + content.width() * 0.62, content.top() + content.height() * 0.17),
+            QPointF(content.left() + content.width() * 0.80, content.top() + content.height() * 0.25),
+            QPointF(content.left() + content.width() * 0.92, content.top() + content.height() * 0.15),
+            QPointF(content.left() + content.width() * 0.16, content.top() + content.height() * 0.72),
+            QPointF(content.left() + content.width() * 0.36, content.top() + content.height() * 0.68),
+            QPointF(content.left() + content.width() * 0.58, content.top() + content.height() * 0.76),
+            QPointF(content.left() + content.width() * 0.78, content.top() + content.height() * 0.66),
+        ]
+        for index, point in enumerate(anchors):
+            drift = QPointF(
+                math.sin(self._phase + index * 0.61) * 3.5,
+                math.cos(self._phase * 0.8 + index * 0.53) * 2.5,
+            )
+            anchors[index] = point + drift
+        for index in range(len(anchors) - 1):
+            a = anchors[index]
+            b = anchors[index + 1]
+            painter.setPen(QPen(QColor(255, 255, 255, 9 + (index % 3) * 3), 0.65))
+            painter.drawLine(a, b)
+        for index, point in enumerate(anchors):
+            pulse = (1 + math.sin(self._phase + index * 0.47)) / 2
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(255, 255, 255, 28 + int(pulse * 34)))
+            painter.drawEllipse(point, 1.0 + pulse * 0.4, 1.0 + pulse * 0.4)
+
+        tri_center = QPointF(content.right() - 190, content.top() + 132)
+        tri = QPolygonF([
+            QPointF(tri_center.x(), tri_center.y() - 34),
+            QPointF(tri_center.x() + 38, tri_center.y() + 31),
+            QPointF(tri_center.x() - 38, tri_center.y() + 31),
+        ])
+        painter.setPen(QPen(QColor(255, 255, 255, 16), 0.8))
+        painter.drawPolygon(tri)
+
+        painter.setPen(QPen(QColor(255, 255, 255, 18), 0.8))
         top_y = content.top() + 70
         painter.drawLine(QPointF(content.left() + 28, top_y), QPointF(content.right() - 28, top_y))
-        painter.setPen(QPen(QColor(255, 255, 255, 13), 0.8))
+        painter.setPen(QPen(QColor(255, 255, 255, 10), 0.65))
         painter.drawLine(QPointF(content.left() + 28, top_y + 1), QPointF(content.right() - 28, top_y + 1))
-
-        orbit = QRectF(content.center().x() - 390, content.top() + 82, 780, 270)
-        painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(QPen(QColor(255, 255, 255, 11), 0.8))
-        painter.drawEllipse(orbit)
-        painter.drawEllipse(orbit.adjusted(76, 40, -76, -40))
-        painter.setPen(QPen(QColor(255, 255, 255, 18), 0.9))
-        scan_x = orbit.left() + ((self._phase / (math.pi * 2)) * orbit.width())
-        painter.drawLine(QPointF(scan_x, orbit.top() + 18), QPointF(scan_x, orbit.bottom() - 18))
 
         painter.end()
         super().paintEvent(event)
