@@ -67,6 +67,7 @@ def test_chat_composer_motion_respects_reduce_motion(monkeypatch) -> None:
         panel.set_current_context("src/app.py", 12, "await run_task()")
         app.processEvents()
 
+        assert not panel._ambient_timer.isActive()
         assert panel._input_shell.accessibleDescription() == "输入已绑定第 12 行代码证据"
         assert not panel._input_shell._timer.isActive()
 

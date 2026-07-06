@@ -316,9 +316,9 @@ class _ComposerInputShell(QFrame):
         active = self._bound_line is not None
         engaged = active or self._focused or self._hovered
 
-        painter.setPen(QPen(QColor(255, 255, 255, 68 if engaged else 25), 1))
-        painter.setBrush(QColor(10, 11, 13, 232))
-        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+        painter.setPen(QPen(QColor(255, 255, 255, 54 if engaged else 18), 0.9))
+        painter.setBrush(QColor(2, 3, 5, 182))
+        painter.drawRoundedRect(rect, 7, 7)
 
         top = QPainterPath()
         top.moveTo(rect.left() + theme.RADIUS_LG, rect.top() + 1)
@@ -327,14 +327,14 @@ class _ComposerInputShell(QFrame):
         painter.drawPath(top)
 
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(255, 255, 255, 132 if active else 44))
-        painter.drawRoundedRect(QRectF(rect.left() + 3, rect.top() + 9, 2.4, rect.height() - 18), 1.2, 1.2)
+        painter.setBrush(QColor(255, 255, 255, 100 if active else 30))
+        painter.drawRoundedRect(QRectF(rect.left() + 3, rect.top() + 9, 1.7, rect.height() - 18), 0.85, 0.85)
 
         port_x = rect.left() + 25
         port_y = rect.center().y()
-        painter.setBrush(QColor(0, 0, 0, 54))
-        painter.drawEllipse(QPointF(port_x + 1.4, port_y + 2.0), 12.2, 12.2)
-        painter.setPen(QPen(QColor(255, 255, 255, 92 if active else 42), 1.0))
+        painter.setBrush(QColor(0, 0, 0, 28))
+        painter.drawEllipse(QPointF(port_x + 0.8, port_y + 1.0), 11.4, 11.4)
+        painter.setPen(QPen(QColor(255, 255, 255, 78 if active else 34), 0.9))
         painter.setBrush(QColor(255, 255, 255, 24 if active else 10))
         painter.drawEllipse(QPointF(port_x, port_y), 10.0, 10.0)
         painter.setPen(QPen(QColor(255, 255, 255, 86 if engaged else 30), 1.0))
@@ -404,9 +404,9 @@ class _ChatComposerFrame(QFrame):
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
         active = self._bound_line is not None
 
-        painter.setPen(QPen(QColor(255, 255, 255, 46 if active else 24), 1))
-        painter.setBrush(QColor(11, 12, 14, 236))
-        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+        painter.setPen(QPen(QColor(255, 255, 255, 34 if active else 15), 0.9))
+        painter.setBrush(QColor(2, 3, 5, 174))
+        painter.drawRoundedRect(rect, 7, 7)
 
         painter.setPen(QPen(QColor(255, 255, 255, 16), 0.8))
         painter.drawLine(QPointF(rect.left() + 16, rect.top() + 32), QPointF(rect.right() - 16, rect.top() + 32))
@@ -453,12 +453,12 @@ class _SendNodeButton(QPushButton):
         engaged = enabled and (self.underMouse() or self.hasFocus() or self.isDown())
         pressed = enabled and self.isDown()
 
-        painter.setPen(QPen(QColor(255, 255, 255, 64 if engaged else 28), 1))
-        painter.setBrush(QColor(20 if pressed else 13, 21 if pressed else 14, 23 if pressed else 16, 232 if enabled else 152))
-        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+        painter.setPen(QPen(QColor(255, 255, 255, 52 if engaged else 20), 0.9))
+        painter.setBrush(QColor(12 if pressed else 3, 13 if pressed else 4, 15 if pressed else 6, 196 if enabled else 118))
+        painter.drawRoundedRect(rect, 7, 7)
 
         center = QPointF(rect.center().x(), rect.center().y() - 5)
-        painter.setBrush(QColor(0, 0, 0, 48))
+        painter.setBrush(QColor(0, 0, 0, 26))
         painter.setPen(Qt.PenStyle.NoPen)
         painter.drawEllipse(QPointF(center.x() + 1.4, center.y() + 2.0), 14, 14)
         painter.setBrush(QColor(255, 255, 255, 22 if enabled else 9))
@@ -496,10 +496,10 @@ def _shorten(text: str, limit: int) -> str:
 
 
 def _pill_qss(color: str = theme.FG_DIM, background: str | None = None) -> str:
-    bg = background or "#141619"
+    bg = background or "rgba(255,255,255,8)"
     return (
         f"color: {color}; background: {bg}; "
-        f"border: 1px solid #2A2E34; border-radius: {theme.RADIUS_LG}px; "
+        "border: 1px solid rgba(255,255,255,18); border-radius: 7px; "
         "padding: 5px 9px; font-size: 11px; font-weight: 600;"
     )
 
@@ -562,9 +562,9 @@ class _ChatRepairLens(QWidget):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(12, 12, -12, -12)
 
-        painter.setPen(QPen(QColor(255, 255, 255, 24), 1))
-        painter.setBrush(QColor(13, 14, 16, 216))
-        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+        painter.setPen(QPen(QColor(255, 255, 255, 16), 0.9))
+        painter.setBrush(QColor(2, 3, 5, 166))
+        painter.drawRoundedRect(rect, 7, 7)
         _draw_pixel_text(
             painter,
             QPointF(rect.left() + 16, rect.top() + 14),
@@ -705,7 +705,7 @@ class _ChatReplayHelix(QWidget):
             QPointF(floor.left(), floor.bottom()),
         ])
         painter.setPen(QPen(QColor(255, 255, 255, 20), 0.8))
-        painter.setBrush(QColor(13, 14, 16, 214))
+        painter.setBrush(QColor(2, 3, 5, 154))
         painter.drawPolygon(deck)
 
         self._paint_floor_grid(painter, floor)
@@ -892,13 +892,13 @@ class _ChatReplaySignal(QFrame):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-        painter.setPen(QPen(QColor(255, 255, 255, 22), 1))
-        painter.setBrush(QColor(14, 15, 17, 224))
-        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+        painter.setPen(QPen(QColor(255, 255, 255, 16), 0.9))
+        painter.setBrush(QColor(2, 3, 5, 172))
+        painter.drawRoundedRect(rect, 7, 7)
 
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(255, 255, 255, 108 if self._mode != "error" else 72))
-        painter.drawRoundedRect(QRectF(rect.left() + 1, rect.top() + 8, 3, rect.height() - 16), 1.5, 1.5)
+        painter.setBrush(QColor(255, 255, 255, 82 if self._mode != "error" else 58))
+        painter.drawRoundedRect(QRectF(rect.left() + 1, rect.top() + 8, 1.8, rect.height() - 16), 0.9, 0.9)
         painter.end()
 
 
@@ -917,7 +917,11 @@ class ChatPanel(QWidget):
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setStyleSheet(f"ChatPanel {{ background: {theme.BG}; }}")
+        self._ambient_phase = 0.0
+        self._ambient_timer = QTimer(self)
+        self._ambient_timer.setInterval(118)
+        self._ambient_timer.timeout.connect(self._advance_ambient)
+        self.setStyleSheet("ChatPanel { background: transparent; }")
         layout = QVBoxLayout(self)
         layout.setContentsMargins(4, 8, 8, 8)
         layout.setSpacing(8)
@@ -957,13 +961,13 @@ class ChatPanel(QWidget):
         f.setPointSize(10)
         self._view.setFont(f)
         self._view.setStyleSheet(
-            f"QTextBrowser {{ background: #0D0E10; color: {theme.FG}; "
-            "border: 1px solid #22262B; "
-            f"border-radius: {theme.RADIUS_LG}px; padding: 4px; }}"
+            f"QTextBrowser {{ background: #030406; color: {theme.FG}; "
+            "border: 1px solid #171A1E; "
+            "border-radius: 7px; padding: 4px; }"
             f"QTextBrowser QScrollBar:vertical {{ background: transparent; width: 8px; margin: 4px 2px 4px 2px; }}"
-            f"QTextBrowser QScrollBar::handle:vertical {{ background: #343A42; "
+            f"QTextBrowser QScrollBar::handle:vertical {{ background: #242A30; "
             f"border-radius: 4px; min-height: 34px; }}"
-            f"QTextBrowser QScrollBar::handle:vertical:hover {{ background: #515963; }}"
+            f"QTextBrowser QScrollBar::handle:vertical:hover {{ background: #3A424A; }}"
             f"QTextBrowser QScrollBar::add-line:vertical, QTextBrowser QScrollBar::sub-line:vertical {{ height: 0px; }}"
             f"QTextBrowser QScrollBar::add-page:vertical, QTextBrowser QScrollBar::sub-page:vertical {{ background: transparent; }}"
         )
@@ -988,7 +992,7 @@ class ChatPanel(QWidget):
         self._composer_scope = QLabel("未绑定代码")
         self._composer_scope.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self._composer_scope.setMinimumWidth(82)
-        self._composer_scope.setStyleSheet(_pill_qss(theme.FG_FAINT, "#141619"))
+        self._composer_scope.setStyleSheet(_pill_qss(theme.FG_FAINT, "rgba(255,255,255,6)"))
         composer_head.addWidget(self._composer_scope)
         composer_layout.addLayout(composer_head)
 
@@ -1018,6 +1022,62 @@ class ChatPanel(QWidget):
         # "anchor" 表示这次流完要插 3 按钮卡片, "free" 表示不要
         self._stream_mode: str = "free"
 
+    def showEvent(self, event):  # noqa: N802 - Qt override
+        super().showEvent(event)
+        if not theme.reduce_motion_enabled() and not self._ambient_timer.isActive():
+            self._ambient_timer.start()
+
+    def hideEvent(self, event):  # noqa: N802 - Qt override
+        if self._ambient_timer.isActive():
+            self._ambient_timer.stop()
+        super().hideEvent(event)
+
+    def _advance_ambient(self) -> None:
+        if theme.reduce_motion_enabled():
+            self._ambient_timer.stop()
+            return
+        self._ambient_phase = (self._ambient_phase + 0.006) % 1.0
+        self.update()
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect())
+        painter.fillRect(rect, QColor(0, 0, 0))
+
+        wash = QLinearGradient(rect.topLeft(), rect.bottomRight())
+        wash.setColorAt(0.0, QColor(10, 13, 16, 28))
+        wash.setColorAt(0.48, QColor(0, 0, 0, 0))
+        wash.setColorAt(1.0, QColor(6, 9, 12, 20))
+        painter.fillRect(rect, QBrush(wash))
+
+        content = rect.adjusted(8, 8, -8, -8)
+        spacing = 28
+        phase_px = int(self._ambient_phase * spacing)
+        for x in range(int(content.left()) - spacing + phase_px, int(content.right()) + spacing, spacing):
+            for y in range(int(content.top()) + 6, int(content.bottom()), spacing):
+                shimmer = (1 + math.sin(self._ambient_phase * math.tau + x * 0.023 + y * 0.017)) / 2
+                alpha = 3 + int(shimmer * 8)
+                if (x * 11 + y * 5) % 19 == 0:
+                    alpha += 7
+                painter.setPen(QPen(QColor(255, 255, 255, min(alpha, 18)), 1))
+                painter.drawPoint(QPointF(x, y))
+
+        route = QPainterPath()
+        y = content.top() + content.height() * 0.34
+        route.moveTo(content.left() + 8, y)
+        route.cubicTo(
+            content.left() + content.width() * 0.36,
+            y - 58 + math.sin(self._ambient_phase * math.tau) * 10,
+            content.left() + content.width() * 0.68,
+            y + 62,
+            content.right() - 12,
+            y + 8,
+        )
+        painter.setPen(QPen(QColor(255, 255, 255, 9), 0.75))
+        painter.drawPath(route)
+        painter.end()
+
     # ---------- 上下文显示 ----------
     def set_current_context(self, file_path: str | None, line: int | None, line_text: str | None) -> None:
         # 切到无选中状态 (e.g. 切项目, 还没开文件): 灰按钮 + 默认文字 + 清掉老的展开卡片
@@ -1033,7 +1093,7 @@ class ChatPanel(QWidget):
             self._quick_btn.setEnabled(False)
             self._lens.set_context(None, None, None)
             self._composer_scope.setText("未绑定代码")
-            self._composer_scope.setStyleSheet(_pill_qss(theme.FG_FAINT, "#141619"))
+            self._composer_scope.setStyleSheet(_pill_qss(theme.FG_FAINT, "rgba(255,255,255,6)"))
             self._composer.set_bound_line(None)
             self._input_shell.set_bound_line(None)
             self._input.setPlaceholderText("先在左侧点一行代码，再问 AI")
@@ -1064,7 +1124,7 @@ class ChatPanel(QWidget):
         self._quick_btn.setAccessibleName(f"解释第 {line} 行")
         self._quick_btn.setEnabled(True)
         self._composer_scope.setText(f"绑定第 {line} 行")
-        self._composer_scope.setStyleSheet(_pill_qss(theme.FG, "#1A1C1F"))
+        self._composer_scope.setStyleSheet(_pill_qss(theme.FG, "rgba(255,255,255,10)"))
         self._composer.set_bound_line(line)
         self._input_shell.set_bound_line(line)
         self._input.setPlaceholderText("继续追问这一行代码，Enter 发送，Shift+Enter 换行")
@@ -1148,9 +1208,9 @@ class ChatPanel(QWidget):
         """Insert a quiet web-style replay card and return the next writing cursor."""
         table_fmt = QTextTableFormat()
         table_fmt.setWidth(QTextLength(QTextLength.Type.PercentageLength, 100))
-        table_fmt.setBorder(1)
-        surface = QColor("#0E0F11")
-        table_fmt.setBorderBrush(QBrush(QColor(255, 255, 255, 30)))
+        table_fmt.setBorder(0.8)
+        surface = QColor(3, 4, 6, 170)
+        table_fmt.setBorderBrush(QBrush(QColor(255, 255, 255, 20)))
         table_fmt.setBackground(QBrush(surface))
         table_fmt.setCellPadding(0)
         table_fmt.setCellSpacing(0)
@@ -1165,7 +1225,7 @@ class ChatPanel(QWidget):
 
         rail = table.cellAt(0, 0)
         rail_fmt = QTextTableCellFormat()
-        rail_fmt.setBackground(QBrush(QColor(255, 255, 255, 118)))
+        rail_fmt.setBackground(QBrush(QColor(255, 255, 255, 86)))
         rail_fmt.setPadding(0)
         rail.setFormat(rail_fmt)
 
