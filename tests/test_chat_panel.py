@@ -5,7 +5,7 @@ def test_chat_panel_composer_scope_and_send(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication
 
-    from debrief.ui.chat_panel import ChatPanel, _ComposerInputShell
+    from debrief.ui.chat_panel import ChatPanel, _ChatComposerFrame, _ComposerInputShell, _SendNodeButton
 
     app = QApplication.instance() or QApplication([])
     panel = ChatPanel()
@@ -17,12 +17,17 @@ def test_chat_panel_composer_scope_and_send(monkeypatch) -> None:
     try:
         assert panel._composer_scope.text() == "未绑定代码"
         assert "先在左侧" in panel._input.placeholderText()
+        assert isinstance(panel._composer, _ChatComposerFrame)
         assert isinstance(panel._input_shell, _ComposerInputShell)
+        assert isinstance(panel._send_btn, _SendNodeButton)
+        assert panel._send_btn.text() == ""
+        assert panel._composer.accessibleDescription() == "输入台尚未绑定代码证据"
         assert panel._input_shell.accessibleDescription() == "输入尚未绑定代码证据"
 
         panel.set_current_context("src/app.py", 12, "await run_task()")
         assert panel._composer_scope.text() == "绑定第 12 行"
         assert panel._quick_btn.isEnabled()
+        assert panel._composer.accessibleDescription() == "输入台已绑定第 12 行代码证据"
         assert panel._input_shell.accessibleDescription() == "输入已绑定第 12 行代码证据"
 
         panel._input.setPlainText("为什么这里要 await？")
@@ -31,6 +36,31 @@ def test_chat_panel_composer_scope_and_send(monkeypatch) -> None:
         assert sent == ["为什么这里要 await？"]
         assert panel._input.toPlainText() == ""
         assert panel._has_messages
+    finally:
+        panel.close()
+
+
+def test_chat_composer_motion_respects_reduce_motion(monkeypatch) -> None:
+    monkeypatch.setenv("DEBRIEF_REDUCE_MOTION", "1")
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.chat_panel import ChatPanel
+
+    app = QApplication.instance() or QApplication([])
+    panel = ChatPanel()
+    panel.show()
+    app.processEvents()
+
+    try:
+        panel.set_current_context("src/app.py", 12, "await run_task()")
+        app.processEvents()
+
+        assert panel._input_shell.accessibleDescription() == "输入已绑定第 12 行代码证据"
+        assert not panel._input_shell._timer.isActive()
+
+        panel._input_shell.set_animation_phase(0.66)
+        assert panel._input_shell._phase == 0.66
     finally:
         panel.close()
 

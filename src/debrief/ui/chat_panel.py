@@ -6,7 +6,7 @@ import math
 import traceback
 from typing import Callable
 
-from PySide6.QtCore import QPointF, QRectF, QObject, QSize, Qt, QThread, QTimer, Signal
+from PySide6.QtCore import QEvent, QPointF, QRectF, QObject, QSize, Qt, QThread, QTimer, Signal
 from PySide6.QtGui import (
     QBrush, QColor, QFont, QKeyEvent, QPainter, QPainterPath, QPen,
     QPolygonF, QTextCharFormat, QTextCursor, QTextLength, QTextTableCellFormat, QTextTableFormat,
@@ -139,20 +139,29 @@ QPushButton:pressed {{
 
 
 class _ComposerInputShell(QFrame):
-    """Static material slot around the replay input."""
+    """Evidence-bound material slot around the replay input."""
 
     def __init__(self, input_widget: _ChatInput, parent=None):
         super().__init__(parent)
         self._input = input_widget
         self._bound_line: int | None = None
+        self._hovered = False
+        self._focused = False
+        self._phase = 0.0
         self.setAccessibleName("复盘输入材料槽")
         self.setMinimumHeight(76)
+        self.setMouseTracking(True)
         self.setStyleSheet("background: transparent; border: none;")
 
         layout = QHBoxLayout(self)
-        layout.setContentsMargins(10, 6, 10, 6)
+        layout.setContentsMargins(48, 6, 20, 6)
         layout.setSpacing(0)
         layout.addWidget(self._input, 1)
+        self._input.installEventFilter(self)
+
+        self._timer = QTimer(self)
+        self._timer.setInterval(72)
+        self._timer.timeout.connect(self._advance)
 
     def set_bound_line(self, line: int | None) -> None:
         self._bound_line = line if line and line > 0 else None
@@ -160,6 +169,152 @@ class _ComposerInputShell(QFrame):
             self.setAccessibleDescription(f"输入已绑定第 {self._bound_line} 行代码证据")
         else:
             self.setAccessibleDescription("输入尚未绑定代码证据")
+        self._sync_motion()
+        self.update()
+
+    def set_animation_phase(self, phase: float) -> None:
+        """Set deterministic animation phase for visual audit screenshots."""
+        self._phase = phase % 1.0
+        self.update()
+
+    def eventFilter(self, watched: QObject, event: QEvent) -> bool:  # noqa: N802 - Qt override
+        if watched is self._input:
+            if event.type() == QEvent.Type.FocusIn:
+                self._focused = True
+                self._sync_motion()
+                self.update()
+            elif event.type() == QEvent.Type.FocusOut:
+                self._focused = False
+                self._sync_motion()
+                self.update()
+            elif event.type() == QEvent.Type.Enter:
+                self._hovered = True
+                self._sync_motion()
+                self.update()
+        return super().eventFilter(watched, event)
+
+    def enterEvent(self, event):  # noqa: N802 - Qt override
+        self._hovered = True
+        self._sync_motion()
+        self.update()
+        super().enterEvent(event)
+
+    def leaveEvent(self, event):  # noqa: N802 - Qt override
+        self._hovered = False
+        self._sync_motion()
+        self.update()
+        super().leaveEvent(event)
+
+    def showEvent(self, event):  # noqa: N802 - Qt override
+        super().showEvent(event)
+        self._sync_motion()
+
+    def hideEvent(self, event):  # noqa: N802 - Qt override
+        if self._timer.isActive():
+            self._timer.stop()
+        super().hideEvent(event)
+
+    def _sync_motion(self) -> None:
+        engaged = self._bound_line is not None or self._focused or self._hovered
+        if self.isVisible() and engaged and not theme.reduce_motion_enabled():
+            if not self._timer.isActive():
+                self._timer.start()
+        elif self._timer.isActive():
+            self._timer.stop()
+
+    def _advance(self) -> None:
+        if theme.reduce_motion_enabled():
+            self._timer.stop()
+            return
+        self.set_animation_phase(self._phase + 0.018)
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        active = self._bound_line is not None
+        engaged = active or self._focused or self._hovered
+
+        painter.setPen(QPen(QColor(255, 255, 255, 68 if engaged else 25), 1))
+        painter.setBrush(QColor(10, 11, 13, 232))
+        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+
+        top = QPainterPath()
+        top.moveTo(rect.left() + theme.RADIUS_LG, rect.top() + 1)
+        top.lineTo(rect.right() - theme.RADIUS_LG, rect.top() + 1)
+        painter.setPen(QPen(QColor(255, 255, 255, 30 if engaged else 12), 0.8))
+        painter.drawPath(top)
+
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(255, 255, 255, 132 if active else 44))
+        painter.drawRoundedRect(QRectF(rect.left() + 3, rect.top() + 9, 2.4, rect.height() - 18), 1.2, 1.2)
+
+        port_x = rect.left() + 25
+        port_y = rect.center().y()
+        painter.setBrush(QColor(0, 0, 0, 54))
+        painter.drawEllipse(QPointF(port_x + 1.4, port_y + 2.0), 12.2, 12.2)
+        painter.setPen(QPen(QColor(255, 255, 255, 92 if active else 42), 1.0))
+        painter.setBrush(QColor(255, 255, 255, 24 if active else 10))
+        painter.drawEllipse(QPointF(port_x, port_y), 10.0, 10.0)
+        painter.setPen(QPen(QColor(255, 255, 255, 86 if engaged else 30), 1.0))
+        painter.drawLine(QPointF(port_x - 4, port_y), QPointF(port_x + 4, port_y))
+        painter.drawLine(QPointF(port_x, port_y - 4), QPointF(port_x, port_y + 4))
+        for offset in (-20, 20):
+            dot = QPointF(port_x, port_y + offset)
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(255, 255, 255, 75 if active else 28))
+            painter.drawEllipse(dot, 2.0, 2.0)
+            painter.setPen(QPen(QColor(255, 255, 255, 24 if active else 12), 0.8))
+            painter.drawLine(QPointF(dot.x(), dot.y() + (2 if offset < 0 else -2)), QPointF(port_x, port_y + (offset * 0.42)))
+
+        rail = QRectF(rect.left() + 48, rect.bottom() - 11, rect.width() - 76, 2)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(255, 255, 255, 36 if active else 14))
+        painter.drawRoundedRect(rail, 1, 1)
+        if engaged:
+            pulse_x = rail.left() + rail.width() * (0.08 + 0.84 * self._phase)
+            pulse = QRectF(pulse_x - 22, rail.top() - 1.6, 44, 4.8)
+            painter.setBrush(QColor(255, 255, 255, 34 if active else 20))
+            painter.drawRoundedRect(pulse, 2.2, 2.2)
+
+        if active:
+            line_label = f"L{self._bound_line}"
+            pixel_size = _pixel_text_size(line_label, scale=1)
+            _draw_pixel_text(
+                painter,
+                QPointF(port_x - pixel_size.width() / 2, rect.top() + 10),
+                line_label,
+                scale=1,
+                color=QColor(255, 255, 255, 92),
+            )
+
+        for idx in range(3):
+            x = rect.right() - 27 + idx * 8
+            radius = 2.2 if active and idx == int(self._phase * 3) % 3 else 1.7
+            painter.setPen(QPen(QColor(255, 255, 255, 36 if engaged else 16), 0.8))
+            painter.setBrush(QColor(255, 255, 255, 118 if active and idx == int(self._phase * 3) % 3 else 42))
+            painter.drawEllipse(QPointF(x, rect.top() + 13), radius, radius)
+        painter.end()
+
+
+class _ChatComposerFrame(QFrame):
+    """Thin spatial dock for the evidence-bound prompt composer."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._bound_line: int | None = None
+        self.setObjectName("ChatComposer")
+        self.setAccessibleName("AI 复盘输入台")
+        self.setAccessibleDescription("输入台尚未绑定代码证据")
+        self.setStyleSheet("QFrame#ChatComposer { background: transparent; border: none; } QLabel { background: transparent; }")
+
+    def set_bound_line(self, line: int | None) -> None:
+        self._bound_line = line if line and line > 0 else None
+        if self._bound_line:
+            self.setAccessibleDescription(f"输入台已绑定第 {self._bound_line} 行代码证据")
+        else:
+            self.setAccessibleDescription("输入台尚未绑定代码证据")
         self.update()
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
@@ -169,24 +324,87 @@ class _ComposerInputShell(QFrame):
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
         active = self._bound_line is not None
 
-        painter.setPen(QPen(QColor(255, 255, 255, 62 if active else 24), 1))
-        painter.setBrush(QColor(13, 14, 16, 224))
+        painter.setPen(QPen(QColor(255, 255, 255, 46 if active else 24), 1))
+        painter.setBrush(QColor(11, 12, 14, 236))
         painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
 
+        painter.setPen(QPen(QColor(255, 255, 255, 16), 0.8))
+        painter.drawLine(QPointF(rect.left() + 16, rect.top() + 32), QPointF(rect.right() - 16, rect.top() + 32))
+        painter.drawLine(QPointF(rect.left() + 18, rect.bottom() - 7), QPointF(rect.right() - 18, rect.bottom() - 7))
+
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(255, 255, 255, 126 if active else 42))
-        painter.drawRoundedRect(QRectF(rect.left() + 2, rect.top() + 9, 2.2, rect.height() - 18), 1.1, 1.1)
+        for index in range(9):
+            alpha = 58 if active and index in {1, 4, 7} else 22
+            painter.setBrush(QColor(255, 255, 255, alpha))
+            painter.drawRect(int(rect.left() + 16 + index * 7), int(rect.top() + 13), 2, 2)
 
-        floor = QRectF(rect.left() + 13, rect.bottom() - 9, rect.width() - 26, 2)
-        painter.setBrush(QColor(255, 255, 255, 34 if active else 14))
-        painter.drawRoundedRect(floor, 1, 1)
+        route = QPainterPath()
+        route.moveTo(rect.left() + 16, rect.top() + 40)
+        route.lineTo(rect.left() + 16, rect.bottom() - 24)
+        route.quadTo(rect.left() + 16, rect.bottom() - 13, rect.left() + 28, rect.bottom() - 13)
+        route.lineTo(rect.right() - 72, rect.bottom() - 13)
+        painter.setPen(QPen(QColor(255, 255, 255, 34 if active else 13), 1.0))
+        painter.drawPath(route)
 
-        for idx in range(3):
-            x = rect.right() - 27 + idx * 8
-            radius = 2.1 if active and idx == 1 else 1.7
-            painter.setPen(QPen(QColor(255, 255, 255, 30 if active else 16), 0.8))
-            painter.setBrush(QColor(255, 255, 255, 126 if active and idx == 1 else 42))
-            painter.drawEllipse(QPointF(x, rect.top() + 13), radius, radius)
+        node = QPointF(rect.left() + 16, rect.top() + 45)
+        painter.setPen(QPen(QColor(255, 255, 255, 80 if active else 28), 1.0))
+        painter.setBrush(QColor(255, 255, 255, 24 if active else 8))
+        painter.drawEllipse(node, 4.2, 4.2)
+        painter.end()
+
+
+class _SendNodeButton(QPushButton):
+    """Icon-first send command with a small replay node affordance."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setText("")
+        self.setAccessibleName("发送复盘问题")
+        self.setToolTip("发送复盘问题")
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setFixedSize(58, 76)
+        self.setStyleSheet("background: transparent; border: none;")
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        enabled = self.isEnabled()
+        engaged = enabled and (self.underMouse() or self.hasFocus() or self.isDown())
+        pressed = enabled and self.isDown()
+
+        painter.setPen(QPen(QColor(255, 255, 255, 64 if engaged else 28), 1))
+        painter.setBrush(QColor(20 if pressed else 13, 21 if pressed else 14, 23 if pressed else 16, 232 if enabled else 152))
+        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+
+        center = QPointF(rect.center().x(), rect.center().y() - 5)
+        painter.setBrush(QColor(0, 0, 0, 48))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.drawEllipse(QPointF(center.x() + 1.4, center.y() + 2.0), 14, 14)
+        painter.setBrush(QColor(255, 255, 255, 22 if enabled else 9))
+        painter.setPen(QPen(QColor(255, 255, 255, 104 if engaged else 56 if enabled else 25), 1.0))
+        painter.drawEllipse(center, 12, 12)
+
+        pen = QPen(QColor(255, 255, 255, 142 if enabled else 48), 1.7)
+        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+        pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+        painter.setPen(pen)
+        painter.drawLine(QPointF(center.x() - 5, center.y()), QPointF(center.x() + 5, center.y()))
+        path = QPainterPath()
+        path.moveTo(center.x() + 1, center.y() - 5)
+        path.lineTo(center.x() + 6, center.y())
+        path.lineTo(center.x() + 1, center.y() + 5)
+        painter.drawPath(path)
+
+        label = "SEND"
+        pixel = _pixel_text_size(label, scale=1)
+        _draw_pixel_text(
+            painter,
+            QPointF(rect.center().x() - pixel.width() / 2, rect.bottom() - 20),
+            label,
+            scale=1,
+            color=QColor(255, 255, 255, 74 if enabled else 30),
+        )
         painter.end()
 
 
@@ -687,17 +905,9 @@ class ChatPanel(QWidget):
         self._thinking_timer = self._thinking_signal._timer
         self._thinking_dots = 0
 
-        self._composer = QFrame()
-        self._composer.setObjectName("ChatComposer")
-        self._composer.setAccessibleName("AI 复盘输入台")
-        self._composer.setStyleSheet(
-            "QFrame#ChatComposer { background: #0E0F11; "
-            "border: 1px solid #24282E; "
-            f"border-radius: {theme.RADIUS_LG}px; }}"
-            "QLabel { background: transparent; }"
-        )
+        self._composer = _ChatComposerFrame()
         composer_layout = QVBoxLayout(self._composer)
-        composer_layout.setContentsMargins(10, 8, 10, 10)
+        composer_layout.setContentsMargins(12, 9, 10, 10)
         composer_layout.setSpacing(7)
         composer_head = QHBoxLayout()
         composer_head.setSpacing(8)
@@ -719,17 +929,8 @@ class ChatPanel(QWidget):
         self._input_shell = _ComposerInputShell(self._input)
         self._input_shell.set_bound_line(None)
         composer_body.addWidget(self._input_shell, 1)
-        self._send_btn = QPushButton("发送")
+        self._send_btn = _SendNodeButton()
         self._send_btn.setObjectName("chatSendButton")
-        self._send_btn.setAccessibleName("发送复盘问题")
-        self._send_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        try:
-            self._send_btn.setIcon(load_icon("message-circle", 14, theme.FG))
-        except Exception:
-            pass
-        self._send_btn.setStyleSheet(
-            CHAT_PRIMARY_QSS
-        )
         self._send_btn.clicked.connect(self._submit_input_text)
         composer_body.addWidget(self._send_btn)
         composer_layout.addLayout(composer_body)
@@ -762,6 +963,7 @@ class ChatPanel(QWidget):
             self._lens.set_context(None, None, None)
             self._composer_scope.setText("未绑定代码")
             self._composer_scope.setStyleSheet(_pill_qss(theme.FG_FAINT, "#141619"))
+            self._composer.set_bound_line(None)
             self._input_shell.set_bound_line(None)
             self._input.setPlaceholderText("先在左侧点一行代码，再问 AI")
             return
@@ -792,6 +994,7 @@ class ChatPanel(QWidget):
         self._quick_btn.setEnabled(True)
         self._composer_scope.setText(f"绑定第 {line} 行")
         self._composer_scope.setStyleSheet(_pill_qss(theme.FG, "#1A1C1F"))
+        self._composer.set_bound_line(line)
         self._input_shell.set_bound_line(line)
         self._input.setPlaceholderText("继续追问这一行代码，Enter 发送，Shift+Enter 换行")
 

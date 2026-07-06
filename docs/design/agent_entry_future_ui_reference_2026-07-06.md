@@ -808,3 +808,24 @@ The standalone practice sandbox now matches the colder command-lab language:
 Verification screenshot:
 
 - `tools/test_reports/ui_audit/369_practice_sandbox_command_header.png`
+
+## Chat Evidence Composer Dock Follow-Up
+
+The chat composer has been refined as a code-evidence input dock rather than a
+normal text box with a send button:
+
+- The outer composer is now a painted cold-black command surface with dot
+  traces, a side route, and thin hairline rails. It stays monochrome and flat
+  enough to remain Apple-like, but it no longer reads as a generic form card.
+- The inner input slot exposes the active code line as a small `L12` pixel
+  coordinate and a left evidence port. Hover/focus/bound states lift the rail
+  locally without turning the whole panel into animated decoration.
+- The send action is now an icon-first replay node with a tiny `SEND` system
+  label. Accessibility still carries the Chinese command name.
+- Motion is intentionally low-cost: one local 72 ms timer runs only while the
+  input shell is visible and engaged, and it stops under Reduce Motion.
+
+Verification screenshots:
+
+- `tools/test_reports/ui_audit/370_chat_evidence_composer_dock.png`
+- `tools/test_reports/ui_audit/371_chat_evidence_composer_dock_compact.png`
