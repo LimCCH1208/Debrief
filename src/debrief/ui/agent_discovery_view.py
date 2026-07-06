@@ -516,7 +516,6 @@ class _AgentGlyph(QFrame):
         center = QPointF(shell.left() + 24.0, shell.center().y() - 0.6)
         label_size = _pixel_text_size(code, scale=1)
         label_x = shell.right() - label_size.width() - 0.5
-        aperture = QRectF(center.x() - 19.0, center.y() - 19.0, 38.0, 38.0)
 
         # A source should feel like an aperture in the interface, not a pasted app icon.
         painter.setBrush(Qt.BrushStyle.NoBrush)
@@ -541,23 +540,57 @@ class _AgentGlyph(QFrame):
         if theme.reduce_motion_enabled():
             phase = 0.18
         core_glow = QRadialGradient(center, 26.5)
-        core_glow.setColorAt(0.0, _with_alpha(accent, int(24 + intensity * 38)))
-        core_glow.setColorAt(0.38, QColor(255, 255, 255, int(9 + intensity * 16)))
+        core_glow.setColorAt(0.0, _with_alpha(accent, int(18 + intensity * 30)))
+        core_glow.setColorAt(0.38, QColor(255, 255, 255, int(7 + intensity * 12)))
         core_glow.setColorAt(1.0, QColor(255, 255, 255, 0))
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QBrush(core_glow))
         painter.drawEllipse(QPointF(center.x(), center.y() + 0.3), 25.0, 19.8)
 
-        painter.save()
-        painter.translate(center)
-        painter.rotate(-12)
+        wafer_points = [
+            QPointF(center.x() - 18.6, center.y() - 11.4),
+            QPointF(center.x() - 5.4, center.y() - 18.6),
+            QPointF(center.x() + 15.8, center.y() - 12.8),
+            QPointF(center.x() + 20.2, center.y() + 1.6),
+            QPointF(center.x() + 6.6, center.y() + 17.8),
+            QPointF(center.x() - 16.4, center.y() + 10.8),
+            QPointF(center.x() - 20.2, center.y() - 1.8),
+        ]
+        wafer = QPolygonF(wafer_points)
+        wafer_fill = QLinearGradient(
+            QPointF(center.x() - 18, center.y() - 18),
+            QPointF(center.x() + 19, center.y() + 18),
+        )
+        wafer_fill.setColorAt(0.0, QColor(255, 255, 255, int(3 + intensity * 9)))
+        wafer_fill.setColorAt(0.45, _with_alpha(accent, int(7 + intensity * 18)))
+        wafer_fill.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setBrush(QBrush(wafer_fill))
+        painter.setPen(QPen(QColor(245, 248, 250, int(20 + intensity * 42)), 0.62))
+        painter.drawPolygon(wafer)
+
+        inner = QPolygonF([
+            QPointF(center.x() - 10.6, center.y() - 7.0),
+            QPointF(center.x() - 2.6, center.y() - 10.7),
+            QPointF(center.x() + 9.6, center.y() - 6.9),
+            QPointF(center.x() + 12.0, center.y() + 1.0),
+            QPointF(center.x() + 3.9, center.y() + 9.8),
+            QPointF(center.x() - 9.4, center.y() + 6.1),
+            QPointF(center.x() - 12.0, center.y() - 0.9),
+        ])
         painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(QPen(QColor(245, 248, 250, int(18 + intensity * 34)), 0.58))
-        painter.drawEllipse(QRectF(-20.2, -7.2, 40.4, 14.4))
-        painter.rotate(55)
-        painter.setPen(QPen(QColor(245, 248, 250, int(13 + intensity * 29)), 0.54))
-        painter.drawEllipse(QRectF(-18.8, -6.4, 37.6, 12.8))
-        painter.restore()
+        painter.setPen(QPen(QColor(255, 255, 255, int(10 + intensity * 24)), 0.46))
+        painter.drawPolygon(inner)
+        painter.setPen(QPen(QColor(255, 255, 255, int(8 + intensity * 22)), 0.42))
+        painter.drawLine(QPointF(center.x() - 18.0, center.y() - 1.6), QPointF(center.x() - 10.4, center.y() - 0.7))
+        painter.drawLine(QPointF(center.x() + 10.4, center.y() + 0.9), QPointF(center.x() + 19.1, center.y() + 1.6))
+        painter.drawLine(QPointF(center.x() - 1.0, center.y() - 17.0), QPointF(center.x() + 1.3, center.y() - 10.5))
+        painter.drawLine(QPointF(center.x() + 2.0, center.y() + 10.0), QPointF(center.x() + 4.9, center.y() + 16.2))
+
+        painter.setPen(QPen(QColor(245, 248, 250, int(9 + intensity * 20)), 0.42))
+        painter.drawLine(QPointF(center.x() - 20.8, center.y() - 13.6), QPointF(center.x() - 14.8, center.y() - 16.8))
+        painter.drawLine(QPointF(center.x() + 13.0, center.y() - 16.0), QPointF(center.x() + 21.2, center.y() - 10.2))
+        painter.drawLine(QPointF(center.x() - 20.8, center.y() + 12.6), QPointF(center.x() - 13.6, center.y() + 16.0))
+        painter.drawLine(QPointF(center.x() + 13.6, center.y() + 16.2), QPointF(center.x() + 20.8, center.y() + 10.2))
 
         for index, phase_offset in enumerate((0.0, 0.34, 0.68)):
             t = (phase + phase_offset) % 1.0
@@ -571,19 +604,18 @@ class _AgentGlyph(QFrame):
                 center.x() + x * math.cos(tilt) - y * math.sin(tilt),
                 center.y() + x * math.sin(tilt) + y * math.cos(tilt),
             )
-            alpha = int(86 + intensity * 112) if index == 0 else int(42 + intensity * 78)
+            alpha = int(36 + intensity * 70) if index == 0 else int(18 + intensity * 44)
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QColor(248, 250, 252, alpha))
-            painter.drawEllipse(orbital, 1.24 if index == 0 else 0.9, 1.24 if index == 0 else 0.9)
+            painter.drawEllipse(orbital, 0.9 if index == 0 else 0.68, 0.9 if index == 0 else 0.68)
 
         painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(QPen(QColor(255, 255, 255, int(24 + intensity * 62)), 0.72))
-        painter.drawEllipse(aperture)
-        painter.setPen(QPen(QColor(255, 255, 255, int(10 + intensity * 30)), 0.56))
-        painter.drawEllipse(aperture.adjusted(7.2, 7.2, -7.2, -7.2))
-        painter.setPen(QPen(_with_alpha(accent, int(24 + intensity * 82)), 0.78))
-        painter.drawArc(aperture.adjusted(-2.8, -2.8, 2.8, 2.8), 34 * 16, 92 * 16)
-        painter.drawArc(aperture.adjusted(-2.8, -2.8, 2.8, 2.8), 218 * 16, 74 * 16)
+        painter.setPen(QPen(QColor(255, 255, 255, int(10 + intensity * 26)), 0.48))
+        painter.drawLine(wafer_points[0], wafer_points[1])
+        painter.drawLine(wafer_points[3], wafer_points[4])
+        painter.setPen(QPen(_with_alpha(accent, int(18 + intensity * 72)), 0.72))
+        painter.drawLine(wafer_points[1], wafer_points[2])
+        painter.drawLine(wafer_points[5], wafer_points[6])
 
         painter.setPen(QPen(QColor(245, 248, 250, int(13 + intensity * 38)), 0.48))
         for angle in (math.radians(18), math.radians(108), math.radians(198), math.radians(288)):
@@ -673,12 +705,30 @@ class _AgentGlyph(QFrame):
             painter.setPen(QPen(dim, 0.75))
             painter.drawLine(QPointF(center.x() - 3.2, center.y() - 10.5), QPointF(center.x() - 3.2, center.y() + 10.5))
         elif self._agent_id == "hermes":
-            painter.drawEllipse(center, 7.7, 7.7)
+            spine = QPainterPath()
+            spine.moveTo(center.x() - 10.8, center.y() - 2.0)
+            spine.cubicTo(
+                center.x() - 5.8,
+                center.y() - 11.0,
+                center.x() + 4.6,
+                center.y() + 9.8,
+                center.x() + 10.8,
+                center.y() + 1.8,
+            )
+            painter.drawPath(spine)
             painter.setPen(QPen(dim, 0.75))
-            painter.drawArc(QRectF(center.x() - 13.5, center.y() - 7.0, 27.0, 14.0), 18 * 16, 286 * 16)
-            painter.drawLine(center, QPointF(center.x() + 11.0, center.y() + 4.5))
+            painter.drawLine(QPointF(center.x() - 12.4, center.y() - 7.8), QPointF(center.x() + 11.6, center.y() - 7.8))
+            painter.drawLine(QPointF(center.x() - 11.6, center.y() + 7.8), QPointF(center.x() + 12.4, center.y() + 7.8))
+            painter.drawLine(QPointF(center.x() - 9.4, center.y() - 7.8), QPointF(center.x() - 5.8, center.y() - 2.0))
+            painter.drawLine(QPointF(center.x() + 8.7, center.y() + 7.8), QPointF(center.x() + 5.2, center.y() + 2.0))
             painter.setPen(QPen(hot, 0.9))
-            painter.drawEllipse(QPointF(center.x() + 12.0, center.y() + 5.0), 1.45, 1.45)
+            for point in (
+                QPointF(center.x() - 12.4, center.y() - 7.8),
+                QPointF(center.x() + 11.6, center.y() - 7.8),
+                QPointF(center.x() - 11.6, center.y() + 7.8),
+                QPointF(center.x() + 12.4, center.y() + 7.8),
+            ):
+                painter.drawEllipse(point, 1.15, 1.15)
         else:
             painter.drawEllipse(center, 7.0, 7.0)
             painter.setPen(QPen(dim, 0.75))
