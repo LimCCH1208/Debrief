@@ -4,7 +4,7 @@ Date: 2026-07-06
 
 Reviewer: iF DESIGN AWARD 2026 strict jury Agent
 
-Status: current UI is a strong candidate prototype, not Gold-ready.
+Status: current UI is a finalist-quality prototype at 88 / 100, still not Gold-ready.
 
 ## Award Basis
 
@@ -25,6 +25,8 @@ Official references checked on 2026-07-06:
 
 - Latest knowledge ledger overview: `tools/test_reports/ui_audit/268_knowledge_ledger_overview_dock.png`
 - Compact knowledge ledger overview: `tools/test_reports/ui_audit/269_knowledge_ledger_overview_dock_compact.png`
+- Knowledge lineage surface: `tools/test_reports/ui_audit/270_knowledge_lineage_surface.png`
+- Compact knowledge lineage surface: `tools/test_reports/ui_audit/271_knowledge_lineage_surface_compact.png`
 - Submission rationale: `docs/design/award_submission_rationale_2026-07-05.md`
 - Accessibility proof: `docs/design/accessibility_proof_2026-07-05.md`
 - Reference research: `docs/design/reference_ui_research_2026-07-06.md`
@@ -38,30 +40,30 @@ The judge evaluates debrief as an international software / app design entry, wit
 
 | Criterion | Score | Strict Jury Rationale |
 | --- | ---: | --- |
-| Idea | 18 / 20 | The "knowledge debt for AI-assisted beginners" premise is timely, memorable, and more specific than a generic course app or chatbot. The remaining gap is proof that the learning behavior becomes a new product category in real use, not just a strong concept. |
-| Form | 15 / 20 | The new Knowledge Ledger Dock is a real improvement over detached KPI cards, and the palette is more controlled than earlier rainbow-dark attempts. However, the tree table, right inspector blocks, scrollbars, and rectangular partitions still carry backend-management and traditional desktop-tool residue. The DNA line language is present, but Apple-level restraint, proportion, and material depth are not yet consistent. |
-| Function | 17 / 20 | Project memory, knowledge tree, code evidence, practice validation, and replay form a coherent learning loop. Reduced-motion and text-backed states are documented. The main deduction is cognitive density: a beginner still has to read too many abstract labels and compact fields to understand what the product wants them to do next. |
-| Differentiation | 16 / 20 | Knowledge debt plus repair path plus local project memory is differentiated. The visual execution still leans on familiar dark productivity-tool patterns: fine lines, docks, pills, tables, and inspector cards. The product language is emerging, but it does not yet overpower the Linear / Raycast / Vercel-like reference field. |
-| Sustainability | 18 / 20 | This is currently the strongest area. The project has contrast, reduced-motion, text-backed state, and long-session comfort governance. The missing proof is final-submission evidence: production Mac footage, VoiceOver walkthrough, and continuous workflow recordings. |
+| Idea | 18 / 20 | The "knowledge debt for AI-assisted beginners" premise remains timely, memorable, and more specific than a generic course app or chatbot. A single knowledge-index pass does not change the conceptual ceiling; the remaining gap is real-use proof that this becomes a new learning behavior. |
+| Form | 17 / 20 | The knowledge index now moves beyond a four-column backend table. Hidden headers, semantic domain/subdomain/concept rows, concept nodes, and inline concept -> evidence -> practice rails make the surface feel more product-native. The remaining weakness is still visual density: rectangular shells, scrollbars, and side-panel boundaries keep the page below Apple-level proportion and restraint. |
+| Function | 18 / 20 | The one-column concept lineage is more useful for recall than a table because it shows what the project taught, where it came from, and how it moves toward practice. The right inspector is lighter, and semantic row roles support accessibility. The deduction is that first-time users still have to parse many compact labels. |
+| Differentiation | 17 / 20 | This pass starts embedding the DNA/repair language into information structure instead of leaving it as decoration. However, the UI can still read as a refined dark productivity tool; the selected concept, evidence path, and practice proof do not yet form an unmistakably debrief-only experience. |
+| Sustainability | 18 / 20 | Contrast, reduced-motion behavior, text-backed states, semantic row roles, and long-session comfort remain strong. The missing proof is final-submission evidence: production Mac footage, VoiceOver walkthrough, and continuous workflow recordings. |
 
-Total: 84 / 100
+Total: 88 / 100
 
 ## Verdict
 
-The previous internal 99 / 100 Gold-readiness claim is superseded by this stricter review. debrief has moved beyond the "course-selling dark page" problem and now has a credible product direction, but it is not yet iF Gold / Red Dot Best of the Best quality.
+The previous internal 99 / 100 Gold-readiness claim remains superseded by this stricter review. The previous strict score was 84 / 100; after the concept-lineage pass, the score rises to 88 / 100. debrief has moved beyond the "course-selling dark page" problem and now has a credible product direction, but it is not yet iF Gold / Red Dot Best of the Best quality.
 
-Current state: strong award-candidate direction, not Gold-ready.
+Current state: strong award-candidate / finalist-quality prototype, not Gold-ready.
 
-Gold-level target: the visual system must stop feeling like future-facing decoration layered over old tables and side panels. The knowledge index should feel like a product-native memory surface: less backend, more spatial recall, with fewer fields and stronger hierarchy.
+Gold-level target: the selected concept must become a product-native focus lens, not a lighter property panel. The page should make concept -> project evidence -> practice proof -> memory write-back feel like one continuous debrief-specific system.
 
 ## Largest Risks
 
-1. Dense knowledge areas still look like a backend tool.
-2. Future-facing DNA motifs still sit on top of legacy layout patterns in several places.
+1. Right-side concept detail still reads partly as a property inspector.
+2. Left selection, right evidence, and top ledger still feel like adjacent modules rather than one continuous focus system.
 3. The dark minimal style sometimes reads as generic premium productivity UI rather than a distinct debrief language.
 
 ## Next UI Priorities
 
-1. Knowledge tree main area: replace the table-first layout with a concept lineage, evidence route, and current repair focus that lets users remember what the project taught them at a glance.
-2. Right-side concept inspector: reduce stacked field cards, strengthen title hierarchy, and make the concept -> source -> review path feel like a refined Apple-style inspector rather than a property panel.
-3. App shell route: make project memory -> curriculum -> code Q&A -> knowledge tree -> history feel like debrief's core product journey instead of a small ordinary navigation strip.
+1. Right-side concept inspector: turn it into a Concept Focus Lens that narrates concept -> project evidence -> practice proof -> memory write-back instead of listing fields.
+2. Knowledge tree selection: make the selected lineage row, right focus lens, and top Knowledge Ledger respond as one connected spatial state.
+3. Visual reduction: remove more nonessential rectangular boundaries and let only knowledge relationships carry the linework.

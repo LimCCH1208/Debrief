@@ -40,6 +40,9 @@ _LEVEL_LABEL_ZH = {
     3: "已掌握",
 }
 
+_ROW_KIND_ROLE = int(Qt.ItemDataRole.UserRole) + 1
+_ROW_META_ROLE = int(Qt.ItemDataRole.UserRole) + 2
+
 
 def _alpha(color: str | QColor, value: int) -> QColor:
     qcolor = QColor(color)
@@ -661,20 +664,22 @@ class _InspectorLine(QFrame):
         super().__init__(parent)
         self.setObjectName("inspectorLine")
         self.setStyleSheet(
-            f"QFrame#inspectorLine {{ background: {theme.BG_SURFACE}; "
-            f"border: 1px solid {theme.BORDER_SOFT}; border-radius: {theme.RADIUS_MD}px; }}"
+            f"QFrame#inspectorLine {{ background: transparent; "
+            f"border: none; border-top: 1px solid {theme.BORDER_SOFT}; border-radius: 0; }}"
             "QLabel { background: transparent; }"
         )
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(10, 8, 10, 8)
-        layout.setSpacing(4)
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(0, 9, 0, 8)
+        layout.setSpacing(12)
         title = QLabel(label)
+        title.setMinimumWidth(66)
         title.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 10px; font-weight: 720;")
         self._value = QLabel("—")
         self._value.setWordWrap(True)
+        self._value.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         self._value.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 12px;")
         layout.addWidget(title)
-        layout.addWidget(self._value)
+        layout.addWidget(self._value, 1)
 
     def set_value(self, value: str) -> None:
         self._value.setText(value or "—")
@@ -829,48 +834,181 @@ class _KnowledgeLedgerEmptyState(QFrame):
 
 
 class _KnowledgeTreeItemDelegate(QStyledItemDelegate):
-    """Draw calm full-row material states for the concept ledger."""
+    """Draw concept lineage rows instead of a backend-style table."""
+
+    def sizeHint(self, option: QStyleOptionViewItem, index) -> QSize:
+        kind = index.data(_ROW_KIND_ROLE)
+        if kind == "domain":
+            return QSize(option.rect.width(), 48)
+        if kind == "subdomain":
+            return QSize(option.rect.width(), 32)
+        if kind == "concept":
+            return QSize(option.rect.width(), 54)
+        return super().sizeHint(option, index)
 
     def paint(self, painter: QPainter, option: QStyleOptionViewItem, index) -> None:
-        opt = QStyleOptionViewItem(option)
-        self.initStyleOption(opt, index)
-        opt.showDecorationSelected = False
-        selected = bool(opt.state & QStyle.StateFlag.State_Selected)
-        hovered = bool(opt.state & QStyle.StateFlag.State_MouseOver)
-        opt.state &= ~QStyle.StateFlag.State_Selected
-        opt.state &= ~QStyle.StateFlag.State_HasFocus
+        kind = index.data(_ROW_KIND_ROLE)
+        if kind == "domain":
+            self._paint_domain(painter, option, index)
+            return
+        if kind == "subdomain":
+            self._paint_subdomain(painter, option, index)
+            return
+        if kind == "concept":
+            self._paint_concept(painter, option, index)
+            return
+        super().paint(painter, option, index)
 
-        if selected or hovered:
-            painter.save()
-            rect = QRectF(option.rect).adjusted(0.0, 2.0, 0.0, -2.0)
-            column = index.column()
-            last_column = max(0, index.model().columnCount(index.parent()) - 1)
-            tone = _alpha(theme.ACCENT if selected else theme.FG, 22 if selected else 9)
-            border = _alpha(theme.ACCENT if selected else theme.FG_DIM, 72 if selected else 24)
+    def _paint_domain(self, painter: QPainter, option: QStyleOptionViewItem, index) -> None:
+        meta = index.data(_ROW_META_ROLE) or {}
+        rect = QRectF(option.rect).adjusted(4, 5, -4, -4)
+        painter.save()
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
+        material.setColorAt(0.0, QColor(255, 255, 255, 8))
+        material.setColorAt(0.44, _alpha(theme.DEBT_PRIMARY, 14))
+        material.setColorAt(1.0, QColor(0, 0, 0, 16))
+        painter.setPen(QPen(QColor(255, 255, 255, 18), 0.9))
+        painter.setBrush(QBrush(material))
+        painter.drawRoundedRect(rect, theme.RADIUS_MD, theme.RADIUS_MD)
 
+        title_font = QFont()
+        title_font.setPointSize(10)
+        title_font.setBold(True)
+        painter.setFont(title_font)
+        painter.setPen(QColor(theme.FG))
+        painter.drawText(
+            QRectF(rect.left() + 12, rect.top() + 7, rect.width() * 0.54, 16),
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+            _shorten(str(meta.get("domain") or index.data()), 24),
+        )
+
+        meta_font = QFont()
+        meta_font.setPointSize(8)
+        painter.setFont(meta_font)
+        painter.setPen(QColor(theme.FG_FAINT))
+        painter.drawText(
+            QRectF(rect.left() + 12, rect.top() + 25, rect.width() * 0.54, 12),
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+            f"{meta.get('count', 0)} 个概念 · {meta.get('mastered', 0)} 已固化 · {meta.get('rate', 0)}%",
+        )
+
+        rail = QRectF(rect.right() - min(210.0, rect.width() * 0.36), rect.center().y() - 4, min(180.0, rect.width() * 0.31), 8)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(255, 255, 255, 18))
+        painter.drawRoundedRect(rail, 4, 4)
+        rate = max(0.0, min(1.0, float(meta.get("rate", 0)) / 100))
+        progress = QLinearGradient(rail.topLeft(), rail.topRight())
+        progress.setColorAt(0.0, _alpha(theme.DEBT_PRIMARY, 118))
+        progress.setColorAt(1.0, _alpha(theme.STATUS_MASTERED, 118))
+        painter.setBrush(QBrush(progress))
+        painter.drawRoundedRect(QRectF(rail.left(), rail.top(), rail.width() * rate, rail.height()), 4, 4)
+        painter.restore()
+
+    def _paint_subdomain(self, painter: QPainter, option: QStyleOptionViewItem, index) -> None:
+        rect = QRectF(option.rect).adjusted(20, 3, -8, -3)
+        painter.save()
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        painter.setPen(QPen(_alpha(theme.FG_FAINT, 34), 1.0))
+        painter.drawLine(QPointF(rect.left() - 8, rect.center().y()), QPointF(rect.left() + 6, rect.center().y()))
+        font = QFont()
+        font.setPointSize(9)
+        font.setBold(True)
+        painter.setFont(font)
+        painter.setPen(QColor(theme.FG_DIM))
+        painter.drawText(rect, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, str(index.data() or "概念组"))
+        painter.restore()
+
+    def _paint_concept(self, painter: QPainter, option: QStyleOptionViewItem, index) -> None:
+        row = index.data(Qt.ItemDataRole.UserRole) or {}
+        if not isinstance(row, dict):
+            row = {}
+        selected = bool(option.state & QStyle.StateFlag.State_Selected)
+        hovered = bool(option.state & QStyle.StateFlag.State_MouseOver)
+        level = _level_from_row(row)
+        tone = _LEVEL_COLOR.get(level, theme.ACCENT)
+        status = _LEVEL_LABEL_ZH.get(level, mastery_ladder.LEVEL_LABEL.get(level, "Encountered"))
+        source = _source_text(row)
+        xp = str(row.get("xp") or 0)
+        rect = QRectF(option.rect).adjusted(24, 3, -8, -3)
+
+        painter.save()
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        fill = QLinearGradient(rect.topLeft(), rect.bottomRight())
+        fill.setColorAt(0.0, QColor(255, 255, 255, 10 if selected else 5))
+        fill.setColorAt(0.54, _alpha(tone, 25 if selected else (15 if hovered else 9)))
+        fill.setColorAt(1.0, QColor(0, 0, 0, 18))
+        painter.setPen(QPen(_alpha(tone, 98 if selected else (42 if hovered else 22)), 1.0))
+        painter.setBrush(QBrush(fill))
+        painter.drawRoundedRect(rect, theme.RADIUS_MD, theme.RADIUS_MD)
+
+        line_x = rect.left() - 11
+        painter.setPen(QPen(_alpha(tone, 80 if selected else 34), 1.0))
+        painter.drawLine(QPointF(line_x, rect.top() + 2), QPointF(line_x, rect.bottom() - 2))
+
+        node_center = QPointF(rect.left() + 16, rect.center().y())
+        node = QLinearGradient(QPointF(node_center.x() - 7, node_center.y() - 7), QPointF(node_center.x() + 7, node_center.y() + 7))
+        node.setColorAt(0.0, QColor(255, 255, 255, 54 if selected else 34))
+        node.setColorAt(0.55, _alpha(tone, 128 if selected else 92))
+        node.setColorAt(1.0, QColor(0, 0, 0, 62))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(0, 0, 0, 44))
+        painter.drawEllipse(QPointF(node_center.x() + 1.1, node_center.y() + 1.8), 8.5, 8.5)
+        painter.setBrush(QBrush(node))
+        painter.drawEllipse(node_center, 6.8, 6.8)
+
+        title_rect = QRectF(rect.left() + 34, rect.top() + 8, rect.width() * 0.46, 16)
+        title_font = QFont()
+        title_font.setPointSize(10)
+        title_font.setBold(True)
+        painter.setFont(title_font)
+        painter.setPen(QColor(theme.FG))
+        painter.drawText(
+            title_rect,
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+            _shorten(str(row.get("concept_name") or index.data() or "未命名概念"), 24),
+        )
+
+        meta_font = QFont()
+        meta_font.setPointSize(8)
+        painter.setFont(meta_font)
+        painter.setPen(QColor(theme.FG_FAINT))
+        painter.drawText(
+            QRectF(rect.left() + 34, rect.top() + 28, rect.width() * 0.46, 13),
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+            _shorten(f"{status} · {source}", 32),
+        )
+
+        right = QRectF(rect.right() - min(250.0, rect.width() * 0.42), rect.top() + 9, min(230.0, rect.width() * 0.39), rect.height() - 18)
+        self._paint_concept_route(painter, right, tone, level, xp)
+        painter.restore()
+
+    def _paint_concept_route(self, painter: QPainter, rect: QRectF, tone: str, level: int, xp: str) -> None:
+        left = rect.left() + 8
+        right = rect.right() - 8
+        y = rect.center().y() - 2
+        progress = max(0.12, min(1.0, (level + 1) / 4))
+        painter.setPen(QPen(QColor(255, 255, 255, 18), 1.0))
+        painter.drawLine(QPointF(left, y), QPointF(right, y))
+        painter.setPen(QPen(_alpha(tone, 100), 1.8))
+        painter.drawLine(QPointF(left, y), QPointF(left + (right - left) * progress, y))
+
+        steps = ("概念", "证据", "练习")
+        font = QFont()
+        font.setPointSize(7)
+        painter.setFont(font)
+        for index, label in enumerate(steps):
+            x = left + (right - left) * index / 2
+            active = index <= min(2, level)
+            radius = 4.8 if active else 3.8
             painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(tone)
-            if column == 0 and column == last_column:
-                painter.drawRoundedRect(rect, theme.RADIUS_MD, theme.RADIUS_MD)
-            elif column == 0:
-                painter.drawRoundedRect(rect, theme.RADIUS_MD, theme.RADIUS_MD)
-                painter.drawRect(QRectF(rect.center().x(), rect.top(), rect.width() / 2, rect.height()))
-            elif column == last_column:
-                painter.drawRoundedRect(rect, theme.RADIUS_MD, theme.RADIUS_MD)
-                painter.drawRect(QRectF(rect.left(), rect.top(), rect.width() / 2, rect.height()))
-            else:
-                painter.drawRect(rect)
+            painter.setBrush(_alpha(tone if active else theme.FG_DIM, 118 if active else 48))
+            painter.drawEllipse(QPointF(x, y), radius, radius)
+            painter.setPen(QColor(theme.FG_DIM if active else theme.FG_FAINT))
+            painter.drawText(QRectF(x - 24, rect.bottom() - 11, 48, 10), Qt.AlignmentFlag.AlignCenter, label)
 
-            if selected:
-                painter.setPen(QPen(border, 1))
-                y = rect.bottom() - 0.8
-                painter.drawLine(QPointF(rect.left() + 1, y), QPointF(rect.right() - 1, y))
-                if column == 0:
-                    painter.setPen(QPen(_alpha(theme.ACCENT, 135), 2.0))
-                    painter.drawLine(QPointF(rect.left() + 1.5, rect.top() + 4), QPointF(rect.left() + 1.5, rect.bottom() - 4))
-            painter.restore()
-
-        super().paint(painter, opt, index)
+        painter.setPen(QColor(theme.FG_FAINT))
+        painter.drawText(QRectF(rect.left(), rect.top() - 1, rect.width(), 10), Qt.AlignmentFlag.AlignRight, f"XP {xp}")
 
 
 class KnowledgeTreeView(QWidget):
@@ -928,16 +1066,16 @@ class KnowledgeTreeView(QWidget):
         left_stack.setSpacing(0)
 
         self._tree = QTreeWidget()
-        self._tree.setColumnCount(4)
-        self._tree.setHeaderLabels(["概念节点", "状态", "证据", "XP"])
+        self._tree.setColumnCount(1)
+        self._tree.setHeaderLabels(["概念谱系"])
+        self._tree.setHeaderHidden(True)
         self._tree.setAlternatingRowColors(False)
         self._tree.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         self._tree.setStyleSheet(
             f"QTreeWidget {{ background: {theme.BG_PANEL}; "
             f"border: 1px solid {theme.BORDER_SOFT}; "
             f"border-radius: {theme.RADIUS_LG}px; outline: none; padding: 8px; }}\n"
-            f"QTreeWidget::item {{ padding: 8px 9px; color: {theme.FG}; "
-            f"border-radius: {theme.RADIUS_MD}px; }}\n"
+            f"QTreeWidget::item {{ padding: 0; color: {theme.FG}; border-radius: {theme.RADIUS_MD}px; }}\n"
             "QTreeWidget::item:hover { background: transparent; }\n"
             f"QTreeWidget::item:selected {{ background: transparent; color: {theme.FG}; }}\n"
             "QTreeWidget::branch, QTreeWidget::branch:hover, QTreeWidget::branch:selected { "
@@ -954,16 +1092,14 @@ class KnowledgeTreeView(QWidget):
             "QScrollBar::add-page:horizontal, QScrollBar::sub-page:horizontal { background: transparent; }\n"
             "QTreeView { show-decoration-selected: 0; }"
         )
-        self._tree.setRootIsDecorated(True)
-        self._tree.setUniformRowHeights(True)
+        self._tree.setRootIsDecorated(False)
+        self._tree.setIndentation(16)
+        self._tree.setUniformRowHeights(False)
         self._tree.setAllColumnsShowFocus(True)
         self._tree.setItemDelegate(_KnowledgeTreeItemDelegate(self._tree))
         self._tree.itemSelectionChanged.connect(self._on_selection_changed)
         header = self._tree.header()
         header.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
-        header.setSectionResizeMode(1, QHeaderView.ResizeMode.ResizeToContents)
-        header.setSectionResizeMode(2, QHeaderView.ResizeMode.ResizeToContents)
-        header.setSectionResizeMode(3, QHeaderView.ResizeMode.ResizeToContents)
         left_stack.addWidget(self._tree, 1)
 
         self._empty_ledger = _KnowledgeLedgerEmptyState()
@@ -1006,13 +1142,21 @@ class KnowledgeTreeView(QWidget):
             domain_count = sum(len(v) for v in grouped[domain].values())
             domain_mastered = sum(1 for rows_ in grouped[domain].values() for row in rows_ if _level_from_row(row) >= 3)
             domain_rate = int(round(domain_mastered / domain_count * 100)) if domain_count else 0
-            domain_item = QTreeWidgetItem([f"{domain}  ·  {domain_count} 概念  ·  {domain_rate}%", "", "", ""])
+            domain_item = QTreeWidgetItem([domain])
+            domain_item.setData(0, _ROW_KIND_ROLE, "domain")
+            domain_item.setData(0, _ROW_META_ROLE, {
+                "domain": domain,
+                "count": domain_count,
+                "mastered": domain_mastered,
+                "rate": domain_rate,
+            })
             domain_item.setFirstColumnSpanned(True)
             domain_item.setForeground(0, QBrush(QColor(theme.FG)))
             self._tree.addTopLevelItem(domain_item)
             for subdomain in sorted(grouped[domain]):
                 concepts = sorted(grouped[domain][subdomain], key=lambda r: (str(r.get("concept_name") or "")).lower())
-                sub_item = QTreeWidgetItem([f"{subdomain}  ·  {len(concepts)}", "", "", ""])
+                sub_item = QTreeWidgetItem([f"{subdomain}  ·  {len(concepts)}"])
+                sub_item.setData(0, _ROW_KIND_ROLE, "subdomain")
                 sub_item.setFirstColumnSpanned(True)
                 sub_item.setForeground(0, QBrush(QColor(theme.FG_DIM)))
                 domain_item.addChild(sub_item)
@@ -1022,15 +1166,15 @@ class KnowledgeTreeView(QWidget):
                     status = _LEVEL_LABEL_ZH.get(level, mastery_ladder.LEVEL_LABEL.get(level, "Encountered"))
                     source = _source_text(row)
                     xp = str(row.get("xp") or 0)
-                    item = QTreeWidgetItem([str(row.get("concept_name") or ""), status, source, xp])
+                    item = QTreeWidgetItem([f"{row.get('concept_name') or ''} · {status} · {source} · XP {xp}"])
                     item.setData(0, Qt.ItemDataRole.UserRole, dict(row))
+                    item.setData(0, _ROW_KIND_ROLE, "concept")
                     try:
                         icon_name = "check-circle" if level >= 3 else ("hourglass" if level else "square")
                         item.setIcon(0, load_icon(icon_name, 14, color))
                     except Exception:
                         pass
                     item.setForeground(0, QBrush(QColor(color)))
-                    item.setForeground(1, QBrush(QColor(color)))
                     sub_item.addChild(item)
         self._tree.expandToDepth(1)
         self._select_first_concept()

@@ -4,6 +4,7 @@ from debrief.ui.knowledge_tree_view import (
     KnowledgeTreeView,
     _ConceptSignalStrip,
     _KnowledgeTreeItemDelegate,
+    _ROW_KIND_ROLE,
     _atlas_metrics,
     _concept_signal_profile,
     _level_from_row,
@@ -118,8 +119,13 @@ def test_knowledge_tree_view_updates_concept_signal(monkeypatch) -> None:
         assert "2 个概念" in view._overview.accessibleDescription()
         assert "1 个已固化" in view._overview.accessibleDescription()
         assert view._tree.topLevelItemCount() == 2
+        assert view._tree.columnCount() == 1
+        assert view._tree.isHeaderHidden()
         assert isinstance(view._tree.itemDelegate(), _KnowledgeTreeItemDelegate)
         assert "item:selected { background: transparent" in view._tree.styleSheet()
+        assert view._tree.topLevelItem(0).data(0, _ROW_KIND_ROLE) == "domain"
+        assert view._tree.topLevelItem(0).child(0).data(0, _ROW_KIND_ROLE) == "subdomain"
+        assert view._tree.topLevelItem(0).child(0).child(0).data(0, _ROW_KIND_ROLE) == "concept"
         assert not view._inspector._empty_signal.isVisible()
         assert view._inspector._evidence_signal.isVisible()
         assert view._inspector._evidence_signal.accessibleName() == "概念证据选中信号"

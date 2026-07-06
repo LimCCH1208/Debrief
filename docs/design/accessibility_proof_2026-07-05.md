@@ -24,7 +24,7 @@ Keyboard and Focus:
 - Agent cards, project cards, diagnosis panel, code reference bars, and lesson controls expose keyboard activation or standard button behavior.
 - Focus states use `FOCUS_RING` / `BORDER_HOT` instead of color-only hover.
 - The app-shell route bar exposes primary views as focusable buttons with text labels, icons, tooltips, text-backed active states, and a readable repair-loop signal rather than relying on the system menu or an abstract visual rail alone.
-- The knowledge tree uses a concept-repair signal strip, a Knowledge Ledger Dock with an accessible overview description, readable domain grouping, a full-row material selection state, a text-backed empty ledger state, and a right-side text inspector with static empty and selected-concept evidence rails rather than motion-dependent spatial navigation, raw empty table rows, hard per-cell selection blocks, or placeholder-only inspector fields.
+- The knowledge tree uses a concept-repair signal strip, a Knowledge Ledger Dock with an accessible overview description, readable domain grouping, a one-column semantic concept-lineage surface, a full-row material selection state, a text-backed empty ledger state, and a right-side text inspector with static empty and selected-concept evidence rails rather than motion-dependent spatial navigation, raw empty table rows, hard per-cell selection blocks, or placeholder-only inspector fields.
 - The concept panel empty state exposes title, body, code-evidence -> AI-explanation -> review-index steps, and a reduced-motion-safe trace instead of a decorative-only placeholder.
 - Agent source cards expose source name, provenance blurb, project count, latest activity, active state, and a static agent-memory -> project-index -> replay rail as accessible text.
 - The diagnosis readiness dock exposes ready state, expected knowledge-gap count, last active date, enter action, and a static project-index -> knowledge-gap -> course rail as text-backed state.
@@ -155,6 +155,8 @@ Visual Evidence:
 - Compact knowledge tree material selection: `tools/test_reports/ui_audit/192_knowledge_tree_material_selection_compact.png`
 - Knowledge ledger overview dock: `tools/test_reports/ui_audit/268_knowledge_ledger_overview_dock.png`
 - Compact knowledge ledger overview dock: `tools/test_reports/ui_audit/269_knowledge_ledger_overview_dock_compact.png`
+- Knowledge lineage surface: `tools/test_reports/ui_audit/270_knowledge_lineage_surface.png`
+- Compact knowledge lineage surface: `tools/test_reports/ui_audit/271_knowledge_lineage_surface_compact.png`
 - Settings connected state: `tools/test_reports/ui_audit/80_settings_connection_ready.png`
 - Settings missing-key state: `tools/test_reports/ui_audit/81_settings_connection_missing_key.png`
 - Settings model-link signal: `tools/test_reports/ui_audit/128_settings_model_link_signal_ready.png`
