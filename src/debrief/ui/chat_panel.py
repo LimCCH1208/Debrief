@@ -9,7 +9,7 @@ from typing import Callable
 from PySide6.QtCore import QPointF, QRectF, QObject, QSize, Qt, QThread, QTimer, Signal
 from PySide6.QtGui import (
     QBrush, QColor, QFont, QKeyEvent, QLinearGradient, QPainter, QPainterPath, QPen,
-    QPolygonF, QTextCharFormat, QTextCursor, QTextLength, QTextTableFormat,
+    QPolygonF, QTextCharFormat, QTextCursor, QTextLength, QTextTableCellFormat, QTextTableFormat,
 )
 from PySide6.QtWidgets import (
     QFrame, QHBoxLayout, QLabel, QPushButton, QStackedWidget, QTextBrowser, QTextEdit,
@@ -631,17 +631,20 @@ class ChatPanel(QWidget):
         self._quick_btn.setAccessibleName("解释这一行")
         # Workflow B+: 加 light-bulb SVG, 跟 chat 区其它按钮的视觉一致
         try:
-            self._quick_btn.setIcon(load_icon("light-bulb", 14, "white"))
+            self._quick_btn.setIcon(load_icon("light-bulb", 14, theme.FG))
         except Exception:
             pass
         self._quick_btn.setStyleSheet(
             f"QPushButton#primaryQuickBtn {{"
-            f"  background: {theme.ACCENT_ACTION}; color: white; font-weight: 600;"
-            f"  border: 1px solid {theme.FOCUS_RING}; border-radius: 6px;"
-            f"  padding: 8px 18px;"
+            f"  background: {theme.BG_ELEVATED}; color: {theme.FG}; font-weight: 700;"
+            f"  border: 1px solid {theme.BORDER_HOT}; border-radius: 7px;"
+            f"  padding: 8px 17px;"
             f"}}"
             f"QPushButton#primaryQuickBtn:hover {{"
-            f"  background: {theme.ACCENT_ACTION_HOVER};"
+            f"  background: {theme.BG_SELECTED};"
+            f"}}"
+            f"QPushButton#primaryQuickBtn:pressed {{"
+            f"  background: {theme.BG_HOVER};"
             f"}}"
             f"QPushButton#primaryQuickBtn:disabled {{"
             f"  background: {theme.BG_HOVER}; color: {theme.FG_DIM};"
@@ -664,13 +667,21 @@ class ChatPanel(QWidget):
 
         self._view = QTextBrowser()
         self._view.setOpenExternalLinks(True)
+        self._view.document().setDocumentMargin(12)
         f = QFont(theme.FONT_UI.split(",")[0].strip(' "'))
         f.setPointSize(10)
         self._view.setFont(f)
         self._view.setStyleSheet(
-            f"QTextBrowser {{ background: {theme.BG_SURFACE}; color: {theme.FG}; "
+            f"QTextBrowser {{ background: qlineargradient(x1:0, y1:0, x2:1, y2:1, "
+            f"stop:0 {theme.BG_SURFACE}, stop:1 {theme.BG_PANEL}); color: {theme.FG}; "
             f"border: 1px solid {theme.BORDER_SOFT}; "
-            f"border-radius: {theme.RADIUS_LG}px; padding: 12px; }}"
+            f"border-radius: {theme.RADIUS_LG}px; padding: 4px; }}"
+            f"QTextBrowser QScrollBar:vertical {{ background: transparent; width: 8px; margin: 4px 2px 4px 2px; }}"
+            f"QTextBrowser QScrollBar::handle:vertical {{ background: rgba(255,255,255,42); "
+            f"border-radius: 4px; min-height: 34px; }}"
+            f"QTextBrowser QScrollBar::handle:vertical:hover {{ background: rgba(255,255,255,66); }}"
+            f"QTextBrowser QScrollBar::add-line:vertical, QTextBrowser QScrollBar::sub-line:vertical {{ height: 0px; }}"
+            f"QTextBrowser QScrollBar::add-page:vertical, QTextBrowser QScrollBar::sub-page:vertical {{ background: transparent; }}"
         )
         self._body_stack.addWidget(self._view)
         self._body_stack.setCurrentWidget(self._lens)
@@ -694,7 +705,7 @@ class ChatPanel(QWidget):
         composer_layout.setSpacing(7)
         composer_head = QHBoxLayout()
         composer_head.setSpacing(8)
-        composer_title = QLabel("复盘输入")
+        composer_title = QLabel("带着代码证据问")
         composer_title.setStyleSheet(f"color: {theme.FG}; font-size: 12px; font-weight: 700;")
         composer_head.addWidget(composer_title)
         composer_head.addStretch(1)
@@ -714,13 +725,22 @@ class ChatPanel(QWidget):
         self._input_shell.set_bound_line(None)
         composer_body.addWidget(self._input_shell, 1)
         self._send_btn = QPushButton("发送")
+        self._send_btn.setObjectName("chatSendButton")
         self._send_btn.setAccessibleName("发送复盘问题")
         self._send_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         try:
-            self._send_btn.setIcon(load_icon("message-circle", 14, "white"))
+            self._send_btn.setIcon(load_icon("message-circle", 14, theme.FG))
         except Exception:
             pass
-        self._send_btn.setStyleSheet(theme.PRIMARY_BTN_QSS)
+        self._send_btn.setStyleSheet(
+            f"QPushButton#chatSendButton {{"
+            f"  background: {theme.BG_SELECTED}; color: {theme.FG}; font-weight: 700;"
+            f"  border: 1px solid {theme.BORDER_HOT}; border-radius: 8px;"
+            f"  padding: 10px 16px;"
+            f"}}"
+            f"QPushButton#chatSendButton:hover {{ background: {theme.BG_ELEVATED}; }}"
+            f"QPushButton#chatSendButton:pressed {{ background: {theme.BG_HOVER}; }}"
+        )
         self._send_btn.clicked.connect(self._submit_input_text)
         composer_body.addWidget(self._send_btn)
         composer_layout.addLayout(composer_body)
@@ -730,6 +750,7 @@ class ChatPanel(QWidget):
         self._worker: StreamWorker | None = None
         self._buffer: list[str] = []
         self._streaming = False
+        self._assistant_response_cursor: QTextCursor | None = None
         self._has_messages = False
         self._explanation_card: ExplanationCard | None = None
         # 当前流式属于哪种模式 — main_window 在 start_stream 前用 set_stream_mode 标好
@@ -841,6 +862,77 @@ class ChatPanel(QWidget):
     def _show_thinking_failed(self, reason: str) -> None:
         self._thinking_signal.show_error(reason)
 
+    def _current_evidence_meta(self) -> str:
+        if self._current_line:
+            return f"绑定代码证据 · 第 {self._current_line} 行"
+        return "未绑定代码证据"
+
+    def _insert_replay_article_card(
+        self,
+        cur: QTextCursor,
+        *,
+        accent: str,
+        background: str,
+        border: QColor,
+        eyebrow: str,
+        title: str,
+        body: str,
+        meta: str,
+        title_color: str = theme.FG,
+        body_color: str = theme.FG_DIM,
+        response_slot: bool = False,
+    ) -> QTextCursor:
+        """Insert a quiet web-style replay card and return the next writing cursor."""
+        table_fmt = QTextTableFormat()
+        table_fmt.setWidth(QTextLength(QTextLength.Type.PercentageLength, 100))
+        table_fmt.setBorder(1)
+        table_fmt.setBorderBrush(QBrush(border))
+        table_fmt.setBackground(QBrush(QColor(background)))
+        table_fmt.setCellPadding(0)
+        table_fmt.setCellSpacing(0)
+        table_fmt.setTopMargin(6)
+        table_fmt.setBottomMargin(6)
+        table_fmt.setColumnWidthConstraints([
+            QTextLength(QTextLength.Type.FixedLength, 4),
+            QTextLength(QTextLength.Type.PercentageLength, 100),
+        ])
+
+        table = cur.insertTable(1, 2, table_fmt)
+
+        rail = table.cellAt(0, 0)
+        rail_fmt = QTextTableCellFormat()
+        rail_fmt.setBackground(QBrush(_tone(accent, 130)))
+        rail_fmt.setPadding(0)
+        rail.setFormat(rail_fmt)
+
+        body_cell = table.cellAt(0, 1)
+        body_fmt = QTextTableCellFormat()
+        body_fmt.setBackground(QBrush(QColor(background)))
+        body_fmt.setLeftPadding(14)
+        body_fmt.setRightPadding(14)
+        body_fmt.setTopPadding(12)
+        body_fmt.setBottomPadding(12)
+        body_cell.setFormat(body_fmt)
+
+        body_cursor = body_cell.firstCursorPosition()
+        body_cursor.insertHtml(
+            f'<div style="color:{accent}; font-size:10px; font-weight:700;">'
+            f'{_escape(eyebrow)}</div>'
+            f'<div style="color:{title_color}; font-size:14px; font-weight:700; margin-top:4px;">'
+            f'{_escape(title)}</div>'
+            f'<div style="color:{body_color}; font-size:12px; margin-top:7px; line-height:1.45;">'
+            f'{_escape(body)}</div>'
+            f'<div style="color:{theme.FG_FAINT}; font-size:11px; margin-top:10px;">'
+            f'{_escape(meta)}</div>'
+        )
+        if response_slot:
+            body_cursor.insertBlock()
+            return body_cursor
+
+        next_cursor = QTextCursor(cur)
+        next_cursor.movePosition(QTextCursor.MoveOperation.End)
+        return next_cursor
+
     def append_assistant_start(self) -> None:
         """流式开头：插入"复盘"标题，把光标定位到正文起点。"""
         self._show_chat_body()
@@ -849,16 +941,16 @@ class ChatPanel(QWidget):
         if self._view.document().characterCount() > 1:
             cur.insertBlock()
         cur = self._insert_assistant_replay_header(cur)
-        # 设置 char format 让后续 insertText 走默认前景色 + 12px 左缩进
+        # 设置 char format 让后续 insertText 在 answer card 内保持正文色
         fmt = QTextCharFormat()
-        # 把 'rgba(245,246,248,230)' 解析回 QColor
         fmt.setForeground(QColor(245, 246, 248))
         cur.setCharFormat(fmt)
         block_fmt = cur.blockFormat()
-        block_fmt.setLeftMargin(12)
+        block_fmt.setTopMargin(3)
         block_fmt.setBottomMargin(12)
         cur.setBlockFormat(block_fmt)
         self._view.setTextCursor(cur)
+        self._assistant_response_cursor = cur
         self._buffer = []
         self._streaming = True
         self._view.ensureCursorVisible()
@@ -872,11 +964,11 @@ class ChatPanel(QWidget):
         if not self._buffer:
             self._stop_thinking_indicator()
         self._buffer.append(chunk)
-        cur = self._view.textCursor()
-        cur.movePosition(QTextCursor.MoveOperation.End)
+        cur = self._assistant_response_cursor or self._view.textCursor()
         fmt = QTextCharFormat()
         fmt.setForeground(QColor(theme.FG))
         cur.insertText(chunk, fmt)
+        self._assistant_response_cursor = cur
         self._view.setTextCursor(cur)
         self._view.ensureCursorVisible()
 
@@ -892,6 +984,7 @@ class ChatPanel(QWidget):
             cur.movePosition(QTextCursor.MoveOperation.End)
             self._insert_empty_replay_card(cur)
             self._view.setTextCursor(cur)
+        self._assistant_response_cursor = None
         # 收尾：插一个空 block 给下一条消息留间距
         cur = self._view.textCursor()
         cur.movePosition(QTextCursor.MoveOperation.End)
@@ -901,57 +994,38 @@ class ChatPanel(QWidget):
         self.assistant_finished.emit(full)
 
     def _insert_empty_replay_card(self, cur: QTextCursor) -> None:
-        table_fmt = QTextTableFormat()
-        table_fmt.setWidth(QTextLength(QTextLength.Type.PercentageLength, 100))
-        table_fmt.setBorder(1)
-        table_fmt.setBorderBrush(QBrush(_tone(theme.DEBT_RISK, 42)))
-        table_fmt.setBackground(QBrush(QColor(theme.BG_PANEL)))
-        table_fmt.setCellPadding(12)
-        table_fmt.setCellSpacing(0)
-        table = cur.insertTable(1, 1, table_fmt)
-        cell_cursor = table.cellAt(0, 0).firstCursorPosition()
-        cell_cursor.insertHtml(
-            f'<div style="color:{theme.DEBT_RISK}; font-size:11px; font-weight:700;">'
-            f'复盘未形成</div>'
-            f'<div style="color:{theme.FG}; font-size:13px; margin-top:5px;">'
-            f'AI 这次没有返回可读内容。</div>'
-            f'<div style="color:{theme.FG_DIM}; font-size:11px; margin-top:8px;">'
-            f'当前代码证据和问题已保留，可以直接重试这次复盘。</div>'
-            f'<div style="color:{theme.FG_FAINT}; font-size:11px; margin-top:10px;">'
-            f'代码证据 → 问题 → 复盘 · 等待重新生成</div>'
+        self._insert_replay_article_card(
+            cur,
+            accent=theme.DEBT_RISK,
+            background=theme.BG_PANEL,
+            border=_tone(theme.DEBT_RISK, 48),
+            eyebrow="需要重试",
+            title="复盘未形成",
+            body="AI 这次没有返回可读内容。当前代码证据和问题已保留，可以直接重试这次复盘。",
+            meta="代码证据 → 问题 → 复盘 · 等待重新生成",
         )
 
     def append_error(self, msg: str) -> None:
         self._streaming = False
+        self._assistant_response_cursor = None
         self._show_chat_body()
         # 短的原因贴到"思考失败"红框, 长的细节贴到聊天区
         short = msg.split("\n")[0].strip()[:80] or "未知原因"
         self._show_thinking_failed(short)
         cur = self._view.textCursor()
         cur.movePosition(QTextCursor.MoveOperation.End)
-        detail = _escape(msg)
         if self._view.document().characterCount() > 1:
             cur.insertBlock()
-        table_fmt = QTextTableFormat()
-        table_fmt.setWidth(QTextLength(QTextLength.Type.PercentageLength, 100))
-        table_fmt.setBorder(1)
-        table_fmt.setBorderBrush(QBrush(QColor(255, 255, 255, 30)))
-        table_fmt.setBackground(QBrush(QColor(theme.BG_SURFACE)))
-        table_fmt.setCellPadding(12)
-        table_fmt.setCellSpacing(0)
-        table = cur.insertTable(1, 1, table_fmt)
-        cell_cursor = table.cellAt(0, 0).firstCursorPosition()
-        cell_cursor.insertHtml(
-            f'<div style="color:{theme.DEBT_RISK}; font-size:12px; font-weight:700;">'
-            f'AI 复盘中断</div>'
-            f'<div style="color:{theme.FG}; font-size:13px; margin-top:4px;">'
-            f'这次回复没有完成，当前代码上下文已经保留。</div>'
-            f'<div style="color:{theme.FG_DIM}; font-size:11px; margin-top:8px; '
-            f'white-space:pre-wrap;">{detail}</div>'
-            f'<div style="color:{theme.FG_FAINT}; font-size:11px; margin-top:10px;">'
-            f'检查模型连接 · 保留当前行 · 可以直接重试这次问题</div>'
+        cur = self._insert_replay_article_card(
+            cur,
+            accent=theme.DEBT_RISK,
+            background=theme.BG_SURFACE,
+            border=QColor(255, 255, 255, 30),
+            eyebrow="Replay interrupted",
+            title="AI 复盘中断",
+            body=f"这次回复没有完成，当前代码上下文已经保留。\n\n{msg}",
+            meta="检查模型连接 · 保留当前行 · 可以直接重试这次问题",
         )
-        cur = self._view.textCursor()
         cur.movePosition(QTextCursor.MoveOperation.End)
         cur.insertBlock()
         self._view.setTextCursor(cur)
@@ -978,47 +1052,34 @@ class ChatPanel(QWidget):
     def _insert_user_replay_card(self, cur: QTextCursor, text: str) -> None:
         if self._view.document().characterCount() > 1:
             cur.insertBlock()
-        table_fmt = QTextTableFormat()
-        table_fmt.setWidth(QTextLength(QTextLength.Type.PercentageLength, 100))
-        table_fmt.setBorder(1)
-        table_fmt.setBorderBrush(QBrush(_tone(theme.ACCENT, 42)))
-        table_fmt.setBackground(QBrush(QColor(theme.BG_ELEVATED)))
-        table_fmt.setCellPadding(10)
-        table_fmt.setCellSpacing(0)
-        table = cur.insertTable(1, 1, table_fmt)
-        cell_cursor = table.cellAt(0, 0).firstCursorPosition()
-        cell_cursor.insertHtml(
-            f'<div style="color:{theme.ACCENT}; font-size:11px; font-weight:700;">'
-            f'你 · 当前问题</div>'
-            f'<div style="color:{theme.FG}; font-size:13px; margin-top:5px; '
-            f'white-space:pre-wrap;">{_escape(text)}</div>'
+        cur = self._insert_replay_article_card(
+            cur,
+            accent=theme.ACCENT,
+            background=theme.BG_ELEVATED,
+            border=_tone(theme.ACCENT, 44),
+            eyebrow="你的问题",
+            title=text,
+            body="debrief 会把这次追问接到当前代码证据上，而不是当成孤立聊天。",
+            meta=f"{self._current_evidence_meta()} · 等待 AI 复盘",
         )
-        cur = self._view.textCursor()
         cur.movePosition(QTextCursor.MoveOperation.End)
         cur.insertBlock()
         self._view.setTextCursor(cur)
         self._view.ensureCursorVisible()
 
     def _insert_assistant_replay_header(self, cur: QTextCursor) -> QTextCursor:
-        table_fmt = QTextTableFormat()
-        table_fmt.setWidth(QTextLength(QTextLength.Type.PercentageLength, 100))
-        table_fmt.setBorder(1)
-        table_fmt.setBorderBrush(QBrush(QColor(255, 255, 255, 26)))
-        table_fmt.setBackground(QBrush(QColor(theme.BG_PANEL)))
-        table_fmt.setCellPadding(10)
-        table_fmt.setCellSpacing(0)
-        table = cur.insertTable(1, 1, table_fmt)
-        cell_cursor = table.cellAt(0, 0).firstCursorPosition()
-        cell_cursor.insertHtml(
-            f'<div style="color:{theme.ACCENT}; font-size:11px; font-weight:700;">'
-            f'AI 复盘</div>'
-            f'<div style="color:{theme.FG_DIM}; font-size:11px; margin-top:4px;">'
-            f'代码证据 → 推理 → 练习固化</div>'
+        title = "从这行代码展开复盘" if self._current_line else "把问题整理成可回放的理解路径"
+        return self._insert_replay_article_card(
+            cur,
+            accent=theme.DEBT_PRIMARY,
+            background=theme.BG_PANEL,
+            border=QColor(255, 255, 255, 26),
+            eyebrow="AI 复盘草稿",
+            title=title,
+            body="先定位代码证据，再解释推理过程，最后沉淀成可练习的理解路径。",
+            meta=f"{self._current_evidence_meta()} · 代码证据 → 推理 → 练习固化",
+            response_slot=True,
         )
-        cur = self._view.textCursor()
-        cur.movePosition(QTextCursor.MoveOperation.End)
-        cur.insertBlock()
-        return cur
 
     def set_stream_mode(self, mode: str) -> None:
         """main_window 在 start_stream 前调一下, 告诉 panel 这次是 anchor 还是 free.
@@ -1068,6 +1129,7 @@ class ChatPanel(QWidget):
     def clear(self) -> None:
         self._view.clear()
         self._buffer = []
+        self._assistant_response_cursor = None
         self._has_messages = False
         self._body_stack.setCurrentWidget(self._lens)
 

@@ -115,6 +115,35 @@ def test_chat_panel_empty_reply_uses_recovery_card(monkeypatch) -> None:
         panel.close()
 
 
+def test_chat_panel_replay_thread_uses_web_cards(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.chat_panel import ChatPanel
+
+    app = QApplication.instance() or QApplication([])
+    panel = ChatPanel()
+    panel.set_current_context("src/app.py", 12, "await run_task()")
+    panel.show()
+    app.processEvents()
+
+    try:
+        panel.add_user_bubble("为什么这里要 await？")
+        panel.append_assistant_start()
+        panel.append_assistant_chunk("因为后面的逻辑需要已完成的结果。")
+        panel.append_assistant_done()
+        app.processEvents()
+
+        plain = panel._view.toPlainText()
+        assert "你的问题" in plain
+        assert "绑定代码证据 · 第 12 行" in plain
+        assert "AI 复盘草稿" in plain
+        assert "代码证据 → 推理 → 练习固化" in plain
+        assert "因为后面的逻辑需要已完成的结果。" in plain
+    finally:
+        panel.close()
+
+
 def test_chat_panel_thinking_uses_replay_signal(monkeypatch) -> None:
     monkeypatch.delenv("DEBRIEF_REDUCE_MOTION", raising=False)
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")

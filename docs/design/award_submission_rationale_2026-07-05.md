@@ -110,7 +110,7 @@ Exercise feedback governance: lesson exercises now behave like validation cards 
 
 Learning-feedback governance: XP and rewards no longer live in a hidden gamification object. The app shell now carries a compact material learning pulse with rank, XP, first-debrief idle state, node-based next-rank progress, due-review/mastery summary, and short reward feedback, so progress is visible without turning the interface into a game dashboard or showing a cold game-like countdown before the first review.
 
-Chat governance: the AI panel now behaves like a code-bound replay composer instead of a generic chat box. It exposes whether a code line is bound, keeps the send action discoverable, uses a static material input slot for bound/unbound code evidence, separates user questions from AI replay blocks, replaces generic waiting dots with a restrained replay-signal helix, turns model failures and empty model replies into calm replay-interruption cards, and preserves compact-width usability.
+Chat governance: the AI panel now behaves like a code-bound replay composer instead of a generic chat box. It exposes whether a code line is bound, keeps the send action discoverable through muted material controls, uses a static material input slot for bound/unbound code evidence, separates user questions and AI replies into web-style replay article cards with quiet evidence rails, replaces generic waiting dots with a restrained replay-signal helix, turns model failures and empty model replies into calm replay-interruption cards, and preserves compact-width usability.
 
 ## Submission Evidence
 
@@ -235,6 +235,8 @@ Chat governance: the AI panel now behaves like a code-bound replay composer inst
 - Compact chat replay composer: `tools/test_reports/ui_audit/108_chat_replay_composer_compact.png`
 - Chat composer material input: `tools/test_reports/ui_audit/199_chat_composer_material_input.png`
 - Compact chat composer material input: `tools/test_reports/ui_audit/200_chat_composer_material_input_compact.png`
+- Chat replay web cards: `tools/test_reports/ui_audit/248_chat_replay_web_cards.png`
+- Compact chat replay web cards: `tools/test_reports/ui_audit/249_chat_replay_web_cards_compact.png`
 - Chat replay error card: `tools/test_reports/ui_audit/145_chat_replay_error_card.png`
 - Chat replay generation signal: `tools/test_reports/ui_audit/149_chat_replay_signal.png`
 - Compact chat replay generation signal: `tools/test_reports/ui_audit/150_chat_replay_signal_compact.png`
