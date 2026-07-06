@@ -926,3 +926,24 @@ The local model settings dialog no longer uses a bright white save CTA:
 Verification screenshot:
 
 - `tools/test_reports/ui_audit/380_settings_save_command_node_ready.png`
+
+## Inline Review Submit Command Node Follow-Up
+
+The paragraph review composer no longer uses a white `提问` CTA next to the
+evidence input:
+
+- The submit action is now a custom painted cold-black command node with a
+  small message glyph, side rail, and `ASK` / `WAIT` / `MORE` / `RETRY` pixel
+  status.
+- The Chinese action label remains the readable control text, while the pixel
+  layer behaves as a compact machine state rather than decoration.
+- The button stays local and static; motion remains in the existing evidence
+  slot and signal components where it explains generation state.
+- Tests now assert that the paragraph review submit action uses the custom
+  command node and does not regress to the old white CTA palette.
+
+Verification screenshots:
+
+- `tools/test_reports/ui_audit/382_inline_review_submit_command_node_idle.png`
+- `tools/test_reports/ui_audit/383_inline_review_submit_command_node_answered.png`
+- `tools/test_reports/ui_audit/384_inline_review_submit_command_node_error.png`

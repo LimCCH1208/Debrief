@@ -9,6 +9,7 @@ def test_inline_review_widget_question_lifecycle(monkeypatch) -> None:
         InlineReviewWidget,
         _InlineQuestionMaterialSlot,
         _InlineReviewErrorCard,
+        _InlineSubmitButton,
     )
 
     app = QApplication.instance() or QApplication([])
@@ -22,6 +23,11 @@ def test_inline_review_widget_question_lifecycle(monkeypatch) -> None:
         assert isinstance(widget._input_slot, _InlineQuestionMaterialSlot)
         assert widget._input_slot.accessibleName() == "段落追问材料槽"
         assert widget._input_slot.accessibleDescription() == "等待输入段落追问"
+        assert isinstance(widget._submit_btn, _InlineSubmitButton)
+        assert widget._submit_btn.accessibleName() == "提交段落追问"
+        assert "#F1F3F5" not in widget._submit_btn.styleSheet()
+        assert "#FFFFFF" not in widget._submit_btn.styleSheet()
+        assert "#090A0C" not in widget._submit_btn.styleSheet()
 
         widget._on_submit()
         assert submitted == []

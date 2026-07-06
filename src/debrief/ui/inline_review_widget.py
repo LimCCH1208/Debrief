@@ -6,14 +6,13 @@ import math
 import re
 
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QBrush, QColor, QKeyEvent, QLinearGradient, QPainter, QPen
+from PySide6.QtGui import QBrush, QColor, QKeyEvent, QLinearGradient, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import (
     QFrame, QHBoxLayout, QLabel, QLineEdit, QPushButton, QTextBrowser, QVBoxLayout,
 )
 
 from . import theme
 from .agent_discovery_view import _PixelLabel, _draw_pixel_text, _pixel_text_size
-from .icon_loader import load_icon
 
 
 _NODE_DIM = "#777F89"
@@ -22,30 +21,6 @@ _NODE_HOT = "#F2F5F8"
 _NODE_WARN = "#D3D8DE"
 _PANEL_BG = "#0D0F12"
 _PANEL_EDGE = "#30343B"
-
-
-INLINE_PRIMARY_QSS = f"""
-QPushButton {{
-    background: #F1F3F5;
-    color: #090A0C;
-    border: 1px solid #FFFFFF;
-    border-radius: {theme.RADIUS_LG}px;
-    padding: 7px 15px;
-    font-size: 12px;
-    font-weight: 680;
-}}
-QPushButton:hover {{
-    background: #FFFFFF;
-}}
-QPushButton:pressed {{
-    background: #C9CED6;
-}}
-QPushButton:disabled {{
-    background: #17191D;
-    color: {theme.FG_FAINT};
-    border-color: #2E333A;
-}}
-"""
 
 
 INLINE_SECONDARY_QSS = f"""
@@ -96,6 +71,92 @@ class _QuestionInput(QLineEdit):
             event.accept()
             return
         super().keyPressEvent(event)
+
+
+class _InlineSubmitButton(QPushButton):
+    """Cold black command node for paragraph-bound questions."""
+
+    def __init__(self, text: str = "提问", parent=None):
+        super().__init__(text, parent)
+        self.setAccessibleName("提交段落追问")
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setMouseTracking(True)
+        self.setMinimumSize(104, 44)
+        self.setStyleSheet("QPushButton { background: transparent; border: none; }")
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        enabled = self.isEnabled()
+        engaged = enabled and (self.underMouse() or self.hasFocus() or self.isDown())
+        pressed = enabled and self.isDown()
+
+        painter.setPen(QPen(_tone(_NODE_HOT, 92 if engaged else 54 if enabled else 24), 1.0))
+        painter.setBrush(QColor(10 if not pressed else 17, 11 if not pressed else 18, 13 if not pressed else 20, 242 if enabled else 156))
+        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(_tone(_NODE_HOT, 104 if engaged else 58 if enabled else 18))
+        painter.drawRoundedRect(QRectF(rect.left() + 1, rect.top() + 7, 2.0, rect.height() - 14), 1, 1)
+
+        node = QPointF(rect.left() + 18, rect.center().y())
+        painter.setBrush(QColor(0, 0, 0, 60))
+        painter.drawEllipse(QPointF(node.x() + 1.2, node.y() + 1.8), 8.6, 8.6)
+        painter.setPen(QPen(_tone(_NODE_HOT, 116 if enabled else 38), 1.0))
+        painter.setBrush(_tone(_NODE_HOT, 24 if enabled else 8))
+        painter.drawEllipse(node, 7.0, 7.0)
+        self._paint_message_node(painter, node, enabled)
+
+        code = self._code_label()
+        pixel = _pixel_text_size(code, scale=1)
+        _draw_pixel_text(
+            painter,
+            QPointF(rect.right() - pixel.width() - 9, rect.top() + 7),
+            code,
+            scale=1,
+            color=_tone(_NODE_HOT, 74 if enabled else 28),
+        )
+
+        font = painter.font()
+        font.setPointSize(10)
+        font.setBold(True)
+        painter.setFont(font)
+        painter.setPen(QColor(theme.FG if enabled else theme.FG_FAINT))
+        text_width = max(34, int(rect.width() - 44))
+        label = painter.fontMetrics().elidedText(self.text(), Qt.TextElideMode.ElideRight, text_width)
+        painter.drawText(
+            QRectF(rect.left() + 34, rect.top() + 13, text_width, rect.height() - 14),
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+            label,
+        )
+        painter.end()
+
+    def _code_label(self) -> str:
+        text = self.text()
+        if not self.isEnabled():
+            return "WAIT"
+        if "重试" in text:
+            return "RETRY"
+        if "继续" in text:
+            return "MORE"
+        return "ASK"
+
+    def _paint_message_node(self, painter: QPainter, center: QPointF, enabled: bool) -> None:
+        painter.save()
+        pen = QPen(_tone(_NODE_HOT, 138 if enabled else 42), 1.1)
+        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+        pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+        painter.setPen(pen)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        bubble = QRectF(center.x() - 4.0, center.y() - 3.8, 8.0, 6.8)
+        painter.drawRoundedRect(bubble, 2.2, 2.2)
+        tail = QPainterPath()
+        tail.moveTo(center.x() - 1.2, center.y() + 3.0)
+        tail.lineTo(center.x() - 3.8, center.y() + 5.2)
+        tail.lineTo(center.x() + 0.8, center.y() + 3.4)
+        painter.drawPath(tail)
+        painter.restore()
 
 
 def _tone(color: str | QColor, alpha: int) -> QColor:
@@ -575,14 +636,8 @@ class InlineReviewWidget(QFrame):
         self._input_slot = _InlineQuestionMaterialSlot(self._input)
         row.addWidget(self._input_slot, 1)
 
-        self._submit_btn = QPushButton("提问")
+        self._submit_btn = _InlineSubmitButton("提问")
         self._submit_btn.setAccessibleName("提交段落追问")
-        self._submit_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        try:
-            self._submit_btn.setIcon(load_icon("message-circle", 14, "#090A0C"))
-        except Exception:
-            pass
-        self._submit_btn.setStyleSheet(INLINE_PRIMARY_QSS)
         self._submit_btn.clicked.connect(self._on_submit)
         row.addWidget(self._submit_btn)
 
