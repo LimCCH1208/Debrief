@@ -32,9 +32,6 @@ _FLAG_NAME = "curriculum_v1"
 _NODE_DIM = "#777F89"
 _NODE_MID = "#B7BFC8"
 _NODE_HOT = "#F2F5F8"
-_PANEL_BASE = "#0B0C0F"
-_PANEL_SURFACE = "#111318"
-_PANEL_EDGE = "rgba(255,255,255,28)"
 _SEGMENT_ACTIVE = _NODE_HOT
 _SEGMENT_IDLE = "rgba(255,255,255,18)"
 
@@ -42,6 +39,37 @@ def _alpha(color: str | QColor, value: int) -> QColor:
     qcolor = QColor(color)
     qcolor.setAlpha(max(0, min(255, value)))
     return qcolor
+
+
+def _paint_corner_frame(
+    painter: QPainter,
+    rect: QRectF,
+    *,
+    alpha: int = 20,
+    corner: float = 14.0,
+) -> None:
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    painter.setPen(QPen(QColor(255, 255, 255, alpha), 0.72))
+    painter.drawLine(QPointF(rect.left(), rect.top() + corner), QPointF(rect.left(), rect.top()))
+    painter.drawLine(QPointF(rect.left(), rect.top()), QPointF(rect.left() + corner, rect.top()))
+    painter.drawLine(QPointF(rect.right() - corner, rect.top()), QPointF(rect.right(), rect.top()))
+    painter.drawLine(QPointF(rect.right(), rect.top()), QPointF(rect.right(), rect.top() + corner))
+    painter.drawLine(QPointF(rect.left(), rect.bottom() - corner), QPointF(rect.left(), rect.bottom()))
+    painter.drawLine(QPointF(rect.left(), rect.bottom()), QPointF(rect.left() + corner, rect.bottom()))
+    painter.drawLine(QPointF(rect.right() - corner, rect.bottom()), QPointF(rect.right(), rect.bottom()))
+    painter.drawLine(QPointF(rect.right(), rect.bottom() - corner), QPointF(rect.right(), rect.bottom()))
+
+
+def _paint_top_signal(painter: QPainter, rect: QRectF, *, alpha: int = 34) -> None:
+    signal = QLinearGradient(
+        QPointF(rect.left() + 18, rect.top() + 1.2),
+        QPointF(rect.right() - 18, rect.top() + 1.2),
+    )
+    signal.setColorAt(0.0, QColor(255, 255, 255, 0))
+    signal.setColorAt(0.34, QColor(255, 255, 255, alpha))
+    signal.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setPen(QPen(QBrush(signal), 0.72))
+    painter.drawLine(QPointF(rect.left() + 18, rect.top() + 1.2), QPointF(rect.right() - 18, rect.top() + 1.2))
 
 
 class _GuideGlyph(QFrame):
@@ -105,13 +133,16 @@ class _GuidePrimaryButton(QPushButton):
         engaged = enabled and (self.underMouse() or self.hasFocus() or self.isDown())
         pressed = enabled and self.isDown()
 
-        painter.setPen(QPen(_alpha(_NODE_HOT, 96 if engaged else 58 if enabled else 24), 1.0))
-        painter.setBrush(QColor(12 if not pressed else 18, 13 if not pressed else 19, 16 if not pressed else 22, 242 if enabled else 158))
-        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+        painter.fillRect(
+            rect.adjusted(1, 1, -1, -1),
+            QColor(255, 255, 255, 18 if pressed else 12 if engaged else 7 if enabled else 3),
+        )
+        _paint_corner_frame(painter, rect, alpha=58 if engaged else 32 if enabled else 13, corner=11.0)
+        _paint_top_signal(painter, rect, alpha=28 if engaged else 15 if enabled else 6)
 
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(_alpha(_NODE_HOT, 112 if engaged else 62 if enabled else 20))
-        painter.drawRoundedRect(QRectF(rect.left() + 1, rect.top() + 7, 2.0, rect.height() - 14), 1, 1)
+        painter.drawRect(QRectF(rect.left() + 1, rect.top() + 7, 1.6, rect.height() - 14))
 
         node = QPointF(rect.left() + 18, rect.center().y())
         painter.setBrush(QColor(0, 0, 0, 60))
@@ -179,24 +210,16 @@ class _GuideSkipCommandButton(QPushButton):
         engaged = enabled and (self.underMouse() or self.hasFocus() or self.isDown())
         pressed = enabled and self.isDown()
 
-        painter.setPen(QPen(_alpha(_NODE_MID, 74 if engaged else 38 if enabled else 18), 1.0))
-        painter.setBrush(
-            QColor(
-                9 if not pressed else 15,
-                10 if not pressed else 16,
-                12 if not pressed else 18,
-                184 if enabled else 128,
-            )
+        painter.fillRect(
+            rect.adjusted(1, 1, -1, -1),
+            QColor(255, 255, 255, 14 if pressed else 9 if engaged else 5 if enabled else 2),
         )
-        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+        _paint_corner_frame(painter, rect, alpha=48 if engaged else 26 if enabled else 10, corner=11.0)
+        _paint_top_signal(painter, rect, alpha=22 if engaged else 11 if enabled else 5)
 
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(_alpha(_NODE_MID, 84 if engaged else 38 if enabled else 16))
-        painter.drawRoundedRect(
-            QRectF(rect.left() + 1, rect.top() + 8, 2.0, rect.height() - 16),
-            1,
-            1,
-        )
+        painter.drawRect(QRectF(rect.left() + 1, rect.top() + 8, 1.6, rect.height() - 16))
 
         node = QPointF(rect.left() + 17, rect.center().y())
         painter.setBrush(QColor(0, 0, 0, 48))
@@ -321,8 +344,7 @@ class _TooltipBox(QFrame):
             segment = QFrame()
             segment.setFixedHeight(3)
             segment.setStyleSheet(
-                f"background: {_SEGMENT_IDLE}; border: none; "
-                f"border-radius: {theme.RADIUS_SM}px;"
+                f"background: {_SEGMENT_IDLE}; border: none;"
             )
             self._rail.addWidget(segment, 1)
             self._segments.append(segment)
@@ -359,25 +381,9 @@ class _TooltipBox(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
 
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(0, 0, 0, 82))
-        painter.drawRoundedRect(rect.adjusted(0, 2.0, 0, 2.0), theme.RADIUS_LG, theme.RADIUS_LG)
-
-        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        material.setColorAt(0.0, QColor(24, 27, 31, 238))
-        material.setColorAt(0.55, QColor(_PANEL_SURFACE))
-        material.setColorAt(1.0, QColor(_PANEL_BASE))
-        painter.setPen(QPen(QColor(255, 255, 255, 28), 1))
-        painter.setBrush(QBrush(material))
-        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
-
-        painter.setBrush(Qt.BrushStyle.NoBrush)
-        rim = QLinearGradient(rect.topLeft(), QPointF(rect.right(), rect.top()))
-        rim.setColorAt(0.0, _alpha(_NODE_HOT, 70))
-        rim.setColorAt(0.5, _alpha(_NODE_MID, 18))
-        rim.setColorAt(1.0, _alpha(_NODE_HOT, 0))
-        painter.setPen(QPen(QBrush(rim), 1.0))
-        painter.drawLine(QPointF(rect.left() + 12, rect.top() + 1), QPointF(rect.right() - 12, rect.top() + 1))
+        painter.fillRect(rect.adjusted(1, 1, -1, -1), QColor(255, 255, 255, 12))
+        _paint_corner_frame(painter, rect, alpha=30, corner=16.0)
+        _paint_top_signal(painter, rect, alpha=34)
 
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(_alpha(_NODE_DIM, 35))
@@ -407,8 +413,7 @@ class _TooltipBox(QFrame):
             active = index < current
             color = _SEGMENT_ACTIVE if active else _SEGMENT_IDLE
             segment.setStyleSheet(
-                f"background: {color}; border: none; "
-                f"border-radius: {theme.RADIUS_SM}px;"
+                f"background: {color}; border: none;"
             )
 
 
@@ -540,9 +545,9 @@ class OnboardingOverlay(QWidget):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         full = self.rect()
         overlay = QLinearGradient(full.topLeft(), full.bottomRight())
-        overlay.setColorAt(0.0, QColor(0, 0, 0, 226))
-        overlay.setColorAt(0.55, QColor(9, 10, 12, 214))
-        overlay.setColorAt(1.0, QColor(0, 0, 0, 230))
+        overlay.setColorAt(0.0, QColor(0, 0, 0, 232))
+        overlay.setColorAt(0.55, QColor(2, 3, 5, 220))
+        overlay.setColorAt(1.0, QColor(0, 0, 0, 234))
         if self._target_rect is None:
             painter.fillRect(full, QBrush(overlay))
             self._paint_field(painter, QRectF(full))
@@ -552,7 +557,7 @@ class OnboardingOverlay(QWidget):
         cutout = QPainterPath()
         pad = 8
         hole = self._target_rect.adjusted(-pad, -pad, pad, pad)
-        cutout.addRoundedRect(hole, 8, 8)
+        cutout.addRect(hole)
         path = path.subtracted(cutout)
         painter.fillPath(path, QBrush(overlay))
         self._paint_field(painter, QRectF(full))
@@ -583,10 +588,10 @@ class OnboardingOverlay(QWidget):
     def _paint_focus_frame(self, painter: QPainter, hole: QRectF) -> None:
         painter.save()
         painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(QPen(_alpha(_NODE_HOT, 124), 1.4))
-        painter.drawRoundedRect(hole, 8, 8)
-        painter.setPen(QPen(QColor(255, 255, 255, 34), 1))
-        painter.drawRoundedRect(hole.adjusted(-4, -4, 4, 4), 10, 10)
+        _paint_corner_frame(painter, hole, alpha=118, corner=18.0)
+        _paint_top_signal(painter, hole, alpha=44)
+        painter.setPen(QPen(QColor(255, 255, 255, 28), 0.72))
+        painter.drawRect(hole.adjusted(2, 2, -2, -2))
 
         corner = 18
         painter.setPen(QPen(_alpha(_NODE_HOT, 170), 1.1))
@@ -603,6 +608,13 @@ class OnboardingOverlay(QWidget):
         scan_y = scan.top() + scan.height() * self._phase
         painter.setPen(QPen(_alpha(_NODE_HOT, 76), 1))
         painter.drawLine(QPointF(scan.left(), scan_y), QPointF(scan.right(), scan_y))
+
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(_alpha(_NODE_HOT, 76))
+        for index, point in enumerate((hole.topLeft(), hole.topRight(), hole.bottomLeft(), hole.bottomRight())):
+            dx = 5 if index in (0, 2) else -5
+            dy = 5 if index in (0, 1) else -5
+            painter.drawRect(QRectF(point.x() + dx - 1, point.y() + dy - 1, 2, 2))
 
         label = "FOCUS"
         label_size = _pixel_text_size(label, scale=1)
