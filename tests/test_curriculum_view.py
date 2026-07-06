@@ -173,6 +173,26 @@ def test_curriculum_sidebar_state_cards(monkeypatch) -> None:
         view.close()
 
 
+def test_curriculum_view_respects_reduce_motion(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("DEBRIEF_REDUCE_MOTION", "1")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.curriculum_view import CurriculumView
+
+    app = QApplication.instance() or QApplication([])
+    view = CurriculumView()
+    view.show()
+    app.processEvents()
+
+    try:
+        assert not view._timer.isActive()
+        assert "rgba(0,0,0,70)" in view._sidebar.styleSheet()
+        assert "QSplitter::handle" in view._splitter.styleSheet()
+    finally:
+        view.close()
+
+
 def test_curriculum_sidebar_no_project_state(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication

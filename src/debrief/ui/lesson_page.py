@@ -2291,7 +2291,7 @@ class LessonPage(QWidget):
         self._action_dock: _LessonActionDock | None = None
         self._assist_card: _LessonAssistCard | None = None
         self._empty_path_card: _LessonEmptyPathCard | None = None
-        self.setStyleSheet(f"background: {theme.BG};")
+        self.setStyleSheet("background: transparent;")
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
 
@@ -2300,15 +2300,21 @@ class LessonPage(QWidget):
         self._scroll.setWidgetResizable(True)
         self._scroll.setAlignment(Qt.AlignmentFlag.AlignHCenter)
         self._scroll.setStyleSheet(
-            f"QScrollArea {{ border: none; background: {theme.BG}; }}"
-            f"QScrollArea > QWidget > QWidget {{ background: {theme.BG}; }}"
+            "QScrollArea { border: none; background: transparent; }"
+            "QScrollArea > QWidget > QWidget { background: transparent; }"
+            "QScrollArea QWidget { background: transparent; }"
+            "QScrollArea QScrollBar:vertical { background: transparent; width: 8px; margin: 8px 1px 8px 1px; }"
+            "QScrollArea QScrollBar::handle:vertical { background: rgba(255,255,255,34); border-radius: 4px; min-height: 30px; }"
+            "QScrollArea QScrollBar::handle:vertical:hover { background: rgba(255,255,255,56); }"
+            "QScrollArea QScrollBar::add-line:vertical, QScrollArea QScrollBar::sub-line:vertical { height: 0px; }"
+            "QScrollArea QScrollBar::add-page:vertical, QScrollArea QScrollBar::sub-page:vertical { background: transparent; }"
         )
         outer.addWidget(self._scroll, 1)
 
         # 滚动内的实际内容容器
         self._content = QWidget()
         self._content.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
-        self._content.setStyleSheet(f"background: {theme.BG};")
+        self._content.setStyleSheet("background: transparent;")
         self._content.setMaximumWidth(920)
         self._scroll.setWidget(self._content)
         self._v = QVBoxLayout(self._content)
@@ -2386,9 +2392,9 @@ class LessonPage(QWidget):
         panel.setObjectName("LessonStatePanel")
         panel.setAccessibleName(title)
         panel.setStyleSheet(
-            "QFrame#LessonStatePanel { background: rgba(14,15,17,228); "
-            "border: 1px solid rgba(255,255,255,22); "
-            f"border-radius: {theme.RADIUS_LG}px; }}"
+            "QFrame#LessonStatePanel { background: rgba(3,4,6,178); "
+            "border: 1px solid rgba(255,255,255,16); "
+            "border-radius: 7px; }"
         )
         row = QHBoxLayout(panel)
         row.setContentsMargins(22, 18, 22, 18)
