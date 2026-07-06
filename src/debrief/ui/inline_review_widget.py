@@ -19,8 +19,6 @@ _NODE_DIM = "#777F89"
 _NODE_MID = "#B7BFC8"
 _NODE_HOT = "#F2F5F8"
 _NODE_WARN = "#D3D8DE"
-_PANEL_BG = "#0D0F12"
-_PANEL_EDGE = "#30343B"
 
 
 def _mini_md_to_html(md: str) -> str:
@@ -68,13 +66,18 @@ class _InlineSubmitButton(QPushButton):
         engaged = enabled and (self.underMouse() or self.hasFocus() or self.isDown())
         pressed = enabled and self.isDown()
 
-        painter.setPen(QPen(_tone(_NODE_HOT, 92 if engaged else 54 if enabled else 24), 1.0))
-        painter.setBrush(QColor(10 if not pressed else 17, 11 if not pressed else 18, 13 if not pressed else 20, 242 if enabled else 156))
-        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+        _paint_panel_field(
+            painter,
+            rect,
+            fill_alpha=9 if pressed else 6 if engaged else 4 if enabled else 2,
+            frame_alpha=52 if engaged else 26 if enabled else 9,
+            signal_alpha=30 if engaged else 13 if enabled else 4,
+            corner=10.0,
+        )
 
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(_tone(_NODE_HOT, 104 if engaged else 58 if enabled else 18))
-        painter.drawRoundedRect(QRectF(rect.left() + 1, rect.top() + 7, 2.0, rect.height() - 14), 1, 1)
+        painter.drawRect(QRectF(rect.left() + 1.2, rect.top() + 8, 1.1, rect.height() - 16))
 
         node = QPointF(rect.left() + 18, rect.center().y())
         painter.setBrush(QColor(0, 0, 0, 60))
@@ -154,24 +157,18 @@ class _InlineCollapseButton(QPushButton):
         engaged = enabled and (self.underMouse() or self.hasFocus() or self.isDown())
         pressed = enabled and self.isDown()
 
-        painter.setPen(QPen(_tone(_NODE_MID, 78 if engaged else 36 if enabled else 16), 1.0))
-        painter.setBrush(
-            QColor(
-                8 if not pressed else 14,
-                9 if not pressed else 15,
-                11 if not pressed else 17,
-                204 if enabled else 132,
-            )
+        _paint_panel_field(
+            painter,
+            rect,
+            fill_alpha=8 if pressed else 5 if engaged else 3 if enabled else 2,
+            frame_alpha=42 if engaged else 20 if enabled else 8,
+            signal_alpha=23 if engaged else 10 if enabled else 4,
+            corner=10.0,
         )
-        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
 
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(_tone(_NODE_MID, 88 if engaged else 38 if enabled else 14))
-        painter.drawRoundedRect(
-            QRectF(rect.left() + 1, rect.top() + 7, 2.0, rect.height() - 14),
-            1,
-            1,
-        )
+        painter.drawRect(QRectF(rect.left() + 1.2, rect.top() + 8, 1.1, rect.height() - 16))
 
         node = QPointF(rect.left() + 17, rect.center().y())
         painter.setBrush(QColor(0, 0, 0, 54))
@@ -230,6 +227,50 @@ def _tone(color: str | QColor, alpha: int) -> QColor:
     qcolor = QColor(color)
     qcolor.setAlpha(max(0, min(255, alpha)))
     return qcolor
+
+
+def _paint_corner_frame(
+    painter: QPainter,
+    rect: QRectF,
+    *,
+    alpha: int = 18,
+    corner: float = 12.0,
+) -> None:
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    painter.setPen(QPen(QColor(255, 255, 255, alpha), 0.72))
+    painter.drawLine(QPointF(rect.left(), rect.top() + corner), QPointF(rect.left(), rect.top()))
+    painter.drawLine(QPointF(rect.left(), rect.top()), QPointF(rect.left() + corner, rect.top()))
+    painter.drawLine(QPointF(rect.right() - corner, rect.top()), QPointF(rect.right(), rect.top()))
+    painter.drawLine(QPointF(rect.right(), rect.top()), QPointF(rect.right(), rect.top() + corner))
+    painter.drawLine(QPointF(rect.left(), rect.bottom() - corner), QPointF(rect.left(), rect.bottom()))
+    painter.drawLine(QPointF(rect.left(), rect.bottom()), QPointF(rect.left() + corner, rect.bottom()))
+    painter.drawLine(QPointF(rect.right() - corner, rect.bottom()), QPointF(rect.right(), rect.bottom()))
+    painter.drawLine(QPointF(rect.right(), rect.bottom() - corner), QPointF(rect.right(), rect.bottom()))
+
+
+def _paint_top_signal(painter: QPainter, rect: QRectF, *, alpha: int = 24) -> None:
+    signal = QLinearGradient(QPointF(rect.left() + 18, rect.top() + 1.2), QPointF(rect.right() - 18, rect.top() + 1.2))
+    signal.setColorAt(0.0, QColor(255, 255, 255, 0))
+    signal.setColorAt(0.36, QColor(255, 255, 255, alpha))
+    signal.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setPen(QPen(QBrush(signal), 0.72))
+    painter.drawLine(QPointF(rect.left() + 18, rect.top() + 1.2), QPointF(rect.right() - 18, rect.top() + 1.2))
+
+
+def _paint_panel_field(
+    painter: QPainter,
+    rect: QRectF,
+    *,
+    fill_alpha: int = 5,
+    frame_alpha: int = 16,
+    signal_alpha: int = 20,
+    corner: float = 12.0,
+) -> None:
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(QColor(255, 255, 255, fill_alpha))
+    painter.drawRect(rect)
+    _paint_corner_frame(painter, rect, alpha=frame_alpha, corner=corner)
+    _paint_top_signal(painter, rect, alpha=signal_alpha)
 
 
 def _shorten(text: str, limit: int) -> str:
@@ -311,24 +352,25 @@ class _InlineQuestionMaterialSlot(QFrame):
         tone = self._STATE_TONES.get(self._state, _NODE_MID)
         active = self._state in {"generating", "answering"}
 
-        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        material.setColorAt(0.0, QColor(255, 255, 255, 13 if active else 8))
-        material.setColorAt(0.48, QColor(_PANEL_BG))
-        material.setColorAt(1.0, QColor(0, 0, 0, 58))
-        painter.setPen(QPen(QColor(255, 255, 255, 42 if active else 24), 1))
-        painter.setBrush(QBrush(material))
-        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+        _paint_panel_field(
+            painter,
+            rect,
+            fill_alpha=7 if active else 4,
+            frame_alpha=34 if active else 15,
+            signal_alpha=27 if active else 10,
+            corner=11.0,
+        )
 
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(_tone(tone, 138 if active else 78))
-        painter.drawRoundedRect(QRectF(rect.left() + 2, rect.top() + 8, 2.0, rect.height() - 16), 1.0, 1.0)
+        painter.drawRect(QRectF(rect.left() + 2, rect.top() + 9, 1.2, rect.height() - 18))
 
         floor = QLinearGradient(QPointF(rect.left() + 14, rect.bottom() - 6), QPointF(rect.right() - 14, rect.bottom() - 6))
         floor.setColorAt(0.0, QColor(255, 255, 255, 0))
         floor.setColorAt(0.5, QColor(255, 255, 255, 48 if active else 22))
         floor.setColorAt(1.0, QColor(255, 255, 255, 0))
-        painter.setBrush(QBrush(floor))
-        painter.drawRoundedRect(QRectF(rect.left() + 14, rect.bottom() - 6.5, rect.width() - 28, 1.8), 1, 1)
+        painter.setPen(QPen(QBrush(floor), 0.9))
+        painter.drawLine(QPointF(rect.left() + 14, rect.bottom() - 6.0), QPointF(rect.right() - 14, rect.bottom() - 6.0))
 
         if rect.width() >= 190:
             glyph = QRectF(rect.right() - 48, rect.top() + 8, 34, rect.height() - 16)
@@ -462,13 +504,14 @@ class _InlineReviewSignal(QFrame):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        material.setColorAt(0.0, QColor(255, 255, 255, 10))
-        material.setColorAt(0.52, QColor(_PANEL_BG))
-        material.setColorAt(1.0, QColor(0, 0, 0, 40))
-        painter.setPen(QPen(QColor(255, 255, 255, 24), 1))
-        painter.setBrush(QBrush(material))
-        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+        _paint_panel_field(
+            painter,
+            rect,
+            fill_alpha=5,
+            frame_alpha=16,
+            signal_alpha=22 if self._mode != "error" else 14,
+            corner=12.0,
+        )
         painter.end()
 
 
@@ -504,13 +547,7 @@ class _InlineReviewSignalPath(QFrame):
         painter.end()
 
     def _paint_floor(self, painter: QPainter, floor: QRectF) -> None:
-        material = QLinearGradient(floor.topLeft(), floor.bottomRight())
-        material.setColorAt(0.0, QColor(255, 255, 255, 11))
-        material.setColorAt(0.55, QColor(_PANEL_BG))
-        material.setColorAt(1.0, QColor(0, 0, 0, 46))
-        painter.setPen(QPen(QColor(255, 255, 255, 14), 0.8))
-        painter.setBrush(QBrush(material))
-        painter.drawRoundedRect(floor, theme.RADIUS_LG, theme.RADIUS_LG)
+        _paint_panel_field(painter, floor, fill_alpha=4, frame_alpha=13, signal_alpha=12, corner=9.0)
         for index in range(4):
             t = index / 3
             x = floor.left() + floor.width() * t
@@ -581,9 +618,7 @@ class _InlineReviewErrorCard(QFrame):
         self.setAccessibleName("段落追问恢复卡")
         self.setVisible(False)
         self.setStyleSheet(
-            f"QFrame#InlineReviewErrorCard {{ background: {_PANEL_BG}; "
-            f"border: 1px solid {_PANEL_EDGE}; "
-            f"border-radius: {theme.RADIUS_LG}px; }}"
+            "QFrame#InlineReviewErrorCard { background: transparent; border: none; }"
             "QLabel { background: transparent; }"
         )
 
@@ -598,7 +633,8 @@ class _InlineReviewErrorCard(QFrame):
         badge = QLabel("追问中断")
         badge.setStyleSheet(
             f"color: {_NODE_WARN}; background: rgba(255,255,255,14); "
-            f"border: 1px solid {_PANEL_EDGE}; border-radius: 7px; "
+            "border: none; border-top: 1px solid rgba(255,255,255,24); "
+            "border-bottom: 1px solid rgba(255,255,255,9); "
             f"padding: 3px 7px; font-size: 10px; font-weight: 750; font-family: {theme.FONT_MONO};"
         )
         top.addWidget(badge, 0)
@@ -627,8 +663,10 @@ class _InlineReviewErrorCard(QFrame):
         self._message.setTextFormat(Qt.TextFormat.PlainText)
         self._message.setStyleSheet(
             f"color: {theme.FG_DIM}; font-size: 11px; line-height: 140%; "
-            f"background: #08090B; border: 1px solid {_PANEL_EDGE}; "
-            f"border-radius: {theme.RADIUS_MD}px; padding: 7px 8px;"
+            "background: rgba(255,255,255,4); border: none; "
+            "border-top: 1px solid rgba(255,255,255,18); "
+            "border-bottom: 1px solid rgba(255,255,255,8); "
+            "padding: 7px 8px;"
         )
         copy.addWidget(self._message)
 
@@ -642,6 +680,17 @@ class _InlineReviewErrorCard(QFrame):
         detail = _shorten(message or "未知错误", 140)
         self._message.setText(detail)
         self.setAccessibleDescription(f"段落追问中断: {detail}")
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, False)
+        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        _paint_panel_field(painter, rect, fill_alpha=5, frame_alpha=16, signal_alpha=18, corner=12.0)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(255, 255, 255, 58))
+        painter.drawRect(QRectF(rect.left() + 1, rect.top() + 10, 1.2, rect.height() - 20))
+        painter.end()
 
 
 class InlineReviewWidget(QFrame):
@@ -734,9 +783,8 @@ class InlineReviewWidget(QFrame):
         self._answer.setMaximumHeight(260)
         self._answer.setVisible(False)
         self._answer.setStyleSheet(
-            f"QTextBrowser {{ background: #0B0C0E; color: {theme.FG}; "
-            f"border: 1px solid {_PANEL_EDGE}; "
-            f"border-radius: {theme.RADIUS_LG}px; padding: 10px; }}"
+            f"QTextBrowser {{ background: #010203; color: {theme.FG}; "
+            "border: none; padding: 10px; }"
         )
         layout.addWidget(self._answer)
 
@@ -746,24 +794,7 @@ class InlineReviewWidget(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
 
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(0, 0, 0, 48))
-        painter.drawRoundedRect(rect.adjusted(0, 1.5, 0, 1.5), theme.RADIUS_LG, theme.RADIUS_LG)
-
-        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        material.setColorAt(0.0, QColor(30, 32, 36))
-        material.setColorAt(0.48, QColor(17, 19, 22))
-        material.setColorAt(1.0, QColor(_PANEL_BG))
-        painter.setPen(QPen(QColor(255, 255, 255, 24), 1))
-        painter.setBrush(QBrush(material))
-        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
-
-        rim = QLinearGradient(rect.topLeft(), QPointF(rect.right(), rect.top()))
-        rim.setColorAt(0.0, QColor(255, 255, 255, 0))
-        rim.setColorAt(0.5, QColor(255, 255, 255, 54))
-        rim.setColorAt(1.0, QColor(255, 255, 255, 0))
-        painter.setPen(QPen(QBrush(rim), 1.0))
-        painter.drawLine(QPointF(rect.left() + 9, rect.top() + 1), QPointF(rect.right() - 9, rect.top() + 1))
+        _paint_panel_field(painter, rect, fill_alpha=5, frame_alpha=17, signal_alpha=24, corner=14.0)
 
         floor = QLinearGradient(QPointF(rect.left() + 14, rect.bottom() - 2), QPointF(rect.right() - 14, rect.bottom() - 2))
         floor.setColorAt(0.0, QColor(255, 255, 255, 0))
@@ -775,8 +806,9 @@ class InlineReviewWidget(QFrame):
 
     def _status_qss(self, color: str, background: str) -> str:
         return (
-            f"color: {color}; background: {background}; "
-            f"border: 1px solid {_PANEL_EDGE}; border-radius: {theme.RADIUS_LG}px; "
+            f"color: {color}; background: transparent; "
+            "border: none; border-top: 1px solid rgba(255,255,255,22); "
+            "border-bottom: 1px solid rgba(255,255,255,8); "
             f"padding: 4px 8px; font-size: 11px; font-weight: 650; font-family: {theme.FONT_MONO};"
         )
 
