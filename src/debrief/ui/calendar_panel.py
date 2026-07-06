@@ -13,26 +13,73 @@ from datetime import date, datetime, timedelta
 from typing import Callable
 
 from PySide6.QtCore import QPointF, QRect, QRectF, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import (
-    QBrush, QColor, QFont, QLinearGradient, QMouseEvent, QPainter, QPainterPath, QPen,
-    QRadialGradient,
-)
+from PySide6.QtGui import QBrush, QColor, QFont, QLinearGradient, QMouseEvent, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import (
     QDialog, QFrame, QHBoxLayout, QLabel, QPushButton, QTextBrowser, QVBoxLayout, QWidget,
 )
 
 from . import theme
+from .agent_discovery_view import _PixelLabel, _draw_pixel_text
 from .icon_loader import load_icon
 
 
-# 5 级强度色 (透明度递增)
+# 5 级强度色 (透明度递增): monochrome pixel-lab density, not category color.
 _HEAT_COLORS = [
-    QColor(theme.BG_ELEVATED),
-    QColor(79, 91, 100, 186),
-    QColor(91, 111, 124, 204),
-    QColor(111, 135, 148, 220),
-    QColor(141, 171, 187, 232),
+    QColor(24, 26, 29, 220),
+    QColor(58, 62, 68, 214),
+    QColor(94, 100, 109, 224),
+    QColor(138, 146, 156, 236),
+    QColor(207, 214, 222, 246),
 ]
+
+
+CALENDAR_PRIMARY_QSS = f"""
+QPushButton {{
+    background: #F1F3F5;
+    color: #090A0C;
+    border: 1px solid #FFFFFF;
+    border-radius: {theme.RADIUS_LG}px;
+    padding: 8px 16px;
+    font-size: 12px;
+    font-weight: 680;
+}}
+QPushButton:hover {{
+    background: #FFFFFF;
+    border-color: #FFFFFF;
+}}
+QPushButton:pressed {{
+    background: #C9CED6;
+}}
+QPushButton:disabled {{
+    background: #191B1F;
+    color: {theme.FG_FAINT};
+    border-color: #2C3036;
+}}
+"""
+
+
+CALENDAR_SECONDARY_QSS = f"""
+QPushButton {{
+    background: transparent;
+    color: {theme.FG_DIM};
+    border: 1px solid #30343B;
+    border-radius: {theme.RADIUS_LG}px;
+    padding: 8px 14px;
+    font-size: 12px;
+    font-weight: 620;
+}}
+QPushButton:hover {{
+    color: {theme.FG};
+    border-color: #747B86;
+}}
+QPushButton:pressed {{
+    background: #15171A;
+}}
+QPushButton:disabled {{
+    color: {theme.FG_FAINT};
+    border-color: #24282E;
+}}
+"""
 
 
 def _bucket(mc: int) -> int:
@@ -101,7 +148,7 @@ def _summary_to_html(text: str) -> str:
             item = escape(cleaned[2:].strip())
             blocks.append(
                 f"<div style='color:{theme.FG}; font-size:13px; line-height:1.42;'>"
-                f"<span style='color:{theme.ACCENT};'>&bull;</span>&nbsp;{item}</div>"
+                f"<span style='color:{theme.FG_DIM};'>&bull;</span>&nbsp;{item}</div>"
             )
             continue
         blocks.append(
@@ -115,8 +162,8 @@ class _CalendarMetric(QFrame):
         super().__init__(parent)
         self.setObjectName("CalendarMetric")
         self.setStyleSheet(
-            f"QFrame#CalendarMetric {{ background: {theme.BG_SURFACE}; "
-            f"border: 1px solid {theme.BORDER_SOFT}; border-radius: {theme.RADIUS_LG}px; }}"
+            f"QFrame#CalendarMetric {{ background: #111316; "
+            f"border: 1px solid #2B3037; border-radius: {theme.RADIUS_LG}px; }}"
         )
         layout = QVBoxLayout(self)
         layout.setContentsMargins(12, 8, 12, 8)
@@ -124,10 +171,13 @@ class _CalendarMetric(QFrame):
         self._value = QLabel(value)
         self._value.setStyleSheet(
             f"background: transparent; color: {theme.FG}; "
-            f"font-size: 16px; font-weight: 750;"
+            f"font-size: 16px; font-weight: 760; font-family: {theme.FONT_MONO};"
         )
         self._label = QLabel(label)
-        self._label.setStyleSheet(f"background: transparent; color: {theme.FG_FAINT}; font-size: 11px;")
+        self._label.setStyleSheet(
+            f"background: transparent; color: {theme.FG_FAINT}; font-size: 10px; "
+            f"font-weight: 650; font-family: {theme.FONT_UI};"
+        )
         layout.addWidget(self._value)
         layout.addWidget(self._label)
 
@@ -137,10 +187,11 @@ class _CalendarMetric(QFrame):
     def use_rail_style(self) -> None:
         self.setStyleSheet("QFrame#CalendarMetric { background: transparent; border: none; }")
         self._value.setStyleSheet(
-            f"background: transparent; color: {theme.FG}; font-size: 15px; font-weight: 760;"
+            f"background: transparent; color: {theme.FG}; font-size: 15px; font-weight: 760; "
+            f"font-family: {theme.FONT_MONO};"
         )
         self._label.setStyleSheet(
-            f"background: transparent; color: {theme.FG_FAINT}; font-size: 11px; font-weight: 600;"
+            f"background: transparent; color: {theme.FG_FAINT}; font-size: 10px; font-weight: 650;"
         )
 
 
@@ -162,20 +213,18 @@ class _CalendarMetricRail(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
 
-        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        material.setColorAt(0.0, QColor(255, 255, 255, 8))
-        material.setColorAt(0.36, QColor(126, 174, 211, 14))
-        material.setColorAt(0.78, QColor(theme.BG_SURFACE))
-        material.setColorAt(1.0, QColor(0, 0, 0, 22))
-        painter.setPen(QPen(QColor(255, 255, 255, 18), 1))
-        painter.setBrush(QBrush(material))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(0, 0, 0, 58))
+        painter.drawRoundedRect(rect.adjusted(1.5, 4.0, -1.5, 2.0), theme.RADIUS_LG + 1, theme.RADIUS_LG + 1)
+
+        painter.setPen(QPen(QColor(255, 255, 255, 26), 1))
+        painter.setBrush(QColor(16, 18, 21, 244))
         painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
 
         top_light = QLinearGradient(QPointF(rect.left() + 14, rect.top()), QPointF(rect.right() - 14, rect.top()))
-        top_light.setColorAt(0.0, QColor(126, 174, 211, 0))
-        top_light.setColorAt(0.32, QColor(126, 174, 211, 32))
-        top_light.setColorAt(0.68, QColor(255, 255, 255, 18))
-        top_light.setColorAt(1.0, QColor(126, 174, 211, 0))
+        top_light.setColorAt(0.0, QColor(255, 255, 255, 0))
+        top_light.setColorAt(0.50, QColor(255, 255, 255, 44))
+        top_light.setColorAt(1.0, QColor(255, 255, 255, 0))
         painter.setPen(QPen(QBrush(top_light), 1.0))
         painter.drawLine(QPointF(rect.left() + 14, rect.top() + 1.2), QPointF(rect.right() - 14, rect.top() + 1.2))
 
@@ -190,9 +239,9 @@ class _CalendarMetricRail(QFrame):
 
         painter.setPen(Qt.PenStyle.NoPen)
         side = QLinearGradient(QPointF(rect.left(), rect.top() + 10), QPointF(rect.left(), rect.bottom() - 10))
-        side.setColorAt(0.0, QColor(126, 174, 211, 0))
-        side.setColorAt(0.50, QColor(126, 174, 211, 86))
-        side.setColorAt(1.0, QColor(126, 174, 211, 0))
+        side.setColorAt(0.0, QColor(255, 255, 255, 0))
+        side.setColorAt(0.50, QColor(255, 255, 255, 122))
+        side.setColorAt(1.0, QColor(255, 255, 255, 0))
         painter.setBrush(QBrush(side))
         painter.drawRoundedRect(QRectF(rect.left() + 2, rect.top() + 10, 2, rect.height() - 20), 1, 1)
         painter.end()
@@ -221,29 +270,28 @@ class _ReplaySignalStrip(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
 
-        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        material.setColorAt(0.0, QColor(255, 255, 255, 9))
-        material.setColorAt(0.52, QColor(126, 174, 211, 20))
-        material.setColorAt(1.0, QColor(0, 0, 0, 0))
-        painter.setBrush(QBrush(material))
-        painter.setPen(QPen(QColor(255, 255, 255, 22), 1))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(0, 0, 0, 46))
+        painter.drawRoundedRect(rect.adjusted(1.5, 4.0, -1.5, 1.5), theme.RADIUS_LG + 1, theme.RADIUS_LG + 1)
+
+        painter.setBrush(QColor(13, 15, 18, 242))
+        painter.setPen(QPen(QColor(255, 255, 255, 24), 1))
         painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
 
-        label_font = QFont()
-        label_font.setPointSize(8)
-        label_font.setBold(True)
-        painter.setFont(label_font)
-        painter.setPen(QColor(theme.ACCENT))
-        painter.drawText(
-            QRectF(rect.left() + 12, rect.top() + 9, rect.width() - 24, 13),
-            Qt.AlignmentFlag.AlignLeft,
-            "复盘信号",
+        _draw_pixel_text(
+            painter,
+            QPointF(rect.left() + 13, rect.top() + 10),
+            "REPLAY SIGNAL",
+            scale=1,
+            color=QColor(205, 212, 220, 210),
         )
 
         meta = (
             f"{self._metrics['active_days']} 活跃天 · "
             f"{self._metrics['messages']} 消息 · 峰值 {self._metrics['peak_messages']}"
         )
+        label_font = QFont(theme.FONT_UI.split(",")[0].strip(' "'))
+        label_font.setPointSize(8)
         label_font.setBold(False)
         painter.setFont(label_font)
         painter.setPen(QColor(theme.FG_FAINT))
@@ -265,13 +313,13 @@ class _ReplaySignalStrip(QFrame):
                 y = plot.top() + plot.height() * (row + 1) / 4
                 painter.setPen(QPen(QColor(255, 255, 255, 10 + row * 5), 0.8))
                 painter.drawLine(QPointF(plot.left(), y), QPointF(plot.right(), y))
-            painter.setPen(QPen(QColor(159, 184, 199, 42), 1.0))
+            painter.setPen(QPen(QColor(255, 255, 255, 38), 1.0))
             for index in range(6):
                 x = plot.left() + span * index / 5
                 top = center.y() - 4 - math.sin(index * math.pi / 2.5) * 5
                 bottom = center.y() + 4 + math.sin(index * math.pi / 2.5) * 5
                 painter.drawLine(QPointF(x, top), QPointF(x, bottom))
-                painter.setBrush(QColor(theme.DEBT_PRIMARY))
+                painter.setBrush(QColor(255, 255, 255, 92))
                 painter.setPen(Qt.PenStyle.NoPen)
                 painter.drawEllipse(QPointF(x, top), 1.8, 1.8)
                 painter.drawEllipse(QPointF(x, bottom), 1.8, 1.8)
@@ -296,30 +344,26 @@ class _ReplaySignalStrip(QFrame):
                 mid_x = (prev.x() + point.x()) / 2
                 path.cubicTo(QPointF(mid_x, prev.y()), QPointF(mid_x, point.y()), point)
 
-        glow = QColor(theme.ACCENT)
-        glow.setAlpha(64)
+        glow = QColor(255, 255, 255, 52)
         painter.setPen(QPen(glow, 3.0))
         painter.drawPath(path)
-        line = QColor(theme.DEBT_PRIMARY)
-        line.setAlpha(172)
+        line = QColor(230, 235, 240, 176)
         painter.setPen(QPen(line, 1.3))
         painter.drawPath(path)
 
         peak_index = self._samples.index(max_value)
         peak = points[peak_index]
-        painter.setPen(QPen(QColor(theme.BORDER_HOT), 1.1))
+        painter.setPen(QPen(QColor(255, 255, 255, 112), 1.1))
         painter.setBrush(QColor(255, 255, 255, 18))
         painter.drawEllipse(peak, 5.2, 5.2)
         painter.setPen(Qt.PenStyle.NoPen)
-        dot = QColor(theme.ACCENT)
-        dot.setAlpha(180)
+        dot = QColor(255, 255, 255, 216)
         painter.setBrush(dot)
         painter.drawEllipse(peak, 2.4, 2.4)
 
         for index in range(0, len(points), max(1, len(points) // 5)):
             point = points[index]
-            marker = QColor(theme.DEBT_PRIMARY)
-            marker.setAlpha(55)
+            marker = QColor(255, 255, 255, 64)
             painter.setBrush(marker)
             painter.drawEllipse(point, 1.5, 1.5)
         painter.end()
@@ -338,6 +382,7 @@ class HeatmapView(QWidget):
         self._today = date.today()
         self._days_back = 365
         self.setMinimumHeight(7 * (self.CELL + self.GAP) + self.HEADER_H + 8)
+        self.setMaximumHeight(184)
         self.setMouseTracking(True)
         self._hover: tuple[int, int] | None = None
         self.setAccessibleName("复盘轨迹材料账本")
@@ -439,34 +484,24 @@ class HeatmapView(QWidget):
 
     def _paint_material_shell(self, painter: QPainter, rect: QRectF) -> None:
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(0, 0, 0, 64))
+        painter.setBrush(QColor(0, 0, 0, 72))
         painter.drawRoundedRect(rect.adjusted(2.0, 5.0, -2.0, 2.0), theme.RADIUS_LG + 1, theme.RADIUS_LG + 1)
 
-        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        material.setColorAt(0.0, QColor(255, 255, 255, 8))
-        material.setColorAt(0.38, QColor(126, 174, 211, 12))
-        material.setColorAt(0.72, QColor(theme.BG_PANEL))
-        material.setColorAt(1.0, QColor(0, 0, 0, 28))
-        painter.setBrush(QBrush(material))
-        painter.setPen(QPen(QColor(255, 255, 255, 18), 1))
+        painter.setBrush(QColor(12, 13, 16, 246))
+        painter.setPen(QPen(QColor(255, 255, 255, 24), 1))
         painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
 
         top_light = QLinearGradient(QPointF(rect.left() + 16, rect.top()), QPointF(rect.right() - 16, rect.top()))
-        top_light.setColorAt(0.0, QColor(126, 174, 211, 0))
-        top_light.setColorAt(0.25, QColor(126, 174, 211, 30))
-        top_light.setColorAt(0.58, QColor(255, 255, 255, 20))
-        top_light.setColorAt(1.0, QColor(126, 174, 211, 0))
+        top_light.setColorAt(0.0, QColor(255, 255, 255, 0))
+        top_light.setColorAt(0.50, QColor(255, 255, 255, 42))
+        top_light.setColorAt(1.0, QColor(255, 255, 255, 0))
         painter.setPen(QPen(QBrush(top_light), 1.0))
         painter.drawLine(QPointF(rect.left() + 14, rect.top() + 1.2), QPointF(rect.right() - 14, rect.top() + 1.2))
 
     def _paint_replay_floor(self, painter: QPainter, grid: QRectF, weeks: int, cell: int, gap: int) -> None:
         floor = QRectF(grid.left() - 6, grid.top() + grid.height() * 0.58, grid.width() + 12, grid.height() * 0.46)
-        floor_grad = QLinearGradient(floor.topLeft(), floor.topRight())
-        floor_grad.setColorAt(0.0, QColor(126, 174, 211, 0))
-        floor_grad.setColorAt(0.50, QColor(126, 174, 211, 18))
-        floor_grad.setColorAt(1.0, QColor(182, 168, 137, 0))
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QBrush(floor_grad))
+        painter.setBrush(QColor(255, 255, 255, 7))
         painter.drawRoundedRect(floor, 6, 6)
 
         vanishing = QPointF(grid.center().x(), grid.top() - 18)
@@ -510,38 +545,28 @@ class HeatmapView(QWidget):
             painter.setPen(QPen(QColor(0, 0, 0, 34), 2.2))
             painter.drawLine(start, end)
             grad = QLinearGradient(start, end)
-            grad.setColorAt(0.0, QColor(126, 174, 211, 16))
-            grad.setColorAt(0.55, QColor(159, 184, 199, 38))
-            grad.setColorAt(1.0, QColor(182, 168, 137, 14))
+            grad.setColorAt(0.0, QColor(255, 255, 255, 14))
+            grad.setColorAt(0.55, QColor(255, 255, 255, 42))
+            grad.setColorAt(1.0, QColor(255, 255, 255, 16))
             painter.setPen(QPen(QBrush(grad), 0.9))
             painter.drawLine(start, end)
 
     def _paint_day_cell(self, painter: QPainter, rect: QRectF, level: int, has_summary: bool, hover: bool) -> None:
         radius = max(2.5, min(4.0, rect.width() * 0.24))
         if level <= 0:
-            material = QLinearGradient(rect.topLeft(), rect.bottomRight())
-            material.setColorAt(0.0, QColor(255, 255, 255, 5))
-            material.setColorAt(1.0, QColor(0, 0, 0, 14))
             border = QColor(255, 255, 255, 16 if not hover else 70)
-            painter.setBrush(QBrush(material))
+            painter.setBrush(QColor(20, 22, 25, 210))
             painter.setPen(QPen(border, 1))
             painter.drawRoundedRect(rect, radius, radius)
             return
 
         tone = QColor(_HEAT_COLORS[level])
-        halo = QRadialGradient(rect.center(), rect.width() * 0.88)
-        halo.setColorAt(0.0, QColor(tone.red(), tone.green(), tone.blue(), 42 + level * 10))
-        halo.setColorAt(1.0, QColor(tone.red(), tone.green(), tone.blue(), 0))
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QBrush(halo))
-        painter.drawEllipse(rect.center(), rect.width() * 0.82, rect.height() * 0.72)
+        painter.setBrush(QColor(255, 255, 255, 18 + level * 8))
+        painter.drawRoundedRect(rect.adjusted(1.0, 1.5, -0.3, -0.2), radius, radius)
 
-        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        material.setColorAt(0.0, QColor(255, 255, 255, 24 + level * 7))
-        material.setColorAt(0.48, tone)
-        material.setColorAt(1.0, QColor(0, 0, 0, 58))
-        painter.setBrush(QBrush(material))
-        border = QColor(theme.FOCUS_RING) if hover else QColor(255, 255, 255, 24 + level * 7)
+        painter.setBrush(tone)
+        border = QColor(255, 255, 255, 118) if hover else QColor(255, 255, 255, 24 + level * 9)
         painter.setPen(QPen(border, 1.1 if hover else 0.9))
         painter.drawRoundedRect(rect, radius, radius)
 
@@ -607,12 +632,12 @@ class _DaySummaryRecoverySignal(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
 
-        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        material.setColorAt(0.0, QColor(255, 255, 255, 9))
-        material.setColorAt(0.48, QColor(182, 168, 137, 22))
-        material.setColorAt(1.0, QColor(0, 0, 0, 10))
-        painter.setBrush(QBrush(material))
-        painter.setPen(QPen(QColor(255, 255, 255, 22), 1))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(0, 0, 0, 44))
+        painter.drawRoundedRect(rect.adjusted(1.5, 3.0, -1.5, 1.5), theme.RADIUS_LG + 1, theme.RADIUS_LG + 1)
+
+        painter.setBrush(QColor(14, 16, 19, 244))
+        painter.setPen(QPen(QColor(255, 255, 255, 24), 1))
         painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
 
         plot = rect.adjusted(18, 10, -18, -11)
@@ -648,25 +673,25 @@ class _DaySummaryRecoverySignal(QFrame):
             QPointF(left + span * 0.76, y + 8),
             points[2],
         )
-        painter.setPen(QPen(QColor(theme.DEBT_RISK), 1.2))
+        painter.setPen(QPen(QColor(218, 224, 230, 112), 1.2))
         painter.drawPath(path)
 
         for index, (label, point) in enumerate(zip(self._NODES, points)):
             active = index == 1
-            tone = theme.DEBT_RISK if active else theme.DEBT_PRIMARY
+            tone = QColor(238, 241, 244, 220) if active else QColor(150, 158, 168, 190)
             radius = 6.8 if active else 5.2
             node = QLinearGradient(
                 QPointF(point.x() - radius, point.y() - radius),
                 QPointF(point.x() + radius, point.y() + radius),
             )
             node.setColorAt(0.0, QColor(255, 255, 255, 52 if active else 28))
-            node.setColorAt(0.52, QColor(tone))
+            node.setColorAt(0.52, tone)
             node.setColorAt(1.0, QColor(0, 0, 0, 68))
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QColor(0, 0, 0, 52))
             painter.drawEllipse(QPointF(point.x() + 1.3, point.y() + 1.8), radius + 2.3, radius + 2.3)
             painter.setBrush(QBrush(node))
-            painter.setPen(QPen(QColor(tone), 1.0))
+            painter.setPen(QPen(tone, 1.0))
             painter.drawEllipse(point, radius, radius)
 
             font = QFont()
@@ -691,8 +716,8 @@ class _DaySummaryRecoveryCard(QFrame):
         self.setAccessibleName("单日复盘恢复卡")
         self.setVisible(False)
         self.setStyleSheet(
-            f"QFrame#DaySummaryRecoveryCard {{ background: {theme.BG_PANEL}; "
-            f"border: 1px solid {theme.BORDER_SOFT}; border-left: 3px solid {theme.DEBT_RISK}; "
+            f"QFrame#DaySummaryRecoveryCard {{ background: #101215; "
+            f"border: 1px solid #30343B; border-left: 3px solid #DDE3EA; "
             f"border-radius: {theme.RADIUS_LG}px; }}"
             "QLabel { background: transparent; }"
         )
@@ -705,9 +730,9 @@ class _DaySummaryRecoveryCard(QFrame):
         top.setSpacing(9)
         badge = QLabel("复盘生成中断")
         badge.setStyleSheet(
-            f"color: {theme.DEBT_RISK}; background: rgba(182,168,137,22); "
-            f"border: 1px solid {theme.BORDER_SOFT}; border-radius: 7px; "
-            "padding: 4px 8px; font-size: 10px; font-weight: 750;"
+            f"color: {theme.FG}; background: rgba(255,255,255,12); "
+            f"border: 1px solid #343941; border-radius: 7px; "
+            f"padding: 4px 8px; font-size: 10px; font-weight: 750; font-family: {theme.FONT_MONO};"
         )
         top.addWidget(badge, 0)
         self._continuity = QLabel("当天会话证据已保留")
@@ -763,8 +788,8 @@ class DaySummaryDialog(QDialog):
         hero = QFrame()
         hero.setObjectName("DaySummaryHero")
         hero.setStyleSheet(
-            f"QFrame#DaySummaryHero {{ background: {theme.BG_SURFACE}; "
-            f"border: 1px solid {theme.BORDER_SOFT}; border-radius: {theme.RADIUS_LG}px; }}"
+            f"QFrame#DaySummaryHero {{ background: #101215; "
+            f"border: 1px solid #30343B; border-radius: {theme.RADIUS_LG}px; }}"
             "QLabel { background: transparent; }"
         )
         hero_lay = QVBoxLayout(hero)
@@ -777,8 +802,7 @@ class DaySummaryDialog(QDialog):
         title_box = QVBoxLayout()
         title_box.setContentsMargins(0, 0, 0, 0)
         title_box.setSpacing(3)
-        eyebrow = QLabel("复盘日卡片")
-        eyebrow.setStyleSheet(f"color: {theme.ACCENT}; font-size: 11px; font-weight: 750;")
+        eyebrow = _PixelLabel("DAY REPLAY", scale=1, color=theme.FG_FAINT)
         self._header = QLabel(date_str)
         self._header.setStyleSheet(f"font-size: 20px; font-weight: 760; color: {theme.FG};")
         self._meta = QLabel("等待会话证据")
@@ -790,9 +814,9 @@ class DaySummaryDialog(QDialog):
 
         self._summary_state = QLabel("等待总结")
         self._summary_state.setStyleSheet(
-            f"color: {theme.FG_DIM}; background: {theme.BG_ELEVATED}; "
-            f"border: 1px solid {theme.BORDER_SOFT}; border-radius: {theme.RADIUS_LG}px; "
-            "padding: 6px 10px; font-size: 11px; font-weight: 650;"
+            f"color: {theme.FG_DIM}; background: #15171A; "
+            f"border: 1px solid #30343B; border-radius: {theme.RADIUS_LG}px; "
+            f"padding: 6px 10px; font-size: 11px; font-weight: 650; font-family: {theme.FONT_MONO};"
         )
         top.addWidget(self._summary_state, 0, Qt.AlignmentFlag.AlignTop)
         hero_lay.addLayout(top)
@@ -815,8 +839,8 @@ class DaySummaryDialog(QDialog):
 
         self._summary = QTextBrowser()
         self._summary.setStyleSheet(
-            f"QTextBrowser {{ background: {theme.BG_PANEL}; color: {theme.FG}; "
-            f"border: 1px solid {theme.BORDER_SOFT}; "
+            f"QTextBrowser {{ background: #0D0F12; color: {theme.FG}; "
+            f"border: 1px solid #30343B; "
             f"border-radius: {theme.RADIUS_LG}px; padding: 13px; }}"
             f"QTextBrowser QScrollBar:vertical {{ background: transparent; width: 8px; margin: 4px 2px 4px 2px; }}"
             f"QTextBrowser QScrollBar::handle:vertical {{ background: rgba(255,255,255,42); "
@@ -832,19 +856,11 @@ class DaySummaryDialog(QDialog):
         btns.addStretch(1)
         self._regen = QPushButton("重新生成")
         self._regen.setIcon(load_icon("refresh-cw", 14, theme.FG_DIM))
-        self._regen.setStyleSheet(theme.SECONDARY_BTN_QSS)
+        self._regen.setStyleSheet(CALENDAR_SECONDARY_QSS)
         self._close_btn = QPushButton("关闭")
         self._close_btn.setObjectName("daySummaryCloseButton")
-        self._close_btn.setIcon(load_icon("check-circle", 14, theme.FG))
-        self._close_btn.setStyleSheet(
-            f"QPushButton#daySummaryCloseButton {{"
-            f"  background: {theme.BG_SELECTED}; color: {theme.FG}; font-weight: 700;"
-            f"  border: 1px solid {theme.BORDER_HOT}; border-radius: 8px;"
-            f"  padding: 8px 16px;"
-            f"}}"
-            f"QPushButton#daySummaryCloseButton:hover {{ background: {theme.BG_ELEVATED}; }}"
-            f"QPushButton#daySummaryCloseButton:pressed {{ background: {theme.BG_HOVER}; }}"
-        )
+        self._close_btn.setIcon(load_icon("check-circle", 14, "#090A0C"))
+        self._close_btn.setStyleSheet(CALENDAR_PRIMARY_QSS)
         self._close_btn.clicked.connect(self.accept)
         btns.addWidget(self._regen)
         btns.addWidget(self._close_btn)
@@ -984,12 +1000,12 @@ class _DaySummarySignalStrip(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 2.5, -0.5, -2.5)
 
-        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        material.setColorAt(0.0, QColor(255, 255, 255, 8))
-        material.setColorAt(0.55, QColor(126, 174, 211, 18))
-        material.setColorAt(1.0, QColor(0, 0, 0, 0))
-        painter.setBrush(QBrush(material))
-        painter.setPen(QPen(QColor(255, 255, 255, 20), 1))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(0, 0, 0, 44))
+        painter.drawRoundedRect(rect.adjusted(1.5, 3.0, -1.5, 1.5), theme.RADIUS_LG + 1, theme.RADIUS_LG + 1)
+
+        painter.setBrush(QColor(12, 14, 17, 244))
+        painter.setPen(QPen(QColor(255, 255, 255, 24), 1))
         painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
 
         labels = [
@@ -1008,7 +1024,7 @@ class _DaySummarySignalStrip(QFrame):
         painter.drawLine(points[0], points[-1])
         if self._mode == "generating":
             pulse_x = left + (right - left) * self._phase
-            painter.setPen(QPen(QColor(theme.ACCENT), 1.5))
+            painter.setPen(QPen(QColor(255, 255, 255, 158), 1.5))
             painter.drawLine(QPointF(max(left, pulse_x - (right - left) * 0.14), y), QPointF(pulse_x, y))
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QColor(theme.FG))
@@ -1017,16 +1033,16 @@ class _DaySummarySignalStrip(QFrame):
         for index, (label, ready, value) in enumerate(labels):
             point = points[index]
             active = self._active_index() == index
-            tone = self._tone() if (ready or active) else theme.FG_FAINT
+            tone = self._tone() if (ready or active) else QColor(theme.FG_FAINT)
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QColor(0, 0, 0, 45))
             painter.drawEllipse(QPointF(point.x() + 1.2, point.y() + 1.6), 7.4, 7.4)
             node = QLinearGradient(QPointF(point.x() - 6, point.y() - 6), QPointF(point.x() + 6, point.y() + 6))
             node.setColorAt(0.0, QColor(255, 255, 255, 40 if (ready or active) else 20))
-            node.setColorAt(0.55, QColor(tone))
+            node.setColorAt(0.55, tone)
             node.setColorAt(1.0, QColor(0, 0, 0, 64))
             painter.setBrush(QBrush(node))
-            painter.setPen(QPen(QColor(tone), 1))
+            painter.setPen(QPen(tone, 1))
             painter.drawEllipse(point, 5.8, 5.8)
 
             font = QFont()
@@ -1058,16 +1074,16 @@ class _DaySummarySignalStrip(QFrame):
             "ready": 2,
         }.get(self._mode, 0)
 
-    def _tone(self) -> str:
+    def _tone(self) -> QColor:
         if self._mode == "error":
-            return theme.DEBT_RISK
+            return QColor(238, 241, 244, 210)
         if self._mode == "config":
-            return theme.ACCENT_AMBER
+            return QColor(198, 204, 212, 190)
         if self._mode == "generating":
-            return theme.ACCENT
+            return QColor(255, 255, 255, 220)
         if self._mode == "ready":
-            return theme.STATUS_MASTERED
-        return theme.FG_FAINT
+            return QColor(226, 232, 238, 220)
+        return QColor(theme.FG_FAINT)
 
 
 class _CalendarEmptyTrailSignal(QFrame):
@@ -1119,13 +1135,21 @@ class _CalendarEmptyTrailSignal(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 1.5, -0.5, -1.5)
 
-        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        material.setColorAt(0.0, QColor(255, 255, 255, 10))
-        material.setColorAt(0.45, QColor(126, 174, 211, 18))
-        material.setColorAt(1.0, QColor(0, 0, 0, 18))
-        painter.setBrush(QBrush(material))
-        painter.setPen(QPen(QColor(255, 255, 255, 22), 1))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(0, 0, 0, 54))
+        painter.drawRoundedRect(rect.adjusted(1.5, 4.0, -1.5, 2.0), theme.RADIUS_LG + 1, theme.RADIUS_LG + 1)
+
+        painter.setBrush(QColor(13, 15, 18, 246))
+        painter.setPen(QPen(QColor(255, 255, 255, 26), 1))
         painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+
+        _draw_pixel_text(
+            painter,
+            QPointF(rect.left() + 12, rect.top() + 9),
+            "TRAIL INTAKE",
+            scale=1,
+            color=QColor(168, 176, 186, 194),
+        )
 
         floor = rect.adjusted(22, rect.height() * 0.56, -22, -10)
         vanishing = QPointF(rect.center().x(), rect.top() + 18)
@@ -1159,9 +1183,9 @@ class _CalendarEmptyTrailSignal(QFrame):
         for point in points_bottom[1:]:
             bottom_path.lineTo(point)
 
-        painter.setPen(QPen(QColor(159, 184, 199, 42), 1.0))
+        painter.setPen(QPen(QColor(255, 255, 255, 44), 1.0))
         painter.drawPath(top_path)
-        painter.setPen(QPen(QColor(126, 174, 211, 64), 1.0))
+        painter.setPen(QPen(QColor(255, 255, 255, 64), 1.0))
         painter.drawPath(bottom_path)
 
         for index in range(0, steps, 7):
@@ -1171,20 +1195,20 @@ class _CalendarEmptyTrailSignal(QFrame):
         node_positions = [points_top[4], points_bottom[21], points_top[37]]
         for index, (label, point) in enumerate(zip(self._NODES, node_positions)):
             active = index == 1
-            tone = theme.ACCENT if active else theme.DEBT_PRIMARY
+            tone = QColor(238, 242, 246, 224) if active else QColor(154, 162, 172, 192)
             radius = 6.6 if active else 5.0
             node = QLinearGradient(
                 QPointF(point.x() - radius, point.y() - radius),
                 QPointF(point.x() + radius, point.y() + radius),
             )
             node.setColorAt(0.0, QColor(255, 255, 255, 48 if active else 26))
-            node.setColorAt(0.56, QColor(tone))
+            node.setColorAt(0.56, tone)
             node.setColorAt(1.0, QColor(0, 0, 0, 72))
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QColor(0, 0, 0, 54))
             painter.drawEllipse(QPointF(point.x() + 1.3, point.y() + 1.8), radius + 2.2, radius + 2.2)
             painter.setBrush(QBrush(node))
-            painter.setPen(QPen(QColor(tone), 1.0))
+            painter.setPen(QPen(tone, 1.0))
             painter.drawEllipse(point, radius, radius)
 
             font = QFont()
@@ -1200,8 +1224,7 @@ class _CalendarEmptyTrailSignal(QFrame):
 
         pulse_index = int(self._phase * (steps - 1))
         pulse = points_top[min(steps - 1, max(0, pulse_index))]
-        glow = QColor(theme.ACCENT)
-        glow.setAlpha(60)
+        glow = QColor(255, 255, 255, 66)
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(glow)
         painter.drawEllipse(pulse, 5.0, 5.0)
@@ -1218,8 +1241,8 @@ class _CalendarEmptyTrailState(QFrame):
         self.setObjectName("CalendarEmptyTrailState")
         self.setAccessibleName("复盘轨迹空状态")
         self.setStyleSheet(
-            f"QFrame#CalendarEmptyTrailState {{ background: {theme.BG_PANEL}; "
-            f"border: 1px solid {theme.BORDER_SOFT}; border-left: 3px solid {theme.ACCENT}; "
+            f"QFrame#CalendarEmptyTrailState {{ background: #101215; "
+            f"border: 1px solid #30343B; border-left: 3px solid #DDE3EA; "
             f"border-radius: {theme.RADIUS_LG}px; }}"
             "QLabel { background: transparent; }"
         )
@@ -1232,16 +1255,18 @@ class _CalendarEmptyTrailState(QFrame):
         top.setSpacing(10)
         badge = QLabel("轨迹接入待命")
         badge.setStyleSheet(
-            f"color: {theme.ACCENT}; background: rgba(126,174,211,18); "
-            f"border: 1px solid {theme.BORDER_SOFT}; border-radius: 7px; "
-            "padding: 4px 8px; font-size: 10px; font-weight: 760;"
+            f"color: {theme.FG}; background: rgba(255,255,255,12); "
+            f"border: 1px solid #343941; border-radius: 7px; "
+            f"padding: 4px 8px; font-size: 10px; font-weight: 760; font-family: {theme.FONT_MONO};"
         )
         top.addWidget(badge, 0)
         self._detail = QLabel("代码证据 -> AI 复盘 -> 学习轨迹")
-        self._detail.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 11px;")
+        self._detail.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 11px; font-family: {theme.FONT_MONO};")
         top.addWidget(self._detail, 0)
         top.addStretch(1)
         root.addLayout(top)
+
+        root.addWidget(_PixelLabel("NO TRAIL YET", scale=1, color=theme.FG_FAINT), 0, Qt.AlignmentFlag.AlignLeft)
 
         title = QLabel("等待第一次复盘轨迹")
         title.setStyleSheet(f"color: {theme.FG}; font-size: 15px; font-weight: 780;")
@@ -1267,7 +1292,9 @@ class _CalendarEmptyTrailState(QFrame):
             item.setContentsMargins(0, 0, 0, 0)
             item.setSpacing(2)
             label_widget = QLabel(label)
-            label_widget.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 10px; font-weight: 720;")
+            label_widget.setStyleSheet(
+                f"color: {theme.FG_FAINT}; font-size: 10px; font-weight: 720; font-family: {theme.FONT_MONO};"
+            )
             value_widget = QLabel(value)
             value_widget.setWordWrap(True)
             value_widget.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 11px;")
@@ -1293,10 +1320,11 @@ class CalendarPanel(QWidget):
         title_box = QVBoxLayout()
         title_box.setContentsMargins(0, 0, 0, 0)
         title_box.setSpacing(4)
+        title_box.addWidget(_PixelLabel("REPLAY CALENDAR", scale=1, color=theme.FG_FAINT), 0, Qt.AlignmentFlag.AlignLeft)
         title = QLabel("复盘轨迹")
         title.setStyleSheet(
             f"background: transparent; color: {theme.FG}; font-size: 20px; font-weight: 750; "
-            f"border-left: 3px solid {theme.ACCENT}; padding-left: 12px;"
+            f"border-left: 3px solid #DDE3EA; padding-left: 12px;"
         )
         subtitle = QLabel("用安静的日历账本回看 AI 复盘密度、总结和学习节奏")
         subtitle.setStyleSheet(f"background: transparent; color: {theme.FG_DIM}; font-size: 12px; padding-left: 15px;")
@@ -1304,7 +1332,9 @@ class CalendarPanel(QWidget):
         title_box.addWidget(subtitle)
         head.addLayout(title_box, 1)
         self._streak_label = QLabel("")
-        self._streak_label.setStyleSheet(f"background: transparent; color: {theme.FG_DIM}; font-size: 11px;")
+        self._streak_label.setStyleSheet(
+            f"background: transparent; color: {theme.FG_DIM}; font-size: 11px; font-family: {theme.FONT_MONO};"
+        )
         head.addWidget(self._streak_label)
         layout.addLayout(head)
 

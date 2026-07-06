@@ -137,3 +137,36 @@ Verification screenshots:
 - `tools/test_reports/ui_audit/311_chat_panel_empty_lens_pixel_lab.png`
 - `tools/test_reports/ui_audit/312_chat_panel_bound_lens_pixel_lab.png`
 - `tools/test_reports/ui_audit/313_chat_panel_replay_thread_pixel_lab.png`
+
+## Calendar Replay Surface Follow-Up
+
+The Calendar / learning rhythm page now uses pixel typography only as a
+machine-facing index layer:
+
+- Nothing's dot-matrix identity and Glyph Matrix direction were used as the
+  reference constraint: low-resolution typography and motion should communicate
+  status, not decorate every paragraph.
+- `REPLAY CALENDAR`, `REPLAY SIGNAL`, `TRAIL INTAKE`, `NO TRAIL YET`, and
+  `DAY REPLAY` are the pixel-coded affordances; Chinese teaching copy stays in
+  the readable system UI font.
+- The calendar heatmap moved from blue/amber material gradients to crisp
+  monochrome density cells with white hairline traces.
+- The history signal, empty trail, day-summary dialog, and recovery state now
+  use black vector surfaces, white rails, and restrained motion nodes.
+- The day-summary action buttons use the local cold-white button language
+  instead of app-wide accent-blue controls.
+
+Reference notes:
+
+- Fonts In Use documents Nothing's custom NDot / NType system as being inspired
+  by raw digital mainframe-era type, which supports using pixel typography as
+  a brand/system signal rather than long-form text.
+- Design Milk's interview on Nothing Phone (3)'s Glyph Matrix frames pixel-level
+  responsiveness as subtle, functional communication, which maps directly to
+  Debrief's replay and intake states.
+
+Verification screenshots:
+
+- `tools/test_reports/ui_audit/314_calendar_replay_field_pixel_lab.png`
+- `tools/test_reports/ui_audit/315_calendar_empty_trail_pixel_lab.png`
+- `tools/test_reports/ui_audit/316_day_summary_dialog_pixel_lab.png`
