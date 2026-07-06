@@ -411,278 +411,244 @@ class _ConceptSignalStrip(QFrame):
         painter.drawEllipse(point, radius, radius)
 
 
-class _InspectorEmptySignal(QWidget):
-    """Static intake rail for the concept evidence inspector."""
+class _ConceptFocusLens(QWidget):
+    """Single-surface focus lens for concept evidence and memory write-back."""
 
     _STEPS = (
-        ("项目", theme.DEBT_PRIMARY),
-        ("概念", theme.ACCENT),
-        ("证据", theme.STATUS_MASTERED),
+        ("项目证据", theme.DEBT_PRIMARY),
+        ("练习验证", theme.STATUS_LEARNING),
+        ("记忆固化", theme.STATUS_MASTERED),
     )
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setMinimumHeight(64)
-        self.setMaximumHeight(74)
-        self.setAccessibleName("概念证据检查器接入信号")
+        self.setMinimumHeight(238)
+        self.setMaximumHeight(278)
+        self.setAccessibleName("概念焦点镜")
         self.setStyleSheet("background: transparent;")
-
-    def paintEvent(self, event):  # noqa: N802 - Qt override
-        super().paintEvent(event)
-        painter = QPainter(self)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-        rect = QRectF(self.rect()).adjusted(0.5, 3.5, -0.5, -3.5)
-
-        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        material.setColorAt(0.0, QColor(255, 255, 255, 8))
-        material.setColorAt(0.52, _alpha(theme.DEBT_PRIMARY, 16))
-        material.setColorAt(1.0, QColor(0, 0, 0, 10))
-        painter.setPen(QPen(QColor(255, 255, 255, 20), 1))
-        painter.setBrush(QBrush(material))
-        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
-
-        floor = rect.adjusted(16, rect.height() * 0.57, -16, -8)
-        vanishing = QPointF(rect.center().x(), rect.top() + 10)
-        for row in range(3):
-            y = floor.top() + floor.height() * row / 2
-            painter.setPen(QPen(QColor(255, 255, 255, 8 + row * 5), 0.8))
-            painter.drawLine(QPointF(floor.left(), y), QPointF(floor.right(), y))
-        for index in range(5):
-            x = floor.left() + floor.width() * index / 4
-            painter.setPen(QPen(QColor(255, 255, 255, 9), 0.8))
-            painter.drawLine(QPointF(x, floor.bottom()), vanishing)
-
-        left = rect.left() + 24
-        right = rect.right() - 24
-        y = rect.center().y() - 4
-        points = [QPointF(left + (right - left) * index / 2, y) for index in range(3)]
-        painter.setPen(QPen(QColor(0, 0, 0, 42), 3.0))
-        painter.drawLine(QPointF(left, y + 1.6), QPointF(right, y + 1.6))
-        painter.setPen(QPen(QColor(255, 255, 255, 28), 1.0))
-        painter.drawLine(QPointF(left, y), QPointF(right, y))
-
-        for index, ((label, tone), point) in enumerate(zip(self._STEPS, points)):
-            active = index == 1
-            radius = 5.8 if active else 4.8
-            node = QLinearGradient(
-                QPointF(point.x() - radius, point.y() - radius),
-                QPointF(point.x() + radius, point.y() + radius),
-            )
-            node.setColorAt(0.0, QColor(255, 255, 255, 46 if active else 28))
-            node.setColorAt(0.52, _alpha(tone, 114 if active else 72))
-            node.setColorAt(1.0, QColor(0, 0, 0, 62))
-            painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(0, 0, 0, 44))
-            painter.drawEllipse(QPointF(point.x() + 1.0, point.y() + 1.8), radius + 2.0, radius + 2.0)
-            painter.setBrush(QBrush(node))
-            painter.setPen(QPen(_alpha(tone, 118 if active else 82), 1.0))
-            painter.drawEllipse(point, radius, radius)
-
-            font = QFont()
-            font.setPointSize(7)
-            font.setBold(active)
-            painter.setFont(font)
-            painter.setPen(QColor(theme.FG if active else theme.FG_DIM))
-            painter.drawText(
-                QRectF(point.x() - 28, rect.bottom() - 17, 56, 12),
-                Qt.AlignmentFlag.AlignCenter,
-                label,
-            )
-        painter.end()
-
-
-class _InspectorEvidenceSignal(QWidget):
-    """Static selected-concept evidence rail."""
-
-    _STEPS = ("概念", "来源", "复习")
-
-    def __init__(self, parent=None):
-        super().__init__(parent)
-        self.setMinimumHeight(72)
-        self.setMaximumHeight(86)
-        self.setAccessibleName("概念证据选中信号")
-        self.setStyleSheet("background: transparent;")
+        self._empty = True
+        self._concept = "等待概念接入"
+        self._status = "选择左侧概念"
+        self._domain = "等待领域"
+        self._source = "等待项目证据"
+        self._parent = "等待上游概念"
+        self._review = "完成练习后写回记忆"
         self._level = 0
-        self._source_label = "等待来源"
+        self._xp = 0
 
-    def set_state(self, level: int, source_label: str) -> None:
-        self._level = mastery_ladder.clamp_level(level)
-        self._source_label = source_label or "等待来源"
-        self.setToolTip(f"{_LEVEL_LABEL_ZH.get(self._level, '练习中')} · {self._source_label}")
+    def sizeHint(self) -> QSize:
+        return QSize(320, 252)
+
+    def set_empty(self, message: str) -> None:
+        self._empty = True
+        self._concept = "概念证据待绑定"
+        self._status = message
+        self._domain = "等待领域"
+        self._source = "等待项目证据"
+        self._parent = "等待上游概念"
+        self._review = "完成练习后写回记忆"
+        self._level = 0
+        self._xp = 0
+        self.setAccessibleDescription(
+            "概念焦点镜待绑定: 选择概念后显示项目证据、练习验证和记忆固化路径"
+        )
+        self.update()
+
+    def set_row(self, row: dict) -> None:
+        self._empty = False
+        self._level = _level_from_row(row)
+        self._xp = int(row.get("xp") or 0)
+        self._concept = str(row.get("concept_name") or "未命名概念")
+        self._status = f"{_LEVEL_LABEL_ZH.get(self._level, '练习中')} · XP {self._xp}"
+        domain = (row.get("domain") or "未分类").strip() or "未分类"
+        subdomain = (row.get("subdomain") or "基础").strip() or "基础"
+        self._domain = f"{domain} / {subdomain}"
+        self._source = _source_summary(row)
+        self._parent = str(row.get("parent_concept") or "独立概念")
+        self._review = str(row.get("next_review_due_at") or "完成下一次练习后生成")
+        self.setAccessibleDescription(
+            f"{self._concept}: {self._status}; {self._domain}; "
+            f"{self._source}; 上游 {self._parent}; {self._review}"
+        )
         self.update()
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-        rect = QRectF(self.rect()).adjusted(0.5, 4.5, -0.5, -4.5)
+        rect = QRectF(self.rect()).adjusted(0.5, 2.5, -0.5, -2.5)
         tone = _LEVEL_COLOR.get(self._level, theme.ACCENT)
 
         material = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        material.setColorAt(0.0, QColor(255, 255, 255, 9))
-        material.setColorAt(0.5, _alpha(tone, 20))
-        material.setColorAt(1.0, QColor(0, 0, 0, 16))
-        painter.setPen(QPen(QColor(255, 255, 255, 20), 1))
+        material.setColorAt(0.0, QColor(255, 255, 255, 10))
+        material.setColorAt(0.42, _alpha(tone, 18 if not self._empty else 10))
+        material.setColorAt(0.78, QColor(16, 18, 21, 214))
+        material.setColorAt(1.0, QColor(0, 0, 0, 24))
+        painter.setPen(QPen(QColor(255, 255, 255, 22), 1.0))
         painter.setBrush(QBrush(material))
         painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
 
-        floor = rect.adjusted(18, rect.height() * 0.58, -18, -9)
-        vanish = QPointF(rect.center().x(), rect.top() + 12)
-        for row in range(3):
-            y = floor.top() + floor.height() * row / 2
-            painter.setPen(QPen(QColor(255, 255, 255, 8 + row * 5), 0.8))
-            painter.drawLine(QPointF(floor.left(), y), QPointF(floor.right(), y))
-        for index in range(5):
-            x = floor.left() + floor.width() * index / 4
-            painter.setPen(QPen(QColor(255, 255, 255, 8), 0.8))
-            painter.drawLine(QPointF(x, floor.bottom()), vanish)
+        self._paint_header(painter, rect, tone)
+        self._paint_lens_path(painter, rect.adjusted(13, 82, -13, -70), tone)
+        self._paint_story(painter, rect.adjusted(13, rect.height() - 62, -13, -10), tone)
+        painter.end()
 
-        left = rect.left() + 28
-        right = rect.right() - 28
+    def _paint_header(self, painter: QPainter, rect: QRectF, tone: str) -> None:
+        eyebrow = QFont()
+        eyebrow.setPointSize(8)
+        eyebrow.setBold(True)
+        painter.setFont(eyebrow)
+        painter.setPen(QColor(theme.ACCENT))
+        painter.drawText(
+            QRectF(rect.left() + 14, rect.top() + 12, rect.width() - 28, 13),
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+            "CONCEPT FOCUS LENS",
+        )
+
+        title = QFont()
+        title.setPointSize(15)
+        title.setBold(True)
+        painter.setFont(title)
+        painter.setPen(QColor(theme.FG))
+        painter.drawText(
+            QRectF(rect.left() + 14, rect.top() + 31, rect.width() - 28, 22),
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+            _shorten(self._concept, 18),
+        )
+
+        meta = QFont()
+        meta.setPointSize(8)
+        painter.setFont(meta)
+        painter.setPen(QColor(theme.FG_DIM))
+        painter.drawText(
+            QRectF(rect.left() + 14, rect.top() + 55, rect.width() - 28, 13),
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+            _shorten(f"{self._status} · {self._domain}", 34),
+        )
+
+        if not self._empty:
+            badge = QRectF(rect.right() - 66, rect.top() + 13, 48, 20)
+            painter.setPen(QPen(_alpha(tone, 84), 1.0))
+            painter.setBrush(_alpha(tone, 18))
+            painter.drawRoundedRect(badge, 10, 10)
+            painter.setPen(QColor(theme.FG_DIM))
+            painter.drawText(badge, Qt.AlignmentFlag.AlignCenter, f"XP {self._xp}")
+
+    def _paint_lens_path(self, painter: QPainter, rect: QRectF, tone: str) -> None:
+        painter.save()
+        painter.setClipRect(rect.adjusted(-1, -1, 1, 1))
+        floor = rect.adjusted(4, rect.height() * 0.43, -4, -6)
+        vanishing = QPointF(rect.center().x(), rect.top() + 4)
+        for row in range(4):
+            y = floor.top() + floor.height() * row / 3
+            painter.setPen(QPen(QColor(255, 255, 255, 7 + row * 4), 0.8))
+            painter.drawLine(QPointF(floor.left(), y), QPointF(floor.right(), y))
+        for index in range(7):
+            x = floor.left() + floor.width() * index / 6
+            painter.setPen(QPen(QColor(255, 255, 255, 7), 0.8))
+            painter.drawLine(QPointF(x, floor.bottom()), vanishing)
+
+        left = rect.left() + 22
+        right = rect.right() - 22
         y = rect.center().y() - 5
         points = [QPointF(left + (right - left) * index / 2, y) for index in range(3)]
-        progress = min(1.0, max(0.22, (self._level + 1) / 4))
-
-        painter.setPen(QPen(QColor(0, 0, 0, 46), 3.0))
+        progress = 0.18 if self._empty else max(0.28, min(1.0, (self._level + 1) / 4))
+        painter.setPen(QPen(QColor(0, 0, 0, 50), 3.2))
         painter.drawLine(QPointF(left, y + 1.8), QPointF(right, y + 1.8))
-        painter.setPen(QPen(QColor(255, 255, 255, 25), 1.0))
+        painter.setPen(QPen(QColor(255, 255, 255, 24), 1.0))
         painter.drawLine(QPointF(left, y), QPointF(right, y))
-        painter.setPen(QPen(_alpha(tone, 96), 1.8))
+        painter.setPen(QPen(_alpha(tone, 106 if not self._empty else 58), 2.0))
         painter.drawLine(QPointF(left, y), QPointF(left + (right - left) * progress, y))
 
-        font = QFont()
-        font.setPointSize(7)
-        painter.setFont(font)
-        for index, (label, point) in enumerate(zip(self._STEPS, points)):
-            active = index <= min(2, self._level)
-            node_tone = tone if active else theme.DEBT_SECONDARY
-            radius = 6.0 if active else 4.8
+        label_font = QFont()
+        label_font.setPointSize(7)
+        painter.setFont(label_font)
+        for index, ((label, step_tone), point) in enumerate(zip(self._STEPS, points)):
+            active = (not self._empty) and index <= min(2, self._level)
+            radius = 7.2 if active else 5.4
+            node_tone = tone if active else step_tone
             node = QLinearGradient(
                 QPointF(point.x() - radius, point.y() - radius),
                 QPointF(point.x() + radius, point.y() + radius),
             )
-            node.setColorAt(0.0, QColor(255, 255, 255, 48 if active else 24))
-            node.setColorAt(0.55, _alpha(node_tone, 116 if active else 62))
-            node.setColorAt(1.0, QColor(0, 0, 0, 66))
+            node.setColorAt(0.0, QColor(255, 255, 255, 52 if active else 28))
+            node.setColorAt(0.55, _alpha(node_tone, 122 if active else 66))
+            node.setColorAt(1.0, QColor(0, 0, 0, 68))
             painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(0, 0, 0, 44))
-            painter.drawEllipse(QPointF(point.x() + 1.0, point.y() + 1.8), radius + 2.0, radius + 2.0)
+            painter.setBrush(QColor(0, 0, 0, 48))
+            painter.drawEllipse(QPointF(point.x() + 1.2, point.y() + 2.0), radius + 2.4, radius + 2.4)
             painter.setBrush(QBrush(node))
-            painter.setPen(QPen(_alpha(node_tone, 120 if active else 70), 1.0))
+            painter.setPen(QPen(_alpha(node_tone, 122 if active else 72), 1.0))
             painter.drawEllipse(point, radius, radius)
             painter.setPen(QColor(theme.FG if active else theme.FG_DIM))
             painter.drawText(
-                QRectF(point.x() - 28, rect.bottom() - 18, 56, 12),
+                QRectF(point.x() - 36, rect.bottom() - 18, 72, 12),
                 Qt.AlignmentFlag.AlignCenter,
                 label,
             )
+        painter.restore()
 
-        painter.setPen(QColor(theme.FG_FAINT))
-        painter.drawText(
-            QRectF(rect.left() + 12, rect.top() + 8, rect.width() - 24, 13),
-            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
-            _shorten(self._source_label, 22),
+    def _paint_story(self, painter: QPainter, rect: QRectF, tone: str) -> None:
+        rows = (
+            ("证据", self._source),
+            ("上游", self._parent),
+            ("写回", self._review),
         )
-        painter.end()
+        row_h = rect.height() / 3
+        font_label = QFont()
+        font_label.setPointSize(7)
+        font_label.setBold(True)
+        font_value = QFont()
+        font_value.setPointSize(8)
+        for index, (label, value) in enumerate(rows):
+            y = rect.top() + index * row_h
+            if index:
+                painter.setPen(QPen(QColor(255, 255, 255, 18), 0.8))
+                painter.drawLine(QPointF(rect.left(), y), QPointF(rect.right(), y))
+            painter.setFont(font_label)
+            painter.setPen(QColor(theme.FG_FAINT))
+            painter.drawText(
+                QRectF(rect.left(), y + 4, 44, row_h - 8),
+                Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+                label,
+            )
+            painter.setFont(font_value)
+            painter.setPen(QColor(theme.FG_DIM if index < 2 else tone))
+            painter.drawText(
+                QRectF(rect.left() + 48, y + 4, rect.width() - 48, row_h - 8),
+                Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
+                _shorten(value, 24),
+            )
 
 
 class _KnowledgeInspector(QFrame):
-    """Right-side static inspector for the selected concept."""
+    """Right-side focus lens for the selected concept."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setObjectName("knowledgeInspector")
         self.setMinimumWidth(300)
         self.setMaximumWidth(380)
-        self.setAccessibleName("概念证据检查器")
+        self.setAccessibleName("概念焦点镜面板")
         self.setStyleSheet(
-            f"QFrame#knowledgeInspector {{ background: {theme.BG_PANEL}; "
-            f"border: 1px solid {theme.BORDER_SOFT}; border-radius: {theme.RADIUS_LG}px; }}"
+            "QFrame#knowledgeInspector { background: transparent; border: none; }"
         )
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(14, 14, 14, 14)
-        layout.setSpacing(10)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(8)
 
-        eyebrow = QLabel("当前概念")
-        eyebrow.setStyleSheet(f"background: transparent; color: {theme.FG_FAINT}; font-size: 11px; font-weight: 700;")
-        layout.addWidget(eyebrow)
-
-        self._title = QLabel("选择一个概念节点")
-        self._title.setWordWrap(True)
-        self._title.setStyleSheet(f"background: transparent; color: {theme.FG}; font-size: 17px; font-weight: 700;")
-        layout.addWidget(self._title)
-
-        self._status = QLabel("从左侧知识树查看证据、来源和下一次复习。")
-        self._status.setWordWrap(True)
-        self._status.setStyleSheet(f"background: transparent; color: {theme.FG_DIM}; font-size: 12px;")
-        layout.addWidget(self._status)
-
-        self._empty_signal = _InspectorEmptySignal()
-        layout.addWidget(self._empty_signal)
-        self._evidence_signal = _InspectorEvidenceSignal()
-        layout.addWidget(self._evidence_signal)
-
-        self._domain = _InspectorLine("领域")
-        self._parent = _InspectorLine("上游概念")
-        self._source = _InspectorLine("证据来源")
-        self._review = _InspectorLine("下一次复习")
-        for line in (self._domain, self._parent, self._source, self._review):
-            layout.addWidget(line)
+        self._lens = _ConceptFocusLens()
+        layout.addWidget(self._lens)
         layout.addStretch(1)
         self.set_empty("选择左侧概念后，这里会显示领域、来源项目和下一次复习。")
 
     def set_empty(self, message: str) -> None:
-        self._title.setText("概念证据待绑定")
-        self._status.setText(message)
-        self._empty_signal.show()
-        self._evidence_signal.hide()
-        self._domain.set_value("等待概念节点")
-        self._parent.set_value("等待上游关系")
-        self._source.set_value("等待项目复盘证据")
-        self._review.set_value("完成练习后生成")
+        self._lens.set_empty(message)
         self.setAccessibleDescription(f"概念证据待绑定: {message}")
 
     def set_row(self, row: dict) -> None:
-        level = _level_from_row(row)
-        self._empty_signal.hide()
-        self._evidence_signal.show()
-        self._title.setText(str(row.get("concept_name") or "未命名概念"))
-        self._status.setText(f"{_LEVEL_LABEL_ZH.get(level, '练习中')} · XP {row.get('xp') or 0}")
-        domain = (row.get("domain") or "未分类").strip() or "未分类"
-        subdomain = (row.get("subdomain") or "基础").strip() or "基础"
-        source = _source_summary(row)
-        self._evidence_signal.set_state(level, source)
-        self._domain.set_value(f"{domain} / {subdomain}")
-        self._parent.set_value(str(row.get("parent_concept") or "独立概念"))
-        self._source.set_value(source)
-        self._review.set_value(str(row.get("next_review_due_at") or "完成下一次练习后生成"))
-        self.setAccessibleDescription(f"{self._title.text()} · {self._status.text()} · {self._source._value.text()}")
-
-
-class _InspectorLine(QFrame):
-    def __init__(self, label: str, parent=None):
-        super().__init__(parent)
-        self.setObjectName("inspectorLine")
-        self.setStyleSheet(
-            f"QFrame#inspectorLine {{ background: transparent; "
-            f"border: none; border-top: 1px solid {theme.BORDER_SOFT}; border-radius: 0; }}"
-            "QLabel { background: transparent; }"
-        )
-        layout = QHBoxLayout(self)
-        layout.setContentsMargins(0, 9, 0, 8)
-        layout.setSpacing(12)
-        title = QLabel(label)
-        title.setMinimumWidth(66)
-        title.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 10px; font-weight: 720;")
-        self._value = QLabel("—")
-        self._value.setWordWrap(True)
-        self._value.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-        self._value.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 12px;")
-        layout.addWidget(title)
-        layout.addWidget(self._value, 1)
-
-    def set_value(self, value: str) -> None:
-        self._value.setText(value or "—")
+        self._lens.set_row(row)
+        self.setAccessibleDescription(self._lens.accessibleDescription())
 
 
 class _LedgerEmptySignal(QWidget):
@@ -1096,6 +1062,7 @@ class KnowledgeTreeView(QWidget):
         self._tree.setIndentation(16)
         self._tree.setUniformRowHeights(False)
         self._tree.setAllColumnsShowFocus(True)
+        self._tree.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self._tree.setItemDelegate(_KnowledgeTreeItemDelegate(self._tree))
         self._tree.itemSelectionChanged.connect(self._on_selection_changed)
         header = self._tree.header()

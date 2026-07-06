@@ -11,6 +11,7 @@ from debrief.ui.knowledge_tree_view import (
     _source_summary,
     _source_text,
 )
+from PySide6.QtCore import Qt
 
 
 def test_knowledge_tree_atlas_metrics_group_rows() -> None:
@@ -121,16 +122,18 @@ def test_knowledge_tree_view_updates_concept_signal(monkeypatch) -> None:
         assert view._tree.topLevelItemCount() == 2
         assert view._tree.columnCount() == 1
         assert view._tree.isHeaderHidden()
+        assert view._tree.horizontalScrollBarPolicy() == Qt.ScrollBarPolicy.ScrollBarAlwaysOff
         assert isinstance(view._tree.itemDelegate(), _KnowledgeTreeItemDelegate)
         assert "item:selected { background: transparent" in view._tree.styleSheet()
         assert view._tree.topLevelItem(0).data(0, _ROW_KIND_ROLE) == "domain"
         assert view._tree.topLevelItem(0).child(0).data(0, _ROW_KIND_ROLE) == "subdomain"
         assert view._tree.topLevelItem(0).child(0).child(0).data(0, _ROW_KIND_ROLE) == "concept"
-        assert not view._inspector._empty_signal.isVisible()
-        assert view._inspector._evidence_signal.isVisible()
-        assert view._inspector._evidence_signal.accessibleName() == "概念证据选中信号"
-        assert view._inspector._evidence_signal._source_label == "1 个来源项目"
-        assert view._inspector._title.text() in {"函数", "测试桩"}
+        assert view._inspector.accessibleName() == "概念焦点镜面板"
+        assert view._inspector._lens.accessibleName() == "概念焦点镜"
+        assert not view._inspector._lens._empty
+        assert view._inspector._lens._source == "1 个来源项目"
+        assert view._inspector._lens._concept in {"函数", "测试桩"}
+        assert "1 个来源项目" in view._inspector.accessibleDescription()
     finally:
         view.close()
 
@@ -162,11 +165,10 @@ def test_knowledge_tree_empty_rows_use_ledger_state(monkeypatch) -> None:
         assert view._empty_ledger._signal.accessibleName() == "知识账本接入信号"
         assert view._empty_ledger._title.text() == "等待第一组项目概念"
         assert "复盘 → 概念 → 项目记忆" in view._empty_ledger._detail.text()
-        assert view._inspector._empty_signal.isVisible()
-        assert not view._inspector._evidence_signal.isVisible()
-        assert view._inspector._empty_signal.accessibleName() == "概念证据检查器接入信号"
-        assert view._inspector._title.text() == "概念证据待绑定"
-        assert view._inspector._domain._value.text() == "等待概念节点"
+        assert view._inspector._lens.accessibleName() == "概念焦点镜"
+        assert view._inspector._lens._empty
+        assert view._inspector._lens._concept == "概念证据待绑定"
+        assert view._inspector._lens._source == "等待项目证据"
         assert "概念证据待绑定" in view._inspector.accessibleDescription()
         assert view._tree.topLevelItemCount() == 0
         assert view._summary.text() == "0 个概念"

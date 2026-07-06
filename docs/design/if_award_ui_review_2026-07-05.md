@@ -4,7 +4,7 @@ Date: 2026-07-06
 
 Reviewer: iF / Red Dot UI Award Judge Agent
 
-Status: superseded by the stricter 2026-07-06 jury review. Current strict score: 88 / 100, finalist-quality prototype, not Gold-ready.
+Status: superseded by the stricter 2026-07-06 jury review. Current strict score: 90 / 100, award-winning candidate, not Gold-ready.
 
 ## Review Basis
 
@@ -42,7 +42,7 @@ Current strict review: `docs/design/if_award_strict_jury_review_2026-07-06.md`.
 
 The earlier "92 / 100 Gold-level" verdict is withdrawn.
 
-The later internal "99 / 100 Gold-readiness" score is also superseded. Under a stricter iF DESIGN AWARD 2026 jury lens, the latest UI scores 88 / 100 after the concept-lineage pass: the concept is strong and the Knowledge Ledger Dock plus one-column lineage surface improve the knowledge index, but the right concept inspector and remaining module boundaries still keep the product below Gold-ready execution.
+The later internal "99 / 100 Gold-readiness" score is also superseded. Under a stricter iF DESIGN AWARD 2026 jury lens, the latest UI scores 90 / 100 after the Concept Focus Lens pass: the concept is strong and the Knowledge Ledger Dock, one-column lineage surface, and focus lens improve the knowledge index, but the top ledger, left lineage, and right lens still need to behave as one continuous selected-repair system before Gold-ready execution is credible.
 
 That score treated a clearer product concept and a usable visual model as if they were already international-award craft. Under a stricter iF Final Jury / Red Dot Best of the Best lens, that was too generous. A Gold-level claim requires exceptional execution, mature interaction detail, accessibility proof, and a visual language that feels inevitable rather than merely improved.
 
@@ -198,6 +198,10 @@ Latest Gold-readiness evidence:
 - `/Users/a1-6/Documents/debrief/tools/test_reports/ui_audit/192_knowledge_tree_material_selection_compact.png`
 - `/Users/a1-6/Documents/debrief/tools/test_reports/ui_audit/268_knowledge_ledger_overview_dock.png`
 - `/Users/a1-6/Documents/debrief/tools/test_reports/ui_audit/269_knowledge_ledger_overview_dock_compact.png`
+- `/Users/a1-6/Documents/debrief/tools/test_reports/ui_audit/270_knowledge_lineage_surface.png`
+- `/Users/a1-6/Documents/debrief/tools/test_reports/ui_audit/271_knowledge_lineage_surface_compact.png`
+- `/Users/a1-6/Documents/debrief/tools/test_reports/ui_audit/272_concept_focus_lens.png`
+- `/Users/a1-6/Documents/debrief/tools/test_reports/ui_audit/273_concept_focus_lens_compact.png`
 - `/Users/a1-6/Documents/debrief/tools/test_reports/ui_audit/77_agent_discovery_empty_memory_state.png`
 - `/Users/a1-6/Documents/debrief/tools/test_reports/ui_audit/78_agent_discovery_memory_ready.png`
 - `/Users/a1-6/Documents/debrief/tools/test_reports/ui_audit/79_agent_discovery_empty_memory_1024.png`
