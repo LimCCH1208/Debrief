@@ -246,6 +246,102 @@ class _MiddleElideLabel(QLabel):
         self.setText(QFontMetrics(self.font()).elidedText(self.full_text, Qt.TextElideMode.ElideMiddle, width))
 
 
+class _ParagraphReviewCommandButton(QPushButton):
+    """Small cold-black review node for asking about one lesson paragraph."""
+
+    def __init__(self, text: str = "问这一段", parent=None):
+        super().__init__(text, parent)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setMouseTracking(True)
+        self.setMinimumSize(112, 34)
+        self.setStyleSheet("QPushButton { background: transparent; border: none; }")
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        enabled = self.isEnabled()
+        engaged = enabled and (self.underMouse() or self.hasFocus() or self.isDown())
+        pressed = enabled and self.isDown()
+
+        painter.setPen(QPen(QColor(255, 255, 255, 70 if engaged else 34 if enabled else 16), 1.0))
+        painter.setBrush(
+            QColor(
+                8 if not pressed else 15,
+                9 if not pressed else 16,
+                11 if not pressed else 18,
+                220 if enabled else 128,
+            )
+        )
+        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(255, 255, 255, 92 if engaged else 42 if enabled else 14))
+        painter.drawRoundedRect(
+            QRectF(rect.left() + 1.4, rect.top() + 6, 2.0, rect.height() - 12),
+            1.0,
+            1.0,
+        )
+
+        node = QPointF(rect.left() + 16, rect.center().y())
+        painter.setBrush(QColor(0, 0, 0, 60))
+        painter.drawEllipse(QPointF(node.x() + 1.0, node.y() + 1.6), 7.2, 7.2)
+        painter.setPen(QPen(QColor(255, 255, 255, 112 if enabled else 36), 1.0))
+        painter.setBrush(QColor(255, 255, 255, 20 if enabled else 7))
+        painter.drawEllipse(node, 5.8, 5.8)
+        self._paint_review_glyph(painter, node, enabled)
+
+        code = "ASK" if enabled else "WAIT"
+        pixel = _pixel_text_size(code, scale=1)
+        _draw_pixel_text(
+            painter,
+            QPointF(rect.right() - pixel.width() - 8, rect.top() + 6),
+            code,
+            scale=1,
+            color=QColor(255, 255, 255, 68 if enabled else 26),
+        )
+
+        font = painter.font()
+        font.setPointSize(9)
+        font.setBold(True)
+        painter.setFont(font)
+        painter.setPen(QColor(theme.FG if enabled else theme.FG_FAINT))
+        text_rect = QRectF(
+            rect.left() + 31,
+            rect.top() + 10,
+            max(28, rect.width() - 42),
+            rect.height() - 10,
+        )
+        label = painter.fontMetrics().elidedText(
+            self.text(), Qt.TextElideMode.ElideRight, int(text_rect.width())
+        )
+        painter.drawText(
+            text_rect,
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+            label,
+        )
+        painter.end()
+
+    def _paint_review_glyph(self, painter: QPainter, center: QPointF, enabled: bool) -> None:
+        painter.save()
+        pen = QPen(QColor(255, 255, 255, 124 if enabled else 38), 1.05)
+        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+        pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+        painter.setPen(pen)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        bubble = QRectF(center.x() - 4.0, center.y() - 3.2, 8.0, 6.1)
+        painter.drawRoundedRect(bubble, 2.2, 2.2)
+        painter.drawLine(
+            QPointF(center.x() - 1.2, center.y() + 2.9),
+            QPointF(center.x() - 2.9, center.y() + 4.4),
+        )
+        painter.drawLine(
+            QPointF(center.x() - 1.2, center.y() + 2.9),
+            QPointF(center.x() + 0.6, center.y() + 2.9),
+        )
+        painter.restore()
+
+
 class _ParagraphWidget(QFrame):
     """Step 2m: 单段 lesson 内容 + 段下方 「这段不懂? 问 AI」 按钮.
 
@@ -297,22 +393,8 @@ class _ParagraphWidget(QFrame):
         btn_row = QHBoxLayout()
         btn_row.setContentsMargins(0, 0, 0, 0)
         btn_row.addStretch(1)
-        self._review_btn = QPushButton("问这一段")
-        # Workflow B+: 加 message-circle SVG + border (1px solid), hover 变 accent
-        # 替代之前裸文字 + 完全靠 hover 颜色变化 — 给静态状态加视觉锚点
-        try:
-            self._review_btn.setIcon(load_icon("message-circle", 12, theme.FG_DIM))
-        except Exception:
-            pass
-        self._review_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self._review_btn.setStyleSheet(
-            f"QPushButton {{ background-color: transparent; color: {theme.FG_DIM}; "
-            "border-width: 1px; border-style: solid; border-color: #2A2E34; "
-            f"border-radius: {theme.RADIUS_LG}px; "
-            f"padding: 4px 10px; font-size: 11px; }}"
-            f"QPushButton:hover {{ color: {theme.FG}; "
-            "border-color: #5A626D; }"
-        )
+        self._review_btn = _ParagraphReviewCommandButton("问这一段")
+        self._review_btn.setAccessibleName("追问这一段讲解")
         self._review_btn.clicked.connect(self._on_review_clicked)
         btn_row.addWidget(self._review_btn)
         self._v.addLayout(btn_row)

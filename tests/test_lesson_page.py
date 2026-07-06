@@ -142,6 +142,34 @@ def test_lesson_page_stepper_advances_with_answer(monkeypatch) -> None:
         page.close()
 
 
+def test_paragraph_review_command_emits_paragraph(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.lesson_page import _ParagraphReviewCommandButton, _ParagraphWidget
+
+    app = QApplication.instance() or QApplication([])
+    paragraph = "## 看讲解\n\n把项目入口和调用路径连起来。"
+    widget = _ParagraphWidget(paragraph)
+    emitted: list[str] = []
+    widget.review_requested.connect(emitted.append)
+    widget.resize(520, 150)
+    widget.show()
+    app.processEvents()
+
+    try:
+        assert isinstance(widget._review_btn, _ParagraphReviewCommandButton)
+        assert widget._review_btn.accessibleName() == "追问这一段讲解"
+        assert "message-circle" not in widget._review_btn.styleSheet()
+        assert "border-width" not in widget._review_btn.styleSheet()
+        assert "#2A2E34" not in widget._review_btn.styleSheet()
+
+        widget._review_btn.click()
+        assert emitted == [paragraph]
+    finally:
+        widget.close()
+
+
 def test_lesson_page_empty_state_uses_path_intake_card(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication

@@ -1105,3 +1105,24 @@ refresh secondary button:
 Verification screenshot:
 
 - `tools/test_reports/ui_audit/396_day_summary_regenerate_command_node.png`
+
+## Lesson Paragraph Review Command Follow-Up
+
+The lesson reading surface no longer repeats a generic icon-bordered `问这一段`
+button under every paragraph:
+
+- The paragraph review action is now a compact cold-black review node with a
+  small speech glyph, side rail, and `ASK` / `WAIT` pixel state.
+- The treatment keeps the paragraph body as the visual priority. It borrows
+  Raycast's precise command affordance and Nothing's micro status label, but
+  drops the old `message-circle` icon, border-button QSS, and any extra motion.
+- This is a high-frequency reading control, so the effect is intentionally
+  smaller than lesson/archive commands. Hover only lifts the local rail and
+  border brightness.
+- Tests now assert the custom review node, accessible name, no old icon-button
+  styling, and that clicking still emits the original paragraph markdown.
+
+Verification screenshots:
+
+- `tools/test_reports/ui_audit/397_lesson_paragraph_review_command_node.png`
+- `tools/test_reports/ui_audit/398_lesson_paragraph_review_command_node_closeup.png`
