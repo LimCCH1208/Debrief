@@ -628,6 +628,78 @@ class _CodeEvidenceIntakeCard(QFrame):
         painter.end()
 
 
+class _FileEvidenceIndexShell(QFrame):
+    """Thin index shell around the Python evidence tree."""
+
+    def __init__(self, tree: QTreeView, parent=None):
+        super().__init__(parent)
+        self._tree = tree
+        self.setObjectName("FileEvidenceIndexShell")
+        self.setAccessibleName("Python 文件证据索引")
+        self.setAccessibleDescription("项目 Python 文件列表, 用于选择代码证据来源")
+        self.setMinimumWidth(198)
+        self.setMaximumWidth(382)
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, False)
+        self.setStyleSheet(
+            "QFrame#FileEvidenceIndexShell { background: transparent; border: none; }"
+        )
+
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(8, 27, 8, 8)
+        layout.setSpacing(0)
+        layout.addWidget(self._tree)
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        if rect.width() <= 0 or rect.height() <= 0:
+            return
+
+        _paint_corner_frame(painter, rect, alpha=15, corner=14.0)
+        _paint_top_signal(painter, rect, alpha=24)
+        header = QRectF(rect.left() + 1, rect.top() + 1, rect.width() - 2, 25)
+        painter.fillRect(
+            QRectF(header.left(), header.bottom() - 1.0, header.width(), 1.0),
+            QColor(255, 255, 255, 14),
+        )
+
+        label_font = QFont("Menlo", 7)
+        label_font.setBold(True)
+        painter.setFont(label_font)
+        painter.setPen(QColor(theme.FG_FAINT))
+        painter.drawText(
+            QRectF(header.left() + 12, header.top() + 4, 88, 13),
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+            "FILE INDEX",
+        )
+        painter.setPen(QColor(theme.FG_DIM))
+        painter.drawText(
+            QRectF(header.right() - 84, header.top() + 4, 72, 13),
+            Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
+            "PY SOURCE",
+        )
+
+        inner = rect.adjusted(7.0, 26.0, -7.0, -7.0)
+        painter.setPen(QPen(QColor(255, 255, 255, 10), 0.68))
+        painter.drawLine(QPointF(inner.left(), inner.top()), QPointF(inner.right(), inner.top()))
+        painter.drawLine(QPointF(inner.left(), inner.bottom()), QPointF(inner.right(), inner.bottom()))
+
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(238, 242, 244, 42))
+        painter.drawRoundedRect(QRectF(rect.left(), rect.top() + 38, 2.0, rect.height() - 72), 1.0, 1.0)
+
+        for index in range(3):
+            x = header.left() + 92 + index * 9
+            active = index == 1
+            painter.setPen(QPen(QColor(255, 255, 255, 78 if active else 32), 0.72))
+            painter.setBrush(QColor(236, 240, 242, 86 if active else 36))
+            radius = 2.2 if active else 1.5
+            painter.drawEllipse(QPointF(x, header.center().y()), radius, radius)
+        painter.end()
+        super().paintEvent(event)
+
+
 class _CodeEvidenceRouteStrip(QWidget):
     """Compact route strip for the active code evidence context."""
 
@@ -970,16 +1042,17 @@ class CodePanel(QWidget):
             "QTreeView { show-decoration-selected: 0; }"
         )
         self._tree.setItemDelegate(_FileEvidenceTreeDelegate(self._tree))
+        self._tree_shell = _FileEvidenceIndexShell(self._tree)
 
         self._code = CodeView()
         self._code.line_clicked.connect(self._on_line_clicked)
         self._code_shell = _CodeViewportShell(self._code)
 
-        self._splitter.addWidget(self._tree)
+        self._splitter.addWidget(self._tree_shell)
         self._splitter.addWidget(self._code_shell)
         self._splitter.setStretchFactor(0, 0)
         self._splitter.setStretchFactor(1, 1)
-        self._splitter.setSizes([220, 600])
+        self._splitter.setSizes([230, 600])
 
         layout.addWidget(self._splitter, 100)
 

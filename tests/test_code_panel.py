@@ -91,6 +91,7 @@ def test_code_panel_project_opens_first_python_file(monkeypatch, tmp_path) -> No
         CodePanel,
         _CodeEvidenceRouteStrip,
         _CodeViewportShell,
+        _FileEvidenceIndexShell,
         _FileEvidenceTreeDelegate,
     )
 
@@ -115,6 +116,8 @@ def test_code_panel_project_opens_first_python_file(monkeypatch, tmp_path) -> No
         assert isinstance(panel._route_strip, _CodeEvidenceRouteStrip)
         assert "app.py" in panel._route_strip.accessibleDescription()
         assert "第 1 行" in panel._route_strip.accessibleDescription()
+        assert isinstance(panel._tree_shell, _FileEvidenceIndexShell)
+        assert panel._tree_shell.accessibleName() == "Python 文件证据索引"
         assert isinstance(panel._code_shell, _CodeViewportShell)
         assert panel._code_shell.accessibleName() == "代码证据视口"
         assert "app.py" in panel._code_shell.accessibleDescription()
