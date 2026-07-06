@@ -90,3 +90,29 @@ Verification screenshots:
 
 - `tools/test_reports/ui_audit/304_curriculum_pixel_path_full.png`
 - `tools/test_reports/ui_audit/305_curriculum_pixel_path_sidebar.png`
+
+## Lesson Surface Follow-Up
+
+The right-side lesson surface was rebuilt around the same near-future lab
+language:
+
+- The lesson cockpit now uses a monochrome `LEARNING GRAPH` instead of the
+  older colored repair map.
+- Paragraph cards, code evidence bars, exercise validation, empty/error states,
+  archive receipt, assist handoff, and the bottom action dock use hairline
+  white borders and dark vector surfaces.
+- Pixel typography is used only for system labels: `LESSON NODE`,
+  `LEARNING GRAPH`, `CODE EVIDENCE`, `VALIDATION NODE`, `LESSON INTAKE`, and
+  `KNOWLEDGE PATH`.
+- Exercise and action buttons use a local cold-white button system instead of
+  the app-wide blue primary button.
+- Grade feedback still communicates result textually, but the visual material
+  stays monochrome to avoid red/green/orange UI spikes.
+
+Verification screenshots:
+
+- `tools/test_reports/ui_audit/306_lesson_page_pixel_lab.png`
+- `tools/test_reports/ui_audit/307_lesson_page_empty_pixel_lab.png`
+- `tools/test_reports/ui_audit/308_lesson_page_error_pixel_lab.png`
+- `tools/test_reports/ui_audit/309_lesson_page_pixel_lab_bottom.png`
+- `tools/test_reports/ui_audit/310_lesson_page_archive_pixel_lab.png`

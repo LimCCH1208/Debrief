@@ -12,8 +12,7 @@ from PySide6.QtCore import (
 def _qpoint(dx: int, dy: int) -> QPoint:
     return QPoint(dx, dy)
 from PySide6.QtGui import (
-    QBrush, QColor, QFont, QFontMetrics, QLinearGradient, QPainter, QPainterPath, QPen,
-    QRadialGradient,
+    QColor, QFont, QFontMetrics, QPainter, QPainterPath, QPen,
 )
 from PySide6.QtWidgets import (
     QButtonGroup, QFrame, QGraphicsOpacityEffect, QHBoxLayout, QLabel, QLineEdit,
@@ -24,7 +23,8 @@ from loguru import logger
 
 from ..engine.curriculum_planner import LessonDetail, LessonSpec
 from . import theme
-from .debt_map import DebtMapWidget, score_from_lesson
+from .agent_discovery_view import _PixelLabel, _draw_pixel_text, _pixel_text_size
+from .debt_map import score_from_lesson
 from .icon_loader import load_icon
 from .inline_review_widget import InlineReviewWidget, _mini_md_to_html
 from .thinking_indicator import ThinkingIndicator
@@ -64,6 +64,62 @@ def _tone(color: str | QColor, alpha: int) -> QColor:
     return qcolor
 
 
+def _mono_font(point_size: int, weight: QFont.Weight = QFont.Weight.Normal) -> QFont:
+    font = QFont()
+    families = [name.strip().strip('"') for name in theme.FONT_MONO.split(",")]
+    if families and families[0]:
+        font.setFamily(families[0])
+    font.setStyleHint(QFont.StyleHint.Monospace)
+    font.setPointSize(point_size)
+    font.setWeight(weight)
+    return font
+
+
+LESSON_PRIMARY_QSS = f"""
+QPushButton {{
+    background: #1A1C1F;
+    color: {theme.FG};
+    border: 1px solid #3A3F46;
+    border-radius: {theme.RADIUS_LG}px;
+    padding: 7px 15px;
+    font-size: 12px;
+    font-weight: 600;
+}}
+QPushButton:hover {{
+    background: #25282D;
+    border-color: #6C737C;
+}}
+QPushButton:pressed {{
+    background: #111316;
+}}
+QPushButton:disabled {{
+    color: {theme.FG_FAINT};
+    background: #141619;
+    border-color: #25282D;
+}}
+"""
+
+
+LESSON_SECONDARY_QSS = f"""
+QPushButton {{
+    background: transparent;
+    color: {theme.FG_DIM};
+    border: 1px solid #2A2E34;
+    border-radius: {theme.RADIUS_LG}px;
+    padding: 7px 13px;
+    font-size: 12px;
+    font-weight: 600;
+}}
+QPushButton:hover {{
+    color: {theme.FG};
+    border-color: #5A626D;
+}}
+QPushButton:pressed {{
+    background: #141619;
+}}
+"""
+
+
 class _MiddleElideLabel(QLabel):
     """Label that keeps file identity readable at compact widths."""
 
@@ -93,10 +149,10 @@ class _ParagraphWidget(QFrame):
         self._md = paragraph_md
         self._review_widget: InlineReviewWidget | None = None
         self.setStyleSheet(
-            f"_ParagraphWidget {{ background: {theme.BG_SURFACE}; "
-            f"border: 1px solid {theme.BORDER_SOFT}; "
+            "_ParagraphWidget { background: rgba(14,15,17,222); "
+            "border: 1px solid rgba(255,255,255,18); "
             f"border-radius: {theme.RADIUS_LG}px; }}"
-            f"_ParagraphWidget:hover {{ border: 1px solid {theme.BORDER}; }}"
+            "_ParagraphWidget:hover { border: 1px solid rgba(255,255,255,42); }"
         )
         self._v = QVBoxLayout(self)
         self._v.setContentsMargins(18, 14, 18, 12)
@@ -113,7 +169,7 @@ class _ParagraphWidget(QFrame):
             title = QLabel(heading)
             title.setStyleSheet(
                 f"color: {theme.FG}; font-size: 14px; font-weight: 650; "
-                f"background: transparent; border-left: 3px solid {theme.ACCENT}; "
+                "background: transparent; border-left: 3px solid rgba(255,255,255,150); "
                 f"padding-left: 10px;"
             )
             self._v.addWidget(title)
@@ -139,12 +195,12 @@ class _ParagraphWidget(QFrame):
             pass
         self._review_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._review_btn.setStyleSheet(
-            f"QPushButton {{ background: transparent; color: {theme.FG_DIM}; "
-            f"border: 1px solid {theme.BORDER_SOFT}; "
+            f"QPushButton {{ background-color: transparent; color: {theme.FG_DIM}; "
+            "border-width: 1px; border-style: solid; border-color: #2A2E34; "
             f"border-radius: {theme.RADIUS_LG}px; "
             f"padding: 4px 10px; font-size: 11px; }}"
-            f"QPushButton:hover {{ color: {theme.ACCENT}; "
-            f"border: 1px solid {theme.ACCENT}; }}"
+            f"QPushButton:hover {{ color: {theme.FG}; "
+            "border-color: #5A626D; }"
         )
         self._review_btn.clicked.connect(self._on_review_clicked)
         btn_row.addWidget(self._review_btn)
@@ -197,7 +253,7 @@ class _CodeEvidenceGlyph(QFrame):
         rect = QRectF(self.rect()).adjusted(1.0, 2.0, -1.0, -2.0)
         mark = QRectF(rect.left() + 1, rect.top() + 4, 35.0, rect.height() - 8)
 
-        painter.setPen(QPen(_tone(theme.BORDER_HOT, 88), 0.9))
+        painter.setPen(QPen(QColor(255, 255, 255, 74), 0.9))
         painter.drawLine(mark.topLeft(), QPointF(mark.left() + 9, mark.top()))
         painter.drawLine(mark.topLeft(), QPointF(mark.left(), mark.top() + 9))
         painter.drawLine(mark.topRight(), QPointF(mark.right() - 9, mark.top()))
@@ -218,12 +274,12 @@ class _CodeEvidenceGlyph(QFrame):
         painter.drawText(mark, Qt.AlignmentFlag.AlignCenter, f"L{self._line}")
 
         rail_x = mark.right() + 7
-        painter.setPen(QPen(_tone(theme.BORDER_HOT, 62), 0.7))
+        painter.setPen(QPen(QColor(255, 255, 255, 54), 0.7))
         painter.drawLine(QPointF(rail_x, mark.center().y()), QPointF(rect.right() - 2, mark.center().y()))
         for i in range(2):
             x = rail_x + 6 + i * 6.5
-            painter.setBrush(_tone(theme.ACCENT, 42 + i * 14))
-            painter.setPen(QPen(_tone(theme.ACCENT, 78), 0.7))
+            painter.setBrush(QColor(255, 255, 255, 34 + i * 14))
+            painter.setPen(QPen(QColor(255, 255, 255, 66), 0.7))
             painter.drawEllipse(QPointF(x, mark.center().y()), 1.4, 1.4)
         painter.end()
 
@@ -265,9 +321,8 @@ class _CodeRefBar(QFrame):
         copy = QVBoxLayout()
         copy.setContentsMargins(0, 0, 0, 0)
         copy.setSpacing(2)
-        self._eyebrow_label = QLabel("代码证据坐标")
-        self._eyebrow_label.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 9px;")
-        copy.addWidget(self._eyebrow_label)
+        self._eyebrow_label = _PixelLabel("CODE EVIDENCE", scale=1, color=theme.FG_FAINT)
+        copy.addWidget(self._eyebrow_label, 0, Qt.AlignmentFlag.AlignLeft)
         code_row = QHBoxLayout()
         code_row.setContentsMargins(0, 0, 0, 0)
         code_row.setSpacing(8)
@@ -284,8 +339,8 @@ class _CodeRefBar(QFrame):
         self._line_badge = QLabel(f"L{line_text}")
         self._line_badge.setStyleSheet(
             f"color: {theme.FG}; font-size: 10px; font-weight: 700; "
-            f"background: {_tone(theme.BG_ELEVATED, 166).name(QColor.NameFormat.HexArgb)}; "
-            f"border: 1px solid {_tone(theme.BORDER_HOT, 92).name(QColor.NameFormat.HexArgb)}; "
+            "background: rgba(255,255,255,10); "
+            "border: 1px solid rgba(255,255,255,34); "
             f"border-radius: {theme.RADIUS_SM}px; padding: 1px 5px; "
             "font-family: Menlo, Monaco, monospace;"
         )
@@ -336,17 +391,12 @@ class _CodeRefBar(QFrame):
         glow = self._glow
 
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(0, 0, 0, 36 + int(18 * glow)))
+        painter.setBrush(QColor(0, 0, 0, 46 + int(20 * glow)))
         painter.drawRoundedRect(rect.adjusted(1.3, 2.0, -0.8, 1.4), theme.RADIUS_LG, theme.RADIUS_LG)
 
-        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        material.setColorAt(0.0, QColor(255, 255, 255, 11 + int(5 * glow)))
-        material.setColorAt(0.34, QColor(30, 35, 39, 230))
-        material.setColorAt(0.74, QColor(21, 24, 28, 238))
-        material.setColorAt(1.0, QColor(7, 8, 10, 34))
-        border = theme.FOCUS_RING if self.hasFocus() else theme.BORDER_HOT if glow > 0.45 else theme.BORDER_SOFT
-        painter.setBrush(QBrush(material))
-        painter.setPen(QPen(QColor(border), 1.0))
+        border_alpha = 96 if self.hasFocus() else 72 if glow > 0.45 else 26
+        painter.setBrush(QColor(13, 14, 16, 224 + int(18 * glow)))
+        painter.setPen(QPen(QColor(255, 255, 255, border_alpha), 1.0))
         painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
 
         inner = QPainterPath()
@@ -355,17 +405,13 @@ class _CodeRefBar(QFrame):
         painter.setClipPath(inner)
         painter.setPen(QPen(QColor(255, 255, 255, 10 + int(12 * glow)), 0.7))
         painter.drawLine(QPointF(rect.left() + 15, rect.top() + 9), QPointF(rect.right() - 15, rect.top() + 9))
-        painter.setPen(QPen(_tone(theme.BORDER_HOT, 24 + int(42 * glow)), 0.7))
+        painter.setPen(QPen(QColor(255, 255, 255, 14 + int(28 * glow)), 0.7))
         for x in (rect.left() + 76, rect.left() + rect.width() * 0.54, rect.right() - 22):
             painter.drawLine(QPointF(x, rect.top() + 14), QPointF(x, rect.bottom() - 14))
         painter.restore()
 
-        spine = QLinearGradient(QPointF(rect.left(), rect.top() + 7), QPointF(rect.left(), rect.bottom() - 7))
-        spine.setColorAt(0.0, QColor(255, 255, 255, 18 + int(18 * glow)))
-        spine.setColorAt(0.5, _tone(theme.ACCENT, 72 + int(56 * glow)))
-        spine.setColorAt(1.0, _tone(theme.STATUS_MASTERED, 46 + int(28 * glow)))
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QBrush(spine))
+        painter.setBrush(QColor(255, 255, 255, 126 if glow > 0.45 else 42))
         painter.drawRoundedRect(QRectF(rect.left(), rect.top() + 8, 3.2, rect.height() - 16), 1.6, 1.6)
 
         rail_y = rect.bottom() - 8
@@ -375,12 +421,12 @@ class _CodeRefBar(QFrame):
         painter.setPen(QPen(QColor(255, 255, 255, 12), 0.7))
         painter.drawLine(QPointF(rail_left, rail_y), QPointF(rail_right, rail_y))
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(_tone(theme.ACCENT, 22 + int(42 * glow)))
+        painter.setBrush(QColor(255, 255, 255, 20 + int(44 * glow)))
         painter.drawRoundedRect(QRectF(rail_left, rail_y - 0.7, (rail_right - rail_left) * (0.38 + glow * 0.24), 1.4), 0.7, 0.7)
-        for i, tone in enumerate((theme.ACCENT, theme.STATUS_MASTERED, theme.FG_DIM)):
+        for i, alpha in enumerate((78, 62, 42)):
             x = rail_left + (rail_right - rail_left) * i / 2
-            painter.setPen(QPen(_tone(tone, 76 if i < 2 else 42), 0.7))
-            painter.setBrush(_tone(tone, 34 if i < 2 else 18))
+            painter.setPen(QPen(QColor(255, 255, 255, alpha), 0.7))
+            painter.setBrush(QColor(255, 255, 255, 34 if i < 2 else 18))
             painter.drawEllipse(QPointF(x, rail_y), 1.7, 1.7)
         painter.end()
 
@@ -492,12 +538,8 @@ class _ExerciseValidationSignal(QFrame):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        material.setColorAt(0.0, QColor(255, 255, 255, 9))
-        material.setColorAt(0.42, _tone(theme.DEBT_PRIMARY, 19))
-        material.setColorAt(1.0, QColor(0, 0, 0, 0))
         painter.setPen(QPen(QColor(255, 255, 255, 21), 1))
-        painter.setBrush(QBrush(material))
+        painter.setBrush(QColor(13, 14, 16, 214))
         painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
         painter.end()
 
@@ -529,12 +571,8 @@ class _ExerciseValidationPath(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(4, 6, -4, -6)
 
-        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        material.setColorAt(0.0, QColor(255, 255, 255, 9))
-        material.setColorAt(0.48, _tone(theme.DEBT_PRIMARY, 20))
-        material.setColorAt(1.0, QColor(0, 0, 0, 22))
         painter.setPen(QPen(QColor(255, 255, 255, 14), 0.8))
-        painter.setBrush(QBrush(material))
+        painter.setBrush(QColor(14, 15, 17, 208))
         painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
 
         left = rect.left() + 15
@@ -556,12 +594,12 @@ class _ExerciseValidationPath(QFrame):
 
         active_span = 0.15 + 0.7 * self._phase
         pulse_x = left + width * active_span
-        painter.setPen(QPen(_tone(theme.ACCENT, 72), 1.7))
+        painter.setPen(QPen(QColor(255, 255, 255, 82), 1.7))
         painter.drawLine(QPointF(max(left, pulse_x - width * 0.18), y), QPointF(pulse_x, y))
 
         amp = min(8.0, rect.height() * 0.18)
         prev: QPointF | None = None
-        painter.setPen(QPen(_tone(theme.DEBT_PRIMARY, 62), 1.1))
+        painter.setPen(QPen(QColor(255, 255, 255, 50), 1.1))
         for sample in range(30):
             t = sample / 29
             point = QPointF(
@@ -575,20 +613,12 @@ class _ExerciseValidationPath(QFrame):
         active_index = int(self._phase * len(self._NODES)) % len(self._NODES)
         for index, (label, point) in enumerate(zip(self._NODES, points)):
             active = index == active_index
-            tone = theme.ACCENT if active else theme.DEBT_SECONDARY
             radius = 6.2 if active else 5.0
-            node = QLinearGradient(
-                QPointF(point.x() - radius, point.y() - radius),
-                QPointF(point.x() + radius, point.y() + radius),
-            )
-            node.setColorAt(0.0, QColor(255, 255, 255, 50 if active else 30))
-            node.setColorAt(0.48, _tone(tone, 120 if active else 74))
-            node.setColorAt(1.0, QColor(0, 0, 0, 58))
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QColor(0, 0, 0, 48))
             painter.drawEllipse(QPointF(point.x() + 1.1, point.y() + 1.9), radius + 2.4, radius + 2.4)
-            painter.setPen(QPen(_tone(tone, 124), 1))
-            painter.setBrush(QBrush(node))
+            painter.setPen(QPen(QColor(255, 255, 255, 100 if active else 48), 1))
+            painter.setBrush(QColor(255, 255, 255, 42 if active else 18))
             painter.drawEllipse(point, radius, radius)
 
             font = QFont()
@@ -604,11 +634,11 @@ class _AnswerMaterialSlot(QFrame):
     """Static material slot around the exercise answer input."""
 
     _STATE_TONES = {
-        "ready": theme.ACCENT,
-        "grading": theme.ACCENT,
-        "correct": theme.STATUS_MASTERED,
-        "partial": theme.STATUS_LEARNING,
-        "wrong": theme.GRADE_WRONG,
+        "ready": theme.FG_DIM,
+        "grading": theme.FG,
+        "correct": theme.FG,
+        "partial": theme.FG_DIM,
+        "wrong": theme.FG_DIM,
         "submitted": theme.FG_DIM,
     }
 
@@ -644,23 +674,20 @@ class _AnswerMaterialSlot(QFrame):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-        tone = self._STATE_TONES.get(self._state, theme.ACCENT)
+        tone = self._STATE_TONES.get(self._state, theme.FG_DIM)
         active = self._state != "submitted"
 
-        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        material.setColorAt(0.0, QColor(255, 255, 255, 9 if active else 5))
-        material.setColorAt(0.5, _tone(tone, 18 if active else 8))
-        material.setColorAt(1.0, QColor(0, 0, 0, 26))
-        painter.setPen(QPen(_tone(tone, 76 if active else 26), 1))
-        painter.setBrush(QBrush(material))
+        painter.setPen(QPen(QColor(255, 255, 255, 58 if active else 22), 1))
+        painter.setBrush(QColor(13, 14, 16, 222))
         painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
 
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(_tone(tone, 126 if self._state == "grading" else 82))
+        _ = tone
+        painter.setBrush(QColor(255, 255, 255, 126 if self._state == "grading" else 60))
         painter.drawRoundedRect(QRectF(rect.left() + 2, rect.top() + 8, 2.2, rect.height() - 16), 1.1, 1.1)
 
         floor = QRectF(rect.left() + 13, rect.bottom() - 7, rect.width() - 26, 1.8)
-        painter.setBrush(_tone(tone, 34 if active else 14))
+        painter.setBrush(QColor(255, 255, 255, 28 if active else 12))
         painter.drawRoundedRect(floor, 1, 1)
         painter.end()
 
@@ -696,8 +723,8 @@ class PredictOutputWidget(QFrame):
         self._answer_input: QLineEdit | None = None
         self._answer_slot: _AnswerMaterialSlot | None = None
         self.setStyleSheet(
-            f"PredictOutputWidget {{ background: {theme.BG_SURFACE}; "
-            f"border: 1px solid {theme.BORDER_SOFT}; "
+            "PredictOutputWidget { background: rgba(14,15,17,226); "
+            "border: 1px solid rgba(255,255,255,20); "
             f"border-radius: {theme.RADIUS_LG}px; }}"
         )
         v = QVBoxLayout(self)
@@ -720,6 +747,7 @@ class PredictOutputWidget(QFrame):
         title_box = QVBoxLayout()
         title_box.setContentsMargins(0, 0, 0, 0)
         title_box.setSpacing(2)
+        title_box.addWidget(_PixelLabel("VALIDATION NODE", scale=1, color=theme.FG_FAINT), 0, Qt.AlignmentFlag.AlignLeft)
         title = QLabel(title_text)
         title.setStyleSheet(
             f"color: {theme.FG}; font-size: 14px; font-weight: 700; "
@@ -760,10 +788,9 @@ class PredictOutputWidget(QFrame):
             f.setPointSize(10)
             self._code_view.setFont(f)
             self._code_view.setStyleSheet(
-                f"QTextBrowser {{ background: {theme.BG_EDITOR}; color: {theme.FG}; "
-                f"border: 1px solid {theme.BORDER_SOFT}; "
-                f"border-radius: {theme.RADIUS_LG}px; padding: 10px; "
-                f"selection-background-color: {theme.ACCENT_DIM}; }}"
+                f"QTextBrowser {{ background: #08090A; color: {theme.FG}; "
+                "border: 1px solid #25282D; "
+                f"border-radius: {theme.RADIUS_LG}px; padding: 10px; }}"
             )
             v.addWidget(self._code_view)
 
@@ -778,12 +805,12 @@ class PredictOutputWidget(QFrame):
             for i, opt in enumerate(options):
                 rb = QRadioButton(opt)
                 rb.setStyleSheet(
-                    f"QRadioButton {{ background: {theme.BG_PANEL}; color: {theme.FG}; "
-                    f"border: 1px solid {theme.BORDER_SOFT}; "
+                    f"QRadioButton {{ background: rgba(8,9,10,180); color: {theme.FG}; "
+                    "border: 1px solid rgba(255,255,255,20); "
                     f"border-radius: {theme.RADIUS_LG}px; "
                     f"padding: 7px 10px; font-size: 12px; }}"
-                    f"QRadioButton:hover {{ border: 1px solid {theme.BORDER_HOT}; }}"
-                    f"QRadioButton:checked {{ background: {theme.ACCENT_SOFT}; }}"
+                    "QRadioButton:hover { border: 1px solid rgba(255,255,255,54); }"
+                    "QRadioButton:checked { background: rgba(255,255,255,14); }"
                 )
                 self._mcq_group.addButton(rb, i)
                 self._mcq_buttons.append(rb)
@@ -808,7 +835,7 @@ class PredictOutputWidget(QFrame):
         self._submit_btn = QPushButton("提交验证")
         self._submit_btn.setAccessibleName("提交例题答案")
         self._submit_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self._submit_btn.setStyleSheet(theme.PRIMARY_BTN_QSS)
+        self._submit_btn.setStyleSheet(LESSON_PRIMARY_QSS)
         self._submit_btn.clicked.connect(self._on_submit)
         ans_row.addWidget(self._submit_btn)
         v.addLayout(ans_row)
@@ -823,7 +850,7 @@ class PredictOutputWidget(QFrame):
             self._hint_btn.setStyleSheet(
                 f"QPushButton {{ background: transparent; color: {theme.FG_DIM}; "
                 f"border: none; text-align: left; padding: 0; font-size: 11px; }}"
-                f"QPushButton:hover {{ color: {theme.ACCENT}; }}"
+                f"QPushButton:hover {{ color: {theme.FG}; }}"
             )
             self._hint_text = hint
             self._hint_btn.clicked.connect(self._reveal_hint)
@@ -838,16 +865,17 @@ class PredictOutputWidget(QFrame):
         self._feedback_view.setVisible(False)
         self._feedback_view.setMaximumHeight(240)
         self._feedback_view.setStyleSheet(
-            f"QTextBrowser {{ background: {theme.BG_PANEL}; color: {theme.FG}; "
-            f"border: 1px solid {theme.BORDER_SOFT}; "
+            f"QTextBrowser {{ background: #08090A; color: {theme.FG}; "
+            "border: 1px solid #25282D; "
             f"border-radius: {theme.RADIUS_LG}px; padding: 10px; }}"
         )
         v.addWidget(self._feedback_view)
 
     def _pill_qss(self, color: str, background: str | None = None) -> str:
         return (
-            f"color: {color}; background: {background or theme.BG_ELEVATED}; "
-            f"border: 1px solid #343840; border-radius: {theme.RADIUS_LG}px; "
+            f"color: {color}; background: {background or 'rgba(255,255,255,10)'}; "
+            "border: 1px solid rgba(255,255,255,24); "
+            f"border-radius: {theme.RADIUS_LG}px; "
             "padding: 5px 9px; font-size: 11px; font-weight: 600;"
         )
 
@@ -860,7 +888,7 @@ class PredictOutputWidget(QFrame):
         self._submit_btn.setEnabled(False)
         self._submit_btn.setText("判分中…")
         self._grade_pill.setText("判分中")
-        self._grade_pill.setStyleSheet(self._pill_qss(theme.ACCENT, theme.BG_PANEL))
+        self._grade_pill.setStyleSheet(self._pill_qss(theme.FG, "rgba(255,255,255,10)"))
         if self._answer_slot is not None:
             self._answer_slot.set_state("grading")
         self._grade_indicator = _ExerciseValidationSignal()
@@ -911,12 +939,12 @@ class PredictOutputWidget(QFrame):
             self._grade_indicator = None
         label = {"correct": "通过", "partial": "接近", "wrong": "需修复"}.get(grade, "待确认")
         color = {
-            "correct": theme.GRADE_CORRECT,
-            "partial": theme.GRADE_PARTIAL,
-            "wrong":   theme.GRADE_WRONG,
+            "correct": theme.FG,
+            "partial": theme.FG_DIM,
+            "wrong":   theme.FG_DIM,
         }.get(grade, theme.FG_DIM)
         self._grade_pill.setText(label)
-        self._grade_pill.setStyleSheet(self._pill_qss(color, theme.BG_PANEL))
+        self._grade_pill.setStyleSheet(self._pill_qss(color, "rgba(255,255,255,10)"))
         if self._answer_slot is not None:
             self._answer_slot.set_state(grade if grade in {"correct", "partial", "wrong"} else "submitted")
         safe_feedback = html.escape(feedback or "")
@@ -952,8 +980,8 @@ class _CheckpointOrb(QFrame):
 
     def _tone(self) -> str:
         return {
-            "done": theme.STATUS_MASTERED,
-            "active": theme.ACCENT,
+            "done": theme.FG,
+            "active": theme.FG,
             "future": theme.FG_FAINT,
         }.get(self._state, theme.FG_FAINT)
 
@@ -972,13 +1000,8 @@ class _CheckpointOrb(QFrame):
         painter.setBrush(QColor(0, 0, 0, 76 if active else 52))
         painter.drawEllipse(QPointF(center.x() + 1.4, center.y() + 2.2), radius + 2.0, radius + 2.0)
 
-        orb = QRadialGradient(QPointF(center.x() - radius * 0.38, center.y() - radius * 0.44), radius * 1.8)
-        orb.setColorAt(0.0, QColor(255, 255, 255, 86 if active else 58 if done else 36))
-        orb.setColorAt(0.38, _tone(tone, 132 if active else 98 if done else 58))
-        orb.setColorAt(0.78, QColor(38, 43, 49, 226))
-        orb.setColorAt(1.0, QColor(0, 0, 0, 76))
-        painter.setBrush(QBrush(orb))
-        painter.setPen(QPen(_tone(tone, 148 if active else 106 if done else 70), 1.0))
+        painter.setBrush(QColor(22, 24, 27, 232 if active else 206))
+        painter.setPen(QPen(QColor(255, 255, 255, 118 if active else 74 if done else 36), 1.0))
         painter.drawEllipse(center, radius, radius)
 
         painter.setBrush(Qt.BrushStyle.NoBrush)
@@ -986,15 +1009,18 @@ class _CheckpointOrb(QFrame):
         painter.drawEllipse(center, radius * 0.58, radius * 0.33)
         painter.drawEllipse(center, radius * 0.33, radius * 0.58)
         if active:
-            painter.setPen(QPen(_tone(tone, 50), 0.8))
+            painter.setPen(QPen(QColor(255, 255, 255, 44), 0.8))
             painter.drawEllipse(center, radius + 3.4, radius + 3.4)
 
-        font = QFont()
-        font.setPointSize(8)
-        font.setBold(True)
-        painter.setFont(font)
-        painter.setPen(QColor(theme.FG if active or done else theme.FG_DIM))
-        painter.drawText(rect, Qt.AlignmentFlag.AlignCenter, f"{self._number:02d}")
+        node_text = f"{self._number:02d}"
+        node_size = _pixel_text_size(node_text, scale=1)
+        _draw_pixel_text(
+            painter,
+            QPointF(center.x() - node_size.width() / 2, center.y() - node_size.height() / 2),
+            node_text,
+            scale=1,
+            color=QColor(theme.FG if active or done else theme.FG_DIM),
+        )
         painter.end()
 
 
@@ -1032,8 +1058,8 @@ class _CheckpointNode(QFrame):
     def set_state(self, state: str) -> None:
         self._state = state
         self._tone_color = {
-            "done": theme.STATUS_MASTERED,
-            "active": theme.ACCENT,
+            "done": theme.FG,
+            "active": theme.FG,
             "future": theme.FG_FAINT,
         }.get(state, theme.FG_FAINT)
         title_color = theme.FG if state in {"active", "done"} else theme.FG_DIM
@@ -1054,29 +1080,18 @@ class _CheckpointNode(QFrame):
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
         active = self._state == "active"
         done = self._state == "done"
-        tone = QColor(self._tone_color)
+        _ = QColor(self._tone_color)
 
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QColor(0, 0, 0, 64 if active else 42))
         painter.drawRoundedRect(rect.adjusted(1.3, 2.0, -0.8, 1.4), theme.RADIUS_LG, theme.RADIUS_LG)
 
-        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        material.setColorAt(0.0, QColor(255, 255, 255, 14 if active else 9))
-        glow = QColor(tone)
-        glow.setAlpha(34 if active else 22 if done else 12)
-        material.setColorAt(0.42, glow)
-        material.setColorAt(0.76, QColor(35, 39, 45, 224 if active else 204))
-        material.setColorAt(1.0, QColor(0, 0, 0, 34))
-        painter.setBrush(QBrush(material))
-        painter.setPen(QPen(_tone(tone, 122 if active else 70 if done else 36), 1.0))
+        painter.setBrush(QColor(14, 15, 17, 230 if active else 208))
+        painter.setPen(QPen(QColor(255, 255, 255, 92 if active else 48 if done else 22), 1.0))
         painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
 
-        spine = QLinearGradient(QPointF(rect.left(), rect.top() + 6), QPointF(rect.left(), rect.bottom() - 6))
-        spine.setColorAt(0.0, QColor(255, 255, 255, 35 if active else 18))
-        spine.setColorAt(0.48, _tone(tone, 150 if active else 84 if done else 42))
-        spine.setColorAt(1.0, QColor(255, 255, 255, 10))
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QBrush(spine))
+        painter.setBrush(QColor(255, 255, 255, 136 if active else 64 if done else 24))
         painter.drawRoundedRect(QRectF(rect.left(), rect.top() + 8, 2.8, rect.height() - 16), 1.4, 1.4)
 
         rail_y = rect.bottom() - 8
@@ -1087,8 +1102,8 @@ class _CheckpointNode(QFrame):
         painter.drawLine(QPointF(rail_left, rail_y), QPointF(rail_right, rail_y))
         for i in range(3):
             x = rail_left + (rail_right - rail_left) * i / 2
-            painter.setPen(QPen(_tone(tone, 72 if active else 44), 0.7))
-            painter.setBrush(_tone(tone, 34 if active else 20))
+            painter.setPen(QPen(QColor(255, 255, 255, 68 if active else 36), 0.7))
+            painter.setBrush(QColor(255, 255, 255, 34 if active else 16))
             painter.drawEllipse(QPointF(x, rail_y), 1.6, 1.6)
 
         painter.end()
@@ -1173,22 +1188,102 @@ class _StepperBar(QFrame):
         self._apply_active(idx)
 
 
+class _LessonSignalMap(QFrame):
+    """Monochrome lesson signal map for loading and lesson cockpit states."""
+
+    _LABELS = {
+        "path": "路径",
+        "concept": "概念",
+        "test": "验证",
+        "arch": "归档",
+        "dep": "依赖",
+    }
+
+    def __init__(self, scores: dict[str, int], *, compact: bool = False, parent=None):
+        super().__init__(parent)
+        self._scores = dict(scores or {})
+        self._compact = compact
+        self.setMinimumSize(248 if not compact else 190, 138 if not compact else 106)
+        self.setAccessibleName("课程信号图谱")
+        self.setStyleSheet("background: transparent; border: none;")
+
+    def sizeHint(self) -> QSize:
+        return QSize(286 if not self._compact else 210, 156 if not self._compact else 116)
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+
+        painter.setPen(QPen(QColor(255, 255, 255, 22), 1))
+        painter.setBrush(QColor(13, 14, 16, 212))
+        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+        _draw_pixel_text(
+            painter,
+            QPointF(rect.left() + 14, rect.top() + 12),
+            "LEARNING GRAPH",
+            scale=1,
+            color=QColor(255, 255, 255, 90),
+        )
+
+        center = QPointF(rect.center().x(), rect.center().y() + 8)
+        radius_x = rect.width() * 0.29
+        radius_y = rect.height() * 0.25
+        keys = ["path", "concept", "test", "arch", "dep"]
+        points: list[tuple[str, QPointF, int]] = []
+        for i, key in enumerate(keys):
+            angle = -math.pi / 2 + i * math.tau / len(keys)
+            point = QPointF(center.x() + math.cos(angle) * radius_x, center.y() + math.sin(angle) * radius_y)
+            points.append((key, point, max(1, min(5, int(self._scores.get(key, 2) or 2)))))
+
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(QColor(255, 255, 255, 18), 0.8))
+        for scale in (0.52, 0.78, 1.0):
+            painter.drawEllipse(center, radius_x * scale, radius_y * scale)
+
+        for i, (_key, point, _score) in enumerate(points):
+            next_point = points[(i + 1) % len(points)][1]
+            painter.setPen(QPen(QColor(255, 255, 255, 28), 0.8))
+            painter.drawLine(center, point)
+            painter.setPen(QPen(QColor(255, 255, 255, 18), 0.8))
+            painter.drawLine(point, next_point)
+
+        for key, point, score in points:
+            active = score >= 4
+            radius = 5.8 + score * 0.8
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(0, 0, 0, 56))
+            painter.drawEllipse(QPointF(point.x() + 1.2, point.y() + 1.8), radius + 2, radius + 2)
+            painter.setPen(QPen(QColor(255, 255, 255, 104 if active else 54), 1.0))
+            painter.setBrush(QColor(255, 255, 255, 32 if active else 16))
+            painter.drawEllipse(point, radius, radius)
+            painter.setFont(_mono_font(7, QFont.Weight.DemiBold))
+            painter.setPen(QColor(theme.FG if active else theme.FG_DIM))
+            painter.drawText(
+                QRectF(point.x() - 24, point.y() + radius + 3, 48, 12),
+                Qt.AlignmentFlag.AlignCenter,
+                f"{score}/5",
+            )
+
+        painter.setFont(_mono_font(8, QFont.Weight.DemiBold))
+        painter.setPen(QColor(theme.FG))
+        painter.drawText(QRectF(center.x() - 44, center.y() - 12, 88, 14), Qt.AlignmentFlag.AlignCenter, "复盘路径")
+        painter.setFont(_mono_font(7))
+        painter.setPen(QColor(theme.FG_FAINT))
+        label_text = " / ".join(self._LABELS.get(key, key) for key, _point, _score in points[:3])
+        painter.drawText(QRectF(center.x() - 78, center.y() + 4, 156, 14), Qt.AlignmentFlag.AlignCenter, label_text)
+        painter.end()
+
+
 class _LessonPill(QLabel):
     def __init__(self, text: str, *, tone: str = "neutral", parent=None):
         super().__init__(text, parent)
-        color = {
-            "accent": theme.ACCENT,
-            "mint": theme.DEBT_PRIMARY,
-            "amber": theme.DEBT_RISK,
-        }.get(tone, theme.FG_DIM)
-        bg = {
-            "accent": theme.ACCENT_SOFT,
-            "mint": "rgba(159,184,199,20)",
-            "amber": "rgba(182,168,137,20)",
-        }.get(tone, "rgba(255,255,255,18)")
+        color = theme.FG if tone == "accent" else theme.FG_DIM
+        bg = "rgba(255,255,255,12)" if tone == "accent" else "rgba(255,255,255,8)"
         self.setStyleSheet(
             f"QLabel {{ color: {color}; background: {bg}; "
-            f"border: 1px solid {theme.BORDER_SOFT}; "
+            "border: 1px solid rgba(255,255,255,22); "
             f"border-radius: {theme.RADIUS_LG}px; padding: 4px 9px; "
             f"font-size: 11px; }}"
         )
@@ -1198,11 +1293,7 @@ class _CockpitTile(QFrame):
     def __init__(self, title: str, body: str, *, tone: str = "accent", parent=None):
         super().__init__(parent)
         self.setObjectName("CockpitTile")
-        color = {
-            "mint": theme.DEBT_PRIMARY,
-            "amber": theme.DEBT_RISK,
-            "lilac": theme.DEBT_SECONDARY,
-        }.get(tone, theme.ACCENT)
+        color = theme.FG if tone == "accent" else theme.FG_DIM
         self.setStyleSheet(
             "QFrame#CockpitTile { background: transparent; border: none; }"
         )
@@ -1212,7 +1303,7 @@ class _CockpitTile(QFrame):
         title_label = QLabel(title)
         title_label.setStyleSheet(
             f"color: {color}; font-size: 11px; font-weight: 650; "
-            f"background: transparent; border-left: 3px solid {color}; "
+            "background: transparent; border-left: 3px solid rgba(255,255,255,120); "
             f"padding-left: 9px;"
         )
         v.addWidget(title_label)
@@ -1230,8 +1321,8 @@ class _LessonCockpit(QFrame):
         super().__init__(parent)
         self.setObjectName("LessonCockpit")
         self.setStyleSheet(
-            f"QFrame#LessonCockpit {{ background: {theme.BG_SURFACE}; "
-            f"border: 1px solid {theme.BORDER_SOFT}; "
+            "QFrame#LessonCockpit { background: rgba(14,15,17,228); "
+            "border: 1px solid rgba(255,255,255,22); "
             f"border-radius: {theme.RADIUS_LG}px; }}"
         )
         root = QVBoxLayout(self)
@@ -1243,6 +1334,7 @@ class _LessonCockpit(QFrame):
         top = QHBoxLayout()
         top.setContentsMargins(0, 0, 0, 0)
         top.setSpacing(8)
+        top.addWidget(_PixelLabel("LESSON NODE", scale=1, color=theme.FG_FAINT), 0)
         top.addWidget(_LessonPill(part_names.get(spec.part, f"Part {spec.part}"), tone="accent"))
         top.addWidget(_LessonPill(f"{spec.estimated_minutes} 分钟", tone="neutral"))
         top.addWidget(_LessonPill(f"{exercise_count or 1} 个完成动作", tone="amber"))
@@ -1265,7 +1357,7 @@ class _LessonCockpit(QFrame):
         console = QHBoxLayout()
         console.setContentsMargins(0, 0, 0, 0)
         console.setSpacing(14)
-        console.addWidget(DebtMapWidget(scores, compact=False), 3)
+        console.addWidget(_LessonSignalMap(scores), 3)
 
         tiles = QVBoxLayout()
         tiles.setContentsMargins(0, 0, 0, 0)
@@ -1322,12 +1414,9 @@ class _ArchiveReceiptSignal(QWidget):
         painter.setBrush(QColor(0, 0, 0, 68 if active else 48))
         painter.drawEllipse(QPointF(point.x() + 1.4, point.y() + 2.2), radius + 2.0, radius + 2.0)
 
-        node = QRadialGradient(QPointF(point.x() - radius * 0.38, point.y() - radius * 0.42), radius * 1.8)
-        node.setColorAt(0.0, QColor(255, 255, 255, 82 if active else 52))
-        node.setColorAt(0.38, _tone(tone, 132 if active else 82))
-        node.setColorAt(1.0, QColor(0, 0, 0, 70))
-        painter.setBrush(QBrush(node))
-        painter.setPen(QPen(_tone(tone, 142 if active else 86), 1.0))
+        _ = tone
+        painter.setBrush(QColor(255, 255, 255, 42 if active else 20))
+        painter.setPen(QPen(QColor(255, 255, 255, 108 if active else 58), 1.0))
         painter.drawEllipse(point, radius, radius)
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
@@ -1336,13 +1425,8 @@ class _ArchiveReceiptSignal(QWidget):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 4.5, -0.5, -4.5)
 
-        shell = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        shell.setColorAt(0.0, QColor(255, 255, 255, 12))
-        shell.setColorAt(0.42, _tone(theme.STATUS_MASTERED, 26))
-        shell.setColorAt(0.78, _tone(theme.ACCENT, 14))
-        shell.setColorAt(1.0, QColor(0, 0, 0, 26))
         painter.setPen(QPen(QColor(255, 255, 255, 24), 1.0))
-        painter.setBrush(QBrush(shell))
+        painter.setBrush(QColor(13, 14, 16, 218))
         painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
 
         floor = QRectF(rect.left() + 12, rect.bottom() - 25, rect.width() - 24, 16)
@@ -1375,9 +1459,9 @@ class _ArchiveReceiptSignal(QWidget):
         painter.setPen(QPen(QColor(0, 0, 0, 58), 3.0))
         painter.drawPath(curve)
         painter.drawPath(mirror)
-        painter.setPen(QPen(_tone(theme.STATUS_MASTERED, 100), 1.5))
+        painter.setPen(QPen(QColor(255, 255, 255, 94), 1.5))
         painter.drawPath(curve)
-        painter.setPen(QPen(_tone(theme.ACCENT, 70), 1.0))
+        painter.setPen(QPen(QColor(255, 255, 255, 54), 1.0))
         painter.drawPath(mirror)
 
         pulse_t = self._phase
@@ -1386,16 +1470,16 @@ class _ArchiveReceiptSignal(QWidget):
         trail_t = max(0.0, pulse_t - 0.16)
         trail_x = left.x() + (right.x() - left.x()) * trail_t
         trail_y = rect.center().y() - 1 + math.sin(trail_t * math.tau) * (rect.height() * 0.23)
-        painter.setPen(QPen(_tone(theme.STATUS_MASTERED, 116), 2.0))
+        painter.setPen(QPen(QColor(255, 255, 255, 112), 2.0))
         painter.drawLine(QPointF(trail_x, trail_y), QPointF(pulse_x, pulse_y))
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QColor(255, 255, 255, 120))
         painter.drawEllipse(QPointF(pulse_x, pulse_y), 2.5, 2.5)
 
         for label, point, tone, active in (
-            (self._NODES[0], left, theme.DEBT_SECONDARY, False),
-            (self._NODES[1], mid, theme.STATUS_MASTERED, True),
-            (self._NODES[2], right, theme.ACCENT, False),
+            (self._NODES[0], left, theme.FG_DIM, False),
+            (self._NODES[1], mid, theme.FG, True),
+            (self._NODES[2], right, theme.FG_DIM, False),
         ):
             self._draw_node(painter, point, tone, active=active)
             font = QFont()
@@ -1432,7 +1516,7 @@ class _ArchiveBanner(QFrame):
         copy.setSpacing(5)
         self._status_label = QLabel("知识路径已写回")
         self._status_label.setStyleSheet(
-            f"color: {theme.STATUS_MASTERED}; font-size: 12px; font-weight: 760; "
+            f"color: {theme.FG}; font-size: 12px; font-weight: 760; "
             "background: transparent;"
         )
         copy.addWidget(self._status_label)
@@ -1445,8 +1529,9 @@ class _ArchiveBanner(QFrame):
         self._next_label = QLabel("下一课准备中")
         self._next_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self._next_label.setStyleSheet(
-            f"color: {theme.ACCENT}; background: {theme.ACCENT_SOFT}; "
-            f"border: 1px solid {theme.BORDER_HOT}; border-radius: {theme.RADIUS_MD}px; "
+            f"color: {theme.FG}; background: rgba(255,255,255,10); "
+            "border: 1px solid rgba(255,255,255,26); "
+            f"border-radius: {theme.RADIUS_MD}px; "
             "padding: 6px 10px; font-size: 11px; font-weight: 700;"
         )
         row.addWidget(self._next_label, 0, Qt.AlignmentFlag.AlignVCenter)
@@ -1458,13 +1543,8 @@ class _ArchiveBanner(QFrame):
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QColor(0, 0, 0, 58))
         painter.drawRoundedRect(rect.adjusted(1.5, 2.0, -1.0, 1.6), theme.RADIUS_LG, theme.RADIUS_LG)
-        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        material.setColorAt(0.0, QColor(255, 255, 255, 13))
-        material.setColorAt(0.38, _tone(theme.STATUS_MASTERED, 30))
-        material.setColorAt(0.72, QColor(34, 39, 45, 228))
-        material.setColorAt(1.0, QColor(0, 0, 0, 35))
-        painter.setBrush(QBrush(material))
-        painter.setPen(QPen(_tone(theme.STATUS_MASTERED, 108), 1.0))
+        painter.setBrush(QColor(14, 15, 17, 230))
+        painter.setPen(QPen(QColor(255, 255, 255, 44), 1.0))
         painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
         painter.setPen(QPen(QColor(255, 255, 255, 30), 0.8))
         painter.drawLine(QPointF(rect.left() + 14, rect.top() + 1.2), QPointF(rect.right() - 14, rect.top() + 1.2))
@@ -1491,12 +1571,8 @@ class _LessonArchivePath(QWidget):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(4, 6, -4, -6)
-        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        material.setColorAt(0.0, QColor(255, 255, 255, 9))
-        material.setColorAt(0.45, _tone(theme.DEBT_PRIMARY, 20))
-        material.setColorAt(1.0, QColor(0, 0, 0, 22))
         painter.setPen(QPen(QColor(255, 255, 255, 15), 0.8))
-        painter.setBrush(QBrush(material))
+        painter.setBrush(QColor(14, 15, 17, 208))
         painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
 
         left = rect.left() + 16
@@ -1514,25 +1590,17 @@ class _LessonArchivePath(QWidget):
 
         painter.setPen(QPen(QColor(0, 0, 0, 48), 3.0))
         painter.drawLine(QPointF(left, y + 1.8), QPointF(right, y + 1.8))
-        painter.setPen(QPen(_tone(theme.DEBT_PRIMARY, 72), 1.5))
+        painter.setPen(QPen(QColor(255, 255, 255, 66), 1.5))
         painter.drawLine(QPointF(left, y), QPointF(right, y))
 
         for index, (label, point) in enumerate(zip(self._NODES, points)):
             active = index == len(self._NODES) - 1
-            tone = theme.DEBT_RISK if active else (theme.ACCENT if index == 1 else theme.DEBT_SECONDARY)
             radius = 6.4 if active else 5.1
-            node = QLinearGradient(
-                QPointF(point.x() - radius, point.y() - radius),
-                QPointF(point.x() + radius, point.y() + radius),
-            )
-            node.setColorAt(0.0, QColor(255, 255, 255, 52 if active else 30))
-            node.setColorAt(0.48, _tone(tone, 122 if active else 78))
-            node.setColorAt(1.0, QColor(0, 0, 0, 58))
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QColor(0, 0, 0, 48))
             painter.drawEllipse(QPointF(point.x() + 1.1, point.y() + 1.9), radius + 2.4, radius + 2.4)
-            painter.setPen(QPen(_tone(tone, 126), 1))
-            painter.setBrush(QBrush(node))
+            painter.setPen(QPen(QColor(255, 255, 255, 100 if active else 48), 1))
+            painter.setBrush(QColor(255, 255, 255, 42 if active else 18))
             painter.drawEllipse(point, radius, radius)
 
             font = QFont()
@@ -1555,8 +1623,9 @@ class _LessonActionDock(QFrame):
         self.setObjectName("LessonActionDock")
         self.setAccessibleName("课程收束动作栏")
         self.setStyleSheet(
-            f"QFrame#LessonActionDock {{ background: {theme.BG_SURFACE}; "
-            f"border: 1px solid {theme.BORDER_SOFT}; border-radius: {theme.RADIUS_LG}px; }}"
+            "QFrame#LessonActionDock { background: rgba(14,15,17,226); "
+            "border: 1px solid rgba(255,255,255,22); "
+            f"border-radius: {theme.RADIUS_LG}px; }}"
             "QLabel { background: transparent; }"
         )
         root = QVBoxLayout(self)
@@ -1595,7 +1664,7 @@ class _LessonActionDock(QFrame):
             self._ask_btn.setIcon(load_icon("message-circle", 14, theme.FG))
         except Exception:
             pass
-        self._ask_btn.setStyleSheet(theme.SECONDARY_BTN_QSS)
+        self._ask_btn.setStyleSheet(LESSON_SECONDARY_QSS)
         self._ask_btn.clicked.connect(self.ask_requested.emit)
         actions.addWidget(self._ask_btn)
 
@@ -1606,7 +1675,7 @@ class _LessonActionDock(QFrame):
             self._next_btn.setIcon(load_icon("check-circle", 14, "white"))
         except Exception:
             pass
-        self._next_btn.setStyleSheet(theme.PRIMARY_BTN_QSS)
+        self._next_btn.setStyleSheet(LESSON_PRIMARY_QSS)
         self._next_btn.clicked.connect(self.complete_requested.emit)
         actions.addWidget(self._next_btn)
         root.addLayout(actions)
@@ -1632,12 +1701,8 @@ class _LessonAssistPath(QWidget):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(4, 5, -4, -5)
-        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        material.setColorAt(0.0, QColor(255, 255, 255, 9))
-        material.setColorAt(0.48, _tone(theme.DEBT_RISK, 20))
-        material.setColorAt(1.0, QColor(0, 0, 0, 20))
         painter.setPen(QPen(QColor(255, 255, 255, 15), 0.8))
-        painter.setBrush(QBrush(material))
+        painter.setBrush(QColor(14, 15, 17, 208))
         painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
 
         left = rect.left() + 15
@@ -1648,25 +1713,17 @@ class _LessonAssistPath(QWidget):
 
         painter.setPen(QPen(QColor(0, 0, 0, 48), 3.0))
         painter.drawLine(QPointF(left, y + 1.7), QPointF(right, y + 1.7))
-        painter.setPen(QPen(_tone(theme.DEBT_RISK, 66), 1.4))
+        painter.setPen(QPen(QColor(255, 255, 255, 62), 1.4))
         painter.drawLine(QPointF(left, y), QPointF(right, y))
 
         for index, (label, point) in enumerate(zip(self._NODES, points)):
             active = index == len(self._NODES) - 1
-            tone = theme.ACCENT if active else (theme.DEBT_RISK if index == 0 else theme.DEBT_SECONDARY)
             radius = 6.2 if active else 5.0
-            node = QLinearGradient(
-                QPointF(point.x() - radius, point.y() - radius),
-                QPointF(point.x() + radius, point.y() + radius),
-            )
-            node.setColorAt(0.0, QColor(255, 255, 255, 50 if active else 30))
-            node.setColorAt(0.48, _tone(tone, 122 if active else 78))
-            node.setColorAt(1.0, QColor(0, 0, 0, 58))
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QColor(0, 0, 0, 48))
             painter.drawEllipse(QPointF(point.x() + 1.1, point.y() + 1.9), radius + 2.4, radius + 2.4)
-            painter.setPen(QPen(_tone(tone, 126), 1))
-            painter.setBrush(QBrush(node))
+            painter.setPen(QPen(QColor(255, 255, 255, 100 if active else 48), 1))
+            painter.setBrush(QColor(255, 255, 255, 42 if active else 18))
             painter.drawEllipse(point, radius, radius)
 
             font = QFont()
@@ -1688,8 +1745,9 @@ class _LessonAssistCard(QFrame):
         self.setObjectName("retry_capped_card")
         self.setAccessibleName("卡点求助交接卡")
         self.setStyleSheet(
-            f"QFrame#retry_capped_card {{ background: {theme.BG_SURFACE}; "
-            f"border: 1px solid {theme.BORDER_SOFT}; border-radius: {theme.RADIUS_LG}px; }}"
+            "QFrame#retry_capped_card { background: rgba(14,15,17,226); "
+            "border: 1px solid rgba(255,255,255,22); "
+            f"border-radius: {theme.RADIUS_LG}px; }}"
             "QLabel { background: transparent; }"
         )
         root = QVBoxLayout(self)
@@ -1727,7 +1785,7 @@ class _LessonAssistCard(QFrame):
             self._ask_btn.setIcon(load_icon("message-circle", 14, "white"))
         except Exception:
             pass
-        self._ask_btn.setStyleSheet(theme.PRIMARY_BTN_QSS)
+        self._ask_btn.setStyleSheet(LESSON_PRIMARY_QSS)
         self._ask_btn.clicked.connect(self.ask_requested.emit)
         actions.addWidget(self._ask_btn)
         root.addLayout(actions)
@@ -1743,9 +1801,9 @@ class _LessonEmptySignal(QWidget):
     """Static intake path before a lesson is selected."""
 
     _STEPS = (
-        ("项目", theme.DEBT_PRIMARY),
-        ("课程", theme.ACCENT),
-        ("练习", theme.STATUS_MASTERED),
+        ("项目", theme.FG_DIM),
+        ("课程", theme.FG),
+        ("练习", theme.FG_DIM),
     )
 
     def __init__(self, parent=None):
@@ -1761,12 +1819,8 @@ class _LessonEmptySignal(QWidget):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 2.5, -0.5, -2.5)
 
-        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        material.setColorAt(0.0, QColor(255, 255, 255, 8))
-        material.setColorAt(0.48, _tone(theme.DEBT_PRIMARY, 18))
-        material.setColorAt(1.0, QColor(0, 0, 0, 14))
         painter.setPen(QPen(QColor(255, 255, 255, 20), 1))
-        painter.setBrush(QBrush(material))
+        painter.setBrush(QColor(13, 14, 16, 214))
         painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
 
         floor = rect.adjusted(20, rect.height() * 0.58, -20, -9)
@@ -1792,18 +1846,11 @@ class _LessonEmptySignal(QWidget):
         for index, ((label, tone), point) in enumerate(zip(self._STEPS, points)):
             active = index == 1
             radius = 6.2 if active else 5.0
-            node = QLinearGradient(
-                QPointF(point.x() - radius, point.y() - radius),
-                QPointF(point.x() + radius, point.y() + radius),
-            )
-            node.setColorAt(0.0, QColor(255, 255, 255, 48 if active else 28))
-            node.setColorAt(0.52, _tone(tone, 118 if active else 76))
-            node.setColorAt(1.0, QColor(0, 0, 0, 64))
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QColor(0, 0, 0, 46))
             painter.drawEllipse(QPointF(point.x() + 1.1, point.y() + 1.9), radius + 2.2, radius + 2.2)
-            painter.setBrush(QBrush(node))
-            painter.setPen(QPen(_tone(tone, 122 if active else 86), 1.0))
+            painter.setBrush(QColor(255, 255, 255, 42 if active else 18))
+            painter.setPen(QPen(_tone(tone, 118 if active else 58), 1.0))
             painter.drawEllipse(point, radius, radius)
 
             font = QFont()
@@ -1827,8 +1874,8 @@ class _LessonEmptyPathCard(QFrame):
         self.setObjectName("LessonEmptyPathCard")
         self.setAccessibleName("课程复盘路径空状态")
         self.setStyleSheet(
-            f"QFrame#LessonEmptyPathCard {{ background: {theme.BG_SURFACE}; "
-            f"border: 1px solid {theme.BORDER_SOFT}; border-left: 3px solid {theme.ACCENT}; "
+            "QFrame#LessonEmptyPathCard { background: rgba(14,15,17,228); "
+            "border: 1px solid rgba(255,255,255,22); border-left: 3px solid rgba(255,255,255,136); "
             f"border-radius: {theme.RADIUS_LG}px; }}"
             "QLabel { background: transparent; }"
         )
@@ -1839,10 +1886,11 @@ class _LessonEmptyPathCard(QFrame):
         top = QHBoxLayout()
         top.setContentsMargins(0, 0, 0, 0)
         top.setSpacing(10)
+        top.addWidget(_PixelLabel("LESSON INTAKE", scale=1, color=theme.FG_FAINT), 0)
         badge = QLabel("课程路径待接入")
         badge.setStyleSheet(
-            f"color: {theme.ACCENT}; background: rgba(126,174,211,18); "
-            f"border: 1px solid {theme.BORDER_SOFT}; border-radius: 7px; "
+            f"color: {theme.FG}; background: rgba(255,255,255,10); "
+            "border: 1px solid rgba(255,255,255,24); border-radius: 7px; "
             "padding: 4px 8px; font-size: 10px; font-weight: 760;"
         )
         top.addWidget(badge, 0)
@@ -2014,8 +2062,8 @@ class LessonPage(QWidget):
         panel.setObjectName("LessonStatePanel")
         panel.setAccessibleName(title)
         panel.setStyleSheet(
-            f"QFrame#LessonStatePanel {{ background: {theme.BG_SURFACE}; "
-            f"border: 1px solid {theme.BORDER_SOFT}; "
+            "QFrame#LessonStatePanel { background: rgba(14,15,17,228); "
+            "border: 1px solid rgba(255,255,255,22); "
             f"border-radius: {theme.RADIUS_LG}px; }}"
         )
         row = QHBoxLayout(panel)
@@ -2025,11 +2073,7 @@ class LessonPage(QWidget):
         copy = QVBoxLayout()
         copy.setContentsMargins(0, 0, 0, 0)
         copy.setSpacing(8)
-        eyebrow = QLabel("知识路径")
-        eyebrow.setStyleSheet(
-            f"color: {theme.DEBT_RISK if risk else theme.ACCENT}; "
-            f"font-size: 11px; font-weight: 750; background: transparent;"
-        )
+        eyebrow = _PixelLabel("KNOWLEDGE PATH", scale=1, color=theme.FG_FAINT)
         copy.addWidget(eyebrow)
         title_label = QLabel(title)
         title_label.setWordWrap(True)
@@ -2048,7 +2092,7 @@ class LessonPage(QWidget):
         copy.addStretch(1)
         row.addLayout(copy, 3)
 
-        repair = DebtMapWidget(scores, compact=False)
+        repair = _LessonSignalMap(scores, compact=False)
         repair.setAccessibleName(f"{title}修复图谱")
         row.addWidget(repair, 4)
         return panel
@@ -2221,9 +2265,9 @@ class LessonPage(QWidget):
         不动 target 的 pos / opacity, 让答题区视觉上更稳.
         """
         color_map = {
-            "correct": theme.GRADE_CORRECT,   # 软绿 #5fb88f
-            "wrong":   theme.GRADE_WRONG,     # 软红 #d96b6b
-            "partial": theme.GRADE_PARTIAL,   # 暖橙 #c98c4a
+            "correct": "rgba(255,255,255,140)",
+            "wrong": "rgba(255,255,255,92)",
+            "partial": "rgba(255,255,255,112)",
         }
         color = color_map.get(grade)
         if not color:
