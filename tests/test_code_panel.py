@@ -49,6 +49,8 @@ def test_code_panel_initial_state_uses_evidence_intake_card(monkeypatch) -> None
         assert panel._empty_card._signal.accessibleName() == "代码证据接入信号"
         assert panel._file_label.text() == "等待代码证据接入"
         assert "项目 -> Python 文件 -> 选中行" in panel._empty_card._detail.text()
+        assert panel._route_strip.accessibleName() == "代码证据路径"
+        assert "等待代码证据" in panel._route_strip.accessibleDescription()
     finally:
         panel.close()
 
@@ -85,7 +87,7 @@ def test_code_panel_project_opens_first_python_file(monkeypatch, tmp_path) -> No
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication
 
-    from debrief.ui.code_panel import CodePanel, _FileEvidenceTreeDelegate
+    from debrief.ui.code_panel import CodePanel, _CodeEvidenceRouteStrip, _FileEvidenceTreeDelegate
 
     project = tmp_path / "py-project"
     project.mkdir()
@@ -105,6 +107,10 @@ def test_code_panel_project_opens_first_python_file(monkeypatch, tmp_path) -> No
         assert panel._file_label.text() == "app.py"
         assert panel._line_metric.text() == "2 行"
         assert panel._symbol_metric.text() == "1 个入口 · 1 类"
+        assert isinstance(panel._route_strip, _CodeEvidenceRouteStrip)
+        assert "app.py" in panel._route_strip.accessibleDescription()
+        assert "第 1 行" in panel._route_strip.accessibleDescription()
+        assert "QScrollBar:horizontal" in panel._code.styleSheet()
         assert isinstance(panel._tree.itemDelegate(), _FileEvidenceTreeDelegate)
         assert "QTreeView::item:selected { background: transparent;" in panel._tree.styleSheet()
         assert panel._tree.currentIndex().isValid()

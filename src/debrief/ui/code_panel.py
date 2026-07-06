@@ -128,6 +128,16 @@ class CodeView(QPlainTextEdit):
             f"QPlainTextEdit {{ background: {theme.BG_EDITOR}; "
             f"color: {theme.FG}; border: none; "
             f"selection-background-color: {theme.ACCENT_DIM}; }}"
+            "QPlainTextEdit QScrollBar:horizontal { background: #0D0E10; height: 8px; margin: 0; }"
+            "QPlainTextEdit QScrollBar::handle:horizontal { "
+            "background: rgba(255,255,255,54); border-radius: 4px; min-width: 28px; }"
+            "QPlainTextEdit QScrollBar::add-line:horizontal, "
+            "QPlainTextEdit QScrollBar::sub-line:horizontal { width: 0; height: 0; }"
+            "QPlainTextEdit QScrollBar:vertical { background: #0D0E10; width: 8px; margin: 0; }"
+            "QPlainTextEdit QScrollBar::handle:vertical { "
+            "background: rgba(255,255,255,54); border-radius: 4px; min-height: 28px; }"
+            "QPlainTextEdit QScrollBar::add-line:vertical, "
+            "QPlainTextEdit QScrollBar::sub-line:vertical { width: 0; height: 0; }"
         )
         f = QFont()
         families = [name.strip().strip('"') for name in theme.FONT_MONO.split(",")]
@@ -504,6 +514,116 @@ class _CodeEvidenceIntakeCard(QFrame):
         self.setAccessibleDescription(f"{title}。{body}")
 
 
+class _CodeEvidenceRouteStrip(QWidget):
+    """Compact route strip for the active code evidence context."""
+
+    _LABELS = ("项目", "文件", "行证据")
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._file = "等待文件"
+        self._line = 0
+        self._symbols = 0
+        self._lines = 0
+        self.setMinimumWidth(245)
+        self.setMaximumWidth(360)
+        self.setMinimumHeight(44)
+        self.setMaximumHeight(52)
+        self.setAccessibleName("代码证据路径")
+        self.setAccessibleDescription("等待项目 -> Python 文件 -> 行级证据")
+        self.setToolTip("本地项目、Python 文件和选中行的代码证据路径")
+        self.setStyleSheet("background: transparent;")
+
+    def set_context(self, file_label: str, *, line: int, lines: int, symbols: int) -> None:
+        self._file = file_label or "等待文件"
+        self._line = max(0, int(line))
+        self._lines = max(0, int(lines))
+        self._symbols = max(0, int(symbols))
+        focus = f"第 {self._line} 行" if self._line else "未选行"
+        self.setAccessibleDescription(
+            f"本地项目 -> {self._file} -> {focus}; {self._lines} 行, {self._symbols} 个入口"
+        )
+        self.update()
+
+    def reset(self, title: str) -> None:
+        self._file = title or "等待文件"
+        self._line = 0
+        self._lines = 0
+        self._symbols = 0
+        self.setAccessibleDescription(f"等待代码证据: {self._file}")
+        self.update()
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 4.5, -0.5, -4.5)
+
+        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
+        material.setColorAt(0.0, QColor(255, 255, 255, 9))
+        material.setColorAt(0.42, _tone(theme.ACCENT, 16))
+        material.setColorAt(1.0, QColor(0, 0, 0, 18))
+        painter.setPen(QPen(QColor(255, 255, 255, 16), 0.8))
+        painter.setBrush(QBrush(material))
+        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+
+        left = rect.left() + 17
+        right = rect.right() - 17
+        span = max(1.0, right - left)
+        y = rect.center().y() - 2
+
+        track = QLinearGradient(QPointF(left, y), QPointF(right, y))
+        track.setColorAt(0.0, _tone(theme.DEBT_PRIMARY, 36))
+        track.setColorAt(0.52, _tone(theme.ACCENT, 74))
+        track.setColorAt(1.0, _tone(theme.STATUS_MASTERED, 32))
+        painter.setPen(QPen(QBrush(track), 1.0))
+        painter.drawLine(QPointF(left, y), QPointF(right, y))
+
+        active_index = 2 if self._line else (1 if self._lines else 0)
+        points = [QPointF(left + span * index / 2, y) for index in range(3)]
+        for index, point in enumerate(points):
+            active = index == active_index
+            tone = theme.ACCENT if active else (theme.DEBT_PRIMARY if index < 2 else theme.STATUS_MASTERED)
+            radius = 6.8 if active else 4.8
+            node = QLinearGradient(
+                QPointF(point.x() - radius, point.y() - radius),
+                QPointF(point.x() + radius, point.y() + radius),
+            )
+            node.setColorAt(0.0, QColor(255, 255, 255, 64 if active else 32))
+            node.setColorAt(0.55, _tone(tone, 110 if active else 68))
+            node.setColorAt(1.0, QColor(0, 0, 0, 66))
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(0, 0, 0, 44))
+            painter.drawEllipse(QPointF(point.x() + 1.2, point.y() + 1.8), radius + 2.0, radius + 2.0)
+            painter.setBrush(QBrush(node))
+            painter.setPen(QPen(_tone(tone, 130 if active else 80), 0.9))
+            painter.drawEllipse(point, radius, radius)
+
+            font = QFont()
+            font.setPointSize(7)
+            font.setBold(active)
+            painter.setFont(font)
+            painter.setPen(QColor(theme.FG if active else theme.FG_DIM))
+            painter.drawText(
+                QRectF(point.x() - 34, rect.bottom() - 15, 68, 12),
+                Qt.AlignmentFlag.AlignCenter,
+                self._LABELS[index],
+            )
+
+        meta_font = QFont()
+        meta_font.setPointSize(7)
+        meta_font.setBold(True)
+        painter.setFont(meta_font)
+        painter.setPen(QColor(theme.FG_FAINT))
+        focus = f"LINE {self._line}" if self._line else "WAITING LINE"
+        painter.drawText(
+            QRectF(rect.left() + 10, rect.top() + 5, rect.width() - 20, 11),
+            Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
+            f"CODE EVIDENCE -> {focus}",
+        )
+        painter.end()
+
+
 class CodePanel(QWidget):
     file_opened = Signal(str, int)         # (file_path, line=1)
     line_focused = Signal(str, int, str)   # (file_path, line, line_text)
@@ -517,27 +637,30 @@ class CodePanel(QWidget):
 
         header = QFrame()
         header.setObjectName("CodeEvidenceHeader")
-        header.setMinimumHeight(66)
-        header.setMaximumHeight(74)
+        header.setMinimumHeight(76)
+        header.setMaximumHeight(86)
         header.setStyleSheet(
             f"QFrame#CodeEvidenceHeader {{ background: {theme.BG_SURFACE}; "
             f"border: 1px solid {theme.BORDER_SOFT}; border-radius: {theme.RADIUS_LG}px; }}"
             "QLabel { background: transparent; }"
         )
         header_layout = QHBoxLayout(header)
-        header_layout.setContentsMargins(12, 9, 12, 9)
-        header_layout.setSpacing(10)
+        header_layout.setContentsMargins(13, 10, 13, 10)
+        header_layout.setSpacing(11)
 
         title_box = QVBoxLayout()
         title_box.setContentsMargins(0, 0, 0, 0)
         title_box.setSpacing(2)
-        title = QLabel("代码证据")
-        title.setStyleSheet(f"color: {theme.FG}; font-size: 13px; font-weight: 750;")
+        title = QLabel("CODE EVIDENCE")
+        title.setStyleSheet(f"color: {theme.ACCENT}; font-size: 10px; font-weight: 780;")
         self._file_label = QLabel("打开项目后自动载入第一份 Python 文件")
-        self._file_label.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 11px;")
+        self._file_label.setStyleSheet(f"color: {theme.FG}; font-size: 13px; font-weight: 720;")
         title_box.addWidget(title)
         title_box.addWidget(self._file_label)
         header_layout.addLayout(title_box, 1)
+
+        self._route_strip = _CodeEvidenceRouteStrip()
+        header_layout.addWidget(self._route_strip, 0, Qt.AlignmentFlag.AlignVCenter)
 
         self._line_metric = QLabel("0 行")
         self._line_metric.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -710,6 +833,17 @@ class CodePanel(QWidget):
             symbol_label += f" · {metrics['classes']} 类"
         self._symbol_metric.setText(symbol_label)
         self._symbol_metric.setToolTip(f"{metrics['non_empty']} 行有效代码线索")
+        current_line = 1
+        try:
+            current_line = max(1, self._code.textCursor().blockNumber() + 1)
+        except Exception:
+            current_line = 1
+        self._route_strip.set_context(
+            rel,
+            line=current_line,
+            lines=metrics["lines"],
+            symbols=metrics["symbols"],
+        )
 
     def _update_focus_context(self, line: int) -> None:
         snippet = self._code.get_line_text(line).strip()
@@ -717,6 +851,15 @@ class CodePanel(QWidget):
             snippet = snippet[:28] + "…"
         self._focus_metric.setText(f"第 {line} 行")
         self._focus_metric.setToolTip(snippet or "空行")
+        if self._current_file:
+            rel = self._rel(self._current_file)
+            metrics = _code_metrics(self._code.toPlainText())
+            self._route_strip.set_context(
+                rel,
+                line=line,
+                lines=metrics["lines"],
+                symbols=metrics["symbols"],
+            )
 
     def _show_evidence_intake(
         self,
@@ -741,6 +884,7 @@ class CodePanel(QWidget):
         self._symbol_metric.setToolTip("等待 Python 符号")
         self._focus_metric.setText("未选行")
         self._focus_metric.setToolTip(next_step)
+        self._route_strip.reset(title)
 
     def _rel(self, path: Path) -> str:
         if not self._project_root:
