@@ -349,6 +349,156 @@ class ProjectCard(QFrame):
         super().keyPressEvent(ev)
 
 
+class _DiagnosisReadinessRail(QFrame):
+    """Static readiness path for the selected project diagnosis."""
+
+    def __init__(self, order: list[str], parent=None):
+        super().__init__(parent)
+        self._order = list(order)
+        self.setMinimumHeight(48)
+        self.setMaximumHeight(52)
+        route = " -> ".join(self._order[:3]) if self._order else "先修路径"
+        self.setAccessibleName("复盘诊断准备轨道")
+        self.setAccessibleDescription(f"项目索引 -> 知识缺口 -> 课程入口; 建议路线: {route}")
+        self.setStyleSheet("background: transparent; border: none;")
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 3.5, -0.5, -2.5)
+
+        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
+        material.setColorAt(0.0, QColor(255, 255, 255, 8))
+        material.setColorAt(0.46, _with_alpha(theme.ACCENT, 16))
+        material.setColorAt(1.0, QColor(0, 0, 0, 18))
+        painter.setPen(QPen(QColor(255, 255, 255, 16), 1.0))
+        painter.setBrush(QBrush(material))
+        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+
+        labels = ("索引", "缺口", "课程")
+        left = rect.left() + 18
+        right = rect.right() - 18
+        y = rect.center().y() - 4
+        points = [
+            QPointF(left + (right - left) * index / (len(labels) - 1), y + (2 if index == 1 else 0))
+            for index in range(len(labels))
+        ]
+        painter.setPen(QPen(QColor(0, 0, 0, 48), 3.0))
+        painter.drawLine(points[0], points[-1])
+        progress = QLinearGradient(points[0], points[-1])
+        progress.setColorAt(0.0, _with_alpha(theme.ACCENT_MINT, 62))
+        progress.setColorAt(0.55, _with_alpha(theme.ACCENT, 94))
+        progress.setColorAt(1.0, _with_alpha(theme.DEBT_RISK, 42))
+        painter.setPen(QPen(QBrush(progress), 1.2))
+        painter.drawLine(points[0], points[-1])
+
+        for index, point in enumerate(points):
+            tone = (theme.ACCENT_MINT, theme.ACCENT, theme.DEBT_RISK)[index]
+            radius = 4.6 if index == 1 else 4.0
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(0, 0, 0, 44))
+            painter.drawEllipse(QPointF(point.x() + 1.0, point.y() + 1.5), radius + 2.0, radius + 2.0)
+            node = QLinearGradient(
+                QPointF(point.x() - radius, point.y() - radius),
+                QPointF(point.x() + radius, point.y() + radius),
+            )
+            node.setColorAt(0.0, QColor(255, 255, 255, 36))
+            node.setColorAt(0.54, _with_alpha(tone, 106))
+            node.setColorAt(1.0, QColor(0, 0, 0, 58))
+            painter.setBrush(QBrush(node))
+            painter.setPen(QPen(_with_alpha(tone, 108), 1.0))
+            painter.drawEllipse(point, radius, radius)
+
+        font = QFont()
+        font.setPointSize(8)
+        painter.setFont(font)
+        painter.setPen(QPen(QColor(theme.FG_DIM)))
+        for index, label in enumerate(labels):
+            painter.drawText(
+                QRectF(points[index].x() - 28, rect.bottom() - 16, 56, 12),
+                Qt.AlignmentFlag.AlignCenter,
+                label,
+            )
+        painter.end()
+
+
+class _DiagnosisReadinessDock(QFrame):
+    """Material action dock for entering the next project diagnosis."""
+
+    def __init__(self, project: AgentProject, order: list[str], parent=None):
+        super().__init__(parent)
+        self.setObjectName("DiagnosisReadinessDock")
+        self.setMinimumWidth(132)
+        self.setAccessibleName("复盘诊断准备舱")
+        self.setAccessibleDescription(
+            f"诊断准备就绪; 预计修复 {max(1, len(order))} 类知识缺口; 最近 {_short_date(project.last_active)}"
+        )
+        self.setStyleSheet("QFrame#DiagnosisReadinessDock { background: transparent; border: none; }")
+
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(12, 12, 12, 12)
+        layout.setSpacing(8)
+        layout.addStretch(1)
+
+        status = QLabel("诊断准备就绪")
+        status.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        status.setStyleSheet(
+            f"color: {theme.ACCENT}; font-size: 11px; font-weight: 760; background: transparent;"
+        )
+        layout.addWidget(status)
+
+        self._rail = _DiagnosisReadinessRail(order)
+        layout.addWidget(self._rail)
+
+        impact = QLabel(f"{max(1, len(order))} 类缺口待修复")
+        impact.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        impact.setWordWrap(False)
+        impact.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 11px; background: transparent;")
+        layout.addWidget(impact)
+
+        action = QLabel("进入诊断")
+        action.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        action.setStyleSheet(
+            f"color: {theme.FG}; background: rgba(126,174,211,42); "
+            f"border: 1px solid {theme.BORDER_HOT}; border-radius: 12px; "
+            f"padding: 9px 14px; font-size: 13px; font-weight: 760;"
+        )
+        layout.addWidget(action)
+
+        hint = QLabel(_short_date(project.last_active))
+        hint.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        hint.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 11px; background: transparent;")
+        layout.addWidget(hint)
+        layout.addStretch(1)
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(0, 0, 0, 46))
+        painter.drawRoundedRect(rect.adjusted(2.0, 4.0, -2.0, 2.0), theme.RADIUS_LG + 1, theme.RADIUS_LG + 1)
+
+        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
+        material.setColorAt(0.0, QColor(255, 255, 255, 9))
+        material.setColorAt(0.42, _with_alpha(theme.ACCENT_CYAN, 13))
+        material.setColorAt(1.0, QColor(0, 0, 0, 24))
+        painter.setPen(QPen(QColor(255, 255, 255, 16), 1.0))
+        painter.setBrush(QBrush(material))
+        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+
+        top_light = QLinearGradient(QPointF(rect.left() + 10, rect.top()), QPointF(rect.right() - 10, rect.top()))
+        top_light.setColorAt(0.0, _with_alpha(theme.ACCENT, 0))
+        top_light.setColorAt(0.42, _with_alpha(theme.ACCENT, 48))
+        top_light.setColorAt(1.0, _with_alpha(theme.ACCENT_MINT, 0))
+        painter.setPen(QPen(QBrush(top_light), 1.0))
+        painter.drawLine(QPointF(rect.left() + 10, rect.top() + 1.2), QPointF(rect.right() - 10, rect.top() + 1.2))
+        painter.end()
+        super().paintEvent(event)
+
+
 class DiagnosisPanel(QFrame):
     """The selected agent's recommended next review."""
     clicked = Signal(str)
@@ -453,36 +603,7 @@ class DiagnosisPanel(QFrame):
 
         self._root.addWidget(DebtMapWidget(scores, compact=False, hero=True), 7)
 
-        action_box = QVBoxLayout()
-        action_box.setContentsMargins(0, 0, 0, 0)
-        action_box.setSpacing(10)
-        action_box.addStretch(1)
-        status = QLabel("诊断准备就绪")
-        status.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        status.setStyleSheet(
-            f"color: {theme.ACCENT}; font-size: 11px; font-weight: 700; "
-            f"background: transparent;"
-        )
-        action_box.addWidget(status)
-        impact = QLabel("预计修复 3 类知识缺口")
-        impact.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        impact.setWordWrap(True)
-        impact.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 11px; background: transparent;")
-        action_box.addWidget(impact)
-        action = QLabel("进入诊断")
-        action.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        action.setStyleSheet(
-            f"color: white; background: {theme.ACCENT_ACTION}; "
-            f"border-radius: 12px; padding: 10px 18px; "
-            f"font-size: 13px; font-weight: 750;"
-        )
-        action_box.addWidget(action)
-        hint = QLabel(_short_date(project.last_active))
-        hint.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        hint.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 11px; background: transparent;")
-        action_box.addWidget(hint)
-        action_box.addStretch(1)
-        self._root.addLayout(action_box, 1)
+        self._root.addWidget(_DiagnosisReadinessDock(project, order), 1)
 
     def _dispose_layout_item(self, item) -> None:
         widget = item.widget()
