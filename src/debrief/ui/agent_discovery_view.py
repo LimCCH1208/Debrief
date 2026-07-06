@@ -11,7 +11,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import (
-    QBrush, QColor, QFont, QLinearGradient, QPainter, QPainterPath, QPen, QPolygonF,
+    QBrush, QColor, QFont, QLinearGradient, QPainter, QPainterPath, QPen, QPolygonF, QRadialGradient,
 )
 from PySide6.QtWidgets import (
     QFrame, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QSizePolicy,
@@ -463,10 +463,14 @@ class _AgentGlyph(QFrame):
         self._agent_id = agent_id
         self._active = False
         self._hovered = False
+        self._phase = 0.0
+        self._timer = QTimer(self)
+        self._timer.setInterval(96)
+        self._timer.timeout.connect(self._advance_phase)
         self.setFixedSize(64, 52)
         self.setAccessibleName(f"{agent_id} AI 记忆源节点")
-        self.setAccessibleDescription("统一的 debrief 来源协议图标, 用线框节点表示 agent 记忆入口")
-        self.setToolTip("AI source protocol")
+        self.setAccessibleDescription("统一的 debrief 来源协议核心, 用轨道节点表示 agent 记忆入口")
+        self.setToolTip("source protocol core")
         self.setStyleSheet("background: transparent; border: none;")
 
     def set_active(self, active: bool) -> None:
@@ -478,6 +482,26 @@ class _AgentGlyph(QFrame):
         if self._hovered != hovered:
             self._hovered = hovered
             self.update()
+
+    def showEvent(self, event):  # noqa: N802 - Qt override
+        super().showEvent(event)
+        if not theme.reduce_motion_enabled() and not self._timer.isActive():
+            self._timer.start()
+
+    def hideEvent(self, event):  # noqa: N802 - Qt override
+        if self._timer.isActive():
+            self._timer.stop()
+        super().hideEvent(event)
+
+    def _advance_phase(self) -> None:
+        if theme.reduce_motion_enabled():
+            self._timer.stop()
+            return
+        self.set_animation_phase(self._phase + 0.011)
+
+    def set_animation_phase(self, phase: float) -> None:
+        self._phase = phase % 1.0
+        self.update()
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)
@@ -492,7 +516,7 @@ class _AgentGlyph(QFrame):
         center = QPointF(shell.left() + 24.0, shell.center().y() - 1.0)
         label_size = _pixel_text_size(code, scale=1)
         label_x = shell.right() - label_size.width() - 1
-        aperture = QRectF(center.x() - 18.0, center.y() - 18.0, 36.0, 36.0)
+        aperture = QRectF(center.x() - 18.5, center.y() - 18.5, 37.0, 37.0)
 
         # A source should feel like an aperture in the interface, not a pasted app icon.
         painter.setBrush(Qt.BrushStyle.NoBrush)
@@ -517,19 +541,58 @@ class _AgentGlyph(QFrame):
                 painter.setBrush(QColor(242, 245, 248, min(70, alpha)))
                 painter.drawEllipse(point, 0.52, 0.52)
 
+        phase = self._phase
+        if theme.reduce_motion_enabled():
+            phase = 0.18
+        core_glow = QRadialGradient(center, 25.0)
+        core_glow.setColorAt(0.0, _with_alpha(accent, int(30 + intensity * 42)))
+        core_glow.setColorAt(0.38, QColor(255, 255, 255, int(13 + intensity * 18)))
+        core_glow.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QBrush(core_glow))
+        painter.drawEllipse(QPointF(center.x(), center.y() + 0.4), 23.6, 19.4)
+
+        painter.save()
+        painter.translate(center)
+        painter.rotate(-12)
         painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(QPen(QColor(255, 255, 255, int(22 + intensity * 54)), 0.72))
+        painter.setPen(QPen(QColor(245, 248, 250, int(22 + intensity * 38)), 0.64))
+        painter.drawEllipse(QRectF(-19.4, -7.4, 38.8, 14.8))
+        painter.rotate(55)
+        painter.setPen(QPen(QColor(245, 248, 250, int(17 + intensity * 32)), 0.58))
+        painter.drawEllipse(QRectF(-18.2, -6.7, 36.4, 13.4))
+        painter.restore()
+
+        for index, phase_offset in enumerate((0.0, 0.34, 0.68)):
+            t = (phase + phase_offset) % 1.0
+            angle = t * math.tau - 0.18
+            rx = 19.2 if index != 1 else 17.2
+            ry = 7.4 if index != 1 else 6.5
+            tilt = -0.18 + (0.92 if index == 1 else 0.0)
+            x = math.cos(angle) * rx
+            y = math.sin(angle) * ry
+            orbital = QPointF(
+                center.x() + x * math.cos(tilt) - y * math.sin(tilt),
+                center.y() + x * math.sin(tilt) + y * math.cos(tilt),
+            )
+            alpha = int(86 + intensity * 112) if index == 0 else int(42 + intensity * 78)
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(248, 250, 252, alpha))
+            painter.drawEllipse(orbital, 1.24 if index == 0 else 0.9, 1.24 if index == 0 else 0.9)
+
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(QColor(255, 255, 255, int(30 + intensity * 66)), 0.78))
         painter.drawEllipse(aperture)
-        painter.setPen(QPen(QColor(255, 255, 255, int(8 + intensity * 28)), 0.58))
+        painter.setPen(QPen(QColor(255, 255, 255, int(13 + intensity * 34)), 0.62))
         painter.drawEllipse(aperture.adjusted(7.2, 7.2, -7.2, -7.2))
         painter.setPen(QPen(_with_alpha(accent, int(28 + intensity * 88)), 0.82))
         painter.drawArc(aperture.adjusted(-2.8, -2.8, 2.8, 2.8), 34 * 16, 92 * 16)
         painter.drawArc(aperture.adjusted(-2.8, -2.8, 2.8, 2.8), 218 * 16, 74 * 16)
 
-        painter.setPen(QPen(QColor(245, 248, 250, int(18 + intensity * 48)), 0.58))
+        painter.setPen(QPen(QColor(245, 248, 250, int(16 + intensity * 44)), 0.52))
         for angle in (math.radians(18), math.radians(108), math.radians(198), math.radians(288)):
-            outer = QPointF(center.x() + math.cos(angle) * 20.8, center.y() + math.sin(angle) * 15.2)
-            inner = QPointF(center.x() + math.cos(angle) * 12.2, center.y() + math.sin(angle) * 8.9)
+            outer = QPointF(center.x() + math.cos(angle) * 21.0, center.y() + math.sin(angle) * 15.4)
+            inner = QPointF(center.x() + math.cos(angle) * 13.2, center.y() + math.sin(angle) * 9.7)
             painter.drawLine(outer, inner)
 
         self._draw_protocol_sigil(painter, center, intensity)
