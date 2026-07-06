@@ -48,6 +48,7 @@ def test_curriculum_sidebar_uses_repair_row_cards(monkeypatch) -> None:
         _CurriculumRegenerateCommandButton,
         _LessonListItem,
         _LessonNodeGlyph,
+        _LessonPartHeader,
         _LessonProgressRail,
     )
 
@@ -76,6 +77,13 @@ def test_curriculum_sidebar_uses_repair_row_cards(monkeypatch) -> None:
         assert "概念3" in current_card._meta_label.text()
         assert "证据1" in current_card._meta_label.text()
         assert "证据1" in current_card.accessibleDescription()
+        part_headers = [
+            view._sidebar.itemWidget(view._sidebar.item(i))
+            for i in range(view._sidebar.count())
+            if isinstance(view._sidebar.itemWidget(view._sidebar.item(i)), _LessonPartHeader)
+        ]
+        assert part_headers
+        assert part_headers[0].accessibleName() == "课程路径分段: PATH 01"
 
         lesson_items = [
             view._sidebar.item(i)

@@ -511,6 +511,21 @@ class _LessonRowCard(QFrame):
         painter.setBrush(QColor(255, 255, 255, 118 if self._active else 42 if self._hover else 16))
         painter.drawRect(QRectF(rect.left() + 0.4, rect.top() + 9, 1.1, rect.height() - 18))
 
+        path_x = rect.left() + 31.0
+        path = QLinearGradient(
+            QPointF(path_x, rect.top() + 3),
+            QPointF(path_x, rect.bottom() - 3),
+        )
+        path.setColorAt(0.0, QColor(255, 255, 255, 2))
+        path.setColorAt(0.45, QColor(255, 255, 255, 28 if self._active else 13 if self._hover else 7))
+        path.setColorAt(1.0, QColor(255, 255, 255, 2))
+        painter.setPen(QPen(QBrush(path), 0.7))
+        painter.drawLine(QPointF(path_x, rect.top() + 3), QPointF(path_x, rect.bottom() - 3))
+        for node_y in (rect.top() + 10, rect.bottom() - 10):
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(246, 248, 250, 58 if self._active else 28 if self._hover else 14))
+            painter.drawEllipse(QPointF(path_x, node_y), 1.25, 1.25)
+
         spine_x = rect.left() + 14
         painter.setPen(QPen(QColor(255, 255, 255, 13 if self._active else 6), 0.55))
         painter.drawLine(QPointF(spine_x, rect.top() + 16), QPointF(spine_x, rect.bottom() - 16))
@@ -569,6 +584,63 @@ class _LessonRowCard(QFrame):
             ev.accept()
             return
         super().keyPressEvent(ev)
+
+
+class _LessonPartHeader(QFrame):
+    """Dematerialized section chip between lesson-path groups."""
+
+    def __init__(self, part: int, title: str, parent=None):
+        super().__init__(parent)
+        self._part = int(part)
+        self._title = title
+        self.setFixedHeight(28)
+        self.setAccessibleName(f"课程路径分段: PATH {self._part:02d}")
+        self.setAccessibleDescription(title)
+        self.setStyleSheet("background: transparent; border: none;")
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 3.5, -0.5, -2.5)
+
+        _paint_corner_frame(painter, rect, alpha=11, corner=6.0)
+        rail = QLinearGradient(
+            QPointF(rect.left() + 8, rect.center().y()),
+            QPointF(rect.right() - 8, rect.center().y()),
+        )
+        rail.setColorAt(0.0, QColor(255, 255, 255, 24))
+        rail.setColorAt(0.42, QColor(255, 255, 255, 8))
+        rail.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(rail), 0.62))
+        painter.drawLine(
+            QPointF(rect.left() + 8, rect.center().y()),
+            QPointF(rect.right() - 8, rect.center().y()),
+        )
+
+        code = f"PATH {self._part:02d}"
+        _draw_pixel_text(
+            painter,
+            QPointF(rect.left() + 8, rect.top() + 6),
+            code,
+            scale=1,
+            color=QColor(247, 249, 251, 126),
+        )
+        painter.setFont(_mono_font(8, QFont.Weight.DemiBold))
+        painter.setPen(QColor(theme.FG_FAINT))
+        painter.drawText(
+            QRectF(rect.left() + 72, rect.top() + 2, rect.width() - 92, rect.height() - 2),
+            Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft,
+            _elide_middle(self._title, 20),
+        )
+        for index in range(3):
+            x = rect.right() - 26 + index * 7
+            active = index == 0
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(246, 248, 250, 64 if active else 28))
+            radius = 1.35 if active else 1.0
+            painter.drawEllipse(QPointF(x, rect.center().y()), radius, radius)
+        painter.end()
 
 
 class _LessonListItem(QListWidgetItem):
@@ -1542,22 +1614,12 @@ class CurriculumView(QWidget):
         prev_part = None
         for i, spec in enumerate(self._curriculum.skeleton):
             if spec.part != prev_part:
-                # Workflow B+: Part 标题前置 "▎" Unicode 竖线 (U+258E) 模拟左 accent 竖线,
-                # 配合 Medium 500 (QListWidgetItem 框架不支持 border-left, 用字符模拟最稳)
                 title_text = part_titles.get(spec.part, f"Part {spec.part}")
-                header = QListWidgetItem(f"PATH {spec.part:02d} / {title_text}")
+                header = QListWidgetItem("")
                 header.setSizeHint(QSize(0, 28))
                 header.setFlags(Qt.ItemFlag.NoItemFlags)  # 不可选
-                f = header.font()
-                mono_family = theme.FONT_MONO.split(",")[0].strip(' "')
-                if mono_family:
-                    f.setFamily(mono_family)
-                f.setBold(True)
-                f.setPointSize(10)
-                f.setWeight(QFont.Weight.Medium)
-                header.setFont(f)
-                header.setForeground(QBrush(QColor(theme.FG_FAINT)))
                 self._sidebar.addItem(header)
+                self._sidebar.setItemWidget(header, _LessonPartHeader(spec.part, title_text))
                 prev_part = spec.part
             item = _LessonListItem(spec, i)
             self._sidebar.addItem(item)
