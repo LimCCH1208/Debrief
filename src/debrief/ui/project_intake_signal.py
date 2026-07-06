@@ -133,24 +133,24 @@ class ProjectIntakeSignal(QFrame):
         painter.end()
 
     def _paint_shell(self, painter: QPainter, rect: QRectF) -> None:
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(255, 255, 255, 4))
-        painter.drawRoundedRect(
-            QRectF(rect.left() + rect.width() * 0.18, rect.top() + 1, rect.width() * 0.58, rect.height() - 2),
-            theme.RADIUS_LG,
-            theme.RADIUS_LG,
-        )
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(QColor(255, 255, 255, 13), 0.72))
+        corner = 13.0
+        painter.drawLine(QPointF(rect.left(), rect.top() + corner), QPointF(rect.left(), rect.top()))
+        painter.drawLine(QPointF(rect.left(), rect.top()), QPointF(rect.left() + corner, rect.top()))
+        painter.drawLine(QPointF(rect.right() - corner, rect.top()), QPointF(rect.right(), rect.top()))
+        painter.drawLine(QPointF(rect.right(), rect.top()), QPointF(rect.right(), rect.top() + corner))
+        painter.drawLine(QPointF(rect.left(), rect.bottom() - corner), QPointF(rect.left(), rect.bottom()))
+        painter.drawLine(QPointF(rect.left(), rect.bottom()), QPointF(rect.left() + corner, rect.bottom()))
+        painter.drawLine(QPointF(rect.right() - corner, rect.bottom()), QPointF(rect.right(), rect.bottom()))
+        painter.drawLine(QPointF(rect.right(), rect.bottom() - corner), QPointF(rect.right(), rect.bottom()))
 
-        painter.setPen(QPen(QColor(255, 255, 255, 18), 0.9))
-        painter.setBrush(QColor(2, 3, 5, 112))
-        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
-
-        painter.setPen(QPen(QColor(255, 255, 255, 30), 0.85))
+        painter.setPen(QPen(QColor(255, 255, 255, 20), 0.72))
         painter.drawLine(QPointF(rect.left() + 12, rect.top() + 1.2), QPointF(rect.right() - 12, rect.top() + 1.2))
 
         for index in range(3):
             y = rect.top() + 13 + index * 7
-            painter.setPen(QPen(QColor(255, 255, 255, 42 - index * 10), 1.0))
+            painter.setPen(QPen(QColor(255, 255, 255, 34 - index * 8), 1.0))
             painter.drawPoint(QPointF(rect.left() + 3, y))
 
     def _paint_compact(self, painter: QPainter, rect: QRectF) -> None:
@@ -259,13 +259,13 @@ class ProjectIntakeSignal(QFrame):
         )
 
         floor = QRectF(left - 8, rect.bottom() - (18 if self._compact else 24), span + 16, 11 if self._compact else 16)
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(255, 255, 255, 6))
-        painter.drawRoundedRect(floor, 5, 5)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(QColor(255, 255, 255, 5), 0.6))
+        painter.drawLine(QPointF(floor.left(), floor.center().y()), QPointF(floor.right(), floor.center().y()))
         for idx in range(4):
             t = (idx + 1) / 5
             x = left + span * t
-            painter.setPen(QPen(QColor(255, 255, 255, 12), 0.7))
+            painter.setPen(QPen(QColor(255, 255, 255, 8), 0.55))
             painter.drawLine(QPointF(x, floor.top() + 1), QPointF(x + (t - 0.5) * 18, floor.bottom() - 1))
 
         upper = QPainterPath()

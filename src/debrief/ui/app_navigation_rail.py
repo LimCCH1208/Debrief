@@ -4,7 +4,7 @@ from __future__ import annotations
 import math
 
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QFont, QLinearGradient, QPainter, QPen
+from PySide6.QtGui import QColor, QFont, QIcon, QLinearGradient, QPainter, QPen
 from PySide6.QtWidgets import QButtonGroup, QFrame, QHBoxLayout, QLabel, QSizePolicy, QToolButton, QWidget
 
 from . import theme
@@ -177,22 +177,32 @@ class _NavIconButton(QToolButton):
         rect = QRectF(self.rect()).adjusted(1.0, 1.0, -1.0, -1.0)
         checked = self.isChecked()
         hover = self.underMouse()
+        breath = 0.5 + 0.5 * math.sin(self._phase * math.tau)
 
         if checked or hover:
-            alpha = 18 if checked else 7
-            painter.setPen(QPen(QColor(255, 255, 255, 42 if checked else 24), 0.8))
-            painter.setBrush(QColor(255, 255, 255, alpha))
-            painter.drawRoundedRect(rect.adjusted(1.5, 1.5, -1.5, -1.5), 8, 8)
-        painter.end()
+            alpha = 48 if checked else 24
+            corner = 6.5
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.setPen(QPen(QColor(255, 255, 255, alpha), 0.62))
+            painter.drawLine(QPointF(rect.left() + 8, rect.top() + 6), QPointF(rect.left() + 8 + corner, rect.top() + 6))
+            painter.drawLine(QPointF(rect.left() + 8, rect.top() + 6), QPointF(rect.left() + 8, rect.top() + 6 + corner))
+            painter.drawLine(QPointF(rect.right() - 8 - corner, rect.top() + 6), QPointF(rect.right() - 8, rect.top() + 6))
+            painter.drawLine(QPointF(rect.right() - 8, rect.top() + 6), QPointF(rect.right() - 8, rect.top() + 6 + corner))
 
-        super().paintEvent(event)
-
-        painter = QPainter(self)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-        rect = QRectF(self.rect()).adjusted(1.0, 1.0, -1.0, -1.0)
-        checked = self.isChecked()
-        hover = self.underMouse()
-        breath = 0.5 + 0.5 * math.sin(self._phase * math.tau)
+        icon_size = self.iconSize()
+        icon_rect = QRectF(
+            rect.center().x() - icon_size.width() / 2,
+            rect.center().y() - icon_size.height() / 2 - 1,
+            icon_size.width(),
+            icon_size.height(),
+        )
+        self.icon().paint(
+            painter,
+            icon_rect.toRect(),
+            Qt.AlignmentFlag.AlignCenter,
+            mode=QIcon.Mode.Normal,
+            state=QIcon.State.On if checked else QIcon.State.Off,
+        )
 
         dot = QPointF(rect.center().x(), rect.bottom() - 4.5)
         painter.setPen(Qt.PenStyle.NoPen)
@@ -203,7 +213,7 @@ class _NavIconButton(QToolButton):
             painter.setPen(QPen(QColor(255, 255, 255, 52 + int(20 * breath)), 0.9))
             painter.drawLine(QPointF(rect.left() + 10, rect.bottom() - 1.1), QPointF(rect.right() - 10, rect.bottom() - 1.1))
             painter.setPen(QPen(QColor(255, 255, 255, 24 + int(12 * breath)), 0.6))
-            painter.drawEllipse(rect.center(), 13.5, 13.5)
+            painter.drawEllipse(rect.center(), 12.5, 12.5)
         painter.end()
 
 
