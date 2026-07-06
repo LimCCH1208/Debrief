@@ -94,6 +94,34 @@ def _alpha(color: str | QColor, value: int) -> QColor:
     return qcolor
 
 
+def _paint_corner_frame(
+    painter: QPainter,
+    rect: QRectF,
+    *,
+    alpha: int = 20,
+    corner: float = 14.0,
+) -> None:
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    painter.setPen(QPen(QColor(255, 255, 255, alpha), 0.72))
+    painter.drawLine(QPointF(rect.left(), rect.top() + corner), QPointF(rect.left(), rect.top()))
+    painter.drawLine(QPointF(rect.left(), rect.top()), QPointF(rect.left() + corner, rect.top()))
+    painter.drawLine(QPointF(rect.right() - corner, rect.top()), QPointF(rect.right(), rect.top()))
+    painter.drawLine(QPointF(rect.right(), rect.top()), QPointF(rect.right(), rect.top() + corner))
+    painter.drawLine(QPointF(rect.left(), rect.bottom() - corner), QPointF(rect.left(), rect.bottom()))
+    painter.drawLine(QPointF(rect.left(), rect.bottom()), QPointF(rect.left() + corner, rect.bottom()))
+    painter.drawLine(QPointF(rect.right() - corner, rect.bottom()), QPointF(rect.right(), rect.bottom()))
+    painter.drawLine(QPointF(rect.right(), rect.bottom() - corner), QPointF(rect.right(), rect.bottom()))
+
+
+def _paint_top_signal(painter: QPainter, rect: QRectF, *, alpha: int = 32) -> None:
+    signal = QLinearGradient(QPointF(rect.left() + 18, rect.top() + 1.2), QPointF(rect.right() - 18, rect.top() + 1.2))
+    signal.setColorAt(0.0, QColor(255, 255, 255, 0))
+    signal.setColorAt(0.34, QColor(255, 255, 255, alpha))
+    signal.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setPen(QPen(QBrush(signal), 0.72))
+    painter.drawLine(QPointF(rect.left() + 18, rect.top() + 1.2), QPointF(rect.right() - 18, rect.top() + 1.2))
+
+
 _NODE_DIM = "#7C8490"
 _NODE_MID = "#B7BFC8"
 _NODE_HOT = "#F2F5F8"
@@ -104,18 +132,16 @@ _PANEL_EDGE = "#30343B"
 
 def _pill_qss(color: str = theme.FG_DIM, background: str | None = None) -> str:
     return (
-        f"color: {color}; background: {background or '#15171A'}; "
-        f"border: 1px solid #30343B; border-radius: {theme.RADIUS_LG}px; "
-        f"padding: 5px 9px; font-size: 11px; font-weight: 650; font-family: {theme.FONT_MONO};"
+        f"color: {color}; background: transparent; "
+        "border: none; border-top: 1px solid rgba(255,255,255,28); "
+        f"padding: 5px 2px 2px 2px; font-size: 11px; font-weight: 650; font-family: {theme.FONT_MONO};"
     )
 
 
 def _status_bar_qss(color: str, border: str) -> str:
     return (
-        f"color: {color}; background: #101215; padding: 5px 10px; "
-        f"border: 1px solid #30343B; "
-        f"border-left: 3px solid {border}; "
-        f"border-radius: {theme.RADIUS_MD}px; "
+        f"color: {color}; background: transparent; padding: 5px 0 5px 10px; "
+        f"border: none; border-left: 2px solid {border}; "
         f"font-size: 11px; font-weight: 650; font-family: {theme.FONT_MONO};"
     )
 
@@ -138,21 +164,8 @@ class _RunCommandButton(QPushButton):
         engaged = enabled and (self.underMouse() or self.hasFocus() or self.isDown())
         pressed = enabled and self.isDown()
 
-        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        material.setColorAt(
-            0.0,
-            QColor(
-                11 if not pressed else 18,
-                12 if not pressed else 19,
-                14 if not pressed else 21,
-                246 if enabled else 160,
-            ),
-        )
-        material.setColorAt(0.58, QColor(3, 4, 5, 250 if enabled else 168))
-        material.setColorAt(1.0, QColor(14, 15, 17, 236 if enabled else 150))
-        painter.setPen(QPen(_alpha(_NODE_HOT, 96 if engaged else 52 if enabled else 22), 1.0))
-        painter.setBrush(material)
-        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+        _paint_corner_frame(painter, rect, alpha=34 if engaged else 18 if enabled else 8, corner=11.0)
+        _paint_top_signal(painter, rect, alpha=26 if engaged else 12)
 
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(_alpha(_NODE_HOT, 112 if engaged else 62 if enabled else 18))
@@ -281,13 +294,8 @@ class _PracticeRepairStrip(QWidget):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 3.5, -0.5, -3.5)
 
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(0, 0, 0, 42))
-        painter.drawRoundedRect(rect.adjusted(1.3, 3.0, -1.3, 1.5), theme.RADIUS_LG + 1, theme.RADIUS_LG + 1)
-
-        painter.setPen(QPen(QColor(255, 255, 255, 24), 1))
-        painter.setBrush(QColor(12, 14, 17, 242))
-        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+        _paint_corner_frame(painter, rect, alpha=15, corner=11.0)
+        _paint_top_signal(painter, rect, alpha=22)
 
         left = rect.left() + rect.width() * 0.16
         right = rect.right() - rect.width() * 0.30
@@ -370,9 +378,8 @@ class _PracticeOutputSignal(QWidget):
         rect = QRectF(self.rect()).adjusted(0.5, 1.5, -0.5, -1.5)
 
         tone = self._tone()
-        painter.setPen(QPen(QColor(255, 255, 255, 22), 1))
-        painter.setBrush(QColor(12, 14, 17, 240))
-        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+        _paint_corner_frame(painter, rect, alpha=14, corner=10.0)
+        _paint_top_signal(painter, rect, alpha=20)
 
         left = rect.left() + 16
         right = rect.right() - 16
@@ -476,9 +483,8 @@ class _PracticeOutputEmptySignal(QWidget):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 1.5, -0.5, -1.5)
 
-        painter.setPen(QPen(QColor(255, 255, 255, 20), 1))
-        painter.setBrush(QColor(12, 14, 17, 240))
-        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+        _paint_corner_frame(painter, rect, alpha=14, corner=10.0)
+        _paint_top_signal(painter, rect, alpha=18)
 
         floor = rect.adjusted(18, rect.height() * 0.58, -18, -9)
         vanishing = QPointF(rect.center().x(), rect.top() + 12)
@@ -562,8 +568,7 @@ class _PracticeOutputEmptyCard(QFrame):
         self.setObjectName("PracticeOutputEmptyCard")
         self.setAccessibleName("练习输出空状态")
         self.setStyleSheet(
-            f"QFrame#PracticeOutputEmptyCard {{ background: {_PANEL_BG}; "
-            f"border: 1px solid {_PANEL_EDGE}; border-radius: {theme.RADIUS_LG}px; }}"
+            "QFrame#PracticeOutputEmptyCard { background: transparent; border: none; }"
             "QLabel { background: transparent; }"
         )
         root = QVBoxLayout(self)
@@ -575,9 +580,9 @@ class _PracticeOutputEmptyCard(QFrame):
         top.setSpacing(9)
         self._badge = QLabel("验证待命")
         self._badge.setStyleSheet(
-            f"color: {theme.FG}; background: rgba(255,255,255,12); "
-            f"border: 1px solid {_PANEL_EDGE}; border-radius: 7px; "
-            f"padding: 4px 8px; font-size: 10px; font-weight: 760; font-family: {theme.FONT_MONO};"
+            f"color: {theme.FG}; background: transparent; "
+            "border: none; border-left: 1px solid rgba(255,255,255,44); "
+            f"padding: 4px 0 4px 8px; font-size: 10px; font-weight: 760; font-family: {theme.FONT_MONO};"
         )
         top.addWidget(self._badge, 0)
         self._detail = QLabel("代码证据 -> 隔离沙箱 -> 运行收据")
@@ -630,18 +635,27 @@ class _PracticeOutputEmptyCard(QFrame):
         if mode == "syntax":
             self._badge.setText("语法待修复")
             self._badge.setStyleSheet(
-                f"color: {theme.FG}; background: rgba(255,255,255,12); "
-                f"border: 1px solid {_PANEL_EDGE}; border-radius: 7px; "
-                f"padding: 4px 8px; font-size: 10px; font-weight: 760; font-family: {theme.FONT_MONO};"
+                f"color: {theme.FG}; background: transparent; "
+                "border: none; border-left: 1px solid rgba(255,255,255,44); "
+                f"padding: 4px 0 4px 8px; font-size: 10px; font-weight: 760; font-family: {theme.FONT_MONO};"
             )
         else:
             self._badge.setText("验证待命")
             self._badge.setStyleSheet(
-                f"color: {theme.FG}; background: rgba(255,255,255,12); "
-                f"border: 1px solid {_PANEL_EDGE}; border-radius: 7px; "
-                f"padding: 4px 8px; font-size: 10px; font-weight: 760; font-family: {theme.FONT_MONO};"
+                f"color: {theme.FG}; background: transparent; "
+                "border: none; border-left: 1px solid rgba(255,255,255,44); "
+                f"padding: 4px 0 4px 8px; font-size: 10px; font-weight: 760; font-family: {theme.FONT_MONO};"
             )
         self.setAccessibleDescription(f"{title}: {body}")
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        _paint_corner_frame(painter, rect, alpha=15, corner=12.0)
+        _paint_top_signal(painter, rect, alpha=22)
+        painter.end()
 
 
 class _PracticeSandboxBench(QFrame):
@@ -697,20 +711,8 @@ class _PracticeSandboxBench(QFrame):
         tone = self._STATE_TONES.get(self._state, _NODE_MID)
         active = self._state == "running"
 
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(0, 0, 0, 54))
-        painter.drawRoundedRect(rect.adjusted(0, 1.8, 0, 1.8), theme.RADIUS_LG, theme.RADIUS_LG)
-
-        painter.setPen(QPen(QColor(255, 255, 255, 28 if active else 20), 1))
-        painter.setBrush(QColor(10, 12, 15, 244))
-        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
-
-        rim = QLinearGradient(rect.topLeft(), QPointF(rect.right(), rect.top()))
-        rim.setColorAt(0.0, QColor(255, 255, 255, 62 if active else 34))
-        rim.setColorAt(0.46, QColor(255, 255, 255, 16))
-        rim.setColorAt(1.0, QColor(255, 255, 255, 0))
-        painter.setPen(QPen(QBrush(rim), 1.0))
-        painter.drawLine(QPointF(rect.left() + 10, rect.top() + 1), QPointF(rect.right() - 10, rect.top() + 1))
+        _paint_corner_frame(painter, rect, alpha=22 if active else 16, corner=14.0)
+        _paint_top_signal(painter, rect, alpha=32 if active else 24)
 
         floor = rect.adjusted(18, rect.height() * 0.75, -18, -9)
         if floor.height() > 6 and floor.width() > 80:
@@ -749,16 +751,8 @@ class _PracticeHeaderFrame(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
 
-        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        material.setColorAt(0.0, QColor(10, 12, 15, 232))
-        material.setColorAt(0.58, QColor(4, 5, 7, 244))
-        material.setColorAt(1.0, QColor(8, 9, 11, 232))
-        painter.setPen(QPen(QColor(255, 255, 255, 20), 1.0))
-        painter.setBrush(material)
-        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
-
-        painter.setPen(QPen(QColor(255, 255, 255, 34), 0.9))
-        painter.drawLine(QPointF(rect.left() + 12, rect.top() + 1.1), QPointF(rect.right() - 12, rect.top() + 1.1))
+        _paint_corner_frame(painter, rect, alpha=16, corner=13.0)
+        _paint_top_signal(painter, rect, alpha=28)
         painter.setPen(QPen(QColor(255, 255, 255, 7), 1))
         for x in range(int(rect.left()) + 26, int(rect.right()) - 20, 24):
             if (x // 24) % 3 == 0:
@@ -774,6 +768,30 @@ class _PracticeHeaderFrame(QFrame):
         command_line.setColorAt(1.0, QColor(255, 255, 255, 0))
         painter.setPen(QPen(command_line, 0.9))
         painter.drawLine(QPointF(rect.right() - 210, rect.center().y()), QPointF(rect.right() - 78, rect.center().y()))
+        painter.end()
+
+
+class _PracticeOutputFrame(QFrame):
+    """Thin receipt surface for sandbox output."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setObjectName("PracticeOutput")
+        self.setStyleSheet(
+            "QFrame#PracticeOutput { background: transparent; border: none; }"
+            "QLabel { background: transparent; }"
+        )
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        _paint_corner_frame(painter, rect, alpha=15, corner=13.0)
+        _paint_top_signal(painter, rect, alpha=22)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(238, 242, 244, 34))
+        painter.drawRoundedRect(QRectF(rect.left() + 2, rect.top() + 16, 1.6, rect.height() - 32), 0.8, 0.8)
         painter.end()
 
 
@@ -842,26 +860,20 @@ class ExercisePanel(QWidget):
         self._editor.setMinimumHeight(138)
         self._editor.setPlaceholderText("# 在这里写 Python 代码试试\n# 例: 实现一个带超时的协程\n")
         self._editor.setStyleSheet(
-            "QPlainTextEdit { background: #050607; color: #F2F2F7; "
-            "border: 1px solid #30343B; selection-background-color: rgba(255,255,255,34); "
+            "QPlainTextEdit { background: #020304; color: #F2F2F7; "
+            "border: none; selection-background-color: rgba(255,255,255,34); "
             "padding: 0; }"
-            "QPlainTextEdit QScrollBar:horizontal { background: #050607; height: 8px; margin: 0; }"
+            "QPlainTextEdit QScrollBar:horizontal { background: transparent; height: 8px; margin: 0; }"
             "QPlainTextEdit QScrollBar::handle:horizontal { background: rgba(255,255,255,40); border-radius: 4px; min-width: 28px; }"
             "QPlainTextEdit QScrollBar::add-line:horizontal, QPlainTextEdit QScrollBar::sub-line:horizontal { width: 0; }"
-            "QPlainTextEdit QScrollBar:vertical { background: #050607; width: 8px; margin: 0; }"
+            "QPlainTextEdit QScrollBar:vertical { background: transparent; width: 8px; margin: 0; }"
             "QPlainTextEdit QScrollBar::handle:vertical { background: rgba(255,255,255,40); border-radius: 4px; min-height: 28px; }"
             "QPlainTextEdit QScrollBar::add-line:vertical, QPlainTextEdit QScrollBar::sub-line:vertical { height: 0; }"
         )
         self._editor.error_state_changed.connect(self._on_error_state)
         splitter.addWidget(self._editor)
 
-        output_wrap = QFrame()
-        output_wrap.setObjectName("PracticeOutput")
-        output_wrap.setStyleSheet(
-            f"QFrame#PracticeOutput {{ background: #101215; "
-            f"border: 1px solid {_PANEL_EDGE}; border-radius: {theme.RADIUS_LG}px; }}"
-            "QLabel { background: transparent; }"
-        )
+        output_wrap = _PracticeOutputFrame()
         output_layout = QVBoxLayout(output_wrap)
         output_layout.setContentsMargins(10, 8, 10, 10)
         output_layout.setSpacing(7)
@@ -899,9 +911,8 @@ class ExercisePanel(QWidget):
         f.setPointSize(10)
         self._output.setFont(f)
         self._output.setStyleSheet(
-            f"QTextEdit {{ background: #090A0C; color: {theme.FG}; "
-            f"border: 1px solid {_PANEL_EDGE}; "
-            f"border-radius: {theme.RADIUS_LG}px; padding: 8px; }}"
+            f"QTextEdit {{ background-color: rgba(0,0,0,0); color: {theme.FG}; "
+            "border: 0px solid rgba(0,0,0,0); padding: 8px; }"
         )
         self._output.setPlaceholderText("运行结果会出现在这里")
         self._output_stack.addWidget(self._output)
