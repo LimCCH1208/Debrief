@@ -12,7 +12,12 @@ def test_exercise_panel_updates_verification_states(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication
 
-    from debrief.ui.exercise_panel import ExercisePanel, _PracticeOutputSignal, _PracticeSandboxBench
+    from debrief.ui.exercise_panel import (
+        ExercisePanel,
+        _PracticeHeaderFrame,
+        _PracticeOutputSignal,
+        _PracticeSandboxBench,
+    )
 
     app = QApplication.instance() or QApplication([])
     panel = ExercisePanel()
@@ -25,6 +30,10 @@ def test_exercise_panel_updates_verification_states(monkeypatch) -> None:
         assert panel._output_empty._signal.accessibleName() == "练习输出接入信号"
         assert panel._output_empty._title.text() == "等待沙箱验证"
         assert isinstance(panel._sandbox_bench, _PracticeSandboxBench)
+        assert isinstance(panel._header, _PracticeHeaderFrame)
+        assert panel._header.accessibleName() == "练习沙箱命令舱"
+        assert panel._run_btn.accessibleDescription() == "隔离 Python 沙箱中运行当前练习代码"
+        assert "rgba(255,255,255,6)" in panel._run_btn.styleSheet()
         assert panel._sandbox_bench.accessibleName() == "练习沙箱验证台"
         assert panel._sandbox_bench.accessibleDescription() == "练习验证台等待代码输入"
         assert not panel._repair_strip._timer.isActive()

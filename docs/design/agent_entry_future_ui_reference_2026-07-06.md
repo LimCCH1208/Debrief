@@ -791,3 +791,20 @@ the main code reader:
 Verification screenshot:
 
 - `tools/test_reports/ui_audit/368_lesson_exercise_code_viewport.png`
+
+## Practice Sandbox Command Header Follow-Up
+
+The standalone practice sandbox now matches the colder command-lab language:
+
+- The previous solid white `运行验证` button has been replaced by a transparent
+  cold-white command button. It keeps the play icon and clear action label, but
+  no longer breaks the black instrument surface.
+- The practice header is now a painted sandbox command chamber with thin
+  borders, a dot trace, a small side rail, and a subtle command line. This
+  borrows the Raycast command feeling without bringing in its saturated color.
+- The change is intentionally local to the command surface. Sandbox execution,
+  safety checks, repair strip behavior, and output receipts are unchanged.
+
+Verification screenshot:
+
+- `tools/test_reports/ui_audit/369_practice_sandbox_command_header.png`

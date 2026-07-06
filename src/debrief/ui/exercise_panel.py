@@ -9,8 +9,6 @@
 """
 from __future__ import annotations
 
-import ast
-import re
 import subprocess
 import sys
 import tempfile
@@ -19,11 +17,10 @@ from pathlib import Path
 
 from PySide6.QtCore import QPointF, QRectF, QObject, QSize, Qt, QThread, QTimer, Signal
 from PySide6.QtGui import (
-    QBrush, QColor, QFont, QLinearGradient, QPainter, QPen, QSyntaxHighlighter,
-    QTextCharFormat, QTextCursor,
+    QBrush, QColor, QFont, QLinearGradient, QPainter, QPen,
 )
 from PySide6.QtWidgets import (
-    QFrame, QHBoxLayout, QLabel, QPlainTextEdit, QPushButton, QSplitter, QStackedLayout,
+    QFrame, QHBoxLayout, QLabel, QPushButton, QSplitter, QStackedLayout,
     QTextEdit, QVBoxLayout, QWidget,
 )
 
@@ -108,24 +105,27 @@ _PANEL_EDGE = "#30343B"
 
 EXERCISE_PRIMARY_QSS = f"""
 QPushButton {{
-    background: #F1F3F5;
-    color: #090A0C;
-    border: 1px solid #FFFFFF;
+    background: rgba(255,255,255,6);
+    color: {theme.FG};
+    border: 1px solid rgba(255,255,255,44);
     border-radius: {theme.RADIUS_LG}px;
     padding: 7px 15px;
     font-size: 12px;
     font-weight: 680;
+    font-family: {theme.FONT_MONO};
 }}
 QPushButton:hover {{
-    background: #FFFFFF;
+    background: rgba(255,255,255,12);
+    border-color: rgba(255,255,255,78);
 }}
 QPushButton:pressed {{
-    background: #C9CED6;
+    background: rgba(255,255,255,18);
+    border-color: rgba(255,255,255,96);
 }}
 QPushButton:disabled {{
-    background: #17191D;
+    background: rgba(255,255,255,3);
     color: {theme.FG_FAINT};
-    border-color: #2E333A;
+    border-color: rgba(255,255,255,18);
 }}
 """
 
@@ -664,6 +664,53 @@ class _PracticeSandboxBench(QFrame):
         painter.end()
 
 
+class _PracticeHeaderFrame(QFrame):
+    """Thin command header for the practice sandbox."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setObjectName("PracticeHeader")
+        self.setAccessibleName("练习沙箱命令舱")
+        self.setAccessibleDescription("Python 隔离运行、超时边界和当前验证状态")
+        self.setStyleSheet(
+            "QFrame#PracticeHeader { background: transparent; border: none; }"
+            "QLabel { background: transparent; }"
+        )
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+
+        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
+        material.setColorAt(0.0, QColor(10, 12, 15, 232))
+        material.setColorAt(0.58, QColor(4, 5, 7, 244))
+        material.setColorAt(1.0, QColor(8, 9, 11, 232))
+        painter.setPen(QPen(QColor(255, 255, 255, 20), 1.0))
+        painter.setBrush(material)
+        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+
+        painter.setPen(QPen(QColor(255, 255, 255, 34), 0.9))
+        painter.drawLine(QPointF(rect.left() + 12, rect.top() + 1.1), QPointF(rect.right() - 12, rect.top() + 1.1))
+        painter.setPen(QPen(QColor(255, 255, 255, 7), 1))
+        for x in range(int(rect.left()) + 26, int(rect.right()) - 20, 24):
+            if (x // 24) % 3 == 0:
+                painter.drawPoint(QPointF(x, rect.center().y()))
+
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(236, 240, 242, 74))
+        painter.drawRoundedRect(QRectF(rect.left() + 2, rect.top() + 10, 2.2, rect.height() - 20), 1.1, 1.1)
+
+        command_line = QLinearGradient(QPointF(rect.right() - 210, rect.center().y()), QPointF(rect.right() - 78, rect.center().y()))
+        command_line.setColorAt(0.0, QColor(255, 255, 255, 0))
+        command_line.setColorAt(0.48, QColor(255, 255, 255, 38))
+        command_line.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(command_line, 0.9))
+        painter.drawLine(QPointF(rect.right() - 210, rect.center().y()), QPointF(rect.right() - 78, rect.center().y()))
+        painter.end()
+
+
 class ExercisePanel(QWidget):
     """真练习区: 编辑 + Run + 输出"""
     attempt_finished = Signal(str, str, str, int, int)  # code, stdout, stderr, exit_code, elapsed_ms
@@ -676,13 +723,8 @@ class ExercisePanel(QWidget):
         v.setContentsMargins(8, 8, 8, 8)
         v.setSpacing(8)
 
-        header = QFrame()
-        header.setObjectName("PracticeHeader")
-        header.setStyleSheet(
-            f"QFrame#PracticeHeader {{ background: #101215; "
-            f"border: 1px solid {_PANEL_EDGE}; border-radius: {theme.RADIUS_LG}px; }}"
-            "QLabel { background: transparent; }"
-        )
+        header = _PracticeHeaderFrame()
+        self._header = header
         head = QHBoxLayout(header)
         head.setContentsMargins(12, 9, 12, 9)
         head.setSpacing(10)
@@ -715,9 +757,10 @@ class ExercisePanel(QWidget):
 
         self._run_btn = QPushButton("运行验证")
         self._run_btn.setAccessibleName("运行练习代码")
+        self._run_btn.setAccessibleDescription("隔离 Python 沙箱中运行当前练习代码")
         self._run_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         try:
-            self._run_btn.setIcon(load_icon("play", 14, "#090A0C"))
+            self._run_btn.setIcon(load_icon("play", 14, theme.FG))
         except Exception:
             pass
         self._run_btn.setStyleSheet(EXERCISE_PRIMARY_QSS)
