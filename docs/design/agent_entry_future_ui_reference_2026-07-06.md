@@ -337,3 +337,32 @@ Verification screenshots:
 
 - `tools/test_reports/ui_audit/330_app_shell_oura_learning_pulse.png`
 - `tools/test_reports/ui_audit/331_home_widget_oura_learning_pulse.png`
+
+## Settings Model Link Pixel Follow-Up
+
+The macOS settings dialog now treats pixel typography as a machine-facing
+instrument layer rather than a retro skin:
+
+- The model link hero uses crisp 5x7 vector labels for `MODEL LINK`,
+  `READY`, `KEY MISS`, and node codes, while all Chinese teaching copy stays in
+  the normal system UI font.
+- Field slots now carry tiny route codes (`MODEL`, `KEY`, `BASE`, `TOK`,
+  `TEMP`) so the form reads more like a local model bus instead of a generic
+  account settings screen.
+- The previous multi-color field tones were removed. Readiness and missing-key
+  states are expressed through grayscale brightness, active node geometry, and
+  explicit Chinese text.
+- The right-side connection summary was reduced after screenshot review so the
+  route diagram and receipt rows no longer compete for the same vertical space.
+
+Reference links:
+
+- https://www.wix.com/blog/web-design-trends
+- https://www.figma.com/resource-library/web-design-trends/
+- https://www.awwwards.com/websites/minimal/
+
+Verification screenshots:
+
+- `tools/test_reports/ui_audit/332_settings_model_link_pixel_lab_ready.png`
+- `tools/test_reports/ui_audit/333_settings_model_link_pixel_lab_missing_key.png`
+- `tools/test_reports/ui_audit/334_settings_model_link_pixel_lab_compact.png`

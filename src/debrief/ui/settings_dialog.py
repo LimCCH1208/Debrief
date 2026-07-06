@@ -14,24 +14,76 @@ from PySide6.QtWidgets import (
 
 from ..data.config_store import ConfigManager
 from . import theme
+from .agent_discovery_view import _PixelLabel, _draw_pixel_text, _pixel_text_size
 from .icon_loader import load_icon
+
+
+_NODE_DIM = "#777F89"
+_NODE_MID = "#B7BFC8"
+_NODE_HOT = "#F2F5F8"
+_PANEL_BASE = "#0B0C0F"
+_PANEL_SURFACE = "#111318"
+_PANEL_LIFT = "#181B20"
+_PANEL_EDGE = "rgba(255,255,255,26)"
+
+_PRIMARY_LINK_BTN_QSS = f"""
+QPushButton {{
+    background: {_NODE_HOT};
+    color: #101113;
+    border: 1px solid rgba(255,255,255,190);
+    border-radius: {theme.RADIUS_LG}px;
+    padding: 7px 16px;
+    font-weight: 700;
+}}
+QPushButton:hover {{
+    background: #FFFFFF;
+    border-color: rgba(255,255,255,230);
+}}
+QPushButton:pressed {{
+    background: #D9DEE4;
+}}
+QPushButton:focus {{
+    border-color: rgba(255,255,255,230);
+}}
+"""
+
+_SECONDARY_LINK_BTN_QSS = f"""
+QPushButton {{
+    background: rgba(255,255,255,6);
+    color: {_NODE_MID};
+    border: 1px solid {_PANEL_EDGE};
+    border-radius: {theme.RADIUS_LG}px;
+    padding: 7px 14px;
+}}
+QPushButton:hover {{
+    color: {_NODE_HOT};
+    border-color: rgba(255,255,255,74);
+    background: rgba(255,255,255,12);
+}}
+QPushButton:pressed {{
+    background: rgba(255,255,255,18);
+}}
+QPushButton:focus {{
+    border-color: rgba(255,255,255,108);
+}}
+"""
 
 
 class _SettingsPill(QLabel):
     def __init__(self, text: str, *, tone: str = "neutral", parent=None):
         super().__init__(text, parent)
         color = {
-            "accent": theme.ACCENT,
-            "risk": theme.DEBT_RISK,
-        }.get(tone, theme.FG_DIM)
+            "accent": _NODE_HOT,
+            "risk": _NODE_MID,
+        }.get(tone, _NODE_DIM)
         bg = {
-            "accent": theme.ACCENT_SOFT,
-            "risk": "rgba(182,168,137,20)",
-        }.get(tone, "rgba(255,255,255,18)")
+            "accent": "rgba(255,255,255,16)",
+            "risk": "rgba(255,255,255,11)",
+        }.get(tone, "rgba(255,255,255,8)")
         self.setStyleSheet(
             f"QLabel {{ color: {color}; background: {bg}; "
-            f"border: 1px solid {theme.BORDER_SOFT}; "
-            f"border-radius: {theme.RADIUS_LG}px; padding: 4px 9px; "
+            f"border: 1px solid {_PANEL_EDGE}; "
+            f"border-radius: {theme.RADIUS_MD}px; padding: 4px 9px; "
             f"font-size: 11px; }}"
         )
 
@@ -45,7 +97,7 @@ class _SettingsField(QLineEdit):
         self.setStyleSheet(
             f"QLineEdit {{ background: transparent; color: {theme.FG}; "
             f"border: none; padding: 6px 8px; "
-            f"font-family: {theme.FONT_UI}; }}"
+            f"font-family: {theme.FONT_MONO}; }}"
             "QLineEdit:focus { border: none; }"
             f"QLineEdit:disabled {{ color: {theme.FG_FAINT}; }}"
         )
@@ -54,18 +106,28 @@ class _SettingsField(QLineEdit):
 class _SettingsFieldSlot(QFrame):
     """Material input slot for the local model trust form."""
 
-    def __init__(self, label: str, field: _SettingsField, *, tone: str, secret: bool = False, parent=None):
+    def __init__(
+        self,
+        label: str,
+        field: _SettingsField,
+        *,
+        tone: str,
+        code: str = "",
+        secret: bool = False,
+        parent=None,
+    ):
         super().__init__(parent)
         self._label = label
         self._field = field
         self._tone = tone
+        self._code = code
         self._secret = secret
         self.setAccessibleName(f"{label}输入材料槽")
         self.setMinimumHeight(44)
         self.setStyleSheet("background: transparent; border: none;")
 
         layout = QHBoxLayout(self)
-        layout.setContentsMargins(10, 4, 46, 4)
+        layout.setContentsMargins(10, 4, 78, 4)
         layout.setSpacing(0)
         layout.addWidget(self._field, 1)
         self._field.textChanged.connect(self._sync_description)
@@ -88,19 +150,32 @@ class _SettingsFieldSlot(QFrame):
         filled = bool(self._field.text().strip())
 
         material = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        material.setColorAt(0.0, QColor(255, 255, 255, 9 if filled else 6))
-        material.setColorAt(0.45, _alpha(self._tone, 20 if filled else 10))
+        material.setColorAt(0.0, QColor(255, 255, 255, 12 if filled else 6))
+        material.setColorAt(0.45, _alpha(_NODE_MID, 14 if filled else 7))
         material.setColorAt(1.0, QColor(0, 0, 0, 28))
-        painter.setPen(QPen(_alpha(self._tone, 78 if filled else 32), 1))
+        painter.setPen(QPen(_alpha(self._tone, 72 if filled else 30), 1))
         painter.setBrush(QBrush(material))
         painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
 
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(_alpha(self._tone, 118 if filled else 54))
+        painter.setBrush(_alpha(_NODE_HOT if filled else _NODE_DIM, 118 if filled else 54))
         painter.drawRoundedRect(QRectF(rect.left() + 2, rect.top() + 8, 2.2, rect.height() - 16), 1.1, 1.1)
 
-        if rect.width() >= 190:
-            self._paint_field_glyph(painter, rect.adjusted(rect.width() - 42, 8, -12, -8), filled)
+        if rect.width() >= 210 and self._code:
+            code_size = _pixel_text_size(self._code, scale=1)
+            code_x = rect.right() - code_size.width() - 12
+            _draw_pixel_text(
+                painter,
+                QPointF(code_x, rect.top() + 8),
+                self._code,
+                scale=1,
+                color=_alpha(_NODE_HOT if filled else _NODE_DIM, 160 if filled else 105),
+            )
+            self._paint_field_glyph(
+                painter,
+                QRectF(rect.right() - 48, rect.top() + 24, 34, max(10, rect.height() - 31)),
+                filled,
+            )
         painter.end()
 
     def _paint_field_glyph(self, painter: QPainter, rect: QRectF, filled: bool) -> None:
@@ -114,7 +189,7 @@ class _SettingsFieldSlot(QFrame):
             QPointF(mid, center_y - 4),
             QPointF(right, center_y + 4),
         ]
-        painter.setPen(QPen(_alpha(self._tone, 36 if filled else 18), 1.0))
+        painter.setPen(QPen(_alpha(_NODE_MID, 36 if filled else 18), 1.0))
         painter.drawLine(points[0], points[1])
         painter.drawLine(points[1], points[2])
         for index, point in enumerate(points):
@@ -125,11 +200,53 @@ class _SettingsFieldSlot(QFrame):
                 QPointF(point.x() + radius, point.y() + radius),
             )
             node.setColorAt(0.0, QColor(255, 255, 255, 44 if active else 22))
-            node.setColorAt(0.5, _alpha(self._tone, tone_alpha if active else 36))
+            node.setColorAt(0.5, _alpha(_NODE_HOT if filled else _NODE_MID, tone_alpha if active else 36))
             node.setColorAt(1.0, QColor(0, 0, 0, 52))
-            painter.setPen(QPen(_alpha(self._tone, tone_alpha if active else 38), 0.8))
+            painter.setPen(QPen(_alpha(_NODE_MID, tone_alpha if active else 38), 0.8))
             painter.setBrush(QBrush(node))
             painter.drawEllipse(point, radius, radius)
+
+
+class _SettingsHeroPanel(QFrame):
+    """Dark vector shell for the local model route."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setObjectName("SettingsHero")
+        self.setStyleSheet("QFrame#SettingsHero { background: transparent; border: none; }")
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(0, 0, 0, 64))
+        painter.drawRoundedRect(rect.adjusted(0, 2.0, 0, 2.0), theme.RADIUS_LG, theme.RADIUS_LG)
+
+        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
+        material.setColorAt(0.0, QColor(_PANEL_LIFT))
+        material.setColorAt(0.54, QColor(_PANEL_SURFACE))
+        material.setColorAt(1.0, QColor(_PANEL_BASE))
+        painter.setPen(QPen(QColor(255, 255, 255, 24), 1))
+        painter.setBrush(QBrush(material))
+        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(_alpha(_NODE_MID, 30), 1))
+        painter.drawLine(QPointF(rect.left() + 14, rect.top() + 14), QPointF(rect.right() - 14, rect.top() + 14))
+        painter.setPen(QPen(_alpha(_NODE_DIM, 18), 1))
+        for offset in (0.25, 0.58, 0.84):
+            x = rect.left() + rect.width() * offset
+            painter.drawLine(QPointF(x, rect.top() + 14), QPointF(x + 22, rect.bottom() - 16))
+
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(_alpha(_NODE_MID, 40))
+        y = int(rect.bottom() - 15)
+        for x in range(int(rect.left() + 16), int(rect.right() - 16), 18):
+            painter.drawRect(x, y, 1, 1)
+        painter.end()
 
 
 class _SettingsFormPanel(QFrame):
@@ -153,19 +270,24 @@ class _SettingsFormPanel(QFrame):
         painter.drawRoundedRect(rect.adjusted(0, 1.6, 0, 1.6), theme.RADIUS_LG, theme.RADIUS_LG)
 
         material = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        material.setColorAt(0.0, QColor(theme.BG_ELEVATED))
-        material.setColorAt(0.5, QColor(theme.BG_SURFACE))
-        material.setColorAt(1.0, QColor(theme.BG_PANEL))
+        material.setColorAt(0.0, QColor(_PANEL_LIFT))
+        material.setColorAt(0.52, QColor(_PANEL_SURFACE))
+        material.setColorAt(1.0, QColor(_PANEL_BASE))
         painter.setPen(QPen(QColor(255, 255, 255, 20), 1))
         painter.setBrush(QBrush(material))
         painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
 
         rim = QLinearGradient(rect.topLeft(), QPointF(rect.right(), rect.top()))
-        rim.setColorAt(0.0, _alpha(theme.ACCENT, 44))
+        rim.setColorAt(0.0, _alpha(_NODE_HOT, 44))
         rim.setColorAt(0.5, QColor(255, 255, 255, 16))
-        rim.setColorAt(1.0, _alpha(theme.ACCENT, 0))
+        rim.setColorAt(1.0, _alpha(_NODE_HOT, 0))
         painter.setPen(QPen(QBrush(rim), 1.0))
         painter.drawLine(QPointF(rect.left() + 10, rect.top() + 1), QPointF(rect.right() - 10, rect.top() + 1))
+
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(_alpha(_NODE_DIM, 32))
+        for x in range(int(rect.left() + 15), int(rect.right() - 15), 22):
+            painter.drawRect(x, int(rect.bottom() - 13), 1, 1)
         painter.end()
 
 
@@ -189,10 +311,10 @@ def _connection_state(config: ConfigManager) -> tuple[str, str, str]:
     api_key = str(config.get("api_key", "") or "").strip()
     api_base = str(config.get("api_base", "") or "").strip()
     if not api_key:
-        return "需要 API Key", "课程生成、判题和代码复盘会在保存后启用", theme.DEBT_RISK
+        return "需要 API Key", "课程生成、判题和代码复盘会在保存后启用", _NODE_MID
     if model and api_base:
-        return "模型链路已就绪", f"{model} · {_mask_secret(api_key)}", theme.STATUS_MASTERED
-    return "链路信息不完整", "补齐模型名称和 API Base 后再保存", theme.DEBT_RISK
+        return "模型链路已就绪", f"{model} · {_mask_secret(api_key)}", _NODE_HOT
+    return "链路信息不完整", "补齐模型名称和 API Base 后再保存", _NODE_MID
 
 
 def _short_path(value: object, limit: int = 42) -> str:
@@ -204,6 +326,13 @@ def _short_path(value: object, limit: int = 42) -> str:
         return "…" + filename[-(limit - 1):]
     prefix_len = max(4, limit - len(filename) - 3)
     return f"{text[:prefix_len]}…/{filename}"
+
+
+def _clip_meta(value: object, limit: int = 42) -> str:
+    text = " ".join(str(value or "").split())
+    if len(text) <= limit:
+        return text
+    return text[: max(0, limit - 1)].rstrip(" ,，。.;；:：/-") + "…"
 
 
 def _model_link_profile(config: ConfigManager) -> dict:
@@ -260,14 +389,14 @@ class _ModelLinkSignal(QFrame):
         self._timer = QTimer(self)
         self._timer.setInterval(58)
         self._timer.timeout.connect(self._advance)
-        self.setMinimumHeight(112)
-        self.setMaximumHeight(126)
+        self.setMinimumHeight(92)
+        self.setMaximumHeight(104)
         self.setAccessibleName("模型链路信号")
         self.setToolTip("本机配置、API Key、模型服务和课程生成的接入状态")
         self.setStyleSheet("background: transparent;")
 
     def sizeHint(self) -> QSize:
-        return QSize(320, 118)
+        return QSize(320, 96)
 
     def set_config(self, config: ConfigManager) -> None:
         self._profile = _model_link_profile(config)
@@ -313,21 +442,42 @@ class _ModelLinkSignal(QFrame):
         rect = QRectF(self.rect()).adjusted(0.5, 3.5, -0.5, -3.5)
 
         material = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        material.setColorAt(0.0, QColor(255, 255, 255, 8))
-        material.setColorAt(0.45, _alpha(theme.DEBT_PRIMARY, 16))
+        material.setColorAt(0.0, QColor(255, 255, 255, 9))
+        material.setColorAt(0.45, _alpha(_NODE_MID, 12))
         material.setColorAt(1.0, QColor(0, 0, 0, 0))
         painter.setPen(QPen(QColor(255, 255, 255, 22), 1))
         painter.setBrush(QBrush(material))
         painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
 
+        _draw_pixel_text(
+            painter,
+            QPointF(rect.left() + 12, rect.top() + 10),
+            "MODEL LINK",
+            scale=1,
+            color=_alpha(_NODE_DIM, 170),
+        )
+        status_code = {
+            "ready": "READY",
+            "missing_key": "KEY MISS",
+            "incomplete": "SYNC WAIT",
+        }.get(str(self._profile["state"]), "CHECK")
+        status_size = _pixel_text_size(status_code, scale=1)
+        _draw_pixel_text(
+            painter,
+            QPointF(rect.right() - status_size.width() - 12, rect.top() + 10),
+            status_code,
+            scale=1,
+            color=_alpha(_NODE_HOT if self._profile["live"] else _NODE_MID, 180),
+        )
+
         title_font = QFont()
-        title_font.setPointSize(8)
+        title_font.setPointSize(9)
         title_font.setBold(True)
         painter.setFont(title_font)
-        tone = theme.STATUS_MASTERED if self._profile["state"] == "ready" else theme.DEBT_RISK
+        tone = _NODE_HOT if self._profile["state"] == "ready" else _NODE_MID
         painter.setPen(QPen(QColor(tone)))
         painter.drawText(
-            QRectF(rect.left() + 12, rect.top() + 10, rect.width() - 24, 13),
+            QRectF(rect.left() + 12, rect.top() + 28, rect.width() - 24, 15),
             Qt.AlignmentFlag.AlignLeft,
             self._profile["title"],
         )
@@ -336,13 +486,14 @@ class _ModelLinkSignal(QFrame):
         meta_font.setPointSize(7)
         painter.setFont(meta_font)
         painter.setPen(QPen(QColor(theme.FG_FAINT)))
+        meta = self._profile["model"] if self._profile["live"] else self._profile["detail"]
         painter.drawText(
-            QRectF(rect.left() + 12, rect.top() + 25, rect.width() - 24, 24),
-            Qt.AlignmentFlag.AlignLeft | Qt.TextFlag.TextWordWrap,
-            self._profile["detail"],
+            QRectF(rect.left() + 12, rect.top() + 44, rect.width() - 24, 12),
+            Qt.AlignmentFlag.AlignLeft,
+            _clip_meta(meta, 44),
         )
 
-        plot = QRectF(rect.left() + 14, rect.top() + 55, rect.width() - 28, rect.height() - 64)
+        plot = QRectF(rect.left() + 14, rect.top() + 61, rect.width() - 28, max(21, rect.height() - 69))
         self._paint_path(painter, plot)
         painter.end()
 
@@ -374,7 +525,7 @@ class _ModelLinkSignal(QFrame):
             completed = QPainterPath(points[0])
             for point in points[1: min(active_index + 1, len(points))]:
                 completed.lineTo(point)
-            painter.setPen(QPen(_alpha(theme.STATUS_MASTERED, 92), 2.0))
+            painter.setPen(QPen(_alpha(_NODE_HOT, 108), 2.0))
             painter.drawPath(completed)
 
         if self._profile["live"]:
@@ -384,7 +535,7 @@ class _ModelLinkSignal(QFrame):
             end = points[segment + 1]
             local = (pulse_x - start.x()) / max(1.0, end.x() - start.x())
             pulse_y = start.y() + (end.y() - start.y()) * max(0.0, min(1.0, local))
-            painter.setPen(QPen(_alpha(theme.ACCENT, 86), 1.7))
+            painter.setPen(QPen(_alpha(_NODE_HOT, 94), 1.7))
             painter.drawLine(QPointF(max(left, pulse_x - span * 0.10), pulse_y), QPointF(pulse_x, pulse_y))
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(_alpha(theme.FG, 92))
@@ -392,6 +543,15 @@ class _ModelLinkSignal(QFrame):
 
         for index, (node, point) in enumerate(zip(nodes, points)):
             self._paint_node(painter, point, node["state"])
+            code = f"N{index}"
+            code_size = _pixel_text_size(code, scale=1)
+            _draw_pixel_text(
+                painter,
+                QPointF(point.x() - code_size.width() / 2, max(rect.top() + 1, point.y() - 18)),
+                code,
+                scale=1,
+                color=_alpha(_NODE_DIM, 155),
+            )
             label_font = QFont()
             label_font.setPointSize(7)
             painter.setFont(label_font)
@@ -404,8 +564,8 @@ class _ModelLinkSignal(QFrame):
 
     def _paint_node(self, painter: QPainter, point: QPointF, state: str) -> None:
         tone = {
-            "complete": theme.STATUS_MASTERED,
-            "attention": theme.DEBT_RISK,
+            "complete": _NODE_HOT,
+            "attention": _NODE_MID,
             "pending": theme.FG_FAINT,
         }.get(state, theme.FG_DIM)
         radius = 7.4 if state == "attention" else 6.4
@@ -423,6 +583,10 @@ class _ModelLinkSignal(QFrame):
         painter.setBrush(QBrush(node_material))
         painter.setPen(QPen(_alpha(tone, 132), 1))
         painter.drawEllipse(point, radius, radius)
+        if state == "attention":
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.setPen(QPen(_alpha(_NODE_HOT, 62), 1))
+            painter.drawRect(QRectF(point.x() - radius - 3, point.y() - radius - 3, (radius + 3) * 2, (radius + 3) * 2))
 
 
 class _ConnectionSummary(QFrame):
@@ -434,28 +598,17 @@ class _ConnectionSummary(QFrame):
         self.setAccessibleName("模型链路状态")
         self.setStyleSheet("QFrame#ConnectionSummary { background: transparent; border: none; }")
 
-        state, detail, tone = _connection_state(config)
+        state, detail, _tone = _connection_state(config)
         root = QVBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
-        root.setSpacing(9)
+        root.setSpacing(8)
 
         self._signal = _ModelLinkSignal(config)
         root.addWidget(self._signal)
 
-        status = QLabel(state)
-        status.setStyleSheet(
-            f"background: transparent; color: {tone}; "
-            f"font-size: 13px; font-weight: 750;"
-        )
-        root.addWidget(status)
-
-        sub = QLabel(detail)
-        sub.setWordWrap(True)
-        sub.setStyleSheet(f"background: transparent; color: {theme.FG_DIM}; font-size: 12px;")
-        root.addWidget(sub)
-
         rows = [
-            ("保存位置", _short_path(config.path)),
+            ("链路状态", state),
+            ("保存位置", _short_path(config.path, limit=30)),
             ("使用范围", "课程生成 / 判题 / 代码复盘"),
             ("数据边界", "密钥留在本机配置文件"),
         ]
@@ -469,6 +622,7 @@ class _ConnectionSummary(QFrame):
             right.setWordWrap(True)
             right.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
             right.setStyleSheet(f"background: transparent; color: {theme.FG_DIM}; font-size: 11px;")
+            right.setToolTip(detail if label == "链路状态" else value)
             row.addWidget(left)
             row.addWidget(right, 1)
             root.addLayout(row)
@@ -483,7 +637,7 @@ class SettingsDialog(QDialog):
         self.setModal(True)
         self.setAccessibleName("debrief 模型链路设置")
         self.setStyleSheet(
-            f"QDialog#SettingsDialog {{ background: {theme.BG}; color: {theme.FG}; }}"
+            f"QDialog#SettingsDialog {{ background: {_PANEL_BASE}; color: {theme.FG}; }}"
         )
         self._cfg = config
 
@@ -491,13 +645,7 @@ class SettingsDialog(QDialog):
         root.setContentsMargins(22, 22, 22, 18)
         root.setSpacing(14)
 
-        hero = QFrame()
-        hero.setObjectName("SettingsHero")
-        hero.setStyleSheet(
-            f"QFrame#SettingsHero {{ background: {theme.BG_SURFACE}; "
-            f"border: 1px solid {theme.BORDER_SOFT}; "
-            f"border-radius: {theme.RADIUS_LG}px; }}"
-        )
+        hero = _SettingsHeroPanel()
         hero_layout = QHBoxLayout(hero)
         hero_layout.setContentsMargins(18, 16, 18, 16)
         hero_layout.setSpacing(18)
@@ -505,11 +653,7 @@ class SettingsDialog(QDialog):
         copy = QVBoxLayout()
         copy.setContentsMargins(0, 0, 0, 0)
         copy.setSpacing(8)
-        eyebrow = QLabel("模型链路")
-        eyebrow.setStyleSheet(
-            f"color: {theme.ACCENT}; font-size: 11px; font-weight: 750; "
-            f"background: transparent;"
-        )
+        eyebrow = _PixelLabel("MODEL LINK", scale=2, color=_NODE_DIM)
         copy.addWidget(eyebrow)
         title = QLabel("把 AI 老师接到本机项目")
         title.setWordWrap(True)
@@ -544,13 +688,18 @@ class SettingsDialog(QDialog):
         form_wrap.setContentsMargins(18, 16, 18, 16)
         form_wrap.setSpacing(12)
 
+        section_head = QHBoxLayout()
+        section_head.setContentsMargins(0, 0, 0, 0)
+        section_head.setSpacing(10)
         section_title = QLabel("模型服务")
         section_title.setStyleSheet(
             f"color: {theme.FG}; font-size: 14px; font-weight: 700; "
-            f"background: transparent; border-left: 3px solid {theme.ACCENT}; "
-            f"padding-left: 10px;"
+            f"background: transparent; padding-left: 0;"
         )
-        form_wrap.addWidget(section_title)
+        section_head.addWidget(section_title)
+        section_head.addWidget(_PixelLabel("LOCAL ROUTER", scale=1, color=_NODE_DIM))
+        section_head.addStretch(1)
+        form_wrap.addLayout(section_head)
 
         form = QFormLayout()
         form.setContentsMargins(0, 0, 0, 0)
@@ -570,17 +719,17 @@ class SettingsDialog(QDialog):
         self._temperature.setAccessibleName("温度")
 
         rows = [
-            ("模型", self._model, theme.ACCENT, False),
-            ("API Key", self._api_key, theme.DEBT_RISK, True),
-            ("API Base", self._api_base, theme.ACCENT_CYAN, False),
-            ("最大 Tokens", self._max_tokens, theme.ACCENT_LILAC, False),
-            ("温度", self._temperature, theme.ACCENT_MINT, False),
+            ("模型", self._model, _NODE_MID, "MODEL", False),
+            ("API Key", self._api_key, _NODE_HOT, "KEY", True),
+            ("API Base", self._api_base, _NODE_MID, "BASE", False),
+            ("最大 Tokens", self._max_tokens, _NODE_DIM, "TOK", False),
+            ("温度", self._temperature, _NODE_DIM, "TEMP", False),
         ]
         self._field_slots: list[_SettingsFieldSlot] = []
-        for label_text, field, tone, secret in rows:
+        for label_text, field, tone, code, secret in rows:
             label = QLabel(label_text)
             label.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 12px; background: transparent;")
-            slot = _SettingsFieldSlot(label_text, field, tone=tone, secret=secret)
+            slot = _SettingsFieldSlot(label_text, field, tone=tone, code=code, secret=secret)
             self._field_slots.append(slot)
             form.addRow(label, slot)
         form_wrap.addLayout(form)
@@ -593,16 +742,16 @@ class SettingsDialog(QDialog):
         actions.addWidget(hint, 1)
         cancel = QPushButton("取消")
         cancel.setAccessibleName("取消设置")
-        cancel.setStyleSheet(theme.SECONDARY_BTN_QSS)
+        cancel.setStyleSheet(_SECONDARY_LINK_BTN_QSS)
         cancel.clicked.connect(self.reject)
         actions.addWidget(cancel)
         save = QPushButton("保存")
         save.setAccessibleName("保存设置")
         try:
-            save.setIcon(load_icon("check-circle", 14, "white"))
+            save.setIcon(load_icon("check-circle", 14, "#101113"))
         except Exception:
             pass
-        save.setStyleSheet(theme.PRIMARY_BTN_QSS)
+        save.setStyleSheet(_PRIMARY_LINK_BTN_QSS)
         save.clicked.connect(self._save)
         actions.addWidget(save)
         root.addLayout(actions)
