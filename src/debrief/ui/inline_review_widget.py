@@ -6,13 +6,70 @@ import math
 import re
 
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QBrush, QColor, QFont, QKeyEvent, QLinearGradient, QPainter, QPen
+from PySide6.QtGui import QBrush, QColor, QKeyEvent, QLinearGradient, QPainter, QPen
 from PySide6.QtWidgets import (
     QFrame, QHBoxLayout, QLabel, QLineEdit, QPushButton, QTextBrowser, QVBoxLayout,
 )
 
 from . import theme
+from .agent_discovery_view import _PixelLabel, _draw_pixel_text, _pixel_text_size
 from .icon_loader import load_icon
+
+
+_NODE_DIM = "#777F89"
+_NODE_MID = "#B7BFC8"
+_NODE_HOT = "#F2F5F8"
+_NODE_WARN = "#D3D8DE"
+_PANEL_BG = "#0D0F12"
+_PANEL_EDGE = "#30343B"
+
+
+INLINE_PRIMARY_QSS = f"""
+QPushButton {{
+    background: #F1F3F5;
+    color: #090A0C;
+    border: 1px solid #FFFFFF;
+    border-radius: {theme.RADIUS_LG}px;
+    padding: 7px 15px;
+    font-size: 12px;
+    font-weight: 680;
+}}
+QPushButton:hover {{
+    background: #FFFFFF;
+}}
+QPushButton:pressed {{
+    background: #C9CED6;
+}}
+QPushButton:disabled {{
+    background: #17191D;
+    color: {theme.FG_FAINT};
+    border-color: #2E333A;
+}}
+"""
+
+
+INLINE_SECONDARY_QSS = f"""
+QPushButton {{
+    background: transparent;
+    color: {theme.FG_DIM};
+    border: 1px solid #30343B;
+    border-radius: {theme.RADIUS_LG}px;
+    padding: 7px 14px;
+    font-size: 12px;
+    font-weight: 620;
+}}
+QPushButton:hover {{
+    color: {theme.FG};
+    border-color: #747B86;
+}}
+QPushButton:pressed {{
+    background: #15171A;
+}}
+QPushButton:disabled {{
+    color: {theme.FG_FAINT};
+    border-color: #24282E;
+}}
+"""
 
 
 def _mini_md_to_html(md: str) -> str:
@@ -58,11 +115,11 @@ class _InlineQuestionMaterialSlot(QFrame):
     """Static material slot around the paragraph question input."""
 
     _STATE_TONES = {
-        "ready": theme.ACCENT_LILAC,
-        "generating": theme.ACCENT,
-        "answering": theme.ACCENT_CYAN,
-        "answered": theme.STATUS_MASTERED,
-        "error": theme.DEBT_RISK,
+        "ready": _NODE_DIM,
+        "generating": _NODE_HOT,
+        "answering": _NODE_HOT,
+        "answered": _NODE_MID,
+        "error": _NODE_WARN,
     }
 
     def __init__(self, input_widget: _QuestionInput, parent=None):
@@ -123,25 +180,25 @@ class _InlineQuestionMaterialSlot(QFrame):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-        tone = self._STATE_TONES.get(self._state, theme.ACCENT)
+        tone = self._STATE_TONES.get(self._state, _NODE_MID)
         active = self._state in {"generating", "answering"}
 
         material = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        material.setColorAt(0.0, QColor(255, 255, 255, 10 if active else 7))
-        material.setColorAt(0.42, _tone(tone, 22 if active else 13))
-        material.setColorAt(1.0, QColor(0, 0, 0, 30))
-        painter.setPen(QPen(_tone(tone, 86 if active else 42), 1))
+        material.setColorAt(0.0, QColor(255, 255, 255, 13 if active else 8))
+        material.setColorAt(0.48, QColor(_PANEL_BG))
+        material.setColorAt(1.0, QColor(0, 0, 0, 58))
+        painter.setPen(QPen(QColor(255, 255, 255, 42 if active else 24), 1))
         painter.setBrush(QBrush(material))
         painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
 
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(_tone(tone, 130 if active else 76))
-        painter.drawRoundedRect(QRectF(rect.left() + 2, rect.top() + 8, 2.2, rect.height() - 16), 1.1, 1.1)
+        painter.setBrush(_tone(tone, 138 if active else 78))
+        painter.drawRoundedRect(QRectF(rect.left() + 2, rect.top() + 8, 2.0, rect.height() - 16), 1.0, 1.0)
 
         floor = QLinearGradient(QPointF(rect.left() + 14, rect.bottom() - 6), QPointF(rect.right() - 14, rect.bottom() - 6))
-        floor.setColorAt(0.0, _tone(tone, 0))
-        floor.setColorAt(0.5, _tone(tone, 45 if active else 22))
-        floor.setColorAt(1.0, _tone(tone, 0))
+        floor.setColorAt(0.0, QColor(255, 255, 255, 0))
+        floor.setColorAt(0.5, QColor(255, 255, 255, 48 if active else 22))
+        floor.setColorAt(1.0, QColor(255, 255, 255, 0))
         painter.setBrush(QBrush(floor))
         painter.drawRoundedRect(QRectF(rect.left() + 14, rect.bottom() - 6.5, rect.width() - 28, 1.8), 1, 1)
 
@@ -204,6 +261,7 @@ class _InlineReviewSignal(QFrame):
         copy = QVBoxLayout()
         copy.setContentsMargins(0, 0, 0, 0)
         copy.setSpacing(2)
+        copy.addWidget(_PixelLabel("INLINE REVIEW", scale=1, color=_NODE_DIM))
         self._title = QLabel("段落证据接入中")
         self._title.setStyleSheet(f"color: {theme.FG}; font-size: 12px; font-weight: 750;")
         self._detail = QLabel("正在把当前段落、你的问题和短复盘对齐")
@@ -276,12 +334,11 @@ class _InlineReviewSignal(QFrame):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-        tone = theme.DEBT_RISK if self._mode == "error" else theme.DEBT_PRIMARY
         material = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        material.setColorAt(0.0, QColor(255, 255, 255, 9))
-        material.setColorAt(0.42, _tone(tone, 18))
-        material.setColorAt(1.0, QColor(0, 0, 0, 0))
-        painter.setPen(QPen(QColor(255, 255, 255, 21), 1))
+        material.setColorAt(0.0, QColor(255, 255, 255, 10))
+        material.setColorAt(0.52, QColor(_PANEL_BG))
+        material.setColorAt(1.0, QColor(0, 0, 0, 40))
+        painter.setPen(QPen(QColor(255, 255, 255, 24), 1))
         painter.setBrush(QBrush(material))
         painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
         painter.end()
@@ -320,9 +377,9 @@ class _InlineReviewSignalPath(QFrame):
 
     def _paint_floor(self, painter: QPainter, floor: QRectF) -> None:
         material = QLinearGradient(floor.topLeft(), floor.bottomRight())
-        material.setColorAt(0.0, QColor(255, 255, 255, 9))
-        material.setColorAt(0.5, _tone(theme.DEBT_PRIMARY, 20))
-        material.setColorAt(1.0, QColor(0, 0, 0, 20))
+        material.setColorAt(0.0, QColor(255, 255, 255, 11))
+        material.setColorAt(0.55, QColor(_PANEL_BG))
+        material.setColorAt(1.0, QColor(0, 0, 0, 46))
         painter.setPen(QPen(QColor(255, 255, 255, 14), 0.8))
         painter.setBrush(QBrush(material))
         painter.drawRoundedRect(floor, theme.RADIUS_LG, theme.RADIUS_LG)
@@ -338,7 +395,7 @@ class _InlineReviewSignalPath(QFrame):
         y = floor.center().y() - 1
         width = max(1.0, right - left)
         points = [QPointF(left + width * i / 2, y) for i in range(3)]
-        tone = theme.DEBT_RISK if self._mode == "error" else theme.ACCENT
+        tone = _NODE_WARN if self._mode == "error" else _NODE_HOT
         amp = min(7.0, floor.height() * 0.24)
 
         painter.setPen(QPen(QColor(0, 0, 0, 48), 3.0))
@@ -361,11 +418,9 @@ class _InlineReviewSignalPath(QFrame):
         painter.drawLine(QPointF(max(left, pulse_x - width * 0.18), y), QPointF(pulse_x, y))
 
         active_index = {"idle": 0, "running": 1, "answering": 2, "error": 1}.get(self._mode, 0)
-        for index, (label, point) in enumerate(zip(self._NODES, points)):
+        for index, point in enumerate(points):
             active = index == active_index
-            node_tone = theme.DEBT_RISK if self._mode == "error" and active else (
-                theme.ACCENT if active else theme.DEBT_SECONDARY
-            )
+            node_tone = _NODE_WARN if self._mode == "error" and active else (_NODE_HOT if active else _NODE_DIM)
             radius = 5.6 if active else 4.7
             node = QLinearGradient(QPointF(point.x() - radius, point.y() - radius), QPointF(point.x() + radius, point.y() + radius))
             node.setColorAt(0.0, QColor(255, 255, 255, 48 if active else 28))
@@ -378,12 +433,15 @@ class _InlineReviewSignalPath(QFrame):
             painter.setBrush(QBrush(node))
             painter.drawEllipse(point, radius, radius)
 
-            font = QFont()
-            font.setPointSize(7)
-            font.setBold(active)
-            painter.setFont(font)
-            painter.setPen(QColor(theme.FG if active else theme.FG_DIM))
-            painter.drawText(QRectF(point.x() - 22, floor.bottom() - 9, 44, 11), Qt.AlignmentFlag.AlignCenter, label)
+            code = ("PARA", "ASK", "RECAP")[index]
+            label_size = _pixel_text_size(code, scale=1)
+            _draw_pixel_text(
+                painter,
+                QPointF(point.x() - label_size.width() / 2, floor.bottom() - 9),
+                code,
+                scale=1,
+                color=QColor(theme.FG if active else theme.FG_FAINT),
+            )
 
 
 class _InlineReviewErrorCard(QFrame):
@@ -395,8 +453,8 @@ class _InlineReviewErrorCard(QFrame):
         self.setAccessibleName("段落追问恢复卡")
         self.setVisible(False)
         self.setStyleSheet(
-            f"QFrame#InlineReviewErrorCard {{ background: {theme.BG_PANEL}; "
-            f"border: 1px solid {theme.BORDER_SOFT}; border-left: 3px solid {theme.DEBT_RISK}; "
+            f"QFrame#InlineReviewErrorCard {{ background: {_PANEL_BG}; "
+            f"border: 1px solid {_PANEL_EDGE}; "
             f"border-radius: {theme.RADIUS_LG}px; }}"
             "QLabel { background: transparent; }"
         )
@@ -408,15 +466,16 @@ class _InlineReviewErrorCard(QFrame):
         top = QHBoxLayout()
         top.setContentsMargins(0, 0, 0, 0)
         top.setSpacing(8)
+        top.addWidget(_PixelLabel("RECOVERY NODE", scale=1, color=_NODE_DIM), 0, Qt.AlignmentFlag.AlignVCenter)
         badge = QLabel("追问中断")
         badge.setStyleSheet(
-            f"color: {theme.DEBT_RISK}; background: rgba(182,168,137,22); "
-            f"border: 1px solid {theme.BORDER_SOFT}; border-radius: 7px; "
-            "padding: 3px 7px; font-size: 10px; font-weight: 750;"
+            f"color: {_NODE_WARN}; background: rgba(255,255,255,14); "
+            f"border: 1px solid {_PANEL_EDGE}; border-radius: 7px; "
+            f"padding: 3px 7px; font-size: 10px; font-weight: 750; font-family: {theme.FONT_MONO};"
         )
         top.addWidget(badge, 0)
         hint = QLabel("段落上下文已保留")
-        hint.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 11px;")
+        hint.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 11px; font-family: {theme.FONT_MONO};")
         top.addWidget(hint, 0)
         top.addStretch(1)
         root.addLayout(top)
@@ -440,7 +499,7 @@ class _InlineReviewErrorCard(QFrame):
         self._message.setTextFormat(Qt.TextFormat.PlainText)
         self._message.setStyleSheet(
             f"color: {theme.FG_DIM}; font-size: 11px; line-height: 140%; "
-            f"background: {theme.BG_EDITOR}; border: 1px solid {theme.BORDER_SOFT}; "
+            f"background: #08090B; border: 1px solid {_PANEL_EDGE}; "
             f"border-radius: {theme.RADIUS_MD}px; padding: 7px 8px;"
         )
         copy.addWidget(self._message)
@@ -481,6 +540,7 @@ class InlineReviewWidget(QFrame):
         title_box = QVBoxLayout()
         title_box.setContentsMargins(0, 0, 0, 0)
         title_box.setSpacing(2)
+        title_box.addWidget(_PixelLabel("QUESTION NODE", scale=1, color=_NODE_DIM))
         title = QLabel("段落追问")
         title.setStyleSheet(f"color: {theme.FG}; font-size: 12px; font-weight: 750;")
         subtitle = QLabel("只围绕当前段落补齐理解，不切走学习现场")
@@ -495,7 +555,7 @@ class InlineReviewWidget(QFrame):
         self._status_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self._status_label.setMinimumWidth(72)
         self._status_label.setMaximumHeight(28)
-        self._status_label.setStyleSheet(self._status_qss(theme.FG_FAINT, theme.BG_ELEVATED))
+        self._status_label.setStyleSheet(self._status_qss(theme.FG_FAINT, "#15171A"))
         header.addWidget(self._status_label, 0, Qt.AlignmentFlag.AlignTop)
         layout.addLayout(header)
 
@@ -507,7 +567,7 @@ class InlineReviewWidget(QFrame):
         self._input.setMinimumHeight(34)
         self._input.setStyleSheet(
             f"QLineEdit {{ background: transparent; color: {theme.FG}; border: none; "
-            f"padding: 6px 8px; selection-background-color: {theme.ACCENT_DIM}; }}"
+            "padding: 6px 8px; selection-background-color: rgba(255,255,255,54); }"
             "QLineEdit:focus { border: none; }"
             f"QLineEdit:disabled {{ color: {theme.FG_FAINT}; }}"
         )
@@ -519,24 +579,29 @@ class InlineReviewWidget(QFrame):
         self._submit_btn.setAccessibleName("提交段落追问")
         self._submit_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         try:
-            self._submit_btn.setIcon(load_icon("message-circle", 14, "white"))
+            self._submit_btn.setIcon(load_icon("message-circle", 14, "#090A0C"))
         except Exception:
             pass
-        self._submit_btn.setStyleSheet(theme.PRIMARY_BTN_QSS)
+        self._submit_btn.setStyleSheet(INLINE_PRIMARY_QSS)
         self._submit_btn.clicked.connect(self._on_submit)
         row.addWidget(self._submit_btn)
 
         self._cancel_btn = QPushButton("收起")
         self._cancel_btn.setAccessibleName("收起段落追问")
         self._cancel_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self._cancel_btn.setStyleSheet(theme.SECONDARY_BTN_QSS)
+        self._cancel_btn.setStyleSheet(INLINE_SECONDARY_QSS)
         self._cancel_btn.clicked.connect(self.cancelled.emit)
         row.addWidget(self._cancel_btn)
         layout.addLayout(row)
 
+        answer_header = QHBoxLayout()
+        answer_header.setContentsMargins(0, 0, 0, 0)
+        answer_header.setSpacing(8)
+        answer_header.addWidget(_PixelLabel("ANSWER RECEIPT", scale=1, color=_NODE_DIM), 0, Qt.AlignmentFlag.AlignVCenter)
         self._answer_label = QLabel("回答会在这里形成一个短复盘")
         self._answer_label.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 11px;")
-        layout.addWidget(self._answer_label)
+        answer_header.addWidget(self._answer_label, 1)
+        layout.addLayout(answer_header)
 
         self._signal = _InlineReviewSignal()
         layout.addWidget(self._signal)
@@ -550,8 +615,8 @@ class InlineReviewWidget(QFrame):
         self._answer.setMaximumHeight(260)
         self._answer.setVisible(False)
         self._answer.setStyleSheet(
-            f"QTextBrowser {{ background: {theme.BG_PANEL}; color: {theme.FG}; "
-            f"border: 1px solid {theme.BORDER_SOFT}; "
+            f"QTextBrowser {{ background: #0B0C0E; color: {theme.FG}; "
+            f"border: 1px solid {_PANEL_EDGE}; "
             f"border-radius: {theme.RADIUS_LG}px; padding: 10px; }}"
         )
         layout.addWidget(self._answer)
@@ -567,24 +632,24 @@ class InlineReviewWidget(QFrame):
         painter.drawRoundedRect(rect.adjusted(0, 1.5, 0, 1.5), theme.RADIUS_LG, theme.RADIUS_LG)
 
         material = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        material.setColorAt(0.0, QColor(theme.BG_ELEVATED))
-        material.setColorAt(0.46, QColor(theme.BG_SURFACE))
-        material.setColorAt(1.0, QColor(theme.BG_PANEL))
-        painter.setPen(QPen(QColor(255, 255, 255, 20), 1))
+        material.setColorAt(0.0, QColor(30, 32, 36))
+        material.setColorAt(0.48, QColor(17, 19, 22))
+        material.setColorAt(1.0, QColor(_PANEL_BG))
+        painter.setPen(QPen(QColor(255, 255, 255, 24), 1))
         painter.setBrush(QBrush(material))
         painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
 
         rim = QLinearGradient(rect.topLeft(), QPointF(rect.right(), rect.top()))
-        rim.setColorAt(0.0, _tone(theme.DEBT_PRIMARY, 56))
-        rim.setColorAt(0.42, QColor(255, 255, 255, 20))
-        rim.setColorAt(1.0, _tone(theme.DEBT_PRIMARY, 0))
+        rim.setColorAt(0.0, QColor(255, 255, 255, 0))
+        rim.setColorAt(0.5, QColor(255, 255, 255, 54))
+        rim.setColorAt(1.0, QColor(255, 255, 255, 0))
         painter.setPen(QPen(QBrush(rim), 1.0))
         painter.drawLine(QPointF(rect.left() + 9, rect.top() + 1), QPointF(rect.right() - 9, rect.top() + 1))
 
         floor = QLinearGradient(QPointF(rect.left() + 14, rect.bottom() - 2), QPointF(rect.right() - 14, rect.bottom() - 2))
-        floor.setColorAt(0.0, _tone(theme.ACCENT, 0))
-        floor.setColorAt(0.5, _tone(theme.ACCENT, 22))
-        floor.setColorAt(1.0, _tone(theme.ACCENT, 0))
+        floor.setColorAt(0.0, QColor(255, 255, 255, 0))
+        floor.setColorAt(0.5, QColor(255, 255, 255, 22))
+        floor.setColorAt(1.0, QColor(255, 255, 255, 0))
         painter.setPen(QPen(QBrush(floor), 1.0))
         painter.drawLine(QPointF(rect.left() + 14, rect.bottom() - 2), QPointF(rect.right() - 14, rect.bottom() - 2))
         painter.end()
@@ -592,13 +657,13 @@ class InlineReviewWidget(QFrame):
     def _status_qss(self, color: str, background: str) -> str:
         return (
             f"color: {color}; background: {background}; "
-            f"border: 1px solid #343840; border-radius: {theme.RADIUS_LG}px; "
-            "padding: 4px 8px; font-size: 11px; font-weight: 600;"
+            f"border: 1px solid {_PANEL_EDGE}; border-radius: {theme.RADIUS_LG}px; "
+            f"padding: 4px 8px; font-size: 11px; font-weight: 650; font-family: {theme.FONT_MONO};"
         )
 
     def _set_status(self, text: str, color: str, background: str | None = None) -> None:
         self._status_label.setText(text)
-        self._status_label.setStyleSheet(self._status_qss(color, background or theme.BG_ELEVATED))
+        self._status_label.setStyleSheet(self._status_qss(color, background or "#15171A"))
 
     def _on_submit(self) -> None:
         question = self._input.text().strip()
@@ -610,7 +675,7 @@ class InlineReviewWidget(QFrame):
         self._input_slot.set_state("generating")
         self._submit_btn.setEnabled(False)
         self._submit_btn.setText("梳理中")
-        self._set_status("生成中", theme.ACCENT)
+        self._set_status("生成中", _NODE_HOT)
         self._answer_label.setText("AI 正在把问题对齐到当前段落")
         self._error_card.hide()
         self._signal.show_running()
@@ -623,7 +688,7 @@ class InlineReviewWidget(QFrame):
             return
         self._buffer.append(text)
         self._input_slot.set_state("answering")
-        self._set_status("回答中", theme.ACCENT)
+        self._set_status("回答中", _NODE_HOT)
         self._answer_label.setText("保持在当前段落内解释")
         self._error_card.hide()
         self._signal.show_answering()
@@ -639,7 +704,7 @@ class InlineReviewWidget(QFrame):
         self._input_slot.set_state("answered")
         self._submit_btn.setEnabled(True)
         self._submit_btn.setText("继续问")
-        self._set_status("可追问", theme.ACCENT_MINT)
+        self._set_status("可追问", _NODE_MID)
         self._answer_label.setText("已生成段落复盘，可以继续追问")
         self._signal.stop()
         self._input.setPlaceholderText("继续追问这一段")
@@ -647,7 +712,7 @@ class InlineReviewWidget(QFrame):
 
     def append_error(self, message: str) -> None:
         self._answer.setVisible(False)
-        self._set_status("失败", theme.GRADE_WRONG)
+        self._set_status("失败", _NODE_WARN)
         self._answer_label.setText("这次没有完成，可以重试或切到右侧聊天")
         self._signal.stop()
         self._input_slot.set_state("error")

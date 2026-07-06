@@ -213,3 +213,35 @@ Verification screenshots:
 - `tools/test_reports/ui_audit/319_exercise_sandbox_empty_pixel_lab.png`
 - `tools/test_reports/ui_audit/320_exercise_sandbox_passed_pixel_lab.png`
 - `tools/test_reports/ui_audit/321_exercise_sandbox_syntax_pixel_lab.png`
+
+## Inline Review Pixel Follow-Up
+
+The paragraph follow-up widget now applies pixel typography as a precise
+instrument layer instead of a retro skin:
+
+- Awwwards' minimal reference frame emphasizes balance, alignment, and
+  contrast; the inline review surface follows that by keeping one calm panel,
+  one input rail, and one evidence path.
+- Pixel-site references such as Sasha.works, MakeReign Academy, WorkOS Launch
+  Week, and Y-N10 show that pixel typography works best when mixed with clean
+  sans-serif UI text, so Debrief uses 5x7 labels only for machine-facing cues.
+- `QUESTION NODE`, `ANSWER RECEIPT`, `INLINE REVIEW`, `PARA`, `ASK`, `RECAP`,
+  and `RECOVERY NODE` are the pixel-coded points; Chinese learning copy remains
+  in the readable system UI font.
+- The old blue/green/red follow-up states were replaced by grayscale node
+  brightness plus explicit Chinese state text, preserving clarity without
+  adding rainbow status noise.
+- The paragraph input, answer receipt, streaming signal, and retry card now use
+  black vector panels, cold-white rails, and restrained motion.
+
+Reference links:
+
+- https://www.awwwards.com/websites/minimal/
+- https://medium.com/design-bootcamp/web-design-style-website-with-pixels-757e41ac447e
+- https://www.awwwards.com/inspiration/minimalist-animaton-and-typographic-based-layout
+
+Verification screenshots:
+
+- `tools/test_reports/ui_audit/322_inline_review_question_node_pixel_lab.png`
+- `tools/test_reports/ui_audit/323_inline_review_answer_receipt_pixel_lab.png`
+- `tools/test_reports/ui_audit/324_inline_review_recovery_node_pixel_lab.png`
