@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from PySide6.QtCore import QPointF, QRectF, Qt, Signal
-from PySide6.QtGui import QBrush, QColor, QLinearGradient, QPainter, QPen
+from PySide6.QtGui import QBrush, QColor, QFont, QLinearGradient, QPainter, QPen
 from PySide6.QtWidgets import QButtonGroup, QFrame, QHBoxLayout, QLabel, QSizePolicy, QToolButton, QWidget
 
 from . import theme
@@ -28,39 +28,71 @@ class _NavigationSignalStrip(QFrame):
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
         self._current_key = "agent"
-        self.setMinimumWidth(190)
-        self.setMaximumWidth(260)
-        self.setFixedHeight(28)
-        self.setAccessibleName("应用视图路径信号")
+        self.setMinimumWidth(238)
+        self.setMaximumWidth(320)
+        self.setFixedHeight(34)
+        self.setAccessibleName("应用视图路线信号")
         self.setStyleSheet("background: transparent;")
+        self._sync_accessibility()
 
     def set_current(self, key: str) -> None:
         self._current_key = key
+        self._sync_accessibility()
         self.update()
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-        rect = QRectF(self.rect()).adjusted(3, 5, -3, -5)
+        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
         if rect.width() <= 0:
             return
 
         count = len(_VIEWS)
         current_index = next((index for index, item in enumerate(_VIEWS) if item[0] == self._current_key), 0)
-        y = rect.center().y()
+        current_label = _VIEWS[current_index][3]
+        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
+        material.setColorAt(0.0, QColor(255, 255, 255, 8))
+        material.setColorAt(0.46, _alpha(theme.DEBT_PRIMARY, 12))
+        material.setColorAt(1.0, QColor(0, 0, 0, 30))
+        painter.setPen(QPen(QColor(255, 255, 255, 16), 1))
+        painter.setBrush(QBrush(material))
+        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+
+        label_font = QFont()
+        label_font.setPointSize(7)
+        label_font.setBold(True)
+        painter.setFont(label_font)
+        painter.setPen(QPen(QColor(theme.FG_FAINT)))
+        painter.drawText(
+            QRectF(rect.left() + 10, rect.top() + 2, 76, 10),
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+            "REPAIR LOOP",
+        )
+        painter.setPen(QPen(QColor(theme.FG_DIM)))
+        painter.drawText(
+            QRectF(rect.right() - 100, rect.top() + 2, 90, 10),
+            Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
+            current_label,
+        )
+
+        line_rect = rect.adjusted(13, 14, -13, -6)
+        y = line_rect.center().y()
         points = [
-            QPointF(rect.left() + rect.width() * index / max(1, count - 1), y)
+            QPointF(line_rect.left() + line_rect.width() * index / max(1, count - 1), y)
             for index in range(count)
         ]
 
-        painter.setPen(QPen(QColor(0, 0, 0, 42), 3.0))
-        painter.drawLine(QPointF(rect.left(), y + 1.5), QPointF(rect.right(), y + 1.5))
-        painter.setPen(QPen(QColor(255, 255, 255, 24), 1.0))
-        painter.drawLine(QPointF(rect.left(), y), QPointF(rect.right(), y))
+        painter.setPen(QPen(QColor(0, 0, 0, 45), 2.6))
+        painter.drawLine(QPointF(line_rect.left(), y + 1.4), QPointF(line_rect.right(), y + 1.4))
+        painter.setPen(QPen(QColor(255, 255, 255, 18), 0.9))
+        painter.drawLine(QPointF(line_rect.left(), y), QPointF(line_rect.right(), y))
 
         if current_index > 0:
-            painter.setPen(QPen(_alpha(theme.DEBT_PRIMARY, 88), 1.5))
+            trail = QLinearGradient(points[0], points[current_index])
+            trail.setColorAt(0.0, _alpha(theme.DEBT_PRIMARY, 68))
+            trail.setColorAt(1.0, _alpha(theme.ACCENT, 82))
+            painter.setPen(QPen(QBrush(trail), 1.4))
             painter.drawLine(points[0], points[current_index])
 
         for index, point in enumerate(points):
@@ -68,20 +100,25 @@ class _NavigationSignalStrip(QFrame):
             active = key == self._current_key
             completed = index < current_index
             tone = theme.ACCENT if active else (theme.STATUS_MASTERED if completed else theme.FG_FAINT)
-            radius = 4.8 if active else 3.6
+            radius = 3.9 if active else 2.8
             material = QLinearGradient(
                 QPointF(point.x() - radius, point.y() - radius),
                 QPointF(point.x() + radius, point.y() + radius),
             )
-            material.setColorAt(0.0, QColor(255, 255, 255, 44 if active else 22))
-            material.setColorAt(0.5, _alpha(tone, 122 if active else 72))
+            material.setColorAt(0.0, QColor(255, 255, 255, 48 if active else 22))
+            material.setColorAt(0.5, _alpha(tone, 132 if active else 64))
             material.setColorAt(1.0, QColor(0, 0, 0, 60))
             painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(0, 0, 0, 42))
-            painter.drawEllipse(QPointF(point.x() + 1, point.y() + 1.4), radius + 1.7, radius + 1.7)
+            painter.setBrush(QColor(0, 0, 0, 44))
+            painter.drawEllipse(QPointF(point.x() + 0.8, point.y() + 1.2), radius + 1.4, radius + 1.4)
             painter.setBrush(QBrush(material))
-            painter.setPen(QPen(_alpha(tone, 128), 0.9))
+            painter.setPen(QPen(_alpha(tone, 118), 0.8))
             painter.drawEllipse(point, radius, radius)
+
+    def _sync_accessibility(self) -> None:
+        current = next((item for item in _VIEWS if item[0] == self._current_key), _VIEWS[0])
+        route = " -> ".join(item[3] for item in _VIEWS)
+        self.setAccessibleDescription(f"当前视图路线: {current[3]}; 完整路径 {route}")
 
 
 class AppNavigationRail(QFrame):
@@ -95,18 +132,18 @@ class AppNavigationRail(QFrame):
         self._buttons: dict[str, QToolButton] = {}
         self.setObjectName("AppNavigationRail")
         self.setAccessibleName("debrief 主导航")
-        self.setMinimumHeight(48)
-        self.setMaximumHeight(54)
+        self.setAccessibleDescription("项目记忆、课程、代码问答、知识树和日历复盘的主路线导航")
+        self.setMinimumHeight(56)
+        self.setMaximumHeight(60)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self.setStyleSheet(
-            f"QFrame#AppNavigationRail {{ background: {theme.BG_DEEPEST}; "
-            f"border-bottom: 1px solid {theme.BORDER_SOFT}; }}"
+            "QFrame#AppNavigationRail { background: transparent; border: none; }"
             "QLabel { background: transparent; }"
         )
 
         layout = QHBoxLayout(self)
-        layout.setContentsMargins(14, 6, 14, 6)
-        layout.setSpacing(10)
+        layout.setContentsMargins(12, 7, 12, 7)
+        layout.setSpacing(8)
 
         brand = QFrame()
         brand.setObjectName("AppNavBrand")
@@ -118,7 +155,7 @@ class AppNavigationRail(QFrame):
         brand_layout.setContentsMargins(0, 0, 0, 0)
         brand_layout.setSpacing(8)
         dot = QLabel("")
-        dot.setFixedSize(9, 9)
+        dot.setFixedSize(8, 8)
         dot.setStyleSheet(
             f"background: {theme.ACCENT}; border: 1px solid {theme.FOCUS_RING}; border-radius: 4px;"
         )
@@ -127,11 +164,11 @@ class AppNavigationRail(QFrame):
         copy.setStyleSheet("background: transparent; border: none;")
         copy_layout = QHBoxLayout(copy)
         copy_layout.setContentsMargins(0, 0, 0, 0)
-        copy_layout.setSpacing(8)
+        copy_layout.setSpacing(9)
         title = QLabel("debrief")
-        title.setStyleSheet(f"color: {theme.FG}; font-size: 13px; font-weight: 750;")
+        title.setStyleSheet(f"color: {theme.FG}; font-size: 13px; font-weight: 760;")
         self._context_label = QLabel("知识负债复盘")
-        self._context_label.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 11px;")
+        self._context_label.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 10px; font-weight: 620;")
         copy_layout.addWidget(title)
         copy_layout.addWidget(self._context_label)
         brand_layout.addWidget(copy)
@@ -161,6 +198,8 @@ class AppNavigationRail(QFrame):
         button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
         button.setCheckable(True)
         button.setCursor(Qt.CursorShape.PointingHandCursor)
+        button.setFixedHeight(36)
+        button.setMinimumWidth(82 if len(label) <= 2 else 104)
         button.setStyleSheet(self._button_qss())
         button.clicked.connect(lambda _checked=False, view_key=key: self.view_selected.emit(view_key))
         return button
@@ -169,19 +208,25 @@ class AppNavigationRail(QFrame):
         return (
             "QToolButton {"
             f" background: transparent; color: {theme.FG_DIM};"
-            f" border: 1px solid transparent; border-radius: {theme.RADIUS_LG}px;"
-            " padding: 6px 10px; font-size: 12px; font-weight: 600;"
+            f" border: 1px solid transparent; border-bottom: 1px solid transparent; border-radius: {theme.RADIUS_LG}px;"
+            " padding: 7px 10px; font-size: 12px; font-weight: 640;"
             "}"
             "QToolButton:hover {"
-            f" background: rgba(255,255,255,10); color: {theme.FG};"
+            f" background: rgba(255,255,255,7); color: {theme.FG};"
             f" border: 1px solid {theme.BORDER_SOFT};"
             "}"
             "QToolButton:checked {"
-            f" background: {theme.BG_SURFACE}; color: {theme.FG};"
-            f" border: 1px solid {theme.BORDER_HOT};"
+            f" background: rgba(255,255,255,7); color: {theme.FG};"
+            " border: 1px solid transparent;"
+            f" border-bottom: 1px solid {theme.ACCENT};"
             "}"
             "QToolButton:focus {"
-            f" border: 1px solid {theme.FOCUS_RING};"
+            " border: 1px solid rgba(255,255,255,42);"
+            "}"
+            "QToolButton:checked:focus {"
+            f" background: rgba(255,255,255,8); color: {theme.FG};"
+            " border: 1px solid transparent;"
+            f" border-bottom: 1px solid {theme.ACCENT};"
             "}"
         )
 
@@ -193,10 +238,38 @@ class AppNavigationRail(QFrame):
             button.setChecked(view_key == key)
         for view_key, _label, icon_name, _tooltip in _VIEWS:
             btn = self._buttons[view_key]
-            color = theme.FG if view_key == key else theme.FG_DIM
+            color = theme.ACCENT if view_key == key else theme.FG_DIM
             btn.setIcon(load_icon(icon_name, 15, color))
-        self._buttons[key].setFocus(Qt.FocusReason.OtherFocusReason)
+            route_label = next((item[3] for item in _VIEWS if item[0] == view_key), "")
+            state = "当前视图" if view_key == key else "可切换"
+            btn.setAccessibleDescription(f"{state}: {route_label}")
         self._strip.set_current(key)
 
     def set_project_context(self, name: str | None) -> None:
         self._context_label.setText(name or "知识负债复盘")
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        painter.fillRect(self.rect(), QColor(theme.BG_DEEPEST))
+
+        rect = QRectF(self.rect()).adjusted(8.5, 5.5, -8.5, -5.5)
+        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
+        material.setColorAt(0.0, QColor(255, 255, 255, 8))
+        material.setColorAt(0.38, _alpha(theme.DEBT_PRIMARY, 10))
+        material.setColorAt(1.0, QColor(0, 0, 0, 22))
+        painter.setPen(QPen(QColor(255, 255, 255, 16), 1))
+        painter.setBrush(QBrush(material))
+        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+
+        rim = QLinearGradient(rect.topLeft(), QPointF(rect.right(), rect.top()))
+        rim.setColorAt(0.0, _alpha(theme.DEBT_PRIMARY, 48))
+        rim.setColorAt(0.44, QColor(255, 255, 255, 14))
+        rim.setColorAt(1.0, _alpha(theme.DEBT_PRIMARY, 0))
+        painter.setPen(QPen(QBrush(rim), 1))
+        painter.drawLine(QPointF(rect.left() + 11, rect.top() + 1), QPointF(rect.right() - 11, rect.top() + 1))
+
+        painter.setPen(QPen(QColor(0, 0, 0, 44), 1))
+        painter.drawLine(QPointF(0, self.height() - 1), QPointF(self.width(), self.height() - 1))
+        painter.end()

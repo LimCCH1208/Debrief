@@ -64,7 +64,7 @@ Motion governance: debrief does not make every surface dynamic. Motion is reserv
 
 Project-handoff transition governance: project switching now uses a material projection stage rather than a flat modal. The transition combines a quiet glass slab, perspective floor, text-backed handoff chip, stage rail, and a low-saturation repair graph scan so the learner sees previous project memory becoming the current repair path. This future-facing treatment is reserved for the handoff moment only; the lesson cockpit, code reader, settings, history, and dense recall surfaces stay calmer.
 
-App-shell navigation governance: the Mac client no longer hides primary paths behind the system menu. A slim in-app navigation rail exposes project memory, curriculum, code Q&A, knowledge tree, and history as the product's core loop, while staying visually quieter than the learning surface below.
+App-shell navigation governance: the Mac client no longer hides primary paths behind the system menu or presents them as a desktop toolbar. A slim route bar exposes project memory, curriculum, code Q&A, knowledge tree, and history as the product's core loop, with a text-backed repair-loop signal, muted material shell, icon labels, and a hairline active state that stays visually quieter than the learning surface below.
 
 AI-generation governance: long waiting states now expose a compact generation rail instead of a generic dot loader. The rail shows stage names, elapsed time, a low-contrast perspective floor, and a single restrained pulse, so the user sees progress structure without turning reading surfaces into animated decoration.
 
@@ -165,6 +165,8 @@ Chat governance: the AI panel now behaves like a code-bound replay composer inst
 - Home material learning pulse reward: `tools/test_reports/ui_audit/214_home_learning_pulse_material_reward.png`
 - App shell navigation rail: `tools/test_reports/ui_audit/140_app_shell_navigation_rail.png`
 - Compact app shell navigation rail: `tools/test_reports/ui_audit/141_app_shell_navigation_rail_compact.png`
+- App shell route bar: `tools/test_reports/ui_audit/258_app_navigation_route_bar.png`
+- Compact app shell route bar: `tools/test_reports/ui_audit/259_app_navigation_route_bar_compact.png`
 - Calendar shell page: `tools/test_reports/ui_audit/142_calendar_shell_page.png`
 - Compact calendar shell page: `tools/test_reports/ui_audit/143_calendar_shell_page_compact.png`
 - Material calendar replay ledger: `tools/test_reports/ui_audit/222_calendar_material_replay_ledger.png`

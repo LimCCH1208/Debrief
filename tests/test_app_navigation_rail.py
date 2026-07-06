@@ -21,7 +21,10 @@ def test_app_navigation_rail_switches_active_view(monkeypatch) -> None:
         rail.set_current("knowledge")
         assert rail._buttons["knowledge"].isChecked()
         assert not rail._buttons["agent"].isChecked()
-        assert rail._strip.accessibleName() == "应用视图路径信号"
+        assert rail._strip.accessibleName() == "应用视图路线信号"
+        assert "概念地图" in rail._strip.accessibleDescription()
+        assert "当前视图: 概念地图" in rail._buttons["knowledge"].accessibleDescription()
+        assert "可切换: 项目记忆" in rail._buttons["agent"].accessibleDescription()
 
         rail._buttons["curriculum"].click()
         assert seen == ["curriculum"]

@@ -23,7 +23,7 @@ Keyboard and Focus:
 
 - Agent cards, project cards, diagnosis panel, code reference bars, and lesson controls expose keyboard activation or standard button behavior.
 - Focus states use `FOCUS_RING` / `BORDER_HOT` instead of color-only hover.
-- The app-shell navigation rail exposes primary views as focusable buttons with text labels, icons, tooltips, and a text-backed active state rather than relying on the system menu alone.
+- The app-shell route bar exposes primary views as focusable buttons with text labels, icons, tooltips, text-backed active states, and a readable repair-loop signal rather than relying on the system menu or an abstract visual rail alone.
 - The knowledge tree uses a concept-repair signal strip with text-backed metrics, readable domain grouping, a full-row material selection state, a text-backed empty ledger state, and a right-side text inspector with static empty and selected-concept evidence rails rather than motion-dependent spatial navigation, raw empty table rows, hard per-cell selection blocks, or placeholder-only inspector fields.
 - The concept panel empty state exposes title, body, code-evidence -> AI-explanation -> review-index steps, and a reduced-motion-safe trace instead of a decorative-only placeholder.
 - Agent source cards expose source name, provenance blurb, project count, latest activity, active state, and a static agent-memory -> project-index -> replay rail as accessible text.
@@ -167,6 +167,8 @@ Visual Evidence:
 - Home material learning pulse reward: `tools/test_reports/ui_audit/214_home_learning_pulse_material_reward.png`
 - App shell navigation rail: `tools/test_reports/ui_audit/140_app_shell_navigation_rail.png`
 - Compact app shell navigation rail: `tools/test_reports/ui_audit/141_app_shell_navigation_rail_compact.png`
+- App shell route bar: `tools/test_reports/ui_audit/258_app_navigation_route_bar.png`
+- Compact app shell route bar: `tools/test_reports/ui_audit/259_app_navigation_route_bar_compact.png`
 - Calendar shell page: `tools/test_reports/ui_audit/142_calendar_shell_page.png`
 - Compact calendar shell page: `tools/test_reports/ui_audit/143_calendar_shell_page_compact.png`
 - Material calendar replay ledger: `tools/test_reports/ui_audit/222_calendar_material_replay_ledger.png`
