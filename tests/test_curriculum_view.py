@@ -45,6 +45,7 @@ def test_curriculum_sidebar_uses_repair_row_cards(monkeypatch) -> None:
 
     from debrief.ui.curriculum_view import (
         CurriculumView,
+        _CurriculumRegenerateCommandButton,
         _LessonListItem,
         _LessonNodeGlyph,
         _LessonProgressRail,
@@ -60,6 +61,10 @@ def test_curriculum_sidebar_uses_repair_row_cards(monkeypatch) -> None:
     try:
         assert view._progress.format() == "1/3 已读"
         assert isinstance(view._progress, _LessonProgressRail)
+        assert isinstance(view._regen_btn, _CurriculumRegenerateCommandButton)
+        assert view._regen_btn.accessibleName() == "重新生成课程"
+        assert "refresh-cw" not in view._regen_btn.styleSheet()
+        assert "border: 1px solid" not in view._regen_btn.styleSheet()
         assert "QProgressBar::chunk" not in view._progress.styleSheet()
         assert view._progress.accessibleDescription() == "课程阅读进度: 1 / 3 已读"
         assert set(view._lesson_cards) == {"l1", "l2", "l3"}
@@ -106,6 +111,30 @@ def test_curriculum_sidebar_card_opens_lesson(monkeypatch) -> None:
         assert view._active_lesson_id == "l2"
         assert view._lesson_cards["l2"]._active
         assert not view._lesson_cards["l1"]._active
+    finally:
+        view.close()
+
+
+def test_curriculum_regenerate_command_emits(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.curriculum_view import CurriculumView, _CurriculumRegenerateCommandButton
+
+    app = QApplication.instance() or QApplication([])
+    view = CurriculumView()
+    emitted: list[bool] = []
+    view.regenerate_requested.connect(lambda: emitted.append(True))
+    view.show_error("模型返回格式错误")
+    view.show()
+    app.processEvents()
+
+    try:
+        assert isinstance(view._regen_btn, _CurriculumRegenerateCommandButton)
+        assert view._regen_btn.isEnabled()
+
+        view._regen_btn.click()
+        assert emitted == [True]
     finally:
         view.close()
 

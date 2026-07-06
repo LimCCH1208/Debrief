@@ -16,7 +16,6 @@ from PySide6.QtWidgets import (
 from ..engine.curriculum_planner import Curriculum, LessonSpec
 from . import theme
 from .agent_discovery_view import _PixelLabel, _draw_pixel_text, _pixel_text_size
-from .icon_loader import load_icon
 from .lesson_page import LessonPage
 
 
@@ -908,6 +907,106 @@ class _LessonRetryCommandButton(QPushButton):
         painter.restore()
 
 
+class _CurriculumRegenerateCommandButton(QPushButton):
+    """Cold black command for regenerating the full lesson path."""
+
+    def __init__(self, text: str = "重新生成课程", parent=None):
+        super().__init__(text, parent)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setMouseTracking(True)
+        self.setMinimumSize(146, 42)
+        self.setStyleSheet("QPushButton { background: transparent; border: none; }")
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        enabled = self.isEnabled()
+        engaged = enabled and (self.underMouse() or self.hasFocus() or self.isDown())
+        pressed = enabled and self.isDown()
+
+        painter.setPen(
+            QPen(
+                QColor(255, 255, 255, 92 if engaged else 48 if enabled else 20),
+                1.0,
+            )
+        )
+        painter.setBrush(
+            QColor(
+                10 if not pressed else 17,
+                11 if not pressed else 18,
+                13 if not pressed else 20,
+                236 if enabled else 142,
+            )
+        )
+        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(255, 255, 255, 108 if engaged else 58 if enabled else 16))
+        painter.drawRoundedRect(
+            QRectF(rect.left() + 1.5, rect.top() + 7, 2.0, rect.height() - 14),
+            1.0,
+            1.0,
+        )
+
+        node = QPointF(rect.left() + 18, rect.center().y())
+        painter.setBrush(QColor(0, 0, 0, 64))
+        painter.drawEllipse(QPointF(node.x() + 1.1, node.y() + 1.8), 8.5, 8.5)
+        painter.setPen(QPen(QColor(255, 255, 255, 124 if enabled else 38), 1.0))
+        painter.setBrush(QColor(255, 255, 255, 23 if enabled else 8))
+        painter.drawEllipse(node, 6.8, 6.8)
+        self._paint_path_glyph(painter, node, enabled)
+
+        code = "REGEN" if enabled else "WAIT"
+        pixel = _pixel_text_size(code, scale=1)
+        _draw_pixel_text(
+            painter,
+            QPointF(rect.right() - pixel.width() - 9, rect.top() + 7),
+            code,
+            scale=1,
+            color=QColor(255, 255, 255, 76 if enabled else 28),
+        )
+
+        font = painter.font()
+        font.setPointSize(10)
+        font.setBold(True)
+        painter.setFont(font)
+        painter.setPen(QColor(theme.FG if enabled else theme.FG_FAINT))
+        text_rect = QRectF(
+            rect.left() + 35,
+            rect.top() + 12,
+            max(34, rect.width() - 50),
+            rect.height() - 13,
+        )
+        label = painter.fontMetrics().elidedText(
+            self.text(), Qt.TextElideMode.ElideRight, int(text_rect.width())
+        )
+        painter.drawText(
+            text_rect,
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+            label,
+        )
+        painter.end()
+
+    def _paint_path_glyph(self, painter: QPainter, center: QPointF, enabled: bool) -> None:
+        painter.save()
+        pen = QPen(QColor(255, 255, 255, 138 if enabled else 42), 1.1)
+        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+        pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+        painter.setPen(pen)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.drawArc(QRectF(center.x() - 4.4, center.y() - 4.4, 8.8, 8.8), 42 * 16, 246 * 16)
+        painter.drawLine(
+            QPointF(center.x() + 4.6, center.y() - 1.8),
+            QPointF(center.x() + 4.3, center.y() - 5.2),
+        )
+        painter.drawLine(
+            QPointF(center.x() + 4.3, center.y() - 5.2),
+            QPointF(center.x() + 1.2, center.y() - 3.8),
+        )
+        painter.restore()
+
+
 class _LessonIssueCard(QFrame):
     """Future-facing but contained recovery surface for lesson generation failures."""
 
@@ -1078,19 +1177,8 @@ class CurriculumView(QWidget):
         self._progress.setFormat("0/0")
         topbar.addWidget(self._progress)
 
-        self._regen_btn = QPushButton("重新生成课程")
+        self._regen_btn = _CurriculumRegenerateCommandButton("重新生成课程")
         self._regen_btn.setAccessibleName("重新生成课程")
-        # Workflow B+: 重生成 = secondary, 用 refresh-cw SVG 加视觉锚点
-        try:
-            self._regen_btn.setIcon(load_icon("refresh-cw", 14, theme.FG_DIM))
-        except Exception:
-            pass
-        self._regen_btn.setStyleSheet(
-            f"QPushButton {{ background: transparent; color: {theme.FG_DIM}; "
-            f"border: 1px solid {theme.BORDER_SOFT}; "
-            f"border-radius: {theme.RADIUS_LG}px; padding: 5px 12px; font-size: 11px; }}"
-            "QPushButton:hover { color: #F2F2F7; border-color: rgba(255,255,255,70); }"
-        )
         self._regen_btn.clicked.connect(self.regenerate_requested)
         self._regen_btn.setEnabled(False)
         topbar.addWidget(self._regen_btn)

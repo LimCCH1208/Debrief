@@ -1064,3 +1064,24 @@ a generic secondary settings button:
 Verification screenshot:
 
 - `tools/test_reports/ui_audit/394_debt_insight_settings_command_node.png`
+
+## Curriculum Regenerate Command Follow-Up
+
+The curriculum top bar no longer exposes full-course regeneration as a generic
+secondary button:
+
+- The `重新生成课程` action is now a custom painted cold-black curriculum command
+  node with a small circular regenerate glyph, side rail, and `REGEN` / `WAIT`
+  pixel state.
+- The decoupled reference logic is Raycast's command certainty, Nothing's
+  machine-facing micro label, and Apple's restrained hierarchy. The treatment
+  intentionally drops color gradients, broad glow, and decorative motion.
+- The node stays static because the nearby handoff rail and lesson signal
+  already own motion. This keeps regeneration available without making the
+  lesson cockpit feel like every control is animated.
+- The old refresh SVG icon and border-button QSS were removed. Tests now assert
+  the custom command node, accessible name, and click emission.
+
+Verification screenshot:
+
+- `tools/test_reports/ui_audit/395_curriculum_regenerate_command_node.png`
