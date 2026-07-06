@@ -728,3 +728,24 @@ without making the whole application theatrical:
 Verification screenshot:
 
 - `tools/test_reports/ui_audit/365_code_evidence_viewport_shell.png`
+
+## App Shell Command Dock Follow-Up
+
+The persistent app chrome has moved closer to the requested de-materialized
+future-lab shell:
+
+- Main navigation now lives at the bottom of the content area, above the command
+  status rail. This gives the Agent entry screen a cleaner first read and turns
+  navigation into a lightweight dock instead of a classic top toolbar.
+- The dock removes the previous rounded material capsule. It now uses a black
+  field, hairline separators, a dot-matrix Debrief mark, icon-only view controls,
+  and a small cold-white active point.
+- The route signal keeps the Raycast/Vercel production-tool precision, but no
+  longer behaves like a card. It is a thin evidence route with a slow scan line.
+- Motion is intentionally low-cost and local: one 140 ms timer drives only the
+  dock scan/active glint while visible, and it stops when Reduce Motion is
+  enabled.
+
+Verification screenshot:
+
+- `tools/test_reports/ui_audit/366_app_shell_bottom_command_dock.png`

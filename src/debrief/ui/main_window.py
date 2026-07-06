@@ -120,7 +120,7 @@ class MainWindow(QMainWindow):
         act_tree.triggered.connect(self._show_knowledge_tree)
         m_view.addAction(act_tree)
 
-        # --- central stack: app navigation rail + AgentDiscoveryView | split view | curriculum view ---
+        # --- central stack: AgentDiscoveryView | split view | curriculum view + bottom command dock ---
         self._shell_root = QWidget()
         self._shell_root.setObjectName("AppShellRoot")
         shell_layout = QVBoxLayout(self._shell_root)
@@ -128,12 +128,12 @@ class MainWindow(QMainWindow):
         shell_layout.setSpacing(0)
         self.setCentralWidget(self._shell_root)
 
+        self._stack = QStackedWidget()
+        shell_layout.addWidget(self._stack, 1)
+
         self._app_nav = AppNavigationRail()
         self._app_nav.view_selected.connect(self._on_navigation_selected)
         shell_layout.addWidget(self._app_nav)
-
-        self._stack = QStackedWidget()
-        shell_layout.addWidget(self._stack, 1)
 
         self._agent_view = AgentDiscoveryView()
         self._agent_view.project_selected.connect(self._import_ctrl.on_agent_project_selected)
