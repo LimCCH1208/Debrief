@@ -8,6 +8,7 @@ def test_chat_panel_composer_scope_and_send(monkeypatch) -> None:
     from debrief.ui.chat_panel import (
         ChatPanel,
         _ChatComposerFrame,
+        _ComposerRouteStrip,
         _ComposerInputShell,
         _LineExplainCommandButton,
         _SendNodeButton,
@@ -24,6 +25,7 @@ def test_chat_panel_composer_scope_and_send(monkeypatch) -> None:
         assert panel._composer_scope.text() == "未绑定代码"
         assert "先在左侧" in panel._input.placeholderText()
         assert isinstance(panel._composer, _ChatComposerFrame)
+        assert isinstance(panel._composer_route, _ComposerRouteStrip)
         assert isinstance(panel._input_shell, _ComposerInputShell)
         assert isinstance(panel._send_btn, _SendNodeButton)
         assert isinstance(panel._quick_btn, _LineExplainCommandButton)
@@ -32,6 +34,7 @@ def test_chat_panel_composer_scope_and_send(monkeypatch) -> None:
         assert "#1A1C1F" not in panel._quick_btn.styleSheet()
         assert panel._send_btn.text() == ""
         assert panel._composer.accessibleDescription() == "输入台尚未绑定代码证据"
+        assert panel._composer_route.accessibleName() == "复盘输入路径"
         assert panel._input_shell.accessibleDescription() == "输入尚未绑定代码证据"
 
         panel.set_current_context("src/app.py", 12, "await run_task()")
@@ -39,6 +42,7 @@ def test_chat_panel_composer_scope_and_send(monkeypatch) -> None:
         assert panel._quick_btn.isEnabled()
         assert panel._quick_btn.accessibleName() == "解释第 12 行"
         assert panel._composer.accessibleDescription() == "输入台已绑定第 12 行代码证据"
+        assert panel._composer_route.accessibleDescription() == "第 12 行代码证据 -> 用户问题 -> AI 复盘"
         assert panel._input_shell.accessibleDescription() == "输入已绑定第 12 行代码证据"
 
         panel._input.setPlainText("为什么这里要 await？")

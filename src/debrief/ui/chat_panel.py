@@ -398,6 +398,77 @@ class _ComposerInputShell(QFrame):
         painter.end()
 
 
+class _ComposerRouteStrip(QFrame):
+    """Micro route for the evidence-bound chat composer."""
+
+    _STEPS = ("CODE", "QUESTION", "REVIEW")
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._bound_line: int | None = None
+        self.setMinimumWidth(190)
+        self.setMaximumWidth(300)
+        self.setFixedHeight(24)
+        self.setAccessibleName("复盘输入路径")
+        self.setAccessibleDescription("等待代码证据 -> 用户问题 -> AI 复盘")
+        self.setStyleSheet("background: transparent; border: none;")
+
+    def set_bound_line(self, line: int | None) -> None:
+        self._bound_line = line if line and line > 0 else None
+        if self._bound_line:
+            self.setAccessibleDescription(
+                f"第 {self._bound_line} 行代码证据 -> 用户问题 -> AI 复盘"
+            )
+        else:
+            self.setAccessibleDescription("等待代码证据 -> 用户问题 -> AI 复盘")
+        self.update()
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 3.5, -0.5, -2.5)
+        active = self._bound_line is not None
+
+        rail_y = rect.center().y() + 2
+        left = rect.left() + 12
+        right = rect.right() - 12
+        rail = QLinearGradient(QPointF(left, rail_y), QPointF(right, rail_y))
+        rail.setColorAt(0.0, QColor(255, 255, 255, 42 if active else 18))
+        rail.setColorAt(0.48, QColor(255, 255, 255, 17 if active else 8))
+        rail.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(rail), 0.72))
+        painter.drawLine(QPointF(left, rail_y), QPointF(right, rail_y))
+
+        for index, label in enumerate(self._STEPS):
+            x = left + (right - left) * index / (len(self._STEPS) - 1)
+            node_active = active and index == 0
+            radius = 2.6 if node_active else 1.75
+            painter.setPen(QPen(QColor(255, 255, 255, 94 if node_active else 42), 0.72))
+            painter.setBrush(QColor(246, 248, 250, 92 if node_active else 34))
+            painter.drawEllipse(QPointF(x, rail_y), radius, radius)
+            if index < 2:
+                _draw_pixel_text(
+                    painter,
+                    QPointF(x - 8, rect.top() + 1),
+                    label[:2],
+                    scale=1,
+                    color=QColor(255, 255, 255, 82 if active else 38),
+                )
+
+        if active:
+            code = f"L{self._bound_line}"
+            size = _pixel_text_size(code, scale=1)
+            _draw_pixel_text(
+                painter,
+                QPointF(rect.right() - size.width() - 4, rect.top() + 1),
+                code,
+                scale=1,
+                color=QColor(255, 255, 255, 118),
+            )
+        painter.end()
+
+
 class _ChatComposerFrame(QFrame):
     """Thin spatial dock for the evidence-bound prompt composer."""
 
@@ -1020,7 +1091,8 @@ class ChatPanel(QWidget):
         composer_head.setSpacing(8)
         composer_title = _PixelLabel("ASK WITH CODE", scale=1, color=theme.FG_FAINT)
         composer_head.addWidget(composer_title, 0)
-        composer_head.addStretch(1)
+        self._composer_route = _ComposerRouteStrip()
+        composer_head.addWidget(self._composer_route, 1, Qt.AlignmentFlag.AlignVCenter)
         self._composer_scope = QLabel("未绑定代码")
         self._composer_scope.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self._composer_scope.setMinimumWidth(82)
@@ -1127,6 +1199,7 @@ class ChatPanel(QWidget):
             self._composer_scope.setText("未绑定代码")
             self._composer_scope.setStyleSheet(_pill_qss(theme.FG_FAINT, "rgba(255,255,255,6)"))
             self._composer.set_bound_line(None)
+            self._composer_route.set_bound_line(None)
             self._input_shell.set_bound_line(None)
             self._input.setPlaceholderText("先在左侧点一行代码，再问 AI")
             return
@@ -1158,6 +1231,7 @@ class ChatPanel(QWidget):
         self._composer_scope.setText(f"绑定第 {line} 行")
         self._composer_scope.setStyleSheet(_pill_qss(theme.FG, "rgba(255,255,255,10)"))
         self._composer.set_bound_line(line)
+        self._composer_route.set_bound_line(line)
         self._input_shell.set_bound_line(line)
         self._input.setPlaceholderText("继续追问这一行代码，Enter 发送，Shift+Enter 换行")
 
