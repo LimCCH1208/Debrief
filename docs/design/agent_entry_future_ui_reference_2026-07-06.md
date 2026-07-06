@@ -38,3 +38,16 @@ Screenshot evidence:
 - `tools/test_reports/ui_audit/294_agent_discovery_crisp_pixel_lab.png`
 - `tools/test_reports/ui_audit/295_agent_discovery_crisp_pixel_lab_compact.png`
 
+## Shell Follow-Up
+
+The next pass applies the same rules to the macOS app chrome:
+
+- App navigation becomes a transparent icon launch bar with a monochrome repair
+  route strip.
+- Bottom command status becomes a compact evidence-line instrument panel.
+- The XP pulse is reduced to a quiet monochrome rank/progress readout.
+- Legacy blue/green accent gradients were removed from these shell surfaces.
+
+Verification screenshot:
+
+- `tools/test_reports/ui_audit/297_main_shell_monochrome_future_chrome.png`

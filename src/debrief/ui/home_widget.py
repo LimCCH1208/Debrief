@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt
-from PySide6.QtGui import QBrush, QColor, QLinearGradient, QPainter, QPen
+from PySide6.QtGui import QColor, QPainter, QPen
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QWidget
 
 from . import theme
@@ -19,12 +19,6 @@ _RANK_THRESHOLDS = [
     (5200, "1 kyu"),
     (8000, "1 dan"),
 ]
-
-
-def _alpha(color: str | QColor, value: int) -> QColor:
-    qcolor = QColor(color)
-    qcolor.setAlpha(max(0, min(255, value)))
-    return qcolor
 
 
 class _XpSignalRail(QWidget):
@@ -55,28 +49,20 @@ class _XpSignalRail(QWidget):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 2.5, -0.5, -2.5)
 
-        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        material.setColorAt(0.0, QColor(255, 255, 255, 8))
-        material.setColorAt(0.45, _alpha(theme.DEBT_PRIMARY, 14))
-        material.setColorAt(1.0, QColor(0, 0, 0, 30))
         painter.setPen(QPen(QColor(255, 255, 255, 24), 1))
-        painter.setBrush(QBrush(material))
+        painter.setBrush(QColor(8, 9, 11, 226))
         painter.drawRoundedRect(rect, 5, 5)
 
         left = rect.left() + 9
         right = rect.right() - 9
         center_y = rect.center().y()
         if self._progress <= 0:
-            painter.setPen(QPen(_alpha(theme.DEBT_PRIMARY, 48), 1.0))
+            painter.setPen(QPen(QColor(255, 255, 255, 32), 1.0))
             painter.drawLine(QPointF(left, center_y), QPointF(right, center_y))
             painter.setPen(Qt.PenStyle.NoPen)
-            for index, tone in enumerate((theme.DEBT_SECONDARY, theme.ACCENT, theme.STATUS_MASTERED)):
+            for index in range(3):
                 x = left + (right - left) * index / 2
-                node = QLinearGradient(QPointF(x - 3, center_y - 3), QPointF(x + 3, center_y + 3))
-                node.setColorAt(0.0, QColor(255, 255, 255, 36 if index == 1 else 22))
-                node.setColorAt(0.55, _alpha(tone, 76 if index == 1 else 48))
-                node.setColorAt(1.0, QColor(0, 0, 0, 54))
-                painter.setBrush(QBrush(node))
+                painter.setBrush(QColor(236, 240, 242, 76 if index == 1 else 46))
                 painter.drawEllipse(QPointF(x, center_y), 2.4 if index == 1 else 2.0, 2.4 if index == 1 else 2.0)
             painter.end()
             return
@@ -86,23 +72,15 @@ class _XpSignalRail(QWidget):
         painter.drawLine(QPointF(left, center_y + 1.2), QPointF(right, center_y + 1.2))
         painter.setPen(QPen(QColor(255, 255, 255, 24), 0.9))
         painter.drawLine(QPointF(left, center_y), QPointF(right, center_y))
-        progress = QLinearGradient(QPointF(left, center_y), QPointF(right, center_y))
-        progress.setColorAt(0.0, _alpha(theme.DEBT_PRIMARY, 110))
-        progress.setColorAt(1.0, _alpha(theme.STATUS_MASTERED, 126))
-        painter.setPen(QPen(QBrush(progress), 2.0))
+        painter.setPen(QPen(QColor(255, 255, 255, 82), 1.4))
         painter.drawLine(QPointF(left, center_y), QPointF(progress_right, center_y))
 
         for index in range(4):
             x = left + (right - left) * index / 3
             complete = x <= progress_right + 0.5
-            tone = theme.STATUS_MASTERED if complete else theme.DEBT_SECONDARY
             radius = 2.8 if complete and index in {0, 3} else 2.3
-            node = QLinearGradient(QPointF(x - radius, center_y - radius), QPointF(x + radius, center_y + radius))
-            node.setColorAt(0.0, QColor(255, 255, 255, 42 if complete else 22))
-            node.setColorAt(0.55, _alpha(tone, 104 if complete else 48))
-            node.setColorAt(1.0, QColor(0, 0, 0, 52))
-            painter.setPen(QPen(_alpha(tone, 112 if complete else 40), 0.8))
-            painter.setBrush(QBrush(node))
+            painter.setPen(QPen(QColor(255, 255, 255, 116 if complete else 44), 0.8))
+            painter.setBrush(QColor(236, 240, 242, 112 if complete else 46))
             painter.drawEllipse(QPointF(x, center_y), radius, radius)
         painter.end()
 
@@ -140,7 +118,7 @@ class HomeWidget(QFrame):
         copy.setSpacing(5)
         self._xp_label = QLabel("0 XP")
         self._xp_label.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-        self._xp_label.setStyleSheet(f"color: {theme.ACCENT}; font-size: 11px; font-weight: 700;")
+        self._xp_label.setStyleSheet(f"color: {theme.FG}; font-size: 11px; font-weight: 700; font-family: Menlo;")
         copy.addWidget(self._xp_label)
 
         self._detail_label = QLabel("等待首次复盘")
@@ -161,29 +139,20 @@ class HomeWidget(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
         active = self._total_xp > 0
-        tone = theme.ACCENT if active else theme.DEBT_PRIMARY
 
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QColor(0, 0, 0, 52))
         painter.drawRoundedRect(rect.adjusted(0, 1.5, 0, 1.5), theme.RADIUS_LG, theme.RADIUS_LG)
 
-        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        material.setColorAt(0.0, QColor(255, 255, 255, 9 if active else 6))
-        material.setColorAt(0.48, _alpha(tone, 18 if active else 10))
-        material.setColorAt(1.0, QColor(0, 0, 0, 30))
-        painter.setPen(QPen(_alpha(tone, 72 if active else 34), 1))
-        painter.setBrush(QBrush(material))
+        painter.setPen(QPen(QColor(255, 255, 255, 26 if active else 18), 1))
+        painter.setBrush(QColor(7, 8, 10, 232))
         painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
 
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(_alpha(tone, 104 if active else 58))
+        painter.setBrush(QColor(236, 240, 242, 94 if active else 56))
         painter.drawRoundedRect(QRectF(rect.left() + 2, rect.top() + 8, 2.2, rect.height() - 16), 1.1, 1.1)
 
-        rim = QLinearGradient(rect.topLeft(), QPointF(rect.right(), rect.top()))
-        rim.setColorAt(0.0, _alpha(tone, 42 if active else 24))
-        rim.setColorAt(0.5, QColor(255, 255, 255, 16))
-        rim.setColorAt(1.0, _alpha(tone, 0))
-        painter.setPen(QPen(QBrush(rim), 1.0))
+        painter.setPen(QPen(QColor(255, 255, 255, 30 if active else 20), 1.0))
         painter.drawLine(QPointF(rect.left() + 9, rect.top() + 1), QPointF(rect.right() - 9, rect.top() + 1))
         painter.end()
 

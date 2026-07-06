@@ -4,18 +4,10 @@ from __future__ import annotations
 import math
 
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import (
-    QBrush, QColor, QFont, QLinearGradient, QPainter, QPainterPath, QPen, QRadialGradient,
-)
+from PySide6.QtGui import QColor, QFont, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import QFrame, QLabel
 
 from . import theme
-
-
-def _alpha(color: str | QColor, value: int) -> QColor:
-    qcolor = QColor(color)
-    qcolor.setAlpha(max(0, min(255, value)))
-    return qcolor
 
 
 def _plain(text: str) -> str:
@@ -102,7 +94,7 @@ class ShellStatusRail(QFrame):
         super().paintEvent(event)
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-        painter.fillRect(self.rect(), QColor(theme.BG_DEEPEST))
+        painter.fillRect(self.rect(), QColor(4, 5, 7))
         rect = QRectF(self.rect()).adjusted(8.5, 3.5, -8.5, -4.5)
 
         self._paint_material(painter, rect)
@@ -136,57 +128,32 @@ class ShellStatusRail(QFrame):
         painter.setBrush(QColor(0, 0, 0, 58))
         painter.drawRoundedRect(rect.adjusted(0, 1.5, 0, 1.5), theme.RADIUS_LG, theme.RADIUS_LG)
 
-        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        material.setColorAt(0.0, QColor(255, 255, 255, 10))
-        material.setColorAt(0.34, _alpha(theme.DEBT_PRIMARY, 16))
-        material.setColorAt(0.72, QColor(255, 255, 255, 4))
-        material.setColorAt(1.0, QColor(0, 0, 0, 26))
         painter.setPen(QPen(QColor(255, 255, 255, 24), 1))
-        painter.setBrush(QBrush(material))
+        painter.setBrush(QColor(7, 8, 10, 232))
         painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
 
-        rim = QLinearGradient(rect.topLeft(), QPointF(rect.right(), rect.top()))
-        rim.setColorAt(0.0, _alpha(theme.DEBT_PRIMARY, 54))
-        rim.setColorAt(0.42, QColor(255, 255, 255, 16))
-        rim.setColorAt(1.0, _alpha(theme.DEBT_PRIMARY, 0))
-        painter.setPen(QPen(QBrush(rim), 1))
+        painter.setPen(QPen(QColor(255, 255, 255, 30), 1))
         painter.drawLine(QPointF(rect.left() + 11, rect.top() + 1), QPointF(rect.right() - 11, rect.top() + 1))
 
-        divider = QLinearGradient(QPointF(rect.left(), rect.center().y()), QPointF(rect.right(), rect.center().y()))
-        divider.setColorAt(0.0, _alpha(theme.DEBT_PRIMARY, 0))
-        divider.setColorAt(0.24, QColor(255, 255, 255, 18))
-        divider.setColorAt(0.76, QColor(255, 255, 255, 12))
-        divider.setColorAt(1.0, _alpha(theme.DEBT_PRIMARY, 0))
-        painter.setPen(QPen(QBrush(divider), 0.8))
+        painter.setPen(QPen(QColor(255, 255, 255, 13), 0.8))
         painter.drawLine(QPointF(rect.left() + 12, rect.center().y()), QPointF(rect.right() - 12, rect.center().y()))
 
     def _paint_status_text(self, painter: QPainter, rect: QRectF) -> None:
         active = self._motion_active()
-        tone = theme.ACCENT if active else theme.DEBT_PRIMARY
+        tone_alpha = 124 if active else 74
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(_alpha(tone, 92 if active else 62))
+        painter.setBrush(QColor(236, 240, 242, 96 if active else 58))
         painter.drawRoundedRect(QRectF(rect.left(), rect.top() + 5, 2.2, rect.height() - 10), 1.1, 1.1)
 
         dot_center = QPointF(rect.left() + 12, rect.center().y() + 3)
-        glow = QRadialGradient(dot_center, 8.0)
-        glow.setColorAt(0.0, _alpha(tone, 58 if active else 34))
-        glow.setColorAt(1.0, QColor(0, 0, 0, 0))
-        painter.setBrush(QBrush(glow))
-        painter.drawEllipse(dot_center, 8.0, 8.0)
-
-        dot = QLinearGradient(
-            QPointF(dot_center.x() - 4, dot_center.y() - 4),
-            QPointF(dot_center.x() + 4, dot_center.y() + 4),
-        )
-        dot.setColorAt(0.0, QColor(255, 255, 255, 70))
-        dot.setColorAt(0.48, _alpha(tone, 118))
-        dot.setColorAt(1.0, QColor(0, 0, 0, 58))
-        painter.setBrush(QBrush(dot))
+        painter.setBrush(QColor(236, 240, 242, tone_alpha))
+        painter.setPen(QPen(QColor(255, 255, 255, min(190, tone_alpha + 38)), 0.8))
         painter.drawEllipse(dot_center, 3.8, 3.8)
 
         eyebrow = QFont()
         eyebrow.setPointSize(7)
         eyebrow.setBold(True)
+        eyebrow.setFamily("Menlo")
         painter.setFont(eyebrow)
         painter.setPen(QPen(QColor(theme.FG_FAINT)))
         painter.drawText(
@@ -210,6 +177,7 @@ class ShellStatusRail(QFrame):
         label = QFont()
         label.setPointSize(7)
         label.setBold(True)
+        label.setFamily("Menlo")
         painter.setFont(label)
         painter.setPen(QPen(QColor(theme.FG_FAINT)))
         painter.drawText(
@@ -240,6 +208,7 @@ class ShellStatusRail(QFrame):
         label = QFont()
         label.setPointSize(7)
         label.setBold(True)
+        label.setFamily("Menlo")
         painter.setFont(label)
         painter.setPen(QPen(QColor(theme.FG_FAINT)))
         painter.drawText(
@@ -261,9 +230,9 @@ class ShellStatusRail(QFrame):
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.setPen(QPen(QColor(0, 0, 0, 48), 3.0))
         painter.drawLine(QPointF(left, y + 2.0), QPointF(right, y + 2.0))
-        painter.setPen(QPen(_alpha(theme.DEBT_PRIMARY, 56), 1.0))
+        painter.setPen(QPen(QColor(255, 255, 255, 42), 1.0))
         painter.drawPath(top_path)
-        painter.setPen(QPen(_alpha(theme.DEBT_SECONDARY, 50), 1.0))
+        painter.setPen(QPen(QColor(255, 255, 255, 26), 1.0))
         painter.drawPath(bottom_path)
 
         for index in range(7):
@@ -274,10 +243,7 @@ class ShellStatusRail(QFrame):
             painter.drawLine(QPointF(x, y + wave), QPointF(x, y - wave))
 
         progress_end = left + (right - left) * max(active, 0) / (len(self._STEPS) - 1)
-        progress = QLinearGradient(QPointF(left, y), QPointF(right, y))
-        progress.setColorAt(0.0, _alpha(theme.DEBT_PRIMARY, 80))
-        progress.setColorAt(1.0, _alpha(theme.ACCENT_MINT, 74))
-        painter.setPen(QPen(QBrush(progress), 1.6))
+        painter.setPen(QPen(QColor(255, 255, 255, 62), 1.2))
         painter.drawLine(QPointF(left, y), QPointF(progress_end, y))
 
         if self._motion_active():
@@ -286,18 +252,17 @@ class ShellStatusRail(QFrame):
             pulse = QPointF(pulse_x, y)
             trail = QPointF(max(left, pulse_x - pulse_span * 0.18), y)
             pulse_alpha = 38 + int((1 + math.sin(self._phase * math.tau)) * 18)
-            painter.setPen(QPen(_alpha(theme.ACCENT, pulse_alpha), 1.9))
+            painter.setPen(QPen(QColor(255, 255, 255, pulse_alpha), 1.4))
             painter.drawLine(trail, pulse)
             painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(_alpha(theme.FG, 70))
+            painter.setBrush(QColor(242, 242, 247, 110))
             painter.drawEllipse(pulse, 2.0, 2.0)
 
         for index, point in enumerate(points):
             is_active = index == active
             phase = math.sin((self._phase + index * 0.16) * math.tau)
             radius = (4.8 if is_active else 3.8) + (0.45 if is_active and self._motion_active() else 0.0) * max(0.0, phase)
-            tone = theme.DEBT_PRIMARY if index < 2 else (theme.ACCENT if index == 2 else theme.ACCENT_MINT)
-            self._paint_node(painter, point, radius, tone, is_active)
+            self._paint_node(painter, point, radius, is_active)
 
             if rect.width() >= 260:
                 stage_font = QFont()
@@ -311,22 +276,17 @@ class ShellStatusRail(QFrame):
                     self._STEPS[index],
                 )
 
-    def _paint_node(self, painter: QPainter, point: QPointF, radius: float, tone: str, active: bool) -> None:
+    def _paint_node(self, painter: QPainter, point: QPointF, radius: float, active: bool) -> None:
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QColor(0, 0, 0, 50))
         painter.drawEllipse(QPointF(point.x() + 1.0, point.y() + 1.8), radius + 1.4, radius + 1.4)
 
-        node = QLinearGradient(
-            QPointF(point.x() - radius, point.y() - radius),
-            QPointF(point.x() + radius, point.y() + radius),
-        )
-        node.setColorAt(0.0, QColor(255, 255, 255, 66 if active else 36))
-        node.setColorAt(0.42, _alpha(tone, 118 if active else 78))
-        node.setColorAt(1.0, QColor(0, 0, 0, 58))
-        painter.setBrush(QBrush(node))
+        alpha = 132 if active else 78
+        painter.setBrush(QColor(236, 240, 242, alpha))
+        painter.setPen(QPen(QColor(255, 255, 255, min(190, alpha + 34)), 0.9))
         painter.drawEllipse(point, radius, radius)
         painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(QPen(_alpha(tone, 128 if active else 78), 1.0))
+        painter.setPen(QPen(QColor(255, 255, 255, 138 if active else 82), 1.0))
         painter.drawEllipse(point, radius, radius)
 
     def _sync_accessibility(self) -> None:
