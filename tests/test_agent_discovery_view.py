@@ -39,7 +39,12 @@ def test_agent_discovery_switches_to_diagnosis_when_project_exists(monkeypatch, 
     monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
     from PySide6.QtWidgets import QApplication
 
-    from debrief.ui.agent_discovery_view import AgentDiscoveryView, _DiagnosisLearningOrbit, _DiagnosisReadinessDock
+    from debrief.ui.agent_discovery_view import (
+        AgentDiscoveryView,
+        _DiagnosisActionGate,
+        _DiagnosisLearningOrbit,
+        _DiagnosisReadinessDock,
+    )
 
     project_root = tmp_path / "demo"
     project_root.mkdir()
@@ -76,6 +81,9 @@ def test_agent_discovery_switches_to_diagnosis_when_project_exists(monkeypatch, 
         assert dock.accessibleName() == "复盘诊断准备舱"
         assert "诊断准备就绪" in dock.accessibleDescription()
         assert "预计修复" in dock.accessibleDescription()
+        gate = dock.findChild(_DiagnosisActionGate)
+        assert gate is not None
+        assert gate.accessibleName() == "复盘诊断启动门"
         orbit = view._diagnosis.findChild(_DiagnosisLearningOrbit)
         assert orbit is not None
         assert orbit.accessibleName() == "复盘学习轨道核心"

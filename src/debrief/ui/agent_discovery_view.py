@@ -1173,6 +1173,101 @@ class _DiagnosisReadinessRail(QFrame):
         painter.end()
 
 
+class _DiagnosisActionGate(QFrame):
+    """Thin command gate that keeps the diagnosis CTA dematerialized."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._phase = 0.0
+        self._timer = QTimer(self)
+        self._timer.setInterval(118)
+        self._timer.timeout.connect(self._advance)
+        self.setMinimumHeight(44)
+        self.setMaximumHeight(48)
+        self.setAccessibleName("复盘诊断启动门")
+        self.setAccessibleDescription("点击诊断面板进入课程修复路径")
+        self.setStyleSheet("background: transparent; border: none;")
+
+    def showEvent(self, event):  # noqa: N802 - Qt override
+        super().showEvent(event)
+        self._sync_timer()
+
+    def hideEvent(self, event):  # noqa: N802 - Qt override
+        if self._timer.isActive():
+            self._timer.stop()
+        super().hideEvent(event)
+
+    def set_animation_phase(self, phase: float) -> None:
+        self._phase = phase % 1.0
+        self.update()
+        if theme.reduce_motion_enabled():
+            self._sync_timer()
+
+    def _advance(self) -> None:
+        self.set_animation_phase(self._phase + 0.014)
+
+    def _sync_timer(self) -> None:
+        should_animate = self.isVisible() and not theme.reduce_motion_enabled()
+        if should_animate and not self._timer.isActive():
+            self._timer.start()
+        elif not should_animate and self._timer.isActive():
+            self._timer.stop()
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 2.5, -0.5, -2.5)
+
+        _paint_corner_frame(painter, rect, alpha=13, corner=8.0)
+        top = QLinearGradient(QPointF(rect.left() + 8, rect.top() + 1), QPointF(rect.right() - 8, rect.top() + 1))
+        top.setColorAt(0.0, QColor(255, 255, 255, 0))
+        top.setColorAt(0.48, QColor(255, 255, 255, 46))
+        top.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(top), 0.74))
+        painter.drawLine(QPointF(rect.left() + 8, rect.top() + 1), QPointF(rect.right() - 8, rect.top() + 1))
+
+        _draw_pixel_text(
+            painter,
+            QPointF(rect.left() + 7, rect.top() + 6),
+            "REVIEW",
+            scale=1,
+            color=_with_alpha(theme.FG_FAINT, 128),
+        )
+
+        mid_y = rect.center().y() + 3.0
+        rail = QLinearGradient(QPointF(rect.left() + 10, mid_y), QPointF(rect.right() - 10, mid_y))
+        rail.setColorAt(0.0, QColor(255, 255, 255, 0))
+        rail.setColorAt(0.30, QColor(255, 255, 255, 18))
+        rail.setColorAt(0.70, QColor(255, 255, 255, 18))
+        rail.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(rail), 0.62))
+        painter.drawLine(QPointF(rect.left() + 10, mid_y), QPointF(rect.right() - 10, mid_y))
+
+        if not theme.reduce_motion_enabled():
+            pulse_x = rect.left() + 14 + (rect.width() - 28) * self._phase
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(236, 248, 255, 30))
+            painter.drawEllipse(QPointF(pulse_x, mid_y), 5.0, 5.0)
+            painter.setBrush(QColor(246, 250, 252, 130))
+            painter.drawEllipse(QPointF(pulse_x, mid_y), 1.35, 1.35)
+
+        font = QFont()
+        font.setPointSize(12)
+        font.setBold(True)
+        painter.setFont(font)
+        painter.setPen(QColor(theme.FG))
+        painter.drawText(rect.adjusted(5, 5, -18, 0), Qt.AlignmentFlag.AlignCenter, "进入诊断")
+        painter.setPen(QPen(QColor(255, 255, 255, 70), 0.72))
+        arrow_y = rect.center().y() + 2.8
+        painter.drawLine(QPointF(rect.right() - 18, arrow_y - 4.0), QPointF(rect.right() - 12, arrow_y))
+        painter.drawLine(QPointF(rect.right() - 18, arrow_y + 4.0), QPointF(rect.right() - 12, arrow_y))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(255, 255, 255, 74))
+        painter.drawEllipse(QPointF(rect.right() - 8, arrow_y), 1.1, 1.1)
+        painter.end()
+
+
 class _DiagnosisReadinessDock(QFrame):
     """Material action dock for entering the next project diagnosis."""
 
@@ -1207,15 +1302,7 @@ class _DiagnosisReadinessDock(QFrame):
         impact.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 11px; background: transparent;")
         layout.addWidget(impact)
 
-        action = QLabel("进入诊断")
-        action.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        action.setStyleSheet(
-            "color: #F4F7FA; background: transparent; "
-            "border: none; border-top: 1px solid rgba(255,255,255,40); "
-            "border-bottom: 1px solid rgba(255,255,255,22); "
-            f"padding: 9px 14px; font-size: 13px; font-weight: 760;"
-        )
-        layout.addWidget(action)
+        layout.addWidget(_DiagnosisActionGate())
 
         hint = QLabel(_short_date(project.last_active))
         hint.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -1228,8 +1315,11 @@ class _DiagnosisReadinessDock(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
 
-        _paint_corner_frame(painter, rect, alpha=16, corner=12.0)
-        _paint_top_signal(painter, rect, alpha=24)
+        _paint_corner_frame(painter, rect, alpha=11, corner=12.0)
+        _paint_top_signal(painter, rect, alpha=17)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(236, 240, 242, 28))
+        painter.drawRoundedRect(QRectF(rect.left() + 2, rect.top() + 18, 1.4, rect.height() - 36), 0.7, 0.7)
         painter.end()
         super().paintEvent(event)
 
