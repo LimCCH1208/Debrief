@@ -1188,6 +1188,73 @@ class ProjectCard(QFrame):
         super().keyPressEvent(ev)
 
 
+class _ProjectArchiveHeader(QFrame):
+    """Dematerialized header for the selected agent's remaining project memories."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._agent_name = ""
+        self._count = 0
+        self.setMinimumHeight(34)
+        self.setMaximumHeight(38)
+        self.setAccessibleName("项目记忆归档标题")
+        self.setStyleSheet("background: transparent; border: none;")
+        self._sync_accessibility()
+
+    def set_context(self, agent_name: str, count: int) -> None:
+        self._agent_name = str(agent_name or "")
+        self._count = max(0, int(count or 0))
+        self._sync_accessibility()
+        self.update()
+
+    def _sync_accessibility(self) -> None:
+        label = self._agent_name or "当前来源"
+        self.setAccessibleDescription(f"{label} 的其他复盘线索: {self._count} 个项目")
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 3.5, -0.5, -2.5)
+
+        _paint_corner_frame(painter, rect, alpha=9, corner=8.0)
+        _draw_pixel_text(
+            painter,
+            QPointF(rect.left() + 10, rect.top() + 7),
+            "PROJECT ARCHIVE",
+            scale=1,
+            color=_with_alpha(theme.FG_FAINT, 142),
+        )
+
+        label = f"{self._agent_name or '当前来源'} / {self._count:02d} MEMORY ROUTES"
+        label_font = QFont()
+        label_font.setPointSize(11)
+        label_font.setBold(True)
+        painter.setFont(label_font)
+        painter.setPen(QColor(theme.FG))
+        painter.drawText(
+            QRectF(rect.left() + 128, rect.top() + 1, min(360, rect.width() * 0.42), rect.height()),
+            Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft,
+            label,
+        )
+
+        line_left = rect.left() + 128 + min(360, rect.width() * 0.42) + 18
+        line_right = rect.right() - 16
+        if line_right > line_left + 20:
+            rail = QLinearGradient(QPointF(line_left, rect.center().y()), QPointF(line_right, rect.center().y()))
+            rail.setColorAt(0.0, QColor(255, 255, 255, 36))
+            rail.setColorAt(0.52, QColor(255, 255, 255, 14))
+            rail.setColorAt(1.0, QColor(255, 255, 255, 0))
+            painter.setPen(QPen(QBrush(rail), 0.72))
+            painter.drawLine(QPointF(line_left, rect.center().y()), QPointF(line_right, rect.center().y()))
+            for idx in range(3):
+                x = line_left + (line_right - line_left) * idx / 2
+                painter.setPen(Qt.PenStyle.NoPen)
+                painter.setBrush(QColor(246, 248, 250, 70 if idx == 0 else 42))
+                painter.drawEllipse(QPointF(x, rect.center().y()), 1.2, 1.2)
+        painter.end()
+
+
 class _DiagnosisReadinessRail(QFrame):
     """Static readiness path for the selected project diagnosis."""
 
@@ -2643,11 +2710,8 @@ class AgentDiscoveryView(QWidget):
         self._empty_state = EmptyMemoryPanel()
         root.addWidget(self._empty_state)
 
-        # 分隔提示
-        self._section_label = QLabel("")
-        self._section_label.setStyleSheet(
-            f"color: {theme.FG_DIM}; font-size: 12px; margin-top: 8px;"
-        )
+        # Project archive header for secondary memories.
+        self._section_label = _ProjectArchiveHeader()
         root.addWidget(self._section_label)
         self._section_label.hide()
 
@@ -2748,11 +2812,7 @@ class AgentDiscoveryView(QWidget):
             p for p in a.projects
             if first_project is None or p.path != first_project.path
         ]
-        self._section_label.setText(
-            f"<span style='color:{theme.FG}; font-weight:650'>{a.name}</span>"
-            f"<span style='color:{theme.FG_DIM}'> 的其他复盘线索 ({len(other_projects)})</span>"
-        )
-        self._section_label.setTextFormat(Qt.TextFormat.RichText)
+        self._section_label.set_context(a.name, len(other_projects))
         self._project_list.clear()
         if not a.projects:
             self._section_label.hide()

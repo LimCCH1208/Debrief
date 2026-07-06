@@ -270,3 +270,41 @@ def test_agent_discovery_refresh_removes_stale_cards(monkeypatch, tmp_path) -> N
         assert cards[0].accessibleName() == "AI 来源: Claude Code"
     finally:
         view.close()
+
+
+def test_agent_discovery_project_archive_header_exposes_count(monkeypatch, tmp_path) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.agent_discovery_view import AgentDiscoveryView, _ProjectArchiveHeader
+
+    app = QApplication.instance() or QApplication([])
+    project_a = tmp_path / "alpha"
+    project_b = tmp_path / "beta"
+    project_a.mkdir()
+    project_b.mkdir()
+    agents = [
+        AgentInfo(
+            id="codex",
+            name="Codex",
+            icon_path=None,
+            projects=[
+                AgentProject(path=str(project_a), name="alpha", last_active="2026-07-07T00:00:00"),
+                AgentProject(path=str(project_b), name="beta", last_active="2026-07-06T00:00:00"),
+            ],
+        )
+    ]
+
+    view = AgentDiscoveryView()
+    view.set_agents(agents)
+    view.show()
+    app.processEvents()
+
+    try:
+        header = view.findChild(_ProjectArchiveHeader)
+        assert header is view._section_label
+        assert header.isVisible()
+        assert header.accessibleName() == "项目记忆归档标题"
+        assert "1 个项目" in header.accessibleDescription()
+    finally:
+        view.close()
