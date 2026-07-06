@@ -189,6 +189,16 @@ class _NavIconButton(QToolButton):
             painter.drawLine(QPointF(rect.left() + 8, rect.top() + 6), QPointF(rect.left() + 8, rect.top() + 6 + corner))
             painter.drawLine(QPointF(rect.right() - 8 - corner, rect.top() + 6), QPointF(rect.right() - 8, rect.top() + 6))
             painter.drawLine(QPointF(rect.right() - 8, rect.top() + 6), QPointF(rect.right() - 8, rect.top() + 6 + corner))
+            if checked:
+                painter.setPen(QPen(QColor(255, 255, 255, 30 + int(18 * breath)), 0.56))
+                painter.drawLine(
+                    QPointF(rect.left() + 8, rect.bottom() - 7),
+                    QPointF(rect.left() + 8 + corner, rect.bottom() - 7),
+                )
+                painter.drawLine(
+                    QPointF(rect.right() - 8 - corner, rect.bottom() - 7),
+                    QPointF(rect.right() - 8, rect.bottom() - 7),
+                )
 
         if checked or hover:
             glow = QRadialGradient(rect.center(), 20.0)
@@ -220,6 +230,18 @@ class _NavIconButton(QToolButton):
         painter.drawEllipse(dot, 1.7 if checked else 1.15, 1.7 if checked else 1.15)
 
         if checked:
+            core = QLinearGradient(
+                QPointF(rect.center().x(), rect.top() + 7),
+                QPointF(rect.center().x(), rect.bottom() - 8),
+            )
+            core.setColorAt(0.0, QColor(174, 231, 255, 0))
+            core.setColorAt(0.46, QColor(174, 231, 255, 42 + int(16 * breath)))
+            core.setColorAt(1.0, QColor(174, 231, 255, 0))
+            painter.setPen(QPen(QBrush(core), 0.52))
+            painter.drawLine(
+                QPointF(rect.center().x(), rect.top() + 8),
+                QPointF(rect.center().x(), rect.bottom() - 9),
+            )
             painter.setPen(QPen(QColor(255, 255, 255, 52 + int(20 * breath)), 0.9))
             painter.drawLine(QPointF(rect.left() + 10, rect.bottom() - 1.1), QPointF(rect.right() - 10, rect.bottom() - 1.1))
             painter.setPen(QPen(QColor(255, 255, 255, 24 + int(12 * breath)), 0.6))
@@ -416,6 +438,37 @@ class AppNavigationRail(QFrame):
         floor.setColorAt(1.0, QColor(255, 255, 255, 0))
         painter.setPen(QPen(QBrush(floor), 0.62))
         painter.drawLine(QPointF(field.left() + 22, field.bottom()), QPointF(field.right() - 10, field.bottom()))
+
+        dock_width = min(258.0, max(196.0, rect.width() * 0.24))
+        dock = QRectF(rect.right() - 18.0 - dock_width, rect.top() + 5.5, dock_width, rect.height() - 9.5)
+        dock_top = QLinearGradient(QPointF(dock.left(), dock.top()), QPointF(dock.right(), dock.top()))
+        dock_top.setColorAt(0.0, QColor(255, 255, 255, 0))
+        dock_top.setColorAt(0.28, QColor(255, 255, 255, 18))
+        dock_top.setColorAt(0.66, QColor(174, 231, 255, 20))
+        dock_top.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(dock_top), 0.54))
+        painter.drawLine(QPointF(dock.left() + 10, dock.top()), QPointF(dock.right() - 10, dock.top()))
+        dock_floor = QLinearGradient(QPointF(dock.left(), dock.bottom()), QPointF(dock.right(), dock.bottom()))
+        dock_floor.setColorAt(0.0, QColor(255, 255, 255, 0))
+        dock_floor.setColorAt(0.44, QColor(255, 255, 255, 12))
+        dock_floor.setColorAt(0.56, QColor(174, 231, 255, 28))
+        dock_floor.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(dock_floor), 0.7))
+        painter.drawLine(QPointF(dock.left() + 14, dock.bottom()), QPointF(dock.right() - 14, dock.bottom()))
+        painter.setPen(QPen(QColor(255, 255, 255, 14), 0.5))
+        painter.drawLine(
+            QPointF(dock.left() + 5, dock.center().y() - 7),
+            QPointF(dock.left() + 5, dock.center().y() + 7),
+        )
+        painter.drawLine(
+            QPointF(dock.right() - 5, dock.center().y() - 7),
+            QPointF(dock.right() - 5, dock.center().y() + 7),
+        )
+        for index in range(len(_VIEWS)):
+            x = dock.left() + dock.width() * (index + 0.5) / len(_VIEWS)
+            painter.setPen(QPen(QColor(255, 255, 255, 9), 0.46))
+            painter.drawLine(QPointF(x, dock.top() + 4), QPointF(x, dock.top() + 8))
+            painter.drawLine(QPointF(x, dock.bottom() - 8), QPointF(x, dock.bottom() - 4))
 
         center_y = rect.center().y()
         for x in range(72, max(73, int(rect.width()) - 72), 42):
