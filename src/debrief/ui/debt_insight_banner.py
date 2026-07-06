@@ -8,7 +8,7 @@ from PySide6.QtGui import QBrush, QColor, QFont, QLinearGradient, QPainter, QPai
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QSizePolicy, QVBoxLayout, QWidget
 
 from . import theme
-from .icon_loader import load_icon
+from .agent_discovery_view import _draw_pixel_text, _pixel_text_size
 from .inline_review_widget import _mini_md_to_html
 
 
@@ -24,6 +24,106 @@ def _clean_summary_line(value: str, *, limit: int = 108) -> str:
     if len(line) > limit:
         return line[:limit - 1] + "..."
     return line
+
+
+class _DebtSettingsCommandButton(QPushButton):
+    """Cold black command node for linking the local model route."""
+
+    def __init__(self, text: str = "打开设置", parent: QWidget | None = None):
+        super().__init__(text, parent)
+        self.setAccessibleName("打开模型链路设置")
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setMouseTracking(True)
+        self.setMinimumSize(118, 42)
+        self.setStyleSheet("QPushButton { background: transparent; border: none; }")
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        enabled = self.isEnabled()
+        engaged = enabled and (self.underMouse() or self.hasFocus() or self.isDown())
+        pressed = enabled and self.isDown()
+
+        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
+        material.setColorAt(
+            0.0,
+            QColor(
+                10 if not pressed else 17,
+                11 if not pressed else 18,
+                13 if not pressed else 20,
+                240 if enabled else 152,
+            ),
+        )
+        material.setColorAt(0.58, QColor(3, 4, 5, 248 if enabled else 164))
+        material.setColorAt(1.0, QColor(14, 15, 17, 230 if enabled else 142))
+        painter.setPen(QPen(_alpha(theme.FG, 92 if engaged else 50 if enabled else 22), 1.0))
+        painter.setBrush(QBrush(material))
+        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(_alpha(theme.FG, 108 if engaged else 60 if enabled else 18))
+        painter.drawRoundedRect(
+            QRectF(rect.left() + 1.5, rect.top() + 7, 2.0, rect.height() - 14),
+            1.0,
+            1.0,
+        )
+
+        node = QPointF(rect.left() + 18, rect.center().y())
+        painter.setBrush(QColor(0, 0, 0, 64))
+        painter.drawEllipse(QPointF(node.x() + 1.1, node.y() + 1.8), 8.4, 8.4)
+        painter.setPen(QPen(_alpha(theme.FG, 124 if enabled else 38), 1.0))
+        painter.setBrush(_alpha(theme.FG, 24 if enabled else 8))
+        painter.drawEllipse(node, 6.7, 6.7)
+        self._paint_link_glyph(painter, node, enabled)
+
+        code = "LINK" if enabled else "WAIT"
+        pixel = _pixel_text_size(code, scale=1)
+        _draw_pixel_text(
+            painter,
+            QPointF(rect.right() - pixel.width() - 9, rect.top() + 7),
+            code,
+            scale=1,
+            color=_alpha(theme.FG, 76 if enabled else 30),
+        )
+
+        font = painter.font()
+        font.setPointSize(10)
+        font.setBold(True)
+        painter.setFont(font)
+        painter.setPen(QColor(theme.FG if enabled else theme.FG_FAINT))
+        text_rect = QRectF(
+            rect.left() + 35,
+            rect.top() + 12,
+            max(34, rect.width() - 48),
+            rect.height() - 13,
+        )
+        label = painter.fontMetrics().elidedText(
+            self.text(), Qt.TextElideMode.ElideRight, int(text_rect.width())
+        )
+        painter.drawText(
+            text_rect,
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+            label,
+        )
+        painter.end()
+
+    def _paint_link_glyph(self, painter: QPainter, center: QPointF, enabled: bool) -> None:
+        painter.save()
+        pen = QPen(_alpha(theme.FG, 138 if enabled else 42), 1.1)
+        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+        pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+        painter.setPen(pen)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        left = QRectF(center.x() - 5.2, center.y() - 2.3, 5.8, 4.6)
+        right = QRectF(center.x() - 0.6, center.y() - 2.3, 5.8, 4.6)
+        painter.drawRoundedRect(left, 2.1, 2.1)
+        painter.drawRoundedRect(right, 2.1, 2.1)
+        painter.drawLine(
+            QPointF(center.x() - 1.8, center.y()),
+            QPointF(center.x() + 1.8, center.y()),
+        )
+        painter.restore()
 
 
 class _DebtInsightSignal(QFrame):
@@ -210,9 +310,7 @@ class DebtInsightBanner(QFrame):
         copy.addWidget(self._detail)
         top.addLayout(copy, 1)
 
-        self._action = QPushButton("打开设置")
-        self._action.setIcon(load_icon("settings", 13, theme.FG))
-        self._action.setStyleSheet(theme.SECONDARY_BTN_QSS)
+        self._action = _DebtSettingsCommandButton("打开设置")
         self._action.clicked.connect(self.action_requested.emit)
         self._action.hide()
         top.addWidget(self._action, 0, Qt.AlignmentFlag.AlignVCenter)

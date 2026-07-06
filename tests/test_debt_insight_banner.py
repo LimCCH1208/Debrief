@@ -42,6 +42,35 @@ def test_debt_insight_banner_respects_reduce_motion(monkeypatch) -> None:
         banner.close()
 
 
+def test_debt_insight_banner_config_uses_link_command(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.debt_insight_banner import DebtInsightBanner, _DebtSettingsCommandButton
+
+    app = QApplication.instance() or QApplication([])
+    banner = DebtInsightBanner()
+    opened: list[bool] = []
+    banner.action_requested.connect(lambda: opened.append(True))
+    banner.set_config_missing()
+    banner.show()
+    app.processEvents()
+
+    try:
+        assert banner.accessibleName() == "知识负债洞察条 (折叠)"
+        assert banner._signal._mode == "config"
+        assert isinstance(banner._action, _DebtSettingsCommandButton)
+        assert banner._action.isVisible()
+        assert banner._action.accessibleName() == "打开模型链路设置"
+        assert "SECONDARY_BTN_QSS" not in banner._action.styleSheet()
+        assert "settings" not in banner._action.styleSheet()
+
+        banner._action.click()
+        assert opened == [True]
+    finally:
+        banner.close()
+
+
 def test_debt_insight_banner_expands_summary(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication

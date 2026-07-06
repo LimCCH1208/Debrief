@@ -1045,3 +1045,22 @@ The single-day replay dialog no longer ends with a bright white close CTA:
 Verification screenshot:
 
 - `tools/test_reports/ui_audit/393_day_summary_close_command_node.png`
+
+## Debt Insight Settings Command Follow-Up
+
+The knowledge-debt insight banner no longer routes missing model setup through
+a generic secondary settings button:
+
+- The `打开设置` action is now a custom painted model-link command node with a
+  compact link glyph, side rail, and `LINK` pixel state.
+- The button only appears in the config-missing state and stays visually
+  subordinate to the evidence/risk signal and setup copy.
+- The old settings icon and global secondary button QSS were removed from this
+  banner, so the setup gate now matches the same cold-black command language as
+  the rest of the learning and recovery flow.
+- Tests now assert the custom settings command node and guard against the old
+  generic secondary-button styling.
+
+Verification screenshot:
+
+- `tools/test_reports/ui_audit/394_debt_insight_settings_command_node.png`
