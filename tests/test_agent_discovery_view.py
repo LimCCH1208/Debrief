@@ -193,11 +193,11 @@ def test_agent_card_exposes_source_rail(monkeypatch, tmp_path) -> None:
         assert rail is not None
         assert glyph is not None
         assert ring is not None
-        assert card.width() == 226
-        assert card.height() == 126
+        assert card.width() == 246
+        assert card.height() == 128
         assert card.accessibleName() == "AI 来源: Claude Code"
         assert glyph.accessibleName() == "claude_code AI 记忆源节点"
-        assert glyph.width() == 58
+        assert glyph.width() == 64
         assert ring.accessibleName() == "Agent 项目记忆环"
         assert "1 个可复盘项目" in ring.accessibleDescription()
         assert "1 个项目" in card.accessibleDescription()
