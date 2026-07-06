@@ -829,3 +829,25 @@ Verification screenshots:
 
 - `tools/test_reports/ui_audit/370_chat_evidence_composer_dock.png`
 - `tools/test_reports/ui_audit/371_chat_evidence_composer_dock_compact.png`
+
+## Replay Branch Command Card Follow-Up
+
+The post-explanation expansion card now behaves like a restrained replay branch
+instrument instead of a colored three-button card:
+
+- The old accent-colored icons and gradient path nodes were removed. Principle,
+  alternatives, and risk expansion now use monochrome vector glyphs drawn inside
+  each branch node.
+- The card header uses pixel system labels (`REPLAY BRANCH`, `PATH 0/3`) while
+  the Chinese teaching labels remain in the normal UI font for readability.
+- The branch rail keeps a single low-contrast scan segment inspired by Raycast /
+  Vercel command-route precision. Completion state becomes brighter white, not
+  green/red status color.
+- Motion is local and low-power: the rail owns one 92 ms timer while visible,
+  exposes a deterministic phase for screenshots, and stops under Reduce Motion.
+
+Verification screenshots:
+
+- `tools/test_reports/ui_audit/372_explanation_branch_command_card.png`
+- `tools/test_reports/ui_audit/373_explanation_branch_command_card_done.png`
+- `tools/test_reports/ui_audit/374_explanation_branch_command_card_compact.png`
