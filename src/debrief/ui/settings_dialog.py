@@ -20,10 +20,6 @@ from .agent_discovery_view import _PixelLabel, _draw_pixel_text, _pixel_text_siz
 _NODE_DIM = "#777F89"
 _NODE_MID = "#B7BFC8"
 _NODE_HOT = "#F2F5F8"
-_PANEL_BASE = "#0B0C0F"
-_PANEL_SURFACE = "#111318"
-_PANEL_LIFT = "#181B20"
-_PANEL_EDGE = "rgba(255,255,255,26)"
 
 class _SettingsPill(QLabel):
     def __init__(self, text: str, *, tone: str = "neutral", parent=None):
@@ -38,8 +34,9 @@ class _SettingsPill(QLabel):
         }.get(tone, "rgba(255,255,255,8)")
         self.setStyleSheet(
             f"QLabel {{ color: {color}; background: {bg}; "
-            f"border: 1px solid {_PANEL_EDGE}; "
-            f"border-radius: {theme.RADIUS_MD}px; padding: 4px 9px; "
+            "border: none; border-top: 1px solid rgba(255,255,255,28); "
+            "border-bottom: 1px solid rgba(255,255,255,12); "
+            "padding: 4px 9px; "
             f"font-size: 11px; }}"
         )
 
@@ -64,13 +61,16 @@ class _SettingsSaveButton(QPushButton):
         engaged = enabled and (self.underMouse() or self.hasFocus() or self.isDown())
         pressed = enabled and self.isDown()
 
-        painter.setPen(QPen(_alpha(_NODE_HOT, 92 if engaged else 54 if enabled else 24), 1.0))
-        painter.setBrush(QColor(10 if not pressed else 17, 11 if not pressed else 18, 13 if not pressed else 20, 242 if enabled else 156))
-        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+        painter.fillRect(
+            rect.adjusted(1, 1, -1, -1),
+            QColor(255, 255, 255, 18 if pressed else 12 if engaged else 7 if enabled else 3),
+        )
+        _paint_corner_frame(painter, rect, alpha=58 if engaged else 32 if enabled else 13, corner=11.0)
+        _paint_top_signal(painter, rect, alpha=28 if engaged else 15 if enabled else 6)
 
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(_alpha(_NODE_HOT, 104 if engaged else 58 if enabled else 18))
-        painter.drawRoundedRect(QRectF(rect.left() + 1, rect.top() + 7, 2.0, rect.height() - 14), 1, 1)
+        painter.drawRect(QRectF(rect.left() + 1, rect.top() + 7, 1.6, rect.height() - 14))
 
         node = QPointF(rect.left() + 18, rect.center().y())
         painter.setBrush(QColor(0, 0, 0, 60))
@@ -137,24 +137,16 @@ class _SettingsCancelButton(QPushButton):
         engaged = enabled and (self.underMouse() or self.hasFocus() or self.isDown())
         pressed = enabled and self.isDown()
 
-        painter.setPen(QPen(_alpha(_NODE_MID, 74 if engaged else 36 if enabled else 16), 1.0))
-        painter.setBrush(
-            QColor(
-                8 if not pressed else 14,
-                9 if not pressed else 15,
-                11 if not pressed else 17,
-                204 if enabled else 132,
-            )
+        painter.fillRect(
+            rect.adjusted(1, 1, -1, -1),
+            QColor(255, 255, 255, 14 if pressed else 9 if engaged else 5 if enabled else 2),
         )
-        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+        _paint_corner_frame(painter, rect, alpha=48 if engaged else 26 if enabled else 10, corner=11.0)
+        _paint_top_signal(painter, rect, alpha=22 if engaged else 11 if enabled else 5)
 
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(_alpha(_NODE_MID, 86 if engaged else 38 if enabled else 14))
-        painter.drawRoundedRect(
-            QRectF(rect.left() + 1, rect.top() + 7, 2.0, rect.height() - 14),
-            1,
-            1,
-        )
+        painter.drawRect(QRectF(rect.left() + 1, rect.top() + 7, 1.6, rect.height() - 14))
 
         node = QPointF(rect.left() + 18, rect.center().y())
         painter.setBrush(QColor(0, 0, 0, 54))
@@ -268,17 +260,13 @@ class _SettingsFieldSlot(QFrame):
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
         filled = bool(self._field.text().strip())
 
-        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        material.setColorAt(0.0, QColor(255, 255, 255, 12 if filled else 6))
-        material.setColorAt(0.45, _alpha(_NODE_MID, 14 if filled else 7))
-        material.setColorAt(1.0, QColor(0, 0, 0, 28))
-        painter.setPen(QPen(_alpha(self._tone, 72 if filled else 30), 1))
-        painter.setBrush(QBrush(material))
-        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+        painter.fillRect(rect.adjusted(1, 1, -1, -1), QColor(255, 255, 255, 10 if filled else 5))
+        _paint_corner_frame(painter, rect, alpha=38 if filled else 18, corner=10.0)
+        _paint_top_signal(painter, rect, alpha=22 if filled else 10)
 
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(_alpha(_NODE_HOT if filled else _NODE_DIM, 118 if filled else 54))
-        painter.drawRoundedRect(QRectF(rect.left() + 2, rect.top() + 8, 2.2, rect.height() - 16), 1.1, 1.1)
+        painter.drawRect(QRectF(rect.left() + 2, rect.top() + 8, 1.6, rect.height() - 16))
 
         if rect.width() >= 210 and self._code:
             code_size = _pixel_text_size(self._code, scale=1)
@@ -340,17 +328,9 @@ class _SettingsHeroPanel(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
 
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(0, 0, 0, 64))
-        painter.drawRoundedRect(rect.adjusted(0, 2.0, 0, 2.0), theme.RADIUS_LG, theme.RADIUS_LG)
-
-        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        material.setColorAt(0.0, QColor(_PANEL_LIFT))
-        material.setColorAt(0.54, QColor(_PANEL_SURFACE))
-        material.setColorAt(1.0, QColor(_PANEL_BASE))
-        painter.setPen(QPen(QColor(255, 255, 255, 24), 1))
-        painter.setBrush(QBrush(material))
-        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+        painter.fillRect(rect.adjusted(1, 1, -1, -1), QColor(255, 255, 255, 6))
+        _paint_corner_frame(painter, rect, alpha=20, corner=16.0)
+        _paint_top_signal(painter, rect, alpha=24)
 
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.setPen(QPen(_alpha(_NODE_MID, 30), 1))
@@ -384,24 +364,9 @@ class _SettingsFormPanel(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
 
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(0, 0, 0, 48))
-        painter.drawRoundedRect(rect.adjusted(0, 1.6, 0, 1.6), theme.RADIUS_LG, theme.RADIUS_LG)
-
-        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        material.setColorAt(0.0, QColor(_PANEL_LIFT))
-        material.setColorAt(0.52, QColor(_PANEL_SURFACE))
-        material.setColorAt(1.0, QColor(_PANEL_BASE))
-        painter.setPen(QPen(QColor(255, 255, 255, 20), 1))
-        painter.setBrush(QBrush(material))
-        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
-
-        rim = QLinearGradient(rect.topLeft(), QPointF(rect.right(), rect.top()))
-        rim.setColorAt(0.0, _alpha(_NODE_HOT, 44))
-        rim.setColorAt(0.5, QColor(255, 255, 255, 16))
-        rim.setColorAt(1.0, _alpha(_NODE_HOT, 0))
-        painter.setPen(QPen(QBrush(rim), 1.0))
-        painter.drawLine(QPointF(rect.left() + 10, rect.top() + 1), QPointF(rect.right() - 10, rect.top() + 1))
+        painter.fillRect(rect.adjusted(1, 1, -1, -1), QColor(255, 255, 255, 5))
+        _paint_corner_frame(painter, rect, alpha=18, corner=16.0)
+        _paint_top_signal(painter, rect, alpha=26)
 
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(_alpha(_NODE_DIM, 32))
@@ -414,6 +379,37 @@ def _alpha(color: str | QColor, value: int) -> QColor:
     qcolor = QColor(color)
     qcolor.setAlpha(max(0, min(255, value)))
     return qcolor
+
+
+def _paint_corner_frame(
+    painter: QPainter,
+    rect: QRectF,
+    *,
+    alpha: int = 20,
+    corner: float = 14.0,
+) -> None:
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    painter.setPen(QPen(QColor(255, 255, 255, alpha), 0.72))
+    painter.drawLine(QPointF(rect.left(), rect.top() + corner), QPointF(rect.left(), rect.top()))
+    painter.drawLine(QPointF(rect.left(), rect.top()), QPointF(rect.left() + corner, rect.top()))
+    painter.drawLine(QPointF(rect.right() - corner, rect.top()), QPointF(rect.right(), rect.top()))
+    painter.drawLine(QPointF(rect.right(), rect.top()), QPointF(rect.right(), rect.top() + corner))
+    painter.drawLine(QPointF(rect.left(), rect.bottom() - corner), QPointF(rect.left(), rect.bottom()))
+    painter.drawLine(QPointF(rect.left(), rect.bottom()), QPointF(rect.left() + corner, rect.bottom()))
+    painter.drawLine(QPointF(rect.right() - corner, rect.bottom()), QPointF(rect.right(), rect.bottom()))
+    painter.drawLine(QPointF(rect.right(), rect.bottom() - corner), QPointF(rect.right(), rect.bottom()))
+
+
+def _paint_top_signal(painter: QPainter, rect: QRectF, *, alpha: int = 34) -> None:
+    signal = QLinearGradient(
+        QPointF(rect.left() + 18, rect.top() + 1.2),
+        QPointF(rect.right() - 18, rect.top() + 1.2),
+    )
+    signal.setColorAt(0.0, QColor(255, 255, 255, 0))
+    signal.setColorAt(0.34, QColor(255, 255, 255, alpha))
+    signal.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setPen(QPen(QBrush(signal), 0.72))
+    painter.drawLine(QPointF(rect.left() + 18, rect.top() + 1.2), QPointF(rect.right() - 18, rect.top() + 1.2))
 
 
 def _mask_secret(value: str) -> str:
@@ -560,13 +556,9 @@ class _ModelLinkSignal(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 3.5, -0.5, -3.5)
 
-        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        material.setColorAt(0.0, QColor(255, 255, 255, 9))
-        material.setColorAt(0.45, _alpha(_NODE_MID, 12))
-        material.setColorAt(1.0, QColor(0, 0, 0, 0))
-        painter.setPen(QPen(QColor(255, 255, 255, 22), 1))
-        painter.setBrush(QBrush(material))
-        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+        painter.fillRect(rect.adjusted(1, 1, -1, -1), QColor(255, 255, 255, 5))
+        _paint_corner_frame(painter, rect, alpha=20, corner=12.0)
+        _paint_top_signal(painter, rect, alpha=25 if self._profile["live"] else 14)
 
         _draw_pixel_text(
             painter,
@@ -755,8 +747,9 @@ class SettingsDialog(QDialog):
         self.setObjectName("SettingsDialog")
         self.setModal(True)
         self.setAccessibleName("debrief 模型链路设置")
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, False)
         self.setStyleSheet(
-            f"QDialog#SettingsDialog {{ background: {_PANEL_BASE}; color: {theme.FG}; }}"
+            f"QDialog#SettingsDialog {{ background: #000000; color: {theme.FG}; }}"
         )
         self._cfg = config
 
@@ -866,6 +859,27 @@ class SettingsDialog(QDialog):
         self._save_btn.clicked.connect(self._save)
         actions.addWidget(self._save_btn)
         root.addLayout(actions)
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect())
+        painter.fillRect(rect, QColor(0, 0, 0))
+
+        content = rect.adjusted(18, 18, -18, -18)
+        painter.setPen(QPen(QColor(255, 255, 255, 10), 1))
+        for x in range(int(content.left()), int(content.right()), 34):
+            for y in range(int(content.top()), int(content.bottom()), 34):
+                if (x * 3 + y * 5) % 19 == 0:
+                    painter.drawPoint(QPointF(x, y))
+
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(QColor(255, 255, 255, 12), 0.72))
+        painter.drawLine(QPointF(content.left(), content.top()), QPointF(content.left() + 54, content.top()))
+        painter.drawLine(QPointF(content.left(), content.top()), QPointF(content.left(), content.top() + 54))
+        painter.drawLine(QPointF(content.right() - 54, content.top()), QPointF(content.right(), content.top()))
+        painter.drawLine(QPointF(content.right(), content.top()), QPointF(content.right(), content.top() + 54))
+        painter.end()
 
     def _save(self) -> None:
         self._cfg.update({
