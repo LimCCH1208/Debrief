@@ -67,3 +67,26 @@ Verification screenshots:
 
 - `tools/test_reports/ui_audit/302_code_evidence_cursor_lab.png`
 - `tools/test_reports/ui_audit/303_code_evidence_cursor_lab_compact.png`
+
+## Curriculum Path Follow-Up
+
+The curriculum sidebar now uses pixel typography as a precise system accent,
+not as body text:
+
+- Nothing's public site and Nothing Playground were rechecked as live references
+  for dot-matrix / glyph-matrix identity restraint:
+  `https://nothing.tech/`, `https://playground.nothing.tech/`.
+- Pixel labels are limited to route/system codes such as `LESSON PATH`,
+  `PATH 01`, `LIVE`, `TODO`, `STATE`, and `REPAIR NODE`.
+- Lesson rows keep Chinese titles and teaching metadata in readable system
+  typography.
+- Course nodes moved from colored glass orbs to monochrome code-path markers.
+- The project handoff rail keeps a single thin pulse animation; other depth is
+  made with hairline borders, small shadows, and stable layout.
+- Sidebar empty/error cards were flattened into diagnostic panels instead of
+  colored warning cards.
+
+Verification screenshots:
+
+- `tools/test_reports/ui_audit/304_curriculum_pixel_path_full.png`
+- `tools/test_reports/ui_audit/305_curriculum_pixel_path_sidebar.png`
