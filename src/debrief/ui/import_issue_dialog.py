@@ -28,7 +28,6 @@ from PySide6.QtWidgets import (
 
 from . import theme
 from .agent_discovery_view import _PixelLabel, _draw_pixel_text, _pixel_text_size
-from .icon_loader import load_icon
 
 
 _NODE_DIM = "#777F89"
@@ -39,32 +38,86 @@ _PANEL_SURFACE = "#111318"
 _PANEL_LIFT = "#181B20"
 _PANEL_EDGE = "rgba(255,255,255,26)"
 
-_IMPORT_PRIMARY_BTN_QSS = f"""
-QPushButton {{
-    background: {_NODE_HOT};
-    color: #0B0C0F;
-    border: 1px solid rgba(255,255,255,210);
-    border-radius: {theme.RADIUS_LG}px;
-    padding: 7px 16px;
-    font-weight: 700;
-}}
-QPushButton:hover {{
-    background: #FFFFFF;
-    border-color: rgba(255,255,255,235);
-}}
-QPushButton:pressed {{
-    background: #D9DEE4;
-}}
-QPushButton:focus {{
-    border-color: rgba(255,255,255,240);
-}}
-"""
-
-
 def _alpha(color: str | QColor, value: int) -> QColor:
     qcolor = QColor(color)
     qcolor.setAlpha(max(0, min(255, int(value))))
     return qcolor
+
+
+class _ImportReturnButton(QPushButton):
+    """Cold black return command for the project intake dialog."""
+
+    def __init__(self, text: str = "回到项目入口", parent=None):
+        super().__init__(text, parent)
+        self.setObjectName("ImportReturnButton")
+        self.setAccessibleName("回到项目入口")
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setMouseTracking(True)
+        self.setMinimumSize(190, 38)
+        self.setStyleSheet("QPushButton#ImportReturnButton { background: transparent; border: none; }")
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        enabled = self.isEnabled()
+        engaged = enabled and (self.underMouse() or self.hasFocus() or self.isDown())
+        pressed = enabled and self.isDown()
+
+        painter.setPen(QPen(_alpha(_NODE_HOT, 92 if engaged else 54 if enabled else 24), 1.0))
+        painter.setBrush(QColor(10 if not pressed else 17, 11 if not pressed else 18, 13 if not pressed else 20, 242 if enabled else 156))
+        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(_alpha(_NODE_HOT, 104 if engaged else 58 if enabled else 18))
+        painter.drawRoundedRect(QRectF(rect.left() + 1, rect.top() + 7, 2.0, rect.height() - 14), 1, 1)
+
+        node = QPointF(rect.left() + 18, rect.center().y())
+        painter.setBrush(QColor(0, 0, 0, 60))
+        painter.drawEllipse(QPointF(node.x() + 1.2, node.y() + 1.8), 8.6, 8.6)
+        painter.setPen(QPen(_alpha(_NODE_HOT, 116 if enabled else 38), 1.0))
+        painter.setBrush(_alpha(_NODE_HOT, 24 if enabled else 8))
+        painter.drawEllipse(node, 7.0, 7.0)
+        self._paint_return_arrow(painter, node, enabled)
+
+        code = "RETURN"
+        pixel = _pixel_text_size(code, scale=1)
+        _draw_pixel_text(
+            painter,
+            QPointF(rect.right() - pixel.width() - 9, rect.top() + 7),
+            code,
+            scale=1,
+            color=_alpha(_NODE_HOT, 74 if enabled else 28),
+        )
+
+        font = painter.font()
+        font.setPointSize(10)
+        font.setBold(True)
+        painter.setFont(font)
+        painter.setPen(QColor(theme.FG if enabled else theme.FG_FAINT))
+        text_width = max(64, int(rect.width() - 46))
+        label = painter.fontMetrics().elidedText(self.text(), Qt.TextElideMode.ElideRight, text_width)
+        painter.drawText(
+            QRectF(rect.left() + 34, rect.top() + 12, text_width, rect.height() - 13),
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+            label,
+        )
+        painter.end()
+
+    def _paint_return_arrow(self, painter: QPainter, center: QPointF, enabled: bool) -> None:
+        painter.save()
+        pen = QPen(_alpha(_NODE_HOT, 138 if enabled else 42), 1.2)
+        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+        pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+        painter.setPen(pen)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.drawLine(QPointF(center.x() - 3.5, center.y()), QPointF(center.x() + 3.5, center.y()))
+        path = QPainterPath()
+        path.moveTo(center.x() - 0.2, center.y() - 3.6)
+        path.lineTo(center.x() - 4.3, center.y())
+        path.lineTo(center.x() - 0.2, center.y() + 3.6)
+        painter.drawPath(path)
+        painter.restore()
 
 
 class _ImportIssueRail(QFrame):
@@ -579,9 +632,7 @@ class ProjectImportIssueDialog(QDialog):
         actions = QHBoxLayout()
         actions.setContentsMargins(0, 0, 0, 0)
         actions.addStretch(1)
-        self._ok = QPushButton("回到项目入口")
-        self._ok.setIcon(load_icon("arrow-left", 15, "#0B0C0F"))
-        self._ok.setStyleSheet(_IMPORT_PRIMARY_BTN_QSS)
+        self._ok = _ImportReturnButton("回到项目入口")
         self._ok.clicked.connect(self.accept)
         actions.addWidget(self._ok)
         layout.addLayout(actions)

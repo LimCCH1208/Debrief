@@ -8,7 +8,7 @@ def test_project_import_issue_dialog_exposes_recovery_path(monkeypatch) -> None:
     from PySide6.QtWidgets import QApplication
 
     from debrief.ui.agent_discovery_view import _PixelLabel
-    from debrief.ui.import_issue_dialog import ProjectImportIssueDialog
+    from debrief.ui.import_issue_dialog import ProjectImportIssueDialog, _ImportReturnButton
 
     app = QApplication.instance() or QApplication([])
     dialog = ProjectImportIssueDialog(
@@ -33,6 +33,10 @@ def test_project_import_issue_dialog_exposes_recovery_path(monkeypatch) -> None:
         assert "INTAKE INTERRUPT" in pixel_labels
         assert "LOCAL PATH" in pixel_labels
         assert "RECOVERY PATH" in pixel_labels
+        assert isinstance(dialog._ok, _ImportReturnButton)
+        assert dialog._ok.accessibleName() == "回到项目入口"
+        assert "#FFFFFF" not in dialog._ok.styleSheet()
+        assert "#0B0C0F" not in dialog._ok.styleSheet()
     finally:
         dialog.close()
 

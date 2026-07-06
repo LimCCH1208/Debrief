@@ -890,3 +890,21 @@ Verification screenshots:
 
 - `tools/test_reports/ui_audit/376_onboarding_black_path_button.png`
 - `tools/test_reports/ui_audit/377_onboarding_black_path_button_last.png`
+
+## Import Issue Return Command Follow-Up
+
+The project intake failure dialog no longer ends with a bright white return
+button:
+
+- The `回到项目入口` action is now a custom painted black return command with a
+  left route node, thin rail, and `RETURN` pixel status.
+- The dialog keeps its existing diagnostic signal, recovery copy, path display,
+  accept behavior, and reduced-motion support. Only the CTA material changed.
+- The button is intentionally wider than the old pill so the Chinese command
+  remains fully readable while the pixel status stays as a small machine layer.
+- Tests now assert that the dialog uses the custom return command and does not
+  regress to the previous white primary button palette.
+
+Verification screenshot:
+
+- `tools/test_reports/ui_audit/378_import_issue_return_command_node.png`
