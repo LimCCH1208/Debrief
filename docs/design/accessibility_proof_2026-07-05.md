@@ -46,7 +46,7 @@ Keyboard and Focus:
 - Inline paragraph review exposes scope, status, input, submit, collapse, question material-slot description, paragraph-evidence generation signal, answer, retry, follow-up, and recovery states as text, not color alone. Its question trace animates only while generating or answering and stops under reduced motion. Failed contextual questions expose preserved paragraph context, plain-text error detail, retry guidance, and a static paragraph -> question -> replay signal without relying on animation or color alone.
 - Code evidence reader exposes current file, selected file tree state, line count, symbol count, class count, selected line, line numbers, selected-line tooltip text, and the pre-load project -> Python file -> selected line intake path in addition to syntax color.
 - Concept mastery ledger exposes pending, learning, mastered, total count, source location text, tooltips, full-row material selection, and empty state text in addition to icons and rail color.
-- Practice validation exposes runtime, timeout, run state, output state, unified sandbox-bench state, pre-run sandbox validation guidance, web-style readiness preview, sandbox blocked state, pass/fail text, syntax status, and a plain-text validation receipt in addition to rail color.
+- Practice validation exposes runtime, timeout, run state, output state, unified sandbox-bench state, pre-run sandbox validation guidance, web-style Practice Lab readiness preview, concept -> code evidence -> isolated sandbox -> proof labels, sandbox blocked state, pass/fail text, syntax status, and a plain-text validation receipt in addition to rail color.
 - Lesson exercise cards expose exercise type, answer state, answer material-slot description, answer-validation signal state, pass/repair result, expected output, explanation text, and stuck-state AI handoff actions, not color alone.
 - Learning pulse exposes rank, XP, next-rank distance, mastered count, due-review count, reward text, first-debrief idle text, and full accessible descriptions in addition to the visual progress rail.
 - Chat replay composer exposes bound/unbound code state, material input-slot description, input placeholder, send button, user question label, AI replay article label, evidence-path meta, generation-signal state, empty-reply recovery state, compact-width behavior, and replay-interruption recovery guidance as text.
@@ -236,6 +236,8 @@ Visual Evidence:
 - Compact practice sandbox validation bench running: `tools/test_reports/ui_audit/208_practice_sandbox_bench_compact_running.png`
 - Practice readiness web card: `tools/test_reports/ui_audit/246_practice_readiness_web_card.png`
 - Compact practice readiness web card: `tools/test_reports/ui_audit/247_practice_readiness_web_card_compact.png`
+- Practice readiness lab: `tools/test_reports/ui_audit/264_practice_readiness_lab.png`
+- Compact practice readiness lab: `tools/test_reports/ui_audit/265_practice_readiness_lab_compact.png`
 - Lesson exercise validation idle: `tools/test_reports/ui_audit/102_lesson_exercise_validation_idle.png`
 - Lesson exercise validation correct: `tools/test_reports/ui_audit/103_lesson_exercise_validation_correct.png`
 - Lesson exercise validation repair: `tools/test_reports/ui_audit/104_lesson_exercise_validation_wrong.png`
