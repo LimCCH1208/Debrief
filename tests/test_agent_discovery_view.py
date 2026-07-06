@@ -164,8 +164,8 @@ def test_agent_card_exposes_source_rail(monkeypatch, tmp_path) -> None:
     try:
         rail = card.findChild(_AgentSourceRail)
         assert rail is not None
-        assert card.width() == 218
-        assert card.height() == 146
+        assert card.width() == 226
+        assert card.height() == 118
         assert card.accessibleName() == "AI 来源: Claude Code"
         assert "1 个项目" in card.accessibleDescription()
         assert "最近 2026-07-06" in card.accessibleDescription()

@@ -33,7 +33,7 @@ Keyboard and Focus:
 - Single-lesson generation failures expose the failed lesson title, plain-text model reason, preserved-sidebar continuity, and a standard retry button scoped to the current lesson; the 3D repair signal is explanatory support only.
 - The lesson path intake, material checkpoint rail, code evidence coordinate, final action dock, and archive write-back receipt expose the learning path as text: source, content, next step, code file, line range, evidence reason, understanding project evidence, validating with practice, asking AI, writing back to project memory, and preparing the next lesson. The checkpoint rail and code-evidence coordinate marker use linework and material only as support; the active phase, code route, file path, and persistent line badge are exposed by captions, labels, tooltips, and accessible descriptions. The archive receipt motion stops under reduced motion and is supported by accessible labels.
 - The onboarding path guide exposes current step count, title, short description, skip action, continue/start action, and focus cutout target without depending on motion.
-- Agent discovery has a designed empty memory state with text labels for source, index, review readiness, and the memory-intake trace, so users without discovered agent projects are not left with an empty interactive container.
+- Agent discovery has a designed empty memory state with text labels for source, index, review readiness, and the memory-intake trace, and the top source-index chips expose source name, project-memory count, latest activity, and the agent memory -> project index -> replay route as text, so users without discovered agent projects are not left with an empty interactive container and users with projects are not forced to interpret dashboard-like numbers.
 - Project memory cards expose title, purpose, last active date, technology cues, entry cues, suggested repair route, and a static file -> cue -> repair -> course index rail as text-backed accessible descriptions, so project recall is not dependent on the visual rail alone.
 - The knowledge-debt repair graph exposes a stable accessible name and a text description of the current repair priority order, so the DNA lattice, volumetric nodes, and repair pulse are explanatory support rather than the only way to understand the state.
 - Project handoff transition exposes previous project, current project, current step, step-rail position, and projection-stage description as text. The material stage and scan line stop under reduced motion, so the futuristic transfer effect is not the only way to understand project switching.
@@ -73,6 +73,8 @@ Visual Evidence:
 - Agent source material cards: `tools/test_reports/ui_audit/232_agent_source_material_cards.png`
 - Agent discovery source memory cards: `tools/test_reports/ui_audit/233_agent_discovery_source_memory_cards.png`
 - Compact source memory cards: `tools/test_reports/ui_audit/234_agent_discovery_source_memory_cards_compact.png`
+- Agent source index chips: `tools/test_reports/ui_audit/250_agent_source_index_chips.png`
+- Compact agent source index chips: `tools/test_reports/ui_audit/251_agent_source_index_chips_compact.png`
 - Diagnosis readiness dock: `tools/test_reports/ui_audit/235_diagnosis_readiness_dock.png`
 - Agent discovery diagnosis readiness dock: `tools/test_reports/ui_audit/236_agent_discovery_diagnosis_readiness_dock.png`
 - Compact diagnosis readiness dock: `tools/test_reports/ui_audit/237_agent_discovery_diagnosis_readiness_compact.png`

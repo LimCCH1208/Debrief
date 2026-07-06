@@ -1,6 +1,6 @@
 """空状态页 = 「找你的老师」.
 
-顶部一行 agent 卡片 (icon + 完整名字 + N 个项目数).
+顶部一行 agent 来源索引 (icon + 完整名字 + 项目记忆状态).
 中间项目列表 (默认选中第 1 个 agent).
 底部仍然支持拖文件夹 (旧入口保留).
 """
@@ -41,11 +41,11 @@ _AGENT_ICONS = {
 }
 
 _AGENT_BLURBS = {
-    "claude_code": "对话历史里的项目线索",
-    "codex": "本机 Codex 工作区记忆",
-    "cursor": "编辑器里的开发轨迹",
-    "vscode": "最近打开的工作区",
-    "hermes": "会话记录待绑定项目",
+    "claude_code": "对话项目线索",
+    "codex": "本机工作区记忆",
+    "cursor": "编辑器开发轨迹",
+    "vscode": "最近工作区",
+    "hermes": "会话待绑定",
 }
 
 
@@ -900,8 +900,8 @@ class _AgentSourceRail(QFrame):
         super().__init__(parent)
         self._project_count = max(0, int(project_count or 0))
         self._active = active
-        self.setMinimumHeight(28)
-        self.setMaximumHeight(30)
+        self.setMinimumHeight(23)
+        self.setMaximumHeight(25)
         self.setAccessibleName("AI 来源项目索引轨道")
         self._sync_accessibility()
         self.setStyleSheet("background: transparent; border: none;")
@@ -920,7 +920,7 @@ class _AgentSourceRail(QFrame):
         super().paintEvent(event)
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-        rect = QRectF(self.rect()).adjusted(0.5, 4.5, -0.5, -3.5)
+        rect = QRectF(self.rect()).adjusted(0.5, 4.0, -0.5, -3.0)
         if rect.width() <= 4:
             painter.end()
             return
@@ -931,7 +931,7 @@ class _AgentSourceRail(QFrame):
         material.setColorAt(1.0, QColor(0, 0, 0, 10))
         painter.setPen(QPen(QColor(255, 255, 255, 13 if self._active else 8), 0.8))
         painter.setBrush(QBrush(material))
-        painter.drawRoundedRect(rect, theme.RADIUS_MD, theme.RADIUS_MD)
+        painter.drawRoundedRect(rect, 6, 6)
 
         left = rect.left() + 12
         right = rect.right() - 12
@@ -951,7 +951,7 @@ class _AgentSourceRail(QFrame):
         painter.drawLine(points[0], points[-1])
 
         for idx, point in enumerate(points):
-            radius = 4.1 if (self._active and idx == 1) else 3.4
+            radius = 3.8 if (self._active and idx == 1) else 3.1
             tone = (theme.DEBT_PRIMARY, theme.ACCENT, theme.DEBT_RISK)[idx]
             alpha = 106 if (idx == 1 and self._active) else 70
             if idx == 2 and self._project_count == 0:
@@ -982,7 +982,7 @@ class AgentCard(QFrame):
         self._agent = agent
         self._active = False
         self._source_rail: _AgentSourceRail | None = None
-        self.setFixedSize(218, 146)
+        self.setFixedSize(226, 118)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setStyleSheet("AgentCard { background: transparent; border: none; }")
@@ -995,28 +995,28 @@ class AgentCard(QFrame):
 
     def _build(self, agent: AgentInfo) -> None:
         v = QVBoxLayout(self)
-        v.setContentsMargins(14, 13, 14, 12)
-        v.setSpacing(7)
+        v.setContentsMargins(13, 11, 13, 10)
+        v.setSpacing(6)
 
         top = QHBoxLayout()
         top.setContentsMargins(0, 0, 0, 0)
-        top.setSpacing(10)
+        top.setSpacing(9)
         icon = QLabel()
         icon.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        icon.setFixedSize(34, 34)
+        icon.setFixedSize(30, 30)
         accent = _agent_accent(agent.id)
         if agent.icon_path and Path(agent.icon_path).exists():
             pix = QPixmap(str(agent.icon_path)).scaled(
-                34, 34, Qt.AspectRatioMode.KeepAspectRatio,
+                30, 30, Qt.AspectRatioMode.KeepAspectRatio,
                 Qt.TransformationMode.SmoothTransformation,
             )
             icon.setPixmap(pix)
         else:
-            pix = load_pixmap(_AGENT_ICONS.get(agent.id, "robot"), 22, accent)
+            pix = load_pixmap(_AGENT_ICONS.get(agent.id, "robot"), 19, accent)
             icon.setPixmap(pix)
             icon.setStyleSheet(
-                f"background: rgba(255,255,255,18); "
-                f"border: 1px solid {theme.BORDER_SOFT}; border-radius: 17px;"
+                f"background: rgba(255,255,255,14); "
+                f"border: 1px solid {theme.BORDER_SOFT}; border-radius: 15px;"
             )
         top.addWidget(icon)
 
@@ -1030,28 +1030,31 @@ class AgentCard(QFrame):
         blurb.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 11px;")
         name_box.addWidget(blurb)
         top.addLayout(name_box, 1)
-        v.addLayout(top)
 
-        metric_row = QHBoxLayout()
-        metric_row.setContentsMargins(0, 0, 0, 0)
-        metric_row.setSpacing(8)
-        metric = QLabel(f"{agent.project_count}")
+        metric = QLabel(f"{agent.project_count} 项目")
+        metric.setAlignment(Qt.AlignmentFlag.AlignCenter)
         metric.setStyleSheet(
-            f"color: {theme.FG}; font-size: 24px; font-weight: 760; background: transparent;"
+            f"color: {theme.FG}; background: rgba(255,255,255,18); "
+            f"border: 1px solid {theme.BORDER_SOFT}; border-radius: 8px; "
+            f"padding: 4px 8px; font-size: 12px; font-weight: 720;"
         )
-        metric_row.addWidget(metric)
-        metric_label = QLabel("个项目")
-        metric_label.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 12px; font-weight: 650; background: transparent;")
-        metric_row.addWidget(metric_label)
-        metric_row.addStretch(1)
-        v.addLayout(metric_row)
+        top.addWidget(metric)
+        v.addLayout(top)
 
         self._source_rail = _AgentSourceRail(agent.project_count, active=self._active)
         v.addWidget(self._source_rail)
 
+        meta = QHBoxLayout()
+        meta.setContentsMargins(0, 0, 0, 0)
+        meta.setSpacing(8)
         latest = QLabel(_latest_active(agent.projects))
-        latest.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 12px;")
-        v.addWidget(latest)
+        latest.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 11px;")
+        meta.addWidget(latest)
+        meta.addStretch(1)
+        route = QLabel("记忆 → 索引 → 复盘")
+        route.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 10px; font-weight: 620;")
+        meta.addWidget(route)
+        v.addLayout(meta)
         v.addStretch(1)
 
     def set_active(self, active: bool) -> None:
@@ -1071,39 +1074,34 @@ class AgentCard(QFrame):
         accent = QColor(_agent_accent(self._agent_id))
 
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(0, 0, 0, 58 if self._active else 42))
-        painter.drawRoundedRect(rect.adjusted(2.0, 5.0, -2.0, 2.0), theme.RADIUS_LG + 1, theme.RADIUS_LG + 1)
+        painter.setBrush(QColor(0, 0, 0, 44 if self._active else 28))
+        painter.drawRoundedRect(rect.adjusted(1.5, 4.0, -1.5, 1.5), theme.RADIUS_LG, theme.RADIUS_LG)
 
         material = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        material.setColorAt(0.0, QColor(255, 255, 255, 12 if self._active else 8))
-        material.setColorAt(0.30, _with_alpha(accent, 24 if self._active else 12))
-        material.setColorAt(0.72, QColor(theme.BG_ELEVATED if self._active else theme.BG_SURFACE))
-        material.setColorAt(1.0, QColor(0, 0, 0, 30))
+        material.setColorAt(0.0, QColor(255, 255, 255, 10 if self._active else 6))
+        material.setColorAt(0.36, _with_alpha(accent, 18 if self._active else 8))
+        material.setColorAt(0.76, QColor(theme.BG_SURFACE if self._active else theme.BG_PANEL))
+        material.setColorAt(1.0, QColor(0, 0, 0, 24))
         border = QColor(theme.FOCUS_RING if self.hasFocus() else (theme.BORDER_HOT if self._active else theme.BORDER_SOFT))
         painter.setPen(QPen(border, 1.0))
         painter.setBrush(QBrush(material))
         painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
 
-        inset = rect.adjusted(7, 7, -7, -7)
-        painter.setPen(QPen(QColor(255, 255, 255, 10 if self._active else 6), 0.8))
-        painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.drawRoundedRect(inset, theme.RADIUS_MD, theme.RADIUS_MD)
-
         top_light = QLinearGradient(QPointF(rect.left() + 14, rect.top()), QPointF(rect.right() - 14, rect.top()))
         top_light.setColorAt(0.0, _with_alpha(accent, 0))
-        top_light.setColorAt(0.32, _with_alpha(accent, 64 if self._active else 32))
-        top_light.setColorAt(0.64, QColor(255, 255, 255, 30 if self._active else 18))
+        top_light.setColorAt(0.32, _with_alpha(accent, 46 if self._active else 20))
+        top_light.setColorAt(0.64, QColor(255, 255, 255, 26 if self._active else 12))
         top_light.setColorAt(1.0, _with_alpha(theme.DEBT_RISK, 0))
         painter.setPen(QPen(QBrush(top_light), 1.0))
         painter.drawLine(QPointF(rect.left() + 14, rect.top() + 1.2), QPointF(rect.right() - 14, rect.top() + 1.2))
 
         painter.setPen(Qt.PenStyle.NoPen)
-        side = QLinearGradient(QPointF(rect.left(), rect.top() + 20), QPointF(rect.left(), rect.bottom() - 20))
+        side = QLinearGradient(QPointF(rect.left(), rect.top() + 17), QPointF(rect.left(), rect.bottom() - 17))
         side.setColorAt(0.0, _with_alpha(accent, 0))
-        side.setColorAt(0.5, _with_alpha(accent, 92 if self._active else 42))
+        side.setColorAt(0.5, _with_alpha(accent, 102 if self._active else 30))
         side.setColorAt(1.0, _with_alpha(accent, 0))
         painter.setBrush(QBrush(side))
-        painter.drawRoundedRect(QRectF(rect.left() + 2, rect.top() + 20, 2, rect.height() - 40), 1, 1)
+        painter.drawRoundedRect(QRectF(rect.left() + 2, rect.top() + 17, 2, rect.height() - 34), 1, 1)
 
         painter.end()
         super().paintEvent(event)
@@ -1189,6 +1187,12 @@ class AgentDiscoveryView(QWidget):
             f"QListWidget {{ background: transparent; border: none; padding: 2px; }}"
             f"QListWidget::item {{ background: transparent; border: none; }}"
             f"QListWidget::item:selected {{ background: transparent; }}"
+            f"QListWidget QScrollBar:vertical {{ background: transparent; width: 8px; margin: 6px 1px 6px 1px; }}"
+            f"QListWidget QScrollBar::handle:vertical {{ background: rgba(255,255,255,42); "
+            f"border-radius: 4px; min-height: 34px; }}"
+            f"QListWidget QScrollBar::handle:vertical:hover {{ background: rgba(255,255,255,66); }}"
+            f"QListWidget QScrollBar::add-line:vertical, QListWidget QScrollBar::sub-line:vertical {{ height: 0px; }}"
+            f"QListWidget QScrollBar::add-page:vertical, QListWidget QScrollBar::sub-page:vertical {{ background: transparent; }}"
         )
         # 单击即进 (用户偏好: 选了 agent 后再点项目直接打开, 不要双击)
         self._project_list.itemClicked.connect(self._on_project_activated)

@@ -82,7 +82,7 @@ Onboarding governance: the first curriculum guide now behaves like a path-orient
 
 Empty-state governance: the first screen no longer shows blank diagnostic containers when agent memory is unavailable. It presents a compact project-memory state with clear source, index, review readiness, and a small memory-intake trace that explains the agent memory -> local index -> review path without animating the rest of the page.
 
-Agent-source governance: the top agent choices no longer behave like generic count cards. Each source card now uses a restrained material shell, provenance icon, project count, recent activity, and a static agent memory -> project index -> replay rail, so the user can choose a memory source without the first screen feeling like a dashboard.
+Agent-source governance: the top agent choices no longer behave like generic count cards. Each source now reads as a compact source-index chip with a restrained material shell, provenance icon, small project-memory count, recent activity, and a static agent memory -> project index -> replay rail, so the user can choose a memory source without the first screen feeling like a dashboard or KPI strip.
 
 Diagnosis readiness governance: the primary project diagnosis no longer ends in a plain status label and blue button. The right-side action area is now a material readiness dock with a static project index -> knowledge gap -> course rail, concise gap count, last activity, and a focused enter action, so the central diagnosis feels like a prepared review state without adding motion to the decision surface.
 
@@ -131,6 +131,8 @@ Chat governance: the AI panel now behaves like a code-bound replay composer inst
 - Agent source material cards: `tools/test_reports/ui_audit/232_agent_source_material_cards.png`
 - Agent discovery source memory cards: `tools/test_reports/ui_audit/233_agent_discovery_source_memory_cards.png`
 - Compact source memory cards: `tools/test_reports/ui_audit/234_agent_discovery_source_memory_cards_compact.png`
+- Agent source index chips: `tools/test_reports/ui_audit/250_agent_source_index_chips.png`
+- Compact agent source index chips: `tools/test_reports/ui_audit/251_agent_source_index_chips_compact.png`
 - Diagnosis readiness dock: `tools/test_reports/ui_audit/235_diagnosis_readiness_dock.png`
 - Agent discovery diagnosis readiness dock: `tools/test_reports/ui_audit/236_agent_discovery_diagnosis_readiness_dock.png`
 - Compact diagnosis readiness dock: `tools/test_reports/ui_audit/237_agent_discovery_diagnosis_readiness_compact.png`
