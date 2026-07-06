@@ -851,3 +851,23 @@ Verification screenshots:
 - `tools/test_reports/ui_audit/372_explanation_branch_command_card.png`
 - `tools/test_reports/ui_audit/373_explanation_branch_command_card_done.png`
 - `tools/test_reports/ui_audit/374_explanation_branch_command_card_compact.png`
+
+## Knowledge Focus Action Node Follow-Up
+
+The concept map focus lens no longer uses a bright white primary CTA in the
+middle of the reactor:
+
+- The old `开始练习` pill was replaced by a custom painted black action node.
+  It keeps the action readable, but the visual material now belongs to the
+  focus reactor instead of floating above it.
+- The button uses a monochrome route node, a thin side rail, and a tiny
+  `ACTION`/`WAIT` pixel label. This borrows Raycast's command certainty and
+  Nothing's system-label discipline without copying their brand color.
+- The action is still a normal Qt button for accessibility and keyboard focus;
+  only the paint layer changed.
+- Tests now assert that the focus lens uses the custom action node and does not
+  regress to the previous white CTA palette.
+
+Verification screenshot:
+
+- `tools/test_reports/ui_audit/375_knowledge_focus_action_node.png`

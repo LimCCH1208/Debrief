@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from debrief.ui.knowledge_tree_view import (
     KnowledgeTreeView,
+    _ConceptRepairActionButton,
     _ConceptSignalStrip,
     _KnowledgeTreeItemDelegate,
     _ROW_KIND_ROLE,
@@ -164,8 +165,11 @@ def test_knowledge_tree_view_updates_concept_signal(monkeypatch) -> None:
         assert view._inspector._lens._next_action in {"完成 1 次练习验证", "安排一次轻复盘"}
         assert "下一步" in view._inspector.accessibleDescription()
         assert view._inspector._lens._action_button.isEnabled()
+        assert isinstance(view._inspector._lens._action_button, _ConceptRepairActionButton)
         assert view._inspector._lens._action_button.text() in {"开始练习", "轻复盘"}
         assert view._inspector._lens._action_button.accessibleName() == "开始概念练习"
+        assert "#F1F3F5" not in view._inspector._lens._action_button.styleSheet()
+        assert "#FFFFFF" not in view._inspector._lens._action_button.styleSheet()
         triggered: list[bool] = []
         view.back_to_main.connect(lambda: triggered.append(True))
         view._inspector._lens._action_button.click()

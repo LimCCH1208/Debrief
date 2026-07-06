@@ -23,7 +23,7 @@ from PySide6.QtWidgets import (
 
 from ..engine import mastery_ladder
 from . import theme
-from .agent_discovery_view import _PixelLabel, _draw_pixel_text
+from .agent_discovery_view import _PixelLabel, _draw_pixel_text, _pixel_text_size
 from .icon_loader import load_icon
 
 
@@ -84,6 +84,79 @@ def _shorten(text: object, limit: int) -> str:
     if len(value) <= limit:
         return value
     return value[: max(1, limit - 1)] + "…"
+
+
+class _ConceptRepairActionButton(QPushButton):
+    """Cold black action node inside the concept focus reactor."""
+
+    def __init__(self, parent=None):
+        super().__init__("选择概念", parent)
+        self.setObjectName("conceptRepairActionButton")
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setMouseTracking(True)
+        self.setMinimumHeight(34)
+        self.setStyleSheet("QPushButton#conceptRepairActionButton { background: transparent; border: none; }")
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        enabled = self.isEnabled()
+        engaged = enabled and (self.underMouse() or self.hasFocus() or self.isDown())
+        pressed = enabled and self.isDown()
+
+        painter.setPen(QPen(QColor(255, 255, 255, 76 if engaged else 48 if enabled else 22), 1))
+        painter.setBrush(QColor(12 if not pressed else 18, 13 if not pressed else 19, 15 if not pressed else 21, 238 if enabled else 158))
+        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(255, 255, 255, 104 if engaged else 56 if enabled else 20))
+        painter.drawRoundedRect(QRectF(rect.left() + 1, rect.top() + 7, 2.0, rect.height() - 14), 1, 1)
+
+        node = QPointF(rect.left() + 18, rect.center().y())
+        painter.setBrush(QColor(0, 0, 0, 56))
+        painter.drawEllipse(QPointF(node.x() + 1.2, node.y() + 1.8), 8.5, 8.5)
+        painter.setPen(QPen(QColor(255, 255, 255, 104 if enabled else 36), 1.0))
+        painter.setBrush(QColor(255, 255, 255, 24 if enabled else 8))
+        painter.drawEllipse(node, 7.0, 7.0)
+        self._paint_arrow(painter, node, enabled)
+
+        label = "ACTION" if enabled else "WAIT"
+        pixel = _pixel_text_size(label, scale=1)
+        _draw_pixel_text(
+            painter,
+            QPointF(rect.right() - pixel.width() - 9, rect.top() + 7),
+            label,
+            scale=1,
+            color=QColor(255, 255, 255, 68 if enabled else 28),
+        )
+
+        font = QFont()
+        font.setPointSize(10)
+        font.setBold(True)
+        painter.setFont(font)
+        painter.setPen(QColor(theme.FG if enabled else theme.FG_FAINT))
+        painter.drawText(
+            QRectF(rect.left() + 33, rect.top() + 10, rect.width() - 43, rect.height() - 12),
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+            self.text(),
+        )
+        painter.end()
+
+    def _paint_arrow(self, painter: QPainter, center: QPointF, enabled: bool) -> None:
+        painter.save()
+        pen = QPen(QColor(255, 255, 255, 126 if enabled else 42), 1.2)
+        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+        pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+        painter.setPen(pen)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.drawLine(QPointF(center.x() - 3.5, center.y()), QPointF(center.x() + 3.5, center.y()))
+        path = QPainterPath()
+        path.moveTo(center.x() + 0.2, center.y() - 3.5)
+        path.lineTo(center.x() + 4.2, center.y())
+        path.lineTo(center.x() + 0.2, center.y() + 3.5)
+        painter.drawPath(path)
+        painter.restore()
 
 
 class _KnowledgeOverview(QFrame):
@@ -601,31 +674,9 @@ class _ConceptFocusLens(QWidget):
         self._timer = QTimer(self)
         self._timer.setInterval(82)
         self._timer.timeout.connect(self._advance)
-        self._action_button = QPushButton("选择概念", self)
-        self._action_button.setObjectName("conceptRepairActionButton")
-        self._action_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._action_button = _ConceptRepairActionButton(self)
         self._action_button.setEnabled(False)
         self._action_button.clicked.connect(self.practice_requested.emit)
-        try:
-            self._action_button.setIcon(load_icon("play", 12, "#090A0C"))
-        except Exception:
-            pass
-        self._action_button.setStyleSheet(
-            "QPushButton#conceptRepairActionButton {"
-            "background: #F1F3F5; color: #090A0C; border: 1px solid #FFFFFF; "
-            "border-radius: 14px; padding: 3px 10px; font-size: 10px; font-weight: 760;"
-            "}"
-            "QPushButton#conceptRepairActionButton:hover {"
-            "background: #FFFFFF;"
-            "}"
-            "QPushButton#conceptRepairActionButton:pressed {"
-            "background: #C9CED6;"
-            "}"
-            "QPushButton#conceptRepairActionButton:disabled {"
-            "background: rgba(255,255,255,10); color: rgba(162,167,176,150); "
-            "border: 1px solid #2E333A;"
-            "}"
-        )
         self._sync_action_button()
 
     def sizeHint(self) -> QSize:
@@ -718,8 +769,8 @@ class _ConceptFocusLens(QWidget):
         self._action_button.setToolTip(f"{self._next_action} · {self._why} · 练后会 {self._unlock}")
         reactor_rect = QRectF(self.rect()).adjusted(13, 72, -13, -84)
         center = QPointF(reactor_rect.center().x(), reactor_rect.top() + reactor_rect.height() * 0.42)
-        width = min(126, max(90, int(self.width() * 0.36)))
-        height = 28
+        width = min(154, max(118, int(self.width() * 0.42)))
+        height = 34
         x = int(center.x() - width / 2)
         y = int(center.y() - height / 2)
         self._action_button.setGeometry(x, y, width, height)
