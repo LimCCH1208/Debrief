@@ -170,3 +170,27 @@ Verification screenshots:
 - `tools/test_reports/ui_audit/314_calendar_replay_field_pixel_lab.png`
 - `tools/test_reports/ui_audit/315_calendar_empty_trail_pixel_lab.png`
 - `tools/test_reports/ui_audit/316_day_summary_dialog_pixel_lab.png`
+
+## Knowledge Repair DNA Follow-Up
+
+The knowledge tree / concept repair surface now carries the same restrained
+future-lab language:
+
+- The old blue/amber/green mastery colors were replaced by grayscale concept
+  states so the page reads as a monochrome knowledge instrument instead of a
+  gamified dashboard.
+- The concept signal strip uses a thin `CONCEPT DNA` pixel label and white
+  double-helix paths inspired by Nothing's low-resolution system language and
+  Neuralink-style microscopic precision.
+- The overview, repair stage, empty ledger, and focus lens were flattened into
+  black vector surfaces with hairline white borders and low-noise rails.
+- The concept tree rows are drawn as precise ledger entries with white progress
+  routes, small evidence nodes, and a single cold-white repair action.
+- Pixel typography remains limited to system labels such as `KNOWLEDGE REPAIR`,
+  `CONCEPT DNA`, `FOCUS REACTOR`, and `KNOWLEDGE LEDGER`; Chinese learning text
+  stays readable in the system UI font.
+
+Verification screenshots:
+
+- `tools/test_reports/ui_audit/317_knowledge_tree_dna_pixel_lab.png`
+- `tools/test_reports/ui_audit/318_knowledge_tree_empty_ledger_pixel_lab.png`

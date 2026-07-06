@@ -23,15 +23,44 @@ from PySide6.QtWidgets import (
 
 from ..engine import mastery_ladder
 from . import theme
+from .agent_discovery_view import _PixelLabel, _draw_pixel_text
 from .icon_loader import load_icon
 
 
 _LEVEL_COLOR = {
-    0: theme.STATUS_PENDING,
-    1: theme.STATUS_LEARNING,
-    2: theme.ACCENT,
-    3: theme.STATUS_MASTERED,
+    0: "#777E87",
+    1: "#A1A8B1",
+    2: "#CAD1D8",
+    3: "#F2F4F7",
 }
+
+_NODE_DIM = "#8C949E"
+_NODE_MID = "#BBC2CA"
+_NODE_HOT = "#F4F7FA"
+
+
+KNOWLEDGE_SECONDARY_QSS = f"""
+QPushButton {{
+    background: transparent;
+    color: {theme.FG_DIM};
+    border: 1px solid #30343B;
+    border-radius: {theme.RADIUS_LG}px;
+    padding: 7px 14px;
+    font-size: 12px;
+    font-weight: 620;
+}}
+QPushButton:hover {{
+    color: {theme.FG};
+    border-color: #747B86;
+}}
+QPushButton:pressed {{
+    background: #15171A;
+}}
+QPushButton:disabled {{
+    color: {theme.FG_FAINT};
+    border-color: #24282E;
+}}
+"""
 
 _LEVEL_LABEL_ZH = {
     0: "已遇到",
@@ -129,18 +158,17 @@ class _KnowledgeOverview(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 1.5, -0.5, -1.5)
 
-        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        material.setColorAt(0.0, QColor(255, 255, 255, 12))
-        material.setColorAt(0.34, _alpha(theme.DEBT_PRIMARY, 18))
-        material.setColorAt(0.70, QColor(20, 23, 27, 230))
-        material.setColorAt(1.0, QColor(0, 0, 0, 28))
-        painter.setPen(QPen(QColor(255, 255, 255, 20), 0.9))
-        painter.setBrush(QBrush(material))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(0, 0, 0, 68))
+        painter.drawRoundedRect(rect.adjusted(1.5, 4.0, -1.5, 2.0), theme.RADIUS_LG + 1, theme.RADIUS_LG + 1)
+
+        painter.setPen(QPen(QColor(255, 255, 255, 24), 0.9))
+        painter.setBrush(QColor(13, 15, 18, 246))
         painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
 
         glow = QLinearGradient(QPointF(rect.left(), rect.top()), QPointF(rect.right(), rect.top()))
-        glow.setColorAt(0.0, _alpha(theme.ACCENT, 92))
-        glow.setColorAt(0.34, _alpha(theme.ACCENT_MINT, 44))
+        glow.setColorAt(0.0, QColor(255, 255, 255, 94))
+        glow.setColorAt(0.42, QColor(255, 255, 255, 28))
         glow.setColorAt(1.0, QColor(255, 255, 255, 0))
         painter.setPen(QPen(QBrush(glow), 1.0))
         painter.drawLine(QPointF(rect.left() + 18, rect.top() + 1), QPointF(rect.left() + rect.width() * 0.58, rect.top() + 1))
@@ -165,15 +193,12 @@ class _KnowledgeOverview(QFrame):
         domains: int,
         rate: int,
     ) -> None:
-        title_font = QFont()
-        title_font.setPointSize(8)
-        title_font.setBold(True)
-        painter.setFont(title_font)
-        painter.setPen(QColor(theme.ACCENT))
-        painter.drawText(
-            QRectF(rect.left() + 18, rect.top() + 14, rect.width() * 0.40, 12),
-            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
-            "DEBRIEF / KNOWLEDGE REPAIR",
+        _draw_pixel_text(
+            painter,
+            QPointF(rect.left() + 18, rect.top() + 15),
+            "KNOWLEDGE REPAIR",
+            scale=1,
+            color=QColor(178, 186, 196, 205),
         )
 
         value_font = QFont()
@@ -215,14 +240,10 @@ class _KnowledgeOverview(QFrame):
         if not self._focus:
             return
         level = int(self._focus.get("level", 1))
-        tone = _LEVEL_COLOR.get(level, theme.ACCENT)
+        tone = _LEVEL_COLOR.get(level, _NODE_MID)
         capsule = QRectF(rect.left() + 18, rect.top() + 68, min(420.0, rect.width() * 0.44), 28)
-        material = QLinearGradient(capsule.topLeft(), capsule.bottomRight())
-        material.setColorAt(0.0, QColor(255, 255, 255, 18))
-        material.setColorAt(0.48, _alpha(tone, 22))
-        material.setColorAt(1.0, QColor(0, 0, 0, 26))
-        painter.setPen(QPen(_alpha(tone, 78), 0.9))
-        painter.setBrush(QBrush(material))
+        painter.setPen(QPen(QColor(255, 255, 255, 28), 0.9))
+        painter.setBrush(QColor(255, 255, 255, 10))
         painter.drawRoundedRect(capsule, 14, 14)
 
         label_font = QFont()
@@ -275,17 +296,17 @@ class _KnowledgeOverview(QFrame):
         painter.drawPath(field)
 
         track = QLinearGradient(QPointF(left, y), QPointF(right, y))
-        track.setColorAt(0.0, _alpha(theme.DEBT_PRIMARY, 38))
-        track.setColorAt(0.48, _alpha(theme.ACCENT, 72))
-        track.setColorAt(1.0, _alpha(theme.STATUS_MASTERED, 44))
+        track.setColorAt(0.0, QColor(255, 255, 255, 28))
+        track.setColorAt(0.48, QColor(255, 255, 255, 86))
+        track.setColorAt(1.0, QColor(255, 255, 255, 38))
         painter.setPen(QPen(QBrush(track), 1.0))
         painter.drawLine(QPointF(left, y), QPointF(right, y))
 
         steps = (
-            ("概念", str(total), theme.DEBT_PRIMARY),
-            ("修复", str(learning), theme.STATUS_LEARNING),
-            ("固化", str(mastered), theme.STATUS_MASTERED),
-            ("领域", str(domains), theme.ACCENT),
+            ("概念", str(total), _NODE_DIM),
+            ("修复", str(learning), _NODE_MID),
+            ("固化", str(mastered), _NODE_HOT),
+            ("领域", str(domains), _NODE_MID),
         )
         if self._focus:
             focus_level = int(self._focus.get("level", 0))
@@ -317,7 +338,7 @@ class _KnowledgeOverview(QFrame):
             painter.drawText(QRectF(x - 30, rail.top() - 1, 60, 12), Qt.AlignmentFlag.AlignCenter, value)
         if self._focus:
             focus_x = left + span * active_index / (len(steps) - 1)
-            painter.setPen(QPen(_alpha(theme.ACCENT, 70), 1.0))
+            painter.setPen(QPen(QColor(255, 255, 255, 76), 1.0))
             painter.drawLine(QPointF(focus_x, rail.bottom() - 2), QPointF(focus_x, rect.bottom() - 11))
 
 
@@ -379,13 +400,12 @@ class _ConceptSignalStrip(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 2.5, -0.5, -2.5)
 
-        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        material.setColorAt(0.0, QColor(255, 255, 255, 9))
-        material.setColorAt(0.44, _alpha(theme.DEBT_PRIMARY, 19))
-        material.setColorAt(0.78, _alpha(theme.STATUS_MASTERED, 11))
-        material.setColorAt(1.0, QColor(0, 0, 0, 0))
-        painter.setPen(QPen(QColor(255, 255, 255, 23), 1))
-        painter.setBrush(QBrush(material))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(0, 0, 0, 54))
+        painter.drawRoundedRect(rect.adjusted(1.5, 4.0, -1.5, 2.0), theme.RADIUS_LG + 1, theme.RADIUS_LG + 1)
+
+        painter.setPen(QPen(QColor(255, 255, 255, 24), 1))
+        painter.setBrush(QColor(12, 14, 17, 244))
         painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
 
         compact = rect.width() < 760
@@ -400,12 +420,13 @@ class _ConceptSignalStrip(QFrame):
         painter.end()
 
     def _paint_copy(self, painter: QPainter, rect: QRectF, compact: bool) -> None:
-        title_font = QFont()
-        title_font.setPointSize(9)
-        title_font.setBold(True)
-        painter.setFont(title_font)
-        painter.setPen(QPen(QColor(theme.ACCENT)))
-        painter.drawText(QRectF(rect.left(), rect.top(), rect.width(), 14), Qt.AlignmentFlag.AlignLeft, "概念修复信号")
+        _draw_pixel_text(
+            painter,
+            QPointF(rect.left(), rect.top() + 2),
+            "CONCEPT DNA",
+            scale=1,
+            color=QColor(178, 186, 196, 205),
+        )
 
         primary = self._profile["primary_domain"] or "等待概念接入"
         value_font = QFont()
@@ -439,10 +460,11 @@ class _ConceptSignalStrip(QFrame):
         painter.drawRoundedRect(bar, 2, 2)
         total = max(1, int(self._profile["total"]))
         repair_ratio = (int(self._profile["mastered"]) + int(self._profile["learning"]) * 0.45) / total
-        painter.setBrush(_alpha(theme.STATUS_MASTERED, 118))
+        painter.setBrush(QColor(242, 246, 250, 118))
         painter.drawRoundedRect(QRectF(bar.left(), bar.top(), bar.width() * min(1.0, repair_ratio), bar.height()), 2, 2)
 
     def _paint_signal(self, painter: QPainter, rect: QRectF) -> None:
+        painter.save()
         painter.setClipRect(rect.adjusted(-2, -2, 2, 2))
         mid_y = rect.center().y()
         left = rect.left() + 8
@@ -478,24 +500,24 @@ class _ConceptSignalStrip(QFrame):
                 lower.lineTo(point_b)
 
         painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(QPen(_alpha(theme.DEBT_PRIMARY, 86), 1.35))
+        painter.setPen(QPen(QColor(232, 237, 242, 92), 1.35))
         painter.drawPath(upper)
-        painter.setPen(QPen(_alpha(theme.DEBT_SECONDARY, 66), 1.2))
+        painter.setPen(QPen(QColor(156, 164, 174, 78), 1.2))
         painter.drawPath(lower)
         for index, (point_a, point_b, taper) in enumerate(rungs[4:-4:6], start=4):
             shimmer = 0.5 + 0.5 * math.sin(phase + index * 0.45)
-            painter.setPen(QPen(_alpha(theme.STATUS_LEARNING, int(16 + taper * 22 + shimmer * 12)), 1.0))
+            painter.setPen(QPen(QColor(255, 255, 255, int(18 + taper * 24 + shimmer * 14)), 1.0))
             painter.drawLine(point_a, point_b)
 
         total = max(1, int(self._profile["total"]))
         progress = (int(self._profile["mastered"]) + int(self._profile["learning"]) * 0.45) / total
-        painter.setPen(QPen(_alpha(theme.STATUS_MASTERED, 72), 2.0))
+        painter.setPen(QPen(QColor(242, 246, 250, 86), 2.0))
         painter.drawLine(QPointF(left, rect.bottom() - 8), QPointF(left + width * min(1.0, progress), rect.bottom() - 8))
 
         nodes = list(self._profile["domain_nodes"])
         if not nodes:
             self._paint_empty_signal(painter, rect)
-            painter.setClipping(False)
+            painter.restore()
             return
 
         for index, node in enumerate(nodes):
@@ -503,7 +525,7 @@ class _ConceptSignalStrip(QFrame):
             wave = math.sin(t * math.pi * cycles + phase)
             point = QPointF(left + width * t, mid_y + wave * amplitude * 0.72)
             mastery_ratio = node["mastered"] / max(1, node["count"])
-            tone = theme.STATUS_MASTERED if mastery_ratio >= 0.66 else (theme.DEBT_PRIMARY if mastery_ratio >= 0.28 else theme.STATUS_LEARNING)
+            tone = _NODE_HOT if mastery_ratio >= 0.66 else (_NODE_MID if mastery_ratio >= 0.28 else _NODE_DIM)
             radius = 5.5 + min(5.0, node["count"] * 0.65)
             self._paint_node(painter, point, radius, tone)
             label_font = QFont()
@@ -518,12 +540,12 @@ class _ConceptSignalStrip(QFrame):
         pulse_t = self._phase
         pulse_x = left + width * pulse_t
         pulse_y = mid_y + math.sin(pulse_t * math.pi * cycles + phase) * amplitude * 0.62
-        painter.setPen(QPen(_alpha(theme.ACCENT, 82), 1.7))
+        painter.setPen(QPen(QColor(255, 255, 255, 96), 1.7))
         painter.drawLine(QPointF(max(left, pulse_x - width * 0.08), pulse_y), QPointF(pulse_x, pulse_y))
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(_alpha(theme.FG, 86))
         painter.drawEllipse(QPointF(pulse_x, pulse_y), 2.6, 2.6)
-        painter.setClipping(False)
+        painter.restore()
 
     def _paint_empty_signal(self, painter: QPainter, rect: QRectF) -> None:
         painter.setPen(QPen(QColor(theme.FG_FAINT), 1))
@@ -552,9 +574,9 @@ class _ConceptFocusLens(QWidget):
     practice_requested = Signal()
 
     _STEPS = (
-        ("项目证据", theme.DEBT_PRIMARY),
-        ("练习验证", theme.STATUS_LEARNING),
-        ("记忆固化", theme.STATUS_MASTERED),
+        ("项目证据", _NODE_DIM),
+        ("练习验证", _NODE_MID),
+        ("记忆固化", _NODE_HOT),
     )
 
     def __init__(self, parent=None):
@@ -585,29 +607,23 @@ class _ConceptFocusLens(QWidget):
         self._action_button.setEnabled(False)
         self._action_button.clicked.connect(self.practice_requested.emit)
         try:
-            self._action_button.setIcon(load_icon("play", 12, theme.FG))
+            self._action_button.setIcon(load_icon("play", 12, "#090A0C"))
         except Exception:
             pass
         self._action_button.setStyleSheet(
             "QPushButton#conceptRepairActionButton {"
-            "background: qlineargradient(x1:0, y1:0, x2:1, y2:1, "
-            "stop:0 rgba(255,255,255,44), stop:0.42 rgba(126,174,211,70), "
-            "stop:1 rgba(0,0,0,62)); "
-            f"color: {theme.FG}; border: 1px solid rgba(126,174,211,210); "
-            "border-radius: 14px; padding: 3px 10px; font-size: 10px; font-weight: 700;"
+            "background: #F1F3F5; color: #090A0C; border: 1px solid #FFFFFF; "
+            "border-radius: 14px; padding: 3px 10px; font-size: 10px; font-weight: 760;"
             "}"
             "QPushButton#conceptRepairActionButton:hover {"
-            "background: qlineargradient(x1:0, y1:0, x2:1, y2:1, "
-            "stop:0 rgba(255,255,255,58), stop:0.42 rgba(126,174,211,92), "
-            "stop:1 rgba(0,0,0,54));"
+            "background: #FFFFFF;"
             "}"
             "QPushButton#conceptRepairActionButton:pressed {"
-            "background: qlineargradient(x1:0, y1:0, x2:1, y2:1, "
-            "stop:0 rgba(126,174,211,92), stop:1 rgba(0,0,0,72));"
+            "background: #C9CED6;"
             "}"
             "QPushButton#conceptRepairActionButton:disabled {"
             "background: rgba(255,255,255,10); color: rgba(162,167,176,150); "
-            f"border: 1px solid {theme.BORDER_SOFT};"
+            "border: 1px solid #2E333A;"
             "}"
         )
         self._sync_action_button()
@@ -714,15 +730,14 @@ class _ConceptFocusLens(QWidget):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 2.5, -0.5, -2.5)
-        tone = _LEVEL_COLOR.get(self._level, theme.ACCENT)
+        tone = _LEVEL_COLOR.get(self._level, _NODE_MID)
 
-        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        material.setColorAt(0.0, QColor(255, 255, 255, 6))
-        material.setColorAt(0.40, _alpha(tone, 14 if not self._empty else 6))
-        material.setColorAt(0.82, QColor(16, 18, 21, 136))
-        material.setColorAt(1.0, QColor(0, 0, 0, 0))
-        painter.setPen(QPen(QColor(255, 255, 255, 12), 0.8))
-        painter.setBrush(QBrush(material))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(0, 0, 0, 42))
+        painter.drawRoundedRect(rect.adjusted(1.5, 3.0, -1.5, 1.5), theme.RADIUS_LG + 1, theme.RADIUS_LG + 1)
+
+        painter.setPen(QPen(QColor(255, 255, 255, 22), 0.8))
+        painter.setBrush(QColor(12, 14, 17, 238))
         painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
 
         self._paint_header(painter, rect, tone)
@@ -731,15 +746,12 @@ class _ConceptFocusLens(QWidget):
         painter.end()
 
     def _paint_header(self, painter: QPainter, rect: QRectF, tone: str) -> None:
-        eyebrow = QFont()
-        eyebrow.setPointSize(8)
-        eyebrow.setBold(True)
-        painter.setFont(eyebrow)
-        painter.setPen(QColor(theme.ACCENT))
-        painter.drawText(
-            QRectF(rect.left() + 14, rect.top() + 12, rect.width() - 28, 13),
-            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
-            "CONCEPT REPAIR REACTOR",
+        _draw_pixel_text(
+            painter,
+            QPointF(rect.left() + 14, rect.top() + 13),
+            "FOCUS REACTOR",
+            scale=1,
+            color=QColor(178, 186, 196, 205),
         )
 
         title = QFont()
@@ -847,9 +859,10 @@ class _ConceptFocusLens(QWidget):
         progress_path = QPainterPath(route)
         painter.setPen(QPen(_alpha(tone, 104 if not self._empty else 50), 1.7))
         trim_right = left + (right - left) * progress
+        painter.save()
         painter.setClipRect(QRectF(left - 4, rect.top(), trim_right - left + 4, rect.height()))
         painter.drawPath(progress_path)
-        painter.setClipping(False)
+        painter.restore()
 
         if not self._empty:
             pulse_t = 0.14 + 0.72 * self._phase
@@ -1066,15 +1079,14 @@ class _ConceptRepairStage(QFrame):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-        tone = _LEVEL_COLOR.get(int(self._focus.get("level", 1)) if self._focus else 1, theme.ACCENT)
+        tone = _LEVEL_COLOR.get(int(self._focus.get("level", 1)) if self._focus else 1, _NODE_MID)
 
-        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        material.setColorAt(0.0, QColor(255, 255, 255, 8))
-        material.setColorAt(0.42, _alpha(theme.DEBT_PRIMARY, 12))
-        material.setColorAt(0.74, _alpha(tone, 11 if self._focus else 5))
-        material.setColorAt(1.0, QColor(0, 0, 0, 24))
-        painter.setPen(QPen(QColor(255, 255, 255, 18), 1.0))
-        painter.setBrush(QBrush(material))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(0, 0, 0, 66))
+        painter.drawRoundedRect(rect.adjusted(1.5, 4.0, -1.5, 2.0), theme.RADIUS_LG + 1, theme.RADIUS_LG + 1)
+
+        painter.setPen(QPen(QColor(255, 255, 255, 22), 1.0))
+        painter.setBrush(QColor(10, 12, 15, 244))
         painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
 
         self._paint_stage_field(painter, rect, tone)
@@ -1111,16 +1123,16 @@ class _ConceptRepairStage(QFrame):
 
         if self._focus:
             target = QPointF(right, center_y - 4)
-            painter.setPen(QPen(_alpha(tone, 38), 0.9))
+            painter.setPen(QPen(QColor(255, 255, 255, 58), 0.9))
             painter.drawEllipse(target, 7.2, 7.2)
             painter.drawEllipse(target, 3.2, 3.2)
 
             pulse = 0.18 + 0.64 * self._phase
             pulse_point = self._cubic_point(QPointF(left, center_y), control_a, control_b, end, pulse)
             painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(_alpha(tone, 26))
+            painter.setBrush(QColor(255, 255, 255, 28))
             painter.drawEllipse(pulse_point, 6.8, 6.8)
-            painter.setBrush(_alpha(tone, 78))
+            painter.setBrush(QColor(255, 255, 255, 92))
             painter.drawEllipse(pulse_point, 2.6, 2.6)
 
     def _cubic_point(self, start: QPointF, control_a: QPointF, control_b: QPointF, end: QPointF, t: float) -> QPointF:
@@ -1144,9 +1156,9 @@ class _LedgerEmptySignal(QWidget):
     """Static evidence path for the empty knowledge ledger."""
 
     _STEPS = (
-        ("复盘", theme.DEBT_PRIMARY),
-        ("概念", theme.ACCENT),
-        ("记忆", theme.STATUS_MASTERED),
+        ("复盘", _NODE_DIM),
+        ("概念", _NODE_MID),
+        ("记忆", _NODE_HOT),
     )
 
     def __init__(self, parent=None):
@@ -1166,12 +1178,8 @@ class _LedgerEmptySignal(QWidget):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 4.5, -0.5, -4.5)
 
-        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        material.setColorAt(0.0, QColor(255, 255, 255, 8))
-        material.setColorAt(0.48, _alpha(theme.DEBT_PRIMARY, 14))
-        material.setColorAt(1.0, QColor(0, 0, 0, 0))
-        painter.setPen(QPen(QColor(255, 255, 255, 20), 1))
-        painter.setBrush(QBrush(material))
+        painter.setPen(QPen(QColor(255, 255, 255, 22), 1))
+        painter.setBrush(QColor(12, 14, 17, 240))
         painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
 
         left = rect.left() + rect.width() * 0.18
@@ -1220,8 +1228,8 @@ class _LedgerEmptyRow(QFrame):
         super().__init__(parent)
         self.setObjectName("LedgerEmptyRow")
         self.setStyleSheet(
-            f"QFrame#LedgerEmptyRow {{ background: {theme.BG}; "
-            f"border: 1px solid {theme.BORDER_SOFT}; border-radius: {theme.RADIUS_MD}px; }}"
+            f"QFrame#LedgerEmptyRow {{ background: #0D0F12; "
+            f"border: 1px solid #2E333A; border-radius: {theme.RADIUS_MD}px; }}"
             "QLabel { background: transparent; }"
         )
         layout = QHBoxLayout(self)
@@ -1231,7 +1239,7 @@ class _LedgerEmptyRow(QFrame):
         left.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 11px;")
         right = QLabel(value)
         right.setWordWrap(True)
-        right.setStyleSheet(f"color: {tone}; font-size: 11px; font-weight: 650;")
+        right.setStyleSheet(f"color: {tone}; font-size: 11px; font-weight: 650; font-family: {theme.FONT_MONO};")
         layout.addWidget(left)
         layout.addStretch(1)
         layout.addWidget(right, 2)
@@ -1246,17 +1254,16 @@ class _KnowledgeLedgerEmptyState(QFrame):
         self.setAccessibleName("知识账本空状态")
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.setStyleSheet(
-            f"QFrame#KnowledgeLedgerEmptyState {{ background: {theme.BG_PANEL}; "
-            f"border: 1px solid {theme.BORDER_SOFT}; border-radius: {theme.RADIUS_LG}px; }}"
+            f"QFrame#KnowledgeLedgerEmptyState {{ background: #101215; "
+            f"border: 1px solid #30343B; border-left: 3px solid #DDE3EA; "
+            f"border-radius: {theme.RADIUS_LG}px; }}"
             "QLabel { background: transparent; }"
         )
         layout = QVBoxLayout(self)
         layout.setContentsMargins(18, 16, 18, 16)
         layout.setSpacing(10)
 
-        eyebrow = QLabel("知识账本")
-        eyebrow.setStyleSheet(f"color: {theme.ACCENT}; font-size: 10px; font-weight: 700;")
-        layout.addWidget(eyebrow)
+        layout.addWidget(_PixelLabel("KNOWLEDGE LEDGER", scale=1, color=theme.FG_FAINT), 0, Qt.AlignmentFlag.AlignLeft)
 
         self._title = QLabel("等待第一组项目概念")
         self._title.setWordWrap(True)
@@ -1272,9 +1279,9 @@ class _KnowledgeLedgerEmptyState(QFrame):
         layout.addWidget(self._signal)
 
         for label, value, tone in (
-            ("来源", "等待代码复盘", theme.DEBT_PRIMARY),
-            ("结构", "领域 · 证据 · 掌握度", theme.ACCENT),
-            ("下一步", "回到代码 + 聊天生成第一组概念", theme.STATUS_MASTERED),
+            ("来源", "等待代码复盘", _NODE_DIM),
+            ("结构", "领域 · 证据 · 掌握度", _NODE_MID),
+            ("下一步", "回到代码 + 聊天生成第一组概念", _NODE_HOT),
         ):
             layout.addWidget(_LedgerEmptyRow(label, value, tone))
 
@@ -1323,8 +1330,8 @@ class _KnowledgeTreeItemDelegate(QStyledItemDelegate):
         painter.drawLine(QPointF(rect.left() + 2, rect.bottom()), QPointF(rect.right(), rect.bottom()))
 
         accent = QLinearGradient(QPointF(rect.left(), rect.top()), QPointF(rect.left(), rect.bottom()))
-        accent.setColorAt(0.0, _alpha(theme.ACCENT, 86))
-        accent.setColorAt(1.0, _alpha(theme.STATUS_MASTERED, 36))
+        accent.setColorAt(0.0, QColor(255, 255, 255, 106))
+        accent.setColorAt(1.0, QColor(255, 255, 255, 30))
         painter.setPen(QPen(QBrush(accent), 1.2))
         painter.drawLine(QPointF(rect.left(), rect.top() + 3), QPointF(rect.left(), rect.bottom() - 4))
 
@@ -1355,8 +1362,8 @@ class _KnowledgeTreeItemDelegate(QStyledItemDelegate):
         painter.drawRoundedRect(rail, 2, 2)
         rate = max(0.0, min(1.0, float(meta.get("rate", 0)) / 100))
         progress = QLinearGradient(rail.topLeft(), rail.topRight())
-        progress.setColorAt(0.0, _alpha(theme.DEBT_PRIMARY, 104))
-        progress.setColorAt(1.0, _alpha(theme.STATUS_MASTERED, 108))
+        progress.setColorAt(0.0, QColor(180, 188, 198, 96))
+        progress.setColorAt(1.0, QColor(255, 255, 255, 124))
         painter.setBrush(QBrush(progress))
         painter.drawRoundedRect(QRectF(rail.left(), rail.top(), rail.width() * rate, rail.height()), 2, 2)
         painter.restore()
@@ -1382,7 +1389,7 @@ class _KnowledgeTreeItemDelegate(QStyledItemDelegate):
         selected = bool(option.state & QStyle.StateFlag.State_Selected)
         hovered = bool(option.state & QStyle.StateFlag.State_MouseOver)
         level = _level_from_row(row)
-        tone = _LEVEL_COLOR.get(level, theme.ACCENT)
+        tone = _LEVEL_COLOR.get(level, _NODE_MID)
         status = _LEVEL_LABEL_ZH.get(level, mastery_ladder.LEVEL_LABEL.get(level, "Encountered"))
         source = _source_text(row)
         xp = str(row.get("xp") or 0)
@@ -1390,12 +1397,8 @@ class _KnowledgeTreeItemDelegate(QStyledItemDelegate):
 
         painter.save()
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-        fill = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        fill.setColorAt(0.0, QColor(255, 255, 255, 10 if selected else 5))
-        fill.setColorAt(0.54, _alpha(tone, 25 if selected else (15 if hovered else 9)))
-        fill.setColorAt(1.0, QColor(0, 0, 0, 18))
-        painter.setPen(QPen(_alpha(tone, 98 if selected else (42 if hovered else 22)), 1.0))
-        painter.setBrush(QBrush(fill))
+        painter.setPen(QPen(QColor(255, 255, 255, 88 if selected else (44 if hovered else 24)), 1.0))
+        painter.setBrush(QColor(255, 255, 255, 13 if selected else (8 if hovered else 5)))
         painter.drawRoundedRect(rect, theme.RADIUS_MD, theme.RADIUS_MD)
 
         line_x = rect.left() - 11
@@ -1446,13 +1449,13 @@ class _KnowledgeTreeItemDelegate(QStyledItemDelegate):
         progress = max(0.12, min(1.0, (level + 1) / 4))
         painter.setPen(QPen(QColor(255, 255, 255, 18), 1.0))
         painter.drawLine(QPointF(left, y), QPointF(right, y))
-        painter.setPen(QPen(_alpha(tone, 100), 1.8))
+        painter.setPen(QPen(QColor(238, 243, 248, 118), 1.8))
         painter.drawLine(QPointF(left, y), QPointF(left + (right - left) * progress, y))
         if selected:
             sync = QLinearGradient(QPointF(left, y), QPointF(right, y))
-            sync.setColorAt(0.0, _alpha(tone, 0))
-            sync.setColorAt(0.62, _alpha(tone, 56))
-            sync.setColorAt(1.0, _alpha(theme.FG, 72))
+            sync.setColorAt(0.0, QColor(255, 255, 255, 0))
+            sync.setColorAt(0.62, QColor(255, 255, 255, 54))
+            sync.setColorAt(1.0, QColor(255, 255, 255, 92))
             painter.setPen(QPen(QBrush(sync), 2.6))
             painter.drawLine(QPointF(left + (right - left) * 0.58, y), QPointF(right, y))
 
@@ -1472,7 +1475,7 @@ class _KnowledgeTreeItemDelegate(QStyledItemDelegate):
         if selected:
             result_center = QPointF(right, y)
             painter.setBrush(Qt.BrushStyle.NoBrush)
-            painter.setPen(QPen(_alpha(tone, 112), 0.9))
+            painter.setPen(QPen(QColor(255, 255, 255, 118), 0.9))
             painter.drawEllipse(result_center, 7.4, 7.4)
             painter.setPen(QPen(_alpha(theme.FG, 40), 0.8))
             painter.drawEllipse(result_center, 10.4, 10.4)
@@ -1501,9 +1504,10 @@ class KnowledgeTreeView(QWidget):
         self._summary = QLabel("")
         self._summary.setObjectName("knowledgeHeroSummary")
         self._summary.setStyleSheet(
-            f"QLabel#knowledgeHeroSummary {{ background: rgba(255,255,255,9); "
-            f"color: {theme.FG_DIM}; border: 1px solid {theme.BORDER_SOFT}; "
-            f"border-radius: {theme.RADIUS_LG}px; padding: 7px 11px; font-size: 12px; }}"
+            f"QLabel#knowledgeHeroSummary {{ background: rgba(255,255,255,10); "
+            f"color: {theme.FG_DIM}; border: 1px solid #30343B; "
+            f"border-radius: {theme.RADIUS_LG}px; padding: 7px 11px; "
+            f"font-size: 12px; font-family: {theme.FONT_MONO}; }}"
         )
         hero_controls.addWidget(self._summary, 0, Qt.AlignmentFlag.AlignTop)
 
@@ -1512,7 +1516,7 @@ class KnowledgeTreeView(QWidget):
             back.setIcon(load_icon("message-circle", 14, theme.FG))
         except Exception:
             pass
-        back.setStyleSheet(theme.SECONDARY_BTN_QSS)
+        back.setStyleSheet(KNOWLEDGE_SECONDARY_QSS)
         back.clicked.connect(self.back_to_main.emit)
         hero_controls.addWidget(back, 0, Qt.AlignmentFlag.AlignTop)
         layout.addWidget(self._overview)
