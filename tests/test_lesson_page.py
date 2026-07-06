@@ -225,6 +225,12 @@ def test_lesson_page_action_dock_emits_lesson_actions(monkeypatch) -> None:
         assert page._action_dock.accessibleName() == "课程收束动作栏"
         assert page._action_dock._ask_btn.text() == "问 AI"
         assert page._action_dock._next_btn.text() == "归档并继续"
+        assert isinstance(page._action_dock._ask_btn, _LessonCommandButton)
+        assert page._action_dock._ask_btn.accessibleName() == "继续向 AI 提问"
+        assert page._action_dock._ask_btn._mode == "ask"
+        assert "message-circle" not in page._action_dock._ask_btn.styleSheet()
+        assert "#2A2E34" not in page._action_dock._ask_btn.styleSheet()
+        assert "border: 1px solid" not in page._action_dock._ask_btn.styleSheet()
         assert isinstance(page._action_dock._next_btn, _LessonCommandButton)
         assert page._action_dock._next_btn.accessibleName() == "归档本课并继续下一课"
         assert "#FFFFFF" not in page._action_dock._next_btn.styleSheet()

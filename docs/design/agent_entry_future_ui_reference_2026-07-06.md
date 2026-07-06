@@ -1126,3 +1126,23 @@ Verification screenshots:
 
 - `tools/test_reports/ui_audit/397_lesson_paragraph_review_command_node.png`
 - `tools/test_reports/ui_audit/398_lesson_paragraph_review_command_node_closeup.png`
+
+## Lesson Action Dock Ask Command Follow-Up
+
+The bottom lesson closure dock no longer pairs a cold-black archive command with
+a legacy secondary `问 AI` button:
+
+- The `问 AI` action now uses the shared lesson command node in a compact `ask`
+  mode, with the same black material, side rail, speech glyph, and `ASK` pixel
+  state as the rest of the lesson command system.
+- The command remains visually lighter than `归档并继续`, preserving the dock's
+  hierarchy: ask is an optional replay branch, archive is the closure action.
+- The old `message-circle` icon and lesson secondary-button QSS were removed
+  from the dock. No motion was added because the archive path already provides
+  the local learning-route signal.
+- Tests now assert the custom command mode, accessible name, old-style removal,
+  and unchanged ask / complete signal emission.
+
+Verification screenshot:
+
+- `tools/test_reports/ui_audit/399_lesson_action_dock_ask_command_node.png`

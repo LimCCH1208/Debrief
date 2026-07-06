@@ -76,31 +76,12 @@ def _mono_font(point_size: int, weight: QFont.Weight = QFont.Weight.Normal) -> Q
     return font
 
 
-LESSON_SECONDARY_QSS = f"""
-QPushButton {{
-    background: transparent;
-    color: {theme.FG_DIM};
-    border: 1px solid #2A2E34;
-    border-radius: {theme.RADIUS_LG}px;
-    padding: 7px 13px;
-    font-size: 12px;
-    font-weight: 600;
-}}
-QPushButton:hover {{
-    color: {theme.FG};
-    border-color: #5A626D;
-}}
-QPushButton:pressed {{
-    background: #141619;
-}}
-"""
-
-
 class _LessonCommandButton(QPushButton):
     """Cold black lesson-step command with a compact machine state."""
 
     _MIN_WIDTH = {
         "validate": 128,
+        "ask": 118,
         "archive": 154,
         "assist": 152,
     }
@@ -186,7 +167,7 @@ class _LessonCommandButton(QPushButton):
             return "WAIT"
         if self._mode == "archive":
             return "WRITE"
-        if self._mode == "assist":
+        if self._mode in {"ask", "assist"}:
             return "ASK"
         return "CHECK"
 
@@ -210,7 +191,7 @@ class _LessonCommandButton(QPushButton):
                 QPointF(center.x() - 3.8, center.y() + 4.0),
                 QPointF(center.x() + 4.4, center.y() + 4.0),
             )
-        elif self._mode == "assist":
+        elif self._mode in {"ask", "assist"}:
             bubble = QRectF(center.x() - 4.2, center.y() - 3.8, 8.4, 6.8)
             painter.drawRoundedRect(bubble, 2.2, 2.2)
             tail = QPainterPath()
@@ -1934,14 +1915,8 @@ class _LessonActionDock(QFrame):
         actions.setSpacing(10)
         actions.addStretch(1)
 
-        self._ask_btn = QPushButton("问 AI")
+        self._ask_btn = _LessonCommandButton("问 AI", mode="ask")
         self._ask_btn.setAccessibleName("继续向 AI 提问")
-        self._ask_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        try:
-            self._ask_btn.setIcon(load_icon("message-circle", 14, theme.FG))
-        except Exception:
-            pass
-        self._ask_btn.setStyleSheet(LESSON_SECONDARY_QSS)
         self._ask_btn.clicked.connect(self.ask_requested.emit)
         actions.addWidget(self._ask_btn)
 
