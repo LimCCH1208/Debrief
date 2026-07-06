@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import math
+from html import escape
 from datetime import date, datetime, timedelta
 from typing import Callable
 
@@ -81,6 +82,34 @@ def _activity_signal_samples(rows: list[dict], buckets: int = 18) -> list[int]:
     return samples
 
 
+def _summary_to_html(text: str) -> str:
+    blocks: list[str] = []
+    for raw_line in (text or "").splitlines():
+        line = raw_line.strip()
+        if not line:
+            blocks.append("<div style='height:8px;'></div>")
+            continue
+        cleaned = line.replace("**", "")
+        if cleaned.startswith("#"):
+            title = escape(cleaned.lstrip("#").strip())
+            if title:
+                blocks.append(
+                    f"<div style='color:{theme.FG}; font-size:14px; font-weight:750; margin-bottom:6px;'>{title}</div>"
+                )
+            continue
+        if cleaned.startswith("- "):
+            item = escape(cleaned[2:].strip())
+            blocks.append(
+                f"<div style='color:{theme.FG}; font-size:13px; line-height:1.42;'>"
+                f"<span style='color:{theme.ACCENT};'>&bull;</span>&nbsp;{item}</div>"
+            )
+            continue
+        blocks.append(
+            f"<div style='color:{theme.FG}; font-size:13px; line-height:1.42;'>{escape(cleaned)}</div>"
+        )
+    return "".join(blocks) or escape(text or "")
+
+
 class _CalendarMetric(QFrame):
     def __init__(self, label: str, value: str = "0", parent=None):
         super().__init__(parent)
@@ -118,12 +147,13 @@ class _CalendarMetric(QFrame):
 class _CalendarMetricRail(QFrame):
     """A calm replay-summary rail that replaces detached KPI cards."""
 
-    def __init__(self, parent=None):
+    def __init__(self, *, segments: int = 4, accessible_name: str = "复盘摘要索引带", parent=None):
         super().__init__(parent)
+        self._segments = max(1, int(segments or 1))
         self.setObjectName("CalendarMetricRail")
         self.setMinimumHeight(56)
         self.setMaximumHeight(64)
-        self.setAccessibleName("复盘摘要索引带")
+        self.setAccessibleName(accessible_name)
         self.setStyleSheet("QFrame#CalendarMetricRail { background: transparent; border: none; }")
 
     def paintEvent(self, ev):  # noqa: N802 - Qt override
@@ -149,8 +179,8 @@ class _CalendarMetricRail(QFrame):
         painter.setPen(QPen(QBrush(top_light), 1.0))
         painter.drawLine(QPointF(rect.left() + 14, rect.top() + 1.2), QPointF(rect.right() - 14, rect.top() + 1.2))
 
-        for idx in range(1, 4):
-            x = rect.left() + rect.width() * idx / 4
+        for idx in range(1, self._segments):
+            x = rect.left() + rect.width() * idx / self._segments
             divider = QLinearGradient(QPointF(x, rect.top() + 10), QPointF(x, rect.bottom() - 10))
             divider.setColorAt(0.0, QColor(255, 255, 255, 0))
             divider.setColorAt(0.52, QColor(255, 255, 255, 18))
@@ -767,16 +797,17 @@ class DaySummaryDialog(QDialog):
         top.addWidget(self._summary_state, 0, Qt.AlignmentFlag.AlignTop)
         hero_lay.addLayout(top)
 
-        metrics = QHBoxLayout()
-        metrics.setContentsMargins(0, 0, 0, 0)
-        metrics.setSpacing(8)
+        self._day_metric_rail = _CalendarMetricRail(segments=3, accessible_name="单日复盘摘要索引带")
+        metrics = QHBoxLayout(self._day_metric_rail)
+        metrics.setContentsMargins(10, 8, 10, 8)
+        metrics.setSpacing(0)
         self._session_metric = _CalendarMetric("会话", "0")
         self._message_metric = _CalendarMetric("消息", "0")
         self._summary_metric = _CalendarMetric("总结", "待生成")
         for metric in (self._session_metric, self._message_metric, self._summary_metric):
-            metric.setStyleSheet("QFrame#CalendarMetric { background: transparent; border: none; }")
+            metric.use_rail_style()
             metrics.addWidget(metric, 1)
-        hero_lay.addLayout(metrics)
+        hero_lay.addWidget(self._day_metric_rail)
 
         self._day_strip = _DaySummarySignalStrip()
         hero_lay.addWidget(self._day_strip)
@@ -787,6 +818,12 @@ class DaySummaryDialog(QDialog):
             f"QTextBrowser {{ background: {theme.BG_PANEL}; color: {theme.FG}; "
             f"border: 1px solid {theme.BORDER_SOFT}; "
             f"border-radius: {theme.RADIUS_LG}px; padding: 13px; }}"
+            f"QTextBrowser QScrollBar:vertical {{ background: transparent; width: 8px; margin: 4px 2px 4px 2px; }}"
+            f"QTextBrowser QScrollBar::handle:vertical {{ background: rgba(255,255,255,42); "
+            f"border-radius: 4px; min-height: 34px; }}"
+            f"QTextBrowser QScrollBar::handle:vertical:hover {{ background: rgba(255,255,255,66); }}"
+            f"QTextBrowser QScrollBar::add-line:vertical, QTextBrowser QScrollBar::sub-line:vertical {{ height: 0px; }}"
+            f"QTextBrowser QScrollBar::add-page:vertical, QTextBrowser QScrollBar::sub-page:vertical {{ background: transparent; }}"
         )
         v.addWidget(self._summary, 1)
         self._summary_error_card = _DaySummaryRecoveryCard()
@@ -797,8 +834,17 @@ class DaySummaryDialog(QDialog):
         self._regen.setIcon(load_icon("refresh-cw", 14, theme.FG_DIM))
         self._regen.setStyleSheet(theme.SECONDARY_BTN_QSS)
         self._close_btn = QPushButton("关闭")
-        self._close_btn.setIcon(load_icon("check-circle", 14, "#FFFFFF"))
-        self._close_btn.setStyleSheet(theme.PRIMARY_BTN_QSS)
+        self._close_btn.setObjectName("daySummaryCloseButton")
+        self._close_btn.setIcon(load_icon("check-circle", 14, theme.FG))
+        self._close_btn.setStyleSheet(
+            f"QPushButton#daySummaryCloseButton {{"
+            f"  background: {theme.BG_SELECTED}; color: {theme.FG}; font-weight: 700;"
+            f"  border: 1px solid {theme.BORDER_HOT}; border-radius: 8px;"
+            f"  padding: 8px 16px;"
+            f"}}"
+            f"QPushButton#daySummaryCloseButton:hover {{ background: {theme.BG_ELEVATED}; }}"
+            f"QPushButton#daySummaryCloseButton:pressed {{ background: {theme.BG_HOVER}; }}"
+        )
         self._close_btn.clicked.connect(self.accept)
         btns.addWidget(self._regen)
         btns.addWidget(self._close_btn)
@@ -808,7 +854,15 @@ class DaySummaryDialog(QDialog):
         self._meta.setText(f"{sessions} 个会话 · {messages} 条消息")
         self._session_metric.set_value(str(sessions))
         self._message_metric.set_value(str(messages))
+        self._sync_metric_accessibility()
         self._day_strip.set_meta(sessions, messages)
+
+    def _sync_metric_accessibility(self) -> None:
+        self._day_metric_rail.setAccessibleDescription(
+            f"{self._session_metric._value.text()} 个会话, "
+            f"{self._message_metric._value.text()} 条消息, "
+            f"总结状态 {self._summary_metric._value.text()}"
+        )
 
     def set_summary(self, text: str) -> None:
         if not text:
@@ -818,11 +872,9 @@ class DaySummaryDialog(QDialog):
             self._summary.show()
             self._summary_state.setText("已生成总结")
             self._summary_metric.set_value("已生成")
+            self._sync_metric_accessibility()
             self._day_strip.set_mode("ready")
-            # 简单 markdown
-            html = (text.replace("**", "")
-                        .replace("\n", "<br/>"))
-            self._summary.setHtml(html)
+            self._summary.setHtml(_summary_to_html(text))
             self._regen.setEnabled(True)
 
     def set_empty(self) -> None:
@@ -830,6 +882,7 @@ class DaySummaryDialog(QDialog):
         self._summary.show()
         self._summary_state.setText("无当天对话")
         self._summary_metric.set_value("无数据")
+        self._sync_metric_accessibility()
         self._day_strip.set_mode("empty")
         self._summary.setPlainText("今天没有可复盘的对话证据。")
         self._regen.setEnabled(False)
@@ -839,6 +892,7 @@ class DaySummaryDialog(QDialog):
         self._summary.show()
         self._summary_state.setText("正在生成复盘")
         self._summary_metric.set_value("生成中")
+        self._sync_metric_accessibility()
         self._day_strip.set_mode("generating")
         self._summary.setPlainText("正在把当天的会话证据整理成复盘总结。")
         self._regen.setEnabled(False)
@@ -848,6 +902,7 @@ class DaySummaryDialog(QDialog):
         self._summary.show()
         self._summary_state.setText("需要模型链路")
         self._summary_metric.set_value("待配置")
+        self._sync_metric_accessibility()
         self._day_strip.set_mode("config")
         self._summary.setPlainText("保存 API Key 后，debrief 才能生成当天的 LLM 复盘总结。")
         self._regen.setEnabled(False)
@@ -855,6 +910,7 @@ class DaySummaryDialog(QDialog):
     def set_error(self, message: str) -> None:
         self._summary_state.setText("生成中断")
         self._summary_metric.set_value("失败")
+        self._sync_metric_accessibility()
         self._day_strip.set_mode("error")
         self._summary.hide()
         self._summary_error_card.set_message(message)

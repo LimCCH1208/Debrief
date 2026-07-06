@@ -156,12 +156,17 @@ def test_day_summary_dialog_exposes_replay_evidence(monkeypatch) -> None:
 
     try:
         assert dialog.accessibleName() == "单日复盘详情"
+        assert dialog._day_metric_rail.accessibleName() == "单日复盘摘要索引带"
+        assert "42 条消息" in dialog._day_metric_rail.accessibleDescription()
         assert dialog._session_metric._value.text() == "3"
         assert dialog._message_metric._value.text() == "42"
         assert dialog._summary_metric._value.text() == "已生成"
         assert dialog._day_strip.accessibleName() == "单日复盘证据轨道"
         assert dialog._day_strip._summary_ready is True
         assert dialog._summary_state.text() == "已生成总结"
+        assert dialog._close_btn.objectName() == "daySummaryCloseButton"
+        assert "##" not in dialog._summary.toPlainText()
+        assert "当日复盘" in dialog._summary.toPlainText()
     finally:
         dialog.close()
 
