@@ -1146,3 +1146,24 @@ a legacy secondary `问 AI` button:
 Verification screenshot:
 
 - `tools/test_reports/ui_audit/399_lesson_action_dock_ask_command_node.png`
+
+## Lesson Exercise Hint Receipt Follow-Up
+
+The validation exercise no longer reveals hints through a legacy text-link
+button with a light-bulb icon:
+
+- The `卡了? 看提示` action is now a low-priority cold-black hint receipt with a
+  small lamp glyph, side rail, and `HINT` / `READ` pixel state.
+- The receipt expands in place after click, keeping the hint inside the exercise
+  surface instead of turning it into a separate bright CTA or animated element.
+- The design keeps the submit command and code viewport as the main hierarchy.
+  This follows the selective-motion rule: validation signals can move, but
+  helper receipts stay static and readable.
+- The old `light-bulb` icon path and text-link QSS were removed from the
+  exercise surface. Tests now assert the custom hint node, accessible name,
+  revealed hint copy, tooltip, and accessibility description.
+
+Verification screenshots:
+
+- `tools/test_reports/ui_audit/400_lesson_exercise_hint_command_node_idle.png`
+- `tools/test_reports/ui_audit/401_lesson_exercise_hint_command_node_revealed.png`

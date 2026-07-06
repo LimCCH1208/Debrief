@@ -97,6 +97,38 @@ def test_predict_output_widget_mcq_submit(monkeypatch) -> None:
         widget.close()
 
 
+def test_predict_output_hint_uses_receipt_node(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.lesson_page import PredictOutputWidget, _LessonHintCommandButton
+
+    app = QApplication.instance() or QApplication([])
+    widget = PredictOutputWidget(
+        intro="看这段代码会输出什么",
+        code="print(user.name)",
+        hint="先确认 user.name 的值，再看 print 输出。",
+        ex_type="predict_output",
+    )
+    widget.resize(640, 420)
+    widget.show()
+    app.processEvents()
+
+    try:
+        assert isinstance(widget._hint_btn, _LessonHintCommandButton)
+        assert widget._hint_btn.accessibleName() == "查看例题提示"
+        assert "light-bulb" not in widget._hint_btn.styleSheet()
+        assert "border: none" in widget._hint_btn.styleSheet()
+
+        widget._hint_btn.click()
+        assert widget._hint_btn.text() == "提示: 先确认 user.name 的值，再看 print 输出。"
+        assert widget._hint_btn.toolTip() == "先确认 user.name 的值，再看 print 输出。"
+        assert widget._hint_btn.accessibleDescription() == "例题提示: 先确认 user.name 的值，再看 print 输出。"
+        assert not widget._hint_btn.isEnabled()
+    finally:
+        widget.close()
+
+
 def test_predict_output_validation_signal_respects_reduce_motion(monkeypatch) -> None:
     monkeypatch.setenv("DEBRIEF_REDUCE_MOTION", "1")
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")

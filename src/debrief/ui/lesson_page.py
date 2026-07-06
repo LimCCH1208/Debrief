@@ -26,7 +26,6 @@ from . import theme
 from .agent_discovery_view import _PixelLabel, _draw_pixel_text, _pixel_text_size
 from .code_panel import CodeView
 from .debt_map import score_from_lesson
-from .icon_loader import load_icon
 from .inline_review_widget import InlineReviewWidget, _mini_md_to_html
 from .thinking_indicator import ThinkingIndicator
 from .visual_helpers import section_title_qss
@@ -319,6 +318,98 @@ class _ParagraphReviewCommandButton(QPushButton):
         painter.drawLine(
             QPointF(center.x() - 1.2, center.y() + 2.9),
             QPointF(center.x() + 0.6, center.y() + 2.9),
+        )
+        painter.restore()
+
+
+class _LessonHintCommandButton(QPushButton):
+    """Low-priority hint receipt for exercise help."""
+
+    def __init__(self, text: str = "卡了? 看提示", parent=None):
+        super().__init__(text, parent)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setMouseTracking(True)
+        self.setMinimumHeight(34)
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        self.setStyleSheet("QPushButton { background: transparent; border: none; }")
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        enabled = self.isEnabled()
+        engaged = enabled and (self.underMouse() or self.hasFocus() or self.isDown())
+        pressed = enabled and self.isDown()
+
+        painter.setPen(QPen(QColor(255, 255, 255, 58 if engaged else 28 if enabled else 20), 1.0))
+        painter.setBrush(
+            QColor(
+                7 if not pressed else 13,
+                8 if not pressed else 14,
+                10 if not pressed else 16,
+                196 if enabled else 170,
+            )
+        )
+        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(255, 255, 255, 78 if engaged else 34 if enabled else 24))
+        painter.drawRoundedRect(
+            QRectF(rect.left() + 1.4, rect.top() + 6, 2.0, rect.height() - 12),
+            1.0,
+            1.0,
+        )
+
+        node = QPointF(rect.left() + 16, rect.center().y())
+        painter.setBrush(QColor(0, 0, 0, 54))
+        painter.drawEllipse(QPointF(node.x() + 1.0, node.y() + 1.5), 7.0, 7.0)
+        painter.setPen(QPen(QColor(255, 255, 255, 104 if enabled else 54), 1.0))
+        painter.setBrush(QColor(255, 255, 255, 18 if enabled else 10))
+        painter.drawEllipse(node, 5.6, 5.6)
+        self._paint_hint_glyph(painter, node, enabled)
+
+        code = "HINT" if enabled else "READ"
+        pixel = _pixel_text_size(code, scale=1)
+        _draw_pixel_text(
+            painter,
+            QPointF(rect.right() - pixel.width() - 9, rect.top() + 6),
+            code,
+            scale=1,
+            color=QColor(255, 255, 255, 64 if enabled else 42),
+        )
+
+        font = painter.font()
+        font.setPointSize(9)
+        font.setBold(True)
+        painter.setFont(font)
+        painter.setPen(QColor(theme.FG_DIM if enabled else theme.FG))
+        text_rect = QRectF(
+            rect.left() + 31,
+            rect.top() + 9,
+            max(28, rect.width() - pixel.width() - 52),
+            rect.height() - 9,
+        )
+        label = painter.fontMetrics().elidedText(
+            self.text(), Qt.TextElideMode.ElideRight, int(text_rect.width())
+        )
+        painter.drawText(text_rect, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, label)
+        painter.end()
+
+    def _paint_hint_glyph(self, painter: QPainter, center: QPointF, enabled: bool) -> None:
+        painter.save()
+        pen = QPen(QColor(255, 255, 255, 118 if enabled else 54), 1.05)
+        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+        pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+        painter.setPen(pen)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.drawArc(QRectF(center.x() - 3.8, center.y() - 4.2, 7.6, 7.2), 20 * 16, 320 * 16)
+        painter.drawLine(
+            QPointF(center.x() - 2.2, center.y() + 2.8),
+            QPointF(center.x() + 2.2, center.y() + 2.8),
+        )
+        painter.drawLine(
+            QPointF(center.x() - 1.4, center.y() + 4.2),
+            QPointF(center.x() + 1.4, center.y() + 4.2),
         )
         painter.restore()
 
@@ -1098,18 +1189,9 @@ class PredictOutputWidget(QFrame):
         ans_row.addWidget(self._submit_btn)
         v.addLayout(ans_row)
 
-        # 提示按钮 (默认隐藏 hint 直到用户点) — Workflow B+: 加 light-bulb SVG 让"提示"语义更清楚
         if hint:
-            self._hint_btn = QPushButton("卡了? 看提示")
-            try:
-                self._hint_btn.setIcon(load_icon("light-bulb", 12, theme.FG_DIM))
-            except Exception:
-                pass
-            self._hint_btn.setStyleSheet(
-                f"QPushButton {{ background: transparent; color: {theme.FG_DIM}; "
-                f"border: none; text-align: left; padding: 0; font-size: 11px; }}"
-                f"QPushButton:hover {{ color: {theme.FG}; }}"
-            )
+            self._hint_btn = _LessonHintCommandButton("卡了? 看提示")
+            self._hint_btn.setAccessibleName("查看例题提示")
             self._hint_text = hint
             self._hint_btn.clicked.connect(self._reveal_hint)
             v.addWidget(self._hint_btn)
@@ -1140,6 +1222,8 @@ class PredictOutputWidget(QFrame):
     def _reveal_hint(self) -> None:
         if self._hint_btn and self._hint_text:
             self._hint_btn.setText(f"提示: {self._hint_text}")
+            self._hint_btn.setToolTip(self._hint_text)
+            self._hint_btn.setAccessibleDescription(f"例题提示: {self._hint_text}")
             self._hint_btn.setEnabled(False)
 
     def _show_grading_state(self) -> None:
