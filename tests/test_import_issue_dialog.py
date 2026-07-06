@@ -7,6 +7,7 @@ def test_project_import_issue_dialog_exposes_recovery_path(monkeypatch) -> None:
     monkeypatch.delenv("QT_ACCESSIBILITY_REDUCE_MOTION", raising=False)
     from PySide6.QtWidgets import QApplication
 
+    from debrief.ui.agent_discovery_view import _PixelLabel
     from debrief.ui.import_issue_dialog import ProjectImportIssueDialog
 
     app = QApplication.instance() or QApplication([])
@@ -28,6 +29,10 @@ def test_project_import_issue_dialog_exposes_recovery_path(monkeypatch) -> None:
         assert dialog._rail._failed_step == 1
         assert dialog._rail._timer.isActive()
         assert "项目文件夹" in dialog._recovery.text()
+        pixel_labels = {label.text() for label in dialog.findChildren(_PixelLabel)}
+        assert "INTAKE INTERRUPT" in pixel_labels
+        assert "LOCAL PATH" in pixel_labels
+        assert "RECOVERY PATH" in pixel_labels
     finally:
         dialog.close()
 

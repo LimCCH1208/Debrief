@@ -409,3 +409,24 @@ Verification screenshots:
 
 - `tools/test_reports/ui_audit/338_drop_zone_local_project_intake_pixel_lab.png`
 - `tools/test_reports/ui_audit/339_drop_zone_local_project_intake_compact_pixel_lab.png`
+
+## Import Issue Diagnostic Follow-Up
+
+The project import failure dialog now follows the same cold diagnostic language
+as the local project intake screen:
+
+- Warm risk colors and blue scan beams were removed from the issue rail; failed
+  nodes now use grayscale brightness, `NODE` codes, and explicit Chinese state
+  text.
+- The dialog shell now uses pixel system labels (`INTAKE INTERRUPT`,
+  `INTAKE CHECK`, `LOCAL PATH`, `RECOVERY PATH`) for machine-facing structure,
+  while the failure explanation remains regular readable Chinese copy.
+- The recovery path and local path boxes were flattened into black vector
+  panels with hairline edges, and the primary action is a cold-white button.
+- The rail keeps the DNA/diagnostic geometry but turns it into a subdued
+  grayscale intake scan instead of a colorful warning illustration.
+
+Verification screenshots:
+
+- `tools/test_reports/ui_audit/340_import_issue_intake_diagnostic_pixel_lab.png`
+- `tools/test_reports/ui_audit/341_import_issue_missing_folder_pixel_lab.png`

@@ -27,7 +27,38 @@ from PySide6.QtWidgets import (
 )
 
 from . import theme
+from .agent_discovery_view import _PixelLabel, _draw_pixel_text, _pixel_text_size
 from .icon_loader import load_icon
+
+
+_NODE_DIM = "#777F89"
+_NODE_MID = "#B7BFC8"
+_NODE_HOT = "#F2F5F8"
+_PANEL_BASE = "#08090B"
+_PANEL_SURFACE = "#111318"
+_PANEL_LIFT = "#181B20"
+_PANEL_EDGE = "rgba(255,255,255,26)"
+
+_IMPORT_PRIMARY_BTN_QSS = f"""
+QPushButton {{
+    background: {_NODE_HOT};
+    color: #0B0C0F;
+    border: 1px solid rgba(255,255,255,210);
+    border-radius: {theme.RADIUS_LG}px;
+    padding: 7px 16px;
+    font-weight: 700;
+}}
+QPushButton:hover {{
+    background: #FFFFFF;
+    border-color: rgba(255,255,255,235);
+}}
+QPushButton:pressed {{
+    background: #D9DEE4;
+}}
+QPushButton:focus {{
+    border-color: rgba(255,255,255,240);
+}}
+"""
 
 
 def _alpha(color: str | QColor, value: int) -> QColor:
@@ -115,8 +146,8 @@ class _ImportIssueRail(QFrame):
     def _paint_material(self, painter: QPainter, rect: QRectF) -> None:
         material = QLinearGradient(rect.topLeft(), rect.bottomRight())
         material.setColorAt(0.0, QColor(255, 255, 255, 11))
-        material.setColorAt(0.33, _alpha(theme.DEBT_PRIMARY, 24))
-        material.setColorAt(0.70, _alpha(theme.BG_ELEVATED, 210))
+        material.setColorAt(0.33, _alpha(_NODE_MID, 14))
+        material.setColorAt(0.70, _alpha(_PANEL_LIFT, 218))
         material.setColorAt(1.0, QColor(0, 0, 0, 18))
         painter.setPen(QPen(QColor(255, 255, 255, 24), 1))
         painter.setBrush(QBrush(material))
@@ -124,28 +155,37 @@ class _ImportIssueRail(QFrame):
 
         top_glow = QLinearGradient(rect.topLeft(), rect.topRight())
         top_glow.setColorAt(0.0, QColor(255, 255, 255, 0))
-        top_glow.setColorAt(0.5, _alpha(theme.ACCENT, 42))
+        top_glow.setColorAt(0.5, _alpha(_NODE_HOT, 42))
         top_glow.setColorAt(1.0, QColor(255, 255, 255, 0))
         painter.setPen(QPen(QBrush(top_glow), 1.2))
         painter.drawLine(QPointF(rect.left() + 13, rect.top() + 1), QPointF(rect.right() - 13, rect.top() + 1))
 
     def _paint_header(self, painter: QPainter, rect: QRectF) -> None:
-        title_font = QFont()
-        title_font.setPointSize(8)
-        title_font.setBold(True)
-        painter.setFont(title_font)
-        painter.setPen(QColor(theme.ACCENT))
-        painter.drawText(QRectF(rect.left() + 14, rect.top() + 10, 150, 13), Qt.AlignmentFlag.AlignLeft, "接入信号")
-
+        _draw_pixel_text(
+            painter,
+            QPointF(rect.left() + 14, rect.top() + 10),
+            "INTAKE CHECK",
+            scale=1,
+            color=_alpha(_NODE_DIM, 170),
+        )
+        failed = self._FAILED_LABELS[self._failed_step]
+        status = f"NODE {self._failed_step}"
+        status_size = _pixel_text_size(status, scale=1)
+        _draw_pixel_text(
+            painter,
+            QPointF(rect.right() - status_size.width() - 14, rect.top() + 10),
+            status,
+            scale=1,
+            color=_alpha(_NODE_HOT, 170),
+        )
         status_font = QFont()
-        status_font.setPointSize(8)
+        status_font.setPointSize(7)
         painter.setFont(status_font)
         painter.setPen(QColor(theme.FG_DIM))
-        failed = self._FAILED_LABELS[self._failed_step]
         painter.drawText(
-            QRectF(rect.right() - 152, rect.top() + 10, 138, 13),
+            QRectF(rect.right() - 164, rect.top() + 22, 150, 13),
             Qt.AlignmentFlag.AlignRight,
-            f"失败节点 · {failed}",
+            failed,
         )
 
     def _paint_projection_floor(self, painter: QPainter, rect: QRectF) -> None:
@@ -158,7 +198,7 @@ class _ImportIssueRail(QFrame):
         ])
         material = QLinearGradient(floor.topLeft(), floor.bottomRight())
         material.setColorAt(0.0, QColor(255, 255, 255, 10))
-        material.setColorAt(0.46, _alpha(theme.DEBT_PRIMARY, 22))
+        material.setColorAt(0.46, _alpha(_NODE_MID, 16))
         material.setColorAt(1.0, QColor(0, 0, 0, 24))
         painter.setPen(QPen(QColor(255, 255, 255, 16), 0.8))
         painter.setBrush(QBrush(material))
@@ -185,8 +225,8 @@ class _ImportIssueRail(QFrame):
         phase = self._phase * math.pi * 2
 
         glow = QRadialGradient(center, radius * 1.82)
-        glow.setColorAt(0.0, _alpha(theme.DEBT_PRIMARY, 48))
-        glow.setColorAt(0.48, _alpha(theme.DEBT_RISK, 22))
+        glow.setColorAt(0.0, _alpha(_NODE_MID, 42))
+        glow.setColorAt(0.48, _alpha(_NODE_HOT, 18))
         glow.setColorAt(1.0, QColor(0, 0, 0, 0))
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QBrush(glow))
@@ -199,7 +239,7 @@ class _ImportIssueRail(QFrame):
             painter.rotate(-12 + index * 9)
             painter.scale(1.0, 0.46)
             painter.setBrush(Qt.BrushStyle.NoBrush)
-            painter.setPen(QPen(_alpha(theme.DEBT_PRIMARY, 18 + int(pulse * 22)), 0.9))
+            painter.setPen(QPen(_alpha(_NODE_MID, 16 + int(pulse * 20)), 0.9))
             painter.drawEllipse(QPointF(0, 0), radius * scale, radius * scale)
             painter.restore()
 
@@ -233,8 +273,8 @@ class _ImportIssueRail(QFrame):
             QPointF(center.x() + radius, center.y() + radius),
         )
         prism_material.setColorAt(0.0, QColor(255, 255, 255, 30))
-        prism_material.setColorAt(0.46, _alpha(theme.BG_ELEVATED, 214))
-        prism_material.setColorAt(0.78, _alpha(theme.DEBT_PRIMARY, 40))
+        prism_material.setColorAt(0.46, _alpha(_PANEL_LIFT, 218))
+        prism_material.setColorAt(0.78, _alpha(_NODE_MID, 34))
         prism_material.setColorAt(1.0, QColor(0, 0, 0, 50))
         painter.setBrush(QBrush(prism_material))
         painter.setPen(QPen(QColor(255, 255, 255, 38), 1))
@@ -243,19 +283,19 @@ class _ImportIssueRail(QFrame):
         for index, point in enumerate(points):
             target = points[(index + 2) % len(points)]
             shimmer = (1 + math.sin(phase + index * 0.64)) / 2
-            painter.setPen(QPen(_alpha(theme.DEBT_PRIMARY, 22 + int(shimmer * 18)), 0.8))
+            painter.setPen(QPen(_alpha(_NODE_MID, 18 + int(shimmer * 18)), 0.8))
             painter.drawLine(point, target)
 
         self._paint_dna_helix(painter, center, radius, phase)
 
         core = QRadialGradient(center, radius * 0.42)
         core.setColorAt(0.0, QColor(255, 255, 255, 74))
-        core.setColorAt(0.40, _alpha(theme.DEBT_RISK, 118))
+        core.setColorAt(0.40, _alpha(_NODE_HOT, 118))
         core.setColorAt(1.0, QColor(0, 0, 0, 72))
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QBrush(core))
         painter.drawEllipse(center, radius * 0.18, radius * 0.18)
-        painter.setPen(QPen(_alpha(theme.DEBT_RISK, 138), 1.1))
+        painter.setPen(QPen(_alpha(_NODE_HOT, 138), 1.1))
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.drawEllipse(center, radius * 0.23, radius * 0.23)
 
@@ -275,7 +315,7 @@ class _ImportIssueRail(QFrame):
                 point.x() - math.sin(angle) * (5.0 + depth * 4.0),
                 point.y() + math.cos(angle) * (5.0 + depth * 4.0),
             )
-            tone = theme.DEBT_RISK if index in {1, 5} else theme.DEBT_PRIMARY
+            tone = _NODE_HOT if index in {1, 5} else _NODE_MID
             painter.setBrush(Qt.BrushStyle.NoBrush)
             painter.setPen(QPen(_alpha(tone, 24 + int(depth * 42)), 0.9 + depth * 0.7))
             painter.drawLine(tail, point)
@@ -322,16 +362,16 @@ class _ImportIssueRail(QFrame):
         painter.setPen(QPen(QColor(0, 0, 0, 58), 3.2))
         painter.drawPath(left_path)
         painter.drawPath(right_path)
-        painter.setPen(QPen(_alpha(theme.DEBT_PRIMARY, 112), 1.75))
+        painter.setPen(QPen(_alpha(_NODE_MID, 112), 1.75))
         painter.drawPath(left_path)
-        painter.setPen(QPen(_alpha(theme.DEBT_SECONDARY, 84), 1.55))
+        painter.setPen(QPen(_alpha(_NODE_DIM, 84), 1.55))
         painter.drawPath(right_path)
 
         for index in range(4, samples, 6):
             point_a = left_points[index]
             point_b = right_points[index]
             energy = (1 + math.sin(phase + index * 0.38)) / 2
-            tone = theme.DEBT_RISK if index in (16, 34) else theme.DEBT_PRIMARY
+            tone = _NODE_HOT if index in (16, 34) else _NODE_MID
             painter.setPen(QPen(_alpha(tone, 24 + int(energy * 42)), 0.9))
             painter.drawLine(point_a, point_b)
             painter.setPen(Qt.PenStyle.NoPen)
@@ -346,7 +386,7 @@ class _ImportIssueRail(QFrame):
         beam = QRectF(x - beam_width / 2, rect.top() + 6, beam_width, rect.height() - 18)
         gradient = QLinearGradient(beam.topLeft(), beam.topRight())
         gradient.setColorAt(0.0, QColor(255, 255, 255, 0))
-        gradient.setColorAt(0.5, _alpha(theme.ACCENT, 36))
+        gradient.setColorAt(0.5, _alpha(_NODE_HOT, 34))
         gradient.setColorAt(1.0, QColor(255, 255, 255, 0))
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QBrush(gradient))
@@ -374,7 +414,7 @@ class _ImportIssueRail(QFrame):
         active_path = QPainterPath(points[0])
         for point in points[1:self._failed_step + 1]:
             active_path.lineTo(point)
-        painter.setPen(QPen(_alpha(theme.DEBT_RISK, 96), 1.7))
+        painter.setPen(QPen(_alpha(_NODE_HOT, 100), 1.7))
         painter.drawPath(active_path)
 
         if self._failed_step > 0:
@@ -385,7 +425,7 @@ class _ImportIssueRail(QFrame):
                 start.x() + (end.x() - start.x()) * pulse_t,
                 start.y() + (end.y() - start.y()) * pulse_t,
             )
-            painter.setPen(QPen(_alpha(theme.ACCENT, 76), 1.3))
+            painter.setPen(QPen(_alpha(_NODE_HOT, 76), 1.3))
             painter.drawLine(QPointF(max(start.x(), pulse.x() - span * 0.10), pulse.y()), pulse)
 
         label_font = QFont()
@@ -394,7 +434,7 @@ class _ImportIssueRail(QFrame):
         for index, (label, point) in enumerate(zip(self._STEPS, points)):
             ready = index < self._failed_step
             failed = index == self._failed_step
-            tone = theme.STATUS_MASTERED if ready else (theme.DEBT_RISK if failed else theme.FG_FAINT)
+            tone = _NODE_MID if ready else (_NODE_HOT if failed else theme.FG_FAINT)
             radius = 6.9 if failed else 5.6
             material = QLinearGradient(
                 QPointF(point.x() - radius, point.y() - radius),
@@ -441,7 +481,7 @@ class ProjectImportIssueDialog(QDialog):
         self.setAccessibleName("项目接入问题")
         self.setMinimumWidth(720)
         self.setStyleSheet(
-            f"QDialog {{ background: {theme.BG}; color: {theme.FG}; }}"
+            f"QDialog {{ background: {_PANEL_BASE}; color: {theme.FG}; }}"
             "QLabel { background: transparent; }"
         )
 
@@ -452,8 +492,8 @@ class ProjectImportIssueDialog(QDialog):
         hero = QFrame()
         hero.setObjectName("ImportIssueHero")
         hero.setStyleSheet(
-            f"QFrame#ImportIssueHero {{ background: {theme.BG_PANEL}; "
-            f"border: 1px solid {theme.BORDER_SOFT}; border-radius: {theme.RADIUS_LG}px; }}"
+            f"QFrame#ImportIssueHero {{ background: {_PANEL_SURFACE}; "
+            f"border: 1px solid {_PANEL_EDGE}; border-radius: {theme.RADIUS_LG}px; }}"
             "QLabel { background: transparent; }"
         )
         hero_layout = QHBoxLayout(hero)
@@ -464,9 +504,7 @@ class ProjectImportIssueDialog(QDialog):
         copy.setContentsMargins(0, 0, 0, 0)
         copy.setSpacing(9)
 
-        eyebrow = QLabel("项目接入中断")
-        eyebrow.setStyleSheet(f"color: {theme.DEBT_RISK}; font-size: 11px; font-weight: 750;")
-        copy.addWidget(eyebrow)
+        copy.addWidget(_PixelLabel("INTAKE INTERRUPT", scale=1, color=_NODE_DIM), 0, Qt.AlignmentFlag.AlignLeft)
 
         self._title = QLabel(title)
         self._title.setWordWrap(True)
@@ -480,9 +518,9 @@ class ProjectImportIssueDialog(QDialog):
 
         self._stage = QLabel(f"失败定位 · {self._FAILED_LABELS[failed_step]}")
         self._stage.setStyleSheet(
-            f"color: {theme.FG}; background: {theme.BG_ELEVATED}; "
-            f"border: 1px solid {theme.BORDER_SOFT}; border-radius: {theme.RADIUS_LG}px; "
-            f"border-left: 3px solid {theme.DEBT_RISK}; "
+            f"color: {theme.FG}; background: rgba(255,255,255,8); "
+            f"border: 1px solid {_PANEL_EDGE}; border-radius: {theme.RADIUS_LG}px; "
+            f"border-left: 3px solid {_NODE_HOT}; "
             "padding: 8px 10px; font-size: 12px; font-weight: 650;"
         )
         copy.addWidget(self._stage)
@@ -496,15 +534,13 @@ class ProjectImportIssueDialog(QDialog):
         path_box = QFrame()
         path_box.setObjectName("ImportIssuePath")
         path_box.setStyleSheet(
-            f"QFrame#ImportIssuePath {{ background: {theme.BG_PANEL}; "
-            f"border: 1px solid {theme.BORDER_SOFT}; border-radius: {theme.RADIUS_LG}px; }}"
+            f"QFrame#ImportIssuePath {{ background: rgba(255,255,255,6); "
+            f"border: 1px solid {_PANEL_EDGE}; border-radius: {theme.RADIUS_LG}px; }}"
         )
         path_layout = QVBoxLayout(path_box)
         path_layout.setContentsMargins(12, 10, 12, 10)
         path_layout.setSpacing(4)
-        path_label = QLabel("路径")
-        path_label.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 10px; font-weight: 700;")
-        path_layout.addWidget(path_label)
+        path_layout.addWidget(_PixelLabel("LOCAL PATH", scale=1, color=_NODE_DIM), 0, Qt.AlignmentFlag.AlignLeft)
         self._path = QLabel(path_text)
         self._path.setWordWrap(True)
         self._path.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 11px; font-family: {theme.FONT_MONO};")
@@ -517,8 +553,8 @@ class ProjectImportIssueDialog(QDialog):
         recovery_box = QFrame()
         recovery_box.setObjectName("ImportIssueRecovery")
         recovery_box.setStyleSheet(
-            f"QFrame#ImportIssueRecovery {{ background: {theme.BG_SURFACE}; "
-            f"border: 1px solid {theme.BORDER_SOFT}; border-radius: {theme.RADIUS_LG}px; }}"
+            f"QFrame#ImportIssueRecovery {{ background: {_PANEL_SURFACE}; "
+            f"border: 1px solid {_PANEL_EDGE}; border-radius: {theme.RADIUS_LG}px; }}"
         )
         recovery_layout = QHBoxLayout(recovery_box)
         recovery_layout.setContentsMargins(12, 10, 12, 10)
@@ -526,15 +562,13 @@ class ProjectImportIssueDialog(QDialog):
         recovery_marker = QLabel()
         recovery_marker.setFixedSize(8, 8)
         recovery_marker.setStyleSheet(
-            f"background: {theme.DEBT_RISK}; border-radius: 4px; border: 1px solid {theme.BORDER_SOFT};"
+            f"background: {_NODE_HOT}; border-radius: 4px; border: 1px solid rgba(255,255,255,72);"
         )
         recovery_layout.addWidget(recovery_marker, 0, Qt.AlignmentFlag.AlignTop)
         recovery_text = QVBoxLayout()
         recovery_text.setContentsMargins(0, 0, 0, 0)
         recovery_text.setSpacing(3)
-        next_label = QLabel("下一步")
-        next_label.setStyleSheet(f"color: {theme.FG}; font-size: 11px; font-weight: 700;")
-        recovery_text.addWidget(next_label)
+        recovery_text.addWidget(_PixelLabel("RECOVERY PATH", scale=1, color=_NODE_DIM), 0, Qt.AlignmentFlag.AlignLeft)
         self._recovery = QLabel(recovery)
         self._recovery.setWordWrap(True)
         self._recovery.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 11px; line-height: 140%;")
@@ -546,8 +580,8 @@ class ProjectImportIssueDialog(QDialog):
         actions.setContentsMargins(0, 0, 0, 0)
         actions.addStretch(1)
         self._ok = QPushButton("回到项目入口")
-        self._ok.setIcon(load_icon("arrow-left", 15, "#FFFFFF"))
-        self._ok.setStyleSheet(theme.PRIMARY_BTN_QSS)
+        self._ok.setIcon(load_icon("arrow-left", 15, "#0B0C0F"))
+        self._ok.setStyleSheet(_IMPORT_PRIMARY_BTN_QSS)
         self._ok.clicked.connect(self.accept)
         actions.addWidget(self._ok)
         layout.addLayout(actions)
