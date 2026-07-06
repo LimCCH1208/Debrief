@@ -145,7 +145,7 @@ def test_day_summary_dialog_exposes_replay_evidence(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication
 
-    from debrief.ui.calendar_panel import DaySummaryDialog
+    from debrief.ui.calendar_panel import DaySummaryDialog, _DaySummaryCloseCommandButton
 
     app = QApplication.instance() or QApplication([])
     dialog = DaySummaryDialog("2026-07-03")
@@ -164,7 +164,11 @@ def test_day_summary_dialog_exposes_replay_evidence(monkeypatch) -> None:
         assert dialog._day_strip.accessibleName() == "单日复盘证据轨道"
         assert dialog._day_strip._summary_ready is True
         assert dialog._summary_state.text() == "已生成总结"
+        assert isinstance(dialog._close_btn, _DaySummaryCloseCommandButton)
         assert dialog._close_btn.objectName() == "daySummaryCloseButton"
+        assert "#F1F3F5" not in dialog._close_btn.styleSheet()
+        assert "#FFFFFF" not in dialog._close_btn.styleSheet()
+        assert "#090A0C" not in dialog._close_btn.styleSheet()
         assert "##" not in dialog._summary.toPlainText()
         assert "当日复盘" in dialog._summary.toPlainText()
     finally:

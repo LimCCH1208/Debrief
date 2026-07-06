@@ -19,7 +19,7 @@ from PySide6.QtWidgets import (
 )
 
 from . import theme
-from .agent_discovery_view import _PixelLabel, _draw_pixel_text
+from .agent_discovery_view import _PixelLabel, _draw_pixel_text, _pixel_text_size
 from .icon_loader import load_icon
 
 
@@ -31,31 +31,6 @@ _HEAT_COLORS = [
     QColor(138, 146, 156, 236),
     QColor(207, 214, 222, 246),
 ]
-
-
-CALENDAR_PRIMARY_QSS = f"""
-QPushButton {{
-    background: #F1F3F5;
-    color: #090A0C;
-    border: 1px solid #FFFFFF;
-    border-radius: {theme.RADIUS_LG}px;
-    padding: 8px 16px;
-    font-size: 12px;
-    font-weight: 680;
-}}
-QPushButton:hover {{
-    background: #FFFFFF;
-    border-color: #FFFFFF;
-}}
-QPushButton:pressed {{
-    background: #C9CED6;
-}}
-QPushButton:disabled {{
-    background: #191B1F;
-    color: {theme.FG_FAINT};
-    border-color: #2C3036;
-}}
-"""
 
 
 CALENDAR_SECONDARY_QSS = f"""
@@ -80,6 +55,104 @@ QPushButton:disabled {{
     border-color: #24282E;
 }}
 """
+
+
+class _DaySummaryCloseCommandButton(QPushButton):
+    """Cold black completion command for the day-summary dialog."""
+
+    def __init__(self, text: str = "关闭", parent=None):
+        super().__init__(text, parent)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setMouseTracking(True)
+        self.setMinimumSize(108, 44)
+        self.setStyleSheet("QPushButton { background: transparent; border: none; }")
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        enabled = self.isEnabled()
+        engaged = enabled and (self.underMouse() or self.hasFocus() or self.isDown())
+        pressed = enabled and self.isDown()
+
+        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
+        material.setColorAt(
+            0.0,
+            QColor(
+                10 if not pressed else 17,
+                11 if not pressed else 18,
+                13 if not pressed else 20,
+                244 if enabled else 156,
+            ),
+        )
+        material.setColorAt(0.58, QColor(3, 4, 5, 250 if enabled else 166))
+        material.setColorAt(1.0, QColor(14, 15, 17, 234 if enabled else 146))
+        painter.setPen(QPen(QColor(255, 255, 255, 96 if engaged else 52 if enabled else 22), 1.0))
+        painter.setBrush(material)
+        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(255, 255, 255, 112 if engaged else 62 if enabled else 18))
+        painter.drawRoundedRect(
+            QRectF(rect.left() + 1.5, rect.top() + 7, 2.0, rect.height() - 14),
+            1.0,
+            1.0,
+        )
+
+        node = QPointF(rect.left() + 18, rect.center().y())
+        painter.setBrush(QColor(0, 0, 0, 64))
+        painter.drawEllipse(QPointF(node.x() + 1.1, node.y() + 1.8), 8.7, 8.7)
+        painter.setPen(QPen(QColor(255, 255, 255, 126 if enabled else 38), 1.0))
+        painter.setBrush(QColor(255, 255, 255, 24 if enabled else 8))
+        painter.drawEllipse(node, 7.0, 7.0)
+        self._paint_done_glyph(painter, node, enabled)
+
+        code = "DONE" if enabled else "WAIT"
+        pixel = _pixel_text_size(code, scale=1)
+        _draw_pixel_text(
+            painter,
+            QPointF(rect.right() - pixel.width() - 9, rect.top() + 7),
+            code,
+            scale=1,
+            color=QColor(255, 255, 255, 78 if enabled else 30),
+        )
+
+        font = painter.font()
+        font.setPointSize(10)
+        font.setBold(True)
+        painter.setFont(font)
+        painter.setPen(QColor(theme.FG if enabled else theme.FG_FAINT))
+        text_rect = QRectF(
+            rect.left() + 35,
+            rect.top() + 13,
+            max(34, rect.width() - 48),
+            rect.height() - 14,
+        )
+        label = painter.fontMetrics().elidedText(
+            self.text(), Qt.TextElideMode.ElideRight, int(text_rect.width())
+        )
+        painter.drawText(
+            text_rect,
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+            label,
+        )
+        painter.end()
+
+    def _paint_done_glyph(self, painter: QPainter, center: QPointF, enabled: bool) -> None:
+        painter.save()
+        pen = QPen(QColor(255, 255, 255, 138 if enabled else 42), 1.15)
+        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+        pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+        painter.setPen(pen)
+        painter.drawLine(
+            QPointF(center.x() - 4.4, center.y() - 0.4),
+            QPointF(center.x() - 1.0, center.y() + 3.5),
+        )
+        painter.drawLine(
+            QPointF(center.x() - 1.0, center.y() + 3.5),
+            QPointF(center.x() + 4.7, center.y() - 4.2),
+        )
+        painter.restore()
 
 
 def _bucket(mc: int) -> int:
@@ -857,10 +930,8 @@ class DaySummaryDialog(QDialog):
         self._regen = QPushButton("重新生成")
         self._regen.setIcon(load_icon("refresh-cw", 14, theme.FG_DIM))
         self._regen.setStyleSheet(CALENDAR_SECONDARY_QSS)
-        self._close_btn = QPushButton("关闭")
+        self._close_btn = _DaySummaryCloseCommandButton("关闭")
         self._close_btn.setObjectName("daySummaryCloseButton")
-        self._close_btn.setIcon(load_icon("check-circle", 14, "#090A0C"))
-        self._close_btn.setStyleSheet(CALENDAR_PRIMARY_QSS)
         self._close_btn.clicked.connect(self.accept)
         btns.addWidget(self._regen)
         btns.addWidget(self._close_btn)

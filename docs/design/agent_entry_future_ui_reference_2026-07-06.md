@@ -1027,3 +1027,21 @@ an error through a generic primary button:
 Verification screenshot:
 
 - `tools/test_reports/ui_audit/392_curriculum_lesson_retry_command_node.png`
+
+## Day Summary Close Command Follow-Up
+
+The single-day replay dialog no longer ends with a bright white close CTA:
+
+- The `关闭` action is now a custom painted completion command node with a
+  compact check glyph, side rail, and `DONE` pixel state.
+- The `重新生成` action remains secondary, while closing the replay reads as a
+  quiet completion command instead of a marketing-style primary button.
+- The old day-summary primary QSS and dark check icon were removed from the
+  dialog, keeping the calendar replay surface aligned with the same cold-black
+  command language used by chat, lesson, practice, and recovery flows.
+- Tests now assert the custom close command node and guard against the old
+  white CTA palette.
+
+Verification screenshot:
+
+- `tools/test_reports/ui_audit/393_day_summary_close_command_node.png`
