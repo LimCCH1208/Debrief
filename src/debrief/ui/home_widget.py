@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt
-from PySide6.QtGui import QColor, QPainter, QPen
+from PySide6.QtGui import QBrush, QColor, QLinearGradient, QPainter, QPen
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QWidget
 
 from . import theme
@@ -22,19 +22,19 @@ _RANK_THRESHOLDS = [
 
 
 class _XpSignalRail(QWidget):
-    """Tiny shell rail for rank progress."""
+    """Tiny Oura-like learning orbit for rank progress."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
         self._progress = 0
-        self.setMinimumWidth(92)
-        self.setMaximumWidth(116)
-        self.setFixedHeight(16)
+        self.setMinimumWidth(86)
+        self.setMaximumWidth(108)
+        self.setFixedHeight(24)
         self.setAccessibleName("XP 段位进度")
         self.setStyleSheet("background: transparent;")
 
     def sizeHint(self) -> QSize:
-        return QSize(104, 16)
+        return QSize(98, 24)
 
     def set_progress(self, value: int) -> None:
         self._progress = max(0, min(100, int(value or 0)))
@@ -47,40 +47,59 @@ class _XpSignalRail(QWidget):
         super().paintEvent(event)
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-        rect = QRectF(self.rect()).adjusted(0.5, 2.5, -0.5, -2.5)
+        rect = QRectF(self.rect()).adjusted(0.5, 1.5, -0.5, -1.5)
+        orbit = QRectF(rect.left() + 2, rect.top() + 1, 18, 18)
+        line_left = orbit.right() + 10
+        line_right = rect.right() - 5
+        center_y = orbit.center().y()
 
-        painter.setPen(QPen(QColor(255, 255, 255, 24), 1))
-        painter.setBrush(QColor(8, 9, 11, 226))
-        painter.drawRoundedRect(rect, 5, 5)
+        painter.setPen(QPen(QColor(255, 255, 255, 22), 0.8))
+        painter.setBrush(QColor(3, 4, 6, 180))
+        painter.drawRoundedRect(rect, 7, 7)
 
-        left = rect.left() + 9
-        right = rect.right() - 9
-        center_y = rect.center().y()
+        orbit_pen = QPen(QColor(255, 255, 255, 34), 1.1)
+        orbit_pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(orbit_pen)
+        painter.drawArc(orbit, 32 * 16, 296 * 16)
+
+        if self._progress > 0:
+            progress_pen = QPen(QColor(244, 248, 250, 156), 1.7)
+            progress_pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+            painter.setPen(progress_pen)
+            painter.drawArc(orbit, 88 * 16, -int(300 * self._progress / 100) * 16)
+
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(244, 248, 250, 122 if self._progress else 62))
+        painter.drawEllipse(orbit.center(), 2.2, 2.2)
+
+        left = line_left
+        right = line_right
         if self._progress <= 0:
-            painter.setPen(QPen(QColor(255, 255, 255, 32), 1.0))
+            painter.setPen(QPen(QColor(255, 255, 255, 26), 0.9))
             painter.drawLine(QPointF(left, center_y), QPointF(right, center_y))
             painter.setPen(Qt.PenStyle.NoPen)
             for index in range(3):
                 x = left + (right - left) * index / 2
-                painter.setBrush(QColor(236, 240, 242, 76 if index == 1 else 46))
-                painter.drawEllipse(QPointF(x, center_y), 2.4 if index == 1 else 2.0, 2.4 if index == 1 else 2.0)
+                painter.setBrush(QColor(236, 240, 242, 68 if index == 1 else 38))
+                painter.drawEllipse(QPointF(x, center_y), 2.1 if index == 1 else 1.7, 2.1 if index == 1 else 1.7)
             painter.end()
             return
 
         progress_right = left + (right - left) * self._progress / 100
-        painter.setPen(QPen(QColor(0, 0, 0, 46), 3.0))
+        painter.setPen(QPen(QColor(0, 0, 0, 46), 2.6))
         painter.drawLine(QPointF(left, center_y + 1.2), QPointF(right, center_y + 1.2))
-        painter.setPen(QPen(QColor(255, 255, 255, 24), 0.9))
+        painter.setPen(QPen(QColor(255, 255, 255, 24), 0.8))
         painter.drawLine(QPointF(left, center_y), QPointF(right, center_y))
-        painter.setPen(QPen(QColor(255, 255, 255, 82), 1.4))
+        painter.setPen(QPen(QColor(255, 255, 255, 94), 1.2))
         painter.drawLine(QPointF(left, center_y), QPointF(progress_right, center_y))
 
         for index in range(4):
             x = left + (right - left) * index / 3
             complete = x <= progress_right + 0.5
-            radius = 2.8 if complete and index in {0, 3} else 2.3
-            painter.setPen(QPen(QColor(255, 255, 255, 116 if complete else 44), 0.8))
-            painter.setBrush(QColor(236, 240, 242, 112 if complete else 46))
+            radius = 2.5 if complete and index in {0, 3} else 2.0
+            painter.setPen(QPen(QColor(255, 255, 255, 118 if complete else 40), 0.8))
+            painter.setBrush(QColor(236, 240, 242, 110 if complete else 40))
             painter.drawEllipse(QPointF(x, center_y), radius, radius)
         painter.end()
 
@@ -93,8 +112,8 @@ class HomeWidget(QFrame):
         self._total_xp = 0
         self.setObjectName("HomeWidget")
         self.setAccessibleName("学习进度脉冲")
-        self.setMinimumWidth(326)
-        self.setMaximumWidth(398)
+        self.setMinimumWidth(310)
+        self.setMaximumWidth(374)
         self.setFixedHeight(38)
         self.setStyleSheet(
             "QFrame#HomeWidget { background: transparent; border: none; }\n"
@@ -107,7 +126,9 @@ class HomeWidget(QFrame):
 
         self._rank_label = QLabel("8 kyu")
         self._rank_label.setMinimumWidth(42)
-        self._rank_label.setStyleSheet(f"color: {theme.FG}; font-size: 12px; font-weight: 750;")
+        self._rank_label.setStyleSheet(
+            f"color: {theme.FG}; font-size: 12px; font-weight: 760; font-family: {theme.FONT_MONO};"
+        )
         row.addWidget(self._rank_label)
 
         self._progress = _XpSignalRail()
@@ -118,13 +139,17 @@ class HomeWidget(QFrame):
         copy.setSpacing(5)
         self._xp_label = QLabel("0 XP")
         self._xp_label.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-        self._xp_label.setStyleSheet(f"color: {theme.FG}; font-size: 11px; font-weight: 700; font-family: Menlo;")
+        self._xp_label.setStyleSheet(
+            f"color: {theme.FG}; font-size: 11px; font-weight: 700; font-family: {theme.FONT_MONO};"
+        )
         copy.addWidget(self._xp_label)
 
         self._detail_label = QLabel("等待首次复盘")
         self._detail_label.setMinimumWidth(72)
         self._detail_label.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-        self._detail_label.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 10px;")
+        self._detail_label.setStyleSheet(
+            f"color: {theme.FG_FAINT}; font-size: 10px; font-family: {theme.FONT_MONO};"
+        )
         copy.addWidget(self._detail_label)
         row.addLayout(copy, 1)
 
@@ -141,19 +166,26 @@ class HomeWidget(QFrame):
         active = self._total_xp > 0
 
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(0, 0, 0, 52))
+        painter.setBrush(QColor(0, 0, 0, 38))
         painter.drawRoundedRect(rect.adjusted(0, 1.5, 0, 1.5), theme.RADIUS_LG, theme.RADIUS_LG)
 
-        painter.setPen(QPen(QColor(255, 255, 255, 26 if active else 18), 1))
-        painter.setBrush(QColor(7, 8, 10, 232))
+        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
+        material.setColorAt(0.0, QColor(255, 255, 255, 9 if active else 6))
+        material.setColorAt(0.42, QColor(7, 8, 10, 204))
+        material.setColorAt(1.0, QColor(0, 0, 0, 232))
+        painter.setPen(QPen(QColor(255, 255, 255, 22 if active else 16), 1))
+        painter.setBrush(QBrush(material))
         painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
 
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(236, 240, 242, 94 if active else 56))
-        painter.drawRoundedRect(QRectF(rect.left() + 2, rect.top() + 8, 2.2, rect.height() - 16), 1.1, 1.1)
+        painter.setBrush(QColor(236, 240, 242, 76 if active else 42))
+        painter.drawRoundedRect(QRectF(rect.left() + 2, rect.top() + 9, 1.8, rect.height() - 18), 0.9, 0.9)
 
-        painter.setPen(QPen(QColor(255, 255, 255, 30 if active else 20), 1.0))
+        painter.setPen(QPen(QColor(255, 255, 255, 26 if active else 17), 0.9))
         painter.drawLine(QPointF(rect.left() + 9, rect.top() + 1), QPointF(rect.right() - 9, rect.top() + 1))
+        for x in range(int(rect.left()) + 36, int(rect.right()) - 28, 34):
+            painter.setPen(QPen(QColor(255, 255, 255, 7), 1))
+            painter.drawPoint(QPointF(x, rect.center().y()))
         painter.end()
 
     def update_state(

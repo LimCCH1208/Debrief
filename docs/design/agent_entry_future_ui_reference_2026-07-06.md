@@ -321,3 +321,19 @@ Verification screenshots:
 
 - `tools/test_reports/ui_audit/328_app_shell_nav_status_before.png`
 - `tools/test_reports/ui_audit/329_app_shell_transparent_command_chrome.png`
+
+## Learning Pulse Follow-Up
+
+The persistent XP / rank widget now matches the lighter shell chrome:
+
+- The old solid badge / linear bar was replaced with a compact Oura-like
+  learning orbit plus a short cold-white rank rail.
+- The widget keeps `kyu`, XP, mastered concepts, and due-review copy readable,
+  but no longer competes with the command status rail.
+- The material is now a black vector capsule with a faint edge light, sparse
+  points, and monochrome progress instead of a heavy block.
+
+Verification screenshots:
+
+- `tools/test_reports/ui_audit/330_app_shell_oura_learning_pulse.png`
+- `tools/test_reports/ui_audit/331_home_widget_oura_learning_pulse.png`
