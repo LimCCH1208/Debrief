@@ -1880,6 +1880,80 @@ class _AgentSourceRail(QFrame):
         painter.end()
 
 
+class _AgentProjectCountRing(QFrame):
+    """Oura-like micro progress ring for an agent's project-memory count."""
+
+    def __init__(self, project_count: int, parent=None):
+        super().__init__(parent)
+        self._project_count = max(0, int(project_count or 0))
+        self._active = False
+        self._hovered = False
+        self.setFixedSize(38, 38)
+        self.setAccessibleName("Agent 项目记忆环")
+        self._sync_accessibility()
+        self.setToolTip(f"{self._project_count} 个可复盘项目")
+        self.setStyleSheet("background: transparent; border: none;")
+
+    def set_active(self, active: bool) -> None:
+        if self._active != active:
+            self._active = active
+            self._sync_accessibility()
+            self.update()
+
+    def set_hovered(self, hovered: bool) -> None:
+        if self._hovered != hovered:
+            self._hovered = hovered
+            self.update()
+
+    def _sync_accessibility(self) -> None:
+        state = "当前来源" if self._active else "可选来源"
+        self.setAccessibleDescription(f"{state}; {self._project_count} 个可复盘项目")
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(2.5, 2.5, -2.5, -2.5)
+        center = rect.center()
+        lift = self._active or self._hovered
+        progress = min(1.0, self._project_count / 6.0) if self._project_count else 0.0
+
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(255, 255, 255, 8 if lift else 4))
+        painter.drawEllipse(center, rect.width() * 0.50, rect.height() * 0.50)
+
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(QColor(255, 255, 255, 26 if lift else 16), 0.9))
+        painter.drawEllipse(rect)
+        painter.setPen(QPen(QColor(255, 255, 255, 18 if lift else 9), 0.7))
+        painter.drawEllipse(rect.adjusted(7, 7, -7, -7))
+
+        if progress:
+            painter.setPen(QPen(QColor(246, 248, 250, 132 if lift else 92), 1.6))
+            painter.drawArc(rect.adjusted(1.5, 1.5, -1.5, -1.5), 92 * 16, int(-360 * 16 * progress))
+        if self._active:
+            painter.setPen(QPen(QColor(255, 255, 255, 46), 0.8))
+            painter.drawArc(rect.adjusted(-2, -2, 2, 2), 30 * 16, 78 * 16)
+            painter.drawArc(rect.adjusted(-2, -2, 2, 2), 208 * 16, 62 * 16)
+
+        text = f"{self._project_count:02d}"
+        text_size = _pixel_text_size(text, scale=1)
+        _draw_pixel_text(
+            painter,
+            QPointF(center.x() - text_size.width() / 2, center.y() - text_size.height() / 2),
+            text,
+            scale=1,
+            color=QColor(247, 249, 251, 194 if lift else 142),
+        )
+
+        painter.setPen(Qt.PenStyle.NoPen)
+        for angle in (math.radians(34), math.radians(156), math.radians(278)):
+            point = QPointF(center.x() + math.cos(angle) * rect.width() * 0.39, center.y() + math.sin(angle) * rect.height() * 0.39)
+            painter.setBrush(QColor(255, 255, 255, 78 if lift else 42))
+            painter.drawEllipse(point, 1.0, 1.0)
+        painter.end()
+
+
 class AgentCard(QFrame):
     """单张 agent 卡片. 默认/激活/hover 三态."""
     clicked = Signal(str)  # agent id
@@ -1892,7 +1966,8 @@ class AgentCard(QFrame):
         self._hovered = False
         self._glyph: _AgentGlyph | None = None
         self._source_rail: _AgentSourceRail | None = None
-        self.setFixedSize(226, 132)
+        self._count_ring: _AgentProjectCountRing | None = None
+        self.setFixedSize(226, 126)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setStyleSheet("AgentCard { background: transparent; border: none; }")
@@ -1910,7 +1985,7 @@ class AgentCard(QFrame):
 
         top = QHBoxLayout()
         top.setContentsMargins(0, 0, 0, 0)
-        top.setSpacing(10)
+        top.setSpacing(7)
         self._glyph = _AgentGlyph(agent.id)
         top.addWidget(self._glyph)
 
@@ -1918,22 +1993,16 @@ class AgentCard(QFrame):
         name_box.setContentsMargins(0, 0, 0, 0)
         name_box.setSpacing(1)
         name = QLabel(agent.name)
-        name.setStyleSheet(f"color: {theme.FG}; font-size: 14px; font-weight: 720;")
+        name.setStyleSheet(f"color: {theme.FG}; font-size: 13px; font-weight: 720;")
+        name.setToolTip(agent.name)
         name_box.addWidget(name)
         blurb = QLabel(_agent_blurb(agent))
         blurb.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 11px;")
         name_box.addWidget(blurb)
         top.addLayout(name_box, 1)
 
-        metric = QLabel(f"{agent.project_count:02d}")
-        metric.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        metric.setToolTip(f"{agent.project_count} 个可复盘项目")
-        metric.setStyleSheet(
-            f"color: {theme.FG}; background: rgba(255,255,255,10); "
-            f"border: 1px solid rgba(255,255,255,22); border-radius: 8px; "
-            f"padding: 5px 7px; font-size: 15px; font-weight: 780;"
-        )
-        top.addWidget(metric)
+        self._count_ring = _AgentProjectCountRing(agent.project_count)
+        top.addWidget(self._count_ring, 0, Qt.AlignmentFlag.AlignTop)
         v.addLayout(top)
 
         self._source_rail = _AgentSourceRail(agent.project_count, active=self._active)
@@ -1946,7 +2015,7 @@ class AgentCard(QFrame):
         latest.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 11px;")
         meta.addWidget(latest)
         meta.addStretch(1)
-        route = _PixelLabel("MEMORY / INDEX", scale=1, color=theme.FG_FAINT)
+        route = _PixelLabel("SOURCE / MEMORY", scale=1, color=theme.FG_FAINT)
         meta.addWidget(route)
         v.addLayout(meta)
         v.addStretch(1)
@@ -1958,6 +2027,8 @@ class AgentCard(QFrame):
                 self._glyph.set_active(active)
             if self._source_rail:
                 self._source_rail.set_active(active)
+            if self._count_ring:
+                self._count_ring.set_active(active)
             self._refresh_style()
 
     def _refresh_style(self) -> None:
@@ -1967,6 +2038,8 @@ class AgentCard(QFrame):
         self._hovered = True
         if self._glyph:
             self._glyph.set_hovered(True)
+        if self._count_ring:
+            self._count_ring.set_hovered(True)
         self.update()
         super().enterEvent(event)
 
@@ -1974,6 +2047,8 @@ class AgentCard(QFrame):
         self._hovered = False
         if self._glyph:
             self._glyph.set_hovered(False)
+        if self._count_ring:
+            self._count_ring.set_hovered(False)
         self.update()
         super().leaveEvent(event)
 
@@ -1984,24 +2059,27 @@ class AgentCard(QFrame):
         accent = QColor(_agent_accent(self._agent_id))
         lift = self._active or self._hovered
 
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(0, 0, 0, 64 if lift else 38))
-        painter.drawRoundedRect(rect.adjusted(1.5, 6.0, -1.5, 1.5), theme.RADIUS_LG, theme.RADIUS_LG)
-
         border = QColor(theme.FOCUS_RING if self.hasFocus() else (QColor(255, 255, 255, 42) if lift else QColor(255, 255, 255, 18)))
         painter.setPen(QPen(border, 1.0))
-        painter.setBrush(QColor(14, 16, 19, 244 if self._active else (235 if self._hovered else 226)))
+        painter.setBrush(QColor(5, 6, 8, 218 if self._active else (202 if self._hovered else 176)))
         painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
 
-        painter.setPen(QPen(QColor(255, 255, 255, 42 if lift else 15), 1.0))
+        for x in range(int(rect.left()) + 18, int(rect.right()) - 12, 22):
+            for y in range(int(rect.top()) + 15, int(rect.bottom()) - 12, 22):
+                if (x + y + len(self._agent_id)) % 5 == 0 and not lift:
+                    continue
+                painter.setPen(QPen(QColor(255, 255, 255, 5 + (8 if lift else 0)), 1))
+                painter.drawPoint(QPointF(x, y))
+
+        painter.setPen(QPen(QColor(255, 255, 255, 42 if lift else 14), 0.9))
         painter.drawLine(QPointF(rect.left() + 14, rect.top() + 1.2), QPointF(rect.right() - 14, rect.top() + 1.2))
 
-        painter.setPen(QPen(QColor(255, 255, 255, 10), 0.8))
-        painter.drawRoundedRect(rect.adjusted(6, 6, -6, -6), theme.RADIUS_MD, theme.RADIUS_MD)
-
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(_with_alpha(accent, 160 if self._active else (82 if self._hovered else 50)))
+        painter.setBrush(_with_alpha(accent, 132 if self._active else (66 if self._hovered else 36)))
         painter.drawRoundedRect(QRectF(rect.left() + 2, rect.top() + 20, 2, rect.height() - 40), 1, 1)
+        painter.setPen(QPen(_with_alpha(accent, 28 if lift else 14), 0.75))
+        painter.drawLine(QPointF(rect.left() + 54, rect.top() + 19), QPointF(rect.right() - 22, rect.bottom() - 20))
+        painter.drawLine(QPointF(rect.left() + 26, rect.bottom() - 31), QPointF(rect.right() - 44, rect.top() + 22))
         if self._active:
             painter.setPen(QPen(_with_alpha(accent, 190), 1.0))
             painter.drawLine(QPointF(rect.left() + 14, rect.bottom() - 1.2), QPointF(rect.right() - 14, rect.bottom() - 1.2))

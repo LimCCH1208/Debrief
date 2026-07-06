@@ -749,3 +749,25 @@ future-lab shell:
 Verification screenshot:
 
 - `tools/test_reports/ui_audit/366_app_shell_bottom_command_dock.png`
+
+## Agent Source Memory Ring Follow-Up
+
+The Agent selection cards have moved further away from app-logo tiles and toward
+source nodes:
+
+- The ordinary numeric project badge has been replaced by a small Oura-like
+  project memory ring. It keeps the project count visible, but the visual reads
+  as an instrument rather than a badge.
+- Agent cards now use a lighter black field with internal dot traces and
+  crossing source lines. The hover/active response is still local: side rail,
+  border, memory ring, and source aperture lift together without flooding the
+  page with color.
+- The route label changed from `MEMORY / INDEX` to `SOURCE / MEMORY`, aligning
+  the card language with the first-screen task: choosing the memory source
+  before entering diagnosis.
+- Layout was checked so longer provider names such as `Claude Code` remain fully
+  readable after the ring replacement.
+
+Verification screenshot:
+
+- `tools/test_reports/ui_audit/367_agent_source_memory_rings.png`
