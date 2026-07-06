@@ -488,15 +488,36 @@ class _LessonRowCard(QFrame):
         _ = status_label
         _ = tone
 
-        fill_alpha = 22 if self._active else (14 if self._hover else 6)
+        fill_alpha = 9 if self._active else (5 if self._hover else 2)
         painter.fillRect(rect.adjusted(1, 1, -1, -1), QColor(255, 255, 255, fill_alpha))
-        border_alpha = 62 if self._active else (38 if self._hover else 19)
-        _paint_corner_frame(painter, rect, alpha=border_alpha, corner=10.0)
-        _paint_top_signal(painter, rect, alpha=34 if self._active else 20 if self._hover else 10)
+        if self.hasFocus():
+            _paint_corner_frame(painter, rect, alpha=72, corner=10.0)
+        else:
+            scan = QLinearGradient(QPointF(rect.left() + 10, rect.top() + 1.2), QPointF(rect.right() - 10, rect.top() + 1.2))
+            scan.setColorAt(0.0, QColor(255, 255, 255, 0))
+            scan.setColorAt(0.38, QColor(255, 255, 255, 24 if self._active else 12 if self._hover else 4))
+            scan.setColorAt(1.0, QColor(255, 255, 255, 0))
+            painter.setPen(QPen(QBrush(scan), 0.62))
+            painter.drawLine(QPointF(rect.left() + 10, rect.top() + 1.2), QPointF(rect.right() - 10, rect.top() + 1.2))
+
+            bottom = QLinearGradient(QPointF(rect.left() + 12, rect.bottom() - 1.2), QPointF(rect.right() - 12, rect.bottom() - 1.2))
+            bottom.setColorAt(0.0, QColor(255, 255, 255, 0))
+            bottom.setColorAt(0.50, QColor(255, 255, 255, 18 if self._active else 7 if self._hover else 3))
+            bottom.setColorAt(1.0, QColor(255, 255, 255, 0))
+            painter.setPen(QPen(QBrush(bottom), 0.62))
+            painter.drawLine(QPointF(rect.left() + 12, rect.bottom() - 1.2), QPointF(rect.right() - 12, rect.bottom() - 1.2))
 
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(255, 255, 255, 132 if self._active else 30))
-        painter.drawRect(QRectF(rect.left(), rect.top() + 8, 1.6, rect.height() - 16))
+        painter.setBrush(QColor(255, 255, 255, 118 if self._active else 42 if self._hover else 16))
+        painter.drawRect(QRectF(rect.left() + 0.4, rect.top() + 9, 1.1, rect.height() - 18))
+
+        spine_x = rect.left() + 14
+        painter.setPen(QPen(QColor(255, 255, 255, 13 if self._active else 6), 0.55))
+        painter.drawLine(QPointF(spine_x, rect.top() + 16), QPointF(spine_x, rect.bottom() - 16))
+        if self._active:
+            painter.setPen(QPen(QColor(255, 255, 255, 42), 0.65))
+            painter.drawLine(QPointF(rect.left() + 7, rect.top() + 7), QPointF(rect.left() + 21, rect.top() + 7))
+            painter.drawLine(QPointF(rect.left() + 7, rect.bottom() - 7), QPointF(rect.left() + 21, rect.bottom() - 7))
 
         rail_left = rect.left() + 56
         rail_right = rect.right() - 24
