@@ -3,6 +3,7 @@ from __future__ import annotations
 from debrief.data.config_store import ConfigManager
 from debrief.ui.settings_dialog import (
     SettingsDialog,
+    _SettingsCancelButton,
     _SettingsFieldSlot,
     _SettingsSaveButton,
     _ModelLinkSignal,
@@ -129,6 +130,8 @@ def test_settings_dialog_uses_material_field_slots(monkeypatch, tmp_path) -> Non
 
     app = QApplication.instance() or QApplication([])
     dialog = SettingsDialog(cfg)
+    rejected: list[bool] = []
+    dialog.rejected.connect(lambda: rejected.append(True))
     dialog.show()
     app.processEvents()
 
@@ -147,6 +150,12 @@ def test_settings_dialog_uses_material_field_slots(monkeypatch, tmp_path) -> Non
         assert dialog._save_btn.accessibleName() == "保存设置"
         assert "#FFFFFF" not in dialog._save_btn.styleSheet()
         assert "#101113" not in dialog._save_btn.styleSheet()
+        assert isinstance(dialog._cancel_btn, _SettingsCancelButton)
         assert dialog._cancel_btn.accessibleName() == "取消设置"
+        assert "rgba(255,255,255,6)" not in dialog._cancel_btn.styleSheet()
+        assert "border: 1px solid" not in dialog._cancel_btn.styleSheet()
+
+        dialog._cancel_btn.click()
+        assert rejected == [True]
     finally:
         dialog.close()

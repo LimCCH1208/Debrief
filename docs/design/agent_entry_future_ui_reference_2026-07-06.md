@@ -1228,3 +1228,21 @@ icon-secondary button:
 Verification screenshot:
 
 - `tools/test_reports/ui_audit/405_knowledge_tree_back_command_node.png`
+
+## Settings Cancel Command Follow-Up
+
+The local model settings dialog no longer pairs its black `保存` command with a
+legacy link-style `取消` button:
+
+- The `取消` action is now a low-priority cold-black exit command with a small
+  cross glyph, side rail, and `CANCEL` / `WAIT` pixel state.
+- The save action remains the stronger `OK` node, preserving the form hierarchy:
+  cancel exits, save commits the model route.
+- No motion was added. The model-link signal already owns the settings dialog's
+  state movement, while bottom actions stay static and readable.
+- The old secondary-link QSS was removed. Tests now assert the custom cancel
+  command, accessible name, old-style removal, and unchanged reject behavior.
+
+Verification screenshot:
+
+- `tools/test_reports/ui_audit/406_settings_cancel_command_node.png`

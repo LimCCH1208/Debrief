@@ -25,28 +25,6 @@ _PANEL_SURFACE = "#111318"
 _PANEL_LIFT = "#181B20"
 _PANEL_EDGE = "rgba(255,255,255,26)"
 
-_SECONDARY_LINK_BTN_QSS = f"""
-QPushButton {{
-    background: rgba(255,255,255,6);
-    color: {_NODE_MID};
-    border: 1px solid {_PANEL_EDGE};
-    border-radius: {theme.RADIUS_LG}px;
-    padding: 7px 14px;
-}}
-QPushButton:hover {{
-    color: {_NODE_HOT};
-    border-color: rgba(255,255,255,74);
-    background: rgba(255,255,255,12);
-}}
-QPushButton:pressed {{
-    background: rgba(255,255,255,18);
-}}
-QPushButton:focus {{
-    border-color: rgba(255,255,255,108);
-}}
-"""
-
-
 class _SettingsPill(QLabel):
     def __init__(self, text: str, *, tone: str = "neutral", parent=None):
         super().__init__(text, parent)
@@ -136,6 +114,96 @@ class _SettingsSaveButton(QPushButton):
         path.lineTo(center.x() - 1.0, center.y() + 3.0)
         path.lineTo(center.x() + 4.0, center.y() - 3.4)
         painter.drawPath(path)
+        painter.restore()
+
+
+class _SettingsCancelButton(QPushButton):
+    """Low-priority exit command for the model settings dialog."""
+
+    def __init__(self, text: str = "取消", parent=None):
+        super().__init__(text, parent)
+        self.setObjectName("SettingsCancelButton")
+        self.setAccessibleName("取消设置")
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setMouseTracking(True)
+        self.setMinimumSize(112, 38)
+        self.setStyleSheet("QPushButton#SettingsCancelButton { background: transparent; border: none; }")
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        enabled = self.isEnabled()
+        engaged = enabled and (self.underMouse() or self.hasFocus() or self.isDown())
+        pressed = enabled and self.isDown()
+
+        painter.setPen(QPen(_alpha(_NODE_MID, 74 if engaged else 36 if enabled else 16), 1.0))
+        painter.setBrush(
+            QColor(
+                8 if not pressed else 14,
+                9 if not pressed else 15,
+                11 if not pressed else 17,
+                204 if enabled else 132,
+            )
+        )
+        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(_alpha(_NODE_MID, 86 if engaged else 38 if enabled else 14))
+        painter.drawRoundedRect(
+            QRectF(rect.left() + 1, rect.top() + 7, 2.0, rect.height() - 14),
+            1,
+            1,
+        )
+
+        node = QPointF(rect.left() + 18, rect.center().y())
+        painter.setBrush(QColor(0, 0, 0, 54))
+        painter.drawEllipse(QPointF(node.x() + 1.1, node.y() + 1.7), 8.0, 8.0)
+        painter.setPen(QPen(_alpha(_NODE_MID, 108 if enabled else 36), 1.0))
+        painter.setBrush(_alpha(_NODE_MID, 18 if enabled else 7))
+        painter.drawEllipse(node, 6.4, 6.4)
+        self._paint_cancel(painter, node, enabled)
+
+        code = "CANCEL" if enabled else "WAIT"
+        pixel = _pixel_text_size(code, scale=1)
+        _draw_pixel_text(
+            painter,
+            QPointF(rect.right() - pixel.width() - 9, rect.top() + 7),
+            code,
+            scale=1,
+            color=_alpha(_NODE_DIM, 152 if enabled else 70),
+        )
+
+        font = painter.font()
+        font.setPointSize(10)
+        font.setBold(True)
+        painter.setFont(font)
+        painter.setPen(QColor(_NODE_HOT if engaged else _NODE_MID if enabled else theme.FG_FAINT))
+        text_width = max(28, int(rect.width() - pixel.width() - 46))
+        label = painter.fontMetrics().elidedText(
+            self.text(), Qt.TextElideMode.ElideRight, text_width
+        )
+        painter.drawText(
+            QRectF(rect.left() + 34, rect.top() + 12, text_width, rect.height() - 13),
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+            label,
+        )
+        painter.end()
+
+    def _paint_cancel(self, painter: QPainter, center: QPointF, enabled: bool) -> None:
+        painter.save()
+        pen = QPen(_alpha(_NODE_MID, 128 if enabled else 42), 1.1)
+        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+        pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+        painter.setPen(pen)
+        painter.drawLine(
+            QPointF(center.x() - 3.4, center.y() - 3.4),
+            QPointF(center.x() + 3.4, center.y() + 3.4),
+        )
+        painter.drawLine(
+            QPointF(center.x() + 3.4, center.y() - 3.4),
+            QPointF(center.x() - 3.4, center.y() + 3.4),
+        )
         painter.restore()
 
 
@@ -791,9 +859,7 @@ class SettingsDialog(QDialog):
         hint = QLabel("保存后立即更新当前会话的模型路由。")
         hint.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 11px; background: transparent;")
         actions.addWidget(hint, 1)
-        self._cancel_btn = QPushButton("取消")
-        self._cancel_btn.setAccessibleName("取消设置")
-        self._cancel_btn.setStyleSheet(_SECONDARY_LINK_BTN_QSS)
+        self._cancel_btn = _SettingsCancelButton("取消")
         self._cancel_btn.clicked.connect(self.reject)
         actions.addWidget(self._cancel_btn)
         self._save_btn = _SettingsSaveButton("保存")
