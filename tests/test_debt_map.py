@@ -4,6 +4,8 @@ from __future__ import annotations
 def test_debt_map_exposes_repair_graph_accessibility(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     monkeypatch.setenv("DEBRIEF_REDUCE_MOTION", "1")
+    from PySide6.QtCore import QEvent, Qt
+    from PySide6.QtGui import QMouseEvent
     from PySide6.QtWidgets import QApplication
 
     from debrief.ui.debt_map import DebtMapWidget
@@ -13,6 +15,7 @@ def test_debt_map_exposes_repair_graph_accessibility(monkeypatch) -> None:
         {"path": 5, "concept": 3, "test": 2, "arch": 4, "dep": 1},
         hero=True,
     )
+    widget.resize(520, 226)
     widget.show()
     app.processEvents()
 
@@ -22,6 +25,23 @@ def test_debt_map_exposes_repair_graph_accessibility(monkeypatch) -> None:
         assert "先修路径" in widget.accessibleDescription()
         assert "看架构" in widget.accessibleDescription()
         assert not widget._timer.isActive()
+        widget.set_animation_phase(1.25)
+        widget.grab()
+        assert "path" in widget._node_hitboxes
+        hover_pos = widget._node_hitboxes["path"].center()
+        hover_event = QMouseEvent(
+            QEvent.Type.MouseMove,
+            hover_pos,
+            hover_pos,
+            hover_pos,
+            Qt.MouseButton.NoButton,
+            Qt.MouseButton.NoButton,
+            Qt.KeyboardModifier.NoModifier,
+        )
+        widget.mouseMoveEvent(hover_event)
+        app.processEvents()
+        assert widget._hover_key == "path"
+        assert "路径星体" in widget.toolTip()
 
         widget.set_scores({"path": 1, "concept": 5, "test": 4, "arch": 2, "dep": 3})
         assert "再补概念" in widget.accessibleDescription()

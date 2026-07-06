@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 
-def test_project_transition_exposes_material_handoff_state(monkeypatch) -> None:
+def test_project_transition_exposes_learning_handoff_state(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     monkeypatch.setenv("DEBRIEF_REDUCE_MOTION", "1")
     from PySide6.QtWidgets import QApplication, QWidget
@@ -25,9 +25,10 @@ def test_project_transition_exposes_material_handoff_state(monkeypatch) -> None:
         assert overlay._step_rail.accessibleName() == "项目转场步骤轨道"
         assert overlay._step_rail.accessibleDescription() == "1/4 · 读取项目记忆"
         assert isinstance(overlay._stage, _HandoffStage)
-        assert overlay._stage.accessibleName() == "项目修复图谱投影舱"
+        assert overlay._stage.accessibleName() == "项目学习轨道投影舱"
         assert "old-ai-helper" in overlay._stage.accessibleDescription()
         assert "debrief" in overlay._stage.accessibleDescription()
+        assert "学习轨道" in overlay._stage.accessibleDescription()
         assert not overlay._stage._timer.isActive()
         assert not overlay._step_timer.isActive()
 

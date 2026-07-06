@@ -21,8 +21,13 @@ def _alpha(color: str | QColor, value: int) -> QColor:
     return qcolor
 
 
+_SIGNAL_DIM = "#747C86"
+_SIGNAL_MID = "#B9C1CA"
+_SIGNAL_HOT = "#F2F5F8"
+
+
 class _TransitionPanel(QFrame):
-    """Material handoff slab for project-to-curriculum transition."""
+    """Dematerialized handoff slab for project-to-curriculum transition."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -35,42 +40,36 @@ class _TransitionPanel(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
 
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(0, 0, 0, 56))
-        painter.drawRoundedRect(rect.adjusted(16, -7, -10, 11), theme.RADIUS_LG + 2, theme.RADIUS_LG + 2)
-        painter.setBrush(QColor(0, 0, 0, 100))
-        painter.drawRoundedRect(rect.adjusted(4, 8, -4, 5), theme.RADIUS_LG + 3, theme.RADIUS_LG + 3)
-
         material = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        material.setColorAt(0.0, QColor(255, 255, 255, 14))
-        material.setColorAt(0.24, _alpha(theme.ACCENT, 24))
-        material.setColorAt(0.58, QColor(25, 29, 33, 238))
-        material.setColorAt(1.0, QColor(0, 0, 0, 48))
+        material.setColorAt(0.0, QColor(255, 255, 255, 8))
+        material.setColorAt(0.34, _alpha(_SIGNAL_MID, 10))
+        material.setColorAt(0.68, QColor(3, 4, 6, 172))
+        material.setColorAt(1.0, QColor(0, 0, 0, 42))
         painter.setBrush(QBrush(material))
-        painter.setPen(QPen(QColor(theme.BORDER), 1))
+        painter.setPen(QPen(QColor(255, 255, 255, 22), 0.9))
         painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
 
         inset = rect.adjusted(7, 7, -7, -7)
         glass = QLinearGradient(inset.topLeft(), inset.bottomRight())
-        glass.setColorAt(0.0, QColor(255, 255, 255, 7))
-        glass.setColorAt(0.48, _alpha(theme.ACCENT_CYAN, 10))
+        glass.setColorAt(0.0, QColor(255, 255, 255, 4))
+        glass.setColorAt(0.48, _alpha(_SIGNAL_MID, 6))
         glass.setColorAt(1.0, QColor(0, 0, 0, 0))
-        painter.setPen(QPen(QColor(255, 255, 255, 9), 0.8))
+        painter.setPen(QPen(QColor(255, 255, 255, 8), 0.7))
         painter.setBrush(QBrush(glass))
         painter.drawRoundedRect(inset, theme.RADIUS_LG - 1, theme.RADIUS_LG - 1)
 
         top_light = QLinearGradient(QPointF(rect.left() + 18, rect.top()), QPointF(rect.right() - 18, rect.top()))
-        top_light.setColorAt(0.0, _alpha(theme.ACCENT, 0))
-        top_light.setColorAt(0.24, _alpha(theme.ACCENT, 72))
+        top_light.setColorAt(0.0, _alpha(_SIGNAL_HOT, 0))
+        top_light.setColorAt(0.24, _alpha(_SIGNAL_HOT, 48))
         top_light.setColorAt(0.58, QColor(255, 255, 255, 42))
-        top_light.setColorAt(1.0, _alpha(theme.DEBT_RISK, 0))
+        top_light.setColorAt(1.0, _alpha(_SIGNAL_MID, 0))
         painter.setPen(QPen(QBrush(top_light), 1.0))
         painter.drawLine(QPointF(rect.left() + 16, rect.top() + 1.2), QPointF(rect.right() - 16, rect.top() + 1.2))
 
         side = QLinearGradient(QPointF(rect.left(), rect.top() + 22), QPointF(rect.left(), rect.bottom() - 22))
-        side.setColorAt(0.0, _alpha(theme.ACCENT, 0))
-        side.setColorAt(0.5, _alpha(theme.ACCENT, 112))
-        side.setColorAt(1.0, _alpha(theme.ACCENT, 0))
+        side.setColorAt(0.0, _alpha(_SIGNAL_HOT, 0))
+        side.setColorAt(0.5, _alpha(_SIGNAL_HOT, 76))
+        side.setColorAt(1.0, _alpha(_SIGNAL_HOT, 0))
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QBrush(side))
         painter.drawRoundedRect(QRectF(rect.left() + 2, rect.top() + 24, 2, rect.height() - 48), 1, 1)
@@ -84,16 +83,16 @@ class _TransitionPanel(QFrame):
             painter.drawLine(QPointF(floor.left(), y), QPointF(floor.right(), y))
         for index in range(7):
             x = floor.left() + floor.width() * index / 6
-            painter.setPen(QPen(QColor(126, 174, 211, 9), 0.8))
+            painter.setPen(QPen(QColor(255, 255, 255, 7), 0.8))
             painter.drawLine(QPointF(x, floor.bottom()), vanishing)
 
         beam = QLinearGradient(
             QPointF(rect.left() + rect.width() * 0.40, rect.center().y()),
             QPointF(rect.right() - 26, rect.center().y()),
         )
-        beam.setColorAt(0.0, _alpha(theme.ACCENT, 0))
-        beam.setColorAt(0.48, _alpha(theme.ACCENT, 32))
-        beam.setColorAt(1.0, _alpha(theme.ACCENT_MINT, 0))
+        beam.setColorAt(0.0, _alpha(_SIGNAL_HOT, 0))
+        beam.setColorAt(0.48, _alpha(_SIGNAL_HOT, 26))
+        beam.setColorAt(1.0, _alpha(_SIGNAL_MID, 0))
         painter.setPen(QPen(QBrush(beam), 1.0))
         painter.drawLine(
             QPointF(rect.left() + rect.width() * 0.42, rect.center().y() + 6),
@@ -103,7 +102,7 @@ class _TransitionPanel(QFrame):
 
 
 class _HandoffStage(QFrame):
-    """Restrained holographic stage for the project repair graph."""
+    """Restrained signal stage for the project learning orbit."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -113,8 +112,8 @@ class _HandoffStage(QFrame):
         self._timer.setInterval(42)
         self._timer.timeout.connect(self._advance_phase)
         self.setMinimumHeight(220)
-        self.setAccessibleName("项目修复图谱投影舱")
-        self.setAccessibleDescription("项目知识负债图谱在转场中接入课程 cockpit")
+        self.setAccessibleName("项目学习轨道投影舱")
+        self.setAccessibleDescription("项目学习轨道在转场中接入课程 cockpit")
         self.setStyleSheet("background: transparent; border: none;")
 
     def set_animation_phase(self, phase: float) -> None:
@@ -149,17 +148,13 @@ class _HandoffStage(QFrame):
         rect = QRectF(self.rect()).adjusted(1.0, 1.0, -1.0, -1.0)
         chamber = rect.adjusted(4, 8, -4, -8)
 
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(0, 0, 0, 44))
-        painter.drawRoundedRect(chamber.adjusted(5, 8, -3, 7), theme.RADIUS_LG + 3, theme.RADIUS_LG + 3)
-
         pane = QLinearGradient(chamber.topLeft(), chamber.bottomRight())
-        pane.setColorAt(0.0, QColor(255, 255, 255, 12))
-        pane.setColorAt(0.28, _alpha(theme.ACCENT_CYAN, 22))
+        pane.setColorAt(0.0, QColor(255, 255, 255, 7))
+        pane.setColorAt(0.28, _alpha(_SIGNAL_MID, 12))
         pane.setColorAt(0.74, QColor(255, 255, 255, 4))
         pane.setColorAt(1.0, QColor(0, 0, 0, 34))
         painter.setBrush(QBrush(pane))
-        painter.setPen(QPen(QColor(255, 255, 255, 22), 1))
+        painter.setPen(QPen(QColor(255, 255, 255, 18), 0.9))
         painter.drawRoundedRect(chamber, theme.RADIUS_LG, theme.RADIUS_LG)
 
         inner = chamber.adjusted(10, 10, -10, -10)
@@ -178,16 +173,16 @@ class _HandoffStage(QFrame):
             painter.drawLine(QPointF(floor.left(), y), QPointF(floor.right(), y))
         for index in range(7):
             x = floor.left() + floor.width() * index / 6
-            painter.setPen(QPen(_alpha(theme.ACCENT_CYAN, 9), 0.75))
+            painter.setPen(QPen(QColor(255, 255, 255, 7), 0.75))
             painter.drawLine(QPointF(x, floor.bottom()), vanish)
 
         pulse = (1 + math.sin(self._phase * 1.4)) / 2
         scan_y = inner.top() + inner.height() * (0.24 + 0.46 * ((self._phase / math.tau) % 1.0))
         scan = QLinearGradient(QPointF(inner.left() + 20, scan_y), QPointF(inner.right() - 20, scan_y))
-        scan.setColorAt(0.0, _alpha(theme.ACCENT, 0))
-        scan.setColorAt(0.35, _alpha(theme.ACCENT, 18 + int(pulse * 24)))
+        scan.setColorAt(0.0, _alpha(_SIGNAL_HOT, 0))
+        scan.setColorAt(0.35, _alpha(_SIGNAL_HOT, 14 + int(pulse * 22)))
         scan.setColorAt(0.62, QColor(255, 255, 255, 18 + int(pulse * 18)))
-        scan.setColorAt(1.0, _alpha(theme.ACCENT_MINT, 0))
+        scan.setColorAt(1.0, _alpha(_SIGNAL_MID, 0))
         painter.setPen(QPen(QBrush(scan), 1.2))
         painter.drawLine(QPointF(inner.left() + 20, scan_y), QPointF(inner.right() - 20, scan_y - 12))
 
@@ -199,9 +194,9 @@ class _HandoffStage(QFrame):
             y = inner.top() + inner.height() * (0.50 + math.sin(index * 0.9 + self._phase) * 0.055)
             stitch_path.lineTo(QPointF(x, y))
         stitch_grad = QLinearGradient(inner.topLeft(), inner.topRight())
-        stitch_grad.setColorAt(0.0, _alpha(theme.ACCENT_MINT, 0))
-        stitch_grad.setColorAt(0.52, _alpha(theme.ACCENT, 38))
-        stitch_grad.setColorAt(1.0, _alpha(theme.ACCENT_MINT, 8))
+        stitch_grad.setColorAt(0.0, _alpha(_SIGNAL_MID, 0))
+        stitch_grad.setColorAt(0.52, _alpha(_SIGNAL_HOT, 34))
+        stitch_grad.setColorAt(1.0, _alpha(_SIGNAL_MID, 8))
         painter.setPen(QPen(QBrush(stitch_grad), 1.0))
         painter.drawPath(stitch_path)
 
@@ -241,7 +236,7 @@ class _TransitionStepRail(QFrame):
 
         material = QLinearGradient(rect.topLeft(), rect.bottomRight())
         material.setColorAt(0.0, QColor(255, 255, 255, 8))
-        material.setColorAt(0.52, _alpha(theme.ACCENT, 14))
+        material.setColorAt(0.52, _alpha(_SIGNAL_MID, 9))
         material.setColorAt(1.0, QColor(0, 0, 0, 22))
         painter.setBrush(QBrush(material))
         painter.setPen(QPen(QColor(255, 255, 255, 20), 1))
@@ -268,21 +263,21 @@ class _TransitionStepRail(QFrame):
         painter.drawLine(points[0], points[-1])
         if self._index > 0:
             progress = QLinearGradient(points[0], points[self._index])
-            progress.setColorAt(0.0, _alpha(theme.ACCENT_MINT, 70))
-            progress.setColorAt(1.0, _alpha(theme.ACCENT, 118))
+            progress.setColorAt(0.0, _alpha(_SIGNAL_DIM, 66))
+            progress.setColorAt(1.0, _alpha(_SIGNAL_HOT, 118))
             painter.setPen(QPen(QBrush(progress), 1.8))
             painter.drawLine(points[0], points[self._index])
 
         for index, point in enumerate(points):
             done = index < self._index
             active = index == self._index
-            tone = theme.ACCENT if active else (theme.STATUS_MASTERED if done else theme.FG_FAINT)
+            tone = _SIGNAL_HOT if active else (_SIGNAL_MID if done else theme.FG_FAINT)
             radius = 6.2 if active else 4.8
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QColor(0, 0, 0, 54))
             painter.drawEllipse(QPointF(point.x() + 1.2, point.y() + 1.8), radius + 3.0, radius + 2.8)
             if active:
-                painter.setBrush(_alpha(theme.ACCENT, 20))
+                painter.setBrush(_alpha(_SIGNAL_HOT, 16))
                 painter.drawEllipse(point, radius + 8.4, radius + 8.4)
             node = QLinearGradient(QPointF(point.x() - radius, point.y() - radius), QPointF(point.x() + radius, point.y() + radius))
             node.setColorAt(0.0, QColor(255, 255, 255, 48 if active else 24))
@@ -337,7 +332,7 @@ class ProjectTransitionOverlay(QWidget):
         copy.setSpacing(9)
         eyebrow = QLabel("项目复盘转场")
         eyebrow.setStyleSheet(
-            f"color: {theme.ACCENT}; font-size: 11px; font-weight: 750; "
+            f"color: {theme.FG_FAINT}; font-size: 11px; font-weight: 750; "
             "background: transparent;"
         )
         copy.addWidget(eyebrow)
@@ -363,8 +358,8 @@ class ProjectTransitionOverlay(QWidget):
         self._handoff.setWordWrap(True)
         self._handoff.setStyleSheet(
             f"color: {theme.FG_DIM}; font-size: 11px; "
-            f"background: rgba(255,255,255,12); "
-            f"border: 1px solid {theme.BORDER_SOFT}; "
+            f"background: rgba(255,255,255,7); "
+            f"border: 1px solid rgba(255,255,255,24); "
             f"border-radius: {theme.RADIUS_LG}px; padding: 7px 10px;"
         )
         copy.addWidget(self._handoff)
@@ -384,7 +379,7 @@ class ProjectTransitionOverlay(QWidget):
             compact=False,
             hero=True,
         )
-        self._map.setAccessibleName("项目导入知识负债转场图谱")
+        self._map.setAccessibleName("项目导入学习轨道转场图谱")
         self._stage = _HandoffStage()
         stage_layout = QVBoxLayout(self._stage)
         stage_layout.setContentsMargins(5, 5, 5, 5)
@@ -406,9 +401,9 @@ class ProjectTransitionOverlay(QWidget):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect())
         backdrop = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        backdrop.setColorAt(0.0, QColor(12, 13, 15, 242))
-        backdrop.setColorAt(0.44, QColor(18, 21, 24, 236))
-        backdrop.setColorAt(1.0, QColor(5, 6, 8, 244))
+        backdrop.setColorAt(0.0, QColor(1, 2, 4, 248))
+        backdrop.setColorAt(0.44, QColor(8, 9, 11, 240))
+        backdrop.setColorAt(1.0, QColor(0, 0, 0, 248))
         painter.fillRect(rect, QBrush(backdrop))
 
         horizon = rect.center().y() + rect.height() * 0.17
@@ -419,19 +414,19 @@ class ProjectTransitionOverlay(QWidget):
         band.lineTo(rect.left() + rect.width() * 0.08, horizon + 42)
         band.closeSubpath()
         band_brush = QLinearGradient(QPointF(rect.left(), horizon), QPointF(rect.right(), horizon))
-        band_brush.setColorAt(0.0, _alpha(theme.ACCENT, 0))
-        band_brush.setColorAt(0.42, _alpha(theme.ACCENT_CYAN, 13))
+        band_brush.setColorAt(0.0, _alpha(_SIGNAL_HOT, 0))
+        band_brush.setColorAt(0.42, _alpha(_SIGNAL_MID, 9))
         band_brush.setColorAt(0.78, QColor(255, 255, 255, 9))
-        band_brush.setColorAt(1.0, _alpha(theme.ACCENT, 0))
+        band_brush.setColorAt(1.0, _alpha(_SIGNAL_HOT, 0))
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QBrush(band_brush))
         painter.drawPath(band)
 
         painter.setBrush(Qt.BrushStyle.NoBrush)
         horizon_grad = QLinearGradient(QPointF(rect.left(), horizon), QPointF(rect.right(), horizon))
-        horizon_grad.setColorAt(0.0, _alpha(theme.ACCENT, 0))
-        horizon_grad.setColorAt(0.52, _alpha(theme.ACCENT, 30))
-        horizon_grad.setColorAt(1.0, _alpha(theme.ACCENT_MINT, 0))
+        horizon_grad.setColorAt(0.0, _alpha(_SIGNAL_HOT, 0))
+        horizon_grad.setColorAt(0.52, _alpha(_SIGNAL_HOT, 26))
+        horizon_grad.setColorAt(1.0, _alpha(_SIGNAL_MID, 0))
         painter.setPen(QPen(QBrush(horizon_grad), 0.9))
         painter.drawLine(QPointF(rect.left() + rect.width() * 0.08, horizon), QPointF(rect.right() - rect.width() * 0.08, horizon - 28))
 
@@ -444,7 +439,7 @@ class ProjectTransitionOverlay(QWidget):
             painter.drawLine(QPointF(floor.left(), y), QPointF(floor.right(), y))
         for index in range(11):
             x = floor.left() + floor.width() * index / 10
-            painter.setPen(QPen(QColor(126, 174, 211, 6), 0.75))
+            painter.setPen(QPen(QColor(255, 255, 255, 5), 0.75))
             painter.drawLine(QPointF(x, floor.bottom()), vanishing)
         painter.end()
 
@@ -458,17 +453,17 @@ class ProjectTransitionOverlay(QWidget):
             self.setAccessibleName("项目切换复盘转场")
             self.setAccessibleDescription(f"从 {previous.name or previous} 切换到 {project_path.name or project_path}")
             self._subtitle.setText(
-                "debrief 正在收束上一条修复路径, 并把新项目接到课程 cockpit。"
+                "debrief 正在收束上一条学习路径, 并把新项目接到课程 cockpit。"
             )
             prev_name = escape(str(previous.name or previous))
             current_name = escape(str(project_path.name or project_path))
             self._stage.setAccessibleDescription(
-                f"从 {previous.name or previous} 到 {project_path.name or project_path} 的项目知识负债图谱正在接入课程 cockpit"
+                f"从 {previous.name or previous} 到 {project_path.name or project_path} 的项目学习轨道正在接入课程 cockpit"
             )
             self._handoff.setText(
                 f"<span style='color:{theme.FG_FAINT}'>上一项目</span> "
                 f"<b>{prev_name}</b>"
-                f"<span style='color:{theme.FG_FAINT}'> &nbsp;→&nbsp; 新修复路径 </span>"
+                f"<span style='color:{theme.FG_FAINT}'> &nbsp;→&nbsp; 新学习轨道 </span>"
                 f"<b>{current_name}</b>"
             )
             self._handoff.show()
@@ -476,7 +471,7 @@ class ProjectTransitionOverlay(QWidget):
             self.setAccessibleName("项目复盘转场")
             self.setAccessibleDescription(f"正在接入项目 {project_path.name or project_path}")
             self._stage.setAccessibleDescription(
-                f"{project_path.name or project_path} 的项目知识负债图谱正在接入课程 cockpit"
+                f"{project_path.name or project_path} 的项目学习轨道正在接入课程 cockpit"
             )
             self._subtitle.setText(
                 "debrief 正在把 agent 记忆、代码入口和概念依赖接到同一条学习路径。"

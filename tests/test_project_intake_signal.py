@@ -15,10 +15,47 @@ def test_project_intake_signal_respects_reduced_motion(monkeypatch) -> None:
 
     try:
         assert signal.accessibleName() == "项目拖入接入坞"
-        assert signal.accessibleDescription() == "项目文件夹接入后会依次进入本地代码、证据索引和复盘路径"
+        assert signal.accessibleDescription() == "项目文件夹接入后会依次进入本地代码、AI 开发痕迹、证据索引和复盘路径"
         assert not signal._timer.isActive()
         signal.set_active(False)
-        assert signal.accessibleDescription() == "项目接入坞静止: 本地代码 -> 证据索引 -> 复盘路径"
+        assert signal.accessibleDescription() == "项目接入坞静止: 本地代码 -> AI 痕迹 -> 证据索引 -> 复盘路径"
+    finally:
+        signal.hide()
+
+
+def test_project_intake_signal_hover_exposes_ai_trace_planet(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("DEBRIEF_REDUCE_MOTION", "1")
+    from PySide6.QtCore import QEvent, Qt
+    from PySide6.QtGui import QMouseEvent
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.project_intake_signal import ProjectIntakeSignal
+
+    app = QApplication.instance() or QApplication([])
+    signal = ProjectIntakeSignal(compact=True, active=True)
+    signal.resize(720, 92)
+    signal.show()
+    app.processEvents()
+
+    try:
+        signal.set_animation_phase(0.32)
+        signal.grab()
+        assert 1 in signal._node_hitboxes
+        hover_pos = signal._node_hitboxes[1].center()
+        hover_event = QMouseEvent(
+            QEvent.Type.MouseMove,
+            hover_pos,
+            hover_pos,
+            hover_pos,
+            Qt.MouseButton.NoButton,
+            Qt.MouseButton.NoButton,
+            Qt.KeyboardModifier.NoModifier,
+        )
+        signal.mouseMoveEvent(hover_event)
+        app.processEvents()
+        assert signal._hover_index == 1
+        assert "AI痕迹星体" in signal.toolTip()
     finally:
         signal.hide()
 
@@ -42,7 +79,7 @@ def test_drop_zone_uses_project_intake_signal(monkeypatch) -> None:
         signal = zone.findChild(ProjectIntakeSignal)
         assert signal is not None
         assert signal.accessibleName() == "项目拖入接入坞"
-        assert signal.accessibleDescription() == "项目文件夹接入后会依次进入本地代码、证据索引和复盘路径"
+        assert signal.accessibleDescription() == "项目文件夹接入后会依次进入本地代码、AI 开发痕迹、证据索引和复盘路径"
         assert zone.accessibleName() == "项目接入空状态"
         assert "证据索引" in zone.accessibleDescription()
         pixel_labels = {label.text() for label in zone.findChildren(_PixelLabel)}

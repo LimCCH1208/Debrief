@@ -35,7 +35,7 @@ class DropZone(QWidget):
         self.setAutoFillBackground(False)
         self.setStyleSheet("DropZone { background: transparent; }")
         self.setAccessibleName("项目接入空状态")
-        self.setAccessibleDescription("把项目文件夹拖入窗口后，本地代码会进入证据索引、复盘路径和练习固化")
+        self.setAccessibleDescription("把项目文件夹拖入窗口后，本地代码和 AI 开发痕迹会进入证据索引、复盘路径和练习固化")
         layout = QVBoxLayout(self)
         layout.setContentsMargins(58, 50, 58, 50)
         layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -50,7 +50,7 @@ class DropZone(QWidget):
             "font-weight: 750; background: transparent;"
         )
 
-        hint = QLabel("debrief 会在本地读取代码证据，生成知识负债复盘、下一节课和可练习的修复路径。")
+        hint = QLabel("debrief 会在本地读取代码证据和 AI 开发痕迹，生成知识负债复盘、下一节课和可练习的修复路径。")
         hint.setAlignment(Qt.AlignmentFlag.AlignCenter)
         hint.setWordWrap(True)
         hint.setMaximumWidth(660)
@@ -61,7 +61,7 @@ class DropZone(QWidget):
         self._signal = ProjectIntakeSignal(compact=False, active=True)
         self._signal.setMaximumWidth(820)
 
-        route = QLabel("本地项目  ->  代码证据  ->  AI 复盘  ->  练习固化")
+        route = QLabel("本地项目  ->  AI 痕迹  ->  复盘路线  ->  练习固化")
         route.setAlignment(Qt.AlignmentFlag.AlignCenter)
         route.setStyleSheet(
             f"font-size: 11px; color: {_NODE_DIM}; font-family: {theme.FONT_MONO}; "

@@ -602,3 +602,35 @@ Verification screenshots:
 
 - `tools/test_reports/ui_audit/358_debt_map_learning_orbit_hero_black_parent.png`
 - `tools/test_reports/ui_audit/359_debt_map_learning_orbit_compact_black_parent.png`
+
+## Planetary Orbit Motion Follow-Up
+
+The shared route/graph elements now use selective planetary motion instead of
+static dots:
+
+- `DebtMapWidget` category nodes (`路径 / 概念 / 测试 / 架构 / 依赖`) now have
+  individual low-speed orbital phases, depth, hit boxes, hover magnification,
+  and text-backed tooltips. The animation runs only while visible and obeys
+  Reduce Motion.
+- `ProjectIntakeSignal` now routes `本地代码 -> AI 痕迹 -> 证据索引 -> 复盘路径`
+  with four small planetary nodes. Hovering a node brightens only that planet and
+  exposes its semantic stage, keeping the rest of the intake dock calm.
+- The project transition overlay has been cleaned into a cold-white learning
+  orbit handoff, removing the remaining blue/mint accent rails and old
+  `修复图谱投影舱` language.
+- Pixel typography remains a texture layer for codes, route labels, and small
+  system receipts, following the Geist Pixel idea that bitmap type should be a
+  system extension, not a novelty face.
+
+Reference links:
+
+- https://vercel.com/blog/introducing-geist-pixel
+- https://vercel.com/font
+- https://developer.apple.com/help/app-store-connect/manage-app-accessibility/reduced-motion-evaluation-criteria/
+- https://nothing.tech/
+
+Verification screenshots:
+
+- `tools/test_reports/ui_audit/360_debt_map_planet_hover_orbit.png`
+- `tools/test_reports/ui_audit/361_project_intake_ai_trace_planet_hover.png`
+- `tools/test_reports/ui_audit/362_project_transition_learning_orbit_planets.png`

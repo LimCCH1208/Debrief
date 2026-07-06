@@ -19,17 +19,27 @@ def _alpha(color: str | QColor, value: int) -> QColor:
 class ProjectIntakeSignal(QFrame):
     """Subtle drop-target signal for project intake."""
 
+    _ROUTE_STAGES = [
+        ("代码", "本地项目代码"),
+        ("AI痕迹", "Claude Code / AI 开发痕迹"),
+        ("复盘", "可复盘证据路线"),
+        ("课程", "下一节课与练习"),
+    ]
+
     def __init__(self, *, compact: bool = True, active: bool = True, parent=None):
         super().__init__(parent)
         self._compact = compact
         self._active = active
         self._phase = 0.0
+        self._hover_index: int | None = None
+        self._node_hitboxes: dict[int, QRectF] = {}
         self._timer = QTimer(self)
         self._timer.setInterval(56)
         self._timer.timeout.connect(self._advance)
         self.setAccessibleName("项目拖入接入坞")
-        self.setAccessibleDescription("项目文件夹接入后会依次进入本地代码、证据索引和复盘路径")
-        self.setToolTip("把项目目录拖进来后，debrief 会把本地代码接成证据索引和复盘路径")
+        self.setAccessibleDescription("项目文件夹接入后会依次进入本地代码、AI 开发痕迹、证据索引和复盘路径")
+        self.setToolTip("把项目目录拖进来后，debrief 会把本地代码、AI 痕迹和证据索引接成复盘路径")
+        self.setMouseTracking(True)
         self.setStyleSheet("background: transparent;")
         if compact:
             self.setMinimumHeight(76)
@@ -44,9 +54,9 @@ class ProjectIntakeSignal(QFrame):
     def set_active(self, active: bool) -> None:
         self._active = bool(active)
         self.setAccessibleDescription(
-            "项目接入坞运行中: 本地代码 -> 证据索引 -> 复盘路径"
+            "项目接入坞运行中: 本地代码 -> AI 痕迹 -> 证据索引 -> 复盘路径"
             if self._active
-            else "项目接入坞静止: 本地代码 -> 证据索引 -> 复盘路径"
+            else "项目接入坞静止: 本地代码 -> AI 痕迹 -> 证据索引 -> 复盘路径"
         )
         self._sync_timer()
         self.update()
@@ -64,6 +74,35 @@ class ProjectIntakeSignal(QFrame):
         """Set deterministic animation phase for visual audit screenshots."""
         self._phase = phase % 1.0
         self.update()
+
+    def mouseMoveEvent(self, event):  # noqa: N802 - Qt override
+        pos = event.position() if hasattr(event, "position") else event.pos()
+        next_index = None
+        for index, hitbox in self._node_hitboxes.items():
+            if hitbox.contains(pos):
+                next_index = index
+                break
+        if next_index != self._hover_index:
+            self._hover_index = next_index
+            self._sync_hover_feedback()
+            self.update()
+        super().mouseMoveEvent(event)
+
+    def leaveEvent(self, event):  # noqa: N802 - Qt override
+        if self._hover_index is not None:
+            self._hover_index = None
+            self._sync_hover_feedback()
+            self.update()
+        super().leaveEvent(event)
+
+    def _sync_hover_feedback(self) -> None:
+        if self._hover_index is None:
+            self.unsetCursor()
+            self.setToolTip("把项目目录拖进来后，debrief 会把本地代码、AI 痕迹和证据索引接成复盘路径")
+            return
+        label, detail = self._ROUTE_STAGES[self._hover_index]
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setToolTip(f"{label}星体 · {detail}")
 
     def _sync_timer(self) -> None:
         should_animate = self._active and self.isVisible() and not theme.reduce_motion_enabled()
@@ -167,9 +206,9 @@ class ProjectIntakeSignal(QFrame):
         painter.setFont(meta_font)
         painter.setPen(QColor(theme.FG_FAINT))
         detail = (
-            "本地代码 -> 证据索引 -> 下一节课"
+            "本地代码 -> AI 痕迹 -> 复盘路径"
             if compact
-            else "把任意项目目录拖到窗口，debrief 会接入本地代码、证据索引和下一节课。"
+            else "把任意项目目录拖到窗口，debrief 会接入本地代码、AI 开发痕迹、证据索引和下一节课。"
         )
         painter.drawText(
             QRectF(
@@ -199,7 +238,8 @@ class ProjectIntakeSignal(QFrame):
             )
 
     def _paint_path(self, painter: QPainter, rect: QRectF) -> None:
-        labels = ["本地", "证据", "课程"]
+        self._node_hitboxes = {}
+        labels = [stage[0] for stage in self._ROUTE_STAGES]
         left = rect.left() + 18
         right = rect.right() - 18
         span = max(1.0, right - left)
@@ -215,7 +255,7 @@ class ProjectIntakeSignal(QFrame):
         painter.drawText(
             QRectF(rect.left(), rect.top() - (1 if self._compact else 3), rect.width(), 11),
             Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
-            "LOCAL CODE -> EVIDENCE -> NEXT LESSON",
+            "LOCAL CODE -> AI TRACE -> REVIEW ROUTE",
         )
 
         floor = QRectF(left - 8, rect.bottom() - (18 if self._compact else 24), span + 16, 11 if self._compact else 16)
@@ -280,28 +320,49 @@ class ProjectIntakeSignal(QFrame):
         points = []
         for index in range(len(labels)):
             t = index / (len(labels) - 1)
-            node_y = mid_y + math.sin(t * math.tau * 1.45 + phase) * amp * 0.38
-            points.append(QPointF(left + span * t, node_y))
+            orbit_angle = phase * (0.18 + index * 0.045) + index * math.tau / len(labels)
+            node_y = mid_y + math.sin(t * math.tau * 1.45 + phase) * amp * 0.34
+            drift = QPointF(
+                math.cos(orbit_angle) * (2.8 if not self._compact else 1.8),
+                math.sin(orbit_angle) * (3.4 if not self._compact else 2.2),
+            )
+            points.append(QPointF(left + span * t + drift.x(), node_y + drift.y()))
 
         for index, (label, point) in enumerate(zip(labels, points)):
-            radius = 8.8 if index == 1 else 7.2
+            hovered = index == self._hover_index
+            radius = (8.8 if index in {1, 2} else 7.2) + (2.7 if hovered else 0.0)
             painter.setBrush(QColor(0, 0, 0, 48))
             painter.drawEllipse(
                 QPointF(point.x() + 1.4, point.y() + 2.0),
                 radius + 3.0,
                 radius + 3.0,
             )
-            painter.setBrush(QColor(236, 240, 242, 116 if index == 1 else 70))
-            painter.setPen(QPen(QColor(255, 255, 255, 138 if index == 1 else 86), 1))
+            painter.setBrush(QColor(236, 240, 242, 142 if hovered else (116 if index in {1, 2} else 70)))
+            painter.setPen(
+                QPen(
+                    QColor(255, 255, 255, 176 if hovered else (138 if index in {1, 2} else 86)),
+                    1.15 if hovered else 1.0,
+                )
+            )
             painter.drawEllipse(point, radius, radius)
             painter.setPen(QPen(QColor(255, 255, 255, 62), 0.8))
             painter.setBrush(Qt.BrushStyle.NoBrush)
             painter.drawEllipse(QPointF(point.x() - radius * 0.20, point.y() - radius * 0.24), radius * 0.42, radius * 0.32)
+            if hovered:
+                painter.setPen(QPen(QColor(255, 255, 255, 82), 0.85))
+                painter.drawEllipse(point, radius + 5.4, radius * 0.58 + 2.2)
+                painter.drawEllipse(point, radius * 0.62, radius + 4.8)
+            self._node_hitboxes[index] = QRectF(
+                point.x() - radius - 10,
+                point.y() - radius - 10,
+                radius * 2 + 20,
+                radius * 2 + 34,
+            )
 
             label_font = QFont()
             label_font.setPointSize(8 if not self._compact else 7)
             painter.setFont(label_font)
-            painter.setPen(QColor(theme.FG_DIM))
+            painter.setPen(QColor(theme.FG if hovered else theme.FG_DIM))
             painter.drawText(
                 QRectF(point.x() - 32, rect.bottom() - 16, 64, 14),
                 Qt.AlignmentFlag.AlignCenter,
