@@ -1188,3 +1188,23 @@ Verification screenshots:
 
 - `tools/test_reports/ui_audit/402_onboarding_skip_command_node.png`
 - `tools/test_reports/ui_audit/403_onboarding_skip_command_node_closeup.png`
+
+## Inline Review Collapse Command Follow-Up
+
+The paragraph follow-up composer no longer pairs the black `提问` command with
+a legacy secondary `收起` button:
+
+- The `收起` action is now a quiet collapse command node with a small retreat
+  glyph, side rail, and `HIDE` / `WAIT` pixel state.
+- The node is intentionally lower contrast than `提问`, keeping collapse as a
+  secondary escape while preserving one coherent command language inside the
+  inline review row.
+- No timer or motion was introduced. The input slot and replay signal already
+  own movement when evidence is being generated.
+- The old inline secondary-button QSS was removed. Tests now assert the custom
+  collapse node, accessible name, old-style removal, and unchanged cancelled
+  signal emission.
+
+Verification screenshot:
+
+- `tools/test_reports/ui_audit/404_inline_review_collapse_command_node.png`

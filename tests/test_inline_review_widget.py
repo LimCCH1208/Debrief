@@ -7,6 +7,7 @@ def test_inline_review_widget_question_lifecycle(monkeypatch) -> None:
 
     from debrief.ui.inline_review_widget import (
         InlineReviewWidget,
+        _InlineCollapseButton,
         _InlineQuestionMaterialSlot,
         _InlineReviewErrorCard,
         _InlineSubmitButton,
@@ -15,7 +16,9 @@ def test_inline_review_widget_question_lifecycle(monkeypatch) -> None:
     app = QApplication.instance() or QApplication([])
     widget = InlineReviewWidget()
     submitted: list[str] = []
+    cancelled: list[bool] = []
     widget.submitted.connect(submitted.append)
+    widget.cancelled.connect(lambda: cancelled.append(True))
     widget.show()
     app.processEvents()
 
@@ -28,6 +31,13 @@ def test_inline_review_widget_question_lifecycle(monkeypatch) -> None:
         assert "#F1F3F5" not in widget._submit_btn.styleSheet()
         assert "#FFFFFF" not in widget._submit_btn.styleSheet()
         assert "#090A0C" not in widget._submit_btn.styleSheet()
+        assert isinstance(widget._cancel_btn, _InlineCollapseButton)
+        assert widget._cancel_btn.accessibleName() == "收起段落追问"
+        assert "border: 1px solid" not in widget._cancel_btn.styleSheet()
+        assert "#30343B" not in widget._cancel_btn.styleSheet()
+
+        widget._cancel_btn.click()
+        assert cancelled == [True]
 
         widget._on_submit()
         assert submitted == []

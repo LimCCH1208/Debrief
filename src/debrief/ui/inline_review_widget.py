@@ -23,30 +23,6 @@ _PANEL_BG = "#0D0F12"
 _PANEL_EDGE = "#30343B"
 
 
-INLINE_SECONDARY_QSS = f"""
-QPushButton {{
-    background: transparent;
-    color: {theme.FG_DIM};
-    border: 1px solid #30343B;
-    border-radius: {theme.RADIUS_LG}px;
-    padding: 7px 14px;
-    font-size: 12px;
-    font-weight: 620;
-}}
-QPushButton:hover {{
-    color: {theme.FG};
-    border-color: #747B86;
-}}
-QPushButton:pressed {{
-    background: #15171A;
-}}
-QPushButton:disabled {{
-    color: {theme.FG_FAINT};
-    border-color: #24282E;
-}}
-"""
-
-
 def _mini_md_to_html(md: str) -> str:
     """Tiny markdown renderer used by lesson paragraph labels."""
     out = html.escape(md or "")
@@ -156,6 +132,97 @@ class _InlineSubmitButton(QPushButton):
         tail.lineTo(center.x() - 3.8, center.y() + 5.2)
         tail.lineTo(center.x() + 0.8, center.y() + 3.4)
         painter.drawPath(tail)
+        painter.restore()
+
+
+class _InlineCollapseButton(QPushButton):
+    """Quiet collapse command for paragraph review."""
+
+    def __init__(self, text: str = "收起", parent=None):
+        super().__init__(text, parent)
+        self.setAccessibleName("收起段落追问")
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setMouseTracking(True)
+        self.setMinimumSize(92, 44)
+        self.setStyleSheet("QPushButton { background: transparent; border: none; }")
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        enabled = self.isEnabled()
+        engaged = enabled and (self.underMouse() or self.hasFocus() or self.isDown())
+        pressed = enabled and self.isDown()
+
+        painter.setPen(QPen(_tone(_NODE_MID, 78 if engaged else 36 if enabled else 16), 1.0))
+        painter.setBrush(
+            QColor(
+                8 if not pressed else 14,
+                9 if not pressed else 15,
+                11 if not pressed else 17,
+                204 if enabled else 132,
+            )
+        )
+        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(_tone(_NODE_MID, 88 if engaged else 38 if enabled else 14))
+        painter.drawRoundedRect(
+            QRectF(rect.left() + 1, rect.top() + 7, 2.0, rect.height() - 14),
+            1,
+            1,
+        )
+
+        node = QPointF(rect.left() + 17, rect.center().y())
+        painter.setBrush(QColor(0, 0, 0, 54))
+        painter.drawEllipse(QPointF(node.x() + 1.0, node.y() + 1.6), 7.8, 7.8)
+        painter.setPen(QPen(_tone(_NODE_MID, 108 if enabled else 36), 1.0))
+        painter.setBrush(_tone(_NODE_MID, 18 if enabled else 7))
+        painter.drawEllipse(node, 6.2, 6.2)
+        self._paint_collapse_node(painter, node, enabled)
+
+        code = "HIDE" if enabled else "WAIT"
+        pixel = _pixel_text_size(code, scale=1)
+        _draw_pixel_text(
+            painter,
+            QPointF(rect.right() - pixel.width() - 8, rect.top() + 7),
+            code,
+            scale=1,
+            color=_tone(_NODE_DIM, 154 if enabled else 70),
+        )
+
+        font = painter.font()
+        font.setPointSize(10)
+        font.setBold(True)
+        painter.setFont(font)
+        painter.setPen(QColor(_NODE_HOT if engaged else _NODE_MID if enabled else theme.FG_FAINT))
+        text_width = max(28, int(rect.width() - 42))
+        label = painter.fontMetrics().elidedText(self.text(), Qt.TextElideMode.ElideRight, text_width)
+        painter.drawText(
+            QRectF(rect.left() + 32, rect.top() + 13, text_width, rect.height() - 14),
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+            label,
+        )
+        painter.end()
+
+    def _paint_collapse_node(self, painter: QPainter, center: QPointF, enabled: bool) -> None:
+        painter.save()
+        pen = QPen(_tone(_NODE_MID, 128 if enabled else 42), 1.1)
+        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+        pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+        painter.setPen(pen)
+        painter.drawLine(
+            QPointF(center.x() - 3.8, center.y()),
+            QPointF(center.x() + 3.8, center.y()),
+        )
+        painter.drawLine(
+            QPointF(center.x() - 0.5, center.y() - 3.4),
+            QPointF(center.x() - 3.8, center.y()),
+        )
+        painter.drawLine(
+            QPointF(center.x() - 0.5, center.y() + 3.4),
+            QPointF(center.x() - 3.8, center.y()),
+        )
         painter.restore()
 
 
@@ -641,10 +708,7 @@ class InlineReviewWidget(QFrame):
         self._submit_btn.clicked.connect(self._on_submit)
         row.addWidget(self._submit_btn)
 
-        self._cancel_btn = QPushButton("收起")
-        self._cancel_btn.setAccessibleName("收起段落追问")
-        self._cancel_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self._cancel_btn.setStyleSheet(INLINE_SECONDARY_QSS)
+        self._cancel_btn = _InlineCollapseButton("收起")
         self._cancel_btn.clicked.connect(self.cancelled.emit)
         row.addWidget(self._cancel_btn)
         layout.addLayout(row)
