@@ -4,6 +4,7 @@ from debrief.ui.knowledge_tree_view import (
     KnowledgeTreeView,
     _ConceptRepairActionButton,
     _ConceptSignalStrip,
+    _KnowledgeBackCommandButton,
     _KnowledgeTreeItemDelegate,
     _ROW_KIND_ROLE,
     _atlas_metrics,
@@ -136,6 +137,11 @@ def test_knowledge_tree_view_updates_concept_signal(monkeypatch) -> None:
         assert view._overview.accessibleName() == "知识修复总览"
         assert view._overview.minimumHeight() >= 110
         assert view._summary.objectName() == "knowledgeHeroSummary"
+        assert isinstance(view._back_btn, _KnowledgeBackCommandButton)
+        assert view._back_btn.accessibleName() == "回到代码和聊天"
+        assert "message-circle" not in view._back_btn.styleSheet()
+        assert "border: 1px solid" not in view._back_btn.styleSheet()
+        assert "#30343B" not in view._back_btn.styleSheet()
         assert "2 个概念" in view._overview.accessibleDescription()
         assert "1 个已固化" in view._overview.accessibleDescription()
         assert "当前焦点" in view._overview.accessibleDescription()
@@ -172,6 +178,9 @@ def test_knowledge_tree_view_updates_concept_signal(monkeypatch) -> None:
         assert "#FFFFFF" not in view._inspector._lens._action_button.styleSheet()
         triggered: list[bool] = []
         view.back_to_main.connect(lambda: triggered.append(True))
+        view._back_btn.click()
+        assert triggered == [True]
+        triggered.clear()
         view._inspector._lens._action_button.click()
         assert triggered == [True]
         view._inspector._lens.set_animation_phase(0.38)

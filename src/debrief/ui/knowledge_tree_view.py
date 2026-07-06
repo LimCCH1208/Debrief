@@ -39,29 +39,6 @@ _NODE_MID = "#BBC2CA"
 _NODE_HOT = "#F4F7FA"
 
 
-KNOWLEDGE_SECONDARY_QSS = f"""
-QPushButton {{
-    background: transparent;
-    color: {theme.FG_DIM};
-    border: 1px solid #30343B;
-    border-radius: {theme.RADIUS_LG}px;
-    padding: 7px 14px;
-    font-size: 12px;
-    font-weight: 620;
-}}
-QPushButton:hover {{
-    color: {theme.FG};
-    border-color: #747B86;
-}}
-QPushButton:pressed {{
-    background: #15171A;
-}}
-QPushButton:disabled {{
-    color: {theme.FG_FAINT};
-    border-color: #24282E;
-}}
-"""
-
 _LEVEL_LABEL_ZH = {
     0: "已遇到",
     1: "练习中",
@@ -156,6 +133,100 @@ class _ConceptRepairActionButton(QPushButton):
         path.lineTo(center.x() + 4.2, center.y())
         path.lineTo(center.x() + 0.2, center.y() + 3.5)
         painter.drawPath(path)
+        painter.restore()
+
+
+class _KnowledgeBackCommandButton(QPushButton):
+    """Quiet command node for returning from concept repair to code/chat."""
+
+    def __init__(self, text: str = "回到代码 + 聊天", parent=None):
+        super().__init__(text, parent)
+        self.setAccessibleName("回到代码和聊天")
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setMouseTracking(True)
+        self.setMinimumSize(180, 38)
+        self.setStyleSheet("QPushButton { background: transparent; border: none; }")
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        enabled = self.isEnabled()
+        engaged = enabled and (self.underMouse() or self.hasFocus() or self.isDown())
+        pressed = enabled and self.isDown()
+
+        painter.setPen(QPen(_alpha(_NODE_HOT, 86 if engaged else 42 if enabled else 18), 1.0))
+        painter.setBrush(
+            QColor(
+                9 if not pressed else 15,
+                10 if not pressed else 16,
+                12 if not pressed else 18,
+                214 if enabled else 132,
+            )
+        )
+        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(_alpha(_NODE_HOT, 96 if engaged else 42 if enabled else 16))
+        painter.drawRoundedRect(
+            QRectF(rect.left() + 1.4, rect.top() + 7, 2.0, rect.height() - 14),
+            1,
+            1,
+        )
+
+        node = QPointF(rect.left() + 17, rect.center().y())
+        painter.setBrush(QColor(0, 0, 0, 54))
+        painter.drawEllipse(QPointF(node.x() + 1.0, node.y() + 1.6), 7.8, 7.8)
+        painter.setPen(QPen(_alpha(_NODE_HOT, 112 if enabled else 36), 1.0))
+        painter.setBrush(_alpha(_NODE_HOT, 18 if enabled else 7))
+        painter.drawEllipse(node, 6.2, 6.2)
+        self._paint_back_glyph(painter, node, enabled)
+
+        code = "BACK" if enabled else "WAIT"
+        pixel = _pixel_text_size(code, scale=1)
+        _draw_pixel_text(
+            painter,
+            QPointF(rect.right() - pixel.width() - 8, rect.top() + 7),
+            code,
+            scale=1,
+            color=_alpha(_NODE_DIM, 160 if enabled else 70),
+        )
+
+        font = painter.font()
+        font.setPointSize(10)
+        font.setBold(True)
+        painter.setFont(font)
+        painter.setPen(QColor(_NODE_HOT if engaged else theme.FG if enabled else theme.FG_FAINT))
+        text_width = max(68, int(rect.width() - pixel.width() - 42))
+        label = painter.fontMetrics().elidedText(
+            self.text(), Qt.TextElideMode.ElideRight, text_width
+        )
+        painter.drawText(
+            QRectF(rect.left() + 33, rect.top() + 11, text_width, rect.height() - 12),
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+            label,
+        )
+        painter.end()
+
+    def _paint_back_glyph(self, painter: QPainter, center: QPointF, enabled: bool) -> None:
+        painter.save()
+        pen = QPen(_alpha(_NODE_HOT, 132 if enabled else 42), 1.1)
+        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+        pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+        painter.setPen(pen)
+        painter.drawLine(
+            QPointF(center.x() - 4.2, center.y()),
+            QPointF(center.x() + 4.2, center.y()),
+        )
+        painter.drawLine(
+            QPointF(center.x() - 1.1, center.y() - 3.4),
+            QPointF(center.x() - 4.2, center.y()),
+        )
+        painter.drawLine(
+            QPointF(center.x() - 1.1, center.y() + 3.4),
+            QPointF(center.x() - 4.2, center.y()),
+        )
+        painter.drawEllipse(QPointF(center.x() + 4.6, center.y()), 1.2, 1.2)
         painter.restore()
 
 
@@ -1562,14 +1633,9 @@ class KnowledgeTreeView(QWidget):
         )
         hero_controls.addWidget(self._summary, 0, Qt.AlignmentFlag.AlignTop)
 
-        back = QPushButton("回到代码 + 聊天")
-        try:
-            back.setIcon(load_icon("message-circle", 14, theme.FG))
-        except Exception:
-            pass
-        back.setStyleSheet(KNOWLEDGE_SECONDARY_QSS)
-        back.clicked.connect(self.back_to_main.emit)
-        hero_controls.addWidget(back, 0, Qt.AlignmentFlag.AlignTop)
+        self._back_btn = _KnowledgeBackCommandButton("回到代码 + 聊天")
+        self._back_btn.clicked.connect(self.back_to_main.emit)
+        hero_controls.addWidget(self._back_btn, 0, Qt.AlignmentFlag.AlignTop)
         layout.addWidget(self._overview)
 
         self._signal_strip = _ConceptSignalStrip()

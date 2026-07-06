@@ -1208,3 +1208,23 @@ a legacy secondary `收起` button:
 Verification screenshot:
 
 - `tools/test_reports/ui_audit/404_inline_review_collapse_command_node.png`
+
+## Knowledge Tree Back Command Follow-Up
+
+The concept repair map no longer routes back to code/chat through a legacy
+icon-secondary button:
+
+- The `回到代码 + 聊天` action is now a cold-black return command node with a
+  small back-route glyph, side rail, and `BACK` / `WAIT` pixel state.
+- The command sits inside the overview instrument panel, so moving between
+  concept repair and code/chat feels like following a repair route rather than
+  pressing a generic desktop button.
+- The old `message-circle` icon and knowledge secondary-button QSS were removed
+  from this entry. Concept ledger tree icons remain unchanged in this slice
+  because they serve row identification rather than command affordance.
+- Tests now assert the custom back command, accessible name, old-style removal,
+  and unchanged `back_to_main` signal emission.
+
+Verification screenshot:
+
+- `tools/test_reports/ui_audit/405_knowledge_tree_back_command_node.png`
