@@ -17,7 +17,7 @@ That grammar now appears across:
 - Agent discovery and project diagnosis.
 - Material agent-source cards for choosing Claude Code, Codex, Cursor, and editor memory.
 - Material diagnosis readiness dock for entering the next project review.
-- First-run empty memory state with a selective memory-intake trace.
+- First-run project-memory intake surface with a selective memory trace and static intake receipt.
 - Project memory index cards for recalling what each project actually contains.
 - Project-to-curriculum transition.
 - Material project-handoff projection stage for switching between project memories.
@@ -80,7 +80,7 @@ Lesson rhythm governance: the in-lesson stepper is now a static material checkpo
 
 Onboarding governance: the first curriculum guide now behaves like a path-orientation layer instead of a long tutorial tooltip. It uses short task-focused copy, a three-step progress rail, explicit skip/continue actions, and a restrained focus cutout so users can understand the learning surface without leaving the product context.
 
-Empty-state governance: the first screen no longer shows blank diagnostic containers when agent memory is unavailable. It presents a compact project-memory state with clear source, index, review readiness, and a small memory-intake trace that explains the agent memory -> local index -> review path without animating the rest of the page.
+Empty-state governance: the first screen no longer shows blank diagnostic containers or a template-like empty card when agent memory is unavailable. It presents a product-grade project-memory intake surface with a precise headline, text-backed source/index/replay chips, a selective memory-intake trace, and a static intake receipt that explains the agent memory -> local index -> review path without animating the rest of the page.
 
 Agent-source governance: the top agent choices no longer behave like generic count cards. Each source now reads as a compact source-index chip with a restrained material shell, provenance icon, small project-memory count, recent activity, and a static agent memory -> project index -> replay rail, so the user can choose a memory source without the first screen feeling like a dashboard or KPI strip.
 
@@ -122,6 +122,8 @@ Chat governance: the AI panel now behaves like a code-bound replay composer inst
 - Compact empty memory state: `tools/test_reports/ui_audit/79_agent_discovery_empty_memory_1024.png`
 - Agent memory intake trace: `tools/test_reports/ui_audit/109_agent_memory_intake_trace.png`
 - Compact memory intake trace: `tools/test_reports/ui_audit/110_agent_memory_intake_trace_1024.png`
+- Agent empty intake surface: `tools/test_reports/ui_audit/260_agent_empty_intake_surface.png`
+- Compact agent empty intake surface: `tools/test_reports/ui_audit/261_agent_empty_intake_surface_compact.png`
 - Agent project-intake signal: `tools/test_reports/ui_audit/131_agent_discovery_project_intake_signal.png`
 - Drop-zone project-intake signal: `tools/test_reports/ui_audit/132_drop_zone_project_intake_signal.png`
 - Compact drop-zone project intake: `tools/test_reports/ui_audit/133_drop_zone_project_intake_compact.png`

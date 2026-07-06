@@ -7,7 +7,7 @@ def test_agent_discovery_shows_designed_empty_state(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication
 
-    from debrief.ui.agent_discovery_view import AgentDiscoveryView
+    from debrief.ui.agent_discovery_view import AgentDiscoveryView, _EmptyMemoryStageRail
 
     app = QApplication.instance() or QApplication([])
     view = AgentDiscoveryView()
@@ -19,6 +19,11 @@ def test_agent_discovery_shows_designed_empty_state(monkeypatch) -> None:
         assert view._empty_state.isVisible()
         assert view._empty_state._memory_trace.isVisible()
         assert view._empty_state._memory_trace.accessibleName() == "项目记忆接入轨道"
+        assert "可复盘路线" in view._empty_state._title.text()
+        receipt = view._empty_state.findChild(_EmptyMemoryStageRail)
+        assert receipt is not None
+        assert receipt.accessibleName() == "项目记忆接入凭证"
+        assert "agent 记忆" in receipt.accessibleDescription()
         assert view._drop_signal.accessibleName() == "项目拖入接入信号"
         assert not view._diagnosis.isVisible()
         assert not view._project_list.isVisible()

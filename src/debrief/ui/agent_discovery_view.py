@@ -557,6 +557,7 @@ class DiagnosisPanel(QFrame):
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QBrush(side))
         painter.drawRoundedRect(QRectF(rect.left() + 2, rect.top() + 22, 2, rect.height() - 44), 1, 1)
+
         painter.end()
 
     def set_project(self, project: AgentProject | None, index: dict | None) -> None:
@@ -774,79 +775,186 @@ class _MemoryIntakeTrace(QFrame):
         painter.end()
 
 
+class _EmptyMemoryStageRail(QFrame):
+    """Static intake receipt for the empty project-memory state."""
+
+    _STAGES = (
+        ("来源", "agent 记忆", theme.DEBT_PRIMARY),
+        ("索引", "本地项目", theme.ACCENT),
+        ("复盘", "学习路径", theme.DEBT_RISK),
+    )
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setMinimumHeight(94)
+        self.setMaximumHeight(104)
+        self.setAccessibleName("项目记忆接入凭证")
+        self.setAccessibleDescription(
+            "项目接入步骤: agent 记忆 -> 本地项目 -> 学习路径; 当前等待项目文件夹或 agent 记忆"
+        )
+        self.setStyleSheet("background: transparent; border: none;")
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 1.5, -0.5, -1.5)
+
+        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
+        material.setColorAt(0.0, QColor(255, 255, 255, 8))
+        material.setColorAt(0.38, _with_alpha(theme.DEBT_PRIMARY, 13))
+        material.setColorAt(1.0, QColor(0, 0, 0, 22))
+        painter.setPen(QPen(QColor(255, 255, 255, 16), 1))
+        painter.setBrush(QBrush(material))
+        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+
+        header = QFont()
+        header.setPointSize(7)
+        header.setBold(True)
+        painter.setFont(header)
+        painter.setPen(QPen(QColor(theme.FG_FAINT)))
+        painter.drawText(
+            QRectF(rect.left() + 12, rect.top() + 8, rect.width() - 24, 11),
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+            "INTAKE RECEIPT",
+        )
+        painter.drawText(
+            QRectF(rect.left() + 12, rect.top() + 8, rect.width() - 24, 11),
+            Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
+            "WAITING",
+        )
+
+        content = rect.adjusted(12, 28, -12, -12)
+        cell_w = content.width() / len(self._STAGES)
+        connector_y = content.top() + 21
+        left = content.left() + cell_w * 0.16
+        right = content.right() - cell_w * 0.16
+        painter.setPen(QPen(QColor(0, 0, 0, 42), 2.8))
+        painter.drawLine(QPointF(left, connector_y + 1.3), QPointF(right, connector_y + 1.3))
+        route = QLinearGradient(QPointF(left, connector_y), QPointF(right, connector_y))
+        route.setColorAt(0.0, _with_alpha(theme.DEBT_PRIMARY, 52))
+        route.setColorAt(0.52, _with_alpha(theme.ACCENT, 66))
+        route.setColorAt(1.0, _with_alpha(theme.DEBT_RISK, 38))
+        painter.setPen(QPen(QBrush(route), 1.1))
+        painter.drawLine(QPointF(left, connector_y), QPointF(right, connector_y))
+
+        for index, (label, value, tone) in enumerate(self._STAGES):
+            cell = QRectF(content.left() + cell_w * index, content.top(), cell_w, content.height())
+            if index:
+                divider = QLinearGradient(QPointF(cell.left(), cell.top() + 2), QPointF(cell.left(), cell.bottom() - 2))
+                divider.setColorAt(0.0, QColor(255, 255, 255, 0))
+                divider.setColorAt(0.5, QColor(255, 255, 255, 16))
+                divider.setColorAt(1.0, QColor(255, 255, 255, 0))
+                painter.setPen(QPen(QBrush(divider), 1))
+                painter.drawLine(QPointF(cell.left(), cell.top() + 2), QPointF(cell.left(), cell.bottom() - 2))
+
+            node = QPointF(cell.center().x(), connector_y)
+            radius = 4.8 if index == 1 else 4.1
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(0, 0, 0, 44))
+            painter.drawEllipse(QPointF(node.x() + 1.0, node.y() + 1.5), radius + 1.8, radius + 1.8)
+            node_material = QLinearGradient(
+                QPointF(node.x() - radius, node.y() - radius),
+                QPointF(node.x() + radius, node.y() + radius),
+            )
+            node_material.setColorAt(0.0, QColor(255, 255, 255, 38 if index == 1 else 28))
+            node_material.setColorAt(0.55, _with_alpha(tone, 106 if index == 1 else 76))
+            node_material.setColorAt(1.0, QColor(0, 0, 0, 58))
+            painter.setBrush(QBrush(node_material))
+            painter.setPen(QPen(_with_alpha(tone, 106 if index == 1 else 70), 0.9))
+            painter.drawEllipse(node, radius, radius)
+
+            label_font = QFont()
+            label_font.setPointSize(8)
+            label_font.setBold(True)
+            painter.setFont(label_font)
+            painter.setPen(QPen(QColor(theme.FG if index == 1 else theme.FG_DIM)))
+            painter.drawText(
+                QRectF(cell.left() + 4, content.bottom() - 32, cell.width() - 8, 13),
+                Qt.AlignmentFlag.AlignCenter,
+                label,
+            )
+            value_font = QFont()
+            value_font.setPointSize(8)
+            painter.setFont(value_font)
+            painter.setPen(QPen(QColor(theme.FG_FAINT)))
+            painter.drawText(
+                QRectF(cell.left() + 4, content.bottom() - 17, cell.width() - 8, 12),
+                Qt.AlignmentFlag.AlignCenter,
+                value,
+            )
+        painter.end()
+
+
 class EmptyMemoryPanel(QFrame):
     """Designed empty state for agent discovery before any project is available."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setObjectName("EmptyMemoryPanel")
-        self.setMinimumHeight(250)
-        self.setMaximumHeight(286)
+        self.setMinimumHeight(282)
+        self.setMaximumHeight(326)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self.setAccessibleName("项目记忆空状态")
+        self.setAccessibleDescription(
+            "等待项目接入; 拖入项目文件夹后建立本地索引, 生成知识负债和下一节课"
+        )
         self.setStyleSheet(
             "QFrame#EmptyMemoryPanel { background: transparent; border: none; }"
         )
         root = QHBoxLayout(self)
-        root.setContentsMargins(22, 20, 22, 20)
-        root.setSpacing(24)
+        root.setContentsMargins(24, 24, 24, 24)
+        root.setSpacing(28)
 
         copy = QVBoxLayout()
         copy.setContentsMargins(0, 0, 0, 0)
-        copy.setSpacing(8)
-        eyebrow = QLabel("项目记忆")
+        copy.setSpacing(10)
+        eyebrow = QLabel("PROJECT MEMORY INTAKE")
         eyebrow.setStyleSheet(
             f"background: transparent; color: {theme.ACCENT}; "
-            f"font-size: 11px; font-weight: 700;"
+            f"font-size: 10px; font-weight: 760;"
         )
         copy.addWidget(eyebrow)
 
-        self._title = QLabel("正在等待可复盘的项目")
+        self._title = QLabel("把 AI 开发痕迹变成可复盘路线")
         self._title.setWordWrap(True)
         self._title.setStyleSheet(
             f"background: transparent; color: {theme.FG}; "
-            f"font-size: 20px; font-weight: 750;"
+            f"font-size: 23px; font-weight: 770;"
         )
         copy.addWidget(self._title)
 
-        self._body = QLabel("拖入一个项目文件夹，debrief 会直接建立项目索引。")
+        self._body = QLabel("拖入一个项目文件夹，debrief 会把本地代码、agent 记忆和下一节课接成一条复盘路径。")
         self._body.setWordWrap(True)
-        self._body.setStyleSheet(f"background: transparent; color: {theme.FG_DIM}; font-size: 12px;")
+        self._body.setStyleSheet(f"background: transparent; color: {theme.FG_DIM}; font-size: 13px; line-height: 150%;")
         copy.addWidget(self._body)
+
+        chips = QHBoxLayout()
+        chips.setContentsMargins(0, 2, 0, 0)
+        chips.setSpacing(6)
+        for text, tone in (
+            ("本地索引", "mint"),
+            ("知识负债", "neutral"),
+            ("下一节课", "amber"),
+        ):
+            chips.addWidget(_Chip(text, tone=tone))
+        chips.addStretch(1)
+        copy.addLayout(chips)
         copy.addStretch(1)
 
-        self._detail = QLabel("agent 记忆 · 本地代码 · 下一节课")
+        self._detail = QLabel("等待 Claude Code / Codex / Cursor 记忆，或直接拖入本地项目。")
         self._detail.setWordWrap(True)
         self._detail.setStyleSheet(f"background: transparent; color: {theme.FG_FAINT}; font-size: 11px;")
         copy.addWidget(self._detail)
         root.addLayout(copy, 3)
 
         rail = QVBoxLayout()
-        rail.setContentsMargins(0, 2, 0, 2)
-        rail.setSpacing(8)
+        rail.setContentsMargins(0, 0, 0, 0)
+        rail.setSpacing(10)
         self._memory_trace = _MemoryIntakeTrace()
         rail.addWidget(self._memory_trace)
-        for label, value, tone in (
-            ("来源", "等待 agent 记忆", theme.DEBT_PRIMARY),
-            ("索引", "等待本地项目", theme.ACCENT),
-            ("复盘", "准备生成路径", theme.DEBT_RISK),
-        ):
-            row = QFrame()
-            row.setObjectName("EmptyMemoryRow")
-            row.setStyleSheet(
-                f"QFrame#EmptyMemoryRow {{ background: {theme.BG_SURFACE}; "
-                f"border: 1px solid {theme.BORDER_SOFT}; border-radius: {theme.RADIUS_MD}px; }}"
-            )
-            row_l = QHBoxLayout(row)
-            row_l.setContentsMargins(10, 8, 10, 8)
-            left = QLabel(label)
-            left.setStyleSheet(f"background: transparent; color: {theme.FG_FAINT}; font-size: 11px;")
-            right = QLabel(value)
-            right.setStyleSheet(f"background: transparent; color: {tone}; font-size: 12px; font-weight: 650;")
-            row_l.addWidget(left)
-            row_l.addStretch(1)
-            row_l.addWidget(right)
-            rail.addWidget(row)
+        self._stage_rail = _EmptyMemoryStageRail()
+        rail.addWidget(self._stage_rail)
         rail.addStretch(1)
         root.addLayout(rail, 2)
 
@@ -890,6 +998,24 @@ class EmptyMemoryPanel(QFrame):
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QBrush(side))
         painter.drawRoundedRect(QRectF(rect.left() + 2, rect.top() + 22, 2, rect.height() - 44), 1, 1)
+
+        split_x = rect.left() + rect.width() * 0.58
+        divider = QLinearGradient(QPointF(split_x, rect.top() + 24), QPointF(split_x, rect.bottom() - 24))
+        divider.setColorAt(0.0, QColor(255, 255, 255, 0))
+        divider.setColorAt(0.5, QColor(255, 255, 255, 18))
+        divider.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(divider), 1))
+        painter.drawLine(QPointF(split_x, rect.top() + 24), QPointF(split_x, rect.bottom() - 24))
+
+        baseline = QLinearGradient(
+            QPointF(rect.left() + 22, rect.bottom() - 21),
+            QPointF(rect.right() - 22, rect.bottom() - 21),
+        )
+        baseline.setColorAt(0.0, _with_alpha(theme.DEBT_PRIMARY, 0))
+        baseline.setColorAt(0.38, _with_alpha(theme.DEBT_PRIMARY, 34))
+        baseline.setColorAt(1.0, _with_alpha(theme.DEBT_RISK, 0))
+        painter.setPen(QPen(QBrush(baseline), 0.8))
+        painter.drawLine(QPointF(rect.left() + 22, rect.bottom() - 21), QPointF(rect.right() - 22, rect.bottom() - 21))
         painter.end()
 
 
@@ -1243,9 +1369,9 @@ class AgentDiscoveryView(QWidget):
             self._section_label.hide()
             self._project_list.hide()
             self._empty_state.set_message(
-                "还没找到 agent 记忆",
+                "把 AI 开发痕迹接入可复盘路线",
                 "可以直接拖入一个项目文件夹；等 Claude Code、Codex 或编辑器记录出现后，这里会自动整理复盘入口。",
-                "本机扫描完成 · 等待项目接入",
+                "本机扫描完成 · 等待项目记忆或本地文件夹",
             )
             self._empty_state.show()
 
@@ -1263,9 +1389,9 @@ class AgentDiscoveryView(QWidget):
         else:
             self._diagnosis.hide()
             self._empty_state.set_message(
-                f"{a.name} 暂时没有可复盘项目",
+                f"接入 {a.name} 的可复盘路线",
                 self._empty_message(a.id, a.name),
-                "也可以直接拖入项目文件夹开始复盘",
+                "等待 agent 记忆 · 也可以直接拖入项目文件夹",
             )
             self._empty_state.show()
         other_projects = [
