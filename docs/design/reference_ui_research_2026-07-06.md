@@ -53,3 +53,4 @@ Minimal future means: precise coordinates, quiet material, sparse accent, text-f
 - Replaced the earlier capsule/sweep-light direction with a thin-line coordinate marker.
 - Split file path and line range so compact widths can elide the path while preserving the line target.
 - Kept hover/focus feedback local to the clickable evidence anchor and guarded it with reduced-motion behavior.
+- Reworked the practice readiness fallback as a web-style feature card: headline, concise supporting copy, and a calm concept -> code evidence -> sandbox result preview replace the rigid grid experiment while preserving compact proof.

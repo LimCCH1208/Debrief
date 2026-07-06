@@ -14,11 +14,14 @@ def test_exercise_placeholder_uses_readiness_surface(monkeypatch) -> None:
 
     try:
         assert widget.accessibleName() == "练习验证准备状态"
-        assert widget._title.text() == "等待可练习的概念"
-        assert "Python 验证台" in widget._body.text()
-        assert "概念 → 代码 → 沙箱" in widget._detail.text()
+        assert "Python 沙箱验证题" in widget.accessibleDescription()
+        assert widget._card.accessibleName() == "练习验证网页式待接入卡"
+        assert widget._title.text() == "把概念变成可运行练习"
+        assert "5 秒 Python 沙箱验证题" in widget._body.text()
+        assert "概念 → 代码证据 → 沙箱结果" in widget._detail.text()
         assert isinstance(widget._signal, _PracticeReadinessSignal)
-        assert widget._signal.accessibleName() == "练习准备验证信号"
+        assert widget._signal.accessibleName() == "练习验证网页式预览"
+        assert "练习验证路径" in widget._signal.accessibleDescription()
         combined = " ".join(
             child.text()
             for child in widget.findChildren(type(widget._title))
