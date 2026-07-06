@@ -26,7 +26,6 @@ from PySide6.QtWidgets import (
 
 from . import theme
 from .agent_discovery_view import _PixelLabel, _draw_pixel_text, _pixel_text_size
-from .icon_loader import load_icon
 
 
 _FLAG_NAME = "curriculum_v1"
@@ -38,27 +37,6 @@ _PANEL_SURFACE = "#111318"
 _PANEL_EDGE = "rgba(255,255,255,28)"
 _SEGMENT_ACTIVE = _NODE_HOT
 _SEGMENT_IDLE = "rgba(255,255,255,18)"
-
-_GUIDE_PRIMARY_BTN_QSS = f"""
-QPushButton {{
-    background: {_NODE_HOT};
-    color: #0B0C0F;
-    border: 1px solid rgba(255,255,255,210);
-    border-radius: {theme.RADIUS_LG}px;
-    padding: 7px 16px;
-    font-weight: 700;
-}}
-QPushButton:hover {{
-    background: #FFFFFF;
-    border-color: rgba(255,255,255,235);
-}}
-QPushButton:pressed {{
-    background: #D9DEE4;
-}}
-QPushButton:focus {{
-    border-color: rgba(255,255,255,240);
-}}
-"""
 
 _GUIDE_SECONDARY_BTN_QSS = f"""
 QPushButton {{
@@ -127,6 +105,80 @@ class _GuideGlyph(QFrame):
             painter.setBrush(_alpha(_NODE_HOT if index == 1 else _NODE_MID, 170 if index == 1 else 112))
             painter.drawEllipse(point, 2.0, 2.0)
         painter.end()
+
+
+class _GuidePrimaryButton(QPushButton):
+    """Black path-advance button for the onboarding guide."""
+
+    def __init__(self, text: str = "下一步", parent=None):
+        super().__init__(text, parent)
+        self.setAccessibleName("下一步新手引导")
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setMouseTracking(True)
+        self.setMinimumHeight(38)
+        self.setMinimumWidth(116)
+        self.setStyleSheet("QPushButton { background: transparent; border: none; }")
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        enabled = self.isEnabled()
+        engaged = enabled and (self.underMouse() or self.hasFocus() or self.isDown())
+        pressed = enabled and self.isDown()
+
+        painter.setPen(QPen(_alpha(_NODE_HOT, 96 if engaged else 58 if enabled else 24), 1.0))
+        painter.setBrush(QColor(12 if not pressed else 18, 13 if not pressed else 19, 16 if not pressed else 22, 242 if enabled else 158))
+        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(_alpha(_NODE_HOT, 112 if engaged else 62 if enabled else 20))
+        painter.drawRoundedRect(QRectF(rect.left() + 1, rect.top() + 7, 2.0, rect.height() - 14), 1, 1)
+
+        node = QPointF(rect.left() + 18, rect.center().y())
+        painter.setBrush(QColor(0, 0, 0, 60))
+        painter.drawEllipse(QPointF(node.x() + 1.2, node.y() + 1.8), 8.6, 8.6)
+        painter.setPen(QPen(_alpha(_NODE_HOT, 116 if enabled else 38), 1.0))
+        painter.setBrush(_alpha(_NODE_HOT, 24 if enabled else 8))
+        painter.drawEllipse(node, 7.0, 7.0)
+        self._paint_arrow(painter, node, enabled)
+
+        code = "START" if "开始" in self.text() else "NEXT"
+        pixel = _pixel_text_size(code, scale=1)
+        _draw_pixel_text(
+            painter,
+            QPointF(rect.right() - pixel.width() - 9, rect.top() + 7),
+            code,
+            scale=1,
+            color=_alpha(_NODE_HOT, 74 if enabled else 28),
+        )
+
+        font = painter.font()
+        font.setPointSize(10)
+        font.setBold(True)
+        painter.setFont(font)
+        painter.setPen(QColor(theme.FG if enabled else theme.FG_FAINT))
+        painter.drawText(
+            QRectF(rect.left() + 34, rect.top() + 11, rect.width() - 44, rect.height() - 12),
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+            self.text(),
+        )
+        painter.end()
+
+    def _paint_arrow(self, painter: QPainter, center: QPointF, enabled: bool) -> None:
+        painter.save()
+        pen = QPen(_alpha(_NODE_HOT, 138 if enabled else 42), 1.2)
+        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+        pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+        painter.setPen(pen)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.drawLine(QPointF(center.x() - 3.5, center.y()), QPointF(center.x() + 3.5, center.y()))
+        path = QPainterPath()
+        path.moveTo(center.x() + 0.2, center.y() - 3.6)
+        path.lineTo(center.x() + 4.3, center.y())
+        path.lineTo(center.x() + 0.2, center.y() + 3.6)
+        painter.drawPath(path)
+        painter.restore()
 
 
 def _flag_path() -> Path:
@@ -234,13 +286,8 @@ class _TooltipBox(QFrame):
         self._skip_btn.setStyleSheet(_GUIDE_SECONDARY_BTN_QSS)
         btn_row.addWidget(self._skip_btn)
         btn_row.addStretch(1)
-        self._next_btn = QPushButton("下一步")
+        self._next_btn = _GuidePrimaryButton("下一步")
         self._next_btn.setAccessibleName("下一步新手引导")
-        try:
-            self._next_btn.setIcon(load_icon("play-circle", 14, "#0B0C0F"))
-        except Exception:
-            pass
-        self._next_btn.setStyleSheet(_GUIDE_PRIMARY_BTN_QSS)
         btn_row.addWidget(self._next_btn)
         self._v.addLayout(btn_row)
 

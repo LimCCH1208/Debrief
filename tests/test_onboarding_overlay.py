@@ -6,7 +6,7 @@ def test_onboarding_tooltip_uses_repair_path_progress(monkeypatch, tmp_path) -> 
     monkeypatch.setenv("APPDATA", str(tmp_path))
     from PySide6.QtWidgets import QApplication, QFrame, QWidget
 
-    from debrief.ui.onboarding_overlay import OnboardingOverlay, _SEGMENT_ACTIVE
+    from debrief.ui.onboarding_overlay import OnboardingOverlay, _GuidePrimaryButton, _SEGMENT_ACTIVE
 
     app = QApplication.instance() or QApplication([])
     parent = QWidget()
@@ -29,7 +29,10 @@ def test_onboarding_tooltip_uses_repair_path_progress(monkeypatch, tmp_path) -> 
         assert tooltip.accessibleName() == "课程页新手引导"
         assert tooltip._scope_label.text() == "课程导览"
         assert tooltip._step_label.text() == "STEP 1/3"
+        assert isinstance(tooltip._next_btn, _GuidePrimaryButton)
         assert tooltip._next_btn.text() == "继续"
+        assert "#FFFFFF" not in tooltip._next_btn.styleSheet()
+        assert "#0B0C0F" not in tooltip._next_btn.styleSheet()
         assert _SEGMENT_ACTIVE in tooltip._segments[0].styleSheet()
 
         overlay._on_next()

@@ -871,3 +871,22 @@ middle of the reactor:
 Verification screenshot:
 
 - `tools/test_reports/ui_audit/375_knowledge_focus_action_node.png`
+
+## Onboarding Path Advance Node Follow-Up
+
+The first-run curriculum guide no longer uses a bright white primary button:
+
+- The `继续` / `开始复盘` action is now a custom painted black path-advance
+  node with a small route glyph, side rail, and `NEXT` / `START` pixel status.
+- The guide keeps its existing tooltip, progress segments, target cutout, and
+  completion behavior; only the primary action material was replaced.
+- This keeps the onboarding overlay aligned with the same dematerialized
+  command language as the app shell and concept focus lens, avoiding the old
+  product-tour CTA look.
+- Tests now assert that the guide uses the custom primary node and does not
+  regress to the previous white primary button palette.
+
+Verification screenshots:
+
+- `tools/test_reports/ui_audit/376_onboarding_black_path_button.png`
+- `tools/test_reports/ui_audit/377_onboarding_black_path_button_last.png`
