@@ -686,3 +686,23 @@ than an app-logo badge:
 Verification screenshot:
 
 - `tools/test_reports/ui_audit/363_agent_discovery_source_node_glyphs.png`
+
+## Project Evidence Node Follow-Up
+
+The Agent first screen now carries the same source-node language into project
+memory rows:
+
+- Project rows gained a compact code-evidence aperture that compresses memory
+  cues and technology markers into a single cold-white node. This is the project
+  equivalent of the Agent source glyph, so the page no longer drops back into a
+  generic desktop list after the Agent cards.
+- Hover state is intentionally local: the row border, side rail, bottom signal,
+  and aperture intensity lift, while the rest of the learning surface stays
+  quiet. This follows the Raycast/Apple lesson that affordance should be precise
+  rather than theatrical.
+- The evidence node uses the same Nothing/Vercel extraction as the Agent glyph:
+  dot matrix, thin linework, black shell, and text-backed machine receipts.
+
+Verification screenshot:
+
+- `tools/test_reports/ui_audit/364_agent_discovery_project_evidence_nodes.png`

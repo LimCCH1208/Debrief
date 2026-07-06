@@ -110,7 +110,7 @@ def test_project_card_exposes_memory_index_strip(monkeypatch, tmp_path) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication
 
-    from debrief.ui.agent_discovery_view import ProjectCard, _ProjectMemoryIndexStrip
+    from debrief.ui.agent_discovery_view import ProjectCard, _ProjectEvidenceGlyph, _ProjectMemoryIndexStrip
 
     app = QApplication.instance() or QApplication([])
     project_root = tmp_path / "screen-copilot"
@@ -134,11 +134,18 @@ def test_project_card_exposes_memory_index_strip(monkeypatch, tmp_path) -> None:
 
     try:
         strip = card.findChild(_ProjectMemoryIndexStrip)
+        glyph = card.findChild(_ProjectEvidenceGlyph)
         assert strip is not None
+        assert glyph is not None
         assert card.minimumHeight() >= 150
         assert card.accessibleName() == "项目复盘: screen-copilot"
         assert "AI 桌面屏幕助手" in card.accessibleDescription()
         assert "Python" in card.accessibleDescription()
+        assert glyph.accessibleName() == "项目代码证据节点"
+        assert "3 个记忆线索" in glyph.accessibleDescription()
+        glyph.set_hovered(True)
+        assert glyph._hovered
+        glyph.set_hovered(False)
         assert strip.accessibleName() == "项目记忆索引轨道"
         assert "src" in strip.accessibleDescription()
         assert "Python" in strip.accessibleDescription()

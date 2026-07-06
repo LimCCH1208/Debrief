@@ -700,6 +700,88 @@ class _ProjectMemoryIndexStrip(QFrame):
         painter.end()
 
 
+class _ProjectEvidenceGlyph(QFrame):
+    """Tiny code-evidence aperture for a project memory row."""
+
+    def __init__(self, cue_count: int, tech_count: int, *, compact: bool = False, parent=None):
+        super().__init__(parent)
+        self._cue_count = max(0, int(cue_count or 0))
+        self._tech_count = max(0, int(tech_count or 0))
+        self._compact = compact
+        self._hovered = False
+        self.setFixedSize(44 if compact else 50, 40 if compact else 46)
+        self.setAccessibleName("项目代码证据节点")
+        self.setAccessibleDescription(f"{self._cue_count} 个记忆线索; {self._tech_count} 个技术标记")
+        self.setStyleSheet("background: transparent; border: none;")
+
+    def set_hovered(self, hovered: bool) -> None:
+        if self._hovered != hovered:
+            self._hovered = hovered
+            self.update()
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        active = self._hovered
+        alpha = 36 if active else 22
+
+        painter.setPen(QPen(QColor(255, 255, 255, alpha), 0.9))
+        painter.setBrush(QColor(3, 4, 6, 166 if active else 128))
+        painter.drawRoundedRect(rect, 6, 6)
+
+        for x_index in range(4):
+            for y_index in range(3):
+                if (x_index + y_index + self._cue_count) % 3 == 0 and not active:
+                    continue
+                point = QPointF(rect.left() + 7 + x_index * 8, rect.top() + 7 + y_index * 8)
+                painter.setPen(Qt.PenStyle.NoPen)
+                painter.setBrush(QColor(236, 240, 242, 34 + x_index * 8 + (16 if active else 0)))
+                painter.drawEllipse(point, 0.8, 0.8)
+
+        center = QPointF(rect.left() + rect.width() * 0.48, rect.center().y() + 1)
+        radius = 9.8 if not self._compact else 8.0
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(QColor(255, 255, 255, 42 if active else 24), 0.85))
+        painter.drawEllipse(center, radius, radius * 0.72)
+        painter.drawEllipse(center, radius * 0.72, radius)
+
+        path = QPainterPath()
+        path.moveTo(center.x() - radius * 0.82, center.y() + 1)
+        path.cubicTo(
+            center.x() - radius * 0.20,
+            center.y() - radius * 0.74,
+            center.x() + radius * 0.24,
+            center.y() + radius * 0.82,
+            center.x() + radius * 0.86,
+            center.y() - 1,
+        )
+        painter.setPen(QPen(QColor(246, 248, 250, 110 if active else 72), 0.9))
+        painter.drawPath(path)
+
+        score = min(5, self._cue_count + self._tech_count)
+        for index in range(3):
+            t = (index + 1) / 4
+            point = QPointF(
+                center.x() - radius * 0.82 + radius * 1.64 * t,
+                center.y() + math.sin(t * math.pi * 2.0 + score) * radius * 0.34,
+            )
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(246, 248, 250, 94 if index == 1 else 58))
+            painter.drawEllipse(point, 1.8 if index == 1 else 1.35, 1.8 if index == 1 else 1.35)
+
+        code = f"{self._cue_count:02d}"
+        _draw_pixel_text(
+            painter,
+            QPointF(rect.right() - _pixel_text_size(code, scale=1).width() - 4, rect.top() + 5),
+            code,
+            scale=1,
+            color=QColor(247, 249, 251, 164 if active else 108),
+        )
+        painter.end()
+
+
 class ProjectCard(QFrame):
     """A review-ready project row rendered inside the list widget."""
     clicked = Signal()
@@ -707,8 +789,11 @@ class ProjectCard(QFrame):
     def __init__(self, project: AgentProject, index: dict, *, compact_row: bool = False, parent=None):
         super().__init__(parent)
         self._compact_row = compact_row
+        self._hovered = False
+        self._evidence_glyph: _ProjectEvidenceGlyph | None = None
         self.setObjectName("ProjectCard")
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setStyleSheet("QFrame#ProjectCard { background: transparent; border: none; }")
         self.setMinimumHeight(150 if compact_row else 206)
         root = QVBoxLayout(self)
@@ -742,6 +827,9 @@ class ProjectCard(QFrame):
         head = QHBoxLayout()
         head.setContentsMargins(0, 0, 0, 0)
         head.setSpacing(10)
+        self._evidence_glyph = _ProjectEvidenceGlyph(len(cues), len(tech), compact=compact_row)
+        head.addWidget(self._evidence_glyph, 0, Qt.AlignmentFlag.AlignTop)
+
         name = QLabel(title)
         name.setWordWrap(True)
         name.setStyleSheet(f"color: {theme.FG}; font-size: 15px; font-weight: 720; background: transparent;")
@@ -751,7 +839,7 @@ class ProjectCard(QFrame):
         action = QLabel("进入复盘")
         action.setStyleSheet(
             f"color: {theme.FG}; font-size: 12px; font-weight: 680; "
-            "background: rgba(255,255,255,9); border: 1px solid rgba(255,255,255,54); "
+            "background: rgba(255,255,255,5); border: 1px solid rgba(255,255,255,36); "
             f"border-radius: {theme.RADIUS_LG}px; padding: 4px 10px;"
         )
         head.addWidget(action)
@@ -793,31 +881,52 @@ class ProjectCard(QFrame):
 
         root.addWidget(_ProjectMemoryIndexStrip(cues, tech, order, compact=compact_row))
 
+    def enterEvent(self, event):  # noqa: N802 - Qt override
+        self._hovered = True
+        if self._evidence_glyph:
+            self._evidence_glyph.set_hovered(True)
+        self.update()
+        super().enterEvent(event)
+
+    def leaveEvent(self, event):  # noqa: N802 - Qt override
+        self._hovered = False
+        if self._evidence_glyph:
+            self._evidence_glyph.set_hovered(False)
+        self.update()
+        super().leaveEvent(event)
+
     def paintEvent(self, event):  # noqa: N802 - Qt override
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
 
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(0, 0, 0, 60))
+        painter.setBrush(QColor(0, 0, 0, 66 if self._hovered else 52))
         painter.drawRoundedRect(rect.adjusted(2.0, 5.0, -2.0, 2.0), theme.RADIUS_LG + 1, theme.RADIUS_LG + 1)
 
-        border = theme.FOCUS_RING if self.hasFocus() else theme.BORDER_SOFT
-        painter.setPen(QPen(QColor(border), 1.0))
-        painter.setBrush(QColor(12, 14, 16, 236))
+        border = QColor(theme.FOCUS_RING) if self.hasFocus() else QColor(255, 255, 255, 32 if self._hovered else 16)
+        painter.setPen(QPen(border, 1.0))
+        painter.setBrush(QColor(8, 9, 11, 242 if self._hovered else 232))
         painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
 
         inset = rect.adjusted(7, 7, -7, -7)
-        painter.setPen(QPen(QColor(255, 255, 255, 8), 0.8))
+        painter.setPen(QPen(QColor(255, 255, 255, 14 if self._hovered else 7), 0.8))
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.drawRoundedRect(inset, theme.RADIUS_MD, theme.RADIUS_MD)
 
-        painter.setPen(QPen(QColor(255, 255, 255, 30), 1.0))
+        painter.setPen(QPen(QColor(255, 255, 255, 42 if self._hovered else 24), 1.0))
         painter.drawLine(QPointF(rect.left() + 14, rect.top() + 1.2), QPointF(rect.right() - 14, rect.top() + 1.2))
 
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(236, 240, 242, 58))
+        painter.setBrush(QColor(236, 240, 242, 82 if self._hovered else 48))
         painter.drawRoundedRect(QRectF(rect.left() + 2, rect.top() + 20, 2, rect.height() - 40), 1, 1)
+
+        signal = QLinearGradient(QPointF(rect.left() + 18, rect.bottom() - 1), QPointF(rect.right() - 18, rect.bottom() - 1))
+        signal.setColorAt(0.0, QColor(255, 255, 255, 0))
+        signal.setColorAt(0.48, QColor(255, 255, 255, 36 if self._hovered else 14))
+        signal.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(signal), 0.8))
+        painter.drawLine(QPointF(rect.left() + 18, rect.bottom() - 1.4), QPointF(rect.right() - 18, rect.bottom() - 1.4))
 
         painter.end()
         super().paintEvent(event)
