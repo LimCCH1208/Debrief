@@ -751,11 +751,17 @@ class _ProjectEvidenceGlyph(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
         active = self._hovered
-        alpha = 36 if active else 22
+        alpha = 42 if active else 24
 
-        painter.setPen(QPen(QColor(255, 255, 255, alpha), 0.9))
-        painter.setBrush(QColor(3, 4, 6, 166 if active else 128))
-        painter.drawRoundedRect(rect, 6, 6)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(QColor(255, 255, 255, alpha), 0.75))
+        corner = 7.0
+        painter.drawLine(QPointF(rect.left(), rect.top() + corner), QPointF(rect.left(), rect.top()))
+        painter.drawLine(QPointF(rect.left(), rect.top()), QPointF(rect.left() + corner, rect.top()))
+        painter.drawLine(QPointF(rect.right() - corner, rect.top()), QPointF(rect.right(), rect.top()))
+        painter.drawLine(QPointF(rect.right(), rect.top()), QPointF(rect.right(), rect.top() + corner))
+        painter.drawLine(QPointF(rect.left(), rect.bottom() - corner), QPointF(rect.left(), rect.bottom()))
+        painter.drawLine(QPointF(rect.left(), rect.bottom()), QPointF(rect.left() + corner, rect.bottom()))
 
         for x_index in range(4):
             for y_index in range(3):
@@ -763,13 +769,13 @@ class _ProjectEvidenceGlyph(QFrame):
                     continue
                 point = QPointF(rect.left() + 7 + x_index * 8, rect.top() + 7 + y_index * 8)
                 painter.setPen(Qt.PenStyle.NoPen)
-                painter.setBrush(QColor(236, 240, 242, 34 + x_index * 8 + (16 if active else 0)))
-                painter.drawEllipse(point, 0.8, 0.8)
+                painter.setBrush(QColor(236, 240, 242, 30 + x_index * 7 + (18 if active else 0)))
+                painter.drawEllipse(point, 0.65, 0.65)
 
         center = QPointF(rect.left() + rect.width() * 0.48, rect.center().y() + 1)
         radius = 9.8 if not self._compact else 8.0
         painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(QPen(QColor(255, 255, 255, 42 if active else 24), 0.85))
+        painter.setPen(QPen(QColor(255, 255, 255, 48 if active else 26), 0.75))
         painter.drawEllipse(center, radius, radius * 0.72)
         painter.drawEllipse(center, radius * 0.72, radius)
 
@@ -926,21 +932,33 @@ class ProjectCard(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
 
-        border = QColor(theme.FOCUS_RING) if self.hasFocus() else QColor(255, 255, 255, 32 if self._hovered else 16)
-        painter.setPen(QPen(border, 1.0))
-        painter.setBrush(QColor(5, 6, 8, 226 if self._hovered else 206))
+        border = QColor(theme.FOCUS_RING) if self.hasFocus() else QColor(255, 255, 255, 28 if self._hovered else 11)
+        painter.setPen(QPen(border, 0.9))
+        painter.setBrush(QColor(0, 0, 0, 112 if self._hovered else 72))
         painter.drawRoundedRect(rect, 7, 7)
 
-        inset = rect.adjusted(7, 7, -7, -7)
-        painter.setPen(QPen(QColor(255, 255, 255, 14 if self._hovered else 7), 0.8))
+        deck_y = rect.bottom() - 37
+        deck = QPolygonF([
+            QPointF(rect.left() + 18, deck_y - 8),
+            QPointF(rect.right() - 20, deck_y - 8),
+            QPointF(rect.right() - 8, rect.bottom() - 12),
+            QPointF(rect.left() + 8, rect.bottom() - 12),
+        ])
+        painter.setPen(QPen(QColor(255, 255, 255, 10 if self._hovered else 5), 0.65))
         painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.drawRoundedRect(inset, theme.RADIUS_MD, theme.RADIUS_MD)
+        painter.drawPolygon(deck)
+        for index in range(5):
+            t = index / 4
+            x_top = deck.at(0).x() + (deck.at(1).x() - deck.at(0).x()) * t
+            x_bottom = deck.at(3).x() + (deck.at(2).x() - deck.at(3).x()) * t
+            painter.setPen(QPen(QColor(255, 255, 255, 6 if self._hovered else 3), 0.55))
+            painter.drawLine(QPointF(x_top, deck_y - 8), QPointF(x_bottom, rect.bottom() - 12))
 
-        painter.setPen(QPen(QColor(255, 255, 255, 42 if self._hovered else 24), 1.0))
+        painter.setPen(QPen(QColor(255, 255, 255, 34 if self._hovered else 16), 0.8))
         painter.drawLine(QPointF(rect.left() + 14, rect.top() + 1.2), QPointF(rect.right() - 14, rect.top() + 1.2))
 
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(236, 240, 242, 66 if self._hovered else 36))
+        painter.setBrush(QColor(236, 240, 242, 54 if self._hovered else 24))
         painter.drawRoundedRect(QRectF(rect.left() + 2, rect.top() + 20, 1.6, rect.height() - 40), 0.8, 0.8)
 
         signal = QLinearGradient(QPointF(rect.left() + 18, rect.bottom() - 1), QPointF(rect.right() - 18, rect.bottom() - 1))
@@ -985,8 +1003,8 @@ class _DiagnosisReadinessRail(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 3.5, -0.5, -2.5)
 
-        painter.setPen(QPen(QColor(255, 255, 255, 16), 1.0))
-        painter.setBrush(QColor(9, 10, 12, 224))
+        painter.setPen(QPen(QColor(255, 255, 255, 12), 0.8))
+        painter.setBrush(QColor(0, 0, 0, 72))
         painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
 
         labels = ("索引", "缺口", "课程")
@@ -1061,8 +1079,8 @@ class _DiagnosisReadinessDock(QFrame):
         action = QLabel("进入诊断")
         action.setAlignment(Qt.AlignmentFlag.AlignCenter)
         action.setStyleSheet(
-            "color: #F4F7FA; background: rgba(255,255,255,10); "
-            "border: 1px solid rgba(255,255,255,62); border-radius: 12px; "
+            "color: #F4F7FA; background: rgba(255,255,255,4); "
+            "border: 1px solid rgba(255,255,255,46); border-radius: 12px; "
             f"padding: 9px 14px; font-size: 13px; font-weight: 760;"
         )
         layout.addWidget(action)
@@ -1078,15 +1096,11 @@ class _DiagnosisReadinessDock(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
 
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(0, 0, 0, 46))
-        painter.drawRoundedRect(rect.adjusted(2.0, 4.0, -2.0, 2.0), theme.RADIUS_LG + 1, theme.RADIUS_LG + 1)
-
-        painter.setPen(QPen(QColor(255, 255, 255, 16), 1.0))
-        painter.setBrush(QColor(12, 14, 16, 236))
+        painter.setPen(QPen(QColor(255, 255, 255, 13), 0.9))
+        painter.setBrush(QColor(0, 0, 0, 108))
         painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
 
-        painter.setPen(QPen(QColor(255, 255, 255, 28), 1.0))
+        painter.setPen(QPen(QColor(255, 255, 255, 24), 0.8))
         painter.drawLine(QPointF(rect.left() + 10, rect.top() + 1.2), QPointF(rect.right() - 10, rect.top() + 1.2))
         painter.end()
         super().paintEvent(event)
@@ -1338,15 +1352,24 @@ class DiagnosisPanel(QFrame):
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
 
         border = theme.FOCUS_RING if self.hasFocus() else theme.BORDER
-        painter.setPen(QPen(QColor(border), 1))
-        painter.setBrush(QColor(5, 6, 8, 220))
+        painter.setPen(QPen(QColor(border), 0.9))
+        painter.setBrush(QColor(0, 0, 0, 86))
         painter.drawRoundedRect(rect, 7, 7)
 
-        painter.setPen(QPen(QColor(255, 255, 255, 32), 1.0))
+        horizon = rect.top() + rect.height() * 0.72
+        vanishing = QPointF(rect.left() + rect.width() * 0.60, horizon - 28)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(QColor(255, 255, 255, 6), 0.65))
+        for index in range(6):
+            y = horizon + index * rect.height() * 0.038
+            painter.drawLine(QPointF(rect.left() + 38, y), vanishing)
+            painter.drawLine(vanishing, QPointF(rect.right() - 38, y + index * 2))
+
+        painter.setPen(QPen(QColor(255, 255, 255, 24), 0.85))
         painter.drawLine(QPointF(rect.left() + 16, rect.top() + 1.2), QPointF(rect.right() - 16, rect.top() + 1.2))
 
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(236, 240, 242, 54))
+        painter.setBrush(QColor(236, 240, 242, 42))
         painter.drawRoundedRect(QRectF(rect.left() + 2, rect.top() + 22, 1.6, rect.height() - 44), 0.8, 0.8)
 
         painter.end()
