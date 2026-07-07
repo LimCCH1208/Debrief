@@ -8,7 +8,7 @@ from typing import Callable
 
 from PySide6.QtCore import QEvent, QPointF, QRectF, QObject, QSize, Qt, QThread, QTimer, Signal
 from PySide6.QtGui import (
-    QBrush, QColor, QFont, QKeyEvent, QLinearGradient, QPainter, QPainterPath, QPen, QRadialGradient,
+    QBrush, QColor, QFont, QKeyEvent, QLinearGradient, QPainter, QPainterPath, QPen,
     QPolygonF, QTextCharFormat, QTextCursor, QTextLength, QTextTableCellFormat, QTextTableFormat,
 )
 from PySide6.QtWidgets import (
@@ -708,6 +708,9 @@ class _ChatRepairLens(QWidget):
     def sizeHint(self) -> QSize:
         return QSize(420, 300)
 
+    def uses_source_ports(self) -> bool:
+        return True
+
     def set_context(self, file_path: str | None, line: int | None, line_text: str | None) -> None:
         self._file_path = file_path or ""
         self._line = max(0, int(line or 0))
@@ -763,7 +766,13 @@ class _ChatRepairLens(QWidget):
             stretch = 0.52 + layer * 0.18
             alpha = 42 - layer * 10
             painter.setPen(QPen(QColor(255, 255, 255, alpha), 0.8))
-            painter.drawEllipse(center, radius * (0.78 + layer * 0.18), radius * stretch)
+            width = radius * (1.56 + layer * 0.36)
+            height = radius * stretch * 2
+            painter.drawRoundedRect(
+                QRectF(center.x() - width / 2, center.y() - height / 2, width, height),
+                7.0,
+                7.0,
+            )
 
         points = [
             ("代码证据", -0.55),
@@ -786,19 +795,19 @@ class _ChatRepairLens(QWidget):
         painter.drawLine(tail, pulse)
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QColor(255, 255, 255, 104))
-        painter.drawEllipse(pulse, 2.7, 2.7)
+        painter.drawRect(QRectF(pulse.x() - 2.2, pulse.y() - 2.2, 4.4, 4.4))
 
         for idx, (label, _offset) in enumerate(points):
             point = node_points[idx]
             active = idx == (0 if self._file_path else 1)
-            node_r = 7 if active else 5.4
-            painter.setBrush(QColor(0, 0, 0, 42))
-            painter.drawEllipse(QPointF(point.x() + 1.2, point.y() + 2), node_r + 2, node_r + 2)
-            painter.setBrush(QColor(255, 255, 255, 42 if active else 18))
-            painter.drawEllipse(point, node_r, node_r)
-            painter.setBrush(Qt.BrushStyle.NoBrush)
-            painter.setPen(QPen(QColor(255, 255, 255, 100 if active else 48), 1.0))
-            painter.drawEllipse(point, node_r, node_r)
+            size = 16.0 if active else 12.8
+            _paint_source_port(
+                painter,
+                QRectF(point.x() - size / 2, point.y() - size / 2, size, size),
+                enabled=True,
+                active=active,
+                engaged=active,
+            )
 
             font = QFont()
             font.setPointSize(8)
@@ -862,6 +871,9 @@ class _ChatReplayHelix(QWidget):
 
     def sizeHint(self) -> QSize:
         return QSize(198, 78)
+
+    def uses_source_ports(self) -> bool:
+        return True
 
     def set_state(self, mode: str, phase: float) -> None:
         self._mode = mode if mode in {"running", "error"} else "running"
@@ -954,13 +966,14 @@ class _ChatReplayHelix(QWidget):
         for index, label in enumerate(self._STAGES):
             x = left + width * index / max(1, len(self._STAGES) - 1)
             active = index == active_index
-            radius = 6.8 if active else 5.2
-            painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(0, 0, 0, 52))
-            painter.drawEllipse(QPointF(x + 1.2, center_y + 2.0), radius + 2.6, radius + 2.6)
-            painter.setPen(QPen(QColor(255, 255, 255, 104 if active else 48), 1.0))
-            painter.setBrush(QColor(255, 255, 255, 42 if active else 18))
-            painter.drawEllipse(QPointF(x, center_y), radius, radius)
+            size = 15.8 if active else 12.0
+            _paint_source_port(
+                painter,
+                QRectF(x - size / 2, center_y - size / 2, size, size),
+                enabled=True,
+                active=active,
+                engaged=active and self._mode == "running",
+            )
 
             font = QFont()
             font.setPointSize(7)
@@ -1008,6 +1021,9 @@ class _ChatReplaySignal(QFrame):
         self._timer = QTimer(self)
         self._timer.setInterval(46)
         self._timer.timeout.connect(self._advance)
+
+    def uses_source_ports(self) -> bool:
+        return True
 
     def show_running(self, context_label: str | None = None) -> None:
         self._visibility_token += 1

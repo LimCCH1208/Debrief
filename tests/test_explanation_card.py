@@ -20,7 +20,10 @@ def test_explanation_card_tracks_completed_choices(monkeypatch) -> None:
 
         assert emitted == ["principle"]
         assert card.completed_count() == 1
+        assert card.uses_source_ports()
+        assert card._rail.uses_source_ports()
         assert all(isinstance(button, _ExpansionChoiceButton) for button in card._buttons.values())
+        assert all(button.uses_source_port() for button in card._buttons.values())
         assert not card._buttons["principle"].isEnabled()
         assert card._buttons["principle"].accessibleName() == "已展开原理"
         assert card._progress_label.text() == "PATH 1/3"

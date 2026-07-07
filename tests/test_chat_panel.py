@@ -29,6 +29,7 @@ def test_chat_panel_composer_scope_and_send(monkeypatch) -> None:
         assert isinstance(panel._input_shell, _ComposerInputShell)
         assert isinstance(panel._send_btn, _SendNodeButton)
         assert isinstance(panel._quick_btn, _LineExplainCommandButton)
+        assert panel._lens.uses_source_ports()
         assert panel._composer.uses_source_ports()
         assert panel._composer_route.uses_source_ports()
         assert panel._input_shell.uses_source_ports()
@@ -215,6 +216,8 @@ def test_chat_panel_thinking_uses_replay_signal(monkeypatch) -> None:
         assert panel._thinking_signal.isVisible()
         assert panel._thinking_signal._title_label.text() == "复盘信号生成中"
         assert "第 12 行" in panel._thinking_signal._meta_label.text()
+        assert panel._thinking_signal.uses_source_ports()
+        assert panel._thinking_signal._helix.uses_source_ports()
         assert panel._thinking_signal._timer.isActive()
 
         panel.append_assistant_chunk("解释内容")

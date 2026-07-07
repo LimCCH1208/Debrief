@@ -244,6 +244,11 @@ Spline, Vercel, and Nothing without feeling cheap.
   system: run command, repair path, sandbox receipt, output intake, header
   status, and validation bench all drop circular status bulbs and radial fields
   for bracketed source ports, square pulses, and low-power line motion.
+- Explanation and chat-generation states now share that same replay language:
+  branch expansion choices, progress rail, selected-line repair lens, and AI
+  replay signal replace circular branch nodes, helix bulbs, and radial ambient
+  fields with bracketed source ports, rectangular scan frames, and restrained
+  route motion.
 
 ## Visual Evidence Captured
 
