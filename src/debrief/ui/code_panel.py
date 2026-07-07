@@ -67,7 +67,7 @@ def _code_metrics(text: str) -> dict[str, int]:
     return {"lines": len(lines), "non_empty": non_empty, "symbols": symbols, "classes": classes}
 
 
-def _paint_product_surface(
+def _paint_source_surface(
     painter: QPainter,
     rect: QRectF,
     *,
@@ -76,22 +76,23 @@ def _paint_product_surface(
     edge_alpha: int = 15,
     radius: float = 8.0,
 ) -> None:
+    _ = radius
     base = QColor(theme.BG_ELEVATED if active else theme.BG_PANEL)
     base.setAlpha(132 if active else 86)
     painter.setPen(Qt.PenStyle.NoPen)
     painter.setBrush(base)
-    painter.drawRoundedRect(rect, radius, radius)
+    painter.drawRect(rect)
 
-    material = QLinearGradient(rect.topLeft(), rect.bottomRight())
-    material.setColorAt(0.0, QColor(255, 255, 255, min(14, fill_alpha + (5 if active else 2))))
-    material.setColorAt(0.50, QColor(255, 255, 255, max(1, fill_alpha // 3)))
-    material.setColorAt(1.0, QColor(0, 0, 0, 18 if active else 12))
-    painter.setBrush(QBrush(material))
-    painter.drawRoundedRect(rect.adjusted(0.5, 0.5, -0.5, -0.5), radius, radius)
+    field_wash = QLinearGradient(rect.topLeft(), rect.bottomRight())
+    field_wash.setColorAt(0.0, QColor(255, 255, 255, min(14, fill_alpha + (5 if active else 2))))
+    field_wash.setColorAt(0.50, QColor(255, 255, 255, max(1, fill_alpha // 3)))
+    field_wash.setColorAt(1.0, QColor(0, 0, 0, 18 if active else 12))
+    painter.setBrush(QBrush(field_wash))
+    painter.drawRect(rect.adjusted(0.5, 0.5, -0.5, -0.5))
 
     painter.setBrush(Qt.BrushStyle.NoBrush)
     painter.setPen(QPen(QColor(255, 255, 255, edge_alpha + (9 if active else 0)), 0.68))
-    painter.drawRoundedRect(rect, radius, radius)
+    painter.drawRect(rect)
 
 
 def _paint_source_port(
@@ -102,12 +103,12 @@ def _paint_source_port(
     engaged: bool = False,
 ) -> None:
     if active or engaged:
-        material = QLinearGradient(port.topLeft(), port.bottomRight())
-        material.setColorAt(0.0, QColor(255, 255, 255, 14 if active else 9))
-        material.setColorAt(0.48, QColor(174, 231, 255, 7 if active else 3))
-        material.setColorAt(1.0, QColor(255, 255, 255, 0))
+        field_wash = QLinearGradient(port.topLeft(), port.bottomRight())
+        field_wash.setColorAt(0.0, QColor(255, 255, 255, 14 if active else 9))
+        field_wash.setColorAt(0.48, QColor(174, 231, 255, 7 if active else 3))
+        field_wash.setColorAt(1.0, QColor(255, 255, 255, 0))
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QBrush(material))
+        painter.setBrush(QBrush(field_wash))
         painter.drawRect(port.adjusted(1.0, 1.0, -1.0, -1.0))
 
     corner = min(4.2, max(2.4, port.width() * 0.24))
@@ -384,11 +385,7 @@ class CodeView(QPlainTextEdit):
             )
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QColor(246, 248, 250, 154))
-            painter.drawRoundedRect(
-                QRectF(rect.left() + 7.0, line_center_y - 8.5, 2.0, 17.0),
-                1.0,
-                1.0,
-            )
+            painter.drawRect(QRectF(rect.left() + 7.0, line_center_y - 8.5, 2.0, 17.0))
             _paint_source_port(
                 painter,
                 QRectF(rect.left() + 3.8, line_center_y - 7.2, 10.4, 14.4),
@@ -506,7 +503,7 @@ class _CodeEvidenceIntakeSignal(QWidget):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 3.5, -0.5, -3.5)
 
-        _paint_product_surface(painter, rect, fill_alpha=3, edge_alpha=10, radius=8.0)
+        _paint_source_surface(painter, rect, fill_alpha=3, edge_alpha=10, radius=8.0)
 
         floor = rect.adjusted(26, rect.height() * 0.52, -26, -14)
         vanish = QPointF(rect.center().x(), rect.top() + 16)
@@ -533,7 +530,7 @@ class _CodeEvidenceIntakeSignal(QWidget):
         scan_rect = QRectF(scan_left, y - 24, 68, 48)
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.setPen(QPen(QColor(255, 255, 255, 18), 0.7))
-        painter.drawRoundedRect(scan_rect, 8.0, 8.0)
+        painter.drawRect(scan_rect)
 
         for offset in (-11, 0, 11):
             painter.setPen(QPen(QColor(255, 255, 255, 18), 1))
@@ -565,18 +562,18 @@ class _CodeEvidenceIntakeSignal(QWidget):
         painter.end()
 
 
-class _CodeEvidenceIntakeCard(QFrame):
-    """Text-backed empty state before code evidence is available."""
+class _CodeEvidenceIntakeField(QFrame):
+    """Text-backed empty field before code evidence is available."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setObjectName("CodeEvidenceIntakeCard")
+        self.setObjectName("CodeEvidenceIntakeField")
         self.setAccessibleName("代码证据接入空状态")
         self.setMinimumHeight(320)
         self.setMaximumHeight(390)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self.setStyleSheet(
-            "QFrame#CodeEvidenceIntakeCard { background: transparent; border: none; }"
+            "QFrame#CodeEvidenceIntakeField { background: transparent; border: none; }"
             "QLabel { background: transparent; }"
         )
         root = QVBoxLayout(self)
@@ -663,10 +660,10 @@ class _CodeEvidenceIntakeCard(QFrame):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-        _paint_product_surface(painter, rect, fill_alpha=4, edge_alpha=12, radius=9.0)
+        _paint_source_surface(painter, rect, fill_alpha=4, edge_alpha=12, radius=9.0)
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QColor(238, 242, 244, 28))
-        painter.drawRoundedRect(QRectF(rect.left() + 2, rect.top() + 24, 1.2, rect.height() - 48), 0.6, 0.6)
+        painter.drawRect(QRectF(rect.left() + 2, rect.top() + 24, 1.2, rect.height() - 48))
         horizon = QPointF(rect.left() + rect.width() * 0.50, rect.top() + rect.height() * 0.44)
         painter.setPen(QPen(QColor(255, 255, 255, 5), 0.65))
         for index in range(7):
@@ -706,7 +703,7 @@ class _FileEvidenceIndexShell(QFrame):
         if rect.width() <= 0 or rect.height() <= 0:
             return
 
-        _paint_product_surface(painter, rect, fill_alpha=2, edge_alpha=8, radius=8.0)
+        _paint_source_surface(painter, rect, fill_alpha=2, edge_alpha=8, radius=8.0)
         header = QRectF(rect.left() + 1, rect.top() + 1, rect.width() - 2, 25)
         header_line = QLinearGradient(QPointF(header.left(), header.bottom()), QPointF(header.right(), header.bottom()))
         header_line.setColorAt(0.0, QColor(255, 255, 255, 0))
@@ -805,7 +802,7 @@ class _CodeEvidenceRouteStrip(QWidget):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 4.5, -0.5, -4.5)
 
-        _paint_product_surface(painter, rect, fill_alpha=1, edge_alpha=7, radius=8.0)
+        _paint_source_surface(painter, rect, fill_alpha=1, edge_alpha=7, radius=8.0)
 
         left = rect.left() + 17
         right = rect.right() - 17
@@ -938,7 +935,7 @@ class _CodeViewportShell(QFrame):
         if rect.width() <= 0 or rect.height() <= 0:
             return
 
-        _paint_product_surface(painter, rect, fill_alpha=2, edge_alpha=9, radius=8.0)
+        _paint_source_surface(painter, rect, fill_alpha=2, edge_alpha=9, radius=8.0)
 
         header = QRectF(rect.left() + 1, rect.top() + 1, rect.width() - 2, 25)
         header_line = QLinearGradient(QPointF(header.left(), header.bottom()), QPointF(header.right(), header.bottom()))
@@ -1011,12 +1008,12 @@ class _CodeViewportShell(QFrame):
         viewport_spine.setColorAt(0.62, QColor(174, 231, 255, 22 if self._line else 9))
         viewport_spine.setColorAt(1.0, QColor(255, 255, 255, 0))
         painter.setBrush(QBrush(viewport_spine))
-        painter.drawRoundedRect(QRectF(rect.left() + 1, rect.top() + 42, 1.0, rect.height() - 80), 0.5, 0.5)
+        painter.drawRect(QRectF(rect.left() + 1, rect.top() + 42, 1.0, rect.height() - 80))
         painter.end()
 
 
 class _CodeEvidenceHeader(QFrame):
-    """Dematerialized code-evidence status rail."""
+    """Source-field code-evidence status rail."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -1033,7 +1030,7 @@ class _CodeEvidenceHeader(QFrame):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-        _paint_product_surface(painter, rect, fill_alpha=2, edge_alpha=8, radius=8.0)
+        _paint_source_surface(painter, rect, fill_alpha=2, edge_alpha=8, radius=8.0)
         painter.setPen(Qt.PenStyle.NoPen)
         header_spine = QLinearGradient(QPointF(rect.left() + 2, rect.top() + 18), QPointF(rect.left() + 2, rect.bottom() - 18))
         header_spine.setColorAt(0.0, QColor(255, 255, 255, 0))
@@ -1041,7 +1038,7 @@ class _CodeEvidenceHeader(QFrame):
         header_spine.setColorAt(0.72, QColor(174, 231, 255, 14))
         header_spine.setColorAt(1.0, QColor(255, 255, 255, 0))
         painter.setBrush(QBrush(header_spine))
-        painter.drawRoundedRect(QRectF(rect.left() + 2, rect.top() + 18, 1.0, rect.height() - 36), 0.5, 0.5)
+        painter.drawRect(QRectF(rect.left() + 2, rect.top() + 18, 1.0, rect.height() - 36))
         painter.end()
 
 
@@ -1126,8 +1123,8 @@ class CodePanel(QWidget):
 
         layout.addWidget(self._splitter, 100)
 
-        self._empty_card = _CodeEvidenceIntakeCard()
-        layout.addWidget(self._empty_card)
+        self._empty_field = _CodeEvidenceIntakeField()
+        layout.addWidget(self._empty_field)
         layout.addStretch(1)
         self._splitter.hide()
 
@@ -1203,7 +1200,7 @@ class CodePanel(QWidget):
             return
         self._current_file = path
         self._select_tree_path(path)
-        self._empty_card.hide()
+        self._empty_field.hide()
         self._splitter.setMaximumHeight(16777215)
         self._splitter.show()
         self._code.set_source(text)
@@ -1298,8 +1295,8 @@ class CodePanel(QWidget):
     ) -> None:
         self._current_file = None
         self._code.set_source("")
-        self._empty_card.configure(title, body, source=source, evidence=evidence, next_step=next_step)
-        self._empty_card.show()
+        self._empty_field.configure(title, body, source=source, evidence=evidence, next_step=next_step)
+        self._empty_field.show()
         self._splitter.hide()
         self._splitter.setMaximumHeight(0)
         self._file_label.setText(title)

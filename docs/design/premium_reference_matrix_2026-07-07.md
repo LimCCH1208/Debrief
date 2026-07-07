@@ -412,6 +412,10 @@ Spline, Vercel, and Nothing without feeling cheap.
   user questions, AI replay drafts, empty replies, and interruption receipts
   share one rectangular evidence article builder instead of separate web-card
   helpers or recovery-card language.
+- Code evidence now follows the hard source-viewport rule:
+  the Python file index, route strip, empty evidence state, and code viewport
+  use square source surfaces and straight scan spines instead of rounded
+  product material or intake-card language.
 
 ## Visual Evidence Captured
 

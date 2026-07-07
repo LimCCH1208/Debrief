@@ -32,7 +32,7 @@ def test_code_metrics_tolerate_syntax_error() -> None:
     }
 
 
-def test_code_panel_initial_state_uses_evidence_intake_card(monkeypatch) -> None:
+def test_code_panel_initial_state_uses_evidence_intake_field(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication
 
@@ -45,13 +45,13 @@ def test_code_panel_initial_state_uses_evidence_intake_card(monkeypatch) -> None
     app.processEvents()
 
     try:
-        assert panel._empty_card.isVisible()
+        assert panel._empty_field.isVisible()
         assert not panel._splitter.isVisible()
-        assert panel._empty_card.accessibleName() == "代码证据接入空状态"
-        assert panel._empty_card._signal.accessibleName() == "代码证据接入信号"
-        assert panel._empty_card._signal.uses_source_ports()
+        assert panel._empty_field.accessibleName() == "代码证据接入空状态"
+        assert panel._empty_field._signal.accessibleName() == "代码证据接入信号"
+        assert panel._empty_field._signal.uses_source_ports()
         assert panel._file_label.text() == "等待代码证据接入"
-        assert "项目 -> Python 文件 -> 选中行" in panel._empty_card._detail.text()
+        assert "项目 -> Python 文件 -> 选中行" in panel._empty_field._detail.text()
         assert panel._route_strip.accessibleName() == "代码证据路径"
         assert "等待代码证据" in panel._route_strip.accessibleDescription()
         assert panel._route_strip.uses_source_ports()
@@ -77,12 +77,12 @@ def test_code_panel_no_python_project_uses_text_backed_intake(monkeypatch, tmp_p
     app.processEvents()
 
     try:
-        assert panel._empty_card.isVisible()
+        assert panel._empty_field.isVisible()
         assert not panel._splitter.isVisible()
         assert panel.current_file_rel() is None
-        assert panel._empty_card._title.text() == "这个项目暂未找到 Python 证据"
-        assert panel._empty_card._row_values["证据"].text() == "未发现 .py 文件"
-        assert "notes-only" in panel._empty_card.accessibleDescription()
+        assert panel._empty_field._title.text() == "这个项目暂未找到 Python 证据"
+        assert panel._empty_field._row_values["证据"].text() == "未发现 .py 文件"
+        assert "notes-only" in panel._empty_field.accessibleDescription()
     finally:
         panel.close()
 
@@ -111,7 +111,7 @@ def test_code_panel_project_opens_first_python_file(monkeypatch, tmp_path) -> No
     app.processEvents()
 
     try:
-        assert not panel._empty_card.isVisible()
+        assert not panel._empty_field.isVisible()
         assert panel._splitter.isVisible()
         assert panel.current_file_rel() == "app.py"
         assert panel._file_label.text() == "app.py"
@@ -146,6 +146,14 @@ def test_code_panel_evidence_index_avoids_round_glow_language() -> None:
     assert "line_scan" in source
     assert "index_scan" in source
     assert "drawEllipse" not in source
+    assert "drawRoundedRect" not in source
+    assert "drawArc" not in source
     assert "QRadialGradient" not in source
+    assert "RoundCap" not in source
+    assert "RoundJoin" not in source
     assert "glow" not in source
     assert "orbit" not in source
+    assert "card" not in source
+    assert "Card" not in source
+    assert "material" not in source
+    assert "Material" not in source
