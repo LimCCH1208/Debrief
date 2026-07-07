@@ -15,8 +15,6 @@ from .project_intake_signal import ProjectIntakeSignal
 _NODE_DIM = "#777F89"
 _NODE_MID = "#B7BFC8"
 _NODE_HOT = "#F2F5F8"
-_BG_DEEP = "#030405"
-_BG_LIFT = "#0A0C0F"
 
 
 def _alpha(color: str | QColor, value: int) -> QColor:
@@ -109,6 +107,9 @@ class DropZone(QWidget):
     def uses_source_ports(self) -> bool:
         return True
 
+    def uses_black_field_coordinates(self) -> bool:
+        return True
+
     def showEvent(self, event):  # noqa: N802 - Qt override
         super().showEvent(event)
         self._sync_timer()
@@ -142,63 +143,77 @@ class DropZone(QWidget):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect())
 
-        bg = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        bg.setColorAt(0.0, QColor(_BG_DEEP))
-        bg.setColorAt(0.46, QColor(_BG_LIFT))
-        bg.setColorAt(1.0, QColor("#050607"))
-        painter.fillRect(rect, QBrush(bg))
+        painter.fillRect(rect, QColor(0, 0, 0))
 
         width = rect.width()
         height = rect.height()
         center_y = height * 0.53
         drift = int(self._phase * 28)
 
+        field = QRectF(width * 0.06, height * 0.16, width * 0.88, height * 0.62)
+        field_wash = QLinearGradient(field.topLeft(), field.topRight())
+        field_wash.setColorAt(0.0, QColor(255, 255, 255, 0))
+        field_wash.setColorAt(0.34, _alpha(_NODE_MID, 5))
+        field_wash.setColorAt(0.66, _alpha(_NODE_HOT, 3))
+        field_wash.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QBrush(field_wash))
+        painter.drawRect(field)
+
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        top_scan = QLinearGradient(QPointF(field.left(), field.top()), QPointF(field.right(), field.top()))
+        top_scan.setColorAt(0.0, QColor(255, 255, 255, 0))
+        top_scan.setColorAt(0.50, _alpha(_NODE_HOT, 18))
+        top_scan.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(top_scan), 0.54))
+        painter.drawLine(QPointF(field.left(), field.top()), QPointF(field.right(), field.top()))
+        bottom_scan = QLinearGradient(QPointF(field.left(), field.bottom()), QPointF(field.right(), field.bottom()))
+        bottom_scan.setColorAt(0.0, QColor(255, 255, 255, 0))
+        bottom_scan.setColorAt(0.50, _alpha(_NODE_DIM, 13))
+        bottom_scan.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(bottom_scan), 0.48))
+        painter.drawLine(QPointF(field.left(), field.bottom()), QPointF(field.right(), field.bottom()))
+
+        painter.setPen(QPen(_alpha(_NODE_DIM, 9), 0.44))
+        for row in range(4):
+            y = field.top() + field.height() * (row + 1) / 5
+            painter.drawLine(QPointF(field.left() + 22, y), QPointF(field.right() - 22, y))
+        for col in range(7):
+            x = field.left() + field.width() * (col + 1) / 8
+            painter.drawLine(QPointF(x, field.top() + 16), QPointF(x + (col - 3) * 5.0, field.bottom() - 16))
+
         painter.setPen(Qt.PenStyle.NoPen)
         for y in range(int(rect.top()) + 18, int(rect.bottom()) - 18, 22):
             for x in range(int(rect.left()) + 18, int(rect.right()) - 18, 26):
                 checksum = (x * 3 + y * 5 + drift) % 41
-                if checksum in {0, 3, 7}:
-                    painter.setBrush(_alpha(_NODE_MID, 16 + checksum * 2))
+                if checksum in {0, 3}:
+                    painter.setBrush(_alpha(_NODE_MID, 10 + checksum * 2))
                     painter.drawRect(x + drift % 6, y, 1, 1)
 
-        rail = QRectF(width * 0.08, center_y - 132, width * 0.84, 264)
-        wash = QLinearGradient(rail.topLeft(), rail.topRight())
-        wash.setColorAt(0.0, QColor(255, 255, 255, 0))
-        wash.setColorAt(0.36, _alpha(_NODE_MID, 10))
-        wash.setColorAt(0.64, QColor(255, 255, 255, 7))
-        wash.setColorAt(1.0, QColor(255, 255, 255, 0))
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QBrush(wash))
-        painter.drawRect(rail)
-
+        bus_y = center_y + 114
+        bus_left = width * 0.18
+        bus_right = width * 0.82
+        bus = QLinearGradient(QPointF(bus_left, bus_y), QPointF(bus_right, bus_y))
+        bus.setColorAt(0.0, QColor(255, 255, 255, 0))
+        bus.setColorAt(0.46, _alpha(_NODE_HOT, 34))
+        bus.setColorAt(1.0, QColor(255, 255, 255, 0))
         painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(QPen(QColor(255, 255, 255, 12), 1))
-        for index in range(5):
-            t = index / 4
-            x = width * (0.16 + t * 0.68)
-            painter.drawLine(QPointF(x, center_y - 146), QPointF(x + width * 0.045, center_y + 152))
+        painter.setPen(QPen(QBrush(bus), 0.74))
+        painter.drawLine(QPointF(bus_left, bus_y), QPointF(bus_right, bus_y))
+        painter.setPen(QPen(_alpha(_NODE_DIM, 22), 0.50))
+        for index in range(4):
+            t = index / 3
+            x = bus_left + (bus_right - bus_left) * t
+            port_y = bus_y + math.sin(self._phase * math.tau + index * 0.7) * 2.0
+            _paint_route_port(painter, QPointF(x, port_y), active=index in {0, 2})
 
-        path = [
-            QPointF(width * 0.18, center_y + math.sin(self._phase * math.tau) * 5),
-            QPointF(width * 0.34, center_y - 64),
-            QPointF(width * 0.50, center_y + 8),
-            QPointF(width * 0.66, center_y - 54),
-            QPointF(width * 0.82, center_y + math.cos(self._phase * math.tau) * 5),
-        ]
-        painter.setPen(QPen(_alpha(_NODE_DIM, 36), 1))
-        for start, end in zip(path, path[1:]):
-            painter.drawLine(start, end)
-        painter.setPen(Qt.PenStyle.NoPen)
-        for index, point in enumerate(path):
-            active = index in {0, 2, 4}
-            _paint_route_port(painter, point, active=active)
-
-        horizon = QLinearGradient(QPointF(width * 0.19, center_y + 114), QPointF(width * 0.81, center_y + 114))
-        horizon.setColorAt(0.0, QColor(255, 255, 255, 0))
-        horizon.setColorAt(0.5, _alpha(_NODE_HOT, 46))
-        horizon.setColorAt(1.0, QColor(255, 255, 255, 0))
-        painter.setPen(QPen(QBrush(horizon), 1))
-        painter.drawLine(QPointF(width * 0.18, center_y + 114), QPointF(width * 0.82, center_y + 114))
+        pulse_x = bus_left + (bus_right - bus_left) * self._phase
+        pulse = QLinearGradient(QPointF(pulse_x - 42, bus_y), QPointF(pulse_x + 42, bus_y))
+        pulse.setColorAt(0.0, QColor(255, 255, 255, 0))
+        pulse.setColorAt(0.50, _alpha(_NODE_HOT, 46))
+        pulse.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(pulse), 0.66))
+        painter.drawLine(QPointF(pulse_x - 42, bus_y), QPointF(pulse_x + 42, bus_y))
 
         label = "LOCAL SOURCE"
         size = _pixel_text_size(label, scale=1)

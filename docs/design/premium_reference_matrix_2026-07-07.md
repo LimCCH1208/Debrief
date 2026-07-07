@@ -784,6 +784,20 @@ Spline, Vercel, and Nothing without feeling cheap.
   line with hover-only local scans. Motion remains constrained to the active
   system route, preserving the low-power rule while making the frame feel more
   future-facing across every page, not only the entrance.
+- Agent source selection now gives each source room to breathe instead of
+  squeezing every option into one row. The old compact strip becomes a large
+  two-column, vertically scrollable source-tile field, so Claude Code, Codex,
+  Cursor, local folders, and empty sources read as deliberate choices rather
+  than cramped tabs.
+- The Agent entry black field now studies the Agentic Infrastructure reference
+  as lighting behavior, not as a copied symbol: diagonal grazing light, thin
+  falloff layers, sparse grain, and faint topology lines create the sense of
+  illuminated black space while leaving the source graph and large source tiles
+  readable.
+- Project intake empty state follows the same black-field rule. The outer
+  DropZone drops its broad scenic gradient and becomes a local source-coordinate
+  layer with a restrained bus line, so dragging a project feels like connecting
+  code to an internal system runway instead of entering a generic web hero.
 
 ## Visual Evidence Captured
 

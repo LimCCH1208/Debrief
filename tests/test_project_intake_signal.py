@@ -82,6 +82,7 @@ def test_drop_zone_uses_project_intake_signal(monkeypatch) -> None:
         signal = zone.findChild(ProjectIntakeSignal)
         assert signal is not None
         assert zone.uses_source_ports()
+        assert zone.uses_black_field_coordinates()
         assert signal.uses_source_ports()
         assert signal.accessibleName() == "项目拖入接入源场"
         assert signal.accessibleDescription() == "项目文件夹接入后会依次进入本地代码、AI 开发痕迹、证据索引和复盘路径"
@@ -111,6 +112,7 @@ def test_project_intake_source_ports_do_not_use_old_round_glow_language() -> Non
     assert "orbit" not in combined
     assert "轨道" not in combined
     assert "source_field" in combined
+    assert "uses_black_field_coordinates" in combined
     assert "material" not in combined
     assert "Material" not in combined
     assert "border-radius" not in combined
