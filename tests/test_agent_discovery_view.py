@@ -30,6 +30,7 @@ def test_agent_discovery_shows_designed_empty_state(monkeypatch) -> None:
         assert view._drop_signal.accessibleName() == "项目拖入接入源场"
         assert view._hero_signal.accessibleName() == "AI 项目记忆源图谱"
         assert view._hero_signal.uses_source_ports()
+        assert view._hero_signal.uses_grazing_light_field()
         assert view._empty_state._memory_trace.uses_source_ports()
         assert "本地项目记忆汇入" in view._hero_signal.accessibleDescription()
         pixel_labels = {label.text() for label in view.findChildren(_PixelLabel)}
@@ -266,15 +267,17 @@ def test_agent_source_cell_exposes_source_rail(monkeypatch, tmp_path) -> None:
         assert rail is not None
         assert glyph is not None
         assert ring is not None
-        assert cell.width() == 360
-        assert cell.height() == 156
+        assert cell.width() == 392
+        assert cell.height() == 176
         assert cell.uses_expanded_source_tile()
         assert cell.accessibleName() == "AI 来源: Claude Code"
         assert glyph.accessibleName() == "claude_code AI 记忆源节点"
         assert "点阵源栅格" in glyph.accessibleDescription()
-        assert glyph.width() == 64
+        assert "掠光黑场" in glyph.accessibleDescription()
+        assert glyph.width() == 82
         assert glyph.uses_source_ports()
         assert glyph.uses_source_lattice()
+        assert glyph.uses_grazing_light_field()
         assert ring.accessibleName() == "Agent 项目记忆环"
         assert ring.uses_source_ports()
         assert "1 个可复盘项目" in ring.accessibleDescription()

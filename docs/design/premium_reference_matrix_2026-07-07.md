@@ -218,6 +218,10 @@ Spline, Vercel, and Nothing without feeling cheap.
 - Day replay details now use a black-field replay surface rather than gray
   dialog panels: the hero metrics, generated summary, generation state, and
   recovery node share one low-light evidence field.
+- Agent entry source selection now gets a stronger first-open signal: the hero
+  topology uses wider grazing-light planes and sparse black-field texture, while
+  each Agent source cell expands into a larger protocol node with a more legible
+  source aperture, fine lattice, local light band, and hover-only activity.
 - Global theme defaults now use a black-field control floor rather than
   charcoal desktop widgets: token surfaces, lists, text inputs, scrollbars, and
   primary/secondary commands share near-black planes, transparent hit targets,
