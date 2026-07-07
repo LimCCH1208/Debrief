@@ -92,6 +92,10 @@ Vercel, and Nothing without feeling cheap.
   failure copy, local path, recovery path, return command, and intake signal
   share one quiet dark field so an error state still feels like part of the
   product memory system.
+- The first-use onboarding overlay now behaves as a standalone guide scene:
+  the selected lesson is framed as a soft target lens, the tooltip becomes a
+  quiet translucent route panel, and a single thin guide path connects action
+  to context without scanner-like chrome.
 
 ## Visual Evidence Captured
 
