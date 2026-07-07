@@ -137,15 +137,18 @@ def test_agent_discovery_empty_trace_respects_reduced_motion(monkeypatch) -> Non
         view.close()
 
 
-def test_project_card_exposes_memory_index_strip(monkeypatch, tmp_path) -> None:
+def test_project_memory_route_exposes_memory_index_strip(monkeypatch, tmp_path) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication
 
     from debrief.ui.agent_discovery_view import (
         ProjectCard,
+        ProjectMemoryRoute,
         _ProjectEvidenceGlyph,
         _ProjectMemoryIndexStrip,
+        _ProjectMemoryRouteStrip,
         _ProjectReplayGate,
+        _ProjectRouteGate,
     )
 
     app = QApplication.instance() or QApplication([])
@@ -164,28 +167,33 @@ def test_project_card_exposes_memory_index_strip(monkeypatch, tmp_path) -> None:
         "tech": ["Python", "React", "LLM"],
     }
 
-    card = ProjectCard(project, index, compact_row=True)
-    card.show()
+    route = ProjectMemoryRoute(project, index, compact_row=True)
+    route.show()
     app.processEvents()
 
     try:
-        strip = card.findChild(_ProjectMemoryIndexStrip)
-        glyph = card.findChild(_ProjectEvidenceGlyph)
-        gate = card.findChild(_ProjectReplayGate)
+        assert ProjectCard is ProjectMemoryRoute
+        assert _ProjectMemoryIndexStrip is _ProjectMemoryRouteStrip
+        assert _ProjectReplayGate is _ProjectRouteGate
+        strip = route.findChild(_ProjectMemoryRouteStrip)
+        glyph = route.findChild(_ProjectEvidenceGlyph)
+        gate = route.findChild(_ProjectRouteGate)
         assert strip is not None
         assert glyph is not None
         assert gate is not None
-        assert card.minimumHeight() >= 150
-        assert card.accessibleName() == "项目复盘: screen-copilot"
-        assert gate.accessibleName() == "项目复盘启动门"
-        assert "AI 桌面屏幕助手" in card.accessibleDescription()
-        assert "Python" in card.accessibleDescription()
+        assert route.objectName() == "ProjectMemoryRoute"
+        assert route.minimumHeight() >= 150
+        assert route.accessibleName() == "项目记忆路线: screen-copilot"
+        assert route.uses_source_ports()
+        assert gate.accessibleName() == "项目复盘路线启动门"
+        assert "AI 桌面屏幕助手" in route.accessibleDescription()
+        assert "Python" in route.accessibleDescription()
         assert glyph.accessibleName() == "项目代码证据节点"
         assert "3 个记忆线索" in glyph.accessibleDescription()
         glyph.set_hovered(True)
         assert glyph._hovered
         glyph.set_hovered(False)
-        assert strip.accessibleName() == "项目记忆索引源场"
+        assert strip.accessibleName() == "项目记忆路线索引"
         assert "src" in strip.accessibleDescription()
         assert "Python" in strip.accessibleDescription()
         assert "建议路线" in strip.accessibleDescription()
@@ -194,7 +202,7 @@ def test_project_card_exposes_memory_index_strip(monkeypatch, tmp_path) -> None:
         assert gate.uses_source_ports()
         assert strip.minimumHeight() >= 46
     finally:
-        card.close()
+        route.close()
 
 
 def test_agent_card_exposes_source_rail(monkeypatch, tmp_path) -> None:

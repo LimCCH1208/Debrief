@@ -146,6 +146,10 @@ Spline, Vercel, and Nothing without feeling cheap.
 - Secondary project memories now read as black-field route indexes rather than
   gray list cards: project copy, evidence glyph, date, launch gate, and trace
   rail sit in one quiet Linear-like memory row.
+- Secondary project memory rows now use `ProjectMemoryRoute` as the internal
+  design object: the old card name remains only as a compatibility alias,
+  while the visible route uses hard-edged source fields, bracketed corners,
+  and a hover-only low-power trace pulse.
 - The Agent entry source graph now reads as a dematerialized topology field:
   the outer module chrome is reduced to a near-invisible boundary while the
   memory nodes, dotted space, and source route carry the page's first signal.

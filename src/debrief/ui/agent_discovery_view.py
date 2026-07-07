@@ -163,6 +163,57 @@ def _paint_signal_pixel(painter: QPainter, point: QPointF, size: float, color: Q
     painter.drawRect(QRectF(point.x() - size / 2, point.y() - size / 2, size, size))
 
 
+def _paint_field_brackets(
+    painter: QPainter,
+    rect: QRectF,
+    *,
+    color: QColor,
+    length: float = 12.0,
+    width: float = 0.62,
+) -> None:
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    painter.setPen(QPen(color, width))
+    painter.drawLine(rect.topLeft(), QPointF(rect.left() + length, rect.top()))
+    painter.drawLine(rect.topLeft(), QPointF(rect.left(), rect.top() + length))
+    painter.drawLine(QPointF(rect.right() - length, rect.top()), rect.topRight())
+    painter.drawLine(rect.topRight(), QPointF(rect.right(), rect.top() + length))
+    painter.drawLine(QPointF(rect.left(), rect.bottom() - length), rect.bottomLeft())
+    painter.drawLine(rect.bottomLeft(), QPointF(rect.left() + length, rect.bottom()))
+    painter.drawLine(QPointF(rect.right() - length, rect.bottom()), rect.bottomRight())
+    painter.drawLine(rect.bottomRight(), QPointF(rect.right(), rect.bottom() - length))
+
+
+def _paint_memory_route_field(
+    painter: QPainter,
+    rect: QRectF,
+    *,
+    active: bool = False,
+    fill_alpha: int = 224,
+    edge_alpha: int = 12,
+) -> None:
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(QColor(1, 2, 4, 255))
+    painter.drawRect(rect)
+
+    fill = QLinearGradient(rect.topLeft(), rect.bottomRight())
+    fill.setColorAt(0.0, QColor(7, 9, 12, min(255, fill_alpha + (18 if active else 0))))
+    fill.setColorAt(0.46, QColor(2, 3, 5, min(255, fill_alpha + (12 if active else 0))))
+    fill.setColorAt(1.0, QColor(0, 0, 0, min(255, fill_alpha + (24 if active else 0))))
+    painter.setBrush(QBrush(fill))
+    painter.drawRect(rect)
+
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    painter.setPen(QPen(QColor(255, 255, 255, edge_alpha + (12 if active else 0)), 0.66))
+    painter.drawRect(rect)
+    _paint_field_brackets(
+        painter,
+        rect.adjusted(1.0, 1.0, -1.0, -1.0),
+        color=QColor(247, 249, 251, 24 + (26 if active else 0)),
+        length=14.0 if active else 10.0,
+        width=0.66,
+    )
+
+
 def _clip_line(text: str, limit: int) -> str:
     value = " ".join(str(text or "").split())
     if len(value) <= limit:
@@ -1088,8 +1139,8 @@ class _AgentGlyph(QFrame):
         painter.restore()
 
 
-class _ProjectMemoryIndexStrip(QFrame):
-    """Static memory-index rail for a project card."""
+class _ProjectMemoryRouteStrip(QFrame):
+    """Static memory-index rail for a project route."""
 
     def __init__(self, cues: list[str], tech: list[str], order: list[str], *, compact: bool = False, parent=None):
         super().__init__(parent)
@@ -1099,7 +1150,7 @@ class _ProjectMemoryIndexStrip(QFrame):
         self._compact = compact
         self.setMinimumHeight(46 if compact else 54)
         self.setMaximumHeight(50 if compact else 58)
-        self.setAccessibleName("项目记忆索引源场")
+        self.setAccessibleName("项目记忆路线索引")
         self.setAccessibleDescription(self._description())
         self.setStyleSheet("background: transparent; border: none;")
 
@@ -1329,14 +1380,14 @@ class _ProjectEvidenceGlyph(QFrame):
         painter.end()
 
 
-class _ProjectReplayGate(QFrame):
-    """Small quiet command gate for opening a project replay."""
+class _ProjectRouteGate(QFrame):
+    """Small quiet command gate for opening a project replay route."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setFixedSize(104, 42)
-        self.setAccessibleName("项目复盘启动门")
-        self.setAccessibleDescription("点击项目卡进入复盘")
+        self.setAccessibleName("项目复盘路线启动门")
+        self.setAccessibleDescription("点击项目记忆路线进入复盘")
         self.setStyleSheet("background: transparent; border: none;")
 
     def uses_source_ports(self) -> bool:
@@ -1348,11 +1399,9 @@ class _ProjectReplayGate(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 2.5, -0.5, -2.5)
 
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(255, 255, 255, 4))
-        painter.drawRoundedRect(rect, 7.0, 7.0)
+        _paint_memory_route_field(painter, rect, active=False, fill_alpha=42, edge_alpha=9)
         painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(QPen(QColor(255, 255, 255, 18), 0.66))
+        painter.setPen(QPen(QColor(255, 255, 255, 20), 0.66))
         painter.drawLine(QPointF(rect.left() + 2, rect.top() + 7), QPointF(rect.left() + 2, rect.bottom() - 7))
         painter.setPen(QPen(QColor(255, 255, 255, 10), 0.56))
         painter.drawLine(QPointF(rect.left() + 9, rect.top() + 3.0), QPointF(rect.left() + 42, rect.top() + 3.0))
@@ -1368,23 +1417,33 @@ class _ProjectReplayGate(QFrame):
         painter.setPen(QPen(QColor(255, 255, 255, 54), 0.66))
         painter.drawLine(QPointF(rect.right() - 13, arrow_y - 3.5), QPointF(rect.right() - 8, arrow_y))
         painter.drawLine(QPointF(rect.right() - 13, arrow_y + 3.5), QPointF(rect.right() - 8, arrow_y))
-        _paint_signal_pixel(painter, QPointF(rect.right() - 5.5, arrow_y), 2.0, QColor(245, 248, 250, 48))
+        _paint_source_port(
+            painter,
+            QRectF(rect.right() - 13.0, arrow_y - 4.5, 9.0, 9.0),
+            active=True,
+            engaged=False,
+            tone=QColor(245, 248, 250, 74),
+        )
         painter.end()
 
 
-class ProjectCard(QFrame):
-    """A review-ready project row rendered inside the list widget."""
+class ProjectMemoryRoute(QFrame):
+    """A review-ready project memory route rendered inside the list widget."""
     clicked = Signal()
 
     def __init__(self, project: AgentProject, index: dict, *, compact_row: bool = False, parent=None):
         super().__init__(parent)
         self._compact_row = compact_row
         self._hovered = False
+        self._phase = 0.18
+        self._timer = QTimer(self)
+        self._timer.setInterval(96)
+        self._timer.timeout.connect(self._advance_activity)
         self._evidence_glyph: _ProjectEvidenceGlyph | None = None
-        self.setObjectName("ProjectCard")
+        self.setObjectName("ProjectMemoryRoute")
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.setStyleSheet("QFrame#ProjectCard { background: transparent; border: none; }")
+        self.setStyleSheet("QFrame#ProjectMemoryRoute { background: transparent; border: none; }")
         self.setMinimumHeight(150 if compact_row else 206)
         root = QVBoxLayout(self)
         root.setContentsMargins(16, 12, 16, 12)
@@ -1400,7 +1459,7 @@ class ProjectCard(QFrame):
         order = repair_order(debt_scores, limit=3)
         if detail:
             self.setToolTip(detail)
-        self.setAccessibleName(f"项目复盘: {title}")
+        self.setAccessibleName(f"项目记忆路线: {title}")
         self.setAccessibleDescription(
             "; ".join(
                 part for part in [
@@ -1426,7 +1485,7 @@ class ProjectCard(QFrame):
         head.addWidget(name, 1)
         date = _Chip(_short_date(project.last_active), tone="neutral")
         head.addWidget(date)
-        head.addWidget(_ProjectReplayGate(), 0, Qt.AlignmentFlag.AlignTop)
+        head.addWidget(_ProjectRouteGate(), 0, Qt.AlignmentFlag.AlignTop)
         root.addLayout(head)
 
         if tagline:
@@ -1463,12 +1522,31 @@ class ProjectCard(QFrame):
             chips.addStretch(1)
             root.addLayout(chips)
 
-        root.addWidget(_ProjectMemoryIndexStrip(cues, tech, order, compact=compact_row))
+        root.addWidget(_ProjectMemoryRouteStrip(cues, tech, order, compact=compact_row))
+
+    def uses_source_ports(self) -> bool:
+        return True
+
+    def set_activity_phase(self, phase: float) -> None:
+        self._phase = float(phase or 0.0) % 1.0
+        self.update()
+
+    def _advance_activity(self) -> None:
+        self.set_activity_phase(self._phase + 0.024)
+
+    def _sync_timer(self) -> None:
+        if theme.reduce_motion_enabled() or not (self._hovered or self.hasFocus()):
+            if self._timer.isActive():
+                self._timer.stop()
+            return
+        if not self._timer.isActive():
+            self._timer.start()
 
     def enterEvent(self, event):  # noqa: N802 - Qt override
         self._hovered = True
         if self._evidence_glyph:
             self._evidence_glyph.set_hovered(True)
+        self._sync_timer()
         self.update()
         super().enterEvent(event)
 
@@ -1476,8 +1554,19 @@ class ProjectCard(QFrame):
         self._hovered = False
         if self._evidence_glyph:
             self._evidence_glyph.set_hovered(False)
+        self._sync_timer()
         self.update()
         super().leaveEvent(event)
+
+    def focusInEvent(self, event):  # noqa: N802 - Qt override
+        super().focusInEvent(event)
+        self._sync_timer()
+        self.update()
+
+    def focusOutEvent(self, event):  # noqa: N802 - Qt override
+        super().focusOutEvent(event)
+        self._sync_timer()
+        self.update()
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
         painter = QPainter(self)
@@ -1485,23 +1574,25 @@ class ProjectCard(QFrame):
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
 
         engaged = self._hovered or self.hasFocus()
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(3, 4, 6, 196 if engaged else 146))
-        painter.drawRoundedRect(rect, 8, 8)
+        _paint_memory_route_field(
+            painter,
+            rect,
+            active=engaged,
+            fill_alpha=238 if engaged else 226,
+            edge_alpha=12 if engaged else 7,
+        )
         wash = QLinearGradient(rect.topLeft(), rect.topRight())
         wash.setColorAt(0.0, QColor(255, 255, 255, 0))
-        wash.setColorAt(0.30, QColor(214, 222, 230, 5 if engaged else 1))
+        wash.setColorAt(0.30, QColor(214, 222, 230, 6 if engaged else 1))
         wash.setColorAt(0.68, QColor(214, 222, 230, 2 if engaged else 0))
         wash.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QBrush(wash))
-        painter.drawRoundedRect(rect.adjusted(0.6, 0.6, -0.6, -0.6), 8, 8)
-        painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(QPen(QColor(255, 255, 255, 16 if engaged else 7), 0.66))
-        painter.drawRoundedRect(rect, 8, 8)
+        painter.drawRect(rect.adjusted(0.6, 0.6, -0.6, -0.6))
         if self.hasFocus():
             painter.setBrush(Qt.BrushStyle.NoBrush)
             painter.setPen(QPen(QColor(theme.FOCUS_RING), 1.0))
-            painter.drawRoundedRect(rect.adjusted(1.0, 1.0, -1.0, -1.0), 7.0, 7.0)
+            painter.drawRect(rect.adjusted(1.0, 1.0, -1.0, -1.0))
         if self._hovered:
             focus = QLinearGradient(
                 QPointF(rect.right() - 240, rect.top() + 18),
@@ -1512,7 +1603,7 @@ class ProjectCard(QFrame):
             focus.setColorAt(1.0, QColor(210, 218, 226, 0))
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QBrush(focus))
-            painter.drawRoundedRect(rect.adjusted(1.0, 1.0, -1.0, -1.0), 7.0, 7.0)
+            painter.drawRect(rect.adjusted(1.0, 1.0, -1.0, -1.0))
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QColor(255, 255, 255, 32 if engaged else 16))
         painter.drawRect(QRectF(rect.left() + 1.0, rect.top() + 16.0, 1.0, rect.height() - 32.0))
@@ -1520,6 +1611,18 @@ class ProjectCard(QFrame):
         painter.drawLine(QPointF(rect.left() + 16, rect.bottom() - 50), QPointF(rect.right() - 16, rect.bottom() - 50))
         painter.drawLine(QPointF(rect.left() + 17, rect.top() + 1.2), QPointF(rect.left() + 96, rect.top() + 1.2))
         painter.drawLine(QPointF(rect.right() - 132, rect.bottom() - 1.2), QPointF(rect.right() - 18, rect.bottom() - 1.2))
+        if engaged:
+            lane_left = rect.left() + 24
+            lane_right = rect.right() - 24
+            pulse_x = lane_left + (lane_right - lane_left) * self._phase
+            lane_y = rect.bottom() - 49.5
+            trail = QLinearGradient(QPointF(max(lane_left, pulse_x - 86), lane_y), QPointF(pulse_x, lane_y))
+            trail.setColorAt(0.0, QColor(255, 255, 255, 0))
+            trail.setColorAt(0.68, QColor(247, 249, 251, 25))
+            trail.setColorAt(1.0, QColor(247, 249, 251, 78))
+            painter.setPen(QPen(QBrush(trail), 0.92))
+            painter.drawLine(QPointF(max(lane_left, pulse_x - 86), lane_y), QPointF(pulse_x, lane_y))
+            _paint_signal_pixel(painter, QPointF(pulse_x, lane_y), 2.5, QColor(247, 249, 251, 96))
 
         painter.end()
         super().paintEvent(event)
@@ -1535,6 +1638,11 @@ class ProjectCard(QFrame):
             ev.accept()
             return
         super().keyPressEvent(ev)
+
+
+_ProjectMemoryIndexStrip = _ProjectMemoryRouteStrip
+_ProjectReplayGate = _ProjectRouteGate
+ProjectCard = ProjectMemoryRoute
 
 
 class _ProjectArchiveHeader(QFrame):
@@ -3202,7 +3310,7 @@ class AgentDiscoveryView(QWidget):
             item.setData(Qt.ItemDataRole.UserRole, (a.id, p))
             item.setToolTip(p.path)
             self._project_list.addItem(item)
-            card = ProjectCard(p, idx, compact_row=True)
+            card = ProjectMemoryRoute(p, idx, compact_row=True)
             card.clicked.connect(lambda item=item: self._on_project_activated(item))
             self._project_list.setItemWidget(item, card)
 
