@@ -181,7 +181,7 @@ Spline, Vercel, and Nothing without feeling cheap.
 - The practice sandbox now behaves like a code lab bench rather than a framed
   desktop panel: the editor viewport, run command, output receipt, and
   verification rail share near-black planes, low-power grid lines, and a single
-  state glow.
+  state line.
 - The knowledge-debt banner now reads as a black-field insight signal instead
   of a gray notification card: setup, generation, summary, and expanded debt
   evidence share one low-light strip with a quiet diagnostic graph.
@@ -472,6 +472,9 @@ Spline, Vercel, and Nothing without feeling cheap.
   runtime, timeout, run state, and output state use source nodes instead of
   pill helpers. Running code now reads as a sandbox receipt surface, not a
   dashboard header with badge labels.
+- Practice sandbox internals now remove the last product/card/radius naming:
+  `_paint_source_field_surface` and `_PracticeOutputEmptyField` own the run
+  command, repair strip, output intake, bench, editor shell, and receipt field.
 - Model settings now follow the same source-node rule:
   local-save, provider-switch, and course-generation traits use
   `SettingsSourceNode` instead of settings pills, keeping model setup in the

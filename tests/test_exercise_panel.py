@@ -153,6 +153,8 @@ def test_exercise_panel_source_ports_do_not_use_round_visual_language() -> None:
     source = Path("src/debrief/ui/exercise_panel.py").read_text(encoding="utf-8")
 
     assert "_PracticeRepairStrip" in source
+    assert "_PracticeOutputEmptyField" in source
+    assert "_paint_source_field_surface" in source
     assert "uses_source_ports" in source
     banned_terms = (
         "drawRoundedRect",
@@ -175,8 +177,14 @@ def test_exercise_panel_source_ports_do_not_use_round_visual_language() -> None:
         "_limit_pill",
         "pill",
         "Pill",
+        "Card",
+        "card",
+        "Product",
+        "product",
         "Material",
         "material",
+        "border-radius",
+        "radius",
     )
     for term in banned_terms:
         assert term not in source

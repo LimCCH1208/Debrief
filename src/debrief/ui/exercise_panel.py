@@ -138,17 +138,15 @@ def _paint_top_signal(painter: QPainter, rect: QRectF, *, alpha: int = 32) -> No
     painter.drawLine(QPointF(rect.left() + 18, rect.top() + 1.2), QPointF(rect.right() - 18, rect.top() + 1.2))
 
 
-def _paint_product_surface(
+def _paint_source_field_surface(
     painter: QPainter,
     rect: QRectF,
     *,
     active: bool = False,
     fill_alpha: int = 9,
     edge_alpha: int = 18,
-    radius: float = 7.0,
 ) -> None:
-    """Near-black lab surface: local light, hairline depth, no raised card chrome."""
-    del radius
+    """Near-black lab surface: local light, hairline depth, no raised panel chrome."""
     painter.setPen(Qt.PenStyle.NoPen)
     painter.setBrush(QColor(2, 3, 5, min(244, 192 + fill_alpha * 5 + (22 if active else 0))))
     painter.drawRect(rect)
@@ -264,13 +262,12 @@ class _RunCommandButton(QPushButton):
         engaged = enabled and (self.underMouse() or self.hasFocus() or self.isDown())
         pressed = enabled and self.isDown()
 
-        _paint_product_surface(
+        _paint_source_field_surface(
             painter,
             rect,
             active=engaged,
             fill_alpha=18 if enabled else 7,
             edge_alpha=30 if enabled else 12,
-            radius=8.0,
         )
 
         painter.setPen(Qt.PenStyle.NoPen)
@@ -386,7 +383,7 @@ class _PracticeRepairStrip(QWidget):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 3.5, -0.5, -3.5)
 
-        _paint_product_surface(painter, rect, active=self._tone == "running", fill_alpha=5, edge_alpha=13, radius=7.0)
+        _paint_source_field_surface(painter, rect, active=self._tone == "running", fill_alpha=5, edge_alpha=13)
 
         left = rect.left() + 22
         right = rect.right() - max(132, rect.width() * 0.24)
@@ -469,7 +466,7 @@ class _PracticeOutputSignal(QWidget):
         rect = QRectF(self.rect()).adjusted(0.5, 1.5, -0.5, -1.5)
 
         tone = self._tone()
-        _paint_product_surface(painter, rect, active=self._mode == "running", fill_alpha=4, edge_alpha=12, radius=7.0)
+        _paint_source_field_surface(painter, rect, active=self._mode == "running", fill_alpha=4, edge_alpha=12)
 
         left = rect.left() + 16
         right = rect.right() - max(126, rect.width() * 0.26)
@@ -602,7 +599,7 @@ class _PracticeOutputEmptySignal(QWidget):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 1.5, -0.5, -1.5)
 
-        _paint_product_surface(painter, rect, active=self._mode == "syntax", fill_alpha=1, edge_alpha=7, radius=7.0)
+        _paint_source_field_surface(painter, rect, active=self._mode == "syntax", fill_alpha=1, edge_alpha=7)
         _paint_top_signal(painter, rect, alpha=9)
 
         field = rect.adjusted(18, 12, -18, -10)
@@ -647,8 +644,8 @@ class _PracticeOutputEmptySignal(QWidget):
             )
             node_phase = (self._phase + index * 0.23) % 1.0
             node_pulse = 1.0 - abs(node_phase - 0.5) * 2
-            radius = (5.7 if active else 4.4) + (0.35 * node_pulse if active and not theme.reduce_motion_enabled() else 0)
-            size = radius * 2.0
+            node_half = (5.7 if active else 4.4) + (0.35 * node_pulse if active and not theme.reduce_motion_enabled() else 0)
+            size = node_half * 2.0
             _paint_source_port(
                 painter,
                 QRectF(point.x() - size / 2, point.y() - size / 2, size, size),
@@ -670,8 +667,8 @@ class _PracticeOutputEmptySignal(QWidget):
         painter.end()
 
 
-class _PracticeOutputEmptyCard(QFrame):
-    """Text-backed empty state before a practice run produces output."""
+class _PracticeOutputEmptyField(QFrame):
+    """Source-field empty state before a practice run produces output."""
 
     _COPY = {
         "idle": (
@@ -693,10 +690,10 @@ class _PracticeOutputEmptyCard(QFrame):
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setObjectName("PracticeOutputEmptyCard")
+        self.setObjectName("PracticeOutputEmptyField")
         self.setAccessibleName("练习输出空状态")
         self.setStyleSheet(
-            "QFrame#PracticeOutputEmptyCard { background: transparent; border: none; }"
+            "QFrame#PracticeOutputEmptyField { background: transparent; border: none; }"
             "QLabel { background: transparent; }"
         )
         root = QVBoxLayout(self)
@@ -830,7 +827,7 @@ class _PracticeSandboxBench(QFrame):
         tone = self._STATE_TONES.get(self._state, _NODE_MID)
         active = self._state == "running"
 
-        _paint_product_surface(painter, rect, active=active, fill_alpha=6, edge_alpha=14, radius=8.0)
+        _paint_source_field_surface(painter, rect, active=active, fill_alpha=6, edge_alpha=14)
 
         if self._state != "ready":
             state_field = QLinearGradient(
@@ -879,7 +876,7 @@ class _PracticeHeaderFrame(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
 
-        _paint_product_surface(painter, rect, fill_alpha=7, edge_alpha=14, radius=8.0)
+        _paint_source_field_surface(painter, rect, fill_alpha=7, edge_alpha=14)
         painter.setPen(QPen(QColor(255, 255, 255, 13), 0.8))
         painter.drawLine(QPointF(rect.left() + 12, rect.bottom() - 0.5), QPointF(rect.right() - 12, rect.bottom() - 0.5))
         _paint_source_port(
@@ -920,7 +917,7 @@ class _PracticeCodeInputShell(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
 
-        _paint_product_surface(painter, rect, fill_alpha=4, edge_alpha=12, radius=8.0)
+        _paint_source_field_surface(painter, rect, fill_alpha=4, edge_alpha=12)
         header = QRectF(rect.left() + 1, rect.top() + 1, rect.width() - 2, 24)
         painter.fillRect(QRectF(header.left() + 8, header.bottom() - 1, header.width() - 16, 1), QColor(255, 255, 255, 12))
 
@@ -968,7 +965,7 @@ class _PracticeOutputFrame(QFrame):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-        _paint_product_surface(painter, rect, fill_alpha=4, edge_alpha=12, radius=8.0)
+        _paint_source_field_surface(painter, rect, fill_alpha=4, edge_alpha=12)
         painter.end()
 
 
@@ -1068,7 +1065,7 @@ class ExercisePanel(QWidget):
         self._output_stack.setContentsMargins(0, 0, 0, 0)
         self._output_stack.setStackingMode(QStackedLayout.StackingMode.StackOne)
 
-        self._output_empty = _PracticeOutputEmptyCard()
+        self._output_empty = _PracticeOutputEmptyField()
         self._output_stack.addWidget(self._output_empty)
 
         self._output = QTextEdit()
