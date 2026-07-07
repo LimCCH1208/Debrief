@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import colorsys
 import os
+from pathlib import Path
 
 from debrief.ui import theme
 
@@ -115,6 +116,7 @@ def test_repair_context_ribbon_respects_reduce_motion(monkeypatch) -> None:
     app.processEvents()
 
     try:
+        assert ribbon.uses_source_ports()
         assert not ribbon._timer.isActive()
     finally:
         ribbon.hide()
@@ -135,6 +137,7 @@ def test_repair_context_ribbon_uses_selective_motion(monkeypatch) -> None:
     app.processEvents()
 
     try:
+        assert ribbon.uses_source_ports()
         assert ribbon._code_label() == "代码证据待绑定"
         assert "代码证据待绑定" in ribbon.accessibleDescription()
         assert not ribbon._timer.isActive()
@@ -148,6 +151,17 @@ def test_repair_context_ribbon_uses_selective_motion(monkeypatch) -> None:
         assert not ribbon._timer.isActive()
     finally:
         ribbon.hide()
+
+
+def test_repair_context_ribbon_source_ports_do_not_use_round_glow_language() -> None:
+    source = (
+        Path(__file__).resolve().parents[1] / "src/debrief/ui/repair_context_ribbon.py"
+    ).read_text(encoding="utf-8")
+
+    assert "drawEllipse" not in source
+    assert "QRadialGradient" not in source
+    assert "glow" not in source
+    assert "orbit" not in source
 
 
 def test_chat_repair_lens_respects_reduce_motion(monkeypatch) -> None:

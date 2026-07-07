@@ -17,6 +17,57 @@ def _alpha(color: str | QColor, value: int) -> QColor:
     return qcolor
 
 
+def _paint_signal_pixel(painter: QPainter, point: QPointF, size: float, color: QColor) -> None:
+    half = size / 2
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(color)
+    painter.drawRect(QRectF(point.x() - half, point.y() - half, size, size))
+
+
+def _paint_source_port(
+    painter: QPainter,
+    port: QRectF,
+    *,
+    active: bool,
+    emphasis: bool = False,
+    tone: str | QColor = theme.FG,
+    alpha: int = 78,
+) -> None:
+    field = QLinearGradient(port.topLeft(), port.bottomRight())
+    field.setColorAt(0.0, QColor(255, 255, 255, 5 if active else 2))
+    field.setColorAt(0.48, _alpha(tone, 11 if active else 4))
+    field.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(QBrush(field))
+    painter.drawRoundedRect(port.adjusted(-2.0, -2.0, 2.0, 2.0), 4.0, 4.0)
+
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    painter.setPen(QPen(_alpha(tone, min(150, alpha + (28 if emphasis else 0))), 0.66 if emphasis else 0.54))
+    corner = min(4.2, port.width() * 0.26, port.height() * 0.48)
+    painter.drawLine(port.topLeft(), QPointF(port.left() + corner, port.top()))
+    painter.drawLine(port.topLeft(), QPointF(port.left(), port.top() + corner))
+    painter.drawLine(QPointF(port.right() - corner, port.top()), port.topRight())
+    painter.drawLine(port.topRight(), QPointF(port.right(), port.top() + corner))
+    painter.drawLine(QPointF(port.left(), port.bottom() - corner), port.bottomLeft())
+    painter.drawLine(port.bottomLeft(), QPointF(port.left() + corner, port.bottom()))
+    painter.drawLine(QPointF(port.right() - corner, port.bottom()), port.bottomRight())
+    painter.drawLine(port.bottomRight(), QPointF(port.right(), port.bottom() - corner))
+
+    lane = QLinearGradient(QPointF(port.left() - 7, port.center().y()), QPointF(port.right() + 7, port.center().y()))
+    lane.setColorAt(0.0, QColor(255, 255, 255, 0))
+    lane.setColorAt(0.5, _alpha(tone, 24 if emphasis else 12))
+    lane.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setPen(QPen(QBrush(lane), 0.48))
+    painter.drawLine(QPointF(port.left() - 7, port.center().y()), QPointF(port.right() + 7, port.center().y()))
+
+    _paint_signal_pixel(
+        painter,
+        port.center(),
+        2.6 if emphasis else 1.8,
+        _alpha(tone, 134 if emphasis else (86 if active else 42)),
+    )
+
+
 def _shorten(value: str, limit: int) -> str:
     value = value.strip()
     if len(value) <= limit:
@@ -100,6 +151,9 @@ class RepairContextRibbon(QFrame):
         """Set deterministic animation phase for visual audit screenshots."""
         self._phase = phase % 1.0
         self.update()
+
+    def uses_source_ports(self) -> bool:
+        return True
 
     def _advance(self) -> None:
         if theme.reduce_motion_enabled():
@@ -217,28 +271,21 @@ class RepairContextRibbon(QFrame):
             pulse_alpha = 64 + int((1 + math.sin(self._phase * math.tau)) * 24)
             painter.setPen(QPen(_alpha(theme.DEBT_RISK, pulse_alpha), 2.0))
             painter.drawLine(tail, pulse)
-            painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(_alpha(theme.FG, 88))
-            painter.drawEllipse(pulse, 2.6, 2.6)
+            _paint_signal_pixel(painter, pulse, 3.0, _alpha(theme.FG, 88))
 
         for index, (label, value, tone) in enumerate(labels):
             point = points[index]
             active = index == (1 if self._file_rel else 0)
-            radius = 6.4 if active else 5.2
-            node_material = QLinearGradient(
-                QPointF(point.x() - radius, point.y() - radius),
-                QPointF(point.x() + radius, point.y() + radius),
+            port_width = 15.6 if active else 13.0
+            port_height = 10.8 if active else 9.0
+            _paint_source_port(
+                painter,
+                QRectF(point.x() - port_width / 2, point.y() - port_height / 2, port_width, port_height),
+                active=True,
+                emphasis=active,
+                tone=tone,
+                alpha=112 if active else 64,
             )
-            node_material.setColorAt(0.0, QColor(255, 255, 255, 58 if active else 34))
-            node_material.setColorAt(0.45, _alpha(tone, 110 if active else 72))
-            node_material.setColorAt(1.0, QColor(0, 0, 0, 48))
-            painter.setBrush(QColor(0, 0, 0, 42))
-            painter.drawEllipse(QPointF(point.x() + 1.2, point.y() + 2.0), radius + 2.0, radius + 2.0)
-            painter.setBrush(QBrush(node_material))
-            painter.drawEllipse(point, radius, radius)
-            painter.setBrush(Qt.BrushStyle.NoBrush)
-            painter.setPen(QPen(_alpha(tone, 120 if active else 82), 1.1))
-            painter.drawEllipse(point, radius, radius)
 
             small = QFont()
             small.setPointSize(7)

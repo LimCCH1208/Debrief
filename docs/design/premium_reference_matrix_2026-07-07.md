@@ -280,6 +280,9 @@ Spline, Vercel, and Nothing without feeling cheap.
   the setup command, compact debt signal, generating pulse, and banner field
   replace round link nodes and radial ambient glow with source ports, square
   signal pixels, and a quiet evidence strip that can sit above code.
+- Code/chat/practice repair context ribbon now uses the same evidence rail:
+  project memory, code evidence, AI Q&A, and practice solidification nodes drop
+  circular status bulbs for bracketed source ports and square route pulses.
 - The project-memory and knowledge-repair pass now explicitly goes beyond the
   entry hero: agent source graph, empty memory trace, project archive rows,
   project replay gates, diagnosis orbit, knowledge overview, concept DNA strip,
