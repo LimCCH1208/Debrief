@@ -291,6 +291,10 @@ Spline, Vercel, and Nothing without feeling cheap.
   guide glyphs, next/skip commands, tooltip progress, target relation lines,
   and focus frames replace radial guide haze and circular target dots with
   bracketed source ports, square scan pixels, and thin route lines.
+- Concept mastery panel now uses the same knowledge-ledger source language:
+  metric cards, mastery rail, empty evidence trace, ambient path particles,
+  and mastered-state glyphs drop radial concept fields and circular status
+  nodes for square ports, scan pixels, and check-square completion marks.
 - The project-memory and knowledge-repair pass now explicitly goes beyond the
   entry hero: agent source graph, empty memory trace, project archive rows,
   project replay gates, diagnosis orbit, knowledge overview, concept DNA strip,

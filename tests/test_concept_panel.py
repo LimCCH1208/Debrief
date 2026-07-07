@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from pathlib import Path
+
 
 def test_concept_panel_ledger_counts_and_signals(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
@@ -7,7 +9,12 @@ def test_concept_panel_ledger_counts_and_signals(monkeypatch) -> None:
     monkeypatch.delenv("QT_ACCESSIBILITY_REDUCE_MOTION", raising=False)
     from PySide6.QtWidgets import QApplication
 
-    from debrief.ui.concept_panel import ConceptPanel, _ConceptLedgerShell, _ConceptListItemDelegate
+    from debrief.ui.concept_panel import (
+        ConceptPanel,
+        _ConceptLedgerShell,
+        _ConceptListItemDelegate,
+        _STATUS_SVG,
+    )
 
     app = QApplication.instance() or QApplication([])
     panel = ConceptPanel()
@@ -16,19 +23,26 @@ def test_concept_panel_ledger_counts_and_signals(monkeypatch) -> None:
 
     try:
         panel.set_concepts([])
+        assert panel.uses_source_ports()
         assert panel._empty_state.isVisible()
         assert panel._empty_state.accessibleName() == "概念索引空状态"
+        assert panel._empty_state.uses_source_ports()
         assert panel._empty_state._trace.accessibleName() == "概念证据接入轨道"
+        assert panel._empty_state._trace.uses_source_ports()
         assert panel._empty_state._title.text() == "等待第一条概念证据"
         assert "代码证据 → AI 解释 → 可复习索引" in panel._empty_state._detail.text()
         assert not panel._list.isVisible()
         assert isinstance(panel._list_shell, _ConceptLedgerShell)
         assert not panel._list_shell.isVisible()
         assert panel._list_shell.accessibleName() == "概念黑场索引"
+        assert panel._list_shell.uses_source_ports()
         assert panel._count_label.text() == "0 项"
         assert panel._ambient_timer.isActive()
         assert "background: transparent; border: none" in panel._list.styleSheet()
         assert "QFrame#ConceptMetric { background: transparent; border: none; }" in panel._pending_metric.styleSheet()
+        assert panel._pending_metric.uses_source_ports()
+        assert panel._mastery_rail.uses_source_ports()
+        assert _STATUS_SVG["mastered"] == "check-square"
 
         concepts = [
             {"id": 1, "name": "await", "status": "pending", "kind": "syntax", "file_path": "app.py", "line": 8},
@@ -60,6 +74,19 @@ def test_concept_panel_ledger_counts_and_signals(monkeypatch) -> None:
         assert panel._learning_metric._value.text() == "2"
     finally:
         panel.close()
+
+
+def test_concept_panel_source_ports_do_not_use_round_visual_language() -> None:
+    source = (
+        Path(__file__).resolve().parents[1] / "src/debrief/ui/concept_panel.py"
+    ).read_text(encoding="utf-8")
+
+    assert "drawEllipse" not in source
+    assert "QRadialGradient" not in source
+    assert "glow" not in source
+    assert "orbit" not in source
+    assert "check-circle" not in source
+    assert "uses_source_ports" in source
 
 
 def test_concept_panel_ambient_respects_reduce_motion(monkeypatch) -> None:

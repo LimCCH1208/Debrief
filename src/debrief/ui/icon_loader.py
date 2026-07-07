@@ -116,6 +116,9 @@ def _draw_fallback(name: str, size: int, color: str) -> QPixmap:
     if name in {"check-circle", "circle-check"}:
         painter.drawEllipse(r)
         _polyline(painter, [(0.30, 0.53), (0.44, 0.67), (0.72, 0.35)], size)
+    elif name in {"check-square", "square-check"}:
+        painter.drawRoundedRect(r, 2, 2)
+        _polyline(painter, [(0.30, 0.53), (0.44, 0.67), (0.72, 0.35)], size)
     elif name in {"play-circle", "circle-play"}:
         painter.drawEllipse(r)
         _triangle(painter, [(0.42, 0.32), (0.42, 0.68), (0.70, 0.50)], size, qcolor)
