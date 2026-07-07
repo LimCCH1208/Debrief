@@ -802,6 +802,78 @@ class _PracticeHeaderFrame(QFrame):
         painter.end()
 
 
+class _PracticeCodeInputShell(QFrame):
+    """Thin validation shell around the editable practice code."""
+
+    def __init__(self, editor: CodeEditor, parent=None):
+        super().__init__(parent)
+        self._editor = editor
+        self.setObjectName("PracticeCodeInputShell")
+        self.setAccessibleName("练习代码输入舱")
+        self.setAccessibleDescription("Python 练习代码输入区, 连接沙箱运行验证")
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, False)
+        self.setStyleSheet(
+            "QFrame#PracticeCodeInputShell { background: transparent; border: none; }"
+        )
+
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(8, 27, 8, 8)
+        layout.setSpacing(0)
+        layout.addWidget(self._editor)
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+
+        _paint_corner_frame(painter, rect, alpha=13, corner=13.0)
+        _paint_top_signal(painter, rect, alpha=18)
+        header = QRectF(rect.left() + 1, rect.top() + 1, rect.width() - 2, 25)
+        painter.fillRect(
+            QRectF(header.left(), header.bottom() - 1, header.width(), 1),
+            QColor(255, 255, 255, 13),
+        )
+
+        label_font = QFont("Menlo", 7)
+        label_font.setBold(True)
+        painter.setFont(label_font)
+        painter.setPen(QColor(theme.FG_FAINT))
+        painter.drawText(
+            QRectF(header.left() + 12, header.top() + 4, 122, 13),
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+            "VALIDATION NODE",
+        )
+        painter.setPen(QColor(theme.FG_DIM))
+        painter.drawText(
+            QRectF(header.right() - 70, header.top() + 4, 58, 13),
+            Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
+            "PY EDIT",
+        )
+
+        rail = QLinearGradient(
+            QPointF(header.left() + 142, header.center().y()),
+            QPointF(header.right() - 84, header.center().y()),
+        )
+        rail.setColorAt(0.0, QColor(255, 255, 255, 0))
+        rail.setColorAt(0.48, QColor(255, 255, 255, 22))
+        rail.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(rail), 0.62))
+        painter.drawLine(
+            QPointF(header.left() + 142, header.center().y()),
+            QPointF(header.right() - 84, header.center().y()),
+        )
+
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(238, 242, 244, 36))
+        painter.drawRoundedRect(
+            QRectF(rect.left(), rect.top() + 38, 2.0, rect.height() - 72),
+            1.0,
+            1.0,
+        )
+        painter.end()
+
+
 class _PracticeOutputFrame(QFrame):
     """Thin receipt surface for sandbox output."""
 
@@ -902,7 +974,8 @@ class ExercisePanel(QWidget):
             "QPlainTextEdit QScrollBar::add-line:vertical, QPlainTextEdit QScrollBar::sub-line:vertical { height: 0; }"
         )
         self._editor.error_state_changed.connect(self._on_error_state)
-        splitter.addWidget(self._editor)
+        self._editor_shell = _PracticeCodeInputShell(self._editor)
+        splitter.addWidget(self._editor_shell)
 
         output_wrap = _PracticeOutputFrame()
         output_layout = QVBoxLayout(output_wrap)

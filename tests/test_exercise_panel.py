@@ -14,6 +14,7 @@ def test_exercise_panel_updates_verification_states(monkeypatch) -> None:
 
     from debrief.ui.exercise_panel import (
         ExercisePanel,
+        _PracticeCodeInputShell,
         _PracticeHeaderFrame,
         _PracticeOutputSignal,
         _PracticeSandboxBench,
@@ -33,6 +34,8 @@ def test_exercise_panel_updates_verification_states(monkeypatch) -> None:
         assert isinstance(panel._sandbox_bench, _PracticeSandboxBench)
         assert isinstance(panel._header, _PracticeHeaderFrame)
         assert panel._header.accessibleName() == "练习沙箱命令舱"
+        assert isinstance(panel._editor_shell, _PracticeCodeInputShell)
+        assert panel._editor_shell.accessibleName() == "练习代码输入舱"
         assert isinstance(panel._run_btn, _RunCommandButton)
         assert panel._run_btn.accessibleDescription() == "隔离 Python 沙箱中运行当前练习代码"
         assert "rgba(255,255,255,6)" not in panel._run_btn.styleSheet()
