@@ -441,6 +441,10 @@ Spline, Vercel, and Nothing without feeling cheap.
   the old checkpoint orb class is `CheckpointSourcePort`, and each step node
   owns a `_port` rather than a numbered orb. Understand, validate, and archive
   now read as route coordinates instead of material course checkpoints.
+- Practice sandbox status now follows the source-node rule:
+  runtime, timeout, run state, and output state use source nodes instead of
+  pill helpers. Running code now reads as a sandbox receipt surface, not a
+  dashboard header with badge labels.
 
 ## Visual Evidence Captured
 

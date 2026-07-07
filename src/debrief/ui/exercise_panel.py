@@ -224,10 +224,13 @@ _PANEL_BG = "#0D0F12"
 _PANEL_EDGE = "#30343B"
 
 
-def _pill_qss(color: str = theme.FG_DIM, background: str | None = None) -> str:
+def _source_node_qss(color: str = theme.FG_DIM, background: str | None = None) -> str:
+    _ = background
     return (
         f"color: {color}; background: transparent; "
         "border: none; border-top: 1px solid rgba(255,255,255,28); "
+        "border-left: 1px solid rgba(255,255,255,14); "
+        "border-right: 1px solid rgba(174,231,255,8); "
         f"padding: 5px 2px 2px 2px; font-size: 11px; font-weight: 650; font-family: {theme.FONT_MONO};"
     )
 
@@ -772,7 +775,7 @@ class _PracticeOutputEmptyCard(QFrame):
 
 
 class _PracticeSandboxBench(QFrame):
-    """Material bench that binds code, sandbox, and output into one surface."""
+    """Source bench that binds code, sandbox, and output into one surface."""
 
     _STATE_TONES = {
         "ready": _NODE_MID,
@@ -999,19 +1002,22 @@ class ExercisePanel(QWidget):
         title_box.addWidget(subtitle)
         head.addLayout(title_box, 1)
 
-        self._runtime_pill = QLabel("Python -I")
-        self._runtime_pill.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self._runtime_pill.setStyleSheet(_pill_qss())
-        self._limit_pill = QLabel("5s 超时")
-        self._limit_pill.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self._limit_pill.setStyleSheet(_pill_qss())
-        self._run_state_pill = QLabel("待运行")
-        self._run_state_pill.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self._run_state_pill.setMinimumWidth(62)
-        self._run_state_pill.setStyleSheet(_pill_qss(theme.FG_FAINT))
-        head.addWidget(self._runtime_pill)
-        head.addWidget(self._limit_pill)
-        head.addWidget(self._run_state_pill)
+        self._runtime_node = QLabel("Python -I")
+        self._runtime_node.setAccessibleName("练习运行时源节点")
+        self._runtime_node.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self._runtime_node.setStyleSheet(_source_node_qss())
+        self._limit_node = QLabel("5s 超时")
+        self._limit_node.setAccessibleName("练习限制源节点")
+        self._limit_node.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self._limit_node.setStyleSheet(_source_node_qss())
+        self._run_state_node = QLabel("待运行")
+        self._run_state_node.setAccessibleName("练习运行状态源节点")
+        self._run_state_node.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self._run_state_node.setMinimumWidth(62)
+        self._run_state_node.setStyleSheet(_source_node_qss(theme.FG_FAINT))
+        head.addWidget(self._runtime_node)
+        head.addWidget(self._limit_node)
+        head.addWidget(self._run_state_node)
 
         self._run_btn = _RunCommandButton("运行验证")
         self._run_btn.setAccessibleName("运行练习代码")
@@ -1045,12 +1051,12 @@ class ExercisePanel(QWidget):
         output_head.setSpacing(8)
         output_head.addWidget(_PixelLabel("RUN RECEIPT", scale=1, color=theme.FG_FAINT), 0, Qt.AlignmentFlag.AlignVCenter)
         output_head.addStretch(1)
-        self._output_state = QLabel("等待代码")
-        self._output_state.setAccessibleName("练习输出状态")
-        self._output_state.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self._output_state.setMinimumWidth(72)
-        self._output_state.setStyleSheet(_pill_qss(theme.FG_FAINT, "#15171A"))
-        output_head.addWidget(self._output_state)
+        self._output_state_node = QLabel("等待代码")
+        self._output_state_node.setAccessibleName("练习输出状态源节点")
+        self._output_state_node.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self._output_state_node.setMinimumWidth(72)
+        self._output_state_node.setStyleSheet(_source_node_qss(theme.FG_FAINT, "#15171A"))
+        output_head.addWidget(self._output_state_node)
         output_layout.addLayout(output_head)
 
         self._output_signal = _PracticeOutputSignal()
@@ -1110,10 +1116,10 @@ class ExercisePanel(QWidget):
         if msg:
             self._sandbox_bench.set_state("syntax")
             self._repair_strip.set_status("error", "语法需修复")
-            self._run_state_pill.setText("需修复")
-            self._run_state_pill.setStyleSheet(_pill_qss(_NODE_WARN, "#15171A"))
-            self._output_state.setText("未运行")
-            self._output_state.setStyleSheet(_pill_qss(theme.FG_FAINT, "#15171A"))
+            self._run_state_node.setText("需修复")
+            self._run_state_node.setStyleSheet(_source_node_qss(_NODE_WARN, "#15171A"))
+            self._output_state_node.setText("未运行")
+            self._output_state_node.setStyleSheet(_source_node_qss(theme.FG_FAINT, "#15171A"))
             self._output_signal.set_mode("syntax", "语法需修复")
             self._show_output_empty("syntax")
             self._status_bar.setText(msg)
@@ -1121,8 +1127,8 @@ class ExercisePanel(QWidget):
         else:
             self._sandbox_bench.set_state("ready")
             self._repair_strip.set_status("ready", "语法正确")
-            self._run_state_pill.setText("可运行")
-            self._run_state_pill.setStyleSheet(_pill_qss(_NODE_MID, "#15171A"))
+            self._run_state_node.setText("可运行")
+            self._run_state_node.setStyleSheet(_source_node_qss(_NODE_MID, "#15171A"))
             self._output_signal.set_mode("idle", "等待运行")
             self._show_output_empty("idle")
             self._status_bar.setText("语法正确")
@@ -1133,10 +1139,10 @@ class ExercisePanel(QWidget):
         if not code.strip():
             self._sandbox_bench.set_state("empty")
             self._repair_strip.set_status("ready", "等待代码")
-            self._run_state_pill.setText("待输入")
-            self._run_state_pill.setStyleSheet(_pill_qss(theme.FG_FAINT, "#15171A"))
-            self._output_state.setText("无代码")
-            self._output_state.setStyleSheet(_pill_qss(theme.FG_FAINT, "#15171A"))
+            self._run_state_node.setText("待输入")
+            self._run_state_node.setStyleSheet(_source_node_qss(theme.FG_FAINT, "#15171A"))
+            self._output_state_node.setText("无代码")
+            self._output_state_node.setStyleSheet(_source_node_qss(theme.FG_FAINT, "#15171A"))
             self._output_signal.set_mode("empty", "等待代码")
             self._show_output_empty("empty")
             return
@@ -1144,10 +1150,10 @@ class ExercisePanel(QWidget):
         if bad:
             self._sandbox_bench.set_state("blocked")
             self._repair_strip.set_status("error", "沙箱拦截")
-            self._run_state_pill.setText("已拦截")
-            self._run_state_pill.setStyleSheet(_pill_qss(_NODE_WARN, "#15171A"))
-            self._output_state.setText("沙箱拦截")
-            self._output_state.setStyleSheet(_pill_qss(_NODE_WARN, "#15171A"))
+            self._run_state_node.setText("已拦截")
+            self._run_state_node.setStyleSheet(_source_node_qss(_NODE_WARN, "#15171A"))
+            self._output_state_node.setText("沙箱拦截")
+            self._output_state_node.setStyleSheet(_source_node_qss(_NODE_WARN, "#15171A"))
             self._output_signal.set_mode("blocked", f"禁用关键字 {bad}")
             self._show_output_text()
             self._output.setPlainText(
@@ -1162,10 +1168,10 @@ class ExercisePanel(QWidget):
         self._output.setPlainText("正在隔离沙箱中运行...")
         self._output_signal.set_mode("running", "沙箱运行中")
         self._repair_strip.set_status("running", "运行中")
-        self._run_state_pill.setText("运行中")
-        self._run_state_pill.setStyleSheet(_pill_qss(_NODE_HOT, "#15171A"))
-        self._output_state.setText("运行中")
-        self._output_state.setStyleSheet(_pill_qss(_NODE_HOT, "#15171A"))
+        self._run_state_node.setText("运行中")
+        self._run_state_node.setStyleSheet(_source_node_qss(_NODE_HOT, "#15171A"))
+        self._output_state_node.setText("运行中")
+        self._output_state_node.setStyleSheet(_source_node_qss(_NODE_HOT, "#15171A"))
         self._run_btn.setEnabled(False)
 
         self._thread = QThread()
@@ -1182,26 +1188,26 @@ class ExercisePanel(QWidget):
             self._sandbox_bench.set_state("passed")
             self._output_signal.set_mode("passed", f"通过 · {elapsed_ms}ms")
             self._repair_strip.set_status("done", f"固化完成 · {elapsed_ms}ms")
-            self._run_state_pill.setText("已验证")
-            self._run_state_pill.setStyleSheet(_pill_qss(_NODE_HOT, "#15171A"))
-            self._output_state.setText("通过")
-            self._output_state.setStyleSheet(_pill_qss(_NODE_HOT, "#15171A"))
+            self._run_state_node.setText("已验证")
+            self._run_state_node.setStyleSheet(_source_node_qss(_NODE_HOT, "#15171A"))
+            self._output_state_node.setText("通过")
+            self._output_state_node.setStyleSheet(_source_node_qss(_NODE_HOT, "#15171A"))
         elif exit_code == -1:
             self._sandbox_bench.set_state("timeout")
             self._output_signal.set_mode("timeout", f"超时 · {elapsed_ms}ms")
             self._repair_strip.set_status("error", "运行超时")
-            self._run_state_pill.setText("超时")
-            self._run_state_pill.setStyleSheet(_pill_qss(_NODE_WARN, "#15171A"))
-            self._output_state.setText("超时")
-            self._output_state.setStyleSheet(_pill_qss(_NODE_WARN, "#15171A"))
+            self._run_state_node.setText("超时")
+            self._run_state_node.setStyleSheet(_source_node_qss(_NODE_WARN, "#15171A"))
+            self._output_state_node.setText("超时")
+            self._output_state_node.setStyleSheet(_source_node_qss(_NODE_WARN, "#15171A"))
         else:
             self._sandbox_bench.set_state("failed")
             self._output_signal.set_mode("failed", f"退出码 {exit_code}")
             self._repair_strip.set_status("error", f"退出码 {exit_code}")
-            self._run_state_pill.setText("未通过")
-            self._run_state_pill.setStyleSheet(_pill_qss(_NODE_WARN, "#15171A"))
-            self._output_state.setText(f"退出码 {exit_code}")
-            self._output_state.setStyleSheet(_pill_qss(_NODE_WARN, "#15171A"))
+            self._run_state_node.setText("未通过")
+            self._run_state_node.setStyleSheet(_source_node_qss(_NODE_WARN, "#15171A"))
+            self._output_state_node.setText(f"退出码 {exit_code}")
+            self._output_state_node.setStyleSheet(_source_node_qss(_NODE_WARN, "#15171A"))
         self._run_btn.setEnabled(True)
         code = self._editor.toPlainText()
         self.attempt_finished.emit(code, stdout, stderr, exit_code, elapsed_ms)

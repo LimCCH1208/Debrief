@@ -40,6 +40,11 @@ def test_exercise_panel_updates_verification_states(monkeypatch) -> None:
         assert isinstance(panel._header, _PracticeHeaderFrame)
         assert panel._header.accessibleName() == "练习沙箱命令舱"
         assert panel._header.uses_source_ports()
+        assert panel._runtime_node.accessibleName() == "练习运行时源节点"
+        assert panel._limit_node.accessibleName() == "练习限制源节点"
+        assert panel._run_state_node.accessibleName() == "练习运行状态源节点"
+        assert panel._output_state_node.accessibleName() == "练习输出状态源节点"
+        assert "border-radius" not in panel._run_state_node.styleSheet()
         assert isinstance(panel._editor_shell, _PracticeCodeInputShell)
         assert panel._editor_shell.accessibleName() == "练习代码输入舱"
         assert panel._editor_shell.uses_source_ports()
@@ -55,8 +60,8 @@ def test_exercise_panel_updates_verification_states(monkeypatch) -> None:
         assert not panel._repair_strip._timer.isActive()
 
         panel._on_run()
-        assert panel._run_state_pill.text() == "待输入"
-        assert panel._output_state.text() == "无代码"
+        assert panel._run_state_node.text() == "待输入"
+        assert panel._output_state_node.text() == "无代码"
         assert isinstance(panel._output_signal, _PracticeOutputSignal)
         assert panel._output_signal.uses_source_ports()
         assert panel._output_signal._mode == "empty"
@@ -66,8 +71,8 @@ def test_exercise_panel_updates_verification_states(monkeypatch) -> None:
 
         panel.set_code("import subprocess\n")
         panel._on_run()
-        assert panel._run_state_pill.text() == "已拦截"
-        assert panel._output_state.text() == "沙箱拦截"
+        assert panel._run_state_node.text() == "已拦截"
+        assert panel._output_state_node.text() == "沙箱拦截"
         assert panel._output_signal._mode == "blocked"
         assert panel._output_stack.currentWidget() is panel._output
         assert "禁用关键字: subprocess" in panel._output.toPlainText()
@@ -77,8 +82,8 @@ def test_exercise_panel_updates_verification_states(monkeypatch) -> None:
         panel.attempt_finished.connect(lambda _code, _out, _err, code, elapsed: emitted.append((code, elapsed)))
         panel.set_code("print('ok')\n")
         panel._on_done(0, "ok\n", "", 24)
-        assert panel._run_state_pill.text() == "已验证"
-        assert panel._output_state.text() == "通过"
+        assert panel._run_state_node.text() == "已验证"
+        assert panel._output_state_node.text() == "通过"
         assert panel._output_signal._mode == "passed"
         assert panel._output_stack.currentWidget() is panel._output
         assert "[stdout]" in panel._output.toPlainText()
@@ -87,8 +92,8 @@ def test_exercise_panel_updates_verification_states(monkeypatch) -> None:
         assert panel._sandbox_bench.accessibleDescription() == "练习验证台已通过运行验证"
 
         panel._on_done(2, "", "boom", 31)
-        assert panel._run_state_pill.text() == "未通过"
-        assert panel._output_state.text() == "退出码 2"
+        assert panel._run_state_node.text() == "未通过"
+        assert panel._output_state_node.text() == "退出码 2"
         assert panel._output_signal._mode == "failed"
         assert "[stderr]" in panel._output.toPlainText()
         assert "boom" in panel._output.toPlainText()
@@ -164,6 +169,14 @@ def test_exercise_panel_source_ports_do_not_use_round_visual_language() -> None:
         "capsule",
         "胶囊",
         "圆环",
+        "_pill_qss",
+        "_run_state_pill",
+        "_runtime_pill",
+        "_limit_pill",
+        "pill",
+        "Pill",
+        "Material",
+        "material",
     )
     for term in banned_terms:
         assert term not in source
