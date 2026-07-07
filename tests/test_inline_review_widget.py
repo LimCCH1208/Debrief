@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from pathlib import Path
+
 
 def test_inline_review_widget_question_lifecycle(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
@@ -31,10 +33,16 @@ def test_inline_review_widget_question_lifecycle(monkeypatch) -> None:
         assert "#F1F3F5" not in widget._submit_btn.styleSheet()
         assert "#FFFFFF" not in widget._submit_btn.styleSheet()
         assert "#090A0C" not in widget._submit_btn.styleSheet()
+        assert widget._submit_btn.uses_source_port()
         assert isinstance(widget._cancel_btn, _InlineCollapseButton)
         assert widget._cancel_btn.accessibleName() == "收起段落追问"
         assert "border: 1px solid" not in widget._cancel_btn.styleSheet()
         assert "#30343B" not in widget._cancel_btn.styleSheet()
+        assert widget._cancel_btn.uses_source_port()
+        assert widget._input_slot.uses_source_ports()
+        assert widget._signal.uses_source_ports()
+        assert widget._signal._path.uses_source_ports()
+        assert widget._error_card._path.uses_source_ports()
 
         widget._cancel_btn.click()
         assert cancelled == [True]
@@ -82,6 +90,16 @@ def test_inline_review_widget_question_lifecycle(monkeypatch) -> None:
         assert widget._input_slot.accessibleDescription() == "段落追问需要重试"
     finally:
         widget.close()
+
+
+def test_inline_review_source_ports_do_not_use_round_glow_language() -> None:
+    source = (
+        Path(__file__).resolve().parents[1] / "src/debrief/ui/inline_review_widget.py"
+    ).read_text(encoding="utf-8")
+
+    assert "drawEllipse" not in source
+    assert "QRadialGradient" not in source
+    assert "orbit" not in source
 
 
 def test_inline_review_signal_respects_reduce_motion(monkeypatch) -> None:

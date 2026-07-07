@@ -262,6 +262,11 @@ Spline, Vercel, and Nothing without feeling cheap.
   replay signal replace circular branch nodes, helix bulbs, and radial ambient
   fields with bracketed source ports, rectangular scan frames, and restrained
   route motion.
+- Inline paragraph review now uses the same source-port standard inside the
+  teaching surface itself: submit/collapse commands, question slot glyph,
+  generation path, and recovery route drop radial glow and circular nodes for
+  bracketed ports, square micro-signals, and quiet Cursor/Codex-like evidence
+  rails.
 - The project-memory and knowledge-repair pass now explicitly goes beyond the
   entry hero: agent source graph, empty memory trace, project archive rows,
   project replay gates, diagnosis orbit, knowledge overview, concept DNA strip,

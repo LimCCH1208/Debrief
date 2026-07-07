@@ -6,7 +6,7 @@ import math
 import re
 
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QBrush, QColor, QKeyEvent, QLinearGradient, QPainter, QPainterPath, QPen, QRadialGradient
+from PySide6.QtGui import QBrush, QColor, QKeyEvent, QLinearGradient, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import (
     QFrame, QHBoxLayout, QLabel, QLineEdit, QPushButton, QTextBrowser, QVBoxLayout,
 )
@@ -80,11 +80,14 @@ class _InlineSubmitButton(QPushButton):
         painter.drawRect(QRectF(rect.left() + 1.2, rect.top() + 8, 1.1, rect.height() - 16))
 
         node = QPointF(rect.left() + 18, rect.center().y())
-        painter.setBrush(QColor(0, 0, 0, 60))
-        painter.drawEllipse(QPointF(node.x() + 1.2, node.y() + 1.8), 8.6, 8.6)
-        painter.setPen(QPen(_tone(_NODE_HOT, 116 if enabled else 38), 1.0))
-        painter.setBrush(_tone(_NODE_HOT, 24 if enabled else 8))
-        painter.drawEllipse(node, 7.0, 7.0)
+        _paint_source_port(
+            painter,
+            QRectF(node.x() - 7.4, node.y() - 5.4, 14.8, 10.8),
+            active=enabled,
+            emphasis=engaged,
+            tone=_NODE_HOT,
+            alpha=112 if enabled else 40,
+        )
         self._paint_message_node(painter, node, enabled)
 
         code = self._code_label()
@@ -137,6 +140,9 @@ class _InlineSubmitButton(QPushButton):
         painter.drawPath(tail)
         painter.restore()
 
+    def uses_source_port(self) -> bool:
+        return True
+
 
 class _InlineCollapseButton(QPushButton):
     """Quiet collapse command for paragraph review."""
@@ -171,11 +177,14 @@ class _InlineCollapseButton(QPushButton):
         painter.drawRect(QRectF(rect.left() + 1.2, rect.top() + 8, 1.1, rect.height() - 16))
 
         node = QPointF(rect.left() + 17, rect.center().y())
-        painter.setBrush(QColor(0, 0, 0, 54))
-        painter.drawEllipse(QPointF(node.x() + 1.0, node.y() + 1.6), 7.8, 7.8)
-        painter.setPen(QPen(_tone(_NODE_MID, 108 if enabled else 36), 1.0))
-        painter.setBrush(_tone(_NODE_MID, 18 if enabled else 7))
-        painter.drawEllipse(node, 6.2, 6.2)
+        _paint_source_port(
+            painter,
+            QRectF(node.x() - 6.8, node.y() - 5.0, 13.6, 10.0),
+            active=enabled,
+            emphasis=engaged,
+            tone=_NODE_MID,
+            alpha=96 if enabled else 38,
+        )
         self._paint_collapse_node(painter, node, enabled)
 
         code = "HIDE" if enabled else "WAIT"
@@ -222,11 +231,65 @@ class _InlineCollapseButton(QPushButton):
         )
         painter.restore()
 
+    def uses_source_port(self) -> bool:
+        return True
+
 
 def _tone(color: str | QColor, alpha: int) -> QColor:
     qcolor = QColor(color)
     qcolor.setAlpha(max(0, min(255, alpha)))
     return qcolor
+
+
+def _paint_signal_pixel(painter: QPainter, point: QPointF, size: float, color: QColor) -> None:
+    half = size / 2
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(color)
+    painter.drawRect(QRectF(point.x() - half, point.y() - half, size, size))
+
+
+def _paint_source_port(
+    painter: QPainter,
+    port: QRectF,
+    *,
+    active: bool,
+    emphasis: bool = False,
+    tone: str | QColor = _NODE_HOT,
+    alpha: int = 72,
+) -> None:
+    wash = QLinearGradient(port.topLeft(), port.bottomRight())
+    wash.setColorAt(0.0, QColor(255, 255, 255, 5 if active else 2))
+    wash.setColorAt(0.50, _tone(tone, 10 if active else 4))
+    wash.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(QBrush(wash))
+    painter.drawRoundedRect(port.adjusted(-2.0, -2.0, 2.0, 2.0), 4.0, 4.0)
+
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    painter.setPen(QPen(_tone(tone, min(150, alpha + (28 if emphasis else 0))), 0.66 if emphasis else 0.54))
+    corner = min(4.4, port.width() * 0.26, port.height() * 0.48)
+    painter.drawLine(port.topLeft(), QPointF(port.left() + corner, port.top()))
+    painter.drawLine(port.topLeft(), QPointF(port.left(), port.top() + corner))
+    painter.drawLine(QPointF(port.right() - corner, port.top()), port.topRight())
+    painter.drawLine(port.topRight(), QPointF(port.right(), port.top() + corner))
+    painter.drawLine(QPointF(port.left(), port.bottom() - corner), port.bottomLeft())
+    painter.drawLine(port.bottomLeft(), QPointF(port.left() + corner, port.bottom()))
+    painter.drawLine(QPointF(port.right() - corner, port.bottom()), port.bottomRight())
+    painter.drawLine(port.bottomRight(), QPointF(port.right(), port.bottom() - corner))
+
+    lane = QLinearGradient(QPointF(port.left() - 7.0, port.center().y()), QPointF(port.right() + 7.0, port.center().y()))
+    lane.setColorAt(0.0, QColor(255, 255, 255, 0))
+    lane.setColorAt(0.50, _tone(tone, 25 if emphasis else 12))
+    lane.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setPen(QPen(QBrush(lane), 0.48))
+    painter.drawLine(QPointF(port.left() - 7.0, port.center().y()), QPointF(port.right() + 7.0, port.center().y()))
+
+    _paint_signal_pixel(
+        painter,
+        port.center(),
+        2.5 if emphasis else 1.7,
+        _tone(tone, 132 if emphasis else (86 if active else 42)),
+    )
 
 
 def _paint_corner_frame(
@@ -276,11 +339,12 @@ def _paint_panel_field(
     painter.setBrush(QBrush(wash))
     painter.drawRoundedRect(rect.adjusted(0.8, 0.8, -0.8, -0.8), 7.0, 7.0)
 
-    glow = QRadialGradient(QPointF(rect.left() + rect.width() * 0.18, rect.center().y()), rect.width() * 0.55)
-    glow.setColorAt(0.0, _tone(_NODE_HOT, max(3, signal_alpha // 4)))
-    glow.setColorAt(0.48, _tone(_NODE_MID, max(1, signal_alpha // 10)))
-    glow.setColorAt(1.0, _tone(_NODE_MID, 0))
-    painter.setBrush(QBrush(glow))
+    field = QLinearGradient(rect.topLeft(), rect.bottomRight())
+    field.setColorAt(0.0, QColor(255, 255, 255, 0))
+    field.setColorAt(0.40, _tone(_NODE_HOT, max(2, signal_alpha // 5)))
+    field.setColorAt(0.72, _tone(_NODE_MID, max(1, signal_alpha // 12)))
+    field.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setBrush(QBrush(field))
     painter.drawRoundedRect(rect.adjusted(1.0, 1.0, -1.0, -1.0), 7.0, 7.0)
 
     _paint_corner_frame(painter, rect, alpha=frame_alpha, corner=corner)
@@ -340,6 +404,9 @@ class _InlineQuestionMaterialSlot(QFrame):
         elif self._timer.isActive():
             self._timer.stop()
         self.update()
+
+    def uses_source_ports(self) -> bool:
+        return True
 
     def _advance(self) -> None:
         if theme.reduce_motion_enabled():
@@ -414,11 +481,8 @@ class _InlineQuestionMaterialSlot(QFrame):
         hot_index = int((phase * count) % count)
         for index, (left, right) in enumerate(zip(points_left, points_right)):
             hot = active and index == hot_index
-            radius = 2.4 if hot else 1.9
-            painter.setPen(QPen(_tone(tone, 88 if hot else 48), 0.8))
-            painter.setBrush(_tone(tone, 96 if hot else 46))
-            painter.drawEllipse(left, radius, radius)
-            painter.drawEllipse(right, radius, radius)
+            _paint_signal_pixel(painter, left, 2.6 if hot else 1.8, _tone(tone, 96 if hot else 46))
+            _paint_signal_pixel(painter, right, 2.6 if hot else 1.8, _tone(tone, 96 if hot else 46))
 
 
 class _InlineReviewSignal(QFrame):
@@ -502,6 +566,9 @@ class _InlineReviewSignal(QFrame):
         self._path.set_state(self._mode, self._phase)
         self.update()
 
+    def uses_source_ports(self) -> bool:
+        return True
+
     def _advance(self) -> None:
         if theme.reduce_motion_enabled():
             self._timer.stop()
@@ -549,6 +616,9 @@ class _InlineReviewSignalPath(QFrame):
         self._mode = mode
         self._phase = phase % 1.0
         self.update()
+
+    def uses_source_ports(self) -> bool:
+        return True
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)
@@ -600,17 +670,16 @@ class _InlineReviewSignalPath(QFrame):
         for index, point in enumerate(points):
             active = index == active_index
             node_tone = _NODE_WARN if self._mode == "error" and active else (_NODE_HOT if active else _NODE_DIM)
-            radius = 5.6 if active else 4.7
-            node = QLinearGradient(QPointF(point.x() - radius, point.y() - radius), QPointF(point.x() + radius, point.y() + radius))
-            node.setColorAt(0.0, QColor(255, 255, 255, 48 if active else 28))
-            node.setColorAt(0.5, _tone(node_tone, 118 if active else 72))
-            node.setColorAt(1.0, QColor(0, 0, 0, 56))
-            painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(0, 0, 0, 48))
-            painter.drawEllipse(QPointF(point.x() + 1.0, point.y() + 1.8), radius + 2.2, radius + 2.2)
-            painter.setPen(QPen(_tone(node_tone, 122), 1))
-            painter.setBrush(QBrush(node))
-            painter.drawEllipse(point, radius, radius)
+            width = 14.6 if active else 12.2
+            height = 10.4 if active else 8.8
+            _paint_source_port(
+                painter,
+                QRectF(point.x() - width / 2, point.y() - height / 2, width, height),
+                active=active,
+                emphasis=active,
+                tone=node_tone,
+                alpha=112 if active else 60,
+            )
 
             code = ("PARA", "ASK", "RECAP")[index]
             label_size = _pixel_text_size(code, scale=1)
