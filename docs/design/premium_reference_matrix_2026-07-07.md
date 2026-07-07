@@ -547,6 +547,10 @@ Spline, Vercel, and Nothing without feeling cheap.
   rectangular geometry with corner brackets instead of rounded callouts, so
   first-run teaching feels like an IDE route overlay rather than a generic
   product tour.
+- Curriculum learning-route chrome now removes the remaining radius-based
+  draw paths: project handoff, progress rail, lesson rows, sidebar state
+  fields, repair signals, and retry commands share rectangular source
+  geometry instead of soft lesson cards or rounded route widgets.
 
 ## Visual Evidence Captured
 

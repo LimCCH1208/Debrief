@@ -90,7 +90,7 @@ class _ProjectHandoffRail(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 5.5, -0.5, -5.5)
 
-        _paint_source_route_surface(painter, rect, fill_alpha=3, edge_alpha=10, radius=8.0)
+        _paint_source_route_surface(painter, rect, fill_alpha=3, edge_alpha=10)
         painter.setPen(QPen(QColor(255, 255, 255, 8), 0.7))
         painter.drawLine(QPointF(rect.left() + 12, rect.bottom() - 1.5), QPointF(rect.right() - 12, rect.bottom() - 1.5))
 
@@ -178,7 +178,6 @@ def _paint_source_route_surface(
     active: bool = False,
     fill_alpha: int = 7,
     edge_alpha: int = 15,
-    radius: float = 8.0,
 ) -> None:
     base = QColor(theme.BG_ELEVATED if active else theme.BG_PANEL)
     base.setAlpha(128 if active else 76)
@@ -262,10 +261,10 @@ def _paint_source_port(
 
     painter.setPen(Qt.PenStyle.NoPen)
     painter.setBrush(QColor(0, 0, 0, 74))
-    painter.drawRoundedRect(rect.translated(1.0, 1.5).adjusted(-1.8, -1.8, 1.8, 1.8), 3.0, 3.0)
+    painter.drawRect(rect.translated(1.0, 1.5).adjusted(-1.8, -1.8, 1.8, 1.8))
     painter.setBrush(QBrush(body))
     painter.setPen(QPen(_color(qtone, 136 if active else 72), 0.86))
-    painter.drawRoundedRect(rect, 3.0, 3.0)
+    painter.drawRect(rect)
 
     corner = min(size * 0.34, 4.8)
     painter.setPen(QPen(_color(theme.FG if active else qtone, 164 if active else 76), 0.72))
@@ -308,7 +307,7 @@ class _LessonProgressRail(QProgressBar):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 2.5, -0.5, -2.5)
 
-        _paint_source_route_surface(painter, rect, fill_alpha=3, edge_alpha=9, radius=8.0)
+        _paint_source_route_surface(painter, rect, fill_alpha=3, edge_alpha=9)
 
         track = QRectF(rect.left() + 10, rect.bottom() - 7.5, rect.width() - 20, 2.4)
         painter.setPen(Qt.PenStyle.NoPen)
@@ -599,7 +598,6 @@ class _LessonRouteRow(QFrame):
                 active=self._active or self.hasFocus(),
                 fill_alpha=3 if self._active else 2,
                 edge_alpha=13 if self._active else 8,
-                radius=8.0,
             )
         else:
             top_line = QLinearGradient(QPointF(rect.left() + 8, rect.top()), QPointF(rect.right() - 8, rect.top()))
@@ -613,7 +611,7 @@ class _LessonRouteRow(QFrame):
         if self.hasFocus():
             painter.setBrush(Qt.BrushStyle.NoBrush)
             painter.setPen(QPen(QColor(theme.FOCUS_RING), 1.0))
-            painter.drawRoundedRect(rect.adjusted(1, 1, -1, -1), 7.0, 7.0)
+            painter.drawRect(rect.adjusted(1, 1, -1, -1))
 
         painter.setPen(Qt.PenStyle.NoPen)
         spine = QLinearGradient(QPointF(rect.left() + 1.2, rect.top() + 13), QPointF(rect.left() + 1.2, rect.bottom() - 13))
@@ -622,7 +620,7 @@ class _LessonRouteRow(QFrame):
         spine.setColorAt(0.72, QColor(174, 231, 255, 18 if self._active else 7 if self._hover else 2))
         spine.setColorAt(1.0, QColor(255, 255, 255, 0))
         painter.setBrush(QBrush(spine))
-        painter.drawRoundedRect(QRectF(rect.left() + 1.2, rect.top() + 13, 0.9, rect.height() - 26), 0.45, 0.45)
+        painter.drawRect(QRectF(rect.left() + 1.2, rect.top() + 13, 0.9, rect.height() - 26))
 
         path_x = rect.left() + 31.0
         path = QLinearGradient(
@@ -712,7 +710,7 @@ class _LessonPartHeader(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 3.5, -0.5, -2.5)
 
-        _paint_source_route_surface(painter, rect, fill_alpha=2, edge_alpha=7, radius=7.0)
+        _paint_source_route_surface(painter, rect, fill_alpha=2, edge_alpha=7)
         rail = QLinearGradient(
             QPointF(rect.left() + 8, rect.center().y()),
             QPointF(rect.right() - 8, rect.center().y()),
@@ -805,7 +803,6 @@ class _SidebarSignalStrip(QFrame):
             active=self._active,
             fill_alpha=3,
             edge_alpha=10 if self._active else 7,
-            radius=8.0,
         )
 
         y = rect.center().y()
@@ -900,7 +897,6 @@ class _SidebarStateField(QFrame):
             active=active,
             fill_alpha=7 if active else 4 if risk else 3,
             edge_alpha=18 if active else 13 if risk else 10,
-            radius=8.0,
         )
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QColor(255, 255, 255, 62 if active else 34 if risk else 18))
@@ -964,7 +960,7 @@ class _LessonRepairSignal(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
 
-        _paint_source_route_surface(painter, rect, fill_alpha=4, edge_alpha=12, radius=8.0)
+        _paint_source_route_surface(painter, rect, fill_alpha=4, edge_alpha=12)
 
         floor = QRectF(rect.left() + 16, rect.bottom() - 50, rect.width() - 32, 36)
         vanishing = QPointF(rect.center().x(), floor.top() - 18)
@@ -1071,7 +1067,6 @@ class _LessonRetryCommandButton(QPushButton):
             active=engaged,
             fill_alpha=11 if enabled else 4,
             edge_alpha=22 if enabled else 10,
-            radius=8.0,
         )
         if pressed:
             painter.setPen(Qt.PenStyle.NoPen)
@@ -1145,7 +1140,6 @@ class _CurriculumRegenerateCommandButton(QPushButton):
             active=engaged,
             fill_alpha=10 if enabled else 4,
             edge_alpha=21 if enabled else 10,
-            radius=8.0,
         )
         if pressed:
             painter.setPen(Qt.PenStyle.NoPen)
@@ -1316,10 +1310,10 @@ class _LessonRepairRoute(QFrame):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-        _paint_source_route_surface(painter, rect, fill_alpha=4, edge_alpha=13, radius=9.0)
+        _paint_source_route_surface(painter, rect, fill_alpha=4, edge_alpha=13)
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QColor(255, 255, 255, 28))
-        painter.drawRoundedRect(QRectF(rect.left() + 1, rect.top() + 22, 1.2, rect.height() - 44), 0.6, 0.6)
+        painter.drawRect(QRectF(rect.left() + 1, rect.top() + 22, 1.2, rect.height() - 44))
         painter.end()
 
 

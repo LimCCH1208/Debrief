@@ -284,6 +284,9 @@ def test_curriculum_view_source_ports_do_not_use_round_visual_language() -> None
 
     assert "drawEllipse" not in source
     assert "drawArc" not in source
+    assert "drawRoundedRect" not in source
+    assert "addRoundedRect" not in source
+    assert "radius=" not in source
     assert "QRadialGradient" not in source
     assert "glow" not in source
     assert "orbit" not in source
