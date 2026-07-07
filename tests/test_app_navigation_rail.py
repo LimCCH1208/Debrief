@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from pathlib import Path
+
 
 def test_app_navigation_rail_switches_active_view(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
@@ -16,7 +18,11 @@ def test_app_navigation_rail_switches_active_view(monkeypatch) -> None:
 
     try:
         assert rail.accessibleName() == "debrief 主导航"
+        assert rail.uses_source_ports()
+        assert rail._mark.uses_source_ports()
+        assert rail._strip.uses_source_ports()
         assert rail._buttons["agent"].isChecked()
+        assert all(button.uses_source_port() for button in rail._buttons.values())
         assert rail._buttons["agent"].uses_source_aperture()
         assert "Agent source-port" in rail._buttons["agent"].accessibleDescription()
 
@@ -37,6 +43,19 @@ def test_app_navigation_rail_switches_active_view(monkeypatch) -> None:
         assert rail._context_label.text() == "demo-app"
     finally:
         rail.close()
+
+
+def test_app_navigation_rail_source_ports_do_not_use_round_visual_language() -> None:
+    source = Path("src/debrief/ui/app_navigation_rail.py").read_text(encoding="utf-8")
+
+    assert "_paint_signal_pixel" in source
+    assert "_paint_route_port" in source
+    assert "uses_source_ports" in source
+    assert "drawEllipse" not in source
+    assert "drawArc" not in source
+    assert "QRadialGradient" not in source
+    assert "glow" not in source
+    assert "orbit" not in source
 
 
 def test_app_navigation_rail_respects_reduce_motion(monkeypatch) -> None:

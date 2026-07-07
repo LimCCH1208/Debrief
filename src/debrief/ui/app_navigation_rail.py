@@ -24,14 +24,24 @@ _NODE_DIM = "#777F89"
 _NODE_MID = "#B7BFC8"
 
 
+def _paint_signal_pixel(painter: QPainter, point: QPointF, size: float, color: QColor) -> None:
+    half = size / 2
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(color)
+    painter.drawRect(QRectF(point.x() - half, point.y() - half, size, size))
+
+
 class _DebriefSignalMark(QFrame):
-    """Tiny dot-matrix mark so the shell starts with Debrief's own language."""
+    """Tiny scan-pixel mark so the shell starts with Debrief's own language."""
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
         self.setFixedSize(24, 24)
         self.setAccessibleName("debrief 点阵标识")
         self.setStyleSheet("background: transparent; border: none;")
+
+    def uses_source_ports(self) -> bool:
+        return True
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)
@@ -56,9 +66,12 @@ class _DebriefSignalMark(QFrame):
                 if value != "1":
                     continue
                 alpha = 164 if x in (0, 3) or y in (0, 3) else 102
-                painter.setPen(Qt.PenStyle.NoPen)
-                painter.setBrush(QColor(236, 240, 242, alpha))
-                painter.drawEllipse(QPointF(start.x() + x * gap, start.y() + y * gap), dot, dot)
+                _paint_signal_pixel(
+                    painter,
+                    QPointF(start.x() + x * gap, start.y() + y * gap),
+                    dot * 1.64,
+                    QColor(236, 240, 242, alpha),
+                )
         painter.setPen(QPen(QColor(255, 255, 255, 36), 0.7))
         painter.drawLine(QPointF(rect.left() + 5, rect.bottom() - 4), QPointF(rect.right() - 5, rect.top() + 4))
         painter.end()
@@ -84,6 +97,9 @@ class _NavigationSignalStrip(QFrame):
     def set_animation_phase(self, phase: float) -> None:
         self._phase = phase % 1.0
         self.update()
+
+    def uses_source_ports(self) -> bool:
+        return True
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)
@@ -142,16 +158,62 @@ class _NavigationSignalStrip(QFrame):
             active = key == self._current_key
             completed = index < current_index
             breath = 0.6 + 0.4 * math.sin((self._phase + index * 0.11) * math.tau)
-            radius = (3.5 if active else 2.35) + (0.28 * max(0.0, breath) if active else 0.0)
-            painter.setPen(Qt.PenStyle.NoPen)
-            alpha = 142 if active else (80 if completed else 42)
-            painter.setBrush(QColor(238, 242, 244, alpha))
-            painter.setPen(QPen(QColor(255, 255, 255, min(190, alpha + 26)), 0.8))
-            painter.drawEllipse(point, radius, radius)
-            if active:
-                painter.setBrush(Qt.BrushStyle.NoBrush)
-                painter.setPen(QPen(QColor(174, 231, 255, 28 + int(18 * max(0.0, breath))), 0.62))
-                painter.drawEllipse(point, radius + 4.2, radius + 4.2)
+            self._paint_route_port(painter, point, active=active, completed=completed, breath=max(0.0, breath))
+
+    def _paint_route_port(
+        self,
+        painter: QPainter,
+        point: QPointF,
+        *,
+        active: bool,
+        completed: bool,
+        breath: float,
+    ) -> None:
+        width = 15.4 if active else (9.2 if completed else 7.2)
+        height = 8.8 if active else 5.4
+        port = QRectF(point.x() - width / 2, point.y() - height / 2, width, height)
+        intensity = 1.0 if active else (0.58 if completed else 0.28)
+
+        if active:
+            scan = QLinearGradient(QPointF(port.left() - 13.0, point.y()), QPointF(port.right() + 13.0, point.y()))
+            scan.setColorAt(0.0, QColor(255, 255, 255, 0))
+            scan.setColorAt(0.50, QColor(214, 232, 238, 38 + int(20 * breath)))
+            scan.setColorAt(1.0, QColor(255, 255, 255, 0))
+            painter.setPen(QPen(QBrush(scan), 0.62))
+            painter.drawLine(QPointF(port.left() - 13.0, point.y()), QPointF(port.right() + 13.0, point.y()))
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.setPen(QPen(QColor(174, 231, 255, 16 + int(16 * breath)), 0.48))
+            painter.drawRect(port.adjusted(-2.8, -2.4, 2.8, 2.4))
+
+        fill = QLinearGradient(port.topLeft(), port.bottomRight())
+        fill.setColorAt(0.0, QColor(255, 255, 255, int(5 + intensity * 8)))
+        fill.setColorAt(0.54, QColor(174, 231, 255, int(1 + intensity * 7)))
+        fill.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QBrush(fill))
+        painter.drawRect(port.adjusted(1.0, 1.0, -1.0, -1.0))
+
+        corner = min(3.4, port.width() * 0.32, port.height() * 0.5)
+        edge_alpha = int(36 + intensity * 98)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(QColor(238, 242, 244, edge_alpha), 0.58 if active else 0.48))
+        painter.drawLine(port.topLeft(), QPointF(port.left() + corner, port.top()))
+        painter.drawLine(port.topLeft(), QPointF(port.left(), port.top() + corner))
+        painter.drawLine(QPointF(port.right() - corner, port.top()), port.topRight())
+        painter.drawLine(port.topRight(), QPointF(port.right(), port.top() + corner))
+        painter.drawLine(QPointF(port.left(), port.bottom() - corner), port.bottomLeft())
+        painter.drawLine(port.bottomLeft(), QPointF(port.left() + corner, port.bottom()))
+        painter.drawLine(QPointF(port.right() - corner, port.bottom()), port.bottomRight())
+        painter.drawLine(port.bottomRight(), QPointF(port.right(), port.bottom() - corner))
+
+        painter.setPen(QPen(QColor(255, 255, 255, int(10 + intensity * 30)), 0.42))
+        painter.drawLine(QPointF(port.left() + 2.2, port.center().y()), QPointF(port.right() - 2.2, port.center().y()))
+        _paint_signal_pixel(
+            painter,
+            port.center(),
+            2.0 if active else 1.35,
+            QColor(248, 250, 252, int(80 + intensity * 86)),
+        )
 
     def _sync_accessibility(self) -> None:
         current = next((item for item in _VIEWS if item[0] == self._current_key), _VIEWS[0])
@@ -170,6 +232,9 @@ class _NavIconButton(QToolButton):
     def set_animation_phase(self, phase: float) -> None:
         self._phase = phase % 1.0
         self.update()
+
+    def uses_source_port(self) -> bool:
+        return True
 
     def uses_source_aperture(self) -> bool:
         return self._key == "agent"
@@ -354,8 +419,8 @@ class AppNavigationRail(QFrame):
         brand_layout = QHBoxLayout(brand)
         brand_layout.setContentsMargins(0, 0, 0, 0)
         brand_layout.setSpacing(8)
-        mark = _DebriefSignalMark()
-        brand_layout.addWidget(mark, 0, Qt.AlignmentFlag.AlignVCenter)
+        self._mark = _DebriefSignalMark()
+        brand_layout.addWidget(self._mark, 0, Qt.AlignmentFlag.AlignVCenter)
         copy = QFrame()
         copy.setStyleSheet("background: transparent; border: none;")
         copy_layout = QHBoxLayout(copy)
@@ -388,6 +453,9 @@ class AppNavigationRail(QFrame):
             layout.addWidget(button)
 
         self.set_current("agent")
+
+    def uses_source_ports(self) -> bool:
+        return True
 
     def _advance(self) -> None:
         if theme.reduce_motion_enabled():
@@ -502,9 +570,7 @@ class AppNavigationRail(QFrame):
                 continue
             alpha = 7 + (index % 4) * 3
             y = shell.top() + 12 + ((index * 7) % max(1, int(shell.height() - 22)))
-            painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(255, 255, 255, alpha))
-            painter.drawEllipse(QPointF(float(x), float(y)), 0.72, 0.72)
+            _paint_signal_pixel(painter, QPointF(float(x), float(y)), 1.18, QColor(255, 255, 255, alpha))
 
         top_line = QLinearGradient(QPointF(shell.left() + 10, shell.top()), QPointF(shell.right() - 10, shell.top()))
         top_line.setColorAt(0.0, QColor(255, 255, 255, 0))
