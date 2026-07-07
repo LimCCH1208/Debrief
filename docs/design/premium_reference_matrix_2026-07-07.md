@@ -542,6 +542,11 @@ Spline, Vercel, and Nothing without feeling cheap.
   local-save, provider-switch, and course-generation traits use
   `SettingsSourceNode` instead of settings pills, keeping model setup in the
   same local infrastructure language as the rest of the app.
+- Onboarding guidance now follows the same hard-edged source-field rule:
+  guide ports, tooltip fields, focus apertures, and scan overlays use
+  rectangular geometry with corner brackets instead of rounded callouts, so
+  first-run teaching feels like an IDE route overlay rather than a generic
+  product tour.
 
 ## Visual Evidence Captured
 

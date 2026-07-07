@@ -76,6 +76,9 @@ def test_onboarding_overlay_source_ports_do_not_use_round_visual_language() -> N
     ).read_text(encoding="utf-8")
 
     assert "drawEllipse" not in source
+    assert "drawRoundedRect" not in source
+    assert "addRoundedRect" not in source
+    assert "border-radius" not in source
     assert "QRadialGradient" not in source
     assert "glow" not in source
     assert "orbit" not in source

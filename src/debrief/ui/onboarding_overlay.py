@@ -70,10 +70,10 @@ def _paint_source_port(
 
     painter.setPen(Qt.PenStyle.NoPen)
     painter.setBrush(QColor(0, 0, 0, 72))
-    painter.drawRoundedRect(rect.translated(1.0, 1.4).adjusted(-1.8, -1.8, 1.8, 1.8), 3.0, 3.0)
+    painter.drawRect(rect.translated(1.0, 1.4).adjusted(-1.8, -1.8, 1.8, 1.8))
     painter.setBrush(QBrush(body))
     painter.setPen(QPen(_alpha(qtone, 128 if active else 70), 0.86))
-    painter.drawRoundedRect(rect, 3.0, 3.0)
+    painter.drawRect(rect)
 
     corner = min(size * 0.34, 4.6)
     painter.setPen(QPen(_alpha(_NODE_HOT if active else qtone, 164 if active else 74), 0.72))
@@ -97,24 +97,23 @@ def _paint_source_field(
     active: bool = False,
     fill_alpha: int = 6,
     edge_alpha: int = 14,
-    radius: float = 5.0,
 ) -> None:
     base = QColor(theme.BG_PANEL)
     base.setAlpha(min(150, 62 + fill_alpha * 6 + (16 if active else 0)))
     painter.setPen(Qt.PenStyle.NoPen)
     painter.setBrush(base)
-    painter.drawRoundedRect(rect, radius, radius)
+    painter.drawRect(rect)
 
     source_layer = QLinearGradient(rect.topLeft(), rect.bottomRight())
     source_layer.setColorAt(0.0, QColor(255, 255, 255, min(18, fill_alpha + (7 if active else 3))))
     source_layer.setColorAt(0.48, QColor(255, 255, 255, max(1, fill_alpha // 3)))
     source_layer.setColorAt(1.0, QColor(0, 0, 0, 34 if active else 24))
     painter.setBrush(QBrush(source_layer))
-    painter.drawRoundedRect(rect.adjusted(0.35, 0.35, -0.35, -0.35), radius, radius)
+    painter.drawRect(rect.adjusted(0.35, 0.35, -0.35, -0.35))
 
     painter.setBrush(Qt.BrushStyle.NoBrush)
     painter.setPen(QPen(QColor(255, 255, 255, edge_alpha + (7 if active else 0)), 0.72))
-    painter.drawRoundedRect(rect, radius, radius)
+    painter.drawRect(rect)
 
 
 def _paint_corner_brackets(
@@ -166,7 +165,7 @@ class _GuideGlyph(QFrame):
         source_layer.setColorAt(1.0, QColor(0, 0, 0, 56))
         painter.setPen(QPen(_alpha(_NODE_MID, 68), 0.82))
         painter.setBrush(QBrush(source_layer))
-        painter.drawRoundedRect(rect, 4.0, 4.0)
+        painter.drawRect(rect)
         _paint_corner_brackets(painter, rect, alpha=76, span=7, inset=4)
 
         center = rect.center()
@@ -222,7 +221,6 @@ class _GuidePrimaryButton(QPushButton):
             active=engaged,
             fill_alpha=14 if pressed else 11 if enabled else 4,
             edge_alpha=28 if engaged else 17 if enabled else 8,
-            radius=5.0,
         )
 
         painter.setPen(Qt.PenStyle.NoPen)
@@ -290,7 +288,6 @@ class _GuideSkipCommandButton(QPushButton):
             active=engaged,
             fill_alpha=8 if pressed else 5 if enabled else 2,
             edge_alpha=18 if engaged else 10 if enabled else 5,
-            radius=5.0,
         )
 
         painter.setPen(Qt.PenStyle.NoPen)
@@ -452,7 +449,7 @@ class _TooltipBox(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
 
-        _paint_source_field(painter, rect, active=True, fill_alpha=7, edge_alpha=14, radius=5.0)
+        _paint_source_field(painter, rect, active=True, fill_alpha=7, edge_alpha=14)
         _paint_corner_brackets(painter, rect, color=_NODE_HOT, alpha=82, span=24, inset=8)
 
         painter.save()
@@ -472,7 +469,7 @@ class _TooltipBox(QFrame):
         signal.setColorAt(1.0, _alpha(_NODE_HOT, 0))
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QBrush(signal))
-        painter.drawRoundedRect(rect.adjusted(1, 1, -1, -1), 5, 5)
+        painter.drawRect(rect.adjusted(1, 1, -1, -1))
 
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.setPen(QPen(QColor(255, 255, 255, 16), 0.66))
@@ -671,7 +668,7 @@ class OnboardingOverlay(QWidget):
         cutout = QPainterPath()
         pad = 10
         hole = QRectF(self._target_rect.adjusted(-pad, -pad, pad, pad))
-        cutout.addRoundedRect(hole, 10.0, 10.0)
+        cutout.addRect(hole)
         path = path.subtracted(cutout)
         painter.fillPath(path, QBrush(overlay))
         painter.save()
@@ -782,13 +779,13 @@ class OnboardingOverlay(QWidget):
         frame_band.setColorAt(1.0, _alpha(_NODE_HOT, 0))
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QBrush(frame_band))
-        painter.drawRoundedRect(hole.adjusted(-10, -10, 10, 10), 15, 15)
+        painter.drawRect(hole.adjusted(-10, -10, 10, 10))
 
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.setPen(QPen(QColor(255, 255, 255, 58), 0.78))
-        painter.drawRoundedRect(hole, 6, 6)
+        painter.drawRect(hole)
         painter.setPen(QPen(QColor(255, 255, 255, 20), 0.58))
-        painter.drawRoundedRect(hole.adjusted(5, 5, -5, -5), 4, 4)
+        painter.drawRect(hole.adjusted(5, 5, -5, -5))
         _paint_corner_brackets(painter, hole, color=_NODE_HOT, alpha=116, span=26, inset=7)
 
         painter.setPen(Qt.PenStyle.NoPen)
