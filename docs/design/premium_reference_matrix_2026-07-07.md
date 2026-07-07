@@ -610,6 +610,10 @@ Spline, Vercel, and Nothing without feeling cheap.
   metrics, history signal, heatmap field, day hero, text body, recovery state,
   and replay commands inherit one bottom scan and left evidence spine, replacing
   local one-off side strips with a quieter Codex/Cursor source console.
+- Knowledge tree surfaces now inherit the same source-console base: overview
+  strip, concept focus lens, empty ledger, selected concept rows, and action
+  commands share a bottom scan and left evidence spine while keeping the concept
+  DNA motion confined to the actual knowledge signal.
 
 ## Visual Evidence Captured
 

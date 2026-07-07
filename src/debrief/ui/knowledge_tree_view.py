@@ -97,7 +97,48 @@ def _paint_source_field_surface(
     painter.setBrush(Qt.BrushStyle.NoBrush)
     painter.setPen(QPen(QColor(255, 255, 255, edge_alpha + (14 if active else 0)), 0.8))
     painter.drawRect(rect)
-    _paint_corner_frame(rect=rect.adjusted(1.0, 1.0, -1.0, -1.0), painter=painter, alpha=16 + (20 if active else 0), corner=13.0)
+    _paint_corner_frame(
+        rect=rect.adjusted(1.0, 1.0, -1.0, -1.0),
+        painter=painter,
+        alpha=16 + (20 if active else 0),
+        corner=13.0,
+    )
+    _paint_source_scan_spine(painter, rect, signal_alpha=edge_alpha + (8 if active else 0))
+
+
+def _paint_source_scan_spine(
+    painter: QPainter,
+    rect: QRectF,
+    *,
+    signal_alpha: int = 12,
+) -> None:
+    bottom = QLinearGradient(
+        QPointF(rect.left() + 12, rect.bottom() - 1.5),
+        QPointF(rect.right() - 12, rect.bottom() - 1.5),
+    )
+    bottom.setColorAt(0.0, QColor(255, 255, 255, 0))
+    bottom.setColorAt(0.24, QColor(255, 255, 255, max(2, signal_alpha // 3)))
+    bottom.setColorAt(0.70, QColor(186, 224, 244, max(2, signal_alpha // 4)))
+    bottom.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setPen(QPen(QBrush(bottom), 0.56))
+    painter.drawLine(
+        QPointF(rect.left() + 12, rect.bottom() - 1.5),
+        QPointF(rect.right() - 12, rect.bottom() - 1.5),
+    )
+
+    spine = QLinearGradient(
+        QPointF(rect.left() + 2.0, rect.top() + 13),
+        QPointF(rect.left() + 2.0, rect.bottom() - 13),
+    )
+    spine.setColorAt(0.0, QColor(255, 255, 255, 0))
+    spine.setColorAt(0.40, QColor(238, 242, 244, max(5, signal_alpha)))
+    spine.setColorAt(0.72, QColor(186, 224, 244, max(2, signal_alpha // 2)))
+    spine.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(QBrush(spine))
+    painter.drawRect(
+        QRectF(rect.left() + 2.0, rect.top() + 13, 1.0, max(1.0, rect.height() - 26))
+    )
 
 
 def _paint_source_port(

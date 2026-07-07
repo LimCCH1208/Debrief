@@ -243,6 +243,7 @@ def test_knowledge_tree_view_source_ports_do_not_use_round_visual_language() -> 
     assert "_paint_source_port" in source
     assert "_paint_outcome_trace" in source
     assert "_paint_source_field_surface" in source
+    assert "_paint_source_scan_spine" in source
     assert "uses_source_ports" in source
     banned_terms = (
         "drawRoundedRect",
