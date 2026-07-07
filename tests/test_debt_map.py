@@ -61,3 +61,8 @@ def test_debt_map_source_field_avoids_glow_or_orbit_language() -> None:
     assert "uses_source_ports" in source
     assert "glow" not in source
     assert "orbit" not in source
+    assert "drawRoundedRect" not in source
+    assert "material" not in source
+    assert "Material" not in source
+    assert "_paint_product_surface" not in source
+    assert "border-radius" not in source

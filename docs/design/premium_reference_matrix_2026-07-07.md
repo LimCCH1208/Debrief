@@ -380,6 +380,9 @@ Spline, Vercel, and Nothing without feeling cheap.
   ports, rectangular field frames, square route pulses, and muted DNA traces,
   so debt diagnosis reads as a precise code-memory instrument instead of
   decorative space UI.
+- Debt map paint paths now use hard-edged source fields in code as well:
+  rounded rectangles and generic material naming are removed from compact,
+  full, core, depth, and lattice states.
 - This pass also hardens the non-entry surfaces: the selected-project
   diagnosis now reads as a `REVIEW FIELD`, the code evidence index uses
   Cursor/Linear-like scan rows instead of soft selection slabs, and debt-map

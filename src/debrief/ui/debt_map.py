@@ -350,7 +350,7 @@ class DebtMapWidget(QFrame):
             )
             if hover:
                 painter.setPen(QPen(QColor(255, 255, 255, 80), 0.8))
-                painter.drawRoundedRect(QRectF(point.x() - size / 2 - 4, point.y() - size / 2 - 3, size + 8, size + 6), 3, 3)
+                painter.drawRect(QRectF(point.x() - size / 2 - 4, point.y() - size / 2 - 3, size + 8, size + 6))
             self._node_hitboxes[key] = QRectF(
                 point.x() - size / 2 - 8,
                 point.y() - size / 2 - 8,
@@ -409,8 +409,8 @@ class DebtMapWidget(QFrame):
             )
             if hover:
                 painter.setPen(QPen(QColor(255, 255, 255, 86), 0.9))
-                painter.drawRoundedRect(port.adjusted(-8, -4, 8, 4), 6, 6)
-                painter.drawRoundedRect(port.adjusted(4, -8, -4, 8), 6, 6)
+                painter.drawRect(port.adjusted(-8, -4, 8, 4))
+                painter.drawRect(port.adjusted(4, -8, -4, 8))
             qcolor = _tone_for_key(key, score)
             qcolor.setAlpha(96 + score * 10)
             _paint_signal_pixel(painter, point, 3.0 + score * 0.3 + pulse * 0.5, qcolor)
@@ -449,9 +449,9 @@ class DebtMapWidget(QFrame):
         core_wash.setColorAt(1.0, QColor(255, 255, 255, 0))
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QBrush(core_wash))
-        painter.drawRoundedRect(field, 8, 8)
+        painter.drawRect(field)
         painter.setBrush(QColor(1, 2, 4, 190))
-        painter.drawRoundedRect(core_rect.adjusted(3, 3, -3, -3), 6, 6)
+        painter.drawRect(core_rect.adjusted(3, 3, -3, -3))
         _paint_source_port(painter, core_rect, active=True, engaged=True, tone=_SIGNAL_HOT)
         painter.setPen(QPen(QColor(theme.FG)))
         font = QFont()
@@ -498,13 +498,17 @@ class DebtMapWidget(QFrame):
             min(w - 12, outer_r * 2.68),
             min(h - 16, outer_r * 1.96),
         )
-        material = QLinearGradient(plane.topLeft(), plane.bottomRight())
-        material.setColorAt(0.0, QColor(255, 255, 255, 3))
-        material.setColorAt(0.42, _with_alpha(_SIGNAL_MID, 7 if self._hero else 5))
-        material.setColorAt(1.0, QColor(0, 0, 0, 0))
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QBrush(material))
-        painter.drawRoundedRect(plane, 8, 8)
+        source_field = QLinearGradient(plane.topLeft(), plane.bottomRight())
+        source_field.setColorAt(0.0, QColor(255, 255, 255, 3))
+        source_field.setColorAt(0.42, _with_alpha(_SIGNAL_MID, 7 if self._hero else 5))
+        source_field.setColorAt(1.0, QColor(0, 0, 0, 0))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(QBrush(source_field), 0.9))
+        painter.drawRect(plane)
+        painter.setPen(QPen(QColor(255, 255, 255, 5 if self._hero else 3), 0.55))
+        for offset in (0.24, 0.50, 0.76):
+            x = plane.left() + plane.width() * offset
+            painter.drawLine(QPointF(x, plane.top() + 8), QPointF(x + plane.width() * 0.08, plane.bottom() - 8))
 
         for layer in range(3):
             stretch = 0.47 + layer * 0.22
@@ -512,15 +516,13 @@ class DebtMapWidget(QFrame):
             alpha = 18 - layer * 4
             painter.setBrush(Qt.BrushStyle.NoBrush)
             painter.setPen(QPen(QColor(255, 255, 255, alpha), 0.75))
-            painter.drawRoundedRect(
+            painter.drawRect(
                 QRectF(
                     center.x() - outer_r * (0.72 + layer * 0.18),
                     center.y() + lift - outer_r * stretch,
                     outer_r * (1.44 + layer * 0.36),
                     outer_r * stretch * 2,
-                ),
-                9,
-                9,
+                )
             )
 
         scan = QPainterPath()
@@ -550,15 +552,13 @@ class DebtMapWidget(QFrame):
         for layer, scale in enumerate((0.56, 0.78, 1.0)):
             alpha = 8 + layer * 4
             painter.setPen(QPen(QColor(255, 255, 255, alpha), 0.8))
-            painter.drawRoundedRect(
+            painter.drawRect(
                 QRectF(
                     center.x() - field_r * scale,
                     center.y() - field_r * (0.48 + layer * 0.15),
                     field_r * scale * 2,
                     field_r * (0.96 + layer * 0.30),
-                ),
-                8,
-                8,
+                )
             )
 
         repair_keys = [key for _label, key, _score in _repair_order_items(self._scores, limit=4)]
@@ -616,11 +616,10 @@ class DebtMapWidget(QFrame):
             painter.setPen(QPen(qcolor, 0.95))
             painter.drawLine(center, point)
 
+        painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.setPen(QPen(QColor(255, 255, 255, 18), 1))
-        painter.drawRoundedRect(
+        painter.drawRect(
             QRectF(center.x() - field_r, center.y() - field_r * 0.66, field_r * 2, field_r * 1.32),
-            9,
-            9,
         )
 
     def _paint_dna_helix(self, painter: QPainter, center: QPointF, outer_r: float) -> None:
