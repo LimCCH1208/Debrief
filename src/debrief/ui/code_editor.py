@@ -30,7 +30,7 @@ from PySide6.QtGui import (
     QTextCharFormat,
     QTextCursor,
 )
-from PySide6.QtWidgets import QPlainTextEdit, QTextEdit, QWidget
+from PySide6.QtWidgets import QFrame, QPlainTextEdit, QTextEdit, QWidget
 
 from .code_panel import PythonHighlighter
 from . import theme
@@ -43,6 +43,13 @@ _LINE_NUMBER_FG  = QColor(245, 246, 248, 104)
 _LINE_NUMBER_HOT = QColor(246, 248, 250, 218)
 _BRACE_BG        = QColor(246, 248, 250, 58)
 _ERROR_UNDERLINE = QColor(theme.ACCENT_CORAL)
+
+
+def _paint_signal_pixel(painter: QPainter, point: QPointF, size: float, color: QColor) -> None:
+    half = size / 2
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(color)
+    painter.drawRect(QRectF(point.x() - half, point.y() - half, size, size))
 
 
 # ---------- 行号区 ----------
@@ -114,6 +121,7 @@ class CodeEditor(QPlainTextEdit):
 
     def __init__(self, parent=None):
         super().__init__(parent)
+        self.setFrameShape(QFrame.Shape.NoFrame)
         self.setTabChangesFocus(False)
         f = QFont()
         families = [name.strip().strip('"') for name in theme.FONT_MONO.split(",")]
@@ -124,6 +132,7 @@ class CodeEditor(QPlainTextEdit):
         # Tab 宽度 = 4 字符
         self.setTabStopDistance(QFontMetrics(self.font()).horizontalAdvance(" ") * 4)
         self.setLineWrapMode(QPlainTextEdit.LineWrapMode.NoWrap)
+        self.setStyleSheet(self._viewport_qss())
 
         # 子组件
         self._line_number_area = _LineNumberArea(self)
@@ -139,6 +148,29 @@ class CodeEditor(QPlainTextEdit):
         self.cursorPositionChanged.connect(self._on_cursor_position)
         self._update_lna_width(0)
         self._on_cursor_position()
+
+    def uses_source_ports(self) -> bool:
+        return True
+
+    def uses_dark_viewport(self) -> bool:
+        return "#020304" in self.styleSheet()
+
+    def _viewport_qss(self) -> str:
+        return (
+            "QPlainTextEdit { background: #020304; color: #F2F2F7; "
+            "border: none; selection-background-color: rgba(255,255,255,34); "
+            "padding: 0; }"
+            "QPlainTextEdit QScrollBar:horizontal { background: transparent; height: 8px; margin: 0; }"
+            "QPlainTextEdit QScrollBar::handle:horizontal { "
+            "background: rgba(255,255,255,40); border-radius: 4px; min-width: 28px; }"
+            "QPlainTextEdit QScrollBar::add-line:horizontal, "
+            "QPlainTextEdit QScrollBar::sub-line:horizontal { width: 0; height: 0; }"
+            "QPlainTextEdit QScrollBar:vertical { background: transparent; width: 8px; margin: 0; }"
+            "QPlainTextEdit QScrollBar::handle:vertical { "
+            "background: rgba(255,255,255,40); border-radius: 4px; min-height: 28px; }"
+            "QPlainTextEdit QScrollBar::add-line:vertical, "
+            "QPlainTextEdit QScrollBar::sub-line:vertical { width: 0; height: 0; }"
+        )
 
     # ---------- 行号区 ----------
 
@@ -223,8 +255,9 @@ class CodeEditor(QPlainTextEdit):
         caret = QRectF(self.cursorRect(self.textCursor()))
         if caret.isValid() and rect.contains(caret.center()):
             line_center_y = caret.center().y()
+            source_x = rect.left() + 7.0
             signal = QLinearGradient(
-                QPointF(rect.left() + 7.0, line_center_y),
+                QPointF(source_x, line_center_y),
                 QPointF(rect.right() - 16.0, line_center_y),
             )
             signal.setColorAt(0.0, QColor(255, 255, 255, 45))
@@ -232,18 +265,27 @@ class CodeEditor(QPlainTextEdit):
             signal.setColorAt(1.0, QColor(255, 255, 255, 0))
             painter.setPen(QPen(QBrush(signal), 0.7))
             painter.drawLine(
-                QPointF(rect.left() + 7.0, line_center_y),
+                QPointF(source_x, line_center_y),
                 QPointF(rect.right() - 16.0, line_center_y),
             )
             painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(246, 248, 250, 132))
-            painter.drawRoundedRect(
-                QRectF(rect.left() + 6.0, line_center_y - 7.0, 2.0, 14.0),
-                1.0,
-                1.0,
+            painter.setBrush(QColor(246, 248, 250, 124))
+            painter.drawRect(QRectF(source_x - 1.1, line_center_y - 7.0, 2.2, 14.0))
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.setPen(QPen(QColor(246, 248, 250, 56), 0.58))
+            painter.drawRect(QRectF(source_x - 5.4, line_center_y - 5.0, 10.8, 10.0))
+            _paint_signal_pixel(
+                painter,
+                QPointF(source_x, line_center_y),
+                2.6,
+                QColor(246, 248, 250, 154),
             )
-            painter.setBrush(QColor(246, 248, 250, 48))
-            painter.drawEllipse(QPointF(rect.left() + 7.0, line_center_y), 4.4, 4.4)
+            _paint_signal_pixel(
+                painter,
+                QPointF(source_x + 6.8, line_center_y),
+                1.35,
+                QColor(174, 231, 255, 72),
+            )
         painter.end()
 
     # ---------- ExtraSelection 三套 (合并应用) ----------

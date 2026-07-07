@@ -41,6 +41,7 @@ def test_exercise_panel_updates_verification_states(monkeypatch) -> None:
         assert isinstance(panel._editor_shell, _PracticeCodeInputShell)
         assert panel._editor_shell.accessibleName() == "练习代码输入舱"
         assert panel._editor_shell.uses_source_ports()
+        assert panel._editor.uses_dark_viewport()
         assert isinstance(panel._run_btn, _RunCommandButton)
         assert panel._run_btn.uses_source_port()
         assert panel._run_btn.accessibleDescription() == "隔离 Python 沙箱中运行当前练习代码"

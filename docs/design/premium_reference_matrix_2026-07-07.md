@@ -317,6 +317,9 @@ Spline, Vercel, and Nothing without feeling cheap.
   object, not an entrance-only treatment: the Debrief mark, route strip,
   active view node, command buttons, and shell dust use scan pixels and
   bracketed source ports instead of circular route dots or decorative lenses.
+- The editable code viewport now inherits the same Cursor/Codex evidence
+  language at the pixel level: the current line signal is a square source
+  port with a thin evidence beam, not a round glow dot beside the code.
 - The standalone knowledge-debt map now follows the same source-field rule:
   the old learning-orbit/planet treatment is replaced by fixed debt-vector
   ports, rectangular field frames, square route pulses, and muted DNA traces,

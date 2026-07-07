@@ -1021,17 +1021,6 @@ class ExercisePanel(QWidget):
         self._editor = CodeEditor()
         self._editor.setMinimumHeight(138)
         self._editor.setPlaceholderText("# 在这里写 Python 代码试试\n# 例: 实现一个带超时的协程\n")
-        self._editor.setStyleSheet(
-            "QPlainTextEdit { background: #020304; color: #F2F2F7; "
-            "border: none; selection-background-color: rgba(255,255,255,34); "
-            "padding: 0; }"
-            "QPlainTextEdit QScrollBar:horizontal { background: transparent; height: 8px; margin: 0; }"
-            "QPlainTextEdit QScrollBar::handle:horizontal { background: rgba(255,255,255,40); border-radius: 4px; min-width: 28px; }"
-            "QPlainTextEdit QScrollBar::add-line:horizontal, QPlainTextEdit QScrollBar::sub-line:horizontal { width: 0; }"
-            "QPlainTextEdit QScrollBar:vertical { background: transparent; width: 8px; margin: 0; }"
-            "QPlainTextEdit QScrollBar::handle:vertical { background: rgba(255,255,255,40); border-radius: 4px; min-height: 28px; }"
-            "QPlainTextEdit QScrollBar::add-line:vertical, QPlainTextEdit QScrollBar::sub-line:vertical { height: 0; }"
-        )
         self._editor.error_state_changed.connect(self._on_error_state)
         self._editor_shell = _PracticeCodeInputShell(self._editor)
         splitter.addWidget(self._editor_shell)
