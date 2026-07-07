@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from pathlib import Path
+
 from debrief.ui.code_panel import _code_metrics
 
 
@@ -135,3 +137,15 @@ def test_code_panel_project_opens_first_python_file(monkeypatch, tmp_path) -> No
         assert panel._tree.selectionModel().hasSelection()
     finally:
         panel.close()
+
+
+def test_code_panel_evidence_index_avoids_round_glow_language() -> None:
+    source = Path("src/debrief/ui/code_panel.py").read_text(encoding="utf-8")
+
+    assert "_FileEvidenceTreeDelegate" in source
+    assert "line_scan" in source
+    assert "index_scan" in source
+    assert "drawEllipse" not in source
+    assert "QRadialGradient" not in source
+    assert "glow" not in source
+    assert "orbit" not in source

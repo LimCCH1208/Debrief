@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from pathlib import Path
+
 from debrief.engine.agent_discovery import AgentInfo, AgentProject
 
 
@@ -18,7 +20,7 @@ def test_agent_discovery_shows_designed_empty_state(monkeypatch) -> None:
     try:
         assert view._empty_state.isVisible()
         assert view._empty_state._memory_trace.isVisible()
-        assert view._empty_state._memory_trace.accessibleName() == "项目记忆接入轨道"
+        assert view._empty_state._memory_trace.accessibleName() == "项目记忆接入源场"
         assert "可复盘路线" in view._empty_state._title.text()
         receipt = view._empty_state.findChild(_EmptyMemoryStageRail)
         assert receipt is not None
@@ -47,7 +49,7 @@ def test_agent_discovery_switches_to_diagnosis_when_project_exists(monkeypatch, 
     from debrief.ui.agent_discovery_view import (
         AgentDiscoveryView,
         _DiagnosisActionGate,
-        _DiagnosisLearningOrbit,
+        _DiagnosisLearningField,
         _DiagnosisReadinessDock,
     )
 
@@ -91,13 +93,25 @@ def test_agent_discovery_switches_to_diagnosis_when_project_exists(monkeypatch, 
         assert gate.accessibleName() == "复盘诊断启动门"
         assert gate.uses_source_ports()
         assert dock._rail.uses_source_ports()
-        orbit = view._diagnosis.findChild(_DiagnosisLearningOrbit)
-        assert orbit is not None
-        assert orbit.accessibleName() == "复盘学习轨道核心"
-        assert orbit.uses_source_ports()
-        assert "建议路线" in orbit.accessibleDescription()
+        field = view._diagnosis.findChild(_DiagnosisLearningField)
+        assert field is not None
+        assert field.accessibleName() == "复盘学习源场核心"
+        assert field.uses_source_ports()
+        assert "建议路线" in field.accessibleDescription()
     finally:
         view.close()
+
+
+def test_agent_discovery_source_fields_do_not_use_orbit_or_glow_language() -> None:
+    source = Path("src/debrief/ui/agent_discovery_view.py").read_text(encoding="utf-8")
+
+    assert "_DiagnosisLearningField" in source
+    assert "REVIEW FIELD" in source
+    assert "uses_source_ports" in source
+    assert "drawEllipse" not in source
+    assert "QRadialGradient" not in source
+    assert "glow" not in source
+    assert "orbit" not in source
 
 
 def test_agent_discovery_empty_trace_respects_reduced_motion(monkeypatch) -> None:
@@ -171,7 +185,7 @@ def test_project_card_exposes_memory_index_strip(monkeypatch, tmp_path) -> None:
         glyph.set_hovered(True)
         assert glyph._hovered
         glyph.set_hovered(False)
-        assert strip.accessibleName() == "项目记忆索引轨道"
+        assert strip.accessibleName() == "项目记忆索引源场"
         assert "src" in strip.accessibleDescription()
         assert "Python" in strip.accessibleDescription()
         assert "建议路线" in strip.accessibleDescription()
@@ -232,7 +246,7 @@ def test_agent_card_exposes_source_rail(monkeypatch, tmp_path) -> None:
         assert "1 个可复盘项目" in ring.accessibleDescription()
         assert "1 个项目" in card.accessibleDescription()
         assert "最近 2026-07-06" in card.accessibleDescription()
-        assert rail.accessibleName() == "AI 来源项目索引轨道"
+        assert rail.accessibleName() == "AI 来源项目索引线"
         assert rail.uses_source_ports()
         assert "可选择" in rail.accessibleDescription()
         glyph.set_hovered(True)

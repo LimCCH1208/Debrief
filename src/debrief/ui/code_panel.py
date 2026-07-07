@@ -304,11 +304,11 @@ class CodeView(QPlainTextEdit):
             if block.isVisible() and bottom >= event.rect().top():
                 # Current line tint extends into the gutter.
                 if block_number == cur_line:
-                    line_glow = QLinearGradient(QPointF(0, top), QPointF(lna_w, top))
-                    line_glow.setColorAt(0.0, QColor(255, 255, 255, 0))
-                    line_glow.setColorAt(0.72, QColor(255, 255, 255, 9))
-                    line_glow.setColorAt(1.0, QColor(174, 231, 255, 16))
-                    painter.fillRect(QRectF(0, top, lna_w, fm.height()), QBrush(line_glow))
+                    line_scan = QLinearGradient(QPointF(0, top), QPointF(lna_w, top))
+                    line_scan.setColorAt(0.0, QColor(255, 255, 255, 0))
+                    line_scan.setColorAt(0.72, QColor(255, 255, 255, 9))
+                    line_scan.setColorAt(1.0, QColor(238, 242, 244, 14))
+                    painter.fillRect(QRectF(0, top, lna_w, fm.height()), QBrush(line_scan))
                     painter.fillRect(QRectF(lna_w - 3.2, top + 5.0, 1.2, fm.height() - 10.0), QColor(246, 248, 250, 118))
                 elif block_number == hovered_line:
                     painter.fillRect(0, top, lna_w, fm.height(), QColor(255, 255, 255, 4))
@@ -459,22 +459,22 @@ class _FileEvidenceTreeDelegate(QStyledItemDelegate):
         if selected or hovered:
             painter.save()
             rect = QRectF(option.rect).adjusted(2.0, 2.0, -2.0, -2.0)
-            glow = QLinearGradient(rect.topLeft(), rect.topRight())
-            glow.setColorAt(0.0, QColor(255, 255, 255, 0))
-            glow.setColorAt(0.18, QColor(255, 255, 255, 7 if selected else 4))
-            glow.setColorAt(0.64, QColor(174, 231, 255, 8 if selected else 3))
-            glow.setColorAt(1.0, QColor(255, 255, 255, 0))
+            row_scan = QLinearGradient(rect.topLeft(), rect.topRight())
+            row_scan.setColorAt(0.0, QColor(255, 255, 255, 0))
+            row_scan.setColorAt(0.18, QColor(255, 255, 255, 7 if selected else 4))
+            row_scan.setColorAt(0.64, QColor(212, 217, 220, 7 if selected else 3))
+            row_scan.setColorAt(1.0, QColor(255, 255, 255, 0))
             painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QBrush(glow))
-            painter.drawRoundedRect(rect, 5.0, 5.0)
+            painter.setBrush(QBrush(row_scan))
+            painter.drawRect(rect)
             painter.setBrush(Qt.BrushStyle.NoBrush)
             painter.setPen(QPen(QColor(255, 255, 255, 18 if selected else 8), 0.58))
-            painter.drawRoundedRect(rect, 5.0, 5.0)
+            painter.drawRect(rect)
             if selected:
                 spine = QRectF(rect.left() + 2.0, rect.top() + 5.5, 1.2, rect.height() - 11.0)
                 painter.setPen(Qt.PenStyle.NoPen)
                 painter.setBrush(QColor(236, 240, 242, 102))
-                painter.drawRoundedRect(spine, 1.1, 1.1)
+                painter.drawRect(spine)
                 painter.setPen(QPen(QColor(255, 255, 255, 24), 0.62))
                 painter.drawLine(
                     QPointF(rect.left() + 9, rect.bottom() - 1.0),
@@ -738,13 +738,13 @@ class _FileEvidenceIndexShell(QFrame):
         painter.drawLine(QPointF(inner.left(), inner.bottom()), QPointF(inner.right(), inner.bottom()))
 
         painter.setPen(Qt.PenStyle.NoPen)
-        index_glow = QLinearGradient(QPointF(rect.left() + 1, rect.top() + 42), QPointF(rect.left() + 1, rect.bottom() - 38))
-        index_glow.setColorAt(0.0, QColor(255, 255, 255, 0))
-        index_glow.setColorAt(0.18, QColor(238, 242, 244, 38))
-        index_glow.setColorAt(0.72, QColor(174, 231, 255, 18))
-        index_glow.setColorAt(1.0, QColor(255, 255, 255, 0))
-        painter.setBrush(QBrush(index_glow))
-        painter.drawRoundedRect(QRectF(rect.left() + 1, rect.top() + 42, 1.0, rect.height() - 80), 0.5, 0.5)
+        index_scan = QLinearGradient(QPointF(rect.left() + 1, rect.top() + 42), QPointF(rect.left() + 1, rect.bottom() - 38))
+        index_scan.setColorAt(0.0, QColor(255, 255, 255, 0))
+        index_scan.setColorAt(0.18, QColor(238, 242, 244, 34))
+        index_scan.setColorAt(0.72, QColor(218, 223, 226, 14))
+        index_scan.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setBrush(QBrush(index_scan))
+        painter.drawRect(QRectF(rect.left() + 1, rect.top() + 42, 1.0, rect.height() - 80))
 
         for index in range(3):
             x = header.left() + 92 + index * 9

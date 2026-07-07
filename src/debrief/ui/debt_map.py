@@ -695,13 +695,13 @@ class DebtMapWidget(QFrame):
                 point.x() - math.sin(angle) * size * 2.9,
                 point.y() + math.cos(angle) * size * 2.9,
             )
-            glow = _with_alpha(_SIGNAL_MID if i % 3 else _SIGNAL_HOT, 10 + int(depth * 22))
+            trace = _with_alpha(_SIGNAL_MID if i % 3 else _SIGNAL_HOT, 10 + int(depth * 22))
             core = _with_alpha(theme.FG, 28 + int(depth * 38))
             painter.setBrush(Qt.BrushStyle.NoBrush)
-            painter.setPen(QPen(glow, 0.9 + depth * 1.0))
+            painter.setPen(QPen(trace, 0.9 + depth * 1.0))
             painter.drawLine(tail, point)
             painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(glow)
+            painter.setBrush(trace)
             painter.drawRect(QRectF(point.x() - size * 1.45 / 2, point.y() - size * 1.45 / 2, size * 1.45, size * 1.45))
             _paint_signal_pixel(painter, point, size, core)
         painter.restore()

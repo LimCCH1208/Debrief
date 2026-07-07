@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from pathlib import Path
+
 
 def test_debt_map_exposes_repair_graph_accessibility(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
@@ -49,3 +51,13 @@ def test_debt_map_exposes_repair_graph_accessibility(monkeypatch) -> None:
         assert "补测试" in widget.accessibleDescription()
     finally:
         widget.close()
+
+
+def test_debt_map_source_field_avoids_glow_or_orbit_language() -> None:
+    source = Path("src/debrief/ui/debt_map.py").read_text(encoding="utf-8")
+
+    assert "quiet debt-vector source field" in source
+    assert "_paint_repair_pulses" in source
+    assert "uses_source_ports" in source
+    assert "glow" not in source
+    assert "orbit" not in source

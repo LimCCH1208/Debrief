@@ -309,10 +309,10 @@ Spline, Vercel, and Nothing without feeling cheap.
   thin horizontal signal sweeps.
 - The project-memory and knowledge-repair pass now explicitly goes beyond the
   entry hero: agent source graph, empty memory trace, project archive rows,
-  project replay gates, diagnosis orbit, knowledge overview, concept DNA strip,
-  focus reactor, repair stage, and concept ledger nodes all use the same
-  bracketed source-port frames and square scan pulses instead of mixed circular
-  apertures, planet dots, or radial glow.
+  project replay gates, diagnosis source field, knowledge overview, concept
+  DNA strip, focus reactor, repair stage, and concept ledger nodes all use the
+  same bracketed source-port frames and square scan pulses instead of mixed
+  circular apertures, planet dots, or radial wash.
 - The app-shell navigation layer now follows that rule as a persistent global
   object, not an entrance-only treatment: the Debrief mark, route strip,
   active view node, command buttons, and shell dust use scan pixels and
@@ -335,6 +335,12 @@ Spline, Vercel, and Nothing without feeling cheap.
   ports, rectangular field frames, square route pulses, and muted DNA traces,
   so debt diagnosis reads as a precise code-memory instrument instead of
   decorative space UI.
+- This pass also hardens the non-entry surfaces: the selected-project
+  diagnosis now reads as a `REVIEW FIELD`, the code evidence index uses
+  Cursor/Linear-like scan rows instead of soft selection slabs, and debt-map
+  repair pulses are named and tested as route traces rather than ambient
+  glow. Source tests now guard Agent Discovery, Code Panel, and Debt Map
+  against `orbit` / `glow` language returning.
 
 ## Visual Evidence Captured
 

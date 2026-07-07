@@ -572,10 +572,10 @@ class _HeroSignalField(QFrame):
         _paint_source_port(painter, core_rect, active=True, engaged=True, tone=theme.FG)
 
         for index, angle in enumerate((0.12, 1.74, 3.34, 4.92)):
-            orbit_angle = angle + (0 if self._reduced_motion else self._phase * (0.06 + index * 0.012))
+            signal_angle = angle + (0 if self._reduced_motion else self._phase * (0.06 + index * 0.012))
             point = QPointF(
-                center.x() + math.cos(orbit_angle) * radius * 1.16,
-                center.y() + math.sin(orbit_angle) * radius * 0.47,
+                center.x() + math.cos(signal_angle) * radius * 1.16,
+                center.y() + math.sin(signal_angle) * radius * 0.47,
             )
             _paint_signal_pixel(painter, point, 2.2, QColor(247, 249, 251, 70 + index * 8))
 
@@ -649,12 +649,12 @@ class _HeroSignalField(QFrame):
         painter.drawLine(QPointF(aperture.left() + 2.0, center.y()), QPointF(inner.left(), center.y()))
         painter.drawLine(QPointF(inner.right(), center.y()), QPointF(aperture.right() - 2.0, center.y()))
 
-        orbit_angle = phase * 0.72 - 0.34
-        orbit = QPointF(
-            center.x() + math.cos(orbit_angle) * radius * 0.66,
-            center.y() + math.sin(orbit_angle) * radius * 0.66,
+        signal_angle = phase * 0.72 - 0.34
+        signal_point = QPointF(
+            center.x() + math.cos(signal_angle) * radius * 0.66,
+            center.y() + math.sin(signal_angle) * radius * 0.66,
         )
-        _paint_signal_pixel(painter, orbit, 2.0, QColor(248, 250, 252, int(78 + intensity * 80)))
+        _paint_signal_pixel(painter, signal_point, 2.0, QColor(248, 250, 252, int(78 + intensity * 80)))
 
         self._paint_source_sigil(painter, source_id, center, radius, phase, intensity)
 
@@ -811,7 +811,7 @@ class _AgentGlyph(QFrame):
         self._timer.timeout.connect(self._advance_phase)
         self.setFixedSize(64, 54)
         self.setAccessibleName(f"{agent_id} AI 记忆源节点")
-        self.setAccessibleDescription("统一的 debrief 来源协议核心, 用轨道节点表示 agent 记忆入口")
+        self.setAccessibleDescription("统一的 debrief 来源协议核心, 用源场节点表示 agent 记忆入口")
         self.setToolTip("source protocol core")
         self.setStyleSheet("background: transparent; border: none;")
 
@@ -867,13 +867,13 @@ class _AgentGlyph(QFrame):
             phase = 0.18
 
         if self._active or self._hovered:
-            glow = QLinearGradient(port.topLeft(), port.bottomRight())
-            glow.setColorAt(0.0, QColor(255, 255, 255, 11 if self._active else 6))
-            glow.setColorAt(0.52, QColor(255, 255, 255, 3 if self._active else 1))
-            glow.setColorAt(1.0, QColor(255, 255, 255, 0))
+            signal_wash = QLinearGradient(port.topLeft(), port.bottomRight())
+            signal_wash.setColorAt(0.0, QColor(255, 255, 255, 11 if self._active else 6))
+            signal_wash.setColorAt(0.52, QColor(255, 255, 255, 3 if self._active else 1))
+            signal_wash.setColorAt(1.0, QColor(255, 255, 255, 0))
             painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QBrush(glow))
-            painter.drawRoundedRect(port.adjusted(-4.0, -3.0, 4.0, 3.0), 7.0, 7.0)
+            painter.setBrush(QBrush(signal_wash))
+            painter.drawRect(port.adjusted(-4.0, -3.0, 4.0, 3.0))
 
         painter.setBrush(Qt.BrushStyle.NoBrush)
         border = QColor(255, 255, 255, int(16 + intensity * 38))
@@ -1099,7 +1099,7 @@ class _ProjectMemoryIndexStrip(QFrame):
         self._compact = compact
         self.setMinimumHeight(46 if compact else 54)
         self.setMaximumHeight(50 if compact else 58)
-        self.setAccessibleName("项目记忆索引轨道")
+        self.setAccessibleName("项目记忆索引源场")
         self.setAccessibleDescription(self._description())
         self.setStyleSheet("background: transparent; border: none;")
 
@@ -1618,7 +1618,7 @@ class _DiagnosisReadinessRail(QFrame):
         self.setMinimumHeight(48)
         self.setMaximumHeight(52)
         route = " -> ".join(self._order[:3]) if self._order else "先修路径"
-        self.setAccessibleName("复盘诊断准备轨道")
+        self.setAccessibleName("复盘诊断准备源场")
         self.setAccessibleDescription(f"项目索引 -> 知识缺口 -> 课程入口; 建议路线: {route}")
         self.setStyleSheet("background: transparent; border: none;")
 
@@ -1782,8 +1782,8 @@ class _DiagnosisReadinessDock(QFrame):
         super().paintEvent(event)
 
 
-class _DiagnosisLearningOrbit(QFrame):
-    """Codex/Cursor-style mission orbit for the selected project's first diagnosis."""
+class _DiagnosisLearningField(QFrame):
+    """Codex/Cursor-style source field for the selected project's first diagnosis."""
 
     def __init__(self, scores: dict[str, int], order: list[str], parent=None):
         super().__init__(parent)
@@ -1796,9 +1796,9 @@ class _DiagnosisLearningOrbit(QFrame):
         self._timer.timeout.connect(self._advance)
         route = " -> ".join(self._order[:3]) if self._order else "先修路径"
         self.setMinimumHeight(202)
-        self.setAccessibleName("复盘学习轨道核心")
+        self.setAccessibleName("复盘学习源场核心")
         self.setAccessibleDescription(f"项目索引、概念缺口和课程入口的 agent 任务中枢; 建议路线: {route}")
-        self.setToolTip("复盘任务中枢: 路径 / 概念 / 测试 / 架构 / 依赖")
+        self.setToolTip("复盘任务源场: 路径 / 概念 / 测试 / 架构 / 依赖")
         self.setStyleSheet("background: transparent; border: none;")
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
 
@@ -1841,7 +1841,7 @@ class _DiagnosisLearningOrbit(QFrame):
         _draw_pixel_text(
             painter,
             QPointF(rect.left() + 14, rect.top() + 5),
-            "REVIEW ORBIT",
+            "REVIEW FIELD",
             scale=1,
             color=_with_alpha(theme.FG_FAINT, 178),
         )
@@ -1855,13 +1855,13 @@ class _DiagnosisLearningOrbit(QFrame):
             color=_with_alpha(theme.FG_FAINT, 152),
         )
 
-        orbit_rect = rect.adjusted(32, 24, -32, -18)
-        center = QPointF(orbit_rect.center().x(), orbit_rect.center().y() - 1)
-        radius = min(orbit_rect.width() * 0.23, orbit_rect.height() * 0.34)
+        field_rect = rect.adjusted(32, 24, -32, -18)
+        center = QPointF(field_rect.center().x(), field_rect.center().y() - 1)
+        radius = min(field_rect.width() * 0.23, field_rect.height() * 0.34)
 
-        self._paint_mission_lanes(painter, orbit_rect, center, radius)
+        self._paint_mission_lanes(painter, field_rect, center, radius)
         self._paint_agent_core(painter, center, radius)
-        self._paint_axis_nodes(painter, orbit_rect, center, radius)
+        self._paint_axis_nodes(painter, field_rect, center, radius)
         self._paint_route_receipt(painter, rect)
 
         painter.end()
@@ -1891,38 +1891,32 @@ class _DiagnosisLearningOrbit(QFrame):
         painter.drawLine(QPointF(max(left, pulse_x - rect.width() * 0.10), pulse_y), QPointF(pulse_x, pulse_y))
         _paint_signal_pixel(painter, QPointF(pulse_x, pulse_y), 3.1, QColor(247, 249, 251, 132))
 
-        aperture_shadow = QLinearGradient(
+        field_wash = QLinearGradient(
             QPointF(center.x() - radius * 2.2, center.y() - radius * 0.84),
             QPointF(center.x() + radius * 2.2, center.y() + radius * 0.84),
         )
-        aperture_shadow.setColorAt(0.0, QColor(255, 255, 255, 0))
-        aperture_shadow.setColorAt(0.46, QColor(255, 255, 255, 9))
-        aperture_shadow.setColorAt(1.0, QColor(255, 255, 255, 0))
+        field_wash.setColorAt(0.0, QColor(255, 255, 255, 0))
+        field_wash.setColorAt(0.46, QColor(255, 255, 255, 9))
+        field_wash.setColorAt(1.0, QColor(255, 255, 255, 0))
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QBrush(aperture_shadow))
-        painter.drawRoundedRect(
+        painter.setBrush(QBrush(field_wash))
+        painter.drawRect(
             QRectF(center.x() - radius * 2.1, center.y() - radius * 0.80, radius * 4.2, radius * 1.60),
-            9.0,
-            9.0,
         )
 
     def _paint_agent_core(self, painter: QPainter, center: QPointF, radius: float) -> None:
         total = sum(self._scores.values())
         progress = max(0.08, min(1.0, total / 25))
-        orbit_box = QRectF(center.x() - radius, center.y() - radius * 0.80, radius * 2, radius * 1.60)
+        field_box = QRectF(center.x() - radius, center.y() - radius * 0.80, radius * 2, radius * 1.60)
 
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.setPen(QPen(QColor(255, 255, 255, 30), 0.82))
-        painter.drawRoundedRect(orbit_box, 9.0, 9.0)
+        painter.drawRect(field_box)
         painter.setPen(QPen(QColor(255, 255, 255, 13), 0.58))
-        painter.drawRoundedRect(
-            orbit_box.adjusted(radius * 0.28, radius * 0.20, -radius * 0.28, -radius * 0.20),
-            6.0,
-            6.0,
-        )
+        painter.drawRect(field_box.adjusted(radius * 0.28, radius * 0.20, -radius * 0.28, -radius * 0.20))
         painter.drawLine(QPointF(center.x() - radius * 1.34, center.y()), QPointF(center.x() + radius * 1.34, center.y()))
 
-        progress_rect = orbit_box.adjusted(-2, -2, 2, 2)
+        progress_rect = field_box.adjusted(-2, -2, 2, 2)
         painter.setPen(QPen(QColor(246, 248, 250, 126), 1.2))
         painter.drawLine(
             QPointF(progress_rect.left(), progress_rect.top()),
@@ -1935,10 +1929,10 @@ class _DiagnosisLearningOrbit(QFrame):
         )
 
         for index, angle in enumerate((0.16, 1.86, 3.44, 5.05)):
-            orbit_angle = angle + (0 if self._reduced_motion else self._phase * (0.05 + index * 0.01))
+            signal_angle = angle + (0 if self._reduced_motion else self._phase * (0.05 + index * 0.01))
             point = QPointF(
-                center.x() + math.cos(orbit_angle) * radius * 0.94,
-                center.y() + math.sin(orbit_angle) * radius * 0.42,
+                center.x() + math.cos(signal_angle) * radius * 0.94,
+                center.y() + math.sin(signal_angle) * radius * 0.42,
             )
             _paint_signal_pixel(painter, point, 2.2, QColor(247, 249, 251, 58 + index * 10))
 
@@ -2179,7 +2173,7 @@ class DiagnosisPanel(QFrame):
         copy.addStretch(1)
         self._root.addLayout(copy, 3)
 
-        self._root.addWidget(_DiagnosisLearningOrbit(scores, order), 7)
+        self._root.addWidget(_DiagnosisLearningField(scores, order), 7)
 
         self._root.addWidget(_DiagnosisReadinessDock(project, order), 1)
 
@@ -2221,7 +2215,7 @@ class _MemoryIntakeTrace(QFrame):
         self._timer.timeout.connect(self._advance)
         self.setMinimumSize(260, 88)
         self.setMaximumHeight(98)
-        self.setAccessibleName("项目记忆接入轨道")
+        self.setAccessibleName("项目记忆接入源场")
         self.setToolTip("agent 记忆、本地索引和复盘路径的接入状态")
         self.setStyleSheet("background: transparent;")
 
@@ -2567,7 +2561,7 @@ class _AgentSourceRail(QFrame):
         self._active = active
         self.setMinimumHeight(31)
         self.setMaximumHeight(33)
-        self.setAccessibleName("AI 来源项目索引轨道")
+        self.setAccessibleName("AI 来源项目索引线")
         self._sync_accessibility()
         self.setStyleSheet("background: transparent; border: none;")
 
@@ -2817,14 +2811,14 @@ class AgentCard(QFrame):
         painter.drawRoundedRect(rect.adjusted(1.0, 1.0, -1.0, -1.0), 7.0, 7.0)
 
         if lift:
-            local_glow = QLinearGradient(
+            local_wash = QLinearGradient(
                 QPointF(rect.left() + 8, rect.top() + 12),
                 QPointF(rect.left() + 82, rect.top() + 46),
             )
-            local_glow.setColorAt(0.0, QColor(229, 233, 236, 8 if self._active else 5))
-            local_glow.setColorAt(0.52, QColor(229, 233, 236, 2 if self._active else 1))
-            local_glow.setColorAt(1.0, QColor(229, 233, 236, 0))
-            painter.setBrush(QBrush(local_glow))
+            local_wash.setColorAt(0.0, QColor(229, 233, 236, 8 if self._active else 5))
+            local_wash.setColorAt(0.52, QColor(229, 233, 236, 2 if self._active else 1))
+            local_wash.setColorAt(1.0, QColor(229, 233, 236, 0))
+            painter.setBrush(QBrush(local_wash))
             painter.drawRoundedRect(rect.adjusted(1.0, 1.0, -1.0, -1.0), 7.0, 7.0)
 
         rim = QLinearGradient(rect.topLeft(), rect.bottomRight())
