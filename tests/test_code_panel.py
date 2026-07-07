@@ -47,10 +47,12 @@ def test_code_panel_initial_state_uses_evidence_intake_card(monkeypatch) -> None
         assert not panel._splitter.isVisible()
         assert panel._empty_card.accessibleName() == "代码证据接入空状态"
         assert panel._empty_card._signal.accessibleName() == "代码证据接入信号"
+        assert panel._empty_card._signal.uses_source_ports()
         assert panel._file_label.text() == "等待代码证据接入"
         assert "项目 -> Python 文件 -> 选中行" in panel._empty_card._detail.text()
         assert panel._route_strip.accessibleName() == "代码证据路径"
         assert "等待代码证据" in panel._route_strip.accessibleDescription()
+        assert panel._route_strip.uses_source_ports()
     finally:
         panel.close()
 
@@ -116,12 +118,15 @@ def test_code_panel_project_opens_first_python_file(monkeypatch, tmp_path) -> No
         assert isinstance(panel._route_strip, _CodeEvidenceRouteStrip)
         assert "app.py" in panel._route_strip.accessibleDescription()
         assert "第 1 行" in panel._route_strip.accessibleDescription()
+        assert panel._route_strip.uses_source_ports()
         assert isinstance(panel._tree_shell, _FileEvidenceIndexShell)
         assert panel._tree_shell.accessibleName() == "Python 文件证据索引"
+        assert panel._tree_shell.uses_source_ports()
         assert isinstance(panel._code_shell, _CodeViewportShell)
         assert panel._code_shell.accessibleName() == "代码证据视口"
         assert "app.py" in panel._code_shell.accessibleDescription()
         assert "第 1 行" in panel._code_shell.accessibleDescription()
+        assert panel._code_shell.uses_source_ports()
         assert "QScrollBar:horizontal" in panel._code.styleSheet()
         assert isinstance(panel._tree.itemDelegate(), _FileEvidenceTreeDelegate)
         assert "QTreeView::item:selected { background: transparent;" in panel._tree.styleSheet()

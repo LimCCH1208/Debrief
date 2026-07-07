@@ -6,7 +6,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QItemSelectionModel, QModelIndex, QPointF, QRectF, QSortFilterProxyModel, Qt, QTimer, Signal
 from PySide6.QtGui import (
-    QBrush, QColor, QFont, QFontMetrics, QLinearGradient, QPainter, QPen, QRadialGradient,
+    QBrush, QColor, QFont, QFontMetrics, QLinearGradient, QPainter, QPen,
     QSyntaxHighlighter, QTextBlockFormat, QTextCharFormat, QTextCursor, QTextFormat,
 )
 from PySide6.QtWidgets import (
@@ -92,6 +92,40 @@ def _paint_product_surface(
     painter.setBrush(Qt.BrushStyle.NoBrush)
     painter.setPen(QPen(QColor(255, 255, 255, edge_alpha + (9 if active else 0)), 0.68))
     painter.drawRoundedRect(rect, radius, radius)
+
+
+def _paint_source_port(
+    painter: QPainter,
+    port: QRectF,
+    *,
+    active: bool = False,
+    engaged: bool = False,
+) -> None:
+    if active or engaged:
+        material = QLinearGradient(port.topLeft(), port.bottomRight())
+        material.setColorAt(0.0, QColor(255, 255, 255, 14 if active else 9))
+        material.setColorAt(0.48, QColor(174, 231, 255, 7 if active else 3))
+        material.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QBrush(material))
+        painter.drawRect(port.adjusted(1.0, 1.0, -1.0, -1.0))
+
+    corner = min(4.2, max(2.4, port.width() * 0.24))
+    frame_alpha = 104 if engaged else 78 if active else 44
+    cross_alpha = 46 if engaged else 31 if active else 14
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    painter.setPen(QPen(QColor(255, 255, 255, frame_alpha), 0.68))
+    painter.drawLine(port.topLeft(), QPointF(port.left() + corner, port.top()))
+    painter.drawLine(port.topLeft(), QPointF(port.left(), port.top() + corner))
+    painter.drawLine(QPointF(port.right() - corner, port.top()), port.topRight())
+    painter.drawLine(port.topRight(), QPointF(port.right(), port.top() + corner))
+    painter.drawLine(QPointF(port.left(), port.bottom() - corner), port.bottomLeft())
+    painter.drawLine(port.bottomLeft(), QPointF(port.left() + corner, port.bottom()))
+    painter.drawLine(QPointF(port.right() - corner, port.bottom()), port.bottomRight())
+    painter.drawLine(port.bottomRight(), QPointF(port.right(), port.bottom() - corner))
+    painter.setPen(QPen(QColor(255, 255, 255, cross_alpha), 0.52))
+    painter.drawLine(QPointF(port.left() + corner, port.center().y()), QPointF(port.right() - corner, port.center().y()))
+    painter.drawLine(QPointF(port.center().x(), port.top() + corner), QPointF(port.center().x(), port.bottom() - corner))
 
 
 def _metric_label_qss(color: str = theme.FG_DIM) -> str:
@@ -355,8 +389,12 @@ class CodeView(QPlainTextEdit):
                 1.0,
                 1.0,
             )
-            painter.setBrush(QColor(246, 248, 250, 64))
-            painter.drawEllipse(QPointF(rect.left() + 8.0, line_center_y), 5.6, 5.6)
+            _paint_source_port(
+                painter,
+                QRectF(rect.left() + 3.8, line_center_y - 7.2, 10.4, 14.4),
+                active=True,
+                engaged=True,
+            )
         painter.end()
 
     def current_line_number(self) -> int:
@@ -459,6 +497,9 @@ class _CodeEvidenceIntakeSignal(QWidget):
         self.setMaximumHeight(126)
         self.setStyleSheet("background: transparent;")
 
+    def uses_source_ports(self) -> bool:
+        return True
+
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)
         painter = QPainter(self)
@@ -503,13 +544,13 @@ class _CodeEvidenceIntakeSignal(QWidget):
 
         for index, (label, point) in enumerate(zip(self._STEPS, points)):
             active = index == 1
-            radius = 6.8 if active else 5.2
-            painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(0, 0, 0, 50))
-            painter.drawEllipse(QPointF(point.x() + 1.3, point.y() + 2.1), radius + 2.2, radius + 2.2)
-            painter.setBrush(QColor(236, 240, 242, 118 if active else 70))
-            painter.setPen(QPen(QColor(255, 255, 255, 132 if active else 82), 1.0))
-            painter.drawEllipse(point, radius, radius)
+            size = 17.0 if active else 13.6
+            _paint_source_port(
+                painter,
+                QRectF(point.x() - size / 2, point.y() - size / 2, size, size),
+                active=active,
+                engaged=active,
+            )
 
             font = QFont()
             font.setPointSize(8)
@@ -655,6 +696,9 @@ class _FileEvidenceIndexShell(QFrame):
         layout.setSpacing(0)
         layout.addWidget(self._tree)
 
+    def uses_source_ports(self) -> bool:
+        return True
+
     def paintEvent(self, event):  # noqa: N802 - Qt override
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
@@ -705,10 +749,10 @@ class _FileEvidenceIndexShell(QFrame):
         for index in range(3):
             x = header.left() + 92 + index * 9
             active = index == 1
-            painter.setPen(QPen(QColor(255, 255, 255, 66 if active else 26), 0.64))
-            painter.setBrush(QColor(236, 240, 242, 72 if active else 28))
-            radius = 2.2 if active else 1.5
-            painter.drawEllipse(QPointF(x, header.center().y()), radius, radius)
+            size = 4.0 if active else 3.0
+            painter.setPen(QPen(QColor(255, 255, 255, 66 if active else 24), 0.58))
+            painter.setBrush(QColor(236, 240, 242, 72 if active else 24))
+            painter.drawRect(QRectF(x - size / 2, header.center().y() - size / 2, size, size))
         painter.end()
         super().paintEvent(event)
 
@@ -732,6 +776,9 @@ class _CodeEvidenceRouteStrip(QWidget):
         self.setAccessibleDescription("等待项目 -> Python 文件 -> 行级证据")
         self.setToolTip("本地项目、Python 文件和选中行的代码证据路径")
         self.setStyleSheet("background: transparent;")
+
+    def uses_source_ports(self) -> bool:
+        return True
 
     def set_context(self, file_label: str, *, line: int, lines: int, symbols: int) -> None:
         self._file = file_label or "等待文件"
@@ -777,19 +824,13 @@ class _CodeEvidenceRouteStrip(QWidget):
         points = [QPointF(left + span * index / 2, y) for index in range(3)]
         for index, point in enumerate(points):
             active = index == active_index
-            radius = 6.0 if active else 4.2
-            painter.setPen(Qt.PenStyle.NoPen)
-            if active:
-                node_glow = QRadialGradient(point, 16.0)
-                node_glow.setColorAt(0.0, QColor(174, 231, 255, 24))
-                node_glow.setColorAt(1.0, QColor(255, 255, 255, 0))
-                painter.setBrush(QBrush(node_glow))
-                painter.drawEllipse(point, 16.0, 16.0)
-            painter.setBrush(QColor(0, 0, 0, 36))
-            painter.drawEllipse(QPointF(point.x() + 1.0, point.y() + 1.4), radius + 1.8, radius + 1.8)
-            painter.setBrush(QColor(236, 240, 242, 116 if active else 54))
-            painter.setPen(QPen(QColor(255, 255, 255, 132 if active else 68), 0.82))
-            painter.drawEllipse(point, radius, radius)
+            size = 15.0 if active else 11.0
+            _paint_source_port(
+                painter,
+                QRectF(point.x() - size / 2, point.y() - size / 2, size, size),
+                active=active,
+                engaged=active,
+            )
 
             font = QFont()
             font.setPointSize(7)
@@ -846,6 +887,9 @@ class _CodeViewportShell(QFrame):
         self._timer = QTimer(self)
         self._timer.setInterval(120)
         self._timer.timeout.connect(self._tick)
+
+    def uses_source_ports(self) -> bool:
+        return True
 
     def set_context(self, file_label: str, *, line: int, lines: int, symbols: int) -> None:
         self._file = file_label or "等待文件"
@@ -949,10 +993,10 @@ class _CodeViewportShell(QFrame):
         for index in range(3):
             active = index == active_index
             x = node_right + index * 10
-            radius = 2.4 if active else 1.55
-            painter.setPen(QPen(QColor(255, 255, 255, 82 if active else 30), 0.68))
-            painter.setBrush(QColor(236, 240, 242, 82 if active else 32))
-            painter.drawEllipse(QPointF(x, node_y), radius, radius)
+            size = 4.6 if active else 3.2
+            painter.setPen(QPen(QColor(255, 255, 255, 82 if active else 28), 0.62))
+            painter.setBrush(QColor(236, 240, 242, 82 if active else 28))
+            painter.drawRect(QRectF(x - size / 2, node_y - size / 2, size, size))
 
         inner = rect.adjusted(7.0, 26.0, -7.0, -7.0)
         painter.setBrush(Qt.BrushStyle.NoBrush)

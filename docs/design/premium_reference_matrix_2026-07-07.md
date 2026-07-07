@@ -235,6 +235,11 @@ Spline, Vercel, and Nothing without feeling cheap.
   explain-line quick actions, evidence-bound composer rails, route steps, and
   send command controls replace circular glow nodes with bracketed black ports,
   square micro-signals, and a single low-cost line pulse for focused input.
+- The code reader now treats local code as the primary product surface:
+  empty evidence intake, file index status, route strip nodes, viewport header
+  marks, and selected-line evidence drop radial nodes in favor of bracketed
+  source ports and square scan marks that sit inside a Cursor/Codex-like editor
+  frame.
 
 ## Visual Evidence Captured
 
