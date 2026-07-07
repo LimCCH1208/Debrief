@@ -21,6 +21,41 @@ _RANK_THRESHOLDS = [
 ]
 
 
+def _paint_source_scan_spine(
+    painter: QPainter,
+    rect: QRectF,
+    *,
+    signal_alpha: int = 12,
+) -> None:
+    bottom = QLinearGradient(
+        QPointF(rect.left() + 12, rect.bottom() - 1.4),
+        QPointF(rect.right() - 12, rect.bottom() - 1.4),
+    )
+    bottom.setColorAt(0.0, QColor(255, 255, 255, 0))
+    bottom.setColorAt(0.24, QColor(255, 255, 255, max(2, signal_alpha // 3)))
+    bottom.setColorAt(0.72, QColor(186, 224, 244, max(2, signal_alpha // 4)))
+    bottom.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setPen(QPen(QBrush(bottom), 0.56))
+    painter.drawLine(
+        QPointF(rect.left() + 12, rect.bottom() - 1.4),
+        QPointF(rect.right() - 12, rect.bottom() - 1.4),
+    )
+
+    spine = QLinearGradient(
+        QPointF(rect.left() + 2.0, rect.top() + 13),
+        QPointF(rect.left() + 2.0, rect.bottom() - 13),
+    )
+    spine.setColorAt(0.0, QColor(255, 255, 255, 0))
+    spine.setColorAt(0.40, QColor(238, 242, 244, max(5, signal_alpha)))
+    spine.setColorAt(0.72, QColor(186, 224, 244, max(2, signal_alpha // 2)))
+    spine.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(QBrush(spine))
+    painter.drawRect(
+        QRectF(rect.left() + 2.0, rect.top() + 13, 1.0, max(1.0, rect.height() - 26))
+    )
+
+
 class _XpSignalRail(QWidget):
     """Tiny source-port progress rail for rank memory."""
 
@@ -166,14 +201,8 @@ class HomeWidget(QFrame):
         painter.setPen(QPen(QColor(255, 255, 255, 10 if active else 8), 0.7))
         painter.setBrush(QBrush(source_field))
         painter.drawRect(rect)
+        _paint_source_scan_spine(painter, rect, signal_alpha=14 if active else 9)
 
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(236, 240, 242, 46 if active else 24))
-        painter.drawRect(QRectF(rect.left() + 2, rect.top() + 8, 1.2, rect.height() - 16))
-
-        painter.setPen(QPen(QColor(255, 255, 255, 14 if active else 9), 0.62))
-        painter.drawLine(QPointF(rect.left() + 9, rect.top() + 1), QPointF(rect.right() - 9, rect.top() + 1))
-        painter.drawLine(QPointF(rect.left() + 9, rect.bottom() - 1), QPointF(rect.right() - 9, rect.bottom() - 1))
         for x in range(int(rect.left()) + 36, int(rect.right()) - 28, 34):
             painter.setPen(QPen(QColor(255, 255, 255, 5), 1))
             painter.drawPoint(QPointF(x, rect.center().y()))

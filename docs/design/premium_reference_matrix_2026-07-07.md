@@ -632,6 +632,10 @@ Spline, Vercel, and Nothing without feeling cheap.
   the handoff panel, stage chamber, route diagram, and step rail share one
   bottom scan and left source spine so the project switch reads as a continuous
   Codex/Cursor handoff rather than separate sci-fi panels.
+- Global learning progress and command status chrome now use the same
+  source-console scan/spine layer: the XP rank pulse and shell status rail drop
+  their local side strips so persistent progress, command state, and evidence
+  stages read as one quiet system surface.
 
 ## Visual Evidence Captured
 

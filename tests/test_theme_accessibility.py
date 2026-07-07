@@ -281,6 +281,7 @@ def test_shell_status_rail_uses_source_floor_language() -> None:
     ).read_text(encoding="utf-8")
 
     assert "_paint_source_floor" in source
+    assert "_paint_source_scan_spine" in source
     for term in (
         "drawRoundedRect",
         "drawEllipse",

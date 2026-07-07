@@ -14,6 +14,41 @@ def _plain(text: str) -> str:
     return " ".join((text or "").replace("\n", " ").split())
 
 
+def _paint_source_scan_spine(
+    painter: QPainter,
+    rect: QRectF,
+    *,
+    signal_alpha: int = 12,
+) -> None:
+    bottom = QLinearGradient(
+        QPointF(rect.left() + 12, rect.bottom() - 1.4),
+        QPointF(rect.right() - 12, rect.bottom() - 1.4),
+    )
+    bottom.setColorAt(0.0, QColor(255, 255, 255, 0))
+    bottom.setColorAt(0.24, QColor(255, 255, 255, max(2, signal_alpha // 3)))
+    bottom.setColorAt(0.72, QColor(186, 224, 244, max(2, signal_alpha // 4)))
+    bottom.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setPen(QPen(QBrush(bottom), 0.56))
+    painter.drawLine(
+        QPointF(rect.left() + 12, rect.bottom() - 1.4),
+        QPointF(rect.right() - 12, rect.bottom() - 1.4),
+    )
+
+    spine = QLinearGradient(
+        QPointF(rect.left() + 2.0, rect.top() + 13),
+        QPointF(rect.left() + 2.0, rect.bottom() - 13),
+    )
+    spine.setColorAt(0.0, QColor(255, 255, 255, 0))
+    spine.setColorAt(0.40, QColor(238, 242, 244, max(5, signal_alpha)))
+    spine.setColorAt(0.72, QColor(186, 224, 244, max(2, signal_alpha // 2)))
+    spine.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(QBrush(spine))
+    painter.drawRect(
+        QRectF(rect.left() + 2.0, rect.top() + 13, 1.0, max(1.0, rect.height() - 26))
+    )
+
+
 class StatusTextMirror(QLabel):
     """QLabel-compatible text target that mirrors changes into custom chrome."""
 
@@ -139,14 +174,11 @@ class ShellStatusRail(QFrame):
         floor.setColorAt(1.0, QColor(255, 255, 255, 0))
         painter.setPen(QPen(QBrush(floor), 0.5))
         painter.drawLine(QPointF(rect.left() + 12, rect.bottom() - 1), QPointF(rect.right() - 12, rect.bottom() - 1))
+        _paint_source_scan_spine(painter, rect, signal_alpha=11)
 
     def _paint_status_text(self, painter: QPainter, rect: QRectF) -> None:
         active = self._motion_active()
         tone_alpha = 112 if active else 62
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(236, 240, 242, 48 if active else 24))
-        painter.drawRect(QRectF(rect.left(), rect.top() + 7, 1.4, rect.height() - 14))
-
         port = QRectF(rect.left() + 7.5, rect.center().y() - 1.0, 9.0, 8.0)
         painter.setBrush(QColor(214, 232, 238, 32 if active else 12))
         painter.setPen(QPen(QColor(255, 255, 255, min(132, tone_alpha)), 0.66))

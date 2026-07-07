@@ -87,6 +87,7 @@ def test_home_widget_source_field_language() -> None:
     source = (Path(__file__).resolve().parents[1] / "src/debrief/ui/home_widget.py").read_text(encoding="utf-8")
 
     assert "source_field" in source
+    assert "_paint_source_scan_spine" in source
     assert "material" not in source
     assert "Material" not in source
     assert "drawRoundedRect" not in source
