@@ -421,6 +421,10 @@ Spline, Vercel, and Nothing without feeling cheap.
   route ports, hard scan layers, and field naming instead of assist/empty
   cards. Loading/error lesson states also shed rounded hover fields so the
   learning loop stays closer to a Codex/Cursor workbench than a course page.
+- Lesson archive now writes back as a receipt field, not a banner:
+  completion uses `ArchiveReceiptField`, square source ports, and a thin moving
+  writeback trace. The post-lesson state reads as project-memory evidence rather
+  than a congratulatory course notification.
 
 ## Visual Evidence Captured
 

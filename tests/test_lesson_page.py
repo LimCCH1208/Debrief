@@ -337,12 +337,12 @@ def test_lesson_page_action_dock_emits_lesson_actions(monkeypatch) -> None:
         page.close()
 
 
-def test_lesson_page_archive_transition_uses_material_receipt(monkeypatch) -> None:
+def test_lesson_page_archive_transition_uses_source_receipt_field(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication
 
     from debrief.engine.curriculum_planner import LessonDetail, LessonSpec
-    from debrief.ui.lesson_page import _ArchiveBanner, _ArchiveReceiptSignal, LessonPage
+    from debrief.ui.lesson_page import _ArchiveReceiptField, _ArchiveReceiptSignal, LessonPage
 
     app = QApplication.instance() or QApplication([])
     page = LessonPage()
@@ -360,18 +360,19 @@ def test_lesson_page_archive_transition_uses_material_receipt(monkeypatch) -> No
     app.processEvents()
 
     try:
-        banner = page._archive_banner
-        assert isinstance(banner, _ArchiveBanner)
-        assert banner.accessibleName() == "课程归档回写卡"
-        assert "项目记忆" in banner.accessibleDescription()
-        assert isinstance(banner._signal, _ArchiveReceiptSignal)
-        assert banner._signal.accessibleName() == "课程归档写回信号"
-        assert banner._signal.uses_source_ports()
-        assert banner._status_label.text() == "知识路径已写回"
-        assert banner._next_label.text() == "下一课准备中"
+        receipt = page._archive_receipt_field
+        assert isinstance(receipt, _ArchiveReceiptField)
+        assert receipt.accessibleName() == "课程归档回写源场"
+        assert "项目记忆" in receipt.accessibleDescription()
+        assert receipt.uses_source_ports()
+        assert isinstance(receipt._signal, _ArchiveReceiptSignal)
+        assert receipt._signal.accessibleName() == "课程归档写回信号"
+        assert receipt._signal.uses_source_ports()
+        assert receipt._status_label.text() == "知识路径已写回"
+        assert receipt._next_label.text() == "下一课准备中"
 
-        banner._signal.set_animation_phase(0.42)
-        assert banner._signal._phase == 0.42
+        receipt._signal.set_animation_phase(0.42)
+        assert receipt._signal._phase == 0.42
     finally:
         page.close()
 
@@ -394,6 +395,38 @@ def test_archive_receipt_signal_respects_reduced_motion(monkeypatch) -> None:
         assert signal._phase == 0.8
     finally:
         signal.close()
+
+
+def test_archive_receipt_field_does_not_use_banner_or_card_language() -> None:
+    source = (
+        Path(__file__).resolve().parents[1] / "src/debrief/ui/lesson_page.py"
+    ).read_text(encoding="utf-8")
+
+    combined = source[
+        source.index("class _ArchiveReceiptSignal"):
+        source.index("class _LessonArchivePath")
+    ]
+
+    for token in (
+        "ArchiveBanner",
+        "_ArchiveBanner",
+        "archive_banner",
+        "Banner",
+        "banner",
+        "Card",
+        "card",
+        "drawRoundedRect",
+        "drawEllipse",
+        "QRadialGradient",
+        "glow",
+        "orbit",
+        "Pill",
+        "pill",
+        "课程归档回写卡",
+    ):
+        assert token not in combined
+    assert "class _ArchiveReceiptField" in combined
+    assert "uses_source_ports" in combined
 
 
 def test_lesson_page_retry_capped_uses_assist_field(monkeypatch) -> None:

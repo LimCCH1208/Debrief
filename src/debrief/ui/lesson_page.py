@@ -2148,14 +2148,14 @@ class _ArchiveReceiptSignal(QWidget):
         painter.end()
 
 
-class _ArchiveBanner(QFrame):
+class _ArchiveReceiptField(QFrame):
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setObjectName("ArchiveBanner")
-        self.setAccessibleName("课程归档回写卡")
+        self.setObjectName("ArchiveReceiptField")
+        self.setAccessibleName("课程归档回写源场")
         self.setAccessibleDescription("知识路径已写入项目记忆, 下一节课准备中")
         self.setStyleSheet(
-            "QFrame#ArchiveBanner { background: transparent; border: none; }"
+            "QFrame#ArchiveReceiptField { background: transparent; border: none; }"
         )
         row = QHBoxLayout(self)
         row.setContentsMargins(15, 12, 15, 12)
@@ -2188,6 +2188,9 @@ class _ArchiveBanner(QFrame):
             "padding: 6px 10px; font-size: 11px; font-weight: 700;"
         )
         row.addWidget(self._next_label, 0, Qt.AlignmentFlag.AlignVCenter)
+
+    def uses_source_ports(self) -> bool:
+        return True
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
         painter = QPainter(self)
@@ -2700,7 +2703,7 @@ class LessonPage(QWidget):
         self._stepper: _StepperBar | None = None
         self._shake_anims: list[QPropertyAnimation] = []  # 防 GC
         self._entry_anims: list[QPropertyAnimation] = []
-        self._archive_banner: _ArchiveBanner | None = None
+        self._archive_receipt_field: _ArchiveReceiptField | None = None
         self._action_dock: _LessonActionDock | None = None
         self._assist_field: _LessonAssistField | None = None
         self._empty_path_field: _LessonEmptyPathField | None = None
@@ -2749,7 +2752,7 @@ class LessonPage(QWidget):
         self._exercise_index = 0  # 当前判分回来时是第几道题
         self._stepper = None
         self._shake_anims = []
-        self._archive_banner = None
+        self._archive_receipt_field = None
         self._action_dock = None
         self._assist_field = None
         self._empty_path_field = None
@@ -2914,13 +2917,13 @@ class LessonPage(QWidget):
     def show_archive_transition(self) -> None:
         if self._stepper:
             self._stepper.set_step(2)
-        if self._archive_banner is not None:
+        if self._archive_receipt_field is not None:
             return
-        banner = _ArchiveBanner(self)
-        self._archive_banner = banner
+        receipt = _ArchiveReceiptField(self)
+        self._archive_receipt_field = receipt
         insert_at = 2 if self._v.count() >= 2 else self._v.count()
-        self._v.insertWidget(insert_at, banner)
-        self._fade_in(banner, duration_ms=220)
+        self._v.insertWidget(insert_at, receipt)
+        self._fade_in(receipt, duration_ms=220)
 
     def _fade_in(self, widget: QWidget, *, duration_ms: int) -> None:
         if theme.reduce_motion_enabled():
