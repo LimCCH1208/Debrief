@@ -13,7 +13,6 @@ def _qpoint(dx: int, dy: int) -> QPoint:
     return QPoint(dx, dy)
 from PySide6.QtGui import (
     QBrush, QColor, QFont, QFontMetrics, QLinearGradient, QPainter, QPainterPath, QPen,
-    QRadialGradient,
 )
 from PySide6.QtWidgets import (
     QButtonGroup, QFrame, QGraphicsOpacityEffect, QHBoxLayout, QLabel, QLineEdit,
@@ -2490,6 +2489,9 @@ class _LessonEmptySignal(QWidget):
         self.setAccessibleName("课程路径接入信号")
         self.setStyleSheet("background: transparent;")
 
+    def uses_source_ports(self) -> bool:
+        return True
+
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)
         painter = QPainter(self)
@@ -2508,13 +2510,13 @@ class _LessonEmptySignal(QWidget):
 
         for index, ((label, tone), point) in enumerate(zip(self._STEPS, points)):
             active = index == 1
-            radius = 4.1 if active else 3.3
-            painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(255, 255, 255, 8 if active else 3))
-            painter.drawEllipse(point, radius + 2.5, radius + 2.5)
-            painter.setBrush(QColor(255, 255, 255, 12 if active else 5))
-            painter.setPen(QPen(_tone(tone, 64 if active else 28), 0.62))
-            painter.drawEllipse(point, radius, radius)
+            _paint_source_port(painter, point, 12.2 if active else 10.2, tone, active=active)
+            _paint_signal_pixel(
+                painter,
+                point,
+                2.4,
+                QColor(255, 255, 255, 74 if active else 38),
+            )
 
             font = QFont()
             font.setPointSize(8)
@@ -2603,6 +2605,9 @@ class _LessonEmptyPathCard(_DematerializedFrame):
         root.addLayout(rows)
         self.setAccessibleDescription(self._body.text())
 
+    def uses_source_ports(self) -> bool:
+        return True
+
     def paintEvent(self, event):  # noqa: N802 - Qt override
         QFrame.paintEvent(self, event)
         painter = QPainter(self)
@@ -2611,9 +2616,10 @@ class _LessonEmptyPathCard(_DematerializedFrame):
         engaged = self._hovered or self.hasFocus()
 
         if engaged:
-            field = QRadialGradient(QPointF(rect.left() + 130, rect.center().y()), max(130.0, rect.width() * 0.34))
-            field.setColorAt(0.0, QColor(255, 255, 255, 6))
-            field.setColorAt(0.38, QColor(174, 231, 255, 3))
+            field = QLinearGradient(QPointF(rect.left() + 18, rect.center().y()), QPointF(rect.right() - 18, rect.center().y()))
+            field.setColorAt(0.0, QColor(255, 255, 255, 0))
+            field.setColorAt(0.28, QColor(255, 255, 255, 6))
+            field.setColorAt(0.62, QColor(174, 231, 255, 3))
             field.setColorAt(1.0, QColor(255, 255, 255, 0))
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QBrush(field))
@@ -2650,9 +2656,10 @@ class _LessonStatePanel(_DematerializedFrame):
         engaged = self._hovered or self.hasFocus()
 
         if engaged:
-            field = QRadialGradient(QPointF(rect.right() - 180, rect.center().y()), max(150.0, rect.width() * 0.36))
-            field.setColorAt(0.0, QColor(255, 255, 255, 6))
+            field = QLinearGradient(QPointF(rect.left() + 18, rect.center().y()), QPointF(rect.right() - 18, rect.center().y()))
+            field.setColorAt(0.0, QColor(255, 255, 255, 0))
             field.setColorAt(0.36, QColor(174, 231, 255, 3))
+            field.setColorAt(0.70, QColor(255, 255, 255, 6))
             field.setColorAt(1.0, QColor(255, 255, 255, 0))
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QBrush(field))

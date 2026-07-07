@@ -253,12 +253,32 @@ def test_lesson_page_empty_state_uses_path_intake_card(monkeypatch) -> None:
     try:
         assert page._empty_path_card is not None
         assert page._empty_path_card.accessibleName() == "课程复盘路径空状态"
+        assert page._empty_path_card.uses_source_ports()
         assert page._empty_path_card._signal.accessibleName() == "课程路径接入信号"
+        assert page._empty_path_card._signal.uses_source_ports()
         assert page._empty_path_card._title.text() == "选择一节课开始复盘"
         assert "从左侧选一节课开始" in page._empty_path_card._body.text()
         assert "从左侧选一节课开始" in page._empty_path_card.accessibleDescription()
     finally:
         page.close()
+
+
+def test_lesson_empty_state_source_ports_do_not_use_round_visual_language() -> None:
+    source = (
+        Path(__file__).resolve().parents[1] / "src/debrief/ui/lesson_page.py"
+    ).read_text(encoding="utf-8")
+
+    chunks = [
+        source[source.index("class _LessonEmptySignal"):source.index("class _LessonEmptyPathCard")],
+        source[source.index("class _LessonEmptyPathCard"):source.index("class _LessonStatePanel")],
+        source[source.index("class _LessonStatePanel"):source.index("class LessonPage")],
+    ]
+    combined = "\n".join(chunks)
+
+    assert "drawEllipse" not in combined
+    assert "QRadialGradient" not in combined
+    assert "_paint_source_port" in combined
+    assert "uses_source_ports" in combined
 
 
 def test_lesson_page_action_dock_emits_lesson_actions(monkeypatch) -> None:

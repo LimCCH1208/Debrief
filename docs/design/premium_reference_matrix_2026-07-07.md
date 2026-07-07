@@ -303,6 +303,10 @@ Spline, Vercel, and Nothing without feeling cheap.
   paragraph review, exercise hints, code evidence glyphs, and code reference
   rails replace circular command dots, round hint arcs, and glow-state naming
   with bracketed ports, square scan pixels, and signal-state motion.
+- Lesson empty/loading surfaces now keep the same entry protocol:
+  lesson intake paths and state-panel hover fields replace circular empty
+  nodes and radial background haze with source ports, square scan pixels, and
+  thin horizontal signal sweeps.
 - The project-memory and knowledge-repair pass now explicitly goes beyond the
   entry hero: agent source graph, empty memory trace, project archive rows,
   project replay gates, diagnosis orbit, knowledge overview, concept DNA strip,
