@@ -6,7 +6,7 @@ import math
 import re
 
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QBrush, QColor, QKeyEvent, QLinearGradient, QPainter, QPainterPath, QPen
+from PySide6.QtGui import QBrush, QColor, QKeyEvent, QLinearGradient, QPainter, QPen
 from PySide6.QtWidgets import (
     QFrame, QHBoxLayout, QLabel, QLineEdit, QPushButton, QTextBrowser, QVBoxLayout,
 )
@@ -66,7 +66,7 @@ class _InlineSubmitButton(QPushButton):
         engaged = enabled and (self.underMouse() or self.hasFocus() or self.isDown())
         pressed = enabled and self.isDown()
 
-        _paint_panel_field(
+        _paint_source_field(
             painter,
             rect,
             fill_alpha=9 if pressed else 6 if engaged else 4 if enabled else 2,
@@ -127,17 +127,15 @@ class _InlineSubmitButton(QPushButton):
     def _paint_message_node(self, painter: QPainter, center: QPointF, enabled: bool) -> None:
         painter.save()
         pen = QPen(_tone(_NODE_HOT, 138 if enabled else 42), 1.1)
-        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
-        pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+        pen.setCapStyle(Qt.PenCapStyle.FlatCap)
+        pen.setJoinStyle(Qt.PenJoinStyle.MiterJoin)
         painter.setPen(pen)
         painter.setBrush(Qt.BrushStyle.NoBrush)
-        bubble = QRectF(center.x() - 4.0, center.y() - 3.8, 8.0, 6.8)
-        painter.drawRoundedRect(bubble, 2.2, 2.2)
-        tail = QPainterPath()
-        tail.moveTo(center.x() - 1.2, center.y() + 3.0)
-        tail.lineTo(center.x() - 3.8, center.y() + 5.2)
-        tail.lineTo(center.x() + 0.8, center.y() + 3.4)
-        painter.drawPath(tail)
+        body = QRectF(center.x() - 4.6, center.y() - 3.6, 9.2, 7.2)
+        painter.drawRect(body)
+        painter.drawLine(QPointF(body.left() + 1.6, center.y() - 0.8), QPointF(body.right() - 1.6, center.y() - 0.8))
+        painter.drawLine(QPointF(body.left() + 1.6, center.y() + 1.2), QPointF(body.right() - 2.8, center.y() + 1.2))
+        painter.drawLine(QPointF(body.right() - 1.6, body.bottom()), QPointF(body.right() + 1.8, body.bottom() + 2.2))
         painter.restore()
 
     def uses_source_port(self) -> bool:
@@ -163,7 +161,7 @@ class _InlineCollapseButton(QPushButton):
         engaged = enabled and (self.underMouse() or self.hasFocus() or self.isDown())
         pressed = enabled and self.isDown()
 
-        _paint_panel_field(
+        _paint_source_field(
             painter,
             rect,
             fill_alpha=8 if pressed else 5 if engaged else 3 if enabled else 2,
@@ -214,8 +212,8 @@ class _InlineCollapseButton(QPushButton):
     def _paint_collapse_node(self, painter: QPainter, center: QPointF, enabled: bool) -> None:
         painter.save()
         pen = QPen(_tone(_NODE_MID, 128 if enabled else 42), 1.1)
-        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
-        pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+        pen.setCapStyle(Qt.PenCapStyle.FlatCap)
+        pen.setJoinStyle(Qt.PenJoinStyle.MiterJoin)
         painter.setPen(pen)
         painter.drawLine(
             QPointF(center.x() - 3.8, center.y()),
@@ -257,13 +255,14 @@ def _paint_source_port(
     tone: str | QColor = _NODE_HOT,
     alpha: int = 72,
 ) -> None:
+    backing = port.adjusted(-2.0, -2.0, 2.0, 2.0)
     wash = QLinearGradient(port.topLeft(), port.bottomRight())
     wash.setColorAt(0.0, QColor(255, 255, 255, 5 if active else 2))
     wash.setColorAt(0.50, _tone(tone, 10 if active else 4))
     wash.setColorAt(1.0, QColor(255, 255, 255, 0))
     painter.setPen(Qt.PenStyle.NoPen)
     painter.setBrush(QBrush(wash))
-    painter.drawRoundedRect(port.adjusted(-2.0, -2.0, 2.0, 2.0), 4.0, 4.0)
+    painter.drawRect(backing)
 
     painter.setBrush(Qt.BrushStyle.NoBrush)
     painter.setPen(QPen(_tone(tone, min(150, alpha + (28 if emphasis else 0))), 0.66 if emphasis else 0.54))
@@ -276,6 +275,8 @@ def _paint_source_port(
     painter.drawLine(port.bottomLeft(), QPointF(port.left() + corner, port.bottom()))
     painter.drawLine(QPointF(port.right() - corner, port.bottom()), port.bottomRight())
     painter.drawLine(port.bottomRight(), QPointF(port.right(), port.bottom() - corner))
+    painter.setPen(QPen(_tone(tone, 18 if active else 8), 0.42))
+    painter.drawLine(QPointF(port.center().x(), port.top() - 1.5), QPointF(port.center().x(), port.bottom() + 1.5))
 
     lane = QLinearGradient(QPointF(port.left() - 7.0, port.center().y()), QPointF(port.right() + 7.0, port.center().y()))
     lane.setColorAt(0.0, QColor(255, 255, 255, 0))
@@ -299,14 +300,23 @@ def _paint_corner_frame(
     alpha: int = 18,
     corner: float = 12.0,
 ) -> None:
-    del corner
     painter.setBrush(Qt.BrushStyle.NoBrush)
     rim = QLinearGradient(rect.topLeft(), rect.bottomRight())
     rim.setColorAt(0.0, QColor(255, 255, 255, max(5, alpha)))
     rim.setColorAt(0.48, QColor(255, 255, 255, max(2, alpha // 3)))
     rim.setColorAt(1.0, QColor(255, 255, 255, max(4, alpha - 4)))
     painter.setPen(QPen(QBrush(rim), 0.68))
-    painter.drawRoundedRect(rect, 8.0, 8.0)
+    painter.drawRect(rect)
+    mark = min(corner, rect.width() * 0.14, rect.height() * 0.34)
+    painter.setPen(QPen(QColor(255, 255, 255, max(5, alpha + 8)), 0.54))
+    painter.drawLine(rect.topLeft(), QPointF(rect.left() + mark, rect.top()))
+    painter.drawLine(rect.topLeft(), QPointF(rect.left(), rect.top() + mark))
+    painter.drawLine(QPointF(rect.right() - mark, rect.top()), rect.topRight())
+    painter.drawLine(rect.topRight(), QPointF(rect.right(), rect.top() + mark))
+    painter.drawLine(QPointF(rect.left(), rect.bottom() - mark), rect.bottomLeft())
+    painter.drawLine(rect.bottomLeft(), QPointF(rect.left() + mark, rect.bottom()))
+    painter.drawLine(QPointF(rect.right() - mark, rect.bottom()), rect.bottomRight())
+    painter.drawLine(rect.bottomRight(), QPointF(rect.right(), rect.bottom() - mark))
 
 
 def _paint_top_signal(painter: QPainter, rect: QRectF, *, alpha: int = 24) -> None:
@@ -318,7 +328,7 @@ def _paint_top_signal(painter: QPainter, rect: QRectF, *, alpha: int = 24) -> No
     painter.drawLine(QPointF(rect.left() + 18, rect.top() + 1.2), QPointF(rect.right() - 18, rect.top() + 1.2))
 
 
-def _paint_panel_field(
+def _paint_source_field(
     painter: QPainter,
     rect: QRectF,
     *,
@@ -329,7 +339,7 @@ def _paint_panel_field(
 ) -> None:
     painter.setPen(Qt.PenStyle.NoPen)
     painter.setBrush(QColor(1, 2, 4, min(246, 190 + fill_alpha * 7)))
-    painter.drawRoundedRect(rect, 8.0, 8.0)
+    painter.drawRect(rect)
 
     wash = QLinearGradient(rect.topLeft(), rect.topRight())
     wash.setColorAt(0.0, QColor(255, 255, 255, 0))
@@ -337,7 +347,7 @@ def _paint_panel_field(
     wash.setColorAt(0.76, QColor(255, 255, 255, max(1, fill_alpha // 2)))
     wash.setColorAt(1.0, QColor(255, 255, 255, 0))
     painter.setBrush(QBrush(wash))
-    painter.drawRoundedRect(rect.adjusted(0.8, 0.8, -0.8, -0.8), 7.0, 7.0)
+    painter.drawRect(rect.adjusted(0.8, 0.8, -0.8, -0.8))
 
     field = QLinearGradient(rect.topLeft(), rect.bottomRight())
     field.setColorAt(0.0, QColor(255, 255, 255, 0))
@@ -345,7 +355,7 @@ def _paint_panel_field(
     field.setColorAt(0.72, _tone(_NODE_MID, max(1, signal_alpha // 12)))
     field.setColorAt(1.0, QColor(255, 255, 255, 0))
     painter.setBrush(QBrush(field))
-    painter.drawRoundedRect(rect.adjusted(1.0, 1.0, -1.0, -1.0), 7.0, 7.0)
+    painter.drawRect(rect.adjusted(1.0, 1.0, -1.0, -1.0))
 
     _paint_corner_frame(painter, rect, alpha=frame_alpha, corner=corner)
     _paint_top_signal(painter, rect, alpha=signal_alpha)
@@ -358,8 +368,8 @@ def _shorten(text: str, limit: int) -> str:
     return text[: max(4, limit - 1)] + "…"
 
 
-class _InlineQuestionMaterialSlot(QFrame):
-    """Static material slot around the paragraph question input."""
+class _InlineQuestionSourceSlot(QFrame):
+    """Static source field around the paragraph question input."""
 
     _STATE_TONES = {
         "ready": _NODE_DIM,
@@ -374,7 +384,7 @@ class _InlineQuestionMaterialSlot(QFrame):
         self._input = input_widget
         self._state = "ready"
         self._phase = 0.0
-        self.setAccessibleName("段落追问材料槽")
+        self.setAccessibleName("段落追问源场")
         self.setMinimumHeight(44)
         self.setStyleSheet("background: transparent; border: none;")
 
@@ -433,7 +443,7 @@ class _InlineQuestionMaterialSlot(QFrame):
         tone = self._STATE_TONES.get(self._state, _NODE_MID)
         active = self._state in {"generating", "answering"}
 
-        _paint_panel_field(
+        _paint_source_field(
             painter,
             rect,
             fill_alpha=7 if active else 4,
@@ -585,7 +595,7 @@ class _InlineReviewSignal(QFrame):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-        _paint_panel_field(
+        _paint_source_field(
             painter,
             rect,
             fill_alpha=5,
@@ -631,7 +641,7 @@ class _InlineReviewSignalPath(QFrame):
         painter.end()
 
     def _paint_floor(self, painter: QPainter, floor: QRectF) -> None:
-        _paint_panel_field(painter, floor, fill_alpha=4, frame_alpha=13, signal_alpha=12, corner=9.0)
+        _paint_source_field(painter, floor, fill_alpha=4, frame_alpha=13, signal_alpha=12, corner=9.0)
         for index in range(4):
             t = index / 3
             x = floor.left() + floor.width() * t
@@ -692,16 +702,17 @@ class _InlineReviewSignalPath(QFrame):
             )
 
 
-class _InlineReviewErrorCard(QFrame):
-    """Text-backed recovery card for paragraph review failures."""
+class _InlineReviewRecoveryField(QFrame):
+    """Text-backed recovery field for paragraph review failures."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setObjectName("InlineReviewErrorCard")
-        self.setAccessibleName("段落追问恢复卡")
+        self.setObjectName("InlineReviewRecoveryField")
+        self.setAccessibleName("段落追问恢复场")
         self.setVisible(False)
+        self.setMinimumHeight(128)
         self.setStyleSheet(
-            "QFrame#InlineReviewErrorCard { background: transparent; border: none; }"
+            "QFrame#InlineReviewRecoveryField { background: transparent; border: none; }"
             "QLabel { background: transparent; }"
         )
 
@@ -769,7 +780,7 @@ class _InlineReviewErrorCard(QFrame):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, False)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-        _paint_panel_field(painter, rect, fill_alpha=5, frame_alpha=16, signal_alpha=18, corner=12.0)
+        _paint_source_field(painter, rect, fill_alpha=5, frame_alpha=16, signal_alpha=18, corner=12.0)
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(_tone(_NODE_WARN, 46))
         painter.drawRect(QRectF(rect.left() + 1, rect.top() + 10, 1.2, rect.height() - 20))
@@ -810,7 +821,7 @@ class InlineReviewWidget(QFrame):
         header.addLayout(title_box, 1)
 
         self._status_label = QLabel("待提问")
-        self._status_label.setObjectName("ReviewStatusPill")
+        self._status_label.setObjectName("ReviewStatusNode")
         self._status_label.setAccessibleName("段落追问状态")
         self._status_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self._status_label.setMinimumWidth(72)
@@ -832,7 +843,7 @@ class InlineReviewWidget(QFrame):
             f"QLineEdit:disabled {{ color: {theme.FG_FAINT}; }}"
         )
         self._input.submitted.connect(self._on_submit)
-        self._input_slot = _InlineQuestionMaterialSlot(self._input)
+        self._input_slot = _InlineQuestionSourceSlot(self._input)
         row.addWidget(self._input_slot, 1)
 
         self._submit_btn = _InlineSubmitButton("提问")
@@ -857,12 +868,13 @@ class InlineReviewWidget(QFrame):
         self._signal = _InlineReviewSignal()
         layout.addWidget(self._signal)
 
-        self._error_card = _InlineReviewErrorCard()
-        layout.addWidget(self._error_card)
+        self._recovery_field = _InlineReviewRecoveryField()
+        layout.addWidget(self._recovery_field)
 
         self._answer = QTextBrowser()
         self._answer.setAccessibleName("段落追问回答")
         self._answer.setOpenExternalLinks(True)
+        self._answer.setMinimumHeight(58)
         self._answer.setMaximumHeight(260)
         self._answer.setVisible(False)
         self._answer.setStyleSheet(
@@ -877,7 +889,7 @@ class InlineReviewWidget(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
 
-        _paint_panel_field(painter, rect, fill_alpha=5, frame_alpha=17, signal_alpha=24, corner=14.0)
+        _paint_source_field(painter, rect, fill_alpha=5, frame_alpha=17, signal_alpha=24, corner=14.0)
 
         floor = QLinearGradient(QPointF(rect.left() + 14, rect.bottom() - 2), QPointF(rect.right() - 14, rect.bottom() - 2))
         floor.setColorAt(0.0, QColor(255, 255, 255, 0))
@@ -911,7 +923,7 @@ class InlineReviewWidget(QFrame):
         self._submit_btn.setText("梳理中")
         self._set_status("生成中", _NODE_HOT)
         self._answer_label.setText("AI 正在把问题对齐到当前段落")
-        self._error_card.hide()
+        self._recovery_field.hide()
         self._signal.show_running()
         self._answer.setVisible(True)
         self._answer.setPlainText("正在对齐段落证据...")
@@ -924,14 +936,14 @@ class InlineReviewWidget(QFrame):
         self._input_slot.set_state("answering")
         self._set_status("回答中", _NODE_HOT)
         self._answer_label.setText("保持在当前段落内解释")
-        self._error_card.hide()
+        self._recovery_field.hide()
         self._signal.show_answering()
         self._answer.setPlainText("".join(self._buffer))
         self._answer.moveCursor(self._answer.textCursor().MoveOperation.End)
 
     def mark_done(self, full_text: str) -> None:
         final = full_text or "".join(self._buffer)
-        self._error_card.hide()
+        self._recovery_field.hide()
         self._answer.setVisible(True)
         self._answer.setPlainText(final.strip() or "(AI 这次没有生成回复)")
         self._input.setEnabled(True)
@@ -950,8 +962,8 @@ class InlineReviewWidget(QFrame):
         self._answer_label.setText("这次没有完成，可以重试或切到右侧聊天")
         self._signal.stop()
         self._input_slot.set_state("error")
-        self._error_card.set_message(message)
-        self._error_card.show()
+        self._recovery_field.set_message(message)
+        self._recovery_field.show()
         self._input.setEnabled(True)
         self._submit_btn.setEnabled(True)
         self._submit_btn.setText("重试")

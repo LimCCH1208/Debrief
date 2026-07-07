@@ -396,6 +396,10 @@ Spline, Vercel, and Nothing without feeling cheap.
   setup, generating, summary, and expanded evidence states use hard-edged black
   fields, square diagnostic ports, and straight setting routes instead of
   rounded notification material or soft prompt cards.
+- Inline paragraph review now follows the embedded-composer rule:
+  question input, submit/collapse commands, running evidence path, answer
+  receipt, and recovery state use square source fields and bracketed signal
+  nodes instead of chat bubbles, status pills, or detached error cards.
 
 ## Visual Evidence Captured
 
