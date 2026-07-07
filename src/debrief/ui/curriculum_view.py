@@ -9,8 +9,8 @@ from PySide6.QtGui import (
     QBrush, QColor, QFont, QLinearGradient, QPainter, QPainterPath, QPen,
 )
 from PySide6.QtWidgets import (
-    QFrame, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QProgressBar,
-    QPushButton, QSplitter, QVBoxLayout, QWidget,
+    QFrame, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QPushButton,
+    QSplitter, QVBoxLayout, QWidget,
 )
 
 from ..engine.curriculum_planner import Curriculum, LessonSpec
@@ -323,18 +323,49 @@ def _status_code(status: str) -> str:
     }.get(status, "NODE")
 
 
-class _LessonProgressRail(QProgressBar):
+class _LessonProgressRail(QFrame):
     """Source-route progress rail for the always-visible curriculum top bar."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setTextVisible(False)
+        self._minimum = 0
+        self._maximum = 100
+        self._value = 0
+        self._format = "0/0"
         self.setMinimumSize(142, 28)
         self.setMaximumWidth(176)
         self.setStyleSheet("background: transparent; border: none;")
 
     def sizeHint(self) -> QSize:
         return QSize(164, 28)
+
+    def minimum(self) -> int:
+        return self._minimum
+
+    def maximum(self) -> int:
+        return self._maximum
+
+    def value(self) -> int:
+        return self._value
+
+    def format(self) -> str:
+        return self._format
+
+    def setMaximum(self, value: int) -> None:  # noqa: N802 - Qt-compatible local API
+        self._maximum = max(self._minimum + 1, int(value or 1))
+        self._value = max(self._minimum, min(self._maximum, self._value))
+        self.update()
+
+    def setValue(self, value: int) -> None:  # noqa: N802 - Qt-compatible local API
+        self._value = max(self._minimum, min(self._maximum, int(value or 0)))
+        self.update()
+
+    def setFormat(self, text: str) -> None:  # noqa: N802 - Qt-compatible local API
+        self._format = str(text or "")
+        self.update()
+
+    def uses_source_ports(self) -> bool:
+        return True
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
         painter = QPainter(self)

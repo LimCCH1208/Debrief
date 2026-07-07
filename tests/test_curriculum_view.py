@@ -65,6 +65,9 @@ def test_curriculum_sidebar_uses_repair_route_rows(monkeypatch) -> None:
     try:
         assert view._progress.format() == "1/3 已读"
         assert isinstance(view._progress, _LessonProgressRail)
+        assert view._progress.value() == 1
+        assert view._progress.maximum() == 3
+        assert view._progress.uses_source_ports()
         assert isinstance(view._regen_btn, _CurriculumRegenerateCommandButton)
         assert view._regen_btn.accessibleName() == "重新生成课程"
         assert view._regen_btn.uses_source_ports()
@@ -315,6 +318,8 @@ def test_curriculum_view_source_ports_do_not_use_round_visual_language() -> None
     assert "upper_path" not in source
     assert "RoundCap" not in source
     assert "RoundJoin" not in source
+    assert "QProgressBar" not in source
+    assert "QProgressBar::chunk" not in source
     assert "视图 → 我的 agent" not in source
     assert "底部 Debrief Route" in source
     assert "_paint_source_scan_spine" in source

@@ -711,6 +711,9 @@ Spline, Vercel, and Nothing without feeling cheap.
 - Lesson multiple-choice validation now removes native radio controls. Options
   render as source-line answer nodes with letter ports and de-duplicated answer
   text, keeping exercises inside the same evidence-validation grammar.
+- Curriculum reading progress now removes the native progress-bar dependency.
+  The sidebar top bar keeps the same value/format behavior but renders progress
+  as a self-painted source route with lesson nodes and PATH telemetry.
 
 ## Visual Evidence Captured
 
