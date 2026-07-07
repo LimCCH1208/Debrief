@@ -29,25 +29,33 @@ def test_exercise_panel_updates_verification_states(monkeypatch) -> None:
     try:
         assert panel._output_stack.currentWidget() is panel._output_empty
         assert panel._output_empty.accessibleName() == "练习输出空状态"
+        assert panel._output_empty.uses_source_ports()
         assert panel._output_empty._signal.accessibleName() == "练习输出接入信号"
+        assert panel._output_empty._signal.uses_source_ports()
         assert panel._output_empty._title.text() == "等待沙箱验证"
         assert isinstance(panel._sandbox_bench, _PracticeSandboxBench)
+        assert panel._sandbox_bench.uses_source_ports()
         assert isinstance(panel._header, _PracticeHeaderFrame)
         assert panel._header.accessibleName() == "练习沙箱命令舱"
+        assert panel._header.uses_source_ports()
         assert isinstance(panel._editor_shell, _PracticeCodeInputShell)
         assert panel._editor_shell.accessibleName() == "练习代码输入舱"
+        assert panel._editor_shell.uses_source_ports()
         assert isinstance(panel._run_btn, _RunCommandButton)
+        assert panel._run_btn.uses_source_port()
         assert panel._run_btn.accessibleDescription() == "隔离 Python 沙箱中运行当前练习代码"
         assert "rgba(255,255,255,6)" not in panel._run_btn.styleSheet()
         assert "EXERCISE_PRIMARY_QSS" not in panel._run_btn.styleSheet()
         assert panel._sandbox_bench.accessibleName() == "练习沙箱验证台"
         assert panel._sandbox_bench.accessibleDescription() == "练习验证台等待代码输入"
+        assert panel._repair_strip.uses_source_ports()
         assert not panel._repair_strip._timer.isActive()
 
         panel._on_run()
         assert panel._run_state_pill.text() == "待输入"
         assert panel._output_state.text() == "无代码"
         assert isinstance(panel._output_signal, _PracticeOutputSignal)
+        assert panel._output_signal.uses_source_ports()
         assert panel._output_signal._mode == "empty"
         assert panel._output_stack.currentWidget() is panel._output_empty
         assert panel._output_empty._title.text() == "还没有可运行代码"

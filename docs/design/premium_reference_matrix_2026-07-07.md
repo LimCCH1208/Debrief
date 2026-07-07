@@ -240,6 +240,10 @@ Spline, Vercel, and Nothing without feeling cheap.
   marks, and selected-line evidence drop radial nodes in favor of bracketed
   source ports and square scan marks that sit inside a Cursor/Codex-like editor
   frame.
+- The practice sandbox now completes the code-learning loop in the same visual
+  system: run command, repair path, sandbox receipt, output intake, header
+  status, and validation bench all drop circular status bulbs and radial fields
+  for bracketed source ports, square pulses, and low-power line motion.
 
 ## Visual Evidence Captured
 
