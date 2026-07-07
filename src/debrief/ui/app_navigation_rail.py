@@ -32,7 +32,7 @@ def _paint_signal_pixel(painter: QPainter, point: QPointF, size: float, color: Q
 
 
 class _DebriefSignalMark(QFrame):
-    """Tiny scan-pixel mark so the shell starts with Debrief's own language."""
+    """Tiny scan-pixel source mark so the shell starts with Debrief's own language."""
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
@@ -48,9 +48,28 @@ class _DebriefSignalMark(QFrame):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(1.5, 1.5, -1.5, -1.5)
-        painter.setPen(QPen(QColor(255, 255, 255, 26), 0.8))
+
+        field = QLinearGradient(rect.topLeft(), rect.bottomRight())
+        field.setColorAt(0.0, QColor(255, 255, 255, 8))
+        field.setColorAt(0.42, QColor(174, 231, 255, 3))
+        field.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QBrush(field))
+        painter.drawRect(rect)
+
         painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.drawRoundedRect(rect, 6, 6)
+        painter.setPen(QPen(QColor(255, 255, 255, 34), 0.66))
+        painter.drawRect(rect)
+        corner = 5.4
+        painter.setPen(QPen(QColor(245, 248, 250, 72), 0.72))
+        painter.drawLine(rect.topLeft(), QPointF(rect.left() + corner, rect.top()))
+        painter.drawLine(rect.topLeft(), QPointF(rect.left(), rect.top() + corner))
+        painter.drawLine(QPointF(rect.right() - corner, rect.top()), rect.topRight())
+        painter.drawLine(rect.topRight(), QPointF(rect.right(), rect.top() + corner))
+        painter.drawLine(QPointF(rect.left(), rect.bottom() - corner), rect.bottomLeft())
+        painter.drawLine(rect.bottomLeft(), QPointF(rect.left() + corner, rect.bottom()))
+        painter.drawLine(QPointF(rect.right() - corner, rect.bottom()), rect.bottomRight())
+        painter.drawLine(rect.bottomRight(), QPointF(rect.right(), rect.bottom() - corner))
 
         grid = (
             "1110",
@@ -58,21 +77,25 @@ class _DebriefSignalMark(QFrame):
             "1001",
             "1110",
         )
-        dot = 1.55
+        dot = 1.42
         gap = 4.7
         start = QPointF(rect.left() + 5.0, rect.top() + 4.8)
         for y, row in enumerate(grid):
             for x, value in enumerate(row):
                 if value != "1":
                     continue
-                alpha = 164 if x in (0, 3) or y in (0, 3) else 102
+                alpha = 184 if x in (0, 3) or y in (0, 3) else 112
                 _paint_signal_pixel(
                     painter,
                     QPointF(start.x() + x * gap, start.y() + y * gap),
                     dot * 1.64,
                     QColor(236, 240, 242, alpha),
                 )
-        painter.setPen(QPen(QColor(255, 255, 255, 36), 0.7))
+        center = rect.center()
+        painter.setPen(QPen(QColor(255, 255, 255, 38), 0.58))
+        painter.drawLine(QPointF(rect.left() + 4.4, center.y()), QPointF(rect.right() - 4.4, center.y()))
+        painter.drawLine(QPointF(center.x(), rect.top() + 4.4), QPointF(center.x(), rect.bottom() - 4.4))
+        painter.setPen(QPen(QColor(174, 231, 255, 42), 0.52))
         painter.drawLine(QPointF(rect.left() + 5, rect.bottom() - 4), QPointF(rect.right() - 5, rect.top() + 4))
         painter.end()
 
@@ -222,7 +245,7 @@ class _NavigationSignalStrip(QFrame):
 
 
 class _NavIconButton(QToolButton):
-    """De-materialized source-port button for the global command runway."""
+    """Transparent source-port button for the global command runway."""
 
     def __init__(self, key: str, parent: QWidget | None = None):
         super().__init__(parent)

@@ -51,11 +51,16 @@ def test_app_navigation_rail_source_ports_do_not_use_round_visual_language() -> 
     assert "_paint_signal_pixel" in source
     assert "_paint_route_port" in source
     assert "uses_source_ports" in source
+    assert "drawRoundedRect" not in source
     assert "drawEllipse" not in source
     assert "drawArc" not in source
     assert "QRadialGradient" not in source
     assert "glow" not in source
     assert "orbit" not in source
+    assert "material" not in source
+    assert "Material" not in source
+    assert "radius" not in source
+    assert "border-radius" not in source
 
 
 def test_app_navigation_rail_respects_reduce_motion(monkeypatch) -> None:

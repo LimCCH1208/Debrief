@@ -266,3 +266,24 @@ def test_shell_status_rail_uses_selective_motion(monkeypatch) -> None:
         assert not rail._timer.isActive()
     finally:
         rail.hide()
+
+
+def test_shell_status_rail_uses_source_floor_language() -> None:
+    source = (
+        Path(__file__).resolve().parents[1] / "src/debrief/ui/shell_status_rail.py"
+    ).read_text(encoding="utf-8")
+
+    assert "_paint_source_floor" in source
+    for term in (
+        "drawRoundedRect",
+        "drawEllipse",
+        "drawArc",
+        "QRadialGradient",
+        "glow",
+        "orbit",
+        "material",
+        "Material",
+        "radius",
+        "border-radius",
+    ):
+        assert term not in source

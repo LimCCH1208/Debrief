@@ -340,6 +340,10 @@ Spline, Vercel, and Nothing without feeling cheap.
   object, not an entrance-only treatment: the Debrief mark, route strip,
   active view node, command buttons, and shell dust use scan pixels and
   bracketed source ports instead of circular route dots or decorative lenses.
+- The bottom shell now removes the last rounded badge/status residue:
+  the Debrief mark is a hard-edged pixel source aperture, and
+  `ShellStatusRail` uses `_paint_source_floor` with square evidence nodes
+  instead of material naming, rounded status spines, or radius-based ports.
 - The editable code viewport now inherits the same Cursor/Codex evidence
   language at the pixel level: the current line signal is a square source
   port with a thin evidence beam, not a round glow dot beside the code.

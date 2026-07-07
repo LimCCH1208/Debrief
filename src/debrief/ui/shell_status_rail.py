@@ -98,7 +98,7 @@ class ShellStatusRail(QFrame):
         painter.fillRect(self.rect(), QColor(0, 0, 0))
         rect = QRectF(self.rect()).adjusted(8.5, 3.0, -8.5, -3.0)
 
-        self._paint_material(painter, rect)
+        self._paint_source_floor(painter, rect)
 
         width = rect.width()
         rail_w = max(230.0, min(430.0, width * 0.34))
@@ -124,7 +124,7 @@ class ShellStatusRail(QFrame):
             self._paint_memory_text(painter, memory_rect)
         painter.end()
 
-    def _paint_material(self, painter: QPainter, rect: QRectF) -> None:
+    def _paint_source_floor(self, painter: QPainter, rect: QRectF) -> None:
         trace = QLinearGradient(QPointF(rect.left() + 12, rect.top() + 1), QPointF(rect.right() - 12, rect.top() + 1))
         trace.setColorAt(0.0, QColor(255, 255, 255, 0))
         trace.setColorAt(0.24, QColor(255, 255, 255, 10))
@@ -145,7 +145,7 @@ class ShellStatusRail(QFrame):
         tone_alpha = 112 if active else 62
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QColor(236, 240, 242, 48 if active else 24))
-        painter.drawRoundedRect(QRectF(rect.left(), rect.top() + 7, 1.4, rect.height() - 14), 0.7, 0.7)
+        painter.drawRect(QRectF(rect.left(), rect.top() + 7, 1.4, rect.height() - 14))
 
         port = QRectF(rect.left() + 7.5, rect.center().y() - 1.0, 9.0, 8.0)
         painter.setBrush(QColor(214, 232, 238, 32 if active else 12))
@@ -261,8 +261,8 @@ class ShellStatusRail(QFrame):
         for index, point in enumerate(points):
             is_active = index == active
             phase = math.sin((self._phase + index * 0.16) * math.tau)
-            radius = (4.8 if is_active else 3.8) + (0.35 if is_active and self._motion_active() else 0.0) * max(0.0, phase)
-            self._paint_node(painter, point, radius, is_active)
+            node_half = (4.8 if is_active else 3.8) + (0.35 if is_active and self._motion_active() else 0.0) * max(0.0, phase)
+            self._paint_node(painter, point, node_half, is_active)
 
             if rect.width() >= 260:
                 stage_font = QFont()
@@ -276,8 +276,8 @@ class ShellStatusRail(QFrame):
                     self._STEPS[index],
                 )
 
-    def _paint_node(self, painter: QPainter, point: QPointF, radius: float, active: bool) -> None:
-        size = radius * 1.58
+    def _paint_node(self, painter: QPainter, point: QPointF, node_half: float, active: bool) -> None:
+        size = node_half * 1.58
         box = QRectF(point.x() - size / 2, point.y() - size / 2, size, size)
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QColor(0, 0, 0, 36))
