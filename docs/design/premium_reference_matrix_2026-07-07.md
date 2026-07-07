@@ -436,6 +436,11 @@ Spline, Vercel, and Nothing without feeling cheap.
   thin source traces, square scan ports, and a low-power moving read line for
   course generation, lesson preparation, and answer grading. The result reads
   closer to a Codex/Cursor workbench state than a separate loading card.
+- Generation waiting states also remove the old fallback icon lane:
+  `ThinkingIndicator` now depends on the signal core, stage rail, repair queue,
+  and source tip field only, keeping the waiting experience inside the same
+  restrained lab-console system instead of slipping back into decorative
+  loading artwork.
 - Chat replay generation now follows the same high-frequency workbench rule:
   the old helix/perspective signal is replaced by a hard-edged source trace,
   flat scan field, square replay ports, and straight command lines. Asking AI,

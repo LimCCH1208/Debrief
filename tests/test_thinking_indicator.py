@@ -77,6 +77,8 @@ def test_thinking_indicator_source_ports_do_not_use_round_glow_language() -> Non
         "capsule",
         "胶囊",
         "圆环",
+        "emoji",
+        "_emoji_label",
     )
     for term in banned_terms:
         assert term not in source

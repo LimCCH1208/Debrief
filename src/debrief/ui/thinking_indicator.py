@@ -42,7 +42,6 @@ _SIGNAL_AXES = (
 # 每个场景的文案 + 预期耗时
 PRESETS = {
     "skeleton": {
-        "emoji": "",
         "title": "AI 老师正在为你设计课程大纲",
         "subtitle": "扫你的项目, 按教学需要排课 — 每一步够细, 让你能真的看懂. 走 v4-flash, 大约 30-90 秒.",
         "scores": {"path": 5, "concept": 4, "test": 2, "arch": 4, "dep": 3},
@@ -56,7 +55,6 @@ PRESETS = {
         ],
     },
     "lesson_detail": {
-        "emoji": "",
         "title": "AI 正在准备这一节课的内容",
         "subtitle": "v4-pro 在深推理 — 写讲解 + 出例题 + 检查概念没越级. 大约 1-2 分钟.",
         "scores": {"path": 3, "concept": 5, "test": 4, "arch": 3, "dep": 2},
@@ -70,7 +68,6 @@ PRESETS = {
         ],
     },
     "grade": {
-        "emoji": "",
         "title": "AI 正在判你的答案",
         "subtitle": "对比你的回答和预期, 想清楚怎么给反馈. 走 flash, 通常 5-15 秒.",
         "scores": {"path": 1, "concept": 3, "test": 5, "arch": 1, "dep": 1},
@@ -761,14 +758,6 @@ class ThinkingIndicator(QFrame):
 
         v.addWidget(_PixelLabel("AI GENERATION", scale=1, color=_NODE_DIM), 0, Qt.AlignmentFlag.AlignCenter)
 
-        # 兼容旧 emoji preset, 通常隐藏; 主视觉由生成信号核心承担.
-        self._emoji_label = _full_width(QLabel(""))
-        self._emoji_label.setStyleSheet(
-            f"background: transparent; padding: 2px;"
-        )
-        self._emoji_label.hide()
-        v.addWidget(self._emoji_label)
-
         self._title_label = _full_width(QLabel("AI 思考中"))
         self._title_label.setWordWrap(True)
         self._title_label.setStyleSheet(
@@ -833,14 +822,6 @@ class ThinkingIndicator(QFrame):
         scores = spec.get("scores", {})
         self._signal_core.set_compact(preset == "grade")
         self._signal_core.set_scores(scores)
-        emoji = spec.get("emoji", "")
-        if emoji:
-            # 老路径兼容: 如果 preset 显式给 emoji 文字, 显示在信号核心下方.
-            self._emoji_label.clear()
-            self._emoji_label.setText(emoji)
-            self._emoji_label.show()
-        else:
-            self._emoji_label.hide()
         self._title_label.setText(spec["title"])
         self._subtitle_label.setText(spec["subtitle"])
         self._tips = list(spec["tips"])
