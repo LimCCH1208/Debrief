@@ -6,7 +6,7 @@ import math
 import re
 
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QBrush, QColor, QKeyEvent, QLinearGradient, QPainter, QPainterPath, QPen
+from PySide6.QtGui import QBrush, QColor, QKeyEvent, QLinearGradient, QPainter, QPainterPath, QPen, QRadialGradient
 from PySide6.QtWidgets import (
     QFrame, QHBoxLayout, QLabel, QLineEdit, QPushButton, QTextBrowser, QVBoxLayout,
 )
@@ -236,16 +236,14 @@ def _paint_corner_frame(
     alpha: int = 18,
     corner: float = 12.0,
 ) -> None:
+    del corner
     painter.setBrush(Qt.BrushStyle.NoBrush)
-    painter.setPen(QPen(QColor(255, 255, 255, alpha), 0.72))
-    painter.drawLine(QPointF(rect.left(), rect.top() + corner), QPointF(rect.left(), rect.top()))
-    painter.drawLine(QPointF(rect.left(), rect.top()), QPointF(rect.left() + corner, rect.top()))
-    painter.drawLine(QPointF(rect.right() - corner, rect.top()), QPointF(rect.right(), rect.top()))
-    painter.drawLine(QPointF(rect.right(), rect.top()), QPointF(rect.right(), rect.top() + corner))
-    painter.drawLine(QPointF(rect.left(), rect.bottom() - corner), QPointF(rect.left(), rect.bottom()))
-    painter.drawLine(QPointF(rect.left(), rect.bottom()), QPointF(rect.left() + corner, rect.bottom()))
-    painter.drawLine(QPointF(rect.right() - corner, rect.bottom()), QPointF(rect.right(), rect.bottom()))
-    painter.drawLine(QPointF(rect.right(), rect.bottom() - corner), QPointF(rect.right(), rect.bottom()))
+    rim = QLinearGradient(rect.topLeft(), rect.bottomRight())
+    rim.setColorAt(0.0, QColor(255, 255, 255, max(5, alpha)))
+    rim.setColorAt(0.48, QColor(255, 255, 255, max(2, alpha // 3)))
+    rim.setColorAt(1.0, QColor(255, 255, 255, max(4, alpha - 4)))
+    painter.setPen(QPen(QBrush(rim), 0.68))
+    painter.drawRoundedRect(rect, 8.0, 8.0)
 
 
 def _paint_top_signal(painter: QPainter, rect: QRectF, *, alpha: int = 24) -> None:
@@ -267,8 +265,24 @@ def _paint_panel_field(
     corner: float = 12.0,
 ) -> None:
     painter.setPen(Qt.PenStyle.NoPen)
-    painter.setBrush(QColor(255, 255, 255, fill_alpha))
-    painter.drawRect(rect)
+    painter.setBrush(QColor(1, 2, 4, min(246, 190 + fill_alpha * 7)))
+    painter.drawRoundedRect(rect, 8.0, 8.0)
+
+    wash = QLinearGradient(rect.topLeft(), rect.topRight())
+    wash.setColorAt(0.0, QColor(255, 255, 255, 0))
+    wash.setColorAt(0.32, QColor(255, 255, 255, min(12, fill_alpha + 5)))
+    wash.setColorAt(0.76, QColor(255, 255, 255, max(1, fill_alpha // 2)))
+    wash.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setBrush(QBrush(wash))
+    painter.drawRoundedRect(rect.adjusted(0.8, 0.8, -0.8, -0.8), 7.0, 7.0)
+
+    glow = QRadialGradient(QPointF(rect.left() + rect.width() * 0.18, rect.center().y()), rect.width() * 0.55)
+    glow.setColorAt(0.0, _tone(_NODE_HOT, max(3, signal_alpha // 4)))
+    glow.setColorAt(0.48, _tone(_NODE_MID, max(1, signal_alpha // 10)))
+    glow.setColorAt(1.0, _tone(_NODE_MID, 0))
+    painter.setBrush(QBrush(glow))
+    painter.drawRoundedRect(rect.adjusted(1.0, 1.0, -1.0, -1.0), 7.0, 7.0)
+
     _paint_corner_frame(painter, rect, alpha=frame_alpha, corner=corner)
     _paint_top_signal(painter, rect, alpha=signal_alpha)
 
@@ -632,9 +646,9 @@ class _InlineReviewErrorCard(QFrame):
         top.addWidget(_PixelLabel("RECOVERY NODE", scale=1, color=_NODE_DIM), 0, Qt.AlignmentFlag.AlignVCenter)
         badge = QLabel("追问中断")
         badge.setStyleSheet(
-            f"color: {_NODE_WARN}; background: rgba(255,255,255,14); "
-            "border: none; border-top: 1px solid rgba(255,255,255,24); "
-            "border-bottom: 1px solid rgba(255,255,255,9); "
+            f"color: {_NODE_WARN}; background: rgba(1,2,4,180); "
+            "border: none; border-top: 1px solid rgba(255,255,255,16); "
+            "border-bottom: 1px solid rgba(255,255,255,6); "
             f"padding: 3px 7px; font-size: 10px; font-weight: 750; font-family: {theme.FONT_MONO};"
         )
         top.addWidget(badge, 0)
@@ -663,9 +677,9 @@ class _InlineReviewErrorCard(QFrame):
         self._message.setTextFormat(Qt.TextFormat.PlainText)
         self._message.setStyleSheet(
             f"color: {theme.FG_DIM}; font-size: 11px; line-height: 140%; "
-            "background: rgba(255,255,255,4); border: none; "
-            "border-top: 1px solid rgba(255,255,255,18); "
-            "border-bottom: 1px solid rgba(255,255,255,8); "
+            "background: rgba(1,2,4,150); border: none; "
+            "border-top: 1px solid rgba(255,255,255,13); "
+            "border-bottom: 1px solid rgba(255,255,255,5); "
             "padding: 7px 8px;"
         )
         copy.addWidget(self._message)
@@ -688,7 +702,7 @@ class _InlineReviewErrorCard(QFrame):
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
         _paint_panel_field(painter, rect, fill_alpha=5, frame_alpha=16, signal_alpha=18, corner=12.0)
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(255, 255, 255, 58))
+        painter.setBrush(_tone(_NODE_WARN, 46))
         painter.drawRect(QRectF(rect.left() + 1, rect.top() + 10, 1.2, rect.height() - 20))
         painter.end()
 
@@ -783,7 +797,7 @@ class InlineReviewWidget(QFrame):
         self._answer.setMaximumHeight(260)
         self._answer.setVisible(False)
         self._answer.setStyleSheet(
-            f"QTextBrowser {{ background: #010203; color: {theme.FG}; "
+            f"QTextBrowser {{ background: transparent; color: {theme.FG}; "
             "border: none; padding: 10px; }"
         )
         layout.addWidget(self._answer)

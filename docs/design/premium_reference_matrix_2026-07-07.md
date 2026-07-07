@@ -128,6 +128,9 @@ Vercel, and Nothing without feeling cheap.
 - The concept mastery panel now reads as a black-field learning ledger rather
   than a gray list card: metric nodes, mastery rail, selected concept row, and
   empty evidence intake share one dematerialized concept-index surface.
+- Inline paragraph review now behaves as a black-field question node rather
+  than a bright form drawer: the input slot, submit/collapse commands, answer
+  receipt, and recovery path share one low-light paragraph-evidence plane.
 
 ## Visual Evidence Captured
 
