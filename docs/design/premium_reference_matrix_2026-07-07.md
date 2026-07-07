@@ -200,6 +200,11 @@ Spline, Vercel, and Nothing without feeling cheap.
   project intake drops its perspective stage in favor of route traces, and
   lesson loading/error states use the same black-field lesson-route agent core
   instead of an isolated learning-graph card.
+- Agent source icons now move away from circular badge/logo language toward
+  Cursor/Raycast-like source command chips: each agent is rendered as a thin
+  terminal port with corner brackets, provider sigil, command lanes, and one
+  tiny moving source point, while the surrounding card becomes a lighter
+  Linear-style command cell rather than a raised product tile.
 
 ## Visual Evidence Captured
 

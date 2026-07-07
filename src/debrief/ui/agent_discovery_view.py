@@ -793,61 +793,63 @@ class _AgentGlyph(QFrame):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(1.0, 1.0, -1.0, -1.0)
-        accent = QColor(_agent_accent(self._agent_id))
         code = _agent_code(self._agent_id)
         intensity = 1.0 if self._active else (0.72 if self._hovered else 0.50)
 
         shell = rect.adjusted(0.5, 0.5, -0.5, -0.5)
-        center = QPointF(shell.left() + 24.5, shell.center().y() - 0.4)
+        port = QRectF(shell.left() + 3.0, shell.top() + 6.0, 42.0, 34.0)
+        center = QPointF(port.center().x(), port.center().y() - 0.4)
         label_size = _pixel_text_size(code, scale=1)
         label_x = shell.right() - label_size.width() - 1.5
 
         phase = self._phase
         if theme.reduce_motion_enabled():
             phase = 0.18
-        wafer_rect = QRectF(center.x() - 21.5, center.y() - 21.5, 43.0, 43.0)
 
-        core_glow = QRadialGradient(center, 31.0)
-        core_glow.setColorAt(0.0, _with_alpha(accent, int(10 + intensity * 28)))
-        core_glow.setColorAt(0.42, QColor(255, 255, 255, int(5 + intensity * 10)))
-        core_glow.setColorAt(1.0, QColor(255, 255, 255, 0))
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QBrush(core_glow))
-        painter.drawEllipse(center, 29.0, 24.0)
+        if self._active or self._hovered:
+            glow = QRadialGradient(center, 34.0)
+            glow.setColorAt(0.0, QColor(255, 255, 255, 14 if self._active else 8))
+            glow.setColorAt(0.42, QColor(174, 231, 255, 5 if self._active else 2))
+            glow.setColorAt(1.0, QColor(255, 255, 255, 0))
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QBrush(glow))
+            painter.drawEllipse(center, 34.0, 24.0)
 
-        wafer_fill = QLinearGradient(
-            QPointF(wafer_rect.left(), wafer_rect.top()),
-            QPointF(wafer_rect.right(), wafer_rect.bottom()),
-        )
-        wafer_fill.setColorAt(0.0, QColor(255, 255, 255, int(6 + intensity * 10)))
-        wafer_fill.setColorAt(0.42, _with_alpha(accent, int(5 + intensity * 15)))
-        wafer_fill.setColorAt(1.0, QColor(0, 0, 0, int(22 + intensity * 18)))
-        painter.setBrush(QBrush(wafer_fill))
-        painter.setPen(QPen(QColor(246, 248, 250, int(28 + intensity * 44)), 0.76))
-        painter.drawEllipse(wafer_rect)
         painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(QPen(QColor(255, 255, 255, int(8 + intensity * 18)), 0.54))
-        painter.drawEllipse(wafer_rect.adjusted(6.0, 6.0, -6.0, -6.0))
+        border = QColor(255, 255, 255, int(16 + intensity * 38))
+        ghost = QColor(255, 255, 255, int(7 + intensity * 16))
+        painter.setPen(QPen(border, 0.66))
+        corner = 7.0
+        painter.drawLine(port.topLeft(), QPointF(port.left() + corner, port.top()))
+        painter.drawLine(port.topLeft(), QPointF(port.left(), port.top() + corner))
+        painter.drawLine(QPointF(port.right() - corner, port.top()), port.topRight())
+        painter.drawLine(port.topRight(), QPointF(port.right(), port.top() + corner))
+        painter.drawLine(QPointF(port.left(), port.bottom() - corner), port.bottomLeft())
+        painter.drawLine(port.bottomLeft(), QPointF(port.left() + corner, port.bottom()))
+        painter.drawLine(QPointF(port.right() - corner, port.bottom()), port.bottomRight())
+        painter.drawLine(port.bottomRight(), QPointF(port.right(), port.bottom() - corner))
 
-        painter.setPen(QPen(_with_alpha(accent, int(34 + intensity * 64)), 0.86))
-        painter.drawArc(wafer_rect.adjusted(2.5, 2.5, -2.5, -2.5), 28 * 16, 86 * 16)
-        painter.drawArc(wafer_rect.adjusted(2.5, 2.5, -2.5, -2.5), 210 * 16, 62 * 16)
-        painter.setPen(QPen(QColor(255, 255, 255, int(18 + intensity * 32)), 0.58))
-        painter.drawArc(wafer_rect.adjusted(10.0, 10.0, -10.0, -10.0), -18 * 16, 112 * 16)
+        for index, y in enumerate((port.top() + 8.0, port.center().y(), port.bottom() - 7.0)):
+            lane = QLinearGradient(QPointF(port.left() + 5, y), QPointF(port.right() - 5, y))
+            lane.setColorAt(0.0, QColor(255, 255, 255, 0))
+            lane.setColorAt(0.45, QColor(255, 255, 255, int(7 + intensity * 14)))
+            lane.setColorAt(1.0, QColor(255, 255, 255, 0))
+            painter.setPen(QPen(QBrush(lane), 0.42 if index != 1 else 0.56))
+            painter.drawLine(QPointF(port.left() + 5, y), QPointF(port.right() - 5, y))
 
-        orbit_angle = phase * math.tau - 0.42
-        orbit = QPointF(center.x() + math.cos(orbit_angle) * 20.1, center.y() + math.sin(orbit_angle) * 20.1)
+        sweep_t = phase % 1.0
+        sweep_x = port.left() + 5 + (port.width() - 10) * sweep_t
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(248, 250, 252, int(86 + intensity * 88)))
-        painter.drawEllipse(orbit, 1.25, 1.25)
+        painter.setBrush(QColor(248, 250, 252, int(58 + intensity * 70)))
+        painter.drawEllipse(QPointF(sweep_x, port.center().y()), 0.92, 0.92)
 
         self._draw_protocol_sigil(painter, center, intensity)
 
-        handoff = QLinearGradient(QPointF(center.x() + 22.2, center.y() - 0.2), QPointF(label_x - 4, center.y() - 0.2))
+        handoff = QLinearGradient(QPointF(port.right() + 2.0, center.y() - 0.2), QPointF(label_x - 4, center.y() - 0.2))
         handoff.setColorAt(0.0, QColor(255, 255, 255, int(10 + intensity * 30)))
         handoff.setColorAt(1.0, QColor(255, 255, 255, 0))
         painter.setPen(QPen(QBrush(handoff), 0.52))
-        painter.drawLine(QPointF(center.x() + 22.2, center.y() - 0.2), QPointF(label_x - 4, center.y() - 0.2))
+        painter.drawLine(QPointF(port.right() + 2.0, center.y() - 0.2), QPointF(label_x - 4, center.y() - 0.2))
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QColor(245, 248, 250, int(50 + intensity * 96)))
         painter.drawEllipse(QPointF(label_x - 4, center.y() - 0.2), 1.08, 1.08)
@@ -2725,32 +2727,39 @@ class AgentCard(QFrame):
         lift = self._active or self._hovered
 
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(3, 4, 6, 232 if lift else 206))
+        painter.setBrush(QColor(3, 4, 6, 204 if lift else 162))
         painter.drawRoundedRect(rect, 8.0, 8.0)
 
         wash = QLinearGradient(rect.topLeft(), rect.topRight())
         wash.setColorAt(0.0, QColor(255, 255, 255, 0))
-        wash.setColorAt(0.26, QColor(224, 229, 232, 6 if lift else 3))
-        wash.setColorAt(0.58, QColor(224, 229, 232, 2 if lift else 1))
+        wash.setColorAt(0.26, QColor(224, 229, 232, 4 if lift else 1))
+        wash.setColorAt(0.58, QColor(224, 229, 232, 1 if lift else 0))
         wash.setColorAt(1.0, QColor(255, 255, 255, 0))
         painter.setBrush(QBrush(wash))
         painter.drawRoundedRect(rect.adjusted(1.0, 1.0, -1.0, -1.0), 7.0, 7.0)
 
         if lift:
-            local_glow = QRadialGradient(QPointF(rect.left() + 58, rect.top() + 35), rect.width() * 0.42)
-            local_glow.setColorAt(0.0, QColor(229, 233, 236, 12 if self._active else 7))
-            local_glow.setColorAt(0.46, QColor(229, 233, 236, 4 if self._active else 2))
+            local_glow = QRadialGradient(QPointF(rect.left() + 42, rect.top() + 32), rect.width() * 0.28)
+            local_glow.setColorAt(0.0, QColor(229, 233, 236, 7 if self._active else 4))
+            local_glow.setColorAt(0.46, QColor(229, 233, 236, 2 if self._active else 1))
             local_glow.setColorAt(1.0, QColor(229, 233, 236, 0))
             painter.setBrush(QBrush(local_glow))
             painter.drawRoundedRect(rect.adjusted(1.0, 1.0, -1.0, -1.0), 7.0, 7.0)
 
         rim = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        rim.setColorAt(0.0, QColor(255, 255, 255, 26 if lift else 15))
-        rim.setColorAt(0.45, QColor(255, 255, 255, 7 if lift else 4))
-        rim.setColorAt(1.0, QColor(255, 255, 255, 18 if lift else 10))
+        rim.setColorAt(0.0, QColor(255, 255, 255, 18 if lift else 10))
+        rim.setColorAt(0.45, QColor(255, 255, 255, 5 if lift else 2))
+        rim.setColorAt(1.0, QColor(255, 255, 255, 13 if lift else 7))
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.setPen(QPen(QBrush(rim), 0.75))
         painter.drawRoundedRect(rect, 8.0, 8.0)
+
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(255, 255, 255, 34 if lift else 18))
+        painter.drawRect(QRectF(rect.left() + 1.0, rect.top() + 13.0, 1.0, rect.height() - 26.0))
+        painter.setPen(QPen(QColor(255, 255, 255, 12 if lift else 6), 0.56))
+        painter.drawLine(QPointF(rect.left() + 15, rect.top() + 1.2), QPointF(rect.left() + 76, rect.top() + 1.2))
+        painter.drawLine(QPointF(rect.right() - 80, rect.bottom() - 1.2), QPointF(rect.right() - 15, rect.bottom() - 1.2))
 
         if self.hasFocus():
             painter.setBrush(Qt.BrushStyle.NoBrush)
@@ -2760,8 +2769,6 @@ class AgentCard(QFrame):
             active = _with_alpha(accent, 74)
             painter.setPen(QPen(active, 1.1))
             painter.drawLine(QPointF(rect.left() + 14, rect.bottom() - 1.2), QPointF(rect.right() - 14, rect.bottom() - 1.2))
-            painter.setPen(QPen(QColor(255, 255, 255, 18), 0.72))
-            painter.drawLine(QPointF(rect.left() + 15, rect.top() + 1.2), QPointF(rect.left() + 72, rect.top() + 1.2))
 
         painter.end()
         super().paintEvent(event)
