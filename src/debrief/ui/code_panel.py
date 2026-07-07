@@ -4,7 +4,7 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
-from PySide6.QtCore import QItemSelectionModel, QModelIndex, QPointF, QRectF, QSortFilterProxyModel, Qt, QTimer, Signal
+from PySide6.QtCore import QItemSelectionModel, QModelIndex, QPointF, QRectF, QSize, QSortFilterProxyModel, Qt, QTimer, Signal
 from PySide6.QtGui import (
     QBrush, QColor, QFont, QFontMetrics, QLinearGradient, QPainter, QPen,
     QSyntaxHighlighter, QTextBlockFormat, QTextCharFormat, QTextCursor, QTextFormat,
@@ -498,34 +498,87 @@ class _PyOnlyProxy(QSortFilterProxyModel):
 class _FileEvidenceTreeDelegate(QStyledItemDelegate):
     """Draw the file tree as quiet evidence rows instead of hard IDE selection."""
 
+    def sizeHint(self, option: QStyleOptionViewItem, index) -> QSize:  # noqa: N802 - Qt override
+        base = super().sizeHint(option, index)
+        return QSize(base.width(), 34)
+
     def paint(self, painter: QPainter, option: QStyleOptionViewItem, index) -> None:
         opt = QStyleOptionViewItem(option)
         self.initStyleOption(opt, index)
-        opt.showDecorationSelected = False
         selected = bool(opt.state & QStyle.StateFlag.State_Selected)
         hovered = bool(opt.state & QStyle.StateFlag.State_MouseOver)
-        opt.state &= ~QStyle.StateFlag.State_Selected
-        opt.state &= ~QStyle.StateFlag.State_HasFocus
+        focused = bool(opt.state & QStyle.StateFlag.State_HasFocus)
+        engaged = selected or hovered or focused
+        name = str(index.data(Qt.ItemDataRole.DisplayRole) or "")
+        is_dir = bool(index.model().hasChildren(index))
+        source_code = "DIR" if is_dir else "PY"
 
-        if selected or hovered:
-            painter.save()
-            rect = QRectF(option.rect).adjusted(2.0, 2.0, -2.0, -2.0)
+        painter.save()
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(option.rect).adjusted(2.0, 2.5, -2.0, -2.5)
+
+        if engaged:
+            _paint_source_surface(
+                painter,
+                rect,
+                active=selected or focused,
+                fill_alpha=2 if hovered else 3,
+                edge_alpha=10 if hovered else 14,
+            )
+        else:
             row_scan = QLinearGradient(rect.topLeft(), rect.topRight())
             row_scan.setColorAt(0.0, QColor(255, 255, 255, 0))
-            row_scan.setColorAt(0.18, QColor(255, 255, 255, 7 if selected else 4))
-            row_scan.setColorAt(0.64, QColor(212, 217, 220, 7 if selected else 3))
+            row_scan.setColorAt(0.26, QColor(255, 255, 255, 4))
+            row_scan.setColorAt(0.82, QColor(255, 255, 255, 7))
             row_scan.setColorAt(1.0, QColor(255, 255, 255, 0))
-            painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QBrush(row_scan))
-            painter.drawRect(rect)
-            painter.setBrush(Qt.BrushStyle.NoBrush)
-            painter.setPen(QPen(QColor(255, 255, 255, 18 if selected else 8), 0.58))
-            painter.drawRect(rect)
-            if selected:
-                _paint_source_scan_spine(painter, rect, signal_alpha=18)
-            painter.restore()
+            painter.setPen(QPen(QBrush(row_scan), 0.48))
+            painter.drawLine(QPointF(rect.left() + 7, rect.top() + 0.6), QPointF(rect.right() - 7, rect.top() + 0.6))
+            painter.drawLine(QPointF(rect.left() + 7, rect.bottom() - 0.6), QPointF(rect.right() - 7, rect.bottom() - 0.6))
 
-        super().paint(painter, opt, index)
+        port = QRectF(rect.left() + 7, rect.center().y() - 7.0, 14.0, 14.0)
+        _paint_source_port(painter, port, active=selected, engaged=engaged)
+
+        code_font = QFont("Menlo", 6)
+        code_font.setBold(True)
+        painter.setFont(code_font)
+        painter.setPen(QColor(theme.FG if selected else theme.FG_FAINT))
+        painter.drawText(port, Qt.AlignmentFlag.AlignCenter, source_code)
+
+        label_left = rect.left() + 28
+        label_rect = QRectF(label_left, rect.top() + 5, max(24.0, rect.width() - 76), 15)
+        meta_rect = QRectF(label_left, rect.top() + 18, max(24.0, rect.width() - 76), 10)
+
+        label_font = QFont()
+        label_font.setPointSize(9)
+        label_font.setWeight(QFont.Weight.DemiBold if selected else QFont.Weight.Medium)
+        painter.setFont(label_font)
+        painter.setPen(QColor(theme.FG if selected else "#D9DEE3"))
+        label = painter.fontMetrics().elidedText(name, Qt.TextElideMode.ElideMiddle, int(label_rect.width()))
+        painter.drawText(label_rect, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, label)
+
+        meta_font = QFont("Menlo", 6)
+        painter.setFont(meta_font)
+        painter.setPen(QColor(theme.FG_DIM if selected else theme.FG_FAINT))
+        meta = "source branch" if is_dir else "python evidence"
+        painter.drawText(meta_rect, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, meta.upper())
+
+        right = rect.right() - 13
+        rail_y = rect.center().y()
+        painter.setPen(QPen(QColor(255, 255, 255, 44 if selected else 18), 0.6))
+        painter.drawLine(QPointF(right - 28, rail_y), QPointF(right - 5, rail_y))
+        for step in range(3):
+            x = right - 28 + step * 11.5
+            hot = selected or (not is_dir and step < 2)
+            size = 3.0 if hot else 2.2
+            painter.setPen(QPen(QColor(255, 255, 255, 72 if hot else 24), 0.58))
+            painter.setBrush(QColor(236, 240, 242, 68 if hot else 18))
+            painter.drawRect(QRectF(x - size / 2, rail_y - size / 2, size, size))
+
+        if focused:
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.setPen(QPen(QColor(theme.FOCUS_RING), 1.0))
+            painter.drawRect(rect.adjusted(1, 1, -1, -1))
+        painter.restore()
 
 
 class _CodeEvidenceIntakeSignal(QWidget):
@@ -1118,15 +1171,19 @@ class CodePanel(QWidget):
         self._tree = QTreeView()
         self._tree.setAccessibleName("Python 文件证据树")
         self._tree.setHeaderHidden(True)
+        self._tree.setIndentation(10)
+        self._tree.setUniformRowHeights(True)
+        self._tree.setAnimated(False)
         self._tree.setMinimumWidth(180)
         self._tree.setMaximumWidth(360)
         self._tree.setStyleSheet(
             "QTreeView { background: transparent; "
             "border: none; padding: 6px; color: rgba(242,242,247,218); }"
-            f"QTreeView::item {{ padding: 7px 8px; }}"
+            f"QTreeView::item {{ padding: 0; height: 34px; }}"
             "QTreeView::item:hover { background: transparent; }"
             f"QTreeView::item:selected {{ background: transparent; color: {theme.FG}; }}"
             "QTreeView { show-decoration-selected: 0; }"
+            "QTreeView::branch { background: transparent; image: none; border: none; }"
         )
         self._tree.setItemDelegate(_FileEvidenceTreeDelegate(self._tree))
         self._tree_shell = _FileEvidenceIndexShell(self._tree)

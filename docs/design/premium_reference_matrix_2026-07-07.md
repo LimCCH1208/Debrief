@@ -704,6 +704,11 @@ Spline, Vercel, and Nothing without feeling cheap.
 - Code evidence intake now follows the same source-node rule: the empty reader
   status label is a code-evidence source node rather than a badge, keeping the
   first code viewport state aligned with the later file index and route strip.
+- Code evidence file navigation now removes the remaining native tree drawing:
+  Python files and folders render as hard-edged source rows with square ports,
+  compact `PY`/`DIR` codes, evidence metadata, and a small right-side rail, so
+  the code page reads like a Cursor-style evidence index instead of a desktop
+  filesystem browser.
 - Inline paragraph review recovery now follows that source-node rule too:
   interrupted question state uses a recovery status node instead of badge
   wording, keeping paragraph-level AI handoff inside the same evidence system.
