@@ -210,6 +210,41 @@ def _paint_signal_pixel(painter: QPainter, center: QPointF, size: float, color: 
     painter.drawLine(pixel.bottomLeft(), pixel.bottomRight())
 
 
+def _paint_corner_brackets(
+    painter: QPainter,
+    rect: QRectF,
+    *,
+    color: str | QColor = theme.FG_DIM,
+    alpha: int = 74,
+    span: float = 16.0,
+    inset: float = 6.0,
+) -> None:
+    painter.save()
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    pen = QPen(_color(color, alpha), 0.66)
+    pen.setCapStyle(Qt.PenCapStyle.SquareCap)
+    painter.setPen(pen)
+    left = rect.left() + inset
+    right = rect.right() - inset
+    top = rect.top() + inset
+    bottom = rect.bottom() - inset
+    for sx, ex, y in (
+        (left, left + span, top),
+        (right, right - span, top),
+        (left, left + span, bottom),
+        (right, right - span, bottom),
+    ):
+        painter.drawLine(QPointF(sx, y), QPointF(ex, y))
+    for x, sy, ey in (
+        (left, top, top + span),
+        (right, top, top + span),
+        (left, bottom, bottom - span),
+        (right, bottom, bottom - span),
+    ):
+        painter.drawLine(QPointF(x, sy), QPointF(x, ey))
+    painter.restore()
+
+
 def _paint_source_port(
     painter: QPainter,
     center: QPointF,
@@ -874,8 +909,8 @@ class _SidebarStateCard(QFrame):
         painter.end()
 
 
-class _LessonIssueSignal(QFrame):
-    """Contained repair signal for a single failed lesson node."""
+class _LessonRepairSignal(QFrame):
+    """Contained source-line repair signal for a single failed lesson node."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -885,7 +920,7 @@ class _LessonIssueSignal(QFrame):
         self._timer.timeout.connect(self._advance)
         self.setMinimumSize(246, 166)
         self.setMaximumWidth(292)
-        self.setAccessibleName("课程节点修复信号")
+        self.setAccessibleName("课程节点修复源线")
         self.setStyleSheet("background: transparent;")
 
     def sizeHint(self) -> QSize:
@@ -944,60 +979,49 @@ class _LessonIssueSignal(QFrame):
             painter.setPen(QPen(QColor(255, 255, 255, 24), 0.8))
             painter.drawLine(QPointF(x, floor.bottom()), vanishing)
 
-        left = QPointF(rect.left() + rect.width() * 0.22, rect.top() + rect.height() * 0.55)
-        mid = QPointF(rect.center().x(), rect.top() + rect.height() * 0.36)
-        right = QPointF(rect.right() - rect.width() * 0.22, rect.top() + rect.height() * 0.55)
-
-        lower_path = QPainterPath(left)
-        lower_path.cubicTo(
-            QPointF(rect.left() + rect.width() * 0.36, rect.top() + rect.height() * 0.74),
-            QPointF(rect.left() + rect.width() * 0.64, rect.top() + rect.height() * 0.14),
-            right,
-        )
-        upper_path = QPainterPath(left)
-        upper_path.cubicTo(
-            QPointF(rect.left() + rect.width() * 0.36, rect.top() + rect.height() * 0.16),
-            QPointF(rect.left() + rect.width() * 0.64, rect.top() + rect.height() * 0.74),
-            right,
-        )
+        left = QPointF(rect.left() + rect.width() * 0.20, rect.top() + rect.height() * 0.56)
+        mid = QPointF(rect.center().x(), rect.top() + rect.height() * 0.38)
+        right = QPointF(rect.right() - rect.width() * 0.20, rect.top() + rect.height() * 0.56)
+        route_points = (left, QPointF(mid.x(), left.y()), mid, QPointF(right.x(), mid.y()), right)
 
         painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(QPen(QColor(0, 0, 0, 58), 3.2))
-        painter.drawPath(lower_path)
-        painter.drawPath(upper_path)
-        painter.setPen(QPen(QColor(255, 255, 255, 88), 1.6))
-        painter.drawPath(lower_path)
-        painter.setPen(QPen(QColor(255, 255, 255, 54), 1.2))
-        painter.drawPath(upper_path)
+        painter.setPen(QPen(QColor(0, 0, 0, 60), 3.0))
+        for start, end in zip(route_points, route_points[1:]):
+            painter.drawLine(start, end)
+        route_grad = QLinearGradient(left, right)
+        route_grad.setColorAt(0.0, QColor(255, 255, 255, 34))
+        route_grad.setColorAt(0.50, QColor(255, 255, 255, 96))
+        route_grad.setColorAt(1.0, QColor(255, 255, 255, 32))
+        painter.setPen(QPen(QBrush(route_grad), 1.0))
+        for start, end in zip(route_points, route_points[1:]):
+            painter.drawLine(start, end)
 
-        for step in range(5):
-            t = step / 4
-            x = left.x() + (right.x() - left.x()) * t
-            y_a = rect.top() + rect.height() * (0.55 + math.sin(t * math.tau) * 0.18)
-            y_b = rect.top() + rect.height() * (0.55 - math.sin(t * math.tau) * 0.18)
-            painter.setPen(QPen(QColor(255, 255, 255, 26), 0.8))
-            painter.drawLine(QPointF(x, y_a), QPointF(x, y_b))
+        for point in route_points[1:-1]:
+            _paint_signal_pixel(painter, point, 2.4, QColor(255, 255, 255, 62))
 
         pulse_t = self._phase
-        pulse_x = left.x() + (right.x() - left.x()) * pulse_t
-        pulse_y = rect.top() + rect.height() * (0.55 + math.sin(pulse_t * math.tau) * 0.18)
-        trail_x = left.x() + (right.x() - left.x()) * max(0.0, pulse_t - 0.16)
-        trail_y = rect.top() + rect.height() * (0.55 + math.sin(max(0.0, pulse_t - 0.16) * math.tau) * 0.18)
-        painter.setPen(QPen(QColor(255, 255, 255, 106), 2.0))
-        painter.drawLine(QPointF(trail_x, trail_y), QPointF(pulse_x, pulse_y))
-        _paint_signal_pixel(painter, QPointF(pulse_x, pulse_y), 4.8, QColor(255, 255, 255, 120))
+        if pulse_t < 0.34:
+            ratio = pulse_t / 0.34
+            pulse = QPointF(left.x() + (mid.x() - left.x()) * ratio, left.y())
+        elif pulse_t < 0.67:
+            ratio = (pulse_t - 0.34) / 0.33
+            pulse = QPointF(mid.x(), left.y() + (mid.y() - left.y()) * ratio)
+        else:
+            ratio = (pulse_t - 0.67) / 0.33
+            pulse = QPointF(mid.x() + (right.x() - mid.x()) * ratio, mid.y() + (right.y() - mid.y()) * ratio)
+        painter.setPen(QPen(QColor(255, 255, 255, 92), 1.4))
+        painter.drawLine(QPointF(max(left.x(), pulse.x() - rect.width() * 0.12), pulse.y()), pulse)
+        _paint_signal_pixel(painter, pulse, 4.2, QColor(255, 255, 255, 122))
 
         core_frame = QRectF(mid.x() - 38.0, mid.y() - 22.0, 76.0, 44.0)
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.setPen(QPen(QColor(255, 255, 255, 34), 0.92))
-        painter.drawRoundedRect(core_frame, 5.0, 5.0)
+        painter.drawRect(core_frame)
+        _paint_corner_brackets(painter, core_frame, color=theme.FG, alpha=88, span=11, inset=5)
         painter.setPen(QPen(QColor(255, 255, 255, 20), 0.82))
-        painter.drawRoundedRect(core_frame.adjusted(8, 6, -8, -6), 4.0, 4.0)
+        painter.drawRect(core_frame.adjusted(8, 6, -8, -6))
         painter.setPen(QPen(QColor(255, 255, 255, 92), 1.3))
         painter.drawLine(QPointF(mid.x() - 9, mid.y() + 11), QPointF(mid.x() + 9, mid.y() - 11))
-        painter.setPen(QPen(QColor(255, 255, 255, 36), 1.0))
-        painter.drawLine(left, mid)
-        painter.drawLine(mid, right)
 
         self._draw_node(painter, left, 7.4, theme.DEBT_MUTED)
         self._draw_node(painter, mid, 12.4, theme.DEBT_PRIMARY, active=True)
@@ -1053,7 +1077,7 @@ class _LessonRetryCommandButton(QPushButton):
         if pressed:
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QColor(255, 255, 255, 12))
-            painter.drawRoundedRect(rect.adjusted(1, 1, -1, -1), 7.0, 7.0)
+            painter.drawRect(rect.adjusted(1, 1, -1, -1))
 
         node = QPointF(rect.left() + 17, rect.center().y())
         _paint_source_port(painter, node, 13.6, theme.FG, active=engaged)
@@ -1083,8 +1107,8 @@ class _LessonRetryCommandButton(QPushButton):
     def _paint_retry_glyph(self, painter: QPainter, center: QPointF, enabled: bool) -> None:
         painter.save()
         pen = QPen(QColor(255, 255, 255, 138 if enabled else 42), 1.1)
-        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
-        pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+        pen.setCapStyle(Qt.PenCapStyle.SquareCap)
+        pen.setJoinStyle(Qt.PenJoinStyle.MiterJoin)
         painter.setPen(pen)
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.drawLine(QPointF(center.x() - 4.2, center.y() - 2.8), QPointF(center.x() + 3.8, center.y() - 2.8))
@@ -1127,7 +1151,7 @@ class _CurriculumRegenerateCommandButton(QPushButton):
         if pressed:
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QColor(255, 255, 255, 12))
-            painter.drawRoundedRect(rect.adjusted(1, 1, -1, -1), 7.0, 7.0)
+            painter.drawRect(rect.adjusted(1, 1, -1, -1))
 
         node = QPointF(rect.left() + 17, rect.center().y())
         _paint_source_port(painter, node, 13.2, theme.FG, active=engaged)
@@ -1157,8 +1181,8 @@ class _CurriculumRegenerateCommandButton(QPushButton):
     def _paint_path_glyph(self, painter: QPainter, center: QPointF, enabled: bool) -> None:
         painter.save()
         pen = QPen(QColor(255, 255, 255, 138 if enabled else 42), 1.1)
-        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
-        pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+        pen.setCapStyle(Qt.PenCapStyle.SquareCap)
+        pen.setJoinStyle(Qt.PenJoinStyle.MiterJoin)
         painter.setPen(pen)
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.drawLine(
@@ -1184,19 +1208,19 @@ class _CurriculumRegenerateCommandButton(QPushButton):
         painter.restore()
 
 
-class _LessonIssueCard(QFrame):
-    """Future-facing but contained recovery surface for lesson generation failures."""
+class _LessonRepairRoute(QFrame):
+    """Source-line recovery route for lesson generation failures."""
 
     retry_requested = Signal()
 
     def __init__(self, lesson_title: str, reason: str, parent=None):
         super().__init__(parent)
-        self.setObjectName("LessonIssueCard")
-        self.setAccessibleName("课程节点修复卡")
+        self.setObjectName("LessonRepairRoute")
+        self.setAccessibleName("课程节点修复源线")
         self.setMaximumWidth(780)
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, False)
         self.setStyleSheet(
-            "QFrame#LessonIssueCard { "
+            "QFrame#LessonRepairRoute { "
             "background: transparent; border: none; }"
         )
 
@@ -1227,7 +1251,7 @@ class _LessonIssueCard(QFrame):
         body = QHBoxLayout()
         body.setContentsMargins(0, 0, 0, 0)
         body.setSpacing(20)
-        self._signal = _LessonIssueSignal()
+        self._signal = _LessonRepairSignal()
         body.addWidget(self._signal, 0, Qt.AlignmentFlag.AlignTop)
 
         copy = QVBoxLayout()
@@ -1317,7 +1341,7 @@ class CurriculumView(QWidget):
         self._lesson_rows: dict[str, _LessonRouteRow] = {}
         self._lesson_cards = self._lesson_rows  # Backward-compatible alias for older controller code.
         self._active_lesson_id: str | None = None
-        self._lesson_error_card: _LessonIssueCard | None = None
+        self._lesson_error_route: _LessonRepairRoute | None = None
         self._phase = 0.0
         self._timer = QTimer(self)
         self._timer.setInterval(96)
@@ -1587,15 +1611,15 @@ class CurriculumView(QWidget):
         self._regen_btn.setEnabled(True)
 
     def show_lesson_error(self, lesson_id: str, msg: str) -> None:
-        """单 lesson 失败 — 保留 sidebar, 只在主区显示修复卡."""
+        """单 lesson 失败 — 保留 sidebar, 只在主区显示修复源线."""
         self._lesson_page._clear()
         v = self._lesson_page._v
         spec = self._find_spec(lesson_id)
         title = spec.title if spec else f"课程节点 {lesson_id}"
-        card = _LessonIssueCard(title, msg)
-        card.retry_requested.connect(lambda: self.lesson_open_requested.emit(lesson_id))
-        self._lesson_error_card = card
-        v.addWidget(card, 0, Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignHCenter)
+        route = _LessonRepairRoute(title, msg)
+        route.retry_requested.connect(lambda: self.lesson_open_requested.emit(lesson_id))
+        self._lesson_error_route = route
+        v.addWidget(route, 0, Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignHCenter)
         v.addStretch(1)
 
     def set_curriculum(self, curr: Curriculum) -> None:

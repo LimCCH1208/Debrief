@@ -232,14 +232,14 @@ def test_curriculum_sidebar_no_project_state(monkeypatch) -> None:
         view.close()
 
 
-def test_curriculum_lesson_error_uses_repair_card(monkeypatch) -> None:
+def test_curriculum_lesson_error_uses_repair_route(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication
 
     from debrief.ui.curriculum_view import (
         CurriculumView,
-        _LessonIssueCard,
-        _LessonIssueSignal,
+        _LessonRepairRoute,
+        _LessonRepairSignal,
         _LessonRetryCommandButton,
     )
 
@@ -254,21 +254,22 @@ def test_curriculum_lesson_error_uses_repair_card(monkeypatch) -> None:
     app.processEvents()
 
     try:
-        card = view._lesson_error_card
-        assert isinstance(card, _LessonIssueCard)
-        assert card.accessibleName() == "课程节点修复卡"
-        assert isinstance(card._signal, _LessonIssueSignal)
-        assert card._signal.uses_source_ports()
-        assert isinstance(card._retry_btn, _LessonRetryCommandButton)
-        assert card._retry_btn.accessibleName() == "重新生成当前课"
-        assert card._retry_btn.uses_source_ports()
-        assert "PRIMARY_BTN_QSS" not in card._retry_btn.styleSheet()
-        assert "white" not in card._retry_btn.styleSheet().lower()
-        assert card._lesson_label.text() == "从项目入口理解调用路径"
-        assert "模型返回格式错误" in card._reason_label.text()
+        route = view._lesson_error_route
+        assert isinstance(route, _LessonRepairRoute)
+        assert route.accessibleName() == "课程节点修复源线"
+        assert isinstance(route._signal, _LessonRepairSignal)
+        assert route._signal.accessibleName() == "课程节点修复源线"
+        assert route._signal.uses_source_ports()
+        assert isinstance(route._retry_btn, _LessonRetryCommandButton)
+        assert route._retry_btn.accessibleName() == "重新生成当前课"
+        assert route._retry_btn.uses_source_ports()
+        assert "PRIMARY_BTN_QSS" not in route._retry_btn.styleSheet()
+        assert "white" not in route._retry_btn.styleSheet().lower()
+        assert route._lesson_label.text() == "从项目入口理解调用路径"
+        assert "模型返回格式错误" in route._reason_label.text()
         assert set(view._lesson_rows) == {"l1", "l2", "l3"}
 
-        card._retry_btn.click()
+        route._retry_btn.click()
         app.processEvents()
 
         assert opened == ["l2"]
@@ -293,4 +294,11 @@ def test_curriculum_view_source_ports_do_not_use_round_visual_language() -> None
     assert "Material" not in source
     assert "product" not in source
     assert "Product" not in source
+    assert "LessonIssue" not in source
+    assert "_lesson_error_card" not in source
+    assert "修复卡" not in source
+    assert "lower_path" not in source
+    assert "upper_path" not in source
+    assert "RoundCap" not in source
+    assert "RoundJoin" not in source
     assert "uses_source_ports" in source

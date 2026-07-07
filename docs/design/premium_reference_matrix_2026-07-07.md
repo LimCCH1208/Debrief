@@ -307,6 +307,10 @@ Spline, Vercel, and Nothing without feeling cheap.
   lesson-generation failure signals, current-lesson retry, and full curriculum
   regeneration commands drop DNA bulbs, ellipse fields, circular buttons, and
   round retry arcs for square repair ports and low-power scan pixels.
+- Lesson-generation recovery now reads as a repair route instead of a repair
+  card: `LessonRepairRoute` and `LessonRepairSignal` use orthogonal source
+  lines, square command states, and route-local copy while preserving the left
+  lesson index.
 - Lesson reading controls now carry the same source evidence language:
   paragraph review, exercise hints, code evidence glyphs, and code reference
   rails replace circular command dots, round hint arcs, and glow-state naming
