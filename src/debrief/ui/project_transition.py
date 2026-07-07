@@ -415,7 +415,7 @@ class _TransitionStepRail(QFrame):
         self._steps = list(steps)
         self._index = 0
         self.setMinimumHeight(54)
-        self.setAccessibleName("项目转场步骤轨道")
+        self.setAccessibleName("项目转场步骤源线")
         self.setStyleSheet("background: transparent; border: none;")
         self._sync_accessibility()
 
@@ -439,18 +439,18 @@ class _TransitionStepRail(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 1.5, -0.5, -1.5)
 
-        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        material.setColorAt(0.0, QColor(255, 255, 255, 8))
-        material.setColorAt(0.52, _alpha(_SIGNAL_MID, 9))
-        material.setColorAt(1.0, QColor(0, 0, 0, 22))
-        painter.setBrush(QBrush(material))
-        painter.setPen(QPen(QColor(255, 255, 255, 20), 1))
-        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+        field_wash = QLinearGradient(rect.topLeft(), rect.bottomRight())
+        field_wash.setColorAt(0.0, QColor(255, 255, 255, 6))
+        field_wash.setColorAt(0.52, _alpha(_SIGNAL_MID, 7))
+        field_wash.setColorAt(1.0, QColor(0, 0, 0, 18))
+        painter.setBrush(QBrush(field_wash))
+        painter.setPen(QPen(QColor(255, 255, 255, 18), 1))
+        painter.drawRect(rect)
 
         inner = rect.adjusted(8, 8, -8, -8)
         painter.setPen(QPen(QColor(255, 255, 255, 9), 0.7))
         painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.drawRoundedRect(inner, theme.RADIUS_MD, theme.RADIUS_MD)
+        painter.drawRect(inner)
 
         if not self._steps:
             painter.end()
@@ -486,7 +486,7 @@ class _TransitionStepRail(QFrame):
                 active_brush.setColorAt(1.0, _alpha(_SIGNAL_HOT, 0))
                 painter.setPen(QPen(QColor(255, 255, 255, 22), 0.65))
                 painter.setBrush(QBrush(active_brush))
-                painter.drawRoundedRect(active_field, 4.0, 4.0)
+                painter.drawRect(active_field)
             _paint_source_port(painter, point, port_size, tone, active=active, done=done)
 
         painter.setPen(QColor(theme.FG if self._steps else theme.FG_DIM))

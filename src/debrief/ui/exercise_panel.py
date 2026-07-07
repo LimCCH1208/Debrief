@@ -321,7 +321,7 @@ class _PracticeRepairStrip(QWidget):
         self._timer.timeout.connect(self._advance)
         self.setMinimumHeight(42)
         self.setMaximumHeight(46)
-        self.setAccessibleName("练习修复动作轨道")
+        self.setAccessibleName("练习修复动作源线")
         self.setToolTip("写代码、运行、固化概念的练习路径")
         self.setStyleSheet("background: transparent;")
 

@@ -282,4 +282,5 @@ def test_curriculum_view_source_ports_do_not_use_round_visual_language() -> None
     assert "QRadialGradient" not in source
     assert "glow" not in source
     assert "orbit" not in source
+    assert "轨道" not in source
     assert "uses_source_ports" in source

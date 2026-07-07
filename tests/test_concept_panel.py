@@ -27,7 +27,7 @@ def test_concept_panel_ledger_counts_and_signals(monkeypatch) -> None:
         assert panel._empty_state.isVisible()
         assert panel._empty_state.accessibleName() == "概念索引空状态"
         assert panel._empty_state.uses_source_ports()
-        assert panel._empty_state._trace.accessibleName() == "概念证据接入轨道"
+        assert panel._empty_state._trace.accessibleName() == "概念证据接入源场"
         assert panel._empty_state._trace.uses_source_ports()
         assert panel._empty_state._title.text() == "等待第一条概念证据"
         assert "代码证据 → AI 解释 → 可复习索引" in panel._empty_state._detail.text()
@@ -85,6 +85,7 @@ def test_concept_panel_source_ports_do_not_use_round_visual_language() -> None:
     assert "QRadialGradient" not in source
     assert "glow" not in source
     assert "orbit" not in source
+    assert "轨道" not in source
     assert "check-circle" not in source
     assert "uses_source_ports" in source
 

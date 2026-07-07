@@ -29,7 +29,7 @@ def test_project_transition_exposes_learning_handoff_state(monkeypatch) -> None:
         assert "debrief" in overlay.accessibleDescription()
         assert overlay._step.text() == "当前阶段 · 读取项目记忆"
         assert isinstance(overlay._step_rail, _TransitionStepRail)
-        assert overlay._step_rail.accessibleName() == "项目转场步骤轨道"
+        assert overlay._step_rail.accessibleName() == "项目转场步骤源线"
         assert overlay._step_rail.accessibleDescription() == "1/4 · 读取项目记忆"
         assert overlay.uses_source_ports()
         assert overlay._step_rail.uses_source_ports()
@@ -61,6 +61,7 @@ def test_project_transition_source_ports_do_not_use_round_visual_language() -> N
     assert "QRadialGradient" not in source
     assert "glow" not in source
     assert "orbit" not in source
+    assert "轨道" not in source
     assert "uses_source_ports" in source
 
 

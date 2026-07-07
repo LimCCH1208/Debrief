@@ -45,7 +45,7 @@ class _ProjectHandoffRail(QFrame):
         self._timer.timeout.connect(self._advance)
         self.setMinimumSize(320, 54)
         self.setMaximumHeight(58)
-        self.setAccessibleName("项目修复路径交接轨道")
+        self.setAccessibleName("项目修复路径交接源线")
         self.setToolTip("上一项目、当前修复路径和课程 cockpit 的空间交接")
         self.setStyleSheet("background: transparent;")
 
@@ -737,7 +737,7 @@ class _SidebarSignalStrip(QFrame):
         self._timer.setInterval(54)
         self._timer.timeout.connect(self._advance)
         self.setFixedHeight(34)
-        self.setAccessibleName("课程状态信号轨道")
+        self.setAccessibleName("课程状态信号源线")
         self.setStyleSheet("background: transparent;")
 
     def showEvent(self, event):  # noqa: N802 - Qt override

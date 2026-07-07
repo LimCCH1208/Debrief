@@ -1269,7 +1269,7 @@ class _DaySummarySignalStrip(QFrame):
         self._timer.timeout.connect(self._advance)
         self.setMinimumHeight(58)
         self.setMaximumHeight(68)
-        self.setAccessibleName("单日复盘证据轨道")
+        self.setAccessibleName("单日复盘证据源线")
         self.setStyleSheet("background: transparent;")
 
     def set_meta(self, sessions: int, messages: int) -> None:
@@ -1325,11 +1325,11 @@ class _DaySummarySignalStrip(QFrame):
 
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QColor(0, 0, 0, 44))
-        painter.drawRoundedRect(rect.adjusted(1.5, 3.0, -1.5, 1.5), theme.RADIUS_LG + 1, theme.RADIUS_LG + 1)
+        painter.drawRect(rect.adjusted(1.5, 3.0, -1.5, 1.5))
 
         painter.setBrush(QColor(12, 14, 17, 244))
         painter.setPen(QPen(QColor(255, 255, 255, 24), 1))
-        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+        painter.drawRect(rect)
 
         labels = [
             ("会话", self._sessions > 0, f"{self._sessions}"),

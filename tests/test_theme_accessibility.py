@@ -162,6 +162,7 @@ def test_repair_context_ribbon_source_ports_do_not_use_round_glow_language() -> 
     assert "QRadialGradient" not in source
     assert "glow" not in source
     assert "orbit" not in source
+    assert "轨道" not in source
 
 
 def test_chat_repair_lens_respects_reduce_motion(monkeypatch) -> None:

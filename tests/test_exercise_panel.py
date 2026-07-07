@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from pathlib import Path
+
 from debrief.ui.exercise_panel import safety_check
 
 
@@ -140,3 +142,15 @@ def test_exercise_panel_output_empty_state_exposes_syntax_repair(monkeypatch) ->
         assert "先修复语法再运行" in panel._output_empty.accessibleDescription()
     finally:
         panel.close()
+
+
+def test_exercise_panel_source_ports_do_not_use_round_visual_language() -> None:
+    source = Path("src/debrief/ui/exercise_panel.py").read_text(encoding="utf-8")
+
+    assert "_PracticeRepairStrip" in source
+    assert "uses_source_ports" in source
+    assert "drawEllipse" not in source
+    assert "QRadialGradient" not in source
+    assert "glow" not in source
+    assert "orbit" not in source
+    assert "轨道" not in source

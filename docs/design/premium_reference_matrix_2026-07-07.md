@@ -341,6 +341,13 @@ Spline, Vercel, and Nothing without feeling cheap.
   repair pulses are named and tested as route traces rather than ambient
   glow. Source tests now guard Agent Discovery, Code Panel, and Debt Map
   against `orbit` / `glow` language returning.
+- The next source-line sweep carries that standard through the learning loop:
+  curriculum project handoff, sidebar state signals, project transition steps,
+  repair context, concept mastery, practice repair actions, and single-day
+  replay evidence now use source-line/source-field language. The transition,
+  repair ribbon, and day replay evidence strip also shed rounded material
+  shells for harder black-field rectangles, so the main workflow reads more
+  like a Codex/Cursor instrument than a generic dashboard.
 
 ## Visual Evidence Captured
 

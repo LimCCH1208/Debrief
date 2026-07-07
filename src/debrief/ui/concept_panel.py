@@ -170,7 +170,7 @@ class _ConceptMasteryRail(QWidget):
         self._timer.timeout.connect(self._advance)
         self.setMinimumHeight(42)
         self.setMaximumHeight(46)
-        self.setAccessibleName("概念掌握修复轨道")
+        self.setAccessibleName("概念掌握修复源线")
         self.setToolTip("待学、学习中、已掌握概念的固化路径")
         self.setStyleSheet("background: transparent;")
 
@@ -314,7 +314,7 @@ class _ConceptSeedTrace(QWidget):
         self._timer.timeout.connect(self._advance)
         self.setMinimumHeight(64)
         self.setMaximumHeight(74)
-        self.setAccessibleName("概念证据接入轨道")
+        self.setAccessibleName("概念证据接入源场")
         self.setToolTip("代码证据、AI 解释和复习索引的接入状态")
         self.setStyleSheet("background: transparent;")
 

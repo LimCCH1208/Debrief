@@ -172,7 +172,7 @@ def test_day_summary_dialog_exposes_replay_evidence(monkeypatch) -> None:
         assert dialog._session_metric._value.text() == "3"
         assert dialog._message_metric._value.text() == "42"
         assert dialog._summary_metric._value.text() == "已生成"
-        assert dialog._day_strip.accessibleName() == "单日复盘证据轨道"
+        assert dialog._day_strip.accessibleName() == "单日复盘证据源线"
         assert dialog._day_strip.uses_source_ports()
         assert dialog._day_strip._summary_ready is True
         assert dialog._summary_state.text() == "已生成总结"
@@ -302,3 +302,4 @@ def test_calendar_panel_source_ports_do_not_use_round_glow_language() -> None:
     assert "QRadialGradient" not in source
     assert "glow" not in source
     assert "orbit" not in source
+    assert "轨道" not in source
