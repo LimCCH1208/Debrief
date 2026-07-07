@@ -234,7 +234,12 @@ Spline, Vercel, and Nothing without feeling cheap.
 - Lesson closure and recovery commands now use the same restrained command
   grammar: ask/archive/assist buttons, archive receipts, and stuck-state handoff
   paths replace circular command dots and hover glow with bracketed source
-  ports, square write-back nodes, and black-field rails.
+  ports, square write-back nodes, and black-field rails, staying quiet enough
+  for code and lesson text to remain dominant.
+- Project intake failure now follows the same non-orbital source-port standard:
+  the import issue dialog replaces its central spherical diagnostic core,
+  radial glow, and circular stage nodes with a black-field evidence break,
+  bracketed ports, square scan points, and direct recovery copy.
 - The chat workbench now carries the same IDE-grade source-port language:
   explain-line quick actions, evidence-bound composer rails, route steps, and
   send command controls replace circular glow nodes with bracketed black ports,

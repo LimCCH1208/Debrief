@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from pathlib import Path
+
 
 def test_project_import_issue_dialog_exposes_recovery_path(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
@@ -26,6 +28,8 @@ def test_project_import_issue_dialog_exposes_recovery_path(monkeypatch) -> None:
         assert "代码/文档" in dialog._detail.text()
         assert dialog._path.text() == "/tmp/empty-folder"
         assert dialog._rail.accessibleName() == "项目接入问题信号"
+        assert dialog._rail.uses_source_ports()
+        assert "source-port" in dialog._rail.accessibleDescription()
         assert dialog._rail._failed_step == 1
         assert dialog._rail._timer.isActive()
         assert "项目文件夹" in dialog._recovery.text()
@@ -39,6 +43,14 @@ def test_project_import_issue_dialog_exposes_recovery_path(monkeypatch) -> None:
         assert "#0B0C0F" not in dialog._ok.styleSheet()
     finally:
         dialog.close()
+
+
+def test_project_import_issue_dialog_uses_source_ports_not_orbit_core() -> None:
+    source = (Path(__file__).resolve().parents[1] / "src/debrief/ui/import_issue_dialog.py").read_text(encoding="utf-8")
+
+    assert "drawEllipse" not in source
+    assert "QRadialGradient" not in source
+    assert "orbit" not in source
 
 
 def test_project_import_issue_dialog_respects_reduce_motion(monkeypatch) -> None:
