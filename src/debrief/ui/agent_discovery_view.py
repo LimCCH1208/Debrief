@@ -1004,6 +1004,7 @@ class _AgentGlyph(QFrame):
         painter.save()
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.setPen(QPen(hot, 1.0))
+        self._draw_debrief_aperture_core(painter, center, intensity)
 
         if self._agent_id == "claude_code":
             nodes = [
@@ -1135,6 +1136,47 @@ class _AgentGlyph(QFrame):
             painter.setPen(QPen(dim, 0.75))
             painter.drawLine(QPointF(center.x() - 11, center.y()), QPointF(center.x() + 11, center.y()))
             painter.drawLine(QPointF(center.x(), center.y() - 11), QPointF(center.x(), center.y() + 11))
+        painter.restore()
+
+    def _draw_debrief_aperture_core(self, painter: QPainter, center: QPointF, intensity: float) -> None:
+        """Shared Debrief source core behind every provider-specific sigil."""
+        painter.save()
+        outer = QRectF(center.x() - 15.0, center.y() - 14.0, 30.0, 28.0)
+        inner = QRectF(center.x() - 8.4, center.y() - 7.4, 16.8, 14.8)
+        trace = QColor(246, 248, 250, int(18 + intensity * 36))
+        field = QColor(246, 248, 250, int(5 + intensity * 13))
+        hot = QColor(246, 248, 250, int(34 + intensity * 58))
+
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(field)
+        painter.drawRect(outer.adjusted(4.0, 3.5, -4.0, -3.5))
+
+        painter.setBrush(QColor(246, 248, 250, int(8 + intensity * 20)))
+        left_plate = QPainterPath(QPointF(center.x() - 14.2, center.y() - 10.8))
+        left_plate.lineTo(QPointF(center.x() - 8.0, center.y() - 2.0))
+        left_plate.lineTo(QPointF(center.x() - 12.6, center.y() + 8.2))
+        left_plate.lineTo(QPointF(center.x() - 5.4, center.y() + 3.0))
+        painter.drawPath(left_plate)
+        right_plate = QPainterPath(QPointF(center.x() + 14.2, center.y() - 10.8))
+        right_plate.lineTo(QPointF(center.x() + 8.0, center.y() - 2.0))
+        right_plate.lineTo(QPointF(center.x() + 12.6, center.y() + 8.2))
+        right_plate.lineTo(QPointF(center.x() + 5.4, center.y() + 3.0))
+        painter.drawPath(right_plate)
+
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(trace, 0.52))
+        painter.drawRect(inner)
+        painter.drawLine(QPointF(outer.left(), center.y()), QPointF(inner.left(), center.y()))
+        painter.drawLine(QPointF(inner.right(), center.y()), QPointF(outer.right(), center.y()))
+        painter.drawLine(QPointF(center.x(), outer.top()), QPointF(center.x(), inner.top()))
+        painter.drawLine(QPointF(center.x(), inner.bottom()), QPointF(center.x(), outer.bottom()))
+        _paint_field_brackets(
+            painter,
+            outer,
+            color=QColor(246, 248, 250, int(16 + intensity * 40)),
+            length=5.8,
+        )
+        _paint_signal_pixel(painter, QPointF(center.x(), center.y()), 1.7, hot)
         painter.restore()
 
 

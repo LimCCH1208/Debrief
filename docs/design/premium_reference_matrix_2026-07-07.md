@@ -560,6 +560,9 @@ Spline, Vercel, and Nothing without feeling cheap.
 - Chat replay and composer surfaces now use the same rectangular source-field
   API without radius or corner parameters, keeping the AI trace lane aligned
   with curriculum and knowledge-tree geometry.
+- Agent source glyphs now share a Debrief aperture core behind their
+  provider-specific protocol marks, so the first screen reads as one product
+  memory instrument instead of a row of unrelated provider icons.
 
 ## Visual Evidence Captured
 
