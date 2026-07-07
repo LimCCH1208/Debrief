@@ -383,6 +383,9 @@ Spline, Vercel, and Nothing without feeling cheap.
 - Debt map paint paths now use hard-edged source fields in code as well:
   rounded rectangles and generic material naming are removed from compact,
   full, core, depth, and lattice states.
+- The shell learning pulse now uses source-field naming for its compact XP
+  surface, keeping the persistent app chrome aligned with the same black-field
+  language as the heavier lesson and debt-map views.
 - This pass also hardens the non-entry surfaces: the selected-project
   diagnosis now reads as a `REVIEW FIELD`, the code evidence index uses
   Cursor/Linear-like scan rows instead of soft selection slabs, and debt-map

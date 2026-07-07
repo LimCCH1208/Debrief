@@ -159,12 +159,12 @@ class HomeWidget(QFrame):
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
         active = self._total_xp > 0
 
-        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        material.setColorAt(0.0, QColor(255, 255, 255, 3 if active else 2))
-        material.setColorAt(0.46, QColor(5, 6, 8, 92))
-        material.setColorAt(1.0, QColor(0, 0, 0, 130))
+        source_field = QLinearGradient(rect.topLeft(), rect.bottomRight())
+        source_field.setColorAt(0.0, QColor(255, 255, 255, 3 if active else 2))
+        source_field.setColorAt(0.46, QColor(5, 6, 8, 92))
+        source_field.setColorAt(1.0, QColor(0, 0, 0, 130))
         painter.setPen(QPen(QColor(255, 255, 255, 10 if active else 8), 0.7))
-        painter.setBrush(QBrush(material))
+        painter.setBrush(QBrush(source_field))
         painter.drawRect(rect)
 
         painter.setPen(Qt.PenStyle.NoPen)

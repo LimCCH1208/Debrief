@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from pathlib import Path
+
 from debrief.ui.home_widget import _rank_for_xp, _rank_progress
 
 
@@ -79,3 +81,13 @@ def test_home_widget_surfaces_reward(monkeypatch) -> None:
 
     assert widget._detail_label.text() == "Clean +20 XP"
     assert widget.accessibleDescription() == "学习奖励 Clean +20 XP"
+
+
+def test_home_widget_source_field_language() -> None:
+    source = (Path(__file__).resolve().parents[1] / "src/debrief/ui/home_widget.py").read_text(encoding="utf-8")
+
+    assert "source_field" in source
+    assert "material" not in source
+    assert "Material" not in source
+    assert "drawRoundedRect" not in source
+    assert "border-radius" not in source
