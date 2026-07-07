@@ -694,6 +694,9 @@ Spline, Vercel, and Nothing without feeling cheap.
 - Code evidence intake now follows the same source-node rule: the empty reader
   status label is a code-evidence source node rather than a badge, keeping the
   first code viewport state aligned with the later file index and route strip.
+- Inline paragraph review recovery now follows that source-node rule too:
+  interrupted question state uses a recovery status node instead of badge
+  wording, keeping paragraph-level AI handoff inside the same evidence system.
 
 ## Visual Evidence Captured
 

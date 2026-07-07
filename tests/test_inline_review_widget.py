@@ -84,6 +84,8 @@ def test_inline_review_widget_question_lifecycle(monkeypatch) -> None:
         assert isinstance(widget._recovery_field, _InlineReviewRecoveryField)
         assert widget._recovery_field.isVisible()
         assert widget._recovery_field.accessibleName() == "段落追问恢复场"
+        assert widget._recovery_field._status_node.text() == "追问中断"
+        assert widget._recovery_field._status_node.accessibleName() == "段落追问恢复状态源节点"
         assert "网络断开" in widget._recovery_field._message.text()
         assert "网络断开" in widget._recovery_field.accessibleDescription()
         assert not widget._answer.isVisible()
@@ -116,6 +118,8 @@ def test_inline_review_source_ports_do_not_use_round_glow_language() -> None:
         "Material",
         "pill",
         "Pill",
+        "badge",
+        "Badge",
         "胶囊",
         "圆环",
         "轨道",

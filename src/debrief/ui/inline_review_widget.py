@@ -741,14 +741,15 @@ class _InlineReviewRecoveryField(QFrame):
         top.setContentsMargins(0, 0, 0, 0)
         top.setSpacing(8)
         top.addWidget(_PixelLabel("RECOVERY NODE", scale=1, color=_NODE_DIM), 0, Qt.AlignmentFlag.AlignVCenter)
-        badge = QLabel("追问中断")
-        badge.setStyleSheet(
+        self._status_node = QLabel("追问中断")
+        self._status_node.setAccessibleName("段落追问恢复状态源节点")
+        self._status_node.setStyleSheet(
             f"color: {_NODE_WARN}; background: rgba(1,2,4,180); "
             "border: none; border-top: 1px solid rgba(255,255,255,16); "
             "border-bottom: 1px solid rgba(255,255,255,6); "
             f"padding: 3px 7px; font-size: 10px; font-weight: 750; font-family: {theme.FONT_MONO};"
         )
-        top.addWidget(badge, 0)
+        top.addWidget(self._status_node, 0)
         hint = QLabel("段落上下文已保留")
         hint.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 11px; font-family: {theme.FONT_MONO};")
         top.addWidget(hint, 0)
