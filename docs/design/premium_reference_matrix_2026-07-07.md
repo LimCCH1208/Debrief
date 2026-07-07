@@ -34,6 +34,9 @@ Vercel, and Nothing without feeling cheap.
 - Every full page must pass a "scene test": if the page is viewed without any
   product explanation, its main object, rhythm, and negative space should still
   read as a deliberate composition worth looking at.
+- Every page must also pass a "single-page gallery" test: cropped away from the
+  rest of the app, it should still feel like a complete, appreciable product
+  scene rather than a collection of controls.
 - Motion appears only for live work, hover/focus, import, generation, running
   sandbox, or selected concept focus.
 - 3D/depth appears only where the object is semantic: project memory, concept
@@ -66,6 +69,10 @@ Vercel, and Nothing without feeling cheap.
 - The code workbench now treats source code as the primary object: file index,
   route strip, empty intake, header, and editor viewport share one quiet dark
   product surface, while the selected line carries the only cursor-like signal.
+- The curriculum path now treats navigation as a quiet learning route: project
+  handoff, progress, part headers, lesson rows, sidebar states, and retry
+  commands share one dark surface language, while the selected lesson remains
+  the single route signal.
 
 ## Visual Evidence Captured
 
