@@ -102,6 +102,7 @@ def test_concept_panel_source_ports_do_not_use_round_visual_language() -> None:
     )
     for term in banned_terms:
         assert term not in source
+    assert "_paint_source_scan_spine" in source
     assert "uses_source_ports" in source
 
 

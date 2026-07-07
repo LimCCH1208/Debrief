@@ -132,6 +132,41 @@ def _paint_top_signal(painter: QPainter, rect: QRectF, *, alpha: int = 22) -> No
     painter.drawLine(QPointF(rect.left() + 18, rect.top() + 1.1), QPointF(rect.right() - 18, rect.top() + 1.1))
 
 
+def _paint_source_scan_spine(
+    painter: QPainter,
+    rect: QRectF,
+    *,
+    signal_alpha: int = 12,
+) -> None:
+    bottom = QLinearGradient(
+        QPointF(rect.left() + 12, rect.bottom() - 1.4),
+        QPointF(rect.right() - 12, rect.bottom() - 1.4),
+    )
+    bottom.setColorAt(0.0, QColor(255, 255, 255, 0))
+    bottom.setColorAt(0.24, QColor(255, 255, 255, max(2, signal_alpha // 3)))
+    bottom.setColorAt(0.72, QColor(186, 224, 244, max(2, signal_alpha // 4)))
+    bottom.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setPen(QPen(QBrush(bottom), 0.56))
+    painter.drawLine(
+        QPointF(rect.left() + 12, rect.bottom() - 1.4),
+        QPointF(rect.right() - 12, rect.bottom() - 1.4),
+    )
+
+    spine = QLinearGradient(
+        QPointF(rect.left() + 2.0, rect.top() + 13),
+        QPointF(rect.left() + 2.0, rect.bottom() - 13),
+    )
+    spine.setColorAt(0.0, QColor(255, 255, 255, 0))
+    spine.setColorAt(0.40, QColor(238, 242, 244, max(5, signal_alpha)))
+    spine.setColorAt(0.72, QColor(186, 224, 244, max(2, signal_alpha // 2)))
+    spine.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(QBrush(spine))
+    painter.drawRect(
+        QRectF(rect.left() + 2.0, rect.top() + 13, 1.0, max(1.0, rect.height() - 26))
+    )
+
+
 def _paint_panel_field(
     painter: QPainter,
     rect: QRectF,
@@ -163,17 +198,7 @@ def _paint_panel_field(
 
     _paint_corner_frame(painter, rect, alpha=frame_alpha, corner=corner)
     _paint_top_signal(painter, rect, alpha=signal_alpha)
-    lower = QLinearGradient(QPointF(rect.left() + 18, rect.bottom() - 1.1), QPointF(rect.right() - 18, rect.bottom() - 1.1))
-    lower.setColorAt(0.0, QColor(255, 255, 255, 0))
-    lower.setColorAt(0.45, QColor(255, 255, 255, max(2, signal_alpha // 3)))
-    lower.setColorAt(0.78, _alpha(theme.DEBT_PRIMARY, max(1, signal_alpha // 5)))
-    lower.setColorAt(1.0, QColor(255, 255, 255, 0))
-    painter.setPen(QPen(QBrush(lower), 0.52))
-    painter.drawLine(QPointF(rect.left() + 18, rect.bottom() - 1.1), QPointF(rect.right() - 18, rect.bottom() - 1.1))
-    if rect.height() > 34:
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(_alpha(theme.STATUS_MASTERED, max(6, min(32, signal_alpha))))
-        painter.drawRect(QRectF(rect.left() + 1.0, rect.top() + 12.0, 1.0, rect.height() - 24.0))
+    _paint_source_scan_spine(painter, rect, signal_alpha=signal_alpha)
 
 
 class _ConceptMasteryRail(QWidget):
@@ -488,9 +513,6 @@ class _ConceptEmptyState(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
         _paint_panel_field(painter, rect, fill_alpha=4, frame_alpha=15, signal_alpha=20, corner=13.0)
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(255, 255, 255, 52))
-        painter.drawRect(QRectF(rect.left() + 1.2, rect.top() + 15, 1.1, rect.height() - 30))
         painter.end()
 
 
@@ -510,18 +532,11 @@ class _ConceptListItemDelegate(QStyledItemDelegate):
             painter.save()
             rect = QRectF(option.rect).adjusted(2.0, 2.0, -2.0, -2.0)
             tone = _alpha(theme.ACCENT if selected else theme.FG, 22 if selected else 8)
-            border = _alpha(theme.ACCENT if selected else theme.FG_DIM, 86 if selected else 22)
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(tone)
             painter.drawRect(rect)
             if selected:
-                painter.setPen(QPen(border, 1))
-                painter.drawLine(
-                    QPointF(rect.left() + 7, rect.bottom() - 0.8),
-                    QPointF(rect.right() - 7, rect.bottom() - 0.8),
-                )
-                painter.setPen(QPen(_alpha(theme.ACCENT, 132), 2.0))
-                painter.drawLine(QPointF(rect.left() + 2, rect.top() + 5), QPointF(rect.left() + 2, rect.bottom() - 5))
+                _paint_source_scan_spine(painter, rect, signal_alpha=16)
             painter.restore()
 
         super().paint(painter, opt, index)

@@ -644,6 +644,10 @@ Spline, Vercel, and Nothing without feeling cheap.
   surface: the outer readiness field and inner proof-route preview share the
   scan/spine layer, keeping concept -> code evidence -> sandbox -> proof inside
   one quiet practice lab instead of a floating placeholder graphic.
+- Concept mastery ledger now inherits the same source-console base:
+  count metrics, repair rail, empty evidence state, and selected concept rows
+  share the scan/spine layer so concept tracking reads as one stable learning
+  ledger instead of separate status boxes.
 
 ## Visual Evidence Captured
 
