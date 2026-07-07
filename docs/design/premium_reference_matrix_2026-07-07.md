@@ -122,6 +122,9 @@ Vercel, and Nothing without feeling cheap.
   desktop panel: the editor viewport, run command, output receipt, and
   verification rail share near-black planes, low-power grid lines, and a single
   state glow.
+- The knowledge-debt banner now reads as a black-field insight signal instead
+  of a gray notification card: setup, generation, summary, and expanded debt
+  evidence share one low-light strip with a quiet diagnostic graph.
 
 ## Visual Evidence Captured
 

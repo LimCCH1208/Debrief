@@ -4,7 +4,7 @@ from __future__ import annotations
 import math
 
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QBrush, QColor, QFont, QLinearGradient, QPainter, QPainterPath, QPen
+from PySide6.QtGui import QBrush, QColor, QFont, QLinearGradient, QPainter, QPainterPath, QPen, QRadialGradient
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QSizePolicy, QVBoxLayout, QWidget
 
 from . import theme
@@ -24,6 +24,16 @@ def _clean_summary_line(value: str, *, limit: int = 108) -> str:
     if len(line) > limit:
         return line[:limit - 1] + "..."
     return line
+
+
+def _mode_tone(mode: str) -> str:
+    if mode == "error":
+        return theme.DEBT_RISK
+    if mode == "config":
+        return theme.ACCENT_AMBER
+    if mode == "generating":
+        return theme.ACCENT
+    return theme.STATUS_MASTERED
 
 
 class _DebtSettingsCommandButton(QPushButton):
@@ -186,20 +196,29 @@ class _DebtInsightSignal(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 4.5, -0.5, -4.5)
 
+        tone = self._tone()
         material = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        material.setColorAt(0.0, QColor(255, 255, 255, 10))
-        material.setColorAt(0.44, _alpha(theme.DEBT_PRIMARY, 18))
-        material.setColorAt(1.0, QColor(0, 0, 0, 4))
+        material.setColorAt(0.0, QColor(4, 5, 7, 236))
+        material.setColorAt(0.44, QColor(1, 2, 4, 248))
+        material.setColorAt(1.0, QColor(7, 8, 10, 228))
         painter.setBrush(QBrush(material))
-        painter.setPen(QPen(QColor(255, 255, 255, 22), 1))
+        painter.setPen(QPen(QColor(255, 255, 255, 13), 0.72))
         painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+
+        glow = QRadialGradient(QPointF(rect.right() - rect.width() * 0.2, rect.center().y()), rect.width() * 0.72)
+        glow.setColorAt(0.0, _alpha(tone, 13 if self._mode == "generating" else 8))
+        glow.setColorAt(0.42, _alpha(tone, 4))
+        glow.setColorAt(1.0, _alpha(tone, 0))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QBrush(glow))
+        painter.drawRoundedRect(rect.adjusted(0.6, 0.6, -0.6, -0.6), theme.RADIUS_LG - 1, theme.RADIUS_LG - 1)
 
         plot = rect.adjusted(12, 8, -12, -8)
         floor = plot.adjusted(0, 3, 0, 2)
         painter.setBrush(Qt.BrushStyle.NoBrush)
         for row in range(2):
             y = floor.top() + floor.height() * (row + 1) / 3
-            painter.setPen(QPen(QColor(255, 255, 255, 10 + row * 5), 0.7))
+            painter.setPen(QPen(QColor(255, 255, 255, 5 + row * 3), 0.58))
             painter.drawLine(QPointF(floor.left(), y), QPointF(floor.right(), y))
 
         left = plot.left()
@@ -212,7 +231,7 @@ class _DebtInsightSignal(QFrame):
             path.lineTo(point)
         painter.setPen(QPen(QColor(0, 0, 0, 50), 3.0))
         painter.drawPath(path)
-        painter.setPen(QPen(_alpha(self._tone(), 82), 1.4))
+        painter.setPen(QPen(_alpha(tone, 70), 1.08))
         painter.drawPath(path)
 
         if self._mode == "generating":
@@ -222,7 +241,7 @@ class _DebtInsightSignal(QFrame):
             end = points[segment + 1]
             local = self._phase * 3 - segment
             pulse_y = start.y() + (end.y() - start.y()) * local
-            painter.setPen(QPen(_alpha(theme.ACCENT, 92), 1.5))
+            painter.setPen(QPen(_alpha(theme.ACCENT, 82), 1.18))
             painter.drawLine(QPointF(max(left, pulse_x - span * 0.18), pulse_y), QPointF(pulse_x, pulse_y))
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(_alpha(theme.FG, 96))
@@ -257,13 +276,7 @@ class _DebtInsightSignal(QFrame):
         }.get(self._mode, 3)
 
     def _tone(self) -> str:
-        if self._mode == "error":
-            return theme.DEBT_RISK
-        if self._mode == "config":
-            return theme.ACCENT_AMBER
-        if self._mode == "generating":
-            return theme.ACCENT
-        return theme.STATUS_MASTERED
+        return _mode_tone(self._mode)
 
 
 class DebtInsightBanner(QFrame):
@@ -282,9 +295,9 @@ class DebtInsightBanner(QFrame):
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self.setMaximumHeight(56)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, False)
         self.setStyleSheet(
-            f"QFrame#DebtInsightBanner {{ background: {theme.BG_PANEL}; "
-            f"border-bottom: 1px solid {theme.BORDER_SOFT}; }}"
+            "QFrame#DebtInsightBanner { background: transparent; border: none; }"
             "QLabel { background: transparent; }"
         )
 
@@ -320,12 +333,55 @@ class DebtInsightBanner(QFrame):
         self._body.setTextFormat(Qt.TextFormat.RichText)
         self._body.setWordWrap(True)
         self._body.setStyleSheet(
-            f"color: {theme.FG_DIM}; background: {theme.BG_SURFACE}; "
-            f"border: 1px solid {theme.BORDER_SOFT}; border-radius: {theme.RADIUS_LG}px; "
-            "padding: 10px 12px; font-size: 12px; line-height: 145%;"
+            f"color: {theme.FG_DIM}; background: transparent; "
+            "border: none; border-top: 1px solid rgba(255,255,255,20); "
+            "border-left: 1px solid rgba(255,255,255,34); "
+            "padding: 10px 0 0 12px; font-size: 12px; line-height: 145%;"
         )
         self._body.hide()
         root.addWidget(self._body)
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        tone = _mode_tone(self._mode)
+        radius = 9.0
+
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(1, 2, 4, 238 if self._expanded else 224))
+        painter.drawRoundedRect(rect, radius, radius)
+
+        ambient = QRadialGradient(QPointF(rect.left() + rect.width() * 0.18, rect.top() + 28), rect.width() * 0.62)
+        ambient.setColorAt(0.0, _alpha(tone, 12 if self._mode == "generating" else 8))
+        ambient.setColorAt(0.48, _alpha(tone, 3))
+        ambient.setColorAt(1.0, _alpha(tone, 0))
+        painter.setBrush(QBrush(ambient))
+        painter.drawRoundedRect(rect.adjusted(0.8, 0.8, -0.8, -0.8), radius - 1, radius - 1)
+
+        wash = QLinearGradient(rect.topLeft(), rect.topRight())
+        wash.setColorAt(0.0, QColor(255, 255, 255, 0))
+        wash.setColorAt(0.28, QColor(255, 255, 255, 7))
+        wash.setColorAt(0.74, QColor(255, 255, 255, 2))
+        wash.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setBrush(QBrush(wash))
+        painter.drawRoundedRect(rect.adjusted(1, 1, -1, -1), radius - 1, radius - 1)
+
+        rim = QLinearGradient(rect.topLeft(), rect.bottomRight())
+        rim.setColorAt(0.0, QColor(255, 255, 255, 18))
+        rim.setColorAt(0.52, QColor(255, 255, 255, 5))
+        rim.setColorAt(1.0, QColor(255, 255, 255, 12))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(QBrush(rim), 0.72))
+        painter.drawRoundedRect(rect, radius, radius)
+
+        painter.setPen(QPen(_alpha(tone, 45), 0.72))
+        painter.drawLine(QPointF(rect.left() + 14, rect.bottom() - 1.2), QPointF(rect.right() - 14, rect.bottom() - 1.2))
+        if self._expanded:
+            painter.setPen(QPen(QColor(255, 255, 255, 11), 0.62))
+            painter.drawLine(QPointF(rect.left() + 18, rect.top() + 55.5), QPointF(rect.right() - 18, rect.top() + 55.5))
+        painter.end()
 
     def set_config_missing(self) -> None:
         self._apply(
