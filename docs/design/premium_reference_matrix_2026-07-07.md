@@ -69,6 +69,11 @@ Vercel, and Nothing without feeling cheap.
 - The code workbench now treats source code as the primary object: file index,
   route strip, empty intake, header, and editor viewport share one quiet dark
   product surface, while the selected line carries the only cursor-like signal.
+- The code evidence reader now moves closer to Cursor/Linear restraint:
+  viewport, gutter, file index, route strip, and header shed their remaining
+  gray selection slabs in favor of black-field coordinates, hairline spines,
+  subtle cold-white read signals, and sparse status nodes so code remains the
+  main object instead of a decorated editor screenshot.
 - The curriculum path now treats navigation as a quiet learning route: project
   handoff, progress, part headers, lesson rows, sidebar states, and retry
   commands share one dark surface language, while the selected lesson remains

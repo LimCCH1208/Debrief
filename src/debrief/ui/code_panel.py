@@ -6,7 +6,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QItemSelectionModel, QModelIndex, QPointF, QRectF, QSortFilterProxyModel, Qt, QTimer, Signal
 from PySide6.QtGui import (
-    QBrush, QColor, QFont, QFontMetrics, QLinearGradient, QPainter, QPen,
+    QBrush, QColor, QFont, QFontMetrics, QLinearGradient, QPainter, QPen, QRadialGradient,
     QSyntaxHighlighter, QTextBlockFormat, QTextCharFormat, QTextCursor, QTextFormat,
 )
 from PySide6.QtWidgets import (
@@ -77,26 +77,27 @@ def _paint_product_surface(
     radius: float = 8.0,
 ) -> None:
     base = QColor(theme.BG_ELEVATED if active else theme.BG_PANEL)
+    base.setAlpha(132 if active else 86)
     painter.setPen(Qt.PenStyle.NoPen)
     painter.setBrush(base)
     painter.drawRoundedRect(rect, radius, radius)
 
     material = QLinearGradient(rect.topLeft(), rect.bottomRight())
-    material.setColorAt(0.0, QColor(255, 255, 255, min(24, fill_alpha + (10 if active else 4))))
-    material.setColorAt(0.48, QColor(255, 255, 255, max(3, fill_alpha // 2)))
-    material.setColorAt(1.0, QColor(0, 0, 0, 30 if active else 22))
+    material.setColorAt(0.0, QColor(255, 255, 255, min(14, fill_alpha + (5 if active else 2))))
+    material.setColorAt(0.50, QColor(255, 255, 255, max(1, fill_alpha // 3)))
+    material.setColorAt(1.0, QColor(0, 0, 0, 18 if active else 12))
     painter.setBrush(QBrush(material))
     painter.drawRoundedRect(rect.adjusted(0.5, 0.5, -0.5, -0.5), radius, radius)
 
     painter.setBrush(Qt.BrushStyle.NoBrush)
-    painter.setPen(QPen(QColor(255, 255, 255, edge_alpha + (14 if active else 0)), 0.8))
+    painter.setPen(QPen(QColor(255, 255, 255, edge_alpha + (9 if active else 0)), 0.68))
     painter.drawRoundedRect(rect, radius, radius)
 
 
 def _metric_label_qss(color: str = theme.FG_DIM) -> str:
     return (
         f"color: {color}; background: transparent; "
-        "border: none; border-top: 1px solid rgba(255,255,255,28); "
+        "border: none; border-top: 1px solid rgba(255,255,255,18); "
         "padding: 5px 2px 2px 2px; font-size: 11px; font-weight: 640;"
     )
 
@@ -148,17 +149,17 @@ class CodeView(QPlainTextEdit):
         self.setMouseTracking(True)
         self.viewport().setMouseTracking(True)
         self.setStyleSheet(
-            "QPlainTextEdit { background: #040506; "
+            "QPlainTextEdit { background: #010203; "
             f"color: {theme.FG}; border: none; "
-            "selection-background-color: rgba(255,255,255,34); }"
-            "QPlainTextEdit QScrollBar:horizontal { background: #040506; height: 8px; margin: 0; }"
+            "selection-background-color: rgba(255,255,255,28); }"
+            "QPlainTextEdit QScrollBar:horizontal { background: #010203; height: 8px; margin: 0; }"
             "QPlainTextEdit QScrollBar::handle:horizontal { "
-            "background: rgba(255,255,255,44); border-radius: 4px; min-width: 28px; }"
+            "background: rgba(255,255,255,34); border-radius: 4px; min-width: 28px; }"
             "QPlainTextEdit QScrollBar::add-line:horizontal, "
             "QPlainTextEdit QScrollBar::sub-line:horizontal { width: 0; height: 0; }"
-            "QPlainTextEdit QScrollBar:vertical { background: #040506; width: 8px; margin: 0; }"
+            "QPlainTextEdit QScrollBar:vertical { background: #010203; width: 8px; margin: 0; }"
             "QPlainTextEdit QScrollBar::handle:vertical { "
-            "background: rgba(255,255,255,44); border-radius: 4px; min-height: 28px; }"
+            "background: rgba(255,255,255,34); border-radius: 4px; min-height: 28px; }"
             "QPlainTextEdit QScrollBar::add-line:vertical, "
             "QPlainTextEdit QScrollBar::sub-line:vertical { width: 0; height: 0; }"
         )
@@ -200,9 +201,9 @@ class CodeView(QPlainTextEdit):
         cur_line = self.textCursor().blockNumber()
         if self._hovered_block_number is not None and self._hovered_block_number != cur_line:
             selections.append(
-                self._make_line_selection(self._hovered_block_number, QColor(255, 255, 255, 8))
+                self._make_line_selection(self._hovered_block_number, QColor(255, 255, 255, 4))
             )
-        selections.append(self._make_line_selection(cur_line, QColor(255, 255, 255, 18)))
+        selections.append(self._make_line_selection(cur_line, QColor(255, 255, 255, 7)))
         self.setExtraSelections(selections)
         # 行号区一并刷新，让冷白读线提示保持同步。
         self._line_number_area.update()
@@ -245,9 +246,16 @@ class CodeView(QPlainTextEdit):
 
     def line_number_area_paint_event(self, event):
         painter = QPainter(self._line_number_area)
-        # 行号区底色 — VSCode editorGutter.background 暗一点
-        painter.fillRect(event.rect(), QColor(4, 5, 6))
-        painter.setPen(QPen(QColor(255, 255, 255, 16), 0.8))
+        painter.fillRect(event.rect(), QColor(1, 2, 3))
+        gutter_line = QLinearGradient(
+            QPointF(self._line_number_area.width() - 1, event.rect().top()),
+            QPointF(self._line_number_area.width() - 1, event.rect().bottom()),
+        )
+        gutter_line.setColorAt(0.0, QColor(255, 255, 255, 0))
+        gutter_line.setColorAt(0.36, QColor(255, 255, 255, 12))
+        gutter_line.setColorAt(0.72, QColor(174, 231, 255, 9))
+        gutter_line.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(gutter_line), 0.62))
         painter.drawLine(self._line_number_area.width() - 1, event.rect().top(), self._line_number_area.width() - 1, event.rect().bottom())
         block = self.firstVisibleBlock()
         block_number = block.blockNumber()
@@ -262,10 +270,14 @@ class CodeView(QPlainTextEdit):
             if block.isVisible() and bottom >= event.rect().top():
                 # Current line tint extends into the gutter.
                 if block_number == cur_line:
-                    painter.fillRect(0, top, lna_w, fm.height(), QColor(255, 255, 255, 18))
-                    painter.fillRect(QRectF(lna_w - 3.5, top + 4.0, 1.7, fm.height() - 8.0), QColor(246, 248, 250, 132))
+                    line_glow = QLinearGradient(QPointF(0, top), QPointF(lna_w, top))
+                    line_glow.setColorAt(0.0, QColor(255, 255, 255, 0))
+                    line_glow.setColorAt(0.72, QColor(255, 255, 255, 9))
+                    line_glow.setColorAt(1.0, QColor(174, 231, 255, 16))
+                    painter.fillRect(QRectF(0, top, lna_w, fm.height()), QBrush(line_glow))
+                    painter.fillRect(QRectF(lna_w - 3.2, top + 5.0, 1.2, fm.height() - 10.0), QColor(246, 248, 250, 118))
                 elif block_number == hovered_line:
-                    painter.fillRect(0, top, lna_w, fm.height(), QColor(255, 255, 255, 8))
+                    painter.fillRect(0, top, lna_w, fm.height(), QColor(255, 255, 255, 4))
                 number = str(block_number + 1)
                 if block_number == cur_line:
                     painter.setPen(QColor(theme.FG))
@@ -409,20 +421,23 @@ class _FileEvidenceTreeDelegate(QStyledItemDelegate):
         if selected or hovered:
             painter.save()
             rect = QRectF(option.rect).adjusted(2.0, 2.0, -2.0, -2.0)
-            _paint_product_surface(
-                painter,
-                rect,
-                active=selected,
-                fill_alpha=5 if selected else 3,
-                edge_alpha=16 if selected else 8,
-                radius=6.0,
-            )
+            glow = QLinearGradient(rect.topLeft(), rect.topRight())
+            glow.setColorAt(0.0, QColor(255, 255, 255, 0))
+            glow.setColorAt(0.18, QColor(255, 255, 255, 7 if selected else 4))
+            glow.setColorAt(0.64, QColor(174, 231, 255, 8 if selected else 3))
+            glow.setColorAt(1.0, QColor(255, 255, 255, 0))
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QBrush(glow))
+            painter.drawRoundedRect(rect, 5.0, 5.0)
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.setPen(QPen(QColor(255, 255, 255, 18 if selected else 8), 0.58))
+            painter.drawRoundedRect(rect, 5.0, 5.0)
             if selected:
-                spine = QRectF(rect.left() + 2.0, rect.top() + 5.0, 2.2, rect.height() - 10.0)
+                spine = QRectF(rect.left() + 2.0, rect.top() + 5.5, 1.2, rect.height() - 11.0)
                 painter.setPen(Qt.PenStyle.NoPen)
-                painter.setBrush(QColor(236, 240, 242, 82))
+                painter.setBrush(QColor(236, 240, 242, 102))
                 painter.drawRoundedRect(spine, 1.1, 1.1)
-                painter.setPen(QPen(QColor(255, 255, 255, 26), 0.8))
+                painter.setPen(QPen(QColor(255, 255, 255, 24), 0.62))
                 painter.drawLine(
                     QPointF(rect.left() + 9, rect.bottom() - 1.0),
                     QPointF(rect.right() - 8, rect.bottom() - 1.0),
@@ -647,12 +662,15 @@ class _FileEvidenceIndexShell(QFrame):
         if rect.width() <= 0 or rect.height() <= 0:
             return
 
-        _paint_product_surface(painter, rect, fill_alpha=4, edge_alpha=12, radius=8.0)
+        _paint_product_surface(painter, rect, fill_alpha=2, edge_alpha=8, radius=8.0)
         header = QRectF(rect.left() + 1, rect.top() + 1, rect.width() - 2, 25)
-        painter.fillRect(
-            QRectF(header.left(), header.bottom() - 1.0, header.width(), 1.0),
-            QColor(255, 255, 255, 14),
-        )
+        header_line = QLinearGradient(QPointF(header.left(), header.bottom()), QPointF(header.right(), header.bottom()))
+        header_line.setColorAt(0.0, QColor(255, 255, 255, 0))
+        header_line.setColorAt(0.24, QColor(255, 255, 255, 8))
+        header_line.setColorAt(0.72, QColor(174, 231, 255, 7))
+        header_line.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(header_line), 0.54))
+        painter.drawLine(QPointF(header.left() + 8, header.bottom() - 0.5), QPointF(header.right() - 8, header.bottom() - 0.5))
 
         label_font = QFont("Menlo", 7)
         label_font.setBold(True)
@@ -671,19 +689,24 @@ class _FileEvidenceIndexShell(QFrame):
         )
 
         inner = rect.adjusted(7.0, 26.0, -7.0, -7.0)
-        painter.setPen(QPen(QColor(255, 255, 255, 10), 0.68))
+        painter.setPen(QPen(QColor(255, 255, 255, 7), 0.58))
         painter.drawLine(QPointF(inner.left(), inner.top()), QPointF(inner.right(), inner.top()))
         painter.drawLine(QPointF(inner.left(), inner.bottom()), QPointF(inner.right(), inner.bottom()))
 
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(238, 242, 244, 24))
-        painter.drawRoundedRect(QRectF(rect.left() + 1, rect.top() + 42, 1.2, rect.height() - 80), 0.6, 0.6)
+        index_glow = QLinearGradient(QPointF(rect.left() + 1, rect.top() + 42), QPointF(rect.left() + 1, rect.bottom() - 38))
+        index_glow.setColorAt(0.0, QColor(255, 255, 255, 0))
+        index_glow.setColorAt(0.18, QColor(238, 242, 244, 38))
+        index_glow.setColorAt(0.72, QColor(174, 231, 255, 18))
+        index_glow.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setBrush(QBrush(index_glow))
+        painter.drawRoundedRect(QRectF(rect.left() + 1, rect.top() + 42, 1.0, rect.height() - 80), 0.5, 0.5)
 
         for index in range(3):
             x = header.left() + 92 + index * 9
             active = index == 1
-            painter.setPen(QPen(QColor(255, 255, 255, 78 if active else 32), 0.72))
-            painter.setBrush(QColor(236, 240, 242, 86 if active else 36))
+            painter.setPen(QPen(QColor(255, 255, 255, 66 if active else 26), 0.64))
+            painter.setBrush(QColor(236, 240, 242, 72 if active else 28))
             radius = 2.2 if active else 1.5
             painter.drawEllipse(QPointF(x, header.center().y()), radius, radius)
         painter.end()
@@ -735,26 +758,37 @@ class _CodeEvidenceRouteStrip(QWidget):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 4.5, -0.5, -4.5)
 
-        _paint_product_surface(painter, rect, fill_alpha=3, edge_alpha=9, radius=8.0)
+        _paint_product_surface(painter, rect, fill_alpha=1, edge_alpha=7, radius=8.0)
 
         left = rect.left() + 17
         right = rect.right() - 17
         span = max(1.0, right - left)
         y = rect.center().y() - 2
 
-        painter.setPen(QPen(QColor(255, 255, 255, 36), 1.0))
+        track = QLinearGradient(QPointF(left, y), QPointF(right, y))
+        track.setColorAt(0.0, QColor(255, 255, 255, 0))
+        track.setColorAt(0.25, QColor(255, 255, 255, 16))
+        track.setColorAt(0.72, QColor(174, 231, 255, 18))
+        track.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(track), 0.76))
         painter.drawLine(QPointF(left, y), QPointF(right, y))
 
         active_index = 2 if self._line else (1 if self._lines else 0)
         points = [QPointF(left + span * index / 2, y) for index in range(3)]
         for index, point in enumerate(points):
             active = index == active_index
-            radius = 6.8 if active else 4.8
+            radius = 6.0 if active else 4.2
             painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(0, 0, 0, 44))
-            painter.drawEllipse(QPointF(point.x() + 1.2, point.y() + 1.8), radius + 2.0, radius + 2.0)
-            painter.setBrush(QColor(236, 240, 242, 126 if active else 68))
-            painter.setPen(QPen(QColor(255, 255, 255, 142 if active else 82), 0.9))
+            if active:
+                node_glow = QRadialGradient(point, 16.0)
+                node_glow.setColorAt(0.0, QColor(174, 231, 255, 24))
+                node_glow.setColorAt(1.0, QColor(255, 255, 255, 0))
+                painter.setBrush(QBrush(node_glow))
+                painter.drawEllipse(point, 16.0, 16.0)
+            painter.setBrush(QColor(0, 0, 0, 36))
+            painter.drawEllipse(QPointF(point.x() + 1.0, point.y() + 1.4), radius + 1.8, radius + 1.8)
+            painter.setBrush(QColor(236, 240, 242, 116 if active else 54))
+            painter.setPen(QPen(QColor(255, 255, 255, 132 if active else 68), 0.82))
             painter.drawEllipse(point, radius, radius)
 
             font = QFont()
@@ -860,10 +894,16 @@ class _CodeViewportShell(QFrame):
         if rect.width() <= 0 or rect.height() <= 0:
             return
 
-        _paint_product_surface(painter, rect, fill_alpha=4, edge_alpha=13, radius=8.0)
+        _paint_product_surface(painter, rect, fill_alpha=2, edge_alpha=9, radius=8.0)
 
         header = QRectF(rect.left() + 1, rect.top() + 1, rect.width() - 2, 25)
-        painter.fillRect(QRectF(header.left(), header.bottom() - 1.0, header.width(), 1.0), QColor(255, 255, 255, 18))
+        header_line = QLinearGradient(QPointF(header.left(), header.bottom()), QPointF(header.right(), header.bottom()))
+        header_line.setColorAt(0.0, QColor(255, 255, 255, 0))
+        header_line.setColorAt(0.24, QColor(255, 255, 255, 9))
+        header_line.setColorAt(0.66, QColor(174, 231, 255, 11))
+        header_line.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(header_line), 0.56))
+        painter.drawLine(QPointF(header.left() + 8, header.bottom() - 0.5), QPointF(header.right() - 8, header.bottom() - 0.5))
 
         label_font = QFont("Menlo", 7)
         label_font.setBold(True)
@@ -898,9 +938,9 @@ class _CodeViewportShell(QFrame):
         pulse_x = header.left() + 16 + (header.width() - 32) * self._phase
         scan = QLinearGradient(QPointF(pulse_x - 46, header.bottom() - 1), QPointF(pulse_x + 46, header.bottom() - 1))
         scan.setColorAt(0.0, QColor(255, 255, 255, 0))
-        scan.setColorAt(0.48, QColor(255, 255, 255, 74))
+        scan.setColorAt(0.48, QColor(255, 255, 255, 52))
         scan.setColorAt(1.0, QColor(255, 255, 255, 0))
-        painter.setPen(QPen(scan, 1.0))
+        painter.setPen(QPen(scan, 0.78))
         painter.drawLine(QPointF(pulse_x - 46, header.bottom() - 0.8), QPointF(pulse_x + 46, header.bottom() - 0.8))
 
         node_y = header.center().y()
@@ -909,20 +949,25 @@ class _CodeViewportShell(QFrame):
         for index in range(3):
             active = index == active_index
             x = node_right + index * 10
-            radius = 2.5 if active else 1.7
-            painter.setPen(QPen(QColor(255, 255, 255, 90 if active else 38), 0.8))
-            painter.setBrush(QColor(236, 240, 242, 96 if active else 42))
+            radius = 2.4 if active else 1.55
+            painter.setPen(QPen(QColor(255, 255, 255, 82 if active else 30), 0.68))
+            painter.setBrush(QColor(236, 240, 242, 82 if active else 32))
             painter.drawEllipse(QPointF(x, node_y), radius, radius)
 
         inner = rect.adjusted(7.0, 26.0, -7.0, -7.0)
         painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(QPen(QColor(255, 255, 255, 12), 0.75))
+        painter.setPen(QPen(QColor(255, 255, 255, 8), 0.62))
         painter.drawLine(QPointF(inner.left(), inner.top()), QPointF(inner.right(), inner.top()))
         painter.drawLine(QPointF(inner.left(), inner.bottom()), QPointF(inner.right(), inner.bottom()))
 
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(255, 255, 255, 58 if self._line else 24))
-        painter.drawRoundedRect(QRectF(rect.left() + 1, rect.top() + 42, 1.3, rect.height() - 80), 0.65, 0.65)
+        viewport_spine = QLinearGradient(QPointF(rect.left() + 1, rect.top() + 42), QPointF(rect.left() + 1, rect.bottom() - 38))
+        viewport_spine.setColorAt(0.0, QColor(255, 255, 255, 0))
+        viewport_spine.setColorAt(0.18, QColor(255, 255, 255, 66 if self._line else 28))
+        viewport_spine.setColorAt(0.62, QColor(174, 231, 255, 22 if self._line else 9))
+        viewport_spine.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setBrush(QBrush(viewport_spine))
+        painter.drawRoundedRect(QRectF(rect.left() + 1, rect.top() + 42, 1.0, rect.height() - 80), 0.5, 0.5)
         painter.end()
 
 
@@ -944,10 +989,15 @@ class _CodeEvidenceHeader(QFrame):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-        _paint_product_surface(painter, rect, fill_alpha=4, edge_alpha=12, radius=8.0)
+        _paint_product_surface(painter, rect, fill_alpha=2, edge_alpha=8, radius=8.0)
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(238, 242, 244, 24))
-        painter.drawRoundedRect(QRectF(rect.left() + 2, rect.top() + 18, 1.1, rect.height() - 36), 0.55, 0.55)
+        header_spine = QLinearGradient(QPointF(rect.left() + 2, rect.top() + 18), QPointF(rect.left() + 2, rect.bottom() - 18))
+        header_spine.setColorAt(0.0, QColor(255, 255, 255, 0))
+        header_spine.setColorAt(0.30, QColor(238, 242, 244, 38))
+        header_spine.setColorAt(0.72, QColor(174, 231, 255, 14))
+        header_spine.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setBrush(QBrush(header_spine))
+        painter.drawRoundedRect(QRectF(rect.left() + 2, rect.top() + 18, 1.0, rect.height() - 36), 0.5, 0.5)
         painter.end()
 
 
