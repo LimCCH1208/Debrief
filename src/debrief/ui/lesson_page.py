@@ -1772,61 +1772,111 @@ class _LessonSignalMap(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
 
-        _paint_panel_field(painter, rect, fill_alpha=3, frame_alpha=10, signal_alpha=14, corner=13.0)
         _draw_pixel_text(
             painter,
-            QPointF(rect.left() + 14, rect.top() + 12),
-            "LEARNING GRAPH",
+            QPointF(rect.left() + 14, rect.top() + 10),
+            "LESSON ROUTE",
             scale=1,
-            color=QColor(255, 255, 255, 76),
+            color=QColor(255, 255, 255, 72),
         )
 
-        center = QPointF(rect.center().x(), rect.center().y() + 8)
-        radius_x = rect.width() * 0.29
-        radius_y = rect.height() * 0.25
-        keys = ["path", "concept", "test", "arch", "dep"]
-        points: list[tuple[str, QPointF, int]] = []
-        for i, key in enumerate(keys):
-            angle = -math.pi / 2 + i * math.tau / len(keys)
-            point = QPointF(center.x() + math.cos(angle) * radius_x, center.y() + math.sin(angle) * radius_y)
-            points.append((key, point, max(1, min(5, int(self._scores.get(key, 2) or 2)))))
+        vector = f"{sum(max(1, min(5, int(self._scores.get(key, 2) or 2))) for key in self._LABELS):02d}/25"
+        vector_size = _pixel_text_size(vector, scale=1)
+        _draw_pixel_text(
+            painter,
+            QPointF(rect.right() - vector_size.width() - 14, rect.top() + 10),
+            vector,
+            scale=1,
+            color=QColor(255, 255, 255, 58),
+        )
+
+        inner = rect.adjusted(18, 28, -18, -14)
+        center = QPointF(inner.center().x(), inner.center().y() + 1)
+        radius = min(inner.width() * (0.14 if not self._compact else 0.13), inner.height() * 0.34)
 
         painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(QPen(QColor(255, 255, 255, 14), 0.72))
-        for scale in (0.52, 0.78, 1.0):
-            painter.drawEllipse(center, radius_x * scale, radius_y * scale)
+        for y_ratio, strength in ((0.26, 0.46), (0.50, 0.74), (0.74, 0.38)):
+            y = inner.top() + inner.height() * y_ratio
+            lane = QLinearGradient(QPointF(inner.left(), y), QPointF(inner.right(), y))
+            lane.setColorAt(0.0, QColor(255, 255, 255, 0))
+            lane.setColorAt(0.22, QColor(255, 255, 255, int(6 + strength * 11)))
+            lane.setColorAt(0.52, QColor(255, 255, 255, int(10 + strength * 18)))
+            lane.setColorAt(0.84, QColor(174, 231, 255, int(3 + strength * 8)))
+            lane.setColorAt(1.0, QColor(255, 255, 255, 0))
+            painter.setPen(QPen(QBrush(lane), 0.56))
+            painter.drawLine(QPointF(inner.left(), y), QPointF(inner.right(), y))
 
-        for i, (_key, point, _score) in enumerate(points):
-            next_point = points[(i + 1) % len(points)][1]
-            painter.setPen(QPen(QColor(255, 255, 255, 22), 0.7))
-            painter.drawLine(center, point)
-            painter.setPen(QPen(QColor(255, 255, 255, 12), 0.7))
-            painter.drawLine(point, next_point)
+        halo = QRadialGradient(center, radius * 2.8)
+        halo.setColorAt(0.0, QColor(255, 255, 255, 14))
+        halo.setColorAt(0.38, QColor(174, 231, 255, 5))
+        halo.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QBrush(halo))
+        painter.drawEllipse(center, radius * 2.3, radius * 1.24)
 
-        for key, point, score in points:
+        core = QRectF(center.x() - radius, center.y() - radius * 0.76, radius * 2, radius * 1.52)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(QColor(255, 255, 255, 30), 0.72))
+        painter.drawEllipse(core)
+        painter.setPen(QPen(QColor(255, 255, 255, 12), 0.52))
+        painter.drawEllipse(core.adjusted(radius * 0.30, radius * 0.22, -radius * 0.30, -radius * 0.22))
+        painter.drawLine(QPointF(center.x() - radius * 1.28, center.y()), QPointF(center.x() + radius * 1.28, center.y()))
+
+        code = "AGENT" if not self._compact else "PATH"
+        code_size = _pixel_text_size(code, scale=1)
+        _draw_pixel_text(
+            painter,
+            QPointF(center.x() - code_size.width() / 2, center.y() - code_size.height() / 2 - 1),
+            code,
+            scale=1,
+            color=QColor(255, 255, 255, 150),
+        )
+
+        node_slots = (
+            ("path", QPointF(center.x(), inner.top() + inner.height() * 0.16), "PATH"),
+            ("concept", QPointF(inner.right() - inner.width() * 0.16, inner.top() + inner.height() * 0.36), "CON"),
+            ("test", QPointF(inner.right() - inner.width() * 0.18, inner.top() + inner.height() * 0.70), "TST"),
+            ("arch", QPointF(inner.left() + inner.width() * 0.18, inner.top() + inner.height() * 0.70), "ARC"),
+            ("dep", QPointF(inner.left() + inner.width() * 0.16, inner.top() + inner.height() * 0.36), "DEP"),
+        )
+        for key, point, code_label in node_slots:
+            score = max(1, min(5, int(self._scores.get(key, 2) or 2)))
             active = score >= 4
-            radius = 5.8 + score * 0.8
+            node_radius = 3.2 + score * 0.32
+            lane = QLinearGradient(center, point)
+            lane.setColorAt(0.0, QColor(255, 255, 255, 0))
+            lane.setColorAt(0.50, QColor(255, 255, 255, 9 + score * 3))
+            lane.setColorAt(1.0, QColor(255, 255, 255, 0))
+            painter.setPen(QPen(QBrush(lane), 0.52))
+            painter.drawLine(center, point)
+
             painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(0, 0, 0, 44))
-            painter.drawEllipse(QPointF(point.x() + 1.2, point.y() + 1.8), radius + 2, radius + 2)
-            painter.setPen(QPen(QColor(255, 255, 255, 92 if active else 44), 0.86))
-            painter.setBrush(QColor(255, 255, 255, 24 if active else 10))
-            painter.drawEllipse(point, radius, radius)
+            painter.setBrush(QColor(255, 255, 255, 10 if active else 4))
+            painter.drawEllipse(point, node_radius + 2.4, node_radius + 2.4)
+            painter.setPen(QPen(QColor(255, 255, 255, 82 if active else 44), 0.72))
+            painter.setBrush(QColor(255, 255, 255, 12 if active else 5))
+            painter.drawEllipse(point, node_radius, node_radius)
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(255, 255, 255, 94 if active else 52))
+            painter.drawEllipse(point, 0.9, 0.9)
+
             painter.setFont(_mono_font(7, QFont.Weight.DemiBold))
             painter.setPen(QColor(theme.FG if active else theme.FG_DIM))
-            painter.drawText(
-                QRectF(point.x() - 24, point.y() + radius + 3, 48, 12),
-                Qt.AlignmentFlag.AlignCenter,
-                f"{score}/5",
+            label_y = point.y() + node_radius + 3
+            painter.drawText(QRectF(point.x() - 26, label_y, 52, 12), Qt.AlignmentFlag.AlignCenter, f"{score}/5")
+            painter.setPen(QColor(theme.FG_FAINT))
+            _draw_pixel_text(
+                painter,
+                QPointF(point.x() - _pixel_text_size(code_label, 1).width() / 2, label_y + 13),
+                code_label,
+                scale=1,
+                color=QColor(255, 255, 255, 48),
             )
 
-        painter.setFont(_mono_font(8, QFont.Weight.DemiBold))
-        painter.setPen(QColor(theme.FG))
-        painter.drawText(QRectF(center.x() - 44, center.y() - 12, 88, 14), Qt.AlignmentFlag.AlignCenter, "复盘路径")
         painter.setFont(_mono_font(7))
         painter.setPen(QColor(theme.FG_FAINT))
-        label_text = " / ".join(self._LABELS.get(key, key) for key, _point, _score in points[:3])
-        painter.drawText(QRectF(center.x() - 78, center.y() + 4, 156, 14), Qt.AlignmentFlag.AlignCenter, label_text)
+        label_text = " / ".join(self._LABELS.get(key, key) for key in ("path", "concept", "test"))
+        painter.drawText(QRectF(center.x() - 78, center.y() + 11, 156, 14), Qt.AlignmentFlag.AlignCenter, label_text)
         painter.end()
 
 
@@ -2357,43 +2407,31 @@ class _LessonEmptySignal(QWidget):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 2.5, -0.5, -2.5)
 
-        _paint_panel_field(painter, rect, fill_alpha=6, frame_alpha=17, signal_alpha=18, corner=12.0)
-
-        floor = rect.adjusted(20, rect.height() * 0.58, -20, -9)
-        vanishing = QPointF(rect.center().x(), rect.top() + 12)
-        for row in range(3):
-            y = floor.top() + floor.height() * row / 2
-            painter.setPen(QPen(QColor(255, 255, 255, 8 + row * 5), 0.8))
-            painter.drawLine(QPointF(floor.left(), y), QPointF(floor.right(), y))
-        for index in range(5):
-            x = floor.left() + floor.width() * index / 4
-            painter.setPen(QPen(QColor(255, 255, 255, 9), 0.8))
-            painter.drawLine(QPointF(x, floor.bottom()), vanishing)
-
         left = rect.left() + 34
         right = rect.right() - 34
         y = rect.center().y() - 5
         points = [QPointF(left + (right - left) * index / 2, y) for index in range(3)]
-        painter.setPen(QPen(QColor(0, 0, 0, 46), 3.0))
-        painter.drawLine(QPointF(left, y + 1.8), QPointF(right, y + 1.8))
-        painter.setPen(QPen(QColor(255, 255, 255, 30), 1.0))
+
+        painter.setPen(QPen(QColor(255, 255, 255, 12), 0.58))
         painter.drawLine(QPointF(left, y), QPointF(right, y))
+        painter.setPen(QPen(QColor(174, 231, 255, 7), 0.52))
+        painter.drawLine(points[0], points[1])
 
         for index, ((label, tone), point) in enumerate(zip(self._STEPS, points)):
             active = index == 1
-            radius = 6.2 if active else 5.0
+            radius = 4.1 if active else 3.3
             painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(0, 0, 0, 46))
-            painter.drawEllipse(QPointF(point.x() + 1.1, point.y() + 1.9), radius + 2.2, radius + 2.2)
-            painter.setBrush(QColor(255, 255, 255, 42 if active else 18))
-            painter.setPen(QPen(_tone(tone, 118 if active else 58), 1.0))
+            painter.setBrush(QColor(255, 255, 255, 8 if active else 3))
+            painter.drawEllipse(point, radius + 2.5, radius + 2.5)
+            painter.setBrush(QColor(255, 255, 255, 12 if active else 5))
+            painter.setPen(QPen(_tone(tone, 64 if active else 28), 0.62))
             painter.drawEllipse(point, radius, radius)
 
             font = QFont()
             font.setPointSize(8)
             font.setBold(active)
             painter.setFont(font)
-            painter.setPen(QColor(theme.FG if active else theme.FG_DIM))
+            painter.setPen(QColor(theme.FG_DIM if active else theme.FG_FAINT))
             painter.drawText(
                 QRectF(point.x() - 32, rect.bottom() - 20, 64, 12),
                 Qt.AlignmentFlag.AlignCenter,
@@ -2423,9 +2461,9 @@ class _LessonEmptyPathCard(_DematerializedFrame):
         top.addWidget(_PixelLabel("LESSON INTAKE", scale=1, color=theme.FG_FAINT), 0)
         badge = QLabel("课程路径待接入")
         badge.setStyleSheet(
-            f"color: {theme.FG}; background: rgba(255,255,255,10); "
-            "border: none; border-top: 1px solid rgba(255,255,255,24); "
-            "border-bottom: 1px solid rgba(255,255,255,9); "
+            f"color: {theme.FG_DIM}; background: transparent; "
+            "border: none; border-left: 1px solid rgba(255,255,255,24); "
+            "border-right: 1px solid rgba(174,231,255,10); "
             "padding: 4px 8px; font-size: 10px; font-weight: 760;"
         )
         top.addWidget(badge, 0)
@@ -2476,6 +2514,34 @@ class _LessonEmptyPathCard(_DematerializedFrame):
         root.addLayout(rows)
         self.setAccessibleDescription(self._body.text())
 
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        QFrame.paintEvent(self, event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        engaged = self._hovered or self.hasFocus()
+
+        if engaged:
+            field = QRadialGradient(QPointF(rect.left() + 130, rect.center().y()), max(130.0, rect.width() * 0.34))
+            field.setColorAt(0.0, QColor(255, 255, 255, 6))
+            field.setColorAt(0.38, QColor(174, 231, 255, 3))
+            field.setColorAt(1.0, QColor(255, 255, 255, 0))
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QBrush(field))
+            painter.drawRoundedRect(rect.adjusted(0.0, 0.5, -0.0, -0.5), 10.0, 10.0)
+
+        painter.setPen(QPen(QColor(255, 255, 255, 16 if engaged else 9), 0.66))
+        painter.drawLine(QPointF(rect.left() + 12, rect.top() + 0.5), QPointF(rect.left() + 136, rect.top() + 0.5))
+        painter.setPen(QPen(QColor(174, 231, 255, 10 if engaged else 4), 0.54))
+        painter.drawLine(QPointF(rect.right() - 150, rect.top() + 0.5), QPointF(rect.right() - 12, rect.top() + 0.5))
+        painter.setPen(QPen(QColor(255, 255, 255, 5 if engaged else 2), 0.52))
+        painter.drawLine(QPointF(rect.left() + 28, rect.bottom() - 0.5), QPointF(rect.left() + 150, rect.bottom() - 0.5))
+
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(255, 255, 255, 42 if engaged else 24))
+        painter.drawRect(QRectF(rect.left() + 1.2, rect.top() + 14, 1.0, rect.height() - 28))
+        painter.end()
+
 
 class _LessonStatePanel(_DematerializedFrame):
     """Loading/error state panel using the same black-field language."""
@@ -2486,6 +2552,34 @@ class _LessonStatePanel(_DematerializedFrame):
         self.setStyleSheet(
             "QFrame#LessonStatePanel { background: transparent; border: none; }"
         )
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        QFrame.paintEvent(self, event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        engaged = self._hovered or self.hasFocus()
+
+        if engaged:
+            field = QRadialGradient(QPointF(rect.right() - 180, rect.center().y()), max(150.0, rect.width() * 0.36))
+            field.setColorAt(0.0, QColor(255, 255, 255, 6))
+            field.setColorAt(0.36, QColor(174, 231, 255, 3))
+            field.setColorAt(1.0, QColor(255, 255, 255, 0))
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QBrush(field))
+            painter.drawRoundedRect(rect.adjusted(0.0, 0.5, -0.0, -0.5), 10.0, 10.0)
+
+        painter.setPen(QPen(QColor(255, 255, 255, 16 if engaged else 9), 0.66))
+        painter.drawLine(QPointF(rect.left() + 12, rect.top() + 0.5), QPointF(rect.left() + 146, rect.top() + 0.5))
+        painter.setPen(QPen(QColor(174, 231, 255, 10 if engaged else 4), 0.54))
+        painter.drawLine(QPointF(rect.right() - 156, rect.top() + 0.5), QPointF(rect.right() - 12, rect.top() + 0.5))
+        painter.setPen(QPen(QColor(255, 255, 255, 5 if engaged else 2), 0.52))
+        painter.drawLine(QPointF(rect.left() + 28, rect.bottom() - 0.5), QPointF(rect.left() + 156, rect.bottom() - 0.5))
+
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(255, 255, 255, 42 if engaged else 24))
+        painter.drawRect(QRectF(rect.left() + 1.2, rect.top() + 14, 1.0, rect.height() - 28))
+        painter.end()
 
 
 class LessonPage(QWidget):
