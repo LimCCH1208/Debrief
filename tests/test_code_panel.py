@@ -153,6 +153,8 @@ def test_code_panel_evidence_index_avoids_round_glow_language() -> None:
     assert "RoundJoin" not in source
     assert "glow" not in source
     assert "orbit" not in source
+    assert "border-radius" not in source
+    assert "radius" not in source
     assert "card" not in source
     assert "Card" not in source
     assert "material" not in source

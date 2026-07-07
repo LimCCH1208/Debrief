@@ -74,17 +74,14 @@ def _paint_source_surface(
     active: bool = False,
     fill_alpha: int = 7,
     edge_alpha: int = 15,
-    radius: float = 8.0,
 ) -> None:
-    _ = radius
-    base = QColor(theme.BG_ELEVATED if active else theme.BG_PANEL)
-    base.setAlpha(132 if active else 86)
     painter.setPen(Qt.PenStyle.NoPen)
+    base = QColor(1, 2, 4, 224 if active else 194)
     painter.setBrush(base)
     painter.drawRect(rect)
 
     field_wash = QLinearGradient(rect.topLeft(), rect.bottomRight())
-    field_wash.setColorAt(0.0, QColor(255, 255, 255, min(14, fill_alpha + (5 if active else 2))))
+    field_wash.setColorAt(0.0, QColor(255, 255, 255, min(16, fill_alpha + (5 if active else 2))))
     field_wash.setColorAt(0.50, QColor(255, 255, 255, max(1, fill_alpha // 3)))
     field_wash.setColorAt(1.0, QColor(0, 0, 0, 18 if active else 12))
     painter.setBrush(QBrush(field_wash))
@@ -93,6 +90,31 @@ def _paint_source_surface(
     painter.setBrush(Qt.BrushStyle.NoBrush)
     painter.setPen(QPen(QColor(255, 255, 255, edge_alpha + (9 if active else 0)), 0.68))
     painter.drawRect(rect)
+    _paint_source_brackets(
+        painter,
+        rect.adjusted(1.0, 1.0, -1.0, -1.0),
+        alpha=18 + (20 if active else 0),
+        corner=12.0,
+    )
+
+
+def _paint_source_brackets(
+    painter: QPainter,
+    rect: QRectF,
+    *,
+    alpha: int = 24,
+    corner: float = 12.0,
+) -> None:
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    painter.setPen(QPen(QColor(245, 248, 250, alpha), 0.62))
+    painter.drawLine(rect.topLeft(), QPointF(rect.left() + corner, rect.top()))
+    painter.drawLine(rect.topLeft(), QPointF(rect.left(), rect.top() + corner))
+    painter.drawLine(QPointF(rect.right() - corner, rect.top()), rect.topRight())
+    painter.drawLine(rect.topRight(), QPointF(rect.right(), rect.top() + corner))
+    painter.drawLine(QPointF(rect.left(), rect.bottom() - corner), rect.bottomLeft())
+    painter.drawLine(rect.bottomLeft(), QPointF(rect.left() + corner, rect.bottom()))
+    painter.drawLine(QPointF(rect.right() - corner, rect.bottom()), rect.bottomRight())
+    painter.drawLine(rect.bottomRight(), QPointF(rect.right(), rect.bottom() - corner))
 
 
 def _paint_source_port(
@@ -189,12 +211,12 @@ class CodeView(QPlainTextEdit):
             "selection-background-color: rgba(255,255,255,28); }"
             "QPlainTextEdit QScrollBar:horizontal { background: #010203; height: 8px; margin: 0; }"
             "QPlainTextEdit QScrollBar::handle:horizontal { "
-            "background: rgba(255,255,255,34); border-radius: 4px; min-width: 28px; }"
+            "background: rgba(255,255,255,34); min-width: 28px; }"
             "QPlainTextEdit QScrollBar::add-line:horizontal, "
             "QPlainTextEdit QScrollBar::sub-line:horizontal { width: 0; height: 0; }"
             "QPlainTextEdit QScrollBar:vertical { background: #010203; width: 8px; margin: 0; }"
             "QPlainTextEdit QScrollBar::handle:vertical { "
-            "background: rgba(255,255,255,34); border-radius: 4px; min-height: 28px; }"
+            "background: rgba(255,255,255,34); min-height: 28px; }"
             "QPlainTextEdit QScrollBar::add-line:vertical, "
             "QPlainTextEdit QScrollBar::sub-line:vertical { width: 0; height: 0; }"
         )
@@ -503,7 +525,7 @@ class _CodeEvidenceIntakeSignal(QWidget):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 3.5, -0.5, -3.5)
 
-        _paint_source_surface(painter, rect, fill_alpha=3, edge_alpha=10, radius=8.0)
+        _paint_source_surface(painter, rect, fill_alpha=3, edge_alpha=10)
 
         floor = rect.adjusted(26, rect.height() * 0.52, -26, -14)
         vanish = QPointF(rect.center().x(), rect.top() + 16)
@@ -660,7 +682,7 @@ class _CodeEvidenceIntakeField(QFrame):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-        _paint_source_surface(painter, rect, fill_alpha=4, edge_alpha=12, radius=9.0)
+        _paint_source_surface(painter, rect, fill_alpha=4, edge_alpha=12)
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QColor(238, 242, 244, 28))
         painter.drawRect(QRectF(rect.left() + 2, rect.top() + 24, 1.2, rect.height() - 48))
@@ -703,7 +725,7 @@ class _FileEvidenceIndexShell(QFrame):
         if rect.width() <= 0 or rect.height() <= 0:
             return
 
-        _paint_source_surface(painter, rect, fill_alpha=2, edge_alpha=8, radius=8.0)
+        _paint_source_surface(painter, rect, fill_alpha=2, edge_alpha=8)
         header = QRectF(rect.left() + 1, rect.top() + 1, rect.width() - 2, 25)
         header_line = QLinearGradient(QPointF(header.left(), header.bottom()), QPointF(header.right(), header.bottom()))
         header_line.setColorAt(0.0, QColor(255, 255, 255, 0))
@@ -802,7 +824,7 @@ class _CodeEvidenceRouteStrip(QWidget):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 4.5, -0.5, -4.5)
 
-        _paint_source_surface(painter, rect, fill_alpha=1, edge_alpha=7, radius=8.0)
+        _paint_source_surface(painter, rect, fill_alpha=1, edge_alpha=7)
 
         left = rect.left() + 17
         right = rect.right() - 17
@@ -935,7 +957,7 @@ class _CodeViewportShell(QFrame):
         if rect.width() <= 0 or rect.height() <= 0:
             return
 
-        _paint_source_surface(painter, rect, fill_alpha=2, edge_alpha=9, radius=8.0)
+        _paint_source_surface(painter, rect, fill_alpha=2, edge_alpha=9)
 
         header = QRectF(rect.left() + 1, rect.top() + 1, rect.width() - 2, 25)
         header_line = QLinearGradient(QPointF(header.left(), header.bottom()), QPointF(header.right(), header.bottom()))
@@ -1030,7 +1052,7 @@ class _CodeEvidenceHeader(QFrame):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-        _paint_source_surface(painter, rect, fill_alpha=2, edge_alpha=8, radius=8.0)
+        _paint_source_surface(painter, rect, fill_alpha=2, edge_alpha=8)
         painter.setPen(Qt.PenStyle.NoPen)
         header_spine = QLinearGradient(QPointF(rect.left() + 2, rect.top() + 18), QPointF(rect.left() + 2, rect.bottom() - 18))
         header_spine.setColorAt(0.0, QColor(255, 255, 255, 0))
@@ -1103,7 +1125,7 @@ class CodePanel(QWidget):
         self._tree.setStyleSheet(
             "QTreeView { background: transparent; "
             "border: none; padding: 6px; color: rgba(242,242,247,218); }"
-            f"QTreeView::item {{ padding: 7px 8px; border-radius: {theme.RADIUS_MD}px; }}"
+            f"QTreeView::item {{ padding: 7px 8px; }}"
             "QTreeView::item:hover { background: transparent; }"
             f"QTreeView::item:selected {{ background: transparent; color: {theme.FG}; }}"
             "QTreeView { show-decoration-selected: 0; }"

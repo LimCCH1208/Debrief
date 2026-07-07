@@ -85,7 +85,7 @@ Spline, Vercel, and Nothing without feeling cheap.
   of pasted provider logos.
 - The code workbench now treats source code as the primary object: file index,
   route strip, empty intake, header, and editor viewport share one quiet dark
-  product surface, while the selected line carries the only cursor-like signal.
+  source viewport, while the selected line carries the only cursor-like signal.
 - The code evidence reader now moves closer to Cursor/Linear restraint:
   viewport, gutter, file index, route strip, and header shed their remaining
   gray selection slabs in favor of black-field coordinates, hairline spines,
@@ -260,11 +260,14 @@ Spline, Vercel, and Nothing without feeling cheap.
   explain-line quick actions, evidence-bound composer rails, route steps, and
   send command controls replace circular glow nodes with bracketed black ports,
   square micro-signals, and a single low-cost line pulse for focused input.
-- The code reader now treats local code as the primary product surface:
+- The code reader now treats local code as the primary source viewport:
   empty evidence intake, file index status, route strip nodes, viewport header
   marks, and selected-line evidence drop radial nodes in favor of bracketed
   source ports and square scan marks that sit inside a Cursor/Codex-like editor
   frame.
+- The code workbench now removes the last rounded control residue: source
+  surfaces own their black field, viewport and index shells gain hard brackets,
+  and tree/scrollbar QSS no longer uses border-radius language.
 - The practice sandbox now completes the code-learning loop in the same visual
   system: run command, repair path, sandbox receipt, output intake, header
   status, and validation bench all drop circular status bulbs and radial fields
