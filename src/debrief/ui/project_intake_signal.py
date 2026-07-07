@@ -4,7 +4,7 @@ from __future__ import annotations
 import math
 
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer
-from PySide6.QtGui import QColor, QFont, QPainter, QPainterPath, QPen
+from PySide6.QtGui import QBrush, QColor, QFont, QLinearGradient, QPainter, QPainterPath, QPen, QRadialGradient
 from PySide6.QtWidgets import QFrame
 
 from . import theme
@@ -133,30 +133,30 @@ class ProjectIntakeSignal(QFrame):
         painter.end()
 
     def _paint_shell(self, painter: QPainter, rect: QRectF) -> None:
+        base = QColor(3, 4, 6, 218 if self._compact else 230)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(base)
+        painter.drawRoundedRect(rect, 8, 8)
+
+        material = QLinearGradient(rect.topLeft(), rect.topRight())
+        material.setColorAt(0.0, QColor(255, 255, 255, 0))
+        material.setColorAt(0.32, QColor(218, 226, 235, 10 if self._active else 5))
+        material.setColorAt(0.68, QColor(218, 226, 235, 5 if self._active else 2))
+        material.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setBrush(QBrush(material))
+        painter.drawRoundedRect(rect.adjusted(0.6, 0.6, -0.6, -0.6), 8, 8)
+
         painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(QPen(QColor(255, 255, 255, 9), 0.64))
-        corner = 13.0
-        painter.drawLine(QPointF(rect.left(), rect.top() + corner), QPointF(rect.left(), rect.top()))
-        painter.drawLine(QPointF(rect.left(), rect.top()), QPointF(rect.left() + corner, rect.top()))
-        painter.drawLine(QPointF(rect.right() - corner, rect.top()), QPointF(rect.right(), rect.top()))
-        painter.drawLine(QPointF(rect.right(), rect.top()), QPointF(rect.right(), rect.top() + corner))
-        painter.drawLine(QPointF(rect.left(), rect.bottom() - corner), QPointF(rect.left(), rect.bottom()))
-        painter.drawLine(QPointF(rect.left(), rect.bottom()), QPointF(rect.left() + corner, rect.bottom()))
-        painter.drawLine(QPointF(rect.right() - corner, rect.bottom()), QPointF(rect.right(), rect.bottom()))
-        painter.drawLine(QPointF(rect.right(), rect.bottom() - corner), QPointF(rect.right(), rect.bottom()))
+        painter.setPen(QPen(QColor(255, 255, 255, 18 if self._active else 11), 0.72))
+        painter.drawRoundedRect(rect, 8, 8)
 
         top_y = rect.top() + 1.2
-        painter.setPen(QPen(QColor(255, 255, 255, 16), 0.62))
-        painter.drawLine(QPointF(rect.left() + 12, top_y), QPointF(rect.left() + rect.width() * 0.28, top_y))
-        painter.drawLine(QPointF(rect.right() - rect.width() * 0.22, top_y), QPointF(rect.right() - 12, top_y))
+        painter.setPen(QPen(QColor(255, 255, 255, 13 if self._active else 7), 0.62))
+        painter.drawLine(QPointF(rect.left() + 14, top_y), QPointF(rect.left() + rect.width() * 0.25, top_y))
+        painter.drawLine(QPointF(rect.right() - rect.width() * 0.20, top_y), QPointF(rect.right() - 14, top_y))
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(242, 245, 248, 64 if self._active else 30))
+        painter.setBrush(QColor(242, 245, 248, 46 if self._active else 20))
         painter.drawEllipse(QPointF(rect.left() + rect.width() * (0.34 + 0.32 * self._phase), top_y), 1.1, 1.1)
-
-        for index in range(3):
-            y = rect.top() + 13 + index * 7
-            painter.setPen(QPen(QColor(255, 255, 255, 26 - index * 6), 0.8))
-            painter.drawPoint(QPointF(rect.left() + 3, y))
 
     def _paint_compact(self, painter: QPainter, rect: QRectF) -> None:
         copy_w = min(236.0, max(176.0, rect.width() * 0.35))
@@ -234,19 +234,11 @@ class ProjectIntakeSignal(QFrame):
 
         if not compact:
             command_y = rect.bottom() - 20
-            painter.setPen(QPen(QColor(255, 255, 255, 72), 1))
-            painter.drawLine(QPointF(text_left, command_y + 6), QPointF(text_left + 28, command_y + 6))
-            command_font = QFont()
-            command_font.setPointSize(8)
-            command_font.setBold(True)
-            command_font.setFamily("Menlo")
-            painter.setFont(command_font)
-            painter.setPen(QColor(theme.FG_DIM))
-            painter.drawText(
-                QRectF(text_left + 36, command_y, text_width - 36, 16),
-                Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
-                "DRAG FOLDER TO START",
-            )
+            line = QLinearGradient(QPointF(text_left, command_y + 6), QPointF(text_left + 82, command_y + 6))
+            line.setColorAt(0.0, QColor(255, 255, 255, 72))
+            line.setColorAt(1.0, QColor(255, 255, 255, 0))
+            painter.setPen(QPen(QBrush(line), 0.82))
+            painter.drawLine(QPointF(text_left, command_y + 6), QPointF(text_left + 82, command_y + 6))
 
     def _paint_intake_chip(self, painter: QPainter, rect: QRectF) -> None:
         cut = min(7.0, rect.width() * 0.18)
@@ -294,9 +286,21 @@ class ProjectIntakeSignal(QFrame):
             "LOCAL CODE -> AI TRACE -> REVIEW ROUTE",
         )
 
+        field = QRadialGradient(QPointF(rect.left() + rect.width() * 0.54, mid_y), rect.width() * 0.42)
+        field.setColorAt(0.0, QColor(210, 218, 226, 13 if self._active else 7))
+        field.setColorAt(0.34, QColor(210, 218, 226, 4 if self._active else 2))
+        field.setColorAt(1.0, QColor(210, 218, 226, 0))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QBrush(field))
+        painter.drawRoundedRect(rect.adjusted(4, 10, -4, -13), 8, 8)
+
         floor = QRectF(left - 8, rect.bottom() - (18 if self._compact else 24), span + 16, 11 if self._compact else 16)
+        floor_line = QLinearGradient(QPointF(floor.left(), floor.center().y()), QPointF(floor.right(), floor.center().y()))
+        floor_line.setColorAt(0.0, QColor(255, 255, 255, 0))
+        floor_line.setColorAt(0.48, QColor(255, 255, 255, 16 if self._active else 9))
+        floor_line.setColorAt(1.0, QColor(255, 255, 255, 0))
         painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(QPen(QColor(255, 255, 255, 5), 0.6))
+        painter.setPen(QPen(QBrush(floor_line), 0.64))
         painter.drawLine(QPointF(floor.left(), floor.center().y()), QPointF(floor.right(), floor.center().y()))
         for idx in range(4):
             t = (idx + 1) / 5
@@ -329,29 +333,29 @@ class ProjectIntakeSignal(QFrame):
                 lower.lineTo(point_b)
 
         painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(QPen(QColor(0, 0, 0, 58), 3.4))
+        painter.setPen(QPen(QColor(0, 0, 0, 42), 2.4))
         painter.drawPath(upper)
         painter.drawPath(lower)
 
-        painter.setPen(QPen(QColor(255, 255, 255, 42), 1.0))
+        painter.setPen(QPen(QColor(255, 255, 255, 27 if self._active else 16), 0.86))
         painter.drawPath(upper)
-        painter.setPen(QPen(QColor(255, 255, 255, 26), 1.0))
+        painter.setPen(QPen(QColor(255, 255, 255, 17 if self._active else 10), 0.86))
         painter.drawPath(lower)
 
-        for point_a, point_b, taper, sample in rungs[4:-4:6]:
+        for point_a, point_b, taper, sample in rungs[4:-4:8]:
             shimmer = 0.5 + 0.5 * math.sin(phase + sample * 0.22)
-            painter.setPen(QPen(QColor(255, 255, 255, int(14 + taper * 24 + shimmer * 12)), 0.8))
+            painter.setPen(QPen(QColor(255, 255, 255, int(8 + taper * 14 + shimmer * 8)), 0.62))
             painter.drawLine(point_a, point_b)
 
         pulse_t = self._phase if self._active else 0.55
         pulse_sample = max(0, min(samples, int(round(pulse_t * samples))))
         pulse = center_path[pulse_sample]
         trail = QPointF(max(left, pulse.x() - span * 0.13), pulse.y())
-        painter.setPen(QPen(QColor(255, 255, 255, 62 if self._active else 32), 1.2))
+        painter.setPen(QPen(QColor(255, 255, 255, 52 if self._active else 24), 1.0))
         painter.drawLine(trail, pulse)
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(242, 242, 247, 150 if self._active else 72))
-        painter.drawEllipse(pulse, 3.0, 3.0)
+        painter.setBrush(QColor(242, 242, 247, 130 if self._active else 62))
+        painter.drawEllipse(pulse, 2.3, 2.3)
 
         points = []
         for index in range(len(labels)):
@@ -366,28 +370,42 @@ class ProjectIntakeSignal(QFrame):
 
         for index, (label, point) in enumerate(zip(labels, points)):
             hovered = index == self._hover_index
-            radius = (8.8 if index in {1, 2} else 7.2) + (2.7 if hovered else 0.0)
-            painter.setBrush(QColor(0, 0, 0, 48))
+            radius = (6.8 if index in {1, 2} else 5.8) + (2.0 if hovered else 0.0)
+            painter.setBrush(QColor(0, 0, 0, 42))
             painter.drawEllipse(
-                QPointF(point.x() + 1.4, point.y() + 2.0),
-                radius + 3.0,
-                radius + 3.0,
+                QPointF(point.x() + 1.0, point.y() + 1.5),
+                radius + 2.5,
+                radius + 2.5,
             )
-            painter.setBrush(QColor(236, 240, 242, 142 if hovered else (116 if index in {1, 2} else 70)))
+            node_glow = QRadialGradient(point, radius + 7.0)
+            node_glow.setColorAt(0.0, QColor(236, 240, 242, 70 if hovered else (46 if index in {1, 2} else 24)))
+            node_glow.setColorAt(1.0, QColor(236, 240, 242, 0))
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QBrush(node_glow))
+            painter.drawEllipse(point, radius + 6.0, radius + 6.0)
+
+            node_fill = QLinearGradient(
+                QPointF(point.x() - radius, point.y() - radius),
+                QPointF(point.x() + radius, point.y() + radius),
+            )
+            node_fill.setColorAt(0.0, QColor(255, 255, 255, 42 if hovered else 24))
+            node_fill.setColorAt(0.48, QColor(185, 194, 202, 44 if index in {1, 2} else 26))
+            node_fill.setColorAt(1.0, QColor(0, 0, 0, 66))
+            painter.setBrush(QBrush(node_fill))
             painter.setPen(
                 QPen(
-                    QColor(255, 255, 255, 176 if hovered else (138 if index in {1, 2} else 86)),
-                    1.15 if hovered else 1.0,
+                    QColor(255, 255, 255, 144 if hovered else (100 if index in {1, 2} else 62)),
+                    1.0 if hovered else 0.78,
                 )
             )
             painter.drawEllipse(point, radius, radius)
-            painter.setPen(QPen(QColor(255, 255, 255, 62), 0.8))
+            painter.setPen(QPen(QColor(255, 255, 255, 48 if hovered else 28), 0.62))
             painter.setBrush(Qt.BrushStyle.NoBrush)
             painter.drawEllipse(QPointF(point.x() - radius * 0.20, point.y() - radius * 0.24), radius * 0.42, radius * 0.32)
             if hovered:
-                painter.setPen(QPen(QColor(255, 255, 255, 82), 0.85))
-                painter.drawEllipse(point, radius + 5.4, radius * 0.58 + 2.2)
-                painter.drawEllipse(point, radius * 0.62, radius + 4.8)
+                painter.setPen(QPen(QColor(255, 255, 255, 68), 0.76))
+                painter.drawEllipse(point, radius + 4.6, radius * 0.58 + 1.8)
+                painter.drawEllipse(point, radius * 0.62, radius + 4.0)
             self._node_hitboxes[index] = QRectF(
                 point.x() - radius - 10,
                 point.y() - radius - 10,

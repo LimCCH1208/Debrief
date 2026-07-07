@@ -104,6 +104,10 @@ Vercel, and Nothing without feeling cheap.
   orbit: the outer slab is replaced by a near-black scene, the learning orbit
   carries the focal light, and the launch command reads as a restrained gate
   rather than a raised action card.
+- The shared project-intake dock now behaves like a low-power local-source
+  runway: the old corner frame and heavy DNA lines give way to a black field,
+  finer data rails, smaller hoverable source nodes, and a single page-level
+  drag command.
 
 ## Visual Evidence Captured
 
