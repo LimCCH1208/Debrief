@@ -18,7 +18,7 @@ from PySide6.QtCore import (
     QEasingCurve, QPoint, QPointF, QPropertyAnimation, QRect, QRectF, Qt, QTimer,
     Signal,
 )
-from PySide6.QtGui import QBrush, QColor, QLinearGradient, QPainter, QPainterPath, QPen, QRadialGradient
+from PySide6.QtGui import QBrush, QColor, QLinearGradient, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import (
     QFrame, QGraphicsOpacityEffect, QHBoxLayout, QLabel, QPushButton, QVBoxLayout,
     QWidget,
@@ -39,6 +39,55 @@ def _alpha(color: str | QColor, value: int) -> QColor:
     qcolor = QColor(color)
     qcolor.setAlpha(max(0, min(255, value)))
     return qcolor
+
+
+def _paint_signal_pixel(painter: QPainter, center: QPointF, size: float, color: QColor) -> None:
+    pixel = QRectF(center.x() - size / 2, center.y() - size / 2, size, size)
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(QColor(0, 0, 0, 78))
+    painter.drawRect(pixel.translated(0.8, 1.1))
+    painter.setBrush(color)
+    painter.drawRect(pixel)
+    painter.setPen(QPen(_alpha(_NODE_HOT, min(126, color.alpha() + 24)), 0.55))
+    painter.drawLine(pixel.topLeft(), pixel.topRight())
+    painter.drawLine(pixel.bottomLeft(), pixel.bottomRight())
+
+
+def _paint_source_port(
+    painter: QPainter,
+    center: QPointF,
+    size: float,
+    tone: str | QColor,
+    *,
+    active: bool = False,
+) -> None:
+    qtone = QColor(tone)
+    rect = QRectF(center.x() - size / 2, center.y() - size / 2, size, size)
+    body = QLinearGradient(rect.topLeft(), rect.bottomRight())
+    body.setColorAt(0.0, QColor(255, 255, 255, 18 if active else 8))
+    body.setColorAt(0.50, _alpha(qtone, 34 if active else 16))
+    body.setColorAt(1.0, QColor(0, 0, 0, 124))
+
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(QColor(0, 0, 0, 72))
+    painter.drawRoundedRect(rect.translated(1.0, 1.4).adjusted(-1.8, -1.8, 1.8, 1.8), 3.0, 3.0)
+    painter.setBrush(QBrush(body))
+    painter.setPen(QPen(_alpha(qtone, 128 if active else 70), 0.86))
+    painter.drawRoundedRect(rect, 3.0, 3.0)
+
+    corner = min(size * 0.34, 4.6)
+    painter.setPen(QPen(_alpha(_NODE_HOT if active else qtone, 164 if active else 74), 0.72))
+    painter.drawLine(rect.topLeft(), rect.topLeft() + QPointF(corner, 0))
+    painter.drawLine(rect.topLeft(), rect.topLeft() + QPointF(0, corner))
+    painter.drawLine(rect.topRight(), rect.topRight() + QPointF(-corner, 0))
+    painter.drawLine(rect.topRight(), rect.topRight() + QPointF(0, corner))
+    painter.drawLine(rect.bottomLeft(), rect.bottomLeft() + QPointF(corner, 0))
+    painter.drawLine(rect.bottomLeft(), rect.bottomLeft() + QPointF(0, -corner))
+    painter.drawLine(rect.bottomRight(), rect.bottomRight() + QPointF(-corner, 0))
+    painter.drawLine(rect.bottomRight(), rect.bottomRight() + QPointF(0, -corner))
+
+    if active:
+        _paint_signal_pixel(painter, center, max(2.0, size * 0.20), _alpha(_NODE_HOT, 176))
 
 
 def _paint_product_surface(
@@ -77,6 +126,9 @@ class _GuideGlyph(QFrame):
         self.setAccessibleName("导览信标")
         self.setStyleSheet("background: transparent; border: none;")
 
+    def uses_source_ports(self) -> bool:
+        return True
+
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)
         painter = QPainter(self)
@@ -89,7 +141,7 @@ class _GuideGlyph(QFrame):
         material.setColorAt(1.0, QColor(0, 0, 0, 50))
         painter.setPen(QPen(_alpha(_NODE_MID, 72), 1))
         painter.setBrush(QBrush(material))
-        painter.drawEllipse(rect)
+        painter.drawRoundedRect(rect, 4.0, 4.0)
 
         center = rect.center()
         points = [
@@ -102,10 +154,13 @@ class _GuideGlyph(QFrame):
         painter.drawLine(points[0], points[1])
         painter.drawLine(points[1], points[2])
         painter.drawLine(points[2], points[0])
-        painter.setPen(Qt.PenStyle.NoPen)
         for index, point in enumerate(points):
-            painter.setBrush(_alpha(_NODE_HOT if index == 1 else _NODE_MID, 170 if index == 1 else 112))
-            painter.drawEllipse(point, 2.0, 2.0)
+            _paint_signal_pixel(
+                painter,
+                point,
+                3.8 if index == 1 else 3.2,
+                _alpha(_NODE_HOT if index == 1 else _NODE_MID, 170 if index == 1 else 112),
+            )
         painter.end()
 
 
@@ -120,6 +175,9 @@ class _GuidePrimaryButton(QPushButton):
         self.setMinimumHeight(38)
         self.setMinimumWidth(116)
         self.setStyleSheet("QPushButton { background: transparent; border: none; }")
+
+    def uses_source_ports(self) -> bool:
+        return True
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
         painter = QPainter(self)
@@ -143,11 +201,7 @@ class _GuidePrimaryButton(QPushButton):
         painter.drawRoundedRect(QRectF(rect.left() + 8, rect.bottom() - 5, rect.width() - 16, 1.3), 0.6, 0.6)
 
         node = QPointF(rect.left() + 18, rect.center().y())
-        painter.setBrush(QColor(0, 0, 0, 42))
-        painter.drawEllipse(QPointF(node.x() + 0.8, node.y() + 1.2), 7.8, 7.8)
-        painter.setPen(QPen(_alpha(_NODE_HOT, 118 if enabled else 38), 0.9))
-        painter.setBrush(_alpha(_NODE_HOT, 22 if enabled else 7))
-        painter.drawEllipse(node, 6.4, 6.4)
+        _paint_source_port(painter, node, 13.0, _NODE_HOT, active=engaged)
         self._paint_arrow(painter, node, enabled)
 
         font = painter.font()
@@ -190,6 +244,9 @@ class _GuideSkipCommandButton(QPushButton):
         self.setMinimumWidth(96)
         self.setStyleSheet("QPushButton { background: transparent; border: none; }")
 
+    def uses_source_ports(self) -> bool:
+        return True
+
     def paintEvent(self, event):  # noqa: N802 - Qt override
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
@@ -212,11 +269,7 @@ class _GuideSkipCommandButton(QPushButton):
         painter.drawRoundedRect(QRectF(rect.left() + 9, rect.bottom() - 5, rect.width() - 18, 1.2), 0.6, 0.6)
 
         node = QPointF(rect.left() + 17, rect.center().y())
-        painter.setBrush(QColor(0, 0, 0, 34))
-        painter.drawEllipse(QPointF(node.x() + 0.8, node.y() + 1.1), 7.0, 7.0)
-        painter.setPen(QPen(_alpha(_NODE_MID, 96 if enabled else 34), 0.9))
-        painter.setBrush(_alpha(_NODE_MID, 14 if enabled else 6))
-        painter.drawEllipse(node, 5.7, 5.7)
+        _paint_source_port(painter, node, 12.0, _NODE_MID, active=engaged)
         self._paint_exit_glyph(painter, node, enabled)
 
         font = painter.font()
@@ -357,6 +410,9 @@ class _TooltipBox(QFrame):
         btn_row.addWidget(self._next_btn)
         self._v.addLayout(btn_row)
 
+    def uses_source_ports(self) -> bool:
+        return True
+
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)
         painter = QPainter(self)
@@ -365,12 +421,13 @@ class _TooltipBox(QFrame):
 
         _paint_product_surface(painter, rect, active=True, fill_alpha=10, edge_alpha=18, radius=9.0)
 
-        glow = QRadialGradient(QPointF(rect.left() + 78, rect.top() + 44), rect.width() * 0.72)
-        glow.setColorAt(0.0, QColor(180, 190, 204, 22))
-        glow.setColorAt(0.36, QColor(180, 190, 204, 8))
-        glow.setColorAt(1.0, QColor(180, 190, 204, 0))
+        signal = QLinearGradient(rect.topLeft(), rect.topRight())
+        signal.setColorAt(0.0, _alpha(_NODE_HOT, 0))
+        signal.setColorAt(0.24, _alpha(_NODE_MID, 16))
+        signal.setColorAt(0.58, _alpha(_NODE_HOT, 20))
+        signal.setColorAt(1.0, _alpha(_NODE_HOT, 0))
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QBrush(glow))
+        painter.setBrush(QBrush(signal))
         painter.drawRoundedRect(rect.adjusted(1, 1, -1, -1), 9, 9)
 
         painter.setBrush(Qt.BrushStyle.NoBrush)
@@ -386,9 +443,12 @@ class _TooltipBox(QFrame):
             for index in range(self._total):
                 x = route.left() + step_gap * index
                 active = index < self._current
-                painter.setPen(Qt.PenStyle.NoPen)
-                painter.setBrush(_alpha(_NODE_HOT if active else _NODE_DIM, 118 if active else 54))
-                painter.drawEllipse(QPointF(x, route.center().y()), 2.0 if active else 1.4, 2.0 if active else 1.4)
+                _paint_signal_pixel(
+                    painter,
+                    QPointF(x, route.center().y()),
+                    3.8 if active else 3.0,
+                    _alpha(_NODE_HOT if active else _NODE_DIM, 118 if active else 54),
+                )
         painter.end()
 
     def set_step(self, current: int, total: int, title: str, desc: str,
@@ -443,6 +503,9 @@ class OnboardingOverlay(QWidget):
         self._step_anim: QPropertyAnimation | None = None
 
         self._reposition()
+
+    def uses_source_ports(self) -> bool:
+        return True
 
     def showEvent(self, event):  # noqa: N802 - Qt override
         super().showEvent(event)
@@ -617,20 +680,18 @@ class OnboardingOverlay(QWidget):
 
         t = self._phase
         pulse = QPointF(start.x() + (end.x() - start.x()) * t, start.y() + (end.y() - start.y()) * t)
-        painter.setPen(Qt.PenStyle.NoPen)
-        for point, radius, alpha in ((start, 2.2, 76), (end, 2.2, 76), (pulse, 2.6, 110)):
-            painter.setBrush(_alpha(_NODE_HOT, alpha))
-            painter.drawEllipse(point, radius, radius)
+        for point, size, alpha in ((start, 4.2, 76), (end, 4.2, 76), (pulse, 5.0, 110)):
+            _paint_signal_pixel(painter, point, size, _alpha(_NODE_HOT, alpha))
         painter.restore()
 
     def _paint_focus_frame(self, painter: QPainter, hole: QRectF) -> None:
         painter.save()
-        halo = QRadialGradient(hole.center(), max(hole.width(), hole.height()) * 0.72)
-        halo.setColorAt(0.0, QColor(255, 255, 255, 0))
-        halo.setColorAt(0.66, QColor(210, 220, 232, 0))
-        halo.setColorAt(1.0, QColor(210, 220, 232, 34))
+        frame_band = QLinearGradient(hole.topLeft(), hole.bottomRight())
+        frame_band.setColorAt(0.0, _alpha(_NODE_HOT, 0))
+        frame_band.setColorAt(0.42, _alpha(_NODE_MID, 24))
+        frame_band.setColorAt(1.0, _alpha(_NODE_HOT, 0))
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QBrush(halo))
+        painter.setBrush(QBrush(frame_band))
         painter.drawRoundedRect(hole.adjusted(-10, -10, 10, 10), 15, 15)
 
         painter.setBrush(Qt.BrushStyle.NoBrush)
@@ -641,8 +702,7 @@ class OnboardingOverlay(QWidget):
 
         painter.setPen(Qt.PenStyle.NoPen)
         for point in (hole.topLeft(), hole.topRight(), hole.bottomLeft(), hole.bottomRight()):
-            painter.setBrush(_alpha(_NODE_HOT, 86))
-            painter.drawEllipse(point, 1.9, 1.9)
+            _paint_signal_pixel(painter, point, 3.8, _alpha(_NODE_HOT, 86))
 
         label = "TARGET NODE"
         label_size = _pixel_text_size(label, scale=1)

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from pathlib import Path
+
 
 def test_onboarding_tooltip_uses_repair_path_progress(monkeypatch, tmp_path) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
@@ -32,14 +34,18 @@ def test_onboarding_tooltip_uses_repair_path_progress(monkeypatch, tmp_path) -> 
     try:
         tooltip = overlay._tooltip
         assert tooltip.accessibleName() == "课程页新手引导"
+        assert overlay.uses_source_ports()
+        assert tooltip.uses_source_ports()
         assert tooltip._scope_label.text() == "课程导览"
         assert tooltip._step_label.text() == "STEP 1/3"
         assert isinstance(tooltip._skip_btn, _GuideSkipCommandButton)
         assert tooltip._skip_btn.accessibleName() == "跳过新手引导"
+        assert tooltip._skip_btn.uses_source_ports()
         assert "rgba(255,255,255,6)" not in tooltip._skip_btn.styleSheet()
         assert "border: 1px solid" not in tooltip._skip_btn.styleSheet()
         assert isinstance(tooltip._next_btn, _GuidePrimaryButton)
         assert tooltip._next_btn.text() == "继续"
+        assert tooltip._next_btn.uses_source_ports()
         assert "#FFFFFF" not in tooltip._next_btn.styleSheet()
         assert "#0B0C0F" not in tooltip._next_btn.styleSheet()
         assert _SEGMENT_ACTIVE in tooltip._segments[0].styleSheet()
@@ -60,6 +66,18 @@ def test_onboarding_tooltip_uses_repair_path_progress(monkeypatch, tmp_path) -> 
     finally:
         overlay.close()
         parent.close()
+
+
+def test_onboarding_overlay_source_ports_do_not_use_round_visual_language() -> None:
+    source = (
+        Path(__file__).resolve().parents[1] / "src/debrief/ui/onboarding_overlay.py"
+    ).read_text(encoding="utf-8")
+
+    assert "drawEllipse" not in source
+    assert "QRadialGradient" not in source
+    assert "glow" not in source
+    assert "orbit" not in source
+    assert "uses_source_ports" in source
 
 
 def test_onboarding_finish_marks_seen(monkeypatch, tmp_path) -> None:
