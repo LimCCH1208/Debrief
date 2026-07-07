@@ -80,6 +80,9 @@ def test_lesson_signal_map_uses_source_ports(monkeypatch) -> None:
     try:
         assert signal.accessibleName() == "课程信号图谱"
         assert signal.uses_source_ports()
+        assert signal.uses_black_field_grazing()
+        assert signal.minimumWidth() >= 340
+        assert signal.minimumHeight() >= 172
     finally:
         signal.close()
 
@@ -108,8 +111,10 @@ def test_lesson_cockpit_uses_source_nodes(monkeypatch) -> None:
     try:
         assert cockpit.accessibleName() == "课程源场主控台"
         assert cockpit.uses_source_ports()
+        assert cockpit.minimumHeight() >= 334
         assert isinstance(cockpit._signal_map, _LessonSignalMap)
         assert cockpit._signal_map.uses_source_ports()
+        assert cockpit._signal_map.uses_black_field_grazing()
         assert isinstance(cockpit._part_node, _LessonSourceNode)
         assert isinstance(cockpit._duration_node, _LessonSourceNode)
         assert isinstance(cockpit._action_node, _LessonSourceNode)
@@ -394,6 +399,8 @@ def test_lesson_cockpit_source_nodes_do_not_use_round_or_pill_language() -> None
     ):
         assert token not in combined
     assert "class _LessonSourceNode" in combined
+    assert "_paint_black_field_grazing" in combined
+    assert "uses_black_field_grazing" in combined
     assert "drawRect(core)" in combined
     assert "_part_node" in combined
     assert "_duration_node" in combined

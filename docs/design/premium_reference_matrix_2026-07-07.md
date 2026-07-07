@@ -798,6 +798,11 @@ Spline, Vercel, and Nothing without feeling cheap.
   DropZone drops its broad scenic gradient and becomes a local source-coordinate
   layer with a restrained bus line, so dragging a project feels like connecting
   code to an internal system runway instead of entering a generic web hero.
+- Lesson cockpit now has a stronger first-screen learning object instead of a
+  compressed instrument strip. The lesson signal map is larger, carries the same
+  abstract black-field grazing light and sparse grain as the Agent entry, and
+  gives the route core more spatial weight while keeping paragraphs and code
+  evidence readable below it.
 
 ## Visual Evidence Captured
 

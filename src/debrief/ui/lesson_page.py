@@ -1992,21 +1992,25 @@ class _LessonSignalMap(QFrame):
         super().__init__(parent)
         self._scores = dict(scores or {})
         self._compact = compact
-        self.setMinimumSize(248 if not compact else 190, 138 if not compact else 106)
+        self.setMinimumSize(340 if not compact else 214, 172 if not compact else 116)
         self.setAccessibleName("课程信号图谱")
         self.setStyleSheet("background: transparent; border: none;")
 
     def uses_source_ports(self) -> bool:
         return True
 
+    def uses_black_field_grazing(self) -> bool:
+        return True
+
     def sizeHint(self) -> QSize:
-        return QSize(286 if not self._compact else 210, 156 if not self._compact else 116)
+        return QSize(386 if not self._compact else 224, 196 if not self._compact else 116)
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        self._paint_black_field_grazing(painter, rect)
 
         _draw_pixel_text(
             painter,
@@ -2026,9 +2030,9 @@ class _LessonSignalMap(QFrame):
             color=QColor(255, 255, 255, 58),
         )
 
-        inner = rect.adjusted(18, 28, -18, -14)
+        inner = rect.adjusted(24, 34, -24, -18)
         center = QPointF(inner.center().x(), inner.center().y() + 1)
-        radius = min(inner.width() * (0.14 if not self._compact else 0.13), inner.height() * 0.34)
+        radius = min(inner.width() * (0.17 if not self._compact else 0.13), inner.height() * 0.38)
 
         painter.setBrush(Qt.BrushStyle.NoBrush)
         for y_ratio, strength in ((0.26, 0.46), (0.50, 0.74), (0.74, 0.38)):
@@ -2042,10 +2046,10 @@ class _LessonSignalMap(QFrame):
             painter.setPen(QPen(QBrush(lane), 0.56))
             painter.drawLine(QPointF(inner.left(), y), QPointF(inner.right(), y))
 
-        source_field = QRectF(center.x() - radius * 1.32, center.y() - radius * 0.88, radius * 2.64, radius * 1.76)
+        source_field = QRectF(center.x() - radius * 1.56, center.y() - radius * 0.94, radius * 3.12, radius * 1.88)
         field_brush = QLinearGradient(source_field.topLeft(), source_field.bottomRight())
-        field_brush.setColorAt(0.0, QColor(255, 255, 255, 14))
-        field_brush.setColorAt(0.52, QColor(174, 231, 255, 5))
+        field_brush.setColorAt(0.0, QColor(255, 255, 255, 17))
+        field_brush.setColorAt(0.52, QColor(174, 231, 255, 6))
         field_brush.setColorAt(1.0, QColor(0, 0, 0, 26))
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QBrush(field_brush))
@@ -2114,6 +2118,32 @@ class _LessonSignalMap(QFrame):
         painter.drawText(QRectF(center.x() - 78, center.y() + 11, 156, 14), Qt.AlignmentFlag.AlignCenter, label_text)
         painter.end()
 
+    def _paint_black_field_grazing(self, painter: QPainter, rect: QRectF) -> None:
+        wash = QLinearGradient(rect.topLeft(), QPointF(rect.right(), rect.top() + rect.height() * 0.42))
+        wash.setColorAt(0.0, QColor(255, 255, 255, 0))
+        wash.setColorAt(0.36, QColor(255, 255, 255, 11))
+        wash.setColorAt(0.62, QColor(255, 255, 255, 3))
+        wash.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QBrush(wash))
+        painter.drawRect(rect.adjusted(2, 2, -2, -2))
+
+        falloff = QLinearGradient(QPointF(rect.center().x(), rect.top()), QPointF(rect.center().x(), rect.bottom()))
+        falloff.setColorAt(0.0, QColor(0, 0, 0, 0))
+        falloff.setColorAt(0.58, QColor(0, 0, 0, 44))
+        falloff.setColorAt(1.0, QColor(0, 0, 0, 120))
+        painter.setBrush(QBrush(falloff))
+        painter.drawRect(rect)
+
+        grain_phase = int(sum(max(1, min(5, int(self._scores.get(key, 2) or 2))) for key in self._LABELS))
+        painter.setPen(Qt.PenStyle.NoPen)
+        for y in range(int(rect.top()) + 10, int(rect.bottom()) - 8, 13):
+            for x in range(int(rect.left()) + 10, int(rect.right()) - 8, 17):
+                checksum = (x * 11 + y * 19 + grain_phase * 5) % 73
+                if checksum in {0, 11}:
+                    painter.setBrush(QColor(255, 255, 255, 7 + checksum // 11))
+                    painter.drawRect(QRectF(x, y, 1.0, 1.0))
+
 
 class _LessonSourceNode(QLabel):
     def __init__(self, text: str, *, tone: str = "neutral", parent=None):
@@ -2168,12 +2198,13 @@ class _LessonCockpit(_SourceFieldFrame):
         super().__init__(parent, fill_alpha=3, frame_alpha=12, signal_alpha=18, corner=16.0)
         self.setObjectName("LessonCockpit")
         self.setAccessibleName("课程源场主控台")
+        self.setMinimumHeight(334)
         self.setStyleSheet(
             "QFrame#LessonCockpit { background: transparent; border: none; }"
         )
         root = QVBoxLayout(self)
-        root.setContentsMargins(20, 18, 20, 18)
-        root.setSpacing(12)
+        root.setContentsMargins(24, 20, 24, 22)
+        root.setSpacing(14)
 
         part_names = {1: "Part 1 · Python 入门", 2: "Part 2 · 项目代码",
                       3: "Part 3 · 进阶概念", 4: "Part 4 · 综合复盘"}
@@ -2205,9 +2236,9 @@ class _LessonCockpit(_SourceFieldFrame):
 
         console = QHBoxLayout()
         console.setContentsMargins(0, 0, 0, 0)
-        console.setSpacing(14)
+        console.setSpacing(18)
         self._signal_map = _LessonSignalMap(scores)
-        console.addWidget(self._signal_map, 3)
+        console.addWidget(self._signal_map, 4)
 
         tiles = QVBoxLayout()
         tiles.setContentsMargins(0, 0, 0, 0)
