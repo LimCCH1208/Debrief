@@ -88,11 +88,11 @@ class _PracticeReadinessSignal(QWidget):
         field.setColorAt(1.0, _alpha(theme.ACCENT, 5))
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QBrush(field))
-        painter.drawRoundedRect(rect, 8.0, 8.0)
+        painter.drawRect(rect)
 
         painter.save()
         clip = QPainterPath()
-        clip.addRoundedRect(rect.adjusted(3, 3, -3, -3), 8.0, 8.0)
+        clip.addRect(rect.adjusted(3, 3, -3, -3))
         painter.setClipPath(clip)
         painter.setPen(QPen(QColor(255, 255, 255, 8), 0.54))
         for row in range(3):
@@ -188,41 +188,41 @@ class ExercisePlaceholder(QWidget):
         root.setSpacing(0)
         root.addStretch(1)
 
-        self._card = QFrame()
-        self._card.setObjectName("ExerciseReadinessField")
-        self._card.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
-        self._card.setAccessibleName("练习验证实验台待接入场")
-        self._card.setMaximumWidth(760)
-        self._card.setMinimumHeight(300)
-        self._card.setMaximumHeight(336)
-        self._card.setStyleSheet(
+        self._readiness_field = QFrame()
+        self._readiness_field.setObjectName("ExerciseReadinessField")
+        self._readiness_field.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        self._readiness_field.setAccessibleName("练习验证实验台待接入场")
+        self._readiness_field.setMaximumWidth(760)
+        self._readiness_field.setMinimumHeight(300)
+        self._readiness_field.setMaximumHeight(336)
+        self._readiness_field.setStyleSheet(
             "QFrame#ExerciseReadinessField { background: transparent; border: none; }"
             "QLabel { background: transparent; }"
         )
 
-        card_layout = QVBoxLayout(self._card)
-        card_layout.setContentsMargins(18, 14, 18, 14)
-        card_layout.setSpacing(11)
+        field_layout = QVBoxLayout(self._readiness_field)
+        field_layout.setContentsMargins(18, 14, 18, 14)
+        field_layout.setSpacing(11)
 
         eyebrow = QLabel("PRACTICE LAB / ISOLATED PROOF")
         eyebrow.setStyleSheet(
             f"color: {theme.FG_FAINT}; font-size: 10px; font-weight: 700; "
             f"font-family: {theme.FONT_MONO}; letter-spacing: 0px;"
         )
-        card_layout.addWidget(eyebrow)
+        field_layout.addWidget(eyebrow)
 
         self._title = QLabel("把概念送进练习实验台")
         self._title.setWordWrap(True)
         self._title.setStyleSheet(f"color: {theme.FG}; font-size: 22px; font-weight: 780;")
-        card_layout.addWidget(self._title)
+        field_layout.addWidget(self._title)
 
         self._body = QLabel("打开课程后，debrief 会把代码证据改写成可运行的小验证，在隔离 Python 沙箱里证明你真的会了。")
         self._body.setWordWrap(True)
         self._body.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 12px;")
-        card_layout.addWidget(self._body)
+        field_layout.addWidget(self._body)
 
         self._signal = _PracticeReadinessSignal()
-        card_layout.addWidget(self._signal)
+        field_layout.addWidget(self._signal)
 
         self._detail = QLabel("概念 -> 代码证据 -> 隔离沙箱 -> 验证结果 · 等待课程接入")
         self._detail.setWordWrap(True)
@@ -230,9 +230,9 @@ class ExercisePlaceholder(QWidget):
             f"color: {theme.FG_FAINT}; font-size: 10px; "
             f"border-top: 1px solid {theme.BORDER_SOFT}; padding-top: 8px;"
         )
-        card_layout.addWidget(self._detail)
+        field_layout.addWidget(self._detail)
 
-        root.addWidget(self._card, 0, Qt.AlignmentFlag.AlignCenter)
+        root.addWidget(self._readiness_field, 0, Qt.AlignmentFlag.AlignCenter)
         root.addStretch(1)
 
     def uses_source_ports(self) -> bool:

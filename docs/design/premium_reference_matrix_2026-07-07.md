@@ -363,6 +363,8 @@ Spline, Vercel, and Nothing without feeling cheap.
 - The practice-readiness placeholder now stands on its own as a black-field
   proof path: the former gray card, perspective floor, and colored mini-panels
   become source ports, square signal pixels, and one quiet code-proof route.
+  Its container is now `_readiness_field`, and the preview signal uses hard
+  rectangular clipping rather than rounded placeholder-card geometry.
 - The knowledge repair focus surfaces now remove their last capsule/orbit
   residue: the post-practice outcome and concept focus lens now read as source
   traces and field frames instead of rounded sci-fi badges or decorative

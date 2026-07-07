@@ -18,7 +18,7 @@ def test_exercise_placeholder_uses_readiness_surface(monkeypatch) -> None:
         assert widget.accessibleName() == "练习验证准备状态"
         assert "练习验证实验台" in widget.accessibleDescription()
         assert widget.uses_source_ports()
-        assert widget._card.accessibleName() == "练习验证实验台待接入场"
+        assert widget._readiness_field.accessibleName() == "练习验证实验台待接入场"
         assert widget._title.text() == "把概念送进练习实验台"
         assert "隔离 Python 沙箱" in widget._body.text()
         assert "概念 -> 代码证据 -> 隔离沙箱 -> 验证结果" in widget._detail.text()
@@ -43,7 +43,12 @@ def test_exercise_placeholder_source_ports_do_not_use_round_visual_language() ->
     assert "_paint_signal_pixel" in source
     assert "uses_source_ports" in source
     assert "drawEllipse" not in source
+    assert "drawRoundedRect" not in source
     assert "drawArc" not in source
     assert "QRadialGradient" not in source
     assert "glow" not in source
     assert "orbit" not in source
+    assert "_card" not in source
+    assert "card_layout" not in source
+    assert "Card" not in source
+    assert "card" not in source
