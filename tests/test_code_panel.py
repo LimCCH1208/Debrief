@@ -132,6 +132,10 @@ def test_code_panel_project_opens_first_python_file(monkeypatch, tmp_path) -> No
         assert "第 1 行" in panel._code_shell.accessibleDescription()
         assert panel._code_shell.uses_source_ports()
         assert "QScrollBar:horizontal" in panel._code.styleSheet()
+        assert panel._code.uses_source_scrollbar()
+        assert panel._code.uses_black_field_viewport()
+        assert "#010203" not in panel._code.styleSheet()
+        assert "#010204" not in panel.styleSheet()
         assert isinstance(panel._tree.itemDelegate(), _FileEvidenceTreeDelegate)
         assert "QTreeView::item:selected { background: transparent;" in panel._tree.styleSheet()
         assert "QTreeView::branch { background: transparent; image: none; border: none; }" in panel._tree.styleSheet()
@@ -174,3 +178,5 @@ def test_code_panel_evidence_index_avoids_round_glow_language() -> None:
     assert "Card" not in source
     assert "material" not in source
     assert "Material" not in source
+    assert "#010203" not in source
+    assert "#010204" not in source

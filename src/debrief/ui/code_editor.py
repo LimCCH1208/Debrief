@@ -52,6 +52,28 @@ def _paint_signal_pixel(painter: QPainter, point: QPointF, size: float, color: Q
     painter.drawRect(QRectF(point.x() - half, point.y() - half, size, size))
 
 
+def _code_editor_viewport_qss() -> str:
+    return (
+        "QPlainTextEdit { background: rgba(1,2,4,232); color: #F2F2F7; "
+        "border: none; selection-background-color: rgba(255,255,255,34); "
+        "padding: 0; }"
+        "QPlainTextEdit QScrollBar:horizontal { background: transparent; height: 7px; margin: 0; }"
+        "QPlainTextEdit QScrollBar::handle:horizontal { "
+        "background: rgba(214,232,238,32); min-width: 30px; }"
+        "QPlainTextEdit QScrollBar::handle:horizontal:hover { background: rgba(245,248,250,56); }"
+        "QPlainTextEdit QScrollBar::handle:horizontal:pressed { background: rgba(245,248,250,82); }"
+        "QPlainTextEdit QScrollBar::add-line:horizontal, "
+        "QPlainTextEdit QScrollBar::sub-line:horizontal { width: 0; height: 0; }"
+        "QPlainTextEdit QScrollBar:vertical { background: transparent; width: 7px; margin: 0; }"
+        "QPlainTextEdit QScrollBar::handle:vertical { "
+        "background: rgba(214,232,238,32); min-height: 30px; }"
+        "QPlainTextEdit QScrollBar::handle:vertical:hover { background: rgba(245,248,250,56); }"
+        "QPlainTextEdit QScrollBar::handle:vertical:pressed { background: rgba(245,248,250,82); }"
+        "QPlainTextEdit QScrollBar::add-line:vertical, "
+        "QPlainTextEdit QScrollBar::sub-line:vertical { width: 0; height: 0; }"
+    )
+
+
 # ---------- 行号区 ----------
 
 class _LineNumberArea(QWidget):
@@ -132,7 +154,7 @@ class CodeEditor(QPlainTextEdit):
         # Tab 宽度 = 4 字符
         self.setTabStopDistance(QFontMetrics(self.font()).horizontalAdvance(" ") * 4)
         self.setLineWrapMode(QPlainTextEdit.LineWrapMode.NoWrap)
-        self.setStyleSheet(self._viewport_qss())
+        self.setStyleSheet(_code_editor_viewport_qss())
 
         # 子组件
         self._line_number_area = _LineNumberArea(self)
@@ -152,27 +174,19 @@ class CodeEditor(QPlainTextEdit):
     def uses_source_ports(self) -> bool:
         return True
 
-    def uses_dark_viewport(self) -> bool:
-        return "#020304" in self.styleSheet()
-
-    def _viewport_qss(self) -> str:
+    def uses_source_scrollbar(self) -> bool:
+        qss = self.styleSheet()
         return (
-            "QPlainTextEdit { background: #020304; color: #F2F2F7; "
-            "border: none; selection-background-color: rgba(255,255,255,34); "
-            "padding: 0; }"
-            "QPlainTextEdit QScrollBar:horizontal { background: transparent; height: 8px; margin: 0; }"
-            "QPlainTextEdit QScrollBar::handle:horizontal { "
-            "background: rgba(255,255,255,38); min-width: 28px; }"
-            "QPlainTextEdit QScrollBar::handle:horizontal:hover { background: rgba(255,255,255,64); }"
-            "QPlainTextEdit QScrollBar::add-line:horizontal, "
-            "QPlainTextEdit QScrollBar::sub-line:horizontal { width: 0; height: 0; }"
-            "QPlainTextEdit QScrollBar:vertical { background: transparent; width: 8px; margin: 0; }"
-            "QPlainTextEdit QScrollBar::handle:vertical { "
-            "background: rgba(255,255,255,38); min-height: 28px; }"
-            "QPlainTextEdit QScrollBar::handle:vertical:hover { background: rgba(255,255,255,64); }"
-            "QPlainTextEdit QScrollBar::add-line:vertical, "
-            "QPlainTextEdit QScrollBar::sub-line:vertical { width: 0; height: 0; }"
+            "QScrollBar::handle:vertical:hover" in qss
+            and "QScrollBar::handle:horizontal:pressed" in qss
+            and "background: transparent" in qss
         )
+
+    def uses_black_field_viewport(self) -> bool:
+        return "background: rgba(1,2,4,232)" in self.styleSheet()
+
+    def uses_dark_viewport(self) -> bool:
+        return self.uses_black_field_viewport()
 
     # ---------- 行号区 ----------
 
@@ -253,6 +267,17 @@ class CodeEditor(QPlainTextEdit):
         if rect.width() <= 0 or rect.height() <= 0:
             painter.end()
             return
+
+        floor_top = rect.bottom() - min(120.0, rect.height() * 0.32)
+        horizon = QPointF(rect.center().x(), floor_top - 18.0)
+        painter.setPen(QPen(QColor(255, 255, 255, 5), 0.62))
+        for row in range(4):
+            y = floor_top + (rect.bottom() - floor_top) * row / 3
+            painter.drawLine(QPointF(rect.left() + 14.0, y), QPointF(rect.right() - 14.0, y))
+        painter.setPen(QPen(QColor(255, 255, 255, 4), 0.62))
+        for index in range(7):
+            x = rect.left() + 18.0 + (rect.width() - 36.0) * index / 6
+            painter.drawLine(QPointF(x, rect.bottom() - 4.0), horizon)
 
         caret = QRectF(self.cursorRect(self.textCursor()))
         if caret.isValid() and rect.contains(caret.center()):

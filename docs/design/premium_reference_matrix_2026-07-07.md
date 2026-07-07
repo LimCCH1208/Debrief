@@ -365,6 +365,11 @@ Spline, Vercel, and Nothing without feeling cheap.
   port with a thin evidence beam, not a round glow dot beside the code.
 - Editable code scrollbars now use straight source rails with hover-only
   brightness, removing rounded viewport chrome from the primary coding surface.
+- Code reading and editing now share a black-field source viewport:
+  `CodeView` and `CodeEditor` replace hard hex canvas fills with translucent
+  `rgba(1,2,4,232)` surfaces, transparent source rails, pressed/hover feedback,
+  and a very quiet bottom perspective plane so the IDE core has depth without
+  turning into decorative sci-fi chrome.
 - The practice-readiness placeholder now stands on its own as a black-field
   proof path: the former gray card, perspective floor, and colored mini-panels
   become source ports, square signal pixels, and one quiet code-proof route.
@@ -628,6 +633,9 @@ Spline, Vercel, and Nothing without feeling cheap.
   The latest pass removes local index/viewport spines and left-edge intake
   badges, so selected files, empty evidence, and focused code lines all resolve
   through the shared source scan rather than one-off strip accents.
+  The current code-viewport pass also removes `#010203`, `#010204`, and
+  `#020304` from the reader/editor canvas path, making straight transparent
+  source rails and black-field depth part of the tested core UI contract.
 - Replay calendar and day-summary detail now share that same chassis: summary
   metrics, history signal, heatmap field, day hero, text body, recovery state,
   and replay commands inherit one bottom scan and left evidence spine, replacing

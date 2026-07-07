@@ -227,6 +227,28 @@ class _LineNumberArea(QWidget):
         self._editor.line_number_area_paint_event(event)
 
 
+def _code_viewport_qss() -> str:
+    return (
+        "QPlainTextEdit { background: rgba(1,2,4,232); "
+        f"color: {theme.FG}; border: none; "
+        "selection-background-color: rgba(255,255,255,28); }"
+        "QPlainTextEdit QScrollBar:horizontal { background: transparent; height: 7px; margin: 0; }"
+        "QPlainTextEdit QScrollBar::handle:horizontal { "
+        "background: rgba(214,232,238,30); min-width: 30px; }"
+        "QPlainTextEdit QScrollBar::handle:horizontal:hover { background: rgba(245,248,250,52); }"
+        "QPlainTextEdit QScrollBar::handle:horizontal:pressed { background: rgba(245,248,250,78); }"
+        "QPlainTextEdit QScrollBar::add-line:horizontal, "
+        "QPlainTextEdit QScrollBar::sub-line:horizontal { width: 0; height: 0; }"
+        "QPlainTextEdit QScrollBar:vertical { background: transparent; width: 7px; margin: 0; }"
+        "QPlainTextEdit QScrollBar::handle:vertical { "
+        "background: rgba(214,232,238,30); min-height: 30px; }"
+        "QPlainTextEdit QScrollBar::handle:vertical:hover { background: rgba(245,248,250,52); }"
+        "QPlainTextEdit QScrollBar::handle:vertical:pressed { background: rgba(245,248,250,78); }"
+        "QPlainTextEdit QScrollBar::add-line:vertical, "
+        "QPlainTextEdit QScrollBar::sub-line:vertical { width: 0; height: 0; }"
+    )
+
+
 class CodeView(QPlainTextEdit):
     line_clicked = Signal(int)
     line_hovered = Signal(int)
@@ -239,21 +261,7 @@ class CodeView(QPlainTextEdit):
         self.setFrameShape(QFrame.Shape.NoFrame)
         self.setMouseTracking(True)
         self.viewport().setMouseTracking(True)
-        self.setStyleSheet(
-            "QPlainTextEdit { background: #010203; "
-            f"color: {theme.FG}; border: none; "
-            "selection-background-color: rgba(255,255,255,28); }"
-            "QPlainTextEdit QScrollBar:horizontal { background: #010203; height: 8px; margin: 0; }"
-            "QPlainTextEdit QScrollBar::handle:horizontal { "
-            "background: rgba(255,255,255,34); min-width: 28px; }"
-            "QPlainTextEdit QScrollBar::add-line:horizontal, "
-            "QPlainTextEdit QScrollBar::sub-line:horizontal { width: 0; height: 0; }"
-            "QPlainTextEdit QScrollBar:vertical { background: #010203; width: 8px; margin: 0; }"
-            "QPlainTextEdit QScrollBar::handle:vertical { "
-            "background: rgba(255,255,255,34); min-height: 28px; }"
-            "QPlainTextEdit QScrollBar::add-line:vertical, "
-            "QPlainTextEdit QScrollBar::sub-line:vertical { width: 0; height: 0; }"
-        )
+        self.setStyleSheet(_code_viewport_qss())
         f = QFont()
         families = [name.strip().strip('"') for name in theme.FONT_MONO.split(",")]
         f.setFamilies(families)
@@ -270,6 +278,17 @@ class CodeView(QPlainTextEdit):
         # 当前行使用极淡冷白面提示，避免教学代码区出现强色块。
         self.cursorPositionChanged.connect(self._refresh_line_highlights)
         self._refresh_line_highlights()
+
+    def uses_source_scrollbar(self) -> bool:
+        qss = self.styleSheet()
+        return (
+            "QScrollBar::handle:vertical:hover" in qss
+            and "QScrollBar::handle:horizontal:pressed" in qss
+            and "background: transparent" in qss
+        )
+
+    def uses_black_field_viewport(self) -> bool:
+        return "background: rgba(1,2,4,232)" in self.styleSheet()
 
     def _on_cursor_changed(self):
         cur = self.textCursor()
@@ -1121,7 +1140,7 @@ class CodePanel(QWidget):
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setStyleSheet("CodePanel { background: #010204; }")
+        self.setStyleSheet("CodePanel { background: rgba(1,2,4,255); }")
         layout = QVBoxLayout(self)
         layout.setContentsMargins(10, 10, 6, 10)
         layout.setSpacing(9)

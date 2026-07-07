@@ -18,7 +18,10 @@ def test_code_editor_exposes_source_port_viewport(monkeypatch) -> None:
 
     try:
         assert editor.uses_source_ports()
+        assert editor.uses_source_scrollbar()
+        assert editor.uses_black_field_viewport()
         assert editor.uses_dark_viewport()
+        assert "#020304" not in editor.styleSheet()
         assert editor.line_number_area_width() > 0
         editor.grab()
     finally:
@@ -38,3 +41,4 @@ def test_code_editor_current_line_signal_avoids_round_visual_language() -> None:
     assert "material" not in source
     assert "Material" not in source
     assert "border-radius" not in source
+    assert "#020304" not in source
