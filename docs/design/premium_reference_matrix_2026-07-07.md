@@ -49,6 +49,9 @@ Vercel, and Nothing without feeling cheap.
   shared premium base: quiet fill, hairline edge, and optional active state.
 - Run, repair, output, editor, and sandbox frames now rely on text, dots, and
   thin separators instead of cockpit-style chrome.
+- The knowledge repair surface now follows the same rule: overview, DNA strip,
+  concept stage, empty ledger, and ledger rows use quiet product planes while
+  the selected Concept Reactor remains the single allowed focal object.
 
 ## Source URLs
 
