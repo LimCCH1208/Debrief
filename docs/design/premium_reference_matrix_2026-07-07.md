@@ -680,6 +680,11 @@ Spline, Vercel, and Nothing without feeling cheap.
   curriculum repair reasons, chat source nodes, knowledge summaries, import
   issue stages, and shared section titles use top/bottom scan hairlines so the
   app reads as one Codex/Cursor console instead of mixed warning strips.
+- Knowledge-tree hierarchy now reads as a source-coordinate ledger rather than
+  a native tree widget: domain rows use top scan lines and source ports,
+  subdomains use inline `SOURCE` labels, selected concepts use a top scan
+  instead of a left active rail, and indentation is reduced for Linear-like
+  row density.
 
 ## Visual Evidence Captured
 

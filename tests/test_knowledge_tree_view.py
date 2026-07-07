@@ -162,6 +162,7 @@ def test_knowledge_tree_view_updates_concept_signal(monkeypatch) -> None:
         assert view._tree.isHeaderHidden()
         assert view._tree.horizontalScrollBarPolicy() == Qt.ScrollBarPolicy.ScrollBarAlwaysOff
         assert view._tree.frameShape() == QFrame.Shape.NoFrame
+        assert view._tree.indentation() == 8
         assert isinstance(view._tree.itemDelegate(), _KnowledgeTreeItemDelegate)
         assert "item:selected { background: transparent" in view._tree.styleSheet()
         assert view._tree.topLevelItem(0).data(0, _ROW_KIND_ROLE) == "domain"
@@ -269,6 +270,11 @@ def test_knowledge_tree_view_source_ports_do_not_use_round_visual_language() -> 
         "Card",
         "border-radius",
         "border-left",
+        "line_x",
+        "rect.left() - 8",
+        "rect.left() - 11",
     )
     for term in banned_terms:
         assert term not in source
+    assert "top_scan = QLinearGradient" in source
+    assert 'painter.drawText(\n            QRectF(rect.left() + 18' in source

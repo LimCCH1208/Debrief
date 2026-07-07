@@ -1519,14 +1519,23 @@ class _KnowledgeTreeItemDelegate(QStyledItemDelegate):
         rect = QRectF(option.rect).adjusted(14, 7, -10, -5)
         painter.save()
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-        painter.setPen(QPen(QColor(255, 255, 255, 14), 0.8))
-        painter.drawLine(QPointF(rect.left() + 2, rect.bottom()), QPointF(rect.right(), rect.bottom()))
+        top_scan = QLinearGradient(QPointF(rect.left(), rect.top()), QPointF(rect.right(), rect.top()))
+        top_scan.setColorAt(0.0, QColor(255, 255, 255, 0))
+        top_scan.setColorAt(0.08, QColor(255, 255, 255, 38))
+        top_scan.setColorAt(0.42, QColor(174, 231, 255, 10))
+        top_scan.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(top_scan), 0.72))
+        painter.drawLine(QPointF(rect.left(), rect.top()), QPointF(rect.right(), rect.top()))
+        painter.setPen(QPen(QColor(255, 255, 255, 11), 0.62))
+        painter.drawLine(QPointF(rect.left(), rect.bottom()), QPointF(rect.right(), rect.bottom()))
 
-        accent = QLinearGradient(QPointF(rect.left(), rect.top()), QPointF(rect.left(), rect.bottom()))
-        accent.setColorAt(0.0, QColor(255, 255, 255, 106))
-        accent.setColorAt(1.0, QColor(255, 255, 255, 30))
-        painter.setPen(QPen(QBrush(accent), 1.2))
-        painter.drawLine(QPointF(rect.left(), rect.top() + 3), QPointF(rect.left(), rect.bottom() - 4))
+        _paint_source_port(
+            painter,
+            QRectF(rect.left() + 1.0, rect.top() + 14.0, 11.0, 11.0),
+            active=True,
+            engaged=False,
+            tone=theme.FG_DIM,
+        )
 
         title_font = QFont()
         title_font.setPointSize(10)
@@ -1534,7 +1543,7 @@ class _KnowledgeTreeItemDelegate(QStyledItemDelegate):
         painter.setFont(title_font)
         painter.setPen(QColor(theme.FG))
         painter.drawText(
-            QRectF(rect.left() + 14, rect.top() + 1, rect.width() * 0.56, 16),
+            QRectF(rect.left() + 20, rect.top() + 2, rect.width() * 0.56, 16),
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
             _shorten(str(meta.get("domain") or index.data()), 24),
         )
@@ -1544,7 +1553,7 @@ class _KnowledgeTreeItemDelegate(QStyledItemDelegate):
         painter.setFont(meta_font)
         painter.setPen(QColor(theme.FG_FAINT))
         painter.drawText(
-            QRectF(rect.left() + 14, rect.top() + 21, rect.width() * 0.56, 12),
+            QRectF(rect.left() + 20, rect.top() + 22, rect.width() * 0.56, 12),
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
             f"{meta.get('count', 0)} 个概念 · {meta.get('mastered', 0)} 已固化 · {meta.get('rate', 0)}%",
         )
@@ -1562,17 +1571,33 @@ class _KnowledgeTreeItemDelegate(QStyledItemDelegate):
         painter.restore()
 
     def _paint_subdomain(self, painter: QPainter, option: QStyleOptionViewItem, index) -> None:
-        rect = QRectF(option.rect).adjusted(20, 3, -8, -3)
+        rect = QRectF(option.rect).adjusted(18, 3, -8, -3)
         painter.save()
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-        painter.setPen(QPen(_alpha(theme.FG_FAINT, 34), 1.0))
-        painter.drawLine(QPointF(rect.left() - 8, rect.center().y()), QPointF(rect.left() + 6, rect.center().y()))
+        painter.setPen(QPen(QColor(255, 255, 255, 10), 0.62))
+        painter.drawLine(QPointF(rect.left(), rect.bottom()), QPointF(rect.right() - 8, rect.bottom()))
+        _paint_source_port(
+            painter,
+            QRectF(rect.left(), rect.center().y() - 4.4, 8.8, 8.8),
+            active=False,
+            tone=theme.FG_DIM,
+        )
         font = QFont()
-        font.setPointSize(9)
+        font.setPointSize(8)
         font.setBold(True)
         painter.setFont(font)
+        painter.setPen(QColor(theme.FG_FAINT))
+        painter.drawText(
+            QRectF(rect.left() + 18, rect.top(), 72, rect.height()),
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+            "SOURCE",
+        )
         painter.setPen(QColor(theme.FG_DIM))
-        painter.drawText(rect, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, str(index.data() or "概念组"))
+        painter.drawText(
+            QRectF(rect.left() + 82, rect.top(), rect.width() - 90, rect.height()),
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+            str(index.data() or "概念组"),
+        )
         painter.restore()
 
     def _paint_concept(self, painter: QPainter, option: QStyleOptionViewItem, index) -> None:
@@ -1602,10 +1627,14 @@ class _KnowledgeTreeItemDelegate(QStyledItemDelegate):
             painter.setPen(QPen(QColor(255, 255, 255, 10), 0.65))
             painter.drawLine(QPointF(rect.left() + 28, rect.bottom()), QPointF(rect.right() - 8, rect.bottom()))
 
-        line_x = rect.left() - 11
         if selected:
-            painter.setPen(QPen(_alpha(tone, 82), 1.0))
-            painter.drawLine(QPointF(line_x, rect.top() + 6), QPointF(line_x, rect.bottom() - 6))
+            scan = QLinearGradient(QPointF(rect.left() + 26, rect.top() + 1), QPointF(rect.right() - 8, rect.top() + 1))
+            scan.setColorAt(0.0, QColor(255, 255, 255, 0))
+            scan.setColorAt(0.18, _alpha(tone, 46))
+            scan.setColorAt(0.58, QColor(255, 255, 255, 22))
+            scan.setColorAt(1.0, QColor(255, 255, 255, 0))
+            painter.setPen(QPen(QBrush(scan), 0.86))
+            painter.drawLine(QPointF(rect.left() + 26, rect.top() + 1), QPointF(rect.right() - 8, rect.top() + 1))
 
         node_center = QPointF(rect.left() + 16, rect.center().y())
         node_size = 14.0 if selected else 12.0
@@ -1766,7 +1795,7 @@ class KnowledgeTreeView(QWidget):
         )
         self._tree.setRootIsDecorated(False)
         self._tree.setFrameShape(QFrame.Shape.NoFrame)
-        self._tree.setIndentation(16)
+        self._tree.setIndentation(8)
         self._tree.setUniformRowHeights(False)
         self._tree.setAllColumnsShowFocus(True)
         self._tree.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
