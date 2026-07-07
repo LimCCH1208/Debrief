@@ -123,10 +123,10 @@ Spline, Vercel, and Nothing without feeling cheap.
   failure copy, local path, recovery path, return command, and intake signal
   share one quiet dark field so an error state still feels like part of the
   product memory system.
-- The first-use onboarding overlay now behaves as a standalone guide scene:
-  the selected lesson is framed as a soft target lens, the tooltip becomes a
-  quiet translucent route panel, and a single thin guide path connects action
-  to context without scanner-like chrome.
+- The first-use onboarding overlay now behaves as a route-aperture layer:
+  the selected lesson is framed by hard-edged source brackets, the guide panel
+  uses a low-opacity source field with micro-grid context, and the relation
+  line is a straight IDE-like protocol path instead of a rounded tooltip scene.
 - The first-open Agent entry now uses a unified source-wafer icon system:
   Claude Code, Codex, Cursor, VS Code, and Hermes read as distinct memory
   apertures inside one protocol, while the page surfaces retreat from gray

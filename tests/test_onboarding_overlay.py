@@ -36,8 +36,10 @@ def test_onboarding_tooltip_uses_repair_path_progress(monkeypatch, tmp_path) -> 
         assert tooltip.accessibleName() == "课程页新手引导"
         assert overlay.uses_source_ports()
         assert tooltip.uses_source_ports()
+        assert tooltip.uses_route_aperture()
         assert tooltip._scope_label.text() == "课程导览"
         assert tooltip._step_label.text() == "STEP 1/3"
+        assert tooltip._route_label.text() == "LOCAL CODE -> AI TRACE -> REVIEW ROUTE"
         assert isinstance(tooltip._skip_btn, _GuideSkipCommandButton)
         assert tooltip._skip_btn.accessibleName() == "跳过新手引导"
         assert tooltip._skip_btn.uses_source_ports()
@@ -77,7 +79,13 @@ def test_onboarding_overlay_source_ports_do_not_use_round_visual_language() -> N
     assert "QRadialGradient" not in source
     assert "glow" not in source
     assert "orbit" not in source
+    assert "material" not in source
+    assert "Material" not in source
+    assert "_paint_product_surface" not in source
+    assert "pill" not in source
+    assert "Pill" not in source
     assert "uses_source_ports" in source
+    assert "uses_route_aperture" in source
 
 
 def test_onboarding_finish_marks_seen(monkeypatch, tmp_path) -> None:
