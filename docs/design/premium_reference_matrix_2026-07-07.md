@@ -114,6 +114,10 @@ Vercel, and Nothing without feeling cheap.
 - The Agent entry source graph now reads as a dematerialized topology field:
   the outer module chrome is reduced to a near-invisible boundary while the
   memory nodes, dotted space, and source route carry the page's first signal.
+- Agent source selection now reads as black-field source nodes rather than
+  gray product cards: the icon wafer, provenance rail, project-count ring, and
+  active route line sit on a near-black plane with only local light and
+  hairline depth.
 
 ## Visual Evidence Captured
 

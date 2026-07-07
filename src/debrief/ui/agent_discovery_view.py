@@ -2371,27 +2371,43 @@ class AgentCard(QFrame):
         accent = QColor(_agent_accent(self._agent_id))
         lift = self._active or self._hovered
 
-        _paint_product_surface(
-            painter,
-            rect,
-            active=self.hasFocus(),
-            fill_alpha=5 if lift else 3,
-            edge_alpha=18 if lift else 11,
-            radius=8.0,
-        )
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(3, 4, 6, 232 if lift else 206))
+        painter.drawRoundedRect(rect, 8.0, 8.0)
+
+        wash = QLinearGradient(rect.topLeft(), rect.topRight())
+        wash.setColorAt(0.0, QColor(255, 255, 255, 0))
+        wash.setColorAt(0.26, QColor(224, 229, 232, 6 if lift else 3))
+        wash.setColorAt(0.58, QColor(224, 229, 232, 2 if lift else 1))
+        wash.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setBrush(QBrush(wash))
+        painter.drawRoundedRect(rect.adjusted(1.0, 1.0, -1.0, -1.0), 7.0, 7.0)
+
+        if lift:
+            local_glow = QRadialGradient(QPointF(rect.left() + 58, rect.top() + 35), rect.width() * 0.42)
+            local_glow.setColorAt(0.0, QColor(229, 233, 236, 12 if self._active else 7))
+            local_glow.setColorAt(0.46, QColor(229, 233, 236, 4 if self._active else 2))
+            local_glow.setColorAt(1.0, QColor(229, 233, 236, 0))
+            painter.setBrush(QBrush(local_glow))
+            painter.drawRoundedRect(rect.adjusted(1.0, 1.0, -1.0, -1.0), 7.0, 7.0)
+
+        rim = QLinearGradient(rect.topLeft(), rect.bottomRight())
+        rim.setColorAt(0.0, QColor(255, 255, 255, 26 if lift else 15))
+        rim.setColorAt(0.45, QColor(255, 255, 255, 7 if lift else 4))
+        rim.setColorAt(1.0, QColor(255, 255, 255, 18 if lift else 10))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(QBrush(rim), 0.75))
+        painter.drawRoundedRect(rect, 8.0, 8.0)
+
         if self.hasFocus():
             painter.setBrush(Qt.BrushStyle.NoBrush)
             painter.setPen(QPen(QColor(theme.FOCUS_RING), 1.0))
             painter.drawRoundedRect(rect.adjusted(1.0, 1.0, -1.0, -1.0), 7.0, 7.0)
-        if lift:
-            painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(255, 255, 255, 3))
-            painter.drawRoundedRect(rect.adjusted(1.0, 1.0, -1.0, -1.0), 7.0, 7.0)
         if self._active:
-            active = _with_alpha(accent, 92)
+            active = _with_alpha(accent, 74)
             painter.setPen(QPen(active, 1.1))
             painter.drawLine(QPointF(rect.left() + 14, rect.bottom() - 1.2), QPointF(rect.right() - 14, rect.bottom() - 1.2))
-            painter.setPen(QPen(QColor(255, 255, 255, 28), 0.72))
+            painter.setPen(QPen(QColor(255, 255, 255, 18), 0.72))
             painter.drawLine(QPointF(rect.left() + 15, rect.top() + 1.2), QPointF(rect.left() + 72, rect.top() + 1.2))
 
         painter.end()
