@@ -25,6 +25,8 @@ def test_agent_discovery_shows_designed_empty_state(monkeypatch) -> None:
         assert receipt.accessibleName() == "项目记忆接入凭证"
         assert "agent 记忆" in receipt.accessibleDescription()
         assert view._drop_signal.accessibleName() == "项目拖入接入坞"
+        assert view._hero_signal.accessibleName() == "AI 项目记忆源图谱"
+        assert "本地项目记忆汇入" in view._hero_signal.accessibleDescription()
         pixel_labels = {label.text() for label in view.findChildren(_PixelLabel)}
         assert "DEBRIEF / PROJECT MEMORY" in pixel_labels
         assert "SOURCE NODES" in pixel_labels
@@ -110,6 +112,7 @@ def test_agent_discovery_empty_trace_respects_reduced_motion(monkeypatch) -> Non
         trace.set_animation_phase(1.2)
         assert trace.isVisible()
         assert not trace._timer.isActive()
+        assert not view._hero_signal._timer.isActive()
     finally:
         view.close()
 

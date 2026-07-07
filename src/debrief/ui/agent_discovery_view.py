@@ -324,106 +324,128 @@ class _HeroSignalField(QFrame):
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
 
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(3, 4, 6, 176))
-        painter.drawRoundedRect(rect, 9, 9)
-        painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(QPen(QColor(255, 255, 255, 7), 0.58))
-        painter.drawRoundedRect(rect, 9, 9)
+        inner = rect.adjusted(12, 9, -12, -11)
+        field_wash = QRadialGradient(QPointF(inner.center().x() + inner.width() * 0.08, inner.center().y()), inner.width() * 0.48)
+        field_wash.setColorAt(0.0, QColor(255, 255, 255, 7))
+        field_wash.setColorAt(0.40, QColor(142, 174, 197, 4))
+        field_wash.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setBrush(QBrush(field_wash))
+        painter.drawEllipse(inner.adjusted(inner.width() * 0.08, 2, -inner.width() * 0.08, -2))
 
-        inner = rect.adjusted(14, 12, -14, -12)
-        painter.setPen(Qt.PenStyle.NoPen)
-        bloom = QRadialGradient(QPointF(inner.center().x(), inner.center().y() - 3), inner.width() * 0.46)
-        bloom.setColorAt(0.0, QColor(255, 255, 255, 10))
-        bloom.setColorAt(0.36, QColor(138, 167, 184, 6))
-        bloom.setColorAt(1.0, QColor(255, 255, 255, 0))
-        painter.setBrush(QBrush(bloom))
-        painter.drawEllipse(inner.adjusted(inner.width() * 0.18, 2, -inner.width() * 0.18, -2))
+        top_edge = QLinearGradient(QPointF(inner.left(), inner.top()), QPointF(inner.right(), inner.top()))
+        top_edge.setColorAt(0.0, QColor(255, 255, 255, 0))
+        top_edge.setColorAt(0.18, QColor(255, 255, 255, 7))
+        top_edge.setColorAt(0.52, QColor(255, 255, 255, 12))
+        top_edge.setColorAt(0.86, QColor(174, 231, 255, 8))
+        top_edge.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(top_edge), 0.56))
+        painter.drawLine(QPointF(inner.left(), inner.top() + 0.5), QPointF(inner.right(), inner.top() + 0.5))
 
-        painter.setPen(QPen(QColor(255, 255, 255, 12), 0.65))
-        for x in range(int(inner.left()) + 8, int(inner.right()), 16):
-            for y in range(int(inner.top()) + 6, int(inner.bottom()), 16):
+        bottom_edge = QLinearGradient(QPointF(inner.left(), inner.bottom()), QPointF(inner.right(), inner.bottom()))
+        bottom_edge.setColorAt(0.0, QColor(255, 255, 255, 0))
+        bottom_edge.setColorAt(0.30, QColor(255, 255, 255, 5))
+        bottom_edge.setColorAt(0.72, QColor(174, 231, 255, 7))
+        bottom_edge.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(bottom_edge), 0.48))
+        painter.drawLine(QPointF(inner.left() + 8, inner.bottom() - 0.5), QPointF(inner.right() - 8, inner.bottom() - 0.5))
+
+        painter.setPen(QPen(QColor(255, 255, 255, 10), 0.58))
+        corner = 18.0
+        painter.drawLine(QPointF(inner.left(), inner.top() + 8), QPointF(inner.left(), inner.top() + corner))
+        painter.drawLine(QPointF(inner.left(), inner.top()), QPointF(inner.left() + corner, inner.top()))
+        painter.drawLine(QPointF(inner.right() - corner, inner.top()), QPointF(inner.right(), inner.top()))
+        painter.drawLine(QPointF(inner.right(), inner.top() + 8), QPointF(inner.right(), inner.top() + corner))
+
+        for x in range(int(inner.left()) + 10, int(inner.right()), 18):
+            for y in range(int(inner.top()) + 8, int(inner.bottom()), 18):
                 shimmer = (1 + math.sin(self._phase + x * 0.031 + y * 0.047)) / 2
-                alpha = 5 + int(shimmer * 14)
-                if (x * 13 + y * 19) % 11 == 0:
-                    alpha += 10
-                painter.setPen(QPen(QColor(255, 255, 255, min(alpha, 28)), 1))
+                alpha = 4 + int(shimmer * 10)
+                if (x * 13 + y * 19) % 17 == 0:
+                    alpha += 8
+                painter.setPen(QPen(QColor(255, 255, 255, min(alpha, 22)), 1))
                 painter.drawPoint(QPointF(x, y))
 
         scan = QLinearGradient(QPointF(inner.left(), inner.center().y()), QPointF(inner.right(), inner.center().y()))
         scan.setColorAt(0.0, QColor(255, 255, 255, 0))
-        scan.setColorAt(0.43, QColor(255, 255, 255, 4))
-        scan.setColorAt(0.50, QColor(255, 255, 255, 18))
-        scan.setColorAt(0.57, QColor(255, 255, 255, 4))
+        scan.setColorAt(0.43, QColor(255, 255, 255, 3))
+        scan.setColorAt(0.50, QColor(255, 255, 255, 13))
+        scan.setColorAt(0.57, QColor(255, 255, 255, 3))
         scan.setColorAt(1.0, QColor(255, 255, 255, 0))
-        y_scan = inner.top() + 18 + ((self._phase / (math.pi * 2)) * max(1, inner.height() - 36))
+        y_scan = inner.top() + 16 + ((self._phase / (math.pi * 2)) * max(1, inner.height() - 34))
         painter.setPen(QPen(QBrush(scan), 0.9))
-        painter.drawLine(QPointF(inner.left() + 5, y_scan), QPointF(inner.right() - 5, y_scan))
+        painter.drawLine(QPointF(inner.left() + 22, y_scan), QPointF(inner.right() - 22, y_scan))
 
-        center = QPointF(inner.center().x() + inner.width() * 0.02, inner.center().y() - 1)
-        radius_x = inner.width() * 0.27
-        radius_y = inner.height() * 0.31
-        painter.setBrush(Qt.BrushStyle.NoBrush)
-
-        prism = QPolygonF([
-            QPointF(center.x(), center.y() - radius_y * 0.78),
-            QPointF(center.x() + radius_x * 0.72, center.y() + radius_y * 0.56),
-            QPointF(center.x() - radius_x * 0.72, center.y() + radius_y * 0.56),
-        ])
-        prism_fill = QLinearGradient(prism.boundingRect().topLeft(), prism.boundingRect().bottomRight())
-        prism_fill.setColorAt(0.0, QColor(255, 255, 255, 7))
-        prism_fill.setColorAt(0.55, QColor(255, 255, 255, 2))
-        prism_fill.setColorAt(1.0, QColor(0, 0, 0, 60))
-        painter.setBrush(QBrush(prism_fill))
-        painter.setPen(QPen(QColor(255, 255, 255, 22), 0.9))
-        painter.drawPolygon(prism)
-        painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(QPen(QColor(255, 255, 255, 9), 0.7))
-        painter.drawLine(prism.at(0), QPointF(center.x(), center.y() + radius_y * 0.08))
-        painter.drawLine(prism.at(1), QPointF(center.x(), center.y() + radius_y * 0.08))
-        painter.drawLine(prism.at(2), QPointF(center.x(), center.y() + radius_y * 0.08))
-
-        labels = (
-            ("CLAUDE", -2.48, "#C9D1D6"),
-            ("CODEX", -1.08, "#F0F3F5"),
-            ("CURSOR", 0.42, "#B8C3CA"),
-            ("LOCAL", 1.64, "#D1D5D8"),
-            ("REVIEW", 2.62, "#E7EAEC"),
+        labels: tuple[tuple[str, float, float, str], ...] = (
+            ("CLAUDE", 0.34, 0.28, "#C9D1D6"),
+            ("CODEX", 0.60, 0.20, "#F0F3F5"),
+            ("CURSOR", 0.78, 0.49, "#B8C3CA"),
+            ("LOCAL", 0.50, 0.66, "#D1D5D8"),
+            ("REVIEW", 0.32, 0.53, "#E7EAEC"),
         )
         nodes: list[tuple[str, QPointF, str]] = []
-        for text, angle, tone in labels:
-            offset = math.sin(self._phase + angle) * 2.2
-            point = QPointF(
-                center.x() + math.cos(angle) * (radius_x * 0.82),
-                center.y() + math.sin(angle) * (radius_y * 0.92) + offset,
+        for index, (text, px, py, tone) in enumerate(labels):
+            drift = QPointF(
+                math.sin(self._phase + index * 0.83) * 1.6,
+                math.cos(self._phase * 0.76 + index * 0.61) * 1.2,
             )
+            point = QPointF(
+                inner.left() + inner.width() * px,
+                inner.top() + inner.height() * py,
+            ) + drift
             nodes.append((text, point, tone))
 
-        route = QPainterPath()
-        for idx, (_text, point, _tone) in enumerate(nodes):
-            if idx == 0:
-                route.moveTo(point)
-            else:
-                prev = nodes[idx - 1][1]
-                mid = QPointF((prev.x() + point.x()) / 2, center.y() + math.sin(idx + self._phase) * 18)
-                route.quadTo(mid, point)
-        painter.setPen(QPen(QColor(255, 255, 255, 22), 0.76))
-        painter.drawPath(route)
-        painter.setPen(QPen(QColor(255, 255, 255, 6), 1.8))
-        painter.drawPath(route)
+        center = QPointF(inner.center().x() + inner.width() * 0.05, inner.center().y() + 1.5)
+        core = QRadialGradient(center, inner.width() * 0.25)
+        core.setColorAt(0.0, QColor(255, 255, 255, 11))
+        core.setColorAt(0.44, QColor(174, 231, 255, 5))
+        core.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QBrush(core))
+        painter.drawEllipse(center, inner.width() * 0.28, inner.height() * 0.40)
+
+        horizon_y = inner.bottom() - 33
+        horizon = QLinearGradient(QPointF(inner.left() + 20, horizon_y), QPointF(inner.right() - 20, horizon_y))
+        horizon.setColorAt(0.0, QColor(255, 255, 255, 0))
+        horizon.setColorAt(0.18, QColor(255, 255, 255, 12))
+        horizon.setColorAt(0.54, QColor(255, 255, 255, 42))
+        horizon.setColorAt(0.82, QColor(174, 231, 255, 16))
+        horizon.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(horizon), 0.82))
+        painter.drawLine(QPointF(inner.left() + 20, horizon_y), QPointF(inner.right() - 20, horizon_y))
+
+        edges = ((0, 1), (0, 3), (4, 1), (4, 3), (1, 2), (3, 2), (2, 1))
+        for index, (start, end) in enumerate(edges):
+            a = nodes[start][1]
+            b = nodes[end][1]
+            edge = QLinearGradient(a, b)
+            edge.setColorAt(0.0, QColor(255, 255, 255, 0))
+            edge.setColorAt(0.45, QColor(255, 255, 255, 11 + (index % 3) * 3))
+            edge.setColorAt(1.0, QColor(255, 255, 255, 0))
+            painter.setPen(QPen(QBrush(edge), 0.62))
+            painter.drawLine(a, b)
 
         for idx, (text, point, tone) in enumerate(nodes):
             active = idx in (1, 2)
             pulse = (1 + math.sin(self._phase + idx * 0.8)) / 2
-            radius = 5.2 + (pulse * 0.8 if active and not self._reduced_motion else 0)
+            radius = 5.1 + (pulse * 0.6 if active and not self._reduced_motion else 0)
             painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(0, 0, 0, 120))
-            painter.drawEllipse(QPointF(point.x() + 1.0, point.y() + 1.3), radius + 1.6, radius + 1.6)
-            painter.setBrush(_with_alpha(tone, 118 if active else 58))
-            painter.setPen(QPen(_with_alpha(tone, 164 if active else 82), 1.0))
+            node_glow = QRadialGradient(point, 18.0)
+            node_glow.setColorAt(0.0, _with_alpha(tone, 30 if active else 14))
+            node_glow.setColorAt(1.0, QColor(255, 255, 255, 0))
+            painter.setBrush(QBrush(node_glow))
+            painter.drawEllipse(point, 16.0, 16.0)
+
+            painter.setBrush(QColor(0, 0, 0, 106))
+            painter.drawEllipse(QPointF(point.x() + 0.8, point.y() + 1.1), radius + 1.4, radius + 1.4)
+            painter.setBrush(_with_alpha(tone, 98 if active else 46))
+            painter.setPen(QPen(_with_alpha(tone, 176 if active else 74), 0.84))
             painter.drawEllipse(point, radius, radius)
-            painter.setBrush(QColor(255, 255, 255, 210 if active else 118))
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.setPen(QPen(_with_alpha(tone, 62 if active else 28), 0.56))
+            painter.drawEllipse(point, radius + 4.4, radius + 4.4)
+            painter.setBrush(QColor(255, 255, 255, 210 if active else 116))
             painter.setPen(Qt.PenStyle.NoPen)
-            painter.drawEllipse(point, 1.55, 1.55)
+            painter.drawEllipse(point, 1.36, 1.36)
 
             label_size = _pixel_text_size(text, scale=1)
             _draw_pixel_text(
@@ -435,9 +457,9 @@ class _HeroSignalField(QFrame):
             )
 
         pulse_t = (self._phase / (math.pi * 2)) % 1.0
-        line_y = inner.bottom() - 18
-        left = inner.left() + 22
-        right = inner.right() - 22
+        line_y = inner.bottom() - 16
+        left = inner.left() + 26
+        right = inner.right() - 26
         upper = QPainterPath()
         lower = QPainterPath()
         samples = 36
@@ -455,19 +477,19 @@ class _HeroSignalField(QFrame):
                 upper.lineTo(a)
                 lower.lineTo(b)
             if idx % 6 == 0 and 0 < idx < samples:
-                painter.setPen(QPen(QColor(255, 255, 255, 18), 0.6))
+                painter.setPen(QPen(QColor(255, 255, 255, 14), 0.56))
                 painter.drawLine(a, b)
-        painter.setPen(QPen(QColor(255, 255, 255, 36), 0.65))
+        painter.setPen(QPen(QColor(255, 255, 255, 30), 0.6))
         painter.drawPath(upper)
-        painter.setPen(QPen(QColor(255, 255, 255, 24), 0.65))
+        painter.setPen(QPen(QColor(255, 255, 255, 19), 0.6))
         painter.drawPath(lower)
 
         pulse_x = left + (right - left) * pulse_t
-        painter.setPen(QPen(QColor(255, 255, 255, 20), 0.65))
+        painter.setPen(QPen(QColor(255, 255, 255, 16), 0.58))
         painter.drawLine(QPointF(left, line_y), QPointF(right, line_y))
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(242, 242, 247, 154))
-        painter.drawEllipse(QPointF(pulse_x, line_y), 1.7, 1.7)
+        painter.setBrush(QColor(242, 242, 247, 136))
+        painter.drawEllipse(QPointF(pulse_x, line_y), 1.45, 1.45)
 
         painter.end()
 
