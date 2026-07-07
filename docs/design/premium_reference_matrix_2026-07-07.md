@@ -567,6 +567,10 @@ Spline, Vercel, and Nothing without feeling cheap.
   rest of the app: provider cells, empty-memory intake, and secondary project
   rows drop local left-edge bars, while Codex and project-evidence glyphs use
   path-built linework instead of polygon badge shapes.
+- The selected-project diagnosis core now reads as a source matrix rather than
+  a logo-like agent emblem: its center is a restrained evidence grid, scan line,
+  proof rail, and low-brightness data points, keeping first-screen futurism
+  close to Cursor/Codex instrumentation instead of decorative sci-fi symbolism.
 - Global Qt chrome now follows the same hard-edged source default:
   scrollbar handles, text inputs, menu items, and primary/secondary buttons no
   longer use rounded QSS or radius tokens before page-specific custom drawing

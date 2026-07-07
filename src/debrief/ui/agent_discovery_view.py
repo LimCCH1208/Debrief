@@ -2101,83 +2101,106 @@ class _DiagnosisLearningField(QFrame):
     def _paint_agent_core(self, painter: QPainter, center: QPointF, radius: float) -> None:
         total = sum(self._scores.values())
         progress = max(0.08, min(1.0, total / 25))
-        field_box = QRectF(center.x() - radius, center.y() - radius * 0.80, radius * 2, radius * 1.60)
+        field_box = QRectF(center.x() - radius * 1.10, center.y() - radius * 0.74, radius * 2.20, radius * 1.48)
 
         painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(QPen(QColor(255, 255, 255, 30), 0.82))
+        painter.setPen(QPen(QColor(255, 255, 255, 24), 0.72))
         painter.drawRect(field_box)
-        painter.setPen(QPen(QColor(255, 255, 255, 13), 0.58))
-        painter.drawRect(field_box.adjusted(radius * 0.28, radius * 0.20, -radius * 0.28, -radius * 0.20))
+        _paint_field_brackets(
+            painter,
+            field_box.adjusted(1.0, 1.0, -1.0, -1.0),
+            color=QColor(246, 248, 250, 38),
+            length=radius * 0.22,
+            width=0.62,
+        )
+        inner_box = field_box.adjusted(radius * 0.30, radius * 0.22, -radius * 0.30, -radius * 0.22)
+        painter.setPen(QPen(QColor(255, 255, 255, 11), 0.52))
+        painter.drawRect(inner_box)
         painter.drawLine(QPointF(center.x() - radius * 1.34, center.y()), QPointF(center.x() + radius * 1.34, center.y()))
+        _paint_source_scan_spine(painter, field_box, signal_alpha=12 + int(progress * 14))
 
         progress_rect = field_box.adjusted(-2, -2, 2, 2)
-        painter.setPen(QPen(QColor(246, 248, 250, 126), 1.2))
+        painter.setPen(QPen(QColor(246, 248, 250, 98), 0.95))
         painter.drawLine(
             QPointF(progress_rect.left(), progress_rect.top()),
             QPointF(progress_rect.left() + progress_rect.width() * progress, progress_rect.top()),
         )
-        painter.setPen(QPen(QColor(255, 255, 255, 22), 0.72))
+        painter.setPen(QPen(QColor(255, 255, 255, 17), 0.62))
         painter.drawLine(
             QPointF(progress_rect.right() - progress_rect.width() * 0.33, progress_rect.bottom()),
             QPointF(progress_rect.right(), progress_rect.bottom()),
         )
 
-        for index, angle in enumerate((0.16, 1.86, 3.44, 5.05)):
-            signal_angle = angle + (0 if self._reduced_motion else self._phase * (0.05 + index * 0.01))
-            point = QPointF(
-                center.x() + math.cos(signal_angle) * radius * 0.94,
-                center.y() + math.sin(signal_angle) * radius * 0.42,
-            )
-            _paint_signal_pixel(painter, point, 2.2, QColor(247, 249, 251, 58 + index * 10))
-
-        self._paint_internal_signal(painter, center, radius)
+        self._paint_source_matrix(painter, field_box, center, radius, progress)
 
         code_size = _pixel_text_size("DEBRIEF", scale=1)
         _draw_pixel_text(
             painter,
-            QPointF(center.x() - code_size.width() / 2, center.y() - 12),
+            QPointF(center.x() - code_size.width() / 2, center.y() - 8),
             "DEBRIEF",
             scale=1,
-            color=_with_alpha(theme.FG, 174),
+            color=_with_alpha(theme.FG, 154),
         )
-        core_font = QFont()
-        core_font.setPointSize(8)
-        core_font.setBold(True)
-        painter.setFont(core_font)
-        painter.setPen(QColor(theme.FG_DIM))
-        painter.drawText(
-            QRectF(center.x() - radius * 0.46, center.y() + 2, radius * 0.92, 14),
-            Qt.AlignmentFlag.AlignCenter,
-            "AGENT",
+        sub_size = _pixel_text_size("REVIEW CORE", scale=1)
+        _draw_pixel_text(
+            painter,
+            QPointF(center.x() - sub_size.width() / 2, center.y() + 6),
+            "REVIEW CORE",
+            scale=1,
+            color=_with_alpha(theme.FG_FAINT, 116),
         )
 
-    def _paint_internal_signal(self, painter: QPainter, center: QPointF, radius: float) -> None:
-        samples = 26
-        left = center.x() - radius * 0.58
-        right = center.x() + radius * 0.58
-        top = center.y() - radius * 0.50
-        bottom = center.y() + radius * 0.50
-        upper = QPainterPath()
-        lower = QPainterPath()
-        for index in range(samples + 1):
-            t = index / samples
-            y = top + (bottom - top) * t
-            x_offset = math.sin(t * math.pi * 3.0) * radius * 0.18
-            a = QPointF(left + (right - left) * t * 0.32 + x_offset, y)
-            b = QPointF(right - (right - left) * t * 0.32 - x_offset, y)
-            if index == 0:
-                upper.moveTo(a)
-                lower.moveTo(b)
-            else:
-                upper.lineTo(a)
-                lower.lineTo(b)
-            if index % 5 == 0:
-                painter.setPen(QPen(QColor(255, 255, 255, 8), 0.52))
-                painter.drawLine(a, b)
-        painter.setPen(QPen(QColor(255, 255, 255, 19), 0.56))
-        painter.drawPath(upper)
-        painter.setPen(QPen(QColor(255, 255, 255, 11), 0.56))
-        painter.drawPath(lower)
+    def _paint_source_matrix(
+        self,
+        painter: QPainter,
+        field_box: QRectF,
+        center: QPointF,
+        radius: float,
+        progress: float,
+    ) -> None:
+        matrix = field_box.adjusted(radius * 0.18, radius * 0.22, -radius * 0.18, -radius * 0.22)
+        painter.setPen(QPen(QColor(255, 255, 255, 7), 0.46))
+        for index in range(1, 4):
+            x = matrix.left() + matrix.width() * index / 4
+            painter.drawLine(QPointF(x, matrix.top()), QPointF(x, matrix.bottom()))
+        for index in range(1, 3):
+            y = matrix.top() + matrix.height() * index / 3
+            painter.drawLine(QPointF(matrix.left(), y), QPointF(matrix.right(), y))
+
+        pulse_t = 0.36 if self._reduced_motion else (self._phase / (math.pi * 2)) % 1.0
+        scan_x = matrix.left() + matrix.width() * pulse_t
+        scan = QLinearGradient(QPointF(scan_x, matrix.top()), QPointF(scan_x, matrix.bottom()))
+        scan.setColorAt(0.0, QColor(255, 255, 255, 0))
+        scan.setColorAt(0.50, QColor(255, 255, 255, 32))
+        scan.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(scan), 0.72))
+        painter.drawLine(QPointF(scan_x, matrix.top()), QPointF(scan_x, matrix.bottom()))
+
+        proof_y = matrix.bottom() - matrix.height() * 0.18
+        painter.setPen(QPen(QColor(246, 248, 250, 52), 0.82))
+        painter.drawLine(
+            QPointF(matrix.left() + matrix.width() * 0.18, proof_y),
+            QPointF(matrix.left() + matrix.width() * (0.18 + progress * 0.64), proof_y),
+        )
+
+        points = (
+            QPointF(matrix.left() + matrix.width() * 0.18, matrix.top() + matrix.height() * 0.28),
+            QPointF(matrix.left() + matrix.width() * 0.50, matrix.top() + matrix.height() * 0.18),
+            QPointF(matrix.left() + matrix.width() * 0.82, matrix.top() + matrix.height() * 0.32),
+            QPointF(matrix.left() + matrix.width() * 0.31, matrix.top() + matrix.height() * 0.66),
+            QPointF(matrix.left() + matrix.width() * 0.69, matrix.top() + matrix.height() * 0.70),
+        )
+        for index, point in enumerate(points):
+            active = index / max(1, len(points) - 1) <= progress
+            size = 3.0 if active else 2.0
+            _paint_signal_pixel(
+                painter,
+                point,
+                size,
+                QColor(247, 249, 251, 82 if active else 34),
+            )
+        painter.setPen(QPen(QColor(255, 255, 255, 14), 0.54))
+        painter.drawLine(QPointF(center.x() - radius * 0.42, center.y()), QPointF(center.x() + radius * 0.42, center.y()))
 
     def _paint_axis_nodes(self, painter: QPainter, rect: QRectF, center: QPointF, radius: float) -> None:
         label_font = QFont()

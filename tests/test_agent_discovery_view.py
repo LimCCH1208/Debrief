@@ -107,6 +107,9 @@ def test_agent_discovery_source_fields_do_not_use_orbit_or_glow_language() -> No
 
     assert "_DiagnosisLearningField" in source
     assert "REVIEW FIELD" in source
+    assert "_paint_source_matrix" in source
+    assert "_paint_internal_signal" not in source
+    assert "REVIEW CORE" in source
     assert "AgentSourceCell" in source
     assert "_draw_debrief_aperture_core" in source
     assert "_paint_source_scan_spine" in source
