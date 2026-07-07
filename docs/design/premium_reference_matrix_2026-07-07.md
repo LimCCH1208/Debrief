@@ -423,6 +423,10 @@ Spline, Vercel, and Nothing without feeling cheap.
   calendar heat cells, replay signal strips, day-summary surfaces, recovery
   states, and empty trail intake use square cells, source ports, and straight
   memory lines instead of rounded contribution tiles or soft report cards.
+- Single-day replay failure states now keep that rule in code naming too:
+  `_DaySummaryRecoveryField` and `_summary_error_field` preserve the failed
+  generation path inside the same evidence plane, with source ports and
+  hard-edged recovery copy instead of a detached alert surface.
 - Knowledge-debt insight prompts now follow the same command-field rule:
   setup, generating, summary, and expanded evidence states use hard-edged black
   fields, square diagnostic ports, and straight setting routes instead of

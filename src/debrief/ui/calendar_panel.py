@@ -949,16 +949,16 @@ class _DaySummaryRecoverySignal(QFrame):
         painter.end()
 
 
-class _DaySummaryRecoveryCard(QFrame):
-    """Text-backed recovery card for failed day-summary generation."""
+class _DaySummaryRecoveryField(QFrame):
+    """Text-backed source field for failed day-summary generation."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setObjectName("DaySummaryRecoveryCard")
-        self.setAccessibleName("单日复盘恢复卡")
+        self.setObjectName("DaySummaryRecoveryField")
+        self.setAccessibleName("单日复盘恢复场")
         self.setVisible(False)
         self.setStyleSheet(
-            "QFrame#DaySummaryRecoveryCard { background: transparent; border: none; }"
+            "QFrame#DaySummaryRecoveryField { background: transparent; border: none; }"
             "QLabel { background: transparent; }"
         )
         root = QVBoxLayout(self)
@@ -1160,8 +1160,8 @@ class DaySummaryDialog(QDialog):
         )
         self._summary_surface.addWidget(self._summary)
         v.addWidget(self._summary_surface, 1)
-        self._summary_error_card = _DaySummaryRecoveryCard()
-        v.addWidget(self._summary_error_card, 1)
+        self._summary_error_field = _DaySummaryRecoveryField()
+        v.addWidget(self._summary_error_field, 1)
         btns = QHBoxLayout()
         btns.addStretch(1)
         self._regen = _DaySummaryRegenerateCommandButton("重新生成")
@@ -1192,7 +1192,7 @@ class DaySummaryDialog(QDialog):
         if not text:
             self.set_empty()
         else:
-            self._summary_error_card.hide()
+            self._summary_error_field.hide()
             self._summary_surface.show()
             self._summary.show()
             self._summary_state.setText("已生成总结")
@@ -1203,7 +1203,7 @@ class DaySummaryDialog(QDialog):
             self._regen.setEnabled(True)
 
     def set_empty(self) -> None:
-        self._summary_error_card.hide()
+        self._summary_error_field.hide()
         self._summary_surface.show()
         self._summary.show()
         self._summary_state.setText("无当天对话")
@@ -1214,7 +1214,7 @@ class DaySummaryDialog(QDialog):
         self._regen.setEnabled(False)
 
     def set_generating(self) -> None:
-        self._summary_error_card.hide()
+        self._summary_error_field.hide()
         self._summary_surface.show()
         self._summary.show()
         self._summary_state.setText("正在生成复盘")
@@ -1225,7 +1225,7 @@ class DaySummaryDialog(QDialog):
         self._regen.setEnabled(False)
 
     def set_config_missing(self) -> None:
-        self._summary_error_card.hide()
+        self._summary_error_field.hide()
         self._summary_surface.show()
         self._summary.show()
         self._summary_state.setText("需要模型链路")
@@ -1242,8 +1242,8 @@ class DaySummaryDialog(QDialog):
         self._day_strip.set_mode("error")
         self._summary.hide()
         self._summary_surface.hide()
-        self._summary_error_card.set_message(message)
-        self._summary_error_card.show()
+        self._summary_error_field.set_message(message)
+        self._summary_error_field.show()
         self._regen.setEnabled(True)
 
 
