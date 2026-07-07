@@ -658,7 +658,6 @@ class ProjectImportIssueDialog(QDialog):
             f"color: {theme.FG}; background: transparent; "
             "border: none; border-top: 1px solid rgba(255,255,255,20); "
             "border-bottom: 1px solid rgba(255,255,255,8); "
-            "border-left: 1px solid rgba(255,255,255,48); "
             "padding: 8px 10px; font-size: 12px; font-weight: 650;"
         )
         copy.addWidget(self._stage)

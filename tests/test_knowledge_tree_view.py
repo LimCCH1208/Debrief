@@ -268,6 +268,7 @@ def test_knowledge_tree_view_source_ports_do_not_use_round_visual_language() -> 
         "card",
         "Card",
         "border-radius",
+        "border-left",
     )
     for term in banned_terms:
         assert term not in source

@@ -298,6 +298,7 @@ def test_curriculum_view_source_ports_do_not_use_round_visual_language() -> None
     assert "state cards" not in source
     assert "badge_fill" not in source
     assert "border-radius" not in source
+    assert "border-left" not in source
     assert "_paint_product_surface" not in source
     assert "material" not in source
     assert "Material" not in source

@@ -68,6 +68,7 @@ def test_project_import_issue_dialog_uses_source_ports_not_orbit_core() -> None:
     assert "sphere" not in source
     assert "planet" not in source
     assert "border-radius" not in source
+    assert "border-left" not in source
     assert "cubicTo" not in source
     assert "_paint_product_surface" not in source
     assert "uses_evidence_lattice" in source

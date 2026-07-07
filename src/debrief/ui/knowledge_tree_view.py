@@ -1714,8 +1714,8 @@ class KnowledgeTreeView(QWidget):
         self._summary.setObjectName("knowledgeHeroSummary")
         self._summary.setStyleSheet(
             f"QLabel#knowledgeHeroSummary {{ background: transparent; "
-            f"color: {theme.FG_DIM}; border: none; border-left: 1px solid rgba(255,255,255,34); "
-            f"padding: 7px 0 7px 11px; "
+            f"color: {theme.FG_DIM}; border: none; border-top: 1px solid rgba(255,255,255,20); "
+            f"border-bottom: 1px solid rgba(174,231,255,8); padding: 7px 10px; "
             f"font-size: 12px; font-family: {theme.FONT_MONO}; }}"
         )
         hero_controls.addWidget(self._summary, 0, Qt.AlignmentFlag.AlignTop)

@@ -676,6 +676,10 @@ Spline, Vercel, and Nothing without feeling cheap.
   the entry: paragraph shells, exercise code viewport, validation feedback,
   checkpoint rows, archive receipt, assist handoff, empty path, and state panels
   share one scan/spine helper instead of local side bars or QSS left borders.
+- Cross-page source labels now remove the remaining left-bar emphasis:
+  curriculum repair reasons, chat source nodes, knowledge summaries, import
+  issue stages, and shared section titles use top/bottom scan hairlines so the
+  app reads as one Codex/Cursor console instead of mixed warning strips.
 
 ## Visual Evidence Captured
 

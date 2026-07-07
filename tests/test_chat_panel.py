@@ -264,7 +264,7 @@ def test_chat_panel_replay_signal_uses_hard_source_trace_language() -> None:
         "web-style replay card",
         "answer card",
         "border-radius",
-        "border-left: 2px solid",
+        "border-left",
         "top_line = QLinearGradient",
         "left = QLinearGradient(QPointF(rect.left() + 1",
         "bottom = QLinearGradient(QPointF(rect.left() + 10",

@@ -72,6 +72,19 @@ def test_global_controls_default_to_black_field_surfaces() -> None:
     assert "border-radius" not in theme.SECONDARY_BTN_QSS
 
 
+def test_section_title_helper_uses_source_lines_not_left_bars() -> None:
+    source = (Path(__file__).resolve().parents[1] / "src/debrief/ui/visual_helpers.py").read_text(encoding="utf-8")
+    from debrief.ui.visual_helpers import section_title_qss
+
+    qss = section_title_qss()
+
+    assert "source-line section title" in source
+    assert "border-left" not in source
+    assert "border-left" not in qss
+    assert "border-top" in qss
+    assert "border-bottom" in qss
+
+
 def test_reduce_motion_env(monkeypatch) -> None:
     monkeypatch.delenv("DEBRIEF_REDUCE_MOTION", raising=False)
     monkeypatch.delenv("QT_ACCESSIBILITY_REDUCE_MOTION", raising=False)

@@ -672,8 +672,7 @@ def _source_node_qss(color: str = theme.FG_DIM) -> str:
     return (
         f"color: {color}; background: transparent; "
         "border: none; border-top: 1px solid rgba(255,255,255,18); "
-        "border-bottom: 1px solid rgba(255,255,255,7); "
-        "border-left: 1px solid rgba(255,255,255,11); "
+        "border-bottom: 1px solid rgba(174,231,255,7); "
         "padding: 5px 6px 3px 6px; font-size: 11px; font-weight: 600;"
     )
 

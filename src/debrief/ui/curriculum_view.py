@@ -1297,8 +1297,8 @@ class _LessonRepairRoute(QFrame):
         self._reason_label.setWordWrap(True)
         self._reason_label.setStyleSheet(
             f"color: {theme.FG_DIM}; background: rgba(0,0,0,76); "
-            "border: none; border-left: 1px solid rgba(255,255,255,30); "
             "border-top: 1px solid rgba(255,255,255,12); "
+            "border-bottom: 1px solid rgba(174,231,255,8); "
             f"font-family: {theme.FONT_MONO}; padding: 9px 10px; font-size: 12px;"
         )
         copy.addWidget(self._reason_label)
