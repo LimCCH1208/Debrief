@@ -153,6 +153,10 @@ Vercel, and Nothing without feeling cheap.
   the Agent cards: both the shared project-intake dock and the bottom
   `agent` navigation entry drop generic square/robot marks in favor of circular
   aperture rings, fine-line source nodes, and tiny low-power motion cues.
+- The Agent hero now carries the same source-aperture image language as the
+  project-memory page itself: Claude Code, Codex, Cursor, local, and review
+  nodes appear as circular protocol wafers in the topology field rather than
+  generic constellation dots.
 - The practice sandbox now behaves like a code lab bench rather than a framed
   desktop panel: the editor viewport, run command, output receipt, and
   verification rail share near-black planes, low-power grid lines, and a single

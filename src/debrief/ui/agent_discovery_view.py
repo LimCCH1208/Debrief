@@ -277,21 +277,30 @@ class _Chip(QLabel):
 class _HeroSignalField(QFrame):
     """Ambient source graph for the discovery hero."""
 
+    _SOURCE_NODES = (
+        ("claude_code", "CLAUDE", 0.21, 0.34, 14.8),
+        ("codex", "CODEX", 0.55, 0.22, 16.4),
+        ("cursor", "CURSOR", 0.80, 0.47, 14.8),
+        ("local", "LOCAL", 0.48, 0.68, 13.2),
+        ("review", "REVIEW", 0.25, 0.55, 12.0),
+    )
+    _SOURCE_EDGES = ((0, 1), (1, 2), (0, 4), (4, 3), (3, 2), (1, 3), (4, 1))
+
     def __init__(self, parent=None):
         super().__init__(parent)
         self._phase = 0.0
         self._reduced_motion = theme.reduce_motion_enabled()
         self._timer = QTimer(self)
-        self._timer.setInterval(48)
+        self._timer.setInterval(64)
         self._timer.timeout.connect(self._advance)
         self.setMinimumSize(330, 152)
-        self.setMaximumHeight(168)
+        self.setMaximumHeight(178)
         self.setAccessibleName("AI 项目记忆源图谱")
-        self.setAccessibleDescription("Claude Code、Codex、Cursor 和本地项目记忆汇入 debrief 复盘图谱")
+        self.setAccessibleDescription("Claude Code、Codex、Cursor 和本地项目记忆汇入 debrief source aperture 复盘图谱")
         self.setStyleSheet("background: transparent; border: none;")
 
     def sizeHint(self) -> QSize:
-        return QSize(376, 158)
+        return QSize(392, 166)
 
     def showEvent(self, event):  # noqa: N802 - Qt override
         super().showEvent(event)
@@ -375,15 +384,8 @@ class _HeroSignalField(QFrame):
         painter.setPen(QPen(QBrush(scan), 0.9))
         painter.drawLine(QPointF(inner.left() + 22, y_scan), QPointF(inner.right() - 22, y_scan))
 
-        labels: tuple[tuple[str, float, float, str], ...] = (
-            ("CLAUDE", 0.34, 0.28, "#C9D1D6"),
-            ("CODEX", 0.60, 0.20, "#F0F3F5"),
-            ("CURSOR", 0.78, 0.49, "#B8C3CA"),
-            ("LOCAL", 0.50, 0.66, "#D1D5D8"),
-            ("REVIEW", 0.32, 0.53, "#E7EAEC"),
-        )
-        nodes: list[tuple[str, QPointF, str]] = []
-        for index, (text, px, py, tone) in enumerate(labels):
+        nodes: list[tuple[str, str, QPointF, float, float]] = []
+        for index, (source_id, label, px, py, radius) in enumerate(self._SOURCE_NODES):
             drift = QPointF(
                 math.sin(self._phase + index * 0.83) * 1.6,
                 math.cos(self._phase * 0.76 + index * 0.61) * 1.2,
@@ -392,7 +394,8 @@ class _HeroSignalField(QFrame):
                 inner.left() + inner.width() * px,
                 inner.top() + inner.height() * py,
             ) + drift
-            nodes.append((text, point, tone))
+            pulse = (1 + math.sin(self._phase + index * 0.8)) / 2
+            nodes.append((source_id, label, point, radius, pulse))
 
         center = QPointF(inner.center().x() + inner.width() * 0.05, inner.center().y() + 1.5)
         core = QRadialGradient(center, inner.width() * 0.25)
@@ -413,45 +416,32 @@ class _HeroSignalField(QFrame):
         painter.setPen(QPen(QBrush(horizon), 0.82))
         painter.drawLine(QPointF(inner.left() + 20, horizon_y), QPointF(inner.right() - 20, horizon_y))
 
-        edges = ((0, 1), (0, 3), (4, 1), (4, 3), (1, 2), (3, 2), (2, 1))
-        for index, (start, end) in enumerate(edges):
-            a = nodes[start][1]
-            b = nodes[end][1]
+        for index, (start, end) in enumerate(self._SOURCE_EDGES):
+            a = nodes[start][2]
+            b = nodes[end][2]
             edge = QLinearGradient(a, b)
             edge.setColorAt(0.0, QColor(255, 255, 255, 0))
-            edge.setColorAt(0.45, QColor(255, 255, 255, 11 + (index % 3) * 3))
+            edge.setColorAt(0.45, QColor(255, 255, 255, 10 + (index % 3) * 3))
             edge.setColorAt(1.0, QColor(255, 255, 255, 0))
             painter.setPen(QPen(QBrush(edge), 0.62))
             painter.drawLine(a, b)
 
-        for idx, (text, point, tone) in enumerate(nodes):
-            active = idx in (1, 2)
-            pulse = (1 + math.sin(self._phase + idx * 0.8)) / 2
-            radius = 5.1 + (pulse * 0.6 if active and not self._reduced_motion else 0)
-            painter.setPen(Qt.PenStyle.NoPen)
-            node_glow = QRadialGradient(point, 18.0)
-            node_glow.setColorAt(0.0, _with_alpha(tone, 30 if active else 14))
-            node_glow.setColorAt(1.0, QColor(255, 255, 255, 0))
-            painter.setBrush(QBrush(node_glow))
-            painter.drawEllipse(point, 16.0, 16.0)
-
-            painter.setBrush(QColor(0, 0, 0, 106))
-            painter.drawEllipse(QPointF(point.x() + 0.8, point.y() + 1.1), radius + 1.4, radius + 1.4)
-            painter.setBrush(_with_alpha(tone, 98 if active else 46))
-            painter.setPen(QPen(_with_alpha(tone, 176 if active else 74), 0.84))
-            painter.drawEllipse(point, radius, radius)
-            painter.setBrush(Qt.BrushStyle.NoBrush)
-            painter.setPen(QPen(_with_alpha(tone, 62 if active else 28), 0.56))
-            painter.drawEllipse(point, radius + 4.4, radius + 4.4)
-            painter.setBrush(QColor(255, 255, 255, 210 if active else 116))
-            painter.setPen(Qt.PenStyle.NoPen)
-            painter.drawEllipse(point, 1.36, 1.36)
-
-            label_size = _pixel_text_size(text, scale=1)
+        for idx, (source_id, label, point, radius, pulse) in enumerate(nodes):
+            active = source_id in {"codex", "cursor"}
+            node_radius = radius + (pulse * 0.7 if active and not self._reduced_motion else 0)
+            self._paint_source_aperture(
+                painter,
+                source_id,
+                point,
+                node_radius,
+                active=active,
+                phase=self._phase + idx * 0.21,
+            )
+            label_size = _pixel_text_size(label, scale=1)
             _draw_pixel_text(
                 painter,
-                QPointF(point.x() - label_size.width() / 2, point.y() + 12),
-                text,
+                QPointF(point.x() - label_size.width() / 2, point.y() + node_radius + 5.2),
+                label,
                 scale=1,
                 color=QColor(theme.FG_DIM if active else theme.FG_FAINT),
             )
@@ -492,6 +482,201 @@ class _HeroSignalField(QFrame):
         painter.drawEllipse(QPointF(pulse_x, line_y), 1.45, 1.45)
 
         painter.end()
+
+    def _paint_source_aperture(
+        self,
+        painter: QPainter,
+        source_id: str,
+        center: QPointF,
+        radius: float,
+        *,
+        active: bool,
+        phase: float,
+    ) -> None:
+        """Draw the entry hero version of the AgentCard source aperture."""
+        tone = QColor(
+            {
+                "local": "#D1D5D8",
+                "review": "#E7EAEC",
+            }.get(source_id, _agent_accent(source_id))
+        )
+        intensity = 1.0 if active else 0.64
+
+        glow = QRadialGradient(center, radius * 2.45)
+        glow.setColorAt(0.0, _with_alpha(tone, int(10 + intensity * 22)))
+        glow.setColorAt(0.42, QColor(255, 255, 255, int(4 + intensity * 8)))
+        glow.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QBrush(glow))
+        painter.drawEllipse(center, radius * 2.06, radius * 1.64)
+
+        aperture = QRectF(
+            center.x() - radius,
+            center.y() - radius,
+            radius * 2,
+            radius * 2,
+        )
+        shell = QLinearGradient(aperture.topLeft(), aperture.bottomRight())
+        shell.setColorAt(0.0, QColor(255, 255, 255, int(8 + intensity * 10)))
+        shell.setColorAt(0.46, _with_alpha(tone, int(5 + intensity * 12)))
+        shell.setColorAt(1.0, QColor(0, 0, 0, int(24 + intensity * 22)))
+        painter.setBrush(QBrush(shell))
+        painter.setPen(QPen(QColor(246, 248, 250, int(26 + intensity * 46)), 0.66))
+        painter.drawEllipse(aperture)
+
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(QColor(255, 255, 255, int(8 + intensity * 18)), 0.45))
+        painter.drawEllipse(
+            aperture.adjusted(radius * 0.38, radius * 0.38, -radius * 0.38, -radius * 0.38)
+        )
+        painter.setPen(QPen(_with_alpha(tone, int(30 + intensity * 62)), 0.62))
+        painter.drawArc(aperture.adjusted(1.8, 1.8, -1.8, -1.8), 28 * 16, 88 * 16)
+        painter.setPen(QPen(QColor(255, 255, 255, int(17 + intensity * 28)), 0.48))
+        painter.drawArc(aperture.adjusted(1.8, 1.8, -1.8, -1.8), 212 * 16, 60 * 16)
+
+        orbit_angle = phase * 0.72 - 0.34
+        orbit = QPointF(
+            center.x() + math.cos(orbit_angle) * radius * 0.92,
+            center.y() + math.sin(orbit_angle) * radius * 0.92,
+        )
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(248, 250, 252, int(78 + intensity * 80)))
+        painter.drawEllipse(orbit, 0.92, 0.92)
+
+        self._paint_source_sigil(painter, source_id, center, radius, phase, intensity)
+
+    def _paint_source_sigil(
+        self,
+        painter: QPainter,
+        source_id: str,
+        center: QPointF,
+        radius: float,
+        phase: float,
+        intensity: float,
+    ) -> None:
+        hot = QColor(246, 248, 250, int(86 + intensity * 118))
+        dim = QColor(246, 248, 250, int(34 + intensity * 70))
+        ghost = QColor(246, 248, 250, int(16 + intensity * 42))
+        scale = radius / 16.0
+
+        painter.save()
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(hot, 0.78))
+
+        if source_id == "claude_code":
+            nodes = [
+                QPointF(
+                    center.x() + math.cos(angle) * radius * 0.56,
+                    center.y() + math.sin(angle) * radius * 0.42,
+                )
+                for angle in (-1.10, -0.20, 0.72, 2.18, 3.22)
+            ]
+            painter.setPen(QPen(ghost, 0.48))
+            for index, node in enumerate(nodes):
+                painter.drawLine(center, node)
+                if index < len(nodes) - 1:
+                    painter.drawLine(node, nodes[index + 1])
+            painter.setPen(QPen(hot, 0.72))
+            painter.drawLine(
+                QPointF(center.x() - 2.9 * scale, center.y()),
+                QPointF(center.x() + 2.9 * scale, center.y()),
+            )
+            painter.drawLine(
+                QPointF(center.x(), center.y() - 2.7 * scale),
+                QPointF(center.x(), center.y() + 2.7 * scale),
+            )
+            active_node = int((phase % (math.pi * 2)) / (math.pi * 2) * len(nodes)) % len(nodes)
+            for index, node in enumerate(nodes):
+                painter.setPen(QPen(hot if index == active_node else dim, 0.62))
+                node_radius = 0.85 if index == active_node else 0.62
+                painter.drawEllipse(node, node_radius, node_radius)
+        elif source_id == "codex":
+            top = QPointF(center.x(), center.y() - radius * 0.58)
+            right = QPointF(center.x() + radius * 0.56, center.y() - radius * 0.06)
+            lower_right = QPointF(center.x() + radius * 0.32, center.y() + radius * 0.53)
+            lower_left = QPointF(center.x() - radius * 0.32, center.y() + radius * 0.53)
+            left = QPointF(center.x() - radius * 0.56, center.y() - radius * 0.06)
+            spine = QPointF(center.x(), center.y() + radius * 0.14)
+            painter.setPen(QPen(hot, 0.78))
+            painter.drawPolygon(QPolygonF([top, right, lower_right, lower_left, left]))
+            painter.setPen(QPen(dim, 0.56))
+            painter.drawLine(top, spine)
+            painter.drawLine(left, spine)
+            painter.drawLine(right, spine)
+            painter.drawLine(spine, QPointF(center.x(), center.y() + radius * 0.52))
+        elif source_id == "cursor":
+            path = QPainterPath()
+            path.moveTo(center.x() - radius * 0.50, center.y() - radius * 0.60)
+            path.lineTo(center.x() + radius * 0.66, center.y() - radius * 0.04)
+            path.lineTo(center.x() + radius * 0.12, center.y() + radius * 0.08)
+            path.lineTo(center.x() + radius * 0.34, center.y() + radius * 0.58)
+            path.lineTo(center.x() - radius * 0.12, center.y() + radius * 0.42)
+            path.closeSubpath()
+            painter.setPen(QPen(hot, 0.76))
+            painter.drawPath(path)
+            painter.setPen(QPen(dim, 0.52))
+            painter.drawLine(
+                QPointF(center.x() - radius * 0.26, center.y() - radius * 0.20),
+                QPointF(center.x() + radius * 0.20, center.y() - radius * 0.06),
+            )
+            cursor_x = center.x() + radius * 0.58 + math.sin(phase) * 0.5
+            painter.setPen(QPen(hot, 0.72))
+            painter.drawLine(
+                QPointF(cursor_x, center.y() + radius * 0.08),
+                QPointF(cursor_x, center.y() + radius * 0.50),
+            )
+        elif source_id == "local":
+            box = QRectF(
+                center.x() - radius * 0.52,
+                center.y() - radius * 0.40,
+                radius * 1.04,
+                radius * 0.78,
+            )
+            painter.setPen(QPen(hot, 0.70))
+            painter.drawRect(box)
+            painter.setPen(QPen(dim, 0.48))
+            painter.drawLine(
+                QPointF(box.left() + radius * 0.18, box.center().y()),
+                QPointF(box.right() - radius * 0.18, box.center().y()),
+            )
+            painter.drawLine(
+                QPointF(box.center().x(), box.top() + radius * 0.12),
+                QPointF(box.center().x(), box.bottom() - radius * 0.12),
+            )
+            painter.setPen(QPen(ghost, 0.42))
+            painter.drawLine(
+                QPointF(box.left() + radius * 0.16, box.bottom() + radius * 0.18),
+                QPointF(box.right() - radius * 0.16, box.bottom() + radius * 0.18),
+            )
+        elif source_id == "review":
+            wave = QPainterPath()
+            wave.moveTo(center.x() - radius * 0.58, center.y() + radius * 0.02)
+            wave.cubicTo(
+                center.x() - radius * 0.20,
+                center.y() - radius * 0.44,
+                center.x() + radius * 0.12,
+                center.y() + radius * 0.42,
+                center.x() + radius * 0.58,
+                center.y() - radius * 0.02,
+            )
+            painter.setPen(QPen(hot, 0.70))
+            painter.drawPath(wave)
+            painter.setPen(QPen(dim, 0.52))
+            for x in (-0.42, 0.0, 0.42):
+                point = QPointF(
+                    center.x() + radius * x,
+                    center.y() + math.sin(phase + x) * radius * 0.18,
+                )
+                painter.drawEllipse(point, 0.82, 0.82)
+        else:
+            painter.drawEllipse(center, radius * 0.35, radius * 0.35)
+            painter.setPen(QPen(dim, 0.56))
+            painter.drawLine(
+                QPointF(center.x() - radius * 0.56, center.y()),
+                QPointF(center.x() + radius * 0.56, center.y()),
+            )
+
+        painter.restore()
 
 
 class _AgentGlyph(QFrame):
