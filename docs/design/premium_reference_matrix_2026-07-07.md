@@ -628,6 +628,10 @@ Spline, Vercel, and Nothing without feeling cheap.
   recovery frames, local-path fields, evidence lattice, and return command share
   one scan/spine layer instead of local one-off side strips, making intake
   failures feel like a precise IDE diagnostic state.
+- Project-to-curriculum transition now inherits that same source-console base:
+  the handoff panel, stage chamber, route diagram, and step rail share one
+  bottom scan and left source spine so the project switch reads as a continuous
+  Codex/Cursor handoff rather than separate sci-fi panels.
 
 ## Visual Evidence Captured
 

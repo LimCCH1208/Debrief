@@ -73,6 +73,7 @@ def test_project_transition_source_ports_do_not_use_round_visual_language() -> N
     assert "cubicTo" not in source
     assert "源场" not in source
     assert "uses_source_ports" in source
+    assert "_paint_source_scan_spine" in source
 
 
 def test_project_transition_finish_hides_under_reduce_motion(monkeypatch) -> None:

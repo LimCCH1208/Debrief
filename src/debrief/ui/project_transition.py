@@ -79,6 +79,41 @@ def _paint_corner_brackets(
     painter.restore()
 
 
+def _paint_source_scan_spine(
+    painter: QPainter,
+    rect: QRectF,
+    *,
+    signal_alpha: int = 12,
+) -> None:
+    bottom = QLinearGradient(
+        QPointF(rect.left() + 12, rect.bottom() - 1.4),
+        QPointF(rect.right() - 12, rect.bottom() - 1.4),
+    )
+    bottom.setColorAt(0.0, QColor(255, 255, 255, 0))
+    bottom.setColorAt(0.24, QColor(255, 255, 255, max(2, signal_alpha // 3)))
+    bottom.setColorAt(0.72, QColor(186, 224, 244, max(2, signal_alpha // 4)))
+    bottom.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setPen(QPen(QBrush(bottom), 0.56))
+    painter.drawLine(
+        QPointF(rect.left() + 12, rect.bottom() - 1.4),
+        QPointF(rect.right() - 12, rect.bottom() - 1.4),
+    )
+
+    spine = QLinearGradient(
+        QPointF(rect.left() + 2.0, rect.top() + 13),
+        QPointF(rect.left() + 2.0, rect.bottom() - 13),
+    )
+    spine.setColorAt(0.0, QColor(255, 255, 255, 0))
+    spine.setColorAt(0.40, QColor(238, 242, 244, max(5, signal_alpha)))
+    spine.setColorAt(0.72, QColor(186, 224, 244, max(2, signal_alpha // 2)))
+    spine.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(QBrush(spine))
+    painter.drawRect(
+        QRectF(rect.left() + 2.0, rect.top() + 13, 1.0, max(1.0, rect.height() - 26))
+    )
+
+
 def _paint_source_port(
     painter: QPainter,
     center: QPointF,
@@ -142,6 +177,7 @@ class _TransitionPanel(QFrame):
         painter.setPen(QPen(QColor(255, 255, 255, 22), 0.9))
         painter.drawRect(rect)
         _paint_corner_brackets(painter, rect, color=_SIGNAL_HOT, alpha=66, span=24, inset=8)
+        _paint_source_scan_spine(painter, rect, signal_alpha=18)
 
         inset = rect.adjusted(7, 7, -7, -7)
         route_layer = QLinearGradient(inset.topLeft(), inset.bottomRight())
@@ -159,14 +195,6 @@ class _TransitionPanel(QFrame):
         top_light.setColorAt(1.0, _alpha(_SIGNAL_MID, 0))
         painter.setPen(QPen(QBrush(top_light), 1.0))
         painter.drawLine(QPointF(rect.left() + 16, rect.top() + 1.2), QPointF(rect.right() - 16, rect.top() + 1.2))
-
-        side = QLinearGradient(QPointF(rect.left(), rect.top() + 22), QPointF(rect.left(), rect.bottom() - 22))
-        side.setColorAt(0.0, _alpha(_SIGNAL_HOT, 0))
-        side.setColorAt(0.5, _alpha(_SIGNAL_HOT, 76))
-        side.setColorAt(1.0, _alpha(_SIGNAL_HOT, 0))
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QBrush(side))
-        painter.drawRect(QRectF(rect.left() + 2, rect.top() + 24, 2, rect.height() - 48))
 
         painter.setBrush(Qt.BrushStyle.NoBrush)
         floor = QRectF(rect.left() + rect.width() * 0.35, rect.bottom() - 70, rect.width() * 0.56, 50)
@@ -254,6 +282,7 @@ class _HandoffStage(QFrame):
         painter.setPen(QPen(QColor(255, 255, 255, 18), 0.9))
         painter.drawRect(chamber)
         _paint_corner_brackets(painter, chamber, color=_SIGNAL_MID, alpha=58, span=22, inset=7)
+        _paint_source_scan_spine(painter, chamber, signal_alpha=16)
 
         inner = chamber.adjusted(10, 10, -10, -10)
         painter.setBrush(Qt.BrushStyle.NoBrush)
@@ -369,6 +398,7 @@ class _SourceFieldDiagram(QWidget):
         painter.setPen(QPen(QColor(255, 255, 255, 22), 0.8))
         painter.drawRect(field)
         _paint_corner_brackets(painter, field, color=_SIGNAL_MID, alpha=62, span=18, inset=7)
+        _paint_source_scan_spine(painter, field, signal_alpha=14)
 
         plane = field.adjusted(16, 18, -16, -15)
         vanish = QPointF(plane.center().x(), plane.top() - plane.height() * 0.24)
@@ -480,6 +510,7 @@ class _TransitionStepRail(QFrame):
         painter.setBrush(QBrush(field_wash))
         painter.setPen(QPen(QColor(255, 255, 255, 18), 1))
         painter.drawRect(rect)
+        _paint_source_scan_spine(painter, rect, signal_alpha=13)
 
         inner = rect.adjusted(8, 8, -8, -8)
         painter.setPen(QPen(QColor(255, 255, 255, 9), 0.7))
