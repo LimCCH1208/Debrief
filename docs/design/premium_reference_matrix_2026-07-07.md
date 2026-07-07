@@ -76,6 +76,10 @@ Vercel, and Nothing without feeling cheap.
 - The main shell now uses one quiet bottom command dock instead of stacked
   sci-fi chrome: navigation carries the active cold light point, while status
   and evidence progress collapse into a low-profile system information line.
+- The chat replay surface now behaves like a focused code-evidence lens:
+  empty state, quick explain command, composer, send control, and generation
+  signal share one translucent dark product field instead of corner-frame
+  prototypes or command labels.
 
 ## Visual Evidence Captured
 
