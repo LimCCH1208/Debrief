@@ -152,7 +152,8 @@ def test_code_ref_bar_exposes_material_evidence_coordinate(monkeypatch) -> None:
         assert bar.uses_source_ports()
         assert bar._glyph.accessibleName() == "代码证据坐标 L12"
         assert bar._line_label.full_text == "src/debrief/app.py"
-        assert bar._line_badge.text() == "L12,18"
+        assert bar._line_node.text() == "L12,18"
+        assert bar._line_node.accessibleName() == "代码证据行号源节点"
         assert bar._route_label.text() == "代码证据 → 讲解 → 复盘"
         assert bar._why_label is not None
         assert bar._why_label.text() == "项目入口把用户代码交给复盘流程"
@@ -311,6 +312,9 @@ def test_lesson_reading_controls_source_ports_do_not_use_round_visual_language()
     assert "drawArc" not in combined
     assert "QRadialGradient" not in combined
     assert "glow" not in combined
+    assert "badge" not in combined
+    assert "Badge" not in combined
+    assert "_line_badge" not in combined
     assert "material" not in source
     assert "Material" not in source
     assert "Dematerialized" not in source
@@ -377,6 +381,8 @@ def test_lesson_page_empty_state_uses_path_intake_field(monkeypatch) -> None:
         assert page._empty_path_field.uses_source_ports()
         assert page._empty_path_field._signal.accessibleName() == "课程路径接入信号"
         assert page._empty_path_field._signal.uses_source_ports()
+        assert page._empty_path_field._status_node.text() == "课程路径待接入"
+        assert page._empty_path_field._status_node.accessibleName() == "课程路径接入状态源节点"
         assert page._empty_path_field._title.text() == "选择一节课开始复盘"
         assert "从左侧选一节课开始" in page._empty_path_field._body.text()
         assert "从左侧选一节课开始" in page._empty_path_field.accessibleDescription()
@@ -401,6 +407,8 @@ def test_lesson_empty_state_source_ports_do_not_use_round_visual_language() -> N
     assert "QRadialGradient" not in combined
     assert "Card" not in combined
     assert "card" not in combined
+    assert "badge" not in combined
+    assert "Badge" not in combined
     assert "_paint_source_port" in combined
     assert "uses_source_ports" in combined
 

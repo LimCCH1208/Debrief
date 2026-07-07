@@ -838,8 +838,9 @@ class _CodeRefBar(QFrame):
         self._line_label.setMinimumWidth(0)
         self._line_label.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         code_row.addWidget(self._line_label, 1)
-        self._line_badge = QLabel(f"L{line_text}")
-        self._line_badge.setStyleSheet(
+        self._line_node = QLabel(f"L{line_text}")
+        self._line_node.setAccessibleName("代码证据行号源节点")
+        self._line_node.setStyleSheet(
             f"color: {theme.FG}; font-size: 10px; font-weight: 700; "
             "background: rgba(255,255,255,10); "
             "border: none; border-top: 1px solid rgba(255,255,255,32); "
@@ -847,8 +848,8 @@ class _CodeRefBar(QFrame):
             "padding: 1px 5px; "
             "font-family: Menlo, Monaco, monospace;"
         )
-        self._line_badge.setToolTip(f"{file}:{line_text}")
-        code_row.addWidget(self._line_badge, 0, Qt.AlignmentFlag.AlignVCenter)
+        self._line_node.setToolTip(f"{file}:{line_text}")
+        code_row.addWidget(self._line_node, 0, Qt.AlignmentFlag.AlignVCenter)
         copy.addLayout(code_row)
         self._route_label = QLabel("代码证据 → 讲解 → 复盘")
         self._route_label.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 10px;")
@@ -2576,14 +2577,15 @@ class _LessonEmptyPathField(_SourceFieldFrame):
         top.setContentsMargins(0, 0, 0, 0)
         top.setSpacing(10)
         top.addWidget(_PixelLabel("LESSON INTAKE", scale=1, color=theme.FG_FAINT), 0)
-        badge = QLabel("课程路径待接入")
-        badge.setStyleSheet(
+        self._status_node = QLabel("课程路径待接入")
+        self._status_node.setAccessibleName("课程路径接入状态源节点")
+        self._status_node.setStyleSheet(
             f"color: {theme.FG_DIM}; background: transparent; "
             "border: none; border-top: 1px solid rgba(255,255,255,18); "
             "border-bottom: 1px solid rgba(174,231,255,8); "
             "padding: 4px 8px; font-size: 10px; font-weight: 760;"
         )
-        top.addWidget(badge, 0)
+        top.addWidget(self._status_node, 0)
         self._detail = QLabel("项目记忆 -> 课程节点 -> 练习固化")
         self._detail.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 11px;")
         top.addWidget(self._detail, 0)

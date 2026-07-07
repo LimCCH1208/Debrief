@@ -257,6 +257,8 @@ def test_curriculum_lesson_error_uses_repair_route(monkeypatch) -> None:
         route = view._lesson_error_route
         assert isinstance(route, _LessonRepairRoute)
         assert route.accessibleName() == "课程节点修复源线"
+        assert route._status_node.text() == "课程节点中断"
+        assert route._status_node.accessibleName() == "课程节点修复状态源节点"
         assert isinstance(route._signal, _LessonRepairSignal)
         assert route._signal.accessibleName() == "课程节点修复源线"
         assert route._signal.uses_source_ports()
@@ -296,6 +298,8 @@ def test_curriculum_view_source_ports_do_not_use_round_visual_language() -> None
     assert "_SidebarStateCard" not in source
     assert "state card" not in source
     assert "state cards" not in source
+    assert "badge" not in source
+    assert "Badge" not in source
     assert "badge_fill" not in source
     assert "border-radius" not in source
     assert "border-left" not in source

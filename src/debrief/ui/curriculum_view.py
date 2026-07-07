@@ -1250,14 +1250,15 @@ class _LessonRepairRoute(QFrame):
         top.setContentsMargins(0, 0, 0, 0)
         top.setSpacing(10)
         top.addWidget(_PixelLabel("REPAIR NODE", scale=1, color=theme.FG_FAINT), 0)
-        badge = QLabel("课程节点中断")
-        badge.setStyleSheet(
+        self._status_node = QLabel("课程节点中断")
+        self._status_node.setAccessibleName("课程节点修复状态源节点")
+        self._status_node.setStyleSheet(
             f"color: {theme.FG}; background: rgba(255,255,255,12); "
             "border: none; border-top: 1px solid rgba(255,255,255,30); "
             "border-bottom: 1px solid rgba(255,255,255,14); "
             "padding: 4px 8px; font-size: 10px; font-weight: 700;"
         )
-        top.addWidget(badge, 0)
+        top.addWidget(self._status_node, 0)
         continuity = QLabel("左侧修复路径已保留")
         continuity.setStyleSheet(
             f"color: {theme.FG_FAINT}; background: transparent; font-size: 11px;"

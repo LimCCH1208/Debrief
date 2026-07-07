@@ -268,6 +268,8 @@ def test_knowledge_tree_view_source_ports_do_not_use_round_visual_language() -> 
         "Material",
         "card",
         "Card",
+        "badge",
+        "Badge",
         "border-radius",
         "border-left",
         "line_x",

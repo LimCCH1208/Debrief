@@ -697,6 +697,10 @@ Spline, Vercel, and Nothing without feeling cheap.
 - Inline paragraph review recovery now follows that source-node rule too:
   interrupted question state uses a recovery status node instead of badge
   wording, keeping paragraph-level AI handoff inside the same evidence system.
+- Lesson and knowledge interiors now remove the remaining badge semantics:
+  code-reference line markers, lesson empty intake, lesson repair recovery, and
+  knowledge XP telemetry use source/status node language so the app-wide
+  Codex/Cursor console grammar is not limited to the entry page.
 
 ## Visual Evidence Captured
 

@@ -979,12 +979,20 @@ class _ConceptFocusLens(QWidget):
         )
 
         if not self._empty:
-            badge = QRectF(rect.right() - 66, rect.top() + 13, 48, 20)
-            painter.setPen(QPen(_alpha(tone, 84), 1.0))
-            painter.setBrush(_alpha(tone, 18))
-            painter.drawRect(badge)
+            telemetry_y = rect.top() + 23
+            painter.setPen(QPen(_alpha(tone, 56), 0.62))
+            painter.drawLine(
+                QPointF(rect.right() - 92, telemetry_y),
+                QPointF(rect.right() - 22, telemetry_y),
+            )
+            xp_port = QRectF(rect.right() - 78, telemetry_y - 5, 10, 10)
+            _paint_source_port(painter, xp_port, active=True, tone=tone)
             painter.setPen(QColor(theme.FG_DIM))
-            painter.drawText(badge, Qt.AlignmentFlag.AlignCenter, f"XP {self._xp}")
+            painter.drawText(
+                QRectF(rect.right() - 62, rect.top() + 14, 44, 17),
+                Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
+                f"XP {self._xp}",
+            )
 
     def _paint_reactor(self, painter: QPainter, rect: QRectF, tone: str) -> None:
         painter.save()
