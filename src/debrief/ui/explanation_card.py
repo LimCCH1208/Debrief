@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QFont, QPainter, QPainterPath, QPen
+from PySide6.QtGui import QBrush, QColor, QFont, QLinearGradient, QPainter, QPainterPath, QPen, QRadialGradient
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
 from . import theme
@@ -71,14 +71,14 @@ class _ExpansionPathRail(QWidget):
         left = rect.left() + 14
         right = rect.right() - 14
         y = rect.center().y()
-        painter.setPen(QPen(QColor(255, 255, 255, 24), 1.0))
+        painter.setPen(QPen(QColor(255, 255, 255, 17), 0.82))
         painter.drawLine(QPointF(left, y), QPointF(right, y))
 
         scan_x = left + (right - left) * self._phase
         scan = QPainterPath()
         scan.moveTo(max(left, scan_x - 34), y)
         scan.lineTo(min(right, scan_x + 8), y)
-        painter.setPen(QPen(QColor(255, 255, 255, 68), 1.4))
+        painter.setPen(QPen(QColor(255, 255, 255, 48), 1.0))
         painter.drawPath(scan)
 
         node_count = len(_BUTTONS)
@@ -87,10 +87,10 @@ class _ExpansionPathRail(QWidget):
             done = key in self._completed
             radius = 5.2 if done else 4.1
             painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(0, 0, 0, 44))
+            painter.setBrush(QColor(0, 0, 0, 34))
             painter.drawEllipse(QPointF(x + 1, y + 1.2), radius + 1.5, radius + 1.5)
-            painter.setBrush(QColor(255, 255, 255, 40 if done else 12))
-            painter.setPen(QPen(QColor(255, 255, 255, 118 if done else 46), 1))
+            painter.setBrush(QColor(255, 255, 255, 31 if done else 8))
+            painter.setPen(QPen(QColor(255, 255, 255, 92 if done else 34), 0.86))
             painter.drawEllipse(QPointF(x, y), radius, radius)
             label = f"0{index + 1}"
             pixel = _pixel_text_size(label, scale=1)
@@ -134,19 +134,39 @@ class _ExpansionChoiceButton(QPushButton):
         enabled = self.isEnabled() or self._completed
         engaged = enabled and (self.underMouse() or self.hasFocus())
 
-        painter.setPen(QPen(QColor(255, 255, 255, 70 if engaged else 34 if enabled else 16), 1))
-        painter.setBrush(QColor(12, 13, 15, 238 if enabled else 150))
-        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
+        material.setColorAt(0.0, QColor(4, 5, 7, 238 if enabled else 136))
+        material.setColorAt(0.52, QColor(1, 2, 4, 248 if enabled else 152))
+        material.setColorAt(1.0, QColor(8, 9, 11, 232 if enabled else 128))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QBrush(material))
+        painter.drawRoundedRect(rect, 8.0, 8.0)
+
+        if engaged or self._completed:
+            glow = QRadialGradient(QPointF(rect.left() + 22, rect.center().y()), rect.width() * 0.58)
+            glow.setColorAt(0.0, QColor(238, 242, 245, 13 if self._completed else 9))
+            glow.setColorAt(0.42, QColor(238, 242, 245, 4))
+            glow.setColorAt(1.0, QColor(238, 242, 245, 0))
+            painter.setBrush(QBrush(glow))
+            painter.drawRoundedRect(rect.adjusted(0.8, 0.8, -0.8, -0.8), 7.0, 7.0)
+
+        rim = QLinearGradient(rect.topLeft(), rect.bottomRight())
+        rim.setColorAt(0.0, QColor(255, 255, 255, 22 if engaged else 15 if enabled else 7))
+        rim.setColorAt(0.48, QColor(255, 255, 255, 5 if enabled else 2))
+        rim.setColorAt(1.0, QColor(255, 255, 255, 17 if engaged else 10 if enabled else 5))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(QBrush(rim), 0.72))
+        painter.drawRoundedRect(rect, 8.0, 8.0)
 
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(255, 255, 255, 100 if self._completed else 44 if engaged else 22))
-        painter.drawRoundedRect(QRectF(rect.left() + 1, rect.top() + 8, 2.0, rect.height() - 16), 1, 1)
+        painter.setBrush(QColor(255, 255, 255, 74 if self._completed else 30 if engaged else 14))
+        painter.drawRoundedRect(QRectF(rect.left() + 1.1, rect.top() + 9, 1.2, rect.height() - 18), 0.6, 0.6)
 
         node = QPointF(rect.left() + 21, rect.center().y())
-        painter.setBrush(QColor(0, 0, 0, 52))
+        painter.setBrush(QColor(0, 0, 0, 42))
         painter.drawEllipse(QPointF(node.x() + 1.2, node.y() + 1.8), 8.4, 8.4)
-        painter.setPen(QPen(QColor(255, 255, 255, 108 if self._completed else 62 if engaged else 38), 1.0))
-        painter.setBrush(QColor(255, 255, 255, 30 if self._completed else 14))
+        painter.setPen(QPen(QColor(255, 255, 255, 88 if self._completed else 52 if engaged else 30), 0.92))
+        painter.setBrush(QColor(255, 255, 255, 23 if self._completed else 10))
         painter.drawEllipse(node, 7.0, 7.0)
         self._paint_branch_icon(painter, QRectF(node.x() - 5, node.y() - 5, 10, 10))
 
@@ -156,7 +176,7 @@ class _ExpansionChoiceButton(QPushButton):
             QPointF(rect.left() + 38, rect.top() + 10),
             code,
             scale=1,
-            color=QColor(255, 255, 255, 74 if enabled else 26),
+            color=QColor(255, 255, 255, 62 if enabled else 22),
         )
         if self._completed:
             done = "DONE"
@@ -166,7 +186,7 @@ class _ExpansionChoiceButton(QPushButton):
                 QPointF(rect.right() - pixel.width() - 12, rect.top() + 10),
                 done,
                 scale=1,
-                color=QColor(255, 255, 255, 82),
+                color=QColor(255, 255, 255, 68),
             )
 
         title_font = QFont()
@@ -298,17 +318,34 @@ class ExplanationCard(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
         complete = len(self._completed) == len(_BUTTONS)
-        painter.setPen(QPen(QColor(255, 255, 255, 42 if complete else 28), 1))
-        painter.setBrush(QColor(10, 11, 13, 236))
-        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
 
-        painter.setPen(QPen(QColor(255, 255, 255, 18), 0.8))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(1, 2, 4, 236))
+        painter.drawRoundedRect(rect, 9.0, 9.0)
+
+        ambient = QRadialGradient(QPointF(rect.left() + rect.width() * 0.38, rect.top() + 38), rect.width() * 0.62)
+        ambient.setColorAt(0.0, QColor(238, 242, 245, 10 if complete else 6))
+        ambient.setColorAt(0.50, QColor(238, 242, 245, 3))
+        ambient.setColorAt(1.0, QColor(238, 242, 245, 0))
+        painter.setBrush(QBrush(ambient))
+        painter.drawRoundedRect(rect.adjusted(0.8, 0.8, -0.8, -0.8), 8.0, 8.0)
+
+        rim = QLinearGradient(rect.topLeft(), rect.bottomRight())
+        rim.setColorAt(0.0, QColor(255, 255, 255, 22 if complete else 16))
+        rim.setColorAt(0.50, QColor(255, 255, 255, 5))
+        rim.setColorAt(1.0, QColor(255, 255, 255, 12))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(QBrush(rim), 0.72))
+        painter.drawRoundedRect(rect, 9.0, 9.0)
+
+        painter.setPen(QPen(QColor(255, 255, 255, 10), 0.66))
         painter.drawLine(QPointF(rect.left() + 14, rect.top() + 34), QPointF(rect.right() - 14, rect.top() + 34))
+        painter.setPen(QPen(QColor(255, 255, 255, 13 if complete else 8), 0.66))
         painter.drawLine(QPointF(rect.left() + 16, rect.bottom() - 7), QPointF(rect.right() - 16, rect.bottom() - 7))
 
         painter.setPen(Qt.PenStyle.NoPen)
         for index in range(10):
-            alpha = 54 if complete and index in {2, 5, 8} else 20
+            alpha = 42 if complete and index in {2, 5, 8} else 12
             painter.setBrush(QColor(255, 255, 255, alpha))
             painter.drawRect(int(rect.left() + 14 + index * 7), int(rect.top() + 13), 2, 2)
         painter.end()

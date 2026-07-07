@@ -131,6 +131,9 @@ Vercel, and Nothing without feeling cheap.
 - Inline paragraph review now behaves as a black-field question node rather
   than a bright form drawer: the input slot, submit/collapse commands, answer
   receipt, and recovery path share one low-light paragraph-evidence plane.
+- Explanation expansion now reads as a black-field branch path instead of
+  three raised cards: the replay rail, branch commands, completion state, and
+  compact layout share one dematerialized route surface.
 
 ## Visual Evidence Captured
 
