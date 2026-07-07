@@ -61,34 +61,28 @@ class _SettingsSaveButton(QPushButton):
         engaged = enabled and (self.underMouse() or self.hasFocus() or self.isDown())
         pressed = enabled and self.isDown()
 
-        painter.fillRect(
-            rect.adjusted(1, 1, -1, -1),
-            QColor(255, 255, 255, 18 if pressed else 12 if engaged else 7 if enabled else 3),
+        _paint_product_surface(
+            painter,
+            rect,
+            active=engaged,
+            fill_alpha=10 if enabled else 4,
+            edge_alpha=22 if enabled else 9,
+            radius=8.0,
         )
-        _paint_corner_frame(painter, rect, alpha=58 if engaged else 32 if enabled else 13, corner=11.0)
-        _paint_top_signal(painter, rect, alpha=28 if engaged else 15 if enabled else 6)
+        if pressed:
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(255, 255, 255, 11))
+            painter.drawRoundedRect(rect.adjusted(1, 1, -1, -1), 7, 7)
 
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(_alpha(_NODE_HOT, 104 if engaged else 58 if enabled else 18))
-        painter.drawRect(QRectF(rect.left() + 1, rect.top() + 7, 1.6, rect.height() - 14))
+        painter.setBrush(_alpha(_NODE_HOT, 70 if engaged else 32 if enabled else 12))
+        painter.drawRoundedRect(QRectF(rect.left() + 2, rect.top() + 11, 1.1, rect.height() - 22), 0.55, 0.55)
 
-        node = QPointF(rect.left() + 18, rect.center().y())
-        painter.setBrush(QColor(0, 0, 0, 60))
-        painter.drawEllipse(QPointF(node.x() + 1.2, node.y() + 1.8), 8.6, 8.6)
-        painter.setPen(QPen(_alpha(_NODE_HOT, 116 if enabled else 38), 1.0))
-        painter.setBrush(_alpha(_NODE_HOT, 24 if enabled else 8))
+        node = QPointF(rect.left() + 17, rect.center().y())
+        painter.setPen(QPen(_alpha(_NODE_HOT, 72 if enabled else 28), 0.9))
+        painter.setBrush(_alpha(_NODE_HOT, 15 if engaged else 8 if enabled else 4))
         painter.drawEllipse(node, 7.0, 7.0)
         self._paint_check(painter, node, enabled)
-
-        code = "OK"
-        pixel = _pixel_text_size(code, scale=1)
-        _draw_pixel_text(
-            painter,
-            QPointF(rect.right() - pixel.width() - 9, rect.top() + 7),
-            code,
-            scale=1,
-            color=_alpha(_NODE_HOT, 74 if enabled else 28),
-        )
 
         font = painter.font()
         font.setPointSize(10)
@@ -96,7 +90,7 @@ class _SettingsSaveButton(QPushButton):
         painter.setFont(font)
         painter.setPen(QColor(theme.FG if enabled else theme.FG_FAINT))
         painter.drawText(
-            QRectF(rect.left() + 34, rect.top() + 12, rect.width() - 44, rect.height() - 13),
+            QRectF(rect.left() + 34, rect.top() + 8, rect.width() - 42, rect.height() - 13),
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
             self.text(),
         )
@@ -137,46 +131,40 @@ class _SettingsCancelButton(QPushButton):
         engaged = enabled and (self.underMouse() or self.hasFocus() or self.isDown())
         pressed = enabled and self.isDown()
 
-        painter.fillRect(
-            rect.adjusted(1, 1, -1, -1),
-            QColor(255, 255, 255, 14 if pressed else 9 if engaged else 5 if enabled else 2),
+        _paint_product_surface(
+            painter,
+            rect,
+            active=engaged,
+            fill_alpha=8 if enabled else 3,
+            edge_alpha=18 if enabled else 8,
+            radius=8.0,
         )
-        _paint_corner_frame(painter, rect, alpha=48 if engaged else 26 if enabled else 10, corner=11.0)
-        _paint_top_signal(painter, rect, alpha=22 if engaged else 11 if enabled else 5)
+        if pressed:
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(255, 255, 255, 9))
+            painter.drawRoundedRect(rect.adjusted(1, 1, -1, -1), 7, 7)
 
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(_alpha(_NODE_MID, 86 if engaged else 38 if enabled else 14))
-        painter.drawRect(QRectF(rect.left() + 1, rect.top() + 7, 1.6, rect.height() - 14))
+        painter.setBrush(_alpha(_NODE_MID, 54 if engaged else 24 if enabled else 10))
+        painter.drawRoundedRect(QRectF(rect.left() + 2, rect.top() + 12, 1.0, rect.height() - 24), 0.5, 0.5)
 
-        node = QPointF(rect.left() + 18, rect.center().y())
-        painter.setBrush(QColor(0, 0, 0, 54))
-        painter.drawEllipse(QPointF(node.x() + 1.1, node.y() + 1.7), 8.0, 8.0)
-        painter.setPen(QPen(_alpha(_NODE_MID, 108 if enabled else 36), 1.0))
-        painter.setBrush(_alpha(_NODE_MID, 18 if enabled else 7))
+        node = QPointF(rect.left() + 17, rect.center().y())
+        painter.setPen(QPen(_alpha(_NODE_MID, 64 if enabled else 26), 0.88))
+        painter.setBrush(_alpha(_NODE_MID, 12 if engaged else 7 if enabled else 3))
         painter.drawEllipse(node, 6.4, 6.4)
         self._paint_cancel(painter, node, enabled)
-
-        code = "CANCEL" if enabled else "WAIT"
-        pixel = _pixel_text_size(code, scale=1)
-        _draw_pixel_text(
-            painter,
-            QPointF(rect.right() - pixel.width() - 9, rect.top() + 7),
-            code,
-            scale=1,
-            color=_alpha(_NODE_DIM, 152 if enabled else 70),
-        )
 
         font = painter.font()
         font.setPointSize(10)
         font.setBold(True)
         painter.setFont(font)
         painter.setPen(QColor(_NODE_HOT if engaged else _NODE_MID if enabled else theme.FG_FAINT))
-        text_width = max(28, int(rect.width() - pixel.width() - 46))
+        text_width = max(28, int(rect.width() - 46))
         label = painter.fontMetrics().elidedText(
             self.text(), Qt.TextElideMode.ElideRight, text_width
         )
         painter.drawText(
-            QRectF(rect.left() + 34, rect.top() + 12, text_width, rect.height() - 13),
+            QRectF(rect.left() + 34, rect.top() + 8, text_width, rect.height() - 13),
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
             label,
         )
@@ -260,13 +248,18 @@ class _SettingsFieldSlot(QFrame):
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
         filled = bool(self._field.text().strip())
 
-        painter.fillRect(rect.adjusted(1, 1, -1, -1), QColor(255, 255, 255, 10 if filled else 5))
-        _paint_corner_frame(painter, rect, alpha=38 if filled else 18, corner=10.0)
-        _paint_top_signal(painter, rect, alpha=22 if filled else 10)
+        _paint_product_surface(
+            painter,
+            rect,
+            active=False,
+            fill_alpha=2,
+            edge_alpha=14 if filled else 7,
+            radius=7.0,
+        )
 
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(_alpha(_NODE_HOT if filled else _NODE_DIM, 118 if filled else 54))
-        painter.drawRect(QRectF(rect.left() + 2, rect.top() + 8, 1.6, rect.height() - 16))
+        painter.setBrush(_alpha(_NODE_HOT if filled else _NODE_DIM, 72 if filled else 26))
+        painter.drawRoundedRect(QRectF(rect.left() + 2, rect.top() + 12, 1.1, rect.height() - 24), 0.55, 0.55)
 
         if rect.width() >= 210 and self._code:
             code_size = _pixel_text_size(self._code, scale=1)
@@ -328,14 +321,12 @@ class _SettingsHeroPanel(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
 
-        painter.fillRect(rect.adjusted(1, 1, -1, -1), QColor(255, 255, 255, 6))
-        _paint_corner_frame(painter, rect, alpha=20, corner=16.0)
-        _paint_top_signal(painter, rect, alpha=24)
+        _paint_product_surface(painter, rect, fill_alpha=3, edge_alpha=8, radius=9.0)
 
         painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(QPen(_alpha(_NODE_MID, 30), 1))
+        painter.setPen(QPen(_alpha(_NODE_MID, 18), 0.8))
         painter.drawLine(QPointF(rect.left() + 14, rect.top() + 14), QPointF(rect.right() - 14, rect.top() + 14))
-        painter.setPen(QPen(_alpha(_NODE_DIM, 18), 1))
+        painter.setPen(QPen(_alpha(_NODE_DIM, 12), 0.7))
         for offset in (0.25, 0.58, 0.84):
             x = rect.left() + rect.width() * offset
             painter.drawLine(QPointF(x, rect.top() + 14), QPointF(x + 22, rect.bottom() - 16))
@@ -364,12 +355,10 @@ class _SettingsFormPanel(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
 
-        painter.fillRect(rect.adjusted(1, 1, -1, -1), QColor(255, 255, 255, 5))
-        _paint_corner_frame(painter, rect, alpha=18, corner=16.0)
-        _paint_top_signal(painter, rect, alpha=26)
+        _paint_product_surface(painter, rect, fill_alpha=3, edge_alpha=8, radius=8.0)
 
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(_alpha(_NODE_DIM, 32))
+        painter.setBrush(_alpha(_NODE_DIM, 20))
         for x in range(int(rect.left() + 15), int(rect.right() - 15), 22):
             painter.drawRect(x, int(rect.bottom() - 13), 1, 1)
         painter.end()
@@ -381,35 +370,31 @@ def _alpha(color: str | QColor, value: int) -> QColor:
     return qcolor
 
 
-def _paint_corner_frame(
+def _paint_product_surface(
     painter: QPainter,
     rect: QRectF,
     *,
-    alpha: int = 20,
-    corner: float = 14.0,
+    active: bool = False,
+    fill_alpha: int = 5,
+    edge_alpha: int = 14,
+    radius: float = 8.0,
 ) -> None:
+    base = QColor(theme.BG_ELEVATED if active else theme.BG_PANEL)
+    base.setAlpha(min(172, 82 + fill_alpha * 6 + (34 if active else 0)))
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(base)
+    painter.drawRoundedRect(rect, radius, radius)
+
+    material = QLinearGradient(rect.topLeft(), rect.bottomRight())
+    material.setColorAt(0.0, QColor(255, 255, 255, min(22, fill_alpha + (10 if active else 4))))
+    material.setColorAt(0.52, QColor(255, 255, 255, max(2, fill_alpha // 2)))
+    material.setColorAt(1.0, QColor(0, 0, 0, 30 if active else 22))
+    painter.setBrush(QBrush(material))
+    painter.drawRoundedRect(rect.adjusted(0.4, 0.4, -0.4, -0.4), radius, radius)
+
     painter.setBrush(Qt.BrushStyle.NoBrush)
-    painter.setPen(QPen(QColor(255, 255, 255, alpha), 0.72))
-    painter.drawLine(QPointF(rect.left(), rect.top() + corner), QPointF(rect.left(), rect.top()))
-    painter.drawLine(QPointF(rect.left(), rect.top()), QPointF(rect.left() + corner, rect.top()))
-    painter.drawLine(QPointF(rect.right() - corner, rect.top()), QPointF(rect.right(), rect.top()))
-    painter.drawLine(QPointF(rect.right(), rect.top()), QPointF(rect.right(), rect.top() + corner))
-    painter.drawLine(QPointF(rect.left(), rect.bottom() - corner), QPointF(rect.left(), rect.bottom()))
-    painter.drawLine(QPointF(rect.left(), rect.bottom()), QPointF(rect.left() + corner, rect.bottom()))
-    painter.drawLine(QPointF(rect.right() - corner, rect.bottom()), QPointF(rect.right(), rect.bottom()))
-    painter.drawLine(QPointF(rect.right(), rect.bottom() - corner), QPointF(rect.right(), rect.bottom()))
-
-
-def _paint_top_signal(painter: QPainter, rect: QRectF, *, alpha: int = 34) -> None:
-    signal = QLinearGradient(
-        QPointF(rect.left() + 18, rect.top() + 1.2),
-        QPointF(rect.right() - 18, rect.top() + 1.2),
-    )
-    signal.setColorAt(0.0, QColor(255, 255, 255, 0))
-    signal.setColorAt(0.34, QColor(255, 255, 255, alpha))
-    signal.setColorAt(1.0, QColor(255, 255, 255, 0))
-    painter.setPen(QPen(QBrush(signal), 0.72))
-    painter.drawLine(QPointF(rect.left() + 18, rect.top() + 1.2), QPointF(rect.right() - 18, rect.top() + 1.2))
+    painter.setPen(QPen(QColor(255, 255, 255, edge_alpha + (10 if active else 0)), 0.76))
+    painter.drawRoundedRect(rect, radius, radius)
 
 
 def _mask_secret(value: str) -> str:
@@ -556,9 +541,14 @@ class _ModelLinkSignal(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 3.5, -0.5, -3.5)
 
-        painter.fillRect(rect.adjusted(1, 1, -1, -1), QColor(255, 255, 255, 5))
-        _paint_corner_frame(painter, rect, alpha=20, corner=12.0)
-        _paint_top_signal(painter, rect, alpha=25 if self._profile["live"] else 14)
+        _paint_product_surface(
+            painter,
+            rect,
+            active=bool(self._profile["live"]),
+            fill_alpha=4,
+            edge_alpha=12 if self._profile["live"] else 8,
+            radius=8.0,
+        )
 
         _draw_pixel_text(
             painter,
@@ -696,8 +686,8 @@ class _ModelLinkSignal(QFrame):
         painter.drawEllipse(point, radius, radius)
         if state == "attention":
             painter.setBrush(Qt.BrushStyle.NoBrush)
-            painter.setPen(QPen(_alpha(_NODE_HOT, 62), 1))
-            painter.drawRect(QRectF(point.x() - radius - 3, point.y() - radius - 3, (radius + 3) * 2, (radius + 3) * 2))
+            painter.setPen(QPen(_alpha(_NODE_HOT, 54), 0.9))
+            painter.drawEllipse(point, radius + 4.0, radius + 4.0)
 
 
 class _ConnectionSummary(QFrame):
@@ -873,12 +863,25 @@ class SettingsDialog(QDialog):
                 if (x * 3 + y * 5) % 19 == 0:
                     painter.drawPoint(QPointF(x, y))
 
-        painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(QPen(QColor(255, 255, 255, 12), 0.72))
-        painter.drawLine(QPointF(content.left(), content.top()), QPointF(content.left() + 54, content.top()))
-        painter.drawLine(QPointF(content.left(), content.top()), QPointF(content.left(), content.top() + 54))
-        painter.drawLine(QPointF(content.right() - 54, content.top()), QPointF(content.right(), content.top()))
-        painter.drawLine(QPointF(content.right(), content.top()), QPointF(content.right(), content.top() + 54))
+        top_trace = QLinearGradient(QPointF(content.left() + 10, content.top()), QPointF(content.right() - 10, content.top()))
+        top_trace.setColorAt(0.0, QColor(255, 255, 255, 0))
+        top_trace.setColorAt(0.32, QColor(255, 255, 255, 12))
+        top_trace.setColorAt(0.72, QColor(183, 191, 200, 10))
+        top_trace.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(top_trace), 0.62))
+        painter.drawLine(QPointF(content.left() + 10, content.top()), QPointF(content.right() - 10, content.top()))
+
+        route = QPainterPath(QPointF(content.left() + 22, content.bottom() - 34))
+        route.cubicTo(
+            content.left() + content.width() * 0.34,
+            content.bottom() - 64,
+            content.left() + content.width() * 0.64,
+            content.top() + 42,
+            content.right() - 24,
+            content.top() + 38,
+        )
+        painter.setPen(QPen(QColor(255, 255, 255, 6), 0.72))
+        painter.drawPath(route)
         painter.end()
 
     def _save(self) -> None:

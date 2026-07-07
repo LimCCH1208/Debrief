@@ -80,6 +80,10 @@ Vercel, and Nothing without feeling cheap.
   empty state, quick explain command, composer, send control, and generation
   signal share one translucent dark product field instead of corner-frame
   prototypes or command labels.
+- The settings dialog now presents model setup as a local route calibration
+  scene: connection status, field slots, and save/cancel commands share one
+  quiet translucent surface, with API-key state shown as a precise link node
+  rather than a generic form warning.
 
 ## Visual Evidence Captured
 
