@@ -37,7 +37,7 @@ def _paint_source_port(
     fill.setColorAt(1.0, QColor(255, 255, 255, 0))
     painter.setPen(Qt.PenStyle.NoPen)
     painter.setBrush(QBrush(fill))
-    painter.drawRoundedRect(port.adjusted(-2.0, -2.0, 2.0, 2.0), 4.0, 4.0)
+    painter.drawRect(port.adjusted(-2.0, -2.0, 2.0, 2.0))
 
     painter.setBrush(Qt.BrushStyle.NoBrush)
     painter.setPen(QPen(QColor(255, 255, 255, min(150, alpha + (34 if hovered else 0))), 0.66 if hovered else 0.54))
@@ -86,7 +86,7 @@ class ProjectIntakeSignal(QFrame):
         self._timer = QTimer(self)
         self._timer.setInterval(56)
         self._timer.timeout.connect(self._advance)
-        self.setAccessibleName("项目拖入接入坞")
+        self.setAccessibleName("项目拖入接入源场")
         self.setAccessibleDescription("项目文件夹接入后会依次进入本地代码、AI 开发痕迹、证据索引和复盘路径")
         self.setToolTip("把项目目录拖进来后，debrief 会把本地代码、AI 痕迹和证据索引接成复盘路径")
         self.setMouseTracking(True)
@@ -107,9 +107,9 @@ class ProjectIntakeSignal(QFrame):
     def set_active(self, active: bool) -> None:
         self._active = bool(active)
         self.setAccessibleDescription(
-            "项目接入坞运行中: 本地代码 -> AI 痕迹 -> 证据索引 -> 复盘路径"
+            "项目接入源场运行中: 本地代码 -> AI 痕迹 -> 证据索引 -> 复盘路径"
             if self._active
-            else "项目接入坞静止: 本地代码 -> AI 痕迹 -> 证据索引 -> 复盘路径"
+            else "项目接入源场静止: 本地代码 -> AI 痕迹 -> 证据索引 -> 复盘路径"
         )
         self._sync_timer()
         self.update()
@@ -189,7 +189,7 @@ class ProjectIntakeSignal(QFrame):
         base = QColor(3, 4, 6, 162 if self._compact else 186)
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(base)
-        painter.drawRoundedRect(rect, 8, 8)
+        painter.drawRect(rect)
 
         material = QLinearGradient(rect.topLeft(), rect.topRight())
         material.setColorAt(0.0, QColor(255, 255, 255, 0))
@@ -197,11 +197,11 @@ class ProjectIntakeSignal(QFrame):
         material.setColorAt(0.68, QColor(218, 226, 235, 2 if self._active else 0))
         material.setColorAt(1.0, QColor(255, 255, 255, 0))
         painter.setBrush(QBrush(material))
-        painter.drawRoundedRect(rect.adjusted(0.6, 0.6, -0.6, -0.6), 8, 8)
+        painter.drawRect(rect.adjusted(0.6, 0.6, -0.6, -0.6))
 
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.setPen(QPen(QColor(255, 255, 255, 12 if self._active else 7), 0.62))
-        painter.drawRoundedRect(rect, 8, 8)
+        painter.drawRect(rect)
 
         top_y = rect.top() + 1.2
         painter.setPen(QPen(QColor(255, 255, 255, 10 if self._active else 5), 0.56))
@@ -314,7 +314,7 @@ class ProjectIntakeSignal(QFrame):
         plate.setColorAt(1.0, QColor(255, 255, 255, 0))
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QBrush(plate))
-        painter.drawRoundedRect(port.adjusted(-2.0, -1.0, 2.0, 1.0), 5.0, 5.0)
+        painter.drawRect(port.adjusted(-2.0, -1.0, 2.0, 1.0))
 
         painter.setBrush(Qt.BrushStyle.NoBrush)
         border = QColor(255, 255, 255, int(16 + intensity * 36))
@@ -408,7 +408,7 @@ class ProjectIntakeSignal(QFrame):
         field.setColorAt(1.0, QColor(255, 255, 255, 0))
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QBrush(field))
-        painter.drawRoundedRect(rect.adjusted(4, 10, -4, -13), 8, 8)
+        painter.drawRect(rect.adjusted(4, 10, -4, -13))
 
         floor = QRectF(left - 8, rect.bottom() - (18 if self._compact else 24), span + 16, 11 if self._compact else 16)
         floor_line = QLinearGradient(QPointF(floor.left(), floor.center().y()), QPointF(floor.right(), floor.center().y()))
@@ -490,7 +490,7 @@ class ProjectIntakeSignal(QFrame):
             _paint_source_port(painter, port, active=self._active, hovered=hovered, alpha=alpha)
             if hovered:
                 painter.setPen(QPen(QColor(255, 255, 255, 68), 0.76))
-                painter.drawRoundedRect(port.adjusted(-4.0, -3.0, 4.0, 3.0), 4.0, 4.0)
+                painter.drawRect(port.adjusted(-4.0, -3.0, 4.0, 3.0))
             self._node_hitboxes[index] = QRectF(
                 point.x() - width / 2 - 10,
                 point.y() - height / 2 - 10,

@@ -354,6 +354,11 @@ Spline, Vercel, and Nothing without feeling cheap.
   rounded gear shapes, or generic chat bubbles. This keeps menus, navigation,
   concept status, and knowledge-tree rows aligned with the Nothing/Vercel
   micro-circuit layer.
+- Project drag intake now starts in that same language: `ProjectIntakeSignal`
+  and `DropZone` use hard-edged source fields, square route ports, and a
+  bracketed local-source runway rather than dock/capsule affordances. The first
+  manual action in the app therefore feels like a code-memory instrument, not a
+  generic upload panel.
 
 ## Visual Evidence Captured
 

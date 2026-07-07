@@ -27,7 +27,7 @@ def test_agent_discovery_shows_designed_empty_state(monkeypatch) -> None:
         assert receipt.accessibleName() == "项目记忆接入凭证"
         assert receipt.uses_source_ports()
         assert "agent 记忆" in receipt.accessibleDescription()
-        assert view._drop_signal.accessibleName() == "项目拖入接入坞"
+        assert view._drop_signal.accessibleName() == "项目拖入接入源场"
         assert view._hero_signal.accessibleName() == "AI 项目记忆源图谱"
         assert view._hero_signal.uses_source_ports()
         assert view._empty_state._memory_trace.uses_source_ports()

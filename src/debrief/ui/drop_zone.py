@@ -42,7 +42,7 @@ def _paint_route_port(painter: QPainter, point: QPointF, *, active: bool) -> Non
     wash.setColorAt(1.0, QColor(255, 255, 255, 0))
     painter.setPen(Qt.PenStyle.NoPen)
     painter.setBrush(QBrush(wash))
-    painter.drawRoundedRect(port.adjusted(-2.0, -2.0, 2.0, 2.0), 4.0, 4.0)
+    painter.drawRect(port.adjusted(-2.0, -2.0, 2.0, 2.0))
 
     painter.setBrush(Qt.BrushStyle.NoBrush)
     painter.setPen(QPen(_alpha(_NODE_HOT if active else _NODE_MID, 116 if active else 58), 0.62))
@@ -169,7 +169,7 @@ class DropZone(QWidget):
         wash.setColorAt(1.0, QColor(255, 255, 255, 0))
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QBrush(wash))
-        painter.drawRoundedRect(rail, 18, 18)
+        painter.drawRect(rail)
 
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.setPen(QPen(QColor(255, 255, 255, 12), 1))

@@ -16,12 +16,12 @@ def test_project_intake_signal_respects_reduced_motion(monkeypatch) -> None:
     app.processEvents()
 
     try:
-        assert signal.accessibleName() == "项目拖入接入坞"
+        assert signal.accessibleName() == "项目拖入接入源场"
         assert signal.accessibleDescription() == "项目文件夹接入后会依次进入本地代码、AI 开发痕迹、证据索引和复盘路径"
         assert signal.uses_source_ports()
         assert not signal._timer.isActive()
         signal.set_active(False)
-        assert signal.accessibleDescription() == "项目接入坞静止: 本地代码 -> AI 痕迹 -> 证据索引 -> 复盘路径"
+        assert signal.accessibleDescription() == "项目接入源场静止: 本地代码 -> AI 痕迹 -> 证据索引 -> 复盘路径"
     finally:
         signal.hide()
 
@@ -83,7 +83,7 @@ def test_drop_zone_uses_project_intake_signal(monkeypatch) -> None:
         assert signal is not None
         assert zone.uses_source_ports()
         assert signal.uses_source_ports()
-        assert signal.accessibleName() == "项目拖入接入坞"
+        assert signal.accessibleName() == "项目拖入接入源场"
         assert signal.accessibleDescription() == "项目文件夹接入后会依次进入本地代码、AI 开发痕迹、证据索引和复盘路径"
         assert zone.accessibleName() == "项目接入空状态"
         assert "证据索引" in zone.accessibleDescription()
@@ -104,5 +104,9 @@ def test_project_intake_source_ports_do_not_use_old_round_glow_language() -> Non
     combined = "\n".join(path.read_text(encoding="utf-8") for path in sources)
 
     assert "drawEllipse" not in combined
+    assert "drawArc" not in combined
+    assert "drawRoundedRect" not in combined
     assert "QRadialGradient" not in combined
+    assert "glow" not in combined
     assert "orbit" not in combined
+    assert "轨道" not in combined
