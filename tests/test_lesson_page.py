@@ -268,6 +268,11 @@ def test_lesson_reading_controls_source_ports_do_not_use_round_visual_language()
     ]
     combined = "\n".join(chunks)
 
+    assert "drawRoundedRect" not in combined
+    assert "addRoundedRect" not in combined
+    assert "bubble" not in combined
+    assert "RoundCap" not in combined
+    assert "RoundJoin" not in combined
     assert "drawEllipse" not in combined
     assert "drawArc" not in combined
     assert "QRadialGradient" not in combined

@@ -433,6 +433,10 @@ Spline, Vercel, and Nothing without feeling cheap.
   part, duration, and completion metadata use `LessonSourceNode`, while the
   central lesson signal map uses a hard-edged source core instead of rounded
   status pills or soft cockpit badges.
+- Lesson reading controls now use hard-edged source controls:
+  paragraph review, hint commands, code evidence rows, and paragraph hover
+  fields shed rounded product surfaces, chat bubbles, and round-cap strokes.
+  Inline reading now feels closer to an IDE evidence lane than a course card.
 
 ## Visual Evidence Captured
 

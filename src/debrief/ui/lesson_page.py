@@ -96,18 +96,18 @@ def _paint_product_surface(
     base = QColor(theme.BG_ELEVATED if active else theme.BG_PANEL)
     painter.setPen(Qt.PenStyle.NoPen)
     painter.setBrush(base)
-    painter.drawRoundedRect(rect, radius, radius)
+    painter.drawRect(rect)
 
     sheen = QLinearGradient(rect.topLeft(), rect.bottomRight())
     sheen.setColorAt(0.0, QColor(255, 255, 255, min(26, fill_alpha + (10 if active else 4))))
     sheen.setColorAt(0.46, QColor(255, 255, 255, max(3, fill_alpha // 2)))
     sheen.setColorAt(1.0, QColor(0, 0, 0, 28 if active else 20))
     painter.setBrush(QBrush(sheen))
-    painter.drawRoundedRect(rect.adjusted(0.5, 0.5, -0.5, -0.5), radius, radius)
+    painter.drawRect(rect.adjusted(0.5, 0.5, -0.5, -0.5))
 
     painter.setBrush(Qt.BrushStyle.NoBrush)
     painter.setPen(QPen(QColor(255, 255, 255, edge_alpha + (14 if active else 0)), 0.8))
-    painter.drawRoundedRect(rect, radius, radius)
+    painter.drawRect(rect)
 
 
 def _paint_signal_pixel(painter: QPainter, center: QPointF, size: float, color: QColor) -> None:
@@ -139,10 +139,10 @@ def _paint_source_port(
 
     painter.setPen(Qt.PenStyle.NoPen)
     painter.setBrush(QColor(0, 0, 0, 74))
-    painter.drawRoundedRect(rect.translated(1.0, 1.5).adjusted(-1.8, -1.8, 1.8, 1.8), 3.0, 3.0)
+    painter.drawRect(rect.translated(1.0, 1.5).adjusted(-1.8, -1.8, 1.8, 1.8))
     painter.setBrush(QBrush(body))
     painter.setPen(QPen(_tone(qtone, 136 if active else 72), 0.86))
-    painter.drawRoundedRect(rect, 3.0, 3.0)
+    painter.drawRect(rect)
 
     corner = min(size * 0.34, 4.8)
     painter.setPen(QPen(_tone(theme.FG if active else qtone, 164 if active else 76), 0.72))
@@ -330,8 +330,8 @@ class _LessonCommandButton(QPushButton):
     def _paint_mode_glyph(self, painter: QPainter, center: QPointF, enabled: bool) -> None:
         painter.save()
         pen = QPen(_tone(theme.FG, 138 if enabled else 42), 1.15)
-        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
-        pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+        pen.setCapStyle(Qt.PenCapStyle.FlatCap)
+        pen.setJoinStyle(Qt.PenJoinStyle.MiterJoin)
         painter.setPen(pen)
         painter.setBrush(Qt.BrushStyle.NoBrush)
         if self._mode == "archive":
@@ -348,13 +348,10 @@ class _LessonCommandButton(QPushButton):
                 QPointF(center.x() + 4.4, center.y() + 4.0),
             )
         elif self._mode in {"ask", "assist"}:
-            bubble = QRectF(center.x() - 4.2, center.y() - 3.8, 8.4, 6.8)
-            painter.drawRoundedRect(bubble, 2.2, 2.2)
-            tail = QPainterPath()
-            tail.moveTo(center.x() - 1.0, center.y() + 3.0)
-            tail.lineTo(center.x() - 3.8, center.y() + 5.1)
-            tail.lineTo(center.x() + 1.0, center.y() + 3.3)
-            painter.drawPath(tail)
+            field = QRectF(center.x() - 4.3, center.y() - 4.0, 8.6, 7.6)
+            painter.drawRect(field)
+            painter.drawLine(QPointF(field.left() + 2.0, center.y()), QPointF(field.right() - 2.0, center.y()))
+            painter.drawLine(QPointF(center.x(), field.top() + 1.8), QPointF(center.x(), field.bottom() - 1.8))
         else:
             painter.drawLine(
                 QPointF(center.x() - 4.4, center.y()),
@@ -415,7 +412,7 @@ class _ParagraphReviewCommandButton(QPushButton):
         if pressed:
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QColor(255, 255, 255, 12))
-            painter.drawRoundedRect(rect.adjusted(1.0, 1.0, -1.0, -1.0), 6.0, 6.0)
+            painter.drawRect(rect.adjusted(1.0, 1.0, -1.0, -1.0))
 
         node = QPointF(rect.left() + 16, rect.center().y())
         _paint_source_port(painter, node, 12.4, theme.FG, active=engaged)
@@ -445,20 +442,14 @@ class _ParagraphReviewCommandButton(QPushButton):
     def _paint_review_glyph(self, painter: QPainter, center: QPointF, enabled: bool) -> None:
         painter.save()
         pen = QPen(QColor(255, 255, 255, 124 if enabled else 38), 1.05)
-        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
-        pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+        pen.setCapStyle(Qt.PenCapStyle.FlatCap)
+        pen.setJoinStyle(Qt.PenJoinStyle.MiterJoin)
         painter.setPen(pen)
         painter.setBrush(Qt.BrushStyle.NoBrush)
-        bubble = QRectF(center.x() - 4.0, center.y() - 3.2, 8.0, 6.1)
-        painter.drawRoundedRect(bubble, 2.2, 2.2)
-        painter.drawLine(
-            QPointF(center.x() - 1.2, center.y() + 2.9),
-            QPointF(center.x() - 2.9, center.y() + 4.4),
-        )
-        painter.drawLine(
-            QPointF(center.x() - 1.2, center.y() + 2.9),
-            QPointF(center.x() + 0.6, center.y() + 2.9),
-        )
+        field = QRectF(center.x() - 4.2, center.y() - 3.6, 8.4, 7.2)
+        painter.drawRect(field)
+        painter.drawLine(QPointF(field.left() + 2.0, center.y()), QPointF(field.right() - 2.0, center.y()))
+        painter.drawLine(QPointF(center.x(), field.top() + 1.7), QPointF(center.x(), field.bottom() - 1.7))
         painter.restore()
 
 
@@ -495,7 +486,7 @@ class _LessonHintCommandButton(QPushButton):
         if pressed:
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QColor(255, 255, 255, 11))
-            painter.drawRoundedRect(rect.adjusted(1.0, 1.0, -1.0, -1.0), 6.0, 6.0)
+            painter.drawRect(rect.adjusted(1.0, 1.0, -1.0, -1.0))
 
         node = QPointF(rect.left() + 16, rect.center().y())
         _paint_source_port(painter, node, 12.2, theme.FG_DIM, active=engaged)
@@ -521,8 +512,8 @@ class _LessonHintCommandButton(QPushButton):
     def _paint_hint_glyph(self, painter: QPainter, center: QPointF, enabled: bool) -> None:
         painter.save()
         pen = QPen(QColor(255, 255, 255, 118 if enabled else 54), 1.05)
-        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
-        pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+        pen.setCapStyle(Qt.PenCapStyle.FlatCap)
+        pen.setJoinStyle(Qt.PenJoinStyle.MiterJoin)
         painter.setPen(pen)
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.drawLine(QPointF(center.x() - 3.8, center.y() - 4.0), QPointF(center.x() + 3.8, center.y() - 4.0))
@@ -635,18 +626,18 @@ class _ParagraphWidget(_DematerializedFrame):
             base = QColor(3, 4, 6, 116 if self._review_widget is not None else 82)
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(base)
-            painter.drawRoundedRect(rect, 8, 8)
+            painter.drawRect(rect)
 
             field = QLinearGradient(rect.topLeft(), rect.bottomRight())
             field.setColorAt(0.0, QColor(255, 255, 255, 8))
             field.setColorAt(0.42, QColor(255, 255, 255, 2))
             field.setColorAt(1.0, QColor(0, 0, 0, 8))
             painter.setBrush(QBrush(field))
-            painter.drawRoundedRect(rect.adjusted(0.6, 0.6, -0.6, -0.6), 8, 8)
+            painter.drawRect(rect.adjusted(0.6, 0.6, -0.6, -0.6))
 
             painter.setBrush(Qt.BrushStyle.NoBrush)
             painter.setPen(QPen(QColor(255, 255, 255, 18 if self._review_widget is not None else 12), 0.58))
-            painter.drawRoundedRect(rect, 8, 8)
+            painter.drawRect(rect)
 
         if engaged:
             top_line = QLinearGradient(QPointF(rect.left() + 10, rect.top()), QPointF(rect.right() - 10, rect.top()))
@@ -672,7 +663,7 @@ class _ParagraphWidget(_DematerializedFrame):
         spine.setColorAt(1.0, QColor(255, 255, 255, 0))
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QBrush(spine))
-        painter.drawRoundedRect(QRectF(rect.left() + 1.2, rect.top() + 12, 0.9, rect.height() - 24), 0.45, 0.45)
+        painter.drawRect(QRectF(rect.left() + 1.2, rect.top() + 12, 0.9, rect.height() - 24))
 
         rail_y = rect.bottom() - 7.0
         rail_left = rect.left() + 18
@@ -872,7 +863,7 @@ class _CodeRefBar(QFrame):
         )
 
         inner = QPainterPath()
-        inner.addRoundedRect(rect.adjusted(4, 4, -4, -4), theme.RADIUS_MD, theme.RADIUS_MD)
+        inner.addRect(rect.adjusted(4, 4, -4, -4))
         painter.save()
         painter.setClipPath(inner)
         painter.setPen(QPen(QColor(255, 255, 255, 10 + int(12 * signal)), 0.7))
