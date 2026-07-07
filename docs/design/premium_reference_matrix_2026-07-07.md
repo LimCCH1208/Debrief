@@ -416,6 +416,11 @@ Spline, Vercel, and Nothing without feeling cheap.
   the Python file index, route strip, empty evidence state, and code viewport
   use square source surfaces and straight scan spines instead of rounded
   product material or intake-card language.
+- Lesson path handoff now follows the same source-field rule:
+  the no-lesson intake and retry-capped AI handoff are source fields with
+  route ports, hard scan layers, and field naming instead of assist/empty
+  cards. Loading/error lesson states also shed rounded hover fields so the
+  learning loop stays closer to a Codex/Cursor workbench than a course page.
 
 ## Visual Evidence Captured
 

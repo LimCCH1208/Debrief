@@ -2395,17 +2395,17 @@ class _LessonAssistPath(QWidget):
         painter.end()
 
 
-class _LessonAssistCard(_DematerializedFrame):
-    """Stuck-state card that hands the learner to AI help."""
+class _LessonAssistField(_DematerializedFrame):
+    """Stuck-state source field that hands the learner to AI help."""
 
     ask_requested = Signal()
 
     def __init__(self, message: str, parent=None):
-        super().__init__(parent, fill_alpha=6, frame_alpha=15, signal_alpha=20, corner=14.0)
-        self.setObjectName("retry_capped_card")
-        self.setAccessibleName("卡点求助交接卡")
+        super().__init__(parent, fill_alpha=6, frame_alpha=15, signal_alpha=20, corner=0.0)
+        self.setObjectName("retry_capped_field")
+        self.setAccessibleName("卡点求助交接源场")
         self.setStyleSheet(
-            "QFrame#retry_capped_card { background: transparent; border: none; }"
+            "QFrame#retry_capped_field { background: transparent; border: none; }"
             "QLabel { background: transparent; }"
         )
         root = QVBoxLayout(self)
@@ -2419,6 +2419,7 @@ class _LessonAssistCard(_DematerializedFrame):
         copy = QVBoxLayout()
         copy.setContentsMargins(0, 0, 0, 0)
         copy.setSpacing(4)
+        copy.addWidget(_PixelLabel("AI HANDOFF", scale=1, color=theme.FG_FAINT))
         self._title = QLabel("卡点交接")
         self._title.setStyleSheet(f"color: {theme.FG}; font-size: 13px; font-weight: 750;")
         self._body = QLabel("")
@@ -2531,15 +2532,15 @@ class _LessonEmptySignal(QWidget):
         painter.end()
 
 
-class _LessonEmptyPathCard(_DematerializedFrame):
+class _LessonEmptyPathField(_DematerializedFrame):
     """Text-backed empty state for the curriculum lesson surface."""
 
     def __init__(self, message: str, parent=None):
-        super().__init__(parent, fill_alpha=7, frame_alpha=18, signal_alpha=24, corner=16.0)
-        self.setObjectName("LessonEmptyPathCard")
-        self.setAccessibleName("课程复盘路径空状态")
+        super().__init__(parent, fill_alpha=7, frame_alpha=18, signal_alpha=24, corner=0.0)
+        self.setObjectName("LessonEmptyPathField")
+        self.setAccessibleName("课程复盘路径源场")
         self.setStyleSheet(
-            "QFrame#LessonEmptyPathCard { background: transparent; border: none; }"
+            "QFrame#LessonEmptyPathField { background: transparent; border: none; }"
             "QLabel { background: transparent; }"
         )
         root = QVBoxLayout(self)
@@ -2623,7 +2624,7 @@ class _LessonEmptyPathCard(_DematerializedFrame):
             field.setColorAt(1.0, QColor(255, 255, 255, 0))
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QBrush(field))
-            painter.drawRoundedRect(rect.adjusted(0.0, 0.5, -0.0, -0.5), 10.0, 10.0)
+            painter.drawRect(rect.adjusted(0.0, 0.5, -0.0, -0.5))
 
         painter.setPen(QPen(QColor(255, 255, 255, 16 if engaged else 9), 0.66))
         painter.drawLine(QPointF(rect.left() + 12, rect.top() + 0.5), QPointF(rect.left() + 136, rect.top() + 0.5))
@@ -2642,7 +2643,7 @@ class _LessonStatePanel(_DematerializedFrame):
     """Loading/error state panel using the same black-field language."""
 
     def __init__(self, parent=None):
-        super().__init__(parent, fill_alpha=6, frame_alpha=16, signal_alpha=22, corner=14.0)
+        super().__init__(parent, fill_alpha=6, frame_alpha=16, signal_alpha=22, corner=0.0)
         self.setObjectName("LessonStatePanel")
         self.setStyleSheet(
             "QFrame#LessonStatePanel { background: transparent; border: none; }"
@@ -2663,7 +2664,7 @@ class _LessonStatePanel(_DematerializedFrame):
             field.setColorAt(1.0, QColor(255, 255, 255, 0))
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QBrush(field))
-            painter.drawRoundedRect(rect.adjusted(0.0, 0.5, -0.0, -0.5), 10.0, 10.0)
+            painter.drawRect(rect.adjusted(0.0, 0.5, -0.0, -0.5))
 
         painter.setPen(QPen(QColor(255, 255, 255, 16 if engaged else 9), 0.66))
         painter.drawLine(QPointF(rect.left() + 12, rect.top() + 0.5), QPointF(rect.left() + 146, rect.top() + 0.5))
@@ -2701,8 +2702,8 @@ class LessonPage(QWidget):
         self._entry_anims: list[QPropertyAnimation] = []
         self._archive_banner: _ArchiveBanner | None = None
         self._action_dock: _LessonActionDock | None = None
-        self._assist_card: _LessonAssistCard | None = None
-        self._empty_path_card: _LessonEmptyPathCard | None = None
+        self._assist_field: _LessonAssistField | None = None
+        self._empty_path_field: _LessonEmptyPathField | None = None
         self.setStyleSheet("background: transparent;")
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
@@ -2750,8 +2751,8 @@ class LessonPage(QWidget):
         self._shake_anims = []
         self._archive_banner = None
         self._action_dock = None
-        self._assist_card = None
-        self._empty_path_card = None
+        self._assist_field = None
+        self._empty_path_field = None
 
     def _dispose_layout_item(self, item) -> None:
         widget = item.widget()
@@ -2787,8 +2788,8 @@ class LessonPage(QWidget):
     def show_empty_state(self, text: str = "从左侧选一节课开始") -> None:
         self._clear()
         message = text or "从左侧选一节课开始"
-        self._empty_path_card = _LessonEmptyPathCard(message)
-        self._v.addWidget(self._empty_path_card)
+        self._empty_path_field = _LessonEmptyPathField(message)
+        self._v.addWidget(self._empty_path_field)
         self._v.addStretch(1)
 
     def show_error(self, text: str) -> None:
@@ -2968,20 +2969,20 @@ class LessonPage(QWidget):
             self._stepper.set_step(2)
 
     def show_retry_capped(self, message: str) -> None:
-        """Task C: 重试达到上限 (或 LLM 出新题挂了) 时, 显示求助交接卡.
+        """Task C: 重试达到上限 (或 LLM 出新题挂了) 时, 显示求助交接源场.
 
         位置: action dock 之前. 避免重复加多条同样提示.
         """
-        # 找现存 card, 防重复.
+        # 找现存 field, 防重复.
         for i in range(self._v.count()):
             it = self._v.itemAt(i)
             w = it.widget() if it else None
-            if isinstance(w, _LessonAssistCard):
+            if isinstance(w, _LessonAssistField):
                 w.set_message(message)
                 return
-        card = _LessonAssistCard(message)
-        card.ask_requested.connect(lambda: self.ask_chat.emit(self._lesson_id))
-        self._assist_card = card
+        field = _LessonAssistField(message)
+        field.ask_requested.connect(lambda: self.ask_chat.emit(self._lesson_id))
+        self._assist_field = field
         insert_at = max(0, self._v.count() - 1)
         if self._action_dock is not None:
             for i in range(self._v.count()):
@@ -2989,7 +2990,7 @@ class LessonPage(QWidget):
                 if it and it.widget() is self._action_dock:
                     insert_at = i
                     break
-        self._v.insertWidget(insert_at, card)
+        self._v.insertWidget(insert_at, field)
         # 滚到底让用户看到
         bar = self._scroll.verticalScrollBar()
         bar.setValue(bar.maximum())

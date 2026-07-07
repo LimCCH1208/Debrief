@@ -237,7 +237,7 @@ def test_lesson_reading_controls_source_ports_do_not_use_round_visual_language()
     assert "uses_source_port" in combined
 
 
-def test_lesson_page_empty_state_uses_path_intake_card(monkeypatch) -> None:
+def test_lesson_page_empty_state_uses_path_intake_field(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication
 
@@ -251,14 +251,14 @@ def test_lesson_page_empty_state_uses_path_intake_card(monkeypatch) -> None:
     app.processEvents()
 
     try:
-        assert page._empty_path_card is not None
-        assert page._empty_path_card.accessibleName() == "课程复盘路径空状态"
-        assert page._empty_path_card.uses_source_ports()
-        assert page._empty_path_card._signal.accessibleName() == "课程路径接入信号"
-        assert page._empty_path_card._signal.uses_source_ports()
-        assert page._empty_path_card._title.text() == "选择一节课开始复盘"
-        assert "从左侧选一节课开始" in page._empty_path_card._body.text()
-        assert "从左侧选一节课开始" in page._empty_path_card.accessibleDescription()
+        assert page._empty_path_field is not None
+        assert page._empty_path_field.accessibleName() == "课程复盘路径源场"
+        assert page._empty_path_field.uses_source_ports()
+        assert page._empty_path_field._signal.accessibleName() == "课程路径接入信号"
+        assert page._empty_path_field._signal.uses_source_ports()
+        assert page._empty_path_field._title.text() == "选择一节课开始复盘"
+        assert "从左侧选一节课开始" in page._empty_path_field._body.text()
+        assert "从左侧选一节课开始" in page._empty_path_field.accessibleDescription()
     finally:
         page.close()
 
@@ -269,14 +269,17 @@ def test_lesson_empty_state_source_ports_do_not_use_round_visual_language() -> N
     ).read_text(encoding="utf-8")
 
     chunks = [
-        source[source.index("class _LessonEmptySignal"):source.index("class _LessonEmptyPathCard")],
-        source[source.index("class _LessonEmptyPathCard"):source.index("class _LessonStatePanel")],
+        source[source.index("class _LessonEmptySignal"):source.index("class _LessonEmptyPathField")],
+        source[source.index("class _LessonEmptyPathField"):source.index("class _LessonStatePanel")],
         source[source.index("class _LessonStatePanel"):source.index("class LessonPage")],
     ]
     combined = "\n".join(chunks)
 
+    assert "drawRoundedRect" not in combined
     assert "drawEllipse" not in combined
     assert "QRadialGradient" not in combined
+    assert "Card" not in combined
+    assert "card" not in combined
     assert "_paint_source_port" in combined
     assert "uses_source_ports" in combined
 
@@ -393,7 +396,7 @@ def test_archive_receipt_signal_respects_reduced_motion(monkeypatch) -> None:
         signal.close()
 
 
-def test_lesson_page_retry_capped_uses_assist_card(monkeypatch) -> None:
+def test_lesson_page_retry_capped_uses_assist_field(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication
 
@@ -419,21 +422,49 @@ def test_lesson_page_retry_capped_uses_assist_card(monkeypatch) -> None:
     app.processEvents()
 
     try:
-        assert page._assist_card is not None
-        assert page._assist_card.accessibleName() == "卡点求助交接卡"
-        assert "卡了 2 道题" in page._assist_card._body.text()
-        assert page._assist_card._ask_btn.text() == "让 AI 讲思路"
-        assert isinstance(page._assist_card._ask_btn, _LessonCommandButton)
-        assert page._assist_card._ask_btn.accessibleName() == "让 AI 讲解卡住的题目"
-        assert page._assist_card._ask_btn.uses_source_port()
-        assert page._assist_card._path.uses_source_ports()
-        assert "#FFFFFF" not in page._assist_card._ask_btn.styleSheet()
-        assert "white" not in page._assist_card._ask_btn.styleSheet().lower()
+        assert page._assist_field is not None
+        assert page._assist_field.accessibleName() == "卡点求助交接源场"
+        assert "卡了 2 道题" in page._assist_field._body.text()
+        assert page._assist_field._ask_btn.text() == "让 AI 讲思路"
+        assert isinstance(page._assist_field._ask_btn, _LessonCommandButton)
+        assert page._assist_field._ask_btn.accessibleName() == "让 AI 讲解卡住的题目"
+        assert page._assist_field._ask_btn.uses_source_port()
+        assert page._assist_field._path.uses_source_ports()
+        assert "#FFFFFF" not in page._assist_field._ask_btn.styleSheet()
+        assert "white" not in page._assist_field._ask_btn.styleSheet().lower()
 
         page.show_retry_capped("新题暂时没有生成成功。")
-        assert page._assist_card._body.text() == "新题暂时没有生成成功。"
+        assert page._assist_field._body.text() == "新题暂时没有生成成功。"
 
-        page._assist_card._ask_btn.click()
+        page._assist_field._ask_btn.click()
         assert asked == ["lesson-3"]
     finally:
         page.close()
+
+
+def test_lesson_retry_capped_source_field_has_no_card_language() -> None:
+    source = (
+        Path(__file__).resolve().parents[1] / "src/debrief/ui/lesson_page.py"
+    ).read_text(encoding="utf-8")
+
+    combined = source[
+        source.index("class _LessonAssistPath"):
+        source.index("class _LessonEmptySignal")
+    ]
+
+    for token in (
+        "drawRoundedRect",
+        "drawEllipse",
+        "QRadialGradient",
+        "RoundCap",
+        "RoundJoin",
+        "glow",
+        "orbit",
+        "Card",
+        "card",
+        "Pill",
+        "pill",
+    ):
+        assert token not in combined
+    assert "class _LessonAssistField" in combined
+    assert "uses_source_ports" in combined
