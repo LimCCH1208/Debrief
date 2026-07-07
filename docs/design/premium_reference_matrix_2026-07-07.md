@@ -84,6 +84,10 @@ Vercel, and Nothing without feeling cheap.
   scene: connection status, field slots, and save/cancel commands share one
   quiet translucent surface, with API-key state shown as a precise link node
   rather than a generic form warning.
+- The replay calendar now reads as a time-orbit scene rather than a report:
+  metrics, signal curve, heatmap ledger, empty trail, and day-summary commands
+  use the same translucent dark field, with activity carried by one restrained
+  monochrome timeline.
 
 ## Visual Evidence Captured
 

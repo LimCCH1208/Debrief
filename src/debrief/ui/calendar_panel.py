@@ -32,23 +32,31 @@ _HEAT_COLORS = [
 ]
 
 
-def _paint_corner_frame(
+def _paint_product_surface(
     painter: QPainter,
     rect: QRectF,
     *,
-    alpha: int = 22,
-    corner: float = 14.0,
+    active: bool = False,
+    fill_alpha: int = 4,
+    edge_alpha: int = 12,
+    radius: float = 8.0,
 ) -> None:
+    base = QColor(theme.BG_ELEVATED if active else theme.BG_PANEL)
+    base.setAlpha(min(168, 76 + fill_alpha * 7 + (34 if active else 0)))
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(base)
+    painter.drawRoundedRect(rect, radius, radius)
+
+    material = QLinearGradient(rect.topLeft(), rect.bottomRight())
+    material.setColorAt(0.0, QColor(255, 255, 255, min(22, fill_alpha + (10 if active else 3))))
+    material.setColorAt(0.52, QColor(255, 255, 255, max(2, fill_alpha // 2)))
+    material.setColorAt(1.0, QColor(0, 0, 0, 28 if active else 20))
+    painter.setBrush(QBrush(material))
+    painter.drawRoundedRect(rect.adjusted(0.4, 0.4, -0.4, -0.4), radius, radius)
+
     painter.setBrush(Qt.BrushStyle.NoBrush)
-    painter.setPen(QPen(QColor(255, 255, 255, alpha), 0.72))
-    painter.drawLine(QPointF(rect.left(), rect.top() + corner), QPointF(rect.left(), rect.top()))
-    painter.drawLine(QPointF(rect.left(), rect.top()), QPointF(rect.left() + corner, rect.top()))
-    painter.drawLine(QPointF(rect.right() - corner, rect.top()), QPointF(rect.right(), rect.top()))
-    painter.drawLine(QPointF(rect.right(), rect.top()), QPointF(rect.right(), rect.top() + corner))
-    painter.drawLine(QPointF(rect.left(), rect.bottom() - corner), QPointF(rect.left(), rect.bottom()))
-    painter.drawLine(QPointF(rect.left(), rect.bottom()), QPointF(rect.left() + corner, rect.bottom()))
-    painter.drawLine(QPointF(rect.right() - corner, rect.bottom()), QPointF(rect.right(), rect.bottom()))
-    painter.drawLine(QPointF(rect.right(), rect.bottom() - corner), QPointF(rect.right(), rect.bottom()))
+    painter.setPen(QPen(QColor(255, 255, 255, edge_alpha + (10 if active else 0)), 0.74))
+    painter.drawRoundedRect(rect, radius, radius)
 
 
 class _DaySummaryCloseCommandButton(QPushButton):
@@ -69,47 +77,32 @@ class _DaySummaryCloseCommandButton(QPushButton):
         engaged = enabled and (self.underMouse() or self.hasFocus() or self.isDown())
         pressed = enabled and self.isDown()
 
-        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        material.setColorAt(
-            0.0,
-            QColor(
-                10 if not pressed else 17,
-                11 if not pressed else 18,
-                13 if not pressed else 20,
-                244 if enabled else 156,
-            ),
+        _paint_product_surface(
+            painter,
+            rect,
+            active=engaged,
+            fill_alpha=10 if enabled else 4,
+            edge_alpha=22 if enabled else 9,
+            radius=8.0,
         )
-        material.setColorAt(0.58, QColor(3, 4, 5, 250 if enabled else 166))
-        material.setColorAt(1.0, QColor(14, 15, 17, 234 if enabled else 146))
-        painter.setPen(QPen(QColor(255, 255, 255, 96 if engaged else 52 if enabled else 22), 1.0))
-        painter.setBrush(material)
-        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+        if pressed:
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(255, 255, 255, 11))
+            painter.drawRoundedRect(rect.adjusted(1, 1, -1, -1), 7, 7)
 
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(255, 255, 255, 112 if engaged else 62 if enabled else 18))
+        painter.setBrush(QColor(255, 255, 255, 70 if engaged else 32 if enabled else 12))
         painter.drawRoundedRect(
-            QRectF(rect.left() + 1.5, rect.top() + 7, 2.0, rect.height() - 14),
-            1.0,
-            1.0,
+            QRectF(rect.left() + 2, rect.top() + 11, 1.1, rect.height() - 22),
+            0.55,
+            0.55,
         )
 
-        node = QPointF(rect.left() + 18, rect.center().y())
-        painter.setBrush(QColor(0, 0, 0, 64))
-        painter.drawEllipse(QPointF(node.x() + 1.1, node.y() + 1.8), 8.7, 8.7)
-        painter.setPen(QPen(QColor(255, 255, 255, 126 if enabled else 38), 1.0))
-        painter.setBrush(QColor(255, 255, 255, 24 if enabled else 8))
+        node = QPointF(rect.left() + 17, rect.center().y())
+        painter.setPen(QPen(QColor(255, 255, 255, 74 if enabled else 28), 0.9))
+        painter.setBrush(QColor(255, 255, 255, 15 if engaged else 8 if enabled else 4))
         painter.drawEllipse(node, 7.0, 7.0)
         self._paint_done_glyph(painter, node, enabled)
-
-        code = "DONE" if enabled else "WAIT"
-        pixel = _pixel_text_size(code, scale=1)
-        _draw_pixel_text(
-            painter,
-            QPointF(rect.right() - pixel.width() - 9, rect.top() + 7),
-            code,
-            scale=1,
-            color=QColor(255, 255, 255, 78 if enabled else 30),
-        )
 
         font = painter.font()
         font.setPointSize(10)
@@ -117,9 +110,9 @@ class _DaySummaryCloseCommandButton(QPushButton):
         painter.setFont(font)
         painter.setPen(QColor(theme.FG if enabled else theme.FG_FAINT))
         text_rect = QRectF(
-            rect.left() + 35,
-            rect.top() + 13,
-            max(34, rect.width() - 48),
+            rect.left() + 34,
+            rect.top() + 8,
+            max(34, rect.width() - 42),
             rect.height() - 14,
         )
         label = painter.fontMetrics().elidedText(
@@ -167,47 +160,32 @@ class _DaySummaryRegenerateCommandButton(QPushButton):
         engaged = enabled and (self.underMouse() or self.hasFocus() or self.isDown())
         pressed = enabled and self.isDown()
 
-        painter.setPen(
-            QPen(
-                QColor(255, 255, 255, 82 if engaged else 42 if enabled else 18),
-                1.0,
-            )
+        _paint_product_surface(
+            painter,
+            rect,
+            active=engaged,
+            fill_alpha=9 if enabled else 4,
+            edge_alpha=20 if enabled else 9,
+            radius=8.0,
         )
-        painter.setBrush(
-            QColor(
-                8 if not pressed else 15,
-                9 if not pressed else 16,
-                11 if not pressed else 18,
-                230 if enabled else 138,
-            )
-        )
-        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+        if pressed:
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(255, 255, 255, 10))
+            painter.drawRoundedRect(rect.adjusted(1, 1, -1, -1), 7, 7)
 
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(255, 255, 255, 96 if engaged else 48 if enabled else 14))
+        painter.setBrush(QColor(255, 255, 255, 60 if engaged else 28 if enabled else 11))
         painter.drawRoundedRect(
-            QRectF(rect.left() + 1.5, rect.top() + 7, 2.0, rect.height() - 14),
-            1.0,
-            1.0,
+            QRectF(rect.left() + 2, rect.top() + 11, 1.1, rect.height() - 22),
+            0.55,
+            0.55,
         )
 
-        node = QPointF(rect.left() + 18, rect.center().y())
-        painter.setBrush(QColor(0, 0, 0, 64))
-        painter.drawEllipse(QPointF(node.x() + 1.1, node.y() + 1.8), 8.7, 8.7)
-        painter.setPen(QPen(QColor(255, 255, 255, 112 if enabled else 36), 1.0))
-        painter.setBrush(QColor(255, 255, 255, 20 if enabled else 7))
+        node = QPointF(rect.left() + 17, rect.center().y())
+        painter.setPen(QPen(QColor(255, 255, 255, 68 if enabled else 28), 0.9))
+        painter.setBrush(QColor(255, 255, 255, 14 if engaged else 8 if enabled else 4))
         painter.drawEllipse(node, 7.0, 7.0)
         self._paint_regen_glyph(painter, node, enabled)
-
-        code = "REGEN" if enabled else "WAIT"
-        pixel = _pixel_text_size(code, scale=1)
-        _draw_pixel_text(
-            painter,
-            QPointF(rect.right() - pixel.width() - 9, rect.top() + 7),
-            code,
-            scale=1,
-            color=QColor(255, 255, 255, 72 if enabled else 28),
-        )
 
         font = painter.font()
         font.setPointSize(10)
@@ -215,9 +193,9 @@ class _DaySummaryRegenerateCommandButton(QPushButton):
         painter.setFont(font)
         painter.setPen(QColor(theme.FG if enabled else theme.FG_FAINT))
         text_rect = QRectF(
-            rect.left() + 35,
-            rect.top() + 13,
-            max(34, rect.width() - 48),
+            rect.left() + 34,
+            rect.top() + 8,
+            max(34, rect.width() - 42),
             rect.height() - 14,
         )
         label = painter.fontMetrics().elidedText(
@@ -380,13 +358,13 @@ class _CalendarMetricRail(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
 
-        _paint_corner_frame(painter, rect, alpha=18, corner=12.0)
+        _paint_product_surface(painter, rect, fill_alpha=2, edge_alpha=7, radius=8.0)
 
         top_light = QLinearGradient(QPointF(rect.left() + 14, rect.top()), QPointF(rect.right() - 14, rect.top()))
         top_light.setColorAt(0.0, QColor(255, 255, 255, 0))
-        top_light.setColorAt(0.50, QColor(255, 255, 255, 26))
+        top_light.setColorAt(0.50, QColor(255, 255, 255, 16))
         top_light.setColorAt(1.0, QColor(255, 255, 255, 0))
-        painter.setPen(QPen(QBrush(top_light), 0.75))
+        painter.setPen(QPen(QBrush(top_light), 0.62))
         painter.drawLine(QPointF(rect.left() + 14, rect.top() + 1.2), QPointF(rect.right() - 14, rect.top() + 1.2))
 
         for idx in range(1, self._segments):
@@ -401,7 +379,7 @@ class _CalendarMetricRail(QFrame):
         painter.setPen(Qt.PenStyle.NoPen)
         side = QLinearGradient(QPointF(rect.left(), rect.top() + 10), QPointF(rect.left(), rect.bottom() - 10))
         side.setColorAt(0.0, QColor(255, 255, 255, 0))
-        side.setColorAt(0.50, QColor(255, 255, 255, 92))
+        side.setColorAt(0.50, QColor(255, 255, 255, 58))
         side.setColorAt(1.0, QColor(255, 255, 255, 0))
         painter.setBrush(QBrush(side))
         painter.drawRoundedRect(QRectF(rect.left() + 2, rect.top() + 10, 1.5, rect.height() - 20), 0.75, 0.75)
@@ -431,7 +409,7 @@ class _ReplaySignalStrip(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
 
-        _paint_corner_frame(painter, rect, alpha=16, corner=12.0)
+        _paint_product_surface(painter, rect, fill_alpha=2, edge_alpha=7, radius=8.0)
 
         _draw_pixel_text(
             painter,
@@ -457,7 +435,7 @@ class _ReplaySignalStrip(QFrame):
         )
 
         plot = rect.adjusted(12, 39, -12, -11)
-        painter.setPen(QPen(QColor(255, 255, 255, 18), 1))
+        painter.setPen(QPen(QColor(255, 255, 255, 12), 0.8))
         painter.drawLine(QPointF(plot.left(), plot.center().y()), QPointF(plot.right(), plot.center().y()))
 
         max_value = max(self._samples) if self._samples else 0
@@ -499,11 +477,11 @@ class _ReplaySignalStrip(QFrame):
                 mid_x = (prev.x() + point.x()) / 2
                 path.cubicTo(QPointF(mid_x, prev.y()), QPointF(mid_x, point.y()), point)
 
-        glow = QColor(255, 255, 255, 52)
-        painter.setPen(QPen(glow, 3.0))
+        glow = QColor(255, 255, 255, 30)
+        painter.setPen(QPen(glow, 2.2))
         painter.drawPath(path)
         line = QColor(230, 235, 240, 176)
-        painter.setPen(QPen(line, 1.3))
+        painter.setPen(QPen(line, 1.1))
         painter.drawPath(path)
 
         peak_index = self._samples.index(max_value)
@@ -638,13 +616,13 @@ class HeatmapView(QWidget):
         p.end()
 
     def _paint_material_shell(self, painter: QPainter, rect: QRectF) -> None:
-        _paint_corner_frame(painter, rect, alpha=14, corner=13.0)
+        _paint_product_surface(painter, rect, fill_alpha=1, edge_alpha=6, radius=8.0)
 
         top_light = QLinearGradient(QPointF(rect.left() + 16, rect.top()), QPointF(rect.right() - 16, rect.top()))
         top_light.setColorAt(0.0, QColor(255, 255, 255, 0))
-        top_light.setColorAt(0.50, QColor(255, 255, 255, 24))
+        top_light.setColorAt(0.50, QColor(255, 255, 255, 14))
         top_light.setColorAt(1.0, QColor(255, 255, 255, 0))
-        painter.setPen(QPen(QBrush(top_light), 0.75))
+        painter.setPen(QPen(QBrush(top_light), 0.58))
         painter.drawLine(QPointF(rect.left() + 14, rect.top() + 1.2), QPointF(rect.right() - 14, rect.top() + 1.2))
 
     def _paint_replay_floor(self, painter: QPainter, grid: QRectF, weeks: int, cell: int, gap: int) -> None:
@@ -1453,11 +1431,11 @@ class _CalendarEmptyTrailState(QFrame):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-        _paint_corner_frame(painter, rect, alpha=24, corner=14.0)
+        _paint_product_surface(painter, rect, fill_alpha=2, edge_alpha=8, radius=9.0)
         painter.setPen(Qt.PenStyle.NoPen)
         side = QLinearGradient(QPointF(rect.left(), rect.top() + 18), QPointF(rect.left(), rect.bottom() - 18))
         side.setColorAt(0.0, QColor(255, 255, 255, 0))
-        side.setColorAt(0.50, QColor(255, 255, 255, 146))
+        side.setColorAt(0.50, QColor(255, 255, 255, 84))
         side.setColorAt(1.0, QColor(255, 255, 255, 0))
         painter.setBrush(QBrush(side))
         painter.drawRoundedRect(QRectF(rect.left() + 1.4, rect.top() + 18, 1.8, rect.height() - 36), 0.9, 0.9)
@@ -1525,6 +1503,40 @@ class CalendarPanel(QWidget):
         self._insight.setWordWrap(True)
         self._insight.setStyleSheet(f"background: transparent; color: {theme.FG_FAINT}; font-size: 11px;")
         layout.addWidget(self._insight)
+
+    def paintEvent(self, ev):  # noqa: N802 - Qt override
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect())
+        painter.fillRect(rect, QColor(0, 0, 0))
+
+        content = rect.adjusted(18, 18, -18, -18)
+        for x in range(int(content.left()) + 4, int(content.right()), 42):
+            for y in range(int(content.top()) + 3, int(content.bottom()), 42):
+                if (x * 7 + y * 3) % 23 == 0:
+                    painter.setPen(QPen(QColor(255, 255, 255, 8), 1))
+                    painter.drawPoint(QPointF(x, y))
+
+        route = QPainterPath(QPointF(content.left() + 10, content.top() + content.height() * 0.43))
+        route.cubicTo(
+            content.left() + content.width() * 0.26,
+            content.top() + content.height() * 0.31,
+            content.left() + content.width() * 0.52,
+            content.top() + content.height() * 0.58,
+            content.right() - 16,
+            content.top() + content.height() * 0.47,
+        )
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(QColor(255, 255, 255, 7), 0.72))
+        painter.drawPath(route)
+
+        glow = QLinearGradient(QPointF(content.left(), content.top()), QPointF(content.right(), content.top()))
+        glow.setColorAt(0.0, QColor(255, 255, 255, 0))
+        glow.setColorAt(0.44, QColor(255, 255, 255, 11))
+        glow.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(glow), 0.58))
+        painter.drawLine(QPointF(content.left() + 4, content.top() + 1), QPointF(content.right() - 4, content.top() + 1))
+        painter.end()
 
     def set_activity(self, rows: list[dict]) -> None:
         self._signal_strip.set_activity(rows)
