@@ -96,6 +96,40 @@ def _paint_source_surface(
         alpha=18 + (20 if active else 0),
         corner=12.0,
     )
+    _paint_source_scan_spine(painter, rect, signal_alpha=edge_alpha + (8 if active else 0))
+
+
+def _paint_source_scan_spine(
+    painter: QPainter,
+    rect: QRectF,
+    *,
+    signal_alpha: int = 12,
+) -> None:
+    bottom = QLinearGradient(
+        QPointF(rect.left() + 12, rect.bottom() - 1.6),
+        QPointF(rect.right() - 12, rect.bottom() - 1.6),
+    )
+    bottom.setColorAt(0.0, QColor(255, 255, 255, 0))
+    bottom.setColorAt(0.22, QColor(255, 255, 255, max(2, signal_alpha // 3)))
+    bottom.setColorAt(0.74, QColor(174, 231, 255, max(2, signal_alpha // 4)))
+    bottom.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setPen(QPen(QBrush(bottom), 0.58))
+    painter.drawLine(
+        QPointF(rect.left() + 12, rect.bottom() - 1.6),
+        QPointF(rect.right() - 12, rect.bottom() - 1.6),
+    )
+
+    spine = QLinearGradient(
+        QPointF(rect.left() + 2.0, rect.top() + 14),
+        QPointF(rect.left() + 2.0, rect.bottom() - 14),
+    )
+    spine.setColorAt(0.0, QColor(255, 255, 255, 0))
+    spine.setColorAt(0.38, QColor(238, 242, 244, max(5, signal_alpha)))
+    spine.setColorAt(0.72, QColor(174, 231, 255, max(2, signal_alpha // 2)))
+    spine.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(QBrush(spine))
+    painter.drawRect(QRectF(rect.left() + 2.0, rect.top() + 14, 1.0, rect.height() - 28))
 
 
 def _paint_source_brackets(
@@ -1053,14 +1087,6 @@ class _CodeEvidenceHeader(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
         _paint_source_surface(painter, rect, fill_alpha=2, edge_alpha=8)
-        painter.setPen(Qt.PenStyle.NoPen)
-        header_spine = QLinearGradient(QPointF(rect.left() + 2, rect.top() + 18), QPointF(rect.left() + 2, rect.bottom() - 18))
-        header_spine.setColorAt(0.0, QColor(255, 255, 255, 0))
-        header_spine.setColorAt(0.30, QColor(238, 242, 244, 38))
-        header_spine.setColorAt(0.72, QColor(174, 231, 255, 14))
-        header_spine.setColorAt(1.0, QColor(255, 255, 255, 0))
-        painter.setBrush(QBrush(header_spine))
-        painter.drawRect(QRectF(rect.left() + 2, rect.top() + 18, 1.0, rect.height() - 36))
         painter.end()
 
 

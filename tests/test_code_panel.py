@@ -145,6 +145,7 @@ def test_code_panel_evidence_index_avoids_round_glow_language() -> None:
     assert "_FileEvidenceTreeDelegate" in source
     assert "line_scan" in source
     assert "index_scan" in source
+    assert "_paint_source_scan_spine" in source
     assert "drawEllipse" not in source
     assert "drawRoundedRect" not in source
     assert "drawArc" not in source
