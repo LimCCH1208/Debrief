@@ -170,6 +170,7 @@ def test_repair_context_ribbon_source_ports_do_not_use_round_glow_language() -> 
     assert "material" not in source
     assert "Material" not in source
     assert "border-radius" not in source
+    assert "_paint_source_scan_spine" in source
 
 
 def test_chat_repair_lens_respects_reduce_motion(monkeypatch) -> None:

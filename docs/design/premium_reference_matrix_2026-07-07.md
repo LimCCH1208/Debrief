@@ -648,6 +648,9 @@ Spline, Vercel, and Nothing without feeling cheap.
   count metrics, repair rail, empty evidence state, and selected concept rows
   share the scan/spine layer so concept tracking reads as one stable learning
   ledger instead of separate status boxes.
+- Code/chat repair context ribbon now inherits the same source-console base:
+  project memory copy, code evidence route, AI question state, and practice
+  write-back sit on one scan/spine surface instead of local underline accents.
 
 ## Visual Evidence Captured
 
