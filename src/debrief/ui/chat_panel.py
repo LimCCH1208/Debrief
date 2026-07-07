@@ -97,7 +97,7 @@ def _tone(color: str | QColor, alpha: int) -> QColor:
     return qcolor
 
 
-def _paint_product_surface(
+def _paint_source_surface(
     painter: QPainter,
     rect: QRectF,
     *,
@@ -113,11 +113,11 @@ def _paint_product_surface(
     painter.setBrush(base)
     painter.drawRect(rect)
 
-    material = QLinearGradient(rect.topLeft(), rect.bottomRight())
-    material.setColorAt(0.0, QColor(255, 255, 255, min(12, fill_alpha + (5 if active else 2))))
-    material.setColorAt(0.52, QColor(255, 255, 255, max(1, fill_alpha // 3)))
-    material.setColorAt(1.0, QColor(0, 0, 0, 18 if active else 12))
-    painter.setBrush(QBrush(material))
+    field_wash = QLinearGradient(rect.topLeft(), rect.bottomRight())
+    field_wash.setColorAt(0.0, QColor(255, 255, 255, min(12, fill_alpha + (5 if active else 2))))
+    field_wash.setColorAt(0.52, QColor(255, 255, 255, max(1, fill_alpha // 3)))
+    field_wash.setColorAt(1.0, QColor(0, 0, 0, 18 if active else 12))
+    painter.setBrush(QBrush(field_wash))
     painter.drawRect(rect.adjusted(0.4, 0.4, -0.4, -0.4))
 
     painter.setBrush(Qt.BrushStyle.NoBrush)
@@ -125,7 +125,7 @@ def _paint_product_surface(
     painter.drawRect(rect)
 
 
-def _paint_panel_field(
+def _paint_source_field(
     painter: QPainter,
     rect: QRectF,
     *,
@@ -134,7 +134,7 @@ def _paint_panel_field(
     signal_alpha: int = 18,
     corner: float = 12.0,
 ) -> None:
-    _paint_product_surface(
+    _paint_source_surface(
         painter,
         rect,
         active=frame_alpha >= 28,
@@ -284,8 +284,8 @@ class _LineExplainCommandButton(QPushButton):
         painter.restore()
 
 
-class _ComposerInputShell(QFrame):
-    """Evidence-bound material slot around the replay input."""
+class _ComposerSourceField(QFrame):
+    """Evidence-bound source field around the replay input."""
 
     def __init__(self, input_widget: _ChatInput, parent=None):
         super().__init__(parent)
@@ -294,7 +294,7 @@ class _ComposerInputShell(QFrame):
         self._hovered = False
         self._focused = False
         self._phase = 0.0
-        self.setAccessibleName("复盘输入材料槽")
+        self.setAccessibleName("复盘输入源场")
         self.setMinimumHeight(76)
         self.setMouseTracking(True)
         self.setStyleSheet("background: transparent; border: none;")
@@ -385,7 +385,7 @@ class _ComposerInputShell(QFrame):
         active = self._bound_line is not None
         engaged = active or self._focused or self._hovered
 
-        _paint_panel_field(
+        _paint_source_field(
             painter,
             rect,
             fill_alpha=3 if engaged else 1,
@@ -560,7 +560,7 @@ class _ChatComposerFrame(QFrame):
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
         active = self._bound_line is not None
 
-        _paint_panel_field(
+        _paint_source_field(
             painter,
             rect,
             fill_alpha=2 if active else 1,
@@ -676,11 +676,13 @@ def _shorten(text: str, limit: int) -> str:
     return text[: max(4, limit - 1)] + "…"
 
 
-def _pill_qss(color: str = theme.FG_DIM, background: str | None = None) -> str:
+def _source_node_qss(color: str = theme.FG_DIM) -> str:
     return (
         f"color: {color}; background: transparent; "
         "border: none; border-top: 1px solid rgba(255,255,255,18); "
-        "padding: 5px 2px 2px 2px; font-size: 11px; font-weight: 600;"
+        "border-bottom: 1px solid rgba(255,255,255,7); "
+        "border-left: 1px solid rgba(255,255,255,11); "
+        "padding: 5px 6px 3px 6px; font-size: 11px; font-weight: 600;"
     )
 
 
@@ -745,7 +747,7 @@ class _ChatRepairLens(QWidget):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(12, 12, -12, -12)
 
-        _paint_product_surface(painter, rect, fill_alpha=2, edge_alpha=8, radius=9.0)
+        _paint_source_surface(painter, rect, fill_alpha=2, edge_alpha=8, radius=9.0)
         _draw_pixel_text(
             painter,
             QPointF(rect.left() + 16, rect.top() + 14),
@@ -1076,7 +1078,7 @@ class _ChatReplaySignal(QFrame):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-        _paint_panel_field(
+        _paint_source_field(
             painter,
             rect,
             fill_alpha=5,
@@ -1181,7 +1183,7 @@ class ChatPanel(QWidget):
         self._composer_scope = QLabel("未绑定代码")
         self._composer_scope.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self._composer_scope.setMinimumWidth(82)
-        self._composer_scope.setStyleSheet(_pill_qss(theme.FG_FAINT, "rgba(255,255,255,6)"))
+        self._composer_scope.setStyleSheet(_source_node_qss(theme.FG_FAINT))
         composer_head.addWidget(self._composer_scope)
         composer_layout.addLayout(composer_head)
 
@@ -1190,7 +1192,7 @@ class ChatPanel(QWidget):
         self._input = _ChatInput()
         self._input.setPlaceholderText("先在左侧点一行代码，再问 AI")
         self._input.submitted.connect(self._on_user_submit)
-        self._input_shell = _ComposerInputShell(self._input)
+        self._input_shell = _ComposerSourceField(self._input)
         self._input_shell.set_bound_line(None)
         composer_body.addWidget(self._input_shell, 1)
         self._send_btn = _SendNodeButton()
@@ -1282,7 +1284,7 @@ class ChatPanel(QWidget):
             self._quick_btn.setEnabled(False)
             self._lens.set_context(None, None, None)
             self._composer_scope.setText("未绑定代码")
-            self._composer_scope.setStyleSheet(_pill_qss(theme.FG_FAINT, "rgba(255,255,255,6)"))
+            self._composer_scope.setStyleSheet(_source_node_qss(theme.FG_FAINT))
             self._composer.set_bound_line(None)
             self._composer_route.set_bound_line(None)
             self._input_shell.set_bound_line(None)
@@ -1314,7 +1316,7 @@ class ChatPanel(QWidget):
         self._quick_btn.setAccessibleName(f"解释第 {line} 行")
         self._quick_btn.setEnabled(True)
         self._composer_scope.setText(f"绑定第 {line} 行")
-        self._composer_scope.setStyleSheet(_pill_qss(theme.FG, "rgba(255,255,255,10)"))
+        self._composer_scope.setStyleSheet(_source_node_qss(theme.FG))
         self._composer.set_bound_line(line)
         self._composer_route.set_bound_line(line)
         self._input_shell.set_bound_line(line)

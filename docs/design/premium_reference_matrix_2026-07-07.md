@@ -404,6 +404,10 @@ Spline, Vercel, and Nothing without feeling cheap.
   the post-explanation branch selector is an embedded source field with square
   branch commands, indexed route ports, and straight scan lines instead of a
   rounded suggestion card or soft material button cluster.
+- Chat composer scope now follows the same source-node rule:
+  the code-binding label and replay input no longer use pill/material naming;
+  the persistent ask-with-code area reads as a square source field with a
+  bracketed context node and low-noise scan line.
 
 ## Visual Evidence Captured
 

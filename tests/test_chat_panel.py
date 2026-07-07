@@ -11,7 +11,7 @@ def test_chat_panel_composer_scope_and_send(monkeypatch) -> None:
         ChatPanel,
         _ChatComposerFrame,
         _ComposerRouteStrip,
-        _ComposerInputShell,
+        _ComposerSourceField,
         _LineExplainCommandButton,
         _SendNodeButton,
     )
@@ -28,7 +28,8 @@ def test_chat_panel_composer_scope_and_send(monkeypatch) -> None:
         assert "先在左侧" in panel._input.placeholderText()
         assert isinstance(panel._composer, _ChatComposerFrame)
         assert isinstance(panel._composer_route, _ComposerRouteStrip)
-        assert isinstance(panel._input_shell, _ComposerInputShell)
+        assert isinstance(panel._input_shell, _ComposerSourceField)
+        assert panel._input_shell.accessibleName() == "复盘输入源场"
         assert isinstance(panel._send_btn, _SendNodeButton)
         assert isinstance(panel._quick_btn, _LineExplainCommandButton)
         assert panel._lens.uses_source_ports()
@@ -251,6 +252,10 @@ def test_chat_panel_replay_signal_uses_hard_source_trace_language() -> None:
         "capsule",
         "胶囊",
         "圆环",
+        "material",
+        "Material",
+        "pill",
+        "Pill",
     )
     for term in banned_terms:
         assert term not in source
