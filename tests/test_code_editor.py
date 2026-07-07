@@ -34,3 +34,7 @@ def test_code_editor_current_line_signal_avoids_round_visual_language() -> None:
     assert "drawArc" not in source
     assert "QRadialGradient" not in source
     assert "orbit" not in source
+    assert "glow" not in source
+    assert "material" not in source
+    assert "Material" not in source
+    assert "border-radius" not in source
