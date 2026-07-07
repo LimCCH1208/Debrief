@@ -39,7 +39,7 @@ def _paint_source_port(
     field.setColorAt(1.0, QColor(255, 255, 255, 0))
     painter.setPen(Qt.PenStyle.NoPen)
     painter.setBrush(QBrush(field))
-    painter.drawRoundedRect(port.adjusted(-2.0, -2.0, 2.0, 2.0), 4.0, 4.0)
+    painter.drawRect(port.adjusted(-2.0, -2.0, 2.0, 2.0))
 
     painter.setBrush(Qt.BrushStyle.NoBrush)
     painter.setPen(QPen(_alpha(tone, min(150, alpha + (28 if emphasis else 0))), 0.66 if emphasis else 0.54))

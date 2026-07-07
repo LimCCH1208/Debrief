@@ -488,6 +488,9 @@ Spline, Vercel, and Nothing without feeling cheap.
   helpers or recovery-card language.
 - Chat transcript scroll chrome now uses a straight source rail instead of a
   rounded scrollbar, keeping AI replay reading aligned with the code viewport.
+- Repair context ribbon ports now use hard rectangular source fields with no
+  rounded draw path, so the code/chat/practice handoff line matches the rest
+  of the workbench chrome.
 - Code evidence now follows the hard source-viewport rule:
   the Python file index, route strip, empty evidence state, and code viewport
   use square source surfaces and straight scan spines instead of rounded

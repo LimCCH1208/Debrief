@@ -160,9 +160,13 @@ def test_repair_context_ribbon_source_ports_do_not_use_round_glow_language() -> 
 
     assert "drawEllipse" not in source
     assert "QRadialGradient" not in source
+    assert "drawRoundedRect" not in source
     assert "glow" not in source
     assert "orbit" not in source
     assert "轨道" not in source
+    assert "material" not in source
+    assert "Material" not in source
+    assert "border-radius" not in source
 
 
 def test_chat_repair_lens_respects_reduce_motion(monkeypatch) -> None:
