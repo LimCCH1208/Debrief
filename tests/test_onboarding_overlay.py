@@ -89,6 +89,9 @@ def test_onboarding_overlay_source_ports_do_not_use_round_visual_language() -> N
     assert "Pill" not in source
     assert "uses_source_ports" in source
     assert "uses_route_aperture" in source
+    assert "_paint_source_scan_spine" in source
+    assert "RoundCap" not in source
+    assert "RoundJoin" not in source
 
 
 def test_onboarding_finish_marks_seen(monkeypatch, tmp_path) -> None:

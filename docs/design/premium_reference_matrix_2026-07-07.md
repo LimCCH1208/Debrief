@@ -614,6 +614,10 @@ Spline, Vercel, and Nothing without feeling cheap.
   strip, concept focus lens, empty ledger, selected concept rows, and action
   commands share a bottom scan and left evidence spine while keeping the concept
   DNA motion confined to the actual knowledge signal.
+- First-run onboarding now uses that source-console base from the first course
+  overlay: guide panels and advance/skip commands inherit the shared scan/spine
+  layer, while command glyphs use flat, mitered strokes instead of rounded
+  tutorial marks.
 
 ## Visual Evidence Captured
 

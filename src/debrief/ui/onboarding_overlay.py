@@ -114,6 +114,42 @@ def _paint_source_field(
     painter.setBrush(Qt.BrushStyle.NoBrush)
     painter.setPen(QPen(QColor(255, 255, 255, edge_alpha + (7 if active else 0)), 0.72))
     painter.drawRect(rect)
+    _paint_source_scan_spine(painter, rect, signal_alpha=edge_alpha + (8 if active else 0))
+
+
+def _paint_source_scan_spine(
+    painter: QPainter,
+    rect: QRectF,
+    *,
+    signal_alpha: int = 12,
+) -> None:
+    bottom = QLinearGradient(
+        QPointF(rect.left() + 12, rect.bottom() - 1.4),
+        QPointF(rect.right() - 12, rect.bottom() - 1.4),
+    )
+    bottom.setColorAt(0.0, QColor(255, 255, 255, 0))
+    bottom.setColorAt(0.24, QColor(255, 255, 255, max(2, signal_alpha // 3)))
+    bottom.setColorAt(0.72, QColor(186, 224, 244, max(2, signal_alpha // 4)))
+    bottom.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setPen(QPen(QBrush(bottom), 0.56))
+    painter.drawLine(
+        QPointF(rect.left() + 12, rect.bottom() - 1.4),
+        QPointF(rect.right() - 12, rect.bottom() - 1.4),
+    )
+
+    spine = QLinearGradient(
+        QPointF(rect.left() + 2.0, rect.top() + 13),
+        QPointF(rect.left() + 2.0, rect.bottom() - 13),
+    )
+    spine.setColorAt(0.0, QColor(255, 255, 255, 0))
+    spine.setColorAt(0.40, QColor(238, 242, 244, max(5, signal_alpha)))
+    spine.setColorAt(0.72, QColor(186, 224, 244, max(2, signal_alpha // 2)))
+    spine.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(QBrush(spine))
+    painter.drawRect(
+        QRectF(rect.left() + 2.0, rect.top() + 13, 1.0, max(1.0, rect.height() - 26))
+    )
 
 
 def _paint_corner_brackets(
@@ -223,10 +259,6 @@ class _GuidePrimaryButton(QPushButton):
             edge_alpha=28 if engaged else 17 if enabled else 8,
         )
 
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(_alpha(_NODE_HOT, 80 if engaged else 36 if enabled else 12))
-        painter.drawRect(QRectF(rect.left() + 8, rect.bottom() - 5, rect.width() - 16, 1.2))
-
         node = QPointF(rect.left() + 18, rect.center().y())
         _paint_source_port(painter, node, 13.0, _NODE_HOT, active=engaged)
         self._paint_arrow(painter, node, enabled)
@@ -246,8 +278,8 @@ class _GuidePrimaryButton(QPushButton):
     def _paint_arrow(self, painter: QPainter, center: QPointF, enabled: bool) -> None:
         painter.save()
         pen = QPen(_alpha(_NODE_HOT, 138 if enabled else 42), 1.2)
-        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
-        pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+        pen.setCapStyle(Qt.PenCapStyle.FlatCap)
+        pen.setJoinStyle(Qt.PenJoinStyle.MiterJoin)
         painter.setPen(pen)
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.drawLine(QPointF(center.x() - 3.5, center.y()), QPointF(center.x() + 3.5, center.y()))
@@ -290,10 +322,6 @@ class _GuideSkipCommandButton(QPushButton):
             edge_alpha=18 if engaged else 10 if enabled else 5,
         )
 
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(_alpha(_NODE_MID, 52 if engaged else 18 if enabled else 8))
-        painter.drawRect(QRectF(rect.left() + 9, rect.bottom() - 5, rect.width() - 18, 1.1))
-
         node = QPointF(rect.left() + 17, rect.center().y())
         _paint_source_port(painter, node, 12.0, _NODE_MID, active=engaged)
         self._paint_exit_glyph(painter, node, enabled)
@@ -313,8 +341,8 @@ class _GuideSkipCommandButton(QPushButton):
     def _paint_exit_glyph(self, painter: QPainter, center: QPointF, enabled: bool) -> None:
         painter.save()
         pen = QPen(_alpha(_NODE_MID, 128 if enabled else 42), 1.1)
-        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
-        pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+        pen.setCapStyle(Qt.PenCapStyle.FlatCap)
+        pen.setJoinStyle(Qt.PenJoinStyle.MiterJoin)
         painter.setPen(pen)
         painter.drawLine(
             QPointF(center.x() - 3.6, center.y() - 3.6),
@@ -449,7 +477,7 @@ class _TooltipBox(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
 
-        _paint_source_field(painter, rect, active=True, fill_alpha=7, edge_alpha=14)
+        _paint_source_field(painter, rect, active=True, fill_alpha=11, edge_alpha=20)
         _paint_corner_brackets(painter, rect, color=_NODE_HOT, alpha=82, span=24, inset=8)
 
         painter.save()
@@ -808,11 +836,11 @@ class OnboardingOverlay(QWidget):
             self._tooltip.setGraphicsEffect(None)
             return
         effect = QGraphicsOpacityEffect(self._tooltip)
-        effect.setOpacity(0.12)
+        effect.setOpacity(0.34)
         self._tooltip.setGraphicsEffect(effect)
         anim = QPropertyAnimation(effect, b"opacity", self)
-        anim.setDuration(180)
-        anim.setStartValue(0.12)
+        anim.setDuration(160)
+        anim.setStartValue(0.34)
         anim.setEndValue(1.0)
         anim.setEasingCurve(QEasingCurve.Type.OutCubic)
         anim.finished.connect(lambda: self._tooltip.setGraphicsEffect(None))
