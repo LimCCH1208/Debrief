@@ -602,6 +602,8 @@ Spline, Vercel, and Nothing without feeling cheap.
   generation status, and evidence-bound input surfaces use the same bottom
   scan and left evidence spine instead of local one-off strips, so asking AI
   about a line feels like the same workbench as validation and practice.
+  The quick line-explain command and send node now inherit that same field
+  instead of drawing independent top, bottom, or left-edge accents.
 - Code evidence reading now uses the same chassis at the IDE core: file
   index, empty intake, route strip, code header, and viewport shells inherit a
   shared scan/spine layer, keeping line-level code inspection closer to a

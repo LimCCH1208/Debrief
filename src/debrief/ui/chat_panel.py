@@ -236,32 +236,17 @@ class _LineExplainCommandButton(QPushButton):
         engaged = enabled and (self.underMouse() or self.hasFocus() or self.isDown())
         pressed = enabled and self.isDown()
 
-        if engaged:
-            painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(0, 0, 0))
-            painter.drawRect(rect.adjusted(0.0, 1.0, 0.0, -1.0))
+        _paint_source_field(
+            painter,
+            rect,
+            fill_alpha=3 if engaged else 1,
+            frame_alpha=22 if engaged else 8 if enabled else 4,
+            signal_alpha=22 if engaged else 8 if enabled else 4,
+        )
         if pressed:
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QColor(255, 255, 255, 9))
             painter.drawRect(rect.adjusted(1.0, 1.0, -1.0, -1.0))
-
-        top_line = QLinearGradient(QPointF(rect.left() + 9, rect.top()), QPointF(rect.right() - 7, rect.top()))
-        top_line.setColorAt(0.0, _tone(theme.FG, 0))
-        top_line.setColorAt(0.28, _tone(theme.FG, 12 if engaged else 8 if enabled else 3))
-        top_line.setColorAt(0.72, QColor(174, 231, 255, 14 if engaged else 6 if enabled else 2))
-        top_line.setColorAt(1.0, _tone(theme.FG, 0))
-        painter.setPen(QPen(QBrush(top_line), 0.58))
-        painter.drawLine(QPointF(rect.left() + 9, rect.top() + 0.6), QPointF(rect.right() - 7, rect.top() + 0.6))
-        painter.setPen(QPen(_tone(theme.FG, 8 if enabled else 3), 0.54))
-        painter.drawLine(QPointF(rect.left() + 16, rect.bottom() - 0.6), QPointF(min(rect.left() + 80, rect.right() - 18), rect.bottom() - 0.6))
-
-        painter.setPen(Qt.PenStyle.NoPen)
-        spine = QLinearGradient(QPointF(rect.left() + 2.2, rect.top() + 12), QPointF(rect.left() + 2.2, rect.bottom() - 12))
-        spine.setColorAt(0.0, _tone(theme.FG, 0))
-        spine.setColorAt(0.38, _tone(theme.FG, 62 if engaged else 28 if enabled else 10))
-        spine.setColorAt(1.0, _tone(theme.FG, 0))
-        painter.setBrush(QBrush(spine))
-        painter.drawRect(QRectF(rect.left() + 2.2, rect.top() + 12, 0.9, rect.height() - 24))
 
         port = QRectF(rect.left() + 7.5, rect.center().y() - 10.0, 21.0, 20.0)
         _paint_source_port(painter, port, enabled=enabled, active=False, engaged=engaged)
@@ -646,21 +631,17 @@ class _SendNodeButton(QPushButton):
         engaged = enabled and (self.underMouse() or self.hasFocus() or self.isDown())
         pressed = enabled and self.isDown()
 
-        if engaged:
-            painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(0, 0, 0))
-            painter.drawRect(rect.adjusted(0.0, 1.0, 0.0, -1.0))
+        _paint_source_field(
+            painter,
+            rect,
+            fill_alpha=3 if engaged else 1,
+            frame_alpha=22 if engaged else 8 if enabled else 4,
+            signal_alpha=20 if engaged else 7 if enabled else 3,
+        )
         if pressed:
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QColor(255, 255, 255, 9))
             painter.drawRect(rect.adjusted(1.0, 1.0, -1.0, -1.0))
-
-        left = QLinearGradient(QPointF(rect.left() + 1, rect.top() + 10), QPointF(rect.left() + 1, rect.bottom() - 10))
-        left.setColorAt(0.0, QColor(255, 255, 255, 0))
-        left.setColorAt(0.42, QColor(255, 255, 255, 24 if engaged else 12 if enabled else 5))
-        left.setColorAt(1.0, QColor(255, 255, 255, 0))
-        painter.setPen(QPen(QBrush(left), 0.54))
-        painter.drawLine(QPointF(rect.left() + 1, rect.top() + 10), QPointF(rect.left() + 1, rect.bottom() - 10))
 
         center = QPointF(rect.center().x(), rect.center().y() - 5)
         port = QRectF(center.x() - 12, center.y() - 12, 24, 24)
@@ -676,13 +657,6 @@ class _SendNodeButton(QPushButton):
         path.lineTo(center.x() + 6, center.y())
         path.lineTo(center.x() + 1, center.y() + 5)
         painter.drawPath(path)
-
-        bottom = QLinearGradient(QPointF(rect.left() + 10, rect.bottom() - 10), QPointF(rect.right() - 10, rect.bottom() - 10))
-        bottom.setColorAt(0.0, QColor(255, 255, 255, 0))
-        bottom.setColorAt(0.5, QColor(255, 255, 255, 20 if enabled else 7))
-        bottom.setColorAt(1.0, QColor(255, 255, 255, 0))
-        painter.setPen(QPen(QBrush(bottom), 0.54))
-        painter.drawLine(QPointF(rect.left() + 10, rect.bottom() - 10), QPointF(rect.right() - 10, rect.bottom() - 10))
 
         painter.end()
 
@@ -1135,7 +1109,9 @@ class ChatPanel(QWidget):
         self._context_label = QLabel("尚未选中代码")
         self._context_label.setStyleSheet(
             f"color: {theme.FG_DIM}; font-size: 12px; background: transparent; "
-            "border-left: 2px solid #8A8F98; padding-left: 10px;"
+            "border: none; border-top: 1px solid rgba(255,255,255,16); "
+            "border-bottom: 1px solid rgba(255,255,255,7); "
+            "padding: 5px 8px 4px 8px;"
         )
         # Step 2e+: 防止长文件路径/长行 snippet 撑宽 chat 区导致 splitter 抖动
         from PySide6.QtWidgets import QSizePolicy
