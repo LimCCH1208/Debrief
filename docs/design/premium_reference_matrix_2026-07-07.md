@@ -118,6 +118,10 @@ Vercel, and Nothing without feeling cheap.
   gray product cards: the icon wafer, provenance rail, project-count ring, and
   active route line sit on a near-black plane with only local light and
   hairline depth.
+- The practice sandbox now behaves like a code lab bench rather than a framed
+  desktop panel: the editor viewport, run command, output receipt, and
+  verification rail share near-black planes, low-power grid lines, and a single
+  state glow.
 
 ## Visual Evidence Captured
 

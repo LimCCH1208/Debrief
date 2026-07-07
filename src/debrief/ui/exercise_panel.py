@@ -17,7 +17,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QPointF, QRectF, QObject, QSize, Qt, QThread, QTimer, Signal
 from PySide6.QtGui import (
-    QBrush, QColor, QFont, QLinearGradient, QPainter, QPainterPath, QPen,
+    QBrush, QColor, QFont, QLinearGradient, QPainter, QPainterPath, QPen, QRadialGradient,
 )
 from PySide6.QtWidgets import (
     QFrame, QHBoxLayout, QLabel, QPushButton, QSplitter, QStackedLayout,
@@ -101,16 +101,21 @@ def _paint_corner_frame(
     alpha: int = 20,
     corner: float = 14.0,
 ) -> None:
+    del corner
     painter.setBrush(Qt.BrushStyle.NoBrush)
-    painter.setPen(QPen(QColor(255, 255, 255, alpha), 0.72))
-    painter.drawLine(QPointF(rect.left(), rect.top() + corner), QPointF(rect.left(), rect.top()))
-    painter.drawLine(QPointF(rect.left(), rect.top()), QPointF(rect.left() + corner, rect.top()))
-    painter.drawLine(QPointF(rect.right() - corner, rect.top()), QPointF(rect.right(), rect.top()))
-    painter.drawLine(QPointF(rect.right(), rect.top()), QPointF(rect.right(), rect.top() + corner))
-    painter.drawLine(QPointF(rect.left(), rect.bottom() - corner), QPointF(rect.left(), rect.bottom()))
-    painter.drawLine(QPointF(rect.left(), rect.bottom()), QPointF(rect.left() + corner, rect.bottom()))
-    painter.drawLine(QPointF(rect.right() - corner, rect.bottom()), QPointF(rect.right(), rect.bottom()))
-    painter.drawLine(QPointF(rect.right(), rect.bottom() - corner), QPointF(rect.right(), rect.bottom()))
+    rim = QLinearGradient(rect.topLeft(), rect.bottomRight())
+    rim.setColorAt(0.0, QColor(255, 255, 255, max(4, alpha)))
+    rim.setColorAt(0.45, QColor(255, 255, 255, max(2, alpha // 3)))
+    rim.setColorAt(1.0, QColor(255, 255, 255, max(3, alpha - 2)))
+    painter.setPen(QPen(QBrush(rim), 0.66))
+    painter.drawRoundedRect(rect, 8.0, 8.0)
+
+    center_line = QLinearGradient(rect.topLeft(), rect.topRight())
+    center_line.setColorAt(0.0, QColor(255, 255, 255, 0))
+    center_line.setColorAt(0.45, QColor(255, 255, 255, max(3, alpha + 4)))
+    center_line.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setPen(QPen(QBrush(center_line), 0.55))
+    painter.drawLine(QPointF(rect.left() + 14, rect.top() + 1.1), QPointF(rect.right() - 14, rect.top() + 1.1))
 
 
 def _paint_top_signal(painter: QPainter, rect: QRectF, *, alpha: int = 32) -> None:
@@ -131,12 +136,32 @@ def _paint_product_surface(
     edge_alpha: int = 18,
     radius: float = 7.0,
 ) -> None:
-    """Linear/Cursor-style quiet surface: one plane, one edge, no sci-fi chrome."""
+    """Near-black lab surface: local light, hairline depth, no raised card chrome."""
     painter.setPen(Qt.PenStyle.NoPen)
-    painter.setBrush(QColor(255, 255, 255, fill_alpha + (4 if active else 0)))
+    painter.setBrush(QColor(2, 3, 5, min(244, 192 + fill_alpha * 5 + (22 if active else 0))))
     painter.drawRoundedRect(rect, radius, radius)
+
+    wash = QLinearGradient(rect.topLeft(), rect.bottomRight())
+    wash.setColorAt(0.0, QColor(255, 255, 255, min(12, fill_alpha + (4 if active else 0))))
+    wash.setColorAt(0.48, QColor(255, 255, 255, max(1, fill_alpha // 3)))
+    wash.setColorAt(1.0, QColor(0, 0, 0, 18 if active else 26))
+    painter.setBrush(QBrush(wash))
+    painter.drawRoundedRect(rect.adjusted(0.6, 0.6, -0.6, -0.6), max(0.0, radius - 1.0), max(0.0, radius - 1.0))
+
+    if active:
+        glow = QRadialGradient(QPointF(rect.left() + rect.width() * 0.18, rect.center().y()), rect.width() * 0.44)
+        glow.setColorAt(0.0, QColor(232, 238, 242, 17))
+        glow.setColorAt(0.48, QColor(232, 238, 242, 5))
+        glow.setColorAt(1.0, QColor(232, 238, 242, 0))
+        painter.setBrush(QBrush(glow))
+        painter.drawRoundedRect(rect.adjusted(0.8, 0.8, -0.8, -0.8), max(0.0, radius - 1.0), max(0.0, radius - 1.0))
+
     painter.setBrush(Qt.BrushStyle.NoBrush)
-    painter.setPen(QPen(QColor(255, 255, 255, edge_alpha + (16 if active else 0)), 0.8))
+    edge = QLinearGradient(rect.topLeft(), rect.bottomRight())
+    edge.setColorAt(0.0, QColor(255, 255, 255, edge_alpha + (9 if active else 0)))
+    edge.setColorAt(0.54, QColor(255, 255, 255, max(4, edge_alpha // 3)))
+    edge.setColorAt(1.0, QColor(255, 255, 255, max(7, edge_alpha - 4)))
+    painter.setPen(QPen(QBrush(edge), 0.72))
     painter.drawRoundedRect(rect, radius, radius)
 
 
@@ -505,19 +530,17 @@ class _PracticeOutputEmptySignal(QWidget):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 1.5, -0.5, -1.5)
 
-        _paint_corner_frame(painter, rect, alpha=8, corner=10.0)
-        _paint_top_signal(painter, rect, alpha=10)
+        _paint_product_surface(painter, rect, active=self._mode == "syntax", fill_alpha=1, edge_alpha=7, radius=7.0)
+        _paint_top_signal(painter, rect, alpha=9)
 
-        floor = rect.adjusted(18, rect.height() * 0.58, -18, -9)
-        vanishing = QPointF(rect.center().x(), rect.top() + 12)
-        for row in range(2):
-            y = floor.top() + floor.height() * row
-            painter.setPen(QPen(QColor(255, 255, 255, 5 + row * 6), 0.7))
-            painter.drawLine(QPointF(floor.left(), y), QPointF(floor.right(), y))
-        for index in range(4):
-            x = floor.left() + floor.width() * index / 3
-            painter.setPen(QPen(QColor(255, 255, 255, 6), 0.7))
-            painter.drawLine(QPointF(x, floor.bottom()), vanishing)
+        field = rect.adjusted(18, 12, -18, -10)
+        horizon = field.center().y() + 2
+        painter.setPen(QPen(QColor(255, 255, 255, 9), 0.62))
+        painter.drawLine(QPointF(field.left(), horizon), QPointF(field.right(), horizon))
+        painter.setPen(QPen(QColor(255, 255, 255, 5), 0.54))
+        for index in range(1, 4):
+            x = field.left() + field.width() * index / 4
+            painter.drawLine(QPointF(x, field.top() + 5), QPointF(x, field.bottom() - 5))
 
         rail = rect.adjusted(26, 18, -26, -28)
         points = [
@@ -525,7 +548,7 @@ class _PracticeOutputEmptySignal(QWidget):
             for index in range(3)
         ]
         path_pen = QColor(_NODE_MID)
-        path_pen.setAlpha(34)
+        path_pen.setAlpha(30)
         painter.setPen(QPen(path_pen, 1.0))
         painter.drawLine(points[0], points[1])
         painter.drawLine(points[1], points[2])
@@ -557,14 +580,14 @@ class _PracticeOutputEmptySignal(QWidget):
                 QPointF(point.x() - radius, point.y() - radius),
                 QPointF(point.x() + radius, point.y() + radius),
             )
-            node.setColorAt(0, QColor(255, 255, 255, 36 if active else 18))
-            node.setColorAt(0.55, _alpha(tone, 98 if active else 52))
-            node.setColorAt(1, QColor(0, 0, 0, 52))
+            node.setColorAt(0, QColor(255, 255, 255, 30 if active else 14))
+            node.setColorAt(0.55, _alpha(tone, 86 if active else 46))
+            node.setColorAt(1, QColor(0, 0, 0, 58))
             painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(0, 0, 0, 30))
+            painter.setBrush(QColor(0, 0, 0, 22))
             painter.drawEllipse(QPointF(point.x() + 0.9, point.y() + 1.4), radius + 1.7, radius + 1.7)
             painter.setBrush(QBrush(node))
-            painter.setPen(QPen(_alpha(tone, 94 if active else 58), 0.9))
+            painter.setPen(QPen(_alpha(tone, 82 if active else 48), 0.82))
             painter.drawEllipse(point, radius, radius)
 
             font = QFont()
@@ -735,6 +758,25 @@ class _PracticeSandboxBench(QFrame):
         active = self._state == "running"
 
         _paint_product_surface(painter, rect, active=active, fill_alpha=6, edge_alpha=14, radius=8.0)
+
+        if self._state != "ready":
+            glow = QRadialGradient(QPointF(rect.right() - rect.width() * 0.22, rect.top() + rect.height() * 0.28), rect.width() * 0.42)
+            glow.setColorAt(0.0, _alpha(tone, 13 if active else 8))
+            glow.setColorAt(0.52, _alpha(tone, 4))
+            glow.setColorAt(1.0, _alpha(tone, 0))
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QBrush(glow))
+            painter.drawRoundedRect(rect.adjusted(1, 1, -1, -1), 7, 7)
+
+        field = rect.adjusted(18, 18, -18, -18)
+        painter.setPen(QPen(QColor(255, 255, 255, 5), 0.56))
+        for index in range(1, 4):
+            x = field.left() + field.width() * index / 4
+            painter.drawLine(QPointF(x, field.top()), QPointF(x, field.bottom()))
+        painter.setPen(QPen(QColor(255, 255, 255, 7), 0.56))
+        painter.drawLine(QPointF(field.left(), field.center().y()), QPointF(field.right(), field.center().y()))
+        painter.setPen(QPen(_alpha(tone, 22 if active else 12), 0.66))
+        painter.drawLine(QPointF(field.left() + 22, field.bottom() - 1.0), QPointF(field.right() - 22, field.bottom() - 1.0))
 
         painter.end()
 
