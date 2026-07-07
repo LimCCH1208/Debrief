@@ -295,6 +295,10 @@ Spline, Vercel, and Nothing without feeling cheap.
   metric cards, mastery rail, empty evidence trace, ambient path particles,
   and mastered-state glyphs drop radial concept fields and circular status
   nodes for square ports, scan pixels, and check-square completion marks.
+- Curriculum recovery surfaces now follow that command protocol too:
+  lesson-generation failure signals, current-lesson retry, and full curriculum
+  regeneration commands drop DNA bulbs, ellipse fields, circular buttons, and
+  round retry arcs for square repair ports and low-power scan pixels.
 - The project-memory and knowledge-repair pass now explicitly goes beyond the
   entry hero: agent source graph, empty memory trace, project archive rows,
   project replay gates, diagnosis orbit, knowledge overview, concept DNA strip,

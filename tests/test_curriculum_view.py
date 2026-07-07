@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from pathlib import Path
+
 
 def _sample_curriculum():
     from debrief.engine.curriculum_planner import CodeRef, Curriculum, LessonSpec
@@ -64,6 +66,7 @@ def test_curriculum_sidebar_uses_repair_row_cards(monkeypatch) -> None:
         assert isinstance(view._progress, _LessonProgressRail)
         assert isinstance(view._regen_btn, _CurriculumRegenerateCommandButton)
         assert view._regen_btn.accessibleName() == "重新生成课程"
+        assert view._regen_btn.uses_source_ports()
         assert "refresh-cw" not in view._regen_btn.styleSheet()
         assert "border: 1px solid" not in view._regen_btn.styleSheet()
         assert "QProgressBar::chunk" not in view._progress.styleSheet()
@@ -251,8 +254,10 @@ def test_curriculum_lesson_error_uses_repair_card(monkeypatch) -> None:
         assert isinstance(card, _LessonIssueCard)
         assert card.accessibleName() == "课程节点修复卡"
         assert isinstance(card._signal, _LessonIssueSignal)
+        assert card._signal.uses_source_ports()
         assert isinstance(card._retry_btn, _LessonRetryCommandButton)
         assert card._retry_btn.accessibleName() == "重新生成当前课"
+        assert card._retry_btn.uses_source_ports()
         assert "PRIMARY_BTN_QSS" not in card._retry_btn.styleSheet()
         assert "white" not in card._retry_btn.styleSheet().lower()
         assert card._lesson_label.text() == "从项目入口理解调用路径"
@@ -265,3 +270,16 @@ def test_curriculum_lesson_error_uses_repair_card(monkeypatch) -> None:
         assert opened == ["l2"]
     finally:
         view.close()
+
+
+def test_curriculum_view_source_ports_do_not_use_round_visual_language() -> None:
+    source = (
+        Path(__file__).resolve().parents[1] / "src/debrief/ui/curriculum_view.py"
+    ).read_text(encoding="utf-8")
+
+    assert "drawEllipse" not in source
+    assert "drawArc" not in source
+    assert "QRadialGradient" not in source
+    assert "glow" not in source
+    assert "orbit" not in source
+    assert "uses_source_ports" in source

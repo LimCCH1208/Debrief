@@ -6,7 +6,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import (
-    QBrush, QColor, QFont, QLinearGradient, QPainter, QPainterPath, QPen, QRadialGradient,
+    QBrush, QColor, QFont, QLinearGradient, QPainter, QPainterPath, QPen,
 )
 from PySide6.QtWidgets import (
     QFrame, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QProgressBar,
@@ -196,6 +196,55 @@ def _paint_product_surface(
     painter.setBrush(Qt.BrushStyle.NoBrush)
     painter.setPen(QPen(QColor(255, 255, 255, edge_alpha + (8 if active else 0)), 0.64))
     painter.drawRoundedRect(rect, radius, radius)
+
+
+def _paint_signal_pixel(painter: QPainter, center: QPointF, size: float, color: QColor) -> None:
+    pixel = QRectF(center.x() - size / 2, center.y() - size / 2, size, size)
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(QColor(0, 0, 0, 78))
+    painter.drawRect(pixel.translated(0.8, 1.1))
+    painter.setBrush(color)
+    painter.drawRect(pixel)
+    painter.setPen(QPen(_color(theme.FG, min(128, color.alpha() + 24)), 0.54))
+    painter.drawLine(pixel.topLeft(), pixel.topRight())
+    painter.drawLine(pixel.bottomLeft(), pixel.bottomRight())
+
+
+def _paint_source_port(
+    painter: QPainter,
+    center: QPointF,
+    size: float,
+    tone: str | QColor,
+    *,
+    active: bool = False,
+) -> None:
+    qtone = QColor(tone)
+    rect = QRectF(center.x() - size / 2, center.y() - size / 2, size, size)
+    body = QLinearGradient(rect.topLeft(), rect.bottomRight())
+    body.setColorAt(0.0, QColor(255, 255, 255, 20 if active else 8))
+    body.setColorAt(0.50, _color(qtone, 38 if active else 18))
+    body.setColorAt(1.0, QColor(0, 0, 0, 132))
+
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(QColor(0, 0, 0, 74))
+    painter.drawRoundedRect(rect.translated(1.0, 1.5).adjusted(-1.8, -1.8, 1.8, 1.8), 3.0, 3.0)
+    painter.setBrush(QBrush(body))
+    painter.setPen(QPen(_color(qtone, 136 if active else 72), 0.86))
+    painter.drawRoundedRect(rect, 3.0, 3.0)
+
+    corner = min(size * 0.34, 4.8)
+    painter.setPen(QPen(_color(theme.FG if active else qtone, 164 if active else 76), 0.72))
+    painter.drawLine(rect.topLeft(), rect.topLeft() + QPointF(corner, 0))
+    painter.drawLine(rect.topLeft(), rect.topLeft() + QPointF(0, corner))
+    painter.drawLine(rect.topRight(), rect.topRight() + QPointF(-corner, 0))
+    painter.drawLine(rect.topRight(), rect.topRight() + QPointF(0, corner))
+    painter.drawLine(rect.bottomLeft(), rect.bottomLeft() + QPointF(corner, 0))
+    painter.drawLine(rect.bottomLeft(), rect.bottomLeft() + QPointF(0, -corner))
+    painter.drawLine(rect.bottomRight(), rect.bottomRight() + QPointF(-corner, 0))
+    painter.drawLine(rect.bottomRight(), rect.bottomRight() + QPointF(0, -corner))
+
+    if active:
+        _paint_signal_pixel(painter, center, max(2.2, size * 0.20), _color(theme.FG, 176))
 
 
 def _status_code(status: str) -> str:
@@ -758,7 +807,7 @@ class _SidebarStateCard(QFrame):
         self._tone = tone
         self.setObjectName("SidebarStateCard")
         color = theme.FG if tone == "accent" else theme.FG_DIM
-        glow = "rgba(255,255,255,12)"
+        badge_fill = "rgba(255,255,255,12)"
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, False)
         self.setAccessibleName(title)
         self.setStyleSheet(
@@ -775,7 +824,7 @@ class _SidebarStateCard(QFrame):
         top.addWidget(_PixelLabel("STATE", scale=1, color=theme.FG_FAINT), 0)
         badge = QLabel(status)
         badge.setStyleSheet(
-            f"color: {color}; background: {glow}; "
+            f"color: {color}; background: {badge_fill}; "
             "border: none; border-top: 1px solid rgba(255,255,255,30); "
             "border-bottom: 1px solid rgba(255,255,255,14); "
             f"font-family: {theme.FONT_UI}; "
@@ -842,6 +891,9 @@ class _LessonIssueSignal(QFrame):
     def sizeHint(self) -> QSize:
         return QSize(266, 172)
 
+    def uses_source_ports(self) -> bool:
+        return True
+
     def showEvent(self, event):  # noqa: N802 - Qt override
         super().showEvent(event)
         if not theme.reduce_motion_enabled() and not self._timer.isActive():
@@ -870,19 +922,7 @@ class _LessonIssueSignal(QFrame):
         *,
         active: bool = False,
     ) -> None:
-        shadow = QColor(0, 0, 0, 74 if active else 54)
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(shadow)
-        painter.drawEllipse(QPointF(point.x() + 2.0, point.y() + 3.0), radius + 2.4, radius + 2.4)
-
-        _ = tone
-        painter.setBrush(QColor(28, 30, 34, 230 if active else 206))
-        painter.setPen(QPen(QColor(255, 255, 255, 106 if active else 58), 1.1))
-        painter.drawEllipse(point, radius, radius)
-
-        painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(QPen(QColor(255, 255, 255, 42 if active else 24), 0.8))
-        painter.drawEllipse(point, radius * 0.54, radius * 0.54)
+        _paint_source_port(painter, point, radius * 1.55, tone, active=active)
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)
@@ -945,14 +985,14 @@ class _LessonIssueSignal(QFrame):
         trail_y = rect.top() + rect.height() * (0.55 + math.sin(max(0.0, pulse_t - 0.16) * math.tau) * 0.18)
         painter.setPen(QPen(QColor(255, 255, 255, 106), 2.0))
         painter.drawLine(QPointF(trail_x, trail_y), QPointF(pulse_x, pulse_y))
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(255, 255, 255, 120))
-        painter.drawEllipse(QPointF(pulse_x, pulse_y), 2.6, 2.6)
+        _paint_signal_pixel(painter, QPointF(pulse_x, pulse_y), 4.8, QColor(255, 255, 255, 120))
 
-        painter.setPen(QPen(QColor(255, 255, 255, 34), 1.0))
-        painter.drawEllipse(mid, 24.0, 13.0)
-        painter.setPen(QPen(QColor(255, 255, 255, 22), 1.0))
-        painter.drawEllipse(mid, 35.0, 20.0)
+        core_frame = QRectF(mid.x() - 38.0, mid.y() - 22.0, 76.0, 44.0)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(QColor(255, 255, 255, 34), 0.92))
+        painter.drawRoundedRect(core_frame, 5.0, 5.0)
+        painter.setPen(QPen(QColor(255, 255, 255, 20), 0.82))
+        painter.drawRoundedRect(core_frame.adjusted(8, 6, -8, -6), 4.0, 4.0)
         painter.setPen(QPen(QColor(255, 255, 255, 92), 1.3))
         painter.drawLine(QPointF(mid.x() - 9, mid.y() + 11), QPointF(mid.x() + 9, mid.y() - 11))
         painter.setPen(QPen(QColor(255, 255, 255, 36), 1.0))
@@ -991,6 +1031,9 @@ class _LessonRetryCommandButton(QPushButton):
         self.setMinimumSize(158, 44)
         self.setStyleSheet("QPushButton { background: transparent; border: none; }")
 
+    def uses_source_ports(self) -> bool:
+        return True
+
     def paintEvent(self, event):  # noqa: N802 - Qt override
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
@@ -1013,9 +1056,7 @@ class _LessonRetryCommandButton(QPushButton):
             painter.drawRoundedRect(rect.adjusted(1, 1, -1, -1), 7.0, 7.0)
 
         node = QPointF(rect.left() + 17, rect.center().y())
-        painter.setPen(QPen(QColor(255, 255, 255, 68 if enabled else 28), 0.9))
-        painter.setBrush(QColor(255, 255, 255, 16 if engaged else 9 if enabled else 4))
-        painter.drawEllipse(node, 7.0, 7.0)
+        _paint_source_port(painter, node, 13.6, theme.FG, active=engaged)
         self._paint_retry_glyph(painter, node, enabled)
 
         font = painter.font()
@@ -1046,13 +1087,11 @@ class _LessonRetryCommandButton(QPushButton):
         pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
         painter.setPen(pen)
         painter.setBrush(Qt.BrushStyle.NoBrush)
-        arc_rect = QRectF(center.x() - 4.2, center.y() - 4.2, 8.4, 8.4)
-        painter.drawArc(arc_rect, 34 * 16, 274 * 16)
-        arrow = QPainterPath()
-        arrow.moveTo(center.x() + 4.8, center.y() - 1.6)
-        arrow.lineTo(center.x() + 4.7, center.y() - 5.0)
-        arrow.lineTo(center.x() + 1.5, center.y() - 3.8)
-        painter.drawPath(arrow)
+        painter.drawLine(QPointF(center.x() - 4.2, center.y() - 2.8), QPointF(center.x() + 3.8, center.y() - 2.8))
+        painter.drawLine(QPointF(center.x() - 4.2, center.y() - 2.8), QPointF(center.x() - 4.2, center.y() + 2.8))
+        painter.drawLine(QPointF(center.x() - 4.2, center.y() + 2.8), QPointF(center.x() + 2.2, center.y() + 2.8))
+        painter.drawLine(QPointF(center.x() + 3.8, center.y() - 2.8), QPointF(center.x() + 1.8, center.y() - 4.8))
+        painter.drawLine(QPointF(center.x() + 3.8, center.y() - 2.8), QPointF(center.x() + 1.8, center.y() - 0.8))
         painter.restore()
 
 
@@ -1065,6 +1104,9 @@ class _CurriculumRegenerateCommandButton(QPushButton):
         self.setMouseTracking(True)
         self.setMinimumSize(146, 42)
         self.setStyleSheet("QPushButton { background: transparent; border: none; }")
+
+    def uses_source_ports(self) -> bool:
+        return True
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
         painter = QPainter(self)
@@ -1088,9 +1130,7 @@ class _CurriculumRegenerateCommandButton(QPushButton):
             painter.drawRoundedRect(rect.adjusted(1, 1, -1, -1), 7.0, 7.0)
 
         node = QPointF(rect.left() + 17, rect.center().y())
-        painter.setPen(QPen(QColor(255, 255, 255, 66 if enabled else 28), 0.9))
-        painter.setBrush(QColor(255, 255, 255, 16 if engaged else 9 if enabled else 4))
-        painter.drawEllipse(node, 6.8, 6.8)
+        _paint_source_port(painter, node, 13.2, theme.FG, active=engaged)
         self._paint_path_glyph(painter, node, enabled)
 
         font = painter.font()
@@ -1121,14 +1161,25 @@ class _CurriculumRegenerateCommandButton(QPushButton):
         pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
         painter.setPen(pen)
         painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.drawArc(QRectF(center.x() - 4.4, center.y() - 4.4, 8.8, 8.8), 42 * 16, 246 * 16)
         painter.drawLine(
-            QPointF(center.x() + 4.6, center.y() - 1.8),
-            QPointF(center.x() + 4.3, center.y() - 5.2),
+            QPointF(center.x() - 4.4, center.y() - 3.1),
+            QPointF(center.x() + 3.6, center.y() - 3.1),
         )
         painter.drawLine(
-            QPointF(center.x() + 4.3, center.y() - 5.2),
-            QPointF(center.x() + 1.2, center.y() - 3.8),
+            QPointF(center.x() + 3.6, center.y() - 3.1),
+            QPointF(center.x() + 3.6, center.y() + 2.7),
+        )
+        painter.drawLine(
+            QPointF(center.x() + 3.6, center.y() + 2.7),
+            QPointF(center.x() - 2.2, center.y() + 2.7),
+        )
+        painter.drawLine(
+            QPointF(center.x() - 4.4, center.y() - 3.1),
+            QPointF(center.x() - 2.2, center.y() - 5.0),
+        )
+        painter.drawLine(
+            QPointF(center.x() - 4.4, center.y() - 3.1),
+            QPointF(center.x() - 2.2, center.y() - 1.1),
         )
         painter.restore()
 
