@@ -698,6 +698,11 @@ Spline, Vercel, and Nothing without feeling cheap.
 - Chat replay entries now drop the final bubble/left-rail transcript model:
   user questions and AI starts insert single-column source articles, keeping
   the thread closer to Codex/Cursor evidence logs than a consumer chat window.
+- Chat replay body now sits inside `ReplayLedgerView` instead of a bare rich-text
+  window: the message plane paints a black-field source grid, scan spine, and
+  sparse source pixels, while each replay article exposes a compact
+  `REPLAY SOURCE / USER|AI|ERR` marker. The interaction therefore reads as an
+  evidence ledger rather than chat transcript chrome.
 - Practice output empty states now use source status nodes instead of badges:
   idle and syntax-repair labels share the same top/bottom source-line styling
   as runtime/output nodes, so validation reads as one sandbox ledger.

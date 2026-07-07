@@ -13,6 +13,7 @@ def test_chat_panel_composer_scope_and_send(monkeypatch) -> None:
         _ComposerRouteStrip,
         _ComposerSourceField,
         _LineExplainCommandButton,
+        _ReplayLedgerView,
         _SendNodeButton,
     )
 
@@ -30,6 +31,10 @@ def test_chat_panel_composer_scope_and_send(monkeypatch) -> None:
         assert isinstance(panel._composer_route, _ComposerRouteStrip)
         assert isinstance(panel._input_shell, _ComposerSourceField)
         assert panel._input_shell.accessibleName() == "复盘输入源场"
+        assert isinstance(panel._view, _ReplayLedgerView)
+        assert panel._view.accessibleName() == "AI 复盘源流"
+        assert panel._view.uses_source_ports()
+        assert panel._view.document().documentMargin() == 14
         assert isinstance(panel._send_btn, _SendNodeButton)
         assert isinstance(panel._quick_btn, _LineExplainCommandButton)
         assert panel._lens.uses_source_ports()
@@ -132,6 +137,7 @@ def test_chat_panel_error_uses_replay_source_article(monkeypatch) -> None:
         app.processEvents()
 
         plain = panel._view.toPlainText()
+        assert "REPLAY SOURCE / ERR" in plain
         assert "AI 复盘中断" in plain
         assert "当前代码上下文已经保留" in plain
         assert "检查模型连接" in plain
@@ -161,6 +167,8 @@ def test_chat_panel_empty_reply_uses_recovery_source_article(monkeypatch) -> Non
         app.processEvents()
 
         plain = panel._view.toPlainText()
+        assert "REPLAY SOURCE / AI" in plain
+        assert "REPLAY SOURCE / ERR" in plain
         assert "复盘未形成" in plain
         assert "AI 这次没有返回可读内容" in plain
         assert "代码证据 → 问题 → 复盘" in plain
@@ -190,6 +198,8 @@ def test_chat_panel_replay_thread_uses_source_articles(monkeypatch) -> None:
         app.processEvents()
 
         plain = panel._view.toPlainText()
+        assert "REPLAY SOURCE / USER" in plain
+        assert "REPLAY SOURCE / AI" in plain
         assert "你的问题" in plain
         assert "绑定代码证据 · 第 12 行" in plain
         assert "AI 复盘草稿" in plain
@@ -276,6 +286,8 @@ def test_chat_panel_replay_signal_uses_hard_source_trace_language() -> None:
     for term in banned_terms:
         assert term not in source
     assert "_paint_source_scan_spine" in source
+    assert "_ReplayLedgerView" in source
+    assert "REPLAY SOURCE /" in source
     assert "add_user_replay_entry" in source
     assert "insertTable(1, 1" in source
 

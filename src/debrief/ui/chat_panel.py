@@ -661,6 +661,63 @@ class _SendNodeButton(QPushButton):
         painter.end()
 
 
+class _ReplayLedgerView(QTextBrowser):
+    """Black-field replay ledger behind source articles."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setAccessibleName("AI 复盘源流")
+        self.setOpenExternalLinks(True)
+        self.document().setDocumentMargin(14)
+        self.setFrameShape(QFrame.Shape.NoFrame)
+        self.setAutoFillBackground(False)
+        self.viewport().setAutoFillBackground(False)
+        font = QFont(theme.FONT_UI.split(",")[0].strip(' "'))
+        font.setPointSize(10)
+        self.setFont(font)
+        self.setStyleSheet(
+            f"QTextBrowser {{ background: transparent; color: {theme.FG}; "
+            "border: none; padding: 5px; selection-background-color: rgba(255,255,255,28); }"
+            f"QTextBrowser QScrollBar:vertical {{ background: transparent; width: 8px; margin: 4px 2px 4px 2px; }}"
+            f"QTextBrowser QScrollBar::handle:vertical {{ background: rgba(255,255,255,36); "
+            f"min-height: 34px; }}"
+            f"QTextBrowser QScrollBar::handle:vertical:hover {{ background: rgba(255,255,255,62); }}"
+            f"QTextBrowser QScrollBar::add-line:vertical, QTextBrowser QScrollBar::sub-line:vertical {{ height: 0px; }}"
+            f"QTextBrowser QScrollBar::add-page:vertical, QTextBrowser QScrollBar::sub-page:vertical {{ background: transparent; }}"
+        )
+
+    def uses_source_ports(self) -> bool:
+        return True
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        painter = QPainter(self.viewport())
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.viewport().rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        if rect.width() > 0 and rect.height() > 0:
+            painter.fillRect(rect, QColor(0, 1, 2))
+            _paint_source_surface(painter, rect, fill_alpha=1, edge_alpha=7)
+
+            field = rect.adjusted(16, 14, -16, -14)
+            painter.setPen(QPen(QColor(255, 255, 255, 5), 0.5))
+            for index in range(1, 5):
+                x = field.left() + field.width() * index / 5
+                painter.drawLine(QPointF(x, field.top()), QPointF(x, field.bottom()))
+            for index in range(1, 4):
+                y = field.top() + field.height() * index / 4
+                painter.drawLine(QPointF(field.left(), y), QPointF(field.right(), y))
+
+            _paint_source_scan_spine(painter, rect, signal_alpha=9)
+            painter.setPen(Qt.PenStyle.NoPen)
+            for index in range(9):
+                hot = index in {2, 5, 8}
+                painter.setBrush(QColor(255, 255, 255, 28 if hot else 10))
+                painter.drawRect(
+                    QRectF(rect.left() + 15 + index * 8, rect.top() + 12, 2.4, 2.4)
+                )
+        painter.end()
+        super().paintEvent(event)
+
+
 def _shorten(text: str, limit: int) -> str:
     text = (text or "").strip()
     if len(text) <= limit:
@@ -680,6 +737,17 @@ def _source_node_qss(color: str = theme.FG_DIM) -> str:
 def _html_color(color: str) -> str:
     qcolor = QColor(color)
     return qcolor.name() if qcolor.isValid() else color
+
+
+def _replay_article_code(eyebrow: str, *, response_slot: bool = False) -> str:
+    normalized = (eyebrow or "").strip().lower()
+    if response_slot or "ai" in normalized:
+        return "AI"
+    if "interrupted" in normalized or "需要重试" in normalized:
+        return "ERR"
+    if "你的问题" in eyebrow:
+        return "USER"
+    return "SRC"
 
 
 class _ChatRepairLens(QWidget):
@@ -1134,22 +1202,7 @@ class ChatPanel(QWidget):
         self._lens = _ChatRepairLens()
         self._body_stack.addWidget(self._lens)
 
-        self._view = QTextBrowser()
-        self._view.setOpenExternalLinks(True)
-        self._view.document().setDocumentMargin(12)
-        f = QFont(theme.FONT_UI.split(",")[0].strip(' "'))
-        f.setPointSize(10)
-        self._view.setFont(f)
-        self._view.setStyleSheet(
-            f"QTextBrowser {{ background: transparent; color: {theme.FG}; "
-            "border: none; padding: 4px; }"
-            f"QTextBrowser QScrollBar:vertical {{ background: transparent; width: 8px; margin: 4px 2px 4px 2px; }}"
-            f"QTextBrowser QScrollBar::handle:vertical {{ background: rgba(255,255,255,36); "
-            f"min-height: 34px; }}"
-            f"QTextBrowser QScrollBar::handle:vertical:hover {{ background: rgba(255,255,255,62); }}"
-            f"QTextBrowser QScrollBar::add-line:vertical, QTextBrowser QScrollBar::sub-line:vertical {{ height: 0px; }}"
-            f"QTextBrowser QScrollBar::add-page:vertical, QTextBrowser QScrollBar::sub-page:vertical {{ background: transparent; }}"
-        )
+        self._view = _ReplayLedgerView()
         self._body_stack.addWidget(self._view)
         self._body_stack.setCurrentWidget(self._lens)
         layout.addWidget(self._body_stack, 1)
@@ -1414,7 +1467,10 @@ class ChatPanel(QWidget):
         title_hex = _html_color(title_color)
         body_hex = _html_color(body_color)
         faint_hex = _html_color(theme.FG_FAINT)
+        node_code = _replay_article_code(eyebrow, response_slot=response_slot)
         body_cursor.insertHtml(
+            f'<div style="color:{faint_hex}; font-size:9px; font-weight:700;">'
+            f'REPLAY SOURCE / {_escape(node_code)} / CODE - QUESTION - REVIEW</div>'
             f'<div style="color:{eyebrow_color}; font-size:10px; font-weight:700;">'
             f'{_escape(eyebrow)}</div>'
             f'<div style="color:{title_hex}; font-size:14px; font-weight:700; margin-top:4px;">'
