@@ -142,7 +142,8 @@ def test_exercise_panel_output_empty_state_exposes_syntax_repair(monkeypatch) ->
         panel._on_error_state("SyntaxError: invalid syntax")
         assert panel._output_stack.currentWidget() is panel._output_empty
         assert panel._output_empty._title.text() == "先修复语法再运行"
-        assert panel._output_empty._badge.text() == "语法待修复"
+        assert panel._output_empty._status_node.text() == "语法待修复"
+        assert panel._output_empty._status_node.accessibleName() == "练习输出状态源节点"
         assert panel._output_empty._signal._mode == "syntax"
         assert "先修复语法再运行" in panel._output_empty.accessibleDescription()
     finally:
@@ -189,6 +190,10 @@ def test_exercise_panel_source_ports_do_not_use_round_visual_language() -> None:
         "border-radius",
         "radius",
         "border-left",
+        "_badge_qss",
+        "_badge",
+        "badge",
+        "Badge",
     )
     for term in banned_terms:
         assert term not in source

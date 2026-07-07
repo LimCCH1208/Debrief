@@ -275,7 +275,7 @@ def _status_bar_qss(color: str, border: str) -> str:
     )
 
 
-def _badge_qss(color: str = theme.FG) -> str:
+def _source_status_qss(color: str = theme.FG) -> str:
     return (
         f"color: {color}; background: transparent; "
         "border: none; border-top: 1px solid rgba(255,255,255,22); "
@@ -751,9 +751,10 @@ class _PracticeOutputEmptyField(QFrame):
         top = QHBoxLayout()
         top.setContentsMargins(0, 0, 0, 0)
         top.setSpacing(9)
-        self._badge = QLabel("验证待命")
-        self._badge.setStyleSheet(_badge_qss())
-        top.addWidget(self._badge, 0)
+        self._status_node = QLabel("验证待命")
+        self._status_node.setAccessibleName("练习输出状态源节点")
+        self._status_node.setStyleSheet(_source_status_qss())
+        top.addWidget(self._status_node, 0)
         self._detail = QLabel("代码证据 -> 隔离沙箱 -> 运行收据")
         self._detail.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 11px; font-family: {theme.FONT_MONO};")
         top.addWidget(self._detail, 0)
@@ -790,11 +791,11 @@ class _PracticeOutputEmptyField(QFrame):
         self._detail.setText(detail)
         self._signal.set_mode(mode)
         if mode == "syntax":
-            self._badge.setText("语法待修复")
-            self._badge.setStyleSheet(_badge_qss())
+            self._status_node.setText("语法待修复")
+            self._status_node.setStyleSheet(_source_status_qss())
         else:
-            self._badge.setText("验证待命")
-            self._badge.setStyleSheet(_badge_qss())
+            self._status_node.setText("验证待命")
+            self._status_node.setStyleSheet(_source_status_qss())
         self.setAccessibleDescription(f"{title}: {body}")
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
