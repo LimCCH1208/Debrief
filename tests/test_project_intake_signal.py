@@ -23,7 +23,7 @@ def test_project_intake_signal_respects_reduced_motion(monkeypatch) -> None:
         signal.hide()
 
 
-def test_project_intake_signal_hover_exposes_ai_trace_planet(monkeypatch) -> None:
+def test_project_intake_signal_hover_exposes_ai_trace_port(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     monkeypatch.setenv("DEBRIEF_REDUCE_MOTION", "1")
     from PySide6.QtCore import QEvent, Qt
@@ -55,7 +55,7 @@ def test_project_intake_signal_hover_exposes_ai_trace_planet(monkeypatch) -> Non
         signal.mouseMoveEvent(hover_event)
         app.processEvents()
         assert signal._hover_index == 1
-        assert "AI痕迹星体" in signal.toolTip()
+        assert "AI痕迹接入点" in signal.toolTip()
     finally:
         signal.hide()
 

@@ -209,6 +209,11 @@ Spline, Vercel, and Nothing without feeling cheap.
   panel: the archive header drops its filled capsule, project rows become
   low-opacity memory routes with a left spine and short hairlines, and the
   replay command becomes a transparent route gate instead of a raised button.
+- The shared project-intake dock now follows the same source-port runway as
+  the Agent chips: the circular aperture and planet/tool-tip language are
+  replaced by a bracketed intake port, tiny moving source point, low-opacity
+  shell, and thin route nodes so dragging a project reads as a code-memory
+  command rather than a decorative sci-fi object.
 
 ## Visual Evidence Captured
 
