@@ -111,6 +111,9 @@ Vercel, and Nothing without feeling cheap.
 - Secondary project memories now read as black-field route indexes rather than
   gray list cards: project copy, evidence glyph, date, launch gate, and trace
   rail sit in one quiet Linear-like memory row.
+- The Agent entry source graph now reads as a dematerialized topology field:
+  the outer module chrome is reduced to a near-invisible boundary while the
+  memory nodes, dotted space, and source route carry the page's first signal.
 
 ## Visual Evidence Captured
 

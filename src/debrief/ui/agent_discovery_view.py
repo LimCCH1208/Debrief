@@ -323,13 +323,18 @@ class _HeroSignalField(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
 
-        _paint_product_surface(painter, rect, fill_alpha=3, edge_alpha=11, radius=9.0)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(3, 4, 6, 176))
+        painter.drawRoundedRect(rect, 9, 9)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(QColor(255, 255, 255, 7), 0.58))
+        painter.drawRoundedRect(rect, 9, 9)
 
         inner = rect.adjusted(14, 12, -14, -12)
         painter.setPen(Qt.PenStyle.NoPen)
         bloom = QRadialGradient(QPointF(inner.center().x(), inner.center().y() - 3), inner.width() * 0.46)
-        bloom.setColorAt(0.0, QColor(255, 255, 255, 18))
-        bloom.setColorAt(0.36, QColor(138, 167, 184, 12))
+        bloom.setColorAt(0.0, QColor(255, 255, 255, 10))
+        bloom.setColorAt(0.36, QColor(138, 167, 184, 6))
         bloom.setColorAt(1.0, QColor(255, 255, 255, 0))
         painter.setBrush(QBrush(bloom))
         painter.drawEllipse(inner.adjusted(inner.width() * 0.18, 2, -inner.width() * 0.18, -2))
@@ -346,9 +351,9 @@ class _HeroSignalField(QFrame):
 
         scan = QLinearGradient(QPointF(inner.left(), inner.center().y()), QPointF(inner.right(), inner.center().y()))
         scan.setColorAt(0.0, QColor(255, 255, 255, 0))
-        scan.setColorAt(0.43, QColor(255, 255, 255, 8))
-        scan.setColorAt(0.50, QColor(255, 255, 255, 28))
-        scan.setColorAt(0.57, QColor(255, 255, 255, 8))
+        scan.setColorAt(0.43, QColor(255, 255, 255, 4))
+        scan.setColorAt(0.50, QColor(255, 255, 255, 18))
+        scan.setColorAt(0.57, QColor(255, 255, 255, 4))
         scan.setColorAt(1.0, QColor(255, 255, 255, 0))
         y_scan = inner.top() + 18 + ((self._phase / (math.pi * 2)) * max(1, inner.height() - 36))
         painter.setPen(QPen(QBrush(scan), 0.9))
@@ -401,9 +406,9 @@ class _HeroSignalField(QFrame):
                 prev = nodes[idx - 1][1]
                 mid = QPointF((prev.x() + point.x()) / 2, center.y() + math.sin(idx + self._phase) * 18)
                 route.quadTo(mid, point)
-        painter.setPen(QPen(QColor(255, 255, 255, 28), 0.85))
+        painter.setPen(QPen(QColor(255, 255, 255, 22), 0.76))
         painter.drawPath(route)
-        painter.setPen(QPen(QColor(255, 255, 255, 9), 2.4))
+        painter.setPen(QPen(QColor(255, 255, 255, 6), 1.8))
         painter.drawPath(route)
 
         for idx, (text, point, tone) in enumerate(nodes):
