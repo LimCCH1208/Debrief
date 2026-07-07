@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from pathlib import Path
+
 
 def test_debt_insight_banner_generating_uses_selective_motion(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
@@ -18,6 +20,8 @@ def test_debt_insight_banner_generating_uses_selective_motion(monkeypatch) -> No
     try:
         assert banner.accessibleName() == "知识负债洞察条 (折叠)"
         assert banner._signal.accessibleName() == "知识负债洞察信号"
+        assert banner.uses_source_ports()
+        assert banner._signal.uses_source_ports()
         assert banner._signal._timer.isActive()
     finally:
         banner.close()
@@ -62,6 +66,7 @@ def test_debt_insight_banner_config_uses_link_command(monkeypatch) -> None:
         assert isinstance(banner._action, _DebtSettingsCommandButton)
         assert banner._action.isVisible()
         assert banner._action.accessibleName() == "打开模型链路设置"
+        assert banner._action.uses_source_port()
         assert "SECONDARY_BTN_QSS" not in banner._action.styleSheet()
         assert "settings" not in banner._action.styleSheet()
 
@@ -89,3 +94,14 @@ def test_debt_insight_banner_expands_summary(monkeypatch) -> None:
         assert "事件循环" in banner._body.text()
     finally:
         banner.close()
+
+
+def test_debt_insight_banner_source_ports_do_not_use_round_glow_language() -> None:
+    source = (
+        Path(__file__).resolve().parents[1] / "src/debrief/ui/debt_insight_banner.py"
+    ).read_text(encoding="utf-8")
+
+    assert "drawEllipse" not in source
+    assert "QRadialGradient" not in source
+    assert "glow" not in source
+    assert "orbit" not in source

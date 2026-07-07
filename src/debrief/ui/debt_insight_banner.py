@@ -4,7 +4,7 @@ from __future__ import annotations
 import math
 
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QBrush, QColor, QFont, QLinearGradient, QPainter, QPainterPath, QPen, QRadialGradient
+from PySide6.QtGui import QBrush, QColor, QFont, QLinearGradient, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QSizePolicy, QVBoxLayout, QWidget
 
 from . import theme
@@ -16,6 +16,57 @@ def _alpha(color: str | QColor, value: int) -> QColor:
     qcolor = QColor(color)
     qcolor.setAlpha(max(0, min(255, int(value))))
     return qcolor
+
+
+def _paint_signal_pixel(painter: QPainter, point: QPointF, size: float, color: QColor) -> None:
+    half = size / 2
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(color)
+    painter.drawRect(QRectF(point.x() - half, point.y() - half, size, size))
+
+
+def _paint_source_port(
+    painter: QPainter,
+    port: QRectF,
+    *,
+    active: bool,
+    emphasis: bool = False,
+    tone: str | QColor = theme.FG,
+    alpha: int = 78,
+) -> None:
+    field = QLinearGradient(port.topLeft(), port.bottomRight())
+    field.setColorAt(0.0, QColor(255, 255, 255, 5 if active else 2))
+    field.setColorAt(0.48, _alpha(tone, 11 if active else 4))
+    field.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(QBrush(field))
+    painter.drawRoundedRect(port.adjusted(-2.0, -2.0, 2.0, 2.0), 4.0, 4.0)
+
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    painter.setPen(QPen(_alpha(tone, min(150, alpha + (28 if emphasis else 0))), 0.66 if emphasis else 0.54))
+    corner = min(4.2, port.width() * 0.26, port.height() * 0.48)
+    painter.drawLine(port.topLeft(), QPointF(port.left() + corner, port.top()))
+    painter.drawLine(port.topLeft(), QPointF(port.left(), port.top() + corner))
+    painter.drawLine(QPointF(port.right() - corner, port.top()), port.topRight())
+    painter.drawLine(port.topRight(), QPointF(port.right(), port.top() + corner))
+    painter.drawLine(QPointF(port.left(), port.bottom() - corner), port.bottomLeft())
+    painter.drawLine(port.bottomLeft(), QPointF(port.left() + corner, port.bottom()))
+    painter.drawLine(QPointF(port.right() - corner, port.bottom()), port.bottomRight())
+    painter.drawLine(port.bottomRight(), QPointF(port.right(), port.bottom() - corner))
+
+    lane = QLinearGradient(QPointF(port.left() - 7, port.center().y()), QPointF(port.right() + 7, port.center().y()))
+    lane.setColorAt(0.0, QColor(255, 255, 255, 0))
+    lane.setColorAt(0.5, _alpha(tone, 24 if emphasis else 12))
+    lane.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setPen(QPen(QBrush(lane), 0.48))
+    painter.drawLine(QPointF(port.left() - 7, port.center().y()), QPointF(port.right() + 7, port.center().y()))
+
+    _paint_signal_pixel(
+        painter,
+        port.center(),
+        2.6 if emphasis else 1.8,
+        _alpha(tone, 134 if emphasis else (86 if active else 42)),
+    )
 
 
 def _clean_summary_line(value: str, *, limit: int = 108) -> str:
@@ -80,11 +131,14 @@ class _DebtSettingsCommandButton(QPushButton):
         )
 
         node = QPointF(rect.left() + 18, rect.center().y())
-        painter.setBrush(QColor(0, 0, 0, 64))
-        painter.drawEllipse(QPointF(node.x() + 1.1, node.y() + 1.8), 8.4, 8.4)
-        painter.setPen(QPen(_alpha(theme.FG, 124 if enabled else 38), 1.0))
-        painter.setBrush(_alpha(theme.FG, 24 if enabled else 8))
-        painter.drawEllipse(node, 6.7, 6.7)
+        _paint_source_port(
+            painter,
+            QRectF(node.x() - 7.4, node.y() - 5.4, 14.8, 10.8),
+            active=enabled,
+            emphasis=engaged,
+            tone=theme.FG,
+            alpha=112 if enabled else 40,
+        )
         self._paint_link_glyph(painter, node, enabled)
 
         code = "LINK" if enabled else "WAIT"
@@ -135,6 +189,9 @@ class _DebtSettingsCommandButton(QPushButton):
         )
         painter.restore()
 
+    def uses_source_port(self) -> bool:
+        return True
+
 
 class _DebtInsightSignal(QFrame):
     """A compact signal strip for debt insight states."""
@@ -166,6 +223,9 @@ class _DebtInsightSignal(QFrame):
         """Set deterministic animation phase for visual audits."""
         self._phase = float(phase or 0.0) % 1.0
         self.update()
+
+    def uses_source_ports(self) -> bool:
+        return True
 
     def showEvent(self, event):  # noqa: N802 - Qt override
         super().showEvent(event)
@@ -205,12 +265,13 @@ class _DebtInsightSignal(QFrame):
         painter.setPen(QPen(QColor(255, 255, 255, 13), 0.72))
         painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
 
-        glow = QRadialGradient(QPointF(rect.right() - rect.width() * 0.2, rect.center().y()), rect.width() * 0.72)
-        glow.setColorAt(0.0, _alpha(tone, 13 if self._mode == "generating" else 8))
-        glow.setColorAt(0.42, _alpha(tone, 4))
-        glow.setColorAt(1.0, _alpha(tone, 0))
+        field = QLinearGradient(rect.topLeft(), rect.bottomRight())
+        field.setColorAt(0.0, QColor(255, 255, 255, 0))
+        field.setColorAt(0.42, _alpha(tone, 8 if self._mode == "generating" else 4))
+        field.setColorAt(0.76, _alpha(tone, 2))
+        field.setColorAt(1.0, QColor(255, 255, 255, 0))
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QBrush(glow))
+        painter.setBrush(QBrush(field))
         painter.drawRoundedRect(rect.adjusted(0.6, 0.6, -0.6, -0.6), theme.RADIUS_LG - 1, theme.RADIUS_LG - 1)
 
         plot = rect.adjusted(12, 8, -12, -8)
@@ -243,27 +304,21 @@ class _DebtInsightSignal(QFrame):
             pulse_y = start.y() + (end.y() - start.y()) * local
             painter.setPen(QPen(_alpha(theme.ACCENT, 82), 1.18))
             painter.drawLine(QPointF(max(left, pulse_x - span * 0.18), pulse_y), QPointF(pulse_x, pulse_y))
-            painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(_alpha(theme.FG, 96))
-            painter.drawEllipse(QPointF(pulse_x, pulse_y), 2.4, 2.4)
+            _paint_signal_pixel(painter, QPointF(pulse_x, pulse_y), 3.0, _alpha(theme.FG, 96))
 
         for index, point in enumerate(points):
             active = self._active_index() == index
             tone = self._tone() if active else theme.DEBT_PRIMARY
-            radius = 5.8 if active else 4.6
-            node = QLinearGradient(
-                QPointF(point.x() - radius, point.y() - radius),
-                QPointF(point.x() + radius, point.y() + radius),
+            port_width = 14.8 if active else 12.4
+            port_height = 10.4 if active else 8.8
+            _paint_source_port(
+                painter,
+                QRectF(point.x() - port_width / 2, point.y() - port_height / 2, port_width, port_height),
+                active=True,
+                emphasis=active,
+                tone=tone,
+                alpha=108 if active else 60,
             )
-            node.setColorAt(0.0, QColor(255, 255, 255, 48 if active else 28))
-            node.setColorAt(0.5, _alpha(tone, 116 if active else 72))
-            node.setColorAt(1.0, QColor(0, 0, 0, 66))
-            painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(0, 0, 0, 46))
-            painter.drawEllipse(QPointF(point.x() + 1.2, point.y() + 1.8), radius + 2.3, radius + 2.3)
-            painter.setBrush(QBrush(node))
-            painter.setPen(QPen(_alpha(tone, 122), 1))
-            painter.drawEllipse(point, radius, radius)
 
         painter.end()
 
@@ -353,11 +408,12 @@ class DebtInsightBanner(QFrame):
         painter.setBrush(QColor(1, 2, 4, 238 if self._expanded else 224))
         painter.drawRoundedRect(rect, radius, radius)
 
-        ambient = QRadialGradient(QPointF(rect.left() + rect.width() * 0.18, rect.top() + 28), rect.width() * 0.62)
-        ambient.setColorAt(0.0, _alpha(tone, 12 if self._mode == "generating" else 8))
-        ambient.setColorAt(0.48, _alpha(tone, 3))
-        ambient.setColorAt(1.0, _alpha(tone, 0))
-        painter.setBrush(QBrush(ambient))
+        field = QLinearGradient(rect.topLeft(), rect.bottomRight())
+        field.setColorAt(0.0, QColor(255, 255, 255, 0))
+        field.setColorAt(0.32, _alpha(tone, 7 if self._mode == "generating" else 4))
+        field.setColorAt(0.70, _alpha(tone, 2))
+        field.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setBrush(QBrush(field))
         painter.drawRoundedRect(rect.adjusted(0.8, 0.8, -0.8, -0.8), radius - 1, radius - 1)
 
         wash = QLinearGradient(rect.topLeft(), rect.topRight())
@@ -382,6 +438,9 @@ class DebtInsightBanner(QFrame):
             painter.setPen(QPen(QColor(255, 255, 255, 11), 0.62))
             painter.drawLine(QPointF(rect.left() + 18, rect.top() + 55.5), QPointF(rect.right() - 18, rect.top() + 55.5))
         painter.end()
+
+    def uses_source_ports(self) -> bool:
+        return self._signal.uses_source_ports()
 
     def set_config_missing(self) -> None:
         self._apply(

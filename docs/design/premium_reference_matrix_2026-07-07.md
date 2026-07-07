@@ -276,6 +276,10 @@ Spline, Vercel, and Nothing without feeling cheap.
   summary marks, recovery route, single-day evidence rail, and empty trail
   replace circular indicators and radial day glow with bracketed source ports
   and square replay pixels.
+- Knowledge-debt insight banner now follows the same top-of-workbench rule:
+  the setup command, compact debt signal, generating pulse, and banner field
+  replace round link nodes and radial ambient glow with source ports, square
+  signal pixels, and a quiet evidence strip that can sit above code.
 - The project-memory and knowledge-repair pass now explicitly goes beyond the
   entry hero: agent source graph, empty memory trace, project archive rows,
   project replay gates, diagnosis orbit, knowledge overview, concept DNA strip,
