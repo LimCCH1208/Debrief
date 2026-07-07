@@ -75,7 +75,7 @@ def _paint_corner_frame(
     painter.drawLine(QPointF(rect.right(), rect.bottom() - corner), QPointF(rect.right(), rect.bottom()))
 
 
-def _paint_product_surface(
+def _paint_source_field_surface(
     painter: QPainter,
     rect: QRectF,
     *,
@@ -86,11 +86,20 @@ def _paint_product_surface(
 ) -> None:
     del radius
     painter.setPen(Qt.PenStyle.NoPen)
-    painter.setBrush(QColor(255, 255, 255, fill_alpha + (4 if active else 0)))
+    painter.setBrush(QColor(1, 2, 4, 214 if active else 186))
     painter.drawRect(rect)
+
+    wash = QLinearGradient(rect.topLeft(), rect.bottomRight())
+    wash.setColorAt(0.0, QColor(255, 255, 255, fill_alpha + (5 if active else 1)))
+    wash.setColorAt(0.42, QColor(255, 255, 255, max(1, fill_alpha // 2)))
+    wash.setColorAt(1.0, QColor(0, 0, 0, 32 if active else 22))
+    painter.setBrush(QBrush(wash))
+    painter.drawRect(rect.adjusted(0.5, 0.5, -0.5, -0.5))
+
     painter.setBrush(Qt.BrushStyle.NoBrush)
     painter.setPen(QPen(QColor(255, 255, 255, edge_alpha + (14 if active else 0)), 0.8))
     painter.drawRect(rect)
+    _paint_corner_frame(rect=rect.adjusted(1.0, 1.0, -1.0, -1.0), painter=painter, alpha=16 + (20 if active else 0), corner=13.0)
 
 
 def _paint_source_port(
@@ -164,7 +173,7 @@ class _ConceptRepairActionButton(QPushButton):
         engaged = enabled and (self.underMouse() or self.hasFocus() or self.isDown())
         pressed = enabled and self.isDown()
 
-        _paint_product_surface(
+        _paint_source_field_surface(
             painter,
             rect,
             active=engaged,
@@ -237,7 +246,7 @@ class _KnowledgeBackCommandButton(QPushButton):
         engaged = enabled and (self.underMouse() or self.hasFocus() or self.isDown())
         pressed = enabled and self.isDown()
 
-        _paint_product_surface(
+        _paint_source_field_surface(
             painter,
             rect,
             active=engaged,
@@ -299,7 +308,7 @@ class _KnowledgeBackCommandButton(QPushButton):
 
 
 class _KnowledgeOverview(QFrame):
-    """Product-style ledger dock for concept mastery metrics."""
+    """Source-field ledger dock for concept mastery metrics."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -370,7 +379,7 @@ class _KnowledgeOverview(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 1.5, -0.5, -1.5)
 
-        _paint_product_surface(painter, rect, active=bool(self._focus), fill_alpha=5, edge_alpha=13, radius=9.0)
+        _paint_source_field_surface(painter, rect, active=bool(self._focus), fill_alpha=5, edge_alpha=13, radius=9.0)
 
         total = self._metrics.get("total", 0)
         learning = self._metrics.get("learning", 0)
@@ -594,7 +603,7 @@ class _ConceptSignalStrip(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 2.5, -0.5, -2.5)
 
-        _paint_product_surface(painter, rect, active=bool(self._profile["total"]), fill_alpha=4, edge_alpha=12, radius=9.0)
+        _paint_source_field_surface(painter, rect, active=bool(self._profile["total"]), fill_alpha=4, edge_alpha=12, radius=9.0)
 
         compact = rect.width() < 760
         copy_w = min(250.0 if not compact else 205.0, max(184.0, rect.width() * 0.29))
@@ -895,7 +904,7 @@ class _ConceptFocusLens(QWidget):
         rect = QRectF(self.rect()).adjusted(0.5, 2.5, -0.5, -2.5)
         tone = _LEVEL_COLOR.get(self._level, _NODE_MID)
 
-        _paint_product_surface(painter, rect, active=not self._empty, fill_alpha=5, edge_alpha=13, radius=9.0)
+        _paint_source_field_surface(painter, rect, active=not self._empty, fill_alpha=5, edge_alpha=13, radius=9.0)
 
         self._paint_header(painter, rect, tone)
         self._paint_reactor(painter, rect.adjusted(13, 72, -13, -84), tone)
@@ -1223,7 +1232,7 @@ class _ConceptRepairStage(QFrame):
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
         tone = _LEVEL_COLOR.get(int(self._focus.get("level", 1)) if self._focus else 1, _NODE_MID)
 
-        _paint_product_surface(painter, rect, active=bool(self._focus), fill_alpha=4, edge_alpha=12, radius=9.0)
+        _paint_source_field_surface(painter, rect, active=bool(self._focus), fill_alpha=4, edge_alpha=12, radius=9.0)
         self._paint_stage_field(painter, rect, tone)
         painter.end()
 
@@ -1309,7 +1318,7 @@ class _LedgerEmptySignal(QWidget):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 4.5, -0.5, -4.5)
 
-        _paint_product_surface(painter, rect, fill_alpha=4, edge_alpha=12, radius=8.0)
+        _paint_source_field_surface(painter, rect, fill_alpha=4, edge_alpha=12, radius=8.0)
 
         left = rect.left() + rect.width() * 0.18
         right = rect.right() - rect.width() * 0.18
@@ -1438,7 +1447,7 @@ class _KnowledgeLedgerEmptyState(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
 
-        _paint_product_surface(painter, rect, fill_alpha=5, edge_alpha=13, radius=9.0)
+        _paint_source_field_surface(painter, rect, fill_alpha=5, edge_alpha=13, radius=9.0)
         painter.end()
 
 
@@ -1545,7 +1554,7 @@ class _KnowledgeTreeItemDelegate(QStyledItemDelegate):
         painter.save()
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         if selected or hovered:
-            _paint_product_surface(
+            _paint_source_field_surface(
                 painter,
                 rect,
                 active=selected,

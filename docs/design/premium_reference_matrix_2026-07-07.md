@@ -188,6 +188,10 @@ Spline, Vercel, and Nothing without feeling cheap.
 - The concept mastery panel now reads as a black-field learning ledger rather
   than a gray list card: metric nodes, mastery rail, selected concept row, and
   empty evidence intake share one dematerialized concept-index surface.
+- The knowledge tree now removes the last source-level product/card naming:
+  overview, Concept DNA, selected focus lens, repair stage, empty ledger, and
+  ledger rows share `_paint_source_field_surface`, a stable near-black field
+  with hard edges and source brackets rather than translucent tiles.
 - Inline paragraph review now behaves as a black-field question node rather
   than a bright form drawer: the input slot, submit/collapse commands, answer
   receipt, and recovery path share one low-light paragraph-evidence plane.
