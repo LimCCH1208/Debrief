@@ -828,14 +828,14 @@ class _ProjectMemoryIndexStrip(QFrame):
         for idx in range(len(points) - 1):
             start = points[idx]
             end = points[idx + 1]
-            painter.setPen(QPen(QColor(255, 255, 255, 38 if idx in (1, 2) else 24), 0.9))
+            painter.setPen(QPen(QColor(255, 255, 255, 26 if idx in (1, 2) else 14), 0.72))
             painter.drawLine(start, end)
 
         for idx, point in enumerate(points):
-            radius = 4.8 if idx in (1, 2) else 4.0
+            radius = 4.2 if idx in (1, 2) else 3.4
             active = idx in (1, 2)
-            painter.setBrush(QColor(246, 248, 250, 30 if active else 12))
-            painter.setPen(QPen(QColor(255, 255, 255, 132 if active else 76), 0.9))
+            painter.setBrush(QColor(246, 248, 250, 20 if active else 8))
+            painter.setPen(QPen(QColor(255, 255, 255, 96 if active else 54), 0.78))
             painter.drawEllipse(point, radius, radius)
 
         font = QFont()
@@ -993,7 +993,9 @@ class _ProjectReplayGate(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 2.5, -0.5, -2.5)
 
-        _paint_product_surface(painter, rect, fill_alpha=12, edge_alpha=24, radius=7.0)
+        _paint_product_surface(painter, rect, fill_alpha=3, edge_alpha=9, radius=7.0)
+        painter.setPen(QPen(QColor(255, 255, 255, 14), 0.62))
+        painter.drawLine(QPointF(rect.left() + 8, rect.bottom() - 3.0), QPointF(rect.right() - 22, rect.bottom() - 3.0))
         font = QFont()
         font.setPointSize(10)
         font.setBold(True)
@@ -1002,11 +1004,11 @@ class _ProjectReplayGate(QFrame):
         painter.drawText(rect.adjusted(8, 0, -24, 0), Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, "进入复盘")
 
         arrow_y = rect.center().y()
-        painter.setPen(QPen(QColor(255, 255, 255, 86), 0.72))
+        painter.setPen(QPen(QColor(255, 255, 255, 62), 0.72))
         painter.drawLine(QPointF(rect.right() - 13, arrow_y - 3.5), QPointF(rect.right() - 8, arrow_y))
         painter.drawLine(QPointF(rect.right() - 13, arrow_y + 3.5), QPointF(rect.right() - 8, arrow_y))
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(245, 248, 250, 72))
+        painter.setBrush(QColor(245, 248, 250, 56))
         painter.drawEllipse(QPointF(rect.right() - 5.5, arrow_y), 1.0, 1.0)
         painter.end()
 
@@ -1123,23 +1125,31 @@ class ProjectCard(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
 
-        _paint_product_surface(
-            painter,
-            rect,
-            active=self._hovered or self.hasFocus(),
-            fill_alpha=8,
-            edge_alpha=16,
-            radius=8.0,
-        )
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(3, 4, 6, 232 if self._hovered or self.hasFocus() else 214))
+        painter.drawRoundedRect(rect, 8, 8)
+        wash = QLinearGradient(rect.topLeft(), rect.topRight())
+        wash.setColorAt(0.0, QColor(255, 255, 255, 0))
+        wash.setColorAt(0.30, QColor(214, 222, 230, 7 if self._hovered else 4))
+        wash.setColorAt(0.68, QColor(214, 222, 230, 3 if self._hovered else 1))
+        wash.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setBrush(QBrush(wash))
+        painter.drawRoundedRect(rect.adjusted(0.6, 0.6, -0.6, -0.6), 8, 8)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(QColor(255, 255, 255, 18 if self._hovered or self.hasFocus() else 10), 0.74))
+        painter.drawRoundedRect(rect, 8, 8)
         if self.hasFocus():
             painter.setBrush(Qt.BrushStyle.NoBrush)
             painter.setPen(QPen(QColor(theme.FOCUS_RING), 1.0))
             painter.drawRoundedRect(rect.adjusted(1.0, 1.0, -1.0, -1.0), 7.0, 7.0)
         if self._hovered:
+            focus = QRadialGradient(QPointF(rect.right() - 150, rect.center().y()), rect.width() * 0.34)
+            focus.setColorAt(0.0, QColor(210, 218, 226, 10))
+            focus.setColorAt(1.0, QColor(210, 218, 226, 0))
             painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(255, 255, 255, 5))
+            painter.setBrush(QBrush(focus))
             painter.drawRoundedRect(rect.adjusted(1.0, 1.0, -1.0, -1.0), 7.0, 7.0)
-        painter.setPen(QPen(QColor(255, 255, 255, 10 if self._hovered else 7), 0.8))
+        painter.setPen(QPen(QColor(255, 255, 255, 8 if self._hovered else 5), 0.72))
         painter.drawLine(QPointF(rect.left() + 16, rect.bottom() - 50), QPointF(rect.right() - 16, rect.bottom() - 50))
 
         painter.end()

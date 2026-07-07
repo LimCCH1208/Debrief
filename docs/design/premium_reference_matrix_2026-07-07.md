@@ -108,6 +108,9 @@ Vercel, and Nothing without feeling cheap.
   runway: the old corner frame and heavy DNA lines give way to a black field,
   finer data rails, smaller hoverable source nodes, and a single page-level
   drag command.
+- Secondary project memories now read as black-field route indexes rather than
+  gray list cards: project copy, evidence glyph, date, launch gate, and trace
+  rail sit in one quiet Linear-like memory row.
 
 ## Visual Evidence Captured
 
