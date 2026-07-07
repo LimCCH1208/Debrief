@@ -66,13 +66,12 @@ class _SettingsSaveButton(QPushButton):
         engaged = enabled and (self.underMouse() or self.hasFocus() or self.isDown())
         pressed = enabled and self.isDown()
 
-        _paint_product_surface(
+        _paint_source_field_surface(
             painter,
             rect,
             active=engaged,
             fill_alpha=10 if enabled else 4,
             edge_alpha=22 if enabled else 9,
-            radius=8.0,
         )
         if pressed:
             painter.setPen(Qt.PenStyle.NoPen)
@@ -144,13 +143,12 @@ class _SettingsCancelButton(QPushButton):
         engaged = enabled and (self.underMouse() or self.hasFocus() or self.isDown())
         pressed = enabled and self.isDown()
 
-        _paint_product_surface(
+        _paint_source_field_surface(
             painter,
             rect,
             active=engaged,
             fill_alpha=8 if enabled else 3,
             edge_alpha=18 if enabled else 8,
-            radius=8.0,
         )
         if pressed:
             painter.setPen(Qt.PenStyle.NoPen)
@@ -269,13 +267,12 @@ class _SettingsFieldSlot(QFrame):
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
         filled = bool(self._field.text().strip())
 
-        _paint_product_surface(
+        _paint_source_field_surface(
             painter,
             rect,
             active=False,
             fill_alpha=2,
             edge_alpha=14 if filled else 7,
-            radius=7.0,
         )
 
         painter.setPen(Qt.PenStyle.NoPen)
@@ -340,7 +337,7 @@ class _SettingsHeroPanel(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
 
-        _paint_product_surface(painter, rect, fill_alpha=3, edge_alpha=8, radius=9.0)
+        _paint_source_field_surface(painter, rect, fill_alpha=3, edge_alpha=8)
 
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.setPen(QPen(_alpha(_NODE_MID, 18), 0.8))
@@ -374,7 +371,7 @@ class _SettingsFormPanel(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
 
-        _paint_product_surface(painter, rect, fill_alpha=3, edge_alpha=8, radius=8.0)
+        _paint_source_field_surface(painter, rect, fill_alpha=3, edge_alpha=8)
 
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(_alpha(_NODE_DIM, 20))
@@ -389,14 +386,13 @@ def _alpha(color: str | QColor, value: int) -> QColor:
     return qcolor
 
 
-def _paint_product_surface(
+def _paint_source_field_surface(
     painter: QPainter,
     rect: QRectF,
     *,
     active: bool = False,
     fill_alpha: int = 5,
     edge_alpha: int = 14,
-    radius: float = 8.0,
 ) -> None:
     base = QColor(theme.BG_ELEVATED if active else theme.BG_PANEL)
     base.setAlpha(min(172, 82 + fill_alpha * 6 + (34 if active else 0)))
@@ -614,13 +610,12 @@ class _ModelLinkSignal(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 3.5, -0.5, -3.5)
 
-        _paint_product_surface(
+        _paint_source_field_surface(
             painter,
             rect,
             active=bool(self._profile["live"]),
             fill_alpha=4,
             edge_alpha=12 if self._profile["live"] else 8,
-            radius=8.0,
         )
 
         _draw_pixel_text(
