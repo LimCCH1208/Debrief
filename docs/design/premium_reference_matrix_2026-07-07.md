@@ -373,6 +373,11 @@ Spline, Vercel, and Nothing without feeling cheap.
   thin source traces, square scan ports, and a low-power moving read line for
   course generation, lesson preparation, and answer grading. The result reads
   closer to a Codex/Cursor workbench state than a separate loading card.
+- Chat replay generation now follows the same high-frequency workbench rule:
+  the old helix/perspective signal is replaced by a hard-edged source trace,
+  flat scan field, square replay ports, and straight command lines. Asking AI,
+  waiting for a replay, and recovering from an interruption therefore share
+  the same precise code-memory language instead of switching to a sci-fi card.
 
 ## Visual Evidence Captured
 

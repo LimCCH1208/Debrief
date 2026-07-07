@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from pathlib import Path
+
 
 def test_chat_panel_composer_scope_and_send(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
@@ -135,7 +137,7 @@ def test_chat_panel_error_uses_replay_card(monkeypatch) -> None:
         assert panel._thinking_signal.isVisible()
         assert panel._thinking_signal._title_label.text() == "复盘中断"
         assert "LLM 调用失败" in panel._thinking_signal._detail_label.text()
-        assert panel._thinking_signal._helix._mode == "error"
+        assert panel._thinking_signal._trace._mode == "error"
         assert not panel._thinking_signal._timer.isActive()
     finally:
         panel.close()
@@ -217,7 +219,7 @@ def test_chat_panel_thinking_uses_replay_signal(monkeypatch) -> None:
         assert panel._thinking_signal._title_label.text() == "复盘信号生成中"
         assert "第 12 行" in panel._thinking_signal._meta_label.text()
         assert panel._thinking_signal.uses_source_ports()
-        assert panel._thinking_signal._helix.uses_source_ports()
+        assert panel._thinking_signal._trace.uses_source_ports()
         assert panel._thinking_signal._timer.isActive()
 
         panel.append_assistant_chunk("解释内容")
@@ -227,6 +229,31 @@ def test_chat_panel_thinking_uses_replay_signal(monkeypatch) -> None:
         assert not panel._thinking_signal._timer.isActive()
     finally:
         panel.close()
+
+
+def test_chat_panel_replay_signal_uses_hard_source_trace_language() -> None:
+    source = (
+        Path(__file__).resolve().parents[1] / "src/debrief/ui/chat_panel.py"
+    ).read_text(encoding="utf-8")
+
+    banned_terms = (
+        "drawRoundedRect",
+        "drawEllipse",
+        "drawArc",
+        "QPolygonF",
+        "QRadialGradient",
+        "RoundCap",
+        "RoundJoin",
+        "helix",
+        "glow",
+        "orbit",
+        "轨道",
+        "capsule",
+        "胶囊",
+        "圆环",
+    )
+    for term in banned_terms:
+        assert term not in source
 
 
 def test_chat_panel_thinking_signal_respects_reduce_motion(monkeypatch) -> None:

@@ -9,7 +9,7 @@ from typing import Callable
 from PySide6.QtCore import QEvent, QPointF, QRectF, QObject, QSize, Qt, QThread, QTimer, Signal
 from PySide6.QtGui import (
     QBrush, QColor, QFont, QKeyEvent, QLinearGradient, QPainter, QPainterPath, QPen,
-    QPolygonF, QTextCharFormat, QTextCursor, QTextLength, QTextTableCellFormat, QTextTableFormat,
+    QTextCharFormat, QTextCursor, QTextLength, QTextTableCellFormat, QTextTableFormat,
 )
 from PySide6.QtWidgets import (
     QFrame, QHBoxLayout, QLabel, QPushButton, QStackedWidget, QTextBrowser, QTextEdit,
@@ -106,22 +106,23 @@ def _paint_product_surface(
     edge_alpha: int = 14,
     radius: float = 8.0,
 ) -> None:
+    _ = radius
     base = QColor(theme.BG_ELEVATED if active else theme.BG_PANEL)
     base.setAlpha(126 if active else 74)
     painter.setPen(Qt.PenStyle.NoPen)
     painter.setBrush(base)
-    painter.drawRoundedRect(rect, radius, radius)
+    painter.drawRect(rect)
 
     material = QLinearGradient(rect.topLeft(), rect.bottomRight())
     material.setColorAt(0.0, QColor(255, 255, 255, min(12, fill_alpha + (5 if active else 2))))
     material.setColorAt(0.52, QColor(255, 255, 255, max(1, fill_alpha // 3)))
     material.setColorAt(1.0, QColor(0, 0, 0, 18 if active else 12))
     painter.setBrush(QBrush(material))
-    painter.drawRoundedRect(rect.adjusted(0.4, 0.4, -0.4, -0.4), radius, radius)
+    painter.drawRect(rect.adjusted(0.4, 0.4, -0.4, -0.4))
 
     painter.setBrush(Qt.BrushStyle.NoBrush)
     painter.setPen(QPen(QColor(255, 255, 255, edge_alpha + (7 if active else 0)), 0.62))
-    painter.drawRoundedRect(rect, radius, radius)
+    painter.drawRect(rect)
 
 
 def _paint_panel_field(
@@ -231,7 +232,7 @@ class _LineExplainCommandButton(QPushButton):
         spine.setColorAt(0.38, _tone(theme.FG, 62 if engaged else 28 if enabled else 10))
         spine.setColorAt(1.0, _tone(theme.FG, 0))
         painter.setBrush(QBrush(spine))
-        painter.drawRoundedRect(QRectF(rect.left() + 2.2, rect.top() + 12, 0.9, rect.height() - 24), 0.45, 0.45)
+        painter.drawRect(QRectF(rect.left() + 2.2, rect.top() + 12, 0.9, rect.height() - 24))
 
         port = QRectF(rect.left() + 7.5, rect.center().y() - 10.0, 21.0, 20.0)
         _paint_source_port(painter, port, enabled=enabled, active=False, engaged=engaged)
@@ -261,7 +262,7 @@ class _LineExplainCommandButton(QPushButton):
     def _paint_line_glyph(self, painter: QPainter, center: QPointF, enabled: bool) -> None:
         painter.save()
         pen = QPen(_tone(theme.FG, 138 if enabled else 42), 1.15)
-        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+        pen.setCapStyle(Qt.PenCapStyle.FlatCap)
         painter.setPen(pen)
         painter.drawLine(
             QPointF(center.x() - 4.2, center.y() - 3.0),
@@ -400,7 +401,7 @@ class _ComposerInputShell(QFrame):
         spine.setColorAt(0.72, QColor(174, 231, 255, 20 if active else 6))
         spine.setColorAt(1.0, QColor(255, 255, 255, 0))
         painter.setBrush(QBrush(spine))
-        painter.drawRoundedRect(QRectF(rect.left() + 2.4, rect.top() + 15, 0.9, rect.height() - 30), 0.45, 0.45)
+        painter.drawRect(QRectF(rect.left() + 2.4, rect.top() + 15, 0.9, rect.height() - 30))
 
         port_y = rect.center().y()
         port = QRectF(rect.left() + 14.0, port_y - 10.5, 22.0, 21.0)
@@ -423,7 +424,7 @@ class _ComposerInputShell(QFrame):
         rail = QRectF(rect.left() + 48, rect.bottom() - 11, rect.width() - 76, 2)
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QColor(255, 255, 255, 16 if active else 5))
-        painter.drawRoundedRect(rail, 1.0, 1.0)
+        painter.drawRect(rail)
         if engaged:
             pulse_x = rail.left() + rail.width() * (0.08 + 0.84 * self._phase)
             pulse = QLinearGradient(QPointF(pulse_x - 28, rail.center().y()), QPointF(pulse_x + 28, rail.center().y()))
@@ -648,8 +649,8 @@ class _SendNodeButton(QPushButton):
         _paint_source_port(painter, port, enabled=enabled, active=engaged, engaged=engaged)
 
         pen = QPen(QColor(255, 255, 255, 132 if enabled else 44), 1.48)
-        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
-        pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+        pen.setCapStyle(Qt.PenCapStyle.FlatCap)
+        pen.setJoinStyle(Qt.PenJoinStyle.MiterJoin)
         painter.setPen(pen)
         painter.drawLine(QPointF(center.x() - 5, center.y()), QPointF(center.x() + 5, center.y()))
         path = QPainterPath()
@@ -768,11 +769,7 @@ class _ChatRepairLens(QWidget):
             painter.setPen(QPen(QColor(255, 255, 255, alpha), 0.8))
             width = radius * (1.56 + layer * 0.36)
             height = radius * stretch * 2
-            painter.drawRoundedRect(
-                QRectF(center.x() - width / 2, center.y() - height / 2, width, height),
-                7.0,
-                7.0,
-            )
+            painter.drawRect(QRectF(center.x() - width / 2, center.y() - height / 2, width, height))
 
         points = [
             ("代码证据", -0.55),
@@ -855,7 +852,7 @@ class _ChatRepairLens(QWidget):
         )
 
 
-class _ChatReplayHelix(QWidget):
+class _ChatReplayTrace(QWidget):
     """Compact spatial signal for the chat replay generation state."""
 
     _STAGES = ("代码", "问题", "复盘")
@@ -887,18 +884,12 @@ class _ChatReplayHelix(QWidget):
         rect = QRectF(self.rect()).adjusted(4, 7, -4, -7)
         floor = rect.adjusted(4, 11, -2, -11)
 
-        deck = QPolygonF([
-            QPointF(floor.left() + 20, floor.top()),
-            QPointF(floor.right() - 10, floor.top()),
-            QPointF(floor.right(), floor.bottom()),
-            QPointF(floor.left(), floor.bottom()),
-        ])
         painter.setPen(QPen(QColor(255, 255, 255, 20), 0.8))
         painter.setBrush(QColor(2, 3, 5, 154))
-        painter.drawPolygon(deck)
+        painter.drawRect(floor)
 
         self._paint_floor_grid(painter, floor)
-        self._paint_helix(painter, floor)
+        self._paint_source_trace(painter, floor)
         painter.end()
 
     def _paint_floor_grid(self, painter: QPainter, floor: QRectF) -> None:
@@ -921,9 +912,9 @@ class _ChatReplayHelix(QWidget):
             beam = QRectF(beam_center - 30, floor.top(), 60, floor.height())
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QColor(255, 255, 255, 18))
-            painter.drawRoundedRect(beam, theme.RADIUS_LG, theme.RADIUS_LG)
+            painter.drawRect(beam)
 
-    def _paint_helix(self, painter: QPainter, floor: QRectF) -> None:
+    def _paint_source_trace(self, painter: QPainter, floor: QRectF) -> None:
         center_y = floor.center().y() - 2
         left = floor.left() + 16
         right = floor.right() - 14
@@ -1015,8 +1006,8 @@ class _ChatReplaySignal(QFrame):
         copy.addWidget(self._meta_label)
         layout.addLayout(copy, 1)
 
-        self._helix = _ChatReplayHelix()
-        layout.addWidget(self._helix, 0, Qt.AlignmentFlag.AlignVCenter)
+        self._trace = _ChatReplayTrace()
+        layout.addWidget(self._trace, 0, Qt.AlignmentFlag.AlignVCenter)
 
         self._timer = QTimer(self)
         self._timer.setInterval(46)
@@ -1032,7 +1023,7 @@ class _ChatReplaySignal(QFrame):
         self._detail_label.setText("正在把当前代码证据、你的问题和 AI 解释接成一条可回放的学习路径。")
         self._meta_label.setText(f"{context_label or '代码证据'} · 证据 → 推理 → 复盘")
         self.setAccessibleDescription(self._detail_label.text())
-        self._helix.set_state(self._mode, self._phase)
+        self._trace.set_state(self._mode, self._phase)
         self.setVisible(True)
         if theme.reduce_motion_enabled():
             self._timer.stop()
@@ -1049,7 +1040,7 @@ class _ChatReplaySignal(QFrame):
         self._detail_label.setText(short_reason)
         self._meta_label.setText("上下文已保留 · 检查模型连接后可直接重试")
         self.setAccessibleDescription(f"复盘中断: {short_reason}")
-        self._helix.set_state(self._mode, 0.72)
+        self._trace.set_state(self._mode, 0.72)
         self.setVisible(True)
         if auto_hide_ms > 0:
             QTimer.singleShot(auto_hide_ms, lambda: self._hide_if_current(token))
@@ -1062,7 +1053,7 @@ class _ChatReplaySignal(QFrame):
 
     def set_animation_phase(self, phase: float) -> None:
         self._phase = phase % 1.0
-        self._helix.set_state(self._mode, self._phase)
+        self._trace.set_state(self._mode, self._phase)
         self.update()
 
     def _advance(self) -> None:
