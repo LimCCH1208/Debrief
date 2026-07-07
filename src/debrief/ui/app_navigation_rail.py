@@ -171,6 +171,9 @@ class _NavIconButton(QToolButton):
         self._phase = phase % 1.0
         self.update()
 
+    def uses_source_aperture(self) -> bool:
+        return self._key == "agent"
+
     def paintEvent(self, event):  # noqa: N802 - Qt override
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
@@ -204,20 +207,23 @@ class _NavIconButton(QToolButton):
                 painter.setPen(QPen(QColor(255, 255, 255, 20), 0.58))
                 painter.drawArc(QRectF(center.x() - 18, center.y() - 18, 36, 36), 214 * 16, 70 * 16)
 
-        icon_size = self.iconSize()
-        icon_rect = QRectF(
-            rect.center().x() - icon_size.width() / 2,
-            center.y() - icon_size.height() / 2,
-            icon_size.width(),
-            icon_size.height(),
-        )
-        self.icon().paint(
-            painter,
-            icon_rect.toRect(),
-            Qt.AlignmentFlag.AlignCenter,
-            mode=QIcon.Mode.Normal,
-            state=QIcon.State.On if checked else QIcon.State.Off,
-        )
+        if self.uses_source_aperture():
+            self._paint_source_aperture(painter, center, checked=checked, hover=hover or focused, breath=breath)
+        else:
+            icon_size = self.iconSize()
+            icon_rect = QRectF(
+                rect.center().x() - icon_size.width() / 2,
+                center.y() - icon_size.height() / 2,
+                icon_size.width(),
+                icon_size.height(),
+            )
+            self.icon().paint(
+                painter,
+                icon_rect.toRect(),
+                Qt.AlignmentFlag.AlignCenter,
+                mode=QIcon.Mode.Normal,
+                state=QIcon.State.On if checked else QIcon.State.Off,
+            )
 
         dot = QPointF(center.x(), rect.bottom() - 4.5)
         painter.setPen(Qt.PenStyle.NoPen)
@@ -231,6 +237,65 @@ class _NavIconButton(QToolButton):
             painter.setPen(QPen(QBrush(stem), 0.54))
             painter.drawLine(QPointF(dot.x(), dot.y() - 1.5), QPointF(dot.x(), center.y() + 11))
         painter.end()
+
+    def _paint_source_aperture(
+        self,
+        painter: QPainter,
+        center: QPointF,
+        *,
+        checked: bool,
+        hover: bool,
+        breath: float,
+    ) -> None:
+        """Draw the same source-aperture language used by the agent cards."""
+        intensity = 1.0 if checked else (0.74 if hover else 0.54)
+        shell = QRectF(center.x() - 10.5, center.y() - 10.5, 21.0, 21.0)
+
+        aperture = QLinearGradient(shell.topLeft(), shell.bottomRight())
+        aperture.setColorAt(0.0, QColor(255, 255, 255, int(8 + intensity * 12)))
+        aperture.setColorAt(0.48, QColor(174, 231, 255, int(4 + intensity * 10)))
+        aperture.setColorAt(1.0, QColor(0, 0, 0, int(18 + intensity * 20)))
+        painter.setBrush(QBrush(aperture))
+        painter.setPen(QPen(QColor(246, 248, 250, int(38 + intensity * 66)), 0.72))
+        painter.drawEllipse(shell)
+
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(QColor(255, 255, 255, int(10 + intensity * 26)), 0.52))
+        painter.drawEllipse(shell.adjusted(4.0, 4.0, -4.0, -4.0))
+        painter.setPen(QPen(QColor(174, 231, 255, int(26 + intensity * 56)), 0.76))
+        painter.drawArc(shell.adjusted(1.2, 1.2, -1.2, -1.2), 28 * 16, 92 * 16)
+        painter.setPen(QPen(QColor(255, 255, 255, int(16 + intensity * 32)), 0.54))
+        painter.drawArc(shell.adjusted(1.2, 1.2, -1.2, -1.2), 210 * 16, 68 * 16)
+
+        nodes = [
+            QPointF(center.x() + math.cos(angle) * 5.7, center.y() + math.sin(angle) * 4.4)
+            for angle in (-1.10, -0.20, 0.72, 2.18, 3.22)
+        ]
+        hot = QColor(246, 248, 250, int(104 + intensity * 112))
+        dim = QColor(246, 248, 250, int(40 + intensity * 66))
+        ghost = QColor(246, 248, 250, int(18 + intensity * 42))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(ghost, 0.48))
+        for index, node in enumerate(nodes):
+            painter.drawLine(center, node)
+            if index < len(nodes) - 1:
+                painter.drawLine(node, nodes[index + 1])
+        painter.setPen(QPen(hot, 0.74))
+        painter.drawLine(QPointF(center.x() - 1.9, center.y()), QPointF(center.x() + 1.9, center.y()))
+        painter.drawLine(QPointF(center.x(), center.y() - 1.8), QPointF(center.x(), center.y() + 1.8))
+
+        active_node = int((self._phase + 0.08) * len(nodes)) % len(nodes)
+        for index, node in enumerate(nodes):
+            painter.setPen(QPen(hot if index == active_node and checked else dim, 0.68))
+            radius = 0.96 if index == active_node and checked else 0.72
+            painter.drawEllipse(node, radius, radius)
+
+        if checked:
+            orbit_angle = self._phase * math.tau - 0.42
+            orbit = QPointF(center.x() + math.cos(orbit_angle) * 10.2, center.y() + math.sin(orbit_angle) * 10.2)
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(248, 250, 252, 132 + int(34 * breath)))
+            painter.drawEllipse(orbit, 0.92, 0.92)
 
 
 class AppNavigationRail(QFrame):
@@ -391,7 +456,8 @@ class AppNavigationRail(QFrame):
             btn.setIcon(load_icon(icon_name, 15, color))
             route_label = next((item[3] for item in _VIEWS if item[0] == view_key), "")
             state = "当前视图" if view_key == key else "可切换"
-            btn.setAccessibleDescription(f"{state}: {route_label}")
+            aperture_hint = "; 使用 Agent aperture 记忆源图像" if view_key == "agent" else ""
+            btn.setAccessibleDescription(f"{state}: {route_label}{aperture_hint}")
         self._strip.set_current(key)
 
     def set_project_context(self, name: str | None) -> None:

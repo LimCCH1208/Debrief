@@ -241,29 +241,61 @@ class ProjectIntakeSignal(QFrame):
             painter.drawLine(QPointF(text_left, command_y + 6), QPointF(text_left + 82, command_y + 6))
 
     def _paint_intake_chip(self, painter: QPainter, rect: QRectF) -> None:
-        cut = min(7.0, rect.width() * 0.18)
-        chip = QPainterPath()
-        chip.moveTo(rect.left() + cut, rect.top())
-        chip.lineTo(rect.right() - cut * 0.55, rect.top())
-        chip.lineTo(rect.right(), rect.top() + cut * 0.75)
-        chip.lineTo(rect.right(), rect.bottom() - cut)
-        chip.lineTo(rect.right() - cut, rect.bottom())
-        chip.lineTo(rect.left() + cut * 0.5, rect.bottom())
-        chip.lineTo(rect.left(), rect.bottom() - cut * 0.6)
-        chip.lineTo(rect.left(), rect.top() + cut)
-        chip.closeSubpath()
+        center = QPointF(rect.left() + rect.width() * 0.47, rect.center().y())
+        radius = min(rect.width(), rect.height()) * 0.42
+        intensity = 1.0 if self._active else 0.58
+
+        glow = QRadialGradient(center, radius * 1.75)
+        glow.setColorAt(0.0, QColor(174, 231, 255, 18 if self._active else 8))
+        glow.setColorAt(0.42, QColor(255, 255, 255, 6 if self._active else 3))
+        glow.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QBrush(glow))
+        painter.drawEllipse(center, radius * 1.65, radius * 1.28)
+
+        aperture_rect = QRectF(center.x() - radius, center.y() - radius, radius * 2, radius * 2)
+        aperture = QLinearGradient(aperture_rect.topLeft(), aperture_rect.bottomRight())
+        aperture.setColorAt(0.0, QColor(255, 255, 255, int(8 + intensity * 9)))
+        aperture.setColorAt(0.50, QColor(174, 231, 255, int(4 + intensity * 8)))
+        aperture.setColorAt(1.0, QColor(0, 0, 0, int(18 + intensity * 20)))
+        painter.setBrush(QBrush(aperture))
+        painter.setPen(QPen(QColor(246, 248, 250, 48 if self._active else 28), 0.68))
+        painter.drawEllipse(aperture_rect)
 
         painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(QPen(QColor(255, 255, 255, 28), 0.7))
-        painter.drawPath(chip)
-        painter.setPen(QPen(QColor(255, 255, 255, 12), 0.54))
-        painter.drawLine(QPointF(rect.left() + 5, rect.center().y()), QPointF(rect.right() - 5, rect.center().y()))
-        painter.drawLine(QPointF(rect.center().x(), rect.top() + 4), QPointF(rect.center().x(), rect.bottom() - 4))
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(236, 248, 255, 80 if self._active else 38))
-        painter.drawEllipse(rect.center(), 2.2, 2.2)
-        painter.setBrush(QColor(255, 255, 255, 58 if self._active else 24))
-        painter.drawEllipse(QPointF(rect.right() - 4.5, rect.top() + 4.2), 1.0, 1.0)
+        painter.setPen(QPen(QColor(255, 255, 255, 24 if self._active else 13), 0.48))
+        painter.drawEllipse(aperture_rect.adjusted(radius * 0.38, radius * 0.38, -radius * 0.38, -radius * 0.38))
+        painter.setPen(QPen(QColor(174, 231, 255, 54 if self._active else 24), 0.64))
+        painter.drawArc(aperture_rect.adjusted(1.4, 1.4, -1.4, -1.4), 34 * 16, 86 * 16)
+        painter.setPen(QPen(QColor(255, 255, 255, 36 if self._active else 18), 0.48))
+        painter.drawArc(aperture_rect.adjusted(1.4, 1.4, -1.4, -1.4), 214 * 16, 58 * 16)
+
+        nodes = [
+            QPointF(center.x() + math.cos(angle) * radius * 0.54, center.y() + math.sin(angle) * radius * 0.42)
+            for angle in (-1.10, -0.20, 0.72, 2.18, 3.22)
+        ]
+        phase_node = int(self._phase * len(nodes)) % len(nodes)
+        hot = QColor(246, 248, 250, 182 if self._active else 108)
+        dim = QColor(246, 248, 250, 94 if self._active else 52)
+        ghost = QColor(246, 248, 250, 42 if self._active else 22)
+        painter.setPen(QPen(ghost, 0.42))
+        for index, node in enumerate(nodes):
+            painter.drawLine(center, node)
+            if index < len(nodes) - 1:
+                painter.drawLine(node, nodes[index + 1])
+        painter.setPen(QPen(hot, 0.64))
+        painter.drawLine(QPointF(center.x() - 2.1, center.y()), QPointF(center.x() + 2.1, center.y()))
+        painter.drawLine(QPointF(center.x(), center.y() - 2.0), QPointF(center.x(), center.y() + 2.0))
+        for index, node in enumerate(nodes):
+            painter.setPen(QPen(hot if index == phase_node and self._active else dim, 0.58))
+            dot_radius = 0.88 if index == phase_node and self._active else 0.66
+            painter.drawEllipse(node, dot_radius, dot_radius)
+
+        handoff = QLinearGradient(QPointF(center.x() + radius + 2.0, center.y()), QPointF(rect.right(), center.y()))
+        handoff.setColorAt(0.0, QColor(255, 255, 255, 34 if self._active else 16))
+        handoff.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(handoff), 0.52))
+        painter.drawLine(QPointF(center.x() + radius + 1.8, center.y()), QPointF(rect.right(), center.y()))
 
     def _paint_path(self, painter: QPainter, rect: QRectF) -> None:
         self._node_hitboxes = {}

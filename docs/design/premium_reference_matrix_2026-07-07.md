@@ -141,6 +141,10 @@ Vercel, and Nothing without feeling cheap.
   command runway: the old filled capsule gives way to hairline boundaries,
   sparse signal dust, a low-power route glow, and active circular lenses that
   echo the Agent source aperture language without adding page-level spectacle.
+- The project-memory entrance now reuses the exact source-aperture family from
+  the Agent cards: both the shared project-intake dock and the bottom
+  `agent` navigation entry drop generic square/robot marks in favor of circular
+  aperture rings, fine-line source nodes, and tiny low-power motion cues.
 - The practice sandbox now behaves like a code lab bench rather than a framed
   desktop panel: the editor viewport, run command, output receipt, and
   verification rail share near-black planes, low-power grid lines, and a single
