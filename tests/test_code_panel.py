@@ -48,6 +48,8 @@ def test_code_panel_initial_state_uses_evidence_intake_field(monkeypatch) -> Non
         assert panel._empty_field.isVisible()
         assert not panel._splitter.isVisible()
         assert panel._empty_field.accessibleName() == "代码证据接入空状态"
+        assert panel._empty_field._status_node.text() == "证据待接入"
+        assert panel._empty_field._status_node.accessibleName() == "代码证据接入状态源节点"
         assert panel._empty_field._signal.accessibleName() == "代码证据接入信号"
         assert panel._empty_field._signal.uses_source_ports()
         assert panel._file_label.text() == "等待代码证据接入"
@@ -159,6 +161,8 @@ def test_code_panel_evidence_index_avoids_round_glow_language() -> None:
     assert "orbit" not in source
     assert "border-radius" not in source
     assert "radius" not in source
+    assert "badge" not in source
+    assert "Badge" not in source
     assert "card" not in source
     assert "Card" not in source
     assert "material" not in source

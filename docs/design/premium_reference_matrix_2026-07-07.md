@@ -691,6 +691,9 @@ Spline, Vercel, and Nothing without feeling cheap.
 - Practice output empty states now use source status nodes instead of badges:
   idle and syntax-repair labels share the same top/bottom source-line styling
   as runtime/output nodes, so validation reads as one sandbox ledger.
+- Code evidence intake now follows the same source-node rule: the empty reader
+  status label is a code-evidence source node rather than a badge, keeping the
+  first code viewport state aligned with the later file index and route strip.
 
 ## Visual Evidence Captured
 
