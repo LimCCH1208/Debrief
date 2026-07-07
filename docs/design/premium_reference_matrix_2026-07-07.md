@@ -429,6 +429,10 @@ Spline, Vercel, and Nothing without feeling cheap.
   answer entry uses `AnswerSourceSlot`, type and grade are source nodes, and
   feedback output no longer carries rounded code blocks. Doing an exercise now
   reads as code verification inside the same Cursor-like workbench.
+- Lesson cockpit now follows the same source-node rule:
+  part, duration, and completion metadata use `LessonSourceNode`, while the
+  central lesson signal map uses a hard-edged source core instead of rounded
+  status pills or soft cockpit badges.
 
 ## Visual Evidence Captured
 

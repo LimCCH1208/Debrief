@@ -1903,14 +1903,14 @@ class _LessonSignalMap(QFrame):
         field_brush.setColorAt(1.0, QColor(0, 0, 0, 26))
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QBrush(field_brush))
-        painter.drawRoundedRect(source_field.adjusted(-7, -5, 7, 5), 7.0, 7.0)
+        painter.drawRect(source_field.adjusted(-7, -5, 7, 5))
 
         core = QRectF(center.x() - radius, center.y() - radius * 0.76, radius * 2, radius * 1.52)
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.setPen(QPen(QColor(255, 255, 255, 32), 0.72))
-        painter.drawRoundedRect(core, 5.0, 5.0)
+        painter.drawRect(core)
         painter.setPen(QPen(QColor(255, 255, 255, 13), 0.52))
-        painter.drawRoundedRect(core.adjusted(radius * 0.28, radius * 0.22, -radius * 0.28, -radius * 0.22), 4.0, 4.0)
+        painter.drawRect(core.adjusted(radius * 0.28, radius * 0.22, -radius * 0.28, -radius * 0.22))
         painter.drawLine(QPointF(center.x() - radius * 1.28, center.y()), QPointF(center.x() + radius * 1.28, center.y()))
 
         code = "AGENT" if not self._compact else "PATH"
@@ -1969,17 +1969,25 @@ class _LessonSignalMap(QFrame):
         painter.end()
 
 
-class _LessonPill(QLabel):
+class _LessonSourceNode(QLabel):
     def __init__(self, text: str, *, tone: str = "neutral", parent=None):
         super().__init__(text, parent)
         color = theme.FG if tone == "accent" else theme.FG_DIM
+        self.setAccessibleName(f"课程源节点: {text}")
+        self.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.setMinimumHeight(24)
         self.setStyleSheet(
             f"QLabel {{ color: {color}; background: transparent; "
             "border: none; border-top: 1px solid rgba(255,255,255,20); "
+            "border-left: 1px solid rgba(255,255,255,18); "
             "border-bottom: 1px solid rgba(255,255,255,6); "
+            "border-right: 1px solid rgba(174,231,255,8); "
             "padding: 4px 8px 3px 8px; "
             f"font-size: 11px; }}"
         )
+
+    def uses_source_ports(self) -> bool:
+        return True
 
 
 class _CockpitTile(QFrame):
@@ -2013,6 +2021,7 @@ class _LessonCockpit(_DematerializedFrame):
     def __init__(self, spec: LessonSpec, detail: LessonDetail, exercise_count: int, parent=None):
         super().__init__(parent, fill_alpha=3, frame_alpha=12, signal_alpha=18, corner=16.0)
         self.setObjectName("LessonCockpit")
+        self.setAccessibleName("课程源场主控台")
         self.setStyleSheet(
             "QFrame#LessonCockpit { background: transparent; border: none; }"
         )
@@ -2026,9 +2035,12 @@ class _LessonCockpit(_DematerializedFrame):
         top.setContentsMargins(0, 0, 0, 0)
         top.setSpacing(8)
         top.addWidget(_PixelLabel("LESSON NODE", scale=1, color=theme.FG_FAINT), 0)
-        top.addWidget(_LessonPill(part_names.get(spec.part, f"Part {spec.part}"), tone="accent"))
-        top.addWidget(_LessonPill(f"{spec.estimated_minutes} 分钟", tone="neutral"))
-        top.addWidget(_LessonPill(f"{exercise_count or 1} 个完成动作", tone="amber"))
+        self._part_node = _LessonSourceNode(part_names.get(spec.part, f"Part {spec.part}"), tone="accent")
+        self._duration_node = _LessonSourceNode(f"{spec.estimated_minutes} 分钟", tone="neutral")
+        self._action_node = _LessonSourceNode(f"{exercise_count or 1} 个完成动作", tone="amber")
+        top.addWidget(self._part_node)
+        top.addWidget(self._duration_node)
+        top.addWidget(self._action_node)
         top.addStretch(1)
         root.addLayout(top)
 
@@ -2048,7 +2060,8 @@ class _LessonCockpit(_DematerializedFrame):
         console = QHBoxLayout()
         console.setContentsMargins(0, 0, 0, 0)
         console.setSpacing(14)
-        console.addWidget(_LessonSignalMap(scores), 3)
+        self._signal_map = _LessonSignalMap(scores)
+        console.addWidget(self._signal_map, 3)
 
         tiles = QVBoxLayout()
         tiles.setContentsMargins(0, 0, 0, 0)
@@ -2058,6 +2071,9 @@ class _LessonCockpit(_DematerializedFrame):
         tiles.addWidget(_CockpitTile("完成条件", "理解讲解, 定位用法, 完成练习后归档。", tone="amber"))
         console.addLayout(tiles, 2)
         root.addLayout(console)
+
+    def uses_source_ports(self) -> bool:
+        return True
 
 
 class _ArchiveReceiptSignal(QWidget):

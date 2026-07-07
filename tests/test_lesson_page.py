@@ -55,6 +55,46 @@ def test_lesson_signal_map_uses_source_ports(monkeypatch) -> None:
         signal.close()
 
 
+def test_lesson_cockpit_uses_source_nodes(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.engine.curriculum_planner import LessonDetail, LessonSpec
+    from debrief.ui.lesson_page import _LessonCockpit, _LessonSignalMap, _LessonSourceNode
+
+    app = QApplication.instance() or QApplication([])
+    spec = LessonSpec(
+        id="lesson-cockpit",
+        title="把项目入口接入复盘路线",
+        part=2,
+        concept_refs=["main", "route"],
+        status="current",
+        estimated_minutes=14,
+    )
+    detail = LessonDetail(content_md="## 看讲解\n\n把入口和调用路线连起来。")
+    cockpit = _LessonCockpit(spec, detail, 2)
+    cockpit.show()
+    app.processEvents()
+
+    try:
+        assert cockpit.accessibleName() == "课程源场主控台"
+        assert cockpit.uses_source_ports()
+        assert isinstance(cockpit._signal_map, _LessonSignalMap)
+        assert cockpit._signal_map.uses_source_ports()
+        assert isinstance(cockpit._part_node, _LessonSourceNode)
+        assert isinstance(cockpit._duration_node, _LessonSourceNode)
+        assert isinstance(cockpit._action_node, _LessonSourceNode)
+        assert cockpit._part_node.accessibleName() == "课程源节点: Part 2 · 项目代码"
+        assert cockpit._duration_node.accessibleName() == "课程源节点: 14 分钟"
+        assert cockpit._action_node.accessibleName() == "课程源节点: 2 个完成动作"
+        assert cockpit._part_node.uses_source_ports()
+        assert cockpit._duration_node.uses_source_ports()
+        assert cockpit._action_node.uses_source_ports()
+        assert "border-radius" not in cockpit._part_node.styleSheet()
+    finally:
+        cockpit.close()
+
+
 def test_code_ref_bar_exposes_material_evidence_coordinate(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtCore import QEvent, Qt
@@ -235,6 +275,35 @@ def test_lesson_reading_controls_source_ports_do_not_use_round_visual_language()
     assert "_paint_source_port" in combined
     assert "_paint_signal_pixel" in combined
     assert "uses_source_port" in combined
+
+
+def test_lesson_cockpit_source_nodes_do_not_use_round_or_pill_language() -> None:
+    source = (
+        Path(__file__).resolve().parents[1] / "src/debrief/ui/lesson_page.py"
+    ).read_text(encoding="utf-8")
+
+    combined = source[
+        source.index("class _LessonSignalMap"):
+        source.index("class _ArchiveReceiptSignal")
+    ]
+
+    for token in (
+        "drawRoundedRect",
+        "LessonPill",
+        "_LessonPill",
+        "Pill",
+        "pill",
+        "drawEllipse",
+        "QRadialGradient",
+        "glow",
+        "orbit",
+    ):
+        assert token not in combined
+    assert "class _LessonSourceNode" in combined
+    assert "drawRect(core)" in combined
+    assert "_part_node" in combined
+    assert "_duration_node" in combined
+    assert "_action_node" in combined
 
 
 def test_lesson_page_empty_state_uses_path_intake_field(monkeypatch) -> None:
