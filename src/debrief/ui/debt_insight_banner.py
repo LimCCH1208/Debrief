@@ -109,8 +109,8 @@ class _DebtSettingsCommandButton(QPushButton):
         engaged = enabled and (self.underMouse() or self.hasFocus() or self.isDown())
         pressed = enabled and self.isDown()
 
-        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        material.setColorAt(
+        command_field = QLinearGradient(rect.topLeft(), rect.bottomRight())
+        command_field.setColorAt(
             0.0,
             QColor(
                 10 if not pressed else 17,
@@ -119,10 +119,10 @@ class _DebtSettingsCommandButton(QPushButton):
                 240 if enabled else 152,
             ),
         )
-        material.setColorAt(0.58, QColor(3, 4, 5, 248 if enabled else 164))
-        material.setColorAt(1.0, QColor(14, 15, 17, 230 if enabled else 142))
+        command_field.setColorAt(0.58, QColor(3, 4, 5, 248 if enabled else 164))
+        command_field.setColorAt(1.0, QColor(14, 15, 17, 230 if enabled else 142))
         painter.setPen(QPen(_alpha(theme.FG, 92 if engaged else 50 if enabled else 22), 1.0))
-        painter.setBrush(QBrush(material))
+        painter.setBrush(QBrush(command_field))
         painter.drawRect(rect)
 
         painter.setBrush(Qt.BrushStyle.NoBrush)
@@ -261,11 +261,11 @@ class _DebtInsightSignal(QFrame):
         rect = QRectF(self.rect()).adjusted(0.5, 4.5, -0.5, -4.5)
 
         tone = self._tone()
-        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        material.setColorAt(0.0, QColor(4, 5, 7, 236))
-        material.setColorAt(0.44, QColor(1, 2, 4, 248))
-        material.setColorAt(1.0, QColor(7, 8, 10, 228))
-        painter.setBrush(QBrush(material))
+        source_field = QLinearGradient(rect.topLeft(), rect.bottomRight())
+        source_field.setColorAt(0.0, QColor(4, 5, 7, 236))
+        source_field.setColorAt(0.44, QColor(1, 2, 4, 248))
+        source_field.setColorAt(1.0, QColor(7, 8, 10, 228))
+        painter.setBrush(QBrush(source_field))
         painter.setPen(QPen(QColor(255, 255, 255, 13), 0.72))
         painter.drawRect(rect)
 

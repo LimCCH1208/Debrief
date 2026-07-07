@@ -110,3 +110,5 @@ def test_debt_insight_banner_source_ports_do_not_use_round_glow_language() -> No
     assert "glow" not in source
     assert "orbit" not in source
     assert "helix" not in source
+    assert "material" not in source
+    assert "Material" not in source
