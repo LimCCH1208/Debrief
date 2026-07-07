@@ -19,7 +19,8 @@ def test_stepper_bar_checkpoint_states(monkeypatch) -> None:
         assert stepper._caption.text() == "当前检查点: 理解讲解与项目证据"
         assert isinstance(stepper._nodes[0]._number, _CheckpointOrb)
         assert stepper._nodes[0].accessibleName() == "课程检查点 01: 理解"
-        assert stepper._nodes[0]._number.accessibleName() == "课程检查点 01"
+        assert stepper._nodes[0]._number.accessibleName() == "课程 source-port 检查点 01"
+        assert stepper._nodes[0]._number.uses_source_port()
 
         stepper.set_step(1)
         assert stepper._current == 1

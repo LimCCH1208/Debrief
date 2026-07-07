@@ -935,13 +935,9 @@ class _ExerciseValidationSignal(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
 
-        field = QRadialGradient(QPointF(rect.right() - 78, rect.center().y()), max(80.0, rect.width() * 0.45))
-        field.setColorAt(0.0, QColor(255, 255, 255, 9))
-        field.setColorAt(0.42, QColor(174, 231, 255, 4))
-        field.setColorAt(1.0, QColor(255, 255, 255, 0))
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QBrush(field))
-        painter.drawRoundedRect(rect.adjusted(0.5, 1.0, -0.5, -1.0), 8.0, 8.0)
+        painter.setBrush(QColor(0, 0, 0))
+        painter.drawRect(rect.adjusted(0.5, 1.0, -0.5, -1.0))
 
         top = QLinearGradient(QPointF(rect.left() + 10, rect.top()), QPointF(rect.right() - 10, rect.top()))
         top.setColorAt(0.0, QColor(255, 255, 255, 0))
@@ -964,7 +960,7 @@ class _ExerciseValidationSignal(QFrame):
 
         pulse_x = rect.left() + 24 + (rect.width() - 48) * self._phase
         painter.setBrush(QColor(255, 255, 255, 70))
-        painter.drawEllipse(QPointF(pulse_x, rect.top() + 0.4), 1.2, 1.2)
+        painter.drawRect(QRectF(pulse_x - 1.1, rect.top() - 0.7, 2.2, 2.2))
         painter.end()
 
 
@@ -989,6 +985,9 @@ class _ExerciseValidationPath(QFrame):
         self._phase = phase % 1.0
         self.update()
 
+    def uses_source_ports(self) -> bool:
+        return True
+
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)
         painter = QPainter(self)
@@ -1001,13 +1000,9 @@ class _ExerciseValidationPath(QFrame):
         width = max(1.0, right - left)
         points = [QPointF(left + width * i / 2, y) for i in range(3)]
 
-        field = QRadialGradient(QPointF(rect.center().x(), y), rect.width() * 0.56)
-        field.setColorAt(0.0, QColor(255, 255, 255, 7))
-        field.setColorAt(0.46, QColor(255, 255, 255, 2))
-        field.setColorAt(1.0, QColor(255, 255, 255, 0))
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QBrush(field))
-        painter.drawRoundedRect(rect.adjusted(3, 6, -3, -7), 7.0, 7.0)
+        painter.setBrush(QColor(0, 0, 0))
+        painter.drawRect(rect.adjusted(3, 6, -3, -7))
 
         for index in range(4):
             t = (index + 1) / 5
@@ -1023,32 +1018,32 @@ class _ExerciseValidationPath(QFrame):
         painter.setPen(QPen(QColor(255, 255, 255, 74), 1.15))
         painter.drawLine(QPointF(max(left, pulse_x - width * 0.18), y), QPointF(pulse_x, y))
 
-        amp = min(8.0, rect.height() * 0.18)
-        prev: QPointF | None = None
-        painter.setPen(QPen(QColor(255, 255, 255, 38), 0.82))
-        for sample in range(30):
-            t = sample / 29
-            point = QPointF(
-                left + width * t,
-                y + math.sin(t * math.tau * 1.25 + self._phase * math.tau) * amp,
-            )
-            if prev is not None:
-                painter.drawLine(prev, point)
-            prev = point
+        painter.setPen(QPen(QColor(255, 255, 255, 18), 0.58))
+        upper = QPainterPath(QPointF(left, y - 5.0))
+        lower = QPainterPath(QPointF(left, y + 5.0))
+        for index in range(1, 5):
+            t = index / 4
+            x = left + width * t
+            upper.lineTo(QPointF(x, y - 5.0 + (1.0 if index % 2 else 0.0)))
+            lower.lineTo(QPointF(x, y + 5.0 - (1.0 if index % 2 else 0.0)))
+        painter.drawPath(upper)
+        painter.drawPath(lower)
 
         active_index = int(self._phase * len(self._NODES)) % len(self._NODES)
         for index, (label, point) in enumerate(zip(self._NODES, points)):
             active = index == active_index
-            radius = 5.7 if active else 4.8
+            size = 10.0 if active else 8.0
+            port = QRectF(point.x() - size / 2, point.y() - size / 2, size, size)
             painter.setPen(Qt.PenStyle.NoPen)
-            glow = QRadialGradient(point, radius + 7.0)
-            glow.setColorAt(0.0, QColor(255, 255, 255, 46 if active else 18))
-            glow.setColorAt(1.0, QColor(255, 255, 255, 0))
-            painter.setBrush(QBrush(glow))
-            painter.drawEllipse(point, radius + 6.0, radius + 6.0)
+            if active:
+                painter.setBrush(QColor(14, 17, 19))
+                painter.drawRect(port.adjusted(-2.0, -2.0, 2.0, 2.0))
             painter.setPen(QPen(QColor(255, 255, 255, 104 if active else 48), 0.86))
             painter.setBrush(QColor(255, 255, 255, 34 if active else 13))
-            painter.drawEllipse(point, radius, radius)
+            painter.drawRect(port)
+            painter.setPen(QPen(QColor(255, 255, 255, 48 if active else 20), 0.52))
+            painter.drawLine(QPointF(port.left() + 2.0, port.center().y()), QPointF(port.right() - 2.0, port.center().y()))
+            painter.drawLine(QPointF(port.center().x(), port.top() + 2.0), QPointF(port.center().x(), port.bottom() - 2.0))
 
             font = QFont()
             font.setPointSize(7)
@@ -1107,13 +1102,9 @@ class _AnswerMaterialSlot(QFrame):
         engaged = active and (self._input.hasFocus() or self._state == "grading")
 
         if engaged:
-            glow = QRadialGradient(QPointF(rect.left() + 34, rect.center().y()), max(82.0, rect.width() * 0.28))
-            glow.setColorAt(0.0, QColor(255, 255, 255, 12 if self._state == "grading" else 8))
-            glow.setColorAt(0.36, QColor(174, 231, 255, 5))
-            glow.setColorAt(1.0, QColor(255, 255, 255, 0))
             painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QBrush(glow))
-            painter.drawRoundedRect(rect.adjusted(0.5, 1, -0.5, -1), 8.0, 8.0)
+            painter.setBrush(QColor(0, 0, 0))
+            painter.drawRect(rect.adjusted(0.5, 1, -0.5, -1))
 
         painter.setPen(QPen(QColor(255, 255, 255, 18 if engaged else 9 if active else 5), 0.64))
         painter.drawLine(
@@ -1138,7 +1129,7 @@ class _AnswerMaterialSlot(QFrame):
         if self._state == "grading":
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QColor(255, 255, 255, 84))
-            painter.drawEllipse(QPointF(rect.right() - 20, rect.center().y()), 1.6, 1.6)
+            painter.drawRect(QRectF(rect.right() - 21.5, rect.center().y() - 1.5, 3.0, 3.0))
         painter.end()
 
 
@@ -1413,13 +1404,9 @@ class PredictOutputWidget(_DematerializedFrame):
         engaged = self._hovered or self._answered or self._grade_indicator is not None or self.hasFocus()
 
         if engaged:
-            field = QRadialGradient(QPointF(rect.right() - 118, rect.top() + 42), max(140.0, rect.width() * 0.48))
-            field.setColorAt(0.0, QColor(255, 255, 255, 9 if self._grade_indicator is not None else 6))
-            field.setColorAt(0.32, QColor(174, 231, 255, 4))
-            field.setColorAt(1.0, QColor(255, 255, 255, 0))
             painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QBrush(field))
-            painter.drawRoundedRect(rect.adjusted(0.0, 0.5, -0.0, -0.5), 10.0, 10.0)
+            painter.setBrush(QColor(0, 0, 0))
+            painter.drawRect(rect.adjusted(0.0, 0.5, -0.0, -0.5))
 
         painter.setPen(QPen(QColor(255, 255, 255, 18 if engaged else 8), 0.72))
         painter.drawLine(QPointF(rect.left() + 10, rect.top() + 0.4), QPointF(rect.left() + 132, rect.top() + 0.4))
@@ -1436,7 +1423,7 @@ class PredictOutputWidget(_DematerializedFrame):
         for index, x_ratio in enumerate((0.36, 0.62, 0.84)):
             dot = QPointF(rect.left() + rect.width() * x_ratio, rect.top() + 0.4)
             painter.setBrush(QColor(255, 255, 255, 36 if engaged or index == 0 else 18))
-            painter.drawEllipse(dot, 1.0, 1.0)
+            painter.drawRect(QRectF(dot.x() - 0.9, dot.y() - 0.9, 1.8, 1.8))
         painter.end()
 
     def _show_grading_state(self) -> None:
@@ -1519,14 +1506,15 @@ class PredictOutputWidget(_DematerializedFrame):
 
 
 class _CheckpointOrb(QFrame):
-    """Small material orb for a lesson checkpoint."""
+    """Small source-port for a lesson checkpoint."""
 
     def __init__(self, number: int, parent=None):
         super().__init__(parent)
         self._number = number
         self._state = "future"
         self.setFixedSize(34, 34)
-        self.setAccessibleName(f"课程检查点 {number:02d}")
+        self.setAccessibleName(f"课程 source-port 检查点 {number:02d}")
+        self.setAccessibleDescription("课程检查点 source-port")
         self.setStyleSheet("background: transparent;")
 
     def set_state(self, state: str) -> None:
@@ -1540,41 +1528,53 @@ class _CheckpointOrb(QFrame):
             "future": theme.FG_FAINT,
         }.get(self._state, theme.FG_FAINT)
 
+    def uses_source_port(self) -> bool:
+        return True
+
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(1.5, 1.5, -1.5, -1.5)
-        center = rect.center()
-        radius = min(rect.width(), rect.height()) / 2 - 1.4
         tone = self._tone()
         active = self._state == "active"
         done = self._state == "done"
+        port = rect.adjusted(2.0, 3.0, -2.0, -5.0)
 
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(0, 0, 0, 76 if active else 52))
-        painter.drawEllipse(QPointF(center.x() + 1.4, center.y() + 2.2), radius + 2.0, radius + 2.0)
+        if active or done:
+            wash = QLinearGradient(port.topLeft(), port.bottomRight())
+            wash.setColorAt(0.0, QColor(255, 255, 255, 15 if active else 8))
+            wash.setColorAt(0.46, QColor(174, 231, 255, 7 if active else 3))
+            wash.setColorAt(1.0, QColor(255, 255, 255, 0))
+            painter.setBrush(QBrush(wash))
+            painter.drawRect(port.adjusted(1.0, 1.0, -1.0, -1.0))
 
-        painter.setBrush(QColor(22, 24, 27, 232 if active else 206))
-        painter.setPen(QPen(QColor(255, 255, 255, 118 if active else 74 if done else 36), 1.0))
-        painter.drawEllipse(center, radius, radius)
-
+        corner = 5.0
         painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(QPen(QColor(255, 255, 255, 32 if active else 20), 0.75))
-        painter.drawEllipse(center, radius * 0.58, radius * 0.33)
-        painter.drawEllipse(center, radius * 0.33, radius * 0.58)
-        if active:
-            painter.setPen(QPen(QColor(255, 255, 255, 44), 0.8))
-            painter.drawEllipse(center, radius + 3.4, radius + 3.4)
+        painter.setPen(QPen(QColor(255, 255, 255, 104 if active else 64 if done else 28), 0.72))
+        painter.drawLine(port.topLeft(), QPointF(port.left() + corner, port.top()))
+        painter.drawLine(port.topLeft(), QPointF(port.left(), port.top() + corner))
+        painter.drawLine(QPointF(port.right() - corner, port.top()), port.topRight())
+        painter.drawLine(port.topRight(), QPointF(port.right(), port.top() + corner))
+        painter.drawLine(QPointF(port.left(), port.bottom() - corner), port.bottomLeft())
+        painter.drawLine(port.bottomLeft(), QPointF(port.left() + corner, port.bottom()))
+        painter.drawLine(QPointF(port.right() - corner, port.bottom()), port.bottomRight())
+        painter.drawLine(port.bottomRight(), QPointF(port.right(), port.bottom() - corner))
+
+        painter.setPen(QPen(QColor(255, 255, 255, 34 if active else 22 if done else 11), 0.52))
+        painter.drawLine(QPointF(port.left() + 5.0, port.top() + 5.0), QPointF(port.right() - 5.0, port.top() + 5.0))
+        painter.drawLine(QPointF(port.left() + 5.0, port.bottom() - 5.0), QPointF(port.right() - 5.0, port.bottom() - 5.0))
+        painter.drawLine(QPointF(port.center().x(), port.top() + 4.0), QPointF(port.center().x(), port.bottom() - 4.0))
 
         node_text = f"{self._number:02d}"
         node_size = _pixel_text_size(node_text, scale=1)
         _draw_pixel_text(
             painter,
-            QPointF(center.x() - node_size.width() / 2, center.y() - node_size.height() / 2),
+            QPointF(port.center().x() - node_size.width() / 2, port.center().y() - node_size.height() / 2),
             node_text,
             scale=1,
-            color=QColor(theme.FG if active or done else theme.FG_DIM),
+            color=QColor(tone if active or done else theme.FG_DIM),
         )
         painter.end()
 
@@ -1660,7 +1660,8 @@ class _CheckpointNode(QFrame):
             x = rail_left + (rail_right - rail_left) * i / 2
             painter.setPen(QPen(QColor(255, 255, 255, 68 if active else 36), 0.7))
             painter.setBrush(QColor(255, 255, 255, 34 if active else 16))
-            painter.drawEllipse(QPointF(x, rail_y), 1.6, 1.6)
+            size = 3.0 if active else 2.3
+            painter.drawRect(QRectF(x - size / 2, rail_y - size / 2, size, size))
 
         painter.end()
 

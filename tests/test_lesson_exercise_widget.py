@@ -48,6 +48,7 @@ def test_predict_output_widget_feedback_lifecycle(monkeypatch) -> None:
         assert not widget._submit_btn.isEnabled()
         assert isinstance(widget._grade_indicator, _ExerciseValidationSignal)
         assert widget._grade_indicator.accessibleName() == "例题答案验证信号"
+        assert widget._grade_indicator._path.uses_source_ports()
         assert widget._grade_indicator._timer.isActive()
 
         widget.show_feedback("correct", "完全正确 <nice>", "<ok>", "输出来自 print")

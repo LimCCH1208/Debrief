@@ -222,6 +222,11 @@ Spline, Vercel, and Nothing without feeling cheap.
   orbits, top handoff nodes, progress ticks, and row evidence marks become
   bracketed source-port nodes and square micro-signals, so the course sidebar
   reads as a precise learning command path instead of a separate card system.
+- Lesson flow checkpoints now follow that same source-port grammar: the
+  understanding/validation/archive stepper, answer-validation rail, and grading
+  answer slot drop circular orbits and radial glow fields in favor of bracketed
+  black ports, straight evidence lines, and square scan points that keep code
+  and lesson text visually dominant.
 
 ## Visual Evidence Captured
 
