@@ -287,6 +287,10 @@ Spline, Vercel, and Nothing without feeling cheap.
   the app-shell transfer stage, step rail, active handoff pulse, and project
   switch label drop circular status nodes for bracketed black ports, square
   scan pixels, and quiet code-memory route language.
+- Project transition now tightens from source-field staging to source-line
+  handoff: the transfer frame, stage chamber, project route diagram, and
+  previous-project label use square containers, bracket corners, and orthogonal
+  route segments instead of rounded shells or curved handoff paths.
 - First-run onboarding now follows the same black-field guidance protocol:
   guide glyphs, next/skip commands, tooltip progress, target relation lines,
   and focus frames replace radial guide haze and circular target dots with

@@ -44,6 +44,41 @@ def _paint_signal_pixel(painter: QPainter, center: QPointF, size: float, color: 
     painter.drawLine(pixel.bottomLeft(), pixel.bottomRight())
 
 
+def _paint_corner_brackets(
+    painter: QPainter,
+    rect: QRectF,
+    *,
+    color: str | QColor = _SIGNAL_MID,
+    alpha: int = 76,
+    span: float = 18.0,
+    inset: float = 7.0,
+) -> None:
+    painter.save()
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    pen = QPen(_alpha(color, alpha), 0.68)
+    pen.setCapStyle(Qt.PenCapStyle.SquareCap)
+    painter.setPen(pen)
+    left = rect.left() + inset
+    right = rect.right() - inset
+    top = rect.top() + inset
+    bottom = rect.bottom() - inset
+    for sx, ex, y in (
+        (left, left + span, top),
+        (right, right - span, top),
+        (left, left + span, bottom),
+        (right, right - span, bottom),
+    ):
+        painter.drawLine(QPointF(sx, y), QPointF(ex, y))
+    for x, sy, ey in (
+        (left, top, top + span),
+        (right, top, top + span),
+        (left, bottom, bottom - span),
+        (right, bottom, bottom - span),
+    ):
+        painter.drawLine(QPointF(x, sy), QPointF(x, ey))
+    painter.restore()
+
+
 def _paint_source_port(
     painter: QPainter,
     center: QPointF,
@@ -63,10 +98,10 @@ def _paint_source_port(
 
     painter.setPen(Qt.PenStyle.NoPen)
     painter.setBrush(QColor(0, 0, 0, 72))
-    painter.drawRoundedRect(shadow, 3.2, 3.2)
+    painter.drawRect(shadow)
     painter.setBrush(QBrush(body))
     painter.setPen(QPen(_alpha(qtone, 138 if active else 86 if done else 42), 0.9))
-    painter.drawRoundedRect(rect, 3.0, 3.0)
+    painter.drawRect(rect)
 
     corner = min(4.8, size * 0.32)
     bracket_pen = QPen(_alpha(_SIGNAL_HOT if active else qtone, 170 if active else 92 if done else 54), 0.75)
@@ -85,7 +120,7 @@ def _paint_source_port(
 
 
 class _TransitionPanel(QFrame):
-    """Dematerialized handoff slab for project-to-curriculum transition."""
+    """Source-route handoff frame for project-to-curriculum transition."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -98,23 +133,24 @@ class _TransitionPanel(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
 
-        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        material.setColorAt(0.0, QColor(255, 255, 255, 8))
-        material.setColorAt(0.34, _alpha(_SIGNAL_MID, 10))
-        material.setColorAt(0.68, QColor(3, 4, 6, 172))
-        material.setColorAt(1.0, QColor(0, 0, 0, 42))
-        painter.setBrush(QBrush(material))
+        source_layer = QLinearGradient(rect.topLeft(), rect.bottomRight())
+        source_layer.setColorAt(0.0, QColor(255, 255, 255, 7))
+        source_layer.setColorAt(0.34, _alpha(_SIGNAL_MID, 9))
+        source_layer.setColorAt(0.68, QColor(3, 4, 6, 160))
+        source_layer.setColorAt(1.0, QColor(0, 0, 0, 48))
+        painter.setBrush(QBrush(source_layer))
         painter.setPen(QPen(QColor(255, 255, 255, 22), 0.9))
-        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+        painter.drawRect(rect)
+        _paint_corner_brackets(painter, rect, color=_SIGNAL_HOT, alpha=66, span=24, inset=8)
 
         inset = rect.adjusted(7, 7, -7, -7)
-        glass = QLinearGradient(inset.topLeft(), inset.bottomRight())
-        glass.setColorAt(0.0, QColor(255, 255, 255, 4))
-        glass.setColorAt(0.48, _alpha(_SIGNAL_MID, 6))
-        glass.setColorAt(1.0, QColor(0, 0, 0, 0))
+        route_layer = QLinearGradient(inset.topLeft(), inset.bottomRight())
+        route_layer.setColorAt(0.0, QColor(255, 255, 255, 4))
+        route_layer.setColorAt(0.48, _alpha(_SIGNAL_MID, 6))
+        route_layer.setColorAt(1.0, QColor(0, 0, 0, 0))
         painter.setPen(QPen(QColor(255, 255, 255, 8), 0.7))
-        painter.setBrush(QBrush(glass))
-        painter.drawRoundedRect(inset, theme.RADIUS_LG - 1, theme.RADIUS_LG - 1)
+        painter.setBrush(QBrush(route_layer))
+        painter.drawRect(inset)
 
         top_light = QLinearGradient(QPointF(rect.left() + 18, rect.top()), QPointF(rect.right() - 18, rect.top()))
         top_light.setColorAt(0.0, _alpha(_SIGNAL_HOT, 0))
@@ -130,7 +166,7 @@ class _TransitionPanel(QFrame):
         side.setColorAt(1.0, _alpha(_SIGNAL_HOT, 0))
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QBrush(side))
-        painter.drawRoundedRect(QRectF(rect.left() + 2, rect.top() + 24, 2, rect.height() - 48), 1, 1)
+        painter.drawRect(QRectF(rect.left() + 2, rect.top() + 24, 2, rect.height() - 48))
 
         painter.setBrush(Qt.BrushStyle.NoBrush)
         floor = QRectF(rect.left() + rect.width() * 0.35, rect.bottom() - 70, rect.width() * 0.56, 50)
@@ -170,8 +206,8 @@ class _HandoffStage(QFrame):
         self._timer.setInterval(42)
         self._timer.timeout.connect(self._advance_phase)
         self.setMinimumHeight(220)
-        self.setAccessibleName("项目源场投影舱")
-        self.setAccessibleDescription("项目源场在转场中接入课程 cockpit")
+        self.setAccessibleName("项目源线接入舱")
+        self.setAccessibleDescription("项目源线在转场中接入课程 cockpit")
         self.setStyleSheet("background: transparent; border: none;")
 
     def uses_source_ports(self) -> bool:
@@ -216,7 +252,8 @@ class _HandoffStage(QFrame):
         pane.setColorAt(1.0, QColor(0, 0, 0, 34))
         painter.setBrush(QBrush(pane))
         painter.setPen(QPen(QColor(255, 255, 255, 18), 0.9))
-        painter.drawRoundedRect(chamber, theme.RADIUS_LG, theme.RADIUS_LG)
+        painter.drawRect(chamber)
+        _paint_corner_brackets(painter, chamber, color=_SIGNAL_MID, alpha=58, span=22, inset=7)
 
         inner = chamber.adjusted(10, 10, -10, -10)
         painter.setBrush(Qt.BrushStyle.NoBrush)
@@ -224,7 +261,7 @@ class _HandoffStage(QFrame):
             alpha = 24 - layer * 6
             layer_rect = inner.adjusted(layer * 10, lift, -layer * 10, -lift * 0.24)
             painter.setPen(QPen(QColor(255, 255, 255, alpha), 0.8))
-            painter.drawRoundedRect(layer_rect, theme.RADIUS_MD, theme.RADIUS_MD)
+            painter.drawRect(layer_rect)
 
         floor = QRectF(inner.left() + inner.width() * 0.05, inner.bottom() - 52, inner.width() * 0.90, 44)
         vanish = QPointF(inner.center().x(), inner.top() + 18)
@@ -267,7 +304,7 @@ class _HandoffStage(QFrame):
 
 
 class _SourceFieldDiagram(QWidget):
-    """Project memory vector field rendered with source ports."""
+    """Project memory route field rendered with source ports."""
 
     _PORTS = [
         ("路径", "5/5", 0.28, 0.31),
@@ -285,7 +322,7 @@ class _SourceFieldDiagram(QWidget):
         self._timer.setInterval(66)
         self._timer.timeout.connect(self._advance_phase)
         self.setMinimumSize(320, 190)
-        self.setAccessibleName("项目源场转场图谱")
+        self.setAccessibleName("项目源线转场图谱")
         self.setAccessibleDescription("项目记忆、知识负债和课程路径以 source ports 接入")
         self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
 
@@ -324,13 +361,14 @@ class _SourceFieldDiagram(QWidget):
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
 
         field = rect.adjusted(8, 8, -8, -8)
-        material = QLinearGradient(field.topLeft(), field.bottomRight())
-        material.setColorAt(0.0, QColor(255, 255, 255, 8))
-        material.setColorAt(0.52, QColor(0, 0, 0, 18))
-        material.setColorAt(1.0, _alpha(_SIGNAL_MID, 8))
-        painter.setBrush(QBrush(material))
+        source_layer = QLinearGradient(field.topLeft(), field.bottomRight())
+        source_layer.setColorAt(0.0, QColor(255, 255, 255, 7))
+        source_layer.setColorAt(0.52, QColor(0, 0, 0, 20))
+        source_layer.setColorAt(1.0, _alpha(_SIGNAL_MID, 7))
+        painter.setBrush(QBrush(source_layer))
         painter.setPen(QPen(QColor(255, 255, 255, 22), 0.8))
-        painter.drawRoundedRect(field, theme.RADIUS_LG, theme.RADIUS_LG)
+        painter.drawRect(field)
+        _paint_corner_brackets(painter, field, color=_SIGNAL_MID, alpha=62, span=18, inset=7)
 
         plane = field.adjusted(16, 18, -16, -15)
         vanish = QPointF(plane.center().x(), plane.top() - plane.height() * 0.24)
@@ -351,7 +389,8 @@ class _SourceFieldDiagram(QWidget):
         core_brush.setColorAt(1.0, QColor(0, 0, 0, 176))
         painter.setBrush(QBrush(core_brush))
         painter.setPen(QPen(QColor(255, 255, 255, 72), 0.9))
-        painter.drawRoundedRect(core, 6.0, 6.0)
+        painter.drawRect(core)
+        _paint_corner_brackets(painter, core, color=_SIGNAL_HOT, alpha=72, span=10, inset=5)
 
         painter.setPen(QPen(QColor(255, 255, 255, 18), 0.7))
         painter.drawLine(core.topLeft() + QPointF(8, 6), core.topRight() + QPointF(-8, 6))
@@ -359,7 +398,7 @@ class _SourceFieldDiagram(QWidget):
         painter.setPen(QColor(theme.FG))
         painter.drawText(core.adjusted(8, 8, -8, -26), Qt.AlignmentFlag.AlignCenter, "DEBRIEF")
         painter.setPen(QColor(theme.FG_DIM))
-        painter.drawText(core.adjusted(8, 28, -8, -8), Qt.AlignmentFlag.AlignCenter, "SOURCE FIELD")
+        painter.drawText(core.adjusted(8, 28, -8, -8), Qt.AlignmentFlag.AlignCenter, "ROUTE FIELD")
 
         center = core.center()
         caption = QRectF(plane.left() + 8, plane.top() + 5, plane.width() - 16, 14)
@@ -371,20 +410,15 @@ class _SourceFieldDiagram(QWidget):
             point = QPointF(plane.left() + plane.width() * x_ratio, plane.top() + plane.height() * y_ratio)
             ports.append((label, value, point, y_ratio))
 
-            path = QPainterPath()
-            path.moveTo(center)
             mid = _between(center, point, 0.54)
-            path.cubicTo(
-                QPointF(mid.x(), center.y()),
-                QPointF(mid.x(), point.y()),
-                point,
-            )
             route = QLinearGradient(center, point)
             route.setColorAt(0.0, _alpha(_SIGNAL_HOT, 46))
             route.setColorAt(0.72, _alpha(_SIGNAL_MID, 22))
             route.setColorAt(1.0, _alpha(_SIGNAL_DIM, 4))
             painter.setPen(QPen(QBrush(route), 0.85))
-            painter.drawPath(path)
+            painter.drawLine(center, QPointF(mid.x(), center.y()))
+            painter.drawLine(QPointF(mid.x(), center.y()), QPointF(mid.x(), point.y()))
+            painter.drawLine(QPointF(mid.x(), point.y()), point)
 
         for index, (label, value, point, y_ratio) in enumerate(ports):
             active = index in (0, 1)
@@ -562,7 +596,7 @@ class ProjectTransitionOverlay(QWidget):
             f"color: {theme.FG_DIM}; font-size: 11px; "
             f"background: rgba(255,255,255,7); "
             f"border: 1px solid rgba(255,255,255,24); "
-            f"border-radius: {theme.RADIUS_LG}px; padding: 7px 10px;"
+            "padding: 7px 10px;"
         )
         copy.addWidget(self._handoff)
 
@@ -658,7 +692,7 @@ class ProjectTransitionOverlay(QWidget):
             prev_name = escape(str(previous.name or previous))
             current_name = escape(str(project_path.name or project_path))
             self._stage.setAccessibleDescription(
-                f"从 {previous.name or previous} 到 {project_path.name or project_path} 的项目源场正在接入课程 cockpit"
+                f"从 {previous.name or previous} 到 {project_path.name or project_path} 的项目源线正在接入课程 cockpit"
             )
             self._handoff.setText(
                 f"<span style='color:{theme.FG_FAINT}'>上一项目</span> "
@@ -671,7 +705,7 @@ class ProjectTransitionOverlay(QWidget):
             self.setAccessibleName("项目复盘转场")
             self.setAccessibleDescription(f"正在接入项目 {project_path.name or project_path}")
             self._stage.setAccessibleDescription(
-                f"{project_path.name or project_path} 的项目源场正在接入课程 cockpit"
+                f"{project_path.name or project_path} 的项目源线正在接入课程 cockpit"
             )
             self._subtitle.setText(
                 "debrief 正在把 agent 记忆、代码入口和概念依赖接到同一条学习路径。"

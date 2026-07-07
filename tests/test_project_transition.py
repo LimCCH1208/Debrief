@@ -34,14 +34,14 @@ def test_project_transition_exposes_learning_handoff_state(monkeypatch) -> None:
         assert overlay.uses_source_ports()
         assert overlay._step_rail.uses_source_ports()
         assert isinstance(overlay._stage, _HandoffStage)
-        assert overlay._stage.accessibleName() == "项目源场投影舱"
+        assert overlay._stage.accessibleName() == "项目源线接入舱"
         assert overlay._stage.uses_source_ports()
         assert isinstance(overlay._field, _SourceFieldDiagram)
-        assert overlay._field.accessibleName() == "项目源场转场图谱"
+        assert overlay._field.accessibleName() == "项目源线转场图谱"
         assert overlay._field.uses_source_ports()
         assert "old-ai-helper" in overlay._stage.accessibleDescription()
         assert "debrief" in overlay._stage.accessibleDescription()
-        assert "项目源场" in overlay._stage.accessibleDescription()
+        assert "项目源线" in overlay._stage.accessibleDescription()
         assert not overlay._stage._timer.isActive()
         assert not overlay._step_timer.isActive()
 
@@ -58,10 +58,20 @@ def test_project_transition_source_ports_do_not_use_round_visual_language() -> N
     ).read_text(encoding="utf-8")
 
     assert "drawEllipse" not in source
+    assert "drawRoundedRect" not in source
     assert "QRadialGradient" not in source
     assert "glow" not in source
     assert "orbit" not in source
     assert "轨道" not in source
+    assert "material" not in source
+    assert "Material" not in source
+    assert "glass" not in source
+    assert "slab" not in source
+    assert "pill" not in source
+    assert "Pill" not in source
+    assert "border-radius" not in source
+    assert "cubicTo" not in source
+    assert "源场" not in source
     assert "uses_source_ports" in source
 
 
