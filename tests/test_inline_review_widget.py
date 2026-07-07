@@ -105,6 +105,7 @@ def test_inline_review_source_ports_do_not_use_round_glow_language() -> None:
         "QRadialGradient",
         "RoundCap",
         "RoundJoin",
+        "border-radius",
         "glow",
         "orbit",
         "helix",

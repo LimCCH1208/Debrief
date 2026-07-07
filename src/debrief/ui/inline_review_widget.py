@@ -359,6 +359,17 @@ def _paint_source_field(
 
     _paint_corner_frame(painter, rect, alpha=frame_alpha, corner=corner)
     _paint_top_signal(painter, rect, alpha=signal_alpha)
+    lower = QLinearGradient(QPointF(rect.left() + 18, rect.bottom() - 1.2), QPointF(rect.right() - 18, rect.bottom() - 1.2))
+    lower.setColorAt(0.0, QColor(255, 255, 255, 0))
+    lower.setColorAt(0.42, QColor(255, 255, 255, max(2, signal_alpha // 3)))
+    lower.setColorAt(0.72, _tone(_NODE_MID, max(1, signal_alpha // 5)))
+    lower.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setPen(QPen(QBrush(lower), 0.52))
+    painter.drawLine(QPointF(rect.left() + 18, rect.bottom() - 1.2), QPointF(rect.right() - 18, rect.bottom() - 1.2))
+    if rect.height() > 34:
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(_tone(_NODE_HOT, max(8, min(38, signal_alpha))))
+        painter.drawRect(QRectF(rect.left() + 1.0, rect.top() + 12.0, 1.0, rect.height() - 24.0))
 
 
 def _shorten(text: str, limit: int) -> str:

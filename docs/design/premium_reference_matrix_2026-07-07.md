@@ -571,6 +571,10 @@ Spline, Vercel, and Nothing without feeling cheap.
   scan geometry: cockpit, paragraphs, exercise fields, assist states, and
   action docks gain consistent corner marks, hairline scans, and source spines
   without material/card terminology.
+- Inline paragraph review now shares the same source-field scan language:
+  submit/collapse commands, question slots, recovery fields, and streaming
+  answer panels use top/bottom hairlines plus a left evidence spine so local
+  questions feel attached to the lesson route instead of floating as forms.
 
 ## Visual Evidence Captured
 
