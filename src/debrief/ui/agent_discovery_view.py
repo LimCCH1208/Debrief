@@ -1317,7 +1317,9 @@ class _DiagnosisActionGate(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 2.5, -0.5, -2.5)
 
-        _paint_product_surface(painter, rect, fill_alpha=12, edge_alpha=24, radius=7.0)
+        _paint_product_surface(painter, rect, fill_alpha=5, edge_alpha=13, radius=7.0)
+        painter.setPen(QPen(QColor(255, 255, 255, 24), 0.72))
+        painter.drawLine(QPointF(rect.left() + 9, rect.bottom() - 3.0), QPointF(rect.right() - 25, rect.bottom() - 3.0))
         font = QFont()
         font.setPointSize(12)
         font.setBold(True)
@@ -1381,7 +1383,9 @@ class _DiagnosisReadinessDock(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
 
-        _paint_product_surface(painter, rect, fill_alpha=6, edge_alpha=13, radius=8.0)
+        _paint_product_surface(painter, rect, fill_alpha=3, edge_alpha=9, radius=8.0)
+        painter.setPen(QPen(QColor(255, 255, 255, 14), 0.72))
+        painter.drawLine(QPointF(rect.left() + 12, rect.top() + 1.2), QPointF(rect.right() - 12, rect.top() + 1.2))
         painter.end()
         super().paintEvent(event)
 
@@ -1631,16 +1635,32 @@ class DiagnosisPanel(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
 
-        _paint_product_surface(painter, rect, active=self.hasFocus(), fill_alpha=5, edge_alpha=13, radius=9.0)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(3, 4, 6, 238))
+        painter.drawRoundedRect(rect, 9, 9)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(QColor(255, 255, 255, 18), 0.76))
+        painter.drawRoundedRect(rect, 9, 9)
+        focus_center = QPointF(rect.left() + rect.width() * 0.58, rect.top() + rect.height() * 0.51)
+        field = QRadialGradient(focus_center, rect.width() * 0.36)
+        field.setColorAt(0.0, QColor(210, 218, 226, 8))
+        field.setColorAt(0.38, QColor(210, 218, 226, 2))
+        field.setColorAt(1.0, QColor(210, 218, 226, 0))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QBrush(field))
+        painter.drawRoundedRect(rect.adjusted(1.0, 1.0, -1.0, -1.0), 9, 9)
         if self.hasFocus():
             painter.setBrush(Qt.BrushStyle.NoBrush)
             painter.setPen(QPen(QColor(theme.FOCUS_RING), 1.0))
             painter.drawRoundedRect(rect.adjusted(1.0, 1.0, -1.0, -1.0), 8.0, 8.0)
-        painter.setPen(QPen(QColor(255, 255, 255, 10), 0.8))
+        painter.setPen(QPen(QColor(255, 255, 255, 7), 0.72))
         left_split = rect.left() + rect.width() * 0.28
         right_split = rect.right() - 150
         painter.drawLine(QPointF(left_split, rect.top() + 24), QPointF(left_split, rect.bottom() - 24))
         painter.drawLine(QPointF(right_split, rect.top() + 24), QPointF(right_split, rect.bottom() - 24))
+        painter.setPen(QPen(QColor(255, 255, 255, 12), 0.72))
+        painter.drawLine(QPointF(rect.left() + 18, rect.top() + 1.2), QPointF(rect.left() + rect.width() * 0.28, rect.top() + 1.2))
+        painter.drawLine(QPointF(rect.right() - rect.width() * 0.22, rect.bottom() - 1.2), QPointF(rect.right() - 18, rect.bottom() - 1.2))
 
         painter.end()
 

@@ -100,6 +100,10 @@ Vercel, and Nothing without feeling cheap.
   Claude Code, Codex, Cursor, VS Code, and Hermes read as distinct memory
   apertures inside one protocol, while the page surfaces retreat from gray
   slabs back into low-opacity black fields and hairline signals.
+- The selected-project diagnosis area now stands as a black-field review
+  orbit: the outer slab is replaced by a near-black scene, the learning orbit
+  carries the focal light, and the launch command reads as a restrained gate
+  rather than a raised action card.
 
 ## Visual Evidence Captured
 
