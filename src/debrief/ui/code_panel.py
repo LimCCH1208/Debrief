@@ -440,8 +440,6 @@ class CodeView(QPlainTextEdit):
                 QPointF(rect.right() - 18.0, line_center_y),
             )
             painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(246, 248, 250, 154))
-            painter.drawRect(QRectF(rect.left() + 7.0, line_center_y - 8.5, 2.0, 17.0))
             _paint_source_port(
                 painter,
                 QRectF(rect.left() + 3.8, line_center_y - 7.2, 10.4, 14.4),
@@ -524,15 +522,7 @@ class _FileEvidenceTreeDelegate(QStyledItemDelegate):
             painter.setPen(QPen(QColor(255, 255, 255, 18 if selected else 8), 0.58))
             painter.drawRect(rect)
             if selected:
-                spine = QRectF(rect.left() + 2.0, rect.top() + 5.5, 1.2, rect.height() - 11.0)
-                painter.setPen(Qt.PenStyle.NoPen)
-                painter.setBrush(QColor(236, 240, 242, 102))
-                painter.drawRect(spine)
-                painter.setPen(QPen(QColor(255, 255, 255, 24), 0.62))
-                painter.drawLine(
-                    QPointF(rect.left() + 9, rect.bottom() - 1.0),
-                    QPointF(rect.right() - 8, rect.bottom() - 1.0),
-                )
+                _paint_source_scan_spine(painter, rect, signal_alpha=18)
             painter.restore()
 
         super().paint(painter, opt, index)
@@ -642,8 +632,9 @@ class _CodeEvidenceIntakeField(QFrame):
         self._badge = QLabel("证据待接入")
         self._badge.setStyleSheet(
             "color: rgba(242,242,247,190); background: transparent; "
-            "border: none; border-left: 1px solid rgba(255,255,255,44); "
-            "padding: 4px 0 4px 8px; font-size: 10px; font-weight: 760; font-family: Menlo;"
+            "border: none; border-top: 1px solid rgba(255,255,255,34); "
+            "border-bottom: 1px solid rgba(174,231,255,8); "
+            "padding: 4px 7px 4px 7px; font-size: 10px; font-weight: 760; font-family: Menlo;"
         )
         self._badge.setFixedHeight(28)
         top.addWidget(self._badge, 0, Qt.AlignmentFlag.AlignTop)
@@ -717,9 +708,6 @@ class _CodeEvidenceIntakeField(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
         _paint_source_surface(painter, rect, fill_alpha=4, edge_alpha=12)
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(238, 242, 244, 28))
-        painter.drawRect(QRectF(rect.left() + 2, rect.top() + 24, 1.2, rect.height() - 48))
         horizon = QPointF(rect.left() + rect.width() * 0.50, rect.top() + rect.height() * 0.44)
         painter.setPen(QPen(QColor(255, 255, 255, 5), 0.65))
         for index in range(7):
@@ -789,15 +777,6 @@ class _FileEvidenceIndexShell(QFrame):
         painter.setPen(QPen(QColor(255, 255, 255, 7), 0.58))
         painter.drawLine(QPointF(inner.left(), inner.top()), QPointF(inner.right(), inner.top()))
         painter.drawLine(QPointF(inner.left(), inner.bottom()), QPointF(inner.right(), inner.bottom()))
-
-        painter.setPen(Qt.PenStyle.NoPen)
-        index_scan = QLinearGradient(QPointF(rect.left() + 1, rect.top() + 42), QPointF(rect.left() + 1, rect.bottom() - 38))
-        index_scan.setColorAt(0.0, QColor(255, 255, 255, 0))
-        index_scan.setColorAt(0.18, QColor(238, 242, 244, 34))
-        index_scan.setColorAt(0.72, QColor(218, 223, 226, 14))
-        index_scan.setColorAt(1.0, QColor(255, 255, 255, 0))
-        painter.setBrush(QBrush(index_scan))
-        painter.drawRect(QRectF(rect.left() + 1, rect.top() + 42, 1.0, rect.height() - 80))
 
         for index in range(3):
             x = header.left() + 92 + index * 9
@@ -1057,14 +1036,6 @@ class _CodeViewportShell(QFrame):
         painter.drawLine(QPointF(inner.left(), inner.top()), QPointF(inner.right(), inner.top()))
         painter.drawLine(QPointF(inner.left(), inner.bottom()), QPointF(inner.right(), inner.bottom()))
 
-        painter.setPen(Qt.PenStyle.NoPen)
-        viewport_spine = QLinearGradient(QPointF(rect.left() + 1, rect.top() + 42), QPointF(rect.left() + 1, rect.bottom() - 38))
-        viewport_spine.setColorAt(0.0, QColor(255, 255, 255, 0))
-        viewport_spine.setColorAt(0.18, QColor(255, 255, 255, 66 if self._line else 28))
-        viewport_spine.setColorAt(0.62, QColor(174, 231, 255, 22 if self._line else 9))
-        viewport_spine.setColorAt(1.0, QColor(255, 255, 255, 0))
-        painter.setBrush(QBrush(viewport_spine))
-        painter.drawRect(QRectF(rect.left() + 1, rect.top() + 42, 1.0, rect.height() - 80))
         painter.end()
 
 
