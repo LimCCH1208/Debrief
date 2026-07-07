@@ -711,6 +711,10 @@ Spline, Vercel, and Nothing without feeling cheap.
   sparse source pixels, while each replay article exposes a compact
   `REPLAY SOURCE / USER|AI|ERR` marker. The interaction therefore reads as an
   evidence ledger rather than chat transcript chrome.
+- Replay calendar metrics now drop the remaining opaque KPI blocks:
+  active days, sessions, message evidence, and summaries render as
+  `DAY/SES/MSG/SUM` replay coordinates with source ports and bottom proof rails,
+  so the history page reads like a time-indexed evidence surface.
 - Practice output empty states now use source status nodes instead of badges:
   idle and syntax-repair labels share the same top/bottom source-line styling
   as runtime/output nodes, so validation reads as one sandbox ledger.

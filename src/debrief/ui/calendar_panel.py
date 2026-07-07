@@ -395,6 +395,19 @@ def _summary_to_html(text: str) -> str:
     return "".join(blocks) or escape(text or "")
 
 
+def _metric_source_code(label: str) -> str:
+    mapping = {
+        "活跃天数": "DAY",
+        "复盘会话": "SES",
+        "消息证据": "MSG",
+        "已生成总结": "SUM",
+        "会话": "SES",
+        "消息": "MSG",
+        "总结": "SUM",
+    }
+    return mapping.get(label, "RPL")
+
+
 def _paint_day_summary_surface(
     painter: QPainter,
     rect: QRectF,
@@ -436,13 +449,14 @@ def _paint_day_summary_surface(
 class _CalendarMetric(QFrame):
     def __init__(self, label: str, value: str = "0", parent=None):
         super().__init__(parent)
+        self._label_text = label
+        self._active = False
         self.setObjectName("CalendarMetric")
-        self.setStyleSheet(
-            f"QFrame#CalendarMetric {{ background: #111316; "
-            f"border: 1px solid #2B3037; }}"
-        )
+        self.setAccessibleName(f"复盘指标 {label}")
+        self.setMinimumHeight(44)
+        self.setStyleSheet("QFrame#CalendarMetric { background: transparent; border: none; }")
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(12, 8, 12, 8)
+        layout.setContentsMargins(45, 8, 12, 8)
         layout.setSpacing(2)
         self._value = QLabel(value)
         self._value.setStyleSheet(
@@ -456,9 +470,20 @@ class _CalendarMetric(QFrame):
         )
         layout.addWidget(self._value)
         layout.addWidget(self._label)
+        self.set_value(value)
 
     def set_value(self, value: str) -> None:
         self._value.setText(value)
+        raw = str(value).strip()
+        self._active = raw not in {"", "0", "待生成", "失败"}
+        self.setAccessibleDescription(f"{self._label_text}: {raw or '0'}")
+        self.update()
+
+    def uses_source_ports(self) -> bool:
+        return True
+
+    def uses_replay_coordinate(self) -> bool:
+        return True
 
     def use_rail_style(self) -> None:
         self.setStyleSheet("QFrame#CalendarMetric { background: transparent; border: none; }")
@@ -469,6 +494,58 @@ class _CalendarMetric(QFrame):
         self._label.setStyleSheet(
             f"background: transparent; color: {theme.FG_FAINT}; font-size: 10px; font-weight: 650;"
         )
+        self.update()
+
+    def paintEvent(self, ev):  # noqa: N802 - Qt override
+        super().paintEvent(ev)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(4.0, 5.0, -4.0, -5.0)
+        tone = theme.FG if self._active else theme.FG_DIM
+        active = self._active or self.underMouse()
+
+        top = QLinearGradient(QPointF(rect.left() + 8, rect.top()), QPointF(rect.right() - 8, rect.top()))
+        top.setColorAt(0.0, QColor(255, 255, 255, 0))
+        top.setColorAt(0.34, _alpha(tone, 18 if active else 8))
+        top.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(top), 0.58))
+        painter.drawLine(QPointF(rect.left() + 8, rect.top() + 0.7), QPointF(rect.right() - 8, rect.top() + 0.7))
+
+        bottom = QLinearGradient(QPointF(rect.left() + 8, rect.bottom()), QPointF(rect.right() - 8, rect.bottom()))
+        bottom.setColorAt(0.0, QColor(255, 255, 255, 0))
+        bottom.setColorAt(0.42, QColor(255, 255, 255, 13 if active else 6))
+        bottom.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(bottom), 0.52))
+        painter.drawLine(QPointF(rect.left() + 8, rect.bottom() - 0.8), QPointF(rect.right() - 8, rect.bottom() - 0.8))
+
+        port = QRectF(rect.left() + 10.0, rect.center().y() - 6.4, 20.0, 12.8)
+        _paint_source_port(
+            painter,
+            port,
+            active=active,
+            emphasis=self._active,
+            tone=tone,
+            alpha=86 if self._active else 46,
+        )
+        font = QFont(theme.FONT_MONO.split(",")[0].strip(' "'))
+        font.setPointSize(6)
+        font.setBold(True)
+        painter.setFont(font)
+        painter.setPen(_alpha(tone, 158 if self._active else 82))
+        painter.drawText(port.adjusted(-1, 0, 1, 0), Qt.AlignmentFlag.AlignCenter, _metric_source_code(self._label_text))
+
+        rail_y = rect.bottom() - 5.2
+        painter.setPen(QPen(_alpha(tone, 26 if active else 10), 0.48))
+        painter.drawLine(QPointF(rect.left() + 38.0, rail_y), QPointF(rect.right() - 9.0, rail_y))
+        for index in range(3):
+            x = rect.left() + 38.0 + (rect.width() - 48.0) * index / 2
+            _paint_signal_pixel(
+                painter,
+                QPointF(x, rail_y),
+                1.8 if self._active and index == 2 else 1.2,
+                _alpha(tone, 74 if self._active and index == 2 else 26),
+            )
+        painter.end()
 
 
 class _CalendarMetricRail(QFrame):

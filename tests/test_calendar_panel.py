@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from debrief.ui.calendar_panel import _activity_signal_samples, _bucket, _calendar_metrics
+from debrief.ui.calendar_panel import _activity_signal_samples, _bucket, _calendar_metrics, _metric_source_code
 
 
 def test_calendar_metrics_summarize_activity() -> None:
@@ -40,6 +40,14 @@ def test_calendar_signal_samples_bucket_activity() -> None:
 
     assert _activity_signal_samples(rows, buckets=2) == [2, 13]
     assert _activity_signal_samples([], buckets=3) == [0, 0, 0]
+
+
+def test_calendar_metric_source_codes_match_replay_fields() -> None:
+    assert _metric_source_code("活跃天数") == "DAY"
+    assert _metric_source_code("复盘会话") == "SES"
+    assert _metric_source_code("消息证据") == "MSG"
+    assert _metric_source_code("已生成总结") == "SUM"
+    assert _metric_source_code("未知") == "RPL"
 
 
 def test_heatmap_grid_fits_compact_width(monkeypatch) -> None:
@@ -88,6 +96,9 @@ def test_calendar_panel_updates_replay_signal(monkeypatch) -> None:
         assert panel._metric_rail.accessibleName() == "复盘摘要索引带"
         assert panel._metric_rail.uses_source_ports()
         assert "38 条消息证据" in panel._metric_rail.accessibleDescription()
+        assert panel._active_metric.uses_source_ports()
+        assert panel._active_metric.uses_replay_coordinate()
+        assert panel._active_metric.accessibleDescription() == "活跃天数: 2"
         assert panel._heatmap.accessibleName() == "复盘轨迹材料账本"
         assert panel._heatmap.uses_source_ports()
         assert panel._heatmap.accessibleDescription() == "2 个活跃复盘日, 1 个已生成总结"
@@ -298,6 +309,9 @@ def test_calendar_panel_source_ports_do_not_use_round_glow_language() -> None:
     ).read_text(encoding="utf-8")
 
     assert "_paint_replay_scan_spine" in source
+    assert "uses_replay_coordinate" in source
+    assert "#111316" not in source
+    assert "#2B3037" not in source
 
     banned_terms = (
         "drawRoundedRect",
