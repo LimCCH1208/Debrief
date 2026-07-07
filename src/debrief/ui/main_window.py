@@ -77,8 +77,7 @@ class MainWindow(QMainWindow):
         m.addAction(act_reimport)
 
         m_view = menubar.addMenu("视图")
-        # Workflow B+: 4 个视图 QAction 挂 SVG QIcon, 给纯文字菜单加视觉锚点
-        # 已有 SVG: robot / book / message-circle / clock-3 (assets/icons/)
+        # Workflow B+: menu icons use source-port fallbacks when SVG assets are absent.
         act_my_agent = QAction("我的 agent", self)
         try:
             act_my_agent.setIcon(load_icon("robot", 14, theme.FG))

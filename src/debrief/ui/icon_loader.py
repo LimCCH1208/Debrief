@@ -2,11 +2,11 @@
 
 The Windows snapshot referenced Lucide SVG assets, but the migration package did
 not include the assets directory. This loader first tries real SVG files and then
-falls back to small Qt-drawn glyphs so the Mac app remains fully usable.
+falls back to small Qt-drawn source-port glyphs so the Mac app remains usable
+without reintroducing generic rounded app icons.
 """
 from __future__ import annotations
 
-import math
 import re
 import sys
 from functools import lru_cache
@@ -105,8 +105,8 @@ def _draw_fallback(name: str, size: int, color: str) -> QPixmap:
     qcolor = _qcolor(color)
     stroke = max(1.4, size / 12)
     pen = QPen(qcolor, stroke)
-    pen.setCapStyle(Qt.PenCapStyle.RoundCap)
-    pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+    pen.setCapStyle(Qt.PenCapStyle.FlatCap)
+    pen.setJoinStyle(Qt.PenJoinStyle.MiterJoin)
     painter.setPen(pen)
     painter.setBrush(Qt.BrushStyle.NoBrush)
 
@@ -114,69 +114,92 @@ def _draw_fallback(name: str, size: int, color: str) -> QPixmap:
     r = QRectF(pad, pad, size - pad * 2, size - pad * 2)
 
     if name in {"check-circle", "circle-check"}:
-        painter.drawEllipse(r)
+        _source_frame(painter, r)
         _polyline(painter, [(0.30, 0.53), (0.44, 0.67), (0.72, 0.35)], size)
     elif name in {"check-square", "square-check"}:
-        painter.drawRoundedRect(r, 2, 2)
+        _source_frame(painter, r)
         _polyline(painter, [(0.30, 0.53), (0.44, 0.67), (0.72, 0.35)], size)
     elif name in {"play-circle", "circle-play"}:
-        painter.drawEllipse(r)
+        _source_frame(painter, r)
         _triangle(painter, [(0.42, 0.32), (0.42, 0.68), (0.70, 0.50)], size, qcolor)
     elif name == "play":
         _triangle(painter, [(0.32, 0.22), (0.32, 0.78), (0.78, 0.50)], size, qcolor)
     elif name == "square":
-        painter.drawRoundedRect(r, 2, 2)
+        _source_frame(painter, r)
     elif name == "refresh-cw":
-        painter.drawArc(r, 30 * 16, 285 * 16)
-        _polyline(painter, [(0.72, 0.17), (0.84, 0.21), (0.76, 0.34)], size)
+        _source_frame(painter, r)
+        _polyline(painter, [(0.30, 0.34), (0.70, 0.34), (0.70, 0.58), (0.42, 0.58)], size)
+        _polyline(painter, [(0.54, 0.46), (0.42, 0.58), (0.55, 0.70)], size)
     elif name == "arrow-left":
         painter.drawLine(QPointF(size * 0.24, size * 0.50), QPointF(size * 0.78, size * 0.50))
         _polyline(painter, [(0.42, 0.30), (0.24, 0.50), (0.42, 0.70)], size)
     elif name == "settings":
-        painter.drawEllipse(QRectF(size * 0.38, size * 0.38, size * 0.24, size * 0.24))
-        for angle in range(0, 360, 60):
-            rad = math.radians(angle)
-            inner = QPointF(size * (0.50 + 0.28 * math.cos(rad)), size * (0.50 + 0.28 * math.sin(rad)))
-            outer = QPointF(size * (0.50 + 0.40 * math.cos(rad)), size * (0.50 + 0.40 * math.sin(rad)))
-            painter.drawLine(inner, outer)
+        _source_frame(painter, r)
+        painter.drawRect(QRectF(size * 0.40, size * 0.40, size * 0.20, size * 0.20))
+        for a, b in (
+            ((0.50, 0.16), (0.50, 0.30)),
+            ((0.50, 0.70), (0.50, 0.84)),
+            ((0.16, 0.50), (0.30, 0.50)),
+            ((0.70, 0.50), (0.84, 0.50)),
+            ((0.26, 0.26), (0.35, 0.35)),
+            ((0.74, 0.26), (0.65, 0.35)),
+            ((0.26, 0.74), (0.35, 0.65)),
+            ((0.74, 0.74), (0.65, 0.65)),
+        ):
+            painter.drawLine(QPointF(size * a[0], size * a[1]), QPointF(size * b[0], size * b[1]))
     elif name == "message-circle":
         bubble = QRectF(size * 0.18, size * 0.20, size * 0.64, size * 0.50)
-        painter.drawRoundedRect(bubble, size * 0.12, size * 0.12)
+        _source_frame(painter, bubble)
         _polyline(painter, [(0.38, 0.70), (0.28, 0.82), (0.50, 0.72)], size)
     elif name == "light-bulb":
-        painter.drawEllipse(QRectF(size * 0.30, size * 0.14, size * 0.40, size * 0.48))
-        _polyline(painter, [(0.40, 0.66), (0.60, 0.66)], size)
+        _source_frame(painter, QRectF(size * 0.30, size * 0.16, size * 0.40, size * 0.46))
+        _polyline(painter, [(0.50, 0.24), (0.50, 0.54)], size)
+        _polyline(painter, [(0.38, 0.68), (0.62, 0.68)], size)
         _polyline(painter, [(0.42, 0.78), (0.58, 0.78)], size)
     elif name == "robot":
-        painter.drawRoundedRect(QRectF(size * 0.20, size * 0.28, size * 0.60, size * 0.46), 3, 3)
+        _source_frame(painter, QRectF(size * 0.20, size * 0.28, size * 0.60, size * 0.46))
         painter.drawLine(QPointF(size * 0.50, size * 0.28), QPointF(size * 0.50, size * 0.16))
         painter.drawPoint(QPointF(size * 0.40, size * 0.48))
         painter.drawPoint(QPointF(size * 0.60, size * 0.48))
         _polyline(painter, [(0.38, 0.62), (0.62, 0.62)], size)
     elif name == "book":
-        painter.drawRoundedRect(QRectF(size * 0.18, size * 0.18, size * 0.64, size * 0.64), 2, 2)
+        _source_frame(painter, QRectF(size * 0.18, size * 0.18, size * 0.64, size * 0.64))
         painter.drawLine(QPointF(size * 0.50, size * 0.20), QPointF(size * 0.50, size * 0.80))
     elif name == "clock-3":
-        painter.drawEllipse(r)
+        _source_frame(painter, r)
         painter.drawLine(QPointF(size * 0.50, size * 0.50), QPointF(size * 0.50, size * 0.30))
         painter.drawLine(QPointF(size * 0.50, size * 0.50), QPointF(size * 0.68, size * 0.50))
     elif name == "hourglass":
-        painter.drawRoundedRect(QRectF(size * 0.28, size * 0.16, size * 0.44, size * 0.68), 2, 2)
+        _source_frame(painter, QRectF(size * 0.28, size * 0.16, size * 0.44, size * 0.68))
         _polyline(painter, [(0.32, 0.22), (0.68, 0.22), (0.50, 0.48), (0.68, 0.78), (0.32, 0.78), (0.50, 0.52), (0.32, 0.22)], size)
     elif name == "git-compare":
         painter.drawLine(QPointF(size * 0.32, size * 0.24), QPointF(size * 0.32, size * 0.76))
         painter.drawLine(QPointF(size * 0.68, size * 0.24), QPointF(size * 0.68, size * 0.76))
-        painter.drawEllipse(QRectF(size * 0.24, size * 0.16, size * 0.16, size * 0.16))
-        painter.drawEllipse(QRectF(size * 0.60, size * 0.68, size * 0.16, size * 0.16))
+        painter.drawRect(QRectF(size * 0.24, size * 0.16, size * 0.16, size * 0.16))
+        painter.drawRect(QRectF(size * 0.60, size * 0.68, size * 0.16, size * 0.16))
     elif name == "alert-triangle":
         _triangle(painter, [(0.50, 0.15), (0.86, 0.80), (0.14, 0.80)], size, None)
         painter.drawLine(QPointF(size * 0.50, size * 0.38), QPointF(size * 0.50, size * 0.58))
         painter.drawPoint(QPointF(size * 0.50, size * 0.68))
     else:
-        painter.drawEllipse(r)
+        _source_frame(painter, r)
+        painter.drawLine(QPointF(r.left() + r.width() * 0.28, r.center().y()), QPointF(r.right() - r.width() * 0.28, r.center().y()))
+        painter.drawLine(QPointF(r.center().x(), r.top() + r.height() * 0.28), QPointF(r.center().x(), r.bottom() - r.height() * 0.28))
 
     painter.end()
     return pix
+
+
+def _source_frame(painter: QPainter, rect: QRectF) -> None:
+    """Draw a small square source-port frame instead of a generic app circle."""
+    painter.drawRect(rect)
+    inset = max(1.2, min(rect.width(), rect.height()) * 0.18)
+    inner = rect.adjusted(inset, inset, -inset, -inset)
+    if inner.width() > 2 and inner.height() > 2:
+        painter.drawLine(inner.topLeft(), QPointF(inner.left() + inner.width() * 0.38, inner.top()))
+        painter.drawLine(inner.topLeft(), QPointF(inner.left(), inner.top() + inner.height() * 0.38))
+        painter.drawLine(inner.bottomRight(), QPointF(inner.right() - inner.width() * 0.38, inner.bottom()))
+        painter.drawLine(inner.bottomRight(), QPointF(inner.right(), inner.bottom() - inner.height() * 0.38))
 
 
 def _polyline(painter: QPainter, points: list[tuple[float, float]], size: int) -> None:

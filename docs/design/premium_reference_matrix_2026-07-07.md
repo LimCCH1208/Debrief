@@ -348,6 +348,12 @@ Spline, Vercel, and Nothing without feeling cheap.
   repair ribbon, and day replay evidence strip also shed rounded material
   shells for harder black-field rectangles, so the main workflow reads more
   like a Codex/Cursor instrument than a generic dashboard.
+- Shared fallback icons now follow the same product language. When Lucide SVG
+  assets are absent, `icon_loader` draws square source-port glyphs, broken
+  route marks, and fine-line command symbols rather than circles, arcs,
+  rounded gear shapes, or generic chat bubbles. This keeps menus, navigation,
+  concept status, and knowledge-tree rows aligned with the Nothing/Vercel
+  micro-circuit layer.
 
 ## Visual Evidence Captured
 
