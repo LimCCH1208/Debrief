@@ -73,6 +73,9 @@ Vercel, and Nothing without feeling cheap.
   handoff, progress, part headers, lesson rows, sidebar states, and retry
   commands share one dark surface language, while the selected lesson remains
   the single route signal.
+- The main shell now uses one quiet bottom command dock instead of stacked
+  sci-fi chrome: navigation carries the active cold light point, while status
+  and evidence progress collapse into a low-profile system information line.
 
 ## Visual Evidence Captured
 

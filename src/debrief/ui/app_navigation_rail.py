@@ -38,7 +38,7 @@ class _DebriefSignalMark(QFrame):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(1.5, 1.5, -1.5, -1.5)
-        painter.setPen(QPen(QColor(255, 255, 255, 34), 0.9))
+        painter.setPen(QPen(QColor(255, 255, 255, 26), 0.8))
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.drawRoundedRect(rect, 6, 6)
 
@@ -55,11 +55,11 @@ class _DebriefSignalMark(QFrame):
             for x, value in enumerate(row):
                 if value != "1":
                     continue
-                alpha = 176 if x in (0, 3) or y in (0, 3) else 118
+                alpha = 164 if x in (0, 3) or y in (0, 3) else 102
                 painter.setPen(Qt.PenStyle.NoPen)
                 painter.setBrush(QColor(236, 240, 242, alpha))
                 painter.drawEllipse(QPointF(start.x() + x * gap, start.y() + y * gap), dot, dot)
-        painter.setPen(QPen(QColor(255, 255, 255, 54), 0.8))
+        painter.setPen(QPen(QColor(255, 255, 255, 36), 0.7))
         painter.drawLine(QPointF(rect.left() + 5, rect.bottom() - 4), QPointF(rect.right() - 5, rect.top() + 4))
         painter.end()
 
@@ -122,11 +122,11 @@ class _NavigationSignalStrip(QFrame):
             for index in range(count)
         ]
 
-        painter.setPen(QPen(QColor(255, 255, 255, 20), 0.8))
+        painter.setPen(QPen(QColor(255, 255, 255, 16), 0.7))
         painter.drawLine(QPointF(line_rect.left(), y), QPointF(line_rect.right(), y))
 
         if current_index > 0:
-            painter.setPen(QPen(QColor(255, 255, 255, 74), 1.0))
+            painter.setPen(QPen(QColor(255, 255, 255, 58), 0.9))
             painter.drawLine(points[0], points[current_index])
 
         pulse_x = line_rect.left() + line_rect.width() * self._phase
@@ -134,7 +134,7 @@ class _NavigationSignalStrip(QFrame):
         pulse.setColorAt(0.0, QColor(255, 255, 255, 0))
         pulse.setColorAt(0.5, QColor(255, 255, 255, 58))
         pulse.setColorAt(1.0, QColor(255, 255, 255, 0))
-        painter.setPen(QPen(pulse, 0.9))
+        painter.setPen(QPen(pulse, 0.76))
         painter.drawLine(QPointF(pulse_x - 34, y), QPointF(pulse_x + 34, y))
 
         for index, point in enumerate(points):
@@ -142,16 +142,16 @@ class _NavigationSignalStrip(QFrame):
             active = key == self._current_key
             completed = index < current_index
             breath = 0.6 + 0.4 * math.sin((self._phase + index * 0.11) * math.tau)
-            radius = (3.8 if active else 2.65) + (0.35 * max(0.0, breath) if active else 0.0)
+            radius = (3.5 if active else 2.35) + (0.28 * max(0.0, breath) if active else 0.0)
             painter.setPen(Qt.PenStyle.NoPen)
-            alpha = 160 if active else (92 if completed else 52)
+            alpha = 142 if active else (80 if completed else 42)
             painter.setBrush(QColor(238, 242, 244, alpha))
             painter.setPen(QPen(QColor(255, 255, 255, min(190, alpha + 26)), 0.8))
             painter.drawEllipse(point, radius, radius)
             if active:
                 painter.setBrush(Qt.BrushStyle.NoBrush)
-                painter.setPen(QPen(QColor(255, 255, 255, 42 + int(24 * max(0.0, breath))), 0.7))
-                painter.drawEllipse(point, radius + 4.0, radius + 4.0)
+                painter.setPen(QPen(QColor(174, 231, 255, 28 + int(18 * max(0.0, breath))), 0.62))
+                painter.drawEllipse(point, radius + 4.2, radius + 4.2)
 
     def _sync_accessibility(self) -> None:
         current = next((item for item in _VIEWS if item[0] == self._current_key), _VIEWS[0])
@@ -181,38 +181,23 @@ class _NavIconButton(QToolButton):
         breath = 0.5 + 0.5 * math.sin(self._phase * math.tau)
 
         if checked or hover or focused:
-            alpha = 58 if checked else 38 if focused else 24
-            corner = 6.5
-            painter.setBrush(Qt.BrushStyle.NoBrush)
-            painter.setPen(QPen(QColor(255, 255, 255, alpha), 0.62))
-            painter.drawLine(QPointF(rect.left() + 8, rect.top() + 6), QPointF(rect.left() + 8 + corner, rect.top() + 6))
-            painter.drawLine(QPointF(rect.left() + 8, rect.top() + 6), QPointF(rect.left() + 8, rect.top() + 6 + corner))
-            painter.drawLine(QPointF(rect.right() - 8 - corner, rect.top() + 6), QPointF(rect.right() - 8, rect.top() + 6))
-            painter.drawLine(QPointF(rect.right() - 8, rect.top() + 6), QPointF(rect.right() - 8, rect.top() + 6 + corner))
-            if checked:
-                painter.setPen(QPen(QColor(255, 255, 255, 30 + int(18 * breath)), 0.56))
-                painter.drawLine(
-                    QPointF(rect.left() + 8, rect.bottom() - 7),
-                    QPointF(rect.left() + 8 + corner, rect.bottom() - 7),
-                )
-                painter.drawLine(
-                    QPointF(rect.right() - 8 - corner, rect.bottom() - 7),
-                    QPointF(rect.right() - 8, rect.bottom() - 7),
-                )
-
-        if checked or hover:
-            glow = QRadialGradient(rect.center(), 20.0)
-            glow.setColorAt(0.0, QColor(255, 255, 255, 22 if checked else 12))
-            glow.setColorAt(0.44, QColor(174, 231, 255, 12 if checked else 6))
-            glow.setColorAt(1.0, QColor(255, 255, 255, 0))
+            alpha = 30 if checked else 20 if focused else 12
+            material = QLinearGradient(rect.topLeft(), rect.bottomRight())
+            material.setColorAt(0.0, QColor(255, 255, 255, alpha))
+            material.setColorAt(0.56, QColor(255, 255, 255, 4))
+            material.setColorAt(1.0, QColor(0, 0, 0, 30))
             painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QBrush(glow))
-            painter.drawEllipse(rect.center(), 18.0, 18.0)
+            painter.setBrush(QBrush(material))
+            painter.drawRoundedRect(rect.adjusted(3, 3, -3, -3), 12, 12)
+            edge_alpha = 34 + int(14 * breath) if checked else 18
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.setPen(QPen(QColor(255, 255, 255, edge_alpha), 0.62))
+            painter.drawRoundedRect(rect.adjusted(3, 3, -3, -3), 12, 12)
 
         icon_size = self.iconSize()
         icon_rect = QRectF(
             rect.center().x() - icon_size.width() / 2,
-            rect.center().y() - icon_size.height() / 2 - 1,
+            rect.center().y() - icon_size.height() / 2 - 1.5,
             icon_size.width(),
             icon_size.height(),
         )
@@ -226,26 +211,13 @@ class _NavIconButton(QToolButton):
 
         dot = QPointF(rect.center().x(), rect.bottom() - 4.5)
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(255, 255, 255, 164 + int(30 * breath) if checked else (64 if hover else 22)))
+        painter.setBrush(QColor(174, 231, 255, 142 + int(22 * breath) if checked else (58 if hover else 18)))
         painter.drawEllipse(dot, 1.7 if checked else 1.15, 1.7 if checked else 1.15)
 
         if checked:
-            core = QLinearGradient(
-                QPointF(rect.center().x(), rect.top() + 7),
-                QPointF(rect.center().x(), rect.bottom() - 8),
-            )
-            core.setColorAt(0.0, QColor(174, 231, 255, 0))
-            core.setColorAt(0.46, QColor(174, 231, 255, 42 + int(16 * breath)))
-            core.setColorAt(1.0, QColor(174, 231, 255, 0))
-            painter.setPen(QPen(QBrush(core), 0.52))
-            painter.drawLine(
-                QPointF(rect.center().x(), rect.top() + 8),
-                QPointF(rect.center().x(), rect.bottom() - 9),
-            )
-            painter.setPen(QPen(QColor(255, 255, 255, 52 + int(20 * breath)), 0.9))
-            painter.drawLine(QPointF(rect.left() + 10, rect.bottom() - 1.1), QPointF(rect.right() - 10, rect.bottom() - 1.1))
-            painter.setPen(QPen(QColor(255, 255, 255, 24 + int(12 * breath)), 0.6))
-            painter.drawEllipse(rect.center(), 12.5, 12.5)
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.setPen(QPen(QColor(174, 231, 255, 24 + int(12 * breath)), 0.7))
+            painter.drawEllipse(rect.center(), 12.0, 12.0)
         painter.end()
 
 
@@ -265,8 +237,8 @@ class AppNavigationRail(QFrame):
         self.setObjectName("AppNavigationRail")
         self.setAccessibleName("debrief 主导航")
         self.setAccessibleDescription("底部去材质化导航: 项目记忆、课程、代码问答、知识树和日历复盘")
-        self.setMinimumHeight(50)
-        self.setMaximumHeight(54)
+        self.setMinimumHeight(48)
+        self.setMaximumHeight(52)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self.setStyleSheet(
             "QFrame#AppNavigationRail { background: transparent; border: none; }"
@@ -274,8 +246,8 @@ class AppNavigationRail(QFrame):
         )
 
         layout = QHBoxLayout(self)
-        layout.setContentsMargins(18, 5, 18, 5)
-        layout.setSpacing(9)
+        layout.setContentsMargins(18, 4, 18, 4)
+        layout.setSpacing(8)
 
         brand = QFrame()
         brand.setObjectName("AppNavBrand")
@@ -366,7 +338,7 @@ class AppNavigationRail(QFrame):
         button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
         button.setCheckable(True)
         button.setCursor(Qt.CursorShape.PointingHandCursor)
-        button.setFixedSize(38, 36)
+        button.setFixedSize(36, 34)
         button.setStyleSheet(self._button_qss())
         button.clicked.connect(lambda _checked=False, view_key=key: self.view_selected.emit(view_key))
         return button
@@ -419,77 +391,41 @@ class AppNavigationRail(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
 
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-        field_width = min(745.0, max(180.0, rect.width() - 36.0))
-        field_left = rect.right() - 18.0 - field_width
-        field = QRectF(field_left, rect.top() + 7, field_width, rect.height() - 12)
+        painter.fillRect(self.rect(), QColor(0, 0, 0))
 
-        horizon = QLinearGradient(QPointF(field.left(), rect.top() + 1), QPointF(field.right(), rect.top() + 1))
-        horizon.setColorAt(0.0, QColor(255, 255, 255, 0))
-        horizon.setColorAt(0.24, QColor(255, 255, 255, 16))
-        horizon.setColorAt(0.68, QColor(255, 255, 255, 20))
-        horizon.setColorAt(1.0, QColor(255, 255, 255, 0))
-        painter.setPen(QPen(QBrush(horizon), 0.72))
-        painter.drawLine(QPointF(field.left(), rect.top() + 1), QPointF(field.right(), rect.top() + 1))
+        shell = QRectF(rect.left() + 8.0, rect.top() + 4.0, rect.width() - 16.0, rect.height() - 8.0)
+        material = QLinearGradient(shell.topLeft(), shell.bottomRight())
+        material.setColorAt(0.0, QColor(255, 255, 255, 5))
+        material.setColorAt(0.48, QColor(4, 5, 7, 166))
+        material.setColorAt(1.0, QColor(0, 0, 0, 214))
+        painter.setPen(QPen(QColor(255, 255, 255, 12), 0.8))
+        painter.setBrush(QBrush(material))
+        painter.drawRoundedRect(shell, 9, 9)
 
-        floor = QLinearGradient(QPointF(field.left(), field.bottom()), QPointF(field.right(), field.bottom()))
-        floor.setColorAt(0.0, QColor(255, 255, 255, 0))
-        floor.setColorAt(0.42, QColor(255, 255, 255, 8))
-        floor.setColorAt(0.72, QColor(174, 231, 255, 12))
-        floor.setColorAt(1.0, QColor(255, 255, 255, 0))
-        painter.setPen(QPen(QBrush(floor), 0.62))
-        painter.drawLine(QPointF(field.left() + 22, field.bottom()), QPointF(field.right() - 10, field.bottom()))
+        top_line = QLinearGradient(QPointF(shell.left() + 10, shell.top()), QPointF(shell.right() - 10, shell.top()))
+        top_line.setColorAt(0.0, QColor(255, 255, 255, 0))
+        top_line.setColorAt(0.28, QColor(255, 255, 255, 14))
+        top_line.setColorAt(0.68, QColor(174, 231, 255, 12))
+        top_line.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(top_line), 0.62))
+        painter.drawLine(QPointF(shell.left() + 10, shell.top() + 0.6), QPointF(shell.right() - 10, shell.top() + 0.6))
 
-        dock_width = min(258.0, max(196.0, rect.width() * 0.24))
-        dock = QRectF(rect.right() - 18.0 - dock_width, rect.top() + 5.5, dock_width, rect.height() - 9.5)
-        dock_top = QLinearGradient(QPointF(dock.left(), dock.top()), QPointF(dock.right(), dock.top()))
-        dock_top.setColorAt(0.0, QColor(255, 255, 255, 0))
-        dock_top.setColorAt(0.28, QColor(255, 255, 255, 18))
-        dock_top.setColorAt(0.66, QColor(174, 231, 255, 20))
-        dock_top.setColorAt(1.0, QColor(255, 255, 255, 0))
-        painter.setPen(QPen(QBrush(dock_top), 0.54))
-        painter.drawLine(QPointF(dock.left() + 10, dock.top()), QPointF(dock.right() - 10, dock.top()))
-        dock_floor = QLinearGradient(QPointF(dock.left(), dock.bottom()), QPointF(dock.right(), dock.bottom()))
-        dock_floor.setColorAt(0.0, QColor(255, 255, 255, 0))
-        dock_floor.setColorAt(0.44, QColor(255, 255, 255, 12))
-        dock_floor.setColorAt(0.56, QColor(174, 231, 255, 28))
-        dock_floor.setColorAt(1.0, QColor(255, 255, 255, 0))
-        painter.setPen(QPen(QBrush(dock_floor), 0.7))
-        painter.drawLine(QPointF(dock.left() + 14, dock.bottom()), QPointF(dock.right() - 14, dock.bottom()))
-        painter.setPen(QPen(QColor(255, 255, 255, 14), 0.5))
-        painter.drawLine(
-            QPointF(dock.left() + 5, dock.center().y() - 7),
-            QPointF(dock.left() + 5, dock.center().y() + 7),
-        )
-        painter.drawLine(
-            QPointF(dock.right() - 5, dock.center().y() - 7),
-            QPointF(dock.right() - 5, dock.center().y() + 7),
-        )
-        for index in range(len(_VIEWS)):
-            x = dock.left() + dock.width() * (index + 0.5) / len(_VIEWS)
-            painter.setPen(QPen(QColor(255, 255, 255, 9), 0.46))
-            painter.drawLine(QPointF(x, dock.top() + 4), QPointF(x, dock.top() + 8))
-            painter.drawLine(QPointF(x, dock.bottom() - 8), QPointF(x, dock.bottom() - 4))
-
-        center_y = rect.center().y()
-        for x in range(72, max(73, int(rect.width()) - 72), 42):
-            distance = abs((x / max(1.0, rect.width())) - self._phase)
-            alpha = 8 + int(18 * max(0.0, 1.0 - distance * 8.0))
-            painter.setPen(QPen(QColor(255, 255, 255, alpha), 1))
-            painter.drawPoint(QPointF(x, center_y))
+        route_left = min(shell.right() - 360.0, shell.left() + max(300.0, shell.width() * 0.54))
+        route_field = QRectF(route_left, shell.top() + 5, shell.right() - route_left - 10, shell.height() - 10)
+        if route_field.width() > 150:
+            route_glow = QRadialGradient(QPointF(route_field.right() - 116, route_field.center().y()), route_field.width() * 0.44)
+            route_glow.setColorAt(0.0, QColor(174, 231, 255, 9))
+            route_glow.setColorAt(0.44, QColor(255, 255, 255, 4))
+            route_glow.setColorAt(1.0, QColor(255, 255, 255, 0))
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QBrush(route_glow))
+            painter.drawRoundedRect(route_field, 10, 10)
 
         pulse_x = 60 + (rect.width() - 120) * self._phase
         pulse = QLinearGradient(QPointF(pulse_x - 70, rect.top() + 1), QPointF(pulse_x + 70, rect.top() + 1))
         pulse.setColorAt(0.0, QColor(255, 255, 255, 0))
-        pulse.setColorAt(0.5, QColor(255, 255, 255, 54))
+        pulse.setColorAt(0.5, QColor(255, 255, 255, 26))
         pulse.setColorAt(1.0, QColor(255, 255, 255, 0))
-        painter.setPen(QPen(pulse, 1.0))
+        painter.setPen(QPen(pulse, 0.72))
         painter.drawLine(QPointF(pulse_x - 70, rect.top() + 1), QPointF(pulse_x + 70, rect.top() + 1))
-
-        halo = QRadialGradient(QPointF(field.right() - 114, rect.center().y()), max(90.0, field.width() * 0.23))
-        halo.setColorAt(0.0, QColor(168, 226, 255, 16))
-        halo.setColorAt(0.38, QColor(255, 255, 255, 6))
-        halo.setColorAt(1.0, QColor(255, 255, 255, 0))
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QBrush(halo))
-        painter.drawEllipse(QPointF(field.right() - 114, rect.center().y()), field.width() * 0.18, rect.height() * 0.64)
         painter.end()
