@@ -87,34 +87,6 @@ def _with_alpha(color: str | QColor, alpha: int) -> QColor:
     return qcolor
 
 
-def _paint_corner_frame(
-    painter: QPainter,
-    rect: QRectF,
-    *,
-    alpha: int = 20,
-    corner: float = 12.0,
-) -> None:
-    painter.setBrush(Qt.BrushStyle.NoBrush)
-    painter.setPen(QPen(QColor(255, 255, 255, alpha), 0.72))
-    painter.drawLine(QPointF(rect.left(), rect.top() + corner), QPointF(rect.left(), rect.top()))
-    painter.drawLine(QPointF(rect.left(), rect.top()), QPointF(rect.left() + corner, rect.top()))
-    painter.drawLine(QPointF(rect.right() - corner, rect.top()), QPointF(rect.right(), rect.top()))
-    painter.drawLine(QPointF(rect.right(), rect.top()), QPointF(rect.right(), rect.top() + corner))
-    painter.drawLine(QPointF(rect.left(), rect.bottom() - corner), QPointF(rect.left(), rect.bottom()))
-    painter.drawLine(QPointF(rect.left(), rect.bottom()), QPointF(rect.left() + corner, rect.bottom()))
-    painter.drawLine(QPointF(rect.right() - corner, rect.bottom()), QPointF(rect.right(), rect.bottom()))
-    painter.drawLine(QPointF(rect.right(), rect.bottom() - corner), QPointF(rect.right(), rect.bottom()))
-
-
-def _paint_top_signal(painter: QPainter, rect: QRectF, *, alpha: int = 36) -> None:
-    signal = QLinearGradient(QPointF(rect.left() + 18, rect.top() + 1.2), QPointF(rect.right() - 18, rect.top() + 1.2))
-    signal.setColorAt(0.0, QColor(255, 255, 255, 0))
-    signal.setColorAt(0.32, QColor(255, 255, 255, alpha))
-    signal.setColorAt(1.0, QColor(255, 255, 255, 0))
-    painter.setPen(QPen(QBrush(signal), 0.72))
-    painter.drawLine(QPointF(rect.left() + 18, rect.top() + 1.2), QPointF(rect.right() - 18, rect.top() + 1.2))
-
-
 def _paint_product_surface(
     painter: QPainter,
     rect: QRectF,
@@ -124,9 +96,18 @@ def _paint_product_surface(
     edge_alpha: int = 16,
     radius: float = 8.0,
 ) -> None:
+    base = QColor(theme.BG_ELEVATED if active else theme.BG_PANEL)
     painter.setPen(Qt.PenStyle.NoPen)
-    painter.setBrush(QColor(255, 255, 255, fill_alpha + (4 if active else 0)))
+    painter.setBrush(base)
     painter.drawRoundedRect(rect, radius, radius)
+
+    material = QLinearGradient(rect.topLeft(), rect.bottomRight())
+    material.setColorAt(0.0, QColor(255, 255, 255, min(24, fill_alpha + (10 if active else 4))))
+    material.setColorAt(0.48, QColor(255, 255, 255, max(3, fill_alpha // 2)))
+    material.setColorAt(1.0, QColor(0, 0, 0, 30 if active else 22))
+    painter.setBrush(QBrush(material))
+    painter.drawRoundedRect(rect.adjusted(0.5, 0.5, -0.5, -0.5), radius, radius)
+
     painter.setBrush(Qt.BrushStyle.NoBrush)
     painter.setPen(QPen(QColor(255, 255, 255, edge_alpha + (16 if active else 0)), 0.8))
     painter.drawRoundedRect(rect, radius, radius)
@@ -341,10 +322,17 @@ class _HeroSignalField(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
 
-        _paint_corner_frame(painter, rect, alpha=18, corner=13.0)
-        _paint_top_signal(painter, rect, alpha=28)
+        _paint_product_surface(painter, rect, fill_alpha=3, edge_alpha=11, radius=9.0)
 
         inner = rect.adjusted(14, 12, -14, -12)
+        painter.setPen(Qt.PenStyle.NoPen)
+        bloom = QRadialGradient(QPointF(inner.center().x(), inner.center().y() - 3), inner.width() * 0.46)
+        bloom.setColorAt(0.0, QColor(255, 255, 255, 18))
+        bloom.setColorAt(0.36, QColor(138, 167, 184, 12))
+        bloom.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setBrush(QBrush(bloom))
+        painter.drawEllipse(inner.adjusted(inner.width() * 0.18, 2, -inner.width() * 0.18, -2))
+
         painter.setPen(QPen(QColor(255, 255, 255, 12), 0.65))
         for x in range(int(inner.left()) + 8, int(inner.right()), 16):
             for y in range(int(inner.top()) + 6, int(inner.bottom()), 16):
@@ -375,8 +363,14 @@ class _HeroSignalField(QFrame):
             QPointF(center.x() + radius_x * 0.72, center.y() + radius_y * 0.56),
             QPointF(center.x() - radius_x * 0.72, center.y() + radius_y * 0.56),
         ])
+        prism_fill = QLinearGradient(prism.boundingRect().topLeft(), prism.boundingRect().bottomRight())
+        prism_fill.setColorAt(0.0, QColor(255, 255, 255, 7))
+        prism_fill.setColorAt(0.55, QColor(255, 255, 255, 2))
+        prism_fill.setColorAt(1.0, QColor(0, 0, 0, 60))
+        painter.setBrush(QBrush(prism_fill))
         painter.setPen(QPen(QColor(255, 255, 255, 22), 0.9))
         painter.drawPolygon(prism)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.setPen(QPen(QColor(255, 255, 255, 9), 0.7))
         painter.drawLine(prism.at(0), QPointF(center.x(), center.y() + radius_y * 0.08))
         painter.drawLine(prism.at(1), QPointF(center.x(), center.y() + radius_y * 0.08))
@@ -1259,7 +1253,7 @@ class _ProjectArchiveHeader(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 3.5, -0.5, -2.5)
 
-        _paint_corner_frame(painter, rect, alpha=9, corner=8.0)
+        _paint_product_surface(painter, rect, fill_alpha=3, edge_alpha=9, radius=8.0)
         _draw_pixel_text(
             painter,
             QPointF(rect.left() + 10, rect.top() + 7),
@@ -2148,12 +2142,20 @@ class EmptyMemoryPanel(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
 
-        _paint_corner_frame(painter, rect, alpha=18, corner=14.0)
-        _paint_top_signal(painter, rect, alpha=34)
+        _paint_product_surface(painter, rect, fill_alpha=4, edge_alpha=12, radius=9.0)
 
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(238, 242, 244, 46))
-        painter.drawRoundedRect(QRectF(rect.left() + 2, rect.top() + 22, 1.6, rect.height() - 44), 0.8, 0.8)
+        painter.setBrush(QColor(238, 242, 244, 28))
+        painter.drawRoundedRect(QRectF(rect.left() + 2, rect.top() + 28, 1.2, rect.height() - 56), 0.6, 0.6)
+
+        glow_center = QPointF(rect.left() + rect.width() * 0.74, rect.center().y() - 6)
+        glow = QRadialGradient(glow_center, rect.width() * 0.22)
+        glow.setColorAt(0.0, QColor(255, 255, 255, 16))
+        glow.setColorAt(0.34, QColor(126, 174, 211, 10))
+        glow.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setBrush(QBrush(glow))
+        painter.drawEllipse(QRectF(glow_center.x() - rect.width() * 0.18, glow_center.y() - rect.height() * 0.38,
+                                   rect.width() * 0.36, rect.height() * 0.76))
 
         split_x = rect.left() + rect.width() * 0.58
         painter.setPen(QPen(QColor(255, 255, 255, 14), 1))
@@ -2560,14 +2562,32 @@ class AgentDiscoveryView(QWidget):
             painter.setBrush(QColor(255, 255, 255, 28 + int(pulse * 34)))
             painter.drawEllipse(point, 1.0 + pulse * 0.4, 1.0 + pulse * 0.4)
 
-        tri_center = QPointF(content.right() - 190, content.top() + 132)
-        tri = QPolygonF([
-            QPointF(tri_center.x(), tri_center.y() - 34),
-            QPointF(tri_center.x() + 38, tri_center.y() + 31),
-            QPointF(tri_center.x() - 38, tri_center.y() + 31),
-        ])
-        painter.setPen(QPen(QColor(255, 255, 255, 16), 0.8))
-        painter.drawPolygon(tri)
+        aperture_center = QPointF(content.right() - 190, content.top() + 132)
+        aura = QRadialGradient(aperture_center, 86)
+        aura.setColorAt(0.0, QColor(255, 255, 255, 20))
+        aura.setColorAt(0.34, QColor(126, 174, 211, 12))
+        aura.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QBrush(aura))
+        painter.drawEllipse(aperture_center, 86, 58)
+
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(QColor(255, 255, 255, 22), 0.8))
+        painter.drawEllipse(aperture_center, 42, 28)
+        painter.setPen(QPen(QColor(255, 255, 255, 13), 0.65))
+        painter.drawEllipse(aperture_center, 58, 17)
+        painter.drawEllipse(aperture_center, 22, 50)
+        painter.setPen(QPen(QColor(255, 255, 255, 18), 0.7))
+        painter.drawLine(QPointF(aperture_center.x() - 66, aperture_center.y()),
+                         QPointF(aperture_center.x() + 66, aperture_center.y()))
+        for index, angle in enumerate((0.18, 1.92, 3.54, 5.18)):
+            point = QPointF(
+                aperture_center.x() + math.cos(angle + self._phase * 0.12) * 49,
+                aperture_center.y() + math.sin(angle + self._phase * 0.12) * 22,
+            )
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(255, 255, 255, 58 + index * 7))
+            painter.drawEllipse(point, 1.35, 1.35)
 
         painter.setPen(QPen(QColor(255, 255, 255, 18), 0.8))
         top_y = content.top() + 70

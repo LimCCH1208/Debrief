@@ -59,6 +59,18 @@ Vercel, and Nothing without feeling cheap.
   signal map anchors the page, code evidence rows form the working route,
   paragraph reviews stay calm, and validation/archive paths carry the only
   motion-like depth cues.
+- The agent discovery entry now opens as a project-memory intake scene:
+  Raycast-like command hierarchy on the left, a Vercel/Spline-inspired source
+  graph as the single hero object, and unified agent source apertures instead
+  of pasted provider logos.
+
+## Visual Evidence Captured
+
+Current reference screenshots are stored under
+`tools/test_reports/reference_research/2026-07-07/` for Nothing, Raycast,
+Neuralink, Spline, Endel, Vercel, Cursor, Fantasy, and Oura. They are used as
+design evidence only; Debrief keeps its own product language rather than
+copying any one page literally.
 
 ## Source URLs
 
@@ -68,3 +80,7 @@ Vercel, and Nothing without feeling cheap.
 - https://spline.design/
 - https://vercel.com/
 - https://nothing.tech/
+- https://neuralink.com/
+- https://endel.io/
+- https://fantasy.co/
+- https://ouraring.com/
