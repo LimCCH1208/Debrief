@@ -563,6 +563,10 @@ Spline, Vercel, and Nothing without feeling cheap.
 - Agent source glyphs now share a Debrief aperture core behind their
   provider-specific protocol marks, so the first screen reads as one product
   memory instrument instead of a row of unrelated provider icons.
+- Agent entry source cells now inherit the shared scan/spine layer used by the
+  rest of the app: provider cells, empty-memory intake, and secondary project
+  rows drop local left-edge bars, while Codex and project-evidence glyphs use
+  path-built linework instead of polygon badge shapes.
 - Global Qt chrome now follows the same hard-edged source default:
   scrollbar handles, text inputs, menu items, and primary/secondary buttons no
   longer use rounded QSS or radius tokens before page-specific custom drawing

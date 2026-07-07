@@ -11,7 +11,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import (
-    QBrush, QColor, QFont, QLinearGradient, QPainter, QPainterPath, QPen, QPolygonF,
+    QBrush, QColor, QFont, QLinearGradient, QPainter, QPainterPath, QPen,
 )
 from PySide6.QtWidgets import (
     QFrame, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QSizePolicy,
@@ -111,6 +111,41 @@ def _paint_agent_source_field(
     painter.setBrush(Qt.BrushStyle.NoBrush)
     painter.setPen(QPen(QColor(255, 255, 255, edge_alpha + (16 if active else 0)), 0.8))
     painter.drawRect(rect)
+    _paint_source_scan_spine(painter, rect, signal_alpha=edge_alpha + (8 if active else 0))
+
+
+def _paint_source_scan_spine(
+    painter: QPainter,
+    rect: QRectF,
+    *,
+    signal_alpha: int = 14,
+    tone: str | QColor = theme.FG,
+) -> None:
+    tone_color = QColor(tone)
+    bottom = QLinearGradient(
+        QPointF(rect.left() + 12.0, rect.bottom() - 1.4),
+        QPointF(rect.right() - 12.0, rect.bottom() - 1.4),
+    )
+    bottom.setColorAt(0.0, QColor(255, 255, 255, 0))
+    bottom.setColorAt(0.24, QColor(255, 255, 255, max(2, signal_alpha // 3)))
+    bottom.setColorAt(0.76, _with_alpha(tone_color, max(2, signal_alpha // 2)))
+    bottom.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setPen(QPen(QBrush(bottom), 0.56))
+    painter.drawLine(
+        QPointF(rect.left() + 12.0, rect.bottom() - 1.4),
+        QPointF(rect.right() - 12.0, rect.bottom() - 1.4),
+    )
+
+    spine = QLinearGradient(
+        QPointF(rect.left() + 2.2, rect.top() + 13.0),
+        QPointF(rect.left() + 2.2, rect.bottom() - 13.0),
+    )
+    spine.setColorAt(0.0, QColor(255, 255, 255, 0))
+    spine.setColorAt(0.42, _with_alpha(tone_color, max(4, signal_alpha)))
+    spine.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(QBrush(spine))
+    painter.drawRect(QRectF(rect.left() + 2.2, rect.top() + 13.0, 0.9, max(1.0, rect.height() - 26.0)))
 
 
 def _paint_source_port(
@@ -211,6 +246,7 @@ def _paint_memory_route_field(
         length=14.0 if active else 10.0,
         width=0.66,
     )
+    _paint_source_scan_spine(painter, rect, signal_alpha=12 + (8 if active else 0))
 
 
 def _clip_line(text: str, limit: int) -> str:
@@ -368,8 +404,9 @@ class _Chip(QLabel):
         color = theme.FG if tone == "accent" else theme.FG_DIM
         self.setStyleSheet(
             f"QLabel {{ color: {color}; background: transparent; "
-            f"border: none; border-left: 1px solid rgba(255,255,255,{border_alpha}); "
-            f"padding: 2px 0 2px 7px; font-size: 11px; }}"
+            f"border: none; border-top: 1px solid rgba(255,255,255,{border_alpha}); "
+            "border-bottom: 1px solid rgba(174,231,255,8); "
+            f"padding: 2px 6px 2px 6px; font-size: 11px; }}"
         )
 
 
@@ -760,8 +797,15 @@ class _HeroSignalField(QFrame):
             lower_left = QPointF(center.x() - radius * 0.32, center.y() + radius * 0.53)
             left = QPointF(center.x() - radius * 0.56, center.y() - radius * 0.06)
             spine = QPointF(center.x(), center.y() + radius * 0.14)
+            prism = QPainterPath()
+            prism.moveTo(top)
+            prism.lineTo(right)
+            prism.lineTo(lower_right)
+            prism.lineTo(lower_left)
+            prism.lineTo(left)
+            prism.closeSubpath()
             painter.setPen(QPen(hot, 0.78))
-            painter.drawPolygon(QPolygonF([top, right, lower_right, lower_left, left]))
+            painter.drawPath(prism)
             painter.setPen(QPen(dim, 0.56))
             painter.drawLine(top, spine)
             painter.drawLine(left, spine)
@@ -1055,9 +1099,15 @@ class _AgentGlyph(QFrame):
             lower_left = QPointF(center.x() - 6.4, center.y() + 10.8)
             left = QPointF(center.x() - 11.2, center.y() - 1.2)
             spine = QPointF(center.x(), center.y() + 3.0)
-            prism = QPolygonF([top, right, lower_right, lower_left, left])
+            prism = QPainterPath()
+            prism.moveTo(top)
+            prism.lineTo(right)
+            prism.lineTo(lower_right)
+            prism.lineTo(lower_left)
+            prism.lineTo(left)
+            prism.closeSubpath()
             painter.setPen(QPen(hot, 0.95))
-            painter.drawPolygon(prism)
+            painter.drawPath(prism)
             painter.setPen(QPen(dim, 0.75))
             painter.drawLine(top, spine)
             painter.drawLine(left, spine)
@@ -1335,25 +1385,23 @@ class _ProjectEvidenceGlyph(QFrame):
 
         chip = rect.adjusted(3.0, 3.0, -3.0, -3.0)
         cut = 6.0 if self._compact else 7.0
-        hull = QPolygonF(
-            [
-                QPointF(chip.left() + cut, chip.top()),
-                QPointF(chip.right() - cut * 0.55, chip.top()),
-                QPointF(chip.right(), chip.top() + cut * 0.55),
-                QPointF(chip.right(), chip.bottom() - cut),
-                QPointF(chip.right() - cut, chip.bottom()),
-                QPointF(chip.left() + cut * 0.55, chip.bottom()),
-                QPointF(chip.left(), chip.bottom() - cut * 0.55),
-                QPointF(chip.left(), chip.top() + cut),
-            ]
-        )
+        hull = QPainterPath()
+        hull.moveTo(chip.left() + cut, chip.top())
+        hull.lineTo(chip.right() - cut * 0.55, chip.top())
+        hull.lineTo(chip.right(), chip.top() + cut * 0.55)
+        hull.lineTo(chip.right(), chip.bottom() - cut)
+        hull.lineTo(chip.right() - cut, chip.bottom())
+        hull.lineTo(chip.left() + cut * 0.55, chip.bottom())
+        hull.lineTo(chip.left(), chip.bottom() - cut * 0.55)
+        hull.lineTo(chip.left(), chip.top() + cut)
+        hull.closeSubpath()
         fill = QLinearGradient(chip.topLeft(), chip.bottomRight())
         fill.setColorAt(0.0, QColor(255, 255, 255, 17 if active else 10))
         fill.setColorAt(0.46, QColor(255, 255, 255, 7 if active else 4))
         fill.setColorAt(1.0, QColor(0, 0, 0, 0))
         painter.setBrush(QBrush(fill))
         painter.setPen(QPen(QColor(255, 255, 255, 86 if active else 46), 0.72))
-        painter.drawPolygon(hull)
+        painter.drawPath(hull)
 
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.setPen(QPen(QColor(255, 255, 255, 28 if active else 16), 0.62))
@@ -1645,9 +1693,6 @@ class ProjectMemoryRoute(QFrame):
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QBrush(focus))
             painter.drawRect(rect.adjusted(1.0, 1.0, -1.0, -1.0))
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(255, 255, 255, 32 if engaged else 16))
-        painter.drawRect(QRectF(rect.left() + 1.0, rect.top() + 16.0, 1.0, rect.height() - 32.0))
         painter.setPen(QPen(QColor(255, 255, 255, 7 if engaged else 4), 0.56))
         painter.drawLine(QPointF(rect.left() + 16, rect.bottom() - 50), QPointF(rect.right() - 16, rect.bottom() - 50))
         painter.drawLine(QPointF(rect.left() + 17, rect.top() + 1.2), QPointF(rect.left() + 96, rect.top() + 1.2))
@@ -2674,10 +2719,6 @@ class EmptyMemoryPanel(QFrame):
 
         _paint_agent_source_field(painter, rect, fill_alpha=4, edge_alpha=12)
 
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(238, 242, 244, 28))
-        painter.drawRect(QRectF(rect.left() + 2, rect.top() + 28, 1.2, rect.height() - 56))
-
         field_center = QPointF(rect.left() + rect.width() * 0.74, rect.center().y() - 6)
         field_rect = QRectF(
             field_center.x() - rect.width() * 0.20,
@@ -2978,9 +3019,12 @@ class AgentSourceCell(QFrame):
         painter.setPen(QPen(QBrush(rim), 0.75))
         painter.drawRect(rect)
 
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(255, 255, 255, 34 if lift else 18))
-        painter.drawRect(QRectF(rect.left() + 1.0, rect.top() + 13.0, 1.0, rect.height() - 26.0))
+        _paint_source_scan_spine(
+            painter,
+            rect,
+            signal_alpha=20 if lift else 10,
+            tone=accent,
+        )
         painter.setPen(QPen(QColor(255, 255, 255, 12 if lift else 6), 0.56))
         painter.drawLine(QPointF(rect.left() + 15, rect.top() + 1.2), QPointF(rect.left() + 76, rect.top() + 1.2))
         painter.drawLine(QPointF(rect.right() - 80, rect.bottom() - 1.2), QPointF(rect.right() - 15, rect.bottom() - 1.2))

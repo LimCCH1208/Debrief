@@ -109,11 +109,15 @@ def test_agent_discovery_source_fields_do_not_use_orbit_or_glow_language() -> No
     assert "REVIEW FIELD" in source
     assert "AgentSourceCell" in source
     assert "_draw_debrief_aperture_core" in source
+    assert "_paint_source_scan_spine" in source
     assert "uses_source_ports" in source
     assert "drawEllipse" not in source
+    assert "drawPolygon" not in source
+    assert "QPolygonF" not in source
     assert "drawRoundedRect" not in source
     assert "QRadialGradient" not in source
     assert "border-radius" not in source
+    assert "border-left" not in source
     assert "material" not in source
     assert "Material" not in source
     assert "glow" not in source
