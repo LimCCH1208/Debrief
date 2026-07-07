@@ -588,6 +588,11 @@ Spline, Vercel, and Nothing without feeling cheap.
   rectangular source fields with bottom scans and left evidence spines, while
   the top signal label shifts from literal knowledge-DNA wording to
   `SOURCE VECTOR` to stay closer to Codex/Cursor workbench language.
+- Practice validation now tightens its source-console geometry: the sandbox
+  header, code input shell, output receipt, run command, and empty validation
+  states share the same bottom scan line and left evidence spine, while corner
+  frames use their actual hard-edge mark length instead of flattening into a
+  generic rectangle.
 
 ## Visual Evidence Captured
 

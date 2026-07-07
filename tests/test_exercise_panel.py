@@ -155,7 +155,9 @@ def test_exercise_panel_source_ports_do_not_use_round_visual_language() -> None:
     assert "_PracticeRepairStrip" in source
     assert "_PracticeOutputEmptyField" in source
     assert "_paint_source_field_surface" in source
+    assert "_paint_source_scan_lines" in source
     assert "uses_source_ports" in source
+    assert "del corner" not in source
     banned_terms = (
         "drawRoundedRect",
         "drawEllipse",

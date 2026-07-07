@@ -101,7 +101,6 @@ def _paint_corner_frame(
     alpha: int = 20,
     corner: float = 14.0,
 ) -> None:
-    del corner
     painter.setBrush(Qt.BrushStyle.NoBrush)
     rim = QLinearGradient(rect.topLeft(), rect.bottomRight())
     rim.setColorAt(0.0, QColor(255, 255, 255, max(4, alpha)))
@@ -110,7 +109,7 @@ def _paint_corner_frame(
     painter.setPen(QPen(QBrush(rim), 0.66))
     painter.drawRect(rect)
 
-    edge = min(12.0, rect.width() * 0.08, rect.height() * 0.32)
+    edge = min(corner, rect.width() * 0.08, rect.height() * 0.32)
     painter.setPen(QPen(QColor(255, 255, 255, max(3, alpha // 2)), 0.6))
     painter.drawLine(rect.topLeft(), QPointF(rect.left() + edge, rect.top()))
     painter.drawLine(rect.topLeft(), QPointF(rect.left(), rect.top() + edge))
@@ -127,6 +126,26 @@ def _paint_corner_frame(
     center_line.setColorAt(1.0, QColor(255, 255, 255, 0))
     painter.setPen(QPen(QBrush(center_line), 0.55))
     painter.drawLine(QPointF(rect.left() + 14, rect.top() + 1.1), QPointF(rect.right() - 14, rect.top() + 1.1))
+
+
+def _paint_source_scan_lines(
+    painter: QPainter,
+    rect: QRectF,
+    *,
+    tone: str | QColor = theme.FG,
+    alpha: int = 12,
+) -> None:
+    tone_color = QColor(tone)
+    bottom = QLinearGradient(QPointF(rect.left() + 12, rect.bottom() - 2.0), QPointF(rect.right() - 12, rect.bottom() - 2.0))
+    bottom.setColorAt(0.0, QColor(255, 255, 255, 0))
+    bottom.setColorAt(0.18, QColor(255, 255, 255, max(2, alpha // 2)))
+    bottom.setColorAt(0.78, _alpha(tone_color, max(3, alpha)))
+    bottom.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setPen(QPen(QBrush(bottom), 0.62))
+    painter.drawLine(QPointF(rect.left() + 12, rect.bottom() - 2.0), QPointF(rect.right() - 12, rect.bottom() - 2.0))
+
+    painter.setPen(QPen(QColor(255, 255, 255, max(3, alpha // 2)), 0.58))
+    painter.drawLine(QPointF(rect.left() + 5.0, rect.top() + 11.0), QPointF(rect.left() + 5.0, rect.bottom() - 11.0))
 
 
 def _paint_top_signal(painter: QPainter, rect: QRectF, *, alpha: int = 32) -> None:
@@ -176,6 +195,12 @@ def _paint_source_field_surface(
     edge.setColorAt(1.0, QColor(255, 255, 255, max(7, edge_alpha - 4)))
     painter.setPen(QPen(QBrush(edge), 0.72))
     painter.drawRect(rect)
+    _paint_source_scan_lines(
+        painter,
+        rect,
+        tone=_NODE_HOT,
+        alpha=edge_alpha + (6 if active else 0),
+    )
 
 
 def _paint_source_port(
@@ -269,6 +294,11 @@ class _RunCommandButton(QPushButton):
             fill_alpha=18 if enabled else 7,
             edge_alpha=30 if enabled else 12,
         )
+        if enabled:
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(255, 255, 255, 12 if engaged else 6))
+            for index in range(5):
+                painter.drawRect(QRectF(rect.left() + 39.0 + index * 6.0, rect.top() + 7.0, 2.0, 1.0))
 
         painter.setPen(Qt.PenStyle.NoPen)
         if pressed:
@@ -920,6 +950,7 @@ class _PracticeCodeInputShell(QFrame):
         _paint_source_field_surface(painter, rect, fill_alpha=4, edge_alpha=12)
         header = QRectF(rect.left() + 1, rect.top() + 1, rect.width() - 2, 24)
         painter.fillRect(QRectF(header.left() + 8, header.bottom() - 1, header.width() - 16, 1), QColor(255, 255, 255, 12))
+        _paint_source_scan_lines(painter, QRectF(header.left() + 6, header.top() + 3, header.width() - 12, 17), alpha=8)
 
         label_font = QFont("Menlo", 7)
         label_font.setBold(True)
@@ -966,6 +997,7 @@ class _PracticeOutputFrame(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
         _paint_source_field_surface(painter, rect, fill_alpha=4, edge_alpha=12)
+        _paint_source_scan_lines(painter, rect.adjusted(5, 5, -5, -5), alpha=9)
         painter.end()
 
 
