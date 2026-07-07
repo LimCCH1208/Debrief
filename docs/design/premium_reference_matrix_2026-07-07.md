@@ -446,6 +446,9 @@ Spline, Vercel, and Nothing without feeling cheap.
   selected ledger rows shed rounded progress pills and circular command
   strokes for hard-edged rectangles, square source ports, and fine evidence
   lines. Concept repair now reads as a precise learning ledger, not a dashboard.
+- Knowledge-tree list chrome now removes the last border-radius residue:
+  concept rows and scrollbars use straight source rails, matching the
+  Cursor/Linear-like ledger treatment instead of platform-default rounded bars.
 - Replay history now follows the hard-edged memory-field rule as well:
   calendar heat cells, replay signal strips, day-summary surfaces, recovery
   states, and empty trail intake use square cells, source ports, and straight
