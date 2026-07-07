@@ -123,6 +123,38 @@ def _paint_source_surface(
     painter.drawRect(rect)
 
 
+def _paint_source_scan_spine(
+    painter: QPainter,
+    rect: QRectF,
+    *,
+    signal_alpha: int = 14,
+) -> None:
+    bottom = QLinearGradient(
+        QPointF(rect.left() + 12, rect.bottom() - 1.4),
+        QPointF(rect.right() - 12, rect.bottom() - 1.4),
+    )
+    bottom.setColorAt(0.0, QColor(255, 255, 255, 0))
+    bottom.setColorAt(0.22, QColor(255, 255, 255, max(2, signal_alpha // 3)))
+    bottom.setColorAt(0.76, QColor(174, 231, 255, max(2, signal_alpha // 4)))
+    bottom.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setPen(QPen(QBrush(bottom), 0.56))
+    painter.drawLine(
+        QPointF(rect.left() + 12, rect.bottom() - 1.4),
+        QPointF(rect.right() - 12, rect.bottom() - 1.4),
+    )
+
+    spine = QLinearGradient(
+        QPointF(rect.left() + 2.2, rect.top() + 13),
+        QPointF(rect.left() + 2.2, rect.bottom() - 13),
+    )
+    spine.setColorAt(0.0, QColor(255, 255, 255, 0))
+    spine.setColorAt(0.42, QColor(255, 255, 255, max(5, signal_alpha)))
+    spine.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(QBrush(spine))
+    painter.drawRect(QRectF(rect.left() + 2.2, rect.top() + 13, 0.9, rect.height() - 26))
+
+
 def _paint_source_field(
     painter: QPainter,
     rect: QRectF,
@@ -145,6 +177,7 @@ def _paint_source_field(
     edge.setColorAt(1.0, QColor(255, 255, 255, 0))
     painter.setPen(QPen(QBrush(edge), 0.5))
     painter.drawLine(QPointF(rect.left() + 10, rect.top() + 0.6), QPointF(rect.right() - 10, rect.top() + 0.6))
+    _paint_source_scan_spine(painter, rect, signal_alpha=signal_alpha)
 
 
 def _paint_source_port(
@@ -388,15 +421,6 @@ class _ComposerSourceField(QFrame):
             frame_alpha=26 if engaged else 9,
             signal_alpha=24 if engaged else 7,
         )
-
-        painter.setPen(Qt.PenStyle.NoPen)
-        spine = QLinearGradient(QPointF(rect.left() + 2.4, rect.top() + 15), QPointF(rect.left() + 2.4, rect.bottom() - 15))
-        spine.setColorAt(0.0, QColor(255, 255, 255, 0))
-        spine.setColorAt(0.34, QColor(255, 255, 255, 58 if active else 16))
-        spine.setColorAt(0.72, QColor(174, 231, 255, 20 if active else 6))
-        spine.setColorAt(1.0, QColor(255, 255, 255, 0))
-        painter.setBrush(QBrush(spine))
-        painter.drawRect(QRectF(rect.left() + 2.4, rect.top() + 15, 0.9, rect.height() - 30))
 
         port_y = rect.center().y()
         port = QRectF(rect.left() + 14.0, port_y - 10.5, 22.0, 21.0)
@@ -1080,9 +1104,6 @@ class _ChatReplaySignal(QFrame):
             signal_alpha=22 if self._mode != "error" else 14,
         )
 
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(255, 255, 255, 82 if self._mode != "error" else 58))
-        painter.drawRect(QRectF(rect.left() + 1, rect.top() + 9, 1.2, rect.height() - 18))
         painter.end()
 
 

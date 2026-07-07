@@ -267,6 +267,7 @@ def test_chat_panel_replay_signal_uses_hard_source_trace_language() -> None:
     )
     for term in banned_terms:
         assert term not in source
+    assert "_paint_source_scan_spine" in source
 
 
 def test_chat_panel_thinking_signal_respects_reduce_motion(monkeypatch) -> None:

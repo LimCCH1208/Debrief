@@ -598,6 +598,10 @@ Spline, Vercel, and Nothing without feeling cheap.
   path reuse the lesson source-field frame instead of isolated hand-drawn
   strips, keeping the teaching exercise and the practice sandbox visually
   continuous.
+- Code Q&A now shares that source-console chassis: composer fields, replay
+  generation status, and evidence-bound input surfaces use the same bottom
+  scan and left evidence spine instead of local one-off strips, so asking AI
+  about a line feels like the same workbench as validation and practice.
 
 ## Visual Evidence Captured
 
