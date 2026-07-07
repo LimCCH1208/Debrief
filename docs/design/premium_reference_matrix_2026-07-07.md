@@ -701,6 +701,10 @@ Spline, Vercel, and Nothing without feeling cheap.
   code-reference line markers, lesson empty intake, lesson repair recovery, and
   knowledge XP telemetry use source/status node language so the app-wide
   Codex/Cursor console grammar is not limited to the entry page.
+- The global app shell now replaces native status-bar chrome with a custom
+  source-line footer: command status, evidence stage, project memory, and XP
+  pulse live inside Debrief's own bottom source field rather than a desktop
+  utility strip.
 
 ## Visual Evidence Captured
 

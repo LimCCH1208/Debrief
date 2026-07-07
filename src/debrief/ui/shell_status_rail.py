@@ -5,7 +5,7 @@ import math
 
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QBrush, QColor, QFont, QLinearGradient, QPainter, QPainterPath, QPen
-from PySide6.QtWidgets import QFrame, QLabel
+from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QWidget
 
 from . import theme
 
@@ -60,6 +60,54 @@ class StatusTextMirror(QLabel):
             return
         super().setText(value)
         self.text_changed.emit(value)
+
+
+class ShellStatusFloor(QFrame):
+    """Source-line footer surface that replaces native desktop status chrome."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setObjectName("ShellStatusFloor")
+        self.setAccessibleName("debrief 底部源场")
+        self.setMinimumHeight(38)
+        self.setMaximumHeight(42)
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, False)
+        self.setStyleSheet("QFrame#ShellStatusFloor { background: transparent; border: none; }")
+
+        self._layout = QHBoxLayout(self)
+        self._layout.setContentsMargins(0, 0, 0, 0)
+        self._layout.setSpacing(0)
+
+    def mount_status(self, rail: QWidget) -> None:
+        self._layout.addWidget(rail, 1)
+
+    def mount_memory(self, widget: QWidget) -> None:
+        self._layout.addWidget(widget, 0)
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        super().paintEvent(event)
+        painter = QPainter(self)
+        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        painter.fillRect(self.rect(), QColor(0, 0, 0))
+
+        top = QLinearGradient(
+            QPointF(rect.left() + 18, rect.top() + 0.6),
+            QPointF(rect.right() - 18, rect.top() + 0.6),
+        )
+        top.setColorAt(0.0, QColor(255, 255, 255, 0))
+        top.setColorAt(0.28, QColor(255, 255, 255, 10))
+        top.setColorAt(0.62, QColor(174, 231, 255, 8))
+        top.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(top), 0.62))
+        painter.drawLine(
+            QPointF(rect.left() + 18, rect.top() + 0.6),
+            QPointF(rect.right() - 18, rect.top() + 0.6),
+        )
+
+        for x in range(int(rect.left()) + 28, int(rect.right()) - 24, 46):
+            painter.setPen(QPen(QColor(255, 255, 255, 4), 1.0))
+            painter.drawPoint(QPointF(x, rect.center().y()))
+        painter.end()
 
 
 class ShellStatusRail(QFrame):

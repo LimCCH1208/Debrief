@@ -9,8 +9,8 @@ from pathlib import Path
 from PySide6.QtCore import QEasingCurve, QPropertyAnimation, Qt, QThread, QTimer
 from PySide6.QtGui import QAction, QDragEnterEvent, QDropEvent, QFont
 from PySide6.QtWidgets import (
-    QGraphicsOpacityEffect, QMainWindow, QSplitter, QStackedWidget, QStatusBar,
-    QVBoxLayout, QWidget,
+    QGraphicsOpacityEffect, QMainWindow, QSplitter, QStackedWidget, QVBoxLayout,
+    QWidget,
 )
 from loguru import logger
 
@@ -39,7 +39,7 @@ from .icon_loader import load_icon
 from .project_transition import ProjectTransitionOverlay
 from .repair_context_ribbon import RepairContextRibbon
 from .settings_dialog import SettingsDialog
-from .shell_status_rail import ShellStatusRail, StatusTextMirror
+from .shell_status_rail import ShellStatusFloor, ShellStatusRail, StatusTextMirror
 
 
 class MainWindow(QMainWindow):
@@ -173,18 +173,11 @@ class MainWindow(QMainWindow):
         self._stack.setCurrentWidget(self._agent_view)
         self._sync_navigation_for_widget(self._agent_view)
 
-        # --- statusbar ---
-        sb = QStatusBar()
-        sb.setSizeGripEnabled(False)
-        sb.setMinimumHeight(36)
-        sb.setMaximumHeight(38)
-        sb.setStyleSheet(
-            "QStatusBar { background: #000000; border-top: 1px solid rgba(255,255,255,10); }"
-            "QStatusBar::item { border: 0; }"
-        )
-        self.setStatusBar(sb)
+        # --- shell footer ---
+        self._shell_floor = ShellStatusFloor()
+        shell_layout.addWidget(self._shell_floor)
         self._shell_status = ShellStatusRail()
-        sb.addWidget(self._shell_status, 1)
+        self._shell_floor.mount_status(self._shell_status)
         self._status_label = StatusTextMirror("准备就绪。选你的 agent，或直接拖项目文件夹。", self)
         self._status_label.hide()
         self._status_label.text_changed.connect(self._shell_status.set_status)
@@ -196,7 +189,7 @@ class MainWindow(QMainWindow):
         try:
             from .home_widget import HomeWidget
             self._home_widget = HomeWidget(self)
-            sb.addPermanentWidget(self._home_widget)
+            self._shell_floor.mount_memory(self._home_widget)
         except Exception:
             logger.exception("HomeWidget 初始化失败")
             self._home_widget = None

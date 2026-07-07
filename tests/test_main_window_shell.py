@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from pathlib import Path
+
 
 def test_main_window_mounts_learning_pulse(monkeypatch, tmp_path) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
@@ -10,6 +12,7 @@ def test_main_window_mounts_learning_pulse(monkeypatch, tmp_path) -> None:
     from debrief.data.db import DB
     from debrief.ui.home_widget import HomeWidget
     from debrief.ui.main_window import MainWindow
+    from debrief.ui.shell_status_rail import ShellStatusFloor
 
     app = QApplication.instance() or QApplication([])
     cfg = ConfigManager(tmp_path / "config.json")
@@ -21,7 +24,9 @@ def test_main_window_mounts_learning_pulse(monkeypatch, tmp_path) -> None:
     try:
         assert window._home_widget is not None
         assert window._home_widget.accessibleName() == "学习进度脉冲"
-        assert window.statusBar().findChild(HomeWidget) is window._home_widget
+        assert isinstance(window._shell_floor, ShellStatusFloor)
+        assert window._shell_floor.accessibleName() == "debrief 底部源场"
+        assert window._shell_floor.findChild(HomeWidget) is window._home_widget
 
         window._home_widget.update_state(210)
         assert window._home_widget._rank_label.text() == "7 kyu"
@@ -120,3 +125,12 @@ def test_main_window_uses_debt_insight_banner_for_missing_key(monkeypatch, tmp_p
         assert window._debt_banner.isVisible()
     finally:
         window.close()
+
+
+def test_main_window_uses_custom_shell_footer_instead_of_native_statusbar() -> None:
+    source = (Path(__file__).resolve().parents[1] / "src/debrief/ui/main_window.py").read_text(encoding="utf-8")
+
+    assert "ShellStatusFloor" in source
+    assert "QStatusBar" not in source
+    assert "setStatusBar" not in source
+    assert "border-top: 1px solid" not in source
