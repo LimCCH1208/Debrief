@@ -78,10 +78,6 @@ class _SettingsSaveButton(QPushButton):
             painter.setBrush(QColor(255, 255, 255, 11))
             painter.drawRect(rect.adjusted(1, 1, -1, -1))
 
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(_alpha(_NODE_HOT, 70 if engaged else 32 if enabled else 12))
-        painter.drawRect(QRectF(rect.left() + 2, rect.top() + 11, 1.1, rect.height() - 22))
-
         node = QPointF(rect.left() + 17, rect.center().y())
         _paint_source_port(
             painter,
@@ -154,10 +150,6 @@ class _SettingsCancelButton(QPushButton):
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QColor(255, 255, 255, 9))
             painter.drawRect(rect.adjusted(1, 1, -1, -1))
-
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(_alpha(_NODE_MID, 54 if engaged else 24 if enabled else 10))
-        painter.drawRect(QRectF(rect.left() + 2, rect.top() + 12, 1.0, rect.height() - 24))
 
         node = QPointF(rect.left() + 17, rect.center().y())
         _paint_source_port(
@@ -274,10 +266,6 @@ class _SettingsFieldSlot(QFrame):
             fill_alpha=2,
             edge_alpha=14 if filled else 7,
         )
-
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(_alpha(_NODE_HOT if filled else _NODE_DIM, 72 if filled else 26))
-        painter.drawRect(QRectF(rect.left() + 2, rect.top() + 12, 1.1, rect.height() - 24))
 
         if rect.width() >= 210 and self._code:
             code_size = _pixel_text_size(self._code, scale=1)
@@ -410,6 +398,42 @@ def _paint_source_field_surface(
     painter.setBrush(Qt.BrushStyle.NoBrush)
     painter.setPen(QPen(QColor(255, 255, 255, edge_alpha + (10 if active else 0)), 0.76))
     painter.drawRect(rect)
+    _paint_source_scan_spine(painter, rect, signal_alpha=edge_alpha + (8 if active else 0))
+
+
+def _paint_source_scan_spine(
+    painter: QPainter,
+    rect: QRectF,
+    *,
+    signal_alpha: int = 12,
+) -> None:
+    bottom = QLinearGradient(
+        QPointF(rect.left() + 12, rect.bottom() - 1.4),
+        QPointF(rect.right() - 12, rect.bottom() - 1.4),
+    )
+    bottom.setColorAt(0.0, QColor(255, 255, 255, 0))
+    bottom.setColorAt(0.24, QColor(255, 255, 255, max(2, signal_alpha // 3)))
+    bottom.setColorAt(0.72, QColor(186, 224, 244, max(2, signal_alpha // 4)))
+    bottom.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setPen(QPen(QBrush(bottom), 0.56))
+    painter.drawLine(
+        QPointF(rect.left() + 12, rect.bottom() - 1.4),
+        QPointF(rect.right() - 12, rect.bottom() - 1.4),
+    )
+
+    spine = QLinearGradient(
+        QPointF(rect.left() + 2.0, rect.top() + 13),
+        QPointF(rect.left() + 2.0, rect.bottom() - 13),
+    )
+    spine.setColorAt(0.0, QColor(255, 255, 255, 0))
+    spine.setColorAt(0.40, QColor(238, 242, 244, max(5, signal_alpha)))
+    spine.setColorAt(0.72, QColor(186, 224, 244, max(2, signal_alpha // 2)))
+    spine.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(QBrush(spine))
+    painter.drawRect(
+        QRectF(rect.left() + 2.0, rect.top() + 13, 1.0, max(1.0, rect.height() - 26))
+    )
 
 
 def _paint_signal_pixel(painter: QPainter, point: QPointF, size: float, color: QColor) -> None:

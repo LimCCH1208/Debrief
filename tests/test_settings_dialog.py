@@ -199,3 +199,4 @@ def test_settings_dialog_source_ports_do_not_use_round_glow_language() -> None:
     assert "product" not in source
     assert "Product" not in source
     assert "_paint_source_field_surface" in source
+    assert "_paint_source_scan_spine" in source

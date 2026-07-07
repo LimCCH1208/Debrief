@@ -621,6 +621,9 @@ Spline, Vercel, and Nothing without feeling cheap.
 - Curriculum route surfaces now inherit the same base as well: the project
   handoff rail, progress strip, lesson rows, sidebar states, repair route, and
   regenerate commands share one scan/spine layer instead of local line accents.
+- Model settings now follow the same source-console base: hero shell, model
+  link signal, form panel, input slots, and save/cancel commands inherit one
+  scan/spine layer so first-run configuration feels like the same lab system.
 
 ## Visual Evidence Captured
 
