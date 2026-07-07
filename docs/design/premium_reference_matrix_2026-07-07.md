@@ -427,6 +427,10 @@ Spline, Vercel, and Nothing without feeling cheap.
   `_DaySummaryRecoveryField` and `_summary_error_field` preserve the failed
   generation path inside the same evidence plane, with source ports and
   hard-edged recovery copy instead of a detached alert surface.
+- Replay calendar internals now carry the same naming discipline across the
+  whole page: metric rails, signal strips, heatmap shell, day-summary surfaces,
+  command buttons, and empty trail use source-field/source-label language
+  without product-material, rounded, badge, or generic card residues.
 - Knowledge-debt insight prompts now follow the same command-field rule:
   setup, generating, summary, and expanded evidence states use hard-edged black
   fields, square diagnostic ports, and straight setting routes instead of

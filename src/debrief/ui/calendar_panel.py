@@ -89,27 +89,25 @@ def _paint_source_port(
     )
 
 
-def _paint_product_surface(
+def _paint_replay_source_field(
     painter: QPainter,
     rect: QRectF,
     *,
     active: bool = False,
     fill_alpha: int = 4,
     edge_alpha: int = 12,
-    radius: float = 8.0,
 ) -> None:
-    del radius
     base = QColor(theme.BG_ELEVATED if active else theme.BG_PANEL)
     base.setAlpha(min(168, 76 + fill_alpha * 7 + (34 if active else 0)))
     painter.setPen(Qt.PenStyle.NoPen)
     painter.setBrush(base)
     painter.drawRect(rect)
 
-    material = QLinearGradient(rect.topLeft(), rect.bottomRight())
-    material.setColorAt(0.0, QColor(255, 255, 255, min(22, fill_alpha + (10 if active else 3))))
-    material.setColorAt(0.52, QColor(255, 255, 255, max(2, fill_alpha // 2)))
-    material.setColorAt(1.0, QColor(0, 0, 0, 28 if active else 20))
-    painter.setBrush(QBrush(material))
+    field_wash = QLinearGradient(rect.topLeft(), rect.bottomRight())
+    field_wash.setColorAt(0.0, QColor(255, 255, 255, min(22, fill_alpha + (10 if active else 3))))
+    field_wash.setColorAt(0.52, QColor(255, 255, 255, max(2, fill_alpha // 2)))
+    field_wash.setColorAt(1.0, QColor(0, 0, 0, 28 if active else 20))
+    painter.setBrush(QBrush(field_wash))
     painter.drawRect(rect.adjusted(0.4, 0.4, -0.4, -0.4))
 
     painter.setBrush(Qt.BrushStyle.NoBrush)
@@ -135,13 +133,12 @@ class _DaySummaryCloseCommandButton(QPushButton):
         engaged = enabled and (self.underMouse() or self.hasFocus() or self.isDown())
         pressed = enabled and self.isDown()
 
-        _paint_product_surface(
+        _paint_replay_source_field(
             painter,
             rect,
             active=engaged,
             fill_alpha=10 if enabled else 4,
             edge_alpha=22 if enabled else 9,
-            radius=8.0,
         )
         if pressed:
             painter.setPen(Qt.PenStyle.NoPen)
@@ -222,13 +219,12 @@ class _DaySummaryRegenerateCommandButton(QPushButton):
         engaged = enabled and (self.underMouse() or self.hasFocus() or self.isDown())
         pressed = enabled and self.isDown()
 
-        _paint_product_surface(
+        _paint_replay_source_field(
             painter,
             rect,
             active=engaged,
             fill_alpha=9 if enabled else 4,
             edge_alpha=20 if enabled else 9,
-            radius=8.0,
         )
         if pressed:
             painter.setPen(Qt.PenStyle.NoPen)
@@ -378,9 +374,7 @@ def _paint_day_summary_surface(
     active: bool = False,
     fill_alpha: int = 5,
     edge_alpha: int = 14,
-    radius: float = 8.0,
 ) -> None:
-    del radius
     painter.setPen(Qt.PenStyle.NoPen)
     painter.setBrush(QColor(1, 2, 4, min(246, 194 + fill_alpha * 7 + (18 if active else 0))))
     painter.drawRect(rect)
@@ -416,7 +410,7 @@ class _CalendarMetric(QFrame):
         self.setObjectName("CalendarMetric")
         self.setStyleSheet(
             f"QFrame#CalendarMetric {{ background: #111316; "
-            f"border: 1px solid #2B3037; border-radius: {theme.RADIUS_LG}px; }}"
+            f"border: 1px solid #2B3037; }}"
         )
         layout = QVBoxLayout(self)
         layout.setContentsMargins(12, 8, 12, 8)
@@ -449,7 +443,7 @@ class _CalendarMetric(QFrame):
 
 
 class _CalendarMetricRail(QFrame):
-    """A calm replay-summary rail that replaces detached KPI cards."""
+    """A calm replay-summary rail that replaces detached KPI blocks."""
 
     def __init__(self, *, segments: int = 4, accessible_name: str = "复盘摘要索引带", parent=None):
         super().__init__(parent)
@@ -469,7 +463,7 @@ class _CalendarMetricRail(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
 
-        _paint_product_surface(painter, rect, fill_alpha=2, edge_alpha=7, radius=8.0)
+        _paint_replay_source_field(painter, rect, fill_alpha=2, edge_alpha=7)
 
         top_light = QLinearGradient(QPointF(rect.left() + 14, rect.top()), QPointF(rect.right() - 14, rect.top()))
         top_light.setColorAt(0.0, QColor(255, 255, 255, 0))
@@ -523,7 +517,7 @@ class _ReplaySignalStrip(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
 
-        _paint_product_surface(painter, rect, fill_alpha=2, edge_alpha=7, radius=8.0)
+        _paint_replay_source_field(painter, rect, fill_alpha=2, edge_alpha=7)
 
         _draw_pixel_text(
             painter,
@@ -675,7 +669,7 @@ class HeatmapView(QWidget):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         shell = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-        self._paint_material_shell(p, shell)
+        self._paint_replay_shell(p, shell)
 
         weeks = self._days_back // 7 + 1
         cell, gap, left = self._grid_metrics()
@@ -730,8 +724,8 @@ class HeatmapView(QWidget):
 
         p.end()
 
-    def _paint_material_shell(self, painter: QPainter, rect: QRectF) -> None:
-        _paint_product_surface(painter, rect, fill_alpha=1, edge_alpha=6, radius=8.0)
+    def _paint_replay_shell(self, painter: QPainter, rect: QRectF) -> None:
+        _paint_replay_source_field(painter, rect, fill_alpha=1, edge_alpha=6)
 
         top_light = QLinearGradient(QPointF(rect.left() + 16, rect.top()), QPointF(rect.right() - 16, rect.top()))
         top_light.setColorAt(0.0, QColor(255, 255, 255, 0))
@@ -968,14 +962,14 @@ class _DaySummaryRecoveryField(QFrame):
         top = QHBoxLayout()
         top.setContentsMargins(0, 0, 0, 0)
         top.setSpacing(9)
-        badge = QLabel("复盘生成中断")
-        badge.setStyleSheet(
+        status_label = QLabel("复盘生成中断")
+        status_label.setStyleSheet(
             f"color: {theme.FG}; background: rgba(1,2,4,172); "
             "border: none; border-top: 1px solid rgba(255,255,255,16); "
             "border-bottom: 1px solid rgba(255,255,255,6); "
             f"padding: 4px 8px; font-size: 10px; font-weight: 750; font-family: {theme.FONT_MONO};"
         )
-        top.addWidget(badge, 0)
+        top.addWidget(status_label, 0)
         self._continuity = QLabel("当天会话证据已保留")
         self._continuity.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 11px;")
         top.addWidget(self._continuity, 0)
@@ -1016,7 +1010,7 @@ class _DaySummaryRecoveryField(QFrame):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-        _paint_day_summary_surface(painter, rect, active=True, fill_alpha=3, edge_alpha=12, radius=8.0)
+        _paint_day_summary_surface(painter, rect, active=True, fill_alpha=3, edge_alpha=12)
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QColor(224, 230, 235, 40))
         painter.drawRect(QRectF(rect.left() + 1.2, rect.top() + 12, 1.2, rect.height() - 24))
@@ -1039,7 +1033,7 @@ class _DaySummaryHeroFrame(QFrame):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-        _paint_day_summary_surface(painter, rect, active=True, fill_alpha=3, edge_alpha=13, radius=8.0)
+        _paint_day_summary_surface(painter, rect, active=True, fill_alpha=3, edge_alpha=13)
 
         field = rect.adjusted(16, 14, -16, -14)
         painter.setPen(QPen(QColor(255, 255, 255, 5), 0.54))
@@ -1073,7 +1067,7 @@ class _DaySummaryTextSurface(QFrame):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-        _paint_day_summary_surface(painter, rect, fill_alpha=2, edge_alpha=11, radius=8.0)
+        _paint_day_summary_surface(painter, rect, fill_alpha=2, edge_alpha=11)
         painter.setPen(QPen(QColor(255, 255, 255, 7), 0.58))
         line_y = rect.top() + 35
         painter.drawLine(QPointF(rect.left() + 16, line_y), QPointF(rect.right() - 16, line_y))
@@ -1153,7 +1147,7 @@ class DaySummaryDialog(QDialog):
             f"border: none; padding: 13px; }}"
             f"QTextBrowser QScrollBar:vertical {{ background: transparent; width: 8px; margin: 4px 2px 4px 2px; }}"
             f"QTextBrowser QScrollBar::handle:vertical {{ background: rgba(255,255,255,34); "
-            f"border-radius: 4px; min-height: 34px; }}"
+            f"min-height: 34px; }}"
             f"QTextBrowser QScrollBar::handle:vertical:hover {{ background: rgba(255,255,255,54); }}"
             f"QTextBrowser QScrollBar::add-line:vertical, QTextBrowser QScrollBar::sub-line:vertical {{ height: 0px; }}"
             f"QTextBrowser QScrollBar::add-page:vertical, QTextBrowser QScrollBar::sub-page:vertical {{ background: transparent; }}"
@@ -1566,13 +1560,14 @@ class _CalendarEmptyTrailState(QFrame):
         top = QHBoxLayout()
         top.setContentsMargins(0, 0, 0, 0)
         top.setSpacing(10)
-        badge = QLabel("轨迹接入待命")
-        badge.setStyleSheet(
+        status_label = QLabel("轨迹接入待命")
+        status_label.setStyleSheet(
             f"color: {theme.FG}; background: rgba(255,255,255,4); "
-            f"border: 1px solid rgba(255,255,255,24); border-radius: 7px; "
+            "border: none; border-top: 1px solid rgba(255,255,255,20); "
+            "border-bottom: 1px solid rgba(255,255,255,7); "
             f"padding: 4px 8px; font-size: 10px; font-weight: 760; font-family: {theme.FONT_MONO};"
         )
-        top.addWidget(badge, 0)
+        top.addWidget(status_label, 0)
         self._detail = QLabel("代码证据 -> AI 复盘 -> 学习轨迹")
         self._detail.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 11px; font-family: {theme.FONT_MONO};")
         top.addWidget(self._detail, 0)
@@ -1621,7 +1616,7 @@ class _CalendarEmptyTrailState(QFrame):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-        _paint_product_surface(painter, rect, fill_alpha=2, edge_alpha=8, radius=9.0)
+        _paint_replay_source_field(painter, rect, fill_alpha=2, edge_alpha=8)
         painter.setPen(Qt.PenStyle.NoPen)
         side = QLinearGradient(QPointF(rect.left(), rect.top() + 18), QPointF(rect.left(), rect.bottom() - 18))
         side.setColorAt(0.0, QColor(255, 255, 255, 0))
