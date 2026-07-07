@@ -85,6 +85,11 @@ Vercel, and Nothing without feeling cheap.
   empty state, quick explain command, composer, send control, and generation
   signal share one translucent dark product field instead of corner-frame
   prototypes or command labels.
+- The chat composer now behaves less like a form dock and more like an
+  evidence-bound command interface: quick explain, route strip, input port,
+  send node, and scope chip shed heavier slabs in favor of transparent
+  hairlines, circular cold-light ports, and low-power pulses that only appear
+  around hover, focus, or a bound code line.
 - The settings dialog now presents model setup as a local route calibration
   scene: connection status, field slots, and save/cancel commands share one
   quiet translucent surface, with API-key state shown as a precise link node

@@ -8,7 +8,7 @@ from typing import Callable
 
 from PySide6.QtCore import QEvent, QPointF, QRectF, QObject, QSize, Qt, QThread, QTimer, Signal
 from PySide6.QtGui import (
-    QBrush, QColor, QFont, QKeyEvent, QLinearGradient, QPainter, QPainterPath, QPen,
+    QBrush, QColor, QFont, QKeyEvent, QLinearGradient, QPainter, QPainterPath, QPen, QRadialGradient,
     QPolygonF, QTextCharFormat, QTextCursor, QTextLength, QTextTableCellFormat, QTextTableFormat,
 )
 from PySide6.QtWidgets import (
@@ -68,10 +68,10 @@ class _ChatInput(QTextEdit):
         self.setFrameShape(QFrame.Shape.NoFrame)
         self.setAutoFillBackground(False)
         self.viewport().setAutoFillBackground(False)
-        self.viewport().setStyleSheet("background: #010203; border: none;")
+        self.viewport().setStyleSheet("background: #000102; border: none;")
         self.setStyleSheet(
-            f"QTextEdit {{ background-color: #010203; color: {theme.FG}; "
-            "border: none; padding: 8px 9px; selection-background-color: rgba(255,255,255,38); }"
+            f"QTextEdit {{ background-color: #000102; color: {theme.FG}; "
+            "border: none; padding: 8px 9px; selection-background-color: rgba(255,255,255,28); }"
             "QTextEdit:focus { border: none; }"
         )
 
@@ -107,20 +107,20 @@ def _paint_product_surface(
     radius: float = 8.0,
 ) -> None:
     base = QColor(theme.BG_ELEVATED if active else theme.BG_PANEL)
-    base.setAlpha(min(168, 86 + fill_alpha * 6 + (32 if active else 0)))
+    base.setAlpha(126 if active else 74)
     painter.setPen(Qt.PenStyle.NoPen)
     painter.setBrush(base)
     painter.drawRoundedRect(rect, radius, radius)
 
     material = QLinearGradient(rect.topLeft(), rect.bottomRight())
-    material.setColorAt(0.0, QColor(255, 255, 255, min(20, fill_alpha + (9 if active else 3))))
-    material.setColorAt(0.52, QColor(255, 255, 255, max(2, fill_alpha // 2)))
-    material.setColorAt(1.0, QColor(0, 0, 0, 28 if active else 20))
+    material.setColorAt(0.0, QColor(255, 255, 255, min(12, fill_alpha + (5 if active else 2))))
+    material.setColorAt(0.52, QColor(255, 255, 255, max(1, fill_alpha // 3)))
+    material.setColorAt(1.0, QColor(0, 0, 0, 18 if active else 12))
     painter.setBrush(QBrush(material))
     painter.drawRoundedRect(rect.adjusted(0.4, 0.4, -0.4, -0.4), radius, radius)
 
     painter.setBrush(Qt.BrushStyle.NoBrush)
-    painter.setPen(QPen(QColor(255, 255, 255, edge_alpha + (10 if active else 0)), 0.74))
+    painter.setPen(QPen(QColor(255, 255, 255, edge_alpha + (7 if active else 0)), 0.62))
     painter.drawRoundedRect(rect, radius, radius)
 
 
@@ -133,7 +133,6 @@ def _paint_panel_field(
     signal_alpha: int = 18,
     corner: float = 12.0,
 ) -> None:
-    _ = signal_alpha
     _paint_product_surface(
         painter,
         rect,
@@ -142,6 +141,13 @@ def _paint_panel_field(
         edge_alpha=max(7, min(24, frame_alpha)),
         radius=max(7.0, min(10.0, corner - 2.0)),
     )
+    edge = QLinearGradient(QPointF(rect.left() + 10, rect.top()), QPointF(rect.right() - 10, rect.top()))
+    edge.setColorAt(0.0, QColor(255, 255, 255, 0))
+    edge.setColorAt(0.32, QColor(255, 255, 255, max(3, signal_alpha // 3)))
+    edge.setColorAt(0.68, QColor(174, 231, 255, max(2, signal_alpha // 4)))
+    edge.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setPen(QPen(QBrush(edge), 0.5))
+    painter.drawLine(QPointF(rect.left() + 10, rect.top() + 0.6), QPointF(rect.right() - 10, rect.top() + 0.6))
 
 
 class _LineExplainCommandButton(QPushButton):
@@ -162,22 +168,43 @@ class _LineExplainCommandButton(QPushButton):
         engaged = enabled and (self.underMouse() or self.hasFocus() or self.isDown())
         pressed = enabled and self.isDown()
 
-        _paint_panel_field(
-            painter,
-            rect,
-            fill_alpha=8 if pressed else 6 if engaged else 3 if enabled else 2,
-            frame_alpha=42 if engaged else 18 if enabled else 8,
-            signal_alpha=28 if engaged else 11 if enabled else 4,
-            corner=11.0,
-        )
+        if engaged or pressed:
+            _paint_panel_field(
+                painter,
+                rect,
+                fill_alpha=4 if pressed else 2,
+                frame_alpha=28,
+                signal_alpha=22,
+                corner=11.0,
+            )
+        else:
+            top_line = QLinearGradient(QPointF(rect.left() + 9, rect.top()), QPointF(rect.right() - 7, rect.top()))
+            top_line.setColorAt(0.0, _tone(theme.FG, 0))
+            top_line.setColorAt(0.28, _tone(theme.FG, 8 if enabled else 3))
+            top_line.setColorAt(0.82, _tone(theme.FG, 14 if enabled else 5))
+            top_line.setColorAt(1.0, _tone(theme.FG, 0))
+            painter.setPen(QPen(QBrush(top_line), 0.54))
+            painter.drawLine(QPointF(rect.left() + 9, rect.top() + 0.6), QPointF(rect.right() - 7, rect.top() + 0.6))
+            painter.drawLine(QPointF(rect.left() + 9, rect.bottom() - 0.6), QPointF(rect.right() - 7, rect.bottom() - 0.6))
 
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(_tone(theme.FG, 74 if engaged else 32 if enabled else 12))
-        painter.drawRoundedRect(QRectF(rect.left() + 2.2, rect.top() + 12, 1.0, rect.height() - 24), 0.5, 0.5)
+        spine = QLinearGradient(QPointF(rect.left() + 2.2, rect.top() + 12), QPointF(rect.left() + 2.2, rect.bottom() - 12))
+        spine.setColorAt(0.0, _tone(theme.FG, 0))
+        spine.setColorAt(0.38, _tone(theme.FG, 62 if engaged else 28 if enabled else 10))
+        spine.setColorAt(1.0, _tone(theme.FG, 0))
+        painter.setBrush(QBrush(spine))
+        painter.drawRoundedRect(QRectF(rect.left() + 2.2, rect.top() + 12, 0.9, rect.height() - 24), 0.45, 0.45)
 
         node = QPointF(rect.left() + 17, rect.center().y())
-        painter.setPen(QPen(_tone(theme.FG, 74 if enabled else 30), 0.9))
-        painter.setBrush(_tone(theme.FG, 16 if engaged else 9 if enabled else 4))
+        if engaged:
+            node_glow = QRadialGradient(node, 18)
+            node_glow.setColorAt(0.0, _tone(theme.FG, 28))
+            node_glow.setColorAt(1.0, _tone(theme.FG, 0))
+            painter.setBrush(QBrush(node_glow))
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.drawEllipse(node, 17.0, 17.0)
+        painter.setPen(QPen(_tone(theme.FG, 70 if enabled else 26), 0.82))
+        painter.setBrush(_tone(theme.FG, 11 if engaged else 6 if enabled else 3))
         painter.drawEllipse(node, 7.0, 7.0)
         self._paint_line_glyph(painter, node, enabled)
 
@@ -328,43 +355,56 @@ class _ComposerInputShell(QFrame):
         _paint_panel_field(
             painter,
             rect,
-            fill_alpha=7 if engaged else 4,
-            frame_alpha=32 if engaged else 13,
-            signal_alpha=27 if engaged else 10,
+            fill_alpha=3 if engaged else 1,
+            frame_alpha=26 if engaged else 9,
+            signal_alpha=24 if engaged else 7,
             corner=12.0,
         )
 
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(255, 255, 255, 64 if active else 18))
-        painter.drawRoundedRect(QRectF(rect.left() + 2.4, rect.top() + 15, 1.0, rect.height() - 30), 0.5, 0.5)
+        spine = QLinearGradient(QPointF(rect.left() + 2.4, rect.top() + 15), QPointF(rect.left() + 2.4, rect.bottom() - 15))
+        spine.setColorAt(0.0, QColor(255, 255, 255, 0))
+        spine.setColorAt(0.34, QColor(255, 255, 255, 58 if active else 16))
+        spine.setColorAt(0.72, QColor(174, 231, 255, 20 if active else 6))
+        spine.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setBrush(QBrush(spine))
+        painter.drawRoundedRect(QRectF(rect.left() + 2.4, rect.top() + 15, 0.9, rect.height() - 30), 0.45, 0.45)
 
         port_x = rect.left() + 25
         port_y = rect.center().y()
-        painter.setPen(QPen(QColor(255, 255, 255, 62 if active else 26), 0.8))
-        painter.setBrush(QColor(255, 255, 255, 18 if active else 7))
+        if engaged:
+            port_glow = QRadialGradient(QPointF(port_x, port_y), 24)
+            port_glow.setColorAt(0.0, QColor(174, 231, 255, 22 if active else 10))
+            port_glow.setColorAt(0.44, QColor(255, 255, 255, 8 if active else 3))
+            port_glow.setColorAt(1.0, QColor(255, 255, 255, 0))
+            painter.setBrush(QBrush(port_glow))
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.drawEllipse(QPointF(port_x, port_y), 23.0, 23.0)
+        painter.setPen(QPen(QColor(255, 255, 255, 58 if active else 22), 0.72))
+        painter.setBrush(QColor(255, 255, 255, 12 if active else 5))
         painter.drawEllipse(QPointF(port_x, port_y), 9.2, 9.2)
-        painter.setPen(QPen(QColor(255, 255, 255, 70 if engaged else 24), 0.9))
+        painter.setPen(QPen(QColor(255, 255, 255, 66 if engaged else 20), 0.82))
         painter.drawLine(QPointF(port_x - 4, port_y), QPointF(port_x + 4, port_y))
         painter.drawLine(QPointF(port_x, port_y - 4), QPointF(port_x, port_y + 4))
         for offset in (-20, 20):
             dot = QPointF(port_x, port_y + offset)
             painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(255, 255, 255, 52 if active else 18))
-            painter.drawEllipse(dot, 1.7, 1.7)
-            painter.setPen(QPen(QColor(255, 255, 255, 18 if active else 9), 0.7))
+            painter.setBrush(QColor(255, 255, 255, 44 if active else 14))
+            painter.drawEllipse(dot, 1.45, 1.45)
+            painter.setPen(QPen(QColor(255, 255, 255, 15 if active else 7), 0.58))
             painter.drawLine(QPointF(dot.x(), dot.y() + (2 if offset < 0 else -2)), QPointF(port_x, port_y + (offset * 0.42)))
 
         rail = QRectF(rect.left() + 48, rect.bottom() - 11, rect.width() - 76, 2)
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(255, 255, 255, 24 if active else 8))
+        painter.setBrush(QColor(255, 255, 255, 16 if active else 5))
         painter.drawRoundedRect(rail, 1.0, 1.0)
         if engaged:
             pulse_x = rail.left() + rail.width() * (0.08 + 0.84 * self._phase)
             pulse = QLinearGradient(QPointF(pulse_x - 28, rail.center().y()), QPointF(pulse_x + 28, rail.center().y()))
             pulse.setColorAt(0.0, QColor(255, 255, 255, 0))
-            pulse.setColorAt(0.5, QColor(255, 255, 255, 44 if active else 24))
+            pulse.setColorAt(0.5, QColor(255, 255, 255, 38 if active else 18))
             pulse.setColorAt(1.0, QColor(255, 255, 255, 0))
-            painter.setPen(QPen(QBrush(pulse), 0.82))
+            painter.setPen(QPen(QBrush(pulse), 0.72))
             painter.drawLine(QPointF(pulse_x - 28, rail.center().y()), QPointF(pulse_x + 28, rail.center().y()))
 
         if active:
@@ -375,14 +415,14 @@ class _ComposerInputShell(QFrame):
                 QPointF(port_x - pixel_size.width() / 2, rect.top() + 10),
                 line_label,
                 scale=1,
-                color=QColor(255, 255, 255, 92),
+                color=QColor(255, 255, 255, 82),
             )
 
         for idx in range(3):
             x = rect.right() - 27 + idx * 8
-            radius = 2.2 if active and idx == int(self._phase * 3) % 3 else 1.7
-            painter.setPen(QPen(QColor(255, 255, 255, 26 if engaged else 10), 0.7))
-            painter.setBrush(QColor(255, 255, 255, 86 if active and idx == int(self._phase * 3) % 3 else 26))
+            radius = 1.95 if active and idx == int(self._phase * 3) % 3 else 1.45
+            painter.setPen(QPen(QColor(255, 255, 255, 22 if engaged else 8), 0.58))
+            painter.setBrush(QColor(255, 255, 255, 70 if active and idx == int(self._phase * 3) % 3 else 20))
             painter.drawEllipse(QPointF(x, rect.top() + 13), radius, radius)
         painter.end()
 
@@ -423,18 +463,18 @@ class _ComposerRouteStrip(QFrame):
         left = rect.left() + 12
         right = rect.right() - 12
         rail = QLinearGradient(QPointF(left, rail_y), QPointF(right, rail_y))
-        rail.setColorAt(0.0, QColor(255, 255, 255, 42 if active else 18))
-        rail.setColorAt(0.48, QColor(255, 255, 255, 17 if active else 8))
+        rail.setColorAt(0.0, QColor(255, 255, 255, 32 if active else 12))
+        rail.setColorAt(0.48, QColor(174, 231, 255, 14 if active else 5))
         rail.setColorAt(1.0, QColor(255, 255, 255, 0))
-        painter.setPen(QPen(QBrush(rail), 0.72))
+        painter.setPen(QPen(QBrush(rail), 0.58))
         painter.drawLine(QPointF(left, rail_y), QPointF(right, rail_y))
 
         for index, label in enumerate(self._STEPS):
             x = left + (right - left) * index / (len(self._STEPS) - 1)
             node_active = active and index == 0
-            radius = 2.6 if node_active else 1.75
-            painter.setPen(QPen(QColor(255, 255, 255, 94 if node_active else 42), 0.72))
-            painter.setBrush(QColor(246, 248, 250, 92 if node_active else 34))
+            radius = 2.35 if node_active else 1.55
+            painter.setPen(QPen(QColor(255, 255, 255, 82 if node_active else 32), 0.6))
+            painter.setBrush(QColor(246, 248, 250, 78 if node_active else 24))
             painter.drawEllipse(QPointF(x, rail_y), radius, radius)
             if index < 2:
                 _draw_pixel_text(
@@ -442,7 +482,7 @@ class _ComposerRouteStrip(QFrame):
                     QPointF(x - 8, rect.top() + 1),
                     label[:2],
                     scale=1,
-                    color=QColor(255, 255, 255, 82 if active else 38),
+                    color=QColor(255, 255, 255, 70 if active else 32),
                 )
 
         if active:
@@ -453,7 +493,7 @@ class _ComposerRouteStrip(QFrame):
                 QPointF(rect.right() - size.width() - 4, rect.top() + 1),
                 code,
                 scale=1,
-                color=QColor(255, 255, 255, 118),
+                color=QColor(255, 255, 255, 102),
             )
         painter.end()
 
@@ -487,18 +527,23 @@ class _ChatComposerFrame(QFrame):
         _paint_panel_field(
             painter,
             rect,
-            fill_alpha=5 if active else 3,
-            frame_alpha=24 if active else 13,
-            signal_alpha=22 if active else 10,
+            fill_alpha=2 if active else 1,
+            frame_alpha=17 if active else 8,
+            signal_alpha=18 if active else 6,
             corner=12.0,
         )
 
-        painter.setPen(QPen(QColor(255, 255, 255, 11), 0.7))
+        divider = QLinearGradient(QPointF(rect.left() + 16, rect.top() + 32), QPointF(rect.right() - 16, rect.top() + 32))
+        divider.setColorAt(0.0, QColor(255, 255, 255, 0))
+        divider.setColorAt(0.30, QColor(255, 255, 255, 8))
+        divider.setColorAt(0.70, QColor(174, 231, 255, 7 if active else 3))
+        divider.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(divider), 0.54))
         painter.drawLine(QPointF(rect.left() + 16, rect.top() + 32), QPointF(rect.right() - 16, rect.top() + 32))
 
         painter.setPen(Qt.PenStyle.NoPen)
         for index in range(9):
-            alpha = 58 if active and index in {1, 4, 7} else 22
+            alpha = 44 if active and index in {1, 4, 7} else 16
             painter.setBrush(QColor(255, 255, 255, alpha))
             painter.drawRect(int(rect.left() + 16 + index * 7), int(rect.top() + 13), 2, 2)
 
@@ -507,13 +552,17 @@ class _ChatComposerFrame(QFrame):
         route.lineTo(rect.left() + 16, rect.bottom() - 24)
         route.quadTo(rect.left() + 16, rect.bottom() - 13, rect.left() + 28, rect.bottom() - 13)
         route.lineTo(rect.right() - 72, rect.bottom() - 13)
-        painter.setPen(QPen(QColor(255, 255, 255, 24 if active else 9), 0.86))
+        route_pen = QLinearGradient(QPointF(rect.left() + 16, rect.top() + 40), QPointF(rect.right() - 72, rect.bottom() - 13))
+        route_pen.setColorAt(0.0, QColor(255, 255, 255, 26 if active else 10))
+        route_pen.setColorAt(0.72, QColor(174, 231, 255, 13 if active else 4))
+        route_pen.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(route_pen), 0.72))
         painter.drawPath(route)
 
         node = QPointF(rect.left() + 16, rect.top() + 45)
-        painter.setPen(QPen(QColor(255, 255, 255, 62 if active else 20), 0.82))
-        painter.setBrush(QColor(255, 255, 255, 17 if active else 6))
-        painter.drawEllipse(node, 3.8, 3.8)
+        painter.setPen(QPen(QColor(255, 255, 255, 54 if active else 18), 0.68))
+        painter.setBrush(QColor(255, 255, 255, 12 if active else 4))
+        painter.drawEllipse(node, 3.4, 3.4)
         painter.end()
 
 
@@ -537,21 +586,38 @@ class _SendNodeButton(QPushButton):
         engaged = enabled and (self.underMouse() or self.hasFocus() or self.isDown())
         pressed = enabled and self.isDown()
 
-        _paint_panel_field(
-            painter,
-            rect,
-            fill_alpha=8 if pressed else 6 if engaged else 3 if enabled else 2,
-            frame_alpha=34 if engaged else 16 if enabled else 7,
-            signal_alpha=23 if engaged else 9 if enabled else 3,
-            corner=11.0,
-        )
+        if engaged or pressed:
+            _paint_panel_field(
+                painter,
+                rect,
+                fill_alpha=3 if pressed else 2,
+                frame_alpha=23,
+                signal_alpha=18,
+                corner=11.0,
+            )
+        else:
+            left = QLinearGradient(QPointF(rect.left() + 1, rect.top() + 10), QPointF(rect.left() + 1, rect.bottom() - 10))
+            left.setColorAt(0.0, QColor(255, 255, 255, 0))
+            left.setColorAt(0.42, QColor(255, 255, 255, 12 if enabled else 5))
+            left.setColorAt(1.0, QColor(255, 255, 255, 0))
+            painter.setPen(QPen(QBrush(left), 0.54))
+            painter.drawLine(QPointF(rect.left() + 1, rect.top() + 10), QPointF(rect.left() + 1, rect.bottom() - 10))
 
         center = QPointF(rect.center().x(), rect.center().y() - 5)
-        painter.setBrush(QColor(255, 255, 255, 17 if engaged else 9 if enabled else 4))
-        painter.setPen(QPen(QColor(255, 255, 255, 78 if engaged else 42 if enabled else 18), 0.9))
+        if engaged:
+            glow = QRadialGradient(center, 24)
+            glow.setColorAt(0.0, QColor(174, 231, 255, 26))
+            glow.setColorAt(0.46, QColor(255, 255, 255, 6))
+            glow.setColorAt(1.0, QColor(255, 255, 255, 0))
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QBrush(glow))
+            painter.drawEllipse(center, 24, 24)
+
+        painter.setBrush(QColor(255, 255, 255, 12 if engaged else 6 if enabled else 3))
+        painter.setPen(QPen(QColor(255, 255, 255, 68 if engaged else 34 if enabled else 16), 0.78))
         painter.drawEllipse(center, 12, 12)
 
-        pen = QPen(QColor(255, 255, 255, 142 if enabled else 48), 1.7)
+        pen = QPen(QColor(255, 255, 255, 132 if enabled else 44), 1.48)
         pen.setCapStyle(Qt.PenCapStyle.RoundCap)
         pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
         painter.setPen(pen)
@@ -561,6 +627,13 @@ class _SendNodeButton(QPushButton):
         path.lineTo(center.x() + 6, center.y())
         path.lineTo(center.x() + 1, center.y() + 5)
         painter.drawPath(path)
+
+        bottom = QLinearGradient(QPointF(rect.left() + 10, rect.bottom() - 10), QPointF(rect.right() - 10, rect.bottom() - 10))
+        bottom.setColorAt(0.0, QColor(255, 255, 255, 0))
+        bottom.setColorAt(0.5, QColor(255, 255, 255, 20 if enabled else 7))
+        bottom.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(bottom), 0.54))
+        painter.drawLine(QPointF(rect.left() + 10, rect.bottom() - 10), QPointF(rect.right() - 10, rect.bottom() - 10))
 
         painter.end()
 
@@ -575,7 +648,7 @@ def _shorten(text: str, limit: int) -> str:
 def _pill_qss(color: str = theme.FG_DIM, background: str | None = None) -> str:
     return (
         f"color: {color}; background: transparent; "
-        "border: none; border-top: 1px solid rgba(255,255,255,28); "
+        "border: none; border-top: 1px solid rgba(255,255,255,18); "
         "padding: 5px 2px 2px 2px; font-size: 11px; font-weight: 600;"
     )
 
