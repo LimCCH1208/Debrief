@@ -368,6 +368,11 @@ Spline, Vercel, and Nothing without feeling cheap.
   command use square ports, flat command lines, and hard-edged recovery fields
   instead of alert-card rounding. Error recovery therefore remains part of the
   project-memory instrument rather than a generic modal interruption.
+- AI waiting and generation states now carry that standard across the product,
+  not only at the entrance: `ThinkingIndicator` uses hard-edged black fields,
+  thin source traces, square scan ports, and a low-power moving read line for
+  course generation, lesson preparation, and answer grading. The result reads
+  closer to a Codex/Cursor workbench state than a separate loading card.
 
 ## Visual Evidence Captured
 

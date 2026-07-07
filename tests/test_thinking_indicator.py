@@ -58,10 +58,24 @@ def test_thinking_indicator_source_ports_do_not_use_round_glow_language() -> Non
         Path(__file__).resolve().parents[1] / "src/debrief/ui/thinking_indicator.py"
     ).read_text(encoding="utf-8")
 
-    assert "drawEllipse" not in source
-    assert "QPolygonF" not in source
-    assert "QRadialGradient" not in source
-    assert "orbit" not in source
+    banned_terms = (
+        "drawRoundedRect",
+        "drawEllipse",
+        "drawArc",
+        "QPolygonF",
+        "QRadialGradient",
+        "RoundCap",
+        "RoundJoin",
+        "glow",
+        "orbit",
+        "轨道",
+        "helix",
+        "capsule",
+        "胶囊",
+        "圆环",
+    )
+    for term in banned_terms:
+        assert term not in source
 
 
 def test_thinking_indicator_respects_reduced_motion(monkeypatch) -> None:

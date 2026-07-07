@@ -107,7 +107,7 @@ def _paint_black_field(
 ) -> None:
     painter.setPen(Qt.PenStyle.NoPen)
     painter.setBrush(QColor(1, 2, 4, min(246, 182 + fill_alpha * 8)))
-    painter.drawRoundedRect(rect, 8.0, 8.0)
+    painter.drawRect(rect)
 
     wash = QLinearGradient(rect.topLeft(), rect.topRight())
     wash.setColorAt(0.0, QColor(255, 255, 255, 0))
@@ -115,7 +115,7 @@ def _paint_black_field(
     wash.setColorAt(0.74, _alpha(_NODE_MID, max(1, fill_alpha // 2)))
     wash.setColorAt(1.0, QColor(255, 255, 255, 0))
     painter.setBrush(QBrush(wash))
-    painter.drawRoundedRect(rect.adjusted(0.8, 0.8, -0.8, -0.8), 7.0, 7.0)
+    painter.drawRect(rect.adjusted(0.8, 0.8, -0.8, -0.8))
 
     rim = QLinearGradient(rect.topLeft(), rect.bottomRight())
     rim.setColorAt(0.0, QColor(255, 255, 255, max(5, frame_alpha)))
@@ -123,7 +123,7 @@ def _paint_black_field(
     rim.setColorAt(1.0, QColor(255, 255, 255, max(4, frame_alpha - 5)))
     painter.setBrush(Qt.BrushStyle.NoBrush)
     painter.setPen(QPen(QBrush(rim), 0.66))
-    painter.drawRoundedRect(rect, 8.0, 8.0)
+    painter.drawRect(rect)
 
     scan = QLinearGradient(
         QPointF(rect.left() + 20, rect.top() + 1.2),
@@ -134,6 +134,17 @@ def _paint_black_field(
     scan.setColorAt(1.0, QColor(255, 255, 255, 0))
     painter.setPen(QPen(QBrush(scan), 0.68))
     painter.drawLine(QPointF(rect.left() + 20, rect.top() + 1.2), QPointF(rect.right() - 20, rect.top() + 1.2))
+
+    corner = min(11.0, rect.width() * 0.08, rect.height() * 0.24)
+    painter.setPen(QPen(QColor(255, 255, 255, max(4, frame_alpha // 2)), 0.62))
+    painter.drawLine(rect.topLeft(), QPointF(rect.left() + corner, rect.top()))
+    painter.drawLine(rect.topLeft(), QPointF(rect.left(), rect.top() + corner))
+    painter.drawLine(QPointF(rect.right() - corner, rect.top()), rect.topRight())
+    painter.drawLine(rect.topRight(), QPointF(rect.right(), rect.top() + corner))
+    painter.drawLine(QPointF(rect.left(), rect.bottom() - corner), rect.bottomLeft())
+    painter.drawLine(rect.bottomLeft(), QPointF(rect.left() + corner, rect.bottom()))
+    painter.drawLine(QPointF(rect.right() - corner, rect.bottom()), rect.bottomRight())
+    painter.drawLine(rect.bottomRight(), QPointF(rect.right(), rect.bottom() - corner))
 
 
 def _paint_source_port(
@@ -151,7 +162,7 @@ def _paint_source_port(
     field.setColorAt(1.0, QColor(255, 255, 255, 0))
     painter.setPen(Qt.PenStyle.NoPen)
     painter.setBrush(QBrush(field))
-    painter.drawRoundedRect(port.adjusted(-2.0, -2.0, 2.0, 2.0), 4.0, 4.0)
+    painter.drawRect(port.adjusted(-2.0, -2.0, 2.0, 2.0))
 
     painter.setBrush(Qt.BrushStyle.NoBrush)
     painter.setPen(QPen(_alpha(tone, min(150, alpha + (26 if emphasis else 0))), 0.66 if emphasis else 0.54))
@@ -349,7 +360,7 @@ class _GenerationStageRail(QFrame):
         beam_wash.setColorAt(1.0, QColor(255, 255, 255, 0))
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QBrush(beam_wash))
-        painter.drawRoundedRect(beam, 6.0, 6.0)
+        painter.drawRect(beam)
 
 
 class _GenerationSignalCore(QFrame):
@@ -442,8 +453,8 @@ class _GenerationSignalCore(QFrame):
             painter.setPen(QPen(QColor(255, 255, 255, 7), 0.58))
             painter.drawLine(QPointF(x, field.top()), QPointF(x, field.bottom()))
 
-        helix_a: list[QPointF] = []
-        helix_b: list[QPointF] = []
+        trace_a: list[QPointF] = []
+        trace_b: list[QPointF] = []
         steps = 38
         for index in range(steps):
             t = index / max(1, steps - 1)
@@ -451,26 +462,31 @@ class _GenerationSignalCore(QFrame):
             angle = t * math.tau * 1.42 + self._phase * math.tau
             envelope = 0.68 + 0.32 * math.sin(t * math.pi)
             offset = math.cos(angle) * amp * envelope
-            helix_a.append(QPointF(center.x() + offset, y))
-            helix_b.append(QPointF(center.x() - offset, y))
+            trace_a.append(QPointF(center.x() + offset, y))
+            trace_b.append(QPointF(center.x() - offset, y))
 
-        for strand, alpha, width in ((helix_a, 82, 1.3), (helix_b, 46, 1.1)):
+        for strand, alpha, width in ((trace_a, 82, 1.3), (trace_b, 46, 1.1)):
             painter.setPen(QPen(_alpha(_NODE_HOT, alpha), width))
             for start, end in zip(strand, strand[1:]):
                 painter.drawLine(start, end)
 
         for index in range(3, steps, 6):
             painter.setPen(QPen(QColor(255, 255, 255, 26), 0.8))
-            painter.drawLine(helix_a[index], helix_b[index])
+            painter.drawLine(trace_a[index], trace_b[index])
 
         scan_x = center.x() - amp + (amp * 2) * self._phase
-        scan = QLinearGradient(QPointF(scan_x, top), QPointF(scan_x + 26, bottom))
+        scan = QLinearGradient(QPointF(scan_x - 4, top), QPointF(scan_x + 4, bottom))
         scan.setColorAt(0.0, QColor(255, 255, 255, 0))
         scan.setColorAt(0.5, _alpha(_NODE_HOT, 24))
         scan.setColorAt(1.0, QColor(255, 255, 255, 0))
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QBrush(scan))
-        painter.drawRoundedRect(QRectF(scan_x - 13, top - 4, 26, bottom - top + 8), 12, 12)
+        scan_rect = QRectF(scan_x - 4, top - 4, 8, bottom - top + 8)
+        painter.drawRect(scan_rect)
+        painter.setPen(QPen(_alpha(_NODE_HOT, 82), 0.7))
+        painter.drawLine(QPointF(scan_x, top - 6), QPointF(scan_x, bottom + 7))
+        _paint_signal_pixel(painter, QPointF(scan_x, top - 5), 2.2, _alpha(_NODE_HOT, 110))
+        _paint_signal_pixel(painter, QPointF(scan_x, bottom + 6), 2.2, _alpha(_NODE_HOT, 92))
 
         painter.setPen(QPen(QColor(255, 255, 255, 22), 0.8))
         painter.drawLine(QPointF(center.x(), top - 4), QPointF(center.x(), bottom + 5))
