@@ -116,7 +116,7 @@ def test_chat_input_enter_submits(monkeypatch) -> None:
         input_box.close()
 
 
-def test_chat_panel_error_uses_replay_card(monkeypatch) -> None:
+def test_chat_panel_error_uses_replay_source_article(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication
 
@@ -144,7 +144,7 @@ def test_chat_panel_error_uses_replay_card(monkeypatch) -> None:
         panel.close()
 
 
-def test_chat_panel_empty_reply_uses_recovery_card(monkeypatch) -> None:
+def test_chat_panel_empty_reply_uses_recovery_source_article(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication
 
@@ -170,7 +170,7 @@ def test_chat_panel_empty_reply_uses_recovery_card(monkeypatch) -> None:
         panel.close()
 
 
-def test_chat_panel_replay_thread_uses_web_cards(monkeypatch) -> None:
+def test_chat_panel_replay_thread_uses_source_articles(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication
 
@@ -256,6 +256,11 @@ def test_chat_panel_replay_signal_uses_hard_source_trace_language() -> None:
         "Material",
         "pill",
         "Pill",
+        "replay_article_card",
+        "empty_replay_card",
+        "user_replay_card",
+        "web-style replay card",
+        "answer card",
     )
     for term in banned_terms:
         assert term not in source

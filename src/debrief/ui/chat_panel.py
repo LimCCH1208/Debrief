@@ -1383,13 +1383,10 @@ class ChatPanel(QWidget):
             return f"绑定代码证据 · 第 {self._current_line} 行"
         return "未绑定代码证据"
 
-    def _insert_replay_article_card(
+    def _insert_replay_source_article(
         self,
         cur: QTextCursor,
         *,
-        accent: str,
-        background: str,
-        border: QColor,
         eyebrow: str,
         title: str,
         body: str,
@@ -1398,7 +1395,7 @@ class ChatPanel(QWidget):
         body_color: str = theme.FG_DIM,
         response_slot: bool = False,
     ) -> QTextCursor:
-        """Insert a quiet web-style replay card and return the next writing cursor."""
+        """Insert a quiet replay source article and return the next writing cursor."""
         table_fmt = QTextTableFormat()
         table_fmt.setWidth(QTextLength(QTextLength.Type.PercentageLength, 100))
         table_fmt.setBorder(0.55)
@@ -1462,7 +1459,7 @@ class ChatPanel(QWidget):
         if self._view.document().characterCount() > 1:
             cur.insertBlock()
         cur = self._insert_assistant_replay_header(cur)
-        # 设置 char format 让后续 insertText 在 answer card 内保持正文色
+        # 设置 char format 让后续 insertText 在 replay source article 内保持正文色
         fmt = QTextCharFormat()
         fmt.setForeground(QColor(245, 246, 248))
         cur.setCharFormat(fmt)
@@ -1503,7 +1500,7 @@ class ChatPanel(QWidget):
         if not full.strip():
             cur = self._view.textCursor()
             cur.movePosition(QTextCursor.MoveOperation.End)
-            self._insert_empty_replay_card(cur)
+            self._insert_empty_replay_source_receipt(cur)
             self._view.setTextCursor(cur)
         self._assistant_response_cursor = None
         # 收尾：插一个空 block 给下一条消息留间距
@@ -1514,12 +1511,9 @@ class ChatPanel(QWidget):
         self._view.setTextCursor(cur)
         self.assistant_finished.emit(full)
 
-    def _insert_empty_replay_card(self, cur: QTextCursor) -> None:
-        self._insert_replay_article_card(
+    def _insert_empty_replay_source_receipt(self, cur: QTextCursor) -> None:
+        self._insert_replay_source_article(
             cur,
-            accent=theme.FG_DIM,
-            background=theme.BG_PANEL,
-            border=QColor(255, 255, 255, 30),
             eyebrow="需要重试",
             title="复盘未形成",
             body="AI 这次没有返回可读内容。当前代码证据和问题已保留，可以直接重试这次复盘。",
@@ -1537,11 +1531,8 @@ class ChatPanel(QWidget):
         cur.movePosition(QTextCursor.MoveOperation.End)
         if self._view.document().characterCount() > 1:
             cur.insertBlock()
-        cur = self._insert_replay_article_card(
+        cur = self._insert_replay_source_article(
             cur,
-            accent=theme.FG_DIM,
-            background=theme.BG_SURFACE,
-            border=QColor(255, 255, 255, 30),
             eyebrow="Replay interrupted",
             title="AI 复盘中断",
             body=f"这次回复没有完成，当前代码上下文已经保留。\n\n{msg}",
@@ -1561,7 +1552,7 @@ class ChatPanel(QWidget):
         cur = self._view.textCursor()
         cur.movePosition(QTextCursor.MoveOperation.End)
         if role == "user":
-            self._insert_user_replay_card(cur, text)
+            self._insert_user_replay_source_receipt(cur, text)
             return
         else:
             html = f'<div style="margin:10px 0;color:#ff6b6b">{_escape(text)}</div>'
@@ -1570,14 +1561,11 @@ class ChatPanel(QWidget):
         self._view.setTextCursor(cur)
         self._view.ensureCursorVisible()
 
-    def _insert_user_replay_card(self, cur: QTextCursor, text: str) -> None:
+    def _insert_user_replay_source_receipt(self, cur: QTextCursor, text: str) -> None:
         if self._view.document().characterCount() > 1:
             cur.insertBlock()
-        cur = self._insert_replay_article_card(
+        cur = self._insert_replay_source_article(
             cur,
-            accent=theme.FG_DIM,
-            background=theme.BG_ELEVATED,
-            border=QColor(255, 255, 255, 30),
             eyebrow="你的问题",
             title=text,
             body="debrief 会把这次追问接到当前代码证据上，而不是当成孤立聊天。",
@@ -1590,11 +1578,8 @@ class ChatPanel(QWidget):
 
     def _insert_assistant_replay_header(self, cur: QTextCursor) -> QTextCursor:
         title = "从这行代码展开复盘" if self._current_line else "把问题整理成可回放的理解路径"
-        return self._insert_replay_article_card(
+        return self._insert_replay_source_article(
             cur,
-            accent=theme.FG_DIM,
-            background=theme.BG_PANEL,
-            border=QColor(255, 255, 255, 26),
             eyebrow="AI 复盘草稿",
             title=title,
             body="先定位代码证据，再解释推理过程，最后沉淀成可练习的理解路径。",

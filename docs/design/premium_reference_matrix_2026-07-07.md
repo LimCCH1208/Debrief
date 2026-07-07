@@ -408,6 +408,10 @@ Spline, Vercel, and Nothing without feeling cheap.
   the code-binding label and replay input no longer use pill/material naming;
   the persistent ask-with-code area reads as a square source field with a
   bracketed context node and low-noise scan line.
+- Chat transcript entries now follow the source-article rule:
+  user questions, AI replay drafts, empty replies, and interruption receipts
+  share one rectangular evidence article builder instead of separate web-card
+  helpers or recovery-card language.
 
 ## Visual Evidence Captured
 
