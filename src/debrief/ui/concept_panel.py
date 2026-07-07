@@ -104,7 +104,6 @@ def _paint_corner_frame(
     alpha: int = 18,
     corner: float = 12.0,
 ) -> None:
-    del corner
     painter.setBrush(Qt.BrushStyle.NoBrush)
     rim = QLinearGradient(rect.topLeft(), rect.bottomRight())
     rim.setColorAt(0.0, QColor(255, 255, 255, max(5, alpha)))
@@ -112,6 +111,16 @@ def _paint_corner_frame(
     rim.setColorAt(1.0, QColor(255, 255, 255, max(4, alpha - 4)))
     painter.setPen(QPen(QBrush(rim), 0.66))
     painter.drawRect(rect)
+    mark = min(corner, rect.width() * 0.15, rect.height() * 0.34)
+    painter.setPen(QPen(QColor(255, 255, 255, max(6, alpha + 7)), 0.54))
+    painter.drawLine(rect.topLeft(), QPointF(rect.left() + mark, rect.top()))
+    painter.drawLine(rect.topLeft(), QPointF(rect.left(), rect.top() + mark))
+    painter.drawLine(QPointF(rect.right() - mark, rect.top()), rect.topRight())
+    painter.drawLine(rect.topRight(), QPointF(rect.right(), rect.top() + mark))
+    painter.drawLine(QPointF(rect.left(), rect.bottom() - mark), rect.bottomLeft())
+    painter.drawLine(rect.bottomLeft(), QPointF(rect.left() + mark, rect.bottom()))
+    painter.drawLine(QPointF(rect.right() - mark, rect.bottom()), rect.bottomRight())
+    painter.drawLine(rect.bottomRight(), QPointF(rect.right(), rect.bottom() - mark))
 
 
 def _paint_top_signal(painter: QPainter, rect: QRectF, *, alpha: int = 22) -> None:
@@ -154,6 +163,17 @@ def _paint_panel_field(
 
     _paint_corner_frame(painter, rect, alpha=frame_alpha, corner=corner)
     _paint_top_signal(painter, rect, alpha=signal_alpha)
+    lower = QLinearGradient(QPointF(rect.left() + 18, rect.bottom() - 1.1), QPointF(rect.right() - 18, rect.bottom() - 1.1))
+    lower.setColorAt(0.0, QColor(255, 255, 255, 0))
+    lower.setColorAt(0.45, QColor(255, 255, 255, max(2, signal_alpha // 3)))
+    lower.setColorAt(0.78, _alpha(theme.DEBT_PRIMARY, max(1, signal_alpha // 5)))
+    lower.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setPen(QPen(QBrush(lower), 0.52))
+    painter.drawLine(QPointF(rect.left() + 18, rect.bottom() - 1.1), QPointF(rect.right() - 18, rect.bottom() - 1.1))
+    if rect.height() > 34:
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(_alpha(theme.STATUS_MASTERED, max(6, min(32, signal_alpha))))
+        painter.drawRect(QRectF(rect.left() + 1.0, rect.top() + 12.0, 1.0, rect.height() - 24.0))
 
 
 class _ConceptMasteryRail(QWidget):

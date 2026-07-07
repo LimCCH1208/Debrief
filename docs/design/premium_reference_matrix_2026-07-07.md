@@ -575,6 +575,9 @@ Spline, Vercel, and Nothing without feeling cheap.
   submit/collapse commands, question slots, recovery fields, and streaming
   answer panels use top/bottom hairlines plus a left evidence spine so local
   questions feel attached to the lesson route instead of floating as forms.
+- Concept tracking now uses true source-field brackets and scan spines:
+  mastery rails, metric fields, empty states, and the concept ledger share
+  the same hard-edged field grammar as lessons and inline review.
 
 ## Visual Evidence Captured
 
