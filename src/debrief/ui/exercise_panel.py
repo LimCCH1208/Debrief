@@ -128,7 +128,7 @@ def _paint_corner_frame(
     painter.drawLine(QPointF(rect.left() + 14, rect.top() + 1.1), QPointF(rect.right() - 14, rect.top() + 1.1))
 
 
-def _paint_source_scan_lines(
+def _paint_source_scan_spine(
     painter: QPainter,
     rect: QRectF,
     *,
@@ -144,8 +144,16 @@ def _paint_source_scan_lines(
     painter.setPen(QPen(QBrush(bottom), 0.62))
     painter.drawLine(QPointF(rect.left() + 12, rect.bottom() - 2.0), QPointF(rect.right() - 12, rect.bottom() - 2.0))
 
-    painter.setPen(QPen(QColor(255, 255, 255, max(3, alpha // 2)), 0.58))
-    painter.drawLine(QPointF(rect.left() + 5.0, rect.top() + 11.0), QPointF(rect.left() + 5.0, rect.bottom() - 11.0))
+    spine = QLinearGradient(
+        QPointF(rect.left() + 2.2, rect.top() + 12.0),
+        QPointF(rect.left() + 2.2, rect.bottom() - 12.0),
+    )
+    spine.setColorAt(0.0, QColor(255, 255, 255, 0))
+    spine.setColorAt(0.44, _alpha(tone_color, max(4, alpha)))
+    spine.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(QBrush(spine))
+    painter.drawRect(QRectF(rect.left() + 2.2, rect.top() + 12.0, 0.9, max(1.0, rect.height() - 24.0)))
 
 
 def _paint_top_signal(painter: QPainter, rect: QRectF, *, alpha: int = 32) -> None:
@@ -195,7 +203,7 @@ def _paint_source_field_surface(
     edge.setColorAt(1.0, QColor(255, 255, 255, max(7, edge_alpha - 4)))
     painter.setPen(QPen(QBrush(edge), 0.72))
     painter.drawRect(rect)
-    _paint_source_scan_lines(
+    _paint_source_scan_spine(
         painter,
         rect,
         tone=_NODE_HOT,
@@ -252,17 +260,27 @@ def _source_node_qss(color: str = theme.FG_DIM, background: str | None = None) -
     return (
         f"color: {color}; background: transparent; "
         "border: none; border-top: 1px solid rgba(255,255,255,28); "
-        "border-left: 1px solid rgba(255,255,255,14); "
-        "border-right: 1px solid rgba(174,231,255,8); "
+        "border-bottom: 1px solid rgba(174,231,255,8); "
         f"padding: 5px 2px 2px 2px; font-size: 11px; font-weight: 650; font-family: {theme.FONT_MONO};"
     )
 
 
 def _status_bar_qss(color: str, border: str) -> str:
+    _ = border
     return (
-        f"color: {color}; background: transparent; padding: 5px 0 5px 10px; "
-        f"border: none; border-left: 2px solid {border}; "
+        f"color: {color}; background: transparent; padding: 5px 8px 5px 8px; "
+        "border: none; border-top: 1px solid rgba(255,255,255,18); "
+        "border-bottom: 1px solid rgba(174,231,255,7); "
         f"font-size: 11px; font-weight: 650; font-family: {theme.FONT_MONO};"
+    )
+
+
+def _badge_qss(color: str = theme.FG) -> str:
+    return (
+        f"color: {color}; background: transparent; "
+        "border: none; border-top: 1px solid rgba(255,255,255,22); "
+        "border-bottom: 1px solid rgba(174,231,255,7); "
+        f"padding: 3px 6px 3px 6px; font-size: 10px; font-weight: 720; font-family: {theme.FONT_MONO};"
     )
 
 
@@ -734,11 +752,7 @@ class _PracticeOutputEmptyField(QFrame):
         top.setContentsMargins(0, 0, 0, 0)
         top.setSpacing(9)
         self._badge = QLabel("验证待命")
-        self._badge.setStyleSheet(
-            f"color: {theme.FG}; background: transparent; "
-            "border: none; border-left: 1px solid rgba(255,255,255,30); "
-            f"padding: 3px 0 3px 7px; font-size: 10px; font-weight: 720; font-family: {theme.FONT_MONO};"
-        )
+        self._badge.setStyleSheet(_badge_qss())
         top.addWidget(self._badge, 0)
         self._detail = QLabel("代码证据 -> 隔离沙箱 -> 运行收据")
         self._detail.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 11px; font-family: {theme.FONT_MONO};")
@@ -777,18 +791,10 @@ class _PracticeOutputEmptyField(QFrame):
         self._signal.set_mode(mode)
         if mode == "syntax":
             self._badge.setText("语法待修复")
-            self._badge.setStyleSheet(
-                f"color: {theme.FG}; background: transparent; "
-                "border: none; border-left: 1px solid rgba(255,255,255,30); "
-                f"padding: 3px 0 3px 7px; font-size: 10px; font-weight: 720; font-family: {theme.FONT_MONO};"
-            )
+            self._badge.setStyleSheet(_badge_qss())
         else:
             self._badge.setText("验证待命")
-            self._badge.setStyleSheet(
-                f"color: {theme.FG}; background: transparent; "
-                "border: none; border-left: 1px solid rgba(255,255,255,30); "
-                f"padding: 3px 0 3px 7px; font-size: 10px; font-weight: 720; font-family: {theme.FONT_MONO};"
-            )
+            self._badge.setStyleSheet(_badge_qss())
         self.setAccessibleDescription(f"{title}: {body}")
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
@@ -950,7 +956,7 @@ class _PracticeCodeInputShell(QFrame):
         _paint_source_field_surface(painter, rect, fill_alpha=4, edge_alpha=12)
         header = QRectF(rect.left() + 1, rect.top() + 1, rect.width() - 2, 24)
         painter.fillRect(QRectF(header.left() + 8, header.bottom() - 1, header.width() - 16, 1), QColor(255, 255, 255, 12))
-        _paint_source_scan_lines(painter, QRectF(header.left() + 6, header.top() + 3, header.width() - 12, 17), alpha=8)
+        _paint_source_scan_spine(painter, QRectF(header.left() + 6, header.top() + 3, header.width() - 12, 17), alpha=8)
 
         label_font = QFont("Menlo", 7)
         label_font.setBold(True)
@@ -997,7 +1003,7 @@ class _PracticeOutputFrame(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
         _paint_source_field_surface(painter, rect, fill_alpha=4, edge_alpha=12)
-        _paint_source_scan_lines(painter, rect.adjusted(5, 5, -5, -5), alpha=9)
+        _paint_source_scan_spine(painter, rect.adjusted(5, 5, -5, -5), alpha=9)
         painter.end()
 
 
