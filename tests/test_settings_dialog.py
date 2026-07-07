@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from pathlib import Path
+
 from debrief.data.config_store import ConfigManager
 from debrief.ui.settings_dialog import (
     SettingsDialog,
@@ -111,6 +113,7 @@ def test_settings_model_link_signal_respects_reduced_motion(monkeypatch, tmp_pat
 
     try:
         assert signal.accessibleName() == "模型链路信号"
+        assert signal.uses_source_ports()
         assert signal._profile["live"] is True
         assert not signal._timer.isActive()
     finally:
@@ -138,6 +141,7 @@ def test_settings_dialog_uses_material_field_slots(monkeypatch, tmp_path) -> Non
     try:
         assert len(dialog._field_slots) == 5
         assert all(isinstance(slot, _SettingsFieldSlot) for slot in dialog._field_slots)
+        assert all(slot.uses_source_ports() for slot in dialog._field_slots)
         assert dialog._field_slots[0].accessibleName() == "模型输入材料槽"
         assert dialog._field_slots[0].accessibleDescription() == "模型字段已填写"
         assert dialog._field_slots[1].accessibleName() == "API Key输入材料槽"
@@ -148,10 +152,12 @@ def test_settings_dialog_uses_material_field_slots(monkeypatch, tmp_path) -> Non
         assert dialog._field_slots[1].accessibleDescription() == "API Key字段未填写"
         assert isinstance(dialog._save_btn, _SettingsSaveButton)
         assert dialog._save_btn.accessibleName() == "保存设置"
+        assert dialog._save_btn.uses_source_port()
         assert "#FFFFFF" not in dialog._save_btn.styleSheet()
         assert "#101113" not in dialog._save_btn.styleSheet()
         assert isinstance(dialog._cancel_btn, _SettingsCancelButton)
         assert dialog._cancel_btn.accessibleName() == "取消设置"
+        assert dialog._cancel_btn.uses_source_port()
         assert "rgba(255,255,255,6)" not in dialog._cancel_btn.styleSheet()
         assert "border: 1px solid" not in dialog._cancel_btn.styleSheet()
 
@@ -159,3 +165,11 @@ def test_settings_dialog_uses_material_field_slots(monkeypatch, tmp_path) -> Non
         assert rejected == [True]
     finally:
         dialog.close()
+
+
+def test_settings_dialog_source_ports_do_not_use_round_glow_language() -> None:
+    source = (Path(__file__).resolve().parents[1] / "src/debrief/ui/settings_dialog.py").read_text(encoding="utf-8")
+
+    assert "drawEllipse" not in source
+    assert "QRadialGradient" not in source
+    assert "orbit" not in source

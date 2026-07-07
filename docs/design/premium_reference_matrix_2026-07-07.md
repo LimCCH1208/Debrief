@@ -240,6 +240,10 @@ Spline, Vercel, and Nothing without feeling cheap.
   the import issue dialog replaces its central spherical diagnostic core,
   radial glow, and circular stage nodes with a black-field evidence break,
   bracketed ports, square scan points, and direct recovery copy.
+- Model settings now follow that same local-infrastructure standard: save and
+  cancel commands, model-link status nodes, live pulse, and field-slot glyphs
+  drop circular glow nodes in favor of bracketed source ports and square
+  calibration pixels.
 - The chat workbench now carries the same IDE-grade source-port language:
   explain-line quick actions, evidence-bound composer rails, route steps, and
   send command controls replace circular glow nodes with bracketed black ports,

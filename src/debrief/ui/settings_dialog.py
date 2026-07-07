@@ -79,9 +79,14 @@ class _SettingsSaveButton(QPushButton):
         painter.drawRoundedRect(QRectF(rect.left() + 2, rect.top() + 11, 1.1, rect.height() - 22), 0.55, 0.55)
 
         node = QPointF(rect.left() + 17, rect.center().y())
-        painter.setPen(QPen(_alpha(_NODE_HOT, 72 if enabled else 28), 0.9))
-        painter.setBrush(_alpha(_NODE_HOT, 15 if engaged else 8 if enabled else 4))
-        painter.drawEllipse(node, 7.0, 7.0)
+        _paint_source_port(
+            painter,
+            QRectF(node.x() - 7.2, node.y() - 5.3, 14.4, 10.6),
+            active=enabled,
+            emphasis=engaged,
+            tone=_NODE_HOT,
+            alpha=84 if engaged else 58,
+        )
         self._paint_check(painter, node, enabled)
 
         font = painter.font()
@@ -109,6 +114,9 @@ class _SettingsSaveButton(QPushButton):
         path.lineTo(center.x() + 4.0, center.y() - 3.4)
         painter.drawPath(path)
         painter.restore()
+
+    def uses_source_port(self) -> bool:
+        return True
 
 
 class _SettingsCancelButton(QPushButton):
@@ -149,9 +157,14 @@ class _SettingsCancelButton(QPushButton):
         painter.drawRoundedRect(QRectF(rect.left() + 2, rect.top() + 12, 1.0, rect.height() - 24), 0.5, 0.5)
 
         node = QPointF(rect.left() + 17, rect.center().y())
-        painter.setPen(QPen(_alpha(_NODE_MID, 64 if enabled else 26), 0.88))
-        painter.setBrush(_alpha(_NODE_MID, 12 if engaged else 7 if enabled else 3))
-        painter.drawEllipse(node, 6.4, 6.4)
+        _paint_source_port(
+            painter,
+            QRectF(node.x() - 6.8, node.y() - 5.0, 13.6, 10.0),
+            active=enabled,
+            emphasis=engaged,
+            tone=_NODE_MID,
+            alpha=72 if engaged else 48,
+        )
         self._paint_cancel(painter, node, enabled)
 
         font = painter.font()
@@ -185,6 +198,9 @@ class _SettingsCancelButton(QPushButton):
             QPointF(center.x() - 3.4, center.y() + 3.4),
         )
         painter.restore()
+
+    def uses_source_port(self) -> bool:
+        return True
 
 
 class _SettingsField(QLineEdit):
@@ -294,17 +310,15 @@ class _SettingsFieldSlot(QFrame):
         painter.drawLine(points[1], points[2])
         for index, point in enumerate(points):
             active = filled or index == 0
-            radius = 2.7 if active else 2.1
-            node = QLinearGradient(
-                QPointF(point.x() - radius, point.y() - radius),
-                QPointF(point.x() + radius, point.y() + radius),
+            _paint_signal_pixel(
+                painter,
+                point,
+                2.8 if active else 2.0,
+                _alpha(_NODE_HOT if filled else _NODE_MID, tone_alpha if active else 36),
             )
-            node.setColorAt(0.0, QColor(255, 255, 255, 44 if active else 22))
-            node.setColorAt(0.5, _alpha(_NODE_HOT if filled else _NODE_MID, tone_alpha if active else 36))
-            node.setColorAt(1.0, QColor(0, 0, 0, 52))
-            painter.setPen(QPen(_alpha(_NODE_MID, tone_alpha if active else 38), 0.8))
-            painter.setBrush(QBrush(node))
-            painter.drawEllipse(point, radius, radius)
+
+    def uses_source_ports(self) -> bool:
+        return True
 
 
 class _SettingsHeroPanel(QFrame):
@@ -395,6 +409,57 @@ def _paint_product_surface(
     painter.setBrush(Qt.BrushStyle.NoBrush)
     painter.setPen(QPen(QColor(255, 255, 255, edge_alpha + (10 if active else 0)), 0.76))
     painter.drawRoundedRect(rect, radius, radius)
+
+
+def _paint_signal_pixel(painter: QPainter, point: QPointF, size: float, color: QColor) -> None:
+    half = size / 2
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(color)
+    painter.drawRect(QRectF(point.x() - half, point.y() - half, size, size))
+
+
+def _paint_source_port(
+    painter: QPainter,
+    port: QRectF,
+    *,
+    active: bool,
+    emphasis: bool = False,
+    tone: str | QColor = _NODE_HOT,
+    alpha: int = 72,
+) -> None:
+    fill = QLinearGradient(port.topLeft(), port.bottomRight())
+    fill.setColorAt(0.0, QColor(255, 255, 255, 5 if active else 2))
+    fill.setColorAt(0.48, _alpha(tone, 10 if active else 4))
+    fill.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(QBrush(fill))
+    painter.drawRoundedRect(port.adjusted(-2.0, -2.0, 2.0, 2.0), 4.0, 4.0)
+
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    painter.setPen(QPen(_alpha(tone, min(150, alpha + (30 if emphasis else 0))), 0.66 if emphasis else 0.54))
+    corner = min(4.4, port.width() * 0.25, port.height() * 0.48)
+    painter.drawLine(port.topLeft(), QPointF(port.left() + corner, port.top()))
+    painter.drawLine(port.topLeft(), QPointF(port.left(), port.top() + corner))
+    painter.drawLine(QPointF(port.right() - corner, port.top()), port.topRight())
+    painter.drawLine(port.topRight(), QPointF(port.right(), port.top() + corner))
+    painter.drawLine(QPointF(port.left(), port.bottom() - corner), port.bottomLeft())
+    painter.drawLine(port.bottomLeft(), QPointF(port.left() + corner, port.bottom()))
+    painter.drawLine(QPointF(port.right() - corner, port.bottom()), port.bottomRight())
+    painter.drawLine(port.bottomRight(), QPointF(port.right(), port.bottom() - corner))
+
+    lane = QLinearGradient(QPointF(port.left() - 7.0, port.center().y()), QPointF(port.right() + 7.0, port.center().y()))
+    lane.setColorAt(0.0, QColor(255, 255, 255, 0))
+    lane.setColorAt(0.50, _alpha(tone, 24 if emphasis else 12))
+    lane.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setPen(QPen(QBrush(lane), 0.48))
+    painter.drawLine(QPointF(port.left() - 7.0, port.center().y()), QPointF(port.right() + 7.0, port.center().y()))
+
+    _paint_signal_pixel(
+        painter,
+        port.center(),
+        2.5 if emphasis else 1.7,
+        _alpha(tone, 132 if emphasis else (86 if active else 42)),
+    )
 
 
 def _mask_secret(value: str) -> str:
@@ -497,6 +562,9 @@ class _ModelLinkSignal(QFrame):
 
     def sizeHint(self) -> QSize:
         return QSize(320, 96)
+
+    def uses_source_ports(self) -> bool:
+        return True
 
     def set_config(self, config: ConfigManager) -> None:
         self._profile = _model_link_profile(config)
@@ -638,9 +706,7 @@ class _ModelLinkSignal(QFrame):
             pulse_y = start.y() + (end.y() - start.y()) * max(0.0, min(1.0, local))
             painter.setPen(QPen(_alpha(_NODE_HOT, 94), 1.7))
             painter.drawLine(QPointF(max(left, pulse_x - span * 0.10), pulse_y), QPointF(pulse_x, pulse_y))
-            painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(_alpha(theme.FG, 92))
-            painter.drawEllipse(QPointF(pulse_x, pulse_y), 2.6, 2.6)
+            _paint_signal_pixel(painter, QPointF(pulse_x, pulse_y), 3.8, _alpha(theme.FG, 92))
 
         for index, (node, point) in enumerate(zip(nodes, points)):
             self._paint_node(painter, point, node["state"])
@@ -669,25 +735,16 @@ class _ModelLinkSignal(QFrame):
             "attention": _NODE_MID,
             "pending": theme.FG_FAINT,
         }.get(state, theme.FG_DIM)
-        radius = 7.4 if state == "attention" else 6.4
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(0, 0, 0, 50))
-        painter.drawEllipse(QPointF(point.x() + 1.4, point.y() + 2.0), radius + 3, radius + 3)
-
-        node_material = QLinearGradient(
-            QPointF(point.x() - radius, point.y() - radius),
-            QPointF(point.x() + radius, point.y() + radius),
+        width = 16.2 if state == "attention" else 13.8
+        height = 11.6 if state == "attention" else 9.8
+        _paint_source_port(
+            painter,
+            QRectF(point.x() - width / 2, point.y() - height / 2, width, height),
+            active=state != "pending",
+            emphasis=state == "attention",
+            tone=tone,
+            alpha=112 if state == "attention" else 72,
         )
-        node_material.setColorAt(0.0, QColor(255, 255, 255, 50 if state != "pending" else 26))
-        node_material.setColorAt(0.48, _alpha(tone, 124 if state != "pending" else 58))
-        node_material.setColorAt(1.0, QColor(0, 0, 0, 70))
-        painter.setBrush(QBrush(node_material))
-        painter.setPen(QPen(_alpha(tone, 132), 1))
-        painter.drawEllipse(point, radius, radius)
-        if state == "attention":
-            painter.setBrush(Qt.BrushStyle.NoBrush)
-            painter.setPen(QPen(_alpha(_NODE_HOT, 54), 0.9))
-            painter.drawEllipse(point, radius + 4.0, radius + 4.0)
 
 
 class _ConnectionSummary(QFrame):
