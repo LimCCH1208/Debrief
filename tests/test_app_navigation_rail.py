@@ -19,14 +19,17 @@ def test_app_navigation_rail_switches_active_view(monkeypatch) -> None:
     try:
         assert rail.accessibleName() == "debrief 主导航"
         assert rail.uses_source_ports()
+        assert rail.uses_route_coordinate_cells()
         assert rail._mark.uses_source_ports()
         assert rail._strip.uses_source_ports()
         assert rail._buttons["agent"].isChecked()
         assert all(button.uses_source_port() for button in rail._buttons.values())
         assert all(button.uses_source_glyph() for button in rail._buttons.values())
+        assert all(button.uses_route_coordinate_cell() for button in rail._buttons.values())
         assert rail._buttons["agent"].uses_source_aperture()
         assert rail._buttons["curriculum"].icon().isNull()
         assert "Agent source-port" in rail._buttons["agent"].accessibleDescription()
+        assert "坐标 01 MEM" in rail._buttons["agent"].accessibleDescription()
 
         rail.set_current("knowledge")
         assert rail._buttons["knowledge"].isChecked()
@@ -34,6 +37,7 @@ def test_app_navigation_rail_switches_active_view(monkeypatch) -> None:
         assert rail._strip.accessibleName() == "应用视图路线信号"
         assert "概念地图" in rail._strip.accessibleDescription()
         assert "当前视图: 概念地图" in rail._buttons["knowledge"].accessibleDescription()
+        assert "坐标 04 MAP" in rail._buttons["knowledge"].accessibleDescription()
         assert "可切换: 项目记忆" in rail._buttons["agent"].accessibleDescription()
 
         rail._buttons["curriculum"].click()
@@ -53,7 +57,9 @@ def test_app_navigation_rail_source_ports_do_not_use_round_visual_language() -> 
     assert "_paint_signal_pixel" in source
     assert "_paint_route_port" in source
     assert "_paint_view_glyph" in source
+    assert "_VIEW_COORDS" in source
     assert "uses_source_ports" in source
+    assert "uses_route_coordinate_cells" in source
     assert "load_icon" not in source
     assert "setIcon" not in source
     assert "drawRoundedRect" not in source

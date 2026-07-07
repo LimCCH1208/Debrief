@@ -773,6 +773,17 @@ Spline, Vercel, and Nothing without feeling cheap.
 - Curriculum reading progress now removes the native progress-bar dependency.
   The sidebar top bar keeps the same value/format behavior but renders progress
   as a self-painted source route with lesson nodes and PATH telemetry.
+- Global navigation now behaves as a route-coordinate runway rather than an
+  icon dock: each primary view exposes a small protocol coordinate such as
+  `01 MEM`, `02 PATH`, `03 ASK`, `04 MAP`, and `05 LOG`, while the center route
+  strip carries the active source scan. This keeps page switching close to
+  Codex/Cursor command chrome and Linear-style state clarity without adding
+  another decorative hero layer.
+- Top shell commands now use Debrief-owned source command cells instead of
+  desktop text buttons: `/CONFIG` and `/RESCAN` sit on a thin black-field command
+  line with hover-only local scans. Motion remains constrained to the active
+  system route, preserving the low-power rule while making the frame feel more
+  future-facing across every page, not only the entrance.
 
 ## Visual Evidence Captured
 

@@ -58,6 +58,7 @@ def test_main_window_mounts_app_navigation_rail(monkeypatch, tmp_path) -> None:
         assert isinstance(window._shell_commands, ShellCommandRail)
         assert window._shell_commands.accessibleName() == "debrief 顶部命令源线"
         assert window._shell_commands.uses_source_ports()
+        assert window._shell_commands.uses_source_command_runway()
         assert window._shell_root.findChild(AppNavigationRail) is window._app_nav
         assert window._shell_root.findChild(ShellCommandRail) is window._shell_commands
         assert window._app_nav._buttons["agent"].isChecked()
@@ -174,6 +175,8 @@ def test_shell_command_rail_emits_global_actions(monkeypatch) -> None:
         assert rail._reimport_btn.uses_source_port()
         assert rail._settings_btn.uses_source_glyph()
         assert rail._reimport_btn.uses_source_glyph()
+        assert rail._settings_btn.uses_source_command_cell()
+        assert rail._reimport_btn.uses_source_command_cell()
         assert rail._settings_btn.icon().isNull()
         assert rail._reimport_btn.icon().isNull()
 
@@ -193,5 +196,13 @@ def test_shell_command_rail_uses_source_glyphs_instead_of_toolbar_icons() -> Non
 
     assert "_paint_command_glyph" in source
     assert "uses_source_glyph" in source
+    assert "uses_source_command_runway" in source
+    assert "uses_source_command_cell" in source
+    assert "/CONFIG" in source
+    assert "/RESCAN" in source
     assert "load_icon" not in source
     assert "setIcon" not in source
+    assert "drawRoundedRect" not in source
+    assert "drawEllipse" not in source
+    assert "drawArc" not in source
+    assert "QRadialGradient" not in source

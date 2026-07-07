@@ -1,7 +1,7 @@
 """Top app-shell command rail for global Debrief actions."""
 from __future__ import annotations
 
-from PySide6.QtCore import QPointF, QRectF, QSize, Qt, Signal
+from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QBrush, QColor, QLinearGradient, QPainter, QPen
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QSizePolicy, QToolButton, QWidget
 
@@ -11,9 +11,11 @@ from . import theme
 class _ShellCommandButton(QToolButton):
     """Thin source-command button for global shell actions."""
 
-    def __init__(self, text: str, command_key: str, *, accessible_name: str, parent=None):
+    def __init__(self, text: str, command_key: str, *, command_code: str, accessible_name: str, parent=None):
         super().__init__(parent)
         self._command_key = command_key
+        self._command_code = command_code
+        self._phase = 0.0
         self.setObjectName("ShellCommandButton")
         self.setText(text)
         self.setAccessibleName(accessible_name)
@@ -25,7 +27,7 @@ class _ShellCommandButton(QToolButton):
         self.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
         self.setStyleSheet(
             "QToolButton#ShellCommandButton { background: transparent; border: none; "
-            f"color: {theme.FG_DIM}; padding: 0 12px; font-size: 11px; font-weight: 680; "
+            f"color: {theme.FG_DIM}; padding: 0 14px; font-size: 11px; font-weight: 680; "
             f"font-family: {theme.FONT_MONO}; }}"
             f"QToolButton#ShellCommandButton:hover {{ color: {theme.FG}; }}"
             f"QToolButton#ShellCommandButton:pressed {{ color: {theme.FG_FAINT}; }}"
@@ -37,20 +39,27 @@ class _ShellCommandButton(QToolButton):
     def uses_source_glyph(self) -> bool:
         return True
 
+    def uses_source_command_cell(self) -> bool:
+        return True
+
+    def set_animation_phase(self, phase: float) -> None:
+        self._phase = phase % 1.0
+        self.update()
+
     def sizeHint(self) -> QSize:
-        return QSize(max(92, len(self.text()) * 12 + 42), 31)
+        return QSize(max(106, len(self.text()) * 12 + 58), 31)
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-        rect = QRectF(self.rect()).adjusted(0.5, 4.5, -0.5, -4.5)
+        rect = QRectF(self.rect()).adjusted(0.5, 4.0, -0.5, -4.0)
         engaged = self.underMouse() or self.hasFocus() or self.isDown()
         pressed = self.isDown()
 
         fill = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        fill.setColorAt(0.0, QColor(255, 255, 255, 7 if engaged else 2))
-        fill.setColorAt(0.52, QColor(174, 231, 255, 5 if engaged else 1))
-        fill.setColorAt(1.0, QColor(0, 0, 0, 26 if pressed else 22))
+        fill.setColorAt(0.0, QColor(255, 255, 255, 6 if engaged else 1))
+        fill.setColorAt(0.52, QColor(174, 231, 255, 4 if engaged else 1))
+        fill.setColorAt(1.0, QColor(0, 0, 0, 24 if pressed else 18))
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QBrush(fill))
         painter.drawRect(rect.adjusted(1.0, 1.0, -1.0, -1.0))
@@ -60,6 +69,8 @@ class _ShellCommandButton(QToolButton):
         painter.drawLine(QPointF(rect.left() + 8, rect.top()), QPointF(rect.right() - 8, rect.top()))
         painter.setPen(QPen(QColor(174, 231, 255, 18 if engaged else 6), 0.5))
         painter.drawLine(QPointF(rect.left() + 8, rect.bottom()), QPointF(rect.right() - 8, rect.bottom()))
+        painter.setPen(QPen(QColor(255, 255, 255, 18 if engaged else 6), 0.42))
+        painter.drawLine(QPointF(rect.left() + 28, rect.top() + 4), QPointF(rect.left() + 28, rect.bottom() - 4))
 
         port = QRectF(rect.left() + 7, rect.center().y() - 3.5, 7, 7)
         painter.setPen(QPen(QColor(238, 242, 244, 80 if engaged else 34), 0.52))
@@ -70,15 +81,36 @@ class _ShellCommandButton(QToolButton):
 
         font = painter.font()
         font.setFamily(theme.FONT_MONO.split(",")[0].strip(' "'))
-        font.setPointSize(9)
+        font.setPointSize(7)
         font.setBold(True)
         painter.setFont(font)
+        painter.setPen(QColor(246, 248, 250, 176 if engaged else 86))
+        painter.drawText(
+            QRectF(rect.left() + 36, rect.top() + 1, rect.width() - 42, 10),
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+            self._command_code,
+        )
+
+        label_font = painter.font()
+        label_font.setFamily(theme.FONT_UI.split(",")[0].strip(' "'))
+        label_font.setPointSize(8)
+        label_font.setBold(True)
+        painter.setFont(label_font)
         painter.setPen(QColor(theme.FG if engaged else theme.FG_DIM))
         painter.drawText(
-            QRectF(rect.left() + 36, rect.top() + 1, rect.width() - 42, rect.height() - 2),
+            QRectF(rect.left() + 36, rect.top() + 11, rect.width() - 42, 11),
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
             self.text(),
         )
+
+        if engaged:
+            signal_x = rect.left() + 8.0 + (rect.width() - 16.0) * self._phase
+            scan = QLinearGradient(QPointF(signal_x - 24.0, rect.bottom()), QPointF(signal_x + 24.0, rect.bottom()))
+            scan.setColorAt(0.0, QColor(255, 255, 255, 0))
+            scan.setColorAt(0.5, QColor(214, 232, 238, 68))
+            scan.setColorAt(1.0, QColor(255, 255, 255, 0))
+            painter.setPen(QPen(QBrush(scan), 0.64))
+            painter.drawLine(QPointF(signal_x - 24.0, rect.bottom() - 0.6), QPointF(signal_x + 24.0, rect.bottom() - 0.6))
         painter.end()
 
     def _paint_command_glyph(self, painter: QPainter, rect: QRectF, *, engaged: bool) -> None:
@@ -170,6 +202,10 @@ class ShellCommandRail(QFrame):
 
     def __init__(self, parent=None):
         super().__init__(parent)
+        self._phase = 0.0
+        self._timer = QTimer(self)
+        self._timer.setInterval(220)
+        self._timer.timeout.connect(self._advance)
         self.setObjectName("ShellCommandRail")
         self.setAccessibleName("debrief 顶部命令源线")
         self.setMinimumHeight(38)
@@ -203,11 +239,11 @@ class ShellCommandRail(QFrame):
         root.addLayout(copy, 0)
         root.addStretch(1)
 
-        self._settings_btn = _ShellCommandButton("设置", "settings", accessible_name="打开模型链路设置")
+        self._settings_btn = _ShellCommandButton("设置", "settings", command_code="/CONFIG", accessible_name="打开模型链路设置")
         self._settings_btn.clicked.connect(self.settings_requested.emit)
         root.addWidget(self._settings_btn, 0, Qt.AlignmentFlag.AlignVCenter)
 
-        self._reimport_btn = _ShellCommandButton("重新扫描", "refresh", accessible_name="重新扫描当前项目")
+        self._reimport_btn = _ShellCommandButton("重新扫描", "refresh", command_code="/RESCAN", accessible_name="重新扫描当前项目")
         self._reimport_btn.clicked.connect(self.reimport_requested.emit)
         root.addWidget(self._reimport_btn, 0, Qt.AlignmentFlag.AlignVCenter)
 
@@ -215,6 +251,33 @@ class ShellCommandRail(QFrame):
 
     def uses_source_ports(self) -> bool:
         return True
+
+    def uses_source_command_runway(self) -> bool:
+        return True
+
+    def _advance(self) -> None:
+        if theme.reduce_motion_enabled():
+            self._sync_motion()
+            return
+        self._phase = (self._phase + 0.016) % 1.0
+        for button in (self._settings_btn, self._reimport_btn):
+            button.set_animation_phase(self._phase)
+        self.update()
+
+    def _sync_motion(self) -> None:
+        should_animate = self.isVisible() and not theme.reduce_motion_enabled()
+        if should_animate and not self._timer.isActive():
+            self._timer.start()
+        elif not should_animate and self._timer.isActive():
+            self._timer.stop()
+
+    def showEvent(self, event):  # noqa: N802 - Qt override
+        super().showEvent(event)
+        self._sync_motion()
+
+    def hideEvent(self, event):  # noqa: N802 - Qt override
+        self._timer.stop()
+        super().hideEvent(event)
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)
@@ -254,6 +317,14 @@ class ShellCommandRail(QFrame):
         for x in range(int(rect.left()) + 30, int(rect.right()) - 24, 54):
             painter.setBrush(QColor(255, 255, 255, 4))
             painter.drawRect(QRectF(x, rect.center().y() - 0.5, 1.0, 1.0))
+
+        signal_x = rect.left() + 42.0 + (rect.width() - 84.0) * self._phase
+        scan = QLinearGradient(QPointF(signal_x - 54.0, rect.bottom() - 0.8), QPointF(signal_x + 54.0, rect.bottom() - 0.8))
+        scan.setColorAt(0.0, QColor(255, 255, 255, 0))
+        scan.setColorAt(0.5, QColor(214, 232, 238, 18))
+        scan.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(scan), 0.5))
+        painter.drawLine(QPointF(signal_x - 54.0, rect.bottom() - 0.8), QPointF(signal_x + 54.0, rect.bottom() - 0.8))
         painter.end()
 
     def _sync_accessibility(self) -> None:
