@@ -99,6 +99,10 @@ Spline, Vercel, and Nothing without feeling cheap.
   lessons become coordinate rows made from hairline dividers, dim source nodes,
   and sparse evidence marks, while only the current/hovered lesson receives a
   faint surface and cold aperture glow.
+- Curriculum lesson navigation now uses source-route rows in code as well as
+  visuals: `LessonRouteRow`, `_lesson_rows`, and `source_route_surface` replace
+  the old row-card/product-surface wording, so the long-lived lesson sidebar is
+  an IDE route index rather than a set of course cards.
 - The main shell now uses one quiet bottom command dock instead of stacked
   sci-fi chrome: navigation carries the active cold light point, while status
   and evidence progress collapse into a low-profile system information line.

@@ -41,7 +41,7 @@ def _sample_curriculum():
     )
 
 
-def test_curriculum_sidebar_uses_repair_row_cards(monkeypatch) -> None:
+def test_curriculum_sidebar_uses_repair_route_rows(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication
 
@@ -52,6 +52,7 @@ def test_curriculum_sidebar_uses_repair_row_cards(monkeypatch) -> None:
         _LessonNodeGlyph,
         _LessonPartHeader,
         _LessonProgressRail,
+        _LessonRouteRow,
     )
 
     app = QApplication.instance() or QApplication([])
@@ -71,17 +72,20 @@ def test_curriculum_sidebar_uses_repair_row_cards(monkeypatch) -> None:
         assert "border: 1px solid" not in view._regen_btn.styleSheet()
         assert "QProgressBar::chunk" not in view._progress.styleSheet()
         assert view._progress.accessibleDescription() == "课程阅读进度: 1 / 3 已读"
-        assert set(view._lesson_cards) == {"l1", "l2", "l3"}
-        current_card = view._lesson_cards["l2"]
-        assert current_card._status_label.text() == "当前"
-        assert isinstance(current_card._node, _LessonNodeGlyph)
-        assert current_card._node.accessibleName() == "课程 source-port 02"
-        assert current_card._node.uses_source_port()
-        assert "source-port" in current_card._node.accessibleDescription()
-        assert "P2" in current_card._meta_label.text()
-        assert "概念3" in current_card._meta_label.text()
-        assert "证据1" in current_card._meta_label.text()
-        assert "证据1" in current_card.accessibleDescription()
+        assert set(view._lesson_rows) == {"l1", "l2", "l3"}
+        assert view._lesson_cards is view._lesson_rows
+        current_row = view._lesson_rows["l2"]
+        assert isinstance(current_row, _LessonRouteRow)
+        assert current_row.objectName() == "LessonRouteRow"
+        assert current_row._status_label.text() == "当前"
+        assert isinstance(current_row._node, _LessonNodeGlyph)
+        assert current_row._node.accessibleName() == "课程 source-port 02"
+        assert current_row._node.uses_source_port()
+        assert "source-port" in current_row._node.accessibleDescription()
+        assert "P2" in current_row._meta_label.text()
+        assert "概念3" in current_row._meta_label.text()
+        assert "证据1" in current_row._meta_label.text()
+        assert "证据1" in current_row.accessibleDescription()
         part_headers = [
             view._sidebar.itemWidget(view._sidebar.item(i))
             for i in range(view._sidebar.count())
@@ -101,7 +105,7 @@ def test_curriculum_sidebar_uses_repair_row_cards(monkeypatch) -> None:
         view.close()
 
 
-def test_curriculum_sidebar_card_opens_lesson(monkeypatch) -> None:
+def test_curriculum_sidebar_route_row_opens_lesson(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication
 
@@ -117,13 +121,13 @@ def test_curriculum_sidebar_card_opens_lesson(monkeypatch) -> None:
     app.processEvents()
 
     try:
-        view._lesson_cards["l2"].clicked.emit("l2")
+        view._lesson_rows["l2"].clicked.emit("l2")
         app.processEvents()
 
         assert opened == ["l2"]
         assert view._active_lesson_id == "l2"
-        assert view._lesson_cards["l2"]._active
-        assert not view._lesson_cards["l1"]._active
+        assert view._lesson_rows["l2"]._active
+        assert not view._lesson_rows["l1"]._active
     finally:
         view.close()
 
@@ -165,23 +169,23 @@ def test_curriculum_sidebar_state_cards(monkeypatch) -> None:
 
     try:
         default_item = view._sidebar.item(0)
-        default_card = view._sidebar.itemWidget(default_item)
-        assert isinstance(default_card, _SidebarStateCard)
-        assert default_card.accessibleName() == "等待项目接入"
-        assert isinstance(default_card._signal_strip, _SidebarSignalStrip)
-        assert not default_card._signal_strip._active
+        default_state = view._sidebar.itemWidget(default_item)
+        assert isinstance(default_state, _SidebarStateCard)
+        assert default_state.accessibleName() == "等待项目接入"
+        assert isinstance(default_state._signal_strip, _SidebarSignalStrip)
+        assert not default_state._signal_strip._active
 
         view.show_generating()
-        generating_card = view._sidebar.itemWidget(view._sidebar.item(0))
-        assert isinstance(generating_card, _SidebarStateCard)
-        assert generating_card.accessibleName() == "AI 正在设计课程路径"
-        assert generating_card._signal_strip._active
+        generating_state = view._sidebar.itemWidget(view._sidebar.item(0))
+        assert isinstance(generating_state, _SidebarStateCard)
+        assert generating_state.accessibleName() == "AI 正在设计课程路径"
+        assert generating_state._signal_strip._active
 
         view.show_error("模型返回格式错误")
-        error_card = view._sidebar.itemWidget(view._sidebar.item(0))
-        assert isinstance(error_card, _SidebarStateCard)
-        assert error_card.accessibleName() == "课程路径生成中断"
-        assert not error_card._signal_strip._active
+        error_state = view._sidebar.itemWidget(view._sidebar.item(0))
+        assert isinstance(error_state, _SidebarStateCard)
+        assert error_state.accessibleName() == "课程路径生成中断"
+        assert not error_state._signal_strip._active
     finally:
         view.close()
 
@@ -223,7 +227,7 @@ def test_curriculum_sidebar_no_project_state(monkeypatch) -> None:
         card = view._sidebar.itemWidget(item)
         assert isinstance(card, _SidebarStateCard)
         assert card.accessibleName() == "还没有可上课的项目"
-        assert not view._lesson_cards
+        assert not view._lesson_rows
     finally:
         view.close()
 
@@ -262,7 +266,7 @@ def test_curriculum_lesson_error_uses_repair_card(monkeypatch) -> None:
         assert "white" not in card._retry_btn.styleSheet().lower()
         assert card._lesson_label.text() == "从项目入口理解调用路径"
         assert "模型返回格式错误" in card._reason_label.text()
-        assert set(view._lesson_cards) == {"l1", "l2", "l3"}
+        assert set(view._lesson_rows) == {"l1", "l2", "l3"}
 
         card._retry_btn.click()
         app.processEvents()
@@ -283,4 +287,10 @@ def test_curriculum_view_source_ports_do_not_use_round_visual_language() -> None
     assert "glow" not in source
     assert "orbit" not in source
     assert "轨道" not in source
+    assert "LessonRowCard" not in source
+    assert "_paint_product_surface" not in source
+    assert "material" not in source
+    assert "Material" not in source
+    assert "product" not in source
+    assert "Product" not in source
     assert "uses_source_ports" in source

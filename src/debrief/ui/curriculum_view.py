@@ -90,7 +90,7 @@ class _ProjectHandoffRail(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 5.5, -0.5, -5.5)
 
-        _paint_product_surface(painter, rect, fill_alpha=3, edge_alpha=10, radius=8.0)
+        _paint_source_route_surface(painter, rect, fill_alpha=3, edge_alpha=10, radius=8.0)
         painter.setPen(QPen(QColor(255, 255, 255, 8), 0.7))
         painter.drawLine(QPointF(rect.left() + 12, rect.bottom() - 1.5), QPointF(rect.right() - 12, rect.bottom() - 1.5))
 
@@ -171,7 +171,7 @@ def _mono_font(point_size: int, weight: QFont.Weight = QFont.Weight.Normal) -> Q
     return font
 
 
-def _paint_product_surface(
+def _paint_source_route_surface(
     painter: QPainter,
     rect: QRectF,
     *,
@@ -184,18 +184,18 @@ def _paint_product_surface(
     base.setAlpha(128 if active else 76)
     painter.setPen(Qt.PenStyle.NoPen)
     painter.setBrush(base)
-    painter.drawRoundedRect(rect, radius, radius)
+    painter.drawRect(rect)
 
-    material = QLinearGradient(rect.topLeft(), rect.bottomRight())
-    material.setColorAt(0.0, QColor(255, 255, 255, min(13, fill_alpha + (5 if active else 2))))
-    material.setColorAt(0.48, QColor(255, 255, 255, max(1, fill_alpha // 3)))
-    material.setColorAt(1.0, QColor(0, 0, 0, 18 if active else 12))
-    painter.setBrush(QBrush(material))
-    painter.drawRoundedRect(rect.adjusted(0.5, 0.5, -0.5, -0.5), radius, radius)
+    source_layer = QLinearGradient(rect.topLeft(), rect.bottomRight())
+    source_layer.setColorAt(0.0, QColor(255, 255, 255, min(13, fill_alpha + (5 if active else 2))))
+    source_layer.setColorAt(0.48, QColor(255, 255, 255, max(1, fill_alpha // 3)))
+    source_layer.setColorAt(1.0, QColor(0, 0, 0, 18 if active else 12))
+    painter.setBrush(QBrush(source_layer))
+    painter.drawRect(rect.adjusted(0.5, 0.5, -0.5, -0.5))
 
     painter.setBrush(Qt.BrushStyle.NoBrush)
     painter.setPen(QPen(QColor(255, 255, 255, edge_alpha + (8 if active else 0)), 0.64))
-    painter.drawRoundedRect(rect, radius, radius)
+    painter.drawRect(rect)
 
 
 def _paint_signal_pixel(painter: QPainter, center: QPointF, size: float, color: QColor) -> None:
@@ -256,7 +256,7 @@ def _status_code(status: str) -> str:
 
 
 class _LessonProgressRail(QProgressBar):
-    """Material lesson-progress rail for the always-visible curriculum top bar."""
+    """Source-route progress rail for the always-visible curriculum top bar."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -273,7 +273,7 @@ class _LessonProgressRail(QProgressBar):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 2.5, -0.5, -2.5)
 
-        _paint_product_surface(painter, rect, fill_alpha=3, edge_alpha=9, radius=8.0)
+        _paint_source_route_surface(painter, rect, fill_alpha=3, edge_alpha=9, radius=8.0)
 
         track = QRectF(rect.left() + 10, rect.bottom() - 7.5, rect.width() - 20, 2.4)
         painter.setPen(Qt.PenStyle.NoPen)
@@ -443,8 +443,8 @@ class _LessonNodeGlyph(QFrame):
         painter.end()
 
 
-class _LessonRowCard(QFrame):
-    """Calm repair-path row used inside the curriculum sidebar."""
+class _LessonRouteRow(QFrame):
+    """Source-route row used inside the curriculum sidebar."""
 
     clicked = Signal(str)
 
@@ -454,7 +454,7 @@ class _LessonRowCard(QFrame):
         self._index = index
         self._active = False
         self._hover = False
-        self.setObjectName("LessonRowCard")
+        self.setObjectName("LessonRouteRow")
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, False)
         self.setMouseTracking(True)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -528,7 +528,7 @@ class _LessonRowCard(QFrame):
         title_color = theme.FG if self._active else "#E4E6EB"
         meta_color = theme.FG_DIM if self._active else theme.FG_FAINT
         self.setStyleSheet(
-            "QFrame#LessonRowCard { background: transparent; border: none; }"
+            "QFrame#LessonRouteRow { background: transparent; border: none; }"
         )
         self._title.setStyleSheet(
             f"color: {title_color}; background: transparent; "
@@ -558,7 +558,7 @@ class _LessonRowCard(QFrame):
 
         engaged = self._active or self._hover or self.hasFocus()
         if engaged:
-            _paint_product_surface(
+            _paint_source_route_surface(
                 painter,
                 rect,
                 active=self._active or self.hasFocus(),
@@ -660,7 +660,7 @@ class _LessonRowCard(QFrame):
 
 
 class _LessonPartHeader(QFrame):
-    """Dematerialized section chip between lesson-path groups."""
+    """Source-line section chip between lesson-path groups."""
 
     def __init__(self, part: int, title: str, parent=None):
         super().__init__(parent)
@@ -677,7 +677,7 @@ class _LessonPartHeader(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 3.5, -0.5, -2.5)
 
-        _paint_product_surface(painter, rect, fill_alpha=2, edge_alpha=7, radius=7.0)
+        _paint_source_route_surface(painter, rect, fill_alpha=2, edge_alpha=7, radius=7.0)
         rail = QLinearGradient(
             QPointF(rect.left() + 8, rect.center().y()),
             QPointF(rect.right() - 8, rect.center().y()),
@@ -764,7 +764,7 @@ class _SidebarSignalStrip(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 5.5, -0.5, -5.5)
 
-        _paint_product_surface(
+        _paint_source_route_surface(
             painter,
             rect,
             active=self._active,
@@ -860,7 +860,7 @@ class _SidebarStateCard(QFrame):
         active = self._tone == "accent"
         risk = self._tone == "risk"
 
-        _paint_product_surface(
+        _paint_source_route_surface(
             painter,
             rect,
             active=active,
@@ -930,7 +930,7 @@ class _LessonIssueSignal(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
 
-        _paint_product_surface(painter, rect, fill_alpha=4, edge_alpha=12, radius=8.0)
+        _paint_source_route_surface(painter, rect, fill_alpha=4, edge_alpha=12, radius=8.0)
 
         floor = QRectF(rect.left() + 16, rect.bottom() - 50, rect.width() - 32, 36)
         vanishing = QPointF(rect.center().x(), floor.top() - 18)
@@ -1042,7 +1042,7 @@ class _LessonRetryCommandButton(QPushButton):
         engaged = enabled and (self.underMouse() or self.hasFocus() or self.isDown())
         pressed = enabled and self.isDown()
 
-        _paint_product_surface(
+        _paint_source_route_surface(
             painter,
             rect,
             active=engaged,
@@ -1116,7 +1116,7 @@ class _CurriculumRegenerateCommandButton(QPushButton):
         engaged = enabled and (self.underMouse() or self.hasFocus() or self.isDown())
         pressed = enabled and self.isDown()
 
-        _paint_product_surface(
+        _paint_source_route_surface(
             painter,
             rect,
             active=engaged,
@@ -1293,7 +1293,7 @@ class _LessonIssueCard(QFrame):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-        _paint_product_surface(painter, rect, fill_alpha=4, edge_alpha=13, radius=9.0)
+        _paint_source_route_surface(painter, rect, fill_alpha=4, edge_alpha=13, radius=9.0)
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QColor(255, 255, 255, 28))
         painter.drawRoundedRect(QRectF(rect.left() + 1, rect.top() + 22, 1.2, rect.height() - 44), 0.6, 0.6)
@@ -1314,7 +1314,8 @@ class CurriculumView(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         self._curriculum: Curriculum | None = None
-        self._lesson_cards: dict[str, _LessonRowCard] = {}
+        self._lesson_rows: dict[str, _LessonRouteRow] = {}
+        self._lesson_cards = self._lesson_rows  # Backward-compatible alias for older controller code.
         self._active_lesson_id: str | None = None
         self._lesson_error_card: _LessonIssueCard | None = None
         self._phase = 0.0
@@ -1647,7 +1648,7 @@ class CurriculumView(QWidget):
 
     def _refresh_sidebar(self) -> None:
         self._sidebar.clear()
-        self._lesson_cards.clear()
+        self._lesson_rows.clear()
         if not self._curriculum:
             return
         total = len(self._curriculum.skeleton)
@@ -1675,10 +1676,10 @@ class CurriculumView(QWidget):
                 prev_part = spec.part
             item = _LessonListItem(spec, i)
             self._sidebar.addItem(item)
-            card = _LessonRowCard(spec, i)
-            card.clicked.connect(self._on_lesson_card_clicked)
-            self._sidebar.setItemWidget(item, card)
-            self._lesson_cards[spec.id] = card
+            row = _LessonRouteRow(spec, i)
+            row.clicked.connect(self._on_lesson_row_clicked)
+            self._sidebar.setItemWidget(item, row)
+            self._lesson_rows[spec.id] = row
         if self._active_lesson_id:
             self._set_active_lesson(self._active_lesson_id)
 
@@ -1691,7 +1692,7 @@ class CurriculumView(QWidget):
         tone: str = "neutral",
     ) -> None:
         self._sidebar.clear()
-        self._lesson_cards.clear()
+        self._lesson_rows.clear()
         item = QListWidgetItem()
         item.setFlags(Qt.ItemFlag.NoItemFlags)
         item.setSizeHint(QSize(0, 168))
@@ -1802,15 +1803,15 @@ class CurriculumView(QWidget):
 
     def _set_active_lesson(self, lesson_id: str | None) -> None:
         self._active_lesson_id = lesson_id
-        for lid, card in self._lesson_cards.items():
-            card.set_active(lid == lesson_id)
+        for lid, row in self._lesson_rows.items():
+            row.set_active(lid == lesson_id)
 
     def _on_sidebar_clicked(self, item: QListWidgetItem) -> None:
         if not isinstance(item, _LessonListItem):
             return
         self._open_lesson(item.spec.id)
 
-    def _on_lesson_card_clicked(self, lesson_id: str) -> None:
+    def _on_lesson_row_clicked(self, lesson_id: str) -> None:
         for i in range(self._sidebar.count()):
             item = self._sidebar.item(i)
             if isinstance(item, _LessonListItem) and item.spec.id == lesson_id:
