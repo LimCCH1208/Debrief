@@ -96,6 +96,10 @@ Vercel, and Nothing without feeling cheap.
   the selected lesson is framed as a soft target lens, the tooltip becomes a
   quiet translucent route panel, and a single thin guide path connects action
   to context without scanner-like chrome.
+- The first-open Agent entry now uses a unified source-wafer icon system:
+  Claude Code, Codex, Cursor, VS Code, and Hermes read as distinct memory
+  apertures inside one protocol, while the page surfaces retreat from gray
+  slabs back into low-opacity black fields and hairline signals.
 
 ## Visual Evidence Captured
 
