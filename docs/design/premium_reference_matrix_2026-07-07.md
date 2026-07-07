@@ -624,6 +624,10 @@ Spline, Vercel, and Nothing without feeling cheap.
 - Model settings now follow the same source-console base: hero shell, model
   link signal, form panel, input slots, and save/cancel commands inherit one
   scan/spine layer so first-run configuration feels like the same lab system.
+- Project import issue diagnostics now inherit the same source-console base:
+  recovery frames, local-path fields, evidence lattice, and return command share
+  one scan/spine layer instead of local one-off side strips, making intake
+  failures feel like a precise IDE diagnostic state.
 
 ## Visual Evidence Captured
 

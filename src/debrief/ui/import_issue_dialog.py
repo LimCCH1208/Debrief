@@ -96,6 +96,7 @@ def _paint_source_field_surface(
     active: bool = False,
     fill_alpha: int = 5,
     edge_alpha: int = 14,
+    signal_alpha: int | None = None,
 ) -> None:
     base = QColor(theme.BG_ELEVATED if active else theme.BG_PANEL)
     base.setAlpha(min(168, 78 + fill_alpha * 7 + (34 if active else 0)))
@@ -113,6 +114,46 @@ def _paint_source_field_surface(
     painter.setBrush(Qt.BrushStyle.NoBrush)
     painter.setPen(QPen(QColor(255, 255, 255, edge_alpha + (10 if active else 0)), 0.74))
     painter.drawRect(rect)
+    _paint_source_scan_spine(
+        painter,
+        rect,
+        signal_alpha=(edge_alpha + (8 if active else 0)) if signal_alpha is None else signal_alpha,
+    )
+
+
+def _paint_source_scan_spine(
+    painter: QPainter,
+    rect: QRectF,
+    *,
+    signal_alpha: int = 12,
+) -> None:
+    bottom = QLinearGradient(
+        QPointF(rect.left() + 12, rect.bottom() - 1.4),
+        QPointF(rect.right() - 12, rect.bottom() - 1.4),
+    )
+    bottom.setColorAt(0.0, QColor(255, 255, 255, 0))
+    bottom.setColorAt(0.24, QColor(255, 255, 255, max(2, signal_alpha // 3)))
+    bottom.setColorAt(0.72, QColor(186, 224, 244, max(2, signal_alpha // 4)))
+    bottom.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setPen(QPen(QBrush(bottom), 0.56))
+    painter.drawLine(
+        QPointF(rect.left() + 12, rect.bottom() - 1.4),
+        QPointF(rect.right() - 12, rect.bottom() - 1.4),
+    )
+
+    spine = QLinearGradient(
+        QPointF(rect.left() + 2.0, rect.top() + 13),
+        QPointF(rect.left() + 2.0, rect.bottom() - 13),
+    )
+    spine.setColorAt(0.0, QColor(255, 255, 255, 0))
+    spine.setColorAt(0.40, QColor(238, 242, 244, max(5, signal_alpha)))
+    spine.setColorAt(0.72, QColor(186, 224, 244, max(2, signal_alpha // 2)))
+    spine.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(QBrush(spine))
+    painter.drawRect(
+        QRectF(rect.left() + 2.0, rect.top() + 13, 1.0, max(1.0, rect.height() - 26))
+    )
 
 
 def _paint_corner_brackets(
@@ -181,10 +222,6 @@ class _ImportReturnButton(QPushButton):
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QColor(255, 255, 255, 11))
             painter.drawRect(rect.adjusted(1, 1, -1, -1))
-
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(_alpha(_NODE_HOT, 70 if engaged else 32 if enabled else 12))
-        painter.drawRect(QRectF(rect.left() + 2, rect.top() + 11, 1.1, rect.height() - 22))
 
         node = QPointF(rect.left() + 17, rect.center().y())
         _paint_source_port(
@@ -539,14 +576,12 @@ class _ImportPanelFrame(QFrame):
         fill_alpha: int = 5,
         frame_alpha: int = 18,
         signal_alpha: int = 24,
-        left_signal: bool = False,
         parent: QWidget | None = None,
     ):
         super().__init__(parent)
         self._fill_alpha = fill_alpha
         self._frame_alpha = frame_alpha
         self._signal_alpha = signal_alpha
-        self._left_signal = left_signal
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, False)
         self.setStyleSheet("background: transparent; border: none; QLabel { background: transparent; }")
 
@@ -555,18 +590,14 @@ class _ImportPanelFrame(QFrame):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-        _ = self._signal_alpha
         _paint_source_field_surface(
             painter,
             rect,
             fill_alpha=max(1, self._fill_alpha),
             edge_alpha=max(6, min(18, self._frame_alpha)),
+            signal_alpha=max(5, min(32, self._signal_alpha)),
         )
         _paint_corner_brackets(painter, rect, alpha=max(42, min(84, self._frame_alpha * 3)), span=16, inset=7)
-        if self._left_signal:
-            painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(_alpha(_NODE_HOT, 54))
-            painter.drawRect(QRectF(rect.left() + 2, rect.top() + 14, 1.1, rect.height() - 28))
         painter.end()
 
 
@@ -638,7 +669,7 @@ class ProjectImportIssueDialog(QDialog):
         hero_layout.addWidget(self._rail, 5)
         layout.addWidget(hero)
 
-        path_box = _ImportPanelFrame(fill_alpha=4, frame_alpha=15, signal_alpha=16, left_signal=True)
+        path_box = _ImportPanelFrame(fill_alpha=4, frame_alpha=15, signal_alpha=16)
         path_box.setObjectName("ImportIssuePath")
         path_layout = QVBoxLayout(path_box)
         path_layout.setContentsMargins(12, 10, 12, 10)
