@@ -8,6 +8,7 @@ Cache 到平台数据目录/debrief/agent-icons/<id>.png, 第二次启动直接�
 """
 from __future__ import annotations
 
+import math
 import os
 import platform
 from pathlib import Path
@@ -46,37 +47,37 @@ def _bundled_asset(filename: str) -> str | None:
     return None
 
 
-# (id, 显示名, 品牌色 RGB, fallback 圆内文本, 优先从本地拷的真 logo 路径)
+# (id, 显示名, 品牌色 RGB, debrief protocol code, 优先从本地拷的真 logo 路径)
 # local_paths 第 1 项是项目内 assets/agents/ 官方 logo (最高优先); 后面才走机器路径; 都没找到才走 PIL fallback.
 AGENT_BRAND = {
     "claude_code": {
         "name": "Claude Code",
         "color": (217, 119, 6),
-        "display_text": "Claude\nCode",
+        "display_text": "CC",
         "local_paths": [_bundled_asset("claude.png")],  # 橙色辐射星形 (Claude 经典标志)
     },
     "cursor": {
         "name": "Cursor",
         "color": (138, 92, 246),
-        "display_text": "Cursor",
+        "display_text": "CR",
         "local_paths": [_bundled_asset("cursor.ico")],
     },
     "codex": {
         "name": "Codex",
         "color": (18, 18, 22),
-        "display_text": "Codex",
+        "display_text": "CX",
         "local_paths": [_bundled_asset("openai.png")],
     },
     "hermes": {
         "name": "Hermes",
         "color": (215, 132, 178),
-        "display_text": "Hermes",
+        "display_text": "HM",
         "local_paths": [r"C:\Users\17583\.hermes-desktop\hermes.ico"],
     },
     "vscode": {
         "name": "VSCode",
         "color": (37, 99, 235),
-        "display_text": "VSCode",
+        "display_text": "VS",
         "local_paths": [
             _bundled_asset("vscode.ico"),
             r"C:\Users\17583\AppData\Local\Programs\Microsoft VS Code\resources\app\resources\win32\code_70x70.png",
@@ -102,10 +103,89 @@ def _load_bold_font(font_size: int):
     return ImageFont.load_default()
 
 
+def _draw_pil_sigil(d, code: str, cx: int, cy: int, unit: float) -> None:
+    """Draw the same provider-neutral line language used by AgentDiscoveryView."""
+    hot = (246, 248, 250, 214)
+    dim = (246, 248, 250, 126)
+    ghost = (246, 248, 250, 72)
+    width = max(1, int(unit * 0.095))
+
+    def pt(x: float, y: float) -> tuple[int, int]:
+        return (int(round(cx + x * unit)), int(round(cy + y * unit)))
+
+    if code == "CC":
+        nodes = [
+            (math.cos(angle) * 0.92, math.sin(angle) * 0.70)
+            for angle in (-1.10, -0.20, 0.72, 2.18, 3.22)
+        ]
+        for node in nodes:
+            d.line([pt(0, 0), pt(*node)], fill=dim, width=max(1, width))
+        for a, b in zip(nodes, nodes[1:]):
+            d.line([pt(*a), pt(*b)], fill=ghost, width=max(1, width))
+        d.line([pt(-0.30, 0), pt(0.30, 0)], fill=hot, width=width)
+        d.line([pt(0, -0.28), pt(0, 0.28)], fill=hot, width=width)
+        for index, node in enumerate(nodes):
+            radius = int(unit * (0.13 if index == 1 else 0.095))
+            x, y = pt(*node)
+            d.ellipse([(x - radius, y - radius), (x + radius, y + radius)], outline=hot if index == 1 else dim, width=max(1, width))
+        center_r = int(unit * 0.13)
+        d.ellipse([(cx - center_r, cy - center_r), (cx + center_r, cy + center_r)], outline=hot, width=max(1, width))
+        return
+
+    if code == "CX":
+        poly = [pt(0, -1.0), pt(0.96, -0.10), pt(0.54, 0.92), pt(-0.54, 0.92), pt(-0.96, -0.10)]
+        d.line(poly + [poly[0]], fill=hot, width=width)
+        spine = pt(0, 0.25)
+        for p in (poly[0], poly[1], poly[4], pt(0, 0.88)):
+            d.line([p, spine], fill=dim, width=max(1, width))
+        d.line([pt(-0.50, -0.52), pt(0.50, -0.52)], fill=ghost, width=max(1, width))
+        d.line([pt(-0.68, 0.27), pt(0.68, 0.27)], fill=ghost, width=max(1, width))
+        d.line([pt(-0.32, -0.06), pt(-0.08, 0.18), pt(-0.32, 0.42)], fill=hot, width=width)
+        d.line([pt(0.16, 0.42), pt(0.44, -0.08)], fill=hot, width=width)
+        return
+
+    if code == "CR":
+        path = [pt(-0.82, -1.0), pt(1.06, -0.06), pt(0.15, 0.13), pt(0.52, 1.02), pt(-0.18, 0.71), pt(-0.82, -1.0)]
+        d.line(path, fill=hot, width=width)
+        d.line([pt(0.04, 0.28), pt(0.90, 1.08)], fill=dim, width=max(1, width))
+        d.line([pt(-0.50, -0.37), pt(0.32, -0.12)], fill=dim, width=max(1, width))
+        d.arc([pt(-1.08, 0.42), pt(0.92, 1.12)], start=198, end=344, fill=ghost, width=max(1, width))
+        d.line([pt(1.02, 0.15), pt(1.02, 0.82)], fill=hot, width=width)
+        return
+
+    if code == "VS":
+        d.line([pt(-1.0, 0), pt(-0.25, -0.82)], fill=hot, width=width)
+        d.line([pt(-1.0, 0), pt(-0.25, 0.82)], fill=hot, width=width)
+        d.line([pt(-0.25, -0.82), pt(0.92, -0.42)], fill=hot, width=width)
+        d.line([pt(-0.25, 0.82), pt(0.92, 0.42)], fill=hot, width=width)
+        d.line([pt(0.92, -0.42), pt(0.92, 0.42)], fill=hot, width=width)
+        d.line([pt(-0.25, -0.82), pt(-0.25, 0.82)], fill=dim, width=max(1, width))
+        return
+
+    if code == "HM":
+        # Hermes is represented as a routed session spine rather than a brand mark.
+        d.arc([pt(-1.05, -0.95), pt(1.04, 0.80)], start=328, end=148, fill=hot, width=width)
+        d.line([pt(-1.05, -0.67), pt(0.98, -0.67)], fill=dim, width=max(1, width))
+        d.line([pt(-0.98, 0.67), pt(1.05, 0.67)], fill=dim, width=max(1, width))
+        d.line([pt(-0.78, -0.67), pt(-0.48, -0.18)], fill=dim, width=max(1, width))
+        d.line([pt(0.73, 0.67), pt(0.44, 0.18)], fill=dim, width=max(1, width))
+        for x, y in ((-1.05, -0.67), (0.98, -0.67), (-0.98, 0.67), (1.05, 0.67)):
+            px, py = pt(x, y)
+            radius = max(2, int(unit * 0.09))
+            d.ellipse([(px - radius, py - radius), (px + radius, py + radius)], outline=hot, width=max(1, width))
+        return
+
+    d.ellipse([pt(-0.56, -0.56), pt(0.56, 0.56)], outline=hot, width=width)
+    d.line([pt(-0.92, 0), pt(0.92, 0)], fill=dim, width=max(1, width))
+    d.line([pt(0, -0.92), pt(0, 0.92)], fill=dim, width=max(1, width))
+
+
 def _make_letter_icon(color_rgb: tuple, text: str, size: int = 256) -> "Image.Image":
     """PIL 画 debrief 统一来源协议图标.
 
     保留函数名是为了兼容旧调用, 但输出已经不是品牌色字母圆。
+    缓存 PNG 与入口页 Agent aperture 保持一致: 中央是 provider 细线
+    sigil, 小型 code 只作为识别标签。
     """
     from PIL import Image, ImageDraw
     img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
@@ -135,6 +215,11 @@ def _make_letter_icon(color_rgb: tuple, text: str, size: int = 256) -> "Image.Im
 
     cx = cy = size // 2
     r = int(size * 0.245)
+    accent = tuple(int(channel * 0.16 + 246 * 0.84) for channel in color_rgb[:3])
+    d.ellipse(
+        [(cx - int(r * 1.28), cy - int(r * 1.03)), (cx + int(r * 1.28), cy + int(r * 1.03))],
+        fill=(accent[0], accent[1], accent[2], 12),
+    )
     d.ellipse(
         [(cx - r, cy - r), (cx + r, cy + r)],
         outline=(246, 248, 250, 118),
@@ -145,14 +230,44 @@ def _make_letter_icon(color_rgb: tuple, text: str, size: int = 256) -> "Image.Im
         outline=(246, 248, 250, 48),
         width=max(1, int(size * 0.006)),
     )
+    d.arc(
+        [(cx - r - 9, cy - r - 9), (cx + r + 9, cy + r + 9)],
+        28,
+        106,
+        fill=(accent[0], accent[1], accent[2], 126),
+        width=max(1, int(size * 0.006)),
+    )
+    d.arc(
+        [(cx - r - 9, cy - r - 9), (cx + r + 9, cy + r + 9)],
+        210,
+        272,
+        fill=(246, 248, 250, 82),
+        width=max(1, int(size * 0.005)),
+    )
 
     code = "".join(ch for ch in text.upper() if ch.isalnum())[:2] or "AI"
-    font = _load_bold_font(int(size * 0.13))
+    _draw_pil_sigil(d, code, cx, cy, size * 0.115)
+
+    font = _load_bold_font(int(size * 0.072))
     bbox = d.textbbox((0, 0), code, font=font)
+    label_pad_x = int(size * 0.045)
+    label_pad_y = int(size * 0.024)
+    label_x = size - pad - (bbox[2] - bbox[0]) - label_pad_x * 2
+    label_y = pad + int(size * 0.065)
+    d.rounded_rectangle(
+        [
+            (label_x, label_y),
+            (size - pad, label_y + (bbox[3] - bbox[1]) + label_pad_y * 2),
+        ],
+        radius=int(size * 0.032),
+        fill=(0, 0, 0, 70),
+        outline=(246, 248, 250, 42),
+        width=max(1, int(size * 0.004)),
+    )
     d.text(
-        (cx - (bbox[2] - bbox[0]) / 2, cy - (bbox[3] - bbox[1]) / 2 - int(size * 0.006)),
+        (label_x + label_pad_x, label_y + label_pad_y - int(size * 0.002)),
         code,
-        fill=(246, 248, 250, 218),
+        fill=(246, 248, 250, 198),
         font=font,
     )
 

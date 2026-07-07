@@ -115,9 +115,13 @@ Vercel, and Nothing without feeling cheap.
   the outer module chrome is reduced to a near-invisible boundary while the
   memory nodes, dotted space, and source route carry the page's first signal.
 - Agent source selection now reads as black-field source nodes rather than
-  gray product cards: the icon wafer, provenance rail, project-count ring, and
-  active route line sit on a near-black plane with only local light and
+  gray product cards: the source aperture, provenance rail, project-count ring,
+  and active route line sit on a near-black plane with only local light and
   hairline depth.
+- Cached Agent PNGs now mirror the first-open source aperture language instead
+  of falling back to letter badges: each provider uses the same circular
+  aperture, dot field, protocol code, and fine-line sigil system as the Agent
+  selection row.
 - The practice sandbox now behaves like a code lab bench rather than a framed
   desktop panel: the editor viewport, run command, output receipt, and
   verification rail share near-black planes, low-power grid lines, and a single
