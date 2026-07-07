@@ -122,6 +122,7 @@ def test_inline_review_source_ports_do_not_use_round_glow_language() -> None:
     )
     for term in banned_terms:
         assert term not in source
+    assert "_paint_source_scan_spine" in source
 
 
 def test_inline_review_signal_respects_reduce_motion(monkeypatch) -> None:

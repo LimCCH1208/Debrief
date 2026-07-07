@@ -75,10 +75,6 @@ class _InlineSubmitButton(QPushButton):
             corner=10.0,
         )
 
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(_tone(_NODE_HOT, 104 if engaged else 58 if enabled else 18))
-        painter.drawRect(QRectF(rect.left() + 1.2, rect.top() + 8, 1.1, rect.height() - 16))
-
         node = QPointF(rect.left() + 18, rect.center().y())
         _paint_source_port(
             painter,
@@ -169,10 +165,6 @@ class _InlineCollapseButton(QPushButton):
             signal_alpha=23 if engaged else 10 if enabled else 4,
             corner=10.0,
         )
-
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(_tone(_NODE_MID, 88 if engaged else 38 if enabled else 14))
-        painter.drawRect(QRectF(rect.left() + 1.2, rect.top() + 8, 1.1, rect.height() - 16))
 
         node = QPointF(rect.left() + 17, rect.center().y())
         _paint_source_port(
@@ -328,6 +320,41 @@ def _paint_top_signal(painter: QPainter, rect: QRectF, *, alpha: int = 24) -> No
     painter.drawLine(QPointF(rect.left() + 18, rect.top() + 1.2), QPointF(rect.right() - 18, rect.top() + 1.2))
 
 
+def _paint_source_scan_spine(
+    painter: QPainter,
+    rect: QRectF,
+    *,
+    signal_alpha: int = 12,
+) -> None:
+    bottom = QLinearGradient(
+        QPointF(rect.left() + 12, rect.bottom() - 1.4),
+        QPointF(rect.right() - 12, rect.bottom() - 1.4),
+    )
+    bottom.setColorAt(0.0, QColor(255, 255, 255, 0))
+    bottom.setColorAt(0.24, QColor(255, 255, 255, max(2, signal_alpha // 3)))
+    bottom.setColorAt(0.72, QColor(186, 224, 244, max(2, signal_alpha // 4)))
+    bottom.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setPen(QPen(QBrush(bottom), 0.56))
+    painter.drawLine(
+        QPointF(rect.left() + 12, rect.bottom() - 1.4),
+        QPointF(rect.right() - 12, rect.bottom() - 1.4),
+    )
+
+    spine = QLinearGradient(
+        QPointF(rect.left() + 2.0, rect.top() + 13),
+        QPointF(rect.left() + 2.0, rect.bottom() - 13),
+    )
+    spine.setColorAt(0.0, QColor(255, 255, 255, 0))
+    spine.setColorAt(0.40, QColor(238, 242, 244, max(5, signal_alpha)))
+    spine.setColorAt(0.72, QColor(186, 224, 244, max(2, signal_alpha // 2)))
+    spine.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(QBrush(spine))
+    painter.drawRect(
+        QRectF(rect.left() + 2.0, rect.top() + 13, 1.0, max(1.0, rect.height() - 26))
+    )
+
+
 def _paint_source_field(
     painter: QPainter,
     rect: QRectF,
@@ -359,17 +386,7 @@ def _paint_source_field(
 
     _paint_corner_frame(painter, rect, alpha=frame_alpha, corner=corner)
     _paint_top_signal(painter, rect, alpha=signal_alpha)
-    lower = QLinearGradient(QPointF(rect.left() + 18, rect.bottom() - 1.2), QPointF(rect.right() - 18, rect.bottom() - 1.2))
-    lower.setColorAt(0.0, QColor(255, 255, 255, 0))
-    lower.setColorAt(0.42, QColor(255, 255, 255, max(2, signal_alpha // 3)))
-    lower.setColorAt(0.72, _tone(_NODE_MID, max(1, signal_alpha // 5)))
-    lower.setColorAt(1.0, QColor(255, 255, 255, 0))
-    painter.setPen(QPen(QBrush(lower), 0.52))
-    painter.drawLine(QPointF(rect.left() + 18, rect.bottom() - 1.2), QPointF(rect.right() - 18, rect.bottom() - 1.2))
-    if rect.height() > 34:
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(_tone(_NODE_HOT, max(8, min(38, signal_alpha))))
-        painter.drawRect(QRectF(rect.left() + 1.0, rect.top() + 12.0, 1.0, rect.height() - 24.0))
+    _paint_source_scan_spine(painter, rect, signal_alpha=signal_alpha)
 
 
 def _shorten(text: str, limit: int) -> str:
@@ -462,17 +479,6 @@ class _InlineQuestionSourceSlot(QFrame):
             signal_alpha=27 if active else 10,
             corner=11.0,
         )
-
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(_tone(tone, 138 if active else 78))
-        painter.drawRect(QRectF(rect.left() + 2, rect.top() + 9, 1.2, rect.height() - 18))
-
-        floor = QLinearGradient(QPointF(rect.left() + 14, rect.bottom() - 6), QPointF(rect.right() - 14, rect.bottom() - 6))
-        floor.setColorAt(0.0, QColor(255, 255, 255, 0))
-        floor.setColorAt(0.5, QColor(255, 255, 255, 48 if active else 22))
-        floor.setColorAt(1.0, QColor(255, 255, 255, 0))
-        painter.setPen(QPen(QBrush(floor), 0.9))
-        painter.drawLine(QPointF(rect.left() + 14, rect.bottom() - 6.0), QPointF(rect.right() - 14, rect.bottom() - 6.0))
 
         if rect.width() >= 190:
             glyph = QRectF(rect.right() - 48, rect.top() + 8, 34, rect.height() - 16)
@@ -792,9 +798,6 @@ class _InlineReviewRecoveryField(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, False)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
         _paint_source_field(painter, rect, fill_alpha=5, frame_alpha=16, signal_alpha=18, corner=12.0)
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(_tone(_NODE_WARN, 46))
-        painter.drawRect(QRectF(rect.left() + 1, rect.top() + 10, 1.2, rect.height() - 20))
         painter.end()
 
 
@@ -901,13 +904,6 @@ class InlineReviewWidget(QFrame):
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
 
         _paint_source_field(painter, rect, fill_alpha=5, frame_alpha=17, signal_alpha=24, corner=14.0)
-
-        floor = QLinearGradient(QPointF(rect.left() + 14, rect.bottom() - 2), QPointF(rect.right() - 14, rect.bottom() - 2))
-        floor.setColorAt(0.0, QColor(255, 255, 255, 0))
-        floor.setColorAt(0.5, QColor(255, 255, 255, 22))
-        floor.setColorAt(1.0, QColor(255, 255, 255, 0))
-        painter.setPen(QPen(QBrush(floor), 1.0))
-        painter.drawLine(QPointF(rect.left() + 14, rect.bottom() - 2), QPointF(rect.right() - 14, rect.bottom() - 2))
         painter.end()
 
     def _status_qss(self, color: str, background: str) -> str:

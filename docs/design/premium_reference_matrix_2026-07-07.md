@@ -651,6 +651,10 @@ Spline, Vercel, and Nothing without feeling cheap.
 - Code/chat repair context ribbon now inherits the same source-console base:
   project memory copy, code evidence route, AI question state, and practice
   write-back sit on one scan/spine surface instead of local underline accents.
+- Inline paragraph review now inherits the same source-console base:
+  question command, collapse command, paragraph input slot, running signal,
+  recovery state, and answer shell share one scan/spine layer instead of local
+  left-edge accents.
 
 ## Visual Evidence Captured
 
