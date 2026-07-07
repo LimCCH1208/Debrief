@@ -22,7 +22,7 @@ _RANK_THRESHOLDS = [
 
 
 class _XpSignalRail(QWidget):
-    """Tiny Oura-like learning orbit for rank progress."""
+    """Tiny source-port progress rail for rank memory."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -48,59 +48,53 @@ class _XpSignalRail(QWidget):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 1.5, -0.5, -1.5)
-        orbit = QRectF(rect.left() + 2, rect.top() + 1, 18, 18)
-        line_left = orbit.right() + 10
+        port = QRectF(rect.left() + 2, rect.top() + 4, 20, 12)
+        line_left = port.right() + 10
         line_right = rect.right() - 5
-        center_y = orbit.center().y()
+        center_y = port.center().y()
 
-        painter.setPen(QPen(QColor(255, 255, 255, 22), 0.8))
-        painter.setBrush(QColor(3, 4, 6, 180))
-        painter.drawRoundedRect(rect, 7, 7)
-
-        orbit_pen = QPen(QColor(255, 255, 255, 34), 1.1)
-        orbit_pen.setCapStyle(Qt.PenCapStyle.RoundCap)
         painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(orbit_pen)
-        painter.drawArc(orbit, 32 * 16, 296 * 16)
-
-        if self._progress > 0:
-            progress_pen = QPen(QColor(244, 248, 250, 156), 1.7)
-            progress_pen.setCapStyle(Qt.PenCapStyle.RoundCap)
-            painter.setPen(progress_pen)
-            painter.drawArc(orbit, 88 * 16, -int(300 * self._progress / 100) * 16)
-
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(244, 248, 250, 122 if self._progress else 62))
-        painter.drawEllipse(orbit.center(), 2.2, 2.2)
+        painter.setPen(QPen(QColor(255, 255, 255, 20), 0.62))
+        corner = 4.0
+        painter.drawLine(port.topLeft(), QPointF(port.left() + corner, port.top()))
+        painter.drawLine(port.topLeft(), QPointF(port.left(), port.top() + corner))
+        painter.drawLine(QPointF(port.right() - corner, port.top()), port.topRight())
+        painter.drawLine(port.topRight(), QPointF(port.right(), port.top() + corner))
+        painter.drawLine(QPointF(port.left(), port.bottom() - corner), port.bottomLeft())
+        painter.drawLine(port.bottomLeft(), QPointF(port.left() + corner, port.bottom()))
+        painter.drawLine(QPointF(port.right() - corner, port.bottom()), port.bottomRight())
+        painter.drawLine(port.bottomRight(), QPointF(port.right(), port.bottom() - corner))
+        painter.setPen(QPen(QColor(244, 248, 250, 92 if self._progress else 44), 0.7))
+        painter.drawLine(QPointF(port.left() + 4, center_y), QPointF(port.right() - 4, center_y))
+        painter.drawLine(QPointF(port.center().x(), port.top() + 2), QPointF(port.center().x(), port.bottom() - 2))
 
         left = line_left
         right = line_right
         if self._progress <= 0:
-            painter.setPen(QPen(QColor(255, 255, 255, 26), 0.9))
+            painter.setPen(QPen(QColor(255, 255, 255, 24), 0.72))
             painter.drawLine(QPointF(left, center_y), QPointF(right, center_y))
             painter.setPen(Qt.PenStyle.NoPen)
             for index in range(3):
                 x = left + (right - left) * index / 2
                 painter.setBrush(QColor(236, 240, 242, 68 if index == 1 else 38))
-                painter.drawEllipse(QPointF(x, center_y), 2.1 if index == 1 else 1.7, 2.1 if index == 1 else 1.7)
+                size = 3.8 if index == 1 else 3.0
+                painter.drawRect(QRectF(x - size / 2, center_y - size / 2, size, size))
             painter.end()
             return
 
         progress_right = left + (right - left) * self._progress / 100
-        painter.setPen(QPen(QColor(0, 0, 0, 46), 2.6))
-        painter.drawLine(QPointF(left, center_y + 1.2), QPointF(right, center_y + 1.2))
-        painter.setPen(QPen(QColor(255, 255, 255, 24), 0.8))
+        painter.setPen(QPen(QColor(255, 255, 255, 22), 0.72))
         painter.drawLine(QPointF(left, center_y), QPointF(right, center_y))
-        painter.setPen(QPen(QColor(255, 255, 255, 94), 1.2))
+        painter.setPen(QPen(QColor(255, 255, 255, 96), 1.0))
         painter.drawLine(QPointF(left, center_y), QPointF(progress_right, center_y))
 
         for index in range(4):
             x = left + (right - left) * index / 3
             complete = x <= progress_right + 0.5
-            radius = 2.5 if complete and index in {0, 3} else 2.0
             painter.setPen(QPen(QColor(255, 255, 255, 118 if complete else 40), 0.8))
             painter.setBrush(QColor(236, 240, 242, 110 if complete else 40))
-            painter.drawEllipse(QPointF(x, center_y), radius, radius)
+            size = 4.0 if complete and index in {0, 3} else 3.2
+            painter.drawRect(QRectF(x - size / 2, center_y - size / 2, size, size))
         painter.end()
 
 
@@ -165,24 +159,21 @@ class HomeWidget(QFrame):
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
         active = self._total_xp > 0
 
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(0, 0, 0, 18))
-        painter.drawRoundedRect(rect.adjusted(0, 1.0, 0, 1.0), 6, 6)
-
         material = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        material.setColorAt(0.0, QColor(255, 255, 255, 6 if active else 4))
-        material.setColorAt(0.42, QColor(5, 6, 8, 184))
-        material.setColorAt(1.0, QColor(0, 0, 0, 214))
-        painter.setPen(QPen(QColor(255, 255, 255, 16 if active else 12), 0.9))
+        material.setColorAt(0.0, QColor(255, 255, 255, 3 if active else 2))
+        material.setColorAt(0.46, QColor(5, 6, 8, 92))
+        material.setColorAt(1.0, QColor(0, 0, 0, 130))
+        painter.setPen(QPen(QColor(255, 255, 255, 10 if active else 8), 0.7))
         painter.setBrush(QBrush(material))
-        painter.drawRoundedRect(rect, 6, 6)
+        painter.drawRect(rect)
 
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(236, 240, 242, 62 if active else 34))
-        painter.drawRoundedRect(QRectF(rect.left() + 2, rect.top() + 8, 1.6, rect.height() - 16), 0.8, 0.8)
+        painter.setBrush(QColor(236, 240, 242, 46 if active else 24))
+        painter.drawRect(QRectF(rect.left() + 2, rect.top() + 8, 1.2, rect.height() - 16))
 
-        painter.setPen(QPen(QColor(255, 255, 255, 18 if active else 12), 0.8))
+        painter.setPen(QPen(QColor(255, 255, 255, 14 if active else 9), 0.62))
         painter.drawLine(QPointF(rect.left() + 9, rect.top() + 1), QPointF(rect.right() - 9, rect.top() + 1))
+        painter.drawLine(QPointF(rect.left() + 9, rect.bottom() - 1), QPointF(rect.right() - 9, rect.bottom() - 1))
         for x in range(int(rect.left()) + 36, int(rect.right()) - 28, 34):
             painter.setPen(QPen(QColor(255, 255, 255, 5), 1))
             painter.drawPoint(QPointF(x, rect.center().y()))

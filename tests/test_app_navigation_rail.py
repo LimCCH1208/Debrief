@@ -18,7 +18,7 @@ def test_app_navigation_rail_switches_active_view(monkeypatch) -> None:
         assert rail.accessibleName() == "debrief 主导航"
         assert rail._buttons["agent"].isChecked()
         assert rail._buttons["agent"].uses_source_aperture()
-        assert "Agent aperture" in rail._buttons["agent"].accessibleDescription()
+        assert "Agent source-port" in rail._buttons["agent"].accessibleDescription()
 
         rail.set_current("knowledge")
         assert rail._buttons["knowledge"].isChecked()

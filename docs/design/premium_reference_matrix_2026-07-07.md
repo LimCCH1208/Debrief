@@ -214,6 +214,10 @@ Spline, Vercel, and Nothing without feeling cheap.
   replaced by a bracketed intake port, tiny moving source point, low-opacity
   shell, and thin route nodes so dragging a project reads as a code-memory
   command rather than a decorative sci-fi object.
+- The global shell now carries that language beyond the entrance page:
+  bottom navigation, live status, evidence progress, and XP rank all move from
+  circular glows and widget capsules into one bracketed source-port runway with
+  straight Linear-like evidence lines and motion only on the active command.
 
 ## Visual Evidence Captured
 

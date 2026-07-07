@@ -147,10 +147,12 @@ class ShellStatusRail(QFrame):
         painter.setBrush(QColor(236, 240, 242, 48 if active else 24))
         painter.drawRoundedRect(QRectF(rect.left(), rect.top() + 7, 1.4, rect.height() - 14), 0.7, 0.7)
 
-        dot_center = QPointF(rect.left() + 12, rect.center().y() + 3)
-        painter.setBrush(QColor(174, 231, 255, tone_alpha if active else 36))
-        painter.setPen(QPen(QColor(255, 255, 255, min(160, tone_alpha + 26)), 0.7))
-        painter.drawEllipse(dot_center, 3.2, 3.2)
+        port = QRectF(rect.left() + 7.5, rect.center().y() - 1.0, 9.0, 8.0)
+        painter.setBrush(QColor(214, 232, 238, 32 if active else 12))
+        painter.setPen(QPen(QColor(255, 255, 255, min(132, tone_alpha)), 0.66))
+        painter.drawRect(port.adjusted(1.0, 1.0, -1.0, -1.0))
+        painter.setPen(QPen(QColor(214, 232, 238, 86 if active else 28), 0.58))
+        painter.drawLine(QPointF(port.left(), port.center().y()), QPointF(port.right(), port.center().y()))
 
         eyebrow = QFont()
         eyebrow.setPointSize(7)
@@ -219,33 +221,29 @@ class ShellStatusRail(QFrame):
             "EVIDENCE LINE",
         )
 
-        top_path = QPainterPath(QPointF(left, y))
-        bottom_path = QPainterPath(QPointF(left, y))
-        samples = 36
-        for index in range(1, samples + 1):
-            t = index / samples
-            x = left + (right - left) * t
-            wave = math.sin(t * math.tau * 1.18 + self._phase * math.tau) * 2.2
-            top_path.lineTo(QPointF(x, y + wave))
-            bottom_path.lineTo(QPointF(x, y - wave))
-
         painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(QPen(QColor(0, 0, 0, 40), 2.0))
-        painter.drawLine(QPointF(left, y + 2.0), QPointF(right, y + 2.0))
-        painter.setPen(QPen(QColor(255, 255, 255, 30), 0.8))
-        painter.drawPath(top_path)
-        painter.setPen(QPen(QColor(255, 255, 255, 18), 0.8))
-        painter.drawPath(bottom_path)
+        painter.setPen(QPen(QColor(255, 255, 255, 22), 0.74))
+        painter.drawLine(QPointF(left, y), QPointF(right, y))
 
-        for index in range(7):
-            t = index / 6
+        upper = QPainterPath(QPointF(left, y - 4.0))
+        lower = QPainterPath(QPointF(left, y + 4.0))
+        for index in range(1, 5):
+            t = index / 4
             x = left + (right - left) * t
-            wave = math.sin(t * math.tau * 1.18 + self._phase * math.tau) * 2.2
-            painter.setPen(QPen(QColor(255, 255, 255, 10), 0.6))
-            painter.drawLine(QPointF(x, y + wave), QPointF(x, y - wave))
+            upper.lineTo(QPointF(x, y - 5.0 + (1 if index % 2 else 0)))
+            lower.lineTo(QPointF(x, y + 5.0 - (1 if index % 2 else 0)))
+        painter.setPen(QPen(QColor(255, 255, 255, 9), 0.54))
+        painter.drawPath(upper)
+        painter.drawPath(lower)
+
+        for index in range(5):
+            t = index / 4
+            x = left + (right - left) * t
+            painter.setPen(QPen(QColor(255, 255, 255, 8), 0.52))
+            painter.drawLine(QPointF(x, y - 4.5), QPointF(x, y + 4.5))
 
         progress_end = left + (right - left) * max(active, 0) / (len(self._STEPS) - 1)
-        painter.setPen(QPen(QColor(255, 255, 255, 52), 1.0))
+        painter.setPen(QPen(QColor(236, 240, 242, 54), 0.9))
         painter.drawLine(QPointF(left, y), QPointF(progress_end, y))
 
         if self._motion_active():
@@ -254,16 +252,16 @@ class ShellStatusRail(QFrame):
             pulse = QPointF(pulse_x, y)
             trail = QPointF(max(left, pulse_x - pulse_span * 0.18), y)
             pulse_alpha = 28 + int((1 + math.sin(self._phase * math.tau)) * 14)
-            painter.setPen(QPen(QColor(174, 231, 255, pulse_alpha), 1.0))
+            painter.setPen(QPen(QColor(214, 232, 238, pulse_alpha), 0.88))
             painter.drawLine(trail, pulse)
             painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(242, 242, 247, 98))
-            painter.drawEllipse(pulse, 1.7, 1.7)
+            painter.setBrush(QColor(242, 242, 247, 92))
+            painter.drawRect(QRectF(pulse.x() - 1.2, pulse.y() - 1.1, 2.4, 2.2))
 
         for index, point in enumerate(points):
             is_active = index == active
             phase = math.sin((self._phase + index * 0.16) * math.tau)
-            radius = (4.8 if is_active else 3.8) + (0.45 if is_active and self._motion_active() else 0.0) * max(0.0, phase)
+            radius = (4.8 if is_active else 3.8) + (0.35 if is_active and self._motion_active() else 0.0) * max(0.0, phase)
             self._paint_node(painter, point, radius, is_active)
 
             if rect.width() >= 260:
@@ -279,17 +277,22 @@ class ShellStatusRail(QFrame):
                 )
 
     def _paint_node(self, painter: QPainter, point: QPointF, radius: float, active: bool) -> None:
+        size = radius * 1.58
+        box = QRectF(point.x() - size / 2, point.y() - size / 2, size, size)
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(0, 0, 0, 34))
-        painter.drawEllipse(QPointF(point.x() + 0.8, point.y() + 1.3), radius + 1.0, radius + 1.0)
+        painter.setBrush(QColor(0, 0, 0, 36))
+        painter.drawRect(box.adjusted(0.9, 1.1, 0.9, 1.1))
 
-        alpha = 118 if active else 58
-        painter.setBrush(QColor(236, 240, 242, alpha))
-        painter.setPen(QPen(QColor(255, 255, 255, min(174, alpha + 28)), 0.8))
-        painter.drawEllipse(point, radius, radius)
-        painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(QPen(QColor(174, 231, 255, 88 if active else 44), 0.82))
-        painter.drawEllipse(point, radius, radius)
+        alpha = 110 if active else 42
+        painter.setBrush(QColor(236, 240, 242, 42 if active else 18))
+        painter.setPen(QPen(QColor(255, 255, 255, min(154, alpha + 16)), 0.66))
+        painter.drawRect(box)
+        painter.setPen(QPen(QColor(214, 232, 238, 82 if active else 28), 0.58))
+        painter.drawLine(QPointF(box.left() + 1.4, box.center().y()), QPointF(box.right() - 1.4, box.center().y()))
+        if active:
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(248, 250, 252, 132))
+            painter.drawRect(QRectF(point.x() - 1.0, point.y() - 1.0, 2.0, 2.0))
 
     def _sync_accessibility(self) -> None:
         status = self._status or "等待状态"
