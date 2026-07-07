@@ -557,6 +557,9 @@ Spline, Vercel, and Nothing without feeling cheap.
 - Project import issue diagnostics now share the same rectangular source-field
   API: return commands, intake checks, and evidence lattice panels no longer
   carry unused radius parameters.
+- Chat replay and composer surfaces now use the same rectangular source-field
+  API without radius or corner parameters, keeping the AI trace lane aligned
+  with curriculum and knowledge-tree geometry.
 
 ## Visual Evidence Captured
 

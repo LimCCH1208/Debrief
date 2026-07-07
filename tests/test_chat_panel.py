@@ -239,6 +239,8 @@ def test_chat_panel_replay_signal_uses_hard_source_trace_language() -> None:
 
     banned_terms = (
         "drawRoundedRect",
+        "radius=",
+        "corner=",
         "drawEllipse",
         "drawArc",
         "QPolygonF",

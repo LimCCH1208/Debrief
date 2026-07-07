@@ -104,9 +104,7 @@ def _paint_source_surface(
     active: bool = False,
     fill_alpha: int = 5,
     edge_alpha: int = 14,
-    radius: float = 8.0,
 ) -> None:
-    _ = radius
     base = QColor(theme.BG_ELEVATED if active else theme.BG_PANEL)
     base.setAlpha(126 if active else 74)
     painter.setPen(Qt.PenStyle.NoPen)
@@ -132,7 +130,6 @@ def _paint_source_field(
     fill_alpha: int = 5,
     frame_alpha: int = 16,
     signal_alpha: int = 18,
-    corner: float = 12.0,
 ) -> None:
     _paint_source_surface(
         painter,
@@ -140,7 +137,6 @@ def _paint_source_field(
         active=frame_alpha >= 28,
         fill_alpha=fill_alpha,
         edge_alpha=max(7, min(24, frame_alpha)),
-        radius=max(7.0, min(10.0, corner - 2.0)),
     )
     edge = QLinearGradient(QPointF(rect.left() + 10, rect.top()), QPointF(rect.right() - 10, rect.top()))
     edge.setColorAt(0.0, QColor(255, 255, 255, 0))
@@ -391,7 +387,6 @@ class _ComposerSourceField(QFrame):
             fill_alpha=3 if engaged else 1,
             frame_alpha=26 if engaged else 9,
             signal_alpha=24 if engaged else 7,
-            corner=12.0,
         )
 
         painter.setPen(Qt.PenStyle.NoPen)
@@ -566,7 +561,6 @@ class _ChatComposerFrame(QFrame):
             fill_alpha=2 if active else 1,
             frame_alpha=17 if active else 8,
             signal_alpha=18 if active else 6,
-            corner=12.0,
         )
 
         divider = QLinearGradient(QPointF(rect.left() + 16, rect.top() + 32), QPointF(rect.right() - 16, rect.top() + 32))
@@ -747,7 +741,7 @@ class _ChatRepairLens(QWidget):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(12, 12, -12, -12)
 
-        _paint_source_surface(painter, rect, fill_alpha=2, edge_alpha=8, radius=9.0)
+        _paint_source_surface(painter, rect, fill_alpha=2, edge_alpha=8)
         _draw_pixel_text(
             painter,
             QPointF(rect.left() + 16, rect.top() + 14),
@@ -1084,7 +1078,6 @@ class _ChatReplaySignal(QFrame):
             fill_alpha=5,
             frame_alpha=15,
             signal_alpha=22 if self._mode != "error" else 14,
-            corner=12.0,
         )
 
         painter.setPen(Qt.PenStyle.NoPen)
