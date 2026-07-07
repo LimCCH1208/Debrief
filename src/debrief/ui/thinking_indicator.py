@@ -135,6 +135,17 @@ def _paint_black_field(
     painter.setPen(QPen(QBrush(scan), 0.68))
     painter.drawLine(QPointF(rect.left() + 20, rect.top() + 1.2), QPointF(rect.right() - 20, rect.top() + 1.2))
 
+    lower = QLinearGradient(QPointF(rect.left() + 14, rect.bottom() - 2.0), QPointF(rect.right() - 14, rect.bottom() - 2.0))
+    lower.setColorAt(0.0, QColor(255, 255, 255, 0))
+    lower.setColorAt(0.22, QColor(255, 255, 255, max(3, signal_alpha // 3)))
+    lower.setColorAt(0.74, _alpha(_NODE_HOT, max(4, signal_alpha // 2)))
+    lower.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setPen(QPen(QBrush(lower), 0.6))
+    painter.drawLine(QPointF(rect.left() + 14, rect.bottom() - 2.0), QPointF(rect.right() - 14, rect.bottom() - 2.0))
+
+    painter.setPen(QPen(QColor(255, 255, 255, max(3, signal_alpha // 3)), 0.58))
+    painter.drawLine(QPointF(rect.left() + 5.0, rect.top() + 12.0), QPointF(rect.left() + 5.0, rect.bottom() - 12.0))
+
     corner = min(11.0, rect.width() * 0.08, rect.height() * 0.24)
     painter.setPen(QPen(QColor(255, 255, 255, max(4, frame_alpha // 2)), 0.62))
     painter.drawLine(rect.topLeft(), QPointF(rect.left() + corner, rect.top()))
@@ -364,7 +375,7 @@ class _GenerationStageRail(QFrame):
 
 
 class _GenerationSignalCore(QFrame):
-    """Quiet pixel/DNA signal for AI waiting states."""
+    """Quiet pixel signal for AI waiting states."""
 
     def __init__(self, *, compact: bool = False, parent=None):
         super().__init__(parent)
@@ -432,8 +443,8 @@ class _GenerationSignalCore(QFrame):
         )
         _draw_pixel_text(
             painter,
-            QPointF(rect.right() - _pixel_text_size("KNOWLEDGE DNA", 1).width() - 18, rect.top() + 4),
-            "KNOWLEDGE DNA",
+            QPointF(rect.right() - _pixel_text_size("SOURCE VECTOR", 1).width() - 18, rect.top() + 4),
+            "SOURCE VECTOR",
             scale=1,
             color=_alpha(_NODE_DIM, 150),
         )
@@ -664,6 +675,50 @@ class _GenerationSignalCore(QFrame):
         )
 
 
+class _TipSourceField(QFrame):
+    """Current generation note rendered as a source field."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setAccessibleName("AI 生成当前提示")
+        self.setStyleSheet("QFrame { background: transparent; border: none; }")
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(16, 10, 16, 10)
+        self.label = QLabel("")
+        self.label.setWordWrap(True)
+        self.label.setMinimumWidth(0)
+        self.label.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        self.label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.label.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 13px; background: transparent;")
+        layout.addWidget(self.label)
+
+    def uses_source_ports(self) -> bool:
+        return True
+
+    def setText(self, text: str) -> None:  # noqa: N802 - Qt compatibility naming
+        self.label.setText(text)
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        _paint_black_field(painter, rect, fill_alpha=2, frame_alpha=12, signal_alpha=14)
+        _draw_pixel_text(
+            painter,
+            QPointF(rect.left() + 12.0, rect.top() + 9.0),
+            "TIP",
+            scale=1,
+            color=_alpha(_NODE_DIM, 150),
+        )
+        painter.setPen(QPen(_alpha(_NODE_HOT, 32), 0.58))
+        y = rect.center().y()
+        painter.drawLine(QPointF(rect.left() + 10.0, y), QPointF(rect.left() + 30.0, y))
+        painter.drawLine(QPointF(rect.right() - 30.0, y), QPointF(rect.right() - 10.0, y))
+        painter.end()
+
+
 class ThinkingIndicator(QFrame):
     """一个可复用的「思考中」指示器. 调 start(preset) 开始, stop() 结束."""
 
@@ -736,24 +791,9 @@ class ThinkingIndicator(QFrame):
         )
         v.addWidget(self._subtitle_label)
 
-        # tip 用一个 container 给蓝底, 内部 label 拉满
-        tip_container = QFrame()
-        tip_container.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
-        tip_container.setStyleSheet(
-            "QFrame { background: rgba(1,2,4,150); "
-            "border: none; border-left: 1px solid rgba(242,245,248,82); "
-            "border-top: 1px solid rgba(255,255,255,16); "
-            "border-bottom: 1px solid rgba(255,255,255,6); }"
-        )
-        tip_lay = QHBoxLayout(tip_container)
-        tip_lay.setContentsMargins(12, 8, 12, 8)
-        self._tip_label = _full_width(QLabel(""))
-        self._tip_label.setWordWrap(True)
-        self._tip_label.setStyleSheet(
-            f"color: {theme.FG_DIM}; font-size: 13px; background: transparent;"
-        )
-        tip_lay.addWidget(self._tip_label)
-        v.addWidget(tip_container)
+        self._tip_field = _TipSourceField()
+        self._tip_label = self._tip_field.label
+        v.addWidget(self._tip_field)
 
         self._elapsed_label = _full_width(QLabel("已等待: 0 秒"))
         self._elapsed_label.setStyleSheet(

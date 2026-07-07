@@ -26,7 +26,7 @@ def test_thinking_indicator_shows_generation_stage_rail(monkeypatch) -> None:
     from PySide6.QtWidgets import QApplication
 
     from debrief.ui.agent_discovery_view import _PixelLabel
-    from debrief.ui.thinking_indicator import ThinkingIndicator, _GenerationSignalCore
+    from debrief.ui.thinking_indicator import ThinkingIndicator, _GenerationSignalCore, _TipSourceField
 
     app = QApplication.instance() or QApplication([])
     indicator = ThinkingIndicator()
@@ -46,6 +46,10 @@ def test_thinking_indicator_shows_generation_stage_rail(monkeypatch) -> None:
         assert len(signal_cores) == 1
         assert signal_cores[0].accessibleName() == "AI 生成信号核心"
         assert signal_cores[0].uses_source_ports()
+        tip_fields = indicator.findChildren(_TipSourceField)
+        assert len(tip_fields) == 1
+        assert tip_fields[0].uses_source_ports()
+        assert tip_fields[0].accessibleName() == "AI 生成当前提示"
         pixel_labels = {label.text() for label in indicator.findChildren(_PixelLabel)}
         assert "AI GENERATION" in pixel_labels
     finally:

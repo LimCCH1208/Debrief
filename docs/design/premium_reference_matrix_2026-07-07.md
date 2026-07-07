@@ -583,6 +583,11 @@ Spline, Vercel, and Nothing without feeling cheap.
   left evidence spines, and completion write-back lines, so deeper teaching
   actions feel connected to the current code route instead of appearing as
   generic buttons under the answer.
+- AI waiting states now read as a source console instead of a generic loading
+  block: generation paths, signal fields, and the current tip share black
+  rectangular source fields with bottom scans and left evidence spines, while
+  the top signal label shifts from literal knowledge-DNA wording to
+  `SOURCE VECTOR` to stay closer to Codex/Cursor workbench language.
 
 ## Visual Evidence Captured
 
