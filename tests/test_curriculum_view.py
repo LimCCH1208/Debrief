@@ -310,4 +310,5 @@ def test_curriculum_view_source_ports_do_not_use_round_visual_language() -> None
     assert "upper_path" not in source
     assert "RoundCap" not in source
     assert "RoundJoin" not in source
+    assert "_paint_source_scan_spine" in source
     assert "uses_source_ports" in source

@@ -91,8 +91,6 @@ class _ProjectHandoffRail(QFrame):
         rect = QRectF(self.rect()).adjusted(0.5, 5.5, -0.5, -5.5)
 
         _paint_source_route_surface(painter, rect, fill_alpha=3, edge_alpha=10)
-        painter.setPen(QPen(QColor(255, 255, 255, 8), 0.7))
-        painter.drawLine(QPointF(rect.left() + 12, rect.bottom() - 1.5), QPointF(rect.right() - 12, rect.bottom() - 1.5))
 
         left = QPointF(rect.left() + rect.width() * 0.18, rect.center().y() + 2)
         mid = QPointF(rect.center().x(), rect.center().y() + 2)
@@ -195,6 +193,42 @@ def _paint_source_route_surface(
     painter.setBrush(Qt.BrushStyle.NoBrush)
     painter.setPen(QPen(QColor(255, 255, 255, edge_alpha + (8 if active else 0)), 0.64))
     painter.drawRect(rect)
+    _paint_source_scan_spine(painter, rect, signal_alpha=edge_alpha + (8 if active else 0))
+
+
+def _paint_source_scan_spine(
+    painter: QPainter,
+    rect: QRectF,
+    *,
+    signal_alpha: int = 12,
+) -> None:
+    bottom = QLinearGradient(
+        QPointF(rect.left() + 12, rect.bottom() - 1.4),
+        QPointF(rect.right() - 12, rect.bottom() - 1.4),
+    )
+    bottom.setColorAt(0.0, QColor(255, 255, 255, 0))
+    bottom.setColorAt(0.24, QColor(255, 255, 255, max(2, signal_alpha // 3)))
+    bottom.setColorAt(0.72, QColor(186, 224, 244, max(2, signal_alpha // 4)))
+    bottom.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setPen(QPen(QBrush(bottom), 0.56))
+    painter.drawLine(
+        QPointF(rect.left() + 12, rect.bottom() - 1.4),
+        QPointF(rect.right() - 12, rect.bottom() - 1.4),
+    )
+
+    spine = QLinearGradient(
+        QPointF(rect.left() + 2.0, rect.top() + 13),
+        QPointF(rect.left() + 2.0, rect.bottom() - 13),
+    )
+    spine.setColorAt(0.0, QColor(255, 255, 255, 0))
+    spine.setColorAt(0.40, QColor(238, 242, 244, max(5, signal_alpha)))
+    spine.setColorAt(0.72, QColor(186, 224, 244, max(2, signal_alpha // 2)))
+    spine.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(QBrush(spine))
+    painter.drawRect(
+        QRectF(rect.left() + 2.0, rect.top() + 13, 1.0, max(1.0, rect.height() - 26))
+    )
 
 
 def _paint_signal_pixel(painter: QPainter, center: QPointF, size: float, color: QColor) -> None:
@@ -612,15 +646,6 @@ class _LessonRouteRow(QFrame):
             painter.setBrush(Qt.BrushStyle.NoBrush)
             painter.setPen(QPen(QColor(theme.FOCUS_RING), 1.0))
             painter.drawRect(rect.adjusted(1, 1, -1, -1))
-
-        painter.setPen(Qt.PenStyle.NoPen)
-        spine = QLinearGradient(QPointF(rect.left() + 1.2, rect.top() + 13), QPointF(rect.left() + 1.2, rect.bottom() - 13))
-        spine.setColorAt(0.0, QColor(255, 255, 255, 0))
-        spine.setColorAt(0.36, QColor(255, 255, 255, 68 if self._active else 22 if self._hover else 8))
-        spine.setColorAt(0.72, QColor(174, 231, 255, 18 if self._active else 7 if self._hover else 2))
-        spine.setColorAt(1.0, QColor(255, 255, 255, 0))
-        painter.setBrush(QBrush(spine))
-        painter.drawRect(QRectF(rect.left() + 1.2, rect.top() + 13, 0.9, rect.height() - 26))
 
         path_x = rect.left() + 31.0
         path = QLinearGradient(
@@ -1311,9 +1336,6 @@ class _LessonRepairRoute(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
         _paint_source_route_surface(painter, rect, fill_alpha=4, edge_alpha=13)
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(255, 255, 255, 28))
-        painter.drawRect(QRectF(rect.left() + 1, rect.top() + 22, 1.2, rect.height() - 44))
         painter.end()
 
 

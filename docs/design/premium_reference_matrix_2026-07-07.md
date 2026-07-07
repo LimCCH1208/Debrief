@@ -618,6 +618,9 @@ Spline, Vercel, and Nothing without feeling cheap.
   overlay: guide panels and advance/skip commands inherit the shared scan/spine
   layer, while command glyphs use flat, mitered strokes instead of rounded
   tutorial marks.
+- Curriculum route surfaces now inherit the same base as well: the project
+  handoff rail, progress strip, lesson rows, sidebar states, repair route, and
+  regenerate commands share one scan/spine layer instead of local line accents.
 
 ## Visual Evidence Captured
 
