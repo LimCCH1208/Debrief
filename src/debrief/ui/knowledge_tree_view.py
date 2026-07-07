@@ -24,7 +24,6 @@ from PySide6.QtWidgets import (
 from ..engine import mastery_ladder
 from . import theme
 from .agent_discovery_view import _PixelLabel, _draw_pixel_text, _pixel_text_size
-from .icon_loader import load_icon
 
 
 _LEVEL_COLOR = {
@@ -188,6 +187,11 @@ def _shorten(text: object, limit: int) -> str:
     if len(value) <= limit:
         return value
     return value[: max(1, limit - 1)] + "…"
+
+
+def _level_source_code(level: int) -> str:
+    labels = ("E0", "R1", "P2", "M3")
+    return labels[max(0, min(3, level))]
 
 
 class _ConceptRepairActionButton(QPushButton):
@@ -1499,6 +1503,9 @@ class _KnowledgeLedgerEmptyState(QFrame):
 class _KnowledgeTreeItemDelegate(QStyledItemDelegate):
     """Draw concept lineage rows instead of a backend-style table."""
 
+    def uses_source_coordinates(self) -> bool:
+        return True
+
     def sizeHint(self, option: QStyleOptionViewItem, index) -> QSize:
         kind = index.data(_ROW_KIND_ROLE)
         if kind == "domain":
@@ -1579,6 +1586,12 @@ class _KnowledgeTreeItemDelegate(QStyledItemDelegate):
         painter.restore()
 
     def _paint_subdomain(self, painter: QPainter, option: QStyleOptionViewItem, index) -> None:
+        meta = index.data(_ROW_META_ROLE) or {}
+        if not isinstance(meta, dict):
+            meta = {}
+        count = int(meta.get("count") or 0)
+        mastered = int(meta.get("mastered") or 0)
+        rate = int(meta.get("rate") or 0)
         rect = QRectF(option.rect).adjusted(18, 3, -8, -3)
         painter.save()
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
@@ -1596,15 +1609,28 @@ class _KnowledgeTreeItemDelegate(QStyledItemDelegate):
         painter.setFont(font)
         painter.setPen(QColor(theme.FG_FAINT))
         painter.drawText(
-            QRectF(rect.left() + 18, rect.top(), 72, rect.height()),
+            QRectF(rect.left() + 18, rect.top(), 88, rect.height()),
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
-            "SOURCE",
+            f"SOURCE {count:02d}",
         )
         painter.setPen(QColor(theme.FG_DIM))
+        label_width = max(90.0, rect.width() - 224.0)
         painter.drawText(
-            QRectF(rect.left() + 82, rect.top(), rect.width() - 90, rect.height()),
+            QRectF(rect.left() + 106, rect.top(), label_width, rect.height()),
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
             str(index.data() or "概念组"),
+        )
+        meter = QRectF(rect.right() - 104, rect.center().y() - 2.0, 70, 4.0)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(255, 255, 255, 13))
+        painter.drawRect(meter)
+        painter.setBrush(QColor(236, 241, 247, 76))
+        painter.drawRect(QRectF(meter.left(), meter.top(), meter.width() * max(0.0, min(1.0, rate / 100)), meter.height()))
+        painter.setPen(QColor(theme.FG_FAINT))
+        painter.drawText(
+            QRectF(rect.right() - 30, rect.top(), 28, rect.height()),
+            Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
+            f"{mastered}/{count}",
         )
         painter.restore()
 
@@ -1659,7 +1685,18 @@ class _KnowledgeTreeItemDelegate(QStyledItemDelegate):
             tone=tone,
         )
 
-        title_rect = QRectF(rect.left() + 34, rect.top() + 8, rect.width() * 0.46, 16)
+        code_rect = QRectF(rect.left() + 34, rect.top() + 8, 34, 16)
+        painter.setPen(QPen(_alpha(tone, 62 if selected else 32), 0.68))
+        painter.setBrush(QColor(255, 255, 255, 7 if selected else 4))
+        painter.drawRect(code_rect)
+        code_font = QFont()
+        code_font.setPointSize(7)
+        code_font.setBold(True)
+        painter.setFont(code_font)
+        painter.setPen(_alpha(tone, 178 if selected else 110))
+        painter.drawText(code_rect, Qt.AlignmentFlag.AlignCenter, _level_source_code(level))
+
+        title_rect = QRectF(rect.left() + 76, rect.top() + 8, rect.width() * 0.39, 16)
         title_font = QFont()
         title_font.setPointSize(10)
         title_font.setBold(True)
@@ -1672,13 +1709,15 @@ class _KnowledgeTreeItemDelegate(QStyledItemDelegate):
         )
 
         meta_font = QFont()
+        meta_font.setFamily(theme.FONT_MONO)
+        meta_font.setStyleHint(QFont.StyleHint.Monospace)
         meta_font.setPointSize(8)
         painter.setFont(meta_font)
         painter.setPen(QColor(theme.FG_FAINT))
         painter.drawText(
-            QRectF(rect.left() + 34, rect.top() + 28, rect.width() * 0.46, 13),
+            QRectF(rect.left() + 76, rect.top() + 28, rect.width() * 0.39, 13),
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
-            _shorten(f"{status} · {source}", 32),
+            _shorten(f"{status} / {source}", 32),
         )
 
         right = QRectF(rect.right() - min(250.0, rect.width() * 0.42), rect.top() + 9, min(230.0, rect.width() * 0.39), rect.height() - 18)
@@ -1870,8 +1909,17 @@ class KnowledgeTreeView(QWidget):
             self._tree.addTopLevelItem(domain_item)
             for subdomain in sorted(grouped[domain]):
                 concepts = sorted(grouped[domain][subdomain], key=lambda r: (str(r.get("concept_name") or "")).lower())
+                sub_count = len(concepts)
+                sub_mastered = sum(1 for row in concepts if _level_from_row(row) >= 3)
+                sub_rate = int(round(sub_mastered / sub_count * 100)) if sub_count else 0
                 sub_item = QTreeWidgetItem([f"{subdomain}  ·  {len(concepts)}"])
                 sub_item.setData(0, _ROW_KIND_ROLE, "subdomain")
+                sub_item.setData(0, _ROW_META_ROLE, {
+                    "subdomain": subdomain,
+                    "count": sub_count,
+                    "mastered": sub_mastered,
+                    "rate": sub_rate,
+                })
                 sub_item.setFirstColumnSpanned(True)
                 sub_item.setForeground(0, QBrush(QColor(theme.FG_DIM)))
                 sub_item.setFlags(sub_item.flags() & ~Qt.ItemFlag.ItemIsSelectable)
@@ -1885,11 +1933,6 @@ class KnowledgeTreeView(QWidget):
                     item = QTreeWidgetItem([f"{row.get('concept_name') or ''} · {status} · {source} · XP {xp}"])
                     item.setData(0, Qt.ItemDataRole.UserRole, dict(row))
                     item.setData(0, _ROW_KIND_ROLE, "concept")
-                    try:
-                        icon_name = "check-circle" if level >= 3 else ("hourglass" if level else "square")
-                        item.setIcon(0, load_icon(icon_name, 14, color))
-                    except Exception:
-                        pass
                     item.setForeground(0, QBrush(QColor(color)))
                     sub_item.addChild(item)
         self._tree.expandToDepth(1)

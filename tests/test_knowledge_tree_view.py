@@ -9,8 +9,10 @@ from debrief.ui.knowledge_tree_view import (
     _KnowledgeBackCommandButton,
     _KnowledgeTreeItemDelegate,
     _ROW_KIND_ROLE,
+    _ROW_META_ROLE,
     _atlas_metrics,
     _concept_signal_profile,
+    _level_source_code,
     _level_from_row,
     _repair_action_button_label,
     _repair_action_copy,
@@ -47,6 +49,9 @@ def test_knowledge_tree_source_copy_hides_raw_json() -> None:
 def test_knowledge_tree_level_falls_back_to_mastery_text() -> None:
     assert _level_from_row({"mastery": "mastered"}) == 3
     assert _level_from_row({"mastery_level": "2"}) == 2
+    assert _level_source_code(0) == "E0"
+    assert _level_source_code(2) == "P2"
+    assert _level_source_code(9) == "M3"
 
 
 def test_knowledge_tree_repair_action_copy_tracks_mastery_level() -> None:
@@ -164,10 +169,15 @@ def test_knowledge_tree_view_updates_concept_signal(monkeypatch) -> None:
         assert view._tree.frameShape() == QFrame.Shape.NoFrame
         assert view._tree.indentation() == 8
         assert isinstance(view._tree.itemDelegate(), _KnowledgeTreeItemDelegate)
+        assert view._tree.itemDelegate().uses_source_coordinates()
         assert "item:selected { background: transparent" in view._tree.styleSheet()
         assert view._tree.topLevelItem(0).data(0, _ROW_KIND_ROLE) == "domain"
         assert view._tree.topLevelItem(0).child(0).data(0, _ROW_KIND_ROLE) == "subdomain"
         assert view._tree.topLevelItem(0).child(0).child(0).data(0, _ROW_KIND_ROLE) == "concept"
+        sub_meta = view._tree.topLevelItem(0).child(0).data(0, _ROW_META_ROLE)
+        assert sub_meta["count"] == 1
+        assert sub_meta["rate"] in {0, 100}
+        assert view._tree.topLevelItem(0).child(0).child(0).icon(0).isNull()
         assert not (view._tree.topLevelItem(0).flags() & Qt.ItemFlag.ItemIsSelectable)
         assert not (view._tree.topLevelItem(0).child(0).flags() & Qt.ItemFlag.ItemIsSelectable)
         assert view._inspector.accessibleName() == "概念焦点镜面板"
@@ -246,6 +256,9 @@ def test_knowledge_tree_view_source_ports_do_not_use_round_visual_language() -> 
     assert "_paint_source_field_surface" in source
     assert "_paint_source_scan_spine" in source
     assert "uses_source_ports" in source
+    assert "uses_source_coordinates" in source
+    assert "setIcon" not in source
+    assert "load_icon" not in source
     banned_terms = (
         "drawRoundedRect",
         "radius=",

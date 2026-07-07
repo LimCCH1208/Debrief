@@ -695,6 +695,10 @@ Spline, Vercel, and Nothing without feeling cheap.
   subdomains use inline `SOURCE` labels, selected concepts use a top scan
   instead of a left active rail, and indentation is reduced for Linear-like
   row density.
+- Knowledge-tree concept rows now remove the last native status icon layer:
+  source rows render `E0/R1/P2/M3` mastery coordinates, subdomain source counts,
+  repair-rate meters, and right-side proof routes through the custom delegate,
+  keeping project-memory navigation closer to a Codex/Cursor evidence index.
 - Chat replay entries now drop the final bubble/left-rail transcript model:
   user questions and AI starts insert single-column source articles, keeping
   the thread closer to Codex/Cursor evidence logs than a consumer chat window.
