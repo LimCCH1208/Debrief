@@ -297,9 +297,21 @@ def test_calendar_panel_source_ports_do_not_use_round_glow_language() -> None:
         Path(__file__).resolve().parents[1] / "src/debrief/ui/calendar_panel.py"
     ).read_text(encoding="utf-8")
 
-    assert "drawEllipse" not in source
-    assert "drawArc" not in source
-    assert "QRadialGradient" not in source
-    assert "glow" not in source
-    assert "orbit" not in source
-    assert "轨道" not in source
+    banned_terms = (
+        "drawRoundedRect",
+        "drawEllipse",
+        "drawArc",
+        "QPolygonF",
+        "QRadialGradient",
+        "RoundCap",
+        "RoundJoin",
+        "helix",
+        "glow",
+        "orbit",
+        "轨道",
+        "capsule",
+        "胶囊",
+        "圆环",
+    )
+    for term in banned_terms:
+        assert term not in source

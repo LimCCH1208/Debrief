@@ -60,7 +60,7 @@ def _paint_source_port(
     field.setColorAt(1.0, QColor(255, 255, 255, 0))
     painter.setPen(Qt.PenStyle.NoPen)
     painter.setBrush(QBrush(field))
-    painter.drawRoundedRect(port.adjusted(-2.0, -2.0, 2.0, 2.0), 4.0, 4.0)
+    painter.drawRect(port.adjusted(-2.0, -2.0, 2.0, 2.0))
 
     painter.setBrush(Qt.BrushStyle.NoBrush)
     painter.setPen(QPen(_alpha(tone, min(150, alpha + (28 if emphasis else 0))), 0.66 if emphasis else 0.54))
@@ -98,22 +98,23 @@ def _paint_product_surface(
     edge_alpha: int = 12,
     radius: float = 8.0,
 ) -> None:
+    del radius
     base = QColor(theme.BG_ELEVATED if active else theme.BG_PANEL)
     base.setAlpha(min(168, 76 + fill_alpha * 7 + (34 if active else 0)))
     painter.setPen(Qt.PenStyle.NoPen)
     painter.setBrush(base)
-    painter.drawRoundedRect(rect, radius, radius)
+    painter.drawRect(rect)
 
     material = QLinearGradient(rect.topLeft(), rect.bottomRight())
     material.setColorAt(0.0, QColor(255, 255, 255, min(22, fill_alpha + (10 if active else 3))))
     material.setColorAt(0.52, QColor(255, 255, 255, max(2, fill_alpha // 2)))
     material.setColorAt(1.0, QColor(0, 0, 0, 28 if active else 20))
     painter.setBrush(QBrush(material))
-    painter.drawRoundedRect(rect.adjusted(0.4, 0.4, -0.4, -0.4), radius, radius)
+    painter.drawRect(rect.adjusted(0.4, 0.4, -0.4, -0.4))
 
     painter.setBrush(Qt.BrushStyle.NoBrush)
     painter.setPen(QPen(QColor(255, 255, 255, edge_alpha + (10 if active else 0)), 0.74))
-    painter.drawRoundedRect(rect, radius, radius)
+    painter.drawRect(rect)
 
 
 class _DaySummaryCloseCommandButton(QPushButton):
@@ -145,15 +146,11 @@ class _DaySummaryCloseCommandButton(QPushButton):
         if pressed:
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QColor(255, 255, 255, 11))
-            painter.drawRoundedRect(rect.adjusted(1, 1, -1, -1), 7, 7)
+            painter.drawRect(rect.adjusted(1, 1, -1, -1))
 
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QColor(255, 255, 255, 70 if engaged else 32 if enabled else 12))
-        painter.drawRoundedRect(
-            QRectF(rect.left() + 2, rect.top() + 11, 1.1, rect.height() - 22),
-            0.55,
-            0.55,
-        )
+        painter.drawRect(QRectF(rect.left() + 2, rect.top() + 11, 1.1, rect.height() - 22))
 
         node = QPointF(rect.left() + 17, rect.center().y())
         _paint_source_port(
@@ -193,8 +190,8 @@ class _DaySummaryCloseCommandButton(QPushButton):
     def _paint_done_glyph(self, painter: QPainter, center: QPointF, enabled: bool) -> None:
         painter.save()
         pen = QPen(QColor(255, 255, 255, 138 if enabled else 42), 1.15)
-        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
-        pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+        pen.setCapStyle(Qt.PenCapStyle.FlatCap)
+        pen.setJoinStyle(Qt.PenJoinStyle.MiterJoin)
         painter.setPen(pen)
         painter.drawLine(
             QPointF(center.x() - 4.4, center.y() - 0.4),
@@ -236,15 +233,11 @@ class _DaySummaryRegenerateCommandButton(QPushButton):
         if pressed:
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QColor(255, 255, 255, 10))
-            painter.drawRoundedRect(rect.adjusted(1, 1, -1, -1), 7, 7)
+            painter.drawRect(rect.adjusted(1, 1, -1, -1))
 
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QColor(255, 255, 255, 60 if engaged else 28 if enabled else 11))
-        painter.drawRoundedRect(
-            QRectF(rect.left() + 2, rect.top() + 11, 1.1, rect.height() - 22),
-            0.55,
-            0.55,
-        )
+        painter.drawRect(QRectF(rect.left() + 2, rect.top() + 11, 1.1, rect.height() - 22))
 
         node = QPointF(rect.left() + 17, rect.center().y())
         _paint_source_port(
@@ -387,9 +380,10 @@ def _paint_day_summary_surface(
     edge_alpha: int = 14,
     radius: float = 8.0,
 ) -> None:
+    del radius
     painter.setPen(Qt.PenStyle.NoPen)
     painter.setBrush(QColor(1, 2, 4, min(246, 194 + fill_alpha * 7 + (18 if active else 0))))
-    painter.drawRoundedRect(rect, radius, radius)
+    painter.drawRect(rect)
 
     wash = QLinearGradient(rect.topLeft(), rect.topRight())
     wash.setColorAt(0.0, QColor(255, 255, 255, 0))
@@ -397,7 +391,7 @@ def _paint_day_summary_surface(
     wash.setColorAt(0.72, QColor(255, 255, 255, max(1, fill_alpha // 2)))
     wash.setColorAt(1.0, QColor(255, 255, 255, 0))
     painter.setBrush(QBrush(wash))
-    painter.drawRoundedRect(rect.adjusted(0.8, 0.8, -0.8, -0.8), max(0.0, radius - 1.0), max(0.0, radius - 1.0))
+    painter.drawRect(rect.adjusted(0.8, 0.8, -0.8, -0.8))
 
     field = QLinearGradient(rect.topLeft(), rect.bottomRight())
     field.setColorAt(0.0, QColor(255, 255, 255, 0))
@@ -405,7 +399,7 @@ def _paint_day_summary_surface(
     field.setColorAt(0.72, QColor(230, 236, 240, 2))
     field.setColorAt(1.0, QColor(255, 255, 255, 0))
     painter.setBrush(QBrush(field))
-    painter.drawRoundedRect(rect.adjusted(1.0, 1.0, -1.0, -1.0), max(0.0, radius - 1.0), max(0.0, radius - 1.0))
+    painter.drawRect(rect.adjusted(1.0, 1.0, -1.0, -1.0))
 
     rim = QLinearGradient(rect.topLeft(), rect.bottomRight())
     rim.setColorAt(0.0, QColor(255, 255, 255, edge_alpha + (6 if active else 0)))
@@ -413,7 +407,7 @@ def _paint_day_summary_surface(
     rim.setColorAt(1.0, QColor(255, 255, 255, max(7, edge_alpha - 4)))
     painter.setBrush(Qt.BrushStyle.NoBrush)
     painter.setPen(QPen(QBrush(rim), 0.72))
-    painter.drawRoundedRect(rect, radius, radius)
+    painter.drawRect(rect)
 
 
 class _CalendarMetric(QFrame):
@@ -499,7 +493,7 @@ class _CalendarMetricRail(QFrame):
         side.setColorAt(0.50, QColor(255, 255, 255, 58))
         side.setColorAt(1.0, QColor(255, 255, 255, 0))
         painter.setBrush(QBrush(side))
-        painter.drawRoundedRect(QRectF(rect.left() + 2, rect.top() + 10, 1.5, rect.height() - 20), 0.75, 0.75)
+        painter.drawRect(QRectF(rect.left() + 2, rect.top() + 10, 1.5, rect.height() - 20))
         painter.end()
 
 
@@ -800,23 +794,22 @@ class HeatmapView(QWidget):
             painter.drawLine(start, end)
 
     def _paint_day_cell(self, painter: QPainter, rect: QRectF, level: int, has_summary: bool, hover: bool) -> None:
-        radius = max(2.5, min(4.0, rect.width() * 0.24))
         if level <= 0:
             border = QColor(255, 255, 255, 16 if not hover else 70)
             painter.setBrush(QColor(20, 22, 25, 210))
             painter.setPen(QPen(border, 1))
-            painter.drawRoundedRect(rect, radius, radius)
+            painter.drawRect(rect)
             return
 
         tone = QColor(_HEAT_COLORS[level])
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QColor(255, 255, 255, 18 + level * 8))
-        painter.drawRoundedRect(rect.adjusted(1.0, 1.5, -0.3, -0.2), radius, radius)
+        painter.drawRect(rect.adjusted(1.0, 1.5, -0.3, -0.2))
 
         painter.setBrush(tone)
         border = QColor(255, 255, 255, 118) if hover else QColor(255, 255, 255, 24 + level * 9)
         painter.setPen(QPen(border, 1.1 if hover else 0.9))
-        painter.drawRoundedRect(rect, radius, radius)
+        painter.drawRect(rect)
 
         if has_summary:
             _paint_signal_pixel(
@@ -887,11 +880,11 @@ class _DaySummaryRecoverySignal(QFrame):
 
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QColor(0, 0, 0, 44))
-        painter.drawRoundedRect(rect.adjusted(1.5, 3.0, -1.5, 1.5), theme.RADIUS_LG + 1, theme.RADIUS_LG + 1)
+        painter.drawRect(rect.adjusted(1.5, 3.0, -1.5, 1.5))
 
         painter.setBrush(QColor(14, 16, 19, 244))
         painter.setPen(QPen(QColor(255, 255, 255, 24), 1))
-        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+        painter.drawRect(rect)
 
         plot = rect.adjusted(18, 10, -18, -11)
         y = plot.center().y() - 2
@@ -1026,7 +1019,7 @@ class _DaySummaryRecoveryCard(QFrame):
         _paint_day_summary_surface(painter, rect, active=True, fill_alpha=3, edge_alpha=12, radius=8.0)
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QColor(224, 230, 235, 40))
-        painter.drawRoundedRect(QRectF(rect.left() + 1.2, rect.top() + 12, 1.2, rect.height() - 24), 0.6, 0.6)
+        painter.drawRect(QRectF(rect.left() + 1.2, rect.top() + 12, 1.2, rect.height() - 24))
         painter.end()
 
     def uses_source_ports(self) -> bool:
@@ -1461,11 +1454,11 @@ class _CalendarEmptyTrailSignal(QFrame):
 
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QColor(0, 0, 0, 54))
-        painter.drawRoundedRect(rect.adjusted(1.5, 4.0, -1.5, 2.0), theme.RADIUS_LG + 1, theme.RADIUS_LG + 1)
+        painter.drawRect(rect.adjusted(1.5, 4.0, -1.5, 2.0))
 
         painter.setBrush(QColor(13, 15, 18, 246))
         painter.setPen(QPen(QColor(255, 255, 255, 26), 1))
-        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+        painter.drawRect(rect)
 
         _draw_pixel_text(
             painter,
@@ -1635,7 +1628,7 @@ class _CalendarEmptyTrailState(QFrame):
         side.setColorAt(0.50, QColor(255, 255, 255, 84))
         side.setColorAt(1.0, QColor(255, 255, 255, 0))
         painter.setBrush(QBrush(side))
-        painter.drawRoundedRect(QRectF(rect.left() + 1.4, rect.top() + 18, 1.8, rect.height() - 36), 0.9, 0.9)
+        painter.drawRect(QRectF(rect.left() + 1.4, rect.top() + 18, 1.8, rect.height() - 36))
         painter.end()
 
 
