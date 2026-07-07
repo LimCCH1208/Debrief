@@ -7,7 +7,7 @@ def test_concept_panel_ledger_counts_and_signals(monkeypatch) -> None:
     monkeypatch.delenv("QT_ACCESSIBILITY_REDUCE_MOTION", raising=False)
     from PySide6.QtWidgets import QApplication
 
-    from debrief.ui.concept_panel import ConceptPanel, _ConceptListItemDelegate
+    from debrief.ui.concept_panel import ConceptPanel, _ConceptLedgerShell, _ConceptListItemDelegate
 
     app = QApplication.instance() or QApplication([])
     panel = ConceptPanel()
@@ -22,9 +22,12 @@ def test_concept_panel_ledger_counts_and_signals(monkeypatch) -> None:
         assert panel._empty_state._title.text() == "等待第一条概念证据"
         assert "代码证据 → AI 解释 → 可复习索引" in panel._empty_state._detail.text()
         assert not panel._list.isVisible()
+        assert isinstance(panel._list_shell, _ConceptLedgerShell)
+        assert not panel._list_shell.isVisible()
+        assert panel._list_shell.accessibleName() == "概念黑场索引"
         assert panel._count_label.text() == "0 项"
         assert panel._ambient_timer.isActive()
-        assert "rgba(3,4,6,162)" in panel._list.styleSheet()
+        assert "background: transparent; border: none" in panel._list.styleSheet()
         assert "QFrame#ConceptMetric { background: transparent; border: none; }" in panel._pending_metric.styleSheet()
 
         concepts = [
@@ -36,6 +39,7 @@ def test_concept_panel_ledger_counts_and_signals(monkeypatch) -> None:
 
         assert not panel._empty_state.isVisible()
         assert panel._list.isVisible()
+        assert panel._list_shell.isVisible()
         assert isinstance(panel._list.itemDelegate(), _ConceptListItemDelegate)
         assert "QListWidget::item:selected { background: transparent; }" in panel._list.styleSheet()
         assert panel._count_label.text() == "3 项"

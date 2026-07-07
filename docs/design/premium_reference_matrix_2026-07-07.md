@@ -125,6 +125,9 @@ Vercel, and Nothing without feeling cheap.
 - The knowledge-debt banner now reads as a black-field insight signal instead
   of a gray notification card: setup, generation, summary, and expanded debt
   evidence share one low-light strip with a quiet diagnostic graph.
+- The concept mastery panel now reads as a black-field learning ledger rather
+  than a gray list card: metric nodes, mastery rail, selected concept row, and
+  empty evidence intake share one dematerialized concept-index surface.
 
 ## Visual Evidence Captured
 

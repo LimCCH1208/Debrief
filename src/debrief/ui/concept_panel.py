@@ -4,7 +4,7 @@ from __future__ import annotations
 import math
 
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QBrush, QColor, QFont, QLinearGradient, QPainter, QPainterPath, QPen
+from PySide6.QtGui import QBrush, QColor, QFont, QLinearGradient, QPainter, QPainterPath, QPen, QRadialGradient
 from PySide6.QtWidgets import (
     QFrame, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QStyle,
     QStyledItemDelegate, QStyleOptionViewItem, QVBoxLayout, QWidget,
@@ -32,8 +32,6 @@ _ROLE_NAME = Qt.ItemDataRole.UserRole + 1
 _ROLE_STATUS = Qt.ItemDataRole.UserRole + 2
 
 _CONCEPT_BLACK = "#000000"
-_CONCEPT_SURFACE = "rgba(3,4,6,162)"
-_CONCEPT_EDGE = "rgba(255,255,255,18)"
 _CONCEPT_EDGE_SOFT = "rgba(255,255,255,10)"
 
 
@@ -57,16 +55,14 @@ def _paint_corner_frame(
     alpha: int = 18,
     corner: float = 12.0,
 ) -> None:
+    del corner
     painter.setBrush(Qt.BrushStyle.NoBrush)
-    painter.setPen(QPen(QColor(255, 255, 255, alpha), 0.72))
-    painter.drawLine(QPointF(rect.left(), rect.top() + corner), QPointF(rect.left(), rect.top()))
-    painter.drawLine(QPointF(rect.left(), rect.top()), QPointF(rect.left() + corner, rect.top()))
-    painter.drawLine(QPointF(rect.right() - corner, rect.top()), QPointF(rect.right(), rect.top()))
-    painter.drawLine(QPointF(rect.right(), rect.top()), QPointF(rect.right(), rect.top() + corner))
-    painter.drawLine(QPointF(rect.left(), rect.bottom() - corner), QPointF(rect.left(), rect.bottom()))
-    painter.drawLine(QPointF(rect.left(), rect.bottom()), QPointF(rect.left() + corner, rect.bottom()))
-    painter.drawLine(QPointF(rect.right() - corner, rect.bottom()), QPointF(rect.right(), rect.bottom()))
-    painter.drawLine(QPointF(rect.right(), rect.bottom() - corner), QPointF(rect.right(), rect.bottom()))
+    rim = QLinearGradient(rect.topLeft(), rect.bottomRight())
+    rim.setColorAt(0.0, QColor(255, 255, 255, max(5, alpha)))
+    rim.setColorAt(0.45, QColor(255, 255, 255, max(2, alpha // 3)))
+    rim.setColorAt(1.0, QColor(255, 255, 255, max(4, alpha - 4)))
+    painter.setPen(QPen(QBrush(rim), 0.66))
+    painter.drawRoundedRect(rect, 8.0, 8.0)
 
 
 def _paint_top_signal(painter: QPainter, rect: QRectF, *, alpha: int = 22) -> None:
@@ -88,8 +84,24 @@ def _paint_panel_field(
     corner: float = 12.0,
 ) -> None:
     painter.setPen(Qt.PenStyle.NoPen)
-    painter.setBrush(QColor(255, 255, 255, fill_alpha))
-    painter.drawRect(rect)
+    painter.setBrush(QColor(1, 2, 4, min(244, 188 + fill_alpha * 8)))
+    painter.drawRoundedRect(rect, 8.0, 8.0)
+
+    wash = QLinearGradient(rect.topLeft(), rect.topRight())
+    wash.setColorAt(0.0, QColor(255, 255, 255, 0))
+    wash.setColorAt(0.30, QColor(255, 255, 255, min(11, fill_alpha + 4)))
+    wash.setColorAt(0.72, QColor(255, 255, 255, max(1, fill_alpha // 2)))
+    wash.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setBrush(QBrush(wash))
+    painter.drawRoundedRect(rect.adjusted(0.8, 0.8, -0.8, -0.8), 7.0, 7.0)
+
+    glow = QRadialGradient(QPointF(rect.right() - rect.width() * 0.22, rect.center().y()), rect.width() * 0.58)
+    glow.setColorAt(0.0, _alpha(theme.STATUS_MASTERED, max(2, signal_alpha // 3)))
+    glow.setColorAt(0.50, _alpha(theme.DEBT_PRIMARY, max(1, signal_alpha // 8)))
+    glow.setColorAt(1.0, _alpha(theme.DEBT_PRIMARY, 0))
+    painter.setBrush(QBrush(glow))
+    painter.drawRoundedRect(rect.adjusted(1.0, 1.0, -1.0, -1.0), 7.0, 7.0)
+
     _paint_corner_frame(painter, rect, alpha=frame_alpha, corner=corner)
     _paint_top_signal(painter, rect, alpha=signal_alpha)
 
@@ -466,6 +478,44 @@ class _ConceptListItemDelegate(QStyledItemDelegate):
         super().paint(painter, opt, index)
 
 
+class _ConceptLedgerShell(QFrame):
+    """Black-field shell for the concept list so the ledger is not a gray card."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setObjectName("ConceptLedgerShell")
+        self.setAccessibleName("概念黑场索引")
+        self.setStyleSheet(
+            "QFrame#ConceptLedgerShell { background: transparent; border: none; }"
+        )
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(7, 7, 7, 7)
+        layout.setSpacing(0)
+
+    def addWidget(self, widget: QWidget) -> None:  # noqa: N802 - Qt helper
+        layout = self.layout()
+        if isinstance(layout, QVBoxLayout):
+            layout.addWidget(widget)
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        _paint_panel_field(painter, rect, fill_alpha=1, frame_alpha=11, signal_alpha=10, corner=10.0)
+
+        field = rect.adjusted(16, 14, -16, -14)
+        painter.setPen(QPen(QColor(255, 255, 255, 5), 0.54))
+        for index in range(1, 4):
+            x = field.left() + field.width() * index / 4
+            painter.drawLine(QPointF(x, field.top()), QPointF(x, field.bottom()))
+        painter.setPen(QPen(QColor(255, 255, 255, 7), 0.58))
+        painter.drawLine(QPointF(field.left(), field.top() + 36), QPointF(field.right(), field.top() + 36))
+        painter.setPen(QPen(_alpha(theme.STATUS_MASTERED, 20), 0.72))
+        painter.drawLine(QPointF(field.left() + 8, field.bottom() - 1.2), QPointF(field.right() - 8, field.bottom() - 1.2))
+        painter.end()
+
+
 class ConceptPanel(QWidget):
     concept_clicked = Signal(int, str)         # 单击: 跳代码出处
     concept_ask_ai = Signal(int, str)          # 双击: 让右边 AI 解释这个概念
@@ -534,13 +584,14 @@ class ConceptPanel(QWidget):
         self._empty_state = _ConceptEmptyState()
         layout.addWidget(self._empty_state)
 
+        self._list_shell = _ConceptLedgerShell()
         self._list = QListWidget()
         self._list.setAccessibleName("概念列表")
         self._list.setSelectionMode(QListWidget.SelectionMode.SingleSelection)
         self._list.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self._list.setStyleSheet(
-            f"QListWidget {{ background: {_CONCEPT_SURFACE}; border: 1px solid {_CONCEPT_EDGE}; "
-            f"border-radius: {theme.RADIUS_LG}px; padding: 6px; outline: 0; }}"
+            "QListWidget { background: transparent; border: none; "
+            "padding: 7px; outline: 0; }"
             f"QListWidget::item {{ color: {theme.FG}; padding: 8px 8px; "
             f"border-radius: {theme.RADIUS_MD}px; }}"
             "QListWidget::item:hover { background: transparent; }"
@@ -550,7 +601,8 @@ class ConceptPanel(QWidget):
         self._list.setItemDelegate(_ConceptListItemDelegate(self._list))
         self._list.itemClicked.connect(self._on_clicked)
         self._list.itemDoubleClicked.connect(self._on_double_clicked)
-        layout.addWidget(self._list, 1)
+        self._list_shell.addWidget(self._list)
+        layout.addWidget(self._list_shell, 1)
 
         self._items_by_id: dict[int, QListWidgetItem] = {}
 
@@ -660,6 +712,7 @@ class ConceptPanel(QWidget):
         self._mastery_rail.set_counts(pending, learning, mastered)
         self._empty_state.setVisible(not concepts_sorted)
         self._list.setVisible(bool(concepts_sorted))
+        self._list_shell.setVisible(bool(concepts_sorted))
         # 避免默认选中第一项
         self._list.clearSelection()
         self._list.setCurrentRow(-1)
