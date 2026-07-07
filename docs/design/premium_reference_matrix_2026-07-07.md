@@ -68,9 +68,9 @@ Spline, Vercel, and Nothing without feeling cheap.
   text, and the small review node, while hover or inline review expands a
   restrained local surface.
 - Lesson validation now behaves like a black-field verification bench rather
-  than a nested gray card: exercise state pills, answer input, grading signal,
-  and validation path use short coordinate lines, local glow, and sparse nodes
-  so the code remains the main object.
+  than a nested course form: exercise status nodes, the answer source slot,
+  grading signal, and validation path use short coordinate lines, square ports,
+  and sparse nodes so the code remains the main object.
 - Lesson closure now behaves like a command runway instead of a bottom action
   card: ask/archive buttons, write-back receipt, and the evidence-validation-
   archive path use transparent command nodes, short topology lines, and
@@ -425,6 +425,10 @@ Spline, Vercel, and Nothing without feeling cheap.
   completion uses `ArchiveReceiptField`, square source ports, and a thin moving
   writeback trace. The post-lesson state reads as project-memory evidence rather
   than a congratulatory course notification.
+- Lesson exercise validation now drops the material-slot/status-pill residue:
+  answer entry uses `AnswerSourceSlot`, type and grade are source nodes, and
+  feedback output no longer carries rounded code blocks. Doing an exercise now
+  reads as code verification inside the same Cursor-like workbench.
 
 ## Visual Evidence Captured
 

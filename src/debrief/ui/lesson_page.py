@@ -1129,8 +1129,8 @@ class _ExerciseValidationPath(QFrame):
         painter.end()
 
 
-class _AnswerMaterialSlot(QFrame):
-    """Static material slot around the exercise answer input."""
+class _AnswerSourceSlot(QFrame):
+    """Static source slot around the exercise answer input."""
 
     _STATE_TONES = {
         "ready": theme.FG_DIM,
@@ -1145,7 +1145,7 @@ class _AnswerMaterialSlot(QFrame):
         super().__init__(parent)
         self._input = input_widget
         self._state = "ready"
-        self.setAccessibleName("例题答案材料槽")
+        self.setAccessibleName("例题答案源槽")
         self.setMinimumHeight(46)
         self.setStyleSheet("background: transparent; border: none;")
 
@@ -1167,6 +1167,9 @@ class _AnswerMaterialSlot(QFrame):
         }
         self.setAccessibleDescription(descriptions.get(self._state, descriptions["ready"]))
         self.update()
+
+    def uses_source_ports(self) -> bool:
+        return True
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)
@@ -1205,6 +1208,13 @@ class _AnswerMaterialSlot(QFrame):
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QColor(255, 255, 255, 84))
             painter.drawRect(QRectF(rect.right() - 21.5, rect.center().y() - 1.5, 3.0, 3.0))
+        _paint_source_port(
+            painter,
+            QPointF(rect.right() - 13.5, rect.center().y()),
+            10.0,
+            theme.FG,
+            active=engaged or self._state in {"correct", "grading"},
+        )
         painter.end()
 
 
@@ -1325,7 +1335,7 @@ class PredictOutputWidget(_DematerializedFrame):
         self._mcq_buttons: list[QRadioButton] = []
         self._mcq_group: QButtonGroup | None = None
         self._answer_input: QLineEdit | None = None
-        self._answer_slot: _AnswerMaterialSlot | None = None
+        self._answer_slot: _AnswerSourceSlot | None = None
         self.setStyleSheet(
             "PredictOutputWidget { background: transparent; border: none; }"
         )
@@ -1361,16 +1371,17 @@ class PredictOutputWidget(_DematerializedFrame):
         title_box.addWidget(subtitle)
         header.addLayout(title_box, 1)
 
-        self._type_pill = QLabel(self.TYPE_LABELS.get(ex_type, "例题"))
-        self._type_pill.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self._type_pill.setStyleSheet(self._pill_qss(theme.FG_DIM))
-        header.addWidget(self._type_pill)
-        self._grade_pill = QLabel("待作答")
-        self._grade_pill.setAccessibleName("例题判分状态")
-        self._grade_pill.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self._grade_pill.setMinimumWidth(66)
-        self._grade_pill.setStyleSheet(self._pill_qss(theme.FG_FAINT))
-        header.addWidget(self._grade_pill)
+        self._type_node = QLabel(self.TYPE_LABELS.get(ex_type, "例题"))
+        self._type_node.setAccessibleName("例题类型源节点")
+        self._type_node.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self._type_node.setStyleSheet(self._status_node_qss(theme.FG_DIM))
+        header.addWidget(self._type_node)
+        self._grade_node = QLabel("待作答")
+        self._grade_node.setAccessibleName("例题判分源节点")
+        self._grade_node.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self._grade_node.setMinimumWidth(66)
+        self._grade_node.setStyleSheet(self._status_node_qss(theme.FG_FAINT))
+        header.addWidget(self._grade_node)
         v.addLayout(header)
 
         if intro:
@@ -1425,7 +1436,7 @@ class PredictOutputWidget(_DematerializedFrame):
                 f"QLineEdit:disabled {{ color: {theme.FG_FAINT}; }}"
             )
             self._answer_input.returnPressed.connect(self._on_submit)
-            self._answer_slot = _AnswerMaterialSlot(self._answer_input)
+            self._answer_slot = _AnswerSourceSlot(self._answer_input)
             ans_row.addWidget(self._answer_slot, 1)
 
         self._submit_btn = _LessonCommandButton("提交验证", mode="validate")
@@ -1455,7 +1466,7 @@ class PredictOutputWidget(_DematerializedFrame):
         )
         v.addWidget(self._feedback_view)
 
-    def _pill_qss(self, color: str, background: str | None = None) -> str:
+    def _status_node_qss(self, color: str, background: str | None = None) -> str:
         _ = background
         return (
             f"color: {color}; background: transparent; "
@@ -1504,8 +1515,8 @@ class PredictOutputWidget(_DematerializedFrame):
     def _show_grading_state(self) -> None:
         self._submit_btn.setEnabled(False)
         self._submit_btn.setText("判分中…")
-        self._grade_pill.setText("判分中")
-        self._grade_pill.setStyleSheet(self._pill_qss(theme.FG, "rgba(255,255,255,10)"))
+        self._grade_node.setText("判分中")
+        self._grade_node.setStyleSheet(self._status_node_qss(theme.FG, "rgba(255,255,255,10)"))
         if self._answer_slot is not None:
             self._answer_slot.set_state("grading")
         self._grade_indicator = _ExerciseValidationSignal()
@@ -1560,8 +1571,8 @@ class PredictOutputWidget(_DematerializedFrame):
             "partial": theme.FG_DIM,
             "wrong":   theme.FG_DIM,
         }.get(grade, theme.FG_DIM)
-        self._grade_pill.setText(label)
-        self._grade_pill.setStyleSheet(self._pill_qss(color, "rgba(255,255,255,10)"))
+        self._grade_node.setText(label)
+        self._grade_node.setStyleSheet(self._status_node_qss(color, "rgba(255,255,255,10)"))
         if self._answer_slot is not None:
             self._answer_slot.set_state(grade if grade in {"correct", "partial", "wrong"} else "submitted")
         safe_feedback = html.escape(feedback or "")
@@ -1572,7 +1583,7 @@ class PredictOutputWidget(_DematerializedFrame):
             f"<div style='color:{theme.FG}; margin-top:8px; font-size:12px;'>{safe_feedback}</div>"
             f"<div style='color:{theme.FG_DIM}; margin-top:10px; font-size:11px;'>正确输出</div>"
             f"<pre style='background:{theme.BG_EDITOR}; color:{theme.FG}; "
-            "padding:8px; border-radius:8px; margin-top:4px;'>"
+            "padding:8px; border-left:1px solid rgba(255,255,255,52); margin-top:4px;'>"
             f"{safe_expected}</pre>"
             f"<div style='color:{theme.FG_DIM}; margin-top:8px; font-size:12px;'>{safe_explanation}</div>"
         )

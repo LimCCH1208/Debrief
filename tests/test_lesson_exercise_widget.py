@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from pathlib import Path
+
 def test_predict_output_widget_feedback_lifecycle(monkeypatch) -> None:
     monkeypatch.delenv("DEBRIEF_REDUCE_MOTION", raising=False)
     monkeypatch.delenv("QT_ACCESSIBILITY_REDUCE_MOTION", raising=False)
@@ -8,7 +10,7 @@ def test_predict_output_widget_feedback_lifecycle(monkeypatch) -> None:
 
     from debrief.ui.lesson_page import (
         PredictOutputWidget,
-        _AnswerMaterialSlot,
+        _AnswerSourceSlot,
         _ExerciseCodeViewport,
         _ExerciseValidationSignal,
         _LessonCommandButton,
@@ -28,9 +30,13 @@ def test_predict_output_widget_feedback_lifecycle(monkeypatch) -> None:
     try:
         widget._on_submit()
         assert submitted == []
-        assert isinstance(widget._answer_slot, _AnswerMaterialSlot)
+        assert isinstance(widget._answer_slot, _AnswerSourceSlot)
+        assert widget._answer_slot.accessibleName() == "例题答案源槽"
+        assert widget._answer_slot.uses_source_ports()
         assert isinstance(widget._code_view, _ExerciseCodeViewport)
         assert isinstance(widget._submit_btn, _LessonCommandButton)
+        assert widget._type_node.accessibleName() == "例题类型源节点"
+        assert widget._grade_node.accessibleName() == "例题判分源节点"
         assert widget._submit_btn.accessibleName() == "提交例题答案"
         assert widget._submit_btn.uses_source_port()
         assert "#FFFFFF" not in widget._submit_btn.styleSheet()
@@ -44,7 +50,7 @@ def test_predict_output_widget_feedback_lifecycle(monkeypatch) -> None:
         widget._answer_input.setText("<ok>")
         widget._on_submit()
         assert submitted == ["<ok>"]
-        assert widget._grade_pill.text() == "判分中"
+        assert widget._grade_node.text() == "判分中"
         assert widget._answer_slot.accessibleDescription() == "答案正在和预期输出对齐验证"
         assert not widget._submit_btn.isEnabled()
         assert isinstance(widget._grade_indicator, _ExerciseValidationSignal)
@@ -53,7 +59,7 @@ def test_predict_output_widget_feedback_lifecycle(monkeypatch) -> None:
         assert widget._grade_indicator._timer.isActive()
 
         widget.show_feedback("correct", "完全正确 <nice>", "<ok>", "输出来自 print")
-        assert widget._grade_pill.text() == "通过"
+        assert widget._grade_node.text() == "通过"
         assert not widget._submit_btn.isEnabled()
         assert not widget._answer_input.isEnabled()
         assert widget._grade_indicator is None
@@ -61,6 +67,7 @@ def test_predict_output_widget_feedback_lifecycle(monkeypatch) -> None:
         assert widget._feedback_view.isVisible()
         assert "完全正确 &lt;nice&gt;" in widget._feedback_view.toHtml()
         assert "&lt;ok&gt;" in widget._feedback_view.toHtml()
+        assert "border-radius" not in widget._feedback_view.toHtml()
     finally:
         widget.close()
 
@@ -92,7 +99,7 @@ def test_predict_output_widget_mcq_submit(monkeypatch) -> None:
         widget._mcq_buttons[1].setChecked(True)
         widget._on_submit()
         assert submitted == ["B"]
-        assert widget._grade_pill.text() == "判分中"
+        assert widget._grade_node.text() == "判分中"
         assert isinstance(widget._grade_indicator, _ExerciseValidationSignal)
         assert all(not button.isEnabled() for button in widget._mcq_buttons)
     finally:
@@ -157,3 +164,37 @@ def test_predict_output_validation_signal_respects_reduce_motion(monkeypatch) ->
         assert not widget._grade_indicator._timer.isActive()
     finally:
         widget.close()
+
+
+def test_predict_output_source_fields_do_not_use_material_or_pill_language() -> None:
+    source = (
+        Path(__file__).resolve().parents[1] / "src/debrief/ui/lesson_page.py"
+    ).read_text(encoding="utf-8")
+
+    combined = source[
+        source.index("class _AnswerSourceSlot"):
+        source.index("class _CheckpointOrb")
+    ]
+
+    for token in (
+        "_AnswerMaterialSlot",
+        "_type_pill",
+        "_grade_pill",
+        "_pill_qss",
+        "type_pill",
+        "grade_pill",
+        "Material",
+        "Pill",
+        "pill",
+        "材料槽",
+        "border-radius",
+        "drawEllipse",
+        "QRadialGradient",
+        "glow",
+        "orbit",
+    ):
+        assert token not in combined
+    assert "class _AnswerSourceSlot" in combined
+    assert "_type_node" in combined
+    assert "_grade_node" in combined
+    assert "uses_source_ports" in combined
