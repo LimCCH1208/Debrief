@@ -416,7 +416,7 @@ class _KnowledgeOverview(QFrame):
         painter.setPen(QColor(theme.FG_FAINT))
         meta_text = "把 AI 项目里欠下的概念按领域、证据和掌握度整理成一张安静的知识账本"
         if self._focus:
-            self._paint_outcome_capsule(painter, rect)
+            self._paint_outcome_trace(painter, rect)
         else:
             painter.drawText(
                 QRectF(rect.left() + 18, rect.top() + 68, rect.width() * 0.48, 16),
@@ -434,7 +434,7 @@ class _KnowledgeOverview(QFrame):
             f"{total} 个概念 · {domains} 个领域 · {learning} 修复中 · {mastered} 已固化 · {rate}% 修复率",
         )
 
-    def _paint_outcome_capsule(self, painter: QPainter, rect: QRectF) -> None:
+    def _paint_outcome_trace(self, painter: QPainter, rect: QRectF) -> None:
         if not self._focus:
             return
         level = int(self._focus.get("level", 1))
@@ -943,21 +943,21 @@ class _ConceptFocusLens(QWidget):
         painter.save()
         painter.setClipRect(rect.adjusted(-1, -1, 1, 1))
         center = QPointF(rect.center().x(), rect.top() + rect.height() * 0.42)
-        orbit_w = min(rect.width() * 0.62, 178.0)
-        orbit_h = min(rect.height() * 0.42, 46.0)
+        field_w = min(rect.width() * 0.62, 178.0)
+        field_h = min(rect.height() * 0.42, 46.0)
         reactor_radius = min(18.0, max(13.0, rect.height() * 0.16))
         progress = 0.18 if self._empty else max(0.28, min(1.0, (self._level + 1) / 4))
 
         for index, scale in enumerate((1.0, 0.68)):
-            orbit_rect = QRectF(
-                center.x() - orbit_w * scale / 2,
-                center.y() - orbit_h * scale / 2 + index * 2,
-                orbit_w * scale,
-                orbit_h * scale,
+            trace_rect = QRectF(
+                center.x() - field_w * scale / 2,
+                center.y() - field_h * scale / 2 + index * 2,
+                field_w * scale,
+                field_h * scale,
             )
             painter.setPen(QPen(QColor(255, 255, 255, 14 - index * 4), 0.8))
             painter.setBrush(Qt.BrushStyle.NoBrush)
-            painter.drawRoundedRect(orbit_rect, 8.0, 8.0)
+            painter.drawRoundedRect(trace_rect, 8.0, 8.0)
 
         core_size = reactor_radius * 1.72
         _paint_source_port(

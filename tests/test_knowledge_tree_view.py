@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from pathlib import Path
+
 from debrief.ui.knowledge_tree_view import (
     KnowledgeTreeView,
     _ConceptRepairActionButton,
@@ -233,3 +235,17 @@ def test_knowledge_tree_empty_rows_use_ledger_state(monkeypatch) -> None:
         assert view._summary.text() == "0 个概念"
     finally:
         view.close()
+
+
+def test_knowledge_tree_view_source_ports_do_not_use_round_visual_language() -> None:
+    source = Path("src/debrief/ui/knowledge_tree_view.py").read_text(encoding="utf-8")
+
+    assert "_paint_source_port" in source
+    assert "_paint_outcome_trace" in source
+    assert "uses_source_ports" in source
+    assert "drawEllipse" not in source
+    assert "drawArc" not in source
+    assert "QRadialGradient" not in source
+    assert "glow" not in source
+    assert "orbit" not in source
+    assert "capsule" not in source

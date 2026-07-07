@@ -323,6 +323,10 @@ Spline, Vercel, and Nothing without feeling cheap.
 - The practice-readiness placeholder now stands on its own as a black-field
   proof path: the former gray card, perspective floor, and colored mini-panels
   become source ports, square signal pixels, and one quiet code-proof route.
+- The knowledge repair focus surfaces now remove their last capsule/orbit
+  residue: the post-practice outcome and concept focus lens now read as source
+  traces and field frames instead of rounded sci-fi badges or decorative
+  orbital shells.
 - The standalone knowledge-debt map now follows the same source-field rule:
   the old learning-orbit/planet treatment is replaced by fixed debt-vector
   ports, rectangular field frames, square route pulses, and muted DNA traces,
