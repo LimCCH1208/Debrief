@@ -1582,7 +1582,7 @@ class PredictOutputWidget(_DematerializedFrame):
         self._feedback_view.setVisible(True)
 
 
-class _CheckpointOrb(QFrame):
+class _CheckpointSourcePort(QFrame):
     """Small source-port for a lesson checkpoint."""
 
     def __init__(self, number: int, parent=None):
@@ -1657,7 +1657,7 @@ class _CheckpointOrb(QFrame):
 
 
 class _CheckpointNode(QFrame):
-    """One static material checkpoint in the lesson repair rail."""
+    """One static source checkpoint in the lesson repair rail."""
 
     def __init__(self, number: int, title: str, detail: str, parent=None):
         super().__init__(parent)
@@ -1669,7 +1669,7 @@ class _CheckpointNode(QFrame):
         self.setAccessibleDescription(detail)
         self.setStyleSheet("QFrame#CheckpointNode { background: transparent; border: none; }")
 
-        self._number = _CheckpointOrb(number)
+        self._port = _CheckpointSourcePort(number)
 
         self._title = QLabel(title)
         self._title.setStyleSheet("background: transparent;")
@@ -1679,7 +1679,7 @@ class _CheckpointNode(QFrame):
         root = QHBoxLayout(self)
         root.setContentsMargins(9, 8, 11, 8)
         root.setSpacing(9)
-        root.addWidget(self._number, 0, Qt.AlignmentFlag.AlignTop)
+        root.addWidget(self._port, 0, Qt.AlignmentFlag.AlignTop)
         copy = QVBoxLayout()
         copy.setContentsMargins(0, 0, 0, 0)
         copy.setSpacing(3)
@@ -1696,7 +1696,7 @@ class _CheckpointNode(QFrame):
         }.get(state, theme.FG_FAINT)
         title_color = theme.FG if state in {"active", "done"} else theme.FG_DIM
         detail_color = theme.FG_DIM if state == "active" else theme.FG_FAINT
-        self._number.set_state(state)
+        self._port.set_state(state)
         self._title.setStyleSheet(
             f"color: {title_color}; background: transparent; "
             "font-size: 12px; font-weight: 700;"

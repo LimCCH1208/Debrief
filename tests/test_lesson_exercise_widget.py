@@ -173,7 +173,7 @@ def test_predict_output_source_fields_do_not_use_material_or_pill_language() -> 
 
     combined = source[
         source.index("class _AnswerSourceSlot"):
-        source.index("class _CheckpointOrb")
+        source.index("class _CheckpointSourcePort")
     ]
 
     for token in (

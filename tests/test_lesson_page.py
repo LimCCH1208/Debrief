@@ -8,7 +8,7 @@ def test_stepper_bar_checkpoint_states(monkeypatch) -> None:
     from PySide6.QtWidgets import QApplication
 
     from debrief.ui import theme
-    from debrief.ui.lesson_page import _CheckpointOrb, _StepperBar
+    from debrief.ui.lesson_page import _CheckpointSourcePort, _StepperBar
 
     app = QApplication.instance() or QApplication([])
     stepper = _StepperBar()
@@ -19,10 +19,10 @@ def test_stepper_bar_checkpoint_states(monkeypatch) -> None:
         assert stepper.accessibleName() == "课程复盘检查点"
         assert stepper.accessibleDescription() == "当前检查点: 理解讲解与项目证据"
         assert stepper._caption.text() == "当前检查点: 理解讲解与项目证据"
-        assert isinstance(stepper._nodes[0]._number, _CheckpointOrb)
+        assert isinstance(stepper._nodes[0]._port, _CheckpointSourcePort)
         assert stepper._nodes[0].accessibleName() == "课程检查点 01: 理解"
-        assert stepper._nodes[0]._number.accessibleName() == "课程 source-port 检查点 01"
-        assert stepper._nodes[0]._number.uses_source_port()
+        assert stepper._nodes[0]._port.accessibleName() == "课程 source-port 检查点 01"
+        assert stepper._nodes[0]._port.uses_source_port()
 
         stepper.set_step(1)
         assert stepper._current == 1
@@ -35,6 +35,35 @@ def test_stepper_bar_checkpoint_states(monkeypatch) -> None:
         assert stepper._caption.text() == "当前检查点: 归档这一课的知识路径"
     finally:
         stepper.close()
+
+
+def test_stepper_checkpoint_source_ports_do_not_use_orb_or_material_language() -> None:
+    source = (
+        Path(__file__).resolve().parents[1] / "src/debrief/ui/lesson_page.py"
+    ).read_text(encoding="utf-8")
+
+    combined = source[
+        source.index("class _CheckpointSourcePort"):
+        source.index("class _LessonSignalMap")
+    ]
+
+    for token in (
+        "_CheckpointOrb",
+        "CheckpointOrb",
+        "Orb",
+        "orb",
+        "material checkpoint",
+        "Material",
+        "material",
+        "drawEllipse",
+        "QRadialGradient",
+        "RoundCap",
+        "RoundJoin",
+    ):
+        assert token not in combined
+    assert "class _CheckpointSourcePort" in combined
+    assert "_port" in combined
+    assert "uses_source_port" in combined
 
 
 def test_lesson_signal_map_uses_source_ports(monkeypatch) -> None:

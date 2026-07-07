@@ -437,6 +437,10 @@ Spline, Vercel, and Nothing without feeling cheap.
   paragraph review, hint commands, code evidence rows, and paragraph hover
   fields shed rounded product surfaces, chat bubbles, and round-cap strokes.
   Inline reading now feels closer to an IDE evidence lane than a course card.
+- Lesson checkpoint rail now follows the source-port naming rule:
+  the old checkpoint orb class is `CheckpointSourcePort`, and each step node
+  owns a `_port` rather than a numbered orb. Understand, validate, and archive
+  now read as route coordinates instead of material course checkpoints.
 
 ## Visual Evidence Captured
 
