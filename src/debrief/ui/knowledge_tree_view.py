@@ -84,12 +84,13 @@ def _paint_product_surface(
     edge_alpha: int = 15,
     radius: float = 8.0,
 ) -> None:
+    del radius
     painter.setPen(Qt.PenStyle.NoPen)
     painter.setBrush(QColor(255, 255, 255, fill_alpha + (4 if active else 0)))
-    painter.drawRoundedRect(rect, radius, radius)
+    painter.drawRect(rect)
     painter.setBrush(Qt.BrushStyle.NoBrush)
     painter.setPen(QPen(QColor(255, 255, 255, edge_alpha + (14 if active else 0)), 0.8))
-    painter.drawRoundedRect(rect, radius, radius)
+    painter.drawRect(rect)
 
 
 def _paint_source_port(
@@ -174,7 +175,7 @@ class _ConceptRepairActionButton(QPushButton):
         if pressed:
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QColor(255, 255, 255, 13))
-            painter.drawRoundedRect(rect.adjusted(1.0, 1.0, -1.0, -1.0), 7.0, 7.0)
+            painter.drawRect(rect.adjusted(1.0, 1.0, -1.0, -1.0))
 
         port = QRectF(rect.left() + 7.5, rect.center().y() - 10.5, 21.0, 21.0)
         _paint_source_port(
@@ -201,8 +202,8 @@ class _ConceptRepairActionButton(QPushButton):
     def _paint_arrow(self, painter: QPainter, center: QPointF, enabled: bool) -> None:
         painter.save()
         pen = QPen(QColor(255, 255, 255, 126 if enabled else 42), 1.2)
-        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
-        pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+        pen.setCapStyle(Qt.PenCapStyle.FlatCap)
+        pen.setJoinStyle(Qt.PenJoinStyle.MiterJoin)
         painter.setPen(pen)
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.drawLine(QPointF(center.x() - 3.5, center.y()), QPointF(center.x() + 3.5, center.y()))
@@ -247,7 +248,7 @@ class _KnowledgeBackCommandButton(QPushButton):
         if pressed:
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QColor(255, 255, 255, 12))
-            painter.drawRoundedRect(rect.adjusted(1.0, 1.0, -1.0, -1.0), 7.0, 7.0)
+            painter.drawRect(rect.adjusted(1.0, 1.0, -1.0, -1.0))
 
         port = QRectF(rect.left() + 7.0, rect.center().y() - 10.0, 20.0, 20.0)
         _paint_source_port(
@@ -278,8 +279,8 @@ class _KnowledgeBackCommandButton(QPushButton):
     def _paint_back_glyph(self, painter: QPainter, center: QPointF, enabled: bool) -> None:
         painter.save()
         pen = QPen(_alpha(_NODE_HOT, 132 if enabled else 42), 1.1)
-        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
-        pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+        pen.setCapStyle(Qt.PenCapStyle.FlatCap)
+        pen.setJoinStyle(Qt.PenJoinStyle.MiterJoin)
         painter.setPen(pen)
         painter.drawLine(
             QPointF(center.x() - 4.2, center.y()),
@@ -644,11 +645,11 @@ class _ConceptSignalStrip(QFrame):
         bar = QRectF(rect.left(), rect.bottom() - 13, rect.width(), 4)
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(_alpha(theme.FG, 22))
-        painter.drawRoundedRect(bar, 2, 2)
+        painter.drawRect(bar)
         total = max(1, int(self._profile["total"]))
         repair_ratio = (int(self._profile["mastered"]) + int(self._profile["learning"]) * 0.45) / total
         painter.setBrush(QColor(242, 246, 250, 118))
-        painter.drawRoundedRect(QRectF(bar.left(), bar.top(), bar.width() * min(1.0, repair_ratio), bar.height()), 2, 2)
+        painter.drawRect(QRectF(bar.left(), bar.top(), bar.width() * min(1.0, repair_ratio), bar.height()))
 
     def _paint_signal(self, painter: QPainter, rect: QRectF) -> None:
         painter.save()
@@ -935,7 +936,7 @@ class _ConceptFocusLens(QWidget):
             badge = QRectF(rect.right() - 66, rect.top() + 13, 48, 20)
             painter.setPen(QPen(_alpha(tone, 84), 1.0))
             painter.setBrush(_alpha(tone, 18))
-            painter.drawRoundedRect(badge, 10, 10)
+            painter.drawRect(badge)
             painter.setPen(QColor(theme.FG_DIM))
             painter.drawText(badge, Qt.AlignmentFlag.AlignCenter, f"XP {self._xp}")
 
@@ -957,7 +958,7 @@ class _ConceptFocusLens(QWidget):
             )
             painter.setPen(QPen(QColor(255, 255, 255, 14 - index * 4), 0.8))
             painter.setBrush(Qt.BrushStyle.NoBrush)
-            painter.drawRoundedRect(trace_rect, 8.0, 8.0)
+            painter.drawRect(trace_rect)
 
         core_size = reactor_radius * 1.72
         _paint_source_port(
@@ -970,16 +971,12 @@ class _ConceptFocusLens(QWidget):
         if not self._empty:
             painter.setBrush(Qt.BrushStyle.NoBrush)
             painter.setPen(QPen(_alpha(tone, 54), 1.0))
-            painter.drawRoundedRect(
-                QRectF(center.x() - reactor_radius - 13, center.y() - reactor_radius - 7, (reactor_radius + 13) * 2, (reactor_radius + 7) * 2),
-                8.0,
-                8.0,
+            painter.drawRect(
+                QRectF(center.x() - reactor_radius - 13, center.y() - reactor_radius - 7, (reactor_radius + 13) * 2, (reactor_radius + 7) * 2)
             )
             painter.setPen(QPen(_alpha(theme.FG, 24), 0.8))
-            painter.drawRoundedRect(
-                QRectF(center.x() - reactor_radius - 23, center.y() - reactor_radius - 10, (reactor_radius + 23) * 2, (reactor_radius + 10) * 2),
-                9.0,
-                9.0,
+            painter.drawRect(
+                QRectF(center.x() - reactor_radius - 23, center.y() - reactor_radius - 10, (reactor_radius + 23) * 2, (reactor_radius + 10) * 2)
             )
 
         left = rect.left() + 20
@@ -1509,13 +1506,13 @@ class _KnowledgeTreeItemDelegate(QStyledItemDelegate):
         rail = QRectF(rect.right() - min(220.0, rect.width() * 0.38), rect.center().y() - 2, min(190.0, rect.width() * 0.32), 4)
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QColor(255, 255, 255, 16))
-        painter.drawRoundedRect(rail, 2, 2)
+        painter.drawRect(rail)
         rate = max(0.0, min(1.0, float(meta.get("rate", 0)) / 100))
         progress = QLinearGradient(rail.topLeft(), rail.topRight())
         progress.setColorAt(0.0, QColor(180, 188, 198, 96))
         progress.setColorAt(1.0, QColor(255, 255, 255, 124))
         painter.setBrush(QBrush(progress))
-        painter.drawRoundedRect(QRectF(rail.left(), rail.top(), rail.width() * rate, rail.height()), 2, 2)
+        painter.drawRect(QRectF(rail.left(), rail.top(), rail.width() * rate, rail.height()))
         painter.restore()
 
     def _paint_subdomain(self, painter: QPainter, option: QStyleOptionViewItem, index) -> None:
@@ -1643,17 +1640,9 @@ class _KnowledgeTreeItemDelegate(QStyledItemDelegate):
             result_center = QPointF(right, y)
             painter.setBrush(Qt.BrushStyle.NoBrush)
             painter.setPen(QPen(QColor(255, 255, 255, 118), 0.9))
-            painter.drawRoundedRect(
-                QRectF(result_center.x() - 7.4, result_center.y() - 7.4, 14.8, 14.8),
-                3.0,
-                3.0,
-            )
+            painter.drawRect(QRectF(result_center.x() - 7.4, result_center.y() - 7.4, 14.8, 14.8))
             painter.setPen(QPen(_alpha(theme.FG, 40), 0.8))
-            painter.drawRoundedRect(
-                QRectF(result_center.x() - 10.4, result_center.y() - 10.4, 20.8, 20.8),
-                4.0,
-                4.0,
-            )
+            painter.drawRect(QRectF(result_center.x() - 10.4, result_center.y() - 10.4, 20.8, 20.8))
 
         painter.setPen(QColor(theme.FG_FAINT))
         painter.drawText(QRectF(rect.left(), rect.top() - 1, rect.width(), 10), Qt.AlignmentFlag.AlignRight, f"XP {xp}")

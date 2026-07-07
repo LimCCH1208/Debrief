@@ -383,6 +383,11 @@ Spline, Vercel, and Nothing without feeling cheap.
   empty/syntax states shed the remaining rounded lab surfaces for black-field
   rectangles, bracketed ports, and straight verification lines. The hands-on
   learning loop now stays visually continuous with code and chat.
+- The knowledge tree now follows the same source-field discipline:
+  overview, concept DNA strip, focus lens, repair stage, empty ledger, and
+  selected ledger rows shed rounded progress pills and circular command
+  strokes for hard-edged rectangles, square source ports, and fine evidence
+  lines. Concept repair now reads as a precise learning ledger, not a dashboard.
 
 ## Visual Evidence Captured
 
