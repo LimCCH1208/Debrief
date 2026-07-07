@@ -112,3 +112,4 @@ def test_debt_insight_banner_source_ports_do_not_use_round_glow_language() -> No
     assert "helix" not in source
     assert "material" not in source
     assert "Material" not in source
+    assert "_paint_source_scan_spine" in source

@@ -25,6 +25,41 @@ def _paint_signal_pixel(painter: QPainter, point: QPointF, size: float, color: Q
     painter.drawRect(QRectF(point.x() - half, point.y() - half, size, size))
 
 
+def _paint_source_scan_spine(
+    painter: QPainter,
+    rect: QRectF,
+    *,
+    signal_alpha: int = 12,
+) -> None:
+    bottom = QLinearGradient(
+        QPointF(rect.left() + 12, rect.bottom() - 1.4),
+        QPointF(rect.right() - 12, rect.bottom() - 1.4),
+    )
+    bottom.setColorAt(0.0, QColor(255, 255, 255, 0))
+    bottom.setColorAt(0.24, QColor(255, 255, 255, max(2, signal_alpha // 3)))
+    bottom.setColorAt(0.72, QColor(186, 224, 244, max(2, signal_alpha // 4)))
+    bottom.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setPen(QPen(QBrush(bottom), 0.56))
+    painter.drawLine(
+        QPointF(rect.left() + 12, rect.bottom() - 1.4),
+        QPointF(rect.right() - 12, rect.bottom() - 1.4),
+    )
+
+    spine = QLinearGradient(
+        QPointF(rect.left() + 2.0, rect.top() + 13),
+        QPointF(rect.left() + 2.0, rect.bottom() - 13),
+    )
+    spine.setColorAt(0.0, QColor(255, 255, 255, 0))
+    spine.setColorAt(0.40, QColor(238, 242, 244, max(5, signal_alpha)))
+    spine.setColorAt(0.72, QColor(186, 224, 244, max(2, signal_alpha // 2)))
+    spine.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(QBrush(spine))
+    painter.drawRect(
+        QRectF(rect.left() + 2.0, rect.top() + 13, 1.0, max(1.0, rect.height() - 26))
+    )
+
+
 def _paint_source_port(
     painter: QPainter,
     port: QRectF,
@@ -128,10 +163,7 @@ class _DebtSettingsCommandButton(QPushButton):
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.setPen(QPen(QColor(255, 255, 255, 8 if enabled else 3), 0.54))
         painter.drawRect(rect.adjusted(1.0, 1.0, -1.0, -1.0))
-
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(_alpha(theme.FG, 108 if engaged else 60 if enabled else 18))
-        painter.drawRect(QRectF(rect.left() + 1.5, rect.top() + 7, 2.0, rect.height() - 14))
+        _paint_source_scan_spine(painter, rect, signal_alpha=18 if engaged else 12 if enabled else 5)
 
         node = QPointF(rect.left() + 18, rect.center().y())
         _paint_source_port(
@@ -268,6 +300,7 @@ class _DebtInsightSignal(QFrame):
         painter.setBrush(QBrush(source_field))
         painter.setPen(QPen(QColor(255, 255, 255, 13), 0.72))
         painter.drawRect(rect)
+        _paint_source_scan_spine(painter, rect, signal_alpha=14 if self._mode == "generating" else 9)
 
         field = QLinearGradient(rect.topLeft(), rect.bottomRight())
         field.setColorAt(0.0, QColor(255, 255, 255, 0))
@@ -399,7 +432,6 @@ class DebtInsightBanner(QFrame):
         self._body.setStyleSheet(
             f"color: {theme.FG_DIM}; background: transparent; "
             "border: none; border-top: 1px solid rgba(255,255,255,20); "
-            "border-left: 1px solid rgba(255,255,255,34); "
             "padding: 10px 0 0 12px; font-size: 12px; line-height: 145%;"
         )
         self._body.hide()
@@ -439,6 +471,7 @@ class DebtInsightBanner(QFrame):
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.setPen(QPen(QBrush(rim), 0.72))
         painter.drawRect(rect)
+        _paint_source_scan_spine(painter, rect, signal_alpha=16 if self._mode == "generating" else 10)
 
         corner = 16.0
         painter.setPen(QPen(_alpha(tone, 56 if self._mode == "generating" else 35), 0.62))
@@ -451,8 +484,6 @@ class DebtInsightBanner(QFrame):
         painter.drawLine(QPointF(rect.right() - corner, rect.bottom()), rect.bottomRight())
         painter.drawLine(rect.bottomRight(), QPointF(rect.right(), rect.bottom() - corner))
 
-        painter.setPen(QPen(_alpha(tone, 45), 0.72))
-        painter.drawLine(QPointF(rect.left() + 14, rect.bottom() - 1.2), QPointF(rect.right() - 14, rect.bottom() - 1.2))
         if self._expanded:
             painter.setPen(QPen(QColor(255, 255, 255, 11), 0.62))
             painter.drawLine(QPointF(rect.left() + 18, rect.top() + 55.5), QPointF(rect.right() - 18, rect.top() + 55.5))

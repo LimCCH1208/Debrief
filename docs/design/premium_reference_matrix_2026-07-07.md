@@ -636,6 +636,10 @@ Spline, Vercel, and Nothing without feeling cheap.
   source-console scan/spine layer: the XP rank pulse and shell status rail drop
   their local side strips so persistent progress, command state, and evidence
   stages read as one quiet system surface.
+- Knowledge-debt insight banners now share the same source-console base:
+  setup, generation, error, summary, signal strip, and model-link command
+  inherit one bottom scan and left evidence spine so model/config states stay
+  inside the same restrained lab system.
 
 ## Visual Evidence Captured
 
