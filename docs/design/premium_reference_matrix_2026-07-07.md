@@ -139,7 +139,7 @@ Spline, Vercel, and Nothing without feeling cheap.
   apertures inside one protocol, while the page surfaces retreat from gray
   slabs back into low-opacity black fields and hairline signals.
 - The selected-project diagnosis area now stands as a black-field review
-  orbit: the outer slab is replaced by a near-black scene, the learning orbit
+  field: the outer slab is replaced by a near-black scene, the learning source
   carries the focal light, and the launch command reads as a restrained gate
   rather than a raised action card.
 - The shared project-intake dock now behaves like a low-power local-source
@@ -173,20 +173,23 @@ Spline, Vercel, and Nothing without feeling cheap.
   launch gate, and empty memory panel use source-field drawing with no rounded
   material helper or scrollbar radius residue.
 - Cached Agent PNGs now mirror the first-open source aperture language instead
-  of falling back to letter badges: each provider uses the same circular
-  aperture, dot field, protocol code, and fine-line sigil system as the Agent
-  selection row.
+  of falling back to letter badges: each provider uses the same hard-edged
+  source lattice, dot field, protocol code, and fine-line sigil system as the
+  Agent selection row. The latest pass removes cached PNG circle/arc/rounded
+  shell drawing and keeps the icon family monochrome enough to sit beside
+  Nothing/Raycast-style command surfaces.
 - The global app shell dock now dematerializes further into a transparent
   command runway: the old filled capsule gives way to hairline boundaries,
-  sparse signal dust, a low-power route glow, and active circular lenses that
+  sparse signal dust, a low-power route signal, and active source apertures that
   echo the Agent source aperture language without adding page-level spectacle.
 - The project-memory entrance now reuses the exact source-aperture family from
   the Agent source cells: both the shared project-intake dock and the bottom
-  `agent` navigation entry drop generic square/robot marks in favor of circular
-  aperture rings, fine-line source nodes, and tiny low-power motion cues.
+  `agent` navigation entry drop generic square/robot marks in favor of
+  hard-edged source apertures, fine-line source nodes, and tiny low-power motion
+  cues.
 - The Agent hero now carries the same source-aperture image language as the
   project-memory page itself: Claude Code, Codex, Cursor, local, and review
-  nodes appear as circular protocol wafers in the topology field rather than
+  nodes appear as hard-edged protocol apertures in the topology field rather than
   generic constellation dots.
 - The practice sandbox now behaves like a code lab bench rather than a framed
   desktop panel: the editor viewport, run command, output receipt, and
@@ -222,7 +225,7 @@ Spline, Vercel, and Nothing without feeling cheap.
 - Codex/Cursor alignment is now explicit across more than the entry page:
   Agent discovery uses a mission-control source field with Codex/Cursor/local
   lanes and one debrief agent core, the selected-project diagnosis surface
-  replaces the old five-point radar with a task-orbit command center, empty
+  replaces the old five-point radar with a task-route command center, empty
   project intake drops its perspective stage in favor of route traces, and
   lesson loading/error states use the same black-field lesson-route agent core
   instead of an isolated learning-graph card.

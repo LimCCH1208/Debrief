@@ -112,8 +112,10 @@ def test_agent_discovery_source_fields_do_not_use_orbit_or_glow_language() -> No
     assert "REVIEW CORE" in source
     assert "AgentSourceCell" in source
     assert "_draw_debrief_aperture_core" in source
+    assert "_paint_source_lattice" in source
     assert "_paint_source_scan_spine" in source
     assert "uses_source_ports" in source
+    assert "uses_source_lattice" in source
     assert "drawEllipse" not in source
     assert "drawPolygon" not in source
     assert "QPolygonF" not in source
@@ -265,8 +267,10 @@ def test_agent_source_cell_exposes_source_rail(monkeypatch, tmp_path) -> None:
         assert cell.height() == 128
         assert cell.accessibleName() == "AI 来源: Claude Code"
         assert glyph.accessibleName() == "claude_code AI 记忆源节点"
+        assert "点阵源栅格" in glyph.accessibleDescription()
         assert glyph.width() == 64
         assert glyph.uses_source_ports()
+        assert glyph.uses_source_lattice()
         assert ring.accessibleName() == "Agent 项目记忆环"
         assert ring.uses_source_ports()
         assert "1 个可复盘项目" in ring.accessibleDescription()

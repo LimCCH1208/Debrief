@@ -47,36 +47,36 @@ def _bundled_asset(filename: str) -> str | None:
     return None
 
 
-# (id, 显示名, 品牌色 RGB, debrief protocol code, 优先从本地拷的真 logo 路径)
+# (id, 显示名, 冷白协议色 RGB, debrief protocol code, 优先从本地拷的真 logo 路径)
 # local_paths 第 1 项是项目内 assets/agents/ 官方 logo (最高优先); 后面才走机器路径; 都没找到才走 PIL fallback.
 AGENT_BRAND = {
     "claude_code": {
         "name": "Claude Code",
-        "color": (217, 119, 6),
+        "color": (226, 232, 236),
         "display_text": "CC",
-        "local_paths": [_bundled_asset("claude.png")],  # 橙色辐射星形 (Claude 经典标志)
+        "local_paths": [_bundled_asset("claude.png")],
     },
     "cursor": {
         "name": "Cursor",
-        "color": (138, 92, 246),
+        "color": (206, 219, 226),
         "display_text": "CR",
         "local_paths": [_bundled_asset("cursor.ico")],
     },
     "codex": {
         "name": "Codex",
-        "color": (18, 18, 22),
+        "color": (242, 245, 247),
         "display_text": "CX",
         "local_paths": [_bundled_asset("openai.png")],
     },
     "hermes": {
         "name": "Hermes",
-        "color": (215, 132, 178),
+        "color": (209, 218, 224),
         "display_text": "HM",
         "local_paths": [r"C:\Users\17583\.hermes-desktop\hermes.ico"],
     },
     "vscode": {
         "name": "VSCode",
-        "color": (37, 99, 235),
+        "color": (196, 210, 219),
         "display_text": "VS",
         "local_paths": [
             _bundled_asset("vscode.ico"),
@@ -113,71 +113,68 @@ def _draw_pil_sigil(d, code: str, cx: int, cy: int, unit: float) -> None:
     def pt(x: float, y: float) -> tuple[int, int]:
         return (int(round(cx + x * unit)), int(round(cy + y * unit)))
 
+    def pixel(x: float, y: float, size: float, fill=hot) -> None:
+        px, py = pt(x, y)
+        half = max(1, int(round(size * unit / 2)))
+        d.rectangle([(px - half, py - half), (px + half, py + half)], fill=fill)
+
+    def polyline(points: list[tuple[float, float]], fill=hot, line_width: int | None = None) -> None:
+        d.line([pt(x, y) for x, y in points], fill=fill, width=line_width or width)
+
     if code == "CC":
-        nodes = [
-            (math.cos(angle) * 0.92, math.sin(angle) * 0.70)
-            for angle in (-1.10, -0.20, 0.72, 2.18, 3.22)
-        ]
+        nodes = [(-0.72, -0.58), (0.16, -0.68), (0.76, -0.10), (0.34, 0.62), (-0.70, 0.42)]
         for node in nodes:
-            d.line([pt(0, 0), pt(*node)], fill=dim, width=max(1, width))
+            polyline([(0, 0), node], dim, max(1, width))
         for a, b in zip(nodes, nodes[1:]):
-            d.line([pt(*a), pt(*b)], fill=ghost, width=max(1, width))
-        d.line([pt(-0.30, 0), pt(0.30, 0)], fill=hot, width=width)
-        d.line([pt(0, -0.28), pt(0, 0.28)], fill=hot, width=width)
+            polyline([a, b], ghost, max(1, width))
+        polyline([(-0.30, 0), (0.30, 0)])
+        polyline([(0, -0.28), (0, 0.28)])
         for index, node in enumerate(nodes):
-            radius = int(unit * (0.13 if index == 1 else 0.095))
-            x, y = pt(*node)
-            d.ellipse([(x - radius, y - radius), (x + radius, y + radius)], outline=hot if index == 1 else dim, width=max(1, width))
-        center_r = int(unit * 0.13)
-        d.ellipse([(cx - center_r, cy - center_r), (cx + center_r, cy + center_r)], outline=hot, width=max(1, width))
+            pixel(*node, 0.18 if index == 1 else 0.13, hot if index == 1 else dim)
+        pixel(0, 0, 0.16, hot)
         return
 
     if code == "CX":
-        poly = [pt(0, -1.0), pt(0.96, -0.10), pt(0.54, 0.92), pt(-0.54, 0.92), pt(-0.96, -0.10)]
-        d.line(poly + [poly[0]], fill=hot, width=width)
-        spine = pt(0, 0.25)
-        for p in (poly[0], poly[1], poly[4], pt(0, 0.88)):
-            d.line([p, spine], fill=dim, width=max(1, width))
-        d.line([pt(-0.50, -0.52), pt(0.50, -0.52)], fill=ghost, width=max(1, width))
-        d.line([pt(-0.68, 0.27), pt(0.68, 0.27)], fill=ghost, width=max(1, width))
-        d.line([pt(-0.32, -0.06), pt(-0.08, 0.18), pt(-0.32, 0.42)], fill=hot, width=width)
-        d.line([pt(0.16, 0.42), pt(0.44, -0.08)], fill=hot, width=width)
+        prism = [(0, -1.0), (0.96, -0.10), (0.54, 0.92), (-0.54, 0.92), (-0.96, -0.10), (0, -1.0)]
+        polyline(prism)
+        for anchor in ((0, -1.0), (0.96, -0.10), (-0.96, -0.10), (0, 0.88)):
+            polyline([anchor, (0, 0.25)], dim, max(1, width))
+        polyline([(-0.50, -0.52), (0.50, -0.52)], ghost, max(1, width))
+        polyline([(-0.68, 0.27), (0.68, 0.27)], ghost, max(1, width))
+        polyline([(-0.32, -0.06), (-0.08, 0.18), (-0.32, 0.42)])
+        polyline([(0.16, 0.42), (0.44, -0.08)])
         return
 
     if code == "CR":
-        path = [pt(-0.82, -1.0), pt(1.06, -0.06), pt(0.15, 0.13), pt(0.52, 1.02), pt(-0.18, 0.71), pt(-0.82, -1.0)]
-        d.line(path, fill=hot, width=width)
-        d.line([pt(0.04, 0.28), pt(0.90, 1.08)], fill=dim, width=max(1, width))
-        d.line([pt(-0.50, -0.37), pt(0.32, -0.12)], fill=dim, width=max(1, width))
-        d.arc([pt(-1.08, 0.42), pt(0.92, 1.12)], start=198, end=344, fill=ghost, width=max(1, width))
-        d.line([pt(1.02, 0.15), pt(1.02, 0.82)], fill=hot, width=width)
+        polyline([(-0.82, -1.0), (1.06, -0.06), (0.15, 0.13), (0.52, 1.02), (-0.18, 0.71), (-0.82, -1.0)])
+        polyline([(0.04, 0.28), (0.90, 1.08)], dim, max(1, width))
+        polyline([(-0.50, -0.37), (0.32, -0.12)], dim, max(1, width))
+        polyline([(-1.02, 0.76), (-0.28, 0.58), (0.42, 0.76), (0.96, 0.50)], ghost, max(1, width))
+        polyline([(1.02, 0.15), (1.02, 0.82)])
         return
 
     if code == "VS":
-        d.line([pt(-1.0, 0), pt(-0.25, -0.82)], fill=hot, width=width)
-        d.line([pt(-1.0, 0), pt(-0.25, 0.82)], fill=hot, width=width)
-        d.line([pt(-0.25, -0.82), pt(0.92, -0.42)], fill=hot, width=width)
-        d.line([pt(-0.25, 0.82), pt(0.92, 0.42)], fill=hot, width=width)
-        d.line([pt(0.92, -0.42), pt(0.92, 0.42)], fill=hot, width=width)
-        d.line([pt(-0.25, -0.82), pt(-0.25, 0.82)], fill=dim, width=max(1, width))
+        polyline([(-1.0, 0), (-0.25, -0.82)])
+        polyline([(-1.0, 0), (-0.25, 0.82)])
+        polyline([(-0.25, -0.82), (0.92, -0.42)])
+        polyline([(-0.25, 0.82), (0.92, 0.42)])
+        polyline([(0.92, -0.42), (0.92, 0.42)])
+        polyline([(-0.25, -0.82), (-0.25, 0.82)], dim, max(1, width))
         return
 
     if code == "HM":
-        # Hermes is represented as a routed session spine rather than a brand mark.
-        d.arc([pt(-1.05, -0.95), pt(1.04, 0.80)], start=328, end=148, fill=hot, width=width)
-        d.line([pt(-1.05, -0.67), pt(0.98, -0.67)], fill=dim, width=max(1, width))
-        d.line([pt(-0.98, 0.67), pt(1.05, 0.67)], fill=dim, width=max(1, width))
-        d.line([pt(-0.78, -0.67), pt(-0.48, -0.18)], fill=dim, width=max(1, width))
-        d.line([pt(0.73, 0.67), pt(0.44, 0.18)], fill=dim, width=max(1, width))
+        polyline([(-0.92, -0.62), (-0.36, -0.22), (0.10, 0.26), (0.82, 0.54)])
+        polyline([(-1.05, -0.67), (0.98, -0.67)], dim, max(1, width))
+        polyline([(-0.98, 0.67), (1.05, 0.67)], dim, max(1, width))
+        polyline([(-0.78, -0.67), (-0.48, -0.18)], dim, max(1, width))
+        polyline([(0.73, 0.67), (0.44, 0.18)], dim, max(1, width))
         for x, y in ((-1.05, -0.67), (0.98, -0.67), (-0.98, 0.67), (1.05, 0.67)):
-            px, py = pt(x, y)
-            radius = max(2, int(unit * 0.09))
-            d.ellipse([(px - radius, py - radius), (px + radius, py + radius)], outline=hot, width=max(1, width))
+            pixel(x, y, 0.16, hot)
         return
 
-    d.ellipse([pt(-0.56, -0.56), pt(0.56, 0.56)], outline=hot, width=width)
-    d.line([pt(-0.92, 0), pt(0.92, 0)], fill=dim, width=max(1, width))
-    d.line([pt(0, -0.92), pt(0, 0.92)], fill=dim, width=max(1, width))
+    polyline([(-0.56, -0.56), (0.56, -0.56), (0.56, 0.56), (-0.56, 0.56), (-0.56, -0.56)])
+    polyline([(-0.92, 0), (0.92, 0)], dim, max(1, width))
+    polyline([(0, -0.92), (0, 0.92)], dim, max(1, width))
 
 
 def _make_letter_icon(color_rgb: tuple, text: str, size: int = 256) -> "Image.Image":
@@ -192,13 +189,21 @@ def _make_letter_icon(color_rgb: tuple, text: str, size: int = 256) -> "Image.Im
     d = ImageDraw.Draw(img)
 
     pad = int(size * 0.055)
-    d.rounded_rectangle(
+    d.rectangle(
         [(pad, pad), (size - pad, size - pad)],
-        radius=int(size * 0.12),
-        fill=(2, 3, 5, 236),
+        fill=(1, 2, 4, 246),
         outline=(245, 248, 250, 42),
         width=max(1, int(size * 0.008)),
     )
+    bracket = int(size * 0.105)
+    for x0, y0, sx, sy in (
+        (pad, pad, 1, 1),
+        (size - pad, pad, -1, 1),
+        (pad, size - pad, 1, -1),
+        (size - pad, size - pad, -1, -1),
+    ):
+        d.line([(x0, y0), (x0 + sx * bracket, y0)], fill=(246, 248, 250, 74), width=max(1, int(size * 0.005)))
+        d.line([(x0, y0), (x0, y0 + sy * bracket)], fill=(246, 248, 250, 74), width=max(1, int(size * 0.005)))
 
     # Fine dot field: Nothing/Vercel cue without using noisy gradients.
     for col in range(12):
@@ -208,7 +213,7 @@ def _make_letter_icon(color_rgb: tuple, text: str, size: int = 256) -> "Image.Im
             x = int(size * 0.12 + col * size * 0.066)
             y = int(size * 0.12 + row * size * 0.072)
             alpha = 22 + ((col + row) % 4) * 10
-            d.ellipse(
+            d.rectangle(
                 [(x - 1, y - 1), (x + 1, y + 1)],
                 fill=(238, 242, 245, alpha),
             )
@@ -216,34 +221,14 @@ def _make_letter_icon(color_rgb: tuple, text: str, size: int = 256) -> "Image.Im
     cx = cy = size // 2
     r = int(size * 0.245)
     accent = tuple(int(channel * 0.16 + 246 * 0.84) for channel in color_rgb[:3])
-    d.ellipse(
-        [(cx - int(r * 1.28), cy - int(r * 1.03)), (cx + int(r * 1.28), cy + int(r * 1.03))],
-        fill=(accent[0], accent[1], accent[2], 12),
-    )
-    d.ellipse(
-        [(cx - r, cy - r), (cx + r, cy + r)],
-        outline=(246, 248, 250, 118),
-        width=max(1, int(size * 0.01)),
-    )
-    d.ellipse(
-        [(cx - int(r * 0.56), cy - int(r * 0.56)), (cx + int(r * 0.56), cy + int(r * 0.56))],
-        outline=(246, 248, 250, 48),
-        width=max(1, int(size * 0.006)),
-    )
-    d.arc(
-        [(cx - r - 9, cy - r - 9), (cx + r + 9, cy + r + 9)],
-        28,
-        106,
-        fill=(accent[0], accent[1], accent[2], 126),
-        width=max(1, int(size * 0.006)),
-    )
-    d.arc(
-        [(cx - r - 9, cy - r - 9), (cx + r + 9, cy + r + 9)],
-        210,
-        272,
-        fill=(246, 248, 250, 82),
-        width=max(1, int(size * 0.005)),
-    )
+    core = [(cx - int(r * 1.12), cy - int(r * 0.86)), (cx + int(r * 1.12), cy + int(r * 0.86))]
+    d.rectangle(core, fill=(accent[0], accent[1], accent[2], 12), outline=(246, 248, 250, 108), width=max(1, int(size * 0.008)))
+    inner = [(cx - int(r * 0.58), cy - int(r * 0.42)), (cx + int(r * 0.58), cy + int(r * 0.42))]
+    d.rectangle(inner, outline=(246, 248, 250, 48), width=max(1, int(size * 0.005)))
+    rail_y = cy - int(r * 0.66)
+    d.line([(cx - int(r * 1.00), rail_y), (cx + int(r * 1.00), rail_y)], fill=(accent[0], accent[1], accent[2], 104), width=max(1, int(size * 0.005)))
+    rail_y = cy + int(r * 0.66)
+    d.line([(cx - int(r * 0.92), rail_y), (cx + int(r * 0.92), rail_y)], fill=(246, 248, 250, 74), width=max(1, int(size * 0.004)))
 
     code = "".join(ch for ch in text.upper() if ch.isalnum())[:2] or "AI"
     _draw_pil_sigil(d, code, cx, cy, size * 0.115)
@@ -254,12 +239,11 @@ def _make_letter_icon(color_rgb: tuple, text: str, size: int = 256) -> "Image.Im
     label_pad_y = int(size * 0.024)
     label_x = size - pad - (bbox[2] - bbox[0]) - label_pad_x * 2
     label_y = pad + int(size * 0.065)
-    d.rounded_rectangle(
+    d.rectangle(
         [
             (label_x, label_y),
             (size - pad, label_y + (bbox[3] - bbox[1]) + label_pad_y * 2),
         ],
-        radius=int(size * 0.032),
         fill=(0, 0, 0, 70),
         outline=(246, 248, 250, 42),
         width=max(1, int(size * 0.004)),
@@ -279,7 +263,7 @@ def _make_letter_icon(color_rgb: tuple, text: str, size: int = 256) -> "Image.Im
         width=max(1, int(size * 0.006)),
     )
     for x in (int(size * 0.20), int(size * 0.50), int(size * 0.80)):
-        d.ellipse([(x - 3, y - 3), (x + 3, y + 3)], fill=(246, 248, 250, 132))
+        d.rectangle([(x - 3, y - 3), (x + 3, y + 3)], fill=(246, 248, 250, 132))
     return img
 
 

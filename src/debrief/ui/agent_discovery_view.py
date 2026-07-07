@@ -905,11 +905,14 @@ class _AgentGlyph(QFrame):
         self._timer.timeout.connect(self._advance_phase)
         self.setFixedSize(64, 54)
         self.setAccessibleName(f"{agent_id} AI 记忆源节点")
-        self.setAccessibleDescription("统一的 debrief 来源协议核心, 用源场节点表示 agent 记忆入口")
+        self.setAccessibleDescription("统一的 debrief 来源协议核心, 用点阵源栅格和协议节点表示 agent 记忆入口")
         self.setToolTip("source protocol core")
         self.setStyleSheet("background: transparent; border: none;")
 
     def uses_source_ports(self) -> bool:
+        return True
+
+    def uses_source_lattice(self) -> bool:
         return True
 
     def set_active(self, active: bool) -> None:
@@ -991,6 +994,8 @@ class _AgentGlyph(QFrame):
             painter.setPen(QPen(QBrush(lane), 0.42 if index != 1 else 0.56))
             painter.drawLine(QPointF(port.left() + 5, y), QPointF(port.right() - 5, y))
 
+        self._paint_source_lattice(painter, port, intensity, phase)
+
         sweep_t = phase % 1.0
         sweep_x = port.left() + 5 + (port.width() - 10) * sweep_t
         _paint_signal_pixel(
@@ -1038,6 +1043,23 @@ class _AgentGlyph(QFrame):
             painter.setPen(QPen(QBrush(pulse), 1.1))
             painter.drawLine(QPointF(shell.left() + 6, rail_y - 0.3), QPointF(shell.right() - 7, rail_y - 0.3))
         painter.end()
+
+    def _paint_source_lattice(self, painter: QPainter, rect: QRectF, intensity: float, phase: float) -> None:
+        painter.save()
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, False)
+        base_alpha = int(9 + intensity * 18)
+        for col in range(4):
+            for row in range(3):
+                x = rect.left() + 8.0 + col * 8.1
+                y = rect.top() + 7.0 + row * 8.0
+                shimmer = (1 + math.sin(phase * math.tau + col * 0.8 + row * 1.3)) / 2
+                alpha = base_alpha + int(shimmer * (12 if self._active or self._hovered else 5))
+                _paint_signal_pixel(painter, QPointF(x, y), 1.35, QColor(246, 248, 250, alpha))
+        gate_x = rect.right() - 7.4
+        painter.setPen(QPen(QColor(246, 248, 250, int(12 + intensity * 28)), 0.5))
+        painter.drawLine(QPointF(gate_x, rect.top() + 6.0), QPointF(gate_x, rect.bottom() - 6.0))
+        painter.drawLine(QPointF(gate_x - 3.2, rect.center().y()), QPointF(gate_x + 3.2, rect.center().y()))
+        painter.restore()
 
     def _draw_protocol_sigil(self, painter: QPainter, center: QPointF, intensity: float) -> None:
         """Draw a compact monochrome protocol mark for the source provider."""
