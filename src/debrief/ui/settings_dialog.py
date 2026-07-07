@@ -21,9 +21,11 @@ _NODE_DIM = "#777F89"
 _NODE_MID = "#B7BFC8"
 _NODE_HOT = "#F2F5F8"
 
-class _SettingsPill(QLabel):
+class _SettingsSourceNode(QLabel):
     def __init__(self, text: str, *, tone: str = "neutral", parent=None):
         super().__init__(text, parent)
+        self.setAccessibleName(f"设置源节点: {text}")
+        self.setAlignment(Qt.AlignmentFlag.AlignCenter)
         color = {
             "accent": _NODE_HOT,
             "risk": _NODE_MID,
@@ -39,6 +41,9 @@ class _SettingsPill(QLabel):
             "padding: 4px 9px; "
             f"font-size: 11px; }}"
         )
+
+    def uses_source_ports(self) -> bool:
+        return True
 
 
 class _SettingsSaveButton(QPushButton):
@@ -399,11 +404,11 @@ def _paint_product_surface(
     painter.setBrush(base)
     painter.drawRect(rect)
 
-    material = QLinearGradient(rect.topLeft(), rect.bottomRight())
-    material.setColorAt(0.0, QColor(255, 255, 255, min(22, fill_alpha + (10 if active else 4))))
-    material.setColorAt(0.52, QColor(255, 255, 255, max(2, fill_alpha // 2)))
-    material.setColorAt(1.0, QColor(0, 0, 0, 30 if active else 22))
-    painter.setBrush(QBrush(material))
+    source_field = QLinearGradient(rect.topLeft(), rect.bottomRight())
+    source_field.setColorAt(0.0, QColor(255, 255, 255, min(22, fill_alpha + (10 if active else 4))))
+    source_field.setColorAt(0.52, QColor(255, 255, 255, max(2, fill_alpha // 2)))
+    source_field.setColorAt(1.0, QColor(0, 0, 0, 30 if active else 22))
+    painter.setBrush(QBrush(source_field))
     painter.drawRect(rect.adjusted(0.4, 0.4, -0.4, -0.4))
 
     painter.setBrush(Qt.BrushStyle.NoBrush)
@@ -827,14 +832,18 @@ class SettingsDialog(QDialog):
         desc.setWordWrap(True)
         desc.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 12px; background: transparent;")
         copy.addWidget(desc)
-        pills = QHBoxLayout()
-        pills.setContentsMargins(0, 0, 0, 0)
-        pills.setSpacing(7)
-        pills.addWidget(_SettingsPill("本机保存", tone="accent"))
-        pills.addWidget(_SettingsPill("可换服务商"))
-        pills.addWidget(_SettingsPill("影响课程生成", tone="risk"))
-        pills.addStretch(1)
-        copy.addLayout(pills)
+        self._source_nodes: list[_SettingsSourceNode] = [
+            _SettingsSourceNode("本机保存", tone="accent"),
+            _SettingsSourceNode("可换服务商"),
+            _SettingsSourceNode("影响课程生成", tone="risk"),
+        ]
+        source_nodes = QHBoxLayout()
+        source_nodes.setContentsMargins(0, 0, 0, 0)
+        source_nodes.setSpacing(7)
+        for node in self._source_nodes:
+            source_nodes.addWidget(node)
+        source_nodes.addStretch(1)
+        copy.addLayout(source_nodes)
         hero_layout.addLayout(copy, 3)
 
         summary = _ConnectionSummary(config)

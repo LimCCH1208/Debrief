@@ -445,6 +445,10 @@ Spline, Vercel, and Nothing without feeling cheap.
   runtime, timeout, run state, and output state use source nodes instead of
   pill helpers. Running code now reads as a sandbox receipt surface, not a
   dashboard header with badge labels.
+- Model settings now follow the same source-node rule:
+  local-save, provider-switch, and course-generation traits use
+  `SettingsSourceNode` instead of settings pills, keeping model setup in the
+  same local infrastructure language as the rest of the app.
 
 ## Visual Evidence Captured
 

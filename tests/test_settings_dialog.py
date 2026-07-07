@@ -8,6 +8,7 @@ from debrief.ui.settings_dialog import (
     _SettingsCancelButton,
     _SettingsFieldSlot,
     _SettingsSaveButton,
+    _SettingsSourceNode,
     _ModelLinkSignal,
     _connection_state,
     _mask_secret,
@@ -146,6 +147,14 @@ def test_settings_dialog_uses_source_field_slots(monkeypatch, tmp_path) -> None:
         assert dialog._field_slots[0].accessibleDescription() == "模型字段已填写"
         assert dialog._field_slots[1].accessibleName() == "API Key输入源槽"
         assert dialog._field_slots[1].accessibleDescription() == "API Key字段已填写，内容隐藏"
+        assert len(dialog._source_nodes) == 3
+        assert all(isinstance(node, _SettingsSourceNode) for node in dialog._source_nodes)
+        assert all(node.uses_source_ports() for node in dialog._source_nodes)
+        assert [node.accessibleName() for node in dialog._source_nodes] == [
+            "设置源节点: 本机保存",
+            "设置源节点: 可换服务商",
+            "设置源节点: 影响课程生成",
+        ]
 
         dialog._api_key.clear()
         app.processEvents()
@@ -180,3 +189,9 @@ def test_settings_dialog_source_ports_do_not_use_round_glow_language() -> None:
     assert "orbit" not in source
     assert "轨道" not in source
     assert "材料槽" not in source
+    assert "_SettingsPill" not in source
+    assert "SettingsPill" not in source
+    assert "pill" not in source
+    assert "Pill" not in source
+    assert "material" not in source
+    assert "Material" not in source
