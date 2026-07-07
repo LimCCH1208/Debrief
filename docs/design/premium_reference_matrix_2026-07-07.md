@@ -518,6 +518,13 @@ Spline, Vercel, and Nothing without feeling cheap.
   answer entry uses `AnswerSourceSlot`, type and grade are source nodes, and
   feedback output no longer carries rounded code blocks. Doing an exercise now
   reads as code verification inside the same Cursor-like workbench.
+- Lesson exercise feedback now uses a source receipt instead of a web-style
+  code block: `PredictOutputWidget` writes `RESULT TRACE` and
+  `EXPECTED OUTPUT SOURCE` into Qt-safe rich text, pins the output to a cold
+  black evidence field, and moves feedback scrolling onto a transparent source
+  rail. This pass was checked against fresh Cursor, Raycast, and Vercel viewport
+  captures: code remains dominant, lines stay light, and the bright signal is
+  concentrated rather than spread across the whole exercise.
 - Lesson cockpit now follows the same source-node rule:
   part, duration, and completion metadata use `LessonSourceNode`, while the
   central lesson signal map uses a hard-edged source core instead of rounded

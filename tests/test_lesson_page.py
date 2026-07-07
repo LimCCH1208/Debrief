@@ -244,6 +244,36 @@ def test_lesson_page_stepper_advances_with_answer(monkeypatch) -> None:
         page.close()
 
 
+def test_predict_output_feedback_uses_source_receipt(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.lesson_page import PredictOutputWidget
+
+    app = QApplication.instance() or QApplication([])
+    widget = PredictOutputWidget(
+        "预测这段代码的输出。",
+        "print('debrief')",
+        ex_type="predict_output",
+    )
+    widget.show()
+    app.processEvents()
+
+    try:
+        widget.show_feedback("correct", "输出路径已确认", "debrief", "print 会写入 stdout。")
+
+        assert widget._feedback_view.isVisible()
+        assert widget._feedback_view.accessibleName() == "例题反馈复盘"
+        assert widget.uses_source_feedback_receipt()
+        assert "EXPECTED OUTPUT SOURCE" in widget._last_feedback_html
+        assert "bgcolor='#010204'" in widget._last_feedback_html
+        assert "theme.BG_EDITOR" not in widget._last_feedback_html
+        assert "#020304" not in widget._last_feedback_html
+        assert "QScrollBar::handle:vertical:hover" in widget._feedback_view.verticalScrollBar().styleSheet()
+    finally:
+        widget.close()
+
+
 def test_paragraph_review_command_emits_paragraph(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication
@@ -333,6 +363,7 @@ def test_lesson_reading_controls_source_ports_do_not_use_round_visual_language()
     assert "_lesson_scroll_area_qss" in source
     assert "#111318" not in source
     assert "#1B2026" not in source
+    assert "theme.BG_EDITOR" not in source
     assert "border-left" not in source
     assert "drawRect(QRectF(rect.left() + 1.2" not in source
     assert "_paint_source_port" in combined

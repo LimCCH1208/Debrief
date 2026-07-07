@@ -12,7 +12,7 @@ from PySide6.QtCore import (
 def _qpoint(dx: int, dy: int) -> QPoint:
     return QPoint(dx, dy)
 from PySide6.QtGui import (
-    QBrush, QColor, QFont, QFontMetrics, QLinearGradient, QPainter, QPainterPath, QPen,
+    QBrush, QColor, QFont, QFontMetrics, QLinearGradient, QPainter, QPainterPath, QPalette, QPen,
 )
 from PySide6.QtWidgets import (
     QButtonGroup, QFrame, QGraphicsOpacityEffect, QHBoxLayout, QLabel, QLineEdit,
@@ -78,6 +78,44 @@ def _lesson_scroll_area_qss() -> str:
         "QScrollArea QScrollBar::add-page:vertical, QScrollArea QScrollBar::sub-page:vertical { background: transparent; }"
         "QScrollArea QScrollBar:horizontal { background: transparent; height: 0px; margin: 0; }"
         "QScrollArea QScrollBar::add-page:horizontal, QScrollArea QScrollBar::sub-page:horizontal { background: transparent; }"
+    )
+
+
+def _exercise_feedback_scrollbar_qss() -> str:
+    return (
+        "QScrollBar:vertical { background: transparent; width: 5px; margin: 8px 1px 8px 1px; }"
+        "QScrollBar::handle:vertical { background: rgba(255,255,255,18); min-height: 30px; border: none; }"
+        "QScrollBar::handle:vertical:hover { background: rgba(214,232,238,36); border: none; }"
+        "QScrollBar::handle:vertical:pressed { background: rgba(245,248,250,54); border: none; }"
+        "QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0px; }"
+        "QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical { background: transparent; }"
+    )
+
+
+def _exercise_feedback_source_html(
+    *,
+    label: str,
+    color: str,
+    feedback: str,
+    expected: str,
+    explanation: str,
+) -> str:
+    safe_feedback = html.escape(feedback or "")
+    safe_expected = html.escape(expected or "(无输出)")
+    safe_explanation = html.escape(explanation or "")
+    return (
+        f"<font color='{color}'><b>RESULT TRACE / {html.escape(label)}</b></font>"
+        "<br><br>"
+        f"<font color='{theme.FG}'>{safe_feedback}</font>"
+        "<br><br>"
+        f"<font color='{theme.FG_DIM}'>EXPECTED OUTPUT SOURCE</font>"
+        "<table width='100%' bgcolor='#010204' cellspacing='0' cellpadding='8'>"
+        "<tr><td>"
+        f"<font face='Menlo' color='{theme.FG}'><pre>{safe_expected}</pre></font>"
+        "</td></tr>"
+        "</table>"
+        "<br>"
+        f"<font color='{theme.FG_DIM}'>{safe_explanation}</font>"
     )
 
 
@@ -1445,6 +1483,7 @@ class PredictOutputWidget(_SourceFieldFrame):
         self._mcq_group: QButtonGroup | None = None
         self._answer_input: QLineEdit | None = None
         self._answer_slot: _AnswerSourceSlot | None = None
+        self._last_feedback_html = ""
         self.setStyleSheet(
             "PredictOutputWidget { background: transparent; border: none; }"
         )
@@ -1559,11 +1598,24 @@ class PredictOutputWidget(_SourceFieldFrame):
         self._feedback_view.setOpenExternalLinks(True)
         self._feedback_view.setVisible(False)
         self._feedback_view.setMaximumHeight(240)
-        self._feedback_view.setStyleSheet(
-            f"QTextBrowser {{ background: transparent; color: {theme.FG}; "
-            "border: none; padding: 10px; }"
-        )
+        self._feedback_view.document().setDocumentMargin(10)
+        self._feedback_view.setFrameShape(QFrame.Shape.NoFrame)
+        self._feedback_view.setAutoFillBackground(False)
+        self._feedback_view.viewport().setAutoFillBackground(False)
+        feedback_palette = self._feedback_view.palette()
+        feedback_palette.setColor(QPalette.ColorRole.Base, QColor(0, 0, 0, 0))
+        feedback_palette.setColor(QPalette.ColorRole.Text, QColor(theme.FG))
+        self._feedback_view.setPalette(feedback_palette)
+        self._feedback_view.verticalScrollBar().setStyleSheet(_exercise_feedback_scrollbar_qss())
         v.addWidget(self._feedback_view)
+
+    def uses_source_feedback_receipt(self) -> bool:
+        qss = self._feedback_view.verticalScrollBar().styleSheet()
+        return (
+            "QScrollBar::handle:vertical:hover" in qss
+            and "EXPECTED OUTPUT SOURCE" in self._last_feedback_html
+            and "bgcolor='#010204'" in self._last_feedback_html
+        )
 
     def _status_node_qss(self, color: str, background: str | None = None) -> str:
         _ = background
@@ -1676,20 +1728,14 @@ class PredictOutputWidget(_SourceFieldFrame):
         self._grade_node.setStyleSheet(self._status_node_qss(color, "rgba(255,255,255,10)"))
         if self._answer_slot is not None:
             self._answer_slot.set_state(grade if grade in {"correct", "partial", "wrong"} else "submitted")
-        safe_feedback = html.escape(feedback or "")
-        safe_expected = html.escape(expected or "(无输出)")
-        safe_explanation = html.escape(explanation or "")
-        html_content = (
-            f"<div style='color:{color}; font-weight:700; font-size:13px;'>结果复盘 · {label}</div>"
-            f"<div style='color:{theme.FG}; margin-top:8px; font-size:12px;'>{safe_feedback}</div>"
-            f"<div style='color:{theme.FG_DIM}; margin-top:10px; font-size:11px;'>正确输出</div>"
-            f"<pre style='background:{theme.BG_EDITOR}; color:{theme.FG}; "
-            "padding:8px; border-top:1px solid rgba(255,255,255,32); "
-            "border-bottom:1px solid rgba(174,231,255,10); margin-top:4px;'>"
-            f"{safe_expected}</pre>"
-            f"<div style='color:{theme.FG_DIM}; margin-top:8px; font-size:12px;'>{safe_explanation}</div>"
+        self._last_feedback_html = _exercise_feedback_source_html(
+            label=label,
+            color=color,
+            feedback=feedback,
+            expected=expected,
+            explanation=explanation,
         )
-        self._feedback_view.setHtml(html_content)
+        self._feedback_view.setHtml(self._last_feedback_html)
         self._feedback_view.setVisible(True)
 
 
