@@ -17,7 +17,7 @@ import math
 import time
 
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer
-from PySide6.QtGui import QBrush, QColor, QFont, QLinearGradient, QPainter, QPen, QPolygonF
+from PySide6.QtGui import QBrush, QColor, QFont, QLinearGradient, QPainter, QPen
 from PySide6.QtWidgets import (
     QFrame, QHBoxLayout, QLabel, QSizePolicy, QVBoxLayout, QWidget,
 )
@@ -29,8 +29,6 @@ from .agent_discovery_view import _PixelLabel, _draw_pixel_text, _pixel_text_siz
 _NODE_DIM = "#777F89"
 _NODE_MID = "#B7BFC8"
 _NODE_HOT = "#F2F5F8"
-_PANEL_SURFACE = "#111318"
-_PANEL_EDGE = "rgba(255,255,255,26)"
 
 _SIGNAL_AXES = (
     ("path", "路径", "PATH"),
@@ -92,6 +90,96 @@ def _alpha(color: str | QColor, value: int) -> QColor:
     return qcolor
 
 
+def _paint_signal_pixel(painter: QPainter, point: QPointF, size: float, color: QColor) -> None:
+    half = size / 2
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(color)
+    painter.drawRect(QRectF(point.x() - half, point.y() - half, size, size))
+
+
+def _paint_black_field(
+    painter: QPainter,
+    rect: QRectF,
+    *,
+    fill_alpha: int = 5,
+    frame_alpha: int = 18,
+    signal_alpha: int = 18,
+) -> None:
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(QColor(1, 2, 4, min(246, 182 + fill_alpha * 8)))
+    painter.drawRoundedRect(rect, 8.0, 8.0)
+
+    wash = QLinearGradient(rect.topLeft(), rect.topRight())
+    wash.setColorAt(0.0, QColor(255, 255, 255, 0))
+    wash.setColorAt(0.38, QColor(255, 255, 255, max(2, fill_alpha + 4)))
+    wash.setColorAt(0.74, _alpha(_NODE_MID, max(1, fill_alpha // 2)))
+    wash.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setBrush(QBrush(wash))
+    painter.drawRoundedRect(rect.adjusted(0.8, 0.8, -0.8, -0.8), 7.0, 7.0)
+
+    rim = QLinearGradient(rect.topLeft(), rect.bottomRight())
+    rim.setColorAt(0.0, QColor(255, 255, 255, max(5, frame_alpha)))
+    rim.setColorAt(0.54, QColor(255, 255, 255, max(2, frame_alpha // 3)))
+    rim.setColorAt(1.0, QColor(255, 255, 255, max(4, frame_alpha - 5)))
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    painter.setPen(QPen(QBrush(rim), 0.66))
+    painter.drawRoundedRect(rect, 8.0, 8.0)
+
+    scan = QLinearGradient(
+        QPointF(rect.left() + 20, rect.top() + 1.2),
+        QPointF(rect.right() - 20, rect.top() + 1.2),
+    )
+    scan.setColorAt(0.0, QColor(255, 255, 255, 0))
+    scan.setColorAt(0.44, _alpha(_NODE_HOT, signal_alpha))
+    scan.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setPen(QPen(QBrush(scan), 0.68))
+    painter.drawLine(QPointF(rect.left() + 20, rect.top() + 1.2), QPointF(rect.right() - 20, rect.top() + 1.2))
+
+
+def _paint_source_port(
+    painter: QPainter,
+    port: QRectF,
+    *,
+    active: bool,
+    emphasis: bool = False,
+    tone: str | QColor = _NODE_HOT,
+    alpha: int = 78,
+) -> None:
+    field = QLinearGradient(port.topLeft(), port.bottomRight())
+    field.setColorAt(0.0, QColor(255, 255, 255, 5 if active else 2))
+    field.setColorAt(0.48, _alpha(tone, 11 if active else 4))
+    field.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(QBrush(field))
+    painter.drawRoundedRect(port.adjusted(-2.0, -2.0, 2.0, 2.0), 4.0, 4.0)
+
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    painter.setPen(QPen(_alpha(tone, min(150, alpha + (26 if emphasis else 0))), 0.66 if emphasis else 0.54))
+    corner = min(4.2, port.width() * 0.26, port.height() * 0.48)
+    painter.drawLine(port.topLeft(), QPointF(port.left() + corner, port.top()))
+    painter.drawLine(port.topLeft(), QPointF(port.left(), port.top() + corner))
+    painter.drawLine(QPointF(port.right() - corner, port.top()), port.topRight())
+    painter.drawLine(port.topRight(), QPointF(port.right(), port.top() + corner))
+    painter.drawLine(QPointF(port.left(), port.bottom() - corner), port.bottomLeft())
+    painter.drawLine(port.bottomLeft(), QPointF(port.left() + corner, port.bottom()))
+    painter.drawLine(QPointF(port.right() - corner, port.bottom()), port.bottomRight())
+    painter.drawLine(port.bottomRight(), QPointF(port.right(), port.bottom() - corner))
+
+    lane = QLinearGradient(QPointF(port.left() - 7, port.center().y()), QPointF(port.right() + 7, port.center().y()))
+    lane.setColorAt(0.0, QColor(255, 255, 255, 0))
+    lane.setColorAt(0.5, _alpha(tone, 24 if emphasis else 12))
+    lane.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setPen(QPen(QBrush(lane), 0.48))
+    painter.drawLine(QPointF(port.left() - 7, port.center().y()), QPointF(port.right() + 7, port.center().y()))
+
+    _paint_signal_pixel(
+        painter,
+        port.center(),
+        2.6 if emphasis else 1.8,
+        _alpha(tone, 134 if emphasis else (86 if active else 42)),
+    )
+
+
 def _stage_index_for_elapsed(elapsed: int, stages: list[str], tips: list[tuple[int, str]]) -> int:
     if not stages:
         return 0
@@ -131,19 +219,16 @@ class _GenerationStageRail(QFrame):
         self._phase = phase % 1.0
         self.update()
 
+    def uses_source_ports(self) -> bool:
+        return True
+
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 2.5, -0.5, -2.5)
 
-        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        material.setColorAt(0.0, QColor(255, 255, 255, 9))
-        material.setColorAt(0.46, _alpha(_NODE_MID, 12))
-        material.setColorAt(1.0, QColor(0, 0, 0, 0))
-        painter.setPen(QPen(QColor(255, 255, 255, 23), 1))
-        painter.setBrush(QBrush(material))
-        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+        _paint_black_field(painter, rect, fill_alpha=5, frame_alpha=18, signal_alpha=20)
 
         _draw_pixel_text(
             painter,
@@ -211,20 +296,16 @@ class _GenerationStageRail(QFrame):
             else:
                 tone = theme.FG_FAINT
             active = index == self._active_index
-            radius = 6.6 if active else 5.4
-            node = QLinearGradient(
-                QPointF(point.x() - radius, point.y() - radius),
-                QPointF(point.x() + radius, point.y() + radius),
+            port_width = 15.8 if active else 13.2
+            port_height = 10.8 if active else 9.2
+            _paint_source_port(
+                painter,
+                QRectF(point.x() - port_width / 2, point.y() - port_height / 2, port_width, port_height),
+                active=index <= self._active_index,
+                emphasis=active,
+                tone=tone,
+                alpha=112 if active else 62,
             )
-            node.setColorAt(0.0, QColor(255, 255, 255, 44 if active else 26))
-            node.setColorAt(0.5, _alpha(tone, 124 if active else 76))
-            node.setColorAt(1.0, QColor(0, 0, 0, 70))
-            painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(0, 0, 0, 46))
-            painter.drawEllipse(QPointF(point.x() + 1.4, point.y() + 2.0), radius + 2.8, radius + 2.8)
-            painter.setBrush(QBrush(node))
-            painter.setPen(QPen(_alpha(tone, 130), 1))
-            painter.drawEllipse(point, radius, radius)
 
             label_font = QFont()
             label_font.setPointSize(7)
@@ -242,19 +323,7 @@ class _GenerationStageRail(QFrame):
             return
 
         floor = rect.adjusted(0, -5, 0, 7)
-        deck = QPolygonF([
-            QPointF(floor.left() + 18, floor.top()),
-            QPointF(floor.right() - 18, floor.top()),
-            QPointF(floor.right(), floor.bottom()),
-            QPointF(floor.left(), floor.bottom()),
-        ])
-        material = QLinearGradient(floor.topLeft(), floor.bottomRight())
-        material.setColorAt(0.0, QColor(255, 255, 255, 10))
-        material.setColorAt(0.42, _alpha(_NODE_MID, 18))
-        material.setColorAt(1.0, QColor(0, 0, 0, 18))
-        painter.setPen(QPen(QColor(255, 255, 255, 18), 0.8))
-        painter.setBrush(QBrush(material))
-        painter.drawPolygon(deck)
+        _paint_black_field(painter, floor, fill_alpha=3, frame_alpha=11, signal_alpha=10)
 
         for row in range(3):
             t = (row + 1) / 4
@@ -266,21 +335,21 @@ class _GenerationStageRail(QFrame):
         columns = max(4, len(points) * 2)
         for index in range(columns + 1):
             t = index / columns
-            x_top = floor.left() + 18 + (floor.width() - 36) * t
-            x_bottom = floor.left() + floor.width() * t
+            x_top = floor.left() + floor.width() * t
+            x_bottom = x_top
             painter.setPen(QPen(QColor(255, 255, 255, 9), 0.7))
             painter.drawLine(QPointF(x_top, floor.top()), QPointF(x_bottom, floor.bottom()))
 
         active_point = points[self._active_index]
         beam_width = max(54.0, floor.width() / max(3, len(points)))
         beam = QRectF(active_point.x() - beam_width / 2, floor.top(), beam_width, floor.height())
-        glow = QLinearGradient(beam.topLeft(), beam.bottomRight())
-        glow.setColorAt(0.0, QColor(255, 255, 255, 0))
-        glow.setColorAt(0.5, _alpha(_NODE_HOT, 30))
-        glow.setColorAt(1.0, QColor(255, 255, 255, 0))
+        beam_wash = QLinearGradient(beam.topLeft(), beam.bottomRight())
+        beam_wash.setColorAt(0.0, QColor(255, 255, 255, 0))
+        beam_wash.setColorAt(0.5, _alpha(_NODE_HOT, 24))
+        beam_wash.setColorAt(1.0, QColor(255, 255, 255, 0))
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QBrush(glow))
-        painter.drawRoundedRect(beam, theme.RADIUS_LG, theme.RADIUS_LG)
+        painter.setBrush(QBrush(beam_wash))
+        painter.drawRoundedRect(beam, 6.0, 6.0)
 
 
 class _GenerationSignalCore(QFrame):
@@ -319,6 +388,9 @@ class _GenerationSignalCore(QFrame):
     def set_phase(self, phase: float) -> None:
         self._phase = phase % 1.0
         self.update()
+
+    def uses_source_ports(self) -> bool:
+        return True
 
     def _sync_height(self) -> None:
         if self._compact:
@@ -362,19 +434,13 @@ class _GenerationSignalCore(QFrame):
         bottom = graph.bottom() - 8
         amp = min(70.0, max(36.0, graph.width() * 0.18))
 
-        deck = QPolygonF([
-            QPointF(graph.left() + 30, bottom - 5),
-            QPointF(graph.right() - 24, bottom - 5),
-            QPointF(graph.right() - 2, graph.bottom() + 10),
-            QPointF(graph.left() + 8, graph.bottom() + 10),
-        ])
-        material = QLinearGradient(graph.topLeft(), graph.bottomRight())
-        material.setColorAt(0.0, QColor(255, 255, 255, 0))
-        material.setColorAt(0.62, _alpha(_NODE_MID, 13))
-        material.setColorAt(1.0, QColor(255, 255, 255, 5))
-        painter.setPen(QPen(QColor(255, 255, 255, 14), 0.8))
-        painter.setBrush(QBrush(material))
-        painter.drawPolygon(deck)
+        field = graph.adjusted(8, 12, -8, 10)
+        _paint_black_field(painter, field, fill_alpha=3, frame_alpha=10, signal_alpha=9)
+        for index in range(4):
+            t = index / 3
+            x = field.left() + field.width() * t
+            painter.setPen(QPen(QColor(255, 255, 255, 7), 0.58))
+            painter.drawLine(QPointF(x, field.top()), QPointF(x, field.bottom()))
 
         helix_a: list[QPointF] = []
         helix_b: list[QPointF] = []
@@ -479,28 +545,23 @@ class _GenerationSignalCore(QFrame):
         active: bool = False,
         compact: bool = False,
     ) -> None:
-        radius = 6.8 if active and not compact else 5.6
-        halo_radius = radius + (5.4 if active else 3.0)
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(_alpha(_NODE_HOT, 18 if active else 8))
-        painter.drawEllipse(point, halo_radius, halo_radius)
-
-        node = QLinearGradient(
-            QPointF(point.x() - radius, point.y() - radius),
-            QPointF(point.x() + radius, point.y() + radius),
+        port_width = 15.4 if active and not compact else 13.0
+        port_height = 10.6 if active and not compact else 9.0
+        tone = _NODE_HOT if active else (_NODE_MID if score else _NODE_DIM)
+        _paint_source_port(
+            painter,
+            QRectF(point.x() - port_width / 2, point.y() - port_height / 2, port_width, port_height),
+            active=score > 0,
+            emphasis=active,
+            tone=tone,
+            alpha=114 if active else 62,
         )
-        node.setColorAt(0.0, QColor(255, 255, 255, 58 if active else 36))
-        node.setColorAt(0.48, _alpha(_NODE_HOT if active else _NODE_MID, 116 if active else 72))
-        node.setColorAt(1.0, QColor(0, 0, 0, 84))
-        painter.setBrush(QBrush(node))
-        painter.setPen(QPen(_alpha(_NODE_HOT if active else _NODE_MID, 128), 0.9))
-        painter.drawEllipse(point, radius, radius)
 
         dot_count = max(1, score)
         painter.setPen(Qt.PenStyle.NoPen)
         for dot in range(5):
             x = point.x() - 6 + dot * 3
-            y = point.y() + radius + 5
+            y = point.y() + port_height / 2 + 5
             painter.setBrush(_alpha(_NODE_HOT if dot < dot_count else _NODE_DIM, 150 if dot < dot_count else 55))
             painter.drawRect(QRectF(x, y, 1.8, 1.8))
 
@@ -561,9 +622,12 @@ class _GenerationSignalCore(QFrame):
         for index, (code, label) in enumerate(rows):
             y = top + index * 26
             active = index == 1
-            painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(_alpha(_NODE_HOT if active else _NODE_DIM, 128 if active else 70))
-            painter.drawEllipse(QPointF(line_x, y), 3.2, 3.2)
+            _paint_signal_pixel(
+                painter,
+                QPointF(line_x, y),
+                3.8 if active else 2.6,
+                _alpha(_NODE_HOT if active else _NODE_DIM, 128 if active else 70),
+            )
             _draw_pixel_text(
                 painter,
                 QPointF(line_x + 15, y - 8),
@@ -600,11 +664,7 @@ class ThinkingIndicator(QFrame):
         self._stages: list[str] = []
         self._current_tip_idx = -1
 
-        self.setStyleSheet(
-            f"ThinkingIndicator {{ background: {_PANEL_SURFACE}; "
-            f"border: 1px solid {_PANEL_EDGE}; "
-            f"border-radius: {theme.RADIUS_LG}px; }}"
-        )
+        self.setStyleSheet("ThinkingIndicator { background: transparent; border: none; }")
         # Expanding+Preferred: 横向拉满父宽, 纵向按内容自适应
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
         self.setMinimumWidth(280)  # 防被 splitter 挤太窄, 但能继续 wrap
@@ -664,10 +724,10 @@ class ThinkingIndicator(QFrame):
         tip_container = QFrame()
         tip_container.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
         tip_container.setStyleSheet(
-            "QFrame { background: rgba(255,255,255,7); "
-            f"border: 1px solid {_PANEL_EDGE}; "
-            f"border-left: 3px solid {_NODE_HOT}; "
-            f"border-radius: {theme.RADIUS_LG}px; }}"
+            "QFrame { background: rgba(1,2,4,150); "
+            "border: none; border-left: 1px solid rgba(242,245,248,82); "
+            "border-top: 1px solid rgba(255,255,255,16); "
+            "border-bottom: 1px solid rgba(255,255,255,6); }"
         )
         tip_lay = QHBoxLayout(tip_container)
         tip_lay.setContentsMargins(12, 8, 12, 8)
@@ -694,6 +754,17 @@ class ThinkingIndicator(QFrame):
         self._elapsed_timer = QTimer(self)
         self._elapsed_timer.setInterval(1000)
         self._elapsed_timer.timeout.connect(self._tick_elapsed)
+
+    def uses_source_ports(self) -> bool:
+        return True
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        _paint_black_field(painter, rect, fill_alpha=4, frame_alpha=16, signal_alpha=18)
+        painter.end()
 
     def start(self, preset: str = "skeleton", start_ts: float | None = None) -> None:
         """开始动画, preset 决定文案.

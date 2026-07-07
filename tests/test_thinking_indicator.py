@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import time
+from pathlib import Path
 
 
 def test_thinking_indicator_stage_index_tracks_tip_thresholds() -> None:
@@ -37,16 +38,30 @@ def test_thinking_indicator_shows_generation_stage_rail(monkeypatch) -> None:
         assert indicator._stage_rail.accessibleName() == "AI 生成链路"
         assert indicator._stage_rail._stages == ["读证据", "写讲解", "出练习", "校验"]
         assert indicator._stage_rail._active_index == 2
+        assert indicator.uses_source_ports()
+        assert indicator._stage_rail.uses_source_ports()
         assert indicator._dots_label.isHidden()
         assert indicator._dots_timer.isActive()
         signal_cores = indicator.findChildren(_GenerationSignalCore)
         assert len(signal_cores) == 1
         assert signal_cores[0].accessibleName() == "AI 生成信号核心"
+        assert signal_cores[0].uses_source_ports()
         pixel_labels = {label.text() for label in indicator.findChildren(_PixelLabel)}
         assert "AI GENERATION" in pixel_labels
     finally:
         indicator.stop()
         indicator.close()
+
+
+def test_thinking_indicator_source_ports_do_not_use_round_glow_language() -> None:
+    source = (
+        Path(__file__).resolve().parents[1] / "src/debrief/ui/thinking_indicator.py"
+    ).read_text(encoding="utf-8")
+
+    assert "drawEllipse" not in source
+    assert "QPolygonF" not in source
+    assert "QRadialGradient" not in source
+    assert "orbit" not in source
 
 
 def test_thinking_indicator_respects_reduced_motion(monkeypatch) -> None:

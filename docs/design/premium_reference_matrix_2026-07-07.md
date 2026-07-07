@@ -267,6 +267,10 @@ Spline, Vercel, and Nothing without feeling cheap.
   generation path, and recovery route drop radial glow and circular nodes for
   bracketed ports, square micro-signals, and quiet Cursor/Codex-like evidence
   rails.
+- Global AI generation waiting states now follow the same low-power protocol:
+  the ThinkingIndicator stage rail, knowledge-DNA signal core, and repair queue
+  replace circular bulbs, perspective slabs, and ambient waiting glow with
+  black-field source ports, square scan pixels, and thin evidence rails.
 - The project-memory and knowledge-repair pass now explicitly goes beyond the
   entry hero: agent source graph, empty memory trace, project archive rows,
   project replay gates, diagnosis orbit, knowledge overview, concept DNA strip,
