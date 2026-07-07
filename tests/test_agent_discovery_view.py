@@ -110,9 +110,14 @@ def test_agent_discovery_source_fields_do_not_use_orbit_or_glow_language() -> No
     assert "AgentSourceCell" in source
     assert "uses_source_ports" in source
     assert "drawEllipse" not in source
+    assert "drawRoundedRect" not in source
     assert "QRadialGradient" not in source
+    assert "border-radius" not in source
+    assert "material" not in source
+    assert "Material" not in source
     assert "glow" not in source
     assert "orbit" not in source
+    assert "_paint_product_surface" not in source
     assert "AgentCard" not in source
     assert "_cards" not in source
     assert "_cards_row" not in source

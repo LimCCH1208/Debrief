@@ -87,31 +87,30 @@ def _with_alpha(color: str | QColor, alpha: int) -> QColor:
     return qcolor
 
 
-def _paint_product_surface(
+def _paint_agent_source_field(
     painter: QPainter,
     rect: QRectF,
     *,
     active: bool = False,
     fill_alpha: int = 8,
     edge_alpha: int = 16,
-    radius: float = 8.0,
 ) -> None:
     base = QColor(theme.BG_ELEVATED if active else theme.BG_PANEL)
     base.setAlpha(min(146, 34 + fill_alpha * 5 + (28 if active else 0)))
     painter.setPen(Qt.PenStyle.NoPen)
     painter.setBrush(base)
-    painter.drawRoundedRect(rect, radius, radius)
+    painter.drawRect(rect)
 
-    material = QLinearGradient(rect.topLeft(), rect.bottomRight())
-    material.setColorAt(0.0, QColor(255, 255, 255, min(18, fill_alpha + (7 if active else 3))))
-    material.setColorAt(0.48, QColor(255, 255, 255, max(2, fill_alpha // 3)))
-    material.setColorAt(1.0, QColor(0, 0, 0, 24 if active else 18))
-    painter.setBrush(QBrush(material))
-    painter.drawRoundedRect(rect.adjusted(0.5, 0.5, -0.5, -0.5), radius, radius)
+    field_wash = QLinearGradient(rect.topLeft(), rect.bottomRight())
+    field_wash.setColorAt(0.0, QColor(255, 255, 255, min(18, fill_alpha + (7 if active else 3))))
+    field_wash.setColorAt(0.48, QColor(255, 255, 255, max(2, fill_alpha // 3)))
+    field_wash.setColorAt(1.0, QColor(0, 0, 0, 24 if active else 18))
+    painter.setBrush(QBrush(field_wash))
+    painter.drawRect(rect.adjusted(0.5, 0.5, -0.5, -0.5))
 
     painter.setBrush(Qt.BrushStyle.NoBrush)
     painter.setPen(QPen(QColor(255, 255, 255, edge_alpha + (16 if active else 0)), 0.8))
-    painter.drawRoundedRect(rect, radius, radius)
+    painter.drawRect(rect)
 
 
 def _paint_source_port(
@@ -442,7 +441,7 @@ class _HeroSignalField(QFrame):
         field_wash.setColorAt(1.0, QColor(0, 0, 0, 18))
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QBrush(field_wash))
-        painter.drawRoundedRect(inner.adjusted(inner.width() * 0.08, 2, -inner.width() * 0.08, -2), 9.0, 9.0)
+        painter.drawRect(inner.adjusted(inner.width() * 0.08, 2, -inner.width() * 0.08, -2))
 
         top_edge = QLinearGradient(QPointF(inner.left(), inner.top()), QPointF(inner.right(), inner.top()))
         top_edge.setColorAt(0.0, QColor(255, 255, 255, 0))
@@ -612,11 +611,11 @@ class _HeroSignalField(QFrame):
         wash.setColorAt(1.0, QColor(255, 255, 255, 0))
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QBrush(wash))
-        painter.drawRoundedRect(field, 8.0, 8.0)
+        painter.drawRect(field)
 
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.setPen(QPen(QColor(255, 255, 255, 24), 0.70))
-        painter.drawRoundedRect(field.adjusted(1.0, 1.0, -1.0, -1.0), 8.0, 8.0)
+        painter.drawRect(field.adjusted(1.0, 1.0, -1.0, -1.0))
         painter.setPen(QPen(QColor(255, 255, 255, 14), 0.56))
         painter.drawLine(QPointF(center.x() - radius * 1.58, center.y()), QPointF(center.x() + radius * 1.58, center.y()))
 
@@ -678,7 +677,7 @@ class _HeroSignalField(QFrame):
             wash.setColorAt(1.0, QColor(255, 255, 255, 0))
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QBrush(wash))
-            painter.drawRoundedRect(field, 7.0, 7.0)
+            painter.drawRect(field)
 
         _paint_source_port(
             painter,
@@ -849,7 +848,7 @@ class _HeroSignalField(QFrame):
         painter.restore()
 
 class _AgentGlyph(QFrame):
-    """Dematerialized source aperture for an AI memory provider."""
+    """Weightless source aperture for an AI memory provider."""
 
     def __init__(self, agent_id: str, parent=None):
         super().__init__(parent)
@@ -1646,7 +1645,7 @@ ProjectCard = ProjectMemoryRoute
 
 
 class _ProjectArchiveHeader(QFrame):
-    """Dematerialized header for the selected agent's remaining project memories."""
+    """Weightless header for the selected agent's remaining project memories."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -1774,7 +1773,7 @@ class _DiagnosisReadinessRail(QFrame):
 
 
 class _DiagnosisActionGate(QFrame):
-    """Thin command gate that keeps the diagnosis CTA dematerialized."""
+    """Thin command gate that keeps the diagnosis CTA source-light."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -1819,7 +1818,7 @@ class _DiagnosisActionGate(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 2.5, -0.5, -2.5)
 
-        _paint_product_surface(painter, rect, fill_alpha=5, edge_alpha=13, radius=7.0)
+        _paint_agent_source_field(painter, rect, fill_alpha=5, edge_alpha=13)
         painter.setPen(QPen(QColor(255, 255, 255, 24), 0.72))
         painter.drawLine(QPointF(rect.left() + 9, rect.bottom() - 3.0), QPointF(rect.right() - 25, rect.bottom() - 3.0))
         font = QFont()
@@ -1837,7 +1836,7 @@ class _DiagnosisActionGate(QFrame):
 
 
 class _DiagnosisReadinessDock(QFrame):
-    """Material action dock for entering the next project diagnosis."""
+    """Source action dock for entering the next project diagnosis."""
 
     def __init__(self, project: AgentProject, order: list[str], parent=None):
         super().__init__(parent)
@@ -1883,7 +1882,7 @@ class _DiagnosisReadinessDock(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
 
-        _paint_product_surface(painter, rect, fill_alpha=3, edge_alpha=9, radius=8.0)
+        _paint_agent_source_field(painter, rect, fill_alpha=3, edge_alpha=9)
         painter.setPen(QPen(QColor(255, 255, 255, 14), 0.72))
         painter.drawLine(QPointF(rect.left() + 12, rect.top() + 1.2), QPointF(rect.right() - 12, rect.top() + 1.2))
         painter.end()
@@ -2172,7 +2171,7 @@ class _DiagnosisLearningField(QFrame):
         route_rect = QRectF(rect.left() + 14, rect.bottom() - 24, rect.width() - 28, 15)
         painter.setPen(QPen(QColor(255, 255, 255, 18), 0.8))
         painter.setBrush(QColor(255, 255, 255, 5))
-        painter.drawRoundedRect(route_rect, 5, 5)
+        painter.drawRect(route_rect)
         route_font = QFont()
         route_font.setPointSize(8)
         painter.setFont(route_font)
@@ -2210,10 +2209,10 @@ class DiagnosisPanel(QFrame):
 
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QColor(3, 4, 6, 238))
-        painter.drawRoundedRect(rect, 9, 9)
+        painter.drawRect(rect)
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.setPen(QPen(QColor(255, 255, 255, 18), 0.76))
-        painter.drawRoundedRect(rect, 9, 9)
+        painter.drawRect(rect)
         field = QLinearGradient(
             QPointF(rect.left() + rect.width() * 0.34, rect.top() + 18),
             QPointF(rect.right() - 26, rect.bottom() - 18),
@@ -2223,11 +2222,11 @@ class DiagnosisPanel(QFrame):
         field.setColorAt(1.0, QColor(210, 218, 226, 0))
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QBrush(field))
-        painter.drawRoundedRect(rect.adjusted(1.0, 1.0, -1.0, -1.0), 9, 9)
+        painter.drawRect(rect.adjusted(1.0, 1.0, -1.0, -1.0))
         if self.hasFocus():
             painter.setBrush(Qt.BrushStyle.NoBrush)
             painter.setPen(QPen(QColor(theme.FOCUS_RING), 1.0))
-            painter.drawRoundedRect(rect.adjusted(1.0, 1.0, -1.0, -1.0), 8.0, 8.0)
+            painter.drawRect(rect.adjusted(1.0, 1.0, -1.0, -1.0))
         painter.setPen(QPen(QColor(255, 255, 255, 7), 0.72))
         left_split = rect.left() + rect.width() * 0.28
         right_split = rect.right() - 150
@@ -2631,11 +2630,11 @@ class EmptyMemoryPanel(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
 
-        _paint_product_surface(painter, rect, fill_alpha=4, edge_alpha=12, radius=9.0)
+        _paint_agent_source_field(painter, rect, fill_alpha=4, edge_alpha=12)
 
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QColor(238, 242, 244, 28))
-        painter.drawRoundedRect(QRectF(rect.left() + 2, rect.top() + 28, 1.2, rect.height() - 56), 0.6, 0.6)
+        painter.drawRect(QRectF(rect.left() + 2, rect.top() + 28, 1.2, rect.height() - 56))
 
         field_center = QPointF(rect.left() + rect.width() * 0.74, rect.center().y() - 6)
         field_rect = QRectF(
@@ -2649,7 +2648,7 @@ class EmptyMemoryPanel(QFrame):
         field.setColorAt(0.46, QColor(255, 255, 255, 3))
         field.setColorAt(1.0, QColor(255, 255, 255, 0))
         painter.setBrush(QBrush(field))
-        painter.drawRoundedRect(field_rect, 9.0, 9.0)
+        painter.drawRect(field_rect)
 
         split_x = rect.left() + rect.width() * 0.58
         painter.setPen(QPen(QColor(255, 255, 255, 14), 1))
@@ -3103,7 +3102,7 @@ class AgentDiscoveryView(QWidget):
         aura.setColorAt(1.0, QColor(255, 255, 255, 0))
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QBrush(aura))
-        painter.drawRoundedRect(aperture_field, 10.0, 10.0)
+        painter.drawRect(aperture_field)
 
         painter.setBrush(Qt.BrushStyle.NoBrush)
         _paint_source_port(
@@ -3114,8 +3113,8 @@ class AgentDiscoveryView(QWidget):
             tone=QColor(246, 248, 250, 118),
         )
         painter.setPen(QPen(QColor(255, 255, 255, 13), 0.65))
-        painter.drawRoundedRect(QRectF(aperture_center.x() - 58, aperture_center.y() - 17, 116, 34), 7.0, 7.0)
-        painter.drawRoundedRect(QRectF(aperture_center.x() - 22, aperture_center.y() - 50, 44, 100), 7.0, 7.0)
+        painter.drawRect(QRectF(aperture_center.x() - 58, aperture_center.y() - 17, 116, 34))
+        painter.drawRect(QRectF(aperture_center.x() - 22, aperture_center.y() - 50, 44, 100))
         painter.setPen(QPen(QColor(255, 255, 255, 18), 0.7))
         painter.drawLine(QPointF(aperture_center.x() - 66, aperture_center.y()),
                          QPointF(aperture_center.x() + 66, aperture_center.y()))
@@ -3205,7 +3204,7 @@ class AgentDiscoveryView(QWidget):
             f"QListWidget::item:selected {{ background: transparent; }}"
             f"QListWidget QScrollBar:vertical {{ background: transparent; width: 8px; margin: 6px 1px 6px 1px; }}"
             f"QListWidget QScrollBar::handle:vertical {{ background: rgba(255,255,255,42); "
-            f"border-radius: 4px; min-height: 34px; }}"
+            f"min-height: 34px; }}"
             f"QListWidget QScrollBar::handle:vertical:hover {{ background: rgba(255,255,255,66); }}"
             f"QListWidget QScrollBar::add-line:vertical, QListWidget QScrollBar::sub-line:vertical {{ height: 0px; }}"
             f"QListWidget QScrollBar::add-page:vertical, QListWidget QScrollBar::sub-page:vertical {{ background: transparent; }}"

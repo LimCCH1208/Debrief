@@ -165,6 +165,10 @@ Spline, Vercel, and Nothing without feeling cheap.
 - Agent source selection is now implemented as `AgentSourceCell`, not
   `AgentCard`: the provider chooser follows Raycast/Cursor command-cell
   discipline with hard-edged fields and source-cell state naming.
+- The rest of the Agent entry now follows that same hard-edge rule: the hero
+  source graph, debrief agent core, selected-project diagnosis field, diagnosis
+  launch gate, and empty memory panel use source-field drawing with no rounded
+  material helper or scrollbar radius residue.
 - Cached Agent PNGs now mirror the first-open source aperture language instead
   of falling back to letter badges: each provider uses the same circular
   aperture, dot field, protocol code, and fine-line sigil system as the Agent
