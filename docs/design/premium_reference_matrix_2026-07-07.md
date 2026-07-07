@@ -486,6 +486,8 @@ Spline, Vercel, and Nothing without feeling cheap.
   user questions, AI replay drafts, empty replies, and interruption receipts
   share one rectangular evidence article builder instead of separate web-card
   helpers or recovery-card language.
+- Chat transcript scroll chrome now uses a straight source rail instead of a
+  rounded scrollbar, keeping AI replay reading aligned with the code viewport.
 - Code evidence now follows the hard source-viewport rule:
   the Python file index, route strip, empty evidence state, and code viewport
   use square source surfaces and straight scan spines instead of rounded

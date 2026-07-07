@@ -261,6 +261,7 @@ def test_chat_panel_replay_signal_uses_hard_source_trace_language() -> None:
         "user_replay_card",
         "web-style replay card",
         "answer card",
+        "border-radius",
     )
     for term in banned_terms:
         assert term not in source
