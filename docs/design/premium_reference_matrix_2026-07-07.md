@@ -62,6 +62,10 @@ Vercel, and Nothing without feeling cheap.
   signal map anchors the page, code evidence rows form the working route,
   paragraph reviews stay calm, and validation/archive paths carry the only
   motion-like depth cues.
+- Lesson explanation paragraphs now read as black-field coordinates rather than
+  stacked content cards: default paragraphs keep only a faint reading spine,
+  text, and the small review node, while hover or inline review expands a
+  restrained local surface.
 - The agent discovery entry now opens as a project-memory intake scene:
   Raycast-like command hierarchy on the left, a Vercel/Spline-inspired source
   graph as the single hero object, and unified agent source apertures instead

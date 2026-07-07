@@ -487,7 +487,7 @@ class _ParagraphWidget(_DematerializedFrame):
             title = QLabel(heading)
             title.setStyleSheet(
                 f"color: {theme.FG}; font-size: 14px; font-weight: 650; "
-                "background: transparent; border-left: 1px solid rgba(255,255,255,88); "
+                "background: transparent; border-left: none; "
                 f"padding-left: 10px;"
             )
             self._v.addWidget(title)
@@ -538,6 +538,76 @@ class _ParagraphWidget(_DematerializedFrame):
     @property
     def paragraph_md(self) -> str:
         return self._md
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        QFrame.paintEvent(self, event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        engaged = self._hovered or self._review_widget is not None or self.hasFocus()
+
+        if engaged:
+            base = QColor(3, 4, 6, 116 if self._review_widget is not None else 82)
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(base)
+            painter.drawRoundedRect(rect, 8, 8)
+
+            field = QLinearGradient(rect.topLeft(), rect.bottomRight())
+            field.setColorAt(0.0, QColor(255, 255, 255, 8))
+            field.setColorAt(0.42, QColor(255, 255, 255, 2))
+            field.setColorAt(1.0, QColor(0, 0, 0, 8))
+            painter.setBrush(QBrush(field))
+            painter.drawRoundedRect(rect.adjusted(0.6, 0.6, -0.6, -0.6), 8, 8)
+
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.setPen(QPen(QColor(255, 255, 255, 18 if self._review_widget is not None else 12), 0.58))
+            painter.drawRoundedRect(rect, 8, 8)
+
+        if engaged:
+            top_line = QLinearGradient(QPointF(rect.left() + 10, rect.top()), QPointF(rect.right() - 10, rect.top()))
+            top_line.setColorAt(0.0, QColor(255, 255, 255, 0))
+            top_line.setColorAt(0.24, QColor(255, 255, 255, 6))
+            top_line.setColorAt(0.78, QColor(174, 231, 255, 8))
+            top_line.setColorAt(1.0, QColor(255, 255, 255, 0))
+            painter.setPen(QPen(QBrush(top_line), 0.36))
+            painter.drawLine(QPointF(rect.left() + 10, rect.top() + 0.5), QPointF(rect.right() - 10, rect.top() + 0.5))
+
+            bottom_line = QLinearGradient(QPointF(rect.left() + 10, rect.bottom()), QPointF(rect.right() - 10, rect.bottom()))
+            bottom_line.setColorAt(0.0, QColor(255, 255, 255, 0))
+            bottom_line.setColorAt(0.36, QColor(255, 255, 255, 5))
+            bottom_line.setColorAt(0.86, QColor(255, 255, 255, 7))
+            bottom_line.setColorAt(1.0, QColor(255, 255, 255, 0))
+            painter.setPen(QPen(QBrush(bottom_line), 0.34))
+            painter.drawLine(QPointF(rect.left() + 10, rect.bottom() - 0.5), QPointF(rect.right() - 10, rect.bottom() - 0.5))
+
+        spine = QLinearGradient(QPointF(rect.left() + 1.2, rect.top() + 12), QPointF(rect.left() + 1.2, rect.bottom() - 12))
+        spine.setColorAt(0.0, QColor(255, 255, 255, 0))
+        spine.setColorAt(0.34, QColor(255, 255, 255, 36 if engaged else 12))
+        spine.setColorAt(0.72, QColor(174, 231, 255, 14 if engaged else 3))
+        spine.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QBrush(spine))
+        painter.drawRoundedRect(QRectF(rect.left() + 1.2, rect.top() + 12, 0.9, rect.height() - 24), 0.45, 0.45)
+
+        rail_y = rect.bottom() - 7.0
+        rail_left = rect.left() + 18
+        rail_right = rect.right() - 112
+        if engaged and rail_right > rail_left + 40:
+            rail = QLinearGradient(QPointF(rail_left, rail_y), QPointF(rail_right, rail_y))
+            rail.setColorAt(0.0, QColor(255, 255, 255, 0))
+            rail.setColorAt(0.26, QColor(255, 255, 255, 5))
+            rail.setColorAt(0.72, QColor(174, 231, 255, 6))
+            rail.setColorAt(1.0, QColor(255, 255, 255, 0))
+            painter.setPen(QPen(QBrush(rail), 0.42))
+            painter.drawLine(QPointF(rail_left, rail_y), QPointF(rail_right, rail_y))
+            for index in range(3):
+                x = rail_left + (rail_right - rail_left) * index / 2
+                painter.setPen(Qt.PenStyle.NoPen)
+                painter.setBrush(QColor(246, 248, 250, 36 if index == 1 else 17))
+                radius = 1.25 if index == 1 else 0.96
+                painter.drawEllipse(QPointF(x, rail_y), radius, radius)
+
+        painter.end()
 
 
 class _CodeEvidenceGlyph(QFrame):
