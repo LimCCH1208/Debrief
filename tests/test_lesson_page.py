@@ -226,6 +226,10 @@ def test_lesson_page_stepper_advances_with_answer(monkeypatch) -> None:
         assert page._stepper is not None
         assert page._stepper._current == 0
         assert page._scroll.alignment() & Qt.AlignmentFlag.AlignTop
+        assert page._scroll.accessibleName() == "课程阅读源滚动区"
+        assert page.uses_source_scrollbar()
+        assert "rgba(214,232,238,36)" in page._scroll.styleSheet()
+        assert "#111318" not in page._scroll.styleSheet()
         cockpit = page._v.itemAt(0).widget()
         effect = cockpit.graphicsEffect()
         assert effect is None or effect.opacity() >= 0.42
@@ -326,6 +330,9 @@ def test_lesson_reading_controls_source_ports_do_not_use_round_visual_language()
     assert "class _SourceFieldFrame" in source
     assert "_paint_source_field_surface" in source
     assert "_paint_source_scan_spine" in source
+    assert "_lesson_scroll_area_qss" in source
+    assert "#111318" not in source
+    assert "#1B2026" not in source
     assert "border-left" not in source
     assert "drawRect(QRectF(rect.left() + 1.2" not in source
     assert "_paint_source_port" in combined

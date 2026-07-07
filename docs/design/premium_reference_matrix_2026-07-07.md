@@ -529,6 +529,10 @@ Spline, Vercel, and Nothing without feeling cheap.
   float in the middle of an empty black page.
 - Curriculum and lesson scroll chrome now share straight source rails, removing
   the last rounded scrollbar residue from the primary learning route.
+- Lesson main reading viewport now uses `_lesson_scroll_area_qss`: the hard
+  `#111318` / `#1B2026` scroll handles are replaced by a thin transparent
+  source rail with hover-only cool-white feedback, keeping long lessons focused
+  on reading rather than desktop chrome.
 - Lesson entry motion now starts from a readable low opacity instead of full
   transparency, preserving a soft arrival without leaving an empty black
   placeholder during the first rendered frame.

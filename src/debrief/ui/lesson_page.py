@@ -65,6 +65,22 @@ def _tone(color: str | QColor, alpha: int) -> QColor:
     return qcolor
 
 
+def _lesson_scroll_area_qss() -> str:
+    return (
+        "QScrollArea { border: none; background: transparent; }"
+        "QScrollArea > QWidget > QWidget { background: transparent; }"
+        "QScrollArea QWidget { background: transparent; }"
+        "QScrollArea QScrollBar:vertical { background: transparent; width: 5px; margin: 12px 1px 12px 1px; }"
+        "QScrollArea QScrollBar::handle:vertical { background: rgba(255,255,255,18); min-height: 38px; border: none; }"
+        "QScrollArea QScrollBar::handle:vertical:hover { background: rgba(214,232,238,36); border: none; }"
+        "QScrollArea QScrollBar::handle:vertical:pressed { background: rgba(245,248,250,54); border: none; }"
+        "QScrollArea QScrollBar::add-line:vertical, QScrollArea QScrollBar::sub-line:vertical { height: 0px; }"
+        "QScrollArea QScrollBar::add-page:vertical, QScrollArea QScrollBar::sub-page:vertical { background: transparent; }"
+        "QScrollArea QScrollBar:horizontal { background: transparent; height: 0px; margin: 0; }"
+        "QScrollArea QScrollBar::add-page:horizontal, QScrollArea QScrollBar::sub-page:horizontal { background: transparent; }"
+    )
+
+
 def _paint_corner_frame(
     painter: QPainter,
     rect: QRectF,
@@ -2815,18 +2831,10 @@ class LessonPage(QWidget):
 
         # 滚动容器
         self._scroll = QScrollArea()
+        self._scroll.setAccessibleName("课程阅读源滚动区")
         self._scroll.setWidgetResizable(True)
         self._scroll.setAlignment(Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop)
-        self._scroll.setStyleSheet(
-            "QScrollArea { border: none; background: transparent; }"
-            "QScrollArea > QWidget > QWidget { background: transparent; }"
-            "QScrollArea QWidget { background: transparent; }"
-            "QScrollArea QScrollBar:vertical { background: transparent; width: 6px; margin: 8px 1px 8px 1px; }"
-            "QScrollArea QScrollBar::handle:vertical { background: #111318; min-height: 30px; }"
-            "QScrollArea QScrollBar::handle:vertical:hover { background: #1B2026; }"
-            "QScrollArea QScrollBar::add-line:vertical, QScrollArea QScrollBar::sub-line:vertical { height: 0px; }"
-            "QScrollArea QScrollBar::add-page:vertical, QScrollArea QScrollBar::sub-page:vertical { background: transparent; }"
-        )
+        self._scroll.setStyleSheet(_lesson_scroll_area_qss())
         outer.addWidget(self._scroll, 1)
 
         # 滚动内的实际内容容器
@@ -2841,6 +2849,9 @@ class LessonPage(QWidget):
 
         # 默认显示 loading
         self.show_loading()
+
+    def uses_source_scrollbar(self) -> bool:
+        return True
 
     def _clear(self) -> None:
         for anim in self._entry_anims:
