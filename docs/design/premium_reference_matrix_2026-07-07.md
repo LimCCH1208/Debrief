@@ -63,6 +63,9 @@ Vercel, and Nothing without feeling cheap.
   Raycast-like command hierarchy on the left, a Vercel/Spline-inspired source
   graph as the single hero object, and unified agent source apertures instead
   of pasted provider logos.
+- The code workbench now treats source code as the primary object: file index,
+  route strip, empty intake, header, and editor viewport share one quiet dark
+  product surface, while the selected line carries the only cursor-like signal.
 
 ## Visual Evidence Captured
 

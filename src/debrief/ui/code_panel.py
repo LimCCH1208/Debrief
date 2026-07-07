@@ -67,32 +67,30 @@ def _code_metrics(text: str) -> dict[str, int]:
     return {"lines": len(lines), "non_empty": non_empty, "symbols": symbols, "classes": classes}
 
 
-def _paint_corner_frame(
+def _paint_product_surface(
     painter: QPainter,
     rect: QRectF,
     *,
-    alpha: int = 20,
-    corner: float = 14.0,
+    active: bool = False,
+    fill_alpha: int = 7,
+    edge_alpha: int = 15,
+    radius: float = 8.0,
 ) -> None:
+    base = QColor(theme.BG_ELEVATED if active else theme.BG_PANEL)
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(base)
+    painter.drawRoundedRect(rect, radius, radius)
+
+    material = QLinearGradient(rect.topLeft(), rect.bottomRight())
+    material.setColorAt(0.0, QColor(255, 255, 255, min(24, fill_alpha + (10 if active else 4))))
+    material.setColorAt(0.48, QColor(255, 255, 255, max(3, fill_alpha // 2)))
+    material.setColorAt(1.0, QColor(0, 0, 0, 30 if active else 22))
+    painter.setBrush(QBrush(material))
+    painter.drawRoundedRect(rect.adjusted(0.5, 0.5, -0.5, -0.5), radius, radius)
+
     painter.setBrush(Qt.BrushStyle.NoBrush)
-    painter.setPen(QPen(QColor(255, 255, 255, alpha), 0.72))
-    painter.drawLine(QPointF(rect.left(), rect.top() + corner), QPointF(rect.left(), rect.top()))
-    painter.drawLine(QPointF(rect.left(), rect.top()), QPointF(rect.left() + corner, rect.top()))
-    painter.drawLine(QPointF(rect.right() - corner, rect.top()), QPointF(rect.right(), rect.top()))
-    painter.drawLine(QPointF(rect.right(), rect.top()), QPointF(rect.right(), rect.top() + corner))
-    painter.drawLine(QPointF(rect.left(), rect.bottom() - corner), QPointF(rect.left(), rect.bottom()))
-    painter.drawLine(QPointF(rect.left(), rect.bottom()), QPointF(rect.left() + corner, rect.bottom()))
-    painter.drawLine(QPointF(rect.right() - corner, rect.bottom()), QPointF(rect.right(), rect.bottom()))
-    painter.drawLine(QPointF(rect.right(), rect.bottom() - corner), QPointF(rect.right(), rect.bottom()))
-
-
-def _paint_top_signal(painter: QPainter, rect: QRectF, *, alpha: int = 34) -> None:
-    signal = QLinearGradient(QPointF(rect.left() + 18, rect.top() + 1.2), QPointF(rect.right() - 18, rect.top() + 1.2))
-    signal.setColorAt(0.0, QColor(255, 255, 255, 0))
-    signal.setColorAt(0.34, QColor(255, 255, 255, alpha))
-    signal.setColorAt(1.0, QColor(255, 255, 255, 0))
-    painter.setPen(QPen(QBrush(signal), 0.72))
-    painter.drawLine(QPointF(rect.left() + 18, rect.top() + 1.2), QPointF(rect.right() - 18, rect.top() + 1.2))
+    painter.setPen(QPen(QColor(255, 255, 255, edge_alpha + (14 if active else 0)), 0.8))
+    painter.drawRoundedRect(rect, radius, radius)
 
 
 def _metric_label_qss(color: str = theme.FG_DIM) -> str:
@@ -320,13 +318,6 @@ class CodeView(QPlainTextEdit):
             x = rect.left() + 24.0 + (rect.width() - 48.0) * index / 7
             painter.drawLine(QPointF(x, rect.bottom() - 4.0), horizon)
 
-        painter.setPen(QPen(QColor(255, 255, 255, 26), 0.8))
-        corner = 16.0
-        painter.drawLine(rect.topLeft(), QPointF(rect.left() + corner, rect.top()))
-        painter.drawLine(rect.topLeft(), QPointF(rect.left(), rect.top() + corner))
-        painter.drawLine(rect.topRight(), QPointF(rect.right() - corner, rect.top()))
-        painter.drawLine(rect.topRight(), QPointF(rect.right(), rect.top() + corner))
-
         # Cursor-style line evidence marker: a tiny cold-white caret bound to the
         # selected code line. It gives the reading viewport a live focus point
         # without adding a large colored selection band.
@@ -418,18 +409,18 @@ class _FileEvidenceTreeDelegate(QStyledItemDelegate):
         if selected or hovered:
             painter.save()
             rect = QRectF(option.rect).adjusted(2.0, 2.0, -2.0, -2.0)
-            wash = QLinearGradient(rect.topLeft(), rect.topRight())
-            wash.setColorAt(0.0, QColor(255, 255, 255, 8 if selected else 4))
-            wash.setColorAt(0.65, QColor(255, 255, 255, 2))
-            wash.setColorAt(1.0, QColor(255, 255, 255, 0))
-            painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QBrush(wash))
-            painter.drawRect(rect)
-            _paint_corner_frame(painter, rect, alpha=30 if selected else 17, corner=8.0)
+            _paint_product_surface(
+                painter,
+                rect,
+                active=selected,
+                fill_alpha=5 if selected else 3,
+                edge_alpha=16 if selected else 8,
+                radius=6.0,
+            )
             if selected:
                 spine = QRectF(rect.left() + 2.0, rect.top() + 5.0, 2.2, rect.height() - 10.0)
                 painter.setPen(Qt.PenStyle.NoPen)
-                painter.setBrush(QColor(236, 240, 242, 120))
+                painter.setBrush(QColor(236, 240, 242, 82))
                 painter.drawRoundedRect(spine, 1.1, 1.1)
                 painter.setPen(QPen(QColor(255, 255, 255, 26), 0.8))
                 painter.drawLine(
@@ -459,8 +450,7 @@ class _CodeEvidenceIntakeSignal(QWidget):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 3.5, -0.5, -3.5)
 
-        _paint_corner_frame(painter, rect, alpha=16, corner=12.0)
-        _paint_top_signal(painter, rect, alpha=24)
+        _paint_product_surface(painter, rect, fill_alpha=3, edge_alpha=10, radius=8.0)
 
         floor = rect.adjusted(26, rect.height() * 0.52, -26, -14)
         vanish = QPointF(rect.center().x(), rect.top() + 16)
@@ -485,7 +475,9 @@ class _CodeEvidenceIntakeSignal(QWidget):
 
         scan_left = points[1].x() - 34
         scan_rect = QRectF(scan_left, y - 24, 68, 48)
-        _paint_corner_frame(painter, scan_rect, alpha=20, corner=6.0)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(QColor(255, 255, 255, 18), 0.7))
+        painter.drawRoundedRect(scan_rect, 8.0, 8.0)
 
         for offset in (-11, 0, 11):
             painter.setPen(QPen(QColor(255, 255, 255, 18), 1))
@@ -615,11 +607,10 @@ class _CodeEvidenceIntakeCard(QFrame):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-        _paint_corner_frame(painter, rect, alpha=17, corner=14.0)
-        _paint_top_signal(painter, rect, alpha=30)
+        _paint_product_surface(painter, rect, fill_alpha=4, edge_alpha=12, radius=9.0)
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(238, 242, 244, 46))
-        painter.drawRoundedRect(QRectF(rect.left() + 2, rect.top() + 20, 1.6, rect.height() - 40), 0.8, 0.8)
+        painter.setBrush(QColor(238, 242, 244, 28))
+        painter.drawRoundedRect(QRectF(rect.left() + 2, rect.top() + 24, 1.2, rect.height() - 48), 0.6, 0.6)
         horizon = QPointF(rect.left() + rect.width() * 0.50, rect.top() + rect.height() * 0.44)
         painter.setPen(QPen(QColor(255, 255, 255, 5), 0.65))
         for index in range(7):
@@ -656,8 +647,7 @@ class _FileEvidenceIndexShell(QFrame):
         if rect.width() <= 0 or rect.height() <= 0:
             return
 
-        _paint_corner_frame(painter, rect, alpha=15, corner=14.0)
-        _paint_top_signal(painter, rect, alpha=24)
+        _paint_product_surface(painter, rect, fill_alpha=4, edge_alpha=12, radius=8.0)
         header = QRectF(rect.left() + 1, rect.top() + 1, rect.width() - 2, 25)
         painter.fillRect(
             QRectF(header.left(), header.bottom() - 1.0, header.width(), 1.0),
@@ -686,8 +676,8 @@ class _FileEvidenceIndexShell(QFrame):
         painter.drawLine(QPointF(inner.left(), inner.bottom()), QPointF(inner.right(), inner.bottom()))
 
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(238, 242, 244, 42))
-        painter.drawRoundedRect(QRectF(rect.left(), rect.top() + 38, 2.0, rect.height() - 72), 1.0, 1.0)
+        painter.setBrush(QColor(238, 242, 244, 24))
+        painter.drawRoundedRect(QRectF(rect.left() + 1, rect.top() + 42, 1.2, rect.height() - 80), 0.6, 0.6)
 
         for index in range(3):
             x = header.left() + 92 + index * 9
@@ -745,7 +735,7 @@ class _CodeEvidenceRouteStrip(QWidget):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 4.5, -0.5, -4.5)
 
-        _paint_corner_frame(painter, rect, alpha=13, corner=9.0)
+        _paint_product_surface(painter, rect, fill_alpha=3, edge_alpha=9, radius=8.0)
 
         left = rect.left() + 17
         right = rect.right() - 17
@@ -870,8 +860,7 @@ class _CodeViewportShell(QFrame):
         if rect.width() <= 0 or rect.height() <= 0:
             return
 
-        _paint_corner_frame(painter, rect, alpha=18, corner=16.0)
-        _paint_top_signal(painter, rect, alpha=30)
+        _paint_product_surface(painter, rect, fill_alpha=4, edge_alpha=13, radius=8.0)
 
         header = QRectF(rect.left() + 1, rect.top() + 1, rect.width() - 2, 25)
         painter.fillRect(QRectF(header.left(), header.bottom() - 1.0, header.width(), 1.0), QColor(255, 255, 255, 18))
@@ -931,21 +920,9 @@ class _CodeViewportShell(QFrame):
         painter.drawLine(QPointF(inner.left(), inner.top()), QPointF(inner.right(), inner.top()))
         painter.drawLine(QPointF(inner.left(), inner.bottom()), QPointF(inner.right(), inner.bottom()))
 
-        bracket = 20.0
-        painter.setPen(QPen(QColor(255, 255, 255, 66), 0.9))
-        for corner in (
-            (rect.left() + 8, rect.top() + 8, 1, 1),
-            (rect.right() - 8, rect.top() + 8, -1, 1),
-            (rect.left() + 8, rect.bottom() - 8, 1, -1),
-            (rect.right() - 8, rect.bottom() - 8, -1, -1),
-        ):
-            x, y, sx, sy = corner
-            painter.drawLine(QPointF(x, y), QPointF(x + bracket * sx, y))
-            painter.drawLine(QPointF(x, y), QPointF(x, y + bracket * sy))
-
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(255, 255, 255, 96 if self._line else 38))
-        painter.drawRoundedRect(QRectF(rect.left(), rect.top() + 38, 2.4, rect.height() - 72), 1.2, 1.2)
+        painter.setBrush(QColor(255, 255, 255, 58 if self._line else 24))
+        painter.drawRoundedRect(QRectF(rect.left() + 1, rect.top() + 42, 1.3, rect.height() - 80), 0.65, 0.65)
         painter.end()
 
 
@@ -967,11 +944,10 @@ class _CodeEvidenceHeader(QFrame):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-        _paint_corner_frame(painter, rect, alpha=16, corner=13.0)
-        _paint_top_signal(painter, rect, alpha=30)
+        _paint_product_surface(painter, rect, fill_alpha=4, edge_alpha=12, radius=8.0)
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(238, 242, 244, 38))
-        painter.drawRoundedRect(QRectF(rect.left() + 2, rect.top() + 16, 1.5, rect.height() - 32), 0.75, 0.75)
+        painter.setBrush(QColor(238, 242, 244, 24))
+        painter.drawRoundedRect(QRectF(rect.left() + 2, rect.top() + 18, 1.1, rect.height() - 36), 0.55, 0.55)
         painter.end()
 
 
