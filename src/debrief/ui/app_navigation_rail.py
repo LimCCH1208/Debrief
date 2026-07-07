@@ -366,7 +366,7 @@ class _NavIconButton(QToolButton):
         hover: bool,
         breath: float,
     ) -> None:
-        """Draw the same source-port language used by the agent cards."""
+        """Draw the same source-port language used by the agent source cells."""
         intensity = 1.0 if checked else (0.74 if hover else 0.54)
         center = port.center()
         painter.setBrush(Qt.BrushStyle.NoBrush)

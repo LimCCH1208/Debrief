@@ -129,10 +129,17 @@ class _ExpansionPathRail(QWidget):
         y = rect.center().y()
         painter.setPen(QPen(QColor(255, 255, 255, 17), 0.82))
         painter.drawLine(QPointF(left, y), QPointF(right, y))
+        painter.setPen(QPen(QColor(255, 255, 255, 9), 0.5))
+        painter.drawLine(QPointF(left + 5, rect.bottom() - 2), QPointF(right - 5, rect.bottom() - 2))
+        painter.drawLine(QPointF(left + 5, rect.top() + 2), QPointF(right - 5, rect.top() + 2))
 
         scan_x = left + (right - left) * self._phase
-        painter.setPen(QPen(QColor(255, 255, 255, 48), 1.0))
-        painter.drawLine(QPointF(max(left, scan_x - 34), y), QPointF(min(right, scan_x + 8), y))
+        sweep = QLinearGradient(QPointF(scan_x - 40, y), QPointF(scan_x + 12, y))
+        sweep.setColorAt(0.0, QColor(255, 255, 255, 0))
+        sweep.setColorAt(0.62, QColor(238, 242, 245, 54))
+        sweep.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(sweep), 1.0))
+        painter.drawLine(QPointF(max(left, scan_x - 40), y), QPointF(min(right, scan_x + 12), y))
 
         node_count = len(_BUTTONS)
         for index, (key, _label, _tooltip) in enumerate(_BUTTONS):
@@ -154,6 +161,9 @@ class _ExpansionPathRail(QWidget):
                 scale=1,
                 color=QColor(255, 255, 255, 62 if done else 34),
             )
+            if done:
+                painter.setPen(QPen(QColor(255, 255, 255, 28), 0.58))
+                painter.drawLine(QPointF(x, y + 7.8), QPointF(x, rect.bottom() - 2.0))
         painter.end()
 
 
@@ -221,6 +231,12 @@ class _ExpansionChoiceButton(QPushButton):
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QColor(255, 255, 255, 74 if self._completed else 30 if engaged else 14))
         painter.drawRect(QRectF(rect.left() + 1.1, rect.top() + 9, 1.2, rect.height() - 18))
+        painter.setBrush(QColor(255, 255, 255, 24 if engaged or self._completed else 9))
+        painter.drawRect(QRectF(rect.left() + 5.0, rect.bottom() - 5.0, rect.width() - 10.0, 1.0))
+        painter.setBrush(QColor(255, 255, 255, 18 if engaged or self._completed else 6))
+        for mark in range(5):
+            x = rect.left() + 46.0 + mark * 7.0
+            painter.drawRect(QRectF(x, rect.top() + 6.0, 2.0, 1.0))
 
         port = QRectF(rect.left() + 10.0, rect.center().y() - 10.5, 21.0, 21.0)
         _paint_source_port(painter, port, active=self._completed, engaged=engaged)
@@ -259,6 +275,14 @@ class _ExpansionChoiceButton(QPushButton):
         painter.setPen(QColor(theme.FG_DIM if enabled else theme.FG_FAINT))
         hint = painter.fontMetrics().elidedText(self._hint, Qt.TextElideMode.ElideRight, max(40, int(rect.width() - 52)))
         painter.drawText(QRectF(rect.left() + 38, rect.top() + 40, rect.width() - 48, 14), Qt.AlignmentFlag.AlignLeft, hint)
+
+        if self._completed:
+            painter.setPen(QPen(QColor(238, 242, 245, 34), 0.62))
+            y = rect.bottom() - 4.5
+            painter.drawLine(QPointF(port.right() + 3.0, y), QPointF(rect.right() - 13.0, y))
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(238, 242, 245, 68))
+            painter.drawRect(QRectF(rect.right() - 14.8, y - 1.0, 2.0, 2.0))
 
         painter.end()
 
@@ -403,8 +427,15 @@ class ExplanationField(QFrame):
 
         painter.setPen(QPen(QColor(255, 255, 255, 10), 0.66))
         painter.drawLine(QPointF(rect.left() + 14, rect.top() + 34), QPointF(rect.right() - 14, rect.top() + 34))
-        painter.setPen(QPen(QColor(255, 255, 255, 13 if complete else 8), 0.66))
+        lower = QLinearGradient(QPointF(rect.left() + 16, rect.bottom() - 7), QPointF(rect.right() - 16, rect.bottom() - 7))
+        lower.setColorAt(0.0, QColor(255, 255, 255, 0))
+        lower.setColorAt(0.18, QColor(255, 255, 255, 10 if complete else 6))
+        lower.setColorAt(0.82, QColor(255, 255, 255, 18 if complete else 8))
+        lower.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(lower), 0.72))
         painter.drawLine(QPointF(rect.left() + 16, rect.bottom() - 7), QPointF(rect.right() - 16, rect.bottom() - 7))
+        painter.setPen(QPen(QColor(255, 255, 255, 18 if complete else 9), 0.66))
+        painter.drawLine(QPointF(rect.left() + 6.0, rect.top() + 46.0), QPointF(rect.left() + 6.0, rect.bottom() - 16.0))
 
         painter.setPen(Qt.PenStyle.NoPen)
         for index in range(10):

@@ -578,6 +578,11 @@ Spline, Vercel, and Nothing without feeling cheap.
 - Concept tracking now uses true source-field brackets and scan spines:
   mastery rails, metric fields, empty states, and the concept ledger share
   the same hard-edged field grammar as lessons and inline review.
+- Line-level explanation expansion now behaves like a compact Codex/Cursor
+  command matrix: the three follow-up branches use source ports, scan rails,
+  left evidence spines, and completion write-back lines, so deeper teaching
+  actions feel connected to the current code route instead of appearing as
+  generic buttons under the answer.
 
 ## Visual Evidence Captured
 

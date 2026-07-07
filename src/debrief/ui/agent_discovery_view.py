@@ -3348,9 +3348,9 @@ class AgentDiscoveryView(QWidget):
             item.setData(Qt.ItemDataRole.UserRole, (a.id, p))
             item.setToolTip(p.path)
             self._project_list.addItem(item)
-            card = ProjectMemoryRoute(p, idx, compact_row=True)
-            card.clicked.connect(lambda item=item: self._on_project_activated(item))
-            self._project_list.setItemWidget(item, card)
+            route = ProjectMemoryRoute(p, idx, compact_row=True)
+            route.clicked.connect(lambda item=item: self._on_project_activated(item))
+            self._project_list.setItemWidget(item, route)
 
     def _empty_message(self, agent_id: str, agent_name: str) -> str:
         if agent_id == "hermes":

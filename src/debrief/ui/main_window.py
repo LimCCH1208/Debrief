@@ -378,7 +378,7 @@ class MainWindow(QMainWindow):
     # ------------------ App-shell navigation ------------------
 
     def _show_page(self, widget: QWidget, *, duration_ms: int = 180) -> None:
-        """Switch central stack pages with a brief material fade."""
+        """Switch central stack pages with a brief source-field fade."""
         self._sync_navigation_for_widget(widget)
         if self._stack.currentWidget() is widget:
             return

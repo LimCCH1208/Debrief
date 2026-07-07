@@ -1332,7 +1332,7 @@ class CurriculumView(QWidget):
         super().__init__(parent)
         self._curriculum: Curriculum | None = None
         self._lesson_rows: dict[str, _LessonRouteRow] = {}
-        self._lesson_cards = self._lesson_rows  # Backward-compatible alias for older controller code.
+        self._lesson_cards = self._lesson_rows  # Backward-compatible route alias for older controller code.
         self._active_lesson_id: str | None = None
         self._lesson_error_route: _LessonRepairRoute | None = None
         self._phase = 0.0
