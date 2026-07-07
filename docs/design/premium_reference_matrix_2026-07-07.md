@@ -205,6 +205,10 @@ Spline, Vercel, and Nothing without feeling cheap.
   terminal port with corner brackets, provider sigil, command lanes, and one
   tiny moving source point, while the surrounding card becomes a lighter
   Linear-style command cell rather than a raised product tile.
+- Project archive rows now continue the same route language below the diagnosis
+  panel: the archive header drops its filled capsule, project rows become
+  low-opacity memory routes with a left spine and short hairlines, and the
+  replay command becomes a transparent route gate instead of a raised button.
 
 ## Visual Evidence Captured
 
