@@ -108,7 +108,18 @@ def _paint_corner_frame(
     rim.setColorAt(0.45, QColor(255, 255, 255, max(2, alpha // 3)))
     rim.setColorAt(1.0, QColor(255, 255, 255, max(3, alpha - 2)))
     painter.setPen(QPen(QBrush(rim), 0.66))
-    painter.drawRoundedRect(rect, 8.0, 8.0)
+    painter.drawRect(rect)
+
+    edge = min(12.0, rect.width() * 0.08, rect.height() * 0.32)
+    painter.setPen(QPen(QColor(255, 255, 255, max(3, alpha // 2)), 0.6))
+    painter.drawLine(rect.topLeft(), QPointF(rect.left() + edge, rect.top()))
+    painter.drawLine(rect.topLeft(), QPointF(rect.left(), rect.top() + edge))
+    painter.drawLine(QPointF(rect.right() - edge, rect.top()), rect.topRight())
+    painter.drawLine(rect.topRight(), QPointF(rect.right(), rect.top() + edge))
+    painter.drawLine(QPointF(rect.left(), rect.bottom() - edge), rect.bottomLeft())
+    painter.drawLine(rect.bottomLeft(), QPointF(rect.left() + edge, rect.bottom()))
+    painter.drawLine(QPointF(rect.right() - edge, rect.bottom()), rect.bottomRight())
+    painter.drawLine(rect.bottomRight(), QPointF(rect.right(), rect.bottom() - edge))
 
     center_line = QLinearGradient(rect.topLeft(), rect.topRight())
     center_line.setColorAt(0.0, QColor(255, 255, 255, 0))
@@ -137,16 +148,17 @@ def _paint_product_surface(
     radius: float = 7.0,
 ) -> None:
     """Near-black lab surface: local light, hairline depth, no raised card chrome."""
+    del radius
     painter.setPen(Qt.PenStyle.NoPen)
     painter.setBrush(QColor(2, 3, 5, min(244, 192 + fill_alpha * 5 + (22 if active else 0))))
-    painter.drawRoundedRect(rect, radius, radius)
+    painter.drawRect(rect)
 
     wash = QLinearGradient(rect.topLeft(), rect.bottomRight())
     wash.setColorAt(0.0, QColor(255, 255, 255, min(12, fill_alpha + (4 if active else 0))))
     wash.setColorAt(0.48, QColor(255, 255, 255, max(1, fill_alpha // 3)))
     wash.setColorAt(1.0, QColor(0, 0, 0, 18 if active else 26))
     painter.setBrush(QBrush(wash))
-    painter.drawRoundedRect(rect.adjusted(0.6, 0.6, -0.6, -0.6), max(0.0, radius - 1.0), max(0.0, radius - 1.0))
+    painter.drawRect(rect.adjusted(0.6, 0.6, -0.6, -0.6))
 
     if active:
         active_field = QLinearGradient(
@@ -157,7 +169,7 @@ def _paint_product_surface(
         active_field.setColorAt(0.44, QColor(174, 231, 255, 5))
         active_field.setColorAt(1.0, QColor(232, 238, 242, 0))
         painter.setBrush(QBrush(active_field))
-        painter.drawRoundedRect(rect.adjusted(0.8, 0.8, -0.8, -0.8), max(0.0, radius - 1.0), max(0.0, radius - 1.0))
+        painter.drawRect(rect.adjusted(0.8, 0.8, -0.8, -0.8))
 
     painter.setBrush(Qt.BrushStyle.NoBrush)
     edge = QLinearGradient(rect.topLeft(), rect.bottomRight())
@@ -165,7 +177,7 @@ def _paint_product_surface(
     edge.setColorAt(0.54, QColor(255, 255, 255, max(4, edge_alpha // 3)))
     edge.setColorAt(1.0, QColor(255, 255, 255, max(7, edge_alpha - 4)))
     painter.setPen(QPen(QBrush(edge), 0.72))
-    painter.drawRoundedRect(rect, radius, radius)
+    painter.drawRect(rect)
 
 
 def _paint_source_port(
@@ -261,7 +273,7 @@ class _RunCommandButton(QPushButton):
         painter.setPen(Qt.PenStyle.NoPen)
         if pressed:
             painter.setBrush(QColor(255, 255, 255, 14))
-            painter.drawRoundedRect(rect.adjusted(1.0, 1.0, -1.0, -1.0), 7.0, 7.0)
+            painter.drawRect(rect.adjusted(1.0, 1.0, -1.0, -1.0))
 
         port = QRectF(rect.left() + 7.5, rect.center().y() - 10.5, 21.0, 21.0)
         _paint_source_port(painter, port, active=engaged, engaged=engaged, tone=_NODE_HOT if enabled else theme.FG_FAINT)
@@ -827,7 +839,7 @@ class _PracticeSandboxBench(QFrame):
             state_field.setColorAt(1.0, _alpha(tone, 0))
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QBrush(state_field))
-            painter.drawRoundedRect(rect.adjusted(1, 1, -1, -1), 7, 7)
+            painter.drawRect(rect.adjusted(1, 1, -1, -1))
 
         field = rect.adjusted(18, 18, -18, -18)
         painter.setPen(QPen(QColor(255, 255, 255, 5), 0.56))

@@ -378,6 +378,11 @@ Spline, Vercel, and Nothing without feeling cheap.
   flat scan field, square replay ports, and straight command lines. Asking AI,
   waiting for a replay, and recovering from an interruption therefore share
   the same precise code-memory language instead of switching to a sci-fi card.
+- The practice sandbox now uses the same hard-edged verification field:
+  command header, run button, repair strip, code input, output receipt, and
+  empty/syntax states shed the remaining rounded lab surfaces for black-field
+  rectangles, bracketed ports, and straight verification lines. The hands-on
+  learning loop now stays visually continuous with code and chat.
 
 ## Visual Evidence Captured
 
