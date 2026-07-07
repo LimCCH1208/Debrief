@@ -13,7 +13,7 @@ from datetime import date, datetime, timedelta
 from typing import Callable
 
 from PySide6.QtCore import QPointF, QRect, QRectF, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QBrush, QColor, QFont, QLinearGradient, QMouseEvent, QPainter, QPainterPath, QPen, QRadialGradient
+from PySide6.QtGui import QBrush, QColor, QFont, QLinearGradient, QMouseEvent, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import (
     QDialog, QFrame, QHBoxLayout, QLabel, QPushButton, QTextBrowser, QVBoxLayout, QWidget,
 )
@@ -30,6 +30,63 @@ _HEAT_COLORS = [
     QColor(138, 146, 156, 236),
     QColor(207, 214, 222, 246),
 ]
+
+
+def _alpha(color: str | QColor, value: int) -> QColor:
+    qcolor = QColor(color)
+    qcolor.setAlpha(max(0, min(255, value)))
+    return qcolor
+
+
+def _paint_signal_pixel(painter: QPainter, point: QPointF, size: float, color: QColor) -> None:
+    half = size / 2
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(color)
+    painter.drawRect(QRectF(point.x() - half, point.y() - half, size, size))
+
+
+def _paint_source_port(
+    painter: QPainter,
+    port: QRectF,
+    *,
+    active: bool,
+    emphasis: bool = False,
+    tone: str | QColor = theme.FG,
+    alpha: int = 78,
+) -> None:
+    field = QLinearGradient(port.topLeft(), port.bottomRight())
+    field.setColorAt(0.0, QColor(255, 255, 255, 5 if active else 2))
+    field.setColorAt(0.48, _alpha(tone, 11 if active else 4))
+    field.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(QBrush(field))
+    painter.drawRoundedRect(port.adjusted(-2.0, -2.0, 2.0, 2.0), 4.0, 4.0)
+
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    painter.setPen(QPen(_alpha(tone, min(150, alpha + (28 if emphasis else 0))), 0.66 if emphasis else 0.54))
+    corner = min(4.2, port.width() * 0.26, port.height() * 0.48)
+    painter.drawLine(port.topLeft(), QPointF(port.left() + corner, port.top()))
+    painter.drawLine(port.topLeft(), QPointF(port.left(), port.top() + corner))
+    painter.drawLine(QPointF(port.right() - corner, port.top()), port.topRight())
+    painter.drawLine(port.topRight(), QPointF(port.right(), port.top() + corner))
+    painter.drawLine(QPointF(port.left(), port.bottom() - corner), port.bottomLeft())
+    painter.drawLine(port.bottomLeft(), QPointF(port.left() + corner, port.bottom()))
+    painter.drawLine(QPointF(port.right() - corner, port.bottom()), port.bottomRight())
+    painter.drawLine(port.bottomRight(), QPointF(port.right(), port.bottom() - corner))
+
+    lane = QLinearGradient(QPointF(port.left() - 7, port.center().y()), QPointF(port.right() + 7, port.center().y()))
+    lane.setColorAt(0.0, QColor(255, 255, 255, 0))
+    lane.setColorAt(0.5, _alpha(tone, 24 if emphasis else 12))
+    lane.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setPen(QPen(QBrush(lane), 0.48))
+    painter.drawLine(QPointF(port.left() - 7, port.center().y()), QPointF(port.right() + 7, port.center().y()))
+
+    _paint_signal_pixel(
+        painter,
+        port.center(),
+        2.6 if emphasis else 1.8,
+        _alpha(tone, 134 if emphasis else (86 if active else 42)),
+    )
 
 
 def _paint_product_surface(
@@ -99,9 +156,14 @@ class _DaySummaryCloseCommandButton(QPushButton):
         )
 
         node = QPointF(rect.left() + 17, rect.center().y())
-        painter.setPen(QPen(QColor(255, 255, 255, 74 if enabled else 28), 0.9))
-        painter.setBrush(QColor(255, 255, 255, 15 if engaged else 8 if enabled else 4))
-        painter.drawEllipse(node, 7.0, 7.0)
+        _paint_source_port(
+            painter,
+            QRectF(node.x() - 7.2, node.y() - 5.2, 14.4, 10.4),
+            active=enabled,
+            emphasis=engaged,
+            tone=theme.FG,
+            alpha=104 if enabled else 38,
+        )
         self._paint_done_glyph(painter, node, enabled)
 
         font = painter.font()
@@ -124,6 +186,9 @@ class _DaySummaryCloseCommandButton(QPushButton):
             label,
         )
         painter.end()
+
+    def uses_source_port(self) -> bool:
+        return True
 
     def _paint_done_glyph(self, painter: QPainter, center: QPointF, enabled: bool) -> None:
         painter.save()
@@ -182,9 +247,14 @@ class _DaySummaryRegenerateCommandButton(QPushButton):
         )
 
         node = QPointF(rect.left() + 17, rect.center().y())
-        painter.setPen(QPen(QColor(255, 255, 255, 68 if enabled else 28), 0.9))
-        painter.setBrush(QColor(255, 255, 255, 14 if engaged else 8 if enabled else 4))
-        painter.drawEllipse(node, 7.0, 7.0)
+        _paint_source_port(
+            painter,
+            QRectF(node.x() - 7.2, node.y() - 5.2, 14.4, 10.4),
+            active=enabled,
+            emphasis=engaged,
+            tone=theme.FG,
+            alpha=100 if enabled else 38,
+        )
         self._paint_regen_glyph(painter, node, enabled)
 
         font = painter.font()
@@ -207,6 +277,9 @@ class _DaySummaryRegenerateCommandButton(QPushButton):
             label,
         )
         painter.end()
+
+    def uses_source_port(self) -> bool:
+        return True
 
     def _paint_regen_glyph(self, painter: QPainter, center: QPointF, enabled: bool) -> None:
         painter.save()
@@ -323,11 +396,12 @@ def _paint_day_summary_surface(
     painter.setBrush(QBrush(wash))
     painter.drawRoundedRect(rect.adjusted(0.8, 0.8, -0.8, -0.8), max(0.0, radius - 1.0), max(0.0, radius - 1.0))
 
-    glow = QRadialGradient(QPointF(rect.left() + rect.width() * 0.24, rect.top() + rect.height() * 0.30), rect.width() * 0.68)
-    glow.setColorAt(0.0, QColor(230, 236, 240, 10 if active else 6))
-    glow.setColorAt(0.46, QColor(230, 236, 240, 3))
-    glow.setColorAt(1.0, QColor(230, 236, 240, 0))
-    painter.setBrush(QBrush(glow))
+    field = QLinearGradient(rect.topLeft(), rect.bottomRight())
+    field.setColorAt(0.0, QColor(255, 255, 255, 0))
+    field.setColorAt(0.40, QColor(230, 236, 240, 8 if active else 4))
+    field.setColorAt(0.72, QColor(230, 236, 240, 2))
+    field.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setBrush(QBrush(field))
     painter.drawRoundedRect(rect.adjusted(1.0, 1.0, -1.0, -1.0), max(0.0, radius - 1.0), max(0.0, radius - 1.0))
 
     rim = QLinearGradient(rect.topLeft(), rect.bottomRight())
@@ -389,6 +463,9 @@ class _CalendarMetricRail(QFrame):
         self.setAccessibleName(accessible_name)
         self.setStyleSheet("QFrame#CalendarMetricRail { background: transparent; border: none; }")
 
+    def uses_source_ports(self) -> bool:
+        return True
+
     def paintEvent(self, ev):  # noqa: N802 - Qt override
         super().paintEvent(ev)
         painter = QPainter(self)
@@ -440,6 +517,9 @@ class _ReplaySignalStrip(QFrame):
         self._metrics = _calendar_metrics(rows)
         self.update()
 
+    def uses_source_ports(self) -> bool:
+        return True
+
     def paintEvent(self, ev):  # noqa: N802 - Qt override
         super().paintEvent(ev)
         painter = QPainter(self)
@@ -489,10 +569,8 @@ class _ReplaySignalStrip(QFrame):
                 top = center.y() - 4 - math.sin(index * math.pi / 2.5) * 5
                 bottom = center.y() + 4 + math.sin(index * math.pi / 2.5) * 5
                 painter.drawLine(QPointF(x, top), QPointF(x, bottom))
-                painter.setBrush(QColor(255, 255, 255, 92))
-                painter.setPen(Qt.PenStyle.NoPen)
-                painter.drawEllipse(QPointF(x, top), 1.8, 1.8)
-                painter.drawEllipse(QPointF(x, bottom), 1.8, 1.8)
+                _paint_signal_pixel(painter, QPointF(x, top), 2.2, QColor(255, 255, 255, 92))
+                _paint_signal_pixel(painter, QPointF(x, bottom), 2.2, QColor(255, 255, 255, 92))
             painter.setPen(QPen(QColor(theme.FG_FAINT), 1))
             painter.drawText(plot, Qt.AlignmentFlag.AlignCenter, "轨迹信号待接入")
             painter.end()
@@ -514,8 +592,8 @@ class _ReplaySignalStrip(QFrame):
                 mid_x = (prev.x() + point.x()) / 2
                 path.cubicTo(QPointF(mid_x, prev.y()), QPointF(mid_x, point.y()), point)
 
-        glow = QColor(255, 255, 255, 30)
-        painter.setPen(QPen(glow, 2.2))
+        trace_wash = QColor(255, 255, 255, 30)
+        painter.setPen(QPen(trace_wash, 2.2))
         painter.drawPath(path)
         line = QColor(230, 235, 240, 176)
         painter.setPen(QPen(line, 1.1))
@@ -523,19 +601,19 @@ class _ReplaySignalStrip(QFrame):
 
         peak_index = self._samples.index(max_value)
         peak = points[peak_index]
-        painter.setPen(QPen(QColor(255, 255, 255, 112), 1.1))
-        painter.setBrush(QColor(255, 255, 255, 18))
-        painter.drawEllipse(peak, 5.2, 5.2)
-        painter.setPen(Qt.PenStyle.NoPen)
-        dot = QColor(255, 255, 255, 216)
-        painter.setBrush(dot)
-        painter.drawEllipse(peak, 2.4, 2.4)
+        _paint_source_port(
+            painter,
+            QRectF(peak.x() - 7.0, peak.y() - 5.0, 14.0, 10.0),
+            active=True,
+            emphasis=True,
+            tone=theme.FG,
+            alpha=116,
+        )
 
         for index in range(0, len(points), max(1, len(points) // 5)):
             point = points[index]
             marker = QColor(255, 255, 255, 64)
-            painter.setBrush(marker)
-            painter.drawEllipse(point, 1.5, 1.5)
+            _paint_signal_pixel(painter, point, 2.0, marker)
         painter.end()
 
 
@@ -565,6 +643,9 @@ class HeatmapView(QWidget):
         summaries = sum(1 for row in activity_rows if row.get("has_summary"))
         self.setAccessibleDescription(f"{active} 个活跃复盘日, {summaries} 个已生成总结")
         self.update()
+
+    def uses_source_ports(self) -> bool:
+        return True
 
     def sizeHint(self) -> QSize:
         weeks = self._days_back // 7 + 1
@@ -735,10 +816,12 @@ class HeatmapView(QWidget):
         painter.drawRoundedRect(rect, radius, radius)
 
         if has_summary:
-            painter.setBrush(Qt.BrushStyle.NoBrush)
-            painter.setPen(QPen(QColor(255, 255, 255, 92), 0.9))
-            inset = max(2.0, rect.width() * 0.22)
-            painter.drawEllipse(rect.adjusted(inset, inset, -inset, -inset))
+            _paint_signal_pixel(
+                painter,
+                rect.center(),
+                max(2.0, rect.width() * 0.34),
+                QColor(255, 255, 255, 92),
+            )
 
     def mouseMoveEvent(self, ev: QMouseEvent):
         c, r = self._coord_to_cell(ev.position().x(), ev.position().y())
@@ -789,6 +872,9 @@ class _DaySummaryRecoverySignal(QFrame):
         self.setMaximumHeight(66)
         self.setAccessibleName("单日复盘恢复信号")
         self.setStyleSheet("background: transparent;")
+
+    def uses_source_ports(self) -> bool:
+        return True
 
     def paintEvent(self, ev):  # noqa: N802 - Qt override
         super().paintEvent(ev)
@@ -843,20 +929,16 @@ class _DaySummaryRecoverySignal(QFrame):
         for index, (label, point) in enumerate(zip(self._NODES, points)):
             active = index == 1
             tone = QColor(238, 241, 244, 220) if active else QColor(150, 158, 168, 190)
-            radius = 6.8 if active else 5.2
-            node = QLinearGradient(
-                QPointF(point.x() - radius, point.y() - radius),
-                QPointF(point.x() + radius, point.y() + radius),
+            port_width = 15.4 if active else 12.8
+            port_height = 10.6 if active else 8.8
+            _paint_source_port(
+                painter,
+                QRectF(point.x() - port_width / 2, point.y() - port_height / 2, port_width, port_height),
+                active=True,
+                emphasis=active,
+                tone=tone,
+                alpha=112 if active else 64,
             )
-            node.setColorAt(0.0, QColor(255, 255, 255, 52 if active else 28))
-            node.setColorAt(0.52, tone)
-            node.setColorAt(1.0, QColor(0, 0, 0, 68))
-            painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(0, 0, 0, 52))
-            painter.drawEllipse(QPointF(point.x() + 1.3, point.y() + 1.8), radius + 2.3, radius + 2.3)
-            painter.setBrush(QBrush(node))
-            painter.setPen(QPen(tone, 1.0))
-            painter.drawEllipse(point, radius, radius)
 
             font = QFont()
             font.setPointSize(8)
@@ -943,6 +1025,9 @@ class _DaySummaryRecoveryCard(QFrame):
         painter.setBrush(QColor(224, 230, 235, 40))
         painter.drawRoundedRect(QRectF(rect.left() + 1.2, rect.top() + 12, 1.2, rect.height() - 24), 0.6, 0.6)
         painter.end()
+
+    def uses_source_ports(self) -> bool:
+        return self._signal.uses_source_ports()
 
 
 class _DaySummaryHeroFrame(QFrame):
@@ -1203,6 +1288,9 @@ class _DaySummarySignalStrip(QFrame):
         self._phase = float(phase or 0.0) % 1.0
         self.update()
 
+    def uses_source_ports(self) -> bool:
+        return True
+
     def showEvent(self, event):  # noqa: N802 - Qt override
         super().showEvent(event)
         self._sync_timer()
@@ -1258,24 +1346,22 @@ class _DaySummarySignalStrip(QFrame):
             pulse_x = left + (right - left) * self._phase
             painter.setPen(QPen(QColor(255, 255, 255, 158), 1.5))
             painter.drawLine(QPointF(max(left, pulse_x - (right - left) * 0.14), y), QPointF(pulse_x, y))
-            painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(theme.FG))
-            painter.drawEllipse(QPointF(pulse_x, y), 2.2, 2.2)
+            _paint_signal_pixel(painter, QPointF(pulse_x, y), 3.0, QColor(theme.FG))
 
         for index, (label, ready, value) in enumerate(labels):
             point = points[index]
             active = self._active_index() == index
             tone = self._tone() if (ready or active) else QColor(theme.FG_FAINT)
-            painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(0, 0, 0, 45))
-            painter.drawEllipse(QPointF(point.x() + 1.2, point.y() + 1.6), 7.4, 7.4)
-            node = QLinearGradient(QPointF(point.x() - 6, point.y() - 6), QPointF(point.x() + 6, point.y() + 6))
-            node.setColorAt(0.0, QColor(255, 255, 255, 40 if (ready or active) else 20))
-            node.setColorAt(0.55, tone)
-            node.setColorAt(1.0, QColor(0, 0, 0, 64))
-            painter.setBrush(QBrush(node))
-            painter.setPen(QPen(tone, 1))
-            painter.drawEllipse(point, 5.8, 5.8)
+            port_width = 15.0 if active else 12.8
+            port_height = 10.2 if active else 8.8
+            _paint_source_port(
+                painter,
+                QRectF(point.x() - port_width / 2, point.y() - port_height / 2, port_width, port_height),
+                active=ready or active,
+                emphasis=active,
+                tone=tone,
+                alpha=108 if active else 60,
+            )
 
             font = QFont()
             font.setPointSize(7)
@@ -1337,6 +1423,9 @@ class _CalendarEmptyTrailSignal(QFrame):
     def set_animation_phase(self, phase: float) -> None:
         self._phase = float(phase or 0.0) % 1.0
         self.update()
+
+    def uses_source_ports(self) -> bool:
+        return True
 
     def showEvent(self, event):  # noqa: N802 - Qt override
         super().showEvent(event)
@@ -1428,20 +1517,16 @@ class _CalendarEmptyTrailSignal(QFrame):
         for index, (label, point) in enumerate(zip(self._NODES, node_positions)):
             active = index == 1
             tone = QColor(238, 242, 246, 224) if active else QColor(154, 162, 172, 192)
-            radius = 6.6 if active else 5.0
-            node = QLinearGradient(
-                QPointF(point.x() - radius, point.y() - radius),
-                QPointF(point.x() + radius, point.y() + radius),
+            port_width = 15.2 if active else 12.6
+            port_height = 10.4 if active else 8.8
+            _paint_source_port(
+                painter,
+                QRectF(point.x() - port_width / 2, point.y() - port_height / 2, port_width, port_height),
+                active=True,
+                emphasis=active,
+                tone=tone,
+                alpha=110 if active else 64,
             )
-            node.setColorAt(0.0, QColor(255, 255, 255, 48 if active else 26))
-            node.setColorAt(0.56, tone)
-            node.setColorAt(1.0, QColor(0, 0, 0, 72))
-            painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(0, 0, 0, 54))
-            painter.drawEllipse(QPointF(point.x() + 1.3, point.y() + 1.8), radius + 2.2, radius + 2.2)
-            painter.setBrush(QBrush(node))
-            painter.setPen(QPen(tone, 1.0))
-            painter.drawEllipse(point, radius, radius)
 
             font = QFont()
             font.setPointSize(8)
@@ -1456,12 +1541,14 @@ class _CalendarEmptyTrailSignal(QFrame):
 
         pulse_index = int(self._phase * (steps - 1))
         pulse = points_top[min(steps - 1, max(0, pulse_index))]
-        glow = QColor(255, 255, 255, 66)
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(glow)
-        painter.drawEllipse(pulse, 5.0, 5.0)
-        painter.setBrush(QColor(theme.FG))
-        painter.drawEllipse(pulse, 1.9, 1.9)
+        _paint_source_port(
+            painter,
+            QRectF(pulse.x() - 6.0, pulse.y() - 4.2, 12.0, 8.4),
+            active=True,
+            emphasis=True,
+            tone=theme.FG,
+            alpha=90,
+        )
         painter.end()
 
 
@@ -1637,11 +1724,11 @@ class CalendarPanel(QWidget):
         painter.setPen(QPen(QColor(255, 255, 255, 7), 0.72))
         painter.drawPath(route)
 
-        glow = QLinearGradient(QPointF(content.left(), content.top()), QPointF(content.right(), content.top()))
-        glow.setColorAt(0.0, QColor(255, 255, 255, 0))
-        glow.setColorAt(0.44, QColor(255, 255, 255, 11))
-        glow.setColorAt(1.0, QColor(255, 255, 255, 0))
-        painter.setPen(QPen(QBrush(glow), 0.58))
+        top_signal = QLinearGradient(QPointF(content.left(), content.top()), QPointF(content.right(), content.top()))
+        top_signal.setColorAt(0.0, QColor(255, 255, 255, 0))
+        top_signal.setColorAt(0.44, QColor(255, 255, 255, 11))
+        top_signal.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(top_signal), 0.58))
         painter.drawLine(QPointF(content.left() + 4, content.top() + 1), QPointF(content.right() - 4, content.top() + 1))
         painter.end()
 

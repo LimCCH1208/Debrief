@@ -271,6 +271,11 @@ Spline, Vercel, and Nothing without feeling cheap.
   the ThinkingIndicator stage rail, knowledge-DNA signal core, and repair queue
   replace circular bulbs, perspective slabs, and ambient waiting glow with
   black-field source ports, square scan pixels, and thin evidence rails.
+- Replay calendar and day-summary details now use that standard end to end:
+  close/regenerate commands, summary metrics, historical signal strip, heatmap
+  summary marks, recovery route, single-day evidence rail, and empty trail
+  replace circular indicators and radial day glow with bracketed source ports
+  and square replay pixels.
 - The project-memory and knowledge-repair pass now explicitly goes beyond the
   entry hero: agent source graph, empty memory trace, project archive rows,
   project replay gates, diagnosis orbit, knowledge overview, concept DNA strip,
