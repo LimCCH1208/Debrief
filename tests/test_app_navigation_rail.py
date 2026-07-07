@@ -23,7 +23,9 @@ def test_app_navigation_rail_switches_active_view(monkeypatch) -> None:
         assert rail._strip.uses_source_ports()
         assert rail._buttons["agent"].isChecked()
         assert all(button.uses_source_port() for button in rail._buttons.values())
+        assert all(button.uses_source_glyph() for button in rail._buttons.values())
         assert rail._buttons["agent"].uses_source_aperture()
+        assert rail._buttons["curriculum"].icon().isNull()
         assert "Agent source-port" in rail._buttons["agent"].accessibleDescription()
 
         rail.set_current("knowledge")
@@ -50,7 +52,10 @@ def test_app_navigation_rail_source_ports_do_not_use_round_visual_language() -> 
 
     assert "_paint_signal_pixel" in source
     assert "_paint_route_port" in source
+    assert "_paint_view_glyph" in source
     assert "uses_source_ports" in source
+    assert "load_icon" not in source
+    assert "setIcon" not in source
     assert "drawRoundedRect" not in source
     assert "drawEllipse" not in source
     assert "drawArc" not in source

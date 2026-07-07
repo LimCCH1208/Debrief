@@ -172,6 +172,10 @@ def test_shell_command_rail_emits_global_actions(monkeypatch) -> None:
         assert rail._mark.uses_source_ports()
         assert rail._settings_btn.uses_source_port()
         assert rail._reimport_btn.uses_source_port()
+        assert rail._settings_btn.uses_source_glyph()
+        assert rail._reimport_btn.uses_source_glyph()
+        assert rail._settings_btn.icon().isNull()
+        assert rail._reimport_btn.icon().isNull()
 
         rail._settings_btn.click()
         rail._reimport_btn.click()
@@ -180,3 +184,14 @@ def test_shell_command_rail_emits_global_actions(monkeypatch) -> None:
         assert reimports == [True]
     finally:
         rail.close()
+
+
+def test_shell_command_rail_uses_source_glyphs_instead_of_toolbar_icons() -> None:
+    source = (
+        Path(__file__).resolve().parents[1] / "src/debrief/ui/shell_command_rail.py"
+    ).read_text(encoding="utf-8")
+
+    assert "_paint_command_glyph" in source
+    assert "uses_source_glyph" in source
+    assert "load_icon" not in source
+    assert "setIcon" not in source

@@ -2,23 +2,23 @@
 from __future__ import annotations
 
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt, Signal
-from PySide6.QtGui import QBrush, QColor, QIcon, QLinearGradient, QPainter, QPen
+from PySide6.QtGui import QBrush, QColor, QLinearGradient, QPainter, QPen
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QSizePolicy, QToolButton, QWidget
 
 from . import theme
-from .icon_loader import load_icon
 
 
 class _ShellCommandButton(QToolButton):
     """Thin source-command button for global shell actions."""
 
-    def __init__(self, text: str, icon_name: str, *, accessible_name: str, parent=None):
+    def __init__(self, text: str, command_key: str, *, accessible_name: str, parent=None):
         super().__init__(parent)
+        self._command_key = command_key
         self.setObjectName("ShellCommandButton")
         self.setText(text)
         self.setAccessibleName(accessible_name)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        self.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
         self.setAutoRaise(True)
         self.setMinimumHeight(30)
         self.setMaximumHeight(32)
@@ -30,12 +30,11 @@ class _ShellCommandButton(QToolButton):
             f"QToolButton#ShellCommandButton:hover {{ color: {theme.FG}; }}"
             f"QToolButton#ShellCommandButton:pressed {{ color: {theme.FG_FAINT}; }}"
         )
-        try:
-            self.setIcon(load_icon(icon_name, 13, theme.FG_DIM))
-        except Exception:
-            self.setIcon(QIcon())
 
     def uses_source_port(self) -> bool:
+        return True
+
+    def uses_source_glyph(self) -> bool:
         return True
 
     def sizeHint(self) -> QSize:
@@ -45,12 +44,13 @@ class _ShellCommandButton(QToolButton):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 4.5, -0.5, -4.5)
-        engaged = self.underMouse() or self.hasFocus()
+        engaged = self.underMouse() or self.hasFocus() or self.isDown()
+        pressed = self.isDown()
 
         fill = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        fill.setColorAt(0.0, QColor(255, 255, 255, 4 if engaged else 2))
-        fill.setColorAt(0.52, QColor(174, 231, 255, 3 if engaged else 1))
-        fill.setColorAt(1.0, QColor(0, 0, 0, 22))
+        fill.setColorAt(0.0, QColor(255, 255, 255, 7 if engaged else 2))
+        fill.setColorAt(0.52, QColor(174, 231, 255, 5 if engaged else 1))
+        fill.setColorAt(1.0, QColor(0, 0, 0, 26 if pressed else 22))
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QBrush(fill))
         painter.drawRect(rect.adjusted(1.0, 1.0, -1.0, -1.0))
@@ -65,8 +65,54 @@ class _ShellCommandButton(QToolButton):
         painter.setPen(QPen(QColor(238, 242, 244, 80 if engaged else 34), 0.52))
         painter.setBrush(QColor(238, 242, 244, 28 if engaged else 12))
         painter.drawRect(port)
+        glyph = QRectF(rect.left() + 18, rect.center().y() - 6.0, 12.0, 12.0)
+        self._paint_command_glyph(painter, glyph, engaged=engaged)
+
+        font = painter.font()
+        font.setFamily(theme.FONT_MONO.split(",")[0].strip(' "'))
+        font.setPointSize(9)
+        font.setBold(True)
+        painter.setFont(font)
+        painter.setPen(QColor(theme.FG if engaged else theme.FG_DIM))
+        painter.drawText(
+            QRectF(rect.left() + 36, rect.top() + 1, rect.width() - 42, rect.height() - 2),
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+            self.text(),
+        )
         painter.end()
-        super().paintEvent(event)
+
+    def _paint_command_glyph(self, painter: QPainter, rect: QRectF, *, engaged: bool) -> None:
+        hot = QColor(246, 248, 250, 142 if engaged else 82)
+        dim = QColor(174, 231, 255, 54 if engaged else 22)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(hot, 0.68))
+        if self._command_key == "settings":
+            ys = (rect.top() + 2.0, rect.center().y(), rect.bottom() - 2.0)
+            knobs = (rect.left() + 3.0, rect.right() - 3.0, rect.center().x())
+            for y, knob_x in zip(ys, knobs):
+                painter.drawLine(QPointF(rect.left(), y), QPointF(rect.right(), y))
+                painter.setPen(Qt.PenStyle.NoPen)
+                painter.setBrush(hot)
+                painter.drawRect(QRectF(knob_x - 1.1, y - 1.1, 2.2, 2.2))
+                painter.setBrush(Qt.BrushStyle.NoBrush)
+                painter.setPen(QPen(hot, 0.68))
+            painter.setPen(QPen(dim, 0.48))
+            painter.drawLine(QPointF(rect.left() + 1.5, rect.top()), QPointF(rect.left() + 1.5, rect.bottom()))
+            return
+
+        left = rect.left() + 1.0
+        right = rect.right() - 1.0
+        top = rect.top() + 2.0
+        bottom = rect.bottom() - 2.0
+        painter.drawLine(QPointF(left, top), QPointF(right, top))
+        painter.drawLine(QPointF(right, top), QPointF(right - 3.2, top - 2.2))
+        painter.drawLine(QPointF(right, top), QPointF(right - 3.2, top + 2.2))
+        painter.drawLine(QPointF(right, bottom), QPointF(left, bottom))
+        painter.drawLine(QPointF(left, bottom), QPointF(left + 3.2, bottom - 2.2))
+        painter.drawLine(QPointF(left, bottom), QPointF(left + 3.2, bottom + 2.2))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(dim)
+        painter.drawRect(QRectF(rect.center().x() - 1.1, rect.center().y() - 1.1, 2.2, 2.2))
 
 
 class _ShellCommandMark(QFrame):
@@ -161,7 +207,7 @@ class ShellCommandRail(QFrame):
         self._settings_btn.clicked.connect(self.settings_requested.emit)
         root.addWidget(self._settings_btn, 0, Qt.AlignmentFlag.AlignVCenter)
 
-        self._reimport_btn = _ShellCommandButton("重新扫描", "refresh-cw", accessible_name="重新扫描当前项目")
+        self._reimport_btn = _ShellCommandButton("重新扫描", "refresh", accessible_name="重新扫描当前项目")
         self._reimport_btn.clicked.connect(self.reimport_requested.emit)
         root.addWidget(self._reimport_btn, 0, Qt.AlignmentFlag.AlignVCenter)
 

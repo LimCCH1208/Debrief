@@ -654,6 +654,10 @@ Spline, Vercel, and Nothing without feeling cheap.
   source-console scan/spine layer: the XP rank pulse and shell status rail drop
   their local side strips so persistent progress, command state, and evidence
   stages read as one quiet system surface.
+- Global shell navigation now removes the remaining toolbar-icon dependency:
+  bottom view switches and top shell commands render with Debrief-owned source
+  glyphs, keeping every page closer to a Linear/Cursor command surface instead
+  of a dark desktop toolbar with generic SVG icons.
 - Knowledge-debt insight banners now share the same source-console base:
   setup, generation, error, summary, signal strip, and model-link command
   inherit one bottom scan and left evidence spine so model/config states stay
