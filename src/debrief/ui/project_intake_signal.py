@@ -191,12 +191,12 @@ class ProjectIntakeSignal(QFrame):
         painter.setBrush(base)
         painter.drawRect(rect)
 
-        material = QLinearGradient(rect.topLeft(), rect.topRight())
-        material.setColorAt(0.0, QColor(255, 255, 255, 0))
-        material.setColorAt(0.32, QColor(218, 226, 235, 5 if self._active else 2))
-        material.setColorAt(0.68, QColor(218, 226, 235, 2 if self._active else 0))
-        material.setColorAt(1.0, QColor(255, 255, 255, 0))
-        painter.setBrush(QBrush(material))
+        source_field = QLinearGradient(rect.topLeft(), rect.topRight())
+        source_field.setColorAt(0.0, QColor(255, 255, 255, 0))
+        source_field.setColorAt(0.32, QColor(218, 226, 235, 5 if self._active else 2))
+        source_field.setColorAt(0.68, QColor(218, 226, 235, 2 if self._active else 0))
+        source_field.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setBrush(QBrush(source_field))
         painter.drawRect(rect.adjusted(0.6, 0.6, -0.6, -0.6))
 
         painter.setBrush(Qt.BrushStyle.NoBrush)

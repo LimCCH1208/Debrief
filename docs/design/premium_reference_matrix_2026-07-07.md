@@ -410,6 +410,9 @@ Spline, Vercel, and Nothing without feeling cheap.
   bracketed local-source runway rather than dock/capsule affordances. The first
   manual action in the app therefore feels like a code-memory instrument, not a
   generic upload panel.
+- Project intake signal paint now uses `source_field` naming for its black
+  route wash, removing the last generic material term from the drag/drop entry
+  path.
 - Model setup now follows the same rule: Settings uses source input slots,
   hard-edged save/cancel command nodes, and square model-link ports instead of
   rounded material fields or soft form buttons. The local API key path now

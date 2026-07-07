@@ -110,3 +110,8 @@ def test_project_intake_source_ports_do_not_use_old_round_glow_language() -> Non
     assert "glow" not in combined
     assert "orbit" not in combined
     assert "轨道" not in combined
+    assert "source_field" in combined
+    assert "material" not in combined
+    assert "Material" not in combined
+    assert "border-radius" not in combined
+    assert "_paint_product_surface" not in combined
