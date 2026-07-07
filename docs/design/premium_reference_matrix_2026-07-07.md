@@ -320,6 +320,9 @@ Spline, Vercel, and Nothing without feeling cheap.
 - The editable code viewport now inherits the same Cursor/Codex evidence
   language at the pixel level: the current line signal is a square source
   port with a thin evidence beam, not a round glow dot beside the code.
+- The practice-readiness placeholder now stands on its own as a black-field
+  proof path: the former gray card, perspective floor, and colored mini-panels
+  become source ports, square signal pixels, and one quiet code-proof route.
 - The standalone knowledge-debt map now follows the same source-field rule:
   the old learning-orbit/planet treatment is replaced by fixed debt-vector
   ports, rectangular field frames, square route pulses, and muted DNA traces,

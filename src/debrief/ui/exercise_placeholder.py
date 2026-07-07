@@ -14,6 +14,50 @@ def _alpha(color: str | QColor, value: int) -> QColor:
     return qcolor
 
 
+def _paint_signal_pixel(painter: QPainter, point: QPointF, size: float, color: QColor) -> None:
+    half = size / 2
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(color)
+    painter.drawRect(QRectF(point.x() - half, point.y() - half, size, size))
+
+
+def _paint_source_port(
+    painter: QPainter,
+    rect: QRectF,
+    *,
+    active: bool = False,
+    show_lane: bool = True,
+    tone: str | QColor = theme.FG,
+) -> None:
+    intensity = 1.0 if active else 0.46
+    tone_color = _alpha(tone, int(44 + intensity * 78))
+
+    field = QLinearGradient(rect.topLeft(), rect.bottomRight())
+    field.setColorAt(0.0, QColor(255, 255, 255, int(3 + intensity * 8)))
+    field.setColorAt(0.52, _alpha(tone, int(2 + intensity * 10)))
+    field.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(QBrush(field))
+    painter.drawRect(rect.adjusted(1.0, 1.0, -1.0, -1.0))
+
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    painter.setPen(QPen(tone_color, 0.64 if active else 0.52))
+    corner = min(7.0, rect.width() * 0.22, rect.height() * 0.34)
+    painter.drawLine(rect.topLeft(), QPointF(rect.left() + corner, rect.top()))
+    painter.drawLine(rect.topLeft(), QPointF(rect.left(), rect.top() + corner))
+    painter.drawLine(QPointF(rect.right() - corner, rect.top()), rect.topRight())
+    painter.drawLine(rect.topRight(), QPointF(rect.right(), rect.top() + corner))
+    painter.drawLine(QPointF(rect.left(), rect.bottom() - corner), rect.bottomLeft())
+    painter.drawLine(rect.bottomLeft(), QPointF(rect.left() + corner, rect.bottom()))
+    painter.drawLine(QPointF(rect.right() - corner, rect.bottom()), rect.bottomRight())
+    painter.drawLine(rect.bottomRight(), QPointF(rect.right(), rect.bottom() - corner))
+
+    if show_lane:
+        painter.setPen(QPen(_alpha(theme.FG, int(12 + intensity * 24)), 0.46))
+        painter.drawLine(QPointF(rect.left() + 7.0, rect.center().y()), QPointF(rect.right() - 7.0, rect.center().y()))
+    _paint_signal_pixel(painter, rect.center(), 2.2 if active else 1.6, _alpha(theme.FG, int(76 + intensity * 88)))
+
+
 class _PracticeReadinessSignal(QWidget):
     """Static readiness signal for the fallback practice surface."""
 
@@ -29,103 +73,91 @@ class _PracticeReadinessSignal(QWidget):
     def sizeHint(self) -> QSize:
         return QSize(500, 128)
 
+    def uses_source_ports(self) -> bool:
+        return True
+
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 5.5, -0.5, -5.5)
 
-        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        material.setColorAt(0.0, QColor(255, 255, 255, 12))
-        material.setColorAt(0.32, _alpha(theme.ACCENT, 18))
-        material.setColorAt(0.68, QColor(21, 24, 28, 226))
-        material.setColorAt(1.0, QColor(0, 0, 0, 24))
-        painter.setPen(QPen(QColor(255, 255, 255, 20), 0.9))
-        painter.setBrush(QBrush(material))
-        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+        field = QLinearGradient(rect.topLeft(), rect.bottomRight())
+        field.setColorAt(0.0, QColor(255, 255, 255, 4))
+        field.setColorAt(0.50, QColor(255, 255, 255, 0))
+        field.setColorAt(1.0, _alpha(theme.ACCENT, 5))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QBrush(field))
+        painter.drawRoundedRect(rect, 8.0, 8.0)
 
         painter.save()
         clip = QPainterPath()
-        clip.addRoundedRect(rect.adjusted(4, 4, -4, -4), theme.RADIUS_MD, theme.RADIUS_MD)
+        clip.addRoundedRect(rect.adjusted(3, 3, -3, -3), 8.0, 8.0)
         painter.setClipPath(clip)
-        painter.setPen(QPen(QColor(255, 255, 255, 9), 0.65))
-        vanish = QPointF(rect.center().x(), rect.top() + 18)
-        floor = QRectF(rect.left() + 16, rect.bottom() - 32, rect.width() - 32, 17)
+        painter.setPen(QPen(QColor(255, 255, 255, 8), 0.54))
         for row in range(3):
-            y = floor.top() + floor.height() * row / 2
-            painter.drawLine(QPointF(floor.left(), y), QPointF(floor.right(), y))
-        for i in range(7):
-            t = i / 6
-            x = floor.left() + floor.width() * t
-            painter.drawLine(QPointF(x, floor.bottom()), vanish)
-        header_grad = QLinearGradient(QPointF(rect.left() + 16, rect.top() + 16), QPointF(rect.right() - 16, rect.top() + 16))
-        header_grad.setColorAt(0.0, _alpha(theme.ACCENT, 0))
-        header_grad.setColorAt(0.50, _alpha(theme.ACCENT, 42))
-        header_grad.setColorAt(1.0, _alpha(theme.ACCENT, 0))
-        painter.setPen(QPen(QBrush(header_grad), 0.9))
+            y = rect.top() + 28 + row * 29
+            painter.drawLine(QPointF(rect.left() + 18, y), QPointF(rect.right() - 18, y))
+        for index, x_ratio in enumerate((0.08, 0.18, 0.31, 0.47, 0.66, 0.82, 0.93)):
+            x = rect.left() + rect.width() * x_ratio
+            y = rect.top() + 17 + ((index * 19) % 84)
+            _paint_signal_pixel(painter, QPointF(x, y), 1.3, QColor(255, 255, 255, 16 + (index % 3) * 7))
+        header_scan = QLinearGradient(
+            QPointF(rect.left() + 16, rect.top() + 16),
+            QPointF(rect.right() - 16, rect.top() + 16),
+        )
+        header_scan.setColorAt(0.0, _alpha(theme.ACCENT, 0))
+        header_scan.setColorAt(0.50, _alpha(theme.ACCENT, 34))
+        header_scan.setColorAt(1.0, _alpha(theme.ACCENT, 0))
+        painter.setPen(QPen(QBrush(header_scan), 0.72))
         painter.drawLine(QPointF(rect.left() + 16, rect.top() + 16), QPointF(rect.right() - 16, rect.top() + 16))
         painter.restore()
 
-        concept = QRectF(rect.left() + 20, rect.top() + 36, rect.width() * 0.20, 46)
-        code = QRectF(rect.center().x() - rect.width() * 0.20, rect.top() + 27, rect.width() * 0.30, 60)
-        sandbox = QRectF(rect.right() - rect.width() * 0.38, rect.top() + 34, rect.width() * 0.18, 48)
-        result = QRectF(rect.right() - rect.width() * 0.18 - 20, rect.top() + 40, rect.width() * 0.18, 40)
+        concept = QRectF(rect.left() + 22, rect.top() + 44, 92, 42)
+        code = QRectF(rect.center().x() - 92, rect.top() + 33, 184, 64)
+        sandbox = QRectF(rect.right() - 224, rect.top() + 45, 86, 40)
+        result = QRectF(rect.right() - 112, rect.top() + 45, 88, 40)
 
-        def panel(path_rect: QRectF, tone: str, alpha: int) -> None:
-            panel_gradient = QLinearGradient(path_rect.topLeft(), path_rect.bottomRight())
-            panel_gradient.setColorAt(0.0, QColor(255, 255, 255, 12))
-            panel_gradient.setColorAt(0.52, _alpha(tone, alpha))
-            panel_gradient.setColorAt(1.0, QColor(0, 0, 0, 36))
-            painter.setPen(QPen(_alpha(tone, 72), 0.8))
-            painter.setBrush(QBrush(panel_gradient))
-            painter.drawRoundedRect(path_rect, theme.RADIUS_MD, theme.RADIUS_MD)
-
-        panel(concept, theme.DEBT_PRIMARY, 18)
-        panel(code, theme.ACCENT, 28)
-        panel(sandbox, theme.DEBT_PRIMARY, 20)
-        panel(result, theme.STATUS_MASTERED, 20)
-
-        curve = QPainterPath(QPointF(concept.right() - 4, concept.center().y()))
-        curve.cubicTo(
-            QPointF(code.left() - 18, concept.center().y() - 26),
-            QPointF(code.left() - 18, code.center().y()),
-            QPointF(code.left(), code.center().y()),
-        )
-        curve.cubicTo(
-            QPointF(code.right() + 26, code.center().y()),
-            QPointF(sandbox.left() - 16, sandbox.center().y() + 18),
-            QPointF(sandbox.left(), sandbox.center().y()),
-        )
-        curve.cubicTo(
-            QPointF(sandbox.right() + 18, sandbox.center().y() - 16),
-            QPointF(result.left() - 16, result.center().y()),
-            QPointF(result.left(), result.center().y()),
-        )
+        route = QPainterPath(QPointF(concept.right(), concept.center().y()))
+        route.lineTo(QPointF(code.left() - 18, concept.center().y()))
+        route.lineTo(QPointF(code.left(), code.center().y()))
+        route.moveTo(QPointF(code.right(), code.center().y()))
+        route.lineTo(QPointF(sandbox.left(), sandbox.center().y()))
+        route.lineTo(QPointF(result.left(), result.center().y()))
         painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(QPen(_alpha(theme.ACCENT, 96), 1.15))
-        painter.drawPath(curve)
+        route_pen = QLinearGradient(QPointF(concept.right(), rect.center().y()), QPointF(result.left(), rect.center().y()))
+        route_pen.setColorAt(0.0, _alpha(theme.FG, 24))
+        route_pen.setColorAt(0.48, _alpha(theme.ACCENT, 82))
+        route_pen.setColorAt(1.0, _alpha(theme.STATUS_MASTERED, 58))
+        painter.setPen(QPen(QBrush(route_pen), 0.86))
+        painter.drawPath(route)
+
+        _paint_source_port(painter, concept, active=False, tone=theme.FG_DIM)
+        _paint_source_port(painter, code, active=True, show_lane=False, tone=theme.ACCENT)
+        _paint_source_port(painter, sandbox, active=False, tone=theme.FG_DIM)
+        _paint_source_port(painter, result, active=False, tone=theme.STATUS_MASTERED)
 
         font = QFont()
         font.setPointSize(7)
         painter.setFont(font)
-        painter.setPen(QColor(theme.FG_DIM))
-        painter.drawText(concept.adjusted(9, 7, -8, -22), Qt.AlignmentFlag.AlignLeft, "概念")
-        painter.drawText(sandbox.adjusted(9, 7, -8, -22), Qt.AlignmentFlag.AlignLeft, "沙箱")
-        painter.drawText(result.adjusted(9, 7, -8, -22), Qt.AlignmentFlag.AlignLeft, "结果")
+        painter.setPen(_alpha(theme.FG_DIM, 210))
+        painter.drawText(concept.adjusted(9, 7, -8, -22), Qt.AlignmentFlag.AlignLeft, "CONCEPT")
+        painter.drawText(sandbox.adjusted(9, 7, -8, -22), Qt.AlignmentFlag.AlignLeft, "SANDBOX")
+        painter.drawText(result.adjusted(9, 7, -8, -22), Qt.AlignmentFlag.AlignLeft, "PROOF")
         painter.setPen(QColor(theme.FG))
-        painter.drawText(concept.adjusted(9, 20, -8, -6), Qt.AlignmentFlag.AlignLeft, "等待接入")
-        painter.drawText(sandbox.adjusted(9, 20, -8, -6), Qt.AlignmentFlag.AlignLeft, "隔离运行")
-        painter.drawText(result.adjusted(9, 20, -8, -6), Qt.AlignmentFlag.AlignLeft, "复盘证据")
+        painter.drawText(concept.adjusted(9, 22, -8, -6), Qt.AlignmentFlag.AlignLeft, "待接入")
+        painter.drawText(sandbox.adjusted(9, 22, -8, -6), Qt.AlignmentFlag.AlignLeft, "隔离")
+        painter.drawText(result.adjusted(9, 22, -8, -6), Qt.AlignmentFlag.AlignLeft, "回写")
 
         code_font = QFont("Menlo", 7)
         code_font.setBold(True)
         painter.setFont(code_font)
         painter.setPen(QColor(theme.FG))
-        painter.drawText(code.adjusted(10, 8, -10, -32), Qt.AlignmentFlag.AlignLeft, "python -I")
+        painter.drawText(code.adjusted(12, 8, -10, -36), Qt.AlignmentFlag.AlignLeft, "python -I")
         painter.setPen(QColor(theme.FG_DIM))
-        painter.drawText(code.adjusted(10, 24, -10, -18), Qt.AlignmentFlag.AlignLeft, "assert ok")
+        painter.drawText(code.adjusted(12, 24, -10, -22), Qt.AlignmentFlag.AlignLeft, "assert repair.ok()")
         painter.setPen(QColor(theme.ACCENT))
-        painter.drawText(code.adjusted(10, 38, -10, -4), Qt.AlignmentFlag.AlignLeft, "5s sandbox")
+        painter.drawText(code.adjusted(12, 40, -10, -6), Qt.AlignmentFlag.AlignLeft, "5s isolated proof")
 
         route_font = QFont()
         route_font.setPointSize(7)
@@ -157,24 +189,26 @@ class ExercisePlaceholder(QWidget):
         root.addStretch(1)
 
         self._card = QFrame()
-        self._card.setObjectName("ExerciseReadinessCard")
+        self._card.setObjectName("ExerciseReadinessField")
         self._card.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
-        self._card.setAccessibleName("练习验证实验台待接入卡")
+        self._card.setAccessibleName("练习验证实验台待接入场")
         self._card.setMaximumWidth(760)
-        self._card.setMinimumHeight(316)
-        self._card.setMaximumHeight(356)
+        self._card.setMinimumHeight(300)
+        self._card.setMaximumHeight(336)
         self._card.setStyleSheet(
-            f"QFrame#ExerciseReadinessCard {{ background: rgba(32,35,40,218); "
-            f"border: 1px solid {theme.BORDER_SOFT}; border-radius: {theme.RADIUS_LG}px; }}"
+            "QFrame#ExerciseReadinessField { background: transparent; border: none; }"
             "QLabel { background: transparent; }"
         )
 
         card_layout = QVBoxLayout(self._card)
-        card_layout.setContentsMargins(20, 18, 20, 17)
+        card_layout.setContentsMargins(18, 14, 18, 14)
         card_layout.setSpacing(11)
 
         eyebrow = QLabel("PRACTICE LAB / ISOLATED PROOF")
-        eyebrow.setStyleSheet(f"color: {theme.ACCENT}; font-size: 10px; font-weight: 700;")
+        eyebrow.setStyleSheet(
+            f"color: {theme.FG_FAINT}; font-size: 10px; font-weight: 700; "
+            f"font-family: {theme.FONT_MONO}; letter-spacing: 0px;"
+        )
         card_layout.addWidget(eyebrow)
 
         self._title = QLabel("把概念送进练习实验台")
@@ -201,42 +235,38 @@ class ExercisePlaceholder(QWidget):
         root.addWidget(self._card, 0, Qt.AlignmentFlag.AlignCenter)
         root.addStretch(1)
 
+    def uses_source_ports(self) -> bool:
+        return True
+
     def paintEvent(self, event):  # noqa: N802 - Qt override
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect())
 
-        bg = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        bg.setColorAt(0.0, QColor(theme.BG_DEEPEST))
-        bg.setColorAt(0.46, QColor("#171A1E"))
-        bg.setColorAt(1.0, QColor("#101113"))
-        painter.fillRect(rect, QBrush(bg))
+        painter.fillRect(rect, QColor(0, 0, 0))
 
         width = rect.width()
         height = rect.height()
         center_y = height * 0.52
-        band = QRectF(width * 0.08, center_y - 126, width * 0.84, 252)
-        wash = QLinearGradient(band.topLeft(), band.topRight())
-        wash.setColorAt(0.0, QColor(126, 174, 211, 0))
-        wash.setColorAt(0.42, QColor(126, 174, 211, 10))
-        wash.setColorAt(0.70, QColor(255, 255, 255, 7))
-        wash.setColorAt(1.0, QColor(134, 181, 167, 0))
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QBrush(wash))
-        painter.drawRoundedRect(band, 18, 18)
+        for index in range(42):
+            x = width * ((index * 37) % 100) / 100
+            y = height * ((index * 53 + 17) % 100) / 100
+            if abs(y - center_y) < 86:
+                alpha = 6 + (index % 5) * 3
+                _paint_signal_pixel(painter, QPointF(x, y), 1.1, QColor(255, 255, 255, alpha))
 
         painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(QPen(QColor(255, 255, 255, 10), 0.8))
+        painter.setPen(QPen(QColor(255, 255, 255, 8), 0.62))
         for index in range(6):
             t = index / 5
             x = width * (0.12 + t * 0.76)
-            painter.drawLine(QPointF(x, center_y - 154), QPointF(x + width * 0.04, center_y + 158))
+            painter.drawLine(QPointF(x, center_y - 144), QPointF(x + width * 0.035, center_y + 148))
 
         horizon = QLinearGradient(QPointF(width * 0.18, center_y + 116), QPointF(width * 0.82, center_y + 116))
         horizon.setColorAt(0.0, _alpha(theme.ACCENT, 0))
-        horizon.setColorAt(0.5, _alpha(theme.ACCENT, 42))
+        horizon.setColorAt(0.5, _alpha(theme.ACCENT, 34))
         horizon.setColorAt(1.0, _alpha(theme.ACCENT, 0))
-        painter.setPen(QPen(QBrush(horizon), 1))
+        painter.setPen(QPen(QBrush(horizon), 0.82))
         painter.drawLine(QPointF(width * 0.18, center_y + 116), QPointF(width * 0.82, center_y + 116))
 
         painter.end()
