@@ -173,6 +173,26 @@ def _paint_panel_field(
         fill_alpha=fill_alpha,
         edge_alpha=max(8, int(frame_alpha * 0.72)),
     )
+    _paint_corner_frame(
+        painter,
+        rect.adjusted(1.0, 1.0, -1.0, -1.0),
+        alpha=max(10, min(54, frame_alpha + signal_alpha // 3)),
+        corner=corner,
+    )
+
+    scan = QLinearGradient(QPointF(rect.left() + 14, rect.top() + 1.0), QPointF(rect.right() - 14, rect.top() + 1.0))
+    scan.setColorAt(0.0, QColor(255, 255, 255, 0))
+    scan.setColorAt(0.42, QColor(255, 255, 255, max(2, signal_alpha // 3)))
+    scan.setColorAt(0.74, QColor(174, 231, 255, max(1, signal_alpha // 5)))
+    scan.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setPen(QPen(QBrush(scan), 0.52))
+    painter.drawLine(QPointF(rect.left() + 14, rect.top() + 1.0), QPointF(rect.right() - 14, rect.top() + 1.0))
+    painter.drawLine(QPointF(rect.left() + 14, rect.bottom() - 1.0), QPointF(rect.right() - 14, rect.bottom() - 1.0))
+
+    if rect.height() > 38 and signal_alpha > 0:
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(255, 255, 255, max(8, min(42, signal_alpha))))
+        painter.drawRect(QRectF(rect.left() + 1.0, rect.top() + 17.0, 1.0, rect.height() - 34.0))
 
 
 def _mono_font(point_size: int, weight: QFont.Weight = QFont.Weight.Normal) -> QFont:
@@ -186,8 +206,8 @@ def _mono_font(point_size: int, weight: QFont.Weight = QFont.Weight.Normal) -> Q
     return font
 
 
-class _DematerializedFrame(QFrame):
-    """Transparent black-field panel with quiet lineframe feedback."""
+class _SourceFieldFrame(QFrame):
+    """Transparent black-field panel with quiet source-line feedback."""
 
     def __init__(
         self,
@@ -527,7 +547,7 @@ class _LessonHintCommandButton(QPushButton):
         painter.restore()
 
 
-class _ParagraphWidget(_DematerializedFrame):
+class _ParagraphWidget(_SourceFieldFrame):
     """Step 2m: 单段 lesson 内容 + 段下方 「这段不懂? 问 AI」 按钮.
 
     点按钮 → emit review_requested(段 md 原文), LessonPage 接收后在本 widget
@@ -1205,7 +1225,7 @@ class _AnswerSourceSlot(QFrame):
 
 
 class _ExerciseCodeViewport(QFrame):
-    """Small dematerialized code viewport for lesson validation exercises."""
+    """Small source-field code viewport for lesson validation exercises."""
 
     def __init__(self, source: str, exercise_label: str, parent=None):
         super().__init__(parent)
@@ -1292,7 +1312,7 @@ class _ExerciseCodeViewport(QFrame):
         super().paintEvent(event)
 
 
-class PredictOutputWidget(_DematerializedFrame):
+class PredictOutputWidget(_SourceFieldFrame):
     """predict output 例题: 代码块 + 输入框 + 提交 + 反馈."""
     submit_requested = Signal(str)  # 用户答案
 
@@ -2003,7 +2023,7 @@ class _CockpitTile(QFrame):
         v.addWidget(body_label)
 
 
-class _LessonCockpit(_DematerializedFrame):
+class _LessonCockpit(_SourceFieldFrame):
     def __init__(self, spec: LessonSpec, detail: LessonDetail, exercise_count: int, parent=None):
         super().__init__(parent, fill_alpha=3, frame_alpha=12, signal_alpha=18, corner=16.0)
         self.setObjectName("LessonCockpit")
@@ -2275,7 +2295,7 @@ class _LessonArchivePath(QWidget):
         painter.end()
 
 
-class _LessonActionDock(_DematerializedFrame):
+class _LessonActionDock(_SourceFieldFrame):
     """Bottom lesson actions with a quiet closure signal."""
 
     ask_requested = Signal()
@@ -2411,7 +2431,7 @@ class _LessonAssistPath(QWidget):
         painter.end()
 
 
-class _LessonAssistField(_DematerializedFrame):
+class _LessonAssistField(_SourceFieldFrame):
     """Stuck-state source field that hands the learner to AI help."""
 
     ask_requested = Signal()
@@ -2548,7 +2568,7 @@ class _LessonEmptySignal(QWidget):
         painter.end()
 
 
-class _LessonEmptyPathField(_DematerializedFrame):
+class _LessonEmptyPathField(_SourceFieldFrame):
     """Text-backed empty state for the curriculum lesson surface."""
 
     def __init__(self, message: str, parent=None):
@@ -2655,7 +2675,7 @@ class _LessonEmptyPathField(_DematerializedFrame):
         painter.end()
 
 
-class _LessonStatePanel(_DematerializedFrame):
+class _LessonStatePanel(_SourceFieldFrame):
     """Loading/error state panel using the same black-field language."""
 
     def __init__(self, parent=None):
@@ -2732,9 +2752,9 @@ class LessonPage(QWidget):
             "QScrollArea { border: none; background: transparent; }"
             "QScrollArea > QWidget > QWidget { background: transparent; }"
             "QScrollArea QWidget { background: transparent; }"
-            "QScrollArea QScrollBar:vertical { background: transparent; width: 8px; margin: 8px 1px 8px 1px; }"
-            "QScrollArea QScrollBar::handle:vertical { background: rgba(255,255,255,32); min-height: 30px; }"
-            "QScrollArea QScrollBar::handle:vertical:hover { background: rgba(255,255,255,56); }"
+            "QScrollArea QScrollBar:vertical { background: transparent; width: 6px; margin: 8px 1px 8px 1px; }"
+            "QScrollArea QScrollBar::handle:vertical { background: #111318; min-height: 30px; }"
+            "QScrollArea QScrollBar::handle:vertical:hover { background: #1B2026; }"
             "QScrollArea QScrollBar::add-line:vertical, QScrollArea QScrollBar::sub-line:vertical { height: 0px; }"
             "QScrollArea QScrollBar::add-page:vertical, QScrollArea QScrollBar::sub-page:vertical { background: transparent; }"
         )
@@ -3024,7 +3044,7 @@ class LessonPage(QWidget):
             return
         if theme.reduce_motion_enabled():
             return
-        if isinstance(target, _DematerializedFrame):
+        if isinstance(target, _SourceFieldFrame):
             original = (target._frame_alpha, target._signal_alpha)
             target._frame_alpha, target._signal_alpha = highlight
             target.update()

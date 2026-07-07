@@ -567,6 +567,10 @@ Spline, Vercel, and Nothing without feeling cheap.
   scrollbar handles, text inputs, menu items, and primary/secondary buttons no
   longer use rounded QSS or radius tokens before page-specific custom drawing
   takes over.
+- Lesson learning surfaces now use `SourceFieldFrame` naming and shared source
+  scan geometry: cockpit, paragraphs, exercise fields, assist states, and
+  action docks gain consistent corner marks, hairline scans, and source spines
+  without material/card terminology.
 
 ## Visual Evidence Captured
 
