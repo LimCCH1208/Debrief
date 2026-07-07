@@ -606,6 +606,10 @@ Spline, Vercel, and Nothing without feeling cheap.
   index, empty intake, route strip, code header, and viewport shells inherit a
   shared scan/spine layer, keeping line-level code inspection closer to a
   Codex/Cursor workbench than separate Qt panes.
+- Replay calendar and day-summary detail now share that same chassis: summary
+  metrics, history signal, heatmap field, day hero, text body, recovery state,
+  and replay commands inherit one bottom scan and left evidence spine, replacing
+  local one-off side strips with a quieter Codex/Cursor source console.
 
 ## Visual Evidence Captured
 

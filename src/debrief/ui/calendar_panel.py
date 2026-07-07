@@ -113,6 +113,42 @@ def _paint_replay_source_field(
     painter.setBrush(Qt.BrushStyle.NoBrush)
     painter.setPen(QPen(QColor(255, 255, 255, edge_alpha + (10 if active else 0)), 0.74))
     painter.drawRect(rect)
+    _paint_replay_scan_spine(painter, rect, signal_alpha=edge_alpha + (8 if active else 0))
+
+
+def _paint_replay_scan_spine(
+    painter: QPainter,
+    rect: QRectF,
+    *,
+    signal_alpha: int = 12,
+) -> None:
+    bottom = QLinearGradient(
+        QPointF(rect.left() + 12, rect.bottom() - 1.4),
+        QPointF(rect.right() - 12, rect.bottom() - 1.4),
+    )
+    bottom.setColorAt(0.0, QColor(255, 255, 255, 0))
+    bottom.setColorAt(0.24, QColor(255, 255, 255, max(2, signal_alpha // 3)))
+    bottom.setColorAt(0.72, QColor(186, 224, 244, max(2, signal_alpha // 4)))
+    bottom.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setPen(QPen(QBrush(bottom), 0.56))
+    painter.drawLine(
+        QPointF(rect.left() + 12, rect.bottom() - 1.4),
+        QPointF(rect.right() - 12, rect.bottom() - 1.4),
+    )
+
+    spine = QLinearGradient(
+        QPointF(rect.left() + 2.0, rect.top() + 13),
+        QPointF(rect.left() + 2.0, rect.bottom() - 13),
+    )
+    spine.setColorAt(0.0, QColor(255, 255, 255, 0))
+    spine.setColorAt(0.42, QColor(238, 242, 244, max(5, signal_alpha)))
+    spine.setColorAt(0.70, QColor(186, 224, 244, max(2, signal_alpha // 2)))
+    spine.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(QBrush(spine))
+    painter.drawRect(
+        QRectF(rect.left() + 2.0, rect.top() + 13, 1.0, max(1.0, rect.height() - 26))
+    )
 
 
 class _DaySummaryCloseCommandButton(QPushButton):
@@ -144,10 +180,6 @@ class _DaySummaryCloseCommandButton(QPushButton):
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QColor(255, 255, 255, 11))
             painter.drawRect(rect.adjusted(1, 1, -1, -1))
-
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(255, 255, 255, 70 if engaged else 32 if enabled else 12))
-        painter.drawRect(QRectF(rect.left() + 2, rect.top() + 11, 1.1, rect.height() - 22))
 
         node = QPointF(rect.left() + 17, rect.center().y())
         _paint_source_port(
@@ -230,10 +262,6 @@ class _DaySummaryRegenerateCommandButton(QPushButton):
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QColor(255, 255, 255, 10))
             painter.drawRect(rect.adjusted(1, 1, -1, -1))
-
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(255, 255, 255, 60 if engaged else 28 if enabled else 11))
-        painter.drawRect(QRectF(rect.left() + 2, rect.top() + 11, 1.1, rect.height() - 22))
 
         node = QPointF(rect.left() + 17, rect.center().y())
         _paint_source_port(
@@ -402,6 +430,7 @@ def _paint_day_summary_surface(
     painter.setBrush(Qt.BrushStyle.NoBrush)
     painter.setPen(QPen(QBrush(rim), 0.72))
     painter.drawRect(rect)
+    _paint_replay_scan_spine(painter, rect, signal_alpha=edge_alpha + (8 if active else 0))
 
 
 class _CalendarMetric(QFrame):
@@ -481,13 +510,6 @@ class _CalendarMetricRail(QFrame):
             painter.setPen(QPen(QBrush(divider), 0.65))
             painter.drawLine(QPointF(x, rect.top() + 10), QPointF(x, rect.bottom() - 10))
 
-        painter.setPen(Qt.PenStyle.NoPen)
-        side = QLinearGradient(QPointF(rect.left(), rect.top() + 10), QPointF(rect.left(), rect.bottom() - 10))
-        side.setColorAt(0.0, QColor(255, 255, 255, 0))
-        side.setColorAt(0.50, QColor(255, 255, 255, 58))
-        side.setColorAt(1.0, QColor(255, 255, 255, 0))
-        painter.setBrush(QBrush(side))
-        painter.drawRect(QRectF(rect.left() + 2, rect.top() + 10, 1.5, rect.height() - 20))
         painter.end()
 
 
@@ -1011,9 +1033,6 @@ class _DaySummaryRecoveryField(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
         _paint_day_summary_surface(painter, rect, active=True, fill_alpha=3, edge_alpha=12)
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(224, 230, 235, 40))
-        painter.drawRect(QRectF(rect.left() + 1.2, rect.top() + 12, 1.2, rect.height() - 24))
         painter.end()
 
     def uses_source_ports(self) -> bool:
@@ -1617,13 +1636,6 @@ class _CalendarEmptyTrailState(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
         _paint_replay_source_field(painter, rect, fill_alpha=2, edge_alpha=8)
-        painter.setPen(Qt.PenStyle.NoPen)
-        side = QLinearGradient(QPointF(rect.left(), rect.top() + 18), QPointF(rect.left(), rect.bottom() - 18))
-        side.setColorAt(0.0, QColor(255, 255, 255, 0))
-        side.setColorAt(0.50, QColor(255, 255, 255, 84))
-        side.setColorAt(1.0, QColor(255, 255, 255, 0))
-        painter.setBrush(QBrush(side))
-        painter.drawRect(QRectF(rect.left() + 1.4, rect.top() + 18, 1.8, rect.height() - 36))
         painter.end()
 
 

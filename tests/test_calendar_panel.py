@@ -297,6 +297,8 @@ def test_calendar_panel_source_ports_do_not_use_round_glow_language() -> None:
         Path(__file__).resolve().parents[1] / "src/debrief/ui/calendar_panel.py"
     ).read_text(encoding="utf-8")
 
+    assert "_paint_replay_scan_spine" in source
+
     banned_terms = (
         "drawRoundedRect",
         "drawEllipse",
