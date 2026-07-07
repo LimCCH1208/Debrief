@@ -16,7 +16,7 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import (
     QButtonGroup, QFrame, QGraphicsOpacityEffect, QHBoxLayout, QLabel, QLineEdit,
-    QPushButton, QRadioButton, QScrollArea, QSizePolicy, QTextBrowser, QVBoxLayout,
+    QPushButton, QScrollArea, QSizePolicy, QTextBrowser, QVBoxLayout,
     QWidget,
 )
 from loguru import logger
@@ -1221,6 +1221,98 @@ class _AnswerSourceSlot(QFrame):
         painter.end()
 
 
+class _ChoiceSourceOption(QPushButton):
+    """Checkable source-line option for lesson multiple-choice validation."""
+
+    def __init__(self, index: int, text: str, parent=None):
+        self._index = index
+        self._letter = chr(ord("A") + index)
+        self._raw_text = str(text or "")
+        super().__init__(self._display_text(self._raw_text), parent)
+        self.setObjectName("ChoiceSourceOption")
+        self.setCheckable(True)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setMinimumHeight(38)
+        self.setAccessibleName(f"选择题源选项 {self._letter}")
+        self.setToolTip(self._raw_text)
+        self.setStyleSheet(
+            "QPushButton#ChoiceSourceOption { background: transparent; border: none; "
+            f"color: {theme.FG}; text-align: left; padding: 8px 10px 8px 40px; "
+            "font-size: 12px; font-weight: 620; }"
+            f"QPushButton#ChoiceSourceOption:hover {{ color: {theme.FG}; }}"
+            f"QPushButton#ChoiceSourceOption:disabled {{ color: {theme.FG_FAINT}; }}"
+        )
+        self.toggled.connect(self._sync_accessibility)
+        self._sync_accessibility()
+
+    def _display_text(self, value: str) -> str:
+        text = value.strip()
+        for prefix in (f"{self._letter}. ", f"{self._letter}.", f"{self._letter}) ", f"{self._letter})"):
+            if text.startswith(prefix):
+                return text[len(prefix):].strip() or text
+        return text
+
+    def uses_source_port(self) -> bool:
+        return True
+
+    def _sync_accessibility(self) -> None:
+        state = "已选择" if self.isChecked() else "可选择"
+        self.setAccessibleDescription(f"{state} {self._letter}: {self._raw_text}")
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 2.5, -0.5, -2.5)
+        active = self.isChecked()
+        engaged = active or self.underMouse() or self.hasFocus()
+
+        fill = QLinearGradient(rect.topLeft(), rect.bottomRight())
+        fill.setColorAt(0.0, QColor(255, 255, 255, 7 if active else 4 if engaged else 2))
+        fill.setColorAt(0.48, QColor(174, 231, 255, 5 if active else 2 if engaged else 0))
+        fill.setColorAt(1.0, QColor(0, 0, 0, 28 if engaged else 16))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QBrush(fill))
+        painter.drawRect(rect.adjusted(1.0, 1.0, -1.0, -1.0))
+
+        painter.setPen(QPen(QColor(255, 255, 255, 42 if active else 24 if engaged else 14), 0.62))
+        painter.drawLine(QPointF(rect.left() + 12, rect.top()), QPointF(rect.right() - 12, rect.top()))
+        painter.setPen(QPen(QColor(174, 231, 255, 26 if active else 12 if engaged else 6), 0.54))
+        painter.drawLine(QPointF(rect.left() + 12, rect.bottom()), QPointF(rect.right() - 12, rect.bottom()))
+
+        port = QRectF(rect.left() + 13, rect.center().y() - 6.0, 14.0, 12.0)
+        corner = 3.4
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(QColor(238, 242, 244, 112 if active else 60 if engaged else 34), 0.58))
+        painter.drawLine(port.topLeft(), QPointF(port.left() + corner, port.top()))
+        painter.drawLine(port.topLeft(), QPointF(port.left(), port.top() + corner))
+        painter.drawLine(QPointF(port.right() - corner, port.top()), port.topRight())
+        painter.drawLine(port.topRight(), QPointF(port.right(), port.top() + corner))
+        painter.drawLine(QPointF(port.left(), port.bottom() - corner), port.bottomLeft())
+        painter.drawLine(port.bottomLeft(), QPointF(port.left() + corner, port.bottom()))
+        painter.drawLine(QPointF(port.right() - corner, port.bottom()), port.bottomRight())
+        painter.drawLine(port.bottomRight(), QPointF(port.right(), port.bottom() - corner))
+        painter.setPen(QPen(QColor(238, 242, 244, 72 if active else 28), 0.5))
+        painter.drawLine(QPointF(port.left() + 2.4, port.center().y()), QPointF(port.right() - 2.4, port.center().y()))
+        if active:
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(248, 250, 252, 142))
+            painter.drawRect(QRectF(port.center().x() - 1.1, port.center().y() - 1.1, 2.2, 2.2))
+
+        letter_font = QFont()
+        letter_font.setPointSize(7)
+        letter_font.setBold(True)
+        letter_font.setFamily(theme.FONT_MONO.split(",")[0].strip(' "'))
+        painter.setFont(letter_font)
+        painter.setPen(QPen(QColor(theme.FG if active else theme.FG_DIM)))
+        painter.drawText(
+            QRectF(rect.left() + 11, rect.top() - 1, 18, 10),
+            Qt.AlignmentFlag.AlignCenter,
+            self._letter,
+        )
+        painter.end()
+        super().paintEvent(event)
+
+
 class _ExerciseCodeViewport(QFrame):
     """Small source-field code viewport for lesson validation exercises."""
 
@@ -1333,7 +1425,7 @@ class PredictOutputWidget(_SourceFieldFrame):
         super().__init__(parent, fill_alpha=7, frame_alpha=17, signal_alpha=24, corner=16.0)
         self._answered = False
         self._grade_indicator = None  # 提交后插入的「判分中」widget
-        self._mcq_buttons: list[QRadioButton] = []
+        self._mcq_buttons: list[_ChoiceSourceOption] = []
         self._mcq_group: QButtonGroup | None = None
         self._answer_input: QLineEdit | None = None
         self._answer_slot: _AnswerSourceSlot | None = None
@@ -1401,7 +1493,7 @@ class PredictOutputWidget(_SourceFieldFrame):
             )
             v.addWidget(self._code_view)
 
-        # 答题区: mcq -> 单选按钮垂直堆; 其它 -> 单行输入
+        # 答题区: mcq -> source option 垂直堆; 其它 -> 单行输入
         ans_row = QHBoxLayout()
         ans_row.setSpacing(8)
         if ex_type == "mcq" and options:
@@ -1410,20 +1502,10 @@ class PredictOutputWidget(_SourceFieldFrame):
             self._mcq_group = QButtonGroup(self)
             self._mcq_group.setExclusive(True)
             for i, opt in enumerate(options):
-                rb = QRadioButton(opt)
-                rb.setStyleSheet(
-                    f"QRadioButton {{ background: rgba(255,255,255,4); color: {theme.FG}; "
-                    "border: none; border-top: 1px solid rgba(255,255,255,18); "
-                    "border-bottom: 1px solid rgba(255,255,255,8); "
-                    "padding: 8px 10px; font-size: 12px; }}"
-                    "QRadioButton:hover { background: rgba(255,255,255,8); "
-                    "border-top: 1px solid rgba(255,255,255,42); }"
-                    "QRadioButton:checked { background: rgba(255,255,255,12); "
-                    "border-top: 1px solid rgba(255,255,255,76); }"
-                )
-                self._mcq_group.addButton(rb, i)
-                self._mcq_buttons.append(rb)
-                mcq_box.addWidget(rb)
+                option = _ChoiceSourceOption(i, opt)
+                self._mcq_group.addButton(option, i)
+                self._mcq_buttons.append(option)
+                mcq_box.addWidget(option)
             v.addLayout(mcq_box)
         else:
             self._answer_input = QLineEdit()
@@ -1529,17 +1611,17 @@ class PredictOutputWidget(_SourceFieldFrame):
     def _on_submit(self) -> None:
         if self._answered:
             return
-        # MCQ: 找选中的 radio, 索引 -> 字母 (A/B/C/D)
+        # MCQ: 找选中的 source option, 索引 -> 字母 (A/B/C/D)
         if self._ex_type == "mcq" and self._mcq_buttons:
             ans = ""
-            for i, rb in enumerate(self._mcq_buttons):
-                if rb.isChecked():
+            for i, option in enumerate(self._mcq_buttons):
+                if option.isChecked():
                     ans = chr(ord("A") + i)
                     break
             if not ans:
                 return  # 没选不发
-            for rb in self._mcq_buttons:
-                rb.setEnabled(False)
+            for option in self._mcq_buttons:
+                option.setEnabled(False)
             self._show_grading_state()
             self.submit_requested.emit(ans)
             return
@@ -1557,8 +1639,8 @@ class PredictOutputWidget(_SourceFieldFrame):
         self._answered = True
         if self._answer_input is not None:
             self._answer_input.setEnabled(False)
-        for rb in self._mcq_buttons:
-            rb.setEnabled(False)
+        for option in self._mcq_buttons:
+            option.setEnabled(False)
         self._submit_btn.setEnabled(False)
         self._submit_btn.setText("已提交")
         # 移除判分中 indicator (如果存在)

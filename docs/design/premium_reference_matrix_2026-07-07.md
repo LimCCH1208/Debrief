@@ -708,6 +708,9 @@ Spline, Vercel, and Nothing without feeling cheap.
 - The top app shell now removes the native File/View menu bar from the first
   viewport. Global settings and re-scan commands sit in a thin Debrief command
   source line, while view switching remains in the bottom Debrief Route rail.
+- Lesson multiple-choice validation now removes native radio controls. Options
+  render as source-line answer nodes with letter ports and de-duplicated answer
+  text, keeping exercises inside the same evidence-validation grammar.
 
 ## Visual Evidence Captured
 

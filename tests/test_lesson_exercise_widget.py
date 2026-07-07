@@ -78,7 +78,7 @@ def test_predict_output_widget_mcq_submit(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication
 
-    from debrief.ui.lesson_page import PredictOutputWidget, _ExerciseValidationSignal
+    from debrief.ui.lesson_page import PredictOutputWidget, _ChoiceSourceOption, _ExerciseValidationSignal
 
     app = QApplication.instance() or QApplication([])
     widget = PredictOutputWidget(
@@ -95,8 +95,15 @@ def test_predict_output_widget_mcq_submit(monkeypatch) -> None:
     try:
         widget._on_submit()
         assert submitted == []
+        assert all(isinstance(button, _ChoiceSourceOption) for button in widget._mcq_buttons)
+        assert all(button.uses_source_port() for button in widget._mcq_buttons)
+        assert widget._mcq_buttons[1].text() == "2"
+        assert widget._mcq_buttons[1].toolTip() == "B. 2"
+        assert widget._mcq_buttons[1].accessibleName() == "选择题源选项 B"
+        assert widget._mcq_buttons[1].accessibleDescription() == "可选择 B: B. 2"
 
         widget._mcq_buttons[1].setChecked(True)
+        assert widget._mcq_buttons[1].accessibleDescription() == "已选择 B: B. 2"
         widget._on_submit()
         assert submitted == ["B"]
         assert widget._grade_node.text() == "判分中"
@@ -192,9 +199,13 @@ def test_predict_output_source_fields_do_not_use_material_or_pill_language() -> 
         "QRadialGradient",
         "glow",
         "orbit",
+        "QRadioButton",
+        "Radio",
+        "radio",
     ):
         assert token not in combined
     assert "class _AnswerSourceSlot" in combined
+    assert "class _ChoiceSourceOption" in combined
     assert "_type_node" in combined
     assert "_grade_node" in combined
     assert "_paint_panel_field" in combined
