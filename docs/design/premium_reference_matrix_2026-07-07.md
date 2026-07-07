@@ -400,6 +400,10 @@ Spline, Vercel, and Nothing without feeling cheap.
   question input, submit/collapse commands, running evidence path, answer
   receipt, and recovery state use square source fields and bracketed signal
   nodes instead of chat bubbles, status pills, or detached error cards.
+- Line-level explanation expansion now follows the route-field rule:
+  the post-explanation branch selector is an embedded source field with square
+  branch commands, indexed route ports, and straight scan lines instead of a
+  rounded suggestion card or soft material button cluster.
 
 ## Visual Evidence Captured
 

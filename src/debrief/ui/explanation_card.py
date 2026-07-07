@@ -1,8 +1,8 @@
-"""Concept expansion card shown after a line-level explanation."""
+"""Concept expansion source field shown after a line-level explanation."""
 from __future__ import annotations
 
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QBrush, QColor, QFont, QLinearGradient, QPainter, QPainterPath, QPen
+from PySide6.QtGui import QBrush, QColor, QFont, QLinearGradient, QPainter, QPen
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
 from . import theme
@@ -54,6 +54,19 @@ def _paint_source_port(
     painter.setPen(QPen(QColor(255, 255, 255, cross_alpha), 0.52))
     painter.drawLine(QPointF(port.left() + corner, port.center().y()), QPointF(port.right() - corner, port.center().y()))
     painter.drawLine(QPointF(port.center().x(), port.top() + corner), QPointF(port.center().x(), port.bottom() - corner))
+
+
+def _paint_field_corners(painter: QPainter, rect: QRectF, *, alpha: int, length: float = 13.0) -> None:
+    mark = min(length, rect.width() * 0.18, rect.height() * 0.36)
+    painter.setPen(QPen(QColor(255, 255, 255, alpha), 0.58))
+    painter.drawLine(rect.topLeft(), QPointF(rect.left() + mark, rect.top()))
+    painter.drawLine(rect.topLeft(), QPointF(rect.left(), rect.top() + mark))
+    painter.drawLine(QPointF(rect.right() - mark, rect.top()), rect.topRight())
+    painter.drawLine(rect.topRight(), QPointF(rect.right(), rect.top() + mark))
+    painter.drawLine(QPointF(rect.left(), rect.bottom() - mark), rect.bottomLeft())
+    painter.drawLine(rect.bottomLeft(), QPointF(rect.left() + mark, rect.bottom()))
+    painter.drawLine(QPointF(rect.right() - mark, rect.bottom()), rect.bottomRight())
+    painter.drawLine(rect.bottomRight(), QPointF(rect.right(), rect.bottom() - mark))
 
 
 class _ExpansionPathRail(QWidget):
@@ -118,11 +131,8 @@ class _ExpansionPathRail(QWidget):
         painter.drawLine(QPointF(left, y), QPointF(right, y))
 
         scan_x = left + (right - left) * self._phase
-        scan = QPainterPath()
-        scan.moveTo(max(left, scan_x - 34), y)
-        scan.lineTo(min(right, scan_x + 8), y)
         painter.setPen(QPen(QColor(255, 255, 255, 48), 1.0))
-        painter.drawPath(scan)
+        painter.drawLine(QPointF(max(left, scan_x - 34), y), QPointF(min(right, scan_x + 8), y))
 
         node_count = len(_BUTTONS)
         for index, (key, _label, _tooltip) in enumerate(_BUTTONS):
@@ -180,13 +190,13 @@ class _ExpansionChoiceButton(QPushButton):
         enabled = self.isEnabled() or self._completed
         engaged = enabled and (self.underMouse() or self.hasFocus())
 
-        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        material.setColorAt(0.0, QColor(4, 5, 7, 238 if enabled else 136))
-        material.setColorAt(0.52, QColor(1, 2, 4, 248 if enabled else 152))
-        material.setColorAt(1.0, QColor(8, 9, 11, 232 if enabled else 128))
+        base_field = QLinearGradient(rect.topLeft(), rect.bottomRight())
+        base_field.setColorAt(0.0, QColor(4, 5, 7, 238 if enabled else 136))
+        base_field.setColorAt(0.52, QColor(1, 2, 4, 248 if enabled else 152))
+        base_field.setColorAt(1.0, QColor(8, 9, 11, 232 if enabled else 128))
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QBrush(material))
-        painter.drawRoundedRect(rect, 8.0, 8.0)
+        painter.setBrush(QBrush(base_field))
+        painter.drawRect(rect)
 
         if engaged or self._completed:
             active_field = QLinearGradient(
@@ -197,7 +207,7 @@ class _ExpansionChoiceButton(QPushButton):
             active_field.setColorAt(0.52, QColor(174, 231, 255, 4))
             active_field.setColorAt(1.0, QColor(238, 242, 245, 0))
             painter.setBrush(QBrush(active_field))
-            painter.drawRoundedRect(rect.adjusted(0.8, 0.8, -0.8, -0.8), 7.0, 7.0)
+            painter.drawRect(rect.adjusted(0.8, 0.8, -0.8, -0.8))
 
         rim = QLinearGradient(rect.topLeft(), rect.bottomRight())
         rim.setColorAt(0.0, QColor(255, 255, 255, 22 if engaged else 15 if enabled else 7))
@@ -205,11 +215,12 @@ class _ExpansionChoiceButton(QPushButton):
         rim.setColorAt(1.0, QColor(255, 255, 255, 17 if engaged else 10 if enabled else 5))
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.setPen(QPen(QBrush(rim), 0.72))
-        painter.drawRoundedRect(rect, 8.0, 8.0)
+        painter.drawRect(rect)
+        _paint_field_corners(painter, rect, alpha=48 if engaged or self._completed else 24, length=11.0)
 
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QColor(255, 255, 255, 74 if self._completed else 30 if engaged else 14))
-        painter.drawRoundedRect(QRectF(rect.left() + 1.1, rect.top() + 9, 1.2, rect.height() - 18), 0.6, 0.6)
+        painter.drawRect(QRectF(rect.left() + 1.1, rect.top() + 9, 1.2, rect.height() - 18))
 
         port = QRectF(rect.left() + 10.0, rect.center().y() - 10.5, 21.0, 21.0)
         _paint_source_port(painter, port, active=self._completed, engaged=engaged)
@@ -254,8 +265,8 @@ class _ExpansionChoiceButton(QPushButton):
     def _paint_branch_icon(self, painter: QPainter, rect: QRectF) -> None:
         painter.save()
         pen = QPen(QColor(255, 255, 255, 118 if self._completed else 82), 1.0)
-        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
-        pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+        pen.setCapStyle(Qt.PenCapStyle.FlatCap)
+        pen.setJoinStyle(Qt.PenJoinStyle.MiterJoin)
         painter.setPen(pen)
         painter.setBrush(Qt.BrushStyle.NoBrush)
         if self._key == "principle":
@@ -269,18 +280,18 @@ class _ExpansionChoiceButton(QPushButton):
             painter.fillRect(QRectF(rect.right() - 3.2, rect.top() + 0.8, 2.4, 2.4), _alpha(theme.FG, 118 if self._completed else 82))
             painter.fillRect(QRectF(rect.right() - 3.2, rect.bottom() - 3.2, 2.4, 2.4), _alpha(theme.FG, 118 if self._completed else 82))
         else:
-            path = QPainterPath()
-            path.moveTo(rect.center().x(), rect.top() + 1.5)
-            path.lineTo(rect.right() - 1.5, rect.bottom() - 1.8)
-            path.lineTo(rect.left() + 1.5, rect.bottom() - 1.8)
-            path.closeSubpath()
-            painter.drawPath(path)
+            top = QPointF(rect.center().x(), rect.top() + 1.5)
+            right = QPointF(rect.right() - 1.5, rect.bottom() - 1.8)
+            left = QPointF(rect.left() + 1.5, rect.bottom() - 1.8)
+            painter.drawLine(top, right)
+            painter.drawLine(right, left)
+            painter.drawLine(left, top)
             painter.drawPoint(QPointF(rect.center().x(), rect.bottom() - 3.2))
         painter.restore()
 
 
-class ExplanationCard(QFrame):
-    """嵌入 chat_panel 底部的 3 按钮卡片. 不参与流式渲染."""
+class ExplanationField(QFrame):
+    """嵌入 chat_panel 底部的 3 按钮源场. 不参与流式渲染."""
 
     expansion_requested = Signal(str)  # 参数: "principle" / "alternatives" / "if_not"
 
@@ -293,7 +304,7 @@ class ExplanationCard(QFrame):
     def _build(self) -> None:
         self.setAccessibleName("概念展开面板")
         self.setStyleSheet(
-            "ExplanationCard { background: transparent; border: none; }"
+            "ExplanationField { background: transparent; border: none; }"
             "QLabel { background: transparent; }"
         )
         v = QVBoxLayout(self)
@@ -346,7 +357,7 @@ class ExplanationCard(QFrame):
             self.update()
 
     def disable_all(self) -> None:
-        """切换文件 / 用户重新点行时, 锁死老卡片防止误触发."""
+        """切换文件 / 用户重新点行时, 锁死旧源场防止误触发."""
         for b in self._buttons.values():
             b.setEnabled(False)
 
@@ -369,17 +380,17 @@ class ExplanationCard(QFrame):
 
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QColor(1, 2, 4, 236))
-        painter.drawRoundedRect(rect, 9.0, 9.0)
+        painter.drawRect(rect)
 
-        ambient = QLinearGradient(
+        signal_wash = QLinearGradient(
             QPointF(rect.left() + rect.width() * 0.16, rect.top()),
             QPointF(rect.right() - rect.width() * 0.12, rect.bottom()),
         )
-        ambient.setColorAt(0.0, QColor(238, 242, 245, 10 if complete else 6))
-        ambient.setColorAt(0.50, QColor(174, 231, 255, 3))
-        ambient.setColorAt(1.0, QColor(238, 242, 245, 0))
-        painter.setBrush(QBrush(ambient))
-        painter.drawRoundedRect(rect.adjusted(0.8, 0.8, -0.8, -0.8), 8.0, 8.0)
+        signal_wash.setColorAt(0.0, QColor(238, 242, 245, 10 if complete else 6))
+        signal_wash.setColorAt(0.50, QColor(174, 231, 255, 3))
+        signal_wash.setColorAt(1.0, QColor(238, 242, 245, 0))
+        painter.setBrush(QBrush(signal_wash))
+        painter.drawRect(rect.adjusted(0.8, 0.8, -0.8, -0.8))
 
         rim = QLinearGradient(rect.topLeft(), rect.bottomRight())
         rim.setColorAt(0.0, QColor(255, 255, 255, 22 if complete else 16))
@@ -387,7 +398,8 @@ class ExplanationCard(QFrame):
         rim.setColorAt(1.0, QColor(255, 255, 255, 12))
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.setPen(QPen(QBrush(rim), 0.72))
-        painter.drawRoundedRect(rect, 9.0, 9.0)
+        painter.drawRect(rect)
+        _paint_field_corners(painter, rect, alpha=42 if complete else 27, length=16.0)
 
         painter.setPen(QPen(QColor(255, 255, 255, 10), 0.66))
         painter.drawLine(QPointF(rect.left() + 14, rect.top() + 34), QPointF(rect.right() - 14, rect.top() + 34))

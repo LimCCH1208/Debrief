@@ -18,7 +18,7 @@ from PySide6.QtWidgets import (
 
 from . import theme
 from .agent_discovery_view import _PixelLabel, _draw_pixel_text, _pixel_text_size
-from .explanation_card import ExplanationCard
+from .explanation_card import ExplanationField
 
 
 class StreamWorker(QObject):
@@ -1206,9 +1206,9 @@ class ChatPanel(QWidget):
         self._streaming = False
         self._assistant_response_cursor: QTextCursor | None = None
         self._has_messages = False
-        self._explanation_card: ExplanationCard | None = None
+        self._explanation_field: ExplanationField | None = None
         # 当前流式属于哪种模式 — main_window 在 start_stream 前用 set_stream_mode 标好
-        # "anchor" 表示这次流完要插 3 按钮卡片, "free" 表示不要
+        # "anchor" 表示这次流完要插 3 按钮源场, "free" 表示不要
         self._stream_mode: str = "free"
 
     def showEvent(self, event):  # noqa: N802 - Qt override
@@ -1269,10 +1269,10 @@ class ChatPanel(QWidget):
 
     # ---------- 上下文显示 ----------
     def set_current_context(self, file_path: str | None, line: int | None, line_text: str | None) -> None:
-        # 切到无选中状态 (e.g. 切项目, 还没开文件): 灰按钮 + 默认文字 + 清掉老的展开卡片
+        # 切到无选中状态 (e.g. 切项目, 还没开文件): 灰按钮 + 默认文字 + 清掉老的展开源场
         if not file_path or line is None or line < 1:
             if self._current_line is not None:
-                self.clear_explanation_card()
+                self.clear_explanation_field()
             self._current_line = None
             self._current_file_path = None
             self._context_label.setText("尚未选中代码")
@@ -1288,9 +1288,9 @@ class ChatPanel(QWidget):
             self._input_shell.set_bound_line(None)
             self._input.setPlaceholderText("先在左侧点一行代码，再问 AI")
             return
-        # Step 2 Part C: 行或文件变了, 老的 3 按钮卡片不再适用, 清掉
+        # Step 2 Part C: 行或文件变了, 老的 3 按钮源场不再适用, 清掉
         if (self._current_line != line) or (self._current_file_path != file_path):
-            self.clear_explanation_card()
+            self.clear_explanation_field()
         snippet = (line_text or "").strip()
         if len(snippet) > 50:
             snippet = snippet[:50] + "…"
@@ -1326,27 +1326,27 @@ class ChatPanel(QWidget):
             return  # disabled 状态下不该走到这里, 兜底
         # 先把"你"气泡显示出来, 让用户知道按了"解释第 N 行"
         self._append_bubble("user", f"解释第 {self._current_line} 行")
-        # 切走老卡片 (上一行的)
-        self.clear_explanation_card()
+        # 切走上一行的解释路线源场
+        self.clear_explanation_field()
         self.explain_line_requested.emit(self._current_line)
 
-    # ---------- ExplanationCard 管理 (Step 2 Part B) ----------
-    def show_explanation_card(self) -> None:
-        """流式锚点结束后调用. 在输入框上方插入 3 按钮卡片. 老卡片自动顶掉."""
-        self.clear_explanation_card()
-        card = ExplanationCard()
-        card.expansion_requested.connect(self.expansion_requested.emit)
+    # ---------- ExplanationField 管理 (Step 2 Part B) ----------
+    def show_explanation_field(self) -> None:
+        """流式锚点结束后调用. 在输入框上方插入 3 按钮源场. 旧源场自动顶掉."""
+        self.clear_explanation_field()
+        field = ExplanationField()
+        field.expansion_requested.connect(self.expansion_requested.emit)
         # 插入到 _input 之前 (layout 最末项是 _input)
         layout = self.layout()
-        layout.insertWidget(layout.count() - 1, card)
-        self._explanation_card = card
+        layout.insertWidget(layout.count() - 1, field)
+        self._explanation_field = field
 
-    def clear_explanation_card(self) -> None:
-        if self._explanation_card is not None:
-            self._explanation_card.disable_all()
-            self._explanation_card.setParent(None)
-            self._explanation_card.deleteLater()
-            self._explanation_card = None
+    def clear_explanation_field(self) -> None:
+        if self._explanation_field is not None:
+            self._explanation_field.disable_all()
+            self._explanation_field.setParent(None)
+            self._explanation_field.deleteLater()
+            self._explanation_field = None
 
     # ---------- 流式输出 ----------
     def _on_user_submit(self, text: str) -> None:
@@ -1602,7 +1602,7 @@ class ChatPanel(QWidget):
 
     def set_stream_mode(self, mode: str) -> None:
         """main_window 在 start_stream 前调一下, 告诉 panel 这次是 anchor 还是 free.
-        anchor 模式下流完会插 3 按钮卡片 (前提是 LLM 真按格式回了)."""
+        anchor 模式下流完会插 3 按钮源场 (前提是 LLM 真按格式回了)."""
         self._stream_mode = mode
 
     # ---------- 启动 worker ----------
@@ -1623,14 +1623,14 @@ class ChatPanel(QWidget):
     def _on_stream_done(self, full: str) -> None:
         self.append_assistant_done()
         self._cleanup_thread()
-        # Step 2 Part B/C: anchor 模式且 LLM 严格按 2 段格式回了, 才挂 3 按钮卡片
+        # Step 2 Part B/C: anchor 模式且 LLM 严格按 2 段格式回了, 才挂 3 按钮源场
         if self._stream_mode == "anchor":
             if "💡" in full and "🎯" in full:
-                self.show_explanation_card()
+                self.show_explanation_field()
             else:
-                # 兜底降级 — LLM 没按格式, 不挂卡片. 普通解释照样可读.
+                # 兜底降级 — LLM 没按格式, 不挂源场. 普通解释照样可读.
                 from loguru import logger
-                logger.info("anchor 输出未含 💡/🎯, 跳过 ExplanationCard 挂载")
+                logger.info("anchor 输出未含 💡/🎯, 跳过 ExplanationField 挂载")
             # 模式只对当次流式有效, 用完归零
             self._stream_mode = "free"
 
