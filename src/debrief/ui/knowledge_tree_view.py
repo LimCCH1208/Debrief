@@ -82,9 +82,7 @@ def _paint_source_field_surface(
     active: bool = False,
     fill_alpha: int = 7,
     edge_alpha: int = 15,
-    radius: float = 8.0,
 ) -> None:
-    del radius
     painter.setPen(Qt.PenStyle.NoPen)
     painter.setBrush(QColor(1, 2, 4, 214 if active else 186))
     painter.drawRect(rect)
@@ -179,7 +177,6 @@ class _ConceptRepairActionButton(QPushButton):
             active=engaged,
             fill_alpha=18 if enabled else 7,
             edge_alpha=28 if enabled else 12,
-            radius=8.0,
         )
         if pressed:
             painter.setPen(Qt.PenStyle.NoPen)
@@ -252,7 +249,6 @@ class _KnowledgeBackCommandButton(QPushButton):
             active=engaged,
             fill_alpha=14 if enabled else 6,
             edge_alpha=24 if enabled else 11,
-            radius=8.0,
         )
         if pressed:
             painter.setPen(Qt.PenStyle.NoPen)
@@ -379,7 +375,7 @@ class _KnowledgeOverview(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 1.5, -0.5, -1.5)
 
-        _paint_source_field_surface(painter, rect, active=bool(self._focus), fill_alpha=5, edge_alpha=13, radius=9.0)
+        _paint_source_field_surface(painter, rect, active=bool(self._focus), fill_alpha=5, edge_alpha=13)
 
         total = self._metrics.get("total", 0)
         learning = self._metrics.get("learning", 0)
@@ -603,7 +599,7 @@ class _ConceptSignalStrip(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 2.5, -0.5, -2.5)
 
-        _paint_source_field_surface(painter, rect, active=bool(self._profile["total"]), fill_alpha=4, edge_alpha=12, radius=9.0)
+        _paint_source_field_surface(painter, rect, active=bool(self._profile["total"]), fill_alpha=4, edge_alpha=12)
 
         compact = rect.width() < 760
         copy_w = min(250.0 if not compact else 205.0, max(184.0, rect.width() * 0.29))
@@ -904,7 +900,7 @@ class _ConceptFocusLens(QWidget):
         rect = QRectF(self.rect()).adjusted(0.5, 2.5, -0.5, -2.5)
         tone = _LEVEL_COLOR.get(self._level, _NODE_MID)
 
-        _paint_source_field_surface(painter, rect, active=not self._empty, fill_alpha=5, edge_alpha=13, radius=9.0)
+        _paint_source_field_surface(painter, rect, active=not self._empty, fill_alpha=5, edge_alpha=13)
 
         self._paint_header(painter, rect, tone)
         self._paint_reactor(painter, rect.adjusted(13, 72, -13, -84), tone)
@@ -1232,7 +1228,7 @@ class _ConceptRepairStage(QFrame):
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
         tone = _LEVEL_COLOR.get(int(self._focus.get("level", 1)) if self._focus else 1, _NODE_MID)
 
-        _paint_source_field_surface(painter, rect, active=bool(self._focus), fill_alpha=4, edge_alpha=12, radius=9.0)
+        _paint_source_field_surface(painter, rect, active=bool(self._focus), fill_alpha=4, edge_alpha=12)
         self._paint_stage_field(painter, rect, tone)
         painter.end()
 
@@ -1318,7 +1314,7 @@ class _LedgerEmptySignal(QWidget):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 4.5, -0.5, -4.5)
 
-        _paint_source_field_surface(painter, rect, fill_alpha=4, edge_alpha=12, radius=8.0)
+        _paint_source_field_surface(painter, rect, fill_alpha=4, edge_alpha=12)
 
         left = rect.left() + rect.width() * 0.18
         right = rect.right() - rect.width() * 0.18
@@ -1447,7 +1443,7 @@ class _KnowledgeLedgerEmptyState(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
 
-        _paint_source_field_surface(painter, rect, fill_alpha=5, edge_alpha=13, radius=9.0)
+        _paint_source_field_surface(painter, rect, fill_alpha=5, edge_alpha=13)
         painter.end()
 
 
@@ -1560,7 +1556,6 @@ class _KnowledgeTreeItemDelegate(QStyledItemDelegate):
                 active=selected,
                 fill_alpha=8 if selected else 5,
                 edge_alpha=20 if selected else 12,
-                radius=6.0,
             )
         else:
             painter.setPen(QPen(QColor(255, 255, 255, 10), 0.65))

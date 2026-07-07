@@ -551,6 +551,9 @@ Spline, Vercel, and Nothing without feeling cheap.
   draw paths: project handoff, progress rail, lesson rows, sidebar state
   fields, repair signals, and retry commands share rectangular source
   geometry instead of soft lesson cards or rounded route widgets.
+- Knowledge-tree source fields now remove their old radius parameter entirely:
+  overview, signal strip, concept focus, repair stage, ledger empty states,
+  and tree selection surfaces use one rectangular source-field API.
 
 ## Visual Evidence Captured
 

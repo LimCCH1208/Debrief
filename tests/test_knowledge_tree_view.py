@@ -246,6 +246,7 @@ def test_knowledge_tree_view_source_ports_do_not_use_round_visual_language() -> 
     assert "uses_source_ports" in source
     banned_terms = (
         "drawRoundedRect",
+        "radius=",
         "drawEllipse",
         "drawArc",
         "QPolygonF",
