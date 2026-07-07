@@ -218,6 +218,10 @@ Spline, Vercel, and Nothing without feeling cheap.
   bottom navigation, live status, evidence progress, and XP rank all move from
   circular glows and widget capsules into one bracketed source-port runway with
   straight Linear-like evidence lines and motion only on the active command.
+- The full empty project intake state now follows the same rule beyond the
+  entry hero: DropZone route nodes use bracketed source ports and square
+  micro-signals, while the shared ProjectIntakeSignal removes its old radial
+  glow and drifting circular nodes in favor of low-power code-memory rails.
 - The curriculum path now inherits the same shell language: lesson-list number
   orbits, top handoff nodes, progress ticks, and row evidence marks become
   bracketed source-port nodes and square micro-signals, so the course sidebar

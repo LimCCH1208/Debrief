@@ -25,6 +25,35 @@ def _alpha(color: str | QColor, value: int) -> QColor:
     return qcolor
 
 
+def _paint_source_pixel(painter: QPainter, point: QPointF, size: float, color: QColor) -> None:
+    half = size / 2
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(color)
+    painter.drawRect(QRectF(point.x() - half, point.y() - half, size, size))
+
+
+def _paint_route_port(painter: QPainter, point: QPointF, *, active: bool) -> None:
+    width = 14.0 if active else 11.0
+    height = 9.0 if active else 7.0
+    port = QRectF(point.x() - width / 2, point.y() - height / 2, width, height)
+    wash = QLinearGradient(port.topLeft(), port.bottomRight())
+    wash.setColorAt(0.0, QColor(255, 255, 255, 0))
+    wash.setColorAt(0.42, _alpha(_NODE_HOT if active else _NODE_MID, 10 if active else 5))
+    wash.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(QBrush(wash))
+    painter.drawRoundedRect(port.adjusted(-2.0, -2.0, 2.0, 2.0), 4.0, 4.0)
+
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    painter.setPen(QPen(_alpha(_NODE_HOT if active else _NODE_MID, 116 if active else 58), 0.62))
+    corner = 3.4
+    painter.drawLine(port.topLeft(), QPointF(port.left() + corner, port.top()))
+    painter.drawLine(port.topLeft(), QPointF(port.left(), port.top() + corner))
+    painter.drawLine(QPointF(port.right() - corner, port.bottom()), port.bottomRight())
+    painter.drawLine(port.bottomRight(), QPointF(port.right(), port.bottom() - corner))
+    _paint_source_pixel(painter, point, 2.0 if active else 1.4, _alpha(_NODE_HOT if active else _NODE_MID, 112 if active else 58))
+
+
 class DropZone(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -76,6 +105,9 @@ class DropZone(QWidget):
         layout.addWidget(_PixelLabel("DRAG FOLDER TO START", scale=1, color=_NODE_DIM), 0, Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(route)
         layout.addStretch(2)
+
+    def uses_source_ports(self) -> bool:
+        return True
 
     def showEvent(self, event):  # noqa: N802 - Qt override
         super().showEvent(event)
@@ -159,8 +191,7 @@ class DropZone(QWidget):
         painter.setPen(Qt.PenStyle.NoPen)
         for index, point in enumerate(path):
             active = index in {0, 2, 4}
-            painter.setBrush(_alpha(_NODE_HOT if active else _NODE_MID, 86 if active else 42))
-            painter.drawEllipse(point, 2.2 if active else 1.6, 2.2 if active else 1.6)
+            _paint_route_port(painter, point, active=active)
 
         horizon = QLinearGradient(QPointF(width * 0.19, center_y + 114), QPointF(width * 0.81, center_y + 114))
         horizon.setColorAt(0.0, QColor(255, 255, 255, 0))

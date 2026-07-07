@@ -4,7 +4,7 @@ from __future__ import annotations
 import math
 
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer
-from PySide6.QtGui import QBrush, QColor, QFont, QLinearGradient, QPainter, QPainterPath, QPen, QRadialGradient
+from PySide6.QtGui import QBrush, QColor, QFont, QLinearGradient, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import QFrame
 
 from . import theme
@@ -14,6 +14,56 @@ def _alpha(color: str | QColor, value: int) -> QColor:
     qcolor = QColor(color)
     qcolor.setAlpha(max(0, min(255, value)))
     return qcolor
+
+
+def _paint_signal_pixel(painter: QPainter, point: QPointF, size: float, color: QColor) -> None:
+    half = size / 2
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(color)
+    painter.drawRect(QRectF(point.x() - half, point.y() - half, size, size))
+
+
+def _paint_source_port(
+    painter: QPainter,
+    port: QRectF,
+    *,
+    active: bool,
+    hovered: bool = False,
+    alpha: int = 72,
+) -> None:
+    fill = QLinearGradient(port.topLeft(), port.bottomRight())
+    fill.setColorAt(0.0, QColor(255, 255, 255, 5 if active else 2))
+    fill.setColorAt(0.46, QColor(172, 183, 194, 9 if active else 4))
+    fill.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(QBrush(fill))
+    painter.drawRoundedRect(port.adjusted(-2.0, -2.0, 2.0, 2.0), 4.0, 4.0)
+
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    painter.setPen(QPen(QColor(255, 255, 255, min(150, alpha + (34 if hovered else 0))), 0.66 if hovered else 0.54))
+    corner = min(4.4, port.width() * 0.26, port.height() * 0.44)
+    painter.drawLine(port.topLeft(), QPointF(port.left() + corner, port.top()))
+    painter.drawLine(port.topLeft(), QPointF(port.left(), port.top() + corner))
+    painter.drawLine(QPointF(port.right() - corner, port.top()), port.topRight())
+    painter.drawLine(port.topRight(), QPointF(port.right(), port.top() + corner))
+    painter.drawLine(QPointF(port.left(), port.bottom() - corner), port.bottomLeft())
+    painter.drawLine(port.bottomLeft(), QPointF(port.left() + corner, port.bottom()))
+    painter.drawLine(QPointF(port.right() - corner, port.bottom()), port.bottomRight())
+    painter.drawLine(port.bottomRight(), QPointF(port.right(), port.bottom() - corner))
+
+    lane = QLinearGradient(QPointF(port.left() - 7.0, port.center().y()), QPointF(port.right() + 7.0, port.center().y()))
+    lane.setColorAt(0.0, QColor(255, 255, 255, 0))
+    lane.setColorAt(0.50, QColor(255, 255, 255, 24 if hovered else 12))
+    lane.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setPen(QPen(QBrush(lane), 0.48))
+    painter.drawLine(QPointF(port.left() - 7.0, port.center().y()), QPointF(port.right() + 7.0, port.center().y()))
+
+    _paint_signal_pixel(
+        painter,
+        port.center(),
+        2.3 if hovered else 1.7,
+        QColor(248, 250, 252, 132 if hovered else (82 if active else 44)),
+    )
 
 
 class ProjectIntakeSignal(QFrame):
@@ -50,6 +100,9 @@ class ProjectIntakeSignal(QFrame):
 
     def sizeHint(self) -> QSize:
         return QSize(680 if self._compact else 800, 86 if self._compact else 178)
+
+    def uses_source_ports(self) -> bool:
+        return True
 
     def set_active(self, active: bool) -> None:
         self._active = bool(active)
@@ -160,7 +213,12 @@ class ProjectIntakeSignal(QFrame):
         painter.drawRect(QRectF(rect.left() + 1.0, rect.top() + 15.0, 1.0, rect.height() - 30.0))
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QColor(242, 245, 248, 46 if self._active else 20))
-        painter.drawEllipse(QPointF(rect.left() + rect.width() * (0.34 + 0.32 * self._phase), top_y), 1.1, 1.1)
+        _paint_signal_pixel(
+            painter,
+            QPointF(rect.left() + rect.width() * (0.34 + 0.32 * self._phase), top_y),
+            1.7,
+            QColor(242, 245, 248, 46 if self._active else 20),
+        )
 
     def _paint_compact(self, painter: QPainter, rect: QRectF) -> None:
         copy_w = min(236.0, max(176.0, rect.width() * 0.35))
@@ -249,14 +307,14 @@ class ProjectIntakeSignal(QFrame):
         center = port.center()
         intensity = 1.0 if self._active else 0.58
 
-        if self._active:
-            glow = QRadialGradient(center, max(port.width(), port.height()) * 0.95)
-            glow.setColorAt(0.0, QColor(174, 231, 255, 10))
-            glow.setColorAt(0.42, QColor(255, 255, 255, 4))
-            glow.setColorAt(1.0, QColor(255, 255, 255, 0))
-            painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QBrush(glow))
-            painter.drawEllipse(center, port.width() * 0.78, port.height() * 0.68)
+        plate = QLinearGradient(port.topLeft(), port.bottomRight())
+        plate.setColorAt(0.0, QColor(255, 255, 255, 0))
+        plate.setColorAt(0.36, QColor(204, 214, 224, 8 if self._active else 4))
+        plate.setColorAt(0.72, QColor(255, 255, 255, 3 if self._active else 1))
+        plate.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QBrush(plate))
+        painter.drawRoundedRect(port.adjusted(-2.0, -1.0, 2.0, 1.0), 5.0, 5.0)
 
         painter.setBrush(Qt.BrushStyle.NoBrush)
         border = QColor(255, 255, 255, int(16 + intensity * 36))
@@ -279,10 +337,14 @@ class ProjectIntakeSignal(QFrame):
             painter.setPen(QPen(QBrush(lane), 0.42 if index != 1 else 0.56))
             painter.drawLine(QPointF(port.left() + 5.0, y), QPointF(port.right() - 5.0, y))
 
-        nodes = [
-            QPointF(center.x() + math.cos(angle) * port.width() * 0.23, center.y() + math.sin(angle) * port.height() * 0.24)
-            for angle in (-1.10, -0.20, 0.72, 2.18, 3.22)
+        offsets = [
+            (-0.26, -0.22),
+            (0.0, -0.10),
+            (0.22, 0.02),
+            (-0.12, 0.20),
+            (0.28, 0.24),
         ]
+        nodes = [QPointF(center.x() + x * port.width(), center.y() + y * port.height()) for x, y in offsets]
         phase_node = int(self._phase * len(nodes)) % len(nodes)
         hot = QColor(246, 248, 250, 164 if self._active else 102)
         dim = QColor(246, 248, 250, 78 if self._active else 44)
@@ -296,15 +358,21 @@ class ProjectIntakeSignal(QFrame):
         painter.drawLine(QPointF(center.x() - 2.1, center.y()), QPointF(center.x() + 2.1, center.y()))
         painter.drawLine(QPointF(center.x(), center.y() - 2.0), QPointF(center.x(), center.y() + 2.0))
         for index, node in enumerate(nodes):
-            painter.setPen(QPen(hot if index == phase_node and self._active else dim, 0.56))
-            dot_radius = 0.84 if index == phase_node and self._active else 0.62
-            painter.drawEllipse(node, dot_radius, dot_radius)
+            _paint_signal_pixel(
+                painter,
+                node,
+                1.8 if index == phase_node and self._active else 1.25,
+                hot if index == phase_node and self._active else dim,
+            )
 
         sweep_t = self._phase if self._active else 0.22
         sweep_x = port.left() + 5.0 + (port.width() - 10.0) * sweep_t
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(242, 245, 248, 106 if self._active else 54))
-        painter.drawEllipse(QPointF(sweep_x, port.center().y()), 0.86, 0.86)
+        _paint_signal_pixel(
+            painter,
+            QPointF(sweep_x, port.center().y()),
+            1.6,
+            QColor(242, 245, 248, 106 if self._active else 54),
+        )
 
         handoff = QLinearGradient(QPointF(port.right() + 2.0, center.y()), QPointF(rect.right(), center.y()))
         handoff.setColorAt(0.0, QColor(255, 255, 255, 30 if self._active else 14))
@@ -333,10 +401,11 @@ class ProjectIntakeSignal(QFrame):
             "LOCAL CODE -> AI TRACE -> REVIEW ROUTE",
         )
 
-        field = QRadialGradient(QPointF(rect.left() + rect.width() * 0.54, mid_y), rect.width() * 0.42)
-        field.setColorAt(0.0, QColor(210, 218, 226, 13 if self._active else 7))
-        field.setColorAt(0.34, QColor(210, 218, 226, 4 if self._active else 2))
-        field.setColorAt(1.0, QColor(210, 218, 226, 0))
+        field = QLinearGradient(rect.topLeft(), rect.bottomRight())
+        field.setColorAt(0.0, QColor(255, 255, 255, 0))
+        field.setColorAt(0.38, QColor(210, 218, 226, 9 if self._active else 4))
+        field.setColorAt(0.64, QColor(210, 218, 226, 4 if self._active else 2))
+        field.setColorAt(1.0, QColor(255, 255, 255, 0))
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QBrush(field))
         painter.drawRoundedRect(rect.adjusted(4, 10, -4, -13), 8, 8)
@@ -400,20 +469,14 @@ class ProjectIntakeSignal(QFrame):
         trail = QPointF(max(left, pulse.x() - span * 0.13), pulse.y())
         painter.setPen(QPen(QColor(255, 255, 255, 52 if self._active else 24), 1.0))
         painter.drawLine(trail, pulse)
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(242, 242, 247, 130 if self._active else 62))
-        painter.drawEllipse(pulse, 2.3, 2.3)
+        _paint_signal_pixel(painter, pulse, 4.0, QColor(242, 242, 247, 130 if self._active else 62))
 
         points = []
         for index in range(len(labels)):
             t = index / (len(labels) - 1)
-            orbit_angle = phase * (0.18 + index * 0.045) + index * math.tau / len(labels)
             node_y = mid_y + math.sin(t * math.tau * 1.45 + phase) * amp * 0.34
-            drift = QPointF(
-                math.cos(orbit_angle) * (2.8 if not self._compact else 1.8),
-                math.sin(orbit_angle) * (3.4 if not self._compact else 2.2),
-            )
-            points.append(QPointF(left + span * t + drift.x(), node_y + drift.y()))
+            drift_y = math.sin(phase * 0.22 + index * 0.85) * (2.4 if not self._compact else 1.5)
+            points.append(QPointF(left + span * t, node_y + drift_y))
 
         for index, (label, point) in enumerate(zip(labels, points)):
             hovered = index == self._hover_index
@@ -424,22 +487,7 @@ class ProjectIntakeSignal(QFrame):
                 height += 3.0
             port = QRectF(point.x() - width / 2, point.y() - height / 2, width, height)
             alpha = 112 if hovered else (74 if index in {1, 2} else 48)
-            painter.setBrush(Qt.BrushStyle.NoBrush)
-            painter.setPen(QPen(QColor(255, 255, 255, alpha), 0.68 if hovered else 0.54))
-            corner = 3.5
-            painter.drawLine(port.topLeft(), QPointF(port.left() + corner, port.top()))
-            painter.drawLine(port.topLeft(), QPointF(port.left(), port.top() + corner))
-            painter.drawLine(QPointF(port.right() - corner, port.bottom()), port.bottomRight())
-            painter.drawLine(port.bottomRight(), QPointF(port.right(), port.bottom() - corner))
-            lane = QLinearGradient(QPointF(port.left() - 8.0, port.center().y()), QPointF(port.right() + 8.0, port.center().y()))
-            lane.setColorAt(0.0, QColor(255, 255, 255, 0))
-            lane.setColorAt(0.50, QColor(255, 255, 255, 24 if hovered else 12))
-            lane.setColorAt(1.0, QColor(255, 255, 255, 0))
-            painter.setPen(QPen(QBrush(lane), 0.48))
-            painter.drawLine(QPointF(port.left() - 8.0, port.center().y()), QPointF(port.right() + 8.0, port.center().y()))
-            painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(255, 255, 255, 116 if hovered else (78 if index in {1, 2} else 48)))
-            painter.drawEllipse(point, 1.2 if hovered else 0.9, 1.2 if hovered else 0.9)
+            _paint_source_port(painter, port, active=self._active, hovered=hovered, alpha=alpha)
             if hovered:
                 painter.setPen(QPen(QColor(255, 255, 255, 68), 0.76))
                 painter.drawRoundedRect(port.adjusted(-4.0, -3.0, 4.0, 3.0), 4.0, 4.0)

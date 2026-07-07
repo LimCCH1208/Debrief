@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from pathlib import Path
+
 
 def test_project_intake_signal_respects_reduced_motion(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
@@ -16,6 +18,7 @@ def test_project_intake_signal_respects_reduced_motion(monkeypatch) -> None:
     try:
         assert signal.accessibleName() == "项目拖入接入坞"
         assert signal.accessibleDescription() == "项目文件夹接入后会依次进入本地代码、AI 开发痕迹、证据索引和复盘路径"
+        assert signal.uses_source_ports()
         assert not signal._timer.isActive()
         signal.set_active(False)
         assert signal.accessibleDescription() == "项目接入坞静止: 本地代码 -> AI 痕迹 -> 证据索引 -> 复盘路径"
@@ -78,6 +81,8 @@ def test_drop_zone_uses_project_intake_signal(monkeypatch) -> None:
     try:
         signal = zone.findChild(ProjectIntakeSignal)
         assert signal is not None
+        assert zone.uses_source_ports()
+        assert signal.uses_source_ports()
         assert signal.accessibleName() == "项目拖入接入坞"
         assert signal.accessibleDescription() == "项目文件夹接入后会依次进入本地代码、AI 开发痕迹、证据索引和复盘路径"
         assert zone.accessibleName() == "项目接入空状态"
@@ -88,3 +93,16 @@ def test_drop_zone_uses_project_intake_signal(monkeypatch) -> None:
         assert not signal._timer.isActive()
     finally:
         zone.close()
+
+
+def test_project_intake_source_ports_do_not_use_old_round_glow_language() -> None:
+    repo = Path(__file__).resolve().parents[1]
+    sources = [
+        repo / "src/debrief/ui/project_intake_signal.py",
+        repo / "src/debrief/ui/drop_zone.py",
+    ]
+    combined = "\n".join(path.read_text(encoding="utf-8") for path in sources)
+
+    assert "drawEllipse" not in combined
+    assert "QRadialGradient" not in combined
+    assert "orbit" not in combined
