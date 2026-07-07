@@ -1,4 +1,4 @@
-"""配色 / 字体 / QSS 片段 / spacing & radius tokens.
+"""配色 / 字体 / QSS 片段 / spacing tokens.
 
 Award UI pass: 从"专业 IDE 炭黑"转向 black-field product system:
 - 窗口底色接近纯黑, 默认控件退成低反光平面和发丝线.
@@ -17,7 +17,7 @@ BG_DEEPEST  = "#000000"   # black-field window base
 BG          = BG_DEEPEST  # 兼容旧引用
 BG_PANEL    = "#030406"   # sidebar / large surface
 BG_SURFACE  = "#06080B"   # quiet control surface
-BG_ELEVATED = "#0A0D11"   # active card / popover
+BG_ELEVATED = "#0A0D11"   # active source surface / popover
 BG_EDITOR   = "#020304"   # code canvas
 BG_HOVER    = "#0D1116"   # hover 态
 BG_SELECTED = "#10161C"   # selected, cool signal, not bright blue
@@ -68,7 +68,7 @@ else:
     FONT_MONO = '"JetBrains Mono", "Cascadia Code", "Consolas", "SF Mono"'
 
 
-# ---------- spacing / radius token ----------
+# ---------- spacing token ----------
 SPACE_XS  = 4
 SPACE_SM  = 8
 SPACE_MD  = 12
@@ -76,10 +76,6 @@ SPACE_LG  = 16
 SPACE_XL  = 24
 SPACE_2XL = 32
 SPACE_3XL = 40
-
-RADIUS_SM = 3
-RADIUS_MD = 5
-RADIUS_LG = 8
 
 
 # ---------- 全局 QSS ----------
@@ -101,7 +97,7 @@ QScrollBar:vertical {{
     background: transparent; width: 8px; margin: 0;
 }}
 QScrollBar::handle:vertical {{
-    background: rgba(255,255,255,34); border-radius: 4px; min-height: 24px;
+    background: rgba(255,255,255,34); min-height: 24px;
 }}
 QScrollBar::handle:vertical:hover {{
     background: rgba(255,255,255,52);
@@ -112,7 +108,7 @@ QScrollBar:horizontal {{
     background: transparent; height: 8px; margin: 0;
 }}
 QScrollBar::handle:horizontal {{
-    background: rgba(255,255,255,34); border-radius: 4px; min-width: 24px;
+    background: rgba(255,255,255,34); min-width: 24px;
 }}
 QScrollBar::handle:horizontal:hover {{
     background: rgba(255,255,255,52);
@@ -143,7 +139,6 @@ QPlainTextEdit, QTextEdit, QLineEdit {{
     border: 1px solid rgba(255,255,255,0);
     border-top-color: rgba(255,255,255,18);
     border-bottom-color: rgba(255,255,255,7);
-    border-radius: {RADIUS_MD}px;
     font-family: {FONT_MONO};
     selection-background-color: {ACCENT_DIM};
 }}
@@ -159,7 +154,6 @@ QPushButton {{
     border: 1px solid rgba(255,255,255,0);
     border-top-color: rgba(255,255,255,18);
     border-bottom-color: rgba(255,255,255,7);
-    border-radius: {RADIUS_LG}px;
     padding: 7px 14px;
     font-family: {FONT_UI};
 }}
@@ -207,7 +201,7 @@ QMenu {{
     font-size: 12px;
     padding: 5px;
 }}
-QMenu::item {{ padding: 7px 20px; border-radius: {RADIUS_SM}px; color: {FG_DIM}; }}
+QMenu::item {{ padding: 7px 20px; color: {FG_DIM}; }}
 QMenu::item:selected {{
     background: rgba(255,255,255,10);
     color: {FG};
@@ -226,7 +220,6 @@ QPushButton {{
     border: 1px solid rgba(126,174,211,46);
     border-top-color: rgba(255,255,255,26);
     border-bottom-color: rgba(126,174,211,62);
-    border-radius: {RADIUS_LG}px;
     padding: 7px 16px;
     font-weight: 600;
 }}
@@ -248,7 +241,7 @@ QPushButton:disabled {{
 }}
 """
 
-# 次操作按钮: transparent command, only materializes on intent.
+# 次操作按钮: transparent command, only appears on intent.
 SECONDARY_BTN_QSS = f"""
 QPushButton {{
     background: transparent;
@@ -256,7 +249,6 @@ QPushButton {{
     border: 1px solid rgba(255,255,255,0);
     border-top-color: rgba(255,255,255,16);
     border-bottom-color: rgba(255,255,255,6);
-    border-radius: {RADIUS_LG}px;
     padding: 7px 14px;
 }}
 QPushButton:hover {{

@@ -67,6 +67,9 @@ def test_global_controls_default_to_black_field_surfaces() -> None:
     assert "background: #202328" not in theme.GLOBAL_QSS
     assert f"background: {theme.ACCENT_ACTION};" not in theme.PRIMARY_BTN_QSS
     assert "color: white;" not in theme.PRIMARY_BTN_QSS
+    assert "border-radius" not in theme.GLOBAL_QSS
+    assert "border-radius" not in theme.PRIMARY_BTN_QSS
+    assert "border-radius" not in theme.SECONDARY_BTN_QSS
 
 
 def test_reduce_motion_env(monkeypatch) -> None:

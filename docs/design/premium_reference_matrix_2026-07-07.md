@@ -563,6 +563,10 @@ Spline, Vercel, and Nothing without feeling cheap.
 - Agent source glyphs now share a Debrief aperture core behind their
   provider-specific protocol marks, so the first screen reads as one product
   memory instrument instead of a row of unrelated provider icons.
+- Global Qt chrome now follows the same hard-edged source default:
+  scrollbar handles, text inputs, menu items, and primary/secondary buttons no
+  longer use rounded QSS or radius tokens before page-specific custom drawing
+  takes over.
 
 ## Visual Evidence Captured
 
