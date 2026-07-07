@@ -122,6 +122,10 @@ Vercel, and Nothing without feeling cheap.
   of falling back to letter badges: each provider uses the same circular
   aperture, dot field, protocol code, and fine-line sigil system as the Agent
   selection row.
+- The global app shell dock now dematerializes further into a transparent
+  command runway: the old filled capsule gives way to hairline boundaries,
+  sparse signal dust, a low-power route glow, and active circular lenses that
+  echo the Agent source aperture language without adding page-level spectacle.
 - The practice sandbox now behaves like a code lab bench rather than a framed
   desktop panel: the editor viewport, run command, output receipt, and
   verification rail share near-black planes, low-power grid lines, and a single
