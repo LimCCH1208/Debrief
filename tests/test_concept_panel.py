@@ -13,7 +13,10 @@ def test_concept_panel_ledger_counts_and_signals(monkeypatch) -> None:
         ConceptPanel,
         _ConceptLedgerShell,
         _ConceptListItemDelegate,
-        _STATUS_SVG,
+        _ROLE_KIND,
+        _ROLE_LOCATION,
+        _ROLE_SOURCE_INDEX,
+        _status_source_code,
     )
 
     app = QApplication.instance() or QApplication([])
@@ -42,7 +45,7 @@ def test_concept_panel_ledger_counts_and_signals(monkeypatch) -> None:
         assert "QFrame#ConceptMetric { background: transparent; border: none; }" in panel._pending_metric.styleSheet()
         assert panel._pending_metric.uses_source_ports()
         assert panel._mastery_rail.uses_source_ports()
-        assert _STATUS_SVG["mastered"] == "check-square"
+        assert _status_source_code("mastered") == "READ"
 
         concepts = [
             {"id": 1, "name": "await", "status": "pending", "kind": "syntax", "file_path": "app.py", "line": 8},
@@ -62,6 +65,11 @@ def test_concept_panel_ledger_counts_and_signals(monkeypatch) -> None:
         assert panel._mastered_metric._value.text() == "1"
         assert not panel._items_by_id[1].text().startswith("[ ]")
         assert "app.py:8" in panel._items_by_id[1].text()
+        assert panel._items_by_id[1].sizeHint().height() == 58
+        assert panel._items_by_id[1].icon().isNull()
+        assert panel._items_by_id[1].data(_ROLE_KIND) == "syntax"
+        assert panel._items_by_id[1].data(_ROLE_LOCATION) == "app.py:8"
+        assert panel._items_by_id[1].data(_ROLE_SOURCE_INDEX) == 0
 
         clicked: list[tuple[int, str]] = []
         panel.concept_clicked.connect(lambda cid, name: clicked.append((cid, name)))
@@ -99,6 +107,9 @@ def test_concept_panel_source_ports_do_not_use_round_visual_language() -> None:
         "Badge",
         "徽章",
         "_recount_badge",
+        "_STATUS_SVG",
+        "load_icon",
+        "setIcon",
     )
     for term in banned_terms:
         assert term not in source

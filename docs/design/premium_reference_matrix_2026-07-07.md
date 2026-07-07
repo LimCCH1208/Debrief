@@ -670,6 +670,11 @@ Spline, Vercel, and Nothing without feeling cheap.
   count metrics, repair rail, empty evidence state, and selected concept rows
   share the scan/spine layer so concept tracking reads as one stable learning
   ledger instead of separate status boxes.
+- Concept ledger rows now remove the remaining SVG status-icon dependency:
+  each concept is drawn as a hard-edged source row with a square source port,
+  compact status code, evidence location, and bottom index rail, making the
+  concept panel feel like a Cursor/Linear evidence ledger rather than a native
+  list with decorative markers.
 - Code/chat repair context ribbon now inherits the same source-console base:
   project memory copy, code evidence route, AI question state, and practice
   write-back sit on one scan/spine surface instead of local underline accents.

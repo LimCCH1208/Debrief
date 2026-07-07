@@ -11,25 +11,20 @@ from PySide6.QtWidgets import (
 )
 
 from . import theme
-from .icon_loader import load_icon
 
 
 _STATUS_LABEL = {"pending": "待学", "learning": "学习中", "mastered": "已掌握"}
-# Workflow B+: 状态前缀色 — 让 [ ]/[~]/[v] 在视觉上有强烈区分
 _STATUS_COLOR = {
-    "pending":  theme.FG_DIM,           # 灰
-    "learning": theme.STATUS_LEARNING,  # 暖橙
-    "mastered": theme.STATUS_MASTERED,  # 软绿
-}
-# 概念名前的 SVG icon 名 (替代 ASCII prefix 的视觉锚点)
-_STATUS_SVG = {
-    "pending":  "square",         # 空方块
-    "learning": "hourglass",      # 进行中
-    "mastered": "check-square",   # 完成
+    "pending": theme.FG_DIM,
+    "learning": theme.STATUS_LEARNING,
+    "mastered": theme.STATUS_MASTERED,
 }
 
 _ROLE_NAME = Qt.ItemDataRole.UserRole + 1
 _ROLE_STATUS = Qt.ItemDataRole.UserRole + 2
+_ROLE_KIND = Qt.ItemDataRole.UserRole + 3
+_ROLE_LOCATION = Qt.ItemDataRole.UserRole + 4
+_ROLE_SOURCE_INDEX = Qt.ItemDataRole.UserRole + 5
 
 _CONCEPT_BLACK = "#000000"
 _CONCEPT_EDGE_SOFT = "rgba(255,255,255,10)"
@@ -95,6 +90,19 @@ def _short_location(path: str, line: object) -> str:
         return ""
     name = str(path).replace("\\", "/").rstrip("/").split("/")[-1]
     return f"{name}:{line}" if line else name
+
+
+def _status_source_code(status: str) -> str:
+    return {
+        "pending": "TODO",
+        "learning": "LIVE",
+        "mastered": "READ",
+    }.get(status, "NODE")
+
+
+def _mono_family() -> str:
+    families = [name.strip().strip('"') for name in theme.FONT_MONO.split(",")]
+    return families[0] if families and families[0] else "Menlo"
 
 
 def _paint_corner_frame(
@@ -519,27 +527,136 @@ class _ConceptEmptyState(QFrame):
 class _ConceptListItemDelegate(QStyledItemDelegate):
     """Draw a quiet source-row state for the concept ledger list."""
 
+    def sizeHint(self, option: QStyleOptionViewItem, index) -> QSize:  # noqa: N802 - Qt override
+        base = super().sizeHint(option, index)
+        return QSize(base.width(), 58)
+
     def paint(self, painter: QPainter, option: QStyleOptionViewItem, index) -> None:
         opt = QStyleOptionViewItem(option)
         self.initStyleOption(opt, index)
-        opt.showDecorationSelected = False
         selected = bool(opt.state & QStyle.StateFlag.State_Selected)
         hovered = bool(opt.state & QStyle.StateFlag.State_MouseOver)
-        opt.state &= ~QStyle.StateFlag.State_Selected
-        opt.state &= ~QStyle.StateFlag.State_HasFocus
+        focused = bool(opt.state & QStyle.StateFlag.State_HasFocus)
+        name = str(index.data(_ROLE_NAME) or index.data(Qt.ItemDataRole.DisplayRole) or "")
+        status = str(index.data(_ROLE_STATUS) or "pending")
+        kind = str(index.data(_ROLE_KIND) or "")
+        loc = str(index.data(_ROLE_LOCATION) or "")
+        source_index = int(index.data(_ROLE_SOURCE_INDEX) or 0)
+        status_label = _STATUS_LABEL.get(status, "待学")
+        tone = QColor(_STATUS_COLOR.get(status, theme.FG_DIM))
+        engaged = selected or hovered or focused
 
-        if selected or hovered:
-            painter.save()
-            rect = QRectF(option.rect).adjusted(2.0, 2.0, -2.0, -2.0)
-            tone = _alpha(theme.ACCENT if selected else theme.FG, 22 if selected else 8)
-            painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(tone)
-            painter.drawRect(rect)
-            if selected:
-                _paint_source_scan_spine(painter, rect, signal_alpha=16)
-            painter.restore()
+        painter.save()
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(option.rect).adjusted(2.0, 3.0, -2.0, -3.0)
 
-        super().paint(painter, opt, index)
+        if engaged:
+            _paint_panel_field(
+                painter,
+                rect,
+                fill_alpha=4 if selected else 2,
+                frame_alpha=19 if selected else 12,
+                signal_alpha=22 if selected else 13,
+                corner=11.0,
+            )
+        else:
+            line = QLinearGradient(QPointF(rect.left() + 11, rect.top()), QPointF(rect.right() - 11, rect.top()))
+            line.setColorAt(0.0, QColor(255, 255, 255, 0))
+            line.setColorAt(0.36, QColor(255, 255, 255, 6))
+            line.setColorAt(1.0, QColor(255, 255, 255, 0))
+            painter.setPen(QPen(QBrush(line), 0.54))
+            painter.drawLine(QPointF(rect.left() + 11, rect.top() + 0.8), QPointF(rect.right() - 11, rect.top() + 0.8))
+            painter.drawLine(QPointF(rect.left() + 11, rect.bottom() - 0.8), QPointF(rect.right() - 11, rect.bottom() - 0.8))
+
+        port_center = QPointF(rect.left() + 25, rect.center().y() - 2)
+        _paint_source_port(painter, port_center, 23.5 if engaged else 21.0, tone, active=selected)
+
+        index_font = QFont()
+        index_font.setFamily(_mono_family())
+        index_font.setStyleHint(QFont.StyleHint.Monospace)
+        index_font.setPointSize(7)
+        index_font.setBold(True)
+        painter.setFont(index_font)
+        painter.setPen(QColor(theme.FG if selected else theme.FG_DIM))
+        painter.drawText(
+            QRectF(port_center.x() - 13, port_center.y() - 7, 26, 14),
+            Qt.AlignmentFlag.AlignCenter,
+            f"{source_index + 1:02d}",
+        )
+
+        code_font = QFont(index_font)
+        code_font.setPointSize(6)
+        code_font.setBold(False)
+        painter.setFont(code_font)
+        painter.setPen(_alpha(tone, 132 if selected else 86))
+        painter.drawText(
+            QRectF(rect.left() + 8, rect.bottom() - 14, 35, 10),
+            Qt.AlignmentFlag.AlignCenter,
+            _status_source_code(status),
+        )
+
+        text_left = rect.left() + 50
+        right_width = 50
+        title_rect = QRectF(text_left, rect.top() + 9, rect.width() - 64 - right_width, 18)
+        meta_rect = QRectF(text_left, rect.top() + 29, rect.width() - 64 - right_width, 14)
+
+        title_font = QFont()
+        title_font.setPointSize(10)
+        title_font.setWeight(QFont.Weight.DemiBold if selected else QFont.Weight.Medium)
+        painter.setFont(title_font)
+        painter.setPen(QColor(theme.FG if selected else "#E4E6EB"))
+        title = painter.fontMetrics().elidedText(name, Qt.TextElideMode.ElideRight, int(title_rect.width()))
+        painter.drawText(title_rect, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, title)
+
+        meta = " · ".join(part for part in (kind, loc) if part) or "等待代码证据"
+        meta_font = QFont()
+        meta_font.setFamily(_mono_family())
+        meta_font.setStyleHint(QFont.StyleHint.Monospace)
+        meta_font.setPointSize(8)
+        painter.setFont(meta_font)
+        painter.setPen(QColor(theme.FG_DIM if selected else theme.FG_FAINT))
+        meta_text = painter.fontMetrics().elidedText(meta, Qt.TextElideMode.ElideMiddle, int(meta_rect.width()))
+        painter.drawText(meta_rect, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, meta_text)
+
+        status_rect = QRectF(rect.right() - right_width - 8, rect.top() + 9, right_width, 17)
+        painter.setPen(QPen(_alpha(tone, 72 if selected else 36), 0.7))
+        painter.drawLine(status_rect.topLeft(), status_rect.topRight())
+        painter.drawLine(status_rect.bottomLeft(), status_rect.bottomRight())
+        status_font = QFont()
+        status_font.setPointSize(8)
+        status_font.setBold(True)
+        painter.setFont(status_font)
+        painter.setPen(_alpha(tone, 178 if selected else 112))
+        painter.drawText(status_rect, Qt.AlignmentFlag.AlignCenter, status_label)
+
+        rail_left = text_left
+        rail_right = rect.right() - 18
+        rail_y = rect.bottom() - 8.5
+        rail = QLinearGradient(QPointF(rail_left, rail_y), QPointF(rail_right, rail_y))
+        rail.setColorAt(0.0, _alpha(tone, 0))
+        rail.setColorAt(0.28, _alpha(tone, 28 if engaged else 14))
+        rail.setColorAt(0.72, QColor(255, 255, 255, 14 if engaged else 6))
+        rail.setColorAt(1.0, _alpha(tone, 0))
+        painter.setPen(QPen(QBrush(rail), 0.7))
+        painter.drawLine(QPointF(rail_left, rail_y), QPointF(rail_right, rail_y))
+        steps = 3 if status == "pending" else 4 if status == "learning" else 5
+        active_steps = 1 if status == "pending" else 3 if status == "learning" else 5
+        for step in range(steps):
+            x = rail_left + (rail_right - rail_left) * step / max(1, steps - 1)
+            hot = step < active_steps
+            pixel_tone = tone if hot else QColor(theme.FG_FAINT)
+            _paint_signal_pixel(
+                painter,
+                QPointF(x, rail_y),
+                3.2 if hot else 2.4,
+                _alpha(pixel_tone, 76 if hot and selected else 42 if hot else 22),
+            )
+
+        if focused:
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.setPen(QPen(QColor(theme.FOCUS_RING), 1.0))
+            painter.drawRect(rect.adjusted(1, 1, -1, -1))
+        painter.restore()
 
 
 class _ConceptLedgerShell(QFrame):
@@ -747,7 +864,7 @@ class ConceptPanel(QWidget):
         # 排序：状态 pending → learning → mastered，组内按 name
         order = {"pending": 0, "learning": 1, "mastered": 2}
         concepts_sorted = sorted(concepts, key=lambda c: (order.get(c.get("status", "pending"), 0), c.get("name", "")))
-        for c in concepts_sorted:
+        for source_index, c in enumerate(concepts_sorted):
             status = c.get("status", "pending")
             name = str(c["name"])
             kind = c.get("kind") or ""
@@ -756,17 +873,14 @@ class ConceptPanel(QWidget):
             descriptor = " · ".join(part for part in (name, kind, loc) if part)
             tooltip = f"{kind} · {full_loc or loc}\n状态: {_STATUS_LABEL.get(status)}"
             item = QListWidgetItem(descriptor or name)
+            item.setSizeHint(QSize(0, 58))
             item.setData(Qt.ItemDataRole.UserRole, c["id"])
             item.setData(_ROLE_NAME, name)
             item.setData(_ROLE_STATUS, status)
+            item.setData(_ROLE_KIND, kind)
+            item.setData(_ROLE_LOCATION, loc)
+            item.setData(_ROLE_SOURCE_INDEX, source_index)
             item.setToolTip(tooltip)
-            try:
-                svg_name = _STATUS_SVG.get(status, "square")
-                color = _STATUS_COLOR.get(status, theme.FG_DIM)
-                item.setIcon(load_icon(svg_name, 14, color))
-                item.setForeground(QBrush(QColor(theme.FG if status == "mastered" else color)))
-            except Exception:
-                pass
             self._list.addItem(item)
             self._items_by_id[c["id"]] = item
         pending = sum(1 for c in concepts if c.get("status") == "pending")
@@ -789,16 +903,10 @@ class ConceptPanel(QWidget):
             current_status = str(item.data(_ROLE_STATUS) or "pending")
             if current_name == name and current_status != status:
                 item.setData(_ROLE_STATUS, status)
-                try:
-                    color = _STATUS_COLOR.get(status, theme.FG_DIM)
-                    svg_name = _STATUS_SVG.get(status, "square")
-                    item.setIcon(load_icon(svg_name, 14, color))
-                    item.setForeground(QBrush(QColor(theme.FG if status == "mastered" else color)))
-                except Exception:
-                    pass
                 changed = True
         if changed:
             self._recount_status_index()
+            self._list.viewport().update()
 
     def _recount_status_index(self) -> None:
         pending = learning = mastered = 0
