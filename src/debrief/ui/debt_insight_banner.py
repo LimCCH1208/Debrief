@@ -34,13 +34,14 @@ def _paint_source_port(
     tone: str | QColor = theme.FG,
     alpha: int = 78,
 ) -> None:
+    backing = port.adjusted(-2.0, -2.0, 2.0, 2.0)
     field = QLinearGradient(port.topLeft(), port.bottomRight())
     field.setColorAt(0.0, QColor(255, 255, 255, 5 if active else 2))
     field.setColorAt(0.48, _alpha(tone, 11 if active else 4))
     field.setColorAt(1.0, QColor(255, 255, 255, 0))
     painter.setPen(Qt.PenStyle.NoPen)
     painter.setBrush(QBrush(field))
-    painter.drawRoundedRect(port.adjusted(-2.0, -2.0, 2.0, 2.0), 4.0, 4.0)
+    painter.drawRect(backing)
 
     painter.setBrush(Qt.BrushStyle.NoBrush)
     painter.setPen(QPen(_alpha(tone, min(150, alpha + (28 if emphasis else 0))), 0.66 if emphasis else 0.54))
@@ -53,6 +54,8 @@ def _paint_source_port(
     painter.drawLine(port.bottomLeft(), QPointF(port.left() + corner, port.bottom()))
     painter.drawLine(QPointF(port.right() - corner, port.bottom()), port.bottomRight())
     painter.drawLine(port.bottomRight(), QPointF(port.right(), port.bottom() - corner))
+    painter.setPen(QPen(_alpha(tone, 18 if active else 8), 0.42))
+    painter.drawLine(QPointF(port.center().x(), port.top() - 1.6), QPointF(port.center().x(), port.bottom() + 1.6))
 
     lane = QLinearGradient(QPointF(port.left() - 7, port.center().y()), QPointF(port.right() + 7, port.center().y()))
     lane.setColorAt(0.0, QColor(255, 255, 255, 0))
@@ -120,15 +123,15 @@ class _DebtSettingsCommandButton(QPushButton):
         material.setColorAt(1.0, QColor(14, 15, 17, 230 if enabled else 142))
         painter.setPen(QPen(_alpha(theme.FG, 92 if engaged else 50 if enabled else 22), 1.0))
         painter.setBrush(QBrush(material))
-        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+        painter.drawRect(rect)
+
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(QColor(255, 255, 255, 8 if enabled else 3), 0.54))
+        painter.drawRect(rect.adjusted(1.0, 1.0, -1.0, -1.0))
 
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(_alpha(theme.FG, 108 if engaged else 60 if enabled else 18))
-        painter.drawRoundedRect(
-            QRectF(rect.left() + 1.5, rect.top() + 7, 2.0, rect.height() - 14),
-            1.0,
-            1.0,
-        )
+        painter.drawRect(QRectF(rect.left() + 1.5, rect.top() + 7, 2.0, rect.height() - 14))
 
         node = QPointF(rect.left() + 18, rect.center().y())
         _paint_source_port(
@@ -175,18 +178,19 @@ class _DebtSettingsCommandButton(QPushButton):
     def _paint_link_glyph(self, painter: QPainter, center: QPointF, enabled: bool) -> None:
         painter.save()
         pen = QPen(_alpha(theme.FG, 138 if enabled else 42), 1.1)
-        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
-        pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+        pen.setCapStyle(Qt.PenCapStyle.FlatCap)
+        pen.setJoinStyle(Qt.PenJoinStyle.MiterJoin)
         painter.setPen(pen)
         painter.setBrush(Qt.BrushStyle.NoBrush)
-        left = QRectF(center.x() - 5.2, center.y() - 2.3, 5.8, 4.6)
-        right = QRectF(center.x() - 0.6, center.y() - 2.3, 5.8, 4.6)
-        painter.drawRoundedRect(left, 2.1, 2.1)
-        painter.drawRoundedRect(right, 2.1, 2.1)
+        left = QRectF(center.x() - 5.6, center.y() - 2.6, 4.8, 5.2)
+        right = QRectF(center.x() + 0.8, center.y() - 2.6, 4.8, 5.2)
+        painter.drawRect(left)
+        painter.drawRect(right)
         painter.drawLine(
-            QPointF(center.x() - 1.8, center.y()),
-            QPointF(center.x() + 1.8, center.y()),
+            QPointF(left.right(), center.y()),
+            QPointF(right.left(), center.y()),
         )
+        painter.drawLine(QPointF(center.x() - 0.3, center.y() - 2.0), QPointF(center.x() + 0.3, center.y() + 2.0))
         painter.restore()
 
     def uses_source_port(self) -> bool:
@@ -263,7 +267,7 @@ class _DebtInsightSignal(QFrame):
         material.setColorAt(1.0, QColor(7, 8, 10, 228))
         painter.setBrush(QBrush(material))
         painter.setPen(QPen(QColor(255, 255, 255, 13), 0.72))
-        painter.drawRoundedRect(rect, theme.RADIUS_LG, theme.RADIUS_LG)
+        painter.drawRect(rect)
 
         field = QLinearGradient(rect.topLeft(), rect.bottomRight())
         field.setColorAt(0.0, QColor(255, 255, 255, 0))
@@ -272,7 +276,12 @@ class _DebtInsightSignal(QFrame):
         field.setColorAt(1.0, QColor(255, 255, 255, 0))
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QBrush(field))
-        painter.drawRoundedRect(rect.adjusted(0.6, 0.6, -0.6, -0.6), theme.RADIUS_LG - 1, theme.RADIUS_LG - 1)
+        painter.drawRect(rect.adjusted(0.6, 0.6, -0.6, -0.6))
+
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(QColor(255, 255, 255, 10), 0.48))
+        painter.drawLine(QPointF(rect.left() + 8, rect.top() + 1.0), QPointF(rect.left() + 34, rect.top() + 1.0))
+        painter.drawLine(QPointF(rect.right() - 34, rect.bottom() - 1.0), QPointF(rect.right() - 8, rect.bottom() - 1.0))
 
         plot = rect.adjusted(12, 8, -12, -8)
         floor = plot.adjusted(0, 3, 0, 2)
@@ -335,7 +344,7 @@ class _DebtInsightSignal(QFrame):
 
 
 class DebtInsightBanner(QFrame):
-    """Material banner for knowledge-debt summary, errors, and setup states."""
+    """Source-field banner for knowledge-debt summary, errors, and setup states."""
 
     clicked = Signal()
     action_requested = Signal()
@@ -402,11 +411,10 @@ class DebtInsightBanner(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
         tone = _mode_tone(self._mode)
-        radius = 9.0
 
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QColor(1, 2, 4, 238 if self._expanded else 224))
-        painter.drawRoundedRect(rect, radius, radius)
+        painter.drawRect(rect)
 
         field = QLinearGradient(rect.topLeft(), rect.bottomRight())
         field.setColorAt(0.0, QColor(255, 255, 255, 0))
@@ -414,7 +422,7 @@ class DebtInsightBanner(QFrame):
         field.setColorAt(0.70, _alpha(tone, 2))
         field.setColorAt(1.0, QColor(255, 255, 255, 0))
         painter.setBrush(QBrush(field))
-        painter.drawRoundedRect(rect.adjusted(0.8, 0.8, -0.8, -0.8), radius - 1, radius - 1)
+        painter.drawRect(rect.adjusted(0.8, 0.8, -0.8, -0.8))
 
         wash = QLinearGradient(rect.topLeft(), rect.topRight())
         wash.setColorAt(0.0, QColor(255, 255, 255, 0))
@@ -422,7 +430,7 @@ class DebtInsightBanner(QFrame):
         wash.setColorAt(0.74, QColor(255, 255, 255, 2))
         wash.setColorAt(1.0, QColor(255, 255, 255, 0))
         painter.setBrush(QBrush(wash))
-        painter.drawRoundedRect(rect.adjusted(1, 1, -1, -1), radius - 1, radius - 1)
+        painter.drawRect(rect.adjusted(1, 1, -1, -1))
 
         rim = QLinearGradient(rect.topLeft(), rect.bottomRight())
         rim.setColorAt(0.0, QColor(255, 255, 255, 18))
@@ -430,7 +438,18 @@ class DebtInsightBanner(QFrame):
         rim.setColorAt(1.0, QColor(255, 255, 255, 12))
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.setPen(QPen(QBrush(rim), 0.72))
-        painter.drawRoundedRect(rect, radius, radius)
+        painter.drawRect(rect)
+
+        corner = 16.0
+        painter.setPen(QPen(_alpha(tone, 56 if self._mode == "generating" else 35), 0.62))
+        painter.drawLine(rect.topLeft(), QPointF(rect.left() + corner, rect.top()))
+        painter.drawLine(rect.topLeft(), QPointF(rect.left(), rect.top() + corner))
+        painter.drawLine(QPointF(rect.right() - corner, rect.top()), rect.topRight())
+        painter.drawLine(rect.topRight(), QPointF(rect.right(), rect.top() + corner))
+        painter.drawLine(QPointF(rect.left(), rect.bottom() - corner), rect.bottomLeft())
+        painter.drawLine(rect.bottomLeft(), QPointF(rect.left() + corner, rect.bottom()))
+        painter.drawLine(QPointF(rect.right() - corner, rect.bottom()), rect.bottomRight())
+        painter.drawLine(rect.bottomRight(), QPointF(rect.right(), rect.bottom() - corner))
 
         painter.setPen(QPen(_alpha(tone, 45), 0.72))
         painter.drawLine(QPointF(rect.left() + 14, rect.bottom() - 1.2), QPointF(rect.right() - 14, rect.bottom() - 1.2))

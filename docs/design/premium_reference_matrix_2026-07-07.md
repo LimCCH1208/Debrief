@@ -392,6 +392,10 @@ Spline, Vercel, and Nothing without feeling cheap.
   calendar heat cells, replay signal strips, day-summary surfaces, recovery
   states, and empty trail intake use square cells, source ports, and straight
   memory lines instead of rounded contribution tiles or soft report cards.
+- Knowledge-debt insight prompts now follow the same command-field rule:
+  setup, generating, summary, and expanded evidence states use hard-edged black
+  fields, square diagnostic ports, and straight setting routes instead of
+  rounded notification material or soft prompt cards.
 
 ## Visual Evidence Captured
 

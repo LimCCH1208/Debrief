@@ -101,7 +101,12 @@ def test_debt_insight_banner_source_ports_do_not_use_round_glow_language() -> No
         Path(__file__).resolve().parents[1] / "src/debrief/ui/debt_insight_banner.py"
     ).read_text(encoding="utf-8")
 
+    assert "drawRoundedRect" not in source
     assert "drawEllipse" not in source
+    assert "drawArc" not in source
     assert "QRadialGradient" not in source
+    assert "RoundCap" not in source
+    assert "RoundJoin" not in source
     assert "glow" not in source
     assert "orbit" not in source
+    assert "helix" not in source
