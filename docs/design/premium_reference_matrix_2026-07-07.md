@@ -99,6 +99,9 @@ Spline, Vercel, and Nothing without feeling cheap.
   lessons become coordinate rows made from hairline dividers, dim source nodes,
   and sparse evidence marks, while only the current/hovered lesson receives a
   faint surface and cold aperture glow.
+- Curriculum empty/generating/error sidebar states now use `_SidebarStateField`
+  source fields rather than state-card/badge-fill language, so the same
+  hard-edge diagnostic rail appears before and after lessons are generated.
 - Curriculum lesson navigation now uses source-route rows in code as well as
   visuals: `LessonRouteRow`, `_lesson_rows`, and `source_route_surface` replace
   the old row-card/product-surface wording, so the long-lived lesson sidebar is

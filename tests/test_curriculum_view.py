@@ -156,11 +156,11 @@ def test_curriculum_regenerate_command_emits(monkeypatch) -> None:
         view.close()
 
 
-def test_curriculum_sidebar_state_cards(monkeypatch) -> None:
+def test_curriculum_sidebar_state_fields(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication
 
-    from debrief.ui.curriculum_view import CurriculumView, _SidebarSignalStrip, _SidebarStateCard
+    from debrief.ui.curriculum_view import CurriculumView, _SidebarSignalStrip, _SidebarStateField
 
     app = QApplication.instance() or QApplication([])
     view = CurriculumView()
@@ -170,20 +170,20 @@ def test_curriculum_sidebar_state_cards(monkeypatch) -> None:
     try:
         default_item = view._sidebar.item(0)
         default_state = view._sidebar.itemWidget(default_item)
-        assert isinstance(default_state, _SidebarStateCard)
+        assert isinstance(default_state, _SidebarStateField)
         assert default_state.accessibleName() == "等待项目接入"
         assert isinstance(default_state._signal_strip, _SidebarSignalStrip)
         assert not default_state._signal_strip._active
 
         view.show_generating()
         generating_state = view._sidebar.itemWidget(view._sidebar.item(0))
-        assert isinstance(generating_state, _SidebarStateCard)
+        assert isinstance(generating_state, _SidebarStateField)
         assert generating_state.accessibleName() == "AI 正在设计课程路径"
         assert generating_state._signal_strip._active
 
         view.show_error("模型返回格式错误")
         error_state = view._sidebar.itemWidget(view._sidebar.item(0))
-        assert isinstance(error_state, _SidebarStateCard)
+        assert isinstance(error_state, _SidebarStateField)
         assert error_state.accessibleName() == "课程路径生成中断"
         assert not error_state._signal_strip._active
     finally:
@@ -214,7 +214,7 @@ def test_curriculum_sidebar_no_project_state(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication
 
-    from debrief.ui.curriculum_view import CurriculumView, _SidebarStateCard
+    from debrief.ui.curriculum_view import CurriculumView, _SidebarStateField
 
     app = QApplication.instance() or QApplication([])
     view = CurriculumView()
@@ -224,9 +224,9 @@ def test_curriculum_sidebar_no_project_state(monkeypatch) -> None:
 
     try:
         item = view._sidebar.item(0)
-        card = view._sidebar.itemWidget(item)
-        assert isinstance(card, _SidebarStateCard)
-        assert card.accessibleName() == "还没有可上课的项目"
+        field = view._sidebar.itemWidget(item)
+        assert isinstance(field, _SidebarStateField)
+        assert field.accessibleName() == "还没有可上课的项目"
         assert not view._lesson_rows
     finally:
         view.close()
@@ -289,6 +289,11 @@ def test_curriculum_view_source_ports_do_not_use_round_visual_language() -> None
     assert "orbit" not in source
     assert "轨道" not in source
     assert "LessonRowCard" not in source
+    assert "SidebarStateCard" not in source
+    assert "_SidebarStateCard" not in source
+    assert "state card" not in source
+    assert "state cards" not in source
+    assert "badge_fill" not in source
     assert "_paint_product_surface" not in source
     assert "material" not in source
     assert "Material" not in source

@@ -834,19 +834,18 @@ class _SidebarSignalStrip(QFrame):
         painter.end()
 
 
-class _SidebarStateCard(QFrame):
-    """Quiet state card for curriculum sidebar when no lesson list is available."""
+class _SidebarStateField(QFrame):
+    """Quiet source field for curriculum sidebar when no lesson list is available."""
 
     def __init__(self, title: str, body: str, *, status: str, tone: str = "neutral", parent=None):
         super().__init__(parent)
         self._tone = tone
-        self.setObjectName("SidebarStateCard")
+        self.setObjectName("SidebarStateField")
         color = theme.FG if tone == "accent" else theme.FG_DIM
-        badge_fill = "rgba(255,255,255,12)"
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, False)
         self.setAccessibleName(title)
         self.setStyleSheet(
-            "QFrame#SidebarStateCard { background: transparent; border: none; }"
+            "QFrame#SidebarStateField { background: transparent; border: none; }"
         )
 
         root = QVBoxLayout(self)
@@ -857,15 +856,15 @@ class _SidebarStateCard(QFrame):
         top.setContentsMargins(0, 0, 0, 0)
         top.setSpacing(8)
         top.addWidget(_PixelLabel("STATE", scale=1, color=theme.FG_FAINT), 0)
-        badge = QLabel(status)
-        badge.setStyleSheet(
-            f"color: {color}; background: {badge_fill}; "
+        status_label = QLabel(status)
+        status_label.setStyleSheet(
+            f"color: {color}; background: rgba(255,255,255,12); "
             "border: none; border-top: 1px solid rgba(255,255,255,30); "
             "border-bottom: 1px solid rgba(255,255,255,14); "
             f"font-family: {theme.FONT_UI}; "
             "padding: 3px 7px; font-size: 10px; font-weight: 700;"
         )
-        top.addWidget(badge, 0)
+        top.addWidget(status_label, 0)
         top.addStretch(1)
         root.addLayout(top)
 
@@ -905,7 +904,7 @@ class _SidebarStateCard(QFrame):
         )
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QColor(255, 255, 255, 62 if active else 34 if risk else 18))
-        painter.drawRoundedRect(QRectF(rect.left() + 1, rect.top() + 16, 1.1, rect.height() - 32), 0.55, 0.55)
+        painter.drawRect(QRectF(rect.left() + 1, rect.top() + 16, 1.1, rect.height() - 32))
         painter.end()
 
 
@@ -1721,7 +1720,7 @@ class CurriculumView(QWidget):
         item.setFlags(Qt.ItemFlag.NoItemFlags)
         item.setSizeHint(QSize(0, 168))
         self._sidebar.addItem(item)
-        self._sidebar.setItemWidget(item, _SidebarStateCard(title, body, status=status, tone=tone))
+        self._sidebar.setItemWidget(item, _SidebarStateField(title, body, status=status, tone=tone))
 
     def show_lesson(self, lesson_id: str) -> None:
         """详情已 ready, 真显示."""
