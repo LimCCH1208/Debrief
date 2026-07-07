@@ -229,6 +229,8 @@ def test_lesson_page_action_dock_emits_lesson_actions(monkeypatch) -> None:
         assert isinstance(page._action_dock._ask_btn, _LessonCommandButton)
         assert page._action_dock._ask_btn.accessibleName() == "继续向 AI 提问"
         assert page._action_dock._ask_btn._mode == "ask"
+        assert page._action_dock._ask_btn.uses_source_port()
+        assert page._action_dock._path.uses_source_ports()
         assert "message-circle" not in page._action_dock._ask_btn.styleSheet()
         assert "#2A2E34" not in page._action_dock._ask_btn.styleSheet()
         assert "border: 1px solid" not in page._action_dock._ask_btn.styleSheet()
@@ -275,6 +277,7 @@ def test_lesson_page_archive_transition_uses_material_receipt(monkeypatch) -> No
         assert "项目记忆" in banner.accessibleDescription()
         assert isinstance(banner._signal, _ArchiveReceiptSignal)
         assert banner._signal.accessibleName() == "课程归档写回信号"
+        assert banner._signal.uses_source_ports()
         assert banner._status_label.text() == "知识路径已写回"
         assert banner._next_label.text() == "下一课准备中"
 
@@ -336,6 +339,8 @@ def test_lesson_page_retry_capped_uses_assist_card(monkeypatch) -> None:
         assert page._assist_card._ask_btn.text() == "让 AI 讲思路"
         assert isinstance(page._assist_card._ask_btn, _LessonCommandButton)
         assert page._assist_card._ask_btn.accessibleName() == "让 AI 讲解卡住的题目"
+        assert page._assist_card._ask_btn.uses_source_port()
+        assert page._assist_card._path.uses_source_ports()
         assert "#FFFFFF" not in page._assist_card._ask_btn.styleSheet()
         assert "white" not in page._assist_card._ask_btn.styleSheet().lower()
 

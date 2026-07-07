@@ -32,6 +32,7 @@ def test_predict_output_widget_feedback_lifecycle(monkeypatch) -> None:
         assert isinstance(widget._code_view, _ExerciseCodeViewport)
         assert isinstance(widget._submit_btn, _LessonCommandButton)
         assert widget._submit_btn.accessibleName() == "提交例题答案"
+        assert widget._submit_btn.uses_source_port()
         assert "#FFFFFF" not in widget._submit_btn.styleSheet()
         assert "white" not in widget._submit_btn.styleSheet().lower()
         assert widget._code_view.accessibleName() == "例题代码证据视口"

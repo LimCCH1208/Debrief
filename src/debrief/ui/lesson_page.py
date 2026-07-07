@@ -187,7 +187,7 @@ class _DematerializedFrame(QFrame):
 
 
 class _LessonCommandButton(QPushButton):
-    """Cold black lesson-step command with a compact machine state."""
+    """Cold black source-port command for lesson actions."""
 
     _MIN_WIDTH = {
         "validate": 128,
@@ -204,6 +204,9 @@ class _LessonCommandButton(QPushButton):
         self.setMinimumSize(self._MIN_WIDTH[self._mode], 44)
         self.setStyleSheet("QPushButton { background: transparent; border: none; }")
 
+    def uses_source_port(self) -> bool:
+        return True
+
     def paintEvent(self, event):  # noqa: N802 - Qt override
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
@@ -213,18 +216,14 @@ class _LessonCommandButton(QPushButton):
         pressed = enabled and self.isDown()
 
         if engaged:
-            glow = QRadialGradient(QPointF(rect.left() + 28, rect.center().y()), max(84.0, rect.width() * 0.72))
-            glow.setColorAt(0.0, QColor(255, 255, 255, 12))
-            glow.setColorAt(0.32, QColor(174, 231, 255, 5))
-            glow.setColorAt(1.0, QColor(255, 255, 255, 0))
             painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QBrush(glow))
-            painter.drawRoundedRect(rect.adjusted(0.0, 1.0, -0.0, -1.0), 8.0, 8.0)
+            painter.setBrush(QColor(0, 0, 0))
+            painter.drawRect(rect.adjusted(0.0, 1.0, -0.0, -1.0))
 
         if pressed:
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QColor(255, 255, 255, 9))
-            painter.drawRoundedRect(rect.adjusted(1.0, 1.0, -1.0, -1.0), 7.0, 7.0)
+            painter.drawRect(rect.adjusted(1.0, 1.0, -1.0, -1.0))
 
         painter.setPen(QPen(QColor(255, 255, 255, 24 if engaged else 12 if enabled else 6), 0.72))
         painter.drawLine(
@@ -242,17 +241,26 @@ class _LessonCommandButton(QPushButton):
             QPointF(min(rect.left() + 74, rect.right() - 18), rect.bottom() - 0.5),
         )
 
-        node = QPointF(rect.left() + 18, rect.center().y())
-        node_glow = QRadialGradient(node, 16.0)
-        node_glow.setColorAt(0.0, QColor(255, 255, 255, 36 if engaged else 14 if enabled else 5))
-        node_glow.setColorAt(1.0, QColor(255, 255, 255, 0))
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QBrush(node_glow))
-        painter.drawEllipse(node, 15.0, 15.0)
-        painter.setPen(QPen(_tone(theme.FG, 94 if engaged else 58 if enabled else 24), 0.82))
-        painter.setBrush(_tone(theme.FG, 14 if engaged else 7 if enabled else 2))
-        painter.drawEllipse(node, 7.0, 7.0)
-        self._paint_mode_glyph(painter, node, enabled)
+        port = QRectF(rect.left() + 8.0, rect.center().y() - 10.0, 21.0, 20.0)
+        if engaged:
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(255, 255, 255, 12))
+            painter.drawRect(port.adjusted(1.0, 1.0, -1.0, -1.0))
+        corner = 4.2
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(_tone(theme.FG, 94 if engaged else 58 if enabled else 24), 0.72))
+        painter.drawLine(port.topLeft(), QPointF(port.left() + corner, port.top()))
+        painter.drawLine(port.topLeft(), QPointF(port.left(), port.top() + corner))
+        painter.drawLine(QPointF(port.right() - corner, port.top()), port.topRight())
+        painter.drawLine(port.topRight(), QPointF(port.right(), port.top() + corner))
+        painter.drawLine(QPointF(port.left(), port.bottom() - corner), port.bottomLeft())
+        painter.drawLine(port.bottomLeft(), QPointF(port.left() + corner, port.bottom()))
+        painter.drawLine(QPointF(port.right() - corner, port.bottom()), port.bottomRight())
+        painter.drawLine(port.bottomRight(), QPointF(port.right(), port.bottom() - corner))
+        painter.setPen(QPen(_tone(theme.FG, 52 if engaged else 25 if enabled else 9), 0.52))
+        painter.drawLine(QPointF(port.left() + 4.0, port.center().y()), QPointF(port.right() - 4.0, port.center().y()))
+        painter.drawLine(QPointF(port.center().x(), port.top() + 4.0), QPointF(port.center().x(), port.bottom() - 4.0))
+        self._paint_mode_glyph(painter, port.center(), enabled)
 
         font = painter.font()
         font.setPointSize(10)
@@ -308,7 +316,7 @@ class _LessonCommandButton(QPushButton):
                 QPointF(center.x() - 0.8, center.y() + 3.7),
                 QPointF(center.x() + 4.8, center.y() - 4.0),
             )
-            painter.drawEllipse(QPointF(center.x() + 4.0, center.y() - 4.3), 1.1, 1.1)
+            painter.drawRect(QRectF(center.x() + 3.1, center.y() - 5.2, 1.8, 1.8))
         painter.restore()
 
 
@@ -2011,15 +2019,21 @@ class _ArchiveReceiptSignal(QWidget):
         self._phase = phase % 1.0
         self.update()
 
+    def uses_source_ports(self) -> bool:
+        return True
+
     def _draw_node(self, painter: QPainter, point: QPointF, tone: str, *, active: bool = False) -> None:
-        radius = 3.9 if active else 3.2
+        size = 8.0 if active else 6.4
+        port = QRectF(point.x() - size / 2, point.y() - size / 2, size, size)
         painter.setPen(Qt.PenStyle.NoPen)
         _ = tone
-        painter.setBrush(QColor(255, 255, 255, 5 if active else 2))
-        painter.drawEllipse(point, radius + 2.2, radius + 2.2)
+        painter.setBrush(QColor(255, 255, 255, 6 if active else 2))
+        painter.drawRect(port.adjusted(-2.0, -2.0, 2.0, 2.0))
         painter.setBrush(QColor(255, 255, 255, 9 if active else 4))
         painter.setPen(QPen(QColor(255, 255, 255, 44 if active else 24), 0.58))
-        painter.drawEllipse(point, radius, radius)
+        painter.drawRect(port)
+        painter.setPen(QPen(QColor(255, 255, 255, 38 if active else 16), 0.48))
+        painter.drawLine(QPointF(port.left() + 1.4, port.center().y()), QPointF(port.right() - 1.4, port.center().y()))
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)
@@ -2044,7 +2058,7 @@ class _ArchiveReceiptSignal(QWidget):
         painter.drawLine(QPointF(trail_x, trail_y), QPointF(pulse_x, pulse_y))
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QColor(255, 255, 255, 42))
-        painter.drawEllipse(QPointF(pulse_x, pulse_y), 1.1, 1.1)
+        painter.drawRect(QRectF(pulse_x - 1.0, pulse_y - 1.0, 2.0, 2.0))
 
         for label, point, tone, active in (
             (self._NODES[0], left, theme.FG_DIM, False),
@@ -2136,6 +2150,9 @@ class _LessonArchivePath(QWidget):
     def sizeHint(self) -> QSize:
         return QSize(196, 56)
 
+    def uses_source_ports(self) -> bool:
+        return True
+
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)
         painter = QPainter(self)
@@ -2153,13 +2170,16 @@ class _LessonArchivePath(QWidget):
 
         for index, (label, point) in enumerate(zip(self._NODES, points)):
             active = index == len(self._NODES) - 1
-            radius = 4.0 if active else 3.3
+            size = 8.0 if active else 6.4
+            port = QRectF(point.x() - size / 2, point.y() - size / 2, size, size)
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QColor(255, 255, 255, 8 if active else 3))
-            painter.drawEllipse(point, radius + 2.6, radius + 2.6)
+            painter.drawRect(port.adjusted(-2.0, -2.0, 2.0, 2.0))
             painter.setPen(QPen(QColor(255, 255, 255, 58 if active else 28), 0.62))
             painter.setBrush(QColor(255, 255, 255, 12 if active else 5))
-            painter.drawEllipse(point, radius, radius)
+            painter.drawRect(port)
+            painter.setPen(QPen(QColor(255, 255, 255, 42 if active else 18), 0.48))
+            painter.drawLine(QPointF(port.left() + 1.4, port.center().y()), QPointF(port.right() - 1.4, port.center().y()))
 
             font = QFont()
             font.setPointSize(7)
@@ -2232,13 +2252,9 @@ class _LessonActionDock(_DematerializedFrame):
         engaged = self._hovered or self.hasFocus()
 
         if engaged:
-            field = QRadialGradient(QPointF(rect.right() - 164, rect.bottom() - 40), max(130.0, rect.width() * 0.38))
-            field.setColorAt(0.0, QColor(255, 255, 255, 7))
-            field.setColorAt(0.34, QColor(174, 231, 255, 4))
-            field.setColorAt(1.0, QColor(255, 255, 255, 0))
             painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QBrush(field))
-            painter.drawRoundedRect(rect.adjusted(0.0, 0.5, -0.0, -0.5), 10.0, 10.0)
+            painter.setBrush(QColor(0, 0, 0))
+            painter.drawRect(rect.adjusted(0.0, 0.5, -0.0, -0.5))
 
         painter.setPen(QPen(QColor(255, 255, 255, 18 if engaged else 10), 0.72))
         painter.drawLine(QPointF(rect.left() + 12, rect.top() + 0.5), QPointF(rect.left() + 142, rect.top() + 0.5))
@@ -2268,6 +2284,9 @@ class _LessonAssistPath(QWidget):
     def sizeHint(self) -> QSize:
         return QSize(188, 52)
 
+    def uses_source_ports(self) -> bool:
+        return True
+
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)
         painter = QPainter(self)
@@ -2287,13 +2306,16 @@ class _LessonAssistPath(QWidget):
 
         for index, (label, point) in enumerate(zip(self._NODES, points)):
             active = index == len(self._NODES) - 1
-            radius = 4.1 if active else 3.3
+            size = 8.2 if active else 6.4
+            port = QRectF(point.x() - size / 2, point.y() - size / 2, size, size)
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QColor(255, 255, 255, 8 if active else 3))
-            painter.drawEllipse(point, radius + 2.5, radius + 2.5)
+            painter.drawRect(port.adjusted(-2.0, -2.0, 2.0, 2.0))
             painter.setPen(QPen(QColor(255, 255, 255, 62 if active else 28), 0.62))
             painter.setBrush(QColor(255, 255, 255, 12 if active else 5))
-            painter.drawEllipse(point, radius, radius)
+            painter.drawRect(port)
+            painter.setPen(QPen(QColor(255, 255, 255, 42 if active else 18), 0.48))
+            painter.drawLine(QPointF(port.left() + 1.4, port.center().y()), QPointF(port.right() - 1.4, port.center().y()))
 
             font = QFont()
             font.setPointSize(7)
@@ -2365,13 +2387,9 @@ class _LessonAssistCard(_DematerializedFrame):
         engaged = self._hovered or self.hasFocus()
 
         if engaged:
-            field = QRadialGradient(QPointF(rect.right() - 120, rect.center().y()), max(120.0, rect.width() * 0.34))
-            field.setColorAt(0.0, QColor(255, 255, 255, 6))
-            field.setColorAt(0.36, QColor(174, 231, 255, 3))
-            field.setColorAt(1.0, QColor(255, 255, 255, 0))
             painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QBrush(field))
-            painter.drawRoundedRect(rect.adjusted(0.0, 0.5, -0.0, -0.5), 10.0, 10.0)
+            painter.setBrush(QColor(0, 0, 0))
+            painter.drawRect(rect.adjusted(0.0, 0.5, -0.0, -0.5))
 
         painter.setPen(QPen(QColor(255, 255, 255, 16 if engaged else 9), 0.66))
         painter.drawLine(QPointF(rect.left() + 12, rect.top() + 0.5), QPointF(rect.left() + 128, rect.top() + 0.5))

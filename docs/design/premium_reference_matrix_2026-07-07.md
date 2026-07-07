@@ -227,6 +227,10 @@ Spline, Vercel, and Nothing without feeling cheap.
   answer slot drop circular orbits and radial glow fields in favor of bracketed
   black ports, straight evidence lines, and square scan points that keep code
   and lesson text visually dominant.
+- Lesson closure and recovery commands now use the same restrained command
+  grammar: ask/archive/assist buttons, archive receipts, and stuck-state handoff
+  paths replace circular command dots and hover glow with bracketed source
+  ports, square write-back nodes, and black-field rails.
 
 ## Visual Evidence Captured
 
