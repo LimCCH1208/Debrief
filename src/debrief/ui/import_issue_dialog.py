@@ -59,7 +59,7 @@ def _paint_source_port(
     fill.setColorAt(1.0, QColor(255, 255, 255, 0))
     painter.setPen(Qt.PenStyle.NoPen)
     painter.setBrush(QBrush(fill))
-    painter.drawRoundedRect(port.adjusted(-2.0, -2.0, 2.0, 2.0), 4.0, 4.0)
+    painter.drawRect(port.adjusted(-2.0, -2.0, 2.0, 2.0))
 
     tone = _NODE_HOT if failed or active else _NODE_MID
     painter.setBrush(Qt.BrushStyle.NoBrush)
@@ -102,18 +102,18 @@ def _paint_product_surface(
     base.setAlpha(min(168, 78 + fill_alpha * 7 + (34 if active else 0)))
     painter.setPen(Qt.PenStyle.NoPen)
     painter.setBrush(base)
-    painter.drawRoundedRect(rect, radius, radius)
+    painter.drawRect(rect)
 
-    material = QLinearGradient(rect.topLeft(), rect.bottomRight())
-    material.setColorAt(0.0, QColor(255, 255, 255, min(22, fill_alpha + (10 if active else 3))))
-    material.setColorAt(0.52, QColor(255, 255, 255, max(2, fill_alpha // 2)))
-    material.setColorAt(1.0, QColor(0, 0, 0, 30 if active else 22))
-    painter.setBrush(QBrush(material))
-    painter.drawRoundedRect(rect.adjusted(0.4, 0.4, -0.4, -0.4), radius, radius)
+    field_wash = QLinearGradient(rect.topLeft(), rect.bottomRight())
+    field_wash.setColorAt(0.0, QColor(255, 255, 255, min(22, fill_alpha + (10 if active else 3))))
+    field_wash.setColorAt(0.52, QColor(255, 255, 255, max(2, fill_alpha // 2)))
+    field_wash.setColorAt(1.0, QColor(0, 0, 0, 30 if active else 22))
+    painter.setBrush(QBrush(field_wash))
+    painter.drawRect(rect.adjusted(0.4, 0.4, -0.4, -0.4))
 
     painter.setBrush(Qt.BrushStyle.NoBrush)
     painter.setPen(QPen(QColor(255, 255, 255, edge_alpha + (10 if active else 0)), 0.74))
-    painter.drawRoundedRect(rect, radius, radius)
+    painter.drawRect(rect)
 
 
 class _ImportReturnButton(QPushButton):
@@ -147,11 +147,11 @@ class _ImportReturnButton(QPushButton):
         if pressed:
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QColor(255, 255, 255, 11))
-            painter.drawRoundedRect(rect.adjusted(1, 1, -1, -1), 7, 7)
+            painter.drawRect(rect.adjusted(1, 1, -1, -1))
 
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(_alpha(_NODE_HOT, 70 if engaged else 32 if enabled else 12))
-        painter.drawRoundedRect(QRectF(rect.left() + 2, rect.top() + 11, 1.1, rect.height() - 22), 0.55, 0.55)
+        painter.drawRect(QRectF(rect.left() + 2, rect.top() + 11, 1.1, rect.height() - 22))
 
         node = QPointF(rect.left() + 17, rect.center().y())
         _paint_source_port(
@@ -180,8 +180,8 @@ class _ImportReturnButton(QPushButton):
     def _paint_return_arrow(self, painter: QPainter, center: QPointF, enabled: bool) -> None:
         painter.save()
         pen = QPen(_alpha(_NODE_HOT, 138 if enabled else 42), 1.2)
-        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
-        pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+        pen.setCapStyle(Qt.PenCapStyle.FlatCap)
+        pen.setJoinStyle(Qt.PenJoinStyle.MiterJoin)
         painter.setPen(pen)
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.drawLine(QPointF(center.x() - 3.5, center.y()), QPointF(center.x() + 3.5, center.y()))
@@ -263,7 +263,7 @@ class _ImportIssueRail(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 2.5, -0.5, -2.5)
 
-        self._paint_material(painter, rect)
+        self._paint_source_field(painter, rect)
         self._paint_header(painter, rect)
 
         signal = rect.adjusted(14, 32, -14, -50)
@@ -273,7 +273,7 @@ class _ImportIssueRail(QFrame):
         self._paint_stage_path(painter, rect.adjusted(16, rect.height() - 47, -16, -8))
         painter.end()
 
-    def _paint_material(self, painter: QPainter, rect: QRectF) -> None:
+    def _paint_source_field(self, painter: QPainter, rect: QRectF) -> None:
         _paint_product_surface(painter, rect, fill_alpha=3, edge_alpha=8, radius=8.0)
 
     def _paint_header(self, painter: QPainter, rect: QRectF) -> None:
@@ -306,13 +306,13 @@ class _ImportIssueRail(QFrame):
 
     def _paint_projection_floor(self, painter: QPainter, rect: QRectF) -> None:
         floor = QRectF(rect.left() + 6, rect.bottom() - 46, rect.width() - 12, 42)
-        material = QLinearGradient(floor.topLeft(), floor.topRight())
-        material.setColorAt(0.0, QColor(255, 255, 255, 10))
-        material.setColorAt(0.46, _alpha(_NODE_MID, 10))
-        material.setColorAt(1.0, QColor(255, 255, 255, 0))
+        field_wash = QLinearGradient(floor.topLeft(), floor.topRight())
+        field_wash.setColorAt(0.0, QColor(255, 255, 255, 10))
+        field_wash.setColorAt(0.46, _alpha(_NODE_MID, 10))
+        field_wash.setColorAt(1.0, QColor(255, 255, 255, 0))
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QBrush(material))
-        painter.drawRoundedRect(floor, 4.0, 4.0)
+        painter.setBrush(QBrush(field_wash))
+        painter.drawRect(floor)
 
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.setPen(QPen(QColor(255, 255, 255, 14), 0.7))
@@ -347,14 +347,14 @@ class _ImportIssueRail(QFrame):
         wash.setColorAt(1.0, QColor(255, 255, 255, 0))
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QBrush(wash))
-        painter.drawRoundedRect(field, 7.0, 7.0)
+        painter.drawRect(field)
 
         for index, scale in enumerate((1.34, 1.02, 0.72)):
             pulse = (1 + math.sin(phase + index * 0.72)) / 2
             painter.setBrush(Qt.BrushStyle.NoBrush)
             painter.setPen(QPen(_alpha(_NODE_MID, 16 + int(pulse * 20)), 0.9))
             track = field.adjusted(14 + index * 18, 8 + index * 7, -14 - index * 18, -8 - index * 7)
-            painter.drawRoundedRect(track, 6.0, 6.0)
+            painter.drawRect(track)
 
         self._paint_signal_particles(painter, field, phase)
 
@@ -551,12 +551,12 @@ class _ImportPanelFrame(QFrame):
         if self._left_signal:
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(_alpha(_NODE_HOT, 54))
-            painter.drawRoundedRect(QRectF(rect.left() + 2, rect.top() + 14, 1.1, rect.height() - 28), 0.55, 0.55)
+            painter.drawRect(QRectF(rect.left() + 2, rect.top() + 14, 1.1, rect.height() - 28))
         painter.end()
 
 
 class ProjectImportIssueDialog(QDialog):
-    """A material dialog for project intake validation/import failures."""
+    """A source-field dialog for project intake validation/import failures."""
 
     _FAILED_LABELS = _ImportIssueRail._FAILED_LABELS
 

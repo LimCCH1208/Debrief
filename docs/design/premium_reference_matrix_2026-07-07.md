@@ -363,6 +363,11 @@ Spline, Vercel, and Nothing without feeling cheap.
   hard-edged save/cancel command nodes, and square model-link ports instead of
   rounded material fields or soft form buttons. The local API key path now
   reads as a precise infrastructure route rather than a preferences dialog.
+- Project import failures now stay inside the same source-field system:
+  unreadable folders, missing evidence, the diagnostic rail, and the return
+  command use square ports, flat command lines, and hard-edged recovery fields
+  instead of alert-card rounding. Error recovery therefore remains part of the
+  project-memory instrument rather than a generic modal interruption.
 
 ## Visual Evidence Captured
 

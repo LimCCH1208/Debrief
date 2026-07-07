@@ -49,8 +49,14 @@ def test_project_import_issue_dialog_uses_source_ports_not_orbit_core() -> None:
     source = (Path(__file__).resolve().parents[1] / "src/debrief/ui/import_issue_dialog.py").read_text(encoding="utf-8")
 
     assert "drawEllipse" not in source
+    assert "drawArc" not in source
+    assert "drawRoundedRect" not in source
+    assert "RoundCap" not in source
+    assert "RoundJoin" not in source
     assert "QRadialGradient" not in source
+    assert "glow" not in source
     assert "orbit" not in source
+    assert "轨道" not in source
 
 
 def test_project_import_issue_dialog_respects_reduce_motion(monkeypatch) -> None:
