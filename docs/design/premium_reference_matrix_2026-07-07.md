@@ -593,6 +593,11 @@ Spline, Vercel, and Nothing without feeling cheap.
   states share the same bottom scan line and left evidence spine, while corner
   frames use their actual hard-edge mark length instead of flattening into a
   generic rectangle.
+- Lesson exercise validation now connects to the same source-console grammar:
+  answer slots, active grading signals, and the answer -> expected -> feedback
+  path reuse the lesson source-field frame instead of isolated hand-drawn
+  strips, keeping the teaching exercise and the practice sandbox visually
+  continuous.
 
 ## Visual Evidence Captured
 

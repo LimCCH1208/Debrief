@@ -197,4 +197,5 @@ def test_predict_output_source_fields_do_not_use_material_or_pill_language() -> 
     assert "class _AnswerSourceSlot" in combined
     assert "_type_node" in combined
     assert "_grade_node" in combined
+    assert "_paint_panel_field" in combined
     assert "uses_source_ports" in combined

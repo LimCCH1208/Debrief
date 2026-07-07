@@ -1016,30 +1016,10 @@ class _ExerciseValidationSignal(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
 
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(0, 0, 0))
-        painter.drawRect(rect.adjusted(0.5, 1.0, -0.5, -1.0))
-
-        top = QLinearGradient(QPointF(rect.left() + 10, rect.top()), QPointF(rect.right() - 10, rect.top()))
-        top.setColorAt(0.0, QColor(255, 255, 255, 0))
-        top.setColorAt(0.34, QColor(255, 255, 255, 12))
-        top.setColorAt(0.72, QColor(174, 231, 255, 8))
-        top.setColorAt(1.0, QColor(255, 255, 255, 0))
-        painter.setPen(QPen(QBrush(top), 0.72))
-        painter.drawLine(QPointF(rect.left() + 10, rect.top() + 0.4), QPointF(rect.right() - 10, rect.top() + 0.4))
-
-        bottom = QLinearGradient(QPointF(rect.left() + 20, rect.bottom()), QPointF(rect.right() - 20, rect.bottom()))
-        bottom.setColorAt(0.0, QColor(255, 255, 255, 0))
-        bottom.setColorAt(0.50, QColor(255, 255, 255, 8))
-        bottom.setColorAt(1.0, QColor(255, 255, 255, 0))
-        painter.setPen(QPen(QBrush(bottom), 0.58))
-        painter.drawLine(QPointF(rect.left() + 20, rect.bottom() - 0.5), QPointF(rect.right() - 20, rect.bottom() - 0.5))
-
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(255, 255, 255, 54))
-        painter.drawRect(QRectF(rect.left() + 1.5, rect.top() + 15, 1.0, rect.height() - 30))
+        _paint_panel_field(painter, rect, fill_alpha=4, frame_alpha=12, signal_alpha=22, corner=11.0)
 
         pulse_x = rect.left() + 24 + (rect.width() - 48) * self._phase
+        painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QColor(255, 255, 255, 70))
         painter.drawRect(QRectF(pulse_x - 1.1, rect.top() - 0.7, 2.2, 2.2))
         painter.end()
@@ -1082,8 +1062,8 @@ class _ExerciseValidationPath(QFrame):
         points = [QPointF(left + width * i / 2, y) for i in range(3)]
 
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(0, 0, 0))
-        painter.drawRect(rect.adjusted(3, 6, -3, -7))
+        field = rect.adjusted(3, 6, -3, -7)
+        _paint_panel_field(painter, field, fill_alpha=2, frame_alpha=9, signal_alpha=14, corner=8.0)
 
         for index in range(4):
             t = (index + 1) / 5
@@ -1185,35 +1165,23 @@ class _AnswerSourceSlot(QFrame):
         active = self._state != "submitted"
         engaged = active and (self._input.hasFocus() or self._state == "grading")
 
-        if engaged:
-            painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(0, 0, 0))
-            painter.drawRect(rect.adjusted(0.5, 1, -0.5, -1))
-
-        painter.setPen(QPen(QColor(255, 255, 255, 18 if engaged else 9 if active else 5), 0.64))
-        painter.drawLine(
-            QPointF(rect.left() + 4, rect.top() + 0.4),
-            QPointF(min(rect.left() + 178, rect.right() - 82), rect.top() + 0.4),
-        )
-        painter.setPen(QPen(QColor(174, 231, 255, 12 if engaged else 6), 0.58))
-        painter.drawLine(
-            QPointF(max(rect.right() - 96, rect.left() + 190), rect.top() + 0.4),
-            QPointF(rect.right() - 4, rect.top() + 0.4),
-        )
-
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(255, 255, 255, 104 if self._state == "grading" else 46))
-        painter.drawRect(QRectF(rect.left() + 2, rect.top() + 8, 1.0, rect.height() - 16))
-
-        painter.setPen(QPen(QColor(255, 255, 255, 14 if active else 6), 0.64))
-        painter.drawLine(
-            QPointF(rect.left() + 13, rect.bottom() - 6),
-            QPointF(min(rect.left() + 160, rect.right() - 70), rect.bottom() - 6),
+        _paint_panel_field(
+            painter,
+            rect,
+            fill_alpha=4 if active else 1,
+            frame_alpha=13 if engaged else 8,
+            signal_alpha=30 if self._state == "grading" else 16 if active else 8,
+            corner=9.0,
         )
         if self._state == "grading":
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QColor(255, 255, 255, 84))
             painter.drawRect(QRectF(rect.right() - 21.5, rect.center().y() - 1.5, 3.0, 3.0))
+        else:
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(255, 255, 255, 22 if active else 10))
+            for index in range(4):
+                painter.drawRect(QRectF(rect.left() + 13.0 + index * 6.0, rect.top() + 7.0, 2.0, 1.0))
         _paint_source_port(
             painter,
             QPointF(rect.right() - 13.5, rect.center().y()),
