@@ -13,6 +13,7 @@ def _qpoint(dx: int, dy: int) -> QPoint:
     return QPoint(dx, dy)
 from PySide6.QtGui import (
     QBrush, QColor, QFont, QFontMetrics, QLinearGradient, QPainter, QPainterPath, QPen,
+    QRadialGradient,
 )
 from PySide6.QtWidgets import (
     QButtonGroup, QFrame, QGraphicsOpacityEffect, QHBoxLayout, QLabel, QLineEdit,
@@ -910,7 +911,37 @@ class _ExerciseValidationSignal(QFrame):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-        _paint_panel_field(painter, rect, fill_alpha=6, frame_alpha=18, signal_alpha=18, corner=12.0)
+
+        field = QRadialGradient(QPointF(rect.right() - 78, rect.center().y()), max(80.0, rect.width() * 0.45))
+        field.setColorAt(0.0, QColor(255, 255, 255, 9))
+        field.setColorAt(0.42, QColor(174, 231, 255, 4))
+        field.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QBrush(field))
+        painter.drawRoundedRect(rect.adjusted(0.5, 1.0, -0.5, -1.0), 8.0, 8.0)
+
+        top = QLinearGradient(QPointF(rect.left() + 10, rect.top()), QPointF(rect.right() - 10, rect.top()))
+        top.setColorAt(0.0, QColor(255, 255, 255, 0))
+        top.setColorAt(0.34, QColor(255, 255, 255, 12))
+        top.setColorAt(0.72, QColor(174, 231, 255, 8))
+        top.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(top), 0.72))
+        painter.drawLine(QPointF(rect.left() + 10, rect.top() + 0.4), QPointF(rect.right() - 10, rect.top() + 0.4))
+
+        bottom = QLinearGradient(QPointF(rect.left() + 20, rect.bottom()), QPointF(rect.right() - 20, rect.bottom()))
+        bottom.setColorAt(0.0, QColor(255, 255, 255, 0))
+        bottom.setColorAt(0.50, QColor(255, 255, 255, 8))
+        bottom.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(bottom), 0.58))
+        painter.drawLine(QPointF(rect.left() + 20, rect.bottom() - 0.5), QPointF(rect.right() - 20, rect.bottom() - 0.5))
+
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(255, 255, 255, 54))
+        painter.drawRect(QRectF(rect.left() + 1.5, rect.top() + 15, 1.0, rect.height() - 30))
+
+        pulse_x = rect.left() + 24 + (rect.width() - 48) * self._phase
+        painter.setBrush(QColor(255, 255, 255, 70))
+        painter.drawEllipse(QPointF(pulse_x, rect.top() + 0.4), 1.2, 1.2)
         painter.end()
 
 
@@ -941,33 +972,37 @@ class _ExerciseValidationPath(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(4, 6, -4, -6)
 
-        _paint_panel_field(painter, rect, fill_alpha=5, frame_alpha=14, signal_alpha=15, corner=11.0)
-
         left = rect.left() + 15
         right = rect.right() - 15
         y = rect.center().y() - 2
         width = max(1.0, right - left)
         points = [QPointF(left + width * i / 2, y) for i in range(3)]
 
+        field = QRadialGradient(QPointF(rect.center().x(), y), rect.width() * 0.56)
+        field.setColorAt(0.0, QColor(255, 255, 255, 7))
+        field.setColorAt(0.46, QColor(255, 255, 255, 2))
+        field.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QBrush(field))
+        painter.drawRoundedRect(rect.adjusted(3, 6, -3, -7), 7.0, 7.0)
+
         for index in range(4):
             t = (index + 1) / 5
             grid_y = rect.top() + rect.height() * t
-            painter.setPen(QPen(QColor(255, 255, 255, 8), 0.7))
+            painter.setPen(QPen(QColor(255, 255, 255, 7), 0.55))
             painter.drawLine(QPointF(rect.left() + 8 * (1 - t), grid_y), QPointF(rect.right() - 8 * (1 - t), grid_y))
 
-        painter.setPen(QPen(QColor(0, 0, 0, 48), 3.0))
-        painter.drawLine(QPointF(left, y + 1.8), QPointF(right, y + 1.8))
-        painter.setPen(QPen(QColor(255, 255, 255, 29), 1.0))
+        painter.setPen(QPen(QColor(255, 255, 255, 20), 0.74))
         painter.drawLine(QPointF(left, y), QPointF(right, y))
 
         active_span = 0.15 + 0.7 * self._phase
         pulse_x = left + width * active_span
-        painter.setPen(QPen(QColor(255, 255, 255, 82), 1.7))
+        painter.setPen(QPen(QColor(255, 255, 255, 74), 1.15))
         painter.drawLine(QPointF(max(left, pulse_x - width * 0.18), y), QPointF(pulse_x, y))
 
         amp = min(8.0, rect.height() * 0.18)
         prev: QPointF | None = None
-        painter.setPen(QPen(QColor(255, 255, 255, 50), 1.1))
+        painter.setPen(QPen(QColor(255, 255, 255, 38), 0.82))
         for sample in range(30):
             t = sample / 29
             point = QPointF(
@@ -981,12 +1016,15 @@ class _ExerciseValidationPath(QFrame):
         active_index = int(self._phase * len(self._NODES)) % len(self._NODES)
         for index, (label, point) in enumerate(zip(self._NODES, points)):
             active = index == active_index
-            radius = 6.2 if active else 5.0
+            radius = 5.7 if active else 4.8
             painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(0, 0, 0, 48))
-            painter.drawEllipse(QPointF(point.x() + 1.1, point.y() + 1.9), radius + 2.4, radius + 2.4)
-            painter.setPen(QPen(QColor(255, 255, 255, 100 if active else 48), 1))
-            painter.setBrush(QColor(255, 255, 255, 42 if active else 18))
+            glow = QRadialGradient(point, radius + 7.0)
+            glow.setColorAt(0.0, QColor(255, 255, 255, 46 if active else 18))
+            glow.setColorAt(1.0, QColor(255, 255, 255, 0))
+            painter.setBrush(QBrush(glow))
+            painter.drawEllipse(point, radius + 6.0, radius + 6.0)
+            painter.setPen(QPen(QColor(255, 255, 255, 104 if active else 48), 0.86))
+            painter.setBrush(QColor(255, 255, 255, 34 if active else 13))
             painter.drawEllipse(point, radius, radius)
 
             font = QFont()
@@ -1042,26 +1080,42 @@ class _AnswerMaterialSlot(QFrame):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-        tone = self._STATE_TONES.get(self._state, theme.FG_DIM)
         active = self._state != "submitted"
+        engaged = active and (self._input.hasFocus() or self._state == "grading")
 
-        _paint_panel_field(
-            painter,
-            rect,
-            fill_alpha=7 if active else 4,
-            frame_alpha=42 if active else 18,
-            signal_alpha=24 if active else 10,
-            corner=11.0,
+        if engaged:
+            glow = QRadialGradient(QPointF(rect.left() + 34, rect.center().y()), max(82.0, rect.width() * 0.28))
+            glow.setColorAt(0.0, QColor(255, 255, 255, 12 if self._state == "grading" else 8))
+            glow.setColorAt(0.36, QColor(174, 231, 255, 5))
+            glow.setColorAt(1.0, QColor(255, 255, 255, 0))
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QBrush(glow))
+            painter.drawRoundedRect(rect.adjusted(0.5, 1, -0.5, -1), 8.0, 8.0)
+
+        painter.setPen(QPen(QColor(255, 255, 255, 18 if engaged else 9 if active else 5), 0.64))
+        painter.drawLine(
+            QPointF(rect.left() + 4, rect.top() + 0.4),
+            QPointF(min(rect.left() + 178, rect.right() - 82), rect.top() + 0.4),
+        )
+        painter.setPen(QPen(QColor(174, 231, 255, 12 if engaged else 6), 0.58))
+        painter.drawLine(
+            QPointF(max(rect.right() - 96, rect.left() + 190), rect.top() + 0.4),
+            QPointF(rect.right() - 4, rect.top() + 0.4),
         )
 
         painter.setPen(Qt.PenStyle.NoPen)
-        _ = tone
-        painter.setBrush(QColor(255, 255, 255, 126 if self._state == "grading" else 60))
-        painter.drawRect(QRectF(rect.left() + 2, rect.top() + 9, 1.2, rect.height() - 18))
+        painter.setBrush(QColor(255, 255, 255, 104 if self._state == "grading" else 46))
+        painter.drawRect(QRectF(rect.left() + 2, rect.top() + 8, 1.0, rect.height() - 16))
 
-        floor = QRectF(rect.left() + 13, rect.bottom() - 7, rect.width() - 26, 1.8)
-        painter.setBrush(QColor(255, 255, 255, 28 if active else 12))
-        painter.drawRect(floor)
+        painter.setPen(QPen(QColor(255, 255, 255, 14 if active else 6), 0.64))
+        painter.drawLine(
+            QPointF(rect.left() + 13, rect.bottom() - 6),
+            QPointF(min(rect.left() + 160, rect.right() - 70), rect.bottom() - 6),
+        )
+        if self._state == "grading":
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(255, 255, 255, 84))
+            painter.drawEllipse(QPointF(rect.right() - 20, rect.center().y()), 1.6, 1.6)
         painter.end()
 
 
@@ -1313,10 +1367,11 @@ class PredictOutputWidget(_DematerializedFrame):
         v.addWidget(self._feedback_view)
 
     def _pill_qss(self, color: str, background: str | None = None) -> str:
+        _ = background
         return (
-            f"color: {color}; background: {background or 'rgba(255,255,255,10)'}; "
-            "border: none; border-top: 1px solid rgba(255,255,255,22); "
-            "border-bottom: 1px solid rgba(255,255,255,9); "
+            f"color: {color}; background: transparent; "
+            "border: none; border-left: 1px solid rgba(255,255,255,26); "
+            "border-right: 1px solid rgba(255,255,255,8); "
             "padding: 5px 9px; font-size: 11px; font-weight: 600;"
         )
 
@@ -1326,6 +1381,40 @@ class PredictOutputWidget(_DematerializedFrame):
             self._hint_btn.setToolTip(self._hint_text)
             self._hint_btn.setAccessibleDescription(f"例题提示: {self._hint_text}")
             self._hint_btn.setEnabled(False)
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        QFrame.paintEvent(self, event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        engaged = self._hovered or self._answered or self._grade_indicator is not None or self.hasFocus()
+
+        if engaged:
+            field = QRadialGradient(QPointF(rect.right() - 118, rect.top() + 42), max(140.0, rect.width() * 0.48))
+            field.setColorAt(0.0, QColor(255, 255, 255, 9 if self._grade_indicator is not None else 6))
+            field.setColorAt(0.32, QColor(174, 231, 255, 4))
+            field.setColorAt(1.0, QColor(255, 255, 255, 0))
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QBrush(field))
+            painter.drawRoundedRect(rect.adjusted(0.0, 0.5, -0.0, -0.5), 10.0, 10.0)
+
+        painter.setPen(QPen(QColor(255, 255, 255, 18 if engaged else 8), 0.72))
+        painter.drawLine(QPointF(rect.left() + 10, rect.top() + 0.4), QPointF(rect.left() + 132, rect.top() + 0.4))
+        painter.setPen(QPen(QColor(174, 231, 255, 13 if self._grade_indicator is not None else 6), 0.62))
+        painter.drawLine(QPointF(rect.right() - 144, rect.top() + 0.4), QPointF(rect.right() - 10, rect.top() + 0.4))
+
+        painter.setPen(QPen(QColor(255, 255, 255, 7 if engaged else 3), 0.58))
+        painter.drawLine(QPointF(rect.left() + 28, rect.bottom() - 0.5), QPointF(rect.left() + 146, rect.bottom() - 0.5))
+
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(255, 255, 255, 66 if self._grade_indicator is not None else 46 if engaged else 28))
+        painter.drawRect(QRectF(rect.left() + 1.2, rect.top() + 18, 1.0, min(66.0, rect.height() - 36)))
+
+        for index, x_ratio in enumerate((0.36, 0.62, 0.84)):
+            dot = QPointF(rect.left() + rect.width() * x_ratio, rect.top() + 0.4)
+            painter.setBrush(QColor(255, 255, 255, 36 if engaged or index == 0 else 18))
+            painter.drawEllipse(dot, 1.0, 1.0)
+        painter.end()
 
     def _show_grading_state(self) -> None:
         self._submit_btn.setEnabled(False)

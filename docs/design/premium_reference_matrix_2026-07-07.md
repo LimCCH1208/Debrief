@@ -66,6 +66,10 @@ Vercel, and Nothing without feeling cheap.
   stacked content cards: default paragraphs keep only a faint reading spine,
   text, and the small review node, while hover or inline review expands a
   restrained local surface.
+- Lesson validation now behaves like a black-field verification bench rather
+  than a nested gray card: exercise state pills, answer input, grading signal,
+  and validation path use short coordinate lines, local glow, and sparse nodes
+  so the code remains the main object.
 - The agent discovery entry now opens as a project-memory intake scene:
   Raycast-like command hierarchy on the left, a Vercel/Spline-inspired source
   graph as the single hero object, and unified agent source apertures instead
