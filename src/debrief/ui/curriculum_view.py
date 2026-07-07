@@ -124,16 +124,17 @@ class _ProjectHandoffRail(QFrame):
 
         for idx, (code, value, point) in enumerate(nodes):
             active = idx == 1
-            radius = 7.0 if active else 5.2
-            node_rect = QRectF(point.x() - radius, point.y() - radius, radius * 2, radius * 2)
+            size = 12.5 if active else 9.5
+            node_rect = QRectF(point.x() - size / 2, point.y() - size / 2, size, size)
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QColor(0, 0, 0, 28))
-            painter.drawEllipse(node_rect.translated(0.8, 1.1))
+            painter.drawRect(node_rect.translated(0.8, 1.1))
             painter.setBrush(QColor(232, 236, 239, 30 if active else 12))
             painter.setPen(QPen(QColor(255, 255, 255, 90 if active else 38), 0.9))
-            painter.drawEllipse(node_rect)
+            painter.drawRect(node_rect)
             painter.setPen(QPen(QColor(255, 255, 255, 40 if active else 18), 0.8))
-            painter.drawLine(QPointF(point.x() - radius + 2, point.y()), QPointF(point.x() + radius - 2, point.y()))
+            painter.drawLine(QPointF(node_rect.left() + 2, point.y()), QPointF(node_rect.right() - 2, point.y()))
+            painter.drawLine(QPointF(point.x(), node_rect.top() + 2), QPointF(point.x(), node_rect.bottom() - 2))
 
             code_size = _pixel_text_size(code, scale=1)
             _draw_pixel_text(
@@ -244,10 +245,10 @@ class _LessonProgressRail(QProgressBar):
             for idx in range(maximum):
                 x = track.left() + track.width() * idx / max(1, maximum - 1)
                 completed = idx < self.value()
-                radius = 2.4 if completed else 1.8
                 painter.setPen(QPen(QColor(255, 255, 255, 72 if completed else 28), 0.8))
                 painter.setBrush(QColor(255, 255, 255, 150 if completed else 34))
-                painter.drawEllipse(QPointF(x, track.center().y()), radius, radius)
+                size = 4.4 if completed else 3.2
+                painter.drawRect(QRectF(x - size / 2, track.center().y() - size / 2, size, size))
 
         text = self.format() or f"{self.value()}/{maximum}"
         pixel = f"PATH {self.value():02d}/{maximum:02d}"
@@ -288,7 +289,7 @@ def _lesson_meta(spec: LessonSpec) -> str:
 
 
 class _LessonNodeGlyph(QFrame):
-    """Compact material node for one lesson in the repair path list."""
+    """Compact source-port node for one lesson in the repair path list."""
 
     def __init__(self, spec: LessonSpec, index: int, parent=None):
         super().__init__(parent)
@@ -297,7 +298,8 @@ class _LessonNodeGlyph(QFrame):
         self._active = False
         self._hover = False
         self.setFixedSize(38, 42)
-        self.setAccessibleName(f"课程节点 {index + 1:02d}")
+        self.setAccessibleName(f"课程 source-port {index + 1:02d}")
+        self.setAccessibleDescription(f"课程 source-port 节点: {_status_code(spec.status)}; {_lesson_meta(spec)}")
         self.setStyleSheet("background: transparent;")
 
     def set_active(self, active: bool) -> None:
@@ -310,6 +312,9 @@ class _LessonNodeGlyph(QFrame):
             self._hover = hover
             self.update()
 
+    def uses_source_port(self) -> bool:
+        return True
+
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)
         painter = QPainter(self)
@@ -319,37 +324,56 @@ class _LessonNodeGlyph(QFrame):
         _ = status_label
         tone_color = QColor(tone)
 
-        center = QPointF(rect.center().x(), rect.top() + 18.5)
-        radius = 15.0
         engaged = self._active or self._hover
-        painter.setPen(Qt.PenStyle.NoPen)
+        port = QRectF(rect.left() + 3.0, rect.top() + 3.0, rect.width() - 6.0, 28.0)
         if engaged:
-            glow = QRadialGradient(center, radius * 1.55)
-            glow.setColorAt(0.0, QColor(174, 231, 255, 18 if self._active else 9))
-            glow.setColorAt(0.42, QColor(255, 255, 255, 6 if self._active else 3))
-            glow.setColorAt(1.0, QColor(255, 255, 255, 0))
-            painter.setBrush(QBrush(glow))
-            painter.drawEllipse(center, radius * 1.55, radius * 1.55)
+            wash = QLinearGradient(port.topLeft(), port.bottomRight())
+            wash.setColorAt(0.0, QColor(255, 255, 255, 14 if self._active else 7))
+            wash.setColorAt(0.42, QColor(174, 231, 255, 8 if self._active else 3))
+            wash.setColorAt(1.0, QColor(255, 255, 255, 0))
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QBrush(wash))
+            painter.drawRect(port.adjusted(1.0, 1.0, -1.0, -1.0))
 
-        painter.setBrush(QColor(2, 3, 4, 172 if engaged else 96))
-        painter.setPen(QPen(QColor(255, 255, 255, 76 if self._active else 44 if self._hover else 22), 0.76))
-        painter.drawEllipse(center, radius, radius)
-
-        orbit_pen = QPen(QColor(255, 255, 255, 30 if self._active else 20 if self._hover else 12), 0.58)
-        painter.setPen(orbit_pen)
+        corner = 5.2
         painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.drawEllipse(center, radius * 0.58, radius * 0.28)
-        painter.drawEllipse(center, radius * 0.28, radius * 0.58)
+        painter.setPen(QPen(QColor(255, 255, 255, 82 if self._active else 44 if self._hover else 20), 0.66))
+        painter.drawLine(port.topLeft(), QPointF(port.left() + corner, port.top()))
+        painter.drawLine(port.topLeft(), QPointF(port.left(), port.top() + corner))
+        painter.drawLine(QPointF(port.right() - corner, port.top()), port.topRight())
+        painter.drawLine(port.topRight(), QPointF(port.right(), port.top() + corner))
+        painter.drawLine(QPointF(port.left(), port.bottom() - corner), port.bottomLeft())
+        painter.drawLine(port.bottomLeft(), QPointF(port.left() + corner, port.bottom()))
+        painter.drawLine(QPointF(port.right() - corner, port.bottom()), port.bottomRight())
+        painter.drawLine(port.bottomRight(), QPointF(port.right(), port.bottom() - corner))
+
+        bus_alpha = 40 if self._active else 22 if self._hover else 11
+        painter.setPen(QPen(QColor(255, 255, 255, bus_alpha), 0.54))
+        painter.drawLine(QPointF(port.left() + 6.0, port.top() + 5.0), QPointF(port.right() - 6.0, port.top() + 5.0))
+        painter.drawLine(QPointF(port.left() + 5.0, port.bottom() - 5.0), QPointF(port.right() - 5.0, port.bottom() - 5.0))
 
         concepts = min(4, len(getattr(self.spec, "concept_refs", []) or []))
         refs = min(3, len(getattr(self.spec, "user_code_refs", []) or []))
         ladder_count = max(2, min(5, concepts + refs))
+        left = port.left() + 6.0
+        right = port.right() - 6.0
+        top = port.top() + 8.0
+        bottom = port.bottom() - 8.0
+        center = port.center()
+        painter.setPen(QPen(QColor(255, 255, 255, 18 if engaged else 8), 0.5))
+        painter.drawLine(QPointF(center.x(), top - 2.0), QPointF(center.x(), bottom + 2.0))
+        painter.drawLine(QPointF(left, center.y()), QPointF(right, center.y()))
         for i in range(ladder_count):
             t = i / max(1, ladder_count - 1)
-            y = center.y() - 9.2 + 18.4 * t
-            wave = math.sin(t * math.tau) * 5.1
-            painter.setPen(QPen(QColor(255, 255, 255, 20 if engaged else 10), 0.54))
-            painter.drawLine(QPointF(center.x() - wave, y), QPointF(center.x() + wave, y))
+            x = left + (right - left) * t
+            y = top + (bottom - top) * (0.18 + 0.64 * ((i + self._index) % 2))
+            painter.setPen(QPen(QColor(255, 255, 255, 24 if engaged else 10), 0.46))
+            painter.drawLine(QPointF(x, top), QPointF(x, bottom))
+            hot = i < max(1, concepts)
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(246, 248, 250, 94 if hot and self._active else 48 if hot else 24))
+            size = 2.4 if hot else 1.8
+            painter.drawRect(QRectF(x - size / 2, y - size / 2, size, size))
 
         node_text = f"{self._index + 1:02d}"
         node_size = _pixel_text_size(node_text, scale=2)
@@ -361,10 +385,10 @@ class _LessonNodeGlyph(QFrame):
             color=QColor(theme.FG if self._active else theme.FG_DIM),
         )
 
-        dock = QRectF(rect.center().x() - 13, rect.bottom() - 6.5, 26, 4.2)
+        dock = QRectF(rect.center().x() - 13, rect.bottom() - 6.2, 26, 3.8)
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QColor(255, 255, 255, 78 if self._active else 24))
-        painter.drawRoundedRect(dock, 2.1, 2.1)
+        painter.drawRect(dock)
         painter.setPen(QPen(_color(tone_color, 26 if self._active else 10), 0.58))
         painter.drawLine(QPointF(dock.left() + 3, dock.center().y()), QPointF(dock.right() - 3, dock.center().y()))
         painter.end()
@@ -529,7 +553,7 @@ class _LessonRowCard(QFrame):
         for node_y in (rect.top() + 10, rect.bottom() - 10):
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QColor(246, 248, 250, 48 if self._active else 22 if self._hover else 10))
-            painter.drawEllipse(QPointF(path_x, node_y), 1.05, 1.05)
+            painter.drawRect(QRectF(path_x - 0.9, node_y - 0.9, 1.8, 1.8))
 
         spine_x = rect.left() + 14
         painter.setPen(QPen(QColor(255, 255, 255, 10 if self._active else 4), 0.46))
@@ -554,8 +578,8 @@ class _LessonRowCard(QFrame):
             mark_color = QColor(255, 255, 255) if active_mark else QColor(theme.FG_DIM)
             painter.setPen(QPen(_color(mark_color, 72 if self._active else 36), 0.64))
             painter.setBrush(_color(mark_color, 42 if self._active else 16))
-            radius = 1.9 if active_mark else 1.45
-            painter.drawEllipse(QPointF(x, rail_y), radius, radius)
+            size = 3.6 if active_mark else 2.6
+            painter.drawRect(QRectF(x - size / 2, rail_y - size / 2, size, size))
 
         painter.end()
 
@@ -638,8 +662,8 @@ class _LessonPartHeader(QFrame):
             active = index == 0
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QColor(246, 248, 250, 64 if active else 28))
-            radius = 1.35 if active else 1.0
-            painter.drawEllipse(QPointF(x, rect.center().y()), radius, radius)
+            size = 2.6 if active else 1.9
+            painter.drawRect(QRectF(x - size / 2, rect.center().y() - size / 2, size, size))
         painter.end()
 
 
@@ -713,7 +737,8 @@ class _SidebarSignalStrip(QFrame):
             node = QColor(255, 255, 255, alpha)
             painter.setPen(QPen(node, 1.2))
             painter.setBrush(QColor(255, 255, 255, 12))
-            painter.drawEllipse(QPointF(x, y), 4.5 if i == 1 else 3.5, 4.5 if i == 1 else 3.5)
+            size = 8.2 if i == 1 else 6.4
+            painter.drawRect(QRectF(x - size / 2, y - size / 2, size, size))
 
         pulse_x = xs[0] + (xs[-1] - xs[0]) * self._phase
         pulse = QColor(255, 255, 255, 88 if self._active else 42)
@@ -721,7 +746,7 @@ class _SidebarSignalStrip(QFrame):
         painter.drawLine(QPointF(max(xs[0], pulse_x - rect.width() * 0.12), y), QPointF(pulse_x, y))
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(pulse)
-        painter.drawEllipse(QPointF(pulse_x, y), 2.0, 2.0)
+        painter.drawRect(QRectF(pulse_x - 1.5, y - 1.5, 3.0, 3.0))
         painter.end()
 
 

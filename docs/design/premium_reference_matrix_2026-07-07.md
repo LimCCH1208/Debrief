@@ -218,6 +218,10 @@ Spline, Vercel, and Nothing without feeling cheap.
   bottom navigation, live status, evidence progress, and XP rank all move from
   circular glows and widget capsules into one bracketed source-port runway with
   straight Linear-like evidence lines and motion only on the active command.
+- The curriculum path now inherits the same shell language: lesson-list number
+  orbits, top handoff nodes, progress ticks, and row evidence marks become
+  bracketed source-port nodes and square micro-signals, so the course sidebar
+  reads as a precise learning command path instead of a separate card system.
 
 ## Visual Evidence Captured
 
