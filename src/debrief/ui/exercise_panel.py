@@ -1008,6 +1008,60 @@ class _PracticeOutputFrame(QFrame):
         painter.end()
 
 
+class _PracticeOutputLedger(QTextEdit):
+    """Black-field sandbox receipt view."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setAccessibleName("练习运行输出")
+        self.setReadOnly(True)
+        self.setFrameShape(QFrame.Shape.NoFrame)
+        self.setAutoFillBackground(False)
+        self.viewport().setAutoFillBackground(False)
+        f = QFont()
+        families = [name.strip().strip('"') for name in theme.FONT_MONO.split(",")]
+        f.setFamilies(families)
+        f.setStyleHint(QFont.StyleHint.Monospace)
+        f.setPointSize(10)
+        self.setFont(f)
+        self.setStyleSheet(
+            f"QTextEdit {{ background-color: rgba(0,0,0,0); color: {theme.FG}; "
+            "border: 0px solid rgba(0,0,0,0); padding: 9px; "
+            "selection-background-color: rgba(255,255,255,28); }"
+            "QTextEdit QScrollBar:vertical { background: transparent; width: 8px; margin: 4px 1px 4px 1px; }"
+            "QTextEdit QScrollBar::handle:vertical { background: rgba(255,255,255,34); min-height: 30px; }"
+            "QTextEdit QScrollBar::handle:vertical:hover { background: rgba(255,255,255,58); }"
+            "QTextEdit QScrollBar::add-line:vertical, QTextEdit QScrollBar::sub-line:vertical { height: 0px; }"
+            "QTextEdit QScrollBar::add-page:vertical, QTextEdit QScrollBar::sub-page:vertical { background: transparent; }"
+        )
+        self.setPlaceholderText("运行结果会出现在这里")
+
+    def uses_source_ports(self) -> bool:
+        return True
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        painter = QPainter(self.viewport())
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.viewport().rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        if rect.width() > 0 and rect.height() > 0:
+            _paint_source_field_surface(painter, rect, fill_alpha=1, edge_alpha=7)
+            field = rect.adjusted(16, 14, -16, -14)
+            painter.setPen(QPen(QColor(255, 255, 255, 5), 0.5))
+            for index in range(1, 4):
+                x = field.left() + field.width() * index / 4
+                painter.drawLine(QPointF(x, field.top()), QPointF(x, field.bottom()))
+            for index in range(1, 3):
+                y = field.top() + field.height() * index / 3
+                painter.drawLine(QPointF(field.left(), y), QPointF(field.right(), y))
+            painter.setPen(Qt.PenStyle.NoPen)
+            for index in range(7):
+                hot = index in {1, 4}
+                painter.setBrush(QColor(255, 255, 255, 25 if hot else 9))
+                painter.drawRect(QRectF(rect.left() + 14 + index * 8, rect.top() + 12, 2.2, 2.2))
+        painter.end()
+        super().paintEvent(event)
+
+
 class ExercisePanel(QWidget):
     """真练习区: 编辑 + Run + 输出"""
     attempt_finished = Signal(str, str, str, int, int)  # code, stdout, stderr, exit_code, elapsed_ms
@@ -1107,20 +1161,7 @@ class ExercisePanel(QWidget):
         self._output_empty = _PracticeOutputEmptyField()
         self._output_stack.addWidget(self._output_empty)
 
-        self._output = QTextEdit()
-        self._output.setAccessibleName("练习运行输出")
-        self._output.setReadOnly(True)
-        f = QFont()
-        families = [name.strip().strip('"') for name in theme.FONT_MONO.split(",")]
-        f.setFamilies(families)
-        f.setStyleHint(QFont.StyleHint.Monospace)
-        f.setPointSize(10)
-        self._output.setFont(f)
-        self._output.setStyleSheet(
-            f"QTextEdit {{ background-color: rgba(0,0,0,0); color: {theme.FG}; "
-            "border: 0px solid rgba(0,0,0,0); padding: 8px; }"
-        )
-        self._output.setPlaceholderText("运行结果会出现在这里")
+        self._output = _PracticeOutputLedger()
         self._output_stack.addWidget(self._output)
         self._show_output_empty("idle")
         output_layout.addWidget(self._output_stack_host, 1)
@@ -1193,6 +1234,7 @@ class ExercisePanel(QWidget):
             self._output_signal.set_mode("blocked", f"禁用关键字 {bad}")
             self._show_output_text()
             self._output.setPlainText(
+                "RUN RECEIPT / BLOCKED / PYTHON - SANDBOX - OUTPUT\n\n"
                 f"沙箱拦截\n禁用关键字: {bad}\n\n"
                 "这类调用可能访问系统、网络或文件。换成纯 Python/标准库练习后再运行。"
             )
@@ -1266,6 +1308,13 @@ class ExercisePanel(QWidget):
 
 def _format_run_receipt(exit_code: int, stdout: str, stderr: str, elapsed_ms: int) -> str:
     parts: list[str] = []
+    if exit_code == 0 and not stderr:
+        state = "PASS"
+    elif exit_code == -1:
+        state = "TIMEOUT"
+    else:
+        state = "FAIL"
+    parts.append(f"RUN RECEIPT / {state} / PYTHON - SANDBOX - OUTPUT")
     if stdout:
         parts.append("[stdout]\n" + stdout.rstrip())
     if stderr:

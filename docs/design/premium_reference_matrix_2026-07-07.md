@@ -706,6 +706,11 @@ Spline, Vercel, and Nothing without feeling cheap.
 - Practice output empty states now use source status nodes instead of badges:
   idle and syntax-repair labels share the same top/bottom source-line styling
   as runtime/output nodes, so validation reads as one sandbox ledger.
+- Practice run output now uses `PracticeOutputLedger` instead of a bare text
+  console: stdout, stderr, exit code, and elapsed time remain copyable text, but
+  the viewport paints a black-field receipt grid and every result starts with a
+  `RUN RECEIPT / PASS|FAIL|TIMEOUT|BLOCKED` marker. The practice loop therefore
+  ends as evidence, not a generic terminal dump.
 - Code evidence intake now follows the same source-node rule: the empty reader
   status label is a code-evidence source node rather than a badge, keeping the
   first code viewport state aligned with the later file index and route strip.

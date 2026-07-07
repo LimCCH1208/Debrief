@@ -18,6 +18,7 @@ def test_exercise_panel_updates_verification_states(monkeypatch) -> None:
         ExercisePanel,
         _PracticeCodeInputShell,
         _PracticeHeaderFrame,
+        _PracticeOutputLedger,
         _PracticeOutputSignal,
         _PracticeSandboxBench,
         _RunCommandButton,
@@ -44,6 +45,10 @@ def test_exercise_panel_updates_verification_states(monkeypatch) -> None:
         assert panel._limit_node.accessibleName() == "练习限制源节点"
         assert panel._run_state_node.accessibleName() == "练习运行状态源节点"
         assert panel._output_state_node.accessibleName() == "练习输出状态源节点"
+        assert isinstance(panel._output, _PracticeOutputLedger)
+        assert panel._output.accessibleName() == "练习运行输出"
+        assert panel._output.uses_source_ports()
+        assert "selection-background-color" in panel._output.styleSheet()
         assert "border-radius" not in panel._run_state_node.styleSheet()
         assert isinstance(panel._editor_shell, _PracticeCodeInputShell)
         assert panel._editor_shell.accessibleName() == "练习代码输入舱"
@@ -75,6 +80,7 @@ def test_exercise_panel_updates_verification_states(monkeypatch) -> None:
         assert panel._output_state_node.text() == "沙箱拦截"
         assert panel._output_signal._mode == "blocked"
         assert panel._output_stack.currentWidget() is panel._output
+        assert "RUN RECEIPT / BLOCKED" in panel._output.toPlainText()
         assert "禁用关键字: subprocess" in panel._output.toPlainText()
         assert panel._sandbox_bench.accessibleDescription() == "练习验证台已拦截危险调用"
 
@@ -86,6 +92,7 @@ def test_exercise_panel_updates_verification_states(monkeypatch) -> None:
         assert panel._output_state_node.text() == "通过"
         assert panel._output_signal._mode == "passed"
         assert panel._output_stack.currentWidget() is panel._output
+        assert "RUN RECEIPT / PASS" in panel._output.toPlainText()
         assert "[stdout]" in panel._output.toPlainText()
         assert "exit_code=0 · 24ms" in panel._output.toPlainText()
         assert emitted == [(0, 24)]
@@ -95,6 +102,7 @@ def test_exercise_panel_updates_verification_states(monkeypatch) -> None:
         assert panel._run_state_node.text() == "未通过"
         assert panel._output_state_node.text() == "退出码 2"
         assert panel._output_signal._mode == "failed"
+        assert "RUN RECEIPT / FAIL" in panel._output.toPlainText()
         assert "[stderr]" in panel._output.toPlainText()
         assert "boom" in panel._output.toPlainText()
         assert panel._sandbox_bench.accessibleDescription() == "练习验证台运行未通过"
@@ -155,6 +163,8 @@ def test_exercise_panel_source_ports_do_not_use_round_visual_language() -> None:
 
     assert "_PracticeRepairStrip" in source
     assert "_PracticeOutputEmptyField" in source
+    assert "_PracticeOutputLedger" in source
+    assert "RUN RECEIPT /" in source
     assert "_paint_source_field_surface" in source
     assert "_paint_source_scan_spine" in source
     assert "_paint_source_scan_lines" not in source
