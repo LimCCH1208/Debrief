@@ -11,7 +11,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import (
-    QBrush, QColor, QFont, QLinearGradient, QPainter, QPainterPath, QPen, QPolygonF, QRadialGradient,
+    QBrush, QColor, QFont, QLinearGradient, QPainter, QPainterPath, QPen, QPolygonF,
 )
 from PySide6.QtWidgets import (
     QFrame, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QSizePolicy,
@@ -112,6 +112,55 @@ def _paint_product_surface(
     painter.setBrush(Qt.BrushStyle.NoBrush)
     painter.setPen(QPen(QColor(255, 255, 255, edge_alpha + (16 if active else 0)), 0.8))
     painter.drawRoundedRect(rect, radius, radius)
+
+
+def _paint_source_port(
+    painter: QPainter,
+    port: QRectF,
+    *,
+    active: bool = False,
+    engaged: bool = False,
+    tone: str | QColor = theme.FG,
+) -> None:
+    """Draw a crisp source-memory port used by entry, diagnosis, and repair surfaces."""
+    tone_color = QColor(tone)
+    if active or engaged:
+        wash = QLinearGradient(port.topLeft(), port.bottomRight())
+        wash.setColorAt(0.0, QColor(255, 255, 255, 12 if active else 7))
+        wash.setColorAt(0.50, _with_alpha(tone_color, 9 if active else 4))
+        wash.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QBrush(wash))
+        painter.drawRect(port.adjusted(1.0, 1.0, -1.0, -1.0))
+
+    corner = min(5.0, max(2.4, port.width() * 0.24))
+    frame_alpha = 112 if engaged else 84 if active else 44
+    cross_alpha = 54 if engaged else 34 if active else 15
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    painter.setPen(QPen(_with_alpha(tone_color, frame_alpha), 0.70))
+    painter.drawLine(port.topLeft(), QPointF(port.left() + corner, port.top()))
+    painter.drawLine(port.topLeft(), QPointF(port.left(), port.top() + corner))
+    painter.drawLine(QPointF(port.right() - corner, port.top()), port.topRight())
+    painter.drawLine(port.topRight(), QPointF(port.right(), port.top() + corner))
+    painter.drawLine(QPointF(port.left(), port.bottom() - corner), port.bottomLeft())
+    painter.drawLine(port.bottomLeft(), QPointF(port.left() + corner, port.bottom()))
+    painter.drawLine(QPointF(port.right() - corner, port.bottom()), port.bottomRight())
+    painter.drawLine(port.bottomRight(), QPointF(port.right(), port.bottom() - corner))
+    painter.setPen(QPen(_with_alpha(tone_color, cross_alpha), 0.52))
+    painter.drawLine(
+        QPointF(port.left() + corner, port.center().y()),
+        QPointF(port.right() - corner, port.center().y()),
+    )
+    painter.drawLine(
+        QPointF(port.center().x(), port.top() + corner),
+        QPointF(port.center().x(), port.bottom() - corner),
+    )
+
+
+def _paint_signal_pixel(painter: QPainter, point: QPointF, size: float, color: QColor) -> None:
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(color)
+    painter.drawRect(QRectF(point.x() - size / 2, point.y() - size / 2, size, size))
 
 
 def _clip_line(text: str, limit: int) -> str:
@@ -302,6 +351,9 @@ class _HeroSignalField(QFrame):
     def sizeHint(self) -> QSize:
         return QSize(392, 166)
 
+    def uses_source_ports(self) -> bool:
+        return True
+
     def showEvent(self, event):  # noqa: N802 - Qt override
         super().showEvent(event)
         self._reduced_motion = theme.reduce_motion_enabled()
@@ -332,14 +384,14 @@ class _HeroSignalField(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
 
-        painter.setPen(Qt.PenStyle.NoPen)
         inner = rect.adjusted(12, 9, -12, -11)
-        field_wash = QRadialGradient(QPointF(inner.center().x() + inner.width() * 0.08, inner.center().y()), inner.width() * 0.48)
-        field_wash.setColorAt(0.0, QColor(255, 255, 255, 7))
-        field_wash.setColorAt(0.40, QColor(142, 174, 197, 4))
-        field_wash.setColorAt(1.0, QColor(255, 255, 255, 0))
+        field_wash = QLinearGradient(inner.topLeft(), inner.bottomRight())
+        field_wash.setColorAt(0.0, QColor(255, 255, 255, 4))
+        field_wash.setColorAt(0.42, QColor(255, 255, 255, 1))
+        field_wash.setColorAt(1.0, QColor(0, 0, 0, 18))
+        painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QBrush(field_wash))
-        painter.drawEllipse(inner.adjusted(inner.width() * 0.08, 2, -inner.width() * 0.08, -2))
+        painter.drawRoundedRect(inner.adjusted(inner.width() * 0.08, 2, -inner.width() * 0.08, -2), 9.0, 9.0)
 
         top_edge = QLinearGradient(QPointF(inner.left(), inner.top()), QPointF(inner.right(), inner.top()))
         top_edge.setColorAt(0.0, QColor(255, 255, 255, 0))
@@ -419,13 +471,6 @@ class _HeroSignalField(QFrame):
             nodes.append((source_id, label, point, radius, pulse))
 
         center = QPointF(inner.center().x() + inner.width() * 0.05, inner.center().y() + 1.5)
-        core = QRadialGradient(center, inner.width() * 0.25)
-        core.setColorAt(0.0, QColor(255, 255, 255, 11))
-        core.setColorAt(0.44, QColor(174, 231, 255, 5))
-        core.setColorAt(1.0, QColor(255, 255, 255, 0))
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QBrush(core))
-        painter.drawEllipse(center, inner.width() * 0.28, inner.height() * 0.40)
         self._paint_debrief_agent_core(painter, center, min(inner.width() * 0.095, inner.height() * 0.34))
 
         horizon_y = inner.bottom() - 33
@@ -500,29 +545,31 @@ class _HeroSignalField(QFrame):
         painter.setPen(QPen(QColor(255, 255, 255, 16), 0.58))
         painter.drawLine(QPointF(left, line_y), QPointF(right, line_y))
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(242, 242, 247, 136))
-        painter.drawEllipse(QPointF(pulse_x, line_y), 1.45, 1.45)
+        _paint_signal_pixel(painter, QPointF(pulse_x, line_y), 3.0, QColor(242, 242, 247, 136))
 
         painter.end()
 
     def _paint_debrief_agent_core(self, painter: QPainter, center: QPointF, radius: float) -> None:
         pulse = 0.0 if self._reduced_motion else (1 + math.sin(self._phase * 0.9)) / 2
-        core_rect = QRectF(center.x() - radius, center.y() - radius * 0.78, radius * 2, radius * 1.56)
+        core_rect = QRectF(center.x() - radius, center.y() - radius * 0.86, radius * 2, radius * 1.72)
+        field = core_rect.adjusted(-radius * 1.18, -radius * 0.58, radius * 1.18, radius * 0.58)
 
-        halo = QRadialGradient(center, radius * (2.6 + pulse * 0.18))
-        halo.setColorAt(0.0, QColor(255, 255, 255, 18))
-        halo.setColorAt(0.35, QColor(174, 231, 255, 7))
-        halo.setColorAt(1.0, QColor(255, 255, 255, 0))
+        active_alpha = 12 + int(pulse * 5)
+        wash = QLinearGradient(field.topLeft(), field.bottomRight())
+        wash.setColorAt(0.0, QColor(255, 255, 255, active_alpha))
+        wash.setColorAt(0.42, QColor(255, 255, 255, 3))
+        wash.setColorAt(1.0, QColor(255, 255, 255, 0))
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QBrush(halo))
-        painter.drawEllipse(center, radius * 2.5, radius * 1.22)
+        painter.setBrush(QBrush(wash))
+        painter.drawRoundedRect(field, 8.0, 8.0)
 
         painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(QPen(QColor(255, 255, 255, 34), 0.72))
-        painter.drawEllipse(core_rect)
-        painter.setPen(QPen(QColor(255, 255, 255, 16), 0.56))
-        painter.drawEllipse(core_rect.adjusted(radius * 0.28, radius * 0.22, -radius * 0.28, -radius * 0.22))
-        painter.drawLine(QPointF(center.x() - radius * 1.36, center.y()), QPointF(center.x() + radius * 1.36, center.y()))
+        painter.setPen(QPen(QColor(255, 255, 255, 24), 0.70))
+        painter.drawRoundedRect(field.adjusted(1.0, 1.0, -1.0, -1.0), 8.0, 8.0)
+        painter.setPen(QPen(QColor(255, 255, 255, 14), 0.56))
+        painter.drawLine(QPointF(center.x() - radius * 1.58, center.y()), QPointF(center.x() + radius * 1.58, center.y()))
+
+        _paint_source_port(painter, core_rect, active=True, engaged=True, tone=theme.FG)
 
         for index, angle in enumerate((0.12, 1.74, 3.34, 4.92)):
             orbit_angle = angle + (0 if self._reduced_motion else self._phase * (0.06 + index * 0.012))
@@ -530,9 +577,7 @@ class _HeroSignalField(QFrame):
                 center.x() + math.cos(orbit_angle) * radius * 1.16,
                 center.y() + math.sin(orbit_angle) * radius * 0.47,
             )
-            painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(247, 249, 251, 70 + index * 8))
-            painter.drawEllipse(point, 1.15, 1.15)
+            _paint_signal_pixel(painter, point, 2.2, QColor(247, 249, 251, 70 + index * 8))
 
         code = "AGENT"
         code_size = _pixel_text_size(code, scale=1)
@@ -563,46 +608,53 @@ class _HeroSignalField(QFrame):
         )
         intensity = 1.0 if active else 0.64
 
-        glow = QRadialGradient(center, radius * 2.45)
-        glow.setColorAt(0.0, _with_alpha(tone, int(10 + intensity * 22)))
-        glow.setColorAt(0.42, QColor(255, 255, 255, int(4 + intensity * 8)))
-        glow.setColorAt(1.0, QColor(255, 255, 255, 0))
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QBrush(glow))
-        painter.drawEllipse(center, radius * 2.06, radius * 1.64)
-
         aperture = QRectF(
-            center.x() - radius,
-            center.y() - radius,
-            radius * 2,
-            radius * 2,
+            center.x() - radius * 0.86,
+            center.y() - radius * 0.86,
+            radius * 1.72,
+            radius * 1.72,
         )
-        shell = QLinearGradient(aperture.topLeft(), aperture.bottomRight())
-        shell.setColorAt(0.0, QColor(255, 255, 255, int(8 + intensity * 10)))
-        shell.setColorAt(0.46, _with_alpha(tone, int(5 + intensity * 12)))
-        shell.setColorAt(1.0, QColor(0, 0, 0, int(24 + intensity * 22)))
-        painter.setBrush(QBrush(shell))
-        painter.setPen(QPen(QColor(246, 248, 250, int(26 + intensity * 46)), 0.66))
-        painter.drawEllipse(aperture)
+        field = QRectF(
+            center.x() - radius * 1.32,
+            center.y() - radius * 1.08,
+            radius * 2.64,
+            radius * 2.16,
+        )
+        if active:
+            wash = QLinearGradient(field.topLeft(), field.bottomRight())
+            wash.setColorAt(0.0, _with_alpha(tone, int(10 + intensity * 8)))
+            wash.setColorAt(0.46, QColor(255, 255, 255, int(2 + intensity * 4)))
+            wash.setColorAt(1.0, QColor(255, 255, 255, 0))
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QBrush(wash))
+            painter.drawRoundedRect(field, 7.0, 7.0)
 
-        painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(QPen(QColor(255, 255, 255, int(8 + intensity * 18)), 0.45))
-        painter.drawEllipse(
-            aperture.adjusted(radius * 0.38, radius * 0.38, -radius * 0.38, -radius * 0.38)
+        _paint_source_port(
+            painter,
+            aperture,
+            active=active,
+            engaged=active,
+            tone=tone,
         )
+
+        inner = QRectF(
+            center.x() - radius * 0.46,
+            center.y() - radius * 0.46,
+            radius * 0.92,
+            radius * 0.92,
+        )
+        painter.setPen(QPen(QColor(255, 255, 255, int(10 + intensity * 17)), 0.45))
+        painter.drawRect(inner)
         painter.setPen(QPen(_with_alpha(tone, int(30 + intensity * 62)), 0.62))
-        painter.drawArc(aperture.adjusted(1.8, 1.8, -1.8, -1.8), 28 * 16, 88 * 16)
-        painter.setPen(QPen(QColor(255, 255, 255, int(17 + intensity * 28)), 0.48))
-        painter.drawArc(aperture.adjusted(1.8, 1.8, -1.8, -1.8), 212 * 16, 60 * 16)
+        painter.drawLine(QPointF(aperture.left() + 2.0, center.y()), QPointF(inner.left(), center.y()))
+        painter.drawLine(QPointF(inner.right(), center.y()), QPointF(aperture.right() - 2.0, center.y()))
 
         orbit_angle = phase * 0.72 - 0.34
         orbit = QPointF(
-            center.x() + math.cos(orbit_angle) * radius * 0.92,
-            center.y() + math.sin(orbit_angle) * radius * 0.92,
+            center.x() + math.cos(orbit_angle) * radius * 0.66,
+            center.y() + math.sin(orbit_angle) * radius * 0.66,
         )
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(248, 250, 252, int(78 + intensity * 80)))
-        painter.drawEllipse(orbit, 0.92, 0.92)
+        _paint_signal_pixel(painter, orbit, 2.0, QColor(248, 250, 252, int(78 + intensity * 80)))
 
         self._paint_source_sigil(painter, source_id, center, radius, phase, intensity)
 
@@ -649,8 +701,8 @@ class _HeroSignalField(QFrame):
             active_node = int((phase % (math.pi * 2)) / (math.pi * 2) * len(nodes)) % len(nodes)
             for index, node in enumerate(nodes):
                 painter.setPen(QPen(hot if index == active_node else dim, 0.62))
-                node_radius = 0.85 if index == active_node else 0.62
-                painter.drawEllipse(node, node_radius, node_radius)
+                node_size = 2.0 if index == active_node else 1.5
+                _paint_signal_pixel(painter, node, node_size, hot if index == active_node else dim)
         elif source_id == "codex":
             top = QPointF(center.x(), center.y() - radius * 0.58)
             right = QPointF(center.x() + radius * 0.56, center.y() - radius * 0.06)
@@ -728,9 +780,15 @@ class _HeroSignalField(QFrame):
                     center.x() + radius * x,
                     center.y() + math.sin(phase + x) * radius * 0.18,
                 )
-                painter.drawEllipse(point, 0.82, 0.82)
+                _paint_signal_pixel(painter, point, 1.7, dim)
         else:
-            painter.drawEllipse(center, radius * 0.35, radius * 0.35)
+            fallback = QRectF(
+                center.x() - radius * 0.35,
+                center.y() - radius * 0.35,
+                radius * 0.70,
+                radius * 0.70,
+            )
+            painter.drawRect(fallback)
             painter.setPen(QPen(dim, 0.56))
             painter.drawLine(
                 QPointF(center.x() - radius * 0.56, center.y()),
@@ -738,7 +796,6 @@ class _HeroSignalField(QFrame):
             )
 
         painter.restore()
-
 
 class _AgentGlyph(QFrame):
     """Dematerialized source aperture for an AI memory provider."""
@@ -757,6 +814,9 @@ class _AgentGlyph(QFrame):
         self.setAccessibleDescription("统一的 debrief 来源协议核心, 用轨道节点表示 agent 记忆入口")
         self.setToolTip("source protocol core")
         self.setStyleSheet("background: transparent; border: none;")
+
+    def uses_source_ports(self) -> bool:
+        return True
 
     def set_active(self, active: bool) -> None:
         if self._active != active:
@@ -807,13 +867,13 @@ class _AgentGlyph(QFrame):
             phase = 0.18
 
         if self._active or self._hovered:
-            glow = QRadialGradient(center, 34.0)
-            glow.setColorAt(0.0, QColor(255, 255, 255, 14 if self._active else 8))
-            glow.setColorAt(0.42, QColor(174, 231, 255, 5 if self._active else 2))
+            glow = QLinearGradient(port.topLeft(), port.bottomRight())
+            glow.setColorAt(0.0, QColor(255, 255, 255, 11 if self._active else 6))
+            glow.setColorAt(0.52, QColor(255, 255, 255, 3 if self._active else 1))
             glow.setColorAt(1.0, QColor(255, 255, 255, 0))
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QBrush(glow))
-            painter.drawEllipse(center, 34.0, 24.0)
+            painter.drawRoundedRect(port.adjusted(-4.0, -3.0, 4.0, 3.0), 7.0, 7.0)
 
         painter.setBrush(Qt.BrushStyle.NoBrush)
         border = QColor(255, 255, 255, int(16 + intensity * 38))
@@ -839,9 +899,12 @@ class _AgentGlyph(QFrame):
 
         sweep_t = phase % 1.0
         sweep_x = port.left() + 5 + (port.width() - 10) * sweep_t
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(248, 250, 252, int(58 + intensity * 70)))
-        painter.drawEllipse(QPointF(sweep_x, port.center().y()), 0.92, 0.92)
+        _paint_signal_pixel(
+            painter,
+            QPointF(sweep_x, port.center().y()),
+            1.9,
+            QColor(248, 250, 252, int(58 + intensity * 70)),
+        )
 
         self._draw_protocol_sigil(painter, center, intensity)
 
@@ -850,9 +913,12 @@ class _AgentGlyph(QFrame):
         handoff.setColorAt(1.0, QColor(255, 255, 255, 0))
         painter.setPen(QPen(QBrush(handoff), 0.52))
         painter.drawLine(QPointF(port.right() + 2.0, center.y() - 0.2), QPointF(label_x - 4, center.y() - 0.2))
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(245, 248, 250, int(50 + intensity * 96)))
-        painter.drawEllipse(QPointF(label_x - 4, center.y() - 0.2), 1.08, 1.08)
+        _paint_signal_pixel(
+            painter,
+            QPointF(label_x - 4, center.y() - 0.2),
+            2.1,
+            QColor(245, 248, 250, int(50 + intensity * 96)),
+        )
 
         _draw_pixel_text(
             painter,
@@ -922,12 +988,15 @@ class _AgentGlyph(QFrame):
             painter.setPen(QPen(hot, 0.9))
             painter.drawLine(QPointF(center.x() - 3.3, center.y()), QPointF(center.x() + 3.3, center.y()))
             painter.drawLine(QPointF(center.x(), center.y() - 3.1), QPointF(center.x(), center.y() + 3.1))
-            painter.drawEllipse(center, 1.8, 1.8)
+            _paint_signal_pixel(painter, center, 3.0, hot)
             active_node = int(phase * len(nodes)) % len(nodes)
             for index, node in enumerate(nodes):
-                painter.setPen(QPen(hot if index == active_node else dim, 0.92))
-                radius = 1.55 if index == active_node else 1.08
-                painter.drawEllipse(node, radius, radius)
+                _paint_signal_pixel(
+                    painter,
+                    node,
+                    2.6 if index == active_node else 1.9,
+                    hot if index == active_node else dim,
+                )
         elif self._agent_id == "codex":
             top = QPointF(center.x(), center.y() - 11.8)
             right = QPointF(center.x() + 11.2, center.y() - 1.2)
@@ -1009,9 +1078,10 @@ class _AgentGlyph(QFrame):
                 QPointF(center.x() - 11.6, center.y() + 7.8),
                 QPointF(center.x() + 12.4, center.y() + 7.8),
             ):
-                painter.drawEllipse(point, 1.15, 1.15)
+                _paint_signal_pixel(painter, point, 2.2, hot)
         else:
-            painter.drawEllipse(center, 7.0, 7.0)
+            fallback = QRectF(center.x() - 7.0, center.y() - 7.0, 14.0, 14.0)
+            painter.drawRect(fallback)
             painter.setPen(QPen(dim, 0.75))
             painter.drawLine(QPointF(center.x() - 11, center.y()), QPointF(center.x() + 11, center.y()))
             painter.drawLine(QPointF(center.x(), center.y() - 11), QPointF(center.x(), center.y() + 11))
@@ -1038,6 +1108,9 @@ class _ProjectMemoryIndexStrip(QFrame):
         cues = " / ".join(self._cues[:4]) if self._cues else "暂无线索"
         tech = " / ".join(self._tech[:4]) if self._tech else "未知技术"
         return f"记忆点: {cues}; 技术: {tech}; 建议路线: {route}"
+
+    def uses_source_ports(self) -> bool:
+        return True
 
     def _signature(self) -> str:
         parts = []
@@ -1107,11 +1180,15 @@ class _ProjectMemoryIndexStrip(QFrame):
             painter.drawLine(start, end)
 
         for idx, point in enumerate(points):
-            radius = 4.2 if idx in (1, 2) else 3.4
             active = idx in (1, 2)
-            painter.setBrush(QColor(246, 248, 250, 20 if active else 8))
-            painter.setPen(QPen(QColor(255, 255, 255, 96 if active else 54), 0.78))
-            painter.drawEllipse(point, radius, radius)
+            size = 9.8 if active else 8.0
+            _paint_source_port(
+                painter,
+                QRectF(point.x() - size / 2, point.y() - size / 2, size, size),
+                active=active,
+                engaged=active,
+                tone=QColor(246, 248, 250, 96 if active else 54),
+            )
 
         font = QFont()
         font.setPointSize(8)
@@ -1262,6 +1339,9 @@ class _ProjectReplayGate(QFrame):
         self.setAccessibleDescription("点击项目卡进入复盘")
         self.setStyleSheet("background: transparent; border: none;")
 
+    def uses_source_ports(self) -> bool:
+        return True
+
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)
         painter = QPainter(self)
@@ -1288,9 +1368,7 @@ class _ProjectReplayGate(QFrame):
         painter.setPen(QPen(QColor(255, 255, 255, 54), 0.66))
         painter.drawLine(QPointF(rect.right() - 13, arrow_y - 3.5), QPointF(rect.right() - 8, arrow_y))
         painter.drawLine(QPointF(rect.right() - 13, arrow_y + 3.5), QPointF(rect.right() - 8, arrow_y))
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(245, 248, 250, 48))
-        painter.drawEllipse(QPointF(rect.right() - 5.5, arrow_y), 1.0, 1.0)
+        _paint_signal_pixel(painter, QPointF(rect.right() - 5.5, arrow_y), 2.0, QColor(245, 248, 250, 48))
         painter.end()
 
 
@@ -1425,8 +1503,12 @@ class ProjectCard(QFrame):
             painter.setPen(QPen(QColor(theme.FOCUS_RING), 1.0))
             painter.drawRoundedRect(rect.adjusted(1.0, 1.0, -1.0, -1.0), 7.0, 7.0)
         if self._hovered:
-            focus = QRadialGradient(QPointF(rect.right() - 150, rect.center().y()), rect.width() * 0.34)
+            focus = QLinearGradient(
+                QPointF(rect.right() - 240, rect.top() + 18),
+                QPointF(rect.right() - 34, rect.bottom() - 18),
+            )
             focus.setColorAt(0.0, QColor(210, 218, 226, 7))
+            focus.setColorAt(0.54, QColor(210, 218, 226, 2))
             focus.setColorAt(1.0, QColor(210, 218, 226, 0))
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QBrush(focus))
@@ -1515,9 +1597,12 @@ class _ProjectArchiveHeader(QFrame):
             painter.drawLine(QPointF(line_left, rect.center().y()), QPointF(line_right, rect.center().y()))
             for idx in range(3):
                 x = line_left + (line_right - line_left) * idx / 2
-                painter.setPen(Qt.PenStyle.NoPen)
-                painter.setBrush(QColor(246, 248, 250, 70 if idx == 0 else 42))
-                painter.drawEllipse(QPointF(x, rect.center().y()), 1.2, 1.2)
+                _paint_signal_pixel(
+                    painter,
+                    QPointF(x, rect.center().y()),
+                    2.4,
+                    QColor(246, 248, 250, 70 if idx == 0 else 42),
+                )
         painter.setPen(QPen(QColor(255, 255, 255, 7), 0.56))
         painter.drawLine(QPointF(rect.left() + 8, rect.top() + 1), QPointF(rect.left() + 96, rect.top() + 1))
         painter.drawLine(QPointF(rect.left() + 8, rect.bottom() - 1), QPointF(rect.right() - 8, rect.bottom() - 1))
@@ -1537,6 +1622,9 @@ class _DiagnosisReadinessRail(QFrame):
         self.setAccessibleDescription(f"项目索引 -> 知识缺口 -> 课程入口; 建议路线: {route}")
         self.setStyleSheet("background: transparent; border: none;")
 
+    def uses_source_ports(self) -> bool:
+        return True
+
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)
         painter = QPainter(self)
@@ -1555,10 +1643,14 @@ class _DiagnosisReadinessRail(QFrame):
         painter.drawLine(points[0], points[-1])
 
         for index, point in enumerate(points):
-            radius = 4.6 if index == 1 else 4.0
-            painter.setBrush(QColor(236, 240, 242, 108 if index == 1 else 70))
-            painter.setPen(QPen(QColor(255, 255, 255, 126 if index == 1 else 80), 1.0))
-            painter.drawEllipse(point, radius, radius)
+            size = 10.4 if index == 1 else 9.0
+            _paint_source_port(
+                painter,
+                QRectF(point.x() - size / 2, point.y() - size / 2, size, size),
+                active=index == 1,
+                engaged=index == 1,
+                tone=QColor(236, 240, 242, 108 if index == 1 else 70),
+            )
 
         font = QFont()
         font.setPointSize(8)
@@ -1603,6 +1695,9 @@ class _DiagnosisActionGate(QFrame):
         if theme.reduce_motion_enabled():
             self._sync_timer()
 
+    def uses_source_ports(self) -> bool:
+        return True
+
     def _advance(self) -> None:
         self.set_animation_phase(self._phase + 0.014)
 
@@ -1629,9 +1724,7 @@ class _DiagnosisActionGate(QFrame):
         arrow_y = rect.center().y()
         painter.drawLine(QPointF(rect.right() - 18, arrow_y - 4.0), QPointF(rect.right() - 12, arrow_y))
         painter.drawLine(QPointF(rect.right() - 18, arrow_y + 4.0), QPointF(rect.right() - 12, arrow_y))
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(255, 255, 255, 74))
-        painter.drawEllipse(QPointF(rect.right() - 8, arrow_y), 1.1, 1.1)
+        _paint_signal_pixel(painter, QPointF(rect.right() - 8, arrow_y), 2.2, QColor(255, 255, 255, 74))
         painter.end()
 
 
@@ -1711,6 +1804,9 @@ class _DiagnosisLearningOrbit(QFrame):
 
     def sizeHint(self) -> QSize:
         return QSize(430, 222)
+
+    def uses_source_ports(self) -> bool:
+        return True
 
     def showEvent(self, event):  # noqa: N802 - Qt override
         super().showEvent(event)
@@ -1793,17 +1889,22 @@ class _DiagnosisLearningOrbit(QFrame):
         pulse_y = center.y()
         painter.setPen(QPen(QColor(255, 255, 255, 42), 0.92))
         painter.drawLine(QPointF(max(left, pulse_x - rect.width() * 0.10), pulse_y), QPointF(pulse_x, pulse_y))
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(247, 249, 251, 132))
-        painter.drawEllipse(QPointF(pulse_x, pulse_y), 1.55, 1.55)
+        _paint_signal_pixel(painter, QPointF(pulse_x, pulse_y), 3.1, QColor(247, 249, 251, 132))
 
-        aperture_shadow = QRadialGradient(center, radius * 2.85)
-        aperture_shadow.setColorAt(0.0, QColor(255, 255, 255, 11))
-        aperture_shadow.setColorAt(0.35, QColor(174, 231, 255, 5))
+        aperture_shadow = QLinearGradient(
+            QPointF(center.x() - radius * 2.2, center.y() - radius * 0.84),
+            QPointF(center.x() + radius * 2.2, center.y() + radius * 0.84),
+        )
+        aperture_shadow.setColorAt(0.0, QColor(255, 255, 255, 0))
+        aperture_shadow.setColorAt(0.46, QColor(255, 255, 255, 9))
         aperture_shadow.setColorAt(1.0, QColor(255, 255, 255, 0))
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QBrush(aperture_shadow))
-        painter.drawEllipse(center, radius * 2.5, radius * 1.34)
+        painter.drawRoundedRect(
+            QRectF(center.x() - radius * 2.1, center.y() - radius * 0.80, radius * 4.2, radius * 1.60),
+            9.0,
+            9.0,
+        )
 
     def _paint_agent_core(self, painter: QPainter, center: QPointF, radius: float) -> None:
         total = sum(self._scores.values())
@@ -1812,15 +1913,26 @@ class _DiagnosisLearningOrbit(QFrame):
 
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.setPen(QPen(QColor(255, 255, 255, 30), 0.82))
-        painter.drawEllipse(orbit_box)
+        painter.drawRoundedRect(orbit_box, 9.0, 9.0)
         painter.setPen(QPen(QColor(255, 255, 255, 13), 0.58))
-        painter.drawEllipse(orbit_box.adjusted(radius * 0.28, radius * 0.20, -radius * 0.28, -radius * 0.20))
+        painter.drawRoundedRect(
+            orbit_box.adjusted(radius * 0.28, radius * 0.20, -radius * 0.28, -radius * 0.20),
+            6.0,
+            6.0,
+        )
         painter.drawLine(QPointF(center.x() - radius * 1.34, center.y()), QPointF(center.x() + radius * 1.34, center.y()))
 
-        painter.setPen(QPen(QColor(246, 248, 250, 126), 1.55))
-        painter.drawArc(orbit_box.adjusted(-2, -2, 2, 2), 92 * 16, int(-360 * 16 * progress))
+        progress_rect = orbit_box.adjusted(-2, -2, 2, 2)
+        painter.setPen(QPen(QColor(246, 248, 250, 126), 1.2))
+        painter.drawLine(
+            QPointF(progress_rect.left(), progress_rect.top()),
+            QPointF(progress_rect.left() + progress_rect.width() * progress, progress_rect.top()),
+        )
         painter.setPen(QPen(QColor(255, 255, 255, 22), 0.72))
-        painter.drawArc(orbit_box.adjusted(8, 6, -8, -6), -34 * 16, 116 * 16)
+        painter.drawLine(
+            QPointF(progress_rect.right() - progress_rect.width() * 0.33, progress_rect.bottom()),
+            QPointF(progress_rect.right(), progress_rect.bottom()),
+        )
 
         for index, angle in enumerate((0.16, 1.86, 3.44, 5.05)):
             orbit_angle = angle + (0 if self._reduced_motion else self._phase * (0.05 + index * 0.01))
@@ -1828,9 +1940,7 @@ class _DiagnosisLearningOrbit(QFrame):
                 center.x() + math.cos(orbit_angle) * radius * 0.94,
                 center.y() + math.sin(orbit_angle) * radius * 0.42,
             )
-            painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(247, 249, 251, 58 + index * 10))
-            painter.drawEllipse(point, 1.25, 1.25)
+            _paint_signal_pixel(painter, point, 2.2, QColor(247, 249, 251, 58 + index * 10))
 
         self._paint_internal_signal(painter, center, radius)
 
@@ -1851,70 +1961,6 @@ class _DiagnosisLearningOrbit(QFrame):
             QRectF(center.x() - radius * 0.46, center.y() + 2, radius * 0.92, 14),
             Qt.AlignmentFlag.AlignCenter,
             "AGENT",
-        )
-
-    def _paint_floor(self, painter: QPainter, rect: QRectF, center: QPointF, radius: float) -> None:
-        floor_y = center.y() + radius + 22
-        deck = QPolygonF([
-            QPointF(rect.left() + 34, floor_y - 18),
-            QPointF(rect.right() - 34, floor_y - 18),
-            QPointF(rect.right() - 2, floor_y + 4),
-            QPointF(rect.left() + 2, floor_y + 4),
-        ])
-        material = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        material.setColorAt(0.0, QColor(255, 255, 255, 0))
-        material.setColorAt(0.55, QColor(255, 255, 255, 12))
-        material.setColorAt(1.0, QColor(255, 255, 255, 4))
-        painter.setPen(QPen(QColor(255, 255, 255, 13), 0.8))
-        painter.setBrush(QBrush(material))
-        painter.drawPolygon(deck)
-
-        for index in range(5):
-            t = index / 4
-            x = rect.left() + 34 + (rect.width() - 68) * t
-            painter.setPen(QPen(QColor(255, 255, 255, 8), 0.65))
-            painter.drawLine(QPointF(x, floor_y - 18), QPointF(x + (t - 0.5) * 36, floor_y + 4))
-
-    def _paint_orbit(self, painter: QPainter, center: QPointF, radius: float) -> None:
-        total = sum(self._scores.values())
-        progress = max(0.08, min(1.0, total / 25))
-        orbit_box = QRectF(center.x() - radius, center.y() - radius, radius * 2, radius * 2)
-
-        painter.setBrush(Qt.BrushStyle.NoBrush)
-        for offset, alpha in ((-14, 10), (0, 26), (14, 10)):
-            painter.setPen(QPen(QColor(255, 255, 255, alpha), 0.8))
-            painter.drawEllipse(QPointF(center.x() + offset * 0.32, center.y()), radius + abs(offset) * 0.20, radius * 0.72)
-
-        painter.setPen(QPen(QColor(255, 255, 255, 18), 1.0))
-        painter.drawEllipse(orbit_box)
-        painter.setPen(QPen(QColor(246, 248, 250, 128), 2.0))
-        painter.drawArc(orbit_box.adjusted(-2, -2, 2, 2), 92 * 16, int(-360 * 16 * progress))
-        painter.setPen(QPen(QColor(255, 255, 255, 28), 0.8))
-        painter.drawArc(orbit_box.adjusted(8, 8, -8, -8), -34 * 16, 122 * 16)
-
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(255, 255, 255, 14))
-        painter.drawEllipse(center, radius * 0.42, radius * 0.42)
-        painter.setPen(QPen(QColor(255, 255, 255, 28), 0.8))
-        painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.drawEllipse(center, radius * 0.42, radius * 0.42)
-
-        _draw_pixel_text(
-            painter,
-            QPointF(center.x() - _pixel_text_size("DEBRIEF", 1).width() / 2, center.y() - 13),
-            "DEBRIEF",
-            scale=1,
-            color=_with_alpha(theme.FG, 174),
-        )
-        core_font = QFont()
-        core_font.setPointSize(9)
-        core_font.setBold(True)
-        painter.setFont(core_font)
-        painter.setPen(QColor(theme.FG_DIM))
-        painter.drawText(
-            QRectF(center.x() - radius * 0.40, center.y() + 2, radius * 0.80, 16),
-            Qt.AlignmentFlag.AlignCenter,
-            "学习轨道",
         )
 
     def _paint_internal_signal(self, painter: QPainter, center: QPointF, radius: float) -> None:
@@ -1976,23 +2022,20 @@ class _DiagnosisLearningOrbit(QFrame):
             painter.setPen(QPen(QBrush(lane), 0.56))
             painter.drawLine(anchor, point)
 
-            glow = 4.8 + score * 0.55
-            painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(246, 248, 250, 10 + score * 4))
-            painter.drawEllipse(point, glow, glow)
-            node = QLinearGradient(
-                QPointF(point.x() - glow, point.y() - glow),
-                QPointF(point.x() + glow, point.y() + glow),
+            size = 9.4 + score * 0.70
+            _paint_source_port(
+                painter,
+                QRectF(point.x() - size / 2, point.y() - size / 2, size, size),
+                active=score >= 3,
+                engaged=score >= 4,
+                tone=QColor(246, 248, 250, 60 + score * 16),
             )
-            node.setColorAt(0.0, QColor(255, 255, 255, 46))
-            node.setColorAt(0.48, QColor(190, 199, 207, 54 + score * 7))
-            node.setColorAt(1.0, QColor(0, 0, 0, 72))
-            painter.setBrush(QBrush(node))
-            painter.setPen(QPen(QColor(255, 255, 255, 54 + score * 8), 0.78))
-            painter.drawEllipse(point, 3.7 + score * 0.42, 3.7 + score * 0.42)
-            painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(255, 255, 255, 94 + score * 15))
-            painter.drawEllipse(point, 0.95 + score * 0.10, 0.95 + score * 0.10)
+            _paint_signal_pixel(
+                painter,
+                point,
+                1.8 + score * 0.12,
+                QColor(255, 255, 255, 88 + score * 15),
+            )
 
             _draw_pixel_text(
                 painter,
@@ -2069,10 +2112,12 @@ class DiagnosisPanel(QFrame):
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.setPen(QPen(QColor(255, 255, 255, 18), 0.76))
         painter.drawRoundedRect(rect, 9, 9)
-        focus_center = QPointF(rect.left() + rect.width() * 0.58, rect.top() + rect.height() * 0.51)
-        field = QRadialGradient(focus_center, rect.width() * 0.36)
+        field = QLinearGradient(
+            QPointF(rect.left() + rect.width() * 0.34, rect.top() + 18),
+            QPointF(rect.right() - 26, rect.bottom() - 18),
+        )
         field.setColorAt(0.0, QColor(210, 218, 226, 8))
-        field.setColorAt(0.38, QColor(210, 218, 226, 2))
+        field.setColorAt(0.46, QColor(210, 218, 226, 2))
         field.setColorAt(1.0, QColor(210, 218, 226, 0))
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QBrush(field))
@@ -2183,6 +2228,9 @@ class _MemoryIntakeTrace(QFrame):
     def sizeHint(self) -> QSize:
         return QSize(300, 94)
 
+    def uses_source_ports(self) -> bool:
+        return True
+
     def showEvent(self, event):  # noqa: N802 - Qt override
         super().showEvent(event)
         self._reduced_motion = theme.reduce_motion_enabled()
@@ -2284,22 +2332,19 @@ class _MemoryIntakeTrace(QFrame):
         trail = QPointF(max(start.x(), pulse_x - rect.width() * 0.12), pulse_y)
         painter.setPen(QPen(QColor(255, 255, 255, 58), 1.4))
         painter.drawLine(trail, pulse)
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(242, 242, 247, 150))
-        painter.drawEllipse(pulse, 2.5, 2.5)
+        _paint_signal_pixel(painter, pulse, 5.0, QColor(242, 242, 247, 150))
 
         for idx, (_key, label, point) in enumerate(nodes):
             active = idx == 1
-            radius = 5.4 if active else 4.5
-            painter.setBrush(QColor(246, 248, 250, 9 if active else 4))
-            painter.drawEllipse(point, radius + 3.0, radius + 3.0)
-            painter.setBrush(QColor(246, 248, 250, 18 if active else 8))
-            painter.setBrush(Qt.BrushStyle.NoBrush)
-            painter.setPen(QPen(QColor(255, 255, 255, 90 if active else 46), 0.82))
-            painter.drawEllipse(point, radius, radius)
-            painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(255, 255, 255, 96 if active else 46))
-            painter.drawEllipse(point, 1.2, 1.2)
+            size = 12.0 if active else 10.2
+            _paint_source_port(
+                painter,
+                QRectF(point.x() - size / 2, point.y() - size / 2, size, size),
+                active=active,
+                engaged=active,
+                tone=QColor(246, 248, 250, 104 if active else 54),
+            )
+            _paint_signal_pixel(painter, point, 2.2, QColor(255, 255, 255, 96 if active else 46))
             painter.setPen(QPen(QColor(theme.FG_DIM if not active else theme.FG)))
             painter.drawText(
                 QRectF(point.x() - 24, signal_rect.bottom() - 14, 48, 13),
@@ -2328,6 +2373,9 @@ class _EmptyMemoryStageRail(QFrame):
             "项目接入步骤: agent 记忆 -> 本地项目 -> 学习路径; 当前等待项目文件夹或 agent 记忆"
         )
         self.setStyleSheet("background: transparent; border: none;")
+
+    def uses_source_ports(self) -> bool:
+        return True
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)
@@ -2367,13 +2415,14 @@ class _EmptyMemoryStageRail(QFrame):
                 painter.drawLine(QPointF(cell.left(), cell.top() + 2), QPointF(cell.left(), cell.bottom() - 2))
 
             node = QPointF(cell.center().x(), connector_y)
-            radius = 3.8 if index == 1 else 3.2
-            painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(246, 248, 250, 8 if index == 1 else 3))
-            painter.drawEllipse(node, radius + 2.8, radius + 2.8)
-            painter.setBrush(QColor(255, 255, 255, 14 if index == 1 else 6))
-            painter.setPen(QPen(QColor(255, 255, 255, 84 if index == 1 else 44), 0.72))
-            painter.drawEllipse(node, radius, radius)
+            size = 10.4 if index == 1 else 8.8
+            _paint_source_port(
+                painter,
+                QRectF(node.x() - size / 2, node.y() - size / 2, size, size),
+                active=index == 1,
+                engaged=index == 1,
+                tone=QColor(246, 248, 250, 92 if index == 1 else 48),
+            )
 
             label_font = QFont()
             label_font.setPointSize(8)
@@ -2486,14 +2535,19 @@ class EmptyMemoryPanel(QFrame):
         painter.setBrush(QColor(238, 242, 244, 28))
         painter.drawRoundedRect(QRectF(rect.left() + 2, rect.top() + 28, 1.2, rect.height() - 56), 0.6, 0.6)
 
-        glow_center = QPointF(rect.left() + rect.width() * 0.74, rect.center().y() - 6)
-        glow = QRadialGradient(glow_center, rect.width() * 0.22)
-        glow.setColorAt(0.0, QColor(255, 255, 255, 16))
-        glow.setColorAt(0.34, QColor(126, 174, 211, 10))
-        glow.setColorAt(1.0, QColor(255, 255, 255, 0))
-        painter.setBrush(QBrush(glow))
-        painter.drawEllipse(QRectF(glow_center.x() - rect.width() * 0.18, glow_center.y() - rect.height() * 0.38,
-                                   rect.width() * 0.36, rect.height() * 0.76))
+        field_center = QPointF(rect.left() + rect.width() * 0.74, rect.center().y() - 6)
+        field_rect = QRectF(
+            field_center.x() - rect.width() * 0.20,
+            field_center.y() - rect.height() * 0.34,
+            rect.width() * 0.40,
+            rect.height() * 0.68,
+        )
+        field = QLinearGradient(field_rect.topLeft(), field_rect.bottomRight())
+        field.setColorAt(0.0, QColor(255, 255, 255, 10))
+        field.setColorAt(0.46, QColor(255, 255, 255, 3))
+        field.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setBrush(QBrush(field))
+        painter.drawRoundedRect(field_rect, 9.0, 9.0)
 
         split_x = rect.left() + rect.width() * 0.58
         painter.setPen(QPen(QColor(255, 255, 255, 14), 1))
@@ -2523,6 +2577,9 @@ class _AgentSourceRail(QFrame):
             self._sync_accessibility()
             self.update()
 
+    def uses_source_ports(self) -> bool:
+        return True
+
     def _sync_accessibility(self) -> None:
         status = "已选中" if self._active else "可选择"
         self.setAccessibleDescription(f"{status}; agent 记忆 -> 项目索引 -> 复盘入口; {self._project_count} 个项目")
@@ -2551,13 +2608,17 @@ class _AgentSourceRail(QFrame):
             painter.setPen(QPen(QColor(255, 255, 255, 58), 1.0))
             painter.drawLine(points[0], points[1])
         for idx, point in enumerate(points):
-            radius = 3.9 if (self._active and idx == 1) else 3.0
+            size = 8.4 if (self._active and idx == 1) else 6.8
             alpha = 116 if (idx == 1 and self._active) else 72
             if idx == 2 and self._project_count == 0:
                 alpha = 34
-            painter.setBrush(QColor(236, 240, 242, alpha))
-            painter.setPen(QPen(QColor(255, 255, 255, min(190, alpha + 34)), 0.9))
-            painter.drawEllipse(point, radius, radius)
+            _paint_source_port(
+                painter,
+                QRectF(point.x() - size / 2, point.y() - size / 2, size, size),
+                active=idx == 1 and self._active,
+                engaged=idx == 1 and self._active,
+                tone=QColor(236, 240, 242, alpha),
+            )
         painter.end()
 
 
@@ -2586,6 +2647,9 @@ class _AgentProjectCountRing(QFrame):
             self._hovered = hovered
             self.update()
 
+    def uses_source_ports(self) -> bool:
+        return True
+
     def _sync_accessibility(self) -> None:
         state = "当前来源" if self._active else "可选来源"
         self.setAccessibleDescription(f"{state}; {self._project_count} 个可复盘项目")
@@ -2599,23 +2663,25 @@ class _AgentProjectCountRing(QFrame):
         lift = self._active or self._hovered
         progress = min(1.0, self._project_count / 6.0) if self._project_count else 0.0
 
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(255, 255, 255, 8 if lift else 4))
-        painter.drawEllipse(center, rect.width() * 0.50, rect.height() * 0.50)
-
-        painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(QPen(QColor(255, 255, 255, 26 if lift else 16), 0.9))
-        painter.drawEllipse(rect)
-        painter.setPen(QPen(QColor(255, 255, 255, 18 if lift else 9), 0.7))
-        painter.drawEllipse(rect.adjusted(7, 7, -7, -7))
+        _paint_source_port(
+            painter,
+            rect,
+            active=lift,
+            engaged=self._active,
+            tone=QColor(246, 248, 250, 112 if lift else 68),
+        )
 
         if progress:
-            painter.setPen(QPen(QColor(246, 248, 250, 132 if lift else 92), 1.6))
-            painter.drawArc(rect.adjusted(1.5, 1.5, -1.5, -1.5), 92 * 16, int(-360 * 16 * progress))
+            progress_y = rect.bottom() - 5.0
+            painter.setPen(QPen(QColor(246, 248, 250, 132 if lift else 92), 1.4))
+            painter.drawLine(
+                QPointF(rect.left() + 6.0, progress_y),
+                QPointF(rect.left() + 6.0 + (rect.width() - 12.0) * progress, progress_y),
+            )
         if self._active:
             painter.setPen(QPen(QColor(255, 255, 255, 46), 0.8))
-            painter.drawArc(rect.adjusted(-2, -2, 2, 2), 30 * 16, 78 * 16)
-            painter.drawArc(rect.adjusted(-2, -2, 2, 2), 208 * 16, 62 * 16)
+            painter.drawLine(QPointF(rect.left() - 1.0, rect.top() + 8.0), QPointF(rect.left() - 1.0, rect.bottom() - 8.0))
+            painter.drawLine(QPointF(rect.right() + 1.0, rect.top() + 8.0), QPointF(rect.right() + 1.0, rect.bottom() - 8.0))
 
         text = f"{self._project_count:02d}"
         text_size = _pixel_text_size(text, scale=1)
@@ -2627,11 +2693,9 @@ class _AgentProjectCountRing(QFrame):
             color=QColor(247, 249, 251, 194 if lift else 142),
         )
 
-        painter.setPen(Qt.PenStyle.NoPen)
         for angle in (math.radians(34), math.radians(156), math.radians(278)):
             point = QPointF(center.x() + math.cos(angle) * rect.width() * 0.39, center.y() + math.sin(angle) * rect.height() * 0.39)
-            painter.setBrush(QColor(255, 255, 255, 78 if lift else 42))
-            painter.drawEllipse(point, 1.0, 1.0)
+            _paint_signal_pixel(painter, point, 1.8, QColor(255, 255, 255, 78 if lift else 42))
         painter.end()
 
 
@@ -2753,9 +2817,12 @@ class AgentCard(QFrame):
         painter.drawRoundedRect(rect.adjusted(1.0, 1.0, -1.0, -1.0), 7.0, 7.0)
 
         if lift:
-            local_glow = QRadialGradient(QPointF(rect.left() + 42, rect.top() + 32), rect.width() * 0.28)
-            local_glow.setColorAt(0.0, QColor(229, 233, 236, 7 if self._active else 4))
-            local_glow.setColorAt(0.46, QColor(229, 233, 236, 2 if self._active else 1))
+            local_glow = QLinearGradient(
+                QPointF(rect.left() + 8, rect.top() + 12),
+                QPointF(rect.left() + 82, rect.top() + 46),
+            )
+            local_glow.setColorAt(0.0, QColor(229, 233, 236, 8 if self._active else 5))
+            local_glow.setColorAt(0.52, QColor(229, 233, 236, 2 if self._active else 1))
             local_glow.setColorAt(1.0, QColor(229, 233, 236, 0))
             painter.setBrush(QBrush(local_glow))
             painter.drawRoundedRect(rect.adjusted(1.0, 1.0, -1.0, -1.0), 7.0, 7.0)
@@ -2919,25 +2986,34 @@ class AgentDiscoveryView(QWidget):
             painter.drawLine(a, b)
         for index, point in enumerate(anchors):
             pulse = (1 + math.sin(self._phase + index * 0.47)) / 2
-            painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(255, 255, 255, 28 + int(pulse * 34)))
-            painter.drawEllipse(point, 1.0 + pulse * 0.4, 1.0 + pulse * 0.4)
+            _paint_signal_pixel(
+                painter,
+                point,
+                2.0 + pulse * 0.8,
+                QColor(255, 255, 255, 28 + int(pulse * 34)),
+            )
 
         aperture_center = QPointF(content.right() - 190, content.top() + 132)
-        aura = QRadialGradient(aperture_center, 86)
-        aura.setColorAt(0.0, QColor(255, 255, 255, 20))
-        aura.setColorAt(0.34, QColor(126, 174, 211, 12))
+        aperture_field = QRectF(aperture_center.x() - 96, aperture_center.y() - 54, 192, 108)
+        aura = QLinearGradient(aperture_field.topLeft(), aperture_field.bottomRight())
+        aura.setColorAt(0.0, QColor(255, 255, 255, 11))
+        aura.setColorAt(0.46, QColor(255, 255, 255, 3))
         aura.setColorAt(1.0, QColor(255, 255, 255, 0))
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QBrush(aura))
-        painter.drawEllipse(aperture_center, 86, 58)
+        painter.drawRoundedRect(aperture_field, 10.0, 10.0)
 
         painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(QPen(QColor(255, 255, 255, 22), 0.8))
-        painter.drawEllipse(aperture_center, 42, 28)
+        _paint_source_port(
+            painter,
+            QRectF(aperture_center.x() - 42, aperture_center.y() - 28, 84, 56),
+            active=True,
+            engaged=False,
+            tone=QColor(246, 248, 250, 118),
+        )
         painter.setPen(QPen(QColor(255, 255, 255, 13), 0.65))
-        painter.drawEllipse(aperture_center, 58, 17)
-        painter.drawEllipse(aperture_center, 22, 50)
+        painter.drawRoundedRect(QRectF(aperture_center.x() - 58, aperture_center.y() - 17, 116, 34), 7.0, 7.0)
+        painter.drawRoundedRect(QRectF(aperture_center.x() - 22, aperture_center.y() - 50, 44, 100), 7.0, 7.0)
         painter.setPen(QPen(QColor(255, 255, 255, 18), 0.7))
         painter.drawLine(QPointF(aperture_center.x() - 66, aperture_center.y()),
                          QPointF(aperture_center.x() + 66, aperture_center.y()))
@@ -2946,9 +3022,7 @@ class AgentDiscoveryView(QWidget):
                 aperture_center.x() + math.cos(angle + self._phase * 0.12) * 49,
                 aperture_center.y() + math.sin(angle + self._phase * 0.12) * 22,
             )
-            painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(255, 255, 255, 58 + index * 7))
-            painter.drawEllipse(point, 1.35, 1.35)
+            _paint_signal_pixel(painter, point, 2.5, QColor(255, 255, 255, 58 + index * 7))
 
         painter.setPen(QPen(QColor(255, 255, 255, 18), 0.8))
         top_y = content.top() + 70

@@ -23,9 +23,12 @@ def test_agent_discovery_shows_designed_empty_state(monkeypatch) -> None:
         receipt = view._empty_state.findChild(_EmptyMemoryStageRail)
         assert receipt is not None
         assert receipt.accessibleName() == "项目记忆接入凭证"
+        assert receipt.uses_source_ports()
         assert "agent 记忆" in receipt.accessibleDescription()
         assert view._drop_signal.accessibleName() == "项目拖入接入坞"
         assert view._hero_signal.accessibleName() == "AI 项目记忆源图谱"
+        assert view._hero_signal.uses_source_ports()
+        assert view._empty_state._memory_trace.uses_source_ports()
         assert "本地项目记忆汇入" in view._hero_signal.accessibleDescription()
         pixel_labels = {label.text() for label in view.findChildren(_PixelLabel)}
         assert "DEBRIEF / PROJECT MEMORY" in pixel_labels
@@ -86,9 +89,12 @@ def test_agent_discovery_switches_to_diagnosis_when_project_exists(monkeypatch, 
         gate = dock.findChild(_DiagnosisActionGate)
         assert gate is not None
         assert gate.accessibleName() == "复盘诊断启动门"
+        assert gate.uses_source_ports()
+        assert dock._rail.uses_source_ports()
         orbit = view._diagnosis.findChild(_DiagnosisLearningOrbit)
         assert orbit is not None
         assert orbit.accessibleName() == "复盘学习轨道核心"
+        assert orbit.uses_source_ports()
         assert "建议路线" in orbit.accessibleDescription()
     finally:
         view.close()
@@ -170,6 +176,8 @@ def test_project_card_exposes_memory_index_strip(monkeypatch, tmp_path) -> None:
         assert "Python" in strip.accessibleDescription()
         assert "建议路线" in strip.accessibleDescription()
         assert "src / Python" in strip._signature()
+        assert strip.uses_source_ports()
+        assert gate.uses_source_ports()
         assert strip.minimumHeight() >= 46
     finally:
         card.close()
@@ -218,11 +226,14 @@ def test_agent_card_exposes_source_rail(monkeypatch, tmp_path) -> None:
         assert card.accessibleName() == "AI 来源: Claude Code"
         assert glyph.accessibleName() == "claude_code AI 记忆源节点"
         assert glyph.width() == 64
+        assert glyph.uses_source_ports()
         assert ring.accessibleName() == "Agent 项目记忆环"
+        assert ring.uses_source_ports()
         assert "1 个可复盘项目" in ring.accessibleDescription()
         assert "1 个项目" in card.accessibleDescription()
         assert "最近 2026-07-06" in card.accessibleDescription()
         assert rail.accessibleName() == "AI 来源项目索引轨道"
+        assert rail.uses_source_ports()
         assert "可选择" in rail.accessibleDescription()
         glyph.set_hovered(True)
         assert glyph._hovered

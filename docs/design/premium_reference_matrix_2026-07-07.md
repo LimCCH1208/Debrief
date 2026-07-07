@@ -249,6 +249,12 @@ Spline, Vercel, and Nothing without feeling cheap.
   replay signal replace circular branch nodes, helix bulbs, and radial ambient
   fields with bracketed source ports, rectangular scan frames, and restrained
   route motion.
+- The project-memory and knowledge-repair pass now explicitly goes beyond the
+  entry hero: agent source graph, empty memory trace, project archive rows,
+  project replay gates, diagnosis orbit, knowledge overview, concept DNA strip,
+  focus reactor, repair stage, and concept ledger nodes all use the same
+  bracketed source-port frames and square scan pulses instead of mixed circular
+  apertures, planet dots, or radial glow.
 
 ## Visual Evidence Captured
 

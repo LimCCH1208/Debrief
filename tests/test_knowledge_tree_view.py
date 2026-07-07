@@ -102,6 +102,7 @@ def test_knowledge_tree_signal_strip_respects_reduced_motion(monkeypatch) -> Non
 
     try:
         assert strip.accessibleName() == "概念修复信号带"
+        assert strip.uses_source_ports()
         assert strip._profile["total"] == 2
         assert not strip._timer.isActive()
     finally:
@@ -134,11 +135,13 @@ def test_knowledge_tree_view_updates_concept_signal(monkeypatch) -> None:
     try:
         assert view._signal_strip._profile["total"] == 2
         assert view._signal_strip._profile["primary_domain"] in {"Python", "测试"}
+        assert view._signal_strip.uses_source_ports()
         assert view._overview.accessibleName() == "知识修复总览"
         assert view._overview.minimumHeight() >= 110
         assert view._summary.objectName() == "knowledgeHeroSummary"
         assert isinstance(view._back_btn, _KnowledgeBackCommandButton)
         assert view._back_btn.accessibleName() == "回到代码和聊天"
+        assert view._back_btn.uses_source_port()
         assert "message-circle" not in view._back_btn.styleSheet()
         assert "border: 1px solid" not in view._back_btn.styleSheet()
         assert "#30343B" not in view._back_btn.styleSheet()
@@ -147,6 +150,7 @@ def test_knowledge_tree_view_updates_concept_signal(monkeypatch) -> None:
         assert "当前焦点" in view._overview.accessibleDescription()
         assert "练后结果" in view._overview.accessibleDescription()
         assert view._repair_stage.accessibleName() == "概念修复舞台"
+        assert view._repair_stage.uses_source_ports()
         assert "当前焦点" in view._repair_stage.accessibleDescription()
         assert "练后结果" in view._repair_stage.accessibleDescription()
         view._repair_stage.set_animation_phase(0.42)
@@ -165,6 +169,7 @@ def test_knowledge_tree_view_updates_concept_signal(monkeypatch) -> None:
         assert not (view._tree.topLevelItem(0).child(0).flags() & Qt.ItemFlag.ItemIsSelectable)
         assert view._inspector.accessibleName() == "概念焦点镜面板"
         assert view._inspector._lens.accessibleName() == "概念焦点镜"
+        assert view._inspector._lens.uses_source_ports()
         assert not view._inspector._lens._empty
         assert view._inspector._lens._source == "1 个来源项目"
         assert view._inspector._lens._concept in {"函数", "测试桩"}
@@ -172,6 +177,7 @@ def test_knowledge_tree_view_updates_concept_signal(monkeypatch) -> None:
         assert "下一步" in view._inspector.accessibleDescription()
         assert view._inspector._lens._action_button.isEnabled()
         assert isinstance(view._inspector._lens._action_button, _ConceptRepairActionButton)
+        assert view._inspector._lens._action_button.uses_source_port()
         assert view._inspector._lens._action_button.text() in {"开始练习", "轻复盘"}
         assert view._inspector._lens._action_button.accessibleName() == "开始概念练习"
         assert "#F1F3F5" not in view._inspector._lens._action_button.styleSheet()
