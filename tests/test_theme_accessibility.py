@@ -57,6 +57,17 @@ def test_support_palette_stays_muted_for_dark_ui() -> None:
     assert all(_saturation(color) <= 0.32 for color in support_colors)
 
 
+def test_global_controls_default_to_black_field_surfaces() -> None:
+    assert theme.BG == "#000000"
+    assert _contrast(theme.FG_DIM, theme.BG_PANEL) >= 4.5
+
+    assert "QTreeView, QListView, QListWidget {\n    background: transparent;" in theme.GLOBAL_QSS
+    assert "background: #181A1D" not in theme.GLOBAL_QSS
+    assert "background: #202328" not in theme.GLOBAL_QSS
+    assert f"background: {theme.ACCENT_ACTION};" not in theme.PRIMARY_BTN_QSS
+    assert "color: white;" not in theme.PRIMARY_BTN_QSS
+
+
 def test_reduce_motion_env(monkeypatch) -> None:
     monkeypatch.delenv("DEBRIEF_REDUCE_MOTION", raising=False)
     monkeypatch.delenv("QT_ACCESSIBILITY_REDUCE_MOTION", raising=False)

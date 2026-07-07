@@ -137,6 +137,10 @@ Vercel, and Nothing without feeling cheap.
 - Day replay details now use a black-field replay surface rather than gray
   dialog panels: the hero metrics, generated summary, generation state, and
   recovery node share one low-light evidence field.
+- Global theme defaults now use a black-field control floor rather than
+  charcoal desktop widgets: token surfaces, lists, text inputs, scrollbars, and
+  primary/secondary commands share near-black planes, transparent hit targets,
+  and restrained hairline intent states.
 
 ## Visual Evidence Captured
 
