@@ -40,35 +40,31 @@ def _alpha(color: str | QColor, value: int) -> QColor:
     return qcolor
 
 
-def _paint_corner_frame(
+def _paint_product_surface(
     painter: QPainter,
     rect: QRectF,
     *,
-    alpha: int = 20,
-    corner: float = 14.0,
+    active: bool = False,
+    fill_alpha: int = 5,
+    edge_alpha: int = 14,
+    radius: float = 8.0,
 ) -> None:
+    base = QColor(theme.BG_ELEVATED if active else theme.BG_PANEL)
+    base.setAlpha(min(168, 78 + fill_alpha * 7 + (34 if active else 0)))
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(base)
+    painter.drawRoundedRect(rect, radius, radius)
+
+    material = QLinearGradient(rect.topLeft(), rect.bottomRight())
+    material.setColorAt(0.0, QColor(255, 255, 255, min(22, fill_alpha + (10 if active else 3))))
+    material.setColorAt(0.52, QColor(255, 255, 255, max(2, fill_alpha // 2)))
+    material.setColorAt(1.0, QColor(0, 0, 0, 30 if active else 22))
+    painter.setBrush(QBrush(material))
+    painter.drawRoundedRect(rect.adjusted(0.4, 0.4, -0.4, -0.4), radius, radius)
+
     painter.setBrush(Qt.BrushStyle.NoBrush)
-    painter.setPen(QPen(QColor(255, 255, 255, alpha), 0.72))
-    painter.drawLine(QPointF(rect.left(), rect.top() + corner), QPointF(rect.left(), rect.top()))
-    painter.drawLine(QPointF(rect.left(), rect.top()), QPointF(rect.left() + corner, rect.top()))
-    painter.drawLine(QPointF(rect.right() - corner, rect.top()), QPointF(rect.right(), rect.top()))
-    painter.drawLine(QPointF(rect.right(), rect.top()), QPointF(rect.right(), rect.top() + corner))
-    painter.drawLine(QPointF(rect.left(), rect.bottom() - corner), QPointF(rect.left(), rect.bottom()))
-    painter.drawLine(QPointF(rect.left(), rect.bottom()), QPointF(rect.left() + corner, rect.bottom()))
-    painter.drawLine(QPointF(rect.right() - corner, rect.bottom()), QPointF(rect.right(), rect.bottom()))
-    painter.drawLine(QPointF(rect.right(), rect.bottom() - corner), QPointF(rect.right(), rect.bottom()))
-
-
-def _paint_top_signal(painter: QPainter, rect: QRectF, *, alpha: int = 34) -> None:
-    signal = QLinearGradient(
-        QPointF(rect.left() + 18, rect.top() + 1.2),
-        QPointF(rect.right() - 18, rect.top() + 1.2),
-    )
-    signal.setColorAt(0.0, QColor(255, 255, 255, 0))
-    signal.setColorAt(0.34, QColor(255, 255, 255, alpha))
-    signal.setColorAt(1.0, QColor(255, 255, 255, 0))
-    painter.setPen(QPen(QBrush(signal), 0.72))
-    painter.drawLine(QPointF(rect.left() + 18, rect.top() + 1.2), QPointF(rect.right() - 18, rect.top() + 1.2))
+    painter.setPen(QPen(QColor(255, 255, 255, edge_alpha + (10 if active else 0)), 0.74))
+    painter.drawRoundedRect(rect, radius, radius)
 
 
 class _ImportReturnButton(QPushButton):
@@ -91,34 +87,28 @@ class _ImportReturnButton(QPushButton):
         engaged = enabled and (self.underMouse() or self.hasFocus() or self.isDown())
         pressed = enabled and self.isDown()
 
-        painter.fillRect(
-            rect.adjusted(1, 1, -1, -1),
-            QColor(255, 255, 255, 18 if pressed else 12 if engaged else 7 if enabled else 3),
+        _paint_product_surface(
+            painter,
+            rect,
+            active=engaged,
+            fill_alpha=10 if enabled else 4,
+            edge_alpha=22 if enabled else 9,
+            radius=8.0,
         )
-        _paint_corner_frame(painter, rect, alpha=58 if engaged else 32 if enabled else 13, corner=11.0)
-        _paint_top_signal(painter, rect, alpha=28 if engaged else 15 if enabled else 6)
+        if pressed:
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(255, 255, 255, 11))
+            painter.drawRoundedRect(rect.adjusted(1, 1, -1, -1), 7, 7)
 
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(_alpha(_NODE_HOT, 104 if engaged else 58 if enabled else 18))
-        painter.drawRect(QRectF(rect.left() + 1, rect.top() + 7, 1.6, rect.height() - 14))
+        painter.setBrush(_alpha(_NODE_HOT, 70 if engaged else 32 if enabled else 12))
+        painter.drawRoundedRect(QRectF(rect.left() + 2, rect.top() + 11, 1.1, rect.height() - 22), 0.55, 0.55)
 
-        node = QPointF(rect.left() + 18, rect.center().y())
-        painter.setBrush(QColor(0, 0, 0, 60))
-        painter.drawEllipse(QPointF(node.x() + 1.2, node.y() + 1.8), 8.6, 8.6)
-        painter.setPen(QPen(_alpha(_NODE_HOT, 116 if enabled else 38), 1.0))
-        painter.setBrush(_alpha(_NODE_HOT, 24 if enabled else 8))
+        node = QPointF(rect.left() + 17, rect.center().y())
+        painter.setPen(QPen(_alpha(_NODE_HOT, 72 if enabled else 28), 0.9))
+        painter.setBrush(_alpha(_NODE_HOT, 15 if engaged else 8 if enabled else 4))
         painter.drawEllipse(node, 7.0, 7.0)
         self._paint_return_arrow(painter, node, enabled)
-
-        code = "RETURN"
-        pixel = _pixel_text_size(code, scale=1)
-        _draw_pixel_text(
-            painter,
-            QPointF(rect.right() - pixel.width() - 9, rect.top() + 7),
-            code,
-            scale=1,
-            color=_alpha(_NODE_HOT, 74 if enabled else 28),
-        )
 
         font = painter.font()
         font.setPointSize(10)
@@ -128,7 +118,7 @@ class _ImportReturnButton(QPushButton):
         text_width = max(64, int(rect.width() - 46))
         label = painter.fontMetrics().elidedText(self.text(), Qt.TextElideMode.ElideRight, text_width)
         painter.drawText(
-            QRectF(rect.left() + 34, rect.top() + 12, text_width, rect.height() - 13),
+            QRectF(rect.left() + 34, rect.top() + 8, text_width, rect.height() - 13),
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
             label,
         )
@@ -227,9 +217,7 @@ class _ImportIssueRail(QFrame):
         painter.end()
 
     def _paint_material(self, painter: QPainter, rect: QRectF) -> None:
-        painter.fillRect(rect.adjusted(1, 1, -1, -1), QColor(255, 255, 255, 6))
-        _paint_corner_frame(painter, rect, alpha=22, corner=16.0)
-        _paint_top_signal(painter, rect, alpha=28)
+        _paint_product_surface(painter, rect, fill_alpha=3, edge_alpha=8, radius=8.0)
 
     def _paint_header(self, painter: QPainter, rect: QRectF) -> None:
         _draw_pixel_text(
@@ -556,13 +544,18 @@ class _ImportPanelFrame(QFrame):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-        painter.fillRect(rect.adjusted(1, 1, -1, -1), QColor(255, 255, 255, self._fill_alpha))
-        _paint_corner_frame(painter, rect, alpha=self._frame_alpha, corner=14.0)
-        _paint_top_signal(painter, rect, alpha=self._signal_alpha)
+        _ = self._signal_alpha
+        _paint_product_surface(
+            painter,
+            rect,
+            fill_alpha=max(1, self._fill_alpha),
+            edge_alpha=max(6, min(18, self._frame_alpha)),
+            radius=8.0,
+        )
         if self._left_signal:
             painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(_alpha(_NODE_HOT, 72))
-            painter.drawRect(QRectF(rect.left() + 1, rect.top() + 12, 1.5, rect.height() - 24))
+            painter.setBrush(_alpha(_NODE_HOT, 54))
+            painter.drawRoundedRect(QRectF(rect.left() + 2, rect.top() + 14, 1.1, rect.height() - 28), 0.55, 0.55)
         painter.end()
 
 
@@ -621,9 +614,9 @@ class ProjectImportIssueDialog(QDialog):
         self._stage = QLabel(f"失败定位 · {self._FAILED_LABELS[failed_step]}")
         self._stage.setStyleSheet(
             f"color: {theme.FG}; background: transparent; "
-            "border: none; border-top: 1px solid rgba(255,255,255,28); "
-            "border-bottom: 1px solid rgba(255,255,255,12); "
-            "border-left: 1px solid rgba(255,255,255,82); "
+            "border: none; border-top: 1px solid rgba(255,255,255,20); "
+            "border-bottom: 1px solid rgba(255,255,255,8); "
+            "border-left: 1px solid rgba(255,255,255,48); "
             "padding: 8px 10px; font-size: 12px; font-weight: 650;"
         )
         copy.addWidget(self._stage)
@@ -657,7 +650,7 @@ class ProjectImportIssueDialog(QDialog):
         recovery_marker = QLabel()
         recovery_marker.setFixedSize(8, 8)
         recovery_marker.setStyleSheet(
-            f"background: {_NODE_HOT}; border: none;"
+            f"background: rgba(242,245,248,150); border: 1px solid rgba(255,255,255,64); border-radius: 4px;"
         )
         recovery_layout.addWidget(recovery_marker, 0, Qt.AlignmentFlag.AlignTop)
         recovery_text = QVBoxLayout()
@@ -693,5 +686,24 @@ class ProjectImportIssueDialog(QDialog):
                 if (x * 5 + y * 7 + drift) % 23 == 0:
                     painter.drawPoint(QPointF(x, y))
 
-        _paint_corner_frame(painter, field, alpha=12, corner=22.0)
+        top_trace = QLinearGradient(QPointF(field.left() + 10, field.top()), QPointF(field.right() - 10, field.top()))
+        top_trace.setColorAt(0.0, QColor(255, 255, 255, 0))
+        top_trace.setColorAt(0.32, QColor(255, 255, 255, 11))
+        top_trace.setColorAt(0.72, QColor(183, 191, 200, 8))
+        top_trace.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(top_trace), 0.6))
+        painter.drawLine(QPointF(field.left() + 10, field.top()), QPointF(field.right() - 10, field.top()))
+
+        route = QPainterPath(QPointF(field.left() + 18, field.bottom() - 28))
+        route.cubicTo(
+            field.left() + field.width() * 0.30,
+            field.bottom() - 58,
+            field.left() + field.width() * 0.62,
+            field.top() + 40,
+            field.right() - 18,
+            field.top() + 38,
+        )
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(QColor(255, 255, 255, 6), 0.7))
+        painter.drawPath(route)
         painter.end()

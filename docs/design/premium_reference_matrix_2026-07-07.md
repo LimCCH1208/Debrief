@@ -88,6 +88,10 @@ Vercel, and Nothing without feeling cheap.
   metrics, signal curve, heatmap ledger, empty trail, and day-summary commands
   use the same translucent dark field, with activity carried by one restrained
   monochrome timeline.
+- Project intake failures now behave like recoverable route diagnostics:
+  failure copy, local path, recovery path, return command, and intake signal
+  share one quiet dark field so an error state still feels like part of the
+  product memory system.
 
 ## Visual Evidence Captured
 
