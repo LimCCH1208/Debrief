@@ -183,7 +183,7 @@ def test_chat_panel_replay_thread_uses_source_articles(monkeypatch) -> None:
     app.processEvents()
 
     try:
-        panel.add_user_bubble("为什么这里要 await？")
+        panel.add_user_replay_entry("为什么这里要 await？")
         panel.append_assistant_start()
         panel.append_assistant_chunk("因为后面的逻辑需要已完成的结果。")
         panel.append_assistant_done()
@@ -263,6 +263,10 @@ def test_chat_panel_replay_signal_uses_hard_source_trace_language() -> None:
         "user_replay_card",
         "web-style replay card",
         "answer card",
+        "bubble",
+        "气泡",
+        "insertTable(1, 2",
+        "QTextLength.Type.FixedLength, 3",
         "border-radius",
         "border-left",
         "top_line = QLinearGradient",
@@ -272,6 +276,8 @@ def test_chat_panel_replay_signal_uses_hard_source_trace_language() -> None:
     for term in banned_terms:
         assert term not in source
     assert "_paint_source_scan_spine" in source
+    assert "add_user_replay_entry" in source
+    assert "insertTable(1, 1" in source
 
 
 def test_chat_panel_thinking_signal_respects_reduce_motion(monkeypatch) -> None:

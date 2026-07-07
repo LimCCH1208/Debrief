@@ -1,4 +1,4 @@
-"""AI 对话面板。流式输出，最小化气泡。"""
+"""AI replay panel rendered as source articles."""
 from __future__ import annotations
 
 import asyncio
@@ -1315,8 +1315,7 @@ class ChatPanel(QWidget):
         """按钮点击: 发 explain_line_requested 信号, main_window 用 anchor 模式调 LLM."""
         if self._current_line is None:
             return  # disabled 状态下不该走到这里, 兜底
-        # 先把"你"气泡显示出来, 让用户知道按了"解释第 N 行"
-        self._append_bubble("user", f"解释第 {self._current_line} 行")
+        self._append_replay_entry("user", f"解释第 {self._current_line} 行")
         # 切走上一行的解释路线源场
         self.clear_explanation_field()
         self.explain_line_requested.emit(self._current_line)
@@ -1342,7 +1341,7 @@ class ChatPanel(QWidget):
     # ---------- 流式输出 ----------
     def _on_user_submit(self, text: str) -> None:
         self.user_sent.emit(text)
-        self._append_bubble("user", text)
+        self._append_replay_entry("user", text)
 
     def _submit_input_text(self) -> None:
         text = self._input.take_text()
@@ -1396,19 +1395,12 @@ class ChatPanel(QWidget):
         table_fmt.setTopMargin(6)
         table_fmt.setBottomMargin(6)
         table_fmt.setColumnWidthConstraints([
-            QTextLength(QTextLength.Type.FixedLength, 3),
             QTextLength(QTextLength.Type.PercentageLength, 100),
         ])
 
-        table = cur.insertTable(1, 2, table_fmt)
+        table = cur.insertTable(1, 1, table_fmt)
 
-        rail = table.cellAt(0, 0)
-        rail_fmt = QTextTableCellFormat()
-        rail_fmt.setBackground(QBrush(QColor(255, 255, 255, 58)))
-        rail_fmt.setPadding(0)
-        rail.setFormat(rail_fmt)
-
-        body_cell = table.cellAt(0, 1)
+        body_cell = table.cellAt(0, 0)
         body_fmt = QTextTableCellFormat()
         body_fmt.setBackground(QBrush(surface))
         body_fmt.setLeftPadding(14)
@@ -1485,7 +1477,7 @@ class ChatPanel(QWidget):
         self._stop_thinking_indicator()
         full = "".join(self._buffer)
         self._buffer = []
-        # 万一 LLM 流完返回空, 给用户一个明确反馈, 别只挂个秃秃的 "🤖 复盘" 头
+        # 万一 LLM 流完返回空, 给用户一个明确的 replay receipt。
         if not full.strip():
             cur = self._view.textCursor()
             cur.movePosition(QTextCursor.MoveOperation.End)
@@ -1532,11 +1524,11 @@ class ChatPanel(QWidget):
         self._view.setTextCursor(cur)
         self._view.ensureCursorVisible()
 
-    def add_user_bubble(self, text: str) -> None:
-        """对外暴露的 "贴一个你的气泡" — main_window 在 3 按钮回调里用."""
-        self._append_bubble("user", text)
+    def add_user_replay_entry(self, text: str) -> None:
+        """Insert the user's question as a replay source entry."""
+        self._append_replay_entry("user", text)
 
-    def _append_bubble(self, role: str, text: str) -> None:
+    def _append_replay_entry(self, role: str, text: str) -> None:
         self._show_chat_body()
         cur = self._view.textCursor()
         cur.movePosition(QTextCursor.MoveOperation.End)

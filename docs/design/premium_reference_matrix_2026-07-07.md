@@ -685,6 +685,9 @@ Spline, Vercel, and Nothing without feeling cheap.
   subdomains use inline `SOURCE` labels, selected concepts use a top scan
   instead of a left active rail, and indentation is reduced for Linear-like
   row density.
+- Chat replay entries now drop the final bubble/left-rail transcript model:
+  user questions and AI starts insert single-column source articles, keeping
+  the thread closer to Codex/Cursor evidence logs than a consumer chat window.
 
 ## Visual Evidence Captured
 
