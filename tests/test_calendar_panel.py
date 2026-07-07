@@ -298,6 +298,7 @@ def test_calendar_panel_source_ports_do_not_use_round_glow_language() -> None:
     ).read_text(encoding="utf-8")
 
     assert "drawEllipse" not in source
+    assert "drawArc" not in source
     assert "QRadialGradient" not in source
     assert "glow" not in source
     assert "orbit" not in source

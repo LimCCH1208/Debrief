@@ -327,6 +327,9 @@ Spline, Vercel, and Nothing without feeling cheap.
   residue: the post-practice outcome and concept focus lens now read as source
   traces and field frames instead of rounded sci-fi badges or decorative
   orbital shells.
+- Day replay regeneration now follows the same square route language: the
+  circular refresh arc becomes a straight replay path with source pixels, so
+  summary recovery actions no longer import generic app-icon chrome.
 - The standalone knowledge-debt map now follows the same source-field rule:
   the old learning-orbit/planet treatment is replaced by fixed debt-vector
   ports, rectangular field frames, square route pulses, and muted DNA traces,

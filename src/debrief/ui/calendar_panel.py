@@ -283,20 +283,23 @@ class _DaySummaryRegenerateCommandButton(QPushButton):
 
     def _paint_regen_glyph(self, painter: QPainter, center: QPointF, enabled: bool) -> None:
         painter.save()
-        pen = QPen(QColor(255, 255, 255, 128 if enabled else 40), 1.1)
-        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
-        pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+        tone = QColor(255, 255, 255, 128 if enabled else 40)
+        dim = QColor(255, 255, 255, 54 if enabled else 22)
+        pen = QPen(tone, 1.0)
+        pen.setCapStyle(Qt.PenCapStyle.FlatCap)
+        pen.setJoinStyle(Qt.PenJoinStyle.MiterJoin)
         painter.setPen(pen)
         painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.drawArc(QRectF(center.x() - 4.4, center.y() - 4.4, 8.8, 8.8), 42 * 16, 244 * 16)
-        painter.drawLine(
-            QPointF(center.x() + 4.4, center.y() - 1.7),
-            QPointF(center.x() + 4.1, center.y() - 5.0),
-        )
-        painter.drawLine(
-            QPointF(center.x() + 4.1, center.y() - 5.0),
-            QPointF(center.x() + 1.2, center.y() - 3.7),
-        )
+        painter.drawLine(QPointF(center.x() - 5.0, center.y() - 3.8), QPointF(center.x() + 2.2, center.y() - 3.8))
+        painter.drawLine(QPointF(center.x() + 2.2, center.y() - 3.8), QPointF(center.x() + 5.0, center.y() - 1.0))
+        painter.drawLine(QPointF(center.x() + 5.0, center.y() - 1.0), QPointF(center.x() + 2.2, center.y() + 1.8))
+        painter.drawLine(QPointF(center.x() + 2.2, center.y() + 1.8), QPointF(center.x() - 3.2, center.y() + 1.8))
+        painter.drawLine(QPointF(center.x() - 3.2, center.y() + 1.8), QPointF(center.x() - 5.0, center.y() + 3.6))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(tone)
+        painter.drawRect(QRectF(center.x() - 5.8, center.y() - 4.6, 1.6, 1.6))
+        painter.setBrush(dim)
+        painter.drawRect(QRectF(center.x() + 4.0, center.y() + 2.8, 1.4, 1.4))
         painter.restore()
 
 
