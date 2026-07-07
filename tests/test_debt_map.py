@@ -22,6 +22,7 @@ def test_debt_map_exposes_repair_graph_accessibility(monkeypatch) -> None:
     try:
         assert widget.accessibleName() == "知识负债修复图谱"
         assert widget.toolTip().startswith("知识负债修复图谱")
+        assert widget.uses_source_ports()
         assert "先修路径" in widget.accessibleDescription()
         assert "看架构" in widget.accessibleDescription()
         assert not widget._timer.isActive()
@@ -41,7 +42,7 @@ def test_debt_map_exposes_repair_graph_accessibility(monkeypatch) -> None:
         widget.mouseMoveEvent(hover_event)
         app.processEvents()
         assert widget._hover_key == "path"
-        assert "路径星体" in widget.toolTip()
+        assert "路径端口" in widget.toolTip()
 
         widget.set_scores({"path": 1, "concept": 5, "test": 4, "arch": 2, "dep": 3})
         assert "再补概念" in widget.accessibleDescription()

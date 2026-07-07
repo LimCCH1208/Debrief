@@ -255,6 +255,11 @@ Spline, Vercel, and Nothing without feeling cheap.
   focus reactor, repair stage, and concept ledger nodes all use the same
   bracketed source-port frames and square scan pulses instead of mixed circular
   apertures, planet dots, or radial glow.
+- The standalone knowledge-debt map now follows the same source-field rule:
+  the old learning-orbit/planet treatment is replaced by fixed debt-vector
+  ports, rectangular field frames, square route pulses, and muted DNA traces,
+  so debt diagnosis reads as a precise code-memory instrument instead of
+  decorative space UI.
 
 ## Visual Evidence Captured
 
