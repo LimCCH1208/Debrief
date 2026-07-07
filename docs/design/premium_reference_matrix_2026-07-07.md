@@ -1,0 +1,60 @@
+# Premium Reference Matrix
+
+Date: 2026-07-07
+
+Purpose: reset the Debrief UI bar from "future-looking decoration" to a
+finished product system that can stand beside Linear, Cursor, Raycast, Spline,
+Vercel, and Nothing without feeling cheap.
+
+## Reference Breakdown
+
+| Reference | What to learn deeply | Debrief translation | What to avoid |
+| --- | --- | --- | --- |
+| Linear | Noise reduction, dense product rows, precise IDs, thin dividers, workflow states, human + agent handoff. | IDE and ledger surfaces should be flat, text-first, row-based, and state-dense. Use dots, hairlines, and clear labels instead of decorative frames. | Do not turn every panel into a glowing module. |
+| Cursor | Code viewport dominance, AI command chrome staying secondary, split-pane work rhythm. | Code, exercise, chat, and review surfaces should feel like one working IDE, not separate marketing cards. | Do not let concept art compete with code. |
+| Raycast | Command speed, keyboard-first confidence, extremely clear action targets, restrained motion around focus. | Project entry, chat composer, run button, and route controls should read as fast command surfaces. | Do not make buttons look like sci-fi props. |
+| Spline | Interactive 3D and depth become premium when tied to direct manipulation and real object tangibility. | Use depth only for concept DNA, project memory orbits, and selected knowledge nodes where hover/selection changes meaning. | Do not apply 3D to every list, editor, or receipt panel. |
+| Vercel | Developer infrastructure language: monochrome hierarchy, CLI snippets, topology, sharp platform sections. | Evidence routes, sandbox status, project import, and agent handoff should feel like infrastructure traces. | Do not use generic rainbow gradients or soft stock-like glow. |
+| Nothing | Pixel/system typography, industrial restraint, product-first empty space, memorable hardware-like signals. | Pixel labels are identity markers for system codes such as source, route, node, receipt. Chinese teaching text stays normal UI type. | Do not pixelize body copy or cover screens in dot effects. |
+
+## Debrief Zone Mapping
+
+| Zone | Primary references | Visual rule |
+| --- | --- | --- |
+| IDE workbench: code, exercise, chat, inline review | Cursor + Linear | Quiet surfaces, thin borders, dense rows, no corner chrome, no ambient gradients. |
+| Project memory index | Linear + Vercel + Nothing | Searchable recall rows with memorable protocol glyphs and concise project signatures. |
+| Knowledge tree / concept repair | Linear + Spline + Nothing | Ledger first; depth and DNA motion only for selected concept focus. |
+| Agent/project intake | Raycast + Vercel + Spline | Command-first entry with one premium source graph, not many decorative cards. |
+| Empty states / onboarding | Raycast + Nothing + Apple | Strong headline, one route preview, one action, no template-looking feature grid. |
+
+## Quality Gates
+
+- Every surface must pass a "screenshot crop" test: a small crop should still
+  look finished, aligned, and intentional.
+- Motion appears only for live work, hover/focus, import, generation, running
+  sandbox, or selected concept focus.
+- 3D/depth appears only where the object is semantic: project memory, concept
+  nucleus, path orbit, or handoff route.
+- Gradients must be material or lighting, not decoration. Use low-saturation
+  near-black, white, graphite, cold blue-gray, and occasional muted metal tones.
+- Pixel typography is a product identity layer, never the main reading layer.
+- If two adjacent panels both have a frame effect, one of them is wrong.
+
+## Applied In This Pass
+
+- The practice sandbox was pulled back toward Cursor/Linear: corner frames,
+  scan rails, vertical device strips, 3D node gradients, and decorative `RUN`
+  labels were removed.
+- A local `_paint_product_surface` helper now gives practice surfaces one
+  shared premium base: quiet fill, hairline edge, and optional active state.
+- Run, repair, output, editor, and sandbox frames now rely on text, dots, and
+  thin separators instead of cockpit-style chrome.
+
+## Source URLs
+
+- https://linear.app/
+- https://cursor.com/
+- https://www.raycast.com/
+- https://spline.design/
+- https://vercel.com/
+- https://nothing.tech/

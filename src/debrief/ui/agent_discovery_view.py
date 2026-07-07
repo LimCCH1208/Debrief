@@ -115,6 +115,23 @@ def _paint_top_signal(painter: QPainter, rect: QRectF, *, alpha: int = 36) -> No
     painter.drawLine(QPointF(rect.left() + 18, rect.top() + 1.2), QPointF(rect.right() - 18, rect.top() + 1.2))
 
 
+def _paint_product_surface(
+    painter: QPainter,
+    rect: QRectF,
+    *,
+    active: bool = False,
+    fill_alpha: int = 8,
+    edge_alpha: int = 16,
+    radius: float = 8.0,
+) -> None:
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(QColor(255, 255, 255, fill_alpha + (4 if active else 0)))
+    painter.drawRoundedRect(rect, radius, radius)
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    painter.setPen(QPen(QColor(255, 255, 255, edge_alpha + (16 if active else 0)), 0.8))
+    painter.drawRoundedRect(rect, radius, radius)
+
+
 def _clip_line(text: str, limit: int) -> str:
     value = " ".join(str(text or "").split())
     if len(value) <= limit:
@@ -876,46 +893,21 @@ class _ProjectMemoryIndexStrip(QFrame):
         left = rect.left() + 24
         right = rect.right() - 24
         points = [
-            QPointF(left + (right - left) * idx / (len(labels) - 1), y + (2 if idx in (1, 2) else 0))
+            QPointF(left + (right - left) * idx / (len(labels) - 1), y)
             for idx in range(len(labels))
         ]
-
-        deck = QPolygonF([
-            QPointF(rect.left() + 8, y - 10),
-            QPointF(rect.right() - 8, y - 10),
-            QPointF(rect.right() - 1, y + 12),
-            QPointF(rect.left() + 1, y + 12),
-        ])
-        floor = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        floor.setColorAt(0.0, QColor(255, 255, 255, 0))
-        floor.setColorAt(0.52, QColor(255, 255, 255, 8))
-        floor.setColorAt(1.0, QColor(255, 255, 255, 2))
-        painter.setPen(QPen(QColor(255, 255, 255, 10), 0.7))
-        painter.setBrush(QBrush(floor))
-        painter.drawPolygon(deck)
 
         for idx in range(len(points) - 1):
             start = points[idx]
             end = points[idx + 1]
-            painter.setPen(QPen(QColor(255, 255, 255, 15), 0.75))
-            painter.drawLine(QPointF(start.x(), start.y() + 5), QPointF(end.x(), end.y() - 5))
-            painter.setPen(QPen(QColor(255, 255, 255, 48 if idx in (1, 2) else 32), 1.0))
+            painter.setPen(QPen(QColor(255, 255, 255, 38 if idx in (1, 2) else 24), 0.9))
             painter.drawLine(start, end)
 
         for idx, point in enumerate(points):
             radius = 4.8 if idx in (1, 2) else 4.0
-            painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(246, 248, 250, 18 if idx in (1, 2) else 10))
-            painter.drawEllipse(point, radius + 3.0, radius + 3.0)
-            node = QLinearGradient(
-                QPointF(point.x() - radius, point.y() - radius),
-                QPointF(point.x() + radius, point.y() + radius),
-            )
-            node.setColorAt(0.0, QColor(255, 255, 255, 54 if idx in (1, 2) else 32))
-            node.setColorAt(0.5, QColor(186, 194, 202, 90 if idx in (1, 2) else 58))
-            node.setColorAt(1.0, QColor(0, 0, 0, 74))
-            painter.setBrush(QBrush(node))
-            painter.setPen(QPen(QColor(255, 255, 255, 132 if idx in (1, 2) else 82), 0.95))
+            active = idx in (1, 2)
+            painter.setBrush(QColor(246, 248, 250, 30 if active else 12))
+            painter.setPen(QPen(QColor(255, 255, 255, 132 if active else 76), 0.9))
             painter.drawEllipse(point, radius, radius)
 
         font = QFont()
@@ -1058,7 +1050,7 @@ class _ProjectEvidenceGlyph(QFrame):
 
 
 class _ProjectReplayGate(QFrame):
-    """Small dematerialized command gate for opening a project replay."""
+    """Small quiet command gate for opening a project replay."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -1073,30 +1065,16 @@ class _ProjectReplayGate(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 2.5, -0.5, -2.5)
 
-        _paint_corner_frame(painter, rect, alpha=12, corner=7.0)
-        top = QLinearGradient(QPointF(rect.left() + 6, rect.top() + 1.0), QPointF(rect.right() - 6, rect.top() + 1.0))
-        top.setColorAt(0.0, QColor(255, 255, 255, 0))
-        top.setColorAt(0.48, QColor(255, 255, 255, 40))
-        top.setColorAt(1.0, QColor(255, 255, 255, 0))
-        painter.setPen(QPen(QBrush(top), 0.72))
-        painter.drawLine(QPointF(rect.left() + 6, rect.top() + 1.0), QPointF(rect.right() - 6, rect.top() + 1.0))
-
-        _draw_pixel_text(
-            painter,
-            QPointF(rect.left() + 8, rect.top() + 5),
-            "OPEN",
-            scale=1,
-            color=_with_alpha(theme.FG_FAINT, 118),
-        )
+        _paint_product_surface(painter, rect, fill_alpha=12, edge_alpha=24, radius=7.0)
         font = QFont()
         font.setPointSize(10)
         font.setBold(True)
         painter.setFont(font)
         painter.setPen(QColor(theme.FG))
-        painter.drawText(rect.adjusted(7, 13, -18, -1), Qt.AlignmentFlag.AlignCenter, "进入复盘")
+        painter.drawText(rect.adjusted(8, 0, -24, 0), Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, "进入复盘")
 
-        arrow_y = rect.center().y() + 8.0
-        painter.setPen(QPen(QColor(255, 255, 255, 66), 0.68))
+        arrow_y = rect.center().y()
+        painter.setPen(QPen(QColor(255, 255, 255, 86), 0.72))
         painter.drawLine(QPointF(rect.right() - 13, arrow_y - 3.5), QPointF(rect.right() - 8, arrow_y))
         painter.drawLine(QPointF(rect.right() - 13, arrow_y + 3.5), QPointF(rect.right() - 8, arrow_y))
         painter.setPen(Qt.PenStyle.NoPen)
@@ -1217,47 +1195,24 @@ class ProjectCard(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
 
+        _paint_product_surface(
+            painter,
+            rect,
+            active=self._hovered or self.hasFocus(),
+            fill_alpha=8,
+            edge_alpha=16,
+            radius=8.0,
+        )
         if self.hasFocus():
-            _paint_corner_frame(painter, rect, alpha=42, corner=11.0)
-        else:
-            _paint_corner_frame(painter, rect, alpha=26 if self._hovered else 13, corner=11.0)
-        _paint_top_signal(painter, rect, alpha=30 if self._hovered else 15)
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.setPen(QPen(QColor(theme.FOCUS_RING), 1.0))
+            painter.drawRoundedRect(rect.adjusted(1.0, 1.0, -1.0, -1.0), 7.0, 7.0)
         if self._hovered:
-            wash = QLinearGradient(rect.topLeft(), rect.topRight())
-            wash.setColorAt(0.0, QColor(255, 255, 255, 8))
-            wash.setColorAt(0.52, QColor(255, 255, 255, 3))
-            wash.setColorAt(1.0, QColor(255, 255, 255, 0))
             painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QBrush(wash))
-            painter.drawRect(rect.adjusted(1, 1, -1, -1))
-
-        deck_y = rect.bottom() - 37
-        deck = QPolygonF([
-            QPointF(rect.left() + 18, deck_y - 8),
-            QPointF(rect.right() - 20, deck_y - 8),
-            QPointF(rect.right() - 8, rect.bottom() - 12),
-            QPointF(rect.left() + 8, rect.bottom() - 12),
-        ])
-        painter.setPen(QPen(QColor(255, 255, 255, 10 if self._hovered else 5), 0.65))
-        painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.drawPolygon(deck)
-        for index in range(5):
-            t = index / 4
-            x_top = deck.at(0).x() + (deck.at(1).x() - deck.at(0).x()) * t
-            x_bottom = deck.at(3).x() + (deck.at(2).x() - deck.at(3).x()) * t
-            painter.setPen(QPen(QColor(255, 255, 255, 6 if self._hovered else 3), 0.55))
-            painter.drawLine(QPointF(x_top, deck_y - 8), QPointF(x_bottom, rect.bottom() - 12))
-
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(236, 240, 242, 54 if self._hovered else 24))
-        painter.drawRoundedRect(QRectF(rect.left() + 2, rect.top() + 20, 1.6, rect.height() - 40), 0.8, 0.8)
-
-        signal = QLinearGradient(QPointF(rect.left() + 18, rect.bottom() - 1), QPointF(rect.right() - 18, rect.bottom() - 1))
-        signal.setColorAt(0.0, QColor(255, 255, 255, 0))
-        signal.setColorAt(0.48, QColor(255, 255, 255, 36 if self._hovered else 14))
-        signal.setColorAt(1.0, QColor(255, 255, 255, 0))
-        painter.setPen(QPen(QBrush(signal), 0.8))
-        painter.drawLine(QPointF(rect.left() + 18, rect.bottom() - 1.4), QPointF(rect.right() - 18, rect.bottom() - 1.4))
+            painter.setBrush(QColor(255, 255, 255, 5))
+            painter.drawRoundedRect(rect.adjusted(1.0, 1.0, -1.0, -1.0), 7.0, 7.0)
+        painter.setPen(QPen(QColor(255, 255, 255, 10 if self._hovered else 7), 0.8))
+        painter.drawLine(QPointF(rect.left() + 16, rect.bottom() - 50), QPointF(rect.right() - 16, rect.bottom() - 50))
 
         painter.end()
         super().paintEvent(event)

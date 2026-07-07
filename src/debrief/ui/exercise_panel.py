@@ -122,6 +122,24 @@ def _paint_top_signal(painter: QPainter, rect: QRectF, *, alpha: int = 32) -> No
     painter.drawLine(QPointF(rect.left() + 18, rect.top() + 1.2), QPointF(rect.right() - 18, rect.top() + 1.2))
 
 
+def _paint_product_surface(
+    painter: QPainter,
+    rect: QRectF,
+    *,
+    active: bool = False,
+    fill_alpha: int = 9,
+    edge_alpha: int = 18,
+    radius: float = 7.0,
+) -> None:
+    """Linear/Cursor-style quiet surface: one plane, one edge, no sci-fi chrome."""
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(QColor(255, 255, 255, fill_alpha + (4 if active else 0)))
+    painter.drawRoundedRect(rect, radius, radius)
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    painter.setPen(QPen(QColor(255, 255, 255, edge_alpha + (16 if active else 0)), 0.8))
+    painter.drawRoundedRect(rect, radius, radius)
+
+
 _NODE_DIM = "#7C8490"
 _NODE_MID = "#B7BFC8"
 _NODE_HOT = "#F2F5F8"
@@ -147,7 +165,7 @@ def _status_bar_qss(color: str, border: str) -> str:
 
 
 class _RunCommandButton(QPushButton):
-    """Cold black sandbox execution node."""
+    """Quiet sandbox execution command."""
 
     def __init__(self, text: str = "运行验证", parent=None):
         super().__init__(text, parent)
@@ -164,34 +182,25 @@ class _RunCommandButton(QPushButton):
         engaged = enabled and (self.underMouse() or self.hasFocus() or self.isDown())
         pressed = enabled and self.isDown()
 
-        _paint_corner_frame(painter, rect, alpha=34 if engaged else 18 if enabled else 8, corner=11.0)
-        _paint_top_signal(painter, rect, alpha=26 if engaged else 12)
+        _paint_product_surface(
+            painter,
+            rect,
+            active=engaged,
+            fill_alpha=18 if enabled else 7,
+            edge_alpha=30 if enabled else 12,
+            radius=8.0,
+        )
 
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(_alpha(_NODE_HOT, 112 if engaged else 62 if enabled else 18))
-        painter.drawRoundedRect(
-            QRectF(rect.left() + 1.5, rect.top() + 7, 2.0, rect.height() - 14),
-            1.0,
-            1.0,
-        )
+        if pressed:
+            painter.setBrush(QColor(255, 255, 255, 14))
+            painter.drawRoundedRect(rect.adjusted(1.0, 1.0, -1.0, -1.0), 7.0, 7.0)
 
         node = QPointF(rect.left() + 18, rect.center().y())
-        painter.setBrush(QColor(0, 0, 0, 64))
-        painter.drawEllipse(QPointF(node.x() + 1.1, node.y() + 1.8), 8.7, 8.7)
-        painter.setPen(QPen(_alpha(_NODE_HOT, 126 if enabled else 38), 1.0))
-        painter.setBrush(_alpha(_NODE_HOT, 24 if enabled else 8))
+        painter.setPen(QPen(QColor(255, 255, 255, 54 if enabled else 22), 0.9))
+        painter.setBrush(QColor(255, 255, 255, 18 if engaged else 10 if enabled else 4))
         painter.drawEllipse(node, 7.0, 7.0)
         self._paint_run_glyph(painter, node, enabled)
-
-        code = "RUN" if enabled else "EXEC"
-        pixel = _pixel_text_size(code, scale=1)
-        _draw_pixel_text(
-            painter,
-            QPointF(rect.right() - pixel.width() - 9, rect.top() + 7),
-            code,
-            scale=1,
-            color=_alpha(_NODE_HOT, 78 if enabled else 30),
-        )
 
         font = painter.font()
         font.setPointSize(10)
@@ -200,8 +209,8 @@ class _RunCommandButton(QPushButton):
         painter.setPen(QColor(theme.FG if enabled else theme.FG_FAINT))
         text_rect = QRectF(
             rect.left() + 35,
-            rect.top() + 13,
-            max(34, rect.width() - 47),
+            rect.top() + 8,
+            max(34, rect.width() - 45),
             rect.height() - 14,
         )
         label = painter.fontMetrics().elidedText(
@@ -217,7 +226,7 @@ class _RunCommandButton(QPushButton):
     def _paint_run_glyph(self, painter: QPainter, center: QPointF, enabled: bool) -> None:
         painter.save()
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(_alpha(_NODE_HOT, 142 if enabled else 42))
+        painter.setBrush(_alpha(_NODE_HOT, 172 if enabled else 48))
         path = QPainterPath()
         path.moveTo(center.x() - 2.7, center.y() - 4.0)
         path.lineTo(center.x() + 4.2, center.y())
@@ -294,43 +303,32 @@ class _PracticeRepairStrip(QWidget):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 3.5, -0.5, -3.5)
 
-        _paint_corner_frame(painter, rect, alpha=15, corner=11.0)
-        _paint_top_signal(painter, rect, alpha=22)
+        _paint_product_surface(painter, rect, active=self._tone == "running", fill_alpha=5, edge_alpha=13, radius=7.0)
 
-        left = rect.left() + rect.width() * 0.16
-        right = rect.right() - rect.width() * 0.30
-        y = rect.center().y() + 2
+        left = rect.left() + 22
+        right = rect.right() - max(132, rect.width() * 0.24)
+        y = rect.center().y() + 1
         points = [QPointF(left + (right - left) * i / 2, y) for i in range(3)]
         painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(QPen(QColor(0, 0, 0, 44), 3))
-        painter.drawLine(QPointF(left, y + 1.8), QPointF(right, y + 1.8))
-        painter.setPen(QPen(QColor(255, 255, 255, 32), 1.1))
+        painter.setPen(QPen(QColor(255, 255, 255, 24), 1.0))
         painter.drawLine(QPointF(left, y), QPointF(right, y))
 
-        pulse_x = left + (right - left) * self._phase
-        painter.setPen(QPen(QColor(255, 255, 255, 92), 1.8))
-        painter.drawLine(QPointF(max(left, pulse_x - rect.width() * 0.08), y), QPointF(pulse_x, y))
+        if self._tone == "running":
+            pulse_x = left + (right - left) * self._phase
+            painter.setPen(QPen(QColor(255, 255, 255, 64), 1.2))
+            painter.drawLine(QPointF(max(left, pulse_x - rect.width() * 0.06), y), QPointF(pulse_x, y))
+        elif self._active_index > 0:
+            painter.setPen(QPen(QColor(255, 255, 255, 52), 1.1))
+            painter.drawLine(points[0], points[self._active_index])
 
         for index, (label, tone) in enumerate(self._STEPS):
             point = points[index]
             active = index == self._active_index
             if self._tone == "error" and index == self._active_index:
                 tone = _NODE_WARN
-            radius = 5.8 if active else 4.8
-            node = QLinearGradient(
-                QPointF(point.x() - radius, point.y() - radius),
-                QPointF(point.x() + radius, point.y() + radius),
-            )
-            node.setColorAt(0, QColor(255, 255, 255, 52 if active else 30))
-            node.setColorAt(0.48, _alpha(tone, 108 if active else 72))
-            node.setColorAt(1, QColor(0, 0, 0, 46))
-            painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(0, 0, 0, 42))
-            painter.drawEllipse(QPointF(point.x() + 1.2, point.y() + 2), radius + 1.9, radius + 1.9)
-            painter.setBrush(QBrush(node))
-            painter.drawEllipse(point, radius, radius)
-            painter.setBrush(Qt.BrushStyle.NoBrush)
-            painter.setPen(QPen(_alpha(tone, 120 if active else 76), 1))
+            radius = 4.9 if active else 3.9
+            painter.setPen(QPen(_alpha(tone, 130 if active else 62), 1.0))
+            painter.setBrush(_alpha(tone, 34 if active else 12))
             painter.drawEllipse(point, radius, radius)
 
             font = QFont()
@@ -340,14 +338,17 @@ class _PracticeRepairStrip(QWidget):
             painter.setPen(QPen(QColor(theme.FG if active else theme.FG_DIM)))
             painter.drawText(QRectF(point.x() - 30, point.y() + 8, 60, 12), Qt.AlignmentFlag.AlignCenter, label)
 
-        status_rect = QRectF(right + 18, rect.top() + 8, rect.right() - right - 28, rect.height() - 12)
+        status_rect = QRectF(right + 18, rect.top() + 8, rect.right() - right - 30, rect.height() - 12)
         font = QFont()
         font.setPointSize(8)
         font.setBold(True)
         painter.setFont(font)
         color = {"ready": _NODE_MID, "running": _NODE_HOT, "done": _NODE_HOT, "error": _NODE_WARN}.get(self._tone, theme.FG_DIM)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(_alpha(color, 78))
+        painter.drawEllipse(QPointF(status_rect.left() + 5, status_rect.center().y()), 2.5, 2.5)
         painter.setPen(QPen(QColor(color)))
-        painter.drawText(status_rect, Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight, self._status)
+        painter.drawText(status_rect.adjusted(12, 0, 0, 0), Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, self._status)
         painter.end()
 
 
@@ -378,18 +379,15 @@ class _PracticeOutputSignal(QWidget):
         rect = QRectF(self.rect()).adjusted(0.5, 1.5, -0.5, -1.5)
 
         tone = self._tone()
-        _paint_corner_frame(painter, rect, alpha=9, corner=10.0)
-        _paint_top_signal(painter, rect, alpha=14)
+        _paint_product_surface(painter, rect, active=self._mode == "running", fill_alpha=4, edge_alpha=12, radius=7.0)
 
         left = rect.left() + 16
-        right = rect.right() - 16
+        right = rect.right() - max(126, rect.width() * 0.26)
         y = rect.center().y() + 3
         span = max(1.0, right - left)
         points = [QPointF(left + span * index / 2, y) for index in range(3)]
 
-        painter.setPen(QPen(QColor(0, 0, 0, 34), 3.0))
-        painter.drawLine(QPointF(left, y + 1.6), QPointF(right, y + 1.6))
-        painter.setPen(QPen(QColor(255, 255, 255, 20), 0.9))
+        painter.setPen(QPen(QColor(255, 255, 255, 20), 1.0))
         painter.drawLine(QPointF(left, y), QPointF(right, y))
         active_index = self._active_index()
         if active_index > 0:
@@ -400,19 +398,9 @@ class _PracticeOutputSignal(QWidget):
             active = index == active_index
             complete = index < active_index and self._mode in {"passed", "failed", "timeout", "blocked"}
             node_tone = tone if active or complete else _NODE_DIM
-            radius = 5.2 if active else 4.3
-            node = QLinearGradient(
-                QPointF(point.x() - radius, point.y() - radius),
-                QPointF(point.x() + radius, point.y() + radius),
-            )
-            node.setColorAt(0, QColor(255, 255, 255, 38 if active else 20))
-            node.setColorAt(0.5, _alpha(node_tone, 104 if active else 58))
-            node.setColorAt(1, QColor(0, 0, 0, 48))
-            painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(0, 0, 0, 30))
-            painter.drawEllipse(QPointF(point.x() + 0.9, point.y() + 1.5), radius + 1.7, radius + 1.7)
-            painter.setBrush(QBrush(node))
-            painter.setPen(QPen(_alpha(node_tone, 108 if active else 66), 0.9))
+            radius = 4.6 if active else 3.8
+            painter.setBrush(_alpha(node_tone, 32 if active or complete else 10))
+            painter.setPen(QPen(_alpha(node_tone, 110 if active or complete else 54), 0.9))
             painter.drawEllipse(point, radius, radius)
 
             font = QFont()
@@ -430,10 +418,14 @@ class _PracticeOutputSignal(QWidget):
         font.setPointSize(8)
         font.setBold(True)
         painter.setFont(font)
+        detail_rect = QRectF(right + 18, rect.bottom() - 21, rect.right() - right - 30, 14)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(_alpha(tone, 72))
+        painter.drawEllipse(QPointF(detail_rect.left() + 5, detail_rect.center().y()), 2.5, 2.5)
         painter.setPen(QColor(tone))
         painter.drawText(
-            QRectF(rect.left() + 10, rect.bottom() - 15, rect.width() - 20, 12),
-            Qt.AlignmentFlag.AlignRight,
+            detail_rect.adjusted(12, 0, 0, 0),
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
             self._detail,
         )
         painter.end()
@@ -742,24 +734,8 @@ class _PracticeSandboxBench(QFrame):
         tone = self._STATE_TONES.get(self._state, _NODE_MID)
         active = self._state == "running"
 
-        _paint_corner_frame(painter, rect, alpha=18 if active else 10, corner=14.0)
-        _paint_top_signal(painter, rect, alpha=26 if active else 14)
+        _paint_product_surface(painter, rect, active=active, fill_alpha=6, edge_alpha=14, radius=8.0)
 
-        floor = rect.adjusted(18, rect.height() * 0.75, -18, -9)
-        if floor.height() > 6 and floor.width() > 80:
-            vanish = QPointF(rect.center().x(), rect.top() + 18)
-            for row in range(3):
-                y = floor.top() + floor.height() * row / 2
-                painter.setPen(QPen(QColor(255, 255, 255, (6 + row * 3) if active else (3 + row * 2)), 0.7))
-                painter.drawLine(QPointF(floor.left(), y), QPointF(floor.right(), y))
-            for index in range(5):
-                x = floor.left() + floor.width() * index / 4
-                painter.setPen(QPen(QColor(255, 255, 255, 8 if active else 4), 0.7))
-                painter.drawLine(QPointF(x, floor.bottom()), vanish)
-
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(255, 255, 255, 82 if active else 34))
-        painter.drawRoundedRect(QRectF(rect.left() + 2, rect.top() + 12, 2.2, rect.height() - 24), 1.1, 1.1)
         painter.end()
 
 
@@ -782,23 +758,12 @@ class _PracticeHeaderFrame(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
 
-        _paint_corner_frame(painter, rect, alpha=16, corner=13.0)
-        _paint_top_signal(painter, rect, alpha=28)
-        painter.setPen(QPen(QColor(255, 255, 255, 7), 1))
-        for x in range(int(rect.left()) + 26, int(rect.right()) - 20, 24):
-            if (x // 24) % 3 == 0:
-                painter.drawPoint(QPointF(x, rect.center().y()))
-
+        _paint_product_surface(painter, rect, fill_alpha=7, edge_alpha=14, radius=8.0)
+        painter.setPen(QPen(QColor(255, 255, 255, 13), 0.8))
+        painter.drawLine(QPointF(rect.left() + 12, rect.bottom() - 0.5), QPointF(rect.right() - 12, rect.bottom() - 0.5))
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(236, 240, 242, 74))
-        painter.drawRoundedRect(QRectF(rect.left() + 2, rect.top() + 10, 2.2, rect.height() - 20), 1.1, 1.1)
-
-        command_line = QLinearGradient(QPointF(rect.right() - 210, rect.center().y()), QPointF(rect.right() - 78, rect.center().y()))
-        command_line.setColorAt(0.0, QColor(255, 255, 255, 0))
-        command_line.setColorAt(0.48, QColor(255, 255, 255, 38))
-        command_line.setColorAt(1.0, QColor(255, 255, 255, 0))
-        painter.setPen(QPen(command_line, 0.9))
-        painter.drawLine(QPointF(rect.right() - 210, rect.center().y()), QPointF(rect.right() - 78, rect.center().y()))
+        painter.setBrush(QColor(236, 240, 242, 42))
+        painter.drawEllipse(QPointF(rect.left() + 12, rect.center().y()), 2.2, 2.2)
         painter.end()
 
 
@@ -817,7 +782,7 @@ class _PracticeCodeInputShell(QFrame):
         )
 
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(8, 27, 8, 8)
+        layout.setContentsMargins(6, 26, 6, 6)
         layout.setSpacing(0)
         layout.addWidget(self._editor)
 
@@ -827,13 +792,9 @@ class _PracticeCodeInputShell(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
 
-        _paint_corner_frame(painter, rect, alpha=13, corner=13.0)
-        _paint_top_signal(painter, rect, alpha=18)
-        header = QRectF(rect.left() + 1, rect.top() + 1, rect.width() - 2, 25)
-        painter.fillRect(
-            QRectF(header.left(), header.bottom() - 1, header.width(), 1),
-            QColor(255, 255, 255, 13),
-        )
+        _paint_product_surface(painter, rect, fill_alpha=4, edge_alpha=12, radius=8.0)
+        header = QRectF(rect.left() + 1, rect.top() + 1, rect.width() - 2, 24)
+        painter.fillRect(QRectF(header.left() + 8, header.bottom() - 1, header.width() - 16, 1), QColor(255, 255, 255, 12))
 
         label_font = QFont("Menlo", 7)
         label_font.setBold(True)
@@ -842,7 +803,7 @@ class _PracticeCodeInputShell(QFrame):
         painter.drawText(
             QRectF(header.left() + 12, header.top() + 4, 122, 13),
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
-            "VALIDATION NODE",
+            "practice.py",
         )
         painter.setPen(QColor(theme.FG_DIM))
         painter.drawText(
@@ -851,26 +812,12 @@ class _PracticeCodeInputShell(QFrame):
             "PY EDIT",
         )
 
-        rail = QLinearGradient(
-            QPointF(header.left() + 142, header.center().y()),
-            QPointF(header.right() - 84, header.center().y()),
-        )
-        rail.setColorAt(0.0, QColor(255, 255, 255, 0))
-        rail.setColorAt(0.48, QColor(255, 255, 255, 22))
-        rail.setColorAt(1.0, QColor(255, 255, 255, 0))
-        painter.setPen(QPen(QBrush(rail), 0.62))
+        painter.setPen(QPen(QColor(255, 255, 255, 14), 0.7))
         painter.drawLine(
             QPointF(header.left() + 142, header.center().y()),
             QPointF(header.right() - 84, header.center().y()),
         )
 
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(238, 242, 244, 36))
-        painter.drawRoundedRect(
-            QRectF(rect.left(), rect.top() + 38, 2.0, rect.height() - 72),
-            1.0,
-            1.0,
-        )
         painter.end()
 
 
@@ -890,11 +837,7 @@ class _PracticeOutputFrame(QFrame):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-        _paint_corner_frame(painter, rect, alpha=9, corner=13.0)
-        _paint_top_signal(painter, rect, alpha=13)
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(238, 242, 244, 20))
-        painter.drawRoundedRect(QRectF(rect.left() + 2, rect.top() + 16, 1.6, rect.height() - 32), 0.8, 0.8)
+        _paint_product_surface(painter, rect, fill_alpha=4, edge_alpha=12, radius=8.0)
         painter.end()
 
 
