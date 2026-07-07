@@ -7,7 +7,7 @@ import re
 from pathlib import Path
 
 from PySide6.QtCore import QEasingCurve, QPropertyAnimation, Qt, QThread, QTimer
-from PySide6.QtGui import QAction, QDragEnterEvent, QDropEvent, QFont
+from PySide6.QtGui import QDragEnterEvent, QDropEvent, QFont
 from PySide6.QtWidgets import (
     QGraphicsOpacityEffect, QMainWindow, QSplitter, QStackedWidget, QVBoxLayout,
     QWidget,
@@ -35,9 +35,9 @@ from .code_panel import CodePanel
 from .concept_panel import ConceptPanel
 from .debt_insight_banner import DebtInsightBanner
 from .exercise_panel import ExercisePanel
-from .icon_loader import load_icon
 from .project_transition import ProjectTransitionOverlay
 from .repair_context_ribbon import RepairContextRibbon
+from .shell_command_rail import ShellCommandRail
 from .settings_dialog import SettingsDialog
 from .shell_status_rail import ShellStatusFloor, ShellStatusRail, StatusTextMirror
 
@@ -66,66 +66,18 @@ class MainWindow(QMainWindow):
         self._chat_ctrl = ChatController(self)
         self._curriculum_ctrl = CurriculumController(self)
 
-        # --- menubar (only Settings) ---
-        menubar = self.menuBar()
-        m = menubar.addMenu("文件")
-        act_settings = QAction("设置…", self)
-        act_settings.triggered.connect(self._open_settings)
-        m.addAction(act_settings)
-        act_reimport = QAction("重新扫描当前项目", self)
-        act_reimport.triggered.connect(self._import_ctrl.reimport_current)
-        m.addAction(act_reimport)
-
-        m_view = menubar.addMenu("视图")
-        # Workflow B+: menu icons use source-port fallbacks when SVG assets are absent.
-        act_my_agent = QAction("我的 agent", self)
-        try:
-            act_my_agent.setIcon(load_icon("robot", 14, theme.FG))
-        except Exception:
-            logger.exception("act_my_agent SVG 加载失败, 用纯文字")
-        act_my_agent.triggered.connect(self._show_agent_view)
-        m_view.addAction(act_my_agent)
-
-        act_curriculum = QAction("课程 (AI 带你学)", self)
-        try:
-            act_curriculum.setIcon(load_icon("book", 14, theme.FG))
-        except Exception:
-            logger.exception("act_curriculum SVG 加载失败, 用纯文字")
-        act_curriculum.triggered.connect(self._curriculum_ctrl.show_curriculum)
-        m_view.addAction(act_curriculum)
-
-        act_split = QAction("代码 + 聊天 (按需问)", self)
-        try:
-            act_split.setIcon(load_icon("message-circle", 14, theme.FG))
-        except Exception:
-            logger.exception("act_split SVG 加载失败, 用纯文字")
-        act_split.triggered.connect(self._show_split_view)
-        m_view.addAction(act_split)
-
-        act_calendar = QAction("日历复盘", self)
-        try:
-            act_calendar.setIcon(load_icon("clock-3", 14, theme.FG))
-        except Exception:
-            logger.exception("act_calendar SVG 加载失败, 用纯文字")
-        act_calendar.triggered.connect(self._open_calendar)
-        m_view.addAction(act_calendar)
-
-        # Workflow D: 知识树视图 — 黄金树仪式感
-        act_tree = QAction("知识树 (概念修复地图)", self)
-        try:
-            act_tree.setIcon(load_icon("book", 14, theme.FG))
-        except Exception:
-            logger.exception("act_tree SVG 加载失败, 用纯文字")
-        act_tree.triggered.connect(self._show_knowledge_tree)
-        m_view.addAction(act_tree)
-
-        # --- central stack: AgentDiscoveryView | split view | curriculum view + bottom command dock ---
+        # --- central shell: custom top commands, pages, route dock, footer ---
         self._shell_root = QWidget()
         self._shell_root.setObjectName("AppShellRoot")
         shell_layout = QVBoxLayout(self._shell_root)
         shell_layout.setContentsMargins(0, 0, 0, 0)
         shell_layout.setSpacing(0)
         self.setCentralWidget(self._shell_root)
+
+        self._shell_commands = ShellCommandRail()
+        self._shell_commands.settings_requested.connect(self._open_settings)
+        self._shell_commands.reimport_requested.connect(self._import_ctrl.reimport_current)
+        shell_layout.addWidget(self._shell_commands)
 
         self._stack = QStackedWidget()
         shell_layout.addWidget(self._stack, 1)
@@ -201,14 +153,7 @@ class MainWindow(QMainWindow):
         _font_family = "PingFang SC" if platform.system().lower() == "darwin" else "Microsoft YaHei"
         _zh_font = QFont(_font_family, 10)  # 用主 face 名 (无 UI 后缀, 兼容性最好)
         self.setFont(_zh_font)
-        self.menuBar().setFont(_zh_font)
-        # 给所有现存 QAction 强制 setFont (Qt 6 QMenuBar item 可能从 action 拿 font)
-        for action in self.menuBar().actions():
-            action.setFont(_zh_font)
-            if action.menu() is not None:
-                action.menu().setFont(_zh_font)
-                for sub_action in action.menu().actions():
-                    sub_action.setFont(_zh_font)
+        self._shell_commands.setFont(_zh_font)
 
         self._import_worker: ImportWorker | None = None
         self._debt_worker: DebtWorker | None = None

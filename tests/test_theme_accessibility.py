@@ -70,6 +70,8 @@ def test_global_controls_default_to_black_field_surfaces() -> None:
     assert "border-radius" not in theme.GLOBAL_QSS
     assert "border-radius" not in theme.PRIMARY_BTN_QSS
     assert "border-radius" not in theme.SECONDARY_BTN_QSS
+    assert "QMenuBar" not in theme.GLOBAL_QSS
+    assert "QMenu {" not in theme.GLOBAL_QSS
 
 
 def test_section_title_helper_uses_source_lines_not_left_bars() -> None:

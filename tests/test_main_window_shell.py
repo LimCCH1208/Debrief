@@ -43,6 +43,7 @@ def test_main_window_mounts_app_navigation_rail(monkeypatch, tmp_path) -> None:
     from debrief.data.db import DB
     from debrief.ui.app_navigation_rail import AppNavigationRail
     from debrief.ui.main_window import MainWindow
+    from debrief.ui.shell_command_rail import ShellCommandRail
 
     app = QApplication.instance() or QApplication([])
     cfg = ConfigManager(tmp_path / "config.json")
@@ -54,7 +55,11 @@ def test_main_window_mounts_app_navigation_rail(monkeypatch, tmp_path) -> None:
     try:
         assert window._app_nav is not None
         assert window._app_nav.accessibleName() == "debrief 主导航"
+        assert isinstance(window._shell_commands, ShellCommandRail)
+        assert window._shell_commands.accessibleName() == "debrief 顶部命令源线"
+        assert window._shell_commands.uses_source_ports()
         assert window._shell_root.findChild(AppNavigationRail) is window._app_nav
+        assert window._shell_root.findChild(ShellCommandRail) is window._shell_commands
         assert window._app_nav._buttons["agent"].isChecked()
 
         window._on_navigation_selected("split")
@@ -134,3 +139,44 @@ def test_main_window_uses_custom_shell_footer_instead_of_native_statusbar() -> N
     assert "QStatusBar" not in source
     assert "setStatusBar" not in source
     assert "border-top: 1px solid" not in source
+
+
+def test_main_window_uses_custom_shell_commands_instead_of_native_menus() -> None:
+    source = (Path(__file__).resolve().parents[1] / "src/debrief/ui/main_window.py").read_text(encoding="utf-8")
+
+    assert "ShellCommandRail" in source
+    assert "menuBar" not in source
+    assert "addMenu" not in source
+    assert "QAction" not in source
+
+
+def test_shell_command_rail_emits_global_actions(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.shell_command_rail import ShellCommandRail
+
+    app = QApplication.instance() or QApplication([])
+    rail = ShellCommandRail()
+    settings: list[bool] = []
+    reimports: list[bool] = []
+    rail.settings_requested.connect(lambda: settings.append(True))
+    rail.reimport_requested.connect(lambda: reimports.append(True))
+    rail.show()
+    app.processEvents()
+
+    try:
+        assert rail.accessibleDescription() == (
+            "全局命令源线: 打开模型链路设置, 重新扫描当前项目; 视图切换使用底部 Debrief Route"
+        )
+        assert rail._mark.uses_source_ports()
+        assert rail._settings_btn.uses_source_port()
+        assert rail._reimport_btn.uses_source_port()
+
+        rail._settings_btn.click()
+        rail._reimport_btn.click()
+
+        assert settings == [True]
+        assert reimports == [True]
+    finally:
+        rail.close()

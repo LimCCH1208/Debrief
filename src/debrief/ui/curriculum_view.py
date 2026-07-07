@@ -1612,7 +1612,7 @@ class CurriculumView(QWidget):
             status="等待项目",
             tone="neutral",
         )
-        self._lesson_page.show_loading("先从「视图 → 我的 agent」选个项目, 再回来上课")
+        self._lesson_page.show_loading("先从底部 Debrief Route 的「我的 agent」选个项目, 再回来上课")
         self._regen_btn.setEnabled(False)
 
     def show_error(self, msg: str) -> None:

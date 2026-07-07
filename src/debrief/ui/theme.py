@@ -172,41 +172,6 @@ QPushButton:pressed {{
 
 QLabel {{ background: transparent; }}
 
-QMenuBar {{
-    background: #000000;
-    color: {FG_DIM};
-    font-family: {FONT_UI};
-    font-size: 12px;
-    border-bottom: 1px solid rgba(255,255,255,10);
-}}
-QMenuBar::item {{
-    background: transparent;
-    padding: 5px 12px;
-    color: {FG_DIM};
-}}
-QMenuBar::item:selected {{
-    background: rgba(255,255,255,8);
-    color: {FG};
-}}
-QMenuBar::item:pressed {{
-    background: rgba(255,255,255,12);
-    color: {FG};
-}}
-
-QMenu {{
-    background: rgba(1,2,4,244);
-    border: 1px solid rgba(255,255,255,18);
-    color: {FG};
-    font-family: {FONT_UI};
-    font-size: 12px;
-    padding: 5px;
-}}
-QMenu::item {{ padding: 7px 20px; color: {FG_DIM}; }}
-QMenu::item:selected {{
-    background: rgba(255,255,255,10);
-    color: {FG};
-}}
-
 QDialog {{ background: {BG}; }}
 """
 

@@ -705,6 +705,9 @@ Spline, Vercel, and Nothing without feeling cheap.
   source-line footer: command status, evidence stage, project memory, and XP
   pulse live inside Debrief's own bottom source field rather than a desktop
   utility strip.
+- The top app shell now removes the native File/View menu bar from the first
+  viewport. Global settings and re-scan commands sit in a thin Debrief command
+  source line, while view switching remains in the bottom Debrief Route rail.
 
 ## Visual Evidence Captured
 
