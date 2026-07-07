@@ -78,6 +78,10 @@ Vercel, and Nothing without feeling cheap.
   handoff, progress, part headers, lesson rows, sidebar states, and retry
   commands share one dark surface language, while the selected lesson remains
   the single route signal.
+- The curriculum sidebar now removes the last list-card residue: inactive
+  lessons become coordinate rows made from hairline dividers, dim source nodes,
+  and sparse evidence marks, while only the current/hovered lesson receives a
+  faint surface and cold aperture glow.
 - The main shell now uses one quiet bottom command dock instead of stacked
   sci-fi chrome: navigation carries the active cold light point, while status
   and evidence progress collapse into a low-profile system information line.
