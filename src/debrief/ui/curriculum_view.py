@@ -1474,7 +1474,7 @@ class CurriculumView(QWidget):
             "QListWidget::item:hover { background: transparent; }"
             "QListWidget::item:selected { background: transparent; }"
             "QListWidget QScrollBar:vertical { background: transparent; width: 8px; margin: 8px 1px 8px 1px; }"
-            "QListWidget QScrollBar::handle:vertical { background: rgba(255,255,255,34); border-radius: 4px; min-height: 30px; }"
+            "QListWidget QScrollBar::handle:vertical { background: rgba(255,255,255,32); min-height: 30px; }"
             "QListWidget QScrollBar::handle:vertical:hover { background: rgba(255,255,255,56); }"
             "QListWidget QScrollBar::add-line:vertical, QListWidget QScrollBar::sub-line:vertical { height: 0px; }"
             "QListWidget QScrollBar::add-page:vertical, QListWidget QScrollBar::sub-page:vertical { background: transparent; }"

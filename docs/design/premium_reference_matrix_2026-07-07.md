@@ -519,6 +519,8 @@ Spline, Vercel, and Nothing without feeling cheap.
 - Lesson detail scrolling now pins the source content to the top of the
   viewport while retaining horizontal centering, so short lessons no longer
   float in the middle of an empty black page.
+- Curriculum and lesson scroll chrome now share straight source rails, removing
+  the last rounded scrollbar residue from the primary learning route.
 - Lesson entry motion now starts from a readable low opacity instead of full
   transparency, preserving a soft arrival without leaving an empty black
   placeholder during the first rendered frame.

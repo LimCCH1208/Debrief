@@ -2733,7 +2733,7 @@ class LessonPage(QWidget):
             "QScrollArea > QWidget > QWidget { background: transparent; }"
             "QScrollArea QWidget { background: transparent; }"
             "QScrollArea QScrollBar:vertical { background: transparent; width: 8px; margin: 8px 1px 8px 1px; }"
-            "QScrollArea QScrollBar::handle:vertical { background: rgba(255,255,255,34); border-radius: 4px; min-height: 30px; }"
+            "QScrollArea QScrollBar::handle:vertical { background: rgba(255,255,255,32); min-height: 30px; }"
             "QScrollArea QScrollBar::handle:vertical:hover { background: rgba(255,255,255,56); }"
             "QScrollArea QScrollBar::add-line:vertical, QScrollArea QScrollBar::sub-line:vertical { height: 0px; }"
             "QScrollArea QScrollBar::add-page:vertical, QScrollArea QScrollBar::sub-page:vertical { background: transparent; }"

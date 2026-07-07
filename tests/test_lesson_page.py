@@ -314,6 +314,7 @@ def test_lesson_reading_controls_source_ports_do_not_use_round_visual_language()
     assert "_paint_product_surface" not in source
     assert "product" not in source
     assert "Product" not in source
+    assert "border-radius" not in source
     assert "_paint_source_field_surface" in source
     assert "_paint_source_port" in combined
     assert "_paint_signal_pixel" in combined
