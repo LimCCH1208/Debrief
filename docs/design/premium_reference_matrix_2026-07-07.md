@@ -283,6 +283,10 @@ Spline, Vercel, and Nothing without feeling cheap.
 - Code/chat/practice repair context ribbon now uses the same evidence rail:
   project memory, code evidence, AI Q&A, and practice solidification nodes drop
   circular status bulbs for bracketed source ports and square route pulses.
+- Project-to-curriculum transition now uses the same source-port handoff:
+  the app-shell transfer stage, step rail, active handoff pulse, and project
+  switch label drop circular status nodes for bracketed black ports, square
+  scan pixels, and quiet code-memory route language.
 - The project-memory and knowledge-repair pass now explicitly goes beyond the
   entry hero: agent source graph, empty memory trace, project archive rows,
   project replay gates, diagnosis orbit, knowledge overview, concept DNA strip,

@@ -12,7 +12,6 @@ from PySide6.QtWidgets import (
 )
 
 from . import theme
-from .debt_map import DebtMapWidget
 
 
 def _alpha(color: str | QColor, value: int) -> QColor:
@@ -24,6 +23,65 @@ def _alpha(color: str | QColor, value: int) -> QColor:
 _SIGNAL_DIM = "#747C86"
 _SIGNAL_MID = "#B9C1CA"
 _SIGNAL_HOT = "#F2F5F8"
+
+
+def _between(start: QPointF, end: QPointF, value: float) -> QPointF:
+    return QPointF(
+        start.x() + (end.x() - start.x()) * value,
+        start.y() + (end.y() - start.y()) * value,
+    )
+
+
+def _paint_signal_pixel(painter: QPainter, center: QPointF, size: float, color: QColor) -> None:
+    pixel = QRectF(center.x() - size / 2, center.y() - size / 2, size, size)
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(QColor(0, 0, 0, 76))
+    painter.drawRect(pixel.translated(0.8, 1.1))
+    painter.setBrush(color)
+    painter.drawRect(pixel)
+    painter.setPen(QPen(_alpha(_SIGNAL_HOT, min(128, color.alpha() + 26)), 0.55))
+    painter.drawLine(pixel.topLeft(), pixel.topRight())
+    painter.drawLine(pixel.bottomLeft(), pixel.bottomRight())
+
+
+def _paint_source_port(
+    painter: QPainter,
+    center: QPointF,
+    size: float,
+    tone: str | QColor,
+    *,
+    active: bool = False,
+    done: bool = False,
+) -> None:
+    qtone = QColor(tone)
+    rect = QRectF(center.x() - size / 2, center.y() - size / 2, size, size)
+    shadow = rect.translated(1.2, 1.6).adjusted(-2.0, -2.0, 2.0, 2.0)
+    body = QLinearGradient(rect.topLeft(), rect.bottomRight())
+    body.setColorAt(0.0, QColor(255, 255, 255, 22 if active else 10 if done else 6))
+    body.setColorAt(0.48, _alpha(qtone, 36 if active else 22 if done else 12))
+    body.setColorAt(1.0, QColor(0, 0, 0, 142 if active else 118))
+
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(QColor(0, 0, 0, 72))
+    painter.drawRoundedRect(shadow, 3.2, 3.2)
+    painter.setBrush(QBrush(body))
+    painter.setPen(QPen(_alpha(qtone, 138 if active else 86 if done else 42), 0.9))
+    painter.drawRoundedRect(rect, 3.0, 3.0)
+
+    corner = min(4.8, size * 0.32)
+    bracket_pen = QPen(_alpha(_SIGNAL_HOT if active else qtone, 170 if active else 92 if done else 54), 0.75)
+    painter.setPen(bracket_pen)
+    painter.drawLine(rect.topLeft(), rect.topLeft() + QPointF(corner, 0))
+    painter.drawLine(rect.topLeft(), rect.topLeft() + QPointF(0, corner))
+    painter.drawLine(rect.topRight(), rect.topRight() + QPointF(-corner, 0))
+    painter.drawLine(rect.topRight(), rect.topRight() + QPointF(0, corner))
+    painter.drawLine(rect.bottomLeft(), rect.bottomLeft() + QPointF(corner, 0))
+    painter.drawLine(rect.bottomLeft(), rect.bottomLeft() + QPointF(0, -corner))
+    painter.drawLine(rect.bottomRight(), rect.bottomRight() + QPointF(-corner, 0))
+    painter.drawLine(rect.bottomRight(), rect.bottomRight() + QPointF(0, -corner))
+
+    if active:
+        _paint_signal_pixel(painter, center, max(2.0, size * 0.20), _alpha(_SIGNAL_HOT, 188))
 
 
 class _TransitionPanel(QFrame):
@@ -102,7 +160,7 @@ class _TransitionPanel(QFrame):
 
 
 class _HandoffStage(QFrame):
-    """Restrained signal stage for the project learning orbit."""
+    """Restrained signal stage for the project source-field handoff."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -112,9 +170,12 @@ class _HandoffStage(QFrame):
         self._timer.setInterval(42)
         self._timer.timeout.connect(self._advance_phase)
         self.setMinimumHeight(220)
-        self.setAccessibleName("项目学习轨道投影舱")
-        self.setAccessibleDescription("项目学习轨道在转场中接入课程 cockpit")
+        self.setAccessibleName("项目源场投影舱")
+        self.setAccessibleDescription("项目源场在转场中接入课程 cockpit")
         self.setStyleSheet("background: transparent; border: none;")
+
+    def uses_source_ports(self) -> bool:
+        return True
 
     def set_animation_phase(self, phase: float) -> None:
         self._phase = phase % math.tau
@@ -205,6 +266,147 @@ class _HandoffStage(QFrame):
         painter.end()
 
 
+class _SourceFieldDiagram(QWidget):
+    """Project memory vector field rendered with source ports."""
+
+    _PORTS = [
+        ("路径", "5/5", 0.28, 0.31),
+        ("概念", "5/5", 0.62, 0.31),
+        ("架构", "4/5", 0.28, 0.70),
+        ("测试", "2/5", 0.62, 0.70),
+        ("依赖", "3/5", 0.50, 0.82),
+    ]
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._phase = 0.0
+        self._reduced_motion = theme.reduce_motion_enabled()
+        self._timer = QTimer(self)
+        self._timer.setInterval(66)
+        self._timer.timeout.connect(self._advance_phase)
+        self.setMinimumSize(320, 190)
+        self.setAccessibleName("项目源场转场图谱")
+        self.setAccessibleDescription("项目记忆、知识负债和课程路径以 source ports 接入")
+        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+
+    def uses_source_ports(self) -> bool:
+        return True
+
+    def set_animation_phase(self, phase: float) -> None:
+        self._phase = phase % math.tau
+        self.update()
+
+    def showEvent(self, event):  # noqa: N802 - Qt override
+        super().showEvent(event)
+        self._reduced_motion = theme.reduce_motion_enabled()
+        if self._reduced_motion:
+            if self._timer.isActive():
+                self._timer.stop()
+            return
+        if not self._timer.isActive():
+            self._timer.start()
+
+    def hideEvent(self, event):  # noqa: N802 - Qt override
+        if self._timer.isActive():
+            self._timer.stop()
+        super().hideEvent(event)
+
+    def _advance_phase(self) -> None:
+        if self._reduced_motion:
+            return
+        self._phase = (self._phase + 0.05) % math.tau
+        self.update()
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+
+        field = rect.adjusted(8, 8, -8, -8)
+        material = QLinearGradient(field.topLeft(), field.bottomRight())
+        material.setColorAt(0.0, QColor(255, 255, 255, 8))
+        material.setColorAt(0.52, QColor(0, 0, 0, 18))
+        material.setColorAt(1.0, _alpha(_SIGNAL_MID, 8))
+        painter.setBrush(QBrush(material))
+        painter.setPen(QPen(QColor(255, 255, 255, 22), 0.8))
+        painter.drawRoundedRect(field, theme.RADIUS_LG, theme.RADIUS_LG)
+
+        plane = field.adjusted(16, 18, -16, -15)
+        vanish = QPointF(plane.center().x(), plane.top() - plane.height() * 0.24)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        for row in range(5):
+            y = plane.top() + plane.height() * row / 4
+            painter.setPen(QPen(QColor(255, 255, 255, 8 + row * 2), 0.65))
+            painter.drawLine(QPointF(plane.left(), y), QPointF(plane.right(), y))
+        for index in range(7):
+            x = plane.left() + plane.width() * index / 6
+            painter.setPen(QPen(QColor(255, 255, 255, 6), 0.6))
+            painter.drawLine(QPointF(x, plane.bottom()), vanish)
+
+        core = QRectF(plane.center().x() - 48, plane.center().y() - 28, 96, 56)
+        core_brush = QLinearGradient(core.topLeft(), core.bottomRight())
+        core_brush.setColorAt(0.0, QColor(255, 255, 255, 34))
+        core_brush.setColorAt(0.42, QColor(26, 28, 32, 198))
+        core_brush.setColorAt(1.0, QColor(0, 0, 0, 176))
+        painter.setBrush(QBrush(core_brush))
+        painter.setPen(QPen(QColor(255, 255, 255, 72), 0.9))
+        painter.drawRoundedRect(core, 6.0, 6.0)
+
+        painter.setPen(QPen(QColor(255, 255, 255, 18), 0.7))
+        painter.drawLine(core.topLeft() + QPointF(8, 6), core.topRight() + QPointF(-8, 6))
+        painter.drawLine(core.bottomLeft() + QPointF(8, -6), core.bottomRight() + QPointF(-8, -6))
+        painter.setPen(QColor(theme.FG))
+        painter.drawText(core.adjusted(8, 8, -8, -26), Qt.AlignmentFlag.AlignCenter, "DEBRIEF")
+        painter.setPen(QColor(theme.FG_DIM))
+        painter.drawText(core.adjusted(8, 28, -8, -8), Qt.AlignmentFlag.AlignCenter, "SOURCE FIELD")
+
+        center = core.center()
+        caption = QRectF(plane.left() + 8, plane.top() + 5, plane.width() - 16, 14)
+        painter.setPen(QColor(theme.FG_FAINT))
+        painter.drawText(caption, Qt.AlignmentFlag.AlignRight, "LOCAL CODE -> AI TRACE -> REVIEW ROUTE")
+
+        ports: list[tuple[str, str, QPointF, float]] = []
+        for label, value, x_ratio, y_ratio in self._PORTS:
+            point = QPointF(plane.left() + plane.width() * x_ratio, plane.top() + plane.height() * y_ratio)
+            ports.append((label, value, point, y_ratio))
+
+            path = QPainterPath()
+            path.moveTo(center)
+            mid = _between(center, point, 0.54)
+            path.cubicTo(
+                QPointF(mid.x(), center.y()),
+                QPointF(mid.x(), point.y()),
+                point,
+            )
+            route = QLinearGradient(center, point)
+            route.setColorAt(0.0, _alpha(_SIGNAL_HOT, 46))
+            route.setColorAt(0.72, _alpha(_SIGNAL_MID, 22))
+            route.setColorAt(1.0, _alpha(_SIGNAL_DIM, 4))
+            painter.setPen(QPen(QBrush(route), 0.85))
+            painter.drawPath(path)
+
+        for index, (label, value, point, y_ratio) in enumerate(ports):
+            active = index in (0, 1)
+            tone = _SIGNAL_HOT if active else _SIGNAL_MID
+            _paint_source_port(painter, point, 16.0 if active else 13.5, tone, active=active, done=True)
+
+            if not self._reduced_motion:
+                travel = ((self._phase / math.tau) + index * 0.17) % 1.0
+                pulse_point = _between(center, point, 0.20 + travel * 0.70)
+                _paint_signal_pixel(painter, pulse_point, 2.2 if active else 1.8, _alpha(_SIGNAL_HOT, 92))
+
+            text_rect = (
+                QRectF(point.x() - 30, point.y() - 35, 60, 26)
+                if y_ratio < 0.5
+                else QRectF(point.x() - 30, point.y() + 12, 60, 28)
+            )
+            painter.setPen(QColor(theme.FG_DIM))
+            painter.drawText(text_rect, Qt.AlignmentFlag.AlignCenter, f"{label}\n{value}")
+
+        painter.end()
+
+
 class _TransitionStepRail(QFrame):
     """Static four-step handoff rail with text-backed state."""
 
@@ -216,6 +418,9 @@ class _TransitionStepRail(QFrame):
         self.setAccessibleName("项目转场步骤轨道")
         self.setStyleSheet("background: transparent; border: none;")
         self._sync_accessibility()
+
+    def uses_source_ports(self) -> bool:
+        return True
 
     def set_index(self, index: int) -> None:
         self._index = max(0, min(len(self._steps) - 1, int(index or 0)))
@@ -272,20 +477,17 @@ class _TransitionStepRail(QFrame):
             done = index < self._index
             active = index == self._index
             tone = _SIGNAL_HOT if active else (_SIGNAL_MID if done else theme.FG_FAINT)
-            radius = 6.2 if active else 4.8
-            painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(0, 0, 0, 54))
-            painter.drawEllipse(QPointF(point.x() + 1.2, point.y() + 1.8), radius + 3.0, radius + 2.8)
+            port_size = 14.5 if active else 11.5
             if active:
-                painter.setBrush(_alpha(_SIGNAL_HOT, 16))
-                painter.drawEllipse(point, radius + 8.4, radius + 8.4)
-            node = QLinearGradient(QPointF(point.x() - radius, point.y() - radius), QPointF(point.x() + radius, point.y() + radius))
-            node.setColorAt(0.0, QColor(255, 255, 255, 48 if active else 24))
-            node.setColorAt(0.55, QColor(tone))
-            node.setColorAt(1.0, QColor(0, 0, 0, 70))
-            painter.setBrush(QBrush(node))
-            painter.setPen(QPen(QColor(tone), 1.0))
-            painter.drawEllipse(point, radius, radius)
+                active_field = QRectF(point.x() - 20, point.y() - 15, 40, 30)
+                active_brush = QLinearGradient(active_field.topLeft(), active_field.topRight())
+                active_brush.setColorAt(0.0, _alpha(_SIGNAL_HOT, 0))
+                active_brush.setColorAt(0.48, _alpha(_SIGNAL_HOT, 28))
+                active_brush.setColorAt(1.0, _alpha(_SIGNAL_HOT, 0))
+                painter.setPen(QPen(QColor(255, 255, 255, 22), 0.65))
+                painter.setBrush(QBrush(active_brush))
+                painter.drawRoundedRect(active_field, 4.0, 4.0)
+            _paint_source_port(painter, point, port_size, tone, active=active, done=done)
 
         painter.setPen(QColor(theme.FG if self._steps else theme.FG_DIM))
         painter.drawText(
@@ -374,16 +576,11 @@ class ProjectTransitionOverlay(QWidget):
         copy.addStretch(1)
         panel_layout.addLayout(copy, 3)
 
-        self._map = DebtMapWidget(
-            {"path": 5, "concept": 4, "test": 3, "arch": 4, "dep": 3},
-            compact=False,
-            hero=True,
-        )
-        self._map.setAccessibleName("项目导入学习轨道转场图谱")
+        self._field = _SourceFieldDiagram()
         self._stage = _HandoffStage()
         stage_layout = QVBoxLayout(self._stage)
         stage_layout.setContentsMargins(5, 5, 5, 5)
-        stage_layout.addWidget(self._map)
+        stage_layout.addWidget(self._field)
         panel_layout.addWidget(self._stage, 4)
 
         row = QHBoxLayout()
@@ -394,6 +591,9 @@ class ProjectTransitionOverlay(QWidget):
         root.addLayout(row)
         root.addStretch(1)
         self.hide()
+
+    def uses_source_ports(self) -> bool:
+        return True
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)
@@ -458,12 +658,12 @@ class ProjectTransitionOverlay(QWidget):
             prev_name = escape(str(previous.name or previous))
             current_name = escape(str(project_path.name or project_path))
             self._stage.setAccessibleDescription(
-                f"从 {previous.name or previous} 到 {project_path.name or project_path} 的项目学习轨道正在接入课程 cockpit"
+                f"从 {previous.name or previous} 到 {project_path.name or project_path} 的项目源场正在接入课程 cockpit"
             )
             self._handoff.setText(
                 f"<span style='color:{theme.FG_FAINT}'>上一项目</span> "
                 f"<b>{prev_name}</b>"
-                f"<span style='color:{theme.FG_FAINT}'> &nbsp;→&nbsp; 新学习轨道 </span>"
+                f"<span style='color:{theme.FG_FAINT}'> &nbsp;→&nbsp; 新学习路径 </span>"
                 f"<b>{current_name}</b>"
             )
             self._handoff.show()
@@ -471,7 +671,7 @@ class ProjectTransitionOverlay(QWidget):
             self.setAccessibleName("项目复盘转场")
             self.setAccessibleDescription(f"正在接入项目 {project_path.name or project_path}")
             self._stage.setAccessibleDescription(
-                f"{project_path.name or project_path} 的项目学习轨道正在接入课程 cockpit"
+                f"{project_path.name or project_path} 的项目源场正在接入课程 cockpit"
             )
             self._subtitle.setText(
                 "debrief 正在把 agent 记忆、代码入口和概念依赖接到同一条学习路径。"
