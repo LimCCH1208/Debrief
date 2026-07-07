@@ -111,6 +111,55 @@ def _paint_product_surface(
     painter.drawRoundedRect(rect, radius, radius)
 
 
+def _paint_signal_pixel(painter: QPainter, center: QPointF, size: float, color: QColor) -> None:
+    pixel = QRectF(center.x() - size / 2, center.y() - size / 2, size, size)
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(QColor(0, 0, 0, 78))
+    painter.drawRect(pixel.translated(0.8, 1.1))
+    painter.setBrush(color)
+    painter.drawRect(pixel)
+    painter.setPen(QPen(_tone(theme.FG, min(128, color.alpha() + 24)), 0.54))
+    painter.drawLine(pixel.topLeft(), pixel.topRight())
+    painter.drawLine(pixel.bottomLeft(), pixel.bottomRight())
+
+
+def _paint_source_port(
+    painter: QPainter,
+    center: QPointF,
+    size: float,
+    tone: str | QColor,
+    *,
+    active: bool = False,
+) -> None:
+    qtone = QColor(tone)
+    rect = QRectF(center.x() - size / 2, center.y() - size / 2, size, size)
+    body = QLinearGradient(rect.topLeft(), rect.bottomRight())
+    body.setColorAt(0.0, QColor(255, 255, 255, 18 if active else 8))
+    body.setColorAt(0.48, _tone(qtone, 36 if active else 18))
+    body.setColorAt(1.0, QColor(0, 0, 0, 132))
+
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(QColor(0, 0, 0, 74))
+    painter.drawRoundedRect(rect.translated(1.0, 1.5).adjusted(-1.8, -1.8, 1.8, 1.8), 3.0, 3.0)
+    painter.setBrush(QBrush(body))
+    painter.setPen(QPen(_tone(qtone, 136 if active else 72), 0.86))
+    painter.drawRoundedRect(rect, 3.0, 3.0)
+
+    corner = min(size * 0.34, 4.8)
+    painter.setPen(QPen(_tone(theme.FG if active else qtone, 164 if active else 76), 0.72))
+    painter.drawLine(rect.topLeft(), rect.topLeft() + QPointF(corner, 0))
+    painter.drawLine(rect.topLeft(), rect.topLeft() + QPointF(0, corner))
+    painter.drawLine(rect.topRight(), rect.topRight() + QPointF(-corner, 0))
+    painter.drawLine(rect.topRight(), rect.topRight() + QPointF(0, corner))
+    painter.drawLine(rect.bottomLeft(), rect.bottomLeft() + QPointF(corner, 0))
+    painter.drawLine(rect.bottomLeft(), rect.bottomLeft() + QPointF(0, -corner))
+    painter.drawLine(rect.bottomRight(), rect.bottomRight() + QPointF(-corner, 0))
+    painter.drawLine(rect.bottomRight(), rect.bottomRight() + QPointF(0, -corner))
+
+    if active:
+        _paint_signal_pixel(painter, center, max(2.2, size * 0.20), _tone(theme.FG, 176))
+
+
 def _paint_panel_field(
     painter: QPainter,
     rect: QRectF,
@@ -345,6 +394,9 @@ class _ParagraphReviewCommandButton(QPushButton):
         self.setMinimumSize(112, 34)
         self.setStyleSheet("QPushButton { background: transparent; border: none; }")
 
+    def uses_source_port(self) -> bool:
+        return True
+
     def paintEvent(self, event):  # noqa: N802 - Qt override
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
@@ -367,9 +419,7 @@ class _ParagraphReviewCommandButton(QPushButton):
             painter.drawRoundedRect(rect.adjusted(1.0, 1.0, -1.0, -1.0), 6.0, 6.0)
 
         node = QPointF(rect.left() + 16, rect.center().y())
-        painter.setPen(QPen(QColor(255, 255, 255, 58 if enabled else 24), 0.9))
-        painter.setBrush(QColor(255, 255, 255, 15 if engaged else 8 if enabled else 4))
-        painter.drawEllipse(node, 5.8, 5.8)
+        _paint_source_port(painter, node, 12.4, theme.FG, active=engaged)
         self._paint_review_glyph(painter, node, enabled)
 
         font = painter.font()
@@ -424,6 +474,9 @@ class _LessonHintCommandButton(QPushButton):
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self.setStyleSheet("QPushButton { background: transparent; border: none; }")
 
+    def uses_source_port(self) -> bool:
+        return True
+
     def paintEvent(self, event):  # noqa: N802 - Qt override
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
@@ -446,9 +499,7 @@ class _LessonHintCommandButton(QPushButton):
             painter.drawRoundedRect(rect.adjusted(1.0, 1.0, -1.0, -1.0), 6.0, 6.0)
 
         node = QPointF(rect.left() + 16, rect.center().y())
-        painter.setPen(QPen(QColor(255, 255, 255, 54 if enabled else 30), 0.9))
-        painter.setBrush(QColor(255, 255, 255, 13 if engaged else 8 if enabled else 5))
-        painter.drawEllipse(node, 5.6, 5.6)
+        _paint_source_port(painter, node, 12.2, theme.FG_DIM, active=engaged)
         self._paint_hint_glyph(painter, node, enabled)
 
         font = painter.font()
@@ -475,7 +526,10 @@ class _LessonHintCommandButton(QPushButton):
         pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
         painter.setPen(pen)
         painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.drawArc(QRectF(center.x() - 3.8, center.y() - 4.2, 7.6, 7.2), 20 * 16, 320 * 16)
+        painter.drawLine(QPointF(center.x() - 3.8, center.y() - 4.0), QPointF(center.x() + 3.8, center.y() - 4.0))
+        painter.drawLine(QPointF(center.x() + 3.8, center.y() - 4.0), QPointF(center.x() + 3.8, center.y() + 1.8))
+        painter.drawLine(QPointF(center.x() + 3.8, center.y() + 1.8), QPointF(center.x() - 3.8, center.y() + 1.8))
+        painter.drawLine(QPointF(center.x() - 3.8, center.y() + 1.8), QPointF(center.x() - 3.8, center.y() - 1.2))
         painter.drawLine(
             QPointF(center.x() - 2.2, center.y() + 2.8),
             QPointF(center.x() + 2.2, center.y() + 2.8),
@@ -634,10 +688,12 @@ class _ParagraphWidget(_DematerializedFrame):
             painter.drawLine(QPointF(rail_left, rail_y), QPointF(rail_right, rail_y))
             for index in range(3):
                 x = rail_left + (rail_right - rail_left) * index / 2
-                painter.setPen(Qt.PenStyle.NoPen)
-                painter.setBrush(QColor(246, 248, 250, 36 if index == 1 else 17))
-                radius = 1.25 if index == 1 else 0.96
-                painter.drawEllipse(QPointF(x, rail_y), radius, radius)
+                _paint_signal_pixel(
+                    painter,
+                    QPointF(x, rail_y),
+                    3.0 if index == 1 else 2.4,
+                    QColor(246, 248, 250, 36 if index == 1 else 17),
+                )
 
         painter.end()
 
@@ -651,6 +707,9 @@ class _CodeEvidenceGlyph(QFrame):
         self.setFixedSize(54, 42)
         self.setAccessibleName(f"代码证据坐标 L{line}")
         self.setStyleSheet("background: transparent;")
+
+    def uses_source_ports(self) -> bool:
+        return True
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)
@@ -684,9 +743,12 @@ class _CodeEvidenceGlyph(QFrame):
         painter.drawLine(QPointF(rail_x, mark.center().y()), QPointF(rect.right() - 2, mark.center().y()))
         for i in range(2):
             x = rail_x + 6 + i * 6.5
-            painter.setBrush(QColor(255, 255, 255, 34 + i * 14))
-            painter.setPen(QPen(QColor(255, 255, 255, 66), 0.7))
-            painter.drawEllipse(QPointF(x, mark.center().y()), 1.4, 1.4)
+            _paint_signal_pixel(
+                painter,
+                QPointF(x, mark.center().y()),
+                3.0,
+                QColor(255, 255, 255, 34 + i * 14),
+            )
         painter.end()
 
 
@@ -701,7 +763,7 @@ class _CodeRefBar(QFrame):
         self._lines = lines
         self._why = why
         self._hover = False
-        self._glow = 0.16
+        self._signal = 0.16
         self._hover_anim: QPropertyAnimation | None = None
         self.setObjectName("CodeRefBar")
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, False)
@@ -770,21 +832,24 @@ class _CodeRefBar(QFrame):
         else:
             self._why_label = None
 
-    def _set_glow(self, value: float) -> None:
-        self._glow = max(0.0, min(1.0, float(value)))
+    def uses_source_ports(self) -> bool:
+        return True
+
+    def _set_signal(self, value: float) -> None:
+        self._signal = max(0.0, min(1.0, float(value)))
         self.update()
 
-    glow = Property(float, lambda self: self._glow, _set_glow)
+    signal = Property(float, lambda self: self._signal, _set_signal)
 
-    def _set_active_glow(self, active: bool) -> None:
+    def _set_active_signal(self, active: bool) -> None:
         target = 0.78 if active else 0.16
         if theme.reduce_motion_enabled():
-            self._set_glow(target)
+            self._set_signal(target)
             return
         if self._hover_anim is not None:
             self._hover_anim.stop()
-        self._hover_anim = QPropertyAnimation(self, b"glow", self)
-        self._hover_anim.setStartValue(self._glow)
+        self._hover_anim = QPropertyAnimation(self, b"signal", self)
+        self._hover_anim.setStartValue(self._signal)
         self._hover_anim.setEndValue(target)
         self._hover_anim.setDuration(150)
         self._hover_anim.setEasingCurve(QEasingCurve.Type.OutCubic)
@@ -795,14 +860,14 @@ class _CodeRefBar(QFrame):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-        glow = self._glow
+        signal = self._signal
 
-        border_alpha = 96 if self.hasFocus() else 72 if glow > 0.45 else 26
+        border_alpha = 96 if self.hasFocus() else 72 if signal > 0.45 else 26
         _paint_product_surface(
             painter,
             rect,
-            active=self.hasFocus() or glow > 0.45,
-            fill_alpha=7 + int(5 * glow),
+            active=self.hasFocus() or signal > 0.45,
+            fill_alpha=7 + int(5 * signal),
             edge_alpha=max(12, int(border_alpha * 0.62)),
             radius=8.0,
         )
@@ -811,9 +876,9 @@ class _CodeRefBar(QFrame):
         inner.addRoundedRect(rect.adjusted(4, 4, -4, -4), theme.RADIUS_MD, theme.RADIUS_MD)
         painter.save()
         painter.setClipPath(inner)
-        painter.setPen(QPen(QColor(255, 255, 255, 10 + int(12 * glow)), 0.7))
+        painter.setPen(QPen(QColor(255, 255, 255, 10 + int(12 * signal)), 0.7))
         painter.drawLine(QPointF(rect.left() + 15, rect.top() + 9), QPointF(rect.right() - 15, rect.top() + 9))
-        painter.setPen(QPen(QColor(255, 255, 255, 14 + int(28 * glow)), 0.7))
+        painter.setPen(QPen(QColor(255, 255, 255, 14 + int(28 * signal)), 0.7))
         for x in (rect.left() + 76, rect.left() + rect.width() * 0.54, rect.right() - 22):
             painter.drawLine(QPointF(x, rect.top() + 14), QPointF(x, rect.bottom() - 14))
         painter.restore()
@@ -825,31 +890,34 @@ class _CodeRefBar(QFrame):
         painter.setPen(QPen(QColor(255, 255, 255, 12), 0.7))
         painter.drawLine(QPointF(rail_left, rail_y), QPointF(rail_right, rail_y))
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(255, 255, 255, 20 + int(44 * glow)))
-        painter.drawRect(QRectF(rail_left, rail_y - 0.7, (rail_right - rail_left) * (0.38 + glow * 0.24), 1.4))
+        painter.setBrush(QColor(255, 255, 255, 20 + int(44 * signal)))
+        painter.drawRect(QRectF(rail_left, rail_y - 0.7, (rail_right - rail_left) * (0.38 + signal * 0.24), 1.4))
         for i, alpha in enumerate((78, 62, 42)):
             x = rail_left + (rail_right - rail_left) * i / 2
-            painter.setPen(QPen(QColor(255, 255, 255, alpha), 0.7))
-            painter.setBrush(QColor(255, 255, 255, 34 if i < 2 else 18))
-            painter.drawEllipse(QPointF(x, rail_y), 1.7, 1.7)
+            _paint_signal_pixel(
+                painter,
+                QPointF(x, rail_y),
+                3.4,
+                QColor(255, 255, 255, 34 if i < 2 else 18),
+            )
         painter.end()
 
     def enterEvent(self, event):  # noqa: N802 - Qt override
         self._hover = True
-        self._set_active_glow(True)
+        self._set_active_signal(True)
         super().enterEvent(event)
 
     def leaveEvent(self, event):  # noqa: N802 - Qt override
         self._hover = False
-        self._set_active_glow(self.hasFocus())
+        self._set_active_signal(self.hasFocus())
         super().leaveEvent(event)
 
     def focusInEvent(self, event):  # noqa: N802 - Qt override
-        self._set_active_glow(True)
+        self._set_active_signal(True)
         super().focusInEvent(event)
 
     def focusOutEvent(self, event):  # noqa: N802 - Qt override
-        self._set_active_glow(self._hover)
+        self._set_active_signal(self._hover)
         super().focusOutEvent(event)
 
     def mousePressEvent(self, ev):
@@ -1772,6 +1840,9 @@ class _LessonSignalMap(QFrame):
         self.setAccessibleName("课程信号图谱")
         self.setStyleSheet("background: transparent; border: none;")
 
+    def uses_source_ports(self) -> bool:
+        return True
+
     def sizeHint(self) -> QSize:
         return QSize(286 if not self._compact else 210, 156 if not self._compact else 116)
 
@@ -1815,20 +1886,21 @@ class _LessonSignalMap(QFrame):
             painter.setPen(QPen(QBrush(lane), 0.56))
             painter.drawLine(QPointF(inner.left(), y), QPointF(inner.right(), y))
 
-        halo = QRadialGradient(center, radius * 2.8)
-        halo.setColorAt(0.0, QColor(255, 255, 255, 14))
-        halo.setColorAt(0.38, QColor(174, 231, 255, 5))
-        halo.setColorAt(1.0, QColor(255, 255, 255, 0))
+        source_field = QRectF(center.x() - radius * 1.32, center.y() - radius * 0.88, radius * 2.64, radius * 1.76)
+        field_brush = QLinearGradient(source_field.topLeft(), source_field.bottomRight())
+        field_brush.setColorAt(0.0, QColor(255, 255, 255, 14))
+        field_brush.setColorAt(0.52, QColor(174, 231, 255, 5))
+        field_brush.setColorAt(1.0, QColor(0, 0, 0, 26))
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QBrush(halo))
-        painter.drawEllipse(center, radius * 2.3, radius * 1.24)
+        painter.setBrush(QBrush(field_brush))
+        painter.drawRoundedRect(source_field.adjusted(-7, -5, 7, 5), 7.0, 7.0)
 
         core = QRectF(center.x() - radius, center.y() - radius * 0.76, radius * 2, radius * 1.52)
         painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(QPen(QColor(255, 255, 255, 30), 0.72))
-        painter.drawEllipse(core)
-        painter.setPen(QPen(QColor(255, 255, 255, 12), 0.52))
-        painter.drawEllipse(core.adjusted(radius * 0.30, radius * 0.22, -radius * 0.30, -radius * 0.22))
+        painter.setPen(QPen(QColor(255, 255, 255, 32), 0.72))
+        painter.drawRoundedRect(core, 5.0, 5.0)
+        painter.setPen(QPen(QColor(255, 255, 255, 13), 0.52))
+        painter.drawRoundedRect(core.adjusted(radius * 0.28, radius * 0.22, -radius * 0.28, -radius * 0.22), 4.0, 4.0)
         painter.drawLine(QPointF(center.x() - radius * 1.28, center.y()), QPointF(center.x() + radius * 1.28, center.y()))
 
         code = "AGENT" if not self._compact else "PATH"
@@ -1859,15 +1931,13 @@ class _LessonSignalMap(QFrame):
             painter.setPen(QPen(QBrush(lane), 0.52))
             painter.drawLine(center, point)
 
-            painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(255, 255, 255, 10 if active else 4))
-            painter.drawEllipse(point, node_radius + 2.4, node_radius + 2.4)
-            painter.setPen(QPen(QColor(255, 255, 255, 82 if active else 44), 0.72))
-            painter.setBrush(QColor(255, 255, 255, 12 if active else 5))
-            painter.drawEllipse(point, node_radius, node_radius)
-            painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(255, 255, 255, 94 if active else 52))
-            painter.drawEllipse(point, 0.9, 0.9)
+            _paint_source_port(painter, point, node_radius * 2.1, theme.FG, active=active)
+            _paint_signal_pixel(
+                painter,
+                point,
+                2.4,
+                QColor(255, 255, 255, 94 if active else 52),
+            )
 
             painter.setFont(_mono_font(7, QFont.Weight.DemiBold))
             painter.setPen(QColor(theme.FG if active else theme.FG_DIM))

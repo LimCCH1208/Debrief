@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from pathlib import Path
+
 
 def test_stepper_bar_checkpoint_states(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
@@ -35,6 +37,24 @@ def test_stepper_bar_checkpoint_states(monkeypatch) -> None:
         stepper.close()
 
 
+def test_lesson_signal_map_uses_source_ports(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.lesson_page import _LessonSignalMap
+
+    app = QApplication.instance() or QApplication([])
+    signal = _LessonSignalMap({"path": 4, "concept": 5, "test": 2, "arch": 4, "dep": 2})
+    signal.show()
+    app.processEvents()
+
+    try:
+        assert signal.accessibleName() == "课程信号图谱"
+        assert signal.uses_source_ports()
+    finally:
+        signal.close()
+
+
 def test_code_ref_bar_exposes_material_evidence_coordinate(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtCore import QEvent, Qt
@@ -59,13 +79,15 @@ def test_code_ref_bar_exposes_material_evidence_coordinate(monkeypatch) -> None:
             "代码证据: src/debrief/app.py:12,18; 项目入口把用户代码交给复盘流程"
         )
         assert isinstance(bar._glyph, _CodeEvidenceGlyph)
+        assert bar._glyph.uses_source_ports()
+        assert bar.uses_source_ports()
         assert bar._glyph.accessibleName() == "代码证据坐标 L12"
         assert bar._line_label.full_text == "src/debrief/app.py"
         assert bar._line_badge.text() == "L12,18"
         assert bar._route_label.text() == "代码证据 → 讲解 → 复盘"
         assert bar._why_label is not None
         assert bar._why_label.text() == "项目入口把用户代码交给复盘流程"
-        assert round(bar._glow, 2) == 0.16
+        assert round(bar._signal, 2) == 0.16
 
         opened: list[tuple[str, int]] = []
         bar.clicked.connect(lambda file, line: opened.append((file, line)))
@@ -91,10 +113,10 @@ def test_code_ref_bar_reduced_motion_sets_focus_feedback_without_animation(monke
     app.processEvents()
 
     try:
-        bar._set_active_glow(True)
+        bar._set_active_signal(True)
 
         assert bar._hover_anim is None
-        assert round(bar._glow, 2) == 0.78
+        assert round(bar._signal, 2) == 0.78
     finally:
         bar.close()
 
@@ -161,6 +183,7 @@ def test_paragraph_review_command_emits_paragraph(monkeypatch) -> None:
     try:
         assert isinstance(widget._review_btn, _ParagraphReviewCommandButton)
         assert widget._review_btn.accessibleName() == "追问这一段讲解"
+        assert widget._review_btn.uses_source_port()
         assert "message-circle" not in widget._review_btn.styleSheet()
         assert "border-width" not in widget._review_btn.styleSheet()
         assert "#2A2E34" not in widget._review_btn.styleSheet()
@@ -169,6 +192,49 @@ def test_paragraph_review_command_emits_paragraph(monkeypatch) -> None:
         assert emitted == [paragraph]
     finally:
         widget.close()
+
+
+def test_lesson_hint_command_uses_source_port(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.lesson_page import _LessonHintCommandButton
+
+    app = QApplication.instance() or QApplication([])
+    button = _LessonHintCommandButton()
+    button.show()
+    app.processEvents()
+
+    try:
+        assert button.uses_source_port()
+        assert button.text() == "卡了? 看提示"
+        assert "border: none" in button.styleSheet()
+    finally:
+        button.close()
+
+
+def test_lesson_reading_controls_source_ports_do_not_use_round_visual_language() -> None:
+    source = (
+        Path(__file__).resolve().parents[1] / "src/debrief/ui/lesson_page.py"
+    ).read_text(encoding="utf-8")
+
+    chunks = [
+        source[source.index("class _ParagraphReviewCommandButton"):source.index("class _LessonHintCommandButton")],
+        source[source.index("class _LessonHintCommandButton"):source.index("class _ParagraphWidget")],
+        source[source.index("class _ParagraphWidget"):source.index("class _CodeEvidenceGlyph")],
+        source[source.index("class _CodeEvidenceGlyph"):source.index("class _CodeRefBar")],
+        source[source.index("class _CodeRefBar"):source.index("class _ExerciseValidationSignal")],
+        source[source.index("class _LessonSignalMap"):source.index("class _ArchiveReceiptSignal")],
+    ]
+    combined = "\n".join(chunks)
+
+    assert "drawEllipse" not in combined
+    assert "drawArc" not in combined
+    assert "QRadialGradient" not in combined
+    assert "glow" not in combined
+    assert "_paint_source_port" in combined
+    assert "_paint_signal_pixel" in combined
+    assert "uses_source_port" in combined
 
 
 def test_lesson_page_empty_state_uses_path_intake_card(monkeypatch) -> None:

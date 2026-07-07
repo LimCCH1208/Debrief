@@ -299,6 +299,10 @@ Spline, Vercel, and Nothing without feeling cheap.
   lesson-generation failure signals, current-lesson retry, and full curriculum
   regeneration commands drop DNA bulbs, ellipse fields, circular buttons, and
   round retry arcs for square repair ports and low-power scan pixels.
+- Lesson reading controls now carry the same source evidence language:
+  paragraph review, exercise hints, code evidence glyphs, and code reference
+  rails replace circular command dots, round hint arcs, and glow-state naming
+  with bracketed ports, square scan pixels, and signal-state motion.
 - The project-memory and knowledge-repair pass now explicitly goes beyond the
   entry hero: agent source graph, empty memory trace, project archive rows,
   project replay gates, diagnosis orbit, knowledge overview, concept DNA strip,
