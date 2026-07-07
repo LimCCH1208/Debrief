@@ -672,6 +672,10 @@ Spline, Vercel, and Nothing without feeling cheap.
   question command, collapse command, paragraph input slot, running signal,
   recovery state, and answer shell share one scan/spine layer instead of local
   left-edge accents.
+- Lesson detail now applies that rule across the full learning page, not just
+  the entry: paragraph shells, exercise code viewport, validation feedback,
+  checkpoint rows, archive receipt, assist handoff, empty path, and state panels
+  share one scan/spine helper instead of local side bars or QSS left borders.
 
 ## Visual Evidence Captured
 

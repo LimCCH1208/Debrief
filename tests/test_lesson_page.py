@@ -321,6 +321,9 @@ def test_lesson_reading_controls_source_ports_do_not_use_round_visual_language()
     assert "border-radius" not in source
     assert "class _SourceFieldFrame" in source
     assert "_paint_source_field_surface" in source
+    assert "_paint_source_scan_spine" in source
+    assert "border-left" not in source
+    assert "drawRect(QRectF(rect.left() + 1.2" not in source
     assert "_paint_source_port" in combined
     assert "_paint_signal_pixel" in combined
     assert "uses_source_port" in combined

@@ -187,12 +187,47 @@ def _paint_panel_field(
     scan.setColorAt(1.0, QColor(255, 255, 255, 0))
     painter.setPen(QPen(QBrush(scan), 0.52))
     painter.drawLine(QPointF(rect.left() + 14, rect.top() + 1.0), QPointF(rect.right() - 14, rect.top() + 1.0))
-    painter.drawLine(QPointF(rect.left() + 14, rect.bottom() - 1.0), QPointF(rect.right() - 14, rect.bottom() - 1.0))
+    _paint_source_scan_spine(painter, rect, signal_alpha=signal_alpha)
 
-    if rect.height() > 38 and signal_alpha > 0:
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(255, 255, 255, max(8, min(42, signal_alpha))))
-        painter.drawRect(QRectF(rect.left() + 1.0, rect.top() + 17.0, 1.0, rect.height() - 34.0))
+
+def _paint_source_scan_spine(
+    painter: QPainter,
+    rect: QRectF,
+    *,
+    signal_alpha: int = 14,
+) -> None:
+    bottom = QLinearGradient(
+        QPointF(rect.left() + 14.0, rect.bottom() - 1.0),
+        QPointF(rect.right() - 14.0, rect.bottom() - 1.0),
+    )
+    bottom.setColorAt(0.0, QColor(255, 255, 255, 0))
+    bottom.setColorAt(0.32, QColor(255, 255, 255, max(2, signal_alpha // 4)))
+    bottom.setColorAt(0.74, QColor(174, 231, 255, max(1, signal_alpha // 6)))
+    bottom.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setPen(QPen(QBrush(bottom), 0.52))
+    painter.drawLine(
+        QPointF(rect.left() + 14.0, rect.bottom() - 1.0),
+        QPointF(rect.right() - 14.0, rect.bottom() - 1.0),
+    )
+
+    if rect.height() <= 38 or signal_alpha <= 0:
+        return
+    spine_x = rect.left() + 2.0
+    segment_h = min(22.0, max(8.0, rect.height() * 0.18))
+    spine = QLinearGradient(
+        QPointF(spine_x, rect.top() + 14.0),
+        QPointF(spine_x, rect.top() + 14.0 + segment_h),
+    )
+    spine.setColorAt(0.0, QColor(255, 255, 255, 0))
+    spine.setColorAt(0.44, QColor(255, 255, 255, max(3, signal_alpha // 2)))
+    spine.setColorAt(0.78, QColor(174, 231, 255, max(1, signal_alpha // 8)))
+    spine.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(QBrush(spine))
+    painter.drawRect(QRectF(spine_x, rect.top() + 14.0, 0.8, segment_h))
+    painter.drawRect(QRectF(spine_x, rect.bottom() - 14.0 - segment_h, 0.8, segment_h))
+    painter.setBrush(QColor(255, 255, 255, max(2, signal_alpha // 5)))
+    painter.drawRect(QRectF(spine_x, rect.center().y() - 0.5, 0.8, 1.0))
 
 
 def _mono_font(point_size: int, weight: QFont.Weight = QFont.Weight.Normal) -> QFont:
@@ -579,8 +614,8 @@ class _ParagraphWidget(_SourceFieldFrame):
             title = QLabel(heading)
             title.setStyleSheet(
                 f"color: {theme.FG}; font-size: 14px; font-weight: 650; "
-                "background: transparent; border-left: none; "
-                f"padding-left: 10px;"
+                "background: transparent; border: none; "
+                "padding-left: 10px;"
             )
             self._v.addWidget(title)
 
@@ -672,14 +707,7 @@ class _ParagraphWidget(_SourceFieldFrame):
             painter.setPen(QPen(QBrush(bottom_line), 0.34))
             painter.drawLine(QPointF(rect.left() + 10, rect.bottom() - 0.5), QPointF(rect.right() - 10, rect.bottom() - 0.5))
 
-        spine = QLinearGradient(QPointF(rect.left() + 1.2, rect.top() + 12), QPointF(rect.left() + 1.2, rect.bottom() - 12))
-        spine.setColorAt(0.0, QColor(255, 255, 255, 0))
-        spine.setColorAt(0.34, QColor(255, 255, 255, 36 if engaged else 12))
-        spine.setColorAt(0.72, QColor(174, 231, 255, 14 if engaged else 3))
-        spine.setColorAt(1.0, QColor(255, 255, 255, 0))
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QBrush(spine))
-        painter.drawRect(QRectF(rect.left() + 1.2, rect.top() + 12, 0.9, rect.height() - 24))
+        _paint_source_scan_spine(painter, rect, signal_alpha=28 if engaged else 10)
 
         rail_y = rect.bottom() - 7.0
         rail_left = rect.left() + 18
@@ -1266,9 +1294,7 @@ class _ExerciseCodeViewport(QFrame):
             y = floor_top + max(1, inner.bottom() - floor_top) * index / 2
             painter.drawLine(QPointF(inner.left() + 16, y), QPointF(inner.right() - 16, y))
 
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(236, 240, 242, 82))
-        painter.drawRect(QRectF(rect.left() + 2, rect.top() + 36, 1.2, rect.height() - 60))
+        _paint_source_scan_spine(painter, rect, signal_alpha=18)
 
         painter.setPen(QPen(QColor(255, 255, 255, 42), 0.8))
         corner = 13
@@ -1444,8 +1470,8 @@ class PredictOutputWidget(_SourceFieldFrame):
         _ = background
         return (
             f"color: {color}; background: transparent; "
-            "border: none; border-left: 1px solid rgba(255,255,255,26); "
-            "border-right: 1px solid rgba(255,255,255,8); "
+            "border: none; border-top: 1px solid rgba(255,255,255,20); "
+            "border-bottom: 1px solid rgba(174,231,255,8); "
             "padding: 5px 9px; font-size: 11px; font-weight: 600;"
         )
 
@@ -1476,9 +1502,11 @@ class PredictOutputWidget(_SourceFieldFrame):
         painter.setPen(QPen(QColor(255, 255, 255, 7 if engaged else 3), 0.58))
         painter.drawLine(QPointF(rect.left() + 28, rect.bottom() - 0.5), QPointF(rect.left() + 146, rect.bottom() - 0.5))
 
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(255, 255, 255, 66 if self._grade_indicator is not None else 46 if engaged else 28))
-        painter.drawRect(QRectF(rect.left() + 1.2, rect.top() + 18, 1.0, min(66.0, rect.height() - 36)))
+        _paint_source_scan_spine(
+            painter,
+            rect,
+            signal_alpha=24 if self._grade_indicator is not None else 17 if engaged else 9,
+        )
 
         for index, x_ratio in enumerate((0.36, 0.62, 0.84)):
             dot = QPointF(rect.left() + rect.width() * x_ratio, rect.top() + 0.4)
@@ -1557,7 +1585,8 @@ class PredictOutputWidget(_SourceFieldFrame):
             f"<div style='color:{theme.FG}; margin-top:8px; font-size:12px;'>{safe_feedback}</div>"
             f"<div style='color:{theme.FG_DIM}; margin-top:10px; font-size:11px;'>正确输出</div>"
             f"<pre style='background:{theme.BG_EDITOR}; color:{theme.FG}; "
-            "padding:8px; border-left:1px solid rgba(255,255,255,52); margin-top:4px;'>"
+            "padding:8px; border-top:1px solid rgba(255,255,255,32); "
+            "border-bottom:1px solid rgba(174,231,255,10); margin-top:4px;'>"
             f"{safe_expected}</pre>"
             f"<div style='color:{theme.FG_DIM}; margin-top:8px; font-size:12px;'>{safe_explanation}</div>"
         )
@@ -1706,9 +1735,7 @@ class _CheckpointNode(QFrame):
             corner=11.0,
         )
 
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(255, 255, 255, 136 if active else 64 if done else 24))
-        painter.drawRect(QRectF(rect.left(), rect.top() + 9, 1.2, rect.height() - 18))
+        _paint_source_scan_spine(painter, rect, signal_alpha=28 if active else 17 if done else 8)
 
         rail_y = rect.bottom() - 8
         rail_left = rect.left() + 48
@@ -1953,7 +1980,6 @@ class _LessonSourceNode(QLabel):
         self.setStyleSheet(
             f"QLabel {{ color: {color}; background: transparent; "
             "border: none; border-top: 1px solid rgba(255,255,255,20); "
-            "border-left: 1px solid rgba(255,255,255,18); "
             "border-bottom: 1px solid rgba(255,255,255,6); "
             "border-right: 1px solid rgba(174,231,255,8); "
             "padding: 4px 8px 3px 8px; "
@@ -1978,8 +2004,9 @@ class _CockpitTile(QFrame):
         title_label = QLabel(title)
         title_label.setStyleSheet(
             f"color: {color}; font-size: 11px; font-weight: 650; "
-            "background: transparent; border-left: 1px solid rgba(255,255,255,120); "
-            f"padding-left: 9px;"
+            "background: transparent; border-top: 1px solid rgba(255,255,255,32); "
+            "border-bottom: 1px solid rgba(174,231,255,9); "
+            "padding: 3px 8px 3px 8px;"
         )
         v.addWidget(title_label)
         body_label = QLabel(body)
@@ -2184,8 +2211,8 @@ class _ArchiveReceiptField(QFrame):
         self._next_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self._next_label.setStyleSheet(
             f"color: {theme.FG}; background: transparent; "
-            "border: none; border-left: 1px solid rgba(255,255,255,28); "
-            "border-right: 1px solid rgba(174,231,255,12); "
+            "border: none; border-top: 1px solid rgba(255,255,255,22); "
+            "border-bottom: 1px solid rgba(174,231,255,10); "
             "padding: 6px 10px; font-size: 11px; font-weight: 700;"
         )
         row.addWidget(self._next_label, 0, Qt.AlignmentFlag.AlignVCenter)
@@ -2202,9 +2229,7 @@ class _ArchiveReceiptField(QFrame):
         painter.drawLine(QPointF(rect.left() + 12, rect.top() + 0.5), QPointF(rect.left() + 142, rect.top() + 0.5))
         painter.setPen(QPen(QColor(174, 231, 255, 12), 0.62))
         painter.drawLine(QPointF(rect.right() - 158, rect.top() + 0.5), QPointF(rect.right() - 12, rect.top() + 0.5))
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(255, 255, 255, 58))
-        painter.drawRect(QRectF(rect.left() + 1.2, rect.top() + 13, 1.0, rect.height() - 26))
+        _paint_source_scan_spine(painter, rect, signal_alpha=18)
         painter.end()
 
 
@@ -2336,9 +2361,7 @@ class _LessonActionDock(_SourceFieldFrame):
         painter.setPen(QPen(QColor(255, 255, 255, 6 if engaged else 3), 0.54))
         painter.drawLine(QPointF(rect.left() + 28, rect.bottom() - 0.5), QPointF(rect.left() + 154, rect.bottom() - 0.5))
 
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(255, 255, 255, 46 if engaged else 28))
-        painter.drawRect(QRectF(rect.left() + 1.2, rect.top() + 14, 1.0, rect.height() - 28))
+        _paint_source_scan_spine(painter, rect, signal_alpha=17 if engaged else 9)
         painter.end()
 
 
@@ -2472,9 +2495,7 @@ class _LessonAssistField(_SourceFieldFrame):
         painter.setPen(QPen(QColor(255, 255, 255, 5 if engaged else 2), 0.52))
         painter.drawLine(QPointF(rect.left() + 28, rect.bottom() - 0.5), QPointF(rect.left() + 138, rect.bottom() - 0.5))
 
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(255, 255, 255, 42 if engaged else 24))
-        painter.drawRect(QRectF(rect.left() + 1.2, rect.top() + 13, 1.0, rect.height() - 26))
+        _paint_source_scan_spine(painter, rect, signal_alpha=16 if engaged else 8)
         painter.end()
 
 
@@ -2558,8 +2579,8 @@ class _LessonEmptyPathField(_SourceFieldFrame):
         badge = QLabel("课程路径待接入")
         badge.setStyleSheet(
             f"color: {theme.FG_DIM}; background: transparent; "
-            "border: none; border-left: 1px solid rgba(255,255,255,24); "
-            "border-right: 1px solid rgba(174,231,255,10); "
+            "border: none; border-top: 1px solid rgba(255,255,255,18); "
+            "border-bottom: 1px solid rgba(174,231,255,8); "
             "padding: 4px 8px; font-size: 10px; font-weight: 760;"
         )
         top.addWidget(badge, 0)
@@ -2637,9 +2658,7 @@ class _LessonEmptyPathField(_SourceFieldFrame):
         painter.setPen(QPen(QColor(255, 255, 255, 5 if engaged else 2), 0.52))
         painter.drawLine(QPointF(rect.left() + 28, rect.bottom() - 0.5), QPointF(rect.left() + 150, rect.bottom() - 0.5))
 
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(255, 255, 255, 42 if engaged else 24))
-        painter.drawRect(QRectF(rect.left() + 1.2, rect.top() + 14, 1.0, rect.height() - 28))
+        _paint_source_scan_spine(painter, rect, signal_alpha=16 if engaged else 8)
         painter.end()
 
 
@@ -2677,9 +2696,7 @@ class _LessonStatePanel(_SourceFieldFrame):
         painter.setPen(QPen(QColor(255, 255, 255, 5 if engaged else 2), 0.52))
         painter.drawLine(QPointF(rect.left() + 28, rect.bottom() - 0.5), QPointF(rect.left() + 156, rect.bottom() - 0.5))
 
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(255, 255, 255, 42 if engaged else 24))
-        painter.drawRect(QRectF(rect.left() + 1.2, rect.top() + 14, 1.0, rect.height() - 28))
+        _paint_source_scan_spine(painter, rect, signal_alpha=16 if engaged else 8)
         painter.end()
 
 
