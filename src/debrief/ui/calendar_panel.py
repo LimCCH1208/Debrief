@@ -13,7 +13,7 @@ from datetime import date, datetime, timedelta
 from typing import Callable
 
 from PySide6.QtCore import QPointF, QRect, QRectF, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QBrush, QColor, QFont, QLinearGradient, QMouseEvent, QPainter, QPainterPath, QPen
+from PySide6.QtGui import QBrush, QColor, QFont, QLinearGradient, QMouseEvent, QPainter, QPainterPath, QPen, QRadialGradient
 from PySide6.QtWidgets import (
     QDialog, QFrame, QHBoxLayout, QLabel, QPushButton, QTextBrowser, QVBoxLayout, QWidget,
 )
@@ -300,6 +300,43 @@ def _summary_to_html(text: str) -> str:
             f"<div style='color:{theme.FG}; font-size:13px; line-height:1.42;'>{escape(cleaned)}</div>"
         )
     return "".join(blocks) or escape(text or "")
+
+
+def _paint_day_summary_surface(
+    painter: QPainter,
+    rect: QRectF,
+    *,
+    active: bool = False,
+    fill_alpha: int = 5,
+    edge_alpha: int = 14,
+    radius: float = 8.0,
+) -> None:
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(QColor(1, 2, 4, min(246, 194 + fill_alpha * 7 + (18 if active else 0))))
+    painter.drawRoundedRect(rect, radius, radius)
+
+    wash = QLinearGradient(rect.topLeft(), rect.topRight())
+    wash.setColorAt(0.0, QColor(255, 255, 255, 0))
+    wash.setColorAt(0.30, QColor(255, 255, 255, min(12, fill_alpha + (5 if active else 3))))
+    wash.setColorAt(0.72, QColor(255, 255, 255, max(1, fill_alpha // 2)))
+    wash.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setBrush(QBrush(wash))
+    painter.drawRoundedRect(rect.adjusted(0.8, 0.8, -0.8, -0.8), max(0.0, radius - 1.0), max(0.0, radius - 1.0))
+
+    glow = QRadialGradient(QPointF(rect.left() + rect.width() * 0.24, rect.top() + rect.height() * 0.30), rect.width() * 0.68)
+    glow.setColorAt(0.0, QColor(230, 236, 240, 10 if active else 6))
+    glow.setColorAt(0.46, QColor(230, 236, 240, 3))
+    glow.setColorAt(1.0, QColor(230, 236, 240, 0))
+    painter.setBrush(QBrush(glow))
+    painter.drawRoundedRect(rect.adjusted(1.0, 1.0, -1.0, -1.0), max(0.0, radius - 1.0), max(0.0, radius - 1.0))
+
+    rim = QLinearGradient(rect.topLeft(), rect.bottomRight())
+    rim.setColorAt(0.0, QColor(255, 255, 255, edge_alpha + (6 if active else 0)))
+    rim.setColorAt(0.52, QColor(255, 255, 255, max(4, edge_alpha // 3)))
+    rim.setColorAt(1.0, QColor(255, 255, 255, max(7, edge_alpha - 4)))
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    painter.setPen(QPen(QBrush(rim), 0.72))
+    painter.drawRoundedRect(rect, radius, radius)
 
 
 class _CalendarMetric(QFrame):
@@ -843,9 +880,7 @@ class _DaySummaryRecoveryCard(QFrame):
         self.setAccessibleName("单日复盘恢复卡")
         self.setVisible(False)
         self.setStyleSheet(
-            f"QFrame#DaySummaryRecoveryCard {{ background: #101215; "
-            f"border: 1px solid #30343B; border-left: 3px solid #DDE3EA; "
-            f"border-radius: {theme.RADIUS_LG}px; }}"
+            "QFrame#DaySummaryRecoveryCard { background: transparent; border: none; }"
             "QLabel { background: transparent; }"
         )
         root = QVBoxLayout(self)
@@ -857,8 +892,9 @@ class _DaySummaryRecoveryCard(QFrame):
         top.setSpacing(9)
         badge = QLabel("复盘生成中断")
         badge.setStyleSheet(
-            f"color: {theme.FG}; background: rgba(255,255,255,12); "
-            f"border: 1px solid #343941; border-radius: 7px; "
+            f"color: {theme.FG}; background: rgba(1,2,4,172); "
+            "border: none; border-top: 1px solid rgba(255,255,255,16); "
+            "border-bottom: 1px solid rgba(255,255,255,6); "
             f"padding: 4px 8px; font-size: 10px; font-weight: 750; font-family: {theme.FONT_MONO};"
         )
         top.addWidget(badge, 0)
@@ -878,8 +914,9 @@ class _DaySummaryRecoveryCard(QFrame):
         self._message.setTextFormat(Qt.TextFormat.PlainText)
         self._message.setWordWrap(True)
         self._message.setStyleSheet(
-            f"color: {theme.FG_DIM}; background: {theme.BG_EDITOR}; "
-            f"border: 1px solid {theme.BORDER_SOFT}; border-radius: {theme.RADIUS_MD}px; "
+            f"color: {theme.FG_DIM}; background: rgba(1,2,4,150); "
+            "border: none; border-top: 1px solid rgba(255,255,255,13); "
+            "border-bottom: 1px solid rgba(255,255,255,5); "
             "padding: 9px 10px; font-size: 12px;"
         )
         root.addWidget(self._message)
@@ -895,6 +932,75 @@ class _DaySummaryRecoveryCard(QFrame):
             detail = detail[:219] + "..."
         self._message.setText(detail)
         self.setAccessibleDescription(f"单日复盘生成中断: {detail}")
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        _paint_day_summary_surface(painter, rect, active=True, fill_alpha=3, edge_alpha=12, radius=8.0)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(224, 230, 235, 40))
+        painter.drawRoundedRect(QRectF(rect.left() + 1.2, rect.top() + 12, 1.2, rect.height() - 24), 0.6, 0.6)
+        painter.end()
+
+
+class _DaySummaryHeroFrame(QFrame):
+    """Black-field top surface for one day of replay evidence."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setObjectName("DaySummaryHero")
+        self.setStyleSheet("QFrame#DaySummaryHero { background: transparent; border: none; } QLabel { background: transparent; }")
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        _paint_day_summary_surface(painter, rect, active=True, fill_alpha=3, edge_alpha=13, radius=8.0)
+
+        field = rect.adjusted(16, 14, -16, -14)
+        painter.setPen(QPen(QColor(255, 255, 255, 5), 0.54))
+        for index in range(1, 4):
+            x = field.left() + field.width() * index / 4
+            painter.drawLine(QPointF(x, field.top()), QPointF(x, field.bottom()))
+        painter.setPen(QPen(QColor(255, 255, 255, 9), 0.62))
+        painter.drawLine(QPointF(field.left(), field.top() + 76), QPointF(field.right(), field.top() + 76))
+        painter.end()
+
+
+class _DaySummaryTextSurface(QFrame):
+    """Black-field reading surface for generated day replay text."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setObjectName("DaySummaryTextSurface")
+        self.setAccessibleName("单日复盘正文场")
+        self.setStyleSheet("QFrame#DaySummaryTextSurface { background: transparent; border: none; }")
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(8, 8, 8, 8)
+        layout.setSpacing(0)
+
+    def addWidget(self, widget: QWidget) -> None:  # noqa: N802 - Qt helper
+        layout = self.layout()
+        if isinstance(layout, QVBoxLayout):
+            layout.addWidget(widget)
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        _paint_day_summary_surface(painter, rect, fill_alpha=2, edge_alpha=11, radius=8.0)
+        painter.setPen(QPen(QColor(255, 255, 255, 7), 0.58))
+        line_y = rect.top() + 35
+        painter.drawLine(QPointF(rect.left() + 16, line_y), QPointF(rect.right() - 16, line_y))
+        painter.setPen(QPen(QColor(255, 255, 255, 5), 0.54))
+        for index in range(1, 4):
+            x = rect.left() + rect.width() * index / 4
+            painter.drawLine(QPointF(x, rect.top() + 12), QPointF(x, rect.bottom() - 12))
+        painter.end()
 
 
 class DaySummaryDialog(QDialog):
@@ -912,13 +1018,7 @@ class DaySummaryDialog(QDialog):
         v.setContentsMargins(18, 18, 18, 16)
         v.setSpacing(12)
 
-        hero = QFrame()
-        hero.setObjectName("DaySummaryHero")
-        hero.setStyleSheet(
-            f"QFrame#DaySummaryHero {{ background: #101215; "
-            f"border: 1px solid #30343B; border-radius: {theme.RADIUS_LG}px; }}"
-            "QLabel { background: transparent; }"
-        )
+        hero = _DaySummaryHeroFrame()
         hero_lay = QVBoxLayout(hero)
         hero_lay.setContentsMargins(14, 12, 14, 12)
         hero_lay.setSpacing(10)
@@ -941,8 +1041,9 @@ class DaySummaryDialog(QDialog):
 
         self._summary_state = QLabel("等待总结")
         self._summary_state.setStyleSheet(
-            f"color: {theme.FG_DIM}; background: #15171A; "
-            f"border: 1px solid #30343B; border-radius: {theme.RADIUS_LG}px; "
+            f"color: {theme.FG_DIM}; background: transparent; "
+            "border: none; border-top: 1px solid rgba(255,255,255,18); "
+            "border-bottom: 1px solid rgba(255,255,255,6); "
             f"padding: 6px 10px; font-size: 11px; font-weight: 650; font-family: {theme.FONT_MONO};"
         )
         top.addWidget(self._summary_state, 0, Qt.AlignmentFlag.AlignTop)
@@ -964,19 +1065,20 @@ class DaySummaryDialog(QDialog):
         hero_lay.addWidget(self._day_strip)
         v.addWidget(hero)
 
+        self._summary_surface = _DaySummaryTextSurface()
         self._summary = QTextBrowser()
         self._summary.setStyleSheet(
-            f"QTextBrowser {{ background: #0D0F12; color: {theme.FG}; "
-            f"border: 1px solid #30343B; "
-            f"border-radius: {theme.RADIUS_LG}px; padding: 13px; }}"
+            f"QTextBrowser {{ background: transparent; color: {theme.FG}; "
+            f"border: none; padding: 13px; }}"
             f"QTextBrowser QScrollBar:vertical {{ background: transparent; width: 8px; margin: 4px 2px 4px 2px; }}"
-            f"QTextBrowser QScrollBar::handle:vertical {{ background: rgba(255,255,255,42); "
+            f"QTextBrowser QScrollBar::handle:vertical {{ background: rgba(255,255,255,34); "
             f"border-radius: 4px; min-height: 34px; }}"
-            f"QTextBrowser QScrollBar::handle:vertical:hover {{ background: rgba(255,255,255,66); }}"
+            f"QTextBrowser QScrollBar::handle:vertical:hover {{ background: rgba(255,255,255,54); }}"
             f"QTextBrowser QScrollBar::add-line:vertical, QTextBrowser QScrollBar::sub-line:vertical {{ height: 0px; }}"
             f"QTextBrowser QScrollBar::add-page:vertical, QTextBrowser QScrollBar::sub-page:vertical {{ background: transparent; }}"
         )
-        v.addWidget(self._summary, 1)
+        self._summary_surface.addWidget(self._summary)
+        v.addWidget(self._summary_surface, 1)
         self._summary_error_card = _DaySummaryRecoveryCard()
         v.addWidget(self._summary_error_card, 1)
         btns = QHBoxLayout()
@@ -1010,6 +1112,7 @@ class DaySummaryDialog(QDialog):
             self.set_empty()
         else:
             self._summary_error_card.hide()
+            self._summary_surface.show()
             self._summary.show()
             self._summary_state.setText("已生成总结")
             self._summary_metric.set_value("已生成")
@@ -1020,6 +1123,7 @@ class DaySummaryDialog(QDialog):
 
     def set_empty(self) -> None:
         self._summary_error_card.hide()
+        self._summary_surface.show()
         self._summary.show()
         self._summary_state.setText("无当天对话")
         self._summary_metric.set_value("无数据")
@@ -1030,6 +1134,7 @@ class DaySummaryDialog(QDialog):
 
     def set_generating(self) -> None:
         self._summary_error_card.hide()
+        self._summary_surface.show()
         self._summary.show()
         self._summary_state.setText("正在生成复盘")
         self._summary_metric.set_value("生成中")
@@ -1040,6 +1145,7 @@ class DaySummaryDialog(QDialog):
 
     def set_config_missing(self) -> None:
         self._summary_error_card.hide()
+        self._summary_surface.show()
         self._summary.show()
         self._summary_state.setText("需要模型链路")
         self._summary_metric.set_value("待配置")
@@ -1054,6 +1160,7 @@ class DaySummaryDialog(QDialog):
         self._sync_metric_accessibility()
         self._day_strip.set_mode("error")
         self._summary.hide()
+        self._summary_surface.hide()
         self._summary_error_card.set_message(message)
         self._summary_error_card.show()
         self._regen.setEnabled(True)

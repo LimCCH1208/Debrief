@@ -134,6 +134,9 @@ Vercel, and Nothing without feeling cheap.
 - Explanation expansion now reads as a black-field branch path instead of
   three raised cards: the replay rail, branch commands, completion state, and
   compact layout share one dematerialized route surface.
+- Day replay details now use a black-field replay surface rather than gray
+  dialog panels: the hero metrics, generated summary, generation state, and
+  recovery node share one low-light evidence field.
 
 ## Visual Evidence Captured
 
