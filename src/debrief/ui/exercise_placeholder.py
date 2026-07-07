@@ -21,6 +21,74 @@ def _paint_signal_pixel(painter: QPainter, point: QPointF, size: float, color: Q
     painter.drawRect(QRectF(point.x() - half, point.y() - half, size, size))
 
 
+def _paint_source_scan_spine(
+    painter: QPainter,
+    rect: QRectF,
+    *,
+    signal_alpha: int = 12,
+) -> None:
+    bottom = QLinearGradient(
+        QPointF(rect.left() + 12, rect.bottom() - 1.4),
+        QPointF(rect.right() - 12, rect.bottom() - 1.4),
+    )
+    bottom.setColorAt(0.0, QColor(255, 255, 255, 0))
+    bottom.setColorAt(0.24, QColor(255, 255, 255, max(2, signal_alpha // 3)))
+    bottom.setColorAt(0.72, QColor(186, 224, 244, max(2, signal_alpha // 4)))
+    bottom.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setPen(QPen(QBrush(bottom), 0.56))
+    painter.drawLine(
+        QPointF(rect.left() + 12, rect.bottom() - 1.4),
+        QPointF(rect.right() - 12, rect.bottom() - 1.4),
+    )
+
+    spine = QLinearGradient(
+        QPointF(rect.left() + 2.0, rect.top() + 13),
+        QPointF(rect.left() + 2.0, rect.bottom() - 13),
+    )
+    spine.setColorAt(0.0, QColor(255, 255, 255, 0))
+    spine.setColorAt(0.40, QColor(238, 242, 244, max(5, signal_alpha)))
+    spine.setColorAt(0.72, QColor(186, 224, 244, max(2, signal_alpha // 2)))
+    spine.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(QBrush(spine))
+    painter.drawRect(
+        QRectF(rect.left() + 2.0, rect.top() + 13, 1.0, max(1.0, rect.height() - 26))
+    )
+
+
+def _paint_corner_brackets(
+    painter: QPainter,
+    rect: QRectF,
+    *,
+    color: str | QColor = theme.FG_DIM,
+    alpha: int = 66,
+    span: float = 18.0,
+    inset: float = 7.0,
+) -> None:
+    painter.save()
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    painter.setPen(QPen(_alpha(color, alpha), 0.64))
+    left = rect.left() + inset
+    right = rect.right() - inset
+    top = rect.top() + inset
+    bottom = rect.bottom() - inset
+    for sx, ex, y in (
+        (left, left + span, top),
+        (right, right - span, top),
+        (left, left + span, bottom),
+        (right, right - span, bottom),
+    ):
+        painter.drawLine(QPointF(sx, y), QPointF(ex, y))
+    for x, sy, ey in (
+        (left, top, top + span),
+        (right, top, top + span),
+        (left, bottom, bottom - span),
+        (right, bottom, bottom - span),
+    ):
+        painter.drawLine(QPointF(x, sy), QPointF(x, ey))
+    painter.restore()
+
+
 def _paint_source_port(
     painter: QPainter,
     rect: QRectF,
@@ -89,6 +157,7 @@ class _PracticeReadinessSignal(QWidget):
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QBrush(field))
         painter.drawRect(rect)
+        _paint_source_scan_spine(painter, rect, signal_alpha=10)
 
         painter.save()
         clip = QPainterPath()
@@ -173,6 +242,44 @@ class _PracticeReadinessSignal(QWidget):
         painter.end()
 
 
+class _PracticeReadinessField(QFrame):
+    """Source field that carries the practice readiness preview."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setStyleSheet("background: transparent; border: none; QLabel { background: transparent; }")
+
+    def uses_source_ports(self) -> bool:
+        return True
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+
+        field = QLinearGradient(rect.topLeft(), rect.bottomRight())
+        field.setColorAt(0.0, QColor(255, 255, 255, 5))
+        field.setColorAt(0.44, QColor(2, 3, 5, 232))
+        field.setColorAt(1.0, QColor(0, 0, 0, 218))
+        painter.setPen(QPen(QColor(255, 255, 255, 18), 0.72))
+        painter.setBrush(QBrush(field))
+        painter.drawRect(rect)
+
+        inner = rect.adjusted(8, 8, -8, -8)
+        source_field = QLinearGradient(inner.topLeft(), inner.bottomRight())
+        source_field.setColorAt(0.0, QColor(255, 255, 255, 3))
+        source_field.setColorAt(0.52, _alpha(theme.ACCENT, 5))
+        source_field.setColorAt(1.0, QColor(0, 0, 0, 0))
+        painter.setPen(QPen(QColor(255, 255, 255, 7), 0.58))
+        painter.setBrush(QBrush(source_field))
+        painter.drawRect(inner)
+
+        _paint_source_scan_spine(painter, rect, signal_alpha=12)
+        _paint_corner_brackets(painter, rect, color=theme.FG, alpha=52, span=22, inset=8)
+        painter.end()
+
+
 class ExercisePlaceholder(QWidget):
     """Static fallback shown before the full practice console is attached."""
 
@@ -188,17 +295,13 @@ class ExercisePlaceholder(QWidget):
         root.setSpacing(0)
         root.addStretch(1)
 
-        self._readiness_field = QFrame()
+        self._readiness_field = _PracticeReadinessField()
         self._readiness_field.setObjectName("ExerciseReadinessField")
         self._readiness_field.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self._readiness_field.setAccessibleName("练习验证实验台待接入场")
         self._readiness_field.setMaximumWidth(760)
         self._readiness_field.setMinimumHeight(300)
         self._readiness_field.setMaximumHeight(336)
-        self._readiness_field.setStyleSheet(
-            "QFrame#ExerciseReadinessField { background: transparent; border: none; }"
-            "QLabel { background: transparent; }"
-        )
 
         field_layout = QVBoxLayout(self._readiness_field)
         field_layout.setContentsMargins(18, 14, 18, 14)
@@ -228,7 +331,7 @@ class ExercisePlaceholder(QWidget):
         self._detail.setWordWrap(True)
         self._detail.setStyleSheet(
             f"color: {theme.FG_FAINT}; font-size: 10px; "
-            f"border-top: 1px solid {theme.BORDER_SOFT}; padding-top: 8px;"
+            "padding-top: 8px;"
         )
         field_layout.addWidget(self._detail)
 

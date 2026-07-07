@@ -640,6 +640,10 @@ Spline, Vercel, and Nothing without feeling cheap.
   setup, generation, error, summary, signal strip, and model-link command
   inherit one bottom scan and left evidence spine so model/config states stay
   inside the same restrained lab system.
+- Practice readiness placeholder now inherits that same base as a full waiting
+  surface: the outer readiness field and inner proof-route preview share the
+  scan/spine layer, keeping concept -> code evidence -> sandbox -> proof inside
+  one quiet practice lab instead of a floating placeholder graphic.
 
 ## Visual Evidence Captured
 
