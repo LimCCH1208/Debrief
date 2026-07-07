@@ -237,9 +237,9 @@ Spline, Vercel, and Nothing without feeling cheap.
   ports, square write-back nodes, and black-field rails, staying quiet enough
   for code and lesson text to remain dominant.
 - Project intake failure now follows the same non-orbital source-port standard:
-  the import issue dialog replaces its central spherical diagnostic core,
-  radial glow, and circular stage nodes with a black-field evidence break,
-  bracketed ports, square scan points, and direct recovery copy.
+  the import issue dialog replaces its central spherical diagnostic core with a
+  LOCAL / EVIDENCE / ROUTE lattice, bracketed ports, square scan points, and
+  direct recovery copy.
 - Model settings now follow that same local-infrastructure standard: save and
   cancel commands, model-link status nodes, live pulse, and field-slot glyphs
   drop circular glow nodes in favor of bracketed source ports and square
@@ -368,6 +368,10 @@ Spline, Vercel, and Nothing without feeling cheap.
   command use square ports, flat command lines, and hard-edged recovery fields
   instead of alert-card rounding. Error recovery therefore remains part of the
   project-memory instrument rather than a generic modal interruption.
+- Import failure diagnostics now use an evidence lattice:
+  LOCAL, EVIDENCE, and ROUTE sit as hard-edged source ports connected by
+  orthogonal protocol lines, so failed intake reads like a Cursor/Vercel
+  infrastructure trace instead of an illustrative sci-fi object.
 - AI waiting and generation states now carry that standard across the product,
   not only at the entrance: `ThinkingIndicator` uses hard-edged black fields,
   thin source traces, square scan ports, and a low-power moving read line for

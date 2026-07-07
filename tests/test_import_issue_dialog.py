@@ -29,6 +29,7 @@ def test_project_import_issue_dialog_exposes_recovery_path(monkeypatch) -> None:
         assert dialog._path.text() == "/tmp/empty-folder"
         assert dialog._rail.accessibleName() == "项目接入问题信号"
         assert dialog._rail.uses_source_ports()
+        assert dialog._rail.uses_evidence_lattice()
         assert "source-port" in dialog._rail.accessibleDescription()
         assert dialog._rail._failed_step == 1
         assert dialog._rail._timer.isActive()
@@ -57,6 +58,18 @@ def test_project_import_issue_dialog_uses_source_ports_not_orbit_core() -> None:
     assert "glow" not in source
     assert "orbit" not in source
     assert "轨道" not in source
+    assert "material" not in source
+    assert "Material" not in source
+    assert "pill" not in source
+    assert "Pill" not in source
+    assert "dna" not in source
+    assert "helix" not in source
+    assert "sphere" not in source
+    assert "planet" not in source
+    assert "border-radius" not in source
+    assert "cubicTo" not in source
+    assert "_paint_product_surface" not in source
+    assert "uses_evidence_lattice" in source
 
 
 def test_project_import_issue_dialog_respects_reduce_motion(monkeypatch) -> None:

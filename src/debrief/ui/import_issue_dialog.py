@@ -89,7 +89,7 @@ def _paint_source_port(
     )
 
 
-def _paint_product_surface(
+def _paint_source_field_surface(
     painter: QPainter,
     rect: QRectF,
     *,
@@ -116,6 +116,41 @@ def _paint_product_surface(
     painter.drawRect(rect)
 
 
+def _paint_corner_brackets(
+    painter: QPainter,
+    rect: QRectF,
+    *,
+    color: str | QColor = _NODE_MID,
+    alpha: int = 76,
+    span: float = 16.0,
+    inset: float = 7.0,
+) -> None:
+    painter.save()
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    pen = QPen(_alpha(color, alpha), 0.66)
+    pen.setCapStyle(Qt.PenCapStyle.SquareCap)
+    painter.setPen(pen)
+    left = rect.left() + inset
+    right = rect.right() - inset
+    top = rect.top() + inset
+    bottom = rect.bottom() - inset
+    for sx, ex, y in (
+        (left, left + span, top),
+        (right, right - span, top),
+        (left, left + span, bottom),
+        (right, right - span, bottom),
+    ):
+        painter.drawLine(QPointF(sx, y), QPointF(ex, y))
+    for x, sy, ey in (
+        (left, top, top + span),
+        (right, top, top + span),
+        (left, bottom, bottom - span),
+        (right, bottom, bottom - span),
+    ):
+        painter.drawLine(QPointF(x, sy), QPointF(x, ey))
+    painter.restore()
+
+
 class _ImportReturnButton(QPushButton):
     """Cold black return command for the project intake dialog."""
 
@@ -136,7 +171,7 @@ class _ImportReturnButton(QPushButton):
         engaged = enabled and (self.underMouse() or self.hasFocus() or self.isDown())
         pressed = enabled and self.isDown()
 
-        _paint_product_surface(
+        _paint_source_field_surface(
             painter,
             rect,
             active=engaged,
@@ -221,6 +256,9 @@ class _ImportIssueRail(QFrame):
     def uses_source_ports(self) -> bool:
         return True
 
+    def uses_evidence_lattice(self) -> bool:
+        return True
+
     def set_failed_step(self, failed_step: int) -> None:
         self._failed_step = self._clamp_step(failed_step)
         self.update()
@@ -267,14 +305,15 @@ class _ImportIssueRail(QFrame):
         self._paint_header(painter, rect)
 
         signal = rect.adjusted(14, 32, -14, -50)
-        self._paint_projection_floor(painter, signal)
+        self._paint_route_grid(painter, signal)
         self._paint_issue_core(painter, signal)
         self._paint_scan_beam(painter, signal)
         self._paint_stage_path(painter, rect.adjusted(16, rect.height() - 47, -16, -8))
         painter.end()
 
     def _paint_source_field(self, painter: QPainter, rect: QRectF) -> None:
-        _paint_product_surface(painter, rect, fill_alpha=3, edge_alpha=8, radius=8.0)
+        _paint_source_field_surface(painter, rect, fill_alpha=3, edge_alpha=8, radius=8.0)
+        _paint_corner_brackets(painter, rect, alpha=58, span=18, inset=7)
 
     def _paint_header(self, painter: QPainter, rect: QRectF) -> None:
         _draw_pixel_text(
@@ -304,7 +343,7 @@ class _ImportIssueRail(QFrame):
             failed,
         )
 
-    def _paint_projection_floor(self, painter: QPainter, rect: QRectF) -> None:
+    def _paint_route_grid(self, painter: QPainter, rect: QRectF) -> None:
         floor = QRectF(rect.left() + 6, rect.bottom() - 46, rect.width() - 12, 42)
         field_wash = QLinearGradient(floor.topLeft(), floor.topRight())
         field_wash.setColorAt(0.0, QColor(255, 255, 255, 10))
@@ -335,50 +374,48 @@ class _ImportIssueRail(QFrame):
 
     def _paint_issue_core(self, painter: QPainter, rect: QRectF) -> None:
         center = QPointF(rect.center().x(), rect.top() + rect.height() * 0.45)
-        radius = min(rect.width() * 0.26, rect.height() * 0.50)
-        radius = max(42.0, radius)
         phase = self._phase * math.pi * 2
 
-        field = QRectF(center.x() - radius * 1.44, center.y() - radius * 0.66, radius * 2.88, radius * 1.32)
+        field = QRectF(
+            rect.left() + rect.width() * 0.12,
+            center.y() - rect.height() * 0.33,
+            rect.width() * 0.76,
+            rect.height() * 0.62,
+        )
         wash = QLinearGradient(field.topLeft(), field.bottomRight())
         wash.setColorAt(0.0, QColor(255, 255, 255, 0))
-        wash.setColorAt(0.42, _alpha(_NODE_MID, 15))
-        wash.setColorAt(0.68, _alpha(_NODE_HOT, 6))
+        wash.setColorAt(0.42, _alpha(_NODE_MID, 12))
+        wash.setColorAt(0.68, _alpha(_NODE_HOT, 5))
         wash.setColorAt(1.0, QColor(255, 255, 255, 0))
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QBrush(wash))
         painter.drawRect(field)
+        _paint_corner_brackets(painter, field, color=_NODE_HOT, alpha=54, span=16, inset=5)
 
-        for index, scale in enumerate((1.34, 1.02, 0.72)):
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(_alpha(_NODE_DIM, 24), 0.48))
+        for index in range(1, 5):
+            x = field.left() + field.width() * index / 5
+            painter.drawLine(QPointF(x, field.top() + 4), QPointF(x, field.bottom() - 4))
+        for index in range(1, 4):
+            y = field.top() + field.height() * index / 4
+            painter.drawLine(QPointF(field.left() + 4, y), QPointF(field.right() - 4, y))
+
+        for index in range(3):
             pulse = (1 + math.sin(phase + index * 0.72)) / 2
             painter.setBrush(Qt.BrushStyle.NoBrush)
-            painter.setPen(QPen(_alpha(_NODE_MID, 16 + int(pulse * 20)), 0.9))
+            painter.setPen(QPen(_alpha(_NODE_MID, 12 + int(pulse * 12)), 0.6))
             track = field.adjusted(14 + index * 18, 8 + index * 7, -14 - index * 18, -8 - index * 7)
             painter.drawRect(track)
 
         self._paint_signal_particles(painter, field, phase)
+        self._paint_evidence_lattice(painter, field, phase)
 
-        points = [
-            QPointF(field.left() + field.width() * 0.10, field.center().y() - radius * 0.34),
-            QPointF(field.left() + field.width() * 0.26, field.center().y() + radius * 0.28),
-            QPointF(field.left() + field.width() * 0.45, field.center().y() - radius * 0.18),
-            QPointF(field.left() + field.width() * 0.62, field.center().y() + radius * 0.24),
-            QPointF(field.left() + field.width() * 0.84, field.center().y() - radius * 0.30),
-        ]
-        painter.setBrush(Qt.BrushStyle.NoBrush)
-        for index, point in enumerate(points[:-1]):
-            target = points[index + 1]
-            shimmer = (1 + math.sin(phase + index * 0.64)) / 2
-            painter.setPen(QPen(_alpha(_NODE_MID, 22 + int(shimmer * 22)), 0.72))
-            painter.drawLine(point, target)
-
-        self._paint_dna_helix(painter, center, radius, phase)
-
-        core = QRectF(center.x() - radius * 0.23, center.y() - radius * 0.16, radius * 0.46, radius * 0.32)
+        core = QRectF(center.x() - 28, center.y() - 12, 56, 24)
         _paint_source_port(painter, core, active=True, failed=True, alpha=128)
-        painter.setPen(QPen(_alpha(_NODE_HOT, 92), 0.7))
-        painter.drawLine(QPointF(core.left() - 20, center.y()), QPointF(core.left() - 2, center.y()))
-        painter.drawLine(QPointF(core.right() + 2, center.y()), QPointF(core.right() + 20, center.y()))
+        painter.setPen(QPen(_alpha(_NODE_HOT, 92), 0.66))
+        painter.drawLine(QPointF(field.left() + 16, center.y()), QPointF(core.left() - 3, center.y()))
+        painter.drawLine(QPointF(core.right() + 3, center.y()), QPointF(field.right() - 16, center.y()))
 
     def _paint_signal_particles(self, painter: QPainter, field: QRectF, phase: float) -> None:
         painter.save()
@@ -396,55 +433,35 @@ class _ImportIssueRail(QFrame):
             _paint_signal_pixel(painter, point, 1.6 + depth * 1.8, _alpha(tone, 52 + int(depth * 68)))
         painter.restore()
 
-    def _paint_dna_helix(self, painter: QPainter, center: QPointF, radius: float, phase: float) -> None:
-        height = radius * 1.56
-        amplitude = radius * 0.33
-        samples = 58
-        turns = 1.64
-        top = center.y() - height / 2
-        left_path = QPainterPath()
-        right_path = QPainterPath()
-        left_points: list[QPointF] = []
-        right_points: list[QPointF] = []
-
-        for index in range(samples + 1):
-            t = index / samples
-            y = top + height * t
-            taper = math.sin(math.pi * t)
-            wave = math.sin(t * math.pi * 2 * turns + phase)
-            depth = 0.70 + taper * 0.30
-            offset = wave * amplitude * depth
-            perspective = math.cos(t * math.pi * 2 * turns + phase)
-            lift = perspective * radius * 0.018
-            left = QPointF(center.x() + offset, y + lift)
-            right = QPointF(center.x() - offset, y - lift)
-            left_points.append(left)
-            right_points.append(right)
-            if index == 0:
-                left_path.moveTo(left)
-                right_path.moveTo(right)
-            else:
-                left_path.lineTo(left)
-                right_path.lineTo(right)
-
+    def _paint_evidence_lattice(self, painter: QPainter, field: QRectF, phase: float) -> None:
+        labels = ("LOCAL", "EVIDENCE", "ROUTE")
+        y = field.center().y()
+        points = [
+            QPointF(field.left() + field.width() * 0.18, y - field.height() * 0.18),
+            QPointF(field.left() + field.width() * 0.50, y),
+            QPointF(field.left() + field.width() * 0.82, y + field.height() * 0.16),
+        ]
         painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(QPen(QColor(0, 0, 0, 58), 3.2))
-        painter.drawPath(left_path)
-        painter.drawPath(right_path)
-        painter.setPen(QPen(_alpha(_NODE_MID, 112), 1.75))
-        painter.drawPath(left_path)
-        painter.setPen(QPen(_alpha(_NODE_DIM, 84), 1.55))
-        painter.drawPath(right_path)
-
-        for index in range(4, samples, 6):
-            point_a = left_points[index]
-            point_b = right_points[index]
-            energy = (1 + math.sin(phase + index * 0.38)) / 2
-            tone = _NODE_HOT if index in (16, 34) else _NODE_MID
-            painter.setPen(QPen(_alpha(tone, 24 + int(energy * 42)), 0.9))
-            painter.drawLine(point_a, point_b)
-            _paint_signal_pixel(painter, point_a, 1.7, _alpha(tone, 58 + int(energy * 36)))
-            _paint_signal_pixel(painter, point_b, 1.7, _alpha(tone, 58 + int(energy * 36)))
+        for index, point in enumerate(points):
+            failed = index == self._failed_step
+            port = QRectF(point.x() - (17 if failed else 14), point.y() - (10 if failed else 8), 34 if failed else 28, 20 if failed else 16)
+            _paint_source_port(painter, port, active=index <= self._failed_step, failed=failed, alpha=120 if failed else 68)
+            _draw_pixel_text(
+                painter,
+                QPointF(port.center().x() - _pixel_text_size(labels[index], scale=1).width() / 2, port.bottom() + 8),
+                labels[index],
+                scale=1,
+                color=_alpha(_NODE_HOT if failed else _NODE_DIM, 116 if failed else 78),
+            )
+        for index in range(len(points) - 1):
+            start = points[index]
+            end = points[index + 1]
+            active = index < self._failed_step
+            shimmer = (1 + math.sin(phase + index * 0.72)) / 2
+            painter.setPen(QPen(_alpha(_NODE_HOT if active else _NODE_DIM, 42 + int(shimmer * 28) if active else 28), 0.72))
+            painter.drawLine(start, QPointF((start.x() + end.x()) / 2, start.y()))
+            painter.drawLine(QPointF((start.x() + end.x()) / 2, start.y()), QPointF((start.x() + end.x()) / 2, end.y()))
+            painter.drawLine(QPointF((start.x() + end.x()) / 2, end.y()), end)
 
     def _paint_scan_beam(self, painter: QPainter, rect: QRectF) -> None:
         phase = self._phase
@@ -516,7 +533,7 @@ class _ImportIssueRail(QFrame):
 
 
 class _ImportPanelFrame(QFrame):
-    """Thin dematerialized frame used by the import issue dialog."""
+    """Thin source frame used by the import issue dialog."""
 
     def __init__(
         self,
@@ -541,13 +558,14 @@ class _ImportPanelFrame(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
         _ = self._signal_alpha
-        _paint_product_surface(
+        _paint_source_field_surface(
             painter,
             rect,
             fill_alpha=max(1, self._fill_alpha),
             edge_alpha=max(6, min(18, self._frame_alpha)),
             radius=8.0,
         )
+        _paint_corner_brackets(painter, rect, alpha=max(42, min(84, self._frame_alpha * 3)), span=16, inset=7)
         if self._left_signal:
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(_alpha(_NODE_HOT, 54))
@@ -646,7 +664,7 @@ class ProjectImportIssueDialog(QDialog):
         recovery_marker = QLabel()
         recovery_marker.setFixedSize(8, 8)
         recovery_marker.setStyleSheet(
-            f"background: rgba(242,245,248,150); border: 1px solid rgba(255,255,255,64); border-radius: 4px;"
+            "background: rgba(242,245,248,150); border: 1px solid rgba(255,255,255,64);"
         )
         recovery_layout.addWidget(recovery_marker, 0, Qt.AlignmentFlag.AlignTop)
         recovery_text = QVBoxLayout()
@@ -690,15 +708,14 @@ class ProjectImportIssueDialog(QDialog):
         painter.setPen(QPen(QBrush(top_trace), 0.6))
         painter.drawLine(QPointF(field.left() + 10, field.top()), QPointF(field.right() - 10, field.top()))
 
-        route = QPainterPath(QPointF(field.left() + 18, field.bottom() - 28))
-        route.cubicTo(
-            field.left() + field.width() * 0.30,
-            field.bottom() - 58,
-            field.left() + field.width() * 0.62,
-            field.top() + 40,
-            field.right() - 18,
-            field.top() + 38,
-        )
+        start = QPointF(field.left() + 18, field.bottom() - 28)
+        elbow_a = QPointF(field.left() + field.width() * 0.34, field.bottom() - 28)
+        elbow_b = QPointF(field.left() + field.width() * 0.34, field.top() + 38)
+        end = QPointF(field.right() - 18, field.top() + 38)
+        route = QPainterPath(start)
+        route.lineTo(elbow_a)
+        route.lineTo(elbow_b)
+        route.lineTo(end)
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.setPen(QPen(QColor(255, 255, 255, 6), 0.7))
         painter.drawPath(route)
