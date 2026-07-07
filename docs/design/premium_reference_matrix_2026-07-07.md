@@ -70,6 +70,10 @@ Vercel, and Nothing without feeling cheap.
   than a nested gray card: exercise state pills, answer input, grading signal,
   and validation path use short coordinate lines, local glow, and sparse nodes
   so the code remains the main object.
+- Lesson closure now behaves like a command runway instead of a bottom action
+  card: ask/archive buttons, write-back receipt, and the evidence-validation-
+  archive path use transparent command nodes, short topology lines, and
+  monochrome receipt motion with no large gradient bands.
 - The agent discovery entry now opens as a project-memory intake scene:
   Raycast-like command hierarchy on the left, a Vercel/Spline-inspired source
   graph as the single hero object, and unified agent source apertures instead
