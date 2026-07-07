@@ -554,6 +554,9 @@ Spline, Vercel, and Nothing without feeling cheap.
 - Knowledge-tree source fields now remove their old radius parameter entirely:
   overview, signal strip, concept focus, repair stage, ledger empty states,
   and tree selection surfaces use one rectangular source-field API.
+- Project import issue diagnostics now share the same rectangular source-field
+  API: return commands, intake checks, and evidence lattice panels no longer
+  carry unused radius parameters.
 
 ## Visual Evidence Captured
 

@@ -52,6 +52,7 @@ def test_project_import_issue_dialog_uses_source_ports_not_orbit_core() -> None:
     assert "drawEllipse" not in source
     assert "drawArc" not in source
     assert "drawRoundedRect" not in source
+    assert "radius=" not in source
     assert "RoundCap" not in source
     assert "RoundJoin" not in source
     assert "QRadialGradient" not in source

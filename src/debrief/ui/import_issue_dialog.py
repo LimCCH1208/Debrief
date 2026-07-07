@@ -96,7 +96,6 @@ def _paint_source_field_surface(
     active: bool = False,
     fill_alpha: int = 5,
     edge_alpha: int = 14,
-    radius: float = 8.0,
 ) -> None:
     base = QColor(theme.BG_ELEVATED if active else theme.BG_PANEL)
     base.setAlpha(min(168, 78 + fill_alpha * 7 + (34 if active else 0)))
@@ -177,7 +176,6 @@ class _ImportReturnButton(QPushButton):
             active=engaged,
             fill_alpha=10 if enabled else 4,
             edge_alpha=22 if enabled else 9,
-            radius=8.0,
         )
         if pressed:
             painter.setPen(Qt.PenStyle.NoPen)
@@ -312,7 +310,7 @@ class _ImportIssueRail(QFrame):
         painter.end()
 
     def _paint_source_field(self, painter: QPainter, rect: QRectF) -> None:
-        _paint_source_field_surface(painter, rect, fill_alpha=3, edge_alpha=8, radius=8.0)
+        _paint_source_field_surface(painter, rect, fill_alpha=3, edge_alpha=8)
         _paint_corner_brackets(painter, rect, alpha=58, span=18, inset=7)
 
     def _paint_header(self, painter: QPainter, rect: QRectF) -> None:
@@ -563,7 +561,6 @@ class _ImportPanelFrame(QFrame):
             rect,
             fill_alpha=max(1, self._fill_alpha),
             edge_alpha=max(6, min(18, self._frame_alpha)),
-            radius=8.0,
         )
         _paint_corner_brackets(painter, rect, alpha=max(42, min(84, self._frame_alpha * 3)), span=16, inset=7)
         if self._left_signal:
