@@ -650,7 +650,7 @@ class _HeroSignalField(QFrame):
         active: bool,
         phase: float,
     ) -> None:
-        """Draw the entry hero version of the AgentCard source aperture."""
+        """Draw the entry hero version of the agent source-cell aperture."""
         tone = QColor(
             {
                 "local": "#D1D5D8",
@@ -2661,7 +2661,7 @@ class EmptyMemoryPanel(QFrame):
 
 
 class _AgentSourceRail(QFrame):
-    """Static provenance rail for agent source cards."""
+    """Static provenance rail for agent source cells."""
 
     def __init__(self, project_count: int, *, active: bool = False, parent=None):
         super().__init__(parent)
@@ -2801,8 +2801,8 @@ class _AgentProjectCountRing(QFrame):
         painter.end()
 
 
-class AgentCard(QFrame):
-    """单张 agent 卡片. 默认/激活/hover 三态."""
+class AgentSourceCell(QFrame):
+    """Single agent source cell with default, active, and hover states."""
     clicked = Signal(str)  # agent id
 
     def __init__(self, agent: AgentInfo, parent=None):
@@ -2817,7 +2817,7 @@ class AgentCard(QFrame):
         self.setFixedSize(246, 128)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
-        self.setStyleSheet("AgentCard { background: transparent; border: none; }")
+        self.setStyleSheet("AgentSourceCell { background: transparent; border: none; }")
         self.setAccessibleName(f"AI 来源: {agent.name}")
         self.setAccessibleDescription(
             f"{_agent_blurb(agent)}; {agent.project_count} 个项目; {_latest_active(agent.projects)}"
@@ -2908,7 +2908,7 @@ class AgentCard(QFrame):
 
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QColor(3, 4, 6, 204 if lift else 162))
-        painter.drawRoundedRect(rect, 8.0, 8.0)
+        painter.drawRect(rect)
 
         wash = QLinearGradient(rect.topLeft(), rect.topRight())
         wash.setColorAt(0.0, QColor(255, 255, 255, 0))
@@ -2916,7 +2916,7 @@ class AgentCard(QFrame):
         wash.setColorAt(0.58, QColor(224, 229, 232, 1 if lift else 0))
         wash.setColorAt(1.0, QColor(255, 255, 255, 0))
         painter.setBrush(QBrush(wash))
-        painter.drawRoundedRect(rect.adjusted(1.0, 1.0, -1.0, -1.0), 7.0, 7.0)
+        painter.drawRect(rect.adjusted(1.0, 1.0, -1.0, -1.0))
 
         if lift:
             local_wash = QLinearGradient(
@@ -2927,7 +2927,7 @@ class AgentCard(QFrame):
             local_wash.setColorAt(0.52, QColor(229, 233, 236, 2 if self._active else 1))
             local_wash.setColorAt(1.0, QColor(229, 233, 236, 0))
             painter.setBrush(QBrush(local_wash))
-            painter.drawRoundedRect(rect.adjusted(1.0, 1.0, -1.0, -1.0), 7.0, 7.0)
+            painter.drawRect(rect.adjusted(1.0, 1.0, -1.0, -1.0))
 
         rim = QLinearGradient(rect.topLeft(), rect.bottomRight())
         rim.setColorAt(0.0, QColor(255, 255, 255, 18 if lift else 10))
@@ -2935,7 +2935,7 @@ class AgentCard(QFrame):
         rim.setColorAt(1.0, QColor(255, 255, 255, 13 if lift else 7))
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.setPen(QPen(QBrush(rim), 0.75))
-        painter.drawRoundedRect(rect, 8.0, 8.0)
+        painter.drawRect(rect)
 
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QColor(255, 255, 255, 34 if lift else 18))
@@ -2947,7 +2947,7 @@ class AgentCard(QFrame):
         if self.hasFocus():
             painter.setBrush(Qt.BrushStyle.NoBrush)
             painter.setPen(QPen(QColor(theme.FOCUS_RING), 1.0))
-            painter.drawRoundedRect(rect.adjusted(1.0, 1.0, -1.0, -1.0), 7.0, 7.0)
+            painter.drawRect(rect.adjusted(1.0, 1.0, -1.0, -1.0))
         if self._active:
             active = _with_alpha(accent, 74)
             painter.setPen(QPen(active, 1.1))
@@ -2977,7 +2977,7 @@ class AgentDiscoveryView(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         self._agents: dict[str, AgentInfo] = {}
-        self._cards: dict[str, AgentCard] = {}
+        self._source_cells: dict[str, AgentSourceCell] = {}
         self._active_id: str | None = None
         self._project_indexes: dict[str, dict] = {}  # path -> 记忆索引
         self._phase = 0.0
@@ -3175,12 +3175,11 @@ class AgentDiscoveryView(QWidget):
         hero.addWidget(self._hero_signal, 2)
         root.addLayout(hero)
 
-        # 卡片横排
-        self._cards_row = QHBoxLayout()
-        self._cards_row.setSpacing(12)
-        self._cards_row.setContentsMargins(8, 0, 8, 0)
-        self._cards_row.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        root.addLayout(self._cards_row)
+        self._source_cells_row = QHBoxLayout()
+        self._source_cells_row.setSpacing(12)
+        self._source_cells_row.setContentsMargins(8, 0, 8, 0)
+        self._source_cells_row.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        root.addLayout(self._source_cells_row)
 
         self._diagnosis = DiagnosisPanel()
         self._diagnosis.clicked.connect(self.project_selected.emit)
@@ -3236,27 +3235,25 @@ class AgentDiscoveryView(QWidget):
                     idx = project_namer.build_local_project_index(p.path)
                 if idx:
                     self._project_indexes[p.path] = idx
-        # 清空旧卡片
-        while self._cards_row.count():
-            item = self._cards_row.takeAt(0)
+        while self._source_cells_row.count():
+            item = self._source_cells_row.takeAt(0)
             w = item.widget()
             if w is not None:
                 w.hide()
                 w.setParent(None)
                 w.deleteLater()
-        self._cards.clear()
-        # 重建
+        self._source_cells.clear()
         for a in agents:
-            card = AgentCard(a)
-            card.clicked.connect(self._on_card_clicked)
-            self._cards_row.addWidget(card)
-            self._cards[a.id] = card
+            cell = AgentSourceCell(a)
+            cell.clicked.connect(self._on_source_cell_clicked)
+            self._source_cells_row.addWidget(cell)
+            self._source_cells[a.id] = cell
         # 自动选第 1 张有项目的
         first_with = next((a for a in agents if a.project_count > 0), None)
         if first_with:
-            self._on_card_clicked(first_with.id)
+            self._on_source_cell_clicked(first_with.id)
         elif agents:
-            self._on_card_clicked(agents[0].id)
+            self._on_source_cell_clicked(agents[0].id)
         else:
             self._diagnosis.hide()
             self._section_label.hide()
@@ -3268,12 +3265,12 @@ class AgentDiscoveryView(QWidget):
             )
             self._empty_state.show()
 
-    def _on_card_clicked(self, agent_id: str) -> None:
+    def _on_source_cell_clicked(self, agent_id: str) -> None:
         if agent_id not in self._agents:
             return
         self._active_id = agent_id
-        for aid, card in self._cards.items():
-            card.set_active(aid == agent_id)
+        for aid, cell in self._source_cells.items():
+            cell.set_active(aid == agent_id)
         a = self._agents[agent_id]
         first_project = a.projects[0] if a.projects else None
         self._diagnosis.set_project(first_project, self._index_for(first_project) if first_project else None)
@@ -3360,7 +3357,7 @@ class AgentDiscoveryView(QWidget):
                 idx = {"title": Path(path).name, "tagline": tag, "detail": tag}
             self._project_indexes[path] = idx
         if self._active_id and self._active_id in self._agents:
-            self._on_card_clicked(self._active_id)
+            self._on_source_cell_clicked(self._active_id)
 
     def all_project_paths(self) -> list[str]:
         """主窗口拿到这个列表喂给 TaglineWorker."""

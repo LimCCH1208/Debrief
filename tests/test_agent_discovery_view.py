@@ -107,11 +107,16 @@ def test_agent_discovery_source_fields_do_not_use_orbit_or_glow_language() -> No
 
     assert "_DiagnosisLearningField" in source
     assert "REVIEW FIELD" in source
+    assert "AgentSourceCell" in source
     assert "uses_source_ports" in source
     assert "drawEllipse" not in source
     assert "QRadialGradient" not in source
     assert "glow" not in source
     assert "orbit" not in source
+    assert "AgentCard" not in source
+    assert "_cards" not in source
+    assert "_cards_row" not in source
+    assert "_on_card_clicked" not in source
 
 
 def test_agent_discovery_empty_trace_respects_reduced_motion(monkeypatch) -> None:
@@ -205,12 +210,12 @@ def test_project_memory_route_exposes_memory_index_strip(monkeypatch, tmp_path) 
         route.close()
 
 
-def test_agent_card_exposes_source_rail(monkeypatch, tmp_path) -> None:
+def test_agent_source_cell_exposes_source_rail(monkeypatch, tmp_path) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication
 
     from debrief.ui.agent_discovery_view import (
-        AgentCard,
+        AgentSourceCell,
         _AgentGlyph,
         _AgentProjectCountRing,
         _AgentSourceRail,
@@ -232,28 +237,28 @@ def test_agent_card_exposes_source_rail(monkeypatch, tmp_path) -> None:
         ],
     )
 
-    card = AgentCard(agent)
-    card.show()
+    cell = AgentSourceCell(agent)
+    cell.show()
     app.processEvents()
 
     try:
-        rail = card.findChild(_AgentSourceRail)
-        glyph = card.findChild(_AgentGlyph)
-        ring = card.findChild(_AgentProjectCountRing)
+        rail = cell.findChild(_AgentSourceRail)
+        glyph = cell.findChild(_AgentGlyph)
+        ring = cell.findChild(_AgentProjectCountRing)
         assert rail is not None
         assert glyph is not None
         assert ring is not None
-        assert card.width() == 246
-        assert card.height() == 128
-        assert card.accessibleName() == "AI 来源: Claude Code"
+        assert cell.width() == 246
+        assert cell.height() == 128
+        assert cell.accessibleName() == "AI 来源: Claude Code"
         assert glyph.accessibleName() == "claude_code AI 记忆源节点"
         assert glyph.width() == 64
         assert glyph.uses_source_ports()
         assert ring.accessibleName() == "Agent 项目记忆环"
         assert ring.uses_source_ports()
         assert "1 个可复盘项目" in ring.accessibleDescription()
-        assert "1 个项目" in card.accessibleDescription()
-        assert "最近 2026-07-06" in card.accessibleDescription()
+        assert "1 个项目" in cell.accessibleDescription()
+        assert "最近 2026-07-06" in cell.accessibleDescription()
         assert rail.accessibleName() == "AI 来源项目索引线"
         assert rail.uses_source_ports()
         assert "可选择" in rail.accessibleDescription()
@@ -261,18 +266,18 @@ def test_agent_card_exposes_source_rail(monkeypatch, tmp_path) -> None:
         assert glyph._hovered
         glyph.set_hovered(False)
         assert not glyph._hovered
-        card.set_active(True)
+        cell.set_active(True)
         assert "当前来源" in ring.accessibleDescription()
         assert "已选中" in rail.accessibleDescription()
     finally:
-        card.close()
+        cell.close()
 
 
-def test_agent_discovery_refresh_removes_stale_cards(monkeypatch, tmp_path) -> None:
+def test_agent_discovery_refresh_removes_stale_source_cells(monkeypatch, tmp_path) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication
 
-    from debrief.ui.agent_discovery_view import AgentCard, AgentDiscoveryView
+    from debrief.ui.agent_discovery_view import AgentDiscoveryView, AgentSourceCell
 
     project_root = tmp_path / "debrief"
     project_root.mkdir()
@@ -300,10 +305,10 @@ def test_agent_discovery_refresh_removes_stale_cards(monkeypatch, tmp_path) -> N
     app.processEvents()
 
     try:
-        assert view._cards_row.count() == 1
-        cards = view.findChildren(AgentCard)
-        assert len(cards) == 1
-        assert cards[0].accessibleName() == "AI 来源: Claude Code"
+        assert view._source_cells_row.count() == 1
+        cells = view.findChildren(AgentSourceCell)
+        assert len(cells) == 1
+        assert cells[0].accessibleName() == "AI 来源: Claude Code"
     finally:
         view.close()
 

@@ -162,6 +162,9 @@ Spline, Vercel, and Nothing without feeling cheap.
   gray product cards: the source aperture, provenance rail, project-count ring,
   and active route line sit on a near-black plane with only local light and
   hairline depth.
+- Agent source selection is now implemented as `AgentSourceCell`, not
+  `AgentCard`: the provider chooser follows Raycast/Cursor command-cell
+  discipline with hard-edged fields and source-cell state naming.
 - Cached Agent PNGs now mirror the first-open source aperture language instead
   of falling back to letter badges: each provider uses the same circular
   aperture, dot field, protocol code, and fine-line sigil system as the Agent
@@ -171,7 +174,7 @@ Spline, Vercel, and Nothing without feeling cheap.
   sparse signal dust, a low-power route glow, and active circular lenses that
   echo the Agent source aperture language without adding page-level spectacle.
 - The project-memory entrance now reuses the exact source-aperture family from
-  the Agent cards: both the shared project-intake dock and the bottom
+  the Agent source cells: both the shared project-intake dock and the bottom
   `agent` navigation entry drop generic square/robot marks in favor of circular
   aperture rings, fine-line source nodes, and tiny low-power motion cues.
 - The Agent hero now carries the same source-aperture image language as the
@@ -219,8 +222,8 @@ Spline, Vercel, and Nothing without feeling cheap.
 - Agent source icons now move away from circular badge/logo language toward
   Cursor/Raycast-like source command chips: each agent is rendered as a thin
   terminal port with corner brackets, provider sigil, command lanes, and one
-  tiny moving source point, while the surrounding card becomes a lighter
-  Linear-style command cell rather than a raised product tile.
+  tiny moving source point, while the surrounding source cell becomes a lighter
+  Linear-style command unit rather than a raised product tile.
 - Project archive rows now continue the same route language below the diagnosis
   panel: the archive header drops its filled capsule, project rows become
   low-opacity memory routes with a left spine and short hairlines, and the
