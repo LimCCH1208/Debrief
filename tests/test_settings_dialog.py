@@ -120,7 +120,7 @@ def test_settings_model_link_signal_respects_reduced_motion(monkeypatch, tmp_pat
         signal.hide()
 
 
-def test_settings_dialog_uses_material_field_slots(monkeypatch, tmp_path) -> None:
+def test_settings_dialog_uses_source_field_slots(monkeypatch, tmp_path) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication
 
@@ -142,9 +142,9 @@ def test_settings_dialog_uses_material_field_slots(monkeypatch, tmp_path) -> Non
         assert len(dialog._field_slots) == 5
         assert all(isinstance(slot, _SettingsFieldSlot) for slot in dialog._field_slots)
         assert all(slot.uses_source_ports() for slot in dialog._field_slots)
-        assert dialog._field_slots[0].accessibleName() == "模型输入材料槽"
+        assert dialog._field_slots[0].accessibleName() == "模型输入源槽"
         assert dialog._field_slots[0].accessibleDescription() == "模型字段已填写"
-        assert dialog._field_slots[1].accessibleName() == "API Key输入材料槽"
+        assert dialog._field_slots[1].accessibleName() == "API Key输入源槽"
         assert dialog._field_slots[1].accessibleDescription() == "API Key字段已填写，内容隐藏"
 
         dialog._api_key.clear()
@@ -171,5 +171,12 @@ def test_settings_dialog_source_ports_do_not_use_round_glow_language() -> None:
     source = (Path(__file__).resolve().parents[1] / "src/debrief/ui/settings_dialog.py").read_text(encoding="utf-8")
 
     assert "drawEllipse" not in source
+    assert "drawArc" not in source
+    assert "drawRoundedRect" not in source
+    assert "RoundCap" not in source
+    assert "RoundJoin" not in source
     assert "QRadialGradient" not in source
+    assert "glow" not in source
     assert "orbit" not in source
+    assert "轨道" not in source
+    assert "材料槽" not in source

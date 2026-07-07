@@ -72,11 +72,11 @@ class _SettingsSaveButton(QPushButton):
         if pressed:
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QColor(255, 255, 255, 11))
-            painter.drawRoundedRect(rect.adjusted(1, 1, -1, -1), 7, 7)
+            painter.drawRect(rect.adjusted(1, 1, -1, -1))
 
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(_alpha(_NODE_HOT, 70 if engaged else 32 if enabled else 12))
-        painter.drawRoundedRect(QRectF(rect.left() + 2, rect.top() + 11, 1.1, rect.height() - 22), 0.55, 0.55)
+        painter.drawRect(QRectF(rect.left() + 2, rect.top() + 11, 1.1, rect.height() - 22))
 
         node = QPointF(rect.left() + 17, rect.center().y())
         _paint_source_port(
@@ -104,8 +104,8 @@ class _SettingsSaveButton(QPushButton):
     def _paint_check(self, painter: QPainter, center: QPointF, enabled: bool) -> None:
         painter.save()
         pen = QPen(_alpha(_NODE_HOT, 138 if enabled else 42), 1.2)
-        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
-        pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+        pen.setCapStyle(Qt.PenCapStyle.FlatCap)
+        pen.setJoinStyle(Qt.PenJoinStyle.MiterJoin)
         painter.setPen(pen)
         painter.setBrush(Qt.BrushStyle.NoBrush)
         path = QPainterPath()
@@ -150,11 +150,11 @@ class _SettingsCancelButton(QPushButton):
         if pressed:
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QColor(255, 255, 255, 9))
-            painter.drawRoundedRect(rect.adjusted(1, 1, -1, -1), 7, 7)
+            painter.drawRect(rect.adjusted(1, 1, -1, -1))
 
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(_alpha(_NODE_MID, 54 if engaged else 24 if enabled else 10))
-        painter.drawRoundedRect(QRectF(rect.left() + 2, rect.top() + 12, 1.0, rect.height() - 24), 0.5, 0.5)
+        painter.drawRect(QRectF(rect.left() + 2, rect.top() + 12, 1.0, rect.height() - 24))
 
         node = QPointF(rect.left() + 17, rect.center().y())
         _paint_source_port(
@@ -186,8 +186,8 @@ class _SettingsCancelButton(QPushButton):
     def _paint_cancel(self, painter: QPainter, center: QPointF, enabled: bool) -> None:
         painter.save()
         pen = QPen(_alpha(_NODE_MID, 128 if enabled else 42), 1.1)
-        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
-        pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+        pen.setCapStyle(Qt.PenCapStyle.FlatCap)
+        pen.setJoinStyle(Qt.PenJoinStyle.MiterJoin)
         painter.setPen(pen)
         painter.drawLine(
             QPointF(center.x() - 3.4, center.y() - 3.4),
@@ -219,7 +219,7 @@ class _SettingsField(QLineEdit):
 
 
 class _SettingsFieldSlot(QFrame):
-    """Material input slot for the local model trust form."""
+    """Source input slot for the local model trust form."""
 
     def __init__(
         self,
@@ -237,7 +237,7 @@ class _SettingsFieldSlot(QFrame):
         self._tone = tone
         self._code = code
         self._secret = secret
-        self.setAccessibleName(f"{label}输入材料槽")
+        self.setAccessibleName(f"{label}输入源槽")
         self.setMinimumHeight(44)
         self.setStyleSheet("background: transparent; border: none;")
 
@@ -275,7 +275,7 @@ class _SettingsFieldSlot(QFrame):
 
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(_alpha(_NODE_HOT if filled else _NODE_DIM, 72 if filled else 26))
-        painter.drawRoundedRect(QRectF(rect.left() + 2, rect.top() + 12, 1.1, rect.height() - 24), 0.55, 0.55)
+        painter.drawRect(QRectF(rect.left() + 2, rect.top() + 12, 1.1, rect.height() - 24))
 
         if rect.width() >= 210 and self._code:
             code_size = _pixel_text_size(self._code, scale=1)
@@ -397,18 +397,18 @@ def _paint_product_surface(
     base.setAlpha(min(172, 82 + fill_alpha * 6 + (34 if active else 0)))
     painter.setPen(Qt.PenStyle.NoPen)
     painter.setBrush(base)
-    painter.drawRoundedRect(rect, radius, radius)
+    painter.drawRect(rect)
 
     material = QLinearGradient(rect.topLeft(), rect.bottomRight())
     material.setColorAt(0.0, QColor(255, 255, 255, min(22, fill_alpha + (10 if active else 4))))
     material.setColorAt(0.52, QColor(255, 255, 255, max(2, fill_alpha // 2)))
     material.setColorAt(1.0, QColor(0, 0, 0, 30 if active else 22))
     painter.setBrush(QBrush(material))
-    painter.drawRoundedRect(rect.adjusted(0.4, 0.4, -0.4, -0.4), radius, radius)
+    painter.drawRect(rect.adjusted(0.4, 0.4, -0.4, -0.4))
 
     painter.setBrush(Qt.BrushStyle.NoBrush)
     painter.setPen(QPen(QColor(255, 255, 255, edge_alpha + (10 if active else 0)), 0.76))
-    painter.drawRoundedRect(rect, radius, radius)
+    painter.drawRect(rect)
 
 
 def _paint_signal_pixel(painter: QPainter, point: QPointF, size: float, color: QColor) -> None:
@@ -433,7 +433,7 @@ def _paint_source_port(
     fill.setColorAt(1.0, QColor(255, 255, 255, 0))
     painter.setPen(Qt.PenStyle.NoPen)
     painter.setBrush(QBrush(fill))
-    painter.drawRoundedRect(port.adjusted(-2.0, -2.0, 2.0, 2.0), 4.0, 4.0)
+    painter.drawRect(port.adjusted(-2.0, -2.0, 2.0, 2.0))
 
     painter.setBrush(Qt.BrushStyle.NoBrush)
     painter.setPen(QPen(_alpha(tone, min(150, alpha + (30 if emphasis else 0))), 0.66 if emphasis else 0.54))
