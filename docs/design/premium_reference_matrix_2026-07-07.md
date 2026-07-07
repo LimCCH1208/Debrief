@@ -31,6 +31,9 @@ Vercel, and Nothing without feeling cheap.
 
 - Every surface must pass a "screenshot crop" test: a small crop should still
   look finished, aligned, and intentional.
+- Every full page must pass a "scene test": if the page is viewed without any
+  product explanation, its main object, rhythm, and negative space should still
+  read as a deliberate composition worth looking at.
 - Motion appears only for live work, hover/focus, import, generation, running
   sandbox, or selected concept focus.
 - 3D/depth appears only where the object is semantic: project memory, concept
@@ -52,6 +55,10 @@ Vercel, and Nothing without feeling cheap.
 - The knowledge repair surface now follows the same rule: overview, DNA strip,
   concept stage, empty ledger, and ledger rows use quiet product planes while
   the selected Concept Reactor remains the single allowed focal object.
+- The lesson page now treats the whole learning flow as one scene: a cockpit
+  signal map anchors the page, code evidence rows form the working route,
+  paragraph reviews stay calm, and validation/archive paths carry the only
+  motion-like depth cues.
 
 ## Source URLs
 

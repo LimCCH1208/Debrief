@@ -84,16 +84,30 @@ def _paint_corner_frame(
     painter.drawLine(QPointF(rect.right(), rect.bottom() - corner), QPointF(rect.right(), rect.bottom()))
 
 
-def _paint_top_signal(painter: QPainter, rect: QRectF, *, alpha: int = 34) -> None:
-    signal = QLinearGradient(
-        QPointF(rect.left() + 18, rect.top() + 1.2),
-        QPointF(rect.right() - 18, rect.top() + 1.2),
-    )
-    signal.setColorAt(0.0, QColor(255, 255, 255, 0))
-    signal.setColorAt(0.36, QColor(255, 255, 255, alpha))
-    signal.setColorAt(1.0, QColor(255, 255, 255, 0))
-    painter.setPen(QPen(QBrush(signal), 0.72))
-    painter.drawLine(QPointF(rect.left() + 18, rect.top() + 1.2), QPointF(rect.right() - 18, rect.top() + 1.2))
+def _paint_product_surface(
+    painter: QPainter,
+    rect: QRectF,
+    *,
+    active: bool = False,
+    fill_alpha: int = 7,
+    edge_alpha: int = 15,
+    radius: float = 8.0,
+) -> None:
+    base = QColor(theme.BG_ELEVATED if active else theme.BG_PANEL)
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(base)
+    painter.drawRoundedRect(rect, radius, radius)
+
+    sheen = QLinearGradient(rect.topLeft(), rect.bottomRight())
+    sheen.setColorAt(0.0, QColor(255, 255, 255, min(26, fill_alpha + (10 if active else 4))))
+    sheen.setColorAt(0.46, QColor(255, 255, 255, max(3, fill_alpha // 2)))
+    sheen.setColorAt(1.0, QColor(0, 0, 0, 28 if active else 20))
+    painter.setBrush(QBrush(sheen))
+    painter.drawRoundedRect(rect.adjusted(0.5, 0.5, -0.5, -0.5), radius, radius)
+
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    painter.setPen(QPen(QColor(255, 255, 255, edge_alpha + (14 if active else 0)), 0.8))
+    painter.drawRoundedRect(rect, radius, radius)
 
 
 def _paint_panel_field(
@@ -105,11 +119,13 @@ def _paint_panel_field(
     signal_alpha: int = 22,
     corner: float = 14.0,
 ) -> None:
-    painter.setPen(Qt.PenStyle.NoPen)
-    painter.setBrush(QColor(255, 255, 255, fill_alpha))
-    painter.drawRect(rect)
-    _paint_corner_frame(painter, rect, alpha=frame_alpha, corner=corner)
-    _paint_top_signal(painter, rect, alpha=signal_alpha)
+    _paint_product_surface(
+        painter,
+        rect,
+        fill_alpha=fill_alpha,
+        edge_alpha=max(8, int(frame_alpha * 0.72)),
+        radius=max(6.0, min(10.0, corner * 0.62)),
+    )
 
 
 def _mono_font(point_size: int, weight: QFont.Weight = QFont.Weight.Normal) -> QFont:
@@ -195,45 +211,24 @@ class _LessonCommandButton(QPushButton):
         engaged = enabled and (self.underMouse() or self.hasFocus() or self.isDown())
         pressed = enabled and self.isDown()
 
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(
-            QColor(
-                255,
-                255,
-                255,
-                16 if pressed else 10 if engaged else 6 if enabled else 3,
-            )
-        )
-        painter.drawRect(rect)
-        _paint_corner_frame(
+        _paint_product_surface(
             painter,
             rect,
-            alpha=58 if engaged else 30 if enabled else 12,
-            corner=11.0,
+            active=engaged,
+            fill_alpha=14 if enabled else 5,
+            edge_alpha=26 if enabled else 11,
+            radius=8.0,
         )
-        _paint_top_signal(painter, rect, alpha=32 if engaged else 16 if enabled else 5)
-
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(_tone(theme.FG, 118 if engaged else 62 if enabled else 20))
-        painter.drawRect(QRectF(rect.left() + 1.5, rect.top() + 8, 1.2, rect.height() - 16))
+        if pressed:
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(255, 255, 255, 13))
+            painter.drawRoundedRect(rect.adjusted(1.0, 1.0, -1.0, -1.0), 7.0, 7.0)
 
         node = QPointF(rect.left() + 18, rect.center().y())
-        painter.setBrush(QColor(0, 0, 0, 64))
-        painter.drawEllipse(QPointF(node.x() + 1.2, node.y() + 1.8), 8.8, 8.8)
-        painter.setPen(QPen(_tone(theme.FG, 124 if enabled else 38), 1.0))
-        painter.setBrush(_tone(theme.FG, 24 if enabled else 8))
+        painter.setPen(QPen(_tone(theme.FG, 64 if enabled else 24), 0.9))
+        painter.setBrush(_tone(theme.FG, 18 if engaged else 10 if enabled else 4))
         painter.drawEllipse(node, 7.0, 7.0)
         self._paint_mode_glyph(painter, node, enabled)
-
-        code = self._code_label()
-        pixel = _pixel_text_size(code, scale=1)
-        _draw_pixel_text(
-            painter,
-            QPointF(rect.right() - pixel.width() - 9, rect.top() + 7),
-            code,
-            scale=1,
-            color=_tone(theme.FG, 78 if enabled else 28),
-        )
 
         font = painter.font()
         font.setPointSize(10)
@@ -242,8 +237,8 @@ class _LessonCommandButton(QPushButton):
         painter.setPen(QColor(theme.FG if enabled else theme.FG_FAINT))
         text_rect = QRectF(
             rect.left() + 35,
-            rect.top() + 13,
-            max(34, rect.width() - 48),
+            rect.top() + 8,
+            max(34, rect.width() - 45),
             rect.height() - 14,
         )
         label = painter.fontMetrics().elidedText(
@@ -251,20 +246,6 @@ class _LessonCommandButton(QPushButton):
         )
         painter.drawText(text_rect, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, label)
         painter.end()
-
-    def _code_label(self) -> str:
-        text = self.text()
-        if not self.isEnabled():
-            if "判分" in text:
-                return "SYNC"
-            if "已" in text:
-                return "DONE"
-            return "WAIT"
-        if self._mode == "archive":
-            return "WRITE"
-        if self._mode in {"ask", "assist"}:
-            return "ASK"
-        return "CHECK"
 
     def _paint_mode_glyph(self, painter: QPainter, center: QPointF, enabled: bool) -> None:
         painter.save()
@@ -340,38 +321,24 @@ class _ParagraphReviewCommandButton(QPushButton):
         engaged = enabled and (self.underMouse() or self.hasFocus() or self.isDown())
         pressed = enabled and self.isDown()
 
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(255, 255, 255, 13 if pressed else 8 if engaged else 5 if enabled else 2))
-        painter.drawRect(rect)
-        _paint_corner_frame(
+        _paint_product_surface(
             painter,
             rect,
-            alpha=54 if engaged else 25 if enabled else 10,
-            corner=9.0,
+            active=engaged,
+            fill_alpha=10 if enabled else 4,
+            edge_alpha=22 if enabled else 10,
+            radius=7.0,
         )
-        _paint_top_signal(painter, rect, alpha=26 if engaged else 12 if enabled else 4)
-
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(255, 255, 255, 92 if engaged else 42 if enabled else 14))
-        painter.drawRect(QRectF(rect.left() + 1.4, rect.top() + 7, 1.1, rect.height() - 14))
+        if pressed:
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(255, 255, 255, 12))
+            painter.drawRoundedRect(rect.adjusted(1.0, 1.0, -1.0, -1.0), 6.0, 6.0)
 
         node = QPointF(rect.left() + 16, rect.center().y())
-        painter.setBrush(QColor(0, 0, 0, 60))
-        painter.drawEllipse(QPointF(node.x() + 1.0, node.y() + 1.6), 7.2, 7.2)
-        painter.setPen(QPen(QColor(255, 255, 255, 112 if enabled else 36), 1.0))
-        painter.setBrush(QColor(255, 255, 255, 20 if enabled else 7))
+        painter.setPen(QPen(QColor(255, 255, 255, 58 if enabled else 24), 0.9))
+        painter.setBrush(QColor(255, 255, 255, 15 if engaged else 8 if enabled else 4))
         painter.drawEllipse(node, 5.8, 5.8)
         self._paint_review_glyph(painter, node, enabled)
-
-        code = "ASK" if enabled else "WAIT"
-        pixel = _pixel_text_size(code, scale=1)
-        _draw_pixel_text(
-            painter,
-            QPointF(rect.right() - pixel.width() - 8, rect.top() + 6),
-            code,
-            scale=1,
-            color=QColor(255, 255, 255, 68 if enabled else 26),
-        )
 
         font = painter.font()
         font.setPointSize(9)
@@ -380,7 +347,7 @@ class _ParagraphReviewCommandButton(QPushButton):
         painter.setPen(QColor(theme.FG if enabled else theme.FG_FAINT))
         text_rect = QRectF(
             rect.left() + 31,
-            rect.top() + 10,
+            rect.top() + 7,
             max(28, rect.width() - 42),
             rect.height() - 10,
         )
@@ -433,38 +400,24 @@ class _LessonHintCommandButton(QPushButton):
         engaged = enabled and (self.underMouse() or self.hasFocus() or self.isDown())
         pressed = enabled and self.isDown()
 
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(255, 255, 255, 11 if pressed else 7 if engaged else 4 if enabled else 3))
-        painter.drawRect(rect)
-        _paint_corner_frame(
+        _paint_product_surface(
             painter,
             rect,
-            alpha=46 if engaged else 20 if enabled else 12,
-            corner=9.0,
+            active=engaged,
+            fill_alpha=8 if enabled else 5,
+            edge_alpha=18 if enabled else 11,
+            radius=7.0,
         )
-        _paint_top_signal(painter, rect, alpha=22 if engaged else 10 if enabled else 5)
-
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(255, 255, 255, 78 if engaged else 34 if enabled else 24))
-        painter.drawRect(QRectF(rect.left() + 1.4, rect.top() + 7, 1.1, rect.height() - 14))
+        if pressed:
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(255, 255, 255, 11))
+            painter.drawRoundedRect(rect.adjusted(1.0, 1.0, -1.0, -1.0), 6.0, 6.0)
 
         node = QPointF(rect.left() + 16, rect.center().y())
-        painter.setBrush(QColor(0, 0, 0, 54))
-        painter.drawEllipse(QPointF(node.x() + 1.0, node.y() + 1.5), 7.0, 7.0)
-        painter.setPen(QPen(QColor(255, 255, 255, 104 if enabled else 54), 1.0))
-        painter.setBrush(QColor(255, 255, 255, 18 if enabled else 10))
+        painter.setPen(QPen(QColor(255, 255, 255, 54 if enabled else 30), 0.9))
+        painter.setBrush(QColor(255, 255, 255, 13 if engaged else 8 if enabled else 5))
         painter.drawEllipse(node, 5.6, 5.6)
         self._paint_hint_glyph(painter, node, enabled)
-
-        code = "HINT" if enabled else "READ"
-        pixel = _pixel_text_size(code, scale=1)
-        _draw_pixel_text(
-            painter,
-            QPointF(rect.right() - pixel.width() - 9, rect.top() + 6),
-            code,
-            scale=1,
-            color=QColor(255, 255, 255, 64 if enabled else 42),
-        )
 
         font = painter.font()
         font.setPointSize(9)
@@ -473,8 +426,8 @@ class _LessonHintCommandButton(QPushButton):
         painter.setPen(QColor(theme.FG_DIM if enabled else theme.FG))
         text_rect = QRectF(
             rect.left() + 31,
-            rect.top() + 9,
-            max(28, rect.width() - pixel.width() - 52),
+            rect.top() + 7,
+            max(28, rect.width() - 42),
             rect.height() - 9,
         )
         label = painter.fontMetrics().elidedText(
@@ -743,13 +696,13 @@ class _CodeRefBar(QFrame):
         glow = self._glow
 
         border_alpha = 96 if self.hasFocus() else 72 if glow > 0.45 else 26
-        _paint_panel_field(
+        _paint_product_surface(
             painter,
             rect,
+            active=self.hasFocus() or glow > 0.45,
             fill_alpha=7 + int(5 * glow),
-            frame_alpha=border_alpha,
-            signal_alpha=18 + int(22 * glow),
-            corner=12.0,
+            edge_alpha=max(12, int(border_alpha * 0.62)),
+            radius=8.0,
         )
 
         inner = QPainterPath()
@@ -762,10 +715,6 @@ class _CodeRefBar(QFrame):
         for x in (rect.left() + 76, rect.left() + rect.width() * 0.54, rect.right() - 22):
             painter.drawLine(QPointF(x, rect.top() + 14), QPointF(x, rect.bottom() - 14))
         painter.restore()
-
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(255, 255, 255, 126 if glow > 0.45 else 42))
-        painter.drawRect(QRectF(rect.left(), rect.top() + 9, 1.4, rect.height() - 18))
 
         rail_y = rect.bottom() - 8
         rail_left = rect.left() + 84
