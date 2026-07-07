@@ -1,4 +1,4 @@
-"""概念追踪面板。状态徽章 + 列表。"""
+"""概念追踪面板。状态标记 + 列表。"""
 from __future__ import annotations
 
 import math
@@ -70,10 +70,10 @@ def _paint_source_port(
 
     painter.setPen(Qt.PenStyle.NoPen)
     painter.setBrush(QColor(0, 0, 0, 72))
-    painter.drawRoundedRect(rect.translated(1.0, 1.5).adjusted(-1.8, -1.8, 1.8, 1.8), 3.0, 3.0)
+    painter.drawRect(rect.translated(1.0, 1.5).adjusted(-1.8, -1.8, 1.8, 1.8))
     painter.setBrush(QBrush(body))
     painter.setPen(QPen(_alpha(qtone, 134 if active else 74), 0.86))
-    painter.drawRoundedRect(rect, 3.0, 3.0)
+    painter.drawRect(rect)
 
     corner = min(size * 0.34, 4.8)
     painter.setPen(QPen(_alpha(theme.FG if active else qtone, 160 if active else 74), 0.72))
@@ -111,7 +111,7 @@ def _paint_corner_frame(
     rim.setColorAt(0.45, QColor(255, 255, 255, max(2, alpha // 3)))
     rim.setColorAt(1.0, QColor(255, 255, 255, max(4, alpha - 4)))
     painter.setPen(QPen(QBrush(rim), 0.66))
-    painter.drawRoundedRect(rect, 8.0, 8.0)
+    painter.drawRect(rect)
 
 
 def _paint_top_signal(painter: QPainter, rect: QRectF, *, alpha: int = 22) -> None:
@@ -134,7 +134,7 @@ def _paint_panel_field(
 ) -> None:
     painter.setPen(Qt.PenStyle.NoPen)
     painter.setBrush(QColor(1, 2, 4, min(244, 188 + fill_alpha * 8)))
-    painter.drawRoundedRect(rect, 8.0, 8.0)
+    painter.drawRect(rect)
 
     wash = QLinearGradient(rect.topLeft(), rect.topRight())
     wash.setColorAt(0.0, QColor(255, 255, 255, 0))
@@ -142,7 +142,7 @@ def _paint_panel_field(
     wash.setColorAt(0.72, QColor(255, 255, 255, max(1, fill_alpha // 2)))
     wash.setColorAt(1.0, QColor(255, 255, 255, 0))
     painter.setBrush(QBrush(wash))
-    painter.drawRoundedRect(rect.adjusted(0.8, 0.8, -0.8, -0.8), 7.0, 7.0)
+    painter.drawRect(rect.adjusted(0.8, 0.8, -0.8, -0.8))
 
     field_sweep = QLinearGradient(rect.topLeft(), rect.topRight())
     field_sweep.setColorAt(0.0, _alpha(theme.STATUS_MASTERED, 0))
@@ -150,7 +150,7 @@ def _paint_panel_field(
     field_sweep.setColorAt(0.82, _alpha(theme.DEBT_PRIMARY, max(1, signal_alpha // 10)))
     field_sweep.setColorAt(1.0, _alpha(theme.DEBT_PRIMARY, 0))
     painter.setBrush(QBrush(field_sweep))
-    painter.drawRoundedRect(rect.adjusted(1.0, 1.0, -1.0, -1.0), 7.0, 7.0)
+    painter.drawRect(rect.adjusted(1.0, 1.0, -1.0, -1.0))
 
     _paint_corner_frame(painter, rect, alpha=frame_alpha, corner=corner)
     _paint_top_signal(painter, rect, alpha=signal_alpha)
@@ -475,7 +475,7 @@ class _ConceptEmptyState(QFrame):
 
 
 class _ConceptListItemDelegate(QStyledItemDelegate):
-    """Draw a quiet material row state for the concept ledger list."""
+    """Draw a quiet source-row state for the concept ledger list."""
 
     def paint(self, painter: QPainter, option: QStyleOptionViewItem, index) -> None:
         opt = QStyleOptionViewItem(option)
@@ -493,7 +493,7 @@ class _ConceptListItemDelegate(QStyledItemDelegate):
             border = _alpha(theme.ACCENT if selected else theme.FG_DIM, 86 if selected else 22)
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(tone)
-            painter.drawRoundedRect(rect, theme.RADIUS_MD, theme.RADIUS_MD)
+            painter.drawRect(rect)
             if selected:
                 painter.setPen(QPen(border, 1))
                 painter.drawLine(
@@ -508,7 +508,7 @@ class _ConceptListItemDelegate(QStyledItemDelegate):
 
 
 class _ConceptLedgerShell(QFrame):
-    """Black-field shell for the concept list so the ledger is not a gray card."""
+    """Black-field shell for the concept list so the ledger is not a gray slab."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -624,8 +624,7 @@ class ConceptPanel(QWidget):
         self._list.setStyleSheet(
             "QListWidget { background: transparent; border: none; "
             "padding: 7px; outline: 0; }"
-            f"QListWidget::item {{ color: {theme.FG}; padding: 8px 8px; "
-            f"border-radius: {theme.RADIUS_MD}px; }}"
+            f"QListWidget::item {{ color: {theme.FG}; padding: 8px 8px; }}"
             "QListWidget::item:hover { background: transparent; }"
             "QListWidget::item:selected { background: transparent; }"
             "QListView { show-decoration-selected: 0; }"
@@ -748,7 +747,7 @@ class ConceptPanel(QWidget):
         self._list.setCurrentRow(-1)
 
     def update_status_by_name(self, name: str, status: str) -> None:
-        """name 命中时更新状态徽章并刷新计数。"""
+        """name 命中时更新状态标记并刷新计数。"""
         changed = False
         for cid, item in self._items_by_id.items():
             current_name = str(item.data(_ROLE_NAME) or item.text())
@@ -764,9 +763,9 @@ class ConceptPanel(QWidget):
                     pass
                 changed = True
         if changed:
-            self._recount_badge()
+            self._recount_status_index()
 
-    def _recount_badge(self) -> None:
+    def _recount_status_index(self) -> None:
         pending = learning = mastered = 0
         for _cid, item in self._items_by_id.items():
             status = str(item.data(_ROLE_STATUS) or "pending")

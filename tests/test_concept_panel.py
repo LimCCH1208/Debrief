@@ -81,12 +81,27 @@ def test_concept_panel_source_ports_do_not_use_round_visual_language() -> None:
         Path(__file__).resolve().parents[1] / "src/debrief/ui/concept_panel.py"
     ).read_text(encoding="utf-8")
 
-    assert "drawEllipse" not in source
-    assert "QRadialGradient" not in source
-    assert "glow" not in source
-    assert "orbit" not in source
-    assert "轨道" not in source
-    assert "check-circle" not in source
+    banned_terms = (
+        "drawRoundedRect",
+        "drawEllipse",
+        "QRadialGradient",
+        "glow",
+        "orbit",
+        "轨道",
+        "check-circle",
+        "material",
+        "Material",
+        "radius",
+        "border-radius",
+        "card",
+        "Card",
+        "badge",
+        "Badge",
+        "徽章",
+        "_recount_badge",
+    )
+    for term in banned_terms:
+        assert term not in source
     assert "uses_source_ports" in source
 
 

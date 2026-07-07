@@ -188,6 +188,10 @@ Spline, Vercel, and Nothing without feeling cheap.
 - The concept mastery panel now reads as a black-field learning ledger rather
   than a gray list card: metric nodes, mastery rail, selected concept row, and
   empty evidence intake share one dematerialized concept-index surface.
+- The concept panel internals now enforce that ledger language in code:
+  source ports, list selection, panel fields, status recounting, and list QSS
+  use hard-edged source geometry without material, radius, badge, or card
+  naming residue.
 - The knowledge tree now removes the last source-level product/card naming:
   overview, Concept DNA, selected focus lens, repair stage, empty ledger, and
   ledger rows share `_paint_source_field_surface`, a stable near-black field
