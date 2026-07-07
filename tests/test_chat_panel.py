@@ -29,6 +29,11 @@ def test_chat_panel_composer_scope_and_send(monkeypatch) -> None:
         assert isinstance(panel._input_shell, _ComposerInputShell)
         assert isinstance(panel._send_btn, _SendNodeButton)
         assert isinstance(panel._quick_btn, _LineExplainCommandButton)
+        assert panel._composer.uses_source_ports()
+        assert panel._composer_route.uses_source_ports()
+        assert panel._input_shell.uses_source_ports()
+        assert panel._send_btn.uses_source_port()
+        assert panel._quick_btn.uses_source_port()
         assert panel._quick_btn.accessibleName() == "解释这一行"
         assert "CHAT_PRIMARY_QSS" not in panel._quick_btn.styleSheet()
         assert "#1A1C1F" not in panel._quick_btn.styleSheet()

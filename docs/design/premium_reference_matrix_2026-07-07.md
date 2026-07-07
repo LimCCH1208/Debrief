@@ -231,6 +231,10 @@ Spline, Vercel, and Nothing without feeling cheap.
   grammar: ask/archive/assist buttons, archive receipts, and stuck-state handoff
   paths replace circular command dots and hover glow with bracketed source
   ports, square write-back nodes, and black-field rails.
+- The chat workbench now carries the same IDE-grade source-port language:
+  explain-line quick actions, evidence-bound composer rails, route steps, and
+  send command controls replace circular glow nodes with bracketed black ports,
+  square micro-signals, and a single low-cost line pulse for focused input.
 
 ## Visual Evidence Captured
 
