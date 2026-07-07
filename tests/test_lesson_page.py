@@ -192,6 +192,7 @@ def test_code_ref_bar_reduced_motion_sets_focus_feedback_without_animation(monke
 
 def test_lesson_page_stepper_advances_with_answer(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtCore import Qt
     from PySide6.QtWidgets import QApplication
 
     from debrief.engine.curriculum_planner import Exercise, LessonDetail, LessonSpec
@@ -223,6 +224,10 @@ def test_lesson_page_stepper_advances_with_answer(monkeypatch) -> None:
     try:
         assert page._stepper is not None
         assert page._stepper._current == 0
+        assert page._scroll.alignment() & Qt.AlignmentFlag.AlignTop
+        cockpit = page._v.itemAt(0).widget()
+        effect = cockpit.graphicsEffect()
+        assert effect is None or effect.opacity() >= 0.42
 
         page._on_user_submit("lesson-1", 0, "main")
         assert page._stepper._current == 1
@@ -306,6 +311,10 @@ def test_lesson_reading_controls_source_ports_do_not_use_round_visual_language()
     assert "drawArc" not in combined
     assert "QRadialGradient" not in combined
     assert "glow" not in combined
+    assert "_paint_product_surface" not in source
+    assert "product" not in source
+    assert "Product" not in source
+    assert "_paint_source_field_surface" in source
     assert "_paint_source_port" in combined
     assert "_paint_signal_pixel" in combined
     assert "uses_source_port" in combined

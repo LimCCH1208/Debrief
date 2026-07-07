@@ -84,14 +84,13 @@ def _paint_corner_frame(
     painter.drawLine(QPointF(rect.right(), rect.bottom() - corner), QPointF(rect.right(), rect.bottom()))
 
 
-def _paint_product_surface(
+def _paint_source_field_surface(
     painter: QPainter,
     rect: QRectF,
     *,
     active: bool = False,
     fill_alpha: int = 7,
     edge_alpha: int = 15,
-    radius: float = 8.0,
 ) -> None:
     base = QColor(theme.BG_ELEVATED if active else theme.BG_PANEL)
     painter.setPen(Qt.PenStyle.NoPen)
@@ -168,12 +167,11 @@ def _paint_panel_field(
     signal_alpha: int = 22,
     corner: float = 14.0,
 ) -> None:
-    _paint_product_surface(
+    _paint_source_field_surface(
         painter,
         rect,
         fill_alpha=fill_alpha,
         edge_alpha=max(8, int(frame_alpha * 0.72)),
-        radius=max(6.0, min(10.0, corner * 0.62)),
     )
 
 
@@ -401,13 +399,12 @@ class _ParagraphReviewCommandButton(QPushButton):
         engaged = enabled and (self.underMouse() or self.hasFocus() or self.isDown())
         pressed = enabled and self.isDown()
 
-        _paint_product_surface(
+        _paint_source_field_surface(
             painter,
             rect,
             active=engaged,
             fill_alpha=10 if enabled else 4,
             edge_alpha=22 if enabled else 10,
-            radius=7.0,
         )
         if pressed:
             painter.setPen(Qt.PenStyle.NoPen)
@@ -475,13 +472,12 @@ class _LessonHintCommandButton(QPushButton):
         engaged = enabled and (self.underMouse() or self.hasFocus() or self.isDown())
         pressed = enabled and self.isDown()
 
-        _paint_product_surface(
+        _paint_source_field_surface(
             painter,
             rect,
             active=engaged,
             fill_alpha=8 if enabled else 5,
             edge_alpha=18 if enabled else 11,
-            radius=7.0,
         )
         if pressed:
             painter.setPen(Qt.PenStyle.NoPen)
@@ -853,13 +849,12 @@ class _CodeRefBar(QFrame):
         signal = self._signal
 
         border_alpha = 96 if self.hasFocus() else 72 if signal > 0.45 else 26
-        _paint_product_surface(
+        _paint_source_field_surface(
             painter,
             rect,
             active=self.hasFocus() or signal > 0.45,
             fill_alpha=7 + int(5 * signal),
             edge_alpha=max(12, int(border_alpha * 0.62)),
-            radius=8.0,
         )
 
         inner = QPainterPath()
@@ -2732,7 +2727,7 @@ class LessonPage(QWidget):
         # 滚动容器
         self._scroll = QScrollArea()
         self._scroll.setWidgetResizable(True)
-        self._scroll.setAlignment(Qt.AlignmentFlag.AlignHCenter)
+        self._scroll.setAlignment(Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop)
         self._scroll.setStyleSheet(
             "QScrollArea { border: none; background: transparent; }"
             "QScrollArea > QWidget > QWidget { background: transparent; }"
@@ -2946,12 +2941,13 @@ class LessonPage(QWidget):
     def _fade_in(self, widget: QWidget, *, duration_ms: int) -> None:
         if theme.reduce_motion_enabled():
             return
+        start_opacity = 0.42
         effect = QGraphicsOpacityEffect(widget)
-        effect.setOpacity(0.0)
+        effect.setOpacity(start_opacity)
         widget.setGraphicsEffect(effect)
         anim = QPropertyAnimation(effect, b"opacity", widget)
         anim.setDuration(duration_ms)
-        anim.setStartValue(0.0)
+        anim.setStartValue(start_opacity)
         anim.setEndValue(1.0)
         anim.setEasingCurve(QEasingCurve.Type.OutCubic)
 

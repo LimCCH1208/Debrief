@@ -52,7 +52,7 @@ Spline, Vercel, and Nothing without feeling cheap.
 - The practice sandbox was pulled back toward Cursor/Linear: corner frames,
   scan rails, vertical device strips, 3D node gradients, and decorative `RUN`
   labels were removed.
-- A local `_paint_product_surface` helper now gives practice surfaces one
+- A local `_paint_source_field_surface` helper now gives practice surfaces one
   shared premium base: quiet fill, hairline edge, and optional active state.
 - Run, repair, output, editor, and sandbox frames now rely on text, dots, and
   thin separators instead of cockpit-style chrome.
@@ -497,6 +497,15 @@ Spline, Vercel, and Nothing without feeling cheap.
   paragraph review, hint commands, code evidence rows, and paragraph hover
   fields shed rounded product surfaces, chat bubbles, and round-cap strokes.
   Inline reading now feels closer to an IDE evidence lane than a course card.
+- Lesson shared paint helpers now use `_paint_source_field_surface` in code,
+  so reading controls, cockpit fields, and validation inputs no longer depend
+  on generic product-surface naming.
+- Lesson detail scrolling now pins the source content to the top of the
+  viewport while retaining horizontal centering, so short lessons no longer
+  float in the middle of an empty black page.
+- Lesson entry motion now starts from a readable low opacity instead of full
+  transparency, preserving a soft arrival without leaving an empty black
+  placeholder during the first rendered frame.
 - Lesson checkpoint rail now follows the source-port naming rule:
   the old checkpoint orb class is `CheckpointSourcePort`, and each step node
   owns a `_port` rather than a numbered orb. Understand, validate, and archive
