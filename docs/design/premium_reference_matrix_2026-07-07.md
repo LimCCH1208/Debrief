@@ -74,6 +74,10 @@ Vercel, and Nothing without feeling cheap.
   card: ask/archive buttons, write-back receipt, and the evidence-validation-
   archive path use transparent command nodes, short topology lines, and
   monochrome receipt motion with no large gradient bands.
+- Lesson stuck-state handoff now follows the same command runway language:
+  the retry-capped "ask AI" card drops its nested panel, leaving only a
+  black-field handoff route, sparse stuck/thinking/AI nodes, and one local
+  command glyph.
 - The agent discovery entry now opens as a project-memory intake scene:
   Raycast-like command hierarchy on the left, a Vercel/Spline-inspired source
   graph as the single hero object, and unified agent source apertures instead

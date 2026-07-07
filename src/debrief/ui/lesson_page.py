@@ -2222,7 +2222,6 @@ class _LessonAssistPath(QWidget):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(4, 5, -4, -5)
-        _paint_panel_field(painter, rect, fill_alpha=5, frame_alpha=14, signal_alpha=14, corner=10.0)
 
         left = rect.left() + 15
         right = rect.right() - 15
@@ -2230,26 +2229,26 @@ class _LessonAssistPath(QWidget):
         width = max(1.0, right - left)
         points = [QPointF(left + width * i / 2, y) for i in range(3)]
 
-        painter.setPen(QPen(QColor(0, 0, 0, 48), 3.0))
-        painter.drawLine(QPointF(left, y + 1.7), QPointF(right, y + 1.7))
-        painter.setPen(QPen(QColor(255, 255, 255, 62), 1.4))
+        painter.setPen(QPen(QColor(255, 255, 255, 14), 0.62))
         painter.drawLine(QPointF(left, y), QPointF(right, y))
+        painter.setPen(QPen(QColor(174, 231, 255, 10), 0.56))
+        painter.drawLine(QPointF(points[1].x(), y), QPointF(right, y))
 
         for index, (label, point) in enumerate(zip(self._NODES, points)):
             active = index == len(self._NODES) - 1
-            radius = 6.2 if active else 5.0
+            radius = 4.1 if active else 3.3
             painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(0, 0, 0, 48))
-            painter.drawEllipse(QPointF(point.x() + 1.1, point.y() + 1.9), radius + 2.4, radius + 2.4)
-            painter.setPen(QPen(QColor(255, 255, 255, 100 if active else 48), 1))
-            painter.setBrush(QColor(255, 255, 255, 42 if active else 18))
+            painter.setBrush(QColor(255, 255, 255, 8 if active else 3))
+            painter.drawEllipse(point, radius + 2.5, radius + 2.5)
+            painter.setPen(QPen(QColor(255, 255, 255, 62 if active else 28), 0.62))
+            painter.setBrush(QColor(255, 255, 255, 12 if active else 5))
             painter.drawEllipse(point, radius, radius)
 
             font = QFont()
             font.setPointSize(7)
             font.setBold(active)
             painter.setFont(font)
-            painter.setPen(QColor(theme.FG if active else theme.FG_DIM))
+            painter.setPen(QColor(theme.FG_DIM if active else theme.FG_FAINT))
             painter.drawText(QRectF(point.x() - 26, rect.bottom() - 11, 52, 12), Qt.AlignmentFlag.AlignCenter, label)
         painter.end()
 
@@ -2306,6 +2305,34 @@ class _LessonAssistCard(_DematerializedFrame):
         clean = (message or "这道题已经卡住，可以让 AI 直接讲解思路。").strip()
         self._body.setText(clean)
         self.setAccessibleDescription(clean)
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        QFrame.paintEvent(self, event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        engaged = self._hovered or self.hasFocus()
+
+        if engaged:
+            field = QRadialGradient(QPointF(rect.right() - 120, rect.center().y()), max(120.0, rect.width() * 0.34))
+            field.setColorAt(0.0, QColor(255, 255, 255, 6))
+            field.setColorAt(0.36, QColor(174, 231, 255, 3))
+            field.setColorAt(1.0, QColor(255, 255, 255, 0))
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QBrush(field))
+            painter.drawRoundedRect(rect.adjusted(0.0, 0.5, -0.0, -0.5), 10.0, 10.0)
+
+        painter.setPen(QPen(QColor(255, 255, 255, 16 if engaged else 9), 0.66))
+        painter.drawLine(QPointF(rect.left() + 12, rect.top() + 0.5), QPointF(rect.left() + 128, rect.top() + 0.5))
+        painter.setPen(QPen(QColor(174, 231, 255, 11 if engaged else 5), 0.56))
+        painter.drawLine(QPointF(rect.right() - 144, rect.top() + 0.5), QPointF(rect.right() - 12, rect.top() + 0.5))
+        painter.setPen(QPen(QColor(255, 255, 255, 5 if engaged else 2), 0.52))
+        painter.drawLine(QPointF(rect.left() + 28, rect.bottom() - 0.5), QPointF(rect.left() + 138, rect.bottom() - 0.5))
+
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(255, 255, 255, 42 if engaged else 24))
+        painter.drawRect(QRectF(rect.left() + 1.2, rect.top() + 13, 1.0, rect.height() - 26))
+        painter.end()
 
 
 class _LessonEmptySignal(QWidget):
