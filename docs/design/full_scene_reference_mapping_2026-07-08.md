@@ -71,6 +71,11 @@ job, and an implementation direction.
   command micro labels, and family-aware internal signatures for IDE, agent,
   open, terminal, extension, and assistant sources. This keeps the first screen
   from reading as pasted external logos.
+- `AppNavigationRail` now behaves more like a global command runway than a
+  compressed tab bar: larger weightless command nodes, `COMMAND VECTOR` route
+  telemetry, a `REV` coordinate for code review, and the user-facing label
+  "代码复盘" instead of a generic Q&A surface. This borrows Raycast's command
+  launcher discipline and Vercel/Cursor's restrained black-field hierarchy.
 
 ## Quality Bar For The Next Pass
 

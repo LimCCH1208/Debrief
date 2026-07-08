@@ -26,8 +26,12 @@ def test_app_navigation_rail_switches_active_view(monkeypatch) -> None:
         assert all(button.uses_source_port() for button in rail._buttons.values())
         assert all(button.uses_source_glyph() for button in rail._buttons.values())
         assert all(button.uses_route_coordinate_cell() for button in rail._buttons.values())
+        assert all(button.uses_weightless_command_node() for button in rail._buttons.values())
         assert rail._buttons["agent"].uses_source_aperture()
         assert rail._buttons["curriculum"].icon().isNull()
+        assert rail.minimumHeight() >= 90
+        assert rail._buttons["split"].text() == "代码复盘"
+        assert "03 REV" in rail._buttons["split"].accessibleDescription()
         assert "Agent source-port" in rail._buttons["agent"].accessibleDescription()
         assert "坐标 01 MEM" in rail._buttons["agent"].accessibleDescription()
 
@@ -58,8 +62,11 @@ def test_app_navigation_rail_source_ports_do_not_use_round_visual_language() -> 
     assert "_paint_route_port" in source
     assert "_paint_view_glyph" in source
     assert "_VIEW_COORDS" in source
+    assert "COMMAND VECTOR" in source
+    assert "uses_weightless_command_node" in source
     assert "uses_source_ports" in source
     assert "uses_route_coordinate_cells" in source
+    assert "代码问答" not in source
     assert "load_icon" not in source
     assert "setIcon" not in source
     assert "drawRoundedRect" not in source
