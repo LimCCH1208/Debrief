@@ -9,7 +9,7 @@ from PySide6.QtGui import QBrush, QColor, QFont, QLinearGradient, QPainter, QPen
 from PySide6.QtWidgets import QFrame
 
 from . import theme
-from .visual_helpers import paint_ambient_specks, paint_wire_prism
+from .visual_helpers import paint_rotating_wire_geometry, paint_twinkling_star_specks
 
 
 def _alpha(color: str | QColor, value: int) -> QColor:
@@ -191,10 +191,10 @@ class RepairContextRibbon(QFrame):
     def uses_source_ports(self) -> bool:
         return True
 
-    def uses_ambient_speck_field(self) -> bool:
+    def uses_twinkling_star_specks(self) -> bool:
         return True
 
-    def uses_micro_wire_prism(self) -> bool:
+    def uses_rotating_wire_geometry(self) -> bool:
         return True
 
     def _advance(self) -> None:
@@ -236,27 +236,27 @@ class RepairContextRibbon(QFrame):
         painter.setBrush(QBrush(field_wash))
         painter.drawRect(rect)
         phase = 0.0 if theme.reduce_motion_enabled() else self._phase
-        paint_ambient_specks(
+        paint_twinkling_star_specks(
             painter,
             rect.adjusted(12, 9, -12, -9),
             phase,
-            density=18,
+            density=16,
             tone=theme.DEBT_PRIMARY,
-            signal_alpha=15 if self._motion_active() else 8,
+            signal_alpha=18 if self._motion_active() else 9,
         )
-        paint_wire_prism(
+        paint_rotating_wire_geometry(
             painter,
             QRectF(rect.right() - 80, rect.top() + 8, 44, 34),
             (phase + 0.19) % 1.0,
             tone=theme.FG_DIM,
-            alpha=16 if self._motion_active() else 8,
+            alpha=18 if self._motion_active() else 9,
         )
-        paint_wire_prism(
+        paint_rotating_wire_geometry(
             painter,
             QRectF(rect.left() + 26, rect.bottom() - 35, 36, 27),
             (phase + 0.57) % 1.0,
             tone=theme.DEBT_MUTED,
-            alpha=12 if self._motion_active() else 6,
+            alpha=14 if self._motion_active() else 7,
         )
         _paint_source_scan_spine(painter, rect, signal_alpha=16 if self._motion_active() else 11)
 
