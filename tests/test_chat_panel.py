@@ -39,6 +39,8 @@ def test_chat_panel_composer_scope_and_send(monkeypatch) -> None:
         assert isinstance(panel._quick_btn, _LineExplainCommandButton)
         assert panel._lens.uses_source_ports()
         assert panel._composer.uses_source_ports()
+        assert panel.uses_replay_black_field()
+        assert panel.uses_replay_motion_accents()
         assert panel._composer_route.uses_source_ports()
         assert panel._input_shell.uses_source_ports()
         assert panel._send_btn.uses_source_port()
@@ -286,7 +288,12 @@ def test_chat_panel_replay_signal_uses_hard_source_trace_language() -> None:
     for term in banned_terms:
         assert term not in source
     assert "_paint_source_scan_spine" in source
+    assert "_paint_replay_black_field" in source
+    assert "_paint_replay_motion_accents" in source
+    assert "_paint_replay_wire_space" in source
     assert "_ReplayLedgerView" in source
+    assert "uses_replay_black_field" in source
+    assert "uses_replay_motion_accents" in source
     assert "REPLAY SOURCE /" in source
     assert "add_user_replay_entry" in source
     assert "insertTable(1, 1" in source

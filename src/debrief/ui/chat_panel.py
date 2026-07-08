@@ -1272,28 +1272,29 @@ class ChatPanel(QWidget):
         self._ambient_phase = (self._ambient_phase + 0.006) % 1.0
         self.update()
 
+    def uses_replay_black_field(self) -> bool:
+        return True
+
+    def uses_replay_motion_accents(self) -> bool:
+        return True
+
     def paintEvent(self, event):  # noqa: N802 - Qt override
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect())
-        painter.fillRect(rect, QColor(theme.BG))
-
-        wash = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        wash.setColorAt(0.0, QColor(10, 13, 16, 28))
-        wash.setColorAt(0.48, QColor(0, 0, 0, 0))
-        wash.setColorAt(1.0, QColor(6, 9, 12, 20))
-        painter.fillRect(rect, QBrush(wash))
-
         content = rect.adjusted(8, 8, -8, -8)
-        spacing = 28
+        self._paint_replay_black_field(painter, content)
+        self._paint_replay_motion_accents(painter, content)
+
+        spacing = 42
         phase_px = int(self._ambient_phase * spacing)
         for x in range(int(content.left()) - spacing + phase_px, int(content.right()) + spacing, spacing):
             for y in range(int(content.top()) + 6, int(content.bottom()), spacing):
                 shimmer = (1 + math.sin(self._ambient_phase * math.tau + x * 0.023 + y * 0.017)) / 2
-                alpha = 3 + int(shimmer * 8)
+                alpha = 2 + int(shimmer * 5)
                 if (x * 11 + y * 5) % 19 == 0:
-                    alpha += 7
-                painter.setPen(QPen(QColor(255, 255, 255, min(alpha, 18)), 1))
+                    alpha += 4
+                painter.setPen(QPen(QColor(255, 255, 255, min(alpha, 11)), 1))
                 painter.drawPoint(QPointF(x, y))
 
         route = QPainterPath()
@@ -1307,9 +1308,137 @@ class ChatPanel(QWidget):
             content.right() - 12,
             y + 8,
         )
-        painter.setPen(QPen(QColor(255, 255, 255, 9), 0.75))
+        painter.setPen(QPen(QColor(255, 255, 255, 7), 0.62))
         painter.drawPath(route)
         painter.end()
+
+    def _paint_replay_black_field(self, painter: QPainter, content: QRectF) -> None:
+        base = QLinearGradient(content.topLeft(), content.bottomRight())
+        base.setColorAt(0.0, QColor(6, 7, 8, 240))
+        base.setColorAt(0.40, QColor(1, 2, 2, 250))
+        base.setColorAt(1.0, QColor(0, 0, 0, 255))
+        painter.fillRect(content, QBrush(base))
+
+        sweep = QLinearGradient(
+            QPointF(content.left() + content.width() * 0.06, content.top() + content.height() * 0.08),
+            QPointF(content.left() + content.width() * 0.84, content.top() + content.height() * 0.22),
+        )
+        sweep.setColorAt(0.0, QColor(255, 255, 255, 0))
+        sweep.setColorAt(0.44, QColor(246, 248, 250, 9))
+        sweep.setColorAt(0.68, QColor(214, 232, 238, 5))
+        sweep.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QBrush(sweep))
+        painter.drawRect(
+            QRectF(
+                content.left() + content.width() * 0.06,
+                content.top() + content.height() * 0.08,
+                content.width() * 0.72,
+                content.height() * 0.22,
+            )
+        )
+
+        fade = QLinearGradient(QPointF(content.center().x(), content.top()), QPointF(content.center().x(), content.bottom()))
+        fade.setColorAt(0.0, QColor(0, 0, 0, 0))
+        fade.setColorAt(0.54, QColor(0, 0, 0, 78))
+        fade.setColorAt(1.0, QColor(0, 0, 0, 220))
+        painter.setBrush(QBrush(fade))
+        painter.drawRect(content)
+
+    def _paint_replay_motion_accents(self, painter: QPainter, content: QRectF) -> None:
+        phase = 0.0 if theme.reduce_motion_enabled() else self._ambient_phase
+        marks = (
+            (0.12, 0.16, 0.11),
+            (0.28, 0.32, 0.47),
+            (0.49, 0.14, 0.78),
+            (0.72, 0.26, 0.34),
+            (0.88, 0.18, 0.62),
+            (0.18, 0.76, 0.91),
+            (0.43, 0.68, 0.22),
+            (0.68, 0.82, 0.56),
+            (0.90, 0.64, 0.39),
+        )
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, False)
+        painter.setPen(Qt.PenStyle.NoPen)
+        for index, (rx, ry, seed) in enumerate(marks):
+            signal = (1 + math.sin((phase + seed) * math.tau + index * 0.41)) / 2
+            if signal < 0.13:
+                continue
+            x = content.left() + content.width() * rx + math.sin((phase + seed * 0.29) * math.tau) * 2.0
+            y = content.top() + content.height() * ry + math.cos((phase + seed * 0.51) * math.tau) * 1.5
+            alpha = 6 + int(signal * 28)
+            painter.setBrush(QColor(214, 232, 238, alpha if index in {2, 6} else max(5, alpha - 5)))
+            size = 1.0 + (0.7 if signal > 0.74 else 0.0)
+            painter.drawRect(QRectF(x - size / 2, y - size / 2, size, size))
+            if signal > 0.82:
+                painter.setBrush(Qt.BrushStyle.NoBrush)
+                painter.setPen(QPen(QColor(246, 248, 250, min(alpha + 8, 52)), 0.38))
+                painter.drawLine(QPointF(x - 2.6, y), QPointF(x + 2.6, y))
+                painter.drawLine(QPointF(x, y - 2.6), QPointF(x, y + 2.6))
+                painter.setPen(Qt.PenStyle.NoPen)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+
+        self._paint_replay_wire_space(
+            painter,
+            center=QPointF(content.left() + content.width() * 0.82, content.top() + content.height() * 0.22),
+            scale=24,
+            phase=(phase + 0.24) % 1.0,
+        )
+        self._paint_replay_wire_space(
+            painter,
+            center=QPointF(content.left() + content.width() * 0.26, content.top() + content.height() * 0.74),
+            scale=18,
+            phase=(phase + 0.59) % 1.0,
+        )
+
+    def _paint_replay_wire_space(self, painter: QPainter, *, center: QPointF, scale: float, phase: float) -> None:
+        angle = phase * math.tau
+        ca = math.cos(angle)
+        sa = math.sin(angle)
+        raw_points = (
+            (-0.92, -0.56, -0.70),
+            (0.92, -0.56, -0.70),
+            (-0.92, 0.56, -0.70),
+            (0.92, 0.56, -0.70),
+            (-0.60, -0.38, 0.70),
+            (0.60, -0.38, 0.70),
+            (-0.60, 0.38, 0.70),
+            (0.60, 0.38, 0.70),
+        )
+        projected: list[tuple[QPointF, float]] = []
+        for x, y, z in raw_points:
+            rotated = x * ca - z * sa
+            depth = x * sa + z * ca
+            projected.append((
+                QPointF(center.x() + rotated * scale, center.y() + (y * 0.82 - depth * 0.30) * scale),
+                depth,
+            ))
+        edges = (
+            (0, 1),
+            (1, 3),
+            (3, 2),
+            (2, 0),
+            (4, 5),
+            (5, 7),
+            (7, 6),
+            (6, 4),
+            (0, 4),
+            (1, 5),
+            (2, 6),
+            (3, 7),
+        )
+        for start, end in edges:
+            point_a, depth_a = projected[start]
+            point_b, depth_b = projected[end]
+            depth = (depth_a + depth_b) / 2
+            alpha = 5 + int((depth + 1.0) * 6)
+            painter.setPen(QPen(QColor(214, 232, 238, max(4, min(alpha, 22))), 0.46))
+            painter.drawLine(point_a, point_b)
+        painter.setPen(Qt.PenStyle.NoPen)
+        for point, depth in projected:
+            alpha = 7 + int((depth + 1.0) * 6)
+            painter.setBrush(QColor(246, 248, 250, max(6, min(alpha, 24))))
+            painter.drawRect(QRectF(point.x() - 0.8, point.y() - 0.8, 1.6, 1.6))
 
     # ---------- 上下文显示 ----------
     def set_current_context(self, file_path: str | None, line: int | None, line_text: str | None) -> None:
