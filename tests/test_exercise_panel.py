@@ -73,6 +73,7 @@ def test_exercise_panel_updates_verification_states(monkeypatch) -> None:
         assert panel._output_state_node.text() == "无代码"
         assert isinstance(panel._output_signal, _PracticeOutputSignal)
         assert panel._output_signal.uses_source_ports()
+        assert panel._output_signal.uses_realtime_validation_motion()
         assert panel._output_signal._mode == "empty"
         assert panel._output_stack.currentWidget() is panel._output_empty
         assert panel._output_empty._title.text() == "还没有可运行代码"
@@ -118,6 +119,8 @@ def test_exercise_panel_updates_verification_states(monkeypatch) -> None:
         assert panel._ambient_phase == 0.42
         assert panel._header._phase == 0.42
         assert panel._sandbox_bench._phase == 0.42
+        assert panel._output_signal._phase == 0.42
+        assert panel._output_empty._signal._phase == 0.42
     finally:
         panel.close()
 
@@ -143,6 +146,13 @@ def test_exercise_panel_repair_strip_uses_selective_motion(monkeypatch) -> None:
         panel._repair_strip.set_status("done", "固化完成")
         app.processEvents()
         assert not panel._repair_strip._timer.isActive()
+        assert not panel._output_signal._timer.isActive()
+        panel._output_signal.set_mode("running", "沙箱运行中")
+        app.processEvents()
+        assert panel._output_signal._timer.isActive()
+        panel._output_signal.set_mode("passed", "通过")
+        app.processEvents()
+        assert not panel._output_signal._timer.isActive()
     finally:
         panel.close()
 
@@ -182,9 +192,11 @@ def test_exercise_panel_source_ports_do_not_use_round_visual_language() -> None:
     assert "_paint_practice_black_field" in source
     assert "_paint_practice_signal_specks" in source
     assert "_paint_practice_wire_volume" in source
+    assert "_paint_validation_rangefinder" in source
     assert "uses_practice_black_field" in source
     assert "uses_practice_motion_accents" in source
     assert "uses_shared_micro_scene_accents" in source
+    assert "uses_realtime_validation_motion" in source
     assert "paint_micro_scene_accents" in source
     assert "uses_motion_accents" in source
     assert "_paint_source_scan_lines" not in source

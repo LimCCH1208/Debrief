@@ -312,6 +312,67 @@ def _paint_practice_wire_volume(painter: QPainter, center: QPointF, scale: float
         painter.drawRect(QRectF(point.x() - 0.75, point.y() - 0.75, 1.5, 1.5))
 
 
+def _paint_validation_rangefinder(
+    painter: QPainter,
+    rect: QRectF,
+    *,
+    phase: float,
+    tone: str | QColor,
+    active: bool,
+) -> None:
+    if rect.width() < 42 or rect.height() < 14:
+        return
+    tone_color = QColor(tone)
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    painter.setPen(QPen(_alpha(tone_color, 32 if active else 18), 0.56))
+    painter.drawRect(rect)
+
+    edge = min(8.0, rect.width() * 0.16, rect.height() * 0.36)
+    painter.setPen(QPen(_alpha(tone_color, 58 if active else 24), 0.62))
+    painter.drawLine(rect.topLeft(), QPointF(rect.left() + edge, rect.top()))
+    painter.drawLine(rect.topLeft(), QPointF(rect.left(), rect.top() + edge))
+    painter.drawLine(QPointF(rect.right() - edge, rect.top()), rect.topRight())
+    painter.drawLine(rect.topRight(), QPointF(rect.right(), rect.top() + edge))
+    painter.drawLine(QPointF(rect.left(), rect.bottom() - edge), rect.bottomLeft())
+    painter.drawLine(rect.bottomLeft(), QPointF(rect.left() + edge, rect.bottom()))
+    painter.drawLine(QPointF(rect.right() - edge, rect.bottom()), rect.bottomRight())
+    painter.drawLine(rect.bottomRight(), QPointF(rect.right(), rect.bottom() - edge))
+
+    painter.setPen(QPen(QColor(255, 255, 255, 5 if active else 3), 0.44))
+    painter.drawLine(QPointF(rect.left() + rect.width() * 0.33, rect.top() + 3), QPointF(rect.left() + rect.width() * 0.33, rect.bottom() - 3))
+    painter.drawLine(QPointF(rect.left() + rect.width() * 0.66, rect.top() + 3), QPointF(rect.left() + rect.width() * 0.66, rect.bottom() - 3))
+    painter.drawLine(QPointF(rect.left() + 4, rect.center().y()), QPointF(rect.right() - 4, rect.center().y()))
+
+    scan_t = float(phase or 0.0) % 1.0
+    if active:
+        scan_x = rect.left() + rect.width() * scan_t
+        scan_y = rect.top() + rect.height() * (0.28 + 0.44 * ((1 + math.sin(scan_t * math.tau)) / 2))
+        vertical = QLinearGradient(QPointF(scan_x, rect.top()), QPointF(scan_x, rect.bottom()))
+        vertical.setColorAt(0.0, QColor(255, 255, 255, 0))
+        vertical.setColorAt(0.50, _alpha(tone_color, 48))
+        vertical.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(vertical), 0.72))
+        painter.drawLine(QPointF(scan_x, rect.top() + 2), QPointF(scan_x, rect.bottom() - 2))
+
+        horizontal = QLinearGradient(QPointF(rect.left(), scan_y), QPointF(rect.right(), scan_y))
+        horizontal.setColorAt(0.0, QColor(255, 255, 255, 0))
+        horizontal.setColorAt(0.48, _alpha(tone_color, 34))
+        horizontal.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(horizontal), 0.58))
+        painter.drawLine(QPointF(rect.left() + 3, scan_y), QPointF(rect.right() - 3, scan_y))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(_alpha(tone_color, 78))
+        painter.drawRect(QRectF(scan_x - 1.2, scan_y - 1.2, 2.4, 2.4))
+
+    if rect.width() > 74 and rect.height() > 20:
+        _paint_practice_wire_volume(
+            painter,
+            QPointF(rect.right() - 18, rect.center().y()),
+            min(7.4, rect.height() * 0.28),
+            (phase + 0.31) % 1.0,
+        )
+
+
 def _paint_top_signal(painter: QPainter, rect: QRectF, *, alpha: int = 32) -> None:
     signal = QLinearGradient(QPointF(rect.left() + 18, rect.top() + 1.2), QPointF(rect.right() - 18, rect.top() + 1.2))
     signal.setColorAt(0.0, QColor(255, 255, 255, 0))
@@ -641,7 +702,7 @@ class _PracticeRepairStrip(QWidget):
 
 
 class _PracticeOutputSignal(QWidget):
-    """Static receipt rail for practice output states."""
+    """Live receipt rail for practice output states."""
 
     _STEPS = ("代码", "沙箱", "结果")
 
@@ -649,6 +710,10 @@ class _PracticeOutputSignal(QWidget):
         super().__init__(parent)
         self._mode = "idle"
         self._detail = "等待代码"
+        self._phase = 0.0
+        self._timer = QTimer(self)
+        self._timer.setInterval(58)
+        self._timer.timeout.connect(self._advance)
         self.setMinimumHeight(50)
         self.setMaximumHeight(58)
         self.setAccessibleName("练习输出验证信号")
@@ -657,11 +722,43 @@ class _PracticeOutputSignal(QWidget):
     def uses_source_ports(self) -> bool:
         return True
 
+    def uses_realtime_validation_motion(self) -> bool:
+        return True
+
     def set_mode(self, mode: str, detail: str) -> None:
         self._mode = mode or "idle"
         self._detail = detail or "等待代码"
         self.setAccessibleDescription(self._detail)
+        self._sync_timer()
         self.update()
+
+    def showEvent(self, event):  # noqa: N802 - Qt override
+        super().showEvent(event)
+        self._sync_timer()
+
+    def hideEvent(self, event):  # noqa: N802 - Qt override
+        if self._timer.isActive():
+            self._timer.stop()
+        super().hideEvent(event)
+
+    def set_animation_phase(self, phase: float) -> None:
+        self._phase = float(phase or 0.0) % 1.0
+        self.update()
+        if theme.reduce_motion_enabled():
+            self._sync_timer()
+
+    def _advance(self) -> None:
+        if theme.reduce_motion_enabled():
+            self._sync_timer()
+            return
+        self.set_animation_phase(self._phase + 0.022)
+
+    def _sync_timer(self) -> None:
+        live = self._mode == "running" and self.isVisible() and not theme.reduce_motion_enabled()
+        if live and not self._timer.isActive():
+            self._timer.start()
+        elif not live and self._timer.isActive():
+            self._timer.stop()
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)
@@ -684,6 +781,29 @@ class _PracticeOutputSignal(QWidget):
         if active_index > 0:
             painter.setPen(QPen(_alpha(tone, 70), 1.2))
             painter.drawLine(points[0], points[active_index])
+
+        phase = 0.0 if theme.reduce_motion_enabled() else self._phase
+        if self._mode == "running":
+            phase_t = phase % 1.0
+            if phase_t < 0.5:
+                start, end = points[0], points[1]
+                local = phase_t * 2.0
+            else:
+                start, end = points[1], points[2]
+                local = (phase_t - 0.5) * 2.0
+            signal = QPointF(
+                start.x() + (end.x() - start.x()) * local,
+                start.y() + (end.y() - start.y()) * local,
+            )
+            sweep = QLinearGradient(QPointF(signal.x() - 38, y), QPointF(signal.x() + 14, y))
+            sweep.setColorAt(0.0, QColor(255, 255, 255, 0))
+            sweep.setColorAt(0.52, _alpha(tone, 78))
+            sweep.setColorAt(1.0, QColor(255, 255, 255, 0))
+            painter.setPen(QPen(QBrush(sweep), 1.24))
+            painter.drawLine(QPointF(max(left, signal.x() - 38), y), QPointF(min(right, signal.x() + 14), y))
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(_alpha(tone, 94))
+            painter.drawRect(QRectF(signal.x() - 1.8, signal.y() - 1.8, 3.6, 3.6))
 
         for index, (label, point) in enumerate(zip(self._STEPS, points)):
             active = index == active_index
@@ -714,6 +834,14 @@ class _PracticeOutputSignal(QWidget):
         font.setBold(True)
         painter.setFont(font)
         detail_rect = QRectF(right + 18, rect.bottom() - 21, rect.right() - right - 30, 14)
+        range_rect = QRectF(right + 18, rect.top() + 7, rect.right() - right - 30, 18)
+        _paint_validation_rangefinder(
+            painter,
+            range_rect,
+            phase=phase,
+            tone=tone,
+            active=self._mode == "running",
+        )
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(_alpha(tone, 72))
         painter.drawRect(QRectF(detail_rect.left() + 2.5, detail_rect.center().y() - 2.5, 5.0, 5.0))
@@ -947,6 +1075,9 @@ class _PracticeOutputEmptyField(QFrame):
 
     def uses_source_ports(self) -> bool:
         return True
+
+    def set_animation_phase(self, phase: float) -> None:
+        self._signal.set_animation_phase(float(phase or 0.0) % 1.0)
 
     def set_mode(self, mode: str) -> None:
         mode = mode if mode in self._COPY else "idle"
@@ -1406,10 +1537,13 @@ class ExercisePanel(QWidget):
 
     def set_animation_phase(self, phase: float) -> None:
         self._ambient_phase = float(phase or 0.0) % 1.0
-        for child_name in ("_header", "_sandbox_bench"):
+        for child_name in ("_header", "_sandbox_bench", "_repair_strip", "_output_signal"):
             child = getattr(self, child_name, None)
             if child is not None and hasattr(child, "set_animation_phase"):
                 child.set_animation_phase(self._ambient_phase)
+        output_empty = getattr(self, "_output_empty", None)
+        if output_empty is not None and hasattr(output_empty, "set_animation_phase"):
+            output_empty.set_animation_phase(self._ambient_phase)
         self.update()
 
     def _advance_ambient(self) -> None:
