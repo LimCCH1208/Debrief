@@ -311,9 +311,16 @@ def test_lesson_page_stepper_advances_with_answer(monkeypatch) -> None:
         assert page._stepper is not None
         assert page._stepper._current == 0
         assert page._scroll.alignment() & Qt.AlignmentFlag.AlignTop
+        assert page._scroll.verticalScrollBarPolicy() == Qt.ScrollBarPolicy.ScrollBarAlwaysOff
+        assert page._scroll.horizontalScrollBarPolicy() == Qt.ScrollBarPolicy.ScrollBarAlwaysOff
         assert page._scroll.accessibleName() == "课程阅读源滚动区"
         assert page.uses_source_scrollbar()
-        assert "rgba(214,232,238,36)" in page._scroll.styleSheet()
+        assert "rgba(214,232,238,14)" in page._scroll.styleSheet()
+        assert "rgba(214,232,238,34)" in page._scroll.styleSheet()
+        assert "rgba(255,255,255,18)" not in page._scroll.styleSheet()
+        assert "QScrollBar:vertical" in page._scroll.verticalScrollBar().styleSheet()
+        assert "rgba(214,232,238,14)" in page._scroll.verticalScrollBar().styleSheet()
+        assert "rgba(255,255,255,18)" not in page._scroll.verticalScrollBar().styleSheet()
         assert "#111318" not in page._scroll.styleSheet()
         cockpit = page._v.itemAt(0).widget()
         effect = cockpit.graphicsEffect()
@@ -446,6 +453,9 @@ def test_lesson_reading_controls_source_ports_do_not_use_round_visual_language()
     assert "class _SourceFieldFrame" in source
     assert "_paint_source_field_surface" in source
     assert "_paint_source_scan_spine" in source
+    assert "edge_alpha=max(4, int(frame_alpha * 0.42))" in source
+    assert "alpha=max(5, min(34, int(frame_alpha * 0.74) + signal_alpha // 5))" in source
+    assert "signal_alpha // 9" in source
     assert "_lesson_scroll_area_qss" in source
     assert "#111318" not in source
     assert "#1B2026" not in source

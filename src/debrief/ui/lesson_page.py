@@ -75,14 +75,27 @@ def _lesson_scroll_area_qss() -> str:
         "QScrollArea { border: none; background: transparent; }"
         "QScrollArea > QWidget > QWidget { background: transparent; }"
         "QScrollArea QWidget { background: transparent; }"
-        "QScrollArea QScrollBar:vertical { background: transparent; width: 5px; margin: 12px 1px 12px 1px; }"
-        "QScrollArea QScrollBar::handle:vertical { background: rgba(255,255,255,18); min-height: 38px; border: none; }"
-        "QScrollArea QScrollBar::handle:vertical:hover { background: rgba(214,232,238,36); border: none; }"
-        "QScrollArea QScrollBar::handle:vertical:pressed { background: rgba(245,248,250,54); border: none; }"
+        "QScrollArea QScrollBar:vertical { background: rgba(255,255,255,3); width: 5px; margin: 16px 2px 16px 1px; }"
+        "QScrollArea QScrollBar::handle:vertical { background: rgba(214,232,238,14); min-height: 42px; border: none; }"
+        "QScrollArea QScrollBar::handle:vertical:hover { background: rgba(214,232,238,34); border: none; }"
+        "QScrollArea QScrollBar::handle:vertical:pressed { background: rgba(245,248,250,48); border: none; }"
         "QScrollArea QScrollBar::add-line:vertical, QScrollArea QScrollBar::sub-line:vertical { height: 0px; }"
         "QScrollArea QScrollBar::add-page:vertical, QScrollArea QScrollBar::sub-page:vertical { background: transparent; }"
         "QScrollArea QScrollBar:horizontal { background: transparent; height: 0px; margin: 0; }"
         "QScrollArea QScrollBar::add-page:horizontal, QScrollArea QScrollBar::sub-page:horizontal { background: transparent; }"
+    )
+
+
+def _lesson_source_scrollbar_qss() -> str:
+    return (
+        "QScrollBar:vertical { background: rgba(255,255,255,3); width: 5px; margin: 16px 2px 16px 1px; }"
+        "QScrollBar::handle:vertical { background: rgba(214,232,238,14); min-height: 42px; border: none; }"
+        "QScrollBar::handle:vertical:hover { background: rgba(214,232,238,34); border: none; }"
+        "QScrollBar::handle:vertical:pressed { background: rgba(245,248,250,48); border: none; }"
+        "QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0px; }"
+        "QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical { background: transparent; }"
+        "QScrollBar:horizontal { background: transparent; height: 0px; margin: 0; }"
+        "QScrollBar::add-page:horizontal, QScrollBar::sub-page:horizontal { background: transparent; }"
     )
 
 
@@ -164,7 +177,7 @@ def _paint_source_field_surface(
     painter.drawRect(rect.adjusted(0.5, 0.5, -0.5, -0.5))
 
     painter.setBrush(Qt.BrushStyle.NoBrush)
-    painter.setPen(QPen(QColor(255, 255, 255, edge_alpha + (14 if active else 0)), 0.8))
+    painter.setPen(QPen(QColor(255, 255, 255, edge_alpha + (8 if active else 0)), 0.56))
     painter.drawRect(rect)
 
 
@@ -230,7 +243,7 @@ def _paint_panel_field(
         painter,
         rect,
         fill_alpha=fill_alpha,
-        edge_alpha=max(8, int(frame_alpha * 0.72)),
+        edge_alpha=max(4, int(frame_alpha * 0.42)),
     )
     paint_black_field_lumen(
         painter,
@@ -243,16 +256,16 @@ def _paint_panel_field(
     _paint_corner_frame(
         painter,
         rect.adjusted(1.0, 1.0, -1.0, -1.0),
-        alpha=max(10, min(54, frame_alpha + signal_alpha // 3)),
+        alpha=max(5, min(34, int(frame_alpha * 0.74) + signal_alpha // 5)),
         corner=corner,
     )
 
     scan = QLinearGradient(QPointF(rect.left() + 14, rect.top() + 1.0), QPointF(rect.right() - 14, rect.top() + 1.0))
     scan.setColorAt(0.0, QColor(255, 255, 255, 0))
-    scan.setColorAt(0.42, QColor(255, 255, 255, max(2, signal_alpha // 3)))
-    scan.setColorAt(0.74, QColor(174, 231, 255, max(1, signal_alpha // 5)))
+    scan.setColorAt(0.42, QColor(255, 255, 255, max(1, signal_alpha // 5)))
+    scan.setColorAt(0.74, QColor(174, 231, 255, max(1, signal_alpha // 8)))
     scan.setColorAt(1.0, QColor(255, 255, 255, 0))
-    painter.setPen(QPen(QBrush(scan), 0.52))
+    painter.setPen(QPen(QBrush(scan), 0.38))
     painter.drawLine(QPointF(rect.left() + 14, rect.top() + 1.0), QPointF(rect.right() - 14, rect.top() + 1.0))
     _paint_source_scan_spine(painter, rect, signal_alpha=signal_alpha)
 
@@ -268,10 +281,10 @@ def _paint_source_scan_spine(
         QPointF(rect.right() - 14.0, rect.bottom() - 1.0),
     )
     bottom.setColorAt(0.0, QColor(255, 255, 255, 0))
-    bottom.setColorAt(0.32, QColor(255, 255, 255, max(2, signal_alpha // 4)))
-    bottom.setColorAt(0.74, QColor(174, 231, 255, max(1, signal_alpha // 6)))
+    bottom.setColorAt(0.32, QColor(255, 255, 255, max(1, signal_alpha // 6)))
+    bottom.setColorAt(0.74, QColor(174, 231, 255, max(1, signal_alpha // 9)))
     bottom.setColorAt(1.0, QColor(255, 255, 255, 0))
-    painter.setPen(QPen(QBrush(bottom), 0.52))
+    painter.setPen(QPen(QBrush(bottom), 0.38))
     painter.drawLine(
         QPointF(rect.left() + 14.0, rect.bottom() - 1.0),
         QPointF(rect.right() - 14.0, rect.bottom() - 1.0),
@@ -286,15 +299,15 @@ def _paint_source_scan_spine(
         QPointF(spine_x, rect.top() + 14.0 + segment_h),
     )
     spine.setColorAt(0.0, QColor(255, 255, 255, 0))
-    spine.setColorAt(0.44, QColor(255, 255, 255, max(3, signal_alpha // 2)))
-    spine.setColorAt(0.78, QColor(174, 231, 255, max(1, signal_alpha // 8)))
+    spine.setColorAt(0.44, QColor(255, 255, 255, max(2, signal_alpha // 4)))
+    spine.setColorAt(0.78, QColor(174, 231, 255, max(1, signal_alpha // 12)))
     spine.setColorAt(1.0, QColor(255, 255, 255, 0))
     painter.setPen(Qt.PenStyle.NoPen)
     painter.setBrush(QBrush(spine))
-    painter.drawRect(QRectF(spine_x, rect.top() + 14.0, 0.8, segment_h))
-    painter.drawRect(QRectF(spine_x, rect.bottom() - 14.0 - segment_h, 0.8, segment_h))
-    painter.setBrush(QColor(255, 255, 255, max(2, signal_alpha // 5)))
-    painter.drawRect(QRectF(spine_x, rect.center().y() - 0.5, 0.8, 1.0))
+    painter.drawRect(QRectF(spine_x, rect.top() + 14.0, 0.55, segment_h))
+    painter.drawRect(QRectF(spine_x, rect.bottom() - 14.0 - segment_h, 0.55, segment_h))
+    painter.setBrush(QColor(255, 255, 255, max(1, signal_alpha // 9)))
+    painter.drawRect(QRectF(spine_x, rect.center().y() - 0.5, 0.55, 1.0))
 
 
 def _paint_signal_specks(
@@ -3336,7 +3349,10 @@ class LessonPage(QWidget):
         self._scroll.setAccessibleName("课程阅读源滚动区")
         self._scroll.setWidgetResizable(True)
         self._scroll.setAlignment(Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop)
+        self._scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self._scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self._scroll.setStyleSheet(_lesson_scroll_area_qss())
+        self._scroll.verticalScrollBar().setStyleSheet(_lesson_source_scrollbar_qss())
         outer.addWidget(self._scroll, 1)
 
         # 滚动内的实际内容容器
