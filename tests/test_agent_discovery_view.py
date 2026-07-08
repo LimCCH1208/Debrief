@@ -126,7 +126,9 @@ def test_agent_discovery_source_fields_do_not_use_orbit_or_glow_language() -> No
     assert "_paint_protocol_micro_tessellation" in source
     assert "_paint_edge_lit_signature_lens" in source
     assert "_paint_backlit_agent_aperture" in source
+    assert "_paint_aperture_stage_lumen" in source
     assert "uses_backlit_agent_aperture" in source
+    assert "uses_aperture_stage_lumen" in source
     assert "uses_agentic_black_field" in source
     assert "_paint_agentic_black_field" in source
     assert "_paint_signal_specks" in source
@@ -329,6 +331,7 @@ def test_agent_source_cell_exposes_source_rail(monkeypatch, tmp_path) -> None:
         assert glyph.uses_protocol_micro_tessellation()
         assert glyph.uses_edge_lit_signature_lens()
         assert glyph.uses_backlit_agent_aperture()
+        assert glyph.uses_aperture_stage_lumen()
         assert glyph.uses_twinkling_star_specks()
         assert glyph.uses_rotating_wire_geometry()
         assert ring.accessibleName() == "Agent 项目记忆环"
@@ -449,6 +452,7 @@ def test_agent_glyphs_have_named_protocol_signatures_for_new_sources(monkeypatch
             assert glyph.uses_protocol_micro_tessellation()
             assert glyph.uses_edge_lit_signature_lens()
             assert glyph.uses_backlit_agent_aperture()
+            assert glyph.uses_aperture_stage_lumen()
             assert glyph.uses_twinkling_star_specks()
             assert glyph.uses_rotating_wire_geometry()
         assert not fallback.uses_named_agent_protocol_signature()

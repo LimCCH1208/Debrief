@@ -1026,7 +1026,10 @@ class _AgentGlyph(QFrame):
         self._timer.timeout.connect(self._advance_phase)
         self.setFixedSize(_SOURCE_GLYPH_WIDTH, _SOURCE_GLYPH_HEIGHT)
         self.setAccessibleName(f"{agent_id} AI 记忆源节点")
-        self.setAccessibleDescription("统一的 debrief 来源画像, 用点阵源栅格、边缘掠光黑场、背光孔径、协议签名、微型协议切片和校准线表示 agent 记忆入口")
+        self.setAccessibleDescription(
+            "统一的 debrief 来源画像, 用点阵源栅格、边缘掠光黑场、单光源孔径台、"
+            "背光孔径、协议签名、微型协议切片和校准线表示 agent 记忆入口"
+        )
         self.setToolTip("source portrait")
         self.setStyleSheet("background: transparent; border: none;")
 
@@ -1067,6 +1070,9 @@ class _AgentGlyph(QFrame):
         return True
 
     def uses_backlit_agent_aperture(self) -> bool:
+        return True
+
+    def uses_aperture_stage_lumen(self) -> bool:
         return True
 
     def uses_twinkling_star_specks(self) -> bool:
@@ -1136,6 +1142,7 @@ class _AgentGlyph(QFrame):
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QBrush(base_field))
         painter.drawRect(outer)
+        self._paint_aperture_stage_lumen(painter, outer, port, center, intensity, phase)
         paint_twinkling_star_specks(
             painter,
             outer.adjusted(7.0, 6.0, -7.0, -8.0),
@@ -1272,6 +1279,134 @@ class _AgentGlyph(QFrame):
             painter.setPen(QPen(QBrush(pulse), 1.1))
             painter.drawLine(QPointF(shell.left() + 6, rail_y - 0.3), QPointF(shell.right() - 7, rail_y - 0.3))
         painter.end()
+
+    def _paint_aperture_stage_lumen(
+        self,
+        painter: QPainter,
+        shell: QRectF,
+        port: QRectF,
+        center: QPointF,
+        intensity: float,
+        phase: float,
+    ) -> None:
+        accent = QColor(_agent_accent(self._agent_id))
+        seed = _agent_signature_seed(self._agent_id)
+        family = _agent_family(self._agent_id)
+        painter.save()
+
+        field = QRectF(port.left() + 7.0, port.top() + 6.0, port.width() - 14.0, port.height() - 12.0)
+        beam_y = center.y() + math.sin(phase * math.tau * 0.48 + seed) * 1.6
+        rear = QLinearGradient(QPointF(field.left(), beam_y - 20.0), QPointF(field.right(), beam_y + 18.0))
+        rear.setColorAt(0.0, QColor(255, 255, 255, 0))
+        rear.setColorAt(0.24, QColor(246, 248, 250, int(4 + intensity * 10)))
+        rear.setColorAt(0.50, _with_alpha(accent, int(5 + intensity * 16)))
+        rear.setColorAt(0.76, QColor(246, 248, 250, int(3 + intensity * 8)))
+        rear.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QBrush(rear))
+        painter.drawRect(field.adjusted(1.0, 11.0, -1.0, -11.0))
+
+        span = 26.0
+        body = QPainterPath()
+        if family == "workspace" or self._agent_id == "codex":
+            body.moveTo(center.x(), center.y() - span * 0.92)
+            body.lineTo(center.x() + span * 0.82, center.y() + span * 0.50)
+            body.lineTo(center.x() - span * 0.82, center.y() + span * 0.50)
+        elif family == "ide":
+            body.moveTo(center.x() - span * 0.82, center.y() - span * 0.78)
+            body.lineTo(center.x() + span * 0.92, center.y() - span * 0.10)
+            body.lineTo(center.x() + span * 0.22, center.y() + span * 0.08)
+            body.lineTo(center.x() + span * 0.58, center.y() + span * 0.82)
+            body.lineTo(center.x() - span * 0.20, center.y() + span * 0.58)
+        elif family == "terminal":
+            body.addRect(QRectF(center.x() - span * 0.82, center.y() - span * 0.52, span * 1.64, span * 1.04))
+        elif family == "open":
+            body.moveTo(center.x() - span * 0.82, center.y() + span * 0.66)
+            body.lineTo(center.x() - span * 0.10, center.y() + span * 0.05)
+            body.lineTo(center.x() + span * 0.82, center.y() - span * 0.78)
+            body.lineTo(center.x() + span * 0.66, center.y() + span * 0.74)
+            body.lineTo(center.x() - span * 0.08, center.y() + span * 0.24)
+        else:
+            body.moveTo(center.x() - span * 0.82, center.y() - span * 0.10)
+            body.cubicTo(
+                center.x() - span * 0.66,
+                center.y() - span * 0.86,
+                center.x() + span * 0.62,
+                center.y() - span * 0.78,
+                center.x() + span * 0.82,
+                center.y() - span * 0.08,
+            )
+            body.cubicTo(
+                center.x() + span * 0.64,
+                center.y() + span * 0.86,
+                center.x() - span * 0.64,
+                center.y() + span * 0.78,
+                center.x() - span * 0.82,
+                center.y() - span * 0.10,
+            )
+        body.closeSubpath()
+
+        painter.setBrush(QColor(0, 0, 0, int(138 + intensity * 62)))
+        painter.setPen(QPen(QColor(246, 248, 250, int(13 + intensity * 30)), 0.50))
+        painter.drawPath(body)
+
+        skin = QLinearGradient(
+            QPointF(center.x() - span, center.y() - span * 0.84),
+            QPointF(center.x() + span, center.y() + span * 0.34),
+        )
+        skin.setColorAt(0.0, QColor(255, 255, 255, 0))
+        skin.setColorAt(0.44, QColor(246, 248, 250, int(7 + intensity * 18)))
+        skin.setColorAt(0.62, _with_alpha(accent, int(5 + intensity * 16)))
+        skin.setColorAt(1.0, QColor(255, 255, 255, 0))
+        upper_edge = QPainterPath()
+        upper_edge.moveTo(center.x() - span * 0.90, center.y() - span * 0.44)
+        upper_edge.cubicTo(
+            center.x() - span * 0.32,
+            center.y() - span * 0.92,
+            center.x() + span * 0.36,
+            center.y() - span * 0.82,
+            center.x() + span * 0.90,
+            center.y() - span * 0.24,
+        )
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(QBrush(skin), 0.64))
+        painter.drawPath(upper_edge)
+
+        floor_y = center.y() + span * 0.82
+        floor = QLinearGradient(QPointF(center.x() - 48.0, floor_y), QPointF(center.x() + 50.0, floor_y))
+        floor.setColorAt(0.0, QColor(255, 255, 255, 0))
+        floor.setColorAt(0.36, QColor(246, 248, 250, int(9 + intensity * 20)))
+        floor.setColorAt(0.52, _with_alpha(accent, int(10 + intensity * 22)))
+        floor.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(floor), 0.70))
+        painter.drawLine(QPointF(center.x() - 48.0, floor_y), QPointF(center.x() + 50.0, floor_y))
+
+        painter.setPen(QPen(QColor(246, 248, 250, int(4 + intensity * 11)), 0.36))
+        for index, ratio in enumerate((0.18, 0.36, 0.64, 0.82)):
+            x = field.left() + field.width() * ratio
+            lean = math.sin(phase * math.tau * 0.62 + seed + index) * 1.2
+            painter.drawLine(QPointF(x - 9.0, field.bottom() - 7.0), QPointF(center.x() + lean, center.y() + 2.0))
+
+        for index, ratio in enumerate((0.20, 0.41, 0.62, 0.80)):
+            t = (phase + ratio + seed * 0.013) % 1.0
+            point = QPointF(
+                center.x() - 39.0 + 78.0 * ratio,
+                center.y() - 24.0 + 48.0 * t,
+            )
+            _paint_signal_pixel(
+                painter,
+                point,
+                1.05 + (index % 2) * 0.35,
+                _with_alpha(accent if index == seed % 4 else theme.FG, int(18 + intensity * 30)),
+            )
+
+        side = QLinearGradient(QPointF(shell.left() + 5.0, center.y()), QPointF(port.left() + 23.0, center.y()))
+        side.setColorAt(0.0, QColor(255, 255, 255, 0))
+        side.setColorAt(0.72, QColor(246, 248, 250, int(8 + intensity * 18)))
+        side.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(side), 0.46))
+        painter.drawLine(QPointF(shell.left() + 5.0, center.y()), QPointF(port.left() + 23.0, center.y()))
+        painter.restore()
 
     def _paint_protocol_micro_tessellation(
         self,
