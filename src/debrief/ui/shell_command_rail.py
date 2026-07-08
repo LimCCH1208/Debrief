@@ -7,10 +7,8 @@ from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QSizePolicy, QToolBut
 
 from . import theme
 from .visual_helpers import (
-    paint_ambient_specks as _paint_ambient_specks,
     paint_rotating_wire_geometry as _paint_rotating_wire_geometry,
     paint_twinkling_star_specks as _paint_twinkling_star_specks,
-    paint_wire_prism as _paint_wire_prism,
 )
 
 
@@ -300,9 +298,6 @@ class ShellCommandRail(QFrame):
     def uses_micro_scene_accents(self) -> bool:
         return True
 
-    def uses_micro_wire_prism(self) -> bool:
-        return True
-
     def uses_twinkling_star_specks(self) -> bool:
         return True
 
@@ -339,21 +334,13 @@ class ShellCommandRail(QFrame):
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
         painter.fillRect(self.rect(), QColor(theme.BG))
         phase = 0.0 if theme.reduce_motion_enabled() else self._phase
-        _paint_ambient_specks(
-            painter,
-            rect.adjusted(18.0, 5.0, -18.0, -5.0),
-            phase + 0.19,
-            density=18,
-            tone="#D6E8EE",
-            signal_alpha=7,
-        )
         _paint_twinkling_star_specks(
             painter,
             rect.adjusted(26.0, 6.0, -26.0, -6.0),
             phase + 0.37,
-            density=12,
+            density=18,
             tone="#8CB7D2",
-            signal_alpha=11,
+            signal_alpha=13,
         )
 
         top = QLinearGradient(
@@ -390,12 +377,12 @@ class ShellCommandRail(QFrame):
             painter.drawRect(QRectF(x, rect.center().y() - 0.5, 1.0, 1.0))
 
         if rect.width() > 900:
-            _paint_wire_prism(
+            _paint_rotating_wire_geometry(
                 painter,
                 QRectF(rect.right() - 276.0, rect.center().y() - 8.0, 24.0, 16.0),
                 phase + 0.31,
                 tone="#D6E8EE",
-                alpha=9,
+                alpha=10,
             )
             _paint_rotating_wire_geometry(
                 painter,

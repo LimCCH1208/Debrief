@@ -63,7 +63,6 @@ def test_main_window_mounts_app_navigation_rail(monkeypatch, tmp_path) -> None:
         assert window._shell_commands.uses_source_ports()
         assert window._shell_commands.uses_source_command_runway()
         assert window._shell_commands.uses_micro_scene_accents()
-        assert window._shell_commands.uses_micro_wire_prism()
         assert window._shell_commands.uses_twinkling_star_specks()
         assert window._shell_commands.uses_rotating_wire_geometry()
         assert window._app_nav.uses_twinkling_star_specks()
@@ -194,7 +193,6 @@ def test_shell_command_rail_emits_global_actions(monkeypatch) -> None:
         assert rail._settings_btn.uses_rotating_micro_geometry()
         assert rail._reimport_btn.uses_rotating_micro_geometry()
         assert rail.uses_micro_scene_accents()
-        assert rail.uses_micro_wire_prism()
         assert rail.uses_twinkling_star_specks()
         assert rail.uses_rotating_wire_geometry()
         assert rail._settings_btn.icon().isNull()
@@ -218,12 +216,11 @@ def test_shell_command_rail_uses_source_glyphs_instead_of_toolbar_icons() -> Non
     assert "uses_source_glyph" in source
     assert "uses_source_command_runway" in source
     assert "uses_source_command_cell" in source
-    assert "paint_ambient_specks" in source
-    assert "paint_wire_prism" in source
     assert "paint_twinkling_star_specks" in source
     assert "paint_rotating_wire_geometry" in source
+    assert "paint_ambient_specks" not in source
+    assert "paint_wire_prism" not in source
     assert "uses_micro_scene_accents" in source
-    assert "uses_micro_wire_prism" in source
     assert "uses_twinkling_star_specks" in source
     assert "uses_rotating_micro_geometry" in source
     assert "/CONFIG" in source
