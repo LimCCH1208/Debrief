@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import ast
+import math
 from pathlib import Path
 
 from PySide6.QtCore import QItemSelectionModel, QModelIndex, QPointF, QRectF, QSize, QSortFilterProxyModel, Qt, QTimer, Signal
@@ -186,6 +187,98 @@ def _paint_source_port(
     painter.drawLine(QPointF(port.center().x(), port.top() + corner), QPointF(port.center().x(), port.bottom() - corner))
 
 
+def _paint_signal_pixel(painter: QPainter, center: QPointF, size: float, color: QColor | str) -> None:
+    tone = QColor(color)
+    fill = QColor(tone)
+    fill.setAlpha(max(6, min(148, tone.alpha() + 18)))
+    half = size / 2
+    rect = QRectF(center.x() - half, center.y() - half, size, size)
+    painter.setPen(QPen(tone, 0.42))
+    painter.setBrush(fill)
+    painter.drawRect(rect)
+
+
+def _paint_signal_specks(
+    painter: QPainter,
+    rect: QRectF,
+    phase: float,
+    *,
+    count: int = 26,
+    tone: QColor | str = theme.FG,
+) -> None:
+    painter.save()
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing, False)
+    tone_color = QColor(tone)
+    width = max(1, int(rect.width()))
+    height = max(1, int(rect.height()))
+    for index in range(max(0, count)):
+        x = rect.left() + ((index * 43 + 17) % width) + math.sin(phase * 3.1 + index * 0.71) * 2.2
+        y = rect.top() + ((index * 67 + 31) % height) + math.cos(phase * 2.7 + index * 0.53) * 1.5
+        pulse = (1 + math.sin(phase * math.tau + index * 1.13)) / 2
+        alpha = 3 + int(pulse * 20)
+        if index % 11 == 0:
+            alpha += 13
+        tone_color.setAlpha(min(48, alpha))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(tone_color)
+        painter.drawRect(QRectF(x, y, 1.0, 1.0))
+        if pulse > 0.90 and index % 8 == 0:
+            tick = QColor(tone)
+            tick.setAlpha(24)
+            painter.setPen(QPen(tick, 0.42))
+            painter.drawLine(QPointF(x - 2.2, y), QPointF(x + 2.2, y))
+            painter.drawLine(QPointF(x, y - 2.2), QPointF(x, y + 2.2))
+    painter.restore()
+
+
+def _paint_wire_volume(
+    painter: QPainter,
+    center: QPointF,
+    extent: float,
+    phase: float,
+    *,
+    tone: QColor | str = theme.FG,
+    alpha: int = 26,
+) -> None:
+    painter.save()
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    tone_color = QColor(tone)
+    turn_y = phase * 0.43
+    turn_x = phase * 0.26
+    cy, sy = math.cos(turn_y), math.sin(turn_y)
+    cx, sx = math.cos(turn_x), math.sin(turn_x)
+    raw = (
+        (-1.0, -1.0, -1.0), (1.0, -1.0, -1.0), (1.0, 1.0, -1.0), (-1.0, 1.0, -1.0),
+        (-1.0, -1.0, 1.0), (1.0, -1.0, 1.0), (1.0, 1.0, 1.0), (-1.0, 1.0, 1.0),
+    )
+    points: list[QPointF] = []
+    depths: list[float] = []
+    for x, y, z in raw:
+        x1 = x * cy + z * sy
+        z1 = -x * sy + z * cy
+        y1 = y * cx - z1 * sx
+        z2 = y * sx + z1 * cx
+        view = 1.0 / max(1.9, 2.74 + z2 * 0.38)
+        points.append(QPointF(center.x() + x1 * extent * view, center.y() + y1 * extent * view * 0.82))
+        depths.append(z2)
+
+    edges = (
+        (0, 1), (1, 2), (2, 3), (3, 0),
+        (4, 5), (5, 6), (6, 7), (7, 4),
+        (0, 4), (1, 5), (2, 6), (3, 7),
+    )
+    for index, (start, end) in enumerate(edges):
+        edge_alpha = max(4, min(116, int(alpha + (depths[start] + depths[end]) * 5 + (index % 3) * 3)))
+        tone_color.setAlpha(edge_alpha)
+        painter.setPen(QPen(tone_color, 0.52 if index < 4 else 0.44))
+        painter.drawLine(points[start], points[end])
+    for index, point in enumerate(points):
+        node = QColor(tone)
+        node.setAlpha(max(8, min(128, int(alpha + depths[index] * 13 + 24))))
+        _paint_signal_pixel(painter, point, 1.4 if index % 2 else 1.8, node)
+    painter.restore()
+
+
 def _metric_label_qss(color: str = theme.FG_DIM) -> str:
     return (
         f"color: {color}; background: transparent; "
@@ -272,6 +365,7 @@ class CodeView(QPlainTextEdit):
         self.setFont(f)
         self._line_number_area = _LineNumberArea(self)
         self._hovered_block_number: int | None = None
+        self._motion_phase = 0.0
         self.blockCountChanged.connect(self._update_lna_width)
         self.updateRequest.connect(self._update_lna)
         self._update_lna_width(0)
@@ -300,6 +394,16 @@ class CodeView(QPlainTextEdit):
 
     def uses_code_focus_field(self) -> bool:
         return self.cursorWidth() == 2
+
+    def uses_micro_motion_details(self) -> bool:
+        return True
+
+    def set_visual_phase(self, phase: float) -> None:
+        next_phase = float(phase) % 1.0
+        if abs(next_phase - self._motion_phase) < 0.001:
+            return
+        self._motion_phase = next_phase
+        self.viewport().update()
 
     def _on_cursor_changed(self):
         cur = self.textCursor()
@@ -495,6 +599,36 @@ class CodeView(QPlainTextEdit):
                     painter.setBrush(QColor(255, 255, 255, 6))
                     painter.drawRect(QRectF(x, y, 1.0, 1.0))
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+
+        phase = self._motion_phase
+        _paint_signal_specks(
+            painter,
+            QRectF(
+                rect.left() + rect.width() * 0.58,
+                rect.top() + 24.0,
+                rect.width() * 0.36,
+                rect.height() * 0.42,
+            ),
+            phase,
+            count=24,
+            tone=QColor(214, 232, 238),
+        )
+        _paint_wire_volume(
+            painter,
+            QPointF(rect.left() + rect.width() * 0.86, rect.top() + rect.height() * 0.22),
+            62,
+            phase * math.tau + 0.44,
+            tone=QColor(214, 232, 238),
+            alpha=24,
+        )
+        _paint_wire_volume(
+            painter,
+            QPointF(rect.left() + rect.width() * 0.72, rect.top() + rect.height() * 0.76),
+            86,
+            phase * math.tau * 0.66 + 1.8,
+            tone=QColor(246, 248, 250),
+            alpha=14,
+        )
 
         # Cursor-style line evidence marker: a tiny cold-white caret bound to the
         # selected code line. It gives the reading viewport a live focus point
@@ -1072,6 +1206,9 @@ class _CodeViewportShell(QFrame):
     def uses_code_reading_field(self) -> bool:
         return self._code_view.uses_code_reading_field()
 
+    def uses_micro_motion_details(self) -> bool:
+        return True
+
     def set_context(self, file_label: str, *, line: int, lines: int, symbols: int) -> None:
         self._file = file_label or "等待文件"
         self._line = max(0, int(line))
@@ -1101,6 +1238,7 @@ class _CodeViewportShell(QFrame):
 
     def _tick(self) -> None:
         self._phase = (self._phase + 0.018) % 1.0
+        self._code_view.set_visual_phase(self._phase)
         self.update()
 
     def showEvent(self, event):  # noqa: N802 - Qt override
@@ -1184,6 +1322,21 @@ class _CodeViewportShell(QFrame):
         painter.setPen(QPen(QColor(255, 255, 255, 8), 0.62))
         painter.drawLine(QPointF(inner.left(), inner.top()), QPointF(inner.right(), inner.top()))
         painter.drawLine(QPointF(inner.left(), inner.bottom()), QPointF(inner.right(), inner.bottom()))
+        _paint_signal_specks(
+            painter,
+            inner.adjusted(inner.width() * 0.48, 14, -16, -14),
+            self._phase,
+            count=18,
+            tone=QColor(214, 232, 238),
+        )
+        _paint_wire_volume(
+            painter,
+            QPointF(inner.right() - 78, inner.top() + 64),
+            58,
+            self._phase * math.tau + 0.7,
+            tone=QColor(214, 232, 238),
+            alpha=26,
+        )
 
         painter.end()
 
@@ -1317,6 +1470,9 @@ class CodePanel(QWidget):
     def uses_code_evidence_plane(self) -> bool:
         return True
 
+    def uses_micro_motion_details(self) -> bool:
+        return True
+
     def _advance_scene(self) -> None:
         if self._reduced_motion:
             return
@@ -1420,6 +1576,30 @@ class CodePanel(QWidget):
                     painter.setBrush(QColor(246, 248, 250, 4 + checksum % 9))
                     painter.drawRect(QRectF(x, y, 1.0, 1.0))
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+
+        _paint_signal_specks(
+            painter,
+            plane.adjusted(plane.width() * 0.18, 12, -plane.width() * 0.10, -12),
+            phase,
+            count=42,
+            tone=QColor(214, 232, 238),
+        )
+        _paint_wire_volume(
+            painter,
+            QPointF(plane.right() - plane.width() * 0.20, plane.top() + plane.height() * 0.31),
+            78,
+            phase * math.tau + 1.3,
+            tone=QColor(214, 232, 238),
+            alpha=24,
+        )
+        _paint_wire_volume(
+            painter,
+            QPointF(plane.left() + plane.width() * 0.22, plane.bottom() - plane.height() * 0.23),
+            44,
+            phase * math.tau * 0.72 + 2.1,
+            tone=QColor(246, 248, 250),
+            alpha=14,
+        )
 
     def set_project(self, root: Path) -> None:
         self._project_root = root
