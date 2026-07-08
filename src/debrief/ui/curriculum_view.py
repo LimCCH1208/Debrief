@@ -17,7 +17,11 @@ from ..engine.curriculum_planner import Curriculum, LessonSpec
 from . import theme
 from .agent_discovery_view import _PixelLabel, _draw_pixel_text, _pixel_text_size
 from .lesson_page import LessonPage
-from .visual_helpers import paint_rotating_wire_geometry, paint_twinkling_star_specks
+from .visual_helpers import (
+    paint_micro_scene_accents,
+    paint_rotating_wire_geometry,
+    paint_twinkling_star_specks,
+)
 
 
 def _path_name(path: Path | None) -> str:
@@ -1254,6 +1258,15 @@ class _SidebarSignalStrip(QFrame):
         self._phase = phase % 1.0
         self.update()
 
+    def uses_shared_micro_scene_accents(self) -> bool:
+        return True
+
+    def uses_twinkling_star_specks(self) -> bool:
+        return True
+
+    def uses_rotating_wire_geometry(self) -> bool:
+        return True
+
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)
         painter = QPainter(self)
@@ -1266,6 +1279,17 @@ class _SidebarSignalStrip(QFrame):
             active=self._active,
             fill_alpha=3,
             edge_alpha=10 if self._active else 7,
+        )
+        phase = 0.0 if theme.reduce_motion_enabled() else self._phase
+        paint_micro_scene_accents(
+            painter,
+            rect.adjusted(8.0, 2.0, -8.0, -2.0),
+            phase + 0.31,
+            tone="#D6E8EE" if self._active else "#B7BFC8",
+            density=8 if self._active else 6,
+            signal_alpha=7 if self._active else 4,
+            wire_volume=rect.width() > 150,
+            scan=self._active,
         )
 
         y = rect.center().y()
@@ -1398,6 +1422,15 @@ class _LessonRepairSignal(QFrame):
     def uses_source_ports(self) -> bool:
         return True
 
+    def uses_shared_micro_scene_accents(self) -> bool:
+        return True
+
+    def uses_twinkling_star_specks(self) -> bool:
+        return True
+
+    def uses_rotating_wire_geometry(self) -> bool:
+        return True
+
     def showEvent(self, event):  # noqa: N802 - Qt override
         super().showEvent(event)
         if not theme.reduce_motion_enabled() and not self._timer.isActive():
@@ -1435,6 +1468,17 @@ class _LessonRepairSignal(QFrame):
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
 
         _paint_source_route_surface(painter, rect, fill_alpha=4, edge_alpha=12)
+        phase = 0.0 if theme.reduce_motion_enabled() else self._phase
+        paint_micro_scene_accents(
+            painter,
+            rect.adjusted(12.0, 10.0, -12.0, -16.0),
+            phase + 0.19,
+            tone="#D6E8EE",
+            density=18,
+            signal_alpha=10,
+            wire_volume=True,
+            scan=True,
+        )
 
         floor = QRectF(rect.left() + 16, rect.bottom() - 50, rect.width() - 32, 36)
         vanishing = QPointF(rect.center().x(), floor.top() - 18)

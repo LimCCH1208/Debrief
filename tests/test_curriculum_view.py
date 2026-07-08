@@ -212,12 +212,16 @@ def test_curriculum_sidebar_state_fields(monkeypatch) -> None:
         assert default_state.accessibleName() == "等待项目接入"
         assert isinstance(default_state._signal_strip, _SidebarSignalStrip)
         assert not default_state._signal_strip._active
+        assert default_state._signal_strip.uses_shared_micro_scene_accents()
+        assert default_state._signal_strip.uses_twinkling_star_specks()
+        assert default_state._signal_strip.uses_rotating_wire_geometry()
 
         view.show_generating()
         generating_state = view._sidebar.itemWidget(view._sidebar.item(0))
         assert isinstance(generating_state, _SidebarStateField)
         assert generating_state.accessibleName() == "AI 正在设计课程路径"
         assert generating_state._signal_strip._active
+        assert generating_state._signal_strip.uses_shared_micro_scene_accents()
 
         view.show_error("模型返回格式错误")
         error_state = view._sidebar.itemWidget(view._sidebar.item(0))
@@ -302,6 +306,9 @@ def test_curriculum_lesson_error_uses_repair_route(monkeypatch) -> None:
         assert isinstance(route._signal, _LessonRepairSignal)
         assert route._signal.accessibleName() == "课程节点修复源线"
         assert route._signal.uses_source_ports()
+        assert route._signal.uses_shared_micro_scene_accents()
+        assert route._signal.uses_twinkling_star_specks()
+        assert route._signal.uses_rotating_wire_geometry()
         assert isinstance(route._retry_btn, _LessonRetryCommandButton)
         assert route._retry_btn.accessibleName() == "重新生成当前课"
         assert route._retry_btn.uses_source_ports()
@@ -375,6 +382,8 @@ def test_curriculum_view_source_ports_do_not_use_round_visual_language() -> None
     assert "uses_curriculum_black_field" in source
     assert "_paint_curriculum_motion_accents" in source
     assert "uses_low_power_motion_accents" in source
+    assert "paint_micro_scene_accents" in source
+    assert "uses_shared_micro_scene_accents" in source
     assert "paint_twinkling_star_specks" in source
     assert "paint_rotating_wire_geometry" in source
     assert "_paint_wire_prism" not in source
