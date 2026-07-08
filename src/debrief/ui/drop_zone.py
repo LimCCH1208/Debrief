@@ -37,20 +37,20 @@ def _paint_route_port(painter: QPainter, point: QPointF, *, active: bool) -> Non
     port = QRectF(point.x() - width / 2, point.y() - height / 2, width, height)
     wash = QLinearGradient(port.topLeft(), port.bottomRight())
     wash.setColorAt(0.0, QColor(255, 255, 255, 0))
-    wash.setColorAt(0.42, _alpha(_NODE_HOT if active else _NODE_MID, 10 if active else 5))
+    wash.setColorAt(0.42, _alpha(_NODE_HOT if active else _NODE_MID, 5 if active else 2))
     wash.setColorAt(1.0, QColor(255, 255, 255, 0))
     painter.setPen(Qt.PenStyle.NoPen)
     painter.setBrush(QBrush(wash))
     painter.drawRect(port.adjusted(-2.0, -2.0, 2.0, 2.0))
 
     painter.setBrush(Qt.BrushStyle.NoBrush)
-    painter.setPen(QPen(_alpha(_NODE_HOT if active else _NODE_MID, 116 if active else 58), 0.62))
+    painter.setPen(QPen(_alpha(_NODE_HOT if active else _NODE_MID, 72 if active else 32), 0.42))
     corner = 3.4
     painter.drawLine(port.topLeft(), QPointF(port.left() + corner, port.top()))
     painter.drawLine(port.topLeft(), QPointF(port.left(), port.top() + corner))
     painter.drawLine(QPointF(port.right() - corner, port.bottom()), port.bottomRight())
     painter.drawLine(port.bottomRight(), QPointF(port.right(), port.bottom() - corner))
-    _paint_source_pixel(painter, point, 2.0 if active else 1.4, _alpha(_NODE_HOT if active else _NODE_MID, 112 if active else 58))
+    _paint_source_pixel(painter, point, 1.5 if active else 1.0, _alpha(_NODE_HOT if active else _NODE_MID, 64 if active else 30))
 
 
 class DropZone(QWidget):
@@ -58,7 +58,7 @@ class DropZone(QWidget):
         super().__init__(parent)
         self._phase = 0.0
         self._timer = QTimer(self)
-        self._timer.setInterval(72)
+        self._timer.setInterval(56)
         self._timer.timeout.connect(self._advance)
         self.setAutoFillBackground(False)
         self.setStyleSheet("DropZone { background: transparent; }")
@@ -132,6 +132,9 @@ class DropZone(QWidget):
     def uses_intake_signal_lumen(self) -> bool:
         return self._signal.uses_black_field_lumen()
 
+    def uses_quiet_project_intake_runway(self) -> bool:
+        return self._signal.uses_quiet_project_intake_runway()
+
     def showEvent(self, event):  # noqa: N802 - Qt override
         super().showEvent(event)
         self._sync_timer()
@@ -158,7 +161,7 @@ class DropZone(QWidget):
         if theme.reduce_motion_enabled():
             self._sync_timer()
             return
-        self._phase = (self._phase + 0.01) % 1.0
+        self._phase = (self._phase + 0.006) % 1.0
         self.update()
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
@@ -176,8 +179,8 @@ class DropZone(QWidget):
         field = QRectF(width * 0.06, height * 0.16, width * 0.88, height * 0.62)
         field_wash = QLinearGradient(field.topLeft(), field.topRight())
         field_wash.setColorAt(0.0, QColor(255, 255, 255, 0))
-        field_wash.setColorAt(0.34, _alpha(_NODE_MID, 5))
-        field_wash.setColorAt(0.66, _alpha(_NODE_HOT, 3))
+        field_wash.setColorAt(0.34, _alpha(_NODE_MID, 2))
+        field_wash.setColorAt(0.66, _alpha(_NODE_HOT, 1))
         field_wash.setColorAt(1.0, QColor(255, 255, 255, 0))
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QBrush(field_wash))
@@ -187,25 +190,25 @@ class DropZone(QWidget):
             field.adjusted(4.0, 3.0, -4.0, -4.0),
             self._phase + 0.12,
             tone="#D6E8EE",
-            intensity=0.64,
+            intensity=0.22,
             upper_bias=0.22,
         )
 
         painter.setBrush(Qt.BrushStyle.NoBrush)
         top_scan = QLinearGradient(QPointF(field.left(), field.top()), QPointF(field.right(), field.top()))
         top_scan.setColorAt(0.0, QColor(255, 255, 255, 0))
-        top_scan.setColorAt(0.50, _alpha(_NODE_HOT, 18))
+        top_scan.setColorAt(0.50, _alpha(_NODE_HOT, 7))
         top_scan.setColorAt(1.0, QColor(255, 255, 255, 0))
         painter.setPen(QPen(QBrush(top_scan), 0.54))
         painter.drawLine(QPointF(field.left(), field.top()), QPointF(field.right(), field.top()))
         bottom_scan = QLinearGradient(QPointF(field.left(), field.bottom()), QPointF(field.right(), field.bottom()))
         bottom_scan.setColorAt(0.0, QColor(255, 255, 255, 0))
-        bottom_scan.setColorAt(0.50, _alpha(_NODE_DIM, 13))
+        bottom_scan.setColorAt(0.50, _alpha(_NODE_DIM, 5))
         bottom_scan.setColorAt(1.0, QColor(255, 255, 255, 0))
         painter.setPen(QPen(QBrush(bottom_scan), 0.48))
         painter.drawLine(QPointF(field.left(), field.bottom()), QPointF(field.right(), field.bottom()))
 
-        painter.setPen(QPen(_alpha(_NODE_DIM, 9), 0.44))
+        painter.setPen(QPen(_alpha(_NODE_DIM, 3), 0.32))
         for row in range(4):
             y = field.top() + field.height() * (row + 1) / 5
             painter.drawLine(QPointF(field.left() + 22, y), QPointF(field.right() - 22, y))
@@ -218,15 +221,15 @@ class DropZone(QWidget):
             for x in range(int(rect.left()) + 18, int(rect.right()) - 18, 26):
                 checksum = (x * 3 + y * 5 + drift) % 41
                 if checksum in {0, 3}:
-                    painter.setBrush(_alpha(_NODE_MID, 10 + checksum * 2))
+                    painter.setBrush(_alpha(_NODE_MID, 4 + checksum))
                     painter.drawRect(x + drift % 6, y, 1, 1)
         paint_twinkling_star_specks(
             painter,
             field.adjusted(18, 12, -18, -12),
             self._phase + 0.31,
-            density=24,
+            density=10,
             tone=_NODE_HOT,
-            signal_alpha=7,
+            signal_alpha=3,
         )
         self._paint_micro_spark_field(painter, field)
         paint_rotating_wire_geometry(
@@ -234,7 +237,7 @@ class DropZone(QWidget):
             QRectF(field.left() + field.width() * 0.24, field.top() + field.height() * 0.16, 36, 30),
             self._phase + 0.52,
             tone=_NODE_MID,
-            alpha=5,
+            alpha=3,
         )
         lower_scale = field.height() * 0.055
         lower_center = QPointF(field.left() + field.width() * 0.12, field.bottom() - field.height() * 0.12)
@@ -248,7 +251,7 @@ class DropZone(QWidget):
             ),
             self._phase,
             tone=_NODE_MID,
-            alpha=8,
+            alpha=4,
         )
         upper_scale = field.height() * 0.047
         upper_center = QPointF(field.right() - field.width() * 0.08, field.top() + field.height() * 0.22)
@@ -262,7 +265,7 @@ class DropZone(QWidget):
             ),
             self._phase + 0.34,
             tone=_NODE_MID,
-            alpha=7,
+            alpha=3,
         )
 
         bus_y = center_y + 114
@@ -270,12 +273,12 @@ class DropZone(QWidget):
         bus_right = width * 0.82
         bus = QLinearGradient(QPointF(bus_left, bus_y), QPointF(bus_right, bus_y))
         bus.setColorAt(0.0, QColor(255, 255, 255, 0))
-        bus.setColorAt(0.46, _alpha(_NODE_HOT, 34))
+        bus.setColorAt(0.46, _alpha(_NODE_HOT, 18))
         bus.setColorAt(1.0, QColor(255, 255, 255, 0))
         painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(QPen(QBrush(bus), 0.74))
+        painter.setPen(QPen(QBrush(bus), 0.54))
         painter.drawLine(QPointF(bus_left, bus_y), QPointF(bus_right, bus_y))
-        painter.setPen(QPen(_alpha(_NODE_DIM, 22), 0.50))
+        painter.setPen(QPen(_alpha(_NODE_DIM, 12), 0.34))
         for index in range(4):
             t = index / 3
             x = bus_left + (bus_right - bus_left) * t
@@ -285,9 +288,9 @@ class DropZone(QWidget):
         pulse_x = bus_left + (bus_right - bus_left) * self._phase
         pulse = QLinearGradient(QPointF(pulse_x - 42, bus_y), QPointF(pulse_x + 42, bus_y))
         pulse.setColorAt(0.0, QColor(255, 255, 255, 0))
-        pulse.setColorAt(0.50, _alpha(_NODE_HOT, 46))
+        pulse.setColorAt(0.50, _alpha(_NODE_HOT, 22))
         pulse.setColorAt(1.0, QColor(255, 255, 255, 0))
-        painter.setPen(QPen(QBrush(pulse), 0.66))
+        painter.setPen(QPen(QBrush(pulse), 0.42))
         painter.drawLine(QPointF(pulse_x - 42, bus_y), QPointF(pulse_x + 42, bus_y))
 
         label = "LOCAL SOURCE"
@@ -316,10 +319,10 @@ class DropZone(QWidget):
         )
         for x_ratio, y_ratio, offset in points:
             pulse = (1 + math.sin(self._phase * math.tau * 0.82 + offset)) / 2
-            if pulse < 0.14:
+            if pulse < 0.24:
                 continue
-            size = 1.0 + pulse * 1.2
-            color = _alpha(_NODE_HOT, int(15 + pulse * 38))
+            size = 0.8 + pulse * 0.9
+            color = _alpha(_NODE_HOT, int(7 + pulse * 22))
             _paint_source_pixel(
                 painter,
                 QPointF(rect.left() + rect.width() * x_ratio, rect.top() + rect.height() * y_ratio),
