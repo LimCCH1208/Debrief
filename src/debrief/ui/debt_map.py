@@ -467,7 +467,7 @@ class DebtMapWidget(QFrame):
 
         self._paint_depth_field(painter, center, outer_r, w, h)
         self._paint_repair_lattice(painter, center, node_points, outer_r)
-        self._paint_dna_helix(painter, center, outer_r)
+        self._paint_repair_topology_mesh(painter, center, outer_r)
         self._paint_repair_pulses(painter, center, outer_r)
         paint_rotating_wire_geometry(
             painter,
@@ -712,60 +712,73 @@ class DebtMapWidget(QFrame):
 
         painter.setBrush(Qt.BrushStyle.NoBrush)
 
-    def _paint_dna_helix(self, painter: QPainter, center: QPointF, outer_r: float) -> None:
-        width = outer_r * (1.46 if self._hero else 1.28)
-        amplitude = outer_r * (0.115 if self._hero else 0.10)
-        samples = 44
-        turns = 1.28
-        x0 = center.x() - width / 2
-        baseline = center.y() - outer_r * 0.05
-        left_path = QPainterPath()
-        right_path = QPainterPath()
-        left_points: list[QPointF] = []
-        right_points: list[QPointF] = []
+    def _paint_repair_topology_mesh(self, painter: QPainter, center: QPointF, outer_r: float) -> None:
+        width = outer_r * (1.32 if self._hero else 1.16)
+        height = outer_r * (0.36 if self._hero else 0.30)
+        samples = 42
+        left = center.x() - width / 2
+        base_y = center.y() - outer_r * 0.05
+        phase = self._phase * 0.46
+        lanes: list[list[QPointF]] = []
 
-        for index in range(samples + 1):
-            t = index / samples
-            x = x0 + width * t
-            wave = math.sin(t * math.pi * 2 * turns + self._phase)
-            taper = math.sin(math.pi * t)
-            offset = wave * amplitude * (0.56 + taper * 0.44)
-            left = QPointF(x, baseline + offset)
-            right = QPointF(x, baseline - offset)
-            left_points.append(left)
-            right_points.append(right)
-            if index == 0:
-                left_path.moveTo(left)
-                right_path.moveTo(right)
-            else:
-                left_path.lineTo(left)
-                right_path.lineTo(right)
+        painter.save()
+        for lane_index in range(3):
+            lane_path = QPainterPath()
+            lane_points: list[QPointF] = []
+            for index in range(samples + 1):
+                t = index / samples
+                taper = math.sin(math.pi * t)
+                drift = math.sin(t * math.tau * 1.15 + phase + lane_index * 0.86)
+                counter = math.cos(t * math.tau * 0.74 - phase * 0.48 + lane_index * 1.13)
+                x = left + width * t
+                y = (
+                    base_y
+                    + (lane_index - 1) * height * 0.18
+                    + drift * height * (0.08 + taper * 0.05)
+                    + counter * height * 0.024
+                )
+                point = QPointF(x, y)
+                lane_points.append(point)
+                if index == 0:
+                    lane_path.moveTo(point)
+                else:
+                    lane_path.lineTo(point)
+            lanes.append(lane_points)
 
-        shadow = QColor(0, 0, 0, 24)
-        painter.setPen(QPen(shadow, 2.0 if self._hero else 1.6))
-        painter.drawPath(left_path)
-        painter.drawPath(right_path)
+            shadow = QColor(0, 0, 0, 18)
+            painter.setPen(QPen(shadow, 1.5 if self._hero else 1.2))
+            painter.drawPath(lane_path)
+            line = QColor(_SIGNAL_HOT if lane_index == 1 else _SIGNAL_MID)
+            line.setAlpha(4 if lane_index == 1 else 3)
+            painter.setPen(QPen(line, 0.42 if self._hero else 0.36))
+            painter.drawPath(lane_path)
 
-        primary = QColor(_SIGNAL_HOT)
-        primary.setAlpha(7)
-        secondary = QColor(_SIGNAL_MID)
-        secondary.setAlpha(6)
-        painter.setPen(QPen(primary, 0.58 if self._hero else 0.48))
-        painter.drawPath(left_path)
-        painter.setPen(QPen(secondary, 0.58 if self._hero else 0.48))
-        painter.drawPath(right_path)
-
-        for index in range(5, samples, 9):
-            point_a = left_points[index]
-            point_b = right_points[index]
-            energy = (1 + math.cos(self._phase + index * 0.21)) / 2
-            rung = QColor(_SIGNAL_HOT if index % 18 == 0 else _SIGNAL_MID)
-            rung.setAlpha(3 + int(energy * 6))
-            painter.setPen(QPen(rung, 0.48))
-            painter.drawLine(point_a, point_b)
+        for index in range(6, samples, 10):
+            energy = (1 + math.cos(phase + index * 0.41)) / 2
+            tone = QColor(_SIGNAL_HOT if index % 16 == 4 else _SIGNAL_MID)
+            tone.setAlpha(2 + int(energy * 5))
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.setPen(QPen(tone, 0.34))
+            top = lanes[0][index]
+            mid = lanes[1][index]
+            bottom = lanes[2][index]
+            painter.drawLine(top, mid)
+            painter.drawLine(mid, bottom)
             painter.setPen(Qt.PenStyle.NoPen)
-            _paint_signal_pixel(painter, point_a, 1.2, rung)
-            _paint_signal_pixel(painter, point_b, 1.2, rung)
+            _paint_signal_pixel(painter, mid, 0.8 + energy * 0.9, tone)
+
+        for index in range(3, samples + 1, 9):
+            anchor = lanes[1][index]
+            offset = height * (0.22 + 0.04 * math.sin(phase + index))
+            left_port = QPointF(anchor.x() - 4.5, anchor.y() - offset)
+            right_port = QPointF(anchor.x() + 4.5, anchor.y() + offset)
+            tone = QColor(_SIGNAL_LOW)
+            tone.setAlpha(2 + int(((1 + math.sin(phase * 0.72 + index)) / 2) * 4))
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.setPen(QPen(tone, 0.30))
+            painter.drawLine(left_port, right_port)
+            painter.drawRect(QRectF(anchor.x() - 1.8, anchor.y() - 1.5, 3.6, 3.0))
+        painter.restore()
 
     def _paint_repair_pulses(self, painter: QPainter, center: QPointF, outer_r: float) -> None:
         painter.save()

@@ -62,6 +62,9 @@ def test_debt_map_source_field_avoids_glow_or_orbit_language() -> None:
     assert "quiet debt-vector source field" in source
     assert "_paint_repair_pulses" in source
     assert "_paint_priority_rangefinder" in source
+    assert "_paint_repair_topology_mesh" in source
+    assert "_paint_dna_helix" not in source
+    assert "helix" not in source
     assert "uses_source_ports" in source
     assert "uses_twinkling_star_specks" in source
     assert "uses_rotating_wire_geometry" in source
