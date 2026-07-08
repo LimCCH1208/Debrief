@@ -7,6 +7,7 @@ from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QVBoxLay
 
 from . import theme
 from .agent_discovery_view import _PixelLabel, _draw_pixel_text, _pixel_text_size
+from .visual_helpers import paint_rotating_wire_geometry, paint_twinkling_star_specks
 
 
 _BUTTONS = [
@@ -90,6 +91,12 @@ class _ExpansionPathRail(QWidget):
     def uses_source_ports(self) -> bool:
         return True
 
+    def uses_twinkling_star_specks(self) -> bool:
+        return True
+
+    def uses_rotating_wire_geometry(self) -> bool:
+        return True
+
     def set_completed(self, completed: set[str]) -> None:
         self._completed = set(completed)
         self.update()
@@ -132,6 +139,22 @@ class _ExpansionPathRail(QWidget):
         painter.setPen(QPen(QColor(255, 255, 255, 9), 0.5))
         painter.drawLine(QPointF(left + 5, rect.bottom() - 2), QPointF(right - 5, rect.bottom() - 2))
         painter.drawLine(QPointF(left + 5, rect.top() + 2), QPointF(right - 5, rect.top() + 2))
+        paint_twinkling_star_specks(
+            painter,
+            rect.adjusted(6, 2, -6, -2),
+            self._phase + 0.21,
+            density=6,
+            tone="#D6E8EE",
+            signal_alpha=4,
+        )
+        if rect.width() > 170:
+            paint_rotating_wire_geometry(
+                painter,
+                QRectF(rect.right() - 28, rect.top() + 2, 18, 15),
+                self._phase + 0.44,
+                tone="#B7BFC8",
+                alpha=3,
+            )
 
         scan_x = left + (right - left) * self._phase
         sweep = QLinearGradient(QPointF(scan_x - 40, y), QPointF(scan_x + 12, y))
@@ -397,6 +420,12 @@ class ExplanationField(QFrame):
     def uses_source_ports(self) -> bool:
         return True
 
+    def uses_twinkling_star_specks(self) -> bool:
+        return True
+
+    def uses_rotating_wire_geometry(self) -> bool:
+        return True
+
     def _sync_progress(self) -> None:
         self._progress_label.set_text(f"PATH {len(self._completed)}/{len(_BUTTONS)}")
         self._rail.set_completed(self._completed)
@@ -432,6 +461,22 @@ class ExplanationField(QFrame):
         painter.setPen(QPen(QBrush(rim), 0.72))
         painter.drawRect(rect)
         _paint_field_corners(painter, rect, alpha=42 if complete else 27, length=16.0)
+        paint_twinkling_star_specks(
+            painter,
+            rect.adjusted(18, 10, -18, -10),
+            0.39 + len(self._completed) * 0.07,
+            density=14,
+            tone="#D6E8EE",
+            signal_alpha=5 if complete else 3,
+        )
+        if rect.width() > 520:
+            paint_rotating_wire_geometry(
+                painter,
+                QRectF(rect.right() - 52, rect.top() + 18, 26, 22),
+                0.58 + len(self._completed) * 0.05,
+                tone="#B7BFC8",
+                alpha=4 if complete else 3,
+            )
 
         painter.setPen(QPen(QColor(255, 255, 255, 10), 0.66))
         painter.drawLine(QPointF(rect.left() + 14, rect.top() + 34), QPointF(rect.right() - 14, rect.top() + 34))

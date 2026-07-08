@@ -23,7 +23,11 @@ def test_explanation_field_tracks_completed_choices(monkeypatch) -> None:
         assert emitted == ["principle"]
         assert field.completed_count() == 1
         assert field.uses_source_ports()
+        assert field.uses_twinkling_star_specks()
+        assert field.uses_rotating_wire_geometry()
         assert field._rail.uses_source_ports()
+        assert field._rail.uses_twinkling_star_specks()
+        assert field._rail.uses_rotating_wire_geometry()
         assert all(isinstance(button, _ExpansionChoiceButton) for button in field._buttons.values())
         assert all(button.uses_source_port() for button in field._buttons.values())
         assert not field._buttons["principle"].isEnabled()
@@ -87,3 +91,7 @@ def test_explanation_field_source_avoids_rounded_card_language() -> None:
     )
     for term in banned_terms:
         assert term not in source
+    assert "paint_twinkling_star_specks" in source
+    assert "paint_rotating_wire_geometry" in source
+    assert "uses_twinkling_star_specks" in source
+    assert "uses_rotating_wire_geometry" in source
