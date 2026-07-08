@@ -55,18 +55,22 @@ def test_code_panel_initial_state_uses_evidence_intake_field(monkeypatch) -> Non
         assert panel._empty_field._signal.uses_black_field_lumen()
         assert panel._empty_field._signal.uses_twinkling_star_specks()
         assert panel._empty_field._signal.uses_rotating_wire_geometry()
+        assert panel._empty_field._signal.uses_cursor_scale_micro_symbols()
         assert panel.uses_code_evidence_plane()
         assert panel.uses_black_field_lumen()
+        assert panel.uses_cursor_scale_micro_symbols()
         assert panel._file_label.text() == "等待代码证据接入"
         assert "项目 -> Python 文件 -> 选中行" in panel._empty_field._detail.text()
         assert "复盘提问" in panel._empty_field._body.text()
         assert "练习固化" in panel._empty_field._body.text()
         assert panel._empty_field.uses_black_field_lumen()
         assert panel._empty_field.uses_twinkling_star_specks()
+        assert panel._empty_field.uses_cursor_scale_micro_symbols()
         assert panel._route_strip.accessibleName() == "代码证据路径"
         assert "等待代码证据" in panel._route_strip.accessibleDescription()
         assert panel._route_strip.uses_source_ports()
         assert panel._route_strip.uses_black_field_lumen()
+        assert panel._route_strip.uses_cursor_scale_micro_symbols()
     finally:
         panel.close()
 
@@ -139,6 +143,7 @@ def test_code_panel_project_opens_first_python_file(monkeypatch, tmp_path) -> No
         assert panel._route_strip.uses_motion_source_route()
         assert panel._route_strip.uses_black_field_lumen()
         assert panel._route_strip.uses_twinkling_star_specks()
+        assert panel._route_strip.uses_cursor_scale_micro_symbols()
         panel._route_strip.set_visual_phase(0.42)
         assert round(panel._route_strip._phase, 2) == 0.42
         assert isinstance(panel._tree_shell, _FileEvidenceIndexShell)
@@ -147,6 +152,7 @@ def test_code_panel_project_opens_first_python_file(monkeypatch, tmp_path) -> No
         assert panel._tree_shell.uses_black_field_lumen()
         assert panel._tree_shell.uses_twinkling_star_specks()
         assert panel._tree_shell.uses_rotating_wire_geometry()
+        assert panel._tree_shell.uses_cursor_scale_micro_symbols()
         assert isinstance(panel._code_shell, _CodeViewportShell)
         assert panel._code_shell.accessibleName() == "代码证据视口"
         assert "app.py" in panel._code_shell.accessibleDescription()
@@ -160,12 +166,14 @@ def test_code_panel_project_opens_first_python_file(monkeypatch, tmp_path) -> No
         assert panel._code_shell.uses_learning_focus_aperture()
         assert panel._code_shell.uses_quiet_code_reading_viewport()
         assert panel._code_shell.uses_quiet_learning_editor_surface()
+        assert panel._code_shell.uses_cursor_scale_micro_symbols()
         assert panel.uses_code_evidence_plane()
         assert panel.uses_black_field_lumen()
         assert panel.uses_quiet_learning_editor_surface()
         assert panel.uses_micro_motion_details()
         assert panel.uses_twinkling_star_specks()
         assert panel.uses_rotating_wire_geometry()
+        assert panel.uses_cursor_scale_micro_symbols()
         assert panel._code_shell.uses_micro_motion_details()
         assert panel._code_shell.uses_twinkling_star_specks()
         assert panel._code_shell.uses_rotating_wire_geometry()
@@ -174,6 +182,7 @@ def test_code_panel_project_opens_first_python_file(monkeypatch, tmp_path) -> No
         assert panel._code.uses_black_field_viewport()
         assert panel._code.uses_cursor_codex_viewport()
         assert panel._code.uses_cursor_codex_reading_surface()
+        assert panel._code.uses_cursor_scale_micro_symbols()
         assert panel._code.uses_quiet_code_reading_viewport()
         assert panel._code.uses_quiet_learning_editor_surface()
         assert panel._code.uses_calibrated_code_depth()
@@ -191,6 +200,7 @@ def test_code_panel_project_opens_first_python_file(monkeypatch, tmp_path) -> No
         assert "#010203" not in panel._code.styleSheet()
         assert "#010204" not in panel.styleSheet()
         assert isinstance(panel._tree.itemDelegate(), _FileEvidenceTreeDelegate)
+        assert panel._tree.itemDelegate().uses_cursor_scale_micro_symbols()
         assert "QTreeView::item:selected { background: transparent;" in panel._tree.styleSheet()
         assert "QTreeView::branch { background: transparent; image: none; border: none; }" in panel._tree.styleSheet()
         assert "height: 34px" in panel._tree.styleSheet()
@@ -222,6 +232,7 @@ def test_code_panel_evidence_index_avoids_round_glow_language() -> None:
     assert "uses_rotating_wire_geometry" in source
     assert "uses_cursor_codex_viewport" in source
     assert "uses_cursor_codex_reading_surface" in source
+    assert "uses_cursor_scale_micro_symbols" in source
     assert "uses_quiet_code_reading_viewport" in source
     assert "uses_quiet_learning_editor_surface" in source
     assert "uses_calibrated_code_depth" in source
