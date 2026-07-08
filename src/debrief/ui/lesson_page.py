@@ -314,47 +314,6 @@ def _paint_signal_specks(
             painter.drawRect(QRectF(x + 2.0, y - 1.0, 0.9, 0.9))
 
 
-def _paint_wire_prism(
-    painter: QPainter,
-    center: QPointF,
-    *,
-    width: float,
-    height: float,
-    phase: float,
-    alpha: int = 26,
-) -> None:
-    if width <= 4 or height <= 4 or alpha <= 0:
-        return
-
-    t = math.tau * (phase % 1.0)
-    shear = math.sin(t) * width * 0.14
-    lift = math.cos(t) * height * 0.10
-    depth = QPointF(math.cos(t) * width * 0.18, math.sin(t) * height * 0.18)
-    half_w = width / 2
-    half_h = height / 2
-    front = (
-        QPointF(center.x() - half_w + shear, center.y() - half_h - lift),
-        QPointF(center.x() + half_w + shear * 0.34, center.y() - half_h * 0.72 + lift),
-        QPointF(center.x() + half_w - shear, center.y() + half_h + lift),
-        QPointF(center.x() - half_w - shear * 0.34, center.y() + half_h * 0.72 - lift),
-    )
-    back = tuple(point + depth for point in front)
-
-    painter.save()
-    painter.setBrush(Qt.BrushStyle.NoBrush)
-    for points, opacity, line_width in (
-        (back, max(3, int(alpha * 0.36)), 0.44),
-        (front, alpha, 0.58),
-    ):
-        painter.setPen(QPen(QColor(255, 255, 255, opacity), line_width))
-        for index, point in enumerate(points):
-            painter.drawLine(point, points[(index + 1) % len(points)])
-    painter.setPen(QPen(QColor(174, 231, 255, max(2, int(alpha * 0.28))), 0.42))
-    for index, point in enumerate(front):
-        painter.drawLine(point, back[index])
-    painter.restore()
-
-
 def _mono_font(point_size: int, weight: QFont.Weight = QFont.Weight.Normal) -> QFont:
     font = QFont()
     families = [name.strip().strip('"') for name in theme.FONT_MONO.split(",")]
@@ -2067,13 +2026,17 @@ class _StepperProgressAperture(QFrame):
             tone="#D6E8EE",
             signal_alpha=7 + int(breath * 6),
         )
-        _paint_wire_prism(
+        paint_rotating_wire_geometry(
             painter,
-            QPointF(rect.right() - 18.0, rect.center().y() + 1.5),
-            width=15.0,
-            height=9.5,
-            phase=(self._phase + progress * 0.31) % 1.0,
-            alpha=8 + int(breath * 7),
+            QRectF(
+                rect.right() - 27.0,
+                rect.center().y() - 5.0,
+                18.0,
+                13.0,
+            ),
+            self._phase + progress * 0.31,
+            tone="#F6F8FA",
+            alpha=5 + int(breath * 5),
         )
         paint_rotating_wire_geometry(
             painter,
@@ -2323,13 +2286,17 @@ class _LessonSignalMap(QFrame):
             alpha=13 if not self._compact else 8,
             density=15 if not self._compact else 8,
         )
-        _paint_wire_prism(
+        paint_rotating_wire_geometry(
             painter,
-            center,
-            width=radius * (2.76 if not self._compact else 2.36),
-            height=radius * (1.50 if not self._compact else 1.22),
-            phase=self._phase,
-            alpha=36 if not self._compact else 22,
+            QRectF(
+                center.x() - radius * (1.44 if not self._compact else 1.20),
+                center.y() - radius * (0.86 if not self._compact else 0.68),
+                radius * (2.88 if not self._compact else 2.40),
+                radius * (1.72 if not self._compact else 1.36),
+            ),
+            self._phase,
+            tone="#D6E8EE",
+            alpha=13 if not self._compact else 8,
         )
         paint_rotating_wire_geometry(
             painter,

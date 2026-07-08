@@ -77,7 +77,7 @@ def test_stepper_checkpoint_source_ports_do_not_use_orb_or_material_language() -
     assert "uses_twinkling_star_specks" in combined
     assert "uses_rotating_wire_geometry" in combined
     assert "_paint_signal_specks" in combined
-    assert "_paint_wire_prism" in combined
+    assert "_paint_wire_prism" not in combined
     assert "paint_twinkling_star_specks" in combined
     assert "paint_rotating_wire_geometry" in combined
     assert "_port" in combined
@@ -473,7 +473,7 @@ def test_lesson_cockpit_source_nodes_do_not_use_round_or_pill_language() -> None
     assert "uses_twinkling_star_specks" in combined
     assert "uses_rotating_wire_geometry" in combined
     assert "_paint_signal_specks" in combined
-    assert "_paint_wire_prism" in combined
+    assert "_paint_wire_prism" not in combined
     assert "paint_twinkling_star_specks" in combined
     assert "paint_rotating_wire_geometry" in combined
     assert "drawRect(core)" in combined
