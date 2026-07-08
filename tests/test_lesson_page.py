@@ -184,6 +184,7 @@ def test_lesson_cockpit_uses_source_nodes(monkeypatch) -> None:
         assert cockpit.accessibleName() == "课程源场主控台"
         assert cockpit.uses_source_ports()
         assert cockpit.uses_black_field_lumen()
+        assert cockpit.uses_quiet_lesson_workspace()
         assert cockpit.minimumHeight() >= 334
         assert isinstance(cockpit._signal_map, _LessonSignalMap)
         assert cockpit._signal_map.uses_source_ports()
@@ -315,6 +316,7 @@ def test_lesson_page_stepper_advances_with_answer(monkeypatch) -> None:
         assert page._scroll.horizontalScrollBarPolicy() == Qt.ScrollBarPolicy.ScrollBarAlwaysOff
         assert page._scroll.accessibleName() == "课程阅读源滚动区"
         assert page.uses_source_scrollbar()
+        assert page.uses_graphite_lesson_canvas()
         assert "rgba(214,232,238,14)" in page._scroll.styleSheet()
         assert "rgba(214,232,238,34)" in page._scroll.styleSheet()
         assert "rgba(255,255,255,18)" not in page._scroll.styleSheet()
@@ -357,6 +359,7 @@ def test_predict_output_feedback_uses_source_receipt(monkeypatch) -> None:
 
         assert widget._feedback_view.isVisible()
         assert widget._feedback_view.accessibleName() == "例题反馈复盘"
+        assert widget.uses_quiet_practice_trace()
         assert widget.uses_source_feedback_receipt()
         assert "EXPECTED OUTPUT SOURCE" in widget._last_feedback_html
         assert f"bgcolor='{theme.BG_EDITOR}'" in widget._last_feedback_html
