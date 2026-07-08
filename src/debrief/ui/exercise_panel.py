@@ -28,7 +28,11 @@ from PySide6.QtWidgets import (
 from . import theme
 from .agent_discovery_view import _PixelLabel, _draw_pixel_text, _pixel_text_size
 from .code_editor import CodeEditor  # v0.3c: IDE-grade 编辑器
-from .visual_helpers import paint_micro_scene_accents
+from .visual_helpers import (
+    paint_micro_scene_accents,
+    paint_rotating_wire_geometry,
+    paint_twinkling_star_specks,
+)
 
 
 _FORBIDDEN_TOKENS = [
@@ -725,6 +729,12 @@ class _PracticeOutputSignal(QWidget):
     def uses_realtime_validation_motion(self) -> bool:
         return True
 
+    def uses_twinkling_star_specks(self) -> bool:
+        return True
+
+    def uses_rotating_wire_geometry(self) -> bool:
+        return True
+
     def set_mode(self, mode: str, detail: str) -> None:
         self._mode = mode or "idle"
         self._detail = detail or "等待代码"
@@ -768,6 +778,15 @@ class _PracticeOutputSignal(QWidget):
 
         tone = self._tone()
         _paint_source_field_surface(painter, rect, active=self._mode == "running", fill_alpha=4, edge_alpha=12)
+        phase = 0.0 if theme.reduce_motion_enabled() else self._phase
+        paint_twinkling_star_specks(
+            painter,
+            rect.adjusted(12.0, 7.0, -12.0, -8.0),
+            phase + 0.09,
+            density=10,
+            tone=tone,
+            signal_alpha=8,
+        )
 
         left = rect.left() + 16
         right = rect.right() - max(126, rect.width() * 0.26)
@@ -782,7 +801,6 @@ class _PracticeOutputSignal(QWidget):
             painter.setPen(QPen(_alpha(tone, 70), 1.2))
             painter.drawLine(points[0], points[active_index])
 
-        phase = 0.0 if theme.reduce_motion_enabled() else self._phase
         if self._mode == "running":
             phase_t = phase % 1.0
             if phase_t < 0.5:
@@ -851,6 +869,13 @@ class _PracticeOutputSignal(QWidget):
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
             self._detail,
         )
+        paint_rotating_wire_geometry(
+            painter,
+            QRectF(rect.right() - 53.0, rect.top() + 8.0, 26.0, 21.0),
+            phase + self._active_index() * 0.11,
+            tone=tone,
+            alpha=6,
+        )
         painter.end()
 
     def _active_index(self) -> int:
@@ -895,6 +920,12 @@ class _PracticeOutputEmptySignal(QWidget):
     def uses_source_ports(self) -> bool:
         return True
 
+    def uses_twinkling_star_specks(self) -> bool:
+        return True
+
+    def uses_rotating_wire_geometry(self) -> bool:
+        return True
+
     def set_mode(self, mode: str) -> None:
         self._mode = mode or "idle"
         self._sync_timer()
@@ -933,6 +964,15 @@ class _PracticeOutputEmptySignal(QWidget):
 
         _paint_source_field_surface(painter, rect, active=self._mode == "syntax", fill_alpha=1, edge_alpha=7)
         _paint_top_signal(painter, rect, alpha=9)
+        phase = 0.0 if theme.reduce_motion_enabled() else self._phase
+        paint_twinkling_star_specks(
+            painter,
+            rect.adjusted(14.0, 8.0, -14.0, -9.0),
+            phase + 0.12,
+            density=9,
+            tone=_NODE_HOT,
+            signal_alpha=7,
+        )
 
         field = rect.adjusted(18, 12, -18, -10)
         horizon = field.center().y() + 2
@@ -943,13 +983,19 @@ class _PracticeOutputEmptySignal(QWidget):
             x = field.left() + field.width() * index / 4
             painter.drawLine(QPointF(x, field.top() + 5), QPointF(x, field.bottom() - 5))
 
-        phase = 0.0 if theme.reduce_motion_enabled() else self._phase
         if rect.width() > 360:
             _paint_practice_wire_volume(
                 painter,
                 QPointF(rect.right() - 58, rect.center().y() - 2),
                 10,
                 (phase + 0.72) % 1.0,
+            )
+            paint_rotating_wire_geometry(
+                painter,
+                QRectF(rect.right() - 92.0, rect.top() + 11.0, 25.0, 20.0),
+                phase + 0.29,
+                tone=_NODE_HOT,
+                alpha=5,
             )
 
         rail = rect.adjusted(26, 18, -26, -28)
@@ -1076,6 +1122,12 @@ class _PracticeOutputEmptyField(QFrame):
     def uses_source_ports(self) -> bool:
         return True
 
+    def uses_twinkling_star_specks(self) -> bool:
+        return True
+
+    def uses_rotating_wire_geometry(self) -> bool:
+        return True
+
     def set_animation_phase(self, phase: float) -> None:
         self._signal.set_animation_phase(float(phase or 0.0) % 1.0)
 
@@ -1101,6 +1153,14 @@ class _PracticeOutputEmptyField(QFrame):
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
         _paint_corner_frame(painter, rect, alpha=8, corner=12.0)
         _paint_top_signal(painter, rect, alpha=11)
+        paint_twinkling_star_specks(
+            painter,
+            rect.adjusted(16.0, 14.0, -16.0, -16.0),
+            self._signal._phase + 0.16,
+            density=12,
+            tone=_NODE_HOT,
+            signal_alpha=7,
+        )
         painter.end()
 
 
@@ -1151,6 +1211,12 @@ class _PracticeSandboxBench(QFrame):
     def uses_motion_accents(self) -> bool:
         return True
 
+    def uses_twinkling_star_specks(self) -> bool:
+        return True
+
+    def uses_rotating_wire_geometry(self) -> bool:
+        return True
+
     def set_animation_phase(self, phase: float) -> None:
         self._phase = float(phase or 0.0) % 1.0
         self.update()
@@ -1194,12 +1260,27 @@ class _PracticeSandboxBench(QFrame):
 
         phase = 0.0 if theme.reduce_motion_enabled() else self._phase
         _paint_practice_signal_specks(painter, rect.adjusted(12, 10, -12, -10), phase)
+        paint_twinkling_star_specks(
+            painter,
+            rect.adjusted(rect.width() * 0.46, 18.0, -18.0, -18.0),
+            phase + 0.08,
+            density=16,
+            tone=tone,
+            signal_alpha=8,
+        )
         if rect.width() > 360 and rect.height() > 220:
             _paint_practice_wire_volume(
                 painter,
                 QPointF(field.right() - 34, field.top() + 32),
                 12,
                 (phase + 0.45) % 1.0,
+            )
+            paint_rotating_wire_geometry(
+                painter,
+                QRectF(field.right() - 82.0, field.top() + 58.0, 38.0, 31.0),
+                phase + 0.24,
+                tone=tone,
+                alpha=8,
             )
 
         painter.end()
@@ -1225,6 +1306,12 @@ class _PracticeHeaderFrame(QFrame):
     def uses_motion_accents(self) -> bool:
         return True
 
+    def uses_twinkling_star_specks(self) -> bool:
+        return True
+
+    def uses_rotating_wire_geometry(self) -> bool:
+        return True
+
     def set_animation_phase(self, phase: float) -> None:
         self._phase = float(phase or 0.0) % 1.0
         self.update()
@@ -1246,12 +1333,27 @@ class _PracticeHeaderFrame(QFrame):
             tone=_NODE_MID,
         )
         phase = 0.0 if theme.reduce_motion_enabled() else self._phase
+        paint_twinkling_star_specks(
+            painter,
+            rect.adjusted(22.0, 8.0, -150.0, -8.0),
+            phase + 0.11,
+            density=10,
+            tone=_NODE_HOT,
+            signal_alpha=7,
+        )
         if rect.width() > 560:
             _paint_practice_wire_volume(
                 painter,
                 QPointF(rect.left() + rect.width() * 0.50, rect.center().y() + 1),
                 13,
                 (phase + 0.28) % 1.0,
+            )
+            paint_rotating_wire_geometry(
+                painter,
+                QRectF(rect.left() + rect.width() * 0.58, rect.top() + 12.0, 30.0, 24.0),
+                phase + 0.33,
+                tone=_NODE_HOT,
+                alpha=7,
             )
         _paint_practice_signal_specks(painter, rect.adjusted(18, 8, -170, -8), phase)
         painter.end()
@@ -1521,6 +1623,12 @@ class ExercisePanel(QWidget):
     def uses_shared_micro_scene_accents(self) -> bool:
         return True
 
+    def uses_twinkling_star_specks(self) -> bool:
+        return True
+
+    def uses_rotating_wire_geometry(self) -> bool:
+        return True
+
     def showEvent(self, event):  # noqa: N802 - Qt override
         super().showEvent(event)
         self._sync_ambient_timer()
@@ -1578,6 +1686,14 @@ class ExercisePanel(QWidget):
             prism=False,
             scan=True,
         )
+        paint_twinkling_star_specks(
+            painter,
+            content.adjusted(12.0, 14.0, -12.0, -14.0),
+            phase + 0.06,
+            density=28,
+            tone=theme.ACCENT_CYAN,
+            signal_alpha=9,
+        )
         if content.width() > 360 and content.height() > 300:
             _paint_practice_wire_volume(
                 painter,
@@ -1590,6 +1706,18 @@ class ExercisePanel(QWidget):
                 QPointF(content.left() + 54, content.bottom() - 74),
                 14,
                 (phase + 0.61) % 1.0,
+            )
+            paint_rotating_wire_geometry(
+                painter,
+                QRectF(
+                    content.right() - content.width() * 0.22,
+                    content.top() + content.height() * 0.42,
+                    44.0,
+                    36.0,
+                ),
+                phase + 0.22,
+                tone=theme.ACCENT_CYAN,
+                alpha=9,
             )
 
         spacing = 46

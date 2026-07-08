@@ -35,16 +35,24 @@ def test_exercise_panel_updates_verification_states(monkeypatch) -> None:
         assert panel._output_stack.currentWidget() is panel._output_empty
         assert panel._output_empty.accessibleName() == "练习输出空状态"
         assert panel._output_empty.uses_source_ports()
+        assert panel._output_empty.uses_twinkling_star_specks()
+        assert panel._output_empty.uses_rotating_wire_geometry()
         assert panel._output_empty._signal.accessibleName() == "练习输出接入信号"
         assert panel._output_empty._signal.uses_source_ports()
+        assert panel._output_empty._signal.uses_twinkling_star_specks()
+        assert panel._output_empty._signal.uses_rotating_wire_geometry()
         assert panel._output_empty._title.text() == "等待沙箱验证"
         assert isinstance(panel._sandbox_bench, _PracticeSandboxBench)
         assert panel._sandbox_bench.uses_source_ports()
         assert panel._sandbox_bench.uses_motion_accents()
+        assert panel._sandbox_bench.uses_twinkling_star_specks()
+        assert panel._sandbox_bench.uses_rotating_wire_geometry()
         assert isinstance(panel._header, _PracticeHeaderFrame)
         assert panel._header.accessibleName() == "练习沙箱命令舱"
         assert panel._header.uses_source_ports()
         assert panel._header.uses_motion_accents()
+        assert panel._header.uses_twinkling_star_specks()
+        assert panel._header.uses_rotating_wire_geometry()
         assert panel._runtime_node.accessibleName() == "练习运行时源节点"
         assert panel._limit_node.accessibleName() == "练习限制源节点"
         assert panel._run_state_node.accessibleName() == "练习运行状态源节点"
@@ -74,6 +82,8 @@ def test_exercise_panel_updates_verification_states(monkeypatch) -> None:
         assert isinstance(panel._output_signal, _PracticeOutputSignal)
         assert panel._output_signal.uses_source_ports()
         assert panel._output_signal.uses_realtime_validation_motion()
+        assert panel._output_signal.uses_twinkling_star_specks()
+        assert panel._output_signal.uses_rotating_wire_geometry()
         assert panel._output_signal._mode == "empty"
         assert panel._output_stack.currentWidget() is panel._output_empty
         assert panel._output_empty._title.text() == "还没有可运行代码"
@@ -114,6 +124,8 @@ def test_exercise_panel_updates_verification_states(monkeypatch) -> None:
         assert panel.uses_practice_black_field()
         assert panel.uses_practice_motion_accents()
         assert panel.uses_shared_micro_scene_accents()
+        assert panel.uses_twinkling_star_specks()
+        assert panel.uses_rotating_wire_geometry()
         assert panel._ambient_timer.isActive()
         panel.set_animation_phase(0.42)
         assert panel._ambient_phase == 0.42
@@ -198,6 +210,10 @@ def test_exercise_panel_source_ports_do_not_use_round_visual_language() -> None:
     assert "uses_shared_micro_scene_accents" in source
     assert "uses_realtime_validation_motion" in source
     assert "paint_micro_scene_accents" in source
+    assert "paint_twinkling_star_specks" in source
+    assert "paint_rotating_wire_geometry" in source
+    assert "uses_twinkling_star_specks" in source
+    assert "uses_rotating_wire_geometry" in source
     assert "uses_motion_accents" in source
     assert "_paint_source_scan_lines" not in source
     assert "uses_source_ports" in source
