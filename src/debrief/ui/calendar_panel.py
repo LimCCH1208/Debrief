@@ -562,10 +562,12 @@ def _metric_source_code(label: str) -> str:
     mapping = {
         "活跃天数": "DAY",
         "复盘会话": "SES",
-        "消息证据": "MSG",
+        "复盘段落": "SEG",
+        "证据片段": "EVD",
         "已生成总结": "SUM",
         "会话": "SES",
-        "消息": "MSG",
+        "段落": "SEG",
+        "片段": "EVD",
         "总结": "SUM",
     }
     return mapping.get(label, "RPL")
@@ -762,6 +764,7 @@ class _ReplaySignalStrip(QFrame):
         super().__init__(parent)
         self._samples: list[int] = [0] * 18
         self._metrics = _calendar_metrics([])
+        self._phase = 0.0
         self.setMinimumHeight(76)
         self.setMaximumHeight(92)
         self.setAccessibleName("复盘历史信号带")
@@ -770,10 +773,22 @@ class _ReplaySignalStrip(QFrame):
     def set_activity(self, rows: list[dict]) -> None:
         self._samples = _activity_signal_samples(rows)
         self._metrics = _calendar_metrics(rows)
+        self.setAccessibleDescription(
+            f"{self._metrics['active_days']} 个活跃复盘日, "
+            f"{self._metrics['messages']} 条证据片段, "
+            f"峰值 {self._metrics['peak_messages']}"
+        )
         self.update()
 
     def uses_source_ports(self) -> bool:
         return True
+
+    def uses_evidence_cadence_scanner(self) -> bool:
+        return True
+
+    def set_animation_phase(self, phase: float) -> None:
+        self._phase = float(phase or 0.0) % 1.0
+        self.update()
 
     def paintEvent(self, ev):  # noqa: N802 - Qt override
         super().paintEvent(ev)
@@ -793,7 +808,7 @@ class _ReplaySignalStrip(QFrame):
 
         meta = (
             f"{self._metrics['active_days']} 活跃天 · "
-            f"{self._metrics['messages']} 消息 · 峰值 {self._metrics['peak_messages']}"
+            f"{self._metrics['messages']} 证据片段 · 峰值 {self._metrics['peak_messages']}"
         )
         label_font = QFont(theme.FONT_UI.split(",")[0].strip(' "'))
         label_font.setPointSize(8)
@@ -809,6 +824,7 @@ class _ReplaySignalStrip(QFrame):
         plot = rect.adjusted(12, 39, -12, -11)
         painter.setPen(QPen(QColor(255, 255, 255, 12), 0.8))
         painter.drawLine(QPointF(plot.left(), plot.center().y()), QPointF(plot.right(), plot.center().y()))
+        self._paint_evidence_cadence_scanner(painter, plot, max(self._samples) if self._samples else 0)
 
         max_value = max(self._samples) if self._samples else 0
         if max_value <= 0:
@@ -871,6 +887,39 @@ class _ReplaySignalStrip(QFrame):
             _paint_signal_pixel(painter, point, 2.0, marker)
         painter.end()
 
+    def _paint_evidence_cadence_scanner(self, painter: QPainter, plot: QRectF, max_value: int) -> None:
+        painter.save()
+        frame = plot.adjusted(0.0, 1.0, 0.0, -1.0)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(QColor(255, 255, 255, 8), 0.48))
+        painter.drawRect(frame)
+
+        phase = self._phase % 1.0
+        scan_x = frame.left() + frame.width() * phase
+        scan = QLinearGradient(QPointF(scan_x, frame.top()), QPointF(scan_x, frame.bottom()))
+        scan.setColorAt(0.0, QColor(255, 255, 255, 0))
+        scan.setColorAt(0.48, QColor(214, 232, 238, 24))
+        scan.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(scan), 0.62))
+        painter.drawLine(QPointF(scan_x, frame.top() + 2), QPointF(scan_x, frame.bottom() - 2))
+
+        if max_value <= 0 or not self._samples:
+            painter.restore()
+            return
+
+        painter.setPen(Qt.PenStyle.NoPen)
+        count = len(self._samples)
+        for index, value in enumerate(self._samples):
+            ratio = min(1.0, max(0.0, value / max_value))
+            if ratio <= 0:
+                continue
+            x = frame.left() + frame.width() * index / max(1, count - 1)
+            pulse = (1 + math.sin(phase * math.tau + index * 0.51)) / 2
+            alpha = 7 + int(ratio * 26) + int(pulse * 8)
+            painter.setBrush(QColor(246, 248, 250, min(48, alpha)))
+            painter.drawRect(QRectF(x - 0.7, frame.bottom() - frame.height() * ratio, 1.4, frame.height() * ratio))
+        painter.restore()
+
 
 class _CalendarCompletionAperture(QFrame):
     """Year-scale replay completion signal for the calendar header."""
@@ -889,7 +938,7 @@ class _CalendarCompletionAperture(QFrame):
         active = int(self._metrics.get("active_days", 0) or 0)
         summaries = int(self._metrics.get("summary_days", 0) or 0)
         messages = int(self._metrics.get("messages", 0) or 0)
-        self.setAccessibleDescription(f"年度复盘完成度: 活跃 {active}/365 天, 总结 {summaries} 天, {messages} 条消息证据")
+        self.setAccessibleDescription(f"年度复盘完成度: 活跃 {active}/365 天, 总结 {summaries} 天, {messages} 条证据片段")
         self.update()
 
     def set_animation_phase(self, phase: float) -> None:
@@ -956,7 +1005,7 @@ class _CalendarCompletionAperture(QFrame):
         painter.setPen(QColor(246, 248, 250, 142))
         painter.drawText(QRectF(rect.right() - 70, rect.top() + 5, 62, 10), Qt.AlignmentFlag.AlignRight, f"{active_days:03d}/365")
         painter.setPen(QColor(theme.FG_FAINT))
-        painter.drawText(QRectF(rect.left() + 13, rect.bottom() - 17, rect.width() - 26, 10), Qt.AlignmentFlag.AlignCenter, f"SUM {summary_days:02d} · MSG {messages}")
+        painter.drawText(QRectF(rect.left() + 13, rect.bottom() - 17, rect.width() - 26, 10), Qt.AlignmentFlag.AlignCenter, f"SUM {summary_days:02d} · EVD {messages}")
         painter.end()
 
 
@@ -1175,7 +1224,7 @@ class HeatmapView(QWidget):
                 d = self._day_at(c, r)
                 if d:
                     row = self._activity.get(d.isoformat(), {})
-                    self.setToolTip(f"{d.isoformat()} · {row.get('mc', 0)} 条消息 · {row.get('sc', 0)} 个会话")
+                    self.setToolTip(f"{d.isoformat()} · {row.get('mc', 0)} 条证据片段 · {row.get('sc', 0)} 个复盘段落")
                     return
         self.setToolTip("")
 
@@ -1206,7 +1255,7 @@ class HeatmapView(QWidget):
 class _DaySummaryRecoverySignal(QFrame):
     """Static replay recovery signal for day-summary failures."""
 
-    _NODES = ("会话", "模型", "重试")
+    _NODES = ("证据", "模型", "重试")
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -1322,7 +1371,7 @@ class _DaySummaryRecoveryField(QFrame):
             f"padding: 4px 8px; font-size: 10px; font-weight: 750; font-family: {theme.FONT_MONO};"
         )
         top.addWidget(status_label, 0)
-        self._continuity = QLabel("当天会话证据已保留")
+        self._continuity = QLabel("当天复盘证据已保留")
         self._continuity.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 11px;")
         top.addWidget(self._continuity, 0)
         top.addStretch(1)
@@ -1345,7 +1394,7 @@ class _DaySummaryRecoveryField(QFrame):
         )
         root.addWidget(self._message)
 
-        guidance = QLabel("检查模型连接后重新生成，历史会话和当天证据不会丢失。")
+        guidance = QLabel("检查模型连接后重新生成，历史复盘和当天证据不会丢失。")
         guidance.setWordWrap(True)
         guidance.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 12px;")
         root.addWidget(guidance)
@@ -1456,7 +1505,7 @@ class DaySummaryDialog(QDialog):
         eyebrow = _PixelLabel("DAY REPLAY", scale=1, color=theme.FG_FAINT)
         self._header = QLabel(date_str)
         self._header.setStyleSheet(f"font-size: 20px; font-weight: 760; color: {theme.FG};")
-        self._meta = QLabel("等待会话证据")
+        self._meta = QLabel("等待复盘证据")
         self._meta.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 12px;")
         title_box.addWidget(eyebrow)
         title_box.addWidget(self._header)
@@ -1477,8 +1526,8 @@ class DaySummaryDialog(QDialog):
         metrics = QHBoxLayout(self._day_metric_rail)
         metrics.setContentsMargins(10, 8, 10, 8)
         metrics.setSpacing(0)
-        self._session_metric = _CalendarMetric("会话", "0")
-        self._message_metric = _CalendarMetric("消息", "0")
+        self._session_metric = _CalendarMetric("段落", "0")
+        self._message_metric = _CalendarMetric("片段", "0")
         self._summary_metric = _CalendarMetric("总结", "待生成")
         for metric in (self._session_metric, self._message_metric, self._summary_metric):
             metric.use_rail_style()
@@ -1518,7 +1567,7 @@ class DaySummaryDialog(QDialog):
         v.addLayout(btns)
 
     def set_meta(self, sessions: int, messages: int) -> None:
-        self._meta.setText(f"{sessions} 个会话 · {messages} 条消息")
+        self._meta.setText(f"{sessions} 个复盘段落 · {messages} 条证据片段")
         self._session_metric.set_value(str(sessions))
         self._message_metric.set_value(str(messages))
         self._sync_metric_accessibility()
@@ -1526,8 +1575,8 @@ class DaySummaryDialog(QDialog):
 
     def _sync_metric_accessibility(self) -> None:
         self._day_metric_rail.setAccessibleDescription(
-            f"{self._session_metric._value.text()} 个会话, "
-            f"{self._message_metric._value.text()} 条消息, "
+            f"{self._session_metric._value.text()} 个复盘段落, "
+            f"{self._message_metric._value.text()} 条证据片段, "
             f"总结状态 {self._summary_metric._value.text()}"
         )
 
@@ -1549,11 +1598,11 @@ class DaySummaryDialog(QDialog):
         self._summary_error_field.hide()
         self._summary_surface.show()
         self._summary.show()
-        self._summary_state.setText("无当天对话")
+        self._summary_state.setText("无当天复盘")
         self._summary_metric.set_value("无数据")
         self._sync_metric_accessibility()
         self._day_strip.set_mode("empty")
-        self._summary.setPlainText("今天没有可复盘的对话证据。")
+        self._summary.setPlainText("今天没有可复盘的证据片段。")
         self._regen.setEnabled(False)
 
     def set_generating(self) -> None:
@@ -1564,7 +1613,7 @@ class DaySummaryDialog(QDialog):
         self._summary_metric.set_value("生成中")
         self._sync_metric_accessibility()
         self._day_strip.set_mode("generating")
-        self._summary.setPlainText("正在把当天的会话证据整理成复盘总结。")
+        self._summary.setPlainText("正在把当天的复盘证据整理成总结。")
         self._regen.setEnabled(False)
 
     def set_config_missing(self) -> None:
@@ -1668,8 +1717,8 @@ class _DaySummarySignalStrip(QFrame):
         painter.drawRect(rect)
 
         labels = [
-            ("会话", self._sessions > 0, f"{self._sessions}"),
-            ("消息", self._messages > 0, f"{self._messages}"),
+            ("段落", self._sessions > 0, f"{self._sessions}"),
+            ("片段", self._messages > 0, f"{self._messages}"),
             ("总结", self._summary_ready, "OK" if self._summary_ready else "待"),
         ]
         left = rect.left() + 22
@@ -1929,7 +1978,7 @@ class _CalendarEmptyTrailState(QFrame):
         title.setStyleSheet(f"color: {theme.FG}; font-size: 15px; font-weight: 780;")
         root.addWidget(title)
 
-        body = QLabel("完成一次 AI 复盘后，日期、会话证据、概念数量和总结状态会沉淀到这里。")
+        body = QLabel("完成一次 AI 复盘后，日期、证据片段、概念数量和总结状态会沉淀到这里。")
         body.setWordWrap(True)
         body.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 12px;")
         root.addWidget(body)
@@ -1942,7 +1991,7 @@ class _CalendarEmptyTrailState(QFrame):
         path.setSpacing(12)
         for label, value in (
             ("来源", "等待 AI 复盘"),
-            ("记录", "日期 · 会话 · 概念"),
+            ("记录", "日期 · 片段 · 概念"),
             ("下一步", "回到代码复盘完成一次证据线索"),
         ):
             item = QVBoxLayout()
@@ -2013,8 +2062,8 @@ class CalendarPanel(QWidget):
         metrics.setContentsMargins(10, 8, 10, 8)
         metrics.setSpacing(0)
         self._active_metric = _CalendarMetric("活跃天数")
-        self._session_metric = _CalendarMetric("复盘会话")
-        self._message_metric = _CalendarMetric("消息证据")
+        self._session_metric = _CalendarMetric("复盘段落")
+        self._message_metric = _CalendarMetric("证据片段")
         self._summary_metric = _CalendarMetric("已生成总结")
         for metric in (self._active_metric, self._session_metric, self._message_metric, self._summary_metric):
             metric.use_rail_style()
@@ -2063,6 +2112,7 @@ class CalendarPanel(QWidget):
     def set_animation_phase(self, phase: float) -> None:
         self._ambient_phase = float(phase or 0.0) % 1.0
         self._completion_aperture.set_animation_phase(self._ambient_phase)
+        self._signal_strip.set_animation_phase(self._ambient_phase)
         self.update()
 
     def _advance_ambient(self) -> None:
@@ -2141,8 +2191,8 @@ class CalendarPanel(QWidget):
         self._completion_aperture.set_metrics(metrics)
         self._metric_rail.setAccessibleDescription(
             f"{metrics['active_days']} 个活跃复盘日, "
-            f"{metrics['sessions']} 个复盘会话, "
-            f"{metrics['messages']} 条消息证据, "
+            f"{metrics['sessions']} 个复盘段落, "
+            f"{metrics['messages']} 条证据片段, "
             f"{metrics['summary_days']} 个已生成总结"
         )
         # 计算 streak
@@ -2162,9 +2212,9 @@ class CalendarPanel(QWidget):
         if metrics["peak_day"]:
             self._empty_trail.hide()
             self._insight.setText(
-                f"峰值复盘日 {metrics['peak_day']} · {metrics['peak_messages']} 条消息。"
+                f"峰值复盘日 {metrics['peak_day']} · {metrics['peak_messages']} 条证据片段。"
                 " 点日期查看当日总结，圆点表示已生成。"
             )
         else:
             self._empty_trail.show()
-            self._insight.setText("第一次复盘完成后，debrief 会把日期、会话证据和总结状态写入轨迹。")
+            self._insight.setText("第一次复盘完成后，debrief 会把日期、证据片段和总结状态写入轨迹。")

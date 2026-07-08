@@ -45,7 +45,8 @@ def test_calendar_signal_samples_bucket_activity() -> None:
 def test_calendar_metric_source_codes_match_replay_fields() -> None:
     assert _metric_source_code("活跃天数") == "DAY"
     assert _metric_source_code("复盘会话") == "SES"
-    assert _metric_source_code("消息证据") == "MSG"
+    assert _metric_source_code("复盘段落") == "SEG"
+    assert _metric_source_code("证据片段") == "EVD"
     assert _metric_source_code("已生成总结") == "SUM"
     assert _metric_source_code("未知") == "RPL"
 
@@ -101,15 +102,19 @@ def test_calendar_panel_updates_replay_signal(monkeypatch) -> None:
         panel.set_animation_phase(0.37)
         assert panel._ambient_phase == 0.37
         assert panel._completion_aperture._phase == 0.37
+        assert panel._signal_strip._phase == 0.37
         assert panel._completion_aperture.accessibleName() == "年度复盘完成度信号"
         assert panel._completion_aperture.uses_source_ports()
         assert panel._completion_aperture.uses_completion_aperture_signal()
         assert "活跃 2/365 天" in panel._completion_aperture.accessibleDescription()
-        assert "38 条消息证据" in panel._completion_aperture.accessibleDescription()
+        assert "38 条证据片段" in panel._completion_aperture.accessibleDescription()
         assert panel._signal_strip.uses_source_ports()
+        assert panel._signal_strip.uses_evidence_cadence_scanner()
+        assert "38 条证据片段" in panel._signal_strip.accessibleDescription()
         assert panel._metric_rail.accessibleName() == "复盘摘要索引带"
         assert panel._metric_rail.uses_source_ports()
-        assert "38 条消息证据" in panel._metric_rail.accessibleDescription()
+        assert "38 条证据片段" in panel._metric_rail.accessibleDescription()
+        assert "5 个复盘段落" in panel._metric_rail.accessibleDescription()
         assert panel._active_metric.uses_source_ports()
         assert panel._active_metric.uses_replay_coordinate()
         assert panel._active_metric.accessibleDescription() == "活跃天数: 2"
@@ -146,7 +151,7 @@ def test_calendar_panel_empty_history_uses_replay_trail_state(monkeypatch) -> No
         assert panel._empty_trail._signal.uses_source_ports()
         assert panel._empty_trail._signal._timer.isActive()
         assert panel._active_metric._value.text() == "0"
-        assert panel._insight.text() == "第一次复盘完成后，debrief 会把日期、会话证据和总结状态写入轨迹。"
+        assert panel._insight.text() == "第一次复盘完成后，debrief 会把日期、证据片段和总结状态写入轨迹。"
         labels = [child.text() for child in panel._empty_trail.findChildren(QLabel)]
         assert "回到代码复盘完成一次证据线索" in labels
     finally:
@@ -196,7 +201,8 @@ def test_day_summary_dialog_exposes_replay_evidence(monkeypatch) -> None:
     try:
         assert dialog.accessibleName() == "单日复盘详情"
         assert dialog._day_metric_rail.accessibleName() == "单日复盘摘要索引带"
-        assert "42 条消息" in dialog._day_metric_rail.accessibleDescription()
+        assert "42 条证据片段" in dialog._day_metric_rail.accessibleDescription()
+        assert "3 个复盘段落" in dialog._day_metric_rail.accessibleDescription()
         assert dialog._day_metric_rail.uses_source_ports()
         assert dialog._session_metric._value.text() == "3"
         assert dialog._message_metric._value.text() == "42"
@@ -330,11 +336,13 @@ def test_calendar_panel_source_ports_do_not_use_round_glow_language() -> None:
     assert "_paint_calendar_black_field" in source
     assert "_paint_calendar_signal_specks" in source
     assert "_paint_calendar_wire_volume" in source
+    assert "_paint_evidence_cadence_scanner" in source
     assert "_CalendarCompletionAperture" in source
     assert "uses_calendar_black_field" in source
     assert "uses_calendar_motion_accents" in source
     assert "uses_completion_aperture_signal" in source
     assert "uses_replay_coordinate" in source
+    assert "uses_evidence_cadence_scanner" in source
     assert "#111316" not in source
     assert "#2B3037" not in source
 
@@ -372,3 +380,4 @@ def test_calendar_panel_source_ports_do_not_use_round_glow_language() -> None:
     for term in banned_terms:
         assert term not in source
     assert "证据线索" in source
+    assert "证据片段" in source
