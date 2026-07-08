@@ -107,6 +107,9 @@ class ProjectIntakeSignal(QFrame):
     def uses_intake_prism_field(self) -> bool:
         return True
 
+    def uses_source_calibration_gate(self) -> bool:
+        return True
+
     def set_active(self, active: bool) -> None:
         self._active = bool(active)
         self.setAccessibleDescription(
@@ -501,6 +504,7 @@ class ProjectIntakeSignal(QFrame):
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QBrush(field))
         painter.drawRect(rect.adjusted(4, 10, -4, -13))
+        self._paint_source_calibration_gate(painter, rect.adjusted(7, 13, -7, -17))
 
         floor = QRectF(left - 8, rect.bottom() - (18 if self._compact else 24), span + 16, 11 if self._compact else 16)
         floor_line = QLinearGradient(QPointF(floor.left(), floor.center().y()), QPointF(floor.right(), floor.center().y()))
@@ -599,3 +603,52 @@ class ProjectIntakeSignal(QFrame):
                 Qt.AlignmentFlag.AlignCenter,
                 label,
             )
+
+    def _paint_source_calibration_gate(self, painter: QPainter, rect: QRectF) -> None:
+        if rect.width() < 180 or rect.height() < 34:
+            return
+        phase = self._phase if self._active and not theme.reduce_motion_enabled() else 0.0
+        painter.save()
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+
+        edge = QLinearGradient(rect.topLeft(), rect.topRight())
+        edge.setColorAt(0.0, QColor(255, 255, 255, 0))
+        edge.setColorAt(0.34, QColor(246, 248, 250, 14 if self._active else 7))
+        edge.setColorAt(0.72, QColor(214, 232, 238, 8 if self._active else 4))
+        edge.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(edge), 0.52))
+        painter.drawLine(QPointF(rect.left() + 4, rect.top() + 1), QPointF(rect.right() - 4, rect.top() + 1))
+        painter.drawLine(QPointF(rect.left() + 4, rect.bottom() - 1), QPointF(rect.right() - 4, rect.bottom() - 1))
+
+        columns = len(self._ROUTE_STAGES)
+        painter.setPen(QPen(QColor(255, 255, 255, 5 if self._active else 3), 0.42))
+        for index in range(columns):
+            x = rect.left() + rect.width() * index / max(1, columns - 1)
+            painter.drawLine(QPointF(x, rect.top() + 4), QPointF(x, rect.bottom() - 4))
+            for step in range(3):
+                y = rect.top() + 7 + step * max(4.0, rect.height() / 4)
+                hot = index in {0, 1, 2} or (self._active and step == 1)
+                pulse = (1 + math.sin(phase * math.tau + index * 0.74 + step * 0.51)) / 2
+                _paint_signal_pixel(
+                    painter,
+                    QPointF(x, y),
+                    1.6 if hot else 1.1,
+                    QColor(246, 248, 250, (26 if hot else 10) + int(pulse * (16 if hot else 5))),
+                )
+
+        scan_x = rect.left() + rect.width() * phase
+        scan = QLinearGradient(QPointF(scan_x, rect.top()), QPointF(scan_x, rect.bottom()))
+        scan.setColorAt(0.0, QColor(255, 255, 255, 0))
+        scan.setColorAt(0.48, QColor(246, 248, 250, 25 if self._active else 12))
+        scan.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(scan), 0.58))
+        painter.drawLine(QPointF(scan_x, rect.top() + 3), QPointF(scan_x, rect.bottom() - 3))
+
+        lane_y = rect.bottom() - 7
+        lane = QLinearGradient(QPointF(rect.left() + 8, lane_y), QPointF(rect.right() - 8, lane_y))
+        lane.setColorAt(0.0, QColor(255, 255, 255, 0))
+        lane.setColorAt(0.44, QColor(255, 255, 255, 13 if self._active else 7))
+        lane.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(lane), 0.48))
+        painter.drawLine(QPointF(rect.left() + 8, lane_y), QPointF(rect.right() - 8, lane_y))
+        painter.restore()

@@ -52,6 +52,22 @@ def _paint_route_port(painter: QPainter, point: QPointF, *, active: bool) -> Non
     _paint_source_pixel(painter, point, 2.0 if active else 1.4, _alpha(_NODE_HOT if active else _NODE_MID, 112 if active else 58))
 
 
+def _wire_point(center: QPointF, x: float, y: float, z: float, scale: float, phase: float) -> tuple[QPointF, float]:
+    yaw = phase * math.tau
+    pitch = phase * math.tau * 0.38
+    yaw_cos = math.cos(yaw)
+    yaw_sin = math.sin(yaw)
+    pitch_cos = math.cos(pitch)
+    pitch_sin = math.sin(pitch)
+
+    x_yaw = x * yaw_cos + z * yaw_sin
+    z_yaw = -x * yaw_sin + z * yaw_cos
+    y_pitch = y * pitch_cos - z_yaw * pitch_sin
+    z_pitch = y * pitch_sin + z_yaw * pitch_cos
+    depth = 1.0 / (2.3 - z_pitch * 0.38)
+    return QPointF(center.x() + x_yaw * scale * depth, center.y() + y_pitch * scale * depth), z_pitch
+
+
 class DropZone(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -110,8 +126,17 @@ class DropZone(QWidget):
     def uses_black_field_coordinates(self) -> bool:
         return True
 
+    def uses_micro_spark_field(self) -> bool:
+        return True
+
+    def uses_rotating_wire_geometry(self) -> bool:
+        return True
+
     def uses_intake_prism_field(self) -> bool:
         return self._signal.uses_intake_prism_field()
+
+    def uses_source_calibration_gate(self) -> bool:
+        return self._signal.uses_source_calibration_gate()
 
     def showEvent(self, event):  # noqa: N802 - Qt override
         super().showEvent(event)
@@ -193,6 +218,21 @@ class DropZone(QWidget):
                 if checksum in {0, 3}:
                     painter.setBrush(_alpha(_NODE_MID, 10 + checksum * 2))
                     painter.drawRect(x + drift % 6, y, 1, 1)
+        self._paint_micro_spark_field(painter, field)
+        self._paint_rotating_wire_geometry(
+            painter,
+            QPointF(field.left() + field.width() * 0.12, field.bottom() - field.height() * 0.12),
+            field.height() * 0.055,
+            self._phase,
+            alpha=40,
+        )
+        self._paint_rotating_wire_geometry(
+            painter,
+            QPointF(field.right() - field.width() * 0.08, field.top() + field.height() * 0.22),
+            field.height() * 0.047,
+            (self._phase + 0.34) % 1.0,
+            alpha=34,
+        )
 
         bus_y = center_y + 114
         bus_left = width * 0.18
@@ -231,3 +271,73 @@ class DropZone(QWidget):
 
         painter.end()
         super().paintEvent(event)
+
+    def _paint_micro_spark_field(self, painter: QPainter, rect: QRectF) -> None:
+        painter.setPen(Qt.PenStyle.NoPen)
+        points = (
+            (0.18, 0.24, 0.0),
+            (0.27, 0.76, 0.3),
+            (0.39, 0.19, 0.6),
+            (0.52, 0.82, 0.9),
+            (0.63, 0.28, 1.2),
+            (0.72, 0.65, 1.5),
+            (0.84, 0.34, 1.8),
+        )
+        for x_ratio, y_ratio, offset in points:
+            pulse = (1 + math.sin(self._phase * math.tau * 0.82 + offset)) / 2
+            if pulse < 0.14:
+                continue
+            size = 1.0 + pulse * 1.2
+            color = _alpha(_NODE_HOT, int(15 + pulse * 38))
+            _paint_source_pixel(
+                painter,
+                QPointF(rect.left() + rect.width() * x_ratio, rect.top() + rect.height() * y_ratio),
+                size,
+                color,
+            )
+
+    def _paint_rotating_wire_geometry(
+        self,
+        painter: QPainter,
+        center: QPointF,
+        scale: float,
+        phase: float,
+        *,
+        alpha: int,
+    ) -> None:
+        vertices = [
+            (-1.0, -0.7, -0.8),
+            (1.0, -0.7, -0.8),
+            (1.0, 0.7, -0.8),
+            (-1.0, 0.7, -0.8),
+            (-1.0, -0.7, 0.8),
+            (1.0, -0.7, 0.8),
+            (1.0, 0.7, 0.8),
+            (-1.0, 0.7, 0.8),
+        ]
+        projected = [_wire_point(center, x, y, z, scale, phase) for x, y, z in vertices]
+        edges = (
+            (0, 1),
+            (1, 2),
+            (2, 3),
+            (3, 0),
+            (4, 5),
+            (5, 6),
+            (6, 7),
+            (7, 4),
+            (0, 4),
+            (1, 5),
+            (2, 6),
+            (3, 7),
+        )
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        for start, end in edges:
+            point_a, depth_a = projected[start]
+            point_b, depth_b = projected[end]
+            depth_alpha = int(alpha + (depth_a + depth_b + 2.0) * 6)
+            painter.setPen(QPen(_alpha(_NODE_MID, max(12, min(72, depth_alpha))), 0.50))
+            painter.drawLine(point_a, point_b)
+        painter.setPen(Qt.PenStyle.NoPen)
+        for point, depth in projected:
+            painter.setBrush(_alpha(_NODE_HOT, max(14, min(70, int(alpha + depth * 12)))))
+            painter.drawRect(QRectF(point.x() - 0.9, point.y() - 0.9, 1.8, 1.8))
