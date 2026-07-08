@@ -13,6 +13,7 @@ from PySide6.QtWidgets import (
 
 from . import theme
 from .agent_discovery_view import _PixelLabel, _draw_pixel_text, _pixel_text_size
+from .visual_helpers import paint_rotating_wire_geometry, paint_twinkling_star_specks
 
 
 _NODE_DIM = "#777F89"
@@ -448,6 +449,12 @@ class _InlineQuestionSourceSlot(QFrame):
     def uses_source_ports(self) -> bool:
         return True
 
+    def uses_twinkling_star_specks(self) -> bool:
+        return True
+
+    def uses_rotating_wire_geometry(self) -> bool:
+        return True
+
     def _advance(self) -> None:
         if theme.reduce_motion_enabled():
             self._timer.stop()
@@ -481,10 +488,25 @@ class _InlineQuestionSourceSlot(QFrame):
             signal_alpha=27 if active else 10,
             corner=11.0,
         )
+        paint_twinkling_star_specks(
+            painter,
+            rect.adjusted(10, 5, -10, -5),
+            self._phase + 0.17,
+            density=8,
+            tone=tone,
+            signal_alpha=6 if active else 3,
+        )
 
         if rect.width() >= 190:
             glyph = QRectF(rect.right() - 48, rect.top() + 8, 34, rect.height() - 16)
             self._paint_trace_glyph(painter, glyph, tone, active)
+            paint_rotating_wire_geometry(
+                painter,
+                glyph.adjusted(7, 3, -7, -3),
+                self._phase + 0.49,
+                tone=tone,
+                alpha=4 if active else 2,
+            )
         painter.end()
 
     def _paint_trace_glyph(self, painter: QPainter, rect: QRectF, tone: str, active: bool) -> None:
@@ -598,6 +620,12 @@ class _InlineReviewSignal(QFrame):
     def uses_source_ports(self) -> bool:
         return True
 
+    def uses_twinkling_star_specks(self) -> bool:
+        return True
+
+    def uses_rotating_wire_geometry(self) -> bool:
+        return True
+
     def _advance(self) -> None:
         if theme.reduce_motion_enabled():
             self._timer.stop()
@@ -622,6 +650,23 @@ class _InlineReviewSignal(QFrame):
             signal_alpha=22 if self._mode != "error" else 14,
             corner=12.0,
         )
+        tone = _NODE_WARN if self._mode == "error" else _NODE_HOT
+        paint_twinkling_star_specks(
+            painter,
+            rect.adjusted(14, 7, -14, -7),
+            self._phase + 0.24,
+            density=10,
+            tone=tone,
+            signal_alpha=6 if self._mode != "error" else 4,
+        )
+        if rect.width() > 420:
+            paint_rotating_wire_geometry(
+                painter,
+                QRectF(rect.right() - 46, rect.top() + 14, 24, 20),
+                self._phase + 0.37,
+                tone=tone,
+                alpha=4,
+            )
         painter.end()
 
 
@@ -649,6 +694,12 @@ class _InlineReviewSignalPath(QFrame):
     def uses_source_ports(self) -> bool:
         return True
 
+    def uses_twinkling_star_specks(self) -> bool:
+        return True
+
+    def uses_rotating_wire_geometry(self) -> bool:
+        return True
+
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)
         painter = QPainter(self)
@@ -656,6 +707,22 @@ class _InlineReviewSignalPath(QFrame):
         rect = QRectF(self.rect()).adjusted(4, 5, -4, -5)
         floor = rect.adjusted(2, 8, -2, -5)
         self._paint_floor(painter, floor)
+        tone = _NODE_WARN if self._mode == "error" else _NODE_HOT
+        paint_twinkling_star_specks(
+            painter,
+            floor.adjusted(7, 4, -7, -4),
+            self._phase + 0.12,
+            density=6,
+            tone=tone,
+            signal_alpha=4,
+        )
+        paint_rotating_wire_geometry(
+            painter,
+            QRectF(floor.right() - 24, floor.top() + 6, 18, 15),
+            self._phase + 0.53,
+            tone=tone,
+            alpha=3,
+        )
         self._paint_signal(painter, floor)
         painter.end()
 
@@ -795,12 +862,34 @@ class _InlineReviewRecoveryField(QFrame):
         self._message.setText(detail)
         self.setAccessibleDescription(f"段落复盘中断: {detail}")
 
+    def uses_twinkling_star_specks(self) -> bool:
+        return True
+
+    def uses_rotating_wire_geometry(self) -> bool:
+        return True
+
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, False)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
         _paint_source_field(painter, rect, fill_alpha=5, frame_alpha=16, signal_alpha=18, corner=12.0)
+        paint_twinkling_star_specks(
+            painter,
+            rect.adjusted(14, 8, -14, -8),
+            0.76,
+            density=12,
+            tone=_NODE_WARN,
+            signal_alpha=4,
+        )
+        if rect.width() > 360:
+            paint_rotating_wire_geometry(
+                painter,
+                QRectF(rect.right() - 42, rect.top() + 12, 24, 20),
+                0.29,
+                tone=_NODE_WARN,
+                alpha=4,
+            )
         painter.end()
 
 
@@ -907,7 +996,29 @@ class InlineReviewWidget(QFrame):
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
 
         _paint_source_field(painter, rect, fill_alpha=5, frame_alpha=17, signal_alpha=24, corner=14.0)
+        paint_twinkling_star_specks(
+            painter,
+            rect.adjusted(18, 10, -18, -10),
+            0.42,
+            density=14,
+            tone=_NODE_HOT,
+            signal_alpha=3,
+        )
+        if rect.width() > 520:
+            paint_rotating_wire_geometry(
+                painter,
+                QRectF(rect.right() - 52, rect.top() + 18, 26, 22),
+                0.64,
+                tone=_NODE_MID,
+                alpha=3,
+            )
         painter.end()
+
+    def uses_twinkling_star_specks(self) -> bool:
+        return True
+
+    def uses_rotating_wire_geometry(self) -> bool:
+        return True
 
     def _status_qss(self, color: str, background: str) -> str:
         return (
