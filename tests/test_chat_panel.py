@@ -36,18 +36,23 @@ def test_chat_panel_composer_scope_and_send(monkeypatch) -> None:
         assert isinstance(panel._view, _ReplayLedgerView)
         assert panel._view.accessibleName() == "AI 复盘源流"
         assert panel._view.uses_source_ports()
+        assert panel._view.uses_black_field_lumen()
         assert panel._view.document().documentMargin() == 14
         assert isinstance(panel._send_btn, _SendNodeButton)
         assert isinstance(panel._quick_btn, _LineExplainCommandButton)
         assert panel._lens.uses_source_ports()
         assert panel._composer.uses_source_ports()
+        assert panel._composer.uses_black_field_lumen()
         assert panel.uses_replay_black_field()
         assert panel.uses_replay_motion_accents()
+        assert panel.uses_black_field_lumen()
         assert panel.uses_shared_micro_scene_accents()
         assert panel.uses_twinkling_star_specks()
         assert panel.uses_rotating_wire_geometry()
         assert panel._composer_route.uses_source_ports()
+        assert panel._composer_route.uses_black_field_lumen()
         assert panel._input_shell.uses_source_ports()
+        assert panel._input_shell.uses_black_field_lumen()
         assert panel._input_shell.uses_twinkling_star_specks()
         assert panel._input_shell.uses_rotating_wire_geometry()
         assert panel._send_btn.uses_source_port()
@@ -245,9 +250,11 @@ def test_chat_panel_thinking_uses_replay_signal(monkeypatch) -> None:
         assert panel._thinking_signal._title_label.text() == "复盘信号生成中"
         assert "第 12 行" in panel._thinking_signal._meta_label.text()
         assert panel._thinking_signal.uses_source_ports()
+        assert panel._thinking_signal.uses_black_field_lumen()
         assert panel._thinking_signal.uses_twinkling_star_specks()
         assert panel._thinking_signal.uses_rotating_wire_geometry()
         assert panel._thinking_signal._trace.uses_source_ports()
+        assert panel._thinking_signal._trace.uses_black_field_lumen()
         assert panel._thinking_signal._trace.uses_twinkling_star_specks()
         assert panel._thinking_signal._trace.uses_rotating_wire_geometry()
         assert panel._thinking_signal._timer.isActive()
@@ -319,12 +326,14 @@ def test_chat_panel_replay_signal_uses_hard_source_trace_language() -> None:
     assert "_paint_replay_black_field" in source
     assert "_paint_replay_motion_accents" in source
     assert "_paint_replay_wire_space" in source
+    assert "paint_black_field_lumen" in source
     assert "paint_micro_scene_accents" in source
     assert "paint_twinkling_star_specks" in source
     assert "paint_rotating_wire_geometry" in source
     assert "_ReplayLedgerView" in source
     assert "uses_replay_black_field" in source
     assert "uses_replay_motion_accents" in source
+    assert "uses_black_field_lumen" in source
     assert "uses_shared_micro_scene_accents" in source
     assert "uses_twinkling_star_specks" in source
     assert "uses_rotating_wire_geometry" in source

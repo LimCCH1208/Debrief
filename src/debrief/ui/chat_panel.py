@@ -20,6 +20,7 @@ from . import theme
 from .agent_discovery_view import _PixelLabel, _draw_pixel_text, _pixel_text_size
 from .explanation_card import ExplanationField
 from .visual_helpers import (
+    paint_black_field_lumen,
     paint_micro_scene_accents,
     paint_rotating_wire_geometry,
     paint_twinkling_star_specks,
@@ -177,6 +178,14 @@ def _paint_source_field(
         active=frame_alpha >= 28,
         fill_alpha=fill_alpha,
         edge_alpha=max(7, min(24, frame_alpha)),
+    )
+    paint_black_field_lumen(
+        painter,
+        rect.adjusted(1.5, 1.5, -1.5, -1.5),
+        0.16 + min(0.34, signal_alpha / 120.0),
+        tone="#D6E8EE",
+        intensity=min(0.20, max(0.06, signal_alpha / 150.0)),
+        upper_bias=0.32,
     )
     edge = QLinearGradient(QPointF(rect.left() + 10, rect.top()), QPointF(rect.right() - 10, rect.top()))
     edge.setColorAt(0.0, QColor(255, 255, 255, 0))
@@ -343,6 +352,9 @@ class _ComposerSourceField(QFrame):
     def uses_source_ports(self) -> bool:
         return True
 
+    def uses_black_field_lumen(self) -> bool:
+        return True
+
     def uses_twinkling_star_specks(self) -> bool:
         return True
 
@@ -507,6 +519,9 @@ class _ComposerRouteStrip(QFrame):
     def uses_source_ports(self) -> bool:
         return True
 
+    def uses_black_field_lumen(self) -> bool:
+        return True
+
     def set_bound_line(self, line: int | None) -> None:
         self._bound_line = line if line and line > 0 else None
         if self._bound_line:
@@ -578,6 +593,9 @@ class _ChatComposerFrame(QFrame):
         self.setStyleSheet("QFrame#ChatComposer { background: transparent; border: none; } QLabel { background: transparent; }")
 
     def uses_source_ports(self) -> bool:
+        return True
+
+    def uses_black_field_lumen(self) -> bool:
         return True
 
     def set_bound_line(self, line: int | None) -> None:
@@ -720,6 +738,9 @@ class _ReplayLedgerView(QTextBrowser):
     def uses_source_ports(self) -> bool:
         return True
 
+    def uses_black_field_lumen(self) -> bool:
+        return True
+
     def paintEvent(self, event):  # noqa: N802 - Qt override
         painter = QPainter(self.viewport())
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
@@ -727,6 +748,14 @@ class _ReplayLedgerView(QTextBrowser):
         if rect.width() > 0 and rect.height() > 0:
             painter.fillRect(rect, QColor(0, 1, 2))
             _paint_source_surface(painter, rect, fill_alpha=1, edge_alpha=7)
+            paint_black_field_lumen(
+                painter,
+                rect.adjusted(2.0, 2.0, -2.0, -2.0),
+                0.27,
+                tone="#D6E8EE",
+                intensity=0.16,
+                upper_bias=0.30,
+            )
 
             field = rect.adjusted(16, 14, -16, -14)
             painter.setPen(QPen(QColor(255, 255, 255, 5), 0.5))
@@ -964,6 +993,9 @@ class _ChatReplayTrace(QWidget):
     def uses_source_ports(self) -> bool:
         return True
 
+    def uses_black_field_lumen(self) -> bool:
+        return True
+
     def uses_twinkling_star_specks(self) -> bool:
         return True
 
@@ -985,6 +1017,14 @@ class _ChatReplayTrace(QWidget):
         painter.setPen(QPen(QColor(255, 255, 255, 20), 0.8))
         painter.setBrush(QColor(2, 3, 5, 154))
         painter.drawRect(floor)
+        paint_black_field_lumen(
+            painter,
+            floor.adjusted(2.0, 2.0, -2.0, -2.0),
+            self._phase + 0.17,
+            tone="#D6E8EE",
+            intensity=0.18 if self._mode == "running" else 0.10,
+            upper_bias=0.35,
+        )
         paint_twinkling_star_specks(
             painter,
             floor.adjusted(8.0, 5.0, -8.0, -5.0),
@@ -1129,6 +1169,9 @@ class _ChatReplaySignal(QFrame):
     def uses_source_ports(self) -> bool:
         return True
 
+    def uses_black_field_lumen(self) -> bool:
+        return True
+
     def uses_twinkling_star_specks(self) -> bool:
         return True
 
@@ -1201,6 +1244,14 @@ class _ChatReplaySignal(QFrame):
             fill_alpha=5,
             frame_alpha=15,
             signal_alpha=22 if self._mode != "error" else 14,
+        )
+        paint_black_field_lumen(
+            painter,
+            rect.adjusted(3.0, 3.0, -3.0, -3.0),
+            self._phase + 0.21,
+            tone="#D6E8EE",
+            intensity=0.22 if self._mode == "running" else 0.12,
+            upper_bias=0.28,
         )
         paint_twinkling_star_specks(
             painter,
@@ -1344,6 +1395,9 @@ class ChatPanel(QWidget):
     def uses_replay_motion_accents(self) -> bool:
         return True
 
+    def uses_black_field_lumen(self) -> bool:
+        return True
+
     def uses_shared_micro_scene_accents(self) -> bool:
         return True
 
@@ -1420,10 +1474,19 @@ class ChatPanel(QWidget):
 
     def _paint_replay_black_field(self, painter: QPainter, content: QRectF) -> None:
         base = QLinearGradient(content.topLeft(), content.bottomRight())
-        base.setColorAt(0.0, QColor(6, 7, 8, 240))
-        base.setColorAt(0.40, QColor(1, 2, 2, 250))
+        base.setColorAt(0.0, QColor(8, 8, 7, 246))
+        base.setColorAt(0.40, QColor(2, 3, 3, 252))
         base.setColorAt(1.0, QColor(0, 0, 0, 255))
         painter.fillRect(content, QBrush(base))
+        phase = 0.0 if theme.reduce_motion_enabled() else self._ambient_phase
+        paint_black_field_lumen(
+            painter,
+            content.adjusted(2.0, 1.0, -2.0, -1.0),
+            phase + 0.14,
+            tone="#D6E8EE",
+            intensity=0.62,
+            upper_bias=0.24,
+        )
 
         sweep = QLinearGradient(
             QPointF(content.left() + content.width() * 0.06, content.top() + content.height() * 0.08),
