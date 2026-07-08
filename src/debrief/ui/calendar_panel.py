@@ -25,11 +25,11 @@ from .visual_helpers import paint_black_field_lumen, paint_rotating_wire_geometr
 
 # 5 级强度色 (透明度递增): monochrome pixel-lab density, not category color.
 _HEAT_COLORS = [
-    QColor(24, 26, 29, 220),
-    QColor(58, 62, 68, 214),
-    QColor(94, 100, 109, 224),
-    QColor(138, 146, 156, 236),
-    QColor(207, 214, 222, 246),
+    QColor(18, 20, 22, 196),
+    QColor(39, 43, 47, 188),
+    QColor(62, 68, 74, 198),
+    QColor(92, 100, 108, 210),
+    QColor(152, 162, 172, 228),
 ]
 
 
@@ -56,15 +56,15 @@ def _paint_source_port(
     alpha: int = 78,
 ) -> None:
     field = QLinearGradient(port.topLeft(), port.bottomRight())
-    field.setColorAt(0.0, QColor(255, 255, 255, 5 if active else 2))
-    field.setColorAt(0.48, _alpha(tone, 11 if active else 4))
+    field.setColorAt(0.0, QColor(255, 255, 255, 3 if active else 1))
+    field.setColorAt(0.48, _alpha(tone, 7 if active else 2))
     field.setColorAt(1.0, QColor(255, 255, 255, 0))
     painter.setPen(Qt.PenStyle.NoPen)
     painter.setBrush(QBrush(field))
     painter.drawRect(port.adjusted(-2.0, -2.0, 2.0, 2.0))
 
     painter.setBrush(Qt.BrushStyle.NoBrush)
-    painter.setPen(QPen(_alpha(tone, min(150, alpha + (28 if emphasis else 0))), 0.66 if emphasis else 0.54))
+    painter.setPen(QPen(_alpha(tone, min(96, alpha + (16 if emphasis else 0))), 0.50 if emphasis else 0.38))
     corner = min(4.2, port.width() * 0.26, port.height() * 0.48)
     painter.drawLine(port.topLeft(), QPointF(port.left() + corner, port.top()))
     painter.drawLine(port.topLeft(), QPointF(port.left(), port.top() + corner))
@@ -77,16 +77,16 @@ def _paint_source_port(
 
     lane = QLinearGradient(QPointF(port.left() - 7, port.center().y()), QPointF(port.right() + 7, port.center().y()))
     lane.setColorAt(0.0, QColor(255, 255, 255, 0))
-    lane.setColorAt(0.5, _alpha(tone, 24 if emphasis else 12))
+    lane.setColorAt(0.5, _alpha(tone, 13 if emphasis else 6))
     lane.setColorAt(1.0, QColor(255, 255, 255, 0))
-    painter.setPen(QPen(QBrush(lane), 0.48))
+    painter.setPen(QPen(QBrush(lane), 0.32))
     painter.drawLine(QPointF(port.left() - 7, port.center().y()), QPointF(port.right() + 7, port.center().y()))
 
     _paint_signal_pixel(
         painter,
         port.center(),
-        2.6 if emphasis else 1.8,
-        _alpha(tone, 134 if emphasis else (86 if active else 42)),
+        2.0 if emphasis else 1.4,
+        _alpha(tone, 76 if emphasis else (48 if active else 24)),
     )
 
 
@@ -100,15 +100,15 @@ def _paint_replay_source_field(
     phase: float = 0.0,
 ) -> None:
     base = QColor(theme.BG_ELEVATED if active else theme.BG_PANEL)
-    base.setAlpha(min(168, 76 + fill_alpha * 7 + (34 if active else 0)))
+    base.setAlpha(min(132, 54 + fill_alpha * 5 + (22 if active else 0)))
     painter.setPen(Qt.PenStyle.NoPen)
     painter.setBrush(base)
     painter.drawRect(rect)
 
     field_wash = QLinearGradient(rect.topLeft(), rect.bottomRight())
-    field_wash.setColorAt(0.0, QColor(255, 255, 255, min(22, fill_alpha + (10 if active else 3))))
-    field_wash.setColorAt(0.52, QColor(255, 255, 255, max(2, fill_alpha // 2)))
-    field_wash.setColorAt(1.0, QColor(0, 0, 0, 28 if active else 20))
+    field_wash.setColorAt(0.0, QColor(255, 255, 255, min(12, fill_alpha + (5 if active else 1))))
+    field_wash.setColorAt(0.52, QColor(255, 255, 255, max(1, fill_alpha // 3)))
+    field_wash.setColorAt(1.0, QColor(0, 0, 0, 18 if active else 12))
     painter.setBrush(QBrush(field_wash))
     painter.drawRect(rect.adjusted(0.4, 0.4, -0.4, -0.4))
     paint_black_field_lumen(
@@ -116,14 +116,14 @@ def _paint_replay_source_field(
         rect.adjusted(1.2, 1.2, -1.2, -1.2),
         phase,
         tone="#D6E8EE",
-        intensity=0.44 if active else 0.28,
+        intensity=0.24 if active else 0.16,
         upper_bias=0.25,
     )
 
     painter.setBrush(Qt.BrushStyle.NoBrush)
-    painter.setPen(QPen(QColor(255, 255, 255, edge_alpha + (10 if active else 0)), 0.74))
+    painter.setPen(QPen(QColor(255, 255, 255, edge_alpha + (5 if active else 0)), 0.52))
     painter.drawRect(rect)
-    _paint_replay_scan_spine(painter, rect, signal_alpha=edge_alpha + (8 if active else 0))
+    _paint_replay_scan_spine(painter, rect, signal_alpha=edge_alpha + (4 if active else 0))
 
 
 def _paint_replay_scan_spine(
@@ -137,10 +137,10 @@ def _paint_replay_scan_spine(
         QPointF(rect.right() - 12, rect.bottom() - 1.4),
     )
     bottom.setColorAt(0.0, QColor(255, 255, 255, 0))
-    bottom.setColorAt(0.24, QColor(255, 255, 255, max(2, signal_alpha // 3)))
-    bottom.setColorAt(0.72, QColor(186, 224, 244, max(2, signal_alpha // 4)))
+    bottom.setColorAt(0.24, QColor(255, 255, 255, max(1, signal_alpha // 4)))
+    bottom.setColorAt(0.72, QColor(186, 224, 244, max(1, signal_alpha // 5)))
     bottom.setColorAt(1.0, QColor(255, 255, 255, 0))
-    painter.setPen(QPen(QBrush(bottom), 0.56))
+    painter.setPen(QPen(QBrush(bottom), 0.38))
     painter.drawLine(
         QPointF(rect.left() + 12, rect.bottom() - 1.4),
         QPointF(rect.right() - 12, rect.bottom() - 1.4),
@@ -151,21 +151,21 @@ def _paint_replay_scan_spine(
         QPointF(rect.left() + 2.0, rect.bottom() - 13),
     )
     spine.setColorAt(0.0, QColor(255, 255, 255, 0))
-    spine.setColorAt(0.42, QColor(238, 242, 244, max(5, signal_alpha)))
-    spine.setColorAt(0.70, QColor(186, 224, 244, max(2, signal_alpha // 2)))
+    spine.setColorAt(0.42, QColor(238, 242, 244, max(3, signal_alpha // 2)))
+    spine.setColorAt(0.70, QColor(186, 224, 244, max(1, signal_alpha // 3)))
     spine.setColorAt(1.0, QColor(255, 255, 255, 0))
     painter.setPen(Qt.PenStyle.NoPen)
     painter.setBrush(QBrush(spine))
     painter.drawRect(
-        QRectF(rect.left() + 2.0, rect.top() + 13, 1.0, max(1.0, rect.height() - 26))
+        QRectF(rect.left() + 2.0, rect.top() + 13, 0.56, max(1.0, rect.height() - 26))
     )
 
 
 def _paint_calendar_black_field(painter: QPainter, rect: QRectF, phase: float) -> None:
     base = QLinearGradient(rect.topLeft(), rect.bottomRight())
-    base.setColorAt(0.0, QColor(6, 7, 8, 255))
-    base.setColorAt(0.44, QColor(1, 2, 3, 255))
-    base.setColorAt(1.0, QColor(0, 0, 0, 255))
+    base.setColorAt(0.0, QColor(13, 14, 14, 255))
+    base.setColorAt(0.44, QColor(7, 8, 8, 255))
+    base.setColorAt(1.0, QColor(3, 4, 5, 255))
     painter.fillRect(rect, QBrush(base))
 
     upper = QLinearGradient(
@@ -173,8 +173,8 @@ def _paint_calendar_black_field(painter: QPainter, rect: QRectF, phase: float) -
         QPointF(rect.left() + rect.width() * 0.82, rect.top() + rect.height() * 0.18),
     )
     upper.setColorAt(0.0, QColor(255, 255, 255, 0))
-    upper.setColorAt(0.42, QColor(229, 240, 246, 8))
-    upper.setColorAt(0.70, QColor(174, 231, 255, 3))
+    upper.setColorAt(0.42, QColor(229, 240, 246, 4))
+    upper.setColorAt(0.70, QColor(174, 231, 255, 2))
     upper.setColorAt(1.0, QColor(255, 255, 255, 0))
     painter.setPen(Qt.PenStyle.NoPen)
     painter.setBrush(QBrush(upper))
@@ -191,7 +191,7 @@ def _paint_calendar_black_field(painter: QPainter, rect: QRectF, phase: float) -
         rect.adjusted(10.0, 8.0, -10.0, -10.0),
         phase + 0.12,
         tone="#D6E8EE",
-        intensity=0.60,
+        intensity=0.32,
         upper_bias=0.20,
     )
 
@@ -200,7 +200,7 @@ def _paint_calendar_black_field(painter: QPainter, rect: QRectF, phase: float) -
         QPointF(rect.right() - rect.width() * 0.18, rect.bottom() - rect.height() * 0.18),
     )
     lower.setColorAt(0.0, QColor(255, 255, 255, 0))
-    lower.setColorAt(0.50, QColor(180, 212, 224, 3))
+    lower.setColorAt(0.50, QColor(180, 212, 224, 1))
     lower.setColorAt(1.0, QColor(255, 255, 255, 0))
     painter.setBrush(QBrush(lower))
     painter.drawRect(
@@ -215,16 +215,16 @@ def _paint_calendar_black_field(painter: QPainter, rect: QRectF, phase: float) -
     scan_y = rect.top() + rect.height() * (0.18 + math.sin(phase * math.tau) * 0.014)
     signal = QLinearGradient(QPointF(rect.left() + 24, scan_y), QPointF(rect.right() - 24, scan_y))
     signal.setColorAt(0.0, QColor(255, 255, 255, 0))
-    signal.setColorAt(0.34, QColor(255, 255, 255, 11))
-    signal.setColorAt(0.66, QColor(174, 231, 255, 4))
+    signal.setColorAt(0.34, QColor(255, 255, 255, 5))
+    signal.setColorAt(0.66, QColor(174, 231, 255, 2))
     signal.setColorAt(1.0, QColor(255, 255, 255, 0))
-    painter.setPen(QPen(QBrush(signal), 0.60))
+    painter.setPen(QPen(QBrush(signal), 0.34))
     painter.drawLine(QPointF(rect.left() + 24, scan_y), QPointF(rect.right() - 24, scan_y))
 
     fade = QLinearGradient(QPointF(rect.center().x(), rect.top()), QPointF(rect.center().x(), rect.bottom()))
     fade.setColorAt(0.0, QColor(0, 0, 0, 0))
-    fade.setColorAt(0.58, QColor(0, 0, 0, 70))
-    fade.setColorAt(1.0, QColor(0, 0, 0, 218))
+    fade.setColorAt(0.58, QColor(0, 0, 0, 48))
+    fade.setColorAt(1.0, QColor(0, 0, 0, 176))
     painter.setPen(Qt.PenStyle.NoPen)
     painter.setBrush(QBrush(fade))
     painter.drawRect(rect)
@@ -253,25 +253,25 @@ def _paint_calendar_signal_specks(
     )
     painter.setRenderHint(QPainter.RenderHint.Antialiasing, False)
     painter.setPen(Qt.PenStyle.NoPen)
-    threshold = 0.18 + (1.0 - max(0.0, min(1.0, density))) * 0.22
+    threshold = 0.28 + (1.0 - max(0.0, min(1.0, density))) * 0.28
     for index, (rx, ry, seed) in enumerate(marks):
         pulse = (1 + math.sin((phase + seed) * math.tau + index * 0.39)) / 2
         if pulse < threshold:
             continue
-        x = rect.left() + rect.width() * rx + math.sin((phase + seed * 0.37) * math.tau) * 1.6
-        y = rect.top() + rect.height() * ry + math.cos((phase + seed * 0.43) * math.tau) * 1.2
-        alpha = 5 + int(pulse * 22 * max(0.35, min(1.0, density)))
+        x = rect.left() + rect.width() * rx + math.sin((phase + seed * 0.37) * math.tau) * 0.9
+        y = rect.top() + rect.height() * ry + math.cos((phase + seed * 0.43) * math.tau) * 0.7
+        alpha = 2 + int(pulse * 9 * max(0.30, min(1.0, density)))
         tone = QColor(214, 232, 238, alpha)
         if index in {4, 9}:
-            tone = QColor(174, 231, 255, alpha + 4)
-        size = 1.0 + (0.7 if pulse > 0.80 else 0.0)
+            tone = QColor(174, 231, 255, alpha + 2)
+        size = 0.9 + (0.45 if pulse > 0.82 else 0.0)
         painter.setBrush(tone)
         painter.drawRect(QRectF(x - size / 2, y - size / 2, size, size))
         if pulse > 0.88:
             painter.setBrush(Qt.BrushStyle.NoBrush)
-            painter.setPen(QPen(QColor(255, 255, 255, min(40, tone.alpha() + 10)), 0.36))
-            painter.drawLine(QPointF(x - 2.4, y), QPointF(x + 2.4, y))
-            painter.drawLine(QPointF(x, y - 2.4), QPointF(x, y + 2.4))
+            painter.setPen(QPen(QColor(255, 255, 255, min(20, tone.alpha() + 5)), 0.30))
+            painter.drawLine(QPointF(x - 1.8, y), QPointF(x + 1.8, y))
+            painter.drawLine(QPointF(x, y - 1.8), QPointF(x, y + 1.8))
             painter.setPen(Qt.PenStyle.NoPen)
     painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
 
@@ -322,14 +322,14 @@ def _paint_calendar_wire_volume(painter: QPainter, center: QPointF, scale: float
         point_a, depth_a = projected[start]
         point_b, depth_b = projected[end]
         depth = (depth_a + depth_b) / 2
-        alpha = 7 + int((depth + 1.0) * 9)
-        painter.setPen(QPen(QColor(214, 232, 238, max(6, min(alpha, 30))), 0.46))
+        alpha = 3 + int((depth + 1.0) * 4)
+        painter.setPen(QPen(QColor(214, 232, 238, max(3, min(alpha, 12))), 0.34))
         painter.drawLine(point_a, point_b)
     painter.setPen(Qt.PenStyle.NoPen)
     for point, depth in projected:
-        alpha = 9 + int((depth + 1.0) * 8)
-        painter.setBrush(QColor(246, 248, 250, max(8, min(alpha, 29))))
-        painter.drawRect(QRectF(point.x() - 0.75, point.y() - 0.75, 1.5, 1.5))
+        alpha = 4 + int((depth + 1.0) * 4)
+        painter.setBrush(QColor(246, 248, 250, max(4, min(alpha, 14))))
+        painter.drawRect(QRectF(point.x() - 0.6, point.y() - 0.6, 1.2, 1.2))
 
 
 class _DaySummaryCloseCommandButton(QPushButton):
@@ -678,6 +678,9 @@ class _CalendarMetric(QFrame):
     def uses_replay_coordinate(self) -> bool:
         return True
 
+    def uses_quiet_replay_history_workspace(self) -> bool:
+        return True
+
     def use_rail_style(self) -> None:
         self.setStyleSheet("QFrame#CalendarMetric { background: transparent; border: none; }")
         self._value.setStyleSheet(
@@ -699,16 +702,16 @@ class _CalendarMetric(QFrame):
 
         top = QLinearGradient(QPointF(rect.left() + 8, rect.top()), QPointF(rect.right() - 8, rect.top()))
         top.setColorAt(0.0, QColor(255, 255, 255, 0))
-        top.setColorAt(0.34, _alpha(tone, 18 if active else 8))
+        top.setColorAt(0.34, _alpha(tone, 11 if active else 4))
         top.setColorAt(1.0, QColor(255, 255, 255, 0))
-        painter.setPen(QPen(QBrush(top), 0.58))
+        painter.setPen(QPen(QBrush(top), 0.38))
         painter.drawLine(QPointF(rect.left() + 8, rect.top() + 0.7), QPointF(rect.right() - 8, rect.top() + 0.7))
 
         bottom = QLinearGradient(QPointF(rect.left() + 8, rect.bottom()), QPointF(rect.right() - 8, rect.bottom()))
         bottom.setColorAt(0.0, QColor(255, 255, 255, 0))
-        bottom.setColorAt(0.42, QColor(255, 255, 255, 13 if active else 6))
+        bottom.setColorAt(0.42, QColor(255, 255, 255, 7 if active else 3))
         bottom.setColorAt(1.0, QColor(255, 255, 255, 0))
-        painter.setPen(QPen(QBrush(bottom), 0.52))
+        painter.setPen(QPen(QBrush(bottom), 0.34))
         painter.drawLine(QPointF(rect.left() + 8, rect.bottom() - 0.8), QPointF(rect.right() - 8, rect.bottom() - 0.8))
 
         port = QRectF(rect.left() + 10.0, rect.center().y() - 6.4, 20.0, 12.8)
@@ -718,17 +721,17 @@ class _CalendarMetric(QFrame):
             active=active,
             emphasis=self._active,
             tone=tone,
-            alpha=86 if self._active else 46,
+            alpha=58 if self._active else 26,
         )
         font = QFont(theme.FONT_MONO.split(",")[0].strip(' "'))
         font.setPointSize(6)
         font.setBold(True)
         painter.setFont(font)
-        painter.setPen(_alpha(tone, 158 if self._active else 82))
+        painter.setPen(_alpha(tone, 126 if self._active else 58))
         painter.drawText(port.adjusted(-1, 0, 1, 0), Qt.AlignmentFlag.AlignCenter, _metric_source_code(self._label_text))
 
         rail_y = rect.bottom() - 5.2
-        painter.setPen(QPen(_alpha(tone, 26 if active else 10), 0.48))
+        painter.setPen(QPen(_alpha(tone, 13 if active else 5), 0.32))
         painter.drawLine(QPointF(rect.left() + 38.0, rail_y), QPointF(rect.right() - 9.0, rail_y))
         for index in range(3):
             x = rect.left() + 38.0 + (rect.width() - 48.0) * index / 2
@@ -736,7 +739,7 @@ class _CalendarMetric(QFrame):
                 painter,
                 QPointF(x, rail_y),
                 1.8 if self._active and index == 2 else 1.2,
-                _alpha(tone, 74 if self._active and index == 2 else 26),
+                _alpha(tone, 42 if self._active and index == 2 else 12),
             )
         painter.end()
 
@@ -759,6 +762,9 @@ class _CalendarMetricRail(QFrame):
     def uses_black_field_lumen(self) -> bool:
         return True
 
+    def uses_quiet_replay_history_workspace(self) -> bool:
+        return True
+
     def paintEvent(self, ev):  # noqa: N802 - Qt override
         super().paintEvent(ev)
         painter = QPainter(self)
@@ -769,18 +775,18 @@ class _CalendarMetricRail(QFrame):
 
         top_light = QLinearGradient(QPointF(rect.left() + 14, rect.top()), QPointF(rect.right() - 14, rect.top()))
         top_light.setColorAt(0.0, QColor(255, 255, 255, 0))
-        top_light.setColorAt(0.50, QColor(255, 255, 255, 16))
+        top_light.setColorAt(0.50, QColor(255, 255, 255, 8))
         top_light.setColorAt(1.0, QColor(255, 255, 255, 0))
-        painter.setPen(QPen(QBrush(top_light), 0.62))
+        painter.setPen(QPen(QBrush(top_light), 0.38))
         painter.drawLine(QPointF(rect.left() + 14, rect.top() + 1.2), QPointF(rect.right() - 14, rect.top() + 1.2))
 
         for idx in range(1, self._segments):
             x = rect.left() + rect.width() * idx / self._segments
             divider = QLinearGradient(QPointF(x, rect.top() + 10), QPointF(x, rect.bottom() - 10))
             divider.setColorAt(0.0, QColor(255, 255, 255, 0))
-            divider.setColorAt(0.52, QColor(255, 255, 255, 12))
+            divider.setColorAt(0.52, QColor(255, 255, 255, 6))
             divider.setColorAt(1.0, QColor(255, 255, 255, 0))
-            painter.setPen(QPen(QBrush(divider), 0.65))
+            painter.setPen(QPen(QBrush(divider), 0.36))
             painter.drawLine(QPointF(x, rect.top() + 10), QPointF(x, rect.bottom() - 10))
 
         painter.end()
@@ -824,6 +830,9 @@ class _ReplaySignalStrip(QFrame):
     def uses_rotating_wire_geometry(self) -> bool:
         return True
 
+    def uses_quiet_replay_history_workspace(self) -> bool:
+        return True
+
     def set_animation_phase(self, phase: float) -> None:
         self._phase = float(phase or 0.0) % 1.0
         self.update()
@@ -840,16 +849,16 @@ class _ReplaySignalStrip(QFrame):
             painter,
             rect.adjusted(12.0, 10.0, -12.0, -10.0),
             phase + 0.11,
-            density=13,
+            density=6,
             tone="#D6E8EE",
-            signal_alpha=6,
+            signal_alpha=2,
         )
         paint_rotating_wire_geometry(
             painter,
             QRectF(rect.right() - 70.0, rect.top() + 10.0, 34.0, 27.0),
             phase + 0.29,
             tone="#D6E8EE",
-            alpha=5,
+            alpha=2,
         )
 
         _draw_pixel_text(
@@ -857,7 +866,7 @@ class _ReplaySignalStrip(QFrame):
             QPointF(rect.left() + 13, rect.top() + 10),
             "REPLAY SIGNAL",
             scale=1,
-            color=QColor(205, 212, 220, 210),
+            color=QColor(168, 176, 186, 174),
         )
 
         meta = (
@@ -868,7 +877,7 @@ class _ReplaySignalStrip(QFrame):
         label_font.setPointSize(8)
         label_font.setBold(False)
         painter.setFont(label_font)
-        painter.setPen(QColor(theme.FG_FAINT))
+        painter.setPen(QColor(142, 150, 160, 188))
         painter.drawText(
             QRectF(rect.left() + 12, rect.top() + 23, rect.width() - 24, 13),
             Qt.AlignmentFlag.AlignLeft,
@@ -876,7 +885,7 @@ class _ReplaySignalStrip(QFrame):
         )
 
         plot = rect.adjusted(12, 39, -12, -11)
-        painter.setPen(QPen(QColor(255, 255, 255, 12), 0.8))
+        painter.setPen(QPen(QColor(255, 255, 255, 5), 0.46))
         painter.drawLine(QPointF(plot.left(), plot.center().y()), QPointF(plot.right(), plot.center().y()))
         self._paint_evidence_cadence_scanner(painter, plot, max(self._samples) if self._samples else 0)
 
@@ -886,16 +895,16 @@ class _ReplaySignalStrip(QFrame):
             span = plot.width()
             for row in range(3):
                 y = plot.top() + plot.height() * (row + 1) / 4
-                painter.setPen(QPen(QColor(255, 255, 255, 10 + row * 5), 0.8))
+                painter.setPen(QPen(QColor(255, 255, 255, 4 + row * 2), 0.42))
                 painter.drawLine(QPointF(plot.left(), y), QPointF(plot.right(), y))
-            painter.setPen(QPen(QColor(255, 255, 255, 38), 1.0))
+            painter.setPen(QPen(QColor(255, 255, 255, 16), 0.62))
             for index in range(6):
                 x = plot.left() + span * index / 5
                 top = center.y() - 4 - math.sin(index * math.pi / 2.5) * 5
                 bottom = center.y() + 4 + math.sin(index * math.pi / 2.5) * 5
                 painter.drawLine(QPointF(x, top), QPointF(x, bottom))
-                _paint_signal_pixel(painter, QPointF(x, top), 2.2, QColor(255, 255, 255, 92))
-                _paint_signal_pixel(painter, QPointF(x, bottom), 2.2, QColor(255, 255, 255, 92))
+                _paint_signal_pixel(painter, QPointF(x, top), 1.5, QColor(255, 255, 255, 46))
+                _paint_signal_pixel(painter, QPointF(x, bottom), 1.5, QColor(255, 255, 255, 46))
             painter.setPen(QPen(QColor(theme.FG_FAINT), 1))
             painter.drawText(plot, Qt.AlignmentFlag.AlignCenter, "轨迹信号待接入")
             painter.end()
@@ -917,11 +926,11 @@ class _ReplaySignalStrip(QFrame):
                 mid_x = (prev.x() + point.x()) / 2
                 path.cubicTo(QPointF(mid_x, prev.y()), QPointF(mid_x, point.y()), point)
 
-        trace_wash = QColor(255, 255, 255, 30)
-        painter.setPen(QPen(trace_wash, 2.2))
+        trace_wash = QColor(255, 255, 255, 12)
+        painter.setPen(QPen(trace_wash, 1.2))
         painter.drawPath(path)
-        line = QColor(230, 235, 240, 176)
-        painter.setPen(QPen(line, 1.1))
+        line = QColor(214, 220, 226, 112)
+        painter.setPen(QPen(line, 0.82))
         painter.drawPath(path)
 
         peak_index = self._samples.index(max_value)
@@ -932,29 +941,29 @@ class _ReplaySignalStrip(QFrame):
             active=True,
             emphasis=True,
             tone=theme.FG,
-            alpha=116,
+            alpha=72,
         )
 
         for index in range(0, len(points), max(1, len(points) // 5)):
             point = points[index]
-            marker = QColor(255, 255, 255, 64)
-            _paint_signal_pixel(painter, point, 2.0, marker)
+            marker = QColor(255, 255, 255, 36)
+            _paint_signal_pixel(painter, point, 1.4, marker)
         painter.end()
 
     def _paint_evidence_cadence_scanner(self, painter: QPainter, plot: QRectF, max_value: int) -> None:
         painter.save()
         frame = plot.adjusted(0.0, 1.0, 0.0, -1.0)
         painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(QPen(QColor(255, 255, 255, 8), 0.48))
+        painter.setPen(QPen(QColor(255, 255, 255, 4), 0.32))
         painter.drawRect(frame)
 
         phase = self._phase % 1.0
         scan_x = frame.left() + frame.width() * phase
         scan = QLinearGradient(QPointF(scan_x, frame.top()), QPointF(scan_x, frame.bottom()))
         scan.setColorAt(0.0, QColor(255, 255, 255, 0))
-        scan.setColorAt(0.48, QColor(214, 232, 238, 24))
+        scan.setColorAt(0.48, QColor(214, 232, 238, 10))
         scan.setColorAt(1.0, QColor(255, 255, 255, 0))
-        painter.setPen(QPen(QBrush(scan), 0.62))
+        painter.setPen(QPen(QBrush(scan), 0.38))
         painter.drawLine(QPointF(scan_x, frame.top() + 2), QPointF(scan_x, frame.bottom() - 2))
 
         if max_value <= 0 or not self._samples:
@@ -969,9 +978,9 @@ class _ReplaySignalStrip(QFrame):
                 continue
             x = frame.left() + frame.width() * index / max(1, count - 1)
             pulse = (1 + math.sin(phase * math.tau + index * 0.51)) / 2
-            alpha = 7 + int(ratio * 26) + int(pulse * 8)
-            painter.setBrush(QColor(246, 248, 250, min(48, alpha)))
-            painter.drawRect(QRectF(x - 0.7, frame.bottom() - frame.height() * ratio, 1.4, frame.height() * ratio))
+            alpha = 3 + int(ratio * 14) + int(pulse * 4)
+            painter.setBrush(QColor(246, 248, 250, min(24, alpha)))
+            painter.drawRect(QRectF(x - 0.55, frame.bottom() - frame.height() * ratio, 1.1, frame.height() * ratio))
         painter.restore()
 
 
@@ -1014,6 +1023,9 @@ class _CalendarCompletionAperture(QFrame):
     def uses_rotating_wire_geometry(self) -> bool:
         return True
 
+    def uses_quiet_replay_history_workspace(self) -> bool:
+        return True
+
     def paintEvent(self, ev):  # noqa: N802 - Qt override
         super().paintEvent(ev)
         painter = QPainter(self)
@@ -1033,37 +1045,37 @@ class _CalendarCompletionAperture(QFrame):
             painter,
             rect.adjusted(8.0, 7.0, -8.0, -7.0),
             phase + 0.07,
-            density=8,
+            density=4,
             tone="#D6E8EE",
-            signal_alpha=5,
+            signal_alpha=2,
         )
         paint_rotating_wire_geometry(
             painter,
             QRectF(rect.right() - 44.0, rect.center().y() - 13.0, 28.0, 22.0),
             phase + 0.35,
             tone="#D6E8EE",
-            alpha=4,
+            alpha=2,
         )
 
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(214, 232, 238, 5 + int(5 * breath)))
+        painter.setBrush(QColor(214, 232, 238, 2 + int(3 * breath)))
         beam_x = rect.left() + 12 + (rect.width() - 24) * ((self._phase * 0.52 + 0.18) % 1.0)
         painter.drawRect(QRectF(beam_x - 18, rect.top() + 5, 36, rect.height() - 10))
 
         frame = rect.adjusted(12, 11, -12, -11)
         painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(QPen(QColor(255, 255, 255, 18), 0.58))
+        painter.setPen(QPen(QColor(255, 255, 255, 9), 0.38))
         painter.drawRect(frame)
 
         top_len = frame.width() * activity_ratio
         right_len = frame.height() * summary_ratio
         bottom_len = frame.width() * message_ratio
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(246, 248, 250, 42 + int(18 * breath)))
+        painter.setBrush(QColor(246, 248, 250, 24 + int(9 * breath)))
         painter.drawRect(QRectF(frame.left(), frame.top(), max(2.0, top_len), 1.2))
-        painter.setBrush(QColor(214, 232, 238, 34 + int(22 * breath)))
+        painter.setBrush(QColor(214, 232, 238, 18 + int(10 * breath)))
         painter.drawRect(QRectF(frame.right() - 1.2, frame.top(), 1.2, max(2.0, right_len)))
-        painter.setBrush(QColor(246, 248, 250, 20 + int(20 * breath)))
+        painter.setBrush(QColor(246, 248, 250, 11 + int(8 * breath)))
         painter.drawRect(QRectF(frame.left(), frame.bottom() - 1.2, max(2.0, bottom_len), 1.2))
 
         slots = 9
@@ -1072,18 +1084,18 @@ class _CalendarCompletionAperture(QFrame):
             x = frame.left() + frame.width() * index / max(1, slots - 1)
             hot = index / max(1, slots - 1) <= activity_ratio
             pulse = (1 + math.sin(self._phase * math.tau + index * 0.77)) / 2
-            painter.setBrush(QColor(246, 248, 250, (54 + int(28 * pulse)) if hot else 18))
-            painter.drawRect(QRectF(x - 1.0, frame.center().y() - 1.0, 2.0, 2.0))
+            painter.setBrush(QColor(246, 248, 250, (28 + int(12 * pulse)) if hot else 8))
+            painter.drawRect(QRectF(x - 0.8, frame.center().y() - 0.8, 1.6, 1.6))
 
         code_font = QFont(theme.FONT_MONO.split(",")[0].strip(' "'))
         code_font.setPointSize(6)
         code_font.setBold(True)
         painter.setFont(code_font)
-        painter.setPen(QColor(205, 212, 220, 168))
+        painter.setPen(QColor(168, 176, 186, 132))
         painter.drawText(QRectF(rect.left() + 8, rect.top() + 5, 52, 10), Qt.AlignmentFlag.AlignLeft, "YEAR")
-        painter.setPen(QColor(246, 248, 250, 142))
+        painter.setPen(QColor(226, 232, 238, 112))
         painter.drawText(QRectF(rect.right() - 70, rect.top() + 5, 62, 10), Qt.AlignmentFlag.AlignRight, f"{active_days:03d}/365")
-        painter.setPen(QColor(theme.FG_FAINT))
+        painter.setPen(QColor(142, 150, 160, 152))
         painter.drawText(QRectF(rect.left() + 13, rect.bottom() - 17, rect.width() - 26, 10), Qt.AlignmentFlag.AlignCenter, f"SUM {summary_days:02d} · EVD {messages}")
         painter.end()
 
@@ -1126,6 +1138,9 @@ class HeatmapView(QWidget):
         return True
 
     def uses_rotating_wire_geometry(self) -> bool:
+        return True
+
+    def uses_quiet_replay_history_workspace(self) -> bool:
         return True
 
     def set_animation_phase(self, phase: float) -> None:
@@ -1176,9 +1191,9 @@ class HeatmapView(QWidget):
             p,
             shell.adjusted(18.0, 12.0, -18.0, -12.0),
             phase + 0.23,
-            density=18,
+            density=7,
             tone="#D6E8EE",
-            signal_alpha=4,
+            signal_alpha=2,
         )
         if shell.width() > 620 and shell.height() > 132:
             paint_rotating_wire_geometry(
@@ -1186,11 +1201,11 @@ class HeatmapView(QWidget):
                 QRectF(shell.right() - 86.0, shell.top() + 26.0, 42.0, 34.0),
                 phase + 0.61,
                 tone="#D6E8EE",
-                alpha=7,
+                alpha=2,
             )
 
         # 头部 月份标签
-        p.setPen(QColor(theme.FG_FAINT))
+        p.setPen(QColor(142, 150, 160, 170))
         font = QFont(theme.FONT_UI.split(",")[0].strip(' "'))
         font.setPointSize(9)
         p.setFont(font)
@@ -1240,26 +1255,26 @@ class HeatmapView(QWidget):
 
         top_light = QLinearGradient(QPointF(rect.left() + 16, rect.top()), QPointF(rect.right() - 16, rect.top()))
         top_light.setColorAt(0.0, QColor(255, 255, 255, 0))
-        top_light.setColorAt(0.50, QColor(255, 255, 255, 14))
+        top_light.setColorAt(0.50, QColor(255, 255, 255, 7))
         top_light.setColorAt(1.0, QColor(255, 255, 255, 0))
-        painter.setPen(QPen(QBrush(top_light), 0.58))
+        painter.setPen(QPen(QBrush(top_light), 0.34))
         painter.drawLine(QPointF(rect.left() + 14, rect.top() + 1.2), QPointF(rect.right() - 14, rect.top() + 1.2))
 
     def _paint_replay_floor(self, painter: QPainter, grid: QRectF, weeks: int, cell: int, gap: int) -> None:
         floor = QRectF(grid.left() - 6, grid.top() + grid.height() * 0.58, grid.width() + 12, grid.height() * 0.46)
         painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(QPen(QColor(255, 255, 255, 5), 0.6))
+        painter.setPen(QPen(QColor(255, 255, 255, 2), 0.34))
         painter.drawLine(QPointF(floor.left(), floor.center().y()), QPointF(floor.right(), floor.center().y()))
 
         vanishing = QPointF(grid.center().x(), grid.top() - 18)
         painter.setBrush(Qt.BrushStyle.NoBrush)
         for row in range(4):
             y = floor.top() + floor.height() * row / 3
-            painter.setPen(QPen(QColor(255, 255, 255, 8 + row * 4), 0.8))
+            painter.setPen(QPen(QColor(255, 255, 255, 3 + row * 2), 0.38))
             painter.drawLine(QPointF(floor.left(), y), QPointF(floor.right(), y))
         for index in range(0, weeks, 6):
             x = grid.left() + index * (cell + gap)
-            painter.setPen(QPen(QColor(255, 255, 255, 7), 0.8))
+            painter.setPen(QPen(QColor(255, 255, 255, 3), 0.34))
             painter.drawLine(QPointF(x, floor.bottom()), vanishing)
 
     def _paint_month_separators(
@@ -1276,9 +1291,9 @@ class HeatmapView(QWidget):
             x = left + col * (cell + gap) - gap / 2
             separator = QLinearGradient(QPointF(x, top), QPointF(x, bottom))
             separator.setColorAt(0.0, QColor(255, 255, 255, 0))
-            separator.setColorAt(0.45, QColor(255, 255, 255, 18))
+            separator.setColorAt(0.45, QColor(255, 255, 255, 8))
             separator.setColorAt(1.0, QColor(255, 255, 255, 0))
-            painter.setPen(QPen(QBrush(separator), 0.8))
+            painter.setPen(QPen(QBrush(separator), 0.40))
             painter.drawLine(QPointF(x, top + 2), QPointF(x, bottom - 2))
 
     def _paint_activity_trace(self, painter: QPainter, points: list[QPointF]) -> None:
@@ -1289,31 +1304,31 @@ class HeatmapView(QWidget):
             distance = math.hypot(end.x() - start.x(), end.y() - start.y())
             if distance > 135:
                 continue
-            painter.setPen(QPen(QColor(0, 0, 0, 34), 2.2))
+            painter.setPen(QPen(QColor(0, 0, 0, 18), 1.2))
             painter.drawLine(start, end)
             grad = QLinearGradient(start, end)
-            grad.setColorAt(0.0, QColor(255, 255, 255, 14))
-            grad.setColorAt(0.55, QColor(255, 255, 255, 42))
-            grad.setColorAt(1.0, QColor(255, 255, 255, 16))
-            painter.setPen(QPen(QBrush(grad), 0.9))
+            grad.setColorAt(0.0, QColor(255, 255, 255, 5))
+            grad.setColorAt(0.55, QColor(255, 255, 255, 18))
+            grad.setColorAt(1.0, QColor(255, 255, 255, 6))
+            painter.setPen(QPen(QBrush(grad), 0.50))
             painter.drawLine(start, end)
 
     def _paint_day_cell(self, painter: QPainter, rect: QRectF, level: int, has_summary: bool, hover: bool) -> None:
         if level <= 0:
-            border = QColor(255, 255, 255, 16 if not hover else 70)
-            painter.setBrush(QColor(20, 22, 25, 210))
-            painter.setPen(QPen(border, 1))
+            border = QColor(255, 255, 255, 8 if not hover else 48)
+            painter.setBrush(QColor(16, 18, 20, 190))
+            painter.setPen(QPen(border, 0.66 if not hover else 0.9))
             painter.drawRect(rect)
             return
 
         tone = QColor(_HEAT_COLORS[level])
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(255, 255, 255, 18 + level * 8))
+        painter.setBrush(QColor(255, 255, 255, 7 + level * 4))
         painter.drawRect(rect.adjusted(1.0, 1.5, -0.3, -0.2))
 
         painter.setBrush(tone)
-        border = QColor(255, 255, 255, 118) if hover else QColor(255, 255, 255, 24 + level * 9)
-        painter.setPen(QPen(border, 1.1 if hover else 0.9))
+        border = QColor(255, 255, 255, 84) if hover else QColor(255, 255, 255, 12 + level * 5)
+        painter.setPen(QPen(border, 0.92 if hover else 0.58))
         painter.drawRect(rect)
 
         if has_summary:
@@ -1321,7 +1336,7 @@ class HeatmapView(QWidget):
                 painter,
                 rect.center(),
                 max(2.0, rect.width() * 0.34),
-                QColor(255, 255, 255, 92),
+                QColor(255, 255, 255, 48),
             )
 
     def mouseMoveEvent(self, ev: QMouseEvent):
@@ -1944,7 +1959,7 @@ class _CalendarEmptyTrailSignal(QFrame):
         super().__init__(parent)
         self._phase = 0.0
         self._timer = QTimer(self)
-        self._timer.setInterval(72)
+        self._timer.setInterval(118)
         self._timer.timeout.connect(self._advance)
         self.setMinimumHeight(88)
         self.setMaximumHeight(104)
@@ -1967,6 +1982,9 @@ class _CalendarEmptyTrailSignal(QFrame):
     def uses_rotating_wire_geometry(self) -> bool:
         return True
 
+    def uses_quiet_replay_history_workspace(self) -> bool:
+        return True
+
     def showEvent(self, event):  # noqa: N802 - Qt override
         super().showEvent(event)
         self._sync_timer()
@@ -1987,7 +2005,7 @@ class _CalendarEmptyTrailSignal(QFrame):
         if theme.reduce_motion_enabled():
             self._sync_timer()
             return
-        self._phase = (self._phase + 0.018) % 1.0
+        self._phase = (self._phase + 0.008) % 1.0
         self.update()
 
     def paintEvent(self, ev):  # noqa: N802 - Qt override
@@ -1997,11 +2015,11 @@ class _CalendarEmptyTrailSignal(QFrame):
         rect = QRectF(self.rect()).adjusted(0.5, 1.5, -0.5, -1.5)
 
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(0, 0, 0, 54))
+        painter.setBrush(QColor(0, 0, 0, 28))
         painter.drawRect(rect.adjusted(1.5, 4.0, -1.5, 2.0))
 
-        painter.setBrush(QColor(13, 15, 18, 246))
-        painter.setPen(QPen(QColor(255, 255, 255, 26), 1))
+        painter.setBrush(QColor(12, 14, 16, 226))
+        painter.setPen(QPen(QColor(255, 255, 255, 11), 0.56))
         painter.drawRect(rect)
         phase = 0.0 if theme.reduce_motion_enabled() else self._phase
         paint_black_field_lumen(
@@ -2009,23 +2027,23 @@ class _CalendarEmptyTrailSignal(QFrame):
             rect.adjusted(6.0, 5.0, -6.0, -5.0),
             phase + 0.17,
             tone="#D6E8EE",
-            intensity=0.42,
+            intensity=0.20,
             upper_bias=0.22,
         )
         paint_twinkling_star_specks(
             painter,
             rect.adjusted(14.0, 10.0, -14.0, -10.0),
             phase + 0.16,
-            density=16,
+            density=6,
             tone="#D6E8EE",
-            signal_alpha=6,
+            signal_alpha=2,
         )
         paint_rotating_wire_geometry(
             painter,
             QRectF(rect.right() - 76.0, rect.top() + 18.0, 38.0, 30.0),
             phase + 0.51,
             tone="#D6E8EE",
-            alpha=5,
+            alpha=2,
         )
 
         _draw_pixel_text(
@@ -2033,7 +2051,7 @@ class _CalendarEmptyTrailSignal(QFrame):
             QPointF(rect.left() + 12, rect.top() + 9),
             "TRAIL INTAKE",
             scale=1,
-            color=QColor(168, 176, 186, 194),
+            color=QColor(142, 150, 160, 168),
         )
 
         floor = rect.adjusted(22, rect.height() * 0.56, -22, -10)
@@ -2041,11 +2059,11 @@ class _CalendarEmptyTrailSignal(QFrame):
         painter.setBrush(Qt.BrushStyle.NoBrush)
         for row in range(4):
             y = floor.top() + floor.height() * row / 3
-            painter.setPen(QPen(QColor(255, 255, 255, 8 + row * 5), 0.8))
+            painter.setPen(QPen(QColor(255, 255, 255, 3 + row * 2), 0.38))
             painter.drawLine(QPointF(floor.left(), y), QPointF(floor.right(), y))
         for index in range(6):
             x = floor.left() + floor.width() * index / 5
-            painter.setPen(QPen(QColor(255, 255, 255, 9), 0.8))
+            painter.setPen(QPen(QColor(255, 255, 255, 3), 0.34))
             painter.drawLine(QPointF(x, floor.bottom()), vanishing)
 
         plot = rect.adjusted(30, 16, -30, -24)
@@ -2068,35 +2086,35 @@ class _CalendarEmptyTrailSignal(QFrame):
         for point in points_bottom[1:]:
             bottom_path.lineTo(point)
 
-        painter.setPen(QPen(QColor(255, 255, 255, 44), 1.0))
+        painter.setPen(QPen(QColor(255, 255, 255, 20), 0.66))
         painter.drawPath(top_path)
-        painter.setPen(QPen(QColor(255, 255, 255, 64), 1.0))
+        painter.setPen(QPen(QColor(255, 255, 255, 28), 0.66))
         painter.drawPath(bottom_path)
 
         for index in range(0, steps, 7):
-            painter.setPen(QPen(QColor(255, 255, 255, 18), 0.8))
+            painter.setPen(QPen(QColor(255, 255, 255, 7), 0.38))
             painter.drawLine(points_top[index], points_bottom[index])
 
         node_positions = [points_top[4], points_bottom[21], points_top[37]]
         for index, (label, point) in enumerate(zip(self._NODES, node_positions)):
             active = index == 1
-            tone = QColor(238, 242, 246, 224) if active else QColor(154, 162, 172, 192)
-            port_width = 15.2 if active else 12.6
-            port_height = 10.4 if active else 8.8
+            tone = QColor(220, 226, 232, 170) if active else QColor(132, 140, 150, 132)
+            port_width = 13.8 if active else 11.6
+            port_height = 9.4 if active else 8.0
             _paint_source_port(
                 painter,
                 QRectF(point.x() - port_width / 2, point.y() - port_height / 2, port_width, port_height),
                 active=True,
                 emphasis=active,
                 tone=tone,
-                alpha=110 if active else 64,
+                alpha=64 if active else 32,
             )
 
             font = QFont()
             font.setPointSize(8)
             font.setBold(active)
             painter.setFont(font)
-            painter.setPen(QColor(theme.FG if active else theme.FG_DIM))
+            painter.setPen(QColor(216, 222, 228, 206) if active else QColor(132, 140, 150, 174))
             painter.drawText(
                 QRectF(point.x() - 28, rect.bottom() - 20, 56, 12),
                 Qt.AlignmentFlag.AlignCenter,
@@ -2111,7 +2129,7 @@ class _CalendarEmptyTrailSignal(QFrame):
             active=True,
             emphasis=True,
             tone=theme.FG,
-            alpha=90,
+            alpha=56,
         )
         painter.end()
 
@@ -2196,6 +2214,9 @@ class _CalendarEmptyTrailState(QFrame):
     def uses_black_field_lumen(self) -> bool:
         return True
 
+    def uses_quiet_replay_history_workspace(self) -> bool:
+        return True
+
 
 class CalendarPanel(QWidget):
     """日历视图 = 标题 + 热力图 + 提示行"""
@@ -2207,7 +2228,7 @@ class CalendarPanel(QWidget):
         self.setStyleSheet(f"CalendarPanel {{ background: {theme.BG}; }}")
         self._ambient_phase = 0.0
         self._ambient_timer = QTimer(self)
-        self._ambient_timer.setInterval(72)
+        self._ambient_timer.setInterval(118)
         self._ambient_timer.timeout.connect(self._advance_ambient)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(22, 20, 22, 18)
@@ -2222,7 +2243,7 @@ class CalendarPanel(QWidget):
         title.setStyleSheet(
             f"background: transparent; color: {theme.FG}; font-size: 20px; font-weight: 720;"
         )
-        subtitle = QLabel("用安静的日历账本回看 AI 复盘密度、总结和学习节奏")
+        subtitle = QLabel("把 AI 复盘沉淀成日期、证据片段与学习节奏")
         subtitle.setStyleSheet(f"background: transparent; color: {theme.FG_DIM}; font-size: 12px;")
         title_box.addWidget(title)
         title_box.addWidget(subtitle)
@@ -2283,6 +2304,9 @@ class CalendarPanel(QWidget):
     def uses_rotating_wire_geometry(self) -> bool:
         return True
 
+    def uses_quiet_replay_history_workspace(self) -> bool:
+        return True
+
     def showEvent(self, event):  # noqa: N802 - Qt override
         super().showEvent(event)
         self._sync_ambient_timer()
@@ -2309,7 +2333,7 @@ class CalendarPanel(QWidget):
         if theme.reduce_motion_enabled():
             self._sync_ambient_timer()
             return
-        self.set_animation_phase(self._ambient_phase + 0.006)
+        self.set_animation_phase(self._ambient_phase + 0.0035)
 
     def _sync_ambient_timer(self) -> None:
         active = self.isVisible() and not theme.reduce_motion_enabled()
@@ -2326,26 +2350,26 @@ class CalendarPanel(QWidget):
         _paint_calendar_black_field(painter, rect, phase)
 
         content = rect.adjusted(18, 18, -18, -18)
-        _paint_calendar_signal_specks(painter, content, phase, density=0.78)
+        _paint_calendar_signal_specks(painter, content, phase, density=0.36)
         paint_twinkling_star_specks(
             painter,
             content.adjusted(28.0, 24.0, -28.0, -24.0),
             phase + 0.04,
-            density=34,
+            density=9,
             tone="#D6E8EE",
-            signal_alpha=9,
+            signal_alpha=3,
         )
         if content.width() > 560 and content.height() > 420:
             _paint_calendar_wire_volume(
                 painter,
                 QPointF(content.right() - 46, content.bottom() - 52),
-                15,
+                12,
                 (phase + 0.58) % 1.0,
             )
             _paint_calendar_wire_volume(
                 painter,
                 QPointF(content.left() + 68, content.top() + 118),
-                12,
+                10,
                 (phase + 0.18) % 1.0,
             )
             paint_rotating_wire_geometry(
@@ -2358,15 +2382,15 @@ class CalendarPanel(QWidget):
                 ),
                 phase + 0.31,
                 tone="#D6E8EE",
-                alpha=9,
+                alpha=3,
             )
 
-        drift = int(phase * 42)
-        for x in range(int(content.left()) - 42 + drift, int(content.right()), 42):
-            for y in range(int(content.top()) + 3, int(content.bottom()), 42):
+        drift = int(phase * 72)
+        for x in range(int(content.left()) - 72 + drift, int(content.right()), 72):
+            for y in range(int(content.top()) + 3, int(content.bottom()), 72):
                 pulse = (1 + math.sin(phase * math.tau + x * 0.017 + y * 0.021)) / 2
                 if (x * 7 + y * 3) % 23 == 0:
-                    painter.setPen(QPen(QColor(255, 255, 255, 4 + int(pulse * 6)), 1))
+                    painter.setPen(QPen(QColor(255, 255, 255, 2 + int(pulse * 2)), 0.72))
                     painter.drawPoint(QPointF(x, y))
 
         route = QPainterPath(QPointF(content.left() + 10, content.top() + content.height() * 0.43))
@@ -2379,14 +2403,14 @@ class CalendarPanel(QWidget):
             content.top() + content.height() * 0.47,
         )
         painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(QPen(QColor(255, 255, 255, 7), 0.72))
+        painter.setPen(QPen(QColor(255, 255, 255, 3), 0.38))
         painter.drawPath(route)
 
         top_signal = QLinearGradient(QPointF(content.left(), content.top()), QPointF(content.right(), content.top()))
         top_signal.setColorAt(0.0, QColor(255, 255, 255, 0))
-        top_signal.setColorAt(0.44, QColor(255, 255, 255, 11))
+        top_signal.setColorAt(0.44, QColor(255, 255, 255, 5))
         top_signal.setColorAt(1.0, QColor(255, 255, 255, 0))
-        painter.setPen(QPen(QBrush(top_signal), 0.58))
+        painter.setPen(QPen(QBrush(top_signal), 0.34))
         painter.drawLine(QPointF(content.left() + 4, content.top() + 1), QPointF(content.right() - 4, content.top() + 1))
         painter.end()
 

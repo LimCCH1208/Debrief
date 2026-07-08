@@ -101,6 +101,7 @@ def test_calendar_panel_updates_replay_signal(monkeypatch) -> None:
         assert panel.uses_black_field_lumen()
         assert panel.uses_twinkling_star_specks()
         assert panel.uses_rotating_wire_geometry()
+        assert panel.uses_quiet_replay_history_workspace()
         assert panel._ambient_timer.isActive()
         panel.set_animation_phase(0.37)
         assert panel._ambient_phase == 0.37
@@ -113,6 +114,7 @@ def test_calendar_panel_updates_replay_signal(monkeypatch) -> None:
         assert panel._completion_aperture.uses_black_field_lumen()
         assert panel._completion_aperture.uses_twinkling_star_specks()
         assert panel._completion_aperture.uses_rotating_wire_geometry()
+        assert panel._completion_aperture.uses_quiet_replay_history_workspace()
         assert "活跃 2/365 天" in panel._completion_aperture.accessibleDescription()
         assert "38 条证据片段" in panel._completion_aperture.accessibleDescription()
         assert panel._signal_strip.uses_source_ports()
@@ -120,20 +122,24 @@ def test_calendar_panel_updates_replay_signal(monkeypatch) -> None:
         assert panel._signal_strip.uses_black_field_lumen()
         assert panel._signal_strip.uses_twinkling_star_specks()
         assert panel._signal_strip.uses_rotating_wire_geometry()
+        assert panel._signal_strip.uses_quiet_replay_history_workspace()
         assert "38 条证据片段" in panel._signal_strip.accessibleDescription()
         assert panel._metric_rail.accessibleName() == "复盘摘要索引带"
         assert panel._metric_rail.uses_source_ports()
         assert panel._metric_rail.uses_black_field_lumen()
+        assert panel._metric_rail.uses_quiet_replay_history_workspace()
         assert "38 条证据片段" in panel._metric_rail.accessibleDescription()
         assert "5 个复盘段落" in panel._metric_rail.accessibleDescription()
         assert panel._active_metric.uses_source_ports()
         assert panel._active_metric.uses_replay_coordinate()
+        assert panel._active_metric.uses_quiet_replay_history_workspace()
         assert panel._active_metric.accessibleDescription() == "活跃天数: 2"
         assert panel._heatmap.accessibleName() == "复盘轨迹材料账本"
         assert panel._heatmap.uses_source_ports()
         assert panel._heatmap.uses_black_field_lumen()
         assert panel._heatmap.uses_twinkling_star_specks()
         assert panel._heatmap.uses_rotating_wire_geometry()
+        assert panel._heatmap.uses_quiet_replay_history_workspace()
         assert panel._heatmap._phase == 0.37
         assert panel._heatmap.accessibleDescription() == "2 个活跃复盘日, 1 个已生成总结"
         assert max(panel._signal_strip._samples) == 30
@@ -163,11 +169,13 @@ def test_calendar_panel_empty_history_uses_replay_trail_state(monkeypatch) -> No
         assert panel._empty_trail.isVisible()
         assert panel._empty_trail.accessibleName() == "复盘轨迹空状态"
         assert panel._empty_trail.uses_black_field_lumen()
+        assert panel._empty_trail.uses_quiet_replay_history_workspace()
         assert panel._empty_trail._signal.accessibleName() == "复盘轨迹接入信号"
         assert panel._empty_trail._signal.uses_source_ports()
         assert panel._empty_trail._signal.uses_black_field_lumen()
         assert panel._empty_trail._signal.uses_twinkling_star_specks()
         assert panel._empty_trail._signal.uses_rotating_wire_geometry()
+        assert panel._empty_trail._signal.uses_quiet_replay_history_workspace()
         assert panel._empty_trail._signal._timer.isActive()
         assert panel._active_metric._value.text() == "0"
         assert panel._insight.text() == "第一次复盘完成后，debrief 会把日期、证据片段和总结状态写入轨迹。"
@@ -373,6 +381,7 @@ def test_calendar_panel_source_ports_do_not_use_round_glow_language() -> None:
     assert "uses_black_field_lumen" in source
     assert "uses_twinkling_star_specks" in source
     assert "uses_rotating_wire_geometry" in source
+    assert "uses_quiet_replay_history_workspace" in source
     assert "#111316" not in source
     assert "#2B3037" not in source
 
