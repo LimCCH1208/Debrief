@@ -67,8 +67,9 @@ def _paint_corner_frame(
     alpha: int = 20,
     corner: float = 14.0,
 ) -> None:
+    alpha = max(1, int(alpha * 0.62))
     painter.setBrush(Qt.BrushStyle.NoBrush)
-    painter.setPen(QPen(QColor(255, 255, 255, alpha), 0.72))
+    painter.setPen(QPen(QColor(255, 255, 255, alpha), 0.50))
     painter.drawLine(QPointF(rect.left(), rect.top() + corner), QPointF(rect.left(), rect.top()))
     painter.drawLine(QPointF(rect.left(), rect.top()), QPointF(rect.left() + corner, rect.top()))
     painter.drawLine(QPointF(rect.right() - corner, rect.top()), QPointF(rect.right(), rect.top()))
@@ -89,27 +90,27 @@ def _paint_source_field_surface(
 ) -> None:
     painter.setPen(Qt.PenStyle.NoPen)
     base = QColor(theme.BG_ELEVATED if active else theme.BG_PANEL)
-    base.setAlpha(116 if active else 68)
+    base.setAlpha(90 if active else 48)
     painter.setBrush(base)
     painter.drawRect(rect)
 
     wash = QLinearGradient(rect.topLeft(), rect.bottomRight())
-    wash.setColorAt(0.0, QColor(255, 255, 255, min(7, fill_alpha + (2 if active else 1))))
-    wash.setColorAt(0.42, QColor(255, 255, 255, max(1, fill_alpha // 4)))
-    wash.setColorAt(1.0, QColor(0, 0, 0, 22 if active else 12))
+    wash.setColorAt(0.0, QColor(255, 255, 255, min(4, fill_alpha)))
+    wash.setColorAt(0.42, QColor(255, 255, 255, max(1, fill_alpha // 6)))
+    wash.setColorAt(1.0, QColor(0, 0, 0, 18 if active else 10))
     painter.setBrush(QBrush(wash))
     painter.drawRect(rect.adjusted(0.5, 0.5, -0.5, -0.5))
 
     painter.setBrush(Qt.BrushStyle.NoBrush)
-    painter.setPen(QPen(QColor(255, 255, 255, edge_alpha + (4 if active else 0)), 0.46))
+    painter.setPen(QPen(QColor(255, 255, 255, max(1, int(edge_alpha * 0.58) + (2 if active else 0))), 0.36))
     painter.drawRect(rect)
     _paint_corner_frame(
         rect=rect.adjusted(1.0, 1.0, -1.0, -1.0),
         painter=painter,
-        alpha=8 + (9 if active else 0),
+        alpha=5 + (5 if active else 0),
         corner=13.0,
     )
-    _paint_source_scan_spine(painter, rect, signal_alpha=max(2, edge_alpha - 4 + (3 if active else 0)))
+    _paint_source_scan_spine(painter, rect, signal_alpha=max(1, int(edge_alpha * 0.48) + (1 if active else 0)))
 
 
 def _paint_source_scan_spine(
@@ -123,10 +124,10 @@ def _paint_source_scan_spine(
         QPointF(rect.right() - 12, rect.bottom() - 1.5),
     )
     bottom.setColorAt(0.0, QColor(255, 255, 255, 0))
-    bottom.setColorAt(0.24, QColor(255, 255, 255, max(1, signal_alpha // 4)))
-    bottom.setColorAt(0.70, QColor(186, 224, 244, max(1, signal_alpha // 5)))
+    bottom.setColorAt(0.24, QColor(255, 255, 255, max(1, signal_alpha // 7)))
+    bottom.setColorAt(0.70, QColor(186, 224, 244, max(1, signal_alpha // 8)))
     bottom.setColorAt(1.0, QColor(255, 255, 255, 0))
-    painter.setPen(QPen(QBrush(bottom), 0.38))
+    painter.setPen(QPen(QBrush(bottom), 0.30))
     painter.drawLine(
         QPointF(rect.left() + 12, rect.bottom() - 1.5),
         QPointF(rect.right() - 12, rect.bottom() - 1.5),
@@ -137,8 +138,8 @@ def _paint_source_scan_spine(
         QPointF(rect.left() + 2.0, rect.bottom() - 13),
     )
     spine.setColorAt(0.0, QColor(255, 255, 255, 0))
-    spine.setColorAt(0.40, QColor(238, 242, 244, max(2, signal_alpha)))
-    spine.setColorAt(0.72, QColor(186, 224, 244, max(1, signal_alpha // 3)))
+    spine.setColorAt(0.40, QColor(238, 242, 244, max(1, int(signal_alpha * 0.58))))
+    spine.setColorAt(0.72, QColor(186, 224, 244, max(1, signal_alpha // 5)))
     spine.setColorAt(1.0, QColor(255, 255, 255, 0))
     painter.setPen(Qt.PenStyle.NoPen)
     painter.setBrush(QBrush(spine))
@@ -158,18 +159,18 @@ def _paint_source_port(
     tone_color = QColor(tone)
     if active or engaged:
         wash = QLinearGradient(port.topLeft(), port.bottomRight())
-        wash.setColorAt(0.0, QColor(255, 255, 255, 13 if active else 8))
-        wash.setColorAt(0.48, _alpha(tone_color, 8 if active else 4))
+        wash.setColorAt(0.0, QColor(255, 255, 255, 7 if active else 4))
+        wash.setColorAt(0.48, _alpha(tone_color, 5 if active else 2))
         wash.setColorAt(1.0, QColor(255, 255, 255, 0))
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QBrush(wash))
         painter.drawRect(port.adjusted(1.0, 1.0, -1.0, -1.0))
 
     corner = min(4.4, max(2.4, port.width() * 0.24))
-    frame_alpha = 108 if engaged else 82 if active else 42
-    cross_alpha = 52 if engaged else 34 if active else 14
+    frame_alpha = 78 if engaged else 58 if active else 30
+    cross_alpha = 34 if engaged else 22 if active else 9
     painter.setBrush(Qt.BrushStyle.NoBrush)
-    painter.setPen(QPen(_alpha(tone_color, frame_alpha), 0.72))
+    painter.setPen(QPen(_alpha(tone_color, frame_alpha), 0.54))
     painter.drawLine(port.topLeft(), QPointF(port.left() + corner, port.top()))
     painter.drawLine(port.topLeft(), QPointF(port.left(), port.top() + corner))
     painter.drawLine(QPointF(port.right() - corner, port.top()), port.topRight())
@@ -178,7 +179,7 @@ def _paint_source_port(
     painter.drawLine(port.bottomLeft(), QPointF(port.left() + corner, port.bottom()))
     painter.drawLine(QPointF(port.right() - corner, port.bottom()), port.bottomRight())
     painter.drawLine(port.bottomRight(), QPointF(port.right(), port.bottom() - corner))
-    painter.setPen(QPen(_alpha(tone_color, cross_alpha), 0.52))
+    painter.setPen(QPen(_alpha(tone_color, cross_alpha), 0.40))
     painter.drawLine(
         QPointF(port.left() + corner, port.center().y()),
         QPointF(port.right() - corner, port.center().y()),
@@ -427,7 +428,7 @@ class _KnowledgeOverview(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 1.5, -0.5, -1.5)
 
-        _paint_source_field_surface(painter, rect, active=bool(self._focus), fill_alpha=5, edge_alpha=13)
+        _paint_source_field_surface(painter, rect, active=bool(self._focus), fill_alpha=2, edge_alpha=7)
 
         total = self._metrics.get("total", 0)
         learning = self._metrics.get("learning", 0)
@@ -454,7 +455,7 @@ class _KnowledgeOverview(QFrame):
             QPointF(rect.left() + 18, rect.top() + 15),
             "KNOWLEDGE REPAIR",
             scale=1,
-            color=QColor(178, 186, 196, 205),
+            color=QColor(178, 186, 196, 138),
         )
 
         value_font = QFont()
@@ -550,7 +551,7 @@ class _KnowledgeOverview(QFrame):
         y = rail.center().y() - 1
 
         painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(QPen(QColor(255, 255, 255, 28), 1.0))
+        painter.setPen(QPen(QColor(255, 255, 255, 14), 0.72))
         painter.drawLine(QPointF(left, y), QPointF(right, y))
 
         steps = (
@@ -567,7 +568,7 @@ class _KnowledgeOverview(QFrame):
         for index, (label, value, tone) in enumerate(steps):
             x = left + span * index / (len(steps) - 1)
             active = index == active_index
-            size = 13.2 if active else 10.4
+            size = 11.4 if active else 9.2
             _paint_source_port(
                 painter,
                 QRectF(x - size / 2, y - size / 2, size, size),
@@ -586,7 +587,7 @@ class _KnowledgeOverview(QFrame):
             painter.drawText(QRectF(x - 30, rail.top() - 1, 60, 12), Qt.AlignmentFlag.AlignCenter, value)
         if self._focus:
             focus_x = left + span * active_index / (len(steps) - 1)
-            painter.setPen(QPen(QColor(255, 255, 255, 76), 1.0))
+            painter.setPen(QPen(QColor(255, 255, 255, 38), 0.58))
             painter.drawLine(QPointF(focus_x, rail.bottom() - 2), QPointF(focus_x, rect.bottom() - 11))
 
 
@@ -598,16 +599,16 @@ class _ConceptSignalStrip(QFrame):
         self._profile = _concept_signal_profile([])
         self._phase = 0.0
         self._timer = QTimer(self)
-        self._timer.setInterval(96)
+        self._timer.setInterval(150)
         self._timer.timeout.connect(self._advance)
-        self.setMinimumHeight(106)
-        self.setMaximumHeight(124)
+        self.setMinimumHeight(88)
+        self.setMaximumHeight(104)
         self.setAccessibleName("概念修复信号带")
         self.setToolTip("领域、掌握度和来源证据汇成的知识修复轨迹")
         self.setStyleSheet("background: transparent;")
 
     def sizeHint(self) -> QSize:
-        return QSize(860, 116)
+        return QSize(860, 96)
 
     def uses_source_ports(self) -> bool:
         return True
@@ -654,7 +655,7 @@ class _ConceptSignalStrip(QFrame):
         if theme.reduce_motion_enabled():
             self._sync_timer()
             return
-        self._phase = (self._phase + 0.007) % 1.0
+        self._phase = (self._phase + 0.004) % 1.0
         self.update()
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
@@ -663,30 +664,30 @@ class _ConceptSignalStrip(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 2.5, -0.5, -2.5)
 
-        _paint_source_field_surface(painter, rect, active=bool(self._profile["total"]), fill_alpha=4, edge_alpha=12)
+        _paint_source_field_surface(painter, rect, active=bool(self._profile["total"]), fill_alpha=1, edge_alpha=6)
         phase = 0.0 if theme.reduce_motion_enabled() else self._phase
         paint_black_field_lumen(
             painter,
             rect.adjusted(2.0, 2.0, -2.0, -2.0),
             phase + 0.10,
             tone="#D6E8EE",
-            intensity=0.25 if self._profile["total"] else 0.14,
+            intensity=0.14 if self._profile["total"] else 0.08,
             upper_bias=0.26,
         )
         paint_twinkling_star_specks(
             painter,
             rect.adjusted(16.0, 12.0, -16.0, -12.0),
             phase + 0.08,
-            density=8,
+            density=4,
             tone="#D6E8EE",
-            signal_alpha=4 if self._profile["total"] else 2,
+            signal_alpha=2 if self._profile["total"] else 1,
         )
         paint_rotating_wire_geometry(
             painter,
-            QRectF(rect.right() - 86.0, rect.top() + 18.0, 46.0, 36.0),
+            QRectF(rect.right() - 66.0, rect.top() + 16.0, 28.0, 22.0),
             phase + 0.26,
             tone="#D6E8EE",
-            alpha=3 if self._profile["total"] else 2,
+            alpha=1,
         )
 
         compact = rect.width() < 760
@@ -706,7 +707,7 @@ class _ConceptSignalStrip(QFrame):
             QPointF(rect.left(), rect.top() + 2),
             "CONCEPT DNA",
             scale=1,
-            color=QColor(178, 186, 196, 205),
+            color=QColor(178, 186, 196, 132),
         )
 
         primary = self._profile["primary_domain"] or "等待概念接入"
@@ -737,11 +738,11 @@ class _ConceptSignalStrip(QFrame):
 
         bar = QRectF(rect.left(), rect.bottom() - 13, rect.width(), 4)
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(_alpha(theme.FG, 22))
+        painter.setBrush(_alpha(theme.FG, 12))
         painter.drawRect(bar)
         total = max(1, int(self._profile["total"]))
         repair_ratio = (int(self._profile["mastered"]) + int(self._profile["learning"]) * 0.45) / total
-        painter.setBrush(QColor(242, 246, 250, 76))
+        painter.setBrush(QColor(242, 246, 250, 42))
         painter.drawRect(QRectF(bar.left(), bar.top(), bar.width() * min(1.0, repair_ratio), bar.height()))
 
     def _paint_signal(self, painter: QPainter, rect: QRectF) -> None:
@@ -755,7 +756,7 @@ class _ConceptSignalStrip(QFrame):
         cycles = 2.65
         phase = self._phase * math.pi * 2
 
-        painter.setPen(QPen(QColor(255, 255, 255, 4), 0.52))
+        painter.setPen(QPen(QColor(255, 255, 255, 2), 0.36))
         for index in range(4):
             y = rect.top() + rect.height() * (index + 1) / 5
             painter.drawLine(QPointF(left, y), QPointF(right, y))
@@ -856,8 +857,8 @@ class _ConceptFocusLens(QWidget):
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setMinimumHeight(238)
-        self.setMaximumHeight(278)
+        self.setMinimumHeight(218)
+        self.setMaximumHeight(252)
         self.setAccessibleName("概念焦点镜")
         self.setStyleSheet("background: transparent;")
         self._empty = True
@@ -874,7 +875,7 @@ class _ConceptFocusLens(QWidget):
         self._unlock = "生成练习后写回记忆"
         self._phase = 0.0
         self._timer = QTimer(self)
-        self._timer.setInterval(110)
+        self._timer.setInterval(160)
         self._timer.timeout.connect(self._advance)
         self._action_button = _ConceptRepairActionButton(self)
         self._action_button.setEnabled(False)
@@ -882,7 +883,7 @@ class _ConceptFocusLens(QWidget):
         self._sync_action_button()
 
     def sizeHint(self) -> QSize:
-        return QSize(320, 252)
+        return QSize(320, 232)
 
     def uses_source_ports(self) -> bool:
         return True
@@ -970,7 +971,7 @@ class _ConceptFocusLens(QWidget):
         if theme.reduce_motion_enabled():
             self._sync_timer()
             return
-        self._phase = (self._phase + 0.007) % 1.0
+        self._phase = (self._phase + 0.004) % 1.0
         self.update()
 
     def _sync_action_button(self) -> None:
@@ -1000,30 +1001,30 @@ class _ConceptFocusLens(QWidget):
         rect = QRectF(self.rect()).adjusted(0.5, 2.5, -0.5, -2.5)
         tone = _LEVEL_COLOR.get(self._level, _NODE_MID)
 
-        _paint_source_field_surface(painter, rect, active=not self._empty, fill_alpha=3, edge_alpha=9)
+        _paint_source_field_surface(painter, rect, active=not self._empty, fill_alpha=1, edge_alpha=5)
         phase = 0.0 if theme.reduce_motion_enabled() else self._phase
         paint_black_field_lumen(
             painter,
             rect.adjusted(2.0, 2.0, -2.0, -2.0),
             phase + 0.16,
             tone=tone,
-            intensity=0.24 if not self._empty else 0.13,
+            intensity=0.13 if not self._empty else 0.07,
             upper_bias=0.28,
         )
         paint_twinkling_star_specks(
             painter,
             rect.adjusted(10.0, 11.0, -10.0, -12.0),
             phase + 0.12,
-            density=7,
+            density=4,
             tone=tone,
-            signal_alpha=4 if not self._empty else 2,
+            signal_alpha=2 if not self._empty else 1,
         )
         paint_rotating_wire_geometry(
             painter,
-            QRectF(rect.right() - 76.0, rect.top() + 76.0, 40.0, 34.0),
+            QRectF(rect.right() - 58.0, rect.top() + 68.0, 24.0, 20.0),
             phase + 0.33,
             tone=tone,
-            alpha=3 if not self._empty else 2,
+            alpha=1,
         )
 
         self._paint_header(painter, rect, tone)
@@ -1035,9 +1036,9 @@ class _ConceptFocusLens(QWidget):
         _draw_pixel_text(
             painter,
             QPointF(rect.left() + 14, rect.top() + 13),
-            "FOCUS REACTOR",
+            "CONCEPT FOCUS",
             scale=1,
-            color=QColor(178, 186, 196, 205),
+            color=QColor(178, 186, 196, 132),
         )
 
         title = QFont()
@@ -1063,7 +1064,7 @@ class _ConceptFocusLens(QWidget):
 
         if not self._empty:
             telemetry_y = rect.top() + 23
-            painter.setPen(QPen(_alpha(tone, 56), 0.62))
+            painter.setPen(QPen(_alpha(tone, 30), 0.44))
             painter.drawLine(
                 QPointF(rect.right() - 92, telemetry_y),
                 QPointF(rect.right() - 22, telemetry_y),
@@ -1081,9 +1082,9 @@ class _ConceptFocusLens(QWidget):
         painter.save()
         painter.setClipRect(rect.adjusted(-1, -1, 1, 1))
         center = QPointF(rect.center().x(), rect.top() + rect.height() * 0.42)
-        field_w = min(rect.width() * 0.62, 178.0)
-        field_h = min(rect.height() * 0.42, 46.0)
-        reactor_radius = min(18.0, max(13.0, rect.height() * 0.16))
+        field_w = min(rect.width() * 0.56, 154.0)
+        field_h = min(rect.height() * 0.36, 38.0)
+        reactor_radius = min(15.0, max(11.0, rect.height() * 0.14))
         progress = 0.18 if self._empty else max(0.28, min(1.0, (self._level + 1) / 4))
 
         for index, scale in enumerate((1.0, 0.68)):
@@ -1093,7 +1094,7 @@ class _ConceptFocusLens(QWidget):
                 field_w * scale,
                 field_h * scale,
             )
-            painter.setPen(QPen(QColor(255, 255, 255, 7 - index * 2), 0.52))
+            painter.setPen(QPen(QColor(255, 255, 255, 4 - index), 0.36))
             painter.setBrush(Qt.BrushStyle.NoBrush)
             painter.drawRect(trace_rect)
 
@@ -1107,11 +1108,11 @@ class _ConceptFocusLens(QWidget):
         )
         if not self._empty:
             painter.setBrush(Qt.BrushStyle.NoBrush)
-            painter.setPen(QPen(_alpha(tone, 30), 0.68))
+            painter.setPen(QPen(_alpha(tone, 18), 0.48))
             painter.drawRect(
                 QRectF(center.x() - reactor_radius - 13, center.y() - reactor_radius - 7, (reactor_radius + 13) * 2, (reactor_radius + 7) * 2)
             )
-            painter.setPen(QPen(_alpha(theme.FG, 12), 0.52))
+            painter.setPen(QPen(_alpha(theme.FG, 7), 0.36))
             painter.drawRect(
                 QRectF(center.x() - reactor_radius - 23, center.y() - reactor_radius - 10, (reactor_radius + 23) * 2, (reactor_radius + 10) * 2)
             )
@@ -1136,10 +1137,10 @@ class _ConceptFocusLens(QWidget):
             points[2],
         )
         painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(QPen(QColor(255, 255, 255, 10), 0.68))
+        painter.setPen(QPen(QColor(255, 255, 255, 5), 0.46))
         painter.drawPath(route)
         progress_path = QPainterPath(route)
-        painter.setPen(QPen(_alpha(tone, 64 if not self._empty else 28), 1.0))
+        painter.setPen(QPen(_alpha(tone, 38 if not self._empty else 16), 0.68))
         trim_right = left + (right - left) * progress
         painter.save()
         painter.setClipRect(QRectF(left - 4, rect.top(), trim_right - left + 4, rect.height()))
@@ -1150,17 +1151,17 @@ class _ConceptFocusLens(QWidget):
             pulse_t = 0.14 + 0.72 * self._phase
             pulse = self._reactor_route_point(rect, points, pulse_t)
             painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(_alpha(tone, 50))
-            painter.drawRect(QRectF(pulse.x() - 1.8, pulse.y() - 1.8, 3.6, 3.6))
-            painter.setBrush(_alpha(tone, 10))
-            painter.drawRect(QRectF(pulse.x() - 5.6, pulse.y() - 0.5, 11.2, 1.0))
+            painter.setBrush(_alpha(tone, 30))
+            painter.drawRect(QRectF(pulse.x() - 1.2, pulse.y() - 1.2, 2.4, 2.4))
+            painter.setBrush(_alpha(tone, 6))
+            painter.drawRect(QRectF(pulse.x() - 4.2, pulse.y() - 0.4, 8.4, 0.8))
 
         label_font = QFont()
         label_font.setPointSize(7)
         painter.setFont(label_font)
         for index, ((label, step_tone), point) in enumerate(zip(self._STEPS, points)):
             active = (not self._empty) and index <= min(2, self._level)
-            size = 15.2 if active else 12.0
+            size = 12.6 if active else 10.2
             node_tone = tone if active else step_tone
             _paint_source_port(
                 painter,
@@ -1218,7 +1219,7 @@ class _ConceptFocusLens(QWidget):
             ("为什么", self._why),
             ("练后会", self._unlock),
         )
-        painter.setPen(QPen(QColor(255, 255, 255, 18), 0.8))
+        painter.setPen(QPen(QColor(255, 255, 255, 9), 0.50))
         painter.drawLine(QPointF(rect.left(), rect.top()), QPointF(rect.right(), rect.top()))
         row_h = rect.height() / 3
         font_label = QFont()
@@ -1230,7 +1231,7 @@ class _ConceptFocusLens(QWidget):
             y = rect.top() + index * row_h
             current_h = row_h
             if index:
-                painter.setPen(QPen(QColor(255, 255, 255, 18), 0.8))
+                painter.setPen(QPen(QColor(255, 255, 255, 9), 0.50))
                 painter.drawLine(QPointF(rect.left(), y), QPointF(rect.right(), y))
             painter.setFont(font_label)
             painter.setPen(QColor(theme.FG_FAINT))
@@ -1294,7 +1295,7 @@ class _ConceptRepairStage(QFrame):
         self._focus: dict[str, object] | None = None
         self._phase = 0.0
         self._timer = QTimer(self)
-        self._timer.setInterval(110)
+        self._timer.setInterval(160)
         self._timer.timeout.connect(self._advance)
 
     def set_focus(self, row: dict | None) -> None:
@@ -1362,7 +1363,7 @@ class _ConceptRepairStage(QFrame):
         if theme.reduce_motion_enabled():
             self._sync_timer()
             return
-        self._phase = (self._phase + 0.008) % 1.0
+        self._phase = (self._phase + 0.004) % 1.0
         self.update()
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
@@ -1372,30 +1373,30 @@ class _ConceptRepairStage(QFrame):
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
         tone = _LEVEL_COLOR.get(int(self._focus.get("level", 1)) if self._focus else 1, _NODE_MID)
 
-        _paint_source_field_surface(painter, rect, active=bool(self._focus), fill_alpha=3, edge_alpha=9)
+        _paint_source_field_surface(painter, rect, active=bool(self._focus), fill_alpha=1, edge_alpha=5)
         phase = 0.0 if theme.reduce_motion_enabled() else self._phase
         paint_black_field_lumen(
             painter,
             rect.adjusted(2.0, 2.0, -2.0, -2.0),
             phase + 0.21,
             tone=tone,
-            intensity=0.25 if self._focus else 0.13,
+            intensity=0.14 if self._focus else 0.07,
             upper_bias=0.22,
         )
         paint_twinkling_star_specks(
             painter,
             rect.adjusted(18.0, 16.0, -18.0, -16.0),
             phase + 0.18,
-            density=8,
+            density=4,
             tone=tone,
-            signal_alpha=4 if self._focus else 2,
+            signal_alpha=2 if self._focus else 1,
         )
         paint_rotating_wire_geometry(
             painter,
-            QRectF(rect.left() + rect.width() * 0.68, rect.top() + 28.0, 48.0, 38.0),
+            QRectF(rect.left() + rect.width() * 0.68, rect.top() + 28.0, 28.0, 22.0),
             phase + 0.41,
             tone=tone,
-            alpha=3 if self._focus else 2,
+            alpha=1,
         )
         self._paint_stage_field(painter, rect, tone)
         painter.end()
@@ -1418,7 +1419,7 @@ class _ConceptRepairStage(QFrame):
             end,
         )
         painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(QPen(_alpha(tone, 18 if self._focus else 7), 0.62))
+        painter.setPen(QPen(_alpha(tone, 10 if self._focus else 4), 0.42))
         painter.drawPath(bridge)
 
         if self._focus:
@@ -1434,10 +1435,10 @@ class _ConceptRepairStage(QFrame):
             pulse = 0.18 + 0.64 * self._phase
             pulse_point = self._cubic_point(QPointF(left, center_y), control_a, control_b, end, pulse)
             painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(255, 255, 255, 48))
-            painter.drawRect(QRectF(pulse_point.x() - 1.8, pulse_point.y() - 1.8, 3.6, 3.6))
-            painter.setBrush(QColor(255, 255, 255, 11))
-            painter.drawRect(QRectF(pulse_point.x() - 5.6, pulse_point.y() - 0.5, 11.2, 1.0))
+            painter.setBrush(QColor(255, 255, 255, 28))
+            painter.drawRect(QRectF(pulse_point.x() - 1.2, pulse_point.y() - 1.2, 2.4, 2.4))
+            painter.setBrush(QColor(255, 255, 255, 6))
+            painter.drawRect(QRectF(pulse_point.x() - 4.2, pulse_point.y() - 0.4, 8.4, 0.8))
 
     def _cubic_point(self, start: QPointF, control_a: QPointF, control_b: QPointF, end: QPointF, t: float) -> QPointF:
         inv = 1.0 - t
@@ -1947,7 +1948,7 @@ class KnowledgeTreeView(QWidget):
         super().__init__(parent)
         self._phase = 0.0
         self._timer = QTimer(self)
-        self._timer.setInterval(90)
+        self._timer.setInterval(150)
         self._timer.timeout.connect(self._advance_background)
         self.setStyleSheet(f"KnowledgeTreeView {{ background: {theme.BG}; }}")
         layout = QVBoxLayout(self)
@@ -1963,8 +1964,8 @@ class KnowledgeTreeView(QWidget):
         self._summary.setObjectName("knowledgeHeroSummary")
         self._summary.setStyleSheet(
             f"QLabel#knowledgeHeroSummary {{ background: transparent; "
-            f"color: {theme.FG_DIM}; border: none; border-top: 1px solid rgba(255,255,255,20); "
-            f"border-bottom: 1px solid rgba(174,231,255,8); padding: 7px 10px; "
+            f"color: {theme.FG_DIM}; border: none; border-top: 1px solid rgba(255,255,255,9); "
+            f"border-bottom: 1px solid rgba(174,231,255,4); padding: 6px 9px; "
             f"font-size: 12px; font-family: {theme.FONT_MONO}; }}"
         )
         hero_controls.addWidget(self._summary, 0, Qt.AlignmentFlag.AlignTop)
@@ -2070,7 +2071,7 @@ class KnowledgeTreeView(QWidget):
         if theme.reduce_motion_enabled():
             self._timer.stop()
             return
-        self._phase = (self._phase + 0.008) % 1.0
+        self._phase = (self._phase + 0.004) % 1.0
         self.update()
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
@@ -2110,7 +2111,7 @@ class KnowledgeTreeView(QWidget):
             content.adjusted(8.0, 6.0, -8.0, -10.0),
             phase + 0.13,
             tone="#D6E8EE",
-            intensity=0.32,
+            intensity=0.18,
             upper_bias=0.19,
         )
 
@@ -2119,8 +2120,8 @@ class KnowledgeTreeView(QWidget):
             QPointF(content.left() + content.width() * 0.82, content.top() + content.height() * 0.18),
         )
         upper.setColorAt(0.0, QColor(255, 255, 255, 0))
-        upper.setColorAt(0.42, QColor(246, 248, 250, 6))
-        upper.setColorAt(0.66, QColor(214, 232, 238, 3))
+        upper.setColorAt(0.42, QColor(246, 248, 250, 3))
+        upper.setColorAt(0.66, QColor(214, 232, 238, 1))
         upper.setColorAt(1.0, QColor(255, 255, 255, 0))
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QBrush(upper))
@@ -2138,7 +2139,7 @@ class KnowledgeTreeView(QWidget):
             QPointF(content.right() - content.width() * 0.05, content.bottom() - content.height() * 0.22),
         )
         side.setColorAt(0.0, QColor(255, 255, 255, 0))
-        side.setColorAt(0.55, QColor(214, 232, 238, 3))
+        side.setColorAt(0.55, QColor(214, 232, 238, 1))
         side.setColorAt(1.0, QColor(0, 0, 0, 64))
         side_path = QPainterPath()
         side_path.moveTo(content.right() - content.width() * 0.30, content.top() + content.height() * 0.08)
@@ -2162,9 +2163,9 @@ class KnowledgeTreeView(QWidget):
             painter,
             content.adjusted(30.0, 22.0, -30.0, -24.0),
             phase + 0.05,
-            density=9,
+            density=5,
             tone="#D6E8EE",
-            signal_alpha=3,
+            signal_alpha=1,
         )
         marks = (
             (0.11, 0.16, 0.18),
@@ -2185,14 +2186,14 @@ class KnowledgeTreeView(QWidget):
                 continue
             x = content.left() + content.width() * rx + math.sin((phase + seed * 0.31) * math.tau) * 1.3
             y = content.top() + content.height() * ry + math.cos((phase + seed * 0.47) * math.tau) * 1.0
-            alpha = 3 + int(signal * 12)
+            alpha = 2 + int(signal * 7)
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QColor(214, 232, 238, alpha if index in {2, 7} else max(2, alpha - 3)))
             size = 1.0 + (0.8 if signal > 0.72 else 0.0)
             painter.drawRect(QRectF(x - size / 2, y - size / 2, size, size))
             if signal > 0.80:
                 painter.setBrush(Qt.BrushStyle.NoBrush)
-                painter.setPen(QPen(QColor(246, 248, 250, min(alpha + 5, 22)), 0.32))
+                painter.setPen(QPen(QColor(246, 248, 250, min(alpha + 3, 14)), 0.24))
                 painter.drawLine(QPointF(x - 2.4, y), QPointF(x + 2.4, y))
                 painter.drawLine(QPointF(x, y - 2.4), QPointF(x, y + 2.4))
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
@@ -2202,12 +2203,12 @@ class KnowledgeTreeView(QWidget):
             QRectF(
                 content.left() + content.width() * 0.55,
                 content.top() + content.height() * 0.50,
-                42.0,
-                34.0,
+                28.0,
+                22.0,
             ),
             phase + 0.32,
             tone="#D6E8EE",
-            alpha=3,
+            alpha=1,
         )
 
         self._paint_knowledge_wire_space(
