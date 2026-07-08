@@ -320,6 +320,7 @@ def test_agent_source_cell_exposes_source_rail(monkeypatch, tmp_path) -> None:
         assert cell.uses_reference_scale_source_portrait()
         assert cell.uses_three_row_memory_queue()
         assert cell.uses_live_memory_queue()
+        assert cell.uses_contextual_detail_reveal()
         assert cell.uses_source_handoff_plane()
         assert cell.uses_shared_dynamic_accents()
         assert cell.uses_black_field_lumen()
