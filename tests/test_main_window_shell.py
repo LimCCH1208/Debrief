@@ -31,6 +31,7 @@ def test_main_window_mounts_learning_pulse(monkeypatch, tmp_path) -> None:
         assert window._shell_status.maximumHeight() <= 28
         assert window._shell_status.uses_twinkling_star_specks()
         assert window._shell_status.uses_rotating_wire_geometry()
+        assert window._shell_status.uses_quiet_status_footer()
         assert window._shell_floor.findChild(HomeWidget) is window._home_widget
 
         window._home_widget.update_state(210)

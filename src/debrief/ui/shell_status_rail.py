@@ -22,17 +22,17 @@ def _paint_source_scan_spine(
     painter: QPainter,
     rect: QRectF,
     *,
-    signal_alpha: int = 12,
+    signal_alpha: int = 7,
 ) -> None:
     bottom = QLinearGradient(
         QPointF(rect.left() + 12, rect.bottom() - 1.4),
         QPointF(rect.right() - 12, rect.bottom() - 1.4),
     )
     bottom.setColorAt(0.0, QColor(255, 255, 255, 0))
-    bottom.setColorAt(0.24, QColor(255, 255, 255, max(2, signal_alpha // 3)))
-    bottom.setColorAt(0.72, QColor(186, 224, 244, max(2, signal_alpha // 4)))
+    bottom.setColorAt(0.24, QColor(255, 255, 255, max(1, signal_alpha // 4)))
+    bottom.setColorAt(0.72, QColor(186, 224, 244, max(1, signal_alpha // 5)))
     bottom.setColorAt(1.0, QColor(255, 255, 255, 0))
-    painter.setPen(QPen(QBrush(bottom), 0.56))
+    painter.setPen(QPen(QBrush(bottom), 0.34))
     painter.drawLine(
         QPointF(rect.left() + 12, rect.bottom() - 1.4),
         QPointF(rect.right() - 12, rect.bottom() - 1.4),
@@ -43,8 +43,8 @@ def _paint_source_scan_spine(
         QPointF(rect.left() + 2.0, rect.bottom() - 13),
     )
     spine.setColorAt(0.0, QColor(255, 255, 255, 0))
-    spine.setColorAt(0.40, QColor(238, 242, 244, max(5, signal_alpha)))
-    spine.setColorAt(0.72, QColor(186, 224, 244, max(2, signal_alpha // 2)))
+    spine.setColorAt(0.40, QColor(238, 242, 244, max(3, signal_alpha)))
+    spine.setColorAt(0.72, QColor(186, 224, 244, max(1, signal_alpha // 3)))
     spine.setColorAt(1.0, QColor(255, 255, 255, 0))
     painter.setPen(Qt.PenStyle.NoPen)
     painter.setBrush(QBrush(spine))
@@ -99,10 +99,10 @@ class ShellStatusFloor(QFrame):
             QPointF(rect.right() - 18, rect.top() + 0.6),
         )
         top.setColorAt(0.0, QColor(255, 255, 255, 0))
-        top.setColorAt(0.28, QColor(255, 255, 255, 5))
-        top.setColorAt(0.62, QColor(174, 231, 255, 4))
+        top.setColorAt(0.28, QColor(255, 255, 255, 2))
+        top.setColorAt(0.62, QColor(174, 231, 255, 2))
         top.setColorAt(1.0, QColor(255, 255, 255, 0))
-        painter.setPen(QPen(QBrush(top), 0.42))
+        painter.setPen(QPen(QBrush(top), 0.28))
         painter.drawLine(
             QPointF(rect.left() + 18, rect.top() + 0.6),
             QPointF(rect.right() - 18, rect.top() + 0.6),
@@ -126,7 +126,7 @@ class ShellStatusRail(QFrame):
         self._debt = ""
         self._phase = 0.0
         self._timer = QTimer(self)
-        self._timer.setInterval(48)
+        self._timer.setInterval(140)
         self._timer.timeout.connect(self._advance)
         self.setMinimumHeight(24)
         self.setMaximumHeight(28)
@@ -146,6 +146,9 @@ class ShellStatusRail(QFrame):
         return True
 
     def uses_rotating_wire_geometry(self) -> bool:
+        return True
+
+    def uses_quiet_status_footer(self) -> bool:
         return True
 
     def set_status(self, text: str) -> None:
@@ -177,7 +180,7 @@ class ShellStatusRail(QFrame):
         if theme.reduce_motion_enabled() or not self._motion_active():
             self._sync_motion()
             return
-        self._phase = (self._phase + 0.011) % 1.0
+        self._phase = (self._phase + 0.004) % 1.0
         self.update()
 
     def _sync_motion(self) -> None:
@@ -227,17 +230,17 @@ class ShellStatusRail(QFrame):
             painter,
             rect.adjusted(18.0, 4.0, -18.0, -4.0),
             phase + 0.21,
-            density=8 if active else 3,
+            density=3 if active else 2,
             tone="#8CB7D2",
-            signal_alpha=8 if active else 3,
+            signal_alpha=3 if active else 1,
         )
 
         trace = QLinearGradient(QPointF(rect.left() + 12, rect.top() + 1), QPointF(rect.right() - 12, rect.top() + 1))
         trace.setColorAt(0.0, QColor(255, 255, 255, 0))
-        trace.setColorAt(0.24, QColor(255, 255, 255, 5))
-        trace.setColorAt(0.74, QColor(174, 231, 255, 4))
+        trace.setColorAt(0.24, QColor(255, 255, 255, 2))
+        trace.setColorAt(0.74, QColor(174, 231, 255, 2))
         trace.setColorAt(1.0, QColor(255, 255, 255, 0))
-        painter.setPen(QPen(QBrush(trace), 0.38))
+        painter.setPen(QPen(QBrush(trace), 0.26))
         painter.drawLine(QPointF(rect.left() + 12, rect.top() + 1), QPointF(rect.right() - 12, rect.top() + 1))
 
         floor = QLinearGradient(
@@ -247,26 +250,26 @@ class ShellStatusRail(QFrame):
         floor.setColorAt(0.0, QColor(255, 255, 255, 0))
         floor.setColorAt(0.52, QColor(255, 255, 255, 2))
         floor.setColorAt(1.0, QColor(255, 255, 255, 0))
-        painter.setPen(QPen(QBrush(floor), 0.32))
+        painter.setPen(QPen(QBrush(floor), 0.24))
         painter.drawLine(QPointF(rect.left() + 12, rect.bottom() - 1), QPointF(rect.right() - 12, rect.bottom() - 1))
-        _paint_source_scan_spine(painter, rect, signal_alpha=5 if active else 2)
+        _paint_source_scan_spine(painter, rect, signal_alpha=3 if active else 1)
         if active and rect.width() > 920:
             _paint_rotating_wire_geometry(
                 painter,
                 QRectF(rect.right() - 58.0, rect.top() + 5.0, 24.0, 17.0),
                 phase + 0.17,
                 tone="#D6E8EE",
-                alpha=5,
+                alpha=2,
             )
 
     def _paint_status_text(self, painter: QPainter, rect: QRectF) -> None:
         active = self._motion_active()
-        tone_alpha = 112 if active else 62
+        tone_alpha = 74 if active else 42
         port = QRectF(rect.left() + 7.5, rect.center().y() - 3.4, 7.0, 6.8)
-        painter.setBrush(QColor(214, 232, 238, 20 if active else 6))
-        painter.setPen(QPen(QColor(255, 255, 255, min(98, tone_alpha)), 0.46))
+        painter.setBrush(QColor(214, 232, 238, 8 if active else 3))
+        painter.setPen(QPen(QColor(255, 255, 255, min(62, tone_alpha)), 0.30))
         painter.drawRect(port.adjusted(1.0, 1.0, -1.0, -1.0))
-        painter.setPen(QPen(QColor(214, 232, 238, 48 if active else 16), 0.42))
+        painter.setPen(QPen(QColor(214, 232, 238, 22 if active else 8), 0.28))
         painter.drawLine(QPointF(port.left(), port.center().y()), QPointF(port.right(), port.center().y()))
 
         body = QFont()
@@ -302,17 +305,17 @@ class ShellStatusRail(QFrame):
         points = [QPointF(left + (right - left) * i / (len(self._STEPS) - 1), y) for i in range(len(self._STEPS))]
 
         painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(QPen(QColor(255, 255, 255, 10), 0.46))
+        painter.setPen(QPen(QColor(255, 255, 255, 5), 0.30))
         painter.drawLine(QPointF(left, y), QPointF(right, y))
 
         for index in range(5):
             t = index / 4
             x = left + (right - left) * t
-            painter.setPen(QPen(QColor(255, 255, 255, 5), 0.36))
+            painter.setPen(QPen(QColor(255, 255, 255, 2), 0.24))
             painter.drawLine(QPointF(x, y - 2.5), QPointF(x, y + 2.5))
 
         progress_end = left + (right - left) * max(active, 0) / (len(self._STEPS) - 1)
-        painter.setPen(QPen(QColor(236, 240, 242, 30), 0.56))
+        painter.setPen(QPen(QColor(236, 240, 242, 14), 0.34))
         painter.drawLine(QPointF(left, y), QPointF(progress_end, y))
 
         if self._motion_active():
@@ -320,18 +323,18 @@ class ShellStatusRail(QFrame):
             pulse_x = left + pulse_span * self._phase
             pulse = QPointF(pulse_x, y)
             trail = QPointF(max(left, pulse_x - pulse_span * 0.18), y)
-            pulse_alpha = 18 + int((1 + math.sin(self._phase * math.tau)) * 8)
-            painter.setPen(QPen(QColor(214, 232, 238, pulse_alpha), 0.52))
+            pulse_alpha = 8 + int((1 + math.sin(self._phase * math.tau)) * 4)
+            painter.setPen(QPen(QColor(214, 232, 238, pulse_alpha), 0.30))
             painter.drawLine(trail, pulse)
             painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(242, 242, 247, 68))
-            painter.drawRect(QRectF(pulse.x() - 0.9, pulse.y() - 0.8, 1.8, 1.6))
+            painter.setBrush(QColor(242, 242, 247, 34))
+            painter.drawRect(QRectF(pulse.x() - 0.6, pulse.y() - 0.6, 1.2, 1.2))
 
         for index, point in enumerate(points):
             is_active = index == active
             phase = math.sin((self._phase + index * 0.16) * math.tau)
-            node_half = (3.2 if is_active else 2.2) + (
-                0.22 if is_active and self._motion_active() else 0.0
+            node_half = (2.6 if is_active else 1.8) + (
+                0.12 if is_active and self._motion_active() else 0.0
             ) * max(0.0, phase)
             self._paint_node(painter, point, node_half, is_active)
 
@@ -339,19 +342,19 @@ class ShellStatusRail(QFrame):
         size = node_half * 1.58
         box = QRectF(point.x() - size / 2, point.y() - size / 2, size, size)
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(0, 0, 0, 18))
+        painter.setBrush(QColor(0, 0, 0, 10))
         painter.drawRect(box.adjusted(0.6, 0.6, 0.6, 0.6))
 
-        alpha = 82 if active else 26
-        painter.setBrush(QColor(236, 240, 242, 24 if active else 8))
-        painter.setPen(QPen(QColor(255, 255, 255, min(112, alpha + 10)), 0.44))
+        alpha = 44 if active else 16
+        painter.setBrush(QColor(236, 240, 242, 12 if active else 4))
+        painter.setPen(QPen(QColor(255, 255, 255, min(68, alpha + 8)), 0.30))
         painter.drawRect(box)
-        painter.setPen(QPen(QColor(214, 232, 238, 48 if active else 14), 0.36))
+        painter.setPen(QPen(QColor(214, 232, 238, 22 if active else 6), 0.24))
         painter.drawLine(QPointF(box.left() + 1.4, box.center().y()), QPointF(box.right() - 1.4, box.center().y()))
         if active:
             painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(248, 250, 252, 96))
-            painter.drawRect(QRectF(point.x() - 0.7, point.y() - 0.7, 1.4, 1.4))
+            painter.setBrush(QColor(248, 250, 252, 48))
+            painter.drawRect(QRectF(point.x() - 0.5, point.y() - 0.5, 1.0, 1.0))
 
     def _sync_accessibility(self) -> None:
         status = self._status or "等待状态"
