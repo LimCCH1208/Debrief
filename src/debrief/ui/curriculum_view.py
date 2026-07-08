@@ -17,6 +17,7 @@ from ..engine.curriculum_planner import Curriculum, LessonSpec
 from . import theme
 from .agent_discovery_view import _PixelLabel, _draw_pixel_text, _pixel_text_size
 from .lesson_page import LessonPage
+from .visual_helpers import paint_rotating_wire_geometry, paint_twinkling_star_specks
 
 
 def _path_name(path: Path | None) -> str:
@@ -463,6 +464,12 @@ class _LessonProgressRail(QFrame):
     def uses_progress_waypoint_lattice(self) -> bool:
         return True
 
+    def uses_twinkling_star_specks(self) -> bool:
+        return True
+
+    def uses_rotating_wire_geometry(self) -> bool:
+        return True
+
     def set_visual_phase(self, phase: float) -> None:
         next_phase = float(phase) % 1.0
         if abs(next_phase - self._phase) < 0.001:
@@ -476,6 +483,15 @@ class _LessonProgressRail(QFrame):
         rect = QRectF(self.rect()).adjusted(0.5, 2.5, -0.5, -2.5)
 
         _paint_source_route_surface(painter, rect, fill_alpha=3, edge_alpha=9)
+        phase = 0.0 if theme.reduce_motion_enabled() else self._phase
+        paint_twinkling_star_specks(
+            painter,
+            rect.adjusted(12.0, 7.0, -12.0, -13.0),
+            phase + 0.17,
+            density=10,
+            tone="#D6E8EE",
+            signal_alpha=12,
+        )
 
         minimum = self.minimum()
         maximum = self.maximum()
@@ -534,6 +550,13 @@ class _LessonProgressRail(QFrame):
 
         breath = 0.68 + 0.32 * math.sin(self._phase * math.tau) ** 2
         _paint_signal_pixel(painter, QPointF(progress_x, progress_y), 3.2 + breath * 0.6, QColor(243, 241, 234, 132 + int(34 * breath)))
+        paint_rotating_wire_geometry(
+            painter,
+            QRectF(rect.right() - 43.0, rect.top() + 9.0, 24.0, 20.0),
+            phase + ratio * 0.31,
+            tone="#D6E8EE",
+            alpha=9 + int(6 * ratio),
+        )
         speck_rect = QRectF(rect.left() + rect.width() * 0.46, rect.top() + 7.0, rect.width() * 0.42, rect.height() - 18.0)
         painter.setPen(Qt.PenStyle.NoPen)
         for index in range(8):
@@ -665,6 +688,12 @@ class _LessonNodeGlyph(QFrame):
     def uses_lesson_route_scanner(self) -> bool:
         return True
 
+    def uses_twinkling_star_specks(self) -> bool:
+        return True
+
+    def uses_rotating_wire_geometry(self) -> bool:
+        return True
+
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)
         painter = QPainter(self)
@@ -684,6 +713,24 @@ class _LessonNodeGlyph(QFrame):
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QBrush(wash))
             painter.drawRect(port.adjusted(1.0, 1.0, -1.0, -1.0))
+
+        phase = 0.0 if theme.reduce_motion_enabled() else self._phase
+        paint_twinkling_star_specks(
+            painter,
+            port.adjusted(6.0, 5.0, -6.0, -6.0),
+            phase + self._index * 0.07,
+            density=5 if engaged else 4,
+            tone=tone_color,
+            signal_alpha=8 if engaged else 5,
+        )
+        if engaged:
+            paint_rotating_wire_geometry(
+                painter,
+                QRectF(port.right() - 19.0, port.bottom() - 19.0, 13.0, 13.0),
+                phase + self._index * 0.13,
+                tone=tone_color,
+                alpha=6 if self._active else 4,
+            )
 
         corner = 5.2
         painter.setBrush(Qt.BrushStyle.NoBrush)
@@ -923,6 +970,12 @@ class _LessonRouteRow(QFrame):
     def uses_expanded_lesson_route_surface(self) -> bool:
         return True
 
+    def uses_twinkling_star_specks(self) -> bool:
+        return True
+
+    def uses_rotating_wire_geometry(self) -> bool:
+        return True
+
     def _tooltip_text(self) -> str:
         concepts = ", ".join((getattr(self.spec, "concept_refs", []) or [])[:4])
         meta = _lesson_meta(self.spec)
@@ -989,6 +1042,30 @@ class _LessonRouteRow(QFrame):
             painter.setBrush(Qt.BrushStyle.NoBrush)
             painter.setPen(QPen(QColor(theme.FOCUS_RING), 1.0))
             painter.drawRect(rect.adjusted(1, 1, -1, -1))
+
+        phase = 0.0 if theme.reduce_motion_enabled() else self._phase
+        detail_field = QRectF(
+            rect.left() + 74.0,
+            rect.top() + 11.0,
+            max(40.0, rect.width() - 142.0),
+            rect.height() - 47.0,
+        )
+        paint_twinkling_star_specks(
+            painter,
+            detail_field,
+            phase + self._index * 0.09,
+            density=9 if engaged else 5,
+            tone=QColor(tone),
+            signal_alpha=10 if engaged else 5,
+        )
+        if engaged:
+            paint_rotating_wire_geometry(
+                painter,
+                QRectF(rect.right() - 69.0, rect.top() + 50.0, 23.0, 19.0),
+                phase + self._index * 0.12,
+                tone=QColor(tone),
+                alpha=8 if self._active else 5,
+            )
 
         _paint_lesson_waypoint_lane(
             painter,
@@ -1801,6 +1878,12 @@ class CurriculumView(QWidget):
     def uses_low_power_motion_accents(self) -> bool:
         return True
 
+    def uses_twinkling_star_specks(self) -> bool:
+        return True
+
+    def uses_rotating_wire_geometry(self) -> bool:
+        return True
+
     def _paint_curriculum_black_field(self, painter: QPainter, content: QRectF) -> None:
         base = QLinearGradient(content.topLeft(), content.bottomRight())
         base.setColorAt(0.0, QColor(7, 8, 8, 238))
@@ -1862,7 +1945,27 @@ class CurriculumView(QWidget):
 
     def _paint_curriculum_motion_accents(self, painter: QPainter, content: QRectF) -> None:
         phase = 0.0 if theme.reduce_motion_enabled() else self._phase
+        paint_twinkling_star_specks(
+            painter,
+            content.adjusted(28.0, 22.0, -28.0, -30.0),
+            phase + 0.09,
+            density=34,
+            tone="#D6E8EE",
+            signal_alpha=13,
+        )
         self._paint_micro_constellation(painter, content, phase)
+        paint_rotating_wire_geometry(
+            painter,
+            QRectF(
+                content.left() + content.width() * 0.71,
+                content.top() + content.height() * 0.38,
+                44.0,
+                38.0,
+            ),
+            phase + 0.21,
+            tone="#D6E8EE",
+            alpha=9,
+        )
         self._paint_wire_prism(
             painter,
             center=QPointF(content.left() + content.width() * 0.82, content.top() + content.height() * 0.19),

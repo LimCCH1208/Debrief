@@ -72,6 +72,8 @@ def test_curriculum_sidebar_uses_repair_route_rows(monkeypatch) -> None:
         assert view._progress.uses_graphite_progress_bow()
         assert view._progress.uses_breathing_progress_signal()
         assert view._progress.uses_progress_waypoint_lattice()
+        assert view._progress.uses_twinkling_star_specks()
+        assert view._progress.uses_rotating_wire_geometry()
         view._progress.set_visual_phase(0.41)
         assert round(view._progress._phase, 2) == 0.41
         assert view._progress.minimumWidth() >= 188
@@ -87,6 +89,8 @@ def test_curriculum_sidebar_uses_repair_route_rows(monkeypatch) -> None:
         assert view.uses_curriculum_route_plane()
         assert view.uses_curriculum_black_field()
         assert view.uses_low_power_motion_accents()
+        assert view.uses_twinkling_star_specks()
+        assert view.uses_rotating_wire_geometry()
         current_row = view._lesson_rows["l2"]
         assert isinstance(current_row, _LessonRouteRow)
         assert current_row.objectName() == "LessonRouteRow"
@@ -94,6 +98,8 @@ def test_curriculum_sidebar_uses_repair_route_rows(monkeypatch) -> None:
         assert current_row.uses_route_command_scan()
         assert current_row.uses_lesson_waypoint_lane()
         assert current_row.uses_expanded_lesson_route_surface()
+        assert current_row.uses_twinkling_star_specks()
+        assert current_row.uses_rotating_wire_geometry()
         current_row.set_visual_phase(0.36)
         assert round(current_row._phase, 2) == 0.36
         assert isinstance(current_row._node, _LessonNodeGlyph)
@@ -102,6 +108,8 @@ def test_curriculum_sidebar_uses_repair_route_rows(monkeypatch) -> None:
         assert current_row._node.uses_source_port()
         assert current_row._node.uses_lesson_signature_glyph()
         assert current_row._node.uses_lesson_route_scanner()
+        assert current_row._node.uses_twinkling_star_specks()
+        assert current_row._node.uses_rotating_wire_geometry()
         assert current_row._node._signature_code == "RTE"
         assert view._lesson_rows["l1"]._node._signature_code == "VAR"
         assert "source-port" in current_row._node.accessibleDescription()
@@ -367,6 +375,10 @@ def test_curriculum_view_source_ports_do_not_use_round_visual_language() -> None
     assert "uses_curriculum_black_field" in source
     assert "_paint_curriculum_motion_accents" in source
     assert "uses_low_power_motion_accents" in source
+    assert "paint_twinkling_star_specks" in source
+    assert "paint_rotating_wire_geometry" in source
+    assert "uses_twinkling_star_specks" in source
+    assert "uses_rotating_wire_geometry" in source
     assert "视图 → 我的 agent" not in source
     assert "底部 Debrief Route" in source
     assert "_paint_source_scan_spine" in source
