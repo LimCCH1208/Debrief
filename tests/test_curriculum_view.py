@@ -76,7 +76,7 @@ def test_curriculum_sidebar_uses_repair_route_rows(monkeypatch) -> None:
         assert view._progress.uses_rotating_wire_geometry()
         view._progress.set_visual_phase(0.41)
         assert round(view._progress._phase, 2) == 0.41
-        assert view._progress.minimumWidth() >= 188
+        assert 172 <= view._progress.minimumWidth() <= 188
         assert isinstance(view._regen_btn, _CurriculumRegenerateCommandButton)
         assert view._regen_btn.accessibleName() == "重新生成课程"
         assert view._regen_btn.uses_source_ports()

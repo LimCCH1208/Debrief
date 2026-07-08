@@ -428,12 +428,12 @@ class _LessonProgressRail(QFrame):
         self._value = 0
         self._format = "0/0"
         self._phase = 0.0
-        self.setMinimumSize(188, 48)
-        self.setMaximumWidth(232)
+        self.setMinimumSize(176, 40)
+        self.setMaximumWidth(218)
         self.setStyleSheet("background: transparent; border: none;")
 
     def sizeHint(self) -> QSize:
-        return QSize(216, 48)
+        return QSize(204, 42)
 
     def minimum(self) -> int:
         return self._minimum
@@ -490,15 +490,15 @@ class _LessonProgressRail(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 2.5, -0.5, -2.5)
 
-        _paint_source_route_surface(painter, rect, fill_alpha=3, edge_alpha=9)
+        _paint_source_route_surface(painter, rect, fill_alpha=1, edge_alpha=5)
         phase = 0.0 if theme.reduce_motion_enabled() else self._phase
         paint_twinkling_star_specks(
             painter,
             rect.adjusted(12.0, 7.0, -12.0, -13.0),
             phase + 0.17,
-            density=10,
+            density=5,
             tone="#D6E8EE",
-            signal_alpha=12,
+            signal_alpha=4,
         )
 
         minimum = self.minimum()
@@ -529,17 +529,17 @@ class _LessonProgressRail(QFrame):
         painter.setBrush(Qt.BrushStyle.NoBrush)
         track_pen = QLinearGradient(QPointF(bow_left, bow_top), QPointF(bow_right, bow_top))
         track_pen.setColorAt(0.0, QColor(255, 255, 255, 0))
-        track_pen.setColorAt(0.28, QColor(255, 255, 255, 26))
-        track_pen.setColorAt(0.72, QColor(174, 231, 255, 28))
+        track_pen.setColorAt(0.28, QColor(255, 255, 255, 14))
+        track_pen.setColorAt(0.72, QColor(174, 231, 255, 13))
         track_pen.setColorAt(1.0, QColor(255, 255, 255, 0))
         painter.setPen(QPen(QBrush(track_pen), 1.0))
         painter.drawPath(track_path)
         if ratio > 0:
             fill_pen = QLinearGradient(QPointF(bow_left, bow_top), QPointF(bow_right, bow_top))
-            fill_pen.setColorAt(0.0, QColor(255, 255, 255, 42))
-            fill_pen.setColorAt(0.48, QColor(243, 241, 234, 162))
-            fill_pen.setColorAt(1.0, QColor(140, 183, 210, 96))
-            painter.setPen(QPen(QBrush(fill_pen), 1.45))
+            fill_pen.setColorAt(0.0, QColor(255, 255, 255, 24))
+            fill_pen.setColorAt(0.48, QColor(243, 241, 234, 96))
+            fill_pen.setColorAt(1.0, QColor(140, 183, 210, 54))
+            painter.setPen(QPen(QBrush(fill_pen), 1.04))
             painter.drawPath(fill_path)
 
         progress_x = bow_left + bow_span * ratio
@@ -550,14 +550,14 @@ class _LessonProgressRail(QFrame):
             sweep_y = bow_top + 9.0 + math.sin(sweep_t * math.pi) * -7.0
             sweep = QLinearGradient(QPointF(max(bow_left, sweep_x - 34.0), sweep_y), QPointF(sweep_x + 8.0, sweep_y))
             sweep.setColorAt(0.0, QColor(255, 255, 255, 0))
-            sweep.setColorAt(0.72, QColor(214, 232, 238, 42))
+            sweep.setColorAt(0.72, QColor(214, 232, 238, 22))
             sweep.setColorAt(1.0, QColor(255, 255, 255, 0))
-            painter.setPen(QPen(QBrush(sweep), 0.72))
+            painter.setPen(QPen(QBrush(sweep), 0.48))
             painter.drawLine(QPointF(max(bow_left, sweep_x - 34.0), sweep_y), QPointF(min(progress_x, sweep_x + 8.0), sweep_y))
-            _paint_signal_pixel(painter, QPointF(min(progress_x, sweep_x), sweep_y), 1.7, QColor(214, 232, 238, 96))
+            _paint_signal_pixel(painter, QPointF(min(progress_x, sweep_x), sweep_y), 1.2, QColor(214, 232, 238, 58))
 
         breath = 0.68 + 0.32 * math.sin(self._phase * math.tau) ** 2
-        _paint_signal_pixel(painter, QPointF(progress_x, progress_y), 3.2 + breath * 0.6, QColor(243, 241, 234, 132 + int(34 * breath)))
+        _paint_signal_pixel(painter, QPointF(progress_x, progress_y), 2.3 + breath * 0.4, QColor(243, 241, 234, 82 + int(22 * breath)))
         paint_rotating_wire_geometry(
             painter,
             QRectF(rect.right() - 43.0, rect.top() + 9.0, 24.0, 20.0),
@@ -1615,9 +1615,9 @@ class _SidebarStateField(QFrame):
         top.addWidget(_PixelLabel("STATE", scale=1, color=theme.FG_FAINT), 0)
         self._status_label = QLabel(status)
         self._status_label.setStyleSheet(
-            f"color: {color}; background: rgba(255,255,255,6); "
-            "border: none; border-top: 1px solid rgba(255,255,255,16); "
-            "border-bottom: 1px solid rgba(255,255,255,8); "
+            f"color: {color}; background: rgba(255,255,255,3); "
+            "border: none; border-top: 1px solid rgba(255,255,255,9); "
+            "border-bottom: 1px solid rgba(255,255,255,4); "
             f"font-family: {theme.FONT_UI}; "
             "padding: 3px 7px; font-size: 10px; font-weight: 700;"
         )
@@ -1686,11 +1686,11 @@ class _SidebarStateField(QFrame):
             painter,
             rect,
             active=active,
-            fill_alpha=4 if active else 3 if risk else 2,
-            edge_alpha=12 if active else 9 if risk else 7,
+            fill_alpha=2 if active else 2 if risk else 1,
+            edge_alpha=7 if active else 6 if risk else 4,
         )
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(255, 255, 255, 30 if active else 18 if risk else 9))
+        painter.setBrush(QColor(255, 255, 255, 17 if active else 12 if risk else 6))
         painter.drawRect(QRectF(rect.left() + 1, rect.top() + 18, 0.72, rect.height() - 36))
         painter.end()
 
@@ -2471,11 +2471,11 @@ class CurriculumView(QWidget):
         top_wrap.setObjectName("CurriculumTopBar")
         top_wrap.setStyleSheet(
             "QFrame#CurriculumTopBar { background: transparent; "
-            "border: none; border-bottom: 1px solid rgba(255,255,255,10); }"
+            "border: none; border-bottom: 1px solid rgba(255,255,255,5); }"
         )
         topbar = QHBoxLayout(top_wrap)
-        topbar.setContentsMargins(18, 7, 16, 7)
-        topbar.setSpacing(14)
+        topbar.setContentsMargins(18, 5, 16, 5)
+        topbar.setSpacing(12)
 
         title_box = QVBoxLayout()
         title_box.setContentsMargins(0, 0, 0, 0)
@@ -2518,7 +2518,7 @@ class CurriculumView(QWidget):
         self._splitter.setHandleWidth(1)
         self._splitter.setStyleSheet(
             "QSplitter { background: transparent; }"
-            "QSplitter::handle { background: rgba(255,255,255,10); }"
+            "QSplitter::handle { background: rgba(255,255,255,5); }"
         )
 
         self._sidebar = QListWidget()
@@ -2527,7 +2527,7 @@ class CurriculumView(QWidget):
         self._sidebar.setTextElideMode(Qt.TextElideMode.ElideRight)
         self._sidebar.setStyleSheet(
             f"QListWidget {{ background: {theme.PANEL_BG_QSS}; border: none; "
-            "border-right: 1px solid rgba(255,255,255,7); outline: 0; padding: 22px 20px 24px 20px; }"
+            "border-right: 1px solid rgba(255,255,255,4); outline: 0; padding: 22px 20px 24px 20px; }"
             "QListWidget::item { background: transparent; border: none; padding: 0; }"
             "QListWidget::item:hover { background: transparent; }"
             "QListWidget::item:selected { background: transparent; }"

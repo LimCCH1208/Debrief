@@ -3489,7 +3489,8 @@ class LessonPage(QWidget):
             indicator = ThinkingIndicator()
             indicator.start(preset, start_ts=start_ts)
             self._thinking_indicator = indicator
-            self._v.addWidget(indicator)
+            self._v.addSpacing(10)
+            self._v.addWidget(indicator, 0, Qt.AlignmentFlag.AlignHCenter)
         else:
             self._v.addWidget(self._state_panel("等待复盘路径", text, {
                 "path": 4, "concept": 3, "test": 1, "arch": 2, "dep": 2,

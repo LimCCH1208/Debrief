@@ -45,6 +45,7 @@ def test_thinking_indicator_shows_generation_stage_rail(monkeypatch) -> None:
         assert indicator.uses_twinkling_star_specks()
         assert indicator.uses_rotating_wire_geometry()
         assert indicator.uses_quiet_generation_workspace()
+        assert indicator.uses_quiet_focus_field()
         assert indicator._stage_rail.uses_source_ports()
         assert indicator._stage_rail.uses_twinkling_star_specks()
         assert indicator._stage_rail.uses_rotating_wire_geometry()
@@ -183,6 +184,7 @@ def test_thinking_indicator_source_ports_do_not_use_round_glow_language() -> Non
     assert "paint_rotating_wire_geometry" in source
     assert "uses_twinkling_star_specks" in source
     assert "uses_rotating_wire_geometry" in source
+    assert "uses_quiet_focus_field" in source
 
 
 def test_thinking_indicator_respects_reduced_motion(monkeypatch) -> None:

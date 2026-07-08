@@ -109,22 +109,22 @@ def _paint_black_field(
 ) -> None:
     painter.setPen(Qt.PenStyle.NoPen)
     base = QColor(theme.BG_SURFACE)
-    base.setAlpha(min(236, 166 + fill_alpha * 7))
+    base.setAlpha(min(224, 150 + fill_alpha * 6))
     painter.setBrush(base)
     painter.drawRect(rect)
 
     wash = QLinearGradient(rect.topLeft(), rect.topRight())
     wash.setColorAt(0.0, QColor(255, 255, 255, 0))
-    wash.setColorAt(0.38, QColor(255, 255, 255, max(1, fill_alpha + 2)))
+    wash.setColorAt(0.38, QColor(255, 255, 255, max(1, fill_alpha)))
     wash.setColorAt(0.74, _alpha(_NODE_MID, max(1, fill_alpha // 2)))
     wash.setColorAt(1.0, QColor(255, 255, 255, 0))
     painter.setBrush(QBrush(wash))
     painter.drawRect(rect.adjusted(0.8, 0.8, -0.8, -0.8))
 
     rim = QLinearGradient(rect.topLeft(), rect.bottomRight())
-    rim.setColorAt(0.0, QColor(255, 255, 255, max(5, frame_alpha)))
-    rim.setColorAt(0.54, QColor(255, 255, 255, max(2, frame_alpha // 3)))
-    rim.setColorAt(1.0, QColor(255, 255, 255, max(4, frame_alpha - 5)))
+    rim.setColorAt(0.0, QColor(255, 255, 255, max(3, int(frame_alpha * 0.68))))
+    rim.setColorAt(0.54, QColor(255, 255, 255, max(1, frame_alpha // 5)))
+    rim.setColorAt(1.0, QColor(255, 255, 255, max(2, int(frame_alpha * 0.42))))
     painter.setBrush(Qt.BrushStyle.NoBrush)
     painter.setPen(QPen(QBrush(rim), 0.50))
     painter.drawRect(rect)
@@ -134,24 +134,24 @@ def _paint_black_field(
         QPointF(rect.right() - 20, rect.top() + 1.2),
     )
     scan.setColorAt(0.0, QColor(255, 255, 255, 0))
-    scan.setColorAt(0.44, _alpha(_NODE_HOT, signal_alpha))
+    scan.setColorAt(0.44, _alpha(_NODE_HOT, max(1, int(signal_alpha * 0.54))))
     scan.setColorAt(1.0, QColor(255, 255, 255, 0))
     painter.setPen(QPen(QBrush(scan), 0.48))
     painter.drawLine(QPointF(rect.left() + 20, rect.top() + 1.2), QPointF(rect.right() - 20, rect.top() + 1.2))
 
     lower = QLinearGradient(QPointF(rect.left() + 14, rect.bottom() - 2.0), QPointF(rect.right() - 14, rect.bottom() - 2.0))
     lower.setColorAt(0.0, QColor(255, 255, 255, 0))
-    lower.setColorAt(0.22, QColor(255, 255, 255, max(3, signal_alpha // 3)))
-    lower.setColorAt(0.74, _alpha(_NODE_HOT, max(4, signal_alpha // 2)))
+    lower.setColorAt(0.22, QColor(255, 255, 255, max(1, signal_alpha // 5)))
+    lower.setColorAt(0.74, _alpha(_NODE_HOT, max(2, signal_alpha // 4)))
     lower.setColorAt(1.0, QColor(255, 255, 255, 0))
     painter.setPen(QPen(QBrush(lower), 0.44))
     painter.drawLine(QPointF(rect.left() + 14, rect.bottom() - 2.0), QPointF(rect.right() - 14, rect.bottom() - 2.0))
 
-    painter.setPen(QPen(QColor(255, 255, 255, max(2, signal_alpha // 4)), 0.44))
+    painter.setPen(QPen(QColor(255, 255, 255, max(1, signal_alpha // 7)), 0.36))
     painter.drawLine(QPointF(rect.left() + 5.0, rect.top() + 12.0), QPointF(rect.left() + 5.0, rect.bottom() - 12.0))
 
     corner = min(11.0, rect.width() * 0.08, rect.height() * 0.24)
-    painter.setPen(QPen(QColor(255, 255, 255, max(3, frame_alpha // 3)), 0.46))
+    painter.setPen(QPen(QColor(255, 255, 255, max(2, frame_alpha // 5)), 0.40))
     painter.drawLine(rect.topLeft(), QPointF(rect.left() + corner, rect.top()))
     painter.drawLine(rect.topLeft(), QPointF(rect.left(), rect.top() + corner))
     painter.drawLine(QPointF(rect.right() - corner, rect.top()), rect.topRight())
@@ -252,14 +252,14 @@ class _GenerationStageRail(QFrame):
         self._active_index = 0
         self._phase = 0.0
         self._elapsed = 0
-        self.setMinimumHeight(58)
-        self.setMaximumHeight(70)
+        self.setMinimumHeight(46)
+        self.setMaximumHeight(56)
         self.setAccessibleName("AI 生成链路")
         self.setToolTip("AI 生成的当前阶段: 读证据、排概念、生成内容、校验")
         self.setStyleSheet("background: transparent;")
 
     def sizeHint(self) -> QSize:
-        return QSize(640, 64)
+        return QSize(640, 50)
 
     def set_state(self, stages: list[str], active_index: int, elapsed: int) -> None:
         self._stages = list(stages)
@@ -284,25 +284,25 @@ class _GenerationStageRail(QFrame):
         super().paintEvent(event)
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-        rect = QRectF(self.rect()).adjusted(0.5, 3.5, -0.5, -3.5)
+        rect = QRectF(self.rect()).adjusted(0.5, 3.5, -0.5, -2.5)
 
-        _paint_black_field(painter, rect, fill_alpha=1, frame_alpha=8, signal_alpha=8)
-        _paint_motion_specks(painter, rect.adjusted(12, 10, -12, -10), self._phase + 0.12, density=5, alpha=8)
+        _paint_black_field(painter, rect, fill_alpha=0, frame_alpha=5, signal_alpha=5)
+        _paint_motion_specks(painter, rect.adjusted(12, 9, -12, -9), self._phase + 0.12, density=3, alpha=5)
         paint_twinkling_star_specks(
             painter,
             rect.adjusted(14.0, 12.0, -14.0, -12.0),
             self._phase + 0.09,
-            density=6,
+            density=4,
             tone="#D6E8EE",
-            signal_alpha=3,
+            signal_alpha=2,
         )
         if rect.width() > 520:
             paint_rotating_wire_geometry(
                 painter,
-                QRectF(rect.right() - 58.0, rect.top() + 13.0, 24.0, 20.0),
+                QRectF(rect.right() - 48.0, rect.top() + 12.0, 18.0, 15.0),
                 self._phase + 0.31,
                 tone="#D6E8EE",
-                alpha=3,
+                alpha=1,
             )
 
         _draw_pixel_text(
@@ -332,7 +332,7 @@ class _GenerationStageRail(QFrame):
             f"{len(self._stages) or 0} 阶段 · 已等待 {self._elapsed} 秒",
         )
 
-        plot = rect.adjusted(18, 30, -18, -8)
+        plot = rect.adjusted(18, 27, -18, -7)
         self._paint_stage_path(painter, plot)
         painter.end()
 
@@ -351,16 +351,16 @@ class _GenerationStageRail(QFrame):
 
         painter.setPen(QPen(QColor(0, 0, 0, 34), 2.2))
         painter.drawLine(QPointF(left, y + 1.3), QPointF(right, y + 1.3))
-        painter.setPen(QPen(QColor(255, 255, 255, 20), 0.82))
+        painter.setPen(QPen(QColor(255, 255, 255, 14), 0.70))
         painter.drawLine(QPointF(left, y), QPointF(right, y))
 
         progress_right = points[self._active_index].x()
-        painter.setPen(QPen(_alpha(_NODE_HOT, 68), 1.24))
+        painter.setPen(QPen(_alpha(_NODE_HOT, 48), 0.86))
         painter.drawLine(QPointF(left, y), QPointF(progress_right, y))
 
         if len(points) > 1:
             pulse_x = left + (progress_right - left) * self._phase
-            painter.setPen(QPen(_alpha(_NODE_HOT, 56), 1.0))
+            painter.setPen(QPen(_alpha(_NODE_HOT, 38), 0.78))
             painter.drawLine(QPointF(max(left, pulse_x - rect.width() * 0.08), y), QPointF(pulse_x, y))
 
         for index, (label, point) in enumerate(zip(stages, points)):
@@ -371,15 +371,15 @@ class _GenerationStageRail(QFrame):
             else:
                 tone = theme.FG_FAINT
             active = index == self._active_index
-            port_width = 14.2 if active else 11.6
-            port_height = 9.8 if active else 8.2
+            port_width = 12.6 if active else 10.6
+            port_height = 8.6 if active else 7.4
             _paint_source_port(
                 painter,
                 QRectF(point.x() - port_width / 2, point.y() - port_height / 2, port_width, port_height),
                 active=index <= self._active_index,
                 emphasis=active,
                 tone=tone,
-                alpha=94 if active else 48,
+                alpha=74 if active else 38,
             )
 
             label_font = QFont()
@@ -400,8 +400,8 @@ class _GenerationStageRail(QFrame):
         floor = rect.adjusted(0, -2, 0, 5)
         base = QLinearGradient(floor.topLeft(), floor.topRight())
         base.setColorAt(0.0, QColor(255, 255, 255, 0))
-        base.setColorAt(0.36, QColor(255, 255, 255, 5))
-        base.setColorAt(0.70, _alpha(_NODE_MID, 5))
+        base.setColorAt(0.36, QColor(255, 255, 255, 2))
+        base.setColorAt(0.70, _alpha(_NODE_MID, 2))
         base.setColorAt(1.0, QColor(255, 255, 255, 0))
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QBrush(base))
@@ -410,7 +410,7 @@ class _GenerationStageRail(QFrame):
         for row in range(2):
             t = (row + 1) / 3
             y = floor.top() + floor.height() * t
-            painter.setPen(QPen(QColor(255, 255, 255, 5 + row * 3), 0.46))
+            painter.setPen(QPen(QColor(255, 255, 255, 2 + row), 0.34))
             painter.drawLine(QPointF(floor.left() + 12, y), QPointF(floor.right() - 12, y))
 
         active_point = points[self._active_index]
@@ -418,7 +418,7 @@ class _GenerationStageRail(QFrame):
         beam = QRectF(active_point.x() - beam_width / 2, floor.top(), beam_width, floor.height())
         beam_wash = QLinearGradient(beam.topLeft(), beam.bottomRight())
         beam_wash.setColorAt(0.0, QColor(255, 255, 255, 0))
-        beam_wash.setColorAt(0.5, _alpha(_NODE_HOT, 14))
+        beam_wash.setColorAt(0.5, _alpha(_NODE_HOT, 8))
         beam_wash.setColorAt(1.0, QColor(255, 255, 255, 0))
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QBrush(beam_wash))
@@ -444,7 +444,7 @@ class _GenerationSignalCore(QFrame):
         self._sync_height()
 
     def sizeHint(self) -> QSize:
-        return QSize(620, 80 if self._compact else 128)
+        return QSize(620, 68 if self._compact else 104)
 
     def set_scores(self, scores: dict[str, int]) -> None:
         self._scores = {
@@ -538,11 +538,11 @@ class _GenerationSignalCore(QFrame):
 
     def _sync_height(self) -> None:
         if self._compact:
-            self.setMinimumHeight(70)
-            self.setMaximumHeight(86)
+            self.setMinimumHeight(60)
+            self.setMaximumHeight(72)
         else:
-            self.setMinimumHeight(118)
-            self.setMaximumHeight(136)
+            self.setMinimumHeight(94)
+            self.setMaximumHeight(112)
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)
@@ -571,50 +571,50 @@ class _GenerationSignalCore(QFrame):
             color=_alpha(_NODE_DIM, 118),
         )
 
-        graph = QRectF(rect.left() + 18, rect.top() + 24, rect.width() * 0.62, rect.height() - 34)
-        side = QRectF(graph.right() + 24, rect.top() + 28, rect.right() - graph.right() - 42, rect.height() - 42)
+        graph = QRectF(rect.left() + 18, rect.top() + 22, rect.width() * 0.60, rect.height() - 32)
+        side = QRectF(graph.right() + 22, rect.top() + 24, rect.right() - graph.right() - 40, rect.height() - 36)
         center = QPointF(graph.center().x(), graph.center().y() + 2)
         top = graph.top() + 4
         bottom = graph.bottom() - 8
-        amp = min(70.0, max(36.0, graph.width() * 0.18))
+        amp = min(50.0, max(28.0, graph.width() * 0.14))
 
         field = graph.adjusted(8, 12, -8, 10)
-        _paint_black_field(painter, field, fill_alpha=1, frame_alpha=7, signal_alpha=5)
+        _paint_black_field(painter, field, fill_alpha=0, frame_alpha=5, signal_alpha=4)
         paint_black_field_lumen(
             painter,
             field.adjusted(2.0, 2.0, -2.0, -2.0),
             self._phase + (self._queue_revision % 7) * 0.037,
             tone="#D6E8EE",
-            intensity=0.34,
+            intensity=0.18,
             upper_bias=0.24,
         )
-        _paint_motion_specks(painter, field.adjusted(8, 8, -8, -8), self._phase + 0.35, density=8, alpha=8)
+        _paint_motion_specks(painter, field.adjusted(8, 8, -8, -8), self._phase + 0.35, density=4, alpha=5)
         paint_twinkling_star_specks(
             painter,
             field.adjusted(12.0, 10.0, -12.0, -10.0),
             self._phase + 0.14,
-            density=8,
+            density=5,
             tone="#D6E8EE",
-            signal_alpha=3,
+            signal_alpha=2,
         )
         paint_rotating_wire_geometry(
             painter,
-            QRectF(field.right() - 76, field.top() + 15, 46, 36),
+            QRectF(field.right() - 56, field.top() + 13, 30, 24),
             self._phase + 0.18,
             tone=_NODE_MID,
-            alpha=7,
+            alpha=2,
         )
         paint_rotating_wire_geometry(
             painter,
-            QRectF(field.left() + 18.0, field.bottom() - 42.0, 40.0, 32.0),
+            QRectF(field.left() + 18.0, field.bottom() - 34.0, 28.0, 22.0),
             self._phase + 0.47,
             tone="#D6E8EE",
-            alpha=3,
+            alpha=1,
         )
         for index in range(4):
             t = index / 3
             x = field.left() + field.width() * t
-            painter.setPen(QPen(QColor(255, 255, 255, 4), 0.42))
+            painter.setPen(QPen(QColor(255, 255, 255, 2), 0.34))
             painter.drawLine(QPointF(x, field.top()), QPointF(x, field.bottom()))
 
         trace_a: list[QPointF] = []
@@ -629,30 +629,30 @@ class _GenerationSignalCore(QFrame):
             trace_a.append(QPointF(center.x() + offset, y))
             trace_b.append(QPointF(center.x() - offset, y))
 
-        for strand, alpha, width in ((trace_a, 62, 1.0), (trace_b, 34, 0.88)):
+        for strand, alpha, width in ((trace_a, 42, 0.72), (trace_b, 22, 0.62)):
             painter.setPen(QPen(_alpha(_NODE_HOT, alpha), width))
             for start, end in zip(strand, strand[1:]):
                 painter.drawLine(start, end)
 
         for index in range(3, steps, 6):
-            painter.setPen(QPen(QColor(255, 255, 255, 18), 0.58))
+            painter.setPen(QPen(QColor(255, 255, 255, 10), 0.42))
             painter.drawLine(trace_a[index], trace_b[index])
 
         scan_x = center.x() - amp + (amp * 2) * self._phase
         scan = QLinearGradient(QPointF(scan_x - 4, top), QPointF(scan_x + 4, bottom))
         scan.setColorAt(0.0, QColor(255, 255, 255, 0))
-        scan.setColorAt(0.5, _alpha(_NODE_HOT, 14))
+        scan.setColorAt(0.5, _alpha(_NODE_HOT, 8))
         scan.setColorAt(1.0, QColor(255, 255, 255, 0))
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QBrush(scan))
         scan_rect = QRectF(scan_x - 4, top - 4, 8, bottom - top + 8)
         painter.drawRect(scan_rect)
-        painter.setPen(QPen(_alpha(_NODE_HOT, 54), 0.48))
+        painter.setPen(QPen(_alpha(_NODE_HOT, 34), 0.36))
         painter.drawLine(QPointF(scan_x, top - 6), QPointF(scan_x, bottom + 7))
-        _paint_signal_pixel(painter, QPointF(scan_x, top - 5), 1.7, _alpha(_NODE_HOT, 86))
-        _paint_signal_pixel(painter, QPointF(scan_x, bottom + 6), 1.7, _alpha(_NODE_HOT, 72))
+        _paint_signal_pixel(painter, QPointF(scan_x, top - 5), 1.3, _alpha(_NODE_HOT, 62))
+        _paint_signal_pixel(painter, QPointF(scan_x, bottom + 6), 1.3, _alpha(_NODE_HOT, 52))
 
-        painter.setPen(QPen(QColor(255, 255, 255, 14), 0.54))
+        painter.setPen(QPen(QColor(255, 255, 255, 7), 0.36))
         painter.drawLine(QPointF(center.x(), top - 4), QPointF(center.x(), bottom + 5))
 
         for index, (key, cn_label, code) in enumerate(_SIGNAL_AXES):
@@ -664,7 +664,7 @@ class _GenerationSignalCore(QFrame):
             node_x = center.x() - amp * 0.82 if side_left else center.x() + amp * 0.82
             point = QPointF(node_x, y)
             anchor = QPointF(anchor_x, y - 5)
-            painter.setPen(QPen(_alpha(_NODE_MID if score else _NODE_DIM, 48), 0.62))
+            painter.setPen(QPen(_alpha(_NODE_MID if score else _NODE_DIM, 30), 0.42))
             painter.drawLine(point, anchor)
             self._paint_node(painter, point, score, active=score >= 4)
             self._paint_axis_label(painter, anchor, cn_label, code, score, side_left)
@@ -682,22 +682,22 @@ class _GenerationSignalCore(QFrame):
         )
 
         axis = rect.adjusted(44, 22, -16, -18)
-        _paint_motion_specks(painter, axis.adjusted(-14, -12, 8, 8), self._phase + 0.21, density=9, alpha=12)
+        _paint_motion_specks(painter, axis.adjusted(-14, -12, 8, 8), self._phase + 0.21, density=5, alpha=7)
         paint_twinkling_star_specks(
             painter,
             axis.adjusted(-18.0, -14.0, 12.0, 8.0),
             self._phase + 0.18,
-            density=10,
+            density=6,
             tone="#D6E8EE",
-            signal_alpha=5,
+            signal_alpha=2,
         )
         if rect.width() > 260:
             paint_rotating_wire_geometry(
                 painter,
-                QRectF(rect.right() - 56.0, rect.top() + 11.0, 30.0, 24.0),
+                QRectF(rect.right() - 46.0, rect.top() + 10.0, 20.0, 16.0),
                 self._phase + 0.39,
                 tone="#D6E8EE",
-                alpha=4,
+                alpha=1,
             )
         points: list[QPointF] = []
         for index, (_key, _cn_label, _code) in enumerate(_SIGNAL_AXES):
@@ -705,10 +705,10 @@ class _GenerationSignalCore(QFrame):
             pulse = math.sin(self._phase * math.tau + index * 0.9) * 4
             points.append(QPointF(x, axis.center().y() + pulse))
 
-        painter.setPen(QPen(QColor(255, 255, 255, 22), 1.0))
+        painter.setPen(QPen(QColor(255, 255, 255, 14), 0.72))
         for start, end in zip(points, points[1:]):
             painter.drawLine(start, end)
-        painter.setPen(QPen(_alpha(_NODE_HOT, 72), 1.2))
+        painter.setPen(QPen(_alpha(_NODE_HOT, 46), 0.86))
         for start, end in zip(points[:3], points[1:4]):
             painter.drawLine(QPointF(start.x(), start.y() - 3), QPointF(end.x(), end.y() - 3))
 
@@ -742,8 +742,8 @@ class _GenerationSignalCore(QFrame):
         active: bool = False,
         compact: bool = False,
     ) -> None:
-        port_width = 15.4 if active and not compact else 13.0
-        port_height = 10.6 if active and not compact else 9.0
+        port_width = 13.4 if active and not compact else 11.4
+        port_height = 9.2 if active and not compact else 8.0
         tone = _NODE_HOT if active else (_NODE_MID if score else _NODE_DIM)
         _paint_source_port(
             painter,
@@ -751,7 +751,7 @@ class _GenerationSignalCore(QFrame):
             active=score > 0,
             emphasis=active,
             tone=tone,
-            alpha=114 if active else 62,
+            alpha=86 if active else 48,
         )
 
         dot_count = max(1, score)
@@ -759,8 +759,8 @@ class _GenerationSignalCore(QFrame):
         for dot in range(5):
             x = point.x() - 6 + dot * 3
             y = point.y() + port_height / 2 + 5
-            painter.setBrush(_alpha(_NODE_HOT if dot < dot_count else _NODE_DIM, 150 if dot < dot_count else 55))
-            painter.drawRect(QRectF(x, y, 1.8, 1.8))
+            painter.setBrush(_alpha(_NODE_HOT if dot < dot_count else _NODE_DIM, 112 if dot < dot_count else 38))
+            painter.drawRect(QRectF(x, y, 1.4, 1.4))
 
     def _paint_axis_label(
         self,
@@ -827,16 +827,16 @@ class _GenerationSignalCore(QFrame):
             chars_ratio = min(1.0, self._queue_chars / 2400.0)
             chars_line = QLinearGradient(chars_rect.topLeft(), chars_rect.topRight())
             chars_line.setColorAt(0.0, QColor(255, 255, 255, 0))
-            chars_line.setColorAt(0.32, _alpha(_NODE_MID, 18))
-            chars_line.setColorAt(0.68, _alpha(_NODE_HOT, 22))
+            chars_line.setColorAt(0.32, _alpha(_NODE_MID, 10))
+            chars_line.setColorAt(0.68, _alpha(_NODE_HOT, 13))
             chars_line.setColorAt(1.0, QColor(255, 255, 255, 0))
             painter.setPen(QPen(QBrush(chars_line), 0.50))
             chars_y = chars_rect.center().y()
             painter.drawLine(QPointF(chars_rect.left(), chars_y), QPointF(chars_rect.right(), chars_y))
             hot_x = chars_rect.left() + chars_rect.width() * chars_ratio
-            painter.setPen(QPen(_alpha(_NODE_HOT, 56), 0.56))
+            painter.setPen(QPen(_alpha(_NODE_HOT, 36), 0.44))
             painter.drawLine(QPointF(chars_rect.left(), chars_y), QPointF(hot_x, chars_y))
-            _paint_signal_pixel(painter, QPointF(hot_x, chars_y), 1.4, _alpha(_NODE_HOT, 86))
+            _paint_signal_pixel(painter, QPointF(hot_x, chars_y), 1.1, _alpha(_NODE_HOT, 58))
             _draw_pixel_text(
                 painter,
                 QPointF(rect.left(), rect.top() + 27),
@@ -845,22 +845,26 @@ class _GenerationSignalCore(QFrame):
                 color=_alpha(_NODE_DIM, 108),
             )
         line_x = rect.left() + 8
-        top = rect.top() + (45 if self._queue_chars else 25)
-        row_step = min(26.0, max(18.0, (rect.height() - (62 if self._queue_chars else 38)) / max(1, len(rows) - 1)))
+        compact_rows = rect.height() < 86
+        top = rect.top() + (38 if self._queue_chars else 23)
+        if compact_rows:
+            row_step = min(14.0, max(10.5, (rect.height() - (48 if self._queue_chars else 30)) / max(1, len(rows) - 1)))
+        else:
+            row_step = min(24.0, max(16.0, (rect.height() - (58 if self._queue_chars else 36)) / max(1, len(rows) - 1)))
         bottom = top + (len(rows) - 1) * row_step
-        painter.setPen(QPen(QColor(255, 255, 255, 14), 0.72))
+        painter.setPen(QPen(QColor(255, 255, 255, 8), 0.48))
         painter.drawLine(QPointF(line_x, top), QPointF(line_x, bottom))
         paint_black_field_lumen(
             painter,
             QRectF(rect.left(), rect.top() + 16.0, rect.width(), max(42.0, rect.height() - 34.0)),
             self._phase + (self._queue_revision % 5) * 0.071,
             tone="#D6E8EE",
-            intensity=0.16,
+            intensity=0.10,
             upper_bias=0.34,
         )
 
         font = QFont()
-        font.setPointSize(9)
+        font.setPointSize(7 if compact_rows else 9)
         painter.setFont(font)
         for index, (code, label, state) in enumerate(rows):
             y = top + index * row_step
@@ -869,41 +873,41 @@ class _GenerationSignalCore(QFrame):
             error = state == "error"
             tone = theme.ACCENT_CORAL if error else (_NODE_HOT if active else (_NODE_MID if done else _NODE_DIM))
             if active:
-                active_field = QRectF(line_x + 11.0, y - 12.0, rect.width() - 12.0, 21.0)
+                active_field = QRectF(line_x + 10.0, y - (8.0 if compact_rows else 12.0), rect.width() - 12.0, 15.0 if compact_rows else 21.0)
                 active_wash = QLinearGradient(active_field.topLeft(), active_field.topRight())
                 active_wash.setColorAt(0.0, QColor(255, 255, 255, 0))
-                active_wash.setColorAt(0.32, _alpha(tone, 8))
-                active_wash.setColorAt(0.72, QColor(246, 248, 250, 2))
+                active_wash.setColorAt(0.32, _alpha(tone, 5))
+                active_wash.setColorAt(0.72, QColor(246, 248, 250, 1))
                 active_wash.setColorAt(1.0, QColor(255, 255, 255, 0))
                 painter.setPen(Qt.PenStyle.NoPen)
                 painter.setBrush(QBrush(active_wash))
                 painter.drawRect(active_field)
             if active:
-                lane_left = line_x + 34
+                lane_left = line_x + (28 if compact_rows else 34)
                 lane_right = rect.right() - 4
-                lane_y = y + 10
+                lane_y = y + (7 if compact_rows else 10)
                 event_phase = (self._phase + (self._queue_revision % 9) * 0.041) % 1.0
                 sweep_x = lane_left + max(0, lane_right - lane_left) * event_phase
-                painter.setPen(QPen(_alpha(tone, 18), 0.44))
+                painter.setPen(QPen(_alpha(tone, 10), 0.34))
                 painter.drawLine(QPointF(lane_left, lane_y), QPointF(lane_right, lane_y))
-                painter.setPen(QPen(_alpha(tone, 62), 0.72))
+                painter.setPen(QPen(_alpha(tone, 38), 0.46))
                 painter.drawLine(QPointF(max(lane_left, sweep_x - 28), lane_y), QPointF(sweep_x, lane_y))
-                _paint_signal_pixel(painter, QPointF(sweep_x, lane_y), 1.8, _alpha(tone, 96))
+                _paint_signal_pixel(painter, QPointF(sweep_x, lane_y), 1.2, _alpha(tone, 62))
             _paint_signal_pixel(
                 painter,
                 QPointF(line_x, y),
-                3.0 if active else 2.2,
-                _alpha(tone, 102 if active else 70 if done else 48),
+                2.4 if active else 1.8,
+                _alpha(tone, 74 if active else 48 if done else 32),
             )
             _draw_pixel_text(
                 painter,
-                QPointF(line_x + 15, y - 8),
+                QPointF(line_x + 13, y - 7),
                 code,
                 scale=1,
                 color=_alpha(tone, 138),
             )
             painter.setPen(QColor(theme.FG if active else theme.FG_DIM if done else theme.FG_FAINT))
-            painter.drawText(QRectF(line_x + 38, y - 10, rect.width() - 42, 18), Qt.AlignmentFlag.AlignLeft, label)
+            painter.drawText(QRectF(line_x + (32 if compact_rows else 38), y - 8, rect.width() - 42, 14 if compact_rows else 18), Qt.AlignmentFlag.AlignLeft, label)
 
         total = sum(self._scores.get(key, 0) for key, _cn, _code in _SIGNAL_AXES)
         if bottom <= rect.bottom() - 18:
@@ -947,8 +951,8 @@ class _TipSourceField(QFrame):
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
         field = QLinearGradient(rect.topLeft(), rect.topRight())
         field.setColorAt(0.0, QColor(255, 255, 255, 0))
-        field.setColorAt(0.34, QColor(255, 255, 255, 4))
-        field.setColorAt(0.68, _alpha(_NODE_MID, 4))
+        field.setColorAt(0.34, QColor(255, 255, 255, 2))
+        field.setColorAt(0.68, _alpha(_NODE_MID, 2))
         field.setColorAt(1.0, QColor(255, 255, 255, 0))
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QBrush(field))
@@ -960,7 +964,7 @@ class _TipSourceField(QFrame):
             scale=1,
             color=_alpha(_NODE_DIM, 118),
         )
-        painter.setPen(QPen(_alpha(_NODE_HOT, 18), 0.42))
+        painter.setPen(QPen(_alpha(_NODE_HOT, 10), 0.32))
         y = rect.center().y()
         painter.drawLine(QPointF(rect.left() + 10.0, y), QPointF(rect.left() + 30.0, y))
         painter.drawLine(QPointF(rect.right() - 30.0, y), QPointF(rect.right() - 10.0, y))
@@ -990,10 +994,11 @@ class ThinkingIndicator(QFrame):
         # Expanding+Preferred: 横向拉满父宽, 纵向按内容自适应
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
         self.setMinimumWidth(280)  # 防被 splitter 挤太窄, 但能继续 wrap
+        self.setMaximumWidth(860)
 
         v = QVBoxLayout(self)
-        v.setContentsMargins(22, 18, 22, 20)
-        v.setSpacing(9)
+        v.setContentsMargins(20, 16, 20, 18)
+        v.setSpacing(7)
         # **不要在 layout 上 AlignCenter** — 那会让 child 用 sizeHint 收窄成一列
         # 每个 child 通过自己的 setAlignment(AlignCenter) 居中文字, 同时拉满父宽
 
@@ -1015,7 +1020,7 @@ class ThinkingIndicator(QFrame):
         self._title_label = _full_width(QLabel("AI 思考中"))
         self._title_label.setWordWrap(True)
         self._title_label.setStyleSheet(
-            f"color: {theme.FG}; font-size: 15px; font-weight: 650; background: transparent;"
+            f"color: {theme.FG}; font-size: 14px; font-weight: 640; background: transparent;"
         )
         v.addWidget(self._title_label)
 
@@ -1030,7 +1035,7 @@ class ThinkingIndicator(QFrame):
         self._subtitle_label = _full_width(QLabel(""))
         self._subtitle_label.setWordWrap(True)
         self._subtitle_label.setStyleSheet(
-            f"color: {theme.FG_DIM}; font-size: 12px; background: transparent;"
+            f"color: {theme.FG_DIM}; font-size: 11px; background: transparent;"
         )
         v.addWidget(self._subtitle_label)
 
@@ -1046,7 +1051,7 @@ class ThinkingIndicator(QFrame):
 
         # 动画 timer (点循环) — 250ms
         self._dots_timer = QTimer(self)
-        self._dots_timer.setInterval(250)
+        self._dots_timer.setInterval(420)
         self._dots_timer.timeout.connect(self._tick_dots)
 
         # 计时 timer (秒) — 1000ms
@@ -1075,56 +1080,59 @@ class ThinkingIndicator(QFrame):
     def uses_quiet_generation_workspace(self) -> bool:
         return True
 
+    def uses_quiet_focus_field(self) -> bool:
+        return True
+
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-        _paint_black_field(painter, rect, fill_alpha=1, frame_alpha=8, signal_alpha=8)
+        _paint_black_field(painter, rect, fill_alpha=0, frame_alpha=5, signal_alpha=5)
         paint_black_field_lumen(
             painter,
             rect.adjusted(3.0, 3.0, -3.0, -3.0),
             self._phase + 0.19,
             tone="#D6E8EE",
-            intensity=0.30,
+            intensity=0.16,
             upper_bias=0.18,
         )
         field = rect.adjusted(10, 10, -10, -10)
-        _paint_motion_specks(painter, field, self._phase, density=12, alpha=9)
+        _paint_motion_specks(painter, field, self._phase, density=6, alpha=5)
         paint_twinkling_star_specks(
             painter,
             field.adjusted(16.0, 14.0, -16.0, -14.0),
             self._phase + 0.05,
-            density=14,
+            density=8,
             tone="#D6E8EE",
-            signal_alpha=4,
+            signal_alpha=2,
         )
         if rect.width() >= 420 and rect.height() >= 240:
             paint_rotating_wire_geometry(
                 painter,
-                QRectF(rect.right() - 128, rect.top() + 30, 66, 52),
+                QRectF(rect.right() - 92, rect.top() + 26, 36, 28),
                 self._phase + 0.08,
                 tone=_NODE_MID,
-                alpha=7,
+                alpha=2,
             )
             paint_rotating_wire_geometry(
                 painter,
-                QRectF(rect.left() + 44, rect.bottom() - 84, 46, 38),
+                QRectF(rect.left() + 42, rect.bottom() - 64, 28, 22),
                 1.0 - self._phase * 0.72,
                 tone=_NODE_DIM,
-                alpha=5,
+                alpha=1,
             )
             paint_rotating_wire_geometry(
                 painter,
                 QRectF(
                     rect.left() + rect.width() * 0.62,
                     rect.top() + rect.height() * 0.69,
-                    30.0,
-                    24.0,
+                    20.0,
+                    16.0,
                 ),
                 self._phase + 0.36,
                 tone="#D6E8EE",
-                alpha=3,
+                alpha=1,
             )
         painter.end()
 
@@ -1226,7 +1234,7 @@ class ThinkingIndicator(QFrame):
 
     def _tick_dots(self) -> None:
         self._dots = (self._dots + 1) % 4
-        self.set_animation_phase(self._phase + 0.08)
+        self.set_animation_phase(self._phase + 0.035)
 
     def _tick_elapsed(self) -> None:
         if self._start_ts is not None:
