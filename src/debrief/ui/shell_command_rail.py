@@ -6,6 +6,10 @@ from PySide6.QtGui import QBrush, QColor, QLinearGradient, QPainter, QPen
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QSizePolicy, QToolButton, QWidget
 
 from . import theme
+from .visual_helpers import (
+    paint_ambient_specks as _paint_ambient_specks,
+    paint_wire_prism as _paint_wire_prism,
+)
 
 
 class _ShellCommandButton(QToolButton):
@@ -255,6 +259,12 @@ class ShellCommandRail(QFrame):
     def uses_source_command_runway(self) -> bool:
         return True
 
+    def uses_micro_scene_accents(self) -> bool:
+        return True
+
+    def uses_micro_wire_prism(self) -> bool:
+        return True
+
     def _advance(self) -> None:
         if theme.reduce_motion_enabled():
             self._sync_motion()
@@ -284,6 +294,15 @@ class ShellCommandRail(QFrame):
         painter = QPainter(self)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
         painter.fillRect(self.rect(), QColor(theme.BG))
+        phase = 0.0 if theme.reduce_motion_enabled() else self._phase
+        _paint_ambient_specks(
+            painter,
+            rect.adjusted(18.0, 5.0, -18.0, -5.0),
+            phase + 0.19,
+            density=18,
+            tone="#D6E8EE",
+            signal_alpha=7,
+        )
 
         top = QLinearGradient(
             QPointF(rect.left() + 20, rect.top() + 0.8),
@@ -318,7 +337,16 @@ class ShellCommandRail(QFrame):
             painter.setBrush(QColor(255, 255, 255, 4))
             painter.drawRect(QRectF(x, rect.center().y() - 0.5, 1.0, 1.0))
 
-        signal_x = rect.left() + 42.0 + (rect.width() - 84.0) * self._phase
+        if rect.width() > 900:
+            _paint_wire_prism(
+                painter,
+                QRectF(rect.right() - 276.0, rect.center().y() - 8.0, 24.0, 16.0),
+                phase + 0.31,
+                tone="#D6E8EE",
+                alpha=9,
+            )
+
+        signal_x = rect.left() + 42.0 + (rect.width() - 84.0) * phase
         scan = QLinearGradient(QPointF(signal_x - 54.0, rect.bottom() - 0.8), QPointF(signal_x + 54.0, rect.bottom() - 0.8))
         scan.setColorAt(0.0, QColor(255, 255, 255, 0))
         scan.setColorAt(0.5, QColor(214, 232, 238, 18))

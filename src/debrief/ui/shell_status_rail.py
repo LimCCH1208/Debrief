@@ -8,6 +8,10 @@ from PySide6.QtGui import QBrush, QColor, QFont, QLinearGradient, QPainter, QPai
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QWidget
 
 from . import theme
+from .visual_helpers import (
+    paint_ambient_specks as _paint_ambient_specks,
+    paint_wire_prism as _paint_wire_prism,
+)
 
 
 def _plain(text: str) -> str:
@@ -135,6 +139,12 @@ class ShellStatusRail(QFrame):
     def sizeHint(self) -> QSize:
         return QSize(1180, 34)
 
+    def uses_micro_scene_accents(self) -> bool:
+        return True
+
+    def uses_status_wire_prism(self) -> bool:
+        return True
+
     def set_status(self, text: str) -> None:
         self._status = _plain(text) or self._status
         self._sync_accessibility()
@@ -208,6 +218,16 @@ class ShellStatusRail(QFrame):
         painter.end()
 
     def _paint_source_floor(self, painter: QPainter, rect: QRectF) -> None:
+        active = self._motion_active()
+        _paint_ambient_specks(
+            painter,
+            rect.adjusted(8.0, 3.0, -8.0, -3.0),
+            self._phase + 0.43,
+            density=14 if active else 8,
+            tone="#D6E8EE",
+            signal_alpha=11 if active else 5,
+        )
+
         trace = QLinearGradient(QPointF(rect.left() + 12, rect.top() + 1), QPointF(rect.right() - 12, rect.top() + 1))
         trace.setColorAt(0.0, QColor(255, 255, 255, 0))
         trace.setColorAt(0.24, QColor(255, 255, 255, 10))
@@ -223,6 +243,14 @@ class ShellStatusRail(QFrame):
         painter.setPen(QPen(QBrush(floor), 0.5))
         painter.drawLine(QPointF(rect.left() + 12, rect.bottom() - 1), QPointF(rect.right() - 12, rect.bottom() - 1))
         _paint_source_scan_spine(painter, rect, signal_alpha=11)
+        if active and rect.width() > 920:
+            _paint_wire_prism(
+                painter,
+                QRectF(rect.right() - 58.0, rect.top() + 5.0, 24.0, 17.0),
+                self._phase + 0.17,
+                tone="#D6E8EE",
+                alpha=11,
+            )
 
     def _paint_status_text(self, painter: QPainter, rect: QRectF) -> None:
         active = self._motion_active()
@@ -387,7 +415,7 @@ class ShellStatusRail(QFrame):
         text = f"{self._status} {self._debt}".lower()
         if any(key in text for key in ("练习", "掌握", "固化", "归档", "archive")):
             return 3
-        if any(key in text for key in ("ai", "聊天", "问", "代码", "line", "复盘")):
+        if any(key in text for key in ("ai", "复盘提问", "代码", "line", "复盘", "evidence")):
             return 2
         if any(key in text for key in ("负债", "诊断", "课程", "生成", "概念", "debt")):
             return 1

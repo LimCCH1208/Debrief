@@ -287,6 +287,8 @@ def test_shell_status_rail_uses_selective_motion(monkeypatch) -> None:
 
     try:
         assert rail.accessibleName() == "debrief 命令状态坞"
+        assert rail.uses_micro_scene_accents()
+        assert rail.uses_status_wire_prism()
         assert not rail._timer.isActive()
         assert "静态命令状态" in rail.accessibleDescription()
 
@@ -314,6 +316,11 @@ def test_shell_status_rail_uses_source_floor_language() -> None:
 
     assert "_paint_source_floor" in source
     assert "_paint_source_scan_spine" in source
+    assert "paint_ambient_specks" in source
+    assert "paint_wire_prism" in source
+    assert "uses_micro_scene_accents" in source
+    assert "uses_status_wire_prism" in source
+    assert "聊天" not in source
     for term in (
         "drawRoundedRect",
         "drawEllipse",

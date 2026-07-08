@@ -59,6 +59,8 @@ def test_main_window_mounts_app_navigation_rail(monkeypatch, tmp_path) -> None:
         assert window._shell_commands.accessibleName() == "debrief 顶部命令源线"
         assert window._shell_commands.uses_source_ports()
         assert window._shell_commands.uses_source_command_runway()
+        assert window._shell_commands.uses_micro_scene_accents()
+        assert window._shell_commands.uses_micro_wire_prism()
         assert window._shell_root.findChild(AppNavigationRail) is window._app_nav
         assert window._shell_root.findChild(ShellCommandRail) is window._shell_commands
         assert window._app_nav._buttons["agent"].isChecked()
@@ -178,6 +180,8 @@ def test_shell_command_rail_emits_global_actions(monkeypatch) -> None:
         assert rail._reimport_btn.uses_source_glyph()
         assert rail._settings_btn.uses_source_command_cell()
         assert rail._reimport_btn.uses_source_command_cell()
+        assert rail.uses_micro_scene_accents()
+        assert rail.uses_micro_wire_prism()
         assert rail._settings_btn.icon().isNull()
         assert rail._reimport_btn.icon().isNull()
 
@@ -199,6 +203,10 @@ def test_shell_command_rail_uses_source_glyphs_instead_of_toolbar_icons() -> Non
     assert "uses_source_glyph" in source
     assert "uses_source_command_runway" in source
     assert "uses_source_command_cell" in source
+    assert "paint_ambient_specks" in source
+    assert "paint_wire_prism" in source
+    assert "uses_micro_scene_accents" in source
+    assert "uses_micro_wire_prism" in source
     assert "/CONFIG" in source
     assert "/RESCAN" in source
     assert "load_icon" not in source
