@@ -9,10 +9,8 @@ from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QWidget
 
 from . import theme
 from .visual_helpers import (
-    paint_ambient_specks,
     paint_rotating_wire_geometry,
     paint_twinkling_star_specks,
-    paint_wire_prism,
 )
 
 
@@ -246,12 +244,6 @@ class HomeWidget(QFrame):
     def uses_slow_signal_motion(self) -> bool:
         return True
 
-    def uses_ambient_speck_field(self) -> bool:
-        return True
-
-    def uses_micro_wire_prism(self) -> bool:
-        return True
-
     def uses_twinkling_star_specks(self) -> bool:
         return True
 
@@ -280,45 +272,37 @@ class HomeWidget(QFrame):
         phase = 0.0 if theme.reduce_motion_enabled() else self._phase
 
         source_field = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        source_field.setColorAt(0.0, QColor(255, 255, 255, 7 if active else 4))
+        source_field.setColorAt(0.0, QColor(255, 255, 255, 5 if active else 3))
         source_field.setColorAt(0.30, QColor(8, 10, 10, 112))
         source_field.setColorAt(0.68, QColor(0, 0, 0, 140))
-        source_field.setColorAt(1.0, QColor(214, 232, 238, 9 if active else 4))
-        painter.setPen(QPen(QColor(255, 255, 255, 16 if active else 10), 0.64))
+        source_field.setColorAt(1.0, QColor(214, 232, 238, 6 if active else 3))
+        painter.setPen(QPen(QColor(255, 255, 255, 12 if active else 8), 0.58))
         painter.setBrush(QBrush(source_field))
         painter.drawRect(rect)
-        paint_ambient_specks(
-            painter,
-            rect.adjusted(32, 4, -28, -4),
-            phase + 0.28,
-            density=18 if active else 12,
-            tone=theme.ACCENT_CYAN,
-            signal_alpha=13 if active else 8,
-        )
         paint_twinkling_star_specks(
             painter,
             rect.adjusted(18, 5, -18, -5),
             phase + 0.37,
-            density=10 if active else 7,
+            density=14 if active else 9,
             tone="#D6E8EE",
-            signal_alpha=6 if active else 4,
+            signal_alpha=11 if active else 6,
         )
         _paint_source_scan_spine(painter, rect, signal_alpha=19 if active else 12)
 
         if rect.width() > 330:
-            paint_wire_prism(
+            paint_rotating_wire_geometry(
                 painter,
-                QRectF(rect.right() - 52, rect.top() + 8, 21, 18),
-                phase + 0.41,
-                tone="#D6E8EE",
-                alpha=10 if active else 7,
+                QRectF(rect.right() - 72, rect.top() + 7, 25, 20),
+                phase + 0.18,
+                tone="#8CB7D2",
+                alpha=11 if active else 6,
             )
             paint_rotating_wire_geometry(
                 painter,
-                QRectF(rect.right() - 80, rect.top() + 8, 21, 18),
-                phase + 0.18,
-                tone="#8CB7D2",
-                alpha=5 if active else 3,
+                QRectF(rect.left() + 78, rect.top() + 7, 22, 19),
+                phase + 0.62,
+                tone="#D6E8EE",
+                alpha=8 if active else 4,
             )
 
         sweep_x = rect.left() + 18 + (rect.width() - 36) * phase
