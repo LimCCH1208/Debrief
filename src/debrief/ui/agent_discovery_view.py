@@ -1126,6 +1126,9 @@ class _AgentGlyph(QFrame):
     def uses_restrained_source_signature(self) -> bool:
         return True
 
+    def uses_quiet_source_glyph_system(self) -> bool:
+        return True
+
     def set_active(self, active: bool) -> None:
         if self._active != active:
             self._active = active
@@ -1164,7 +1167,7 @@ class _AgentGlyph(QFrame):
         code = _agent_code(self._agent_id)
         engaged = self._hovered or self.hasFocus()
         lift = engaged or self._active
-        intensity = 0.82 if engaged else (0.54 if self._active else 0.30)
+        intensity = 0.62 if engaged else (0.34 if self._active else 0.18)
 
         shell = rect.adjusted(0.5, 0.5, -0.5, -0.5)
         port = QRectF(
@@ -1183,9 +1186,9 @@ class _AgentGlyph(QFrame):
 
         outer = QRectF(shell.left() + 1.0, shell.top() + 2.0, shell.width() - 2.0, shell.height() - 8.0)
         base_field = QLinearGradient(outer.topLeft(), outer.bottomRight())
-        base_field.setColorAt(0.0, QColor(255, 255, 255, 4 if lift else 2))
-        base_field.setColorAt(0.40, QColor(255, 255, 255, 1))
-        base_field.setColorAt(1.0, QColor(0, 0, 0, 18))
+        base_field.setColorAt(0.0, QColor(255, 255, 255, 2 if lift else 1))
+        base_field.setColorAt(0.40, QColor(255, 255, 255, 0))
+        base_field.setColorAt(1.0, QColor(0, 0, 0, 10))
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QBrush(base_field))
         painter.drawRect(outer)
@@ -1194,16 +1197,16 @@ class _AgentGlyph(QFrame):
             outer.adjusted(1.0, 1.0, -1.0, -1.0),
             phase + _agent_signature_seed(self._agent_id) / 29.0,
             tone=_agent_accent(self._agent_id),
-            intensity=0.18 + intensity * 0.16,
+            intensity=0.05 + intensity * 0.10,
             upper_bias=0.21,
         )
         paint_twinkling_star_specks(
             painter,
             outer.adjusted(7.0, 6.0, -7.0, -8.0),
             phase + _agent_signature_seed(self._agent_id) / 19.0,
-            density=5 if engaged else (2 if self._active else 1),
+            density=4 if engaged else (1 if self._active else 0),
             tone=_agent_accent(self._agent_id),
-            signal_alpha=int((5 if engaged else 2) + intensity * (6 if engaged else 2)),
+            signal_alpha=int((3 if engaged else 1) + intensity * (4 if engaged else 1)),
         )
 
         if engaged:
@@ -1212,8 +1215,8 @@ class _AgentGlyph(QFrame):
             self._paint_protocol_micro_tessellation(painter, outer, port, intensity * 0.38, phase)
 
         painter.setBrush(Qt.BrushStyle.NoBrush)
-        border = QColor(255, 255, 255, int(10 + intensity * 24))
-        painter.setPen(QPen(border, 0.66))
+        border = QColor(255, 255, 255, int(6 + intensity * 18))
+        painter.setPen(QPen(border, 0.48))
         corner = 8.0
         painter.drawLine(port.topLeft(), QPointF(port.left() + corner, port.top()))
         painter.drawLine(port.topLeft(), QPointF(port.left(), port.top() + corner))
@@ -1227,17 +1230,17 @@ class _AgentGlyph(QFrame):
         mid_y = center.y()
         main_lane = QLinearGradient(QPointF(port.left() + 8.0, mid_y), QPointF(port.right() - 8.0, mid_y))
         main_lane.setColorAt(0.0, QColor(255, 255, 255, 0))
-        main_lane.setColorAt(0.44, QColor(246, 248, 250, int(10 + intensity * 22)))
-        main_lane.setColorAt(0.54, _with_alpha(_agent_accent(self._agent_id), int(8 + intensity * 18)))
+        main_lane.setColorAt(0.44, QColor(246, 248, 250, int(5 + intensity * 13)))
+        main_lane.setColorAt(0.54, _with_alpha(_agent_accent(self._agent_id), int(3 + intensity * 10)))
         main_lane.setColorAt(1.0, QColor(255, 255, 255, 0))
-        painter.setPen(QPen(QBrush(main_lane), 0.56))
+        painter.setPen(QPen(QBrush(main_lane), 0.38))
         painter.drawLine(QPointF(port.left() + 8.0, mid_y), QPointF(port.right() - 8.0, mid_y))
         for y in (port.top() + 19.0, port.bottom() - 15.0):
             guide = QLinearGradient(QPointF(port.left() + 18.0, y), QPointF(port.right() - 18.0, y))
             guide.setColorAt(0.0, QColor(255, 255, 255, 0))
-            guide.setColorAt(0.48, QColor(255, 255, 255, int(2 + intensity * 5)))
+            guide.setColorAt(0.48, QColor(255, 255, 255, int(1 + intensity * 3)))
             guide.setColorAt(1.0, QColor(255, 255, 255, 0))
-            painter.setPen(QPen(QBrush(guide), 0.36))
+            painter.setPen(QPen(QBrush(guide), 0.24))
             painter.drawLine(QPointF(port.left() + 18.0, y), QPointF(port.right() - 18.0, y))
 
         if engaged:
@@ -1270,58 +1273,59 @@ class _AgentGlyph(QFrame):
             _paint_signal_pixel(
                 painter,
                 QPointF(sweep_x, port.center().y()),
-                1.7 if engaged else 1.2,
-                QColor(248, 250, 252, int((54 if engaged else 22) + intensity * (60 if engaged else 14))),
+                1.4 if engaged else 1.0,
+                QColor(248, 250, 252, int((34 if engaged else 12) + intensity * (42 if engaged else 8))),
             )
 
         painter.save()
         painter.translate(center)
-        sigil_scale = 1.62 if engaged else (1.54 if self._active else 1.46)
+        sigil_scale = 1.56 if engaged else (1.46 if self._active else 1.36)
         painter.scale(sigil_scale, sigil_scale)
         painter.translate(-center)
-        self._draw_protocol_sigil(painter, center, intensity)
+        self._draw_protocol_sigil(painter, center, min(0.50, intensity))
         painter.restore()
         if engaged:
             self._paint_edge_lit_signature_lens(painter, port, center, intensity * 0.74, phase)
 
         handoff = QLinearGradient(QPointF(port.right() + 2.0, center.y() - 0.2), QPointF(label_x - 4, center.y() - 0.2))
-        handoff.setColorAt(0.0, QColor(255, 255, 255, int(8 + intensity * 22)))
+        handoff.setColorAt(0.0, QColor(255, 255, 255, int(3 + intensity * 12)))
         handoff.setColorAt(1.0, QColor(255, 255, 255, 0))
-        painter.setPen(QPen(QBrush(handoff), 0.52))
+        painter.setPen(QPen(QBrush(handoff), 0.34))
         painter.drawLine(QPointF(port.right() + 2.0, center.y() - 0.2), QPointF(label_x - 4, center.y() - 0.2))
         _paint_signal_pixel(
             painter,
             QPointF(label_x - 4, center.y() - 0.2),
-            1.7,
-            QColor(245, 248, 250, int(42 + intensity * 78)),
+            1.2,
+            QColor(245, 248, 250, int(18 + intensity * 48)),
         )
 
         code_box = QRectF(label_x - 5.0, center.y() - label_size.height() / 2 - 6.0, label_size.width() + 10.0, label_size.height() + 12.0)
-        painter.setPen(QPen(QColor(255, 255, 255, int(8 + intensity * 18)), 0.48))
-        painter.setBrush(QColor(0, 0, 0, int(16 + intensity * 18)))
-        painter.drawRect(code_box)
+        if engaged:
+            painter.setPen(QPen(QColor(255, 255, 255, int(6 + intensity * 14)), 0.38))
+            painter.setBrush(QColor(0, 0, 0, int(8 + intensity * 12)))
+            painter.drawRect(code_box)
         _draw_pixel_text(
             painter,
             QPointF(label_x, center.y() - label_size.height() / 2),
             code,
             scale=1,
-            color=QColor(247, 249, 251, int(116 + intensity * 88)),
+            color=QColor(247, 249, 251, int(82 + intensity * 82)),
         )
 
         rail_y = shell.bottom() - 5.0
         rail = QLinearGradient(QPointF(shell.left() + 5, rail_y), QPointF(shell.right() - 7, rail_y))
         rail.setColorAt(0.0, QColor(255, 255, 255, 0))
-        rail.setColorAt(0.46, QColor(255, 255, 255, int(8 + intensity * 26)))
+        rail.setColorAt(0.46, QColor(255, 255, 255, int(3 + intensity * 14)))
         rail.setColorAt(1.0, QColor(255, 255, 255, 0))
-        painter.setPen(QPen(QBrush(rail), 0.58))
+        painter.setPen(QPen(QBrush(rail), 0.36))
         painter.drawLine(QPointF(shell.left() + 5, rail_y), QPointF(shell.right() - 7, rail_y))
         if self._active:
             pulse = QLinearGradient(QPointF(shell.left() + 5, rail_y), QPointF(shell.right() - 6, rail_y))
             pulse.setColorAt(0.0, QColor(255, 255, 255, 0))
-            pulse.setColorAt(0.46, QColor(255, 255, 255, 14 if engaged else 7))
-            pulse.setColorAt(0.55, QColor(255, 255, 255, 108 if engaged else 42))
+            pulse.setColorAt(0.46, QColor(255, 255, 255, 8 if engaged else 3))
+            pulse.setColorAt(0.55, QColor(255, 255, 255, 64 if engaged else 24))
             pulse.setColorAt(1.0, QColor(255, 255, 255, 0))
-            painter.setPen(QPen(QBrush(pulse), 1.0 if engaged else 0.72))
+            painter.setPen(QPen(QBrush(pulse), 0.70 if engaged else 0.46))
             painter.drawLine(QPointF(shell.left() + 6, rail_y - 0.3), QPointF(shell.right() - 7, rail_y - 0.3))
         painter.end()
 
@@ -4465,6 +4469,9 @@ class AgentSourceCell(QFrame):
     def uses_contextual_detail_reveal(self) -> bool:
         return True
 
+    def uses_quiet_source_row_system(self) -> bool:
+        return True
+
     def uses_source_handoff_plane(self) -> bool:
         return True
 
@@ -4527,19 +4534,19 @@ class AgentSourceCell(QFrame):
         engaged = self._hovered or self.hasFocus()
         selected = self._active
         lift = selected or engaged
-        detail = engaged or selected
+        detail = engaged
 
         painter.setPen(Qt.PenStyle.NoPen)
         base = QColor(13, 15, 13) if lift else QColor(8, 9, 8)
-        base.setAlpha(216 if lift else 188)
+        base.setAlpha(194 if lift else 170)
         painter.setBrush(base)
         painter.drawRect(rect)
 
         depth = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        depth.setColorAt(0.0, QColor(255, 255, 255, 4 if lift else 1))
-        depth.setColorAt(0.24, QColor(255, 255, 255, 1))
-        depth.setColorAt(0.70, QColor(0, 0, 0, 22 if lift else 12))
-        depth.setColorAt(1.0, QColor(0, 0, 0, 84 if lift else 58))
+        depth.setColorAt(0.0, QColor(255, 255, 255, 2 if lift else 0))
+        depth.setColorAt(0.24, QColor(255, 255, 255, 0))
+        depth.setColorAt(0.70, QColor(0, 0, 0, 16 if lift else 8))
+        depth.setColorAt(1.0, QColor(0, 0, 0, 58 if lift else 42))
         painter.setBrush(QBrush(depth))
         painter.drawRect(rect.adjusted(0.8, 0.8, -0.8, -0.8))
         field_phase = 0.18 if theme.reduce_motion_enabled() else (
@@ -4550,7 +4557,7 @@ class AgentSourceCell(QFrame):
             rect.adjusted(2.0, 2.0, -2.0, -2.0),
             field_phase,
             tone=accent,
-            intensity=0.30 if detail else 0.20 if selected else 0.10,
+            intensity=0.22 if detail else 0.09 if selected else 0.04,
             upper_bias=0.24,
         )
 
@@ -4559,8 +4566,8 @@ class AgentSourceCell(QFrame):
             QPointF(rect.right() - rect.width() * 0.12, rect.top() + rect.height() * 0.52),
         )
         wash.setColorAt(0.0, QColor(255, 255, 255, 0))
-        wash.setColorAt(0.25, QColor(246, 248, 250, 4 if detail else 1 if selected else 0))
-        wash.setColorAt(0.47, _with_alpha(accent, 5 if detail else 2 if selected else 0))
+        wash.setColorAt(0.25, QColor(246, 248, 250, 3 if detail else 0))
+        wash.setColorAt(0.47, _with_alpha(accent, 4 if detail else 1 if selected else 0))
         wash.setColorAt(0.70, QColor(246, 248, 250, 1 if detail else 0))
         wash.setColorAt(1.0, QColor(255, 255, 255, 0))
         painter.setBrush(QBrush(wash))
@@ -4569,8 +4576,8 @@ class AgentSourceCell(QFrame):
         upper_band = QRectF(rect.left() + 22, rect.top() + 14, rect.width() - 48, rect.height() * 0.31)
         band = QLinearGradient(upper_band.topLeft(), upper_band.topRight())
         band.setColorAt(0.0, QColor(255, 255, 255, 0))
-        band.setColorAt(0.34, QColor(248, 250, 252, 3 if detail else 1 if selected else 0))
-        band.setColorAt(0.62, _with_alpha(accent, 4 if detail else 2 if selected else 0))
+        band.setColorAt(0.34, QColor(248, 250, 252, 2 if detail else 0))
+        band.setColorAt(0.62, _with_alpha(accent, 3 if detail else 1 if selected else 0))
         band.setColorAt(1.0, QColor(255, 255, 255, 0))
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QBrush(band))
@@ -4578,13 +4585,13 @@ class AgentSourceCell(QFrame):
 
         command_column = QRectF(rect.left() + 18, rect.top() + 20, _SOURCE_GLYPH_WIDTH + 18.0, rect.height() - 70)
         column_wash = QLinearGradient(command_column.topLeft(), command_column.bottomRight())
-        column_wash.setColorAt(0.0, QColor(255, 255, 255, 2 if detail else 0))
-        column_wash.setColorAt(0.48, _with_alpha(accent, 3 if detail else 0))
+        column_wash.setColorAt(0.0, QColor(255, 255, 255, 1 if detail else 0))
+        column_wash.setColorAt(0.48, _with_alpha(accent, 2 if detail else 0))
         column_wash.setColorAt(1.0, QColor(255, 255, 255, 0))
         painter.setBrush(QBrush(column_wash))
         painter.drawRect(command_column)
         painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(QPen(QColor(255, 255, 255, 5 if detail else 1), 0.34))
+        painter.setPen(QPen(QColor(255, 255, 255, 3 if detail else 0), 0.26))
         painter.drawLine(QPointF(command_column.right(), command_column.top() + 8), QPointF(command_column.right(), command_column.bottom() - 8))
         self._paint_source_handoff_plane(painter, rect, accent, lift=detail, field_phase=field_phase)
 
@@ -4595,7 +4602,7 @@ class AgentSourceCell(QFrame):
             for gx in range(int(rect.left()) + 10, int(rect.right()) - 8, 27):
                 checksum = (gx * 11 + gy * 17 + grain_shift) % 67
                 if checksum in ({0, 9} if detail else {0}):
-                    painter.setBrush(QColor(255, 255, 255, 4 if detail else 1))
+                    painter.setBrush(QColor(255, 255, 255, 2 if detail else 1))
                     painter.drawRect(QRectF(gx, gy, 1.0, 1.0))
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
 
@@ -4603,9 +4610,9 @@ class AgentSourceCell(QFrame):
             painter,
             rect.adjusted(30.0, 18.0, -26.0, -28.0),
             field_phase,
-            density=8 if detail else 3 if selected else 1,
+            density=5 if detail else 1 if selected else 0,
             tone=accent,
-            signal_alpha=8 if detail else 3 if selected else 1,
+            signal_alpha=5 if detail else 1 if selected else 0,
         )
         if detail:
             paint_rotating_wire_geometry(
@@ -4628,15 +4635,15 @@ class AgentSourceCell(QFrame):
             painter.drawRect(rect.adjusted(1.0, 1.0, -1.0, -1.0))
 
         rim = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        rim.setColorAt(0.0, QColor(255, 255, 255, 9 if lift else 4))
-        rim.setColorAt(0.45, QColor(255, 255, 255, 3 if lift else 1))
-        rim.setColorAt(1.0, QColor(255, 255, 255, 7 if lift else 3))
+        rim.setColorAt(0.0, QColor(255, 255, 255, 6 if lift else 2))
+        rim.setColorAt(0.45, QColor(255, 255, 255, 1 if lift else 0))
+        rim.setColorAt(1.0, QColor(255, 255, 255, 4 if lift else 1))
         painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(QPen(QBrush(rim), 0.52))
+        painter.setPen(QPen(QBrush(rim), 0.38))
         painter.drawRect(rect)
 
         id_text = f"SRC-{_agent_code(self._agent_id)}"
-        id_alpha = 104 if detail else 58 if selected else 0
+        id_alpha = 88 if detail else 34 if selected else 0
         if id_alpha:
             _draw_pixel_text(
                 painter,
@@ -4647,7 +4654,7 @@ class AgentSourceCell(QFrame):
             )
         count_text = f"{self._agent.project_count:02d} ROUTES"
         count_size = _pixel_text_size(count_text, scale=1)
-        count_alpha = 112 if detail else 0
+        count_alpha = 92 if detail else 32 if selected else 0
         if count_alpha:
             _draw_pixel_text(
                 painter,
@@ -4664,8 +4671,8 @@ class AgentSourceCell(QFrame):
                 QPointF(rect.right() - 24, center_line_y),
             )
             center_line.setColorAt(0.0, QColor(255, 255, 255, 0))
-            center_line.setColorAt(0.34, QColor(255, 255, 255, 8 if detail else 3))
-            center_line.setColorAt(0.72, _with_alpha(accent, 12 if detail else 4))
+            center_line.setColorAt(0.34, QColor(255, 255, 255, 6 if detail else 2))
+            center_line.setColorAt(0.72, _with_alpha(accent, 9 if detail else 3))
             center_line.setColorAt(1.0, QColor(255, 255, 255, 0))
             painter.setPen(QPen(QBrush(center_line), 0.46))
             painter.drawLine(
@@ -4678,16 +4685,16 @@ class AgentSourceCell(QFrame):
                     painter.setPen(QPen(QColor(255, 255, 255, 18), 0.42))
                     painter.drawLine(QPointF(mark_x, center_line_y - 4.0), QPointF(mark_x, center_line_y + 4.0))
 
-        if detail:
-            self._paint_memory_queue_readout(painter, rect, accent, lift=True)
+        if detail or selected:
+            self._paint_memory_queue_readout(painter, rect, accent, lift=detail)
 
         _paint_source_scan_spine(
             painter,
             rect,
-            signal_alpha=9 if detail else 4 if selected else 1,
+            signal_alpha=6 if detail else 2 if selected else 0,
             tone=accent,
         )
-        painter.setPen(QPen(QColor(255, 255, 255, 5 if lift else 1), 0.34))
+        painter.setPen(QPen(QColor(255, 255, 255, 3 if lift else 0), 0.26))
         painter.drawLine(QPointF(rect.left() + 15, rect.top() + 1.2), QPointF(rect.left() + 76, rect.top() + 1.2))
         painter.drawLine(QPointF(rect.right() - 80, rect.bottom() - 1.2), QPointF(rect.right() - 15, rect.bottom() - 1.2))
 
@@ -4696,8 +4703,8 @@ class AgentSourceCell(QFrame):
             painter.setPen(QPen(QColor(theme.FOCUS_RING), 1.0))
             painter.drawRect(rect.adjusted(1.0, 1.0, -1.0, -1.0))
         if self._active:
-            active = _with_alpha(accent, 62 if detail else 38)
-            painter.setPen(QPen(active, 0.92))
+            active = _with_alpha(accent, 44 if detail else 24)
+            painter.setPen(QPen(active, 0.66))
             painter.drawLine(QPointF(rect.left() + 14, rect.bottom() - 1.2), QPointF(rect.right() - 14, rect.bottom() - 1.2))
 
         painter.end()

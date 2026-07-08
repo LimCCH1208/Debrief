@@ -165,6 +165,8 @@ def test_agent_discovery_source_fields_do_not_use_orbit_or_glow_language() -> No
     assert "uses_protocol_rangefinder" in source
     assert "uses_high_contrast_identity_plane" in source
     assert "uses_signature_gene_lanes" in source
+    assert "uses_quiet_source_glyph_system" in source
+    assert "uses_quiet_source_row_system" in source
     assert "uses_protocol_micro_tessellation" in source
     assert "uses_edge_lit_signature_lens" in source
     assert "uses_twinkling_star_specks" in source
@@ -326,6 +328,7 @@ def test_agent_source_cell_exposes_source_rail(monkeypatch, tmp_path) -> None:
         assert cell.uses_three_row_memory_queue()
         assert cell.uses_live_memory_queue()
         assert cell.uses_contextual_detail_reveal()
+        assert cell.uses_quiet_source_row_system()
         assert cell.uses_source_handoff_plane()
         assert cell.uses_shared_dynamic_accents()
         assert cell.uses_black_field_lumen()
@@ -370,6 +373,7 @@ def test_agent_source_cell_exposes_source_rail(monkeypatch, tmp_path) -> None:
         assert glyph.uses_twinkling_star_specks()
         assert glyph.uses_rotating_wire_geometry()
         assert glyph.uses_restrained_source_signature()
+        assert glyph.uses_quiet_source_glyph_system()
         assert ring.accessibleName() == "Agent 项目记忆环"
         assert ring.uses_source_ports()
         assert "1 个可复盘项目" in ring.accessibleDescription()
