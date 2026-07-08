@@ -1071,7 +1071,7 @@ class _AgentGlyph(QFrame):
         self._timer.timeout.connect(self._advance_phase)
         self.setFixedSize(_SOURCE_GLYPH_WIDTH, _SOURCE_GLYPH_HEIGHT)
         self.setAccessibleName(f"{agent_id} AI 记忆源节点")
-        self.setAccessibleDescription("统一的 debrief 来源画像, 用点阵源栅格、边缘掠光黑场和协议签名表示 agent 记忆入口")
+        self.setAccessibleDescription("统一的 debrief 来源画像, 用点阵源栅格、边缘掠光黑场、协议签名和校准线表示 agent 记忆入口")
         self.setToolTip("source portrait")
         self.setStyleSheet("background: transparent; border: none;")
 
@@ -1100,6 +1100,9 @@ class _AgentGlyph(QFrame):
         return True
 
     def uses_dimensional_aperture_field(self) -> bool:
+        return True
+
+    def uses_protocol_rangefinder(self) -> bool:
         return True
 
     def set_active(self, active: bool) -> None:
@@ -1201,6 +1204,7 @@ class _AgentGlyph(QFrame):
             painter.drawLine(QPointF(port.left() + 5, y), QPointF(port.right() - 5, y))
 
         self._paint_source_lattice(painter, port, intensity, phase)
+        self._paint_protocol_rangefinder(painter, port, center, intensity, phase)
         self._draw_protocol_signature(painter, port, intensity, phase)
         _paint_wire_volume(
             painter,
@@ -1347,6 +1351,67 @@ class _AgentGlyph(QFrame):
                 point,
                 1.4 + pulse * 0.55,
                 QColor(246, 248, 250, int(20 + intensity * 38 + pulse * 16)),
+            )
+        painter.restore()
+
+    def _paint_protocol_rangefinder(
+        self,
+        painter: QPainter,
+        rect: QRectF,
+        center: QPointF,
+        intensity: float,
+        phase: float,
+    ) -> None:
+        accent = QColor(_agent_accent(self._agent_id))
+        seed = _agent_signature_seed(self._agent_id)
+        painter.save()
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+
+        frame = rect.adjusted(10.0, 8.0, -10.0, -8.0)
+        drift = math.sin(phase * math.tau + seed * 0.31)
+        scan_x = frame.left() + frame.width() * ((phase + seed / 19.0) % 1.0)
+        scan_y = center.y() + drift * 4.2
+
+        vertical = QLinearGradient(QPointF(scan_x, frame.top()), QPointF(scan_x, frame.bottom()))
+        vertical.setColorAt(0.0, QColor(255, 255, 255, 0))
+        vertical.setColorAt(0.46, _with_alpha(accent, int(10 + intensity * 24)))
+        vertical.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(vertical), 0.46))
+        painter.drawLine(QPointF(scan_x, frame.top()), QPointF(scan_x, frame.bottom()))
+
+        horizontal = QLinearGradient(QPointF(frame.left(), scan_y), QPointF(frame.right(), scan_y))
+        horizontal.setColorAt(0.0, QColor(255, 255, 255, 0))
+        horizontal.setColorAt(0.38, QColor(246, 248, 250, int(12 + intensity * 22)))
+        horizontal.setColorAt(0.62, _with_alpha(accent, int(8 + intensity * 20)))
+        horizontal.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(horizontal), 0.50))
+        painter.drawLine(QPointF(frame.left(), scan_y), QPointF(frame.right(), scan_y))
+
+        tick_alpha = int(22 + intensity * 48)
+        painter.setPen(QPen(QColor(246, 248, 250, tick_alpha), 0.42))
+        for ratio in (0.20, 0.38, 0.62, 0.80):
+            x = frame.left() + frame.width() * ratio
+            painter.drawLine(QPointF(x, center.y() - 3.4), QPointF(x, center.y() + 3.4))
+        for ratio in (0.27, 0.50, 0.73):
+            y = frame.top() + frame.height() * ratio
+            painter.drawLine(QPointF(center.x() - 3.4, y), QPointF(center.x() + 3.4, y))
+
+        painter.setPen(QPen(_with_alpha(accent, int(12 + intensity * 24)), 0.40))
+        painter.drawLine(frame.topLeft(), QPointF(center.x() - 8.0, center.y() - 5.2))
+        painter.drawLine(frame.bottomRight(), QPointF(center.x() + 8.0, center.y() + 5.2))
+
+        painter.setPen(Qt.PenStyle.NoPen)
+        for index, ratio in enumerate((0.14, 0.33, 0.58, 0.86)):
+            wave = (1 + math.sin(phase * math.tau + seed + index * 0.73)) / 2
+            point = QPointF(
+                frame.left() + frame.width() * ratio,
+                frame.bottom() - 4.0 - (index % 2) * 6.2,
+            )
+            _paint_signal_pixel(
+                painter,
+                point,
+                1.15 + wave * 0.7,
+                _with_alpha(accent, int(18 + intensity * 42 + wave * 20)),
             )
         painter.restore()
 
