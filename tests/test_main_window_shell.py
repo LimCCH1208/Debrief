@@ -123,7 +123,8 @@ def test_main_window_uses_debt_insight_banner_for_missing_key(monkeypatch, tmp_p
         app.processEvents()
 
         assert not window._debt_banner.isHidden()
-        assert window._debt_banner._title.text() == "模型链路未连接"
+        assert window._debt_banner._title.text() == "模型链路待接入"
+        assert window._debt_banner.uses_debt_telemetry_rail()
         assert not window._debt_banner._action.isHidden()
 
         window._show_page(window._split_view, duration_ms=0)

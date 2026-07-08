@@ -18,10 +18,12 @@ def test_debt_insight_banner_generating_uses_selective_motion(monkeypatch) -> No
     app.processEvents()
 
     try:
-        assert banner.accessibleName() == "知识负债洞察条 (折叠)"
+        assert banner.accessibleName() == "知识负债遥测源场 (折叠)"
         assert banner._signal.accessibleName() == "知识负债洞察信号"
         assert banner.uses_source_ports()
+        assert banner.uses_debt_telemetry_rail()
         assert banner._signal.uses_source_ports()
+        assert banner._signal.uses_telemetry_signal_strip()
         assert banner._signal._timer.isActive()
     finally:
         banner.close()
@@ -61,7 +63,7 @@ def test_debt_insight_banner_config_uses_link_command(monkeypatch) -> None:
     app.processEvents()
 
     try:
-        assert banner.accessibleName() == "知识负债洞察条 (折叠)"
+        assert banner.accessibleName() == "知识负债遥测源场 (折叠)"
         assert banner._signal._mode == "config"
         assert isinstance(banner._action, _DebtSettingsCommandButton)
         assert banner._action.isVisible()
@@ -89,7 +91,7 @@ def test_debt_insight_banner_expands_summary(monkeypatch) -> None:
     app.processEvents()
 
     try:
-        assert banner.accessibleName() == "知识负债洞察条 (展开)"
+        assert banner.accessibleName() == "知识负债遥测源场 (展开)"
         assert banner._body.isVisible()
         assert "事件循环" in banner._body.text()
     finally:
@@ -112,4 +114,8 @@ def test_debt_insight_banner_source_ports_do_not_use_round_glow_language() -> No
     assert "helix" not in source
     assert "material" not in source
     assert "Material" not in source
+    assert "_paint_telemetry_ticks" in source
+    assert "uses_debt_telemetry_rail" in source
+    assert "uses_telemetry_signal_strip" in source
+    assert "DebtInsightTelemetryRail" in source
     assert "_paint_source_scan_spine" in source

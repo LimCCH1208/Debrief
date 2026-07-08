@@ -60,6 +60,41 @@ def _paint_source_scan_spine(
     )
 
 
+def _paint_telemetry_ticks(
+    painter: QPainter,
+    rect: QRectF,
+    *,
+    phase: float,
+    tone: str | QColor,
+    active: bool = False,
+) -> None:
+    tone_color = QColor(tone)
+    painter.save()
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing, False)
+    top = rect.top() + 8.0
+    bottom = rect.bottom() - 8.0
+    width = max(1.0, rect.width() - 36.0)
+    left = rect.left() + 18.0
+    for index in range(12):
+        x = left + width * index / 11
+        alpha = 8 + (index % 3) * 5
+        if active:
+            alpha += int((0.5 + 0.5 * math.sin(phase * math.tau + index * 0.7)) * 12)
+        painter.setPen(QPen(_alpha(tone_color, alpha), 0.42))
+        painter.drawLine(QPointF(x, top), QPointF(x, top + 3.0 + (index % 2) * 2.0))
+        painter.drawLine(QPointF(x, bottom - 2.0 - (index % 2)), QPointF(x, bottom))
+
+    if active:
+        packet_x = left + width * (phase % 1.0)
+        _paint_signal_pixel(
+            painter,
+            QPointF(packet_x, top + 1.0),
+            1.8,
+            _alpha(theme.FG, 92),
+        )
+    painter.restore()
+
+
 def _paint_source_port(
     painter: QPainter,
     port: QRectF,
@@ -263,6 +298,9 @@ class _DebtInsightSignal(QFrame):
     def uses_source_ports(self) -> bool:
         return True
 
+    def uses_telemetry_signal_strip(self) -> bool:
+        return True
+
     def showEvent(self, event):  # noqa: N802 - Qt override
         super().showEvent(event)
         self._sync_timer()
@@ -307,6 +345,13 @@ class _DebtInsightSignal(QFrame):
         painter.setPen(QPen(QColor(255, 255, 255, 13), 0.72))
         painter.drawRect(rect)
         _paint_source_scan_spine(painter, rect, signal_alpha=14 if self._mode == "generating" else 9)
+        _paint_telemetry_ticks(
+            painter,
+            rect,
+            phase=self._phase,
+            tone=tone,
+            active=self._mode == "generating",
+        )
 
         field = QLinearGradient(rect.topLeft(), rect.bottomRight())
         field.setColorAt(0.0, QColor(255, 255, 255, 0))
@@ -393,14 +438,14 @@ class DebtInsightBanner(QFrame):
         self._mode = "summary"
         self._summary = ""
         self._expanded = False
-        self.setObjectName("DebtInsightBanner")
-        self.setAccessibleName("知识负债洞察条")
+        self.setObjectName("DebtInsightTelemetryRail")
+        self.setAccessibleName("知识负债遥测源场")
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self.setMaximumHeight(56)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, False)
         self.setStyleSheet(
-            "QFrame#DebtInsightBanner { background: transparent; border: none; }"
+            "QFrame#DebtInsightTelemetryRail { background: transparent; border: none; }"
             "QLabel { background: transparent; }"
         )
 
@@ -417,7 +462,7 @@ class DebtInsightBanner(QFrame):
         copy = QVBoxLayout()
         copy.setContentsMargins(0, 0, 0, 0)
         copy.setSpacing(2)
-        self._title = QLabel("知识负债洞察")
+        self._title = QLabel("知识负债遥测")
         self._title.setStyleSheet(f"color: {theme.FG}; font-size: 12px; font-weight: 750;")
         copy.addWidget(self._title)
         self._detail = QLabel("等待项目证据")
@@ -438,7 +483,7 @@ class DebtInsightBanner(QFrame):
         self._body.setStyleSheet(
             f"color: {theme.FG_DIM}; background: transparent; "
             "border: none; border-top: 1px solid rgba(255,255,255,20); "
-            "padding: 10px 0 0 12px; font-size: 12px; line-height: 145%;"
+            "padding: 9px 0 0 12px; font-size: 12px; line-height: 145%;"
         )
         self._body.hide()
         root.addWidget(self._body)
@@ -455,6 +500,13 @@ class DebtInsightBanner(QFrame):
         base.setAlpha(238 if self._expanded else 224)
         painter.setBrush(base)
         painter.drawRect(rect)
+        _paint_telemetry_ticks(
+            painter,
+            rect,
+            phase=self._signal._phase,
+            tone=tone,
+            active=self._mode == "generating",
+        )
 
         field = QLinearGradient(rect.topLeft(), rect.bottomRight())
         field.setColorAt(0.0, QColor(255, 255, 255, 0))
@@ -493,17 +545,33 @@ class DebtInsightBanner(QFrame):
         painter.drawLine(rect.bottomRight(), QPointF(rect.right(), rect.bottom() - corner))
 
         if self._expanded:
-            painter.setPen(QPen(QColor(255, 255, 255, 11), 0.62))
-            painter.drawLine(QPointF(rect.left() + 18, rect.top() + 55.5), QPointF(rect.right() - 18, rect.top() + 55.5))
+            split_y = rect.top() + 55.5
+            section = QLinearGradient(QPointF(rect.left() + 18, split_y), QPointF(rect.right() - 18, split_y))
+            section.setColorAt(0.0, QColor(255, 255, 255, 0))
+            section.setColorAt(0.30, QColor(255, 255, 255, 15))
+            section.setColorAt(0.72, _alpha(tone, 10))
+            section.setColorAt(1.0, QColor(255, 255, 255, 0))
+            painter.setPen(QPen(QBrush(section), 0.62))
+            painter.drawLine(QPointF(rect.left() + 18, split_y), QPointF(rect.right() - 18, split_y))
+            _draw_pixel_text(
+                painter,
+                QPointF(rect.left() + 19, split_y + 8),
+                "DEBT TELEMETRY / REVIEW ROUTE",
+                scale=1,
+                color=_alpha(theme.FG_FAINT, 138),
+            )
         painter.end()
 
     def uses_source_ports(self) -> bool:
         return self._signal.uses_source_ports()
 
+    def uses_debt_telemetry_rail(self) -> bool:
+        return True
+
     def set_config_missing(self) -> None:
         self._apply(
             "config",
-            "模型链路未连接",
+            "模型链路待接入",
             "保存 API Key 后，debrief 会把项目证据压缩成知识负债和修复优先级。",
             action=True,
             expanded=False,
@@ -513,7 +581,7 @@ class DebtInsightBanner(QFrame):
     def set_generating(self) -> None:
         self._apply(
             "generating",
-            "正在生成知识负债",
+            "正在索引知识负债",
             "AI 正在读取代码证据、聚合概念风险，并生成下一步修复路径。",
             action=False,
             expanded=False,
@@ -526,7 +594,7 @@ class DebtInsightBanner(QFrame):
             detail = detail[:149] + "..."
         self._apply(
             "error",
-            "知识负债生成中断",
+            "知识负债遥测中断",
             detail,
             action=False,
             expanded=False,
@@ -537,7 +605,7 @@ class DebtInsightBanner(QFrame):
         self._summary = summary or ""
         first = _clean_summary_line(self._summary) or "知识负债摘要已生成"
         detail = f"{first} · 点击查看完整洞察" if not expanded else "完整洞察已展开 · 点击收起"
-        self._apply("summary", "知识负债洞察", detail, action=False, expanded=expanded)
+        self._apply("summary", "知识负债遥测", detail, action=False, expanded=expanded)
         self._body.setText(_mini_md_to_html(self._summary))
         self.setToolTip(self._summary)
 
@@ -557,5 +625,5 @@ class DebtInsightBanner(QFrame):
         self._action.setVisible(action)
         self._body.setVisible(self._expanded and bool(self._summary))
         self._signal.set_mode(mode)
-        self.setAccessibleName(f"知识负债洞察条 ({'展开' if self._expanded else '折叠'})")
+        self.setAccessibleName(f"知识负债遥测源场 ({'展开' if self._expanded else '折叠'})")
         self.setMaximumHeight(190 if self._expanded else 56)
