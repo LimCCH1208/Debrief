@@ -21,6 +21,7 @@ from pygments.token import Token
 
 from . import theme
 from .visual_helpers import (
+    paint_black_field_lumen,
     paint_cursor_codex_reading_surface,
     paint_code_reading_beam,
     paint_rotating_wire_geometry,
@@ -82,6 +83,7 @@ def _paint_source_surface(
     active: bool = False,
     fill_alpha: int = 7,
     edge_alpha: int = 15,
+    phase: float = 0.0,
 ) -> None:
     painter.setPen(Qt.PenStyle.NoPen)
     base = QColor(theme.BG_ELEVATED if active else theme.BG_SURFACE)
@@ -95,6 +97,14 @@ def _paint_source_surface(
     field_wash.setColorAt(1.0, QColor(0, 0, 0, 18 if active else 12))
     painter.setBrush(QBrush(field_wash))
     painter.drawRect(rect.adjusted(0.5, 0.5, -0.5, -0.5))
+    paint_black_field_lumen(
+        painter,
+        rect.adjusted(1.5, 1.5, -1.5, -1.5),
+        phase,
+        tone="#D6E8EE",
+        intensity=0.62 if active else 0.42,
+        upper_bias=0.24 if active else 0.29,
+    )
 
     painter.setBrush(Qt.BrushStyle.NoBrush)
     painter.setPen(QPen(QColor(255, 255, 255, edge_alpha + (9 if active else 0)), 0.68))
@@ -918,6 +928,7 @@ class _CodeEvidenceIntakeSignal(QWidget):
 
     def __init__(self, parent=None):
         super().__init__(parent)
+        self._phase = 0.0
         self.setAccessibleName("代码证据接入信号")
         self.setMinimumHeight(104)
         self.setMaximumHeight(126)
@@ -926,13 +937,45 @@ class _CodeEvidenceIntakeSignal(QWidget):
     def uses_source_ports(self) -> bool:
         return True
 
+    def uses_black_field_lumen(self) -> bool:
+        return True
+
+    def uses_twinkling_star_specks(self) -> bool:
+        return True
+
+    def uses_rotating_wire_geometry(self) -> bool:
+        return True
+
+    def set_visual_phase(self, phase: float) -> None:
+        next_phase = float(phase) % 1.0
+        if abs(next_phase - self._phase) < 0.001:
+            return
+        self._phase = next_phase
+        self.update()
+
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 3.5, -0.5, -3.5)
 
-        _paint_source_surface(painter, rect, fill_alpha=3, edge_alpha=10)
+        phase = 0.0 if theme.reduce_motion_enabled() else self._phase
+        _paint_source_surface(painter, rect, fill_alpha=3, edge_alpha=10, phase=phase)
+        paint_twinkling_star_specks(
+            painter,
+            rect.adjusted(rect.width() * 0.54, 10.0, -18.0, -22.0),
+            phase + 0.19,
+            density=10,
+            tone="#D6E8EE",
+            signal_alpha=7,
+        )
+        paint_rotating_wire_geometry(
+            painter,
+            QRectF(rect.right() - 76.0, rect.top() + 18.0, 38.0, 31.0),
+            phase + 0.28,
+            tone="#D6E8EE",
+            alpha=7,
+        )
 
         floor = rect.adjusted(26, rect.height() * 0.52, -26, -14)
         vanish = QPointF(rect.center().x(), rect.top() + 16)
@@ -996,6 +1039,7 @@ class _CodeEvidenceIntakeField(QFrame):
 
     def __init__(self, parent=None):
         super().__init__(parent)
+        self._phase = 0.0
         self.setObjectName("CodeEvidenceIntakeField")
         self.setAccessibleName("代码证据接入空状态")
         self.setMinimumHeight(320)
@@ -1070,6 +1114,23 @@ class _CodeEvidenceIntakeField(QFrame):
             "打开项目后，debrief 会从 Python 文件中抽取行级证据，把讲解、复盘提问和练习固化绑定到具体代码。",
         )
 
+    def uses_black_field_lumen(self) -> bool:
+        return True
+
+    def uses_twinkling_star_specks(self) -> bool:
+        return True
+
+    def uses_rotating_wire_geometry(self) -> bool:
+        return self._signal.uses_rotating_wire_geometry()
+
+    def set_visual_phase(self, phase: float) -> None:
+        next_phase = float(phase) % 1.0
+        if abs(next_phase - self._phase) < 0.001:
+            return
+        self._phase = next_phase
+        self._signal.set_visual_phase(next_phase)
+        self.update()
+
     def configure(
         self,
         title: str,
@@ -1091,7 +1152,16 @@ class _CodeEvidenceIntakeField(QFrame):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-        _paint_source_surface(painter, rect, fill_alpha=4, edge_alpha=12)
+        phase = 0.0 if theme.reduce_motion_enabled() else self._phase
+        _paint_source_surface(painter, rect, fill_alpha=4, edge_alpha=12, phase=phase)
+        paint_twinkling_star_specks(
+            painter,
+            rect.adjusted(rect.width() * 0.56, 16.0, -20.0, -18.0),
+            phase + 0.41,
+            density=16,
+            tone="#D6E8EE",
+            signal_alpha=8,
+        )
         horizon = QPointF(rect.left() + rect.width() * 0.50, rect.top() + rect.height() * 0.44)
         painter.setPen(QPen(QColor(255, 255, 255, 5), 0.65))
         for index in range(7):
@@ -1106,6 +1176,7 @@ class _FileEvidenceIndexShell(QFrame):
     def __init__(self, tree: QTreeView, parent=None):
         super().__init__(parent)
         self._tree = tree
+        self._phase = 0.0
         self.setObjectName("FileEvidenceIndexShell")
         self.setAccessibleName("Python 文件证据索引")
         self.setAccessibleDescription("项目 Python 文件列表, 用于选择代码证据来源")
@@ -1124,6 +1195,22 @@ class _FileEvidenceIndexShell(QFrame):
     def uses_source_ports(self) -> bool:
         return True
 
+    def uses_black_field_lumen(self) -> bool:
+        return True
+
+    def uses_twinkling_star_specks(self) -> bool:
+        return True
+
+    def uses_rotating_wire_geometry(self) -> bool:
+        return True
+
+    def set_visual_phase(self, phase: float) -> None:
+        next_phase = float(phase) % 1.0
+        if abs(next_phase - self._phase) < 0.001:
+            return
+        self._phase = next_phase
+        self.update()
+
     def paintEvent(self, event):  # noqa: N802 - Qt override
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
@@ -1131,7 +1218,8 @@ class _FileEvidenceIndexShell(QFrame):
         if rect.width() <= 0 or rect.height() <= 0:
             return
 
-        _paint_source_surface(painter, rect, fill_alpha=2, edge_alpha=8)
+        phase = 0.0 if theme.reduce_motion_enabled() else self._phase
+        _paint_source_surface(painter, rect, fill_alpha=2, edge_alpha=8, phase=phase)
         header = QRectF(rect.left() + 1, rect.top() + 1, rect.width() - 2, 25)
         header_line = QLinearGradient(QPointF(header.left(), header.bottom()), QPointF(header.right(), header.bottom()))
         header_line.setColorAt(0.0, QColor(255, 255, 255, 0))
@@ -1169,6 +1257,21 @@ class _FileEvidenceIndexShell(QFrame):
             painter.setPen(QPen(QColor(255, 255, 255, 66 if active else 24), 0.58))
             painter.setBrush(QColor(236, 240, 242, 72 if active else 24))
             painter.drawRect(QRectF(x - size / 2, header.center().y() - size / 2, size, size))
+        paint_twinkling_star_specks(
+            painter,
+            inner.adjusted(inner.width() * 0.50, 12.0, -12.0, -12.0),
+            phase + 0.31,
+            density=9,
+            tone="#D6E8EE",
+            signal_alpha=6,
+        )
+        paint_rotating_wire_geometry(
+            painter,
+            QRectF(header.right() - 48.0, header.top() + 5.0, 23.0, 18.0),
+            phase + 0.46,
+            tone="#D6E8EE",
+            alpha=6,
+        )
         painter.end()
         super().paintEvent(event)
 
@@ -1198,6 +1301,12 @@ class _CodeEvidenceRouteStrip(QWidget):
         return True
 
     def uses_motion_source_route(self) -> bool:
+        return True
+
+    def uses_black_field_lumen(self) -> bool:
+        return True
+
+    def uses_twinkling_star_specks(self) -> bool:
         return True
 
     def set_visual_phase(self, phase: float) -> None:
@@ -1232,13 +1341,21 @@ class _CodeEvidenceRouteStrip(QWidget):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 4.5, -0.5, -4.5)
 
-        _paint_source_surface(painter, rect, fill_alpha=1, edge_alpha=7)
+        _paint_source_surface(painter, rect, fill_alpha=1, edge_alpha=7, phase=self._phase)
         _paint_signal_specks(
             painter,
             rect.adjusted(rect.width() * 0.48, 6.0, -12.0, -8.0),
             self._phase,
             count=12,
             tone=QColor(214, 232, 238),
+        )
+        paint_twinkling_star_specks(
+            painter,
+            rect.adjusted(rect.width() * 0.58, 5.0, -12.0, -7.0),
+            self._phase + 0.52,
+            density=7,
+            tone="#D6E8EE",
+            signal_alpha=6,
         )
 
         left = rect.left() + 17
@@ -1339,6 +1456,9 @@ class _CodeViewportShell(QFrame):
     def uses_code_reading_field(self) -> bool:
         return self._code_view.uses_code_reading_field()
 
+    def uses_black_field_lumen(self) -> bool:
+        return True
+
     def uses_micro_motion_details(self) -> bool:
         return True
 
@@ -1396,7 +1516,7 @@ class _CodeViewportShell(QFrame):
         if rect.width() <= 0 or rect.height() <= 0:
             return
 
-        _paint_source_surface(painter, rect, fill_alpha=2, edge_alpha=9)
+        _paint_source_surface(painter, rect, fill_alpha=2, edge_alpha=9, phase=self._phase)
 
         header = QRectF(rect.left() + 1, rect.top() + 1, rect.width() - 2, 25)
         header_line = QLinearGradient(QPointF(header.left(), header.bottom()), QPointF(header.right(), header.bottom()))
@@ -1499,6 +1619,7 @@ class _CodeEvidenceHeader(QFrame):
 
     def __init__(self, parent=None):
         super().__init__(parent)
+        self._phase = 0.0
         self.setObjectName("CodeEvidenceHeader")
         self.setMinimumHeight(76)
         self.setMaximumHeight(86)
@@ -1507,12 +1628,34 @@ class _CodeEvidenceHeader(QFrame):
             "QLabel { background: transparent; }"
         )
 
+    def uses_black_field_lumen(self) -> bool:
+        return True
+
+    def uses_twinkling_star_specks(self) -> bool:
+        return True
+
+    def set_visual_phase(self, phase: float) -> None:
+        next_phase = float(phase) % 1.0
+        if abs(next_phase - self._phase) < 0.001:
+            return
+        self._phase = next_phase
+        self.update()
+
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-        _paint_source_surface(painter, rect, fill_alpha=2, edge_alpha=8)
+        phase = 0.0 if theme.reduce_motion_enabled() else self._phase
+        _paint_source_surface(painter, rect, fill_alpha=2, edge_alpha=8, phase=phase)
+        paint_twinkling_star_specks(
+            painter,
+            rect.adjusted(rect.width() * 0.58, 8.0, -16.0, -9.0),
+            phase + 0.67,
+            density=10,
+            tone="#D6E8EE",
+            signal_alpha=7,
+        )
         painter.end()
 
 
@@ -1532,7 +1675,8 @@ class CodePanel(QWidget):
         layout.setContentsMargins(16, 14, 12, 14)
         layout.setSpacing(11)
 
-        header = _CodeEvidenceHeader()
+        self._header = _CodeEvidenceHeader()
+        header = self._header
         header_layout = QHBoxLayout(header)
         header_layout.setContentsMargins(13, 10, 13, 10)
         header_layout.setSpacing(11)
@@ -1623,6 +1767,9 @@ class CodePanel(QWidget):
     def uses_code_evidence_plane(self) -> bool:
         return True
 
+    def uses_black_field_lumen(self) -> bool:
+        return True
+
     def uses_micro_motion_details(self) -> bool:
         return True
 
@@ -1636,7 +1783,10 @@ class CodePanel(QWidget):
         if self._reduced_motion:
             return
         self._phase = (self._phase + 0.010) % 1.0
+        self._header.set_visual_phase(self._phase)
         self._route_strip.set_visual_phase(self._phase)
+        self._empty_field.set_visual_phase(self._phase)
+        self._tree_shell.set_visual_phase(self._phase)
         self.update()
 
     def showEvent(self, event):  # noqa: N802 - Qt override
@@ -1680,6 +1830,14 @@ class CodePanel(QWidget):
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QBrush(field))
         painter.drawRect(plane)
+        paint_black_field_lumen(
+            painter,
+            plane,
+            phase + 0.09,
+            tone="#D6E8EE",
+            intensity=0.82,
+            upper_bias=0.23,
+        )
         paint_twinkling_star_specks(
             painter,
             plane.adjusted(plane.width() * 0.18, 14.0, -plane.width() * 0.12, -14.0),
