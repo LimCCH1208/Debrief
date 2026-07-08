@@ -35,6 +35,7 @@ from PySide6.QtWidgets import QFrame, QPlainTextEdit, QTextEdit, QWidget
 
 from .code_panel import PythonHighlighter
 from . import theme
+from .visual_helpers import paint_rotating_wire_geometry, paint_twinkling_star_specks
 
 
 # 配色
@@ -477,6 +478,12 @@ class CodeEditor(QPlainTextEdit):
     def uses_lesson_relay_lane(self) -> bool:
         return True
 
+    def uses_twinkling_star_specks(self) -> bool:
+        return True
+
+    def uses_rotating_wire_geometry(self) -> bool:
+        return True
+
     def set_animation_phase(self, phase: float) -> None:
         self._ambient_phase = phase % 1.0
         self.viewport().update()
@@ -633,12 +640,32 @@ class CodeEditor(QPlainTextEdit):
         painter.setBrush(QBrush(field))
         painter.drawRect(rect)
         _paint_motion_specks(painter, rect.adjusted(14, 10, -14, -10), self._ambient_phase, density=32)
+        paint_twinkling_star_specks(
+            painter,
+            QRectF(
+                rect.left() + rect.width() * 0.52,
+                rect.top() + 18.0,
+                rect.width() * 0.40,
+                min(rect.height() * 0.52, 220.0),
+            ),
+            self._ambient_phase + 0.11,
+            density=18,
+            tone="#D6E8EE",
+            signal_alpha=10,
+        )
         if rect.width() >= 360 and rect.height() >= 120:
             _paint_wire_prism(
                 painter,
                 QRectF(rect.right() - 76.0, rect.top() + 18.0, 48.0, 38.0),
                 self._ambient_phase + 0.22,
                 alpha=11,
+            )
+            paint_rotating_wire_geometry(
+                painter,
+                QRectF(rect.right() - 106.0, rect.top() + 68.0, 34.0, 28.0),
+                self._ambient_phase + 0.37,
+                tone="#D6E8EE",
+                alpha=8,
             )
 
         painter.setBrush(Qt.BrushStyle.NoBrush)

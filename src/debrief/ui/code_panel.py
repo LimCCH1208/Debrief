@@ -20,6 +20,7 @@ from pygments.lexers import PythonLexer
 from pygments.token import Token
 
 from . import theme
+from .visual_helpers import paint_rotating_wire_geometry, paint_twinkling_star_specks
 
 
 # ---------- Pygments-driven syntax highlighter ----------
@@ -464,6 +465,12 @@ class CodeView(QPlainTextEdit):
     def uses_lesson_relay_lane(self) -> bool:
         return True
 
+    def uses_twinkling_star_specks(self) -> bool:
+        return True
+
+    def uses_rotating_wire_geometry(self) -> bool:
+        return True
+
     def set_visual_phase(self, phase: float) -> None:
         next_phase = float(phase) % 1.0
         if abs(next_phase - self._motion_phase) < 0.001:
@@ -623,6 +630,19 @@ class CodeView(QPlainTextEdit):
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QBrush(field))
         painter.drawRect(rect)
+        paint_twinkling_star_specks(
+            painter,
+            QRectF(
+                rect.left() + rect.width() * 0.52,
+                rect.top() + 22.0,
+                rect.width() * 0.40,
+                min(rect.height() * 0.46, 210.0),
+            ),
+            self._motion_phase + 0.08,
+            density=17,
+            tone="#D6E8EE",
+            signal_alpha=10,
+        )
 
         painter.setBrush(Qt.BrushStyle.NoBrush)
         plane = QRectF(
@@ -686,6 +706,18 @@ class CodeView(QPlainTextEdit):
             phase * math.tau + 0.44,
             tone=QColor(214, 232, 238),
             alpha=24,
+        )
+        paint_rotating_wire_geometry(
+            painter,
+            QRectF(
+                rect.left() + rect.width() * 0.74,
+                rect.top() + rect.height() * 0.37,
+                36.0,
+                30.0,
+            ),
+            phase + 0.29,
+            tone="#D6E8EE",
+            alpha=9,
         )
         _paint_wire_volume(
             painter,
@@ -1305,6 +1337,12 @@ class _CodeViewportShell(QFrame):
     def uses_micro_motion_details(self) -> bool:
         return True
 
+    def uses_twinkling_star_specks(self) -> bool:
+        return True
+
+    def uses_rotating_wire_geometry(self) -> bool:
+        return True
+
     def set_context(self, file_label: str, *, line: int, lines: int, symbols: int) -> None:
         self._file = file_label or "等待文件"
         self._line = max(0, int(line))
@@ -1425,6 +1463,14 @@ class _CodeViewportShell(QFrame):
             count=18,
             tone=QColor(214, 232, 238),
         )
+        paint_twinkling_star_specks(
+            painter,
+            inner.adjusted(inner.width() * 0.52, 16.0, -20.0, -18.0),
+            self._phase + 0.13,
+            density=12,
+            tone="#D6E8EE",
+            signal_alpha=8,
+        )
         _paint_wire_volume(
             painter,
             QPointF(inner.right() - 78, inner.top() + 64),
@@ -1432,6 +1478,13 @@ class _CodeViewportShell(QFrame):
             self._phase * math.tau + 0.7,
             tone=QColor(214, 232, 238),
             alpha=26,
+        )
+        paint_rotating_wire_geometry(
+            painter,
+            QRectF(inner.right() - 116.0, inner.top() + 92.0, 38.0, 30.0),
+            self._phase + 0.34,
+            tone="#D6E8EE",
+            alpha=8,
         )
 
         painter.end()
@@ -1569,6 +1622,12 @@ class CodePanel(QWidget):
     def uses_micro_motion_details(self) -> bool:
         return True
 
+    def uses_twinkling_star_specks(self) -> bool:
+        return True
+
+    def uses_rotating_wire_geometry(self) -> bool:
+        return True
+
     def _advance_scene(self) -> None:
         if self._reduced_motion:
             return
@@ -1617,6 +1676,14 @@ class CodePanel(QWidget):
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QBrush(field))
         painter.drawRect(plane)
+        paint_twinkling_star_specks(
+            painter,
+            plane.adjusted(plane.width() * 0.18, 14.0, -plane.width() * 0.12, -14.0),
+            phase + 0.05,
+            density=32,
+            tone="#D6E8EE",
+            signal_alpha=11,
+        )
 
         top_line = QLinearGradient(QPointF(plane.left(), plane.top()), QPointF(plane.right(), plane.top()))
         top_line.setColorAt(0.0, QColor(255, 255, 255, 0))
@@ -1688,6 +1755,18 @@ class CodePanel(QWidget):
             phase * math.tau + 1.3,
             tone=QColor(214, 232, 238),
             alpha=24,
+        )
+        paint_rotating_wire_geometry(
+            painter,
+            QRectF(
+                plane.right() - plane.width() * 0.30,
+                plane.top() + plane.height() * 0.46,
+                46.0,
+                38.0,
+            ),
+            phase + 0.18,
+            tone="#D6E8EE",
+            alpha=10,
         )
         _paint_wire_volume(
             painter,

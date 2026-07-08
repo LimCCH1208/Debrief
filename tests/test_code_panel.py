@@ -143,7 +143,11 @@ def test_code_panel_project_opens_first_python_file(monkeypatch, tmp_path) -> No
         assert panel._code_shell.uses_code_reading_field()
         assert panel.uses_code_evidence_plane()
         assert panel.uses_micro_motion_details()
+        assert panel.uses_twinkling_star_specks()
+        assert panel.uses_rotating_wire_geometry()
         assert panel._code_shell.uses_micro_motion_details()
+        assert panel._code_shell.uses_twinkling_star_specks()
+        assert panel._code_shell.uses_rotating_wire_geometry()
         assert "QScrollBar:horizontal" in panel._code.styleSheet()
         assert panel._code.uses_source_scrollbar()
         assert panel._code.uses_black_field_viewport()
@@ -151,6 +155,8 @@ def test_code_panel_project_opens_first_python_file(monkeypatch, tmp_path) -> No
         assert panel._code.uses_code_focus_field()
         assert panel._code.uses_micro_motion_details()
         assert panel._code.uses_lesson_relay_lane()
+        assert panel._code.uses_twinkling_star_specks()
+        assert panel._code.uses_rotating_wire_geometry()
         assert theme.EDITOR_BG_QSS in panel._code.styleSheet()
         assert "rgba(1,2,4" not in panel._code.styleSheet()
         assert "#010203" not in panel._code.styleSheet()
@@ -178,8 +184,12 @@ def test_code_panel_evidence_index_avoids_round_glow_language() -> None:
     assert "_paint_code_evidence_plane" in source
     assert "_paint_signal_specks" in source
     assert "_paint_wire_volume" in source
+    assert "paint_twinkling_star_specks" in source
+    assert "paint_rotating_wire_geometry" in source
     assert "uses_motion_source_route" in source
     assert "uses_micro_motion_details" in source
+    assert "uses_twinkling_star_specks" in source
+    assert "uses_rotating_wire_geometry" in source
     assert "uses_cursor_codex_viewport" in source
     assert "uses_code_focus_field" in source
     assert "uses_lesson_relay_lane" in source
