@@ -30,6 +30,7 @@ from .debt_map import score_from_lesson
 from .inline_review_widget import InlineReviewWidget, _mini_md_to_html
 from .thinking_indicator import ThinkingIndicator
 from .visual_helpers import (
+    paint_black_field_lumen,
     paint_rotating_wire_geometry,
     paint_twinkling_star_specks,
     section_title_qss,
@@ -230,6 +231,14 @@ def _paint_panel_field(
         rect,
         fill_alpha=fill_alpha,
         edge_alpha=max(8, int(frame_alpha * 0.72)),
+    )
+    paint_black_field_lumen(
+        painter,
+        rect.adjusted(1.5, 1.5, -1.5, -1.5),
+        0.18 + min(0.42, signal_alpha / 100.0),
+        tone="#D6E8EE",
+        intensity=min(0.22, max(0.08, signal_alpha / 130.0)),
+        upper_bias=0.29,
     )
     _paint_corner_frame(
         painter,
@@ -1947,6 +1956,9 @@ class _StepperProgressAperture(QFrame):
     def uses_source_ports(self) -> bool:
         return True
 
+    def uses_black_field_lumen(self) -> bool:
+        return True
+
     def uses_breathing_progress_aperture(self) -> bool:
         return True
 
@@ -2010,6 +2022,14 @@ class _StepperProgressAperture(QFrame):
         field.setColorAt(1.0, QColor(0, 0, 0, 54))
         painter.setBrush(QBrush(field))
         painter.drawRect(rect)
+        paint_black_field_lumen(
+            painter,
+            rect.adjusted(2.0, 2.0, -2.0, -2.0),
+            self._phase + progress * 0.13,
+            tone="#D6E8EE",
+            intensity=0.20 + breath * 0.10,
+            upper_bias=0.34,
+        )
 
         _paint_signal_specks(
             painter,
@@ -2196,6 +2216,9 @@ class _LessonSignalMap(QFrame):
         return True
 
     def uses_black_field_grazing(self) -> bool:
+        return True
+
+    def uses_black_field_lumen(self) -> bool:
         return True
 
     def uses_dimensional_source_motion(self) -> bool:
@@ -2392,9 +2415,18 @@ class _LessonSignalMap(QFrame):
         painter.end()
 
     def _paint_black_field_grazing(self, painter: QPainter, rect: QRectF, *, phase: float = 0.0) -> None:
+        score_total = sum(max(1, min(5, int(self._scores.get(key, 2) or 2))) for key in self._LABELS)
+        paint_black_field_lumen(
+            painter,
+            rect.adjusted(2.0, 2.0, -2.0, -2.0),
+            phase + (score_total % 7) * 0.031,
+            tone="#D6E8EE",
+            intensity=0.42 if not self._compact else 0.28,
+            upper_bias=0.26 if not self._compact else 0.32,
+        )
         wash = QLinearGradient(rect.topLeft(), QPointF(rect.right(), rect.top() + rect.height() * 0.42))
         wash.setColorAt(0.0, QColor(255, 255, 255, 0))
-        wash.setColorAt(0.36, QColor(255, 255, 255, 11))
+        wash.setColorAt(0.36, QColor(255, 255, 255, 8))
         wash.setColorAt(0.62, QColor(255, 255, 255, 3))
         wash.setColorAt(1.0, QColor(255, 255, 255, 0))
         painter.setPen(Qt.PenStyle.NoPen)
@@ -2408,7 +2440,7 @@ class _LessonSignalMap(QFrame):
         painter.setBrush(QBrush(falloff))
         painter.drawRect(rect)
 
-        grain_phase = int(sum(max(1, min(5, int(self._scores.get(key, 2) or 2))) for key in self._LABELS))
+        grain_phase = int(score_total)
         signal_phase = int((phase % 1.0) * 80)
         painter.setPen(Qt.PenStyle.NoPen)
         for y in range(int(rect.top()) + 10, int(rect.bottom()) - 8, 13):
@@ -2436,6 +2468,9 @@ class _LessonSourceNode(QLabel):
         )
 
     def uses_source_ports(self) -> bool:
+        return True
+
+    def uses_black_field_lumen(self) -> bool:
         return True
 
 
@@ -2524,6 +2559,9 @@ class _LessonCockpit(_SourceFieldFrame):
         root.addLayout(console)
 
     def uses_source_ports(self) -> bool:
+        return True
+
+    def uses_black_field_lumen(self) -> bool:
         return True
 
 

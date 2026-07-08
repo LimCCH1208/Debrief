@@ -26,6 +26,7 @@ def test_stepper_bar_checkpoint_states(monkeypatch) -> None:
         assert isinstance(stepper._progress, _StepperProgressAperture)
         assert stepper._progress.accessibleName() == "课程进度源场"
         assert stepper._progress.uses_source_ports()
+        assert stepper._progress.uses_black_field_lumen()
         assert stepper._progress.uses_breathing_progress_aperture()
         assert stepper._progress.uses_micro_field_accents()
         assert stepper._progress.uses_twinkling_star_specks()
@@ -72,8 +73,10 @@ def test_stepper_checkpoint_source_ports_do_not_use_orb_or_material_language() -
         assert token not in combined
     assert "class _CheckpointSourcePort" in combined
     assert "class _StepperProgressAperture" in combined
+    assert "uses_black_field_lumen" in combined
     assert "uses_breathing_progress_aperture" in combined
     assert "uses_micro_field_accents" in combined
+    assert "paint_black_field_lumen" in combined
     assert "uses_twinkling_star_specks" in combined
     assert "uses_rotating_wire_geometry" in combined
     assert "_paint_signal_specks" in combined
@@ -119,6 +122,7 @@ def test_lesson_signal_map_uses_source_ports(monkeypatch) -> None:
         assert signal.accessibleName() == "课程信号图谱"
         assert signal.uses_source_ports()
         assert signal.uses_black_field_grazing()
+        assert signal.uses_black_field_lumen()
         assert signal.uses_dimensional_source_motion()
         assert signal.uses_twinkling_star_specks()
         assert signal.uses_rotating_wire_geometry()
@@ -174,10 +178,12 @@ def test_lesson_cockpit_uses_source_nodes(monkeypatch) -> None:
     try:
         assert cockpit.accessibleName() == "课程源场主控台"
         assert cockpit.uses_source_ports()
+        assert cockpit.uses_black_field_lumen()
         assert cockpit.minimumHeight() >= 334
         assert isinstance(cockpit._signal_map, _LessonSignalMap)
         assert cockpit._signal_map.uses_source_ports()
         assert cockpit._signal_map.uses_black_field_grazing()
+        assert cockpit._signal_map.uses_black_field_lumen()
         assert isinstance(cockpit._part_node, _LessonSourceNode)
         assert isinstance(cockpit._duration_node, _LessonSourceNode)
         assert isinstance(cockpit._action_node, _LessonSourceNode)
@@ -469,6 +475,8 @@ def test_lesson_cockpit_source_nodes_do_not_use_round_or_pill_language() -> None
     assert "class _LessonSourceNode" in combined
     assert "_paint_black_field_grazing" in combined
     assert "uses_black_field_grazing" in combined
+    assert "uses_black_field_lumen" in combined
+    assert "paint_black_field_lumen" in combined
     assert "uses_dimensional_source_motion" in combined
     assert "uses_twinkling_star_specks" in combined
     assert "uses_rotating_wire_geometry" in combined
