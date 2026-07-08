@@ -159,8 +159,8 @@ class _NavigationSignalStrip(QFrame):
         self._current_key = "agent"
         self._phase = 0.0
         self.setMinimumWidth(360)
-        self.setMaximumWidth(520)
-        self.setFixedHeight(64)
+        self.setMaximumWidth(560)
+        self.setFixedHeight(70)
         self.setAccessibleName("应用视图路线信号")
         self.setStyleSheet("background: transparent;")
         self._sync_accessibility()
@@ -767,8 +767,8 @@ class AppNavigationRail(QFrame):
         self.setAccessibleDescription(
             "底部 source-port 命令导航: 项目记忆、课程、代码复盘、知识树和日历复盘"
         )
-        self.setMinimumHeight(132)
-        self.setMaximumHeight(142)
+        self.setMinimumHeight(148)
+        self.setMaximumHeight(160)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self.setStyleSheet(
             "QFrame#AppNavigationRail { background: transparent; border: none; }"
@@ -776,8 +776,8 @@ class AppNavigationRail(QFrame):
         )
 
         layout = QHBoxLayout(self)
-        layout.setContentsMargins(30, 21, 30, 21)
-        layout.setSpacing(16)
+        layout.setContentsMargins(34, 24, 34, 24)
+        layout.setSpacing(18)
 
         brand = QFrame()
         brand.setObjectName("AppNavBrand")
@@ -847,6 +847,9 @@ class AppNavigationRail(QFrame):
     def uses_system_dock_light_path(self) -> bool:
         return True
 
+    def uses_current_route_light_bridge(self) -> bool:
+        return True
+
     def uses_active_route_aperture(self) -> bool:
         return True
 
@@ -898,7 +901,7 @@ class AppNavigationRail(QFrame):
         button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
         button.setCheckable(True)
         button.setCursor(Qt.CursorShape.PointingHandCursor)
-        button.setFixedSize(130, 84)
+        button.setFixedSize(146, 92)
         button.setStyleSheet(self._button_qss())
         button.clicked.connect(lambda _checked=False, view_key=key: self.view_selected.emit(view_key))
         return button
@@ -1028,6 +1031,7 @@ class AppNavigationRail(QFrame):
         )
         self._paint_active_route_aperture(painter, shell)
         self._paint_system_dock_light_path(painter, shell)
+        self._paint_current_route_light_bridge(painter, shell)
 
         top_line = QLinearGradient(QPointF(shell.left() + 10, shell.top()), QPointF(shell.right() - 10, shell.top()))
         top_line.setColorAt(0.0, QColor(255, 255, 255, 0))
@@ -1277,3 +1281,42 @@ class AppNavigationRail(QFrame):
                 tone="#F3F1EA",
                 alpha=10,
             )
+
+    def _paint_current_route_light_bridge(self, painter: QPainter, shell: QRectF) -> None:
+        active_button = self._buttons.get(self._current_key)
+        if active_button is None or active_button.isHidden():
+            return
+        strip_rect = QRectF(self._strip.geometry())
+        active_rect = QRectF(active_button.geometry())
+        if strip_rect.width() <= 0 or active_rect.width() <= 0:
+            return
+
+        start_x = min(strip_rect.right() + 8.0, active_rect.center().x() - 26.0)
+        end_x = active_rect.center().x()
+        if end_x <= start_x + 24.0:
+            return
+
+        y = min(shell.bottom() - 18.0, max(shell.top() + 78.0, active_rect.bottom() - 14.0))
+        bridge = QLinearGradient(QPointF(start_x, y), QPointF(end_x + 42.0, y))
+        bridge.setColorAt(0.0, QColor(255, 255, 255, 0))
+        bridge.setColorAt(0.30, QColor(246, 248, 250, 13))
+        bridge.setColorAt(0.58, QColor(214, 232, 238, 34))
+        bridge.setColorAt(0.82, QColor(246, 248, 250, 18))
+        bridge.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(bridge), 0.72))
+        painter.drawLine(QPointF(start_x, y), QPointF(end_x + 42.0, y))
+
+        lift = QLinearGradient(QPointF(end_x, y), QPointF(end_x, active_rect.top() + 10.0))
+        lift.setColorAt(0.0, QColor(214, 232, 238, 48))
+        lift.setColorAt(0.46, QColor(246, 248, 250, 16))
+        lift.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(lift), 0.54))
+        painter.drawLine(QPointF(end_x, y), QPointF(end_x, active_rect.top() + 10.0))
+
+        pulse = 0.5 + 0.5 * math.sin(self._phase * math.tau)
+        _paint_signal_pixel(
+            painter,
+            QPointF(end_x, y),
+            2.4,
+            QColor(248, 250, 252, 104 + int(44 * pulse)),
+        )

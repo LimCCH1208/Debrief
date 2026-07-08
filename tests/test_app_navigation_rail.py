@@ -26,6 +26,7 @@ def test_app_navigation_rail_switches_active_view(monkeypatch) -> None:
         assert rail.uses_active_cold_light_point()
         assert rail.uses_breathable_route_dock()
         assert rail.uses_system_dock_light_path()
+        assert rail.uses_current_route_light_bridge()
         assert rail.uses_active_route_aperture()
         assert rail.uses_black_field_lumen()
         assert rail._mark.uses_source_ports()
@@ -51,8 +52,10 @@ def test_app_navigation_rail_switches_active_view(monkeypatch) -> None:
         assert all(button.uses_black_field_lumen() for button in rail._buttons.values())
         assert rail._buttons["agent"].uses_source_aperture()
         assert rail._buttons["curriculum"].icon().isNull()
-        assert rail.minimumHeight() >= 118
-        assert rail._buttons["agent"].width() >= 128
+        assert rail.minimumHeight() >= 148
+        assert rail._strip.height() >= 70
+        assert rail._buttons["agent"].width() >= 146
+        assert rail._buttons["agent"].height() >= 92
         assert rail._buttons["split"].text() == "代码复盘"
         assert "03 REV" in rail._buttons["split"].accessibleDescription()
         assert "Agent source-port" in rail._buttons["agent"].accessibleDescription()
@@ -102,6 +105,8 @@ def test_app_navigation_rail_source_ports_do_not_use_round_visual_language() -> 
     assert "uses_breathable_route_dock" in source
     assert "uses_system_dock_light_path" in source
     assert "uses_system_dock_lift" in source
+    assert "uses_current_route_light_bridge" in source
+    assert "_paint_current_route_light_bridge" in source
     assert "uses_active_route_aperture" in source
     assert "_paint_active_route_aperture" in source
     assert "uses_black_field_lumen" in source
