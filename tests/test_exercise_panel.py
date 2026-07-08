@@ -203,7 +203,8 @@ def test_exercise_panel_source_ports_do_not_use_round_visual_language() -> None:
     assert "_paint_source_scan_spine" in source
     assert "_paint_practice_black_field" in source
     assert "_paint_practice_signal_specks" in source
-    assert "_paint_practice_wire_volume" in source
+    assert "_paint_practice_wire_volume" not in source
+    assert "_practice_wire_rect" in source
     assert "_paint_validation_rangefinder" in source
     assert "uses_practice_black_field" in source
     assert "uses_practice_motion_accents" in source

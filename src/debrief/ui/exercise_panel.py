@@ -260,60 +260,13 @@ def _paint_practice_signal_specks(painter: QPainter, rect: QRectF, phase: float)
     painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
 
 
-def _paint_practice_wire_volume(painter: QPainter, center: QPointF, scale: float, phase: float) -> None:
-    ax = phase * math.tau
-    ay = phase * math.tau * 0.58 + 0.6
-    cax = math.cos(ax)
-    sax = math.sin(ax)
-    cay = math.cos(ay)
-    say = math.sin(ay)
-    raw_points = (
-        (-0.86, -0.50, -0.66),
-        (0.86, -0.50, -0.66),
-        (-0.86, 0.50, -0.66),
-        (0.86, 0.50, -0.66),
-        (-0.58, -0.34, 0.66),
-        (0.58, -0.34, 0.66),
-        (-0.58, 0.34, 0.66),
-        (0.58, 0.34, 0.66),
+def _practice_wire_rect(center: QPointF, scale: float, *, width: float = 2.18, height: float = 1.72) -> QRectF:
+    return QRectF(
+        center.x() - scale * width / 2,
+        center.y() - scale * height / 2,
+        scale * width,
+        scale * height,
     )
-    projected: list[tuple[QPointF, float]] = []
-    for x, y, z in raw_points:
-        yz = y * cax - z * sax
-        zz = y * sax + z * cax
-        xx = x * cay + zz * say
-        depth = -x * say + zz * cay
-        projected.append((
-            QPointF(center.x() + xx * scale, center.y() + (yz * 0.84 - depth * 0.24) * scale),
-            depth,
-        ))
-    edges = (
-        (0, 1),
-        (1, 3),
-        (3, 2),
-        (2, 0),
-        (4, 5),
-        (5, 7),
-        (7, 6),
-        (6, 4),
-        (0, 4),
-        (1, 5),
-        (2, 6),
-        (3, 7),
-    )
-    painter.setBrush(Qt.BrushStyle.NoBrush)
-    for start, end in edges:
-        point_a, depth_a = projected[start]
-        point_b, depth_b = projected[end]
-        depth = (depth_a + depth_b) / 2
-        alpha = 8 + int((depth + 1.0) * 10)
-        painter.setPen(QPen(QColor(214, 232, 238, max(7, min(alpha, 34))), 0.48))
-        painter.drawLine(point_a, point_b)
-    painter.setPen(Qt.PenStyle.NoPen)
-    for point, depth in projected:
-        alpha = 10 + int((depth + 1.0) * 9)
-        painter.setBrush(QColor(246, 248, 250, max(9, min(alpha, 32))))
-        painter.drawRect(QRectF(point.x() - 0.75, point.y() - 0.75, 1.5, 1.5))
 
 
 def _paint_validation_rangefinder(
@@ -369,11 +322,15 @@ def _paint_validation_rangefinder(
         painter.drawRect(QRectF(scan_x - 1.2, scan_y - 1.2, 2.4, 2.4))
 
     if rect.width() > 74 and rect.height() > 20:
-        _paint_practice_wire_volume(
+        paint_rotating_wire_geometry(
             painter,
-            QPointF(rect.right() - 18, rect.center().y()),
-            min(7.4, rect.height() * 0.28),
-            (phase + 0.31) % 1.0,
+            _practice_wire_rect(
+                QPointF(rect.right() - 18, rect.center().y()),
+                min(7.4, rect.height() * 0.28),
+            ),
+            phase + 0.31,
+            tone=tone,
+            alpha=5 if active else 3,
         )
 
 
@@ -984,11 +941,15 @@ class _PracticeOutputEmptySignal(QWidget):
             painter.drawLine(QPointF(x, field.top() + 5), QPointF(x, field.bottom() - 5))
 
         if rect.width() > 360:
-            _paint_practice_wire_volume(
+            paint_rotating_wire_geometry(
                 painter,
-                QPointF(rect.right() - 58, rect.center().y() - 2),
-                10,
-                (phase + 0.72) % 1.0,
+                _practice_wire_rect(
+                    QPointF(rect.right() - 58, rect.center().y() - 2),
+                    10,
+                ),
+                phase + 0.72,
+                tone=_NODE_HOT,
+                alpha=5,
             )
             paint_rotating_wire_geometry(
                 painter,
@@ -1269,11 +1230,15 @@ class _PracticeSandboxBench(QFrame):
             signal_alpha=8,
         )
         if rect.width() > 360 and rect.height() > 220:
-            _paint_practice_wire_volume(
+            paint_rotating_wire_geometry(
                 painter,
-                QPointF(field.right() - 34, field.top() + 32),
-                12,
-                (phase + 0.45) % 1.0,
+                _practice_wire_rect(
+                    QPointF(field.right() - 34, field.top() + 32),
+                    12,
+                ),
+                phase + 0.45,
+                tone=tone,
+                alpha=6,
             )
             paint_rotating_wire_geometry(
                 painter,
@@ -1342,11 +1307,15 @@ class _PracticeHeaderFrame(QFrame):
             signal_alpha=7,
         )
         if rect.width() > 560:
-            _paint_practice_wire_volume(
+            paint_rotating_wire_geometry(
                 painter,
-                QPointF(rect.left() + rect.width() * 0.50, rect.center().y() + 1),
-                13,
-                (phase + 0.28) % 1.0,
+                _practice_wire_rect(
+                    QPointF(rect.left() + rect.width() * 0.50, rect.center().y() + 1),
+                    13,
+                ),
+                phase + 0.28,
+                tone=_NODE_HOT,
+                alpha=6,
             )
             paint_rotating_wire_geometry(
                 painter,
@@ -1695,17 +1664,25 @@ class ExercisePanel(QWidget):
             signal_alpha=9,
         )
         if content.width() > 360 and content.height() > 300:
-            _paint_practice_wire_volume(
+            paint_rotating_wire_geometry(
                 painter,
-                QPointF(content.right() - 62, content.top() + 82),
-                18,
-                (phase + 0.18) % 1.0,
+                _practice_wire_rect(
+                    QPointF(content.right() - 62, content.top() + 82),
+                    18,
+                ),
+                phase + 0.18,
+                tone=theme.ACCENT_CYAN,
+                alpha=8,
             )
-            _paint_practice_wire_volume(
+            paint_rotating_wire_geometry(
                 painter,
-                QPointF(content.left() + 54, content.bottom() - 74),
-                14,
-                (phase + 0.61) % 1.0,
+                _practice_wire_rect(
+                    QPointF(content.left() + 54, content.bottom() - 74),
+                    14,
+                ),
+                phase + 0.61,
+                tone="#F6F8FA",
+                alpha=5,
             )
             paint_rotating_wire_geometry(
                 painter,
