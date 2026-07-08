@@ -25,7 +25,6 @@ def test_code_editor_exposes_source_port_viewport(monkeypatch) -> None:
         assert editor.uses_dark_viewport()
         assert editor.uses_cursor_codex_viewport()
         assert editor.uses_micro_motion_field()
-        assert editor.uses_wire_prism_accent()
         assert editor.uses_code_density_rail()
         assert editor.uses_current_line_rangefinder()
         assert editor.uses_lesson_relay_lane()
@@ -48,14 +47,13 @@ def test_code_editor_current_line_signal_avoids_round_visual_language() -> None:
     source = Path("src/debrief/ui/code_editor.py").read_text(encoding="utf-8")
 
     assert "_paint_signal_pixel" in source
-    assert "_paint_motion_specks" in source
-    assert "_paint_wire_prism" in source
     assert "_paint_code_density_rail" in source
     assert "_paint_current_line_rangefinder" in source
+    assert "_paint_motion_specks" not in source
+    assert "_paint_wire_prism" not in source
     assert "uses_source_ports" in source
     assert "uses_cursor_codex_viewport" in source
     assert "uses_micro_motion_field" in source
-    assert "uses_wire_prism_accent" in source
     assert "uses_code_density_rail" in source
     assert "uses_current_line_rangefinder" in source
     assert "uses_lesson_relay_lane" in source

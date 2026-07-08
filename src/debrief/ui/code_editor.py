@@ -54,75 +54,6 @@ def _paint_signal_pixel(painter: QPainter, point: QPointF, size: float, color: Q
     painter.drawRect(QRectF(point.x() - half, point.y() - half, size, size))
 
 
-def _paint_motion_specks(
-    painter: QPainter,
-    rect: QRectF,
-    phase: float,
-    *,
-    density: int = 26,
-) -> None:
-    if rect.width() < 8 or rect.height() < 8:
-        return
-    painter.setPen(Qt.PenStyle.NoPen)
-    for index in range(max(6, int(density))):
-        x_ratio = ((index * 43 + 17) % 113) / 112
-        y_ratio = ((index * 67 + 29) % 109) / 108
-        wave = (math.sin(phase * math.tau * 1.08 + index * 0.83) + 1.0) / 2.0
-        drift = math.sin(phase * math.tau + index * 0.41)
-        x = rect.left() + rect.width() * x_ratio + drift * 1.35
-        y = rect.top() + rect.height() * y_ratio + math.cos(phase * math.tau + index * 0.37) * 0.75
-        alpha = int(3 + wave * (13 if index % 6 == 0 else 8))
-        tone = QColor(174, 231, 255, alpha) if index % 6 == 0 else QColor(255, 255, 255, alpha)
-        size = 0.72 + (index % 3) * 0.22 + wave * 0.34
-        painter.setBrush(tone)
-        painter.drawRect(QRectF(x, y, size, size))
-
-
-def _paint_wire_prism(
-    painter: QPainter,
-    rect: QRectF,
-    phase: float,
-    *,
-    alpha: int = 12,
-) -> None:
-    if rect.width() < 16 or rect.height() < 14:
-        return
-    center = rect.center()
-    scale = min(rect.width(), rect.height()) * 0.58
-    angle_y = phase * math.tau
-    angle_x = phase * math.tau * 0.42 + 0.31
-    cos_y, sin_y = math.cos(angle_y), math.sin(angle_y)
-    cos_x, sin_x = math.cos(angle_x), math.sin(angle_x)
-
-    points: list[tuple[QPointF, float]] = []
-    for x, y, z in (
-        (-1, -1, -1), (1, -1, -1), (1, 1, -1), (-1, 1, -1),
-        (-1, -1, 1), (1, -1, 1), (1, 1, 1), (-1, 1, 1),
-    ):
-        xz = x * cos_y + z * sin_y
-        zz = -x * sin_y + z * cos_y
-        yy = y * cos_x - zz * sin_x
-        depth = max(1.8, 2.8 + (y * sin_x + zz * cos_x) * 0.3)
-        points.append((
-            QPointF(center.x() + xz * scale / depth, center.y() + yy * scale / depth),
-            depth,
-        ))
-
-    painter.setBrush(Qt.BrushStyle.NoBrush)
-    for edge_index, (start, end) in enumerate((
-        (0, 1), (1, 2), (2, 3), (3, 0),
-        (4, 5), (5, 6), (6, 7), (7, 4),
-        (0, 4), (1, 5), (2, 6), (3, 7),
-        (0, 6), (1, 7),
-    )):
-        start_point, start_depth = points[start]
-        end_point, end_depth = points[end]
-        depth_mix = min(1.0, max(0.0, (start_depth + end_depth - 3.4) / 3.1))
-        edge = QColor(214, 232, 238, int(alpha * (0.42 + depth_mix * 0.58)))
-        painter.setPen(QPen(edge, 0.42 + (edge_index % 3) * 0.05))
-        painter.drawLine(start_point, end_point)
-
-
 def _paint_code_density_rail(
     painter: QPainter,
     rect: QRectF,
@@ -466,9 +397,6 @@ class CodeEditor(QPlainTextEdit):
     def uses_micro_motion_field(self) -> bool:
         return True
 
-    def uses_wire_prism_accent(self) -> bool:
-        return True
-
     def uses_code_density_rail(self) -> bool:
         return True
 
@@ -639,26 +567,21 @@ class CodeEditor(QPlainTextEdit):
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QBrush(field))
         painter.drawRect(rect)
-        _paint_motion_specks(painter, rect.adjusted(14, 10, -14, -10), self._ambient_phase, density=32)
         paint_twinkling_star_specks(
             painter,
-            QRectF(
-                rect.left() + rect.width() * 0.52,
-                rect.top() + 18.0,
-                rect.width() * 0.40,
-                min(rect.height() * 0.52, 220.0),
-            ),
+            rect.adjusted(16.0, 10.0, -16.0, -10.0),
             self._ambient_phase + 0.11,
-            density=18,
+            density=24,
             tone="#D6E8EE",
-            signal_alpha=10,
+            signal_alpha=12,
         )
         if rect.width() >= 360 and rect.height() >= 120:
-            _paint_wire_prism(
+            paint_rotating_wire_geometry(
                 painter,
                 QRectF(rect.right() - 76.0, rect.top() + 18.0, 48.0, 38.0),
                 self._ambient_phase + 0.22,
-                alpha=11,
+                tone="#D6E8EE",
+                alpha=12,
             )
             paint_rotating_wire_geometry(
                 painter,
