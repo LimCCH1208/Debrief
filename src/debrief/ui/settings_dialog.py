@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
 from ..data.config_store import ConfigManager
 from . import theme
 from .agent_discovery_view import _PixelLabel, _draw_pixel_text, _pixel_text_size
+from .visual_helpers import paint_rotating_wire_geometry, paint_twinkling_star_specks
 
 
 _NODE_DIM = "#777F89"
@@ -323,6 +324,12 @@ class _SettingsHeroPanel(QFrame):
     def uses_motion_accents(self) -> bool:
         return True
 
+    def uses_twinkling_star_specks(self) -> bool:
+        return True
+
+    def uses_rotating_wire_geometry(self) -> bool:
+        return True
+
     def set_animation_phase(self, phase: float) -> None:
         self._phase = float(phase or 0.0) % 1.0
         self.update()
@@ -336,6 +343,14 @@ class _SettingsHeroPanel(QFrame):
 
         _paint_source_field_surface(painter, rect, fill_alpha=3, edge_alpha=8)
         _paint_settings_signal_specks(painter, rect.adjusted(12, 8, -12, -8), phase, density=0.74)
+        paint_twinkling_star_specks(
+            painter,
+            rect.adjusted(16.0, 12.0, -16.0, -12.0),
+            phase + 0.12,
+            density=18,
+            tone="#D6E8EE",
+            signal_alpha=6,
+        )
 
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.setPen(QPen(_alpha(_NODE_MID, 18), 0.8))
@@ -351,6 +366,13 @@ class _SettingsHeroPanel(QFrame):
                 QPointF(rect.right() - 76, rect.center().y() - 5),
                 16,
                 (phase + 0.33) % 1.0,
+            )
+            paint_rotating_wire_geometry(
+                painter,
+                QRectF(rect.right() - 112.0, rect.bottom() - 48.0, 42.0, 32.0),
+                phase + 0.28,
+                tone="#D6E8EE",
+                alpha=5,
             )
 
         painter.setPen(Qt.PenStyle.NoPen)
@@ -375,6 +397,12 @@ class _SettingsFormPanel(QFrame):
     def uses_motion_accents(self) -> bool:
         return True
 
+    def uses_twinkling_star_specks(self) -> bool:
+        return True
+
+    def uses_rotating_wire_geometry(self) -> bool:
+        return True
+
     def set_animation_phase(self, phase: float) -> None:
         self._phase = float(phase or 0.0) % 1.0
         self.update()
@@ -388,6 +416,14 @@ class _SettingsFormPanel(QFrame):
 
         _paint_source_field_surface(painter, rect, fill_alpha=3, edge_alpha=8)
         _paint_settings_signal_specks(painter, rect.adjusted(14, 14, -14, -14), phase, density=0.52)
+        paint_twinkling_star_specks(
+            painter,
+            rect.adjusted(18.0, 16.0, -18.0, -16.0),
+            phase + 0.16,
+            density=16,
+            tone="#D6E8EE",
+            signal_alpha=5,
+        )
 
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(_alpha(_NODE_DIM, 20))
@@ -399,6 +435,13 @@ class _SettingsFormPanel(QFrame):
                 QPointF(rect.right() - 52, rect.top() + 48),
                 12,
                 (phase + 0.70) % 1.0,
+            )
+            paint_rotating_wire_geometry(
+                painter,
+                QRectF(rect.right() - 92.0, rect.bottom() - 54.0, 38.0, 30.0),
+                phase + 0.46,
+                tone="#D6E8EE",
+                alpha=5,
             )
         painter.end()
 
@@ -791,6 +834,12 @@ class _ModelLinkSignal(QFrame):
     def uses_model_calibration_rangefinder(self) -> bool:
         return True
 
+    def uses_twinkling_star_specks(self) -> bool:
+        return True
+
+    def uses_rotating_wire_geometry(self) -> bool:
+        return True
+
     def set_config(self, config: ConfigManager) -> None:
         self._profile = _model_link_profile(config)
         self._sync_timer()
@@ -840,6 +889,22 @@ class _ModelLinkSignal(QFrame):
             active=bool(self._profile["live"]),
             fill_alpha=4,
             edge_alpha=12 if self._profile["live"] else 8,
+        )
+        phase = 0.0 if theme.reduce_motion_enabled() else self._phase
+        paint_twinkling_star_specks(
+            painter,
+            rect.adjusted(12.0, 10.0, -12.0, -10.0),
+            phase + 0.09,
+            density=12,
+            tone="#D6E8EE",
+            signal_alpha=5 if self._profile["live"] else 3,
+        )
+        paint_rotating_wire_geometry(
+            painter,
+            QRectF(rect.right() - 58.0, rect.top() + 26.0, 30.0, 24.0),
+            phase + 0.38,
+            tone="#D6E8EE",
+            alpha=4 if self._profile["live"] else 3,
         )
 
         _draw_pixel_text(
@@ -1203,6 +1268,12 @@ class SettingsDialog(QDialog):
     def uses_settings_motion_accents(self) -> bool:
         return True
 
+    def uses_twinkling_star_specks(self) -> bool:
+        return True
+
+    def uses_rotating_wire_geometry(self) -> bool:
+        return True
+
     def showEvent(self, event):  # noqa: N802 - Qt override
         super().showEvent(event)
         self._sync_ambient_timer()
@@ -1250,12 +1321,32 @@ class SettingsDialog(QDialog):
 
         content = rect.adjusted(18, 18, -18, -18)
         _paint_settings_signal_specks(painter, content, phase, density=0.82)
+        paint_twinkling_star_specks(
+            painter,
+            content.adjusted(28.0, 24.0, -28.0, -24.0),
+            phase + 0.05,
+            density=34,
+            tone="#D6E8EE",
+            signal_alpha=7,
+        )
         if content.width() > 560 and content.height() > 420:
             _paint_settings_wire_volume(
                 painter,
                 QPointF(content.right() - 42, content.bottom() - 52),
                 15,
                 (phase + 0.58) % 1.0,
+            )
+            paint_rotating_wire_geometry(
+                painter,
+                QRectF(
+                    content.left() + content.width() * 0.60,
+                    content.top() + content.height() * 0.72,
+                    42.0,
+                    34.0,
+                ),
+                phase + 0.34,
+                tone="#D6E8EE",
+                alpha=6,
             )
         painter.setPen(QPen(QColor(255, 255, 255, 10), 1))
         drift = int(phase * 34)
