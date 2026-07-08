@@ -39,6 +39,7 @@ def test_chat_panel_composer_scope_and_send(monkeypatch) -> None:
         assert panel._view.uses_black_field_lumen()
         assert panel._view.uses_replay_coordinate_aperture()
         assert panel._view.uses_quiet_replay_teaching_surface()
+        assert panel._view.uses_cursor_scale_micro_symbols()
         assert panel._view.document().documentMargin() == 14
         assert isinstance(panel._send_btn, _SendNodeButton)
         assert isinstance(panel._quick_btn, _LineExplainCommandButton)
@@ -49,9 +50,11 @@ def test_chat_panel_composer_scope_and_send(monkeypatch) -> None:
         assert panel._lens.uses_rotating_wire_geometry()
         assert panel._lens.uses_evidence_route_lens()
         assert panel._lens.uses_quiet_replay_teaching_surface()
+        assert panel._lens.uses_cursor_scale_micro_symbols()
         assert panel._composer.uses_source_ports()
         assert panel._composer.uses_black_field_lumen()
         assert panel._composer.uses_quiet_replay_teaching_surface()
+        assert panel._composer.uses_cursor_scale_micro_symbols()
         assert panel.uses_replay_black_field()
         assert panel.uses_replay_motion_accents()
         assert panel.uses_black_field_lumen()
@@ -59,16 +62,21 @@ def test_chat_panel_composer_scope_and_send(monkeypatch) -> None:
         assert panel.uses_twinkling_star_specks()
         assert panel.uses_rotating_wire_geometry()
         assert panel.uses_quiet_replay_teaching_surface()
+        assert panel.uses_cursor_scale_micro_symbols()
         assert panel._composer_route.uses_source_ports()
         assert panel._composer_route.uses_black_field_lumen()
         assert panel._composer_route.uses_quiet_replay_teaching_surface()
+        assert panel._composer_route.uses_cursor_scale_micro_symbols()
         assert panel._input_shell.uses_source_ports()
         assert panel._input_shell.uses_black_field_lumen()
         assert panel._input_shell.uses_twinkling_star_specks()
         assert panel._input_shell.uses_rotating_wire_geometry()
         assert panel._input_shell.uses_quiet_replay_teaching_surface()
+        assert panel._input_shell.uses_cursor_scale_micro_symbols()
         assert panel._send_btn.uses_source_port()
+        assert panel._send_btn.uses_cursor_scale_micro_symbols()
         assert panel._quick_btn.uses_source_port()
+        assert panel._quick_btn.uses_cursor_scale_micro_symbols()
         assert panel._quick_btn.accessibleName() == "解释这一行"
         assert "CHAT_PRIMARY_QSS" not in panel._quick_btn.styleSheet()
         assert "#1A1C1F" not in panel._quick_btn.styleSheet()
@@ -266,11 +274,13 @@ def test_chat_panel_thinking_uses_replay_signal(monkeypatch) -> None:
         assert panel._thinking_signal.uses_twinkling_star_specks()
         assert panel._thinking_signal.uses_rotating_wire_geometry()
         assert panel._thinking_signal.uses_quiet_replay_teaching_surface()
+        assert panel._thinking_signal.uses_cursor_scale_micro_symbols()
         assert panel._thinking_signal._trace.uses_source_ports()
         assert panel._thinking_signal._trace.uses_black_field_lumen()
         assert panel._thinking_signal._trace.uses_twinkling_star_specks()
         assert panel._thinking_signal._trace.uses_rotating_wire_geometry()
         assert panel._thinking_signal._trace.uses_quiet_replay_teaching_surface()
+        assert panel._thinking_signal._trace.uses_cursor_scale_micro_symbols()
         assert panel._thinking_signal._timer.isActive()
 
         panel.append_assistant_chunk("解释内容")
@@ -356,6 +366,7 @@ def test_chat_panel_replay_signal_uses_hard_source_trace_language() -> None:
     assert "uses_twinkling_star_specks" in source
     assert "uses_rotating_wire_geometry" in source
     assert "uses_quiet_replay_teaching_surface" in source
+    assert "uses_cursor_scale_micro_symbols" in source
     assert "uses_evidence_review_prompt" in source
     assert "把复盘提问绑定到这行代码" in source
     assert "代码证据复盘输入框" in source

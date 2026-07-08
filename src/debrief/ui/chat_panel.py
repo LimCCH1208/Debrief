@@ -114,21 +114,21 @@ def _paint_source_surface(
     fill_alpha: int = 5,
     edge_alpha: int = 14,
 ) -> None:
-    base = QColor(theme.BG_ELEVATED if active else theme.BG_PANEL)
-    base.setAlpha(96 if active else 54)
+    base = QColor(theme.BG_SURFACE if active else theme.BG_PANEL)
+    base.setAlpha(118 if active else 70)
     painter.setPen(Qt.PenStyle.NoPen)
     painter.setBrush(base)
     painter.drawRect(rect)
 
     field_wash = QLinearGradient(rect.topLeft(), rect.bottomRight())
-    field_wash.setColorAt(0.0, QColor(255, 255, 255, min(8, fill_alpha + (3 if active else 1))))
-    field_wash.setColorAt(0.52, QColor(255, 255, 255, max(1, fill_alpha // 3)))
+    field_wash.setColorAt(0.0, QColor(255, 255, 255, min(6, fill_alpha + (2 if active else 1))))
+    field_wash.setColorAt(0.52, QColor(255, 255, 255, max(1, fill_alpha // 4)))
     field_wash.setColorAt(1.0, QColor(0, 0, 0, 13 if active else 8))
     painter.setBrush(QBrush(field_wash))
     painter.drawRect(rect.adjusted(0.4, 0.4, -0.4, -0.4))
 
     painter.setBrush(Qt.BrushStyle.NoBrush)
-    painter.setPen(QPen(QColor(255, 255, 255, edge_alpha + (4 if active else 0)), 0.5))
+    painter.setPen(QPen(QColor(255, 255, 255, max(1, int(edge_alpha * 0.64) + (3 if active else 0))), 0.42))
     painter.drawRect(rect)
 
 
@@ -143,10 +143,10 @@ def _paint_source_scan_spine(
         QPointF(rect.right() - 12, rect.bottom() - 1.4),
     )
     bottom.setColorAt(0.0, QColor(255, 255, 255, 0))
-    bottom.setColorAt(0.22, QColor(255, 255, 255, max(1, signal_alpha // 4)))
-    bottom.setColorAt(0.76, QColor(174, 231, 255, max(1, signal_alpha // 5)))
+    bottom.setColorAt(0.22, QColor(255, 255, 255, max(1, signal_alpha // 7)))
+    bottom.setColorAt(0.76, QColor(214, 232, 238, max(1, signal_alpha // 8)))
     bottom.setColorAt(1.0, QColor(255, 255, 255, 0))
-    painter.setPen(QPen(QBrush(bottom), 0.42))
+    painter.setPen(QPen(QBrush(bottom), 0.32))
     painter.drawLine(
         QPointF(rect.left() + 12, rect.bottom() - 1.4),
         QPointF(rect.right() - 12, rect.bottom() - 1.4),
@@ -157,11 +157,11 @@ def _paint_source_scan_spine(
         QPointF(rect.left() + 2.2, rect.bottom() - 13),
     )
     spine.setColorAt(0.0, QColor(255, 255, 255, 0))
-    spine.setColorAt(0.42, QColor(255, 255, 255, max(3, signal_alpha)))
+    spine.setColorAt(0.42, QColor(255, 255, 255, max(1, int(signal_alpha * 0.46))))
     spine.setColorAt(1.0, QColor(255, 255, 255, 0))
     painter.setPen(Qt.PenStyle.NoPen)
     painter.setBrush(QBrush(spine))
-    painter.drawRect(QRectF(rect.left() + 2.2, rect.top() + 13, 0.62, rect.height() - 26))
+    painter.drawRect(QRectF(rect.left() + 2.2, rect.top() + 13, 0.48, rect.height() - 26))
 
 
 def _paint_source_field(
@@ -189,10 +189,10 @@ def _paint_source_field(
     )
     edge = QLinearGradient(QPointF(rect.left() + 10, rect.top()), QPointF(rect.right() - 10, rect.top()))
     edge.setColorAt(0.0, QColor(255, 255, 255, 0))
-    edge.setColorAt(0.32, QColor(255, 255, 255, max(2, signal_alpha // 4)))
-    edge.setColorAt(0.68, QColor(174, 231, 255, max(1, signal_alpha // 5)))
+    edge.setColorAt(0.32, QColor(255, 255, 255, max(1, signal_alpha // 6)))
+    edge.setColorAt(0.68, QColor(214, 232, 238, max(1, signal_alpha // 8)))
     edge.setColorAt(1.0, QColor(255, 255, 255, 0))
-    painter.setPen(QPen(QBrush(edge), 0.5))
+    painter.setPen(QPen(QBrush(edge), 0.34))
     painter.drawLine(QPointF(rect.left() + 10, rect.top() + 0.6), QPointF(rect.right() - 10, rect.top() + 0.6))
     _paint_source_scan_spine(painter, rect, signal_alpha=signal_alpha)
 
@@ -215,10 +215,10 @@ def _paint_source_port(
         painter.drawRect(port.adjusted(1.0, 1.0, -1.0, -1.0))
 
     corner = min(4.4, max(2.6, port.width() * 0.22))
-    frame_alpha = 78 if engaged else 58 if active else 40 if enabled else 16
-    cross_alpha = 34 if engaged else 24 if active else 16 if enabled else 6
+    frame_alpha = 64 if engaged else 44 if active else 26 if enabled else 12
+    cross_alpha = 24 if engaged else 15 if active else 9 if enabled else 4
     painter.setBrush(Qt.BrushStyle.NoBrush)
-    painter.setPen(QPen(_tone(theme.FG, frame_alpha), 0.58))
+    painter.setPen(QPen(_tone(theme.FG, frame_alpha), 0.50))
     painter.drawLine(port.topLeft(), QPointF(port.left() + corner, port.top()))
     painter.drawLine(port.topLeft(), QPointF(port.left(), port.top() + corner))
     painter.drawLine(QPointF(port.right() - corner, port.top()), port.topRight())
@@ -227,7 +227,7 @@ def _paint_source_port(
     painter.drawLine(port.bottomLeft(), QPointF(port.left() + corner, port.bottom()))
     painter.drawLine(QPointF(port.right() - corner, port.bottom()), port.bottomRight())
     painter.drawLine(port.bottomRight(), QPointF(port.right(), port.bottom() - corner))
-    painter.setPen(QPen(_tone(theme.FG, cross_alpha), 0.46))
+    painter.setPen(QPen(_tone(theme.FG, cross_alpha), 0.38))
     painter.drawLine(QPointF(port.left() + corner, port.center().y()), QPointF(port.right() - corner, port.center().y()))
     painter.drawLine(QPointF(port.center().x(), port.top() + corner), QPointF(port.center().x(), port.bottom() - corner))
 
@@ -239,10 +239,13 @@ class _LineExplainCommandButton(QPushButton):
         super().__init__(text, parent)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setMouseTracking(True)
-        self.setMinimumSize(136, 44)
+        self.setMinimumSize(128, 40)
         self.setStyleSheet("QPushButton { background: transparent; border: none; }")
 
     def uses_source_port(self) -> bool:
+        return True
+
+    def uses_cursor_scale_micro_symbols(self) -> bool:
         return True
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
@@ -265,7 +268,7 @@ class _LineExplainCommandButton(QPushButton):
             painter.setBrush(QColor(255, 255, 255, 9))
             painter.drawRect(rect.adjusted(1.0, 1.0, -1.0, -1.0))
 
-        port = QRectF(rect.left() + 7.5, rect.center().y() - 10.0, 21.0, 20.0)
+        port = QRectF(rect.left() + 8.0, rect.center().y() - 8.8, 17.6, 17.6)
         _paint_source_port(painter, port, enabled=enabled, active=False, engaged=engaged)
         self._paint_line_glyph(painter, port.center(), enabled)
 
@@ -292,7 +295,7 @@ class _LineExplainCommandButton(QPushButton):
 
     def _paint_line_glyph(self, painter: QPainter, center: QPointF, enabled: bool) -> None:
         painter.save()
-        pen = QPen(_tone(theme.FG, 138 if enabled else 42), 1.15)
+        pen = QPen(_tone(theme.FG, 118 if enabled else 38), 0.92)
         pen.setCapStyle(Qt.PenCapStyle.FlatCap)
         painter.setPen(pen)
         painter.drawLine(
@@ -307,7 +310,7 @@ class _LineExplainCommandButton(QPushButton):
             QPointF(center.x() - 4.2, center.y() + 3.0),
             QPointF(center.x() + 4.2, center.y() + 3.0),
         )
-        painter.setPen(QPen(_tone(theme.FG, 154 if enabled else 44), 1.4))
+        painter.setPen(QPen(_tone(theme.FG, 128 if enabled else 40), 1.02))
         painter.drawLine(
             QPointF(center.x() + 4.4, center.y() - 4.8),
             QPointF(center.x() + 4.4, center.y() + 4.8),
@@ -326,18 +329,18 @@ class _ComposerSourceField(QFrame):
         self._focused = False
         self._phase = 0.0
         self.setAccessibleName("复盘输入源场")
-        self.setMinimumHeight(76)
+        self.setMinimumHeight(72)
         self.setMouseTracking(True)
         self.setStyleSheet("background: transparent; border: none;")
 
         layout = QHBoxLayout(self)
-        layout.setContentsMargins(48, 6, 20, 6)
+        layout.setContentsMargins(44, 6, 18, 6)
         layout.setSpacing(0)
         layout.addWidget(self._input, 1)
         self._input.installEventFilter(self)
 
         self._timer = QTimer(self)
-        self._timer.setInterval(96)
+        self._timer.setInterval(180)
         self._timer.timeout.connect(self._advance)
 
     def set_bound_line(self, line: int | None) -> None:
@@ -364,13 +367,17 @@ class _ComposerSourceField(QFrame):
     def uses_rotating_wire_geometry(self) -> bool:
         return True
 
+    def uses_cursor_scale_micro_symbols(self) -> bool:
+        return True
+
     def set_animation_phase(self, phase: float) -> None:
         """Set deterministic animation phase for visual audit screenshots."""
         self._phase = phase % 1.0
         self.update()
 
     def eventFilter(self, watched: QObject, event: QEvent) -> bool:  # noqa: N802 - Qt override
-        if watched is self._input:
+        input_widget = getattr(self, "_input", None)
+        if input_widget is not None and watched is input_widget:
             if event.type() == QEvent.Type.FocusIn:
                 self._focused = True
                 self._sync_motion()
@@ -418,7 +425,7 @@ class _ComposerSourceField(QFrame):
         if theme.reduce_motion_enabled():
             self._timer.stop()
             return
-        self.set_animation_phase(self._phase + 0.010)
+        self.set_animation_phase(self._phase + 0.004)
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)
@@ -441,31 +448,31 @@ class _ComposerSourceField(QFrame):
                 painter,
                 rect.adjusted(14.0, 8.0, -14.0, -9.0),
                 phase + 0.27,
-                density=5,
+                density=3,
                 tone=theme.ACCENT_CYAN,
-                signal_alpha=6 if active else 3,
+                signal_alpha=3 if active else 1,
             )
             paint_rotating_wire_geometry(
                 painter,
-                QRectF(rect.right() - 58.0, rect.center().y() - 12.0, 24.0, 20.0),
+                QRectF(rect.right() - 54.0, rect.center().y() - 9.0, 18.0, 15.0),
                 phase + 0.42,
                 tone=QColor(246, 248, 250),
-                alpha=4 if active else 2,
+                alpha=2 if active else 1,
             )
 
         port_y = rect.center().y()
-        port = QRectF(rect.left() + 14.0, port_y - 10.5, 22.0, 21.0)
+        port = QRectF(rect.left() + 14.0, port_y - 9.0, 18.0, 18.0)
         _paint_source_port(painter, port, enabled=True, active=active, engaged=engaged)
         port_center = port.center()
-        painter.setPen(QPen(QColor(255, 255, 255, 42 if engaged else 14), 0.68))
+        painter.setPen(QPen(QColor(255, 255, 255, 30 if engaged else 10), 0.52))
         painter.drawLine(QPointF(port_center.x() - 4, port_center.y()), QPointF(port_center.x() + 4, port_center.y()))
         painter.drawLine(QPointF(port_center.x(), port_center.y() - 4), QPointF(port_center.x(), port_center.y() + 4))
         for offset in (-20, 20):
             dot = QPointF(port_center.x(), port_center.y() + offset)
             painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(255, 255, 255, 26 if active else 9))
-            painter.drawRect(QRectF(dot.x() - 1.5, dot.y() - 1.5, 3.0, 3.0))
-            painter.setPen(QPen(QColor(255, 255, 255, 9 if active else 4), 0.44))
+            painter.setBrush(QColor(255, 255, 255, 18 if active else 7))
+            painter.drawRect(QRectF(dot.x() - 1.1, dot.y() - 1.1, 2.2, 2.2))
+            painter.setPen(QPen(QColor(255, 255, 255, 7 if active else 3), 0.34))
             painter.drawLine(
                 QPointF(dot.x(), dot.y() + (2 if offset < 0 else -2)),
                 QPointF(port_center.x(), port_center.y() + (offset * 0.42)),
@@ -473,15 +480,15 @@ class _ComposerSourceField(QFrame):
 
         rail = QRectF(rect.left() + 48, rect.bottom() - 11, rect.width() - 76, 2)
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(255, 255, 255, 9 if active else 3))
+        painter.setBrush(QColor(255, 255, 255, 7 if active else 2))
         painter.drawRect(rail)
         if engaged:
             pulse_x = rail.left() + rail.width() * (0.08 + 0.84 * self._phase)
             pulse = QLinearGradient(QPointF(pulse_x - 28, rail.center().y()), QPointF(pulse_x + 28, rail.center().y()))
             pulse.setColorAt(0.0, QColor(255, 255, 255, 0))
-            pulse.setColorAt(0.5, QColor(255, 255, 255, 22 if active else 10))
+            pulse.setColorAt(0.5, QColor(255, 255, 255, 16 if active else 7))
             pulse.setColorAt(1.0, QColor(255, 255, 255, 0))
-            painter.setPen(QPen(QBrush(pulse), 0.52))
+            painter.setPen(QPen(QBrush(pulse), 0.40))
             painter.drawLine(QPointF(pulse_x - 28, rail.center().y()), QPointF(pulse_x + 28, rail.center().y()))
 
         if active:
@@ -497,9 +504,9 @@ class _ComposerSourceField(QFrame):
 
         for idx in range(3):
             x = rect.right() - 27 + idx * 8
-            size = 4.0 if active and idx == int(self._phase * 3) % 3 else 3.0
-            painter.setPen(QPen(QColor(255, 255, 255, 14 if engaged else 5), 0.44))
-            painter.setBrush(QColor(255, 255, 255, 42 if active and idx == int(self._phase * 3) % 3 else 12))
+            size = 3.2 if active and idx == int(self._phase * 3) % 3 else 2.4
+            painter.setPen(QPen(QColor(255, 255, 255, 10 if engaged else 4), 0.34))
+            painter.setBrush(QColor(255, 255, 255, 30 if active and idx == int(self._phase * 3) % 3 else 9))
             painter.drawRect(QRectF(x - size / 2, rect.top() + 13 - size / 2, size, size))
         painter.end()
 
@@ -528,6 +535,9 @@ class _ComposerRouteStrip(QFrame):
     def uses_quiet_replay_teaching_surface(self) -> bool:
         return True
 
+    def uses_cursor_scale_micro_symbols(self) -> bool:
+        return True
+
     def set_bound_line(self, line: int | None) -> None:
         self._bound_line = line if line and line > 0 else None
         if self._bound_line:
@@ -549,10 +559,10 @@ class _ComposerRouteStrip(QFrame):
         left = rect.left() + 12
         right = rect.right() - 12
         rail = QLinearGradient(QPointF(left, rail_y), QPointF(right, rail_y))
-        rail.setColorAt(0.0, QColor(255, 255, 255, 18 if active else 7))
-        rail.setColorAt(0.48, QColor(174, 231, 255, 7 if active else 3))
+        rail.setColorAt(0.0, QColor(255, 255, 255, 12 if active else 5))
+        rail.setColorAt(0.48, QColor(214, 232, 238, 4 if active else 2))
         rail.setColorAt(1.0, QColor(255, 255, 255, 0))
-        painter.setPen(QPen(QBrush(rail), 0.58))
+        painter.setPen(QPen(QBrush(rail), 0.42))
         painter.drawLine(QPointF(left, rail_y), QPointF(right, rail_y))
 
         for index, label in enumerate(self._STEPS):
@@ -560,7 +570,7 @@ class _ComposerRouteStrip(QFrame):
             node_active = active and index == 0
             _paint_source_port(
                 painter,
-                QRectF(x - 5.2, rail_y - 5.2, 10.4, 10.4),
+                QRectF(x - 4.2, rail_y - 4.2, 8.4, 8.4),
                 enabled=True,
                 active=node_active,
                 engaged=node_active,
@@ -607,6 +617,9 @@ class _ChatComposerFrame(QFrame):
     def uses_quiet_replay_teaching_surface(self) -> bool:
         return True
 
+    def uses_cursor_scale_micro_symbols(self) -> bool:
+        return True
+
     def set_bound_line(self, line: int | None) -> None:
         self._bound_line = line if line and line > 0 else None
         if self._bound_line:
@@ -632,15 +645,15 @@ class _ChatComposerFrame(QFrame):
 
         divider = QLinearGradient(QPointF(rect.left() + 16, rect.top() + 32), QPointF(rect.right() - 16, rect.top() + 32))
         divider.setColorAt(0.0, QColor(255, 255, 255, 0))
-        divider.setColorAt(0.30, QColor(255, 255, 255, 4))
-        divider.setColorAt(0.70, QColor(174, 231, 255, 4 if active else 2))
+        divider.setColorAt(0.30, QColor(255, 255, 255, 3))
+        divider.setColorAt(0.70, QColor(214, 232, 238, 3 if active else 1))
         divider.setColorAt(1.0, QColor(255, 255, 255, 0))
-        painter.setPen(QPen(QBrush(divider), 0.54))
+        painter.setPen(QPen(QBrush(divider), 0.38))
         painter.drawLine(QPointF(rect.left() + 16, rect.top() + 32), QPointF(rect.right() - 16, rect.top() + 32))
 
         painter.setPen(Qt.PenStyle.NoPen)
         for index in range(9):
-            alpha = 24 if active and index in {1, 4, 7} else 9
+            alpha = 18 if active and index in {1, 4, 7} else 7
             painter.setBrush(QColor(255, 255, 255, alpha))
             painter.drawRect(int(rect.left() + 16 + index * 7), int(rect.top() + 13), 2, 2)
 
@@ -650,15 +663,15 @@ class _ChatComposerFrame(QFrame):
         route.quadTo(rect.left() + 16, rect.bottom() - 13, rect.left() + 28, rect.bottom() - 13)
         route.lineTo(rect.right() - 72, rect.bottom() - 13)
         route_pen = QLinearGradient(QPointF(rect.left() + 16, rect.top() + 40), QPointF(rect.right() - 72, rect.bottom() - 13))
-        route_pen.setColorAt(0.0, QColor(255, 255, 255, 14 if active else 6))
-        route_pen.setColorAt(0.72, QColor(174, 231, 255, 7 if active else 3))
+        route_pen.setColorAt(0.0, QColor(255, 255, 255, 10 if active else 5))
+        route_pen.setColorAt(0.72, QColor(214, 232, 238, 4 if active else 2))
         route_pen.setColorAt(1.0, QColor(255, 255, 255, 0))
-        painter.setPen(QPen(QBrush(route_pen), 0.52))
+        painter.setPen(QPen(QBrush(route_pen), 0.38))
         painter.drawPath(route)
 
         _paint_source_port(
             painter,
-            QRectF(rect.left() + 10, rect.top() + 39, 12, 12),
+            QRectF(rect.left() + 11, rect.top() + 40, 10, 10),
             enabled=True,
             active=active,
             engaged=active,
@@ -675,10 +688,13 @@ class _SendNodeButton(QPushButton):
         self.setAccessibleName("发送复盘提问")
         self.setToolTip("发送复盘提问")
         self.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.setFixedSize(58, 76)
+        self.setFixedSize(52, 72)
         self.setStyleSheet("background: transparent; border: none;")
 
     def uses_source_port(self) -> bool:
+        return True
+
+    def uses_cursor_scale_micro_symbols(self) -> bool:
         return True
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
@@ -702,10 +718,10 @@ class _SendNodeButton(QPushButton):
             painter.drawRect(rect.adjusted(1.0, 1.0, -1.0, -1.0))
 
         center = QPointF(rect.center().x(), rect.center().y() - 5)
-        port = QRectF(center.x() - 12, center.y() - 12, 24, 24)
+        port = QRectF(center.x() - 10, center.y() - 10, 20, 20)
         _paint_source_port(painter, port, enabled=enabled, active=engaged, engaged=engaged)
 
-        pen = QPen(QColor(255, 255, 255, 132 if enabled else 44), 1.48)
+        pen = QPen(QColor(255, 255, 255, 118 if enabled else 40), 1.12)
         pen.setCapStyle(Qt.PenCapStyle.FlatCap)
         pen.setJoinStyle(Qt.PenJoinStyle.MiterJoin)
         painter.setPen(pen)
@@ -757,6 +773,9 @@ class _ReplayLedgerView(QTextBrowser):
     def uses_quiet_replay_teaching_surface(self) -> bool:
         return True
 
+    def uses_cursor_scale_micro_symbols(self) -> bool:
+        return True
+
     def set_visual_phase(self, phase: float) -> None:
         self._phase = float(phase or 0.0) % 1.0
         self.viewport().update()
@@ -766,19 +785,19 @@ class _ReplayLedgerView(QTextBrowser):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.viewport().rect()).adjusted(0.5, 0.5, -0.5, -0.5)
         if rect.width() > 0 and rect.height() > 0:
-            painter.fillRect(rect, QColor(8, 9, 10))
-            _paint_source_surface(painter, rect, fill_alpha=1, edge_alpha=6)
+            painter.fillRect(rect, QColor(14, 15, 13))
+            _paint_source_surface(painter, rect, fill_alpha=3, edge_alpha=8)
             paint_black_field_lumen(
                 painter,
                 rect.adjusted(2.0, 2.0, -2.0, -2.0),
                 0.27,
                 tone="#D6E8EE",
-                intensity=0.13,
+                intensity=0.08,
                 upper_bias=0.30,
             )
 
             field = rect.adjusted(16, 14, -16, -14)
-            painter.setPen(QPen(QColor(255, 255, 255, 3), 0.42))
+            painter.setPen(QPen(QColor(255, 255, 255, 2), 0.32))
             for index in range(1, 5):
                 x = field.left() + field.width() * index / 5
                 painter.drawLine(QPointF(x, field.top()), QPointF(x, field.bottom()))
@@ -786,13 +805,13 @@ class _ReplayLedgerView(QTextBrowser):
                 y = field.top() + field.height() * index / 4
                 painter.drawLine(QPointF(field.left(), y), QPointF(field.right(), y))
 
-            _paint_source_scan_spine(painter, rect, signal_alpha=9)
+            _paint_source_scan_spine(painter, rect, signal_alpha=6)
             painter.setPen(Qt.PenStyle.NoPen)
             for index in range(9):
                 hot = index in {2, 5, 8}
-                painter.setBrush(QColor(255, 255, 255, 16 if hot else 6))
+                painter.setBrush(QColor(255, 255, 255, 10 if hot else 4))
                 painter.drawRect(
-                    QRectF(rect.left() + 15 + index * 8, rect.top() + 12, 2.4, 2.4)
+                    QRectF(rect.left() + 15 + index * 8, rect.top() + 12, 1.8, 1.8)
                 )
             self._paint_replay_coordinate_aperture(painter, rect)
         painter.end()
@@ -804,10 +823,10 @@ class _ReplayLedgerView(QTextBrowser):
 
         phase = 0.0 if theme.reduce_motion_enabled() else self._phase
         pane = QRectF(
-            rect.right() - min(230.0, rect.width() * 0.36),
+            rect.right() - min(216.0, rect.width() * 0.34),
             rect.top() + 22.0,
-            min(206.0, rect.width() * 0.32),
-            58.0,
+            min(192.0, rect.width() * 0.30),
+            52.0,
         )
         painter.save()
         wash = QLinearGradient(pane.topLeft(), pane.bottomRight())
@@ -836,10 +855,10 @@ class _ReplayLedgerView(QTextBrowser):
         right = pane.right() - 18.0
         guide = QLinearGradient(QPointF(left, lane_y), QPointF(right, lane_y))
         guide.setColorAt(0.0, QColor(255, 255, 255, 0))
-        guide.setColorAt(0.28, QColor(246, 248, 250, 10))
-        guide.setColorAt(0.66, QColor(214, 232, 238, 8))
+        guide.setColorAt(0.28, QColor(246, 248, 250, 7))
+        guide.setColorAt(0.66, QColor(214, 232, 238, 5))
         guide.setColorAt(1.0, QColor(255, 255, 255, 0))
-        painter.setPen(QPen(QBrush(guide), 0.48))
+        painter.setPen(QPen(QBrush(guide), 0.34))
         painter.drawLine(QPointF(left, lane_y), QPointF(right, lane_y))
 
         labels = ("SRC", "CUE", "REV")
@@ -847,9 +866,9 @@ class _ReplayLedgerView(QTextBrowser):
             x = left + (right - left) * index / 2
             pulse = (1 + math.sin((phase + index * 0.21) * math.tau)) / 2
             active = index == int((phase * 3) % 3)
-            size = 4.2 if active else 3.0
-            painter.setPen(QPen(QColor(246, 248, 250, 54 if active else 26), 0.36))
-            painter.setBrush(QColor(214, 232, 238, int((34 if active else 14) + pulse * 8)))
+            size = 3.4 if active else 2.4
+            painter.setPen(QPen(QColor(246, 248, 250, 38 if active else 18), 0.28))
+            painter.setBrush(QColor(214, 232, 238, int((24 if active else 10) + pulse * 5)))
             painter.drawRect(QRectF(x - size / 2, lane_y - size / 2, size, size))
             _draw_pixel_text(
                 painter,
@@ -862,9 +881,9 @@ class _ReplayLedgerView(QTextBrowser):
         sweep_x = left + (right - left) * ((phase * 0.62 + 0.16) % 1.0)
         sweep = QLinearGradient(QPointF(sweep_x - 24.0, lane_y), QPointF(sweep_x + 10.0, lane_y))
         sweep.setColorAt(0.0, QColor(255, 255, 255, 0))
-        sweep.setColorAt(0.64, QColor(214, 232, 238, 18))
+        sweep.setColorAt(0.64, QColor(214, 232, 238, 12))
         sweep.setColorAt(1.0, QColor(255, 255, 255, 0))
-        painter.setPen(QPen(QBrush(sweep), 0.36))
+        painter.setPen(QPen(QBrush(sweep), 0.28))
         painter.drawLine(QPointF(max(left, sweep_x - 24.0), lane_y), QPointF(min(right, sweep_x + 10.0), lane_y))
         painter.restore()
 
@@ -911,7 +930,7 @@ class _ChatRepairLens(QWidget):
         self._line_text = ""
         self._phase = 0.0
         self._timer = QTimer(self)
-        self._timer.setInterval(72)
+        self._timer.setInterval(180)
         self._timer.timeout.connect(self._advance)
         self.setMinimumHeight(260)
         self.setAccessibleName("复盘证据接入镜头")
@@ -939,6 +958,9 @@ class _ChatRepairLens(QWidget):
     def uses_quiet_replay_teaching_surface(self) -> bool:
         return True
 
+    def uses_cursor_scale_micro_symbols(self) -> bool:
+        return True
+
     def set_context(self, file_path: str | None, line: int | None, line_text: str | None) -> None:
         self._file_path = file_path or ""
         self._line = max(0, int(line or 0))
@@ -963,7 +985,7 @@ class _ChatRepairLens(QWidget):
     def _advance(self) -> None:
         if theme.reduce_motion_enabled():
             return
-        self._phase = (self._phase + 0.006) % 1.0
+        self._phase = (self._phase + 0.0028) % 1.0
         self.update()
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
@@ -980,30 +1002,30 @@ class _ChatRepairLens(QWidget):
             rect.adjusted(2.0, 2.0, -2.0, -2.0),
             phase + 0.23,
             tone="#D6E8EE",
-            intensity=0.12,
+            intensity=0.08,
             upper_bias=0.30,
         )
         paint_twinkling_star_specks(
             painter,
             rect.adjusted(18.0, 16.0, -18.0, -18.0),
             phase + 0.31,
-            density=5,
+            density=3,
             tone=theme.ACCENT_CYAN,
-            signal_alpha=4,
+            signal_alpha=2,
         )
         paint_rotating_wire_geometry(
             painter,
-            QRectF(rect.right() - 74.0, rect.top() + 28.0, 30.0, 25.0),
+            QRectF(rect.right() - 68.0, rect.top() + 31.0, 22.0, 18.0),
             phase + 0.42,
             tone=QColor(246, 248, 250),
-            alpha=3,
+            alpha=1,
         )
         paint_rotating_wire_geometry(
             painter,
-            QRectF(rect.left() + 30.0, rect.bottom() - 63.0, 24.0, 21.0),
+            QRectF(rect.left() + 33.0, rect.bottom() - 59.0, 18.0, 15.0),
             phase + 0.78,
             tone=QColor(214, 232, 238),
-            alpha=2,
+            alpha=1,
         )
         _draw_pixel_text(
             painter,
@@ -1025,8 +1047,8 @@ class _ChatRepairLens(QWidget):
         painter.setBrush(Qt.BrushStyle.NoBrush)
         for layer in range(3):
             stretch = 0.52 + layer * 0.18
-            alpha = 26 - layer * 6
-            painter.setPen(QPen(QColor(255, 255, 255, alpha), 0.62))
+            alpha = 18 - layer * 4
+            painter.setPen(QPen(QColor(255, 255, 255, alpha), 0.44))
             width = radius * (1.56 + layer * 0.36)
             height = radius * stretch * 2
             painter.drawRect(QRectF(center.x() - width / 2, center.y() - height / 2, width, height))
@@ -1044,22 +1066,22 @@ class _ChatRepairLens(QWidget):
 
         painter.setPen(QPen(QColor(0, 0, 0, 32), 2.2))
         painter.drawLine(QPointF(node_points[0].x(), center.y() + 1.6), QPointF(node_points[-1].x(), center.y() + 1.6))
-        painter.setPen(QPen(QColor(255, 255, 255, 22), 0.78))
+        painter.setPen(QPen(QColor(255, 255, 255, 15), 0.56))
         painter.drawLine(node_points[0], node_points[-1])
 
         pulse_x = node_points[0].x() + (node_points[-1].x() - node_points[0].x()) * self._phase
         pulse = QPointF(pulse_x, center.y())
         tail = QPointF(max(node_points[0].x(), pulse_x - radius * 0.46), center.y())
-        painter.setPen(QPen(QColor(255, 255, 255, 42), 1.12))
+        painter.setPen(QPen(QColor(255, 255, 255, 28), 0.76))
         painter.drawLine(tail, pulse)
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(255, 255, 255, 64))
-        painter.drawRect(QRectF(pulse.x() - 1.6, pulse.y() - 1.6, 3.2, 3.2))
+        painter.setBrush(QColor(255, 255, 255, 42))
+        painter.drawRect(QRectF(pulse.x() - 1.1, pulse.y() - 1.1, 2.2, 2.2))
 
         for idx, (label, _offset) in enumerate(points):
             point = node_points[idx]
             active = idx == (0 if self._file_path else 1)
-            size = 14.2 if active else 11.6
+            size = 11.2 if active else 9.0
             _paint_source_port(
                 painter,
                 QRectF(point.x() - size / 2, point.y() - size / 2, size, size),
@@ -1084,16 +1106,16 @@ class _ChatRepairLens(QWidget):
             y = field.top() + field.height() * y_ratio
             line = QLinearGradient(QPointF(field.left(), y), QPointF(field.right(), y))
             line.setColorAt(0.0, QColor(255, 255, 255, 0))
-            line.setColorAt(0.32, QColor(255, 255, 255, 5 + index * 2))
-            line.setColorAt(0.68, QColor(214, 232, 238, 3 + index * 2))
+            line.setColorAt(0.32, QColor(255, 255, 255, 3 + index))
+            line.setColorAt(0.68, QColor(214, 232, 238, 2 + index))
             line.setColorAt(1.0, QColor(255, 255, 255, 0))
-            painter.setPen(QPen(QBrush(line), 0.42))
+            painter.setPen(QPen(QBrush(line), 0.30))
             painter.drawLine(QPointF(field.left(), y), QPointF(field.right(), y))
 
         for index, x_ratio in enumerate((0.16, 0.36, 0.64, 0.84)):
             x = field.left() + field.width() * x_ratio
-            alpha = 5 + int((1 + math.sin(phase * math.tau + index * 0.72)) * 3)
-            painter.setPen(QPen(QColor(255, 255, 255, max(2, alpha - 2)), 0.34))
+            alpha = 3 + int((1 + math.sin(phase * math.tau + index * 0.72)) * 2)
+            painter.setPen(QPen(QColor(255, 255, 255, max(1, alpha - 1)), 0.26))
             painter.drawLine(QPointF(x, field.top()), QPointF(x, field.bottom()))
 
         for index in range(3):
@@ -1101,8 +1123,8 @@ class _ChatRepairLens(QWidget):
             x = field.left() + field.width() * t
             y = center.y() + math.sin((t + index * 0.16) * math.tau) * radius * 0.22
             painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(246, 248, 250, 22 - index * 5))
-            painter.drawRect(QRectF(x - 1.1, y - 1.1, 2.2, 2.2))
+            painter.setBrush(QColor(246, 248, 250, 15 - index * 3))
+            painter.drawRect(QRectF(x - 0.8, y - 0.8, 1.6, 1.6))
         painter.restore()
 
     def _paint_copy(self, painter: QPainter, rect: QRectF, cy: float, radius: float) -> None:
@@ -1153,7 +1175,7 @@ class _ChatReplayTrace(QWidget):
         super().__init__(parent)
         self._phase = 0.0
         self._mode = "running"
-        self.setMinimumSize(178, 72)
+        self.setMinimumSize(168, 68)
         self.setAccessibleName("复盘生成信号图")
         self.setToolTip("代码证据、复盘提问和 AI 讲解正在连接")
         self.setStyleSheet("background: transparent;")
@@ -1176,6 +1198,9 @@ class _ChatReplayTrace(QWidget):
     def uses_quiet_replay_teaching_surface(self) -> bool:
         return True
 
+    def uses_cursor_scale_micro_symbols(self) -> bool:
+        return True
+
     def set_state(self, mode: str, phase: float) -> None:
         self._mode = mode if mode in {"running", "error"} else "running"
         self._phase = phase % 1.0
@@ -1188,31 +1213,31 @@ class _ChatReplayTrace(QWidget):
         rect = QRectF(self.rect()).adjusted(4, 7, -4, -7)
         floor = rect.adjusted(4, 11, -2, -11)
 
-        painter.setPen(QPen(QColor(255, 255, 255, 12), 0.56))
-        painter.setBrush(QColor(4, 5, 7, 118))
+        painter.setPen(QPen(QColor(255, 255, 255, 8), 0.42))
+        painter.setBrush(QColor(14, 15, 13, 112))
         painter.drawRect(floor)
         paint_black_field_lumen(
             painter,
             floor.adjusted(2.0, 2.0, -2.0, -2.0),
             self._phase + 0.17,
             tone="#D6E8EE",
-            intensity=0.10 if self._mode == "running" else 0.06,
+            intensity=0.07 if self._mode == "running" else 0.04,
             upper_bias=0.35,
         )
         paint_twinkling_star_specks(
             painter,
             floor.adjusted(8.0, 5.0, -8.0, -5.0),
             self._phase + 0.19,
-            density=4,
+            density=2,
             tone=theme.ACCENT_CYAN,
-            signal_alpha=6 if self._mode == "running" else 3,
+            signal_alpha=2 if self._mode == "running" else 1,
         )
         paint_rotating_wire_geometry(
             painter,
-            QRectF(floor.right() - 33.0, floor.top() + 7.0, 19.0, 16.0),
+            QRectF(floor.right() - 30.0, floor.top() + 8.0, 15.0, 13.0),
             self._phase + 0.58,
             tone=QColor(246, 248, 250),
-            alpha=4 if self._mode == "running" else 2,
+            alpha=2 if self._mode == "running" else 1,
         )
 
         self._paint_floor_grid(painter, floor)
@@ -1224,21 +1249,21 @@ class _ChatReplayTrace(QWidget):
             t = row / 4
             y = floor.top() + floor.height() * t
             inset = 18 * (1 - t)
-            painter.setPen(QPen(QColor(255, 255, 255, 5 + row * 2), 0.48))
+            painter.setPen(QPen(QColor(255, 255, 255, 3 + row), 0.34))
             painter.drawLine(QPointF(floor.left() + inset, y), QPointF(floor.right() - inset, y))
 
         for index in range(7):
             t = index / 6
             x_top = floor.left() + 18 + (floor.width() - 30) * t
             x_bottom = floor.left() + floor.width() * t
-            painter.setPen(QPen(QColor(255, 255, 255, 5), 0.48))
+            painter.setPen(QPen(QColor(255, 255, 255, 3), 0.34))
             painter.drawLine(QPointF(x_top, floor.top()), QPointF(x_bottom, floor.bottom()))
 
         if self._mode == "running":
             beam_center = floor.left() + floor.width() * (0.12 + 0.76 * self._phase)
             beam = QRectF(beam_center - 30, floor.top(), 60, floor.height())
             painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(255, 255, 255, 7))
+            painter.setBrush(QColor(255, 255, 255, 4))
             painter.drawRect(beam)
 
     def _paint_source_trace(self, painter: QPainter, floor: QRectF) -> None:
@@ -1262,13 +1287,13 @@ class _ChatReplayTrace(QWidget):
                     path.lineTo(x, y)
             paths.append(path)
 
-        painter.setPen(QPen(QColor(0, 0, 0, 40), 2.4))
+        painter.setPen(QPen(QColor(0, 0, 0, 30), 1.8))
         for path in paths:
             painter.drawPath(path.translated(1.5, 2.2))
 
-        painter.setPen(QPen(QColor(255, 255, 255, 52), 1.05))
+        painter.setPen(QPen(QColor(255, 255, 255, 34), 0.72))
         painter.drawPath(paths[0])
-        painter.setPen(QPen(QColor(255, 255, 255, 24), 0.76))
+        painter.setPen(QPen(QColor(255, 255, 255, 16), 0.52))
         painter.drawPath(paths[1])
 
         for sample in range(0, samples, 5):
@@ -1276,7 +1301,7 @@ class _ChatReplayTrace(QWidget):
             x = left + width * t
             y1 = center_y + math.sin(t * math.tau * 1.35 + phase) * amp
             y2 = center_y + math.sin(t * math.tau * 1.35 + phase + math.pi) * amp
-            painter.setPen(QPen(QColor(255, 255, 255, 9), 0.52))
+            painter.setPen(QPen(QColor(255, 255, 255, 6), 0.38))
             painter.drawLine(QPointF(x, y1), QPointF(x, y2))
 
         active_index = 1 if self._mode == "error" else int(self._phase * len(self._STAGES)) % len(self._STAGES)
@@ -1284,7 +1309,7 @@ class _ChatReplayTrace(QWidget):
         for index, label in enumerate(self._STAGES):
             x = left + width * index / max(1, len(self._STAGES) - 1)
             active = index == active_index
-            size = 13.8 if active else 10.8
+            size = 10.8 if active else 8.4
             _paint_source_port(
                 painter,
                 QRectF(x - size / 2, center_y - size / 2, size, size),
@@ -1312,7 +1337,7 @@ class _ChatReplaySignal(QFrame):
         self.setObjectName("ChatReplaySignal")
         self.setAccessibleName("复盘生成状态")
         self.setVisible(False)
-        self.setMinimumHeight(94)
+        self.setMinimumHeight(90)
         self.setStyleSheet("QFrame#ChatReplaySignal { background: transparent; border: none; } QLabel { background: transparent; }")
 
         layout = QHBoxLayout(self)
@@ -1337,7 +1362,7 @@ class _ChatReplaySignal(QFrame):
         layout.addWidget(self._trace, 0, Qt.AlignmentFlag.AlignVCenter)
 
         self._timer = QTimer(self)
-        self._timer.setInterval(64)
+        self._timer.setInterval(180)
         self._timer.timeout.connect(self._advance)
 
     def uses_source_ports(self) -> bool:
@@ -1353,6 +1378,9 @@ class _ChatReplaySignal(QFrame):
         return True
 
     def uses_quiet_replay_teaching_surface(self) -> bool:
+        return True
+
+    def uses_cursor_scale_micro_symbols(self) -> bool:
         return True
 
     def show_running(self, context_label: str | None = None) -> None:
@@ -1399,7 +1427,7 @@ class _ChatReplaySignal(QFrame):
         if theme.reduce_motion_enabled():
             self._timer.stop()
             return
-        self.set_animation_phase(self._phase + 0.010)
+        self.set_animation_phase(self._phase + 0.004)
 
     def _hide_if_current(self, token: int) -> None:
         if token == self._visibility_token:
@@ -1427,16 +1455,16 @@ class _ChatReplaySignal(QFrame):
             rect.adjusted(3.0, 3.0, -3.0, -3.0),
             self._phase + 0.21,
             tone="#D6E8EE",
-            intensity=0.11 if self._mode == "running" else 0.07,
+            intensity=0.07 if self._mode == "running" else 0.04,
             upper_bias=0.28,
         )
         paint_twinkling_star_specks(
             painter,
             rect.adjusted(14.0, 8.0, -14.0, -8.0),
             self._phase + 0.33,
-            density=5,
+            density=2,
             tone=theme.ACCENT_CYAN,
-            signal_alpha=6 if self._mode == "running" else 3,
+            signal_alpha=2 if self._mode == "running" else 1,
         )
 
         painter.end()
@@ -1459,7 +1487,7 @@ class ChatPanel(QWidget):
         super().__init__(parent)
         self._ambient_phase = 0.0
         self._ambient_timer = QTimer(self)
-        self._ambient_timer.setInterval(96)
+        self._ambient_timer.setInterval(180)
         self._ambient_timer.timeout.connect(self._advance_ambient)
         self.setStyleSheet("ChatPanel { background: transparent; }")
         layout = QVBoxLayout(self)
@@ -1563,7 +1591,7 @@ class ChatPanel(QWidget):
         if theme.reduce_motion_enabled():
             self._ambient_timer.stop()
             return
-        self._ambient_phase = (self._ambient_phase + 0.004) % 1.0
+        self._ambient_phase = (self._ambient_phase + 0.0024) % 1.0
         self._view.set_visual_phase(self._ambient_phase)
         self.update()
 
@@ -1588,6 +1616,9 @@ class ChatPanel(QWidget):
     def uses_quiet_replay_teaching_surface(self) -> bool:
         return True
 
+    def uses_cursor_scale_micro_symbols(self) -> bool:
+        return True
+
     def paintEvent(self, event):  # noqa: N802 - Qt override
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
@@ -1600,9 +1631,9 @@ class ChatPanel(QWidget):
             painter,
             content.adjusted(12, 10, -12, -14),
             phase + 0.24,
-            density=7,
+            density=4,
             tone=theme.ACCENT_CYAN,
-            signal_alpha=4,
+            signal_alpha=2,
             wire_volume=True,
             scan=True,
         )
@@ -1610,32 +1641,32 @@ class ChatPanel(QWidget):
             painter,
             content.adjusted(18.0, 14.0, -18.0, -18.0),
             phase + 0.39,
-            density=8,
+            density=3,
             tone=theme.ACCENT_CYAN,
-            signal_alpha=4,
+            signal_alpha=1,
         )
         paint_rotating_wire_geometry(
             painter,
             QRectF(
-                content.right() - 92.0,
+                content.right() - 82.0,
                 content.top() + content.height() * 0.18,
-                27.0,
-                23.0,
+                20.0,
+                16.0,
             ),
             phase + 0.64,
             tone=QColor(246, 248, 250),
-            alpha=3,
+            alpha=1,
         )
 
-        spacing = 42
+        spacing = 76
         phase_px = int(phase * spacing)
         for x in range(int(content.left()) - spacing + phase_px, int(content.right()) + spacing, spacing):
             for y in range(int(content.top()) + 6, int(content.bottom()), spacing):
                 shimmer = (1 + math.sin(phase * math.tau + x * 0.023 + y * 0.017)) / 2
-                alpha = 1 + int(shimmer * 3)
+                alpha = 1 + int(shimmer * 1)
                 if (x * 11 + y * 5) % 19 == 0:
-                    alpha += 2
-                painter.setPen(QPen(QColor(255, 255, 255, min(alpha, 6)), 1))
+                    alpha += 1
+                painter.setPen(QPen(QColor(255, 255, 255, min(alpha, 3)), 1))
                 painter.drawPoint(QPointF(x, y))
 
         route = QPainterPath()
@@ -1649,15 +1680,15 @@ class ChatPanel(QWidget):
             content.right() - 12,
             y + 8,
         )
-        painter.setPen(QPen(QColor(255, 255, 255, 4), 0.46))
+        painter.setPen(QPen(QColor(255, 255, 255, 3), 0.34))
         painter.drawPath(route)
         painter.end()
 
     def _paint_replay_black_field(self, painter: QPainter, content: QRectF) -> None:
         base = QLinearGradient(content.topLeft(), content.bottomRight())
-        base.setColorAt(0.0, QColor(18, 18, 17, 246))
-        base.setColorAt(0.42, QColor(10, 11, 11, 252))
-        base.setColorAt(1.0, QColor(5, 6, 7, 255))
+        base.setColorAt(0.0, QColor(22, 23, 20, 246))
+        base.setColorAt(0.42, QColor(15, 16, 14, 252))
+        base.setColorAt(1.0, QColor(9, 10, 9, 255))
         painter.fillRect(content, QBrush(base))
         phase = 0.0 if theme.reduce_motion_enabled() else self._ambient_phase
         paint_black_field_lumen(
@@ -1665,7 +1696,7 @@ class ChatPanel(QWidget):
             content.adjusted(2.0, 1.0, -2.0, -1.0),
             phase + 0.14,
             tone="#D6E8EE",
-            intensity=0.34,
+            intensity=0.14,
             upper_bias=0.24,
         )
 
@@ -1674,8 +1705,8 @@ class ChatPanel(QWidget):
             QPointF(content.left() + content.width() * 0.84, content.top() + content.height() * 0.22),
         )
         sweep.setColorAt(0.0, QColor(255, 255, 255, 0))
-        sweep.setColorAt(0.44, QColor(246, 248, 250, 6))
-        sweep.setColorAt(0.68, QColor(214, 232, 238, 3))
+        sweep.setColorAt(0.44, QColor(246, 248, 250, 3))
+        sweep.setColorAt(0.68, QColor(214, 232, 238, 1))
         sweep.setColorAt(1.0, QColor(255, 255, 255, 0))
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QBrush(sweep))
@@ -1690,8 +1721,8 @@ class ChatPanel(QWidget):
 
         fade = QLinearGradient(QPointF(content.center().x(), content.top()), QPointF(content.center().x(), content.bottom()))
         fade.setColorAt(0.0, QColor(0, 0, 0, 0))
-        fade.setColorAt(0.54, QColor(0, 0, 0, 42))
-        fade.setColorAt(1.0, QColor(0, 0, 0, 160))
+        fade.setColorAt(0.54, QColor(0, 0, 0, 26))
+        fade.setColorAt(1.0, QColor(0, 0, 0, 112))
         painter.setBrush(QBrush(fade))
         painter.drawRect(content)
 
@@ -1714,30 +1745,30 @@ class ChatPanel(QWidget):
             signal = (1 + math.sin((phase + seed) * math.tau + index * 0.41)) / 2
             if signal < 0.22:
                 continue
-            x = content.left() + content.width() * rx + math.sin((phase + seed * 0.29) * math.tau) * 2.0
-            y = content.top() + content.height() * ry + math.cos((phase + seed * 0.51) * math.tau) * 1.5
-            alpha = 3 + int(signal * 13)
+            x = content.left() + content.width() * rx + math.sin((phase + seed * 0.29) * math.tau) * 1.2
+            y = content.top() + content.height() * ry + math.cos((phase + seed * 0.51) * math.tau) * 0.9
+            alpha = 1 + int(signal * 6)
             painter.setBrush(QColor(214, 232, 238, alpha if index in {2, 6} else max(3, alpha - 3)))
-            size = 1.0 + (0.7 if signal > 0.74 else 0.0)
+            size = 0.8 + (0.4 if signal > 0.74 else 0.0)
             painter.drawRect(QRectF(x - size / 2, y - size / 2, size, size))
             if signal > 0.82:
                 painter.setBrush(Qt.BrushStyle.NoBrush)
-                painter.setPen(QPen(QColor(246, 248, 250, min(alpha + 5, 24)), 0.32))
-                painter.drawLine(QPointF(x - 2.6, y), QPointF(x + 2.6, y))
-                painter.drawLine(QPointF(x, y - 2.6), QPointF(x, y + 2.6))
+                painter.setPen(QPen(QColor(246, 248, 250, min(alpha + 2, 10)), 0.20))
+                painter.drawLine(QPointF(x - 1.8, y), QPointF(x + 1.8, y))
+                painter.drawLine(QPointF(x, y - 1.8), QPointF(x, y + 1.8))
                 painter.setPen(Qt.PenStyle.NoPen)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
 
         self._paint_replay_wire_space(
             painter,
             center=QPointF(content.left() + content.width() * 0.82, content.top() + content.height() * 0.22),
-            scale=24,
+            scale=18,
             phase=(phase + 0.24) % 1.0,
         )
         self._paint_replay_wire_space(
             painter,
             center=QPointF(content.left() + content.width() * 0.26, content.top() + content.height() * 0.74),
-            scale=18,
+            scale=14,
             phase=(phase + 0.59) % 1.0,
         )
 
@@ -1781,14 +1812,14 @@ class ChatPanel(QWidget):
             point_a, depth_a = projected[start]
             point_b, depth_b = projected[end]
             depth = (depth_a + depth_b) / 2
-            alpha = 3 + int((depth + 1.0) * 4)
-            painter.setPen(QPen(QColor(214, 232, 238, max(3, min(alpha, 13))), 0.34))
+            alpha = 2 + int((depth + 1.0) * 3)
+            painter.setPen(QPen(QColor(214, 232, 238, max(1, min(alpha, 8))), 0.26))
             painter.drawLine(point_a, point_b)
         painter.setPen(Qt.PenStyle.NoPen)
         for point, depth in projected:
-            alpha = 4 + int((depth + 1.0) * 4)
-            painter.setBrush(QColor(246, 248, 250, max(4, min(alpha, 14))))
-            painter.drawRect(QRectF(point.x() - 0.8, point.y() - 0.8, 1.6, 1.6))
+            alpha = 3 + int((depth + 1.0) * 3)
+            painter.setBrush(QColor(246, 248, 250, max(2, min(alpha, 10))))
+            painter.drawRect(QRectF(point.x() - 0.55, point.y() - 0.55, 1.1, 1.1))
 
     # ---------- 上下文显示 ----------
     def set_current_context(self, file_path: str | None, line: int | None, line_text: str | None) -> None:
