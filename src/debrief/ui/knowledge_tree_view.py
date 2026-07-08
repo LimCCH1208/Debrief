@@ -24,7 +24,11 @@ from PySide6.QtWidgets import (
 from ..engine import mastery_ladder
 from . import theme
 from .agent_discovery_view import _PixelLabel, _draw_pixel_text, _pixel_text_size
-from .visual_helpers import paint_rotating_wire_geometry, paint_twinkling_star_specks
+from .visual_helpers import (
+    paint_black_field_lumen,
+    paint_rotating_wire_geometry,
+    paint_twinkling_star_specks,
+)
 
 
 _LEVEL_COLOR = {
@@ -608,6 +612,9 @@ class _ConceptSignalStrip(QFrame):
     def uses_source_ports(self) -> bool:
         return True
 
+    def uses_black_field_lumen(self) -> bool:
+        return True
+
     def uses_twinkling_star_specks(self) -> bool:
         return True
 
@@ -655,6 +662,14 @@ class _ConceptSignalStrip(QFrame):
 
         _paint_source_field_surface(painter, rect, active=bool(self._profile["total"]), fill_alpha=4, edge_alpha=12)
         phase = 0.0 if theme.reduce_motion_enabled() else self._phase
+        paint_black_field_lumen(
+            painter,
+            rect.adjusted(2.0, 2.0, -2.0, -2.0),
+            phase + 0.10,
+            tone="#D6E8EE",
+            intensity=0.48 if self._profile["total"] else 0.24,
+            upper_bias=0.26,
+        )
         paint_twinkling_star_specks(
             painter,
             rect.adjusted(16.0, 12.0, -16.0, -12.0),
@@ -869,6 +884,9 @@ class _ConceptFocusLens(QWidget):
     def uses_source_ports(self) -> bool:
         return True
 
+    def uses_black_field_lumen(self) -> bool:
+        return True
+
     def uses_twinkling_star_specks(self) -> bool:
         return True
 
@@ -978,6 +996,14 @@ class _ConceptFocusLens(QWidget):
 
         _paint_source_field_surface(painter, rect, active=not self._empty, fill_alpha=5, edge_alpha=13)
         phase = 0.0 if theme.reduce_motion_enabled() else self._phase
+        paint_black_field_lumen(
+            painter,
+            rect.adjusted(2.0, 2.0, -2.0, -2.0),
+            phase + 0.16,
+            tone=tone,
+            intensity=0.46 if not self._empty else 0.24,
+            upper_bias=0.28,
+        )
         paint_twinkling_star_specks(
             painter,
             rect.adjusted(10.0, 11.0, -10.0, -12.0),
@@ -1293,6 +1319,9 @@ class _ConceptRepairStage(QFrame):
     def uses_source_ports(self) -> bool:
         return True
 
+    def uses_black_field_lumen(self) -> bool:
+        return True
+
     def uses_twinkling_star_specks(self) -> bool:
         return True
 
@@ -1336,6 +1365,14 @@ class _ConceptRepairStage(QFrame):
 
         _paint_source_field_surface(painter, rect, active=bool(self._focus), fill_alpha=4, edge_alpha=12)
         phase = 0.0 if theme.reduce_motion_enabled() else self._phase
+        paint_black_field_lumen(
+            painter,
+            rect.adjusted(2.0, 2.0, -2.0, -2.0),
+            phase + 0.21,
+            tone=tone,
+            intensity=0.50 if self._focus else 0.24,
+            upper_bias=0.22,
+        )
         paint_twinkling_star_specks(
             painter,
             rect.adjusted(18.0, 16.0, -18.0, -16.0),
@@ -1995,6 +2032,9 @@ class KnowledgeTreeView(QWidget):
     def uses_knowledge_black_field(self) -> bool:
         return True
 
+    def uses_black_field_lumen(self) -> bool:
+        return True
+
     def uses_knowledge_motion_accents(self) -> bool:
         return True
 
@@ -2030,16 +2070,18 @@ class KnowledgeTreeView(QWidget):
         self._paint_knowledge_field_plane(painter, content)
         self._paint_knowledge_motion_accents(painter, content)
 
-        spacing = 42
+        spacing = 68
         phase_px = int(self._phase * spacing)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, False)
         for x in range(int(content.left()) - spacing + phase_px, int(content.right()) + spacing, spacing):
             for y in range(int(content.top()) + 5, int(content.bottom()), spacing):
                 pulse = (1 + math.sin(self._phase * math.tau + x * 0.017 + y * 0.023)) / 2
-                alpha = 2 + int(pulse * 5)
+                if pulse < 0.40 and (x * 7 + y * 11) % 5:
+                    continue
+                alpha = 1 + int(pulse * 4)
                 if (x * 7 + y * 11) % 19 == 0:
-                    alpha += 4
-                painter.setPen(QPen(QColor(255, 255, 255, min(alpha, 11)), 1))
+                    alpha += 3
+                painter.setPen(QPen(QColor(255, 255, 255, min(alpha, 7)), 1))
                 painter.drawPoint(QPointF(x, y))
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         painter.end()
@@ -2050,6 +2092,15 @@ class KnowledgeTreeView(QWidget):
         base.setColorAt(0.42, QColor(1, 2, 2, 250))
         base.setColorAt(1.0, QColor(0, 0, 0, 255))
         painter.fillRect(content, QBrush(base))
+        phase = 0.0 if theme.reduce_motion_enabled() else self._phase
+        paint_black_field_lumen(
+            painter,
+            content.adjusted(8.0, 6.0, -8.0, -10.0),
+            phase + 0.13,
+            tone="#D6E8EE",
+            intensity=0.78,
+            upper_bias=0.19,
+        )
 
         upper = QLinearGradient(
             QPointF(content.left() + content.width() * 0.08, content.top() + content.height() * 0.05),
@@ -2099,9 +2150,9 @@ class KnowledgeTreeView(QWidget):
             painter,
             content.adjusted(30.0, 22.0, -30.0, -24.0),
             phase + 0.05,
-            density=40,
+            density=26,
             tone="#D6E8EE",
-            signal_alpha=8,
+            signal_alpha=7,
         )
         marks = (
             (0.11, 0.16, 0.18),

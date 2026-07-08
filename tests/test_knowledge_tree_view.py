@@ -110,6 +110,7 @@ def test_knowledge_tree_signal_strip_respects_reduced_motion(monkeypatch) -> Non
     try:
         assert strip.accessibleName() == "概念修复信号带"
         assert strip.uses_source_ports()
+        assert strip.uses_black_field_lumen()
         assert strip.uses_twinkling_star_specks()
         assert strip.uses_rotating_wire_geometry()
         assert strip._profile["total"] == 2
@@ -149,6 +150,7 @@ def test_knowledge_tree_view_updates_concept_signal(monkeypatch) -> None:
         assert view._signal_strip.uses_rotating_wire_geometry()
         assert view.uses_knowledge_field_plane()
         assert view.uses_knowledge_black_field()
+        assert view.uses_black_field_lumen()
         assert view.uses_knowledge_motion_accents()
         assert view.uses_twinkling_star_specks()
         assert view.uses_rotating_wire_geometry()
@@ -167,6 +169,7 @@ def test_knowledge_tree_view_updates_concept_signal(monkeypatch) -> None:
         assert "练后结果" in view._overview.accessibleDescription()
         assert view._repair_stage.accessibleName() == "概念修复舞台"
         assert view._repair_stage.uses_source_ports()
+        assert view._repair_stage.uses_black_field_lumen()
         assert view._repair_stage.uses_twinkling_star_specks()
         assert view._repair_stage.uses_rotating_wire_geometry()
         assert "当前焦点" in view._repair_stage.accessibleDescription()
@@ -194,6 +197,7 @@ def test_knowledge_tree_view_updates_concept_signal(monkeypatch) -> None:
         assert view._inspector.accessibleName() == "概念焦点镜面板"
         assert view._inspector._lens.accessibleName() == "概念焦点镜"
         assert view._inspector._lens.uses_source_ports()
+        assert view._inspector._lens.uses_black_field_lumen()
         assert view._inspector._lens.uses_twinkling_star_specks()
         assert view._inspector._lens.uses_rotating_wire_geometry()
         assert not view._inspector._lens._empty
@@ -279,6 +283,8 @@ def test_knowledge_tree_view_source_ports_do_not_use_round_visual_language() -> 
     assert "uses_source_coordinates" in source
     assert "uses_knowledge_field_plane" in source
     assert "uses_knowledge_black_field" in source
+    assert "paint_black_field_lumen" in source
+    assert "uses_black_field_lumen" in source
     assert "uses_knowledge_motion_accents" in source
     assert "paint_twinkling_star_specks" in source
     assert "paint_rotating_wire_geometry" in source
