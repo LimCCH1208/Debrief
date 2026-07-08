@@ -71,14 +71,14 @@ class DropZone(QWidget):
 
         eyebrow = _PixelLabel("LOCAL PROJECT / INTAKE", scale=2, color=_NODE_DIM)
 
-        title = QLabel("接入项目，生成复盘路径")
+        title = QLabel("把 AI 开发记忆接成复盘路线")
         title.setAlignment(Qt.AlignmentFlag.AlignCenter)
         title.setStyleSheet(
             f"font-size: 31px; color: {theme.FG}; font-family: {theme.FONT_UI}; "
             "font-weight: 750; background: transparent;"
         )
 
-        hint = QLabel("debrief 会在本地解析代码证据与 AI 开发痕迹，生成知识负债图谱、下一节课和可练习的修复路径。")
+        hint = QLabel("拖入本地项目后，debrief 会读取代码证据与 AI 开发痕迹，整理知识负债、下一节课和可练习路径。")
         hint.setAlignment(Qt.AlignmentFlag.AlignCenter)
         hint.setWordWrap(True)
         hint.setMaximumWidth(660)

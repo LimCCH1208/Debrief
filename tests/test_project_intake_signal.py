@@ -71,7 +71,7 @@ def test_project_intake_signal_hover_exposes_ai_trace_port(monkeypatch) -> None:
 def test_drop_zone_uses_project_intake_signal(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     monkeypatch.setenv("DEBRIEF_REDUCE_MOTION", "1")
-    from PySide6.QtWidgets import QApplication
+    from PySide6.QtWidgets import QApplication, QLabel
 
     from debrief.ui.agent_discovery_view import _PixelLabel
     from debrief.ui.drop_zone import DropZone
@@ -108,6 +108,9 @@ def test_drop_zone_uses_project_intake_signal(monkeypatch) -> None:
         pixel_labels = {label.text() for label in zone.findChildren(_PixelLabel)}
         assert "LOCAL PROJECT / INTAKE" in pixel_labels
         assert "DRAG FOLDER TO START" in pixel_labels
+        labels = {label.text() for label in zone.findChildren(QLabel)}
+        assert "把 AI 开发记忆接成复盘路线" in labels
+        assert any("读取代码证据与 AI 开发痕迹" in label for label in labels)
         assert not signal._timer.isActive()
     finally:
         zone.close()
