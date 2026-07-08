@@ -704,7 +704,7 @@ class _LessonHintCommandButton(QPushButton):
 
 
 class _ParagraphWidget(_SourceFieldFrame):
-    """Step 2m: 单段 lesson 内容 + 段下方「追问这一段」按钮.
+    """Step 2m: 单段 lesson 内容 + 段下方「复盘这一段」按钮.
 
     点按钮 → emit review_requested(段 md 原文), LessonPage 接收后在本 widget
     内部插入 InlineReviewWidget (通过 insert_review_widget()).
@@ -752,8 +752,8 @@ class _ParagraphWidget(_SourceFieldFrame):
         btn_row = QHBoxLayout()
         btn_row.setContentsMargins(0, 0, 0, 0)
         btn_row.addStretch(1)
-        self._review_btn = _ParagraphReviewCommandButton("追问这一段")
-        self._review_btn.setAccessibleName("追问这一段讲解")
+        self._review_btn = _ParagraphReviewCommandButton("复盘这一段")
+        self._review_btn.setAccessibleName("复盘这一段讲解")
         self._review_btn.clicked.connect(self._on_review_clicked)
         btn_row.addWidget(self._review_btn)
         self._v.addLayout(btn_row)
@@ -766,7 +766,7 @@ class _ParagraphWidget(_SourceFieldFrame):
         if self._review_widget is not None:
             self._review_widget._input.setFocus()
             return self._review_widget
-        # 隐藏追问按钮, 避免重复触发
+        # 隐藏段落复盘按钮, 避免重复触发
         self._review_btn.hide()
         w = InlineReviewWidget(self)
         self._v.addWidget(w)
@@ -780,7 +780,7 @@ class _ParagraphWidget(_SourceFieldFrame):
             self._review_widget.setParent(None)
             self._review_widget.deleteLater()
             self._review_widget = None
-        # 再露出按钮让用户能再问
+        # 再露出按钮让用户能继续复盘
         self._review_btn.show()
 
     @property
@@ -2747,7 +2747,7 @@ class _LessonActionDock(_SourceFieldFrame):
         copy.setSpacing(3)
         title = QLabel("本课收束")
         title.setStyleSheet(f"color: {theme.FG}; font-size: 13px; font-weight: 750;")
-        detail = QLabel("继续追问，或把这条知识路径写回项目记忆。")
+        detail = QLabel("继续复盘，或把这条知识路径写回项目记忆。")
         detail.setWordWrap(True)
         detail.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 11px;")
         copy.addWidget(title)
@@ -2763,8 +2763,8 @@ class _LessonActionDock(_SourceFieldFrame):
         actions.setSpacing(10)
         actions.addStretch(1)
 
-        self._ask_btn = _LessonCommandButton("继续追问", mode="ask")
-        self._ask_btn.setAccessibleName("继续追问本课证据")
+        self._ask_btn = _LessonCommandButton("继续复盘", mode="ask")
+        self._ask_btn.setAccessibleName("继续复盘本课证据")
         self._ask_btn.clicked.connect(self.ask_requested.emit)
         actions.addWidget(self._ask_btn)
 
@@ -3337,7 +3337,7 @@ class LessonPage(QWidget):
                 bar.clicked.connect(self.code_ref_clicked)
                 self._v.addWidget(bar)
 
-        # 解释 markdown — Step 2m: 按 ## 拆段, 每段 _ParagraphWidget 带段落追问按钮.
+        # 解释 markdown — Step 2m: 按 ## 拆段, 每段 _ParagraphWidget 带段落复盘按钮.
         # 旧版整块 QTextBrowser 渲染无法在段下挂 inline review widget, 这里换成 widget list.
         paragraphs = _split_md_into_paragraphs(detail.content_md or "(暂无解释)")
         for pmd in paragraphs:
@@ -3494,7 +3494,7 @@ class LessonPage(QWidget):
     # ===================== Step 2m: 段落 inline review =====================
 
     def _on_review_requested(self, paragraph_md: str) -> None:
-        """段落 widget 的追问按钮被点击 — 在该段下方插入 InlineReviewWidget."""
+        """段落 widget 的复盘按钮被点击 — 在该段下方插入 InlineReviewWidget."""
         sender = self.sender()
         if not isinstance(sender, _ParagraphWidget):
             return
@@ -3510,7 +3510,7 @@ class LessonPage(QWidget):
                             widget: InlineReviewWidget) -> None:
         """把 inline review 请求转给外层 — 带上 lesson 标题 + 全文 + widget 引用."""
         if self._current_spec is None or self._current_detail is None:
-            widget.append_error("当前 lesson 上下文丢了, 回到课程复盘后再追问。")
+            widget.append_error("当前 lesson 上下文丢了, 回到课程复盘后再继续。")
             return
         self.inline_review_submitted.emit(
             self._current_spec.title or "",

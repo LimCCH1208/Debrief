@@ -351,7 +351,8 @@ def test_paragraph_review_command_emits_paragraph(monkeypatch) -> None:
 
     try:
         assert isinstance(widget._review_btn, _ParagraphReviewCommandButton)
-        assert widget._review_btn.accessibleName() == "追问这一段讲解"
+        assert widget._review_btn.text() == "复盘这一段"
+        assert widget._review_btn.accessibleName() == "复盘这一段讲解"
         assert widget._review_btn.uses_source_port()
         assert "message-circle" not in widget._review_btn.styleSheet()
         assert "border-width" not in widget._review_btn.styleSheet()
@@ -429,6 +430,10 @@ def test_lesson_reading_controls_source_ports_do_not_use_round_visual_language()
     assert "_paint_source_port" in combined
     assert "_paint_signal_pixel" in combined
     assert "uses_source_port" in combined
+    assert "追问这一段" not in combined
+    assert "继续追问" not in source
+    assert "复盘这一段" in combined
+    assert "继续复盘" in source
 
 
 def test_lesson_cockpit_source_nodes_do_not_use_round_or_pill_language() -> None:
@@ -545,10 +550,10 @@ def test_lesson_page_action_dock_emits_lesson_actions(monkeypatch) -> None:
     try:
         assert page._action_dock is not None
         assert page._action_dock.accessibleName() == "课程收束动作栏"
-        assert page._action_dock._ask_btn.text() == "继续追问"
+        assert page._action_dock._ask_btn.text() == "继续复盘"
         assert page._action_dock._next_btn.text() == "归档并继续"
         assert isinstance(page._action_dock._ask_btn, _LessonCommandButton)
-        assert page._action_dock._ask_btn.accessibleName() == "继续追问本课证据"
+        assert page._action_dock._ask_btn.accessibleName() == "继续复盘本课证据"
         assert page._action_dock._ask_btn._mode == "ask"
         assert page._action_dock._ask_btn.uses_source_port()
         assert page._action_dock._path.uses_source_ports()
