@@ -41,6 +41,7 @@ def test_thinking_indicator_shows_generation_stage_rail(monkeypatch) -> None:
         assert indicator.uses_source_ports()
         assert indicator.uses_generation_black_field()
         assert indicator.uses_generation_motion_accents()
+        assert indicator.uses_black_field_lumen()
         assert indicator.uses_twinkling_star_specks()
         assert indicator.uses_rotating_wire_geometry()
         assert indicator._stage_rail.uses_source_ports()
@@ -52,6 +53,7 @@ def test_thinking_indicator_shows_generation_stage_rail(monkeypatch) -> None:
         assert len(signal_cores) == 1
         assert signal_cores[0].accessibleName() == "AI 生成信号核心"
         assert signal_cores[0].uses_source_ports()
+        assert signal_cores[0].uses_black_field_lumen()
         assert signal_cores[0].uses_twinkling_star_specks()
         assert signal_cores[0].uses_rotating_wire_geometry()
         tip_fields = indicator.findChildren(_TipSourceField)
@@ -96,10 +98,17 @@ def test_thinking_indicator_queue_tracks_backend_progress(monkeypatch) -> None:
         signal_core = indicator.findChildren(_GenerationSignalCore)[0]
         assert signal_core.uses_realtime_queue()
         assert signal_core.uses_realtime_queue_motion()
+        assert signal_core.uses_backend_event_clock()
+        assert signal_core.uses_black_field_lumen()
         assert signal_core.queue_snapshot()[2] == {
             "code": "03",
             "label": "生成讲解",
             "state": "active",
+        }
+        assert signal_core.queue_event_clock() == {
+            "revision": 1,
+            "active_code": "03",
+            "chars": 1200,
         }
         assert indicator._stage_rail._active_index == 2
         assert indicator._stage_rail._stages == ["读取证据", "连接 DeepSeek", "生成讲解", "解析缓存"]
@@ -125,6 +134,11 @@ def test_thinking_indicator_queue_tracks_backend_progress(monkeypatch) -> None:
             "code": "04",
             "label": "解析缓存",
             "state": "active",
+        }
+        assert signal_core.queue_event_clock() == {
+            "revision": 2,
+            "active_code": "04",
+            "chars": 1800,
         }
         assert indicator._stage_rail._active_index == 3
         assert indicator.current_generation_progress()["chars"] == 1800
@@ -160,6 +174,10 @@ def test_thinking_indicator_source_ports_do_not_use_round_glow_language() -> Non
     for term in banned_terms:
         assert term not in source
     assert "_paint_wire_volume" not in source
+    assert "paint_black_field_lumen" in source
+    assert "uses_black_field_lumen" in source
+    assert "uses_backend_event_clock" in source
+    assert "queue_event_clock" in source
     assert "paint_twinkling_star_specks" in source
     assert "paint_rotating_wire_geometry" in source
     assert "uses_twinkling_star_specks" in source

@@ -24,7 +24,11 @@ from PySide6.QtWidgets import (
 
 from . import theme
 from .agent_discovery_view import _PixelLabel, _draw_pixel_text, _pixel_text_size
-from .visual_helpers import paint_rotating_wire_geometry, paint_twinkling_star_specks
+from .visual_helpers import (
+    paint_black_field_lumen,
+    paint_rotating_wire_geometry,
+    paint_twinkling_star_specks,
+)
 
 
 _NODE_DIM = theme.FG_FAINT
@@ -429,6 +433,9 @@ class _GenerationSignalCore(QFrame):
         super().__init__(parent)
         self._scores: dict[str, int] = {}
         self._queue_rows: list[dict[str, str]] = []
+        self._queue_revision = 0
+        self._queue_active_code = ""
+        self._queue_chars = 0
         self._phase = 0.0
         self._compact = bool(compact)
         self.setAccessibleName("AI 生成信号核心")
@@ -447,7 +454,7 @@ class _GenerationSignalCore(QFrame):
         }
         self.update()
 
-    def set_realtime_queue(self, rows: list[dict] | tuple[dict, ...]) -> None:
+    def set_realtime_queue(self, rows: list[dict] | tuple[dict, ...], *, chars: int | None = None) -> None:
         normalized: list[dict[str, str]] = []
         for index, row in enumerate(list(rows or [])[:5]):
             if not isinstance(row, dict):
@@ -463,16 +470,49 @@ class _GenerationSignalCore(QFrame):
                 "label": label,
                 "state": state,
             })
+        if chars is not None:
+            self._queue_chars = max(0, int(chars or 0))
+        if normalized != self._queue_rows:
+            self._queue_revision += 1
         self._queue_rows = normalized
+        active = next((row for row in normalized if row["state"] == "active"), None)
+        if active is None:
+            done_rows = [row for row in normalized if row["state"] == "done"]
+            active = done_rows[-1] if done_rows else (normalized[0] if normalized else None)
+        self._queue_active_code = active["code"] if active else ""
+        if normalized:
+            label = active["label"] if active else normalized[0]["label"]
+            self.setAccessibleDescription(
+                f"DeepSeek 实时队列: {label}; {self._queue_chars} chars; event {self._queue_revision:02d}"
+            )
+        self.update()
+
+    def set_realtime_chars(self, chars: int | None) -> None:
+        if chars is None:
+            return
+        self._queue_chars = max(0, int(chars or 0))
         self.update()
 
     def queue_snapshot(self) -> list[dict[str, str]]:
         return [dict(row) for row in self._queue_rows]
 
+    def queue_event_clock(self) -> dict[str, int | str]:
+        return {
+            "revision": self._queue_revision,
+            "active_code": self._queue_active_code,
+            "chars": self._queue_chars,
+        }
+
     def uses_realtime_queue(self) -> bool:
         return True
 
     def uses_realtime_queue_motion(self) -> bool:
+        return True
+
+    def uses_backend_event_clock(self) -> bool:
+        return True
+
+    def uses_black_field_lumen(self) -> bool:
         return True
 
     def set_compact(self, compact: bool) -> None:
@@ -541,6 +581,14 @@ class _GenerationSignalCore(QFrame):
 
         field = graph.adjusted(8, 12, -8, 10)
         _paint_black_field(painter, field, fill_alpha=3, frame_alpha=10, signal_alpha=9)
+        paint_black_field_lumen(
+            painter,
+            field.adjusted(2.0, 2.0, -2.0, -2.0),
+            self._phase + (self._queue_revision % 7) * 0.037,
+            tone="#D6E8EE",
+            intensity=0.54,
+            upper_bias=0.24,
+        )
         _paint_motion_specks(painter, field.adjusted(8, 8, -8, -8), self._phase + 0.35, density=16, alpha=14)
         paint_twinkling_star_specks(
             painter,
@@ -754,6 +802,17 @@ class _GenerationSignalCore(QFrame):
             scale=1,
             color=_alpha(_NODE_DIM, 170),
         )
+        clock_text = f"EVT {self._queue_revision:02d}"
+        if self._queue_active_code:
+            clock_text = f"{clock_text} / {self._queue_active_code}"
+        clock_size = _pixel_text_size(clock_text, scale=1)
+        _draw_pixel_text(
+            painter,
+            QPointF(rect.right() - clock_size.width(), rect.top()),
+            clock_text,
+            scale=1,
+            color=_alpha(_NODE_MID, 154),
+        )
 
         row_dicts = self._queue_rows or [
             {"code": "01", "label": "读取证据", "state": "done"},
@@ -764,26 +823,68 @@ class _GenerationSignalCore(QFrame):
             (str(row.get("code", "")), str(row.get("label", "")), str(row.get("state", "pending")))
             for row in row_dicts
         ]
+        if self._queue_chars:
+            chars_rect = QRectF(rect.left(), rect.top() + 17.0, rect.width(), 8.0)
+            chars_ratio = min(1.0, self._queue_chars / 2400.0)
+            chars_line = QLinearGradient(chars_rect.topLeft(), chars_rect.topRight())
+            chars_line.setColorAt(0.0, QColor(255, 255, 255, 0))
+            chars_line.setColorAt(0.32, _alpha(_NODE_MID, 28))
+            chars_line.setColorAt(0.68, _alpha(_NODE_HOT, 34))
+            chars_line.setColorAt(1.0, QColor(255, 255, 255, 0))
+            painter.setPen(QPen(QBrush(chars_line), 0.50))
+            chars_y = chars_rect.center().y()
+            painter.drawLine(QPointF(chars_rect.left(), chars_y), QPointF(chars_rect.right(), chars_y))
+            hot_x = chars_rect.left() + chars_rect.width() * chars_ratio
+            painter.setPen(QPen(_alpha(_NODE_HOT, 86), 0.76))
+            painter.drawLine(QPointF(chars_rect.left(), chars_y), QPointF(hot_x, chars_y))
+            _paint_signal_pixel(painter, QPointF(hot_x, chars_y), 1.7, _alpha(_NODE_HOT, 120))
+            _draw_pixel_text(
+                painter,
+                QPointF(rect.left(), rect.top() + 27),
+                f"{self._queue_chars} CHARS",
+                scale=1,
+                color=_alpha(_NODE_DIM, 138),
+            )
         line_x = rect.left() + 8
-        top = rect.top() + 25
-        bottom = rect.top() + 25 + (len(rows) - 1) * 26
+        top = rect.top() + (45 if self._queue_chars else 25)
+        row_step = min(26.0, max(18.0, (rect.height() - (62 if self._queue_chars else 38)) / max(1, len(rows) - 1)))
+        bottom = top + (len(rows) - 1) * row_step
         painter.setPen(QPen(QColor(255, 255, 255, 22), 1))
         painter.drawLine(QPointF(line_x, top), QPointF(line_x, bottom))
+        paint_black_field_lumen(
+            painter,
+            QRectF(rect.left(), rect.top() + 16.0, rect.width(), max(42.0, rect.height() - 34.0)),
+            self._phase + (self._queue_revision % 5) * 0.071,
+            tone="#D6E8EE",
+            intensity=0.28,
+            upper_bias=0.34,
+        )
 
         font = QFont()
         font.setPointSize(9)
         painter.setFont(font)
         for index, (code, label, state) in enumerate(rows):
-            y = top + index * 26
+            y = top + index * row_step
             active = state == "active"
             done = state == "done"
             error = state == "error"
             tone = theme.ACCENT_CORAL if error else (_NODE_HOT if active else (_NODE_MID if done else _NODE_DIM))
             if active:
+                active_field = QRectF(line_x + 11.0, y - 12.0, rect.width() - 12.0, 21.0)
+                active_wash = QLinearGradient(active_field.topLeft(), active_field.topRight())
+                active_wash.setColorAt(0.0, QColor(255, 255, 255, 0))
+                active_wash.setColorAt(0.32, _alpha(tone, 13))
+                active_wash.setColorAt(0.72, QColor(246, 248, 250, 4))
+                active_wash.setColorAt(1.0, QColor(255, 255, 255, 0))
+                painter.setPen(Qt.PenStyle.NoPen)
+                painter.setBrush(QBrush(active_wash))
+                painter.drawRect(active_field)
+            if active:
                 lane_left = line_x + 34
                 lane_right = rect.right() - 4
                 lane_y = y + 10
-                sweep_x = lane_left + max(0, lane_right - lane_left) * self._phase
+                event_phase = (self._phase + (self._queue_revision % 9) * 0.041) % 1.0
+                sweep_x = lane_left + max(0, lane_right - lane_left) * event_phase
                 painter.setPen(QPen(_alpha(tone, 28), 0.58))
                 painter.drawLine(QPointF(lane_left, lane_y), QPointF(lane_right, lane_y))
                 painter.setPen(QPen(_alpha(tone, 96), 1.0))
@@ -806,13 +907,14 @@ class _GenerationSignalCore(QFrame):
             painter.drawText(QRectF(line_x + 38, y - 10, rect.width() - 42, 18), Qt.AlignmentFlag.AlignLeft, label)
 
         total = sum(self._scores.get(key, 0) for key, _cn, _code in _SIGNAL_AXES)
-        _draw_pixel_text(
-            painter,
-            QPointF(rect.left(), rect.bottom() - 14),
-            f"VECTOR {total:02d}/25",
-            scale=1,
-            color=_alpha(_NODE_MID, 150),
-        )
+        if bottom <= rect.bottom() - 18:
+            _draw_pixel_text(
+                painter,
+                QPointF(rect.left(), rect.bottom() - 14),
+                f"VECTOR {total:02d}/25",
+                scale=1,
+                color=_alpha(_NODE_MID, 150),
+            )
 
 
 class _TipSourceField(QFrame):
@@ -955,6 +1057,9 @@ class ThinkingIndicator(QFrame):
     def uses_generation_motion_accents(self) -> bool:
         return True
 
+    def uses_black_field_lumen(self) -> bool:
+        return True
+
     def uses_twinkling_star_specks(self) -> bool:
         return True
 
@@ -967,6 +1072,14 @@ class ThinkingIndicator(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
         _paint_black_field(painter, rect, fill_alpha=4, frame_alpha=16, signal_alpha=18)
+        paint_black_field_lumen(
+            painter,
+            rect.adjusted(3.0, 3.0, -3.0, -3.0),
+            self._phase + 0.19,
+            tone="#D6E8EE",
+            intensity=0.50,
+            upper_bias=0.18,
+        )
         field = rect.adjusted(10, 10, -10, -10)
         _paint_motion_specks(painter, field, self._phase, density=26, alpha=18)
         paint_twinkling_star_specks(
@@ -1072,7 +1185,10 @@ class ThinkingIndicator(QFrame):
             self._live_tip = message
             self._tip_label.setText(message)
         if isinstance(queue, (list, tuple)):
-            self._signal_core.set_realtime_queue(queue)
+            self._signal_core.set_realtime_queue(
+                queue,
+                chars=chars if isinstance(chars, int) else None,
+            )
             labels = [
                 str(row.get("label") or "").strip()
                 for row in queue
@@ -1080,6 +1196,8 @@ class ThinkingIndicator(QFrame):
             ]
             if labels:
                 self._stages = labels
+        elif isinstance(chars, int):
+            self._signal_core.set_realtime_chars(chars)
         if isinstance(event.get("scores"), dict):
             self._signal_core.set_scores(event["scores"])
         if event.get("active_index") is not None:
