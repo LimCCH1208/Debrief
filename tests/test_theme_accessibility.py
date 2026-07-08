@@ -101,6 +101,7 @@ def test_visual_helpers_use_shared_starfield_and_wire_geometry() -> None:
     assert "paint_micro_scene_accents" in source
     assert "def paint_ambient_specks" not in source
     assert "def paint_wire_prism" not in source
+    assert "prism" not in source.lower()
     assert "paint_twinkling_star_specks(" in source[source.index("def paint_micro_scene_accents"):]
     assert "paint_rotating_wire_geometry(" in source[source.index("def paint_micro_scene_accents"):]
 

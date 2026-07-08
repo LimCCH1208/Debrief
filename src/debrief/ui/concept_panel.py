@@ -1083,7 +1083,7 @@ class ConceptPanel(QWidget):
             density=18,
             tone=theme.ACCENT_CYAN,
             signal_alpha=9,
-            prism=True,
+            wire_volume=True,
             scan=True,
         )
         paint_twinkling_star_specks(

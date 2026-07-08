@@ -137,7 +137,7 @@ def paint_micro_scene_accents(
     tone: str | QColor = "#B7BFC8",
     density: int = 18,
     signal_alpha: int = 12,
-    prism: bool = True,
+    wire_volume: bool = True,
     scan: bool = True,
 ) -> None:
     """Paint shared low-power star specks, sweep light, and optional wire volume."""
@@ -170,15 +170,15 @@ def paint_micro_scene_accents(
             QPointF(sweep_x + rect.width() * 0.13, rect.bottom() - 5.0),
         )
 
-    if prism and rect.width() > 150 and rect.height() > 72:
-        prism_span = min(34.0, max(18.0, min(rect.width(), rect.height()) * 0.16))
+    if wire_volume and rect.width() > 150 and rect.height() > 72:
+        volume_span = min(34.0, max(18.0, min(rect.width(), rect.height()) * 0.16))
         paint_rotating_wire_geometry(
             painter,
             QRectF(
-                rect.right() - prism_span - 14.0,
+                rect.right() - volume_span - 14.0,
                 rect.top() + 11.0,
-                prism_span,
-                prism_span * 0.82,
+                volume_span,
+                volume_span * 0.82,
             ),
             local_phase + 0.23,
             tone=tone,

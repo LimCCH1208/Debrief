@@ -1368,7 +1368,7 @@ class ChatPanel(QWidget):
             density=16,
             tone=theme.ACCENT_CYAN,
             signal_alpha=8,
-            prism=True,
+            wire_volume=True,
             scan=True,
         )
         paint_twinkling_star_specks(

@@ -157,6 +157,7 @@ def test_agent_discovery_source_fields_do_not_use_orbit_or_glow_language() -> No
     assert "Material" not in source
     assert "glow" not in source
     assert "orbit" not in source
+    assert "prism" not in source.lower()
     assert "_paint_product_surface" not in source
     assert "AgentCard" not in source
     assert "_cards" not in source

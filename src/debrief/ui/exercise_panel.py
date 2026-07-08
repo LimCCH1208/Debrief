@@ -1683,7 +1683,7 @@ class ExercisePanel(QWidget):
             density=16,
             tone=theme.ACCENT_CYAN,
             signal_alpha=8,
-            prism=False,
+            wire_volume=False,
             scan=True,
         )
         paint_twinkling_star_specks(
