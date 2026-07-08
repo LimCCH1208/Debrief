@@ -32,8 +32,10 @@ def test_agent_discovery_shows_designed_empty_state(monkeypatch) -> None:
         assert view._hero_signal.uses_source_ports()
         assert view._hero_signal.uses_grazing_light_field()
         assert view._hero_signal.uses_micro_motion_details()
+        assert view._hero_signal.uses_quiet_hero_signal_field()
         assert view.uses_micro_motion_details()
         assert view.uses_black_field_lumen()
+        assert view.uses_quiet_hero_stage()
         assert view._empty_state._memory_trace.uses_source_ports()
         assert "本地项目记忆汇入" in view._hero_signal.accessibleDescription()
         pixel_labels = {label.text() for label in view.findChildren(_PixelLabel)}
@@ -143,6 +145,8 @@ def test_agent_discovery_source_fields_do_not_use_orbit_or_glow_language() -> No
     assert "uses_protocol_genome_weave" in source
     assert "uses_source_recognition_plane" in source
     assert "uses_agentic_black_field" in source
+    assert "uses_quiet_hero_signal_field" in source
+    assert "uses_quiet_hero_stage" in source
     assert "_paint_agentic_black_field" in source
     assert "_paint_signal_specks" in source
     assert "_paint_wire_volume" not in source
