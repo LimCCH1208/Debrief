@@ -104,6 +104,9 @@ class ProjectIntakeSignal(QFrame):
     def uses_source_ports(self) -> bool:
         return True
 
+    def uses_intake_prism_field(self) -> bool:
+        return True
+
     def set_active(self, active: bool) -> None:
         self._active = bool(active)
         self.setAccessibleDescription(
@@ -177,6 +180,7 @@ class ProjectIntakeSignal(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 4.5, -0.5, -4.5)
         self._paint_shell(painter, rect)
+        self._paint_intake_prism_field(painter, rect)
 
         compact = self._compact or rect.width() < 660
         if compact:
@@ -219,6 +223,94 @@ class ProjectIntakeSignal(QFrame):
             1.7,
             QColor(242, 245, 248, 46 if self._active else 20),
         )
+
+    def _paint_intake_prism_field(self, painter: QPainter, rect: QRectF) -> None:
+        phase = 0.0 if theme.reduce_motion_enabled() or not self._active else self._phase
+        field = rect.adjusted(10, 8, -10, -10)
+        span = field.width()
+        depth_line = QLinearGradient(
+            QPointF(field.left() + span * 0.20, field.top() + field.height() * 0.18),
+            QPointF(field.right() - span * 0.08, field.bottom() - field.height() * 0.16),
+        )
+        depth_line.setColorAt(0.0, QColor(255, 255, 255, 0))
+        depth_line.setColorAt(0.48, QColor(214, 232, 238, 9 if self._active else 4))
+        depth_line.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(QBrush(depth_line), 0.42))
+        for index in range(3):
+            offset = index * field.height() * 0.14
+            painter.drawLine(
+                QPointF(field.left() + span * (0.22 + index * 0.04), field.top() + offset),
+                QPointF(field.right() - span * (0.10 + index * 0.03), field.bottom() - offset * 0.55),
+            )
+
+        drift = int(phase * 53)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, False)
+        painter.setPen(Qt.PenStyle.NoPen)
+        for y in range(int(field.top()) + 7, int(field.bottom()) - 6, 17 if self._compact else 22):
+            for x in range(int(field.left()) + 7, int(field.right()) - 6, 29 if self._compact else 37):
+                checksum = (x * 11 + y * 19 + drift) % 113
+                if checksum in {0, 31, 79}:
+                    painter.setBrush(QColor(246, 248, 250, 4 + checksum % 7))
+                    painter.drawRect(QRectF(x, y, 1.0, 1.0))
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+
+        scale = 22 if self._compact else 30
+        center = QPointF(
+            field.right() - span * (0.12 if self._compact else 0.10),
+            field.top() + field.height() * (0.36 if self._compact else 0.32),
+        )
+        self._paint_wire_prism(painter, center=center, scale=scale, phase=(phase + 0.23) % 1.0)
+
+    def _paint_wire_prism(self, painter: QPainter, *, center: QPointF, scale: float, phase: float) -> None:
+        angle = phase * math.tau
+        ca = math.cos(angle)
+        sa = math.sin(angle)
+        points_3d = (
+            (-0.96, -0.55, -0.70),
+            (0.96, -0.55, -0.70),
+            (-0.96, 0.55, -0.70),
+            (0.96, 0.55, -0.70),
+            (-0.66, -0.38, 0.70),
+            (0.66, -0.38, 0.70),
+            (-0.66, 0.38, 0.70),
+            (0.66, 0.38, 0.70),
+        )
+        projected: list[tuple[QPointF, float]] = []
+        for x, y, z in points_3d:
+            rotated_x = x * ca - z * sa
+            depth = x * sa + z * ca
+            projected.append((
+                QPointF(center.x() + rotated_x * scale, center.y() + (y * 0.78 - depth * 0.28) * scale),
+                depth,
+            ))
+
+        edges = (
+            (0, 1),
+            (1, 3),
+            (3, 2),
+            (2, 0),
+            (4, 5),
+            (5, 7),
+            (7, 6),
+            (6, 4),
+            (0, 4),
+            (1, 5),
+            (2, 6),
+            (3, 7),
+        )
+        for start, end in edges:
+            point_a, depth_a = projected[start]
+            point_b, depth_b = projected[end]
+            depth = (depth_a + depth_b) / 2
+            alpha = 6 + int((depth + 1.0) * 7)
+            painter.setPen(QPen(QColor(214, 232, 238, max(4, min(alpha, 24))), 0.50))
+            painter.drawLine(point_a, point_b)
+        painter.setPen(Qt.PenStyle.NoPen)
+        for point, depth in projected:
+            alpha = 8 + int((depth + 1.0) * 8)
+            painter.setBrush(QColor(246, 248, 250, max(7, min(alpha, 28))))
+            painter.drawRect(QRectF(point.x() - 0.9, point.y() - 0.9, 1.8, 1.8))
 
     def _paint_compact(self, painter: QPainter, rect: QRectF) -> None:
         copy_w = min(236.0, max(176.0, rect.width() * 0.35))

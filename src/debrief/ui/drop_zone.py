@@ -110,6 +110,9 @@ class DropZone(QWidget):
     def uses_black_field_coordinates(self) -> bool:
         return True
 
+    def uses_intake_prism_field(self) -> bool:
+        return self._signal.uses_intake_prism_field()
+
     def showEvent(self, event):  # noqa: N802 - Qt override
         super().showEvent(event)
         self._sync_timer()
@@ -122,6 +125,7 @@ class DropZone(QWidget):
     def set_animation_phase(self, phase: float) -> None:
         """Set deterministic animation phase for UI audit screenshots."""
         self._phase = phase % 1.0
+        self._signal.set_animation_phase(self._phase)
         self.update()
 
     def _sync_timer(self) -> None:
