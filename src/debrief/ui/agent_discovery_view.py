@@ -1085,6 +1085,9 @@ class _AgentGlyph(QFrame):
     def uses_protocol_genome_weave(self) -> bool:
         return True
 
+    def uses_source_recognition_plane(self) -> bool:
+        return True
+
     def uses_twinkling_star_specks(self) -> bool:
         return True
 
@@ -1218,6 +1221,7 @@ class _AgentGlyph(QFrame):
 
         self._paint_source_lattice(painter, port, intensity, phase)
         self._paint_protocol_rangefinder(painter, port, center, intensity, phase)
+        self._paint_source_recognition_plane(painter, port, center, intensity, phase)
         self._draw_protocol_signature(painter, port, intensity, phase)
         paint_rotating_wire_geometry(
             painter,
@@ -1252,7 +1256,7 @@ class _AgentGlyph(QFrame):
 
         painter.save()
         painter.translate(center)
-        painter.scale(1.28, 1.28)
+        painter.scale(1.52, 1.52)
         painter.translate(-center)
         self._draw_protocol_sigil(painter, center, intensity)
         painter.restore()
@@ -1568,6 +1572,86 @@ class _AgentGlyph(QFrame):
         painter.setPen(QPen(QColor(246, 248, 250, int(5 + intensity * 10)), 0.32))
         painter.drawLine(QPointF(shell.left() + 8.0, field.center().y()), QPointF(field.left(), field.center().y()))
         painter.drawLine(QPointF(field.right(), field.center().y()), QPointF(shell.right() - 8.0, field.center().y()))
+        painter.restore()
+
+    def _paint_source_recognition_plane(
+        self,
+        painter: QPainter,
+        port: QRectF,
+        center: QPointF,
+        intensity: float,
+        phase: float,
+    ) -> None:
+        accent = QColor(_agent_accent(self._agent_id))
+        seed = _agent_signature_seed(self._agent_id)
+        plane = QRectF(center.x() - 43.0, center.y() - 30.0, 86.0, 60.0)
+        inner = QRectF(center.x() - 28.0, center.y() - 22.0, 56.0, 44.0)
+
+        painter.save()
+        veil = QLinearGradient(plane.topLeft(), plane.bottomRight())
+        veil.setColorAt(0.0, QColor(0, 0, 0, int(42 + intensity * 22)))
+        veil.setColorAt(0.48, QColor(8, 10, 11, int(110 + intensity * 36)))
+        veil.setColorAt(1.0, QColor(0, 0, 0, int(56 + intensity * 24)))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QBrush(veil))
+        painter.drawRect(plane)
+
+        trace = QLinearGradient(plane.topLeft(), plane.topRight())
+        trace.setColorAt(0.0, QColor(255, 255, 255, 0))
+        trace.setColorAt(0.26, QColor(246, 248, 250, int(10 + intensity * 20)))
+        trace.setColorAt(0.52, _with_alpha(accent, int(12 + intensity * 24)))
+        trace.setColorAt(0.78, QColor(246, 248, 250, int(7 + intensity * 15)))
+        trace.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(QBrush(trace), 0.56))
+        painter.drawLine(QPointF(plane.left() + 5.0, plane.top() + 5.0), QPointF(plane.right() - 5.0, plane.top() + 5.0))
+        painter.drawLine(QPointF(plane.left() + 8.0, plane.bottom() - 5.0), QPointF(plane.right() - 8.0, plane.bottom() - 5.0))
+
+        _paint_field_brackets(
+            painter,
+            inner,
+            color=QColor(246, 248, 250, int(28 + intensity * 44)),
+            length=8.0,
+            width=0.48,
+        )
+
+        scan_t = 0.42 if theme.reduce_motion_enabled() else (phase + seed / 17.0) % 1.0
+        scan_x = inner.left() + inner.width() * scan_t
+        scan = QLinearGradient(QPointF(scan_x, inner.top()), QPointF(scan_x, inner.bottom()))
+        scan.setColorAt(0.0, QColor(255, 255, 255, 0))
+        scan.setColorAt(0.46, _with_alpha(accent, int(18 + intensity * 36)))
+        scan.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(scan), 0.52))
+        painter.drawLine(QPointF(scan_x, inner.top() + 3.0), QPointF(scan_x, inner.bottom() - 3.0))
+
+        horizon_y = center.y() + math.sin(phase * math.tau * 0.34 + seed) * 1.3
+        horizon = QLinearGradient(QPointF(plane.left() + 6.0, horizon_y), QPointF(plane.right() - 6.0, horizon_y))
+        horizon.setColorAt(0.0, QColor(255, 255, 255, 0))
+        horizon.setColorAt(0.44, QColor(246, 248, 250, int(16 + intensity * 30)))
+        horizon.setColorAt(0.58, _with_alpha(accent, int(12 + intensity * 26)))
+        horizon.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(horizon), 0.62))
+        painter.drawLine(QPointF(plane.left() + 6.0, horizon_y), QPointF(plane.right() - 6.0, horizon_y))
+
+        painter.setPen(Qt.PenStyle.NoPen)
+        for index in range(7):
+            value = ((seed + 2) * (index + 3)) % 9
+            height = 3.0 + value * 0.92
+            x = plane.left() + 12.0 + index * 8.8
+            y = plane.bottom() - 13.0 - height
+            alpha = int(12 + intensity * 22 + (index == seed % 7) * 28)
+            painter.setBrush(_with_alpha(accent if index == seed % 7 else theme.FG, alpha))
+            painter.drawRect(QRectF(x, y, 1.15, height))
+
+        code = _agent_code(self._agent_id)
+        mark_size = _pixel_text_size(code, scale=1)
+        _draw_pixel_text(
+            painter,
+            QPointF(inner.right() - mark_size.width() - 3.0, inner.bottom() - mark_size.height() - 2.0),
+            code,
+            scale=1,
+            color=_with_alpha(theme.FG, int(52 + intensity * 70)),
+        )
         painter.restore()
 
     def _paint_edge_lit_signature_lens(
