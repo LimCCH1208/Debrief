@@ -179,6 +179,66 @@ def _paint_code_density_rail(
     painter.restore()
 
 
+def _paint_current_line_rangefinder(
+    painter: QPainter,
+    rect: QRectF,
+    caret: QRectF,
+    phase: float,
+) -> None:
+    if not caret.isValid() or not rect.contains(caret.center()):
+        return
+    line_y = caret.center().y()
+    column_x = caret.left() + max(1.0, caret.width() / 2)
+    field = QRectF(rect.left() + 10.0, line_y - 12.0, rect.width() - 28.0, 24.0)
+    if field.width() < 80:
+        return
+
+    painter.save()
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+
+    row_top = QLinearGradient(field.topLeft(), field.topRight())
+    row_top.setColorAt(0.0, QColor(255, 255, 255, 0))
+    row_top.setColorAt(0.22, QColor(246, 248, 250, 10))
+    row_top.setColorAt(0.52, QColor(214, 232, 238, 14))
+    row_top.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setPen(QPen(QBrush(row_top), 0.42))
+    painter.drawLine(QPointF(field.left(), field.top()), QPointF(field.right(), field.top()))
+
+    row_bottom = QLinearGradient(field.bottomLeft(), field.bottomRight())
+    row_bottom.setColorAt(0.0, QColor(255, 255, 255, 0))
+    row_bottom.setColorAt(0.46, QColor(246, 248, 250, 12))
+    row_bottom.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setPen(QPen(QBrush(row_bottom), 0.36))
+    painter.drawLine(QPointF(field.left(), field.bottom()), QPointF(field.right(), field.bottom()))
+
+    column = QLinearGradient(QPointF(column_x, field.top() - 22.0), QPointF(column_x, field.bottom() + 22.0))
+    column.setColorAt(0.0, QColor(255, 255, 255, 0))
+    column.setColorAt(0.44, QColor(214, 232, 238, 28))
+    column.setColorAt(0.56, QColor(246, 248, 250, 36))
+    column.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setPen(QPen(QBrush(column), 0.46))
+    painter.drawLine(QPointF(column_x, field.top() - 22.0), QPointF(column_x, field.bottom() + 22.0))
+
+    tick_alpha = 26
+    painter.setPen(QPen(QColor(246, 248, 250, tick_alpha), 0.36))
+    for ratio in (0.18, 0.34, 0.50, 0.66, 0.82):
+        x = field.left() + field.width() * ratio
+        painter.drawLine(QPointF(x, line_y - 3.0), QPointF(x, line_y + 3.0))
+
+    scan_x = field.left() + field.width() * ((phase * 0.64 + 0.18) % 1.0)
+    packet = QLinearGradient(QPointF(scan_x - 26.0, field.top()), QPointF(scan_x + 26.0, field.bottom()))
+    packet.setColorAt(0.0, QColor(255, 255, 255, 0))
+    packet.setColorAt(0.52, QColor(214, 232, 238, 22))
+    packet.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setPen(QPen(QBrush(packet), 0.42))
+    painter.drawLine(QPointF(scan_x - 16.0, field.top() + 2.0), QPointF(scan_x + 16.0, field.bottom() - 2.0))
+
+    painter.setPen(Qt.PenStyle.NoPen)
+    _paint_signal_pixel(painter, QPointF(column_x, line_y), 2.0, QColor(246, 248, 250, 118))
+    _paint_signal_pixel(painter, QPointF(scan_x, line_y), 1.35, QColor(214, 232, 238, 72))
+    painter.restore()
+
+
 def _code_editor_viewport_qss() -> str:
     return (
         f"QPlainTextEdit {{ background: {theme.EDITOR_BG_QSS}; color: {theme.FG}; "
@@ -345,6 +405,9 @@ class CodeEditor(QPlainTextEdit):
         return True
 
     def uses_code_density_rail(self) -> bool:
+        return True
+
+    def uses_current_line_rangefinder(self) -> bool:
         return True
 
     def set_animation_phase(self, phase: float) -> None:
@@ -536,6 +599,7 @@ class CodeEditor(QPlainTextEdit):
 
         caret = QRectF(self.cursorRect(self.textCursor()))
         if caret.isValid() and rect.contains(caret.center()):
+            _paint_current_line_rangefinder(painter, rect, caret, self._ambient_phase)
             line_center_y = caret.center().y()
             source_x = rect.left() + 7.0
             target_x = rect.right() - 16.0
