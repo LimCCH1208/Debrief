@@ -197,9 +197,9 @@ def test_shell_command_rail_emits_global_actions(monkeypatch) -> None:
         assert rail._reimport_btn.uses_spacious_command_node()
         assert rail._settings_btn.uses_command_focus_plane()
         assert rail._reimport_btn.uses_command_focus_plane()
-        assert rail.minimumHeight() >= 62
-        assert rail._settings_btn.sizeHint().width() >= 164
-        assert rail._settings_btn.sizeHint().height() >= 46
+        assert 42 <= rail.minimumHeight() <= 52
+        assert 118 <= rail._settings_btn.sizeHint().width() <= 136
+        assert rail._settings_btn.sizeHint().height() <= 38
         assert rail._settings_btn.uses_twinkling_star_specks()
         assert rail._reimport_btn.uses_twinkling_star_specks()
         assert rail._settings_btn.uses_rotating_micro_geometry()

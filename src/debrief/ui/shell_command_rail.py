@@ -35,12 +35,12 @@ class _ShellCommandButton(QToolButton):
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
         self.setAutoRaise(True)
-        self.setMinimumHeight(46)
-        self.setMaximumHeight(48)
+        self.setMinimumHeight(34)
+        self.setMaximumHeight(38)
         self.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
         self.setStyleSheet(
             "QToolButton#ShellCommandButton { background: transparent; border: none; "
-            f"color: {theme.FG_DIM}; padding: 0 22px; font-size: 11px; font-weight: 680; "
+            f"color: {theme.FG_DIM}; padding: 0 16px; font-size: 10px; font-weight: 660; "
             f"font-family: {theme.FONT_MONO}; }}"
             f"QToolButton#ShellCommandButton:hover {{ color: {theme.FG}; }}"
             f"QToolButton#ShellCommandButton:pressed {{ color: {theme.FG_FAINT}; }}"
@@ -72,55 +72,49 @@ class _ShellCommandButton(QToolButton):
         self.update()
 
     def sizeHint(self) -> QSize:
-        return QSize(max(164, len(self.text()) * 14 + 92), 46)
+        return QSize(max(126, len(self.text()) * 11 + 76), 36)
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-        rect = QRectF(self.rect()).adjusted(0.5, 4.0, -0.5, -4.0)
+        rect = QRectF(self.rect()).adjusted(0.5, 3.5, -0.5, -3.5)
         engaged = self.underMouse() or self.hasFocus() or self.isDown()
         pressed = self.isDown()
 
         fill = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        fill.setColorAt(0.0, QColor(255, 255, 255, 8 if engaged else 2))
-        fill.setColorAt(0.44, QColor(174, 231, 255, 5 if engaged else 1))
-        fill.setColorAt(1.0, QColor(0, 0, 0, 28 if pressed else 20))
+        fill.setColorAt(0.0, QColor(255, 255, 255, 5 if engaged else 1))
+        fill.setColorAt(0.44, QColor(174, 231, 255, 3 if engaged else 0))
+        fill.setColorAt(1.0, QColor(0, 0, 0, 22 if pressed else 14))
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QBrush(fill))
         painter.drawRect(rect.adjusted(1.0, 1.0, -1.0, -1.0))
 
-        edge_alpha = 42 if engaged else 18
-        painter.setPen(QPen(QColor(255, 255, 255, edge_alpha), 0.56))
+        edge_alpha = 28 if engaged else 8
+        painter.setPen(QPen(QColor(255, 255, 255, edge_alpha), 0.46))
         painter.drawLine(QPointF(rect.left() + 8, rect.top()), QPointF(rect.right() - 8, rect.top()))
-        painter.setPen(QPen(QColor(174, 231, 255, 18 if engaged else 6), 0.5))
+        painter.setPen(QPen(QColor(174, 231, 255, 11 if engaged else 3), 0.38))
         painter.drawLine(QPointF(rect.left() + 8, rect.bottom()), QPointF(rect.right() - 8, rect.bottom()))
-        painter.setPen(QPen(QColor(255, 255, 255, 18 if engaged else 6), 0.42))
-        painter.drawLine(QPointF(rect.left() + 32, rect.top() + 5), QPointF(rect.left() + 32, rect.bottom() - 5))
-        painter.setPen(QPen(QColor(255, 255, 255, 9 if engaged else 3), 0.46))
-        painter.drawLine(QPointF(rect.left() + 46, rect.center().y()), QPointF(rect.right() - 14, rect.center().y()))
+        painter.setPen(QPen(QColor(255, 255, 255, 10 if engaged else 3), 0.32))
+        painter.drawLine(QPointF(rect.left() + 27, rect.top() + 5), QPointF(rect.left() + 27, rect.bottom() - 5))
+        if engaged:
+            painter.setPen(QPen(QColor(255, 255, 255, 7), 0.34))
+            painter.drawLine(QPointF(rect.left() + 40, rect.center().y()), QPointF(rect.right() - 12, rect.center().y()))
 
         if engaged:
             _paint_twinkling_star_specks(
                 painter,
                 rect.adjusted(7.0, 3.0, -7.0, -3.0),
                 self._phase + 0.46,
-                density=4,
+                density=2,
                 tone="#8CB7D2",
-                signal_alpha=13,
-            )
-            _paint_rotating_wire_geometry(
-                painter,
-                QRectF(rect.right() - 24.0, rect.center().y() - 6.0, 13.0, 12.0),
-                self._phase + 0.12,
-                tone="#D6E8EE",
-                alpha=9,
+                signal_alpha=8,
             )
 
-        port = QRectF(rect.left() + 9, rect.center().y() - 5.0, 10, 10)
-        painter.setPen(QPen(QColor(238, 242, 244, 80 if engaged else 34), 0.52))
-        painter.setBrush(QColor(238, 242, 244, 28 if engaged else 12))
+        port = QRectF(rect.left() + 8, rect.center().y() - 4.0, 8, 8)
+        painter.setPen(QPen(QColor(238, 242, 244, 58 if engaged else 24), 0.42))
+        painter.setBrush(QColor(238, 242, 244, 18 if engaged else 6))
         painter.drawRect(port)
-        glyph = QRectF(rect.left() + 23, rect.center().y() - 7.4, 15.0, 14.8)
+        glyph = QRectF(rect.left() + 20, rect.center().y() - 6.2, 12.4, 12.4)
         self._paint_command_glyph(painter, glyph, engaged=engaged)
 
         font = painter.font()
@@ -128,36 +122,39 @@ class _ShellCommandButton(QToolButton):
         font.setPointSize(7)
         font.setBold(True)
         painter.setFont(font)
-        painter.setPen(QColor(246, 248, 250, 176 if engaged else 86))
+        painter.setPen(QColor(246, 248, 250, 160 if engaged else 82))
         painter.drawText(
-            QRectF(rect.left() + 50, rect.top() + 5, rect.width() - 60, 10),
+            QRectF(rect.left() + 39, rect.top() + 5, rect.width() - 48, 10),
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
             self._command_code,
         )
 
+        if not engaged:
+            painter.end()
+            return
+
         label_font = painter.font()
         label_font.setFamily(theme.FONT_UI.split(",")[0].strip(' "'))
-        label_font.setPointSize(8)
+        label_font.setPointSize(7)
         label_font.setBold(True)
         painter.setFont(label_font)
-        painter.setPen(QColor(theme.FG if engaged else theme.FG_DIM))
+        painter.setPen(QColor(theme.FG_DIM))
         painter.drawText(
-            QRectF(rect.left() + 50, rect.top() + 21, rect.width() - 60, 13),
+            QRectF(rect.left() + 39, rect.top() + 20, rect.width() - 48, 11),
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
             self.text(),
         )
 
-        if engaged:
-            signal_x = rect.left() + 8.0 + (rect.width() - 16.0) * self._phase
-            scan = QLinearGradient(QPointF(signal_x - 24.0, rect.bottom()), QPointF(signal_x + 24.0, rect.bottom()))
-            scan.setColorAt(0.0, QColor(255, 255, 255, 0))
-            scan.setColorAt(0.5, QColor(214, 232, 238, 68))
-            scan.setColorAt(1.0, QColor(255, 255, 255, 0))
-            painter.setPen(QPen(QBrush(scan), 0.64))
-            painter.drawLine(
-                QPointF(signal_x - 24.0, rect.bottom() - 0.6),
-                QPointF(signal_x + 24.0, rect.bottom() - 0.6),
-            )
+        signal_x = rect.left() + 8.0 + (rect.width() - 16.0) * self._phase
+        scan = QLinearGradient(QPointF(signal_x - 20.0, rect.bottom()), QPointF(signal_x + 20.0, rect.bottom()))
+        scan.setColorAt(0.0, QColor(255, 255, 255, 0))
+        scan.setColorAt(0.5, QColor(214, 232, 238, 46))
+        scan.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(scan), 0.48))
+        painter.drawLine(
+            QPointF(signal_x - 20.0, rect.bottom() - 0.6),
+            QPointF(signal_x + 20.0, rect.bottom() - 0.6),
+        )
         painter.end()
 
     def _paint_command_glyph(self, painter: QPainter, rect: QRectF, *, engaged: bool) -> None:
@@ -287,8 +284,8 @@ class ShellCommandRail(QFrame):
         self._timer.timeout.connect(self._advance)
         self.setObjectName("ShellCommandRail")
         self.setAccessibleName("debrief 顶部命令源线")
-        self.setMinimumHeight(62)
-        self.setMaximumHeight(70)
+        self.setMinimumHeight(46)
+        self.setMaximumHeight(52)
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, False)
         self.setStyleSheet(
             "QFrame#ShellCommandRail { background: transparent; border: none; }"
@@ -296,23 +293,23 @@ class ShellCommandRail(QFrame):
         )
 
         root = QHBoxLayout(self)
-        root.setContentsMargins(30, 8, 30, 8)
-        root.setSpacing(18)
+        root.setContentsMargins(28, 6, 28, 6)
+        root.setSpacing(14)
 
         self._mark = _ShellCommandMark()
         root.addWidget(self._mark, 0, Qt.AlignmentFlag.AlignVCenter)
 
         copy = QHBoxLayout()
         copy.setContentsMargins(0, 0, 0, 0)
-        copy.setSpacing(8)
+        copy.setSpacing(7)
         self._title = QLabel("DEBRIEF")
         self._title.setStyleSheet(
-            f"color: {theme.FG}; font-size: 12px; font-weight: 760; font-family: {theme.FONT_MONO};"
+            f"color: {theme.FG}; font-size: 11px; font-weight: 740; font-family: {theme.FONT_MONO};"
         )
         copy.addWidget(self._title, 0, Qt.AlignmentFlag.AlignVCenter)
         self._route = QLabel("PROJECT MEMORY / AI TRACE / REVIEW ROUTE")
         self._route.setStyleSheet(
-            f"color: {theme.FG_FAINT}; font-size: 10px; font-weight: 680; font-family: {theme.FONT_MONO};"
+            f"color: {theme.FG_FAINT}; font-size: 9px; font-weight: 650; font-family: {theme.FONT_MONO};"
         )
         copy.addWidget(self._route, 0, Qt.AlignmentFlag.AlignVCenter)
         root.addLayout(copy, 0)
@@ -401,9 +398,9 @@ class ShellCommandRail(QFrame):
             painter,
             rect.adjusted(26.0, 6.0, -26.0, -6.0),
             phase + 0.37,
-            density=18,
+            density=8,
             tone="#8CB7D2",
-            signal_alpha=13,
+            signal_alpha=7,
         )
 
         top = QLinearGradient(
@@ -411,10 +408,10 @@ class ShellCommandRail(QFrame):
             QPointF(rect.right() - 20, rect.top() + 0.8),
         )
         top.setColorAt(0.0, QColor(255, 255, 255, 0))
-        top.setColorAt(0.32, QColor(255, 255, 255, 5))
-        top.setColorAt(0.68, QColor(174, 231, 255, 4))
+        top.setColorAt(0.32, QColor(255, 255, 255, 2))
+        top.setColorAt(0.68, QColor(174, 231, 255, 2))
         top.setColorAt(1.0, QColor(255, 255, 255, 0))
-        painter.setPen(QPen(QBrush(top), 0.5))
+        painter.setPen(QPen(QBrush(top), 0.36))
         painter.drawLine(
             QPointF(rect.left() + 20, rect.top() + 0.8),
             QPointF(rect.right() - 20, rect.top() + 0.8),
@@ -425,35 +422,20 @@ class ShellCommandRail(QFrame):
             QPointF(rect.right() - 20, rect.bottom() - 0.8),
         )
         bottom.setColorAt(0.0, QColor(255, 255, 255, 0))
-        bottom.setColorAt(0.24, QColor(255, 255, 255, 9))
-        bottom.setColorAt(0.74, QColor(174, 231, 255, 7))
+        bottom.setColorAt(0.24, QColor(255, 255, 255, 5))
+        bottom.setColorAt(0.74, QColor(174, 231, 255, 4))
         bottom.setColorAt(1.0, QColor(255, 255, 255, 0))
-        painter.setPen(QPen(QBrush(bottom), 0.58))
+        painter.setPen(QPen(QBrush(bottom), 0.42))
         painter.drawLine(
             QPointF(rect.left() + 20, rect.bottom() - 0.8),
             QPointF(rect.right() - 20, rect.bottom() - 0.8),
         )
 
         painter.setPen(Qt.PenStyle.NoPen)
-        for x in range(int(rect.left()) + 30, int(rect.right()) - 24, 54):
-            painter.setBrush(QColor(255, 255, 255, 4))
+        for x in range(int(rect.left()) + 30, int(rect.right()) - 24, 86):
+            painter.setBrush(QColor(255, 255, 255, 2))
             painter.drawRect(QRectF(x, rect.center().y() - 0.5, 1.0, 1.0))
 
-        if rect.width() > 900:
-            _paint_rotating_wire_geometry(
-                painter,
-                QRectF(rect.right() - 330.0, rect.center().y() - 9.0, 27.0, 18.0),
-                phase + 0.31,
-                tone="#D6E8EE",
-                alpha=11,
-            )
-            _paint_rotating_wire_geometry(
-                painter,
-                QRectF(rect.right() - 250.0, rect.center().y() - 8.0, 22.0, 16.0),
-                phase + 0.62,
-                tone="#F3F1EA",
-                alpha=8,
-            )
         self._paint_command_dock_light_path(painter, rect)
 
         signal_x = rect.left() + 42.0 + (rect.width() - 84.0) * phase
@@ -462,9 +444,9 @@ class ShellCommandRail(QFrame):
             QPointF(signal_x + 54.0, rect.bottom() - 0.8),
         )
         scan.setColorAt(0.0, QColor(255, 255, 255, 0))
-        scan.setColorAt(0.5, QColor(214, 232, 238, 18))
+        scan.setColorAt(0.5, QColor(214, 232, 238, 9))
         scan.setColorAt(1.0, QColor(255, 255, 255, 0))
-        painter.setPen(QPen(QBrush(scan), 0.5))
+        painter.setPen(QPen(QBrush(scan), 0.34))
         painter.drawLine(
             QPointF(signal_x - 54.0, rect.bottom() - 0.8),
             QPointF(signal_x + 54.0, rect.bottom() - 0.8),
@@ -478,33 +460,33 @@ class ShellCommandRail(QFrame):
             return
         left = min(cell.left() for cell in cells) - 18.0
         right = max(cell.right() for cell in cells) + 14.0
-        y = rect.center().y() + 16.0
+        y = rect.bottom() - 8.0
         if right <= left + 24.0:
             return
 
         runway = QLinearGradient(QPointF(left, y), QPointF(right, y))
         runway.setColorAt(0.0, QColor(255, 255, 255, 0))
-        runway.setColorAt(0.28, QColor(246, 248, 250, 13))
-        runway.setColorAt(0.56, QColor(214, 232, 238, 22))
-        runway.setColorAt(0.82, QColor(246, 248, 250, 12))
+        runway.setColorAt(0.28, QColor(246, 248, 250, 6))
+        runway.setColorAt(0.56, QColor(214, 232, 238, 10))
+        runway.setColorAt(0.82, QColor(246, 248, 250, 5))
         runway.setColorAt(1.0, QColor(255, 255, 255, 0))
-        painter.setPen(QPen(QBrush(runway), 0.62))
+        painter.setPen(QPen(QBrush(runway), 0.42))
         painter.drawLine(QPointF(left, y), QPointF(right, y))
 
         pulse = 0.5 + 0.5 * math.sin(self._phase * math.tau)
         for index, cell in enumerate(cells):
             x = cell.center().x()
             branch = QLinearGradient(QPointF(x, y - 2.0), QPointF(x, cell.top() + 6.0))
-            branch.setColorAt(0.0, QColor(214, 232, 238, 28))
-            branch.setColorAt(0.58, QColor(246, 248, 250, 12))
+            branch.setColorAt(0.0, QColor(214, 232, 238, 12))
+            branch.setColorAt(0.58, QColor(246, 248, 250, 5))
             branch.setColorAt(1.0, QColor(255, 255, 255, 0))
-            painter.setPen(QPen(QBrush(branch), 0.42))
+            painter.setPen(QPen(QBrush(branch), 0.30))
             painter.drawLine(QPointF(x, y - 2.0), QPointF(x, cell.top() + 6.0))
             _paint_signal_pixel(
                 painter,
                 QPointF(x, y),
-                1.7 + (0.3 if index == 0 else 0.0),
-                QColor(248, 250, 252, 58 + int(36 * pulse)),
+                1.2 + (0.2 if index == 0 else 0.0),
+                QColor(248, 250, 252, 34 + int(24 * pulse)),
             )
 
     def _sync_accessibility(self) -> None:
