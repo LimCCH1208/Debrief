@@ -189,6 +189,7 @@ def test_shell_command_rail_emits_global_actions(monkeypatch) -> None:
         assert rail._mark.uses_twinkling_star_specks()
         assert rail._mark.uses_rotating_wire_geometry()
         assert rail._mark.uses_dynamic_command_mark()
+        assert rail._mark.uses_quiet_top_command_line()
         assert rail._settings_btn.uses_source_port()
         assert rail._reimport_btn.uses_source_port()
         assert rail._settings_btn.uses_source_glyph()
@@ -199,6 +200,8 @@ def test_shell_command_rail_emits_global_actions(monkeypatch) -> None:
         assert rail._reimport_btn.uses_spacious_command_node()
         assert rail._settings_btn.uses_command_focus_plane()
         assert rail._reimport_btn.uses_command_focus_plane()
+        assert rail._settings_btn.uses_quiet_top_command_line()
+        assert rail._reimport_btn.uses_quiet_top_command_line()
         assert 42 <= rail.minimumHeight() <= 52
         assert 118 <= rail._settings_btn.sizeHint().width() <= 136
         assert rail._settings_btn.sizeHint().height() <= 38
@@ -209,6 +212,7 @@ def test_shell_command_rail_emits_global_actions(monkeypatch) -> None:
         assert rail.uses_micro_scene_accents()
         assert rail.uses_twinkling_star_specks()
         assert rail.uses_rotating_wire_geometry()
+        assert rail.uses_quiet_top_command_line()
         assert rail._settings_btn.icon().isNull()
         assert rail._reimport_btn.icon().isNull()
         rail.set_animation_phase(0.41)
@@ -240,6 +244,7 @@ def test_shell_command_rail_uses_source_glyphs_instead_of_toolbar_icons() -> Non
     assert "uses_command_focus_plane" in source
     assert "uses_spacious_command_nodes" in source
     assert "uses_spacious_command_node" in source
+    assert "uses_quiet_top_command_line" in source
     assert "paint_twinkling_star_specks" in source
     assert "paint_rotating_wire_geometry" in source
     assert "paint_ambient_specks" not in source
