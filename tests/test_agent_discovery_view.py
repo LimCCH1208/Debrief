@@ -344,6 +344,8 @@ def test_agent_source_cell_exposes_source_rail(monkeypatch, tmp_path) -> None:
         assert cell.uses_readable_graphite_source_slabs()
         assert cell.uses_premium_source_command_rows()
         assert cell.uses_cursor_scale_micro_symbols()
+        assert cell.uses_cursor_graphite_source_rows()
+        assert cell.uses_reduced_source_row_noise()
         assert cell.uses_black_field_lumen()
         assert cell.uses_single_source_focus_beam()
         assert cell.uses_twinkling_star_specks()
