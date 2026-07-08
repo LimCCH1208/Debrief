@@ -541,12 +541,13 @@ class _LessonNodeGlyph(QFrame):
         self._index = index
         self._active = False
         self._hover = False
+        self._phase = 0.0
         self._signature_code, self._signature_label = _lesson_signature(spec)
         self.setFixedSize(54, 60)
         self.setAccessibleName(f"课程 source-port {index + 1:02d}")
         self.setAccessibleDescription(
             f"课程 source-port 节点: {_status_code(spec.status)}; "
-            f"概念签名 {self._signature_label}; {_lesson_meta(spec)}"
+            f"概念签名 {self._signature_label}; 路线扫描; {_lesson_meta(spec)}"
         )
         self.setStyleSheet("background: transparent;")
 
@@ -560,10 +561,17 @@ class _LessonNodeGlyph(QFrame):
             self._hover = hover
             self.update()
 
+    def set_visual_phase(self, phase: float) -> None:
+        self._phase = float(phase or 0.0) % 1.0
+        self.update()
+
     def uses_source_port(self) -> bool:
         return True
 
     def uses_lesson_signature_glyph(self) -> bool:
+        return True
+
+    def uses_lesson_route_scanner(self) -> bool:
         return True
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
@@ -602,6 +610,7 @@ class _LessonNodeGlyph(QFrame):
         painter.setPen(QPen(QColor(255, 255, 255, bus_alpha), 0.54))
         painter.drawLine(QPointF(port.left() + 6.0, port.top() + 5.0), QPointF(port.right() - 6.0, port.top() + 5.0))
         painter.drawLine(QPointF(port.left() + 5.0, port.bottom() - 5.0), QPointF(port.right() - 5.0, port.bottom() - 5.0))
+        self._paint_route_scanner(painter, port, engaged, tone_color)
 
         concepts = min(4, len(getattr(self.spec, "concept_refs", []) or []))
         refs = min(3, len(getattr(self.spec, "user_code_refs", []) or []))
@@ -644,6 +653,37 @@ class _LessonNodeGlyph(QFrame):
         painter.setPen(QPen(_color(tone_color, 26 if self._active else 10), 0.58))
         painter.drawLine(QPointF(dock.left() + 3, dock.center().y()), QPointF(dock.right() - 3, dock.center().y()))
         painter.end()
+
+    def _paint_route_scanner(self, painter: QPainter, port: QRectF, engaged: bool, tone: QColor) -> None:
+        frame = port.adjusted(6.0, 6.0, -6.0, -6.0)
+        if frame.width() <= 0 or frame.height() <= 0:
+            return
+        painter.save()
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+
+        scan_x = frame.left() + frame.width() * ((self._phase + self._index * 0.11) % 1.0)
+        scan = QLinearGradient(QPointF(scan_x, frame.top()), QPointF(scan_x, frame.bottom()))
+        scan.setColorAt(0.0, QColor(255, 255, 255, 0))
+        scan.setColorAt(0.48, _color(tone, 20 if engaged else 9))
+        scan.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(scan), 0.42))
+        painter.drawLine(QPointF(scan_x, frame.top()), QPointF(scan_x, frame.bottom()))
+
+        painter.setPen(QPen(QColor(246, 248, 250, 26 if engaged else 10), 0.38))
+        for ratio in (0.24, 0.50, 0.76):
+            y = frame.top() + frame.height() * ratio
+            painter.drawLine(QPointF(frame.left() + 2.0, y), QPointF(frame.left() + 6.2, y))
+            painter.drawLine(QPointF(frame.right() - 6.2, y), QPointF(frame.right() - 2.0, y))
+
+        pulse = (1 + math.sin(self._phase * math.tau + self._index * 0.7)) / 2
+        point = QPointF(scan_x, frame.bottom() - 2.0)
+        _paint_signal_pixel(
+            painter,
+            point,
+            1.25 + pulse * 0.55,
+            _color(tone, int(26 + pulse * 34) if engaged else int(11 + pulse * 18)),
+        )
+        painter.restore()
 
     def _paint_signature_glyph(self, painter: QPainter, port: QRectF, engaged: bool) -> None:
         code = self._signature_code
@@ -719,6 +759,7 @@ class _LessonRouteRow(QFrame):
         self._index = index
         self._active = False
         self._hover = False
+        self._phase = 0.0
         self.setObjectName("LessonRouteRow")
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, False)
         self.setMouseTracking(True)
@@ -776,6 +817,14 @@ class _LessonRouteRow(QFrame):
             self._node.set_active(active)
             self._refresh_style()
             self.update()
+
+    def set_visual_phase(self, phase: float) -> None:
+        self._phase = float(phase or 0.0) % 1.0
+        self._node.set_visual_phase(self._phase)
+        self.update()
+
+    def uses_route_command_scan(self) -> bool:
+        return True
 
     def _tooltip_text(self) -> str:
         concepts = ", ".join((getattr(self.spec, "concept_refs", []) or [])[:4])
@@ -873,6 +922,15 @@ class _LessonRouteRow(QFrame):
         rail.setColorAt(1.0, QColor(255, 255, 255, 0))
         painter.setPen(QPen(QBrush(rail), 0.62))
         painter.drawLine(QPointF(rail_left, rail_y), QPointF(rail_right, rail_y))
+        if self._active or self._hover:
+            sweep_x = rail_left + max(1.0, rail_right - rail_left) * self._phase
+            sweep = QLinearGradient(QPointF(max(rail_left, sweep_x - 32.0), rail_y), QPointF(sweep_x + 10.0, rail_y))
+            sweep.setColorAt(0.0, QColor(255, 255, 255, 0))
+            sweep.setColorAt(0.72, QColor(214, 232, 238, 38 if self._active else 22))
+            sweep.setColorAt(1.0, QColor(255, 255, 255, 0))
+            painter.setPen(QPen(QBrush(sweep), 0.68))
+            painter.drawLine(QPointF(max(rail_left, sweep_x - 32.0), rail_y), QPointF(sweep_x + 10.0, rail_y))
+            _paint_signal_pixel(painter, QPointF(sweep_x, rail_y), 1.45, QColor(214, 232, 238, 78 if self._active else 46))
         refs = min(4, len(getattr(self.spec, "user_code_refs", []) or []))
         concepts = min(4, len(getattr(self.spec, "concept_refs", []) or []))
         total_marks = max(2, concepts + refs)
@@ -1589,6 +1647,8 @@ class CurriculumView(QWidget):
             return
         self._phase = (self._phase + 0.007) % 1.0
         self._progress.set_visual_phase(self._phase)
+        for row in self._lesson_rows.values():
+            row.set_visual_phase(self._phase)
         self.update()
 
     def paintEvent(self, event):  # noqa: N802 - Qt override

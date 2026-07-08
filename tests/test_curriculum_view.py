@@ -90,15 +90,20 @@ def test_curriculum_sidebar_uses_repair_route_rows(monkeypatch) -> None:
         assert isinstance(current_row, _LessonRouteRow)
         assert current_row.objectName() == "LessonRouteRow"
         assert current_row._status_label.text() == "当前"
+        assert current_row.uses_route_command_scan()
+        current_row.set_visual_phase(0.36)
+        assert round(current_row._phase, 2) == 0.36
         assert isinstance(current_row._node, _LessonNodeGlyph)
         assert current_row._node.width() >= 54
         assert current_row._node.accessibleName() == "课程 source-port 02"
         assert current_row._node.uses_source_port()
         assert current_row._node.uses_lesson_signature_glyph()
+        assert current_row._node.uses_lesson_route_scanner()
         assert current_row._node._signature_code == "RTE"
         assert view._lesson_rows["l1"]._node._signature_code == "VAR"
         assert "source-port" in current_row._node.accessibleDescription()
         assert "概念签名 路径" in current_row._node.accessibleDescription()
+        assert "路线扫描" in current_row._node.accessibleDescription()
         assert "P2" in current_row._meta_label.text()
         assert "概念3" in current_row._meta_label.text()
         assert "证据1" in current_row._meta_label.text()
@@ -345,6 +350,9 @@ def test_curriculum_view_source_ports_do_not_use_round_visual_language() -> None
     assert "uses_breathing_progress_signal" in source
     assert "_lesson_signature" in source
     assert "uses_lesson_signature_glyph" in source
+    assert "uses_lesson_route_scanner" in source
+    assert "uses_route_command_scan" in source
+    assert "_paint_route_scanner" in source
     assert "_paint_curriculum_route_plane" in source
     assert "uses_curriculum_route_plane" in source
     assert "_paint_curriculum_black_field" in source
