@@ -355,3 +355,8 @@ def test_curriculum_view_source_ports_do_not_use_round_visual_language() -> None
     assert "底部 Debrief Route" in source
     assert "_paint_source_scan_spine" in source
     assert "uses_source_ports" in source
+    assert "段落追问" not in source
+    assert "证据追问" not in source
+    assert "继续追问" not in source
+    assert "段落复盘提问" in source
+    assert "复盘线索" in source

@@ -121,7 +121,7 @@ def test_calendar_panel_empty_history_uses_replay_trail_state(monkeypatch) -> No
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     monkeypatch.delenv("DEBRIEF_REDUCE_MOTION", raising=False)
     monkeypatch.delenv("QT_ACCESSIBILITY_REDUCE_MOTION", raising=False)
-    from PySide6.QtWidgets import QApplication
+    from PySide6.QtWidgets import QApplication, QLabel
 
     from debrief.ui.calendar_panel import CalendarPanel
 
@@ -140,6 +140,8 @@ def test_calendar_panel_empty_history_uses_replay_trail_state(monkeypatch) -> No
         assert panel._empty_trail._signal._timer.isActive()
         assert panel._active_metric._value.text() == "0"
         assert panel._insight.text() == "第一次复盘完成后，debrief 会把日期、会话证据和总结状态写入轨迹。"
+        labels = [child.text() for child in panel._empty_trail.findChildren(QLabel)]
+        assert "回到代码复盘完成一次证据线索" in labels
     finally:
         panel.close()
 
@@ -355,6 +357,8 @@ def test_calendar_panel_source_ports_do_not_use_round_glow_language() -> None:
         "_summary_error_card",
         "恢复卡",
         "recovery card",
+        "证据追问",
     )
     for term in banned_terms:
         assert term not in source
+    assert "证据线索" in source
