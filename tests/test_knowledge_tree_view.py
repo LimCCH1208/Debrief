@@ -114,6 +114,7 @@ def test_knowledge_tree_signal_strip_respects_reduced_motion(monkeypatch) -> Non
         assert strip.uses_twinkling_star_specks()
         assert strip.uses_rotating_wire_geometry()
         assert strip.uses_quiet_knowledge_workspace()
+        assert strip.uses_cursor_scale_micro_symbols()
         assert strip._profile["total"] == 2
         assert not strip._timer.isActive()
     finally:
@@ -156,6 +157,7 @@ def test_knowledge_tree_view_updates_concept_signal(monkeypatch) -> None:
         assert view.uses_twinkling_star_specks()
         assert view.uses_rotating_wire_geometry()
         assert view.uses_quiet_knowledge_workspace()
+        assert view.uses_cursor_scale_micro_symbols()
         assert view._overview.accessibleName() == "知识修复总览"
         assert view._overview.minimumHeight() >= 110
         assert view._summary.objectName() == "knowledgeHeroSummary"
@@ -175,6 +177,7 @@ def test_knowledge_tree_view_updates_concept_signal(monkeypatch) -> None:
         assert view._repair_stage.uses_twinkling_star_specks()
         assert view._repair_stage.uses_rotating_wire_geometry()
         assert view._repair_stage.uses_quiet_knowledge_workspace()
+        assert view._repair_stage.uses_cursor_scale_micro_symbols()
         assert "当前焦点" in view._repair_stage.accessibleDescription()
         assert "练后结果" in view._repair_stage.accessibleDescription()
         view._repair_stage.set_animation_phase(0.42)
@@ -184,9 +187,10 @@ def test_knowledge_tree_view_updates_concept_signal(monkeypatch) -> None:
         assert view._tree.isHeaderHidden()
         assert view._tree.horizontalScrollBarPolicy() == Qt.ScrollBarPolicy.ScrollBarAlwaysOff
         assert view._tree.frameShape() == QFrame.Shape.NoFrame
-        assert view._tree.indentation() == 8
+        assert view._tree.indentation() == 10
         assert isinstance(view._tree.itemDelegate(), _KnowledgeTreeItemDelegate)
         assert view._tree.itemDelegate().uses_source_coordinates()
+        assert view._tree.itemDelegate().uses_cursor_scale_micro_symbols()
         assert "item:selected { background: transparent" in view._tree.styleSheet()
         assert view._tree.topLevelItem(0).data(0, _ROW_KIND_ROLE) == "domain"
         assert view._tree.topLevelItem(0).child(0).data(0, _ROW_KIND_ROLE) == "subdomain"
@@ -204,6 +208,7 @@ def test_knowledge_tree_view_updates_concept_signal(monkeypatch) -> None:
         assert view._inspector._lens.uses_twinkling_star_specks()
         assert view._inspector._lens.uses_rotating_wire_geometry()
         assert view._inspector._lens.uses_quiet_knowledge_workspace()
+        assert view._inspector._lens.uses_cursor_scale_micro_symbols()
         assert not view._inspector._lens._empty
         assert view._inspector._lens._source == "1 个来源项目"
         assert view._inspector._lens._concept in {"函数", "测试桩"}
@@ -294,6 +299,7 @@ def test_knowledge_tree_view_source_ports_do_not_use_round_visual_language() -> 
     assert "paint_rotating_wire_geometry" in source
     assert "uses_twinkling_star_specks" in source
     assert "uses_rotating_wire_geometry" in source
+    assert "uses_cursor_scale_micro_symbols" in source
     assert "聊天" not in source
     assert "chat" not in source.lower()
     assert "setIcon" not in source
