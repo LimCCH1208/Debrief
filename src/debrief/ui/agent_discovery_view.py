@@ -34,6 +34,11 @@ _DIAGNOSIS_AXES = (
     ("dep", "依赖", "DEP"),
 )
 
+_SOURCE_CELL_WIDTH = 448
+_SOURCE_CELL_HEIGHT = 190
+_SOURCE_GLYPH_WIDTH = 94
+_SOURCE_GLYPH_HEIGHT = 72
+
 
 def _agent_accent(agent_id: str) -> str:
     return profile_for_agent(agent_id).accent
@@ -917,7 +922,7 @@ class _AgentGlyph(QFrame):
         self._timer = QTimer(self)
         self._timer.setInterval(96)
         self._timer.timeout.connect(self._advance_phase)
-        self.setFixedSize(82, 66)
+        self.setFixedSize(_SOURCE_GLYPH_WIDTH, _SOURCE_GLYPH_HEIGHT)
         self.setAccessibleName(f"{agent_id} AI 记忆源节点")
         self.setAccessibleDescription("统一的 debrief 来源协议核心, 用点阵源栅格、掠光黑场和协议节点表示 agent 记忆入口")
         self.setToolTip("source protocol core")
@@ -971,7 +976,7 @@ class _AgentGlyph(QFrame):
         intensity = 1.0 if self._active else (0.72 if self._hovered else 0.50)
 
         shell = rect.adjusted(0.5, 0.5, -0.5, -0.5)
-        port = QRectF(shell.left() + 4.0, shell.top() + 7.0, 58.0, 44.0)
+        port = QRectF(shell.left() + 5.0, shell.top() + 7.0, 64.0, 48.0)
         center = QPointF(port.center().x(), port.center().y() - 0.4)
         label_size = _pixel_text_size(code, scale=1)
         label_x = shell.right() - label_size.width() - 2.0
@@ -2959,7 +2964,7 @@ class AgentSourceCell(QFrame):
         self._glyph: _AgentGlyph | None = None
         self._source_rail: _AgentSourceRail | None = None
         self._count_ring: _AgentProjectCountRing | None = None
-        self.setFixedSize(392, 176)
+        self.setFixedSize(_SOURCE_CELL_WIDTH, _SOURCE_CELL_HEIGHT)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setStyleSheet("AgentSourceCell { background: transparent; border: none; }")
@@ -2972,24 +2977,24 @@ class AgentSourceCell(QFrame):
 
     def _build(self, agent: AgentInfo) -> None:
         v = QVBoxLayout(self)
-        v.setContentsMargins(20, 17, 20, 14)
-        v.setSpacing(9)
+        v.setContentsMargins(24, 18, 24, 16)
+        v.setSpacing(11)
 
         top = QHBoxLayout()
         top.setContentsMargins(0, 0, 0, 0)
-        top.setSpacing(12)
+        top.setSpacing(15)
         self._glyph = _AgentGlyph(agent.id)
         top.addWidget(self._glyph)
 
         name_box = QVBoxLayout()
         name_box.setContentsMargins(0, 0, 0, 0)
-        name_box.setSpacing(1)
+        name_box.setSpacing(3)
         name = QLabel(agent.name)
-        name.setStyleSheet(f"color: {theme.FG}; font-size: 15px; font-weight: 700; background: transparent;")
+        name.setStyleSheet(f"color: {theme.FG}; font-size: 16px; font-weight: 700; background: transparent;")
         name.setToolTip(agent.name)
         name_box.addWidget(name)
         blurb = QLabel(_agent_blurb(agent))
-        blurb.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 11px; background: transparent;")
+        blurb.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 12px; background: transparent;")
         name_box.addWidget(blurb)
         top.addLayout(name_box, 1)
 
@@ -3056,15 +3061,15 @@ class AgentSourceCell(QFrame):
 
         painter.setPen(Qt.PenStyle.NoPen)
         base = QColor(theme.BG_ELEVATED if lift else theme.BG_SURFACE)
-        base.setAlpha(220 if lift else 188)
+        base.setAlpha(210 if lift else 166)
         painter.setBrush(base)
         painter.drawRect(rect)
 
         depth = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        depth.setColorAt(0.0, QColor(255, 255, 255, 12 if lift else 6))
+        depth.setColorAt(0.0, QColor(255, 255, 255, 10 if lift else 4))
         depth.setColorAt(0.34, QColor(255, 255, 255, 2))
         depth.setColorAt(0.66, QColor(0, 0, 0, 0))
-        depth.setColorAt(1.0, QColor(0, 0, 0, 36 if lift else 24))
+        depth.setColorAt(1.0, QColor(0, 0, 0, 30 if lift else 18))
         painter.setBrush(QBrush(depth))
         painter.drawRect(rect.adjusted(0.8, 0.8, -0.8, -0.8))
 
@@ -3080,7 +3085,7 @@ class AgentSourceCell(QFrame):
         painter.setBrush(QBrush(wash))
         painter.drawRect(rect.adjusted(1.0, 1.0, -1.0, -1.0))
 
-        upper_band = QRectF(rect.left() + 16, rect.top() + 10, rect.width() - 34, rect.height() * 0.36)
+        upper_band = QRectF(rect.left() + 18, rect.top() + 10, rect.width() - 38, rect.height() * 0.35)
         band = QLinearGradient(upper_band.topLeft(), upper_band.topRight())
         band.setColorAt(0.0, QColor(255, 255, 255, 0))
         band.setColorAt(0.32, QColor(248, 250, 252, 11 if lift else 4))
@@ -3089,6 +3094,17 @@ class AgentSourceCell(QFrame):
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QBrush(band))
         painter.drawRect(upper_band)
+
+        command_column = QRectF(rect.left() + 16, rect.top() + 18, 82, rect.height() - 48)
+        column_wash = QLinearGradient(command_column.topLeft(), command_column.bottomRight())
+        column_wash.setColorAt(0.0, QColor(255, 255, 255, 5 if lift else 2))
+        column_wash.setColorAt(0.48, _with_alpha(accent, 8 if lift else 3))
+        column_wash.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setBrush(QBrush(column_wash))
+        painter.drawRect(command_column)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(QColor(255, 255, 255, 13 if lift else 7), 0.48))
+        painter.drawLine(QPointF(command_column.right(), command_column.top() + 8), QPointF(command_column.right(), command_column.bottom() - 8))
 
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, False)
         grain_shift = 5 if lift else 0
@@ -3138,9 +3154,10 @@ class AgentSourceCell(QFrame):
             color=_with_alpha(accent, 132 if lift else 82),
         )
 
+        center_line_y = rect.center().y() + 27
         center_line = QLinearGradient(
-            QPointF(rect.left() + 20, rect.center().y() + 24),
-            QPointF(rect.right() - 20, rect.center().y() + 24),
+            QPointF(rect.left() + 24, center_line_y),
+            QPointF(rect.right() - 24, center_line_y),
         )
         center_line.setColorAt(0.0, QColor(255, 255, 255, 0))
         center_line.setColorAt(0.34, QColor(255, 255, 255, 12 if lift else 5))
@@ -3148,9 +3165,13 @@ class AgentSourceCell(QFrame):
         center_line.setColorAt(1.0, QColor(255, 255, 255, 0))
         painter.setPen(QPen(QBrush(center_line), 0.52))
         painter.drawLine(
-            QPointF(rect.left() + 20, rect.center().y() + 24),
-            QPointF(rect.right() - 20, rect.center().y() + 24),
+            QPointF(rect.left() + 24, center_line_y),
+            QPointF(rect.right() - 24, center_line_y),
         )
+        for offset in (0.24, 0.52, 0.80):
+            mark_x = rect.left() + rect.width() * offset
+            painter.setPen(QPen(QColor(255, 255, 255, 24 if lift else 12), 0.48))
+            painter.drawLine(QPointF(mark_x, center_line_y - 4.0), QPointF(mark_x, center_line_y + 4.0))
 
         _paint_source_scan_spine(
             painter,
@@ -3238,6 +3259,7 @@ class AgentDiscoveryView(QWidget):
 
         content = rect.adjusted(30, 20, -30, -20)
         self._paint_agentic_black_field(painter, content)
+        self._paint_source_command_plane(painter, content)
 
         spacing = 32
         phase_px = int((self._phase / (math.pi * 2)) * spacing)
@@ -3352,6 +3374,96 @@ class AgentDiscoveryView(QWidget):
         painter.end()
         super().paintEvent(event)
 
+    def _paint_source_command_plane(self, painter: QPainter, content: QRectF) -> None:
+        plane = QRectF(
+            content.left() + content.width() * 0.16,
+            content.top() + content.height() * 0.20,
+            content.width() * 0.68,
+            content.height() * 0.38,
+        )
+        phase = 0.0 if self._reduced_motion else self._phase
+
+        field = QLinearGradient(plane.topLeft(), plane.bottomRight())
+        field.setColorAt(0.0, QColor(255, 255, 255, 4))
+        field.setColorAt(0.28, QColor(214, 232, 238, 7))
+        field.setColorAt(0.58, QColor(255, 255, 255, 2))
+        field.setColorAt(1.0, QColor(0, 0, 0, 42))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QBrush(field))
+        painter.drawRect(plane)
+
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        edge = QLinearGradient(plane.topLeft(), plane.topRight())
+        edge.setColorAt(0.0, QColor(255, 255, 255, 0))
+        edge.setColorAt(0.18, QColor(255, 255, 255, 16))
+        edge.setColorAt(0.52, QColor(214, 232, 238, 24))
+        edge.setColorAt(0.82, QColor(255, 255, 255, 10))
+        edge.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(edge), 0.62))
+        painter.drawLine(QPointF(plane.left() + 6, plane.top()), QPointF(plane.right() - 6, plane.top()))
+
+        floor = QLinearGradient(plane.bottomLeft(), plane.bottomRight())
+        floor.setColorAt(0.0, QColor(255, 255, 255, 0))
+        floor.setColorAt(0.38, QColor(255, 255, 255, 8))
+        floor.setColorAt(0.68, QColor(214, 232, 238, 12))
+        floor.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(floor), 0.52))
+        painter.drawLine(QPointF(plane.left() + 18, plane.bottom()), QPointF(plane.right() - 18, plane.bottom()))
+
+        vanishing = QPointF(plane.center().x(), plane.top() - plane.height() * 0.46)
+        for index, ratio in enumerate((0.0, 0.18, 0.36, 0.56, 0.76, 1.0)):
+            x = plane.left() + plane.width() * ratio
+            ray = QLinearGradient(QPointF(x, plane.bottom()), vanishing)
+            ray.setColorAt(0.0, QColor(255, 255, 255, 14 if index in {0, 5} else 8))
+            ray.setColorAt(1.0, QColor(255, 255, 255, 0))
+            painter.setPen(QPen(QBrush(ray), 0.46))
+            painter.drawLine(QPointF(x, plane.bottom()), vanishing)
+
+        for row in range(5):
+            t = (row + 1) / 6
+            y = plane.top() + plane.height() * t
+            row_line = QLinearGradient(QPointF(plane.left() + 22, y), QPointF(plane.right() - 22, y))
+            row_line.setColorAt(0.0, QColor(255, 255, 255, 0))
+            row_line.setColorAt(0.48, QColor(255, 255, 255, 8 - row))
+            row_line.setColorAt(1.0, QColor(255, 255, 255, 0))
+            painter.setPen(QPen(QBrush(row_line), 0.44))
+            painter.drawLine(QPointF(plane.left() + 22, y), QPointF(plane.right() - 22, y))
+
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, False)
+        scan_t = (phase / (math.pi * 2)) % 1.0
+        scan_y = plane.top() + plane.height() * (0.18 + scan_t * 0.56)
+        scan = QLinearGradient(QPointF(plane.left() + 36, scan_y), QPointF(plane.right() - 36, scan_y))
+        scan.setColorAt(0.0, QColor(255, 255, 255, 0))
+        scan.setColorAt(0.48, QColor(245, 248, 250, 22))
+        scan.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(scan), 0.78))
+        painter.drawLine(QPointF(plane.left() + 36, scan_y), QPointF(plane.right() - 36, scan_y))
+
+        for index in range(26):
+            x = plane.left() + 28 + (index * 37) % max(1, int(plane.width() - 56))
+            y = plane.top() + 20 + ((index * 53 + int(phase * 9)) % max(1, int(plane.height() - 40)))
+            alpha = 8 + ((index * 7) % 16)
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(246, 248, 250, alpha))
+            painter.drawRect(QRectF(x, y, 1.0, 1.0))
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+
+        _draw_pixel_text(
+            painter,
+            QPointF(plane.left() + 22, plane.top() + 13),
+            "SOURCE FIELD",
+            scale=1,
+            color=_with_alpha(theme.FG_FAINT, 92),
+        )
+        memory_label_size = _pixel_text_size("AGENT MEMORY", scale=1)
+        _draw_pixel_text(
+            painter,
+            QPointF(plane.right() - 22 - memory_label_size.width(), plane.bottom() - 23),
+            "AGENT MEMORY",
+            scale=1,
+            color=_with_alpha(theme.FG_FAINT, 70),
+        )
+
     def _paint_agentic_black_field(self, painter: QPainter, content: QRectF) -> None:
         top_wash = QLinearGradient(content.topLeft(), QPointF(content.right(), content.top() + content.height() * 0.42))
         top_wash.setColorAt(0.0, QColor(255, 255, 255, 0))
@@ -3427,13 +3539,13 @@ class AgentDiscoveryView(QWidget):
 
     def _build(self) -> None:
         root = QVBoxLayout(self)
-        root.setContentsMargins(46, 26, 46, 26)
-        root.setSpacing(13)
+        root.setContentsMargins(52, 28, 52, 26)
+        root.setSpacing(14)
         root.setAlignment(Qt.AlignmentFlag.AlignTop)
 
         hero = QHBoxLayout()
-        hero.setContentsMargins(20, 8, 20, 2)
-        hero.setSpacing(30)
+        hero.setContentsMargins(16, 8, 16, 0)
+        hero.setSpacing(36)
 
         copy = QVBoxLayout()
         copy.setContentsMargins(0, 0, 0, 0)
@@ -3445,14 +3557,14 @@ class AgentDiscoveryView(QWidget):
         title.setWordWrap(True)
         title.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
         title.setStyleSheet(
-            f"color: {theme.FG}; font-size: 28px; font-weight: 780; "
+            f"color: {theme.FG}; font-size: 30px; font-weight: 760; "
             f"font-family: {theme.FONT_UI}; background: transparent;"
         )
         copy.addWidget(title)
 
-        subtitle = QLabel("选择 Claude Code、Codex、Cursor 或本地项目来源，debrief 会把项目细节、知识负债和下一节课串成一条清晰路径。")
+        subtitle = QLabel("接入任意 AI agent、IDE 轨迹或本地项目，debrief 会把开发细节、知识负债和下一节课串成一条清晰路径。")
         subtitle.setWordWrap(True)
-        subtitle.setMaximumWidth(590)
+        subtitle.setMaximumWidth(620)
         subtitle.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 13px; line-height: 150%; background: transparent;")
         copy.addWidget(subtitle)
 
@@ -3473,8 +3585,8 @@ class AgentDiscoveryView(QWidget):
         self._source_scroller.setFrameShape(QFrame.Shape.NoFrame)
         self._source_scroller.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self._source_scroller.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
-        self._source_scroller.setMinimumHeight(356)
-        self._source_scroller.setMaximumHeight(432)
+        self._source_scroller.setMinimumHeight(416)
+        self._source_scroller.setMaximumHeight(486)
         self._source_scroller.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self._source_scroller.setStyleSheet(
             "QScrollArea#AgentSourceScroller { background: transparent; border: none; }"
@@ -3489,8 +3601,8 @@ class AgentDiscoveryView(QWidget):
         self._source_cells_surface.setObjectName("AgentSourceTileSurface")
         self._source_cells_surface.setStyleSheet("QFrame#AgentSourceTileSurface { background: transparent; border: none; }")
         self._source_cells_grid = QGridLayout(self._source_cells_surface)
-        self._source_cells_grid.setSpacing(22)
-        self._source_cells_grid.setContentsMargins(8, 2, 8, 16)
+        self._source_cells_grid.setSpacing(24)
+        self._source_cells_grid.setContentsMargins(10, 4, 10, 22)
         self._source_cells_grid.setAlignment(Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop)
         self._source_scroller.setWidget(self._source_cells_surface)
         root.addWidget(self._source_scroller)
@@ -3574,7 +3686,7 @@ class AgentDiscoveryView(QWidget):
             self._project_list.hide()
             self._empty_state.set_message(
                 "把 AI 开发痕迹接入可复盘路线",
-                "可以直接拖入一个项目文件夹；等 Claude Code、Codex 或编辑器记录出现后，这里会自动整理复盘入口。",
+                "可以直接拖入一个项目文件夹；等 AI agent 或编辑器记录出现后，这里会自动整理复盘入口。",
                 "本机扫描完成 · 等待项目记忆或本地文件夹",
             )
             self._empty_state.show()

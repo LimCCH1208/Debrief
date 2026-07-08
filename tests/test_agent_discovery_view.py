@@ -113,6 +113,7 @@ def test_agent_discovery_source_fields_do_not_use_orbit_or_glow_language() -> No
     assert "REVIEW CORE" in source
     assert "AgentSourceCell" in source
     assert "_draw_debrief_aperture_core" in source
+    assert "_paint_source_command_plane" in source
     assert "_paint_source_lattice" in source
     assert "_paint_source_scan_spine" in source
     assert "uses_agentic_black_field" in source
@@ -267,14 +268,14 @@ def test_agent_source_cell_exposes_source_rail(monkeypatch, tmp_path) -> None:
         assert rail is not None
         assert glyph is not None
         assert ring is not None
-        assert cell.width() == 392
-        assert cell.height() == 176
+        assert cell.width() == 448
+        assert cell.height() == 190
         assert cell.uses_expanded_source_tile()
         assert cell.accessibleName() == "AI 来源: Claude Code"
         assert glyph.accessibleName() == "claude_code AI 记忆源节点"
         assert "点阵源栅格" in glyph.accessibleDescription()
         assert "掠光黑场" in glyph.accessibleDescription()
-        assert glyph.width() == 82
+        assert glyph.width() == 94
         assert glyph.uses_source_ports()
         assert glyph.uses_source_lattice()
         assert glyph.uses_grazing_light_field()

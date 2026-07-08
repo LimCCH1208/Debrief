@@ -44,6 +44,10 @@ job, and an implementation direction.
   route line are all visible without using pasted provider badges.
 - `AgentDiscoveryView` now gives the source chooser more vertical room and a
   quieter black-field texture, so source cells do not feel like cramped tabs.
+- The Agent entry now includes a single source command plane behind the source
+  tiles. This follows the Vercel/Endel lesson: one quiet spatial field should
+  hold the page together, while product-specific agent identity remains inside
+  the command cells.
 - `AppNavigationRail` now uses a taller, wider command dock so all scenes start
   from the same spacious workflow language.
 
