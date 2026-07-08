@@ -52,6 +52,7 @@ def test_code_panel_initial_state_uses_evidence_intake_field(monkeypatch) -> Non
         assert panel._empty_field._status_node.accessibleName() == "代码证据接入状态源节点"
         assert panel._empty_field._signal.accessibleName() == "代码证据接入信号"
         assert panel._empty_field._signal.uses_source_ports()
+        assert panel.uses_code_evidence_plane()
         assert panel._file_label.text() == "等待代码证据接入"
         assert "项目 -> Python 文件 -> 选中行" in panel._empty_field._detail.text()
         assert panel._route_strip.accessibleName() == "代码证据路径"
@@ -133,6 +134,7 @@ def test_code_panel_project_opens_first_python_file(monkeypatch, tmp_path) -> No
         assert "第 1 行" in panel._code_shell.accessibleDescription()
         assert panel._code_shell.uses_source_ports()
         assert panel._code_shell.uses_code_reading_field()
+        assert panel.uses_code_evidence_plane()
         assert "QScrollBar:horizontal" in panel._code.styleSheet()
         assert panel._code.uses_source_scrollbar()
         assert panel._code.uses_black_field_viewport()
@@ -161,6 +163,7 @@ def test_code_panel_evidence_index_avoids_round_glow_language() -> None:
     assert "line_scan" in source
     assert "source_code" in source
     assert "_paint_source_scan_spine" in source
+    assert "_paint_code_evidence_plane" in source
     assert "uses_cursor_codex_viewport" in source
     assert "EDITOR_BG_QSS" in source
     assert "showDecorationSelected" not in source

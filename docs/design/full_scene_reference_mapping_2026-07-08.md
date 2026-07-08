@@ -48,6 +48,10 @@ job, and an implementation direction.
   tiles. This follows the Vercel/Endel lesson: one quiet spatial field should
   hold the page together, while product-specific agent identity remains inside
   the command cells.
+- `CodePanel` now paints a shared code evidence plane behind the file index and
+  editor viewport, while `CodeView` adds a quieter internal read field and a
+  larger monospace scale. This keeps Cursor's code-first hierarchy and Linear's
+  evidence workflow without turning the editor into decoration.
 - `AppNavigationRail` now uses a taller, wider command dock so all scenes start
   from the same spacious workflow language.
 

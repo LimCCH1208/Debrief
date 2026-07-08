@@ -267,7 +267,7 @@ class CodeView(QPlainTextEdit):
         families = [name.strip().strip('"') for name in theme.FONT_MONO.split(",")]
         f.setFamilies(families)
         f.setStyleHint(QFont.StyleHint.Monospace)
-        f.setPointSize(10)
+        f.setPointSize(11)
         self.setFont(f)
         self._line_number_area = _LineNumberArea(self)
         self._hovered_block_number: int | None = None
@@ -440,22 +440,41 @@ class CodeView(QPlainTextEdit):
             QPointF(rect.right() - rect.width() * 0.08, rect.bottom()),
         )
         field.setColorAt(0.0, QColor(255, 255, 255, 0))
-        field.setColorAt(0.34, QColor(229, 236, 241, 5))
-        field.setColorAt(0.58, QColor(160, 184, 198, 2))
+        field.setColorAt(0.34, QColor(229, 236, 241, 8))
+        field.setColorAt(0.58, QColor(160, 184, 198, 4))
         field.setColorAt(1.0, QColor(255, 255, 255, 0))
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QBrush(field))
         painter.drawRect(rect)
 
         painter.setBrush(Qt.BrushStyle.NoBrush)
+        plane = QRectF(
+            rect.left() + rect.width() * 0.34,
+            rect.top() + 8.0,
+            rect.width() * 0.62,
+            rect.height() - 18.0,
+        )
+        painter.setPen(QPen(QColor(255, 255, 255, 5), 0.42))
+        painter.drawLine(QPointF(plane.left(), plane.top()), QPointF(plane.right(), plane.top() + 26.0))
+        painter.drawLine(QPointF(plane.left() + 24.0, plane.bottom()), QPointF(plane.right(), plane.bottom() - 34.0))
+        for index in range(5):
+            t = (index + 1) / 6
+            start = QPointF(plane.left() + plane.width() * t, plane.bottom())
+            end = QPointF(plane.left() + plane.width() * (0.28 + t * 0.42), plane.top())
+            trace = QLinearGradient(start, end)
+            trace.setColorAt(0.0, QColor(255, 255, 255, 7))
+            trace.setColorAt(1.0, QColor(255, 255, 255, 0))
+            painter.setPen(QPen(QBrush(trace), 0.34))
+            painter.drawLine(start, end)
+
         for index in range(6):
             y = rect.top() + 18.0 + index * 34.0
             if y >= rect.bottom() - 12:
                 break
             line = QLinearGradient(QPointF(rect.left() + 12, y), QPointF(rect.right() - 12, y))
             line.setColorAt(0.0, QColor(255, 255, 255, 0))
-            line.setColorAt(0.34, QColor(255, 255, 255, 3))
-            line.setColorAt(0.74, QColor(174, 231, 255, 2))
+            line.setColorAt(0.34, QColor(255, 255, 255, 5))
+            line.setColorAt(0.74, QColor(174, 231, 255, 4))
             line.setColorAt(1.0, QColor(255, 255, 255, 0))
             painter.setPen(QPen(QBrush(line), 0.42))
             painter.drawLine(QPointF(rect.left() + 12, y), QPointF(rect.right() - 12, y))
@@ -466,7 +485,7 @@ class CodeView(QPlainTextEdit):
             for x in range(int(rect.left()) + 11, int(rect.right()) - 9, 31):
                 checksum = (x * 13 + y * 17) % 83
                 if checksum in {0, 11}:
-                    painter.setBrush(QColor(255, 255, 255, 4))
+                    painter.setBrush(QColor(255, 255, 255, 6))
                     painter.drawRect(QRectF(x, y, 1.0, 1.0))
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
 
@@ -1173,10 +1192,15 @@ class CodePanel(QWidget):
 
     def __init__(self, parent=None):
         super().__init__(parent)
+        self._phase = 0.0
+        self._reduced_motion = theme.reduce_motion_enabled()
+        self._scene_timer = QTimer(self)
+        self._scene_timer.setInterval(86)
+        self._scene_timer.timeout.connect(self._advance_scene)
         self.setStyleSheet(f"CodePanel {{ background: {theme.BG}; }}")
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(10, 10, 6, 10)
-        layout.setSpacing(9)
+        layout.setContentsMargins(16, 14, 12, 14)
+        layout.setSpacing(11)
 
         header = _CodeEvidenceHeader()
         header_layout = QHBoxLayout(header)
@@ -1265,6 +1289,113 @@ class CodePanel(QWidget):
             "等待代码证据接入",
             "打开项目后，debrief 会从 Python 文件中抽取行级证据，把讲解和追问绑定到具体代码。",
         )
+
+    def uses_code_evidence_plane(self) -> bool:
+        return True
+
+    def _advance_scene(self) -> None:
+        if self._reduced_motion:
+            return
+        self._phase = (self._phase + 0.010) % 1.0
+        self.update()
+
+    def showEvent(self, event):  # noqa: N802 - Qt override
+        super().showEvent(event)
+        self._reduced_motion = theme.reduce_motion_enabled()
+        if self._reduced_motion:
+            self._scene_timer.stop()
+            return
+        if not self._scene_timer.isActive():
+            self._scene_timer.start()
+
+    def hideEvent(self, event):  # noqa: N802 - Qt override
+        self._scene_timer.stop()
+        super().hideEvent(event)
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect())
+        painter.fillRect(rect, QColor(theme.BG))
+        self._paint_code_evidence_plane(painter, rect.adjusted(18, 12, -18, -12))
+        painter.end()
+
+    def _paint_code_evidence_plane(self, painter: QPainter, rect: QRectF) -> None:
+        if rect.width() <= 0 or rect.height() <= 0:
+            return
+        phase = 0.0 if self._reduced_motion else self._phase
+        plane = QRectF(
+            rect.left() + rect.width() * 0.15,
+            rect.top() + rect.height() * 0.15,
+            rect.width() * 0.78,
+            rect.height() * 0.72,
+        )
+
+        field = QLinearGradient(plane.topLeft(), plane.bottomRight())
+        field.setColorAt(0.0, QColor(255, 255, 255, 3))
+        field.setColorAt(0.30, QColor(214, 232, 238, 6))
+        field.setColorAt(0.62, QColor(255, 255, 255, 2))
+        field.setColorAt(1.0, QColor(0, 0, 0, 54))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QBrush(field))
+        painter.drawRect(plane)
+
+        top_line = QLinearGradient(QPointF(plane.left(), plane.top()), QPointF(plane.right(), plane.top()))
+        top_line.setColorAt(0.0, QColor(255, 255, 255, 0))
+        top_line.setColorAt(0.20, QColor(255, 255, 255, 10))
+        top_line.setColorAt(0.56, QColor(214, 232, 238, 20))
+        top_line.setColorAt(0.88, QColor(255, 255, 255, 7))
+        top_line.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(top_line), 0.58))
+        painter.drawLine(QPointF(plane.left() + 8, plane.top()), QPointF(plane.right() - 8, plane.top()))
+
+        bottom_line = QLinearGradient(QPointF(plane.left(), plane.bottom()), QPointF(plane.right(), plane.bottom()))
+        bottom_line.setColorAt(0.0, QColor(255, 255, 255, 0))
+        bottom_line.setColorAt(0.42, QColor(255, 255, 255, 7))
+        bottom_line.setColorAt(0.72, QColor(214, 232, 238, 11))
+        bottom_line.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(bottom_line), 0.48))
+        painter.drawLine(QPointF(plane.left() + 18, plane.bottom()), QPointF(plane.right() - 18, plane.bottom()))
+
+        vanishing = QPointF(plane.left() + plane.width() * 0.62, plane.top() - plane.height() * 0.34)
+        for index, ratio in enumerate((0.00, 0.17, 0.34, 0.52, 0.71, 1.00)):
+            x = plane.left() + plane.width() * ratio
+            ray = QLinearGradient(QPointF(x, plane.bottom()), vanishing)
+            ray.setColorAt(0.0, QColor(255, 255, 255, 10 if index in {0, 5} else 6))
+            ray.setColorAt(1.0, QColor(255, 255, 255, 0))
+            painter.setPen(QPen(QBrush(ray), 0.42))
+            painter.drawLine(QPointF(x, plane.bottom()), vanishing)
+
+        for row in range(7):
+            t = (row + 1) / 8
+            y = plane.top() + plane.height() * t
+            scan = QLinearGradient(QPointF(plane.left() + 24, y), QPointF(plane.right() - 24, y))
+            scan.setColorAt(0.0, QColor(255, 255, 255, 0))
+            scan.setColorAt(0.40, QColor(255, 255, 255, 6))
+            scan.setColorAt(0.74, QColor(174, 231, 255, 4))
+            scan.setColorAt(1.0, QColor(255, 255, 255, 0))
+            painter.setPen(QPen(QBrush(scan), 0.40))
+            painter.drawLine(QPointF(plane.left() + 24, y), QPointF(plane.right() - 24, y))
+
+        pulse_x = plane.left() + plane.width() * phase
+        pulse = QLinearGradient(QPointF(pulse_x - 62, plane.top() + 20), QPointF(pulse_x + 62, plane.bottom() - 20))
+        pulse.setColorAt(0.0, QColor(255, 255, 255, 0))
+        pulse.setColorAt(0.50, QColor(245, 248, 250, 16))
+        pulse.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(pulse), 0.66))
+        painter.drawLine(QPointF(pulse_x - 62, plane.top() + 20), QPointF(pulse_x + 62, plane.bottom() - 20))
+
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, False)
+        painter.setPen(Qt.PenStyle.NoPen)
+        drift = int(phase * 71)
+        for y in range(int(plane.top()) + 12, int(plane.bottom()) - 12, 17):
+            for x in range(int(plane.left()) + 12, int(plane.right()) - 12, 29):
+                checksum = (x * 11 + y * 19 + drift) % 97
+                if checksum in {0, 13, 31}:
+                    painter.setBrush(QColor(246, 248, 250, 4 + checksum % 9))
+                    painter.drawRect(QRectF(x, y, 1.0, 1.0))
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
 
     def set_project(self, root: Path) -> None:
         self._project_root = root
