@@ -52,10 +52,10 @@ def test_app_navigation_rail_switches_active_view(monkeypatch) -> None:
         assert all(button.uses_black_field_lumen() for button in rail._buttons.values())
         assert rail._buttons["agent"].uses_source_aperture()
         assert rail._buttons["curriculum"].icon().isNull()
-        assert rail.minimumHeight() >= 148
-        assert rail._strip.height() >= 70
-        assert rail._buttons["agent"].width() >= 146
-        assert rail._buttons["agent"].height() >= 92
+        assert 96 <= rail.minimumHeight() <= 118
+        assert rail._strip.height() <= 50
+        assert 104 <= rail._buttons["agent"].width() <= 118
+        assert rail._buttons["agent"].height() <= 76
         assert rail._buttons["split"].text() == "代码复盘"
         assert "03 REV" in rail._buttons["split"].accessibleDescription()
         assert "Agent source-port" in rail._buttons["agent"].accessibleDescription()
