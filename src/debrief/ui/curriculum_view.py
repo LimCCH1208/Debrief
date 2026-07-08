@@ -510,6 +510,28 @@ def _lesson_meta(spec: LessonSpec) -> str:
     return " · ".join(bits)
 
 
+def _lesson_signature(spec: LessonSpec) -> tuple[str, str]:
+    refs = " ".join(str(item) for item in (getattr(spec, "concept_refs", []) or []))
+    text = f"{getattr(spec, 'title', '')} {refs}".lower()
+    if any(token in text for token in ("class", "类", "object", "对象")):
+        return ("CLS", "类结构")
+    if any(token in text for token in ("loop", "for", "while", "循环", "迭代")):
+        return ("LOP", "循环")
+    if any(token in text for token in ("def", "function", "函数", "方法")):
+        return ("FN", "函数")
+    if any(token in text for token in ("route", "path", "call", "入口", "路径", "调用")):
+        return ("RTE", "路径")
+    if any(token in text for token in ("import", "module", "依赖", "导入")):
+        return ("IMP", "导入")
+    if any(token in text for token in ("test", "assert", "验证", "测试")):
+        return ("TST", "测试")
+    if any(token in text for token in ("review", "复盘", "archive", "归档")):
+        return ("REV", "复盘")
+    if any(token in text for token in ("variable", "assignment", "变量", "赋值")):
+        return ("VAR", "变量")
+    return ("SRC", "源码")
+
+
 class _LessonNodeGlyph(QFrame):
     """Compact source-port node for one lesson in the repair path list."""
 
@@ -519,9 +541,13 @@ class _LessonNodeGlyph(QFrame):
         self._index = index
         self._active = False
         self._hover = False
+        self._signature_code, self._signature_label = _lesson_signature(spec)
         self.setFixedSize(54, 60)
         self.setAccessibleName(f"课程 source-port {index + 1:02d}")
-        self.setAccessibleDescription(f"课程 source-port 节点: {_status_code(spec.status)}; {_lesson_meta(spec)}")
+        self.setAccessibleDescription(
+            f"课程 source-port 节点: {_status_code(spec.status)}; "
+            f"概念签名 {self._signature_label}; {_lesson_meta(spec)}"
+        )
         self.setStyleSheet("background: transparent;")
 
     def set_active(self, active: bool) -> None:
@@ -535,6 +561,9 @@ class _LessonNodeGlyph(QFrame):
             self.update()
 
     def uses_source_port(self) -> bool:
+        return True
+
+    def uses_lesson_signature_glyph(self) -> bool:
         return True
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
@@ -606,6 +635,7 @@ class _LessonNodeGlyph(QFrame):
             scale=2,
             color=QColor(theme.FG if self._active else theme.FG_DIM),
         )
+        self._paint_signature_glyph(painter, port, engaged)
 
         dock = QRectF(rect.center().x() - 13, rect.bottom() - 6.2, 26, 3.8)
         painter.setPen(Qt.PenStyle.NoPen)
@@ -614,6 +644,68 @@ class _LessonNodeGlyph(QFrame):
         painter.setPen(QPen(_color(tone_color, 26 if self._active else 10), 0.58))
         painter.drawLine(QPointF(dock.left() + 3, dock.center().y()), QPointF(dock.right() - 3, dock.center().y()))
         painter.end()
+
+    def _paint_signature_glyph(self, painter: QPainter, port: QRectF, engaged: bool) -> None:
+        code = self._signature_code
+        alpha = 112 if self._active else 74 if engaged else 44
+        hot = QColor(246, 248, 250, alpha)
+        dim = QColor(186, 224, 244, 44 if self._active else 24)
+        mark = QRectF(port.right() - 16.0, port.top() + 7.0, 9.5, 9.5)
+        painter.save()
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(hot, 0.58))
+        if code == "VAR":
+            painter.drawLine(QPointF(mark.left(), mark.top() + 2.0), QPointF(mark.right(), mark.top() + 2.0))
+            painter.drawLine(QPointF(mark.left(), mark.bottom() - 2.0), QPointF(mark.right(), mark.bottom() - 2.0))
+            painter.setPen(QPen(dim, 0.48))
+            painter.drawLine(QPointF(mark.left() + 2.0, mark.center().y()), QPointF(mark.right() - 2.0, mark.center().y()))
+        elif code == "FN":
+            painter.drawLine(QPointF(mark.left() + 1.0, mark.top()), QPointF(mark.left() + 4.0, mark.center().y()))
+            painter.drawLine(QPointF(mark.left() + 4.0, mark.center().y()), QPointF(mark.left() + 1.0, mark.bottom()))
+            painter.drawLine(QPointF(mark.right() - 1.0, mark.top()), QPointF(mark.right() - 4.0, mark.center().y()))
+            painter.drawLine(QPointF(mark.right() - 4.0, mark.center().y()), QPointF(mark.right() - 1.0, mark.bottom()))
+        elif code == "LOP":
+            painter.drawLine(QPointF(mark.left(), mark.top() + 1.0), QPointF(mark.right(), mark.top() + 1.0))
+            painter.drawLine(QPointF(mark.right(), mark.top() + 1.0), QPointF(mark.right(), mark.bottom() - 2.0))
+            painter.drawLine(QPointF(mark.right(), mark.bottom() - 2.0), QPointF(mark.left() + 2.0, mark.bottom() - 2.0))
+            painter.drawLine(QPointF(mark.left() + 2.0, mark.bottom() - 2.0), QPointF(mark.left() + 5.0, mark.bottom() - 4.8))
+        elif code == "CLS":
+            painter.drawRect(mark.adjusted(1.0, 1.0, -1.0, -1.0))
+            painter.setPen(QPen(dim, 0.46))
+            painter.drawLine(QPointF(mark.left() + 3.0, mark.top() + 1.0), QPointF(mark.left() + 3.0, mark.bottom() - 1.0))
+            painter.drawLine(QPointF(mark.left() + 1.0, mark.top() + 4.5), QPointF(mark.right() - 1.0, mark.top() + 4.5))
+        elif code == "IMP":
+            painter.drawLine(QPointF(mark.left(), mark.center().y()), QPointF(mark.right(), mark.center().y()))
+            painter.drawLine(QPointF(mark.right() - 3.0, mark.center().y() - 3.0), QPointF(mark.right(), mark.center().y()))
+            painter.drawLine(QPointF(mark.right() - 3.0, mark.center().y() + 3.0), QPointF(mark.right(), mark.center().y()))
+            painter.setPen(QPen(dim, 0.46))
+            painter.drawLine(QPointF(mark.left() + 1.0, mark.top() + 1.0), QPointF(mark.left() + 1.0, mark.bottom() - 1.0))
+        elif code == "TST":
+            painter.drawLine(QPointF(mark.left() + 1.0, mark.center().y()), QPointF(mark.left() + 3.6, mark.bottom() - 1.0))
+            painter.drawLine(QPointF(mark.left() + 3.6, mark.bottom() - 1.0), QPointF(mark.right() - 1.0, mark.top() + 1.0))
+            painter.setPen(QPen(dim, 0.46))
+            painter.drawLine(QPointF(mark.left() + 1.0, mark.bottom() - 1.0), QPointF(mark.right() - 1.0, mark.bottom() - 1.0))
+        elif code == "REV":
+            painter.drawLine(QPointF(mark.left() + 1.0, mark.top() + 1.0), QPointF(mark.right() - 1.0, mark.top() + 1.0))
+            painter.drawLine(QPointF(mark.left() + 1.0, mark.center().y()), QPointF(mark.right() - 3.0, mark.center().y()))
+            painter.drawLine(QPointF(mark.left() + 1.0, mark.bottom() - 1.0), QPointF(mark.right() - 1.0, mark.bottom() - 1.0))
+            _paint_signal_pixel(painter, QPointF(mark.right() - 1.2, mark.center().y()), 1.6, dim)
+        else:
+            painter.drawLine(QPointF(mark.left() + 1.0, mark.bottom() - 1.0), QPointF(mark.center().x(), mark.top() + 1.0))
+            painter.drawLine(QPointF(mark.center().x(), mark.top() + 1.0), QPointF(mark.right() - 1.0, mark.bottom() - 1.0))
+            painter.setPen(QPen(dim, 0.46))
+            painter.drawLine(QPointF(mark.left() + 2.0, mark.center().y()), QPointF(mark.right() - 2.0, mark.center().y()))
+
+        label_size = _pixel_text_size(code, scale=1)
+        _draw_pixel_text(
+            painter,
+            QPointF(port.left() + 5.0, port.top() + 7.0),
+            code,
+            scale=1,
+            color=QColor(246, 248, 250, 68 if engaged else 42),
+        )
+        _ = label_size
+        painter.restore()
 
 
 class _LessonRouteRow(QFrame):
