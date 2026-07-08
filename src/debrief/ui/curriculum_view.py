@@ -487,7 +487,7 @@ class _LessonNodeGlyph(QFrame):
         self._index = index
         self._active = False
         self._hover = False
-        self.setFixedSize(48, 54)
+        self.setFixedSize(54, 60)
         self.setAccessibleName(f"课程 source-port {index + 1:02d}")
         self.setAccessibleDescription(f"课程 source-port 节点: {_status_code(spec.status)}; {_lesson_meta(spec)}")
         self.setStyleSheet("background: transparent;")
@@ -515,7 +515,7 @@ class _LessonNodeGlyph(QFrame):
         tone_color = QColor(tone)
 
         engaged = self._active or self._hover
-        port = QRectF(rect.left() + 4.0, rect.top() + 4.0, rect.width() - 8.0, 36.0)
+        port = QRectF(rect.left() + 4.0, rect.top() + 4.0, rect.width() - 8.0, 40.0)
         if engaged:
             wash = QLinearGradient(port.topLeft(), port.bottomRight())
             wash.setColorAt(0.0, QColor(255, 255, 255, 14 if self._active else 7))
@@ -605,12 +605,12 @@ class _LessonRouteRow(QFrame):
         self.setToolTip(self._tooltip_text())
 
         root = QHBoxLayout(self)
-        root.setContentsMargins(14, 12, 12, 12)
+        root.setContentsMargins(16, 14, 14, 14)
         root.setSpacing(0)
 
         body_wrap = QHBoxLayout()
         body_wrap.setContentsMargins(0, 0, 0, 0)
-        body_wrap.setSpacing(12)
+        body_wrap.setSpacing(14)
 
         self._node = _LessonNodeGlyph(spec, index)
         body_wrap.addWidget(self._node, 0, Qt.AlignmentFlag.AlignTop)
@@ -620,7 +620,7 @@ class _LessonRouteRow(QFrame):
         text_box.setSpacing(4)
         self._title = QLabel(spec.title)
         self._title.setWordWrap(True)
-        self._title.setMaximumHeight(44)
+        self._title.setMaximumHeight(48)
         self._title.setStyleSheet("background: transparent;")
         text_box.addWidget(self._title)
 
@@ -853,7 +853,7 @@ class _LessonListItem(QListWidgetItem):
         self.spec = spec
         self.setText("")
         self.setToolTip(f"{index + 1}. {spec.title}")
-        self.setSizeHint(QSize(0, 98))
+        self.setSizeHint(QSize(0, 112))
 
 
 class _SidebarSignalStrip(QFrame):
@@ -1479,6 +1479,8 @@ class CurriculumView(QWidget):
         painter.fillRect(rect, QBrush(wash))
 
         content = rect.adjusted(18, 14, -18, -18)
+        self._paint_curriculum_route_plane(painter, content)
+
         spacing = 30
         phase_px = int(self._phase * spacing)
         for x in range(int(content.left()) - spacing + phase_px, int(content.right()) + spacing, spacing):
@@ -1504,6 +1506,85 @@ class CurriculumView(QWidget):
         painter.setPen(QPen(QColor(255, 255, 255, 10), 0.8))
         painter.drawPath(path)
         painter.end()
+
+    def uses_curriculum_route_plane(self) -> bool:
+        return True
+
+    def _paint_curriculum_route_plane(self, painter: QPainter, content: QRectF) -> None:
+        plane = QRectF(
+            content.left() + content.width() * 0.22,
+            content.top() + content.height() * 0.16,
+            content.width() * 0.70,
+            content.height() * 0.74,
+        )
+        phase = 0.0 if theme.reduce_motion_enabled() else self._phase
+
+        field = QLinearGradient(plane.topLeft(), plane.bottomRight())
+        field.setColorAt(0.0, QColor(255, 255, 255, 3))
+        field.setColorAt(0.32, QColor(214, 232, 238, 6))
+        field.setColorAt(0.66, QColor(255, 255, 255, 2))
+        field.setColorAt(1.0, QColor(0, 0, 0, 58))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QBrush(field))
+        painter.drawRect(plane)
+
+        top_edge = QLinearGradient(QPointF(plane.left(), plane.top()), QPointF(plane.right(), plane.top()))
+        top_edge.setColorAt(0.0, QColor(255, 255, 255, 0))
+        top_edge.setColorAt(0.24, QColor(255, 255, 255, 10))
+        top_edge.setColorAt(0.62, QColor(214, 232, 238, 20))
+        top_edge.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(top_edge), 0.58))
+        painter.drawLine(QPointF(plane.left() + 8, plane.top()), QPointF(plane.right() - 8, plane.top()))
+
+        bottom_edge = QLinearGradient(QPointF(plane.left(), plane.bottom()), QPointF(plane.right(), plane.bottom()))
+        bottom_edge.setColorAt(0.0, QColor(255, 255, 255, 0))
+        bottom_edge.setColorAt(0.42, QColor(255, 255, 255, 7))
+        bottom_edge.setColorAt(0.72, QColor(214, 232, 238, 10))
+        bottom_edge.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(bottom_edge), 0.46))
+        painter.drawLine(QPointF(plane.left() + 20, plane.bottom()), QPointF(plane.right() - 20, plane.bottom()))
+
+        focus = QPointF(plane.left() + plane.width() * 0.58, plane.top() - plane.height() * 0.30)
+        for index, ratio in enumerate((0.0, 0.14, 0.30, 0.48, 0.68, 0.86, 1.0)):
+            x = plane.left() + plane.width() * ratio
+            trace = QLinearGradient(QPointF(x, plane.bottom()), focus)
+            trace.setColorAt(0.0, QColor(255, 255, 255, 9 if index in {0, 6} else 5))
+            trace.setColorAt(1.0, QColor(255, 255, 255, 0))
+            painter.setPen(QPen(QBrush(trace), 0.40))
+            painter.drawLine(QPointF(x, plane.bottom()), focus)
+
+        for row in range(7):
+            t = (row + 1) / 8
+            y = plane.top() + plane.height() * t
+            route_line = QLinearGradient(QPointF(plane.left() + 24, y), QPointF(plane.right() - 24, y))
+            route_line.setColorAt(0.0, QColor(255, 255, 255, 0))
+            route_line.setColorAt(0.34, QColor(255, 255, 255, 5))
+            route_line.setColorAt(0.70, QColor(174, 231, 255, 4))
+            route_line.setColorAt(1.0, QColor(255, 255, 255, 0))
+            painter.setPen(QPen(QBrush(route_line), 0.40))
+            painter.drawLine(QPointF(plane.left() + 24, y), QPointF(plane.right() - 24, y))
+
+        pulse_x = plane.left() + plane.width() * phase
+        pulse = QLinearGradient(
+            QPointF(pulse_x - 70, plane.top() + 18),
+            QPointF(pulse_x + 70, plane.bottom() - 18),
+        )
+        pulse.setColorAt(0.0, QColor(255, 255, 255, 0))
+        pulse.setColorAt(0.50, QColor(245, 248, 250, 15))
+        pulse.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(pulse), 0.64))
+        painter.drawLine(QPointF(pulse_x - 70, plane.top() + 18), QPointF(pulse_x + 70, plane.bottom() - 18))
+
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, False)
+        drift = int(phase * 89)
+        painter.setPen(Qt.PenStyle.NoPen)
+        for y in range(int(plane.top()) + 12, int(plane.bottom()) - 12, 19):
+            for x in range(int(plane.left()) + 12, int(plane.right()) - 12, 31):
+                checksum = (x * 13 + y * 17 + drift) % 101
+                if checksum in {0, 23, 41}:
+                    painter.setBrush(QColor(246, 248, 250, 4 + checksum % 8))
+                    painter.drawRect(QRectF(x, y, 1.0, 1.0))
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
 
     def _build(self) -> None:
         outer = QVBoxLayout(self)
@@ -1570,7 +1651,7 @@ class CurriculumView(QWidget):
         self._sidebar.setTextElideMode(Qt.TextElideMode.ElideRight)
         self._sidebar.setStyleSheet(
             f"QListWidget {{ background: {theme.PANEL_BG_QSS}; border: none; "
-            "border-right: 1px solid rgba(255,255,255,10); outline: 0; padding: 14px 12px 14px 14px; }"
+            "border-right: 1px solid rgba(255,255,255,10); outline: 0; padding: 18px 16px 18px 18px; }"
             "QListWidget::item { background: transparent; border: none; padding: 0; }"
             "QListWidget::item:hover { background: transparent; }"
             "QListWidget::item:selected { background: transparent; }"
@@ -1580,7 +1661,7 @@ class CurriculumView(QWidget):
             "QListWidget QScrollBar::add-line:vertical, QListWidget QScrollBar::sub-line:vertical { height: 0px; }"
             "QListWidget QScrollBar::add-page:vertical, QListWidget QScrollBar::sub-page:vertical { background: transparent; }"
         )
-        self._sidebar.setMinimumWidth(320)
+        self._sidebar.setMinimumWidth(352)
         self._sidebar.itemClicked.connect(self._on_sidebar_clicked)
         self._sidebar.itemActivated.connect(self._on_sidebar_clicked)
         self._splitter.addWidget(self._sidebar)
@@ -1595,7 +1676,7 @@ class CurriculumView(QWidget):
 
         self._splitter.setStretchFactor(0, 1)
         self._splitter.setStretchFactor(1, 3)
-        self._splitter.setSizes([360, 900])
+        self._splitter.setSizes([392, 868])
         self._splitter.setChildrenCollapsible(False)
         outer.addWidget(self._splitter, 1)
 

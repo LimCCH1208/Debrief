@@ -52,6 +52,10 @@ job, and an implementation direction.
   editor viewport, while `CodeView` adds a quieter internal read field and a
   larger monospace scale. This keeps Cursor's code-first hierarchy and Linear's
   evidence workflow without turning the editor into decoration.
+- `CurriculumView` now paints a shared lesson route plane across the sidebar and
+  lesson stage, with wider route rows and a less cramped lesson index. This
+  moves the course navigator toward Linear's calm workflow rows while retaining
+  the existing DeepSeek progress queue binding.
 - `AppNavigationRail` now uses a taller, wider command dock so all scenes start
   from the same spacious workflow language.
 

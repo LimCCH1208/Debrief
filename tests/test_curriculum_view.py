@@ -80,12 +80,13 @@ def test_curriculum_sidebar_uses_repair_route_rows(monkeypatch) -> None:
         assert view._progress.accessibleDescription() == "课程阅读进度: 1 / 3 已读"
         assert set(view._lesson_rows) == {"l1", "l2", "l3"}
         assert view._lesson_cards is view._lesson_rows
+        assert view.uses_curriculum_route_plane()
         current_row = view._lesson_rows["l2"]
         assert isinstance(current_row, _LessonRouteRow)
         assert current_row.objectName() == "LessonRouteRow"
         assert current_row._status_label.text() == "当前"
         assert isinstance(current_row._node, _LessonNodeGlyph)
-        assert current_row._node.width() >= 48
+        assert current_row._node.width() >= 54
         assert current_row._node.accessibleName() == "课程 source-port 02"
         assert current_row._node.uses_source_port()
         assert "source-port" in current_row._node.accessibleDescription()
@@ -107,9 +108,9 @@ def test_curriculum_sidebar_uses_repair_route_rows(monkeypatch) -> None:
             if isinstance(view._sidebar.item(i), _LessonListItem)
         ]
         assert len(lesson_items) == 3
-        assert all(item.sizeHint().height() >= 98 for item in lesson_items)
+        assert all(item.sizeHint().height() >= 112 for item in lesson_items)
         assert all(view._sidebar.itemWidget(item) is not None for item in lesson_items)
-        assert view._sidebar.minimumWidth() >= 320
+        assert view._sidebar.minimumWidth() >= 352
         assert theme.PANEL_BG_QSS in view._sidebar.styleSheet()
     finally:
         view.close()
@@ -330,6 +331,8 @@ def test_curriculum_view_source_ports_do_not_use_round_visual_language() -> None
     assert "QProgressBar" not in source
     assert "QProgressBar::chunk" not in source
     assert "uses_graphite_progress_bow" in source
+    assert "_paint_curriculum_route_plane" in source
+    assert "uses_curriculum_route_plane" in source
     assert "视图 → 我的 agent" not in source
     assert "底部 Debrief Route" in source
     assert "_paint_source_scan_spine" in source
