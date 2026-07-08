@@ -332,6 +332,7 @@ class _LessonProgressRail(QFrame):
         self._maximum = 100
         self._value = 0
         self._format = "0/0"
+        self._phase = 0.0
         self.setMinimumSize(188, 48)
         self.setMaximumWidth(232)
         self.setStyleSheet("background: transparent; border: none;")
@@ -369,6 +370,16 @@ class _LessonProgressRail(QFrame):
 
     def uses_graphite_progress_bow(self) -> bool:
         return True
+
+    def uses_breathing_progress_signal(self) -> bool:
+        return True
+
+    def set_visual_phase(self, phase: float) -> None:
+        next_phase = float(phase) % 1.0
+        if abs(next_phase - self._phase) < 0.001:
+            return
+        self._phase = next_phase
+        self.update()
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
         painter = QPainter(self)
@@ -420,7 +431,28 @@ class _LessonProgressRail(QFrame):
 
         progress_x = bow_left + bow_span * ratio
         progress_y = bow_top + 9.0 + math.sin(ratio * math.pi) * -7.0
-        _paint_signal_pixel(painter, QPointF(progress_x, progress_y), 3.2, QColor(243, 241, 234, 148))
+        if ratio > 0:
+            sweep_t = ratio * self._phase
+            sweep_x = bow_left + bow_span * sweep_t
+            sweep_y = bow_top + 9.0 + math.sin(sweep_t * math.pi) * -7.0
+            sweep = QLinearGradient(QPointF(max(bow_left, sweep_x - 34.0), sweep_y), QPointF(sweep_x + 8.0, sweep_y))
+            sweep.setColorAt(0.0, QColor(255, 255, 255, 0))
+            sweep.setColorAt(0.72, QColor(214, 232, 238, 42))
+            sweep.setColorAt(1.0, QColor(255, 255, 255, 0))
+            painter.setPen(QPen(QBrush(sweep), 0.72))
+            painter.drawLine(QPointF(max(bow_left, sweep_x - 34.0), sweep_y), QPointF(min(progress_x, sweep_x + 8.0), sweep_y))
+            _paint_signal_pixel(painter, QPointF(min(progress_x, sweep_x), sweep_y), 1.7, QColor(214, 232, 238, 96))
+
+        breath = 0.68 + 0.32 * math.sin(self._phase * math.tau) ** 2
+        _paint_signal_pixel(painter, QPointF(progress_x, progress_y), 3.2 + breath * 0.6, QColor(243, 241, 234, 132 + int(34 * breath)))
+        speck_rect = QRectF(rect.left() + rect.width() * 0.46, rect.top() + 7.0, rect.width() * 0.42, rect.height() - 18.0)
+        painter.setPen(Qt.PenStyle.NoPen)
+        for index in range(8):
+            pulse = (1 + math.sin(self._phase * math.tau + index * 0.73)) / 2
+            x = speck_rect.left() + ((index * 31 + 7) % max(1, int(speck_rect.width())))
+            y = speck_rect.top() + ((index * 17 + 5) % max(1, int(speck_rect.height())))
+            painter.setBrush(QColor(214, 232, 238, int(5 + pulse * 18)))
+            painter.drawRect(QRectF(x, y, 1.0, 1.0))
 
         track = QRectF(rect.left() + 13, rect.bottom() - 10.0, rect.width() - 26, 1.4)
         line = QLinearGradient(QPointF(track.left(), track.center().y()), QPointF(track.right(), track.center().y()))
@@ -1464,6 +1496,7 @@ class CurriculumView(QWidget):
             self._timer.stop()
             return
         self._phase = (self._phase + 0.007) % 1.0
+        self._progress.set_visual_phase(self._phase)
         self.update()
 
     def paintEvent(self, event):  # noqa: N802 - Qt override

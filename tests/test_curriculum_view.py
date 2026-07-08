@@ -70,6 +70,9 @@ def test_curriculum_sidebar_uses_repair_route_rows(monkeypatch) -> None:
         assert view._progress.maximum() == 3
         assert view._progress.uses_source_ports()
         assert view._progress.uses_graphite_progress_bow()
+        assert view._progress.uses_breathing_progress_signal()
+        view._progress.set_visual_phase(0.41)
+        assert round(view._progress._phase, 2) == 0.41
         assert view._progress.minimumWidth() >= 188
         assert isinstance(view._regen_btn, _CurriculumRegenerateCommandButton)
         assert view._regen_btn.accessibleName() == "重新生成课程"
@@ -335,6 +338,7 @@ def test_curriculum_view_source_ports_do_not_use_round_visual_language() -> None
     assert "QProgressBar" not in source
     assert "QProgressBar::chunk" not in source
     assert "uses_graphite_progress_bow" in source
+    assert "uses_breathing_progress_signal" in source
     assert "_paint_curriculum_route_plane" in source
     assert "uses_curriculum_route_plane" in source
     assert "_paint_curriculum_black_field" in source
