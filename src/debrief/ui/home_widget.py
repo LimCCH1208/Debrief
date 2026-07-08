@@ -8,6 +8,7 @@ from PySide6.QtGui import QBrush, QColor, QLinearGradient, QPainter, QPen
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QWidget
 
 from . import theme
+from .visual_helpers import paint_ambient_specks, paint_wire_prism
 
 
 _RANK_THRESHOLDS = [
@@ -229,6 +230,12 @@ class HomeWidget(QFrame):
     def uses_slow_signal_motion(self) -> bool:
         return True
 
+    def uses_ambient_speck_field(self) -> bool:
+        return True
+
+    def uses_micro_wire_prism(self) -> bool:
+        return True
+
     def _advance_signal(self) -> None:
         if theme.reduce_motion_enabled():
             self._sync_signal_timer()
@@ -258,7 +265,24 @@ class HomeWidget(QFrame):
         painter.setPen(QPen(QColor(255, 255, 255, 16 if active else 10), 0.64))
         painter.setBrush(QBrush(source_field))
         painter.drawRect(rect)
+        paint_ambient_specks(
+            painter,
+            rect.adjusted(32, 4, -28, -4),
+            phase + 0.28,
+            density=18 if active else 12,
+            tone=theme.ACCENT_CYAN,
+            signal_alpha=13 if active else 8,
+        )
         _paint_source_scan_spine(painter, rect, signal_alpha=19 if active else 12)
+
+        if rect.width() > 330:
+            paint_wire_prism(
+                painter,
+                QRectF(rect.right() - 52, rect.top() + 8, 21, 18),
+                phase + 0.41,
+                tone="#D6E8EE",
+                alpha=10 if active else 7,
+            )
 
         sweep_x = rect.left() + 18 + (rect.width() - 36) * phase
         sweep = QLinearGradient(QPointF(sweep_x - 42, rect.top() + 1), QPointF(sweep_x + 42, rect.bottom() - 1))

@@ -15,6 +15,7 @@ from PySide6.QtGui import (
 from PySide6.QtWidgets import QFrame
 
 from . import theme
+from .visual_helpers import paint_ambient_specks, paint_wire_prism
 
 
 _SIGNAL_DIM = "#747C86"
@@ -179,6 +180,12 @@ class DebtMapWidget(QFrame):
         return QSize(520 if self._hero else 360, 54 if self._compact else (226 if self._hero else 166))
 
     def uses_source_ports(self) -> bool:
+        return True
+
+    def uses_ambient_speck_field(self) -> bool:
+        return True
+
+    def uses_rotating_wire_prism(self) -> bool:
         return True
 
     def set_scores(self, scores: dict[str, int]) -> None:
@@ -494,6 +501,15 @@ class DebtMapWidget(QFrame):
 
     def _paint_depth_field(self, painter: QPainter, center: QPointF, outer_r: float, w: int, h: int) -> None:
         painter.save()
+        phase = self._phase / math.tau
+        paint_ambient_specks(
+            painter,
+            QRectF(0, 0, w, h).adjusted(12, 10, -12, -10),
+            phase + 0.04,
+            density=42 if self._hero else 26,
+            tone=_SIGNAL_MID,
+            signal_alpha=16 if self._hero else 11,
+        )
         plane = QRectF(
             max(6, center.x() - outer_r * 1.34),
             max(8, center.y() - outer_r * 0.98),
@@ -511,6 +527,15 @@ class DebtMapWidget(QFrame):
         for offset in (0.24, 0.50, 0.76):
             x = plane.left() + plane.width() * offset
             painter.drawLine(QPointF(x, plane.top() + 8), QPointF(x + plane.width() * 0.08, plane.bottom() - 8))
+
+        if plane.width() > 140:
+            paint_wire_prism(
+                painter,
+                QRectF(plane.right() - 46, plane.top() + 13, 34, 28),
+                phase + 0.12,
+                tone=_SIGNAL_HOT,
+                alpha=24 if self._hero else 16,
+            )
 
         for layer in range(3):
             stretch = 0.47 + layer * 0.22

@@ -36,6 +36,8 @@ def test_home_widget_updates_shell_pulse(monkeypatch) -> None:
         assert widget.accessibleName() == "学习进度脉冲"
         assert widget.uses_learning_signal_field()
         assert widget.uses_slow_signal_motion()
+        assert widget.uses_ambient_speck_field()
+        assert widget.uses_micro_wire_prism()
         assert widget._rank_label.text() == "6 kyu"
         assert widget._xp_label.text() == "525 XP"
         assert widget._progress._progress == 6
@@ -115,6 +117,10 @@ def test_home_widget_source_field_language() -> None:
     assert "_paint_source_scan_spine" in source
     assert "uses_learning_signal_field" in source
     assert "uses_slow_signal_motion" in source
+    assert "uses_ambient_speck_field" in source
+    assert "uses_micro_wire_prism" in source
+    assert "paint_ambient_specks" in source
+    assert "paint_wire_prism" in source
     assert "uses_signal_vector" in source
     assert "set_animation_phase" in source
     assert "material" not in source
