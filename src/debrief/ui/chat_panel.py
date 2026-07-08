@@ -19,7 +19,11 @@ from PySide6.QtWidgets import (
 from . import theme
 from .agent_discovery_view import _PixelLabel, _draw_pixel_text, _pixel_text_size
 from .explanation_card import ExplanationField
-from .visual_helpers import paint_micro_scene_accents
+from .visual_helpers import (
+    paint_micro_scene_accents,
+    paint_rotating_wire_geometry,
+    paint_twinkling_star_specks,
+)
 
 
 class StreamWorker(QObject):
@@ -339,6 +343,12 @@ class _ComposerSourceField(QFrame):
     def uses_source_ports(self) -> bool:
         return True
 
+    def uses_twinkling_star_specks(self) -> bool:
+        return True
+
+    def uses_rotating_wire_geometry(self) -> bool:
+        return True
+
     def set_animation_phase(self, phase: float) -> None:
         """Set deterministic animation phase for visual audit screenshots."""
         self._phase = phase % 1.0
@@ -410,6 +420,23 @@ class _ComposerSourceField(QFrame):
             frame_alpha=26 if engaged else 9,
             signal_alpha=24 if engaged else 7,
         )
+        phase = 0.0 if theme.reduce_motion_enabled() else self._phase
+        if engaged:
+            paint_twinkling_star_specks(
+                painter,
+                rect.adjusted(14.0, 8.0, -14.0, -9.0),
+                phase + 0.27,
+                density=8,
+                tone=theme.ACCENT_CYAN,
+                signal_alpha=12 if active else 7,
+            )
+            paint_rotating_wire_geometry(
+                painter,
+                QRectF(rect.right() - 58.0, rect.center().y() - 12.0, 24.0, 20.0),
+                phase + 0.42,
+                tone=QColor(246, 248, 250),
+                alpha=8 if active else 5,
+            )
 
         port_y = rect.center().y()
         port = QRectF(rect.left() + 14.0, port_y - 10.5, 22.0, 21.0)
@@ -937,6 +964,12 @@ class _ChatReplayTrace(QWidget):
     def uses_source_ports(self) -> bool:
         return True
 
+    def uses_twinkling_star_specks(self) -> bool:
+        return True
+
+    def uses_rotating_wire_geometry(self) -> bool:
+        return True
+
     def set_state(self, mode: str, phase: float) -> None:
         self._mode = mode if mode in {"running", "error"} else "running"
         self._phase = phase % 1.0
@@ -952,6 +985,21 @@ class _ChatReplayTrace(QWidget):
         painter.setPen(QPen(QColor(255, 255, 255, 20), 0.8))
         painter.setBrush(QColor(2, 3, 5, 154))
         painter.drawRect(floor)
+        paint_twinkling_star_specks(
+            painter,
+            floor.adjusted(8.0, 5.0, -8.0, -5.0),
+            self._phase + 0.19,
+            density=7,
+            tone=theme.ACCENT_CYAN,
+            signal_alpha=11 if self._mode == "running" else 6,
+        )
+        paint_rotating_wire_geometry(
+            painter,
+            QRectF(floor.right() - 33.0, floor.top() + 7.0, 19.0, 16.0),
+            self._phase + 0.58,
+            tone=QColor(246, 248, 250),
+            alpha=7 if self._mode == "running" else 4,
+        )
 
         self._paint_floor_grid(painter, floor)
         self._paint_source_trace(painter, floor)
@@ -1081,6 +1129,12 @@ class _ChatReplaySignal(QFrame):
     def uses_source_ports(self) -> bool:
         return True
 
+    def uses_twinkling_star_specks(self) -> bool:
+        return True
+
+    def uses_rotating_wire_geometry(self) -> bool:
+        return True
+
     def show_running(self, context_label: str | None = None) -> None:
         self._visibility_token += 1
         self._mode = "running"
@@ -1147,6 +1201,14 @@ class _ChatReplaySignal(QFrame):
             fill_alpha=5,
             frame_alpha=15,
             signal_alpha=22 if self._mode != "error" else 14,
+        )
+        paint_twinkling_star_specks(
+            painter,
+            rect.adjusted(14.0, 8.0, -14.0, -8.0),
+            self._phase + 0.33,
+            density=9,
+            tone=theme.ACCENT_CYAN,
+            signal_alpha=12 if self._mode == "running" else 6,
         )
 
         painter.end()
@@ -1285,6 +1347,12 @@ class ChatPanel(QWidget):
     def uses_shared_micro_scene_accents(self) -> bool:
         return True
 
+    def uses_twinkling_star_specks(self) -> bool:
+        return True
+
+    def uses_rotating_wire_geometry(self) -> bool:
+        return True
+
     def paintEvent(self, event):  # noqa: N802 - Qt override
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
@@ -1302,6 +1370,26 @@ class ChatPanel(QWidget):
             signal_alpha=8,
             prism=True,
             scan=True,
+        )
+        paint_twinkling_star_specks(
+            painter,
+            content.adjusted(18.0, 14.0, -18.0, -18.0),
+            phase + 0.39,
+            density=18,
+            tone=theme.ACCENT_CYAN,
+            signal_alpha=9,
+        )
+        paint_rotating_wire_geometry(
+            painter,
+            QRectF(
+                content.right() - 92.0,
+                content.top() + content.height() * 0.18,
+                27.0,
+                23.0,
+            ),
+            phase + 0.64,
+            tone=QColor(246, 248, 250),
+            alpha=6,
         )
 
         spacing = 42
