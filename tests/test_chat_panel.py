@@ -41,7 +41,12 @@ def test_chat_panel_composer_scope_and_send(monkeypatch) -> None:
         assert panel._view.document().documentMargin() == 14
         assert isinstance(panel._send_btn, _SendNodeButton)
         assert isinstance(panel._quick_btn, _LineExplainCommandButton)
+        assert panel._lens.accessibleName() == "复盘证据接入镜头"
         assert panel._lens.uses_source_ports()
+        assert panel._lens.uses_black_field_lumen()
+        assert panel._lens.uses_twinkling_star_specks()
+        assert panel._lens.uses_rotating_wire_geometry()
+        assert panel._lens.uses_evidence_route_lens()
         assert panel._composer.uses_source_ports()
         assert panel._composer.uses_black_field_lumen()
         assert panel.uses_replay_black_field()
@@ -335,6 +340,7 @@ def test_chat_panel_replay_signal_uses_hard_source_trace_language() -> None:
     assert "paint_twinkling_star_specks" in source
     assert "paint_rotating_wire_geometry" in source
     assert "_ReplayLedgerView" in source
+    assert "uses_evidence_route_lens" in source
     assert "uses_replay_black_field" in source
     assert "uses_replay_motion_accents" in source
     assert "uses_black_field_lumen" in source

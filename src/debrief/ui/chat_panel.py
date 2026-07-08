@@ -890,7 +890,7 @@ def _replay_article_code(eyebrow: str, *, response_slot: bool = False) -> str:
 
 
 class _ChatRepairLens(QWidget):
-    """Empty-state lens that turns a selected code line into a repair prompt."""
+    """Empty-state lens that turns selected code evidence into a replay route."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -902,7 +902,7 @@ class _ChatRepairLens(QWidget):
         self._timer.setInterval(46)
         self._timer.timeout.connect(self._advance)
         self.setMinimumHeight(260)
-        self.setAccessibleName("AI 复盘修复镜头")
+        self.setAccessibleName("复盘证据接入镜头")
         self.setToolTip("选中代码行后, debrief 会把代码证据接入 AI 复盘和练习固化")
         self.setStyleSheet("background: transparent;")
 
@@ -910,6 +910,18 @@ class _ChatRepairLens(QWidget):
         return QSize(420, 300)
 
     def uses_source_ports(self) -> bool:
+        return True
+
+    def uses_black_field_lumen(self) -> bool:
+        return True
+
+    def uses_twinkling_star_specks(self) -> bool:
+        return True
+
+    def uses_rotating_wire_geometry(self) -> bool:
+        return True
+
+    def uses_evidence_route_lens(self) -> bool:
         return True
 
     def set_context(self, file_path: str | None, line: int | None, line_text: str | None) -> None:
@@ -944,8 +956,40 @@ class _ChatRepairLens(QWidget):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(12, 12, -12, -12)
+        phase = 0.0 if theme.reduce_motion_enabled() else self._phase
 
         _paint_source_surface(painter, rect, fill_alpha=2, edge_alpha=8)
+        _paint_source_scan_spine(painter, rect, signal_alpha=9)
+        paint_black_field_lumen(
+            painter,
+            rect.adjusted(2.0, 2.0, -2.0, -2.0),
+            phase + 0.23,
+            tone="#D6E8EE",
+            intensity=0.24,
+            upper_bias=0.30,
+        )
+        paint_twinkling_star_specks(
+            painter,
+            rect.adjusted(18.0, 16.0, -18.0, -18.0),
+            phase + 0.31,
+            density=10,
+            tone=theme.ACCENT_CYAN,
+            signal_alpha=8,
+        )
+        paint_rotating_wire_geometry(
+            painter,
+            QRectF(rect.right() - 74.0, rect.top() + 28.0, 30.0, 25.0),
+            phase + 0.42,
+            tone=QColor(246, 248, 250),
+            alpha=7,
+        )
+        paint_rotating_wire_geometry(
+            painter,
+            QRectF(rect.left() + 30.0, rect.bottom() - 63.0, 24.0, 21.0),
+            phase + 0.78,
+            tone=QColor(214, 232, 238),
+            alpha=5,
+        )
         _draw_pixel_text(
             painter,
             QPointF(rect.left() + 16, rect.top() + 14),
@@ -962,6 +1006,7 @@ class _ChatRepairLens(QWidget):
         painter.end()
 
     def _paint_lens(self, painter: QPainter, center: QPointF, radius: float) -> None:
+        phase = 0.0 if theme.reduce_motion_enabled() else self._phase
         painter.setBrush(Qt.BrushStyle.NoBrush)
         for layer in range(3):
             stretch = 0.52 + layer * 0.18
@@ -979,6 +1024,8 @@ class _ChatRepairLens(QWidget):
         node_points: list[QPointF] = []
         for _label, offset in points:
             node_points.append(QPointF(center.x() + radius * 1.08 * offset, center.y()))
+
+        self._paint_route_field(painter, center, radius, phase)
 
         painter.setPen(QPen(QColor(0, 0, 0, 46), 3.0))
         painter.drawLine(QPointF(node_points[0].x(), center.y() + 1.6), QPointF(node_points[-1].x(), center.y() + 1.6))
@@ -1012,6 +1059,36 @@ class _ChatRepairLens(QWidget):
             painter.setFont(font)
             painter.setPen(QPen(QColor(theme.FG_DIM if not active else theme.FG)))
             painter.drawText(QRectF(point.x() - 38, point.y() + 11, 76, 14), Qt.AlignmentFlag.AlignCenter, label)
+
+    def _paint_route_field(self, painter: QPainter, center: QPointF, radius: float, phase: float) -> None:
+        painter.save()
+        width = radius * 2.95
+        height = radius * 1.42
+        field = QRectF(center.x() - width / 2, center.y() - height / 2, width, height)
+        for index, y_ratio in enumerate((0.22, 0.50, 0.78)):
+            y = field.top() + field.height() * y_ratio
+            line = QLinearGradient(QPointF(field.left(), y), QPointF(field.right(), y))
+            line.setColorAt(0.0, QColor(255, 255, 255, 0))
+            line.setColorAt(0.32, QColor(255, 255, 255, 10 + index * 3))
+            line.setColorAt(0.68, QColor(214, 232, 238, 7 + index * 2))
+            line.setColorAt(1.0, QColor(255, 255, 255, 0))
+            painter.setPen(QPen(QBrush(line), 0.54))
+            painter.drawLine(QPointF(field.left(), y), QPointF(field.right(), y))
+
+        for index, x_ratio in enumerate((0.16, 0.36, 0.64, 0.84)):
+            x = field.left() + field.width() * x_ratio
+            alpha = 5 + int((1 + math.sin(phase * math.tau + index * 0.72)) * 3)
+            painter.setPen(QPen(QColor(255, 255, 255, alpha), 0.46))
+            painter.drawLine(QPointF(x, field.top()), QPointF(x, field.bottom()))
+
+        for index in range(3):
+            t = (phase + index * 0.27) % 1.0
+            x = field.left() + field.width() * t
+            y = center.y() + math.sin((t + index * 0.16) * math.tau) * radius * 0.22
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(246, 248, 250, 36 - index * 7))
+            painter.drawRect(QRectF(x - 1.1, y - 1.1, 2.2, 2.2))
+        painter.restore()
 
     def _paint_copy(self, painter: QPainter, rect: QRectF, cy: float, radius: float) -> None:
         has_context = bool(self._file_path and self._line)
