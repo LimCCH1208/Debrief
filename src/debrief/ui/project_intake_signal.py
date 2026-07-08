@@ -278,7 +278,13 @@ class ProjectIntakeSignal(QFrame):
             field.right() - span * (0.12 if self._compact else 0.10),
             field.top() + field.height() * (0.36 if self._compact else 0.32),
         )
-        self._paint_wire_prism(painter, center=center, scale=scale, phase=(phase + 0.23) % 1.0)
+        paint_rotating_wire_geometry(
+            painter,
+            QRectF(center.x() - scale * 0.82, center.y() - scale * 0.62, scale * 1.64, scale * 1.24),
+            phase + 0.23,
+            tone="#D6E8EE",
+            alpha=9 if self._active else 5,
+        )
         if field.width() > 360:
             paint_rotating_wire_geometry(
                 painter,
@@ -287,56 +293,6 @@ class ProjectIntakeSignal(QFrame):
                 tone="#8CB7D2",
                 alpha=5 if self._active else 3,
             )
-
-    def _paint_wire_prism(self, painter: QPainter, *, center: QPointF, scale: float, phase: float) -> None:
-        angle = phase * math.tau
-        ca = math.cos(angle)
-        sa = math.sin(angle)
-        points_3d = (
-            (-0.96, -0.55, -0.70),
-            (0.96, -0.55, -0.70),
-            (-0.96, 0.55, -0.70),
-            (0.96, 0.55, -0.70),
-            (-0.66, -0.38, 0.70),
-            (0.66, -0.38, 0.70),
-            (-0.66, 0.38, 0.70),
-            (0.66, 0.38, 0.70),
-        )
-        projected: list[tuple[QPointF, float]] = []
-        for x, y, z in points_3d:
-            rotated_x = x * ca - z * sa
-            depth = x * sa + z * ca
-            projected.append((
-                QPointF(center.x() + rotated_x * scale, center.y() + (y * 0.78 - depth * 0.28) * scale),
-                depth,
-            ))
-
-        edges = (
-            (0, 1),
-            (1, 3),
-            (3, 2),
-            (2, 0),
-            (4, 5),
-            (5, 7),
-            (7, 6),
-            (6, 4),
-            (0, 4),
-            (1, 5),
-            (2, 6),
-            (3, 7),
-        )
-        for start, end in edges:
-            point_a, depth_a = projected[start]
-            point_b, depth_b = projected[end]
-            depth = (depth_a + depth_b) / 2
-            alpha = 6 + int((depth + 1.0) * 7)
-            painter.setPen(QPen(QColor(214, 232, 238, max(4, min(alpha, 24))), 0.50))
-            painter.drawLine(point_a, point_b)
-        painter.setPen(Qt.PenStyle.NoPen)
-        for point, depth in projected:
-            alpha = 8 + int((depth + 1.0) * 8)
-            painter.setBrush(QColor(246, 248, 250, max(7, min(alpha, 28))))
-            painter.drawRect(QRectF(point.x() - 0.9, point.y() - 0.9, 1.8, 1.8))
 
     def _paint_compact(self, painter: QPainter, rect: QRectF) -> None:
         copy_w = min(236.0, max(176.0, rect.width() * 0.35))

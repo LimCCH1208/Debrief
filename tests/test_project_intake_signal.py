@@ -137,7 +137,7 @@ def test_project_intake_source_ports_do_not_use_old_round_glow_language() -> Non
     assert "_paint_rotating_wire_geometry" in combined
     assert "_paint_intake_prism_field" in combined
     assert "_paint_source_calibration_gate" in combined
-    assert "_paint_wire_prism" in combined
+    assert "_paint_wire_prism" not in combined
     assert "material" not in combined
     assert "Material" not in combined
     assert "border-radius" not in combined
