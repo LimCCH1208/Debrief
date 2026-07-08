@@ -40,12 +40,14 @@ def test_home_widget_updates_shell_pulse(monkeypatch) -> None:
         assert widget.uses_black_field_lumen()
         assert widget.uses_twinkling_star_specks()
         assert widget.uses_rotating_wire_geometry()
+        assert widget.uses_quiet_shell_memory_pulse()
         assert widget._rank_label.text() == "6 kyu"
         assert widget._xp_label.text() == "525 XP"
         assert widget._progress._progress == 6
         assert widget._progress.uses_signal_vector()
         assert widget._progress.uses_rank_path_aperture()
         assert widget._progress.uses_twinkling_star_specks()
+        assert widget._progress.uses_quiet_shell_memory_pulse()
         assert widget._timer.isActive()
         assert "3 掌握" in widget._detail_label.text()
         assert "1 待复习" in widget._detail_label.text()
@@ -126,6 +128,7 @@ def test_home_widget_source_field_language() -> None:
     assert "uses_black_field_lumen" in source
     assert "uses_twinkling_star_specks" in source
     assert "uses_rotating_wire_geometry" in source
+    assert "uses_quiet_shell_memory_pulse" in source
     assert "paint_black_field_lumen" in source
     assert "paint_twinkling_star_specks" in source
     assert "paint_rotating_wire_geometry" in source
