@@ -146,9 +146,9 @@ class _NavigationSignalStrip(QFrame):
         super().__init__(parent)
         self._current_key = "agent"
         self._phase = 0.0
-        self.setMinimumWidth(430)
-        self.setMaximumWidth(590)
-        self.setFixedHeight(60)
+        self.setMinimumWidth(360)
+        self.setMaximumWidth(520)
+        self.setFixedHeight(64)
         self.setAccessibleName("应用视图路线信号")
         self.setStyleSheet("background: transparent;")
         self._sync_accessibility()
@@ -424,6 +424,9 @@ class _NavIconButton(QToolButton):
     def uses_rotating_micro_geometry(self) -> bool:
         return True
 
+    def uses_system_dock_lift(self) -> bool:
+        return True
+
     def paintEvent(self, event):  # noqa: N802 - Qt override
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
@@ -529,6 +532,15 @@ class _NavIconButton(QToolButton):
             QPointF(port.left() + 34.0, port.top() + 8.5),
             QPointF(port.left() + 34.0, port.bottom() - 8.0),
         )
+
+        lift_y = port.bottom() - 2.8
+        lift = QLinearGradient(QPointF(port.left() + 12.0, lift_y), QPointF(port.right() - 10.0, lift_y))
+        lift.setColorAt(0.0, QColor(255, 255, 255, 0))
+        lift.setColorAt(0.42, QColor(246, 248, 250, int(10 + intensity * 22)))
+        lift.setColorAt(0.68, QColor(174, 231, 255, int(5 + intensity * 18)))
+        lift.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(lift), 0.56))
+        painter.drawLine(QPointF(port.left() + 12.0, lift_y), QPointF(port.right() - 10.0, lift_y))
 
         if checked:
             scan_x = port.left() + 5.0 + (port.width() - 10.0) * self._phase
@@ -721,8 +733,8 @@ class AppNavigationRail(QFrame):
         self.setAccessibleDescription(
             "底部 source-port 命令导航: 项目记忆、课程、代码复盘、知识树和日历复盘"
         )
-        self.setMinimumHeight(118)
-        self.setMaximumHeight(126)
+        self.setMinimumHeight(132)
+        self.setMaximumHeight(142)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self.setStyleSheet(
             "QFrame#AppNavigationRail { background: transparent; border: none; }"
@@ -730,8 +742,8 @@ class AppNavigationRail(QFrame):
         )
 
         layout = QHBoxLayout(self)
-        layout.setContentsMargins(34, 17, 34, 17)
-        layout.setSpacing(18)
+        layout.setContentsMargins(30, 21, 30, 21)
+        layout.setSpacing(16)
 
         brand = QFrame()
         brand.setObjectName("AppNavBrand")
@@ -798,6 +810,9 @@ class AppNavigationRail(QFrame):
     def uses_breathable_route_dock(self) -> bool:
         return True
 
+    def uses_system_dock_light_path(self) -> bool:
+        return True
+
     def _advance(self) -> None:
         if theme.reduce_motion_enabled():
             self._sync_motion()
@@ -843,7 +858,7 @@ class AppNavigationRail(QFrame):
         button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
         button.setCheckable(True)
         button.setCursor(Qt.CursorShape.PointingHandCursor)
-        button.setFixedSize(118, 76)
+        button.setFixedSize(130, 84)
         button.setStyleSheet(self._button_qss())
         button.clicked.connect(lambda _checked=False, view_key=key: self.view_selected.emit(view_key))
         return button
@@ -963,6 +978,7 @@ class AppNavigationRail(QFrame):
             tone="#8CB7D2",
             alpha=9,
         )
+        self._paint_system_dock_light_path(painter, shell)
 
         top_line = QLinearGradient(QPointF(shell.left() + 10, shell.top()), QPointF(shell.right() - 10, shell.top()))
         top_line.setColorAt(0.0, QColor(255, 255, 255, 0))
@@ -1040,3 +1056,81 @@ class AppNavigationRail(QFrame):
         painter.setPen(QPen(pulse, 0.72))
         painter.drawLine(QPointF(pulse_x - 70, rect.top() + 1), QPointF(pulse_x + 70, rect.top() + 1))
         painter.end()
+
+    def _paint_system_dock_light_path(self, painter: QPainter, shell: QRectF) -> None:
+        cells = [
+            (key, QRectF(button.geometry()))
+            for key, button in self._buttons.items()
+            if not button.isHidden() and button.geometry().width() > 0
+        ]
+        if not cells:
+            return
+
+        left = min(cell.left() for _key, cell in cells) - 12.0
+        right = max(cell.right() for _key, cell in cells) + 12.0
+        base_y = min(
+            shell.bottom() - 12.0,
+            max(shell.top() + 62.0, sum(cell.bottom() for _key, cell in cells) / len(cells) - 9.0),
+        )
+        band = QRectF(left, base_y - 23.0, right - left, 34.0)
+
+        panel = QLinearGradient(QPointF(band.left(), band.top()), QPointF(band.right(), band.bottom()))
+        panel.setColorAt(0.0, QColor(255, 255, 255, 0))
+        panel.setColorAt(0.18, QColor(246, 248, 250, 4))
+        panel.setColorAt(0.46, QColor(174, 231, 255, 7))
+        panel.setColorAt(0.72, QColor(214, 232, 238, 5))
+        panel.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QBrush(panel))
+        painter.drawRect(band)
+
+        line = QLinearGradient(QPointF(left, base_y), QPointF(right, base_y))
+        line.setColorAt(0.0, QColor(255, 255, 255, 0))
+        line.setColorAt(0.22, QColor(246, 248, 250, 16))
+        line.setColorAt(0.48, QColor(174, 231, 255, 24))
+        line.setColorAt(0.70, QColor(246, 248, 250, 15))
+        line.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(line), 0.82))
+        painter.drawLine(QPointF(left, base_y), QPointF(right, base_y))
+
+        active_rect = QRectF()
+        for index, (key, cell) in enumerate(cells):
+            center = cell.center()
+            rise = math.sin((self._phase + index * 0.13) * math.tau)
+            x = center.x()
+            y = base_y - 4.6 - rise * 1.6
+            active = key == self._current_key
+            branch = QLinearGradient(QPointF(x, y - 19.0), QPointF(x, base_y + 2.0))
+            branch.setColorAt(0.0, QColor(214, 232, 238, 0))
+            branch.setColorAt(0.72, QColor(246, 248, 250, 24 if active else 8))
+            branch.setColorAt(1.0, QColor(255, 255, 255, 0))
+            painter.setPen(QPen(QBrush(branch), 0.48 if active else 0.34))
+            painter.drawLine(QPointF(x, y - 19.0), QPointF(x, base_y + 2.0))
+
+            _paint_signal_pixel(
+                painter,
+                QPointF(x, y),
+                2.7 if active else 1.55,
+                QColor(248, 250, 252, 132 if active else 34),
+            )
+            painter.setPen(QPen(QColor(174, 231, 255, 25 if active else 8), 0.34))
+            painter.drawLine(QPointF(x - 14.0, y + 7.0), QPointF(x + 14.0, y + 7.0))
+            if active:
+                active_rect = cell
+
+        if active_rect.isValid():
+            x = active_rect.center().x()
+            flare = QLinearGradient(QPointF(x - 74.0, base_y + 8.0), QPointF(x + 74.0, base_y + 8.0))
+            flare.setColorAt(0.0, QColor(255, 255, 255, 0))
+            flare.setColorAt(0.42, QColor(246, 248, 250, 34))
+            flare.setColorAt(0.57, QColor(174, 231, 255, 28))
+            flare.setColorAt(1.0, QColor(255, 255, 255, 0))
+            painter.setPen(QPen(QBrush(flare), 0.72))
+            painter.drawLine(QPointF(x - 74.0, base_y + 8.0), QPointF(x + 74.0, base_y + 8.0))
+            _paint_rotating_wire_geometry(
+                painter,
+                QRectF(x - 17.0, active_rect.top() + 8.0, 34.0, 27.0),
+                self._phase + 0.61,
+                tone="#F3F1EA",
+                alpha=10,
+            )
