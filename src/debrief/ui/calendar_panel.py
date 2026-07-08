@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (
 
 from . import theme
 from .agent_discovery_view import _PixelLabel, _draw_pixel_text, _pixel_text_size
+from .visual_helpers import paint_rotating_wire_geometry, paint_twinkling_star_specks
 
 
 # 5 级强度色 (透明度递增): monochrome pixel-lab density, not category color.
@@ -786,6 +787,12 @@ class _ReplaySignalStrip(QFrame):
     def uses_evidence_cadence_scanner(self) -> bool:
         return True
 
+    def uses_twinkling_star_specks(self) -> bool:
+        return True
+
+    def uses_rotating_wire_geometry(self) -> bool:
+        return True
+
     def set_animation_phase(self, phase: float) -> None:
         self._phase = float(phase or 0.0) % 1.0
         self.update()
@@ -797,6 +804,22 @@ class _ReplaySignalStrip(QFrame):
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
 
         _paint_replay_source_field(painter, rect, fill_alpha=2, edge_alpha=7)
+        phase = 0.0 if theme.reduce_motion_enabled() else self._phase
+        paint_twinkling_star_specks(
+            painter,
+            rect.adjusted(12.0, 10.0, -12.0, -10.0),
+            phase + 0.11,
+            density=13,
+            tone="#D6E8EE",
+            signal_alpha=6,
+        )
+        paint_rotating_wire_geometry(
+            painter,
+            QRectF(rect.right() - 70.0, rect.top() + 10.0, 34.0, 27.0),
+            phase + 0.29,
+            tone="#D6E8EE",
+            alpha=5,
+        )
 
         _draw_pixel_text(
             painter,
@@ -951,6 +974,12 @@ class _CalendarCompletionAperture(QFrame):
     def uses_completion_aperture_signal(self) -> bool:
         return True
 
+    def uses_twinkling_star_specks(self) -> bool:
+        return True
+
+    def uses_rotating_wire_geometry(self) -> bool:
+        return True
+
     def paintEvent(self, ev):  # noqa: N802 - Qt override
         super().paintEvent(ev)
         painter = QPainter(self)
@@ -965,6 +994,22 @@ class _CalendarCompletionAperture(QFrame):
         breath = 0.5 + 0.5 * math.sin(self._phase * math.tau)
 
         _paint_replay_source_field(painter, rect, fill_alpha=1, edge_alpha=6)
+        phase = 0.0 if theme.reduce_motion_enabled() else self._phase
+        paint_twinkling_star_specks(
+            painter,
+            rect.adjusted(8.0, 7.0, -8.0, -7.0),
+            phase + 0.07,
+            density=8,
+            tone="#D6E8EE",
+            signal_alpha=5,
+        )
+        paint_rotating_wire_geometry(
+            painter,
+            QRectF(rect.right() - 44.0, rect.center().y() - 13.0, 28.0, 22.0),
+            phase + 0.35,
+            tone="#D6E8EE",
+            alpha=4,
+        )
 
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QColor(214, 232, 238, 5 + int(5 * breath)))
@@ -1679,6 +1724,12 @@ class _DaySummarySignalStrip(QFrame):
     def uses_source_ports(self) -> bool:
         return True
 
+    def uses_twinkling_star_specks(self) -> bool:
+        return True
+
+    def uses_rotating_wire_geometry(self) -> bool:
+        return True
+
     def showEvent(self, event):  # noqa: N802 - Qt override
         super().showEvent(event)
         self._sync_timer()
@@ -1715,6 +1766,22 @@ class _DaySummarySignalStrip(QFrame):
         painter.setBrush(QColor(12, 14, 17, 244))
         painter.setPen(QPen(QColor(255, 255, 255, 24), 1))
         painter.drawRect(rect)
+        phase = 0.0 if theme.reduce_motion_enabled() else self._phase
+        paint_twinkling_star_specks(
+            painter,
+            rect.adjusted(10.0, 8.0, -10.0, -8.0),
+            phase + 0.19,
+            density=10,
+            tone="#D6E8EE",
+            signal_alpha=5,
+        )
+        paint_rotating_wire_geometry(
+            painter,
+            QRectF(rect.right() - 62.0, rect.top() + 8.0, 32.0, 25.0),
+            phase + 0.43,
+            tone="#D6E8EE",
+            alpha=4,
+        )
 
         labels = [
             ("段落", self._sessions > 0, f"{self._sessions}"),
@@ -1815,6 +1882,12 @@ class _CalendarEmptyTrailSignal(QFrame):
     def uses_source_ports(self) -> bool:
         return True
 
+    def uses_twinkling_star_specks(self) -> bool:
+        return True
+
+    def uses_rotating_wire_geometry(self) -> bool:
+        return True
+
     def showEvent(self, event):  # noqa: N802 - Qt override
         super().showEvent(event)
         self._sync_timer()
@@ -1851,6 +1924,22 @@ class _CalendarEmptyTrailSignal(QFrame):
         painter.setBrush(QColor(13, 15, 18, 246))
         painter.setPen(QPen(QColor(255, 255, 255, 26), 1))
         painter.drawRect(rect)
+        phase = 0.0 if theme.reduce_motion_enabled() else self._phase
+        paint_twinkling_star_specks(
+            painter,
+            rect.adjusted(14.0, 10.0, -14.0, -10.0),
+            phase + 0.16,
+            density=16,
+            tone="#D6E8EE",
+            signal_alpha=6,
+        )
+        paint_rotating_wire_geometry(
+            painter,
+            QRectF(rect.right() - 76.0, rect.top() + 18.0, 38.0, 30.0),
+            phase + 0.51,
+            tone="#D6E8EE",
+            alpha=5,
+        )
 
         _draw_pixel_text(
             painter,
@@ -2095,6 +2184,12 @@ class CalendarPanel(QWidget):
     def uses_completion_aperture_signal(self) -> bool:
         return True
 
+    def uses_twinkling_star_specks(self) -> bool:
+        return True
+
+    def uses_rotating_wire_geometry(self) -> bool:
+        return True
+
     def showEvent(self, event):  # noqa: N802 - Qt override
         super().showEvent(event)
         self._sync_ambient_timer()
@@ -2113,6 +2208,7 @@ class CalendarPanel(QWidget):
         self._ambient_phase = float(phase or 0.0) % 1.0
         self._completion_aperture.set_animation_phase(self._ambient_phase)
         self._signal_strip.set_animation_phase(self._ambient_phase)
+        self._empty_trail._signal.set_animation_phase(self._ambient_phase)
         self.update()
 
     def _advance_ambient(self) -> None:
@@ -2137,6 +2233,14 @@ class CalendarPanel(QWidget):
 
         content = rect.adjusted(18, 18, -18, -18)
         _paint_calendar_signal_specks(painter, content, phase, density=0.78)
+        paint_twinkling_star_specks(
+            painter,
+            content.adjusted(28.0, 24.0, -28.0, -24.0),
+            phase + 0.04,
+            density=34,
+            tone="#D6E8EE",
+            signal_alpha=7,
+        )
         if content.width() > 560 and content.height() > 420:
             _paint_calendar_wire_volume(
                 painter,
@@ -2149,6 +2253,18 @@ class CalendarPanel(QWidget):
                 QPointF(content.left() + 68, content.top() + 118),
                 12,
                 (phase + 0.18) % 1.0,
+            )
+            paint_rotating_wire_geometry(
+                painter,
+                QRectF(
+                    content.left() + content.width() * 0.58,
+                    content.top() + content.height() * 0.58,
+                    42.0,
+                    34.0,
+                ),
+                phase + 0.31,
+                tone="#D6E8EE",
+                alpha=6,
             )
 
         drift = int(phase * 42)

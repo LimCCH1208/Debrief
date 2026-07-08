@@ -98,18 +98,25 @@ def test_calendar_panel_updates_replay_signal(monkeypatch) -> None:
         assert panel.uses_calendar_black_field()
         assert panel.uses_calendar_motion_accents()
         assert panel.uses_completion_aperture_signal()
+        assert panel.uses_twinkling_star_specks()
+        assert panel.uses_rotating_wire_geometry()
         assert panel._ambient_timer.isActive()
         panel.set_animation_phase(0.37)
         assert panel._ambient_phase == 0.37
         assert panel._completion_aperture._phase == 0.37
         assert panel._signal_strip._phase == 0.37
+        assert panel._empty_trail._signal._phase == 0.37
         assert panel._completion_aperture.accessibleName() == "年度复盘完成度信号"
         assert panel._completion_aperture.uses_source_ports()
         assert panel._completion_aperture.uses_completion_aperture_signal()
+        assert panel._completion_aperture.uses_twinkling_star_specks()
+        assert panel._completion_aperture.uses_rotating_wire_geometry()
         assert "活跃 2/365 天" in panel._completion_aperture.accessibleDescription()
         assert "38 条证据片段" in panel._completion_aperture.accessibleDescription()
         assert panel._signal_strip.uses_source_ports()
         assert panel._signal_strip.uses_evidence_cadence_scanner()
+        assert panel._signal_strip.uses_twinkling_star_specks()
+        assert panel._signal_strip.uses_rotating_wire_geometry()
         assert "38 条证据片段" in panel._signal_strip.accessibleDescription()
         assert panel._metric_rail.accessibleName() == "复盘摘要索引带"
         assert panel._metric_rail.uses_source_ports()
@@ -149,6 +156,8 @@ def test_calendar_panel_empty_history_uses_replay_trail_state(monkeypatch) -> No
         assert panel._empty_trail.accessibleName() == "复盘轨迹空状态"
         assert panel._empty_trail._signal.accessibleName() == "复盘轨迹接入信号"
         assert panel._empty_trail._signal.uses_source_ports()
+        assert panel._empty_trail._signal.uses_twinkling_star_specks()
+        assert panel._empty_trail._signal.uses_rotating_wire_geometry()
         assert panel._empty_trail._signal._timer.isActive()
         assert panel._active_metric._value.text() == "0"
         assert panel._insight.text() == "第一次复盘完成后，debrief 会把日期、证据片段和总结状态写入轨迹。"
@@ -209,6 +218,8 @@ def test_day_summary_dialog_exposes_replay_evidence(monkeypatch) -> None:
         assert dialog._summary_metric._value.text() == "已生成"
         assert dialog._day_strip.accessibleName() == "单日复盘证据源线"
         assert dialog._day_strip.uses_source_ports()
+        assert dialog._day_strip.uses_twinkling_star_specks()
+        assert dialog._day_strip.uses_rotating_wire_geometry()
         assert dialog._day_strip._summary_ready is True
         assert dialog._summary_state.text() == "已生成总结"
         assert isinstance(dialog._regen, _DaySummaryRegenerateCommandButton)
@@ -343,6 +354,10 @@ def test_calendar_panel_source_ports_do_not_use_round_glow_language() -> None:
     assert "uses_completion_aperture_signal" in source
     assert "uses_replay_coordinate" in source
     assert "uses_evidence_cadence_scanner" in source
+    assert "paint_twinkling_star_specks" in source
+    assert "paint_rotating_wire_geometry" in source
+    assert "uses_twinkling_star_specks" in source
+    assert "uses_rotating_wire_geometry" in source
     assert "#111316" not in source
     assert "#2B3037" not in source
 
