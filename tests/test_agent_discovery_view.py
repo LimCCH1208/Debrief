@@ -123,6 +123,8 @@ def test_agent_discovery_source_fields_do_not_use_orbit_or_glow_language() -> No
     assert "uses_protocol_signature" in source
     assert "_draw_protocol_signature" in source
     assert "_paint_protocol_rangefinder" in source
+    assert "_paint_protocol_micro_tessellation" in source
+    assert "_paint_edge_lit_signature_lens" in source
     assert "uses_agentic_black_field" in source
     assert "_paint_agentic_black_field" in source
     assert "_paint_signal_specks" in source
@@ -138,6 +140,8 @@ def test_agent_discovery_source_fields_do_not_use_orbit_or_glow_language() -> No
     assert "uses_source_ports" in source
     assert "uses_source_lattice" in source
     assert "uses_protocol_rangefinder" in source
+    assert "uses_protocol_micro_tessellation" in source
+    assert "uses_edge_lit_signature_lens" in source
     assert "drawEllipse" not in source
     assert "drawPolygon" not in source
     assert "QPolygonF" not in source
@@ -300,6 +304,7 @@ def test_agent_source_cell_exposes_source_rail(monkeypatch, tmp_path) -> None:
         assert glyph.accessibleName() == "claude_code AI 记忆源节点"
         assert "点阵源栅格" in glyph.accessibleDescription()
         assert "掠光黑场" in glyph.accessibleDescription()
+        assert "微型协议切片" in glyph.accessibleDescription()
         assert "校准线" in glyph.accessibleDescription()
         assert glyph.width() == 154
         assert glyph.uses_source_ports()
@@ -311,6 +316,8 @@ def test_agent_source_cell_exposes_source_rail(monkeypatch, tmp_path) -> None:
         assert glyph.uses_edge_lit_protocol_portrait()
         assert glyph.uses_dimensional_aperture_field()
         assert glyph.uses_protocol_rangefinder()
+        assert glyph.uses_protocol_micro_tessellation()
+        assert glyph.uses_edge_lit_signature_lens()
         assert ring.accessibleName() == "Agent 项目记忆环"
         assert ring.uses_source_ports()
         assert "1 个可复盘项目" in ring.accessibleDescription()
@@ -382,7 +389,7 @@ def test_agent_source_cell_uses_extensible_agent_profiles(monkeypatch, tmp_path)
         assert _agent_family("jules-ai") == "agent"
         assert _agent_family("replit") == "agent"
         assert _agent_family("super-agent-os") == "agent"
-        assert _agent_family_label("claude_code") == "CHAT"
+        assert _agent_family_label("claude_code") == "MEMORY"
         assert _agent_family_label("codex") == "WORKSPC"
         assert _agent_family("open-claw") == "open"
         assert _agent_accent("open-claw") == "#B9C8BF"
@@ -426,6 +433,8 @@ def test_agent_glyphs_have_named_protocol_signatures_for_new_sources(monkeypatch
             assert glyph.uses_edge_lit_protocol_portrait()
             assert glyph.uses_dimensional_aperture_field()
             assert glyph.uses_protocol_rangefinder()
+            assert glyph.uses_protocol_micro_tessellation()
+            assert glyph.uses_edge_lit_signature_lens()
         assert not fallback.uses_named_agent_protocol_signature()
     finally:
         for glyph in glyphs:
