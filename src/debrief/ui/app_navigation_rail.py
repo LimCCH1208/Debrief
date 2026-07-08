@@ -41,6 +41,100 @@ def _paint_signal_pixel(painter: QPainter, point: QPointF, size: float, color: Q
     painter.drawRect(QRectF(point.x() - half, point.y() - half, size, size))
 
 
+def _paint_twinkling_star_specks(
+    painter: QPainter,
+    rect: QRectF,
+    phase: float,
+    *,
+    density: int = 18,
+    tone: str | QColor = "#D6E8EE",
+    signal_alpha: int = 28,
+) -> None:
+    """Tiny deterministic star specks for sparse black-field motion."""
+    if rect.width() < 18 or rect.height() < 12:
+        return
+
+    painter.save()
+    count = max(4, density)
+    for index in range(count):
+        x_ratio = ((index * 73 + 17) % 131) / 130
+        y_ratio = ((index * 47 + 29) % 113) / 112
+        wave = (math.sin(phase * math.tau * (1.28 + (index % 4) * 0.09) + index * 1.37) + 1.0) / 2.0
+        drift = math.cos(phase * math.tau * 0.82 + index * 0.71)
+        point = QPointF(
+            rect.left() + rect.width() * x_ratio + drift * 1.45,
+            rect.top() + rect.height() * y_ratio + math.sin(phase * math.tau + index * 0.53) * 0.72,
+        )
+        color = QColor(tone if index % 5 == 0 else "#F7FAFC")
+        color.setAlpha(int(3 + wave * signal_alpha))
+        size = 0.72 + (index % 3) * 0.18 + wave * 0.54
+        _paint_signal_pixel(painter, point, size, color)
+
+        if index % 7 == 0 and wave > 0.54:
+            flare = QColor(color)
+            flare.setAlpha(max(3, int(color.alpha() * 0.54)))
+            span = 1.8 + wave * 2.4
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.setPen(QPen(flare, 0.38))
+            painter.drawLine(QPointF(point.x() - span, point.y()), QPointF(point.x() + span, point.y()))
+            painter.drawLine(QPointF(point.x(), point.y() - span), QPointF(point.x(), point.y() + span))
+    painter.restore()
+
+
+def _paint_rotating_wire_geometry(
+    painter: QPainter,
+    rect: QRectF,
+    phase: float,
+    *,
+    tone: str | QColor = "#D6E8EE",
+    alpha: int = 20,
+) -> None:
+    """Draw a tiny rotating 3D wire form using projected line segments."""
+    if rect.width() < 12 or rect.height() < 12:
+        return
+
+    center = rect.center()
+    span = min(rect.width(), rect.height()) * 0.58
+    angle_y = phase * math.tau
+    angle_x = phase * math.tau * 0.42 + 0.61
+    cos_y, sin_y = math.cos(angle_y), math.sin(angle_y)
+    cos_x, sin_x = math.cos(angle_x), math.sin(angle_x)
+
+    vertices = (
+        (0.0, -1.12, 0.0),
+        (-0.92, 0.44, -0.76),
+        (0.92, 0.44, -0.76),
+        (0.0, 0.44, 0.92),
+        (0.0, 0.98, 0.0),
+    )
+    projected: list[tuple[QPointF, float]] = []
+    for x, y, z in vertices:
+        turn_x = x * cos_y + z * sin_y
+        turn_z = -x * sin_y + z * cos_y
+        tilt_y = y * cos_x - turn_z * sin_x
+        tilt_z = y * sin_x + turn_z * cos_x
+        depth = max(1.7, 2.78 + tilt_z * 0.38)
+        projected.append((QPointF(center.x() + turn_x * span / depth, center.y() + tilt_y * span / depth), depth))
+
+    painter.save()
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    for edge_index, (start, end) in enumerate(((0, 1), (0, 2), (0, 3), (1, 2), (2, 3), (3, 1), (4, 1), (4, 2), (4, 3))):
+        start_point, start_depth = projected[start]
+        end_point, end_depth = projected[end]
+        depth_mix = min(1.0, max(0.0, (start_depth + end_depth - 3.6) / 2.8))
+        edge = QColor(tone)
+        edge.setAlpha(int(alpha * (0.38 + depth_mix * 0.76)))
+        painter.setPen(QPen(edge, 0.42 + (edge_index % 4) * 0.05))
+        painter.drawLine(start_point, end_point)
+
+    hot_index = int((phase % 1.0) * len(projected)) % len(projected)
+    hot_point, _depth = projected[hot_index]
+    hot = QColor(tone)
+    hot.setAlpha(min(180, alpha * 5))
+    _paint_signal_pixel(painter, hot_point, 1.6, hot)
+    painter.restore()
+
+
 class _DebriefSignalMark(QFrame):
     """Tiny scan-pixel source mark so the shell starts with Debrief's own language."""
 
@@ -115,9 +209,9 @@ class _NavigationSignalStrip(QFrame):
         super().__init__(parent)
         self._current_key = "agent"
         self._phase = 0.0
-        self.setMinimumWidth(410)
-        self.setMaximumWidth(540)
-        self.setFixedHeight(54)
+        self.setMinimumWidth(430)
+        self.setMaximumWidth(590)
+        self.setFixedHeight(60)
         self.setAccessibleName("应用视图路线信号")
         self.setStyleSheet("background: transparent;")
         self._sync_accessibility()
@@ -140,6 +234,12 @@ class _NavigationSignalStrip(QFrame):
     def uses_progress_aperture_signal(self) -> bool:
         return True
 
+    def uses_twinkling_star_specks(self) -> bool:
+        return True
+
+    def uses_rotating_wire_geometry(self) -> bool:
+        return True
+
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)
         painter = QPainter(self)
@@ -148,6 +248,14 @@ class _NavigationSignalStrip(QFrame):
         if rect.width() <= 0:
             return
         _paint_ambient_specks(painter, rect.adjusted(6, 8, -6, -8), self._phase + 0.16, density=14)
+        _paint_twinkling_star_specks(
+            painter,
+            rect.adjusted(9.0, 7.0, -9.0, -7.0),
+            self._phase + 0.29,
+            density=10,
+            tone="#8CB7D2",
+            signal_alpha=18,
+        )
 
         count = len(_VIEWS)
         current_index = next((index for index, item in enumerate(_VIEWS) if item[0] == self._current_key), 0)
@@ -214,6 +322,13 @@ class _NavigationSignalStrip(QFrame):
             )
 
         if rect.width() > 220:
+            _paint_rotating_wire_geometry(
+                painter,
+                QRectF(rect.left() + 136, rect.top() + 18, 27, 24),
+                self._phase + 0.11,
+                tone="#F3F1EA",
+                alpha=9,
+            )
             _paint_wire_prism(
                 painter,
                 QRectF(rect.right() - 128, rect.top() + 17, 30, 24),
@@ -237,8 +352,18 @@ class _NavigationSignalStrip(QFrame):
         painter.drawRect(box)
 
         span_top = QRectF(box.left() + 4.0, box.top() + 4.0, max(3.0, (box.width() - 8.0) * progress), 1.2)
-        span_right = QRectF(box.right() - 5.2, box.top() + 4.0, 1.2, max(2.0, (box.height() - 8.0) * max(0.0, progress - 0.34) / 0.66))
-        span_bottom = QRectF(box.left() + 4.0, box.bottom() - 5.2, max(3.0, (box.width() - 8.0) * min(1.0, progress * 1.14)), 1.2)
+        span_right = QRectF(
+            box.right() - 5.2,
+            box.top() + 4.0,
+            1.2,
+            max(2.0, (box.height() - 8.0) * max(0.0, progress - 0.34) / 0.66),
+        )
+        span_bottom = QRectF(
+            box.left() + 4.0,
+            box.bottom() - 5.2,
+            max(3.0, (box.width() - 8.0) * min(1.0, progress * 1.14)),
+            1.2,
+        )
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QColor(214, 232, 238, 36 + int(32 * pulse)))
         painter.drawRect(span_top)
@@ -357,6 +482,12 @@ class _NavIconButton(QToolButton):
     def uses_lit_status_point(self) -> bool:
         return True
 
+    def uses_twinkling_star_specks(self) -> bool:
+        return True
+
+    def uses_rotating_micro_geometry(self) -> bool:
+        return True
+
     def paintEvent(self, event):  # noqa: N802 - Qt override
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
@@ -364,14 +495,37 @@ class _NavIconButton(QToolButton):
         checked = self.isChecked()
         hover = self.underMouse()
         focused = self.hasFocus()
+        active_like = checked or hover or focused
         breath = 0.5 + 0.5 * math.sin(self._phase * math.tau)
 
         cell = rect.adjusted(1.0, 1.0, -1.0, -1.0)
         self._paint_command_port(painter, cell, checked=checked, hover=hover, focused=focused, breath=breath)
+        if active_like:
+            _paint_twinkling_star_specks(
+                painter,
+                cell.adjusted(8.0, 5.0, -8.0, -6.0),
+                self._phase + 0.37,
+                density=5,
+                tone="#8CB7D2",
+                signal_alpha=16 if checked else 10,
+            )
+            _paint_rotating_wire_geometry(
+                painter,
+                QRectF(cell.right() - 28.0, cell.top() + 8.0, 16.0, 15.0),
+                self._phase + (0.19 if checked else 0.44),
+                tone="#D6E8EE",
+                alpha=13 if checked else 7,
+            )
 
-        port = QRectF(cell.left() + 8.0, cell.top() + 11.0, 22.0, 18.0)
+        port = QRectF(cell.left() + 10.0, cell.top() + 14.0, 25.0, 20.0)
         if self.uses_source_aperture():
-            self._paint_source_port(painter, port.adjusted(2.0, 1.0, -2.0, -1.0), checked=checked, hover=hover or focused, breath=breath)
+            self._paint_source_port(
+                painter,
+                port.adjusted(2.0, 1.0, -2.0, -1.0),
+                checked=checked,
+                hover=hover or focused,
+                breath=breath,
+            )
         else:
             self._paint_view_glyph(
                 painter,
@@ -383,7 +537,7 @@ class _NavIconButton(QToolButton):
 
         self._paint_route_text(painter, cell, checked=checked, hover=hover or focused)
 
-        dot = QPointF(cell.right() - 9.0, cell.bottom() - 7.2)
+        dot = QPointF(cell.right() - 9.5, cell.bottom() - 8.4)
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QColor(214, 232, 238, 150 + int(22 * breath) if checked else (58 if hover else 18)))
         painter.drawRect(QRectF(dot.x() - 1.4, dot.y() - 1.0, 2.8 if checked else 2.1, 1.8 if checked else 1.35))
@@ -435,7 +589,10 @@ class _NavIconButton(QToolButton):
         painter.drawLine(QPointF(port.left() + 8.0, bus_y), QPointF(port.right() - 8.0, bus_y))
         painter.drawLine(QPointF(port.left() + 9.0, port.top() + 7.0), QPointF(port.right() - 9.0, port.top() + 7.0))
         painter.setPen(QPen(QColor(255, 255, 255, int(7 + intensity * 19)), 0.42))
-        painter.drawLine(QPointF(port.left() + 34.0, port.top() + 8.5), QPointF(port.left() + 34.0, port.bottom() - 8.0))
+        painter.drawLine(
+            QPointF(port.left() + 34.0, port.top() + 8.5),
+            QPointF(port.left() + 34.0, port.bottom() - 8.0),
+        )
 
         if checked:
             scan_x = port.left() + 5.0 + (port.width() - 10.0) * self._phase
@@ -453,36 +610,36 @@ class _NavIconButton(QToolButton):
         mono = theme.FONT_MONO.split(",")[0].strip(' "')
         index_font = QFont()
         index_font.setFamily(mono)
-        index_font.setPointSize(7)
+        index_font.setPointSize(8)
         index_font.setBold(True)
         painter.setFont(index_font)
-        painter.setPen(QColor(246, 248, 250, 118 if checked else 54 if hover else 34))
+        painter.setPen(QColor(246, 248, 250, 136 if checked else 68 if hover else 40))
         painter.drawText(
-            QRectF(rect.left() + 10.0, rect.top() + 4.0, 26.0, 9.0),
+            QRectF(rect.left() + 11.0, rect.top() + 6.0, 28.0, 11.0),
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
             self._route_index,
         )
 
         code_font = QFont()
         code_font.setFamily(mono)
-        code_font.setPointSize(8)
+        code_font.setPointSize(9)
         code_font.setBold(True)
         painter.setFont(code_font)
-        painter.setPen(QColor(246, 248, 250, 186 if checked else 104 if hover else 62))
+        painter.setPen(QColor(246, 248, 250, 206 if checked else 122 if hover else 74))
         painter.drawText(
-            QRectF(rect.left() + 39.0, rect.top() + 14.0, rect.width() - 46.0, 12.0),
+            QRectF(rect.left() + 45.0, rect.top() + 18.0, rect.width() - 54.0, 14.0),
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
             self._route_code,
         )
 
         label_font = QFont()
         label_font.setFamily(theme.FONT_UI.split(",")[0].strip(' "'))
-        label_font.setPointSize(7)
+        label_font.setPointSize(8)
         label_font.setBold(True)
         painter.setFont(label_font)
-        painter.setPen(QColor(119, 127, 137, 150 if checked else 92 if hover else 54))
+        painter.setPen(QColor(168, 170, 163, 164 if checked else 104 if hover else 64))
         painter.drawText(
-            QRectF(rect.left() + 39.0, rect.top() + 30.0, rect.width() - 46.0, 12.0),
+            QRectF(rect.left() + 45.0, rect.top() + 39.0, rect.width() - 54.0, 14.0),
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
             self._route_label,
         )
@@ -594,7 +751,10 @@ class _NavIconButton(QToolButton):
 
         if self._key == "calendar":
             painter.drawRect(rect.adjusted(0.4, 1.0, -0.4, -0.4))
-            painter.drawLine(QPointF(rect.left() + 1.0, rect.top() + 4.0), QPointF(rect.right() - 1.0, rect.top() + 4.0))
+            painter.drawLine(
+                QPointF(rect.left() + 1.0, rect.top() + 4.0),
+                QPointF(rect.right() - 1.0, rect.top() + 4.0),
+            )
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(hot)
             for row in range(2):
@@ -618,13 +778,15 @@ class AppNavigationRail(QFrame):
         self._buttons: dict[str, QToolButton] = {}
         self._phase = 0.0
         self._timer = QTimer(self)
-        self._timer.setInterval(140)
+        self._timer.setInterval(135)
         self._timer.timeout.connect(self._advance)
         self.setObjectName("AppNavigationRail")
         self.setAccessibleName("debrief 主导航")
-        self.setAccessibleDescription("底部 source-port 命令导航: 项目记忆、课程、代码复盘、知识树和日历复盘")
-        self.setMinimumHeight(90)
-        self.setMaximumHeight(96)
+        self.setAccessibleDescription(
+            "底部 source-port 命令导航: 项目记忆、课程、代码复盘、知识树和日历复盘"
+        )
+        self.setMinimumHeight(118)
+        self.setMaximumHeight(126)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self.setStyleSheet(
             "QFrame#AppNavigationRail { background: transparent; border: none; }"
@@ -632,8 +794,8 @@ class AppNavigationRail(QFrame):
         )
 
         layout = QHBoxLayout(self)
-        layout.setContentsMargins(34, 12, 34, 12)
-        layout.setSpacing(15)
+        layout.setContentsMargins(34, 17, 34, 17)
+        layout.setSpacing(18)
 
         brand = QFrame()
         brand.setObjectName("AppNavBrand")
@@ -694,6 +856,18 @@ class AppNavigationRail(QFrame):
     def uses_wire_prism_accent(self) -> bool:
         return True
 
+    def uses_twinkling_star_specks(self) -> bool:
+        return True
+
+    def uses_rotating_wire_geometry(self) -> bool:
+        return True
+
+    def uses_active_cold_light_point(self) -> bool:
+        return True
+
+    def uses_breathable_route_dock(self) -> bool:
+        return True
+
     def _advance(self) -> None:
         if theme.reduce_motion_enabled():
             self._sync_motion()
@@ -737,7 +911,7 @@ class AppNavigationRail(QFrame):
         button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
         button.setCheckable(True)
         button.setCursor(Qt.CursorShape.PointingHandCursor)
-        button.setFixedSize(104, 62)
+        button.setFixedSize(118, 76)
         button.setStyleSheet(self._button_qss())
         button.clicked.connect(lambda _checked=False, view_key=key: self.view_selected.emit(view_key))
         return button
@@ -793,13 +967,22 @@ class AppNavigationRail(QFrame):
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
         painter.fillRect(self.rect(), QColor(theme.BG))
 
-        shell = QRectF(rect.left() + 8.0, rect.top() + 3.0, rect.width() - 16.0, rect.height() - 6.0)
+        shell = QRectF(rect.left() + 8.0, rect.top() + 4.0, rect.width() - 16.0, rect.height() - 8.0)
+        painter.fillRect(shell, QColor(8, 9, 8, 214))
         field = QLinearGradient(QPointF(shell.left(), shell.top()), QPointF(shell.right(), shell.bottom()))
-        field.setColorAt(0.0, QColor(255, 255, 255, 3))
-        field.setColorAt(0.50, QColor(255, 255, 255, 0))
-        field.setColorAt(1.0, QColor(174, 231, 255, 3))
+        field.setColorAt(0.0, QColor(246, 248, 250, 12))
+        field.setColorAt(0.46, QColor(17, 18, 15, 18))
+        field.setColorAt(1.0, QColor(140, 183, 210, 10))
         painter.fillRect(shell, QBrush(field))
         _paint_ambient_specks(painter, shell.adjusted(18, 10, -18, -10), self._phase, density=34)
+        _paint_twinkling_star_specks(
+            painter,
+            shell.adjusted(26.0, 12.0, -26.0, -12.0),
+            self._phase + 0.21,
+            density=26,
+            tone="#8CB7D2",
+            signal_alpha=20,
+        )
 
         for index, x in enumerate(range(int(shell.left()) + 18, int(shell.right()) - 18, 52)):
             if index % 3 == 1:
@@ -809,7 +992,10 @@ class AppNavigationRail(QFrame):
             _paint_signal_pixel(painter, QPointF(float(x), float(y)), 1.18, QColor(255, 255, 255, alpha))
 
         wash_x = shell.left() + shell.width() * (0.12 + 0.72 * self._phase)
-        cold_wash = QLinearGradient(QPointF(wash_x - 180, shell.center().y()), QPointF(wash_x + 180, shell.center().y()))
+        cold_wash = QLinearGradient(
+            QPointF(wash_x - 180, shell.center().y()),
+            QPointF(wash_x + 180, shell.center().y()),
+        )
         cold_wash.setColorAt(0.0, QColor(255, 255, 255, 0))
         cold_wash.setColorAt(0.46, QColor(174, 231, 255, 5))
         cold_wash.setColorAt(0.58, QColor(219, 202, 255, 3))
@@ -825,12 +1011,26 @@ class AppNavigationRail(QFrame):
             tone="#D6E8EE",
             alpha=12,
         )
+        _paint_rotating_wire_geometry(
+            painter,
+            QRectF(shell.left() + 94.0, shell.center().y() - 14.0, 30.0, 28.0),
+            self._phase + 0.04,
+            tone="#F3F1EA",
+            alpha=8,
+        )
         _paint_wire_prism(
             painter,
             QRectF(shell.right() - 250.0, shell.center().y() - 16.0, 39.0, 32.0),
             1.0 - self._phase * 0.8,
             tone="#777F89",
             alpha=10,
+        )
+        _paint_rotating_wire_geometry(
+            painter,
+            QRectF(shell.right() - 166.0, shell.center().y() - 13.0, 28.0, 25.0),
+            1.0 - self._phase * 0.74,
+            tone="#8CB7D2",
+            alpha=9,
         )
 
         top_line = QLinearGradient(QPointF(shell.left() + 10, shell.top()), QPointF(shell.right() - 10, shell.top()))
@@ -857,8 +1057,14 @@ class AppNavigationRail(QFrame):
         painter.setPen(QPen(QColor(255, 255, 255, 18), 0.58))
         painter.drawLine(QPointF(shell.left(), shell.top() + corner), QPointF(shell.left(), shell.bottom() - corner))
         painter.drawLine(QPointF(shell.right(), shell.top() + corner), QPointF(shell.right(), shell.bottom() - corner))
-        painter.drawLine(QPointF(shell.left(), shell.top() + corner), QPointF(shell.left() + corner, shell.top() + corner))
-        painter.drawLine(QPointF(shell.right() - corner, shell.top() + corner), QPointF(shell.right(), shell.top() + corner))
+        painter.drawLine(
+            QPointF(shell.left(), shell.top() + corner),
+            QPointF(shell.left() + corner, shell.top() + corner),
+        )
+        painter.drawLine(
+            QPointF(shell.right() - corner, shell.top() + corner),
+            QPointF(shell.right(), shell.top() + corner),
+        )
 
         route_left = min(shell.right() - 360.0, shell.left() + max(300.0, shell.width() * 0.54))
         route_field = QRectF(route_left, shell.top() + 5, shell.right() - route_left - 10, shell.height() - 10)

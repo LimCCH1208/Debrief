@@ -23,19 +23,28 @@ def test_app_navigation_rail_switches_active_view(monkeypatch) -> None:
         assert rail.uses_reference_site_black_field()
         assert rail.uses_ambient_specks()
         assert rail.uses_wire_prism_accent()
+        assert rail.uses_twinkling_star_specks()
+        assert rail.uses_rotating_wire_geometry()
+        assert rail.uses_active_cold_light_point()
+        assert rail.uses_breathable_route_dock()
         assert rail._mark.uses_source_ports()
         assert rail._strip.uses_source_ports()
         assert rail._strip.uses_command_vector_specks()
         assert rail._strip.uses_progress_aperture_signal()
+        assert rail._strip.uses_twinkling_star_specks()
+        assert rail._strip.uses_rotating_wire_geometry()
         assert rail._buttons["agent"].isChecked()
         assert all(button.uses_source_port() for button in rail._buttons.values())
         assert all(button.uses_source_glyph() for button in rail._buttons.values())
         assert all(button.uses_route_coordinate_cell() for button in rail._buttons.values())
         assert all(button.uses_weightless_command_node() for button in rail._buttons.values())
         assert all(button.uses_lit_status_point() for button in rail._buttons.values())
+        assert all(button.uses_twinkling_star_specks() for button in rail._buttons.values())
+        assert all(button.uses_rotating_micro_geometry() for button in rail._buttons.values())
         assert rail._buttons["agent"].uses_source_aperture()
         assert rail._buttons["curriculum"].icon().isNull()
-        assert rail.minimumHeight() >= 90
+        assert rail.minimumHeight() >= 118
+        assert rail._buttons["agent"].width() >= 118
         assert rail._buttons["split"].text() == "代码复盘"
         assert "03 REV" in rail._buttons["split"].accessibleDescription()
         assert "Agent source-port" in rail._buttons["agent"].accessibleDescription()
@@ -69,6 +78,8 @@ def test_app_navigation_rail_source_ports_do_not_use_round_visual_language() -> 
     assert "_paint_view_glyph" in source
     assert "_paint_ambient_specks" in source
     assert "_paint_wire_prism" in source
+    assert "_paint_twinkling_star_specks" in source
+    assert "_paint_rotating_wire_geometry" in source
     assert "_paint_progress_aperture" in source
     assert "_VIEW_COORDS" in source
     assert "COMMAND VECTOR" in source
@@ -76,6 +87,10 @@ def test_app_navigation_rail_source_ports_do_not_use_round_visual_language() -> 
     assert "uses_reference_site_black_field" in source
     assert "uses_lit_status_point" in source
     assert "uses_progress_aperture_signal" in source
+    assert "uses_twinkling_star_specks" in source
+    assert "uses_rotating_micro_geometry" in source
+    assert "uses_active_cold_light_point" in source
+    assert "uses_breathable_route_dock" in source
     assert "uses_source_ports" in source
     assert "uses_route_coordinate_cells" in source
     assert "代码问答" not in source

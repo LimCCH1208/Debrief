@@ -61,6 +61,10 @@ def test_main_window_mounts_app_navigation_rail(monkeypatch, tmp_path) -> None:
         assert window._shell_commands.uses_source_command_runway()
         assert window._shell_commands.uses_micro_scene_accents()
         assert window._shell_commands.uses_micro_wire_prism()
+        assert window._app_nav.uses_twinkling_star_specks()
+        assert window._app_nav.uses_rotating_wire_geometry()
+        assert window._app_nav.uses_active_cold_light_point()
+        assert window._app_nav.uses_breathable_route_dock()
         assert window._shell_root.findChild(AppNavigationRail) is window._app_nav
         assert window._shell_root.findChild(ShellCommandRail) is window._shell_commands
         assert window._app_nav._buttons["agent"].isChecked()
