@@ -1,11 +1,12 @@
 """Fallback practice readiness surface."""
 from __future__ import annotations
 
-from PySide6.QtCore import QPointF, QRectF, QSize, Qt
+from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer
 from PySide6.QtGui import QBrush, QColor, QFont, QLinearGradient, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import QFrame, QLabel, QSizePolicy, QVBoxLayout, QWidget
 
 from . import theme
+from .visual_helpers import paint_rotating_wire_geometry, paint_twinkling_star_specks
 
 
 def _alpha(color: str | QColor, value: int) -> QColor:
@@ -127,10 +128,11 @@ def _paint_source_port(
 
 
 class _PracticeReadinessSignal(QWidget):
-    """Static readiness signal for the fallback practice surface."""
+    """Readiness signal for the fallback practice surface."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
+        self._phase = 0.0
         self.setMinimumHeight(122)
         self.setMaximumHeight(136)
         self.setAccessibleName("练习验证实验台预览")
@@ -144,11 +146,25 @@ class _PracticeReadinessSignal(QWidget):
     def uses_source_ports(self) -> bool:
         return True
 
+    def uses_twinkling_star_specks(self) -> bool:
+        return True
+
+    def uses_rotating_wire_geometry(self) -> bool:
+        return True
+
+    def uses_readiness_motion(self) -> bool:
+        return True
+
+    def set_animation_phase(self, phase: float) -> None:
+        self._phase = float(phase or 0.0) % 1.0
+        self.update()
+
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 5.5, -0.5, -5.5)
+        phase = 0.0 if theme.reduce_motion_enabled() else self._phase
 
         field = QLinearGradient(rect.topLeft(), rect.bottomRight())
         field.setColorAt(0.0, QColor(255, 255, 255, 4))
@@ -158,6 +174,22 @@ class _PracticeReadinessSignal(QWidget):
         painter.setBrush(QBrush(field))
         painter.drawRect(rect)
         _paint_source_scan_spine(painter, rect, signal_alpha=10)
+        paint_twinkling_star_specks(
+            painter,
+            rect.adjusted(14.0, 10.0, -14.0, -10.0),
+            phase + 0.17,
+            density=8,
+            tone=theme.ACCENT,
+            signal_alpha=5,
+        )
+        if rect.width() > 320:
+            paint_rotating_wire_geometry(
+                painter,
+                QRectF(rect.right() - 58.0, rect.top() + 14.0, 28.0, 23.0),
+                phase + 0.41,
+                tone=theme.FG_DIM,
+                alpha=5,
+            )
 
         painter.save()
         clip = QPainterPath()
@@ -200,6 +232,11 @@ class _PracticeReadinessSignal(QWidget):
         route_pen.setColorAt(1.0, _alpha(theme.STATUS_MASTERED, 58))
         painter.setPen(QPen(QBrush(route_pen), 0.86))
         painter.drawPath(route)
+        pulse_x = concept.right() + (result.left() - concept.right()) * phase
+        pulse_y = code.center().y() + (sandbox.center().y() - code.center().y()) * min(1.0, phase * 1.4)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(246, 248, 250, 60))
+        painter.drawRect(QRectF(pulse_x - 1.2, pulse_y - 1.2, 2.4, 2.4))
 
         _paint_source_port(painter, concept, active=False, tone=theme.FG_DIM)
         _paint_source_port(painter, code, active=True, show_lane=False, tone=theme.ACCENT)
@@ -281,10 +318,14 @@ class _PracticeReadinessField(QFrame):
 
 
 class ExercisePlaceholder(QWidget):
-    """Static fallback shown before the full practice console is attached."""
+    """Fallback shown before the full practice console is attached."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
+        self._phase = 0.0
+        self._timer = QTimer(self)
+        self._timer.setInterval(118)
+        self._timer.timeout.connect(self._advance)
         self.setAccessibleName("练习验证准备状态")
         self.setAccessibleDescription("打开课程后，概念、代码证据和隔离沙箱会进入练习验证实验台")
         self.setAutoFillBackground(False)
@@ -341,10 +382,47 @@ class ExercisePlaceholder(QWidget):
     def uses_source_ports(self) -> bool:
         return True
 
+    def uses_twinkling_star_specks(self) -> bool:
+        return True
+
+    def uses_rotating_wire_geometry(self) -> bool:
+        return True
+
+    def uses_readiness_motion(self) -> bool:
+        return True
+
+    def showEvent(self, event):  # noqa: N802 - Qt override
+        super().showEvent(event)
+        self._sync_timer()
+
+    def hideEvent(self, event):  # noqa: N802 - Qt override
+        if self._timer.isActive():
+            self._timer.stop()
+        super().hideEvent(event)
+
+    def set_animation_phase(self, phase: float) -> None:
+        self._phase = float(phase or 0.0) % 1.0
+        self._signal.set_animation_phase(self._phase)
+        self.update()
+
+    def _sync_timer(self) -> None:
+        should_animate = self.isVisible() and not theme.reduce_motion_enabled()
+        if should_animate and not self._timer.isActive():
+            self._timer.start()
+        elif not should_animate and self._timer.isActive():
+            self._timer.stop()
+
+    def _advance(self) -> None:
+        if theme.reduce_motion_enabled():
+            self._sync_timer()
+            return
+        self.set_animation_phase(self._phase + 0.008)
+
     def paintEvent(self, event):  # noqa: N802 - Qt override
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect())
+        phase = 0.0 if theme.reduce_motion_enabled() else self._phase
 
         painter.fillRect(rect, QColor(theme.BG))
 
@@ -357,6 +435,21 @@ class ExercisePlaceholder(QWidget):
             if abs(y - center_y) < 86:
                 alpha = 6 + (index % 5) * 3
                 _paint_signal_pixel(painter, QPointF(x, y), 1.1, QColor(255, 255, 255, alpha))
+        paint_twinkling_star_specks(
+            painter,
+            rect.adjusted(28.0, 24.0, -28.0, -24.0),
+            phase + 0.29,
+            density=18,
+            tone=theme.ACCENT,
+            signal_alpha=5,
+        )
+        paint_rotating_wire_geometry(
+            painter,
+            QRectF(width * 0.78, center_y - 132.0, 30.0, 25.0),
+            phase + 0.62,
+            tone=theme.FG_DIM,
+            alpha=5,
+        )
 
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.setPen(QPen(QColor(255, 255, 255, 8), 0.62))

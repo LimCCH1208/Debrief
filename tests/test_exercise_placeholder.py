@@ -22,6 +22,9 @@ def test_exercise_placeholder_uses_readiness_surface(monkeypatch) -> None:
         assert widget.accessibleName() == "练习验证准备状态"
         assert "练习验证实验台" in widget.accessibleDescription()
         assert widget.uses_source_ports()
+        assert widget.uses_twinkling_star_specks()
+        assert widget.uses_rotating_wire_geometry()
+        assert widget.uses_readiness_motion()
         assert widget._readiness_field.accessibleName() == "练习验证实验台待接入场"
         assert isinstance(widget._readiness_field, _PracticeReadinessField)
         assert widget._readiness_field.uses_source_ports()
@@ -32,12 +35,40 @@ def test_exercise_placeholder_uses_readiness_surface(monkeypatch) -> None:
         assert widget._signal.accessibleName() == "练习验证实验台预览"
         assert "练习实验路径" in widget._signal.accessibleDescription()
         assert widget._signal.uses_source_ports()
+        assert widget._signal.uses_twinkling_star_specks()
+        assert widget._signal.uses_rotating_wire_geometry()
+        assert widget._signal.uses_readiness_motion()
+        assert widget._timer.isActive()
+        widget.set_animation_phase(0.42)
+        assert widget._phase == 0.42
+        assert widget._signal._phase == 0.42
         combined = " ".join(
             child.text()
             for child in widget.findChildren(type(widget._title))
             if hasattr(child, "text")
         )
         assert "v0.2" not in combined
+    finally:
+        widget.close()
+
+
+def test_exercise_placeholder_respects_reduce_motion(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("DEBRIEF_REDUCE_MOTION", "1")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.exercise_placeholder import ExercisePlaceholder
+
+    app = QApplication.instance() or QApplication([])
+    widget = ExercisePlaceholder()
+    widget.show()
+    app.processEvents()
+
+    try:
+        assert not widget._timer.isActive()
+        widget.set_animation_phase(0.66)
+        assert widget._phase == 0.66
+        assert widget._signal._phase == 0.66
     finally:
         widget.close()
 
@@ -49,6 +80,11 @@ def test_exercise_placeholder_source_ports_do_not_use_round_visual_language() ->
     assert "_paint_signal_pixel" in source
     assert "_paint_source_scan_spine" in source
     assert "_PracticeReadinessField" in source
+    assert "paint_twinkling_star_specks" in source
+    assert "paint_rotating_wire_geometry" in source
+    assert "uses_twinkling_star_specks" in source
+    assert "uses_rotating_wire_geometry" in source
+    assert "uses_readiness_motion" in source
     assert "uses_source_ports" in source
     assert "drawEllipse" not in source
     assert "drawRoundedRect" not in source
