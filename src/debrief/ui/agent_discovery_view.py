@@ -263,54 +263,6 @@ def _paint_signal_specks(
     painter.restore()
 
 
-def _paint_wire_volume(
-    painter: QPainter,
-    center: QPointF,
-    size: float,
-    phase: float,
-    *,
-    tone: str | QColor = theme.FG,
-    alpha: int = 34,
-) -> None:
-    painter.save()
-    painter.setBrush(Qt.BrushStyle.NoBrush)
-    tone_color = QColor(tone)
-    ay = phase * 0.42
-    ax = phase * 0.27
-    cy, sy = math.cos(ay), math.sin(ay)
-    cx, sx = math.cos(ax), math.sin(ax)
-    raw_points = (
-        (-1.0, -1.0, -1.0), (1.0, -1.0, -1.0), (1.0, 1.0, -1.0), (-1.0, 1.0, -1.0),
-        (-1.0, -1.0, 1.0), (1.0, -1.0, 1.0), (1.0, 1.0, 1.0), (-1.0, 1.0, 1.0),
-    )
-    points: list[QPointF] = []
-    depth_values: list[float] = []
-    for x, y, z in raw_points:
-        x1 = x * cy + z * sy
-        z1 = -x * sy + z * cy
-        y1 = y * cx - z1 * sx
-        z2 = y * sx + z1 * cx
-        scale = 1.0 / max(1.9, 2.72 + z2 * 0.38)
-        points.append(QPointF(center.x() + x1 * size * scale, center.y() + y1 * size * scale * 0.82))
-        depth_values.append(z2)
-
-    edges = (
-        (0, 1), (1, 2), (2, 3), (3, 0),
-        (4, 5), (5, 6), (6, 7), (7, 4),
-        (0, 4), (1, 5), (2, 6), (3, 7),
-    )
-    for idx, (start, end) in enumerate(edges):
-        depth = (depth_values[start] + depth_values[end]) / 2
-        edge_alpha = max(4, min(130, int(alpha + depth * 10 + (idx % 3) * 4)))
-        painter.setPen(QPen(_with_alpha(tone_color, edge_alpha), 0.56 if idx < 4 else 0.46))
-        painter.drawLine(points[start], points[end])
-
-    for idx, point in enumerate(points):
-        node_alpha = max(8, min(150, int(alpha + depth_values[idx] * 18 + 28)))
-        _paint_signal_pixel(painter, point, 1.5 if idx % 2 else 1.9, _with_alpha(tone_color, node_alpha))
-    painter.restore()
-
-
 def _paint_field_brackets(
     painter: QPainter,
     rect: QRectF,
@@ -695,10 +647,9 @@ class _HeroSignalField(QFrame):
             count=18,
             tone=QColor(214, 232, 238),
         )
-        _paint_wire_volume(
+        paint_rotating_wire_geometry(
             painter,
-            QPointF(inner.right() - 74, inner.top() + 66),
-            47,
+            QRectF(inner.right() - 116.0, inner.top() + 27.0, 84.0, 70.0),
             self._phase + 0.7,
             tone=QColor(246, 248, 250),
             alpha=20,
@@ -1238,11 +1189,15 @@ class _AgentGlyph(QFrame):
         self._paint_source_lattice(painter, port, intensity, phase)
         self._paint_protocol_rangefinder(painter, port, center, intensity, phase)
         self._draw_protocol_signature(painter, port, intensity, phase)
-        _paint_wire_volume(
+        paint_rotating_wire_geometry(
             painter,
-            QPointF(port.left() + port.width() * 0.74, port.top() + port.height() * 0.39),
-            22.0,
-            phase * math.tau + _agent_signature_seed(self._agent_id),
+            QRectF(
+                port.left() + port.width() * 0.74 - 24.0,
+                port.top() + port.height() * 0.39 - 18.0,
+                48.0,
+                36.0,
+            ),
+            phase + _agent_signature_seed(self._agent_id) / 31.0,
             tone=QColor(246, 248, 250),
             alpha=int(10 + intensity * 18),
         )
@@ -4306,18 +4261,26 @@ class AgentDiscoveryView(QWidget):
             painter.drawRect(QRectF(x, y, 1.0, 1.0))
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
 
-        _paint_wire_volume(
+        paint_rotating_wire_geometry(
             painter,
-            QPointF(plane.left() + plane.width() * 0.72, plane.top() + plane.height() * 0.35),
-            52,
+            QRectF(
+                plane.left() + plane.width() * 0.72 - 48.0,
+                plane.top() + plane.height() * 0.35 - 40.0,
+                96.0,
+                80.0,
+            ),
             phase + 1.1,
             tone=QColor(214, 232, 238),
             alpha=12,
         )
-        _paint_wire_volume(
+        paint_rotating_wire_geometry(
             painter,
-            QPointF(plane.left() + plane.width() * 0.28, plane.top() + plane.height() * 0.66),
-            30,
+            QRectF(
+                plane.left() + plane.width() * 0.28 - 28.0,
+                plane.top() + plane.height() * 0.66 - 24.0,
+                56.0,
+                48.0,
+            ),
             phase * 0.82 + 2.4,
             tone=QColor(246, 248, 250),
             alpha=8,
