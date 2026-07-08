@@ -1026,7 +1026,7 @@ class _AgentGlyph(QFrame):
         self._timer.timeout.connect(self._advance_phase)
         self.setFixedSize(_SOURCE_GLYPH_WIDTH, _SOURCE_GLYPH_HEIGHT)
         self.setAccessibleName(f"{agent_id} AI 记忆源节点")
-        self.setAccessibleDescription("统一的 debrief 来源画像, 用点阵源栅格、边缘掠光黑场、协议签名、微型协议切片和校准线表示 agent 记忆入口")
+        self.setAccessibleDescription("统一的 debrief 来源画像, 用点阵源栅格、边缘掠光黑场、背光孔径、协议签名、微型协议切片和校准线表示 agent 记忆入口")
         self.setToolTip("source portrait")
         self.setStyleSheet("background: transparent; border: none;")
 
@@ -1064,6 +1064,9 @@ class _AgentGlyph(QFrame):
         return True
 
     def uses_edge_lit_signature_lens(self) -> bool:
+        return True
+
+    def uses_backlit_agent_aperture(self) -> bool:
         return True
 
     def uses_twinkling_star_specks(self) -> bool:
@@ -1137,9 +1140,9 @@ class _AgentGlyph(QFrame):
             painter,
             outer.adjusted(7.0, 6.0, -7.0, -8.0),
             phase + _agent_signature_seed(self._agent_id) / 19.0,
-            density=9,
+            density=6,
             tone=_agent_accent(self._agent_id),
-            signal_alpha=int(9 + intensity * 11),
+            signal_alpha=int(6 + intensity * 8),
         )
         paint_rotating_wire_geometry(
             painter,
@@ -1148,6 +1151,7 @@ class _AgentGlyph(QFrame):
             tone=QColor(246, 248, 250),
             alpha=int(6 + intensity * 7),
         )
+        self._paint_backlit_agent_aperture(painter, outer, port, center, intensity, phase)
         self._paint_dimensional_aperture_field(painter, outer, port, intensity, phase)
         self._paint_protocol_micro_tessellation(painter, outer, port, intensity, phase)
 
@@ -1396,9 +1400,9 @@ class _AgentGlyph(QFrame):
             painter,
             shell.adjusted(5.0, 5.0, -8.0, -10.0),
             phase + seed / 17.0,
-            density=12,
+            density=8,
             tone=accent,
-            signal_alpha=int(6 + intensity * 8),
+            signal_alpha=int(4 + intensity * 6),
             wire_volume=False,
             scan=True,
         )
@@ -1452,6 +1456,111 @@ class _AgentGlyph(QFrame):
                 1.4 + pulse * 0.55,
                 QColor(246, 248, 250, int(20 + intensity * 38 + pulse * 16)),
             )
+        painter.restore()
+
+    def _paint_backlit_agent_aperture(
+        self,
+        painter: QPainter,
+        shell: QRectF,
+        port: QRectF,
+        center: QPointF,
+        intensity: float,
+        phase: float,
+    ) -> None:
+        accent = QColor(_agent_accent(self._agent_id))
+        seed = _agent_signature_seed(self._agent_id)
+        family = _agent_family(self._agent_id)
+        painter.save()
+
+        beam_rect = QRectF(
+            port.left() + port.width() * 0.08,
+            center.y() - port.height() * 0.20,
+            port.width() * 0.84,
+            port.height() * 0.40,
+        )
+        beam = QLinearGradient(beam_rect.topLeft(), beam_rect.topRight())
+        beam.setColorAt(0.0, QColor(255, 255, 255, 0))
+        beam.setColorAt(0.24, QColor(246, 248, 250, int(7 + intensity * 15)))
+        beam.setColorAt(0.50, _with_alpha(accent, int(8 + intensity * 18)))
+        beam.setColorAt(0.76, QColor(246, 248, 250, int(5 + intensity * 11)))
+        beam.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QBrush(beam))
+        painter.drawRect(beam_rect)
+
+        sweep_y = center.y() + math.sin(phase * math.tau + seed * 0.2) * 2.4
+        sweep = QLinearGradient(QPointF(port.left() + 8.0, sweep_y), QPointF(port.right() - 9.0, sweep_y))
+        sweep.setColorAt(0.0, QColor(255, 255, 255, 0))
+        sweep.setColorAt(0.42, QColor(246, 248, 250, int(18 + intensity * 36)))
+        sweep.setColorAt(0.52, _with_alpha(accent, int(14 + intensity * 31)))
+        sweep.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(QBrush(sweep), 0.72))
+        painter.drawLine(QPointF(port.left() + 8.0, sweep_y), QPointF(port.right() - 9.0, sweep_y))
+
+        span = 31.0
+        mark = QPainterPath()
+        if self._agent_id == "codex" or family == "workspace":
+            mark.moveTo(center.x(), center.y() - span * 0.78)
+            mark.lineTo(center.x() + span * 0.72, center.y() - span * 0.08)
+            mark.lineTo(center.x() + span * 0.39, center.y() + span * 0.66)
+            mark.lineTo(center.x() - span * 0.39, center.y() + span * 0.66)
+            mark.lineTo(center.x() - span * 0.72, center.y() - span * 0.08)
+        elif family == "ide":
+            tilt = -1 if seed % 2 else 1
+            mark.moveTo(center.x() - span * 0.66, center.y() - span * 0.66)
+            mark.lineTo(center.x() + span * 0.76, center.y() - span * 0.18 * tilt)
+            mark.lineTo(center.x() + span * 0.18, center.y() + span * 0.02)
+            mark.lineTo(center.x() + span * 0.52, center.y() + span * 0.68)
+            mark.lineTo(center.x() - span * 0.18, center.y() + span * 0.46)
+        elif family == "terminal":
+            mark.moveTo(center.x() - span * 0.72, center.y() - span * 0.52)
+            mark.lineTo(center.x() + span * 0.64, center.y() - span * 0.52)
+            mark.lineTo(center.x() + span * 0.64, center.y() + span * 0.50)
+            mark.lineTo(center.x() - span * 0.72, center.y() + span * 0.50)
+        elif family == "open":
+            mark.moveTo(center.x() - span * 0.68, center.y() + span * 0.54)
+            mark.lineTo(center.x() - span * 0.08, center.y() - span * 0.05)
+            mark.lineTo(center.x() + span * 0.70, center.y() - span * 0.72)
+            mark.lineTo(center.x() + span * 0.60, center.y() + span * 0.62)
+            mark.lineTo(center.x() - span * 0.08, center.y() + span * 0.18)
+        else:
+            mark.moveTo(center.x(), center.y() - span * 0.76)
+            mark.lineTo(center.x() + span * 0.72, center.y())
+            mark.lineTo(center.x(), center.y() + span * 0.72)
+            mark.lineTo(center.x() - span * 0.72, center.y())
+        mark.closeSubpath()
+
+        painter.setPen(QPen(QColor(246, 248, 250, int(30 + intensity * 58)), 0.54))
+        painter.setBrush(QColor(0, 0, 0, int(126 + intensity * 54)))
+        painter.drawPath(mark)
+
+        upper = QLinearGradient(
+            QPointF(center.x() - span, center.y() - span * 0.70),
+            QPointF(center.x() + span, center.y() + span * 0.10),
+        )
+        upper.setColorAt(0.0, QColor(255, 255, 255, 0))
+        upper.setColorAt(0.56, QColor(246, 248, 250, int(7 + intensity * 18)))
+        upper.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(upper), 0.54))
+        painter.drawLine(
+            QPointF(center.x() - span * 0.72, center.y() - span * 0.44),
+            QPointF(center.x() + span * 0.70, center.y() + span * 0.34),
+        )
+
+        for index, offset in enumerate((-0.52, 0.0, 0.52)):
+            point = QPointF(center.x() + span * offset, center.y() + span * 0.86)
+            pulse = (1 + math.sin(phase * math.tau + seed + index * 0.74)) / 2
+            _paint_signal_pixel(
+                painter,
+                point,
+                1.2 + pulse * 0.5,
+                _with_alpha(accent if index == seed % 3 else theme.FG, int(24 + intensity * 34 + pulse * 22)),
+            )
+
+        painter.setPen(QPen(QColor(246, 248, 250, int(8 + intensity * 16)), 0.38))
+        painter.drawLine(QPointF(shell.left() + 10.0, center.y() - 18.0), QPointF(center.x() - span * 0.80, center.y() - 4.0))
+        painter.drawLine(QPointF(center.x() + span * 0.82, center.y() + 4.0), QPointF(shell.right() - 10.0, center.y() + 18.0))
         painter.restore()
 
     def _paint_protocol_rangefinder(
@@ -1518,14 +1627,14 @@ class _AgentGlyph(QFrame):
     def _paint_source_lattice(self, painter: QPainter, rect: QRectF, intensity: float, phase: float) -> None:
         painter.save()
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, False)
-        base_alpha = int(9 + intensity * 18)
-        for col in range(7):
-            for row in range(5):
-                x = rect.left() + 8.0 + col * 9.4
-                y = rect.top() + 7.0 + row * 9.2
+        base_alpha = int(7 + intensity * 15)
+        for col in range(5):
+            for row in range(3):
+                x = rect.left() + 9.0 + col * 13.2
+                y = rect.top() + 8.0 + row * 12.8
                 shimmer = (1 + math.sin(phase * math.tau + col * 0.8 + row * 1.3)) / 2
-                alpha = base_alpha + int(shimmer * (12 if self._active or self._hovered else 5))
-                _paint_signal_pixel(painter, QPointF(x, y), 1.35, QColor(246, 248, 250, alpha))
+                alpha = base_alpha + int(shimmer * (10 if self._active or self._hovered else 4))
+                _paint_signal_pixel(painter, QPointF(x, y), 1.45, QColor(246, 248, 250, alpha))
         gate_x = rect.right() - 8.2
         painter.setPen(QPen(QColor(246, 248, 250, int(12 + intensity * 28)), 0.5))
         painter.drawLine(QPointF(gate_x, rect.top() + 6.0), QPointF(gate_x, rect.bottom() - 6.0))
