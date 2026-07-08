@@ -847,6 +847,9 @@ class AppNavigationRail(QFrame):
     def uses_system_dock_light_path(self) -> bool:
         return True
 
+    def uses_active_route_aperture(self) -> bool:
+        return True
+
     def uses_black_field_lumen(self) -> bool:
         return True
 
@@ -1023,6 +1026,7 @@ class AppNavigationRail(QFrame):
             tone="#8CB7D2",
             alpha=9,
         )
+        self._paint_active_route_aperture(painter, shell)
         self._paint_system_dock_light_path(painter, shell)
 
         top_line = QLinearGradient(QPointF(shell.left() + 10, shell.top()), QPointF(shell.right() - 10, shell.top()))
@@ -1101,6 +1105,100 @@ class AppNavigationRail(QFrame):
         painter.setPen(QPen(pulse, 0.72))
         painter.drawLine(QPointF(pulse_x - 70, rect.top() + 1), QPointF(pulse_x + 70, rect.top() + 1))
         painter.end()
+
+    def _paint_active_route_aperture(self, painter: QPainter, shell: QRectF) -> None:
+        active_button = self._buttons.get(self._current_key)
+        if active_button is None or active_button.isHidden() or active_button.geometry().width() <= 0:
+            return
+        active_rect = QRectF(active_button.geometry())
+        lens = active_rect.adjusted(-10.0, -7.0, 10.0, 9.0)
+        lens = lens.intersected(shell.adjusted(4.0, 4.0, -4.0, -4.0))
+        if lens.width() < 40 or lens.height() < 28:
+            return
+
+        current = next((item for item in _VIEWS if item[0] == self._current_key), _VIEWS[0])
+        coord, code = _VIEW_COORDS.get(self._current_key, ("00", "SRC"))
+        pulse = 0.5 + 0.5 * math.sin(self._phase * math.tau)
+
+        painter.save()
+        field = QLinearGradient(lens.topLeft(), lens.bottomRight())
+        field.setColorAt(0.0, QColor(246, 248, 250, 6))
+        field.setColorAt(0.34, QColor(214, 232, 238, 5 + int(3 * pulse)))
+        field.setColorAt(0.70, QColor(0, 0, 0, 18))
+        field.setColorAt(1.0, QColor(246, 248, 250, 2))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QBrush(field))
+        painter.drawRect(lens)
+
+        edge = QLinearGradient(QPointF(lens.left(), lens.top()), QPointF(lens.right(), lens.top()))
+        edge.setColorAt(0.0, QColor(255, 255, 255, 0))
+        edge.setColorAt(0.28, QColor(246, 248, 250, 28 + int(16 * pulse)))
+        edge.setColorAt(0.50, QColor(214, 232, 238, 34 + int(20 * pulse)))
+        edge.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(QBrush(edge), 0.76))
+        painter.drawLine(QPointF(lens.left() + 7.0, lens.top() + 1.0), QPointF(lens.right() - 7.0, lens.top() + 1.0))
+
+        floor = QLinearGradient(QPointF(lens.left(), lens.bottom()), QPointF(lens.right(), lens.bottom()))
+        floor.setColorAt(0.0, QColor(255, 255, 255, 0))
+        floor.setColorAt(0.42, QColor(246, 248, 250, 20))
+        floor.setColorAt(0.64, QColor(214, 232, 238, 24 + int(12 * pulse)))
+        floor.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(floor), 0.66))
+        painter.drawLine(QPointF(lens.left() + 9.0, lens.bottom() - 1.0), QPointF(lens.right() - 9.0, lens.bottom() - 1.0))
+
+        corner = 9.0
+        painter.setPen(QPen(QColor(246, 248, 250, 32 + int(18 * pulse)), 0.56))
+        painter.drawLine(lens.topLeft(), QPointF(lens.left() + corner, lens.top()))
+        painter.drawLine(lens.topLeft(), QPointF(lens.left(), lens.top() + corner))
+        painter.drawLine(QPointF(lens.right() - corner, lens.top()), lens.topRight())
+        painter.drawLine(lens.topRight(), QPointF(lens.right(), lens.top() + corner))
+        painter.drawLine(QPointF(lens.left(), lens.bottom() - corner), lens.bottomLeft())
+        painter.drawLine(lens.bottomLeft(), QPointF(lens.left() + corner, lens.bottom()))
+        painter.drawLine(QPointF(lens.right() - corner, lens.bottom()), lens.bottomRight())
+        painter.drawLine(lens.bottomRight(), QPointF(lens.right(), lens.bottom() - corner))
+
+        scan_x = lens.left() + lens.width() * self._phase
+        scan = QLinearGradient(QPointF(scan_x, lens.top() + 7.0), QPointF(scan_x, lens.bottom() - 7.0))
+        scan.setColorAt(0.0, QColor(214, 232, 238, 0))
+        scan.setColorAt(0.50, QColor(214, 232, 238, 28 + int(18 * pulse)))
+        scan.setColorAt(1.0, QColor(214, 232, 238, 0))
+        painter.setPen(QPen(QBrush(scan), 0.54))
+        painter.drawLine(QPointF(scan_x, lens.top() + 8.0), QPointF(scan_x, lens.bottom() - 8.0))
+
+        painter.setPen(Qt.PenStyle.NoPen)
+        _paint_signal_pixel(
+            painter,
+            QPointF(lens.left() + 8.0, lens.center().y()),
+            2.0,
+            QColor(246, 248, 250, 76 + int(42 * pulse)),
+        )
+        _paint_signal_pixel(
+            painter,
+            QPointF(lens.right() - 8.0, lens.center().y()),
+            1.7,
+            QColor(214, 232, 238, 64 + int(34 * pulse)),
+        )
+
+        mono = theme.FONT_MONO.split(",")[0].strip(' "')
+        font = QFont()
+        font.setFamily(mono)
+        font.setPointSize(6)
+        font.setBold(True)
+        painter.setFont(font)
+        painter.setPen(QColor(246, 248, 250, 74 + int(42 * pulse)))
+        painter.drawText(
+            QRectF(lens.left() + 10.0, lens.top() + 6.0, 70.0, 10.0),
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+            f"{coord} {code}",
+        )
+        painter.setPen(QColor(246, 248, 250, 62 + int(38 * pulse)))
+        painter.drawText(
+            QRectF(lens.right() - 92.0, lens.bottom() - 16.0, 82.0, 10.0),
+            Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
+            current[3].upper(),
+        )
+        painter.restore()
 
     def _paint_system_dock_light_path(self, painter: QPainter, shell: QRectF) -> None:
         cells = [

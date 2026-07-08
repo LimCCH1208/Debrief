@@ -26,6 +26,7 @@ def test_app_navigation_rail_switches_active_view(monkeypatch) -> None:
         assert rail.uses_active_cold_light_point()
         assert rail.uses_breathable_route_dock()
         assert rail.uses_system_dock_light_path()
+        assert rail.uses_active_route_aperture()
         assert rail.uses_black_field_lumen()
         assert rail._mark.uses_source_ports()
         assert rail._mark.uses_black_field_lumen()
@@ -101,6 +102,8 @@ def test_app_navigation_rail_source_ports_do_not_use_round_visual_language() -> 
     assert "uses_breathable_route_dock" in source
     assert "uses_system_dock_light_path" in source
     assert "uses_system_dock_lift" in source
+    assert "uses_active_route_aperture" in source
+    assert "_paint_active_route_aperture" in source
     assert "uses_black_field_lumen" in source
     assert "_paint_system_dock_light_path" in source
     assert "uses_dynamic_brand_mark" in source
