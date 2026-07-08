@@ -93,6 +93,18 @@ def test_section_title_helper_uses_source_lines_not_left_bars() -> None:
     assert "border-bottom" in qss
 
 
+def test_visual_helpers_use_shared_starfield_and_wire_geometry() -> None:
+    source = (Path(__file__).resolve().parents[1] / "src/debrief/ui/visual_helpers.py").read_text(encoding="utf-8")
+
+    assert "def paint_twinkling_star_specks" in source
+    assert "def paint_rotating_wire_geometry" in source
+    assert "paint_micro_scene_accents" in source
+    assert "def paint_ambient_specks" not in source
+    assert "def paint_wire_prism" not in source
+    assert "paint_twinkling_star_specks(" in source[source.index("def paint_micro_scene_accents"):]
+    assert "paint_rotating_wire_geometry(" in source[source.index("def paint_micro_scene_accents"):]
+
+
 def test_reduce_motion_env(monkeypatch) -> None:
     monkeypatch.delenv("DEBRIEF_REDUCE_MOTION", raising=False)
     monkeypatch.delenv("QT_ACCESSIBILITY_REDUCE_MOTION", raising=False)
