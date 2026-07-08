@@ -86,15 +86,16 @@ def _paint_source_surface(
     fill_alpha: int = 7,
     edge_alpha: int = 15,
     phase: float = 0.0,
+    surface_alpha: int | None = None,
 ) -> None:
     painter.setPen(Qt.PenStyle.NoPen)
     base = QColor(theme.BG_ELEVATED if active else theme.BG_SURFACE)
-    base.setAlpha(224 if active else 202)
+    base.setAlpha(max(0, min(255, surface_alpha if surface_alpha is not None else (224 if active else 202))))
     painter.setBrush(base)
     painter.drawRect(rect)
 
     field_wash = QLinearGradient(rect.topLeft(), rect.bottomRight())
-    field_wash.setColorAt(0.0, QColor(255, 255, 255, min(16, fill_alpha + (5 if active else 2))))
+    field_wash.setColorAt(0.0, QColor(255, 255, 255, min(12, fill_alpha + (4 if active else 1))))
     field_wash.setColorAt(0.50, QColor(255, 255, 255, max(1, fill_alpha // 3)))
     field_wash.setColorAt(1.0, QColor(0, 0, 0, 18 if active else 12))
     painter.setBrush(QBrush(field_wash))
@@ -109,13 +110,13 @@ def _paint_source_surface(
     )
 
     painter.setBrush(Qt.BrushStyle.NoBrush)
-    painter.setPen(QPen(QColor(255, 255, 255, edge_alpha + (9 if active else 0)), 0.68))
+    painter.setPen(QPen(QColor(255, 255, 255, edge_alpha + (6 if active else 0)), 0.58))
     painter.drawRect(rect)
     _paint_source_brackets(
         painter,
         rect.adjusted(1.0, 1.0, -1.0, -1.0),
-        alpha=18 + (20 if active else 0),
-        corner=12.0,
+        alpha=12 + (14 if active else 0),
+        corner=10.0,
     )
     _paint_source_scan_spine(painter, rect, signal_alpha=edge_alpha + (8 if active else 0))
 
@@ -393,28 +394,28 @@ def _paint_learning_focus_aperture(
     painter.setBrush(Qt.BrushStyle.NoBrush)
     pane = QLinearGradient(aperture.topLeft(), aperture.bottomRight())
     pane.setColorAt(0.0, QColor(255, 255, 255, 0))
-    pane.setColorAt(0.34, QColor(246, 248, 250, 3))
-    pane.setColorAt(0.68, QColor(214, 232, 238, 4))
+    pane.setColorAt(0.34, QColor(246, 248, 250, 1))
+    pane.setColorAt(0.68, QColor(214, 232, 238, 2))
     pane.setColorAt(1.0, QColor(255, 255, 255, 0))
     painter.setPen(Qt.PenStyle.NoPen)
     painter.setBrush(QBrush(pane))
     painter.drawRect(aperture)
 
     frame = QLinearGradient(QPointF(aperture.left(), aperture.top()), QPointF(aperture.right(), aperture.bottom()))
-    frame.setColorAt(0.0, QColor(255, 255, 255, 18))
-    frame.setColorAt(0.52, QColor(214, 232, 238, 12))
-    frame.setColorAt(1.0, QColor(255, 255, 255, 3))
+    frame.setColorAt(0.0, QColor(255, 255, 255, 8))
+    frame.setColorAt(0.52, QColor(214, 232, 238, 5))
+    frame.setColorAt(1.0, QColor(255, 255, 255, 1))
     painter.setBrush(Qt.BrushStyle.NoBrush)
     painter.setPen(QPen(QBrush(frame), 0.54))
     painter.drawRect(aperture)
-    _paint_source_brackets(painter, aperture.adjusted(1.0, 1.0, -1.0, -1.0), alpha=14, corner=10.0)
+    _paint_source_brackets(painter, aperture.adjusted(1.0, 1.0, -1.0, -1.0), alpha=7, corner=10.0)
 
     bridge_start = QPointF(max(rect.left() + 18.0, min(aperture.left() - 18.0, caret.right() + 4.0)), line_y)
     bridge_end = QPointF(aperture.left() + 13.0, line_y)
     bridge = QLinearGradient(bridge_start, bridge_end)
     bridge.setColorAt(0.0, QColor(255, 255, 255, 0))
-    bridge.setColorAt(0.42, QColor(246, 248, 250, 9))
-    bridge.setColorAt(1.0, QColor(214, 232, 238, 22))
+    bridge.setColorAt(0.42, QColor(246, 248, 250, 4))
+    bridge.setColorAt(1.0, QColor(214, 232, 238, 10))
     painter.setPen(QPen(QBrush(bridge), 0.54))
     painter.drawLine(bridge_start, bridge_end)
 
@@ -422,24 +423,24 @@ def _paint_learning_focus_aperture(
     rail_top = aperture.top() + 20.0
     rail_bottom = aperture.bottom() - 16.0
     rail = QLinearGradient(QPointF(rail_x, rail_top), QPointF(rail_x, rail_bottom))
-    rail.setColorAt(0.0, QColor(255, 255, 255, 10))
-    rail.setColorAt(0.54, QColor(214, 232, 238, 19))
-    rail.setColorAt(1.0, QColor(255, 255, 255, 7))
-    painter.setPen(QPen(QBrush(rail), 0.62))
+    rail.setColorAt(0.0, QColor(255, 255, 255, 4))
+    rail.setColorAt(0.54, QColor(214, 232, 238, 8))
+    rail.setColorAt(1.0, QColor(255, 255, 255, 3))
+    painter.setPen(QPen(QBrush(rail), 0.46))
     painter.drawLine(QPointF(rail_x, rail_top), QPointF(rail_x, rail_bottom))
 
     hot_y = rail_top + (rail_bottom - rail_top) * value
     hot = QLinearGradient(QPointF(rail_x, rail_top), QPointF(rail_x, hot_y))
     hot.setColorAt(0.0, QColor(255, 255, 255, 0))
-    hot.setColorAt(0.62, QColor(246, 248, 250, 22))
-    hot.setColorAt(1.0, QColor(214, 232, 238, 38))
-    painter.setPen(QPen(QBrush(hot), 0.92))
+    hot.setColorAt(0.62, QColor(246, 248, 250, 10))
+    hot.setColorAt(1.0, QColor(214, 232, 238, 18))
+    painter.setPen(QPen(QBrush(hot), 0.58))
     painter.drawLine(QPointF(rail_x, rail_top), QPointF(rail_x, hot_y))
 
     label_font = QFont("Menlo", 6)
     label_font.setBold(True)
     painter.setFont(label_font)
-    painter.setPen(QColor(246, 248, 250, 92))
+    painter.setPen(QColor(246, 248, 250, 54))
     painter.drawText(
         QRectF(aperture.left() + 42.0, aperture.top() + 10.0, aperture.width() - 54.0, 11.0),
         Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
@@ -452,19 +453,19 @@ def _paint_learning_focus_aperture(
     for index, (label, anchor) in enumerate((("SRC", 0.13), ("REV", 0.50), ("LAB", 0.87))):
         y = rail_top + (rail_bottom - rail_top) * anchor
         engaged = index == stage_index or abs(anchor - value) < 0.16
-        tone = QColor(246, 248, 250, 92 if engaged else 42)
-        fill = QColor(214, 232, 238, 76 if engaged else 24)
-        painter.setPen(QPen(tone, 0.58))
+        tone = QColor(246, 248, 250, 56 if engaged else 28)
+        fill = QColor(214, 232, 238, 40 if engaged else 12)
+        painter.setPen(QPen(tone, 0.46))
         painter.setBrush(fill)
         size = 4.4 if engaged else 3.0
         painter.drawRect(QRectF(rail_x - size / 2, y - size / 2, size, size))
         tick = QLinearGradient(QPointF(rail_x + 8.0, y), QPointF(aperture.right() - 16.0, y))
-        tick.setColorAt(0.0, QColor(214, 232, 238, 26 if engaged else 10))
-        tick.setColorAt(0.66, QColor(255, 255, 255, 8 if engaged else 3))
+        tick.setColorAt(0.0, QColor(214, 232, 238, 12 if engaged else 4))
+        tick.setColorAt(0.66, QColor(255, 255, 255, 4 if engaged else 1))
         tick.setColorAt(1.0, QColor(255, 255, 255, 0))
         painter.setPen(QPen(QBrush(tick), 0.44 if engaged else 0.34))
         painter.drawLine(QPointF(rail_x + 8.0, y), QPointF(aperture.right() - 16.0, y))
-        painter.setPen(QColor(246, 248, 250, 118 if engaged else 58))
+        painter.setPen(QColor(246, 248, 250, 76 if engaged else 36))
         painter.drawText(
             QRectF(rail_x + 12.0, y - 6.0, aperture.width() - 38.0, 12.0),
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
@@ -474,11 +475,11 @@ def _paint_learning_focus_aperture(
     sweep_y = rail_top + (rail_bottom - rail_top) * ((phase * 0.62 + value) % 1.0)
     sweep = QLinearGradient(QPointF(aperture.left() + 14.0, sweep_y), QPointF(aperture.right() - 12.0, sweep_y))
     sweep.setColorAt(0.0, QColor(255, 255, 255, 0))
-    sweep.setColorAt(0.52, QColor(246, 248, 250, 30))
+    sweep.setColorAt(0.52, QColor(246, 248, 250, 14))
     sweep.setColorAt(1.0, QColor(255, 255, 255, 0))
     painter.setPen(QPen(QBrush(sweep), 0.42))
     painter.drawLine(QPointF(aperture.left() + 14.0, sweep_y), QPointF(aperture.right() - 12.0, sweep_y))
-    _paint_signal_pixel(painter, QPointF(rail_x, hot_y), 1.8, QColor(246, 248, 250, 104))
+    _paint_signal_pixel(painter, QPointF(rail_x, hot_y), 1.6, QColor(246, 248, 250, 58))
     painter.restore()
 
 
@@ -537,19 +538,19 @@ def _code_viewport_qss() -> str:
     return (
         f"QPlainTextEdit {{ background: {theme.EDITOR_BG_QSS}; "
         f"color: {theme.FG}; border: none; "
-        "selection-background-color: rgba(255,255,255,28); }"
-        "QPlainTextEdit QScrollBar:horizontal { background: transparent; height: 7px; margin: 0; }"
+        "selection-background-color: rgba(255,255,255,18); }"
+        "QPlainTextEdit QScrollBar:horizontal { background: transparent; height: 5px; margin: 0; }"
         "QPlainTextEdit QScrollBar::handle:horizontal { "
-        "background: rgba(214,232,238,30); min-width: 30px; }"
-        "QPlainTextEdit QScrollBar::handle:horizontal:hover { background: rgba(245,248,250,52); }"
-        "QPlainTextEdit QScrollBar::handle:horizontal:pressed { background: rgba(245,248,250,78); }"
+        "background: rgba(214,232,238,16); min-width: 30px; }"
+        "QPlainTextEdit QScrollBar::handle:horizontal:hover { background: rgba(245,248,250,34); }"
+        "QPlainTextEdit QScrollBar::handle:horizontal:pressed { background: rgba(245,248,250,52); }"
         "QPlainTextEdit QScrollBar::add-line:horizontal, "
         "QPlainTextEdit QScrollBar::sub-line:horizontal { width: 0; height: 0; }"
-        "QPlainTextEdit QScrollBar:vertical { background: transparent; width: 7px; margin: 0; }"
+        "QPlainTextEdit QScrollBar:vertical { background: transparent; width: 5px; margin: 0; }"
         "QPlainTextEdit QScrollBar::handle:vertical { "
-        "background: rgba(214,232,238,30); min-height: 30px; }"
-        "QPlainTextEdit QScrollBar::handle:vertical:hover { background: rgba(245,248,250,52); }"
-        "QPlainTextEdit QScrollBar::handle:vertical:pressed { background: rgba(245,248,250,78); }"
+        "background: rgba(214,232,238,16); min-height: 30px; }"
+        "QPlainTextEdit QScrollBar::handle:vertical:hover { background: rgba(245,248,250,34); }"
+        "QPlainTextEdit QScrollBar::handle:vertical:pressed { background: rgba(245,248,250,52); }"
         "QPlainTextEdit QScrollBar::add-line:vertical, "
         "QPlainTextEdit QScrollBar::sub-line:vertical { width: 0; height: 0; }"
     )
@@ -603,6 +604,9 @@ class CodeView(QPlainTextEdit):
 
     def uses_cursor_codex_reading_surface(self) -> bool:
         return True
+
+    def uses_quiet_code_reading_viewport(self) -> bool:
+        return "selection-background-color: rgba(255,255,255,18)" in self.styleSheet()
 
     def uses_calibrated_code_depth(self) -> bool:
         return True
@@ -727,8 +731,8 @@ class CodeView(QPlainTextEdit):
             QPointF(self._line_number_area.width() - 1, event.rect().bottom()),
         )
         gutter_line.setColorAt(0.0, QColor(255, 255, 255, 0))
-        gutter_line.setColorAt(0.36, QColor(255, 255, 255, 12))
-        gutter_line.setColorAt(0.72, QColor(174, 231, 255, 9))
+        gutter_line.setColorAt(0.36, QColor(255, 255, 255, 6))
+        gutter_line.setColorAt(0.72, QColor(174, 231, 255, 4))
         gutter_line.setColorAt(1.0, QColor(255, 255, 255, 0))
         painter.setPen(QPen(QBrush(gutter_line), 0.62))
         painter.drawLine(self._line_number_area.width() - 1, event.rect().top(), self._line_number_area.width() - 1, event.rect().bottom())
@@ -747,11 +751,11 @@ class CodeView(QPlainTextEdit):
                 if block_number == cur_line:
                     line_scan = QLinearGradient(QPointF(0, top), QPointF(lna_w, top))
                     line_scan.setColorAt(0.0, QColor(255, 255, 255, 0))
-                    line_scan.setColorAt(0.64, QColor(214, 232, 238, 10))
-                    line_scan.setColorAt(1.0, QColor(246, 248, 250, 17))
+                    line_scan.setColorAt(0.64, QColor(214, 232, 238, 5))
+                    line_scan.setColorAt(1.0, QColor(246, 248, 250, 9))
                     painter.fillRect(QRectF(0, top, lna_w, fm.height()), QBrush(line_scan))
                     marker = QColor(theme.ACCENT)
-                    marker.setAlpha(92)
+                    marker.setAlpha(50)
                     painter.fillRect(QRectF(lna_w - 3.2, top + 4.0, 1.4, fm.height() - 8.0), marker)
                 elif block_number == hovered_line:
                     painter.fillRect(0, top, lna_w, fm.height(), QColor(255, 255, 255, 4))
@@ -807,7 +811,7 @@ class CodeView(QPlainTextEdit):
             rect,
             self._motion_phase + 0.04,
             tone="#D6E8EE",
-            alpha_scale=0.82,
+            alpha_scale=0.42,
         )
         paint_twinkling_star_specks(
             painter,
@@ -818,9 +822,9 @@ class CodeView(QPlainTextEdit):
                 min(rect.height() * 0.46, 210.0),
             ),
             self._motion_phase + 0.08,
-            density=6,
+            density=3,
             tone="#D6E8EE",
-            signal_alpha=5,
+            signal_alpha=3,
         )
 
         painter.setBrush(Qt.BrushStyle.NoBrush)
@@ -830,7 +834,7 @@ class CodeView(QPlainTextEdit):
             rect.width() * 0.62,
             rect.height() - 18.0,
         )
-        painter.setPen(QPen(QColor(255, 255, 255, 3), 0.34))
+        painter.setPen(QPen(QColor(255, 255, 255, 2), 0.28))
         painter.drawLine(QPointF(plane.left(), plane.top()), QPointF(plane.right(), plane.top() + 26.0))
         painter.drawLine(QPointF(plane.left() + 24.0, plane.bottom()), QPointF(plane.right(), plane.bottom() - 34.0))
         for index in range(3):
@@ -838,7 +842,7 @@ class CodeView(QPlainTextEdit):
             start = QPointF(plane.left() + plane.width() * t, plane.bottom())
             end = QPointF(plane.left() + plane.width() * (0.28 + t * 0.42), plane.top())
             trace = QLinearGradient(start, end)
-            trace.setColorAt(0.0, QColor(255, 255, 255, 4))
+            trace.setColorAt(0.0, QColor(255, 255, 255, 2))
             trace.setColorAt(1.0, QColor(255, 255, 255, 0))
             painter.setPen(QPen(QBrush(trace), 0.28))
             painter.drawLine(start, end)
@@ -849,8 +853,8 @@ class CodeView(QPlainTextEdit):
                 break
             line = QLinearGradient(QPointF(rect.left() + 12, y), QPointF(rect.right() - 12, y))
             line.setColorAt(0.0, QColor(255, 255, 255, 0))
-            line.setColorAt(0.34, QColor(255, 255, 255, 3))
-            line.setColorAt(0.74, QColor(174, 231, 255, 2))
+            line.setColorAt(0.34, QColor(255, 255, 255, 2))
+            line.setColorAt(0.74, QColor(174, 231, 255, 1))
             line.setColorAt(1.0, QColor(255, 255, 255, 0))
             painter.setPen(QPen(QBrush(line), 0.34))
             painter.drawLine(QPointF(rect.left() + 12, y), QPointF(rect.right() - 12, y))
@@ -875,7 +879,7 @@ class CodeView(QPlainTextEdit):
                 rect.height() * 0.42,
             ),
             phase,
-            count=10,
+            count=5,
             tone=QColor(214, 232, 238),
         )
         paint_rotating_wire_geometry(
@@ -886,7 +890,7 @@ class CodeView(QPlainTextEdit):
             ),
             phase + 0.07,
             tone="#D6E8EE",
-            alpha=8,
+            alpha=3,
         )
         paint_rotating_wire_geometry(
             painter,
@@ -896,7 +900,7 @@ class CodeView(QPlainTextEdit):
             ),
             phase * 0.66 + 0.29,
             tone="#F6F8FA",
-            alpha=5,
+            alpha=2,
         )
 
         # Cursor-style line evidence marker: a tiny cold-white caret bound to the
@@ -910,7 +914,7 @@ class CodeView(QPlainTextEdit):
                 caret,
                 self._motion_phase,
                 tone="#D6E8EE",
-                alpha_scale=0.92,
+                alpha_scale=0.56,
                 right_inset=20.0,
             )
             paint_code_reading_beam(
@@ -919,23 +923,23 @@ class CodeView(QPlainTextEdit):
                 caret,
                 self._motion_phase,
                 tone="#D6E8EE",
-                alpha_scale=0.62,
+                alpha_scale=0.36,
                 right_inset=20.0,
             )
             line_center_y = caret.center().y()
             focus_lane = QRectF(rect.left() + 1.0, line_center_y - 13.0, rect.width() - 2.0, 26.0)
             lane_wash = QLinearGradient(focus_lane.topLeft(), focus_lane.topRight())
             lane_wash.setColorAt(0.0, QColor(255, 255, 255, 0))
-            lane_wash.setColorAt(0.12, QColor(214, 232, 238, 3))
-            lane_wash.setColorAt(0.70, QColor(246, 248, 250, 2))
+            lane_wash.setColorAt(0.12, QColor(214, 232, 238, 2))
+            lane_wash.setColorAt(0.70, QColor(246, 248, 250, 1))
             lane_wash.setColorAt(1.0, QColor(255, 255, 255, 0))
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QBrush(lane_wash))
             painter.drawRect(focus_lane)
             lane_edge = QLinearGradient(QPointF(focus_lane.left() + 8, line_center_y - 12), QPointF(focus_lane.right() - 8, line_center_y - 12))
             lane_edge.setColorAt(0.0, QColor(255, 255, 255, 0))
-            lane_edge.setColorAt(0.18, QColor(214, 232, 238, 9))
-            lane_edge.setColorAt(0.74, QColor(255, 255, 255, 3))
+            lane_edge.setColorAt(0.18, QColor(214, 232, 238, 5))
+            lane_edge.setColorAt(0.74, QColor(255, 255, 255, 2))
             lane_edge.setColorAt(1.0, QColor(255, 255, 255, 0))
             painter.setPen(QPen(QBrush(lane_edge), 0.46))
             painter.drawLine(QPointF(focus_lane.left() + 8, line_center_y - 12), QPointF(focus_lane.right() - 8, line_center_y - 12))
@@ -944,8 +948,8 @@ class CodeView(QPlainTextEdit):
                 QPointF(rect.left() + 8.0, line_center_y),
                 QPointF(rect.right() - 8.0, line_center_y),
             )
-            signal.setColorAt(0.0, QColor(255, 255, 255, 52))
-            signal.setColorAt(0.08, QColor(255, 255, 255, 16))
+            signal.setColorAt(0.0, QColor(255, 255, 255, 30))
+            signal.setColorAt(0.08, QColor(255, 255, 255, 8))
             signal.setColorAt(1.0, QColor(255, 255, 255, 0))
             painter.setPen(QPen(QBrush(signal), 0.8))
             painter.drawLine(
@@ -966,7 +970,7 @@ class CodeView(QPlainTextEdit):
                 self._motion_phase,
                 lane_extent=74.0,
                 edge_inset=7.0,
-                alpha_scale=0.9,
+                alpha_scale=0.58,
             )
             focus_line = self._hovered_block_number + 1 if self._hovered_block_number is not None else self.current_line_number()
             line_ratio = focus_line / max(1, self.blockCount())
@@ -1633,7 +1637,7 @@ class _CodeViewportShell(QFrame):
         )
         self.setMouseTracking(True)
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(8, 27, 8, 8)
+        layout.setContentsMargins(8, 23, 8, 8)
         layout.setSpacing(0)
         layout.addWidget(self._code_view)
 
@@ -1659,6 +1663,9 @@ class _CodeViewportShell(QFrame):
 
     def uses_line_progress_readout(self) -> bool:
         return True
+
+    def uses_quiet_code_reading_viewport(self) -> bool:
+        return self._code_view.uses_quiet_code_reading_viewport()
 
     def uses_learning_focus_aperture(self) -> bool:
         return self._code_view.uses_learning_focus_aperture()
@@ -1720,13 +1727,20 @@ class _CodeViewportShell(QFrame):
         if rect.width() <= 0 or rect.height() <= 0:
             return
 
-        _paint_source_surface(painter, rect, fill_alpha=2, edge_alpha=9, phase=self._phase)
+        _paint_source_surface(
+            painter,
+            rect,
+            fill_alpha=1,
+            edge_alpha=5,
+            phase=self._phase,
+            surface_alpha=158,
+        )
 
-        header = QRectF(rect.left() + 1, rect.top() + 1, rect.width() - 2, 25)
+        header = QRectF(rect.left() + 1, rect.top() + 1, rect.width() - 2, 21)
         header_line = QLinearGradient(QPointF(header.left(), header.bottom()), QPointF(header.right(), header.bottom()))
         header_line.setColorAt(0.0, QColor(255, 255, 255, 0))
-        header_line.setColorAt(0.24, QColor(255, 255, 255, 9))
-        header_line.setColorAt(0.66, QColor(174, 231, 255, 11))
+        header_line.setColorAt(0.24, QColor(255, 255, 255, 5))
+        header_line.setColorAt(0.66, QColor(174, 231, 255, 6))
         header_line.setColorAt(1.0, QColor(255, 255, 255, 0))
         painter.setPen(QPen(QBrush(header_line), 0.56))
         painter.drawLine(QPointF(header.left() + 8, header.bottom() - 0.5), QPointF(header.right() - 8, header.bottom() - 0.5))
@@ -1738,13 +1752,13 @@ class _CodeViewportShell(QFrame):
         painter.drawText(
             QRectF(header.left() + 12, header.top() + 4, 155, 13),
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
-            "TRACE VIEWPORT",
+            "READING VIEWPORT",
         )
 
         file_text = self._file
         if len(file_text) > 34:
             file_text = "..." + file_text[-31:]
-        painter.setPen(QColor(theme.FG_DIM))
+        painter.setPen(QColor(theme.FG_FAINT))
         painter.drawText(
             QRectF(header.left() + 122, header.top() + 4, max(40.0, header.width() - 252), 13),
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
@@ -1754,7 +1768,7 @@ class _CodeViewportShell(QFrame):
         focus = f"L{self._line:03d}" if self._line else "L---"
         if self._hover_line:
             focus = f"H{self._hover_line:03d} / {focus}"
-        painter.setPen(QColor(theme.FG))
+        painter.setPen(QColor(theme.FG_DIM))
         painter.drawText(
             QRectF(header.right() - 116, header.top() + 4, 102, 13),
             Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
@@ -1766,7 +1780,7 @@ class _CodeViewportShell(QFrame):
         pulse_x = header.left() + 16 + (header.width() - 32) * self._phase
         scan = QLinearGradient(QPointF(pulse_x - 46, header.bottom() - 1), QPointF(pulse_x + 46, header.bottom() - 1))
         scan.setColorAt(0.0, QColor(255, 255, 255, 0))
-        scan.setColorAt(0.48, QColor(255, 255, 255, 52))
+        scan.setColorAt(0.48, QColor(255, 255, 255, 24))
         scan.setColorAt(1.0, QColor(255, 255, 255, 0))
         painter.setPen(QPen(scan, 0.78))
         painter.drawLine(QPointF(pulse_x - 46, header.bottom() - 0.8), QPointF(pulse_x + 46, header.bottom() - 0.8))
@@ -1778,36 +1792,36 @@ class _CodeViewportShell(QFrame):
             active = index == active_index
             x = node_right + index * 10
             size = 4.6 if active else 3.2
-            painter.setPen(QPen(QColor(255, 255, 255, 82 if active else 28), 0.62))
-            painter.setBrush(QColor(236, 240, 242, 82 if active else 28))
+            painter.setPen(QPen(QColor(255, 255, 255, 52 if active else 18), 0.52))
+            painter.setBrush(QColor(236, 240, 242, 52 if active else 18))
             painter.drawRect(QRectF(x - size / 2, node_y - size / 2, size, size))
 
-        inner = rect.adjusted(7.0, 26.0, -7.0, -7.0)
+        inner = rect.adjusted(7.0, 23.0, -7.0, -7.0)
         painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(QPen(QColor(255, 255, 255, 8), 0.62))
+        painter.setPen(QPen(QColor(255, 255, 255, 4), 0.48))
         painter.drawLine(QPointF(inner.left(), inner.top()), QPointF(inner.right(), inner.top()))
         painter.drawLine(QPointF(inner.left(), inner.bottom()), QPointF(inner.right(), inner.bottom()))
         _paint_signal_specks(
             painter,
             inner.adjusted(inner.width() * 0.48, 14, -16, -14),
             self._phase,
-            count=9,
+            count=4,
             tone=QColor(214, 232, 238),
         )
         paint_twinkling_star_specks(
             painter,
             inner.adjusted(inner.width() * 0.52, 16.0, -20.0, -18.0),
             self._phase + 0.13,
-            density=7,
+            density=3,
             tone="#D6E8EE",
-            signal_alpha=5,
+            signal_alpha=3,
         )
         paint_rotating_wire_geometry(
             painter,
             _wire_volume_rect(QPointF(inner.right() - 78, inner.top() + 64), 58),
             self._phase + 0.11,
             tone="#D6E8EE",
-            alpha=7,
+            alpha=2,
         )
 
         painter.end()
