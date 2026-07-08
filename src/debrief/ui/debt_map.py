@@ -15,7 +15,12 @@ from PySide6.QtGui import (
 from PySide6.QtWidgets import QFrame
 
 from . import theme
-from .visual_helpers import paint_ambient_specks, paint_wire_prism
+from .visual_helpers import (
+    paint_ambient_specks,
+    paint_rotating_wire_geometry,
+    paint_twinkling_star_specks,
+    paint_wire_prism,
+)
 
 
 _SIGNAL_DIM = "#747C86"
@@ -251,6 +256,12 @@ class DebtMapWidget(QFrame):
     def uses_rotating_wire_prism(self) -> bool:
         return True
 
+    def uses_twinkling_star_specks(self) -> bool:
+        return True
+
+    def uses_rotating_wire_geometry(self) -> bool:
+        return True
+
     def uses_priority_rangefinder(self) -> bool:
         return True
 
@@ -400,6 +411,22 @@ class DebtMapWidget(QFrame):
         painter.drawPath(top_path)
         painter.setPen(QPen(_with_alpha(_SIGNAL_MID, 44), 1.2))
         painter.drawPath(bottom_path)
+        paint_twinkling_star_specks(
+            painter,
+            QRectF(start_x - 10, 4, max(24.0, w - start_x - 12.0), max(12.0, h - 8.0)),
+            self._phase / math.tau + 0.18,
+            density=6,
+            tone=_SIGNAL_MID,
+            signal_alpha=4,
+        )
+        if w > 260:
+            paint_rotating_wire_geometry(
+                painter,
+                QRectF(w - 48.0, h / 2 - 13.0, 26.0, 22.0),
+                self._phase / math.tau + 0.37,
+                tone=_SIGNAL_LOW,
+                alpha=3,
+            )
 
         for i, (label, key, color) in enumerate(_CATEGORIES):
             score = self._scores.get(key, 0)
@@ -450,6 +477,18 @@ class DebtMapWidget(QFrame):
         self._paint_repair_lattice(painter, center, node_points, outer_r)
         self._paint_dna_helix(painter, center, outer_r)
         self._paint_repair_pulses(painter, center, outer_r)
+        paint_rotating_wire_geometry(
+            painter,
+            QRectF(
+                center.x() + outer_r * 0.82,
+                center.y() + outer_r * 0.38,
+                34.0 if self._hero else 28.0,
+                28.0 if self._hero else 23.0,
+            ),
+            self._phase / math.tau + 0.54,
+            tone=_SIGNAL_LOW,
+            alpha=8 if self._hero else 5,
+        )
 
         for idx in range(len(node_points)):
             p1 = node_points[idx][3]
@@ -580,9 +619,17 @@ class DebtMapWidget(QFrame):
             painter,
             QRectF(0, 0, w, h).adjusted(12, 10, -12, -10),
             phase + 0.04,
-            density=42 if self._hero else 26,
+            density=28 if self._hero else 20,
             tone=_SIGNAL_MID,
-            signal_alpha=16 if self._hero else 11,
+            signal_alpha=10 if self._hero else 8,
+        )
+        paint_twinkling_star_specks(
+            painter,
+            QRectF(0, 0, w, h).adjusted(16, 12, -16, -12),
+            phase + 0.23,
+            density=14 if self._hero else 10,
+            tone=_SIGNAL_HOT,
+            signal_alpha=4 if self._hero else 3,
         )
         plane = QRectF(
             max(6, center.x() - outer_r * 1.34),
@@ -590,18 +637,6 @@ class DebtMapWidget(QFrame):
             min(w - 12, outer_r * 2.68),
             min(h - 16, outer_r * 1.96),
         )
-        source_field = QLinearGradient(plane.topLeft(), plane.bottomRight())
-        source_field.setColorAt(0.0, QColor(255, 255, 255, 3))
-        source_field.setColorAt(0.42, _with_alpha(_SIGNAL_MID, 7 if self._hero else 5))
-        source_field.setColorAt(1.0, QColor(0, 0, 0, 0))
-        painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(QPen(QBrush(source_field), 0.9))
-        painter.drawRect(plane)
-        painter.setPen(QPen(QColor(255, 255, 255, 5 if self._hero else 3), 0.55))
-        for offset in (0.24, 0.50, 0.76):
-            x = plane.left() + plane.width() * offset
-            painter.drawLine(QPointF(x, plane.top() + 8), QPointF(x + plane.width() * 0.08, plane.bottom() - 8))
-
         if plane.width() > 140:
             paint_wire_prism(
                 painter,
@@ -609,21 +644,6 @@ class DebtMapWidget(QFrame):
                 phase + 0.12,
                 tone=_SIGNAL_HOT,
                 alpha=24 if self._hero else 16,
-            )
-
-        for layer in range(3):
-            stretch = 0.47 + layer * 0.22
-            lift = -outer_r * (0.11 - layer * 0.035)
-            alpha = 18 - layer * 4
-            painter.setBrush(Qt.BrushStyle.NoBrush)
-            painter.setPen(QPen(QColor(255, 255, 255, alpha), 0.75))
-            painter.drawRect(
-                QRectF(
-                    center.x() - outer_r * (0.72 + layer * 0.18),
-                    center.y() + lift - outer_r * stretch,
-                    outer_r * (1.44 + layer * 0.36),
-                    outer_r * stretch * 2,
-                )
             )
 
         scan = QPainterPath()
@@ -637,7 +657,7 @@ class DebtMapWidget(QFrame):
             center.y() + outer_r * 0.36,
         )
         shimmer = (1 + math.sin(self._phase * 0.84)) / 2
-        painter.setPen(QPen(_with_alpha(_SIGNAL_HOT, 14 + int(shimmer * 18)), 1.1))
+        painter.setPen(QPen(_with_alpha(_SIGNAL_HOT, 6 + int(shimmer * 8)), 0.72))
         painter.drawPath(scan)
         painter.restore()
 
@@ -650,17 +670,6 @@ class DebtMapWidget(QFrame):
     ) -> None:
         painter.setBrush(Qt.BrushStyle.NoBrush)
         field_r = outer_r
-        for layer, scale in enumerate((0.56, 0.78, 1.0)):
-            alpha = 8 + layer * 4
-            painter.setPen(QPen(QColor(255, 255, 255, alpha), 0.8))
-            painter.drawRect(
-                QRectF(
-                    center.x() - field_r * scale,
-                    center.y() - field_r * (0.48 + layer * 0.15),
-                    field_r * scale * 2,
-                    field_r * (0.96 + layer * 0.30),
-                )
-            )
 
         repair_keys = [key for _label, key, _score in _repair_order_items(self._scores, limit=4)]
         ordered_points = [
@@ -691,10 +700,10 @@ class DebtMapWidget(QFrame):
                 QPointF(min(p.x() for p in path_points), center.y()),
                 QPointF(max(p.x() for p in path_points), center.y()),
             )
-            path_grad.setColorAt(0.0, _with_alpha(_SIGNAL_DIM, 36))
-            path_grad.setColorAt(0.45, _with_alpha(_SIGNAL_HOT, 108))
-            path_grad.setColorAt(1.0, _with_alpha(_SIGNAL_MID, 54))
-            painter.setPen(QPen(QBrush(path_grad), 1.45))
+            path_grad.setColorAt(0.0, _with_alpha(_SIGNAL_DIM, 18))
+            path_grad.setColorAt(0.45, _with_alpha(_SIGNAL_HOT, 62))
+            path_grad.setColorAt(1.0, _with_alpha(_SIGNAL_MID, 28))
+            painter.setPen(QPen(QBrush(path_grad), 1.04))
             painter.drawPath(path)
 
             pulse_t = (self._phase / math.tau) % 1.0
@@ -704,31 +713,28 @@ class DebtMapWidget(QFrame):
             local = (pulse_t * (len(path_points) - 1)) - pulse_index
             pulse = QPointF(start.x() + (end.x() - start.x()) * local, start.y() + (end.y() - start.y()) * local)
             painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(_with_alpha(_SIGNAL_HOT, 22))
-            painter.drawRect(QRectF(pulse.x() - 8.0, pulse.y() - 0.8, 16.0, 1.6))
-            _paint_signal_pixel(painter, pulse, 4.8 if self._hero else 4.0, QColor(255, 255, 255, 96))
+            painter.setBrush(_with_alpha(_SIGNAL_HOT, 12))
+            painter.drawRect(QRectF(pulse.x() - 7.0, pulse.y() - 0.6, 14.0, 1.2))
+            _paint_signal_pixel(painter, pulse, 3.6 if self._hero else 3.0, QColor(255, 255, 255, 58))
 
         for idx, (_label, key, _qcolor, point, score, _depth, _angle) in enumerate(node_points):
             qcolor = _tone_for_key(key, score)
             phase = (1 + math.sin(self._phase * 0.72 + idx * 0.74)) / 2
-            qcolor.setAlpha(24 + score * 6 + int(phase * 10))
-            painter.setPen(QPen(QColor(0, 0, 0, 34), 1.8))
+            qcolor.setAlpha(13 + score * 4 + int(phase * 6))
+            painter.setPen(QPen(QColor(0, 0, 0, 24), 1.4))
             painter.drawLine(QPointF(center.x() + 1.2, center.y() + 1.6), QPointF(point.x() + 1.2, point.y() + 1.6))
-            painter.setPen(QPen(qcolor, 0.95))
+            painter.setPen(QPen(qcolor, 0.72))
             painter.drawLine(center, point)
 
         painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(QPen(QColor(255, 255, 255, 18), 1))
-        painter.drawRect(
-            QRectF(center.x() - field_r, center.y() - field_r * 0.66, field_r * 2, field_r * 1.32),
-        )
 
     def _paint_dna_helix(self, painter: QPainter, center: QPointF, outer_r: float) -> None:
-        height = outer_r * 1.36
-        amplitude = outer_r * (0.23 if self._hero else 0.20)
-        samples = 56
-        turns = 1.55
-        y0 = center.y() - height / 2
+        width = outer_r * (1.46 if self._hero else 1.28)
+        amplitude = outer_r * (0.115 if self._hero else 0.10)
+        samples = 44
+        turns = 1.28
+        x0 = center.x() - width / 2
+        baseline = center.y() - outer_r * 0.05
         left_path = QPainterPath()
         right_path = QPainterPath()
         left_points: list[QPointF] = []
@@ -736,12 +742,12 @@ class DebtMapWidget(QFrame):
 
         for index in range(samples + 1):
             t = index / samples
-            y = y0 + height * t
+            x = x0 + width * t
             wave = math.sin(t * math.pi * 2 * turns + self._phase)
             taper = math.sin(math.pi * t)
             offset = wave * amplitude * (0.56 + taper * 0.44)
-            left = QPointF(center.x() + offset, y)
-            right = QPointF(center.x() - offset, y)
+            left = QPointF(x, baseline + offset)
+            right = QPointF(x, baseline - offset)
             left_points.append(left)
             right_points.append(right)
             if index == 0:
@@ -752,35 +758,35 @@ class DebtMapWidget(QFrame):
                 right_path.lineTo(right)
 
         shadow = QColor(0, 0, 0, 24)
-        painter.setPen(QPen(shadow, 3.0 if self._hero else 2.4))
+        painter.setPen(QPen(shadow, 2.0 if self._hero else 1.6))
         painter.drawPath(left_path)
         painter.drawPath(right_path)
 
         primary = QColor(_SIGNAL_HOT)
-        primary.setAlpha(26)
+        primary.setAlpha(7)
         secondary = QColor(_SIGNAL_MID)
-        secondary.setAlpha(20)
-        painter.setPen(QPen(primary, 1.6 if self._hero else 1.3))
+        secondary.setAlpha(6)
+        painter.setPen(QPen(primary, 0.58 if self._hero else 0.48))
         painter.drawPath(left_path)
-        painter.setPen(QPen(secondary, 1.6 if self._hero else 1.3))
+        painter.setPen(QPen(secondary, 0.58 if self._hero else 0.48))
         painter.drawPath(right_path)
 
-        for index in range(4, samples, 6):
+        for index in range(5, samples, 9):
             point_a = left_points[index]
             point_b = right_points[index]
             energy = (1 + math.cos(self._phase + index * 0.21)) / 2
             rung = QColor(_SIGNAL_HOT if index % 18 == 0 else _SIGNAL_MID)
-            rung.setAlpha(8 + int(energy * 18))
-            painter.setPen(QPen(rung, 1))
+            rung.setAlpha(3 + int(energy * 6))
+            painter.setPen(QPen(rung, 0.48))
             painter.drawLine(point_a, point_b)
             painter.setPen(Qt.PenStyle.NoPen)
-            _paint_signal_pixel(painter, point_a, 2.4, rung)
-            _paint_signal_pixel(painter, point_b, 2.4, rung)
+            _paint_signal_pixel(painter, point_a, 1.2, rung)
+            _paint_signal_pixel(painter, point_b, 1.2, rung)
 
     def _paint_repair_pulses(self, painter: QPainter, center: QPointF, outer_r: float) -> None:
         painter.save()
         painter.setPen(Qt.PenStyle.NoPen)
-        count = 9 if self._hero else 7
+        count = 6 if self._hero else 5
         for i in range(count):
             angle = self._phase * (0.62 + i * 0.015) + i * (math.pi * 2 / count)
             depth = (1 + math.sin(angle + math.pi / 3)) / 2
@@ -795,8 +801,8 @@ class DebtMapWidget(QFrame):
                 point.x() - math.sin(angle) * size * 2.9,
                 point.y() + math.cos(angle) * size * 2.9,
             )
-            trace = _with_alpha(_SIGNAL_MID if i % 3 else _SIGNAL_HOT, 10 + int(depth * 22))
-            core = _with_alpha(theme.FG, 28 + int(depth * 38))
+            trace = _with_alpha(_SIGNAL_MID if i % 3 else _SIGNAL_HOT, 5 + int(depth * 13))
+            core = _with_alpha(theme.FG, 18 + int(depth * 24))
             painter.setBrush(Qt.BrushStyle.NoBrush)
             painter.setPen(QPen(trace, 0.9 + depth * 1.0))
             painter.drawLine(tail, point)
