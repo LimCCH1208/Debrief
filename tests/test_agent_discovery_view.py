@@ -331,11 +331,13 @@ def test_agent_source_cell_uses_extensible_agent_profiles(monkeypatch, tmp_path)
 
     from debrief.ui.agent_discovery_view import (
         AgentSourceCell,
+        _AgentGlyph,
         _agent_accent,
         _agent_blurb,
         _agent_code,
         _agent_family,
         _agent_family_label,
+        _agent_has_named_protocol_signature,
     )
 
     app = QApplication.instance() or QApplication([])
@@ -370,14 +372,48 @@ def test_agent_source_cell_uses_extensible_agent_profiles(monkeypatch, tmp_path)
         assert _agent_family_label("codex") == "WORKSPC"
         assert _agent_family("open-claw") == "open"
         assert _agent_accent("open-claw") == "#B9C8BF"
+        assert _agent_has_named_protocol_signature("qoder")
+        assert _agent_has_named_protocol_signature("z-code")
+        assert _agent_has_named_protocol_signature("open-claw")
+        assert _agent_has_named_protocol_signature("trae-ai")
+        assert _agent_has_named_protocol_signature("windsurf")
+        assert not _agent_has_named_protocol_signature("super-agent-os")
         assert _agent_blurb(agent) == "代理编码记忆"
         assert cell.accessibleName() == "AI 来源: Qoder"
         assert "代理编码记忆" in cell.accessibleDescription()
         assert "记忆队列 qoder-lab" in cell.accessibleDescription()
         assert "最近 2026-07-08" in cell.accessibleDescription()
         assert cell.memory_queue_snapshot()[0]["name"] == "qoder-lab"
+        glyph = cell.findChild(_AgentGlyph)
+        assert glyph is not None
+        assert glyph.uses_named_agent_protocol_signature()
     finally:
         cell.close()
+
+
+def test_agent_glyphs_have_named_protocol_signatures_for_new_sources(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.agent_discovery_view import _AgentGlyph
+
+    app = QApplication.instance() or QApplication([])
+    glyphs = [_AgentGlyph(agent_id) for agent_id in ("qoder", "zcode", "openclaw", "trae", "windsurf")]
+    fallback = _AgentGlyph("super-agent-os")
+
+    try:
+        for glyph in glyphs:
+            glyph.show()
+            glyph.set_animation_phase(0.37)
+            app.processEvents()
+            assert glyph.uses_named_agent_protocol_signature()
+            assert glyph.uses_protocol_signature()
+            assert glyph.uses_source_portrait()
+        assert not fallback.uses_named_agent_protocol_signature()
+    finally:
+        for glyph in glyphs:
+            glyph.close()
+        fallback.close()
 
 
 def test_agent_discovery_refresh_removes_stale_source_cells(monkeypatch, tmp_path) -> None:

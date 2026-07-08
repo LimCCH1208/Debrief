@@ -39,6 +39,7 @@ _SOURCE_CELL_WIDTH = 520
 _SOURCE_CELL_HEIGHT = 236
 _SOURCE_GLYPH_WIDTH = 154
 _SOURCE_GLYPH_HEIGHT = 116
+_NAMED_PROTOCOL_SIGNATURES = {"qoder", "zcode", "openclaw", "trae", "windsurf"}
 
 
 def _agent_accent(agent_id: str) -> str:
@@ -73,6 +74,10 @@ def _agent_family_label(agent_id: str) -> str:
 def _agent_signature_seed(agent_id: str) -> int:
     normalized = profile_for_agent(agent_id).id
     return sum((index + 1) * ord(ch) for index, ch in enumerate(normalized)) % 17
+
+
+def _agent_has_named_protocol_signature(agent_id: str) -> bool:
+    return profile_for_agent(agent_id).id in _NAMED_PROTOCOL_SIGNATURES
 
 
 def _short_date(value: str) -> str:
@@ -1088,6 +1093,9 @@ class _AgentGlyph(QFrame):
     def uses_protocol_signature(self) -> bool:
         return True
 
+    def uses_named_agent_protocol_signature(self) -> bool:
+        return _agent_has_named_protocol_signature(self._agent_id)
+
     def set_active(self, active: bool) -> None:
         if self._active != active:
             self._active = active
@@ -1420,6 +1428,8 @@ class _AgentGlyph(QFrame):
                 QPointF(center.x() + 12.4, center.y() + 7.8),
             ):
                 _paint_signal_pixel(painter, point, 2.2, hot)
+        elif self._draw_named_protocol_signature(painter, center, hot, dim, ghost, phase):
+            pass
         else:
             self._draw_family_signature(
                 painter,
@@ -1432,6 +1442,109 @@ class _AgentGlyph(QFrame):
                 phase,
             )
         painter.restore()
+
+    def _draw_named_protocol_signature(
+        self,
+        painter: QPainter,
+        center: QPointF,
+        hot: QColor,
+        dim: QColor,
+        ghost: QColor,
+        phase: float,
+    ) -> bool:
+        agent_id = profile_for_agent(self._agent_id).id
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+
+        if agent_id == "qoder":
+            frame = QPainterPath()
+            frame.moveTo(center.x() - 10.8, center.y() - 8.8)
+            frame.lineTo(center.x() + 7.2, center.y() - 8.8)
+            frame.lineTo(center.x() + 11.2, center.y() - 4.6)
+            frame.lineTo(center.x() + 11.2, center.y() + 5.6)
+            frame.lineTo(center.x() + 6.2, center.y() + 10.4)
+            frame.lineTo(center.x() - 10.8, center.y() + 10.4)
+            frame.closeSubpath()
+            painter.setPen(QPen(hot, 0.92))
+            painter.drawPath(frame)
+            painter.setPen(QPen(dim, 0.68))
+            painter.drawLine(QPointF(center.x() - 6.8, center.y() - 3.2), QPointF(center.x() + 5.8, center.y() - 3.2))
+            painter.drawLine(QPointF(center.x() - 6.8, center.y() + 2.6), QPointF(center.x() + 2.2, center.y() + 2.6))
+            tail_x = center.x() + 6.0 + math.sin(phase * math.tau) * 0.8
+            painter.setPen(QPen(hot, 0.82))
+            painter.drawLine(QPointF(tail_x - 2.6, center.y() + 6.2), QPointF(tail_x + 5.2, center.y() + 12.0))
+            _paint_signal_pixel(painter, QPointF(center.x() + 7.2, center.y() - 8.8), 2.0, hot)
+            _paint_signal_pixel(painter, QPointF(center.x() - 10.8, center.y() + 10.4), 1.8, dim)
+            return True
+
+        if agent_id == "zcode":
+            painter.setPen(QPen(hot, 0.92))
+            painter.drawLine(QPointF(center.x() - 12.2, center.y() - 9.2), QPointF(center.x() + 8.4, center.y() - 9.2))
+            painter.drawLine(QPointF(center.x() + 8.4, center.y() - 9.2), QPointF(center.x() - 7.2, center.y() + 8.8))
+            painter.drawLine(QPointF(center.x() - 7.2, center.y() + 8.8), QPointF(center.x() + 12.2, center.y() + 8.8))
+            painter.setPen(QPen(dim, 0.66))
+            painter.drawLine(QPointF(center.x() - 12.0, center.y() - 2.6), QPointF(center.x() - 5.6, center.y() - 2.6))
+            painter.drawLine(QPointF(center.x() + 5.4, center.y() + 2.2), QPointF(center.x() + 12.0, center.y() + 2.2))
+            scan_y = center.y() - 6.0 + (0.5 + 0.5 * math.sin(phase * math.tau)) * 12.0
+            _paint_signal_pixel(painter, QPointF(center.x() + 1.4, scan_y), 2.0, hot)
+            return True
+
+        if agent_id == "openclaw":
+            trunk = QPointF(center.x() - 11.6, center.y() + 8.8)
+            hub = QPointF(center.x() - 2.0, center.y() - 0.4)
+            tips = (
+                QPointF(center.x() + 10.4, center.y() - 10.0),
+                QPointF(center.x() + 12.0, center.y() - 0.2),
+                QPointF(center.x() + 8.4, center.y() + 10.2),
+            )
+            painter.setPen(QPen(hot, 0.88))
+            painter.drawLine(trunk, hub)
+            painter.setPen(QPen(dim, 0.64))
+            for index, tip in enumerate(tips):
+                painter.drawLine(hub, tip)
+                active = index == int((phase % 1.0) * len(tips))
+                _paint_signal_pixel(painter, tip, 2.3 if active else 1.8, hot if active else dim)
+            painter.setPen(QPen(ghost, 0.52))
+            painter.drawLine(QPointF(center.x() - 12.2, center.y() - 8.6), QPointF(center.x() + 6.8, center.y() - 8.6))
+            _paint_signal_pixel(painter, trunk, 2.1, hot)
+            return True
+
+        if agent_id == "trae":
+            apex = QPointF(center.x(), center.y() - 11.2)
+            left = QPointF(center.x() - 12.2, center.y() + 10.4)
+            right = QPointF(center.x() + 12.2, center.y() + 10.4)
+            mid = QPointF(center.x(), center.y() + 1.4)
+            painter.setPen(QPen(hot, 0.88))
+            painter.drawLine(left, apex)
+            painter.drawLine(apex, right)
+            painter.drawLine(QPointF(center.x() - 5.7, center.y() + 0.8), QPointF(center.x() + 5.7, center.y() + 0.8))
+            painter.setPen(QPen(dim, 0.62))
+            painter.drawLine(left, mid)
+            painter.drawLine(right, mid)
+            runner = QPointF(
+                center.x() - 9.0 + 18.0 * ((phase * 0.7) % 1.0),
+                center.y() + 6.5,
+            )
+            _paint_signal_pixel(painter, runner, 2.0, hot)
+            return True
+
+        if agent_id == "windsurf":
+            wave = QPainterPath()
+            wave.moveTo(center.x() - 12.4, center.y() + 3.8)
+            wave.cubicTo(center.x() - 6.6, center.y() - 8.8, center.x() - 0.8, center.y() + 8.8, center.x() + 5.4, center.y() - 2.6)
+            wave.cubicTo(center.x() + 8.0, center.y() - 7.0, center.x() + 10.6, center.y() - 4.4, center.x() + 12.4, center.y() - 1.0)
+            painter.setPen(QPen(hot, 0.88))
+            painter.drawPath(wave)
+            painter.setPen(QPen(dim, 0.60))
+            painter.drawLine(QPointF(center.x() - 10.6, center.y() + 9.0), QPointF(center.x() + 11.4, center.y() + 9.0))
+            _paint_signal_pixel(
+                painter,
+                QPointF(center.x() - 7.8 + 16.0 * ((phase * 0.62) % 1.0), center.y() - 1.2),
+                1.9,
+                hot,
+            )
+            return True
+
+        return False
 
     def _draw_family_signature(
         self,
