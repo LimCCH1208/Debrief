@@ -5,6 +5,7 @@ from pathlib import Path
 
 def test_code_editor_exposes_source_port_viewport(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.delenv("DEBRIEF_REDUCE_MOTION", raising=False)
     from PySide6.QtWidgets import QApplication
 
     from debrief.ui import theme
@@ -23,6 +24,9 @@ def test_code_editor_exposes_source_port_viewport(monkeypatch) -> None:
         assert editor.uses_black_field_viewport()
         assert editor.uses_dark_viewport()
         assert editor.uses_cursor_codex_viewport()
+        assert editor.uses_micro_motion_field()
+        assert editor.uses_wire_prism_accent()
+        assert editor._ambient_timer.isActive()
         assert theme.EDITOR_BG_QSS in editor.styleSheet()
         assert "#020304" not in editor.styleSheet()
         assert "rgba(1,2,4" not in editor.styleSheet()
@@ -36,8 +40,12 @@ def test_code_editor_current_line_signal_avoids_round_visual_language() -> None:
     source = Path("src/debrief/ui/code_editor.py").read_text(encoding="utf-8")
 
     assert "_paint_signal_pixel" in source
+    assert "_paint_motion_specks" in source
+    assert "_paint_wire_prism" in source
     assert "uses_source_ports" in source
     assert "uses_cursor_codex_viewport" in source
+    assert "uses_micro_motion_field" in source
+    assert "uses_wire_prism_accent" in source
     assert "EDITOR_BG_QSS" in source
     assert "drawEllipse" not in source
     assert "drawArc" not in source
@@ -49,3 +57,24 @@ def test_code_editor_current_line_signal_avoids_round_visual_language() -> None:
     assert "border-radius" not in source
     assert "#020304" not in source
     assert "rgba(1,2,4" not in source
+
+
+def test_code_editor_micro_motion_respects_reduce_motion(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("DEBRIEF_REDUCE_MOTION", "1")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.code_editor import CodeEditor
+
+    app = QApplication.instance() or QApplication([])
+    editor = CodeEditor()
+    editor.resize(420, 180)
+    editor.show()
+    app.processEvents()
+
+    try:
+        assert not editor._ambient_timer.isActive()
+        editor.set_animation_phase(0.73)
+        assert round(editor._ambient_phase, 2) == 0.73
+    finally:
+        editor.close()

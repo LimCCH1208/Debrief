@@ -15,6 +15,7 @@
 from __future__ import annotations
 
 import ast
+import math
 from typing import Callable
 
 from PySide6.QtCore import QPointF, QRect, QRectF, QSize, Qt, QTimer, Signal
@@ -50,6 +51,75 @@ def _paint_signal_pixel(painter: QPainter, point: QPointF, size: float, color: Q
     painter.setPen(Qt.PenStyle.NoPen)
     painter.setBrush(color)
     painter.drawRect(QRectF(point.x() - half, point.y() - half, size, size))
+
+
+def _paint_motion_specks(
+    painter: QPainter,
+    rect: QRectF,
+    phase: float,
+    *,
+    density: int = 26,
+) -> None:
+    if rect.width() < 8 or rect.height() < 8:
+        return
+    painter.setPen(Qt.PenStyle.NoPen)
+    for index in range(max(6, int(density))):
+        x_ratio = ((index * 43 + 17) % 113) / 112
+        y_ratio = ((index * 67 + 29) % 109) / 108
+        wave = (math.sin(phase * math.tau * 1.08 + index * 0.83) + 1.0) / 2.0
+        drift = math.sin(phase * math.tau + index * 0.41)
+        x = rect.left() + rect.width() * x_ratio + drift * 1.35
+        y = rect.top() + rect.height() * y_ratio + math.cos(phase * math.tau + index * 0.37) * 0.75
+        alpha = int(3 + wave * (13 if index % 6 == 0 else 8))
+        tone = QColor(174, 231, 255, alpha) if index % 6 == 0 else QColor(255, 255, 255, alpha)
+        size = 0.72 + (index % 3) * 0.22 + wave * 0.34
+        painter.setBrush(tone)
+        painter.drawRect(QRectF(x, y, size, size))
+
+
+def _paint_wire_prism(
+    painter: QPainter,
+    rect: QRectF,
+    phase: float,
+    *,
+    alpha: int = 12,
+) -> None:
+    if rect.width() < 16 or rect.height() < 14:
+        return
+    center = rect.center()
+    scale = min(rect.width(), rect.height()) * 0.58
+    angle_y = phase * math.tau
+    angle_x = phase * math.tau * 0.42 + 0.31
+    cos_y, sin_y = math.cos(angle_y), math.sin(angle_y)
+    cos_x, sin_x = math.cos(angle_x), math.sin(angle_x)
+
+    points: list[tuple[QPointF, float]] = []
+    for x, y, z in (
+        (-1, -1, -1), (1, -1, -1), (1, 1, -1), (-1, 1, -1),
+        (-1, -1, 1), (1, -1, 1), (1, 1, 1), (-1, 1, 1),
+    ):
+        xz = x * cos_y + z * sin_y
+        zz = -x * sin_y + z * cos_y
+        yy = y * cos_x - zz * sin_x
+        depth = max(1.8, 2.8 + (y * sin_x + zz * cos_x) * 0.3)
+        points.append((
+            QPointF(center.x() + xz * scale / depth, center.y() + yy * scale / depth),
+            depth,
+        ))
+
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    for edge_index, (start, end) in enumerate((
+        (0, 1), (1, 2), (2, 3), (3, 0),
+        (4, 5), (5, 6), (6, 7), (7, 4),
+        (0, 4), (1, 5), (2, 6), (3, 7),
+        (0, 6), (1, 7),
+    )):
+        start_point, start_depth = points[start]
+        end_point, end_depth = points[end]
+        depth_mix = min(1.0, max(0.0, (start_depth + end_depth - 3.4) / 3.1))
+        edge = QColor(214, 232, 238, int(alpha * (0.42 + depth_mix * 0.58)))
+        painter.setPen(QPen(edge, 0.42 + (edge_index % 3) * 0.05))
+        painter.drawLine(start_point, end_point)
 
 
 def _code_editor_viewport_qss() -> str:
@@ -163,6 +233,10 @@ class CodeEditor(QPlainTextEdit):
         self._error_extra: list[QTextEdit.ExtraSelection] = []
         self._current_line_extra: list[QTextEdit.ExtraSelection] = []
         self._brace_extra: list[QTextEdit.ExtraSelection] = []
+        self._ambient_phase = 0.0
+        self._ambient_timer = QTimer(self)
+        self._ambient_timer.setInterval(180)
+        self._ambient_timer.timeout.connect(self._advance_ambient)
 
         # 信号
         self.blockCountChanged.connect(self._update_lna_width)
@@ -193,6 +267,39 @@ class CodeEditor(QPlainTextEdit):
 
     def uses_code_reading_field(self) -> bool:
         return True
+
+    def uses_micro_motion_field(self) -> bool:
+        return True
+
+    def uses_wire_prism_accent(self) -> bool:
+        return True
+
+    def set_animation_phase(self, phase: float) -> None:
+        self._ambient_phase = phase % 1.0
+        self.viewport().update()
+        self._line_number_area.update()
+
+    def _advance_ambient(self) -> None:
+        if theme.reduce_motion_enabled():
+            self._sync_ambient_motion()
+            return
+        self.set_animation_phase(self._ambient_phase + 0.018)
+
+    def _sync_ambient_motion(self) -> None:
+        should_animate = self.isVisible() and not theme.reduce_motion_enabled()
+        if should_animate and not self._ambient_timer.isActive():
+            self._ambient_timer.start()
+        elif not should_animate and self._ambient_timer.isActive():
+            self._ambient_timer.stop()
+
+    def showEvent(self, event):  # noqa: N802 - Qt override
+        super().showEvent(event)
+        self._sync_ambient_motion()
+
+    def hideEvent(self, event):  # noqa: N802 - Qt override
+        if self._ambient_timer.isActive():
+            self._ambient_timer.stop()
+        super().hideEvent(event)
 
     # ---------- 行号区 ----------
 
@@ -285,6 +392,14 @@ class CodeEditor(QPlainTextEdit):
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QBrush(field))
         painter.drawRect(rect)
+        _paint_motion_specks(painter, rect.adjusted(14, 10, -14, -10), self._ambient_phase, density=32)
+        if rect.width() >= 360 and rect.height() >= 120:
+            _paint_wire_prism(
+                painter,
+                QRectF(rect.right() - 76.0, rect.top() + 18.0, 48.0, 38.0),
+                self._ambient_phase + 0.22,
+                alpha=11,
+            )
 
         painter.setBrush(Qt.BrushStyle.NoBrush)
         for index in range(6):
@@ -313,9 +428,10 @@ class CodeEditor(QPlainTextEdit):
         if caret.isValid() and rect.contains(caret.center()):
             line_center_y = caret.center().y()
             source_x = rect.left() + 7.0
+            target_x = rect.right() - 16.0
             signal = QLinearGradient(
                 QPointF(source_x, line_center_y),
-                QPointF(rect.right() - 16.0, line_center_y),
+                QPointF(target_x, line_center_y),
             )
             signal.setColorAt(0.0, QColor(255, 255, 255, 45))
             signal.setColorAt(0.12, QColor(255, 255, 255, 13))
@@ -323,8 +439,19 @@ class CodeEditor(QPlainTextEdit):
             painter.setPen(QPen(QBrush(signal), 0.7))
             painter.drawLine(
                 QPointF(source_x, line_center_y),
-                QPointF(rect.right() - 16.0, line_center_y),
+                QPointF(target_x, line_center_y),
             )
+            sweep_x = source_x + max(1.0, target_x - source_x) * self._ambient_phase
+            pulse = QLinearGradient(
+                QPointF(max(source_x, sweep_x - 42.0), line_center_y),
+                QPointF(sweep_x + 8.0, line_center_y),
+            )
+            pulse.setColorAt(0.0, QColor(255, 255, 255, 0))
+            pulse.setColorAt(0.76, QColor(214, 232, 238, 42))
+            pulse.setColorAt(1.0, QColor(255, 255, 255, 0))
+            painter.setPen(QPen(QBrush(pulse), 0.62))
+            painter.drawLine(QPointF(max(source_x, sweep_x - 42.0), line_center_y), QPointF(sweep_x + 8.0, line_center_y))
+            _paint_signal_pixel(painter, QPointF(sweep_x, line_center_y), 1.55, QColor(214, 232, 238, 92))
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QColor(246, 248, 250, 124))
             painter.drawRect(QRectF(source_x - 1.1, line_center_y - 7.0, 2.2, 14.0))
