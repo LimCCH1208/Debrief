@@ -75,6 +75,8 @@ def test_heatmap_grid_fits_compact_width(monkeypatch) -> None:
 
 def test_calendar_panel_updates_replay_signal(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.delenv("DEBRIEF_REDUCE_MOTION", raising=False)
+    monkeypatch.delenv("QT_ACCESSIBILITY_REDUCE_MOTION", raising=False)
     from PySide6.QtWidgets import QApplication
 
     from debrief.ui.calendar_panel import CalendarPanel
@@ -92,6 +94,11 @@ def test_calendar_panel_updates_replay_signal(monkeypatch) -> None:
 
     try:
         assert panel._signal_strip.accessibleName() == "复盘历史信号带"
+        assert panel.uses_calendar_black_field()
+        assert panel.uses_calendar_motion_accents()
+        assert panel._ambient_timer.isActive()
+        panel.set_animation_phase(0.37)
+        assert panel._ambient_phase == 0.37
         assert panel._signal_strip.uses_source_ports()
         assert panel._metric_rail.accessibleName() == "复盘摘要索引带"
         assert panel._metric_rail.uses_source_ports()
@@ -154,6 +161,7 @@ def test_calendar_panel_empty_history_respects_reduce_motion(monkeypatch) -> Non
     try:
         assert panel._empty_trail.isVisible()
         assert not panel._empty_trail._signal._timer.isActive()
+        assert not panel._ambient_timer.isActive()
     finally:
         panel.close()
 
@@ -309,6 +317,11 @@ def test_calendar_panel_source_ports_do_not_use_round_glow_language() -> None:
     ).read_text(encoding="utf-8")
 
     assert "_paint_replay_scan_spine" in source
+    assert "_paint_calendar_black_field" in source
+    assert "_paint_calendar_signal_specks" in source
+    assert "_paint_calendar_wire_volume" in source
+    assert "uses_calendar_black_field" in source
+    assert "uses_calendar_motion_accents" in source
     assert "uses_replay_coordinate" in source
     assert "#111316" not in source
     assert "#2B3037" not in source
