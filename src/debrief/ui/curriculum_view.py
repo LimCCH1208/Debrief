@@ -936,6 +936,12 @@ class _LessonRouteRow(QFrame):
         self._meta_label.setWordWrap(False)
         self._meta_label.setStyleSheet("background: transparent;")
         text_box.addWidget(self._meta_label)
+
+        self._progress_label = QLabel("")
+        self._progress_label.setWordWrap(False)
+        self._progress_label.setVisible(False)
+        self._progress_label.setStyleSheet("background: transparent;")
+        text_box.addWidget(self._progress_label)
         body_wrap.addLayout(text_box, 1)
 
         label, _tone = _STATUS_ROW_SPEC.get(spec.status, _STATUS_ROW_SPEC["pending"])
@@ -981,6 +987,24 @@ class _LessonRouteRow(QFrame):
     def uses_rotating_wire_geometry(self) -> bool:
         return True
 
+    def uses_backend_progress_binding(self) -> bool:
+        return True
+
+    def set_progress(self, title: str, body: str, status: str = "DeepSeek") -> None:
+        clean_title = (title or "后台生成中").strip()
+        clean_body = (body or "").strip()
+        clean_status = (status or "DeepSeek").strip()
+        progress_text = clean_title
+        if clean_body:
+            progress_text = f"{progress_text} · {_elide_middle(clean_body, 34)}"
+        self._progress_label.setText(progress_text)
+        self._progress_label.setToolTip(clean_body or clean_title)
+        self._progress_label.setVisible(True)
+        self._status_label.setText("生成中")
+        self._status_code.set_text((clean_status[:2] or "DS").upper())
+        self.setAccessibleDescription(f"后台生成中; {clean_title}; {clean_body}")
+        self.update()
+
     def _tooltip_text(self) -> str:
         concepts = ", ".join((getattr(self.spec, "concept_refs", []) or [])[:4])
         meta = _lesson_meta(self.spec)
@@ -1005,6 +1029,10 @@ class _LessonRouteRow(QFrame):
         )
         self._meta_label.setStyleSheet(
             f"color: {meta_color}; background: transparent; "
+            f"font-size: 10px; font-family: {theme.FONT_MONO};"
+        )
+        self._progress_label.setStyleSheet(
+            f"color: {theme.FG_DIM}; background: transparent; "
             f"font-size: 10px; font-family: {theme.FONT_MONO};"
         )
         self._status_label.setText(status_label)
@@ -1319,6 +1347,211 @@ class _SidebarSignalStrip(QFrame):
         painter.end()
 
 
+class _DeepSeekLiveQueueRail(QFrame):
+    """Live DeepSeek generation queue sourced from backend progress events."""
+
+    _WAITING_ROWS = (
+        {"code": "01", "label": "扫描证据", "state": "active"},
+        {"code": "02", "label": "连接模型", "state": "pending"},
+        {"code": "03", "label": "接收内容", "state": "pending"},
+        {"code": "04", "label": "解析缓存", "state": "pending"},
+    )
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._entries: list[dict[str, str]] = [row.copy() for row in self._WAITING_ROWS]
+        self._headline = "等待 DeepSeek 生成事件"
+        self._detail = "后台进度会实时同步到这里"
+        self._model = "DeepSeek"
+        self._chars: int | None = None
+        self._phase = 0.0
+        self._timer = QTimer(self)
+        self._timer.setInterval(58)
+        self._timer.timeout.connect(self._advance)
+        self.setMinimumSize(204, 88)
+        self.setMaximumHeight(96)
+        self.setAccessibleName("DeepSeek 实时生成队列")
+        self.setAccessibleDescription("等待后台生成事件")
+        self.setStyleSheet("background: transparent;")
+
+    def sizeHint(self) -> QSize:
+        return QSize(236, 92)
+
+    def uses_live_deepseek_queue(self) -> bool:
+        return True
+
+    def uses_backend_progress_binding(self) -> bool:
+        return True
+
+    def uses_twinkling_star_specks(self) -> bool:
+        return True
+
+    def uses_rotating_wire_geometry(self) -> bool:
+        return True
+
+    def showEvent(self, event):  # noqa: N802 - Qt override
+        super().showEvent(event)
+        if not theme.reduce_motion_enabled() and not self._timer.isActive():
+            self._timer.start()
+
+    def hideEvent(self, event):  # noqa: N802 - Qt override
+        if self._timer.isActive():
+            self._timer.stop()
+        super().hideEvent(event)
+
+    def _advance(self) -> None:
+        self._phase = (self._phase + 0.026) % 1.0
+        self.update()
+
+    def set_animation_phase(self, phase: float) -> None:
+        self._phase = float(phase or 0.0) % 1.0
+        self.update()
+
+    def set_waiting(self, title: str, body: str, status: str = "DeepSeek") -> None:
+        self._entries = [row.copy() for row in self._WAITING_ROWS]
+        self._headline = (title or "等待 DeepSeek 生成事件").strip()
+        self._detail = (body or "后台进度会实时同步到这里").strip()
+        self._model = (status or "DeepSeek").strip()
+        self._chars = None
+        self._sync_accessibility()
+        self.update()
+
+    def apply_generation_progress(self, event: dict | object) -> None:
+        if not isinstance(event, dict):
+            return
+        rows: list[dict[str, str]] = []
+        raw_rows = event.get("queue") or []
+        if isinstance(raw_rows, list):
+            for raw in raw_rows[:5]:
+                if not isinstance(raw, dict):
+                    continue
+                code = str(raw.get("code") or f"{len(rows) + 1:02d}").strip()
+                label = str(raw.get("label") or "生成").strip()
+                state = str(raw.get("state") or "pending").strip()
+                rows.append({"code": code, "label": label, "state": state})
+        if not rows:
+            rows.append({"code": "01", "label": str(event.get("title") or "生成"), "state": "active"})
+        self._entries = rows
+        self._headline = str(
+            event.get("title") or event.get("stage_label") or "DeepSeek 正在生成"
+        ).strip()
+        self._detail = str(event.get("message") or "").strip()
+        self._model = str(event.get("model") or "DeepSeek").strip()
+        try:
+            self._chars = int(event["chars"]) if "chars" in event else None
+        except (TypeError, ValueError):
+            self._chars = None
+        self._sync_accessibility()
+        self.update()
+
+    def _sync_accessibility(self) -> None:
+        row_text = " / ".join(
+            f"{row.get('code', '')} {row.get('label', '')} {row.get('state', '')}".strip()
+            for row in self._entries
+        )
+        chars = f"; {self._chars} 字符" if self._chars is not None else ""
+        self.setAccessibleDescription(
+            f"{self._model}; {self._headline}; {self._detail}{chars}; {row_text}"
+        )
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+
+        _paint_source_route_surface(painter, rect, active=True, fill_alpha=3, edge_alpha=12)
+        phase = 0.0 if theme.reduce_motion_enabled() else self._phase
+        paint_twinkling_star_specks(
+            painter,
+            rect.adjusted(8.0, 6.0, -8.0, -28.0),
+            phase + 0.17,
+            density=8,
+            tone=QColor(214, 232, 238),
+            signal_alpha=7,
+        )
+        if rect.width() > 220:
+            paint_rotating_wire_geometry(
+                painter,
+                QRectF(rect.right() - 38.0, rect.top() + 8.0, 22.0, 18.0),
+                phase + 0.41,
+                tone=QColor(214, 232, 238),
+                alpha=7,
+            )
+
+        painter.setFont(_mono_font(7, QFont.Weight.DemiBold))
+        painter.setPen(QPen(QColor(246, 248, 250, 118)))
+        painter.drawText(QRectF(rect.left() + 10, rect.top() + 8, rect.width() - 20, 13), "LIVE / DEEPSEEK")
+        if self._chars is not None:
+            painter.setPen(QPen(QColor(246, 248, 250, 70)))
+            painter.drawText(
+                QRectF(rect.left() + 10, rect.top() + 8, rect.width() - 20, 13),
+                Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
+                f"{self._chars} CHARS",
+            )
+
+        painter.setFont(_mono_font(8, QFont.Weight.DemiBold))
+        painter.setPen(QPen(QColor(theme.FG)))
+        painter.drawText(
+            QRectF(rect.left() + 10, rect.top() + 23, rect.width() - 20, 15),
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+            _elide_middle(self._headline, 28),
+        )
+
+        lane_left = rect.left() + 14.0
+        lane_right = rect.right() - 14.0
+        lane_y = rect.top() + 58.0
+        if lane_right <= lane_left:
+            painter.end()
+            return
+
+        base_line = QLinearGradient(QPointF(lane_left, lane_y), QPointF(lane_right, lane_y))
+        base_line.setColorAt(0.0, QColor(255, 255, 255, 0))
+        base_line.setColorAt(0.26, QColor(246, 248, 250, 20))
+        base_line.setColorAt(0.72, QColor(186, 224, 244, 16))
+        base_line.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(base_line), 0.66))
+        painter.drawLine(QPointF(lane_left, lane_y), QPointF(lane_right, lane_y))
+
+        sweep_x = lane_left + (lane_right - lane_left) * phase
+        sweep = QLinearGradient(QPointF(max(lane_left, sweep_x - 36.0), lane_y), QPointF(sweep_x + 12.0, lane_y))
+        sweep.setColorAt(0.0, QColor(255, 255, 255, 0))
+        sweep.setColorAt(0.72, QColor(214, 232, 238, 42))
+        sweep.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(sweep), 0.82))
+        painter.drawLine(QPointF(max(lane_left, sweep_x - 36.0), lane_y), QPointF(min(lane_right, sweep_x + 12.0), lane_y))
+
+        painter.setFont(_mono_font(7, QFont.Weight.DemiBold))
+        count = max(1, len(self._entries))
+        for index, row in enumerate(self._entries):
+            x = lane_left + (lane_right - lane_left) * (index / max(1, count - 1))
+            state = row.get("state", "pending")
+            active = state == "active"
+            done = state == "done"
+            alpha = 132 if active else 82 if done else 34
+            size = 7.2 if active else 5.8 if done else 4.6
+            painter.setBrush(QColor(0, 0, 0, 72))
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.drawRect(QRectF(x - size / 2 + 0.8, lane_y - size / 2 + 1.0, size, size))
+            painter.setBrush(QColor(246, 248, 250, 46 if active else 22 if done else 8))
+            painter.setPen(QPen(QColor(246, 248, 250, alpha), 0.72))
+            painter.drawRect(QRectF(x - size / 2, lane_y - size / 2, size, size))
+            painter.setPen(QPen(QColor(246, 248, 250, 116 if active else 58), 0.42))
+            painter.drawText(
+                QRectF(x - 19, lane_y - 20, 38, 12),
+                Qt.AlignmentFlag.AlignCenter,
+                row.get("code", ""),
+            )
+            painter.setPen(QPen(QColor(theme.FG if active else theme.FG_DIM)))
+            painter.drawText(
+                QRectF(x - 30, lane_y + 8, 60, 13),
+                Qt.AlignmentFlag.AlignCenter,
+                _elide_middle(row.get("label", ""), 8),
+            )
+
+        painter.end()
+
+
 class _SidebarStateField(QFrame):
     """Quiet source field for curriculum sidebar when no lesson list is available."""
 
@@ -1372,7 +1605,19 @@ class _SidebarStateField(QFrame):
         )
         root.addWidget(self._body_label)
 
-    def set_progress(self, title: str, body: str, status: str = "DeepSeek") -> None:
+        self._live_queue = _DeepSeekLiveQueueRail()
+        self._live_queue.setVisible(tone == "accent")
+        if tone == "accent":
+            self._live_queue.set_waiting(title, body, status)
+        root.addWidget(self._live_queue)
+
+    def set_progress(
+        self,
+        title: str,
+        body: str,
+        status: str = "DeepSeek",
+        event: dict | object | None = None,
+    ) -> None:
         clean_title = (title or "").strip()
         clean_body = (body or "").strip()
         if clean_title:
@@ -1382,6 +1627,11 @@ class _SidebarStateField(QFrame):
             self._body_label.setText(clean_body)
         if status:
             self._status_label.setText(status)
+        if event is not None:
+            self._live_queue.setVisible(True)
+            self._live_queue.apply_generation_progress(event)
+        elif self._tone == "accent":
+            self._live_queue.set_waiting(clean_title, clean_body, status)
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
         painter = QPainter(self)
@@ -2313,8 +2563,16 @@ class CurriculumView(QWidget):
             return
         task = str(event.get("task") or "")
         lesson_id = str(event.get("lesson_id") or "")
-        if task == "lesson_detail" and lesson_id and lesson_id != self._active_lesson_id:
-            return
+        if task == "lesson_detail" and lesson_id:
+            row = self._lesson_rows.get(lesson_id)
+            if row:
+                row.set_progress(
+                    str(event.get("title") or event.get("stage_label") or "后台生成中"),
+                    str(event.get("message") or ""),
+                    str(event.get("model") or "DeepSeek"),
+                )
+            if lesson_id != self._active_lesson_id:
+                return
         if task == "skeleton":
             widget = self._sidebar.itemWidget(self._sidebar.item(0)) if self._sidebar.count() else None
             if isinstance(widget, _SidebarStateField):
@@ -2322,6 +2580,7 @@ class CurriculumView(QWidget):
                     str(event.get("title") or "AI 正在设计课程路径"),
                     str(event.get("message") or ""),
                     "DeepSeek",
+                    event=event,
                 )
         self._lesson_page.apply_generation_progress(event)
 
@@ -2495,7 +2754,7 @@ class CurriculumView(QWidget):
         self._lesson_rows.clear()
         item = QListWidgetItem()
         item.setFlags(Qt.ItemFlag.NoItemFlags)
-        item.setSizeHint(QSize(0, 168))
+        item.setSizeHint(QSize(0, 246 if tone == "accent" else 168))
         self._sidebar.addItem(item)
         self._sidebar.setItemWidget(item, _SidebarStateField(title, body, status=status, tone=tone))
 

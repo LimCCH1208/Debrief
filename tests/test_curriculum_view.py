@@ -199,7 +199,12 @@ def test_curriculum_sidebar_state_fields(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication
 
-    from debrief.ui.curriculum_view import CurriculumView, _SidebarSignalStrip, _SidebarStateField
+    from debrief.ui.curriculum_view import (
+        CurriculumView,
+        _DeepSeekLiveQueueRail,
+        _SidebarSignalStrip,
+        _SidebarStateField,
+    )
 
     app = QApplication.instance() or QApplication([])
     view = CurriculumView()
@@ -223,12 +228,94 @@ def test_curriculum_sidebar_state_fields(monkeypatch) -> None:
         assert generating_state.accessibleName() == "AI 正在设计课程路径"
         assert generating_state._signal_strip._active
         assert generating_state._signal_strip.uses_shared_micro_scene_accents()
+        assert isinstance(generating_state._live_queue, _DeepSeekLiveQueueRail)
+        assert generating_state._live_queue.isVisible()
+        assert generating_state._live_queue.uses_live_deepseek_queue()
+        assert generating_state._live_queue.uses_backend_progress_binding()
+        assert generating_state._live_queue.uses_twinkling_star_specks()
+        assert generating_state._live_queue.uses_rotating_wire_geometry()
 
         view.show_error("模型返回格式错误")
         error_state = view._sidebar.itemWidget(view._sidebar.item(0))
         assert isinstance(error_state, _SidebarStateField)
         assert error_state.accessibleName() == "课程路径生成中断"
         assert not error_state._signal_strip._active
+    finally:
+        view.close()
+
+
+def test_curriculum_generation_progress_updates_live_queue(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.curriculum_view import CurriculumView, _DeepSeekLiveQueueRail, _SidebarStateField
+
+    app = QApplication.instance() or QApplication([])
+    view = CurriculumView()
+    view.show_generating()
+    view.show()
+    app.processEvents()
+
+    try:
+        event = {
+            "task": "skeleton",
+            "title": "DeepSeek 正在返回课程路径",
+            "message": "已接收 1420 字符, 正在拼接 lesson JSON。",
+            "model": "deepseek/deepseek-v4-flash",
+            "chars": 1420,
+            "queue": [
+                {"code": "01", "label": "扫描证据", "state": "done"},
+                {"code": "02", "label": "连接 DeepSeek", "state": "done"},
+                {"code": "03", "label": "接收课表", "state": "active"},
+                {"code": "04", "label": "解析缓存", "state": "pending"},
+            ],
+        }
+        view.apply_generation_progress(event)
+        app.processEvents()
+
+        state = view._sidebar.itemWidget(view._sidebar.item(0))
+        assert isinstance(state, _SidebarStateField)
+        assert state.accessibleName() == "DeepSeek 正在返回课程路径"
+        queue = state._live_queue
+        assert isinstance(queue, _DeepSeekLiveQueueRail)
+        assert queue._entries[2]["state"] == "active"
+        assert "deepseek/deepseek-v4-flash" in queue.accessibleDescription()
+        assert "DeepSeek 正在返回课程路径" in queue.accessibleDescription()
+        assert "1420 字符" in queue.accessibleDescription()
+    finally:
+        view.close()
+
+
+def test_curriculum_lesson_detail_progress_reaches_sidebar_row(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.curriculum_view import CurriculumView
+
+    app = QApplication.instance() or QApplication([])
+    view = CurriculumView()
+    view._curriculum = _sample_curriculum()
+    view._refresh_sidebar()
+    view.show()
+    app.processEvents()
+
+    try:
+        view.apply_generation_progress({
+            "task": "lesson_detail",
+            "lesson_id": "l3",
+            "title": "DeepSeek 正在生成本课内容",
+            "message": "已接收 1200 字符, 正在拼接讲解、证据引用和练习。",
+            "model": "deepseek/deepseek-v4-pro",
+        })
+        app.processEvents()
+
+        row = view._lesson_rows["l3"]
+        assert row.uses_backend_progress_binding()
+        assert not row._progress_label.isHidden()
+        assert "DeepSeek 正在生成本课内容" in row._progress_label.text()
+        assert row._status_label.text() == "生成中"
+        assert row._status_code.text() == "DE"
+        assert "已接收 1200 字符" in row.accessibleDescription()
     finally:
         view.close()
 
