@@ -8,6 +8,7 @@ from PySide6.QtGui import QBrush, QColor, QFont, QLinearGradient, QPainter, QPai
 from PySide6.QtWidgets import QFrame
 
 from . import theme
+from .visual_helpers import paint_rotating_wire_geometry, paint_twinkling_star_specks
 
 
 def _alpha(color: str | QColor, value: int) -> QColor:
@@ -110,6 +111,12 @@ class ProjectIntakeSignal(QFrame):
     def uses_source_calibration_gate(self) -> bool:
         return True
 
+    def uses_twinkling_star_specks(self) -> bool:
+        return True
+
+    def uses_rotating_wire_geometry(self) -> bool:
+        return True
+
     def set_active(self, active: bool) -> None:
         self._active = bool(active)
         self.setAccessibleDescription(
@@ -209,6 +216,14 @@ class ProjectIntakeSignal(QFrame):
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.setPen(QPen(QColor(255, 255, 255, 12 if self._active else 7), 0.62))
         painter.drawRect(rect)
+        paint_twinkling_star_specks(
+            painter,
+            rect.adjusted(14, 9, -14, -9),
+            self._phase + 0.19,
+            density=14 if not self._compact else 9,
+            tone="#D6E8EE",
+            signal_alpha=6 if self._active else 3,
+        )
 
         top_y = rect.top() + 1.2
         painter.setPen(QPen(QColor(255, 255, 255, 10 if self._active else 5), 0.56))
@@ -264,6 +279,14 @@ class ProjectIntakeSignal(QFrame):
             field.top() + field.height() * (0.36 if self._compact else 0.32),
         )
         self._paint_wire_prism(painter, center=center, scale=scale, phase=(phase + 0.23) % 1.0)
+        if field.width() > 360:
+            paint_rotating_wire_geometry(
+                painter,
+                QRectF(field.left() + span * 0.14, field.bottom() - field.height() * 0.32, 28, 23),
+                phase + 0.58,
+                tone="#8CB7D2",
+                alpha=5 if self._active else 3,
+            )
 
     def _paint_wire_prism(self, painter: QPainter, *, center: QPointF, scale: float, phase: float) -> None:
         angle = phase * math.tau

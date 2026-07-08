@@ -10,6 +10,7 @@ from PySide6.QtWidgets import QLabel, QVBoxLayout, QWidget
 from . import theme
 from .agent_discovery_view import _PixelLabel, _draw_pixel_text, _pixel_text_size
 from .project_intake_signal import ProjectIntakeSignal
+from .visual_helpers import paint_rotating_wire_geometry, paint_twinkling_star_specks
 
 
 _NODE_DIM = "#777F89"
@@ -129,6 +130,9 @@ class DropZone(QWidget):
     def uses_micro_spark_field(self) -> bool:
         return True
 
+    def uses_twinkling_star_specks(self) -> bool:
+        return True
+
     def uses_rotating_wire_geometry(self) -> bool:
         return True
 
@@ -218,7 +222,22 @@ class DropZone(QWidget):
                 if checksum in {0, 3}:
                     painter.setBrush(_alpha(_NODE_MID, 10 + checksum * 2))
                     painter.drawRect(x + drift % 6, y, 1, 1)
+        paint_twinkling_star_specks(
+            painter,
+            field.adjusted(18, 12, -18, -12),
+            self._phase + 0.31,
+            density=24,
+            tone=_NODE_HOT,
+            signal_alpha=7,
+        )
         self._paint_micro_spark_field(painter, field)
+        paint_rotating_wire_geometry(
+            painter,
+            QRectF(field.left() + field.width() * 0.24, field.top() + field.height() * 0.16, 36, 30),
+            self._phase + 0.52,
+            tone=_NODE_MID,
+            alpha=5,
+        )
         self._paint_rotating_wire_geometry(
             painter,
             QPointF(field.left() + field.width() * 0.12, field.bottom() - field.height() * 0.12),
