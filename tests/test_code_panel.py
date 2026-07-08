@@ -154,6 +154,7 @@ def test_code_panel_project_opens_first_python_file(monkeypatch, tmp_path) -> No
         assert panel._code_shell.uses_source_ports()
         assert panel._code_shell.uses_code_reading_field()
         assert panel._code_shell.uses_black_field_lumen()
+        assert panel._code_shell.uses_line_progress_readout()
         assert panel.uses_code_evidence_plane()
         assert panel.uses_black_field_lumen()
         assert panel.uses_micro_motion_details()
@@ -218,6 +219,8 @@ def test_code_panel_evidence_index_avoids_round_glow_language() -> None:
     assert "paint_source_caret_emitter" in source
     assert "uses_lesson_relay_lane" in source
     assert "_paint_lesson_relay_lane" in source
+    assert "_paint_line_progress_readout" in source
+    assert "uses_line_progress_readout" in source
     assert "EDITOR_BG_QSS" in source
     assert "paint_black_field_lumen" in source
     assert "uses_black_field_lumen" in source

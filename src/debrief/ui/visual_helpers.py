@@ -380,7 +380,7 @@ def paint_cursor_codex_reading_surface(
     tone: str | QColor = "#D6E8EE",
     active: bool = True,
 ) -> None:
-    """Paint the quiet warm-black tool plane used by code reading surfaces."""
+    """Paint the quiet cool-black tool plane used by code reading surfaces."""
     if rect.width() < 120 or rect.height() < 80:
         return
 
@@ -391,7 +391,7 @@ def paint_cursor_codex_reading_surface(
 
     canvas = QLinearGradient(rect.topLeft(), rect.bottomRight())
     canvas.setColorAt(0.0, QColor(255, 255, 255, 3 if active else 2))
-    canvas.setColorAt(0.22, QColor(183, 170, 132, 4 if active else 2))
+    canvas.setColorAt(0.22, QColor(190, 210, 218, 4 if active else 2))
     canvas.setColorAt(0.58, QColor(214, 232, 238, 2 if active else 1))
     canvas.setColorAt(1.0, QColor(0, 0, 0, 18))
     painter.setBrush(QBrush(canvas))

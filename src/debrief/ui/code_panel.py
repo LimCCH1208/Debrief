@@ -311,6 +311,63 @@ def _paint_lesson_relay_lane(
     painter.restore()
 
 
+def _paint_line_progress_readout(
+    painter: QPainter,
+    header: QRectF,
+    ratio: float,
+    phase: float,
+) -> None:
+    if header.width() < 320:
+        return
+    value = max(0.0, min(1.0, float(ratio)))
+    track = QRectF(
+        header.left() + 122.0,
+        header.bottom() - 7.0,
+        max(48.0, header.width() - 278.0),
+        3.0,
+    )
+    if track.width() <= 8:
+        return
+
+    painter.save()
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    base = QLinearGradient(track.topLeft(), track.topRight())
+    base.setColorAt(0.0, QColor(255, 255, 255, 0))
+    base.setColorAt(0.26, QColor(246, 248, 250, 10))
+    base.setColorAt(0.68, QColor(214, 232, 238, 10))
+    base.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setPen(QPen(QBrush(base), 0.50))
+    painter.drawLine(track.left(), track.center().y(), track.right(), track.center().y())
+
+    hot_x = track.left() + track.width() * value
+    active = QLinearGradient(QPointF(track.left(), track.center().y()), QPointF(hot_x, track.center().y()))
+    active.setColorAt(0.0, QColor(255, 255, 255, 0))
+    active.setColorAt(0.36, QColor(246, 248, 250, 34))
+    active.setColorAt(0.74, QColor(214, 232, 238, 30))
+    active.setColorAt(1.0, QColor(246, 248, 250, 54))
+    painter.setPen(QPen(QBrush(active), 0.72))
+    painter.drawLine(QPointF(track.left(), track.center().y()), QPointF(hot_x, track.center().y()))
+
+    for index in range(5):
+        x = track.left() + track.width() * index / 4
+        pulse = (1 + math.sin(phase * math.tau + index * 0.63)) / 2
+        painter.setPen(QPen(QColor(246, 248, 250, int(18 + pulse * 24)), 0.38))
+        painter.drawLine(QPointF(x, track.center().y() - 3.0), QPointF(x, track.center().y() + 3.0))
+
+    sweep_x = track.left() + track.width() * ((phase * 0.42 + value) % 1.0)
+    sweep = QLinearGradient(QPointF(sweep_x - 22.0, track.center().y()), QPointF(sweep_x + 10.0, track.center().y()))
+    sweep.setColorAt(0.0, QColor(255, 255, 255, 0))
+    sweep.setColorAt(0.68, QColor(214, 232, 238, 38))
+    sweep.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setPen(QPen(QBrush(sweep), 0.56))
+    painter.drawLine(
+        QPointF(max(track.left(), sweep_x - 22.0), track.center().y()),
+        QPointF(min(track.right(), sweep_x + 10.0), track.center().y()),
+    )
+    _paint_signal_pixel(painter, QPointF(hot_x, track.center().y()), 1.8, QColor(246, 248, 250, 106))
+    painter.restore()
+
+
 def _wire_volume_rect(center: QPointF, extent: float, *, width: float = 1.86, height: float = 1.38) -> QRectF:
     return QRectF(
         center.x() - extent * width / 2,
@@ -618,7 +675,7 @@ class CodeView(QPlainTextEdit):
         field.setColorAt(0.0, QColor(255, 255, 255, 0))
         field.setColorAt(0.28, QColor(246, 248, 250, 8))
         field.setColorAt(0.54, QColor(214, 232, 238, 5))
-        field.setColorAt(0.76, QColor(183, 170, 132, 3))
+        field.setColorAt(0.76, QColor(190, 210, 218, 3))
         field.setColorAt(1.0, QColor(255, 255, 255, 0))
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QBrush(field))
@@ -1459,6 +1516,9 @@ class _CodeViewportShell(QFrame):
     def uses_black_field_lumen(self) -> bool:
         return True
 
+    def uses_line_progress_readout(self) -> bool:
+        return True
+
     def uses_micro_motion_details(self) -> bool:
         return True
 
@@ -1556,6 +1616,8 @@ class _CodeViewportShell(QFrame):
             Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
             focus,
         )
+        line_ratio = (self._line / max(1, self._lines)) if self._line and self._lines else 0.0
+        _paint_line_progress_readout(painter, header, line_ratio, self._phase)
 
         pulse_x = header.left() + 16 + (header.width() - 32) * self._phase
         scan = QLinearGradient(QPointF(pulse_x - 46, header.bottom() - 1), QPointF(pulse_x + 46, header.bottom() - 1))
