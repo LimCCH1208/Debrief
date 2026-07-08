@@ -19,11 +19,36 @@ development agent portraits:
 - restrained graphite-compatible accent
 - short memory-source blurb
 - optional bundled or local logo hints
+- optional memory roots for generic trace discovery
 
 The initial catalog covers the existing discoverers plus Qoder, ZCode,
 OpenClaw, Trae, Windsurf, Continue, Cline, Roo Code, Aider, GitHub Copilot,
 Kiro, and Tabnine. Unknown agent ids receive deterministic fallback profiles,
 so future tools still render with a usable source tile and cache icon.
+
+The backend now has two discovery tiers:
+
+- Dedicated parsers for Hermes, Claude Code, Cursor, VSCode, and Codex.
+- Generic trace scanning for the broader catalog. Profiles such as Qoder,
+  ZCode, OpenClaw, Trae, Windsurf, Continue, Cline, Roo Code, Aider, Copilot,
+  Kiro, and Tabnine can expose local memory roots. debrief scans recent
+  JSON/JSONL/workspace/log files for `cwd`, `workspace`, `projectPath`,
+  `folderUri`, `file://`, and absolute path evidence, then resolves those paths
+  back to real local projects.
+
+Future or private agent systems can be added without a code release through
+`DEBRIEF_AGENT_SOURCES_JSON`, for example:
+
+```json
+[
+  {
+    "id": "super-agent-os",
+    "name": "Super Agent OS",
+    "roots": ["~/Library/Application Support/Super Agent OS"],
+    "blurb": "未来 agent 复盘轨迹"
+  }
+]
+```
 
 ## Product Rule
 
@@ -33,6 +58,6 @@ market-wide placeholders would make the entry page noisy.
 
 ## UI Rule
 
-The hero graph uses source categories such as `CHAT`, `CODE`, `IDE`, `LOCAL`,
+The hero graph uses source categories such as `AGENT`, `CODE`, `IDE`, `LOCAL`,
 and `REVIEW`. Specific products live inside the larger source tiles, where the
-user needs recognition and project counts.
+user needs recognition, project counts, and a clear path into code review.

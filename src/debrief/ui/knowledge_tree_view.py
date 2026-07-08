@@ -269,11 +269,11 @@ class _ConceptRepairActionButton(QPushButton):
 
 
 class _KnowledgeBackCommandButton(QPushButton):
-    """Quiet command node for returning from concept repair to code/chat."""
+    """Quiet command node for returning from concept repair to code review."""
 
-    def __init__(self, text: str = "回到代码 + 聊天", parent=None):
+    def __init__(self, text: str = "回到代码复盘", parent=None):
         super().__init__(text, parent)
-        self.setAccessibleName("回到代码和聊天")
+        self.setAccessibleName("回到代码复盘")
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setMouseTracking(True)
         self.setMinimumSize(180, 38)
@@ -1479,7 +1479,7 @@ class _KnowledgeLedgerEmptyState(QFrame):
         for label, value, tone in (
             ("来源", "等待代码复盘", _NODE_DIM),
             ("结构", "领域 · 证据 · 掌握度", _NODE_MID),
-            ("下一步", "回到代码 + 聊天生成第一组概念", _NODE_HOT),
+            ("下一步", "回到代码复盘生成第一组概念", _NODE_HOT),
         ):
             layout.addWidget(_LedgerEmptyRow(label, value, tone))
 
@@ -1778,10 +1778,14 @@ class KnowledgeTreeView(QWidget):
 
     def __init__(self, parent=None):
         super().__init__(parent)
+        self._phase = 0.0
+        self._timer = QTimer(self)
+        self._timer.setInterval(90)
+        self._timer.timeout.connect(self._advance_background)
         self.setStyleSheet(f"KnowledgeTreeView {{ background: {theme.BG}; }}")
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(24, 20, 24, 18)
-        layout.setSpacing(14)
+        layout.setContentsMargins(28, 22, 28, 20)
+        layout.setSpacing(15)
 
         self._overview = _KnowledgeOverview()
         hero_controls = QHBoxLayout(self._overview)
@@ -1798,7 +1802,7 @@ class KnowledgeTreeView(QWidget):
         )
         hero_controls.addWidget(self._summary, 0, Qt.AlignmentFlag.AlignTop)
 
-        self._back_btn = _KnowledgeBackCommandButton("回到代码 + 聊天")
+        self._back_btn = _KnowledgeBackCommandButton("回到代码复盘")
         self._back_btn.clicked.connect(self.back_to_main.emit)
         hero_controls.addWidget(self._back_btn, 0, Qt.AlignmentFlag.AlignTop)
         layout.addWidget(self._overview)
@@ -1808,8 +1812,8 @@ class KnowledgeTreeView(QWidget):
 
         self._repair_stage = _ConceptRepairStage()
         body = QHBoxLayout(self._repair_stage)
-        body.setContentsMargins(12, 12, 12, 12)
-        body.setSpacing(14)
+        body.setContentsMargins(14, 14, 14, 14)
+        body.setSpacing(18)
 
         left_stack = QVBoxLayout()
         left_stack.setContentsMargins(0, 0, 0, 0)
@@ -1863,6 +1867,135 @@ class KnowledgeTreeView(QWidget):
         self._inspector.practice_requested.connect(self.back_to_main.emit)
         body.addWidget(self._inspector)
         layout.addWidget(self._repair_stage, 1)
+
+    def uses_knowledge_field_plane(self) -> bool:
+        return True
+
+    def showEvent(self, event):  # noqa: N802 - Qt override
+        super().showEvent(event)
+        if not theme.reduce_motion_enabled() and not self._timer.isActive():
+            self._timer.start()
+
+    def hideEvent(self, event):  # noqa: N802 - Qt override
+        if self._timer.isActive():
+            self._timer.stop()
+        super().hideEvent(event)
+
+    def _advance_background(self) -> None:
+        if theme.reduce_motion_enabled():
+            self._timer.stop()
+            return
+        self._phase = (self._phase + 0.008) % 1.0
+        self.update()
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect())
+        painter.fillRect(rect, QColor(theme.BG))
+
+        wash = QLinearGradient(rect.topLeft(), rect.bottomRight())
+        wash.setColorAt(0.0, QColor(12, 15, 18, 36))
+        wash.setColorAt(0.46, QColor(0, 0, 0, 0))
+        wash.setColorAt(1.0, QColor(8, 12, 14, 24))
+        painter.fillRect(rect, QBrush(wash))
+
+        content = rect.adjusted(22, 18, -22, -18)
+        self._paint_knowledge_field_plane(painter, content)
+
+        spacing = 31
+        phase_px = int(self._phase * spacing)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, False)
+        for x in range(int(content.left()) - spacing + phase_px, int(content.right()) + spacing, spacing):
+            for y in range(int(content.top()) + 5, int(content.bottom()), spacing):
+                pulse = (1 + math.sin(self._phase * math.tau + x * 0.017 + y * 0.023)) / 2
+                alpha = 3 + int(pulse * 8)
+                if (x * 7 + y * 11) % 19 == 0:
+                    alpha += 7
+                painter.setPen(QPen(QColor(255, 255, 255, min(alpha, 18)), 1))
+                painter.drawPoint(QPointF(x, y))
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        painter.end()
+
+    def _paint_knowledge_field_plane(self, painter: QPainter, content: QRectF) -> None:
+        plane = QRectF(
+            content.left() + content.width() * 0.06,
+            content.top() + content.height() * 0.17,
+            content.width() * 0.88,
+            content.height() * 0.74,
+        )
+        phase = 0.0 if theme.reduce_motion_enabled() else self._phase
+
+        field = QLinearGradient(plane.topLeft(), plane.bottomRight())
+        field.setColorAt(0.0, QColor(255, 255, 255, 3))
+        field.setColorAt(0.30, QColor(214, 232, 238, 6))
+        field.setColorAt(0.64, QColor(255, 255, 255, 2))
+        field.setColorAt(1.0, QColor(0, 0, 0, 56))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QBrush(field))
+        painter.drawRect(plane)
+
+        top_edge = QLinearGradient(QPointF(plane.left(), plane.top()), QPointF(plane.right(), plane.top()))
+        top_edge.setColorAt(0.0, QColor(255, 255, 255, 0))
+        top_edge.setColorAt(0.20, QColor(255, 255, 255, 10))
+        top_edge.setColorAt(0.58, QColor(214, 232, 238, 20))
+        top_edge.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(top_edge), 0.58))
+        painter.drawLine(QPointF(plane.left() + 8, plane.top()), QPointF(plane.right() - 8, plane.top()))
+
+        bottom_edge = QLinearGradient(QPointF(plane.left(), plane.bottom()), QPointF(plane.right(), plane.bottom()))
+        bottom_edge.setColorAt(0.0, QColor(255, 255, 255, 0))
+        bottom_edge.setColorAt(0.44, QColor(255, 255, 255, 7))
+        bottom_edge.setColorAt(0.74, QColor(214, 232, 238, 10))
+        bottom_edge.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(bottom_edge), 0.46))
+        painter.drawLine(QPointF(plane.left() + 20, plane.bottom()), QPointF(plane.right() - 20, plane.bottom()))
+
+        focus = QPointF(plane.left() + plane.width() * 0.55, plane.top() - plane.height() * 0.28)
+        for index, ratio in enumerate((0.0, 0.16, 0.34, 0.50, 0.68, 0.84, 1.0)):
+            x = plane.left() + plane.width() * ratio
+            trace = QLinearGradient(QPointF(x, plane.bottom()), focus)
+            trace.setColorAt(0.0, QColor(255, 255, 255, 8 if index in {0, 6} else 5))
+            trace.setColorAt(1.0, QColor(255, 255, 255, 0))
+            painter.setPen(QPen(QBrush(trace), 0.40))
+            painter.drawLine(QPointF(x, plane.bottom()), focus)
+
+        for row in range(7):
+            t = (row + 1) / 8
+            y = plane.top() + plane.height() * t
+            field_line = QLinearGradient(QPointF(plane.left() + 24, y), QPointF(plane.right() - 24, y))
+            field_line.setColorAt(0.0, QColor(255, 255, 255, 0))
+            field_line.setColorAt(0.36, QColor(255, 255, 255, 5))
+            field_line.setColorAt(0.72, QColor(174, 231, 255, 4))
+            field_line.setColorAt(1.0, QColor(255, 255, 255, 0))
+            painter.setPen(QPen(QBrush(field_line), 0.40))
+            painter.drawLine(QPointF(plane.left() + 24, y), QPointF(plane.right() - 24, y))
+
+        route = QPainterPath()
+        y = plane.top() + plane.height() * 0.32
+        route.moveTo(plane.left() + 30, y)
+        route.cubicTo(
+            plane.left() + plane.width() * 0.26,
+            y - 46 + math.sin(phase * math.tau) * 8,
+            plane.left() + plane.width() * 0.56,
+            y + 42,
+            plane.right() - 34,
+            y - 12,
+        )
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(QColor(255, 255, 255, 12), 0.72))
+        painter.drawPath(route)
+
+        pulse_x = plane.left() + plane.width() * phase
+        pulse = QLinearGradient(
+            QPointF(pulse_x - 68, plane.top() + 18),
+            QPointF(pulse_x + 68, plane.bottom() - 18),
+        )
+        pulse.setColorAt(0.0, QColor(255, 255, 255, 0))
+        pulse.setColorAt(0.50, QColor(245, 248, 250, 14))
+        pulse.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(pulse), 0.62))
+        painter.drawLine(QPointF(pulse_x - 68, plane.top() + 18), QPointF(pulse_x + 68, plane.bottom() - 18))
 
     def load_data(self, main_window) -> None:
         """Load user knowledge rows from MainWindow/DB into the grouped tree."""

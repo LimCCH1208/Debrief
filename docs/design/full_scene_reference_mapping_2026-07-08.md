@@ -58,6 +58,14 @@ job, and an implementation direction.
   the existing DeepSeek progress queue binding.
 - `AppNavigationRail` now uses a taller, wider command dock so all scenes start
   from the same spacious workflow language.
+- `KnowledgeTreeView` now paints a shared knowledge field plane behind the
+  overview, concept DNA strip, ledger, and focus reactor. The top command now
+  says "回到代码复盘" instead of positioning the product as a chat surface.
+- `agent_discovery` now has a profile-driven generic trace layer, so source
+  portraits are not limited to the four or five tools installed on this Mac.
+  Qoder, ZCode, OpenClaw, Trae, Windsurf, Continue, Cline, Roo Code, Aider,
+  Copilot, Kiro, Tabnine, and configured future agents can surface real local
+  projects when their traces expose cwd/workspace/path evidence.
 
 ## Quality Bar For The Next Pass
 

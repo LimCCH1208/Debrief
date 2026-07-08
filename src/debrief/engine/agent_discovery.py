@@ -8,7 +8,8 @@
 - VSCode:      %APPDATA%\\Code\\User\\globalStorage\\storage.json 的 backupWorkspaces.folders
 
 来源画像、缩写和图标由 agent_profiles 统一管理, 可覆盖 qoder、zcode、trae
-等尚未内置 discoverer 的新 agent, 也能给未知来源生成稳定 fallback.
+等尚未内置深度 discoverer 的新 agent. 这类工具会走通用本地轨迹扫描:
+发现 cwd/workspace/projectPath/file:// 等项目证据后, 仍然聚合成可复盘项目.
 
 保留 v0.2 兼容: encode_project_path() / find_claude_session_files() 不变.
 """
@@ -24,7 +25,7 @@ from typing import Iterable
 
 from loguru import logger
 
-from .agent_profiles import profile_for_agent
+from .agent_profiles import AgentProfile, all_known_profiles, normalize_agent_id, profile_for_agent
 from .project_scanner import has_code_files
 
 
@@ -101,6 +102,13 @@ def _mtime_iso(p: Path) -> str:
         return datetime.fromtimestamp(p.stat().st_mtime).isoformat(timespec="seconds")
     except OSError:
         return ""
+
+
+def _mtime_float(p: Path) -> float:
+    try:
+        return p.stat().st_mtime
+    except OSError:
+        return 0.0
 
 
 def _decode_path(encoded: str) -> str | None:
@@ -260,12 +268,221 @@ _HERMES_PATH_DENY = {
     "appdata", ".hermes", ".hermes-desktop", "system32",
 }
 
+_POSIX_PATH_RE = re.compile(
+    r'((?:~|/Users|/Volumes|/home|/workspace|/private)/[^\s"\'\]\[{}<>|]+(?:/[^\s"\'\]\[{}<>|]+){0,18})'
+)
+_GENERIC_MEMORY_SUFFIXES = {
+    ".jsonl", ".json", ".code-workspace", ".log", ".txt", ".md", ".yaml", ".yml",
+}
+_GENERIC_PATH_KEYS = {
+    "cwd",
+    "root",
+    "rootpath",
+    "project",
+    "projectpath",
+    "project_path",
+    "workspace",
+    "workspacepath",
+    "workspace_path",
+    "workspacefolder",
+    "workspacefolders",
+    "folder",
+    "folderpath",
+    "folderuri",
+    "fileuri",
+    "uri",
+    "path",
+    "repopath",
+    "repository",
+}
+_GENERIC_SKIP_DIRS = {
+    "node_modules",
+    ".git",
+    ".venv",
+    "venv",
+    "__pycache__",
+    "cache",
+    "caches",
+}
+
 
 def _normalize_win_path(drive: str, rest: str) -> str:
     parts = [p for p in re.split(r"\\+", rest) if p]
     if not parts:
         return ""
     return f"{drive.upper()}:\\" + "\\".join(parts)
+
+
+def _clean_path_candidate(value: str) -> str:
+    return value.strip().strip('"\'`').rstrip(".,;:)]}")
+
+
+def _path_from_uri_or_raw(value: str) -> str | None:
+    raw = _clean_path_candidate(value)
+    if not raw:
+        return None
+    if raw.startswith("file://"):
+        return _uri_to_path(raw)
+    return raw
+
+
+def _generic_project_for_path(value: str) -> Path | None:
+    raw = _path_from_uri_or_raw(value)
+    if not raw:
+        return None
+    try:
+        p = Path(raw).expanduser()
+    except (OSError, ValueError):
+        return None
+
+    cur = p if p.exists() and p.is_dir() else p.parent
+    while cur and not cur.exists():
+        nxt = cur.parent
+        if nxt == cur:
+            return None
+        cur = nxt
+    if not cur or not cur.exists() or not cur.is_dir():
+        return None
+    if any(part in _GENERIC_SKIP_DIRS for part in cur.parts):
+        return None
+
+    root = _git_root(cur)
+    if root and not _is_generic_root(str(root)) and has_code_files(root):
+        return root
+    if _is_generic_root(str(cur)) or not has_code_files(cur):
+        return None
+    return cur
+
+
+def _iter_json_path_values(value: object) -> Iterable[str]:
+    if isinstance(value, dict):
+        for key, nested in value.items():
+            key_norm = re.sub(r"[^a-z0-9]+", "", str(key).lower())
+            if key_norm in _GENERIC_PATH_KEYS:
+                if isinstance(nested, str):
+                    yield nested
+                elif isinstance(nested, list):
+                    for item in nested:
+                        if isinstance(item, str):
+                            yield item
+                        elif isinstance(item, dict):
+                            yield from _iter_json_path_values(item)
+                elif isinstance(nested, dict):
+                    yield from _iter_json_path_values(nested)
+            elif isinstance(nested, (dict, list)):
+                yield from _iter_json_path_values(nested)
+    elif isinstance(value, list):
+        for item in value:
+            if isinstance(item, (dict, list)):
+                yield from _iter_json_path_values(item)
+
+
+def _iter_path_candidates_from_text(text: str) -> Iterable[str]:
+    try:
+        parsed = json.loads(text)
+    except json.JSONDecodeError:
+        parsed = None
+    if parsed is not None:
+        yield from _iter_json_path_values(parsed)
+    for m in _WIN_PATH_RE.finditer(text):
+        raw = _normalize_win_path(m.group(1), m.group(2))
+        if raw:
+            yield raw
+    for m in _POSIX_PATH_RE.finditer(text):
+        raw = _clean_path_candidate(m.group(1))
+        if raw:
+            yield raw
+
+
+def _iter_memory_files(root: Path, max_files: int = 260) -> list[Path]:
+    if root.is_file():
+        return [root]
+    files: list[Path] = []
+    try:
+        walker = root.rglob("*")
+        for child in walker:
+            if len(files) >= max_files * 3:
+                break
+            if not child.is_file():
+                continue
+            if any(part.lower() in _GENERIC_SKIP_DIRS for part in child.parts):
+                continue
+            if child.suffix.lower() not in _GENERIC_MEMORY_SUFFIXES:
+                continue
+            try:
+                if child.stat().st_size > 4_000_000:
+                    continue
+            except OSError:
+                continue
+            files.append(child)
+    except (OSError, PermissionError):
+        return []
+    files.sort(key=_mtime_float, reverse=True)
+    return files[:max_files]
+
+
+def _profile_memory_roots(profile: AgentProfile) -> list[tuple[Path, bool]]:
+    roots: list[tuple[Path, bool]] = []
+    env_key = f"DEBRIEF_AGENT_ROOTS_{profile.id.upper()}"
+    env_value = os.environ.get(env_key, "")
+    for raw in env_value.split(os.pathsep):
+        if raw.strip():
+            roots.append((Path(raw.strip()).expanduser(), True))
+    for raw in profile.memory_roots:
+        if raw.strip():
+            roots.append((Path(raw).expanduser(), False))
+    return roots
+
+
+def _scan_generic_profile_projects(profile: AgentProfile, max_files: int = 260) -> tuple[dict[str, float], bool]:
+    project_mtimes: dict[str, float] = {}
+    saw_root = False
+    for root, configured in _profile_memory_roots(profile):
+        if not root.exists():
+            continue
+        saw_root = True
+        if configured:
+            direct = _generic_project_for_path(str(root))
+            if direct is not None:
+                project_mtimes[str(direct)] = max(project_mtimes.get(str(direct), 0.0), _mtime_float(root))
+        for file_path in _iter_memory_files(root, max_files=max_files):
+            try:
+                with file_path.open("r", encoding="utf-8", errors="replace") as fh:
+                    for line_no, line in enumerate(fh):
+                        if line_no > 280:
+                            break
+                        for candidate in _iter_path_candidates_from_text(line):
+                            project = _generic_project_for_path(candidate)
+                            if project is None:
+                                continue
+                            path = str(project)
+                            project_mtimes[path] = max(project_mtimes.get(path, 0.0), _mtime_float(file_path))
+            except OSError:
+                continue
+    return project_mtimes, saw_root
+
+
+def discover_generic_agent(profile: AgentProfile, icon: Path | None = None, max_files: int = 260) -> AgentInfo | None:
+    """Best-effort project discovery for AI tools without a dedicated parser.
+
+    A profile joins the source selector only when a matching local trace root
+    exists and yields project evidence, or when an env-configured root points
+    directly at a valid project.
+    """
+    project_mtimes, saw_root = _scan_generic_profile_projects(profile, max_files=max_files)
+    if not project_mtimes:
+        return None
+    info = AgentInfo(id=profile.id, name=profile.name, icon_path=icon)
+    for path, mt in project_mtimes.items():
+        info.projects.append(AgentProject(
+            path=path,
+            name=Path(path).name or path,
+            last_active=datetime.fromtimestamp(mt).isoformat(timespec="seconds") if mt else "",
+            kind="folder",
+            raw={"profile_family": profile.family, "generic_trace_root": saw_root},
+        ))
+    info.projects.sort(key=lambda p: p.last_active, reverse=True)
+    return info
 
 
 def _git_root(path: Path) -> Path | None:
@@ -471,14 +688,60 @@ def discover_vscode(icon: Path | None = None) -> AgentInfo:
 
 
 def _uri_to_path(uri: str) -> str | None:
-    """file:///c%3A/Users/17583/foo → C:\\Users\\17583\\foo"""
+    """file:///c%3A/Users/foo -> C:\\Users\\foo; file:///Users/a/foo -> /Users/a/foo."""
     if not uri.startswith("file://"):
         return None
     from urllib.parse import unquote
     p = unquote(uri[len("file://"):])
-    p = p.lstrip("/")
-    p = p.replace("/", "\\")
+    if p.startswith("localhost/"):
+        p = p[len("localhost"):]
+    if re.match(r"^/[A-Za-z]:", p):
+        p = p[1:]
+    if re.match(r"^[A-Za-z]:", p):
+        return p.replace("/", "\\")
     return p
+
+
+def _configured_extra_profiles() -> list[AgentProfile]:
+    """Load optional user-defined source profiles from DEBRIEF_AGENT_SOURCES_JSON.
+
+    Expected shape:
+    [{"id": "super-agent-os", "name": "Super Agent OS", "roots": ["~/Library/..."]}]
+    """
+    raw = os.environ.get("DEBRIEF_AGENT_SOURCES_JSON", "").strip()
+    if not raw:
+        return []
+    try:
+        data = json.loads(raw)
+    except json.JSONDecodeError:
+        logger.warning("DEBRIEF_AGENT_SOURCES_JSON 不是合法 JSON")
+        return []
+    if not isinstance(data, list):
+        return []
+    profiles: list[AgentProfile] = []
+    for item in data:
+        if not isinstance(item, dict):
+            continue
+        source_id = normalize_agent_id(str(item.get("id") or item.get("name") or "agent"))
+        base = profile_for_agent(source_id, str(item.get("name") or source_id))
+        roots = item.get("roots") or item.get("memory_roots") or []
+        if isinstance(roots, str):
+            roots = [roots]
+        root_tuple = tuple(str(root) for root in roots if str(root).strip())
+        if not root_tuple:
+            continue
+        profiles.append(AgentProfile(
+            id=base.id,
+            name=str(item.get("name") or base.name),
+            code=str(item.get("code") or base.code)[:2].upper(),
+            accent=str(item.get("accent") or base.accent),
+            blurb=str(item.get("blurb") or base.blurb),
+            family=str(item.get("family") or base.family),
+            asset_names=base.asset_names,
+            local_paths=base.local_paths,
+            memory_roots=root_tuple,
+        ))
+    return profiles
 
 
 # ============================================================
@@ -488,6 +751,7 @@ def _uri_to_path(uri: str) -> str | None:
 def discover_all(icons: dict[str, Path] | None = None) -> list[AgentInfo]:
     icons = icons or {}
     out: list[AgentInfo] = []
+    dedicated_ids: set[str] = set()
     for fn, aid in [
         (discover_hermes, "hermes"),
         (discover_claude_code, "claude_code"),
@@ -495,10 +759,31 @@ def discover_all(icons: dict[str, Path] | None = None) -> list[AgentInfo]:
         (discover_vscode, "vscode"),
         (discover_codex, "codex"),
     ]:
+        dedicated_ids.add(aid)
         try:
             out.append(fn(icons.get(aid)))
         except Exception:
             logger.exception("discover {} 失败", aid)
             profile = profile_for_agent(aid)
             out.append(AgentInfo(id=profile.id, name=profile.name, icon_path=icons.get(aid)))
+
+    seen = {agent.id for agent in out}
+    generic_profiles = [
+        profile
+        for profile in all_known_profiles()
+        if profile.id not in dedicated_ids and profile.id not in seen and profile.memory_roots
+    ]
+    generic_profiles.extend(
+        profile for profile in _configured_extra_profiles() if profile.id not in dedicated_ids and profile.id not in seen
+    )
+    for profile in generic_profiles:
+        try:
+            info = discover_generic_agent(profile, icons.get(profile.id))
+        except Exception:
+            logger.exception("discover generic {} 失败", profile.id)
+            continue
+        if info is None:
+            continue
+        out.append(info)
+        seen.add(info.id)
     return out
