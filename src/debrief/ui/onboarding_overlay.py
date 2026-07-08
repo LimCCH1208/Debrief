@@ -152,6 +152,108 @@ def _paint_source_scan_spine(
     )
 
 
+def _paint_guide_signal_specks(
+    painter: QPainter,
+    rect: QRectF,
+    phase: float,
+    *,
+    density: float = 1.0,
+) -> None:
+    marks = (
+        (0.08, 0.14, 0.11),
+        (0.18, 0.42, 0.54),
+        (0.30, 0.20, 0.73),
+        (0.43, 0.10, 0.36),
+        (0.59, 0.26, 0.88),
+        (0.72, 0.16, 0.48),
+        (0.88, 0.34, 0.68),
+        (0.12, 0.82, 0.27),
+        (0.35, 0.72, 0.80),
+        (0.53, 0.88, 0.39),
+        (0.70, 0.76, 0.62),
+        (0.92, 0.86, 0.04),
+    )
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing, False)
+    painter.setPen(Qt.PenStyle.NoPen)
+    threshold = 0.18 + (1.0 - max(0.0, min(1.0, density))) * 0.22
+    for index, (rx, ry, seed) in enumerate(marks):
+        pulse = (1 + math.sin((phase + seed) * math.tau + index * 0.41)) / 2
+        if pulse < threshold:
+            continue
+        x = rect.left() + rect.width() * rx + math.sin((phase + seed * 0.37) * math.tau) * 1.6
+        y = rect.top() + rect.height() * ry + math.cos((phase + seed * 0.43) * math.tau) * 1.2
+        alpha = 5 + int(pulse * 22 * max(0.35, min(1.0, density)))
+        tone = QColor(214, 232, 238, alpha)
+        if index in {4, 9}:
+            tone = QColor(174, 231, 255, alpha + 4)
+        size = 1.0 + (0.7 if pulse > 0.80 else 0.0)
+        painter.setBrush(tone)
+        painter.drawRect(QRectF(x - size / 2, y - size / 2, size, size))
+        if pulse > 0.88:
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.setPen(QPen(QColor(255, 255, 255, min(40, tone.alpha() + 10)), 0.36))
+            painter.drawLine(QPointF(x - 2.4, y), QPointF(x + 2.4, y))
+            painter.drawLine(QPointF(x, y - 2.4), QPointF(x, y + 2.4))
+            painter.setPen(Qt.PenStyle.NoPen)
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+
+
+def _paint_guide_wire_volume(painter: QPainter, center: QPointF, scale: float, phase: float) -> None:
+    ax = phase * math.tau
+    ay = phase * math.tau * 0.54 + 0.5
+    cax = math.cos(ax)
+    sax = math.sin(ax)
+    cay = math.cos(ay)
+    say = math.sin(ay)
+    raw_points = (
+        (-0.86, -0.50, -0.66),
+        (0.86, -0.50, -0.66),
+        (-0.86, 0.50, -0.66),
+        (0.86, 0.50, -0.66),
+        (-0.58, -0.34, 0.66),
+        (0.58, -0.34, 0.66),
+        (-0.58, 0.34, 0.66),
+        (0.58, 0.34, 0.66),
+    )
+    projected: list[tuple[QPointF, float]] = []
+    for x, y, z in raw_points:
+        yz = y * cax - z * sax
+        zz = y * sax + z * cax
+        xx = x * cay + zz * say
+        depth = -x * say + zz * cay
+        projected.append((
+            QPointF(center.x() + xx * scale, center.y() + (yz * 0.84 - depth * 0.24) * scale),
+            depth,
+        ))
+    edges = (
+        (0, 1),
+        (1, 3),
+        (3, 2),
+        (2, 0),
+        (4, 5),
+        (5, 7),
+        (7, 6),
+        (6, 4),
+        (0, 4),
+        (1, 5),
+        (2, 6),
+        (3, 7),
+    )
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    for start, end in edges:
+        point_a, depth_a = projected[start]
+        point_b, depth_b = projected[end]
+        depth = (depth_a + depth_b) / 2
+        alpha = 7 + int((depth + 1.0) * 9)
+        painter.setPen(QPen(QColor(214, 232, 238, max(6, min(alpha, 30))), 0.46))
+        painter.drawLine(point_a, point_b)
+    painter.setPen(Qt.PenStyle.NoPen)
+    for point, depth in projected:
+        alpha = 9 + int((depth + 1.0) * 8)
+        painter.setBrush(QColor(246, 248, 250, max(8, min(alpha, 29))))
+        painter.drawRect(QRectF(point.x() - 0.75, point.y() - 0.75, 1.5, 1.5))
+
+
 def _paint_corner_brackets(
     painter: QPainter,
     rect: QRectF,
@@ -398,6 +500,7 @@ class _TooltipBox(QFrame):
         self.setStyleSheet("QFrame#OnboardingTooltip { background: transparent; border: none; }")
         self._current = 1
         self._total = 3
+        self._phase = 0.0
         self._v = QVBoxLayout(self)
         self._v.setContentsMargins(22, 18, 22, 17)
         self._v.setSpacing(11)
@@ -471,14 +574,30 @@ class _TooltipBox(QFrame):
     def uses_route_aperture(self) -> bool:
         return True
 
+    def uses_motion_accents(self) -> bool:
+        return True
+
+    def set_animation_phase(self, phase: float) -> None:
+        self._phase = float(phase or 0.0) % 1.0
+        self.update()
+
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        phase = 0.0 if theme.reduce_motion_enabled() else self._phase
 
         _paint_source_field(painter, rect, active=True, fill_alpha=11, edge_alpha=20)
         _paint_corner_brackets(painter, rect, color=_NODE_HOT, alpha=82, span=24, inset=8)
+        _paint_guide_signal_specks(painter, rect.adjusted(14, 12, -14, -12), phase, density=0.54)
+        if rect.width() > 360:
+            _paint_guide_wire_volume(
+                painter,
+                QPointF(rect.right() - 50, rect.top() + 50),
+                10,
+                (phase + 0.42) % 1.0,
+            )
 
         painter.save()
         painter.setPen(QPen(_alpha(_NODE_DIM, 32), 0.52))
@@ -593,6 +712,8 @@ class OnboardingOverlay(QWidget):
     def set_animation_phase(self, phase: float) -> None:
         """Set deterministic phase for UI audit screenshots."""
         self._phase = phase % 1.0
+        if hasattr(self, "_tooltip"):
+            self._tooltip.set_animation_phase(self._phase)
         self.update()
 
     def _sync_timer(self) -> None:
@@ -606,8 +727,7 @@ class OnboardingOverlay(QWidget):
         if theme.reduce_motion_enabled():
             self._sync_timer()
             return
-        self._phase = (self._phase + 0.012) % 1.0
-        self.update()
+        self.set_animation_phase(self._phase + 0.012)
 
     def set_steps(self, steps: list[dict]) -> None:
         """steps = [{title, desc, target_fn: callable -> QWidget|None}, ...].
@@ -736,6 +856,15 @@ class OnboardingOverlay(QWidget):
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QBrush(beam))
             painter.drawRect(QRectF(rect.left() + width * 0.12, y, width * 0.76, 0.8))
+
+        _paint_guide_signal_specks(painter, rect.adjusted(24, 24, -24, -24), self._phase, density=0.46)
+        if rect.width() > 520 and rect.height() > 340:
+            _paint_guide_wire_volume(
+                painter,
+                QPointF(rect.right() - 52, rect.bottom() - 54),
+                15,
+                (self._phase + 0.66) % 1.0,
+            )
 
         rail_rect = QRectF(rect.left() + 18, rect.top() + 18, min(268, rect.width() * 0.42), 22)
         painter.setBrush(Qt.BrushStyle.NoBrush)

@@ -37,6 +37,7 @@ def test_onboarding_tooltip_uses_repair_path_progress(monkeypatch, tmp_path) -> 
         assert overlay.uses_source_ports()
         assert tooltip.uses_source_ports()
         assert tooltip.uses_route_aperture()
+        assert tooltip.uses_motion_accents()
         assert tooltip._scope_label.text() == "课程导览"
         assert tooltip._step_label.text() == "STEP 1/3"
         assert tooltip._route_label.text() == "LOCAL CODE -> AI TRACE -> REVIEW ROUTE"
@@ -51,6 +52,9 @@ def test_onboarding_tooltip_uses_repair_path_progress(monkeypatch, tmp_path) -> 
         assert "#FFFFFF" not in tooltip._next_btn.styleSheet()
         assert "#0B0C0F" not in tooltip._next_btn.styleSheet()
         assert _SEGMENT_ACTIVE in tooltip._segments[0].styleSheet()
+        overlay.set_animation_phase(0.37)
+        assert overlay._phase == 0.37
+        assert tooltip._phase == 0.37
 
         overlay._on_next()
         app.processEvents()
@@ -89,6 +93,9 @@ def test_onboarding_overlay_source_ports_do_not_use_round_visual_language() -> N
     assert "Pill" not in source
     assert "uses_source_ports" in source
     assert "uses_route_aperture" in source
+    assert "uses_motion_accents" in source
+    assert "_paint_guide_signal_specks" in source
+    assert "_paint_guide_wire_volume" in source
     assert "_paint_source_scan_spine" in source
     assert "RoundCap" not in source
     assert "RoundJoin" not in source
