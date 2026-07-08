@@ -151,6 +151,8 @@ def test_agent_discovery_source_fields_do_not_use_orbit_or_glow_language() -> No
     assert "uses_micro_motion_details" in source
     assert "uses_live_memory_queue" in source
     assert "uses_three_row_memory_queue" in source
+    assert "_paint_source_handoff_plane" in source
+    assert "uses_source_handoff_plane" in source
     assert "uses_shared_dynamic_accents" in source
     assert "grazing" in source
     assert "uses_source_ports" in source
@@ -316,11 +318,13 @@ def test_agent_source_cell_exposes_source_rail(monkeypatch, tmp_path) -> None:
         assert cell.uses_reference_scale_source_portrait()
         assert cell.uses_three_row_memory_queue()
         assert cell.uses_live_memory_queue()
+        assert cell.uses_source_handoff_plane()
         assert cell.uses_shared_dynamic_accents()
         assert cell.uses_black_field_lumen()
         assert cell.uses_twinkling_star_specks()
         assert cell.uses_rotating_wire_geometry()
         assert cell.accessibleName() == "AI 来源: Claude Code"
+        assert "来源交接平面" in cell.accessibleDescription()
         assert "记忆队列 debrief" in cell.accessibleDescription()
         assert cell.memory_queue_snapshot()[0] == {
             "state": "READY",

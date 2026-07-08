@@ -4180,7 +4180,8 @@ class AgentSourceCell(QFrame):
         self.setAccessibleName(f"AI 来源: {agent.name}")
         queue_summary = " / ".join(row["name"] for row in self._memory_queue[:3])
         self.setAccessibleDescription(
-            f"{_agent_blurb(agent)}; {agent.project_count} 个项目; {_latest_active(agent.projects)}; 记忆队列 {queue_summary}"
+            f"{_agent_blurb(agent)}; 来源交接平面; {agent.project_count} 个项目; "
+            f"{_latest_active(agent.projects)}; 记忆队列 {queue_summary}"
         )
         self._build(agent)
         self._refresh_style()
@@ -4248,6 +4249,9 @@ class AgentSourceCell(QFrame):
         return True
 
     def uses_live_memory_queue(self) -> bool:
+        return True
+
+    def uses_source_handoff_plane(self) -> bool:
         return True
 
     def uses_shared_dynamic_accents(self) -> bool:
@@ -4354,6 +4358,7 @@ class AgentSourceCell(QFrame):
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.setPen(QPen(QColor(255, 255, 255, 12 if lift else 5), 0.48))
         painter.drawLine(QPointF(command_column.right(), command_column.top() + 8), QPointF(command_column.right(), command_column.bottom() - 8))
+        self._paint_source_handoff_plane(painter, rect, accent, lift=lift, field_phase=field_phase)
 
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, False)
         grain_shift = 5 if lift else 0
@@ -4461,6 +4466,115 @@ class AgentSourceCell(QFrame):
 
         painter.end()
         super().paintEvent(event)
+
+    def _paint_source_handoff_plane(
+        self,
+        painter: QPainter,
+        rect: QRectF,
+        accent: QColor,
+        *,
+        lift: bool,
+        field_phase: float,
+    ) -> None:
+        plane = QRectF(
+            rect.left() + _SOURCE_GLYPH_WIDTH + 56.0,
+            rect.top() + 84.0,
+            rect.width() - _SOURCE_GLYPH_WIDTH - 88.0,
+            55.0,
+        )
+        if plane.width() < 190:
+            return
+
+        painter.save()
+        wash = QLinearGradient(plane.topLeft(), plane.bottomRight())
+        wash.setColorAt(0.0, QColor(255, 255, 255, 4 if lift else 1))
+        wash.setColorAt(0.45, _with_alpha(accent, 7 if lift else 2))
+        wash.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QBrush(wash))
+        painter.drawRect(plane)
+
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        guide = QLinearGradient(QPointF(plane.left(), plane.center().y()), QPointF(plane.right(), plane.center().y()))
+        guide.setColorAt(0.0, QColor(255, 255, 255, 0))
+        guide.setColorAt(0.24, QColor(246, 248, 250, 13 if lift else 6))
+        guide.setColorAt(0.58, _with_alpha(accent, 21 if lift else 8))
+        guide.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(guide), 0.52))
+        painter.drawLine(QPointF(plane.left() + 4.0, plane.center().y()), QPointF(plane.right() - 4.0, plane.center().y()))
+
+        _paint_field_brackets(
+            painter,
+            plane.adjusted(0.5, 0.5, -0.5, -0.5),
+            color=QColor(246, 248, 250, 23 if lift else 11),
+            length=8.0,
+            width=0.42,
+        )
+
+        family = _agent_family_label(self._agent_id)
+        status = "READY" if self._agent.project_count else "WAIT"
+        _draw_pixel_text(
+            painter,
+            QPointF(plane.left() + 8.0, plane.top() + 7.0),
+            "PROFILE",
+            scale=1,
+            color=_with_alpha(theme.FG_FAINT, 114 if lift else 68),
+        )
+        _draw_pixel_text(
+            painter,
+            QPointF(plane.left() + 8.0, plane.bottom() - 14.0),
+            family[:7],
+            scale=1,
+            color=_with_alpha(accent, 122 if lift else 78),
+        )
+
+        route_text = f"{self._agent.project_count:02d} ROUTES"
+        route_size = _pixel_text_size(route_text, scale=1)
+        _draw_pixel_text(
+            painter,
+            QPointF(plane.right() - route_size.width() - 8.0, plane.top() + 7.0),
+            route_text,
+            scale=1,
+            color=_with_alpha(theme.FG, 128 if lift else 82),
+        )
+        status_size = _pixel_text_size(status, scale=1)
+        _draw_pixel_text(
+            painter,
+            QPointF(plane.right() - status_size.width() - 8.0, plane.bottom() - 14.0),
+            status,
+            scale=1,
+            color=_with_alpha(accent if self._agent.project_count else theme.FG_DIM, 136 if lift else 82),
+        )
+
+        left_anchor = QPointF(rect.left() + _SOURCE_GLYPH_WIDTH + 28.0, plane.center().y())
+        bridge = QLinearGradient(left_anchor, QPointF(plane.left(), plane.center().y()))
+        bridge.setColorAt(0.0, QColor(255, 255, 255, 0))
+        bridge.setColorAt(0.72, QColor(246, 248, 250, 18 if lift else 7))
+        bridge.setColorAt(1.0, _with_alpha(accent, 24 if lift else 9))
+        painter.setPen(QPen(QBrush(bridge), 0.46))
+        painter.drawLine(left_anchor, QPointF(plane.left(), plane.center().y()))
+
+        for index, ratio in enumerate((0.22, 0.50, 0.78)):
+            x = plane.left() + plane.width() * ratio
+            pulse = (1 + math.sin(field_phase * math.tau + index * 0.73 + _agent_signature_seed(self._agent_id))) / 2
+            painter.setPen(QPen(QColor(246, 248, 250, int(13 + pulse * (22 if lift else 10))), 0.42))
+            painter.drawLine(QPointF(x, plane.center().y() - 5.2), QPointF(x, plane.center().y() + 5.2))
+            _paint_signal_pixel(
+                painter,
+                QPointF(x, plane.center().y()),
+                1.7 + pulse * 0.7,
+                _with_alpha(accent if index == 1 else theme.FG, int(24 + pulse * (48 if lift else 26))),
+            )
+
+        sweep_t = 0.33 if theme.reduce_motion_enabled() else (field_phase * 0.72 + 0.17) % 1.0
+        sweep_x = plane.left() + plane.width() * sweep_t
+        sweep = QLinearGradient(QPointF(sweep_x - 34.0, plane.top() + 3.0), QPointF(sweep_x + 18.0, plane.bottom() - 3.0))
+        sweep.setColorAt(0.0, QColor(255, 255, 255, 0))
+        sweep.setColorAt(0.58, _with_alpha(accent, 23 if lift else 9))
+        sweep.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(sweep), 0.38))
+        painter.drawLine(QPointF(sweep_x - 34.0, plane.top() + 3.0), QPointF(sweep_x + 18.0, plane.bottom() - 3.0))
+        painter.restore()
 
     def _paint_memory_queue_readout(
         self,
