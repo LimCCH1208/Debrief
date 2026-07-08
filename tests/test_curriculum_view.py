@@ -92,6 +92,7 @@ def test_curriculum_sidebar_uses_repair_route_rows(monkeypatch) -> None:
         assert view.uses_low_power_motion_accents()
         assert view.uses_twinkling_star_specks()
         assert view.uses_rotating_wire_geometry()
+        assert view.uses_quiet_curriculum_command_rows()
         current_row = view._lesson_rows["l2"]
         assert isinstance(current_row, _LessonRouteRow)
         assert current_row.objectName() == "LessonRouteRow"
@@ -101,6 +102,7 @@ def test_curriculum_sidebar_uses_repair_route_rows(monkeypatch) -> None:
         assert current_row.uses_expanded_lesson_route_surface()
         assert current_row.uses_twinkling_star_specks()
         assert current_row.uses_rotating_wire_geometry()
+        assert current_row.uses_quiet_lesson_command_rows()
         current_row.set_visual_phase(0.36)
         assert round(current_row._phase, 2) == 0.36
         assert isinstance(current_row._node, _LessonNodeGlyph)
@@ -134,9 +136,9 @@ def test_curriculum_sidebar_uses_repair_route_rows(monkeypatch) -> None:
             if isinstance(view._sidebar.item(i), _LessonListItem)
         ]
         assert len(lesson_items) == 3
-        assert all(item.sizeHint().height() >= 128 for item in lesson_items)
+        assert all(item.sizeHint().height() >= 142 for item in lesson_items)
         assert all(view._sidebar.itemWidget(item) is not None for item in lesson_items)
-        assert view._sidebar.minimumWidth() >= 352
+        assert view._sidebar.minimumWidth() >= 376
         assert theme.PANEL_BG_QSS in view._sidebar.styleSheet()
         assert "width: 4px" in view._sidebar.styleSheet()
         assert "rgba(214,232,238,18)" in view._sidebar.styleSheet()

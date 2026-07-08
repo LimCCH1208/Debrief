@@ -337,19 +337,22 @@ def _paint_lesson_waypoint_lane(
     if lane_right - lane_left < 94:
         return
     lane_y = rect.bottom() - 27.0
-    labels = ("证据", "概念", "验证")
-    weights = (max(1, evidence_count), max(1, concept_count), 1)
 
     painter.save()
     painter.setBrush(Qt.BrushStyle.NoBrush)
     line = QLinearGradient(QPointF(lane_left, lane_y), QPointF(lane_right, lane_y))
     line.setColorAt(0.0, QColor(255, 255, 255, 0))
-    line.setColorAt(0.24, QColor(246, 248, 250, 14 if active else 7))
-    line.setColorAt(0.66, QColor(186, 224, 244, 14 if active else 5))
+    line.setColorAt(0.24, QColor(246, 248, 250, 14 if active else 4))
+    line.setColorAt(0.66, QColor(186, 224, 244, 14 if active else 3))
     line.setColorAt(1.0, QColor(255, 255, 255, 0))
     painter.setPen(QPen(QBrush(line), 0.46))
     painter.drawLine(QPointF(lane_left, lane_y), QPointF(lane_right, lane_y))
+    if not active:
+        painter.restore()
+        return
 
+    labels = ("证据", "概念", "验证")
+    weights = (max(1, evidence_count), max(1, concept_count), 1)
     font = _mono_font(7, QFont.Weight.DemiBold)
     painter.setFont(font)
     for index, label in enumerate(labels):
@@ -720,15 +723,15 @@ class _LessonNodeGlyph(QFrame):
             painter.drawRect(port.adjusted(1.0, 1.0, -1.0, -1.0))
 
         phase = 0.0 if theme.reduce_motion_enabled() else self._phase
-        paint_twinkling_star_specks(
-            painter,
-            port.adjusted(6.0, 5.0, -6.0, -6.0),
-            phase + self._index * 0.07,
-            density=5 if engaged else 4,
-            tone=tone_color,
-            signal_alpha=8 if engaged else 5,
-        )
         if engaged:
+            paint_twinkling_star_specks(
+                painter,
+                port.adjusted(7.0, 6.0, -7.0, -7.0),
+                phase + self._index * 0.07,
+                density=4,
+                tone=tone_color,
+                signal_alpha=7 if self._active else 5,
+            )
             paint_rotating_wire_geometry(
                 painter,
                 QRectF(port.right() - 19.0, port.bottom() - 19.0, 13.0, 13.0),
@@ -753,7 +756,8 @@ class _LessonNodeGlyph(QFrame):
         painter.setPen(QPen(QColor(255, 255, 255, bus_alpha), 0.54))
         painter.drawLine(QPointF(port.left() + 6.0, port.top() + 5.0), QPointF(port.right() - 6.0, port.top() + 5.0))
         painter.drawLine(QPointF(port.left() + 5.0, port.bottom() - 5.0), QPointF(port.right() - 5.0, port.bottom() - 5.0))
-        self._paint_route_scanner(painter, port, engaged, tone_color)
+        if engaged:
+            self._paint_route_scanner(painter, port, True, tone_color)
 
         concepts = min(4, len(getattr(self.spec, "concept_refs", []) or []))
         refs = min(3, len(getattr(self.spec, "user_code_refs", []) or []))
@@ -763,38 +767,51 @@ class _LessonNodeGlyph(QFrame):
         top = port.top() + 8.0
         bottom = port.bottom() - 8.0
         center = port.center()
-        painter.setPen(QPen(QColor(255, 255, 255, 18 if engaged else 8), 0.5))
-        painter.drawLine(QPointF(center.x(), top - 2.0), QPointF(center.x(), bottom + 2.0))
-        painter.drawLine(QPointF(left, center.y()), QPointF(right, center.y()))
-        for i in range(ladder_count):
-            t = i / max(1, ladder_count - 1)
-            x = left + (right - left) * t
-            y = top + (bottom - top) * (0.18 + 0.64 * ((i + self._index) % 2))
-            painter.setPen(QPen(QColor(255, 255, 255, 24 if engaged else 10), 0.46))
-            painter.drawLine(QPointF(x, top), QPointF(x, bottom))
-            hot = i < max(1, concepts)
-            painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(246, 248, 250, 94 if hot and self._active else 48 if hot else 24))
-            size = 2.4 if hot else 1.8
-            painter.drawRect(QRectF(x - size / 2, y - size / 2, size, size))
+        if engaged:
+            painter.setPen(QPen(QColor(255, 255, 255, 18), 0.5))
+            painter.drawLine(QPointF(center.x(), top - 2.0), QPointF(center.x(), bottom + 2.0))
+            painter.drawLine(QPointF(left, center.y()), QPointF(right, center.y()))
+            for i in range(ladder_count):
+                t = i / max(1, ladder_count - 1)
+                x = left + (right - left) * t
+                y = top + (bottom - top) * (0.18 + 0.64 * ((i + self._index) % 2))
+                painter.setPen(QPen(QColor(255, 255, 255, 22), 0.46))
+                painter.drawLine(QPointF(x, top), QPointF(x, bottom))
+                hot = i < max(1, concepts)
+                painter.setPen(Qt.PenStyle.NoPen)
+                painter.setBrush(QColor(246, 248, 250, 92 if hot and self._active else 44 if hot else 22))
+                size = 2.2 if hot else 1.6
+                painter.drawRect(QRectF(x - size / 2, y - size / 2, size, size))
+        else:
+            faint = QLinearGradient(QPointF(left, top), QPointF(right, bottom))
+            faint.setColorAt(0.0, QColor(255, 255, 255, 0))
+            faint.setColorAt(0.50, QColor(246, 248, 250, 13))
+            faint.setColorAt(1.0, QColor(255, 255, 255, 0))
+            painter.setPen(QPen(QBrush(faint), 0.42))
+            painter.drawLine(QPointF(left, bottom - 1.0), QPointF(center.x(), top + 1.5))
+            painter.drawLine(QPointF(center.x(), top + 1.5), QPointF(right, bottom - 1.0))
 
         node_text = f"{self._index + 1:02d}"
         node_size = _pixel_text_size(node_text, scale=2)
+        node_color = QColor(theme.FG if self._active else theme.FG_DIM)
+        node_color.setAlpha(188 if self._active else 116 if self._hover else 82)
         _draw_pixel_text(
             painter,
             QPointF(center.x() - node_size.width() / 2, center.y() - node_size.height() / 2),
             node_text,
             scale=2,
-            color=QColor(theme.FG if self._active else theme.FG_DIM),
+            color=node_color,
         )
         self._paint_signature_glyph(painter, port, engaged)
 
         dock = QRectF(rect.center().x() - 13, rect.bottom() - 6.2, 26, 3.8)
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(255, 255, 255, 78 if self._active else 24))
+        dock_alpha = 70 if self._active else 26 if self._hover else 10
+        painter.setBrush(QColor(255, 255, 255, dock_alpha))
         painter.drawRect(dock)
-        painter.setPen(QPen(_color(tone_color, 26 if self._active else 10), 0.58))
-        painter.drawLine(QPointF(dock.left() + 3, dock.center().y()), QPointF(dock.right() - 3, dock.center().y()))
+        if engaged:
+            painter.setPen(QPen(_color(tone_color, 24 if self._active else 12), 0.58))
+            painter.drawLine(QPointF(dock.left() + 3, dock.center().y()), QPointF(dock.right() - 3, dock.center().y()))
         painter.end()
 
     def _paint_route_scanner(self, painter: QPainter, port: QRectF, engaged: bool, tone: QColor) -> None:
@@ -830,7 +847,7 @@ class _LessonNodeGlyph(QFrame):
 
     def _paint_signature_glyph(self, painter: QPainter, port: QRectF, engaged: bool) -> None:
         code = self._signature_code
-        alpha = 112 if self._active else 74 if engaged else 44
+        alpha = 112 if self._active else 74 if engaged else 30
         hot = QColor(246, 248, 250, alpha)
         dim = QColor(186, 224, 244, 44 if self._active else 24)
         mark = QRectF(port.right() - 16.0, port.top() + 7.0, 9.5, 9.5)
@@ -913,22 +930,22 @@ class _LessonRouteRow(QFrame):
         self.setToolTip(self._tooltip_text())
 
         root = QHBoxLayout(self)
-        root.setContentsMargins(16, 16, 14, 18)
+        root.setContentsMargins(18, 18, 16, 20)
         root.setSpacing(0)
 
         body_wrap = QHBoxLayout()
         body_wrap.setContentsMargins(0, 0, 0, 0)
-        body_wrap.setSpacing(14)
+        body_wrap.setSpacing(16)
 
         self._node = _LessonNodeGlyph(spec, index)
         body_wrap.addWidget(self._node, 0, Qt.AlignmentFlag.AlignTop)
 
         text_box = QVBoxLayout()
         text_box.setContentsMargins(0, 0, 0, 0)
-        text_box.setSpacing(4)
+        text_box.setSpacing(6)
         self._title = QLabel(spec.title)
         self._title.setWordWrap(True)
-        self._title.setMaximumHeight(48)
+        self._title.setMaximumHeight(52)
         self._title.setStyleSheet("background: transparent;")
         text_box.addWidget(self._title)
 
@@ -947,10 +964,10 @@ class _LessonRouteRow(QFrame):
         label, _tone = _STATUS_ROW_SPEC.get(spec.status, _STATUS_ROW_SPEC["pending"])
         status_box = QVBoxLayout()
         status_box.setContentsMargins(0, 1, 0, 0)
-        status_box.setSpacing(6)
+        status_box.setSpacing(7)
         self._status_label = QLabel(label)
         self._status_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self._status_label.setFixedWidth(46)
+        self._status_label.setFixedWidth(52)
         self._status_code = _PixelLabel(_status_code(spec.status), scale=1, color=theme.FG_FAINT)
         status_box.addWidget(self._status_label, 0, Qt.AlignmentFlag.AlignHCenter)
         status_box.addWidget(self._status_code, 0, Qt.AlignmentFlag.AlignHCenter)
@@ -990,6 +1007,9 @@ class _LessonRouteRow(QFrame):
     def uses_backend_progress_binding(self) -> bool:
         return True
 
+    def uses_quiet_lesson_command_rows(self) -> bool:
+        return True
+
     def set_progress(self, title: str, body: str, status: str = "DeepSeek") -> None:
         clean_title = (title or "后台生成中").strip()
         clean_body = (body or "").strip()
@@ -1018,30 +1038,31 @@ class _LessonRouteRow(QFrame):
 
     def _refresh_style(self) -> None:
         status_label, tone = _STATUS_ROW_SPEC.get(self.spec.status, _STATUS_ROW_SPEC["pending"])
-        title_color = theme.FG if self._active else "#E4E6EB"
-        meta_color = theme.FG_DIM if self._active else theme.FG_FAINT
+        title_color = theme.FG if self._active else "#E2E6E4"
+        meta_color = theme.FG_DIM if self._active else "#757B76"
         self.setStyleSheet(
             "QFrame#LessonRouteRow { background: transparent; border: none; }"
         )
         self._title.setStyleSheet(
             f"color: {title_color}; background: transparent; "
-            "font-size: 13px; font-weight: 680;"
+            "font-size: 14px; font-weight: 650;"
         )
         self._meta_label.setStyleSheet(
             f"color: {meta_color}; background: transparent; "
-            f"font-size: 10px; font-family: {theme.FONT_MONO};"
+            f"font-size: 10px; font-family: {theme.FONT_MONO}; letter-spacing: 0px;"
         )
         self._progress_label.setStyleSheet(
             f"color: {theme.FG_DIM}; background: transparent; "
             f"font-size: 10px; font-family: {theme.FONT_MONO};"
         )
         self._status_label.setText(status_label)
+        status_alpha = "58" if self._active else "30"
         self._status_label.setStyleSheet(
             f"color: {tone}; background: transparent; "
-            "border: none; border-top: 1px solid rgba(255,255,255,20); "
+            f"border: none; border-top: 1px solid rgba(255,255,255,{status_alpha}); "
             "border-bottom: 1px solid rgba(255,255,255,10); "
             f"font-family: {theme.FONT_UI}; "
-            "padding: 4px 4px; font-size: 10px; font-weight: 720;"
+            "padding: 5px 4px; font-size: 10px; font-weight: 700;"
         )
         self.update()
 
@@ -1055,18 +1076,32 @@ class _LessonRouteRow(QFrame):
 
         engaged = self._active or self._hover or self.hasFocus()
         if engaged:
-            _paint_source_route_surface(
-                painter,
-                rect,
-                active=self._active or self.hasFocus(),
-                fill_alpha=3 if self._active else 2,
-                edge_alpha=13 if self._active else 8,
-            )
+            field = QLinearGradient(rect.topLeft(), rect.bottomRight())
+            field.setColorAt(0.0, QColor(255, 255, 255, 8 if self._active else 4))
+            field.setColorAt(0.42, QColor(214, 232, 238, 5 if self._active else 2))
+            field.setColorAt(1.0, QColor(0, 0, 0, 36 if self._active else 22))
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QBrush(field))
+            painter.drawRect(rect.adjusted(0.5, 0.5, -0.5, -0.5))
+            edge = QLinearGradient(QPointF(rect.left() + 10.0, rect.top()), QPointF(rect.right() - 10.0, rect.top()))
+            edge.setColorAt(0.0, QColor(255, 255, 255, 0))
+            edge.setColorAt(0.32, QColor(255, 255, 255, 20 if self._active else 10))
+            edge.setColorAt(0.72, QColor(214, 232, 238, 16 if self._active else 7))
+            edge.setColorAt(1.0, QColor(255, 255, 255, 0))
+            painter.setPen(QPen(QBrush(edge), 0.56))
+            painter.drawLine(QPointF(rect.left() + 10, rect.top() + 0.7), QPointF(rect.right() - 10, rect.top() + 0.7))
+            lower = QLinearGradient(QPointF(rect.left() + 10.0, rect.bottom()), QPointF(rect.right() - 10.0, rect.bottom()))
+            lower.setColorAt(0.0, QColor(255, 255, 255, 0))
+            lower.setColorAt(0.38, QColor(255, 255, 255, 7 if self._active else 4))
+            lower.setColorAt(0.76, QColor(214, 232, 238, 9 if self._active else 3))
+            lower.setColorAt(1.0, QColor(255, 255, 255, 0))
+            painter.setPen(QPen(QBrush(lower), 0.48))
+            painter.drawLine(QPointF(rect.left() + 10, rect.bottom() - 0.7), QPointF(rect.right() - 10, rect.bottom() - 0.7))
         else:
             top_line = QLinearGradient(QPointF(rect.left() + 8, rect.top()), QPointF(rect.right() - 8, rect.top()))
             top_line.setColorAt(0.0, QColor(255, 255, 255, 0))
-            top_line.setColorAt(0.32, QColor(255, 255, 255, 3))
-            top_line.setColorAt(0.84, QColor(255, 255, 255, 6))
+            top_line.setColorAt(0.32, QColor(255, 255, 255, 2))
+            top_line.setColorAt(0.84, QColor(255, 255, 255, 4))
             top_line.setColorAt(1.0, QColor(255, 255, 255, 0))
             painter.setPen(QPen(QBrush(top_line), 0.48))
             painter.drawLine(QPointF(rect.left() + 8, rect.top() + 0.6), QPointF(rect.right() - 8, rect.top() + 0.6))
@@ -1083,15 +1118,15 @@ class _LessonRouteRow(QFrame):
             max(40.0, rect.width() - 142.0),
             rect.height() - 47.0,
         )
-        paint_twinkling_star_specks(
-            painter,
-            detail_field,
-            phase + self._index * 0.09,
-            density=9 if engaged else 5,
-            tone=QColor(tone),
-            signal_alpha=10 if engaged else 5,
-        )
         if engaged:
+            paint_twinkling_star_specks(
+                painter,
+                detail_field,
+                phase + self._index * 0.09,
+                density=6 if self._active else 4,
+                tone=QColor(tone),
+                signal_alpha=8 if self._active else 5,
+            )
             paint_rotating_wire_geometry(
                 painter,
                 QRectF(rect.right() - 69.0, rect.top() + 50.0, 23.0, 19.0),
@@ -1115,17 +1150,17 @@ class _LessonRouteRow(QFrame):
             QPointF(path_x, rect.bottom() - 3),
         )
         path.setColorAt(0.0, QColor(255, 255, 255, 0))
-        path.setColorAt(0.45, QColor(255, 255, 255, 22 if self._active else 9 if self._hover else 4))
+        path.setColorAt(0.45, QColor(255, 255, 255, 18 if self._active else 7 if self._hover else 3))
         path.setColorAt(1.0, QColor(255, 255, 255, 0))
         painter.setPen(QPen(QBrush(path), 0.58))
         painter.drawLine(QPointF(path_x, rect.top() + 3), QPointF(path_x, rect.bottom() - 3))
         for node_y in (rect.top() + 10, rect.bottom() - 10):
             painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(246, 248, 250, 42 if self._active else 18 if self._hover else 8))
+            painter.setBrush(QColor(246, 248, 250, 36 if self._active else 16 if self._hover else 6))
             painter.drawRect(QRectF(path_x - 0.9, node_y - 0.9, 1.8, 1.8))
 
         spine_x = rect.left() + 14
-        painter.setPen(QPen(QColor(255, 255, 255, 8 if self._active else 3), 0.46))
+        painter.setPen(QPen(QColor(255, 255, 255, 6 if self._active else 2), 0.46))
         painter.drawLine(QPointF(spine_x, rect.top() + 16), QPointF(spine_x, rect.bottom() - 16))
         rail_left = rect.left() + 56
         rail_right = rect.right() - 24
@@ -1133,10 +1168,10 @@ class _LessonRouteRow(QFrame):
         painter.setBrush(Qt.BrushStyle.NoBrush)
         rail = QLinearGradient(QPointF(rail_left, rail_y), QPointF(rail_right, rail_y))
         rail.setColorAt(0.0, QColor(255, 255, 255, 0))
-        rail.setColorAt(0.22, QColor(255, 255, 255, 10 if self._active else 5))
-        rail.setColorAt(0.78, QColor(174, 231, 255, 12 if self._active else 4))
+        rail.setColorAt(0.22, QColor(255, 255, 255, 8 if self._active else 3))
+        rail.setColorAt(0.78, QColor(174, 231, 255, 9 if self._active else 2))
         rail.setColorAt(1.0, QColor(255, 255, 255, 0))
-        painter.setPen(QPen(QBrush(rail), 0.62))
+        painter.setPen(QPen(QBrush(rail), 0.50))
         painter.drawLine(QPointF(rail_left, rail_y), QPointF(rail_right, rail_y))
         if self._active or self._hover:
             sweep_x = rail_left + max(1.0, rail_right - rail_left) * self._phase
@@ -1150,14 +1185,15 @@ class _LessonRouteRow(QFrame):
         refs = min(4, len(getattr(self.spec, "user_code_refs", []) or []))
         concepts = min(4, len(getattr(self.spec, "concept_refs", []) or []))
         total_marks = max(2, concepts + refs)
-        for i in range(total_marks):
-            x = rail_left + (rail_right - rail_left) * i / max(1, total_marks - 1)
-            active_mark = i < concepts
-            mark_color = QColor(255, 255, 255) if active_mark else QColor(theme.FG_DIM)
-            painter.setPen(QPen(_color(mark_color, 72 if self._active else 36), 0.64))
-            painter.setBrush(_color(mark_color, 42 if self._active else 16))
-            size = 3.6 if active_mark else 2.6
-            painter.drawRect(QRectF(x - size / 2, rail_y - size / 2, size, size))
+        if engaged:
+            for i in range(total_marks):
+                x = rail_left + (rail_right - rail_left) * i / max(1, total_marks - 1)
+                active_mark = i < concepts
+                mark_color = QColor(255, 255, 255) if active_mark else QColor(theme.FG_DIM)
+                painter.setPen(QPen(_color(mark_color, 62 if self._active else 30), 0.58))
+                painter.setBrush(_color(mark_color, 34 if self._active else 13))
+                size = 3.3 if active_mark else 2.3
+                painter.drawRect(QRectF(x - size / 2, rail_y - size / 2, size, size))
 
         painter.end()
 
@@ -1251,7 +1287,7 @@ class _LessonListItem(QListWidgetItem):
         self.spec = spec
         self.setText("")
         self.setToolTip(f"{index + 1}. {spec.title}")
-        self.setSizeHint(QSize(0, 128))
+        self.setSizeHint(QSize(0, 142))
 
 
 class _SidebarSignalStrip(QFrame):
@@ -2184,6 +2220,9 @@ class CurriculumView(QWidget):
     def uses_rotating_wire_geometry(self) -> bool:
         return True
 
+    def uses_quiet_curriculum_command_rows(self) -> bool:
+        return True
+
     def _paint_curriculum_black_field(self, painter: QPainter, content: QRectF) -> None:
         base = QLinearGradient(content.topLeft(), content.bottomRight())
         base.setColorAt(0.0, QColor(7, 8, 8, 238))
@@ -2479,7 +2518,7 @@ class CurriculumView(QWidget):
         self._sidebar.setTextElideMode(Qt.TextElideMode.ElideRight)
         self._sidebar.setStyleSheet(
             f"QListWidget {{ background: {theme.PANEL_BG_QSS}; border: none; "
-            "border-right: 1px solid rgba(255,255,255,7); outline: 0; padding: 20px 18px 20px 18px; }"
+            "border-right: 1px solid rgba(255,255,255,7); outline: 0; padding: 22px 20px 24px 20px; }"
             "QListWidget::item { background: transparent; border: none; padding: 0; }"
             "QListWidget::item:hover { background: transparent; }"
             "QListWidget::item:selected { background: transparent; }"
@@ -2489,7 +2528,7 @@ class CurriculumView(QWidget):
             "QListWidget QScrollBar::add-line:vertical, QListWidget QScrollBar::sub-line:vertical { height: 0px; }"
             "QListWidget QScrollBar::add-page:vertical, QListWidget QScrollBar::sub-page:vertical { background: transparent; }"
         )
-        self._sidebar.setMinimumWidth(352)
+        self._sidebar.setMinimumWidth(376)
         self._sidebar.itemClicked.connect(self._on_sidebar_clicked)
         self._sidebar.itemActivated.connect(self._on_sidebar_clicked)
         self._splitter.addWidget(self._sidebar)
@@ -2504,7 +2543,7 @@ class CurriculumView(QWidget):
 
         self._splitter.setStretchFactor(0, 1)
         self._splitter.setStretchFactor(1, 3)
-        self._splitter.setSizes([392, 868])
+        self._splitter.setSizes([420, 840])
         self._splitter.setChildrenCollapsible(False)
         outer.addWidget(self._splitter, 1)
 
