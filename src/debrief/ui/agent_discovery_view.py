@@ -304,9 +304,12 @@ def _paint_memory_route_field(
     active: bool = False,
     fill_alpha: int = 224,
     edge_alpha: int = 12,
+    surface_alpha: int = 255,
 ) -> None:
     painter.setPen(Qt.PenStyle.NoPen)
-    painter.setBrush(QColor(theme.BG_SURFACE))
+    surface = QColor(theme.BG_SURFACE)
+    surface.setAlpha(max(0, min(255, surface_alpha)))
+    painter.setBrush(surface)
     painter.drawRect(rect)
 
     fill = QLinearGradient(rect.topLeft(), rect.bottomRight())
@@ -326,8 +329,8 @@ def _paint_memory_route_field(
     _paint_field_brackets(
         painter,
         rect.adjusted(1.0, 1.0, -1.0, -1.0),
-        color=QColor(247, 249, 251, 24 + (26 if active else 0)),
-        length=14.0 if active else 10.0,
+        color=QColor(247, 249, 251, 15 + (18 if active else 0)),
+        length=11.0 if active else 7.0,
         width=0.66,
     )
     _paint_source_scan_spine(painter, rect, signal_alpha=12 + (8 if active else 0))
@@ -2673,8 +2676,8 @@ class _ProjectMemoryRouteStrip(QFrame):
         self._tech = list(tech)
         self._order = list(order)
         self._compact = compact
-        self.setMinimumHeight(46 if compact else 54)
-        self.setMaximumHeight(50 if compact else 58)
+        self.setMinimumHeight(40 if compact else 50)
+        self.setMaximumHeight(44 if compact else 54)
         self.setAccessibleName("项目记忆路线索引")
         self.setAccessibleDescription(self._description())
         self.setStyleSheet("background: transparent; border: none;")
@@ -2709,7 +2712,7 @@ class _ProjectMemoryRouteStrip(QFrame):
             QPointF(rect.left() + 2, rect.top() + 2),
             "PROJECT TRACE",
             scale=1,
-            color=_with_alpha(theme.FG_FAINT, 160),
+            color=_with_alpha(theme.FG_FAINT, 96 if self._compact else 132),
         )
         metric = f"{len(self._cues):02d} CUES / {len(self._tech):02d} TECH"
         metric_size = _pixel_text_size(metric, scale=1)
@@ -2718,7 +2721,7 @@ class _ProjectMemoryRouteStrip(QFrame):
             QPointF(rect.right() - metric_size.width() - 2, rect.top() + 2),
             metric,
             scale=1,
-            color=_with_alpha(theme.FG_FAINT, 138),
+            color=_with_alpha(theme.FG_FAINT, 82 if self._compact else 118),
         )
         signature = self._signature()
         if signature:
@@ -2733,7 +2736,7 @@ class _ProjectMemoryRouteStrip(QFrame):
                 signature_font.setPointSize(7)
                 signature_font.setFamily("Menlo")
                 painter.setFont(signature_font)
-                painter.setPen(QColor(theme.FG_DIM))
+                painter.setPen(_with_alpha(theme.FG_DIM, 126 if self._compact else 166))
                 painter.drawText(
                     signature_rect,
                     Qt.AlignmentFlag.AlignCenter | Qt.AlignmentFlag.AlignVCenter,
@@ -2752,7 +2755,7 @@ class _ProjectMemoryRouteStrip(QFrame):
         for idx in range(len(points) - 1):
             start = points[idx]
             end = points[idx + 1]
-            painter.setPen(QPen(QColor(255, 255, 255, 26 if idx in (1, 2) else 14), 0.72))
+            painter.setPen(QPen(QColor(255, 255, 255, 16 if idx in (1, 2) else 8), 0.62))
             painter.drawLine(start, end)
 
         for idx, point in enumerate(points):
@@ -2763,14 +2766,14 @@ class _ProjectMemoryRouteStrip(QFrame):
                 QRectF(point.x() - size / 2, point.y() - size / 2, size, size),
                 active=active,
                 engaged=active,
-                tone=QColor(246, 248, 250, 96 if active else 54),
+                tone=QColor(246, 248, 250, 72 if active else 36),
             )
 
         font = QFont()
         font.setPointSize(8)
         font.setBold(False)
         painter.setFont(font)
-        painter.setPen(QPen(QColor(theme.FG_DIM)))
+        painter.setPen(QPen(_with_alpha(theme.FG_DIM, 154 if not self._compact else 118)))
         for idx, (code, label) in enumerate(labels):
             label_y = rect.bottom() - 13
             if not self._compact:
@@ -2780,7 +2783,7 @@ class _ProjectMemoryRouteStrip(QFrame):
                     QPointF(points[idx].x() - code_size.width() / 2, rect.bottom() - 22),
                     code,
                     scale=1,
-                    color=_with_alpha(theme.FG_FAINT, 132),
+                    color=_with_alpha(theme.FG_FAINT, 94),
                 )
                 label_y = rect.bottom() - 11
             painter.drawText(
@@ -2908,7 +2911,7 @@ class _ProjectRouteGate(QFrame):
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setFixedSize(104, 42)
+        self.setFixedSize(94, 36)
         self.setAccessibleName("项目复盘路线启动门")
         self.setAccessibleDescription("点击项目记忆路线进入复盘")
         self.setStyleSheet("background: transparent; border: none;")
@@ -2922,22 +2925,29 @@ class _ProjectRouteGate(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 2.5, -0.5, -2.5)
 
-        _paint_memory_route_field(painter, rect, active=False, fill_alpha=42, edge_alpha=9)
+        _paint_memory_route_field(
+            painter,
+            rect,
+            active=False,
+            fill_alpha=18,
+            edge_alpha=5,
+            surface_alpha=36,
+        )
         painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(QPen(QColor(255, 255, 255, 20), 0.66))
+        painter.setPen(QPen(QColor(255, 255, 255, 12), 0.56))
         painter.drawLine(QPointF(rect.left() + 2, rect.top() + 7), QPointF(rect.left() + 2, rect.bottom() - 7))
-        painter.setPen(QPen(QColor(255, 255, 255, 10), 0.56))
+        painter.setPen(QPen(QColor(255, 255, 255, 6), 0.48))
         painter.drawLine(QPointF(rect.left() + 9, rect.top() + 3.0), QPointF(rect.left() + 42, rect.top() + 3.0))
         painter.drawLine(QPointF(rect.left() + 9, rect.bottom() - 3.0), QPointF(rect.right() - 22, rect.bottom() - 3.0))
         font = QFont()
-        font.setPointSize(10)
+        font.setPointSize(9)
         font.setBold(True)
         painter.setFont(font)
-        painter.setPen(QColor(theme.FG))
+        painter.setPen(_with_alpha(theme.FG, 220))
         painter.drawText(rect.adjusted(8, 0, -24, 0), Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, "进入复盘")
 
         arrow_y = rect.center().y()
-        painter.setPen(QPen(QColor(255, 255, 255, 54), 0.66))
+        painter.setPen(QPen(QColor(255, 255, 255, 40), 0.58))
         painter.drawLine(QPointF(rect.right() - 13, arrow_y - 3.5), QPointF(rect.right() - 8, arrow_y))
         painter.drawLine(QPointF(rect.right() - 13, arrow_y + 3.5), QPointF(rect.right() - 8, arrow_y))
         _paint_source_port(
@@ -2945,7 +2955,7 @@ class _ProjectRouteGate(QFrame):
             QRectF(rect.right() - 13.0, arrow_y - 4.5, 9.0, 9.0),
             active=True,
             engaged=False,
-            tone=QColor(245, 248, 250, 74),
+            tone=QColor(245, 248, 250, 54),
         )
         painter.end()
 
@@ -2967,10 +2977,10 @@ class ProjectMemoryRoute(QFrame):
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setStyleSheet("QFrame#ProjectMemoryRoute { background: transparent; border: none; }")
-        self.setMinimumHeight(150 if compact_row else 206)
+        self.setMinimumHeight(132 if compact_row else 188)
         root = QVBoxLayout(self)
-        root.setContentsMargins(16, 12, 16, 12)
-        root.setSpacing(7)
+        root.setContentsMargins(14 if compact_row else 16, 10 if compact_row else 12, 14 if compact_row else 16, 10)
+        root.setSpacing(6 if compact_row else 8)
 
         title = str(index.get("title") or project.name)
         tagline = str(index.get("tagline") or "")
@@ -3004,7 +3014,7 @@ class ProjectMemoryRoute(QFrame):
 
         name = QLabel(title)
         name.setWordWrap(True)
-        name.setStyleSheet(f"color: {theme.FG}; font-size: 15px; font-weight: 720; background: transparent;")
+        name.setStyleSheet(f"color: {theme.FG}; font-size: {14 if compact_row else 15}px; font-weight: 720; background: transparent;")
         head.addWidget(name, 1)
         date = _Chip(_short_date(project.last_active), tone="neutral")
         head.addWidget(date)
@@ -3014,7 +3024,7 @@ class ProjectMemoryRoute(QFrame):
         if tagline:
             summary = QLabel(_clip_line(tagline, 92) if compact_row else tagline)
             summary.setWordWrap(not compact_row)
-            summary.setStyleSheet(f"color: {theme.FG}; font-size: 13px; background: transparent;")
+            summary.setStyleSheet(f"color: {theme.FG}; font-size: {12 if compact_row else 13}px; background: transparent;")
             root.addWidget(summary)
         if detail and not compact_row:
             detail_label = QLabel(_clip_line(detail, 112))
@@ -3101,13 +3111,14 @@ class ProjectMemoryRoute(QFrame):
             painter,
             rect,
             active=engaged,
-            fill_alpha=238 if engaged else 226,
-            edge_alpha=12 if engaged else 7,
+            fill_alpha=56 if engaged else 28,
+            edge_alpha=8 if engaged else 3,
+            surface_alpha=118 if engaged else 70,
         )
         wash = QLinearGradient(rect.topLeft(), rect.topRight())
         wash.setColorAt(0.0, QColor(255, 255, 255, 0))
-        wash.setColorAt(0.30, QColor(214, 222, 230, 6 if engaged else 1))
-        wash.setColorAt(0.68, QColor(214, 222, 230, 2 if engaged else 0))
+        wash.setColorAt(0.30, QColor(214, 222, 230, 4 if engaged else 1))
+        wash.setColorAt(0.68, QColor(214, 222, 230, 1 if engaged else 0))
         wash.setColorAt(1.0, QColor(255, 255, 255, 0))
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QBrush(wash))
@@ -3127,10 +3138,10 @@ class ProjectMemoryRoute(QFrame):
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QBrush(focus))
             painter.drawRect(rect.adjusted(1.0, 1.0, -1.0, -1.0))
-        painter.setPen(QPen(QColor(255, 255, 255, 7 if engaged else 4), 0.56))
+        painter.setPen(QPen(QColor(255, 255, 255, 5 if engaged else 2), 0.48))
         painter.drawLine(QPointF(rect.left() + 16, rect.bottom() - 50), QPointF(rect.right() - 16, rect.bottom() - 50))
-        painter.drawLine(QPointF(rect.left() + 17, rect.top() + 1.2), QPointF(rect.left() + 96, rect.top() + 1.2))
-        painter.drawLine(QPointF(rect.right() - 132, rect.bottom() - 1.2), QPointF(rect.right() - 18, rect.bottom() - 1.2))
+        painter.drawLine(QPointF(rect.left() + 17, rect.top() + 1.2), QPointF(rect.left() + 88, rect.top() + 1.2))
+        painter.drawLine(QPointF(rect.right() - 116, rect.bottom() - 1.2), QPointF(rect.right() - 18, rect.bottom() - 1.2))
         if engaged:
             lane_left = rect.left() + 24
             lane_right = rect.right() - 24
@@ -3172,8 +3183,8 @@ class _ProjectArchiveHeader(QFrame):
         super().__init__(parent)
         self._agent_name = ""
         self._count = 0
-        self.setMinimumHeight(34)
-        self.setMaximumHeight(38)
+        self.setMinimumHeight(28)
+        self.setMaximumHeight(32)
         self.setAccessibleName("项目记忆归档标题")
         self.setStyleSheet("background: transparent; border: none;")
         self._sync_accessibility()
@@ -3199,7 +3210,7 @@ class _ProjectArchiveHeader(QFrame):
             QPointF(rect.left() + 10, rect.top() + 7),
             "PROJECT ARCHIVE",
             scale=1,
-            color=_with_alpha(theme.FG_FAINT, 142),
+            color=_with_alpha(theme.FG_FAINT, 92),
         )
 
         label = f"{self._agent_name or '当前来源'} / {self._count:02d} MEMORY ROUTES"
@@ -3207,7 +3218,7 @@ class _ProjectArchiveHeader(QFrame):
         label_font.setPointSize(11)
         label_font.setBold(True)
         painter.setFont(label_font)
-        painter.setPen(QColor(theme.FG))
+        painter.setPen(_with_alpha(theme.FG, 206))
         painter.drawText(
             QRectF(rect.left() + 128, rect.top() + 1, min(360, rect.width() * 0.42), rect.height()),
             Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft,
@@ -3218,8 +3229,8 @@ class _ProjectArchiveHeader(QFrame):
         line_right = rect.right() - 16
         if line_right > line_left + 20:
             rail = QLinearGradient(QPointF(line_left, rect.center().y()), QPointF(line_right, rect.center().y()))
-            rail.setColorAt(0.0, QColor(255, 255, 255, 28))
-            rail.setColorAt(0.52, QColor(255, 255, 255, 10))
+            rail.setColorAt(0.0, QColor(255, 255, 255, 14))
+            rail.setColorAt(0.52, QColor(255, 255, 255, 5))
             rail.setColorAt(1.0, QColor(255, 255, 255, 0))
             painter.setPen(QPen(QBrush(rail), 0.58))
             painter.drawLine(QPointF(line_left, rect.center().y()), QPointF(line_right, rect.center().y()))
@@ -3229,10 +3240,9 @@ class _ProjectArchiveHeader(QFrame):
                     painter,
                     QPointF(x, rect.center().y()),
                     2.4,
-                    QColor(246, 248, 250, 70 if idx == 0 else 42),
+                    QColor(246, 248, 250, 42 if idx == 0 else 24),
                 )
-        painter.setPen(QPen(QColor(255, 255, 255, 7), 0.56))
-        painter.drawLine(QPointF(rect.left() + 8, rect.top() + 1), QPointF(rect.left() + 96, rect.top() + 1))
+        painter.setPen(QPen(QColor(255, 255, 255, 4), 0.46))
         painter.drawLine(QPointF(rect.left() + 8, rect.bottom() - 1), QPointF(rect.right() - 8, rect.bottom() - 1))
         painter.end()
 
@@ -3243,8 +3253,8 @@ class _DiagnosisReadinessRail(QFrame):
     def __init__(self, order: list[str], parent=None):
         super().__init__(parent)
         self._order = list(order)
-        self.setMinimumHeight(48)
-        self.setMaximumHeight(52)
+        self.setMinimumHeight(42)
+        self.setMaximumHeight(46)
         route = " -> ".join(self._order[:3]) if self._order else "先修路径"
         self.setAccessibleName("复盘诊断准备源场")
         self.setAccessibleDescription(f"项目索引 -> 知识缺口 -> 课程入口; 建议路线: {route}")
@@ -3267,7 +3277,7 @@ class _DiagnosisReadinessRail(QFrame):
             QPointF(left + (right - left) * index / (len(labels) - 1), y + (2 if index == 1 else 0))
             for index in range(len(labels))
         ]
-        painter.setPen(QPen(QColor(255, 255, 255, 30), 0.9))
+        painter.setPen(QPen(QColor(255, 255, 255, 18), 0.72))
         painter.drawLine(points[0], points[-1])
 
         for index, point in enumerate(points):
@@ -3277,13 +3287,13 @@ class _DiagnosisReadinessRail(QFrame):
                 QRectF(point.x() - size / 2, point.y() - size / 2, size, size),
                 active=index == 1,
                 engaged=index == 1,
-                tone=QColor(236, 240, 242, 108 if index == 1 else 70),
+                tone=QColor(236, 240, 242, 78 if index == 1 else 42),
             )
 
         font = QFont()
         font.setPointSize(8)
         painter.setFont(font)
-        painter.setPen(QPen(QColor(theme.FG_DIM)))
+        painter.setPen(QPen(_with_alpha(theme.FG_DIM, 142)))
         for index, label in enumerate(labels):
             painter.drawText(
                 QRectF(points[index].x() - 28, rect.bottom() - 16, 56, 12),
@@ -3302,10 +3312,10 @@ class _DiagnosisActionGate(QFrame):
         self._timer = QTimer(self)
         self._timer.setInterval(118)
         self._timer.timeout.connect(self._advance)
-        self.setMinimumHeight(44)
-        self.setMaximumHeight(48)
+        self.setMinimumHeight(38)
+        self.setMaximumHeight(42)
         self.setAccessibleName("复盘诊断启动门")
-        self.setAccessibleDescription("点击诊断面板进入课程修复路径")
+        self.setAccessibleDescription("点击进入知识复盘路线")
         self.setStyleSheet("background: transparent; border: none;")
 
     def showEvent(self, event):  # noqa: N802 - Qt override
@@ -3339,20 +3349,20 @@ class _DiagnosisActionGate(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 2.5, -0.5, -2.5)
 
-        _paint_agent_source_field(painter, rect, fill_alpha=5, edge_alpha=13)
-        painter.setPen(QPen(QColor(255, 255, 255, 24), 0.72))
+        _paint_agent_source_field(painter, rect, fill_alpha=2, edge_alpha=7)
+        painter.setPen(QPen(QColor(255, 255, 255, 14), 0.58))
         painter.drawLine(QPointF(rect.left() + 9, rect.bottom() - 3.0), QPointF(rect.right() - 25, rect.bottom() - 3.0))
         font = QFont()
-        font.setPointSize(12)
+        font.setPointSize(10)
         font.setBold(True)
         painter.setFont(font)
-        painter.setPen(QColor(theme.FG))
-        painter.drawText(rect.adjusted(9, 0, -24, 0), Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, "进入诊断")
-        painter.setPen(QPen(QColor(255, 255, 255, 70), 0.72))
+        painter.setPen(_with_alpha(theme.FG, 226))
+        painter.drawText(rect.adjusted(9, 0, -24, 0), Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, "开始复盘")
+        painter.setPen(QPen(QColor(255, 255, 255, 48), 0.58))
         arrow_y = rect.center().y()
         painter.drawLine(QPointF(rect.right() - 18, arrow_y - 4.0), QPointF(rect.right() - 12, arrow_y))
         painter.drawLine(QPointF(rect.right() - 18, arrow_y + 4.0), QPointF(rect.right() - 12, arrow_y))
-        _paint_signal_pixel(painter, QPointF(rect.right() - 8, arrow_y), 2.2, QColor(255, 255, 255, 74))
+        _paint_signal_pixel(painter, QPointF(rect.right() - 8, arrow_y), 1.8, QColor(255, 255, 255, 52))
         painter.end()
 
 
@@ -3362,7 +3372,7 @@ class _DiagnosisReadinessDock(QFrame):
     def __init__(self, project: AgentProject, order: list[str], parent=None):
         super().__init__(parent)
         self.setObjectName("DiagnosisReadinessDock")
-        self.setMinimumWidth(132)
+        self.setMinimumWidth(124)
         self.setAccessibleName("复盘诊断准备舱")
         self.setAccessibleDescription(
             f"诊断准备就绪; 预计修复 {max(1, len(order))} 类知识缺口; 最近 {_short_date(project.last_active)}"
@@ -3370,14 +3380,14 @@ class _DiagnosisReadinessDock(QFrame):
         self.setStyleSheet("QFrame#DiagnosisReadinessDock { background: transparent; border: none; }")
 
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(12, 12, 12, 12)
-        layout.setSpacing(8)
+        layout.setContentsMargins(10, 10, 10, 10)
+        layout.setSpacing(7)
         layout.addStretch(1)
 
-        status = QLabel("诊断准备就绪")
+        status = QLabel("复盘准备就绪")
         status.setAlignment(Qt.AlignmentFlag.AlignCenter)
         status.setStyleSheet(
-            f"color: {theme.FG}; font-size: 11px; font-weight: 760; background: transparent;"
+            f"color: {theme.FG}; font-size: 10px; font-weight: 760; background: transparent;"
         )
         layout.addWidget(status)
 
@@ -3387,14 +3397,14 @@ class _DiagnosisReadinessDock(QFrame):
         impact = QLabel(f"{max(1, len(order))} 类缺口待修复")
         impact.setAlignment(Qt.AlignmentFlag.AlignCenter)
         impact.setWordWrap(False)
-        impact.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 11px; background: transparent;")
+        impact.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 10px; background: transparent;")
         layout.addWidget(impact)
 
         layout.addWidget(_DiagnosisActionGate())
 
         hint = QLabel(_short_date(project.last_active))
         hint.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        hint.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 11px; background: transparent;")
+        hint.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 10px; background: transparent;")
         layout.addWidget(hint)
         layout.addStretch(1)
 
@@ -3403,9 +3413,18 @@ class _DiagnosisReadinessDock(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
 
-        _paint_agent_source_field(painter, rect, fill_alpha=3, edge_alpha=9)
-        painter.setPen(QPen(QColor(255, 255, 255, 14), 0.72))
-        painter.drawLine(QPointF(rect.left() + 12, rect.top() + 1.2), QPointF(rect.right() - 12, rect.top() + 1.2))
+        side = QLinearGradient(QPointF(rect.left(), rect.top() + 12), QPointF(rect.left(), rect.bottom() - 12))
+        side.setColorAt(0.0, QColor(255, 255, 255, 0))
+        side.setColorAt(0.48, QColor(255, 255, 255, 9))
+        side.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(side), 0.56))
+        painter.drawLine(QPointF(rect.left(), rect.top() + 12), QPointF(rect.left(), rect.bottom() - 12))
+        top = QLinearGradient(QPointF(rect.left() + 10, rect.top() + 1.2), QPointF(rect.right() - 10, rect.top() + 1.2))
+        top.setColorAt(0.0, QColor(255, 255, 255, 0))
+        top.setColorAt(0.5, QColor(255, 255, 255, 5))
+        top.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(top), 0.48))
+        painter.drawLine(QPointF(rect.left() + 10, rect.top() + 1.2), QPointF(rect.right() - 10, rect.top() + 1.2))
         painter.end()
         super().paintEvent(event)
 
@@ -3423,7 +3442,7 @@ class _DiagnosisLearningField(QFrame):
         self._timer.setInterval(88)
         self._timer.timeout.connect(self._advance)
         route = " -> ".join(self._order[:3]) if self._order else "先修路径"
-        self.setMinimumHeight(202)
+        self.setMinimumHeight(188)
         self.setAccessibleName("复盘学习源场核心")
         self.setAccessibleDescription(f"项目索引、概念缺口和课程入口的 agent 任务中枢; 建议路线: {route}")
         self.setToolTip("复盘任务源场: 路径 / 概念 / 测试 / 架构 / 依赖")
@@ -3431,7 +3450,7 @@ class _DiagnosisLearningField(QFrame):
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
 
     def sizeHint(self) -> QSize:
-        return QSize(430, 222)
+        return QSize(430, 202)
 
     def uses_source_ports(self) -> bool:
         return True
@@ -3471,7 +3490,7 @@ class _DiagnosisLearningField(QFrame):
             QPointF(rect.left() + 14, rect.top() + 5),
             "REVIEW FIELD",
             scale=1,
-            color=_with_alpha(theme.FG_FAINT, 178),
+            color=_with_alpha(theme.FG_FAINT, 118),
         )
         vector = f"VECTOR {sum(self._scores.values()):02d}/25"
         vector_size = _pixel_text_size(vector, scale=1)
@@ -3480,12 +3499,12 @@ class _DiagnosisLearningField(QFrame):
             QPointF(rect.right() - vector_size.width() - 14, rect.top() + 5),
             vector,
             scale=1,
-            color=_with_alpha(theme.FG_FAINT, 152),
+            color=_with_alpha(theme.FG_FAINT, 92),
         )
 
-        field_rect = rect.adjusted(32, 24, -32, -18)
+        field_rect = rect.adjusted(36, 24, -36, -18)
         center = QPointF(field_rect.center().x(), field_rect.center().y() - 1)
-        radius = min(field_rect.width() * 0.23, field_rect.height() * 0.34)
+        radius = min(field_rect.width() * 0.20, field_rect.height() * 0.30)
 
         self._paint_mission_lanes(painter, field_rect, center, radius)
         self._paint_agent_core(painter, center, radius)
@@ -3505,9 +3524,9 @@ class _DiagnosisLearningField(QFrame):
         for _label, y, strength in lane_specs:
             lane = QLinearGradient(QPointF(left, y), QPointF(right, y))
             lane.setColorAt(0.0, QColor(255, 255, 255, 0))
-            lane.setColorAt(0.20, QColor(255, 255, 255, int(7 + strength * 12)))
-            lane.setColorAt(0.50, QColor(255, 255, 255, int(13 + strength * 20)))
-            lane.setColorAt(0.82, QColor(174, 231, 255, int(4 + strength * 10)))
+            lane.setColorAt(0.20, QColor(255, 255, 255, int(5 + strength * 9)))
+            lane.setColorAt(0.50, QColor(255, 255, 255, int(10 + strength * 15)))
+            lane.setColorAt(0.82, QColor(174, 231, 255, int(3 + strength * 7)))
             lane.setColorAt(1.0, QColor(255, 255, 255, 0))
             painter.setPen(QPen(QBrush(lane), 0.58))
             painter.drawLine(QPointF(left, y), QPointF(right, y))
@@ -3515,16 +3534,16 @@ class _DiagnosisLearningField(QFrame):
         pulse_t = 0.28 if self._reduced_motion else (self._phase / (math.pi * 2)) % 1.0
         pulse_x = left + (right - left) * pulse_t
         pulse_y = center.y()
-        painter.setPen(QPen(QColor(255, 255, 255, 42), 0.92))
+        painter.setPen(QPen(QColor(255, 255, 255, 34), 0.76))
         painter.drawLine(QPointF(max(left, pulse_x - rect.width() * 0.10), pulse_y), QPointF(pulse_x, pulse_y))
-        _paint_signal_pixel(painter, QPointF(pulse_x, pulse_y), 3.1, QColor(247, 249, 251, 132))
+        _paint_signal_pixel(painter, QPointF(pulse_x, pulse_y), 2.6, QColor(247, 249, 251, 108))
 
         field_wash = QLinearGradient(
             QPointF(center.x() - radius * 2.2, center.y() - radius * 0.84),
             QPointF(center.x() + radius * 2.2, center.y() + radius * 0.84),
         )
         field_wash.setColorAt(0.0, QColor(255, 255, 255, 0))
-        field_wash.setColorAt(0.46, QColor(255, 255, 255, 9))
+        field_wash.setColorAt(0.46, QColor(255, 255, 255, 5))
         field_wash.setColorAt(1.0, QColor(255, 255, 255, 0))
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QBrush(field_wash))
@@ -3538,28 +3557,28 @@ class _DiagnosisLearningField(QFrame):
         field_box = QRectF(center.x() - radius * 1.10, center.y() - radius * 0.74, radius * 2.20, radius * 1.48)
 
         painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(QPen(QColor(255, 255, 255, 24), 0.72))
+        painter.setPen(QPen(QColor(255, 255, 255, 18), 0.58))
         painter.drawRect(field_box)
         _paint_field_brackets(
             painter,
             field_box.adjusted(1.0, 1.0, -1.0, -1.0),
-            color=QColor(246, 248, 250, 38),
+            color=QColor(246, 248, 250, 30),
             length=radius * 0.22,
             width=0.62,
         )
         inner_box = field_box.adjusted(radius * 0.30, radius * 0.22, -radius * 0.30, -radius * 0.22)
-        painter.setPen(QPen(QColor(255, 255, 255, 11), 0.52))
+        painter.setPen(QPen(QColor(255, 255, 255, 6), 0.42))
         painter.drawRect(inner_box)
         painter.drawLine(QPointF(center.x() - radius * 1.34, center.y()), QPointF(center.x() + radius * 1.34, center.y()))
-        _paint_source_scan_spine(painter, field_box, signal_alpha=12 + int(progress * 14))
+        _paint_source_scan_spine(painter, field_box, signal_alpha=9 + int(progress * 10))
 
         progress_rect = field_box.adjusted(-2, -2, 2, 2)
-        painter.setPen(QPen(QColor(246, 248, 250, 98), 0.95))
+        painter.setPen(QPen(QColor(246, 248, 250, 78), 0.76))
         painter.drawLine(
             QPointF(progress_rect.left(), progress_rect.top()),
             QPointF(progress_rect.left() + progress_rect.width() * progress, progress_rect.top()),
         )
-        painter.setPen(QPen(QColor(255, 255, 255, 17), 0.62))
+        painter.setPen(QPen(QColor(255, 255, 255, 9), 0.52))
         painter.drawLine(
             QPointF(progress_rect.right() - progress_rect.width() * 0.33, progress_rect.bottom()),
             QPointF(progress_rect.right(), progress_rect.bottom()),
@@ -3573,7 +3592,7 @@ class _DiagnosisLearningField(QFrame):
             QPointF(center.x() - code_size.width() / 2, center.y() - 8),
             "DEBRIEF",
             scale=1,
-            color=_with_alpha(theme.FG, 154),
+            color=_with_alpha(theme.FG, 142),
         )
         sub_size = _pixel_text_size("REVIEW CORE", scale=1)
         _draw_pixel_text(
@@ -3581,7 +3600,7 @@ class _DiagnosisLearningField(QFrame):
             QPointF(center.x() - sub_size.width() / 2, center.y() + 6),
             "REVIEW CORE",
             scale=1,
-            color=_with_alpha(theme.FG_FAINT, 116),
+            color=_with_alpha(theme.FG_FAINT, 96),
         )
 
     def _paint_source_matrix(
@@ -3593,7 +3612,7 @@ class _DiagnosisLearningField(QFrame):
         progress: float,
     ) -> None:
         matrix = field_box.adjusted(radius * 0.18, radius * 0.22, -radius * 0.18, -radius * 0.22)
-        painter.setPen(QPen(QColor(255, 255, 255, 7), 0.46))
+        painter.setPen(QPen(QColor(255, 255, 255, 4), 0.40))
         for index in range(1, 4):
             x = matrix.left() + matrix.width() * index / 4
             painter.drawLine(QPointF(x, matrix.top()), QPointF(x, matrix.bottom()))
@@ -3605,13 +3624,13 @@ class _DiagnosisLearningField(QFrame):
         scan_x = matrix.left() + matrix.width() * pulse_t
         scan = QLinearGradient(QPointF(scan_x, matrix.top()), QPointF(scan_x, matrix.bottom()))
         scan.setColorAt(0.0, QColor(255, 255, 255, 0))
-        scan.setColorAt(0.50, QColor(255, 255, 255, 32))
+        scan.setColorAt(0.50, QColor(255, 255, 255, 18))
         scan.setColorAt(1.0, QColor(255, 255, 255, 0))
         painter.setPen(QPen(QBrush(scan), 0.72))
         painter.drawLine(QPointF(scan_x, matrix.top()), QPointF(scan_x, matrix.bottom()))
 
         proof_y = matrix.bottom() - matrix.height() * 0.18
-        painter.setPen(QPen(QColor(246, 248, 250, 52), 0.82))
+        painter.setPen(QPen(QColor(246, 248, 250, 34), 0.62))
         painter.drawLine(
             QPointF(matrix.left() + matrix.width() * 0.18, proof_y),
             QPointF(matrix.left() + matrix.width() * (0.18 + progress * 0.64), proof_y),
@@ -3631,9 +3650,9 @@ class _DiagnosisLearningField(QFrame):
                 painter,
                 point,
                 size,
-                QColor(247, 249, 251, 82 if active else 34),
+                QColor(247, 249, 251, 68 if active else 28),
             )
-        painter.setPen(QPen(QColor(255, 255, 255, 14), 0.54))
+        painter.setPen(QPen(QColor(255, 255, 255, 8), 0.46))
         painter.drawLine(QPointF(center.x() - radius * 0.42, center.y()), QPointF(center.x() + radius * 0.42, center.y()))
 
     def _paint_axis_nodes(self, painter: QPainter, rect: QRectF, center: QPointF, radius: float) -> None:
@@ -3662,7 +3681,7 @@ class _DiagnosisLearningField(QFrame):
 
             lane = QLinearGradient(anchor, point)
             lane.setColorAt(0.0, QColor(255, 255, 255, 0))
-            lane.setColorAt(0.52, QColor(255, 255, 255, 12 + score * 4))
+            lane.setColorAt(0.52, QColor(255, 255, 255, 8 + score * 3))
             lane.setColorAt(1.0, QColor(255, 255, 255, 0))
             painter.setPen(QPen(QBrush(lane), 0.56))
             painter.drawLine(anchor, point)
@@ -3673,13 +3692,13 @@ class _DiagnosisLearningField(QFrame):
                 QRectF(point.x() - size / 2, point.y() - size / 2, size, size),
                 active=score >= 3,
                 engaged=score >= 4,
-                tone=QColor(246, 248, 250, 60 + score * 16),
+                tone=QColor(246, 248, 250, 48 + score * 11),
             )
             _paint_signal_pixel(
                 painter,
                 point,
                 1.8 + score * 0.12,
-                QColor(255, 255, 255, 88 + score * 15),
+                QColor(255, 255, 255, 62 + score * 11),
             )
 
             _draw_pixel_text(
@@ -3687,10 +3706,10 @@ class _DiagnosisLearningField(QFrame):
                 QPointF(text_rect.left(), text_rect.top()),
                 code,
                 scale=1,
-                color=_with_alpha(theme.FG_FAINT, 150),
+                color=_with_alpha(theme.FG_FAINT, 98),
             )
             painter.setFont(label_font)
-            painter.setPen(QColor(theme.FG if score >= 4 else theme.FG_DIM))
+            painter.setPen(_with_alpha(theme.FG if score >= 4 else theme.FG_DIM, 198 if score >= 4 else 156))
             painter.drawText(
                 QRectF(text_rect.left(), text_rect.top() + 12, text_rect.width(), 14),
                 Qt.AlignmentFlag.AlignLeft if side != "center" else Qt.AlignmentFlag.AlignCenter,
@@ -3713,13 +3732,13 @@ class _DiagnosisLearningField(QFrame):
             return
         route = " / ".join(self._order[:3])
         route_rect = QRectF(rect.left() + 14, rect.bottom() - 24, rect.width() - 28, 15)
-        painter.setPen(QPen(QColor(255, 255, 255, 18), 0.8))
-        painter.setBrush(QColor(255, 255, 255, 5))
+        painter.setPen(QPen(QColor(255, 255, 255, 10), 0.56))
+        painter.setBrush(QColor(255, 255, 255, 3))
         painter.drawRect(route_rect)
         route_font = QFont()
         route_font.setPointSize(8)
         painter.setFont(route_font)
-        painter.setPen(QColor(theme.FG_FAINT))
+        painter.setPen(_with_alpha(theme.FG_FAINT, 132))
         painter.drawText(route_rect.adjusted(8, 0, -8, 0), Qt.AlignmentFlag.AlignVCenter, route)
 
 
@@ -3737,12 +3756,12 @@ class DiagnosisPanel(QFrame):
         self.setStyleSheet(
             "QFrame#DiagnosisPanel { background: transparent; border: none; }"
         )
-        self.setMinimumHeight(268)
-        self.setMaximumHeight(296)
+        self.setMinimumHeight(248)
+        self.setMaximumHeight(276)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self._root = QHBoxLayout(self)
-        self._root.setContentsMargins(22, 20, 22, 20)
-        self._root.setSpacing(22)
+        self._root.setContentsMargins(22, 18, 20, 18)
+        self._root.setSpacing(20)
         self.hide()
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
@@ -3751,18 +3770,20 @@ class DiagnosisPanel(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
 
+        base = QColor(theme.BG_PANEL)
+        base.setAlpha(176)
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(3, 4, 6, 238))
+        painter.setBrush(base)
         painter.drawRect(rect)
         painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(QPen(QColor(255, 255, 255, 18), 0.76))
+        painter.setPen(QPen(QColor(255, 255, 255, 9), 0.56))
         painter.drawRect(rect)
         field = QLinearGradient(
             QPointF(rect.left() + rect.width() * 0.34, rect.top() + 18),
             QPointF(rect.right() - 26, rect.bottom() - 18),
         )
-        field.setColorAt(0.0, QColor(210, 218, 226, 8))
-        field.setColorAt(0.46, QColor(210, 218, 226, 2))
+        field.setColorAt(0.0, QColor(210, 218, 226, 5))
+        field.setColorAt(0.46, QColor(210, 218, 226, 1))
         field.setColorAt(1.0, QColor(210, 218, 226, 0))
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QBrush(field))
@@ -3771,12 +3792,12 @@ class DiagnosisPanel(QFrame):
             painter.setBrush(Qt.BrushStyle.NoBrush)
             painter.setPen(QPen(QColor(theme.FOCUS_RING), 1.0))
             painter.drawRect(rect.adjusted(1.0, 1.0, -1.0, -1.0))
-        painter.setPen(QPen(QColor(255, 255, 255, 7), 0.72))
+        painter.setPen(QPen(QColor(255, 255, 255, 3), 0.48))
         left_split = rect.left() + rect.width() * 0.28
         right_split = rect.right() - 150
         painter.drawLine(QPointF(left_split, rect.top() + 24), QPointF(left_split, rect.bottom() - 24))
         painter.drawLine(QPointF(right_split, rect.top() + 24), QPointF(right_split, rect.bottom() - 24))
-        painter.setPen(QPen(QColor(255, 255, 255, 12), 0.72))
+        painter.setPen(QPen(QColor(255, 255, 255, 6), 0.52))
         painter.drawLine(QPointF(rect.left() + 18, rect.top() + 1.2), QPointF(rect.left() + rect.width() * 0.28, rect.top() + 1.2))
         painter.drawLine(QPointF(rect.right() - rect.width() * 0.22, rect.bottom() - 1.2), QPointF(rect.right() - 18, rect.bottom() - 1.2))
 
@@ -3796,17 +3817,17 @@ class DiagnosisPanel(QFrame):
 
         copy = QVBoxLayout()
         copy.setContentsMargins(0, 0, 0, 0)
-        copy.setSpacing(8)
+        copy.setSpacing(7)
         eyebrow = QLabel("下一次复盘诊断")
         eyebrow.setStyleSheet(
-            f"color: {theme.FG_DIM}; font-size: 11px; font-weight: 700; "
+            f"color: {theme.FG_DIM}; font-size: 10px; font-weight: 700; "
             f"background: transparent;"
         )
         copy.addWidget(eyebrow)
         title = QLabel(str(index.get("title") or project.name))
         title.setWordWrap(True)
         title.setStyleSheet(
-            f"color: {theme.FG}; font-size: 20px; font-weight: 750; "
+            f"color: {theme.FG}; font-size: 18px; font-weight: 750; "
             f"background: transparent;"
         )
         copy.addWidget(title)
@@ -3817,7 +3838,7 @@ class DiagnosisPanel(QFrame):
         route = QLabel("建议路线: " + ("  →  ".join(order) if order else "先修路径"))
         route.setWordWrap(True)
         route.setStyleSheet(
-            f"color: {theme.FG}; font-size: 12px; font-weight: 600; "
+            f"color: {theme.FG}; font-size: 11px; font-weight: 600; "
             f"background: transparent;"
         )
         copy.addWidget(route)
@@ -5353,18 +5374,18 @@ class AgentDiscoveryView(QWidget):
 
         # 项目列表 (滚动)
         self._project_list = QListWidget()
-        self._project_list.setSpacing(10)
+        self._project_list.setSpacing(8)
         self._project_list.setFrameShape(QFrame.Shape.NoFrame)
-        self._project_list.setMaximumHeight(320)
+        self._project_list.setMaximumHeight(292)
         self._project_list.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self._project_list.setStyleSheet(
             f"QListWidget {{ background: transparent; border: none; padding: 2px; }}"
             f"QListWidget::item {{ background: transparent; border: none; }}"
             f"QListWidget::item:selected {{ background: transparent; }}"
-            f"QListWidget QScrollBar:vertical {{ background: transparent; width: 8px; margin: 6px 1px 6px 1px; }}"
-            f"QListWidget QScrollBar::handle:vertical {{ background: rgba(255,255,255,42); "
+            f"QListWidget QScrollBar:vertical {{ background: transparent; width: 3px; margin: 8px 1px 8px 1px; }}"
+            f"QListWidget QScrollBar::handle:vertical {{ background: rgba(214,232,238,18); "
             f"min-height: 34px; }}"
-            f"QListWidget QScrollBar::handle:vertical:hover {{ background: rgba(255,255,255,66); }}"
+            f"QListWidget QScrollBar::handle:vertical:hover {{ background: rgba(245,248,250,34); }}"
             f"QListWidget QScrollBar::add-line:vertical, QListWidget QScrollBar::sub-line:vertical {{ height: 0px; }}"
             f"QListWidget QScrollBar::add-page:vertical, QListWidget QScrollBar::sub-page:vertical {{ background: transparent; }}"
         )
@@ -5461,7 +5482,7 @@ class AgentDiscoveryView(QWidget):
         for p in other_projects:
             idx = self._index_for(p)
             item = QListWidgetItem()
-            item.setSizeHint(QSize(0, 164))
+            item.setSizeHint(QSize(0, 142))
             item.setData(Qt.ItemDataRole.UserRole, (a.id, p))
             item.setToolTip(p.path)
             self._project_list.addItem(item)

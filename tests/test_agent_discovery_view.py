@@ -85,6 +85,8 @@ def test_agent_discovery_switches_to_diagnosis_when_project_exists(monkeypatch, 
 
     try:
         assert view._diagnosis.isVisible()
+        assert 248 <= view._diagnosis.minimumHeight() <= 260
+        assert view._diagnosis.maximumHeight() <= 276
         assert not view._empty_state.isVisible()
         assert not view._project_list.isVisible()
         dock = view._diagnosis.findChild(_DiagnosisReadinessDock)
@@ -253,7 +255,7 @@ def test_project_memory_route_exposes_memory_index_strip(monkeypatch, tmp_path) 
         assert glyph is not None
         assert gate is not None
         assert route.objectName() == "ProjectMemoryRoute"
-        assert route.minimumHeight() >= 150
+        assert 128 <= route.minimumHeight() <= 142
         assert route.accessibleName() == "项目记忆路线: screen-copilot"
         assert route.uses_source_ports()
         assert gate.accessibleName() == "项目复盘路线启动门"
@@ -271,7 +273,7 @@ def test_project_memory_route_exposes_memory_index_strip(monkeypatch, tmp_path) 
         assert "src / Python" in strip._signature()
         assert strip.uses_source_ports()
         assert gate.uses_source_ports()
-        assert strip.minimumHeight() >= 46
+        assert 40 <= strip.minimumHeight() <= 44
     finally:
         route.close()
 
