@@ -1029,7 +1029,7 @@ class _AgentGlyph(QFrame):
         self.setAccessibleName(f"{agent_id} AI 记忆源节点")
         self.setAccessibleDescription(
             "统一的 debrief 来源画像, 用点阵源栅格、边缘掠光黑场、单光源孔径台、"
-            "背光孔径、协议签名、协议基因线、微型协议切片和校准线表示 agent 记忆入口"
+            "背光孔径、高对比识别平面、协议签名、协议基因线、微型协议切片和校准线表示 agent 记忆入口"
         )
         self.setToolTip("source portrait")
         self.setStyleSheet("background: transparent; border: none;")
@@ -1053,6 +1053,12 @@ class _AgentGlyph(QFrame):
         return True
 
     def uses_protocol_signature(self) -> bool:
+        return True
+
+    def uses_high_contrast_identity_plane(self) -> bool:
+        return True
+
+    def uses_signature_gene_lanes(self) -> bool:
         return True
 
     def uses_named_agent_protocol_signature(self) -> bool:
@@ -1222,6 +1228,7 @@ class _AgentGlyph(QFrame):
         self._paint_source_lattice(painter, port, intensity, phase)
         self._paint_protocol_rangefinder(painter, port, center, intensity, phase)
         self._paint_source_recognition_plane(painter, port, center, intensity, phase)
+        self._paint_high_contrast_identity_plane(painter, port, center, intensity, phase)
         self._draw_protocol_signature(painter, port, intensity, phase)
         paint_rotating_wire_geometry(
             painter,
@@ -1256,7 +1263,7 @@ class _AgentGlyph(QFrame):
 
         painter.save()
         painter.translate(center)
-        painter.scale(1.52, 1.52)
+        painter.scale(1.74, 1.74)
         painter.translate(-center)
         self._draw_protocol_sigil(painter, center, intensity)
         painter.restore()
@@ -1302,6 +1309,103 @@ class _AgentGlyph(QFrame):
             painter.setPen(QPen(QBrush(pulse), 1.1))
             painter.drawLine(QPointF(shell.left() + 6, rail_y - 0.3), QPointF(shell.right() - 7, rail_y - 0.3))
         painter.end()
+
+    def _paint_high_contrast_identity_plane(
+        self,
+        painter: QPainter,
+        port: QRectF,
+        center: QPointF,
+        intensity: float,
+        phase: float,
+    ) -> None:
+        accent = QColor(_agent_accent(self._agent_id))
+        seed = _agent_signature_seed(self._agent_id)
+        code = _agent_code(self._agent_id)
+        family = _agent_family_label(self._agent_id)
+        plane = QRectF(center.x() - 47.0, center.y() - 34.0, 94.0, 68.0)
+        core = QRectF(center.x() - 31.0, center.y() - 25.0, 62.0, 50.0)
+
+        painter.save()
+        base = QLinearGradient(plane.topLeft(), plane.bottomRight())
+        base.setColorAt(0.0, QColor(0, 0, 0, int(168 + intensity * 38)))
+        base.setColorAt(0.42, QColor(4, 5, 5, int(214 + intensity * 24)))
+        base.setColorAt(1.0, QColor(0, 0, 0, int(180 + intensity * 46)))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QBrush(base))
+        painter.drawRect(plane)
+
+        light = QLinearGradient(QPointF(plane.left(), plane.top() + 5.0), QPointF(plane.right(), plane.top() + 5.0))
+        light.setColorAt(0.0, QColor(255, 255, 255, 0))
+        light.setColorAt(0.34, QColor(246, 248, 250, int(18 + intensity * 38)))
+        light.setColorAt(0.54, _with_alpha(accent, int(18 + intensity * 44)))
+        light.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(QBrush(light), 0.72))
+        painter.drawLine(QPointF(plane.left() + 6.0, plane.top() + 5.0), QPointF(plane.right() - 6.0, plane.top() + 5.0))
+
+        floor = QLinearGradient(QPointF(plane.left(), plane.bottom() - 5.0), QPointF(plane.right(), plane.bottom() - 5.0))
+        floor.setColorAt(0.0, QColor(255, 255, 255, 0))
+        floor.setColorAt(0.42, _with_alpha(accent, int(10 + intensity * 28)))
+        floor.setColorAt(0.68, QColor(246, 248, 250, int(8 + intensity * 22)))
+        floor.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(floor), 0.56))
+        painter.drawLine(QPointF(plane.left() + 8.0, plane.bottom() - 5.0), QPointF(plane.right() - 8.0, plane.bottom() - 5.0))
+
+        _paint_field_brackets(
+            painter,
+            plane.adjusted(1.0, 1.0, -1.0, -1.0),
+            color=QColor(246, 248, 250, int(28 + intensity * 52)),
+            length=9.4,
+            width=0.48,
+        )
+        _paint_field_brackets(
+            painter,
+            core,
+            color=_with_alpha(accent, int(22 + intensity * 42)),
+            length=6.8,
+            width=0.42,
+        )
+
+        painter.setPen(QPen(QColor(246, 248, 250, int(9 + intensity * 18)), 0.38))
+        painter.drawLine(QPointF(port.left() + 8.0, center.y()), QPointF(plane.left(), center.y()))
+        painter.drawLine(QPointF(plane.right(), center.y()), QPointF(port.right() - 8.0, center.y()))
+
+        scan_t = 0.38 if theme.reduce_motion_enabled() else (phase + seed / 13.0) % 1.0
+        scan_x = core.left() + core.width() * scan_t
+        scan = QLinearGradient(QPointF(scan_x, core.top()), QPointF(scan_x, core.bottom()))
+        scan.setColorAt(0.0, QColor(255, 255, 255, 0))
+        scan.setColorAt(0.50, _with_alpha(accent, int(26 + intensity * 54)))
+        scan.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(scan), 0.52))
+        painter.drawLine(QPointF(scan_x, core.top() + 2.0), QPointF(scan_x, core.bottom() - 2.0))
+
+        base_bits = sum((index + 1) * ord(char) for index, char in enumerate(f"{profile_for_agent(self._agent_id).id}:{code}"))
+        painter.setPen(Qt.PenStyle.NoPen)
+        for index in range(9):
+            x = plane.left() + 11.0 + index * 8.6
+            bit = (base_bits >> index) & 0x07
+            height = 4.0 + bit * 1.05
+            top_y = plane.bottom() - 12.0 - height
+            active = index == seed % 9
+            painter.setBrush(_with_alpha(accent if active else theme.FG, int(20 + intensity * 30 + active * 34)))
+            painter.drawRect(QRectF(x, top_y, 1.2, height))
+
+        _draw_pixel_text(
+            painter,
+            QPointF(plane.left() + 7.0, plane.top() + 9.0),
+            family[:7],
+            scale=1,
+            color=_with_alpha(theme.FG_FAINT, int(84 + intensity * 50)),
+        )
+        code_size = _pixel_text_size(code, scale=1)
+        _draw_pixel_text(
+            painter,
+            QPointF(plane.right() - code_size.width() - 7.0, plane.bottom() - code_size.height() - 8.0),
+            code,
+            scale=1,
+            color=_with_alpha(theme.FG, int(102 + intensity * 92)),
+        )
+        painter.restore()
 
     def _paint_aperture_stage_lumen(
         self,

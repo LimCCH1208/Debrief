@@ -48,6 +48,7 @@ def test_agent_icon_cache_uses_source_aperture_codes(monkeypatch, tmp_path) -> N
         label = img.crop((196, 42, 246, 82))
         assert _visible_pixels(center) > 80, agent_id
         assert _visible_pixels(label) > 40, agent_id
+        assert _opaque_pixels(img.crop((58, 58, 198, 198))) > 12000, agent_id
 
 
 def test_unknown_agent_profile_generates_cache_icon(monkeypatch, tmp_path) -> None:
@@ -106,3 +107,7 @@ def test_agent_icon_fallbacks_use_hard_source_lattice() -> None:
 
 def _visible_pixels(img: Image.Image) -> int:
     return sum(1 for alpha in img.tobytes()[3::4] if alpha > 80)
+
+
+def _opaque_pixels(img: Image.Image) -> int:
+    return sum(1 for alpha in img.tobytes()[3::4] if alpha > 220)

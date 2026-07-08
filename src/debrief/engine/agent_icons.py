@@ -87,9 +87,9 @@ def _load_bold_font(font_size: int):
 
 def _draw_pil_sigil(d, code: str, cx: int, cy: int, unit: float) -> None:
     """Draw the same provider-neutral line language used by AgentDiscoveryView."""
-    hot = (246, 248, 250, 214)
-    dim = (246, 248, 250, 126)
-    ghost = (246, 248, 250, 72)
+    hot = (206, 208, 210, 255)
+    dim = (122, 123, 124, 255)
+    ghost = (70, 71, 72, 255)
     width = max(1, int(unit * 0.095))
 
     def pt(x: float, y: float) -> tuple[int, int]:
@@ -208,6 +208,16 @@ def _draw_pil_sigil(d, code: str, cx: int, cy: int, unit: float) -> None:
     polyline([(0, -0.92), (0, 0.92)], dim, max(1, width))
 
 
+def _on_black(rgb: tuple[int, int, int], alpha: int) -> tuple[int, int, int, int]:
+    bounded = max(0, min(255, int(alpha)))
+    return (
+        int(rgb[0] * bounded / 255),
+        int(rgb[1] * bounded / 255),
+        int(rgb[2] * bounded / 255),
+        255,
+    )
+
+
 def _make_letter_icon(color_rgb: tuple, text: str, size: int = 256) -> "Image.Image":
     """PIL 画 debrief 统一来源协议图标.
 
@@ -220,10 +230,12 @@ def _make_letter_icon(color_rgb: tuple, text: str, size: int = 256) -> "Image.Im
     d = ImageDraw.Draw(img)
 
     pad = int(size * 0.055)
+    light = (246, 248, 250)
+    accent = tuple(int(channel * 0.16 + 246 * 0.84) for channel in color_rgb[:3])
     d.rectangle(
         [(pad, pad), (size - pad, size - pad)],
-        fill=(1, 2, 4, 246),
-        outline=(245, 248, 250, 42),
+        fill=(1, 2, 4, 255),
+        outline=_on_black(light, 68),
         width=max(1, int(size * 0.008)),
     )
     bracket = int(size * 0.105)
@@ -233,8 +245,8 @@ def _make_letter_icon(color_rgb: tuple, text: str, size: int = 256) -> "Image.Im
         (pad, size - pad, 1, -1),
         (size - pad, size - pad, -1, -1),
     ):
-        d.line([(x0, y0), (x0 + sx * bracket, y0)], fill=(246, 248, 250, 74), width=max(1, int(size * 0.005)))
-        d.line([(x0, y0), (x0, y0 + sy * bracket)], fill=(246, 248, 250, 74), width=max(1, int(size * 0.005)))
+        d.line([(x0, y0), (x0 + sx * bracket, y0)], fill=_on_black(light, 92), width=max(1, int(size * 0.005)))
+        d.line([(x0, y0), (x0, y0 + sy * bracket)], fill=_on_black(light, 92), width=max(1, int(size * 0.005)))
 
     # Fine dot field: Nothing/Vercel cue without using noisy gradients.
     for col in range(12):
@@ -246,20 +258,19 @@ def _make_letter_icon(color_rgb: tuple, text: str, size: int = 256) -> "Image.Im
             alpha = 22 + ((col + row) % 4) * 10
             d.rectangle(
                 [(x - 1, y - 1), (x + 1, y + 1)],
-                fill=(238, 242, 245, alpha),
+                fill=_on_black((238, 242, 245), alpha),
             )
 
     cx = cy = size // 2
     r = int(size * 0.245)
-    accent = tuple(int(channel * 0.16 + 246 * 0.84) for channel in color_rgb[:3])
     core = [(cx - int(r * 1.12), cy - int(r * 0.86)), (cx + int(r * 1.12), cy + int(r * 0.86))]
-    d.rectangle(core, fill=(accent[0], accent[1], accent[2], 12), outline=(246, 248, 250, 108), width=max(1, int(size * 0.008)))
+    d.rectangle(core, fill=_on_black(accent, 22), outline=_on_black(light, 136), width=max(1, int(size * 0.008)))
     inner = [(cx - int(r * 0.58), cy - int(r * 0.42)), (cx + int(r * 0.58), cy + int(r * 0.42))]
-    d.rectangle(inner, outline=(246, 248, 250, 48), width=max(1, int(size * 0.005)))
+    d.rectangle(inner, outline=_on_black(light, 72), width=max(1, int(size * 0.005)))
     rail_y = cy - int(r * 0.66)
-    d.line([(cx - int(r * 1.00), rail_y), (cx + int(r * 1.00), rail_y)], fill=(accent[0], accent[1], accent[2], 104), width=max(1, int(size * 0.005)))
+    d.line([(cx - int(r * 1.00), rail_y), (cx + int(r * 1.00), rail_y)], fill=_on_black(accent, 124), width=max(1, int(size * 0.005)))
     rail_y = cy + int(r * 0.66)
-    d.line([(cx - int(r * 0.92), rail_y), (cx + int(r * 0.92), rail_y)], fill=(246, 248, 250, 74), width=max(1, int(size * 0.004)))
+    d.line([(cx - int(r * 0.92), rail_y), (cx + int(r * 0.92), rail_y)], fill=_on_black(light, 96), width=max(1, int(size * 0.004)))
 
     code = "".join(ch for ch in text.upper() if ch.isalnum())[:2] or "AI"
     _draw_pil_sigil(d, code, cx, cy, size * 0.115)
@@ -275,14 +286,14 @@ def _make_letter_icon(color_rgb: tuple, text: str, size: int = 256) -> "Image.Im
             (label_x, label_y),
             (size - pad, label_y + (bbox[3] - bbox[1]) + label_pad_y * 2),
         ],
-        fill=(0, 0, 0, 70),
-        outline=(246, 248, 250, 42),
+        fill=(0, 0, 0, 255),
+        outline=_on_black(light, 62),
         width=max(1, int(size * 0.004)),
     )
     d.text(
         (label_x + label_pad_x, label_y + label_pad_y - int(size * 0.002)),
         code,
-        fill=(246, 248, 250, 198),
+        fill=_on_black(light, 218),
         font=font,
     )
 
@@ -290,11 +301,11 @@ def _make_letter_icon(color_rgb: tuple, text: str, size: int = 256) -> "Image.Im
     y = size - int(size * 0.17)
     d.line(
         [(int(size * 0.20), y), (int(size * 0.80), y)],
-        fill=(246, 248, 250, 94),
+        fill=_on_black(light, 112),
         width=max(1, int(size * 0.006)),
     )
     for x in (int(size * 0.20), int(size * 0.50), int(size * 0.80)):
-        d.rectangle([(x - 3, y - 3), (x + 3, y + 3)], fill=(246, 248, 250, 132))
+        d.rectangle([(x - 3, y - 3), (x + 3, y + 3)], fill=_on_black(light, 154))
     return img
 
 

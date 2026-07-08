@@ -124,6 +124,7 @@ def test_agent_discovery_source_fields_do_not_use_orbit_or_glow_language() -> No
     assert "_draw_family_signature" in source
     assert "uses_protocol_signature" in source
     assert "_draw_protocol_signature" in source
+    assert "_paint_high_contrast_identity_plane" in source
     assert "_paint_protocol_rangefinder" in source
     assert "_paint_protocol_micro_tessellation" in source
     assert "_paint_edge_lit_signature_lens" in source
@@ -155,6 +156,8 @@ def test_agent_discovery_source_fields_do_not_use_orbit_or_glow_language() -> No
     assert "uses_source_ports" in source
     assert "uses_source_lattice" in source
     assert "uses_protocol_rangefinder" in source
+    assert "uses_high_contrast_identity_plane" in source
+    assert "uses_signature_gene_lanes" in source
     assert "uses_protocol_micro_tessellation" in source
     assert "uses_edge_lit_signature_lens" in source
     assert "uses_twinkling_star_specks" in source
@@ -338,6 +341,8 @@ def test_agent_source_cell_exposes_source_rail(monkeypatch, tmp_path) -> None:
         assert glyph.uses_reference_scale_source_portrait()
         assert glyph.uses_wire_volume_marker()
         assert glyph.uses_protocol_signature()
+        assert glyph.uses_high_contrast_identity_plane()
+        assert glyph.uses_signature_gene_lanes()
         assert glyph.uses_edge_lit_protocol_portrait()
         assert glyph.uses_dimensional_aperture_field()
         assert glyph.uses_protocol_rangefinder()
@@ -461,6 +466,8 @@ def test_agent_glyphs_have_named_protocol_signatures_for_new_sources(monkeypatch
             app.processEvents()
             assert glyph.uses_named_agent_protocol_signature()
             assert glyph.uses_protocol_signature()
+            assert glyph.uses_high_contrast_identity_plane()
+            assert glyph.uses_signature_gene_lanes()
             assert glyph.uses_source_portrait()
             assert glyph.uses_edge_lit_protocol_portrait()
             assert glyph.uses_dimensional_aperture_field()
