@@ -26,6 +26,7 @@ from PySide6.QtWidgets import (
 
 from . import theme
 from .agent_discovery_view import _PixelLabel, _draw_pixel_text, _pixel_text_size
+from .visual_helpers import paint_rotating_wire_geometry, paint_twinkling_star_specks
 
 
 _FLAG_NAME = "curriculum_v1"
@@ -577,6 +578,12 @@ class _TooltipBox(QFrame):
     def uses_motion_accents(self) -> bool:
         return True
 
+    def uses_twinkling_star_specks(self) -> bool:
+        return True
+
+    def uses_rotating_wire_geometry(self) -> bool:
+        return True
+
     def set_animation_phase(self, phase: float) -> None:
         self._phase = float(phase or 0.0) % 1.0
         self.update()
@@ -591,12 +598,27 @@ class _TooltipBox(QFrame):
         _paint_source_field(painter, rect, active=True, fill_alpha=11, edge_alpha=20)
         _paint_corner_brackets(painter, rect, color=_NODE_HOT, alpha=82, span=24, inset=8)
         _paint_guide_signal_specks(painter, rect.adjusted(14, 12, -14, -12), phase, density=0.54)
+        paint_twinkling_star_specks(
+            painter,
+            rect.adjusted(18.0, 16.0, -18.0, -16.0),
+            phase + 0.13,
+            density=18,
+            tone="#D6E8EE",
+            signal_alpha=6,
+        )
         if rect.width() > 360:
             _paint_guide_wire_volume(
                 painter,
                 QPointF(rect.right() - 50, rect.top() + 50),
                 10,
                 (phase + 0.42) % 1.0,
+            )
+            paint_rotating_wire_geometry(
+                painter,
+                QRectF(rect.right() - 84.0, rect.bottom() - 58.0, 38.0, 30.0),
+                phase + 0.27,
+                tone="#D6E8EE",
+                alpha=5,
             )
 
         painter.save()
@@ -698,6 +720,12 @@ class OnboardingOverlay(QWidget):
         self._reposition()
 
     def uses_source_ports(self) -> bool:
+        return True
+
+    def uses_twinkling_star_specks(self) -> bool:
+        return True
+
+    def uses_rotating_wire_geometry(self) -> bool:
         return True
 
     def showEvent(self, event):  # noqa: N802 - Qt override
@@ -858,12 +886,32 @@ class OnboardingOverlay(QWidget):
             painter.drawRect(QRectF(rect.left() + width * 0.12, y, width * 0.76, 0.8))
 
         _paint_guide_signal_specks(painter, rect.adjusted(24, 24, -24, -24), self._phase, density=0.46)
+        paint_twinkling_star_specks(
+            painter,
+            rect.adjusted(32.0, 28.0, -32.0, -28.0),
+            self._phase + 0.05,
+            density=36,
+            tone="#D6E8EE",
+            signal_alpha=7,
+        )
         if rect.width() > 520 and rect.height() > 340:
             _paint_guide_wire_volume(
                 painter,
                 QPointF(rect.right() - 52, rect.bottom() - 54),
                 15,
                 (self._phase + 0.66) % 1.0,
+            )
+            paint_rotating_wire_geometry(
+                painter,
+                QRectF(
+                    rect.left() + rect.width() * 0.62,
+                    rect.top() + rect.height() * 0.70,
+                    42.0,
+                    34.0,
+                ),
+                self._phase + 0.31,
+                tone="#D6E8EE",
+                alpha=6,
             )
 
         rail_rect = QRectF(rect.left() + 18, rect.top() + 18, min(268, rect.width() * 0.42), 22)
