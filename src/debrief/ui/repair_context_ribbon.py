@@ -1,4 +1,4 @@
-"""Spatial repair context ribbon for the code/chat workbench."""
+"""Spatial repair context ribbon for the code review workbench."""
 from __future__ import annotations
 
 import math
@@ -112,7 +112,7 @@ def _shorten(value: str, limit: int) -> str:
 
 
 class RepairContextRibbon(QFrame):
-    """A durable repair path for code evidence, chat, and practice."""
+    """A durable repair path for code evidence, review prompts, and practice."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -129,8 +129,8 @@ class RepairContextRibbon(QFrame):
         self._timer.timeout.connect(self._advance)
         self.setMinimumHeight(70)
         self.setMaximumHeight(76)
-        self.setAccessibleName("代码聊天修复上下文源线")
-        self.setToolTip("项目记忆、代码证据、AI 问答和练习固化的当前修复路径")
+        self.setAccessibleName("代码复盘修复上下文源线")
+        self.setToolTip("项目记忆、代码证据、证据追问和练习固化的当前修复路径")
         self.setStyleSheet("background: transparent;")
         self._update_accessibility()
 
@@ -282,7 +282,7 @@ class RepairContextRibbon(QFrame):
         labels = [
             ("项目记忆", self._project_path.name if self._project_path else "未接入", theme.DEBT_MUTED),
             ("代码证据", self._code_label(), theme.DEBT_PRIMARY),
-            ("AI 问答", "当前行上下文" if self._file_rel else "等待代码行", theme.ACCENT),
+            ("证据追问", "当前行上下文" if self._file_rel else "等待代码行", theme.ACCENT),
             ("练习固化", f"{self._concept_count or 0} 概念", theme.DEBT_RISK),
         ]
         span = max(1.0, right - left)

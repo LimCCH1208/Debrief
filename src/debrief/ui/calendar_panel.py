@@ -1692,7 +1692,7 @@ class _CalendarEmptyTrailState(QFrame):
         for label, value in (
             ("来源", "等待 AI 复盘"),
             ("记录", "日期 · 会话 · 概念"),
-            ("下一步", "回到代码或聊天完成一次复盘"),
+            ("下一步", "回到代码复盘完成一次证据追问"),
         ):
             item = QVBoxLayout()
             item.setContentsMargins(0, 0, 0, 0)

@@ -1149,7 +1149,7 @@ class _ChatReplaySignal(QFrame):
 
 
 class ChatPanel(QWidget):
-    """聊天面板。
+    """代码复盘追问面板。
 
     外部接口：
       • set_current_context(file_path, line, line_text) — 主窗口告知当前选中点
@@ -1218,7 +1218,7 @@ class ChatPanel(QWidget):
         composer_layout.setSpacing(7)
         composer_head = QHBoxLayout()
         composer_head.setSpacing(8)
-        composer_title = _PixelLabel("ASK WITH CODE", scale=1, color=theme.FG_FAINT)
+        composer_title = _PixelLabel("REVIEW INPUT", scale=1, color=theme.FG_FAINT)
         composer_head.addWidget(composer_title, 0)
         self._composer_route = _ComposerRouteStrip()
         composer_head.addWidget(self._composer_route, 1, Qt.AlignmentFlag.AlignVCenter)
@@ -1232,7 +1232,7 @@ class ChatPanel(QWidget):
         composer_body = QHBoxLayout()
         composer_body.setSpacing(8)
         self._input = _ChatInput()
-        self._input.setPlaceholderText("先在左侧点一行代码，再问 AI")
+        self._input.setPlaceholderText("先在左侧点一行代码，再发起证据追问")
         self._input.submitted.connect(self._on_user_submit)
         self._input_shell = _ComposerSourceField(self._input)
         self._input_shell.set_bound_line(None)
@@ -1330,7 +1330,7 @@ class ChatPanel(QWidget):
             self._composer.set_bound_line(None)
             self._composer_route.set_bound_line(None)
             self._input_shell.set_bound_line(None)
-            self._input.setPlaceholderText("先在左侧点一行代码，再问 AI")
+            self._input.setPlaceholderText("先在左侧点一行代码，再发起证据追问")
             return
         # Step 2 Part C: 行或文件变了, 老的 3 按钮源场不再适用, 清掉
         if (self._current_line != line) or (self._current_file_path != file_path):
@@ -1605,7 +1605,7 @@ class ChatPanel(QWidget):
             cur,
             eyebrow="你的问题",
             title=text,
-            body="debrief 会把这次追问接到当前代码证据上，而不是当成孤立聊天。",
+            body="debrief 会把这次追问接到当前代码证据上，而不是当成孤立提问。",
             meta=f"{self._current_evidence_meta()} · 等待 AI 复盘",
         )
         cur.movePosition(QTextCursor.MoveOperation.End)

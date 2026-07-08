@@ -487,10 +487,10 @@ def test_lesson_page_action_dock_emits_lesson_actions(monkeypatch) -> None:
     try:
         assert page._action_dock is not None
         assert page._action_dock.accessibleName() == "课程收束动作栏"
-        assert page._action_dock._ask_btn.text() == "问 AI"
+        assert page._action_dock._ask_btn.text() == "继续追问"
         assert page._action_dock._next_btn.text() == "归档并继续"
         assert isinstance(page._action_dock._ask_btn, _LessonCommandButton)
-        assert page._action_dock._ask_btn.accessibleName() == "继续向 AI 提问"
+        assert page._action_dock._ask_btn.accessibleName() == "继续追问本课证据"
         assert page._action_dock._ask_btn._mode == "ask"
         assert page._action_dock._ask_btn.uses_source_port()
         assert page._action_dock._path.uses_source_ports()
@@ -632,9 +632,9 @@ def test_lesson_page_retry_capped_uses_assist_field(monkeypatch) -> None:
         assert page._assist_field is not None
         assert page._assist_field.accessibleName() == "卡点求助交接源场"
         assert "卡了 2 道题" in page._assist_field._body.text()
-        assert page._assist_field._ask_btn.text() == "让 AI 讲思路"
+        assert page._assist_field._ask_btn.text() == "讲清思路"
         assert isinstance(page._assist_field._ask_btn, _LessonCommandButton)
-        assert page._assist_field._ask_btn.accessibleName() == "让 AI 讲解卡住的题目"
+        assert page._assist_field._ask_btn.accessibleName() == "讲解卡住的题目与证据"
         assert page._assist_field._ask_btn.uses_source_port()
         assert page._assist_field._path.uses_source_ports()
         assert "#FFFFFF" not in page._assist_field._ask_btn.styleSheet()

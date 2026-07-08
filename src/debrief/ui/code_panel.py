@@ -262,6 +262,7 @@ class CodeView(QPlainTextEdit):
         self.setFrameShape(QFrame.Shape.NoFrame)
         self.setMouseTracking(True)
         self.viewport().setMouseTracking(True)
+        self.setCursorWidth(2)
         self.setStyleSheet(_code_viewport_qss())
         f = QFont()
         families = [name.strip().strip('"') for name in theme.FONT_MONO.split(",")]
@@ -297,6 +298,9 @@ class CodeView(QPlainTextEdit):
     def uses_code_reading_field(self) -> bool:
         return True
 
+    def uses_code_focus_field(self) -> bool:
+        return self.cursorWidth() == 2
+
     def _on_cursor_changed(self):
         cur = self.textCursor()
         line = cur.blockNumber() + 1
@@ -318,9 +322,9 @@ class CodeView(QPlainTextEdit):
         cur_line = self.textCursor().blockNumber()
         if self._hovered_block_number is not None and self._hovered_block_number != cur_line:
             selections.append(
-                self._make_line_selection(self._hovered_block_number, QColor(255, 255, 255, 4))
+                self._make_line_selection(self._hovered_block_number, QColor(140, 183, 210, 5))
             )
-        selections.append(self._make_line_selection(cur_line, QColor(255, 255, 255, 7)))
+        selections.append(self._make_line_selection(cur_line, QColor(246, 248, 250, 8)))
         self.setExtraSelections(selections)
         # 行号区一并刷新，让冷白读线提示保持同步。
         self._line_number_area.update()
@@ -389,10 +393,12 @@ class CodeView(QPlainTextEdit):
                 if block_number == cur_line:
                     line_scan = QLinearGradient(QPointF(0, top), QPointF(lna_w, top))
                     line_scan.setColorAt(0.0, QColor(255, 255, 255, 0))
-                    line_scan.setColorAt(0.72, QColor(255, 255, 255, 9))
-                    line_scan.setColorAt(1.0, QColor(238, 242, 244, 14))
+                    line_scan.setColorAt(0.64, QColor(214, 232, 238, 10))
+                    line_scan.setColorAt(1.0, QColor(246, 248, 250, 17))
                     painter.fillRect(QRectF(0, top, lna_w, fm.height()), QBrush(line_scan))
-                    painter.fillRect(QRectF(lna_w - 3.2, top + 5.0, 1.2, fm.height() - 10.0), QColor(246, 248, 250, 118))
+                    marker = QColor(theme.ACCENT)
+                    marker.setAlpha(92)
+                    painter.fillRect(QRectF(lna_w - 3.2, top + 4.0, 1.4, fm.height() - 8.0), marker)
                 elif block_number == hovered_line:
                     painter.fillRect(0, top, lna_w, fm.height(), QColor(255, 255, 255, 4))
                 number = str(block_number + 1)
@@ -440,8 +446,9 @@ class CodeView(QPlainTextEdit):
             QPointF(rect.right() - rect.width() * 0.08, rect.bottom()),
         )
         field.setColorAt(0.0, QColor(255, 255, 255, 0))
-        field.setColorAt(0.34, QColor(229, 236, 241, 8))
-        field.setColorAt(0.58, QColor(160, 184, 198, 4))
+        field.setColorAt(0.28, QColor(246, 248, 250, 8))
+        field.setColorAt(0.54, QColor(214, 232, 238, 5))
+        field.setColorAt(0.76, QColor(183, 170, 132, 3))
         field.setColorAt(1.0, QColor(255, 255, 255, 0))
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QBrush(field))
@@ -495,6 +502,23 @@ class CodeView(QPlainTextEdit):
         caret = QRectF(self.cursorRect(self.textCursor()))
         if caret.isValid() and rect.contains(caret.center()):
             line_center_y = caret.center().y()
+            focus_lane = QRectF(rect.left() + 1.0, line_center_y - 13.0, rect.width() - 2.0, 26.0)
+            lane_wash = QLinearGradient(focus_lane.topLeft(), focus_lane.topRight())
+            lane_wash.setColorAt(0.0, QColor(255, 255, 255, 0))
+            lane_wash.setColorAt(0.12, QColor(214, 232, 238, 5))
+            lane_wash.setColorAt(0.70, QColor(246, 248, 250, 3))
+            lane_wash.setColorAt(1.0, QColor(255, 255, 255, 0))
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QBrush(lane_wash))
+            painter.drawRect(focus_lane)
+            lane_edge = QLinearGradient(QPointF(focus_lane.left() + 8, line_center_y - 12), QPointF(focus_lane.right() - 8, line_center_y - 12))
+            lane_edge.setColorAt(0.0, QColor(255, 255, 255, 0))
+            lane_edge.setColorAt(0.18, QColor(214, 232, 238, 15))
+            lane_edge.setColorAt(0.74, QColor(255, 255, 255, 5))
+            lane_edge.setColorAt(1.0, QColor(255, 255, 255, 0))
+            painter.setPen(QPen(QBrush(lane_edge), 0.46))
+            painter.drawLine(QPointF(focus_lane.left() + 8, line_center_y - 12), QPointF(focus_lane.right() - 8, line_center_y - 12))
+            painter.drawLine(QPointF(focus_lane.left() + 8, line_center_y + 12), QPointF(focus_lane.right() - 8, line_center_y + 12))
             signal = QLinearGradient(
                 QPointF(rect.left() + 8.0, line_center_y),
                 QPointF(rect.right() - 8.0, line_center_y),

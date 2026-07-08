@@ -26,7 +26,7 @@ def test_chat_panel_composer_scope_and_send(monkeypatch) -> None:
 
     try:
         assert panel._composer_scope.text() == "未绑定代码"
-        assert "先在左侧" in panel._input.placeholderText()
+        assert panel._input.placeholderText() == "先在左侧点一行代码，再发起证据追问"
         assert isinstance(panel._composer, _ChatComposerFrame)
         assert isinstance(panel._composer_route, _ComposerRouteStrip)
         assert isinstance(panel._input_shell, _ComposerSourceField)
@@ -290,6 +290,8 @@ def test_chat_panel_replay_signal_uses_hard_source_trace_language() -> None:
     assert "REPLAY SOURCE /" in source
     assert "add_user_replay_entry" in source
     assert "insertTable(1, 1" in source
+    assert "孤立聊天" not in source
+    assert "再问 AI" not in source
 
 
 def test_chat_panel_thinking_signal_respects_reduce_motion(monkeypatch) -> None:

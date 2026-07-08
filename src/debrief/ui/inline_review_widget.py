@@ -784,7 +784,7 @@ class _InlineReviewRecoveryField(QFrame):
         )
         copy.addWidget(self._message)
 
-        guidance = QLabel("检查模型连接后点「重试」，或切到右侧聊天继续问同一段。")
+        guidance = QLabel("检查模型连接后点「重试」，或回到本页复盘流继续追问同一段。")
         guidance.setWordWrap(True)
         guidance.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 11px;")
         copy.addWidget(guidance)
@@ -969,7 +969,7 @@ class InlineReviewWidget(QFrame):
     def append_error(self, message: str) -> None:
         self._answer.setVisible(False)
         self._set_status("失败", _NODE_WARN)
-        self._answer_label.setText("这次没有完成，可以重试或切到右侧聊天")
+        self._answer_label.setText("这次没有完成，可以重试或回到复盘流")
         self._signal.stop()
         self._input_slot.set_state("error")
         self._recovery_field.set_message(message)

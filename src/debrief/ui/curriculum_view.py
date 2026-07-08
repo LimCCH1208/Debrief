@@ -1852,7 +1852,7 @@ class CurriculumView(QWidget):
                 "title": "在同一页完成理解和验证",
                 "desc": (
                     "右侧把讲解、项目证据、段落追问和练习放在一条复盘流里。"
-                    "遇到不懂的段落，可以直接在原处问 AI。"
+                    "遇到不懂的段落，可以直接在原处发起证据追问。"
                 ),
                 "target_fn": lambda: self._lesson_page,
             },
@@ -1860,7 +1860,7 @@ class CurriculumView(QWidget):
                 "title": "需要时重新排课",
                 "desc": (
                     "项目变了，或课程顺序不合适，就让 AI 按当前代码和项目记忆重新生成。"
-                    "读课时可以继续回到 chat 追问。"
+                    "读课时也能回到本页复盘流，带着当前证据继续追问。"
                 ),
                 "target_fn": lambda: self._regen_btn,
             },

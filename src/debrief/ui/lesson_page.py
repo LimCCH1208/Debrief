@@ -637,7 +637,7 @@ class _LessonHintCommandButton(QPushButton):
 
 
 class _ParagraphWidget(_SourceFieldFrame):
-    """Step 2m: 单段 lesson 内容 + 段下方 「这段不懂? 问 AI」 按钮.
+    """Step 2m: 单段 lesson 内容 + 段下方「追问这一段」按钮.
 
     点按钮 → emit review_requested(段 md 原文), LessonPage 接收后在本 widget
     内部插入 InlineReviewWidget (通过 insert_review_widget()).
@@ -685,7 +685,7 @@ class _ParagraphWidget(_SourceFieldFrame):
         btn_row = QHBoxLayout()
         btn_row.setContentsMargins(0, 0, 0, 0)
         btn_row.addStretch(1)
-        self._review_btn = _ParagraphReviewCommandButton("问这一段")
+        self._review_btn = _ParagraphReviewCommandButton("追问这一段")
         self._review_btn.setAccessibleName("追问这一段讲解")
         self._review_btn.clicked.connect(self._on_review_clicked)
         btn_row.addWidget(self._review_btn)
@@ -699,7 +699,7 @@ class _ParagraphWidget(_SourceFieldFrame):
         if self._review_widget is not None:
             self._review_widget._input.setFocus()
             return self._review_widget
-        # 隐藏问 AI 按钮, 避免重复触发
+        # 隐藏追问按钮, 避免重复触发
         self._review_btn.hide()
         w = InlineReviewWidget(self)
         self._v.addWidget(w)
@@ -2507,8 +2507,8 @@ class _LessonActionDock(_SourceFieldFrame):
         actions.setSpacing(10)
         actions.addStretch(1)
 
-        self._ask_btn = _LessonCommandButton("问 AI", mode="ask")
-        self._ask_btn.setAccessibleName("继续向 AI 提问")
+        self._ask_btn = _LessonCommandButton("继续追问", mode="ask")
+        self._ask_btn.setAccessibleName("继续追问本课证据")
         self._ask_btn.clicked.connect(self.ask_requested.emit)
         actions.addWidget(self._ask_btn)
 
@@ -2544,7 +2544,7 @@ class _LessonActionDock(_SourceFieldFrame):
 class _LessonAssistPath(QWidget):
     """Static stuck-state handoff path."""
 
-    _NODES = ("卡点", "思路", "问 AI")
+    _NODES = ("卡点", "思路", "复盘")
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -2640,8 +2640,8 @@ class _LessonAssistField(_SourceFieldFrame):
         actions.setContentsMargins(0, 0, 0, 0)
         actions.addStretch(1)
 
-        self._ask_btn = _LessonCommandButton("让 AI 讲思路", mode="assist")
-        self._ask_btn.setAccessibleName("让 AI 讲解卡住的题目")
+        self._ask_btn = _LessonCommandButton("讲清思路", mode="assist")
+        self._ask_btn.setAccessibleName("讲解卡住的题目与证据")
         self._ask_btn.clicked.connect(self.ask_requested.emit)
         actions.addWidget(self._ask_btn)
         root.addLayout(actions)
@@ -3081,7 +3081,7 @@ class LessonPage(QWidget):
                 bar.clicked.connect(self.code_ref_clicked)
                 self._v.addWidget(bar)
 
-        # 解释 markdown — Step 2m: 按 ## 拆段, 每段 _ParagraphWidget 带 「💬 问 AI」 按钮.
+        # 解释 markdown — Step 2m: 按 ## 拆段, 每段 _ParagraphWidget 带段落追问按钮.
         # 旧版整块 QTextBrowser 渲染无法在段下挂 inline review widget, 这里换成 widget list.
         paragraphs = _split_md_into_paragraphs(detail.content_md or "(暂无解释)")
         for pmd in paragraphs:
@@ -3235,10 +3235,10 @@ class LessonPage(QWidget):
 
             QTimer.singleShot(800, _restore)
 
-    # ===================== Step 2m: 段落 inline review chat =====================
+    # ===================== Step 2m: 段落 inline review =====================
 
     def _on_review_requested(self, paragraph_md: str) -> None:
-        """段落 widget 的 💬 按钮被点击 — 在该段下方插入 InlineReviewWidget."""
+        """段落 widget 的追问按钮被点击 — 在该段下方插入 InlineReviewWidget."""
         sender = self.sender()
         if not isinstance(sender, _ParagraphWidget):
             return
@@ -3254,7 +3254,7 @@ class LessonPage(QWidget):
                             widget: InlineReviewWidget) -> None:
         """把 inline review 请求转给外层 — 带上 lesson 标题 + 全文 + widget 引用."""
         if self._current_spec is None or self._current_detail is None:
-            widget.append_error("当前 lesson 上下文丢了, 切回 chat 问吧")
+            widget.append_error("当前 lesson 上下文丢了, 回到课程复盘后再追问。")
             return
         self.inline_review_submitted.emit(
             self._current_spec.title or "",
