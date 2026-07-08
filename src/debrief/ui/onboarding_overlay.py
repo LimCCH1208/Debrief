@@ -26,7 +26,7 @@ from PySide6.QtWidgets import (
 
 from . import theme
 from .agent_discovery_view import _PixelLabel, _draw_pixel_text, _pixel_text_size
-from .visual_helpers import paint_rotating_wire_geometry, paint_twinkling_star_specks
+from .visual_helpers import paint_black_field_lumen, paint_rotating_wire_geometry, paint_twinkling_star_specks
 
 
 _FLAG_NAME = "curriculum_v1"
@@ -98,6 +98,7 @@ def _paint_source_field(
     active: bool = False,
     fill_alpha: int = 6,
     edge_alpha: int = 14,
+    phase: float = 0.0,
 ) -> None:
     base = QColor(theme.BG_PANEL)
     base.setAlpha(min(150, 62 + fill_alpha * 6 + (16 if active else 0)))
@@ -111,6 +112,14 @@ def _paint_source_field(
     source_layer.setColorAt(1.0, QColor(0, 0, 0, 34 if active else 24))
     painter.setBrush(QBrush(source_layer))
     painter.drawRect(rect.adjusted(0.35, 0.35, -0.35, -0.35))
+    paint_black_field_lumen(
+        painter,
+        rect.adjusted(1.2, 1.2, -1.2, -1.2),
+        phase,
+        tone="#D6E8EE",
+        intensity=0.42 if active else 0.28,
+        upper_bias=0.25,
+    )
 
     painter.setBrush(Qt.BrushStyle.NoBrush)
     painter.setPen(QPen(QColor(255, 255, 255, edge_alpha + (7 if active else 0)), 0.72))
@@ -292,6 +301,9 @@ class _GuideGlyph(QFrame):
     def uses_source_ports(self) -> bool:
         return True
 
+    def uses_black_field_lumen(self) -> bool:
+        return True
+
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)
         painter = QPainter(self)
@@ -305,6 +317,14 @@ class _GuideGlyph(QFrame):
         painter.setPen(QPen(_alpha(_NODE_MID, 68), 0.82))
         painter.setBrush(QBrush(source_layer))
         painter.drawRect(rect)
+        paint_black_field_lumen(
+            painter,
+            rect.adjusted(1.0, 1.0, -1.0, -1.0),
+            0.18,
+            tone="#D6E8EE",
+            intensity=0.34,
+            upper_bias=0.25,
+        )
         _paint_corner_brackets(painter, rect, alpha=76, span=7, inset=4)
 
         center = rect.center()
@@ -344,6 +364,9 @@ class _GuidePrimaryButton(QPushButton):
         self.setStyleSheet("QPushButton { background: transparent; border: none; }")
 
     def uses_source_ports(self) -> bool:
+        return True
+
+    def uses_black_field_lumen(self) -> bool:
         return True
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
@@ -407,6 +430,9 @@ class _GuideSkipCommandButton(QPushButton):
         self.setStyleSheet("QPushButton { background: transparent; border: none; }")
 
     def uses_source_ports(self) -> bool:
+        return True
+
+    def uses_black_field_lumen(self) -> bool:
         return True
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
@@ -578,6 +604,9 @@ class _TooltipBox(QFrame):
     def uses_motion_accents(self) -> bool:
         return True
 
+    def uses_black_field_lumen(self) -> bool:
+        return True
+
     def uses_twinkling_star_specks(self) -> bool:
         return True
 
@@ -595,7 +624,7 @@ class _TooltipBox(QFrame):
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
         phase = 0.0 if theme.reduce_motion_enabled() else self._phase
 
-        _paint_source_field(painter, rect, active=True, fill_alpha=11, edge_alpha=20)
+        _paint_source_field(painter, rect, active=True, fill_alpha=11, edge_alpha=20, phase=phase + 0.24)
         _paint_corner_brackets(painter, rect, color=_NODE_HOT, alpha=82, span=24, inset=8)
         _paint_guide_signal_specks(painter, rect.adjusted(14, 12, -14, -12), phase, density=0.54)
         paint_twinkling_star_specks(
@@ -720,6 +749,9 @@ class OnboardingOverlay(QWidget):
         self._reposition()
 
     def uses_source_ports(self) -> bool:
+        return True
+
+    def uses_black_field_lumen(self) -> bool:
         return True
 
     def uses_twinkling_star_specks(self) -> bool:
@@ -866,6 +898,14 @@ class OnboardingOverlay(QWidget):
                     painter.drawRect(x + drift % 4, y, 1, 1)
 
         width = rect.width()
+        paint_black_field_lumen(
+            painter,
+            rect.adjusted(12.0, 10.0, -12.0, -10.0),
+            self._phase + 0.09,
+            tone="#D6E8EE",
+            intensity=0.52,
+            upper_bias=0.21,
+        )
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.setPen(QPen(_alpha(_NODE_DIM, 26), 0.48))
         for x_factor in (0.16, 0.36, 0.58, 0.82):
