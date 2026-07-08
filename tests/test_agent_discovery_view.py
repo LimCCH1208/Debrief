@@ -120,6 +120,7 @@ def test_agent_discovery_source_fields_do_not_use_orbit_or_glow_language() -> No
     assert "_paint_source_lattice" in source
     assert "_paint_source_scan_spine" in source
     assert "uses_source_portrait" in source
+    assert "uses_reference_scale_source_portrait" in source
     assert "_draw_family_signature" in source
     assert "uses_protocol_signature" in source
     assert "_draw_protocol_signature" in source
@@ -146,6 +147,7 @@ def test_agent_discovery_source_fields_do_not_use_orbit_or_glow_language() -> No
     assert "_agent_memory_queue" in source
     assert "uses_micro_motion_details" in source
     assert "uses_live_memory_queue" in source
+    assert "uses_three_row_memory_queue" in source
     assert "uses_shared_dynamic_accents" in source
     assert "grazing" in source
     assert "uses_source_ports" in source
@@ -303,9 +305,11 @@ def test_agent_source_cell_exposes_source_rail(monkeypatch, tmp_path) -> None:
         assert rail is not None
         assert glyph is not None
         assert ring is not None
-        assert cell.width() == 520
-        assert cell.height() == 236
+        assert cell.width() == 548
+        assert cell.height() == 256
         assert cell.uses_expanded_source_tile()
+        assert cell.uses_reference_scale_source_portrait()
+        assert cell.uses_three_row_memory_queue()
         assert cell.uses_live_memory_queue()
         assert cell.uses_shared_dynamic_accents()
         assert cell.uses_black_field_lumen()
@@ -324,11 +328,12 @@ def test_agent_source_cell_exposes_source_rail(monkeypatch, tmp_path) -> None:
         assert "背光孔径" in glyph.accessibleDescription()
         assert "微型协议切片" in glyph.accessibleDescription()
         assert "校准线" in glyph.accessibleDescription()
-        assert glyph.width() == 154
+        assert glyph.width() == 184
         assert glyph.uses_source_ports()
         assert glyph.uses_source_lattice()
         assert glyph.uses_grazing_light_field()
         assert glyph.uses_source_portrait()
+        assert glyph.uses_reference_scale_source_portrait()
         assert glyph.uses_wire_volume_marker()
         assert glyph.uses_protocol_signature()
         assert glyph.uses_edge_lit_protocol_portrait()
