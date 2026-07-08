@@ -1965,6 +1965,140 @@ class _CheckpointNode(QFrame):
         painter.end()
 
 
+class _StepperProgressAperture(QFrame):
+    """Breathing source aperture for the current lesson checkpoint progress."""
+
+    def __init__(self, total: int, parent=None):
+        super().__init__(parent)
+        self._total = max(1, int(total or 1))
+        self._current = 0
+        self._phase = 0.0
+        self._timer = QTimer(self)
+        self._timer.setInterval(134)
+        self._timer.timeout.connect(self._advance)
+        self.setFixedSize(118, 48)
+        self.setAccessibleName("课程进度源场")
+        self._sync_accessibility()
+        self.setStyleSheet("background: transparent; border: none;")
+
+    def uses_source_ports(self) -> bool:
+        return True
+
+    def uses_breathing_progress_aperture(self) -> bool:
+        return True
+
+    def uses_micro_field_accents(self) -> bool:
+        return True
+
+    def set_step(self, index: int) -> None:
+        self._current = max(0, min(int(index or 0), self._total - 1))
+        self._sync_accessibility()
+        self.update()
+
+    def set_animation_phase(self, phase: float) -> None:
+        self._phase = float(phase or 0.0) % 1.0
+        self.update()
+
+    def showEvent(self, event):  # noqa: N802 - Qt override
+        super().showEvent(event)
+        if theme.reduce_motion_enabled():
+            self._timer.stop()
+            return
+        if not self._timer.isActive():
+            self._timer.start()
+
+    def hideEvent(self, event):  # noqa: N802 - Qt override
+        if self._timer.isActive():
+            self._timer.stop()
+        super().hideEvent(event)
+
+    def _advance(self) -> None:
+        if theme.reduce_motion_enabled():
+            self._timer.stop()
+            return
+        self.set_animation_phase(self._phase + 0.018)
+
+    def _sync_accessibility(self) -> None:
+        self.setAccessibleDescription(f"课程进度 {self._current + 1}/{self._total}")
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 2.5, -0.5, -2.5)
+        progress = (self._current + 1) / self._total
+        breath = 0.5 + 0.5 * math.sin(self._phase * math.tau)
+
+        base = QColor(theme.BG_PANEL)
+        base.setAlpha(214)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(base)
+        painter.drawRect(rect)
+
+        field = QLinearGradient(rect.topLeft(), rect.bottomRight())
+        field.setColorAt(0.0, QColor(255, 255, 255, 3 + int(breath * 2)))
+        field.setColorAt(0.44, QColor(174, 231, 255, 2 + int(breath * 2)))
+        field.setColorAt(1.0, QColor(0, 0, 0, 54))
+        painter.setBrush(QBrush(field))
+        painter.drawRect(rect)
+
+        _paint_signal_specks(
+            painter,
+            rect.adjusted(10.0, 8.0, -10.0, -8.0),
+            phase=(self._phase * 0.52 + progress * 0.17) % 1.0,
+            alpha=4 + int(breath * 4),
+            density=5,
+        )
+        _paint_wire_prism(
+            painter,
+            QPointF(rect.right() - 18.0, rect.center().y() + 1.5),
+            width=15.0,
+            height=9.5,
+            phase=(self._phase + progress * 0.31) % 1.0,
+            alpha=8 + int(breath * 7),
+        )
+
+        _paint_corner_frame(
+            painter,
+            rect,
+            alpha=18 + int(breath * 18),
+            corner=8.0,
+        )
+
+        top_span = rect.adjusted(7.0, 6.0, -7.0, -7.0)
+        active_w = max(4.0, top_span.width() * progress)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(246, 248, 250, 10))
+        painter.drawRect(QRectF(top_span.left(), top_span.top(), top_span.width(), 1.0))
+        painter.setBrush(QColor(246, 248, 250, 48 + int(breath * 20)))
+        painter.drawRect(QRectF(top_span.left(), top_span.top(), active_w, 1.2))
+
+        side_h = max(2.0, (top_span.height() - 8.0) * max(0.0, progress - 0.34) / 0.66)
+        painter.setBrush(QColor(174, 231, 255, 18 + int(breath * 14)))
+        painter.drawRect(QRectF(top_span.right() - 1.0, top_span.top(), 1.0, side_h))
+        painter.setBrush(QColor(246, 248, 250, 10 + int(breath * 10)))
+        painter.drawRect(QRectF(top_span.left(), top_span.bottom() - 1.0, top_span.width() * min(1.0, progress * 1.12), 1.0))
+
+        packet_x = top_span.left() + active_w * (0.18 + 0.64 * breath)
+        _paint_signal_pixel(
+            painter,
+            QPointF(packet_x, top_span.top() + 0.6),
+            1.8,
+            QColor(246, 248, 250, 82),
+        )
+
+        label = f"{self._current + 1:02d}/{self._total:02d}"
+        label_size = _pixel_text_size(label, scale=1)
+        _draw_pixel_text(
+            painter,
+            QPointF(rect.center().x() - label_size.width() / 2, rect.center().y() - label_size.height() / 2 + 1),
+            label,
+            scale=1,
+            color=QColor(246, 248, 250, 142),
+        )
+        painter.end()
+
+
 class _StepperBar(QFrame):
     """Static repair checkpoint rail for a lesson."""
 
@@ -2006,6 +2140,8 @@ class _StepperBar(QFrame):
             row.addWidget(node, 0)
             self._nodes.append(node)
         row.addStretch(1)
+        self._progress = _StepperProgressAperture(len(self.STEPS))
+        row.addWidget(self._progress, 0, Qt.AlignmentFlag.AlignVCenter)
         root.addLayout(row)
 
         self._caption = QLabel("")
@@ -2037,6 +2173,7 @@ class _StepperBar(QFrame):
             connector.setStyleSheet(
                 f"background: {fill}; border: none;"
             )
+        self._progress.set_step(self._current)
         self._caption.setText(self.CAPTIONS[self._current])
         self.setAccessibleDescription(self.CAPTIONS[self._current])
 

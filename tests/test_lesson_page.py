@@ -8,7 +8,7 @@ def test_stepper_bar_checkpoint_states(monkeypatch) -> None:
     from PySide6.QtWidgets import QApplication
 
     from debrief.ui import theme
-    from debrief.ui.lesson_page import _CheckpointSourcePort, _StepperBar
+    from debrief.ui.lesson_page import _CheckpointSourcePort, _StepperBar, _StepperProgressAperture
 
     app = QApplication.instance() or QApplication([])
     stepper = _StepperBar()
@@ -23,11 +23,18 @@ def test_stepper_bar_checkpoint_states(monkeypatch) -> None:
         assert stepper._nodes[0].accessibleName() == "课程检查点 01: 理解"
         assert stepper._nodes[0]._port.accessibleName() == "课程 source-port 检查点 01"
         assert stepper._nodes[0]._port.uses_source_port()
+        assert isinstance(stepper._progress, _StepperProgressAperture)
+        assert stepper._progress.accessibleName() == "课程进度源场"
+        assert stepper._progress.uses_source_ports()
+        assert stepper._progress.uses_breathing_progress_aperture()
+        assert stepper._progress.uses_micro_field_accents()
+        assert stepper._progress.accessibleDescription() == "课程进度 1/3"
 
         stepper.set_step(1)
         assert stepper._current == 1
         assert stepper._caption.text() == "当前检查点: 用练习验证概念"
         assert stepper.accessibleDescription() == "当前检查点: 用练习验证概念"
+        assert stepper._progress.accessibleDescription() == "课程进度 2/3"
         assert theme.STATUS_MASTERED in stepper._connectors[0].styleSheet()
 
         stepper.set_step(2)
@@ -62,8 +69,33 @@ def test_stepper_checkpoint_source_ports_do_not_use_orb_or_material_language() -
     ):
         assert token not in combined
     assert "class _CheckpointSourcePort" in combined
+    assert "class _StepperProgressAperture" in combined
+    assert "uses_breathing_progress_aperture" in combined
+    assert "uses_micro_field_accents" in combined
+    assert "_paint_signal_specks" in combined
+    assert "_paint_wire_prism" in combined
     assert "_port" in combined
     assert "uses_source_port" in combined
+
+
+def test_stepper_progress_aperture_respects_reduced_motion(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("DEBRIEF_REDUCE_MOTION", "1")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.lesson_page import _StepperProgressAperture
+
+    app = QApplication.instance() or QApplication([])
+    progress = _StepperProgressAperture(3)
+    progress.show()
+    app.processEvents()
+
+    try:
+        assert not progress._timer.isActive()
+        progress.set_animation_phase(0.64)
+        assert progress._phase == 0.64
+    finally:
+        progress.close()
 
 
 def test_lesson_signal_map_uses_source_ports(monkeypatch) -> None:
