@@ -24,7 +24,7 @@ from ..engine import project_namer
 from . import theme
 from .debt_map import repair_order, score_from_project_index
 from .project_intake_signal import ProjectIntakeSignal
-from .visual_helpers import paint_ambient_specks, paint_wire_prism
+from .visual_helpers import paint_ambient_specks, paint_micro_scene_accents, paint_wire_prism
 
 
 _DIAGNOSIS_AXES = (
@@ -1071,7 +1071,7 @@ class _AgentGlyph(QFrame):
         self._timer.timeout.connect(self._advance_phase)
         self.setFixedSize(_SOURCE_GLYPH_WIDTH, _SOURCE_GLYPH_HEIGHT)
         self.setAccessibleName(f"{agent_id} AI 记忆源节点")
-        self.setAccessibleDescription("统一的 debrief 来源画像, 用点阵源栅格、掠光黑场和协议签名表示 agent 记忆入口")
+        self.setAccessibleDescription("统一的 debrief 来源画像, 用点阵源栅格、边缘掠光黑场和协议签名表示 agent 记忆入口")
         self.setToolTip("source portrait")
         self.setStyleSheet("background: transparent; border: none;")
 
@@ -1095,6 +1095,12 @@ class _AgentGlyph(QFrame):
 
     def uses_named_agent_protocol_signature(self) -> bool:
         return _agent_has_named_protocol_signature(self._agent_id)
+
+    def uses_edge_lit_protocol_portrait(self) -> bool:
+        return True
+
+    def uses_dimensional_aperture_field(self) -> bool:
+        return True
 
     def set_active(self, active: bool) -> None:
         if self._active != active:
@@ -1157,6 +1163,7 @@ class _AgentGlyph(QFrame):
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QBrush(base_field))
         painter.drawRect(outer)
+        self._paint_dimensional_aperture_field(painter, outer, port, intensity, phase)
 
         if self._active or self._hovered:
             signal_wash = QLinearGradient(port.topLeft(), port.bottomRight())
@@ -1269,6 +1276,79 @@ class _AgentGlyph(QFrame):
             painter.setPen(QPen(QBrush(pulse), 1.1))
             painter.drawLine(QPointF(shell.left() + 6, rail_y - 0.3), QPointF(shell.right() - 7, rail_y - 0.3))
         painter.end()
+
+    def _paint_dimensional_aperture_field(
+        self,
+        painter: QPainter,
+        shell: QRectF,
+        port: QRectF,
+        intensity: float,
+        phase: float,
+    ) -> None:
+        accent = QColor(_agent_accent(self._agent_id))
+        seed = _agent_signature_seed(self._agent_id)
+        painter.save()
+        paint_micro_scene_accents(
+            painter,
+            shell.adjusted(5.0, 5.0, -8.0, -10.0),
+            phase + seed / 17.0,
+            density=12,
+            tone=accent,
+            signal_alpha=int(6 + intensity * 8),
+            prism=False,
+            scan=True,
+        )
+
+        edge_plane = QRectF(
+            port.left() - 7.0,
+            port.top() + port.height() * 0.18,
+            port.width() + 13.0,
+            port.height() * 0.52,
+        )
+        grazing = QLinearGradient(edge_plane.topLeft(), edge_plane.topRight())
+        grazing.setColorAt(0.0, QColor(255, 255, 255, 0))
+        grazing.setColorAt(0.26, QColor(246, 248, 250, int(5 + intensity * 12)))
+        grazing.setColorAt(0.50, QColor(accent.red(), accent.green(), accent.blue(), int(4 + intensity * 10)))
+        grazing.setColorAt(0.74, QColor(246, 248, 250, int(3 + intensity * 7)))
+        grazing.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QBrush(grazing))
+        painter.drawRect(edge_plane)
+
+        horizon_y = port.center().y() + math.sin(phase * math.tau + seed) * 1.5
+        horizon = QLinearGradient(QPointF(port.left() + 4.0, horizon_y), QPointF(port.right() - 5.0, horizon_y))
+        horizon.setColorAt(0.0, QColor(255, 255, 255, 0))
+        horizon.setColorAt(0.36, QColor(246, 248, 250, int(16 + intensity * 32)))
+        horizon.setColorAt(0.50, QColor(accent.red(), accent.green(), accent.blue(), int(18 + intensity * 30)))
+        horizon.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(QBrush(horizon), 0.82))
+        painter.drawLine(QPointF(port.left() + 4.0, horizon_y), QPointF(port.right() - 5.0, horizon_y))
+
+        painter.setPen(QPen(QColor(246, 248, 250, int(5 + intensity * 12)), 0.42))
+        left_anchor = QPointF(port.left() + 8.0, port.top() + 9.0)
+        right_anchor = QPointF(port.right() - 10.0, port.bottom() - 10.0)
+        for index, ratio in enumerate((0.22, 0.44, 0.66, 0.82)):
+            y = port.top() + port.height() * ratio
+            offset = math.sin(phase * math.tau * 0.68 + index + seed) * 1.8
+            painter.drawLine(
+                QPointF(left_anchor.x() + index * 3.4, y + offset),
+                QPointF(right_anchor.x() - index * 4.0, y - offset * 0.42),
+            )
+
+        for index, ratio in enumerate((0.16, 0.40, 0.64, 0.88)):
+            pulse = (1 + math.sin(phase * math.tau + seed + index * 0.9)) / 2
+            point = QPointF(
+                port.left() + port.width() * ratio,
+                port.top() + 7.0 + (index % 2) * 9.0,
+            )
+            _paint_signal_pixel(
+                painter,
+                point,
+                1.4 + pulse * 0.55,
+                QColor(246, 248, 250, int(20 + intensity * 38 + pulse * 16)),
+            )
+        painter.restore()
 
     def _paint_source_lattice(self, painter: QPainter, rect: QRectF, intensity: float, phase: float) -> None:
         painter.save()

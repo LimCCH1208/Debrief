@@ -21,6 +21,16 @@ def test_agent_icon_cache_uses_source_aperture_codes(monkeypatch, tmp_path) -> N
         "zcode": "ZC",
         "openclaw": "OC",
         "trae": "TR",
+        "zed": "ZD",
+        "augment": "AG",
+        "void": "VD",
+        "pearai": "PA",
+        "opencode": "OP",
+        "gemini_cli": "GC",
+        "crush": "CS",
+        "devin": "DV",
+        "jules": "JL",
+        "replit_agent": "RA",
     }
     for agent_id, code in expected_codes.items():
         assert agent_icons.AGENT_BRAND[agent_id]["display_text"] == code
@@ -65,7 +75,14 @@ def test_agent_profile_aliases_cover_more_ai_development_tools() -> None:
     assert profile_for_agent("open-claw").name == "OpenClaw"
     assert profile_for_agent("trae-ai").blurb == "AI IDE 开发轨迹"
     assert profile_for_agent("zed-ai").family == "ide"
+    assert profile_for_agent("augment-code").code == "AG"
+    assert profile_for_agent("void-ai").family == "ide"
+    assert profile_for_agent("pear-ai").id == "pearai"
+    assert profile_for_agent("open-code").family == "terminal"
     assert profile_for_agent("gemini-cli").family == "terminal"
+    assert profile_for_agent("devin-ai").family == "agent"
+    assert profile_for_agent("jules-ai").code == "JL"
+    assert profile_for_agent("replit").id == "replit_agent"
     assert profile_for_agent("unknown-protocol").family == "generic"
 
 
@@ -77,6 +94,9 @@ def test_agent_icon_fallbacks_use_hard_source_lattice() -> None:
     assert '"QD"' in source
     assert '"OC"' in source
     assert '"AD"' in source
+    assert '"ZD"' in source
+    assert '"GC"' in source
+    assert '"RA"' in source
     assert "d.rectangle" in source
     assert "d.line" in source
     assert "d.ellipse" not in source

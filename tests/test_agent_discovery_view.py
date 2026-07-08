@@ -127,6 +127,7 @@ def test_agent_discovery_source_fields_do_not_use_orbit_or_glow_language() -> No
     assert "_paint_signal_specks" in source
     assert "_paint_wire_volume" in source
     assert "paint_ambient_specks" in source
+    assert "paint_micro_scene_accents" in source
     assert "paint_wire_prism" in source
     assert "_agent_memory_queue" in source
     assert "uses_micro_motion_details" in source
@@ -304,6 +305,8 @@ def test_agent_source_cell_exposes_source_rail(monkeypatch, tmp_path) -> None:
         assert glyph.uses_source_portrait()
         assert glyph.uses_wire_volume_marker()
         assert glyph.uses_protocol_signature()
+        assert glyph.uses_edge_lit_protocol_portrait()
+        assert glyph.uses_dimensional_aperture_field()
         assert ring.accessibleName() == "Agent 项目记忆环"
         assert ring.uses_source_ports()
         assert "1 个可复盘项目" in ring.accessibleDescription()
@@ -366,7 +369,14 @@ def test_agent_source_cell_uses_extensible_agent_profiles(monkeypatch, tmp_path)
         assert _agent_code("super-agent-os") == "SA"
         assert _agent_family("qoder") == "ide"
         assert _agent_family("zed-ai") == "ide"
+        assert _agent_family("augment-code") == "ide"
+        assert _agent_family("void-ai") == "ide"
+        assert _agent_family("pear-ai") == "ide"
+        assert _agent_family("open-code") == "terminal"
         assert _agent_family("gemini-cli") == "terminal"
+        assert _agent_family("devin-ai") == "agent"
+        assert _agent_family("jules-ai") == "agent"
+        assert _agent_family("replit") == "agent"
         assert _agent_family("super-agent-os") == "agent"
         assert _agent_family_label("claude_code") == "CHAT"
         assert _agent_family_label("codex") == "WORKSPC"
@@ -409,6 +419,8 @@ def test_agent_glyphs_have_named_protocol_signatures_for_new_sources(monkeypatch
             assert glyph.uses_named_agent_protocol_signature()
             assert glyph.uses_protocol_signature()
             assert glyph.uses_source_portrait()
+            assert glyph.uses_edge_lit_protocol_portrait()
+            assert glyph.uses_dimensional_aperture_field()
         assert not fallback.uses_named_agent_protocol_signature()
     finally:
         for glyph in glyphs:
