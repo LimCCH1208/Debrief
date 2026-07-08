@@ -8,7 +8,7 @@ from PySide6.QtGui import QBrush, QColor, QFont, QLinearGradient, QPainter, QPai
 from PySide6.QtWidgets import QFrame
 
 from . import theme
-from .visual_helpers import paint_rotating_wire_geometry, paint_twinkling_star_specks
+from .visual_helpers import paint_black_field_lumen, paint_rotating_wire_geometry, paint_twinkling_star_specks
 
 
 def _alpha(color: str | QColor, value: int) -> QColor:
@@ -109,6 +109,9 @@ class ProjectIntakeSignal(QFrame):
         return True
 
     def uses_source_calibration_gate(self) -> bool:
+        return True
+
+    def uses_black_field_lumen(self) -> bool:
         return True
 
     def uses_twinkling_star_specks(self) -> bool:
@@ -212,6 +215,15 @@ class ProjectIntakeSignal(QFrame):
         source_field.setColorAt(1.0, QColor(255, 255, 255, 0))
         painter.setBrush(QBrush(source_field))
         painter.drawRect(rect.adjusted(0.6, 0.6, -0.6, -0.6))
+        phase = 0.0 if theme.reduce_motion_enabled() or not self._active else self._phase
+        paint_black_field_lumen(
+            painter,
+            rect.adjusted(1.4, 1.2, -1.4, -1.4),
+            phase + 0.18,
+            tone="#D6E8EE",
+            intensity=0.42 if self._compact else 0.56,
+            upper_bias=0.24,
+        )
 
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.setPen(QPen(QColor(255, 255, 255, 12 if self._active else 7), 0.62))
@@ -483,6 +495,14 @@ class ProjectIntakeSignal(QFrame):
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QBrush(field))
         painter.drawRect(rect.adjusted(4, 10, -4, -13))
+        paint_black_field_lumen(
+            painter,
+            rect.adjusted(6, 12, -6, -15),
+            self._phase + 0.41,
+            tone="#D6E8EE",
+            intensity=0.22 if self._compact else 0.32,
+            upper_bias=0.30,
+        )
         self._paint_source_calibration_gate(painter, rect.adjusted(7, 13, -7, -17))
 
         floor = QRectF(left - 8, rect.bottom() - (18 if self._compact else 24), span + 16, 11 if self._compact else 16)

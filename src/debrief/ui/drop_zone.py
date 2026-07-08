@@ -10,7 +10,7 @@ from PySide6.QtWidgets import QLabel, QVBoxLayout, QWidget
 from . import theme
 from .agent_discovery_view import _PixelLabel, _draw_pixel_text, _pixel_text_size
 from .project_intake_signal import ProjectIntakeSignal
-from .visual_helpers import paint_rotating_wire_geometry, paint_twinkling_star_specks
+from .visual_helpers import paint_black_field_lumen, paint_rotating_wire_geometry, paint_twinkling_star_specks
 
 
 _NODE_DIM = "#777F89"
@@ -114,6 +114,9 @@ class DropZone(QWidget):
     def uses_micro_spark_field(self) -> bool:
         return True
 
+    def uses_black_field_lumen(self) -> bool:
+        return True
+
     def uses_twinkling_star_specks(self) -> bool:
         return True
 
@@ -125,6 +128,9 @@ class DropZone(QWidget):
 
     def uses_source_calibration_gate(self) -> bool:
         return self._signal.uses_source_calibration_gate()
+
+    def uses_intake_signal_lumen(self) -> bool:
+        return self._signal.uses_black_field_lumen()
 
     def showEvent(self, event):  # noqa: N802 - Qt override
         super().showEvent(event)
@@ -176,6 +182,14 @@ class DropZone(QWidget):
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QBrush(field_wash))
         painter.drawRect(field)
+        paint_black_field_lumen(
+            painter,
+            field.adjusted(4.0, 3.0, -4.0, -4.0),
+            self._phase + 0.12,
+            tone="#D6E8EE",
+            intensity=0.64,
+            upper_bias=0.22,
+        )
 
         painter.setBrush(Qt.BrushStyle.NoBrush)
         top_scan = QLinearGradient(QPointF(field.left(), field.top()), QPointF(field.right(), field.top()))
