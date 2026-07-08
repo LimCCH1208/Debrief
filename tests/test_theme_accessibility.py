@@ -98,6 +98,7 @@ def test_visual_helpers_use_shared_starfield_and_wire_geometry() -> None:
 
     assert "def paint_twinkling_star_specks" in source
     assert "def paint_rotating_wire_geometry" in source
+    assert "def paint_black_field_lumen" in source
     assert "def paint_source_caret_emitter" in source
     assert "def paint_cursor_codex_reading_surface" in source
     assert "paint_micro_scene_accents" in source

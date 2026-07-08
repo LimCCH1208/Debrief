@@ -18,6 +18,7 @@ from . import theme
 from .agent_discovery_view import _PixelLabel, _draw_pixel_text, _pixel_text_size
 from .lesson_page import LessonPage
 from .visual_helpers import (
+    paint_black_field_lumen,
     paint_micro_scene_accents,
     paint_rotating_wire_geometry,
     paint_twinkling_star_specks,
@@ -1887,15 +1888,17 @@ class CurriculumView(QWidget):
         self._paint_curriculum_route_plane(painter, content)
         self._paint_curriculum_motion_accents(painter, content)
 
-        spacing = 44
+        spacing = 72
         phase_px = int(self._phase * spacing)
         for x in range(int(content.left()) - spacing + phase_px, int(content.right()) + spacing, spacing):
             for y in range(int(content.top()) + 4, int(content.bottom()), spacing):
                 shimmer = (1 + math.sin(self._phase * math.tau + x * 0.019 + y * 0.027)) / 2
-                alpha = 2 + int(shimmer * 5)
+                if shimmer < 0.42 and (x * 5 + y * 7) % 5:
+                    continue
+                alpha = 1 + int(shimmer * 4)
                 if (x * 5 + y * 7) % 17 == 0:
-                    alpha += 5
-                painter.setPen(QPen(QColor(255, 255, 255, min(alpha, 12)), 1))
+                    alpha += 3
+                painter.setPen(QPen(QColor(255, 255, 255, min(alpha, 7)), 1))
                 painter.drawPoint(QPointF(x, y))
 
         path = QPainterPath()
@@ -1917,6 +1920,9 @@ class CurriculumView(QWidget):
         return True
 
     def uses_curriculum_black_field(self) -> bool:
+        return True
+
+    def uses_black_field_lumen(self) -> bool:
         return True
 
     def uses_low_power_motion_accents(self) -> bool:
@@ -1952,6 +1958,15 @@ class CurriculumView(QWidget):
                 content.width() * 0.74,
                 content.height() * 0.22,
             )
+        )
+        phase = 0.0 if theme.reduce_motion_enabled() else self._phase
+        paint_black_field_lumen(
+            painter,
+            content.adjusted(8.0, 6.0, -8.0, -10.0),
+            phase + 0.11,
+            tone="#D6E8EE",
+            intensity=0.86,
+            upper_bias=0.18,
         )
 
         side = QLinearGradient(
@@ -1993,9 +2008,9 @@ class CurriculumView(QWidget):
             painter,
             content.adjusted(28.0, 22.0, -28.0, -30.0),
             phase + 0.09,
-            density=34,
+            density=24,
             tone="#D6E8EE",
-            signal_alpha=13,
+            signal_alpha=11,
         )
         self._paint_micro_constellation(painter, content, phase)
         paint_rotating_wire_geometry(

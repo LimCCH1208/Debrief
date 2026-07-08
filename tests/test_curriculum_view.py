@@ -88,6 +88,7 @@ def test_curriculum_sidebar_uses_repair_route_rows(monkeypatch) -> None:
         assert view._lesson_cards is view._lesson_rows
         assert view.uses_curriculum_route_plane()
         assert view.uses_curriculum_black_field()
+        assert view.uses_black_field_lumen()
         assert view.uses_low_power_motion_accents()
         assert view.uses_twinkling_star_specks()
         assert view.uses_rotating_wire_geometry()
@@ -380,6 +381,8 @@ def test_curriculum_view_source_ports_do_not_use_round_visual_language() -> None
     assert "uses_curriculum_route_plane" in source
     assert "_paint_curriculum_black_field" in source
     assert "uses_curriculum_black_field" in source
+    assert "paint_black_field_lumen" in source
+    assert "uses_black_field_lumen" in source
     assert "_paint_curriculum_motion_accents" in source
     assert "uses_low_power_motion_accents" in source
     assert "paint_micro_scene_accents" in source

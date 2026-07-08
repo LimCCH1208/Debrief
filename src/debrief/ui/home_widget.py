@@ -9,6 +9,7 @@ from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QWidget
 
 from . import theme
 from .visual_helpers import (
+    paint_black_field_lumen,
     paint_rotating_wire_geometry,
     paint_twinkling_star_specks,
 )
@@ -244,6 +245,9 @@ class HomeWidget(QFrame):
     def uses_slow_signal_motion(self) -> bool:
         return True
 
+    def uses_black_field_lumen(self) -> bool:
+        return True
+
     def uses_twinkling_star_specks(self) -> bool:
         return True
 
@@ -279,6 +283,14 @@ class HomeWidget(QFrame):
         painter.setPen(QPen(QColor(255, 255, 255, 12 if active else 8), 0.58))
         painter.setBrush(QBrush(source_field))
         painter.drawRect(rect)
+        paint_black_field_lumen(
+            painter,
+            rect.adjusted(1.0, 1.0, -1.0, -1.0),
+            phase + 0.44,
+            tone="#8CB7D2",
+            intensity=0.46 if active else 0.24,
+            upper_bias=0.26,
+        )
         paint_twinkling_star_specks(
             painter,
             rect.adjusted(18, 5, -18, -5),

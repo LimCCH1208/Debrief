@@ -4,7 +4,7 @@ from __future__ import annotations
 import math
 
 from PySide6.QtCore import QPointF, QRectF, Qt
-from PySide6.QtGui import QBrush, QColor, QLinearGradient, QPainter, QPen
+from PySide6.QtGui import QBrush, QColor, QLinearGradient, QPainter, QPainterPath, QPen
 
 from . import theme
 
@@ -126,6 +126,97 @@ def paint_rotating_wire_geometry(
     hot = QColor(tone)
     hot.setAlpha(min(180, alpha * 5))
     paint_signal_pixel(painter, hot_point, 1.6, hot)
+    painter.restore()
+
+
+def paint_black_field_lumen(
+    painter: QPainter,
+    rect: QRectF,
+    phase: float,
+    *,
+    tone: str | QColor = "#D6E8EE",
+    intensity: float = 1.0,
+    upper_bias: float = 0.20,
+) -> None:
+    """Paint restrained grazing light for deep black UI fields."""
+    if rect.width() < 48 or rect.height() < 32:
+        return
+
+    local_phase = float(phase or 0.0) % 1.0
+    strength = max(0.0, min(1.0, float(intensity)))
+    band_y = max(0.10, min(0.44, float(upper_bias)))
+    tone_color = QColor(tone)
+    painter.save()
+    painter.setPen(Qt.PenStyle.NoPen)
+
+    drift = math.sin(local_phase * math.tau * 0.22 + 0.31) * rect.width() * 0.018
+    upper_sheet = QPainterPath()
+    upper_sheet.moveTo(rect.left() + rect.width() * 0.02 + drift, rect.top() + rect.height() * 0.05)
+    upper_sheet.lineTo(rect.left() + rect.width() * 0.78 + drift, rect.top() + rect.height() * (band_y - 0.04))
+    upper_sheet.lineTo(rect.left() + rect.width() * 0.66 + drift, rect.top() + rect.height() * (band_y + 0.16))
+    upper_sheet.lineTo(rect.left() + rect.width() * 0.06 + drift, rect.top() + rect.height() * (band_y + 0.04))
+    upper_sheet.closeSubpath()
+
+    upper_light = QLinearGradient(
+        QPointF(rect.left(), rect.top() + rect.height() * 0.02),
+        QPointF(rect.right(), rect.top() + rect.height() * (band_y + 0.18)),
+    )
+    upper_light.setColorAt(0.0, QColor(255, 255, 255, 0))
+    upper_light.setColorAt(0.34, QColor(246, 248, 250, int(9 * strength)))
+    upper_light.setColorAt(
+        0.58,
+        QColor(tone_color.red(), tone_color.green(), tone_color.blue(), int(7 * strength)),
+    )
+    upper_light.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setBrush(QBrush(upper_light))
+    painter.drawPath(upper_sheet)
+
+    side_shift = math.cos(local_phase * math.tau * 0.18 + 0.74) * rect.width() * 0.014
+    side_sheet = QPainterPath()
+    side_sheet.moveTo(rect.right() - rect.width() * 0.34 + side_shift, rect.top() + rect.height() * 0.14)
+    side_sheet.lineTo(rect.right() - rect.width() * 0.03 + side_shift, rect.top() + rect.height() * 0.04)
+    side_sheet.lineTo(rect.right() - rect.width() * 0.01 + side_shift, rect.top() + rect.height() * 0.55)
+    side_sheet.lineTo(rect.right() - rect.width() * 0.22 + side_shift, rect.top() + rect.height() * 0.48)
+    side_sheet.closeSubpath()
+
+    side_light = QLinearGradient(
+        QPointF(rect.right() - rect.width() * 0.36, rect.top()),
+        QPointF(rect.right(), rect.top() + rect.height() * 0.58),
+    )
+    side_light.setColorAt(0.0, QColor(255, 255, 255, 0))
+    side_light.setColorAt(0.46, QColor(246, 248, 250, int(6 * strength)))
+    side_light.setColorAt(
+        0.70,
+        QColor(tone_color.red(), tone_color.green(), tone_color.blue(), int(5 * strength)),
+    )
+    side_light.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setBrush(QBrush(side_light))
+    painter.drawPath(side_sheet)
+
+    horizon_y = rect.top() + rect.height() * (0.58 + math.sin(local_phase * math.tau * 0.16) * 0.012)
+    horizon = QLinearGradient(QPointF(rect.left() + 18, horizon_y), QPointF(rect.right() - 18, horizon_y))
+    horizon.setColorAt(0.0, QColor(255, 255, 255, 0))
+    horizon.setColorAt(0.36, QColor(246, 248, 250, int(7 * strength)))
+    horizon.setColorAt(
+        0.68,
+        QColor(tone_color.red(), tone_color.green(), tone_color.blue(), int(8 * strength)),
+    )
+    horizon.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    painter.setPen(QPen(QBrush(horizon), 0.50))
+    painter.drawLine(QPointF(rect.left() + 18, horizon_y), QPointF(rect.right() - 18, horizon_y))
+
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing, False)
+    painter.setPen(Qt.PenStyle.NoPen)
+    for index in range(18):
+        pulse = (1 + math.sin(local_phase * math.tau * 0.72 + index * 0.69)) / 2
+        if pulse < 0.38 and index % 3:
+            continue
+        x = rect.left() + 14.0 + ((index * 83 + 19) % max(1, int(rect.width() - 28.0)))
+        y = rect.top() + 10.0 + ((index * 47 + 31) % max(1, int(rect.height() - 20.0)))
+        painter.setBrush(QColor(246, 248, 250, int((2 + pulse * 7) * strength)))
+        painter.drawRect(QRectF(x, y, 1.0, 1.0))
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
     painter.restore()
 
 
