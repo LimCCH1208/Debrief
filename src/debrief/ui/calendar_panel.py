@@ -20,7 +20,7 @@ from PySide6.QtWidgets import (
 
 from . import theme
 from .agent_discovery_view import _PixelLabel, _draw_pixel_text, _pixel_text_size
-from .visual_helpers import paint_rotating_wire_geometry, paint_twinkling_star_specks
+from .visual_helpers import paint_black_field_lumen, paint_rotating_wire_geometry, paint_twinkling_star_specks
 
 
 # 5 级强度色 (透明度递增): monochrome pixel-lab density, not category color.
@@ -97,6 +97,7 @@ def _paint_replay_source_field(
     active: bool = False,
     fill_alpha: int = 4,
     edge_alpha: int = 12,
+    phase: float = 0.0,
 ) -> None:
     base = QColor(theme.BG_ELEVATED if active else theme.BG_PANEL)
     base.setAlpha(min(168, 76 + fill_alpha * 7 + (34 if active else 0)))
@@ -110,6 +111,14 @@ def _paint_replay_source_field(
     field_wash.setColorAt(1.0, QColor(0, 0, 0, 28 if active else 20))
     painter.setBrush(QBrush(field_wash))
     painter.drawRect(rect.adjusted(0.4, 0.4, -0.4, -0.4))
+    paint_black_field_lumen(
+        painter,
+        rect.adjusted(1.2, 1.2, -1.2, -1.2),
+        phase,
+        tone="#D6E8EE",
+        intensity=0.44 if active else 0.28,
+        upper_bias=0.25,
+    )
 
     painter.setBrush(Qt.BrushStyle.NoBrush)
     painter.setPen(QPen(QColor(255, 255, 255, edge_alpha + (10 if active else 0)), 0.74))
@@ -176,6 +185,14 @@ def _paint_calendar_black_field(painter: QPainter, rect: QRectF, phase: float) -
             rect.width() * 0.80,
             rect.height() * 0.18,
         )
+    )
+    paint_black_field_lumen(
+        painter,
+        rect.adjusted(10.0, 8.0, -10.0, -10.0),
+        phase + 0.12,
+        tone="#D6E8EE",
+        intensity=0.60,
+        upper_bias=0.20,
     )
 
     lower = QLinearGradient(
@@ -339,6 +356,7 @@ class _DaySummaryCloseCommandButton(QPushButton):
             active=engaged,
             fill_alpha=10 if enabled else 4,
             edge_alpha=22 if enabled else 9,
+            phase=0.38 if engaged else 0.07,
         )
         if pressed:
             painter.setPen(Qt.PenStyle.NoPen)
@@ -378,6 +396,9 @@ class _DaySummaryCloseCommandButton(QPushButton):
         painter.end()
 
     def uses_source_port(self) -> bool:
+        return True
+
+    def uses_black_field_lumen(self) -> bool:
         return True
 
     def _paint_done_glyph(self, painter: QPainter, center: QPointF, enabled: bool) -> None:
@@ -421,6 +442,7 @@ class _DaySummaryRegenerateCommandButton(QPushButton):
             active=engaged,
             fill_alpha=9 if enabled else 4,
             edge_alpha=20 if enabled else 9,
+            phase=0.42 if engaged else 0.11,
         )
         if pressed:
             painter.setPen(Qt.PenStyle.NoPen)
@@ -460,6 +482,9 @@ class _DaySummaryRegenerateCommandButton(QPushButton):
         painter.end()
 
     def uses_source_port(self) -> bool:
+        return True
+
+    def uses_black_field_lumen(self) -> bool:
         return True
 
     def _paint_regen_glyph(self, painter: QPainter, center: QPointF, enabled: bool) -> None:
@@ -731,13 +756,16 @@ class _CalendarMetricRail(QFrame):
     def uses_source_ports(self) -> bool:
         return True
 
+    def uses_black_field_lumen(self) -> bool:
+        return True
+
     def paintEvent(self, ev):  # noqa: N802 - Qt override
         super().paintEvent(ev)
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
 
-        _paint_replay_source_field(painter, rect, fill_alpha=2, edge_alpha=7)
+        _paint_replay_source_field(painter, rect, fill_alpha=2, edge_alpha=7, phase=0.09)
 
         top_light = QLinearGradient(QPointF(rect.left() + 14, rect.top()), QPointF(rect.right() - 14, rect.top()))
         top_light.setColorAt(0.0, QColor(255, 255, 255, 0))
@@ -787,6 +815,9 @@ class _ReplaySignalStrip(QFrame):
     def uses_evidence_cadence_scanner(self) -> bool:
         return True
 
+    def uses_black_field_lumen(self) -> bool:
+        return True
+
     def uses_twinkling_star_specks(self) -> bool:
         return True
 
@@ -803,8 +834,8 @@ class _ReplaySignalStrip(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
 
-        _paint_replay_source_field(painter, rect, fill_alpha=2, edge_alpha=7)
         phase = 0.0 if theme.reduce_motion_enabled() else self._phase
+        _paint_replay_source_field(painter, rect, fill_alpha=2, edge_alpha=7, phase=phase + 0.16)
         paint_twinkling_star_specks(
             painter,
             rect.adjusted(12.0, 10.0, -12.0, -10.0),
@@ -974,6 +1005,9 @@ class _CalendarCompletionAperture(QFrame):
     def uses_completion_aperture_signal(self) -> bool:
         return True
 
+    def uses_black_field_lumen(self) -> bool:
+        return True
+
     def uses_twinkling_star_specks(self) -> bool:
         return True
 
@@ -993,8 +1027,8 @@ class _CalendarCompletionAperture(QFrame):
         message_ratio = min(1.0, messages / 420)
         breath = 0.5 + 0.5 * math.sin(self._phase * math.tau)
 
-        _paint_replay_source_field(painter, rect, fill_alpha=1, edge_alpha=6)
         phase = 0.0 if theme.reduce_motion_enabled() else self._phase
+        _paint_replay_source_field(painter, rect, fill_alpha=1, edge_alpha=6, phase=phase + 0.08)
         paint_twinkling_star_specks(
             painter,
             rect.adjusted(8.0, 7.0, -8.0, -7.0),
@@ -1070,6 +1104,7 @@ class HeatmapView(QWidget):
         self.setMaximumHeight(184)
         self.setMouseTracking(True)
         self._hover: tuple[int, int] | None = None
+        self._phase = 0.0
         self.setAccessibleName("复盘轨迹材料账本")
         self.setAccessibleDescription("等待复盘轨迹写入")
         self.setStyleSheet("background: transparent;")
@@ -1083,6 +1118,19 @@ class HeatmapView(QWidget):
 
     def uses_source_ports(self) -> bool:
         return True
+
+    def uses_black_field_lumen(self) -> bool:
+        return True
+
+    def uses_twinkling_star_specks(self) -> bool:
+        return True
+
+    def uses_rotating_wire_geometry(self) -> bool:
+        return True
+
+    def set_animation_phase(self, phase: float) -> None:
+        self._phase = float(phase or 0.0) % 1.0
+        self.update()
 
     def sizeHint(self) -> QSize:
         weeks = self._days_back // 7 + 1
@@ -1115,7 +1163,8 @@ class HeatmapView(QWidget):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         shell = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-        self._paint_replay_shell(p, shell)
+        phase = 0.0 if theme.reduce_motion_enabled() else self._phase
+        self._paint_replay_shell(p, shell, phase)
 
         weeks = self._days_back // 7 + 1
         cell, gap, left = self._grid_metrics()
@@ -1123,6 +1172,22 @@ class HeatmapView(QWidget):
         grid_bottom = self.HEADER_H + 7 * (cell + gap) - gap
         grid_rect = QRectF(left, grid_top, weeks * cell + (weeks - 1) * gap, 7 * cell + 6 * gap)
         self._paint_replay_floor(p, grid_rect, weeks, cell, gap)
+        paint_twinkling_star_specks(
+            p,
+            shell.adjusted(18.0, 12.0, -18.0, -12.0),
+            phase + 0.23,
+            density=18,
+            tone="#D6E8EE",
+            signal_alpha=4,
+        )
+        if shell.width() > 620 and shell.height() > 132:
+            paint_rotating_wire_geometry(
+                p,
+                QRectF(shell.right() - 86.0, shell.top() + 26.0, 42.0, 34.0),
+                phase + 0.61,
+                tone="#D6E8EE",
+                alpha=7,
+            )
 
         # 头部 月份标签
         p.setPen(QColor(theme.FG_FAINT))
@@ -1170,8 +1235,8 @@ class HeatmapView(QWidget):
 
         p.end()
 
-    def _paint_replay_shell(self, painter: QPainter, rect: QRectF) -> None:
-        _paint_replay_source_field(painter, rect, fill_alpha=1, edge_alpha=6)
+    def _paint_replay_shell(self, painter: QPainter, rect: QRectF, phase: float) -> None:
+        _paint_replay_source_field(painter, rect, fill_alpha=1, edge_alpha=6, phase=phase + 0.21)
 
         top_light = QLinearGradient(QPointF(rect.left() + 16, rect.top()), QPointF(rect.right() - 16, rect.top()))
         top_light.setColorAt(0.0, QColor(255, 255, 255, 0))
@@ -1724,6 +1789,9 @@ class _DaySummarySignalStrip(QFrame):
     def uses_source_ports(self) -> bool:
         return True
 
+    def uses_black_field_lumen(self) -> bool:
+        return True
+
     def uses_twinkling_star_specks(self) -> bool:
         return True
 
@@ -1767,6 +1835,14 @@ class _DaySummarySignalStrip(QFrame):
         painter.setPen(QPen(QColor(255, 255, 255, 24), 1))
         painter.drawRect(rect)
         phase = 0.0 if theme.reduce_motion_enabled() else self._phase
+        paint_black_field_lumen(
+            painter,
+            rect.adjusted(5.0, 4.0, -5.0, -4.0),
+            phase + 0.13,
+            tone="#D6E8EE",
+            intensity=0.35,
+            upper_bias=0.24,
+        )
         paint_twinkling_star_specks(
             painter,
             rect.adjusted(10.0, 8.0, -10.0, -8.0),
@@ -1882,6 +1958,9 @@ class _CalendarEmptyTrailSignal(QFrame):
     def uses_source_ports(self) -> bool:
         return True
 
+    def uses_black_field_lumen(self) -> bool:
+        return True
+
     def uses_twinkling_star_specks(self) -> bool:
         return True
 
@@ -1925,6 +2004,14 @@ class _CalendarEmptyTrailSignal(QFrame):
         painter.setPen(QPen(QColor(255, 255, 255, 26), 1))
         painter.drawRect(rect)
         phase = 0.0 if theme.reduce_motion_enabled() else self._phase
+        paint_black_field_lumen(
+            painter,
+            rect.adjusted(6.0, 5.0, -6.0, -5.0),
+            phase + 0.17,
+            tone="#D6E8EE",
+            intensity=0.42,
+            upper_bias=0.22,
+        )
         paint_twinkling_star_specks(
             painter,
             rect.adjusted(14.0, 10.0, -14.0, -10.0),
@@ -2103,8 +2190,11 @@ class _CalendarEmptyTrailState(QFrame):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-        _paint_replay_source_field(painter, rect, fill_alpha=2, edge_alpha=8)
+        _paint_replay_source_field(painter, rect, fill_alpha=2, edge_alpha=8, phase=0.18)
         painter.end()
+
+    def uses_black_field_lumen(self) -> bool:
+        return True
 
 
 class CalendarPanel(QWidget):
@@ -2184,6 +2274,9 @@ class CalendarPanel(QWidget):
     def uses_completion_aperture_signal(self) -> bool:
         return True
 
+    def uses_black_field_lumen(self) -> bool:
+        return True
+
     def uses_twinkling_star_specks(self) -> bool:
         return True
 
@@ -2209,6 +2302,7 @@ class CalendarPanel(QWidget):
         self._completion_aperture.set_animation_phase(self._ambient_phase)
         self._signal_strip.set_animation_phase(self._ambient_phase)
         self._empty_trail._signal.set_animation_phase(self._ambient_phase)
+        self._heatmap.set_animation_phase(self._ambient_phase)
         self.update()
 
     def _advance_ambient(self) -> None:
@@ -2239,7 +2333,7 @@ class CalendarPanel(QWidget):
             phase + 0.04,
             density=34,
             tone="#D6E8EE",
-            signal_alpha=7,
+            signal_alpha=9,
         )
         if content.width() > 560 and content.height() > 420:
             _paint_calendar_wire_volume(
@@ -2264,7 +2358,7 @@ class CalendarPanel(QWidget):
                 ),
                 phase + 0.31,
                 tone="#D6E8EE",
-                alpha=6,
+                alpha=9,
             )
 
         drift = int(phase * 42)

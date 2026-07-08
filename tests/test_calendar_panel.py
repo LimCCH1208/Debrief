@@ -98,6 +98,7 @@ def test_calendar_panel_updates_replay_signal(monkeypatch) -> None:
         assert panel.uses_calendar_black_field()
         assert panel.uses_calendar_motion_accents()
         assert panel.uses_completion_aperture_signal()
+        assert panel.uses_black_field_lumen()
         assert panel.uses_twinkling_star_specks()
         assert panel.uses_rotating_wire_geometry()
         assert panel._ambient_timer.isActive()
@@ -109,17 +110,20 @@ def test_calendar_panel_updates_replay_signal(monkeypatch) -> None:
         assert panel._completion_aperture.accessibleName() == "年度复盘完成度信号"
         assert panel._completion_aperture.uses_source_ports()
         assert panel._completion_aperture.uses_completion_aperture_signal()
+        assert panel._completion_aperture.uses_black_field_lumen()
         assert panel._completion_aperture.uses_twinkling_star_specks()
         assert panel._completion_aperture.uses_rotating_wire_geometry()
         assert "活跃 2/365 天" in panel._completion_aperture.accessibleDescription()
         assert "38 条证据片段" in panel._completion_aperture.accessibleDescription()
         assert panel._signal_strip.uses_source_ports()
         assert panel._signal_strip.uses_evidence_cadence_scanner()
+        assert panel._signal_strip.uses_black_field_lumen()
         assert panel._signal_strip.uses_twinkling_star_specks()
         assert panel._signal_strip.uses_rotating_wire_geometry()
         assert "38 条证据片段" in panel._signal_strip.accessibleDescription()
         assert panel._metric_rail.accessibleName() == "复盘摘要索引带"
         assert panel._metric_rail.uses_source_ports()
+        assert panel._metric_rail.uses_black_field_lumen()
         assert "38 条证据片段" in panel._metric_rail.accessibleDescription()
         assert "5 个复盘段落" in panel._metric_rail.accessibleDescription()
         assert panel._active_metric.uses_source_ports()
@@ -127,6 +131,10 @@ def test_calendar_panel_updates_replay_signal(monkeypatch) -> None:
         assert panel._active_metric.accessibleDescription() == "活跃天数: 2"
         assert panel._heatmap.accessibleName() == "复盘轨迹材料账本"
         assert panel._heatmap.uses_source_ports()
+        assert panel._heatmap.uses_black_field_lumen()
+        assert panel._heatmap.uses_twinkling_star_specks()
+        assert panel._heatmap.uses_rotating_wire_geometry()
+        assert panel._heatmap._phase == 0.37
         assert panel._heatmap.accessibleDescription() == "2 个活跃复盘日, 1 个已生成总结"
         assert max(panel._signal_strip._samples) == 30
         assert panel._signal_strip._metrics["peak_day"] == "2026-07-03"
@@ -154,8 +162,10 @@ def test_calendar_panel_empty_history_uses_replay_trail_state(monkeypatch) -> No
     try:
         assert panel._empty_trail.isVisible()
         assert panel._empty_trail.accessibleName() == "复盘轨迹空状态"
+        assert panel._empty_trail.uses_black_field_lumen()
         assert panel._empty_trail._signal.accessibleName() == "复盘轨迹接入信号"
         assert panel._empty_trail._signal.uses_source_ports()
+        assert panel._empty_trail._signal.uses_black_field_lumen()
         assert panel._empty_trail._signal.uses_twinkling_star_specks()
         assert panel._empty_trail._signal.uses_rotating_wire_geometry()
         assert panel._empty_trail._signal._timer.isActive()
@@ -218,6 +228,7 @@ def test_day_summary_dialog_exposes_replay_evidence(monkeypatch) -> None:
         assert dialog._summary_metric._value.text() == "已生成"
         assert dialog._day_strip.accessibleName() == "单日复盘证据源线"
         assert dialog._day_strip.uses_source_ports()
+        assert dialog._day_strip.uses_black_field_lumen()
         assert dialog._day_strip.uses_twinkling_star_specks()
         assert dialog._day_strip.uses_rotating_wire_geometry()
         assert dialog._day_strip._summary_ready is True
@@ -226,12 +237,14 @@ def test_day_summary_dialog_exposes_replay_evidence(monkeypatch) -> None:
         assert dialog._regen.objectName() == "daySummaryRegenerateButton"
         assert dialog._regen.accessibleName() == "重新生成单日复盘"
         assert dialog._regen.uses_source_port()
+        assert dialog._regen.uses_black_field_lumen()
         assert "refresh-cw" not in dialog._regen.styleSheet()
         assert "border: 1px solid" not in dialog._regen.styleSheet()
         assert "#30343B" not in dialog._regen.styleSheet()
         assert isinstance(dialog._close_btn, _DaySummaryCloseCommandButton)
         assert dialog._close_btn.objectName() == "daySummaryCloseButton"
         assert dialog._close_btn.uses_source_port()
+        assert dialog._close_btn.uses_black_field_lumen()
         assert "#F1F3F5" not in dialog._close_btn.styleSheet()
         assert "#FFFFFF" not in dialog._close_btn.styleSheet()
         assert "#090A0C" not in dialog._close_btn.styleSheet()
@@ -356,6 +369,8 @@ def test_calendar_panel_source_ports_do_not_use_round_glow_language() -> None:
     assert "uses_evidence_cadence_scanner" in source
     assert "paint_twinkling_star_specks" in source
     assert "paint_rotating_wire_geometry" in source
+    assert "paint_black_field_lumen" in source
+    assert "uses_black_field_lumen" in source
     assert "uses_twinkling_star_specks" in source
     assert "uses_rotating_wire_geometry" in source
     assert "#111316" not in source
