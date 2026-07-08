@@ -41,6 +41,7 @@ def test_home_widget_updates_shell_pulse(monkeypatch) -> None:
         assert widget.uses_twinkling_star_specks()
         assert widget.uses_rotating_wire_geometry()
         assert widget.uses_quiet_shell_memory_pulse()
+        assert widget.uses_quiet_system_chrome()
         assert widget._rank_label.text() == "6 kyu"
         assert widget._xp_label.text() == "525 XP"
         assert widget._progress._progress == 6
@@ -129,6 +130,7 @@ def test_home_widget_source_field_language() -> None:
     assert "uses_twinkling_star_specks" in source
     assert "uses_rotating_wire_geometry" in source
     assert "uses_quiet_shell_memory_pulse" in source
+    assert "uses_quiet_system_chrome" in source
     assert "paint_black_field_lumen" in source
     assert "paint_twinkling_star_specks" in source
     assert "paint_rotating_wire_geometry" in source
