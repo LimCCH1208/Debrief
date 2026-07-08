@@ -247,14 +247,43 @@ def profile_for_agent(agent_id: str | None, name: str | None = None) -> AgentPro
         return profile
 
     display_name = _display_name(name or agent_id or normalized)
+    family = _infer_family(normalized, display_name)
     return AgentProfile(
         id=normalized,
         name=display_name,
         code=_derive_code(display_name),
         accent=_accent_for_unknown(normalized),
-        blurb=f"{display_name} 项目记忆来源",
-        family="generic",
+        blurb=_blurb_for_family(display_name, family),
+        family=family,
     )
+
+
+def _infer_family(agent_id: str, display_name: str) -> str:
+    text = f"{agent_id} {display_name}".lower()
+    if any(token in text for token in ("qoder", "zcode", "zed", "trae", "cursor", "windsurf", "void", "pear", "augment", "ide", "editor")):
+        return "ide"
+    if any(token in text for token in ("cli", "terminal", "shell", "aider", "gemini", "crush", "opencode")):
+        return "terminal"
+    if any(token in text for token in ("copilot", "assistant", "tabnine", "completion")):
+        return "assistant"
+    if any(token in text for token in ("extension", "plugin", "continue")):
+        return "extension"
+    if any(token in text for token in ("open", "claw", "fork")):
+        return "open"
+    if any(token in text for token in ("agent", "cline", "roo", "jules", "devin", "os")):
+        return "agent"
+    return "generic"
+
+
+def _blurb_for_family(display_name: str, family: str) -> str:
+    return {
+        "ide": "AI IDE 开发轨迹",
+        "terminal": "终端协作轨迹",
+        "assistant": "代码智能体记忆",
+        "extension": "编辑器扩展记忆",
+        "open": "开源 agent 轨迹",
+        "agent": "任务代理记忆",
+    }.get(family, f"{display_name} 项目记忆来源")
 
 
 def _display_name(value: str) -> str:

@@ -1065,6 +1065,9 @@ class _AgentGlyph(QFrame):
     def uses_wire_volume_marker(self) -> bool:
         return True
 
+    def uses_protocol_signature(self) -> bool:
+        return True
+
     def set_active(self, active: bool) -> None:
         if self._active != active:
             self._active = active
@@ -1163,6 +1166,7 @@ class _AgentGlyph(QFrame):
             painter.drawLine(QPointF(port.left() + 5, y), QPointF(port.right() - 5, y))
 
         self._paint_source_lattice(painter, port, intensity, phase)
+        self._draw_protocol_signature(painter, port, intensity, phase)
         _paint_wire_volume(
             painter,
             QPointF(port.left() + port.width() * 0.74, port.top() + port.height() * 0.39),
@@ -1494,6 +1498,36 @@ class _AgentGlyph(QFrame):
             painter.setPen(QPen(dim, 0.70))
             painter.drawLine(QPointF(center.x() - 11, center.y()), QPointF(center.x() + 11, center.y()))
             painter.drawLine(QPointF(center.x(), center.y() - 11), QPointF(center.x(), center.y() + 11))
+
+    def _draw_protocol_signature(self, painter: QPainter, rect: QRectF, intensity: float, phase: float) -> None:
+        painter.save()
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, False)
+        seed = _agent_signature_seed(self._agent_id)
+        family = _agent_family(self._agent_id)
+        code = _agent_code(self._agent_id)
+        base = sum((index + 3) * ord(char) for index, char in enumerate(f"{family}:{code}:{seed}"))
+        left = rect.right() - 38.0
+        bottom = rect.bottom() - 11.0
+        hot = QColor(246, 248, 250, int(30 + intensity * 62))
+        dim = QColor(246, 248, 250, int(12 + intensity * 26))
+
+        painter.setPen(Qt.PenStyle.NoPen)
+        for index in range(7):
+            bit = (base >> index) & 0x07
+            height = 2.0 + bit * 1.35
+            shimmer = 0.0 if theme.reduce_motion_enabled() else math.sin(phase * math.tau + seed + index * 0.7)
+            x = left + index * 4.6
+            y = bottom - height + shimmer * 0.55
+            painter.setBrush(hot if index == seed % 7 else dim)
+            painter.drawRect(QRectF(x, y, 1.3, height))
+
+        lane_y = rect.top() + 7.5 + (seed % 5) * 2.6
+        painter.setPen(QPen(QColor(246, 248, 250, int(10 + intensity * 18)), 0.42))
+        painter.drawLine(QPointF(rect.right() - 44.0, lane_y), QPointF(rect.right() - 11.0, lane_y))
+        packet_t = 0.24 if theme.reduce_motion_enabled() else (phase + seed * 0.041) % 1.0
+        packet_x = rect.right() - 44.0 + 33.0 * packet_t
+        _paint_signal_pixel(painter, QPointF(packet_x, lane_y), 1.55, hot)
+        painter.restore()
 
     def _draw_debrief_aperture_core(self, painter: QPainter, center: QPointF, intensity: float) -> None:
         """Shared Debrief source core behind every provider-specific sigil."""

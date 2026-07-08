@@ -120,6 +120,8 @@ def test_agent_discovery_source_fields_do_not_use_orbit_or_glow_language() -> No
     assert "_paint_source_scan_spine" in source
     assert "uses_source_portrait" in source
     assert "_draw_family_signature" in source
+    assert "uses_protocol_signature" in source
+    assert "_draw_protocol_signature" in source
     assert "uses_agentic_black_field" in source
     assert "_paint_agentic_black_field" in source
     assert "_paint_signal_specks" in source
@@ -288,6 +290,7 @@ def test_agent_source_cell_exposes_source_rail(monkeypatch, tmp_path) -> None:
         assert glyph.uses_grazing_light_field()
         assert glyph.uses_source_portrait()
         assert glyph.uses_wire_volume_marker()
+        assert glyph.uses_protocol_signature()
         assert ring.accessibleName() == "Agent 项目记忆环"
         assert ring.uses_source_ports()
         assert "1 个可复盘项目" in ring.accessibleDescription()
@@ -345,6 +348,9 @@ def test_agent_source_cell_uses_extensible_agent_profiles(monkeypatch, tmp_path)
         assert _agent_code("trae-ai") == "TR"
         assert _agent_code("super-agent-os") == "SA"
         assert _agent_family("qoder") == "ide"
+        assert _agent_family("zed-ai") == "ide"
+        assert _agent_family("gemini-cli") == "terminal"
+        assert _agent_family("super-agent-os") == "agent"
         assert _agent_family_label("claude_code") == "CHAT"
         assert _agent_family_label("codex") == "WORKSPC"
         assert _agent_family("open-claw") == "open"

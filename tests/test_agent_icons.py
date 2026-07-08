@@ -48,6 +48,8 @@ def test_unknown_agent_profile_generates_cache_icon(monkeypatch, tmp_path) -> No
     assert profile.name == "Super Agent OS"
     assert profile.code == "SA"
     assert profile.accent.startswith("#")
+    assert profile.family == "agent"
+    assert profile.blurb == "任务代理记忆"
 
     path = agent_icons.ensure_icon("super-agent-os", force=True)
     assert path.name == "super_agent_os.png"
@@ -62,6 +64,9 @@ def test_agent_profile_aliases_cover_more_ai_development_tools() -> None:
     assert profile_for_agent("z-code").id == "zcode"
     assert profile_for_agent("open-claw").name == "OpenClaw"
     assert profile_for_agent("trae-ai").blurb == "AI IDE 开发轨迹"
+    assert profile_for_agent("zed-ai").family == "ide"
+    assert profile_for_agent("gemini-cli").family == "terminal"
+    assert profile_for_agent("unknown-protocol").family == "generic"
 
 
 def test_agent_icon_fallbacks_use_hard_source_lattice() -> None:
