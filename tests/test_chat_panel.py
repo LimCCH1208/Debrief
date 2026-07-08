@@ -26,7 +26,7 @@ def test_chat_panel_composer_scope_and_send(monkeypatch) -> None:
 
     try:
         assert panel._composer_scope.text() == "未绑定代码"
-        assert panel._input.placeholderText() == "先在左侧选择代码证据，再输入复盘问题"
+        assert panel._input.placeholderText() == "先在左侧选择代码证据，再输入复盘提问"
         assert panel._input.accessibleName() == "代码证据复盘输入框"
         assert panel._input.uses_evidence_review_prompt()
         assert isinstance(panel._composer, _ChatComposerFrame)
@@ -60,9 +60,9 @@ def test_chat_panel_composer_scope_and_send(monkeypatch) -> None:
         assert panel._quick_btn.isEnabled()
         assert panel._quick_btn.accessibleName() == "解释第 12 行"
         assert panel._composer.accessibleDescription() == "输入台已绑定第 12 行代码证据"
-        assert panel._composer_route.accessibleDescription() == "第 12 行代码证据 -> 复盘问题 -> AI 讲解"
+        assert panel._composer_route.accessibleDescription() == "第 12 行代码证据 -> 复盘提问 -> AI 讲解"
         assert panel._input_shell.accessibleDescription() == "输入已绑定第 12 行代码证据"
-        assert panel._input.placeholderText() == "复盘这行代码证据，Enter 发送，Shift+Enter 换行"
+        assert panel._input.placeholderText() == "把复盘提问绑定到这行代码，Enter 发送，Shift+Enter 换行"
 
         panel._input.setPlainText("为什么这里要 await？")
         panel._submit_input_text()
@@ -179,7 +179,7 @@ def test_chat_panel_empty_reply_uses_recovery_source_article(monkeypatch) -> Non
         assert "REPLAY SOURCE / ERR" in plain
         assert "复盘未形成" in plain
         assert "AI 这次没有返回可读内容" in plain
-        assert "代码证据 → 问题 → 复盘" in plain
+        assert "代码证据 → 复盘提问 → 复盘" in plain
         assert "(AI 这次没生成回复" not in plain
         assert not panel._thinking_signal.isVisible()
     finally:
@@ -299,6 +299,10 @@ def test_chat_panel_replay_signal_uses_hard_source_trace_language() -> None:
         "用户问题",
         "聊天区",
         "CODE - QUESTION - REVIEW",
+        "代码证据 → 问题 → 复盘",
+        "复盘问题",
+        "这里会把证据、问题",
+        "这次问题",
     )
     for term in banned_terms:
         assert term not in source
@@ -310,9 +314,10 @@ def test_chat_panel_replay_signal_uses_hard_source_trace_language() -> None:
     assert "uses_replay_black_field" in source
     assert "uses_replay_motion_accents" in source
     assert "uses_evidence_review_prompt" in source
-    assert "复盘这行代码证据" in source
+    assert "把复盘提问绑定到这行代码" in source
     assert "代码证据复盘输入框" in source
     assert "EVIDENCE - CUE - REVIEW" in source
+    assert "复盘提问 -> AI 讲解" in source
     assert "REPLAY SOURCE /" in source
     assert "add_user_replay_entry" in source
     assert "insertTable(1, 1" in source

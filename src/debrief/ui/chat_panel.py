@@ -63,7 +63,7 @@ class _ChatInput(QTextEdit):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setAccessibleName("代码证据复盘输入框")
-        self.setPlaceholderText("复盘这行代码证据，Enter 发送，Shift+Enter 换行")
+        self.setPlaceholderText("把复盘提问绑定到这行代码，Enter 发送，Shift+Enter 换行")
         self.setFixedHeight(64)
         self.setFrameShape(QFrame.Shape.NoFrame)
         self.setAutoFillBackground(False)
@@ -473,7 +473,7 @@ class _ComposerRouteStrip(QFrame):
         self.setMaximumWidth(300)
         self.setFixedHeight(24)
         self.setAccessibleName("复盘输入路径")
-        self.setAccessibleDescription("等待代码证据 -> 复盘问题 -> AI 讲解")
+        self.setAccessibleDescription("等待代码证据 -> 复盘提问 -> AI 讲解")
         self.setStyleSheet("background: transparent; border: none;")
 
     def uses_source_ports(self) -> bool:
@@ -483,10 +483,10 @@ class _ComposerRouteStrip(QFrame):
         self._bound_line = line if line and line > 0 else None
         if self._bound_line:
             self.setAccessibleDescription(
-                f"第 {self._bound_line} 行代码证据 -> 复盘问题 -> AI 讲解"
+                f"第 {self._bound_line} 行代码证据 -> 复盘提问 -> AI 讲解"
             )
         else:
-            self.setAccessibleDescription("等待代码证据 -> 复盘问题 -> AI 讲解")
+            self.setAccessibleDescription("等待代码证据 -> 复盘提问 -> AI 讲解")
         self.update()
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
@@ -617,8 +617,8 @@ class _SendNodeButton(QPushButton):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setText("")
-        self.setAccessibleName("发送复盘问题")
-        self.setToolTip("发送复盘问题")
+        self.setAccessibleName("发送复盘提问")
+        self.setToolTip("发送复盘提问")
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setFixedSize(58, 76)
         self.setStyleSheet("background: transparent; border: none;")
@@ -837,7 +837,7 @@ class _ChatRepairLens(QWidget):
 
         points = [
             ("代码证据", -0.55),
-            ("疑问", 0.0),
+            ("线索", 0.0),
             ("复盘", 0.55),
         ]
         node_points: list[QPointF] = []
@@ -883,7 +883,7 @@ class _ChatRepairLens(QWidget):
         label = "AI 复盘镜头"
         title = "选中一行代码, 让 debrief 开始复盘" if not has_context else f"{self._file_path}:{self._line}"
         body = (
-            "左侧点代码行后, 这里会把证据、问题和练习动作接成一条路径。"
+            "左侧点代码行后, 这里会把证据、复盘提问和练习动作接成一条路径。"
             if not has_context
             else _shorten(self._line_text or "这一行代码会作为 AI 复盘证据。", 72)
         )
@@ -1159,7 +1159,7 @@ class ChatPanel(QWidget):
       • request_debrief(question, on_assistant_done) — 调 LLM, 流式渲染
       • clear() — 清空显示
     """
-    user_sent = Signal(str)                 # 用户输入了复盘问题
+    user_sent = Signal(str)                 # 用户输入了复盘提问
     assistant_finished = Signal(str)        # 完整回复
     explain_line_requested = Signal(int)    # 「解释第 N 行」按钮 — main_window 用这条触发 anchor 模式
     expansion_requested = Signal(str)       # 3 按钮 — kind: principle/alternatives/if_not
@@ -1235,7 +1235,7 @@ class ChatPanel(QWidget):
         composer_body = QHBoxLayout()
         composer_body.setSpacing(8)
         self._input = _ChatInput()
-        self._input.setPlaceholderText("先在左侧选择代码证据，再输入复盘问题")
+        self._input.setPlaceholderText("先在左侧选择代码证据，再输入复盘提问")
         self._input.submitted.connect(self._on_user_submit)
         self._input_shell = _ComposerSourceField(self._input)
         self._input_shell.set_bound_line(None)
@@ -1462,7 +1462,7 @@ class ChatPanel(QWidget):
             self._composer.set_bound_line(None)
             self._composer_route.set_bound_line(None)
             self._input_shell.set_bound_line(None)
-            self._input.setPlaceholderText("先在左侧选择代码证据，再输入复盘问题")
+            self._input.setPlaceholderText("先在左侧选择代码证据，再输入复盘提问")
             return
         # Step 2 Part C: 行或文件变了, 老的 3 按钮源场不再适用, 清掉
         if (self._current_line != line) or (self._current_file_path != file_path):
@@ -1494,7 +1494,7 @@ class ChatPanel(QWidget):
         self._composer.set_bound_line(line)
         self._composer_route.set_bound_line(line)
         self._input_shell.set_bound_line(line)
-        self._input.setPlaceholderText("复盘这行代码证据，Enter 发送，Shift+Enter 换行")
+        self._input.setPlaceholderText("把复盘提问绑定到这行代码，Enter 发送，Shift+Enter 换行")
 
     def _on_quick_btn_clicked(self) -> None:
         """按钮点击: 发 explain_line_requested 信号, main_window 用 anchor 模式调 LLM."""
@@ -1685,8 +1685,8 @@ class ChatPanel(QWidget):
             cur,
             eyebrow="需要重试",
             title="复盘未形成",
-            body="AI 这次没有返回可读内容。当前代码证据和问题已保留，可以直接重试这次复盘。",
-            meta="代码证据 → 问题 → 复盘 · 等待重新生成",
+            body="AI 这次没有返回可读内容。当前代码证据和复盘提问已保留，可以直接重试这次复盘。",
+            meta="代码证据 → 复盘提问 → 复盘 · 等待重新生成",
         )
 
     def append_error(self, msg: str) -> None:
@@ -1705,7 +1705,7 @@ class ChatPanel(QWidget):
             eyebrow="Replay interrupted",
             title="AI 复盘中断",
             body=f"这次回复没有完成，当前代码上下文已经保留。\n\n{msg}",
-            meta="检查模型连接 · 保留当前行 · 可以直接重试这次问题",
+            meta="检查模型连接 · 保留当前行 · 可以直接重试这次复盘提问",
         )
         cur.movePosition(QTextCursor.MoveOperation.End)
         cur.insertBlock()
@@ -1713,7 +1713,7 @@ class ChatPanel(QWidget):
         self._view.ensureCursorVisible()
 
     def add_user_replay_entry(self, text: str) -> None:
-        """Insert the user's question as a replay source entry."""
+        """Insert the user's review cue as a replay source entry."""
         self._append_replay_entry("user", text)
 
     def _append_replay_entry(self, role: str, text: str) -> None:
@@ -1746,7 +1746,7 @@ class ChatPanel(QWidget):
         self._view.ensureCursorVisible()
 
     def _insert_assistant_replay_header(self, cur: QTextCursor) -> QTextCursor:
-        title = "从这行代码展开复盘" if self._current_line else "把问题整理成可回放的理解路径"
+        title = "从这行代码展开复盘" if self._current_line else "把复盘提问整理成可回放的理解路径"
         return self._insert_replay_source_article(
             cur,
             eyebrow="AI 复盘草稿",
