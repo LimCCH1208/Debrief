@@ -26,6 +26,7 @@ def test_app_navigation_rail_switches_active_view(monkeypatch) -> None:
         assert rail._mark.uses_source_ports()
         assert rail._strip.uses_source_ports()
         assert rail._strip.uses_command_vector_specks()
+        assert rail._strip.uses_progress_aperture_signal()
         assert rail._buttons["agent"].isChecked()
         assert all(button.uses_source_port() for button in rail._buttons.values())
         assert all(button.uses_source_glyph() for button in rail._buttons.values())
@@ -68,11 +69,13 @@ def test_app_navigation_rail_source_ports_do_not_use_round_visual_language() -> 
     assert "_paint_view_glyph" in source
     assert "_paint_ambient_specks" in source
     assert "_paint_wire_prism" in source
+    assert "_paint_progress_aperture" in source
     assert "_VIEW_COORDS" in source
     assert "COMMAND VECTOR" in source
     assert "uses_weightless_command_node" in source
     assert "uses_reference_site_black_field" in source
     assert "uses_lit_status_point" in source
+    assert "uses_progress_aperture_signal" in source
     assert "uses_source_ports" in source
     assert "uses_route_coordinate_cells" in source
     assert "代码问答" not in source

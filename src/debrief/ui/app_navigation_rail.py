@@ -209,6 +209,9 @@ class _NavigationSignalStrip(QFrame):
     def uses_command_vector_specks(self) -> bool:
         return True
 
+    def uses_progress_aperture_signal(self) -> bool:
+        return True
+
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)
         painter = QPainter(self)
@@ -239,6 +242,7 @@ class _NavigationSignalStrip(QFrame):
             Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
             f"{_VIEW_COORDS.get(self._current_key, ('00', 'SRC'))[0]} {current_label}",
         )
+        self._paint_progress_aperture(painter, rect, current_index, count)
 
         line_rect = rect.adjusted(6, 24, -6, -10)
         y = line_rect.center().y()
@@ -284,11 +288,53 @@ class _NavigationSignalStrip(QFrame):
         if rect.width() > 220:
             _paint_wire_prism(
                 painter,
-                QRectF(rect.right() - 56, rect.top() + 16, 36, 28),
+                QRectF(rect.right() - 128, rect.top() + 17, 30, 24),
                 self._phase + 0.42,
                 tone="#D6E8EE",
                 alpha=10,
             )
+
+    def _paint_progress_aperture(self, painter: QPainter, rect: QRectF, index: int, count: int) -> None:
+        total = max(1, count)
+        done = max(0, min(index + 1, total))
+        progress = done / total
+        pulse = 0.5 + 0.5 * math.sin(self._phase * math.tau)
+        box = QRectF(rect.right() - 90.0, rect.top() + 16.0, 66.0, 21.0)
+        if box.left() < rect.left() + 128.0:
+            return
+
+        painter.save()
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(QColor(246, 248, 250, 18 + int(14 * pulse)), 0.52))
+        painter.drawRect(box)
+
+        span_top = QRectF(box.left() + 4.0, box.top() + 4.0, max(3.0, (box.width() - 8.0) * progress), 1.2)
+        span_right = QRectF(box.right() - 5.2, box.top() + 4.0, 1.2, max(2.0, (box.height() - 8.0) * max(0.0, progress - 0.34) / 0.66))
+        span_bottom = QRectF(box.left() + 4.0, box.bottom() - 5.2, max(3.0, (box.width() - 8.0) * min(1.0, progress * 1.14)), 1.2)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(214, 232, 238, 36 + int(32 * pulse)))
+        painter.drawRect(span_top)
+        painter.drawRect(span_right)
+        painter.setBrush(QColor(246, 248, 250, 18 + int(22 * pulse)))
+        painter.drawRect(span_bottom)
+
+        packet_x = span_top.left() + max(1.0, span_top.width()) * (self._phase % 1.0)
+        _paint_signal_pixel(
+            painter,
+            QPointF(packet_x, span_top.center().y()),
+            1.7,
+            QColor(246, 248, 250, 112 + int(32 * pulse)),
+        )
+
+        readout = f"{done:02d}/{total:02d}"
+        read_font = QFont()
+        read_font.setFamily(theme.FONT_MONO.split(",")[0].strip(' "'))
+        read_font.setPointSize(6)
+        read_font.setBold(True)
+        painter.setFont(read_font)
+        painter.setPen(QColor(246, 248, 250, 116))
+        painter.drawText(box.adjusted(5.0, 6.0, -5.0, -2.0), Qt.AlignmentFlag.AlignCenter, readout)
+        painter.restore()
 
     def _paint_route_port(
         self,
