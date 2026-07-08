@@ -178,20 +178,20 @@ def _paint_source_route_surface(
     edge_alpha: int = 15,
 ) -> None:
     base = QColor(theme.BG_ELEVATED if active else theme.BG_PANEL)
-    base.setAlpha(174 if active else 112)
+    base.setAlpha(154 if active else 92)
     painter.setPen(Qt.PenStyle.NoPen)
     painter.setBrush(base)
     painter.drawRect(rect)
 
     source_layer = QLinearGradient(rect.topLeft(), rect.bottomRight())
-    source_layer.setColorAt(0.0, QColor(255, 255, 255, min(13, fill_alpha + (5 if active else 2))))
-    source_layer.setColorAt(0.48, QColor(255, 255, 255, max(1, fill_alpha // 3)))
-    source_layer.setColorAt(1.0, QColor(0, 0, 0, 18 if active else 12))
+    source_layer.setColorAt(0.0, QColor(255, 255, 255, min(10, fill_alpha + (4 if active else 1))))
+    source_layer.setColorAt(0.48, QColor(255, 255, 255, max(1, fill_alpha // 4)))
+    source_layer.setColorAt(1.0, QColor(0, 0, 0, 28 if active else 18))
     painter.setBrush(QBrush(source_layer))
     painter.drawRect(rect.adjusted(0.5, 0.5, -0.5, -0.5))
 
     painter.setBrush(Qt.BrushStyle.NoBrush)
-    painter.setPen(QPen(QColor(255, 255, 255, edge_alpha + (8 if active else 0)), 0.64))
+    painter.setPen(QPen(QColor(255, 255, 255, edge_alpha + (6 if active else 0)), 0.64))
     painter.drawRect(rect)
     _paint_source_scan_spine(painter, rect, signal_alpha=edge_alpha + (8 if active else 0))
 
@@ -709,8 +709,8 @@ class _LessonRouteRow(QFrame):
         else:
             top_line = QLinearGradient(QPointF(rect.left() + 8, rect.top()), QPointF(rect.right() - 8, rect.top()))
             top_line.setColorAt(0.0, QColor(255, 255, 255, 0))
-            top_line.setColorAt(0.32, QColor(255, 255, 255, 5))
-            top_line.setColorAt(0.84, QColor(255, 255, 255, 10))
+            top_line.setColorAt(0.32, QColor(255, 255, 255, 3))
+            top_line.setColorAt(0.84, QColor(255, 255, 255, 6))
             top_line.setColorAt(1.0, QColor(255, 255, 255, 0))
             painter.setPen(QPen(QBrush(top_line), 0.48))
             painter.drawLine(QPointF(rect.left() + 8, rect.top() + 0.6), QPointF(rect.right() - 8, rect.top() + 0.6))
@@ -726,17 +726,17 @@ class _LessonRouteRow(QFrame):
             QPointF(path_x, rect.bottom() - 3),
         )
         path.setColorAt(0.0, QColor(255, 255, 255, 0))
-        path.setColorAt(0.45, QColor(255, 255, 255, 24 if self._active else 11 if self._hover else 5))
+        path.setColorAt(0.45, QColor(255, 255, 255, 22 if self._active else 9 if self._hover else 4))
         path.setColorAt(1.0, QColor(255, 255, 255, 0))
         painter.setPen(QPen(QBrush(path), 0.58))
         painter.drawLine(QPointF(path_x, rect.top() + 3), QPointF(path_x, rect.bottom() - 3))
         for node_y in (rect.top() + 10, rect.bottom() - 10):
             painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(246, 248, 250, 48 if self._active else 22 if self._hover else 10))
+            painter.setBrush(QColor(246, 248, 250, 42 if self._active else 18 if self._hover else 8))
             painter.drawRect(QRectF(path_x - 0.9, node_y - 0.9, 1.8, 1.8))
 
         spine_x = rect.left() + 14
-        painter.setPen(QPen(QColor(255, 255, 255, 10 if self._active else 4), 0.46))
+        painter.setPen(QPen(QColor(255, 255, 255, 8 if self._active else 3), 0.46))
         painter.drawLine(QPointF(spine_x, rect.top() + 16), QPointF(spine_x, rect.bottom() - 16))
         rail_left = rect.left() + 56
         rail_right = rect.right() - 24
@@ -1470,26 +1470,20 @@ class CurriculumView(QWidget):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect())
-        painter.fillRect(rect, QColor(theme.BG))
-
-        wash = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        wash.setColorAt(0.0, QColor(14, 17, 21, 36))
-        wash.setColorAt(0.45, QColor(0, 0, 0, 0))
-        wash.setColorAt(1.0, QColor(7, 11, 14, 22))
-        painter.fillRect(rect, QBrush(wash))
-
         content = rect.adjusted(18, 14, -18, -18)
+        self._paint_curriculum_black_field(painter, content)
         self._paint_curriculum_route_plane(painter, content)
+        self._paint_curriculum_motion_accents(painter, content)
 
-        spacing = 30
+        spacing = 44
         phase_px = int(self._phase * spacing)
         for x in range(int(content.left()) - spacing + phase_px, int(content.right()) + spacing, spacing):
             for y in range(int(content.top()) + 4, int(content.bottom()), spacing):
                 shimmer = (1 + math.sin(self._phase * math.tau + x * 0.019 + y * 0.027)) / 2
-                alpha = 3 + int(shimmer * 9)
+                alpha = 2 + int(shimmer * 5)
                 if (x * 5 + y * 7) % 17 == 0:
-                    alpha += 8
-                painter.setPen(QPen(QColor(255, 255, 255, min(alpha, 20)), 1))
+                    alpha += 5
+                painter.setPen(QPen(QColor(255, 255, 255, min(alpha, 12)), 1))
                 painter.drawPoint(QPointF(x, y))
 
         path = QPainterPath()
@@ -1503,12 +1497,192 @@ class CurriculumView(QWidget):
             content.right() - 42,
             y - 18,
         )
-        painter.setPen(QPen(QColor(255, 255, 255, 10), 0.8))
+        painter.setPen(QPen(QColor(255, 255, 255, 7), 0.62))
         painter.drawPath(path)
         painter.end()
 
     def uses_curriculum_route_plane(self) -> bool:
         return True
+
+    def uses_curriculum_black_field(self) -> bool:
+        return True
+
+    def uses_low_power_motion_accents(self) -> bool:
+        return True
+
+    def _paint_curriculum_black_field(self, painter: QPainter, content: QRectF) -> None:
+        base = QLinearGradient(content.topLeft(), content.bottomRight())
+        base.setColorAt(0.0, QColor(7, 8, 8, 238))
+        base.setColorAt(0.38, QColor(2, 3, 3, 248))
+        base.setColorAt(1.0, QColor(0, 0, 0, 255))
+        painter.fillRect(content, QBrush(base))
+
+        sweep = QLinearGradient(
+            QPointF(content.left() + content.width() * 0.10, content.top() + content.height() * 0.06),
+            QPointF(content.left() + content.width() * 0.82, content.top() + content.height() * 0.24),
+        )
+        sweep.setColorAt(0.0, QColor(255, 255, 255, 0))
+        sweep.setColorAt(0.38, QColor(246, 248, 250, 13))
+        sweep.setColorAt(0.58, QColor(214, 232, 238, 6))
+        sweep.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QBrush(sweep))
+        painter.drawRect(
+            QRectF(
+                content.left() + content.width() * 0.08,
+                content.top() + content.height() * 0.05,
+                content.width() * 0.74,
+                content.height() * 0.22,
+            )
+        )
+
+        side = QLinearGradient(
+            QPointF(content.right() - content.width() * 0.32, content.top() + content.height() * 0.18),
+            QPointF(content.right() - content.width() * 0.08, content.top() + content.height() * 0.50),
+        )
+        side.setColorAt(0.0, QColor(255, 255, 255, 0))
+        side.setColorAt(0.60, QColor(246, 248, 250, 9))
+        side.setColorAt(1.0, QColor(255, 255, 255, 0))
+        side_path = QPainterPath()
+        side_path.moveTo(content.right() - content.width() * 0.32, content.top() + content.height() * 0.12)
+        side_path.lineTo(content.right() - content.width() * 0.05, content.top() + content.height() * 0.04)
+        side_path.lineTo(content.right() - content.width() * 0.04, content.top() + content.height() * 0.58)
+        side_path.lineTo(content.right() - content.width() * 0.22, content.top() + content.height() * 0.46)
+        side_path.closeSubpath()
+        painter.setBrush(QBrush(side))
+        painter.drawPath(side_path)
+
+        fade = QLinearGradient(QPointF(content.center().x(), content.top()), QPointF(content.center().x(), content.bottom()))
+        fade.setColorAt(0.0, QColor(0, 0, 0, 0))
+        fade.setColorAt(0.46, QColor(0, 0, 0, 72))
+        fade.setColorAt(1.0, QColor(0, 0, 0, 218))
+        painter.setBrush(QBrush(fade))
+        painter.drawRect(content)
+
+        y = content.top() + content.height() * 0.28
+        line = QLinearGradient(QPointF(content.left() + 38, y), QPointF(content.right() - 38, y))
+        line.setColorAt(0.0, QColor(255, 255, 255, 0))
+        line.setColorAt(0.40, QColor(255, 255, 255, 9))
+        line.setColorAt(0.66, QColor(214, 232, 238, 13))
+        line.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(QBrush(line), 0.50))
+        painter.drawLine(QPointF(content.left() + 38, y), QPointF(content.right() - 38, y))
+
+    def _paint_curriculum_motion_accents(self, painter: QPainter, content: QRectF) -> None:
+        phase = 0.0 if theme.reduce_motion_enabled() else self._phase
+        self._paint_micro_constellation(painter, content, phase)
+        self._paint_wire_prism(
+            painter,
+            center=QPointF(content.left() + content.width() * 0.82, content.top() + content.height() * 0.19),
+            scale=34,
+            phase=phase,
+            seed=0.18,
+        )
+        self._paint_wire_prism(
+            painter,
+            center=QPointF(content.left() + content.width() * 0.27, content.top() + content.height() * 0.73),
+            scale=22,
+            phase=(phase + 0.38) % 1.0,
+            seed=0.61,
+        )
+
+    def _paint_micro_constellation(self, painter: QPainter, content: QRectF, phase: float) -> None:
+        marks = (
+            (0.10, 0.14, 0.13),
+            (0.18, 0.30, 0.57),
+            (0.31, 0.11, 0.39),
+            (0.44, 0.23, 0.76),
+            (0.62, 0.10, 0.28),
+            (0.74, 0.34, 0.92),
+            (0.88, 0.13, 0.47),
+            (0.16, 0.68, 0.83),
+            (0.37, 0.83, 0.22),
+            (0.55, 0.70, 0.67),
+            (0.70, 0.82, 0.04),
+            (0.91, 0.63, 0.51),
+        )
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, False)
+        for index, (rx, ry, seed) in enumerate(marks):
+            pulse = (1 + math.sin((phase + seed) * math.tau + index * 0.47)) / 2
+            if pulse < 0.14:
+                continue
+            drift_x = math.sin((phase + seed * 0.37) * math.tau) * 2.6
+            drift_y = math.cos((phase + seed * 0.53) * math.tau) * 1.8
+            point = QPointF(content.left() + content.width() * rx + drift_x, content.top() + content.height() * ry + drift_y)
+            alpha = 8 + int(pulse * 36)
+            color = QColor(246, 248, 250, alpha)
+            if index in {3, 8, 10}:
+                color = QColor(214, 232, 238, alpha + 5)
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(color)
+            size = 1.0 + (1.0 if pulse > 0.74 else 0.0)
+            painter.drawRect(QRectF(point.x() - size / 2, point.y() - size / 2, size, size))
+            if pulse > 0.82:
+                painter.setBrush(Qt.BrushStyle.NoBrush)
+                painter.setPen(QPen(QColor(246, 248, 250, min(alpha + 10, 62)), 0.42))
+                painter.drawLine(QPointF(point.x() - 3.2, point.y()), QPointF(point.x() + 3.2, point.y()))
+                painter.drawLine(QPointF(point.x(), point.y() - 3.2), QPointF(point.x(), point.y() + 3.2))
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+
+    def _paint_wire_prism(
+        self,
+        painter: QPainter,
+        *,
+        center: QPointF,
+        scale: float,
+        phase: float,
+        seed: float,
+    ) -> None:
+        angle = (phase + seed) * math.tau
+        ca = math.cos(angle)
+        sa = math.sin(angle)
+        raw_points = (
+            (-1.0, -0.62, -0.72),
+            (1.0, -0.62, -0.72),
+            (-1.0, 0.62, -0.72),
+            (1.0, 0.62, -0.72),
+            (-0.72, -0.46, 0.72),
+            (0.72, -0.46, 0.72),
+            (-0.72, 0.46, 0.72),
+            (0.72, 0.46, 0.72),
+        )
+        projected: list[tuple[QPointF, float]] = []
+        for x, y, z in raw_points:
+            rotated_x = x * ca - z * sa
+            depth = x * sa + z * ca
+            screen_x = center.x() + rotated_x * scale
+            screen_y = center.y() + (y * 0.82 - depth * 0.30) * scale
+            projected.append((QPointF(screen_x, screen_y), depth))
+
+        edge_pairs = (
+            (0, 1),
+            (1, 3),
+            (3, 2),
+            (2, 0),
+            (4, 5),
+            (5, 7),
+            (7, 6),
+            (6, 4),
+            (0, 4),
+            (1, 5),
+            (2, 6),
+            (3, 7),
+        )
+        motion = (1 + math.sin((phase + seed) * math.tau * 2)) / 2
+        for start, end in edge_pairs:
+            start_point, start_depth = projected[start]
+            end_point, end_depth = projected[end]
+            depth = (start_depth + end_depth) / 2
+            alpha = 7 + int((depth + 1.0) * 8) + int(motion * 5)
+            painter.setPen(QPen(QColor(214, 232, 238, max(4, min(alpha, 28))), 0.58))
+            painter.drawLine(start_point, end_point)
+
+        for point, depth in projected:
+            alpha = 10 + int((depth + 1.0) * 9)
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(246, 248, 250, max(8, min(alpha, 34))))
+            painter.drawRect(QRectF(point.x() - 1.0, point.y() - 1.0, 2.0, 2.0))
 
     def _paint_curriculum_route_plane(self, painter: QPainter, content: QRectF) -> None:
         plane = QRectF(
@@ -1520,26 +1694,26 @@ class CurriculumView(QWidget):
         phase = 0.0 if theme.reduce_motion_enabled() else self._phase
 
         field = QLinearGradient(plane.topLeft(), plane.bottomRight())
-        field.setColorAt(0.0, QColor(255, 255, 255, 3))
-        field.setColorAt(0.32, QColor(214, 232, 238, 6))
-        field.setColorAt(0.66, QColor(255, 255, 255, 2))
-        field.setColorAt(1.0, QColor(0, 0, 0, 58))
+        field.setColorAt(0.0, QColor(255, 255, 255, 2))
+        field.setColorAt(0.32, QColor(214, 232, 238, 4))
+        field.setColorAt(0.66, QColor(255, 255, 255, 1))
+        field.setColorAt(1.0, QColor(0, 0, 0, 42))
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QBrush(field))
         painter.drawRect(plane)
 
         top_edge = QLinearGradient(QPointF(plane.left(), plane.top()), QPointF(plane.right(), plane.top()))
         top_edge.setColorAt(0.0, QColor(255, 255, 255, 0))
-        top_edge.setColorAt(0.24, QColor(255, 255, 255, 10))
-        top_edge.setColorAt(0.62, QColor(214, 232, 238, 20))
+        top_edge.setColorAt(0.24, QColor(255, 255, 255, 7))
+        top_edge.setColorAt(0.62, QColor(214, 232, 238, 13))
         top_edge.setColorAt(1.0, QColor(255, 255, 255, 0))
         painter.setPen(QPen(QBrush(top_edge), 0.58))
         painter.drawLine(QPointF(plane.left() + 8, plane.top()), QPointF(plane.right() - 8, plane.top()))
 
         bottom_edge = QLinearGradient(QPointF(plane.left(), plane.bottom()), QPointF(plane.right(), plane.bottom()))
         bottom_edge.setColorAt(0.0, QColor(255, 255, 255, 0))
-        bottom_edge.setColorAt(0.42, QColor(255, 255, 255, 7))
-        bottom_edge.setColorAt(0.72, QColor(214, 232, 238, 10))
+        bottom_edge.setColorAt(0.42, QColor(255, 255, 255, 4))
+        bottom_edge.setColorAt(0.72, QColor(214, 232, 238, 7))
         bottom_edge.setColorAt(1.0, QColor(255, 255, 255, 0))
         painter.setPen(QPen(QBrush(bottom_edge), 0.46))
         painter.drawLine(QPointF(plane.left() + 20, plane.bottom()), QPointF(plane.right() - 20, plane.bottom()))
@@ -1548,7 +1722,7 @@ class CurriculumView(QWidget):
         for index, ratio in enumerate((0.0, 0.14, 0.30, 0.48, 0.68, 0.86, 1.0)):
             x = plane.left() + plane.width() * ratio
             trace = QLinearGradient(QPointF(x, plane.bottom()), focus)
-            trace.setColorAt(0.0, QColor(255, 255, 255, 9 if index in {0, 6} else 5))
+            trace.setColorAt(0.0, QColor(255, 255, 255, 6 if index in {0, 6} else 3))
             trace.setColorAt(1.0, QColor(255, 255, 255, 0))
             painter.setPen(QPen(QBrush(trace), 0.40))
             painter.drawLine(QPointF(x, plane.bottom()), focus)
@@ -1558,8 +1732,8 @@ class CurriculumView(QWidget):
             y = plane.top() + plane.height() * t
             route_line = QLinearGradient(QPointF(plane.left() + 24, y), QPointF(plane.right() - 24, y))
             route_line.setColorAt(0.0, QColor(255, 255, 255, 0))
-            route_line.setColorAt(0.34, QColor(255, 255, 255, 5))
-            route_line.setColorAt(0.70, QColor(174, 231, 255, 4))
+            route_line.setColorAt(0.34, QColor(255, 255, 255, 3))
+            route_line.setColorAt(0.70, QColor(174, 231, 255, 2))
             route_line.setColorAt(1.0, QColor(255, 255, 255, 0))
             painter.setPen(QPen(QBrush(route_line), 0.40))
             painter.drawLine(QPointF(plane.left() + 24, y), QPointF(plane.right() - 24, y))
@@ -1570,7 +1744,7 @@ class CurriculumView(QWidget):
             QPointF(pulse_x + 70, plane.bottom() - 18),
         )
         pulse.setColorAt(0.0, QColor(255, 255, 255, 0))
-        pulse.setColorAt(0.50, QColor(245, 248, 250, 15))
+        pulse.setColorAt(0.50, QColor(245, 248, 250, 9))
         pulse.setColorAt(1.0, QColor(255, 255, 255, 0))
         painter.setPen(QPen(QBrush(pulse), 0.64))
         painter.drawLine(QPointF(pulse_x - 70, plane.top() + 18), QPointF(pulse_x + 70, plane.bottom() - 18))
@@ -1578,11 +1752,11 @@ class CurriculumView(QWidget):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, False)
         drift = int(phase * 89)
         painter.setPen(Qt.PenStyle.NoPen)
-        for y in range(int(plane.top()) + 12, int(plane.bottom()) - 12, 19):
-            for x in range(int(plane.left()) + 12, int(plane.right()) - 12, 31):
+        for y in range(int(plane.top()) + 12, int(plane.bottom()) - 12, 25):
+            for x in range(int(plane.left()) + 12, int(plane.right()) - 12, 37):
                 checksum = (x * 13 + y * 17 + drift) % 101
                 if checksum in {0, 23, 41}:
-                    painter.setBrush(QColor(246, 248, 250, 4 + checksum % 8))
+                    painter.setBrush(QColor(246, 248, 250, 3 + checksum % 5))
                     painter.drawRect(QRectF(x, y, 1.0, 1.0))
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
 
@@ -1651,13 +1825,13 @@ class CurriculumView(QWidget):
         self._sidebar.setTextElideMode(Qt.TextElideMode.ElideRight)
         self._sidebar.setStyleSheet(
             f"QListWidget {{ background: {theme.PANEL_BG_QSS}; border: none; "
-            "border-right: 1px solid rgba(255,255,255,10); outline: 0; padding: 18px 16px 18px 18px; }"
+            "border-right: 1px solid rgba(255,255,255,7); outline: 0; padding: 20px 18px 20px 18px; }"
             "QListWidget::item { background: transparent; border: none; padding: 0; }"
             "QListWidget::item:hover { background: transparent; }"
             "QListWidget::item:selected { background: transparent; }"
-            "QListWidget QScrollBar:vertical { background: transparent; width: 8px; margin: 8px 1px 8px 1px; }"
-            "QListWidget QScrollBar::handle:vertical { background: rgba(255,255,255,32); min-height: 30px; }"
-            "QListWidget QScrollBar::handle:vertical:hover { background: rgba(255,255,255,56); }"
+            "QListWidget QScrollBar:vertical { background: transparent; width: 4px; margin: 18px 1px 18px 1px; }"
+            "QListWidget QScrollBar::handle:vertical { background: rgba(214,232,238,18); min-height: 30px; }"
+            "QListWidget QScrollBar::handle:vertical:hover { background: rgba(245,248,250,34); }"
             "QListWidget QScrollBar::add-line:vertical, QListWidget QScrollBar::sub-line:vertical { height: 0px; }"
             "QListWidget QScrollBar::add-page:vertical, QListWidget QScrollBar::sub-page:vertical { background: transparent; }"
         )

@@ -81,6 +81,8 @@ def test_curriculum_sidebar_uses_repair_route_rows(monkeypatch) -> None:
         assert set(view._lesson_rows) == {"l1", "l2", "l3"}
         assert view._lesson_cards is view._lesson_rows
         assert view.uses_curriculum_route_plane()
+        assert view.uses_curriculum_black_field()
+        assert view.uses_low_power_motion_accents()
         current_row = view._lesson_rows["l2"]
         assert isinstance(current_row, _LessonRouteRow)
         assert current_row.objectName() == "LessonRouteRow"
@@ -112,6 +114,8 @@ def test_curriculum_sidebar_uses_repair_route_rows(monkeypatch) -> None:
         assert all(view._sidebar.itemWidget(item) is not None for item in lesson_items)
         assert view._sidebar.minimumWidth() >= 352
         assert theme.PANEL_BG_QSS in view._sidebar.styleSheet()
+        assert "width: 4px" in view._sidebar.styleSheet()
+        assert "rgba(214,232,238,18)" in view._sidebar.styleSheet()
     finally:
         view.close()
 
@@ -333,6 +337,10 @@ def test_curriculum_view_source_ports_do_not_use_round_visual_language() -> None
     assert "uses_graphite_progress_bow" in source
     assert "_paint_curriculum_route_plane" in source
     assert "uses_curriculum_route_plane" in source
+    assert "_paint_curriculum_black_field" in source
+    assert "uses_curriculum_black_field" in source
+    assert "_paint_curriculum_motion_accents" in source
+    assert "uses_low_power_motion_accents" in source
     assert "视图 → 我的 agent" not in source
     assert "底部 Debrief Route" in source
     assert "_paint_source_scan_spine" in source
