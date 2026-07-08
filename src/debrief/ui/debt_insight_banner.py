@@ -10,6 +10,7 @@ from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QSizePol
 from . import theme
 from .agent_discovery_view import _draw_pixel_text, _pixel_text_size
 from .inline_review_widget import _mini_md_to_html
+from .visual_helpers import paint_rotating_wire_geometry, paint_twinkling_star_specks
 
 
 def _alpha(color: str | QColor, value: int) -> QColor:
@@ -301,6 +302,12 @@ class _DebtInsightSignal(QFrame):
     def uses_telemetry_signal_strip(self) -> bool:
         return True
 
+    def uses_twinkling_star_specks(self) -> bool:
+        return True
+
+    def uses_rotating_wire_geometry(self) -> bool:
+        return True
+
     def showEvent(self, event):  # noqa: N802 - Qt override
         super().showEvent(event)
         self._sync_timer()
@@ -323,6 +330,9 @@ class _DebtInsightSignal(QFrame):
             return
         self._phase = (self._phase + 0.018) % 1.0
         self.update()
+        parent = self.parentWidget()
+        if parent is not None:
+            parent.update()
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)
@@ -345,6 +355,14 @@ class _DebtInsightSignal(QFrame):
         painter.setPen(QPen(QColor(255, 255, 255, 13), 0.72))
         painter.drawRect(rect)
         _paint_source_scan_spine(painter, rect, signal_alpha=14 if self._mode == "generating" else 9)
+        paint_twinkling_star_specks(
+            painter,
+            rect.adjusted(8, 5, -8, -5),
+            self._phase + 0.18,
+            density=7,
+            tone=tone,
+            signal_alpha=7 if self._mode == "generating" else 3,
+        )
         _paint_telemetry_ticks(
             painter,
             rect,
@@ -366,6 +384,13 @@ class _DebtInsightSignal(QFrame):
         painter.setPen(QPen(QColor(255, 255, 255, 10), 0.48))
         painter.drawLine(QPointF(rect.left() + 8, rect.top() + 1.0), QPointF(rect.left() + 34, rect.top() + 1.0))
         painter.drawLine(QPointF(rect.right() - 34, rect.bottom() - 1.0), QPointF(rect.right() - 8, rect.bottom() - 1.0))
+        paint_rotating_wire_geometry(
+            painter,
+            QRectF(rect.right() - 32, rect.center().y() - 10, 18, 16),
+            self._phase + 0.41,
+            tone=tone,
+            alpha=5 if self._mode == "generating" else 3,
+        )
 
         plot = rect.adjusted(12, 8, -12, -8)
         floor = plot.adjusted(0, 3, 0, 2)
@@ -507,6 +532,14 @@ class DebtInsightBanner(QFrame):
             tone=tone,
             active=self._mode == "generating",
         )
+        paint_twinkling_star_specks(
+            painter,
+            rect.adjusted(22, 8, -22, -8),
+            self._signal._phase + 0.36,
+            density=18 if self._mode == "generating" else 10,
+            tone=tone,
+            signal_alpha=7 if self._mode == "generating" else 3,
+        )
 
         field = QLinearGradient(rect.topLeft(), rect.bottomRight())
         field.setColorAt(0.0, QColor(255, 255, 255, 0))
@@ -543,6 +576,14 @@ class DebtInsightBanner(QFrame):
         painter.drawLine(rect.bottomLeft(), QPointF(rect.left() + corner, rect.bottom()))
         painter.drawLine(QPointF(rect.right() - corner, rect.bottom()), rect.bottomRight())
         painter.drawLine(rect.bottomRight(), QPointF(rect.right(), rect.bottom() - corner))
+        if rect.width() > 360:
+            paint_rotating_wire_geometry(
+                painter,
+                QRectF(rect.right() - 76, rect.top() + 13, 28, 23),
+                self._signal._phase + 0.22,
+                tone=tone,
+                alpha=7 if self._mode == "generating" else 4,
+            )
 
         if self._expanded:
             split_y = rect.top() + 55.5
@@ -566,6 +607,12 @@ class DebtInsightBanner(QFrame):
         return self._signal.uses_source_ports()
 
     def uses_debt_telemetry_rail(self) -> bool:
+        return True
+
+    def uses_twinkling_star_specks(self) -> bool:
+        return True
+
+    def uses_rotating_wire_geometry(self) -> bool:
         return True
 
     def set_config_missing(self) -> None:

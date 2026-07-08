@@ -22,8 +22,12 @@ def test_debt_insight_banner_generating_uses_selective_motion(monkeypatch) -> No
         assert banner._signal.accessibleName() == "知识负债洞察信号"
         assert banner.uses_source_ports()
         assert banner.uses_debt_telemetry_rail()
+        assert banner.uses_twinkling_star_specks()
+        assert banner.uses_rotating_wire_geometry()
         assert banner._signal.uses_source_ports()
         assert banner._signal.uses_telemetry_signal_strip()
+        assert banner._signal.uses_twinkling_star_specks()
+        assert banner._signal.uses_rotating_wire_geometry()
         assert banner._signal._timer.isActive()
     finally:
         banner.close()
@@ -117,5 +121,9 @@ def test_debt_insight_banner_source_ports_do_not_use_round_glow_language() -> No
     assert "_paint_telemetry_ticks" in source
     assert "uses_debt_telemetry_rail" in source
     assert "uses_telemetry_signal_strip" in source
+    assert "uses_twinkling_star_specks" in source
+    assert "uses_rotating_wire_geometry" in source
+    assert "paint_twinkling_star_specks" in source
+    assert "paint_rotating_wire_geometry" in source
     assert "DebtInsightTelemetryRail" in source
     assert "_paint_source_scan_spine" in source
