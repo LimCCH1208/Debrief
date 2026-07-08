@@ -7,6 +7,8 @@ from debrief.ui.settings_dialog import (
     SettingsDialog,
     _SettingsCancelButton,
     _SettingsFieldSlot,
+    _SettingsFormPanel,
+    _SettingsHeroPanel,
     _SettingsSaveButton,
     _SettingsSourceNode,
     _ModelLinkSignal,
@@ -123,6 +125,8 @@ def test_settings_model_link_signal_respects_reduced_motion(monkeypatch, tmp_pat
 
 def test_settings_dialog_uses_source_field_slots(monkeypatch, tmp_path) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.delenv("DEBRIEF_REDUCE_MOTION", raising=False)
+    monkeypatch.delenv("QT_ACCESSIBILITY_REDUCE_MOTION", raising=False)
     from PySide6.QtWidgets import QApplication
 
     cfg = ConfigManager(tmp_path / "config.json")
@@ -141,6 +145,17 @@ def test_settings_dialog_uses_source_field_slots(monkeypatch, tmp_path) -> None:
 
     try:
         assert len(dialog._field_slots) == 5
+        assert dialog.uses_settings_black_field()
+        assert dialog.uses_settings_motion_accents()
+        assert dialog._ambient_timer.isActive()
+        assert isinstance(dialog._hero, _SettingsHeroPanel)
+        assert dialog._hero.uses_motion_accents()
+        assert isinstance(dialog._form_panel, _SettingsFormPanel)
+        assert dialog._form_panel.uses_motion_accents()
+        dialog.set_animation_phase(0.37)
+        assert dialog._ambient_phase == 0.37
+        assert dialog._hero._phase == 0.37
+        assert dialog._form_panel._phase == 0.37
         assert all(isinstance(slot, _SettingsFieldSlot) for slot in dialog._field_slots)
         assert all(slot.uses_source_ports() for slot in dialog._field_slots)
         assert dialog._field_slots[0].accessibleName() == "模型输入源槽"
@@ -200,3 +215,8 @@ def test_settings_dialog_source_ports_do_not_use_round_glow_language() -> None:
     assert "Product" not in source
     assert "_paint_source_field_surface" in source
     assert "_paint_source_scan_spine" in source
+    assert "_paint_settings_black_field" in source
+    assert "_paint_settings_signal_specks" in source
+    assert "_paint_settings_wire_volume" in source
+    assert "uses_settings_black_field" in source
+    assert "uses_settings_motion_accents" in source
