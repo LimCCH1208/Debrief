@@ -157,6 +157,81 @@ def _paint_black_field(
     painter.drawLine(rect.bottomRight(), QPointF(rect.right(), rect.bottom() - corner))
 
 
+def _paint_motion_specks(
+    painter: QPainter,
+    rect: QRectF,
+    phase: float,
+    *,
+    density: int = 18,
+    tone: str | QColor = _NODE_HOT,
+    alpha: int = 28,
+) -> None:
+    if rect.width() <= 8 or rect.height() <= 8:
+        return
+    count = max(4, int(density))
+    painter.setPen(Qt.PenStyle.NoPen)
+    for index in range(count):
+        x_ratio = ((index * 37 + 11) % 101) / 100
+        y_ratio = ((index * 61 + 23) % 103) / 102
+        pulse = (math.sin(phase * math.tau * 1.4 + index * 1.17) + 1) / 2
+        drift = math.sin(phase * math.tau + index * 0.71)
+        x = rect.left() + rect.width() * x_ratio + drift * 1.8
+        y = rect.top() + rect.height() * y_ratio + math.cos(phase * math.tau + index * 0.53) * 1.1
+        size = 0.7 + (index % 3) * 0.24 + pulse * 0.5
+        color = tone if index % 4 == 0 else QColor(255, 255, 255)
+        painter.setBrush(_alpha(color, int(5 + alpha * pulse)))
+        painter.drawRect(QRectF(x, y, size, size))
+
+
+def _paint_wire_volume(
+    painter: QPainter,
+    rect: QRectF,
+    phase: float,
+    *,
+    tone: str | QColor = _NODE_HOT,
+    alpha: int = 30,
+) -> None:
+    if rect.width() <= 12 or rect.height() <= 12:
+        return
+
+    center = rect.center()
+    scale = min(rect.width(), rect.height()) * 0.58
+    angle_y = phase * math.tau
+    angle_x = phase * math.tau * 0.57 + 0.42
+    cos_y, sin_y = math.cos(angle_y), math.sin(angle_y)
+    cos_x, sin_x = math.cos(angle_x), math.sin(angle_x)
+
+    projected: list[tuple[QPointF, float]] = []
+    for x, y, z in (
+        (-1, -1, -1), (1, -1, -1), (1, 1, -1), (-1, 1, -1),
+        (-1, -1, 1), (1, -1, 1), (1, 1, 1), (-1, 1, 1),
+    ):
+        xz = x * cos_y + z * sin_y
+        zz = -x * sin_y + z * cos_y
+        yy = y * cos_x - zz * sin_x
+        depth = max(1.8, 2.8 + (y * sin_x + zz * cos_x) * 0.34)
+        projected.append((
+            QPointF(center.x() + xz * scale / depth, center.y() + yy * scale / depth),
+            depth,
+        ))
+
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    for edge_index, (start, end) in enumerate((
+        (0, 1), (1, 2), (2, 3), (3, 0),
+        (4, 5), (5, 6), (6, 7), (7, 4),
+        (0, 4), (1, 5), (2, 6), (3, 7),
+        (0, 6), (1, 7),
+    )):
+        start_point, start_depth = projected[start]
+        end_point, end_depth = projected[end]
+        depth_mix = min(1.0, max(0.0, (start_depth + end_depth - 3.4) / 3.4))
+        edge_alpha = int(alpha * (0.44 + depth_mix * 0.56))
+        painter.setPen(QPen(_alpha(tone, edge_alpha), 0.56 + (edge_index % 3) * 0.08))
+        painter.drawLine(start_point, end_point)
+
+    _paint_signal_pixel(painter, center, 2.1, _alpha(tone, min(150, alpha * 3)))
+
+
 def _paint_source_port(
     painter: QPainter,
     port: QRectF,
@@ -250,6 +325,7 @@ class _GenerationStageRail(QFrame):
         rect = QRectF(self.rect()).adjusted(0.5, 2.5, -0.5, -2.5)
 
         _paint_black_field(painter, rect, fill_alpha=5, frame_alpha=18, signal_alpha=20)
+        _paint_motion_specks(painter, rect.adjusted(12, 12, -12, -12), self._phase + 0.12, density=12, alpha=16)
 
         _draw_pixel_text(
             painter,
@@ -423,6 +499,9 @@ class _GenerationSignalCore(QFrame):
     def uses_realtime_queue(self) -> bool:
         return True
 
+    def uses_realtime_queue_motion(self) -> bool:
+        return True
+
     def set_compact(self, compact: bool) -> None:
         next_compact = bool(compact)
         if self._compact == next_compact:
@@ -483,6 +562,14 @@ class _GenerationSignalCore(QFrame):
 
         field = graph.adjusted(8, 12, -8, 10)
         _paint_black_field(painter, field, fill_alpha=3, frame_alpha=10, signal_alpha=9)
+        _paint_motion_specks(painter, field.adjusted(8, 8, -8, -8), self._phase + 0.35, density=16, alpha=14)
+        _paint_wire_volume(
+            painter,
+            QRectF(field.right() - 92, field.top() + 13, 66, 52),
+            self._phase + 0.18,
+            tone=_NODE_MID,
+            alpha=18,
+        )
         for index in range(4):
             t = index / 3
             x = field.left() + field.width() * t
@@ -554,6 +641,7 @@ class _GenerationSignalCore(QFrame):
         )
 
         axis = rect.adjusted(44, 22, -16, -18)
+        _paint_motion_specks(painter, axis.adjusted(-14, -12, 8, 8), self._phase + 0.21, density=9, alpha=12)
         points: list[QPointF] = []
         for index, (_key, _cn_label, _code) in enumerate(_SIGNAL_AXES):
             x = axis.left() + axis.width() * index / max(1, len(_SIGNAL_AXES) - 1)
@@ -652,7 +740,7 @@ class _GenerationSignalCore(QFrame):
         _draw_pixel_text(
             painter,
             QPointF(rect.left(), rect.top()),
-            "REPAIR QUEUE",
+            "DEBRIEF QUEUE",
             scale=1,
             color=_alpha(_NODE_DIM, 170),
         )
@@ -681,6 +769,16 @@ class _GenerationSignalCore(QFrame):
             done = state == "done"
             error = state == "error"
             tone = theme.ACCENT_CORAL if error else (_NODE_HOT if active else (_NODE_MID if done else _NODE_DIM))
+            if active:
+                lane_left = line_x + 34
+                lane_right = rect.right() - 4
+                lane_y = y + 10
+                sweep_x = lane_left + max(0, lane_right - lane_left) * self._phase
+                painter.setPen(QPen(_alpha(tone, 28), 0.58))
+                painter.drawLine(QPointF(lane_left, lane_y), QPointF(lane_right, lane_y))
+                painter.setPen(QPen(_alpha(tone, 96), 1.0))
+                painter.drawLine(QPointF(max(lane_left, sweep_x - 28), lane_y), QPointF(sweep_x, lane_y))
+                _paint_signal_pixel(painter, QPointF(sweep_x, lane_y), 2.2, _alpha(tone, 135))
             _paint_signal_pixel(
                 painter,
                 QPointF(line_x, y),
@@ -841,13 +939,42 @@ class ThinkingIndicator(QFrame):
     def uses_source_ports(self) -> bool:
         return True
 
+    def uses_generation_black_field(self) -> bool:
+        return True
+
+    def uses_generation_motion_accents(self) -> bool:
+        return True
+
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
         _paint_black_field(painter, rect, fill_alpha=4, frame_alpha=16, signal_alpha=18)
+        field = rect.adjusted(10, 10, -10, -10)
+        _paint_motion_specks(painter, field, self._phase, density=26, alpha=18)
+        if rect.width() >= 420 and rect.height() >= 240:
+            _paint_wire_volume(
+                painter,
+                QRectF(rect.right() - 150, rect.top() + 28, 94, 74),
+                self._phase + 0.08,
+                tone=_NODE_MID,
+                alpha=16,
+            )
+            _paint_wire_volume(
+                painter,
+                QRectF(rect.left() + 34, rect.bottom() - 106, 72, 58),
+                1.0 - self._phase * 0.72,
+                tone=_NODE_DIM,
+                alpha=12,
+            )
         painter.end()
+
+    def set_animation_phase(self, phase: float) -> None:
+        self._phase = phase % 1.0
+        self._stage_rail.set_phase(self._phase)
+        self._signal_core.set_phase(self._phase)
+        self.update()
 
     def start(self, preset: str = "skeleton", start_ts: float | None = None) -> None:
         """开始动画, preset 决定文案.
@@ -873,7 +1000,7 @@ class ThinkingIndicator(QFrame):
         else:
             self._elapsed = 0
         self._dots = 0
-        self._phase = 0.0
+        self.set_animation_phase(0.0)
         self._current_tip_idx = -1
         self._dots_label.setText(".")
         self._update_elapsed_label()
@@ -925,6 +1052,7 @@ class ThinkingIndicator(QFrame):
             except (TypeError, ValueError):
                 self._manual_stage_index = None
         self._update_stage_rail()
+        self.update()
         accessible = title or "DeepSeek 后台进度"
         if message:
             accessible = f"{accessible}; {message}"
@@ -935,9 +1063,7 @@ class ThinkingIndicator(QFrame):
 
     def _tick_dots(self) -> None:
         self._dots = (self._dots + 1) % 4
-        self._phase = (self._phase + 0.08) % 1.0
-        self._stage_rail.set_phase(self._phase)
-        self._signal_core.set_phase(self._phase)
+        self.set_animation_phase(self._phase + 0.08)
 
     def _tick_elapsed(self) -> None:
         if self._start_ts is not None:

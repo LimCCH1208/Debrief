@@ -39,6 +39,8 @@ def test_thinking_indicator_shows_generation_stage_rail(monkeypatch) -> None:
         assert indicator._stage_rail._stages == ["读证据", "写讲解", "出练习", "校验"]
         assert indicator._stage_rail._active_index == 2
         assert indicator.uses_source_ports()
+        assert indicator.uses_generation_black_field()
+        assert indicator.uses_generation_motion_accents()
         assert indicator._stage_rail.uses_source_ports()
         assert indicator._dots_label.isHidden()
         assert indicator._dots_timer.isActive()
@@ -87,6 +89,7 @@ def test_thinking_indicator_queue_tracks_backend_progress(monkeypatch) -> None:
     try:
         signal_core = indicator.findChildren(_GenerationSignalCore)[0]
         assert signal_core.uses_realtime_queue()
+        assert signal_core.uses_realtime_queue_motion()
         assert signal_core.queue_snapshot()[2] == {
             "code": "03",
             "label": "生成讲解",
@@ -96,6 +99,30 @@ def test_thinking_indicator_queue_tracks_backend_progress(monkeypatch) -> None:
         assert indicator._stage_rail._stages == ["读取证据", "连接 DeepSeek", "生成讲解", "解析缓存"]
         assert indicator.current_generation_progress()["chars"] == 1200
         assert "已接收 1200 字符" in indicator.accessibleDescription()
+
+        next_event = {
+            **event,
+            "active_index": 3,
+            "message": "已完成解析缓存, 正在校验复盘入口。",
+            "chars": 1800,
+            "queue": [
+                {"code": "01", "label": "读取证据", "state": "done"},
+                {"code": "02", "label": "连接 DeepSeek", "state": "done"},
+                {"code": "03", "label": "生成讲解", "state": "done"},
+                {"code": "04", "label": "解析缓存", "state": "active"},
+            ],
+        }
+        indicator.apply_generation_progress(next_event)
+        app.processEvents()
+
+        assert signal_core.queue_snapshot()[3] == {
+            "code": "04",
+            "label": "解析缓存",
+            "state": "active",
+        }
+        assert indicator._stage_rail._active_index == 3
+        assert indicator.current_generation_progress()["chars"] == 1800
+        assert "校验复盘入口" in indicator.accessibleDescription()
     finally:
         indicator.stop()
         indicator.close()
@@ -145,6 +172,29 @@ def test_thinking_indicator_respects_reduced_motion(monkeypatch) -> None:
         assert indicator._stage_rail._stages == ["读项目", "排概念", "成课表", "校验"]
         assert not indicator._dots_timer.isActive()
         assert indicator._elapsed_timer.isActive()
+    finally:
+        indicator.stop()
+        indicator.close()
+
+
+def test_thinking_indicator_animation_phase_syncs_generation_surfaces(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.delenv("DEBRIEF_REDUCE_MOTION", raising=False)
+
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.thinking_indicator import ThinkingIndicator
+
+    app = QApplication.instance() or QApplication([])
+    indicator = ThinkingIndicator()
+    indicator.start("lesson_detail")
+    indicator.set_animation_phase(1.42)
+    app.processEvents()
+
+    try:
+        assert round(indicator._phase, 2) == 0.42
+        assert round(indicator._stage_rail._phase, 2) == 0.42
+        assert round(indicator._signal_core._phase, 2) == 0.42
     finally:
         indicator.stop()
         indicator.close()
