@@ -386,6 +386,12 @@ def test_paragraph_review_command_emits_paragraph(monkeypatch) -> None:
         assert widget._review_btn.text() == "复盘这一段"
         assert widget._review_btn.accessibleName() == "复盘这一段讲解"
         assert widget._review_btn.uses_source_port()
+        assert widget.uses_hover_reveal_review_command()
+        assert not widget._review_btn.isVisible()
+        widget._pointer_seen = True
+        widget._hovered = True
+        widget._sync_review_command()
+        assert widget._review_btn.isVisible()
         assert "message-circle" not in widget._review_btn.styleSheet()
         assert "border-width" not in widget._review_btn.styleSheet()
         assert "#2A2E34" not in widget._review_btn.styleSheet()

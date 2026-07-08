@@ -45,6 +45,12 @@ def test_predict_output_widget_feedback_lifecycle(monkeypatch) -> None:
         assert "1 行代码证据" in widget._code_view.accessibleDescription()
         assert "print('<ok>')" in widget._code_view._browser.toPlainText()
         assert widget._code_view._browser.current_line_number() == 1
+        source = Path("src/debrief/ui/lesson_page.py").read_text(encoding="utf-8")
+        exercise_view_source = source[
+            source.index("class _ExerciseCodeViewport"):
+            source.index("class PredictOutputWidget")
+        ]
+        assert "paint_code_depth_field" in exercise_view_source
         assert widget._answer_slot.accessibleDescription() == "等待输入答案并提交验证"
 
         widget._answer_input.setText("<ok>")
