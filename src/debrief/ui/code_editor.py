@@ -35,7 +35,11 @@ from PySide6.QtWidgets import QFrame, QPlainTextEdit, QTextEdit, QWidget
 
 from .code_panel import PythonHighlighter
 from . import theme
-from .visual_helpers import paint_rotating_wire_geometry, paint_twinkling_star_specks
+from .visual_helpers import (
+    paint_rotating_wire_geometry,
+    paint_source_caret_emitter,
+    paint_twinkling_star_specks,
+)
 
 
 # 配色
@@ -403,6 +407,9 @@ class CodeEditor(QPlainTextEdit):
     def uses_current_line_rangefinder(self) -> bool:
         return True
 
+    def uses_source_caret_emitter(self) -> bool:
+        return True
+
     def uses_lesson_relay_lane(self) -> bool:
         return True
 
@@ -661,6 +668,7 @@ class CodeEditor(QPlainTextEdit):
                 1.35,
                 QColor(174, 231, 255, 72),
             )
+            paint_source_caret_emitter(painter, rect, caret, self._ambient_phase)
             _paint_lesson_relay_lane(painter, rect, caret, self._ambient_phase)
         painter.end()
 

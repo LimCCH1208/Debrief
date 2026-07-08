@@ -129,6 +129,71 @@ def paint_rotating_wire_geometry(
     painter.restore()
 
 
+def paint_source_caret_emitter(
+    painter: QPainter,
+    rect: QRectF,
+    caret: QRectF,
+    phase: float,
+    *,
+    tone: str | QColor = "#D6E8EE",
+    lane_extent: float = 82.0,
+    edge_inset: float = 6.0,
+    alpha_scale: float = 1.0,
+) -> None:
+    """Paint a restrained source signal around the active code caret."""
+    if not caret.isValid() or not rect.contains(caret.center()):
+        return
+
+    x = caret.left() + max(1.0, caret.width() / 2)
+    top = max(rect.top() + edge_inset, caret.top() + 2.0)
+    bottom = min(rect.bottom() - edge_inset, caret.bottom() - 2.0)
+    if bottom <= top:
+        return
+
+    local_phase = float(phase or 0.0) % 1.0
+    breath = 0.5 + 0.5 * math.sin((local_phase * 1.16 + 0.10) * math.tau)
+    tone_color = QColor(tone)
+
+    painter.save()
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    shaft = QLinearGradient(QPointF(x, top - 8.0), QPointF(x, bottom + 8.0))
+    shaft.setColorAt(0.0, QColor(255, 255, 255, 0))
+    shaft_mid = QColor(tone_color)
+    shaft_mid.setAlpha(int((26 + 18 * breath) * alpha_scale))
+    shaft_hot = QColor(246, 248, 250)
+    shaft_hot.setAlpha(int((40 + 24 * breath) * alpha_scale))
+    shaft.setColorAt(0.40, shaft_mid)
+    shaft.setColorAt(0.56, shaft_hot)
+    shaft.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setPen(QPen(QBrush(shaft), 0.64))
+    painter.drawLine(QPointF(x, top), QPointF(x, bottom))
+
+    tick = QColor(246, 248, 250, int((66 + 34 * breath) * alpha_scale))
+    painter.setPen(QPen(tick, 0.44))
+    painter.drawLine(QPointF(x - 5.4, top + 1.0), QPointF(x + 4.1, top + 1.0))
+    painter.drawLine(QPointF(x - 4.1, bottom - 1.0), QPointF(x + 5.4, bottom - 1.0))
+
+    lane_right = min(rect.right() - 18.0, x + lane_extent)
+    if lane_right - x > 20.0:
+        lane = QLinearGradient(QPointF(x + 3.0, caret.center().y()), QPointF(lane_right, caret.center().y()))
+        lane_start = QColor(tone_color)
+        lane_start.setAlpha(int((26 + 22 * breath) * alpha_scale))
+        lane.setColorAt(0.0, lane_start)
+        lane.setColorAt(0.48, QColor(246, 248, 250, int(8 * alpha_scale)))
+        lane.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(lane), 0.40))
+        painter.drawLine(QPointF(x + 3.0, caret.center().y()), QPointF(lane_right, caret.center().y()))
+
+        packet_x = x + 5.0 + (lane_right - x - 7.0) * ((local_phase * 0.70 + 0.22) % 1.0)
+        packet = QColor(tone_color)
+        packet.setAlpha(int(60 * alpha_scale))
+        paint_signal_pixel(painter, QPointF(packet_x, caret.center().y()), 1.16, packet)
+
+    hot = QColor(246, 248, 250, int((112 + 24 * breath) * alpha_scale))
+    paint_signal_pixel(painter, QPointF(x, caret.center().y()), 1.84, hot)
+    painter.restore()
+
+
 def paint_micro_scene_accents(
     painter: QPainter,
     rect: QRectF,

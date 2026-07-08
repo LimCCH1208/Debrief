@@ -27,6 +27,7 @@ def test_code_editor_exposes_source_port_viewport(monkeypatch) -> None:
         assert editor.uses_micro_motion_field()
         assert editor.uses_code_density_rail()
         assert editor.uses_current_line_rangefinder()
+        assert editor.uses_source_caret_emitter()
         assert editor.uses_lesson_relay_lane()
         assert editor.uses_twinkling_star_specks()
         assert editor.uses_rotating_wire_geometry()
@@ -56,11 +57,13 @@ def test_code_editor_current_line_signal_avoids_round_visual_language() -> None:
     assert "uses_micro_motion_field" in source
     assert "uses_code_density_rail" in source
     assert "uses_current_line_rangefinder" in source
+    assert "uses_source_caret_emitter" in source
     assert "uses_lesson_relay_lane" in source
     assert "uses_twinkling_star_specks" in source
     assert "uses_rotating_wire_geometry" in source
     assert "paint_twinkling_star_specks" in source
     assert "paint_rotating_wire_geometry" in source
+    assert "paint_source_caret_emitter" in source
     assert "_paint_lesson_relay_lane" in source
     assert "EDITOR_BG_QSS" in source
     assert "drawEllipse" not in source

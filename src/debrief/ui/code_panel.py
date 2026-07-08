@@ -20,7 +20,11 @@ from pygments.lexers import PythonLexer
 from pygments.token import Token
 
 from . import theme
-from .visual_helpers import paint_rotating_wire_geometry, paint_twinkling_star_specks
+from .visual_helpers import (
+    paint_rotating_wire_geometry,
+    paint_source_caret_emitter,
+    paint_twinkling_star_specks,
+)
 
 
 # ---------- Pygments-driven syntax highlighter ----------
@@ -420,6 +424,9 @@ class CodeView(QPlainTextEdit):
     def uses_code_focus_field(self) -> bool:
         return self.cursorWidth() == 2
 
+    def uses_source_caret_emitter(self) -> bool:
+        return True
+
     def uses_micro_motion_details(self) -> bool:
         return True
 
@@ -734,6 +741,15 @@ class CodeView(QPlainTextEdit):
                 QRectF(rect.left() + 3.8, line_center_y - 7.2, 10.4, 14.4),
                 active=True,
                 engaged=True,
+            )
+            paint_source_caret_emitter(
+                painter,
+                rect,
+                caret,
+                self._motion_phase,
+                lane_extent=74.0,
+                edge_inset=7.0,
+                alpha_scale=0.9,
             )
             _paint_lesson_relay_lane(painter, rect, caret, self._motion_phase)
         painter.end()
