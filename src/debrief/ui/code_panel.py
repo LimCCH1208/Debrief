@@ -295,52 +295,13 @@ def _paint_lesson_relay_lane(
     painter.restore()
 
 
-def _paint_wire_volume(
-    painter: QPainter,
-    center: QPointF,
-    extent: float,
-    phase: float,
-    *,
-    tone: QColor | str = theme.FG,
-    alpha: int = 26,
-) -> None:
-    painter.save()
-    painter.setBrush(Qt.BrushStyle.NoBrush)
-    tone_color = QColor(tone)
-    turn_y = phase * 0.43
-    turn_x = phase * 0.26
-    cy, sy = math.cos(turn_y), math.sin(turn_y)
-    cx, sx = math.cos(turn_x), math.sin(turn_x)
-    raw = (
-        (-1.0, -1.0, -1.0), (1.0, -1.0, -1.0), (1.0, 1.0, -1.0), (-1.0, 1.0, -1.0),
-        (-1.0, -1.0, 1.0), (1.0, -1.0, 1.0), (1.0, 1.0, 1.0), (-1.0, 1.0, 1.0),
+def _wire_volume_rect(center: QPointF, extent: float, *, width: float = 1.86, height: float = 1.38) -> QRectF:
+    return QRectF(
+        center.x() - extent * width / 2,
+        center.y() - extent * height / 2,
+        extent * width,
+        extent * height,
     )
-    points: list[QPointF] = []
-    depths: list[float] = []
-    for x, y, z in raw:
-        x1 = x * cy + z * sy
-        z1 = -x * sy + z * cy
-        y1 = y * cx - z1 * sx
-        z2 = y * sx + z1 * cx
-        view = 1.0 / max(1.9, 2.74 + z2 * 0.38)
-        points.append(QPointF(center.x() + x1 * extent * view, center.y() + y1 * extent * view * 0.82))
-        depths.append(z2)
-
-    edges = (
-        (0, 1), (1, 2), (2, 3), (3, 0),
-        (4, 5), (5, 6), (6, 7), (7, 4),
-        (0, 4), (1, 5), (2, 6), (3, 7),
-    )
-    for index, (start, end) in enumerate(edges):
-        edge_alpha = max(4, min(116, int(alpha + (depths[start] + depths[end]) * 5 + (index % 3) * 3)))
-        tone_color.setAlpha(edge_alpha)
-        painter.setPen(QPen(tone_color, 0.52 if index < 4 else 0.44))
-        painter.drawLine(points[start], points[end])
-    for index, point in enumerate(points):
-        node = QColor(tone)
-        node.setAlpha(max(8, min(128, int(alpha + depths[index] * 13 + 24))))
-        _paint_signal_pixel(painter, point, 1.4 if index % 2 else 1.8, node)
-    painter.restore()
 
 
 def _metric_label_qss(color: str = theme.FG_DIM) -> str:
@@ -699,13 +660,15 @@ class CodeView(QPlainTextEdit):
             count=24,
             tone=QColor(214, 232, 238),
         )
-        _paint_wire_volume(
+        paint_rotating_wire_geometry(
             painter,
-            QPointF(rect.left() + rect.width() * 0.86, rect.top() + rect.height() * 0.22),
-            62,
-            phase * math.tau + 0.44,
-            tone=QColor(214, 232, 238),
-            alpha=24,
+            _wire_volume_rect(
+                QPointF(rect.left() + rect.width() * 0.86, rect.top() + rect.height() * 0.22),
+                62,
+            ),
+            phase + 0.07,
+            tone="#D6E8EE",
+            alpha=11,
         )
         paint_rotating_wire_geometry(
             painter,
@@ -719,13 +682,15 @@ class CodeView(QPlainTextEdit):
             tone="#D6E8EE",
             alpha=9,
         )
-        _paint_wire_volume(
+        paint_rotating_wire_geometry(
             painter,
-            QPointF(rect.left() + rect.width() * 0.72, rect.top() + rect.height() * 0.76),
-            86,
-            phase * math.tau * 0.66 + 1.8,
-            tone=QColor(246, 248, 250),
-            alpha=14,
+            _wire_volume_rect(
+                QPointF(rect.left() + rect.width() * 0.72, rect.top() + rect.height() * 0.76),
+                86,
+            ),
+            phase * 0.66 + 0.29,
+            tone="#F6F8FA",
+            alpha=7,
         )
 
         # Cursor-style line evidence marker: a tiny cold-white caret bound to the
@@ -1471,13 +1436,12 @@ class _CodeViewportShell(QFrame):
             tone="#D6E8EE",
             signal_alpha=8,
         )
-        _paint_wire_volume(
+        paint_rotating_wire_geometry(
             painter,
-            QPointF(inner.right() - 78, inner.top() + 64),
-            58,
-            self._phase * math.tau + 0.7,
-            tone=QColor(214, 232, 238),
-            alpha=26,
+            _wire_volume_rect(QPointF(inner.right() - 78, inner.top() + 64), 58),
+            self._phase + 0.11,
+            tone="#D6E8EE",
+            alpha=10,
         )
         paint_rotating_wire_geometry(
             painter,
@@ -1748,13 +1712,15 @@ class CodePanel(QWidget):
             count=42,
             tone=QColor(214, 232, 238),
         )
-        _paint_wire_volume(
+        paint_rotating_wire_geometry(
             painter,
-            QPointF(plane.right() - plane.width() * 0.20, plane.top() + plane.height() * 0.31),
-            78,
-            phase * math.tau + 1.3,
-            tone=QColor(214, 232, 238),
-            alpha=24,
+            _wire_volume_rect(
+                QPointF(plane.right() - plane.width() * 0.20, plane.top() + plane.height() * 0.31),
+                78,
+            ),
+            phase + 0.21,
+            tone="#D6E8EE",
+            alpha=11,
         )
         paint_rotating_wire_geometry(
             painter,
@@ -1768,13 +1734,15 @@ class CodePanel(QWidget):
             tone="#D6E8EE",
             alpha=10,
         )
-        _paint_wire_volume(
+        paint_rotating_wire_geometry(
             painter,
-            QPointF(plane.left() + plane.width() * 0.22, plane.bottom() - plane.height() * 0.23),
-            44,
-            phase * math.tau * 0.72 + 2.1,
-            tone=QColor(246, 248, 250),
-            alpha=14,
+            _wire_volume_rect(
+                QPointF(plane.left() + plane.width() * 0.22, plane.bottom() - plane.height() * 0.23),
+                44,
+            ),
+            phase * 0.72 + 0.33,
+            tone="#F6F8FA",
+            alpha=7,
         )
 
     def set_project(self, root: Path) -> None:

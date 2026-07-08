@@ -183,7 +183,8 @@ def test_code_panel_evidence_index_avoids_round_glow_language() -> None:
     assert "_paint_source_scan_spine" in source
     assert "_paint_code_evidence_plane" in source
     assert "_paint_signal_specks" in source
-    assert "_paint_wire_volume" in source
+    assert "_paint_wire_volume" not in source
+    assert "_wire_volume_rect" in source
     assert "paint_twinkling_star_specks" in source
     assert "paint_rotating_wire_geometry" in source
     assert "uses_motion_source_route" in source
