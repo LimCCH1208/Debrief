@@ -129,11 +129,11 @@ def test_agent_discovery_source_fields_do_not_use_orbit_or_glow_language() -> No
     assert "_paint_agentic_black_field" in source
     assert "_paint_signal_specks" in source
     assert "_paint_wire_volume" in source
-    assert "paint_ambient_specks" in source
     assert "paint_micro_scene_accents" in source
     assert "paint_twinkling_star_specks" in source
     assert "paint_rotating_wire_geometry" in source
-    assert "paint_wire_prism" in source
+    assert "paint_ambient_specks" not in source
+    assert "paint_wire_prism" not in source
     assert "_agent_memory_queue" in source
     assert "uses_micro_motion_details" in source
     assert "uses_live_memory_queue" in source

@@ -25,11 +25,9 @@ from . import theme
 from .debt_map import repair_order, score_from_project_index
 from .project_intake_signal import ProjectIntakeSignal
 from .visual_helpers import (
-    paint_ambient_specks,
     paint_micro_scene_accents,
     paint_rotating_wire_geometry,
     paint_twinkling_star_specks,
-    paint_wire_prism,
 )
 
 
@@ -3868,16 +3866,6 @@ class AgentSourceCell(QFrame):
                     painter.drawRect(QRectF(gx, gy, 1.0, 1.0))
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
 
-        paint_ambient_specks(
-            painter,
-            rect.adjusted(28, 18, -22, -32),
-            0.11
-            if theme.reduce_motion_enabled()
-            else (self._phase / math.tau + _agent_signature_seed(self._agent_id) / 17.0),
-            density=18 if lift else 12,
-            tone=accent,
-            signal_alpha=12 if lift else 7,
-        )
         field_phase = 0.18 if theme.reduce_motion_enabled() else (
             self._phase / math.tau + _agent_signature_seed(self._agent_id) / 23.0
         )
@@ -3885,9 +3873,9 @@ class AgentSourceCell(QFrame):
             painter,
             rect.adjusted(30.0, 18.0, -26.0, -28.0),
             field_phase,
-            density=14 if lift else 8,
+            density=18 if lift else 10,
             tone=accent,
-            signal_alpha=15 if lift else 6,
+            signal_alpha=17 if lift else 7,
         )
         paint_rotating_wire_geometry(
             painter,
@@ -4015,13 +4003,13 @@ class AgentSourceCell(QFrame):
             scale=1,
             color=_with_alpha(theme.FG_FAINT, 124 if lift else 82),
         )
-        paint_wire_prism(
+        paint_rotating_wire_geometry(
             painter,
             QRectF(queue_rect.right() - 27.0, queue_rect.top() + 5.0, 17.0, 15.0),
             (_agent_signature_seed(self._agent_id) / 17.0)
             + (0.0 if theme.reduce_motion_enabled() else self._phase / math.tau),
             tone=accent,
-            alpha=12 if lift else 7,
+            alpha=12 if lift else 6,
         )
 
         mono = theme.FONT_MONO.split(",")[0].strip(' "')
