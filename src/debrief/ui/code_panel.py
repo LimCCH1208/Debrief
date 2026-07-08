@@ -21,6 +21,7 @@ from pygments.token import Token
 
 from . import theme
 from .visual_helpers import (
+    paint_code_reading_beam,
     paint_rotating_wire_geometry,
     paint_source_caret_emitter,
     paint_twinkling_star_specks,
@@ -424,6 +425,9 @@ class CodeView(QPlainTextEdit):
     def uses_code_focus_field(self) -> bool:
         return self.cursorWidth() == 2
 
+    def uses_code_reading_beam(self) -> bool:
+        return True
+
     def uses_source_caret_emitter(self) -> bool:
         return True
 
@@ -705,6 +709,15 @@ class CodeView(QPlainTextEdit):
         # without adding a large colored selection band.
         caret = QRectF(self.cursorRect(self.textCursor()))
         if caret.isValid() and rect.contains(caret.center()):
+            paint_code_reading_beam(
+                painter,
+                rect,
+                caret,
+                self._motion_phase,
+                tone="#D6E8EE",
+                alpha_scale=0.86,
+                right_inset=20.0,
+            )
             line_center_y = caret.center().y()
             focus_lane = QRectF(rect.left() + 1.0, line_center_y - 13.0, rect.width() - 2.0, 26.0)
             lane_wash = QLinearGradient(focus_lane.topLeft(), focus_lane.topRight())

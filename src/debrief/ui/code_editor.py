@@ -36,6 +36,7 @@ from PySide6.QtWidgets import QFrame, QPlainTextEdit, QTextEdit, QWidget
 from .code_panel import PythonHighlighter
 from . import theme
 from .visual_helpers import (
+    paint_code_reading_beam,
     paint_rotating_wire_geometry,
     paint_source_caret_emitter,
     paint_twinkling_star_specks,
@@ -407,6 +408,9 @@ class CodeEditor(QPlainTextEdit):
     def uses_current_line_rangefinder(self) -> bool:
         return True
 
+    def uses_code_reading_beam(self) -> bool:
+        return True
+
     def uses_source_caret_emitter(self) -> bool:
         return True
 
@@ -623,6 +627,14 @@ class CodeEditor(QPlainTextEdit):
 
         caret = QRectF(self.cursorRect(self.textCursor()))
         if caret.isValid() and rect.contains(caret.center()):
+            paint_code_reading_beam(
+                painter,
+                rect,
+                caret,
+                self._ambient_phase,
+                tone="#D6E8EE",
+                alpha_scale=0.92,
+            )
             _paint_current_line_rangefinder(painter, rect, caret, self._ambient_phase)
             line_center_y = caret.center().y()
             source_x = rect.left() + 7.0

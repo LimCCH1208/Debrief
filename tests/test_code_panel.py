@@ -153,6 +153,7 @@ def test_code_panel_project_opens_first_python_file(monkeypatch, tmp_path) -> No
         assert panel._code.uses_black_field_viewport()
         assert panel._code.uses_cursor_codex_viewport()
         assert panel._code.uses_code_focus_field()
+        assert panel._code.uses_code_reading_beam()
         assert panel._code.uses_micro_motion_details()
         assert panel._code.uses_source_caret_emitter()
         assert panel._code.uses_lesson_relay_lane()
@@ -194,6 +195,8 @@ def test_code_panel_evidence_index_avoids_round_glow_language() -> None:
     assert "uses_rotating_wire_geometry" in source
     assert "uses_cursor_codex_viewport" in source
     assert "uses_code_focus_field" in source
+    assert "uses_code_reading_beam" in source
+    assert "paint_code_reading_beam" in source
     assert "uses_source_caret_emitter" in source
     assert "paint_source_caret_emitter" in source
     assert "uses_lesson_relay_lane" in source

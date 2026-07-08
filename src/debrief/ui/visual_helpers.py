@@ -194,6 +194,93 @@ def paint_source_caret_emitter(
     painter.restore()
 
 
+def paint_code_reading_beam(
+    painter: QPainter,
+    rect: QRectF,
+    caret: QRectF,
+    phase: float,
+    *,
+    tone: str | QColor = "#D6E8EE",
+    alpha_scale: float = 1.0,
+    right_inset: float = 18.0,
+) -> None:
+    """Paint a restrained active-line read signal for code surfaces."""
+    if not caret.isValid() or not rect.contains(caret.center()) or rect.width() < 160:
+        return
+
+    local_phase = float(phase or 0.0) % 1.0
+    line_y = caret.center().y()
+    tone_color = QColor(tone)
+    field = QRectF(rect.left() + 6.0, line_y - 15.0, rect.width() - 18.0, 30.0)
+    if field.width() < 80 or field.bottom() < rect.top() or field.top() > rect.bottom():
+        return
+
+    painter.save()
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+
+    row_wash = QLinearGradient(field.topLeft(), field.topRight())
+    row_wash.setColorAt(0.0, QColor(255, 255, 255, 0))
+    wash_mid = QColor(tone_color)
+    wash_mid.setAlpha(int(4 * alpha_scale))
+    row_wash.setColorAt(0.16, wash_mid)
+    row_wash.setColorAt(0.48, QColor(246, 248, 250, int(4 * alpha_scale)))
+    row_wash.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(QBrush(row_wash))
+    painter.drawRect(field)
+
+    top_line = QLinearGradient(field.topLeft(), field.topRight())
+    top_line.setColorAt(0.0, QColor(255, 255, 255, 0))
+    top_line.setColorAt(0.22, QColor(246, 248, 250, int(12 * alpha_scale)))
+    edge_tone = QColor(tone_color)
+    edge_tone.setAlpha(int(18 * alpha_scale))
+    top_line.setColorAt(0.50, edge_tone)
+    top_line.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setPen(QPen(QBrush(top_line), 0.42))
+    painter.drawLine(QPointF(field.left(), field.top()), QPointF(field.right(), field.top()))
+
+    bottom_line = QLinearGradient(field.bottomLeft(), field.bottomRight())
+    bottom_line.setColorAt(0.0, QColor(255, 255, 255, 0))
+    bottom_line.setColorAt(0.34, QColor(246, 248, 250, int(9 * alpha_scale)))
+    bottom_line.setColorAt(0.72, edge_tone)
+    bottom_line.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setPen(QPen(QBrush(bottom_line), 0.34))
+    painter.drawLine(QPointF(field.left() + 6.0, field.bottom()), QPointF(field.right(), field.bottom()))
+
+    source_x = max(rect.left() + 8.0, min(rect.right() - right_inset, caret.left() + max(1.0, caret.width() / 2)))
+    target_x = rect.right() - right_inset
+    lane = QLinearGradient(QPointF(source_x, line_y), QPointF(target_x, line_y))
+    lane_start = QColor(246, 248, 250, int(32 * alpha_scale))
+    lane_tone = QColor(tone_color)
+    lane_tone.setAlpha(int(20 * alpha_scale))
+    lane.setColorAt(0.0, lane_start)
+    lane.setColorAt(0.12, lane_tone)
+    lane.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setPen(QPen(QBrush(lane), 0.46))
+    painter.drawLine(QPointF(source_x, line_y), QPointF(target_x, line_y))
+
+    sweep_x = field.left() + field.width() * ((local_phase * 0.74 + 0.11) % 1.0)
+    sweep = QLinearGradient(QPointF(sweep_x - 32.0, field.top()), QPointF(sweep_x + 28.0, field.bottom()))
+    sweep.setColorAt(0.0, QColor(255, 255, 255, 0))
+    sweep_hot = QColor(tone_color)
+    sweep_hot.setAlpha(int(24 * alpha_scale))
+    sweep.setColorAt(0.52, sweep_hot)
+    sweep.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setPen(QPen(QBrush(sweep), 0.40))
+    painter.drawLine(QPointF(sweep_x - 18.0, field.top() + 2.0), QPointF(sweep_x + 18.0, field.bottom() - 2.0))
+
+    hot = QColor(246, 248, 250, int(96 * alpha_scale))
+    tone_dot = QColor(tone_color)
+    tone_dot.setAlpha(int(72 * alpha_scale))
+    paint_signal_pixel(painter, QPointF(source_x, line_y), 1.8, hot)
+    paint_signal_pixel(painter, QPointF(sweep_x, line_y), 1.2, tone_dot)
+    for offset in (0.18, 0.50, 0.82):
+        tick_x = field.left() + field.width() * offset
+        painter.setPen(QPen(QColor(246, 248, 250, int(15 * alpha_scale)), 0.34))
+        painter.drawLine(QPointF(tick_x, line_y - 4.0), QPointF(tick_x, line_y + 4.0))
+    painter.restore()
+
+
 def paint_micro_scene_accents(
     painter: QPainter,
     rect: QRectF,
