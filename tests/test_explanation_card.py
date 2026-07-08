@@ -25,6 +25,7 @@ def test_explanation_field_tracks_completed_choices(monkeypatch) -> None:
         assert field.uses_source_ports()
         assert field.uses_twinkling_star_specks()
         assert field.uses_rotating_wire_geometry()
+        assert field.uses_branch_lattice()
         assert field._rail.uses_source_ports()
         assert field._rail.uses_twinkling_star_specks()
         assert field._rail.uses_rotating_wire_geometry()
@@ -93,5 +94,7 @@ def test_explanation_field_source_avoids_rounded_card_language() -> None:
         assert term not in source
     assert "paint_twinkling_star_specks" in source
     assert "paint_rotating_wire_geometry" in source
+    assert "_paint_branch_lattice" in source
+    assert "uses_branch_lattice" in source
     assert "uses_twinkling_star_specks" in source
     assert "uses_rotating_wire_geometry" in source

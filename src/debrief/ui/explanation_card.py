@@ -70,6 +70,54 @@ def _paint_field_corners(painter: QPainter, rect: QRectF, *, alpha: int, length:
     painter.drawLine(rect.bottomRight(), QPointF(rect.right(), rect.bottom() - mark))
 
 
+def _paint_branch_lattice(painter: QPainter, rect: QRectF, *, progress: int, phase: float) -> None:
+    area = rect.adjusted(17.0, 42.0, -17.0, -12.0)
+    if area.width() < 180 or area.height() < 52:
+        return
+
+    top_y = area.top() + 5.0
+    mid_y = area.top() + area.height() * 0.42
+    low_y = area.bottom() - 6.0
+    node_count = len(_BUTTONS)
+    painter.save()
+    for index in range(node_count):
+        x = area.left() + area.width() * index / max(1, node_count - 1)
+        active = index < progress
+        alpha = 18 if active else 8
+        lane = QLinearGradient(QPointF(x, top_y), QPointF(x, low_y))
+        lane.setColorAt(0.0, QColor(255, 255, 255, 0))
+        lane.setColorAt(0.42, QColor(238, 242, 245, alpha))
+        lane.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(lane), 0.46))
+        painter.drawLine(QPointF(x, top_y), QPointF(x, low_y))
+
+        marker_alpha = 28 if active else 13
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(255, 255, 255, marker_alpha))
+        painter.drawRect(QRectF(x - 1.1, top_y - 1.1, 2.2, 2.2))
+        painter.drawRect(QRectF(x - 1.1, low_y - 1.1, 2.2, 2.2))
+
+    for index in range(node_count - 1):
+        start_x = area.left() + area.width() * index / max(1, node_count - 1)
+        end_x = area.left() + area.width() * (index + 1) / max(1, node_count - 1)
+        complete = index + 1 <= progress
+        t = (phase + index * 0.31) % 1.0
+        alpha = 20 if complete else 9
+        bridge = QLinearGradient(QPointF(start_x, mid_y), QPointF(end_x, mid_y))
+        bridge.setColorAt(0.0, QColor(255, 255, 255, 0))
+        bridge.setColorAt(0.50, QColor(214, 232, 238, alpha))
+        bridge.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(QBrush(bridge), 0.52))
+        painter.drawLine(QPointF(start_x, mid_y), QPointF(end_x, mid_y))
+        if complete:
+            pulse_x = start_x + (end_x - start_x) * t
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(246, 248, 250, 46))
+            painter.drawRect(QRectF(pulse_x - 1.0, mid_y - 1.0, 2.0, 2.0))
+    painter.restore()
+
+
 class _ExpansionPathRail(QWidget):
     """Low-noise replay rail showing which explanation branches are opened."""
 
@@ -121,6 +169,9 @@ class _ExpansionPathRail(QWidget):
             self._timer.stop()
             return
         self.set_animation_phase(self._phase + 0.015)
+        parent = self.parentWidget()
+        if parent is not None:
+            parent.update()
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)
@@ -426,6 +477,9 @@ class ExplanationField(QFrame):
     def uses_rotating_wire_geometry(self) -> bool:
         return True
 
+    def uses_branch_lattice(self) -> bool:
+        return True
+
     def _sync_progress(self) -> None:
         self._progress_label.set_text(f"PATH {len(self._completed)}/{len(_BUTTONS)}")
         self._rail.set_completed(self._completed)
@@ -452,6 +506,12 @@ class ExplanationField(QFrame):
         signal_wash.setColorAt(1.0, QColor(238, 242, 245, 0))
         painter.setBrush(QBrush(signal_wash))
         painter.drawRect(rect.adjusted(0.8, 0.8, -0.8, -0.8))
+        _paint_branch_lattice(
+            painter,
+            rect,
+            progress=len(self._completed),
+            phase=self._rail._phase if hasattr(self, "_rail") else 0.0,
+        )
 
         rim = QLinearGradient(rect.topLeft(), rect.bottomRight())
         rim.setColorAt(0.0, QColor(255, 255, 255, 22 if complete else 16))
