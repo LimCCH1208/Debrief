@@ -110,6 +110,8 @@ def test_knowledge_tree_signal_strip_respects_reduced_motion(monkeypatch) -> Non
     try:
         assert strip.accessibleName() == "概念修复信号带"
         assert strip.uses_source_ports()
+        assert strip.uses_twinkling_star_specks()
+        assert strip.uses_rotating_wire_geometry()
         assert strip._profile["total"] == 2
         assert not strip._timer.isActive()
     finally:
@@ -143,9 +145,13 @@ def test_knowledge_tree_view_updates_concept_signal(monkeypatch) -> None:
         assert view._signal_strip._profile["total"] == 2
         assert view._signal_strip._profile["primary_domain"] in {"Python", "测试"}
         assert view._signal_strip.uses_source_ports()
+        assert view._signal_strip.uses_twinkling_star_specks()
+        assert view._signal_strip.uses_rotating_wire_geometry()
         assert view.uses_knowledge_field_plane()
         assert view.uses_knowledge_black_field()
         assert view.uses_knowledge_motion_accents()
+        assert view.uses_twinkling_star_specks()
+        assert view.uses_rotating_wire_geometry()
         assert view._overview.accessibleName() == "知识修复总览"
         assert view._overview.minimumHeight() >= 110
         assert view._summary.objectName() == "knowledgeHeroSummary"
@@ -161,6 +167,8 @@ def test_knowledge_tree_view_updates_concept_signal(monkeypatch) -> None:
         assert "练后结果" in view._overview.accessibleDescription()
         assert view._repair_stage.accessibleName() == "概念修复舞台"
         assert view._repair_stage.uses_source_ports()
+        assert view._repair_stage.uses_twinkling_star_specks()
+        assert view._repair_stage.uses_rotating_wire_geometry()
         assert "当前焦点" in view._repair_stage.accessibleDescription()
         assert "练后结果" in view._repair_stage.accessibleDescription()
         view._repair_stage.set_animation_phase(0.42)
@@ -186,6 +194,8 @@ def test_knowledge_tree_view_updates_concept_signal(monkeypatch) -> None:
         assert view._inspector.accessibleName() == "概念焦点镜面板"
         assert view._inspector._lens.accessibleName() == "概念焦点镜"
         assert view._inspector._lens.uses_source_ports()
+        assert view._inspector._lens.uses_twinkling_star_specks()
+        assert view._inspector._lens.uses_rotating_wire_geometry()
         assert not view._inspector._lens._empty
         assert view._inspector._lens._source == "1 个来源项目"
         assert view._inspector._lens._concept in {"函数", "测试桩"}
@@ -237,6 +247,9 @@ def test_knowledge_tree_empty_rows_use_ledger_state(monkeypatch) -> None:
         assert view._empty_ledger.isVisible()
         assert view._empty_ledger.accessibleName() == "知识账本空状态"
         assert view._empty_ledger._signal.accessibleName() == "知识账本接入信号"
+        assert view._empty_ledger._signal.uses_twinkling_star_specks()
+        assert view._empty_ledger._signal.uses_rotating_wire_geometry()
+        assert not view._empty_ledger._signal._timer.isActive()
         assert view._empty_ledger._title.text() == "等待第一组项目概念"
         assert "复盘 → 概念 → 项目记忆" in view._empty_ledger._detail.text()
         assert view._inspector._lens.accessibleName() == "概念焦点镜"
@@ -267,6 +280,10 @@ def test_knowledge_tree_view_source_ports_do_not_use_round_visual_language() -> 
     assert "uses_knowledge_field_plane" in source
     assert "uses_knowledge_black_field" in source
     assert "uses_knowledge_motion_accents" in source
+    assert "paint_twinkling_star_specks" in source
+    assert "paint_rotating_wire_geometry" in source
+    assert "uses_twinkling_star_specks" in source
+    assert "uses_rotating_wire_geometry" in source
     assert "聊天" not in source
     assert "chat" not in source.lower()
     assert "setIcon" not in source

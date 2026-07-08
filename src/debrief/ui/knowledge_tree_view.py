@@ -24,6 +24,7 @@ from PySide6.QtWidgets import (
 from ..engine import mastery_ladder
 from . import theme
 from .agent_discovery_view import _PixelLabel, _draw_pixel_text, _pixel_text_size
+from .visual_helpers import paint_rotating_wire_geometry, paint_twinkling_star_specks
 
 
 _LEVEL_COLOR = {
@@ -607,6 +608,12 @@ class _ConceptSignalStrip(QFrame):
     def uses_source_ports(self) -> bool:
         return True
 
+    def uses_twinkling_star_specks(self) -> bool:
+        return True
+
+    def uses_rotating_wire_geometry(self) -> bool:
+        return True
+
     def set_rows(self, rows: list[dict]) -> None:
         self._profile = _concept_signal_profile(rows)
         self._sync_timer()
@@ -647,6 +654,22 @@ class _ConceptSignalStrip(QFrame):
         rect = QRectF(self.rect()).adjusted(0.5, 2.5, -0.5, -2.5)
 
         _paint_source_field_surface(painter, rect, active=bool(self._profile["total"]), fill_alpha=4, edge_alpha=12)
+        phase = 0.0 if theme.reduce_motion_enabled() else self._phase
+        paint_twinkling_star_specks(
+            painter,
+            rect.adjusted(16.0, 12.0, -16.0, -12.0),
+            phase + 0.08,
+            density=20,
+            tone="#D6E8EE",
+            signal_alpha=9 if self._profile["total"] else 5,
+        )
+        paint_rotating_wire_geometry(
+            painter,
+            QRectF(rect.right() - 86.0, rect.top() + 18.0, 46.0, 36.0),
+            phase + 0.26,
+            tone="#D6E8EE",
+            alpha=8 if self._profile["total"] else 5,
+        )
 
         compact = rect.width() < 760
         copy_w = min(250.0 if not compact else 205.0, max(184.0, rect.width() * 0.29))
@@ -846,6 +869,12 @@ class _ConceptFocusLens(QWidget):
     def uses_source_ports(self) -> bool:
         return True
 
+    def uses_twinkling_star_specks(self) -> bool:
+        return True
+
+    def uses_rotating_wire_geometry(self) -> bool:
+        return True
+
     def set_empty(self, message: str) -> None:
         self._empty = True
         self._concept = "概念证据待绑定"
@@ -948,6 +977,22 @@ class _ConceptFocusLens(QWidget):
         tone = _LEVEL_COLOR.get(self._level, _NODE_MID)
 
         _paint_source_field_surface(painter, rect, active=not self._empty, fill_alpha=5, edge_alpha=13)
+        phase = 0.0 if theme.reduce_motion_enabled() else self._phase
+        paint_twinkling_star_specks(
+            painter,
+            rect.adjusted(10.0, 11.0, -10.0, -12.0),
+            phase + 0.12,
+            density=16,
+            tone=tone,
+            signal_alpha=8 if not self._empty else 5,
+        )
+        paint_rotating_wire_geometry(
+            painter,
+            QRectF(rect.right() - 76.0, rect.top() + 76.0, 40.0, 34.0),
+            phase + 0.33,
+            tone=tone,
+            alpha=8 if not self._empty else 5,
+        )
 
         self._paint_header(painter, rect, tone)
         self._paint_reactor(painter, rect.adjusted(13, 72, -13, -84), tone)
@@ -1248,6 +1293,12 @@ class _ConceptRepairStage(QFrame):
     def uses_source_ports(self) -> bool:
         return True
 
+    def uses_twinkling_star_specks(self) -> bool:
+        return True
+
+    def uses_rotating_wire_geometry(self) -> bool:
+        return True
+
     def showEvent(self, event):  # noqa: N802 - Qt override
         super().showEvent(event)
         self._sync_timer()
@@ -1284,6 +1335,22 @@ class _ConceptRepairStage(QFrame):
         tone = _LEVEL_COLOR.get(int(self._focus.get("level", 1)) if self._focus else 1, _NODE_MID)
 
         _paint_source_field_surface(painter, rect, active=bool(self._focus), fill_alpha=4, edge_alpha=12)
+        phase = 0.0 if theme.reduce_motion_enabled() else self._phase
+        paint_twinkling_star_specks(
+            painter,
+            rect.adjusted(18.0, 16.0, -18.0, -16.0),
+            phase + 0.18,
+            density=24,
+            tone=tone,
+            signal_alpha=8 if self._focus else 5,
+        )
+        paint_rotating_wire_geometry(
+            painter,
+            QRectF(rect.left() + rect.width() * 0.68, rect.top() + 28.0, 48.0, 38.0),
+            phase + 0.41,
+            tone=tone,
+            alpha=8 if self._focus else 5,
+        )
         self._paint_stage_field(painter, rect, tone)
         painter.end()
 
@@ -1354,6 +1421,10 @@ class _LedgerEmptySignal(QWidget):
 
     def __init__(self, parent=None):
         super().__init__(parent)
+        self._phase = 0.0
+        self._timer = QTimer(self)
+        self._timer.setInterval(96)
+        self._timer.timeout.connect(self._advance)
         self.setMinimumHeight(58)
         self.setMaximumHeight(66)
         self.setAccessibleName("知识账本接入信号")
@@ -1363,6 +1434,40 @@ class _LedgerEmptySignal(QWidget):
     def sizeHint(self) -> QSize:
         return QSize(520, 62)
 
+    def uses_twinkling_star_specks(self) -> bool:
+        return True
+
+    def uses_rotating_wire_geometry(self) -> bool:
+        return True
+
+    def showEvent(self, event):  # noqa: N802 - Qt override
+        super().showEvent(event)
+        self._sync_timer()
+
+    def hideEvent(self, event):  # noqa: N802 - Qt override
+        if self._timer.isActive():
+            self._timer.stop()
+        super().hideEvent(event)
+
+    def set_animation_phase(self, phase: float) -> None:
+        """Set deterministic animation phase for visual audit screenshots."""
+        self._phase = phase % 1.0
+        self.update()
+
+    def _sync_timer(self) -> None:
+        should_animate = not theme.reduce_motion_enabled() and self.isVisible()
+        if should_animate and not self._timer.isActive():
+            self._timer.start()
+        elif not should_animate and self._timer.isActive():
+            self._timer.stop()
+
+    def _advance(self) -> None:
+        if theme.reduce_motion_enabled():
+            self._sync_timer()
+            return
+        self._phase = (self._phase + 0.012) % 1.0
+        self.update()
+
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)
         painter = QPainter(self)
@@ -1370,6 +1475,22 @@ class _LedgerEmptySignal(QWidget):
         rect = QRectF(self.rect()).adjusted(0.5, 4.5, -0.5, -4.5)
 
         _paint_source_field_surface(painter, rect, fill_alpha=4, edge_alpha=12)
+        phase = 0.0 if theme.reduce_motion_enabled() else self._phase
+        paint_twinkling_star_specks(
+            painter,
+            rect.adjusted(8.0, 6.0, -8.0, -6.0),
+            phase + 0.22,
+            density=12,
+            tone="#D6E8EE",
+            signal_alpha=7,
+        )
+        paint_rotating_wire_geometry(
+            painter,
+            QRectF(rect.right() - 70.0, rect.top() + 8.0, 34.0, 28.0),
+            phase + 0.48,
+            tone="#D6E8EE",
+            alpha=6,
+        )
 
         left = rect.left() + rect.width() * 0.18
         right = rect.right() - rect.width() * 0.18
@@ -1877,6 +1998,12 @@ class KnowledgeTreeView(QWidget):
     def uses_knowledge_motion_accents(self) -> bool:
         return True
 
+    def uses_twinkling_star_specks(self) -> bool:
+        return True
+
+    def uses_rotating_wire_geometry(self) -> bool:
+        return True
+
     def showEvent(self, event):  # noqa: N802 - Qt override
         super().showEvent(event)
         if not theme.reduce_motion_enabled() and not self._timer.isActive():
@@ -1968,6 +2095,14 @@ class KnowledgeTreeView(QWidget):
 
     def _paint_knowledge_motion_accents(self, painter: QPainter, content: QRectF) -> None:
         phase = 0.0 if theme.reduce_motion_enabled() else self._phase
+        paint_twinkling_star_specks(
+            painter,
+            content.adjusted(30.0, 22.0, -30.0, -24.0),
+            phase + 0.05,
+            density=40,
+            tone="#D6E8EE",
+            signal_alpha=8,
+        )
         marks = (
             (0.11, 0.16, 0.18),
             (0.22, 0.34, 0.53),
@@ -1998,6 +2133,19 @@ class KnowledgeTreeView(QWidget):
                 painter.drawLine(QPointF(x - 2.8, y), QPointF(x + 2.8, y))
                 painter.drawLine(QPointF(x, y - 2.8), QPointF(x, y + 2.8))
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+
+        paint_rotating_wire_geometry(
+            painter,
+            QRectF(
+                content.left() + content.width() * 0.55,
+                content.top() + content.height() * 0.50,
+                42.0,
+                34.0,
+            ),
+            phase + 0.32,
+            tone="#D6E8EE",
+            alpha=7,
+        )
 
         self._paint_knowledge_wire_space(
             painter,
