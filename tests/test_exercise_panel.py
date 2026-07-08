@@ -38,11 +38,13 @@ def test_exercise_panel_updates_verification_states(monkeypatch) -> None:
         assert panel._output_empty.uses_black_field_lumen()
         assert panel._output_empty.uses_twinkling_star_specks()
         assert panel._output_empty.uses_rotating_wire_geometry()
+        assert panel._output_empty.uses_quiet_practice_workspace()
         assert panel._output_empty._signal.accessibleName() == "练习输出接入信号"
         assert panel._output_empty._signal.uses_source_ports()
         assert panel._output_empty._signal.uses_black_field_lumen()
         assert panel._output_empty._signal.uses_twinkling_star_specks()
         assert panel._output_empty._signal.uses_rotating_wire_geometry()
+        assert panel._output_empty._signal.uses_quiet_practice_workspace()
         assert panel._output_empty._title.text() == "等待沙箱验证"
         assert isinstance(panel._sandbox_bench, _PracticeSandboxBench)
         assert panel._sandbox_bench.uses_source_ports()
@@ -50,6 +52,7 @@ def test_exercise_panel_updates_verification_states(monkeypatch) -> None:
         assert panel._sandbox_bench.uses_black_field_lumen()
         assert panel._sandbox_bench.uses_twinkling_star_specks()
         assert panel._sandbox_bench.uses_rotating_wire_geometry()
+        assert panel._sandbox_bench.uses_quiet_practice_workspace()
         assert panel._sandbox_bench.runtime_event_clock() == {"revision": 0, "state": "ready"}
         assert isinstance(panel._header, _PracticeHeaderFrame)
         assert panel._header.accessibleName() == "练习沙箱命令舱"
@@ -58,6 +61,7 @@ def test_exercise_panel_updates_verification_states(monkeypatch) -> None:
         assert panel._header.uses_black_field_lumen()
         assert panel._header.uses_twinkling_star_specks()
         assert panel._header.uses_rotating_wire_geometry()
+        assert panel._header.uses_quiet_practice_workspace()
         assert panel._runtime_node.accessibleName() == "练习运行时源节点"
         assert panel._limit_node.accessibleName() == "练习限制源节点"
         assert panel._run_state_node.accessibleName() == "练习运行状态源节点"
@@ -65,11 +69,13 @@ def test_exercise_panel_updates_verification_states(monkeypatch) -> None:
         assert isinstance(panel._output, _PracticeOutputLedger)
         assert panel._output.accessibleName() == "练习运行输出"
         assert panel._output.uses_source_ports()
+        assert panel._output.uses_quiet_practice_workspace()
         assert "selection-background-color" in panel._output.styleSheet()
         assert "border-radius" not in panel._run_state_node.styleSheet()
         assert isinstance(panel._editor_shell, _PracticeCodeInputShell)
         assert panel._editor_shell.accessibleName() == "练习代码输入舱"
         assert panel._editor_shell.uses_source_ports()
+        assert panel._editor_shell.uses_quiet_practice_workspace()
         assert panel._editor.uses_dark_viewport()
         assert isinstance(panel._run_btn, _RunCommandButton)
         assert panel._run_btn.uses_source_port()
@@ -79,6 +85,7 @@ def test_exercise_panel_updates_verification_states(monkeypatch) -> None:
         assert panel._sandbox_bench.accessibleName() == "练习沙箱验证台"
         assert panel._sandbox_bench.accessibleDescription() == "练习验证台等待代码输入"
         assert panel._repair_strip.uses_source_ports()
+        assert panel._repair_strip.uses_quiet_practice_workspace()
         assert not panel._repair_strip._timer.isActive()
 
         panel._on_run()
@@ -91,6 +98,7 @@ def test_exercise_panel_updates_verification_states(monkeypatch) -> None:
         assert panel._output_signal.uses_black_field_lumen()
         assert panel._output_signal.uses_twinkling_star_specks()
         assert panel._output_signal.uses_rotating_wire_geometry()
+        assert panel._output_signal.uses_quiet_practice_workspace()
         assert panel._output_signal._mode == "empty"
         assert panel._output_signal.validation_event_clock() == {
             "revision": 1,
@@ -144,6 +152,7 @@ def test_exercise_panel_updates_verification_states(monkeypatch) -> None:
         assert panel.uses_shared_micro_scene_accents()
         assert panel.uses_twinkling_star_specks()
         assert panel.uses_rotating_wire_geometry()
+        assert panel.uses_quiet_practice_workspace()
         assert panel._ambient_timer.isActive()
         panel.set_animation_phase(0.42)
         assert panel._ambient_phase == 0.42
@@ -239,6 +248,7 @@ def test_exercise_panel_source_ports_do_not_use_round_visual_language() -> None:
     assert "uses_twinkling_star_specks" in source
     assert "uses_rotating_wire_geometry" in source
     assert "uses_motion_accents" in source
+    assert "uses_quiet_practice_workspace" in source
     assert "_paint_source_scan_lines" not in source
     assert "uses_source_ports" in source
     assert "del corner" not in source
