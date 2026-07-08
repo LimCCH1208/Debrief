@@ -4,7 +4,7 @@ from __future__ import annotations
 import math
 
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QBrush, QColor, QFont, QLinearGradient, QPainter, QPainterPath, QPen
+from PySide6.QtGui import QBrush, QColor, QFont, QLinearGradient, QPainter, QPen
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QWidget
 
 from . import theme
@@ -73,8 +73,8 @@ class ShellStatusFloor(QFrame):
         super().__init__(parent)
         self.setObjectName("ShellStatusFloor")
         self.setAccessibleName("debrief 底部源场")
-        self.setMinimumHeight(38)
-        self.setMaximumHeight(42)
+        self.setMinimumHeight(28)
+        self.setMaximumHeight(32)
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, False)
         self.setStyleSheet("QFrame#ShellStatusFloor { background: transparent; border: none; }")
 
@@ -99,17 +99,17 @@ class ShellStatusFloor(QFrame):
             QPointF(rect.right() - 18, rect.top() + 0.6),
         )
         top.setColorAt(0.0, QColor(255, 255, 255, 0))
-        top.setColorAt(0.28, QColor(255, 255, 255, 10))
-        top.setColorAt(0.62, QColor(174, 231, 255, 8))
+        top.setColorAt(0.28, QColor(255, 255, 255, 5))
+        top.setColorAt(0.62, QColor(174, 231, 255, 4))
         top.setColorAt(1.0, QColor(255, 255, 255, 0))
-        painter.setPen(QPen(QBrush(top), 0.62))
+        painter.setPen(QPen(QBrush(top), 0.42))
         painter.drawLine(
             QPointF(rect.left() + 18, rect.top() + 0.6),
             QPointF(rect.right() - 18, rect.top() + 0.6),
         )
 
-        for x in range(int(rect.left()) + 28, int(rect.right()) - 24, 46):
-            painter.setPen(QPen(QColor(255, 255, 255, 4), 1.0))
+        for x in range(int(rect.left()) + 28, int(rect.right()) - 24, 74):
+            painter.setPen(QPen(QColor(255, 255, 255, 2), 1.0))
             painter.drawPoint(QPointF(x, rect.center().y()))
         painter.end()
 
@@ -128,8 +128,8 @@ class ShellStatusRail(QFrame):
         self._timer = QTimer(self)
         self._timer.setInterval(48)
         self._timer.timeout.connect(self._advance)
-        self.setMinimumHeight(32)
-        self.setMaximumHeight(36)
+        self.setMinimumHeight(24)
+        self.setMaximumHeight(28)
         self.setAttribute(Qt.WidgetAttribute.WA_OpaquePaintEvent, True)
         self.setAccessibleName("debrief 命令状态坞")
         self.setToolTip("项目接入、知识负债诊断、AI 复盘和练习固化的当前状态")
@@ -137,7 +137,7 @@ class ShellStatusRail(QFrame):
         self._sync_accessibility()
 
     def sizeHint(self) -> QSize:
-        return QSize(1180, 34)
+        return QSize(1180, 26)
 
     def uses_micro_scene_accents(self) -> bool:
         return True
@@ -192,16 +192,16 @@ class ShellStatusRail(QFrame):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         painter.fillRect(self.rect(), QColor(theme.BG))
-        rect = QRectF(self.rect()).adjusted(8.5, 3.0, -8.5, -3.0)
+        rect = QRectF(self.rect()).adjusted(8.5, 2.0, -8.5, -2.0)
 
         self._paint_source_floor(painter, rect)
 
         width = rect.width()
-        rail_w = max(230.0, min(430.0, width * 0.34))
-        left_w = max(270.0, min(520.0, width * 0.43))
-        right_w = max(0.0, width - left_w - rail_w - 48.0)
+        rail_w = max(160.0, min(300.0, width * 0.22))
+        right_w = max(120.0, min(280.0, width * 0.20)) if width >= 820 else 0.0
+        left_w = max(280.0, width - rail_w - right_w - 44.0)
         if width < 820:
-            rail_w = max(220.0, min(330.0, width * 0.38))
+            rail_w = max(150.0, min(240.0, width * 0.30))
             left_w = max(250.0, width - rail_w - 28.0)
             right_w = 0.0
         if width < 620:
@@ -209,9 +209,9 @@ class ShellStatusRail(QFrame):
             rail_w = 0.0
             right_w = 0.0
 
-        status_rect = QRectF(rect.left() + 12, rect.top() + 3, left_w - 18, rect.height() - 6)
-        rail_rect = QRectF(status_rect.right() + 16, rect.top() + 1, rail_w, rect.height() - 2)
-        memory_rect = QRectF(rail_rect.right() + 16, rect.top() + 3, max(0.0, right_w), rect.height() - 6)
+        status_rect = QRectF(rect.left() + 12, rect.top() + 1, left_w - 18, rect.height() - 2)
+        rail_rect = QRectF(status_rect.right() + 14, rect.top() + 1, rail_w, rect.height() - 2)
+        memory_rect = QRectF(rail_rect.right() + 14, rect.top() + 1, max(0.0, right_w), rect.height() - 2)
 
         self._paint_status_text(painter, status_rect)
         if rail_rect.width() > 120:
@@ -227,17 +227,17 @@ class ShellStatusRail(QFrame):
             painter,
             rect.adjusted(18.0, 4.0, -18.0, -4.0),
             phase + 0.21,
-            density=16 if active else 9,
+            density=8 if active else 3,
             tone="#8CB7D2",
-            signal_alpha=14 if active else 6,
+            signal_alpha=8 if active else 3,
         )
 
         trace = QLinearGradient(QPointF(rect.left() + 12, rect.top() + 1), QPointF(rect.right() - 12, rect.top() + 1))
         trace.setColorAt(0.0, QColor(255, 255, 255, 0))
-        trace.setColorAt(0.24, QColor(255, 255, 255, 10))
-        trace.setColorAt(0.74, QColor(174, 231, 255, 8))
+        trace.setColorAt(0.24, QColor(255, 255, 255, 5))
+        trace.setColorAt(0.74, QColor(174, 231, 255, 4))
         trace.setColorAt(1.0, QColor(255, 255, 255, 0))
-        painter.setPen(QPen(QBrush(trace), 0.62))
+        painter.setPen(QPen(QBrush(trace), 0.38))
         painter.drawLine(QPointF(rect.left() + 12, rect.top() + 1), QPointF(rect.right() - 12, rect.top() + 1))
 
         floor = QLinearGradient(
@@ -245,81 +245,51 @@ class ShellStatusRail(QFrame):
             QPointF(rect.right() - 12, rect.bottom() - 1),
         )
         floor.setColorAt(0.0, QColor(255, 255, 255, 0))
-        floor.setColorAt(0.52, QColor(255, 255, 255, 5))
+        floor.setColorAt(0.52, QColor(255, 255, 255, 2))
         floor.setColorAt(1.0, QColor(255, 255, 255, 0))
-        painter.setPen(QPen(QBrush(floor), 0.5))
+        painter.setPen(QPen(QBrush(floor), 0.32))
         painter.drawLine(QPointF(rect.left() + 12, rect.bottom() - 1), QPointF(rect.right() - 12, rect.bottom() - 1))
-        _paint_source_scan_spine(painter, rect, signal_alpha=11)
+        _paint_source_scan_spine(painter, rect, signal_alpha=5 if active else 2)
         if active and rect.width() > 920:
             _paint_rotating_wire_geometry(
                 painter,
                 QRectF(rect.right() - 58.0, rect.top() + 5.0, 24.0, 17.0),
                 phase + 0.17,
                 tone="#D6E8EE",
-                alpha=11,
-            )
-            _paint_rotating_wire_geometry(
-                painter,
-                QRectF(rect.right() - 94.0, rect.top() + 6.0, 20.0, 15.0),
-                phase + 0.39,
-                tone="#F3F1EA",
-                alpha=7,
+                alpha=5,
             )
 
     def _paint_status_text(self, painter: QPainter, rect: QRectF) -> None:
         active = self._motion_active()
         tone_alpha = 112 if active else 62
-        port = QRectF(rect.left() + 7.5, rect.center().y() - 1.0, 9.0, 8.0)
-        painter.setBrush(QColor(214, 232, 238, 32 if active else 12))
-        painter.setPen(QPen(QColor(255, 255, 255, min(132, tone_alpha)), 0.66))
+        port = QRectF(rect.left() + 7.5, rect.center().y() - 3.4, 7.0, 6.8)
+        painter.setBrush(QColor(214, 232, 238, 20 if active else 6))
+        painter.setPen(QPen(QColor(255, 255, 255, min(98, tone_alpha)), 0.46))
         painter.drawRect(port.adjusted(1.0, 1.0, -1.0, -1.0))
-        painter.setPen(QPen(QColor(214, 232, 238, 86 if active else 28), 0.58))
+        painter.setPen(QPen(QColor(214, 232, 238, 48 if active else 16), 0.42))
         painter.drawLine(QPointF(port.left(), port.center().y()), QPointF(port.right(), port.center().y()))
 
-        eyebrow = QFont()
-        eyebrow.setPointSize(7)
-        eyebrow.setBold(True)
-        eyebrow.setFamily(theme.FONT_MONO.split(",")[0].strip(' "'))
-        painter.setFont(eyebrow)
-        painter.setPen(QPen(self._NODE_DIM))
-        painter.drawText(
-            QRectF(rect.left() + 27, rect.top() - 1, 140, 11),
-            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
-            "debrief / command",
-        )
-
         body = QFont()
-        body.setPointSize(9)
+        body.setPointSize(8)
         painter.setFont(body)
-        painter.setPen(QPen(QColor(theme.FG_DIM)))
-        text = painter.fontMetrics().elidedText(self._status, Qt.TextElideMode.ElideRight, int(rect.width() - 34))
+        painter.setPen(QPen(QColor(theme.FG_DIM if active else theme.FG_FAINT)))
+        text = painter.fontMetrics().elidedText(self._status, Qt.TextElideMode.ElideRight, int(rect.width() - 28))
         painter.drawText(
-            QRectF(rect.left() + 27, rect.top() + 10, rect.width() - 34, 15),
+            QRectF(rect.left() + 24, rect.top(), rect.width() - 28, rect.height()),
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
             text,
         )
 
     def _paint_memory_text(self, painter: QPainter, rect: QRectF) -> None:
-        label = QFont()
-        label.setPointSize(7)
-        label.setBold(True)
-        label.setFamily(theme.FONT_MONO.split(",")[0].strip(' "'))
-        painter.setFont(label)
-        painter.setPen(QPen(self._NODE_DIM))
-        painter.drawText(
-            QRectF(rect.left(), rect.top() - 1, rect.width(), 11),
-            Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
-            "PROJECT MEMORY",
-        )
-
         body = QFont()
-        body.setPointSize(8)
+        body.setPointSize(7)
+        body.setFamily(theme.FONT_MONO.split(",")[0].strip(' "'))
         painter.setFont(body)
         painter.setPen(QPen(QColor(theme.FG_DIM if self._debt else theme.FG_FAINT)))
         text = self._debt or "等待项目记忆接入"
-        text = painter.fontMetrics().elidedText(text, Qt.TextElideMode.ElideLeft, int(rect.width()))
+        text = painter.fontMetrics().elidedText(f"MEM {text}", Qt.TextElideMode.ElideLeft, int(rect.width()))
         painter.drawText(
-            QRectF(rect.left(), rect.top() + 10, rect.width(), 14),
+            QRectF(rect.left(), rect.top(), rect.width(), rect.height()),
             Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
             text,
         )
@@ -327,45 +297,22 @@ class ShellStatusRail(QFrame):
     def _paint_repair_rail(self, painter: QPainter, rect: QRectF) -> None:
         left = rect.left() + 18
         right = rect.right() - 18
-        y = rect.center().y() + 4.0
+        y = rect.center().y()
         active = self._active_step()
         points = [QPointF(left + (right - left) * i / (len(self._STEPS) - 1), y) for i in range(len(self._STEPS))]
 
-        label = QFont()
-        label.setPointSize(7)
-        label.setBold(True)
-        label.setFamily(theme.FONT_MONO.split(",")[0].strip(' "'))
-        painter.setFont(label)
-        painter.setPen(QPen(self._NODE_DIM))
-        painter.drawText(
-            QRectF(rect.left(), rect.top() - 1, rect.width(), 11),
-            Qt.AlignmentFlag.AlignCenter | Qt.AlignmentFlag.AlignVCenter,
-            "EVIDENCE LINE",
-        )
-
         painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(QPen(QColor(255, 255, 255, 22), 0.74))
+        painter.setPen(QPen(QColor(255, 255, 255, 10), 0.46))
         painter.drawLine(QPointF(left, y), QPointF(right, y))
-
-        upper = QPainterPath(QPointF(left, y - 4.0))
-        lower = QPainterPath(QPointF(left, y + 4.0))
-        for index in range(1, 5):
-            t = index / 4
-            x = left + (right - left) * t
-            upper.lineTo(QPointF(x, y - 5.0 + (1 if index % 2 else 0)))
-            lower.lineTo(QPointF(x, y + 5.0 - (1 if index % 2 else 0)))
-        painter.setPen(QPen(QColor(255, 255, 255, 9), 0.54))
-        painter.drawPath(upper)
-        painter.drawPath(lower)
 
         for index in range(5):
             t = index / 4
             x = left + (right - left) * t
-            painter.setPen(QPen(QColor(255, 255, 255, 8), 0.52))
-            painter.drawLine(QPointF(x, y - 4.5), QPointF(x, y + 4.5))
+            painter.setPen(QPen(QColor(255, 255, 255, 5), 0.36))
+            painter.drawLine(QPointF(x, y - 2.5), QPointF(x, y + 2.5))
 
         progress_end = left + (right - left) * max(active, 0) / (len(self._STEPS) - 1)
-        painter.setPen(QPen(QColor(236, 240, 242, 54), 0.9))
+        painter.setPen(QPen(QColor(236, 240, 242, 30), 0.56))
         painter.drawLine(QPointF(left, y), QPointF(progress_end, y))
 
         if self._motion_active():
@@ -373,50 +320,38 @@ class ShellStatusRail(QFrame):
             pulse_x = left + pulse_span * self._phase
             pulse = QPointF(pulse_x, y)
             trail = QPointF(max(left, pulse_x - pulse_span * 0.18), y)
-            pulse_alpha = 28 + int((1 + math.sin(self._phase * math.tau)) * 14)
-            painter.setPen(QPen(QColor(214, 232, 238, pulse_alpha), 0.88))
+            pulse_alpha = 18 + int((1 + math.sin(self._phase * math.tau)) * 8)
+            painter.setPen(QPen(QColor(214, 232, 238, pulse_alpha), 0.52))
             painter.drawLine(trail, pulse)
             painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(242, 242, 247, 92))
-            painter.drawRect(QRectF(pulse.x() - 1.2, pulse.y() - 1.1, 2.4, 2.2))
+            painter.setBrush(QColor(242, 242, 247, 68))
+            painter.drawRect(QRectF(pulse.x() - 0.9, pulse.y() - 0.8, 1.8, 1.6))
 
         for index, point in enumerate(points):
             is_active = index == active
             phase = math.sin((self._phase + index * 0.16) * math.tau)
-            node_half = (4.8 if is_active else 3.8) + (
-                0.35 if is_active and self._motion_active() else 0.0
+            node_half = (3.2 if is_active else 2.2) + (
+                0.22 if is_active and self._motion_active() else 0.0
             ) * max(0.0, phase)
             self._paint_node(painter, point, node_half, is_active)
-
-            if rect.width() >= 260:
-                stage_font = QFont()
-                stage_font.setPointSize(7)
-                stage_font.setBold(is_active)
-                painter.setFont(stage_font)
-                painter.setPen(QPen(QColor(theme.FG if is_active else theme.FG_FAINT)))
-                painter.drawText(
-                    QRectF(point.x() - 25, point.y() + 7, 50, 11),
-                    Qt.AlignmentFlag.AlignCenter,
-                    self._STEPS[index],
-                )
 
     def _paint_node(self, painter: QPainter, point: QPointF, node_half: float, active: bool) -> None:
         size = node_half * 1.58
         box = QRectF(point.x() - size / 2, point.y() - size / 2, size, size)
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(0, 0, 0, 36))
-        painter.drawRect(box.adjusted(0.9, 1.1, 0.9, 1.1))
+        painter.setBrush(QColor(0, 0, 0, 18))
+        painter.drawRect(box.adjusted(0.6, 0.6, 0.6, 0.6))
 
-        alpha = 110 if active else 42
-        painter.setBrush(QColor(236, 240, 242, 42 if active else 18))
-        painter.setPen(QPen(QColor(255, 255, 255, min(154, alpha + 16)), 0.66))
+        alpha = 82 if active else 26
+        painter.setBrush(QColor(236, 240, 242, 24 if active else 8))
+        painter.setPen(QPen(QColor(255, 255, 255, min(112, alpha + 10)), 0.44))
         painter.drawRect(box)
-        painter.setPen(QPen(QColor(214, 232, 238, 82 if active else 28), 0.58))
+        painter.setPen(QPen(QColor(214, 232, 238, 48 if active else 14), 0.36))
         painter.drawLine(QPointF(box.left() + 1.4, box.center().y()), QPointF(box.right() - 1.4, box.center().y()))
         if active:
             painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(248, 250, 252, 132))
-            painter.drawRect(QRectF(point.x() - 1.0, point.y() - 1.0, 2.0, 2.0))
+            painter.setBrush(QColor(248, 250, 252, 96))
+            painter.drawRect(QRectF(point.x() - 0.7, point.y() - 0.7, 1.4, 1.4))
 
     def _sync_accessibility(self) -> None:
         status = self._status or "等待状态"

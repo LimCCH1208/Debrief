@@ -26,7 +26,9 @@ def test_main_window_mounts_learning_pulse(monkeypatch, tmp_path) -> None:
         assert window._home_widget.accessibleName() == "学习进度脉冲"
         assert isinstance(window._shell_floor, ShellStatusFloor)
         assert window._shell_floor.accessibleName() == "debrief 底部源场"
+        assert window._shell_floor.maximumHeight() <= 32
         assert isinstance(window._shell_status, ShellStatusRail)
+        assert window._shell_status.maximumHeight() <= 28
         assert window._shell_status.uses_twinkling_star_specks()
         assert window._shell_status.uses_rotating_wire_geometry()
         assert window._shell_floor.findChild(HomeWidget) is window._home_widget
