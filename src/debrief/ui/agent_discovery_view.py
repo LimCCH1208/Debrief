@@ -35,9 +35,9 @@ _DIAGNOSIS_AXES = (
 )
 
 _SOURCE_CELL_WIDTH = 448
-_SOURCE_CELL_HEIGHT = 190
-_SOURCE_GLYPH_WIDTH = 112
-_SOURCE_GLYPH_HEIGHT = 84
+_SOURCE_CELL_HEIGHT = 214
+_SOURCE_GLYPH_WIDTH = 132
+_SOURCE_GLYPH_HEIGHT = 100
 
 
 def _agent_accent(agent_id: str) -> str:
@@ -54,6 +54,19 @@ def _agent_code(agent_id: str) -> str:
 
 def _agent_family(agent_id: str) -> str:
     return profile_for_agent(agent_id).family
+
+
+def _agent_family_label(agent_id: str) -> str:
+    family = _agent_family(agent_id)
+    return {
+        "conversation": "CHAT",
+        "workspace": "WORKSPC",
+        "terminal": "TERM",
+        "extension": "EXT",
+        "assistant": "ASSIST",
+        "session": "SESSION",
+        "generic": "AGENT",
+    }.get(family, family.upper()[:8])
 
 
 def _agent_signature_seed(agent_id: str) -> int:
@@ -988,10 +1001,15 @@ class _AgentGlyph(QFrame):
         intensity = 1.0 if self._active else (0.72 if self._hovered else 0.50)
 
         shell = rect.adjusted(0.5, 0.5, -0.5, -0.5)
-        port = QRectF(shell.left() + 5.0, shell.top() + 7.0, 82.0, 58.0)
+        port = QRectF(
+            shell.left() + 6.0,
+            shell.top() + 8.0,
+            shell.width() - 39.0,
+            shell.height() - 28.0,
+        )
         center = QPointF(port.center().x(), port.center().y() - 0.4)
         label_size = _pixel_text_size(code, scale=1)
-        label_x = shell.right() - label_size.width() - 4.0
+        label_x = shell.right() - label_size.width() - 6.0
 
         phase = self._phase
         if theme.reduce_motion_enabled():
@@ -1030,8 +1048,8 @@ class _AgentGlyph(QFrame):
         painter.drawLine(QPointF(port.right() - corner, port.bottom()), port.bottomRight())
         painter.drawLine(port.bottomRight(), QPointF(port.right(), port.bottom() - corner))
         painter.setPen(QPen(QColor(255, 255, 255, int(8 + intensity * 18)), 0.44))
-        painter.drawRect(port.adjusted(12.0, 9.0, -12.0, -9.0))
-        painter.drawLine(QPointF(port.left() + 13.0, center.y()), QPointF(port.right() - 13.0, center.y()))
+        painter.drawRect(port.adjusted(14.0, 10.0, -14.0, -10.0))
+        painter.drawLine(QPointF(port.left() + 14.0, center.y()), QPointF(port.right() - 14.0, center.y()))
 
         for index, y in enumerate((port.top() + 9.0, port.top() + 21.0, port.center().y() + 6.0, port.bottom() - 8.0)):
             lane = QLinearGradient(QPointF(port.left() + 5, y), QPointF(port.right() - 5, y))
@@ -1042,6 +1060,15 @@ class _AgentGlyph(QFrame):
             painter.drawLine(QPointF(port.left() + 5, y), QPointF(port.right() - 5, y))
 
         self._paint_source_lattice(painter, port, intensity, phase)
+
+        family_text = _agent_family_label(self._agent_id)
+        _draw_pixel_text(
+            painter,
+            QPointF(port.left() + 7.0, port.bottom() - 13.0),
+            family_text,
+            scale=1,
+            color=QColor(247, 249, 251, int(48 + intensity * 54)),
+        )
 
         sweep_t = phase % 1.0
         sweep_x = port.left() + 5 + (port.width() - 10) * sweep_t
@@ -1106,7 +1133,7 @@ class _AgentGlyph(QFrame):
                 shimmer = (1 + math.sin(phase * math.tau + col * 0.8 + row * 1.3)) / 2
                 alpha = base_alpha + int(shimmer * (12 if self._active or self._hovered else 5))
                 _paint_signal_pixel(painter, QPointF(x, y), 1.35, QColor(246, 248, 250, alpha))
-        gate_x = rect.right() - 7.4
+        gate_x = rect.right() - 8.2
         painter.setPen(QPen(QColor(246, 248, 250, int(12 + intensity * 28)), 0.5))
         painter.drawLine(QPointF(gate_x, rect.top() + 6.0), QPointF(gate_x, rect.bottom() - 6.0))
         painter.drawLine(QPointF(gate_x - 3.2, rect.center().y()), QPointF(gate_x + 3.2, rect.center().y()))
@@ -3001,7 +3028,7 @@ class _AgentProjectCountRing(QFrame):
         self._project_count = max(0, int(project_count or 0))
         self._active = False
         self._hovered = False
-        self.setFixedSize(42, 42)
+        self.setFixedSize(50, 50)
         self.setAccessibleName("Agent 项目记忆环")
         self._sync_accessibility()
         self.setToolTip(f"{self._project_count} 个可复盘项目")
@@ -3029,7 +3056,7 @@ class _AgentProjectCountRing(QFrame):
         super().paintEvent(event)
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-        rect = QRectF(self.rect()).adjusted(2.5, 2.5, -2.5, -2.5)
+        rect = QRectF(self.rect()).adjusted(3.0, 3.0, -3.0, -3.0)
         center = rect.center()
         lift = self._active or self._hovered
         progress = min(1.0, self._project_count / 6.0) if self._project_count else 0.0
@@ -3043,12 +3070,20 @@ class _AgentProjectCountRing(QFrame):
         )
 
         if progress:
-            progress_y = rect.bottom() - 5.0
-            painter.setPen(QPen(QColor(246, 248, 250, 132 if lift else 92), 1.4))
+            span = rect.width() - 12.0
+            top_y = rect.top() + 6.0
+            bottom_y = rect.bottom() - 6.0
+            edge_alpha = 142 if lift else 96
+            painter.setPen(QPen(QColor(246, 248, 250, edge_alpha), 1.2))
             painter.drawLine(
-                QPointF(rect.left() + 6.0, progress_y),
-                QPointF(rect.left() + 6.0 + (rect.width() - 12.0) * progress, progress_y),
+                QPointF(rect.left() + 6.0, bottom_y),
+                QPointF(rect.left() + 6.0 + span * min(progress, 0.5) * 2, bottom_y),
             )
+            if progress > 0.5:
+                painter.drawLine(
+                    QPointF(rect.right() - 6.0, bottom_y),
+                    QPointF(rect.right() - 6.0, bottom_y - (bottom_y - top_y) * (progress - 0.5) * 2),
+                )
         if self._active:
             painter.setPen(QPen(QColor(255, 255, 255, 46), 0.8))
             painter.drawLine(QPointF(rect.left() - 1.0, rect.top() + 8.0), QPointF(rect.left() - 1.0, rect.bottom() - 8.0))
@@ -3096,12 +3131,12 @@ class AgentSourceCell(QFrame):
 
     def _build(self, agent: AgentInfo) -> None:
         v = QVBoxLayout(self)
-        v.setContentsMargins(24, 18, 24, 16)
-        v.setSpacing(11)
+        v.setContentsMargins(22, 18, 22, 18)
+        v.setSpacing(12)
 
         top = QHBoxLayout()
         top.setContentsMargins(0, 0, 0, 0)
-        top.setSpacing(15)
+        top.setSpacing(16)
         self._glyph = _AgentGlyph(agent.id)
         top.addWidget(self._glyph)
 
@@ -3109,7 +3144,7 @@ class AgentSourceCell(QFrame):
         name_box.setContentsMargins(0, 0, 0, 0)
         name_box.setSpacing(3)
         name = QLabel(agent.name)
-        name.setStyleSheet(f"color: {theme.FG}; font-size: 16px; font-weight: 700; background: transparent;")
+        name.setStyleSheet(f"color: {theme.FG}; font-size: 17px; font-weight: 720; background: transparent;")
         name.setToolTip(agent.name)
         name_box.addWidget(name)
         blurb = QLabel(_agent_blurb(agent))
@@ -3214,7 +3249,7 @@ class AgentSourceCell(QFrame):
         painter.setBrush(QBrush(band))
         painter.drawRect(upper_band)
 
-        command_column = QRectF(rect.left() + 16, rect.top() + 18, 82, rect.height() - 48)
+        command_column = QRectF(rect.left() + 16, rect.top() + 18, 112, rect.height() - 56)
         column_wash = QLinearGradient(command_column.topLeft(), command_column.bottomRight())
         column_wash.setColorAt(0.0, QColor(255, 255, 255, 5 if lift else 2))
         column_wash.setColorAt(0.48, _with_alpha(accent, 8 if lift else 3))
@@ -3704,8 +3739,8 @@ class AgentDiscoveryView(QWidget):
         self._source_scroller.setFrameShape(QFrame.Shape.NoFrame)
         self._source_scroller.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self._source_scroller.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
-        self._source_scroller.setMinimumHeight(416)
-        self._source_scroller.setMaximumHeight(486)
+        self._source_scroller.setMinimumHeight(464)
+        self._source_scroller.setMaximumHeight(560)
         self._source_scroller.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self._source_scroller.setStyleSheet(
             "QScrollArea#AgentSourceScroller { background: transparent; border: none; }"
@@ -3720,7 +3755,7 @@ class AgentDiscoveryView(QWidget):
         self._source_cells_surface.setObjectName("AgentSourceTileSurface")
         self._source_cells_surface.setStyleSheet("QFrame#AgentSourceTileSurface { background: transparent; border: none; }")
         self._source_cells_grid = QGridLayout(self._source_cells_surface)
-        self._source_cells_grid.setSpacing(24)
+        self._source_cells_grid.setSpacing(26)
         self._source_cells_grid.setContentsMargins(10, 4, 10, 22)
         self._source_cells_grid.setAlignment(Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop)
         self._source_scroller.setWidget(self._source_cells_surface)

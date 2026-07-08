@@ -271,13 +271,13 @@ def test_agent_source_cell_exposes_source_rail(monkeypatch, tmp_path) -> None:
         assert glyph is not None
         assert ring is not None
         assert cell.width() == 448
-        assert cell.height() == 190
+        assert cell.height() == 214
         assert cell.uses_expanded_source_tile()
         assert cell.accessibleName() == "AI 来源: Claude Code"
         assert glyph.accessibleName() == "claude_code AI 记忆源节点"
         assert "点阵源栅格" in glyph.accessibleDescription()
         assert "掠光黑场" in glyph.accessibleDescription()
-        assert glyph.width() == 112
+        assert glyph.width() == 132
         assert glyph.uses_source_ports()
         assert glyph.uses_source_lattice()
         assert glyph.uses_grazing_light_field()
@@ -305,7 +305,14 @@ def test_agent_source_cell_uses_extensible_agent_profiles(monkeypatch, tmp_path)
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication
 
-    from debrief.ui.agent_discovery_view import AgentSourceCell, _agent_accent, _agent_blurb, _agent_code, _agent_family
+    from debrief.ui.agent_discovery_view import (
+        AgentSourceCell,
+        _agent_accent,
+        _agent_blurb,
+        _agent_code,
+        _agent_family,
+        _agent_family_label,
+    )
 
     app = QApplication.instance() or QApplication([])
     project_root = tmp_path / "qoder-lab"
@@ -332,6 +339,8 @@ def test_agent_source_cell_uses_extensible_agent_profiles(monkeypatch, tmp_path)
         assert _agent_code("trae-ai") == "TR"
         assert _agent_code("super-agent-os") == "SA"
         assert _agent_family("qoder") == "ide"
+        assert _agent_family_label("claude_code") == "CHAT"
+        assert _agent_family_label("codex") == "WORKSPC"
         assert _agent_family("open-claw") == "open"
         assert _agent_accent("open-claw") == "#B9C8BF"
         assert _agent_blurb(agent) == "代理编码记忆"
