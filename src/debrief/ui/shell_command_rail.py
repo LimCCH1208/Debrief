@@ -1,6 +1,8 @@
 """Top app-shell command rail for global Debrief actions."""
 from __future__ import annotations
 
+import math
+
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QBrush, QColor, QLinearGradient, QPainter, QPen
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QSizePolicy, QToolButton, QWidget
@@ -10,6 +12,13 @@ from .visual_helpers import (
     paint_rotating_wire_geometry as _paint_rotating_wire_geometry,
     paint_twinkling_star_specks as _paint_twinkling_star_specks,
 )
+
+
+def _paint_signal_pixel(painter: QPainter, point: QPointF, size: float, color: QColor) -> None:
+    half = size / 2
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(color)
+    painter.drawRect(QRectF(point.x() - half, point.y() - half, size, size))
 
 
 class _ShellCommandButton(QToolButton):
@@ -26,12 +35,12 @@ class _ShellCommandButton(QToolButton):
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
         self.setAutoRaise(True)
-        self.setMinimumHeight(36)
-        self.setMaximumHeight(38)
+        self.setMinimumHeight(46)
+        self.setMaximumHeight(48)
         self.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
         self.setStyleSheet(
             "QToolButton#ShellCommandButton { background: transparent; border: none; "
-            f"color: {theme.FG_DIM}; padding: 0 18px; font-size: 11px; font-weight: 680; "
+            f"color: {theme.FG_DIM}; padding: 0 22px; font-size: 11px; font-weight: 680; "
             f"font-family: {theme.FONT_MONO}; }}"
             f"QToolButton#ShellCommandButton:hover {{ color: {theme.FG}; }}"
             f"QToolButton#ShellCommandButton:pressed {{ color: {theme.FG_FAINT}; }}"
@@ -49,6 +58,9 @@ class _ShellCommandButton(QToolButton):
     def uses_spacious_command_node(self) -> bool:
         return True
 
+    def uses_command_focus_plane(self) -> bool:
+        return True
+
     def uses_twinkling_star_specks(self) -> bool:
         return True
 
@@ -60,24 +72,24 @@ class _ShellCommandButton(QToolButton):
         self.update()
 
     def sizeHint(self) -> QSize:
-        return QSize(max(132, len(self.text()) * 13 + 74), 38)
+        return QSize(max(164, len(self.text()) * 14 + 92), 46)
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-        rect = QRectF(self.rect()).adjusted(0.5, 3.0, -0.5, -3.0)
+        rect = QRectF(self.rect()).adjusted(0.5, 4.0, -0.5, -4.0)
         engaged = self.underMouse() or self.hasFocus() or self.isDown()
         pressed = self.isDown()
 
         fill = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        fill.setColorAt(0.0, QColor(255, 255, 255, 6 if engaged else 1))
-        fill.setColorAt(0.52, QColor(174, 231, 255, 4 if engaged else 1))
-        fill.setColorAt(1.0, QColor(0, 0, 0, 24 if pressed else 18))
+        fill.setColorAt(0.0, QColor(255, 255, 255, 8 if engaged else 2))
+        fill.setColorAt(0.44, QColor(174, 231, 255, 5 if engaged else 1))
+        fill.setColorAt(1.0, QColor(0, 0, 0, 28 if pressed else 20))
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QBrush(fill))
         painter.drawRect(rect.adjusted(1.0, 1.0, -1.0, -1.0))
 
-        edge_alpha = 34 if engaged else 16
+        edge_alpha = 42 if engaged else 18
         painter.setPen(QPen(QColor(255, 255, 255, edge_alpha), 0.56))
         painter.drawLine(QPointF(rect.left() + 8, rect.top()), QPointF(rect.right() - 8, rect.top()))
         painter.setPen(QPen(QColor(174, 231, 255, 18 if engaged else 6), 0.5))
@@ -85,7 +97,7 @@ class _ShellCommandButton(QToolButton):
         painter.setPen(QPen(QColor(255, 255, 255, 18 if engaged else 6), 0.42))
         painter.drawLine(QPointF(rect.left() + 32, rect.top() + 5), QPointF(rect.left() + 32, rect.bottom() - 5))
         painter.setPen(QPen(QColor(255, 255, 255, 9 if engaged else 3), 0.46))
-        painter.drawLine(QPointF(rect.left() + 42, rect.center().y()), QPointF(rect.right() - 12, rect.center().y()))
+        painter.drawLine(QPointF(rect.left() + 46, rect.center().y()), QPointF(rect.right() - 14, rect.center().y()))
 
         if engaged:
             _paint_twinkling_star_specks(
@@ -104,11 +116,11 @@ class _ShellCommandButton(QToolButton):
                 alpha=9,
             )
 
-        port = QRectF(rect.left() + 8, rect.center().y() - 4.0, 8, 8)
+        port = QRectF(rect.left() + 9, rect.center().y() - 5.0, 10, 10)
         painter.setPen(QPen(QColor(238, 242, 244, 80 if engaged else 34), 0.52))
         painter.setBrush(QColor(238, 242, 244, 28 if engaged else 12))
         painter.drawRect(port)
-        glyph = QRectF(rect.left() + 20, rect.center().y() - 6.5, 13.0, 13.0)
+        glyph = QRectF(rect.left() + 23, rect.center().y() - 7.4, 15.0, 14.8)
         self._paint_command_glyph(painter, glyph, engaged=engaged)
 
         font = painter.font()
@@ -118,7 +130,7 @@ class _ShellCommandButton(QToolButton):
         painter.setFont(font)
         painter.setPen(QColor(246, 248, 250, 176 if engaged else 86))
         painter.drawText(
-            QRectF(rect.left() + 44, rect.top() + 3, rect.width() - 52, 10),
+            QRectF(rect.left() + 50, rect.top() + 5, rect.width() - 60, 10),
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
             self._command_code,
         )
@@ -130,7 +142,7 @@ class _ShellCommandButton(QToolButton):
         painter.setFont(label_font)
         painter.setPen(QColor(theme.FG if engaged else theme.FG_DIM))
         painter.drawText(
-            QRectF(rect.left() + 44, rect.top() + 16, rect.width() - 52, 12),
+            QRectF(rect.left() + 50, rect.top() + 21, rect.width() - 60, 13),
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
             self.text(),
         )
@@ -275,8 +287,8 @@ class ShellCommandRail(QFrame):
         self._timer.timeout.connect(self._advance)
         self.setObjectName("ShellCommandRail")
         self.setAccessibleName("debrief 顶部命令源线")
-        self.setMinimumHeight(48)
-        self.setMaximumHeight(54)
+        self.setMinimumHeight(62)
+        self.setMaximumHeight(70)
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, False)
         self.setStyleSheet(
             "QFrame#ShellCommandRail { background: transparent; border: none; }"
@@ -284,8 +296,8 @@ class ShellCommandRail(QFrame):
         )
 
         root = QHBoxLayout(self)
-        root.setContentsMargins(28, 6, 28, 6)
-        root.setSpacing(14)
+        root.setContentsMargins(30, 8, 30, 8)
+        root.setSpacing(18)
 
         self._mark = _ShellCommandMark()
         root.addWidget(self._mark, 0, Qt.AlignmentFlag.AlignVCenter)
@@ -333,6 +345,9 @@ class ShellCommandRail(QFrame):
         return True
 
     def uses_spacious_command_nodes(self) -> bool:
+        return True
+
+    def uses_command_dock_light_path(self) -> bool:
         return True
 
     def uses_micro_scene_accents(self) -> bool:
@@ -427,18 +442,19 @@ class ShellCommandRail(QFrame):
         if rect.width() > 900:
             _paint_rotating_wire_geometry(
                 painter,
-                QRectF(rect.right() - 276.0, rect.center().y() - 8.0, 24.0, 16.0),
+                QRectF(rect.right() - 330.0, rect.center().y() - 9.0, 27.0, 18.0),
                 phase + 0.31,
                 tone="#D6E8EE",
-                alpha=10,
+                alpha=11,
             )
             _paint_rotating_wire_geometry(
                 painter,
-                QRectF(rect.right() - 218.0, rect.center().y() - 7.0, 19.0, 15.0),
+                QRectF(rect.right() - 250.0, rect.center().y() - 8.0, 22.0, 16.0),
                 phase + 0.62,
                 tone="#F3F1EA",
-                alpha=7,
+                alpha=8,
             )
+        self._paint_command_dock_light_path(painter, rect)
 
         signal_x = rect.left() + 42.0 + (rect.width() - 84.0) * phase
         scan = QLinearGradient(
@@ -454,6 +470,42 @@ class ShellCommandRail(QFrame):
             QPointF(signal_x + 54.0, rect.bottom() - 0.8),
         )
         painter.end()
+
+    def _paint_command_dock_light_path(self, painter: QPainter, rect: QRectF) -> None:
+        buttons = [self._settings_btn, self._reimport_btn]
+        cells = [QRectF(button.geometry()) for button in buttons if not button.isHidden()]
+        if not cells:
+            return
+        left = min(cell.left() for cell in cells) - 18.0
+        right = max(cell.right() for cell in cells) + 14.0
+        y = rect.center().y() + 16.0
+        if right <= left + 24.0:
+            return
+
+        runway = QLinearGradient(QPointF(left, y), QPointF(right, y))
+        runway.setColorAt(0.0, QColor(255, 255, 255, 0))
+        runway.setColorAt(0.28, QColor(246, 248, 250, 13))
+        runway.setColorAt(0.56, QColor(214, 232, 238, 22))
+        runway.setColorAt(0.82, QColor(246, 248, 250, 12))
+        runway.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(runway), 0.62))
+        painter.drawLine(QPointF(left, y), QPointF(right, y))
+
+        pulse = 0.5 + 0.5 * math.sin(self._phase * math.tau)
+        for index, cell in enumerate(cells):
+            x = cell.center().x()
+            branch = QLinearGradient(QPointF(x, y - 2.0), QPointF(x, cell.top() + 6.0))
+            branch.setColorAt(0.0, QColor(214, 232, 238, 28))
+            branch.setColorAt(0.58, QColor(246, 248, 250, 12))
+            branch.setColorAt(1.0, QColor(255, 255, 255, 0))
+            painter.setPen(QPen(QBrush(branch), 0.42))
+            painter.drawLine(QPointF(x, y - 2.0), QPointF(x, cell.top() + 6.0))
+            _paint_signal_pixel(
+                painter,
+                QPointF(x, y),
+                1.7 + (0.3 if index == 0 else 0.0),
+                QColor(248, 250, 252, 58 + int(36 * pulse)),
+            )
 
     def _sync_accessibility(self) -> None:
         self.setAccessibleDescription(

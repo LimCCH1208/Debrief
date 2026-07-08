@@ -62,6 +62,7 @@ def test_main_window_mounts_app_navigation_rail(monkeypatch, tmp_path) -> None:
         assert window._shell_commands.accessibleName() == "debrief 顶部命令源线"
         assert window._shell_commands.uses_source_ports()
         assert window._shell_commands.uses_source_command_runway()
+        assert window._shell_commands.uses_command_dock_light_path()
         assert window._shell_commands.uses_spacious_command_nodes()
         assert window._shell_commands.uses_micro_scene_accents()
         assert window._shell_commands.uses_twinkling_star_specks()
@@ -194,9 +195,11 @@ def test_shell_command_rail_emits_global_actions(monkeypatch) -> None:
         assert rail._reimport_btn.uses_source_command_cell()
         assert rail._settings_btn.uses_spacious_command_node()
         assert rail._reimport_btn.uses_spacious_command_node()
-        assert rail.minimumHeight() >= 48
-        assert rail._settings_btn.sizeHint().width() >= 132
-        assert rail._settings_btn.sizeHint().height() >= 38
+        assert rail._settings_btn.uses_command_focus_plane()
+        assert rail._reimport_btn.uses_command_focus_plane()
+        assert rail.minimumHeight() >= 62
+        assert rail._settings_btn.sizeHint().width() >= 164
+        assert rail._settings_btn.sizeHint().height() >= 46
         assert rail._settings_btn.uses_twinkling_star_specks()
         assert rail._reimport_btn.uses_twinkling_star_specks()
         assert rail._settings_btn.uses_rotating_micro_geometry()
@@ -226,9 +229,13 @@ def test_shell_command_rail_uses_source_glyphs_instead_of_toolbar_icons() -> Non
     ).read_text(encoding="utf-8")
 
     assert "_paint_command_glyph" in source
+    assert "_paint_signal_pixel" in source
+    assert "_paint_command_dock_light_path" in source
     assert "uses_source_glyph" in source
     assert "uses_source_command_runway" in source
     assert "uses_source_command_cell" in source
+    assert "uses_command_dock_light_path" in source
+    assert "uses_command_focus_plane" in source
     assert "uses_spacious_command_nodes" in source
     assert "uses_spacious_command_node" in source
     assert "paint_twinkling_star_specks" in source
