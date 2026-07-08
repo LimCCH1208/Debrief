@@ -2502,6 +2502,113 @@ class _CockpitTile(QFrame):
         v.addWidget(body_label)
 
 
+class _LessonObjectiveRunway(QWidget):
+    """Thin learning objective route linking repair target, code entry, and done condition."""
+
+    _STEPS = ("FIX", "ENTRY", "DONE")
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._phase = 0.0
+        self._timer = QTimer(self)
+        self._timer.setInterval(96)
+        self._timer.timeout.connect(self._advance)
+        self.setMinimumHeight(42)
+        self.setMaximumHeight(46)
+        self.setAccessibleName("课程目标源线")
+        self.setAccessibleDescription("本节修复、代码入口和完成条件被接成一条课程目标源线")
+        self.setStyleSheet("background: transparent; border: none;")
+
+    def uses_source_ports(self) -> bool:
+        return True
+
+    def uses_objective_runway(self) -> bool:
+        return True
+
+    def uses_twinkling_star_specks(self) -> bool:
+        return True
+
+    def showEvent(self, event):  # noqa: N802 - Qt override
+        super().showEvent(event)
+        if not theme.reduce_motion_enabled() and not self._timer.isActive():
+            self._timer.start()
+
+    def hideEvent(self, event):  # noqa: N802 - Qt override
+        if self._timer.isActive():
+            self._timer.stop()
+        super().hideEvent(event)
+
+    def set_animation_phase(self, phase: float) -> None:
+        self._phase = float(phase or 0.0) % 1.0
+        self.update()
+
+    def _advance(self) -> None:
+        if theme.reduce_motion_enabled():
+            self._timer.stop()
+            return
+        self.set_animation_phase(self._phase + 0.013)
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 4.5, -0.5, -4.5)
+        if rect.width() <= 90:
+            painter.end()
+            return
+
+        phase = 0.0 if theme.reduce_motion_enabled() else self._phase
+        paint_twinkling_star_specks(
+            painter,
+            rect.adjusted(8.0, 2.0, -8.0, -2.0),
+            phase + 0.17,
+            density=5,
+            tone=theme.ACCENT_CYAN,
+            signal_alpha=5,
+        )
+
+        left = rect.left() + 18.0
+        right = rect.right() - 18.0
+        y = rect.center().y()
+        rail = QLinearGradient(QPointF(left, y), QPointF(right, y))
+        rail.setColorAt(0.0, QColor(255, 255, 255, 0))
+        rail.setColorAt(0.24, QColor(246, 248, 250, 20))
+        rail.setColorAt(0.62, QColor(214, 232, 238, 16))
+        rail.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(QBrush(rail), 0.58))
+        painter.drawLine(QPointF(left, y), QPointF(right, y))
+
+        sweep_x = left + (right - left) * ((phase * 0.68 + 0.08) % 1.0)
+        sweep = QLinearGradient(QPointF(sweep_x - 28.0, y), QPointF(sweep_x + 12.0, y))
+        sweep.setColorAt(0.0, QColor(255, 255, 255, 0))
+        sweep.setColorAt(0.62, QColor(214, 232, 238, 46))
+        sweep.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(sweep), 0.72))
+        painter.drawLine(QPointF(max(left, sweep_x - 28.0), y), QPointF(min(right, sweep_x + 12.0), y))
+
+        for index, label in enumerate(self._STEPS):
+            x = left + (right - left) * index / (len(self._STEPS) - 1)
+            active = index == int((phase * len(self._STEPS)) % len(self._STEPS))
+            size = 8.8 if active else 7.0
+            _paint_source_port(
+                painter,
+                QPointF(x, y),
+                size,
+                theme.FG,
+                active=active,
+            )
+            label_size = _pixel_text_size(label, scale=1)
+            _draw_pixel_text(
+                painter,
+                QPointF(x - label_size.width() / 2, rect.top() + 1.0),
+                label,
+                scale=1,
+                color=QColor(246, 248, 250, 84 if active else 44),
+            )
+        painter.end()
+
+
 class _LessonCockpit(_SourceFieldFrame):
     def __init__(self, spec: LessonSpec, detail: LessonDetail, exercise_count: int, parent=None):
         super().__init__(parent, fill_alpha=3, frame_alpha=12, signal_alpha=18, corner=16.0)
@@ -2552,6 +2659,8 @@ class _LessonCockpit(_SourceFieldFrame):
         tiles = QVBoxLayout()
         tiles.setContentsMargins(0, 0, 0, 0)
         tiles.setSpacing(8)
+        self._objective_runway = _LessonObjectiveRunway()
+        tiles.addWidget(self._objective_runway)
         tiles.addWidget(_CockpitTile("本节修复", concepts, tone="mint"))
         tiles.addWidget(_CockpitTile("入口线索", ref_text, tone="accent"))
         tiles.addWidget(_CockpitTile("完成条件", "理解讲解, 定位用法, 完成练习后归档。", tone="amber"))
@@ -2563,6 +2672,9 @@ class _LessonCockpit(_SourceFieldFrame):
 
     def uses_black_field_lumen(self) -> bool:
         return True
+
+    def uses_objective_runway(self) -> bool:
+        return self._objective_runway.uses_objective_runway()
 
 
 class _ArchiveReceiptSignal(QWidget):

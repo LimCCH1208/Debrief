@@ -159,7 +159,12 @@ def test_lesson_cockpit_uses_source_nodes(monkeypatch) -> None:
     from PySide6.QtWidgets import QApplication
 
     from debrief.engine.curriculum_planner import LessonDetail, LessonSpec
-    from debrief.ui.lesson_page import _LessonCockpit, _LessonSignalMap, _LessonSourceNode
+    from debrief.ui.lesson_page import (
+        _LessonCockpit,
+        _LessonObjectiveRunway,
+        _LessonSignalMap,
+        _LessonSourceNode,
+    )
 
     app = QApplication.instance() or QApplication([])
     spec = LessonSpec(
@@ -184,6 +189,12 @@ def test_lesson_cockpit_uses_source_nodes(monkeypatch) -> None:
         assert cockpit._signal_map.uses_source_ports()
         assert cockpit._signal_map.uses_black_field_grazing()
         assert cockpit._signal_map.uses_black_field_lumen()
+        assert isinstance(cockpit._objective_runway, _LessonObjectiveRunway)
+        assert cockpit._objective_runway.accessibleName() == "课程目标源线"
+        assert cockpit._objective_runway.uses_source_ports()
+        assert cockpit._objective_runway.uses_objective_runway()
+        assert cockpit._objective_runway.uses_twinkling_star_specks()
+        assert cockpit.uses_objective_runway()
         assert isinstance(cockpit._part_node, _LessonSourceNode)
         assert isinstance(cockpit._duration_node, _LessonSourceNode)
         assert isinstance(cockpit._action_node, _LessonSourceNode)
@@ -473,6 +484,8 @@ def test_lesson_cockpit_source_nodes_do_not_use_round_or_pill_language() -> None
     ):
         assert token not in combined
     assert "class _LessonSourceNode" in combined
+    assert "class _LessonObjectiveRunway" in combined
+    assert "uses_objective_runway" in combined
     assert "_paint_black_field_grazing" in combined
     assert "uses_black_field_grazing" in combined
     assert "uses_black_field_lumen" in combined
