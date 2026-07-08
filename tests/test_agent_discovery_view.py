@@ -33,6 +33,7 @@ def test_agent_discovery_shows_designed_empty_state(monkeypatch) -> None:
         assert view._hero_signal.uses_grazing_light_field()
         assert view._hero_signal.uses_micro_motion_details()
         assert view.uses_micro_motion_details()
+        assert view.uses_black_field_lumen()
         assert view._empty_state._memory_trace.uses_source_ports()
         assert "本地项目记忆汇入" in view._hero_signal.accessibleDescription()
         pixel_labels = {label.text() for label in view.findChildren(_PixelLabel)}
@@ -127,13 +128,17 @@ def test_agent_discovery_source_fields_do_not_use_orbit_or_glow_language() -> No
     assert "_paint_edge_lit_signature_lens" in source
     assert "_paint_backlit_agent_aperture" in source
     assert "_paint_aperture_stage_lumen" in source
+    assert "_paint_protocol_genome_weave" in source
     assert "uses_backlit_agent_aperture" in source
     assert "uses_aperture_stage_lumen" in source
+    assert "uses_black_field_lumen" in source
+    assert "uses_protocol_genome_weave" in source
     assert "uses_agentic_black_field" in source
     assert "_paint_agentic_black_field" in source
     assert "_paint_signal_specks" in source
     assert "_paint_wire_volume" not in source
     assert "paint_micro_scene_accents" in source
+    assert "paint_black_field_lumen" in source
     assert "paint_twinkling_star_specks" in source
     assert "paint_rotating_wire_geometry" in source
     assert "paint_ambient_specks" not in source
@@ -303,6 +308,7 @@ def test_agent_source_cell_exposes_source_rail(monkeypatch, tmp_path) -> None:
         assert cell.uses_expanded_source_tile()
         assert cell.uses_live_memory_queue()
         assert cell.uses_shared_dynamic_accents()
+        assert cell.uses_black_field_lumen()
         assert cell.uses_twinkling_star_specks()
         assert cell.uses_rotating_wire_geometry()
         assert cell.accessibleName() == "AI 来源: Claude Code"
@@ -332,6 +338,8 @@ def test_agent_source_cell_exposes_source_rail(monkeypatch, tmp_path) -> None:
         assert glyph.uses_edge_lit_signature_lens()
         assert glyph.uses_backlit_agent_aperture()
         assert glyph.uses_aperture_stage_lumen()
+        assert glyph.uses_black_field_lumen()
+        assert glyph.uses_protocol_genome_weave()
         assert glyph.uses_twinkling_star_specks()
         assert glyph.uses_rotating_wire_geometry()
         assert ring.accessibleName() == "Agent 项目记忆环"
@@ -453,6 +461,8 @@ def test_agent_glyphs_have_named_protocol_signatures_for_new_sources(monkeypatch
             assert glyph.uses_edge_lit_signature_lens()
             assert glyph.uses_backlit_agent_aperture()
             assert glyph.uses_aperture_stage_lumen()
+            assert glyph.uses_black_field_lumen()
+            assert glyph.uses_protocol_genome_weave()
             assert glyph.uses_twinkling_star_specks()
             assert glyph.uses_rotating_wire_geometry()
         assert not fallback.uses_named_agent_protocol_signature()

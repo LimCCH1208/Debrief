@@ -25,6 +25,7 @@ from . import theme
 from .debt_map import repair_order, score_from_project_index
 from .project_intake_signal import ProjectIntakeSignal
 from .visual_helpers import (
+    paint_black_field_lumen,
     paint_micro_scene_accents,
     paint_rotating_wire_geometry,
     paint_twinkling_star_specks,
@@ -1028,7 +1029,7 @@ class _AgentGlyph(QFrame):
         self.setAccessibleName(f"{agent_id} AI 记忆源节点")
         self.setAccessibleDescription(
             "统一的 debrief 来源画像, 用点阵源栅格、边缘掠光黑场、单光源孔径台、"
-            "背光孔径、协议签名、微型协议切片和校准线表示 agent 记忆入口"
+            "背光孔径、协议签名、协议基因线、微型协议切片和校准线表示 agent 记忆入口"
         )
         self.setToolTip("source portrait")
         self.setStyleSheet("background: transparent; border: none;")
@@ -1073,6 +1074,12 @@ class _AgentGlyph(QFrame):
         return True
 
     def uses_aperture_stage_lumen(self) -> bool:
+        return True
+
+    def uses_black_field_lumen(self) -> bool:
+        return True
+
+    def uses_protocol_genome_weave(self) -> bool:
         return True
 
     def uses_twinkling_star_specks(self) -> bool:
@@ -1142,6 +1149,14 @@ class _AgentGlyph(QFrame):
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QBrush(base_field))
         painter.drawRect(outer)
+        paint_black_field_lumen(
+            painter,
+            outer.adjusted(1.0, 1.0, -1.0, -1.0),
+            phase + _agent_signature_seed(self._agent_id) / 29.0,
+            tone=_agent_accent(self._agent_id),
+            intensity=0.46 + intensity * 0.28,
+            upper_bias=0.21,
+        )
         self._paint_aperture_stage_lumen(painter, outer, port, center, intensity, phase)
         paint_twinkling_star_specks(
             painter,
@@ -1160,6 +1175,7 @@ class _AgentGlyph(QFrame):
         )
         self._paint_backlit_agent_aperture(painter, outer, port, center, intensity, phase)
         self._paint_dimensional_aperture_field(painter, outer, port, intensity, phase)
+        self._paint_protocol_genome_weave(painter, outer, port, intensity, phase)
         self._paint_protocol_micro_tessellation(painter, outer, port, intensity, phase)
 
         if self._active or self._hovered:
@@ -1475,6 +1491,79 @@ class _AgentGlyph(QFrame):
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.setPen(QPen(QBrush(edge), 0.42))
         painter.drawLine(QPointF(shell.left() + 8.0, edge_y), QPointF(shell.right() - 8.0, edge_y))
+        painter.restore()
+
+    def _paint_protocol_genome_weave(
+        self,
+        painter: QPainter,
+        shell: QRectF,
+        port: QRectF,
+        intensity: float,
+        phase: float,
+    ) -> None:
+        accent = QColor(_agent_accent(self._agent_id))
+        seed = _agent_signature_seed(self._agent_id)
+        field = QRectF(port.left() + 13.0, port.top() + 12.0, port.width() - 26.0, port.height() - 26.0)
+        if field.width() < 48 or field.height() < 36:
+            return
+
+        painter.save()
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        samples = 18
+        upper = QPainterPath()
+        lower = QPainterPath()
+        for index in range(samples + 1):
+            t = index / samples
+            x = field.left() + field.width() * t
+            wave = math.sin((t * 2.0 + phase * 0.34 + seed * 0.017) * math.tau)
+            taper = 0.45 + 0.55 * math.sin(t * math.pi)
+            y_mid = field.center().y() + math.sin(phase * math.tau * 0.18 + seed) * 1.4
+            y_a = y_mid + wave * field.height() * 0.22 * taper
+            y_b = y_mid - wave * field.height() * 0.22 * taper
+            if index == 0:
+                upper.moveTo(QPointF(x, y_a))
+                lower.moveTo(QPointF(x, y_b))
+            else:
+                upper.lineTo(QPointF(x, y_a))
+                lower.lineTo(QPointF(x, y_b))
+
+        upper_line = QLinearGradient(field.topLeft(), field.topRight())
+        upper_line.setColorAt(0.0, QColor(255, 255, 255, 0))
+        upper_line.setColorAt(0.32, QColor(246, 248, 250, int(9 + intensity * 20)))
+        upper_line.setColorAt(0.58, _with_alpha(accent, int(7 + intensity * 18)))
+        upper_line.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(upper_line), 0.46))
+        painter.drawPath(upper)
+
+        lower_line = QLinearGradient(field.bottomLeft(), field.bottomRight())
+        lower_line.setColorAt(0.0, QColor(255, 255, 255, 0))
+        lower_line.setColorAt(0.38, _with_alpha(accent, int(6 + intensity * 14)))
+        lower_line.setColorAt(0.68, QColor(246, 248, 250, int(7 + intensity * 16)))
+        lower_line.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(lower_line), 0.42))
+        painter.drawPath(lower)
+
+        for index in range(3, samples, 3):
+            t = index / samples
+            x = field.left() + field.width() * t
+            wave = math.sin((t * 2.0 + phase * 0.34 + seed * 0.017) * math.tau)
+            taper = 0.45 + 0.55 * math.sin(t * math.pi)
+            y_mid = field.center().y() + math.sin(phase * math.tau * 0.18 + seed) * 1.4
+            y_a = y_mid + wave * field.height() * 0.22 * taper
+            y_b = y_mid - wave * field.height() * 0.22 * taper
+            pulse = (1 + math.sin(phase * math.tau + seed + index * 0.51)) / 2
+            painter.setPen(QPen(QColor(246, 248, 250, int(6 + intensity * 14 + pulse * 9)), 0.34))
+            painter.drawLine(QPointF(x, y_a), QPointF(x, y_b))
+            _paint_signal_pixel(
+                painter,
+                QPointF(x, y_a if index % 2 else y_b),
+                1.15 + pulse * 0.35,
+                _with_alpha(accent if index % 2 else theme.FG, int(14 + intensity * 24 + pulse * 18)),
+            )
+
+        painter.setPen(QPen(QColor(246, 248, 250, int(5 + intensity * 10)), 0.32))
+        painter.drawLine(QPointF(shell.left() + 8.0, field.center().y()), QPointF(field.left(), field.center().y()))
+        painter.drawLine(QPointF(field.right(), field.center().y()), QPointF(shell.right() - 8.0, field.center().y()))
         painter.restore()
 
     def _paint_edge_lit_signature_lens(
@@ -3966,6 +4055,9 @@ class AgentSourceCell(QFrame):
     def uses_shared_dynamic_accents(self) -> bool:
         return True
 
+    def uses_black_field_lumen(self) -> bool:
+        return True
+
     def uses_twinkling_star_specks(self) -> bool:
         return True
 
@@ -4020,6 +4112,17 @@ class AgentSourceCell(QFrame):
         depth.setColorAt(1.0, QColor(0, 0, 0, 72 if lift else 52))
         painter.setBrush(QBrush(depth))
         painter.drawRect(rect.adjusted(0.8, 0.8, -0.8, -0.8))
+        field_phase = 0.18 if theme.reduce_motion_enabled() else (
+            self._phase / math.tau + _agent_signature_seed(self._agent_id) / 23.0
+        )
+        paint_black_field_lumen(
+            painter,
+            rect.adjusted(2.0, 2.0, -2.0, -2.0),
+            field_phase,
+            tone=accent,
+            intensity=0.62 if lift else 0.34,
+            upper_bias=0.24,
+        )
 
         wash = QLinearGradient(
             QPointF(rect.left() + rect.width() * 0.06, rect.top() + rect.height() * 0.12),
@@ -4065,9 +4168,6 @@ class AgentSourceCell(QFrame):
                     painter.drawRect(QRectF(gx, gy, 1.0, 1.0))
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
 
-        field_phase = 0.18 if theme.reduce_motion_enabled() else (
-            self._phase / math.tau + _agent_signature_seed(self._agent_id) / 23.0
-        )
         paint_twinkling_star_specks(
             painter,
             rect.adjusted(30.0, 18.0, -26.0, -28.0),
@@ -4299,6 +4399,9 @@ class AgentDiscoveryView(QWidget):
         return True
 
     def uses_micro_motion_details(self) -> bool:
+        return True
+
+    def uses_black_field_lumen(self) -> bool:
         return True
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
@@ -4552,6 +4655,15 @@ class AgentDiscoveryView(QWidget):
         base.setColorAt(0.36, QColor(3, 4, 4, 246))
         base.setColorAt(1.0, QColor(0, 0, 0, 255))
         painter.fillRect(content, QBrush(base))
+        phase = 0.0 if self._reduced_motion else (self._phase / math.tau)
+        paint_black_field_lumen(
+            painter,
+            content.adjusted(8.0, 5.0, -8.0, -10.0),
+            phase + 0.17,
+            tone="#D6E8EE",
+            intensity=0.82,
+            upper_bias=0.17,
+        )
 
         grazing = QLinearGradient(
             QPointF(content.left() + content.width() * 0.08, content.top() + content.height() * 0.06),
