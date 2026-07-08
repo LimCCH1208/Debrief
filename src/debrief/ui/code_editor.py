@@ -122,6 +122,63 @@ def _paint_wire_prism(
         painter.drawLine(start_point, end_point)
 
 
+def _paint_code_density_rail(
+    painter: QPainter,
+    rect: QRectF,
+    lines: list[str],
+    cursor_line: int,
+    phase: float,
+) -> None:
+    if rect.width() < 16 or rect.height() < 64:
+        return
+    total = max(1, len(lines))
+    non_empty = sum(1 for line in lines if line.strip())
+    structure_rows = {
+        index
+        for index, line in enumerate(lines)
+        if line.lstrip().startswith(("def ", "class ", "async def "))
+    }
+    rail = QRectF(rect.left() + 6.0, rect.top() + 20.0, 14.0, max(32.0, rect.height() - 42.0))
+    painter.save()
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing, False)
+    painter.setPen(QPen(QColor(246, 248, 250, 18), 0.48))
+    painter.drawLine(QPointF(rail.center().x(), rail.top()), QPointF(rail.center().x(), rail.bottom()))
+
+    for index, line in enumerate(lines[:220]):
+        y = rail.top() + rail.height() * (index + 0.5) / total
+        if not line.strip():
+            alpha = 8
+            width = 1.4
+        elif index in structure_rows:
+            alpha = 56
+            width = 8.0
+        else:
+            alpha = 22
+            width = 4.4
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(246, 248, 250, alpha))
+        painter.drawRect(QRectF(rail.center().x() - width / 2, y, width, 1.0))
+
+    cursor_index = max(0, min(total - 1, cursor_line))
+    focus_y = rail.top() + rail.height() * (cursor_index + 0.5) / total
+    painter.setBrush(QColor(214, 232, 238, 96))
+    painter.drawRect(QRectF(rail.left(), focus_y - 1.0, rail.width(), 2.0))
+
+    density = non_empty / total
+    readout_h = max(4.0, rail.height() * density)
+    readout = QLinearGradient(QPointF(rail.left(), rail.bottom() - readout_h), QPointF(rail.left(), rail.bottom()))
+    readout.setColorAt(0.0, QColor(214, 232, 238, 0))
+    readout.setColorAt(0.64, QColor(214, 232, 238, 16))
+    readout.setColorAt(1.0, QColor(246, 248, 250, 30))
+    painter.setBrush(QBrush(readout))
+    painter.drawRect(QRectF(rail.left() + 1.0, rail.bottom() - readout_h, rail.width() - 2.0, readout_h))
+
+    packet_t = phase % 1.0
+    packet_y = rail.top() + rail.height() * packet_t
+    _paint_signal_pixel(painter, QPointF(rail.center().x(), packet_y), 1.6, QColor(246, 248, 250, 104))
+    painter.restore()
+
+
 def _code_editor_viewport_qss() -> str:
     return (
         f"QPlainTextEdit {{ background: {theme.EDITOR_BG_QSS}; color: {theme.FG}; "
@@ -156,6 +213,18 @@ class _LineNumberArea(QWidget):
 
     def paintEvent(self, event):
         self._editor.line_number_area_paint_event(event)
+
+
+class _CodeDensityArea(QWidget):
+    def __init__(self, editor: "CodeEditor"):
+        super().__init__(editor)
+        self._editor = editor
+
+    def sizeHint(self) -> QSize:
+        return QSize(self._editor.code_density_area_width(), 0)
+
+    def paintEvent(self, event):
+        self._editor.code_density_area_paint_event(event)
 
 
 # ---------- 错误标记 (ast.parse 静态) ----------
@@ -228,6 +297,7 @@ class CodeEditor(QPlainTextEdit):
 
         # 子组件
         self._line_number_area = _LineNumberArea(self)
+        self._code_density_area = _CodeDensityArea(self)
         self._highlighter = PythonHighlighter(self.document())
         self._error_marker = _SyntaxErrorMarker(self)
         self._error_extra: list[QTextEdit.ExtraSelection] = []
@@ -274,10 +344,14 @@ class CodeEditor(QPlainTextEdit):
     def uses_wire_prism_accent(self) -> bool:
         return True
 
+    def uses_code_density_rail(self) -> bool:
+        return True
+
     def set_animation_phase(self, phase: float) -> None:
         self._ambient_phase = phase % 1.0
         self.viewport().update()
         self._line_number_area.update()
+        self._code_density_area.update()
 
     def _advance_ambient(self) -> None:
         if theme.reduce_motion_enabled():
@@ -307,14 +381,24 @@ class CodeEditor(QPlainTextEdit):
         digits = max(3, len(str(max(1, self.blockCount()))))
         return 14 + QFontMetrics(self.font()).horizontalAdvance("9") * digits
 
+    def code_density_area_width(self) -> int:
+        return 34
+
     def _update_lna_width(self, _new_count: int) -> None:
-        self.setViewportMargins(self.line_number_area_width(), 0, 0, 0)
+        self.setViewportMargins(
+            self.line_number_area_width(),
+            0,
+            self.code_density_area_width(),
+            0,
+        )
 
     def _update_lna(self, rect, dy):
         if dy:
             self._line_number_area.scroll(0, dy)
+            self._code_density_area.update()
         else:
             self._line_number_area.update(0, rect.y(), self._line_number_area.width(), rect.height())
+            self._code_density_area.update()
         if rect.contains(self.viewport().rect()):
             self._update_lna_width(0)
 
@@ -323,6 +407,12 @@ class CodeEditor(QPlainTextEdit):
         cr = self.contentsRect()
         self._line_number_area.setGeometry(
             cr.left(), cr.top(), self.line_number_area_width(), cr.height()
+        )
+        self._code_density_area.setGeometry(
+            cr.right() - self.code_density_area_width() + 1,
+            cr.top(),
+            self.code_density_area_width(),
+            cr.height(),
         )
 
     def line_number_area_paint_event(self, event):
@@ -371,6 +461,26 @@ class CodeEditor(QPlainTextEdit):
             top = bottom
             bottom = top + int(self.blockBoundingRect(block).height())
             block_number += 1
+
+    def code_density_area_paint_event(self, event):
+        painter = QPainter(self._code_density_area)
+        painter.fillRect(event.rect(), QColor(theme.BG_EDITOR_GUTTER))
+        rect = QRectF(self._code_density_area.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        spine = QLinearGradient(QPointF(rect.left() + 1.0, rect.top()), QPointF(rect.left() + 1.0, rect.bottom()))
+        spine.setColorAt(0.0, QColor(255, 255, 255, 0))
+        spine.setColorAt(0.36, QColor(255, 255, 255, 13))
+        spine.setColorAt(0.72, QColor(174, 231, 255, 8))
+        spine.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(spine), 0.58))
+        painter.drawLine(QPointF(rect.left() + 1.0, rect.top()), QPointF(rect.left() + 1.0, rect.bottom()))
+        _paint_code_density_rail(
+            painter,
+            rect,
+            self.toPlainText().splitlines() or [""],
+            self.textCursor().blockNumber(),
+            self._ambient_phase,
+        )
+        painter.end()
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)
@@ -491,6 +601,7 @@ class CodeEditor(QPlainTextEdit):
         self._compute_brace_match()
         # 行号区刷新
         self._line_number_area.update()
+        self._code_density_area.update()
         self._apply_all_selections()
 
     def _compute_brace_match(self) -> None:

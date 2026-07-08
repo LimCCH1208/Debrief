@@ -26,11 +26,15 @@ def test_code_editor_exposes_source_port_viewport(monkeypatch) -> None:
         assert editor.uses_cursor_codex_viewport()
         assert editor.uses_micro_motion_field()
         assert editor.uses_wire_prism_accent()
+        assert editor.uses_code_density_rail()
         assert editor._ambient_timer.isActive()
         assert theme.EDITOR_BG_QSS in editor.styleSheet()
         assert "#020304" not in editor.styleSheet()
         assert "rgba(1,2,4" not in editor.styleSheet()
         assert editor.line_number_area_width() > 0
+        assert editor.code_density_area_width() == 34
+        assert editor.viewportMargins().right() == editor.code_density_area_width()
+        assert editor._code_density_area.width() == editor.code_density_area_width()
         editor.grab()
     finally:
         editor.close()
@@ -42,10 +46,12 @@ def test_code_editor_current_line_signal_avoids_round_visual_language() -> None:
     assert "_paint_signal_pixel" in source
     assert "_paint_motion_specks" in source
     assert "_paint_wire_prism" in source
+    assert "_paint_code_density_rail" in source
     assert "uses_source_ports" in source
     assert "uses_cursor_codex_viewport" in source
     assert "uses_micro_motion_field" in source
     assert "uses_wire_prism_accent" in source
+    assert "uses_code_density_rail" in source
     assert "EDITOR_BG_QSS" in source
     assert "drawEllipse" not in source
     assert "drawArc" not in source
