@@ -29,6 +29,7 @@ from . import theme
 from .agent_discovery_view import _PixelLabel, _draw_pixel_text, _pixel_text_size
 from .code_editor import CodeEditor  # v0.3c: IDE-grade 编辑器
 from .visual_helpers import (
+    paint_black_field_lumen,
     paint_micro_scene_accents,
     paint_rotating_wire_geometry,
     paint_twinkling_star_specks,
@@ -164,46 +165,57 @@ def _paint_source_scan_spine(
 
 def _paint_practice_black_field(painter: QPainter, rect: QRectF, phase: float) -> None:
     base = QLinearGradient(rect.topLeft(), rect.bottomRight())
-    base.setColorAt(0.0, QColor(6, 7, 8, 255))
-    base.setColorAt(0.48, QColor(1, 2, 3, 255))
+    base.setColorAt(0.0, QColor(8, 8, 7, 255))
+    base.setColorAt(0.28, QColor(4, 5, 5, 255))
+    base.setColorAt(0.70, QColor(1, 2, 3, 255))
     base.setColorAt(1.0, QColor(0, 0, 0, 255))
     painter.fillRect(rect, QBrush(base))
 
-    upper = QLinearGradient(
-        QPointF(rect.left() + rect.width() * 0.12, rect.top() + rect.height() * 0.06),
-        QPointF(rect.left() + rect.width() * 0.76, rect.top() + rect.height() * 0.20),
-    )
-    upper.setColorAt(0.0, QColor(255, 255, 255, 0))
-    upper.setColorAt(0.44, QColor(230, 242, 246, 10))
-    upper.setColorAt(0.72, QColor(166, 231, 255, 4))
-    upper.setColorAt(1.0, QColor(255, 255, 255, 0))
-    painter.setPen(Qt.PenStyle.NoPen)
-    painter.setBrush(QBrush(upper))
-    painter.drawRect(
-        QRectF(
-            rect.left() + rect.width() * 0.08,
-            rect.top() + rect.height() * 0.03,
-            rect.width() * 0.78,
-            rect.height() * 0.20,
-        )
+    paint_black_field_lumen(
+        painter,
+        rect.adjusted(2.0, 1.0, -2.0, -1.0),
+        phase + 0.11,
+        tone="#D6E8EE",
+        intensity=0.84,
+        upper_bias=0.22,
     )
 
-    lower = QLinearGradient(
-        QPointF(rect.left() + rect.width() * 0.18, rect.bottom() - rect.height() * 0.12),
-        QPointF(rect.right() - rect.width() * 0.08, rect.bottom() - rect.height() * 0.04),
+    source_sheet = QPainterPath()
+    source_shift = math.sin((phase + 0.24) * math.tau * 0.18) * rect.width() * 0.012
+    source_sheet.moveTo(rect.left() + rect.width() * 0.06 + source_shift, rect.top() + rect.height() * 0.10)
+    source_sheet.lineTo(rect.right() - rect.width() * 0.07 + source_shift, rect.top() + rect.height() * 0.04)
+    source_sheet.lineTo(rect.right() - rect.width() * 0.19 + source_shift, rect.top() + rect.height() * 0.26)
+    source_sheet.lineTo(rect.left() + rect.width() * 0.13 + source_shift, rect.top() + rect.height() * 0.24)
+    source_sheet.closeSubpath()
+    source_light = QLinearGradient(
+        QPointF(rect.left() + rect.width() * 0.04, rect.top() + rect.height() * 0.05),
+        QPointF(rect.right() - rect.width() * 0.10, rect.top() + rect.height() * 0.25),
     )
-    lower.setColorAt(0.0, QColor(255, 255, 255, 0))
-    lower.setColorAt(0.46, QColor(215, 230, 238, 7))
-    lower.setColorAt(1.0, QColor(255, 255, 255, 0))
-    painter.setBrush(QBrush(lower))
-    painter.drawRect(
-        QRectF(
-            rect.left() + rect.width() * 0.16,
-            rect.bottom() - rect.height() * 0.18,
-            rect.width() * 0.70,
-            rect.height() * 0.14,
-        )
+    source_light.setColorAt(0.0, QColor(255, 255, 255, 0))
+    source_light.setColorAt(0.36, QColor(246, 248, 250, 8))
+    source_light.setColorAt(0.62, QColor(214, 232, 238, 5))
+    source_light.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(QBrush(source_light))
+    painter.drawPath(source_sheet)
+
+    code_floor = QPainterPath()
+    floor_shift = math.cos((phase + 0.42) * math.tau * 0.14) * rect.width() * 0.010
+    code_floor.moveTo(rect.left() + rect.width() * 0.18 + floor_shift, rect.bottom() - rect.height() * 0.22)
+    code_floor.lineTo(rect.right() - rect.width() * 0.08 + floor_shift, rect.bottom() - rect.height() * 0.17)
+    code_floor.lineTo(rect.right() - rect.width() * 0.16 + floor_shift, rect.bottom() - rect.height() * 0.05)
+    code_floor.lineTo(rect.left() + rect.width() * 0.09 + floor_shift, rect.bottom() - rect.height() * 0.08)
+    code_floor.closeSubpath()
+    floor_light = QLinearGradient(
+        QPointF(rect.left() + rect.width() * 0.14, rect.bottom() - rect.height() * 0.20),
+        QPointF(rect.right() - rect.width() * 0.09, rect.bottom() - rect.height() * 0.04),
     )
+    floor_light.setColorAt(0.0, QColor(255, 255, 255, 0))
+    floor_light.setColorAt(0.45, QColor(246, 248, 250, 6))
+    floor_light.setColorAt(0.62, QColor(190, 177, 132, 3))
+    floor_light.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setBrush(QBrush(floor_light))
+    painter.drawPath(code_floor)
 
     fade = QLinearGradient(QPointF(rect.center().x(), rect.top()), QPointF(rect.center().x(), rect.bottom()))
     fade.setColorAt(0.0, QColor(0, 0, 0, 0))
@@ -671,6 +683,7 @@ class _PracticeOutputSignal(QWidget):
         super().__init__(parent)
         self._mode = "idle"
         self._detail = "等待代码"
+        self._event_revision = 0
         self._phase = 0.0
         self._timer = QTimer(self)
         self._timer.setInterval(58)
@@ -686,6 +699,12 @@ class _PracticeOutputSignal(QWidget):
     def uses_realtime_validation_motion(self) -> bool:
         return True
 
+    def uses_runtime_event_clock(self) -> bool:
+        return True
+
+    def uses_black_field_lumen(self) -> bool:
+        return True
+
     def uses_twinkling_star_specks(self) -> bool:
         return True
 
@@ -693,11 +712,22 @@ class _PracticeOutputSignal(QWidget):
         return True
 
     def set_mode(self, mode: str, detail: str) -> None:
-        self._mode = mode or "idle"
-        self._detail = detail or "等待代码"
+        next_mode = mode or "idle"
+        next_detail = detail or "等待代码"
+        if next_mode != self._mode or next_detail != self._detail:
+            self._event_revision += 1
+        self._mode = next_mode
+        self._detail = next_detail
         self.setAccessibleDescription(self._detail)
         self._sync_timer()
         self.update()
+
+    def validation_event_clock(self) -> dict[str, int | str]:
+        return {
+            "revision": self._event_revision,
+            "active_code": self._active_code(),
+            "detail_size": len(self._detail),
+        }
 
     def showEvent(self, event):  # noqa: N802 - Qt override
         super().showEvent(event)
@@ -736,6 +766,14 @@ class _PracticeOutputSignal(QWidget):
         tone = self._tone()
         _paint_source_field_surface(painter, rect, active=self._mode == "running", fill_alpha=4, edge_alpha=12)
         phase = 0.0 if theme.reduce_motion_enabled() else self._phase
+        paint_black_field_lumen(
+            painter,
+            rect.adjusted(3.0, 3.0, -3.0, -3.0),
+            phase + (self._event_revision % 7) * 0.041,
+            tone=tone,
+            intensity=0.24 if self._mode == "running" else 0.16,
+            upper_bias=0.30,
+        )
         paint_twinkling_star_specks(
             painter,
             rect.adjusted(12.0, 7.0, -12.0, -8.0),
@@ -759,7 +797,7 @@ class _PracticeOutputSignal(QWidget):
             painter.drawLine(points[0], points[active_index])
 
         if self._mode == "running":
-            phase_t = phase % 1.0
+            phase_t = (phase + (self._event_revision % 9) * 0.037) % 1.0
             if phase_t < 0.5:
                 start, end = points[0], points[1]
                 local = phase_t * 2.0
@@ -817,6 +855,15 @@ class _PracticeOutputSignal(QWidget):
             tone=tone,
             active=self._mode == "running",
         )
+        clock_text = f"EVT {self._event_revision:02d} / {self._active_code()}"
+        clock_size = _pixel_text_size(clock_text, scale=1)
+        _draw_pixel_text(
+            painter,
+            QPointF(range_rect.right() - clock_size.width() - 5, range_rect.top() + 5),
+            clock_text,
+            scale=1,
+            color=_alpha(_NODE_MID, 146),
+        )
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(_alpha(tone, 72))
         painter.drawRect(QRectF(detail_rect.left() + 2.5, detail_rect.center().y() - 2.5, 5.0, 5.0))
@@ -847,6 +894,18 @@ class _PracticeOutputSignal(QWidget):
             "timeout": 2,
         }.get(self._mode, 0)
 
+    def _active_code(self) -> str:
+        return {
+            "idle": "01",
+            "empty": "01",
+            "syntax": "01",
+            "blocked": "02",
+            "running": "02",
+            "passed": "03",
+            "failed": "03",
+            "timeout": "03",
+        }.get(self._mode, "01")
+
     def _tone(self) -> str:
         if self._mode == "passed":
             return _NODE_HOT
@@ -875,6 +934,9 @@ class _PracticeOutputEmptySignal(QWidget):
         self.setStyleSheet("background: transparent;")
 
     def uses_source_ports(self) -> bool:
+        return True
+
+    def uses_black_field_lumen(self) -> bool:
         return True
 
     def uses_twinkling_star_specks(self) -> bool:
@@ -920,8 +982,16 @@ class _PracticeOutputEmptySignal(QWidget):
         rect = QRectF(self.rect()).adjusted(0.5, 1.5, -0.5, -1.5)
 
         _paint_source_field_surface(painter, rect, active=self._mode == "syntax", fill_alpha=1, edge_alpha=7)
-        _paint_top_signal(painter, rect, alpha=9)
         phase = 0.0 if theme.reduce_motion_enabled() else self._phase
+        paint_black_field_lumen(
+            painter,
+            rect.adjusted(3.0, 3.0, -3.0, -3.0),
+            phase + 0.19,
+            tone=_NODE_HOT,
+            intensity=0.14 if self._mode != "syntax" else 0.22,
+            upper_bias=0.34,
+        )
+        _paint_top_signal(painter, rect, alpha=9)
         paint_twinkling_star_specks(
             painter,
             rect.adjusted(14.0, 8.0, -14.0, -9.0),
@@ -1083,6 +1153,9 @@ class _PracticeOutputEmptyField(QFrame):
     def uses_source_ports(self) -> bool:
         return True
 
+    def uses_black_field_lumen(self) -> bool:
+        return self._signal.uses_black_field_lumen()
+
     def uses_twinkling_star_specks(self) -> bool:
         return True
 
@@ -1153,6 +1226,7 @@ class _PracticeSandboxBench(QFrame):
     def __init__(self, parent=None):
         super().__init__(parent)
         self._state = "ready"
+        self._state_revision = 0
         self._phase = 0.0
         self.setObjectName("PracticeSandboxBench")
         self.setAccessibleName("练习沙箱验证台")
@@ -1172,6 +1246,9 @@ class _PracticeSandboxBench(QFrame):
     def uses_motion_accents(self) -> bool:
         return True
 
+    def uses_black_field_lumen(self) -> bool:
+        return True
+
     def uses_twinkling_star_specks(self) -> bool:
         return True
 
@@ -1183,9 +1260,18 @@ class _PracticeSandboxBench(QFrame):
         self.update()
 
     def set_state(self, state: str) -> None:
-        self._state = state if state in self._STATE_TONES else "ready"
+        next_state = state if state in self._STATE_TONES else "ready"
+        if next_state != self._state:
+            self._state_revision += 1
+        self._state = next_state
         self.setAccessibleDescription(self._STATE_COPY.get(self._state, self._STATE_COPY["ready"]))
         self.update()
+
+    def runtime_event_clock(self) -> dict[str, int | str]:
+        return {
+            "revision": self._state_revision,
+            "state": self._state,
+        }
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)
@@ -1196,6 +1282,15 @@ class _PracticeSandboxBench(QFrame):
         active = self._state == "running"
 
         _paint_source_field_surface(painter, rect, active=active, fill_alpha=6, edge_alpha=14)
+        phase = 0.0 if theme.reduce_motion_enabled() else self._phase
+        paint_black_field_lumen(
+            painter,
+            rect.adjusted(4.0, 4.0, -4.0, -4.0),
+            phase + (self._state_revision % 7) * 0.039,
+            tone=tone,
+            intensity=0.22 if active else 0.14,
+            upper_bias=0.27,
+        )
 
         if self._state != "ready":
             state_field = QLinearGradient(
@@ -1219,7 +1314,6 @@ class _PracticeSandboxBench(QFrame):
         painter.setPen(QPen(_alpha(tone, 22 if active else 12), 0.66))
         painter.drawLine(QPointF(field.left() + 22, field.bottom() - 1.0), QPointF(field.right() - 22, field.bottom() - 1.0))
 
-        phase = 0.0 if theme.reduce_motion_enabled() else self._phase
         _paint_practice_signal_specks(painter, rect.adjusted(12, 10, -12, -10), phase)
         paint_twinkling_star_specks(
             painter,
@@ -1271,6 +1365,9 @@ class _PracticeHeaderFrame(QFrame):
     def uses_motion_accents(self) -> bool:
         return True
 
+    def uses_black_field_lumen(self) -> bool:
+        return True
+
     def uses_twinkling_star_specks(self) -> bool:
         return True
 
@@ -1288,6 +1385,15 @@ class _PracticeHeaderFrame(QFrame):
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
 
         _paint_source_field_surface(painter, rect, fill_alpha=7, edge_alpha=14)
+        phase = 0.0 if theme.reduce_motion_enabled() else self._phase
+        paint_black_field_lumen(
+            painter,
+            rect.adjusted(3.0, 3.0, -3.0, -3.0),
+            phase + 0.23,
+            tone=_NODE_HOT,
+            intensity=0.18,
+            upper_bias=0.31,
+        )
         painter.setPen(QPen(QColor(255, 255, 255, 13), 0.8))
         painter.drawLine(QPointF(rect.left() + 12, rect.bottom() - 0.5), QPointF(rect.right() - 12, rect.bottom() - 0.5))
         _paint_source_port(
@@ -1297,7 +1403,6 @@ class _PracticeHeaderFrame(QFrame):
             engaged=False,
             tone=_NODE_MID,
         )
-        phase = 0.0 if theme.reduce_motion_enabled() else self._phase
         paint_twinkling_star_specks(
             painter,
             rect.adjusted(22.0, 8.0, -150.0, -8.0),
@@ -1587,6 +1692,9 @@ class ExercisePanel(QWidget):
         return True
 
     def uses_practice_motion_accents(self) -> bool:
+        return True
+
+    def uses_black_field_lumen(self) -> bool:
         return True
 
     def uses_shared_micro_scene_accents(self) -> bool:

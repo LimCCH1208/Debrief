@@ -35,22 +35,27 @@ def test_exercise_panel_updates_verification_states(monkeypatch) -> None:
         assert panel._output_stack.currentWidget() is panel._output_empty
         assert panel._output_empty.accessibleName() == "练习输出空状态"
         assert panel._output_empty.uses_source_ports()
+        assert panel._output_empty.uses_black_field_lumen()
         assert panel._output_empty.uses_twinkling_star_specks()
         assert panel._output_empty.uses_rotating_wire_geometry()
         assert panel._output_empty._signal.accessibleName() == "练习输出接入信号"
         assert panel._output_empty._signal.uses_source_ports()
+        assert panel._output_empty._signal.uses_black_field_lumen()
         assert panel._output_empty._signal.uses_twinkling_star_specks()
         assert panel._output_empty._signal.uses_rotating_wire_geometry()
         assert panel._output_empty._title.text() == "等待沙箱验证"
         assert isinstance(panel._sandbox_bench, _PracticeSandboxBench)
         assert panel._sandbox_bench.uses_source_ports()
         assert panel._sandbox_bench.uses_motion_accents()
+        assert panel._sandbox_bench.uses_black_field_lumen()
         assert panel._sandbox_bench.uses_twinkling_star_specks()
         assert panel._sandbox_bench.uses_rotating_wire_geometry()
+        assert panel._sandbox_bench.runtime_event_clock() == {"revision": 0, "state": "ready"}
         assert isinstance(panel._header, _PracticeHeaderFrame)
         assert panel._header.accessibleName() == "练习沙箱命令舱"
         assert panel._header.uses_source_ports()
         assert panel._header.uses_motion_accents()
+        assert panel._header.uses_black_field_lumen()
         assert panel._header.uses_twinkling_star_specks()
         assert panel._header.uses_rotating_wire_geometry()
         assert panel._runtime_node.accessibleName() == "练习运行时源节点"
@@ -82,22 +87,33 @@ def test_exercise_panel_updates_verification_states(monkeypatch) -> None:
         assert isinstance(panel._output_signal, _PracticeOutputSignal)
         assert panel._output_signal.uses_source_ports()
         assert panel._output_signal.uses_realtime_validation_motion()
+        assert panel._output_signal.uses_runtime_event_clock()
+        assert panel._output_signal.uses_black_field_lumen()
         assert panel._output_signal.uses_twinkling_star_specks()
         assert panel._output_signal.uses_rotating_wire_geometry()
         assert panel._output_signal._mode == "empty"
+        assert panel._output_signal.validation_event_clock() == {
+            "revision": 1,
+            "active_code": "01",
+            "detail_size": len("等待代码"),
+        }
         assert panel._output_stack.currentWidget() is panel._output_empty
         assert panel._output_empty._title.text() == "还没有可运行代码"
         assert panel._sandbox_bench.accessibleDescription() == "练习验证台缺少可运行代码"
+        assert panel._sandbox_bench.runtime_event_clock() == {"revision": 1, "state": "empty"}
 
         panel.set_code("import subprocess\n")
         panel._on_run()
         assert panel._run_state_node.text() == "已拦截"
         assert panel._output_state_node.text() == "沙箱拦截"
         assert panel._output_signal._mode == "blocked"
+        assert panel._output_signal.validation_event_clock()["revision"] == 2
+        assert panel._output_signal.validation_event_clock()["active_code"] == "02"
         assert panel._output_stack.currentWidget() is panel._output
         assert "RUN RECEIPT / BLOCKED" in panel._output.toPlainText()
         assert "禁用关键字: subprocess" in panel._output.toPlainText()
         assert panel._sandbox_bench.accessibleDescription() == "练习验证台已拦截危险调用"
+        assert panel._sandbox_bench.runtime_event_clock() == {"revision": 2, "state": "blocked"}
 
         emitted: list[tuple[int, int]] = []
         panel.attempt_finished.connect(lambda _code, _out, _err, code, elapsed: emitted.append((code, elapsed)))
@@ -106,6 +122,7 @@ def test_exercise_panel_updates_verification_states(monkeypatch) -> None:
         assert panel._run_state_node.text() == "已验证"
         assert panel._output_state_node.text() == "通过"
         assert panel._output_signal._mode == "passed"
+        assert panel._output_signal.validation_event_clock()["active_code"] == "03"
         assert panel._output_stack.currentWidget() is panel._output
         assert "RUN RECEIPT / PASS" in panel._output.toPlainText()
         assert "[stdout]" in panel._output.toPlainText()
@@ -123,6 +140,7 @@ def test_exercise_panel_updates_verification_states(monkeypatch) -> None:
         assert panel._sandbox_bench.accessibleDescription() == "练习验证台运行未通过"
         assert panel.uses_practice_black_field()
         assert panel.uses_practice_motion_accents()
+        assert panel.uses_black_field_lumen()
         assert panel.uses_shared_micro_scene_accents()
         assert panel.uses_twinkling_star_specks()
         assert panel.uses_rotating_wire_geometry()
@@ -210,6 +228,11 @@ def test_exercise_panel_source_ports_do_not_use_round_visual_language() -> None:
     assert "uses_practice_motion_accents" in source
     assert "uses_shared_micro_scene_accents" in source
     assert "uses_realtime_validation_motion" in source
+    assert "uses_runtime_event_clock" in source
+    assert "validation_event_clock" in source
+    assert "runtime_event_clock" in source
+    assert "paint_black_field_lumen" in source
+    assert "uses_black_field_lumen" in source
     assert "paint_micro_scene_accents" in source
     assert "paint_twinkling_star_specks" in source
     assert "paint_rotating_wire_geometry" in source
