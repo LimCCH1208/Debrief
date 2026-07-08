@@ -15,14 +15,14 @@ import platform
 # ---------- 颜色 token ----------
 BG_DEEPEST  = "#030403"   # graphite black-field window base; avoids dead pure black
 BG          = BG_DEEPEST  # 兼容旧引用
-BG_PANEL    = "#080908"   # Raycast/Codex sidebar graphite
-BG_SURFACE  = "#0E100E"   # quiet working surface, not pure black
-BG_ELEVATED = "#151814"   # active source surface / popover
+BG_PANEL    = "#090A09"   # Raycast/Codex sidebar graphite
+BG_SURFACE  = "#10110F"   # quiet working surface, not pure black
+BG_ELEVATED = "#171914"   # active source surface / popover
 BG_EDITOR   = "#11120F"   # Cursor/Codex code canvas graphite
 BG_EDITOR_GUTTER = "#0D0E0C"
-BG_HOVER    = "#1A1D18"   # hover 态
-BG_SELECTED = "#202820"   # selected, cool signal, not bright blue
-BG_OVERLAY  = "#0B0D0B"   # popup / menu
+BG_HOVER    = "#1E211B"   # hover 态
+BG_SELECTED = "#242A24"   # selected, cool signal, not bright blue
+BG_OVERLAY  = "#0E100E"   # popup / menu
 
 FG          = "#F3F1EA"   # Apple-like warm white, avoids blue chalkiness
 FG_DIM      = "#A8AAA3"   # 次要文字 / 提示
@@ -53,6 +53,16 @@ BORDER      = "rgba(255,255,255,18)"
 BORDER_SOFT = "rgba(255,255,255,10)"
 BORDER_HOT  = "rgba(140,183,210,118)"
 FOCUS_RING  = "rgba(140,183,210,145)"
+
+# Scene-light tokens used by handcrafted surfaces. These keep the app from
+# drifting into one-off black/white washes while staying low-power enough for
+# long code-reading sessions.
+SCENE_LIGHT = "rgba(246,248,250,18)"
+SCENE_LIGHT_SOFT = "rgba(246,248,250,8)"
+SCENE_SIGNAL = "rgba(214,232,238,44)"
+SCENE_SIGNAL_SOFT = "rgba(214,232,238,16)"
+SCENE_FLOOR = "rgba(0,0,0,132)"
+SCENE_HAIRLINE = "rgba(255,255,255,14)"
 
 EDITOR_BG_QSS = "rgba(17,18,15,246)"
 EDITOR_GUTTER_QSS = "rgba(13,14,12,255)"
@@ -94,9 +104,10 @@ QWidget {{
     font-size: 13px;
 }}
 QMainWindow {{ background: {BG}; }}
+QWidget#AppShellRoot {{ background: {BG}; }}
 
 QSplitter::handle {{
-    background: rgba(255,255,255,8);
+    background: rgba(255,255,255,7);
 }}
 QSplitter::handle:horizontal {{ width: 1px; }}
 QSplitter::handle:vertical   {{ height: 1px; }}
@@ -105,10 +116,10 @@ QScrollBar:vertical {{
     background: transparent; width: 8px; margin: 0;
 }}
 QScrollBar::handle:vertical {{
-    background: rgba(255,255,255,34); min-height: 24px;
+    background: rgba(214,232,238,28); min-height: 24px;
 }}
 QScrollBar::handle:vertical:hover {{
-    background: rgba(255,255,255,52);
+    background: rgba(245,248,250,48);
 }}
 QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {{ height: 0; }}
 
@@ -116,10 +127,10 @@ QScrollBar:horizontal {{
     background: transparent; height: 8px; margin: 0;
 }}
 QScrollBar::handle:horizontal {{
-    background: rgba(255,255,255,34); min-width: 24px;
+    background: rgba(214,232,238,28); min-width: 24px;
 }}
 QScrollBar::handle:horizontal:hover {{
-    background: rgba(255,255,255,52);
+    background: rgba(245,248,250,48);
 }}
 QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal {{ height: 0; }}
 
@@ -134,15 +145,15 @@ QTreeView::item, QListWidget::item {{
     border: none;
 }}
 QTreeView::item:hover, QListWidget::item:hover {{
-    background: rgba(255,255,255,6);
+    background: rgba(255,255,255,5);
 }}
 QTreeView::item:selected, QListWidget::item:selected {{
-    background: rgba(255,255,255,10);
+    background: rgba(214,232,238,10);
     color: {FG};
 }}
 
 QPlainTextEdit, QTextEdit, QLineEdit {{
-    background: rgba(12,13,11,188);
+    background: rgba(15,16,14,194);
     color: {FG};
     border: 1px solid rgba(255,255,255,0);
     border-top-color: rgba(255,255,255,18);
@@ -157,7 +168,7 @@ QLineEdit:focus, QPlainTextEdit:focus, QTextEdit:focus {{
 }}
 
 QPushButton {{
-    background: rgba(255,255,255,4);
+    background: rgba(255,255,255,3);
     color: {FG};
     border: 1px solid rgba(255,255,255,0);
     border-top-color: rgba(255,255,255,18);
@@ -166,7 +177,7 @@ QPushButton {{
     font-family: {FONT_UI};
 }}
 QPushButton:hover {{
-    background: rgba(255,255,255,8);
+    background: rgba(214,232,238,7);
     border-top-color: rgba(255,255,255,28);
     border-bottom-color: rgba(126,174,211,28);
 }}
@@ -175,7 +186,7 @@ QPushButton:focus {{
     border-top-color: {FOCUS_RING};
 }}
 QPushButton:pressed {{
-    background: rgba(255,255,255,12);
+    background: rgba(214,232,238,11);
 }}
 
 QLabel {{ background: transparent; }}

@@ -27,6 +27,10 @@ Screenshot evidence:
   `tools/test_reports/reference_audit/2026-07-08/oura_fullpage.png`
 - Apple: `tools/test_reports/reference_audit/2026-07-08/apple_viewport.png`,
   `tools/test_reports/reference_audit/2026-07-08/apple_fullpage.png`
+- Linear: opened live on 2026-07-08 at `https://linear.app/`; page copy and
+  product mock content were inspected in browser. Key live signals included
+  "The product development system for teams and agents", product rows such as
+  `ENG-2703`, agent activity, PR review, product planning, and diff sections.
 
 Observation notes:
 
@@ -56,6 +60,10 @@ Observation notes:
   for route codes, source IDs, and micro labels only.
 - Apple/Oura: give every page one visual protagonist. Avoid scattered equal
   cards; create a strong main surface, then quiet supporting rails.
+- Linear: make complex work feel simple through wider rows, clear issue-like
+  IDs, strong state labels, and text-first information hierarchy. For debrief,
+  this means the AI queue, course route, project memory, and code review states
+  should read as one calm product workflow, not as separate sci-fi widgets.
 
 ## Immediate UI Rules
 
@@ -65,3 +73,6 @@ Observation notes:
 - Color accents must be scarce: cold white first, then one muted signal color.
 - The Agent entry should be treated as a product memory instrument, not as a
   provider-logo chooser.
+- The bottom app navigation should feel like a spacious command dock. Tiny tabs
+  make the product feel timid; each scene can use vertical space and scroll
+  instead of compressing every route into small controls.

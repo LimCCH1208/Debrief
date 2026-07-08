@@ -1,0 +1,58 @@
+# Debrief Full-Scene Reference Mapping
+
+Date: 2026-07-08
+
+This file translates the inspected reference sites into rules for every Debrief
+scene. It is deliberately practical: each rule has an app surface, a visual
+job, and an implementation direction.
+
+## Evidence Used
+
+- Cursor: `https://cursor.com/`; local captures under `tools/test_reports/reference_audit/2026-07-08/cursor_*`.
+- Linear: `https://linear.app/`; live page inspected on 2026-07-08, including
+  agent work, issue rows, planning, build, and diff sections.
+- Raycast: `https://www.raycast.com/`; local captures under `tools/test_reports/reference_audit/2026-07-08/raycast_*`.
+- Vercel: `https://vercel.com/`; local captures under `tools/test_reports/reference_audit/2026-07-08/vercel_*`.
+- Nothing: `https://nothing.tech/`; local captures under `tools/test_reports/reference_audit/2026-07-08/nothing_*`.
+- Neuralink: `https://neuralink.com/`; local captures under `tools/test_reports/reference_audit/2026-07-08/neuralink_*`.
+- Spline: `https://spline.design/`; local captures under `tools/test_reports/reference_audit/2026-07-08/spline_*`.
+- Endel: `https://endel.io/`; local captures under `tools/test_reports/reference_audit/2026-07-08/endel_*`.
+- Fantasy: `https://www.fantasy.co/`; local captures under `tools/test_reports/reference_audit/2026-07-08/fantasy_*`.
+- Oura: `https://ouraring.com/`; local captures under `tools/test_reports/reference_audit/2026-07-08/oura_*`.
+- Apple: `https://www.apple.com/`; local captures under `tools/test_reports/reference_audit/2026-07-08/apple_*`.
+
+## Cross-Scene Rules
+
+| Debrief scene | Primary references | What must change |
+| --- | --- | --- |
+| First-open Agent entry | Cursor + Raycast + Vercel + Nothing | One spacious mission-control field, large source command cells, monochrome provider apertures, clear project-memory route count. |
+| Global shell and navigation | Linear + Raycast + Apple | Larger command dock, route IDs, state labels, less cramped tabs, no decorative icon clutter. |
+| Code reading and code question | Cursor + Linear | Code surface is the protagonist. Chat, explanations, and line review become quiet evidence tools around it. |
+| Curriculum and lesson route | Linear + Cursor + Apple | Wide route rows, explicit generated/queued/done states, readable lesson titles, no tiny stacked tabs. |
+| DeepSeek generation queue | Linear + Codex/Cursor | Queue rows must bind to real backend progress events: planning, outline, lesson draft, exercise, validation, error, retry. |
+| Knowledge tree and concept repair | Spline + Linear + Nothing | Ledger remains flat and readable; depth only appears on selected concept focus and knowledge-DNA paths. |
+| Calendar replay | Oura + Linear + Apple | Calm progress arcs and day rows; replay state is health-data-like and quiet, not an analytics dashboard. |
+| Settings and recovery | Raycast + Apple + Neuralink | Trust surface with precise route diagnostics, one primary action, readable failure explanation. |
+| Empty states and onboarding | Nothing + Raycast + Apple | One headline, one route, one action. Empty pages still look like product scenes, not placeholders. |
+
+## Current Implementation Slice
+
+- `theme.py` now adds shared scene-light tokens and tunes the graphite palette so
+  pages can share a Cursor/Codex-like depth without falling back to dead black.
+- `AgentSourceCell` now reads as a larger source command unit: source ID,
+  route count, low-saturation provider color, local light band, and a precise
+  route line are all visible without using pasted provider badges.
+- `AgentDiscoveryView` now gives the source chooser more vertical room and a
+  quieter black-field texture, so source cells do not feel like cramped tabs.
+- `AppNavigationRail` now uses a taller, wider command dock so all scenes start
+  from the same spacious workflow language.
+
+## Quality Bar For The Next Pass
+
+- Every surface must have one main object and one quiet support rail.
+- AI progress UI must be data-bound to real worker events before it is allowed
+  to animate.
+- Color is a signal, not a category system: cold white first, muted blue-gray
+  second, provider differences only as low-alpha local light.
+- Any page crop should still look intentional: aligned text, hairlines, stable
+  spacing, and no blurry pasted assets.

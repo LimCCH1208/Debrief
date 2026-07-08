@@ -112,9 +112,9 @@ class _NavigationSignalStrip(QFrame):
         super().__init__(parent)
         self._current_key = "agent"
         self._phase = 0.0
-        self.setMinimumWidth(300)
-        self.setMaximumWidth(430)
-        self.setFixedHeight(34)
+        self.setMinimumWidth(390)
+        self.setMaximumWidth(600)
+        self.setFixedHeight(46)
         self.setAccessibleName("应用视图路线信号")
         self.setStyleSheet("background: transparent;")
         self._sync_accessibility()
@@ -150,18 +150,18 @@ class _NavigationSignalStrip(QFrame):
         painter.setFont(label_font)
         painter.setPen(QPen(QColor(119, 127, 137, 210)))
         painter.drawText(
-            QRectF(rect.left(), rect.top() + 1, 94, 10),
+            QRectF(rect.left(), rect.top() + 2, 112, 10),
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
             "ROUTE VECTOR",
         )
         painter.setPen(QPen(QColor(183, 191, 200, 210)))
         painter.drawText(
-            QRectF(rect.right() - 110, rect.top() + 1, 110, 10),
+            QRectF(rect.right() - 138, rect.top() + 2, 138, 10),
             Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
             f"{_VIEW_COORDS.get(self._current_key, ('00', 'SRC'))[0]} {current_label}",
         )
 
-        line_rect = rect.adjusted(2, 15, -2, -5)
+        line_rect = rect.adjusted(4, 20, -4, -8)
         y = line_rect.center().y()
         points = [
             QPointF(line_rect.left() + line_rect.width() * index / max(1, count - 1), y)
@@ -197,7 +197,7 @@ class _NavigationSignalStrip(QFrame):
             coord, _code = _VIEW_COORDS.get(key, ("00", "SRC"))
             painter.setPen(QColor(246, 248, 250, 150 if active else 54 if completed else 32))
             painter.drawText(
-                QRectF(point.x() - 11, line_rect.bottom() - 7, 22, 8),
+                QRectF(point.x() - 13, line_rect.bottom() - 8, 26, 8),
                 Qt.AlignmentFlag.AlignCenter,
                 coord,
             )
@@ -385,36 +385,36 @@ class _NavIconButton(QToolButton):
         mono = theme.FONT_MONO.split(",")[0].strip(' "')
         index_font = QFont()
         index_font.setFamily(mono)
-        index_font.setPointSize(6)
+        index_font.setPointSize(7)
         index_font.setBold(True)
         painter.setFont(index_font)
         painter.setPen(QColor(246, 248, 250, 118 if checked else 54 if hover else 34))
         painter.drawText(
-            QRectF(rect.left() + 7.0, rect.top() + 1.0, 18.0, 8.0),
+            QRectF(rect.left() + 8.0, rect.top() + 2.0, 22.0, 9.0),
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
             self._route_index,
         )
 
         code_font = QFont()
         code_font.setFamily(mono)
-        code_font.setPointSize(7)
+        code_font.setPointSize(8)
         code_font.setBold(True)
         painter.setFont(code_font)
         painter.setPen(QColor(246, 248, 250, 186 if checked else 104 if hover else 62))
         painter.drawText(
-            QRectF(rect.left() + 29.0, rect.top() + 9.0, rect.width() - 35.0, 11.0),
+            QRectF(rect.left() + 33.0, rect.top() + 11.0, rect.width() - 40.0, 12.0),
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
             self._route_code,
         )
 
         label_font = QFont()
         label_font.setFamily(theme.FONT_UI.split(",")[0].strip(' "'))
-        label_font.setPointSize(6)
+        label_font.setPointSize(7)
         label_font.setBold(True)
         painter.setFont(label_font)
         painter.setPen(QColor(119, 127, 137, 150 if checked else 92 if hover else 54))
         painter.drawText(
-            QRectF(rect.left() + 29.0, rect.top() + 20.0, rect.width() - 35.0, 9.0),
+            QRectF(rect.left() + 33.0, rect.top() + 24.0, rect.width() - 40.0, 11.0),
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
             self._route_label,
         )
@@ -555,8 +555,8 @@ class AppNavigationRail(QFrame):
         self.setObjectName("AppNavigationRail")
         self.setAccessibleName("debrief 主导航")
         self.setAccessibleDescription("底部 source-port 命令导航: 项目记忆、课程、代码问答、知识树和日历复盘")
-        self.setMinimumHeight(52)
-        self.setMaximumHeight(56)
+        self.setMinimumHeight(74)
+        self.setMaximumHeight(80)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self.setStyleSheet(
             "QFrame#AppNavigationRail { background: transparent; border: none; }"
@@ -564,8 +564,8 @@ class AppNavigationRail(QFrame):
         )
 
         layout = QHBoxLayout(self)
-        layout.setContentsMargins(24, 5, 24, 5)
-        layout.setSpacing(9)
+        layout.setContentsMargins(30, 9, 30, 9)
+        layout.setSpacing(13)
 
         brand = QFrame()
         brand.setObjectName("AppNavBrand")
@@ -660,7 +660,7 @@ class AppNavigationRail(QFrame):
         button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
         button.setCheckable(True)
         button.setCursor(Qt.CursorShape.PointingHandCursor)
-        button.setFixedSize(64, 38)
+        button.setFixedSize(92, 50)
         button.setStyleSheet(self._button_qss())
         button.clicked.connect(lambda _checked=False, view_key=key: self.view_selected.emit(view_key))
         return button

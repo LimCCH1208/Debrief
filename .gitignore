@@ -26,6 +26,8 @@ venv/
 # 测试产物
 tools/test_reports/
 temp/
+.playwright-mcp/
+reference_*_2026-*.png
 
 # IDE
 .vscode/
