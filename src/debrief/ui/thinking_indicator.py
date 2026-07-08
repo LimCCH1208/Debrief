@@ -184,55 +184,6 @@ def _paint_motion_specks(
         painter.drawRect(QRectF(x, y, size, size))
 
 
-def _paint_wire_volume(
-    painter: QPainter,
-    rect: QRectF,
-    phase: float,
-    *,
-    tone: str | QColor = _NODE_HOT,
-    alpha: int = 30,
-) -> None:
-    if rect.width() <= 12 or rect.height() <= 12:
-        return
-
-    center = rect.center()
-    scale = min(rect.width(), rect.height()) * 0.58
-    angle_y = phase * math.tau
-    angle_x = phase * math.tau * 0.57 + 0.42
-    cos_y, sin_y = math.cos(angle_y), math.sin(angle_y)
-    cos_x, sin_x = math.cos(angle_x), math.sin(angle_x)
-
-    projected: list[tuple[QPointF, float]] = []
-    for x, y, z in (
-        (-1, -1, -1), (1, -1, -1), (1, 1, -1), (-1, 1, -1),
-        (-1, -1, 1), (1, -1, 1), (1, 1, 1), (-1, 1, 1),
-    ):
-        xz = x * cos_y + z * sin_y
-        zz = -x * sin_y + z * cos_y
-        yy = y * cos_x - zz * sin_x
-        depth = max(1.8, 2.8 + (y * sin_x + zz * cos_x) * 0.34)
-        projected.append((
-            QPointF(center.x() + xz * scale / depth, center.y() + yy * scale / depth),
-            depth,
-        ))
-
-    painter.setBrush(Qt.BrushStyle.NoBrush)
-    for edge_index, (start, end) in enumerate((
-        (0, 1), (1, 2), (2, 3), (3, 0),
-        (4, 5), (5, 6), (6, 7), (7, 4),
-        (0, 4), (1, 5), (2, 6), (3, 7),
-        (0, 6), (1, 7),
-    )):
-        start_point, start_depth = projected[start]
-        end_point, end_depth = projected[end]
-        depth_mix = min(1.0, max(0.0, (start_depth + end_depth - 3.4) / 3.4))
-        edge_alpha = int(alpha * (0.44 + depth_mix * 0.56))
-        painter.setPen(QPen(_alpha(tone, edge_alpha), 0.56 + (edge_index % 3) * 0.08))
-        painter.drawLine(start_point, end_point)
-
-    _paint_signal_pixel(painter, center, 2.1, _alpha(tone, min(150, alpha * 3)))
-
-
 def _paint_source_port(
     painter: QPainter,
     port: QRectF,
@@ -599,7 +550,7 @@ class _GenerationSignalCore(QFrame):
             tone="#D6E8EE",
             signal_alpha=6,
         )
-        _paint_wire_volume(
+        paint_rotating_wire_geometry(
             painter,
             QRectF(field.right() - 92, field.top() + 13, 66, 52),
             self._phase + 0.18,
@@ -1027,14 +978,14 @@ class ThinkingIndicator(QFrame):
             signal_alpha=7,
         )
         if rect.width() >= 420 and rect.height() >= 240:
-            _paint_wire_volume(
+            paint_rotating_wire_geometry(
                 painter,
                 QRectF(rect.right() - 150, rect.top() + 28, 94, 74),
                 self._phase + 0.08,
                 tone=_NODE_MID,
                 alpha=16,
             )
-            _paint_wire_volume(
+            paint_rotating_wire_geometry(
                 painter,
                 QRectF(rect.left() + 34, rect.bottom() - 106, 72, 58),
                 1.0 - self._phase * 0.72,

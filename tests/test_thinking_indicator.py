@@ -159,6 +159,7 @@ def test_thinking_indicator_source_ports_do_not_use_round_glow_language() -> Non
     )
     for term in banned_terms:
         assert term not in source
+    assert "_paint_wire_volume" not in source
     assert "paint_twinkling_star_specks" in source
     assert "paint_rotating_wire_geometry" in source
     assert "uses_twinkling_star_specks" in source
