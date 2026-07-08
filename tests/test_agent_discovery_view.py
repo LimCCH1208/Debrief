@@ -275,14 +275,14 @@ def test_agent_source_cell_exposes_source_rail(monkeypatch, tmp_path) -> None:
         assert rail is not None
         assert glyph is not None
         assert ring is not None
-        assert cell.width() == 448
-        assert cell.height() == 214
+        assert cell.width() == 520
+        assert cell.height() == 236
         assert cell.uses_expanded_source_tile()
         assert cell.accessibleName() == "AI 来源: Claude Code"
         assert glyph.accessibleName() == "claude_code AI 记忆源节点"
         assert "点阵源栅格" in glyph.accessibleDescription()
         assert "掠光黑场" in glyph.accessibleDescription()
-        assert glyph.width() == 132
+        assert glyph.width() == 154
         assert glyph.uses_source_ports()
         assert glyph.uses_source_lattice()
         assert glyph.uses_grazing_light_field()
