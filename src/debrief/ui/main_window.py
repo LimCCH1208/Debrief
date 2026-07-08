@@ -315,8 +315,8 @@ class MainWindow(QMainWindow):
 
     # ------------------ App-shell navigation ------------------
 
-    def _show_page(self, widget: QWidget, *, duration_ms: int = 180) -> None:
-        """Switch central stack pages with a brief source-field fade."""
+    def _show_page(self, widget: QWidget, *, duration_ms: int = 220) -> None:
+        """Switch central stack pages with a calm macOS-style source-field fade."""
         self._sync_navigation_for_widget(widget)
         if self._stack.currentWidget() is widget:
             return
@@ -324,13 +324,13 @@ class MainWindow(QMainWindow):
         if theme.reduce_motion_enabled() or duration_ms <= 0:
             return
         effect = QGraphicsOpacityEffect(widget)
-        effect.setOpacity(0.56)
+        effect.setOpacity(0.68)
         widget.setGraphicsEffect(effect)
         anim = QPropertyAnimation(effect, b"opacity", self)
         anim.setDuration(duration_ms)
-        anim.setStartValue(0.56)
+        anim.setStartValue(0.68)
         anim.setEndValue(1.0)
-        anim.setEasingCurve(QEasingCurve.Type.OutCubic)
+        anim.setEasingCurve(QEasingCurve.Type.OutQuart)
 
         def _cleanup() -> None:
             widget.setGraphicsEffect(None)

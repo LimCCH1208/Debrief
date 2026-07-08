@@ -170,6 +170,15 @@ def test_main_window_uses_custom_shell_commands_instead_of_native_menus() -> Non
     assert "QAction" not in source
 
 
+def test_main_window_uses_calm_page_transition() -> None:
+    source = (Path(__file__).resolve().parents[1] / "src/debrief/ui/main_window.py").read_text(encoding="utf-8")
+
+    assert "duration_ms: int = 220" in source
+    assert "setOpacity(0.68)" in source
+    assert "setStartValue(0.68)" in source
+    assert "QEasingCurve.Type.OutQuart" in source
+
+
 def test_shell_command_rail_emits_global_actions(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication

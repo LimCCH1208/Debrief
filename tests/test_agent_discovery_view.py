@@ -148,6 +148,7 @@ def test_agent_discovery_source_fields_do_not_use_orbit_or_glow_language() -> No
     assert "uses_quiet_hero_signal_field" in source
     assert "uses_quiet_hero_stage" in source
     assert "uses_reference_scale_command_slabs" in source
+    assert "uses_readable_graphite_source_slabs" in source
     assert "_paint_agentic_black_field" in source
     assert "_paint_signal_specks" in source
     assert "_paint_wire_volume" not in source
@@ -337,6 +338,7 @@ def test_agent_source_cell_exposes_source_rail(monkeypatch, tmp_path) -> None:
         assert cell.uses_source_handoff_plane()
         assert cell.uses_shared_dynamic_accents()
         assert cell.uses_reference_scale_command_slabs()
+        assert cell.uses_readable_graphite_source_slabs()
         assert cell.uses_black_field_lumen()
         assert cell.uses_single_source_focus_beam()
         assert cell.uses_twinkling_star_specks()
@@ -584,6 +586,7 @@ def test_agent_discovery_refresh_removes_stale_source_cells(monkeypatch, tmp_pat
         assert view.uses_graphite_agent_canvas()
         assert view.uses_single_column_source_runway()
         assert view.uses_reference_scale_command_slabs()
+        assert view.uses_calm_premium_motion()
         assert view._source_scroller.accessibleName() == "AI 来源记忆跑道"
         assert "可上下滚动浏览" in view._source_scroller.accessibleDescription()
         assert "source command slab" in view._source_scroller.accessibleDescription()

@@ -31,6 +31,7 @@ def test_app_navigation_rail_switches_active_view(monkeypatch) -> None:
         assert rail.uses_black_field_lumen()
         assert rail.uses_quiet_system_dock()
         assert rail.uses_spacious_system_dock()
+        assert rail.uses_balanced_system_dock()
         assert rail._mark.uses_source_ports()
         assert rail._mark.uses_black_field_lumen()
         assert rail._mark.uses_twinkling_star_specks()
@@ -45,6 +46,7 @@ def test_app_navigation_rail_switches_active_view(monkeypatch) -> None:
         assert rail._strip.uses_rotating_wire_geometry()
         assert rail._strip.uses_quiet_system_dock()
         assert rail._strip.uses_spacious_system_dock()
+        assert rail._strip.uses_balanced_system_dock()
         assert rail._buttons["agent"].isChecked()
         assert all(button.uses_source_port() for button in rail._buttons.values())
         assert all(button.uses_source_glyph() for button in rail._buttons.values())
@@ -57,12 +59,13 @@ def test_app_navigation_rail_switches_active_view(monkeypatch) -> None:
         assert all(button.uses_black_field_lumen() for button in rail._buttons.values())
         assert all(button.uses_quiet_system_dock() for button in rail._buttons.values())
         assert all(button.uses_spacious_system_dock() for button in rail._buttons.values())
+        assert all(button.uses_balanced_system_dock() for button in rail._buttons.values())
         assert rail._buttons["agent"].uses_source_aperture()
         assert rail._buttons["curriculum"].icon().isNull()
-        assert 126 <= rail.minimumHeight() <= 150
-        assert 54 <= rail._strip.height() <= 64
-        assert 124 <= rail._buttons["agent"].width() <= 138
-        assert 78 <= rail._buttons["agent"].height() <= 90
+        assert 112 <= rail.minimumHeight() <= 136
+        assert 50 <= rail._strip.height() <= 58
+        assert 118 <= rail._buttons["agent"].width() <= 130
+        assert 70 <= rail._buttons["agent"].height() <= 80
         assert rail._buttons["split"].text() == "代码复盘"
         assert "03 REV" in rail._buttons["split"].accessibleDescription()
         assert "Agent source-port" in rail._buttons["agent"].accessibleDescription()
@@ -119,6 +122,7 @@ def test_app_navigation_rail_source_ports_do_not_use_round_visual_language() -> 
     assert "uses_black_field_lumen" in source
     assert "uses_quiet_system_dock" in source
     assert "uses_spacious_system_dock" in source
+    assert "uses_balanced_system_dock" in source
     assert "_paint_system_dock_light_path" in source
     assert "uses_dynamic_brand_mark" in source
     assert "uses_source_ports" in source

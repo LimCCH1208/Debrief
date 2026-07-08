@@ -4514,6 +4514,9 @@ class AgentSourceCell(QFrame):
     def uses_reference_scale_command_slabs(self) -> bool:
         return True
 
+    def uses_readable_graphite_source_slabs(self) -> bool:
+        return True
+
     def memory_queue_snapshot(self) -> list[dict[str, str]]:
         return [dict(row) for row in self._memory_queue]
 
@@ -4561,16 +4564,16 @@ class AgentSourceCell(QFrame):
         detail = engaged
 
         painter.setPen(Qt.PenStyle.NoPen)
-        base = QColor(18, 19, 19) if lift else QColor(10, 11, 11)
-        base.setAlpha(206 if lift else 154)
+        base = QColor(22, 23, 22) if lift else QColor(13, 14, 14)
+        base.setAlpha(214 if lift else 176)
         painter.setBrush(base)
         painter.drawRect(rect)
 
         depth = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        depth.setColorAt(0.0, QColor(255, 255, 255, 1 if lift else 0))
+        depth.setColorAt(0.0, QColor(255, 255, 255, 3 if lift else 1))
         depth.setColorAt(0.24, QColor(255, 255, 255, 0))
-        depth.setColorAt(0.70, QColor(0, 0, 0, 8 if lift else 5))
-        depth.setColorAt(1.0, QColor(0, 0, 0, 32 if lift else 24))
+        depth.setColorAt(0.70, QColor(0, 0, 0, 6 if lift else 4))
+        depth.setColorAt(1.0, QColor(0, 0, 0, 24 if lift else 18))
         painter.setBrush(QBrush(depth))
         painter.drawRect(rect.adjusted(0.8, 0.8, -0.8, -0.8))
         field_phase = 0.18 if theme.reduce_motion_enabled() else (
@@ -4581,7 +4584,7 @@ class AgentSourceCell(QFrame):
             rect.adjusted(2.0, 2.0, -2.0, -2.0),
             field_phase,
             tone=accent,
-            intensity=0.17 if detail else 0.085 if selected else 0.032,
+            intensity=0.14 if detail else 0.070 if selected else 0.030,
             upper_bias=0.24,
         )
 
@@ -4590,9 +4593,9 @@ class AgentSourceCell(QFrame):
             QPointF(rect.right() - rect.width() * 0.12, rect.top() + rect.height() * 0.52),
         )
         wash.setColorAt(0.0, QColor(255, 255, 255, 0))
-        wash.setColorAt(0.25, QColor(246, 248, 250, 2 if detail else 0))
-        wash.setColorAt(0.47, _with_alpha(accent, 4 if detail else 1 if selected else 0))
-        wash.setColorAt(0.70, QColor(246, 248, 250, 1 if detail else 0))
+        wash.setColorAt(0.25, QColor(246, 248, 250, 2 if detail else 1 if selected else 0))
+        wash.setColorAt(0.47, _with_alpha(accent, 4 if detail else 2 if selected else 0))
+        wash.setColorAt(0.70, QColor(246, 248, 250, 1 if detail or selected else 0))
         wash.setColorAt(1.0, QColor(255, 255, 255, 0))
         painter.setBrush(QBrush(wash))
         painter.drawRect(rect.adjusted(1.0, 1.0, -1.0, -1.0))
@@ -4659,9 +4662,9 @@ class AgentSourceCell(QFrame):
             painter.drawRect(rect.adjusted(1.0, 1.0, -1.0, -1.0))
 
         rim = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        rim.setColorAt(0.0, QColor(255, 255, 255, 4 if lift else 1))
+        rim.setColorAt(0.0, QColor(255, 255, 255, 5 if lift else 2))
         rim.setColorAt(0.45, QColor(255, 255, 255, 1 if lift else 0))
-        rim.setColorAt(1.0, QColor(255, 255, 255, 3 if lift else 1))
+        rim.setColorAt(1.0, QColor(255, 255, 255, 4 if lift else 2))
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.setPen(QPen(QBrush(rim), 0.30))
         painter.drawRect(rect)
@@ -4715,7 +4718,7 @@ class AgentSourceCell(QFrame):
         _paint_source_scan_spine(
             painter,
             rect,
-            signal_alpha=5 if detail else 2 if selected else 0,
+            signal_alpha=6 if detail else 3 if selected else 1,
             tone=accent,
         )
         painter.setPen(QPen(QColor(255, 255, 255, 2 if lift else 0), 0.22))
@@ -4957,7 +4960,7 @@ class AgentDiscoveryView(QWidget):
         self._phase = 0.0
         self._reduced_motion = theme.reduce_motion_enabled()
         self._timer = QTimer(self)
-        self._timer.setInterval(88)
+        self._timer.setInterval(124)
         self._timer.timeout.connect(self._advance_background)
         self.setStyleSheet("AgentDiscoveryView { background: transparent; }")
         self._build()
@@ -4979,7 +4982,7 @@ class AgentDiscoveryView(QWidget):
     def _advance_background(self) -> None:
         if self._reduced_motion:
             return
-        self._phase = (self._phase + 0.0038) % (math.pi * 2)
+        self._phase = (self._phase + 0.0026) % (math.pi * 2)
         for cell in self._source_cells.values():
             cell.set_animation_phase(self._phase)
         self.update()
@@ -5005,20 +5008,23 @@ class AgentDiscoveryView(QWidget):
     def uses_reference_scale_command_slabs(self) -> bool:
         return True
 
+    def uses_calm_premium_motion(self) -> bool:
+        return True
+
     def paintEvent(self, event):  # noqa: N802 - Qt override
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect())
         painter.fillRect(rect, QColor(theme.BG))
 
-        content = rect.adjusted(30, 20, -30, -20)
+        content = rect.adjusted(34, 22, -34, -22)
         self._paint_agentic_black_field(painter, content)
         self._paint_source_command_plane(painter, content)
         _paint_signal_specks(
             painter,
             content.adjusted(content.width() * 0.10, content.height() * 0.05, -content.width() * 0.09, -content.height() * 0.34),
             self._phase,
-            count=2,
+            count=1,
             tone=QColor(214, 232, 238),
         )
 
@@ -5027,9 +5033,9 @@ class AgentDiscoveryView(QWidget):
         for x in range(int(content.left()) - spacing + phase_px, int(content.right()) + spacing, spacing):
             for y in range(int(content.top()) + 10, int(content.bottom()), spacing):
                 shimmer = (1 + math.sin(self._phase + x * 0.023 + y * 0.017)) / 2
-                alpha = 1
-                if (x * 7 + y * 11) % 23 == 0:
-                    alpha += 1
+                alpha = 1 if (x * 7 + y * 11) % 29 == 0 else 0
+                if alpha <= 0:
+                    continue
                 painter.setPen(QPen(QColor(255, 255, 255, min(alpha, 2)), 1))
                 painter.drawPoint(QPointF(x, y))
 
@@ -5045,9 +5051,7 @@ class AgentDiscoveryView(QWidget):
             content.right() - 12,
             band_y - 12,
         )
-        painter.setPen(QPen(QColor(242, 245, 248, 1), 0.22))
-        painter.drawPath(flow)
-        painter.setPen(QPen(QColor(222, 230, 235, 1), 0.18))
+        painter.setPen(QPen(QColor(242, 245, 248, 1), 0.18))
         painter.drawPath(flow)
 
         lower = QPainterPath()
@@ -5081,7 +5085,7 @@ class AgentDiscoveryView(QWidget):
         for index in range(len(anchors) - 1):
             a = anchors[index]
             b = anchors[index + 1]
-            painter.setPen(QPen(QColor(255, 255, 255, 1), 0.18))
+            painter.setPen(QPen(QColor(255, 255, 255, 1), 0.14))
             painter.drawLine(a, b)
         for index, point in enumerate(anchors):
             pulse = (1 + math.sin(self._phase + index * 0.47)) / 2
@@ -5325,8 +5329,8 @@ class AgentDiscoveryView(QWidget):
 
     def _build(self) -> None:
         root = QVBoxLayout(self)
-        root.setContentsMargins(58, 28, 58, 26)
-        root.setSpacing(20)
+        root.setContentsMargins(62, 30, 62, 28)
+        root.setSpacing(22)
         root.setAlignment(Qt.AlignmentFlag.AlignTop)
 
         hero = QHBoxLayout()
