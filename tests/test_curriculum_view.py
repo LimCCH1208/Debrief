@@ -377,6 +377,7 @@ def test_curriculum_view_source_ports_do_not_use_round_visual_language() -> None
     assert "uses_low_power_motion_accents" in source
     assert "paint_twinkling_star_specks" in source
     assert "paint_rotating_wire_geometry" in source
+    assert "_paint_wire_prism" not in source
     assert "uses_twinkling_star_specks" in source
     assert "uses_rotating_wire_geometry" in source
     assert "视图 → 我的 agent" not in source

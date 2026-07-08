@@ -1966,19 +1966,29 @@ class CurriculumView(QWidget):
             tone="#D6E8EE",
             alpha=9,
         )
-        self._paint_wire_prism(
+        paint_rotating_wire_geometry(
             painter,
-            center=QPointF(content.left() + content.width() * 0.82, content.top() + content.height() * 0.19),
-            scale=34,
-            phase=phase,
-            seed=0.18,
+            QRectF(
+                content.left() + content.width() * 0.82 - 34.0,
+                content.top() + content.height() * 0.19 - 30.0,
+                68.0,
+                60.0,
+            ),
+            phase + 0.18,
+            tone="#D6E8EE",
+            alpha=8,
         )
-        self._paint_wire_prism(
+        paint_rotating_wire_geometry(
             painter,
-            center=QPointF(content.left() + content.width() * 0.27, content.top() + content.height() * 0.73),
-            scale=22,
-            phase=(phase + 0.38) % 1.0,
-            seed=0.61,
+            QRectF(
+                content.left() + content.width() * 0.27 - 22.0,
+                content.top() + content.height() * 0.73 - 20.0,
+                44.0,
+                40.0,
+            ),
+            phase + 0.61,
+            tone="#F6F8FA",
+            alpha=7,
         )
 
     def _paint_micro_constellation(self, painter: QPainter, content: QRectF, phase: float) -> None:
@@ -2018,65 +2028,6 @@ class CurriculumView(QWidget):
                 painter.drawLine(QPointF(point.x() - 3.2, point.y()), QPointF(point.x() + 3.2, point.y()))
                 painter.drawLine(QPointF(point.x(), point.y() - 3.2), QPointF(point.x(), point.y() + 3.2))
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-
-    def _paint_wire_prism(
-        self,
-        painter: QPainter,
-        *,
-        center: QPointF,
-        scale: float,
-        phase: float,
-        seed: float,
-    ) -> None:
-        angle = (phase + seed) * math.tau
-        ca = math.cos(angle)
-        sa = math.sin(angle)
-        raw_points = (
-            (-1.0, -0.62, -0.72),
-            (1.0, -0.62, -0.72),
-            (-1.0, 0.62, -0.72),
-            (1.0, 0.62, -0.72),
-            (-0.72, -0.46, 0.72),
-            (0.72, -0.46, 0.72),
-            (-0.72, 0.46, 0.72),
-            (0.72, 0.46, 0.72),
-        )
-        projected: list[tuple[QPointF, float]] = []
-        for x, y, z in raw_points:
-            rotated_x = x * ca - z * sa
-            depth = x * sa + z * ca
-            screen_x = center.x() + rotated_x * scale
-            screen_y = center.y() + (y * 0.82 - depth * 0.30) * scale
-            projected.append((QPointF(screen_x, screen_y), depth))
-
-        edge_pairs = (
-            (0, 1),
-            (1, 3),
-            (3, 2),
-            (2, 0),
-            (4, 5),
-            (5, 7),
-            (7, 6),
-            (6, 4),
-            (0, 4),
-            (1, 5),
-            (2, 6),
-            (3, 7),
-        )
-        motion = (1 + math.sin((phase + seed) * math.tau * 2)) / 2
-        for start, end in edge_pairs:
-            start_point, start_depth = projected[start]
-            end_point, end_depth = projected[end]
-            depth = (start_depth + end_depth) / 2
-            alpha = 7 + int((depth + 1.0) * 8) + int(motion * 5)
-            painter.setPen(QPen(QColor(214, 232, 238, max(4, min(alpha, 28))), 0.58))
-            painter.drawLine(start_point, end_point)
-
-        for point, depth in projected:
-            alpha = 10 + int((depth + 1.0) * 9)
-            painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(246, 248, 250, max(8, min(alpha, 34))))
-            painter.drawRect(QRectF(point.x() - 1.0, point.y() - 1.0, 2.0, 2.0))
 
     def _paint_curriculum_route_plane(self, painter: QPainter, content: QRectF) -> None:
         plane = QRectF(
