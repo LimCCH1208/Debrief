@@ -1098,6 +1098,9 @@ class _AgentGlyph(QFrame):
     def uses_aperture_stage_lumen(self) -> bool:
         return True
 
+    def uses_single_source_focus_beam(self) -> bool:
+        return True
+
     def uses_black_field_lumen(self) -> bool:
         return True
 
@@ -1199,6 +1202,7 @@ class _AgentGlyph(QFrame):
             alpha=int(6 + intensity * 7),
         )
         self._paint_backlit_agent_aperture(painter, outer, port, center, intensity, phase)
+        self._paint_single_source_focus_beam(painter, port, center, intensity, phase)
         self._paint_dimensional_aperture_field(painter, outer, port, intensity, phase)
         self._paint_protocol_genome_weave(painter, outer, port, intensity, phase)
         self._paint_protocol_micro_tessellation(painter, outer, port, intensity, phase)
@@ -1322,6 +1326,81 @@ class _AgentGlyph(QFrame):
             painter.setPen(QPen(QBrush(pulse), 1.1))
             painter.drawLine(QPointF(shell.left() + 6, rail_y - 0.3), QPointF(shell.right() - 7, rail_y - 0.3))
         painter.end()
+
+    def _paint_single_source_focus_beam(
+        self,
+        painter: QPainter,
+        port: QRectF,
+        center: QPointF,
+        intensity: float,
+        phase: float,
+    ) -> None:
+        accent = QColor(_agent_accent(self._agent_id))
+        seed = _agent_signature_seed(self._agent_id)
+        painter.save()
+
+        band_rect = QRectF(
+            port.left() + 13.0,
+            center.y() - 16.0,
+            port.width() - 26.0,
+            32.0,
+        )
+        band = QLinearGradient(band_rect.topLeft(), band_rect.bottomRight())
+        band.setColorAt(0.0, QColor(255, 255, 255, 0))
+        band.setColorAt(0.32, QColor(246, 248, 250, int(8 + intensity * 18)))
+        band.setColorAt(0.50, _with_alpha(accent, int(10 + intensity * 24)))
+        band.setColorAt(0.68, QColor(246, 248, 250, int(5 + intensity * 12)))
+        band.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QBrush(band))
+        painter.drawRect(band_rect)
+
+        field = QRectF(center.x() - 25.0, center.y() - 22.0, 50.0, 44.0)
+        plate = QLinearGradient(field.topLeft(), field.bottomRight())
+        plate.setColorAt(0.0, QColor(0, 0, 0, int(172 + intensity * 36)))
+        plate.setColorAt(0.46, QColor(4, 5, 5, int(218 + intensity * 22)))
+        plate.setColorAt(1.0, QColor(0, 0, 0, int(178 + intensity * 40)))
+        painter.setBrush(QBrush(plate))
+        painter.drawRect(field)
+
+        _paint_field_brackets(
+            painter,
+            field.adjusted(0.5, 0.5, -0.5, -0.5),
+            color=QColor(246, 248, 250, int(34 + intensity * 58)),
+            length=8.4,
+            width=0.48,
+        )
+
+        drift = 0.40 if theme.reduce_motion_enabled() else (phase + seed / 23.0) % 1.0
+        scan_x = field.left() + field.width() * drift
+        scan = QLinearGradient(QPointF(scan_x, field.top() + 2.0), QPointF(scan_x, field.bottom() - 2.0))
+        scan.setColorAt(0.0, QColor(255, 255, 255, 0))
+        scan.setColorAt(0.45, _with_alpha(accent, int(28 + intensity * 54)))
+        scan.setColorAt(0.62, QColor(246, 248, 250, int(18 + intensity * 34)))
+        scan.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(QBrush(scan), 0.54))
+        painter.drawLine(QPointF(scan_x, field.top() + 3.0), QPointF(scan_x, field.bottom() - 3.0))
+
+        axis = QLinearGradient(QPointF(port.left() + 8.0, center.y()), QPointF(port.right() - 8.0, center.y()))
+        axis.setColorAt(0.0, QColor(255, 255, 255, 0))
+        axis.setColorAt(0.36, QColor(246, 248, 250, int(12 + intensity * 24)))
+        axis.setColorAt(0.50, _with_alpha(accent, int(16 + intensity * 32)))
+        axis.setColorAt(0.64, QColor(246, 248, 250, int(8 + intensity * 18)))
+        axis.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(axis), 0.62))
+        painter.drawLine(QPointF(port.left() + 8.0, center.y()), QPointF(port.right() - 8.0, center.y()))
+
+        code = _agent_code(self._agent_id)
+        code_size = _pixel_text_size(code, scale=1)
+        _draw_pixel_text(
+            painter,
+            QPointF(field.center().x() - code_size.width() / 2, field.bottom() - code_size.height() - 5.0),
+            code,
+            scale=1,
+            color=_with_alpha(theme.FG, int(64 + intensity * 70)),
+        )
+        painter.restore()
 
     def _paint_high_contrast_identity_plane(
         self,
@@ -4355,6 +4434,9 @@ class AgentSourceCell(QFrame):
     def uses_black_field_lumen(self) -> bool:
         return True
 
+    def uses_single_source_focus_beam(self) -> bool:
+        return True
+
     def uses_twinkling_star_specks(self) -> bool:
         return True
 
@@ -4573,17 +4655,17 @@ class AgentSourceCell(QFrame):
     ) -> None:
         plane = QRectF(
             rect.left() + _SOURCE_GLYPH_WIDTH + 56.0,
-            rect.top() + 84.0,
+            rect.top() + 108.0,
             rect.width() - _SOURCE_GLYPH_WIDTH - 88.0,
-            55.0,
+            42.0,
         )
         if plane.width() < 190:
             return
 
         painter.save()
         wash = QLinearGradient(plane.topLeft(), plane.bottomRight())
-        wash.setColorAt(0.0, QColor(255, 255, 255, 4 if lift else 1))
-        wash.setColorAt(0.45, _with_alpha(accent, 7 if lift else 2))
+        wash.setColorAt(0.0, QColor(255, 255, 255, 3 if lift else 1))
+        wash.setColorAt(0.45, _with_alpha(accent, 5 if lift else 2))
         wash.setColorAt(1.0, QColor(255, 255, 255, 0))
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QBrush(wash))
@@ -4592,8 +4674,8 @@ class AgentSourceCell(QFrame):
         painter.setBrush(Qt.BrushStyle.NoBrush)
         guide = QLinearGradient(QPointF(plane.left(), plane.center().y()), QPointF(plane.right(), plane.center().y()))
         guide.setColorAt(0.0, QColor(255, 255, 255, 0))
-        guide.setColorAt(0.24, QColor(246, 248, 250, 13 if lift else 6))
-        guide.setColorAt(0.58, _with_alpha(accent, 21 if lift else 8))
+        guide.setColorAt(0.24, QColor(246, 248, 250, 10 if lift else 5))
+        guide.setColorAt(0.58, _with_alpha(accent, 15 if lift else 7))
         guide.setColorAt(1.0, QColor(255, 255, 255, 0))
         painter.setPen(QPen(QBrush(guide), 0.52))
         painter.drawLine(QPointF(plane.left() + 4.0, plane.center().y()), QPointF(plane.right() - 4.0, plane.center().y()))
@@ -4601,7 +4683,7 @@ class AgentSourceCell(QFrame):
         _paint_field_brackets(
             painter,
             plane.adjusted(0.5, 0.5, -0.5, -0.5),
-            color=QColor(246, 248, 250, 23 if lift else 11),
+            color=QColor(246, 248, 250, 17 if lift else 9),
             length=8.0,
             width=0.42,
         )
@@ -4613,14 +4695,14 @@ class AgentSourceCell(QFrame):
             QPointF(plane.left() + 8.0, plane.top() + 7.0),
             "PROFILE",
             scale=1,
-            color=_with_alpha(theme.FG_FAINT, 114 if lift else 68),
+            color=_with_alpha(theme.FG_FAINT, 82 if lift else 52),
         )
         _draw_pixel_text(
             painter,
             QPointF(plane.left() + 8.0, plane.bottom() - 14.0),
             family[:7],
             scale=1,
-            color=_with_alpha(accent, 122 if lift else 78),
+            color=_with_alpha(accent, 96 if lift else 64),
         )
 
         route_text = f"{self._agent.project_count:02d} ROUTES"
@@ -4630,7 +4712,7 @@ class AgentSourceCell(QFrame):
             QPointF(plane.right() - route_size.width() - 8.0, plane.top() + 7.0),
             route_text,
             scale=1,
-            color=_with_alpha(theme.FG, 128 if lift else 82),
+            color=_with_alpha(theme.FG, 92 if lift else 62),
         )
         status_size = _pixel_text_size(status, scale=1)
         _draw_pixel_text(
@@ -4638,14 +4720,14 @@ class AgentSourceCell(QFrame):
             QPointF(plane.right() - status_size.width() - 8.0, plane.bottom() - 14.0),
             status,
             scale=1,
-            color=_with_alpha(accent if self._agent.project_count else theme.FG_DIM, 136 if lift else 82),
+            color=_with_alpha(accent if self._agent.project_count else theme.FG_DIM, 98 if lift else 62),
         )
 
         left_anchor = QPointF(rect.left() + _SOURCE_GLYPH_WIDTH + 28.0, plane.center().y())
         bridge = QLinearGradient(left_anchor, QPointF(plane.left(), plane.center().y()))
         bridge.setColorAt(0.0, QColor(255, 255, 255, 0))
-        bridge.setColorAt(0.72, QColor(246, 248, 250, 18 if lift else 7))
-        bridge.setColorAt(1.0, _with_alpha(accent, 24 if lift else 9))
+        bridge.setColorAt(0.72, QColor(246, 248, 250, 13 if lift else 6))
+        bridge.setColorAt(1.0, _with_alpha(accent, 17 if lift else 8))
         painter.setPen(QPen(QBrush(bridge), 0.46))
         painter.drawLine(left_anchor, QPointF(plane.left(), plane.center().y()))
 
