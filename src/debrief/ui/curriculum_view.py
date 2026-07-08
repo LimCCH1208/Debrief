@@ -315,6 +315,92 @@ def _paint_source_port(
         _paint_signal_pixel(painter, center, max(2.2, size * 0.20), _color(theme.FG, 176))
 
 
+def _paint_lesson_waypoint_lane(
+    painter: QPainter,
+    rect: QRectF,
+    phase: float,
+    *,
+    active: bool,
+    concept_count: int,
+    evidence_count: int,
+) -> None:
+    if rect.width() < 210 or rect.height() < 40:
+        return
+    lane_left = rect.left() + 82.0
+    lane_right = rect.right() - 82.0
+    if lane_right - lane_left < 94:
+        return
+    lane_y = rect.bottom() - 27.0
+    labels = ("证据", "概念", "验证")
+    weights = (max(1, evidence_count), max(1, concept_count), 1)
+
+    painter.save()
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    line = QLinearGradient(QPointF(lane_left, lane_y), QPointF(lane_right, lane_y))
+    line.setColorAt(0.0, QColor(255, 255, 255, 0))
+    line.setColorAt(0.24, QColor(246, 248, 250, 14 if active else 7))
+    line.setColorAt(0.66, QColor(186, 224, 244, 14 if active else 5))
+    line.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setPen(QPen(QBrush(line), 0.46))
+    painter.drawLine(QPointF(lane_left, lane_y), QPointF(lane_right, lane_y))
+
+    font = _mono_font(7, QFont.Weight.DemiBold)
+    painter.setFont(font)
+    for index, label in enumerate(labels):
+        x = lane_left + (lane_right - lane_left) * (index + 1) / (len(labels) + 1)
+        pulse = (1 + math.sin(phase * math.tau + index * 0.82)) / 2
+        hot = active or weights[index] > 1
+        alpha = int((42 if hot else 24) + pulse * (28 if active else 10))
+        painter.setPen(QPen(QColor(246, 248, 250, 28 if active else 14), 0.36))
+        painter.drawLine(QPointF(x, lane_y - 4.5), QPointF(x, lane_y + 4.5))
+        _paint_signal_pixel(painter, QPointF(x, lane_y), 1.9 if hot else 1.5, QColor(246, 248, 250, alpha))
+        painter.setPen(QColor(246, 248, 250, 60 if active else 34))
+        painter.drawText(
+            QRectF(x - 18.0, lane_y + 3.2, 36.0, 11.0),
+            Qt.AlignmentFlag.AlignCenter,
+            label,
+        )
+
+    packet_x = lane_left + (lane_right - lane_left) * ((phase * 0.72 + 0.18) % 1.0)
+    packet = QLinearGradient(QPointF(packet_x - 24.0, lane_y), QPointF(packet_x + 9.0, lane_y))
+    packet.setColorAt(0.0, QColor(255, 255, 255, 0))
+    packet.setColorAt(0.72, QColor(214, 232, 238, 34 if active else 16))
+    packet.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setPen(QPen(QBrush(packet), 0.50))
+    painter.drawLine(QPointF(max(lane_left, packet_x - 24.0), lane_y), QPointF(min(lane_right, packet_x + 9.0), lane_y))
+    painter.restore()
+
+
+def _paint_progress_waypoint_lattice(
+    painter: QPainter,
+    rect: QRectF,
+    ratio: float,
+    phase: float,
+) -> None:
+    lane = QRectF(rect.left() + 16.0, rect.bottom() - 18.0, rect.width() - 32.0, 9.0)
+    if lane.width() < 80:
+        return
+    painter.save()
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    base = QLinearGradient(QPointF(lane.left(), lane.center().y()), QPointF(lane.right(), lane.center().y()))
+    base.setColorAt(0.0, QColor(255, 255, 255, 0))
+    base.setColorAt(0.28, QColor(246, 248, 250, 12))
+    base.setColorAt(0.70, QColor(186, 224, 244, 10))
+    base.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setPen(QPen(QBrush(base), 0.42))
+    painter.drawLine(QPointF(lane.left(), lane.center().y()), QPointF(lane.right(), lane.center().y()))
+
+    for index in range(5):
+        t = index / 4
+        x = lane.left() + lane.width() * t
+        completed = t <= ratio + 0.001
+        pulse = (1 + math.sin(phase * math.tau + index * 0.58)) / 2
+        size = 2.8 if completed else 1.8
+        alpha = int((82 if completed else 28) + pulse * (22 if completed else 8))
+        _paint_signal_pixel(painter, QPointF(x, lane.center().y()), size, QColor(246, 248, 250, alpha))
+    painter.restore()
+
+
 def _status_code(status: str) -> str:
     return {
         "completed": "READ",
@@ -372,6 +458,9 @@ class _LessonProgressRail(QFrame):
         return True
 
     def uses_breathing_progress_signal(self) -> bool:
+        return True
+
+    def uses_progress_waypoint_lattice(self) -> bool:
         return True
 
     def set_visual_phase(self, phase: float) -> None:
@@ -471,6 +560,8 @@ class _LessonProgressRail(QFrame):
             painter.setBrush(QColor(255, 255, 255, 140 if completed else 28))
             size = 4.2 if completed else 2.9
             painter.drawRect(QRectF(x - size / 2, track.center().y() - size / 2, size, size))
+
+        _paint_progress_waypoint_lattice(painter, rect, ratio, self._phase)
 
         text = self.format() or f"{self.value()}/{maximum}"
         pixel = f"PATH {self.value():02d}/{maximum:02d}"
@@ -770,7 +861,7 @@ class _LessonRouteRow(QFrame):
         self.setToolTip(self._tooltip_text())
 
         root = QHBoxLayout(self)
-        root.setContentsMargins(16, 14, 14, 14)
+        root.setContentsMargins(16, 16, 14, 18)
         root.setSpacing(0)
 
         body_wrap = QHBoxLayout()
@@ -824,6 +915,12 @@ class _LessonRouteRow(QFrame):
         self.update()
 
     def uses_route_command_scan(self) -> bool:
+        return True
+
+    def uses_lesson_waypoint_lane(self) -> bool:
+        return True
+
+    def uses_expanded_lesson_route_surface(self) -> bool:
         return True
 
     def _tooltip_text(self) -> str:
@@ -892,6 +989,15 @@ class _LessonRouteRow(QFrame):
             painter.setBrush(Qt.BrushStyle.NoBrush)
             painter.setPen(QPen(QColor(theme.FOCUS_RING), 1.0))
             painter.drawRect(rect.adjusted(1, 1, -1, -1))
+
+        _paint_lesson_waypoint_lane(
+            painter,
+            rect,
+            self._phase,
+            active=self._active or self._hover,
+            concept_count=len(getattr(self.spec, "concept_refs", []) or []),
+            evidence_count=len(getattr(self.spec, "user_code_refs", []) or []),
+        )
 
         path_x = rect.left() + 31.0
         path = QLinearGradient(
@@ -1035,7 +1141,7 @@ class _LessonListItem(QListWidgetItem):
         self.spec = spec
         self.setText("")
         self.setToolTip(f"{index + 1}. {spec.title}")
-        self.setSizeHint(QSize(0, 112))
+        self.setSizeHint(QSize(0, 128))
 
 
 class _SidebarSignalStrip(QFrame):
