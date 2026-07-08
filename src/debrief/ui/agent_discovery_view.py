@@ -24,7 +24,13 @@ from ..engine import project_namer
 from . import theme
 from .debt_map import repair_order, score_from_project_index
 from .project_intake_signal import ProjectIntakeSignal
-from .visual_helpers import paint_ambient_specks, paint_micro_scene_accents, paint_wire_prism
+from .visual_helpers import (
+    paint_ambient_specks,
+    paint_micro_scene_accents,
+    paint_rotating_wire_geometry,
+    paint_twinkling_star_specks,
+    paint_wire_prism,
+)
 
 
 _DIAGNOSIS_AXES = (
@@ -1111,6 +1117,12 @@ class _AgentGlyph(QFrame):
     def uses_edge_lit_signature_lens(self) -> bool:
         return True
 
+    def uses_twinkling_star_specks(self) -> bool:
+        return True
+
+    def uses_rotating_wire_geometry(self) -> bool:
+        return True
+
     def set_active(self, active: bool) -> None:
         if self._active != active:
             self._active = active
@@ -1172,6 +1184,21 @@ class _AgentGlyph(QFrame):
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QBrush(base_field))
         painter.drawRect(outer)
+        paint_twinkling_star_specks(
+            painter,
+            outer.adjusted(7.0, 6.0, -7.0, -8.0),
+            phase + _agent_signature_seed(self._agent_id) / 19.0,
+            density=9,
+            tone=_agent_accent(self._agent_id),
+            signal_alpha=int(9 + intensity * 11),
+        )
+        paint_rotating_wire_geometry(
+            painter,
+            QRectF(port.right() - 30.0, port.top() + 8.0, 21.0, 18.0),
+            phase + _agent_signature_seed(self._agent_id) / 23.0,
+            tone=QColor(246, 248, 250),
+            alpha=int(6 + intensity * 7),
+        )
         self._paint_dimensional_aperture_field(painter, outer, port, intensity, phase)
         self._paint_protocol_micro_tessellation(painter, outer, port, intensity, phase)
 
@@ -3742,6 +3769,12 @@ class AgentSourceCell(QFrame):
     def uses_shared_dynamic_accents(self) -> bool:
         return True
 
+    def uses_twinkling_star_specks(self) -> bool:
+        return True
+
+    def uses_rotating_wire_geometry(self) -> bool:
+        return True
+
     def memory_queue_snapshot(self) -> list[dict[str, str]]:
         return [dict(row) for row in self._memory_queue]
 
@@ -3838,10 +3871,30 @@ class AgentSourceCell(QFrame):
         paint_ambient_specks(
             painter,
             rect.adjusted(28, 18, -22, -32),
-            0.11 if theme.reduce_motion_enabled() else (self._phase / math.tau + _agent_signature_seed(self._agent_id) / 17.0),
+            0.11
+            if theme.reduce_motion_enabled()
+            else (self._phase / math.tau + _agent_signature_seed(self._agent_id) / 17.0),
             density=18 if lift else 12,
             tone=accent,
             signal_alpha=12 if lift else 7,
+        )
+        field_phase = 0.18 if theme.reduce_motion_enabled() else (
+            self._phase / math.tau + _agent_signature_seed(self._agent_id) / 23.0
+        )
+        paint_twinkling_star_specks(
+            painter,
+            rect.adjusted(30.0, 18.0, -26.0, -28.0),
+            field_phase,
+            density=14 if lift else 8,
+            tone=accent,
+            signal_alpha=15 if lift else 6,
+        )
+        paint_rotating_wire_geometry(
+            painter,
+            QRectF(rect.right() - 112.0, rect.top() + 54.0, 27.0, 23.0),
+            field_phase + 0.37,
+            tone=QColor(246, 248, 250),
+            alpha=8 if lift else 4,
         )
 
         if lift:
@@ -3965,7 +4018,8 @@ class AgentSourceCell(QFrame):
         paint_wire_prism(
             painter,
             QRectF(queue_rect.right() - 27.0, queue_rect.top() + 5.0, 17.0, 15.0),
-            (_agent_signature_seed(self._agent_id) / 17.0) + (0.0 if theme.reduce_motion_enabled() else self._phase / math.tau),
+            (_agent_signature_seed(self._agent_id) / 17.0)
+            + (0.0 if theme.reduce_motion_enabled() else self._phase / math.tau),
             tone=accent,
             alpha=12 if lift else 7,
         )

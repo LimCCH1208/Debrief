@@ -131,6 +131,8 @@ def test_agent_discovery_source_fields_do_not_use_orbit_or_glow_language() -> No
     assert "_paint_wire_volume" in source
     assert "paint_ambient_specks" in source
     assert "paint_micro_scene_accents" in source
+    assert "paint_twinkling_star_specks" in source
+    assert "paint_rotating_wire_geometry" in source
     assert "paint_wire_prism" in source
     assert "_agent_memory_queue" in source
     assert "uses_micro_motion_details" in source
@@ -142,6 +144,8 @@ def test_agent_discovery_source_fields_do_not_use_orbit_or_glow_language() -> No
     assert "uses_protocol_rangefinder" in source
     assert "uses_protocol_micro_tessellation" in source
     assert "uses_edge_lit_signature_lens" in source
+    assert "uses_twinkling_star_specks" in source
+    assert "uses_rotating_wire_geometry" in source
     assert "drawEllipse" not in source
     assert "drawPolygon" not in source
     assert "QPolygonF" not in source
@@ -294,6 +298,8 @@ def test_agent_source_cell_exposes_source_rail(monkeypatch, tmp_path) -> None:
         assert cell.uses_expanded_source_tile()
         assert cell.uses_live_memory_queue()
         assert cell.uses_shared_dynamic_accents()
+        assert cell.uses_twinkling_star_specks()
+        assert cell.uses_rotating_wire_geometry()
         assert cell.accessibleName() == "AI 来源: Claude Code"
         assert "记忆队列 debrief" in cell.accessibleDescription()
         assert cell.memory_queue_snapshot()[0] == {
@@ -318,6 +324,8 @@ def test_agent_source_cell_exposes_source_rail(monkeypatch, tmp_path) -> None:
         assert glyph.uses_protocol_rangefinder()
         assert glyph.uses_protocol_micro_tessellation()
         assert glyph.uses_edge_lit_signature_lens()
+        assert glyph.uses_twinkling_star_specks()
+        assert glyph.uses_rotating_wire_geometry()
         assert ring.accessibleName() == "Agent 项目记忆环"
         assert ring.uses_source_ports()
         assert "1 个可复盘项目" in ring.accessibleDescription()
@@ -435,6 +443,8 @@ def test_agent_glyphs_have_named_protocol_signatures_for_new_sources(monkeypatch
             assert glyph.uses_protocol_rangefinder()
             assert glyph.uses_protocol_micro_tessellation()
             assert glyph.uses_edge_lit_signature_lens()
+            assert glyph.uses_twinkling_star_specks()
+            assert glyph.uses_rotating_wire_geometry()
         assert not fallback.uses_named_agent_protocol_signature()
     finally:
         for glyph in glyphs:
