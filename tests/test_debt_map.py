@@ -27,6 +27,7 @@ def test_debt_map_exposes_repair_graph_accessibility(monkeypatch) -> None:
         assert widget.uses_source_ports()
         assert widget.uses_ambient_speck_field()
         assert widget.uses_rotating_wire_prism()
+        assert widget.uses_priority_rangefinder()
         assert "先修路径" in widget.accessibleDescription()
         assert "看架构" in widget.accessibleDescription()
         assert not widget._timer.isActive()
@@ -60,9 +61,11 @@ def test_debt_map_source_field_avoids_glow_or_orbit_language() -> None:
 
     assert "quiet debt-vector source field" in source
     assert "_paint_repair_pulses" in source
+    assert "_paint_priority_rangefinder" in source
     assert "uses_source_ports" in source
     assert "uses_ambient_speck_field" in source
     assert "uses_rotating_wire_prism" in source
+    assert "uses_priority_rangefinder" in source
     assert "paint_ambient_specks" in source
     assert "paint_wire_prism" in source
     assert "glow" not in source

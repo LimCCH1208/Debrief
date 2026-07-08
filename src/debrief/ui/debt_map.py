@@ -153,6 +153,69 @@ def _paint_signal_pixel(painter: QPainter, point: QPointF, size: float, color: Q
     painter.drawRect(QRectF(point.x() - size / 2, point.y() - size / 2, size, size))
 
 
+def _paint_priority_rangefinder(
+    painter: QPainter,
+    rect: QRectF,
+    *,
+    phase: float,
+    scores: dict[str, int],
+    hero: bool,
+) -> None:
+    if rect.width() < 62 or rect.height() < 34:
+        return
+    phase_t = (float(phase or 0.0) / math.tau) % 1.0
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+
+    edge = QLinearGradient(rect.topLeft(), rect.topRight())
+    edge.setColorAt(0.0, QColor(255, 255, 255, 0))
+    edge.setColorAt(0.32, _with_alpha(_SIGNAL_HOT, 26 if hero else 18))
+    edge.setColorAt(0.76, _with_alpha(_SIGNAL_MID, 13 if hero else 9))
+    edge.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setPen(QPen(QBrush(edge), 0.62))
+    painter.drawLine(QPointF(rect.left() + 4, rect.top()), QPointF(rect.right() - 4, rect.top()))
+    painter.drawLine(QPointF(rect.left() + 4, rect.bottom()), QPointF(rect.right() - 4, rect.bottom()))
+
+    painter.setPen(QPen(QColor(255, 255, 255, 7 if hero else 5), 0.46))
+    for index in range(1, 4):
+        y = rect.top() + rect.height() * index / 4
+        painter.drawLine(QPointF(rect.left() + 6, y), QPointF(rect.right() - 6, y))
+
+    scan_x = rect.left() + rect.width() * phase_t
+    vertical = QLinearGradient(QPointF(scan_x, rect.top()), QPointF(scan_x, rect.bottom()))
+    vertical.setColorAt(0.0, QColor(255, 255, 255, 0))
+    vertical.setColorAt(0.48, _with_alpha(_SIGNAL_HOT, 34 if hero else 22))
+    vertical.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setPen(QPen(QBrush(vertical), 0.7))
+    painter.drawLine(QPointF(scan_x, rect.top() + 3), QPointF(scan_x, rect.bottom() - 3))
+
+    order = _repair_order_items(scores, limit=3)
+    if not order:
+        return
+    row_gap = rect.height() / max(3, len(order))
+    for row, (_label, key, score) in enumerate(order):
+        y = rect.top() + row_gap * (row + 0.56)
+        span = max(18.0, (rect.width() - 22) * (_clamp_score(score) / 5))
+        tone = _tone_for_key(key, score)
+        rail = QLinearGradient(QPointF(rect.left() + 11, y), QPointF(rect.left() + 11 + span, y))
+        rail.setColorAt(0.0, _with_alpha(tone, 0))
+        rail.setColorAt(0.42, _with_alpha(tone, 58 if hero else 42))
+        rail.setColorAt(1.0, QColor(255, 255, 255, 12 if hero else 8))
+        painter.setPen(QPen(QBrush(rail), 0.92 if hero else 0.72))
+        painter.drawLine(QPointF(rect.left() + 11, y), QPointF(rect.left() + 11 + span, y))
+        for step in range(5):
+            x = rect.left() + 11 + (rect.width() - 22) * step / 4
+            active = step < score
+            alpha = 56 if active else 16
+            if active and row == 0:
+                alpha += int(((1 + math.sin(phase_t * math.tau + step * 0.65)) / 2) * 22)
+            _paint_signal_pixel(
+                painter,
+                QPointF(x, y),
+                2.8 if active else 2.0,
+                _with_alpha(tone if active else _SIGNAL_DIM, alpha),
+            )
+
+
 class DebtMapWidget(QFrame):
     """Compact five-dimension map for knowledge debt."""
 
@@ -186,6 +249,9 @@ class DebtMapWidget(QFrame):
         return True
 
     def uses_rotating_wire_prism(self) -> bool:
+        return True
+
+    def uses_priority_rangefinder(self) -> bool:
         return True
 
     def set_scores(self, scores: dict[str, int]) -> None:
@@ -476,6 +542,14 @@ class DebtMapWidget(QFrame):
 
         order = _repair_order_items(self._scores, limit=3)
         text_x = w * (0.67 if self._hero else 0.62)
+        range_rect = QRectF(text_x - 8, 38 if self._hero else 34, w - text_x - 8, 91 if self._hero else 74)
+        _paint_priority_rangefinder(
+            painter,
+            range_rect,
+            phase=self._phase,
+            scores=self._scores,
+            hero=self._hero,
+        )
         painter.setPen(QPen(QColor(theme.FG)))
         font.setPointSize(10 if self._hero else 9)
         font.setBold(True)
