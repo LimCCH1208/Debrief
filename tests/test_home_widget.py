@@ -36,6 +36,7 @@ def test_home_widget_updates_shell_pulse(monkeypatch) -> None:
         assert widget.accessibleName() == "学习进度脉冲"
         assert widget.uses_learning_signal_field()
         assert widget.uses_slow_signal_motion()
+        assert widget.uses_rank_path_aperture()
         assert widget.uses_black_field_lumen()
         assert widget.uses_twinkling_star_specks()
         assert widget.uses_rotating_wire_geometry()
@@ -43,6 +44,7 @@ def test_home_widget_updates_shell_pulse(monkeypatch) -> None:
         assert widget._xp_label.text() == "525 XP"
         assert widget._progress._progress == 6
         assert widget._progress.uses_signal_vector()
+        assert widget._progress.uses_rank_path_aperture()
         assert widget._progress.uses_twinkling_star_specks()
         assert widget._timer.isActive()
         assert "3 掌握" in widget._detail_label.text()
@@ -119,6 +121,8 @@ def test_home_widget_source_field_language() -> None:
     assert "_paint_source_scan_spine" in source
     assert "uses_learning_signal_field" in source
     assert "uses_slow_signal_motion" in source
+    assert "_paint_rank_path_aperture" in source
+    assert "uses_rank_path_aperture" in source
     assert "uses_black_field_lumen" in source
     assert "uses_twinkling_star_specks" in source
     assert "uses_rotating_wire_geometry" in source

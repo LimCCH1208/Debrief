@@ -93,6 +93,9 @@ class _XpSignalRail(QWidget):
     def uses_signal_vector(self) -> bool:
         return True
 
+    def uses_rank_path_aperture(self) -> bool:
+        return True
+
     def uses_twinkling_star_specks(self) -> bool:
         return True
 
@@ -149,6 +152,25 @@ class _XpSignalRail(QWidget):
         painter.drawLine(QPointF(left, center_y), QPointF(right, center_y))
         painter.setPen(QPen(QColor(255, 255, 255, 96), 1.0))
         painter.drawLine(QPointF(left, center_y), QPointF(progress_right, center_y))
+        aperture = QRectF(left - 2.0, center_y - 7.0, right - left + 4.0, 14.0)
+        path_field = QLinearGradient(aperture.topLeft(), aperture.bottomRight())
+        path_field.setColorAt(0.0, QColor(255, 255, 255, 0))
+        path_field.setColorAt(0.42, QColor(214, 232, 238, 7))
+        path_field.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QBrush(path_field))
+        painter.drawRect(aperture)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(QColor(246, 248, 250, 22), 0.38))
+        corner = 3.0
+        painter.drawLine(aperture.topLeft(), QPointF(aperture.left() + corner, aperture.top()))
+        painter.drawLine(aperture.topLeft(), QPointF(aperture.left(), aperture.top() + corner))
+        painter.drawLine(QPointF(aperture.right() - corner, aperture.top()), aperture.topRight())
+        painter.drawLine(aperture.topRight(), QPointF(aperture.right(), aperture.top() + corner))
+        painter.drawLine(QPointF(aperture.left(), aperture.bottom() - corner), aperture.bottomLeft())
+        painter.drawLine(aperture.bottomLeft(), QPointF(aperture.left() + corner, aperture.bottom()))
+        painter.drawLine(QPointF(aperture.right() - corner, aperture.bottom()), aperture.bottomRight())
+        painter.drawLine(aperture.bottomRight(), QPointF(aperture.right(), aperture.bottom() - corner))
         if progress_right > left + 2:
             scan_x = left + (progress_right - left) * self._phase
             painter.setPen(QPen(QColor(214, 232, 238, 86), 0.54))
@@ -173,6 +195,9 @@ class HomeWidget(QFrame):
     def __init__(self, parent=None):
         super().__init__(parent)
         self._total_xp = 0
+        self._rank = "8 kyu"
+        self._next_rank = "7 kyu"
+        self._remaining_xp = 200
         self._phase = 0.0
         self._timer = QTimer(self)
         self._timer.setInterval(140)
@@ -245,6 +270,9 @@ class HomeWidget(QFrame):
     def uses_slow_signal_motion(self) -> bool:
         return True
 
+    def uses_rank_path_aperture(self) -> bool:
+        return self._progress.uses_rank_path_aperture()
+
     def uses_black_field_lumen(self) -> bool:
         return True
 
@@ -316,6 +344,7 @@ class HomeWidget(QFrame):
                 tone="#D6E8EE",
                 alpha=8 if active else 4,
             )
+            self._paint_rank_path_aperture(painter, rect, active=active, phase=phase)
 
         sweep_x = rect.left() + 18 + (rect.width() - 36) * phase
         sweep = QLinearGradient(QPointF(sweep_x - 42, rect.top() + 1), QPointF(sweep_x + 42, rect.bottom() - 1))
@@ -349,6 +378,48 @@ class HomeWidget(QFrame):
             painter.drawRect(QRectF(x - size / 2, node_y - size / 2, size, size))
         painter.end()
 
+    def _paint_rank_path_aperture(self, painter: QPainter, rect: QRectF, *, active: bool, phase: float) -> None:
+        lane = QRectF(rect.left() + 111.0, rect.top() + 4.0, max(42.0, rect.width() - 222.0), 12.0)
+        if lane.width() < 46:
+            return
+
+        painter.save()
+        rail = QLinearGradient(lane.topLeft(), lane.topRight())
+        rail.setColorAt(0.0, QColor(255, 255, 255, 0))
+        rail.setColorAt(0.30, QColor(246, 248, 250, 10 if active else 4))
+        rail.setColorAt(0.68, QColor(214, 232, 238, 13 if active else 5))
+        rail.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(QBrush(rail), 0.42))
+        painter.drawLine(QPointF(lane.left(), lane.center().y()), QPointF(lane.right(), lane.center().y()))
+
+        progress = self._progress._progress / 100 if active else 0.0
+        hot_x = lane.left() + lane.width() * progress
+        hot = QLinearGradient(QPointF(lane.left(), lane.center().y()), QPointF(max(lane.left() + 1.0, hot_x), lane.center().y()))
+        hot.setColorAt(0.0, QColor(255, 255, 255, 0))
+        hot.setColorAt(0.52, QColor(246, 248, 250, 38 if active else 12))
+        hot.setColorAt(1.0, QColor(214, 232, 238, 48 if active else 16))
+        painter.setPen(QPen(QBrush(hot), 0.78))
+        painter.drawLine(QPointF(lane.left(), lane.center().y()), QPointF(hot_x, lane.center().y()))
+
+        for index, ratio in enumerate((0.0, 0.5, 1.0)):
+            x = lane.left() + lane.width() * ratio
+            pulse = (1 + math.sin((phase + index * 0.19) * math.tau)) / 2
+            complete = progress >= ratio - 0.01
+            painter.setPen(QPen(QColor(246, 248, 250, 92 if complete else 34), 0.44))
+            painter.setBrush(QColor(214, 232, 238, (68 + int(pulse * 24)) if complete and active else 24))
+            size = 2.4 + pulse * (0.7 if complete and active else 0.25)
+            painter.drawRect(QRectF(x - size / 2, lane.center().y() - size / 2, size, size))
+
+        packet_x = lane.left() + lane.width() * ((phase * 0.58 + progress) % 1.0)
+        packet = QLinearGradient(QPointF(packet_x - 16.0, lane.center().y()), QPointF(packet_x + 8.0, lane.center().y()))
+        packet.setColorAt(0.0, QColor(255, 255, 255, 0))
+        packet.setColorAt(0.62, QColor(214, 232, 238, 34 if active else 13))
+        packet.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(packet), 0.44))
+        painter.drawLine(QPointF(max(lane.left(), packet_x - 16.0), lane.center().y()), QPointF(min(lane.right(), packet_x + 8.0), lane.center().y()))
+        painter.restore()
+
     def update_state(
         self,
         total_xp: int,
@@ -359,6 +430,9 @@ class HomeWidget(QFrame):
         """Update the visible XP summary."""
         self._total_xp = max(0, int(total_xp or 0))
         progress = _rank_progress(self._total_xp)
+        self._rank = str(progress["rank"])
+        self._next_rank = str(progress["next_rank"])
+        self._remaining_xp = int(progress["remaining"])
         self._rank_label.setText(progress["rank"])
         self._xp_label.setText(f"{self._total_xp} XP")
         self._progress.set_progress(progress["progress"])
