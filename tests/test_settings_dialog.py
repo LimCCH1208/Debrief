@@ -117,6 +117,7 @@ def test_settings_model_link_signal_respects_reduced_motion(monkeypatch, tmp_pat
     try:
         assert signal.accessibleName() == "模型链路信号"
         assert signal.uses_source_ports()
+        assert signal.uses_model_calibration_rangefinder()
         assert signal._profile["live"] is True
         assert not signal._timer.isActive()
     finally:
@@ -156,6 +157,8 @@ def test_settings_dialog_uses_source_field_slots(monkeypatch, tmp_path) -> None:
         assert dialog._ambient_phase == 0.37
         assert dialog._hero._phase == 0.37
         assert dialog._form_panel._phase == 0.37
+        assert dialog._summary._signal._phase == 0.37
+        assert dialog._summary._signal.uses_model_calibration_rangefinder()
         assert all(isinstance(slot, _SettingsFieldSlot) for slot in dialog._field_slots)
         assert all(slot.uses_source_ports() for slot in dialog._field_slots)
         assert dialog._field_slots[0].accessibleName() == "模型输入源槽"
@@ -215,8 +218,10 @@ def test_settings_dialog_source_ports_do_not_use_round_glow_language() -> None:
     assert "Product" not in source
     assert "_paint_source_field_surface" in source
     assert "_paint_source_scan_spine" in source
+    assert "_paint_calibration_rangefinder" in source
     assert "_paint_settings_black_field" in source
     assert "_paint_settings_signal_specks" in source
     assert "_paint_settings_wire_volume" in source
     assert "uses_settings_black_field" in source
     assert "uses_settings_motion_accents" in source
+    assert "uses_model_calibration_rangefinder" in source

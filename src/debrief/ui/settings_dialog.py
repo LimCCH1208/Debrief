@@ -788,6 +788,9 @@ class _ModelLinkSignal(QFrame):
     def uses_source_ports(self) -> bool:
         return True
 
+    def uses_model_calibration_rangefinder(self) -> bool:
+        return True
+
     def set_config(self, config: ConfigManager) -> None:
         self._profile = _model_link_profile(config)
         self._sync_timer()
@@ -884,8 +887,65 @@ class _ModelLinkSignal(QFrame):
         )
 
         plot = QRectF(rect.left() + 14, rect.top() + 61, rect.width() - 28, max(21, rect.height() - 69))
+        self._paint_calibration_rangefinder(painter, plot.adjusted(-2, -4, 2, 3))
         self._paint_path(painter, plot)
         painter.end()
+
+    def _paint_calibration_rangefinder(self, painter: QPainter, rect: QRectF) -> None:
+        if rect.width() < 80 or rect.height() < 16:
+            return
+        live = bool(self._profile["live"])
+        phase = self._phase % 1.0
+        painter.save()
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+
+        frame = QLinearGradient(rect.topLeft(), rect.topRight())
+        frame.setColorAt(0.0, QColor(255, 255, 255, 0))
+        frame.setColorAt(0.38, _alpha(_NODE_HOT, 18 if live else 10))
+        frame.setColorAt(0.72, _alpha(_NODE_MID, 10 if live else 6))
+        frame.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(frame), 0.52))
+        painter.drawLine(QPointF(rect.left() + 4, rect.top() + 1), QPointF(rect.right() - 4, rect.top() + 1))
+        painter.drawLine(QPointF(rect.left() + 4, rect.bottom() - 1), QPointF(rect.right() - 4, rect.bottom() - 1))
+
+        painter.setPen(QPen(QColor(255, 255, 255, 5 if live else 3), 0.42))
+        for row in range(1, 3):
+            y = rect.top() + rect.height() * row / 3
+            painter.drawLine(QPointF(rect.left() + 6, y), QPointF(rect.right() - 6, y))
+
+        nodes = list(self._profile.get("nodes") or [])
+        count = max(1, len(nodes) - 1)
+        for index, node in enumerate(nodes):
+            x = rect.left() + rect.width() * index / count
+            state = str(node.get("state") or "pending")
+            tone = {
+                "complete": _NODE_HOT,
+                "attention": _NODE_MID,
+                "pending": theme.FG_FAINT,
+            }.get(state, theme.FG_DIM)
+            painter.setPen(QPen(_alpha(tone, 30 if state != "pending" else 10), 0.48))
+            painter.drawLine(QPointF(x, rect.top() + 4), QPointF(x, rect.bottom() - 4))
+            for step in range(3):
+                active = state == "complete" or (state == "attention" and step <= 1)
+                alpha = 48 if active else 13
+                if live and active:
+                    alpha += int(((1 + math.sin(phase * math.tau + index * 0.8 + step * 0.45)) / 2) * 18)
+                _paint_signal_pixel(
+                    painter,
+                    QPointF(x, rect.top() + 6 + step * max(3.0, rect.height() / 4)),
+                    1.8 if active else 1.2,
+                    _alpha(tone, alpha),
+                )
+
+        scan_t = phase if live else min(0.98, max(0.02, int(self._profile.get("active_index", 0)) / count))
+        scan_x = rect.left() + rect.width() * scan_t
+        scan = QLinearGradient(QPointF(scan_x, rect.top()), QPointF(scan_x, rect.bottom()))
+        scan.setColorAt(0.0, QColor(255, 255, 255, 0))
+        scan.setColorAt(0.48, _alpha(_NODE_HOT if live else _NODE_MID, 28 if live else 18))
+        scan.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(scan), 0.62))
+        painter.drawLine(QPointF(scan_x, rect.top() + 3), QPointF(scan_x, rect.bottom() - 3))
+        painter.restore()
 
     def _paint_path(self, painter: QPainter, rect: QRectF) -> None:
         nodes = self._profile["nodes"]
