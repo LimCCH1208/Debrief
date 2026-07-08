@@ -44,6 +44,7 @@ def test_thinking_indicator_shows_generation_stage_rail(monkeypatch) -> None:
         assert indicator.uses_black_field_lumen()
         assert indicator.uses_twinkling_star_specks()
         assert indicator.uses_rotating_wire_geometry()
+        assert indicator.uses_quiet_generation_workspace()
         assert indicator._stage_rail.uses_source_ports()
         assert indicator._stage_rail.uses_twinkling_star_specks()
         assert indicator._stage_rail.uses_rotating_wire_geometry()
@@ -61,7 +62,7 @@ def test_thinking_indicator_shows_generation_stage_rail(monkeypatch) -> None:
         assert tip_fields[0].uses_source_ports()
         assert tip_fields[0].accessibleName() == "AI 生成当前提示"
         pixel_labels = {label.text() for label in indicator.findChildren(_PixelLabel)}
-        assert "AI GENERATION" in pixel_labels
+        assert "DEBRIEF PREP" in pixel_labels
     finally:
         indicator.stop()
         indicator.close()
