@@ -36,6 +36,7 @@ from PySide6.QtWidgets import QFrame, QPlainTextEdit, QTextEdit, QWidget
 from .code_panel import PythonHighlighter
 from . import theme
 from .visual_helpers import (
+    paint_cursor_codex_reading_surface,
     paint_code_reading_beam,
     paint_rotating_wire_geometry,
     paint_source_caret_emitter,
@@ -396,6 +397,9 @@ class CodeEditor(QPlainTextEdit):
     def uses_cursor_codex_viewport(self) -> bool:
         return theme.EDITOR_BG_QSS in self.styleSheet()
 
+    def uses_cursor_codex_reading_surface(self) -> bool:
+        return True
+
     def uses_code_reading_field(self) -> bool:
         return True
 
@@ -567,6 +571,13 @@ class CodeEditor(QPlainTextEdit):
             painter.end()
             return
 
+        paint_cursor_codex_reading_surface(
+            painter,
+            rect,
+            self._ambient_phase,
+            tone="#D6E8EE",
+            active=True,
+        )
         field = QLinearGradient(
             QPointF(rect.left() + rect.width() * 0.06, rect.top()),
             QPointF(rect.right() - rect.width() * 0.08, rect.bottom()),
@@ -582,9 +593,9 @@ class CodeEditor(QPlainTextEdit):
             painter,
             rect.adjusted(16.0, 10.0, -16.0, -10.0),
             self._ambient_phase + 0.11,
-            density=24,
+            density=10,
             tone="#D6E8EE",
-            signal_alpha=12,
+            signal_alpha=7,
         )
         if rect.width() >= 360 and rect.height() >= 120:
             paint_rotating_wire_geometry(

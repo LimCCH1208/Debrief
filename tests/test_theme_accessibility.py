@@ -60,9 +60,9 @@ def test_support_palette_stays_muted_for_dark_ui() -> None:
 
 def test_global_controls_default_to_black_field_surfaces() -> None:
     assert theme.BG == "#030403"
-    assert theme.BG_EDITOR == "#11120F"
+    assert theme.BG_EDITOR == "#14120B"
     assert theme.BG_EDITOR != theme.BG
-    assert theme.EDITOR_BG_QSS == "rgba(17,18,15,246)"
+    assert theme.EDITOR_BG_QSS == "rgba(20,18,11,246)"
     assert _contrast(theme.FG_DIM, theme.BG_PANEL) >= 4.5
     assert _contrast(theme.FG, theme.BG_EDITOR) >= 10
     assert _contrast(theme.FG_DIM, theme.BG_EDITOR) >= 4.5
@@ -99,6 +99,7 @@ def test_visual_helpers_use_shared_starfield_and_wire_geometry() -> None:
     assert "def paint_twinkling_star_specks" in source
     assert "def paint_rotating_wire_geometry" in source
     assert "def paint_source_caret_emitter" in source
+    assert "def paint_cursor_codex_reading_surface" in source
     assert "paint_micro_scene_accents" in source
     assert "def paint_ambient_specks" not in source
     assert "def paint_wire_prism" not in source

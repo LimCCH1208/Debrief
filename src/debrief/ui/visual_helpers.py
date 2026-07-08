@@ -281,6 +281,92 @@ def paint_code_reading_beam(
     painter.restore()
 
 
+def paint_cursor_codex_reading_surface(
+    painter: QPainter,
+    rect: QRectF,
+    phase: float,
+    *,
+    tone: str | QColor = "#D6E8EE",
+    active: bool = True,
+) -> None:
+    """Paint the quiet warm-black tool plane used by code reading surfaces."""
+    if rect.width() < 120 or rect.height() < 80:
+        return
+
+    local_phase = float(phase or 0.0) % 1.0
+    tone_color = QColor(tone)
+    painter.save()
+    painter.setPen(Qt.PenStyle.NoPen)
+
+    canvas = QLinearGradient(rect.topLeft(), rect.bottomRight())
+    canvas.setColorAt(0.0, QColor(255, 255, 255, 3 if active else 2))
+    canvas.setColorAt(0.22, QColor(183, 170, 132, 4 if active else 2))
+    canvas.setColorAt(0.58, QColor(214, 232, 238, 2 if active else 1))
+    canvas.setColorAt(1.0, QColor(0, 0, 0, 18))
+    painter.setBrush(QBrush(canvas))
+    painter.drawRect(rect)
+
+    top_band = QRectF(rect.left(), rect.top(), rect.width(), min(32.0, max(20.0, rect.height() * 0.10)))
+    band = QLinearGradient(top_band.topLeft(), top_band.bottomLeft())
+    band.setColorAt(0.0, QColor(255, 255, 255, 9 if active else 5))
+    band.setColorAt(0.44, QColor(255, 255, 255, 3))
+    band.setColorAt(1.0, QColor(0, 0, 0, 0))
+    painter.setBrush(QBrush(band))
+    painter.drawRect(top_band)
+
+    hair = QLinearGradient(QPointF(rect.left() + 12.0, top_band.bottom()), QPointF(rect.right() - 12.0, top_band.bottom()))
+    hair.setColorAt(0.0, QColor(255, 255, 255, 0))
+    hair.setColorAt(0.28, QColor(246, 248, 250, 10 if active else 6))
+    hair.setColorAt(0.58, QColor(tone_color.red(), tone_color.green(), tone_color.blue(), 13 if active else 8))
+    hair.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    painter.setPen(QPen(QBrush(hair), 0.50))
+    painter.drawLine(QPointF(rect.left() + 12.0, top_band.bottom()), QPointF(rect.right() - 12.0, top_band.bottom()))
+
+    light_x = rect.left() + rect.width() * (0.16 + 0.56 * ((local_phase * 0.22 + 0.18) % 1.0))
+    sweep = QLinearGradient(
+        QPointF(light_x - rect.width() * 0.22, rect.top()),
+        QPointF(light_x + rect.width() * 0.18, rect.bottom()),
+    )
+    sweep.setColorAt(0.0, QColor(255, 255, 255, 0))
+    sweep.setColorAt(0.48, QColor(246, 248, 250, 4 if active else 2))
+    sweep.setColorAt(0.58, QColor(tone_color.red(), tone_color.green(), tone_color.blue(), 3 if active else 1))
+    sweep.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setPen(QPen(QBrush(sweep), 0.62))
+    painter.drawLine(
+        QPointF(light_x - rect.width() * 0.18, rect.top() + 4.0),
+        QPointF(light_x + rect.width() * 0.12, rect.bottom() - 4.0),
+    )
+
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing, False)
+    painter.setPen(Qt.PenStyle.NoPen)
+    for index, x_ratio in enumerate((0.10, 0.26, 0.44, 0.63, 0.82)):
+        x = rect.left() + rect.width() * x_ratio
+        alpha = 3 + (index % 2) * 2
+        painter.setBrush(QColor(246, 248, 250, alpha))
+        painter.drawRect(QRectF(x, top_band.top() + 8.0, 1.0, max(2.0, rect.height() - 26.0)))
+
+    for index in range(18):
+        x = rect.left() + 18.0 + ((index * 61 + 17) % max(1, int(rect.width() - 36.0)))
+        y = rect.top() + top_band.height() + 14.0 + ((index * 43 + 29) % max(1, int(rect.height() - top_band.height() - 28.0)))
+        pulse = (1 + math.sin(local_phase * math.tau * 0.72 + index * 0.77)) / 2
+        if pulse < 0.56 and index % 4:
+            continue
+        painter.setBrush(QColor(246, 248, 250, int(2 + pulse * 8)))
+        painter.drawRect(QRectF(x, y, 1.0, 1.0))
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+
+    floor_y = rect.bottom() - 19.0
+    floor = QLinearGradient(QPointF(rect.left() + rect.width() * 0.18, floor_y), QPointF(rect.right() - rect.width() * 0.12, floor_y))
+    floor.setColorAt(0.0, QColor(255, 255, 255, 0))
+    floor.setColorAt(0.36, QColor(246, 248, 250, 7 if active else 4))
+    floor.setColorAt(0.64, QColor(tone_color.red(), tone_color.green(), tone_color.blue(), 8 if active else 4))
+    floor.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setPen(QPen(QBrush(floor), 0.46))
+    painter.drawLine(QPointF(rect.left() + rect.width() * 0.18, floor_y), QPointF(rect.right() - rect.width() * 0.12, floor_y))
+    painter.restore()
+
+
 def paint_micro_scene_accents(
     painter: QPainter,
     rect: QRectF,

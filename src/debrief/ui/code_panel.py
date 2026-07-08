@@ -21,6 +21,7 @@ from pygments.token import Token
 
 from . import theme
 from .visual_helpers import (
+    paint_cursor_codex_reading_surface,
     paint_code_reading_beam,
     paint_rotating_wire_geometry,
     paint_source_caret_emitter,
@@ -419,6 +420,9 @@ class CodeView(QPlainTextEdit):
     def uses_cursor_codex_viewport(self) -> bool:
         return theme.EDITOR_BG_QSS in self.styleSheet()
 
+    def uses_cursor_codex_reading_surface(self) -> bool:
+        return True
+
     def uses_code_reading_field(self) -> bool:
         return True
 
@@ -590,6 +594,13 @@ class CodeView(QPlainTextEdit):
         if rect.width() <= 0 or rect.height() <= 0:
             return
 
+        paint_cursor_codex_reading_surface(
+            painter,
+            rect,
+            self._motion_phase,
+            tone="#D6E8EE",
+            active=True,
+        )
         field = QLinearGradient(
             QPointF(rect.left() + rect.width() * 0.06, rect.top()),
             QPointF(rect.right() - rect.width() * 0.08, rect.bottom()),
@@ -611,9 +622,9 @@ class CodeView(QPlainTextEdit):
                 min(rect.height() * 0.46, 210.0),
             ),
             self._motion_phase + 0.08,
-            density=17,
+            density=8,
             tone="#D6E8EE",
-            signal_alpha=10,
+            signal_alpha=6,
         )
 
         painter.setBrush(Qt.BrushStyle.NoBrush)
@@ -668,7 +679,7 @@ class CodeView(QPlainTextEdit):
                 rect.height() * 0.42,
             ),
             phase,
-            count=24,
+            count=10,
             tone=QColor(214, 232, 238),
         )
         paint_rotating_wire_geometry(
