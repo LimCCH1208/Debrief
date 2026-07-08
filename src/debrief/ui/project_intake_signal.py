@@ -105,7 +105,7 @@ class ProjectIntakeSignal(QFrame):
     def uses_source_ports(self) -> bool:
         return True
 
-    def uses_intake_prism_field(self) -> bool:
+    def uses_intake_spatial_field(self) -> bool:
         return True
 
     def uses_source_calibration_gate(self) -> bool:
@@ -190,7 +190,7 @@ class ProjectIntakeSignal(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 4.5, -0.5, -4.5)
         self._paint_shell(painter, rect)
-        self._paint_intake_prism_field(painter, rect)
+        self._paint_intake_spatial_field(painter, rect)
 
         compact = self._compact or rect.width() < 660
         if compact:
@@ -242,7 +242,7 @@ class ProjectIntakeSignal(QFrame):
             QColor(242, 245, 248, 46 if self._active else 20),
         )
 
-    def _paint_intake_prism_field(self, painter: QPainter, rect: QRectF) -> None:
+    def _paint_intake_spatial_field(self, painter: QPainter, rect: QRectF) -> None:
         phase = 0.0 if theme.reduce_motion_enabled() or not self._active else self._phase
         field = rect.adjusted(10, 8, -10, -10)
         span = field.width()

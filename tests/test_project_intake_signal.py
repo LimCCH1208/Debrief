@@ -19,7 +19,7 @@ def test_project_intake_signal_respects_reduced_motion(monkeypatch) -> None:
         assert signal.accessibleName() == "项目拖入接入源场"
         assert signal.accessibleDescription() == "项目文件夹接入后会依次进入本地代码、AI 开发痕迹、证据索引和复盘路径"
         assert signal.uses_source_ports()
-        assert signal.uses_intake_prism_field()
+        assert signal.uses_intake_spatial_field()
         assert signal.uses_source_calibration_gate()
         assert signal.uses_twinkling_star_specks()
         assert signal.uses_rotating_wire_geometry()
@@ -90,10 +90,10 @@ def test_drop_zone_uses_project_intake_signal(monkeypatch) -> None:
         assert zone.uses_micro_spark_field()
         assert zone.uses_twinkling_star_specks()
         assert zone.uses_rotating_wire_geometry()
-        assert zone.uses_intake_prism_field()
+        assert zone.uses_intake_spatial_field()
         assert zone.uses_source_calibration_gate()
         assert signal.uses_source_ports()
-        assert signal.uses_intake_prism_field()
+        assert signal.uses_intake_spatial_field()
         assert signal.uses_source_calibration_gate()
         assert signal.uses_twinkling_star_specks()
         assert signal.uses_rotating_wire_geometry()
@@ -129,13 +129,14 @@ def test_project_intake_source_ports_do_not_use_old_round_glow_language() -> Non
     assert "uses_micro_spark_field" in combined
     assert "uses_twinkling_star_specks" in combined
     assert "uses_rotating_wire_geometry" in combined
-    assert "uses_intake_prism_field" in combined
+    assert "uses_intake_spatial_field" in combined
     assert "uses_source_calibration_gate" in combined
     assert "paint_twinkling_star_specks" in combined
     assert "paint_rotating_wire_geometry" in combined
     assert "_paint_micro_spark_field" in combined
-    assert "_paint_rotating_wire_geometry" in combined
-    assert "_paint_intake_prism_field" in combined
+    assert "_paint_rotating_wire_geometry" not in combined
+    assert "_paint_intake_spatial_field" in combined
+    assert "prism" not in combined.lower()
     assert "_paint_source_calibration_gate" in combined
     assert "_paint_wire_prism" not in combined
     assert "material" not in combined

@@ -53,22 +53,6 @@ def _paint_route_port(painter: QPainter, point: QPointF, *, active: bool) -> Non
     _paint_source_pixel(painter, point, 2.0 if active else 1.4, _alpha(_NODE_HOT if active else _NODE_MID, 112 if active else 58))
 
 
-def _wire_point(center: QPointF, x: float, y: float, z: float, scale: float, phase: float) -> tuple[QPointF, float]:
-    yaw = phase * math.tau
-    pitch = phase * math.tau * 0.38
-    yaw_cos = math.cos(yaw)
-    yaw_sin = math.sin(yaw)
-    pitch_cos = math.cos(pitch)
-    pitch_sin = math.sin(pitch)
-
-    x_yaw = x * yaw_cos + z * yaw_sin
-    z_yaw = -x * yaw_sin + z * yaw_cos
-    y_pitch = y * pitch_cos - z_yaw * pitch_sin
-    z_pitch = y * pitch_sin + z_yaw * pitch_cos
-    depth = 1.0 / (2.3 - z_pitch * 0.38)
-    return QPointF(center.x() + x_yaw * scale * depth, center.y() + y_pitch * scale * depth), z_pitch
-
-
 class DropZone(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -87,14 +71,14 @@ class DropZone(QWidget):
 
         eyebrow = _PixelLabel("LOCAL PROJECT / INTAKE", scale=2, color=_NODE_DIM)
 
-        title = QLabel("把项目拖进 debrief")
+        title = QLabel("接入项目，生成复盘路径")
         title.setAlignment(Qt.AlignmentFlag.AlignCenter)
         title.setStyleSheet(
             f"font-size: 31px; color: {theme.FG}; font-family: {theme.FONT_UI}; "
             "font-weight: 750; background: transparent;"
         )
 
-        hint = QLabel("debrief 会在本地读取代码证据和 AI 开发痕迹，生成知识负债复盘、下一节课和可练习的修复路径。")
+        hint = QLabel("debrief 会在本地解析代码证据与 AI 开发痕迹，生成知识负债图谱、下一节课和可练习的修复路径。")
         hint.setAlignment(Qt.AlignmentFlag.AlignCenter)
         hint.setWordWrap(True)
         hint.setMaximumWidth(660)
@@ -136,8 +120,8 @@ class DropZone(QWidget):
     def uses_rotating_wire_geometry(self) -> bool:
         return True
 
-    def uses_intake_prism_field(self) -> bool:
-        return self._signal.uses_intake_prism_field()
+    def uses_intake_spatial_field(self) -> bool:
+        return self._signal.uses_intake_spatial_field()
 
     def uses_source_calibration_gate(self) -> bool:
         return self._signal.uses_source_calibration_gate()
@@ -238,19 +222,33 @@ class DropZone(QWidget):
             tone=_NODE_MID,
             alpha=5,
         )
-        self._paint_rotating_wire_geometry(
+        lower_scale = field.height() * 0.055
+        lower_center = QPointF(field.left() + field.width() * 0.12, field.bottom() - field.height() * 0.12)
+        paint_rotating_wire_geometry(
             painter,
-            QPointF(field.left() + field.width() * 0.12, field.bottom() - field.height() * 0.12),
-            field.height() * 0.055,
+            QRectF(
+                lower_center.x() - lower_scale * 1.46,
+                lower_center.y() - lower_scale * 1.02,
+                lower_scale * 2.92,
+                lower_scale * 2.04,
+            ),
             self._phase,
-            alpha=40,
+            tone=_NODE_MID,
+            alpha=8,
         )
-        self._paint_rotating_wire_geometry(
+        upper_scale = field.height() * 0.047
+        upper_center = QPointF(field.right() - field.width() * 0.08, field.top() + field.height() * 0.22)
+        paint_rotating_wire_geometry(
             painter,
-            QPointF(field.right() - field.width() * 0.08, field.top() + field.height() * 0.22),
-            field.height() * 0.047,
-            (self._phase + 0.34) % 1.0,
-            alpha=34,
+            QRectF(
+                upper_center.x() - upper_scale * 1.42,
+                upper_center.y() - upper_scale * 0.98,
+                upper_scale * 2.84,
+                upper_scale * 1.96,
+            ),
+            self._phase + 0.34,
+            tone=_NODE_MID,
+            alpha=7,
         )
 
         bus_y = center_y + 114
@@ -314,49 +312,3 @@ class DropZone(QWidget):
                 size,
                 color,
             )
-
-    def _paint_rotating_wire_geometry(
-        self,
-        painter: QPainter,
-        center: QPointF,
-        scale: float,
-        phase: float,
-        *,
-        alpha: int,
-    ) -> None:
-        vertices = [
-            (-1.0, -0.7, -0.8),
-            (1.0, -0.7, -0.8),
-            (1.0, 0.7, -0.8),
-            (-1.0, 0.7, -0.8),
-            (-1.0, -0.7, 0.8),
-            (1.0, -0.7, 0.8),
-            (1.0, 0.7, 0.8),
-            (-1.0, 0.7, 0.8),
-        ]
-        projected = [_wire_point(center, x, y, z, scale, phase) for x, y, z in vertices]
-        edges = (
-            (0, 1),
-            (1, 2),
-            (2, 3),
-            (3, 0),
-            (4, 5),
-            (5, 6),
-            (6, 7),
-            (7, 4),
-            (0, 4),
-            (1, 5),
-            (2, 6),
-            (3, 7),
-        )
-        painter.setBrush(Qt.BrushStyle.NoBrush)
-        for start, end in edges:
-            point_a, depth_a = projected[start]
-            point_b, depth_b = projected[end]
-            depth_alpha = int(alpha + (depth_a + depth_b + 2.0) * 6)
-            painter.setPen(QPen(_alpha(_NODE_MID, max(12, min(72, depth_alpha))), 0.50))
-            painter.drawLine(point_a, point_b)
-        painter.setPen(Qt.PenStyle.NoPen)
-        for point, depth in projected:
-            painter.setBrush(_alpha(_NODE_HOT, max(14, min(70, int(alpha + depth * 12)))))
-            painter.drawRect(QRectF(point.x() - 0.9, point.y() - 0.9, 1.8, 1.8))
