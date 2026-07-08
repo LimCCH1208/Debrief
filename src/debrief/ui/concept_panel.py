@@ -11,7 +11,11 @@ from PySide6.QtWidgets import (
 )
 
 from . import theme
-from .visual_helpers import paint_micro_scene_accents
+from .visual_helpers import (
+    paint_micro_scene_accents,
+    paint_rotating_wire_geometry,
+    paint_twinkling_star_specks,
+)
 
 
 _STATUS_LABEL = {"pending": "待学", "learning": "学习中", "mastered": "已掌握"}
@@ -361,6 +365,12 @@ class _ConceptMasteryRail(QWidget):
     def uses_source_ports(self) -> bool:
         return True
 
+    def uses_twinkling_star_specks(self) -> bool:
+        return True
+
+    def uses_rotating_wire_geometry(self) -> bool:
+        return True
+
     def sizeHint(self) -> QSize:
         return QSize(360, 44)
 
@@ -396,6 +406,15 @@ class _ConceptMasteryRail(QWidget):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 3.5, -0.5, -3.5)
         _paint_panel_field(painter, rect, fill_alpha=3, frame_alpha=14, signal_alpha=18, corner=11.0)
+        phase = 0.0 if theme.reduce_motion_enabled() else self._phase
+        paint_twinkling_star_specks(
+            painter,
+            rect.adjusted(12.0, 7.0, -12.0, -8.0),
+            phase + 0.09,
+            density=9,
+            tone=theme.ACCENT_CYAN,
+            signal_alpha=8,
+        )
 
         left = rect.left() + rect.width() * 0.16
         right = rect.right() - rect.width() * 0.16
@@ -436,6 +455,13 @@ class _ConceptMasteryRail(QWidget):
                 Qt.AlignmentFlag.AlignCenter,
                 f"{label} {count}",
             )
+        paint_rotating_wire_geometry(
+            painter,
+            QRectF(rect.right() - 40.0, rect.top() + 9.0, 22.0, 18.0),
+            phase + progress * 0.21,
+            tone=theme.ACCENT_CYAN,
+            alpha=6,
+        )
         painter.end()
 
 
@@ -505,6 +531,12 @@ class _ConceptSeedTrace(QWidget):
     def uses_source_ports(self) -> bool:
         return True
 
+    def uses_twinkling_star_specks(self) -> bool:
+        return True
+
+    def uses_rotating_wire_geometry(self) -> bool:
+        return True
+
     def sizeHint(self) -> QSize:
         return QSize(280, 70)
 
@@ -538,6 +570,22 @@ class _ConceptSeedTrace(QWidget):
         rect = QRectF(self.rect()).adjusted(0.5, 4.5, -0.5, -4.5)
 
         _paint_panel_field(painter, rect, fill_alpha=3, frame_alpha=12, signal_alpha=16, corner=10.0)
+        phase = 0.0 if theme.reduce_motion_enabled() else self._phase
+        paint_twinkling_star_specks(
+            painter,
+            rect.adjusted(12.0, 7.0, -12.0, -9.0),
+            phase + 0.12,
+            density=10,
+            tone=theme.ACCENT_CYAN,
+            signal_alpha=9,
+        )
+        paint_rotating_wire_geometry(
+            painter,
+            QRectF(rect.right() - 42.0, rect.top() + 11.0, 24.0, 19.0),
+            phase + 0.24,
+            tone=theme.ACCENT_CYAN,
+            alpha=6,
+        )
 
         labels = ["代码", "解释", "索引"]
         tones = [theme.DEBT_MUTED, theme.DEBT_PRIMARY, theme.STATUS_MASTERED]
@@ -646,6 +694,12 @@ class _ConceptEmptyState(QFrame):
     def uses_source_ports(self) -> bool:
         return True
 
+    def uses_twinkling_star_specks(self) -> bool:
+        return True
+
+    def uses_rotating_wire_geometry(self) -> bool:
+        return True
+
     def set_animation_phase(self, phase: float) -> None:
         self._trace.set_animation_phase(float(phase or 0.0) % 1.0)
 
@@ -655,6 +709,14 @@ class _ConceptEmptyState(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
         _paint_panel_field(painter, rect, fill_alpha=4, frame_alpha=15, signal_alpha=20, corner=13.0)
+        paint_twinkling_star_specks(
+            painter,
+            rect.adjusted(18.0, 16.0, -18.0, -18.0),
+            self._trace._phase + 0.18,
+            density=14,
+            tone=theme.ACCENT_CYAN,
+            signal_alpha=8,
+        )
         painter.end()
 
 
@@ -820,6 +882,12 @@ class _ConceptLedgerShell(QFrame):
     def uses_coordinate_lattice(self) -> bool:
         return True
 
+    def uses_twinkling_star_specks(self) -> bool:
+        return True
+
+    def uses_rotating_wire_geometry(self) -> bool:
+        return True
+
     def set_node_count(self, count: int) -> None:
         self._node_count = max(0, int(count or 0))
         self.update()
@@ -835,6 +903,14 @@ class _ConceptLedgerShell(QFrame):
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
         _paint_panel_field(painter, rect, fill_alpha=1, frame_alpha=11, signal_alpha=10, corner=10.0)
         phase = 0.0 if theme.reduce_motion_enabled() else self._phase
+        paint_twinkling_star_specks(
+            painter,
+            rect.adjusted(18.0, 14.0, -18.0, -14.0),
+            phase + 0.07,
+            density=18,
+            tone=theme.ACCENT_CYAN,
+            signal_alpha=9,
+        )
 
         field = rect.adjusted(16, 14, -16, -14)
         painter.setPen(QPen(QColor(255, 255, 255, 5), 0.54))
@@ -850,6 +926,13 @@ class _ConceptLedgerShell(QFrame):
             rect.adjusted(8, 7, -8, -7),
             phase=phase,
             node_count=self._node_count,
+        )
+        paint_rotating_wire_geometry(
+            painter,
+            QRectF(rect.right() - 58.0, rect.bottom() - 62.0, 34.0, 28.0),
+            phase + 0.31,
+            tone=theme.ACCENT_CYAN,
+            alpha=7,
         )
         painter.end()
 
@@ -949,6 +1032,12 @@ class ConceptPanel(QWidget):
     def uses_shared_micro_scene_accents(self) -> bool:
         return True
 
+    def uses_twinkling_star_specks(self) -> bool:
+        return True
+
+    def uses_rotating_wire_geometry(self) -> bool:
+        return True
+
     def showEvent(self, event):  # noqa: N802 - Qt override
         super().showEvent(event)
         self._sync_ambient_timer()
@@ -996,6 +1085,26 @@ class ConceptPanel(QWidget):
             signal_alpha=9,
             prism=True,
             scan=True,
+        )
+        paint_twinkling_star_specks(
+            painter,
+            inset.adjusted(16.0, 16.0, -16.0, -16.0),
+            phase + 0.04,
+            density=24,
+            tone=theme.ACCENT_CYAN,
+            signal_alpha=8,
+        )
+        paint_rotating_wire_geometry(
+            painter,
+            QRectF(
+                inset.right() - inset.width() * 0.22,
+                inset.top() + inset.height() * 0.24,
+                42.0,
+                34.0,
+            ),
+            phase + 0.17,
+            tone=theme.ACCENT_CYAN,
+            alpha=8,
         )
         horizon = inset.top() + inset.height() * 0.47
         vanishing = QPointF(inset.left() + inset.width() * (0.46 + math.sin(phase * math.pi * 2) * 0.015), horizon)

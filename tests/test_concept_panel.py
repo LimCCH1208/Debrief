@@ -28,11 +28,17 @@ def test_concept_panel_ledger_counts_and_signals(monkeypatch) -> None:
         panel.set_concepts([])
         assert panel.uses_source_ports()
         assert panel.uses_shared_micro_scene_accents()
+        assert panel.uses_twinkling_star_specks()
+        assert panel.uses_rotating_wire_geometry()
         assert panel._empty_state.isVisible()
         assert panel._empty_state.accessibleName() == "概念索引空状态"
         assert panel._empty_state.uses_source_ports()
+        assert panel._empty_state.uses_twinkling_star_specks()
+        assert panel._empty_state.uses_rotating_wire_geometry()
         assert panel._empty_state._trace.accessibleName() == "概念证据接入源场"
         assert panel._empty_state._trace.uses_source_ports()
+        assert panel._empty_state._trace.uses_twinkling_star_specks()
+        assert panel._empty_state._trace.uses_rotating_wire_geometry()
         assert panel._empty_state._title.text() == "等待第一条概念证据"
         assert "代码证据 → AI 解释 → 可复习索引" in panel._empty_state._detail.text()
         assert not panel._list.isVisible()
@@ -41,12 +47,16 @@ def test_concept_panel_ledger_counts_and_signals(monkeypatch) -> None:
         assert panel._list_shell.accessibleName() == "概念黑场索引"
         assert panel._list_shell.uses_source_ports()
         assert panel._list_shell.uses_coordinate_lattice()
+        assert panel._list_shell.uses_twinkling_star_specks()
+        assert panel._list_shell.uses_rotating_wire_geometry()
         assert panel._count_label.text() == "0 项"
         assert panel._ambient_timer.isActive()
         assert "background: transparent; border: none" in panel._list.styleSheet()
         assert "QFrame#ConceptMetric { background: transparent; border: none; }" in panel._pending_metric.styleSheet()
         assert panel._pending_metric.uses_source_ports()
         assert panel._mastery_rail.uses_source_ports()
+        assert panel._mastery_rail.uses_twinkling_star_specks()
+        assert panel._mastery_rail.uses_rotating_wire_geometry()
         assert _status_source_code("mastered") == "READ"
 
         concepts = [
@@ -127,6 +137,10 @@ def test_concept_panel_source_ports_do_not_use_round_visual_language() -> None:
     assert "uses_coordinate_lattice" in source
     assert "paint_micro_scene_accents" in source
     assert "uses_shared_micro_scene_accents" in source
+    assert "paint_twinkling_star_specks" in source
+    assert "paint_rotating_wire_geometry" in source
+    assert "uses_twinkling_star_specks" in source
+    assert "uses_rotating_wire_geometry" in source
 
 
 def test_concept_panel_ambient_respects_reduce_motion(monkeypatch) -> None:
