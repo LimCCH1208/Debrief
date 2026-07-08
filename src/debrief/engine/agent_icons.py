@@ -154,6 +154,46 @@ def _draw_pil_sigil(d, code: str, cx: int, cy: int, unit: float) -> None:
             pixel(x, y, 0.16, hot)
         return
 
+    if code in {"QD", "ZC", "TR", "WS", "KR"}:
+        tilt = -1 if code in {"TR", "KR"} else 1
+        polyline([(-1.0, -0.92), (1.02, -0.16 * tilt), (0.22, 0.10), (0.62, 0.96), (-0.12, 0.62), (-1.0, -0.92)])
+        polyline([(-0.55, -0.34), (0.36, -0.08)], dim, max(1, width))
+        polyline([(0.84, 0.08), (0.84, 0.74)], dim, max(1, width))
+        pixel(1.02, -0.16 * tilt, 0.12, hot)
+        pixel(0.84, 0.74, 0.12, dim)
+        return
+
+    if code in {"OC", "CT"}:
+        polyline([(-0.96, 0.72), (-0.08, -0.04)])
+        for end in ((0.92, -0.86), (0.98, 0.05), (0.48, 0.96)):
+            polyline([(-0.08, -0.04), end], dim, max(1, width))
+            pixel(*end, 0.14, hot if code == "OC" else dim)
+        pixel(-0.96, 0.72, 0.16, hot)
+        return
+
+    if code in {"CL", "RC", "SA"}:
+        polyline([(-0.98, 0.46), (-0.42, -0.78), (0.22, 0.72), (0.98, -0.42)])
+        polyline([(-1.0, -0.46), (1.0, -0.46)], dim, max(1, width))
+        polyline([(-1.0, 0.46), (1.0, 0.46)], dim, max(1, width))
+        for x in (-0.68, 0.0, 0.68):
+            pixel(x, 0.0, 0.13, hot if (code == "SA" and x == 0.0) else dim)
+        return
+
+    if code == "AD":
+        polyline([(-0.92, -0.58), (-0.36, 0), (-0.92, 0.58)])
+        polyline([(-0.08, 0.60), (0.88, 0.60)], dim, max(1, width))
+        polyline([(-0.06, 0.02), (0.50, 0.02)], ghost, max(1, width))
+        pixel(1.04, 0.60, 0.14, hot)
+        return
+
+    if code in {"GH", "TN"}:
+        for index, y in enumerate((-0.62, -0.05, 0.52)):
+            end_x = 0.86 - index * 0.20
+            polyline([(-0.92, y), (end_x, y)], hot if index == 0 else dim, max(1, width))
+            pixel(end_x + 0.16, y, 0.12, hot if code == "GH" and index == 1 else dim)
+        polyline([(-0.52, -0.86), (-0.52, 0.84)], ghost, max(1, width))
+        return
+
     polyline([(-0.56, -0.56), (0.56, -0.56), (0.56, 0.56), (-0.56, 0.56), (-0.56, -0.56)])
     polyline([(-0.92, 0), (0.92, 0)], dim, max(1, width))
     polyline([(0, -0.92), (0, 0.92)], dim, max(1, width))

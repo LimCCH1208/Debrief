@@ -69,6 +69,9 @@ def test_agent_icon_fallbacks_use_hard_source_lattice() -> None:
 
     assert "_draw_pil_sigil" in source
     assert "冷白协议色" in source
+    assert '"QD"' in source
+    assert '"OC"' in source
+    assert '"AD"' in source
     assert "d.rectangle" in source
     assert "d.line" in source
     assert "d.ellipse" not in source

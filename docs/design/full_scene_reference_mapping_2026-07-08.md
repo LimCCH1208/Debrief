@@ -66,6 +66,11 @@ job, and an implementation direction.
   Qoder, ZCode, OpenClaw, Trae, Windsurf, Continue, Cline, Roo Code, Aider,
   Copilot, Kiro, Tabnine, and configured future agents can surface real local
   projects when their traces expose cwd/workspace/path evidence.
+- Agent source portraits now follow a debrief-native protocol mark: a larger
+  black-field aperture, sparse Nothing/Vercel dot structure, Raycast-like source
+  command micro labels, and family-aware internal signatures for IDE, agent,
+  open, terminal, extension, and assistant sources. This keeps the first screen
+  from reading as pasted external logos.
 
 ## Quality Bar For The Next Pass
 

@@ -116,6 +116,8 @@ def test_agent_discovery_source_fields_do_not_use_orbit_or_glow_language() -> No
     assert "_paint_source_command_plane" in source
     assert "_paint_source_lattice" in source
     assert "_paint_source_scan_spine" in source
+    assert "uses_source_portrait" in source
+    assert "_draw_family_signature" in source
     assert "uses_agentic_black_field" in source
     assert "_paint_agentic_black_field" in source
     assert "grazing" in source
@@ -275,10 +277,11 @@ def test_agent_source_cell_exposes_source_rail(monkeypatch, tmp_path) -> None:
         assert glyph.accessibleName() == "claude_code AI 记忆源节点"
         assert "点阵源栅格" in glyph.accessibleDescription()
         assert "掠光黑场" in glyph.accessibleDescription()
-        assert glyph.width() == 94
+        assert glyph.width() == 112
         assert glyph.uses_source_ports()
         assert glyph.uses_source_lattice()
         assert glyph.uses_grazing_light_field()
+        assert glyph.uses_source_portrait()
         assert ring.accessibleName() == "Agent 项目记忆环"
         assert ring.uses_source_ports()
         assert "1 个可复盘项目" in ring.accessibleDescription()
@@ -302,7 +305,7 @@ def test_agent_source_cell_uses_extensible_agent_profiles(monkeypatch, tmp_path)
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication
 
-    from debrief.ui.agent_discovery_view import AgentSourceCell, _agent_accent, _agent_blurb, _agent_code
+    from debrief.ui.agent_discovery_view import AgentSourceCell, _agent_accent, _agent_blurb, _agent_code, _agent_family
 
     app = QApplication.instance() or QApplication([])
     project_root = tmp_path / "qoder-lab"
@@ -328,6 +331,8 @@ def test_agent_source_cell_uses_extensible_agent_profiles(monkeypatch, tmp_path)
         assert _agent_code("qoder") == "QD"
         assert _agent_code("trae-ai") == "TR"
         assert _agent_code("super-agent-os") == "SA"
+        assert _agent_family("qoder") == "ide"
+        assert _agent_family("open-claw") == "open"
         assert _agent_accent("open-claw") == "#B9C8BF"
         assert _agent_blurb(agent) == "代理编码记忆"
         assert cell.accessibleName() == "AI 来源: Qoder"

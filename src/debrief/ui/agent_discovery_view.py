@@ -36,8 +36,8 @@ _DIAGNOSIS_AXES = (
 
 _SOURCE_CELL_WIDTH = 448
 _SOURCE_CELL_HEIGHT = 190
-_SOURCE_GLYPH_WIDTH = 94
-_SOURCE_GLYPH_HEIGHT = 72
+_SOURCE_GLYPH_WIDTH = 112
+_SOURCE_GLYPH_HEIGHT = 84
 
 
 def _agent_accent(agent_id: str) -> str:
@@ -50,6 +50,15 @@ def _agent_blurb(agent: AgentInfo) -> str:
 
 def _agent_code(agent_id: str) -> str:
     return profile_for_agent(agent_id).code
+
+
+def _agent_family(agent_id: str) -> str:
+    return profile_for_agent(agent_id).family
+
+
+def _agent_signature_seed(agent_id: str) -> int:
+    normalized = profile_for_agent(agent_id).id
+    return sum((index + 1) * ord(ch) for index, ch in enumerate(normalized)) % 17
 
 
 def _short_date(value: str) -> str:
@@ -924,8 +933,8 @@ class _AgentGlyph(QFrame):
         self._timer.timeout.connect(self._advance_phase)
         self.setFixedSize(_SOURCE_GLYPH_WIDTH, _SOURCE_GLYPH_HEIGHT)
         self.setAccessibleName(f"{agent_id} AI 记忆源节点")
-        self.setAccessibleDescription("统一的 debrief 来源协议核心, 用点阵源栅格、掠光黑场和协议节点表示 agent 记忆入口")
-        self.setToolTip("source protocol core")
+        self.setAccessibleDescription("统一的 debrief 来源画像, 用点阵源栅格、掠光黑场和协议签名表示 agent 记忆入口")
+        self.setToolTip("source portrait")
         self.setStyleSheet("background: transparent; border: none;")
 
     def uses_source_ports(self) -> bool:
@@ -935,6 +944,9 @@ class _AgentGlyph(QFrame):
         return True
 
     def uses_grazing_light_field(self) -> bool:
+        return True
+
+    def uses_source_portrait(self) -> bool:
         return True
 
     def set_active(self, active: bool) -> None:
@@ -976,14 +988,23 @@ class _AgentGlyph(QFrame):
         intensity = 1.0 if self._active else (0.72 if self._hovered else 0.50)
 
         shell = rect.adjusted(0.5, 0.5, -0.5, -0.5)
-        port = QRectF(shell.left() + 5.0, shell.top() + 7.0, 64.0, 48.0)
+        port = QRectF(shell.left() + 5.0, shell.top() + 7.0, 82.0, 58.0)
         center = QPointF(port.center().x(), port.center().y() - 0.4)
         label_size = _pixel_text_size(code, scale=1)
-        label_x = shell.right() - label_size.width() - 2.0
+        label_x = shell.right() - label_size.width() - 4.0
 
         phase = self._phase
         if theme.reduce_motion_enabled():
             phase = 0.18
+
+        outer = QRectF(shell.left() + 1.0, shell.top() + 2.0, shell.width() - 2.0, shell.height() - 8.0)
+        base_field = QLinearGradient(outer.topLeft(), outer.bottomRight())
+        base_field.setColorAt(0.0, QColor(255, 255, 255, 7 if self._active else 4))
+        base_field.setColorAt(0.40, QColor(255, 255, 255, 1))
+        base_field.setColorAt(1.0, QColor(0, 0, 0, 24))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QBrush(base_field))
+        painter.drawRect(outer)
 
         if self._active or self._hovered:
             signal_wash = QLinearGradient(port.topLeft(), port.bottomRight())
@@ -993,7 +1014,7 @@ class _AgentGlyph(QFrame):
             signal_wash.setColorAt(1.0, QColor(255, 255, 255, 0))
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QBrush(signal_wash))
-            painter.drawRect(port.adjusted(-6.0, -5.0, 6.0, 5.0))
+            painter.drawRect(port.adjusted(-8.0, -6.0, 8.0, 6.0))
 
         painter.setBrush(Qt.BrushStyle.NoBrush)
         border = QColor(255, 255, 255, int(16 + intensity * 38))
@@ -1008,8 +1029,11 @@ class _AgentGlyph(QFrame):
         painter.drawLine(port.bottomLeft(), QPointF(port.left() + corner, port.bottom()))
         painter.drawLine(QPointF(port.right() - corner, port.bottom()), port.bottomRight())
         painter.drawLine(port.bottomRight(), QPointF(port.right(), port.bottom() - corner))
+        painter.setPen(QPen(QColor(255, 255, 255, int(8 + intensity * 18)), 0.44))
+        painter.drawRect(port.adjusted(12.0, 9.0, -12.0, -9.0))
+        painter.drawLine(QPointF(port.left() + 13.0, center.y()), QPointF(port.right() - 13.0, center.y()))
 
-        for index, y in enumerate((port.top() + 8.0, port.top() + 18.0, port.center().y() + 4.0, port.bottom() - 7.0)):
+        for index, y in enumerate((port.top() + 9.0, port.top() + 21.0, port.center().y() + 6.0, port.bottom() - 8.0)):
             lane = QLinearGradient(QPointF(port.left() + 5, y), QPointF(port.right() - 5, y))
             lane.setColorAt(0.0, QColor(255, 255, 255, 0))
             lane.setColorAt(0.45, QColor(255, 255, 255, int(7 + intensity * 14)))
@@ -1042,6 +1066,10 @@ class _AgentGlyph(QFrame):
             QColor(245, 248, 250, int(50 + intensity * 96)),
         )
 
+        code_box = QRectF(label_x - 5.0, center.y() - label_size.height() / 2 - 6.0, label_size.width() + 10.0, label_size.height() + 12.0)
+        painter.setPen(QPen(QColor(255, 255, 255, int(12 + intensity * 22)), 0.48))
+        painter.setBrush(QColor(0, 0, 0, int(24 + intensity * 20)))
+        painter.drawRect(code_box)
         _draw_pixel_text(
             painter,
             QPointF(label_x, center.y() - label_size.height() / 2),
@@ -1050,7 +1078,7 @@ class _AgentGlyph(QFrame):
             color=QColor(247, 249, 251, int(126 + intensity * 92)),
         )
 
-        rail_y = shell.bottom() - 4.0
+        rail_y = shell.bottom() - 5.0
         rail = QLinearGradient(QPointF(shell.left() + 5, rail_y), QPointF(shell.right() - 7, rail_y))
         rail.setColorAt(0.0, QColor(255, 255, 255, 0))
         rail.setColorAt(0.46, QColor(255, 255, 255, int(14 + intensity * 34)))
@@ -1071,10 +1099,10 @@ class _AgentGlyph(QFrame):
         painter.save()
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, False)
         base_alpha = int(9 + intensity * 18)
-        for col in range(5):
-            for row in range(4):
-                x = rect.left() + 8.0 + col * 8.8
-                y = rect.top() + 7.0 + row * 8.4
+        for col in range(7):
+            for row in range(5):
+                x = rect.left() + 8.0 + col * 9.4
+                y = rect.top() + 7.0 + row * 9.2
                 shimmer = (1 + math.sin(phase * math.tau + col * 0.8 + row * 1.3)) / 2
                 alpha = base_alpha + int(shimmer * (12 if self._active or self._hovered else 5))
                 _paint_signal_pixel(painter, QPointF(x, y), 1.35, QColor(246, 248, 250, alpha))
@@ -1226,12 +1254,103 @@ class _AgentGlyph(QFrame):
             ):
                 _paint_signal_pixel(painter, point, 2.2, hot)
         else:
+            self._draw_family_signature(
+                painter,
+                center,
+                _agent_family(self._agent_id),
+                _agent_signature_seed(self._agent_id),
+                hot,
+                dim,
+                ghost,
+                phase,
+            )
+        painter.restore()
+
+    def _draw_family_signature(
+        self,
+        painter: QPainter,
+        center: QPointF,
+        family: str,
+        seed: int,
+        hot: QColor,
+        dim: QColor,
+        ghost: QColor,
+        phase: float,
+    ) -> None:
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        if family == "ide":
+            tilt = -1 if seed % 2 else 1
+            blade = QPainterPath()
+            blade.moveTo(center.x() - 12.0, center.y() - 10.6)
+            blade.lineTo(center.x() + 11.8, center.y() - 2.4 * tilt)
+            blade.lineTo(center.x() + 3.0, center.y() + 1.6)
+            blade.lineTo(center.x() + 7.8, center.y() + 11.6)
+            blade.lineTo(center.x() - 1.7, center.y() + 7.2)
+            blade.closeSubpath()
+            painter.setPen(QPen(hot, 0.92))
+            painter.drawPath(blade)
+            painter.setPen(QPen(dim, 0.62))
+            painter.drawLine(QPointF(center.x() - 6.6, center.y() - 4.0), QPointF(center.x() + 4.8, center.y() - 1.0))
+            cursor_x = center.x() + 10.2 + math.sin(phase * math.tau + seed) * 0.7
+            painter.drawLine(QPointF(cursor_x, center.y() + 2.0), QPointF(cursor_x, center.y() + 10.2))
+        elif family == "terminal":
+            painter.setPen(QPen(hot, 0.95))
+            painter.drawLine(QPointF(center.x() - 12.0, center.y() - 7.0), QPointF(center.x() - 5.0, center.y()))
+            painter.drawLine(QPointF(center.x() - 12.0, center.y() + 7.0), QPointF(center.x() - 5.0, center.y()))
+            painter.setPen(QPen(dim, 0.78))
+            painter.drawLine(QPointF(center.x() - 1.6, center.y() + 7.2), QPointF(center.x() + 10.8, center.y() + 7.2))
+            painter.drawLine(QPointF(center.x() - 1.6, center.y() - 0.2), QPointF(center.x() + 5.8, center.y() - 0.2))
+            _paint_signal_pixel(painter, QPointF(center.x() + 12.4, center.y() + 7.2), 2.1, hot)
+        elif family == "open":
+            painter.setPen(QPen(hot, 0.88))
+            trunk = QPointF(center.x() - 11.2, center.y() + 7.8)
+            fork = QPointF(center.x() - 1.6, center.y() - 0.4)
+            painter.drawLine(trunk, fork)
+            for point in (
+                QPointF(center.x() + 10.6, center.y() - 9.4),
+                QPointF(center.x() + 12.0, center.y() + 1.2),
+                QPointF(center.x() + 5.8, center.y() + 11.0),
+            ):
+                painter.drawLine(fork, point)
+                _paint_signal_pixel(painter, point, 2.0 + (seed % 3) * 0.2, dim)
+            _paint_signal_pixel(painter, trunk, 2.2, hot)
+        elif family in {"agent", "generic"}:
+            spine = QPainterPath()
+            spine.moveTo(center.x() - 11.6, center.y() + 5.4)
+            spine.cubicTo(center.x() - 6.0, center.y() - 10.6, center.x() + 6.8, center.y() + 11.0, center.x() + 11.8, center.y() - 5.4)
+            painter.setPen(QPen(hot, 0.88))
+            painter.drawPath(spine)
+            painter.setPen(QPen(dim, 0.60))
+            painter.drawLine(QPointF(center.x() - 11.6, center.y() - 5.8), QPointF(center.x() + 11.6, center.y() - 5.8))
+            painter.drawLine(QPointF(center.x() - 11.6, center.y() + 5.8), QPointF(center.x() + 11.6, center.y() + 5.8))
+            for index, x in enumerate((-8.4, 0.0, 8.4)):
+                offset = math.sin(phase * math.tau + seed + index) * 1.0
+                _paint_signal_pixel(painter, QPointF(center.x() + x, center.y() + offset), 1.9, hot if index == seed % 3 else dim)
+        elif family == "assistant":
+            painter.setPen(QPen(hot, 0.86))
+            for index, y in enumerate((-8.2, -1.0, 6.2)):
+                start = QPointF(center.x() - 11.2, center.y() + y)
+                end = QPointF(center.x() + 10.8 - index * 2.2, center.y() + y)
+                painter.drawLine(start, end)
+                _paint_signal_pixel(painter, QPointF(end.x() + 2.2, end.y()), 1.8, hot if index == seed % 3 else dim)
+            painter.setPen(QPen(ghost, 0.52))
+            painter.drawLine(QPointF(center.x() - 6.4, center.y() - 11.2), QPointF(center.x() - 6.4, center.y() + 10.4))
+        elif family == "extension":
+            painter.setPen(QPen(hot, 0.86))
+            slot = QRectF(center.x() - 9.8, center.y() - 8.2, 19.6, 16.4)
+            painter.drawRect(slot)
+            painter.setPen(QPen(dim, 0.62))
+            painter.drawLine(QPointF(slot.left() - 4.2, center.y()), QPointF(slot.left(), center.y()))
+            painter.drawLine(QPointF(slot.right(), center.y()), QPointF(slot.right() + 4.2, center.y()))
+            painter.drawLine(QPointF(center.x() - 3.8, slot.top() - 4.0), QPointF(center.x() - 3.8, slot.top()))
+            painter.drawLine(QPointF(center.x() + 3.8, slot.bottom()), QPointF(center.x() + 3.8, slot.bottom() + 4.0))
+        else:
             fallback = QRectF(center.x() - 7.0, center.y() - 7.0, 14.0, 14.0)
+            painter.setPen(QPen(hot, 0.82))
             painter.drawRect(fallback)
-            painter.setPen(QPen(dim, 0.75))
+            painter.setPen(QPen(dim, 0.70))
             painter.drawLine(QPointF(center.x() - 11, center.y()), QPointF(center.x() + 11, center.y()))
             painter.drawLine(QPointF(center.x(), center.y() - 11), QPointF(center.x(), center.y() + 11))
-        painter.restore()
 
     def _draw_debrief_aperture_core(self, painter: QPainter, center: QPointF, intensity: float) -> None:
         """Shared Debrief source core behind every provider-specific sigil."""
@@ -3139,7 +3258,7 @@ class AgentSourceCell(QFrame):
         id_text = f"SRC-{_agent_code(self._agent_id)}"
         _draw_pixel_text(
             painter,
-            QPointF(rect.left() + 17, rect.bottom() - 29),
+            QPointF(rect.left() + 17, rect.top() + 14),
             id_text,
             scale=1,
             color=_with_alpha(theme.FG_FAINT, 118 if lift else 76),
