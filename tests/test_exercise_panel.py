@@ -12,6 +12,8 @@ def test_safety_check_blocks_dangerous_tokens() -> None:
 
 def test_exercise_panel_updates_verification_states(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.delenv("DEBRIEF_REDUCE_MOTION", raising=False)
+    monkeypatch.delenv("QT_ACCESSIBILITY_REDUCE_MOTION", raising=False)
     from PySide6.QtWidgets import QApplication
 
     from debrief.ui.exercise_panel import (
@@ -38,9 +40,11 @@ def test_exercise_panel_updates_verification_states(monkeypatch) -> None:
         assert panel._output_empty._title.text() == "等待沙箱验证"
         assert isinstance(panel._sandbox_bench, _PracticeSandboxBench)
         assert panel._sandbox_bench.uses_source_ports()
+        assert panel._sandbox_bench.uses_motion_accents()
         assert isinstance(panel._header, _PracticeHeaderFrame)
         assert panel._header.accessibleName() == "练习沙箱命令舱"
         assert panel._header.uses_source_ports()
+        assert panel._header.uses_motion_accents()
         assert panel._runtime_node.accessibleName() == "练习运行时源节点"
         assert panel._limit_node.accessibleName() == "练习限制源节点"
         assert panel._run_state_node.accessibleName() == "练习运行状态源节点"
@@ -106,6 +110,13 @@ def test_exercise_panel_updates_verification_states(monkeypatch) -> None:
         assert "[stderr]" in panel._output.toPlainText()
         assert "boom" in panel._output.toPlainText()
         assert panel._sandbox_bench.accessibleDescription() == "练习验证台运行未通过"
+        assert panel.uses_practice_black_field()
+        assert panel.uses_practice_motion_accents()
+        assert panel._ambient_timer.isActive()
+        panel.set_animation_phase(0.42)
+        assert panel._ambient_phase == 0.42
+        assert panel._header._phase == 0.42
+        assert panel._sandbox_bench._phase == 0.42
     finally:
         panel.close()
 
@@ -167,6 +178,12 @@ def test_exercise_panel_source_ports_do_not_use_round_visual_language() -> None:
     assert "RUN RECEIPT /" in source
     assert "_paint_source_field_surface" in source
     assert "_paint_source_scan_spine" in source
+    assert "_paint_practice_black_field" in source
+    assert "_paint_practice_signal_specks" in source
+    assert "_paint_practice_wire_volume" in source
+    assert "uses_practice_black_field" in source
+    assert "uses_practice_motion_accents" in source
+    assert "uses_motion_accents" in source
     assert "_paint_source_scan_lines" not in source
     assert "uses_source_ports" in source
     assert "del corner" not in source

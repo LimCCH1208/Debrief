@@ -9,6 +9,7 @@
 """
 from __future__ import annotations
 
+import math
 import subprocess
 import sys
 import tempfile
@@ -154,6 +155,160 @@ def _paint_source_scan_spine(
     painter.setPen(Qt.PenStyle.NoPen)
     painter.setBrush(QBrush(spine))
     painter.drawRect(QRectF(rect.left() + 2.2, rect.top() + 12.0, 0.9, max(1.0, rect.height() - 24.0)))
+
+
+def _paint_practice_black_field(painter: QPainter, rect: QRectF, phase: float) -> None:
+    base = QLinearGradient(rect.topLeft(), rect.bottomRight())
+    base.setColorAt(0.0, QColor(6, 7, 8, 255))
+    base.setColorAt(0.48, QColor(1, 2, 3, 255))
+    base.setColorAt(1.0, QColor(0, 0, 0, 255))
+    painter.fillRect(rect, QBrush(base))
+
+    upper = QLinearGradient(
+        QPointF(rect.left() + rect.width() * 0.12, rect.top() + rect.height() * 0.06),
+        QPointF(rect.left() + rect.width() * 0.76, rect.top() + rect.height() * 0.20),
+    )
+    upper.setColorAt(0.0, QColor(255, 255, 255, 0))
+    upper.setColorAt(0.44, QColor(230, 242, 246, 10))
+    upper.setColorAt(0.72, QColor(166, 231, 255, 4))
+    upper.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(QBrush(upper))
+    painter.drawRect(
+        QRectF(
+            rect.left() + rect.width() * 0.08,
+            rect.top() + rect.height() * 0.03,
+            rect.width() * 0.78,
+            rect.height() * 0.20,
+        )
+    )
+
+    lower = QLinearGradient(
+        QPointF(rect.left() + rect.width() * 0.18, rect.bottom() - rect.height() * 0.12),
+        QPointF(rect.right() - rect.width() * 0.08, rect.bottom() - rect.height() * 0.04),
+    )
+    lower.setColorAt(0.0, QColor(255, 255, 255, 0))
+    lower.setColorAt(0.46, QColor(215, 230, 238, 7))
+    lower.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setBrush(QBrush(lower))
+    painter.drawRect(
+        QRectF(
+            rect.left() + rect.width() * 0.16,
+            rect.bottom() - rect.height() * 0.18,
+            rect.width() * 0.70,
+            rect.height() * 0.14,
+        )
+    )
+
+    fade = QLinearGradient(QPointF(rect.center().x(), rect.top()), QPointF(rect.center().x(), rect.bottom()))
+    fade.setColorAt(0.0, QColor(0, 0, 0, 0))
+    fade.setColorAt(0.58, QColor(0, 0, 0, 74))
+    fade.setColorAt(1.0, QColor(0, 0, 0, 210))
+    painter.setBrush(QBrush(fade))
+    painter.drawRect(rect)
+
+    line_y = rect.top() + rect.height() * (0.18 + math.sin(phase * math.tau) * 0.018)
+    guide = QLinearGradient(QPointF(rect.left() + 22, line_y), QPointF(rect.right() - 22, line_y))
+    guide.setColorAt(0.0, QColor(255, 255, 255, 0))
+    guide.setColorAt(0.36, QColor(255, 255, 255, 13))
+    guide.setColorAt(0.66, QColor(174, 231, 255, 5))
+    guide.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setPen(QPen(QBrush(guide), 0.62))
+    painter.drawLine(QPointF(rect.left() + 22, line_y), QPointF(rect.right() - 22, line_y))
+
+
+def _paint_practice_signal_specks(painter: QPainter, rect: QRectF, phase: float) -> None:
+    marks = (
+        (0.08, 0.13, 0.17),
+        (0.18, 0.42, 0.58),
+        (0.31, 0.20, 0.76),
+        (0.47, 0.10, 0.35),
+        (0.63, 0.16, 0.91),
+        (0.82, 0.30, 0.49),
+        (0.91, 0.12, 0.69),
+        (0.12, 0.84, 0.28),
+        (0.35, 0.72, 0.83),
+        (0.58, 0.89, 0.41),
+        (0.76, 0.75, 0.64),
+        (0.90, 0.88, 0.06),
+    )
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing, False)
+    painter.setPen(Qt.PenStyle.NoPen)
+    for index, (rx, ry, seed) in enumerate(marks):
+        signal = (1 + math.sin((phase + seed) * math.tau + index * 0.39)) / 2
+        if signal < 0.16:
+            continue
+        x = rect.left() + rect.width() * rx + math.sin((phase + seed * 0.41) * math.tau) * 1.8
+        y = rect.top() + rect.height() * ry + math.cos((phase + seed * 0.37) * math.tau) * 1.3
+        tone = QColor(214, 232, 238, 7 + int(signal * 25))
+        if index in {3, 8}:
+            tone = QColor(174, 231, 255, 9 + int(signal * 28))
+        size = 1.0 + (0.8 if signal > 0.78 else 0.0)
+        painter.setBrush(tone)
+        painter.drawRect(QRectF(x - size / 2, y - size / 2, size, size))
+        if signal > 0.86:
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.setPen(QPen(QColor(255, 255, 255, min(46, tone.alpha() + 12)), 0.38))
+            painter.drawLine(QPointF(x - 2.6, y), QPointF(x + 2.6, y))
+            painter.drawLine(QPointF(x, y - 2.6), QPointF(x, y + 2.6))
+            painter.setPen(Qt.PenStyle.NoPen)
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+
+
+def _paint_practice_wire_volume(painter: QPainter, center: QPointF, scale: float, phase: float) -> None:
+    ax = phase * math.tau
+    ay = phase * math.tau * 0.58 + 0.6
+    cax = math.cos(ax)
+    sax = math.sin(ax)
+    cay = math.cos(ay)
+    say = math.sin(ay)
+    raw_points = (
+        (-0.86, -0.50, -0.66),
+        (0.86, -0.50, -0.66),
+        (-0.86, 0.50, -0.66),
+        (0.86, 0.50, -0.66),
+        (-0.58, -0.34, 0.66),
+        (0.58, -0.34, 0.66),
+        (-0.58, 0.34, 0.66),
+        (0.58, 0.34, 0.66),
+    )
+    projected: list[tuple[QPointF, float]] = []
+    for x, y, z in raw_points:
+        yz = y * cax - z * sax
+        zz = y * sax + z * cax
+        xx = x * cay + zz * say
+        depth = -x * say + zz * cay
+        projected.append((
+            QPointF(center.x() + xx * scale, center.y() + (yz * 0.84 - depth * 0.24) * scale),
+            depth,
+        ))
+    edges = (
+        (0, 1),
+        (1, 3),
+        (3, 2),
+        (2, 0),
+        (4, 5),
+        (5, 7),
+        (7, 6),
+        (6, 4),
+        (0, 4),
+        (1, 5),
+        (2, 6),
+        (3, 7),
+    )
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    for start, end in edges:
+        point_a, depth_a = projected[start]
+        point_b, depth_b = projected[end]
+        depth = (depth_a + depth_b) / 2
+        alpha = 8 + int((depth + 1.0) * 10)
+        painter.setPen(QPen(QColor(214, 232, 238, max(7, min(alpha, 34))), 0.48))
+        painter.drawLine(point_a, point_b)
+    painter.setPen(Qt.PenStyle.NoPen)
+    for point, depth in projected:
+        alpha = 10 + int((depth + 1.0) * 9)
+        painter.setBrush(QColor(246, 248, 250, max(9, min(alpha, 32))))
+        painter.drawRect(QRectF(point.x() - 0.75, point.y() - 0.75, 1.5, 1.5))
 
 
 def _paint_top_signal(painter: QPainter, rect: QRectF, *, alpha: int = 32) -> None:
@@ -659,6 +814,15 @@ class _PracticeOutputEmptySignal(QWidget):
             x = field.left() + field.width() * index / 4
             painter.drawLine(QPointF(x, field.top() + 5), QPointF(x, field.bottom() - 5))
 
+        phase = 0.0 if theme.reduce_motion_enabled() else self._phase
+        if rect.width() > 360:
+            _paint_practice_wire_volume(
+                painter,
+                QPointF(rect.right() - 58, rect.center().y() - 2),
+                10,
+                (phase + 0.72) % 1.0,
+            )
+
         rail = rect.adjusted(26, 18, -26, -28)
         points = [
             QPointF(rail.left() + rail.width() * index / 2, rail.center().y() - (4 if index == 1 else 0))
@@ -836,6 +1000,7 @@ class _PracticeSandboxBench(QFrame):
     def __init__(self, parent=None):
         super().__init__(parent)
         self._state = "ready"
+        self._phase = 0.0
         self.setObjectName("PracticeSandboxBench")
         self.setAccessibleName("练习沙箱验证台")
         self.setAccessibleDescription(self._STATE_COPY["ready"])
@@ -850,6 +1015,13 @@ class _PracticeSandboxBench(QFrame):
 
     def uses_source_ports(self) -> bool:
         return True
+
+    def uses_motion_accents(self) -> bool:
+        return True
+
+    def set_animation_phase(self, phase: float) -> None:
+        self._phase = float(phase or 0.0) % 1.0
+        self.update()
 
     def set_state(self, state: str) -> None:
         self._state = state if state in self._STATE_TONES else "ready"
@@ -888,6 +1060,16 @@ class _PracticeSandboxBench(QFrame):
         painter.setPen(QPen(_alpha(tone, 22 if active else 12), 0.66))
         painter.drawLine(QPointF(field.left() + 22, field.bottom() - 1.0), QPointF(field.right() - 22, field.bottom() - 1.0))
 
+        phase = 0.0 if theme.reduce_motion_enabled() else self._phase
+        _paint_practice_signal_specks(painter, rect.adjusted(12, 10, -12, -10), phase)
+        if rect.width() > 360 and rect.height() > 220:
+            _paint_practice_wire_volume(
+                painter,
+                QPointF(field.right() - 34, field.top() + 32),
+                12,
+                (phase + 0.45) % 1.0,
+            )
+
         painter.end()
 
 
@@ -896,6 +1078,7 @@ class _PracticeHeaderFrame(QFrame):
 
     def __init__(self, parent=None):
         super().__init__(parent)
+        self._phase = 0.0
         self.setObjectName("PracticeHeader")
         self.setAccessibleName("练习沙箱命令舱")
         self.setAccessibleDescription("Python 隔离运行、超时边界和当前验证状态")
@@ -906,6 +1089,13 @@ class _PracticeHeaderFrame(QFrame):
 
     def uses_source_ports(self) -> bool:
         return True
+
+    def uses_motion_accents(self) -> bool:
+        return True
+
+    def set_animation_phase(self, phase: float) -> None:
+        self._phase = float(phase or 0.0) % 1.0
+        self.update()
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)
@@ -923,6 +1113,15 @@ class _PracticeHeaderFrame(QFrame):
             engaged=False,
             tone=_NODE_MID,
         )
+        phase = 0.0 if theme.reduce_motion_enabled() else self._phase
+        if rect.width() > 560:
+            _paint_practice_wire_volume(
+                painter,
+                QPointF(rect.left() + rect.width() * 0.50, rect.center().y() + 1),
+                13,
+                (phase + 0.28) % 1.0,
+            )
+        _paint_practice_signal_specks(painter, rect.adjusted(18, 8, -170, -8), phase)
         painter.end()
 
 
@@ -1070,6 +1269,10 @@ class ExercisePanel(QWidget):
         super().__init__(parent)
         self.setAccessibleName("练习验证台")
         self.setStyleSheet("ExercisePanel { background: transparent; }")
+        self._ambient_phase = 0.0
+        self._ambient_timer = QTimer(self)
+        self._ambient_timer.setInterval(68)
+        self._ambient_timer.timeout.connect(self._advance_ambient)
         v = QVBoxLayout(self)
         v.setContentsMargins(8, 8, 8, 8)
         v.setSpacing(8)
@@ -1177,12 +1380,82 @@ class ExercisePanel(QWidget):
         self._thread: QThread | None = None
         self._worker: _RunWorker | None = None
 
+    def uses_practice_black_field(self) -> bool:
+        return True
+
+    def uses_practice_motion_accents(self) -> bool:
+        return True
+
+    def showEvent(self, event):  # noqa: N802 - Qt override
+        super().showEvent(event)
+        self._sync_ambient_timer()
+
+    def hideEvent(self, event):  # noqa: N802 - Qt override
+        if self._ambient_timer.isActive():
+            self._ambient_timer.stop()
+        super().hideEvent(event)
+
+    def closeEvent(self, event):  # noqa: N802 - Qt override
+        if self._ambient_timer.isActive():
+            self._ambient_timer.stop()
+        super().closeEvent(event)
+
+    def set_animation_phase(self, phase: float) -> None:
+        self._ambient_phase = float(phase or 0.0) % 1.0
+        for child_name in ("_header", "_sandbox_bench"):
+            child = getattr(self, child_name, None)
+            if child is not None and hasattr(child, "set_animation_phase"):
+                child.set_animation_phase(self._ambient_phase)
+        self.update()
+
+    def _advance_ambient(self) -> None:
+        if theme.reduce_motion_enabled():
+            self._sync_ambient_timer()
+            return
+        self.set_animation_phase(self._ambient_phase + 0.006)
+
+    def _sync_ambient_timer(self) -> None:
+        active = self.isVisible() and not theme.reduce_motion_enabled()
+        if active and not self._ambient_timer.isActive():
+            self._ambient_timer.start()
+        elif not active and self._ambient_timer.isActive():
+            self._ambient_timer.stop()
+
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect())
-        painter.fillRect(rect, QColor(theme.BG))
+        phase = 0.0 if theme.reduce_motion_enabled() else self._ambient_phase
+        _paint_practice_black_field(painter, rect, phase)
+        content = rect.adjusted(10, 10, -10, -10)
+        _paint_practice_signal_specks(painter, content, phase)
+        if content.width() > 360 and content.height() > 300:
+            _paint_practice_wire_volume(
+                painter,
+                QPointF(content.right() - 62, content.top() + 82),
+                18,
+                (phase + 0.18) % 1.0,
+            )
+            _paint_practice_wire_volume(
+                painter,
+                QPointF(content.left() + 54, content.bottom() - 74),
+                14,
+                (phase + 0.61) % 1.0,
+            )
+
+        spacing = 46
+        drift = int(phase * spacing)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, False)
+        for x in range(int(content.left()) - spacing + drift, int(content.right()) + spacing, spacing):
+            for y in range(int(content.top()) + 20, int(content.bottom()), spacing):
+                pulse = (1 + math.sin(phase * math.tau + x * 0.019 + y * 0.021)) / 2
+                alpha = 2 + int(pulse * 5)
+                if (x * 13 + y * 7) % 23 == 0:
+                    alpha += 4
+                painter.setPen(QPen(QColor(255, 255, 255, min(alpha, 10)), 1))
+                painter.drawPoint(QPointF(x, y))
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         painter.end()
 
     def set_code(self, code: str) -> None:
