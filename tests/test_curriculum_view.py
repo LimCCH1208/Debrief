@@ -94,6 +94,7 @@ def test_curriculum_sidebar_uses_repair_route_rows(monkeypatch) -> None:
         assert view.uses_rotating_wire_geometry()
         assert view.uses_quiet_curriculum_command_rows()
         assert view.uses_quiet_generation_workspace()
+        assert view.uses_calm_task_console()
         current_row = view._lesson_rows["l2"]
         assert isinstance(current_row, _LessonRouteRow)
         assert current_row.objectName() == "LessonRouteRow"
@@ -139,8 +140,9 @@ def test_curriculum_sidebar_uses_repair_route_rows(monkeypatch) -> None:
         assert len(lesson_items) == 3
         assert all(item.sizeHint().height() >= 142 for item in lesson_items)
         assert all(view._sidebar.itemWidget(item) is not None for item in lesson_items)
-        assert view._sidebar.minimumWidth() >= 376
-        assert theme.PANEL_BG_QSS in view._sidebar.styleSheet()
+        assert view._sidebar.minimumWidth() >= 392
+        assert "rgba(8,9,8,202)" in view._sidebar.styleSheet()
+        assert "rgba(255,255,255,3)" in view._sidebar.styleSheet()
         assert "width: 4px" in view._sidebar.styleSheet()
         assert "rgba(214,232,238,18)" in view._sidebar.styleSheet()
     finally:
@@ -232,6 +234,8 @@ def test_curriculum_sidebar_state_fields(monkeypatch) -> None:
         assert generating_state._signal_strip._active
         assert generating_state._signal_strip.uses_shared_micro_scene_accents()
         assert generating_state.uses_quiet_generation_workspace()
+        assert generating_state.uses_calm_task_console()
+        assert generating_state.minimumHeight() >= 230
         assert isinstance(generating_state._live_queue, _DeepSeekLiveQueueRail)
         assert generating_state._live_queue.isVisible()
         assert generating_state._live_queue.uses_live_deepseek_queue()
@@ -239,6 +243,8 @@ def test_curriculum_sidebar_state_fields(monkeypatch) -> None:
         assert generating_state._live_queue.uses_twinkling_star_specks()
         assert generating_state._live_queue.uses_rotating_wire_geometry()
         assert generating_state._live_queue.uses_quiet_generation_workspace()
+        assert generating_state._live_queue.uses_calm_task_console()
+        assert generating_state._live_queue.minimumHeight() >= 108
 
         view.show_error("模型返回格式错误")
         error_state = view._sidebar.itemWidget(view._sidebar.item(0))
@@ -285,7 +291,9 @@ def test_curriculum_generation_progress_updates_live_queue(monkeypatch) -> None:
         assert isinstance(queue, _DeepSeekLiveQueueRail)
         assert queue._entries[2]["state"] == "active"
         assert state.uses_quiet_generation_workspace()
+        assert state.uses_calm_task_console()
         assert queue.uses_quiet_generation_workspace()
+        assert queue.uses_calm_task_console()
         assert "deepseek/deepseek-v4-flash" in queue.accessibleDescription()
         assert "DeepSeek 正在返回课程路径" in queue.accessibleDescription()
         assert "1420 字符" in queue.accessibleDescription()
@@ -343,7 +351,7 @@ def test_curriculum_view_respects_reduce_motion(monkeypatch) -> None:
         assert not view._timer.isActive()
         from debrief.ui import theme
 
-        assert theme.PANEL_BG_QSS in view._sidebar.styleSheet()
+        assert "rgba(8,9,8,202)" in view._sidebar.styleSheet()
         assert "QSplitter::handle" in view._splitter.styleSheet()
     finally:
         view.close()
@@ -479,6 +487,7 @@ def test_curriculum_view_source_ports_do_not_use_round_visual_language() -> None
     assert "uses_black_field_lumen" in source
     assert "_paint_curriculum_motion_accents" in source
     assert "uses_low_power_motion_accents" in source
+    assert "uses_calm_task_console" in source
     assert "paint_micro_scene_accents" in source
     assert "uses_shared_micro_scene_accents" in source
     assert "paint_twinkling_star_specks" in source
