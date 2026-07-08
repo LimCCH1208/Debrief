@@ -41,13 +41,19 @@ def test_thinking_indicator_shows_generation_stage_rail(monkeypatch) -> None:
         assert indicator.uses_source_ports()
         assert indicator.uses_generation_black_field()
         assert indicator.uses_generation_motion_accents()
+        assert indicator.uses_twinkling_star_specks()
+        assert indicator.uses_rotating_wire_geometry()
         assert indicator._stage_rail.uses_source_ports()
+        assert indicator._stage_rail.uses_twinkling_star_specks()
+        assert indicator._stage_rail.uses_rotating_wire_geometry()
         assert indicator._dots_label.isHidden()
         assert indicator._dots_timer.isActive()
         signal_cores = indicator.findChildren(_GenerationSignalCore)
         assert len(signal_cores) == 1
         assert signal_cores[0].accessibleName() == "AI 生成信号核心"
         assert signal_cores[0].uses_source_ports()
+        assert signal_cores[0].uses_twinkling_star_specks()
+        assert signal_cores[0].uses_rotating_wire_geometry()
         tip_fields = indicator.findChildren(_TipSourceField)
         assert len(tip_fields) == 1
         assert tip_fields[0].uses_source_ports()
@@ -153,6 +159,10 @@ def test_thinking_indicator_source_ports_do_not_use_round_glow_language() -> Non
     )
     for term in banned_terms:
         assert term not in source
+    assert "paint_twinkling_star_specks" in source
+    assert "paint_rotating_wire_geometry" in source
+    assert "uses_twinkling_star_specks" in source
+    assert "uses_rotating_wire_geometry" in source
 
 
 def test_thinking_indicator_respects_reduced_motion(monkeypatch) -> None:

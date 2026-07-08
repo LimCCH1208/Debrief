@@ -24,6 +24,7 @@ from PySide6.QtWidgets import (
 
 from . import theme
 from .agent_discovery_view import _PixelLabel, _draw_pixel_text, _pixel_text_size
+from .visual_helpers import paint_rotating_wire_geometry, paint_twinkling_star_specks
 
 
 _NODE_DIM = theme.FG_FAINT
@@ -318,6 +319,12 @@ class _GenerationStageRail(QFrame):
     def uses_source_ports(self) -> bool:
         return True
 
+    def uses_twinkling_star_specks(self) -> bool:
+        return True
+
+    def uses_rotating_wire_geometry(self) -> bool:
+        return True
+
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)
         painter = QPainter(self)
@@ -326,6 +333,21 @@ class _GenerationStageRail(QFrame):
 
         _paint_black_field(painter, rect, fill_alpha=5, frame_alpha=18, signal_alpha=20)
         _paint_motion_specks(painter, rect.adjusted(12, 12, -12, -12), self._phase + 0.12, density=12, alpha=16)
+        paint_twinkling_star_specks(
+            painter,
+            rect.adjusted(14.0, 12.0, -14.0, -12.0),
+            self._phase + 0.09,
+            density=14,
+            tone="#D6E8EE",
+            signal_alpha=6,
+        )
+        paint_rotating_wire_geometry(
+            painter,
+            QRectF(rect.right() - 74.0, rect.top() + 15.0, 34.0, 26.0),
+            self._phase + 0.31,
+            tone="#D6E8EE",
+            alpha=5,
+        )
 
         _draw_pixel_text(
             painter,
@@ -518,6 +540,12 @@ class _GenerationSignalCore(QFrame):
     def uses_source_ports(self) -> bool:
         return True
 
+    def uses_twinkling_star_specks(self) -> bool:
+        return True
+
+    def uses_rotating_wire_geometry(self) -> bool:
+        return True
+
     def _sync_height(self) -> None:
         if self._compact:
             self.setMinimumHeight(70)
@@ -563,12 +591,27 @@ class _GenerationSignalCore(QFrame):
         field = graph.adjusted(8, 12, -8, 10)
         _paint_black_field(painter, field, fill_alpha=3, frame_alpha=10, signal_alpha=9)
         _paint_motion_specks(painter, field.adjusted(8, 8, -8, -8), self._phase + 0.35, density=16, alpha=14)
+        paint_twinkling_star_specks(
+            painter,
+            field.adjusted(12.0, 10.0, -12.0, -10.0),
+            self._phase + 0.14,
+            density=18,
+            tone="#D6E8EE",
+            signal_alpha=6,
+        )
         _paint_wire_volume(
             painter,
             QRectF(field.right() - 92, field.top() + 13, 66, 52),
             self._phase + 0.18,
             tone=_NODE_MID,
             alpha=18,
+        )
+        paint_rotating_wire_geometry(
+            painter,
+            QRectF(field.left() + 18.0, field.bottom() - 42.0, 40.0, 32.0),
+            self._phase + 0.47,
+            tone="#D6E8EE",
+            alpha=5,
         )
         for index in range(4):
             t = index / 3
@@ -642,6 +685,22 @@ class _GenerationSignalCore(QFrame):
 
         axis = rect.adjusted(44, 22, -16, -18)
         _paint_motion_specks(painter, axis.adjusted(-14, -12, 8, 8), self._phase + 0.21, density=9, alpha=12)
+        paint_twinkling_star_specks(
+            painter,
+            axis.adjusted(-18.0, -14.0, 12.0, 8.0),
+            self._phase + 0.18,
+            density=10,
+            tone="#D6E8EE",
+            signal_alpha=5,
+        )
+        if rect.width() > 260:
+            paint_rotating_wire_geometry(
+                painter,
+                QRectF(rect.right() - 56.0, rect.top() + 11.0, 30.0, 24.0),
+                self._phase + 0.39,
+                tone="#D6E8EE",
+                alpha=4,
+            )
         points: list[QPointF] = []
         for index, (_key, _cn_label, _code) in enumerate(_SIGNAL_AXES):
             x = axis.left() + axis.width() * index / max(1, len(_SIGNAL_AXES) - 1)
@@ -945,6 +1004,12 @@ class ThinkingIndicator(QFrame):
     def uses_generation_motion_accents(self) -> bool:
         return True
 
+    def uses_twinkling_star_specks(self) -> bool:
+        return True
+
+    def uses_rotating_wire_geometry(self) -> bool:
+        return True
+
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)
         painter = QPainter(self)
@@ -953,6 +1018,14 @@ class ThinkingIndicator(QFrame):
         _paint_black_field(painter, rect, fill_alpha=4, frame_alpha=16, signal_alpha=18)
         field = rect.adjusted(10, 10, -10, -10)
         _paint_motion_specks(painter, field, self._phase, density=26, alpha=18)
+        paint_twinkling_star_specks(
+            painter,
+            field.adjusted(16.0, 14.0, -16.0, -14.0),
+            self._phase + 0.05,
+            density=28,
+            tone="#D6E8EE",
+            signal_alpha=7,
+        )
         if rect.width() >= 420 and rect.height() >= 240:
             _paint_wire_volume(
                 painter,
@@ -967,6 +1040,18 @@ class ThinkingIndicator(QFrame):
                 1.0 - self._phase * 0.72,
                 tone=_NODE_DIM,
                 alpha=12,
+            )
+            paint_rotating_wire_geometry(
+                painter,
+                QRectF(
+                    rect.left() + rect.width() * 0.62,
+                    rect.top() + rect.height() * 0.69,
+                    42.0,
+                    34.0,
+                ),
+                self._phase + 0.36,
+                tone="#D6E8EE",
+                alpha=6,
             )
         painter.end()
 
