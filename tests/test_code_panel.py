@@ -159,8 +159,10 @@ def test_code_panel_project_opens_first_python_file(monkeypatch, tmp_path) -> No
         assert panel._code_shell.uses_line_progress_readout()
         assert panel._code_shell.uses_learning_focus_aperture()
         assert panel._code_shell.uses_quiet_code_reading_viewport()
+        assert panel._code_shell.uses_quiet_learning_editor_surface()
         assert panel.uses_code_evidence_plane()
         assert panel.uses_black_field_lumen()
+        assert panel.uses_quiet_learning_editor_surface()
         assert panel.uses_micro_motion_details()
         assert panel.uses_twinkling_star_specks()
         assert panel.uses_rotating_wire_geometry()
@@ -173,6 +175,7 @@ def test_code_panel_project_opens_first_python_file(monkeypatch, tmp_path) -> No
         assert panel._code.uses_cursor_codex_viewport()
         assert panel._code.uses_cursor_codex_reading_surface()
         assert panel._code.uses_quiet_code_reading_viewport()
+        assert panel._code.uses_quiet_learning_editor_surface()
         assert panel._code.uses_calibrated_code_depth()
         assert panel._code.uses_focus_coordinate_slice()
         assert panel._code.uses_code_focus_field()
@@ -220,6 +223,7 @@ def test_code_panel_evidence_index_avoids_round_glow_language() -> None:
     assert "uses_cursor_codex_viewport" in source
     assert "uses_cursor_codex_reading_surface" in source
     assert "uses_quiet_code_reading_viewport" in source
+    assert "uses_quiet_learning_editor_surface" in source
     assert "uses_calibrated_code_depth" in source
     assert "uses_focus_coordinate_slice" in source
     assert "uses_code_focus_field" in source
