@@ -19,35 +19,12 @@ from PySide6.QtWidgets import (
 )
 
 from ..engine.agent_discovery import AgentInfo, AgentProject
+from ..engine.agent_profiles import profile_for_agent
 from ..engine import project_namer
 from . import theme
 from .debt_map import repair_order, score_from_project_index
 from .project_intake_signal import ProjectIntakeSignal
 
-
-_AGENT_ACCENTS = {
-    "claude_code": "#C9D7DA",
-    "codex": "#F0F3EA",
-    "cursor": "#AFC6CF",
-    "vscode": "#9DB8C8",
-    "hermes": "#BBB2C8",
-}
-
-_AGENT_BLURBS = {
-    "claude_code": "对话项目线索",
-    "codex": "本机工作区记忆",
-    "cursor": "编辑器开发轨迹",
-    "vscode": "最近工作区",
-    "hermes": "会话待绑定",
-}
-
-_AGENT_CODES = {
-    "claude_code": "CC",
-    "codex": "CX",
-    "cursor": "CR",
-    "vscode": "VS",
-    "hermes": "HM",
-}
 
 _DIAGNOSIS_AXES = (
     ("path", "路径", "PATH"),
@@ -59,15 +36,15 @@ _DIAGNOSIS_AXES = (
 
 
 def _agent_accent(agent_id: str) -> str:
-    return _AGENT_ACCENTS.get(agent_id, theme.ACCENT)
+    return profile_for_agent(agent_id).accent
 
 
 def _agent_blurb(agent: AgentInfo) -> str:
-    return _AGENT_BLURBS.get(agent.id, "可复盘的 AI 开发来源")
+    return profile_for_agent(agent.id, agent.name).blurb
 
 
 def _agent_code(agent_id: str) -> str:
-    return _AGENT_CODES.get(agent_id, "AI")
+    return profile_for_agent(agent_id).code
 
 
 def _short_date(value: str) -> str:
@@ -418,9 +395,9 @@ class _HeroSignalField(QFrame):
     """Mission-control source graph for the discovery hero."""
 
     _SOURCE_NODES = (
-        ("claude_code", "CLAUDE", 0.17, 0.34, 13.8),
-        ("codex", "CODEX", 0.35, 0.22, 15.2),
-        ("cursor", "CURSOR", 0.81, 0.35, 15.0),
+        ("claude_code", "CHAT", 0.17, 0.34, 13.8),
+        ("codex", "CODE", 0.35, 0.22, 15.2),
+        ("cursor", "IDE", 0.81, 0.35, 15.0),
         ("local", "LOCAL", 0.71, 0.66, 12.8),
         ("review", "REVIEW", 0.29, 0.64, 12.0),
     )
@@ -436,7 +413,7 @@ class _HeroSignalField(QFrame):
         self.setMinimumSize(430, 184)
         self.setMaximumHeight(216)
         self.setAccessibleName("AI 项目记忆源图谱")
-        self.setAccessibleDescription("Claude Code、Codex、Cursor 和本地项目记忆汇入 debrief agent mission control 复盘图谱")
+        self.setAccessibleDescription("AI 编码 agent、IDE 轨迹和本地项目记忆汇入 debrief agent mission control 复盘图谱")
         self.setStyleSheet("background: transparent; border: none;")
 
     def sizeHint(self) -> QSize:

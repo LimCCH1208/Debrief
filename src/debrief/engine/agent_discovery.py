@@ -1,11 +1,14 @@
 """AI 编码 agent 自动发现 + 项目历史聚合。
 
-5 家 agent:
+内置 discoverer 覆盖当前主流入口:
 - Claude Code: ~/.claude/projects/<encoded>/ 子目录 = 项目, 内含 .jsonl session
 - Cursor:      ~/.cursor/projects/<id>/      子目录 = 工作区 (canvases/terminals/mcps 等)
 - Codex:       ~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl, 按 .jsonl 里 "cwd" 字段聚合成项目
 - Hermes:      G:\\.hermes\\sessions\\*.jsonl 直接 session 文件 (无 cwd 元数据, MVP 仅显示 session)
 - VSCode:      %APPDATA%\\Code\\User\\globalStorage\\storage.json 的 backupWorkspaces.folders
+
+来源画像、缩写和图标由 agent_profiles 统一管理, 可覆盖 qoder、zcode、trae
+等尚未内置 discoverer 的新 agent, 也能给未知来源生成稳定 fallback.
 
 保留 v0.2 兼容: encode_project_path() / find_claude_session_files() 不变.
 """
@@ -21,6 +24,7 @@ from typing import Iterable
 
 from loguru import logger
 
+from .agent_profiles import profile_for_agent
 from .project_scanner import has_code_files
 
 
@@ -495,5 +499,6 @@ def discover_all(icons: dict[str, Path] | None = None) -> list[AgentInfo]:
             out.append(fn(icons.get(aid)))
         except Exception:
             logger.exception("discover {} 失败", aid)
-            out.append(AgentInfo(id=aid, name=aid.title().replace("_", " "), icon_path=icons.get(aid)))
+            profile = profile_for_agent(aid)
+            out.append(AgentInfo(id=profile.id, name=profile.name, icon_path=icons.get(aid)))
     return out

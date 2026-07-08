@@ -13,6 +13,8 @@ import os
 import platform
 from pathlib import Path
 
+from .agent_profiles import AgentProfile, all_known_profiles, profile_for_agent
+
 
 def _appdata_root() -> Path:
     override = os.environ.get("DEBRIEF_DATA_DIR")
@@ -47,43 +49,23 @@ def _bundled_asset(filename: str) -> str | None:
     return None
 
 
-# (id, 显示名, 冷白协议色 RGB, debrief protocol code, 优先从本地拷的真 logo 路径)
-# local_paths 第 1 项是项目内 assets/agents/ 官方 logo (最高优先); 后面才走机器路径; 都没找到才走 PIL fallback.
-AGENT_BRAND = {
-    "claude_code": {
-        "name": "Claude Code",
-        "color": (226, 232, 236),
-        "display_text": "CC",
-        "local_paths": [_bundled_asset("claude.png")],
-    },
-    "cursor": {
-        "name": "Cursor",
-        "color": (206, 219, 226),
-        "display_text": "CR",
-        "local_paths": [_bundled_asset("cursor.ico")],
-    },
-    "codex": {
-        "name": "Codex",
-        "color": (242, 245, 247),
-        "display_text": "CX",
-        "local_paths": [_bundled_asset("openai.png")],
-    },
-    "hermes": {
-        "name": "Hermes",
-        "color": (209, 218, 224),
-        "display_text": "HM",
-        "local_paths": [r"C:\Users\17583\.hermes-desktop\hermes.ico"],
-    },
-    "vscode": {
-        "name": "VSCode",
-        "color": (196, 210, 219),
-        "display_text": "VS",
-        "local_paths": [
-            _bundled_asset("vscode.ico"),
-            r"C:\Users\17583\AppData\Local\Programs\Microsoft VS Code\resources\app\resources\win32\code_70x70.png",
-        ],
-    },
-}
+def _local_paths_for(profile: AgentProfile) -> list[str | None]:
+    return [_bundled_asset(filename) for filename in profile.asset_names] + list(profile.local_paths)
+
+
+def _brand_spec(profile: AgentProfile) -> dict[str, object]:
+    # 冷白协议色来自共享 profile, 图标缓存只负责把它转译成 source aperture.
+    return {
+        "name": profile.name,
+        "color": profile.color_rgb,
+        "display_text": profile.code,
+        "local_paths": _local_paths_for(profile),
+    }
+
+
+# local_paths 第 1 项是项目内 assets/agents/ 官方 logo (最高优先); 后面才走机器路径.
+# 现在即使没有本地 logo, profile 也会生成 debrief 自己的来源协议图标.
+AGENT_BRAND = {profile.id: _brand_spec(profile) for profile in all_known_profiles()}
 
 
 def _load_bold_font(font_size: int):
@@ -353,27 +335,20 @@ def _adapt_for_dark_bg(img: "Image.Image", mode: str) -> "Image.Image":
 # 每家 logo 的适配 mode
 # 全部 passthrough — 用户决定: 直接显示官方原图, 不做剪影/反相处理.
 # (剪影方案在白色 logo 区上让 Hermes 隐形, 镂空感肉眼看不出, 不如直接放原图.)
-_ADAPT_MODE = {
-    "claude_code": "passthrough",
-    "cursor":      "passthrough",
-    "codex":       "passthrough",
-    "hermes":      "passthrough",
-    "vscode":      "passthrough",
-}
+_ADAPT_MODE = {profile.id: "passthrough" for profile in all_known_profiles()}
 
 
 def ensure_icon(agent_id: str, force: bool = False) -> Path:
     """保证 <cache_dir>/<id>.png 存在并返回路径. force=True 重新生成."""
-    cache = cache_dir() / f"{agent_id}.png"
+    profile = profile_for_agent(agent_id)
+    cache = cache_dir() / f"{profile.id}.png"
     if cache.exists() and not force:
         return cache
-    spec = AGENT_BRAND.get(agent_id)
-    if spec is None:
-        return cache  # 不存在的 agent: 返回空路径, 上层处理
+    spec = AGENT_BRAND.get(profile.id) or _brand_spec(profile)
     # Deliberately ignore bundled/vendor logos. The app-level design language
     # uses provider-neutral source glyphs, while the text label still names the
     # source clearly for recognition and accessibility.
-    img = _make_letter_icon(spec["color"], spec["display_text"])
+    img = _make_letter_icon(spec["color"], spec["display_text"])  # type: ignore[arg-type]
     img.save(cache, "PNG")
     return cache
 

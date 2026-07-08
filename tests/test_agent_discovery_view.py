@@ -297,6 +297,45 @@ def test_agent_source_cell_exposes_source_rail(monkeypatch, tmp_path) -> None:
         cell.close()
 
 
+def test_agent_source_cell_uses_extensible_agent_profiles(monkeypatch, tmp_path) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.agent_discovery_view import AgentSourceCell, _agent_accent, _agent_blurb, _agent_code
+
+    app = QApplication.instance() or QApplication([])
+    project_root = tmp_path / "qoder-lab"
+    project_root.mkdir()
+    agent = AgentInfo(
+        id="qoder",
+        name="Qoder",
+        icon_path=None,
+        projects=[
+            AgentProject(
+                path=str(project_root),
+                name="qoder-lab",
+                last_active="2026-07-08T00:00:00",
+            )
+        ],
+    )
+
+    cell = AgentSourceCell(agent)
+    cell.show()
+    app.processEvents()
+
+    try:
+        assert _agent_code("qoder") == "QD"
+        assert _agent_code("trae-ai") == "TR"
+        assert _agent_code("super-agent-os") == "SA"
+        assert _agent_accent("open-claw") == "#B9C8BF"
+        assert _agent_blurb(agent) == "代理编码记忆"
+        assert cell.accessibleName() == "AI 来源: Qoder"
+        assert "代理编码记忆" in cell.accessibleDescription()
+        assert "最近 2026-07-08" in cell.accessibleDescription()
+    finally:
+        cell.close()
+
+
 def test_agent_discovery_refresh_removes_stale_source_cells(monkeypatch, tmp_path) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication

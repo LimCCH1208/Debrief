@@ -5,6 +5,7 @@ from pathlib import Path
 from PIL import Image
 
 from debrief.engine import agent_icons
+from debrief.engine.agent_profiles import profile_for_agent
 
 
 def test_agent_icon_cache_uses_source_aperture_codes(monkeypatch, tmp_path) -> None:
@@ -16,14 +17,19 @@ def test_agent_icon_cache_uses_source_aperture_codes(monkeypatch, tmp_path) -> N
         "codex": "CX",
         "hermes": "HM",
         "vscode": "VS",
+        "qoder": "QD",
+        "zcode": "ZC",
+        "openclaw": "OC",
+        "trae": "TR",
     }
     for agent_id, code in expected_codes.items():
         assert agent_icons.AGENT_BRAND[agent_id]["display_text"] == code
 
     paths = agent_icons.ensure_all_icons(force=True)
-    assert set(paths) == set(expected_codes)
+    assert set(expected_codes).issubset(paths)
 
-    for agent_id, path in paths.items():
+    for agent_id in expected_codes:
+        path = paths[agent_id]
         assert path.exists(), agent_id
         img = Image.open(path).convert("RGBA")
         assert img.size == (256, 256)
@@ -32,6 +38,30 @@ def test_agent_icon_cache_uses_source_aperture_codes(monkeypatch, tmp_path) -> N
         label = img.crop((196, 42, 246, 82))
         assert _visible_pixels(center) > 80, agent_id
         assert _visible_pixels(label) > 40, agent_id
+
+
+def test_unknown_agent_profile_generates_cache_icon(monkeypatch, tmp_path) -> None:
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path))
+
+    profile = profile_for_agent("super-agent-os")
+    assert profile.id == "super_agent_os"
+    assert profile.name == "Super Agent OS"
+    assert profile.code == "SA"
+    assert profile.accent.startswith("#")
+
+    path = agent_icons.ensure_icon("super-agent-os", force=True)
+    assert path.name == "super_agent_os.png"
+    assert path.exists()
+    img = Image.open(path).convert("RGBA")
+    assert img.size == (256, 256)
+    assert _visible_pixels(img.crop((92, 92, 164, 164))) > 80
+
+
+def test_agent_profile_aliases_cover_more_ai_development_tools() -> None:
+    assert profile_for_agent("qoder").code == "QD"
+    assert profile_for_agent("z-code").id == "zcode"
+    assert profile_for_agent("open-claw").name == "OpenClaw"
+    assert profile_for_agent("trae-ai").blurb == "AI IDE 开发轨迹"
 
 
 def test_agent_icon_fallbacks_use_hard_source_lattice() -> None:
