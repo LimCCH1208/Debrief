@@ -368,6 +368,118 @@ def _paint_line_progress_readout(
     painter.restore()
 
 
+def _paint_learning_focus_aperture(
+    painter: QPainter,
+    rect: QRectF,
+    caret: QRectF,
+    ratio: float,
+    phase: float,
+) -> None:
+    if rect.width() < 560 or rect.height() < 170 or not caret.isValid():
+        return
+
+    value = max(0.0, min(1.0, float(ratio)))
+    line_y = max(rect.top() + 42.0, min(rect.bottom() - 42.0, caret.center().y()))
+    right = rect.right() - 22.0
+    left = max(rect.left() + rect.width() * 0.58, right - 226.0)
+    if right - left < 152:
+        return
+    top = max(rect.top() + 24.0, min(line_y - 58.0, rect.bottom() - 130.0))
+    aperture = QRectF(left, top, right - left, 116.0)
+
+    painter.save()
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    pane = QLinearGradient(aperture.topLeft(), aperture.bottomRight())
+    pane.setColorAt(0.0, QColor(255, 255, 255, 0))
+    pane.setColorAt(0.34, QColor(246, 248, 250, 5))
+    pane.setColorAt(0.68, QColor(214, 232, 238, 6))
+    pane.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(QBrush(pane))
+    painter.drawRect(aperture)
+
+    frame = QLinearGradient(QPointF(aperture.left(), aperture.top()), QPointF(aperture.right(), aperture.bottom()))
+    frame.setColorAt(0.0, QColor(255, 255, 255, 28))
+    frame.setColorAt(0.52, QColor(214, 232, 238, 17))
+    frame.setColorAt(1.0, QColor(255, 255, 255, 5))
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    painter.setPen(QPen(QBrush(frame), 0.54))
+    painter.drawRect(aperture)
+    _paint_source_brackets(painter, aperture.adjusted(1.0, 1.0, -1.0, -1.0), alpha=22, corner=10.0)
+
+    bridge_start = QPointF(max(rect.left() + 18.0, min(aperture.left() - 18.0, caret.right() + 4.0)), line_y)
+    bridge_end = QPointF(aperture.left() + 17.0, line_y)
+    bridge = QLinearGradient(bridge_start, bridge_end)
+    bridge.setColorAt(0.0, QColor(255, 255, 255, 0))
+    bridge.setColorAt(0.42, QColor(246, 248, 250, 14))
+    bridge.setColorAt(1.0, QColor(214, 232, 238, 34))
+    painter.setPen(QPen(QBrush(bridge), 0.54))
+    painter.drawLine(bridge_start, bridge_end)
+
+    rail_x = aperture.left() + 23.0
+    rail_top = aperture.top() + 22.0
+    rail_bottom = aperture.bottom() - 20.0
+    rail = QLinearGradient(QPointF(rail_x, rail_top), QPointF(rail_x, rail_bottom))
+    rail.setColorAt(0.0, QColor(255, 255, 255, 10))
+    rail.setColorAt(0.54, QColor(214, 232, 238, 28))
+    rail.setColorAt(1.0, QColor(255, 255, 255, 7))
+    painter.setPen(QPen(QBrush(rail), 0.62))
+    painter.drawLine(QPointF(rail_x, rail_top), QPointF(rail_x, rail_bottom))
+
+    hot_y = rail_top + (rail_bottom - rail_top) * value
+    hot = QLinearGradient(QPointF(rail_x, rail_top), QPointF(rail_x, hot_y))
+    hot.setColorAt(0.0, QColor(255, 255, 255, 0))
+    hot.setColorAt(0.62, QColor(246, 248, 250, 34))
+    hot.setColorAt(1.0, QColor(214, 232, 238, 58))
+    painter.setPen(QPen(QBrush(hot), 0.92))
+    painter.drawLine(QPointF(rail_x, rail_top), QPointF(rail_x, hot_y))
+
+    label_font = QFont("Menlo", 6)
+    label_font.setBold(True)
+    painter.setFont(label_font)
+    painter.setPen(QColor(246, 248, 250, 92))
+    painter.drawText(
+        QRectF(aperture.left() + 42.0, aperture.top() + 10.0, aperture.width() - 54.0, 11.0),
+        Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+        "REVIEW APERTURE",
+    )
+
+    route_font = QFont("Menlo", 6)
+    painter.setFont(route_font)
+    stage_index = min(2, int(value * 3.0))
+    for index, (label, anchor) in enumerate((("SOURCE", 0.13), ("REVIEW", 0.50), ("PRACTICE", 0.87))):
+        y = rail_top + (rail_bottom - rail_top) * anchor
+        engaged = index == stage_index or abs(anchor - value) < 0.16
+        tone = QColor(246, 248, 250, 92 if engaged else 42)
+        fill = QColor(214, 232, 238, 76 if engaged else 24)
+        painter.setPen(QPen(tone, 0.58))
+        painter.setBrush(fill)
+        size = 4.4 if engaged else 3.0
+        painter.drawRect(QRectF(rail_x - size / 2, y - size / 2, size, size))
+        tick = QLinearGradient(QPointF(rail_x + 8.0, y), QPointF(aperture.right() - 16.0, y))
+        tick.setColorAt(0.0, QColor(214, 232, 238, 26 if engaged else 10))
+        tick.setColorAt(0.66, QColor(255, 255, 255, 8 if engaged else 3))
+        tick.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(tick), 0.44 if engaged else 0.34))
+        painter.drawLine(QPointF(rail_x + 8.0, y), QPointF(aperture.right() - 16.0, y))
+        painter.setPen(QColor(246, 248, 250, 118 if engaged else 58))
+        painter.drawText(
+            QRectF(rail_x + 14.0, y - 6.0, aperture.width() - 42.0, 12.0),
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+            label,
+        )
+
+    sweep_y = rail_top + (rail_bottom - rail_top) * ((phase * 0.62 + value) % 1.0)
+    sweep = QLinearGradient(QPointF(aperture.left() + 14.0, sweep_y), QPointF(aperture.right() - 12.0, sweep_y))
+    sweep.setColorAt(0.0, QColor(255, 255, 255, 0))
+    sweep.setColorAt(0.52, QColor(246, 248, 250, 30))
+    sweep.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setPen(QPen(QBrush(sweep), 0.42))
+    painter.drawLine(QPointF(aperture.left() + 14.0, sweep_y), QPointF(aperture.right() - 12.0, sweep_y))
+    _paint_signal_pixel(painter, QPointF(rail_x, hot_y), 2.2, QColor(246, 248, 250, 124))
+    painter.restore()
+
+
 def _wire_volume_rect(center: QPointF, extent: float, *, width: float = 1.86, height: float = 1.38) -> QRectF:
     return QRectF(
         center.x() - extent * width / 2,
@@ -499,6 +611,9 @@ class CodeView(QPlainTextEdit):
     def uses_code_reading_beam(self) -> bool:
         return True
 
+    def uses_learning_focus_aperture(self) -> bool:
+        return True
+
     def uses_source_caret_emitter(self) -> bool:
         return True
 
@@ -548,6 +663,17 @@ class CodeView(QPlainTextEdit):
         self.setExtraSelections(selections)
         # 行号区一并刷新，让冷白读线提示保持同步。
         self._line_number_area.update()
+
+    def _focus_caret_rect(self) -> QRectF:
+        focus_line = self._hovered_block_number
+        if focus_line is None:
+            return QRectF(self.cursorRect(self.textCursor()))
+        block = self.document().findBlockByNumber(max(0, focus_line))
+        if not block.isValid():
+            return QRectF(self.cursorRect(self.textCursor()))
+        block_rect = self.blockBoundingGeometry(block).translated(self.contentOffset())
+        x = max(3.0, min(float(self.cursorRect(self.textCursor()).left()), self.viewport().width() * 0.42))
+        return QRectF(x, block_rect.top(), 2.0, block_rect.height())
 
     def set_source(self, text: str) -> None:
         self.blockSignals(True)
@@ -785,7 +911,7 @@ class CodeView(QPlainTextEdit):
         # Cursor-style line evidence marker: a tiny cold-white caret bound to the
         # selected code line. It gives the reading viewport a live focus point
         # without adding a large colored selection band.
-        caret = QRectF(self.cursorRect(self.textCursor()))
+        caret = self._focus_caret_rect()
         if caret.isValid() and rect.contains(caret.center()):
             paint_code_reading_beam(
                 painter,
@@ -841,6 +967,15 @@ class CodeView(QPlainTextEdit):
                 lane_extent=74.0,
                 edge_inset=7.0,
                 alpha_scale=0.9,
+            )
+            focus_line = self._hovered_block_number + 1 if self._hovered_block_number is not None else self.current_line_number()
+            line_ratio = focus_line / max(1, self.blockCount())
+            _paint_learning_focus_aperture(
+                painter,
+                rect,
+                caret,
+                line_ratio,
+                self._motion_phase,
             )
             _paint_lesson_relay_lane(painter, rect, caret, self._motion_phase)
         painter.end()
@@ -1518,6 +1653,9 @@ class _CodeViewportShell(QFrame):
 
     def uses_line_progress_readout(self) -> bool:
         return True
+
+    def uses_learning_focus_aperture(self) -> bool:
+        return self._code_view.uses_learning_focus_aperture()
 
     def uses_micro_motion_details(self) -> bool:
         return True
