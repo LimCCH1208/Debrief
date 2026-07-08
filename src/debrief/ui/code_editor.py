@@ -47,11 +47,11 @@ from .visual_helpers import (
 
 
 # 配色
-_LINE_BG_CURRENT = QColor(255, 255, 255, 16)
+_LINE_BG_CURRENT = QColor(255, 255, 255, 9)
 _LINE_NUMBER_BG  = QColor(theme.BG_EDITOR_GUTTER)
-_LINE_NUMBER_FG  = QColor(245, 246, 248, 104)
-_LINE_NUMBER_HOT = QColor(246, 248, 250, 218)
-_BRACE_BG        = QColor(246, 248, 250, 58)
+_LINE_NUMBER_FG  = QColor(245, 246, 248, 78)
+_LINE_NUMBER_HOT = QColor(246, 248, 250, 172)
+_BRACE_BG        = QColor(246, 248, 250, 38)
 _ERROR_UNDERLINE = QColor(theme.ACCENT_CORAL)
 
 
@@ -138,28 +138,28 @@ def _paint_current_line_rangefinder(
 
     row_top = QLinearGradient(field.topLeft(), field.topRight())
     row_top.setColorAt(0.0, QColor(255, 255, 255, 0))
-    row_top.setColorAt(0.22, QColor(246, 248, 250, 10))
-    row_top.setColorAt(0.52, QColor(214, 232, 238, 14))
+    row_top.setColorAt(0.22, QColor(246, 248, 250, 6))
+    row_top.setColorAt(0.52, QColor(214, 232, 238, 8))
     row_top.setColorAt(1.0, QColor(255, 255, 255, 0))
     painter.setPen(QPen(QBrush(row_top), 0.42))
     painter.drawLine(QPointF(field.left(), field.top()), QPointF(field.right(), field.top()))
 
     row_bottom = QLinearGradient(field.bottomLeft(), field.bottomRight())
     row_bottom.setColorAt(0.0, QColor(255, 255, 255, 0))
-    row_bottom.setColorAt(0.46, QColor(246, 248, 250, 12))
+    row_bottom.setColorAt(0.46, QColor(246, 248, 250, 7))
     row_bottom.setColorAt(1.0, QColor(255, 255, 255, 0))
     painter.setPen(QPen(QBrush(row_bottom), 0.36))
     painter.drawLine(QPointF(field.left(), field.bottom()), QPointF(field.right(), field.bottom()))
 
     column = QLinearGradient(QPointF(column_x, field.top() - 22.0), QPointF(column_x, field.bottom() + 22.0))
     column.setColorAt(0.0, QColor(255, 255, 255, 0))
-    column.setColorAt(0.44, QColor(214, 232, 238, 28))
-    column.setColorAt(0.56, QColor(246, 248, 250, 36))
+    column.setColorAt(0.44, QColor(214, 232, 238, 18))
+    column.setColorAt(0.56, QColor(246, 248, 250, 24))
     column.setColorAt(1.0, QColor(255, 255, 255, 0))
     painter.setPen(QPen(QBrush(column), 0.46))
     painter.drawLine(QPointF(column_x, field.top() - 22.0), QPointF(column_x, field.bottom() + 22.0))
 
-    tick_alpha = 26
+    tick_alpha = 17
     painter.setPen(QPen(QColor(246, 248, 250, tick_alpha), 0.36))
     for ratio in (0.18, 0.34, 0.50, 0.66, 0.82):
         x = field.left() + field.width() * ratio
@@ -168,14 +168,14 @@ def _paint_current_line_rangefinder(
     scan_x = field.left() + field.width() * ((phase * 0.64 + 0.18) % 1.0)
     packet = QLinearGradient(QPointF(scan_x - 26.0, field.top()), QPointF(scan_x + 26.0, field.bottom()))
     packet.setColorAt(0.0, QColor(255, 255, 255, 0))
-    packet.setColorAt(0.52, QColor(214, 232, 238, 22))
+    packet.setColorAt(0.52, QColor(214, 232, 238, 15))
     packet.setColorAt(1.0, QColor(255, 255, 255, 0))
     painter.setPen(QPen(QBrush(packet), 0.42))
     painter.drawLine(QPointF(scan_x - 16.0, field.top() + 2.0), QPointF(scan_x + 16.0, field.bottom() - 2.0))
 
     painter.setPen(Qt.PenStyle.NoPen)
-    _paint_signal_pixel(painter, QPointF(column_x, line_y), 2.0, QColor(246, 248, 250, 118))
-    _paint_signal_pixel(painter, QPointF(scan_x, line_y), 1.35, QColor(214, 232, 238, 72))
+    _paint_signal_pixel(painter, QPointF(column_x, line_y), 1.6, QColor(246, 248, 250, 82))
+    _paint_signal_pixel(painter, QPointF(scan_x, line_y), 1.2, QColor(214, 232, 238, 48))
     painter.restore()
 
 
@@ -246,20 +246,20 @@ def _paint_lesson_relay_lane(
 def _code_editor_viewport_qss() -> str:
     return (
         f"QPlainTextEdit {{ background: {theme.EDITOR_BG_QSS}; color: {theme.FG}; "
-        "border: none; selection-background-color: rgba(255,255,255,42); "
+        "border: none; selection-background-color: rgba(255,255,255,32); "
         "padding: 0; }"
-        "QPlainTextEdit QScrollBar:horizontal { background: transparent; height: 7px; margin: 0; }"
+        "QPlainTextEdit QScrollBar:horizontal { background: transparent; height: 5px; margin: 0; }"
         "QPlainTextEdit QScrollBar::handle:horizontal { "
-        "background: rgba(214,232,238,32); min-width: 30px; }"
-        "QPlainTextEdit QScrollBar::handle:horizontal:hover { background: rgba(245,248,250,56); }"
-        "QPlainTextEdit QScrollBar::handle:horizontal:pressed { background: rgba(245,248,250,82); }"
+        "background: rgba(214,232,238,18); min-width: 30px; }"
+        "QPlainTextEdit QScrollBar::handle:horizontal:hover { background: rgba(245,248,250,34); }"
+        "QPlainTextEdit QScrollBar::handle:horizontal:pressed { background: rgba(245,248,250,54); }"
         "QPlainTextEdit QScrollBar::add-line:horizontal, "
         "QPlainTextEdit QScrollBar::sub-line:horizontal { width: 0; height: 0; }"
-        "QPlainTextEdit QScrollBar:vertical { background: transparent; width: 7px; margin: 0; }"
+        "QPlainTextEdit QScrollBar:vertical { background: transparent; width: 5px; margin: 0; }"
         "QPlainTextEdit QScrollBar::handle:vertical { "
-        "background: rgba(214,232,238,32); min-height: 30px; }"
-        "QPlainTextEdit QScrollBar::handle:vertical:hover { background: rgba(245,248,250,56); }"
-        "QPlainTextEdit QScrollBar::handle:vertical:pressed { background: rgba(245,248,250,82); }"
+        "background: rgba(214,232,238,18); min-height: 30px; }"
+        "QPlainTextEdit QScrollBar::handle:vertical:hover { background: rgba(245,248,250,34); }"
+        "QPlainTextEdit QScrollBar::handle:vertical:pressed { background: rgba(245,248,250,54); }"
         "QPlainTextEdit QScrollBar::add-line:vertical, "
         "QPlainTextEdit QScrollBar::sub-line:vertical { width: 0; height: 0; }"
     )
@@ -369,7 +369,7 @@ class CodeEditor(QPlainTextEdit):
         self._brace_extra: list[QTextEdit.ExtraSelection] = []
         self._ambient_phase = 0.0
         self._ambient_timer = QTimer(self)
-        self._ambient_timer.setInterval(180)
+        self._ambient_timer.setInterval(240)
         self._ambient_timer.timeout.connect(self._advance_ambient)
 
         # 信号
@@ -429,6 +429,9 @@ class CodeEditor(QPlainTextEdit):
     def uses_lesson_relay_lane(self) -> bool:
         return True
 
+    def uses_calm_editor_surface(self) -> bool:
+        return True
+
     def uses_twinkling_star_specks(self) -> bool:
         return True
 
@@ -445,7 +448,7 @@ class CodeEditor(QPlainTextEdit):
         if theme.reduce_motion_enabled():
             self._sync_ambient_motion()
             return
-        self.set_animation_phase(self._ambient_phase + 0.018)
+        self.set_animation_phase(self._ambient_phase + 0.010)
 
     def _sync_ambient_motion(self) -> None:
         should_animate = self.isVisible() and not theme.reduce_motion_enabled()
@@ -537,7 +540,7 @@ class CodeEditor(QPlainTextEdit):
                             2,
                             max(1, fm.height() - 8),
                         ),
-                        QColor(246, 248, 250, 126),
+                        QColor(246, 248, 250, 82),
                     )
                 number = str(block_number + 1)
                 painter.setPen(_LINE_NUMBER_HOT if block_number == cur_line else _LINE_NUMBER_FG)
@@ -591,15 +594,15 @@ class CodeEditor(QPlainTextEdit):
             rect,
             self._ambient_phase + 0.07,
             tone="#D6E8EE",
-            alpha_scale=0.72,
+            alpha_scale=0.52,
         )
         paint_twinkling_star_specks(
             painter,
             rect.adjusted(16.0, 10.0, -16.0, -10.0),
             self._ambient_phase + 0.11,
-            density=6,
+            density=4,
             tone="#D6E8EE",
-            signal_alpha=5,
+            signal_alpha=3,
         )
         if rect.width() >= 360 and rect.height() >= 120:
             paint_rotating_wire_geometry(
@@ -607,7 +610,7 @@ class CodeEditor(QPlainTextEdit):
                 QRectF(rect.right() - 76.0, rect.top() + 18.0, 48.0, 38.0),
                 self._ambient_phase + 0.22,
                 tone="#D6E8EE",
-                alpha=8,
+                alpha=4,
             )
 
         painter.setBrush(Qt.BrushStyle.NoBrush)
@@ -617,8 +620,8 @@ class CodeEditor(QPlainTextEdit):
                 break
             line = QLinearGradient(QPointF(rect.left() + 12, y), QPointF(rect.right() - 12, y))
             line.setColorAt(0.0, QColor(255, 255, 255, 0))
-            line.setColorAt(0.34, QColor(255, 255, 255, 3))
-            line.setColorAt(0.74, QColor(174, 231, 255, 2))
+            line.setColorAt(0.34, QColor(255, 255, 255, 2))
+            line.setColorAt(0.74, QColor(174, 231, 255, 1))
             line.setColorAt(1.0, QColor(255, 255, 255, 0))
             painter.setPen(QPen(QBrush(line), 0.42))
             painter.drawLine(QPointF(rect.left() + 12, y), QPointF(rect.right() - 12, y))
@@ -641,7 +644,7 @@ class CodeEditor(QPlainTextEdit):
                 caret,
                 self._ambient_phase,
                 tone="#D6E8EE",
-                alpha_scale=0.86,
+                alpha_scale=0.58,
             )
             paint_code_reading_beam(
                 painter,
@@ -649,7 +652,7 @@ class CodeEditor(QPlainTextEdit):
                 caret,
                 self._ambient_phase,
                 tone="#D6E8EE",
-                alpha_scale=0.68,
+                alpha_scale=0.42,
             )
             _paint_current_line_rangefinder(painter, rect, caret, self._ambient_phase)
             line_center_y = caret.center().y()
@@ -659,10 +662,10 @@ class CodeEditor(QPlainTextEdit):
                 QPointF(source_x, line_center_y),
                 QPointF(target_x, line_center_y),
             )
-            signal.setColorAt(0.0, QColor(255, 255, 255, 45))
-            signal.setColorAt(0.12, QColor(255, 255, 255, 13))
+            signal.setColorAt(0.0, QColor(255, 255, 255, 26))
+            signal.setColorAt(0.12, QColor(255, 255, 255, 8))
             signal.setColorAt(1.0, QColor(255, 255, 255, 0))
-            painter.setPen(QPen(QBrush(signal), 0.7))
+            painter.setPen(QPen(QBrush(signal), 0.48))
             painter.drawLine(
                 QPointF(source_x, line_center_y),
                 QPointF(target_x, line_center_y),
@@ -673,28 +676,28 @@ class CodeEditor(QPlainTextEdit):
                 QPointF(sweep_x + 8.0, line_center_y),
             )
             pulse.setColorAt(0.0, QColor(255, 255, 255, 0))
-            pulse.setColorAt(0.76, QColor(214, 232, 238, 42))
+            pulse.setColorAt(0.76, QColor(214, 232, 238, 24))
             pulse.setColorAt(1.0, QColor(255, 255, 255, 0))
-            painter.setPen(QPen(QBrush(pulse), 0.62))
+            painter.setPen(QPen(QBrush(pulse), 0.44))
             painter.drawLine(QPointF(max(source_x, sweep_x - 42.0), line_center_y), QPointF(sweep_x + 8.0, line_center_y))
-            _paint_signal_pixel(painter, QPointF(sweep_x, line_center_y), 1.55, QColor(214, 232, 238, 92))
+            _paint_signal_pixel(painter, QPointF(sweep_x, line_center_y), 1.3, QColor(214, 232, 238, 58))
             painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(246, 248, 250, 124))
-            painter.drawRect(QRectF(source_x - 1.1, line_center_y - 7.0, 2.2, 14.0))
+            painter.setBrush(QColor(246, 248, 250, 82))
+            painter.drawRect(QRectF(source_x - 0.8, line_center_y - 6.0, 1.6, 12.0))
             painter.setBrush(Qt.BrushStyle.NoBrush)
-            painter.setPen(QPen(QColor(246, 248, 250, 56), 0.58))
-            painter.drawRect(QRectF(source_x - 5.4, line_center_y - 5.0, 10.8, 10.0))
+            painter.setPen(QPen(QColor(246, 248, 250, 32), 0.42))
+            painter.drawRect(QRectF(source_x - 4.8, line_center_y - 4.4, 9.6, 8.8))
             _paint_signal_pixel(
                 painter,
                 QPointF(source_x, line_center_y),
-                2.6,
-                QColor(246, 248, 250, 154),
+                2.0,
+                QColor(246, 248, 250, 108),
             )
             _paint_signal_pixel(
                 painter,
                 QPointF(source_x + 6.8, line_center_y),
-                1.35,
-                QColor(174, 231, 255, 72),
+                1.2,
+                QColor(174, 231, 255, 46),
             )
             paint_source_caret_emitter(painter, rect, caret, self._ambient_phase)
             _paint_lesson_relay_lane(painter, rect, caret, self._ambient_phase)

@@ -33,6 +33,7 @@ def test_code_editor_exposes_source_port_viewport(monkeypatch) -> None:
         assert editor.uses_code_reading_beam()
         assert editor.uses_source_caret_emitter()
         assert editor.uses_lesson_relay_lane()
+        assert editor.uses_calm_editor_surface()
         assert editor.uses_twinkling_star_specks()
         assert editor.uses_rotating_wire_geometry()
         assert editor._ambient_timer.isActive()
@@ -67,6 +68,7 @@ def test_code_editor_current_line_signal_avoids_round_visual_language() -> None:
     assert "uses_code_reading_beam" in source
     assert "uses_source_caret_emitter" in source
     assert "uses_lesson_relay_lane" in source
+    assert "uses_calm_editor_surface" in source
     assert "uses_twinkling_star_specks" in source
     assert "uses_rotating_wire_geometry" in source
     assert "paint_twinkling_star_specks" in source
