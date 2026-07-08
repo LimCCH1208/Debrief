@@ -147,6 +147,7 @@ def test_agent_discovery_source_fields_do_not_use_orbit_or_glow_language() -> No
     assert "uses_agentic_black_field" in source
     assert "uses_quiet_hero_signal_field" in source
     assert "uses_quiet_hero_stage" in source
+    assert "uses_reference_scale_command_slabs" in source
     assert "_paint_agentic_black_field" in source
     assert "_paint_signal_specks" in source
     assert "_paint_wire_volume" not in source
@@ -324,8 +325,8 @@ def test_agent_source_cell_exposes_source_rail(monkeypatch, tmp_path) -> None:
         assert rail is not None
         assert glyph is not None
         assert ring is not None
-        assert cell.width() == 940
-        assert cell.height() == 226
+        assert cell.width() == 1180
+        assert cell.height() == 282
         assert cell.uses_expanded_source_tile()
         assert cell.uses_single_column_source_runway()
         assert cell.uses_reference_scale_source_portrait()
@@ -335,6 +336,7 @@ def test_agent_source_cell_exposes_source_rail(monkeypatch, tmp_path) -> None:
         assert cell.uses_quiet_source_row_system()
         assert cell.uses_source_handoff_plane()
         assert cell.uses_shared_dynamic_accents()
+        assert cell.uses_reference_scale_command_slabs()
         assert cell.uses_black_field_lumen()
         assert cell.uses_single_source_focus_beam()
         assert cell.uses_twinkling_star_specks()
@@ -353,7 +355,7 @@ def test_agent_source_cell_exposes_source_rail(monkeypatch, tmp_path) -> None:
         assert "背光孔径" in glyph.accessibleDescription()
         assert "微型协议切片" in glyph.accessibleDescription()
         assert "校准线" in glyph.accessibleDescription()
-        assert glyph.width() == 168
+        assert glyph.width() == 224
         assert glyph.uses_source_ports()
         assert glyph.uses_source_lattice()
         assert glyph.uses_grazing_light_field()
@@ -581,8 +583,10 @@ def test_agent_discovery_refresh_removes_stale_source_cells(monkeypatch, tmp_pat
         assert view.uses_agentic_black_field()
         assert view.uses_graphite_agent_canvas()
         assert view.uses_single_column_source_runway()
+        assert view.uses_reference_scale_command_slabs()
         assert view._source_scroller.accessibleName() == "AI 来源记忆跑道"
         assert "可上下滚动浏览" in view._source_scroller.accessibleDescription()
+        assert "source command slab" in view._source_scroller.accessibleDescription()
         cells = view.findChildren(AgentSourceCell)
         assert len(cells) == 1
         assert cells[0].accessibleName() == "AI 来源: Claude Code"
