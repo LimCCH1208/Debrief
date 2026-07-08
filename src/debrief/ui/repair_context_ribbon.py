@@ -9,6 +9,7 @@ from PySide6.QtGui import QBrush, QColor, QFont, QLinearGradient, QPainter, QPen
 from PySide6.QtWidgets import QFrame
 
 from . import theme
+from .visual_helpers import paint_ambient_specks, paint_wire_prism
 
 
 def _alpha(color: str | QColor, value: int) -> QColor:
@@ -130,7 +131,7 @@ class RepairContextRibbon(QFrame):
         self.setMinimumHeight(70)
         self.setMaximumHeight(76)
         self.setAccessibleName("代码复盘修复上下文源线")
-        self.setToolTip("项目记忆、代码证据、证据追问和练习固化的当前修复路径")
+        self.setToolTip("项目记忆、代码证据、复盘提问和练习固化的当前复盘路径")
         self.setStyleSheet("background: transparent;")
         self._update_accessibility()
 
@@ -190,6 +191,12 @@ class RepairContextRibbon(QFrame):
     def uses_source_ports(self) -> bool:
         return True
 
+    def uses_ambient_speck_field(self) -> bool:
+        return True
+
+    def uses_micro_wire_prism(self) -> bool:
+        return True
+
     def _advance(self) -> None:
         if theme.reduce_motion_enabled():
             self._sync_timer()
@@ -228,6 +235,29 @@ class RepairContextRibbon(QFrame):
         painter.setPen(QPen(QColor(255, 255, 255, 24), 1))
         painter.setBrush(QBrush(field_wash))
         painter.drawRect(rect)
+        phase = 0.0 if theme.reduce_motion_enabled() else self._phase
+        paint_ambient_specks(
+            painter,
+            rect.adjusted(12, 9, -12, -9),
+            phase,
+            density=18,
+            tone=theme.DEBT_PRIMARY,
+            signal_alpha=15 if self._motion_active() else 8,
+        )
+        paint_wire_prism(
+            painter,
+            QRectF(rect.right() - 80, rect.top() + 8, 44, 34),
+            (phase + 0.19) % 1.0,
+            tone=theme.FG_DIM,
+            alpha=16 if self._motion_active() else 8,
+        )
+        paint_wire_prism(
+            painter,
+            QRectF(rect.left() + 26, rect.bottom() - 35, 36, 27),
+            (phase + 0.57) % 1.0,
+            tone=theme.DEBT_MUTED,
+            alpha=12 if self._motion_active() else 6,
+        )
         _paint_source_scan_spine(painter, rect, signal_alpha=16 if self._motion_active() else 11)
 
         left_w = min(280.0, max(220.0, rect.width() * 0.24))
@@ -282,7 +312,7 @@ class RepairContextRibbon(QFrame):
         labels = [
             ("项目记忆", self._project_path.name if self._project_path else "未接入", theme.DEBT_MUTED),
             ("代码证据", self._code_label(), theme.DEBT_PRIMARY),
-            ("证据追问", "当前行上下文" if self._file_rel else "等待代码行", theme.ACCENT),
+            ("复盘提问", "当前行线索" if self._file_rel else "等待证据行", theme.ACCENT),
             ("练习固化", f"{self._concept_count or 0} 概念", theme.DEBT_RISK),
         ]
         span = max(1.0, right - left)

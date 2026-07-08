@@ -141,7 +141,11 @@ def test_repair_context_ribbon_respects_reduce_motion(monkeypatch) -> None:
 
     try:
         assert ribbon.uses_source_ports()
+        assert ribbon.uses_ambient_speck_field()
+        assert ribbon.uses_micro_wire_prism()
         assert not ribbon._timer.isActive()
+        assert "复盘提问" in ribbon.toolTip()
+        assert "证据追问" not in ribbon.toolTip()
     finally:
         ribbon.hide()
 
@@ -192,6 +196,12 @@ def test_repair_context_ribbon_source_ports_do_not_use_round_glow_language() -> 
     assert "Material" not in source
     assert "border-radius" not in source
     assert "_paint_source_scan_spine" in source
+    assert "paint_ambient_specks" in source
+    assert "paint_wire_prism" in source
+    assert "uses_ambient_speck_field" in source
+    assert "uses_micro_wire_prism" in source
+    assert "复盘提问" in source
+    assert "证据追问" not in source
 
 
 def test_chat_repair_lens_respects_reduce_motion(monkeypatch) -> None:
