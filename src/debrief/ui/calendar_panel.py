@@ -872,6 +872,94 @@ class _ReplaySignalStrip(QFrame):
         painter.end()
 
 
+class _CalendarCompletionAperture(QFrame):
+    """Year-scale replay completion signal for the calendar header."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._metrics = _calendar_metrics([])
+        self._phase = 0.0
+        self.setFixedSize(166, 54)
+        self.setAccessibleName("年度复盘完成度信号")
+        self.setStyleSheet("background: transparent; border: none;")
+        self.set_metrics(self._metrics)
+
+    def set_metrics(self, metrics: dict[str, int | str]) -> None:
+        self._metrics = dict(metrics)
+        active = int(self._metrics.get("active_days", 0) or 0)
+        summaries = int(self._metrics.get("summary_days", 0) or 0)
+        messages = int(self._metrics.get("messages", 0) or 0)
+        self.setAccessibleDescription(f"年度复盘完成度: 活跃 {active}/365 天, 总结 {summaries} 天, {messages} 条消息证据")
+        self.update()
+
+    def set_animation_phase(self, phase: float) -> None:
+        self._phase = float(phase or 0.0) % 1.0
+        self.update()
+
+    def uses_source_ports(self) -> bool:
+        return True
+
+    def uses_completion_aperture_signal(self) -> bool:
+        return True
+
+    def paintEvent(self, ev):  # noqa: N802 - Qt override
+        super().paintEvent(ev)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        active_days = max(0, min(365, int(self._metrics.get("active_days", 0) or 0)))
+        summary_days = max(0, min(365, int(self._metrics.get("summary_days", 0) or 0)))
+        messages = max(0, int(self._metrics.get("messages", 0) or 0))
+        activity_ratio = active_days / 365
+        summary_ratio = summary_days / max(1, active_days)
+        message_ratio = min(1.0, messages / 420)
+        breath = 0.5 + 0.5 * math.sin(self._phase * math.tau)
+
+        _paint_replay_source_field(painter, rect, fill_alpha=1, edge_alpha=6)
+
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(214, 232, 238, 5 + int(5 * breath)))
+        beam_x = rect.left() + 12 + (rect.width() - 24) * ((self._phase * 0.52 + 0.18) % 1.0)
+        painter.drawRect(QRectF(beam_x - 18, rect.top() + 5, 36, rect.height() - 10))
+
+        frame = rect.adjusted(12, 11, -12, -11)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(QColor(255, 255, 255, 18), 0.58))
+        painter.drawRect(frame)
+
+        top_len = frame.width() * activity_ratio
+        right_len = frame.height() * summary_ratio
+        bottom_len = frame.width() * message_ratio
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(246, 248, 250, 42 + int(18 * breath)))
+        painter.drawRect(QRectF(frame.left(), frame.top(), max(2.0, top_len), 1.2))
+        painter.setBrush(QColor(214, 232, 238, 34 + int(22 * breath)))
+        painter.drawRect(QRectF(frame.right() - 1.2, frame.top(), 1.2, max(2.0, right_len)))
+        painter.setBrush(QColor(246, 248, 250, 20 + int(20 * breath)))
+        painter.drawRect(QRectF(frame.left(), frame.bottom() - 1.2, max(2.0, bottom_len), 1.2))
+
+        slots = 9
+        painter.setPen(Qt.PenStyle.NoPen)
+        for index in range(slots):
+            x = frame.left() + frame.width() * index / max(1, slots - 1)
+            hot = index / max(1, slots - 1) <= activity_ratio
+            pulse = (1 + math.sin(self._phase * math.tau + index * 0.77)) / 2
+            painter.setBrush(QColor(246, 248, 250, (54 + int(28 * pulse)) if hot else 18))
+            painter.drawRect(QRectF(x - 1.0, frame.center().y() - 1.0, 2.0, 2.0))
+
+        code_font = QFont(theme.FONT_MONO.split(",")[0].strip(' "'))
+        code_font.setPointSize(6)
+        code_font.setBold(True)
+        painter.setFont(code_font)
+        painter.setPen(QColor(205, 212, 220, 168))
+        painter.drawText(QRectF(rect.left() + 8, rect.top() + 5, 52, 10), Qt.AlignmentFlag.AlignLeft, "YEAR")
+        painter.setPen(QColor(246, 248, 250, 142))
+        painter.drawText(QRectF(rect.right() - 70, rect.top() + 5, 62, 10), Qt.AlignmentFlag.AlignRight, f"{active_days:03d}/365")
+        painter.setPen(QColor(theme.FG_FAINT))
+        painter.drawText(QRectF(rect.left() + 13, rect.bottom() - 17, rect.width() - 26, 10), Qt.AlignmentFlag.AlignCenter, f"SUM {summary_days:02d} · MSG {messages}")
+        painter.end()
+
+
 class HeatmapView(QWidget):
     day_clicked = Signal(str)  # YYYY-MM-DD
 
@@ -1911,6 +1999,8 @@ class CalendarPanel(QWidget):
         title_box.addWidget(title)
         title_box.addWidget(subtitle)
         head.addLayout(title_box, 1)
+        self._completion_aperture = _CalendarCompletionAperture()
+        head.addWidget(self._completion_aperture, 0, Qt.AlignmentFlag.AlignVCenter)
         self._streak_label = QLabel("")
         self._streak_label.setStyleSheet(
             f"background: transparent; color: {theme.FG_DIM}; font-size: 11px; font-family: {theme.FONT_MONO};"
@@ -1953,6 +2043,9 @@ class CalendarPanel(QWidget):
     def uses_calendar_motion_accents(self) -> bool:
         return True
 
+    def uses_completion_aperture_signal(self) -> bool:
+        return True
+
     def showEvent(self, event):  # noqa: N802 - Qt override
         super().showEvent(event)
         self._sync_ambient_timer()
@@ -1969,6 +2062,7 @@ class CalendarPanel(QWidget):
 
     def set_animation_phase(self, phase: float) -> None:
         self._ambient_phase = float(phase or 0.0) % 1.0
+        self._completion_aperture.set_animation_phase(self._ambient_phase)
         self.update()
 
     def _advance_ambient(self) -> None:
@@ -2044,6 +2138,7 @@ class CalendarPanel(QWidget):
         self._session_metric.set_value(str(metrics["sessions"]))
         self._message_metric.set_value(str(metrics["messages"]))
         self._summary_metric.set_value(str(metrics["summary_days"]))
+        self._completion_aperture.set_metrics(metrics)
         self._metric_rail.setAccessibleDescription(
             f"{metrics['active_days']} 个活跃复盘日, "
             f"{metrics['sessions']} 个复盘会话, "

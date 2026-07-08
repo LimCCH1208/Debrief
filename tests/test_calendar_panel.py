@@ -96,9 +96,16 @@ def test_calendar_panel_updates_replay_signal(monkeypatch) -> None:
         assert panel._signal_strip.accessibleName() == "复盘历史信号带"
         assert panel.uses_calendar_black_field()
         assert panel.uses_calendar_motion_accents()
+        assert panel.uses_completion_aperture_signal()
         assert panel._ambient_timer.isActive()
         panel.set_animation_phase(0.37)
         assert panel._ambient_phase == 0.37
+        assert panel._completion_aperture._phase == 0.37
+        assert panel._completion_aperture.accessibleName() == "年度复盘完成度信号"
+        assert panel._completion_aperture.uses_source_ports()
+        assert panel._completion_aperture.uses_completion_aperture_signal()
+        assert "活跃 2/365 天" in panel._completion_aperture.accessibleDescription()
+        assert "38 条消息证据" in panel._completion_aperture.accessibleDescription()
         assert panel._signal_strip.uses_source_ports()
         assert panel._metric_rail.accessibleName() == "复盘摘要索引带"
         assert panel._metric_rail.uses_source_ports()
@@ -164,6 +171,7 @@ def test_calendar_panel_empty_history_respects_reduce_motion(monkeypatch) -> Non
         assert panel._empty_trail.isVisible()
         assert not panel._empty_trail._signal._timer.isActive()
         assert not panel._ambient_timer.isActive()
+        assert "活跃 0/365 天" in panel._completion_aperture.accessibleDescription()
     finally:
         panel.close()
 
@@ -322,8 +330,10 @@ def test_calendar_panel_source_ports_do_not_use_round_glow_language() -> None:
     assert "_paint_calendar_black_field" in source
     assert "_paint_calendar_signal_specks" in source
     assert "_paint_calendar_wire_volume" in source
+    assert "_CalendarCompletionAperture" in source
     assert "uses_calendar_black_field" in source
     assert "uses_calendar_motion_accents" in source
+    assert "uses_completion_aperture_signal" in source
     assert "uses_replay_coordinate" in source
     assert "#111316" not in source
     assert "#2B3037" not in source
