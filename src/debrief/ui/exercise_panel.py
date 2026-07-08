@@ -28,6 +28,7 @@ from PySide6.QtWidgets import (
 from . import theme
 from .agent_discovery_view import _PixelLabel, _draw_pixel_text, _pixel_text_size
 from .code_editor import CodeEditor  # v0.3c: IDE-grade 编辑器
+from .visual_helpers import paint_micro_scene_accents
 
 
 _FORBIDDEN_TOKENS = [
@@ -1386,6 +1387,9 @@ class ExercisePanel(QWidget):
     def uses_practice_motion_accents(self) -> bool:
         return True
 
+    def uses_shared_micro_scene_accents(self) -> bool:
+        return True
+
     def showEvent(self, event):  # noqa: N802 - Qt override
         super().showEvent(event)
         self._sync_ambient_timer()
@@ -1430,6 +1434,16 @@ class ExercisePanel(QWidget):
         _paint_practice_black_field(painter, rect, phase)
         content = rect.adjusted(10, 10, -10, -10)
         _paint_practice_signal_specks(painter, content, phase)
+        paint_micro_scene_accents(
+            painter,
+            content.adjusted(6, 8, -6, -8),
+            phase + 0.37,
+            density=16,
+            tone=theme.ACCENT_CYAN,
+            signal_alpha=8,
+            prism=False,
+            scan=True,
+        )
         if content.width() > 360 and content.height() > 300:
             _paint_practice_wire_volume(
                 painter,

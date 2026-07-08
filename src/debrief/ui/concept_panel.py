@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (
 )
 
 from . import theme
+from .visual_helpers import paint_micro_scene_accents
 
 
 _STATUS_LABEL = {"pending": "待学", "learning": "学习中", "mastered": "已掌握"}
@@ -794,6 +795,9 @@ class ConceptPanel(QWidget):
     def uses_source_ports(self) -> bool:
         return True
 
+    def uses_shared_micro_scene_accents(self) -> bool:
+        return True
+
     def showEvent(self, event):  # noqa: N802 - Qt override
         super().showEvent(event)
         self._sync_ambient_timer()
@@ -828,8 +832,19 @@ class ConceptPanel(QWidget):
         painter.fillRect(rect, QColor(_CONCEPT_BLACK))
 
         inset = rect.adjusted(6, 8, -6, -8)
+        phase = 0.0 if theme.reduce_motion_enabled() else self._phase
+        paint_micro_scene_accents(
+            painter,
+            inset,
+            phase + 0.18,
+            density=18,
+            tone=theme.ACCENT_CYAN,
+            signal_alpha=9,
+            prism=True,
+            scan=True,
+        )
         horizon = inset.top() + inset.height() * 0.47
-        vanishing = QPointF(inset.left() + inset.width() * (0.46 + math.sin(self._phase * math.pi * 2) * 0.015), horizon)
+        vanishing = QPointF(inset.left() + inset.width() * (0.46 + math.sin(phase * math.pi * 2) * 0.015), horizon)
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.setPen(QPen(QColor(255, 255, 255, 7), 1))
         for index in range(6):
@@ -844,16 +859,16 @@ class ConceptPanel(QWidget):
         for index in range(1, samples + 1):
             t = index / samples
             x = inset.left() + 18 + (inset.width() - 36) * t
-            wave = math.sin((t * 1.4 + self._phase) * math.pi * 2)
+            wave = math.sin((t * 1.4 + phase) * math.pi * 2)
             y = rail_top + 42 + wave * 9.0 * math.sin(math.pi * t)
             path.lineTo(QPointF(x, y))
         painter.setPen(QPen(_alpha(theme.DEBT_SECONDARY, 23), 1.0))
         painter.drawPath(path)
 
         for index, tone in enumerate((theme.FG_DIM, theme.STATUS_LEARNING, theme.STATUS_MASTERED)):
-            t = ((self._phase * 0.38) + index * 0.31) % 1.0
+            t = ((phase * 0.38) + index * 0.31) % 1.0
             x = inset.left() + 18 + (inset.width() - 36) * t
-            wave = math.sin((t * 1.4 + self._phase) * math.pi * 2)
+            wave = math.sin((t * 1.4 + phase) * math.pi * 2)
             y = rail_top + 42 + wave * 9.0 * math.sin(math.pi * t)
             _paint_signal_pixel(painter, QPointF(x, y), 4.2 + index * 0.5, _alpha(tone, 56))
 

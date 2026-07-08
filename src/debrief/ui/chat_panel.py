@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (
 from . import theme
 from .agent_discovery_view import _PixelLabel, _draw_pixel_text, _pixel_text_size
 from .explanation_card import ExplanationField
+from .visual_helpers import paint_micro_scene_accents
 
 
 class StreamWorker(QObject):
@@ -1281,6 +1282,9 @@ class ChatPanel(QWidget):
     def uses_replay_motion_accents(self) -> bool:
         return True
 
+    def uses_shared_micro_scene_accents(self) -> bool:
+        return True
+
     def paintEvent(self, event):  # noqa: N802 - Qt override
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
@@ -1288,12 +1292,23 @@ class ChatPanel(QWidget):
         content = rect.adjusted(8, 8, -8, -8)
         self._paint_replay_black_field(painter, content)
         self._paint_replay_motion_accents(painter, content)
+        phase = 0.0 if theme.reduce_motion_enabled() else self._ambient_phase
+        paint_micro_scene_accents(
+            painter,
+            content.adjusted(12, 10, -12, -14),
+            phase + 0.24,
+            density=16,
+            tone=theme.ACCENT_CYAN,
+            signal_alpha=8,
+            prism=True,
+            scan=True,
+        )
 
         spacing = 42
-        phase_px = int(self._ambient_phase * spacing)
+        phase_px = int(phase * spacing)
         for x in range(int(content.left()) - spacing + phase_px, int(content.right()) + spacing, spacing):
             for y in range(int(content.top()) + 6, int(content.bottom()), spacing):
-                shimmer = (1 + math.sin(self._ambient_phase * math.tau + x * 0.023 + y * 0.017)) / 2
+                shimmer = (1 + math.sin(phase * math.tau + x * 0.023 + y * 0.017)) / 2
                 alpha = 2 + int(shimmer * 5)
                 if (x * 11 + y * 5) % 19 == 0:
                     alpha += 4
@@ -1305,7 +1320,7 @@ class ChatPanel(QWidget):
         route.moveTo(content.left() + 8, y)
         route.cubicTo(
             content.left() + content.width() * 0.36,
-            y - 58 + math.sin(self._ambient_phase * math.tau) * 10,
+            y - 58 + math.sin(phase * math.tau) * 10,
             content.left() + content.width() * 0.68,
             y + 62,
             content.right() - 12,

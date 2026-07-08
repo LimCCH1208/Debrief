@@ -968,7 +968,7 @@ class InlineReviewWidget(QFrame):
 
     def append_error(self, message: str) -> None:
         self._answer.setVisible(False)
-        self._set_status("失败", _NODE_WARN)
+        self._set_status("需重试", _NODE_WARN)
         self._answer_label.setText("这次没有完成，可以重试或回到复盘流")
         self._signal.stop()
         self._input_slot.set_state("error")

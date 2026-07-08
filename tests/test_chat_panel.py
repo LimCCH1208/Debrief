@@ -43,6 +43,7 @@ def test_chat_panel_composer_scope_and_send(monkeypatch) -> None:
         assert panel._composer.uses_source_ports()
         assert panel.uses_replay_black_field()
         assert panel.uses_replay_motion_accents()
+        assert panel.uses_shared_micro_scene_accents()
         assert panel._composer_route.uses_source_ports()
         assert panel._input_shell.uses_source_ports()
         assert panel._send_btn.uses_source_port()
@@ -310,9 +311,11 @@ def test_chat_panel_replay_signal_uses_hard_source_trace_language() -> None:
     assert "_paint_replay_black_field" in source
     assert "_paint_replay_motion_accents" in source
     assert "_paint_replay_wire_space" in source
+    assert "paint_micro_scene_accents" in source
     assert "_ReplayLedgerView" in source
     assert "uses_replay_black_field" in source
     assert "uses_replay_motion_accents" in source
+    assert "uses_shared_micro_scene_accents" in source
     assert "uses_evidence_review_prompt" in source
     assert "把复盘提问绑定到这行代码" in source
     assert "代码证据复盘输入框" in source

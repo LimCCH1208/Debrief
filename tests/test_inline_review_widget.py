@@ -87,7 +87,7 @@ def test_inline_review_widget_question_lifecycle(monkeypatch) -> None:
         assert widget._input.placeholderText() == "继续复盘这一段"
 
         widget.append_error("网络断开")
-        assert widget._status_label.text() == "失败"
+        assert widget._status_label.text() == "需重试"
         assert widget._submit_btn.text() == "重试"
         assert not widget._signal.isVisible()
         assert not widget._signal._timer.isActive()
@@ -140,6 +140,7 @@ def test_inline_review_source_ports_do_not_use_round_glow_language() -> None:
         "回答中",
         "回答会",
         "段落复盘回答",
+        'self._set_status("失败"',
     )
     for term in banned_terms:
         assert term not in source

@@ -27,6 +27,7 @@ def test_concept_panel_ledger_counts_and_signals(monkeypatch) -> None:
     try:
         panel.set_concepts([])
         assert panel.uses_source_ports()
+        assert panel.uses_shared_micro_scene_accents()
         assert panel._empty_state.isVisible()
         assert panel._empty_state.accessibleName() == "概念索引空状态"
         assert panel._empty_state.uses_source_ports()
@@ -115,6 +116,8 @@ def test_concept_panel_source_ports_do_not_use_round_visual_language() -> None:
         assert term not in source
     assert "_paint_source_scan_spine" in source
     assert "uses_source_ports" in source
+    assert "paint_micro_scene_accents" in source
+    assert "uses_shared_micro_scene_accents" in source
 
 
 def test_concept_panel_ambient_respects_reduce_motion(monkeypatch) -> None:

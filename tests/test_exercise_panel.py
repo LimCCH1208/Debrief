@@ -112,6 +112,7 @@ def test_exercise_panel_updates_verification_states(monkeypatch) -> None:
         assert panel._sandbox_bench.accessibleDescription() == "练习验证台运行未通过"
         assert panel.uses_practice_black_field()
         assert panel.uses_practice_motion_accents()
+        assert panel.uses_shared_micro_scene_accents()
         assert panel._ambient_timer.isActive()
         panel.set_animation_phase(0.42)
         assert panel._ambient_phase == 0.42
@@ -183,6 +184,8 @@ def test_exercise_panel_source_ports_do_not_use_round_visual_language() -> None:
     assert "_paint_practice_wire_volume" in source
     assert "uses_practice_black_field" in source
     assert "uses_practice_motion_accents" in source
+    assert "uses_shared_micro_scene_accents" in source
+    assert "paint_micro_scene_accents" in source
     assert "uses_motion_accents" in source
     assert "_paint_source_scan_lines" not in source
     assert "uses_source_ports" in source

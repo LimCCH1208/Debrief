@@ -4,7 +4,7 @@ from __future__ import annotations
 import math
 
 from PySide6.QtCore import QPointF, QRectF, Qt
-from PySide6.QtGui import QColor, QPainter, QPen
+from PySide6.QtGui import QBrush, QColor, QLinearGradient, QPainter, QPen
 
 from . import theme
 
@@ -119,3 +119,60 @@ def paint_wire_prism(
         edge.setAlpha(int(alpha * (0.45 + depth_mix * 0.55)))
         painter.setPen(QPen(edge, 0.46 + (edge_index % 3) * 0.06))
         painter.drawLine(start_point, end_point)
+
+
+def paint_micro_scene_accents(
+    painter: QPainter,
+    rect: QRectF,
+    phase: float,
+    *,
+    tone: str | QColor = "#B7BFC8",
+    density: int = 18,
+    signal_alpha: int = 12,
+    prism: bool = True,
+    scan: bool = True,
+) -> None:
+    """Paint shared low-power specks, sweep light, and optional wire volume."""
+    if rect.width() < 24 or rect.height() < 18:
+        return
+
+    local_phase = float(phase or 0.0) % 1.0
+    paint_ambient_specks(
+        painter,
+        rect.adjusted(4, 3, -4, -3),
+        local_phase,
+        density=density,
+        tone=tone,
+        signal_alpha=signal_alpha,
+    )
+
+    if scan and rect.width() > 110:
+        sweep_x = rect.left() + rect.width() * ((local_phase * 0.72 + 0.14) % 1.0)
+        sweep = QLinearGradient(
+            QPointF(sweep_x - rect.width() * 0.16, rect.top() + 1.0),
+            QPointF(sweep_x + rect.width() * 0.16, rect.bottom() - 1.0),
+        )
+        sweep.setColorAt(0.0, QColor(255, 255, 255, 0))
+        sweep.setColorAt(0.50, QColor(214, 232, 238, max(4, signal_alpha + 6)))
+        sweep.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(QBrush(sweep), 0.48))
+        painter.drawLine(
+            QPointF(sweep_x - rect.width() * 0.13, rect.top() + 5.0),
+            QPointF(sweep_x + rect.width() * 0.13, rect.bottom() - 5.0),
+        )
+
+    if prism and rect.width() > 150 and rect.height() > 72:
+        prism_span = min(34.0, max(18.0, min(rect.width(), rect.height()) * 0.16))
+        paint_wire_prism(
+            painter,
+            QRectF(
+                rect.right() - prism_span - 14.0,
+                rect.top() + 11.0,
+                prism_span,
+                prism_span * 0.82,
+            ),
+            local_phase + 0.23,
+            tone=tone,
+            alpha=max(7, signal_alpha),
+        )
