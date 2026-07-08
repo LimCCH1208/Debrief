@@ -29,7 +29,11 @@ from .code_panel import CodeView
 from .debt_map import score_from_lesson
 from .inline_review_widget import InlineReviewWidget, _mini_md_to_html
 from .thinking_indicator import ThinkingIndicator
-from .visual_helpers import section_title_qss
+from .visual_helpers import (
+    paint_rotating_wire_geometry,
+    paint_twinkling_star_specks,
+    section_title_qss,
+)
 
 
 _ACTIVATION_KEYS = {
@@ -1990,6 +1994,12 @@ class _StepperProgressAperture(QFrame):
     def uses_micro_field_accents(self) -> bool:
         return True
 
+    def uses_twinkling_star_specks(self) -> bool:
+        return True
+
+    def uses_rotating_wire_geometry(self) -> bool:
+        return True
+
     def set_step(self, index: int) -> None:
         self._current = max(0, min(int(index or 0), self._total - 1))
         self._sync_accessibility()
@@ -2049,6 +2059,14 @@ class _StepperProgressAperture(QFrame):
             alpha=4 + int(breath * 4),
             density=5,
         )
+        paint_twinkling_star_specks(
+            painter,
+            rect.adjusted(12.0, 8.0, -12.0, -9.0),
+            self._phase + progress * 0.19,
+            density=7,
+            tone="#D6E8EE",
+            signal_alpha=7 + int(breath * 6),
+        )
         _paint_wire_prism(
             painter,
             QPointF(rect.right() - 18.0, rect.center().y() + 1.5),
@@ -2056,6 +2074,13 @@ class _StepperProgressAperture(QFrame):
             height=9.5,
             phase=(self._phase + progress * 0.31) % 1.0,
             alpha=8 + int(breath * 7),
+        )
+        paint_rotating_wire_geometry(
+            painter,
+            QRectF(rect.right() - 34.0, rect.top() + 11.0, 17.0, 14.0),
+            self._phase + progress * 0.23,
+            tone="#D6E8EE",
+            alpha=5 + int(breath * 5),
         )
 
         _paint_corner_frame(
@@ -2213,6 +2238,12 @@ class _LessonSignalMap(QFrame):
     def uses_dimensional_source_motion(self) -> bool:
         return True
 
+    def uses_twinkling_star_specks(self) -> bool:
+        return True
+
+    def uses_rotating_wire_geometry(self) -> bool:
+        return True
+
     def sizeHint(self) -> QSize:
         return QSize(386 if not self._compact else 224, 196 if not self._compact else 116)
 
@@ -2242,6 +2273,14 @@ class _LessonSignalMap(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
         self._paint_black_field_grazing(painter, rect, phase=self._phase)
+        paint_twinkling_star_specks(
+            painter,
+            rect.adjusted(14.0, 15.0, -14.0, -12.0),
+            self._phase + (0.11 if self._compact else 0.07),
+            density=15 if not self._compact else 9,
+            tone="#D6E8EE",
+            signal_alpha=11 if not self._compact else 7,
+        )
 
         _draw_pixel_text(
             painter,
@@ -2291,6 +2330,18 @@ class _LessonSignalMap(QFrame):
             height=radius * (1.50 if not self._compact else 1.22),
             phase=self._phase,
             alpha=36 if not self._compact else 22,
+        )
+        paint_rotating_wire_geometry(
+            painter,
+            QRectF(
+                inner.right() - radius * 1.42,
+                inner.top() + radius * 0.18,
+                radius * 1.02,
+                radius * 0.82,
+            ),
+            self._phase + 0.27,
+            tone="#D6E8EE",
+            alpha=11 if not self._compact else 7,
         )
 
         source_field = QRectF(center.x() - radius * 1.56, center.y() - radius * 0.94, radius * 3.12, radius * 1.88)

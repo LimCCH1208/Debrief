@@ -28,6 +28,8 @@ def test_stepper_bar_checkpoint_states(monkeypatch) -> None:
         assert stepper._progress.uses_source_ports()
         assert stepper._progress.uses_breathing_progress_aperture()
         assert stepper._progress.uses_micro_field_accents()
+        assert stepper._progress.uses_twinkling_star_specks()
+        assert stepper._progress.uses_rotating_wire_geometry()
         assert stepper._progress.accessibleDescription() == "课程进度 1/3"
 
         stepper.set_step(1)
@@ -72,8 +74,12 @@ def test_stepper_checkpoint_source_ports_do_not_use_orb_or_material_language() -
     assert "class _StepperProgressAperture" in combined
     assert "uses_breathing_progress_aperture" in combined
     assert "uses_micro_field_accents" in combined
+    assert "uses_twinkling_star_specks" in combined
+    assert "uses_rotating_wire_geometry" in combined
     assert "_paint_signal_specks" in combined
     assert "_paint_wire_prism" in combined
+    assert "paint_twinkling_star_specks" in combined
+    assert "paint_rotating_wire_geometry" in combined
     assert "_port" in combined
     assert "uses_source_port" in combined
 
@@ -114,6 +120,8 @@ def test_lesson_signal_map_uses_source_ports(monkeypatch) -> None:
         assert signal.uses_source_ports()
         assert signal.uses_black_field_grazing()
         assert signal.uses_dimensional_source_motion()
+        assert signal.uses_twinkling_star_specks()
+        assert signal.uses_rotating_wire_geometry()
         assert signal.minimumWidth() >= 340
         assert signal.minimumHeight() >= 172
         signal.set_animation_phase(0.37)
@@ -462,8 +470,12 @@ def test_lesson_cockpit_source_nodes_do_not_use_round_or_pill_language() -> None
     assert "_paint_black_field_grazing" in combined
     assert "uses_black_field_grazing" in combined
     assert "uses_dimensional_source_motion" in combined
+    assert "uses_twinkling_star_specks" in combined
+    assert "uses_rotating_wire_geometry" in combined
     assert "_paint_signal_specks" in combined
     assert "_paint_wire_prism" in combined
+    assert "paint_twinkling_star_specks" in combined
+    assert "paint_rotating_wire_geometry" in combined
     assert "drawRect(core)" in combined
     assert "_part_node" in combined
     assert "_duration_node" in combined
