@@ -24,6 +24,7 @@ from ..engine import project_namer
 from . import theme
 from .debt_map import repair_order, score_from_project_index
 from .project_intake_signal import ProjectIntakeSignal
+from .visual_helpers import paint_ambient_specks, paint_wire_prism
 
 
 _DIAGNOSIS_AXES = (
@@ -83,6 +84,25 @@ def _latest_active(projects: list[AgentProject]) -> str:
         return "暂无项目"
     latest = max((p.last_active for p in projects if p.last_active), default="")
     return f"最近 {_short_date(latest)}" if latest else "最近未记录"
+
+
+def _agent_memory_queue(projects: list[AgentProject], *, limit: int = 3) -> list[dict[str, str]]:
+    ordered = sorted(
+        list(projects or []),
+        key=lambda project: project.last_active or "",
+        reverse=True,
+    )
+    if not ordered:
+        return [{"state": "WAIT", "name": "等待项目", "date": "SOURCE"}]
+    rows: list[dict[str, str]] = []
+    for index, project in enumerate(ordered[:max(1, limit)]):
+        state = "READY" if index == 0 else "MEM"
+        rows.append({
+            "state": state,
+            "name": _clip_line(project.name or Path(project.path).name or "project", 18),
+            "date": _short_date(project.last_active),
+        })
+    return rows
 
 
 def _with_alpha(color: str | QColor, alpha: int) -> QColor:
@@ -3265,6 +3285,8 @@ class AgentSourceCell(QFrame):
         self._agent = agent
         self._active = False
         self._hovered = False
+        self._phase = 0.0
+        self._memory_queue = _agent_memory_queue(agent.projects)
         self._glyph: _AgentGlyph | None = None
         self._source_rail: _AgentSourceRail | None = None
         self._count_ring: _AgentProjectCountRing | None = None
@@ -3273,8 +3295,9 @@ class AgentSourceCell(QFrame):
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setStyleSheet("AgentSourceCell { background: transparent; border: none; }")
         self.setAccessibleName(f"AI 来源: {agent.name}")
+        queue_summary = " / ".join(row["name"] for row in self._memory_queue[:2])
         self.setAccessibleDescription(
-            f"{_agent_blurb(agent)}; {agent.project_count} 个项目; {_latest_active(agent.projects)}"
+            f"{_agent_blurb(agent)}; {agent.project_count} 个项目; {_latest_active(agent.projects)}; 记忆队列 {queue_summary}"
         )
         self._build(agent)
         self._refresh_style()
@@ -3334,6 +3357,19 @@ class AgentSourceCell(QFrame):
 
     def uses_expanded_source_tile(self) -> bool:
         return True
+
+    def uses_live_memory_queue(self) -> bool:
+        return True
+
+    def uses_shared_dynamic_accents(self) -> bool:
+        return True
+
+    def memory_queue_snapshot(self) -> list[dict[str, str]]:
+        return [dict(row) for row in self._memory_queue]
+
+    def set_animation_phase(self, phase: float) -> None:
+        self._phase = float(phase or 0.0) % (math.pi * 2)
+        self.update()
 
     def _refresh_style(self) -> None:
         self.update()
@@ -3421,6 +3457,15 @@ class AgentSourceCell(QFrame):
                     painter.drawRect(QRectF(gx, gy, 1.0, 1.0))
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
 
+        paint_ambient_specks(
+            painter,
+            rect.adjusted(28, 18, -22, -32),
+            0.11 if theme.reduce_motion_enabled() else (self._phase / math.tau + _agent_signature_seed(self._agent_id) / 17.0),
+            density=18 if lift else 12,
+            tone=accent,
+            signal_alpha=12 if lift else 7,
+        )
+
         if lift:
             local_wash = QLinearGradient(
                 QPointF(rect.left() + 8, rect.top() + 12),
@@ -3477,6 +3522,8 @@ class AgentSourceCell(QFrame):
             painter.setPen(QPen(QColor(255, 255, 255, 24 if lift else 12), 0.48))
             painter.drawLine(QPointF(mark_x, center_line_y - 4.0), QPointF(mark_x, center_line_y + 4.0))
 
+        self._paint_memory_queue_readout(painter, rect, accent, lift=lift)
+
         _paint_source_scan_spine(
             painter,
             rect,
@@ -3498,6 +3545,81 @@ class AgentSourceCell(QFrame):
 
         painter.end()
         super().paintEvent(event)
+
+    def _paint_memory_queue_readout(
+        self,
+        painter: QPainter,
+        rect: QRectF,
+        accent: QColor,
+        *,
+        lift: bool,
+    ) -> None:
+        queue_rect = QRectF(rect.right() - 180.0, rect.bottom() - 83.0, 156.0, 43.0)
+        if queue_rect.left() < rect.left() + 214.0:
+            return
+
+        painter.save()
+        panel = QLinearGradient(queue_rect.topLeft(), queue_rect.bottomRight())
+        panel.setColorAt(0.0, QColor(255, 255, 255, 5 if lift else 2))
+        panel.setColorAt(0.42, _with_alpha(accent, 6 if lift else 2))
+        panel.setColorAt(1.0, QColor(0, 0, 0, 0))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QBrush(panel))
+        painter.drawRect(queue_rect)
+
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(QColor(255, 255, 255, 20 if lift else 10), 0.52))
+        _paint_field_brackets(
+            painter,
+            queue_rect.adjusted(0.5, 0.5, -0.5, -0.5),
+            color=QColor(246, 248, 250, 32 if lift else 16),
+            length=7.0,
+            width=0.48,
+        )
+
+        _draw_pixel_text(
+            painter,
+            QPointF(queue_rect.left() + 6.0, queue_rect.top() + 5.0),
+            "MEMORY QUEUE",
+            scale=1,
+            color=_with_alpha(theme.FG_FAINT, 124 if lift else 82),
+        )
+        paint_wire_prism(
+            painter,
+            QRectF(queue_rect.right() - 27.0, queue_rect.top() + 5.0, 17.0, 15.0),
+            (_agent_signature_seed(self._agent_id) / 17.0) + (0.0 if theme.reduce_motion_enabled() else self._phase / math.tau),
+            tone=accent,
+            alpha=12 if lift else 7,
+        )
+
+        mono = theme.FONT_MONO.split(",")[0].strip(' "')
+        font = QFont()
+        font.setFamily(mono)
+        font.setPointSize(7)
+        painter.setFont(font)
+        for index, row in enumerate(self._memory_queue[:2]):
+            y = queue_rect.top() + 20.0 + index * 12.0
+            hot = row["state"] == "READY"
+            point_alpha = 112 if hot and lift else 72 if hot else 40
+            _paint_signal_pixel(
+                painter,
+                QPointF(queue_rect.left() + 8.0, y + 4.0),
+                2.2 if hot else 1.6,
+                _with_alpha(accent if hot else theme.FG_DIM, point_alpha),
+            )
+            painter.setPen(QColor(theme.FG if hot and lift else theme.FG_DIM))
+            painter.drawText(
+                QRectF(queue_rect.left() + 15.0, y - 2.0, 86.0, 10.0),
+                Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+                row["name"],
+            )
+            painter.setPen(QColor(theme.FG_FAINT))
+            painter.drawText(
+                QRectF(queue_rect.right() - 50.0, y - 2.0, 44.0, 10.0),
+                Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
+                row["date"],
+            )
+        painter.restore()
 
     def mousePressEvent(self, ev):
         if ev.button() == Qt.MouseButton.LeftButton:
@@ -3550,6 +3672,8 @@ class AgentDiscoveryView(QWidget):
         if self._reduced_motion:
             return
         self._phase = (self._phase + 0.010) % (math.pi * 2)
+        for cell in self._source_cells.values():
+            cell.set_animation_phase(self._phase)
         self.update()
 
     def uses_agentic_black_field(self) -> bool:

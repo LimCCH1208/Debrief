@@ -126,7 +126,12 @@ def test_agent_discovery_source_fields_do_not_use_orbit_or_glow_language() -> No
     assert "_paint_agentic_black_field" in source
     assert "_paint_signal_specks" in source
     assert "_paint_wire_volume" in source
+    assert "paint_ambient_specks" in source
+    assert "paint_wire_prism" in source
+    assert "_agent_memory_queue" in source
     assert "uses_micro_motion_details" in source
+    assert "uses_live_memory_queue" in source
+    assert "uses_shared_dynamic_accents" in source
     assert "grazing" in source
     assert "uses_source_ports" in source
     assert "uses_source_lattice" in source
@@ -280,7 +285,15 @@ def test_agent_source_cell_exposes_source_rail(monkeypatch, tmp_path) -> None:
         assert cell.width() == 520
         assert cell.height() == 236
         assert cell.uses_expanded_source_tile()
+        assert cell.uses_live_memory_queue()
+        assert cell.uses_shared_dynamic_accents()
         assert cell.accessibleName() == "AI 来源: Claude Code"
+        assert "记忆队列 debrief" in cell.accessibleDescription()
+        assert cell.memory_queue_snapshot()[0] == {
+            "state": "READY",
+            "name": "debrief",
+            "date": "2026-07-06",
+        }
         assert glyph.accessibleName() == "claude_code AI 记忆源节点"
         assert "点阵源栅格" in glyph.accessibleDescription()
         assert "掠光黑场" in glyph.accessibleDescription()
@@ -303,6 +316,8 @@ def test_agent_source_cell_exposes_source_rail(monkeypatch, tmp_path) -> None:
         assert glyph._hovered
         glyph.set_hovered(False)
         assert not glyph._hovered
+        cell.set_animation_phase(1.2)
+        assert round(cell._phase, 1) == 1.2
         cell.set_active(True)
         assert "当前来源" in ring.accessibleDescription()
         assert "已选中" in rail.accessibleDescription()
@@ -358,7 +373,9 @@ def test_agent_source_cell_uses_extensible_agent_profiles(monkeypatch, tmp_path)
         assert _agent_blurb(agent) == "代理编码记忆"
         assert cell.accessibleName() == "AI 来源: Qoder"
         assert "代理编码记忆" in cell.accessibleDescription()
+        assert "记忆队列 qoder-lab" in cell.accessibleDescription()
         assert "最近 2026-07-08" in cell.accessibleDescription()
+        assert cell.memory_queue_snapshot()[0]["name"] == "qoder-lab"
     finally:
         cell.close()
 
