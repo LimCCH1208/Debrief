@@ -13,7 +13,7 @@ import platform
 
 
 # ---------- 颜色 token ----------
-BG_DEEPEST  = "#000000"   # Nothing/Vercel black-field window base
+BG_DEEPEST  = "#030403"   # graphite black-field window base; avoids dead pure black
 BG          = BG_DEEPEST  # 兼容旧引用
 BG_PANEL    = "#080908"   # Raycast/Codex sidebar graphite
 BG_SURFACE  = "#0E100E"   # quiet working surface, not pure black

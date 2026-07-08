@@ -45,6 +45,7 @@ def test_curriculum_sidebar_uses_repair_route_rows(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication
 
+    from debrief.ui import theme
     from debrief.ui.curriculum_view import (
         CurriculumView,
         _CurriculumRegenerateCommandButton,
@@ -68,6 +69,8 @@ def test_curriculum_sidebar_uses_repair_route_rows(monkeypatch) -> None:
         assert view._progress.value() == 1
         assert view._progress.maximum() == 3
         assert view._progress.uses_source_ports()
+        assert view._progress.uses_graphite_progress_bow()
+        assert view._progress.minimumWidth() >= 188
         assert isinstance(view._regen_btn, _CurriculumRegenerateCommandButton)
         assert view._regen_btn.accessibleName() == "重新生成课程"
         assert view._regen_btn.uses_source_ports()
@@ -82,6 +85,7 @@ def test_curriculum_sidebar_uses_repair_route_rows(monkeypatch) -> None:
         assert current_row.objectName() == "LessonRouteRow"
         assert current_row._status_label.text() == "当前"
         assert isinstance(current_row._node, _LessonNodeGlyph)
+        assert current_row._node.width() >= 48
         assert current_row._node.accessibleName() == "课程 source-port 02"
         assert current_row._node.uses_source_port()
         assert "source-port" in current_row._node.accessibleDescription()
@@ -103,7 +107,10 @@ def test_curriculum_sidebar_uses_repair_route_rows(monkeypatch) -> None:
             if isinstance(view._sidebar.item(i), _LessonListItem)
         ]
         assert len(lesson_items) == 3
+        assert all(item.sizeHint().height() >= 98 for item in lesson_items)
         assert all(view._sidebar.itemWidget(item) is not None for item in lesson_items)
+        assert view._sidebar.minimumWidth() >= 320
+        assert theme.PANEL_BG_QSS in view._sidebar.styleSheet()
     finally:
         view.close()
 
@@ -207,7 +214,9 @@ def test_curriculum_view_respects_reduce_motion(monkeypatch) -> None:
 
     try:
         assert not view._timer.isActive()
-        assert "rgba(0,0,0,70)" in view._sidebar.styleSheet()
+        from debrief.ui import theme
+
+        assert theme.PANEL_BG_QSS in view._sidebar.styleSheet()
         assert "QSplitter::handle" in view._splitter.styleSheet()
     finally:
         view.close()
@@ -320,6 +329,7 @@ def test_curriculum_view_source_ports_do_not_use_round_visual_language() -> None
     assert "RoundJoin" not in source
     assert "QProgressBar" not in source
     assert "QProgressBar::chunk" not in source
+    assert "uses_graphite_progress_bow" in source
     assert "视图 → 我的 agent" not in source
     assert "底部 Debrief Route" in source
     assert "_paint_source_scan_spine" in source

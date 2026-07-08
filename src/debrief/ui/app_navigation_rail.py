@@ -714,7 +714,7 @@ class AppNavigationRail(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
 
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-        painter.fillRect(self.rect(), QColor(0, 0, 0))
+        painter.fillRect(self.rect(), QColor(theme.BG))
 
         shell = QRectF(rect.left() + 8.0, rect.top() + 3.0, rect.width() - 16.0, rect.height() - 6.0)
         field = QLinearGradient(QPointF(shell.left(), shell.top()), QPointF(shell.right(), shell.bottom()))

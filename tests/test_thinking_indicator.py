@@ -57,6 +57,50 @@ def test_thinking_indicator_shows_generation_stage_rail(monkeypatch) -> None:
         indicator.close()
 
 
+def test_thinking_indicator_queue_tracks_backend_progress(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.thinking_indicator import ThinkingIndicator, _GenerationSignalCore
+
+    app = QApplication.instance() or QApplication([])
+    indicator = ThinkingIndicator()
+    indicator.start("lesson_detail", start_ts=time.time() - 4)
+    event = {
+        "task": "lesson_detail",
+        "active_index": 2,
+        "title": "DeepSeek 正在生成本课内容",
+        "message": "已接收 1200 字符, 正在拼接讲解、证据引用和练习。",
+        "model": "deepseek/deepseek-v4-pro",
+        "chars": 1200,
+        "queue": [
+            {"code": "01", "label": "读取证据", "state": "done"},
+            {"code": "02", "label": "连接 DeepSeek", "state": "done"},
+            {"code": "03", "label": "生成讲解", "state": "active"},
+            {"code": "04", "label": "解析缓存", "state": "pending"},
+        ],
+    }
+    indicator.apply_generation_progress(event)
+    app.processEvents()
+
+    try:
+        signal_core = indicator.findChildren(_GenerationSignalCore)[0]
+        assert signal_core.uses_realtime_queue()
+        assert signal_core.queue_snapshot()[2] == {
+            "code": "03",
+            "label": "生成讲解",
+            "state": "active",
+        }
+        assert indicator._stage_rail._active_index == 2
+        assert indicator._stage_rail._stages == ["读取证据", "连接 DeepSeek", "生成讲解", "解析缓存"]
+        assert indicator.current_generation_progress()["chars"] == 1200
+        assert "已接收 1200 字符" in indicator.accessibleDescription()
+    finally:
+        indicator.stop()
+        indicator.close()
+
+
 def test_thinking_indicator_source_ports_do_not_use_round_glow_language() -> None:
     source = (
         Path(__file__).resolve().parents[1] / "src/debrief/ui/thinking_indicator.py"

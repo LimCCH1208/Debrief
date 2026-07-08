@@ -3217,7 +3217,7 @@ class AgentDiscoveryView(QWidget):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect())
-        painter.fillRect(rect, QColor(0, 0, 0))
+        painter.fillRect(rect, QColor(theme.BG))
 
         content = rect.adjusted(30, 20, -30, -20)
         self._paint_agentic_black_field(painter, content)

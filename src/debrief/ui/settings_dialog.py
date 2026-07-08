@@ -820,7 +820,7 @@ class SettingsDialog(QDialog):
         self.setAccessibleName("debrief 模型链路设置")
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, False)
         self.setStyleSheet(
-            f"QDialog#SettingsDialog {{ background: #000000; color: {theme.FG}; }}"
+            f"QDialog#SettingsDialog {{ background: {theme.BG}; color: {theme.FG}; }}"
         )
         self._cfg = config
 
@@ -939,7 +939,7 @@ class SettingsDialog(QDialog):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect())
-        painter.fillRect(rect, QColor(0, 0, 0))
+        painter.fillRect(rect, QColor(theme.BG))
 
         content = rect.adjusted(18, 18, -18, -18)
         painter.setPen(QPen(QColor(255, 255, 255, 10), 1))

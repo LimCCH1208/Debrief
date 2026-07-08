@@ -26,7 +26,7 @@ _ROLE_KIND = Qt.ItemDataRole.UserRole + 3
 _ROLE_LOCATION = Qt.ItemDataRole.UserRole + 4
 _ROLE_SOURCE_INDEX = Qt.ItemDataRole.UserRole + 5
 
-_CONCEPT_BLACK = "#000000"
+_CONCEPT_BLACK = theme.BG
 _CONCEPT_EDGE_SOFT = "rgba(255,255,255,10)"
 
 

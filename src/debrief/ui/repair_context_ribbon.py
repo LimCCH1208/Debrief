@@ -218,7 +218,7 @@ class RepairContextRibbon(QFrame):
         super().paintEvent(event)
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-        painter.fillRect(self.rect(), QColor(0, 0, 0))
+        painter.fillRect(self.rect(), QColor(theme.BG))
         rect = QRectF(self.rect()).adjusted(12.5, 8.5, -12.5, -7.5)
 
         field_wash = QLinearGradient(rect.topLeft(), rect.bottomRight())

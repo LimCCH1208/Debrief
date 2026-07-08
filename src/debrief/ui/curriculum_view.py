@@ -178,7 +178,7 @@ def _paint_source_route_surface(
     edge_alpha: int = 15,
 ) -> None:
     base = QColor(theme.BG_ELEVATED if active else theme.BG_PANEL)
-    base.setAlpha(128 if active else 76)
+    base.setAlpha(174 if active else 112)
     painter.setPen(Qt.PenStyle.NoPen)
     painter.setBrush(base)
     painter.drawRect(rect)
@@ -332,12 +332,12 @@ class _LessonProgressRail(QFrame):
         self._maximum = 100
         self._value = 0
         self._format = "0/0"
-        self.setMinimumSize(142, 28)
-        self.setMaximumWidth(176)
+        self.setMinimumSize(188, 48)
+        self.setMaximumWidth(232)
         self.setStyleSheet("background: transparent; border: none;")
 
     def sizeHint(self) -> QSize:
-        return QSize(164, 28)
+        return QSize(216, 48)
 
     def minimum(self) -> int:
         return self._minimum
@@ -367,6 +367,9 @@ class _LessonProgressRail(QFrame):
     def uses_source_ports(self) -> bool:
         return True
 
+    def uses_graphite_progress_bow(self) -> bool:
+        return True
+
     def paintEvent(self, event):  # noqa: N802 - Qt override
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
@@ -374,29 +377,68 @@ class _LessonProgressRail(QFrame):
 
         _paint_source_route_surface(painter, rect, fill_alpha=3, edge_alpha=9)
 
-        track = QRectF(rect.left() + 10, rect.bottom() - 7.5, rect.width() - 20, 2.4)
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(255, 255, 255, 18))
-        painter.drawRect(track)
-
         minimum = self.minimum()
         maximum = self.maximum()
         span = max(1, maximum - minimum)
         ratio = max(0.0, min(1.0, (self.value() - minimum) / span))
-        if ratio > 0:
-            fill = QRectF(track)
-            fill.setWidth(max(5.0, track.width() * ratio))
-            painter.setBrush(QColor(242, 242, 247, 176))
-            painter.drawRect(fill)
 
-        if 1 < maximum <= 8:
-            for idx in range(maximum):
-                x = track.left() + track.width() * idx / max(1, maximum - 1)
-                completed = idx < self.value()
-                painter.setPen(QPen(QColor(255, 255, 255, 72 if completed else 28), 0.8))
-                painter.setBrush(QColor(255, 255, 255, 150 if completed else 34))
-                size = 4.4 if completed else 3.2
-                painter.drawRect(QRectF(x - size / 2, track.center().y() - size / 2, size, size))
+        bow_left = rect.left() + 13
+        bow_right = rect.right() - 13
+        bow_top = rect.top() + 13
+        bow_span = max(1.0, bow_right - bow_left)
+        samples = 18
+        track_path = QPainterPath()
+        fill_path = QPainterPath()
+        fill_limit = max(1, int(samples * ratio))
+        for idx in range(samples + 1):
+            t = idx / samples
+            x = bow_left + bow_span * t
+            y = bow_top + 9.0 + math.sin(t * math.pi) * -7.0
+            point = QPointF(x, y)
+            if idx == 0:
+                track_path.moveTo(point)
+                fill_path.moveTo(point)
+            else:
+                track_path.lineTo(point)
+                if idx <= fill_limit:
+                    fill_path.lineTo(point)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        track_pen = QLinearGradient(QPointF(bow_left, bow_top), QPointF(bow_right, bow_top))
+        track_pen.setColorAt(0.0, QColor(255, 255, 255, 0))
+        track_pen.setColorAt(0.28, QColor(255, 255, 255, 26))
+        track_pen.setColorAt(0.72, QColor(174, 231, 255, 28))
+        track_pen.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(track_pen), 1.0))
+        painter.drawPath(track_path)
+        if ratio > 0:
+            fill_pen = QLinearGradient(QPointF(bow_left, bow_top), QPointF(bow_right, bow_top))
+            fill_pen.setColorAt(0.0, QColor(255, 255, 255, 42))
+            fill_pen.setColorAt(0.48, QColor(243, 241, 234, 162))
+            fill_pen.setColorAt(1.0, QColor(140, 183, 210, 96))
+            painter.setPen(QPen(QBrush(fill_pen), 1.45))
+            painter.drawPath(fill_path)
+
+        progress_x = bow_left + bow_span * ratio
+        progress_y = bow_top + 9.0 + math.sin(ratio * math.pi) * -7.0
+        _paint_signal_pixel(painter, QPointF(progress_x, progress_y), 3.2, QColor(243, 241, 234, 148))
+
+        track = QRectF(rect.left() + 13, rect.bottom() - 10.0, rect.width() - 26, 1.4)
+        line = QLinearGradient(QPointF(track.left(), track.center().y()), QPointF(track.right(), track.center().y()))
+        line.setColorAt(0.0, QColor(255, 255, 255, 0))
+        line.setColorAt(0.30, QColor(255, 255, 255, 20))
+        line.setColorAt(0.72, QColor(174, 231, 255, 16))
+        line.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(line), 0.72))
+        painter.drawLine(QPointF(track.left(), track.center().y()), QPointF(track.right(), track.center().y()))
+
+        for idx in range(maximum if maximum <= 8 else 4):
+            count = maximum if maximum <= 8 else 4
+            x = track.left() + track.width() * idx / max(1, count - 1)
+            completed = (idx + 1) / max(1, count) <= ratio + 0.001
+            painter.setPen(QPen(QColor(255, 255, 255, 72 if completed else 28), 0.74))
+            painter.setBrush(QColor(255, 255, 255, 140 if completed else 28))
+            size = 4.2 if completed else 2.9
+            painter.drawRect(QRectF(x - size / 2, track.center().y() - size / 2, size, size))
 
         text = self.format() or f"{self.value()}/{maximum}"
         pixel = f"PATH {self.value():02d}/{maximum:02d}"
@@ -410,7 +452,7 @@ class _LessonProgressRail(QFrame):
         painter.setFont(_mono_font(8, QFont.Weight.DemiBold))
         painter.setPen(QColor(theme.FG_DIM))
         painter.drawText(
-            QRectF(rect.left() + 72, rect.top() + 2, rect.width() - 82, 14),
+            QRectF(rect.left() + 80, rect.top() + 2, rect.width() - 90, 14),
             Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
             text,
         )
@@ -445,7 +487,7 @@ class _LessonNodeGlyph(QFrame):
         self._index = index
         self._active = False
         self._hover = False
-        self.setFixedSize(38, 42)
+        self.setFixedSize(48, 54)
         self.setAccessibleName(f"课程 source-port {index + 1:02d}")
         self.setAccessibleDescription(f"课程 source-port 节点: {_status_code(spec.status)}; {_lesson_meta(spec)}")
         self.setStyleSheet("background: transparent;")
@@ -473,7 +515,7 @@ class _LessonNodeGlyph(QFrame):
         tone_color = QColor(tone)
 
         engaged = self._active or self._hover
-        port = QRectF(rect.left() + 3.0, rect.top() + 3.0, rect.width() - 6.0, 28.0)
+        port = QRectF(rect.left() + 4.0, rect.top() + 4.0, rect.width() - 8.0, 36.0)
         if engaged:
             wash = QLinearGradient(port.topLeft(), port.bottomRight())
             wash.setColorAt(0.0, QColor(255, 255, 255, 14 if self._active else 7))
@@ -563,12 +605,12 @@ class _LessonRouteRow(QFrame):
         self.setToolTip(self._tooltip_text())
 
         root = QHBoxLayout(self)
-        root.setContentsMargins(12, 9, 10, 9)
+        root.setContentsMargins(14, 12, 12, 12)
         root.setSpacing(0)
 
         body_wrap = QHBoxLayout()
         body_wrap.setContentsMargins(0, 0, 0, 0)
-        body_wrap.setSpacing(10)
+        body_wrap.setSpacing(12)
 
         self._node = _LessonNodeGlyph(spec, index)
         body_wrap.addWidget(self._node, 0, Qt.AlignmentFlag.AlignTop)
@@ -578,7 +620,7 @@ class _LessonRouteRow(QFrame):
         text_box.setSpacing(4)
         self._title = QLabel(spec.title)
         self._title.setWordWrap(True)
-        self._title.setMaximumHeight(38)
+        self._title.setMaximumHeight(44)
         self._title.setStyleSheet("background: transparent;")
         text_box.addWidget(self._title)
 
@@ -594,7 +636,7 @@ class _LessonRouteRow(QFrame):
         status_box.setSpacing(6)
         self._status_label = QLabel(label)
         self._status_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self._status_label.setFixedWidth(40)
+        self._status_label.setFixedWidth(46)
         self._status_code = _PixelLabel(_status_code(spec.status), scale=1, color=theme.FG_FAINT)
         status_box.addWidget(self._status_label, 0, Qt.AlignmentFlag.AlignHCenter)
         status_box.addWidget(self._status_code, 0, Qt.AlignmentFlag.AlignHCenter)
@@ -631,7 +673,7 @@ class _LessonRouteRow(QFrame):
         )
         self._title.setStyleSheet(
             f"color: {title_color}; background: transparent; "
-            "font-size: 12px; font-weight: 650;"
+            "font-size: 13px; font-weight: 680;"
         )
         self._meta_label.setStyleSheet(
             f"color: {meta_color}; background: transparent; "
@@ -643,7 +685,7 @@ class _LessonRouteRow(QFrame):
             "border: none; border-top: 1px solid rgba(255,255,255,20); "
             "border-bottom: 1px solid rgba(255,255,255,10); "
             f"font-family: {theme.FONT_UI}; "
-            "padding: 3px 3px; font-size: 10px; font-weight: 700;"
+            "padding: 4px 4px; font-size: 10px; font-weight: 720;"
         )
         self.update()
 
@@ -811,7 +853,7 @@ class _LessonListItem(QListWidgetItem):
         self.spec = spec
         self.setText("")
         self.setToolTip(f"{index + 1}. {spec.title}")
-        self.setSizeHint(QSize(0, 76))
+        self.setSizeHint(QSize(0, 98))
 
 
 class _SidebarSignalStrip(QFrame):
@@ -909,36 +951,47 @@ class _SidebarStateField(QFrame):
         top.setContentsMargins(0, 0, 0, 0)
         top.setSpacing(8)
         top.addWidget(_PixelLabel("STATE", scale=1, color=theme.FG_FAINT), 0)
-        status_label = QLabel(status)
-        status_label.setStyleSheet(
+        self._status_label = QLabel(status)
+        self._status_label.setStyleSheet(
             f"color: {color}; background: rgba(255,255,255,12); "
             "border: none; border-top: 1px solid rgba(255,255,255,30); "
             "border-bottom: 1px solid rgba(255,255,255,14); "
             f"font-family: {theme.FONT_UI}; "
             "padding: 3px 7px; font-size: 10px; font-weight: 700;"
         )
-        top.addWidget(status_label, 0)
+        top.addWidget(self._status_label, 0)
         top.addStretch(1)
         root.addLayout(top)
 
         self._signal_strip = _SidebarSignalStrip(tone=tone, active=(tone == "accent"))
         root.addWidget(self._signal_strip)
 
-        title_label = QLabel(title)
-        title_label.setWordWrap(True)
-        title_label.setStyleSheet(
+        self._title_label = QLabel(title)
+        self._title_label.setWordWrap(True)
+        self._title_label.setStyleSheet(
             f"color: {theme.FG}; background: transparent; "
             "font-size: 13px; font-weight: 700;"
         )
-        root.addWidget(title_label)
+        root.addWidget(self._title_label)
 
-        body_label = QLabel(body)
-        body_label.setWordWrap(True)
-        body_label.setStyleSheet(
+        self._body_label = QLabel(body)
+        self._body_label.setWordWrap(True)
+        self._body_label.setStyleSheet(
             f"color: {theme.FG_DIM}; background: transparent; "
             "font-size: 11px; line-height: 145%;"
         )
-        root.addWidget(body_label)
+        root.addWidget(self._body_label)
+
+    def set_progress(self, title: str, body: str, status: str = "DeepSeek") -> None:
+        clean_title = (title or "").strip()
+        clean_body = (body or "").strip()
+        if clean_title:
+            self.setAccessibleName(clean_title)
+            self._title_label.setText(clean_title)
+        if clean_body:
+            self._body_label.setText(clean_body)
+        if status:
+            self._status_label.setText(status)
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
         painter = QPainter(self)
@@ -1417,7 +1470,7 @@ class CurriculumView(QWidget):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect())
-        painter.fillRect(rect, QColor(0, 0, 0))
+        painter.fillRect(rect, QColor(theme.BG))
 
         wash = QLinearGradient(rect.topLeft(), rect.bottomRight())
         wash.setColorAt(0.0, QColor(14, 17, 21, 36))
@@ -1516,8 +1569,8 @@ class CurriculumView(QWidget):
         self._sidebar.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self._sidebar.setTextElideMode(Qt.TextElideMode.ElideRight)
         self._sidebar.setStyleSheet(
-            "QListWidget { background: rgba(0,0,0,70); border: none; "
-            "border-right: 1px solid rgba(255,255,255,10); outline: 0; padding: 12px 10px 12px 12px; }"
+            f"QListWidget {{ background: {theme.PANEL_BG_QSS}; border: none; "
+            "border-right: 1px solid rgba(255,255,255,10); outline: 0; padding: 14px 12px 14px 14px; }"
             "QListWidget::item { background: transparent; border: none; padding: 0; }"
             "QListWidget::item:hover { background: transparent; }"
             "QListWidget::item:selected { background: transparent; }"
@@ -1527,7 +1580,7 @@ class CurriculumView(QWidget):
             "QListWidget QScrollBar::add-line:vertical, QListWidget QScrollBar::sub-line:vertical { height: 0px; }"
             "QListWidget QScrollBar::add-page:vertical, QListWidget QScrollBar::sub-page:vertical { background: transparent; }"
         )
-        self._sidebar.setMinimumWidth(0)
+        self._sidebar.setMinimumWidth(320)
         self._sidebar.itemClicked.connect(self._on_sidebar_clicked)
         self._sidebar.itemActivated.connect(self._on_sidebar_clicked)
         self._splitter.addWidget(self._sidebar)
@@ -1542,7 +1595,7 @@ class CurriculumView(QWidget):
 
         self._splitter.setStretchFactor(0, 1)
         self._splitter.setStretchFactor(1, 3)
-        self._splitter.setSizes([300, 900])
+        self._splitter.setSizes([360, 900])
         self._splitter.setChildrenCollapsible(False)
         outer.addWidget(self._splitter, 1)
 
@@ -1595,6 +1648,23 @@ class CurriculumView(QWidget):
             self._lesson_page.show_loading(
                 text=None, preset="lesson_detail", start_ts=start_ts,
             )
+
+    def apply_generation_progress(self, event: dict | object) -> None:
+        if not isinstance(event, dict):
+            return
+        task = str(event.get("task") or "")
+        lesson_id = str(event.get("lesson_id") or "")
+        if task == "lesson_detail" and lesson_id and lesson_id != self._active_lesson_id:
+            return
+        if task == "skeleton":
+            widget = self._sidebar.itemWidget(self._sidebar.item(0)) if self._sidebar.count() else None
+            if isinstance(widget, _SidebarStateField):
+                widget.set_progress(
+                    str(event.get("title") or "AI 正在设计课程路径"),
+                    str(event.get("message") or ""),
+                    "DeepSeek",
+                )
+        self._lesson_page.apply_generation_progress(event)
 
     def _skeleton_worker_start_ts(self) -> float | None:
         """拿当前 skeleton worker 的 start_ts; 没在跑就 None (从 0 起)."""

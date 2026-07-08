@@ -1784,7 +1784,7 @@ class CalendarPanel(QWidget):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect())
-        painter.fillRect(rect, QColor(0, 0, 0))
+        painter.fillRect(rect, QColor(theme.BG))
 
         content = rect.adjusted(18, 18, -18, -18)
         for x in range(int(content.left()) + 4, int(content.right()), 42):

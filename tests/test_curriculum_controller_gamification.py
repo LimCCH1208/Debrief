@@ -4,9 +4,21 @@ from __future__ import annotations
 class _DummyCurriculumView:
     def __init__(self) -> None:
         self.applied: list[tuple[str, str, str]] = []
+        self.progress_events: list[dict] = []
 
     def apply_grade(self, lesson_id: str, grade: str, feedback: str) -> None:
         self.applied.append((lesson_id, grade, feedback))
+
+    def apply_generation_progress(self, event: dict) -> None:
+        self.progress_events.append(event)
+
+
+class _DummyStatusLabel:
+    def __init__(self) -> None:
+        self.text = ""
+
+    def setText(self, text: str) -> None:  # noqa: N802 - Qt-compatible test double
+        self.text = text
 
 
 class _DummyMainWindow:
@@ -17,6 +29,7 @@ class _DummyMainWindow:
         self._project_id = None
         self._total_xp = 0
         self._home_widget = home_widget
+        self._status_label = _DummyStatusLabel()
 
 
 def test_curriculum_grade_keeps_reward_visible(monkeypatch) -> None:
@@ -41,3 +54,22 @@ def test_curriculum_grade_keeps_reward_visible(monkeypatch) -> None:
     assert mw._total_xp == 10
     assert widget._xp_label.text() == "10 XP"
     assert widget._detail_label.text() == "Clean +20 XP"
+
+
+def test_curriculum_generation_progress_reaches_shell_and_view() -> None:
+    from debrief.app.curriculum_controller import CurriculumController
+
+    mw = _DummyMainWindow(home_widget=None)
+    event = {
+        "task": "lesson_detail",
+        "title": "DeepSeek 正在生成本课内容",
+        "message": "已接收 1200 字符",
+        "model": "deepseek/deepseek-v4-pro",
+        "queue": [{"code": "03", "label": "生成讲解", "state": "active"}],
+    }
+
+    CurriculumController(mw).on_generation_progress(event)
+
+    assert "课程内容: DeepSeek 正在生成本课内容" in mw._status_label.text
+    assert "已接收 1200 字符" in mw._status_label.text
+    assert mw._curriculum_view.progress_events == [event]

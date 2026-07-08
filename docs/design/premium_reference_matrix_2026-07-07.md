@@ -99,6 +99,10 @@ Spline, Vercel, and Nothing without feeling cheap.
   lessons become coordinate rows made from hairline dividers, dim source nodes,
   and sparse evidence marks, while only the current/hovered lesson receives a
   faint surface and cold aperture glow.
+- Curriculum navigation now gives lessons enough room to breathe: the sidebar
+  uses wider graphite route rows, larger source glyphs, and a bowed progress
+  surface so the course path reads like a deliberate learning route rather than
+  a cramped tab list.
 - Curriculum empty/generating/error sidebar states now use `_SidebarStateField`
   source fields rather than state-card/badge-fill language, so the same
   hard-edge diagnostic rail appears before and after lessons are generated.
@@ -226,6 +230,10 @@ Spline, Vercel, and Nothing without feeling cheap.
   charcoal desktop widgets: token surfaces, lists, text inputs, scrollbars, and
   primary/secondary commands share near-black planes, transparent hit targets,
   and restrained hairline intent states.
+- Global dark bases now avoid dead pure black: the shared shell background,
+  major page paints, dialogs, navigation, status rails, and concept ledger use a
+  graphite black-field token so Cursor/Codex-style code surfaces keep visible
+  depth without turning into blue-gray chrome.
 - Codex/Cursor alignment is now explicit across more than the entry page:
   Agent discovery uses a mission-control source field with Codex/Cursor/local
   lanes and one debrief agent core, the selected-project diagnosis surface
@@ -307,6 +315,10 @@ Spline, Vercel, and Nothing without feeling cheap.
   the ThinkingIndicator stage rail, knowledge-DNA signal core, and repair queue
   replace circular bulbs, perspective slabs, and ambient waiting glow with
   black-field source ports, square scan pixels, and thin evidence rails.
+- AI generation queues must be data-bound, not decorative: DeepSeek skeleton,
+  lesson detail, grading, and retry workers emit progress events while they
+  connect, receive chunks, parse JSON, and write cache; ThinkingIndicator,
+  curriculum state copy, and the shell status line subscribe to those events.
 - Replay calendar and day-summary details now use that standard end to end:
   close/regenerate commands, summary metrics, historical signal strip, heatmap
   summary marks, recovery route, single-day evidence rail, and empty trail

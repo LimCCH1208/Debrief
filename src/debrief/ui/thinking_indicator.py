@@ -26,9 +26,9 @@ from . import theme
 from .agent_discovery_view import _PixelLabel, _draw_pixel_text, _pixel_text_size
 
 
-_NODE_DIM = "#777F89"
-_NODE_MID = "#B7BFC8"
-_NODE_HOT = "#F2F5F8"
+_NODE_DIM = theme.FG_FAINT
+_NODE_MID = theme.FG_DIM
+_NODE_HOT = theme.FG
 
 _SIGNAL_AXES = (
     ("path", "路径", "PATH"),
@@ -379,6 +379,7 @@ class _GenerationSignalCore(QFrame):
     def __init__(self, *, compact: bool = False, parent=None):
         super().__init__(parent)
         self._scores: dict[str, int] = {}
+        self._queue_rows: list[dict[str, str]] = []
         self._phase = 0.0
         self._compact = bool(compact)
         self.setAccessibleName("AI 生成信号核心")
@@ -396,6 +397,31 @@ class _GenerationSignalCore(QFrame):
             for key, value in (scores or {}).items()
         }
         self.update()
+
+    def set_realtime_queue(self, rows: list[dict] | tuple[dict, ...]) -> None:
+        normalized: list[dict[str, str]] = []
+        for index, row in enumerate(list(rows or [])[:5]):
+            if not isinstance(row, dict):
+                continue
+            label = str(row.get("label") or row.get("title") or "").strip()
+            if not label:
+                continue
+            state = str(row.get("state") or "pending").strip().lower()
+            if state not in {"done", "active", "pending", "error"}:
+                state = "pending"
+            normalized.append({
+                "code": str(row.get("code") or f"{index + 1:02d}")[:4],
+                "label": label,
+                "state": state,
+            })
+        self._queue_rows = normalized
+        self.update()
+
+    def queue_snapshot(self) -> list[dict[str, str]]:
+        return [dict(row) for row in self._queue_rows]
+
+    def uses_realtime_queue(self) -> bool:
+        return True
 
     def set_compact(self, compact: bool) -> None:
         next_compact = bool(compact)
@@ -631,11 +657,15 @@ class _GenerationSignalCore(QFrame):
             color=_alpha(_NODE_DIM, 170),
         )
 
-        rows = (
-            ("01", "读取证据"),
-            ("02", "连接概念"),
-            ("03", "校验输出"),
-        )
+        row_dicts = self._queue_rows or [
+            {"code": "01", "label": "读取证据", "state": "done"},
+            {"code": "02", "label": "连接概念", "state": "active"},
+            {"code": "03", "label": "校验输出", "state": "pending"},
+        ]
+        rows = [
+            (str(row.get("code", "")), str(row.get("label", "")), str(row.get("state", "pending")))
+            for row in row_dicts
+        ]
         line_x = rect.left() + 8
         top = rect.top() + 25
         bottom = rect.top() + 25 + (len(rows) - 1) * 26
@@ -645,23 +675,26 @@ class _GenerationSignalCore(QFrame):
         font = QFont()
         font.setPointSize(9)
         painter.setFont(font)
-        for index, (code, label) in enumerate(rows):
+        for index, (code, label, state) in enumerate(rows):
             y = top + index * 26
-            active = index == 1
+            active = state == "active"
+            done = state == "done"
+            error = state == "error"
+            tone = theme.ACCENT_CORAL if error else (_NODE_HOT if active else (_NODE_MID if done else _NODE_DIM))
             _paint_signal_pixel(
                 painter,
                 QPointF(line_x, y),
                 3.8 if active else 2.6,
-                _alpha(_NODE_HOT if active else _NODE_DIM, 128 if active else 70),
+                _alpha(tone, 128 if active else 92 if done else 70),
             )
             _draw_pixel_text(
                 painter,
                 QPointF(line_x + 15, y - 8),
                 code,
                 scale=1,
-                color=_alpha(_NODE_HOT if active else _NODE_DIM, 170),
+                color=_alpha(tone, 170),
             )
-            painter.setPen(QColor(theme.FG if active else theme.FG_DIM))
+            painter.setPen(QColor(theme.FG if active else theme.FG_DIM if done else theme.FG_FAINT))
             painter.drawText(QRectF(line_x + 38, y - 10, rect.width() - 42, 18), Qt.AlignmentFlag.AlignLeft, label)
 
         total = sum(self._scores.get(key, 0) for key, _cn, _code in _SIGNAL_AXES)
@@ -733,6 +766,9 @@ class ThinkingIndicator(QFrame):
         self._tips: list[tuple[int, str]] = []
         self._stages: list[str] = []
         self._current_tip_idx = -1
+        self._manual_stage_index: int | None = None
+        self._live_tip = ""
+        self._last_progress_event: dict = {}
 
         self.setStyleSheet("ThinkingIndicator { background: transparent; border: none; }")
         # Expanding+Preferred: 横向拉满父宽, 纵向按内容自适应
@@ -828,6 +864,9 @@ class ThinkingIndicator(QFrame):
         self._subtitle_label.setText(spec["subtitle"])
         self._tips = list(spec["tips"])
         self._stages = list(spec.get("stages", []))
+        self._manual_stage_index = None
+        self._live_tip = ""
+        self._last_progress_event = {}
         self._start_ts = start_ts
         if start_ts is not None:
             self._elapsed = max(0, int(time.time() - start_ts))
@@ -851,6 +890,48 @@ class ThinkingIndicator(QFrame):
             self._dots_timer.stop()
         if self._elapsed_timer.isActive():
             self._elapsed_timer.stop()
+
+    def apply_generation_progress(self, event: dict | object) -> None:
+        if not isinstance(event, dict):
+            return
+        self._last_progress_event = dict(event)
+        title = str(event.get("title") or "").strip()
+        message = str(event.get("message") or "").strip()
+        model = str(event.get("model") or "").strip()
+        chars = event.get("chars")
+        queue = event.get("queue")
+        if title:
+            self._title_label.setText(title)
+        if model:
+            suffix = f" · {chars} chars" if isinstance(chars, int) and chars > 0 else ""
+            self._subtitle_label.setText(f"{model}{suffix}")
+        if message:
+            self._live_tip = message
+            self._tip_label.setText(message)
+        if isinstance(queue, (list, tuple)):
+            self._signal_core.set_realtime_queue(queue)
+            labels = [
+                str(row.get("label") or "").strip()
+                for row in queue
+                if isinstance(row, dict) and str(row.get("label") or "").strip()
+            ]
+            if labels:
+                self._stages = labels
+        if isinstance(event.get("scores"), dict):
+            self._signal_core.set_scores(event["scores"])
+        if event.get("active_index") is not None:
+            try:
+                self._manual_stage_index = int(event["active_index"])
+            except (TypeError, ValueError):
+                self._manual_stage_index = None
+        self._update_stage_rail()
+        accessible = title or "DeepSeek 后台进度"
+        if message:
+            accessible = f"{accessible}; {message}"
+        self.setAccessibleDescription(accessible)
+
+    def current_generation_progress(self) -> dict:
+        return dict(self._last_progress_event)
 
     def _tick_dots(self) -> None:
         self._dots = (self._dots + 1) % 4
@@ -879,11 +960,17 @@ class ThinkingIndicator(QFrame):
         self._elapsed_label.setText(text)
 
     def _update_stage_rail(self) -> None:
-        active = _stage_index_for_elapsed(self._elapsed, self._stages, self._tips)
+        if self._manual_stage_index is None:
+            active = _stage_index_for_elapsed(self._elapsed, self._stages, self._tips)
+        else:
+            active = max(0, min(max(0, len(self._stages) - 1), self._manual_stage_index))
         self._stage_rail.set_state(self._stages, active, self._elapsed)
 
     def _apply_tip(self) -> None:
         """根据 elapsed 找到当前应该显示的 tip."""
+        if self._live_tip:
+            self._tip_label.setText(self._live_tip)
+            return
         target = -1
         for i, (threshold, _) in enumerate(self._tips):
             if self._elapsed >= threshold:

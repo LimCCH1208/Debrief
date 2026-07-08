@@ -143,7 +143,7 @@ class DropZone(QWidget):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect())
 
-        painter.fillRect(rect, QColor(0, 0, 0))
+        painter.fillRect(rect, QColor(theme.BG))
 
         width = rect.width()
         height = rect.height()

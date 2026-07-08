@@ -2898,6 +2898,7 @@ class LessonPage(QWidget):
         self._stepper: _StepperBar | None = None
         self._shake_anims: list[QPropertyAnimation] = []  # 防 GC
         self._entry_anims: list[QPropertyAnimation] = []
+        self._thinking_indicator: ThinkingIndicator | None = None
         self._archive_receipt_field: _ArchiveReceiptField | None = None
         self._action_dock: _LessonActionDock | None = None
         self._assist_field: _LessonAssistField | None = None
@@ -2931,6 +2932,13 @@ class LessonPage(QWidget):
         return True
 
     def _clear(self) -> None:
+        if self._thinking_indicator is not None:
+            try:
+                if isValid(self._thinking_indicator):
+                    self._thinking_indicator.stop()
+            except RuntimeError:
+                pass
+        self._thinking_indicator = None
         for anim in self._entry_anims:
             anim.stop()
         self._entry_anims = []
@@ -2971,12 +2979,26 @@ class LessonPage(QWidget):
         if text is None:
             indicator = ThinkingIndicator()
             indicator.start(preset, start_ts=start_ts)
+            self._thinking_indicator = indicator
             self._v.addWidget(indicator)
         else:
             self._v.addWidget(self._state_panel("等待复盘路径", text, {
                 "path": 4, "concept": 3, "test": 1, "arch": 2, "dep": 2,
             }))
         self._v.addStretch(1)
+
+    def apply_generation_progress(self, event: dict | object) -> None:
+        indicator = self._thinking_indicator
+        if indicator is None:
+            return
+        try:
+            if not isValid(indicator):
+                self._thinking_indicator = None
+                return
+        except RuntimeError:
+            self._thinking_indicator = None
+            return
+        indicator.apply_generation_progress(event)
 
     def show_empty_state(self, text: str = "从左侧选一节课开始") -> None:
         self._clear()

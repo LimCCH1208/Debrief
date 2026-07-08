@@ -118,6 +118,7 @@ class DebtWorker(AsyncWorker):
 
 class CurriculumSkeletonWorker(AsyncWorker):
     """LLM 生成课程骨架."""
+    progress = Signal(object)
     finished_ok = Signal(object)
     finished_err = Signal(str)
 
@@ -143,6 +144,7 @@ class CurriculumSkeletonWorker(AsyncWorker):
             self._concepts, self._user_profile,
             cross_mastered=self._cross_mastered,
             cross_learning=self._cross_learning,
+            progress=self.progress.emit,
         )
 
     def _on_ok(self, curr) -> None:
@@ -157,6 +159,7 @@ class CurriculumSkeletonWorker(AsyncWorker):
 
 class LessonDetailWorker(AsyncWorker):
     """LLM 生成单 lesson 详情."""
+    progress = Signal(object)
     finished_ok = Signal(str, object)
     finished_err = Signal(str, str)
 
@@ -173,6 +176,7 @@ class LessonDetailWorker(AsyncWorker):
         from ..engine import curriculum_planner
         return await curriculum_planner.generate_lesson_detail(
             self._router, self._curr, self._lesson_id, self._profile,
+            progress=self.progress.emit,
         )
 
     def _on_ok(self, detail) -> None:
@@ -187,6 +191,7 @@ class LessonDetailWorker(AsyncWorker):
 
 class GradeWorker(AsyncWorker):
     """LLM 判分."""
+    progress = Signal(object)
     finished_ok = Signal(str, str, str)
     finished_err = Signal(str, str)
 
@@ -201,7 +206,14 @@ class GradeWorker(AsyncWorker):
         from ..engine import curriculum_planner
         return await curriculum_planner.grade_exercise(
             self._router, self._exercise, self._answer,
+            progress=self._emit_progress,
         )
+
+    def _emit_progress(self, event: dict) -> None:
+        if isinstance(event, dict):
+            event = dict(event)
+            event["lesson_id"] = self._lesson_id
+        self.progress.emit(event)
 
     def _on_ok(self, result) -> None:
         grade, fb = result
@@ -213,6 +225,7 @@ class GradeWorker(AsyncWorker):
 
 class ExerciseRetryWorker(AsyncWorker):
     """Task C: 用户答错时, 后台让 LLM 出一道同 type 不同考点的新题."""
+    progress = Signal(object)
     finished_ok = Signal(str, object)   # lesson_key, new_exercise
     finished_err = Signal(str, str)     # lesson_key, error_msg
 
@@ -234,6 +247,7 @@ class ExerciseRetryWorker(AsyncWorker):
         return await curriculum_planner.generate_retry_exercise(
             self._router, self._curr, self._lesson_id,
             self._old_ex, self._answer, self._feedback,
+            progress=self.progress.emit,
         )
 
     def _on_ok(self, new_ex) -> None:

@@ -88,6 +88,7 @@ class CurriculumController:
             mw._concepts or [], profile,
             cross_mastered=cross_mastered, cross_learning=cross_learning,
         )
+        mw._curriculum_worker.progress.connect(self.on_generation_progress)
         mw._curriculum_worker.finished_ok.connect(self.on_skeleton_ok)
         mw._curriculum_worker.finished_err.connect(self.on_skeleton_err)
         mw._curriculum_worker.start()
@@ -139,11 +140,13 @@ class CurriculumController:
             # prefetch 中转 user-facing: 加 marker, finished_ok 时判断
             if not prefetch:
                 setattr(existing, "_user_facing", True)
+                mw._curriculum_view.show_lesson_loading(lesson_id)
             return
         profile = mw._chat_ctrl.build_user_profile()
         from .workers import LessonDetailWorker
         w = LessonDetailWorker(mw._router, mw._curriculum, lesson_id, profile)
         setattr(w, "_user_facing", not prefetch)
+        w.progress.connect(self.on_generation_progress)
         w.finished_ok.connect(self.on_lesson_detail_ok)
         w.finished_err.connect(self.on_lesson_detail_err)
         mw._lesson_workers[lesson_id] = w
@@ -245,10 +248,45 @@ class CurriculumController:
             return
         from .workers import GradeWorker
         w = GradeWorker(mw._router, worker_key, exercise, user_answer)
+        w.progress.connect(self.on_generation_progress)
         w.finished_ok.connect(self.on_grade_ok)
         w.finished_err.connect(self.on_grade_err)
         mw._grade_workers[worker_key] = w
         w.start()
+
+    def on_generation_progress(self, event: object) -> None:
+        if not isinstance(event, dict):
+            return
+        mw = self._mw
+        task = str(event.get("task") or "")
+        title = str(event.get("title") or "").strip()
+        message = str(event.get("message") or "").strip()
+        model = str(event.get("model") or "").strip()
+        if title or message:
+            prefix = "DeepSeek"
+            if task == "skeleton":
+                prefix = "课程路径"
+            elif task == "lesson_detail":
+                prefix = "课程内容"
+            elif task == "grade":
+                prefix = "答案判分"
+            elif task == "retry":
+                prefix = "练习重出"
+            status = f"{prefix}: {title or message}"
+            if title and message:
+                status = f"{status} · {message}"
+            if model:
+                status = f"{status} · {model}"
+            try:
+                mw._status_label.setText(status)
+            except Exception:
+                logger.exception("更新生成状态失败")
+
+        if task in {"skeleton", "lesson_detail"}:
+            try:
+                mw._curriculum_view.apply_generation_progress(event)
+            except Exception:
+                logger.exception("更新课程生成 queue 失败")
 
     def on_grade_ok(self, lesson_id: str, grade: str, feedback: str) -> None:
         mw = self._mw
@@ -365,6 +403,7 @@ class CurriculumController:
             mw._router, lesson_key, mw._curriculum, lesson_id,
             old_exercise, user_answer, feedback_text,
         )
+        w.progress.connect(self.on_generation_progress)
         w.finished_ok.connect(self.on_retry_ok)
         w.finished_err.connect(self.on_retry_err)
         self._retry_workers[lesson_key] = w

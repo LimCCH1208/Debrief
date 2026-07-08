@@ -88,7 +88,7 @@ class ShellStatusFloor(QFrame):
         super().paintEvent(event)
         painter = QPainter(self)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-        painter.fillRect(self.rect(), QColor(0, 0, 0))
+        painter.fillRect(self.rect(), QColor(theme.BG))
 
         top = QLinearGradient(
             QPointF(rect.left() + 18, rect.top() + 0.6),
@@ -178,7 +178,7 @@ class ShellStatusRail(QFrame):
         super().paintEvent(event)
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-        painter.fillRect(self.rect(), QColor(0, 0, 0))
+        painter.fillRect(self.rect(), QColor(theme.BG))
         rect = QRectF(self.rect()).adjusted(8.5, 3.0, -8.5, -3.0)
 
         self._paint_source_floor(painter, rect)

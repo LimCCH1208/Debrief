@@ -623,7 +623,7 @@ class ProjectImportIssueDialog(QDialog):
         self.setMinimumWidth(720)
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, False)
         self.setStyleSheet(
-            f"QDialog {{ background: #000000; color: {theme.FG}; }}"
+            f"QDialog {{ background: {theme.BG}; color: {theme.FG}; }}"
             "QLabel { background: transparent; }"
         )
 
@@ -717,7 +717,7 @@ class ProjectImportIssueDialog(QDialog):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect())
-        painter.fillRect(rect, QColor(0, 0, 0))
+        painter.fillRect(rect, QColor(theme.BG))
 
         field = rect.adjusted(16, 16, -16, -16)
         drift = int((self._rail._phase if hasattr(self, "_rail") else 0.0) * 18)

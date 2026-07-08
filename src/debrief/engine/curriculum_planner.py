@@ -16,6 +16,7 @@ import re
 from dataclasses import asdict, dataclass, field
 from datetime import datetime
 from pathlib import Path
+from typing import Callable
 
 from loguru import logger
 
@@ -74,6 +75,65 @@ CURRICULUM_PROMPT_VERSION = 7  # v7: 去掉数字区间, 改颗粒度铁律 (内
 # - grade: 简短判分, reasoning 帮助有限, 用 flash 省时
 # 若 config.model 本身就是 flash, fast 路径直接退化为 None (用 default)
 FAST_MODEL = "deepseek/deepseek-v4-flash"
+ProgressCallback = Callable[[dict], None]
+
+_PROGRESS_QUEUE_LABELS = {
+    "skeleton": ("扫描证据", "连接 DeepSeek", "接收课表", "解析缓存"),
+    "lesson_detail": ("读取证据", "连接 DeepSeek", "生成讲解", "解析缓存"),
+    "grade": ("读取答案", "DeepSeek 判分", "解析反馈"),
+    "retry": ("读取错题", "DeepSeek 出题", "写回练习"),
+}
+
+
+def _queue_snapshot(task: str, active_index: int) -> list[dict[str, str]]:
+    labels = _PROGRESS_QUEUE_LABELS.get(task, ())
+    active = max(0, min(max(0, len(labels) - 1), int(active_index or 0)))
+    rows = []
+    for index, label in enumerate(labels):
+        if index < active:
+            state = "done"
+        elif index == active:
+            state = "active"
+        else:
+            state = "pending"
+        rows.append({
+            "code": f"{index + 1:02d}",
+            "label": label,
+            "state": state,
+        })
+    return rows
+
+
+def _emit_progress(
+    callback: ProgressCallback | None,
+    *,
+    task: str,
+    active_index: int,
+    title: str,
+    message: str,
+    model: str | None = None,
+    chars: int | None = None,
+    lesson_id: str | None = None,
+) -> None:
+    if callback is None:
+        return
+    event = {
+        "task": task,
+        "active_index": max(0, int(active_index or 0)),
+        "title": title,
+        "message": message,
+        "queue": _queue_snapshot(task, active_index),
+    }
+    if model:
+        event["model"] = model
+    if chars is not None:
+        event["chars"] = max(0, int(chars))
+    if lesson_id:
+        event["lesson_id"] = lesson_id
+    try:
+        callback(event)
+    except Exception:
+        logger.exception("progress callback failed for {}", task)
 
 
 @dataclass
@@ -396,10 +456,24 @@ def _dump_raw_for_debug(stage: str, model: str, raw: str) -> Path | None:
         return None
 
 
-async def _try_skeleton_one(router: LLMRouter, prompt: str, model: str,
-                            max_tokens: int) -> tuple[dict | None, str]:
+async def _try_skeleton_one(
+    router: LLMRouter,
+    prompt: str,
+    model: str,
+    max_tokens: int,
+    progress: ProgressCallback | None = None,
+) -> tuple[dict | None, str]:
     """单次 LLM 调用 + JSON 解析. 返回 (parsed_dict_or_None, raw_text)."""
     chunks: list[str] = []
+    _emit_progress(
+        progress,
+        task="skeleton",
+        active_index=1,
+        title="正在连接 DeepSeek 课程模型",
+        message=f"{model} 已收到课程路径 prompt, 等待流式输出。",
+        model=model,
+    )
+    total_chars = 0
     try:
         async for c in router.ask_with_messages(
             [{"role": "user", "content": prompt}],
@@ -409,10 +483,30 @@ async def _try_skeleton_one(router: LLMRouter, prompt: str, model: str,
             json_mode=True,
         ):
             chunks.append(c)
+            total_chars += len(c or "")
+            if len(chunks) == 1 or total_chars % 1400 < len(c or ""):
+                _emit_progress(
+                    progress,
+                    task="skeleton",
+                    active_index=2,
+                    title="DeepSeek 正在返回课程路径",
+                    message=f"已接收 {total_chars} 字符, 正在拼接 lesson JSON。",
+                    model=model,
+                    chars=total_chars,
+                )
     except Exception as e:
         logger.exception("skeleton LLM 调用 ({}) 失败: {}", model, e)
         return None, ""
     raw = "".join(chunks)
+    _emit_progress(
+        progress,
+        task="skeleton",
+        active_index=3,
+        title="正在解析课程路径 JSON",
+        message=f"DeepSeek 输出完成, 共 {len(raw)} 字符, 正在校验 lesson 结构。",
+        model=model,
+        chars=len(raw),
+    )
     data = _extract_json(raw)
     if not data or "lessons" not in data:
         return None, raw
@@ -427,6 +521,7 @@ async def generate_skeleton(
     user_profile: dict | None = None,
     cross_mastered: list[str] | None = None,
     cross_learning: list[str] | None = None,
+    progress: ProgressCallback | None = None,
 ) -> Curriculum | None:
     """生成 lesson 骨架. 三段 fallback 链:
        1. FAST_MODEL (v4-flash) — 大多数项目 30-60s 出齐
@@ -435,6 +530,13 @@ async def generate_skeleton(
     """
     p = Path(project_path)
     project_name = p.name
+    _emit_progress(
+        progress,
+        task="skeleton",
+        active_index=0,
+        title="正在扫描项目证据",
+        message=f"读取 {project_name} 的文件树、入口代码和概念扫描结果。",
+    )
     file_tree = _build_file_tree(p)
     entry_code = _gather_entry_code(p)
     concept_list = _format_concept_list(concepts)
@@ -454,13 +556,21 @@ async def generate_skeleton(
     )
 
     # Try 1: FAST_MODEL (v4-flash)
-    data, raw = await _try_skeleton_one(router, prompt, FAST_MODEL, 16000)
+    data, raw = await _try_skeleton_one(router, prompt, FAST_MODEL, 16000, progress)
     if data is None:
         _dump_raw_for_debug("skeleton_flash", FAST_MODEL, raw)
         logger.warning("skeleton flash 拿不到合法 JSON ({}字), 尝试 fallback 到 {}",
                        len(raw), router.config.model)
+        _emit_progress(
+            progress,
+            task="skeleton",
+            active_index=1,
+            title="正在切换 DeepSeek 兜底模型",
+            message=f"flash 输出未通过 JSON 校验, 改用 {router.config.model} 重试。",
+            model=router.config.model,
+        )
         # Try 2: config.model (v4-pro) — 同样的 prompt, 更聪明的模型, 同样的质量铁律
-        data, raw2 = await _try_skeleton_one(router, prompt, router.config.model, 16000)
+        data, raw2 = await _try_skeleton_one(router, prompt, router.config.model, 16000, progress)
         if data is None:
             _dump_raw_for_debug("skeleton_pro_fallback", router.config.model, raw2)
             logger.error("skeleton 两次 LLM 调用都拿不到合法 JSON, raw 已 dump")
@@ -503,6 +613,13 @@ async def generate_skeleton(
         generated_at=datetime.now().isoformat(timespec="seconds"),
         skeleton=skeleton,
     )
+    _emit_progress(
+        progress,
+        task="skeleton",
+        active_index=3,
+        title="正在写入课程缓存",
+        message=f"已生成 {len(skeleton)} 个课程节点, 正在落盘并刷新课程路径。",
+    )
     save_curriculum(curr)
     return curr
 
@@ -539,6 +656,7 @@ async def generate_lesson_detail(
     curriculum: Curriculum,
     lesson_id: str,
     user_profile: dict | None = None,
+    progress: ProgressCallback | None = None,
 ) -> LessonDetail | None:
     """LLM 调用 — 给定骨架, 生成 lesson 详情 (content_md + predict output 例题)."""
     spec = next((s for s in curriculum.skeleton if s.id == lesson_id), None)
@@ -546,6 +664,14 @@ async def generate_lesson_detail(
         logger.warning("lesson_id 不存在: {}", lesson_id)
         return None
 
+    _emit_progress(
+        progress,
+        task="lesson_detail",
+        active_index=0,
+        title="正在读取本课证据",
+        message=f"读取 {spec.title} 的概念、前置路径和项目代码片段。",
+        lesson_id=lesson_id,
+    )
     code_snippets = []
     for r in spec.user_code_refs:
         snippet = _read_code_snippet(curriculum.project_path, r.file, r.lines)
@@ -611,6 +737,16 @@ async def generate_lesson_detail(
     user_msg = prompt + "\n\n【lesson 涉及的真实代码片段】\n" + ("\n\n".join(code_snippets) or "(无)")
 
     chunks: list[str] = []
+    _emit_progress(
+        progress,
+        task="lesson_detail",
+        active_index=1,
+        title="正在连接 DeepSeek 讲解模型",
+        message=f"{router.config.model} 正在准备 {spec.title} 的讲解和练习。",
+        model=router.config.model,
+        lesson_id=lesson_id,
+    )
+    total_chars = 0
     try:
         # v4-pro 的 reasoning + lesson 详情 markdown + 例题 JSON 可能要 5-7K
         async for c in router.ask_with_messages(
@@ -620,11 +756,33 @@ async def generate_lesson_detail(
             json_mode=True,
         ):
             chunks.append(c)
+            total_chars += len(c or "")
+            if len(chunks) == 1 or total_chars % 1200 < len(c or ""):
+                _emit_progress(
+                    progress,
+                    task="lesson_detail",
+                    active_index=2,
+                    title="DeepSeek 正在生成本课内容",
+                    message=f"已接收 {total_chars} 字符, 正在拼接讲解、证据引用和练习。",
+                    model=router.config.model,
+                    chars=total_chars,
+                    lesson_id=lesson_id,
+                )
     except Exception as e:
         logger.exception("generate_lesson_detail LLM 失败: {}", e)
         return None
 
     raw = "".join(chunks)
+    _emit_progress(
+        progress,
+        task="lesson_detail",
+        active_index=3,
+        title="正在解析本课 JSON",
+        message=f"DeepSeek 输出完成, 共 {len(raw)} 字符, 正在校验讲解和练习结构。",
+        model=router.config.model,
+        chars=len(raw),
+        lesson_id=lesson_id,
+    )
     data = _extract_json(raw)
     if not data:
         logger.warning("lesson detail 拿不到 JSON: {!r}", raw[:300])
@@ -660,6 +818,14 @@ async def generate_lesson_detail(
         exercises=exercises,
     )
     curriculum.details[lesson_id] = detail
+    _emit_progress(
+        progress,
+        task="lesson_detail",
+        active_index=3,
+        title="正在写回本课缓存",
+        message=f"{spec.title} 已生成, 正在写回课程缓存。",
+        lesson_id=lesson_id,
+    )
     save_curriculum(curriculum)
     return detail
 
@@ -690,10 +856,27 @@ def _compute_taught_so_far(curriculum: "Curriculum", lesson_id: str) -> list[str
     return out
 
 
-async def _try_retry_one(router: LLMRouter, prompt: str, model: str | None,
-                         max_tokens: int) -> tuple[dict | None, str]:
+async def _try_retry_one(
+    router: LLMRouter,
+    prompt: str,
+    model: str | None,
+    max_tokens: int,
+    progress: ProgressCallback | None = None,
+    lesson_id: str | None = None,
+) -> tuple[dict | None, str]:
     """单次 LLM 调用 + JSON 解析. model=None 走 router 默认 (config.model)."""
     chunks: list[str] = []
+    active_model = model or router.config.model
+    _emit_progress(
+        progress,
+        task="retry",
+        active_index=1,
+        title="正在连接 DeepSeek 出题模型",
+        message=f"{active_model} 正在根据错题生成同型新题。",
+        model=active_model,
+        lesson_id=lesson_id,
+    )
+    total_chars = 0
     try:
         kwargs = {
             "temperature": 0.6,
@@ -707,10 +890,32 @@ async def _try_retry_one(router: LLMRouter, prompt: str, model: str | None,
             **kwargs,
         ):
             chunks.append(c)
+            total_chars += len(c or "")
+            if len(chunks) == 1 or total_chars % 900 < len(c or ""):
+                _emit_progress(
+                    progress,
+                    task="retry",
+                    active_index=1,
+                    title="DeepSeek 正在生成新题",
+                    message=f"已接收 {total_chars} 字符, 正在等待完整练习 JSON。",
+                    model=active_model,
+                    chars=total_chars,
+                    lesson_id=lesson_id,
+                )
     except Exception as e:
         logger.exception("generate_retry_exercise ({}) 失败: {}", model or "default", e)
         return None, ""
     raw = "".join(chunks)
+    _emit_progress(
+        progress,
+        task="retry",
+        active_index=2,
+        title="正在解析新题 JSON",
+        message=f"DeepSeek 输出完成, 共 {len(raw)} 字符, 正在写入练习队列。",
+        model=active_model,
+        chars=len(raw),
+        lesson_id=lesson_id,
+    )
     data = _extract_json(raw)
     return data, raw
 
@@ -724,6 +929,7 @@ async def generate_retry_exercise(
     old_exercise: Exercise,
     user_answer: str,
     grade_feedback: str,
+    progress: ProgressCallback | None = None,
 ) -> Exercise | None:
     """根据 lesson 内容 + 错题 + 用户答案, 出一道同 type 不同考点的新题.
 
@@ -733,6 +939,14 @@ async def generate_retry_exercise(
     if spec is None:
         logger.warning("generate_retry_exercise: lesson_id 不存在 {}", lesson_id)
         return None
+    _emit_progress(
+        progress,
+        task="retry",
+        active_index=0,
+        title="正在读取错题证据",
+        message=f"整理 {spec.title} 的旧题、用户答案和反馈, 准备重出题。",
+        lesson_id=lesson_id,
+    )
     detail = curriculum.details.get(lesson_id)
     lesson_content_md = (detail.content_md if detail else "") or "(本课讲解内容暂缺)"
     # 截断防 token 爆炸 (跟 risks 列表 mitigation 对齐)
@@ -765,12 +979,21 @@ async def generate_retry_exercise(
     )
 
     # Try 1: FAST_MODEL (v4-flash) — 重试出题不需要顶配 reasoning
-    data, raw = await _try_retry_one(router, prompt, FAST_MODEL, 3000)
+    data, raw = await _try_retry_one(router, prompt, FAST_MODEL, 3000, progress, lesson_id)
     if not data or "type" not in data:
         _dump_raw_for_debug("retry_flash", FAST_MODEL, raw)
         logger.warning("retry exercise flash 拿不到合法 JSON, 尝试 fallback")
+        _emit_progress(
+            progress,
+            task="retry",
+            active_index=1,
+            title="正在切换 DeepSeek 兜底出题",
+            message=f"flash 新题 JSON 未通过校验, 改用 {router.config.model} 重试。",
+            model=router.config.model,
+            lesson_id=lesson_id,
+        )
         # Try 2: config.model (v4-pro) 兜底
-        data, raw2 = await _try_retry_one(router, prompt, None, 3000)
+        data, raw2 = await _try_retry_one(router, prompt, None, 3000, progress, lesson_id)
         if not data or "type" not in data:
             _dump_raw_for_debug("retry_pro_fallback", router.config.model, raw2)
             logger.error("retry exercise 两次都拿不到合法 JSON")
@@ -793,6 +1016,14 @@ async def generate_retry_exercise(
             hint=str(data.get("hint", "")),
             explanation=str(data.get("explanation", "")),
             options=options,
+        )
+        _emit_progress(
+            progress,
+            task="retry",
+            active_index=2,
+            title="新题已写回练习队列",
+            message=f"{spec.title} 已追加一道 {new_type} 新题。",
+            lesson_id=lesson_id,
         )
         return new_ex
     except (TypeError, ValueError) as e:
@@ -856,12 +1087,20 @@ async def grade_exercise(
     router: LLMRouter,
     exercise: Exercise,
     user_answer: str,
+    progress: ProgressCallback | None = None,
 ) -> tuple[str, str]:
     """返回 (grade, feedback). grade ∈ correct / partial / wrong. 失败 fallback 字符串比对."""
     # 先做最简字符串相等兜底, 之后用 LLM 精判
     ua = (user_answer or "").strip()
     ea = (exercise.expected_output or "").strip()
     if ua == ea:
+        _emit_progress(
+            progress,
+            task="grade",
+            active_index=2,
+            title="本地判分已命中",
+            message="答案与预期输出完全一致, 不需要请求 DeepSeek。",
+        )
         return "correct", "完全正确, 你猜对了!"
     # 中文 IME 标点检测: 如果用户答案归一化后跟期望相等 = 仅差在中文标点。
     # 真实 Python 代码里中文引号 / 中文逗号会 SyntaxError, 所以这里必须判 wrong 并教会原因。
@@ -869,6 +1108,13 @@ async def grade_exercise(
     ea_norm = _normalize_cn_punct(ea)
     if ua_norm == ea_norm and ua != ua_norm:
         problems = _detect_cn_punct(ua)
+        _emit_progress(
+            progress,
+            task="grade",
+            active_index=2,
+            title="本地标点检查已命中",
+            message=f"发现 {problems}, 不需要请求 DeepSeek。",
+        )
         return "wrong", (
             f"思路对了, 但你用了中文标点 {problems} -- 真实 Python 代码里这些会让解释器报 "
             "SyntaxError. 切到英文输入法, 用英文标点重做一次, 记住这个真实编程的坑."
@@ -880,6 +1126,15 @@ async def grade_exercise(
         user_answer=ua,
     )
     chunks: list[str] = []
+    _emit_progress(
+        progress,
+        task="grade",
+        active_index=1,
+        title="正在连接 DeepSeek 判分模型",
+        message=f"{FAST_MODEL} 正在对照预期输出判断答案。",
+        model=FAST_MODEL,
+    )
+    total_chars = 0
     try:
         # 判分简单, 走 flash, 用户提交答案 30s 内就能看反馈
         async for c in router.ask_with_messages(
@@ -890,11 +1145,31 @@ async def grade_exercise(
             json_mode=True,
         ):
             chunks.append(c)
+            total_chars += len(c or "")
+            if len(chunks) == 1 or total_chars % 500 < len(c or ""):
+                _emit_progress(
+                    progress,
+                    task="grade",
+                    active_index=1,
+                    title="DeepSeek 正在返回判分反馈",
+                    message=f"已接收 {total_chars} 字符, 等待完整 feedback JSON。",
+                    model=FAST_MODEL,
+                    chars=total_chars,
+                )
     except Exception as e:
         logger.exception("grade_exercise LLM 失败, 走字符串兜底: {}", e)
         return ("partial" if ea in ua or ua in ea else "wrong"), "(LLM 判分失败, 仅字符串比对)"
 
     raw = "".join(chunks)
+    _emit_progress(
+        progress,
+        task="grade",
+        active_index=2,
+        title="正在解析判分反馈",
+        message=f"DeepSeek 输出完成, 共 {len(raw)} 字符。",
+        model=FAST_MODEL,
+        chars=len(raw),
+    )
     data = _extract_json(raw)
     if not data:
         return ("partial" if ea in ua or ua in ea else "wrong"), "(判分 JSON 解析失败)"

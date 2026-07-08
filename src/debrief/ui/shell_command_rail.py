@@ -283,7 +283,7 @@ class ShellCommandRail(QFrame):
         super().paintEvent(event)
         painter = QPainter(self)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-        painter.fillRect(self.rect(), QColor(0, 0, 0))
+        painter.fillRect(self.rect(), QColor(theme.BG))
 
         top = QLinearGradient(
             QPointF(rect.left() + 20, rect.top() + 0.8),
