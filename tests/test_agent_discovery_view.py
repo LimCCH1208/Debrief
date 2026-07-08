@@ -439,6 +439,14 @@ def test_agent_source_cell_uses_extensible_agent_profiles(monkeypatch, tmp_path)
         assert _agent_has_named_protocol_signature("open-claw")
         assert _agent_has_named_protocol_signature("trae-ai")
         assert _agent_has_named_protocol_signature("windsurf")
+        assert _agent_has_named_protocol_signature("zed-ai")
+        assert _agent_has_named_protocol_signature("augment-code")
+        assert _agent_has_named_protocol_signature("open-code")
+        assert _agent_has_named_protocol_signature("gemini-cli")
+        assert _agent_has_named_protocol_signature("cline")
+        assert _agent_has_named_protocol_signature("roo-code")
+        assert _agent_has_named_protocol_signature("github-copilot")
+        assert _agent_has_named_protocol_signature("continue")
         assert not _agent_has_named_protocol_signature("super-agent-os")
         assert _agent_blurb(agent) == "代理编码记忆"
         assert cell.accessibleName() == "AI 来源: Qoder"
@@ -460,7 +468,30 @@ def test_agent_glyphs_have_named_protocol_signatures_for_new_sources(monkeypatch
     from debrief.ui.agent_discovery_view import _AgentGlyph
 
     app = QApplication.instance() or QApplication([])
-    glyphs = [_AgentGlyph(agent_id) for agent_id in ("qoder", "zcode", "openclaw", "trae", "windsurf")]
+    glyphs = [_AgentGlyph(agent_id) for agent_id in (
+        "qoder",
+        "zcode",
+        "openclaw",
+        "trae",
+        "windsurf",
+        "zed",
+        "augment",
+        "void",
+        "pearai",
+        "kiro",
+        "aider",
+        "opencode",
+        "gemini_cli",
+        "crush",
+        "cline",
+        "roo_code",
+        "devin",
+        "jules",
+        "replit_agent",
+        "github_copilot",
+        "tabnine",
+        "continue",
+    )]
     fallback = _AgentGlyph("super-agent-os")
 
     try:

@@ -44,7 +44,20 @@ _SOURCE_CELL_WIDTH = 548
 _SOURCE_CELL_HEIGHT = 256
 _SOURCE_GLYPH_WIDTH = 184
 _SOURCE_GLYPH_HEIGHT = 142
-_NAMED_PROTOCOL_SIGNATURES = {"qoder", "zcode", "openclaw", "trae", "windsurf"}
+_IDE_PROTOCOL_SIGNATURES = {"qoder", "zcode", "trae", "windsurf", "zed", "augment", "void", "pearai", "kiro"}
+_TERMINAL_PROTOCOL_SIGNATURES = {"aider", "opencode", "gemini_cli", "crush"}
+_TASK_PROTOCOL_SIGNATURES = {"cline", "roo_code", "devin", "jules", "replit_agent"}
+_ASSIST_PROTOCOL_SIGNATURES = {"github_copilot", "tabnine"}
+_EXTENSION_PROTOCOL_SIGNATURES = {"continue"}
+_OPEN_PROTOCOL_SIGNATURES = {"openclaw"}
+_NAMED_PROTOCOL_SIGNATURES = (
+    _IDE_PROTOCOL_SIGNATURES
+    | _TERMINAL_PROTOCOL_SIGNATURES
+    | _TASK_PROTOCOL_SIGNATURES
+    | _ASSIST_PROTOCOL_SIGNATURES
+    | _EXTENSION_PROTOCOL_SIGNATURES
+    | _OPEN_PROTOCOL_SIGNATURES
+)
 
 
 def _agent_accent(agent_id: str) -> str:
@@ -2312,6 +2325,88 @@ class _AgentGlyph(QFrame):
                 1.9,
                 hot,
             )
+            return True
+
+        if agent_id in {"zed", "augment", "void", "pearai", "kiro"}:
+            seed = _agent_signature_seed(agent_id)
+            tilt = -1 if seed % 2 else 1
+            blade = QPainterPath()
+            blade.moveTo(center.x() - 12.0, center.y() - 10.2)
+            blade.lineTo(center.x() + 11.0, center.y() - 3.2 * tilt)
+            blade.lineTo(center.x() + 2.8, center.y() + 1.2)
+            blade.lineTo(center.x() + 8.4, center.y() + 10.8)
+            blade.lineTo(center.x() - 2.4, center.y() + 7.6)
+            blade.closeSubpath()
+            painter.setPen(QPen(hot, 0.88))
+            painter.drawPath(blade)
+            painter.setPen(QPen(dim, 0.62))
+            painter.drawLine(QPointF(center.x() - 7.2, center.y() - 4.6), QPointF(center.x() + 4.8, center.y() - 1.0))
+            painter.drawLine(QPointF(center.x() - 4.0, center.y() + 3.8), QPointF(center.x() + 7.2, center.y() + 6.6))
+            lane_x = center.x() + 8.4 + math.sin(phase * math.tau + seed) * 0.9
+            painter.setPen(QPen(hot, 0.74))
+            painter.drawLine(QPointF(lane_x, center.y() - 0.6), QPointF(lane_x, center.y() + 9.6))
+            _paint_signal_pixel(painter, QPointF(center.x() + 11.0, center.y() - 3.2 * tilt), 1.9, hot)
+            _paint_signal_pixel(painter, QPointF(center.x() - 2.4, center.y() + 7.6), 1.7, dim)
+            return True
+
+        if agent_id in {"aider", "opencode", "gemini_cli", "crush"}:
+            seed = _agent_signature_seed(agent_id)
+            painter.setPen(QPen(hot, 0.92))
+            painter.drawLine(QPointF(center.x() - 12.0, center.y() - 7.0), QPointF(center.x() - 5.0, center.y()))
+            painter.drawLine(QPointF(center.x() - 12.0, center.y() + 7.0), QPointF(center.x() - 5.0, center.y()))
+            painter.setPen(QPen(dim, 0.68))
+            widths = (17.2, 12.4, 20.0)
+            for index, width in enumerate(widths):
+                y = center.y() - 6.8 + index * 6.9
+                end = center.x() - 0.4 + width - (seed % (index + 2))
+                painter.drawLine(QPointF(center.x() - 0.4, y), QPointF(end, y))
+                if index == seed % 3:
+                    _paint_signal_pixel(painter, QPointF(end + 2.2, y), 1.9, hot)
+            cursor_x = center.x() + 1.5 + 16.0 * ((phase + seed * 0.031) % 1.0)
+            painter.setPen(QPen(hot, 0.72))
+            painter.drawLine(QPointF(cursor_x, center.y() + 9.8), QPointF(cursor_x + 5.8, center.y() + 9.8))
+            return True
+
+        if agent_id in {"cline", "roo_code", "devin", "jules", "replit_agent"}:
+            seed = _agent_signature_seed(agent_id)
+            spine = QPainterPath()
+            spine.moveTo(center.x() - 11.4, center.y() + 5.4)
+            spine.cubicTo(center.x() - 6.0, center.y() - 10.8, center.x() + 6.6, center.y() + 10.8, center.x() + 11.6, center.y() - 5.4)
+            painter.setPen(QPen(hot, 0.88))
+            painter.drawPath(spine)
+            painter.setPen(QPen(dim, 0.60))
+            painter.drawLine(QPointF(center.x() - 12.0, center.y() - 6.2), QPointF(center.x() + 12.0, center.y() - 6.2))
+            painter.drawLine(QPointF(center.x() - 12.0, center.y() + 6.2), QPointF(center.x() + 12.0, center.y() + 6.2))
+            painter.drawLine(QPointF(center.x() - 2.0, center.y() - 11.4), QPointF(center.x() - 2.0, center.y() + 11.4))
+            for index, x in enumerate((-8.2, 0.0, 8.2)):
+                y = center.y() + math.sin(phase * math.tau + seed + index) * 1.1
+                _paint_signal_pixel(painter, QPointF(center.x() + x, y), 2.1 if index == seed % 3 else 1.7, hot if index == seed % 3 else dim)
+            return True
+
+        if agent_id in {"github_copilot", "tabnine"}:
+            seed = _agent_signature_seed(agent_id)
+            painter.setPen(QPen(hot, 0.82))
+            for index, y in enumerate((-8.0, -1.0, 6.0)):
+                start = QPointF(center.x() - 11.4, center.y() + y)
+                end = QPointF(center.x() + 10.8 - index * 2.4, center.y() + y)
+                painter.drawLine(start, end)
+                _paint_signal_pixel(painter, QPointF(end.x() + 2.2, end.y()), 1.8, hot if index == seed % 3 else dim)
+            painter.setPen(QPen(ghost, 0.52))
+            painter.drawLine(QPointF(center.x() - 6.2, center.y() - 11.2), QPointF(center.x() - 6.2, center.y() + 10.4))
+            painter.drawLine(QPointF(center.x() + 4.8, center.y() - 10.4), QPointF(center.x() + 4.8, center.y() + 9.4))
+            return True
+
+        if agent_id == "continue":
+            slot = QRectF(center.x() - 9.8, center.y() - 8.2, 19.6, 16.4)
+            painter.setPen(QPen(hot, 0.84))
+            painter.drawRect(slot)
+            painter.setPen(QPen(dim, 0.62))
+            painter.drawLine(QPointF(slot.left() - 4.2, center.y()), QPointF(slot.left(), center.y()))
+            painter.drawLine(QPointF(slot.right(), center.y()), QPointF(slot.right() + 4.2, center.y()))
+            painter.drawLine(QPointF(center.x() - 3.8, slot.top() - 4.0), QPointF(center.x() - 3.8, slot.top()))
+            painter.drawLine(QPointF(center.x() + 3.8, slot.bottom()), QPointF(center.x() + 3.8, slot.bottom() + 4.0))
+            packet_x = slot.left() + slot.width() * ((phase * 0.7) % 1.0)
+            _paint_signal_pixel(painter, QPointF(packet_x, center.y()), 1.8, hot)
             return True
 
         return False
