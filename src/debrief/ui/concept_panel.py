@@ -1,4 +1,4 @@
-"""概念追踪面板。状态标记 + 列表。"""
+"""概念修复图谱。状态标记 + 源索引。"""
 from __future__ import annotations
 
 import math
@@ -210,6 +210,134 @@ def _paint_panel_field(
     _paint_corner_frame(painter, rect, alpha=frame_alpha, corner=corner)
     _paint_top_signal(painter, rect, alpha=signal_alpha)
     _paint_source_scan_spine(painter, rect, signal_alpha=signal_alpha)
+
+
+def _paint_concept_wire_cell(
+    painter: QPainter,
+    center: QPointF,
+    scale: float,
+    phase: float,
+    tone: str | QColor,
+) -> None:
+    if scale < 4:
+        return
+    qtone = QColor(tone)
+    ax = float(phase or 0.0) * math.tau
+    ay = ax * 0.62 + 0.45
+    cax, sax = math.cos(ax), math.sin(ax)
+    cay, say = math.cos(ay), math.sin(ay)
+    points: list[tuple[QPointF, float]] = []
+    for x, y, z in (
+        (-0.84, -0.56, -0.58),
+        (0.84, -0.56, -0.58),
+        (-0.84, 0.56, -0.58),
+        (0.84, 0.56, -0.58),
+        (-0.58, -0.38, 0.58),
+        (0.58, -0.38, 0.58),
+        (-0.58, 0.38, 0.58),
+        (0.58, 0.38, 0.58),
+    ):
+        yz = y * cax - z * sax
+        zz = y * sax + z * cax
+        xx = x * cay + zz * say
+        depth = -x * say + zz * cay
+        points.append((
+            QPointF(center.x() + xx * scale, center.y() + (yz * 0.86 - depth * 0.22) * scale),
+            depth,
+        ))
+
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    for start, end in (
+        (0, 1),
+        (1, 3),
+        (3, 2),
+        (2, 0),
+        (4, 5),
+        (5, 7),
+        (7, 6),
+        (6, 4),
+        (0, 4),
+        (1, 5),
+        (2, 6),
+        (3, 7),
+    ):
+        point_a, depth_a = points[start]
+        point_b, depth_b = points[end]
+        depth = (depth_a + depth_b) / 2
+        alpha = 7 + int((depth + 1.0) * 11)
+        painter.setPen(QPen(_alpha(qtone, max(6, min(alpha, 34))), 0.46))
+        painter.drawLine(point_a, point_b)
+    painter.setPen(Qt.PenStyle.NoPen)
+    for point, depth in points:
+        alpha = 9 + int((depth + 1.0) * 10)
+        painter.setBrush(_alpha(theme.FG, max(8, min(alpha, 31))))
+        painter.drawRect(QRectF(point.x() - 0.75, point.y() - 0.75, 1.5, 1.5))
+
+
+def _paint_concept_coordinate_lattice(
+    painter: QPainter,
+    rect: QRectF,
+    *,
+    phase: float,
+    node_count: int,
+) -> None:
+    if rect.width() < 90 or rect.height() < 80:
+        return
+    phase = float(phase or 0.0) % 1.0
+    count = max(1, min(12, node_count or 1))
+    plane = rect.adjusted(14, 16, -14, -14)
+
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    painter.setPen(QPen(QColor(255, 255, 255, 4), 0.46))
+    for index in range(1, 4):
+        y = plane.top() + plane.height() * index / 4
+        painter.drawLine(QPointF(plane.left() + 4, y), QPointF(plane.right() - 4, y))
+
+    painter.setPen(QPen(QColor(255, 255, 255, 6), 0.46))
+    for index in range(1, 5):
+        x = plane.left() + plane.width() * index / 5
+        drift = math.sin(phase * math.tau + index * 0.7) * 5.0
+        painter.drawLine(QPointF(x, plane.top() + drift), QPointF(x + drift * 0.35, plane.bottom()))
+
+    scan_y = plane.top() + plane.height() * (0.18 + 0.64 * phase)
+    scan = QLinearGradient(QPointF(plane.left() + 24, scan_y), QPointF(plane.right() - 24, scan_y))
+    scan.setColorAt(0.0, QColor(255, 255, 255, 0))
+    scan.setColorAt(0.44, _alpha(theme.ACCENT_CYAN, 17))
+    scan.setColorAt(0.54, QColor(255, 255, 255, 24))
+    scan.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setPen(QPen(QBrush(scan), 0.72))
+    painter.drawLine(QPointF(plane.left() + 24, scan_y), QPointF(plane.right() - 24, scan_y))
+
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing, False)
+    painter.setPen(Qt.PenStyle.NoPen)
+    tones = (theme.FG_DIM, theme.STATUS_LEARNING, theme.STATUS_MASTERED, theme.ACCENT_CYAN)
+    for index in range(count):
+        rx = ((index * 37 + 11) % 101) / 100
+        ry = ((index * 53 + 17) % 97) / 96
+        pulse = (1 + math.sin(phase * math.tau + index * 0.83)) / 2
+        point = QPointF(
+            plane.left() + plane.width() * rx + math.sin(phase * math.tau + index) * 1.8,
+            plane.top() + plane.height() * ry + math.cos(phase * math.tau + index * 0.37) * 1.2,
+        )
+        tone = QColor(tones[index % len(tones)])
+        tone.setAlpha(18 + int(pulse * 48))
+        painter.setBrush(tone)
+        size = 1.4 + (0.8 if pulse > 0.74 else 0.0)
+        painter.drawRect(QRectF(point.x() - size / 2, point.y() - size / 2, size, size))
+        if pulse > 0.82:
+            painter.setPen(QPen(_alpha(theme.FG, 18), 0.4))
+            painter.drawLine(QPointF(point.x() - 4.0, point.y()), QPointF(point.x() + 4.0, point.y()))
+            painter.setPen(Qt.PenStyle.NoPen)
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+
+    if plane.width() > 230 and plane.height() > 150:
+        _paint_concept_wire_cell(
+            painter,
+            QPointF(plane.right() - 32, plane.top() + 30),
+            12,
+            phase + 0.18,
+            theme.ACCENT_CYAN,
+        )
 
 
 class _ConceptMasteryRail(QWidget):
@@ -499,7 +627,7 @@ class _ConceptEmptyState(QFrame):
         self._title.setStyleSheet(f"color: {theme.FG}; font-size: 13px; font-weight: 750;")
         root.addWidget(self._title)
 
-        self._body = QLabel("选中一行代码并让 AI 解释，术语会进入待学、学习中、已掌握账本。")
+        self._body = QLabel("选中一行代码并生成复盘解释，术语会进入待学、学习中、已掌握账本。")
         self._body.setWordWrap(True)
         self._body.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 11px;")
         root.addWidget(self._body)
@@ -517,6 +645,9 @@ class _ConceptEmptyState(QFrame):
 
     def uses_source_ports(self) -> bool:
         return True
+
+    def set_animation_phase(self, phase: float) -> None:
+        self._trace.set_animation_phase(float(phase or 0.0) % 1.0)
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)
@@ -669,6 +800,8 @@ class _ConceptLedgerShell(QFrame):
         super().__init__(parent)
         self.setObjectName("ConceptLedgerShell")
         self.setAccessibleName("概念黑场索引")
+        self._phase = 0.0
+        self._node_count = 0
         self.setStyleSheet(
             "QFrame#ConceptLedgerShell { background: transparent; border: none; }"
         )
@@ -684,12 +817,24 @@ class _ConceptLedgerShell(QFrame):
     def uses_source_ports(self) -> bool:
         return True
 
+    def uses_coordinate_lattice(self) -> bool:
+        return True
+
+    def set_node_count(self, count: int) -> None:
+        self._node_count = max(0, int(count or 0))
+        self.update()
+
+    def set_animation_phase(self, phase: float) -> None:
+        self._phase = float(phase or 0.0) % 1.0
+        self.update()
+
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
         _paint_panel_field(painter, rect, fill_alpha=1, frame_alpha=11, signal_alpha=10, corner=10.0)
+        phase = 0.0 if theme.reduce_motion_enabled() else self._phase
 
         field = rect.adjusted(16, 14, -16, -14)
         painter.setPen(QPen(QColor(255, 255, 255, 5), 0.54))
@@ -700,6 +845,12 @@ class _ConceptLedgerShell(QFrame):
         painter.drawLine(QPointF(field.left(), field.top() + 36), QPointF(field.right(), field.top() + 36))
         painter.setPen(QPen(_alpha(theme.STATUS_MASTERED, 20), 0.72))
         painter.drawLine(QPointF(field.left() + 8, field.bottom() - 1.2), QPointF(field.right() - 8, field.bottom() - 1.2))
+        _paint_concept_coordinate_lattice(
+            painter,
+            rect.adjusted(8, 7, -8, -7),
+            phase=phase,
+            node_count=self._node_count,
+        )
         painter.end()
 
 
@@ -726,18 +877,18 @@ class ConceptPanel(QWidget):
         title_box = QVBoxLayout()
         title_box.setContentsMargins(0, 0, 0, 0)
         title_box.setSpacing(2)
-        title = QLabel("你学到的概念")
+        title = QLabel("概念修复图谱")
         title.setStyleSheet(
             f"color: {theme.FG}; font-size: 13px; font-weight: 700; "
             "background: transparent;"
         )
         title.setToolTip(
-            "和 AI 复盘代码时，提到的关键术语会出现在这里。\n"
+            "复盘代码时，提到的关键术语会出现在这里。\n"
             "待学：你大概率还没真正理解\n"
             "学习中：刚被 AI 解释过\n"
             "已掌握：自己点过"
         )
-        subtitle = QLabel("把 AI 提到的术语沉淀成可复习索引")
+        subtitle = QLabel("把代码证据沉淀成可复盘知识坐标")
         subtitle.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 11px; background: transparent;")
         title_box.addWidget(title)
         title_box.addWidget(subtitle)
@@ -750,7 +901,7 @@ class ConceptPanel(QWidget):
         header.addWidget(self._count_label)
         layout.addLayout(header)
 
-        hint = QLabel("点概念跳到代码出处，双击让 AI 解释它为什么出现在这里")
+        hint = QLabel("点概念跳到代码证据，双击生成复盘解释和记忆线索")
         hint.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 11px;")
         hint.setWordWrap(True)
         layout.addWidget(hint)
@@ -809,14 +960,17 @@ class ConceptPanel(QWidget):
 
     def set_animation_phase(self, phase: float) -> None:
         self._phase = phase % 1.0
+        for child_name in ("_mastery_rail", "_empty_state", "_list_shell"):
+            child = getattr(self, child_name, None)
+            if child is not None and hasattr(child, "set_animation_phase"):
+                child.set_animation_phase(self._phase)
         self.update()
 
     def _advance_ambient(self) -> None:
         if theme.reduce_motion_enabled():
             self._sync_ambient_timer()
             return
-        self._phase = (self._phase + 0.006) % 1.0
-        self.update()
+        self.set_animation_phase(self._phase + 0.006)
 
     def _sync_ambient_timer(self) -> None:
         live = self.isVisible() and not theme.reduce_motion_enabled()
@@ -905,6 +1059,7 @@ class ConceptPanel(QWidget):
         mastered = sum(1 for c in concepts if c.get("status") == "mastered")
         self._apply_counts(pending, learning, mastered)
         self._mastery_rail.set_counts(pending, learning, mastered)
+        self._list_shell.set_node_count(len(concepts_sorted))
         self._empty_state.setVisible(not concepts_sorted)
         self._list.setVisible(bool(concepts_sorted))
         self._list_shell.setVisible(bool(concepts_sorted))

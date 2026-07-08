@@ -40,6 +40,7 @@ def test_concept_panel_ledger_counts_and_signals(monkeypatch) -> None:
         assert not panel._list_shell.isVisible()
         assert panel._list_shell.accessibleName() == "概念黑场索引"
         assert panel._list_shell.uses_source_ports()
+        assert panel._list_shell.uses_coordinate_lattice()
         assert panel._count_label.text() == "0 项"
         assert panel._ambient_timer.isActive()
         assert "background: transparent; border: none" in panel._list.styleSheet()
@@ -58,6 +59,7 @@ def test_concept_panel_ledger_counts_and_signals(monkeypatch) -> None:
         assert not panel._empty_state.isVisible()
         assert panel._list.isVisible()
         assert panel._list_shell.isVisible()
+        assert panel._list_shell._node_count == 3
         assert isinstance(panel._list.itemDelegate(), _ConceptListItemDelegate)
         assert "QListWidget::item:selected { background: transparent; }" in panel._list.styleSheet()
         assert panel._count_label.text() == "3 项"
@@ -81,6 +83,10 @@ def test_concept_panel_ledger_counts_and_signals(monkeypatch) -> None:
         assert panel._count_label.text() == "3 项"
         assert panel._pending_metric._value.text() == "0"
         assert panel._learning_metric._value.text() == "2"
+        panel.set_animation_phase(0.42)
+        assert panel._mastery_rail._phase == 0.42
+        assert panel._empty_state._trace._phase == 0.42
+        assert panel._list_shell._phase == 0.42
     finally:
         panel.close()
 
@@ -115,7 +121,10 @@ def test_concept_panel_source_ports_do_not_use_round_visual_language() -> None:
     for term in banned_terms:
         assert term not in source
     assert "_paint_source_scan_spine" in source
+    assert "_paint_concept_coordinate_lattice" in source
+    assert "_paint_concept_wire_cell" in source
     assert "uses_source_ports" in source
+    assert "uses_coordinate_lattice" in source
     assert "paint_micro_scene_accents" in source
     assert "uses_shared_micro_scene_accents" in source
 
