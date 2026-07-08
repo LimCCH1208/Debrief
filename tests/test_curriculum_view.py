@@ -93,6 +93,7 @@ def test_curriculum_sidebar_uses_repair_route_rows(monkeypatch) -> None:
         assert view.uses_twinkling_star_specks()
         assert view.uses_rotating_wire_geometry()
         assert view.uses_quiet_curriculum_command_rows()
+        assert view.uses_quiet_generation_workspace()
         current_row = view._lesson_rows["l2"]
         assert isinstance(current_row, _LessonRouteRow)
         assert current_row.objectName() == "LessonRouteRow"
@@ -230,12 +231,14 @@ def test_curriculum_sidebar_state_fields(monkeypatch) -> None:
         assert generating_state.accessibleName() == "AI 正在设计课程路径"
         assert generating_state._signal_strip._active
         assert generating_state._signal_strip.uses_shared_micro_scene_accents()
+        assert generating_state.uses_quiet_generation_workspace()
         assert isinstance(generating_state._live_queue, _DeepSeekLiveQueueRail)
         assert generating_state._live_queue.isVisible()
         assert generating_state._live_queue.uses_live_deepseek_queue()
         assert generating_state._live_queue.uses_backend_progress_binding()
         assert generating_state._live_queue.uses_twinkling_star_specks()
         assert generating_state._live_queue.uses_rotating_wire_geometry()
+        assert generating_state._live_queue.uses_quiet_generation_workspace()
 
         view.show_error("模型返回格式错误")
         error_state = view._sidebar.itemWidget(view._sidebar.item(0))
@@ -281,6 +284,8 @@ def test_curriculum_generation_progress_updates_live_queue(monkeypatch) -> None:
         queue = state._live_queue
         assert isinstance(queue, _DeepSeekLiveQueueRail)
         assert queue._entries[2]["state"] == "active"
+        assert state.uses_quiet_generation_workspace()
+        assert queue.uses_quiet_generation_workspace()
         assert "deepseek/deepseek-v4-flash" in queue.accessibleDescription()
         assert "DeepSeek 正在返回课程路径" in queue.accessibleDescription()
         assert "1420 字符" in queue.accessibleDescription()
