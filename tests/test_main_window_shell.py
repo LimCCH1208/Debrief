@@ -182,6 +182,9 @@ def test_shell_command_rail_emits_global_actions(monkeypatch) -> None:
             "全局命令源线: 打开模型链路设置, 重新扫描当前项目; 视图切换使用底部 Debrief Route"
         )
         assert rail._mark.uses_source_ports()
+        assert rail._mark.uses_twinkling_star_specks()
+        assert rail._mark.uses_rotating_wire_geometry()
+        assert rail._mark.uses_dynamic_command_mark()
         assert rail._settings_btn.uses_source_port()
         assert rail._reimport_btn.uses_source_port()
         assert rail._settings_btn.uses_source_glyph()
@@ -197,6 +200,10 @@ def test_shell_command_rail_emits_global_actions(monkeypatch) -> None:
         assert rail.uses_rotating_wire_geometry()
         assert rail._settings_btn.icon().isNull()
         assert rail._reimport_btn.icon().isNull()
+        rail.set_animation_phase(0.41)
+        assert round(rail._mark._phase, 2) == 0.41
+        assert round(rail._settings_btn._phase, 2) == 0.41
+        assert round(rail._reimport_btn._phase, 2) == 0.41
 
         rail._settings_btn.click()
         rail._reimport_btn.click()
@@ -222,6 +229,7 @@ def test_shell_command_rail_uses_source_glyphs_instead_of_toolbar_icons() -> Non
     assert "paint_wire_prism" not in source
     assert "uses_micro_scene_accents" in source
     assert "uses_twinkling_star_specks" in source
+    assert "uses_dynamic_command_mark" in source
     assert "uses_rotating_micro_geometry" in source
     assert "/CONFIG" in source
     assert "/RESCAN" in source

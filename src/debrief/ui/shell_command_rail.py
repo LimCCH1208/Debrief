@@ -182,6 +182,7 @@ class _ShellCommandMark(QFrame):
 
     def __init__(self, parent=None):
         super().__init__(parent)
+        self._phase = 0.0
         self.setFixedSize(26, 26)
         self.setAccessibleName("debrief 顶部源标识")
         self.setStyleSheet("background: transparent; border: none;")
@@ -189,11 +190,25 @@ class _ShellCommandMark(QFrame):
     def uses_source_ports(self) -> bool:
         return True
 
+    def uses_twinkling_star_specks(self) -> bool:
+        return True
+
+    def uses_rotating_wire_geometry(self) -> bool:
+        return True
+
+    def uses_dynamic_command_mark(self) -> bool:
+        return True
+
+    def set_animation_phase(self, phase: float) -> None:
+        self._phase = float(phase or 0.0) % 1.0
+        self.update()
+
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(1.5, 1.5, -1.5, -1.5)
+        phase = 0.21 if theme.reduce_motion_enabled() else self._phase
 
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.setPen(QPen(QColor(255, 255, 255, 34), 0.62))
@@ -213,6 +228,23 @@ class _ShellCommandMark(QFrame):
         painter.setPen(QPen(QColor(174, 231, 255, 36), 0.48))
         painter.drawLine(QPointF(rect.left() + 4, center.y()), QPointF(rect.right() - 4, center.y()))
         painter.drawLine(QPointF(center.x(), rect.top() + 4), QPointF(center.x(), rect.bottom() - 4))
+
+        _paint_twinkling_star_specks(
+            painter,
+            rect.adjusted(3.0, 3.0, -3.0, -3.0),
+            phase + 0.27,
+            density=4,
+            tone="#8CB7D2",
+            signal_alpha=7,
+        )
+        _paint_rotating_wire_geometry(
+            painter,
+            QRectF(rect.right() - 12.0, rect.top() + 3.5, 10.5, 10.0),
+            phase + 0.58,
+            tone="#D6E8EE",
+            alpha=4,
+        )
+
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QColor(245, 248, 250, 132))
         for point in (
@@ -309,6 +341,7 @@ class ShellCommandRail(QFrame):
             self._sync_motion()
             return
         self._phase = (self._phase + 0.016) % 1.0
+        self._mark.set_animation_phase(self._phase)
         for button in (self._settings_btn, self._reimport_btn):
             button.set_animation_phase(self._phase)
         self.update()
@@ -327,6 +360,13 @@ class ShellCommandRail(QFrame):
     def hideEvent(self, event):  # noqa: N802 - Qt override
         self._timer.stop()
         super().hideEvent(event)
+
+    def set_animation_phase(self, phase: float) -> None:
+        self._phase = float(phase or 0.0) % 1.0
+        self._mark.set_animation_phase(self._phase)
+        for button in (self._settings_btn, self._reimport_btn):
+            button.set_animation_phase(self._phase)
+        self.update()
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)
