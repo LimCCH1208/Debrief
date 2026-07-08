@@ -21,8 +21,6 @@ def test_app_navigation_rail_switches_active_view(monkeypatch) -> None:
         assert rail.uses_source_ports()
         assert rail.uses_route_coordinate_cells()
         assert rail.uses_reference_site_black_field()
-        assert rail.uses_ambient_specks()
-        assert rail.uses_wire_prism_accent()
         assert rail.uses_twinkling_star_specks()
         assert rail.uses_rotating_wire_geometry()
         assert rail.uses_active_cold_light_point()
@@ -76,10 +74,10 @@ def test_app_navigation_rail_source_ports_do_not_use_round_visual_language() -> 
     assert "_paint_signal_pixel" in source
     assert "_paint_route_port" in source
     assert "_paint_view_glyph" in source
-    assert "_paint_ambient_specks" in source
-    assert "_paint_wire_prism" in source
     assert "_paint_twinkling_star_specks" in source
     assert "_paint_rotating_wire_geometry" in source
+    assert "_paint_ambient_specks" not in source
+    assert "_paint_wire_prism" not in source
     assert "_paint_progress_aperture" in source
     assert "_VIEW_COORDS" in source
     assert "COMMAND VECTOR" in source

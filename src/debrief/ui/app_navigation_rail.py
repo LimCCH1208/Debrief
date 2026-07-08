@@ -9,9 +9,7 @@ from PySide6.QtWidgets import QButtonGroup, QFrame, QHBoxLayout, QLabel, QSizePo
 
 from . import theme
 from .visual_helpers import (
-    paint_ambient_specks as _paint_ambient_specks,
     paint_rotating_wire_geometry as _paint_rotating_wire_geometry,
-    paint_wire_prism as _paint_wire_prism,
     paint_twinkling_star_specks as _paint_twinkling_star_specks,
 )
 
@@ -155,14 +153,13 @@ class _NavigationSignalStrip(QFrame):
         rect = QRectF(self.rect()).adjusted(0.5, 1.0, -0.5, -1.0)
         if rect.width() <= 0:
             return
-        _paint_ambient_specks(painter, rect.adjusted(6, 8, -6, -8), self._phase + 0.16, density=14)
         _paint_twinkling_star_specks(
             painter,
             rect.adjusted(9.0, 7.0, -9.0, -7.0),
             self._phase + 0.29,
-            density=10,
+            density=14,
             tone="#8CB7D2",
-            signal_alpha=18,
+            signal_alpha=20,
         )
 
         count = len(_VIEWS)
@@ -237,12 +234,12 @@ class _NavigationSignalStrip(QFrame):
                 tone="#F3F1EA",
                 alpha=9,
             )
-            _paint_wire_prism(
+            _paint_rotating_wire_geometry(
                 painter,
                 QRectF(rect.right() - 128, rect.top() + 17, 30, 24),
                 self._phase + 0.42,
                 tone="#D6E8EE",
-                alpha=10,
+                alpha=11,
             )
 
     def _paint_progress_aperture(self, painter: QPainter, rect: QRectF, index: int, count: int) -> None:
@@ -758,12 +755,6 @@ class AppNavigationRail(QFrame):
     def uses_reference_site_black_field(self) -> bool:
         return True
 
-    def uses_ambient_specks(self) -> bool:
-        return True
-
-    def uses_wire_prism_accent(self) -> bool:
-        return True
-
     def uses_twinkling_star_specks(self) -> bool:
         return True
 
@@ -882,14 +873,13 @@ class AppNavigationRail(QFrame):
         field.setColorAt(0.46, QColor(17, 18, 15, 18))
         field.setColorAt(1.0, QColor(140, 183, 210, 10))
         painter.fillRect(shell, QBrush(field))
-        _paint_ambient_specks(painter, shell.adjusted(18, 10, -18, -10), self._phase, density=34)
         _paint_twinkling_star_specks(
             painter,
             shell.adjusted(26.0, 12.0, -26.0, -12.0),
             self._phase + 0.21,
-            density=26,
+            density=34,
             tone="#8CB7D2",
-            signal_alpha=20,
+            signal_alpha=22,
         )
 
         for index, x in enumerate(range(int(shell.left()) + 18, int(shell.right()) - 18, 52)):
@@ -912,12 +902,12 @@ class AppNavigationRail(QFrame):
         painter.setBrush(QBrush(cold_wash))
         painter.drawRect(shell.adjusted(0.0, 5.0, 0.0, -5.0))
 
-        _paint_wire_prism(
+        _paint_rotating_wire_geometry(
             painter,
             QRectF(shell.left() + 168.0, shell.center().y() - 19.0, 46.0, 38.0),
             self._phase + 0.18,
             tone="#D6E8EE",
-            alpha=12,
+            alpha=13,
         )
         _paint_rotating_wire_geometry(
             painter,
@@ -926,7 +916,7 @@ class AppNavigationRail(QFrame):
             tone="#F3F1EA",
             alpha=8,
         )
-        _paint_wire_prism(
+        _paint_rotating_wire_geometry(
             painter,
             QRectF(shell.right() - 250.0, shell.center().y() - 16.0, 39.0, 32.0),
             1.0 - self._phase * 0.8,
