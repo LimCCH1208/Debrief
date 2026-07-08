@@ -9,7 +9,12 @@ def test_agent_discovery_shows_designed_empty_state(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication
 
-    from debrief.ui.agent_discovery_view import AgentDiscoveryView, _EmptyMemoryStageRail, _PixelLabel
+    from debrief.ui.agent_discovery_view import (
+        AgentDiscoveryView,
+        _EmptyMemoryStageRail,
+        _PixelLabel,
+        _SourceHeaderSymbol,
+    )
 
     app = QApplication.instance() or QApplication([])
     view = AgentDiscoveryView()
@@ -36,11 +41,17 @@ def test_agent_discovery_shows_designed_empty_state(monkeypatch) -> None:
         assert view.uses_micro_motion_details()
         assert view.uses_black_field_lumen()
         assert view.uses_quiet_hero_stage()
+        assert view.uses_minimal_entry_header_symbol()
         assert view._empty_state._memory_trace.uses_source_ports()
         assert "本地项目记忆汇入" in view._hero_signal.accessibleDescription()
+        entry_mark = view.findChild(_SourceHeaderSymbol)
+        assert entry_mark is not None
+        assert entry_mark.accessibleName() == "debrief 入口源符号"
+        assert entry_mark.uses_codex_style_header_symbol()
+        assert entry_mark.uses_minimal_source_mark()
         pixel_labels = {label.text() for label in view.findChildren(_PixelLabel)}
-        assert "DEBRIEF / PROJECT MEMORY" in pixel_labels
-        assert "SOURCE NODES" in pixel_labels
+        assert "DEBRIEF / PROJECT MEMORY" not in pixel_labels
+        assert "SOURCE NODES" not in pixel_labels
         assert not view._diagnosis.isVisible()
         assert not view._project_list.isVisible()
     finally:
@@ -147,6 +158,9 @@ def test_agent_discovery_source_fields_do_not_use_orbit_or_glow_language() -> No
     assert "uses_agentic_black_field" in source
     assert "uses_quiet_hero_signal_field" in source
     assert "uses_quiet_hero_stage" in source
+    assert "uses_minimal_hero_source_field" in source
+    assert "uses_minimal_entry_header_symbol" in source
+    assert "uses_codex_style_header_symbol" in source
     assert "uses_reference_scale_command_slabs" in source
     assert "uses_readable_graphite_source_slabs" in source
     assert "uses_premium_protocol_portrait" in source

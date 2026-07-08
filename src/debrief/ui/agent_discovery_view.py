@@ -244,6 +244,40 @@ def _paint_signal_pixel(painter: QPainter, point: QPointF, size: float, color: Q
     painter.drawRect(QRectF(point.x() - size / 2, point.y() - size / 2, size, size))
 
 
+def _paint_micro_source_mark(
+    painter: QPainter,
+    origin: QPointF,
+    *,
+    width: float = 42.0,
+    alpha: int = 34,
+    tone: str | QColor = theme.FG,
+) -> None:
+    tone_color = QColor(tone)
+    y = origin.y() + 8.0
+    left = origin.x()
+    right = origin.x() + width
+    guide = QLinearGradient(QPointF(left, y), QPointF(right, y))
+    guide.setColorAt(0.0, QColor(255, 255, 255, 0))
+    guide.setColorAt(0.34, _with_alpha(tone_color, alpha))
+    guide.setColorAt(0.66, _with_alpha(QColor(214, 232, 238), max(8, alpha - 10)))
+    guide.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    painter.setPen(QPen(QBrush(guide), 0.30))
+    painter.drawLine(QPointF(left + 2.0, y), QPointF(right - 2.0, y))
+
+    for index, x in enumerate((left + 2.0, left + width * 0.50 - 3.0, right - 8.0)):
+        port = QRectF(x, y - 3.0, 6.0 if index != 1 else 7.0, 6.0)
+        port_alpha = alpha + 12 if index == 1 else alpha
+        painter.setPen(QPen(_with_alpha(tone_color, port_alpha), 0.28))
+        painter.drawRect(port)
+        _paint_signal_pixel(
+            painter,
+            port.center(),
+            0.76 if index == 1 else 0.62,
+            _with_alpha(tone_color, min(110, port_alpha + 12)),
+        )
+
+
 def _paint_signal_specks(
     painter: QPainter,
     rect: QRectF,
@@ -484,6 +518,42 @@ class _PixelLabel(QFrame):
         painter.end()
 
 
+class _SourceHeaderSymbol(QFrame):
+    """Tiny Codex-style source mark for labels that should read as state, not copy."""
+
+    def __init__(self, *, width: int = 58, color: str | QColor = theme.FG_FAINT, parent=None):
+        super().__init__(parent)
+        self._color = QColor(color)
+        self.setFixedSize(width, 18)
+        self.setAccessibleName("debrief 入口源符号")
+        self.setAccessibleDescription("用极简端口和路径表示 AI 开发记忆汇入复盘主干")
+        self.setStyleSheet("background: transparent; border: none;")
+
+    def uses_codex_style_header_symbol(self) -> bool:
+        return True
+
+    def uses_minimal_source_mark(self) -> bool:
+        return True
+
+    def set_color(self, color: str | QColor) -> None:
+        self._color = QColor(color)
+        self.update()
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        _paint_micro_source_mark(
+            painter,
+            QPointF(rect.left() + 1.0, rect.top() + 1.0),
+            width=max(18.0, rect.width() - 2.0),
+            alpha=max(18, min(74, self._color.alpha() or 38)),
+            tone=self._color,
+        )
+        painter.end()
+
+
 class _Chip(QLabel):
     def __init__(self, text: str, *, tone: str = "neutral", parent=None):
         super().__init__(text, parent)
@@ -505,20 +575,18 @@ class _HeroSignalField(QFrame):
     """Mission-control source graph for the discovery hero."""
 
     _SOURCE_NODES = (
-        ("claude_code", "MEM", 0.17, 0.34, 13.8),
-        ("codex", "CODE", 0.35, 0.22, 15.2),
-        ("cursor", "IDE", 0.81, 0.35, 15.0),
-        ("local", "LOCAL", 0.71, 0.66, 12.8),
-        ("review", "REVIEW", 0.29, 0.64, 12.0),
+        ("codex", "CODE", 0.30, 0.34, 10.8),
+        ("cursor", "IDE", 0.66, 0.34, 10.8),
+        ("local", "LOCAL", 0.50, 0.68, 9.8),
     )
-    _SOURCE_EDGES = ((0, 1), (1, 2), (0, 4), (4, 3), (3, 2), (1, 3), (2, 3))
+    _SOURCE_EDGES = ((0, 2), (1, 2))
 
     def __init__(self, parent=None):
         super().__init__(parent)
         self._phase = 0.0
         self._reduced_motion = theme.reduce_motion_enabled()
         self._timer = QTimer(self)
-        self._timer.setInterval(104)
+        self._timer.setInterval(180)
         self._timer.timeout.connect(self._advance)
         self.setMinimumSize(560, 210)
         self.setMaximumHeight(248)
@@ -541,6 +609,9 @@ class _HeroSignalField(QFrame):
     def uses_quiet_hero_signal_field(self) -> bool:
         return True
 
+    def uses_minimal_hero_source_field(self) -> bool:
+        return True
+
     def showEvent(self, event):  # noqa: N802 - Qt override
         super().showEvent(event)
         self._reduced_motion = theme.reduce_motion_enabled()
@@ -558,7 +629,7 @@ class _HeroSignalField(QFrame):
     def _advance(self) -> None:
         if self._reduced_motion:
             return
-        self._phase = (self._phase + 0.007) % (math.pi * 2)
+        self._phase = (self._phase + 0.0035) % (math.pi * 2)
         self.update()
 
     def set_animation_phase(self, phase: float) -> None:
@@ -573,9 +644,9 @@ class _HeroSignalField(QFrame):
 
         inner = rect.adjusted(14, 11, -14, -13)
         field_wash = QLinearGradient(inner.topLeft(), inner.bottomRight())
-        field_wash.setColorAt(0.0, QColor(255, 255, 255, 1))
+        field_wash.setColorAt(0.0, QColor(255, 255, 255, 0))
         field_wash.setColorAt(0.42, QColor(255, 255, 255, 0))
-        field_wash.setColorAt(1.0, QColor(0, 0, 0, 8))
+        field_wash.setColorAt(1.0, QColor(0, 0, 0, 4))
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QBrush(field_wash))
         painter.drawRect(inner.adjusted(inner.width() * 0.08, 2, -inner.width() * 0.08, -2))
@@ -591,8 +662,8 @@ class _HeroSignalField(QFrame):
             QPointF(grazing_plane.right(), grazing_plane.bottom()),
         )
         grazing_wash.setColorAt(0.0, QColor(255, 255, 255, 0))
-        grazing_wash.setColorAt(0.30, QColor(248, 250, 252, 5))
-        grazing_wash.setColorAt(0.48, QColor(191, 211, 224, 2))
+        grazing_wash.setColorAt(0.30, QColor(248, 250, 252, 2))
+        grazing_wash.setColorAt(0.48, QColor(191, 211, 224, 1))
         grazing_wash.setColorAt(1.0, QColor(255, 255, 255, 0))
         painter.setBrush(QBrush(grazing_wash))
         painter.drawRect(grazing_plane)
@@ -605,95 +676,40 @@ class _HeroSignalField(QFrame):
         )
         side_wash = QLinearGradient(side_plane.topLeft(), side_plane.bottomRight())
         side_wash.setColorAt(0.0, QColor(126, 174, 211, 0))
-        side_wash.setColorAt(0.45, QColor(126, 174, 211, 2))
+        side_wash.setColorAt(0.45, QColor(126, 174, 211, 1))
         side_wash.setColorAt(1.0, QColor(255, 255, 255, 0))
         painter.setBrush(QBrush(side_wash))
         painter.drawRect(side_plane)
 
         top_edge = QLinearGradient(QPointF(inner.left(), inner.top()), QPointF(inner.right(), inner.top()))
         top_edge.setColorAt(0.0, QColor(255, 255, 255, 0))
-        top_edge.setColorAt(0.18, QColor(255, 255, 255, 3))
-        top_edge.setColorAt(0.52, QColor(255, 255, 255, 5))
-        top_edge.setColorAt(0.86, QColor(174, 231, 255, 3))
+        top_edge.setColorAt(0.18, QColor(255, 255, 255, 1))
+        top_edge.setColorAt(0.52, QColor(255, 255, 255, 2))
+        top_edge.setColorAt(0.86, QColor(174, 231, 255, 1))
         top_edge.setColorAt(1.0, QColor(255, 255, 255, 0))
-        painter.setPen(QPen(QBrush(top_edge), 0.36))
+        painter.setPen(QPen(QBrush(top_edge), 0.24))
         painter.drawLine(QPointF(inner.left(), inner.top() + 0.5), QPointF(inner.right(), inner.top() + 0.5))
 
         bottom_edge = QLinearGradient(QPointF(inner.left(), inner.bottom()), QPointF(inner.right(), inner.bottom()))
         bottom_edge.setColorAt(0.0, QColor(255, 255, 255, 0))
-        bottom_edge.setColorAt(0.30, QColor(255, 255, 255, 2))
-        bottom_edge.setColorAt(0.72, QColor(174, 231, 255, 3))
+        bottom_edge.setColorAt(0.30, QColor(255, 255, 255, 1))
+        bottom_edge.setColorAt(0.72, QColor(174, 231, 255, 1))
         bottom_edge.setColorAt(1.0, QColor(255, 255, 255, 0))
-        painter.setPen(QPen(QBrush(bottom_edge), 0.30))
+        painter.setPen(QPen(QBrush(bottom_edge), 0.22))
         painter.drawLine(QPointF(inner.left() + 8, inner.bottom() - 0.5), QPointF(inner.right() - 8, inner.bottom() - 0.5))
 
-        painter.setPen(QPen(QColor(255, 255, 255, 4), 0.34))
+        painter.setPen(QPen(QColor(255, 255, 255, 2), 0.24))
         corner = 18.0
         painter.drawLine(QPointF(inner.left(), inner.top() + 8), QPointF(inner.left(), inner.top() + corner))
         painter.drawLine(QPointF(inner.left(), inner.top()), QPointF(inner.left() + corner, inner.top()))
         painter.drawLine(QPointF(inner.right() - corner, inner.top()), QPointF(inner.right(), inner.top()))
         painter.drawLine(QPointF(inner.right(), inner.top() + 8), QPointF(inner.right(), inner.top() + corner))
 
-        lane_labels = (("CODEX", 0.18), ("CURSOR", 0.42), ("LOCAL", 0.66))
-        lane_left = inner.left() + inner.width() * 0.08
-        lane_right = inner.right() - inner.width() * 0.07
-        for label, y_ratio in lane_labels:
-            lane_y = inner.top() + inner.height() * y_ratio
-            lane = QLinearGradient(QPointF(lane_left, lane_y), QPointF(lane_right, lane_y))
-            lane.setColorAt(0.0, QColor(255, 255, 255, 0))
-            lane.setColorAt(0.18, QColor(255, 255, 255, 3))
-            lane.setColorAt(0.50, QColor(255, 255, 255, 5))
-            lane.setColorAt(0.84, QColor(255, 255, 255, 2))
-            lane.setColorAt(1.0, QColor(255, 255, 255, 0))
-            painter.setPen(QPen(QBrush(lane), 0.30))
-            painter.drawLine(QPointF(lane_left, lane_y), QPointF(lane_right, lane_y))
-            _draw_pixel_text(
-                painter,
-                QPointF(lane_left + 2, lane_y - 9),
-                label,
-                scale=1,
-                color=_with_alpha(theme.FG_FAINT, 42),
-            )
-
-        for x in range(int(inner.left()) + 10, int(inner.right()), 26):
-            for y in range(int(inner.top()) + 8, int(inner.bottom()), 26):
-                shimmer = (1 + math.sin(self._phase + x * 0.031 + y * 0.047)) / 2
-                alpha = 1 + int(shimmer * 2)
-                if (x * 13 + y * 19) % 17 == 0:
-                    alpha += 1
-                painter.setPen(QPen(QColor(255, 255, 255, min(alpha, 5)), 1))
-                painter.drawPoint(QPointF(x, y))
-
-        _paint_signal_specks(
-            painter,
-            inner.adjusted(inner.width() * 0.16, 10, -inner.width() * 0.10, -18),
-            self._phase,
-            count=8,
-            tone=QColor(214, 232, 238),
-        )
-        paint_rotating_wire_geometry(
-            painter,
-            QRectF(inner.right() - 116.0, inner.top() + 27.0, 84.0, 70.0),
-            self._phase + 0.7,
-            tone=QColor(246, 248, 250),
-            alpha=5,
-        )
-
-        scan = QLinearGradient(QPointF(inner.left(), inner.center().y()), QPointF(inner.right(), inner.center().y()))
-        scan.setColorAt(0.0, QColor(255, 255, 255, 0))
-        scan.setColorAt(0.43, QColor(255, 255, 255, 1))
-        scan.setColorAt(0.50, QColor(255, 255, 255, 5))
-        scan.setColorAt(0.57, QColor(255, 255, 255, 1))
-        scan.setColorAt(1.0, QColor(255, 255, 255, 0))
-        y_scan = inner.top() + 16 + ((self._phase / (math.pi * 2)) * max(1, inner.height() - 34))
-        painter.setPen(QPen(QBrush(scan), 0.46))
-        painter.drawLine(QPointF(inner.left() + 22, y_scan), QPointF(inner.right() - 22, y_scan))
-
         nodes: list[tuple[str, str, QPointF, float, float]] = []
         for index, (source_id, label, px, py, radius) in enumerate(self._SOURCE_NODES):
             drift = QPointF(
-                math.sin(self._phase + index * 0.83) * 1.6,
-                math.cos(self._phase * 0.76 + index * 0.61) * 1.2,
+                math.sin(self._phase + index * 0.83) * 0.8,
+                math.cos(self._phase * 0.76 + index * 0.61) * 0.6,
             )
             point = QPointF(
                 inner.left() + inner.width() * px,
@@ -702,17 +718,17 @@ class _HeroSignalField(QFrame):
             pulse = (1 + math.sin(self._phase + index * 0.8)) / 2
             nodes.append((source_id, label, point, radius, pulse))
 
-        center = QPointF(inner.center().x() + inner.width() * 0.05, inner.center().y() + 1.5)
-        self._paint_debrief_agent_core(painter, center, min(inner.width() * 0.095, inner.height() * 0.34))
+        center = QPointF(inner.center().x(), inner.center().y() + 1.5)
+        self._paint_debrief_agent_core(painter, center, min(inner.width() * 0.060, inner.height() * 0.24))
 
         horizon_y = inner.bottom() - 33
         horizon = QLinearGradient(QPointF(inner.left() + 20, horizon_y), QPointF(inner.right() - 20, horizon_y))
         horizon.setColorAt(0.0, QColor(255, 255, 255, 0))
-        horizon.setColorAt(0.18, QColor(255, 255, 255, 5))
-        horizon.setColorAt(0.54, QColor(255, 255, 255, 20))
-        horizon.setColorAt(0.82, QColor(174, 231, 255, 7))
+        horizon.setColorAt(0.18, QColor(255, 255, 255, 2))
+        horizon.setColorAt(0.54, QColor(255, 255, 255, 7))
+        horizon.setColorAt(0.82, QColor(174, 231, 255, 2))
         horizon.setColorAt(1.0, QColor(255, 255, 255, 0))
-        painter.setPen(QPen(QBrush(horizon), 0.54))
+        painter.setPen(QPen(QBrush(horizon), 0.30))
         painter.drawLine(QPointF(inner.left() + 20, horizon_y), QPointF(inner.right() - 20, horizon_y))
 
         for index, (start, end) in enumerate(self._SOURCE_EDGES):
@@ -720,10 +736,18 @@ class _HeroSignalField(QFrame):
             b = nodes[end][2]
             edge = QLinearGradient(a, b)
             edge.setColorAt(0.0, QColor(255, 255, 255, 0))
-            edge.setColorAt(0.45, QColor(255, 255, 255, 3 + (index % 3)))
+            edge.setColorAt(0.45, QColor(255, 255, 255, 2))
             edge.setColorAt(1.0, QColor(255, 255, 255, 0))
-            painter.setPen(QPen(QBrush(edge), 0.34))
+            painter.setPen(QPen(QBrush(edge), 0.24))
             painter.drawLine(a, b)
+
+        for point in [node[2] for node in nodes]:
+            bridge = QLinearGradient(point, center)
+            bridge.setColorAt(0.0, QColor(255, 255, 255, 0))
+            bridge.setColorAt(0.46, QColor(214, 232, 238, 2))
+            bridge.setColorAt(1.0, QColor(255, 255, 255, 0))
+            painter.setPen(QPen(QBrush(bridge), 0.22))
+            painter.drawLine(point, center)
 
         for idx, (source_id, label, point, radius, pulse) in enumerate(nodes):
             active = source_id in {"codex", "cursor"}
@@ -742,42 +766,18 @@ class _HeroSignalField(QFrame):
                 QPointF(point.x() - label_size.width() / 2, point.y() + node_radius + 5.2),
                 label,
                 scale=1,
-                color=QColor(theme.FG_FAINT if active else theme.FG_FAINT),
+                color=_with_alpha(theme.FG_FAINT, 62 if active else 46),
             )
 
         pulse_t = (self._phase / (math.pi * 2)) % 1.0
         line_y = inner.bottom() - 16
         left = inner.left() + 26
         right = inner.right() - 26
-        upper = QPainterPath()
-        lower = QPainterPath()
-        samples = 36
-        for idx in range(samples + 1):
-            t = idx / samples
-            x = left + (right - left) * t
-            wave = math.sin(t * math.pi * 4.0 + self._phase)
-            amp = 3.2 * math.sin(t * math.pi)
-            a = QPointF(x, line_y + wave * amp)
-            b = QPointF(x, line_y - wave * amp)
-            if idx == 0:
-                upper.moveTo(a)
-                lower.moveTo(b)
-            else:
-                upper.lineTo(a)
-                lower.lineTo(b)
-            if idx % 6 == 0 and 0 < idx < samples:
-                painter.setPen(QPen(QColor(255, 255, 255, 5), 0.32))
-                painter.drawLine(a, b)
-        painter.setPen(QPen(QColor(255, 255, 255, 13), 0.38))
-        painter.drawPath(upper)
-        painter.setPen(QPen(QColor(255, 255, 255, 8), 0.38))
-        painter.drawPath(lower)
-
         pulse_x = left + (right - left) * pulse_t
-        painter.setPen(QPen(QColor(255, 255, 255, 6), 0.36))
+        painter.setPen(QPen(QColor(255, 255, 255, 4), 0.26))
         painter.drawLine(QPointF(left, line_y), QPointF(right, line_y))
         painter.setPen(Qt.PenStyle.NoPen)
-        _paint_signal_pixel(painter, QPointF(pulse_x, line_y), 1.8, QColor(242, 242, 247, 66))
+        _paint_signal_pixel(painter, QPointF(pulse_x, line_y), 1.0, QColor(242, 242, 247, 42))
 
         painter.end()
 
@@ -811,14 +811,12 @@ class _HeroSignalField(QFrame):
             )
             _paint_signal_pixel(painter, point, 1.3, QColor(247, 249, 251, 25 + index * 3))
 
-        code = "AGENT"
-        code_size = _pixel_text_size(code, scale=1)
-        _draw_pixel_text(
+        _paint_micro_source_mark(
             painter,
-            QPointF(center.x() - code_size.width() / 2, center.y() - code_size.height() / 2 - 1),
-            code,
-            scale=1,
-            color=_with_alpha(theme.FG, 96),
+            QPointF(center.x() - radius * 0.72, center.y() - 8.0),
+            width=radius * 1.44,
+            alpha=52,
+            tone=theme.FG,
         )
 
     def _paint_source_aperture(
@@ -4398,7 +4396,7 @@ class AgentSourceCell(QFrame):
         self._glyph: _AgentGlyph | None = None
         self._source_rail: _AgentSourceRail | None = None
         self._count_ring: _AgentProjectCountRing | None = None
-        self._route_label: _PixelLabel | None = None
+        self._route_label: _SourceHeaderSymbol | None = None
         self.setMinimumSize(_SOURCE_CELL_WIDTH, _SOURCE_CELL_HEIGHT)
         self.setMaximumHeight(_SOURCE_CELL_HEIGHT)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
@@ -4457,7 +4455,7 @@ class AgentSourceCell(QFrame):
         latest.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 12px; background: transparent;")
         meta.addWidget(latest)
         meta.addStretch(1)
-        self._route_label = _PixelLabel("SOURCE / MEMORY", scale=1, color=_with_alpha(theme.FG_FAINT, 64))
+        self._route_label = _SourceHeaderSymbol(width=46, color=_with_alpha(theme.FG_FAINT, 52))
         meta.addWidget(self._route_label)
         v.addLayout(meta)
         v.addStretch(1)
@@ -4549,7 +4547,7 @@ class AgentSourceCell(QFrame):
         if self._count_ring:
             self._count_ring.set_hovered(True)
         if self._route_label:
-            self._route_label.set_color(_with_alpha(theme.FG_FAINT, 118))
+            self._route_label.set_color(_with_alpha(theme.FG_FAINT, 82))
         self.update()
         super().enterEvent(event)
 
@@ -4562,7 +4560,7 @@ class AgentSourceCell(QFrame):
         if self._count_ring:
             self._count_ring.set_hovered(False)
         if self._route_label:
-            self._route_label.set_color(_with_alpha(theme.FG_FAINT, 64))
+            self._route_label.set_color(_with_alpha(theme.FG_FAINT, 52))
         self.update()
         super().leaveEvent(event)
 
@@ -5019,6 +5017,9 @@ class AgentDiscoveryView(QWidget):
     def uses_calm_premium_motion(self) -> bool:
         return True
 
+    def uses_minimal_entry_header_symbol(self) -> bool:
+        return True
+
     def paintEvent(self, event):  # noqa: N802 - Qt override
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
@@ -5231,20 +5232,19 @@ class AgentDiscoveryView(QWidget):
             alpha=1,
         )
 
-        _draw_pixel_text(
+        _paint_micro_source_mark(
             painter,
-            QPointF(plane.left() + 22, plane.top() + 13),
-            "SOURCE FIELD",
-            scale=1,
-            color=_with_alpha(theme.FG_FAINT, 24),
+            QPointF(plane.left() + 22.0, plane.top() + 9.0),
+            width=34.0,
+            alpha=20,
+            tone=theme.FG_FAINT,
         )
-        memory_label_size = _pixel_text_size("AGENT MEMORY", scale=1)
-        _draw_pixel_text(
+        _paint_micro_source_mark(
             painter,
-            QPointF(plane.right() - 22 - memory_label_size.width(), plane.bottom() - 23),
-            "AGENT MEMORY",
-            scale=1,
-            color=_with_alpha(theme.FG_FAINT, 18),
+            QPointF(plane.right() - 58.0, plane.bottom() - 29.0),
+            width=36.0,
+            alpha=16,
+            tone=theme.FG_FAINT,
         )
 
     def _paint_agentic_black_field(self, painter: QPainter, content: QRectF) -> None:
@@ -5347,9 +5347,9 @@ class AgentDiscoveryView(QWidget):
 
         copy = QVBoxLayout()
         copy.setContentsMargins(0, 0, 0, 0)
-        copy.setSpacing(8)
-        eyebrow = _PixelLabel("DEBRIEF / PROJECT MEMORY", scale=2, color=theme.FG_FAINT)
-        copy.addWidget(eyebrow)
+        copy.setSpacing(10)
+        self._entry_source_mark = _SourceHeaderSymbol(color=_with_alpha(theme.FG_FAINT, 48))
+        copy.addWidget(self._entry_source_mark)
 
         title = QLabel("把 AI 开发记忆接成\n可复盘知识图谱")
         title.setWordWrap(True)
@@ -5368,8 +5368,6 @@ class AgentDiscoveryView(QWidget):
         subtitle.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 13px; line-height: 150%; background: transparent;")
         copy.addWidget(subtitle)
 
-        source_hint = _PixelLabel("SOURCE NODES", scale=1, color=theme.FG_FAINT)
-        copy.addWidget(source_hint)
         copy.addStretch(1)
         hero.addLayout(copy, 3)
 
