@@ -32,12 +32,14 @@ def test_app_navigation_rail_switches_active_view(monkeypatch) -> None:
         assert rail.uses_quiet_system_dock()
         assert rail.uses_spacious_system_dock()
         assert rail.uses_balanced_system_dock()
+        assert rail.uses_cursor_scale_micro_symbols()
         assert rail._mark.uses_source_ports()
         assert rail._mark.uses_black_field_lumen()
         assert rail._mark.uses_twinkling_star_specks()
         assert rail._mark.uses_rotating_wire_geometry()
         assert rail._mark.uses_dynamic_brand_mark()
         assert rail._mark.uses_quiet_system_dock()
+        assert rail._mark.uses_cursor_scale_micro_symbols()
         assert rail._strip.uses_source_ports()
         assert rail._strip.uses_black_field_lumen()
         assert rail._strip.uses_command_vector_specks()
@@ -47,6 +49,7 @@ def test_app_navigation_rail_switches_active_view(monkeypatch) -> None:
         assert rail._strip.uses_quiet_system_dock()
         assert rail._strip.uses_spacious_system_dock()
         assert rail._strip.uses_balanced_system_dock()
+        assert rail._strip.uses_cursor_scale_micro_symbols()
         assert rail._buttons["agent"].isChecked()
         assert all(button.uses_source_port() for button in rail._buttons.values())
         assert all(button.uses_source_glyph() for button in rail._buttons.values())
@@ -60,6 +63,7 @@ def test_app_navigation_rail_switches_active_view(monkeypatch) -> None:
         assert all(button.uses_quiet_system_dock() for button in rail._buttons.values())
         assert all(button.uses_spacious_system_dock() for button in rail._buttons.values())
         assert all(button.uses_balanced_system_dock() for button in rail._buttons.values())
+        assert all(button.uses_cursor_scale_micro_symbols() for button in rail._buttons.values())
         assert rail._buttons["agent"].uses_source_aperture()
         assert rail._buttons["curriculum"].icon().isNull()
         assert 112 <= rail.minimumHeight() <= 136
@@ -123,6 +127,7 @@ def test_app_navigation_rail_source_ports_do_not_use_round_visual_language() -> 
     assert "uses_quiet_system_dock" in source
     assert "uses_spacious_system_dock" in source
     assert "uses_balanced_system_dock" in source
+    assert "uses_cursor_scale_micro_symbols" in source
     assert "_paint_system_dock_light_path" in source
     assert "uses_dynamic_brand_mark" in source
     assert "uses_source_ports" in source
