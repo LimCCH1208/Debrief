@@ -963,7 +963,7 @@ class _CodeEvidenceIntakeField(QFrame):
 
         self.configure(
             "等待代码证据接入",
-            "打开项目后，debrief 会从 Python 文件中抽取行级证据，把讲解和追问绑定到具体代码。",
+            "打开项目后，debrief 会从 Python 文件中抽取行级证据，把讲解、复盘提问和练习固化绑定到具体代码。",
         )
 
     def configure(
@@ -1493,7 +1493,7 @@ class CodePanel(QWidget):
         self._proxy: _PyOnlyProxy | None = None
         self._show_evidence_intake(
             "等待代码证据接入",
-            "打开项目后，debrief 会从 Python 文件中抽取行级证据，把讲解和追问绑定到具体代码。",
+            "打开项目后，debrief 会从 Python 文件中抽取行级证据，把讲解、复盘提问和练习固化绑定到具体代码。",
         )
 
     def uses_code_evidence_plane(self) -> bool:
@@ -1661,7 +1661,7 @@ class CodePanel(QWidget):
         else:
             self._show_evidence_intake(
                 "这个项目暂未找到 Python 证据",
-                f"{root.name} 里没有可载入的 .py 文件。拖入包含 Python 代码的项目后，行级证据会在这里接入课程和追问。",
+                f"{root.name} 里没有可载入的 .py 文件。拖入包含 Python 代码的项目后，行级证据会在这里接入课程、复盘提问和练习固化。",
                 source=root.name,
                 evidence="未发现 .py 文件",
                 next_step="选择含 Python 代码的项目",

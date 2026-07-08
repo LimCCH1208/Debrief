@@ -55,6 +55,8 @@ def test_code_panel_initial_state_uses_evidence_intake_field(monkeypatch) -> Non
         assert panel.uses_code_evidence_plane()
         assert panel._file_label.text() == "等待代码证据接入"
         assert "项目 -> Python 文件 -> 选中行" in panel._empty_field._detail.text()
+        assert "复盘提问" in panel._empty_field._body.text()
+        assert "练习固化" in panel._empty_field._body.text()
         assert panel._route_strip.accessibleName() == "代码证据路径"
         assert "等待代码证据" in panel._route_strip.accessibleDescription()
         assert panel._route_strip.uses_source_ports()
@@ -86,6 +88,8 @@ def test_code_panel_no_python_project_uses_text_backed_intake(monkeypatch, tmp_p
         assert panel._empty_field._title.text() == "这个项目暂未找到 Python 证据"
         assert panel._empty_field._row_values["证据"].text() == "未发现 .py 文件"
         assert "notes-only" in panel._empty_field.accessibleDescription()
+        assert "复盘提问" in panel._empty_field._body.text()
+        assert "练习固化" in panel._empty_field._body.text()
     finally:
         panel.close()
 
@@ -203,3 +207,7 @@ def test_code_panel_evidence_index_avoids_round_glow_language() -> None:
     assert "#010203" not in source
     assert "#010204" not in source
     assert "rgba(1,2,4" not in source
+    assert "追问" not in source
+    assert "问答" not in source
+    assert "复盘提问" in source
+    assert "练习固化" in source
