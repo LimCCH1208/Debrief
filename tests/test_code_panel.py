@@ -125,6 +125,9 @@ def test_code_panel_project_opens_first_python_file(monkeypatch, tmp_path) -> No
         assert "app.py" in panel._route_strip.accessibleDescription()
         assert "第 1 行" in panel._route_strip.accessibleDescription()
         assert panel._route_strip.uses_source_ports()
+        assert panel._route_strip.uses_motion_source_route()
+        panel._route_strip.set_visual_phase(0.42)
+        assert round(panel._route_strip._phase, 2) == 0.42
         assert isinstance(panel._tree_shell, _FileEvidenceIndexShell)
         assert panel._tree_shell.accessibleName() == "Python 文件证据索引"
         assert panel._tree_shell.uses_source_ports()
@@ -170,6 +173,7 @@ def test_code_panel_evidence_index_avoids_round_glow_language() -> None:
     assert "_paint_code_evidence_plane" in source
     assert "_paint_signal_specks" in source
     assert "_paint_wire_volume" in source
+    assert "uses_motion_source_route" in source
     assert "uses_micro_motion_details" in source
     assert "uses_cursor_codex_viewport" in source
     assert "uses_code_focus_field" in source

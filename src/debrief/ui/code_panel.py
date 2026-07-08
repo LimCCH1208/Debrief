@@ -1080,6 +1080,7 @@ class _CodeEvidenceRouteStrip(QWidget):
         self._line = 0
         self._symbols = 0
         self._lines = 0
+        self._phase = 0.0
         self.setMinimumWidth(245)
         self.setMaximumWidth(360)
         self.setMinimumHeight(44)
@@ -1091,6 +1092,16 @@ class _CodeEvidenceRouteStrip(QWidget):
 
     def uses_source_ports(self) -> bool:
         return True
+
+    def uses_motion_source_route(self) -> bool:
+        return True
+
+    def set_visual_phase(self, phase: float) -> None:
+        next_phase = float(phase) % 1.0
+        if abs(next_phase - self._phase) < 0.001:
+            return
+        self._phase = next_phase
+        self.update()
 
     def set_context(self, file_label: str, *, line: int, lines: int, symbols: int) -> None:
         self._file = file_label or "等待文件"
@@ -1118,6 +1129,13 @@ class _CodeEvidenceRouteStrip(QWidget):
         rect = QRectF(self.rect()).adjusted(0.5, 4.5, -0.5, -4.5)
 
         _paint_source_surface(painter, rect, fill_alpha=1, edge_alpha=7)
+        _paint_signal_specks(
+            painter,
+            rect.adjusted(rect.width() * 0.48, 6.0, -12.0, -8.0),
+            self._phase,
+            count=12,
+            tone=QColor(214, 232, 238),
+        )
 
         left = rect.left() + 17
         right = rect.right() - 17
@@ -1134,6 +1152,17 @@ class _CodeEvidenceRouteStrip(QWidget):
 
         active_index = 2 if self._line else (1 if self._lines else 0)
         points = [QPointF(left + span * index / 2, y) for index in range(3)]
+        if active_index > 0:
+            active_x = points[active_index].x()
+            sweep_x = left + max(1.0, active_x - left) * self._phase
+            sweep = QLinearGradient(QPointF(max(left, sweep_x - 28.0), y), QPointF(sweep_x + 6.0, y))
+            sweep.setColorAt(0.0, QColor(255, 255, 255, 0))
+            sweep.setColorAt(0.72, QColor(214, 232, 238, 48))
+            sweep.setColorAt(1.0, QColor(255, 255, 255, 0))
+            painter.setPen(QPen(QBrush(sweep), 0.72))
+            painter.drawLine(QPointF(max(left, sweep_x - 28.0), y), QPointF(min(active_x, sweep_x + 6.0), y))
+            _paint_signal_pixel(painter, QPointF(min(active_x, sweep_x), y), 1.8, QColor(214, 232, 238, 98))
+
         for index, point in enumerate(points):
             active = index == active_index
             size = 15.0 if active else 11.0
@@ -1477,6 +1506,7 @@ class CodePanel(QWidget):
         if self._reduced_motion:
             return
         self._phase = (self._phase + 0.010) % 1.0
+        self._route_strip.set_visual_phase(self._phase)
         self.update()
 
     def showEvent(self, event):  # noqa: N802 - Qt override
