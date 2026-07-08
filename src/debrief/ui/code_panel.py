@@ -231,6 +231,69 @@ def _paint_signal_specks(
     painter.restore()
 
 
+def _paint_lesson_relay_lane(
+    painter: QPainter,
+    rect: QRectF,
+    caret: QRectF,
+    phase: float,
+) -> None:
+    if rect.width() < 300 or rect.height() < 150 or not caret.isValid():
+        return
+    lane_y = rect.bottom() - 18.0
+    lane_left = rect.left() + rect.width() * 0.20
+    lane_right = rect.right() - rect.width() * 0.12
+    if lane_right - lane_left < 180:
+        return
+
+    source_x = max(rect.left() + 10.0, min(rect.right() - 20.0, caret.left() + max(1.0, caret.width() / 2)))
+    source_y = caret.center().y()
+    painter.save()
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+
+    bridge = QLinearGradient(QPointF(source_x, source_y), QPointF(lane_left, lane_y))
+    bridge.setColorAt(0.0, QColor(246, 248, 250, 42))
+    bridge.setColorAt(0.54, QColor(214, 232, 238, 12))
+    bridge.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setPen(QPen(QBrush(bridge), 0.42))
+    painter.drawLine(QPointF(source_x, source_y), QPointF(lane_left, lane_y))
+
+    lane = QLinearGradient(QPointF(lane_left, lane_y), QPointF(lane_right, lane_y))
+    lane.setColorAt(0.0, QColor(255, 255, 255, 0))
+    lane.setColorAt(0.22, QColor(246, 248, 250, 20))
+    lane.setColorAt(0.56, QColor(214, 232, 238, 18))
+    lane.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setPen(QPen(QBrush(lane), 0.58))
+    painter.drawLine(QPointF(lane_left, lane_y), QPointF(lane_right, lane_y))
+
+    labels = ("概念", "证据", "练习")
+    font = QFont()
+    font.setPointSize(7)
+    painter.setFont(font)
+    for index, label in enumerate(labels):
+        t = (index + 1) / (len(labels) + 1)
+        x = lane_left + (lane_right - lane_left) * t
+        pulse = (1 + math.sin(phase * math.tau + index * 0.74)) / 2
+        painter.setPen(QPen(QColor(246, 248, 250, 28), 0.38))
+        painter.drawLine(QPointF(x, lane_y - 5.0), QPointF(x, lane_y + 5.0))
+        _paint_signal_pixel(painter, QPointF(x, lane_y), 2.0, QColor(246, 248, 250, int(50 + pulse * 58)))
+        painter.setPen(QColor(245, 248, 250, 72))
+        painter.drawText(
+            QRectF(x - 20.0, lane_y + 4.0, 40.0, 12.0),
+            Qt.AlignmentFlag.AlignCenter,
+            label,
+        )
+
+    packet_x = lane_left + (lane_right - lane_left) * ((phase * 0.78 + 0.13) % 1.0)
+    packet = QLinearGradient(QPointF(packet_x - 34.0, lane_y), QPointF(packet_x + 12.0, lane_y))
+    packet.setColorAt(0.0, QColor(255, 255, 255, 0))
+    packet.setColorAt(0.68, QColor(214, 232, 238, 48))
+    packet.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setPen(QPen(QBrush(packet), 0.62))
+    painter.drawLine(QPointF(max(lane_left, packet_x - 34.0), lane_y), QPointF(min(lane_right, packet_x + 12.0), lane_y))
+    _paint_signal_pixel(painter, QPointF(packet_x, lane_y), 1.55, QColor(214, 232, 238, 104))
+    painter.restore()
+
+
 def _paint_wire_volume(
     painter: QPainter,
     center: QPointF,
@@ -396,6 +459,9 @@ class CodeView(QPlainTextEdit):
         return self.cursorWidth() == 2
 
     def uses_micro_motion_details(self) -> bool:
+        return True
+
+    def uses_lesson_relay_lane(self) -> bool:
         return True
 
     def set_visual_phase(self, phase: float) -> None:
@@ -672,6 +738,7 @@ class CodeView(QPlainTextEdit):
                 active=True,
                 engaged=True,
             )
+            _paint_lesson_relay_lane(painter, rect, caret, self._motion_phase)
         painter.end()
 
     def current_line_number(self) -> int:
