@@ -715,6 +715,7 @@ class _ReplayLedgerView(QTextBrowser):
 
     def __init__(self, parent=None):
         super().__init__(parent)
+        self._phase = 0.0
         self.setAccessibleName("AI 复盘源流")
         self.setOpenExternalLinks(True)
         self.document().setDocumentMargin(14)
@@ -740,6 +741,13 @@ class _ReplayLedgerView(QTextBrowser):
 
     def uses_black_field_lumen(self) -> bool:
         return True
+
+    def uses_replay_coordinate_aperture(self) -> bool:
+        return True
+
+    def set_visual_phase(self, phase: float) -> None:
+        self._phase = float(phase or 0.0) % 1.0
+        self.viewport().update()
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
         painter = QPainter(self.viewport())
@@ -774,8 +782,79 @@ class _ReplayLedgerView(QTextBrowser):
                 painter.drawRect(
                     QRectF(rect.left() + 15 + index * 8, rect.top() + 12, 2.4, 2.4)
                 )
+            self._paint_replay_coordinate_aperture(painter, rect)
         painter.end()
         super().paintEvent(event)
+
+    def _paint_replay_coordinate_aperture(self, painter: QPainter, rect: QRectF) -> None:
+        if rect.width() < 380 or rect.height() < 220:
+            return
+
+        phase = 0.0 if theme.reduce_motion_enabled() else self._phase
+        pane = QRectF(
+            rect.right() - min(230.0, rect.width() * 0.36),
+            rect.top() + 22.0,
+            min(206.0, rect.width() * 0.32),
+            58.0,
+        )
+        painter.save()
+        wash = QLinearGradient(pane.topLeft(), pane.bottomRight())
+        wash.setColorAt(0.0, QColor(255, 255, 255, 0))
+        wash.setColorAt(0.42, QColor(246, 248, 250, 5))
+        wash.setColorAt(0.72, QColor(214, 232, 238, 4))
+        wash.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QBrush(wash))
+        painter.drawRect(pane)
+
+        edge = 7.0
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(QColor(246, 248, 250, 18), 0.42))
+        painter.drawLine(pane.topLeft(), QPointF(pane.left() + edge, pane.top()))
+        painter.drawLine(pane.topLeft(), QPointF(pane.left(), pane.top() + edge))
+        painter.drawLine(QPointF(pane.right() - edge, pane.top()), pane.topRight())
+        painter.drawLine(pane.topRight(), QPointF(pane.right(), pane.top() + edge))
+        painter.drawLine(QPointF(pane.left(), pane.bottom() - edge), pane.bottomLeft())
+        painter.drawLine(pane.bottomLeft(), QPointF(pane.left() + edge, pane.bottom()))
+        painter.drawLine(QPointF(pane.right() - edge, pane.bottom()), pane.bottomRight())
+        painter.drawLine(pane.bottomRight(), QPointF(pane.right(), pane.bottom() - edge))
+
+        lane_y = pane.center().y() + 7.0
+        left = pane.left() + 18.0
+        right = pane.right() - 18.0
+        guide = QLinearGradient(QPointF(left, lane_y), QPointF(right, lane_y))
+        guide.setColorAt(0.0, QColor(255, 255, 255, 0))
+        guide.setColorAt(0.28, QColor(246, 248, 250, 18))
+        guide.setColorAt(0.66, QColor(214, 232, 238, 15))
+        guide.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(guide), 0.48))
+        painter.drawLine(QPointF(left, lane_y), QPointF(right, lane_y))
+
+        labels = ("SRC", "CUE", "REV")
+        for index, label in enumerate(labels):
+            x = left + (right - left) * index / 2
+            pulse = (1 + math.sin((phase + index * 0.21) * math.tau)) / 2
+            active = index == int((phase * 3) % 3)
+            size = 4.2 if active else 3.0
+            painter.setPen(QPen(QColor(246, 248, 250, 76 if active else 34), 0.42))
+            painter.setBrush(QColor(214, 232, 238, int((58 if active else 22) + pulse * 16)))
+            painter.drawRect(QRectF(x - size / 2, lane_y - size / 2, size, size))
+            _draw_pixel_text(
+                painter,
+                QPointF(x - _pixel_text_size(label, scale=1).width() / 2, pane.top() + 10.0),
+                label,
+                scale=1,
+                color=QColor(246, 248, 250, 76 if active else 42),
+            )
+
+        sweep_x = left + (right - left) * ((phase * 0.62 + 0.16) % 1.0)
+        sweep = QLinearGradient(QPointF(sweep_x - 24.0, lane_y), QPointF(sweep_x + 10.0, lane_y))
+        sweep.setColorAt(0.0, QColor(255, 255, 255, 0))
+        sweep.setColorAt(0.64, QColor(214, 232, 238, 34))
+        sweep.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(sweep), 0.46))
+        painter.drawLine(QPointF(max(left, sweep_x - 24.0), lane_y), QPointF(min(right, sweep_x + 10.0), lane_y))
+        painter.restore()
 
 
 def _shorten(text: str, limit: int) -> str:
@@ -1387,6 +1466,7 @@ class ChatPanel(QWidget):
             self._ambient_timer.stop()
             return
         self._ambient_phase = (self._ambient_phase + 0.006) % 1.0
+        self._view.set_visual_phase(self._ambient_phase)
         self.update()
 
     def uses_replay_black_field(self) -> bool:

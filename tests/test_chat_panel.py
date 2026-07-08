@@ -37,6 +37,7 @@ def test_chat_panel_composer_scope_and_send(monkeypatch) -> None:
         assert panel._view.accessibleName() == "AI 复盘源流"
         assert panel._view.uses_source_ports()
         assert panel._view.uses_black_field_lumen()
+        assert panel._view.uses_replay_coordinate_aperture()
         assert panel._view.document().documentMargin() == 14
         assert isinstance(panel._send_btn, _SendNodeButton)
         assert isinstance(panel._quick_btn, _LineExplainCommandButton)
@@ -326,6 +327,9 @@ def test_chat_panel_replay_signal_uses_hard_source_trace_language() -> None:
     assert "_paint_replay_black_field" in source
     assert "_paint_replay_motion_accents" in source
     assert "_paint_replay_wire_space" in source
+    assert "_paint_replay_coordinate_aperture" in source
+    assert "uses_replay_coordinate_aperture" in source
+    assert "set_visual_phase" in source
     assert "paint_black_field_lumen" in source
     assert "paint_micro_scene_accents" in source
     assert "paint_twinkling_star_specks" in source
