@@ -8,7 +8,12 @@ from PySide6.QtGui import QBrush, QColor, QLinearGradient, QPainter, QPen
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QWidget
 
 from . import theme
-from .visual_helpers import paint_ambient_specks, paint_wire_prism
+from .visual_helpers import (
+    paint_ambient_specks,
+    paint_rotating_wire_geometry,
+    paint_twinkling_star_specks,
+    paint_wire_prism,
+)
 
 
 _RANK_THRESHOLDS = [
@@ -89,6 +94,9 @@ class _XpSignalRail(QWidget):
     def uses_signal_vector(self) -> bool:
         return True
 
+    def uses_twinkling_star_specks(self) -> bool:
+        return True
+
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)
         painter = QPainter(self)
@@ -98,6 +106,14 @@ class _XpSignalRail(QWidget):
         line_left = port.right() + 10
         line_right = rect.right() - 5
         center_y = port.center().y()
+        paint_twinkling_star_specks(
+            painter,
+            QRectF(line_left - 4, rect.top() + 2, max(16.0, line_right - line_left + 8), rect.height() - 4),
+            self._phase + 0.12,
+            density=5,
+            tone=theme.ACCENT_CYAN,
+            signal_alpha=5 if self._progress else 3,
+        )
 
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.setPen(QPen(QColor(255, 255, 255, 20), 0.62))
@@ -236,6 +252,12 @@ class HomeWidget(QFrame):
     def uses_micro_wire_prism(self) -> bool:
         return True
 
+    def uses_twinkling_star_specks(self) -> bool:
+        return True
+
+    def uses_rotating_wire_geometry(self) -> bool:
+        return True
+
     def _advance_signal(self) -> None:
         if theme.reduce_motion_enabled():
             self._sync_signal_timer()
@@ -273,6 +295,14 @@ class HomeWidget(QFrame):
             tone=theme.ACCENT_CYAN,
             signal_alpha=13 if active else 8,
         )
+        paint_twinkling_star_specks(
+            painter,
+            rect.adjusted(18, 5, -18, -5),
+            phase + 0.37,
+            density=10 if active else 7,
+            tone="#D6E8EE",
+            signal_alpha=6 if active else 4,
+        )
         _paint_source_scan_spine(painter, rect, signal_alpha=19 if active else 12)
 
         if rect.width() > 330:
@@ -282,6 +312,13 @@ class HomeWidget(QFrame):
                 phase + 0.41,
                 tone="#D6E8EE",
                 alpha=10 if active else 7,
+            )
+            paint_rotating_wire_geometry(
+                painter,
+                QRectF(rect.right() - 80, rect.top() + 8, 21, 18),
+                phase + 0.18,
+                tone="#8CB7D2",
+                alpha=5 if active else 3,
             )
 
         sweep_x = rect.left() + 18 + (rect.width() - 36) * phase

@@ -38,10 +38,13 @@ def test_home_widget_updates_shell_pulse(monkeypatch) -> None:
         assert widget.uses_slow_signal_motion()
         assert widget.uses_ambient_speck_field()
         assert widget.uses_micro_wire_prism()
+        assert widget.uses_twinkling_star_specks()
+        assert widget.uses_rotating_wire_geometry()
         assert widget._rank_label.text() == "6 kyu"
         assert widget._xp_label.text() == "525 XP"
         assert widget._progress._progress == 6
         assert widget._progress.uses_signal_vector()
+        assert widget._progress.uses_twinkling_star_specks()
         assert widget._timer.isActive()
         assert "3 掌握" in widget._detail_label.text()
         assert "1 待复习" in widget._detail_label.text()
@@ -119,7 +122,11 @@ def test_home_widget_source_field_language() -> None:
     assert "uses_slow_signal_motion" in source
     assert "uses_ambient_speck_field" in source
     assert "uses_micro_wire_prism" in source
+    assert "uses_twinkling_star_specks" in source
+    assert "uses_rotating_wire_geometry" in source
     assert "paint_ambient_specks" in source
+    assert "paint_twinkling_star_specks" in source
+    assert "paint_rotating_wire_geometry" in source
     assert "paint_wire_prism" in source
     assert "uses_signal_vector" in source
     assert "set_animation_phase" in source
