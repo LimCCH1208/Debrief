@@ -34,9 +34,13 @@ def test_home_widget_updates_shell_pulse(monkeypatch) -> None:
 
     try:
         assert widget.accessibleName() == "学习进度脉冲"
+        assert widget.uses_learning_signal_field()
+        assert widget.uses_slow_signal_motion()
         assert widget._rank_label.text() == "6 kyu"
         assert widget._xp_label.text() == "525 XP"
         assert widget._progress._progress == 6
+        assert widget._progress.uses_signal_vector()
+        assert widget._timer.isActive()
         assert "3 掌握" in widget._detail_label.text()
         assert "1 待复习" in widget._detail_label.text()
         assert widget.accessibleDescription() == "6 kyu · 525 XP · 3 掌握 · 1 待复习"
@@ -69,6 +73,27 @@ def test_home_widget_zero_state_waits_for_first_debrief(monkeypatch) -> None:
         widget.close()
 
 
+def test_home_widget_respects_reduce_motion(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("DEBRIEF_REDUCE_MOTION", "1")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.home_widget import HomeWidget
+
+    app = QApplication.instance() or QApplication([])
+    widget = HomeWidget()
+    widget.update_state(525, mastered_count=1, due_count=0, reward_count=0)
+    widget.show()
+    app.processEvents()
+
+    try:
+        assert not widget._timer.isActive()
+        widget.set_animation_phase(0.42)
+        assert widget._progress._phase == 0.42
+    finally:
+        widget.close()
+
+
 def test_home_widget_surfaces_reward(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication
@@ -88,7 +113,13 @@ def test_home_widget_source_field_language() -> None:
 
     assert "source_field" in source
     assert "_paint_source_scan_spine" in source
+    assert "uses_learning_signal_field" in source
+    assert "uses_slow_signal_motion" in source
+    assert "uses_signal_vector" in source
+    assert "set_animation_phase" in source
     assert "material" not in source
     assert "Material" not in source
+    assert "drawEllipse" not in source
+    assert "QRadialGradient" not in source
     assert "drawRoundedRect" not in source
     assert "border-radius" not in source

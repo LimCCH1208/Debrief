@@ -1,7 +1,9 @@
 """Compact learning progress pulse for the app shell."""
 from __future__ import annotations
 
-from PySide6.QtCore import QPointF, QRectF, QSize, Qt
+import math
+
+from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer
 from PySide6.QtGui import QBrush, QColor, QLinearGradient, QPainter, QPen
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QWidget
 
@@ -62,6 +64,7 @@ class _XpSignalRail(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         self._progress = 0
+        self._phase = 0.0
         self.setMinimumWidth(86)
         self.setMaximumWidth(108)
         self.setFixedHeight(24)
@@ -77,6 +80,13 @@ class _XpSignalRail(QWidget):
             f"段位进度 {self._progress}%" if self._progress else "等待首次复盘接入进度"
         )
         self.update()
+
+    def set_phase(self, value: float) -> None:
+        self._phase = float(value or 0.0) % 1.0
+        self.update()
+
+    def uses_signal_vector(self) -> bool:
+        return True
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)
@@ -110,9 +120,10 @@ class _XpSignalRail(QWidget):
             painter.drawLine(QPointF(left, center_y), QPointF(right, center_y))
             painter.setPen(Qt.PenStyle.NoPen)
             for index in range(3):
+                breath = (1 + math.sin((self._phase + index * 0.23) * math.tau)) / 2
                 x = left + (right - left) * index / 2
-                painter.setBrush(QColor(236, 240, 242, 68 if index == 1 else 38))
-                size = 3.8 if index == 1 else 3.0
+                painter.setBrush(QColor(236, 240, 242, 38 + int(breath * (28 if index == 1 else 14))))
+                size = 3.0 + (0.8 * breath if index == 1 else 0.4 * breath)
                 painter.drawRect(QRectF(x - size / 2, center_y - size / 2, size, size))
             painter.end()
             return
@@ -122,13 +133,20 @@ class _XpSignalRail(QWidget):
         painter.drawLine(QPointF(left, center_y), QPointF(right, center_y))
         painter.setPen(QPen(QColor(255, 255, 255, 96), 1.0))
         painter.drawLine(QPointF(left, center_y), QPointF(progress_right, center_y))
+        if progress_right > left + 2:
+            scan_x = left + (progress_right - left) * self._phase
+            painter.setPen(QPen(QColor(214, 232, 238, 86), 0.54))
+            painter.drawLine(QPointF(scan_x, center_y - 6), QPointF(scan_x, center_y + 6))
+            painter.setPen(QPen(QColor(246, 248, 250, 74), 0.82))
+            painter.drawLine(QPointF(max(left, scan_x - 9), center_y), QPointF(scan_x, center_y))
 
         for index in range(4):
             x = left + (right - left) * index / 3
             complete = x <= progress_right + 0.5
+            breath = (1 + math.sin((self._phase + index * 0.19) * math.tau)) / 2
             painter.setPen(QPen(QColor(255, 255, 255, 118 if complete else 40), 0.8))
-            painter.setBrush(QColor(236, 240, 242, 110 if complete else 40))
-            size = 4.0 if complete and index in {0, 3} else 3.2
+            painter.setBrush(QColor(236, 240, 242, (86 + int(breath * 28)) if complete else 40))
+            size = (3.5 + breath * 0.7) if complete and index in {0, 3} else 3.2
             painter.drawRect(QRectF(x - size / 2, center_y - size / 2, size, size))
         painter.end()
 
@@ -139,11 +157,15 @@ class HomeWidget(QFrame):
     def __init__(self, parent=None):
         super().__init__(parent)
         self._total_xp = 0
+        self._phase = 0.0
+        self._timer = QTimer(self)
+        self._timer.setInterval(140)
+        self._timer.timeout.connect(self._advance_signal)
         self.setObjectName("HomeWidget")
         self.setAccessibleName("学习进度脉冲")
-        self.setMinimumWidth(296)
-        self.setMaximumWidth(350)
-        self.setFixedHeight(34)
+        self.setMinimumWidth(306)
+        self.setMaximumWidth(366)
+        self.setFixedHeight(36)
         self.setStyleSheet(
             "QFrame#HomeWidget { background: transparent; border: none; }\n"
             "QLabel { background: transparent; }"
@@ -185,7 +207,40 @@ class HomeWidget(QFrame):
         self.update_state(0, 0, 0, 0)
 
     def sizeHint(self) -> QSize:
-        return QSize(342, 34)
+        return QSize(354, 36)
+
+    def showEvent(self, event):  # noqa: N802 - Qt override
+        super().showEvent(event)
+        self._sync_signal_timer()
+
+    def hideEvent(self, event):  # noqa: N802 - Qt override
+        if self._timer.isActive():
+            self._timer.stop()
+        super().hideEvent(event)
+
+    def set_animation_phase(self, phase: float) -> None:
+        self._phase = float(phase or 0.0) % 1.0
+        self._progress.set_phase(self._phase)
+        self.update()
+
+    def uses_learning_signal_field(self) -> bool:
+        return True
+
+    def uses_slow_signal_motion(self) -> bool:
+        return True
+
+    def _advance_signal(self) -> None:
+        if theme.reduce_motion_enabled():
+            self._sync_signal_timer()
+            return
+        self.set_animation_phase(self._phase + 0.012)
+
+    def _sync_signal_timer(self) -> None:
+        should_run = self.isVisible() and not theme.reduce_motion_enabled()
+        if should_run and not self._timer.isActive():
+            self._timer.start()
+        elif not should_run and self._timer.isActive():
+            self._timer.stop()
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)
@@ -193,19 +248,48 @@ class HomeWidget(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
         active = self._total_xp > 0
+        phase = 0.0 if theme.reduce_motion_enabled() else self._phase
 
         source_field = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        source_field.setColorAt(0.0, QColor(255, 255, 255, 3 if active else 2))
-        source_field.setColorAt(0.46, QColor(5, 6, 8, 92))
-        source_field.setColorAt(1.0, QColor(0, 0, 0, 130))
-        painter.setPen(QPen(QColor(255, 255, 255, 10 if active else 8), 0.7))
+        source_field.setColorAt(0.0, QColor(255, 255, 255, 7 if active else 4))
+        source_field.setColorAt(0.30, QColor(8, 10, 10, 112))
+        source_field.setColorAt(0.68, QColor(0, 0, 0, 140))
+        source_field.setColorAt(1.0, QColor(214, 232, 238, 9 if active else 4))
+        painter.setPen(QPen(QColor(255, 255, 255, 16 if active else 10), 0.64))
         painter.setBrush(QBrush(source_field))
         painter.drawRect(rect)
-        _paint_source_scan_spine(painter, rect, signal_alpha=14 if active else 9)
+        _paint_source_scan_spine(painter, rect, signal_alpha=19 if active else 12)
+
+        sweep_x = rect.left() + 18 + (rect.width() - 36) * phase
+        sweep = QLinearGradient(QPointF(sweep_x - 42, rect.top() + 1), QPointF(sweep_x + 42, rect.bottom() - 1))
+        sweep.setColorAt(0.0, QColor(255, 255, 255, 0))
+        sweep.setColorAt(0.48, QColor(214, 232, 238, 24 if active else 13))
+        sweep.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(sweep), 0.58))
+        painter.drawLine(QPointF(sweep_x - 42, rect.top() + 3), QPointF(sweep_x + 42, rect.bottom() - 3))
+
+        top_line = QLinearGradient(QPointF(rect.left() + 10, rect.top() + 1.0), QPointF(rect.right() - 10, rect.top() + 1.0))
+        top_line.setColorAt(0.0, QColor(255, 255, 255, 0))
+        top_line.setColorAt(0.28, QColor(255, 255, 255, 14 if active else 7))
+        top_line.setColorAt(0.72, QColor(214, 232, 238, 18 if active else 9))
+        top_line.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(top_line), 0.52))
+        painter.drawLine(QPointF(rect.left() + 10, rect.top() + 1.0), QPointF(rect.right() - 10, rect.top() + 1.0))
 
         for x in range(int(rect.left()) + 36, int(rect.right()) - 28, 34):
-            painter.setPen(QPen(QColor(255, 255, 255, 5), 1))
+            pulse = (1 + math.sin(phase * math.tau + x * 0.041)) / 2
+            painter.setPen(QPen(QColor(246, 248, 250, 3 + int(pulse * (6 if active else 3))), 1))
             painter.drawPoint(QPointF(x, rect.center().y()))
+
+        node_y = rect.bottom() - 5.0
+        for index, ratio in enumerate((0.18, 0.50, 0.82)):
+            pulse = (1 + math.sin((phase + index * 0.21) * math.tau)) / 2
+            x = rect.left() + rect.width() * ratio
+            alpha = 18 + int(pulse * (34 if active else 16))
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(214, 232, 238, alpha))
+            size = 1.6 + pulse * 1.2
+            painter.drawRect(QRectF(x - size / 2, node_y - size / 2, size, size))
         painter.end()
 
     def update_state(
@@ -240,6 +324,8 @@ class HomeWidget(QFrame):
             self.setToolTip("完成首次代码复盘后，debrief 会开始记录 XP、掌握概念和待复习项")
         else:
             self.setToolTip(f"{progress['rank']} · {self._total_xp} XP · 距 {progress['next_rank']} 还差 {progress['remaining']} XP")
+        self._sync_signal_timer()
+        self.update()
 
     def show_reward(self, reward: dict) -> None:
         """Surface a reward in the compact widget."""
