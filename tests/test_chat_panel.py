@@ -26,7 +26,9 @@ def test_chat_panel_composer_scope_and_send(monkeypatch) -> None:
 
     try:
         assert panel._composer_scope.text() == "未绑定代码"
-        assert panel._input.placeholderText() == "先在左侧点一行代码，再发起证据追问"
+        assert panel._input.placeholderText() == "先在左侧选择代码证据，再输入复盘问题"
+        assert panel._input.accessibleName() == "代码证据复盘输入框"
+        assert panel._input.uses_evidence_review_prompt()
         assert isinstance(panel._composer, _ChatComposerFrame)
         assert isinstance(panel._composer_route, _ComposerRouteStrip)
         assert isinstance(panel._input_shell, _ComposerSourceField)
@@ -58,8 +60,9 @@ def test_chat_panel_composer_scope_and_send(monkeypatch) -> None:
         assert panel._quick_btn.isEnabled()
         assert panel._quick_btn.accessibleName() == "解释第 12 行"
         assert panel._composer.accessibleDescription() == "输入台已绑定第 12 行代码证据"
-        assert panel._composer_route.accessibleDescription() == "第 12 行代码证据 -> 用户问题 -> AI 复盘"
+        assert panel._composer_route.accessibleDescription() == "第 12 行代码证据 -> 复盘问题 -> AI 讲解"
         assert panel._input_shell.accessibleDescription() == "输入已绑定第 12 行代码证据"
+        assert panel._input.placeholderText() == "复盘这行代码证据，Enter 发送，Shift+Enter 换行"
 
         panel._input.setPlainText("为什么这里要 await？")
         panel._submit_input_text()
@@ -119,6 +122,9 @@ def test_chat_input_enter_submits(monkeypatch) -> None:
 
         assert emitted == ["继续解释"]
         assert input_box.toPlainText() == ""
+        assert input_box.uses_evidence_review_prompt()
+        assert "#000102" not in input_box.styleSheet()
+        assert "#000102" not in input_box.viewport().styleSheet()
     finally:
         input_box.close()
 
@@ -202,7 +208,9 @@ def test_chat_panel_replay_thread_uses_source_articles(monkeypatch) -> None:
         plain = panel._view.toPlainText()
         assert "REPLAY SOURCE / USER" in plain
         assert "REPLAY SOURCE / AI" in plain
-        assert "你的问题" in plain
+        assert "EVIDENCE - CUE - REVIEW" in plain
+        assert "CODE - QUESTION - REVIEW" not in plain
+        assert "复盘提问" in plain
         assert "绑定代码证据 · 第 12 行" in plain
         assert "AI 复盘草稿" in plain
         assert "代码证据 → 推理 → 练习固化" in plain
@@ -284,6 +292,13 @@ def test_chat_panel_replay_signal_uses_hard_source_trace_language() -> None:
         "top_line = QLinearGradient",
         "left = QLinearGradient(QPointF(rect.left() + 1",
         "bottom = QLinearGradient(QPointF(rect.left() + 10",
+        "继续追问这一行代码",
+        "先在左侧点一行代码",
+        "证据追问",
+        "#000102",
+        "用户问题",
+        "聊天区",
+        "CODE - QUESTION - REVIEW",
     )
     for term in banned_terms:
         assert term not in source
@@ -294,6 +309,10 @@ def test_chat_panel_replay_signal_uses_hard_source_trace_language() -> None:
     assert "_ReplayLedgerView" in source
     assert "uses_replay_black_field" in source
     assert "uses_replay_motion_accents" in source
+    assert "uses_evidence_review_prompt" in source
+    assert "复盘这行代码证据" in source
+    assert "代码证据复盘输入框" in source
+    assert "EVIDENCE - CUE - REVIEW" in source
     assert "REPLAY SOURCE /" in source
     assert "add_user_replay_entry" in source
     assert "insertTable(1, 1" in source
