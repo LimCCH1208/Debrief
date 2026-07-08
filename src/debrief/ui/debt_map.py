@@ -16,10 +16,8 @@ from PySide6.QtWidgets import QFrame
 
 from . import theme
 from .visual_helpers import (
-    paint_ambient_specks,
     paint_rotating_wire_geometry,
     paint_twinkling_star_specks,
-    paint_wire_prism,
 )
 
 
@@ -248,12 +246,6 @@ class DebtMapWidget(QFrame):
         return QSize(520 if self._hero else 360, 54 if self._compact else (226 if self._hero else 166))
 
     def uses_source_ports(self) -> bool:
-        return True
-
-    def uses_ambient_speck_field(self) -> bool:
-        return True
-
-    def uses_rotating_wire_prism(self) -> bool:
         return True
 
     def uses_twinkling_star_specks(self) -> bool:
@@ -615,21 +607,13 @@ class DebtMapWidget(QFrame):
     def _paint_depth_field(self, painter: QPainter, center: QPointF, outer_r: float, w: int, h: int) -> None:
         painter.save()
         phase = self._phase / math.tau
-        paint_ambient_specks(
-            painter,
-            QRectF(0, 0, w, h).adjusted(12, 10, -12, -10),
-            phase + 0.04,
-            density=28 if self._hero else 20,
-            tone=_SIGNAL_MID,
-            signal_alpha=10 if self._hero else 8,
-        )
         paint_twinkling_star_specks(
             painter,
             QRectF(0, 0, w, h).adjusted(16, 12, -16, -12),
             phase + 0.23,
-            density=14 if self._hero else 10,
+            density=8 if self._hero else 6,
             tone=_SIGNAL_HOT,
-            signal_alpha=4 if self._hero else 3,
+            signal_alpha=2,
         )
         plane = QRectF(
             max(6, center.x() - outer_r * 1.34),
@@ -638,12 +622,12 @@ class DebtMapWidget(QFrame):
             min(h - 16, outer_r * 1.96),
         )
         if plane.width() > 140:
-            paint_wire_prism(
+            paint_rotating_wire_geometry(
                 painter,
                 QRectF(plane.right() - 46, plane.top() + 13, 34, 28),
                 phase + 0.12,
                 tone=_SIGNAL_HOT,
-                alpha=24 if self._hero else 16,
+                alpha=16 if self._hero else 10,
             )
 
         scan = QPainterPath()

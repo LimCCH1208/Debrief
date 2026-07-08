@@ -25,8 +25,6 @@ def test_debt_map_exposes_repair_graph_accessibility(monkeypatch) -> None:
         assert widget.accessibleName() == "知识负债修复图谱"
         assert widget.toolTip().startswith("知识负债修复图谱")
         assert widget.uses_source_ports()
-        assert widget.uses_ambient_speck_field()
-        assert widget.uses_rotating_wire_prism()
         assert widget.uses_twinkling_star_specks()
         assert widget.uses_rotating_wire_geometry()
         assert widget.uses_priority_rangefinder()
@@ -65,15 +63,13 @@ def test_debt_map_source_field_avoids_glow_or_orbit_language() -> None:
     assert "_paint_repair_pulses" in source
     assert "_paint_priority_rangefinder" in source
     assert "uses_source_ports" in source
-    assert "uses_ambient_speck_field" in source
-    assert "uses_rotating_wire_prism" in source
     assert "uses_twinkling_star_specks" in source
     assert "uses_rotating_wire_geometry" in source
     assert "uses_priority_rangefinder" in source
-    assert "paint_ambient_specks" in source
     assert "paint_twinkling_star_specks" in source
     assert "paint_rotating_wire_geometry" in source
-    assert "paint_wire_prism" in source
+    assert "paint_ambient_specks" not in source
+    assert "paint_wire_prism" not in source
     assert "glow" not in source
     assert "orbit" not in source
     assert "drawRoundedRect" not in source
