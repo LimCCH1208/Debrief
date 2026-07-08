@@ -30,9 +30,16 @@ def test_project_import_issue_dialog_exposes_recovery_path(monkeypatch) -> None:
         assert dialog._rail.accessibleName() == "项目接入问题信号"
         assert dialog._rail.uses_source_ports()
         assert dialog._rail.uses_evidence_lattice()
+        assert dialog._rail.uses_motion_accents()
         assert "source-port" in dialog._rail.accessibleDescription()
         assert dialog._rail._failed_step == 1
         assert dialog._rail._timer.isActive()
+        assert dialog.uses_import_black_field()
+        assert dialog.uses_import_motion_accents()
+        assert dialog._ambient_timer.isActive()
+        dialog.set_animation_phase(0.37)
+        assert dialog._ambient_phase == 0.37
+        assert dialog._rail._phase == 0.37
         assert "项目文件夹" in dialog._recovery.text()
         pixel_labels = {label.text() for label in dialog.findChildren(_PixelLabel)}
         assert "INTAKE INTERRUPT" in pixel_labels
@@ -71,6 +78,12 @@ def test_project_import_issue_dialog_uses_source_ports_not_orbit_core() -> None:
     assert "border-left" not in source
     assert "cubicTo" not in source
     assert "_paint_product_surface" not in source
+    assert "_paint_import_black_field" in source
+    assert "_paint_import_signal_specks" in source
+    assert "_paint_import_wire_volume" in source
+    assert "uses_import_black_field" in source
+    assert "uses_import_motion_accents" in source
+    assert "uses_motion_accents" in source
     assert "uses_evidence_lattice" in source
     assert "_paint_source_scan_spine" in source
 
@@ -95,5 +108,6 @@ def test_project_import_issue_dialog_respects_reduce_motion(monkeypatch) -> None
     try:
         assert dialog._stage.text() == "失败定位 · 文件夹不可读"
         assert not dialog._rail._timer.isActive()
+        assert not dialog._ambient_timer.isActive()
     finally:
         dialog.close()

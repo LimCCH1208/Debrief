@@ -156,6 +156,169 @@ def _paint_source_scan_spine(
     )
 
 
+def _paint_import_black_field(painter: QPainter, rect: QRectF, phase: float) -> None:
+    base = QLinearGradient(rect.topLeft(), rect.bottomRight())
+    base.setColorAt(0.0, QColor(6, 7, 8, 255))
+    base.setColorAt(0.44, QColor(1, 2, 3, 255))
+    base.setColorAt(1.0, QColor(0, 0, 0, 255))
+    painter.fillRect(rect, QBrush(base))
+
+    upper = QLinearGradient(
+        QPointF(rect.left() + rect.width() * 0.12, rect.top() + rect.height() * 0.07),
+        QPointF(rect.left() + rect.width() * 0.82, rect.top() + rect.height() * 0.18),
+    )
+    upper.setColorAt(0.0, QColor(255, 255, 255, 0))
+    upper.setColorAt(0.42, QColor(229, 240, 246, 8))
+    upper.setColorAt(0.70, QColor(174, 231, 255, 3))
+    upper.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(QBrush(upper))
+    painter.drawRect(
+        QRectF(
+            rect.left() + rect.width() * 0.10,
+            rect.top() + rect.height() * 0.04,
+            rect.width() * 0.78,
+            rect.height() * 0.18,
+        )
+    )
+
+    lower = QLinearGradient(
+        QPointF(rect.left() + rect.width() * 0.05, rect.bottom() - rect.height() * 0.08),
+        QPointF(rect.right() - rect.width() * 0.18, rect.bottom() - rect.height() * 0.18),
+    )
+    lower.setColorAt(0.0, QColor(255, 255, 255, 0))
+    lower.setColorAt(0.50, QColor(180, 212, 224, 3))
+    lower.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setBrush(QBrush(lower))
+    painter.drawRect(
+        QRectF(
+            rect.left() + rect.width() * 0.05,
+            rect.bottom() - rect.height() * 0.20,
+            rect.width() * 0.68,
+            rect.height() * 0.14,
+        )
+    )
+
+    scan_y = rect.top() + rect.height() * (0.20 + math.sin(phase * math.tau) * 0.014)
+    signal = QLinearGradient(QPointF(rect.left() + 24, scan_y), QPointF(rect.right() - 24, scan_y))
+    signal.setColorAt(0.0, QColor(255, 255, 255, 0))
+    signal.setColorAt(0.34, QColor(255, 255, 255, 11))
+    signal.setColorAt(0.66, QColor(174, 231, 255, 4))
+    signal.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setPen(QPen(QBrush(signal), 0.60))
+    painter.drawLine(QPointF(rect.left() + 24, scan_y), QPointF(rect.right() - 24, scan_y))
+
+    fade = QLinearGradient(QPointF(rect.center().x(), rect.top()), QPointF(rect.center().x(), rect.bottom()))
+    fade.setColorAt(0.0, QColor(0, 0, 0, 0))
+    fade.setColorAt(0.58, QColor(0, 0, 0, 70))
+    fade.setColorAt(1.0, QColor(0, 0, 0, 218))
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(QBrush(fade))
+    painter.drawRect(rect)
+
+
+def _paint_import_signal_specks(
+    painter: QPainter,
+    rect: QRectF,
+    phase: float,
+    *,
+    density: float = 1.0,
+) -> None:
+    marks = (
+        (0.08, 0.12, 0.13),
+        (0.18, 0.42, 0.56),
+        (0.30, 0.19, 0.75),
+        (0.43, 0.09, 0.34),
+        (0.60, 0.24, 0.87),
+        (0.73, 0.17, 0.47),
+        (0.88, 0.33, 0.66),
+        (0.12, 0.82, 0.28),
+        (0.36, 0.70, 0.82),
+        (0.54, 0.88, 0.38),
+        (0.72, 0.74, 0.61),
+        (0.92, 0.86, 0.05),
+    )
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing, False)
+    painter.setPen(Qt.PenStyle.NoPen)
+    threshold = 0.18 + (1.0 - max(0.0, min(1.0, density))) * 0.22
+    for index, (rx, ry, seed) in enumerate(marks):
+        pulse = (1 + math.sin((phase + seed) * math.tau + index * 0.39)) / 2
+        if pulse < threshold:
+            continue
+        x = rect.left() + rect.width() * rx + math.sin((phase + seed * 0.37) * math.tau) * 1.6
+        y = rect.top() + rect.height() * ry + math.cos((phase + seed * 0.43) * math.tau) * 1.2
+        alpha = 5 + int(pulse * 23 * max(0.35, min(1.0, density)))
+        tone = QColor(214, 232, 238, alpha)
+        if index in {4, 9}:
+            tone = QColor(174, 231, 255, alpha + 4)
+        size = 1.0 + (0.7 if pulse > 0.80 else 0.0)
+        painter.setBrush(tone)
+        painter.drawRect(QRectF(x - size / 2, y - size / 2, size, size))
+        if pulse > 0.88:
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.setPen(QPen(QColor(255, 255, 255, min(42, tone.alpha() + 10)), 0.36))
+            painter.drawLine(QPointF(x - 2.4, y), QPointF(x + 2.4, y))
+            painter.drawLine(QPointF(x, y - 2.4), QPointF(x, y + 2.4))
+            painter.setPen(Qt.PenStyle.NoPen)
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+
+
+def _paint_import_wire_volume(painter: QPainter, center: QPointF, scale: float, phase: float) -> None:
+    ax = phase * math.tau
+    ay = phase * math.tau * 0.54 + 0.55
+    cax = math.cos(ax)
+    sax = math.sin(ax)
+    cay = math.cos(ay)
+    say = math.sin(ay)
+    raw_points = (
+        (-0.86, -0.50, -0.66),
+        (0.86, -0.50, -0.66),
+        (-0.86, 0.50, -0.66),
+        (0.86, 0.50, -0.66),
+        (-0.58, -0.34, 0.66),
+        (0.58, -0.34, 0.66),
+        (-0.58, 0.34, 0.66),
+        (0.58, 0.34, 0.66),
+    )
+    projected: list[tuple[QPointF, float]] = []
+    for x, y, z in raw_points:
+        yz = y * cax - z * sax
+        zz = y * sax + z * cax
+        xx = x * cay + zz * say
+        depth = -x * say + zz * cay
+        projected.append((
+            QPointF(center.x() + xx * scale, center.y() + (yz * 0.84 - depth * 0.24) * scale),
+            depth,
+        ))
+    edges = (
+        (0, 1),
+        (1, 3),
+        (3, 2),
+        (2, 0),
+        (4, 5),
+        (5, 7),
+        (7, 6),
+        (6, 4),
+        (0, 4),
+        (1, 5),
+        (2, 6),
+        (3, 7),
+    )
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    for start, end in edges:
+        point_a, depth_a = projected[start]
+        point_b, depth_b = projected[end]
+        depth = (depth_a + depth_b) / 2
+        alpha = 7 + int((depth + 1.0) * 9)
+        painter.setPen(QPen(QColor(214, 232, 238, max(6, min(alpha, 30))), 0.46))
+        painter.drawLine(point_a, point_b)
+    painter.setPen(Qt.PenStyle.NoPen)
+    for point, depth in projected:
+        alpha = 9 + int((depth + 1.0) * 8)
+        painter.setBrush(QColor(246, 248, 250, max(8, min(alpha, 29))))
+        painter.drawRect(QRectF(point.x() - 0.75, point.y() - 0.75, 1.5, 1.5))
+
+
 def _paint_corner_brackets(
     painter: QPainter,
     rect: QRectF,
@@ -294,6 +457,9 @@ class _ImportIssueRail(QFrame):
     def uses_evidence_lattice(self) -> bool:
         return True
 
+    def uses_motion_accents(self) -> bool:
+        return True
+
     def set_failed_step(self, failed_step: int) -> None:
         self._failed_step = self._clamp_step(failed_step)
         self.update()
@@ -349,6 +515,15 @@ class _ImportIssueRail(QFrame):
     def _paint_source_field(self, painter: QPainter, rect: QRectF) -> None:
         _paint_source_field_surface(painter, rect, fill_alpha=3, edge_alpha=8)
         _paint_corner_brackets(painter, rect, alpha=58, span=18, inset=7)
+        phase = 0.0 if self._reduced_motion else self._phase
+        _paint_import_signal_specks(painter, rect.adjusted(12, 10, -12, -10), phase, density=0.64)
+        if rect.width() > 330:
+            _paint_import_wire_volume(
+                painter,
+                QPointF(rect.right() - 48, rect.top() + 54),
+                11,
+                (phase + 0.40) % 1.0,
+            )
 
     def _paint_header(self, painter: QPainter, rect: QRectF) -> None:
         _draw_pixel_text(
@@ -626,6 +801,10 @@ class ProjectImportIssueDialog(QDialog):
             f"QDialog {{ background: {theme.BG}; color: {theme.FG}; }}"
             "QLabel { background: transparent; }"
         )
+        self._ambient_phase = 0.0
+        self._ambient_timer = QTimer(self)
+        self._ambient_timer.setInterval(72)
+        self._ambient_timer.timeout.connect(self._advance_ambient)
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(18, 18, 18, 16)
@@ -713,18 +892,68 @@ class ProjectImportIssueDialog(QDialog):
         actions.addWidget(self._ok)
         layout.addLayout(actions)
 
+    def uses_import_black_field(self) -> bool:
+        return True
+
+    def uses_import_motion_accents(self) -> bool:
+        return True
+
+    def showEvent(self, event):  # noqa: N802 - Qt override
+        super().showEvent(event)
+        self._sync_ambient_timer()
+
+    def hideEvent(self, event):  # noqa: N802 - Qt override
+        if self._ambient_timer.isActive():
+            self._ambient_timer.stop()
+        super().hideEvent(event)
+
+    def closeEvent(self, event):  # noqa: N802 - Qt override
+        if self._ambient_timer.isActive():
+            self._ambient_timer.stop()
+        super().closeEvent(event)
+
+    def set_animation_phase(self, phase: float) -> None:
+        self._ambient_phase = float(phase or 0.0) % 1.0
+        if hasattr(self, "_rail"):
+            self._rail.set_animation_phase(self._ambient_phase)
+        self.update()
+
+    def _advance_ambient(self) -> None:
+        if theme.reduce_motion_enabled():
+            self._sync_ambient_timer()
+            return
+        self.set_animation_phase(self._ambient_phase + 0.006)
+
+    def _sync_ambient_timer(self) -> None:
+        active = self.isVisible() and not theme.reduce_motion_enabled()
+        if active and not self._ambient_timer.isActive():
+            self._ambient_timer.start()
+        elif not active and self._ambient_timer.isActive():
+            self._ambient_timer.stop()
+
     def paintEvent(self, event):  # noqa: N802 - Qt override
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect())
-        painter.fillRect(rect, QColor(theme.BG))
+        phase = 0.0 if theme.reduce_motion_enabled() else self._ambient_phase
+        _paint_import_black_field(painter, rect, phase)
 
         field = rect.adjusted(16, 16, -16, -16)
-        drift = int((self._rail._phase if hasattr(self, "_rail") else 0.0) * 18)
-        painter.setPen(QPen(QColor(255, 255, 255, 9), 1))
-        for x in range(int(field.left()), int(field.right()), 32):
+        _paint_import_signal_specks(painter, field, phase, density=0.82)
+        if field.width() > 540 and field.height() > 360:
+            _paint_import_wire_volume(
+                painter,
+                QPointF(field.right() - 42, field.bottom() - 48),
+                15,
+                (phase + 0.62) % 1.0,
+            )
+
+        drift = int(phase * 32)
+        for x in range(int(field.left()) - 32 + drift, int(field.right()), 32):
             for y in range(int(field.top()), int(field.bottom()), 32):
-                if (x * 5 + y * 7 + drift) % 23 == 0:
+                pulse = (1 + math.sin(phase * math.tau + x * 0.017 + y * 0.021)) / 2
+                if (x * 5 + y * 7) % 23 == 0:
+                    painter.setPen(QPen(QColor(255, 255, 255, 4 + int(pulse * 6)), 1))
                     painter.drawPoint(QPointF(x, y))
 
         top_trace = QLinearGradient(QPointF(field.left() + 10, field.top()), QPointF(field.right() - 10, field.top()))
@@ -732,6 +961,7 @@ class ProjectImportIssueDialog(QDialog):
         top_trace.setColorAt(0.32, QColor(255, 255, 255, 11))
         top_trace.setColorAt(0.72, QColor(183, 191, 200, 8))
         top_trace.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.setPen(QPen(QBrush(top_trace), 0.6))
         painter.drawLine(QPointF(field.left() + 10, field.top()), QPointF(field.right() - 10, field.top()))
 
