@@ -201,6 +201,87 @@ def _paint_signal_pixel(painter: QPainter, point: QPointF, size: float, color: Q
     painter.drawRect(QRectF(point.x() - size / 2, point.y() - size / 2, size, size))
 
 
+def _paint_signal_specks(
+    painter: QPainter,
+    rect: QRectF,
+    phase: float,
+    *,
+    count: int = 34,
+    tone: str | QColor = theme.FG,
+) -> None:
+    painter.save()
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing, False)
+    tone_color = QColor(tone)
+    width = max(1, int(rect.width()))
+    height = max(1, int(rect.height()))
+    for index in range(max(0, count)):
+        base_x = (index * 47 + 13) % width
+        base_y = (index * 71 + 29) % height
+        drift_x = math.sin(phase * 0.31 + index * 0.73) * 2.6
+        drift_y = math.cos(phase * 0.27 + index * 0.41) * 1.8
+        pulse = (1 + math.sin(phase * 0.82 + index * 1.17)) / 2
+        alpha = 3 + int(pulse * 24)
+        if index % 9 == 0:
+            alpha += 16
+        point = QPointF(rect.left() + base_x + drift_x, rect.top() + base_y + drift_y)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(_with_alpha(tone_color, min(54, alpha)))
+        painter.drawRect(QRectF(point.x(), point.y(), 1.0, 1.0))
+        if pulse > 0.86 and index % 7 == 0:
+            painter.setPen(QPen(_with_alpha(tone_color, 28), 0.42))
+            painter.drawLine(QPointF(point.x() - 2.4, point.y()), QPointF(point.x() + 2.4, point.y()))
+            painter.drawLine(QPointF(point.x(), point.y() - 2.4), QPointF(point.x(), point.y() + 2.4))
+    painter.restore()
+
+
+def _paint_wire_volume(
+    painter: QPainter,
+    center: QPointF,
+    size: float,
+    phase: float,
+    *,
+    tone: str | QColor = theme.FG,
+    alpha: int = 34,
+) -> None:
+    painter.save()
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    tone_color = QColor(tone)
+    ay = phase * 0.42
+    ax = phase * 0.27
+    cy, sy = math.cos(ay), math.sin(ay)
+    cx, sx = math.cos(ax), math.sin(ax)
+    raw_points = (
+        (-1.0, -1.0, -1.0), (1.0, -1.0, -1.0), (1.0, 1.0, -1.0), (-1.0, 1.0, -1.0),
+        (-1.0, -1.0, 1.0), (1.0, -1.0, 1.0), (1.0, 1.0, 1.0), (-1.0, 1.0, 1.0),
+    )
+    points: list[QPointF] = []
+    depth_values: list[float] = []
+    for x, y, z in raw_points:
+        x1 = x * cy + z * sy
+        z1 = -x * sy + z * cy
+        y1 = y * cx - z1 * sx
+        z2 = y * sx + z1 * cx
+        scale = 1.0 / max(1.9, 2.72 + z2 * 0.38)
+        points.append(QPointF(center.x() + x1 * size * scale, center.y() + y1 * size * scale * 0.82))
+        depth_values.append(z2)
+
+    edges = (
+        (0, 1), (1, 2), (2, 3), (3, 0),
+        (4, 5), (5, 6), (6, 7), (7, 4),
+        (0, 4), (1, 5), (2, 6), (3, 7),
+    )
+    for idx, (start, end) in enumerate(edges):
+        depth = (depth_values[start] + depth_values[end]) / 2
+        edge_alpha = max(4, min(130, int(alpha + depth * 10 + (idx % 3) * 4)))
+        painter.setPen(QPen(_with_alpha(tone_color, edge_alpha), 0.56 if idx < 4 else 0.46))
+        painter.drawLine(points[start], points[end])
+
+    for idx, point in enumerate(points):
+        node_alpha = max(8, min(150, int(alpha + depth_values[idx] * 18 + 28)))
+        _paint_signal_pixel(painter, point, 1.5 if idx % 2 else 1.9, _with_alpha(tone_color, node_alpha))
+    painter.restore()
+
+
 def _paint_field_brackets(
     painter: QPainter,
     rect: QRectF,
@@ -452,6 +533,9 @@ class _HeroSignalField(QFrame):
     def uses_grazing_light_field(self) -> bool:
         return True
 
+    def uses_micro_motion_details(self) -> bool:
+        return True
+
     def showEvent(self, event):  # noqa: N802 - Qt override
         super().showEvent(event)
         self._reduced_motion = theme.reduce_motion_enabled()
@@ -574,6 +658,22 @@ class _HeroSignalField(QFrame):
                     alpha += 5
                 painter.setPen(QPen(QColor(255, 255, 255, min(alpha, 15)), 1))
                 painter.drawPoint(QPointF(x, y))
+
+        _paint_signal_specks(
+            painter,
+            inner.adjusted(inner.width() * 0.16, 10, -inner.width() * 0.10, -18),
+            self._phase,
+            count=18,
+            tone=QColor(214, 232, 238),
+        )
+        _paint_wire_volume(
+            painter,
+            QPointF(inner.right() - 74, inner.top() + 66),
+            47,
+            self._phase + 0.7,
+            tone=QColor(246, 248, 250),
+            alpha=20,
+        )
 
         scan = QLinearGradient(QPointF(inner.left(), inner.center().y()), QPointF(inner.right(), inner.center().y()))
         scan.setColorAt(0.0, QColor(255, 255, 255, 0))
@@ -962,6 +1062,9 @@ class _AgentGlyph(QFrame):
     def uses_source_portrait(self) -> bool:
         return True
 
+    def uses_wire_volume_marker(self) -> bool:
+        return True
+
     def set_active(self, active: bool) -> None:
         if self._active != active:
             self._active = active
@@ -1060,6 +1163,14 @@ class _AgentGlyph(QFrame):
             painter.drawLine(QPointF(port.left() + 5, y), QPointF(port.right() - 5, y))
 
         self._paint_source_lattice(painter, port, intensity, phase)
+        _paint_wire_volume(
+            painter,
+            QPointF(port.left() + port.width() * 0.74, port.top() + port.height() * 0.39),
+            18.5,
+            phase * math.tau + _agent_signature_seed(self._agent_id),
+            tone=QColor(246, 248, 250),
+            alpha=int(10 + intensity * 18),
+        )
 
         family_text = _agent_family_label(self._agent_id)
         _draw_pixel_text(
@@ -3405,6 +3516,9 @@ class AgentDiscoveryView(QWidget):
     def uses_agentic_black_field(self) -> bool:
         return True
 
+    def uses_micro_motion_details(self) -> bool:
+        return True
+
     def paintEvent(self, event):  # noqa: N802 - Qt override
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
@@ -3414,6 +3528,13 @@ class AgentDiscoveryView(QWidget):
         content = rect.adjusted(30, 20, -30, -20)
         self._paint_agentic_black_field(painter, content)
         self._paint_source_command_plane(painter, content)
+        _paint_signal_specks(
+            painter,
+            content.adjusted(content.width() * 0.08, content.height() * 0.04, -content.width() * 0.06, -content.height() * 0.30),
+            self._phase,
+            count=42,
+            tone=QColor(214, 232, 238),
+        )
 
         spacing = 32
         phase_px = int((self._phase / (math.pi * 2)) * spacing)
@@ -3601,6 +3722,23 @@ class AgentDiscoveryView(QWidget):
             painter.setBrush(QColor(246, 248, 250, alpha))
             painter.drawRect(QRectF(x, y, 1.0, 1.0))
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+
+        _paint_wire_volume(
+            painter,
+            QPointF(plane.left() + plane.width() * 0.72, plane.top() + plane.height() * 0.35),
+            58,
+            phase + 1.1,
+            tone=QColor(214, 232, 238),
+            alpha=18,
+        )
+        _paint_wire_volume(
+            painter,
+            QPointF(plane.left() + plane.width() * 0.28, plane.top() + plane.height() * 0.66),
+            34,
+            phase * 0.82 + 2.4,
+            tone=QColor(246, 248, 250),
+            alpha=12,
+        )
 
         _draw_pixel_text(
             painter,

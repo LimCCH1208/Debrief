@@ -31,6 +31,8 @@ def test_agent_discovery_shows_designed_empty_state(monkeypatch) -> None:
         assert view._hero_signal.accessibleName() == "AI 项目记忆源图谱"
         assert view._hero_signal.uses_source_ports()
         assert view._hero_signal.uses_grazing_light_field()
+        assert view._hero_signal.uses_micro_motion_details()
+        assert view.uses_micro_motion_details()
         assert view._empty_state._memory_trace.uses_source_ports()
         assert "本地项目记忆汇入" in view._hero_signal.accessibleDescription()
         pixel_labels = {label.text() for label in view.findChildren(_PixelLabel)}
@@ -120,6 +122,9 @@ def test_agent_discovery_source_fields_do_not_use_orbit_or_glow_language() -> No
     assert "_draw_family_signature" in source
     assert "uses_agentic_black_field" in source
     assert "_paint_agentic_black_field" in source
+    assert "_paint_signal_specks" in source
+    assert "_paint_wire_volume" in source
+    assert "uses_micro_motion_details" in source
     assert "grazing" in source
     assert "uses_source_ports" in source
     assert "uses_source_lattice" in source
@@ -282,6 +287,7 @@ def test_agent_source_cell_exposes_source_rail(monkeypatch, tmp_path) -> None:
         assert glyph.uses_source_lattice()
         assert glyph.uses_grazing_light_field()
         assert glyph.uses_source_portrait()
+        assert glyph.uses_wire_volume_marker()
         assert ring.accessibleName() == "Agent 项目记忆环"
         assert ring.uses_source_ports()
         assert "1 个可复盘项目" in ring.accessibleDescription()
