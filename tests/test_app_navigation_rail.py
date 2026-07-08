@@ -20,13 +20,18 @@ def test_app_navigation_rail_switches_active_view(monkeypatch) -> None:
         assert rail.accessibleName() == "debrief 主导航"
         assert rail.uses_source_ports()
         assert rail.uses_route_coordinate_cells()
+        assert rail.uses_reference_site_black_field()
+        assert rail.uses_ambient_specks()
+        assert rail.uses_wire_prism_accent()
         assert rail._mark.uses_source_ports()
         assert rail._strip.uses_source_ports()
+        assert rail._strip.uses_command_vector_specks()
         assert rail._buttons["agent"].isChecked()
         assert all(button.uses_source_port() for button in rail._buttons.values())
         assert all(button.uses_source_glyph() for button in rail._buttons.values())
         assert all(button.uses_route_coordinate_cell() for button in rail._buttons.values())
         assert all(button.uses_weightless_command_node() for button in rail._buttons.values())
+        assert all(button.uses_lit_status_point() for button in rail._buttons.values())
         assert rail._buttons["agent"].uses_source_aperture()
         assert rail._buttons["curriculum"].icon().isNull()
         assert rail.minimumHeight() >= 90
@@ -61,9 +66,13 @@ def test_app_navigation_rail_source_ports_do_not_use_round_visual_language() -> 
     assert "_paint_signal_pixel" in source
     assert "_paint_route_port" in source
     assert "_paint_view_glyph" in source
+    assert "_paint_ambient_specks" in source
+    assert "_paint_wire_prism" in source
     assert "_VIEW_COORDS" in source
     assert "COMMAND VECTOR" in source
     assert "uses_weightless_command_node" in source
+    assert "uses_reference_site_black_field" in source
+    assert "uses_lit_status_point" in source
     assert "uses_source_ports" in source
     assert "uses_route_coordinate_cells" in source
     assert "代码问答" not in source
@@ -95,6 +104,9 @@ def test_app_navigation_rail_respects_reduce_motion(monkeypatch) -> None:
 
     try:
         assert not rail._timer.isActive()
+        rail.set_animation_phase(0.67)
+        assert round(rail._strip._phase, 2) == 0.67
+        assert round(rail._buttons["agent"]._phase, 2) == 0.67
         rail.set_current("calendar")
         assert "当前视图: 复盘历史" in rail._buttons["calendar"].accessibleDescription()
     finally:

@@ -38,6 +38,81 @@ def _paint_signal_pixel(painter: QPainter, point: QPointF, size: float, color: Q
     painter.drawRect(QRectF(point.x() - half, point.y() - half, size, size))
 
 
+def _paint_ambient_specks(
+    painter: QPainter,
+    rect: QRectF,
+    phase: float,
+    *,
+    density: int = 24,
+    tone: str | QColor = _NODE_MID,
+) -> None:
+    if rect.width() < 8 or rect.height() < 8:
+        return
+    painter.setPen(Qt.PenStyle.NoPen)
+    count = max(6, int(density))
+    for index in range(count):
+        x_ratio = ((index * 41 + 7) % 109) / 108
+        y_ratio = ((index * 59 + 19) % 107) / 106
+        wave = (math.sin(phase * math.tau * 1.15 + index * 0.91) + 1.0) / 2.0
+        drift = math.sin(phase * math.tau + index * 0.47)
+        point = QPointF(
+            rect.left() + rect.width() * x_ratio + drift * 1.9,
+            rect.top() + rect.height() * y_ratio + math.cos(phase * math.tau + index * 0.31) * 0.9,
+        )
+        base = QColor(tone if index % 5 == 0 else "#F7FAFC")
+        base.setAlpha(int(4 + wave * (18 if index % 5 == 0 else 12)))
+        size = 0.72 + (index % 3) * 0.25 + wave * 0.42
+        painter.setBrush(base)
+        painter.drawRect(QRectF(point.x(), point.y(), size, size))
+
+
+def _paint_wire_prism(
+    painter: QPainter,
+    rect: QRectF,
+    phase: float,
+    *,
+    tone: str | QColor = _NODE_MID,
+    alpha: int = 18,
+) -> None:
+    if rect.width() < 16 or rect.height() < 14:
+        return
+    center = rect.center()
+    scale = min(rect.width(), rect.height()) * 0.58
+    angle_y = phase * math.tau
+    angle_x = phase * math.tau * 0.48 + 0.37
+    cos_y, sin_y = math.cos(angle_y), math.sin(angle_y)
+    cos_x, sin_x = math.cos(angle_x), math.sin(angle_x)
+
+    points: list[tuple[QPointF, float]] = []
+    for x, y, z in (
+        (-1, -1, -1), (1, -1, -1), (1, 1, -1), (-1, 1, -1),
+        (-1, -1, 1), (1, -1, 1), (1, 1, 1), (-1, 1, 1),
+    ):
+        xz = x * cos_y + z * sin_y
+        zz = -x * sin_y + z * cos_y
+        yy = y * cos_x - zz * sin_x
+        depth = max(1.8, 2.9 + (y * sin_x + zz * cos_x) * 0.32)
+        points.append((
+            QPointF(center.x() + xz * scale / depth, center.y() + yy * scale / depth),
+            depth,
+        ))
+
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    for edge_index, (start, end) in enumerate((
+        (0, 1), (1, 2), (2, 3), (3, 0),
+        (4, 5), (5, 6), (6, 7), (7, 4),
+        (0, 4), (1, 5), (2, 6), (3, 7),
+        (0, 6), (1, 7),
+    )):
+        start_point, start_depth = points[start]
+        end_point, end_depth = points[end]
+        depth_mix = min(1.0, max(0.0, (start_depth + end_depth - 3.4) / 3.2))
+        edge = QColor(tone)
+        edge.setAlpha(int(alpha * (0.45 + depth_mix * 0.55)))
+        painter.setPen(QPen(edge, 0.46 + (edge_index % 3) * 0.06))
+        painter.drawLine(start_point, end_point)
+
+
 class _DebriefSignalMark(QFrame):
     """Tiny scan-pixel source mark so the shell starts with Debrief's own language."""
 
@@ -131,6 +206,9 @@ class _NavigationSignalStrip(QFrame):
     def uses_source_ports(self) -> bool:
         return True
 
+    def uses_command_vector_specks(self) -> bool:
+        return True
+
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)
         painter = QPainter(self)
@@ -138,6 +216,7 @@ class _NavigationSignalStrip(QFrame):
         rect = QRectF(self.rect()).adjusted(0.5, 1.0, -0.5, -1.0)
         if rect.width() <= 0:
             return
+        _paint_ambient_specks(painter, rect.adjusted(6, 8, -6, -8), self._phase + 0.16, density=14)
 
         count = len(_VIEWS)
         current_index = next((index for index, item in enumerate(_VIEWS) if item[0] == self._current_key), 0)
@@ -200,6 +279,15 @@ class _NavigationSignalStrip(QFrame):
                 QRectF(point.x() - 13, line_rect.bottom() - 8, 26, 8),
                 Qt.AlignmentFlag.AlignCenter,
                 coord,
+            )
+
+        if rect.width() > 220:
+            _paint_wire_prism(
+                painter,
+                QRectF(rect.right() - 56, rect.top() + 16, 36, 28),
+                self._phase + 0.42,
+                tone="#D6E8EE",
+                alpha=10,
             )
 
     def _paint_route_port(
@@ -290,6 +378,9 @@ class _NavIconButton(QToolButton):
         return True
 
     def uses_weightless_command_node(self) -> bool:
+        return True
+
+    def uses_lit_status_point(self) -> bool:
         return True
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
@@ -620,6 +711,15 @@ class AppNavigationRail(QFrame):
     def uses_route_coordinate_cells(self) -> bool:
         return True
 
+    def uses_reference_site_black_field(self) -> bool:
+        return True
+
+    def uses_ambient_specks(self) -> bool:
+        return True
+
+    def uses_wire_prism_accent(self) -> bool:
+        return True
+
     def _advance(self) -> None:
         if theme.reduce_motion_enabled():
             self._sync_motion()
@@ -725,6 +825,7 @@ class AppNavigationRail(QFrame):
         field.setColorAt(0.50, QColor(255, 255, 255, 0))
         field.setColorAt(1.0, QColor(174, 231, 255, 3))
         painter.fillRect(shell, QBrush(field))
+        _paint_ambient_specks(painter, shell.adjusted(18, 10, -18, -10), self._phase, density=34)
 
         for index, x in enumerate(range(int(shell.left()) + 18, int(shell.right()) - 18, 52)):
             if index % 3 == 1:
@@ -732,6 +833,31 @@ class AppNavigationRail(QFrame):
             alpha = 7 + (index % 4) * 3
             y = shell.top() + 12 + ((index * 7) % max(1, int(shell.height() - 22)))
             _paint_signal_pixel(painter, QPointF(float(x), float(y)), 1.18, QColor(255, 255, 255, alpha))
+
+        wash_x = shell.left() + shell.width() * (0.12 + 0.72 * self._phase)
+        cold_wash = QLinearGradient(QPointF(wash_x - 180, shell.center().y()), QPointF(wash_x + 180, shell.center().y()))
+        cold_wash.setColorAt(0.0, QColor(255, 255, 255, 0))
+        cold_wash.setColorAt(0.46, QColor(174, 231, 255, 5))
+        cold_wash.setColorAt(0.58, QColor(219, 202, 255, 3))
+        cold_wash.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QBrush(cold_wash))
+        painter.drawRect(shell.adjusted(0.0, 5.0, 0.0, -5.0))
+
+        _paint_wire_prism(
+            painter,
+            QRectF(shell.left() + 168.0, shell.center().y() - 19.0, 46.0, 38.0),
+            self._phase + 0.18,
+            tone="#D6E8EE",
+            alpha=12,
+        )
+        _paint_wire_prism(
+            painter,
+            QRectF(shell.right() - 250.0, shell.center().y() - 16.0, 39.0, 32.0),
+            1.0 - self._phase * 0.8,
+            tone="#777F89",
+            alpha=10,
+        )
 
         top_line = QLinearGradient(QPointF(shell.left() + 10, shell.top()), QPointF(shell.right() - 10, shell.top()))
         top_line.setColorAt(0.0, QColor(255, 255, 255, 0))
@@ -775,6 +901,24 @@ class AppNavigationRail(QFrame):
             painter.drawLine(
                 QPointF(route_field.left() + 20, route_field.bottom() - 5),
                 QPointF(route_field.right() - 18, route_field.bottom() - 5),
+            )
+
+        active_button = self._buttons.get(self._current_key)
+        if active_button is not None:
+            active_rect = QRectF(active_button.geometry())
+            marker_x = active_rect.center().x()
+            marker_y = shell.bottom() - 8.0
+            marker = QLinearGradient(QPointF(marker_x - 34.0, marker_y), QPointF(marker_x + 34.0, marker_y))
+            marker.setColorAt(0.0, QColor(255, 255, 255, 0))
+            marker.setColorAt(0.5, QColor(214, 232, 238, 32))
+            marker.setColorAt(1.0, QColor(255, 255, 255, 0))
+            painter.setPen(QPen(QBrush(marker), 0.62))
+            painter.drawLine(QPointF(marker_x - 34.0, marker_y), QPointF(marker_x + 34.0, marker_y))
+            _paint_signal_pixel(
+                painter,
+                QPointF(marker_x, marker_y),
+                2.6,
+                QColor(248, 250, 252, 132 + int(24 * math.sin(self._phase * math.tau) ** 2)),
             )
 
         pulse_x = 60 + (rect.width() - 120) * self._phase
