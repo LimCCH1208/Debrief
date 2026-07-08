@@ -81,8 +81,31 @@ def test_lesson_signal_map_uses_source_ports(monkeypatch) -> None:
         assert signal.accessibleName() == "课程信号图谱"
         assert signal.uses_source_ports()
         assert signal.uses_black_field_grazing()
+        assert signal.uses_dimensional_source_motion()
         assert signal.minimumWidth() >= 340
         assert signal.minimumHeight() >= 172
+        signal.set_animation_phase(0.37)
+        assert signal._phase == 0.37
+    finally:
+        signal.close()
+
+
+def test_lesson_signal_map_respects_reduced_motion(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("DEBRIEF_REDUCE_MOTION", "1")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.lesson_page import _LessonSignalMap
+
+    app = QApplication.instance() or QApplication([])
+    signal = _LessonSignalMap({"path": 4, "concept": 5, "test": 2, "arch": 4, "dep": 2})
+    signal.show()
+    app.processEvents()
+
+    try:
+        assert not signal._timer.isActive()
+        signal.set_animation_phase(0.81)
+        assert signal._phase == 0.81
     finally:
         signal.close()
 
@@ -401,6 +424,9 @@ def test_lesson_cockpit_source_nodes_do_not_use_round_or_pill_language() -> None
     assert "class _LessonSourceNode" in combined
     assert "_paint_black_field_grazing" in combined
     assert "uses_black_field_grazing" in combined
+    assert "uses_dimensional_source_motion" in combined
+    assert "_paint_signal_specks" in combined
+    assert "_paint_wire_prism" in combined
     assert "drawRect(core)" in combined
     assert "_part_node" in combined
     assert "_duration_node" in combined

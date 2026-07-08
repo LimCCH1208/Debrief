@@ -284,6 +284,73 @@ def _paint_source_scan_spine(
     painter.drawRect(QRectF(spine_x, rect.center().y() - 0.5, 0.8, 1.0))
 
 
+def _paint_signal_specks(
+    painter: QPainter,
+    rect: QRectF,
+    *,
+    phase: float,
+    alpha: int = 12,
+    density: int = 10,
+) -> None:
+    if rect.width() <= 8 or rect.height() <= 8 or alpha <= 0 or density <= 0:
+        return
+    painter.setPen(Qt.PenStyle.NoPen)
+    phase = phase % 1.0
+    for index in range(density):
+        x_ratio = ((index * 37 + 11) % 100) / 100
+        y_ratio = ((index * 53 + 19) % 100) / 100
+        wave = 0.42 + 0.58 * (0.5 + 0.5 * math.sin(math.tau * phase + index * 1.73))
+        size = 0.9 + (index % 3) * 0.28
+        x = rect.left() + rect.width() * x_ratio
+        y = rect.top() + rect.height() * y_ratio
+        painter.setBrush(QColor(255, 255, 255, max(1, int(alpha * wave))))
+        painter.drawRect(QRectF(x, y, size, size))
+        if index % 5 == 0:
+            painter.setBrush(QColor(174, 231, 255, max(1, int(alpha * wave * 0.36))))
+            painter.drawRect(QRectF(x + 2.0, y - 1.0, 0.9, 0.9))
+
+
+def _paint_wire_prism(
+    painter: QPainter,
+    center: QPointF,
+    *,
+    width: float,
+    height: float,
+    phase: float,
+    alpha: int = 26,
+) -> None:
+    if width <= 4 or height <= 4 or alpha <= 0:
+        return
+
+    t = math.tau * (phase % 1.0)
+    shear = math.sin(t) * width * 0.14
+    lift = math.cos(t) * height * 0.10
+    depth = QPointF(math.cos(t) * width * 0.18, math.sin(t) * height * 0.18)
+    half_w = width / 2
+    half_h = height / 2
+    front = (
+        QPointF(center.x() - half_w + shear, center.y() - half_h - lift),
+        QPointF(center.x() + half_w + shear * 0.34, center.y() - half_h * 0.72 + lift),
+        QPointF(center.x() + half_w - shear, center.y() + half_h + lift),
+        QPointF(center.x() - half_w - shear * 0.34, center.y() + half_h * 0.72 - lift),
+    )
+    back = tuple(point + depth for point in front)
+
+    painter.save()
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    for points, opacity, line_width in (
+        (back, max(3, int(alpha * 0.36)), 0.44),
+        (front, alpha, 0.58),
+    ):
+        painter.setPen(QPen(QColor(255, 255, 255, opacity), line_width))
+        for index, point in enumerate(points):
+            painter.drawLine(point, points[(index + 1) % len(points)])
+    painter.setPen(QPen(QColor(174, 231, 255, max(2, int(alpha * 0.28))), 0.42))
+    for index, point in enumerate(front):
+        painter.drawLine(point, back[index])
+    painter.restore()
+
+
 def _mono_font(point_size: int, weight: QFont.Weight = QFont.Weight.Normal) -> QFont:
     font = QFont()
     families = [name.strip().strip('"') for name in theme.FONT_MONO.split(",")]
@@ -1992,6 +2059,10 @@ class _LessonSignalMap(QFrame):
         super().__init__(parent)
         self._scores = dict(scores or {})
         self._compact = compact
+        self._phase = 0.0
+        self._timer = QTimer(self)
+        self._timer.setInterval(118 if compact else 84)
+        self._timer.timeout.connect(self._advance)
         self.setMinimumSize(340 if not compact else 214, 172 if not compact else 116)
         self.setAccessibleName("课程信号图谱")
         self.setStyleSheet("background: transparent; border: none;")
@@ -2002,15 +2073,38 @@ class _LessonSignalMap(QFrame):
     def uses_black_field_grazing(self) -> bool:
         return True
 
+    def uses_dimensional_source_motion(self) -> bool:
+        return True
+
     def sizeHint(self) -> QSize:
         return QSize(386 if not self._compact else 224, 196 if not self._compact else 116)
+
+    def showEvent(self, event):  # noqa: N802 - Qt override
+        super().showEvent(event)
+        if not theme.reduce_motion_enabled() and not self._timer.isActive():
+            self._timer.start()
+
+    def hideEvent(self, event):  # noqa: N802 - Qt override
+        if self._timer.isActive():
+            self._timer.stop()
+        super().hideEvent(event)
+
+    def _advance(self) -> None:
+        if theme.reduce_motion_enabled():
+            self._timer.stop()
+            return
+        self.set_animation_phase(self._phase + (0.009 if self._compact else 0.013))
+
+    def set_animation_phase(self, phase: float) -> None:
+        self._phase = phase % 1.0
+        self.update()
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-        self._paint_black_field_grazing(painter, rect)
+        self._paint_black_field_grazing(painter, rect, phase=self._phase)
 
         _draw_pixel_text(
             painter,
@@ -2046,14 +2140,30 @@ class _LessonSignalMap(QFrame):
             painter.setPen(QPen(QBrush(lane), 0.56))
             painter.drawLine(QPointF(inner.left(), y), QPointF(inner.right(), y))
 
+        _paint_signal_specks(
+            painter,
+            inner.adjusted(3.0, 4.0, -3.0, -2.0),
+            phase=self._phase,
+            alpha=13 if not self._compact else 8,
+            density=15 if not self._compact else 8,
+        )
+        _paint_wire_prism(
+            painter,
+            center,
+            width=radius * (2.76 if not self._compact else 2.36),
+            height=radius * (1.50 if not self._compact else 1.22),
+            phase=self._phase,
+            alpha=36 if not self._compact else 22,
+        )
+
         source_field = QRectF(center.x() - radius * 1.56, center.y() - radius * 0.94, radius * 3.12, radius * 1.88)
         field_brush = QLinearGradient(source_field.topLeft(), source_field.bottomRight())
-        field_brush.setColorAt(0.0, QColor(255, 255, 255, 17))
-        field_brush.setColorAt(0.52, QColor(174, 231, 255, 6))
-        field_brush.setColorAt(1.0, QColor(0, 0, 0, 26))
+        field_brush.setColorAt(0.0, QColor(255, 255, 255, 8))
+        field_brush.setColorAt(0.52, QColor(174, 231, 255, 3))
+        field_brush.setColorAt(1.0, QColor(0, 0, 0, 18))
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QBrush(field_brush))
-        painter.drawRect(source_field.adjusted(-7, -5, 7, 5))
+        painter.drawRect(source_field.adjusted(-4, -3, 4, 3))
 
         core = QRectF(center.x() - radius, center.y() - radius * 0.76, radius * 2, radius * 1.52)
         painter.setBrush(Qt.BrushStyle.NoBrush)
@@ -2090,6 +2200,14 @@ class _LessonSignalMap(QFrame):
             lane.setColorAt(1.0, QColor(255, 255, 255, 0))
             painter.setPen(QPen(QBrush(lane), 0.52))
             painter.drawLine(center, point)
+            packet_t = (self._phase + score * 0.077) % 1.0
+            packet = QPointF(
+                center.x() + (point.x() - center.x()) * packet_t,
+                center.y() + (point.y() - center.y()) * packet_t,
+            )
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(255, 255, 255, 20 if active else 9))
+            painter.drawRect(QRectF(packet.x() - 1.0, packet.y() - 1.0, 2.0, 2.0))
 
             _paint_source_port(painter, point, node_radius * 2.1, theme.FG, active=active)
             _paint_signal_pixel(
@@ -2118,7 +2236,7 @@ class _LessonSignalMap(QFrame):
         painter.drawText(QRectF(center.x() - 78, center.y() + 11, 156, 14), Qt.AlignmentFlag.AlignCenter, label_text)
         painter.end()
 
-    def _paint_black_field_grazing(self, painter: QPainter, rect: QRectF) -> None:
+    def _paint_black_field_grazing(self, painter: QPainter, rect: QRectF, *, phase: float = 0.0) -> None:
         wash = QLinearGradient(rect.topLeft(), QPointF(rect.right(), rect.top() + rect.height() * 0.42))
         wash.setColorAt(0.0, QColor(255, 255, 255, 0))
         wash.setColorAt(0.36, QColor(255, 255, 255, 11))
@@ -2136,10 +2254,11 @@ class _LessonSignalMap(QFrame):
         painter.drawRect(rect)
 
         grain_phase = int(sum(max(1, min(5, int(self._scores.get(key, 2) or 2))) for key in self._LABELS))
+        signal_phase = int((phase % 1.0) * 80)
         painter.setPen(Qt.PenStyle.NoPen)
         for y in range(int(rect.top()) + 10, int(rect.bottom()) - 8, 13):
             for x in range(int(rect.left()) + 10, int(rect.right()) - 8, 17):
-                checksum = (x * 11 + y * 19 + grain_phase * 5) % 73
+                checksum = (x * 11 + y * 19 + grain_phase * 5 + signal_phase) % 73
                 if checksum in {0, 11}:
                     painter.setBrush(QColor(255, 255, 255, 7 + checksum // 11))
                     painter.drawRect(QRectF(x, y, 1.0, 1.0))
