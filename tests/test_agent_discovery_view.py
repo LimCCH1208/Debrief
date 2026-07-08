@@ -366,6 +366,7 @@ def test_agent_source_cell_exposes_source_rail(monkeypatch, tmp_path) -> None:
         assert glyph.uses_source_recognition_plane()
         assert glyph.uses_twinkling_star_specks()
         assert glyph.uses_rotating_wire_geometry()
+        assert glyph.uses_restrained_source_signature()
         assert ring.accessibleName() == "Agent 项目记忆环"
         assert ring.uses_source_ports()
         assert "1 个可复盘项目" in ring.accessibleDescription()
@@ -524,6 +525,7 @@ def test_agent_glyphs_have_named_protocol_signatures_for_new_sources(monkeypatch
             assert glyph.uses_source_recognition_plane()
             assert glyph.uses_twinkling_star_specks()
             assert glyph.uses_rotating_wire_geometry()
+            assert glyph.uses_restrained_source_signature()
         assert not fallback.uses_named_agent_protocol_signature()
     finally:
         for glyph in glyphs:
