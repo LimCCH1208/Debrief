@@ -26,12 +26,12 @@ class _ShellCommandButton(QToolButton):
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
         self.setAutoRaise(True)
-        self.setMinimumHeight(30)
-        self.setMaximumHeight(32)
+        self.setMinimumHeight(36)
+        self.setMaximumHeight(38)
         self.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
         self.setStyleSheet(
             "QToolButton#ShellCommandButton { background: transparent; border: none; "
-            f"color: {theme.FG_DIM}; padding: 0 14px; font-size: 11px; font-weight: 680; "
+            f"color: {theme.FG_DIM}; padding: 0 18px; font-size: 11px; font-weight: 680; "
             f"font-family: {theme.FONT_MONO}; }}"
             f"QToolButton#ShellCommandButton:hover {{ color: {theme.FG}; }}"
             f"QToolButton#ShellCommandButton:pressed {{ color: {theme.FG_FAINT}; }}"
@@ -46,6 +46,9 @@ class _ShellCommandButton(QToolButton):
     def uses_source_command_cell(self) -> bool:
         return True
 
+    def uses_spacious_command_node(self) -> bool:
+        return True
+
     def uses_twinkling_star_specks(self) -> bool:
         return True
 
@@ -57,12 +60,12 @@ class _ShellCommandButton(QToolButton):
         self.update()
 
     def sizeHint(self) -> QSize:
-        return QSize(max(106, len(self.text()) * 12 + 58), 31)
+        return QSize(max(132, len(self.text()) * 13 + 74), 38)
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-        rect = QRectF(self.rect()).adjusted(0.5, 4.0, -0.5, -4.0)
+        rect = QRectF(self.rect()).adjusted(0.5, 3.0, -0.5, -3.0)
         engaged = self.underMouse() or self.hasFocus() or self.isDown()
         pressed = self.isDown()
 
@@ -80,7 +83,9 @@ class _ShellCommandButton(QToolButton):
         painter.setPen(QPen(QColor(174, 231, 255, 18 if engaged else 6), 0.5))
         painter.drawLine(QPointF(rect.left() + 8, rect.bottom()), QPointF(rect.right() - 8, rect.bottom()))
         painter.setPen(QPen(QColor(255, 255, 255, 18 if engaged else 6), 0.42))
-        painter.drawLine(QPointF(rect.left() + 28, rect.top() + 4), QPointF(rect.left() + 28, rect.bottom() - 4))
+        painter.drawLine(QPointF(rect.left() + 32, rect.top() + 5), QPointF(rect.left() + 32, rect.bottom() - 5))
+        painter.setPen(QPen(QColor(255, 255, 255, 9 if engaged else 3), 0.46))
+        painter.drawLine(QPointF(rect.left() + 42, rect.center().y()), QPointF(rect.right() - 12, rect.center().y()))
 
         if engaged:
             _paint_twinkling_star_specks(
@@ -99,11 +104,11 @@ class _ShellCommandButton(QToolButton):
                 alpha=9,
             )
 
-        port = QRectF(rect.left() + 7, rect.center().y() - 3.5, 7, 7)
+        port = QRectF(rect.left() + 8, rect.center().y() - 4.0, 8, 8)
         painter.setPen(QPen(QColor(238, 242, 244, 80 if engaged else 34), 0.52))
         painter.setBrush(QColor(238, 242, 244, 28 if engaged else 12))
         painter.drawRect(port)
-        glyph = QRectF(rect.left() + 18, rect.center().y() - 6.0, 12.0, 12.0)
+        glyph = QRectF(rect.left() + 20, rect.center().y() - 6.5, 13.0, 13.0)
         self._paint_command_glyph(painter, glyph, engaged=engaged)
 
         font = painter.font()
@@ -113,7 +118,7 @@ class _ShellCommandButton(QToolButton):
         painter.setFont(font)
         painter.setPen(QColor(246, 248, 250, 176 if engaged else 86))
         painter.drawText(
-            QRectF(rect.left() + 36, rect.top() + 1, rect.width() - 42, 10),
+            QRectF(rect.left() + 44, rect.top() + 3, rect.width() - 52, 10),
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
             self._command_code,
         )
@@ -125,7 +130,7 @@ class _ShellCommandButton(QToolButton):
         painter.setFont(label_font)
         painter.setPen(QColor(theme.FG if engaged else theme.FG_DIM))
         painter.drawText(
-            QRectF(rect.left() + 36, rect.top() + 11, rect.width() - 42, 11),
+            QRectF(rect.left() + 44, rect.top() + 16, rect.width() - 52, 12),
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
             self.text(),
         )
@@ -270,8 +275,8 @@ class ShellCommandRail(QFrame):
         self._timer.timeout.connect(self._advance)
         self.setObjectName("ShellCommandRail")
         self.setAccessibleName("debrief 顶部命令源线")
-        self.setMinimumHeight(38)
-        self.setMaximumHeight(42)
+        self.setMinimumHeight(48)
+        self.setMaximumHeight(54)
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, False)
         self.setStyleSheet(
             "QFrame#ShellCommandRail { background: transparent; border: none; }"
@@ -279,8 +284,8 @@ class ShellCommandRail(QFrame):
         )
 
         root = QHBoxLayout(self)
-        root.setContentsMargins(28, 4, 28, 4)
-        root.setSpacing(12)
+        root.setContentsMargins(28, 6, 28, 6)
+        root.setSpacing(14)
 
         self._mark = _ShellCommandMark()
         root.addWidget(self._mark, 0, Qt.AlignmentFlag.AlignVCenter)
@@ -325,6 +330,9 @@ class ShellCommandRail(QFrame):
         return True
 
     def uses_source_command_runway(self) -> bool:
+        return True
+
+    def uses_spacious_command_nodes(self) -> bool:
         return True
 
     def uses_micro_scene_accents(self) -> bool:
