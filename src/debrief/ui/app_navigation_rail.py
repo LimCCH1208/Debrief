@@ -9,6 +9,7 @@ from PySide6.QtWidgets import QButtonGroup, QFrame, QHBoxLayout, QLabel, QSizePo
 
 from . import theme
 from .visual_helpers import (
+    paint_black_field_lumen as _paint_black_field_lumen,
     paint_rotating_wire_geometry as _paint_rotating_wire_geometry,
     paint_twinkling_star_specks as _paint_twinkling_star_specks,
 )
@@ -63,6 +64,9 @@ class _DebriefSignalMark(QFrame):
     def uses_dynamic_brand_mark(self) -> bool:
         return True
 
+    def uses_black_field_lumen(self) -> bool:
+        return True
+
     def set_animation_phase(self, phase: float) -> None:
         self._phase = float(phase or 0.0) % 1.0
         self.update()
@@ -81,6 +85,14 @@ class _DebriefSignalMark(QFrame):
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QBrush(field))
         painter.drawRect(rect)
+        _paint_black_field_lumen(
+            painter,
+            rect.adjusted(1.0, 1.0, -1.0, -1.0),
+            phase + 0.12,
+            tone="#D6E8EE",
+            intensity=0.44,
+            upper_bias=0.24,
+        )
 
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.setPen(QPen(QColor(255, 255, 255, 34), 0.66))
@@ -177,6 +189,9 @@ class _NavigationSignalStrip(QFrame):
     def uses_rotating_wire_geometry(self) -> bool:
         return True
 
+    def uses_black_field_lumen(self) -> bool:
+        return True
+
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)
         painter = QPainter(self)
@@ -184,6 +199,14 @@ class _NavigationSignalStrip(QFrame):
         rect = QRectF(self.rect()).adjusted(0.5, 1.0, -0.5, -1.0)
         if rect.width() <= 0:
             return
+        _paint_black_field_lumen(
+            painter,
+            rect.adjusted(2.0, 2.0, -2.0, -2.0),
+            self._phase + 0.21,
+            tone="#D6E8EE",
+            intensity=0.36,
+            upper_bias=0.22,
+        )
         _paint_twinkling_star_specks(
             painter,
             rect.adjusted(9.0, 7.0, -9.0, -7.0),
@@ -427,6 +450,9 @@ class _NavIconButton(QToolButton):
     def uses_system_dock_lift(self) -> bool:
         return True
 
+    def uses_black_field_lumen(self) -> bool:
+        return True
+
     def paintEvent(self, event):  # noqa: N802 - Qt override
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
@@ -508,6 +534,14 @@ class _NavIconButton(QToolButton):
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QBrush(wash))
             painter.drawRect(port.adjusted(1.0, 1.0, -1.0, -1.0))
+        _paint_black_field_lumen(
+            painter,
+            port.adjusted(1.0, 1.0, -1.0, -1.0),
+            self._phase + (0.17 if checked else 0.39),
+            tone="#D6E8EE",
+            intensity=0.46 if checked else 0.22 if hover or focused else 0.12,
+            upper_bias=0.28,
+        )
 
         corner = 5.0
         alpha = int(24 + intensity * 76)
@@ -813,6 +847,9 @@ class AppNavigationRail(QFrame):
     def uses_system_dock_light_path(self) -> bool:
         return True
 
+    def uses_black_field_lumen(self) -> bool:
+        return True
+
     def _advance(self) -> None:
         if theme.reduce_motion_enabled():
             self._sync_motion()
@@ -921,6 +958,14 @@ class AppNavigationRail(QFrame):
         field.setColorAt(0.46, QColor(17, 18, 15, 18))
         field.setColorAt(1.0, QColor(140, 183, 210, 10))
         painter.fillRect(shell, QBrush(field))
+        _paint_black_field_lumen(
+            painter,
+            shell.adjusted(4.0, 3.0, -4.0, -4.0),
+            self._phase + 0.08,
+            tone="#D6E8EE",
+            intensity=0.58,
+            upper_bias=0.24,
+        )
         _paint_twinkling_star_specks(
             painter,
             shell.adjusted(26.0, 12.0, -26.0, -12.0),

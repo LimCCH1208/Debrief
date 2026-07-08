@@ -26,11 +26,14 @@ def test_app_navigation_rail_switches_active_view(monkeypatch) -> None:
         assert rail.uses_active_cold_light_point()
         assert rail.uses_breathable_route_dock()
         assert rail.uses_system_dock_light_path()
+        assert rail.uses_black_field_lumen()
         assert rail._mark.uses_source_ports()
+        assert rail._mark.uses_black_field_lumen()
         assert rail._mark.uses_twinkling_star_specks()
         assert rail._mark.uses_rotating_wire_geometry()
         assert rail._mark.uses_dynamic_brand_mark()
         assert rail._strip.uses_source_ports()
+        assert rail._strip.uses_black_field_lumen()
         assert rail._strip.uses_command_vector_specks()
         assert rail._strip.uses_progress_aperture_signal()
         assert rail._strip.uses_twinkling_star_specks()
@@ -44,6 +47,7 @@ def test_app_navigation_rail_switches_active_view(monkeypatch) -> None:
         assert all(button.uses_twinkling_star_specks() for button in rail._buttons.values())
         assert all(button.uses_rotating_micro_geometry() for button in rail._buttons.values())
         assert all(button.uses_system_dock_lift() for button in rail._buttons.values())
+        assert all(button.uses_black_field_lumen() for button in rail._buttons.values())
         assert rail._buttons["agent"].uses_source_aperture()
         assert rail._buttons["curriculum"].icon().isNull()
         assert rail.minimumHeight() >= 118
@@ -81,6 +85,7 @@ def test_app_navigation_rail_source_ports_do_not_use_round_visual_language() -> 
     assert "_paint_view_glyph" in source
     assert "_paint_twinkling_star_specks" in source
     assert "_paint_rotating_wire_geometry" in source
+    assert "_paint_black_field_lumen" in source
     assert "_paint_ambient_specks" not in source
     assert "_paint_wire_prism" not in source
     assert "_paint_progress_aperture" in source
@@ -96,6 +101,7 @@ def test_app_navigation_rail_source_ports_do_not_use_round_visual_language() -> 
     assert "uses_breathable_route_dock" in source
     assert "uses_system_dock_light_path" in source
     assert "uses_system_dock_lift" in source
+    assert "uses_black_field_lumen" in source
     assert "_paint_system_dock_light_path" in source
     assert "uses_dynamic_brand_mark" in source
     assert "uses_source_ports" in source
