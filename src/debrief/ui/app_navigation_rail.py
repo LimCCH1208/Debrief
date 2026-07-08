@@ -46,6 +46,7 @@ class _DebriefSignalMark(QFrame):
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
+        self._phase = 0.0
         self.setFixedSize(30, 30)
         self.setAccessibleName("debrief 点阵标识")
         self.setStyleSheet("background: transparent; border: none;")
@@ -53,11 +54,25 @@ class _DebriefSignalMark(QFrame):
     def uses_source_ports(self) -> bool:
         return True
 
+    def uses_twinkling_star_specks(self) -> bool:
+        return True
+
+    def uses_rotating_wire_geometry(self) -> bool:
+        return True
+
+    def uses_dynamic_brand_mark(self) -> bool:
+        return True
+
+    def set_animation_phase(self, phase: float) -> None:
+        self._phase = float(phase or 0.0) % 1.0
+        self.update()
+
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(1.5, 1.5, -1.5, -1.5)
+        phase = 0.18 if theme.reduce_motion_enabled() else self._phase
 
         field = QLinearGradient(rect.topLeft(), rect.bottomRight())
         field.setColorAt(0.0, QColor(255, 255, 255, 8))
@@ -80,6 +95,22 @@ class _DebriefSignalMark(QFrame):
         painter.drawLine(rect.bottomLeft(), QPointF(rect.left() + corner, rect.bottom()))
         painter.drawLine(QPointF(rect.right() - corner, rect.bottom()), rect.bottomRight())
         painter.drawLine(rect.bottomRight(), QPointF(rect.right(), rect.bottom() - corner))
+
+        _paint_twinkling_star_specks(
+            painter,
+            rect.adjusted(3.0, 3.0, -3.0, -3.0),
+            phase + 0.11,
+            density=5,
+            tone="#8CB7D2",
+            signal_alpha=8,
+        )
+        _paint_rotating_wire_geometry(
+            painter,
+            QRectF(rect.right() - 14.0, rect.bottom() - 14.0, 12.5, 12.0),
+            phase + 0.43,
+            tone="#D6E8EE",
+            alpha=5,
+        )
 
         grid = (
             "1110",
@@ -772,6 +803,7 @@ class AppNavigationRail(QFrame):
             self._sync_motion()
             return
         self._phase = (self._phase + 0.018) % 1.0
+        self._mark.set_animation_phase(self._phase)
         self._strip.set_animation_phase(self._phase)
         for button in self._buttons.values():
             if isinstance(button, _NavIconButton):
@@ -795,6 +827,7 @@ class AppNavigationRail(QFrame):
 
     def set_animation_phase(self, phase: float) -> None:
         self._phase = phase % 1.0
+        self._mark.set_animation_phase(self._phase)
         self._strip.set_animation_phase(self._phase)
         for button in self._buttons.values():
             if isinstance(button, _NavIconButton):

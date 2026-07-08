@@ -26,6 +26,9 @@ def test_app_navigation_rail_switches_active_view(monkeypatch) -> None:
         assert rail.uses_active_cold_light_point()
         assert rail.uses_breathable_route_dock()
         assert rail._mark.uses_source_ports()
+        assert rail._mark.uses_twinkling_star_specks()
+        assert rail._mark.uses_rotating_wire_geometry()
+        assert rail._mark.uses_dynamic_brand_mark()
         assert rail._strip.uses_source_ports()
         assert rail._strip.uses_command_vector_specks()
         assert rail._strip.uses_progress_aperture_signal()
@@ -89,6 +92,7 @@ def test_app_navigation_rail_source_ports_do_not_use_round_visual_language() -> 
     assert "uses_rotating_micro_geometry" in source
     assert "uses_active_cold_light_point" in source
     assert "uses_breathable_route_dock" in source
+    assert "uses_dynamic_brand_mark" in source
     assert "uses_source_ports" in source
     assert "uses_route_coordinate_cells" in source
     assert "代码问答" not in source
@@ -121,6 +125,7 @@ def test_app_navigation_rail_respects_reduce_motion(monkeypatch) -> None:
     try:
         assert not rail._timer.isActive()
         rail.set_animation_phase(0.67)
+        assert round(rail._mark._phase, 2) == 0.67
         assert round(rail._strip._phase, 2) == 0.67
         assert round(rail._buttons["agent"]._phase, 2) == 0.67
         rail.set_current("calendar")
