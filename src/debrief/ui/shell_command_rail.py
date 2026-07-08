@@ -8,6 +8,8 @@ from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QSizePolicy, QToolBut
 from . import theme
 from .visual_helpers import (
     paint_ambient_specks as _paint_ambient_specks,
+    paint_rotating_wire_geometry as _paint_rotating_wire_geometry,
+    paint_twinkling_star_specks as _paint_twinkling_star_specks,
     paint_wire_prism as _paint_wire_prism,
 )
 
@@ -46,6 +48,12 @@ class _ShellCommandButton(QToolButton):
     def uses_source_command_cell(self) -> bool:
         return True
 
+    def uses_twinkling_star_specks(self) -> bool:
+        return True
+
+    def uses_rotating_micro_geometry(self) -> bool:
+        return True
+
     def set_animation_phase(self, phase: float) -> None:
         self._phase = phase % 1.0
         self.update()
@@ -75,6 +83,23 @@ class _ShellCommandButton(QToolButton):
         painter.drawLine(QPointF(rect.left() + 8, rect.bottom()), QPointF(rect.right() - 8, rect.bottom()))
         painter.setPen(QPen(QColor(255, 255, 255, 18 if engaged else 6), 0.42))
         painter.drawLine(QPointF(rect.left() + 28, rect.top() + 4), QPointF(rect.left() + 28, rect.bottom() - 4))
+
+        if engaged:
+            _paint_twinkling_star_specks(
+                painter,
+                rect.adjusted(7.0, 3.0, -7.0, -3.0),
+                self._phase + 0.46,
+                density=4,
+                tone="#8CB7D2",
+                signal_alpha=13,
+            )
+            _paint_rotating_wire_geometry(
+                painter,
+                QRectF(rect.right() - 24.0, rect.center().y() - 6.0, 13.0, 12.0),
+                self._phase + 0.12,
+                tone="#D6E8EE",
+                alpha=9,
+            )
 
         port = QRectF(rect.left() + 7, rect.center().y() - 3.5, 7, 7)
         painter.setPen(QPen(QColor(238, 242, 244, 80 if engaged else 34), 0.52))
@@ -114,7 +139,10 @@ class _ShellCommandButton(QToolButton):
             scan.setColorAt(0.5, QColor(214, 232, 238, 68))
             scan.setColorAt(1.0, QColor(255, 255, 255, 0))
             painter.setPen(QPen(QBrush(scan), 0.64))
-            painter.drawLine(QPointF(signal_x - 24.0, rect.bottom() - 0.6), QPointF(signal_x + 24.0, rect.bottom() - 0.6))
+            painter.drawLine(
+                QPointF(signal_x - 24.0, rect.bottom() - 0.6),
+                QPointF(signal_x + 24.0, rect.bottom() - 0.6),
+            )
         painter.end()
 
     def _paint_command_glyph(self, painter: QPainter, rect: QRectF, *, engaged: bool) -> None:
@@ -243,11 +271,21 @@ class ShellCommandRail(QFrame):
         root.addLayout(copy, 0)
         root.addStretch(1)
 
-        self._settings_btn = _ShellCommandButton("设置", "settings", command_code="/CONFIG", accessible_name="打开模型链路设置")
+        self._settings_btn = _ShellCommandButton(
+            "设置",
+            "settings",
+            command_code="/CONFIG",
+            accessible_name="打开模型链路设置",
+        )
         self._settings_btn.clicked.connect(self.settings_requested.emit)
         root.addWidget(self._settings_btn, 0, Qt.AlignmentFlag.AlignVCenter)
 
-        self._reimport_btn = _ShellCommandButton("重新扫描", "refresh", command_code="/RESCAN", accessible_name="重新扫描当前项目")
+        self._reimport_btn = _ShellCommandButton(
+            "重新扫描",
+            "refresh",
+            command_code="/RESCAN",
+            accessible_name="重新扫描当前项目",
+        )
         self._reimport_btn.clicked.connect(self.reimport_requested.emit)
         root.addWidget(self._reimport_btn, 0, Qt.AlignmentFlag.AlignVCenter)
 
@@ -263,6 +301,12 @@ class ShellCommandRail(QFrame):
         return True
 
     def uses_micro_wire_prism(self) -> bool:
+        return True
+
+    def uses_twinkling_star_specks(self) -> bool:
+        return True
+
+    def uses_rotating_wire_geometry(self) -> bool:
         return True
 
     def _advance(self) -> None:
@@ -302,6 +346,14 @@ class ShellCommandRail(QFrame):
             density=18,
             tone="#D6E8EE",
             signal_alpha=7,
+        )
+        _paint_twinkling_star_specks(
+            painter,
+            rect.adjusted(26.0, 6.0, -26.0, -6.0),
+            phase + 0.37,
+            density=12,
+            tone="#8CB7D2",
+            signal_alpha=11,
         )
 
         top = QLinearGradient(
@@ -345,17 +397,31 @@ class ShellCommandRail(QFrame):
                 tone="#D6E8EE",
                 alpha=9,
             )
+            _paint_rotating_wire_geometry(
+                painter,
+                QRectF(rect.right() - 218.0, rect.center().y() - 7.0, 19.0, 15.0),
+                phase + 0.62,
+                tone="#F3F1EA",
+                alpha=7,
+            )
 
         signal_x = rect.left() + 42.0 + (rect.width() - 84.0) * phase
-        scan = QLinearGradient(QPointF(signal_x - 54.0, rect.bottom() - 0.8), QPointF(signal_x + 54.0, rect.bottom() - 0.8))
+        scan = QLinearGradient(
+            QPointF(signal_x - 54.0, rect.bottom() - 0.8),
+            QPointF(signal_x + 54.0, rect.bottom() - 0.8),
+        )
         scan.setColorAt(0.0, QColor(255, 255, 255, 0))
         scan.setColorAt(0.5, QColor(214, 232, 238, 18))
         scan.setColorAt(1.0, QColor(255, 255, 255, 0))
         painter.setPen(QPen(QBrush(scan), 0.5))
-        painter.drawLine(QPointF(signal_x - 54.0, rect.bottom() - 0.8), QPointF(signal_x + 54.0, rect.bottom() - 0.8))
+        painter.drawLine(
+            QPointF(signal_x - 54.0, rect.bottom() - 0.8),
+            QPointF(signal_x + 54.0, rect.bottom() - 0.8),
+        )
         painter.end()
 
     def _sync_accessibility(self) -> None:
         self.setAccessibleDescription(
-            "全局命令源线: 打开模型链路设置, 重新扫描当前项目; 视图切换使用底部 Debrief Route"
+            "全局命令源线: 打开模型链路设置, 重新扫描当前项目; "
+            "视图切换使用底部 Debrief Route"
         )

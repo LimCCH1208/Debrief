@@ -318,8 +318,12 @@ def test_shell_status_rail_uses_source_floor_language() -> None:
     assert "_paint_source_scan_spine" in source
     assert "paint_ambient_specks" in source
     assert "paint_wire_prism" in source
+    assert "paint_twinkling_star_specks" in source
+    assert "paint_rotating_wire_geometry" in source
     assert "uses_micro_scene_accents" in source
     assert "uses_status_wire_prism" in source
+    assert "uses_twinkling_star_specks" in source
+    assert "uses_rotating_wire_geometry" in source
     assert "聊天" not in source
     for term in (
         "drawRoundedRect",

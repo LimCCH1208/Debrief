@@ -10,6 +10,8 @@ from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QWidget
 from . import theme
 from .visual_helpers import (
     paint_ambient_specks as _paint_ambient_specks,
+    paint_rotating_wire_geometry as _paint_rotating_wire_geometry,
+    paint_twinkling_star_specks as _paint_twinkling_star_specks,
     paint_wire_prism as _paint_wire_prism,
 )
 
@@ -145,6 +147,12 @@ class ShellStatusRail(QFrame):
     def uses_status_wire_prism(self) -> bool:
         return True
 
+    def uses_twinkling_star_specks(self) -> bool:
+        return True
+
+    def uses_rotating_wire_geometry(self) -> bool:
+        return True
+
     def set_status(self, text: str) -> None:
         self._status = _plain(text) or self._status
         self._sync_accessibility()
@@ -219,13 +227,22 @@ class ShellStatusRail(QFrame):
 
     def _paint_source_floor(self, painter: QPainter, rect: QRectF) -> None:
         active = self._motion_active()
+        phase = self._phase if active else 0.0
         _paint_ambient_specks(
             painter,
             rect.adjusted(8.0, 3.0, -8.0, -3.0),
-            self._phase + 0.43,
+            phase + 0.43,
             density=14 if active else 8,
             tone="#D6E8EE",
             signal_alpha=11 if active else 5,
+        )
+        _paint_twinkling_star_specks(
+            painter,
+            rect.adjusted(18.0, 4.0, -18.0, -4.0),
+            phase + 0.21,
+            density=12 if active else 7,
+            tone="#8CB7D2",
+            signal_alpha=13 if active else 5,
         )
 
         trace = QLinearGradient(QPointF(rect.left() + 12, rect.top() + 1), QPointF(rect.right() - 12, rect.top() + 1))
@@ -236,7 +253,10 @@ class ShellStatusRail(QFrame):
         painter.setPen(QPen(QBrush(trace), 0.62))
         painter.drawLine(QPointF(rect.left() + 12, rect.top() + 1), QPointF(rect.right() - 12, rect.top() + 1))
 
-        floor = QLinearGradient(QPointF(rect.left() + 12, rect.bottom() - 1), QPointF(rect.right() - 12, rect.bottom() - 1))
+        floor = QLinearGradient(
+            QPointF(rect.left() + 12, rect.bottom() - 1),
+            QPointF(rect.right() - 12, rect.bottom() - 1),
+        )
         floor.setColorAt(0.0, QColor(255, 255, 255, 0))
         floor.setColorAt(0.52, QColor(255, 255, 255, 5))
         floor.setColorAt(1.0, QColor(255, 255, 255, 0))
@@ -247,9 +267,16 @@ class ShellStatusRail(QFrame):
             _paint_wire_prism(
                 painter,
                 QRectF(rect.right() - 58.0, rect.top() + 5.0, 24.0, 17.0),
-                self._phase + 0.17,
+                phase + 0.17,
                 tone="#D6E8EE",
                 alpha=11,
+            )
+            _paint_rotating_wire_geometry(
+                painter,
+                QRectF(rect.right() - 94.0, rect.top() + 6.0, 20.0, 15.0),
+                phase + 0.39,
+                tone="#F3F1EA",
+                alpha=7,
             )
 
     def _paint_status_text(self, painter: QPainter, rect: QRectF) -> None:
@@ -369,7 +396,9 @@ class ShellStatusRail(QFrame):
         for index, point in enumerate(points):
             is_active = index == active
             phase = math.sin((self._phase + index * 0.16) * math.tau)
-            node_half = (4.8 if is_active else 3.8) + (0.35 if is_active and self._motion_active() else 0.0) * max(0.0, phase)
+            node_half = (4.8 if is_active else 3.8) + (
+                0.35 if is_active and self._motion_active() else 0.0
+            ) * max(0.0, phase)
             self._paint_node(painter, point, node_half, is_active)
 
             if rect.width() >= 260:

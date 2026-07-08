@@ -12,7 +12,7 @@ def test_main_window_mounts_learning_pulse(monkeypatch, tmp_path) -> None:
     from debrief.data.db import DB
     from debrief.ui.home_widget import HomeWidget
     from debrief.ui.main_window import MainWindow
-    from debrief.ui.shell_status_rail import ShellStatusFloor
+    from debrief.ui.shell_status_rail import ShellStatusFloor, ShellStatusRail
 
     app = QApplication.instance() or QApplication([])
     cfg = ConfigManager(tmp_path / "config.json")
@@ -26,6 +26,9 @@ def test_main_window_mounts_learning_pulse(monkeypatch, tmp_path) -> None:
         assert window._home_widget.accessibleName() == "学习进度脉冲"
         assert isinstance(window._shell_floor, ShellStatusFloor)
         assert window._shell_floor.accessibleName() == "debrief 底部源场"
+        assert isinstance(window._shell_status, ShellStatusRail)
+        assert window._shell_status.uses_twinkling_star_specks()
+        assert window._shell_status.uses_rotating_wire_geometry()
         assert window._shell_floor.findChild(HomeWidget) is window._home_widget
 
         window._home_widget.update_state(210)
@@ -61,6 +64,8 @@ def test_main_window_mounts_app_navigation_rail(monkeypatch, tmp_path) -> None:
         assert window._shell_commands.uses_source_command_runway()
         assert window._shell_commands.uses_micro_scene_accents()
         assert window._shell_commands.uses_micro_wire_prism()
+        assert window._shell_commands.uses_twinkling_star_specks()
+        assert window._shell_commands.uses_rotating_wire_geometry()
         assert window._app_nav.uses_twinkling_star_specks()
         assert window._app_nav.uses_rotating_wire_geometry()
         assert window._app_nav.uses_active_cold_light_point()
@@ -184,8 +189,14 @@ def test_shell_command_rail_emits_global_actions(monkeypatch) -> None:
         assert rail._reimport_btn.uses_source_glyph()
         assert rail._settings_btn.uses_source_command_cell()
         assert rail._reimport_btn.uses_source_command_cell()
+        assert rail._settings_btn.uses_twinkling_star_specks()
+        assert rail._reimport_btn.uses_twinkling_star_specks()
+        assert rail._settings_btn.uses_rotating_micro_geometry()
+        assert rail._reimport_btn.uses_rotating_micro_geometry()
         assert rail.uses_micro_scene_accents()
         assert rail.uses_micro_wire_prism()
+        assert rail.uses_twinkling_star_specks()
+        assert rail.uses_rotating_wire_geometry()
         assert rail._settings_btn.icon().isNull()
         assert rail._reimport_btn.icon().isNull()
 
@@ -209,8 +220,12 @@ def test_shell_command_rail_uses_source_glyphs_instead_of_toolbar_icons() -> Non
     assert "uses_source_command_cell" in source
     assert "paint_ambient_specks" in source
     assert "paint_wire_prism" in source
+    assert "paint_twinkling_star_specks" in source
+    assert "paint_rotating_wire_geometry" in source
     assert "uses_micro_scene_accents" in source
     assert "uses_micro_wire_prism" in source
+    assert "uses_twinkling_star_specks" in source
+    assert "uses_rotating_micro_geometry" in source
     assert "/CONFIG" in source
     assert "/RESCAN" in source
     assert "load_icon" not in source

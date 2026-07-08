@@ -57,6 +57,50 @@ def paint_ambient_specks(
         painter.drawRect(QRectF(point.x(), point.y(), size, size))
 
 
+def paint_twinkling_star_specks(
+    painter: QPainter,
+    rect: QRectF,
+    phase: float,
+    *,
+    density: int = 18,
+    tone: str | QColor = "#D6E8EE",
+    signal_alpha: int = 28,
+) -> None:
+    """Paint sparse deterministic star pixels for black-field motion."""
+    if rect.width() < 18 or rect.height() < 12:
+        return
+
+    painter.save()
+    count = max(4, int(density))
+    local_phase = float(phase or 0.0) % 1.0
+    for index in range(count):
+        x_ratio = ((index * 73 + 17) % 131) / 130
+        y_ratio = ((index * 47 + 29) % 113) / 112
+        wave = (
+            math.sin(local_phase * math.tau * (1.28 + (index % 4) * 0.09) + index * 1.37)
+            + 1.0
+        ) / 2.0
+        drift = math.cos(local_phase * math.tau * 0.82 + index * 0.71)
+        point = QPointF(
+            rect.left() + rect.width() * x_ratio + drift * 1.45,
+            rect.top() + rect.height() * y_ratio + math.sin(local_phase * math.tau + index * 0.53) * 0.72,
+        )
+        color = QColor(tone if index % 5 == 0 else "#F7FAFC")
+        color.setAlpha(int(3 + wave * signal_alpha))
+        size = 0.72 + (index % 3) * 0.18 + wave * 0.54
+        paint_signal_pixel(painter, point, size, color)
+
+        if index % 7 == 0 and wave > 0.54:
+            flare = QColor(color)
+            flare.setAlpha(max(3, int(color.alpha() * 0.54)))
+            span = 1.8 + wave * 2.4
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.setPen(QPen(flare, 0.38))
+            painter.drawLine(QPointF(point.x() - span, point.y()), QPointF(point.x() + span, point.y()))
+            painter.drawLine(QPointF(point.x(), point.y() - span), QPointF(point.x(), point.y() + span))
+    painter.restore()
+
+
 def paint_wire_prism(
     painter: QPainter,
     rect: QRectF,
@@ -119,6 +163,64 @@ def paint_wire_prism(
         edge.setAlpha(int(alpha * (0.45 + depth_mix * 0.55)))
         painter.setPen(QPen(edge, 0.46 + (edge_index % 3) * 0.06))
         painter.drawLine(start_point, end_point)
+
+
+def paint_rotating_wire_geometry(
+    painter: QPainter,
+    rect: QRectF,
+    phase: float,
+    *,
+    tone: str | QColor = "#D6E8EE",
+    alpha: int = 20,
+) -> None:
+    """Paint a tiny projected wire form for restrained spatial depth."""
+    if rect.width() < 12 or rect.height() < 12:
+        return
+
+    center = rect.center()
+    span = min(rect.width(), rect.height()) * 0.58
+    local_phase = float(phase or 0.0) % 1.0
+    angle_y = local_phase * math.tau
+    angle_x = local_phase * math.tau * 0.42 + 0.61
+    cos_y, sin_y = math.cos(angle_y), math.sin(angle_y)
+    cos_x, sin_x = math.cos(angle_x), math.sin(angle_x)
+
+    vertices = (
+        (0.0, -1.12, 0.0),
+        (-0.92, 0.44, -0.76),
+        (0.92, 0.44, -0.76),
+        (0.0, 0.44, 0.92),
+        (0.0, 0.98, 0.0),
+    )
+    projected: list[tuple[QPointF, float]] = []
+    for x, y, z in vertices:
+        turn_x = x * cos_y + z * sin_y
+        turn_z = -x * sin_y + z * cos_y
+        tilt_y = y * cos_x - turn_z * sin_x
+        tilt_z = y * sin_x + turn_z * cos_x
+        depth = max(1.7, 2.78 + tilt_z * 0.38)
+        projected.append(
+            (QPointF(center.x() + turn_x * span / depth, center.y() + tilt_y * span / depth), depth)
+        )
+
+    painter.save()
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    edges = ((0, 1), (0, 2), (0, 3), (1, 2), (2, 3), (3, 1), (4, 1), (4, 2), (4, 3))
+    for edge_index, (start, end) in enumerate(edges):
+        start_point, start_depth = projected[start]
+        end_point, end_depth = projected[end]
+        depth_mix = min(1.0, max(0.0, (start_depth + end_depth - 3.6) / 2.8))
+        edge = QColor(tone)
+        edge.setAlpha(int(alpha * (0.38 + depth_mix * 0.76)))
+        painter.setPen(QPen(edge, 0.42 + (edge_index % 4) * 0.05))
+        painter.drawLine(start_point, end_point)
+
+    hot_index = int(local_phase * len(projected)) % len(projected)
+    hot_point, _depth = projected[hot_index]
+    hot = QColor(tone)
+    hot.setAlpha(min(180, alpha * 5))
+    paint_signal_pixel(painter, hot_point, 1.6, hot)
+    painter.restore()
 
 
 def paint_micro_scene_accents(
