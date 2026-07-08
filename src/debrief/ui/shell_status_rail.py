@@ -9,10 +9,8 @@ from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QWidget
 
 from . import theme
 from .visual_helpers import (
-    paint_ambient_specks as _paint_ambient_specks,
     paint_rotating_wire_geometry as _paint_rotating_wire_geometry,
     paint_twinkling_star_specks as _paint_twinkling_star_specks,
-    paint_wire_prism as _paint_wire_prism,
 )
 
 
@@ -144,9 +142,6 @@ class ShellStatusRail(QFrame):
     def uses_micro_scene_accents(self) -> bool:
         return True
 
-    def uses_status_wire_prism(self) -> bool:
-        return True
-
     def uses_twinkling_star_specks(self) -> bool:
         return True
 
@@ -228,21 +223,13 @@ class ShellStatusRail(QFrame):
     def _paint_source_floor(self, painter: QPainter, rect: QRectF) -> None:
         active = self._motion_active()
         phase = self._phase if active else 0.0
-        _paint_ambient_specks(
-            painter,
-            rect.adjusted(8.0, 3.0, -8.0, -3.0),
-            phase + 0.43,
-            density=14 if active else 8,
-            tone="#D6E8EE",
-            signal_alpha=11 if active else 5,
-        )
         _paint_twinkling_star_specks(
             painter,
             rect.adjusted(18.0, 4.0, -18.0, -4.0),
             phase + 0.21,
-            density=12 if active else 7,
+            density=16 if active else 9,
             tone="#8CB7D2",
-            signal_alpha=13 if active else 5,
+            signal_alpha=14 if active else 6,
         )
 
         trace = QLinearGradient(QPointF(rect.left() + 12, rect.top() + 1), QPointF(rect.right() - 12, rect.top() + 1))
@@ -264,7 +251,7 @@ class ShellStatusRail(QFrame):
         painter.drawLine(QPointF(rect.left() + 12, rect.bottom() - 1), QPointF(rect.right() - 12, rect.bottom() - 1))
         _paint_source_scan_spine(painter, rect, signal_alpha=11)
         if active and rect.width() > 920:
-            _paint_wire_prism(
+            _paint_rotating_wire_geometry(
                 painter,
                 QRectF(rect.right() - 58.0, rect.top() + 5.0, 24.0, 17.0),
                 phase + 0.17,
