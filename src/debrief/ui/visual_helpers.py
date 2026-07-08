@@ -372,6 +372,178 @@ def paint_code_reading_beam(
     painter.restore()
 
 
+def paint_code_depth_field(
+    painter: QPainter,
+    rect: QRectF,
+    phase: float,
+    *,
+    tone: str | QColor = "#D6E8EE",
+    alpha_scale: float = 1.0,
+) -> None:
+    """Paint a quiet spatial field behind code without competing with text."""
+    if rect.width() < 180 or rect.height() < 110:
+        return
+
+    local_phase = float(phase or 0.0) % 1.0
+    tone_color = QColor(tone)
+    strength = max(0.0, min(1.0, float(alpha_scale)))
+    painter.save()
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+
+    field = QRectF(
+        rect.left() + rect.width() * 0.24,
+        rect.top() + rect.height() * 0.08,
+        rect.width() * 0.66,
+        rect.height() * 0.78,
+    )
+    drift = math.sin(local_phase * math.tau * 0.18 + 0.42) * field.width() * 0.018
+
+    pane = QPainterPath()
+    pane.moveTo(field.left() + field.width() * 0.08 + drift, field.top() + field.height() * 0.08)
+    pane.lineTo(field.right() - field.width() * 0.04 + drift, field.top() + field.height() * 0.02)
+    pane.lineTo(field.right() - field.width() * 0.14 + drift, field.bottom() - field.height() * 0.10)
+    pane.lineTo(field.left() + field.width() * 0.18 + drift, field.bottom() - field.height() * 0.04)
+    pane.closeSubpath()
+
+    pane_wash = QLinearGradient(field.topLeft(), field.bottomRight())
+    pane_wash.setColorAt(0.0, QColor(246, 248, 250, int(3 * strength)))
+    pane_wash.setColorAt(
+        0.46,
+        QColor(tone_color.red(), tone_color.green(), tone_color.blue(), int(5 * strength)),
+    )
+    pane_wash.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(QBrush(pane_wash))
+    painter.drawPath(pane)
+
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    for index, ratio in enumerate((0.16, 0.33, 0.50, 0.67, 0.84)):
+        x_top = field.left() + field.width() * ratio + drift * (0.4 + index * 0.07)
+        x_bottom = field.left() + field.width() * (ratio - 0.05) - drift * 0.34
+        alpha = int((3 + (index % 2) * 3) * strength)
+        rail = QColor(tone_color)
+        rail.setAlpha(alpha)
+        painter.setPen(QPen(rail, 0.34))
+        painter.drawLine(QPointF(x_top, field.top() + 8.0), QPointF(x_bottom, field.bottom() - 12.0))
+
+    for index, ratio in enumerate((0.24, 0.43, 0.62, 0.81)):
+        y = field.top() + field.height() * ratio
+        line = QLinearGradient(QPointF(field.left(), y), QPointF(field.right(), y))
+        line.setColorAt(0.0, QColor(255, 255, 255, 0))
+        line.setColorAt(0.44, QColor(246, 248, 250, int((4 + index) * strength)))
+        line.setColorAt(
+            0.72,
+            QColor(tone_color.red(), tone_color.green(), tone_color.blue(), int((3 + index) * strength)),
+        )
+        line.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(line), 0.34))
+        painter.drawLine(QPointF(field.left() + 12.0, y), QPointF(field.right() - 12.0, y))
+
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing, False)
+    painter.setPen(Qt.PenStyle.NoPen)
+    for index in range(10):
+        pulse = (1 + math.sin(local_phase * math.tau * 0.66 + index * 0.91)) / 2
+        if pulse < 0.42 and index % 3:
+            continue
+        x = field.left() + ((index * 79 + 31) % max(1, int(field.width())))
+        y = field.top() + ((index * 53 + 17) % max(1, int(field.height())))
+        alpha = int((2 + pulse * 7) * strength)
+        painter.setBrush(QColor(246, 248, 250, alpha))
+        painter.drawRect(QRectF(x, y, 1.0, 1.0))
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+    painter.restore()
+
+
+def paint_focus_coordinate_slice(
+    painter: QPainter,
+    rect: QRectF,
+    caret: QRectF,
+    phase: float,
+    *,
+    tone: str | QColor = "#D6E8EE",
+    alpha_scale: float = 1.0,
+    right_inset: float = 18.0,
+) -> None:
+    """Paint the current code line as a precise coordinate slice."""
+    if not caret.isValid() or not rect.contains(caret.center()) or rect.width() < 180:
+        return
+
+    local_phase = float(phase or 0.0) % 1.0
+    tone_color = QColor(tone)
+    strength = max(0.0, min(1.0, float(alpha_scale)))
+    line_y = caret.center().y()
+    field = QRectF(rect.left() + 8.0, line_y - 13.0, rect.width() - right_inset - 8.0, 26.0)
+    if field.width() < 120 or field.bottom() < rect.top() or field.top() > rect.bottom():
+        return
+
+    source_x = max(field.left() + 3.0, min(field.right() - 10.0, caret.left() + max(1.0, caret.width() / 2)))
+    painter.save()
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+
+    veil = QLinearGradient(field.topLeft(), field.topRight())
+    veil.setColorAt(0.0, QColor(255, 255, 255, 0))
+    veil.setColorAt(
+        0.10,
+        QColor(tone_color.red(), tone_color.green(), tone_color.blue(), int(5 * strength)),
+    )
+    veil.setColorAt(0.62, QColor(246, 248, 250, int(3 * strength)))
+    veil.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(QBrush(veil))
+    painter.drawRect(field)
+
+    for edge_y, weight in ((field.top(), 0.48), (field.bottom(), 0.34)):
+        edge = QLinearGradient(QPointF(field.left(), edge_y), QPointF(field.right(), edge_y))
+        edge.setColorAt(0.0, QColor(255, 255, 255, 0))
+        edge.setColorAt(
+            0.16,
+            QColor(tone_color.red(), tone_color.green(), tone_color.blue(), int(14 * strength)),
+        )
+        edge.setColorAt(0.70, QColor(246, 248, 250, int(5 * strength)))
+        edge.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(edge), weight))
+        painter.drawLine(QPointF(field.left(), edge_y), QPointF(field.right(), edge_y))
+
+    column = QLinearGradient(QPointF(source_x, field.top() - 18.0), QPointF(source_x, field.bottom() + 18.0))
+    column.setColorAt(0.0, QColor(255, 255, 255, 0))
+    column.setColorAt(
+        0.50,
+        QColor(tone_color.red(), tone_color.green(), tone_color.blue(), int(30 * strength)),
+    )
+    column.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setPen(QPen(QBrush(column), 0.52))
+    painter.drawLine(QPointF(source_x, field.top() - 18.0), QPointF(source_x, field.bottom() + 18.0))
+
+    lane = QLinearGradient(QPointF(source_x, line_y), QPointF(field.right(), line_y))
+    lane.setColorAt(0.0, QColor(246, 248, 250, int(28 * strength)))
+    lane.setColorAt(
+        0.18,
+        QColor(tone_color.red(), tone_color.green(), tone_color.blue(), int(18 * strength)),
+    )
+    lane.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setPen(QPen(QBrush(lane), 0.46))
+    painter.drawLine(QPointF(source_x, line_y), QPointF(field.right(), line_y))
+
+    packet_x = field.left() + field.width() * ((local_phase * 0.62 + 0.19) % 1.0)
+    packet = QLinearGradient(QPointF(packet_x - 24.0, line_y), QPointF(packet_x + 9.0, line_y))
+    packet.setColorAt(0.0, QColor(255, 255, 255, 0))
+    packet.setColorAt(
+        0.72,
+        QColor(tone_color.red(), tone_color.green(), tone_color.blue(), int(36 * strength)),
+    )
+    packet.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setPen(QPen(QBrush(packet), 0.48))
+    painter.drawLine(QPointF(max(field.left(), packet_x - 24.0), line_y), QPointF(min(field.right(), packet_x + 9.0), line_y))
+    paint_signal_pixel(painter, QPointF(source_x, line_y), 1.72, QColor(246, 248, 250, int(116 * strength)))
+    paint_signal_pixel(
+        painter,
+        QPointF(packet_x, line_y),
+        1.12,
+        QColor(tone_color.red(), tone_color.green(), tone_color.blue(), int(82 * strength)),
+    )
+    painter.restore()
+
+
 def paint_cursor_codex_reading_surface(
     painter: QPainter,
     rect: QRectF,

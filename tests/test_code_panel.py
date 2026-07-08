@@ -153,6 +153,8 @@ def test_code_panel_project_opens_first_python_file(monkeypatch, tmp_path) -> No
         assert "第 1 行" in panel._code_shell.accessibleDescription()
         assert panel._code_shell.uses_source_ports()
         assert panel._code_shell.uses_code_reading_field()
+        assert panel._code_shell.uses_calibrated_code_depth()
+        assert panel._code_shell.uses_focus_coordinate_slice()
         assert panel._code_shell.uses_black_field_lumen()
         assert panel._code_shell.uses_line_progress_readout()
         assert panel._code_shell.uses_learning_focus_aperture()
@@ -169,6 +171,8 @@ def test_code_panel_project_opens_first_python_file(monkeypatch, tmp_path) -> No
         assert panel._code.uses_black_field_viewport()
         assert panel._code.uses_cursor_codex_viewport()
         assert panel._code.uses_cursor_codex_reading_surface()
+        assert panel._code.uses_calibrated_code_depth()
+        assert panel._code.uses_focus_coordinate_slice()
         assert panel._code.uses_code_focus_field()
         assert panel._code.uses_code_reading_beam()
         assert panel._code.uses_learning_focus_aperture()
@@ -213,10 +217,14 @@ def test_code_panel_evidence_index_avoids_round_glow_language() -> None:
     assert "uses_rotating_wire_geometry" in source
     assert "uses_cursor_codex_viewport" in source
     assert "uses_cursor_codex_reading_surface" in source
+    assert "uses_calibrated_code_depth" in source
+    assert "uses_focus_coordinate_slice" in source
     assert "uses_code_focus_field" in source
     assert "uses_code_reading_beam" in source
     assert "paint_code_reading_beam" in source
     assert "paint_cursor_codex_reading_surface" in source
+    assert "paint_code_depth_field" in source
+    assert "paint_focus_coordinate_slice" in source
     assert "_paint_learning_focus_aperture" in source
     assert "uses_learning_focus_aperture" in source
     assert "uses_source_caret_emitter" in source

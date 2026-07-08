@@ -36,8 +36,10 @@ from PySide6.QtWidgets import QFrame, QPlainTextEdit, QTextEdit, QWidget
 from .code_panel import PythonHighlighter
 from . import theme
 from .visual_helpers import (
+    paint_code_depth_field,
     paint_cursor_codex_reading_surface,
     paint_code_reading_beam,
+    paint_focus_coordinate_slice,
     paint_rotating_wire_geometry,
     paint_source_caret_emitter,
     paint_twinkling_star_specks,
@@ -183,7 +185,7 @@ def _paint_lesson_relay_lane(
     caret: QRectF,
     phase: float,
 ) -> None:
-    if rect.width() < 300 or rect.height() < 150 or not caret.isValid():
+    if rect.width() < 520 or rect.height() < 380 or not caret.isValid():
         return
     line_y = caret.center().y()
     lane_y = rect.bottom() - 18.0
@@ -400,6 +402,12 @@ class CodeEditor(QPlainTextEdit):
     def uses_cursor_codex_reading_surface(self) -> bool:
         return True
 
+    def uses_calibrated_code_depth(self) -> bool:
+        return True
+
+    def uses_focus_coordinate_slice(self) -> bool:
+        return True
+
     def uses_code_reading_field(self) -> bool:
         return True
 
@@ -578,24 +586,20 @@ class CodeEditor(QPlainTextEdit):
             tone="#D6E8EE",
             active=True,
         )
-        field = QLinearGradient(
-            QPointF(rect.left() + rect.width() * 0.06, rect.top()),
-            QPointF(rect.right() - rect.width() * 0.08, rect.bottom()),
+        paint_code_depth_field(
+            painter,
+            rect,
+            self._ambient_phase + 0.07,
+            tone="#D6E8EE",
+            alpha_scale=0.72,
         )
-        field.setColorAt(0.0, QColor(255, 255, 255, 0))
-        field.setColorAt(0.34, QColor(229, 236, 241, 5))
-        field.setColorAt(0.58, QColor(160, 184, 198, 2))
-        field.setColorAt(1.0, QColor(255, 255, 255, 0))
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QBrush(field))
-        painter.drawRect(rect)
         paint_twinkling_star_specks(
             painter,
             rect.adjusted(16.0, 10.0, -16.0, -10.0),
             self._ambient_phase + 0.11,
-            density=10,
+            density=6,
             tone="#D6E8EE",
-            signal_alpha=7,
+            signal_alpha=5,
         )
         if rect.width() >= 360 and rect.height() >= 120:
             paint_rotating_wire_geometry(
@@ -603,18 +607,11 @@ class CodeEditor(QPlainTextEdit):
                 QRectF(rect.right() - 76.0, rect.top() + 18.0, 48.0, 38.0),
                 self._ambient_phase + 0.22,
                 tone="#D6E8EE",
-                alpha=12,
-            )
-            paint_rotating_wire_geometry(
-                painter,
-                QRectF(rect.right() - 106.0, rect.top() + 68.0, 34.0, 28.0),
-                self._ambient_phase + 0.37,
-                tone="#D6E8EE",
                 alpha=8,
             )
 
         painter.setBrush(Qt.BrushStyle.NoBrush)
-        for index in range(6):
+        for index in range(4):
             y = rect.top() + 18.0 + index * 34.0
             if y >= rect.bottom() - 12:
                 break
@@ -638,13 +635,21 @@ class CodeEditor(QPlainTextEdit):
 
         caret = QRectF(self.cursorRect(self.textCursor()))
         if caret.isValid() and rect.contains(caret.center()):
+            paint_focus_coordinate_slice(
+                painter,
+                rect,
+                caret,
+                self._ambient_phase,
+                tone="#D6E8EE",
+                alpha_scale=0.86,
+            )
             paint_code_reading_beam(
                 painter,
                 rect,
                 caret,
                 self._ambient_phase,
                 tone="#D6E8EE",
-                alpha_scale=0.92,
+                alpha_scale=0.68,
             )
             _paint_current_line_rangefinder(painter, rect, caret, self._ambient_phase)
             line_center_y = caret.center().y()

@@ -25,6 +25,8 @@ def test_code_editor_exposes_source_port_viewport(monkeypatch) -> None:
         assert editor.uses_dark_viewport()
         assert editor.uses_cursor_codex_viewport()
         assert editor.uses_cursor_codex_reading_surface()
+        assert editor.uses_calibrated_code_depth()
+        assert editor.uses_focus_coordinate_slice()
         assert editor.uses_micro_motion_field()
         assert editor.uses_code_density_rail()
         assert editor.uses_current_line_rangefinder()
@@ -57,6 +59,8 @@ def test_code_editor_current_line_signal_avoids_round_visual_language() -> None:
     assert "uses_source_ports" in source
     assert "uses_cursor_codex_viewport" in source
     assert "uses_cursor_codex_reading_surface" in source
+    assert "uses_calibrated_code_depth" in source
+    assert "uses_focus_coordinate_slice" in source
     assert "uses_micro_motion_field" in source
     assert "uses_code_density_rail" in source
     assert "uses_current_line_rangefinder" in source
@@ -70,6 +74,8 @@ def test_code_editor_current_line_signal_avoids_round_visual_language() -> None:
     assert "paint_code_reading_beam" in source
     assert "paint_source_caret_emitter" in source
     assert "paint_cursor_codex_reading_surface" in source
+    assert "paint_code_depth_field" in source
+    assert "paint_focus_coordinate_slice" in source
     assert "_paint_lesson_relay_lane" in source
     assert "EDITOR_BG_QSS" in source
     assert "drawEllipse" not in source
