@@ -23,11 +23,11 @@ def test_project_import_issue_dialog_exposes_recovery_path(monkeypatch) -> None:
     app.processEvents()
 
     try:
-        assert dialog.accessibleName() == "项目接入问题"
+        assert dialog.accessibleName() == "项目接入诊断"
         assert dialog._title.text() == "这个文件夹暂时不能复盘"
         assert "代码/文档" in dialog._detail.text()
         assert dialog._path.text() == "/tmp/empty-folder"
-        assert dialog._rail.accessibleName() == "项目接入问题信号"
+        assert dialog._rail.accessibleName() == "项目接入诊断信号"
         assert dialog._rail.uses_source_ports()
         assert dialog._rail.uses_evidence_lattice()
         assert dialog._rail.uses_motion_accents()
@@ -86,6 +86,10 @@ def test_project_import_issue_dialog_uses_source_ports_not_orbit_core() -> None:
     assert "uses_motion_accents" in source
     assert "uses_evidence_lattice" in source
     assert "_paint_source_scan_spine" in source
+    assert "项目接入诊断" in source
+    assert "异常定位" in source
+    assert "项目接入问题" not in source
+    assert "问题信号" not in source
 
 
 def test_project_import_issue_dialog_respects_reduce_motion(monkeypatch) -> None:
@@ -97,7 +101,7 @@ def test_project_import_issue_dialog_respects_reduce_motion(monkeypatch) -> None
 
     app = QApplication.instance() or QApplication([])
     dialog = ProjectImportIssueDialog(
-        "项目接入失败",
+        "项目接入异常",
         "找不到: /tmp/missing-project",
         path_text="/tmp/missing-project",
         failed_step=0,
@@ -106,7 +110,7 @@ def test_project_import_issue_dialog_respects_reduce_motion(monkeypatch) -> None
     app.processEvents()
 
     try:
-        assert dialog._stage.text() == "失败定位 · 文件夹不可读"
+        assert dialog._stage.text() == "异常定位 · 文件夹不可读"
         assert not dialog._rail._timer.isActive()
         assert not dialog._ambient_timer.isActive()
     finally:

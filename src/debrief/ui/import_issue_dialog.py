@@ -443,9 +443,9 @@ class _ImportIssueRail(QFrame):
         self.setMinimumSize(330, 184)
         self.setMaximumHeight(210)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
-        self.setAccessibleName("项目接入问题信号")
+        self.setAccessibleName("项目接入诊断信号")
         self.setAccessibleDescription("项目接入 source-port 诊断: 文件夹、代码证据、复盘路径")
-        self.setToolTip("文件夹、代码证据、复盘路径的接入失败定位")
+        self.setToolTip("文件夹、代码证据、复盘路径的接入异常定位")
         self.setStyleSheet("background: transparent;")
 
     def sizeHint(self) -> QSize:
@@ -794,7 +794,7 @@ class ProjectImportIssueDialog(QDialog):
         super().__init__(parent)
         failed_step = max(0, min(len(self._FAILED_LABELS) - 1, int(failed_step or 0)))
         self.setWindowTitle(title)
-        self.setAccessibleName("项目接入问题")
+        self.setAccessibleName("项目接入诊断")
         self.setMinimumWidth(720)
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, False)
         self.setStyleSheet(
@@ -832,7 +832,7 @@ class ProjectImportIssueDialog(QDialog):
         self._detail.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 12px; line-height: 145%;")
         copy.addWidget(self._detail)
 
-        self._stage = QLabel(f"失败定位 · {self._FAILED_LABELS[failed_step]}")
+        self._stage = QLabel(f"异常定位 · {self._FAILED_LABELS[failed_step]}")
         self._stage.setStyleSheet(
             f"color: {theme.FG}; background: transparent; "
             "border: none; border-top: 1px solid rgba(255,255,255,20); "
