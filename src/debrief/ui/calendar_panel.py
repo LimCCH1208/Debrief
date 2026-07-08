@@ -417,7 +417,9 @@ def _paint_day_summary_surface(
     edge_alpha: int = 14,
 ) -> None:
     painter.setPen(Qt.PenStyle.NoPen)
-    painter.setBrush(QColor(1, 2, 4, min(246, 194 + fill_alpha * 7 + (18 if active else 0))))
+    base = QColor(theme.BG_ELEVATED if active else theme.BG_SURFACE)
+    base.setAlpha(min(246, 202 + fill_alpha * 7 + (18 if active else 0)))
+    painter.setBrush(base)
     painter.drawRect(rect)
 
     wash = QLinearGradient(rect.topLeft(), rect.topRight())
@@ -1063,7 +1065,7 @@ class _DaySummaryRecoveryField(QFrame):
         top.setSpacing(9)
         status_label = QLabel("复盘生成中断")
         status_label.setStyleSheet(
-            f"color: {theme.FG}; background: rgba(1,2,4,172); "
+            f"color: {theme.FG}; background: {theme.FIELD_BG_FAINT_QSS}; "
             "border: none; border-top: 1px solid rgba(255,255,255,16); "
             "border-bottom: 1px solid rgba(255,255,255,6); "
             f"padding: 4px 8px; font-size: 10px; font-weight: 750; font-family: {theme.FONT_MONO};"
@@ -1085,7 +1087,7 @@ class _DaySummaryRecoveryField(QFrame):
         self._message.setTextFormat(Qt.TextFormat.PlainText)
         self._message.setWordWrap(True)
         self._message.setStyleSheet(
-            f"color: {theme.FG_DIM}; background: rgba(1,2,4,150); "
+            f"color: {theme.FG_DIM}; background: {theme.FIELD_BG_MUTED_QSS}; "
             "border: none; border-top: 1px solid rgba(255,255,255,13); "
             "border-bottom: 1px solid rgba(255,255,255,5); "
             "padding: 9px 10px; font-size: 12px;"

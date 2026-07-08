@@ -185,7 +185,9 @@ def _paint_panel_field(
     corner: float = 12.0,
 ) -> None:
     painter.setPen(Qt.PenStyle.NoPen)
-    painter.setBrush(QColor(1, 2, 4, min(244, 188 + fill_alpha * 8)))
+    base = QColor(theme.BG_SURFACE)
+    base.setAlpha(min(244, 196 + fill_alpha * 8))
+    painter.setBrush(base)
     painter.drawRect(rect)
 
     wash = QLinearGradient(rect.topLeft(), rect.topRight())

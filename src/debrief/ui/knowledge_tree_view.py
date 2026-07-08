@@ -83,7 +83,9 @@ def _paint_source_field_surface(
     edge_alpha: int = 15,
 ) -> None:
     painter.setPen(Qt.PenStyle.NoPen)
-    painter.setBrush(QColor(1, 2, 4, 214 if active else 186))
+    base = QColor(theme.BG_ELEVATED if active else theme.BG_SURFACE)
+    base.setAlpha(214 if active else 194)
+    painter.setBrush(base)
     painter.drawRect(rect)
 
     wash = QLinearGradient(rect.topLeft(), rect.bottomRight())

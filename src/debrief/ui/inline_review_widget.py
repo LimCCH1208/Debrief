@@ -365,7 +365,9 @@ def _paint_source_field(
     corner: float = 12.0,
 ) -> None:
     painter.setPen(Qt.PenStyle.NoPen)
-    painter.setBrush(QColor(1, 2, 4, min(246, 190 + fill_alpha * 7)))
+    base = QColor(theme.BG_SURFACE)
+    base.setAlpha(min(246, 198 + fill_alpha * 7))
+    painter.setBrush(base)
     painter.drawRect(rect)
 
     wash = QLinearGradient(rect.topLeft(), rect.topRight())
@@ -744,7 +746,7 @@ class _InlineReviewRecoveryField(QFrame):
         self._status_node = QLabel("追问中断")
         self._status_node.setAccessibleName("段落追问恢复状态源节点")
         self._status_node.setStyleSheet(
-            f"color: {_NODE_WARN}; background: rgba(1,2,4,180); "
+            f"color: {_NODE_WARN}; background: {theme.FIELD_BG_FAINT_QSS}; "
             "border: none; border-top: 1px solid rgba(255,255,255,16); "
             "border-bottom: 1px solid rgba(255,255,255,6); "
             f"padding: 3px 7px; font-size: 10px; font-weight: 750; font-family: {theme.FONT_MONO};"
@@ -775,7 +777,7 @@ class _InlineReviewRecoveryField(QFrame):
         self._message.setTextFormat(Qt.TextFormat.PlainText)
         self._message.setStyleSheet(
             f"color: {theme.FG_DIM}; font-size: 11px; line-height: 140%; "
-            "background: rgba(1,2,4,150); border: none; "
+            f"background: {theme.FIELD_BG_MUTED_QSS}; border: none; "
             "border-top: 1px solid rgba(255,255,255,13); "
             "border-bottom: 1px solid rgba(255,255,255,5); "
             "padding: 7px 8px;"

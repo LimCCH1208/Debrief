@@ -93,6 +93,7 @@ def test_code_panel_project_opens_first_python_file(monkeypatch, tmp_path) -> No
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication
 
+    from debrief.ui import theme
     from debrief.ui.code_panel import (
         CodePanel,
         _CodeEvidenceRouteStrip,
@@ -131,9 +132,13 @@ def test_code_panel_project_opens_first_python_file(monkeypatch, tmp_path) -> No
         assert "app.py" in panel._code_shell.accessibleDescription()
         assert "第 1 行" in panel._code_shell.accessibleDescription()
         assert panel._code_shell.uses_source_ports()
+        assert panel._code_shell.uses_code_reading_field()
         assert "QScrollBar:horizontal" in panel._code.styleSheet()
         assert panel._code.uses_source_scrollbar()
         assert panel._code.uses_black_field_viewport()
+        assert panel._code.uses_cursor_codex_viewport()
+        assert theme.EDITOR_BG_QSS in panel._code.styleSheet()
+        assert "rgba(1,2,4" not in panel._code.styleSheet()
         assert "#010203" not in panel._code.styleSheet()
         assert "#010204" not in panel.styleSheet()
         assert isinstance(panel._tree.itemDelegate(), _FileEvidenceTreeDelegate)
@@ -156,6 +161,8 @@ def test_code_panel_evidence_index_avoids_round_glow_language() -> None:
     assert "line_scan" in source
     assert "source_code" in source
     assert "_paint_source_scan_spine" in source
+    assert "uses_cursor_codex_viewport" in source
+    assert "EDITOR_BG_QSS" in source
     assert "showDecorationSelected" not in source
     assert "super().paint(painter, opt, index)" not in source
     assert "index_scan" not in source
@@ -180,3 +187,4 @@ def test_code_panel_evidence_index_avoids_round_glow_language() -> None:
     assert "Material" not in source
     assert "#010203" not in source
     assert "#010204" not in source
+    assert "rgba(1,2,4" not in source

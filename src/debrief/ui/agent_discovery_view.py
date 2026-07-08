@@ -226,12 +226,16 @@ def _paint_memory_route_field(
     edge_alpha: int = 12,
 ) -> None:
     painter.setPen(Qt.PenStyle.NoPen)
-    painter.setBrush(QColor(1, 2, 4, 255))
+    painter.setBrush(QColor(theme.BG_SURFACE))
     painter.drawRect(rect)
 
     fill = QLinearGradient(rect.topLeft(), rect.bottomRight())
-    fill.setColorAt(0.0, QColor(7, 9, 12, min(255, fill_alpha + (18 if active else 0))))
-    fill.setColorAt(0.46, QColor(2, 3, 5, min(255, fill_alpha + (12 if active else 0))))
+    top = QColor(theme.BG_ELEVATED)
+    top.setAlpha(min(255, fill_alpha + (18 if active else 0)))
+    mid = QColor(theme.BG_SURFACE)
+    mid.setAlpha(min(255, fill_alpha + (12 if active else 0)))
+    fill.setColorAt(0.0, top)
+    fill.setColorAt(0.46, mid)
     fill.setColorAt(1.0, QColor(0, 0, 0, min(255, fill_alpha + (24 if active else 0))))
     painter.setBrush(QBrush(fill))
     painter.drawRect(rect)
@@ -3074,7 +3078,9 @@ class AgentSourceCell(QFrame):
         lift = self._active or self._hovered
 
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(1, 2, 4, 224 if lift else 188))
+        base = QColor(theme.BG_ELEVATED if lift else theme.BG_SURFACE)
+        base.setAlpha(224 if lift else 196)
+        painter.setBrush(base)
         painter.drawRect(rect)
 
         wash = QLinearGradient(

@@ -109,7 +109,7 @@ def _exercise_feedback_source_html(
         f"<font color='{theme.FG}'>{safe_feedback}</font>"
         "<br><br>"
         f"<font color='{theme.FG_DIM}'>EXPECTED OUTPUT SOURCE</font>"
-        "<table width='100%' bgcolor='#010204' cellspacing='0' cellpadding='8'>"
+        f"<table width='100%' bgcolor='{theme.BG_EDITOR}' cellspacing='0' cellpadding='8'>"
         "<tr><td>"
         f"<font face='Menlo' color='{theme.FG}'><pre>{safe_expected}</pre></font>"
         "</td></tr>"
@@ -1614,7 +1614,7 @@ class PredictOutputWidget(_SourceFieldFrame):
         return (
             "QScrollBar::handle:vertical:hover" in qss
             and "EXPECTED OUTPUT SOURCE" in self._last_feedback_html
-            and "bgcolor='#010204'" in self._last_feedback_html
+            and f"bgcolor='{theme.BG_EDITOR}'" in self._last_feedback_html
         )
 
     def _status_node_qss(self, color: str, background: str | None = None) -> str:

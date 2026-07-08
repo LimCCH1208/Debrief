@@ -201,9 +201,15 @@ class _ExpansionChoiceButton(QPushButton):
         engaged = enabled and (self.underMouse() or self.hasFocus())
 
         base_field = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        base_field.setColorAt(0.0, QColor(4, 5, 7, 238 if enabled else 136))
-        base_field.setColorAt(0.52, QColor(1, 2, 4, 248 if enabled else 152))
-        base_field.setColorAt(1.0, QColor(8, 9, 11, 232 if enabled else 128))
+        top = QColor(theme.BG_ELEVATED)
+        top.setAlpha(238 if enabled else 136)
+        middle = QColor(theme.BG_SURFACE)
+        middle.setAlpha(248 if enabled else 152)
+        bottom = QColor(theme.BG_PANEL)
+        bottom.setAlpha(232 if enabled else 128)
+        base_field.setColorAt(0.0, top)
+        base_field.setColorAt(0.52, middle)
+        base_field.setColorAt(1.0, bottom)
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QBrush(base_field))
         painter.drawRect(rect)
@@ -403,7 +409,9 @@ class ExplanationField(QFrame):
         complete = len(self._completed) == len(_BUTTONS)
 
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(1, 2, 4, 236))
+        base = QColor(theme.BG_SURFACE)
+        base.setAlpha(236)
+        painter.setBrush(base)
         painter.drawRect(rect)
 
         signal_wash = QLinearGradient(

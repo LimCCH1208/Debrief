@@ -60,11 +60,17 @@ def test_support_palette_stays_muted_for_dark_ui() -> None:
 
 def test_global_controls_default_to_black_field_surfaces() -> None:
     assert theme.BG == "#000000"
+    assert theme.BG_EDITOR == "#11120F"
+    assert theme.BG_EDITOR != theme.BG
+    assert theme.EDITOR_BG_QSS == "rgba(17,18,15,246)"
     assert _contrast(theme.FG_DIM, theme.BG_PANEL) >= 4.5
+    assert _contrast(theme.FG, theme.BG_EDITOR) >= 10
+    assert _contrast(theme.FG_DIM, theme.BG_EDITOR) >= 4.5
 
     assert "QTreeView, QListView, QListWidget {\n    background: transparent;" in theme.GLOBAL_QSS
     assert "background: #181A1D" not in theme.GLOBAL_QSS
     assert "background: #202328" not in theme.GLOBAL_QSS
+    assert "rgba(1,2,4" not in theme.GLOBAL_QSS
     assert f"background: {theme.ACCENT_ACTION};" not in theme.PRIMARY_BTN_QSS
     assert "color: white;" not in theme.PRIMARY_BTN_QSS
     assert "border-radius" not in theme.GLOBAL_QSS

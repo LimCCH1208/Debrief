@@ -372,11 +372,11 @@ Spline, Vercel, and Nothing without feeling cheap.
   port with a thin evidence beam, not a round glow dot beside the code.
 - Editable code scrollbars now use straight source rails with hover-only
   brightness, removing rounded viewport chrome from the primary coding surface.
-- Code reading and editing now share a black-field source viewport:
-  `CodeView` and `CodeEditor` replace hard hex canvas fills with translucent
-  `rgba(1,2,4,232)` surfaces, transparent source rails, pressed/hover feedback,
-  and a very quiet bottom perspective plane so the IDE core has depth without
-  turning into decorative sci-fi chrome.
+- Code reading and editing now share a calibrated Cursor/Codex graphite
+  viewport: `CodeView` and `CodeEditor` use `theme.EDITOR_BG_QSS` for the
+  working code canvas, keep the app shell black around it, and rely on quiet
+  read lines, sparse source pixels, and a bound current-line signal instead of
+  pure-black canvas fills or decorative perspective grids.
 - The practice-readiness placeholder now stands on its own as a black-field
   proof path: the former gray card, perspective floor, and colored mini-panels
   become source ports, square signal pixels, and one quiet code-proof route.
@@ -647,9 +647,16 @@ Spline, Vercel, and Nothing without feeling cheap.
   The latest pass removes local index/viewport spines and left-edge intake
   badges, so selected files, empty evidence, and focused code lines all resolve
   through the shared source scan rather than one-off strip accents.
-  The current code-viewport pass also removes `#010203`, `#010204`, and
-  `#020304` from the reader/editor canvas path, making straight transparent
-  source rails and black-field depth part of the tested core UI contract.
+- The current color-system pass also removes `#010203`, `#010204`, `#020304`,
+  and `rgba(1,2,4,...)` from the reader/editor canvas path. The tested core UI
+  contract is now black-field shell + graphite IDE canvas + desaturated cold
+  focus color, so the workbench feels closer to Cursor/Codex than a flat pure
+  black prototype.
+- The palette now propagates beyond the IDE: agent entry, project-memory rows,
+  knowledge surfaces, concept ledgers, debt insight, day replay, paragraph
+  recovery, lesson feedback, project handoff, and generation fields use the
+  same `BG_SURFACE` / `BG_ELEVATED` / `BG_EDITOR` graphite scale instead of
+  local dead-black fills, so color behavior is governed at the theme layer.
 - Replay calendar and day-summary detail now share that same chassis: summary
   metrics, history signal, heatmap field, day hero, text body, recovery state,
   and replay commands inherit one bottom scan and left evidence spine, replacing

@@ -38,7 +38,7 @@ from . import theme
 
 # 配色
 _LINE_BG_CURRENT = QColor(255, 255, 255, 16)
-_LINE_NUMBER_BG  = QColor(4, 5, 6)
+_LINE_NUMBER_BG  = QColor(theme.BG_EDITOR_GUTTER)
 _LINE_NUMBER_FG  = QColor(245, 246, 248, 104)
 _LINE_NUMBER_HOT = QColor(246, 248, 250, 218)
 _BRACE_BG        = QColor(246, 248, 250, 58)
@@ -54,8 +54,8 @@ def _paint_signal_pixel(painter: QPainter, point: QPointF, size: float, color: Q
 
 def _code_editor_viewport_qss() -> str:
     return (
-        "QPlainTextEdit { background: rgba(1,2,4,232); color: #F2F2F7; "
-        "border: none; selection-background-color: rgba(255,255,255,34); "
+        f"QPlainTextEdit {{ background: {theme.EDITOR_BG_QSS}; color: {theme.FG}; "
+        "border: none; selection-background-color: rgba(255,255,255,42); "
         "padding: 0; }"
         "QPlainTextEdit QScrollBar:horizontal { background: transparent; height: 7px; margin: 0; }"
         "QPlainTextEdit QScrollBar::handle:horizontal { "
@@ -183,10 +183,16 @@ class CodeEditor(QPlainTextEdit):
         )
 
     def uses_black_field_viewport(self) -> bool:
-        return "background: rgba(1,2,4,232)" in self.styleSheet()
+        return self.uses_cursor_codex_viewport()
 
     def uses_dark_viewport(self) -> bool:
         return self.uses_black_field_viewport()
+
+    def uses_cursor_codex_viewport(self) -> bool:
+        return theme.EDITOR_BG_QSS in self.styleSheet()
+
+    def uses_code_reading_field(self) -> bool:
+        return True
 
     # ---------- 行号区 ----------
 
@@ -268,16 +274,40 @@ class CodeEditor(QPlainTextEdit):
             painter.end()
             return
 
-        floor_top = rect.bottom() - min(120.0, rect.height() * 0.32)
-        horizon = QPointF(rect.center().x(), floor_top - 18.0)
-        painter.setPen(QPen(QColor(255, 255, 255, 5), 0.62))
-        for row in range(4):
-            y = floor_top + (rect.bottom() - floor_top) * row / 3
-            painter.drawLine(QPointF(rect.left() + 14.0, y), QPointF(rect.right() - 14.0, y))
-        painter.setPen(QPen(QColor(255, 255, 255, 4), 0.62))
-        for index in range(7):
-            x = rect.left() + 18.0 + (rect.width() - 36.0) * index / 6
-            painter.drawLine(QPointF(x, rect.bottom() - 4.0), horizon)
+        field = QLinearGradient(
+            QPointF(rect.left() + rect.width() * 0.06, rect.top()),
+            QPointF(rect.right() - rect.width() * 0.08, rect.bottom()),
+        )
+        field.setColorAt(0.0, QColor(255, 255, 255, 0))
+        field.setColorAt(0.34, QColor(229, 236, 241, 5))
+        field.setColorAt(0.58, QColor(160, 184, 198, 2))
+        field.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QBrush(field))
+        painter.drawRect(rect)
+
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        for index in range(6):
+            y = rect.top() + 18.0 + index * 34.0
+            if y >= rect.bottom() - 12:
+                break
+            line = QLinearGradient(QPointF(rect.left() + 12, y), QPointF(rect.right() - 12, y))
+            line.setColorAt(0.0, QColor(255, 255, 255, 0))
+            line.setColorAt(0.34, QColor(255, 255, 255, 3))
+            line.setColorAt(0.74, QColor(174, 231, 255, 2))
+            line.setColorAt(1.0, QColor(255, 255, 255, 0))
+            painter.setPen(QPen(QBrush(line), 0.42))
+            painter.drawLine(QPointF(rect.left() + 12, y), QPointF(rect.right() - 12, y))
+
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, False)
+        painter.setPen(Qt.PenStyle.NoPen)
+        for y in range(int(rect.top()) + 11, int(rect.bottom()) - 9, 19):
+            for x in range(int(rect.left()) + 11, int(rect.right()) - 9, 31):
+                checksum = (x * 13 + y * 17) % 83
+                if checksum in {0, 11}:
+                    painter.setBrush(QColor(255, 255, 255, 4))
+                    painter.drawRect(QRectF(x, y, 1.0, 1.0))
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
 
         caret = QRectF(self.cursorRect(self.textCursor()))
         if caret.isValid() and rect.contains(caret.center()):

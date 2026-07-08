@@ -103,7 +103,9 @@ def _paint_black_field(
     signal_alpha: int = 18,
 ) -> None:
     painter.setPen(Qt.PenStyle.NoPen)
-    painter.setBrush(QColor(1, 2, 4, min(246, 182 + fill_alpha * 8)))
+    base = QColor(theme.BG_SURFACE)
+    base.setAlpha(min(246, 194 + fill_alpha * 8))
+    painter.setBrush(base)
     painter.drawRect(rect)
 
     wash = QLinearGradient(rect.topLeft(), rect.topRight())

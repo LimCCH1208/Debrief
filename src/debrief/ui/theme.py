@@ -1,7 +1,7 @@
 """配色 / 字体 / QSS 片段 / spacing tokens.
 
-Award UI pass: 从"专业 IDE 炭黑"转向 black-field product system:
-- 窗口底色接近纯黑, 默认控件退成低反光平面和发丝线.
+Award UI pass: 从"纯黑科技感"转向 calibrated near-future palette:
+- 窗口底色保留黑场, 但 IDE 和工作面使用 Cursor/Codex 式深石墨色.
 - 色彩只用于当前路径 / 关键行动 / 风险提示, 避免满屏彩色 CTA.
 - 列表、输入框、按钮默认去卡片化, 给局部自绘界面留出空间感.
 - 字体优先系统 UI face, 代码区用系统等宽字体.
@@ -13,45 +13,53 @@ import platform
 
 
 # ---------- 颜色 token ----------
-BG_DEEPEST  = "#000000"   # black-field window base
+BG_DEEPEST  = "#000000"   # Nothing/Vercel black-field window base
 BG          = BG_DEEPEST  # 兼容旧引用
-BG_PANEL    = "#030406"   # sidebar / large surface
-BG_SURFACE  = "#06080B"   # quiet control surface
-BG_ELEVATED = "#0A0D11"   # active source surface / popover
-BG_EDITOR   = "#020304"   # code canvas
-BG_HOVER    = "#0D1116"   # hover 态
-BG_SELECTED = "#10161C"   # selected, cool signal, not bright blue
-BG_OVERLAY  = "#030507"   # popup / menu
+BG_PANEL    = "#080908"   # Raycast/Codex sidebar graphite
+BG_SURFACE  = "#0E100E"   # quiet working surface, not pure black
+BG_ELEVATED = "#151814"   # active source surface / popover
+BG_EDITOR   = "#11120F"   # Cursor/Codex code canvas graphite
+BG_EDITOR_GUTTER = "#0D0E0C"
+BG_HOVER    = "#1A1D18"   # hover 态
+BG_SELECTED = "#202820"   # selected, cool signal, not bright blue
+BG_OVERLAY  = "#0B0D0B"   # popup / menu
 
-FG          = "#F2F2F7"   # 主前景
-FG_DIM      = "#A2A7B0"   # 次要文字 / 提示
-FG_FAINT    = "#747B86"   # 极弱但仍可读
+FG          = "#F3F1EA"   # Apple-like warm white, avoids blue chalkiness
+FG_DIM      = "#A8AAA3"   # 次要文字 / 提示
+FG_FAINT    = "#787D75"   # 极弱但仍可读
 
-ACCENT      = "#7EAED3"   # focus/link blue, intentionally desaturated
-ACCENT_ACTION = "#176CA8" # primary action fill, darker than system blue
+ACCENT      = "#8CB7D2"   # Vercel/Cursor cold focus blue, desaturated
+ACCENT_ACTION = "#176CA8" # primary action fill, kept dark for white contrast
 ACCENT_ACTION_HOVER = "#1F7DBF"
 ACCENT_ACTION_PRESSED = "#115784"
-ACCENT_DIM  = "rgba(126,174,211,54)"
-ACCENT_SOFT = "rgba(126,174,211,22)"
-ACCENT_MINT = "#86B5A7"
-ACCENT_AMBER = "#B8AA84"
-ACCENT_LILAC = "#A9A3BC"
+ACCENT_DIM  = "rgba(140,183,210,54)"
+ACCENT_SOFT = "rgba(140,183,210,22)"
+ACCENT_MINT = "#89B4A5"
+ACCENT_AMBER = "#B7AA84"
+ACCENT_LILAC = "#AAA4BC"
 ACCENT_CYAN = "#8FAFC0"
 ACCENT_CORAL = "#B89B92"
-ACCENT_PLUM = "#AAA1BC"
+ACCENT_PLUM = "#A99FBA"
 
 # Debt map tones: narrow hue range for dark UI, with risk shown by warmth,
 # not rainbow category colors.
 DEBT_PRIMARY = "#9FB8C7"
-DEBT_SECONDARY = "#7F93A0"
-DEBT_MUTED = "#A4AAB2"
+DEBT_SECONDARY = "#8295A0"
+DEBT_MUTED = "#A5AAA7"
 DEBT_RISK = "#B6A889"
 DEBT_TRACE = "rgba(159,184,199,42)"
 
 BORDER      = "rgba(255,255,255,18)"
 BORDER_SOFT = "rgba(255,255,255,10)"
-BORDER_HOT  = "rgba(126,174,211,118)"
-FOCUS_RING  = "rgba(126,174,211,145)"
+BORDER_HOT  = "rgba(140,183,210,118)"
+FOCUS_RING  = "rgba(140,183,210,145)"
+
+EDITOR_BG_QSS = "rgba(17,18,15,246)"
+EDITOR_GUTTER_QSS = "rgba(13,14,12,255)"
+FIELD_BG_QSS = "rgba(14,16,14,218)"
+FIELD_BG_FAINT_QSS = "rgba(14,16,14,172)"
+FIELD_BG_MUTED_QSS = "rgba(14,16,14,150)"
+PANEL_BG_QSS = "rgba(8,9,8,238)"
 
 # 概念状态色
 STATUS_PENDING  = FG_FAINT
@@ -134,7 +142,7 @@ QTreeView::item:selected, QListWidget::item:selected {{
 }}
 
 QPlainTextEdit, QTextEdit, QLineEdit {{
-    background: rgba(1,2,4,188);
+    background: rgba(12,13,11,188);
     color: {FG};
     border: 1px solid rgba(255,255,255,0);
     border-top-color: rgba(255,255,255,18);

@@ -253,6 +253,7 @@ def test_predict_output_feedback_uses_source_receipt(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication
 
+    from debrief.ui import theme
     from debrief.ui.lesson_page import PredictOutputWidget
 
     app = QApplication.instance() or QApplication([])
@@ -271,8 +272,7 @@ def test_predict_output_feedback_uses_source_receipt(monkeypatch) -> None:
         assert widget._feedback_view.accessibleName() == "例题反馈复盘"
         assert widget.uses_source_feedback_receipt()
         assert "EXPECTED OUTPUT SOURCE" in widget._last_feedback_html
-        assert "bgcolor='#010204'" in widget._last_feedback_html
-        assert "theme.BG_EDITOR" not in widget._last_feedback_html
+        assert f"bgcolor='{theme.BG_EDITOR}'" in widget._last_feedback_html
         assert "#020304" not in widget._last_feedback_html
         assert "QScrollBar::handle:vertical:hover" in widget._feedback_view.verticalScrollBar().styleSheet()
     finally:
@@ -368,7 +368,7 @@ def test_lesson_reading_controls_source_ports_do_not_use_round_visual_language()
     assert "_lesson_scroll_area_qss" in source
     assert "#111318" not in source
     assert "#1B2026" not in source
-    assert "theme.BG_EDITOR" not in source
+    assert "theme.BG_EDITOR" in source
     assert "border-left" not in source
     assert "drawRect(QRectF(rect.left() + 1.2" not in source
     assert "_paint_source_port" in combined
