@@ -144,6 +144,8 @@ def test_knowledge_tree_view_updates_concept_signal(monkeypatch) -> None:
         assert view._signal_strip._profile["primary_domain"] in {"Python", "测试"}
         assert view._signal_strip.uses_source_ports()
         assert view.uses_knowledge_field_plane()
+        assert view.uses_knowledge_black_field()
+        assert view.uses_knowledge_motion_accents()
         assert view._overview.accessibleName() == "知识修复总览"
         assert view._overview.minimumHeight() >= 110
         assert view._summary.objectName() == "knowledgeHeroSummary"
@@ -257,9 +259,14 @@ def test_knowledge_tree_view_source_ports_do_not_use_round_visual_language() -> 
     assert "_paint_source_field_surface" in source
     assert "_paint_source_scan_spine" in source
     assert "_paint_knowledge_field_plane" in source
+    assert "_paint_knowledge_black_field" in source
+    assert "_paint_knowledge_motion_accents" in source
+    assert "_paint_knowledge_wire_space" in source
     assert "uses_source_ports" in source
     assert "uses_source_coordinates" in source
     assert "uses_knowledge_field_plane" in source
+    assert "uses_knowledge_black_field" in source
+    assert "uses_knowledge_motion_accents" in source
     assert "聊天" not in source
     assert "chat" not in source.lower()
     assert "setIcon" not in source
