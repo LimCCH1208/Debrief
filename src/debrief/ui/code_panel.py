@@ -444,13 +444,13 @@ def _paint_learning_focus_aperture(
     painter.drawText(
         QRectF(aperture.left() + 42.0, aperture.top() + 10.0, aperture.width() - 54.0, 11.0),
         Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
-        "LEARNING COORD",
+        "复盘坐标",
     )
 
     route_font = QFont("Menlo", 6)
     painter.setFont(route_font)
     stage_index = min(2, int(value * 3.0))
-    for index, (label, anchor) in enumerate((("SRC", 0.13), ("REV", 0.50), ("LAB", 0.87))):
+    for index, (label, anchor) in enumerate((("源", 0.13), ("复", 0.50), ("练", 0.87))):
         y = rail_top + (rail_bottom - rail_top) * anchor
         engaged = index == stage_index or abs(anchor - value) < 0.16
         tone = QColor(246, 248, 250, 56 if engaged else 28)
@@ -1056,7 +1056,7 @@ class _FileEvidenceTreeDelegate(QStyledItemDelegate):
         engaged = selected or hovered or focused
         name = str(index.data(Qt.ItemDataRole.DisplayRole) or "")
         is_dir = bool(index.model().hasChildren(index))
-        source_code = "DIR" if is_dir else "PY"
+        source_code = "[]" if is_dir else "{}"
 
         painter.save()
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
@@ -1104,8 +1104,8 @@ class _FileEvidenceTreeDelegate(QStyledItemDelegate):
         meta_font = QFont("Menlo", 6)
         painter.setFont(meta_font)
         painter.setPen(QColor(theme.FG_DIM if selected else theme.FG_FAINT))
-        meta = "source branch" if is_dir else "python evidence"
-        painter.drawText(meta_rect, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, meta.upper())
+        meta = "路径分支" if is_dir else "代码证据"
+        painter.drawText(meta_rect, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, meta)
 
         right = rect.right() - 13
         rail_y = rect.center().y()
@@ -1418,6 +1418,9 @@ class _FileEvidenceIndexShell(QFrame):
     def uses_cursor_scale_micro_symbols(self) -> bool:
         return True
 
+    def uses_minimal_index_symbols(self) -> bool:
+        return True
+
     def set_visual_phase(self, phase: float) -> None:
         next_phase = float(phase) % 1.0
         if abs(next_phase - self._phase) < 0.001:
@@ -1443,20 +1446,25 @@ class _FileEvidenceIndexShell(QFrame):
         painter.setPen(QPen(QBrush(header_line), 0.54))
         painter.drawLine(QPointF(header.left() + 8, header.bottom() - 0.5), QPointF(header.right() - 8, header.bottom() - 0.5))
 
-        label_font = QFont("Menlo", 7)
+        mark = QRectF(header.left() + 13.0, header.top() + 7.0, 9.0, 9.0)
+        _paint_source_port(painter, mark, active=True, engaged=True)
+
+        label_font = QFont()
+        label_font.setPointSize(8)
+        label_font.setWeight(QFont.Weight.DemiBold)
         label_font.setBold(True)
         painter.setFont(label_font)
         painter.setPen(QColor(theme.FG_FAINT))
         painter.drawText(
-            QRectF(header.left() + 12, header.top() + 4, 88, 13),
+            QRectF(header.left() + 28, header.top() + 4, 62, 13),
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
-            "FILE INDEX",
+            "索引",
         )
         painter.setPen(QColor(theme.FG_DIM))
         painter.drawText(
-            QRectF(header.right() - 84, header.top() + 4, 72, 13),
+            QRectF(header.right() - 62, header.top() + 4, 50, 13),
             Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
-            "PY SOURCE",
+            "证据",
         )
 
         inner = rect.adjusted(7.0, 26.0, -7.0, -7.0)
@@ -1465,7 +1473,7 @@ class _FileEvidenceIndexShell(QFrame):
         painter.drawLine(QPointF(inner.left(), inner.bottom()), QPointF(inner.right(), inner.bottom()))
 
         for index in range(3):
-            x = header.left() + 92 + index * 9
+            x = header.left() + 75 + index * 8
             active = index == 1
             size = 2.6 if active else 2.0
             painter.setPen(QPen(QColor(255, 255, 255, 36 if active else 12), 0.38))
@@ -1524,6 +1532,9 @@ class _CodeEvidenceRouteStrip(QWidget):
         return True
 
     def uses_cursor_scale_micro_symbols(self) -> bool:
+        return True
+
+    def uses_minimal_route_symbols(self) -> bool:
         return True
 
     def set_visual_phase(self, phase: float) -> None:
@@ -1628,11 +1639,11 @@ class _CodeEvidenceRouteStrip(QWidget):
         meta_font.setFamily("Menlo")
         painter.setFont(meta_font)
         painter.setPen(QColor(theme.FG_FAINT))
-        focus = f"LINE {self._line}" if self._line else "WAITING LINE"
+        focus = f"第 {self._line} 行" if self._line else "等待行证据"
         painter.drawText(
             QRectF(rect.left() + 10, rect.top() + 3, rect.width() - 20, 10),
             Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
-            f"CODE EVIDENCE -> {focus}",
+            f"证据路径 · {focus}",
         )
         painter.end()
 
@@ -1706,6 +1717,9 @@ class _CodeViewportShell(QFrame):
     def uses_cursor_scale_micro_symbols(self) -> bool:
         return self._code_view.uses_cursor_scale_micro_symbols()
 
+    def uses_minimal_viewport_symbols(self) -> bool:
+        return True
+
     def set_context(self, file_label: str, *, line: int, lines: int, symbols: int) -> None:
         self._file = file_label or "等待文件"
         self._line = max(0, int(line))
@@ -1772,14 +1786,18 @@ class _CodeViewportShell(QFrame):
         painter.setPen(QPen(QBrush(header_line), 0.34))
         painter.drawLine(QPointF(header.left() + 8, header.bottom() - 0.5), QPointF(header.right() - 8, header.bottom() - 0.5))
 
-        label_font = QFont("Menlo", 7)
-        label_font.setBold(True)
+        mark = QRectF(header.left() + 13.0, header.top() + 6.0, 8.0, 8.0)
+        _paint_source_port(painter, mark, active=True, engaged=True)
+
+        label_font = QFont()
+        label_font.setPointSize(8)
+        label_font.setWeight(QFont.Weight.DemiBold)
         painter.setFont(label_font)
         painter.setPen(QColor(theme.FG_FAINT))
         painter.drawText(
-            QRectF(header.left() + 12, header.top() + 4, 155, 13),
+            QRectF(header.left() + 27, header.top() + 4, 52, 13),
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
-            "READING VIEWPORT",
+            "阅读",
         )
 
         file_text = self._file
@@ -1787,14 +1805,14 @@ class _CodeViewportShell(QFrame):
             file_text = "..." + file_text[-31:]
         painter.setPen(QColor(theme.FG_FAINT))
         painter.drawText(
-            QRectF(header.left() + 122, header.top() + 4, max(40.0, header.width() - 252), 13),
+            QRectF(header.left() + 76, header.top() + 4, max(40.0, header.width() - 206), 13),
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
             file_text,
         )
 
-        focus = f"L{self._line:03d}" if self._line else "L---"
+        focus = f"行 {self._line:03d}" if self._line else "行 ---"
         if self._hover_line:
-            focus = f"H{self._hover_line:03d} / {focus}"
+            focus = f"扫 {self._hover_line:03d} / {focus}"
         painter.setPen(QColor(theme.FG_DIM))
         painter.drawText(
             QRectF(header.right() - 116, header.top() + 4, 102, 13),
@@ -1877,6 +1895,9 @@ class _CodeEvidenceHeader(QFrame):
     def uses_cursor_scale_micro_symbols(self) -> bool:
         return True
 
+    def uses_minimal_code_header_symbols(self) -> bool:
+        return True
+
     def set_visual_phase(self, phase: float) -> None:
         next_phase = float(phase) % 1.0
         if abs(next_phase - self._phase) < 0.001:
@@ -1927,8 +1948,8 @@ class CodePanel(QWidget):
         title_box = QVBoxLayout()
         title_box.setContentsMargins(0, 0, 0, 0)
         title_box.setSpacing(2)
-        title = QLabel("CODE EVIDENCE")
-        title.setStyleSheet("color: rgba(116,123,134,230); font-size: 10px; font-weight: 780; font-family: Menlo;")
+        title = QLabel("代码证据")
+        title.setStyleSheet("color: rgba(116,123,134,230); font-size: 10px; font-weight: 760;")
         self._file_label = QLabel("打开项目后自动载入第一份 Python 文件")
         self._file_label.setStyleSheet(f"color: {theme.FG}; font-size: 13px; font-weight: 720;")
         title_box.addWidget(title)
@@ -2026,6 +2047,9 @@ class CodePanel(QWidget):
         return True
 
     def uses_cursor_scale_micro_symbols(self) -> bool:
+        return True
+
+    def uses_minimal_code_header_symbols(self) -> bool:
         return True
 
     def _advance_scene(self) -> None:

@@ -144,6 +144,7 @@ def test_code_panel_project_opens_first_python_file(monkeypatch, tmp_path) -> No
         assert panel._route_strip.uses_black_field_lumen()
         assert panel._route_strip.uses_twinkling_star_specks()
         assert panel._route_strip.uses_cursor_scale_micro_symbols()
+        assert panel._route_strip.uses_minimal_route_symbols()
         panel._route_strip.set_visual_phase(0.42)
         assert round(panel._route_strip._phase, 2) == 0.42
         assert isinstance(panel._tree_shell, _FileEvidenceIndexShell)
@@ -153,6 +154,7 @@ def test_code_panel_project_opens_first_python_file(monkeypatch, tmp_path) -> No
         assert panel._tree_shell.uses_twinkling_star_specks()
         assert panel._tree_shell.uses_rotating_wire_geometry()
         assert panel._tree_shell.uses_cursor_scale_micro_symbols()
+        assert panel._tree_shell.uses_minimal_index_symbols()
         assert isinstance(panel._code_shell, _CodeViewportShell)
         assert panel._code_shell.accessibleName() == "代码证据视口"
         assert "app.py" in panel._code_shell.accessibleDescription()
@@ -167,6 +169,7 @@ def test_code_panel_project_opens_first_python_file(monkeypatch, tmp_path) -> No
         assert panel._code_shell.uses_quiet_code_reading_viewport()
         assert panel._code_shell.uses_quiet_learning_editor_surface()
         assert panel._code_shell.uses_cursor_scale_micro_symbols()
+        assert panel._code_shell.uses_minimal_viewport_symbols()
         assert panel.uses_code_evidence_plane()
         assert panel.uses_black_field_lumen()
         assert panel.uses_quiet_learning_editor_surface()
@@ -174,6 +177,8 @@ def test_code_panel_project_opens_first_python_file(monkeypatch, tmp_path) -> No
         assert panel.uses_twinkling_star_specks()
         assert panel.uses_rotating_wire_geometry()
         assert panel.uses_cursor_scale_micro_symbols()
+        assert panel.uses_minimal_code_header_symbols()
+        assert panel._header.uses_minimal_code_header_symbols()
         assert panel._code_shell.uses_micro_motion_details()
         assert panel._code_shell.uses_twinkling_star_specks()
         assert panel._code_shell.uses_rotating_wire_geometry()
@@ -233,6 +238,10 @@ def test_code_panel_evidence_index_avoids_round_glow_language() -> None:
     assert "uses_cursor_codex_viewport" in source
     assert "uses_cursor_codex_reading_surface" in source
     assert "uses_cursor_scale_micro_symbols" in source
+    assert "uses_minimal_code_header_symbols" in source
+    assert "uses_minimal_index_symbols" in source
+    assert "uses_minimal_route_symbols" in source
+    assert "uses_minimal_viewport_symbols" in source
     assert "uses_quiet_code_reading_viewport" in source
     assert "uses_quiet_learning_editor_surface" in source
     assert "uses_calibrated_code_depth" in source
@@ -254,6 +263,13 @@ def test_code_panel_evidence_index_avoids_round_glow_language() -> None:
     assert "EDITOR_BG_QSS" in source
     assert "paint_black_field_lumen" in source
     assert "uses_black_field_lumen" in source
+    assert "CODE EVIDENCE" not in source
+    assert "FILE INDEX" not in source
+    assert "PY SOURCE" not in source
+    assert "READING VIEWPORT" not in source
+    assert "LEARNING COORD" not in source
+    assert "source branch" not in source
+    assert "python evidence" not in source
     assert "showDecorationSelected" not in source
     assert "super().paint(painter, opt, index)" not in source
     assert "index_scan" not in source
