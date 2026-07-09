@@ -57,12 +57,18 @@ def test_knowledge_tree_level_falls_back_to_mastery_text() -> None:
 def test_knowledge_tree_repair_action_copy_tracks_mastery_level() -> None:
     row = {"source_projects": "[1, 2]", "parent_concept": "函数"}
 
+    assert _repair_action_button_label(0) == "复盘证据"
     assert _repair_action_button_label(1) == "开始练习"
     assert _repair_action_button_label(3) == "轻复盘"
+    assert _repair_action_copy(row, 0) == (
+        "先复盘 1 条项目证据",
+        "把陌生概念接到 2 个项目",
+        "把证据接回项目记忆",
+    )
     assert _repair_action_copy(row, 1) == (
         "完成 1 次练习验证",
         "来自 2 个项目的证据暴露了这个薄弱点",
-        "能独立解释并复现",
+        "能独立说清并复现",
     )
     assert _repair_action_copy(row, 3)[0] == "安排一次轻复盘"
 
@@ -108,7 +114,7 @@ def test_knowledge_tree_signal_strip_respects_reduced_motion(monkeypatch) -> Non
     app.processEvents()
 
     try:
-        assert strip.accessibleName() == "概念修复信号带"
+        assert strip.accessibleName() == "概念复盘信号带"
         assert strip.uses_source_ports()
         assert strip.uses_black_field_lumen()
         assert strip.uses_twinkling_star_specks()
@@ -158,7 +164,8 @@ def test_knowledge_tree_view_updates_concept_signal(monkeypatch) -> None:
         assert view.uses_rotating_wire_geometry()
         assert view.uses_quiet_knowledge_workspace()
         assert view.uses_cursor_scale_micro_symbols()
-        assert view._overview.accessibleName() == "知识修复总览"
+        assert view._overview.accessibleName() == "知识复盘总览"
+        assert view._overview.uses_pixel_title_language()
         assert view._overview.minimumHeight() >= 110
         assert view._summary.objectName() == "knowledgeHeroSummary"
         assert isinstance(view._back_btn, _KnowledgeBackCommandButton)
@@ -171,7 +178,7 @@ def test_knowledge_tree_view_updates_concept_signal(monkeypatch) -> None:
         assert "1 个已固化" in view._overview.accessibleDescription()
         assert "当前焦点" in view._overview.accessibleDescription()
         assert "练后结果" in view._overview.accessibleDescription()
-        assert view._repair_stage.accessibleName() == "概念修复舞台"
+        assert view._repair_stage.accessibleName() == "概念复盘舞台"
         assert view._repair_stage.uses_source_ports()
         assert view._repair_stage.uses_black_field_lumen()
         assert view._repair_stage.uses_twinkling_star_specks()
@@ -300,8 +307,14 @@ def test_knowledge_tree_view_source_ports_do_not_use_round_visual_language() -> 
     assert "uses_twinkling_star_specks" in source
     assert "uses_rotating_wire_geometry" in source
     assert "uses_cursor_scale_micro_symbols" in source
+    assert "CONCEPT REPLAY" in source
+    assert "scale=3" in source
     assert "聊天" not in source
     assert "chat" not in source.lower()
+    assert "概念修复地图" not in source
+    assert "KNOWLEDGE REPAIR" not in source
+    assert "PROJECT MEMORY" not in source
+    assert "看懂它在项目里的用法" not in source
     assert "setIcon" not in source
     assert "load_icon" not in source
     banned_terms = (

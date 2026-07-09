@@ -362,7 +362,7 @@ class _KnowledgeOverview(QFrame):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setObjectName("knowledgeOverview")
-        self.setAccessibleName("知识修复总览")
+        self.setAccessibleName("知识复盘总览")
         self._metrics = {"total": 0, "learning": 0, "mastered": 0, "domains": 0}
         self._focus: dict[str, object] | None = None
         self.setMinimumHeight(116)
@@ -371,6 +371,9 @@ class _KnowledgeOverview(QFrame):
 
     def sizeHint(self) -> QSize:
         return QSize(920, 122)
+
+    def uses_pixel_title_language(self) -> bool:
+        return True
 
     def set_metrics(self, metrics: dict[str, int]) -> None:
         self._metrics = {
@@ -418,8 +421,8 @@ class _KnowledgeOverview(QFrame):
                 f"练后结果 {self._focus['result']}"
             )
         self.setAccessibleDescription(
-            f"{total} 个概念, {learning} 个修复中, "
-            f"{mastered} 个已固化, {domains} 个领域, 修复率 {rate}%{focus}"
+            f"{total} 个概念, {learning} 个复盘中, "
+            f"{mastered} 个已固化, {domains} 个领域, 固化率 {rate}%{focus}"
         )
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
@@ -453,32 +456,32 @@ class _KnowledgeOverview(QFrame):
         _draw_pixel_text(
             painter,
             QPointF(rect.left() + 18, rect.top() + 15),
-            "KNOWLEDGE REPAIR",
-            scale=1,
-            color=QColor(178, 186, 196, 138),
+            "CONCEPT REPLAY",
+            scale=3,
+            color=QColor(246, 248, 250, 176),
         )
 
-        value_font = QFont()
-        value_font.setPointSize(22)
-        value_font.setBold(True)
-        painter.setFont(value_font)
-        painter.setPen(QColor(theme.FG))
+        subtitle_font = QFont()
+        subtitle_font.setPointSize(11)
+        subtitle_font.setWeight(QFont.Weight.DemiBold)
+        painter.setFont(subtitle_font)
+        painter.setPen(QColor(theme.FG_DIM))
         painter.drawText(
-            QRectF(rect.left() + 18, rect.top() + 34, rect.width() * 0.38, 28),
+            QRectF(rect.left() + 18, rect.top() + 53, rect.width() * 0.42, 18),
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
-            "概念修复地图",
+            "概念复盘图谱 · 项目记忆",
         )
 
         meta_font = QFont()
         meta_font.setPointSize(10)
         painter.setFont(meta_font)
         painter.setPen(QColor(theme.FG_FAINT))
-        meta_text = "把 AI 项目里欠下的概念按领域、证据和掌握度整理成一张安静的知识账本"
+        meta_text = "把 AI 项目里的概念、证据和掌握度整理成一张可回看的项目记忆图谱"
         if self._focus:
             self._paint_outcome_trace(painter, rect)
         else:
             painter.drawText(
-                QRectF(rect.left() + 18, rect.top() + 68, rect.width() * 0.48, 16),
+                QRectF(rect.left() + 18, rect.top() + 75, rect.width() * 0.48, 16),
                 Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
                 meta_text,
             )
@@ -490,7 +493,7 @@ class _KnowledgeOverview(QFrame):
         painter.drawText(
             QRectF(rect.left() + 18, rect.bottom() - 18, rect.width() * 0.42, 12),
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
-            f"{total} 个概念 · {domains} 个领域 · {learning} 修复中 · {mastered} 已固化 · {rate}% 修复率",
+            f"{total} 个概念 · {domains} 个领域 · {learning} 复盘中 · {mastered} 已固化 · {rate}% 固化率",
         )
 
     def _paint_outcome_trace(self, painter: QPainter, rect: QRectF) -> None:
@@ -556,7 +559,7 @@ class _KnowledgeOverview(QFrame):
 
         steps = (
             ("概念", str(total), _NODE_DIM),
-            ("修复", str(learning), _NODE_MID),
+            ("复盘", str(learning), _NODE_MID),
             ("固化", str(mastered), _NODE_HOT),
             ("领域", str(domains), _NODE_MID),
         )
@@ -592,7 +595,7 @@ class _KnowledgeOverview(QFrame):
 
 
 class _ConceptSignalStrip(QFrame):
-    """Restrained spatial signal for the knowledge-repair atlas."""
+    """Restrained spatial signal for the knowledge replay atlas."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -603,8 +606,8 @@ class _ConceptSignalStrip(QFrame):
         self._timer.timeout.connect(self._advance)
         self.setMinimumHeight(92)
         self.setMaximumHeight(106)
-        self.setAccessibleName("概念修复信号带")
-        self.setToolTip("领域、掌握度和来源证据汇成的知识修复轨迹")
+        self.setAccessibleName("概念复盘信号带")
+        self.setToolTip("领域、掌握度和来源证据汇成的知识复盘轨迹")
         self.setStyleSheet("background: transparent;")
 
     def sizeHint(self) -> QSize:
@@ -1296,7 +1299,7 @@ class _ConceptRepairStage(QFrame):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setObjectName("ConceptRepairStage")
-        self.setAccessibleName("概念修复舞台")
+        self.setAccessibleName("概念复盘舞台")
         self.setStyleSheet("QFrame#ConceptRepairStage { background: transparent; border: none; }")
         self._focus: dict[str, object] | None = None
         self._phase = 0.0
@@ -1307,7 +1310,7 @@ class _ConceptRepairStage(QFrame):
     def set_focus(self, row: dict | None) -> None:
         if not row:
             self._focus = None
-            self.setAccessibleDescription("概念修复舞台等待概念接入")
+            self.setAccessibleDescription("概念复盘舞台等待概念接入")
             self._sync_timer()
             self.update()
             return
@@ -1322,7 +1325,7 @@ class _ConceptRepairStage(QFrame):
             "result": result,
         }
         self.setAccessibleDescription(
-            f"概念修复舞台: 当前焦点 {self._focus['concept']}, "
+            f"概念复盘舞台: 当前焦点 {self._focus['concept']}, "
             f"{self._focus['status']}, {self._focus['source']}, "
             f"练后结果 {self._focus['result']}"
         )
@@ -2395,7 +2398,7 @@ class KnowledgeTreeView(QWidget):
         mastered = sum(1 for r in rows if _level_from_row(r) >= 3)
         learning = sum(1 for r in rows if 0 < _level_from_row(r) < 3)
         domains = len({(r.get("domain") or "未分类").strip() or "未分类" for r in rows})
-        self._summary.setText(f"{total} 个概念 · {domains} 个领域 · {learning} 修复中 · {mastered} 已固化")
+        self._summary.setText(f"{total} 个概念 · {domains} 个领域 · {learning} 复盘中 · {mastered} 已固化")
 
         for domain in sorted(grouped):
             domain_count = sum(len(v) for v in grouped[domain].values())
@@ -2527,20 +2530,20 @@ def _repair_action_copy(row: dict, level: int) -> tuple[str, str, str]:
     parent = str(row.get("parent_concept") or "上游概念")
     if level <= 0:
         return (
-            "先读 1 条项目证据",
+            "先复盘 1 条项目证据",
             f"把陌生概念接到 {source}",
-            "看懂它在项目里的用法",
+            "把证据接回项目记忆",
         )
     if level == 1:
         reason = "本项目证据暴露了这个薄弱点" if source == "本项目" else f"来自 {source}的证据暴露了这个薄弱点"
         return (
             "完成 1 次练习验证",
             reason,
-            "能独立解释并复现",
+            "能独立说清并复现",
         )
     if level == 2:
         return (
-            "做一次无提示复述",
+            "无提示复盘一遍",
             f"已连到 {parent}, 还缺稳定回忆",
             "下次项目里主动迁移",
         )
@@ -2553,11 +2556,11 @@ def _repair_action_copy(row: dict, level: int) -> tuple[str, str, str]:
 
 def _repair_action_button_label(level: int) -> str:
     if level <= 0:
-        return "读证据"
+        return "复盘证据"
     if level == 1:
         return "开始练习"
     if level == 2:
-        return "无提示复述"
+        return "无提示复盘"
     return "轻复盘"
 
 
