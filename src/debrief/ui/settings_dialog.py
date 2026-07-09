@@ -1164,7 +1164,7 @@ class SettingsDialog(QDialog):
         copy.setSpacing(8)
         eyebrow = _PixelLabel("MODEL LINK", scale=2, color=_NODE_DIM)
         copy.addWidget(eyebrow)
-        title = QLabel("把 AI 老师接到本机项目")
+        title = QLabel("把模型链路接到本机项目")
         title.setWordWrap(True)
         title.setStyleSheet(
             f"color: {theme.FG}; font-size: 20px; font-weight: 750; "

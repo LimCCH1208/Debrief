@@ -218,6 +218,8 @@ def test_settings_dialog_source_ports_do_not_use_round_glow_language() -> None:
     assert "轨道" not in source
     assert "材料槽" not in source
     assert "_SettingsPill" not in source
+    assert "把模型链路接到本机项目" in source
+    assert "把 AI 老师接到本机项目" not in source
     assert "SettingsPill" not in source
     assert "pill" not in source
     assert "Pill" not in source

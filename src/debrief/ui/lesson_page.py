@@ -3654,7 +3654,7 @@ class LessonPage(QWidget):
         row.addLayout(copy, 3)
 
         repair = _LessonSignalMap(scores, compact=False)
-        repair.setAccessibleName(f"{title}修复图谱")
+        repair.setAccessibleName(f"{title}复盘图谱")
         row.addWidget(repair, 4)
         return panel
 

@@ -619,7 +619,7 @@ class DebtInsightBanner(QFrame):
         self._apply(
             "config",
             "模型链路待接入",
-            "保存 API Key 后，debrief 会把项目证据压缩成知识负债和修复优先级。",
+            "保存 API Key 后，debrief 会把项目证据压缩成知识负债和复盘优先级。",
             action=True,
             expanded=False,
         )

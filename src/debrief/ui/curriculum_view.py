@@ -1808,7 +1808,7 @@ class _LessonRepairSignal(QFrame):
         self._timer.timeout.connect(self._advance)
         self.setMinimumSize(246, 166)
         self.setMaximumWidth(292)
-        self.setAccessibleName("课程节点修复源线")
+        self.setAccessibleName("课程节点恢复源线")
         self.setStyleSheet("background: transparent;")
 
     def sizeHint(self) -> QSize:
@@ -2122,7 +2122,7 @@ class _LessonRepairRoute(QFrame):
     def __init__(self, lesson_title: str, reason: str, parent=None):
         super().__init__(parent)
         self.setObjectName("LessonRepairRoute")
-        self.setAccessibleName("课程节点修复源线")
+        self.setAccessibleName("课程节点恢复源线")
         self.setMaximumWidth(780)
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, False)
         self.setStyleSheet(
@@ -2137,9 +2137,9 @@ class _LessonRepairRoute(QFrame):
         top = QHBoxLayout()
         top.setContentsMargins(0, 0, 0, 0)
         top.setSpacing(10)
-        top.addWidget(_PixelLabel("REPAIR NODE", scale=1, color=theme.FG_FAINT), 0)
+        top.addWidget(_PixelLabel("RECOVERY NODE", scale=1, color=theme.FG_FAINT), 0)
         self._status_node = QLabel("课程节点中断")
-        self._status_node.setAccessibleName("课程节点修复状态源节点")
+        self._status_node.setAccessibleName("课程节点恢复状态源节点")
         self._status_node.setStyleSheet(
             f"color: {theme.FG}; background: rgba(255,255,255,12); "
             "border: none; border-top: 1px solid rgba(255,255,255,30); "
@@ -2147,7 +2147,7 @@ class _LessonRepairRoute(QFrame):
             "padding: 4px 8px; font-size: 10px; font-weight: 700;"
         )
         top.addWidget(self._status_node, 0)
-        continuity = QLabel("左侧修复路径已保留")
+        continuity = QLabel("左侧复盘路径已保留")
         continuity.setStyleSheet(
             f"color: {theme.FG_FAINT}; background: transparent; font-size: 11px;"
         )
@@ -2791,7 +2791,7 @@ class CurriculumView(QWidget):
         """整体出错 (例如骨架都生不出来) — 才动 sidebar."""
         self._set_sidebar_state(
             "课程路径生成中断",
-            "右侧会显示具体原因。修复配置或稍后重试即可继续。",
+            "右侧会显示具体原因。检查配置或稍后重试即可继续。",
             status="需处理",
             tone="risk",
         )
@@ -2799,7 +2799,7 @@ class CurriculumView(QWidget):
         self._regen_btn.setEnabled(True)
 
     def show_lesson_error(self, lesson_id: str, msg: str) -> None:
-        """单 lesson 失败 — 保留 sidebar, 只在主区显示修复源线."""
+        """单 lesson 失败 — 保留 sidebar, 只在主区显示恢复源线。"""
         self._lesson_page._clear()
         v = self._lesson_page._v
         spec = self._find_spec(lesson_id)

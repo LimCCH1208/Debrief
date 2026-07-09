@@ -36,6 +36,8 @@ def test_thinking_indicator_shows_generation_stage_rail(monkeypatch) -> None:
 
     try:
         assert indicator._stage_rail.accessibleName() == "AI 生成链路"
+        assert indicator._title_label.text() == "debrief 正在准备这节课"
+        assert "复盘路线" in indicator._subtitle_label.text()
         assert indicator._stage_rail._stages == ["读证据", "成路线", "出练习", "校验"]
         assert indicator._stage_rail._active_index == 2
         assert indicator.uses_source_ports()
@@ -185,6 +187,15 @@ def test_thinking_indicator_source_ports_do_not_use_round_glow_language() -> Non
     assert "uses_twinkling_star_specks" in source
     assert "uses_rotating_wire_geometry" in source
     assert "uses_quiet_focus_field" in source
+    assert "debrief 正在编排课程路线" in source
+    assert "debrief 正在准备这节课" in source
+    assert "正在读取本课概念对应的代码证据" in source
+    assert "AI 老师" not in source
+    assert "修复图谱" not in source
+    assert "正在读本课的概念和你项目里的相关代码" not in source
+    assert "这节课内容厚" not in source
+    assert "想清楚怎么给反馈" not in source
+    assert "在想怎么给你反馈" not in source
     assert "生成讲解" not in source
     assert "写讲解" not in source
 
@@ -204,6 +215,7 @@ def test_thinking_indicator_respects_reduced_motion(monkeypatch) -> None:
 
     try:
         assert indicator._stage_rail._stages == ["读项目", "排概念", "成课表", "校验"]
+        assert indicator._title_label.text() == "debrief 正在编排课程路线"
         assert not indicator._dots_timer.isActive()
         assert indicator._elapsed_timer.isActive()
     finally:

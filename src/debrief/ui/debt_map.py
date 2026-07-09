@@ -238,8 +238,8 @@ class DebtMapWidget(QFrame):
         self.setMinimumHeight(50 if compact else (220 if hero else 156))
         self.setMouseTracking(True)
         self.setStyleSheet("background: transparent;")
-        self.setToolTip("知识负债修复图谱: 路径 / 概念 / 测试 / 架构 / 依赖")
-        self.setAccessibleName("知识负债修复图谱")
+        self.setToolTip("知识负债复盘图谱: 路径 / 概念 / 测试 / 架构 / 依赖")
+        self.setAccessibleName("知识负债复盘图谱")
         self._sync_accessibility()
 
     def sizeHint(self) -> QSize:
@@ -264,7 +264,7 @@ class DebtMapWidget(QFrame):
 
     def _sync_accessibility(self) -> None:
         order = " -> ".join(repair_order(self._scores, limit=3)) or "等待项目线索"
-        self.setAccessibleDescription(f"修复优先级: {order}")
+        self.setAccessibleDescription(f"复盘优先级: {order}")
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)
@@ -336,7 +336,7 @@ class DebtMapWidget(QFrame):
             self.setToolTip(f"{label}端口 · {score}/5 · {order}")
         else:
             self.unsetCursor()
-            self.setToolTip("知识负债修复图谱: 路径 / 概念 / 测试 / 架构 / 依赖")
+            self.setToolTip("知识负债复盘图谱: 路径 / 概念 / 测试 / 架构 / 依赖")
 
     def _vector_position(
         self,

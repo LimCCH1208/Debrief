@@ -127,3 +127,5 @@ def test_debt_insight_banner_source_ports_do_not_use_round_glow_language() -> No
     assert "paint_rotating_wire_geometry" in source
     assert "DebtInsightTelemetryRail" in source
     assert "_paint_source_scan_spine" in source
+    assert "复盘优先级" in source
+    assert "修复优先级" not in source

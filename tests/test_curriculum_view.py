@@ -404,11 +404,11 @@ def test_curriculum_lesson_error_uses_repair_route(monkeypatch) -> None:
     try:
         route = view._lesson_error_route
         assert isinstance(route, _LessonRepairRoute)
-        assert route.accessibleName() == "课程节点修复源线"
+        assert route.accessibleName() == "课程节点恢复源线"
         assert route._status_node.text() == "课程节点中断"
-        assert route._status_node.accessibleName() == "课程节点修复状态源节点"
+        assert route._status_node.accessibleName() == "课程节点恢复状态源节点"
         assert isinstance(route._signal, _LessonRepairSignal)
-        assert route._signal.accessibleName() == "课程节点修复源线"
+        assert route._signal.accessibleName() == "课程节点恢复源线"
         assert route._signal.uses_source_ports()
         assert route._signal.uses_shared_micro_scene_accents()
         assert route._signal.uses_twinkling_star_specks()
@@ -503,6 +503,12 @@ def test_curriculum_view_source_ports_do_not_use_round_visual_language() -> None
     assert "段落追问" not in source
     assert "证据追问" not in source
     assert "继续追问" not in source
+    assert "REPAIR NODE" not in source
+    assert "RECOVERY NODE" in source
+    assert "课程节点修复源线" not in source
+    assert "课程节点恢复源线" in source
+    assert "左侧修复路径" not in source
+    assert "左侧复盘路径已保留" in source
     assert "段落复盘线索" in source
     assert "段落复盘提问" not in source
     assert "复盘线索" in source
