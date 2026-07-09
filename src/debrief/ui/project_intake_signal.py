@@ -24,6 +24,37 @@ def _paint_signal_pixel(painter: QPainter, point: QPointF, size: float, color: Q
     painter.drawRect(QRectF(point.x() - half, point.y() - half, size, size))
 
 
+def _paint_micro_source_mark(
+    painter: QPainter,
+    origin: QPointF,
+    *,
+    width: float = 42.0,
+    alpha: int = 34,
+) -> None:
+    y = origin.y() + 8.0
+    left = origin.x()
+    right = origin.x() + width
+    guide = QLinearGradient(QPointF(left, y), QPointF(right, y))
+    guide.setColorAt(0.0, QColor(255, 255, 255, 0))
+    guide.setColorAt(0.34, _alpha(theme.FG_FAINT, alpha))
+    guide.setColorAt(0.66, _alpha("#D6E8EE", max(8, alpha - 10)))
+    guide.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    painter.setPen(QPen(QBrush(guide), 0.30))
+    painter.drawLine(QPointF(left + 2.0, y), QPointF(right - 2.0, y))
+
+    for index, x in enumerate((left + 2.0, left + width * 0.50 - 3.0, right - 8.0)):
+        port = QRectF(x, y - 3.0, 6.0 if index != 1 else 7.0, 6.0)
+        port_alpha = alpha + 12 if index == 1 else alpha
+        _paint_source_port(
+            painter,
+            port,
+            active=index == 1,
+            hovered=False,
+            alpha=port_alpha,
+        )
+
+
 def _paint_source_port(
     painter: QPainter,
     port: QRectF,
@@ -121,6 +152,9 @@ class ProjectIntakeSignal(QFrame):
         return True
 
     def uses_quiet_project_intake_runway(self) -> bool:
+        return True
+
+    def uses_minimal_project_intake_symbols(self) -> bool:
         return True
 
     def set_active(self, active: bool) -> None:
@@ -339,17 +373,11 @@ class ProjectIntakeSignal(QFrame):
         text_left = chip.right() + (10 if compact else 11)
         text_width = max(80.0, rect.right() - text_left)
 
-        title_font = QFont()
-        title_font.setPointSize(title_size)
-        title_font.setBold(True)
-        title_font.setFamily("Menlo")
-        painter.setFont(title_font)
-        painter.setPen(QColor(theme.FG_FAINT))
-        painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.drawText(
-            QRectF(text_left, rect.top(), text_width, 15),
-            Qt.AlignmentFlag.AlignLeft,
-            "PROJECT INTAKE",
+        _paint_micro_source_mark(
+            painter,
+            QPointF(text_left, rect.top() - 1.0),
+            width=42.0 if compact else 48.0,
+            alpha=34 if compact else 42,
         )
 
         value_font = QFont()
@@ -479,15 +507,11 @@ class ProjectIntakeSignal(QFrame):
         amp = min(24.0, max(10.0, rect.height() * (0.24 if self._compact else 0.22)))
         phase = self._phase * math.tau
 
-        header_font = QFont()
-        header_font.setPointSize(7)
-        header_font.setBold(True)
-        painter.setFont(header_font)
-        painter.setPen(QPen(QColor(theme.FG_FAINT)))
-        painter.drawText(
-            QRectF(rect.left(), rect.top() - (1 if self._compact else 3), rect.width(), 11),
-            Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
-            "LOCAL CODE -> AI TRACE -> REVIEW ROUTE",
+        _paint_micro_source_mark(
+            painter,
+            QPointF(rect.right() - 48.0, rect.top() - (5.0 if self._compact else 7.0)),
+            width=46.0,
+            alpha=24 if self._compact else 32,
         )
 
         field = QLinearGradient(rect.topLeft(), rect.bottomRight())

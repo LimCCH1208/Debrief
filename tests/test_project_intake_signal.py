@@ -25,6 +25,7 @@ def test_project_intake_signal_respects_reduced_motion(monkeypatch) -> None:
         assert signal.uses_twinkling_star_specks()
         assert signal.uses_rotating_wire_geometry()
         assert signal.uses_quiet_project_intake_runway()
+        assert signal.uses_minimal_project_intake_symbols()
         assert not signal._timer.isActive()
         signal.set_active(False)
         assert signal.accessibleDescription() == "项目接入源场静止: 本地代码 -> AI 痕迹 -> 证据索引 -> 复盘路径"
@@ -104,6 +105,7 @@ def test_drop_zone_uses_project_intake_signal(monkeypatch) -> None:
         assert signal.uses_twinkling_star_specks()
         assert signal.uses_rotating_wire_geometry()
         assert signal.uses_quiet_project_intake_runway()
+        assert signal.uses_minimal_project_intake_symbols()
         assert signal.accessibleName() == "项目拖入接入源场"
         assert signal.accessibleDescription() == "项目文件夹接入后会依次进入本地代码、AI 开发痕迹、证据索引和复盘路径"
         assert zone.accessibleName() == "项目接入空状态"
@@ -144,6 +146,11 @@ def test_project_intake_source_ports_do_not_use_old_round_glow_language() -> Non
     assert "uses_black_field_lumen" in combined
     assert "uses_intake_signal_lumen" in combined
     assert "uses_quiet_project_intake_runway" in combined
+    assert "uses_minimal_project_intake_symbols" in combined
+    assert "PROJECT INTAKE" not in combined
+    assert "LOCAL CODE" not in combined
+    assert "AI TRACE" not in combined
+    assert "REVIEW ROUTE" not in combined
     assert "paint_black_field_lumen" in combined
     assert "paint_twinkling_star_specks" in combined
     assert "paint_rotating_wire_geometry" in combined

@@ -33,11 +33,11 @@ from .visual_helpers import (
 
 
 _DIAGNOSIS_AXES = (
-    ("path", "路径", "PATH"),
-    ("concept", "概念", "CONCEPT"),
-    ("test", "测试", "TEST"),
-    ("arch", "架构", "ARCH"),
-    ("dep", "依赖", "DEP"),
+    ("path", "路径"),
+    ("concept", "概念"),
+    ("test", "测试"),
+    ("arch", "架构"),
+    ("dep", "依赖"),
 )
 
 _SOURCE_CELL_WIDTH = 1180
@@ -2688,6 +2688,9 @@ class _ProjectMemoryRouteStrip(QFrame):
     def uses_source_ports(self) -> bool:
         return True
 
+    def uses_minimal_route_symbols(self) -> bool:
+        return True
+
     def _signature(self) -> str:
         parts = []
         if self._cues:
@@ -2704,15 +2707,22 @@ class _ProjectMemoryRouteStrip(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 1.5, -0.5, -1.5)
 
-        _draw_pixel_text(
+        _paint_micro_source_mark(
             painter,
-            QPointF(rect.left() + 2, rect.top() + 2),
-            "PROJECT TRACE",
-            scale=1,
-            color=_with_alpha(theme.FG_FAINT, 58 if self._compact else 96),
+            QPointF(rect.left() + 2, rect.top()),
+            width=34.0 if self._compact else 42.0,
+            alpha=24 if self._compact else 34,
+            tone=theme.FG_FAINT,
         )
-        metric = f"{len(self._cues):02d} CUES / {len(self._tech):02d} TECH"
+        metric = f"{len(self._cues):02d}/{len(self._tech):02d}"
         metric_size = _pixel_text_size(metric, scale=1)
+        _paint_micro_source_mark(
+            painter,
+            QPointF(rect.right() - metric_size.width() - 46, rect.top()),
+            width=30.0,
+            alpha=18 if self._compact else 26,
+            tone=theme.FG_FAINT,
+        )
         _draw_pixel_text(
             painter,
             QPointF(rect.right() - metric_size.width() - 2, rect.top() + 2),
@@ -2740,7 +2750,7 @@ class _ProjectMemoryRouteStrip(QFrame):
                     _clip_line(signature, 44 if not self._compact else 34),
                 )
 
-        labels = (("FILE", "文件"), ("CUE", "线索"), ("FIX", "修复"), ("LESSON", "课程"))
+        labels = ("文件", "线索", "修复", "课程")
         y = rect.center().y() + (1 if self._compact else 0)
         left = rect.left() + 24
         right = rect.right() - 24
@@ -2771,16 +2781,15 @@ class _ProjectMemoryRouteStrip(QFrame):
         font.setBold(False)
         painter.setFont(font)
         painter.setPen(QPen(_with_alpha(theme.FG_DIM, 124 if not self._compact else 88)))
-        for idx, (code, label) in enumerate(labels):
+        for idx, label in enumerate(labels):
             label_y = rect.bottom() - 13
             if not self._compact:
-                code_size = _pixel_text_size(code, scale=1)
-                _draw_pixel_text(
+                _paint_micro_source_mark(
                     painter,
-                    QPointF(points[idx].x() - code_size.width() / 2, rect.bottom() - 22),
-                    code,
-                    scale=1,
-                    color=_with_alpha(theme.FG_FAINT, 94),
+                    QPointF(points[idx].x() - 13.0, rect.bottom() - 25.0),
+                    width=26.0,
+                    alpha=24 if idx in (1, 2) else 16,
+                    tone=theme.FG_FAINT,
                 )
                 label_y = rect.bottom() - 11
             painter.drawText(
@@ -3199,33 +3208,36 @@ class _ProjectArchiveHeader(QFrame):
         label = self._agent_name or "当前来源"
         self.setAccessibleDescription(f"{label} 的其他复盘线索: {self._count} 个项目")
 
+    def uses_minimal_archive_symbols(self) -> bool:
+        return True
+
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 3.5, -0.5, -2.5)
 
-        _draw_pixel_text(
+        _paint_micro_source_mark(
             painter,
-            QPointF(rect.left() + 10, rect.top() + 7),
-            "PROJECT ARCHIVE",
-            scale=1,
-            color=_with_alpha(theme.FG_FAINT, 92),
+            QPointF(rect.left() + 10, rect.top() + 5),
+            width=48.0,
+            alpha=34,
+            tone=theme.FG_FAINT,
         )
 
-        label = f"{self._agent_name or '当前来源'} / {self._count:02d} MEMORY ROUTES"
+        label = f"{self._agent_name or '当前来源'} / {self._count:02d} 条复盘线索"
         label_font = QFont()
         label_font.setPointSize(11)
         label_font.setBold(True)
         painter.setFont(label_font)
         painter.setPen(_with_alpha(theme.FG, 206))
         painter.drawText(
-            QRectF(rect.left() + 128, rect.top() + 1, min(360, rect.width() * 0.42), rect.height()),
+            QRectF(rect.left() + 86, rect.top() + 1, min(360, rect.width() * 0.42), rect.height()),
             Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft,
             label,
         )
 
-        line_left = rect.left() + 128 + min(360, rect.width() * 0.42) + 18
+        line_left = rect.left() + 86 + min(360, rect.width() * 0.42) + 18
         line_right = rect.right() - 16
         if line_right > line_left + 20:
             rail = QLinearGradient(QPointF(line_left, rect.center().y()), QPointF(line_right, rect.center().y()))
@@ -3263,19 +3275,22 @@ class _DiagnosisReadinessRail(QFrame):
     def uses_source_ports(self) -> bool:
         return True
 
+    def uses_codex_style_header_symbols(self) -> bool:
+        return True
+
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 3.5, -0.5, -2.5)
 
-        labels = ("索引", "缺口", "课程")
+        stages = 3
         left = rect.left() + 18
         right = rect.right() - 18
         y = rect.center().y() - 4
         points = [
-            QPointF(left + (right - left) * index / (len(labels) - 1), y + (2 if index == 1 else 0))
-            for index in range(len(labels))
+            QPointF(left + (right - left) * index / (stages - 1), y + (2 if index == 1 else 0))
+            for index in range(stages)
         ]
         painter.setPen(QPen(QColor(255, 255, 255, 9), 0.46))
         painter.drawLine(points[0], points[-1])
@@ -3290,15 +3305,13 @@ class _DiagnosisReadinessRail(QFrame):
                 tone=QColor(236, 240, 242, 52 if index == 1 else 24),
             )
 
-        font = QFont()
-        font.setPointSize(8)
-        painter.setFont(font)
-        painter.setPen(QPen(_with_alpha(theme.FG_DIM, 104)))
-        for index, label in enumerate(labels):
-            painter.drawText(
-                QRectF(points[index].x() - 28, rect.bottom() - 16, 56, 12),
-                Qt.AlignmentFlag.AlignCenter,
-                label,
+        for index, point in enumerate(points):
+            _paint_micro_source_mark(
+                painter,
+                QPointF(point.x() - 13.0, rect.bottom() - 17.0),
+                width=26.0,
+                alpha=28 if index == 1 else 18,
+                tone=theme.FG_FAINT,
             )
         painter.end()
 
@@ -3455,6 +3468,12 @@ class _DiagnosisLearningField(QFrame):
     def uses_source_ports(self) -> bool:
         return True
 
+    def uses_minimal_diagnosis_symbols(self) -> bool:
+        return True
+
+    def uses_codex_style_diagnosis_symbols(self) -> bool:
+        return True
+
     def showEvent(self, event):  # noqa: N802 - Qt override
         super().showEvent(event)
         self._reduced_motion = theme.reduce_motion_enabled()
@@ -3485,15 +3504,22 @@ class _DiagnosisLearningField(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(1, 3, -1, -3)
 
-        _draw_pixel_text(
+        _paint_micro_source_mark(
             painter,
-            QPointF(rect.left() + 14, rect.top() + 5),
-            "REVIEW FIELD",
-            scale=1,
-            color=_with_alpha(theme.FG_FAINT, 82),
+            QPointF(rect.left() + 14, rect.top() + 3),
+            width=44.0,
+            alpha=32,
+            tone=theme.FG_FAINT,
         )
-        vector = f"VECTOR {sum(self._scores.values()):02d}/25"
+        vector = f"{sum(self._scores.values()):02d}/25"
         vector_size = _pixel_text_size(vector, scale=1)
+        _paint_micro_source_mark(
+            painter,
+            QPointF(rect.right() - vector_size.width() - 62, rect.top() + 3),
+            width=38.0,
+            alpha=22,
+            tone=theme.FG_FAINT,
+        )
         _draw_pixel_text(
             painter,
             QPointF(rect.right() - vector_size.width() - 14, rect.top() + 5),
@@ -3517,11 +3543,11 @@ class _DiagnosisLearningField(QFrame):
         left = rect.left() + 28
         right = rect.right() - 28
         lane_specs = (
-            ("LOCAL CODE", center.y() - radius * 0.66, 0.45),
-            ("AI TRACE", center.y(), 0.72),
-            ("REVIEW ROUTE", center.y() + radius * 0.66, 0.38),
+            (center.y() - radius * 0.66, 0.45),
+            (center.y(), 0.72),
+            (center.y() + radius * 0.66, 0.38),
         )
-        for _label, y, strength in lane_specs:
+        for y, strength in lane_specs:
             lane = QLinearGradient(QPointF(left, y), QPointF(right, y))
             lane.setColorAt(0.0, QColor(255, 255, 255, 0))
             lane.setColorAt(0.20, QColor(255, 255, 255, int(3 + strength * 5)))
@@ -3594,13 +3620,12 @@ class _DiagnosisLearningField(QFrame):
             scale=1,
             color=_with_alpha(theme.FG, 142),
         )
-        sub_size = _pixel_text_size("REVIEW CORE", scale=1)
-        _draw_pixel_text(
+        _paint_micro_source_mark(
             painter,
-            QPointF(center.x() - sub_size.width() / 2, center.y() + 6),
-            "REVIEW CORE",
-            scale=1,
-            color=_with_alpha(theme.FG_FAINT, 96),
+            QPointF(center.x() - 19.0, center.y() + 4.0),
+            width=38.0,
+            alpha=34,
+            tone=theme.FG_FAINT,
         )
 
     def _paint_source_matrix(
@@ -3665,7 +3690,7 @@ class _DiagnosisLearningField(QFrame):
             (0.78, 0.58, "right"),
             (0.50, 0.82, "center"),
         )
-        for index, (key, label, code) in enumerate(_DIAGNOSIS_AXES):
+        for index, (key, label) in enumerate(_DIAGNOSIS_AXES):
             score = self._scores.get(key, 0)
             px, py, side = slots[index]
             point = QPointF(rect.left() + rect.width() * px, rect.top() + rect.height() * py)
@@ -3701,12 +3726,14 @@ class _DiagnosisLearningField(QFrame):
                 QColor(255, 255, 255, 38 + score * 7),
             )
 
-            _draw_pixel_text(
+            mark_width = 27.0 if side != "center" else 30.0
+            mark_x = text_rect.left() if side != "center" else text_rect.center().x() - mark_width / 2
+            _paint_micro_source_mark(
                 painter,
-                QPointF(text_rect.left(), text_rect.top()),
-                code,
-                scale=1,
-                color=_with_alpha(theme.FG_FAINT, 70),
+                QPointF(mark_x, text_rect.top() - 2.0),
+                width=mark_width,
+                alpha=20 + score * 4,
+                tone=theme.FG_FAINT,
             )
             painter.setFont(label_font)
             painter.setPen(_with_alpha(theme.FG if score >= 4 else theme.FG_DIM, 154 if score >= 4 else 112))
@@ -3900,6 +3927,9 @@ class _MemoryIntakeTrace(QFrame):
     def uses_source_ports(self) -> bool:
         return True
 
+    def uses_minimal_intake_symbols(self) -> bool:
+        return True
+
     def showEvent(self, event):  # noqa: N802 - Qt override
         super().showEvent(event)
         self._reduced_motion = theme.reduce_motion_enabled()
@@ -3932,21 +3962,19 @@ class _MemoryIntakeTrace(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 3.5, -0.5, -3.5)
 
-        _draw_pixel_text(
+        _paint_micro_source_mark(
             painter,
-            QPointF(rect.left() + 2, rect.top() + 2),
-            "MEMORY TRACE",
-            scale=1,
-            color=_with_alpha(theme.FG_FAINT, 158),
+            QPointF(rect.left() + 2, rect.top()),
+            width=42.0,
+            alpha=42,
+            tone=theme.FG_FAINT,
         )
-        route = "LOCAL / INDEX / REVIEW"
-        route_size = _pixel_text_size(route, scale=1)
-        _draw_pixel_text(
+        _paint_micro_source_mark(
             painter,
-            QPointF(rect.right() - route_size.width() - 2, rect.top() + 2),
-            route,
-            scale=1,
-            color=_with_alpha(theme.FG_FAINT, 128),
+            QPointF(rect.right() - 44.0, rect.top()),
+            width=42.0,
+            alpha=32,
+            tone=theme.FG_FAINT,
         )
 
         signal_rect = rect.adjusted(10, 16, -10, -5)
@@ -4046,26 +4074,28 @@ class _EmptyMemoryStageRail(QFrame):
     def uses_source_ports(self) -> bool:
         return True
 
+    def uses_minimal_intake_symbols(self) -> bool:
+        return True
+
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 1.5, -0.5, -1.5)
 
-        _draw_pixel_text(
+        _paint_micro_source_mark(
             painter,
-            QPointF(rect.left() + 2, rect.top() + 7),
-            "INTAKE RECEIPT",
-            scale=1,
-            color=QColor(theme.FG_FAINT),
+            QPointF(rect.left() + 2, rect.top() + 5),
+            width=42.0,
+            alpha=36,
+            tone=theme.FG_FAINT,
         )
-        waiting_size = _pixel_text_size("WAITING", scale=1)
-        _draw_pixel_text(
+        _paint_micro_source_mark(
             painter,
-            QPointF(rect.right() - 2 - waiting_size.width(), rect.top() + 7),
-            "WAITING",
-            scale=1,
-            color=QColor(theme.FG_FAINT),
+            QPointF(rect.right() - 44.0, rect.top() + 5),
+            width=42.0,
+            alpha=24,
+            tone=theme.FG_FAINT,
         )
 
         content = rect.adjusted(6, 28, -6, -9)
@@ -4138,11 +4168,7 @@ class EmptyMemoryPanel(QFrame):
         copy = QVBoxLayout()
         copy.setContentsMargins(0, 0, 0, 0)
         copy.setSpacing(10)
-        eyebrow = QLabel("PROJECT MEMORY INTAKE")
-        eyebrow.setStyleSheet(
-            f"background: transparent; color: {theme.FG_FAINT}; "
-            f"font-size: 10px; font-weight: 760;"
-        )
+        eyebrow = _SourceHeaderSymbol(width=58, color=_with_alpha(theme.FG_FAINT, 48))
         copy.addWidget(eyebrow)
 
         self._title = QLabel("把 AI 开发痕迹变成可复盘路线")
@@ -4681,17 +4707,16 @@ class AgentSourceCell(QFrame):
         painter.setPen(QPen(QBrush(rim), 0.30))
         painter.drawRect(rect)
 
-        id_text = f"SRC-{_agent_code(self._agent_id)}"
         id_alpha = 54 if detail else 0
         if id_alpha:
-            _draw_pixel_text(
+            _paint_micro_source_mark(
                 painter,
-                QPointF(rect.left() + 17, rect.top() + 14),
-                id_text,
-                scale=1,
-                color=_with_alpha(theme.FG_FAINT, id_alpha),
+                QPointF(rect.left() + 17, rect.top() + 12),
+                width=34.0,
+                alpha=id_alpha,
+                tone=theme.FG_FAINT,
             )
-        count_text = f"{self._agent.project_count:02d} ROUTES"
+        count_text = f"{self._agent.project_count:02d}"
         count_size = _pixel_text_size(count_text, scale=1)
         count_alpha = 56 if detail else 0
         if count_alpha:
@@ -4798,13 +4823,13 @@ class AgentSourceCell(QFrame):
         )
 
         family = _agent_family_label(self._agent_id)
-        status = "READY" if self._agent.project_count else "WAIT"
-        _draw_pixel_text(
+        status = f"{self._agent.project_count:02d}" if self._agent.project_count else "00"
+        _paint_micro_source_mark(
             painter,
-            QPointF(plane.left() + 8.0, plane.top() + 7.0),
-            "PROFILE",
-            scale=1,
-            color=_with_alpha(theme.FG_FAINT, 60 if lift else 42),
+            QPointF(plane.left() + 8.0, plane.top() + 5.0),
+            width=34.0,
+            alpha=28 if lift else 18,
+            tone=theme.FG_FAINT,
         )
         _draw_pixel_text(
             painter,
@@ -4814,7 +4839,7 @@ class AgentSourceCell(QFrame):
             color=_with_alpha(accent, 68 if lift else 48),
         )
 
-        route_text = f"{self._agent.project_count:02d} ROUTES"
+        route_text = f"{self._agent.project_count:02d}"
         route_size = _pixel_text_size(route_text, scale=1)
         _draw_pixel_text(
             painter,

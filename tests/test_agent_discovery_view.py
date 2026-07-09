@@ -31,6 +31,7 @@ def test_agent_discovery_shows_designed_empty_state(monkeypatch) -> None:
         assert receipt is not None
         assert receipt.accessibleName() == "项目记忆接入凭证"
         assert receipt.uses_source_ports()
+        assert receipt.uses_minimal_intake_symbols()
         assert "agent 记忆" in receipt.accessibleDescription()
         assert view._drop_signal.accessibleName() == "项目拖入接入源场"
         assert view._hero_signal.accessibleName() == "AI 项目记忆源图谱"
@@ -43,6 +44,7 @@ def test_agent_discovery_shows_designed_empty_state(monkeypatch) -> None:
         assert view.uses_quiet_hero_stage()
         assert view.uses_minimal_entry_header_symbol()
         assert view._empty_state._memory_trace.uses_source_ports()
+        assert view._empty_state._memory_trace.uses_minimal_intake_symbols()
         assert "本地项目记忆汇入" in view._hero_signal.accessibleDescription()
         entry_mark = view.findChild(_SourceHeaderSymbol)
         assert entry_mark is not None
@@ -113,10 +115,13 @@ def test_agent_discovery_switches_to_diagnosis_when_project_exists(monkeypatch, 
         assert gate.accessibleName() == "复盘诊断启动门"
         assert gate.uses_source_ports()
         assert dock._rail.uses_source_ports()
+        assert dock._rail.uses_codex_style_header_symbols()
         field = view._diagnosis.findChild(_DiagnosisLearningField)
         assert field is not None
         assert field.accessibleName() == "复盘学习源场核心"
         assert field.uses_source_ports()
+        assert field.uses_minimal_diagnosis_symbols()
+        assert field.uses_codex_style_diagnosis_symbols()
         assert "建议路线" in field.accessibleDescription()
     finally:
         view.close()
@@ -126,10 +131,24 @@ def test_agent_discovery_source_fields_do_not_use_orbit_or_glow_language() -> No
     source = Path("src/debrief/ui/agent_discovery_view.py").read_text(encoding="utf-8")
 
     assert "_DiagnosisLearningField" in source
-    assert "REVIEW FIELD" in source
+    assert "REVIEW FIELD" not in source
     assert "_paint_source_matrix" in source
     assert "_paint_internal_signal" not in source
-    assert "REVIEW CORE" in source
+    assert "REVIEW CORE" not in source
+    assert "VECTOR " not in source
+    assert "LOCAL CODE" not in source
+    assert "AI TRACE" not in source
+    assert "REVIEW ROUTE" not in source
+    assert "PROJECT TRACE" not in source
+    assert "MEMORY TRACE" not in source
+    assert "INTAKE RECEIPT" not in source
+    assert "PROJECT MEMORY INTAKE" not in source
+    assert "PROJECT ARCHIVE" not in source
+    assert "MEMORY ROUTES" not in source
+    assert "CUES /" not in source
+    assert "TECH" not in source
+    assert "SRC-" not in source
+    assert "PROFILE" not in source
     assert "AgentSourceCell" in source
     assert "_draw_debrief_aperture_core" in source
     assert "_paint_source_command_plane" in source
@@ -161,6 +180,12 @@ def test_agent_discovery_source_fields_do_not_use_orbit_or_glow_language() -> No
     assert "uses_minimal_hero_source_field" in source
     assert "uses_minimal_entry_header_symbol" in source
     assert "uses_codex_style_header_symbol" in source
+    assert "uses_codex_style_header_symbols" in source
+    assert "uses_minimal_diagnosis_symbols" in source
+    assert "uses_codex_style_diagnosis_symbols" in source
+    assert "uses_minimal_route_symbols" in source
+    assert "uses_minimal_intake_symbols" in source
+    assert "uses_minimal_archive_symbols" in source
     assert "uses_reference_scale_command_slabs" in source
     assert "uses_readable_graphite_source_slabs" in source
     assert "uses_premium_protocol_portrait" in source
@@ -299,6 +324,7 @@ def test_project_memory_route_exposes_memory_index_strip(monkeypatch, tmp_path) 
         assert "建议路线" in strip.accessibleDescription()
         assert "src / Python" in strip._signature()
         assert strip.uses_source_ports()
+        assert strip.uses_minimal_route_symbols()
         assert gate.uses_source_ports()
         assert 40 <= strip.minimumHeight() <= 44
     finally:
@@ -655,5 +681,6 @@ def test_agent_discovery_project_archive_header_exposes_count(monkeypatch, tmp_p
         assert header.isVisible()
         assert header.accessibleName() == "项目记忆归档标题"
         assert "1 个项目" in header.accessibleDescription()
+        assert header.uses_minimal_archive_symbols()
     finally:
         view.close()
