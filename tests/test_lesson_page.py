@@ -17,8 +17,8 @@ def test_stepper_bar_checkpoint_states(monkeypatch) -> None:
 
     try:
         assert stepper.accessibleName() == "课程复盘检查点"
-        assert stepper.accessibleDescription() == "当前检查点: 理解讲解与项目证据"
-        assert stepper._caption.text() == "当前检查点: 理解讲解与项目证据"
+        assert stepper.accessibleDescription() == "当前检查点: 理解复盘路线与项目证据"
+        assert stepper._caption.text() == "当前检查点: 理解复盘路线与项目证据"
         assert isinstance(stepper._nodes[0]._port, _CheckpointSourcePort)
         assert stepper._nodes[0].accessibleName() == "课程检查点 01: 理解"
         assert stepper._nodes[0]._port.accessibleName() == "课程 source-port 检查点 01"
@@ -240,7 +240,7 @@ def test_code_ref_bar_exposes_material_evidence_coordinate(monkeypatch) -> None:
         assert bar._line_label.full_text == "src/debrief/app.py"
         assert bar._line_node.text() == "L12,18"
         assert bar._line_node.accessibleName() == "代码证据行号源节点"
-        assert bar._route_label.text() == "代码证据 → 讲解 → 复盘"
+        assert bar._route_label.text() == "代码证据 → 复盘路线 → 练习"
         assert bar._why_label is not None
         assert bar._why_label.text() == "项目入口把用户代码交给复盘流程"
         assert round(bar._signal, 2) == 0.16
@@ -387,7 +387,7 @@ def test_paragraph_review_command_emits_paragraph(monkeypatch) -> None:
     try:
         assert isinstance(widget._review_btn, _ParagraphReviewCommandButton)
         assert widget._review_btn.text() == "复盘这一段"
-        assert widget._review_btn.accessibleName() == "复盘这一段讲解"
+        assert widget._review_btn.accessibleName() == "复盘这一段内容"
         assert widget._review_btn.uses_source_port()
         assert widget.uses_hover_reveal_review_command()
         assert not widget._review_btn.isVisible()
@@ -747,9 +747,9 @@ def test_lesson_page_retry_capped_uses_assist_field(monkeypatch) -> None:
         assert page._assist_field is not None
         assert page._assist_field.accessibleName() == "卡点求助交接源场"
         assert "卡了 2 道题" in page._assist_field._body.text()
-        assert page._assist_field._ask_btn.text() == "讲清思路"
+        assert page._assist_field._ask_btn.text() == "梳理思路"
         assert isinstance(page._assist_field._ask_btn, _LessonCommandButton)
-        assert page._assist_field._ask_btn.accessibleName() == "讲解卡住的题目与证据"
+        assert page._assist_field._ask_btn.accessibleName() == "复盘卡住的题目与证据"
         assert page._assist_field._ask_btn.uses_source_port()
         assert page._assist_field._path.uses_source_ports()
         assert "#FFFFFF" not in page._assist_field._ask_btn.styleSheet()

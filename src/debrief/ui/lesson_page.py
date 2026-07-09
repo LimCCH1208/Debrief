@@ -742,7 +742,7 @@ class _ParagraphWidget(_SourceFieldFrame):
         btn_row.setContentsMargins(0, 0, 0, 0)
         btn_row.addStretch(1)
         self._review_btn = _ParagraphReviewCommandButton("复盘这一段")
-        self._review_btn.setAccessibleName("复盘这一段讲解")
+        self._review_btn.setAccessibleName("复盘这一段内容")
         self._review_btn.clicked.connect(self._on_review_clicked)
         btn_row.addWidget(self._review_btn)
         self._v.addLayout(btn_row)
@@ -996,7 +996,7 @@ class _CodeRefBar(QFrame):
         self._line_node.setToolTip(f"{file}:{line_text}")
         code_row.addWidget(self._line_node, 0, Qt.AlignmentFlag.AlignVCenter)
         copy.addLayout(code_row)
-        self._route_label = QLabel("代码证据 → 讲解 → 复盘")
+        self._route_label = QLabel("代码证据 → 复盘路线 → 练习")
         self._route_label.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 10px;")
         self._route_label.setMinimumWidth(0)
         self._route_label.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
@@ -2162,13 +2162,13 @@ class _StepperBar(QFrame):
     """Static repair checkpoint rail for a lesson."""
 
     STEPS = [
-        ("理解", "读讲解和证据"),
+        ("理解", "读复盘和证据"),
         ("验证", "做例题校准"),
         ("归档", "写回项目记忆"),
     ]
 
     CAPTIONS = [
-        "当前检查点: 理解讲解与项目证据",
+        "当前检查点: 理解复盘路线与项目证据",
         "当前检查点: 用练习验证概念",
         "当前检查点: 归档这一课的知识路径",
     ]
@@ -2714,7 +2714,7 @@ class _LessonCockpit(_SourceFieldFrame):
         tiles.addWidget(self._objective_runway)
         tiles.addWidget(_CockpitTile("本节修复", concepts, tone="mint"))
         tiles.addWidget(_CockpitTile("入口线索", ref_text, tone="accent"))
-        tiles.addWidget(_CockpitTile("完成条件", "理解讲解, 定位用法, 完成练习后归档。", tone="amber"))
+        tiles.addWidget(_CockpitTile("完成条件", "理解复盘路线, 定位用法, 完成练习后归档。", tone="amber"))
         console.addLayout(tiles, 2)
         root.addLayout(console)
 
@@ -3118,15 +3118,15 @@ class _LessonAssistField(_SourceFieldFrame):
         actions.setContentsMargins(0, 0, 0, 0)
         actions.addStretch(1)
 
-        self._ask_btn = _LessonCommandButton("讲清思路", mode="assist")
-        self._ask_btn.setAccessibleName("讲解卡住的题目与证据")
+        self._ask_btn = _LessonCommandButton("梳理思路", mode="assist")
+        self._ask_btn.setAccessibleName("复盘卡住的题目与证据")
         self._ask_btn.clicked.connect(self.ask_requested.emit)
         actions.addWidget(self._ask_btn)
         root.addLayout(actions)
         self.set_message(message)
 
     def set_message(self, message: str) -> None:
-        clean = (message or "这道题已经卡住，可以让 AI 直接讲解思路。").strip()
+        clean = (message or "这道题已经卡住，可以让 AI 梳理复盘思路。").strip()
         self._body.setText(clean)
         self.setAccessibleDescription(clean)
 
@@ -3253,9 +3253,9 @@ class _LessonEmptyPathField(_SourceFieldFrame):
         clean_message = (message or "").strip()
         if clean_message:
             stop = "" if clean_message.endswith(("。", "！", "？", ".", "!", "?")) else "。"
-            body = f"{clean_message}{stop}debrief 会把讲解、代码证据和练习验证接成一条复盘路径。"
+            body = f"{clean_message}{stop}debrief 会把课程复盘、代码证据和练习验证接成一条复盘路径。"
         else:
-            body = "从左侧课程路径选择一个节点，debrief 会把讲解、代码证据和练习验证接成一条复盘路径。"
+            body = "从左侧课程路径选择一个节点，debrief 会把课程复盘、代码证据和练习验证接成一条复盘路径。"
         self._body = QLabel(body)
         self._body.setWordWrap(True)
         self._body.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 13px; line-height: 150%;")
@@ -3269,7 +3269,7 @@ class _LessonEmptyPathField(_SourceFieldFrame):
         rows.setSpacing(10)
         for label, value in (
             ("来源", "左侧课程路径"),
-            ("内容", "讲解 · 代码证据 · 例题"),
+            ("内容", "课程复盘 · 代码证据 · 例题"),
             ("下一步", "选择课程节点进入复盘"),
         ):
             item = QVBoxLayout()
@@ -3573,7 +3573,7 @@ class LessonPage(QWidget):
         self._v.addWidget(cockpit)
         self._fade_in(cockpit, duration_ms=260)
 
-        # Step 2h.B: 3 步 stepper, 默认第 1 步「看讲解」高亮
+        # Step 2h.B: 3 步 stepper, 默认第 1 步「理解复盘」高亮
         self._stepper = _StepperBar()
         self._v.addWidget(self._stepper)
 
