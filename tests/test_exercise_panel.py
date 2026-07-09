@@ -48,6 +48,9 @@ def test_exercise_panel_updates_verification_states(monkeypatch) -> None:
         assert panel._output_empty._signal.uses_quiet_practice_workspace()
         assert panel._output_empty._signal.uses_calm_practice_console()
         assert panel._output_empty._title.text() == "等待沙箱验证"
+        assert panel._output_empty.uses_practice_consolidation_route_copy()
+        assert "练习固化" in panel._output_empty._detail.text()
+        assert "可固化证据" in panel._output_empty._body.text()
         assert isinstance(panel._sandbox_bench, _PracticeSandboxBench)
         assert panel._sandbox_bench.uses_source_ports()
         assert panel._sandbox_bench.uses_motion_accents()
@@ -260,6 +263,10 @@ def test_exercise_panel_source_ports_do_not_use_round_visual_language() -> None:
     assert "uses_motion_accents" in source
     assert "uses_quiet_practice_workspace" in source
     assert "uses_calm_practice_console" in source
+    assert "uses_practice_consolidation_route_copy" in source
+    assert "代码\", \"沙箱\", \"固化" in source
+    assert "可固化证据" in source
+    assert "练习固化" in source
     assert "_paint_source_scan_lines" not in source
     assert "uses_source_ports" in source
     assert "del corner" not in source

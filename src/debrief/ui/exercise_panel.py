@@ -931,7 +931,7 @@ class _PracticeOutputSignal(QWidget):
 class _PracticeOutputEmptySignal(QWidget):
     """Static sandbox-intake signal for the practice output well."""
 
-    _STEPS = ("代码", "沙箱", "输出")
+    _STEPS = ("代码", "沙箱", "固化")
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -1109,8 +1109,8 @@ class _PracticeOutputEmptyField(QFrame):
     _COPY = {
         "idle": (
             "等待沙箱验证",
-            "写一小段 Python，再运行验证。debrief 会把输出、退出码和耗时整理成证据。",
-            "代码证据 -> 隔离沙箱 -> 运行收据",
+            "写一小段 Python，再运行验证。debrief 会把输出、退出码和耗时整理成可固化证据。",
+            "代码证据 -> 隔离沙箱 -> 练习固化",
         ),
         "empty": (
             "还没有可运行代码",
@@ -1120,7 +1120,7 @@ class _PracticeOutputEmptyField(QFrame):
         "syntax": (
             "先修复语法再运行",
             "当前代码还没有通过静态语法检查，修复后输出区会恢复为沙箱验证入口。",
-            "语法修复 -> 隔离沙箱 -> 运行收据",
+            "语法修复 -> 隔离沙箱 -> 练习固化",
         ),
     }
 
@@ -1143,7 +1143,7 @@ class _PracticeOutputEmptyField(QFrame):
         self._status_node.setAccessibleName("练习输出状态源节点")
         self._status_node.setStyleSheet(_source_status_qss())
         top.addWidget(self._status_node, 0)
-        self._detail = QLabel("代码证据 -> 隔离沙箱 -> 运行收据")
+        self._detail = QLabel("代码证据 -> 隔离沙箱 -> 练习固化")
         self._detail.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 11px; font-family: {theme.FONT_MONO};")
         top.addWidget(self._detail, 0)
         top.addStretch(1)
@@ -1184,6 +1184,9 @@ class _PracticeOutputEmptyField(QFrame):
         return True
 
     def uses_calm_practice_console(self) -> bool:
+        return True
+
+    def uses_practice_consolidation_route_copy(self) -> bool:
         return True
 
     def set_animation_phase(self, phase: float) -> None:
