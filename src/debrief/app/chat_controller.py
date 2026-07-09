@@ -2,7 +2,7 @@
 
 从 MainWindow 抽出来. 三个主入口:
 - on_user_question: 用户在输入框打字 → free 模式
-- on_explain_line_requested: 「解释第 N 行」按钮 → anchor 模式 (≤110 字 3 段)
+- on_replay_line_requested: 「复盘第 N 行」按钮 → anchor 模式 (≤110 字 3 段)
 - on_expansion_requested: 概念展开面板 → free + 预定 prompt
 """
 from __future__ import annotations
@@ -74,9 +74,13 @@ class ChatController:
         """输入框打字 → 自由对话 (5-10 句话)."""
         self.send_to_llm(question, mode="free")
 
+    def on_replay_line_requested(self, line: int) -> None:
+        """「复盘第 N 行」按钮 → anchor 模式."""
+        self.send_to_llm(f"复盘第 {line} 行", mode="anchor")
+
     def on_explain_line_requested(self, line: int) -> None:
-        """「解释第 N 行」按钮 → anchor 模式."""
-        self.send_to_llm(f"解释第 {line} 行", mode="anchor")
+        """Compatibility shim for older signal wiring; sends replay language."""
+        self.on_replay_line_requested(line)
 
     def on_expansion_requested(self, kind: str) -> None:
         """Concept expansion card choice -> preset prompt + free mode."""
@@ -97,7 +101,7 @@ class ChatController:
 
         mode:
           - "free" (默认 5-10 句)
-          - "anchor" (≤110 字 3 段, 「解释第 N 行」按钮用)
+          - "anchor" (≤110 字 3 段, 「复盘第 N 行」按钮用)
         用户气泡由 chat_panel (input 提交) 或 caller 显式添加.
         """
         mw = self._mw

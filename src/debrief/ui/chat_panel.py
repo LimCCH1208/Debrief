@@ -1480,7 +1480,7 @@ class ChatPanel(QWidget):
     """
     user_sent = Signal(str)                 # 用户输入了复盘线索
     assistant_finished = Signal(str)        # 完整回复
-    explain_line_requested = Signal(int)    # 「复盘第 N 行」按钮 — main_window 用这条触发 anchor 模式
+    explain_line_requested = Signal(int)    # legacy signal name; 「复盘第 N 行」按钮触发 anchor 模式
     expansion_requested = Signal(str)       # 3 按钮 — kind: principle/alternatives/if_not
 
     def __init__(self, parent=None):
@@ -1875,7 +1875,7 @@ class ChatPanel(QWidget):
         self._input.setPlaceholderText("把复盘线索绑定到这行代码，Enter 发送，Shift+Enter 换行")
 
     def _on_quick_btn_clicked(self) -> None:
-        """按钮点击: 发 explain_line_requested 信号, main_window 用 anchor 模式调 LLM."""
+        """按钮点击: 发 legacy explain_line_requested 信号, main_window 用 anchor 模式调 LLM."""
         if self._current_line is None:
             return  # disabled 状态下不该走到这里, 兜底
         self._append_replay_entry("user", f"复盘第 {self._current_line} 行")
