@@ -26,7 +26,7 @@ def test_chat_panel_composer_scope_and_send(monkeypatch) -> None:
 
     try:
         assert panel._composer_scope.text() == "未绑定代码"
-        assert panel._input.placeholderText() == "先在左侧选择代码证据，再输入复盘提问"
+        assert panel._input.placeholderText() == "先在左侧选择代码证据，再输入复盘线索"
         assert panel._input.accessibleName() == "代码证据复盘输入框"
         assert panel._input.uses_evidence_review_prompt()
         assert isinstance(panel._composer, _ChatComposerFrame)
@@ -90,9 +90,9 @@ def test_chat_panel_composer_scope_and_send(monkeypatch) -> None:
         assert panel._quick_btn.isEnabled()
         assert panel._quick_btn.accessibleName() == "复盘第 12 行"
         assert panel._composer.accessibleDescription() == "输入台已绑定第 12 行代码证据"
-        assert panel._composer_route.accessibleDescription() == "第 12 行代码证据 -> 复盘提问 -> AI 讲解"
+        assert panel._composer_route.accessibleDescription() == "第 12 行代码证据 -> 复盘线索 -> AI 复盘"
         assert panel._input_shell.accessibleDescription() == "输入已绑定第 12 行代码证据"
-        assert panel._input.placeholderText() == "把复盘提问绑定到这行代码，Enter 发送，Shift+Enter 换行"
+        assert panel._input.placeholderText() == "把复盘线索绑定到这行代码，Enter 发送，Shift+Enter 换行"
 
         panel._input.setPlainText("为什么这里要 await？")
         panel._submit_input_text()
@@ -209,7 +209,7 @@ def test_chat_panel_empty_reply_uses_recovery_source_article(monkeypatch) -> Non
         assert "REPLAY SOURCE / ERR" in plain
         assert "复盘未形成" in plain
         assert "AI 这次没有返回可读内容" in plain
-        assert "代码证据 → 复盘提问 → 复盘" in plain
+        assert "代码证据 → 复盘线索 → 复盘" in plain
         assert "(AI 这次没生成回复" not in plain
         assert not panel._thinking_signal.isVisible()
     finally:
@@ -240,10 +240,10 @@ def test_chat_panel_replay_thread_uses_source_articles(monkeypatch) -> None:
         assert "REPLAY SOURCE / AI" in plain
         assert "EVIDENCE - CUE - REVIEW" in plain
         assert "CODE - QUESTION - REVIEW" not in plain
-        assert "复盘提问" in plain
+        assert "复盘线索" in plain
         assert "绑定代码证据 · 第 12 行" in plain
         assert "AI 复盘草稿" in plain
-        assert "代码证据 → 推理 → 练习固化" in plain
+        assert "代码证据 → 复盘线索 → 练习固化" in plain
         assert "因为后面的逻辑需要已完成的结果。" in plain
     finally:
         panel.close()
@@ -368,10 +368,12 @@ def test_chat_panel_replay_signal_uses_hard_source_trace_language() -> None:
     assert "uses_quiet_replay_teaching_surface" in source
     assert "uses_cursor_scale_micro_symbols" in source
     assert "uses_evidence_review_prompt" in source
-    assert "把复盘提问绑定到这行代码" in source
+    assert "把复盘线索绑定到这行代码" in source
     assert "代码证据复盘输入框" in source
     assert "EVIDENCE - CUE - REVIEW" in source
-    assert "复盘提问 -> AI 讲解" in source
+    assert "复盘线索 -> AI 复盘" in source
+    assert "复盘提问" not in source
+    assert "AI 讲解" not in source
     assert "REPLAY SOURCE /" in source
     assert "add_user_replay_entry" in source
     assert "insertTable(1, 1" in source
