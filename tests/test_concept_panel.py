@@ -40,7 +40,9 @@ def test_concept_panel_ledger_counts_and_signals(monkeypatch) -> None:
         assert panel._empty_state._trace.uses_twinkling_star_specks()
         assert panel._empty_state._trace.uses_rotating_wire_geometry()
         assert panel._empty_state._title.text() == "等待第一条概念证据"
-        assert "代码证据 → AI 解释 → 可复习索引" in panel._empty_state._detail.text()
+        assert "代码证据 → 复盘路线 → 可复习索引" in panel._empty_state._detail.text()
+        assert "复盘线索" in panel._empty_state._body.text()
+        assert panel._empty_state.uses_concept_replay_route_copy()
         assert not panel._list.isVisible()
         assert isinstance(panel._list_shell, _ConceptLedgerShell)
         assert not panel._list_shell.isVisible()
@@ -141,6 +143,10 @@ def test_concept_panel_source_ports_do_not_use_round_visual_language() -> None:
     assert "paint_rotating_wire_geometry" in source
     assert "uses_twinkling_star_specks" in source
     assert "uses_rotating_wire_geometry" in source
+    assert "uses_concept_replay_route_copy" in source
+    assert "代码证据 → 复盘路线 → 可复习索引" in source
+    assert "复盘线索" in source
+    assert "AI 解释" not in source
 
 
 def test_concept_panel_ambient_respects_reduce_motion(monkeypatch) -> None:

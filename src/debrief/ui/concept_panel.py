@@ -525,7 +525,7 @@ class _ConceptSeedTrace(QWidget):
         self.setMinimumHeight(64)
         self.setMaximumHeight(74)
         self.setAccessibleName("概念证据接入源场")
-        self.setToolTip("代码证据、AI 解释和复习索引的接入状态")
+        self.setToolTip("代码证据、复盘路线和复习索引的接入状态")
         self.setStyleSheet("background: transparent;")
 
     def uses_source_ports(self) -> bool:
@@ -587,7 +587,7 @@ class _ConceptSeedTrace(QWidget):
             alpha=6,
         )
 
-        labels = ["代码", "解释", "索引"]
+        labels = ["代码", "复盘", "索引"]
         tones = [theme.DEBT_MUTED, theme.DEBT_PRIMARY, theme.STATUS_MASTERED]
         left = rect.left() + rect.width() * 0.16
         right = rect.right() - rect.width() * 0.16
@@ -675,7 +675,7 @@ class _ConceptEmptyState(QFrame):
         self._title.setStyleSheet(f"color: {theme.FG}; font-size: 13px; font-weight: 750;")
         root.addWidget(self._title)
 
-        self._body = QLabel("选中一行代码并生成复盘解释，术语会进入待学、学习中、已掌握账本。")
+        self._body = QLabel("选中一行代码并生成复盘线索，术语会进入待学、学习中、已掌握账本。")
         self._body.setWordWrap(True)
         self._body.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 11px;")
         root.addWidget(self._body)
@@ -683,7 +683,7 @@ class _ConceptEmptyState(QFrame):
         self._trace = _ConceptSeedTrace()
         root.addWidget(self._trace)
 
-        self._detail = QLabel("代码证据 → AI 解释 → 可复习索引")
+        self._detail = QLabel("代码证据 → 复盘路线 → 可复习索引")
         self._detail.setWordWrap(True)
         self._detail.setStyleSheet(
             f"color: {theme.FG_FAINT}; font-size: 10px; "
@@ -698,6 +698,9 @@ class _ConceptEmptyState(QFrame):
         return True
 
     def uses_rotating_wire_geometry(self) -> bool:
+        return True
+
+    def uses_concept_replay_route_copy(self) -> bool:
         return True
 
     def set_animation_phase(self, phase: float) -> None:
@@ -939,7 +942,7 @@ class _ConceptLedgerShell(QFrame):
 
 class ConceptPanel(QWidget):
     concept_clicked = Signal(int, str)         # 单击: 跳代码出处
-    concept_ask_ai = Signal(int, str)          # 双击: 让右边 AI 解释这个概念
+    concept_ask_ai = Signal(int, str)          # 双击: 让右边生成这条概念的复盘线索
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -968,7 +971,7 @@ class ConceptPanel(QWidget):
         title.setToolTip(
             "复盘代码时，提到的关键术语会出现在这里。\n"
             "待学：你大概率还没真正理解\n"
-            "学习中：刚被 AI 解释过\n"
+            "学习中：刚形成复盘线索\n"
             "已掌握：自己点过"
         )
         subtitle = QLabel("把代码证据沉淀成可复盘知识坐标")
@@ -984,7 +987,7 @@ class ConceptPanel(QWidget):
         header.addWidget(self._count_label)
         layout.addLayout(header)
 
-        hint = QLabel("点概念跳到代码证据，双击生成复盘解释和记忆线索")
+        hint = QLabel("点概念跳到代码证据，双击生成复盘路线和记忆线索")
         hint.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 11px;")
         hint.setWordWrap(True)
         layout.addWidget(hint)
