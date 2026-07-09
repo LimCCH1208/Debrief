@@ -168,6 +168,8 @@ def test_agent_discovery_source_fields_do_not_use_orbit_or_glow_language() -> No
     assert "uses_agent_brand_avatars" in source
     assert "uses_compact_entry_icon_dock" in source
     assert "uses_icon_only_entry_header" in source
+    assert "uses_compact_brand_icon_source_rows" in source
+    assert "uses_no_left_source_portrait_block" in source
     assert "_draw_debrief_aperture_core" in source
     assert "_paint_source_command_plane" in source
     assert "_paint_source_lattice" in source
@@ -210,6 +212,9 @@ def test_agent_discovery_source_fields_do_not_use_orbit_or_glow_language() -> No
     assert '"LOCAL", 0.50' not in source
     assert "把 AI 开发记忆接成" not in source
     assert "接入任意 AI agent、IDE 轨迹或本地项目" not in source
+    assert "top.addWidget(self._glyph)" not in source
+    assert "self._glyph = _AgentGlyph(agent.id)" not in source
+    assert "_SOURCE_GLYPH_WIDTH + 76.0" not in source
     assert "mission control" not in source
     assert "uses_reference_scale_command_slabs" in source
     assert "uses_readable_graphite_source_slabs" in source
@@ -394,14 +399,15 @@ def test_agent_source_cell_exposes_source_rail(monkeypatch, tmp_path) -> None:
         avatar = cell.findChild(_AgentBrandAvatar)
         ring = cell.findChild(_AgentProjectCountRing)
         assert rail is not None
-        assert glyph is not None
+        assert glyph is None
         assert avatar is not None
         assert ring is not None
         assert cell.width() == 1180
         assert cell.height() == 236
         assert cell.uses_expanded_source_tile()
         assert cell.uses_single_column_source_runway()
-        assert cell.uses_reference_scale_source_portrait()
+        assert cell.uses_compact_brand_icon_source_rows()
+        assert cell.uses_no_left_source_portrait_block()
         assert cell.uses_three_row_memory_queue()
         assert cell.uses_live_memory_queue()
         assert cell.uses_contextual_detail_reveal()
@@ -427,39 +433,6 @@ def test_agent_source_cell_exposes_source_rail(monkeypatch, tmp_path) -> None:
             "name": "debrief",
             "date": "2026-07-06",
         }
-        assert glyph.accessibleName() == "claude_code AI 记忆源节点"
-        assert "点阵源栅格" in glyph.accessibleDescription()
-        assert "掠光黑场" in glyph.accessibleDescription()
-        assert "背光孔径" in glyph.accessibleDescription()
-        assert "微型协议切片" in glyph.accessibleDescription()
-        assert "校准线" in glyph.accessibleDescription()
-        assert glyph.width() == 246
-        assert glyph.uses_source_ports()
-        assert glyph.uses_source_lattice()
-        assert glyph.uses_grazing_light_field()
-        assert glyph.uses_source_portrait()
-        assert glyph.uses_reference_scale_source_portrait()
-        assert glyph.uses_wire_volume_marker()
-        assert glyph.uses_protocol_signature()
-        assert glyph.uses_high_contrast_identity_plane()
-        assert glyph.uses_signature_gene_lanes()
-        assert glyph.uses_edge_lit_protocol_portrait()
-        assert glyph.uses_dimensional_aperture_field()
-        assert glyph.uses_protocol_rangefinder()
-        assert glyph.uses_protocol_micro_tessellation()
-        assert glyph.uses_edge_lit_signature_lens()
-        assert glyph.uses_backlit_agent_aperture()
-        assert glyph.uses_aperture_stage_lumen()
-        assert glyph.uses_single_source_focus_beam()
-        assert glyph.uses_black_field_lumen()
-        assert glyph.uses_protocol_genome_weave()
-        assert glyph.uses_source_recognition_plane()
-        assert glyph.uses_twinkling_star_specks()
-        assert glyph.uses_rotating_wire_geometry()
-        assert glyph.uses_restrained_source_signature()
-        assert glyph.uses_quiet_source_glyph_system()
-        assert glyph.uses_premium_protocol_portrait()
-        assert glyph.uses_cursor_scale_micro_symbols()
         assert avatar.accessibleName() == "Claude Code Agent 头像标记"
         assert avatar.width() == 34
         assert avatar.height() == 34
@@ -476,10 +449,6 @@ def test_agent_source_cell_exposes_source_rail(monkeypatch, tmp_path) -> None:
         assert rail.accessibleName() == "AI 来源项目索引线"
         assert rail.uses_source_ports()
         assert "可选择" in rail.accessibleDescription()
-        glyph.set_hovered(True)
-        assert glyph._hovered
-        glyph.set_hovered(False)
-        assert not glyph._hovered
         cell.set_animation_phase(1.2)
         assert round(cell._phase, 1) == 1.2
         cell.set_active(True)
@@ -496,6 +465,7 @@ def test_agent_source_cell_uses_extensible_agent_profiles(monkeypatch, tmp_path)
 
     from debrief.ui.agent_discovery_view import (
         AgentSourceCell,
+        _AgentBrandAvatar,
         _AgentGlyph,
         _agent_accent,
         _agent_blurb,
@@ -564,9 +534,12 @@ def test_agent_source_cell_uses_extensible_agent_profiles(monkeypatch, tmp_path)
         assert "记忆队列 qoder-lab" in cell.accessibleDescription()
         assert "最近 2026-07-08" in cell.accessibleDescription()
         assert cell.memory_queue_snapshot()[0]["name"] == "qoder-lab"
-        glyph = cell.findChild(_AgentGlyph)
-        assert glyph is not None
+        avatar = cell.findChild(_AgentBrandAvatar)
+        assert avatar is not None
+        assert cell.findChild(_AgentGlyph) is None
+        glyph = _AgentGlyph("qoder")
         assert glyph.uses_named_agent_protocol_signature()
+        glyph.close()
     finally:
         cell.close()
 

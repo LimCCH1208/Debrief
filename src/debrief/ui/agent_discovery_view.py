@@ -44,6 +44,8 @@ _SOURCE_CELL_WIDTH = 1180
 _SOURCE_CELL_HEIGHT = 236
 _SOURCE_GLYPH_WIDTH = 246
 _SOURCE_GLYPH_HEIGHT = 154
+_SOURCE_ICON_COLUMN_WIDTH = 54
+_SOURCE_ROW_ROUTE_LEFT = 150.0
 _IDE_PROTOCOL_SIGNATURES = {"qoder", "zcode", "trae", "windsurf", "zed", "augment", "void", "pearai", "kiro"}
 _TERMINAL_PROTOCOL_SIGNATURES = {"aider", "opencode", "gemini_cli", "crush"}
 _TASK_PROTOCOL_SIGNATURES = {"cline", "roo_code", "devin", "jules", "replit_agent"}
@@ -4789,9 +4791,7 @@ class AgentSourceCell(QFrame):
 
         top = QHBoxLayout()
         top.setContentsMargins(0, 0, 0, 0)
-        top.setSpacing(34)
-        self._glyph = _AgentGlyph(agent.id)
-        top.addWidget(self._glyph)
+        top.setSpacing(18)
 
         name_box = QVBoxLayout()
         name_box.setContentsMargins(0, 0, 0, 0)
@@ -4856,7 +4856,10 @@ class AgentSourceCell(QFrame):
     def uses_single_column_source_runway(self) -> bool:
         return True
 
-    def uses_reference_scale_source_portrait(self) -> bool:
+    def uses_compact_brand_icon_source_rows(self) -> bool:
+        return True
+
+    def uses_no_left_source_portrait_block(self) -> bool:
         return True
 
     def uses_three_row_memory_queue(self) -> bool:
@@ -5007,7 +5010,7 @@ class AgentSourceCell(QFrame):
         painter.setBrush(QBrush(band))
         painter.drawRect(upper_band)
 
-        command_column = QRectF(rect.left() + 22, rect.top() + 20, _SOURCE_GLYPH_WIDTH + 32.0, rect.height() - 62)
+        command_column = QRectF(rect.left() + 20, rect.top() + 22, _SOURCE_ICON_COLUMN_WIDTH, rect.height() - 66)
         column_wash = QLinearGradient(command_column.topLeft(), command_column.bottomRight())
         column_wash.setColorAt(0.0, QColor(255, 255, 255, 1 if detail else 0))
         column_wash.setColorAt(0.48, _with_alpha(accent, 1 if detail else 0))
@@ -5144,9 +5147,9 @@ class AgentSourceCell(QFrame):
         field_phase: float,
     ) -> None:
         plane = QRectF(
-            rect.left() + _SOURCE_GLYPH_WIDTH + 76.0,
+            rect.left() + _SOURCE_ROW_ROUTE_LEFT,
             rect.top() + 116.0,
-            rect.width() - _SOURCE_GLYPH_WIDTH - 120.0,
+            rect.width() - _SOURCE_ROW_ROUTE_LEFT - 44.0,
             48.0,
         )
         if plane.width() < 190:
@@ -5217,7 +5220,7 @@ class AgentSourceCell(QFrame):
             color=_with_alpha(accent if self._agent.project_count else theme.FG_DIM, 70 if lift else 46),
         )
 
-        left_anchor = QPointF(rect.left() + _SOURCE_GLYPH_WIDTH + 38.0, plane.center().y())
+        left_anchor = QPointF(rect.left() + _SOURCE_ICON_COLUMN_WIDTH + 42.0, plane.center().y())
         bridge = QLinearGradient(left_anchor, QPointF(plane.left(), plane.center().y()))
         bridge.setColorAt(0.0, QColor(255, 255, 255, 0))
         bridge.setColorAt(0.72, QColor(246, 248, 250, 7 if lift else 3))
@@ -5256,7 +5259,7 @@ class AgentSourceCell(QFrame):
         lift: bool,
     ) -> None:
         queue_rect = QRectF(rect.right() - 258.0, rect.bottom() - 104.0, 222.0, 66.0)
-        if queue_rect.left() < rect.left() + _SOURCE_GLYPH_WIDTH + 118.0:
+        if queue_rect.left() < rect.left() + _SOURCE_ROW_ROUTE_LEFT + 118.0:
             return
 
         painter.save()
