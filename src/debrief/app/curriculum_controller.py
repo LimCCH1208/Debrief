@@ -520,7 +520,7 @@ class CurriculumController:
                     f"我在学「{spec.title}」, 想接着问点东西"
                 )
 
-    # Step 2m: 段落 inline review chat — 不切屏, 直接在 lesson 段落下面流式答
+    # Step 2m: 段落 inline review 短复盘 — 不切屏, 直接在 lesson 段落下面流式答
     def on_inline_review_submitted(
         self,
         lesson_title: str,
@@ -529,7 +529,7 @@ class CurriculumController:
         question: str,
         widget,
     ) -> None:
-        """LessonPage 里某段下方提问 → 走 chat_controller.send_inline_review 流式回答.
+        """LessonPage 里某段下方复盘线索 → 走 chat_controller.send_inline_review 流式短复盘.
 
         widget 是 InlineReviewWidget 引用, callback 直接挂它的 slot.
         widget 删了再被 callback 调时, Qt 信号自动 disconnect, 拿到 dead C++

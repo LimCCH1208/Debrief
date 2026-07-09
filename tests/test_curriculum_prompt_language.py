@@ -28,3 +28,38 @@ def test_retry_prompt_uses_replay_content_language() -> None:
     assert "课程复盘里同款用法的变体" in prompt
     assert "这节课的讲解内容" not in prompt
     assert "答案必须能从讲解里推出来" not in prompt
+
+
+def test_inline_review_prompt_uses_replay_cue_language() -> None:
+    from debrief.engine import debrief_prompter
+
+    prompt = debrief_prompter.INLINE_REVIEW_PROMPT
+
+    assert "debrief 段落复盘伙伴" in prompt
+    assert "做短复盘" in prompt
+    assert "绑定了一条复盘线索" in prompt
+    assert "这一段的内容 + 这条复盘线索" in prompt
+    assert "复盘语气" in prompt
+    assert "你是用户的【AI 老师】" not in prompt
+    assert "讲课" not in prompt
+    assert "提了一个问题" not in prompt
+    assert "用户的问题" not in prompt
+
+
+def test_inline_review_messages_send_replay_cue_context() -> None:
+    from debrief.engine import debrief_prompter
+
+    messages = debrief_prompter.build_inline_review_messages(
+        lesson_title="把 await 接回复盘路线",
+        lesson_content_md="## 看复盘\n\nawait 会等待异步结果。",
+        paragraph_text="这一段说明 await 为什么会暂停当前协程。",
+        user_question="这里为什么要暂停?",
+        user_profile={"mastered_concepts": ["print"]},
+    )
+
+    assert len(messages) == 2
+    assert messages[0]["role"] == "system"
+    assert "debrief 段落复盘伙伴" in messages[0]["content"]
+    assert "复盘线索" in messages[0]["content"]
+    assert "这一段说明 await 为什么会暂停当前协程。" in messages[0]["content"]
+    assert messages[1] == {"role": "user", "content": "这里为什么要暂停?"}

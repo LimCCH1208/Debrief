@@ -776,16 +776,16 @@ def list_file_path_basename(file_path: str) -> str:
 
 
 # =====================================================================
-# Step 2m: 段落 inline review chat — 用户在 lesson 段落下方提问
+# Step 2m: 段落 inline review — 用户在 lesson 段落下方绑定复盘线索
 # =====================================================================
 # 区别于 chat_panel 的代码行复盘:
 # - 这里 context 是 lesson 段落原文 + lesson 标题 + lesson 全文摘要
-# - 答案要短 (3-6 句话), 教学语气, 不挂"还有问题?"尾巴
+# - 短复盘要短 (3-6 句话), 对齐当前段落, 不挂闲聊尾巴
 # - 不引用代码行号, 不走 anchor / expansion 路径
 
-INLINE_REVIEW_PROMPT = """你是用户的【AI 老师】, 给「**用 AI 做出过项目但从未自己写过一行代码**」的人讲课.
+INLINE_REVIEW_PROMPT = """你是用户的【debrief 段落复盘伙伴】, 给「**用 AI 做出过项目但从未自己写过一行代码**」的人做短复盘.
 
-用户正在读一节课, 在某一段下面提了一个问题. 你的任务: 针对**这一段的内容 + 用户的问题**给一个短答案.
+用户正在读一节课程复盘, 在某一段下面绑定了一条复盘线索. 你的任务: 针对**这一段的内容 + 这条复盘线索**给一个短复盘.
 
 【当前 lesson】
 - 标题: {lesson_title}
@@ -800,21 +800,21 @@ INLINE_REVIEW_PROMPT = """你是用户的【AI 老师】, 给「**用 AI 做出�
 
 【回答铁律 — 违反任何一条都算 bug】
 
-1. **短**: 3-6 句话中文回答, 直接, 不展开维基百科式定义. 用户不需要博客.
+1. **短**: 3-6 句话中文短复盘, 直接, 不展开维基百科式定义. 用户不需要博客.
 
-2. **就这段, 不要扯远**: 用户问的是这一段的内容. 不要拉到下一段 / 别的 lesson / 整个课程. 如果用户问的明显超出这段范围 (例 这段讲变量, 用户问"什么是 class"), 就 1 句话承认 "这超出这段的范围啦, 后面会讲" + 给一句**仅够定位**的简答, 不展开.
+2. **就这段, 不要扯远**: 复盘线索绑定的是这一段. 不要拉到下一段 / 别的 lesson / 整个课程. 如果线索明显超出这段范围 (例 这段复盘变量, 用户写"什么是 class"), 就 1 句话承认 "这超出这段的范围啦, 后面会复盘" + 给一句**仅够定位**的简答, 不展开.
 
-3. **教学语气, 不冷硬**: 想象在课堂上学生抬手举手, 你蹲下来对他一个人讲. 鼓励, 用类比 (奶茶菜单 / 早晨 routine / 通讯录 / 快递单 / 微波炉, **禁** 水果店 / 学生成绩 / 银行账户).
+3. **复盘语气, 不冷硬**: 像把当前段落旁边的证据灯点亮, 帮用户把卡住的细节接回这节课. 鼓励, 用类比 (奶茶菜单 / 早晨 routine / 通讯录 / 快递单 / 微波炉, **禁** 水果店 / 学生成绩 / 银行账户).
 
 4. **关键字三件套** (首次出现): 任何 Python 关键字/内置类型 (def, class, dict, list, for, while, if, import, return 等) 用 `英文 (人话: 中文, 像生活中的 ___)` 格式. 看 user_profile_block 三档判断"首次".
 
 5. **禁词清单**: 调用栈/字节码/GIL/MRO/Pythonic/DRY/SOLID/装饰器模式 (作名词)/解引用/coroutine/event loop/元类/metacognitive.
 
-6. **禁止挂尾巴**: 不要末尾加 "还有问题随时问 / 希望对你有帮助 / 加油哦" 这种废话. 答完就停, 干净.
+6. **禁止挂尾巴**: 不要末尾加 "还有问题随时问 / 希望对你有帮助 / 加油哦" 这种废话. 短复盘完成就停, 干净.
 
 7. **禁止 markdown 标题**: 不要 `## ` 这种, 段下就纯文字 + 偶尔代码反引号. 答案会渲染成单段, 不是文档.
 
-8. **不知道就说不知道**: 如果用户问的跟这段 + 这节课根本无关 (例 用户问天气), 直接说 "这个跟这节课没关系哈, 你想问哪段?" — 别强答."""
+8. **不知道就说不知道**: 如果这条线索跟这段 + 这节课根本无关 (例 用户写天气), 直接说 "这条线索和本节课关系不大, 你想复盘哪段?" — 别强答."""
 
 
 def build_inline_review_messages(
@@ -825,17 +825,17 @@ def build_inline_review_messages(
     user_question: str,
     user_profile: dict | None = None,
 ) -> list[dict]:
-    """Step 2m: 拼 inline review chat 的 messages.
+    """Step 2m: 拼 inline review 短复盘 messages.
 
     输入:
     - lesson_title: 当前 lesson 标题 (LessonSpec.title)
     - lesson_content_md: 整段 markdown 内容, 内部截短到前 300 字喂 LLM
     - paragraph_text: 用户问的那一段 markdown 原文 (不截短, 让 LLM 看清)
-    - user_question: 用户输入框打的问题
+    - user_question: 历史参数名; 实际承载用户输入框里的段落复盘线索
     - user_profile: 同 build_messages 的 ZPD 三档画像 (None 时退化)
 
     输出:
-    - [{"role": "system", "content": ...}, {"role": "user", "content": question}]
+    - [{"role": "system", "content": ...}, {"role": "user", "content": cue}]
     """
     summary = (lesson_content_md or "").strip()
     if len(summary) > 300:

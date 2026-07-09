@@ -156,7 +156,7 @@ class ChatController:
 
         mw._chat_panel.start_stream(build_stream)
 
-    # ===================== Step 2m: 段落 inline review chat =====================
+    # ===================== Step 2m: 段落 inline review 短复盘 =====================
 
     def send_inline_review(
         self,
@@ -169,7 +169,7 @@ class ChatController:
         on_done,
         on_err,
     ):
-        """从 lesson 段落下方的 inline review widget 触发流式 LLM 调用.
+        """从 lesson 段落下方的 inline review widget 触发流式短复盘.
 
         callback 是 widget 的 slot (append_chunk / mark_done / append_error),
         Signal 跨线程会自动排队到 GUI 线程, 安全.
