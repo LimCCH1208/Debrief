@@ -384,7 +384,7 @@ class CurriculumController:
             mw._curriculum_view.show_retry_capped(
                 lesson_id,
                 f"这块卡了 {self._MAX_RETRY_PER_LESSON} 道题了, "
-                "先别硬猜。把当前答案和题目证据交给 AI, 让它讲清楚思路。",
+                "先别硬猜。把当前答案和题目证据交给 AI, 让它梳理复盘思路。",
             )
             return
 
@@ -453,7 +453,7 @@ class CurriculumController:
             try:
                 mw._curriculum_view.show_retry_capped(
                     lesson_id,
-                    "新题暂时没有生成成功。当前题目证据还在, 可以让 AI 直接讲解这道题。",
+                    "新题暂时没有生成成功。当前题目证据还在, 可以让 AI 梳理这道题的复盘思路。",
                 )
             except Exception:
                 logger.exception("show_retry_capped 失败 (静默)")

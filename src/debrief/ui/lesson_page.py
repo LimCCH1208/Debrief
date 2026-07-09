@@ -3593,7 +3593,7 @@ class LessonPage(QWidget):
 
         # 解释 markdown — Step 2m: 按 ## 拆段, 每段 _ParagraphWidget 带段落复盘按钮.
         # 旧版整块 QTextBrowser 渲染无法在段下挂 inline review widget, 这里换成 widget list.
-        paragraphs = _split_md_into_paragraphs(detail.content_md or "(暂无解释)")
+        paragraphs = _split_md_into_paragraphs(detail.content_md or "(暂无复盘内容)")
         for pmd in paragraphs:
             pw = _ParagraphWidget(pmd)
             pw.review_requested.connect(self._on_review_requested)

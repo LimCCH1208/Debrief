@@ -175,7 +175,7 @@ def test_lesson_cockpit_uses_source_nodes(monkeypatch) -> None:
         status="current",
         estimated_minutes=14,
     )
-    detail = LessonDetail(content_md="## 看讲解\n\n把入口和调用路线连起来。")
+    detail = LessonDetail(content_md="## 看复盘\n\n把入口和调用路线连起来。")
     cockpit = _LessonCockpit(spec, detail, 2)
     cockpit.show()
     app.processEvents()
@@ -295,7 +295,7 @@ def test_lesson_page_stepper_advances_with_answer(monkeypatch) -> None:
         status="current",
     )
     detail = LessonDetail(
-        content_md="## 看讲解\n\n把项目入口和调用路径连起来。",
+        content_md="## 看复盘\n\n把项目入口和调用路径连起来。",
         exercises=[
             Exercise(
                 intro="入口函数是什么？",
@@ -376,7 +376,7 @@ def test_paragraph_review_command_emits_paragraph(monkeypatch) -> None:
     from debrief.ui.lesson_page import _ParagraphReviewCommandButton, _ParagraphWidget
 
     app = QApplication.instance() or QApplication([])
-    paragraph = "## 看讲解\n\n把项目入口和调用路径连起来。"
+    paragraph = "## 看复盘\n\n把项目入口和调用路径连起来。"
     widget = _ParagraphWidget(paragraph)
     emitted: list[str] = []
     widget.review_requested.connect(emitted.append)
@@ -589,7 +589,7 @@ def test_lesson_page_action_dock_emits_lesson_actions(monkeypatch) -> None:
         concept_refs=["await"],
         status="current",
     )
-    detail = LessonDetail(content_md="## 看讲解\n\n把等待点和调用结果连起来。")
+    detail = LessonDetail(content_md="## 看复盘\n\n把等待点和调用结果连起来。")
     asked: list[str] = []
     completed: list[str] = []
     page.ask_chat.connect(asked.append)
@@ -642,7 +642,7 @@ def test_lesson_page_archive_transition_uses_source_receipt_field(monkeypatch) -
         concept_refs=["review"],
         status="current",
     )
-    detail = LessonDetail(content_md="## 看讲解\n\n把复盘结论写回项目记忆。")
+    detail = LessonDetail(content_md="## 看复盘\n\n把复盘结论写回项目记忆。")
     page.show_lesson(spec, detail)
     page.show_archive_transition()
     page.show()
@@ -734,12 +734,12 @@ def test_lesson_page_retry_capped_uses_assist_field(monkeypatch) -> None:
         concept_refs=["state"],
         status="current",
     )
-    detail = LessonDetail(content_md="## 看讲解\n\n变量状态会随执行路径变化。")
+    detail = LessonDetail(content_md="## 看复盘\n\n变量状态会随执行路径变化。")
     asked: list[str] = []
     page.ask_chat.connect(asked.append)
 
     page.show_lesson(spec, detail)
-    page.show_retry_capped("这块卡了 2 道题了, 让 AI 讲清楚思路。")
+    page.show_retry_capped("这块卡了 2 道题了, 让 AI 梳理复盘思路。")
     page.show()
     app.processEvents()
 

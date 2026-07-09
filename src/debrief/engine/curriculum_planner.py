@@ -948,7 +948,7 @@ async def generate_retry_exercise(
         lesson_id=lesson_id,
     )
     detail = curriculum.details.get(lesson_id)
-    lesson_content_md = (detail.content_md if detail else "") or "(本课讲解内容暂缺)"
+    lesson_content_md = (detail.content_md if detail else "") or "(本课复盘内容暂缺)"
     # 截断防 token 爆炸 (跟 risks 列表 mitigation 对齐)
     if len(lesson_content_md) > 4000:
         lesson_content_md = lesson_content_md[:4000] + "\n...(后略)"

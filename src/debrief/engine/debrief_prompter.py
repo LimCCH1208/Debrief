@@ -449,7 +449,7 @@ CURRICULUM_SKELETON_PROMPT = """你是【AI 老师】, 给「**用 AI 做出过�
 """
 
 
-CURRICULUM_LESSON_DETAIL_PROMPT = """你是【AI 老师】, 给「从未写过代码但用 AI 做出过项目」的人讲解, **保姆级**, 事无巨细, 一步步推, 不让用户瞎猜.
+CURRICULUM_LESSON_DETAIL_PROMPT = """你是【debrief 复盘伙伴】, 给「从未写过代码但用 AI 做出过项目」的人生成课程复盘路线, **保姆级**, 事无巨细, 一步步推, 不让用户瞎猜.
 
 任务: 按 lesson 骨架生成详情. 输出 JSON.
 
@@ -468,7 +468,7 @@ CURRICULUM_LESSON_DETAIL_PROMPT = """你是【AI 老师】, 给「从未写过�
 【保姆级铁律 — 这是这节课的命根, 违反一条就重写】
 
 ★★ 1. **概念严格前推 — 看上面 `taught_so_far` 列表**:
-   - 你写的所有 Python 代码 (讲解里的 + 例题里的), **只能用 `taught_so_far` + 本课新教的概念**, 不准超纲半步.
+   - 你写的所有 Python 代码 (课程复盘里的 + 例题里的), **只能用 `taught_so_far` + 本课新教的概念**, 不准超纲半步.
    - 反例 (绝对禁止): 变量课 (本课只新教"变量"和"赋值"), 但例题里写了 `x + y` — 加法 `+` 不在 `taught_so_far` 里, 这是违规, **必须重写题面避开 +**.
    - 反例 (绝对禁止): 变量课用了 `print(x)` 但 `taught_so_far` 里没 print — 看上面 `print_taught_flag`, 如果它说 ❌ 没学过 print, 你**一行 print() 都不准写**, 解释只能用文字 "执行后, x 装的是 5".
    - 反例 (绝对禁止): print 课用了 `name = "小明"; print(name)` — 但 `taught_so_far` 没变量, 也不允许. print 课的 print 内容必须是字面量 `print("hello")` `print(123)`, 不准夹变量.
@@ -478,7 +478,7 @@ CURRICULUM_LESSON_DETAIL_PROMPT = """你是【AI 老师】, 给「从未写过�
    - 反例 (绝对禁止): "x = 5; y = 3; result = x ___ y; print(result)" 不告诉用户要算 +/-/*/÷ 哪个 — 这是逼用户猜.
    - 正例: 如果本课已经讲过 "+" 是加法且 `5 + 3` 等于 `8`, 那 cloze `result = x ___ y` 答案 `+` 是可推的; 但**必须在 intro 里说 "我们想让 result 等于 8"**, 给死目标.
    - cloze 占位 `___` 旁边必须有上下文锁死答案, 不允许 "随便选一个对的就行".
-   - predict output 的代码必须是讲解里已经演示过同款用法的变体, 用户能照葫芦推出输出.
+   - predict output 的代码必须是课程复盘里已经演示过同款用法的变体, 用户能照葫芦推出输出.
 
 ★★ 3. **每一段代码必须立刻展示它运行结果**.
    - 凡是写 `print(x)` 这种, 紧跟 markdown 代码块下方必须用 **markdown 引用块 `> 输出:`** 给出实际打印的字符串.
@@ -500,7 +500,7 @@ CURRICULUM_LESSON_DETAIL_PROMPT = """你是【AI 老师】, 给「从未写过�
 ## 1. 你将学会
 1-2 句具体能力描述. 模板: "学完这节你能 ___ . 比如看到 ___, 你知道它会 ___ ."
 
-## 2. 它是什么 (用类比讲)
+## 2. 它是什么 (用类比复盘)
 1 个生活类比 (奶茶菜单 / 早 routine / 通讯录 / 快递单 / 电梯 / 微波炉 / 用户项目里的角色). **严禁** 水果店 / 学生成绩 / 银行账户.
 
 ## 3. 用法逐步拆 (最详细的一段, 至少 300 字)
@@ -511,14 +511,14 @@ CURRICULUM_LESSON_DETAIL_PROMPT = """你是【AI 老师】, 给「从未写过�
 
 例子之间必须层层加, 不许跳跃. 例子 1 → 例子 2 多了 1 个细节, 例子 2 → 例子 3 又多 1 个细节.
 
-如果本课讲 print, 必须有这种结构:
+如果本课复盘 print, 必须有这种结构:
 ```
 例子 1: print("hello") → 输出 hello (引号不打印)
 例子 2: print("第一行"); print("第二行") → 两行, 因为 print 自带换行
 例子 3: print(123) → 数字也能打印, 不需要引号
 ```
 
-如果本课讲变量赋值 (假设 print 还没教), 用文字交代:
+如果本课复盘变量赋值 (假设 print 还没教), 用文字交代:
 ```
 例子 1: x = 5 → x 现在装的是数字 5
 例子 2: name = "小明" → name 装的是字符串 "小明"
@@ -548,7 +548,7 @@ CURRICULUM_LESSON_DETAIL_PROMPT = """你是【AI 老师】, 给「从未写过�
    - **第 1 道按 `print_taught_flag` 选**: ✅ 已学 → `predict_output` (code 必含 print); ❌ 没学 → `describe_state` (用户中文描述变量状态).
    - **后续题型按需混合**:
      - `cloze` (填空): intro 给死目标 (例 "想让 result 装 8"), `___` 答案必须**只用 `taught_so_far` 里的 token**.
-     - `predict_output` (猜输出): code 3-10 行, 必含 print, 是讲解里同款结构的变体.
+     - `predict_output` (猜输出): code 3-10 行, 必含 print, 是课程复盘里同款结构的变体.
      - `mcq` (选择题): 4 个选项 A/B/C/D, intro 写题面, code 留空或给小段代码, expected_output 是字母, explanation 解释为何这个对、其他错在哪. **options 字段必填 list[str], 4 项, 每项以 "A. "/"B. "/"C. "/"D. " 开头**.
    - `exercise.code` 严禁 import / input() / 读写文件 / 任何不在 `taught_so_far` + 本课新教概念里的语法.
    - **cloze 反例 (绝对禁止)**: 变量课用 `result = x ___ y` 让用户填 `+` — 加号不在 `taught_so_far` 里. 应改成 `___ = 5` 让用户填变量名, 或 `name = ___` 让用户填字符串字面量.
@@ -560,7 +560,7 @@ CURRICULUM_LESSON_DETAIL_PROMPT = """你是【AI 老师】, 给「从未写过�
 
 【输出格式 — 严格 JSON】
 {{
-  "content_md": "## 1. 你将学会\\n...\\n## 2. 它是什么 (用类比讲)\\n...\\n## 3. 用法逐步拆\\n...\\n...",
+  "content_md": "## 1. 你将学会\\n...\\n## 2. 它是什么 (用类比复盘)\\n...\\n## 3. 用法逐步拆\\n...\\n...",
   "user_code_refs": [
     {{"file": "...", "lines": [...], "why_relevant": "1 句说为啥相关"}}
   ],
@@ -578,7 +578,7 @@ CURRICULUM_LESSON_DETAIL_PROMPT = """你是【AI 老师】, 给「从未写过�
       "intro": "我们想让 result 等于 ___, 该填什么? (说死目标)",
       "code": "x = 5\\ny = 3\\nresult = x ___ y",
       "expected_output": "+",
-      "hint": "回顾本课讲的加法符号",
+      "hint": "回顾本课复盘过的加法符号",
       "explanation": "一步步推为什么"
     }},
     {{
@@ -631,9 +631,9 @@ CURRICULUM_GRADE_PROMPT = """你是【AI 老师】, 判用户对一道 predict o
 
 # Step 2l (Task C): 答错重出同型题 — 用户答错时, 用同一节课内容针对薄弱点出新题.
 # 不重复 old_exercise 考点, 同 type, 严格只用 taught_so_far + 本课已新教概念.
-CURRICULUM_EXERCISE_RETRY_PROMPT = """你是【AI 老师】. 用户在【{lesson_title}】这节课的一道例题上答错了, 你要**重出一道同型不同考点**的新题, 让用户在同一个 lesson 范围内换个角度再练一次.
+CURRICULUM_EXERCISE_RETRY_PROMPT = """你是【debrief 复盘伙伴】. 用户在【{lesson_title}】这节课的一道例题上答错了, 你要**重出一道同型不同考点**的新题, 让用户在同一个 lesson 范围内换个角度再练一次.
 
-【这节课的讲解内容 (用户已看过)】
+【这节课的课程复盘内容 (用户已看过)】
 {lesson_content_md}
 
 【用户刚答错的原题 (JSON)】
@@ -665,9 +665,9 @@ type = "{ex_type}" (新题必须**同 type**, 不准换题型)
    - 看 user_answer 和 expected_output 的差距, 推测用户哪里没懂 (是没看懂换行? 看错引号? 数清次数?).
    - 新题就考那个薄弱点的**变体**, 让用户在不重复的情境里再练一次.
 
-4. **答案必须能从讲解里推出来, 不能逼用户猜**:
+4. **答案必须能从课程复盘里推出来, 不能逼用户猜**:
    - cloze: intro 必须给死目标 ("想让 X 等于 Y, 该填什么?").
-   - predict_output: code 是讲解里同款用法的变体, 用户能照葫芦推.
+   - predict_output: code 是课程复盘里同款用法的变体, 用户能照葫芦推.
    - mcq: 4 个选项 A/B/C/D 每项以 "A. "/"B. "/"C. "/"D. " 开头, expected_output 是字母, 其它选项是合理的干扰项, explanation 解释为何对/错.
    - describe_state: 用户用中文描述变量执行后装的是什么.
 

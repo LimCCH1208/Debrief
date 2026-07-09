@@ -1,16 +1,22 @@
 from __future__ import annotations
 
+from pathlib import Path
+
 
 class _DummyCurriculumView:
     def __init__(self) -> None:
         self.applied: list[tuple[str, str, str]] = []
         self.progress_events: list[dict] = []
+        self.retry_capped: list[tuple[str, str]] = []
 
     def apply_grade(self, lesson_id: str, grade: str, feedback: str) -> None:
         self.applied.append((lesson_id, grade, feedback))
 
     def apply_generation_progress(self, event: dict) -> None:
         self.progress_events.append(event)
+
+    def show_retry_capped(self, lesson_id: str, message: str) -> None:
+        self.retry_capped.append((lesson_id, message))
 
 
 class _DummyStatusLabel:
@@ -30,6 +36,7 @@ class _DummyMainWindow:
         self._total_xp = 0
         self._home_widget = home_widget
         self._status_label = _DummyStatusLabel()
+        self._current_lesson_id = "lesson-1"
 
 
 def test_curriculum_grade_keeps_reward_visible(monkeypatch) -> None:
@@ -73,3 +80,32 @@ def test_curriculum_generation_progress_reaches_shell_and_view() -> None:
     assert "课程内容: DeepSeek 正在生成本课内容" in mw._status_label.text
     assert "已接收 1200 字符" in mw._status_label.text
     assert mw._curriculum_view.progress_events == [event]
+
+
+def test_retry_error_uses_replay_assist_language() -> None:
+    from debrief.app.curriculum_controller import CurriculumController
+
+    mw = _DummyMainWindow(home_widget=None)
+    controller = CurriculumController(mw)
+    controller._retry_count["lesson-1"] = 1
+
+    controller.on_retry_err("lesson-1#0", "DeepSeek timeout")
+
+    assert controller._retry_count["lesson-1"] == 0
+    assert mw._curriculum_view.retry_capped == [
+        (
+            "lesson-1",
+            "新题暂时没有生成成功。当前题目证据还在, 可以让 AI 梳理这道题的复盘思路。",
+        )
+    ]
+
+
+def test_curriculum_controller_uses_replay_assist_copy() -> None:
+    source = (
+        Path(__file__).resolve().parents[1]
+        / "src/debrief/app/curriculum_controller.py"
+    ).read_text(encoding="utf-8")
+
+    assert "梳理复盘思路" in source
+    assert "讲清楚思路" not in source
+    assert "直接讲解这道题" not in source
