@@ -16,18 +16,18 @@ from .visual_helpers import (
 
 
 _VIEWS = (
-    ("agent", "我的 agent", "robot", "项目记忆"),
-    ("curriculum", "课程", "book", "修复路径"),
+    ("agent", "Agent", "robot", "项目记忆"),
+    ("curriculum", "复盘路线", "book", "复盘路线"),
     ("split", "代码复盘", "ask", "代码证据"),
-    ("knowledge", "知识树", "git-compare", "概念地图"),
-    ("calendar", "日历", "clock-3", "复盘历史"),
+    ("knowledge", "概念账本", "git-compare", "概念账本"),
+    ("calendar", "复盘轨迹", "clock-3", "复盘轨迹"),
 )
 
 _VIEW_COORDS = {
     "agent": ("01", "MEM"),
     "curriculum": ("02", "PATH"),
     "split": ("03", "REV"),
-    "knowledge": ("04", "MAP"),
+    "knowledge": ("04", "LGR"),
     "calendar": ("05", "LOG"),
 }
 
@@ -777,7 +777,7 @@ class AppNavigationRail(QFrame):
         self.setObjectName("AppNavigationRail")
         self.setAccessibleName("debrief 主导航")
         self.setAccessibleDescription(
-            "底部大尺寸 source-port 命令导航: 项目记忆、课程、代码复盘、知识树和日历复盘"
+            "底部 source-port 命令导航: 项目记忆、复盘路线、代码证据、概念账本和复盘轨迹"
         )
         self.setMinimumHeight(116)
         self.setMaximumHeight(132)
@@ -812,7 +812,7 @@ class AppNavigationRail(QFrame):
             f"color: {theme.FG}; font-size: 14px; font-weight: 760; "
             f"letter-spacing: 0px; font-family: {theme.FONT_UI};"
         )
-        self._context_label = QLabel("知识负债复盘")
+        self._context_label = QLabel("项目复盘")
         self._context_label.setStyleSheet(
             f"color: {_NODE_DIM}; font-size: 10px; font-weight: 620; font-family: {theme.FONT_MONO};"
         )
@@ -973,7 +973,7 @@ class AppNavigationRail(QFrame):
         self._strip.set_current(key)
 
     def set_project_context(self, name: str | None) -> None:
-        self._context_label.setText(name or "知识负债复盘")
+        self._context_label.setText(name or "项目复盘")
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)

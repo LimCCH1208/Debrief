@@ -71,6 +71,9 @@ def test_app_navigation_rail_switches_active_view(monkeypatch) -> None:
         assert 118 <= rail._buttons["agent"].width() <= 130
         assert 70 <= rail._buttons["agent"].height() <= 80
         assert rail._buttons["split"].text() == "代码复盘"
+        assert rail._buttons["curriculum"].text() == "复盘路线"
+        assert rail._buttons["knowledge"].text() == "概念账本"
+        assert rail._buttons["calendar"].text() == "复盘轨迹"
         assert "03 REV" in rail._buttons["split"].accessibleDescription()
         assert "Agent source-port" in rail._buttons["agent"].accessibleDescription()
         assert "坐标 01 MEM" in rail._buttons["agent"].accessibleDescription()
@@ -79,9 +82,9 @@ def test_app_navigation_rail_switches_active_view(monkeypatch) -> None:
         assert rail._buttons["knowledge"].isChecked()
         assert not rail._buttons["agent"].isChecked()
         assert rail._strip.accessibleName() == "应用视图路线信号"
-        assert "概念地图" in rail._strip.accessibleDescription()
-        assert "当前视图: 概念地图" in rail._buttons["knowledge"].accessibleDescription()
-        assert "坐标 04 MAP" in rail._buttons["knowledge"].accessibleDescription()
+        assert "概念账本" in rail._strip.accessibleDescription()
+        assert "当前视图: 概念账本" in rail._buttons["knowledge"].accessibleDescription()
+        assert "坐标 04 LGR" in rail._buttons["knowledge"].accessibleDescription()
         assert "可切换: 项目记忆" in rail._buttons["agent"].accessibleDescription()
 
         rail._buttons["curriculum"].click()
@@ -133,6 +136,12 @@ def test_app_navigation_rail_source_ports_do_not_use_round_visual_language() -> 
     assert "uses_source_ports" in source
     assert "uses_route_coordinate_cells" in source
     assert "代码问答" not in source
+    assert "修复路径" not in source
+    assert "概念地图" not in source
+    assert "知识树" not in source
+    assert "复盘路线" in source
+    assert "概念账本" in source
+    assert "复盘轨迹" in source
     assert "load_icon" not in source
     assert "setIcon" not in source
     assert "drawRoundedRect" not in source
@@ -166,6 +175,6 @@ def test_app_navigation_rail_respects_reduce_motion(monkeypatch) -> None:
         assert round(rail._strip._phase, 2) == 0.67
         assert round(rail._buttons["agent"]._phase, 2) == 0.67
         rail.set_current("calendar")
-        assert "当前视图: 复盘历史" in rail._buttons["calendar"].accessibleDescription()
+        assert "当前视图: 复盘轨迹" in rail._buttons["calendar"].accessibleDescription()
     finally:
         rail.close()
