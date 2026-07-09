@@ -113,7 +113,7 @@ def _shorten(value: str, limit: int) -> str:
 
 
 class RepairContextRibbon(QFrame):
-    """A durable repair path for code evidence, review prompts, and practice."""
+    """A durable repair path for code evidence, replay cues, and practice."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -131,7 +131,7 @@ class RepairContextRibbon(QFrame):
         self.setMinimumHeight(70)
         self.setMaximumHeight(76)
         self.setAccessibleName("代码复盘修复上下文源线")
-        self.setToolTip("项目记忆、代码证据、复盘提问和练习固化的当前复盘路径")
+        self.setToolTip("项目记忆、代码证据、复盘线索和练习固化的当前复盘路径")
         self.setStyleSheet("background: transparent;")
         self._update_accessibility()
 
@@ -195,6 +195,9 @@ class RepairContextRibbon(QFrame):
         return True
 
     def uses_rotating_wire_geometry(self) -> bool:
+        return True
+
+    def uses_replay_cue_route_copy(self) -> bool:
         return True
 
     def _advance(self) -> None:
@@ -312,7 +315,7 @@ class RepairContextRibbon(QFrame):
         labels = [
             ("项目记忆", self._project_path.name if self._project_path else "未接入", theme.DEBT_MUTED),
             ("代码证据", self._code_label(), theme.DEBT_PRIMARY),
-            ("复盘提问", "当前行线索" if self._file_rel else "等待证据行", theme.ACCENT),
+            ("复盘线索", "当前行线索" if self._file_rel else "等待证据行", theme.ACCENT),
             ("练习固化", f"{self._concept_count or 0} 概念", theme.DEBT_RISK),
         ]
         span = max(1.0, right - left)

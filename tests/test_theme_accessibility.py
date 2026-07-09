@@ -161,8 +161,10 @@ def test_repair_context_ribbon_respects_reduce_motion(monkeypatch) -> None:
         assert ribbon.uses_source_ports()
         assert ribbon.uses_twinkling_star_specks()
         assert ribbon.uses_rotating_wire_geometry()
+        assert ribbon.uses_replay_cue_route_copy()
         assert not ribbon._timer.isActive()
-        assert "复盘提问" in ribbon.toolTip()
+        assert "复盘线索" in ribbon.toolTip()
+        assert "复盘提问" not in ribbon.toolTip()
         assert "证据追问" not in ribbon.toolTip()
     finally:
         ribbon.hide()
@@ -218,7 +220,9 @@ def test_repair_context_ribbon_source_ports_do_not_use_round_glow_language() -> 
     assert "paint_rotating_wire_geometry" in source
     assert "uses_twinkling_star_specks" in source
     assert "uses_rotating_wire_geometry" in source
-    assert "复盘提问" in source
+    assert "uses_replay_cue_route_copy" in source
+    assert "复盘线索" in source
+    assert "复盘提问" not in source
     assert "证据追问" not in source
 
 
