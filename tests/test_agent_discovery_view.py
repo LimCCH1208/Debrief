@@ -115,12 +115,12 @@ def test_agent_discovery_switches_to_diagnosis_when_project_exists(monkeypatch, 
         assert not view._project_list.isVisible()
         dock = view._diagnosis.findChild(_DiagnosisReadinessDock)
         assert dock is not None
-        assert dock.accessibleName() == "复盘诊断准备舱"
-        assert "诊断准备就绪" in dock.accessibleDescription()
+        assert dock.accessibleName() == "复盘路线准备舱"
+        assert "复盘路线准备就绪" in dock.accessibleDescription()
         assert "预计修复" in dock.accessibleDescription()
         gate = dock.findChild(_DiagnosisActionGate)
         assert gate is not None
-        assert gate.accessibleName() == "复盘诊断启动门"
+        assert gate.accessibleName() == "复盘路线启动门"
         assert gate.uses_source_ports()
         assert dock._rail.uses_source_ports()
         assert dock._rail.uses_codex_style_header_symbols()
@@ -479,6 +479,7 @@ def test_agent_source_cell_uses_extensible_agent_profiles(monkeypatch, tmp_path)
         AgentSourceCell,
         _AgentBrandAvatar,
         _AgentGlyph,
+        _PixelLabel,
         _agent_accent,
         _agent_blurb,
         _agent_code,
@@ -510,17 +511,24 @@ def test_agent_source_cell_uses_extensible_agent_profiles(monkeypatch, tmp_path)
     try:
         assert _agent_code("qoder") == "QD"
         assert _agent_code("trae-ai") == "TR"
+        assert _agent_code("google-antigravity") == "AN"
         assert _agent_code("super-agent-os") == "SA"
         assert _agent_family("qoder") == "ide"
+        assert _agent_family("google-antigravity") == "ide"
         assert _agent_family("zed-ai") == "ide"
         assert _agent_family("augment-code") == "ide"
         assert _agent_family("void-ai") == "ide"
         assert _agent_family("pear-ai") == "ide"
         assert _agent_family("open-code") == "terminal"
         assert _agent_family("gemini-cli") == "terminal"
+        assert _agent_family("amazon-q-cli") == "terminal"
+        assert _agent_family("sourcegraph-amp") == "terminal"
         assert _agent_family("devin-ai") == "agent"
+        assert _agent_family("jetbrains-junie") == "agent"
         assert _agent_family("jules-ai") == "agent"
         assert _agent_family("replit") == "agent"
+        assert _agent_family("bolt-new") == "web"
+        assert _agent_family_label("bolt-new") == "WEB"
         assert _agent_family("super-agent-os") == "agent"
         assert _agent_family_label("claude_code") == "MEMORY"
         assert _agent_family_label("codex") == "WORKSPC"
@@ -530,14 +538,23 @@ def test_agent_source_cell_uses_extensible_agent_profiles(monkeypatch, tmp_path)
         assert _agent_has_named_protocol_signature("z-code")
         assert _agent_has_named_protocol_signature("open-claw")
         assert _agent_has_named_protocol_signature("trae-ai")
+        assert _agent_has_named_protocol_signature("google-antigravity")
         assert _agent_has_named_protocol_signature("windsurf")
         assert _agent_has_named_protocol_signature("zed-ai")
         assert _agent_has_named_protocol_signature("augment-code")
         assert _agent_has_named_protocol_signature("open-code")
         assert _agent_has_named_protocol_signature("gemini-cli")
+        assert _agent_has_named_protocol_signature("amazon-q-cli")
+        assert _agent_has_named_protocol_signature("sourcegraph-amp")
         assert _agent_has_named_protocol_signature("cline")
         assert _agent_has_named_protocol_signature("roo-code")
+        assert _agent_has_named_protocol_signature("jetbrains-junie")
         assert _agent_has_named_protocol_signature("github-copilot")
+        assert _agent_has_named_protocol_signature("cody")
+        assert _agent_has_named_protocol_signature("open-devin")
+        assert _agent_has_named_protocol_signature("bolt-new")
+        assert _agent_has_named_protocol_signature("lovable-ai")
+        assert _agent_has_named_protocol_signature("vercel-v0")
         assert _agent_has_named_protocol_signature("continue")
         assert not _agent_has_named_protocol_signature("super-agent-os")
         assert _agent_blurb(agent) == "代理编码记忆"
@@ -549,6 +566,9 @@ def test_agent_source_cell_uses_extensible_agent_profiles(monkeypatch, tmp_path)
         avatar = cell.findChild(_AgentBrandAvatar)
         assert avatar is not None
         assert cell.findChild(_AgentGlyph) is None
+        pixel_names = [label for label in cell.findChildren(_PixelLabel) if label.text() == "QODER"]
+        assert pixel_names
+        assert pixel_names[0].uses_ide_lit_pixel_title()
         glyph = _AgentGlyph("qoder")
         assert glyph.uses_named_agent_protocol_signature()
         glyph.close()
@@ -567,9 +587,11 @@ def test_agent_brand_avatars_keep_key_agent_features(monkeypatch) -> None:
     codex = _AgentBrandAvatar("codex", "Codex")
     hermes = _AgentBrandAvatar("hermes", "Hermes")
     qoder = _AgentBrandAvatar("qoder", "Qoder")
+    trae = _AgentBrandAvatar("trae", "Trae")
+    antigravity = _AgentBrandAvatar("google-antigravity", "Antigravity")
 
     try:
-        for avatar in (claude, codex, hermes, qoder):
+        for avatar in (claude, codex, hermes, qoder, trae, antigravity):
             avatar.show()
             app.processEvents()
             assert avatar.uses_agent_brand_avatar()
@@ -584,14 +606,21 @@ def test_agent_brand_avatars_keep_key_agent_features(monkeypatch) -> None:
         assert codex.uses_codex_terminal_bubble_avatar()
         assert codex.uses_direct_official_icon_asset()
         assert not hermes.uses_codex_terminal_bubble_avatar()
-        assert not hermes.uses_direct_official_icon_asset()
-        assert qoder.uses_family_agent_avatar()
+        assert hermes.uses_direct_official_icon_asset()
+        assert hermes.uses_hermes_official_short_hair_headband_icon()
+        assert hermes.uses_hermes_short_hair_headband_details()
+        assert not qoder.uses_family_agent_avatar()
+        assert qoder.uses_pixel_name_fallback_avatar()
+        assert trae.uses_direct_official_icon_asset()
+        assert not trae.uses_pixel_name_fallback_avatar()
+        assert antigravity.uses_direct_official_icon_asset()
+        assert not antigravity.uses_pixel_name_fallback_avatar()
         codex.set_active(True)
         codex.set_hovered(True)
         assert codex._active
         assert codex._hovered
     finally:
-        for avatar in (claude, codex, hermes, qoder):
+        for avatar in (claude, codex, hermes, qoder, trae, antigravity):
             avatar.close()
 
 
@@ -607,6 +636,7 @@ def test_agent_glyphs_have_named_protocol_signatures_for_new_sources(monkeypatch
         "zcode",
         "openclaw",
         "trae",
+        "antigravity",
         "windsurf",
         "zed",
         "augment",
@@ -616,13 +646,26 @@ def test_agent_glyphs_have_named_protocol_signatures_for_new_sources(monkeypatch
         "aider",
         "opencode",
         "gemini_cli",
+        "amazon_q",
+        "amp",
+        "codebuff",
         "crush",
         "cline",
         "roo_code",
         "devin",
+        "junie",
         "jules",
         "replit_agent",
         "github_copilot",
+        "sourcegraph_cody",
+        "openhands",
+        "factory_droid",
+        "tabby",
+        "supermaven",
+        "blackbox",
+        "bolt",
+        "lovable",
+        "v0",
         "tabnine",
         "continue",
     )]

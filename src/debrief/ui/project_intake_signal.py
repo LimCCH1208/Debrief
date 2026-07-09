@@ -137,25 +137,34 @@ class ProjectIntakeSignal(QFrame):
         return True
 
     def uses_intake_spatial_field(self) -> bool:
-        return True
+        return not self._compact
 
     def uses_source_calibration_gate(self) -> bool:
-        return True
+        return not self._compact
 
     def uses_black_field_lumen(self) -> bool:
         return True
 
     def uses_twinkling_star_specks(self) -> bool:
-        return True
+        return not self._compact
 
     def uses_rotating_wire_geometry(self) -> bool:
-        return True
+        return not self._compact
 
     def uses_quiet_project_intake_runway(self) -> bool:
         return True
 
     def uses_minimal_project_intake_symbols(self) -> bool:
         return True
+
+    def uses_compact_status_intake_bar(self) -> bool:
+        return self._compact
+
+    def uses_contextual_visual_language(self) -> bool:
+        return True
+
+    def uses_restrained_status_path(self) -> bool:
+        return self._compact
 
     def set_active(self, active: bool) -> None:
         self._active = bool(active)
@@ -230,7 +239,8 @@ class ProjectIntakeSignal(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 4.5, -0.5, -4.5)
         self._paint_shell(painter, rect)
-        self._paint_intake_spatial_field(painter, rect)
+        if not self._compact:
+            self._paint_intake_spatial_field(painter, rect)
 
         compact = self._compact or rect.width() < 660
         if compact:
@@ -240,7 +250,7 @@ class ProjectIntakeSignal(QFrame):
         painter.end()
 
     def _paint_shell(self, painter: QPainter, rect: QRectF) -> None:
-        base = QColor(3, 4, 6, 118 if self._compact else 142)
+        base = QColor(3, 4, 6, 82 if self._compact else 142)
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(base)
         painter.drawRect(rect)
@@ -258,38 +268,40 @@ class ProjectIntakeSignal(QFrame):
             rect.adjusted(1.4, 1.2, -1.4, -1.4),
             phase + 0.18,
             tone="#D6E8EE",
-            intensity=0.18 if self._compact else 0.26,
+            intensity=0.08 if self._compact else 0.26,
             upper_bias=0.24,
         )
 
         painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(QPen(QColor(255, 255, 255, 6 if self._active else 3), 0.38))
+        painter.setPen(QPen(QColor(255, 255, 255, 3 if self._compact else (6 if self._active else 3)), 0.32 if self._compact else 0.38))
         painter.drawRect(rect)
-        paint_twinkling_star_specks(
-            painter,
-            rect.adjusted(14, 9, -14, -9),
-            self._phase + 0.19,
-            density=8 if not self._compact else 5,
-            tone="#D6E8EE",
-            signal_alpha=3 if self._active else 1,
-        )
+        if not self._compact:
+            paint_twinkling_star_specks(
+                painter,
+                rect.adjusted(14, 9, -14, -9),
+                self._phase + 0.19,
+                density=8,
+                tone="#D6E8EE",
+                signal_alpha=3 if self._active else 1,
+            )
 
         top_y = rect.top() + 1.2
-        painter.setPen(QPen(QColor(255, 255, 255, 5 if self._active else 2), 0.34))
+        painter.setPen(QPen(QColor(255, 255, 255, 3 if self._compact else (5 if self._active else 2)), 0.28 if self._compact else 0.34))
         painter.drawLine(QPointF(rect.left() + 14, top_y), QPointF(rect.left() + rect.width() * 0.25, top_y))
-        painter.drawLine(QPointF(rect.right() - rect.width() * 0.20, top_y), QPointF(rect.right() - 14, top_y))
-        painter.drawLine(QPointF(rect.left() + 14, rect.bottom() - 1.2), QPointF(rect.left() + rect.width() * 0.18, rect.bottom() - 1.2))
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(255, 255, 255, 16 if self._active else 7))
-        painter.drawRect(QRectF(rect.left() + 1.0, rect.top() + 15.0, 1.0, rect.height() - 30.0))
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(242, 245, 248, 22 if self._active else 9))
-        _paint_signal_pixel(
-            painter,
-            QPointF(rect.left() + rect.width() * (0.34 + 0.32 * self._phase), top_y),
-            1.7,
-            QColor(242, 245, 248, 22 if self._active else 9),
-        )
+        if not self._compact:
+            painter.drawLine(QPointF(rect.right() - rect.width() * 0.20, top_y), QPointF(rect.right() - 14, top_y))
+            painter.drawLine(QPointF(rect.left() + 14, rect.bottom() - 1.2), QPointF(rect.left() + rect.width() * 0.18, rect.bottom() - 1.2))
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(255, 255, 255, 16 if self._active else 7))
+            painter.drawRect(QRectF(rect.left() + 1.0, rect.top() + 15.0, 1.0, rect.height() - 30.0))
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(242, 245, 248, 22 if self._active else 9))
+            _paint_signal_pixel(
+                painter,
+                QPointF(rect.left() + rect.width() * (0.34 + 0.32 * self._phase), top_y),
+                1.7,
+                QColor(242, 245, 248, 22 if self._active else 9),
+            )
 
     def _paint_intake_spatial_field(self, painter: QPainter, rect: QRectF) -> None:
         phase = 0.0 if theme.reduce_motion_enabled() or not self._active else self._phase
@@ -499,6 +511,9 @@ class ProjectIntakeSignal(QFrame):
 
     def _paint_path(self, painter: QPainter, rect: QRectF) -> None:
         self._node_hitboxes = {}
+        if self._compact:
+            self._paint_compact_status_path(painter, rect)
+            return
         labels = [stage[0] for stage in self._ROUTE_STAGES]
         left = rect.left() + 18
         right = rect.right() - 18
@@ -629,6 +644,72 @@ class ProjectIntakeSignal(QFrame):
                 Qt.AlignmentFlag.AlignCenter,
                 label,
             )
+
+    def _paint_compact_status_path(self, painter: QPainter, rect: QRectF) -> None:
+        labels = [stage[0] for stage in self._ROUTE_STAGES]
+        left = rect.left() + 18.0
+        right = rect.right() - 18.0
+        span = max(1.0, right - left)
+        mid_y = rect.center().y() - 1.0
+        phase = 0.0 if theme.reduce_motion_enabled() or not self._active else self._phase
+
+        _paint_micro_source_mark(
+            painter,
+            QPointF(rect.right() - 46.0, rect.top() - 4.0),
+            width=40.0,
+            alpha=14,
+        )
+
+        base = QLinearGradient(QPointF(left, mid_y), QPointF(right, mid_y))
+        base.setColorAt(0.0, QColor(255, 255, 255, 0))
+        base.setColorAt(0.20, QColor(246, 248, 250, 5 if self._active else 2))
+        base.setColorAt(0.50, QColor(214, 232, 238, 9 if self._active else 4))
+        base.setColorAt(0.82, QColor(246, 248, 250, 5 if self._active else 2))
+        base.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(QBrush(base), 0.36))
+        painter.drawLine(QPointF(left, mid_y), QPointF(right, mid_y))
+
+        pulse_x = left + span * phase
+        trail_left = max(left, pulse_x - span * 0.14)
+        trail = QLinearGradient(QPointF(trail_left, mid_y), QPointF(pulse_x, mid_y))
+        trail.setColorAt(0.0, QColor(255, 255, 255, 0))
+        trail.setColorAt(1.0, QColor(246, 248, 250, 24 if self._active else 9))
+        painter.setPen(QPen(QBrush(trail), 0.62))
+        painter.drawLine(QPointF(trail_left, mid_y), QPointF(pulse_x, mid_y))
+        _paint_signal_pixel(
+            painter,
+            QPointF(pulse_x, mid_y),
+            1.35,
+            QColor(246, 248, 250, 40 if self._active else 15),
+        )
+
+        label_font = QFont()
+        label_font.setPointSize(7)
+        painter.setFont(label_font)
+        for index, label in enumerate(labels):
+            t = index / max(1, len(labels) - 1)
+            x = left + span * t
+            hovered = index == self._hover_index
+            width = 10.0 if index in {1, 2} else 8.0
+            height = 7.0 if index in {1, 2} else 6.0
+            if hovered:
+                width += 3.0
+                height += 2.0
+            port = QRectF(x - width / 2, mid_y - height / 2, width, height)
+            alpha = 58 if hovered else (36 if index in {1, 2} else 24)
+            _paint_source_port(painter, port, active=self._active, hovered=hovered, alpha=alpha)
+            self._node_hitboxes[index] = QRectF(x - width / 2 - 12, mid_y - height / 2 - 14, width + 24, height + 38)
+
+            if hovered:
+                painter.setPen(QPen(QColor(255, 255, 255, 24), 0.42))
+                painter.drawRect(port.adjusted(-3.0, -2.0, 3.0, 2.0))
+                text_color = QColor(theme.FG)
+            else:
+                text_color = QColor(theme.FG_FAINT if index in {1, 2} else theme.FG_DIM)
+                text_color.setAlpha(92 if index in {1, 2} else 64)
+            painter.setPen(text_color)
+            painter.drawText(QRectF(x - 32, rect.bottom() - 17, 64, 13), Qt.AlignmentFlag.AlignCenter, label)
 
     def _paint_source_calibration_gate(self, painter: QPainter, rect: QRectF) -> None:
         if rect.width() < 180 or rect.height() < 34:

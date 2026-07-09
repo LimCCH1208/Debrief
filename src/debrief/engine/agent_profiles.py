@@ -55,7 +55,7 @@ _KNOWN_PROFILES: tuple[AgentProfile, ...] = (
         "#AFC6CF",
         "编辑器开发轨迹",
         "ide",
-        ("cursor.ico",),
+        ("cursor.png", "cursor.ico"),
     ),
     AgentProfile(
         "vscode",
@@ -64,7 +64,7 @@ _KNOWN_PROFILES: tuple[AgentProfile, ...] = (
         "#9DB8C8",
         "最近工作区",
         "ide",
-        ("vscode.ico",),
+        ("vscode.png", "vscode.ico"),
         (
             r"C:\Users\17583\AppData\Local\Programs\Microsoft VS Code\resources\app\resources\win32\code_70x70.png",
         ),
@@ -76,7 +76,7 @@ _KNOWN_PROFILES: tuple[AgentProfile, ...] = (
         "#BBB2C8",
         "会话待绑定",
         "session",
-        (),
+        ("hermes.png",),
         (r"C:\Users\17583\.hermes-desktop\hermes.ico",),
     ),
     AgentProfile(
@@ -86,6 +86,7 @@ _KNOWN_PROFILES: tuple[AgentProfile, ...] = (
         "#B9CAD1",
         "代理编码记忆",
         "ide",
+        ("qoder.png",),
         memory_roots=("~/.qoder", "~/Library/Application Support/Qoder"),
     ),
     AgentProfile(
@@ -113,7 +114,18 @@ _KNOWN_PROFILES: tuple[AgentProfile, ...] = (
         "#C0B9D1",
         "AI IDE 开发轨迹",
         "ide",
+        ("trae.png",),
         memory_roots=("~/.trae", "~/Library/Application Support/Trae"),
+    ),
+    AgentProfile(
+        "antigravity",
+        "Antigravity",
+        "AN",
+        "#B9C9D8",
+        "agent-first IDE 轨迹",
+        "ide",
+        ("antigravity.png",),
+        memory_roots=("~/.antigravity", "~/Library/Application Support/Antigravity", "~/Library/Application Support/Google/Antigravity"),
     ),
     AgentProfile(
         "windsurf",
@@ -122,6 +134,7 @@ _KNOWN_PROFILES: tuple[AgentProfile, ...] = (
         "#AFC4C9",
         "编辑器协作轨迹",
         "ide",
+        ("windsurf.png",),
         memory_roots=("~/.windsurf", "~/.codeium/windsurf", "~/Library/Application Support/Windsurf"),
     ),
     AgentProfile(
@@ -131,6 +144,7 @@ _KNOWN_PROFILES: tuple[AgentProfile, ...] = (
         "#B7C3D8",
         "AI IDE 开发轨迹",
         "ide",
+        ("zed.png",),
         memory_roots=("~/.zed", "~/Library/Application Support/Zed"),
     ),
     AgentProfile(
@@ -140,6 +154,7 @@ _KNOWN_PROFILES: tuple[AgentProfile, ...] = (
         "#B9CAD1",
         "代码智能体轨迹",
         "ide",
+        ("augment.png",),
         memory_roots=("~/.augment", "~/Library/Application Support/Augment"),
     ),
     AgentProfile(
@@ -149,6 +164,7 @@ _KNOWN_PROFILES: tuple[AgentProfile, ...] = (
         "#AFC6CF",
         "开源 IDE 开发轨迹",
         "ide",
+        ("void.png",),
         memory_roots=("~/.void", "~/Library/Application Support/Void"),
     ),
     AgentProfile(
@@ -158,6 +174,7 @@ _KNOWN_PROFILES: tuple[AgentProfile, ...] = (
         "#B9C8BF",
         "开源 IDE 开发轨迹",
         "ide",
+        ("pearai.png",),
         memory_roots=("~/.pearai", "~/Library/Application Support/PearAI"),
     ),
     AgentProfile(
@@ -167,6 +184,7 @@ _KNOWN_PROFILES: tuple[AgentProfile, ...] = (
         "#C6C9BD",
         "开源上下文轨迹",
         "extension",
+        ("continue.png",),
         memory_roots=("~/.continue", "~/Library/Application Support/Continue"),
     ),
     AgentProfile(
@@ -176,6 +194,7 @@ _KNOWN_PROFILES: tuple[AgentProfile, ...] = (
         "#BFC7D5",
         "任务代理记忆",
         "agent",
+        ("cline.png",),
         memory_roots=("~/.cline", "~/Library/Application Support/Code/User/globalStorage/saoudrizwan.claude-dev"),
     ),
     AgentProfile(
@@ -185,6 +204,7 @@ _KNOWN_PROFILES: tuple[AgentProfile, ...] = (
         "#C4C0D0",
         "任务代理记忆",
         "agent",
+        ("roo_code.png",),
         memory_roots=("~/.roo", "~/Library/Application Support/Code/User/globalStorage/rooveterinaryinc.roo-cline"),
     ),
     AgentProfile(
@@ -203,6 +223,7 @@ _KNOWN_PROFILES: tuple[AgentProfile, ...] = (
         "#C6C9BD",
         "终端协作轨迹",
         "terminal",
+        ("opencode.png",),
         memory_roots=("~/.opencode", "~/Library/Application Support/OpenCode"),
     ),
     AgentProfile(
@@ -212,6 +233,7 @@ _KNOWN_PROFILES: tuple[AgentProfile, ...] = (
         "#B7C3D8",
         "终端协作轨迹",
         "terminal",
+        ("gemini_cli.png",),
         memory_roots=("~/.gemini", "~/.config/gemini", "~/Library/Application Support/Gemini"),
     ),
     AgentProfile(
@@ -230,6 +252,7 @@ _KNOWN_PROFILES: tuple[AgentProfile, ...] = (
         "#C4C0D0",
         "任务代理记忆",
         "agent",
+        ("devin.png",),
         memory_roots=("~/.devin", "~/Library/Application Support/Devin"),
     ),
     AgentProfile(
@@ -239,6 +262,7 @@ _KNOWN_PROFILES: tuple[AgentProfile, ...] = (
         "#BFC7D5",
         "任务代理记忆",
         "agent",
+        ("jules.png",),
         memory_roots=("~/.jules", "~/Library/Application Support/Jules"),
     ),
     AgentProfile(
@@ -248,6 +272,7 @@ _KNOWN_PROFILES: tuple[AgentProfile, ...] = (
         "#B9C9C8",
         "任务代理记忆",
         "agent",
+        ("replit_agent.png",),
         memory_roots=("~/.replit", "~/Library/Application Support/Replit"),
     ),
     AgentProfile(
@@ -257,6 +282,7 @@ _KNOWN_PROFILES: tuple[AgentProfile, ...] = (
         "#B4CBBF",
         "编辑器补全记忆",
         "assistant",
+        ("github_copilot.png",),
         memory_roots=(
             "~/Library/Application Support/Code/User/globalStorage/github.copilot",
             "~/Library/Application Support/Code/User/globalStorage/github.copilot-chat",
@@ -269,7 +295,135 @@ _KNOWN_PROFILES: tuple[AgentProfile, ...] = (
         "#C7C8D2",
         "规格驱动轨迹",
         "agent",
+        ("kiro.png",),
         memory_roots=("~/.kiro", "~/Library/Application Support/Kiro"),
+    ),
+    AgentProfile(
+        "junie",
+        "Junie",
+        "JN",
+        "#C0C7D6",
+        "JetBrains agent 轨迹",
+        "agent",
+        memory_roots=("~/.junie", "~/Library/Application Support/Junie", "~/Library/Application Support/JetBrains/Junie"),
+    ),
+    AgentProfile(
+        "amp",
+        "Amp",
+        "AM",
+        "#C7C2B8",
+        "终端与编辑器 agent 轨迹",
+        "terminal",
+        ("amp.png",),
+        memory_roots=("~/.amp", "~/.config/amp", "~/Library/Application Support/Amp"),
+    ),
+    AgentProfile(
+        "amazon_q",
+        "Amazon Q Developer",
+        "AQ",
+        "#C6C9BD",
+        "Amazon Q CLI 轨迹",
+        "terminal",
+        memory_roots=("~/.aws/amazonq", "~/.amazonq", "~/Library/Application Support/Amazon Q"),
+    ),
+    AgentProfile(
+        "sourcegraph_cody",
+        "Sourcegraph Cody",
+        "CY",
+        "#B9C8BF",
+        "代码库上下文记忆",
+        "assistant",
+        memory_roots=(
+            "~/.sourcegraph",
+            "~/Library/Application Support/Code/User/globalStorage/sourcegraph.cody-ai",
+        ),
+    ),
+    AgentProfile(
+        "openhands",
+        "OpenHands",
+        "OH",
+        "#B9C8BF",
+        "开源 agent 轨迹",
+        "open",
+        memory_roots=("~/.openhands", "~/Library/Application Support/OpenHands"),
+    ),
+    AgentProfile(
+        "factory_droid",
+        "Factory Droid",
+        "FD",
+        "#C4C0D0",
+        "任务代理记忆",
+        "agent",
+        ("factory_droid.png",),
+        memory_roots=("~/.factory", "~/Library/Application Support/Factory"),
+    ),
+    AgentProfile(
+        "codebuff",
+        "Codebuff",
+        "CB",
+        "#C7C2B8",
+        "终端协作轨迹",
+        "terminal",
+        memory_roots=("~/.codebuff", "~/Library/Application Support/Codebuff"),
+    ),
+    AgentProfile(
+        "tabby",
+        "Tabby",
+        "TB",
+        "#B9C9C8",
+        "代码智能体记忆",
+        "assistant",
+        memory_roots=("~/.tabby", "~/Library/Application Support/Tabby"),
+    ),
+    AgentProfile(
+        "supermaven",
+        "Supermaven",
+        "SM",
+        "#B7C3D8",
+        "代码补全记忆",
+        "assistant",
+        ("supermaven.png",),
+        memory_roots=("~/.supermaven", "~/Library/Application Support/Supermaven"),
+    ),
+    AgentProfile(
+        "blackbox",
+        "Blackbox AI",
+        "BX",
+        "#BFC7D5",
+        "代码智能体记忆",
+        "assistant",
+        ("blackbox.png",),
+        memory_roots=("~/.blackbox", "~/Library/Application Support/Blackbox"),
+    ),
+    AgentProfile(
+        "bolt",
+        "Bolt",
+        "BT",
+        "#B9CAD1",
+        "网页项目生成轨迹",
+        "web",
+        ("bolt.png",),
+        memory_roots=("~/.bolt", "~/Library/Application Support/Bolt"),
+    ),
+    AgentProfile(
+        "lovable",
+        "Lovable",
+        "LV",
+        "#C0B9D1",
+        "网页项目生成轨迹",
+        "web",
+        ("lovable.png",),
+        memory_roots=("~/.lovable", "~/Library/Application Support/Lovable"),
+    ),
+    AgentProfile(
+        "v0",
+        "v0",
+        "V0",
+        "#B7C3D8",
+        "网页项目生成轨迹",
+        "web",
+        ("v0.png",),
+        memory_roots=("~/.v0", "~/Library/Application Support/v0"),
     ),
     AgentProfile(
         "tabnine",
@@ -278,6 +432,7 @@ _KNOWN_PROFILES: tuple[AgentProfile, ...] = (
         "#B9C9C8",
         "代码补全记忆",
         "assistant",
+        ("tabnine.png",),
         memory_roots=("~/.tabnine", "~/Library/Application Support/TabNine"),
     ),
 )
@@ -297,6 +452,9 @@ _ALIASES = {
     "z_code": "zcode",
     "open_claw": "openclaw",
     "trae_ai": "trae",
+    "anti_gravity": "antigravity",
+    "antigravity_ide": "antigravity",
+    "google_antigravity": "antigravity",
     "zed_ai": "zed",
     "zed_agent": "zed",
     "void_ai": "void",
@@ -318,6 +476,32 @@ _ALIASES = {
     "roo_code_cli": "roo_code",
     "github_copilot_chat": "github_copilot",
     "copilot": "github_copilot",
+    "jetbrains_junie": "junie",
+    "junie_cli": "junie",
+    "amp_code": "amp",
+    "sourcegraph_amp": "amp",
+    "amazon_q_developer": "amazon_q",
+    "amazon_q_cli": "amazon_q",
+    "aws_q": "amazon_q",
+    "q_developer": "amazon_q",
+    "q_cli": "amazon_q",
+    "sourcegraph_cody": "sourcegraph_cody",
+    "cody": "sourcegraph_cody",
+    "open_hands": "openhands",
+    "open_devin": "openhands",
+    "factory": "factory_droid",
+    "factory_ai": "factory_droid",
+    "droid": "factory_droid",
+    "code_buff": "codebuff",
+    "tabby_ai": "tabby",
+    "super_maven": "supermaven",
+    "black_box": "blackbox",
+    "blackbox_ai": "blackbox",
+    "bolt_new": "bolt",
+    "stackblitz_bolt": "bolt",
+    "lovable_ai": "lovable",
+    "vercel_v0": "v0",
+    "v_0": "v0",
 }
 
 _UNKNOWN_ACCENTS = (
@@ -367,18 +551,20 @@ def profile_for_agent(agent_id: str | None, name: str | None = None) -> AgentPro
 
 def _infer_family(agent_id: str, display_name: str) -> str:
     text = f"{agent_id} {display_name}".lower()
-    if any(token in text for token in ("qoder", "zcode", "zed", "trae", "cursor", "windsurf", "void", "pear", "augment", "ide", "editor")):
+    if any(token in text for token in ("qoder", "zcode", "zed", "trae", "antigravity", "cursor", "windsurf", "void", "pear", "augment", "ide", "editor")):
         return "ide"
-    if any(token in text for token in ("cli", "terminal", "shell", "aider", "gemini", "crush", "opencode")):
+    if any(token in text for token in ("cli", "terminal", "shell", "aider", "gemini", "crush", "opencode", "amp", "amazon q", "codebuff")):
         return "terminal"
-    if any(token in text for token in ("copilot", "assistant", "tabnine", "completion")):
+    if any(token in text for token in ("copilot", "assistant", "tabnine", "completion", "cody", "supermaven", "blackbox", "tabby")):
         return "assistant"
     if any(token in text for token in ("extension", "plugin", "continue")):
         return "extension"
-    if any(token in text for token in ("open", "claw", "fork")):
+    if any(token in text for token in ("open", "claw", "fork", "openhands")):
         return "open"
-    if any(token in text for token in ("agent", "cline", "roo", "jules", "devin", "os")):
+    if any(token in text for token in ("agent", "cline", "roo", "jules", "devin", "junie", "factory", "droid", "os")):
         return "agent"
+    if any(token in text for token in ("lovable", "bolt", "v0", "webapp", "web app")):
+        return "web"
     return "generic"
 
 
@@ -390,6 +576,7 @@ def _blurb_for_family(display_name: str, family: str) -> str:
         "extension": "编辑器扩展记忆",
         "open": "开源 agent 轨迹",
         "agent": "任务代理记忆",
+        "web": "网页项目生成轨迹",
     }.get(family, f"{display_name} 项目记忆来源")
 
 

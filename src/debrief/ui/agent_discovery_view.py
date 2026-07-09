@@ -46,12 +46,13 @@ _SOURCE_GLYPH_WIDTH = 246
 _SOURCE_GLYPH_HEIGHT = 154
 _SOURCE_ICON_COLUMN_WIDTH = 54
 _SOURCE_ROW_ROUTE_LEFT = 150.0
-_IDE_PROTOCOL_SIGNATURES = {"qoder", "zcode", "trae", "windsurf", "zed", "augment", "void", "pearai", "kiro"}
-_TERMINAL_PROTOCOL_SIGNATURES = {"aider", "opencode", "gemini_cli", "crush"}
-_TASK_PROTOCOL_SIGNATURES = {"cline", "roo_code", "devin", "jules", "replit_agent"}
-_ASSIST_PROTOCOL_SIGNATURES = {"github_copilot", "tabnine"}
+_IDE_PROTOCOL_SIGNATURES = {"qoder", "zcode", "trae", "antigravity", "windsurf", "zed", "augment", "void", "pearai", "kiro"}
+_TERMINAL_PROTOCOL_SIGNATURES = {"aider", "opencode", "gemini_cli", "crush", "amp", "amazon_q", "codebuff"}
+_TASK_PROTOCOL_SIGNATURES = {"cline", "roo_code", "devin", "jules", "replit_agent", "junie", "factory_droid"}
+_ASSIST_PROTOCOL_SIGNATURES = {"github_copilot", "tabnine", "sourcegraph_cody", "tabby", "supermaven", "blackbox"}
 _EXTENSION_PROTOCOL_SIGNATURES = {"continue"}
-_OPEN_PROTOCOL_SIGNATURES = {"openclaw"}
+_OPEN_PROTOCOL_SIGNATURES = {"openclaw", "openhands"}
+_WEB_PROTOCOL_SIGNATURES = {"bolt", "lovable", "v0"}
 _NAMED_PROTOCOL_SIGNATURES = (
     _IDE_PROTOCOL_SIGNATURES
     | _TERMINAL_PROTOCOL_SIGNATURES
@@ -59,9 +60,8 @@ _NAMED_PROTOCOL_SIGNATURES = (
     | _ASSIST_PROTOCOL_SIGNATURES
     | _EXTENSION_PROTOCOL_SIGNATURES
     | _OPEN_PROTOCOL_SIGNATURES
+    | _WEB_PROTOCOL_SIGNATURES
 )
-_DIRECT_ICON_AGENT_IDS = {"claude_code", "codex", "cursor", "vscode"}
-
 
 def _bundled_agent_icon_path(agent_id: str) -> Path | None:
     import sys
@@ -104,6 +104,7 @@ def _agent_family_label(agent_id: str) -> str:
         "extension": "EXT",
         "assistant": "ASSIST",
         "session": "SESSION",
+        "web": "WEB",
         "generic": "AGENT",
     }.get(family, family.upper()[:8])
 
@@ -128,7 +129,7 @@ def _agent_avatar_palette(agent_id: str) -> tuple[str, str, str]:
         return "#E7ECEF", "#FFFFFF", "#202326"
     if agent_id == "hermes":
         return "#A890FF", "#EEE8FF", "#2D244D"
-    if agent_id in {"qoder", "zcode", "trae", "windsurf", "zed", "augment", "void", "pearai", "kiro"}:
+    if agent_id in {"qoder", "zcode", "trae", "antigravity", "windsurf", "zed", "augment", "void", "pearai", "kiro"}:
         return profile.accent, "#F2F7FA", "#172022"
     if agent_id == "openclaw":
         return "#7BE0A0", "#DDFBE8", "#13351F"
@@ -526,6 +527,7 @@ class _PixelLabel(QFrame):
         self._text = str(text or "")
         self._scale = max(1, int(scale))
         self._color = QColor(color)
+        self._lit = False
         self.setAccessibleName(self._text)
         self.setStyleSheet("background: transparent; border: none;")
         size = _pixel_text_size(self._text, self._scale)
@@ -552,10 +554,50 @@ class _PixelLabel(QFrame):
         self._color = QColor(color)
         self.update()
 
+    def set_lit(self, lit: bool) -> None:
+        self._lit = bool(lit)
+        size = _pixel_text_size(self._text, self._scale)
+        if self._lit:
+            self.setMinimumSize(size.width() + 12, size.height() + 8)
+            self.setMaximumHeight(size.height() + 8)
+        else:
+            self.setMinimumSize(size.width(), size.height())
+            self.setMaximumHeight(size.height())
+        self.updateGeometry()
+        self.update()
+
+    def uses_ide_lit_pixel_title(self) -> bool:
+        return self._lit
+
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)
         painter = QPainter(self)
-        _draw_pixel_text(painter, QPointF(0, 0), self._text, scale=self._scale, color=self._color)
+        origin = QPointF(0, 0)
+        if self._lit:
+            painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+            text_size = _pixel_text_size(self._text, self._scale)
+            plate = QRectF(0.0, 0.0, text_size.width() + 12.0, text_size.height() + 8.0)
+            wash = QLinearGradient(plate.topLeft(), plate.bottomRight())
+            wash.setColorAt(0.0, QColor(255, 255, 255, 4))
+            wash.setColorAt(0.44, QColor(255, 255, 255, 1))
+            wash.setColorAt(1.0, QColor(0, 0, 0, 18))
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QBrush(wash))
+            painter.drawRect(plate)
+            top = QLinearGradient(QPointF(plate.left() + 2.0, plate.top() + 1.0), QPointF(plate.right() - 2.0, plate.top() + 1.0))
+            top.setColorAt(0.0, QColor(255, 255, 255, 0))
+            top.setColorAt(0.44, QColor(246, 248, 250, 20))
+            top.setColorAt(1.0, QColor(255, 255, 255, 0))
+            painter.setPen(QPen(QBrush(top), 0.34))
+            painter.drawLine(QPointF(plate.left() + 2.0, plate.top() + 1.0), QPointF(plate.right() - 2.0, plate.top() + 1.0))
+            bottom = QLinearGradient(QPointF(plate.left() + 3.0, plate.bottom() - 1.0), QPointF(plate.right() - 3.0, plate.bottom() - 1.0))
+            bottom.setColorAt(0.0, QColor(255, 255, 255, 0))
+            bottom.setColorAt(0.50, QColor(255, 255, 255, 8))
+            bottom.setColorAt(1.0, QColor(255, 255, 255, 0))
+            painter.setPen(QPen(QBrush(bottom), 0.28))
+            painter.drawLine(QPointF(plate.left() + 3.0, plate.bottom() - 1.0), QPointF(plate.right() - 3.0, plate.bottom() - 1.0))
+            origin = QPointF(6.0, 4.0)
+        _draw_pixel_text(painter, origin, self._text, scale=self._scale, color=self._color)
         painter.end()
 
 
@@ -2581,7 +2623,7 @@ class _AgentGlyph(QFrame):
             )
             return True
 
-        if agent_id in {"zed", "augment", "void", "pearai", "kiro"}:
+        if agent_id in {"zed", "augment", "void", "pearai", "kiro", "antigravity"}:
             seed = _agent_signature_seed(agent_id)
             tilt = -1 if seed % 2 else 1
             blade = QPainterPath()
@@ -2603,7 +2645,7 @@ class _AgentGlyph(QFrame):
             _paint_signal_pixel(painter, QPointF(center.x() - 2.4, center.y() + 7.6), 1.7, dim)
             return True
 
-        if agent_id in {"aider", "opencode", "gemini_cli", "crush"}:
+        if agent_id in {"aider", "opencode", "gemini_cli", "crush", "amp", "amazon_q", "codebuff"}:
             seed = _agent_signature_seed(agent_id)
             painter.setPen(QPen(hot, 0.92))
             painter.drawLine(QPointF(center.x() - 12.0, center.y() - 7.0), QPointF(center.x() - 5.0, center.y()))
@@ -2621,7 +2663,7 @@ class _AgentGlyph(QFrame):
             painter.drawLine(QPointF(cursor_x, center.y() + 9.8), QPointF(cursor_x + 5.8, center.y() + 9.8))
             return True
 
-        if agent_id in {"cline", "roo_code", "devin", "jules", "replit_agent"}:
+        if agent_id in {"cline", "roo_code", "devin", "jules", "replit_agent", "junie", "factory_droid"}:
             seed = _agent_signature_seed(agent_id)
             spine = QPainterPath()
             spine.moveTo(center.x() - 11.4, center.y() + 5.4)
@@ -2637,7 +2679,7 @@ class _AgentGlyph(QFrame):
                 _paint_signal_pixel(painter, QPointF(center.x() + x, y), 2.1 if index == seed % 3 else 1.7, hot if index == seed % 3 else dim)
             return True
 
-        if agent_id in {"github_copilot", "tabnine"}:
+        if agent_id in {"github_copilot", "tabnine", "sourcegraph_cody", "tabby", "supermaven", "blackbox"}:
             seed = _agent_signature_seed(agent_id)
             painter.setPen(QPen(hot, 0.82))
             for index, y in enumerate((-8.0, -1.0, 6.0)):
@@ -2661,6 +2703,42 @@ class _AgentGlyph(QFrame):
             painter.drawLine(QPointF(center.x() + 3.8, slot.bottom()), QPointF(center.x() + 3.8, slot.bottom() + 4.0))
             packet_x = slot.left() + slot.width() * ((phase * 0.7) % 1.0)
             _paint_signal_pixel(painter, QPointF(packet_x, center.y()), 1.8, hot)
+            return True
+
+        if agent_id == "openhands":
+            trunk = QPointF(center.x() - 11.0, center.y() + 8.8)
+            hub = QPointF(center.x() - 2.2, center.y() - 0.2)
+            painter.setPen(QPen(hot, 0.86))
+            painter.drawLine(trunk, hub)
+            painter.setPen(QPen(dim, 0.62))
+            for index, point in enumerate((
+                QPointF(center.x() + 10.2, center.y() - 9.0),
+                QPointF(center.x() + 11.6, center.y() + 0.8),
+                QPointF(center.x() + 6.4, center.y() + 10.8),
+                QPointF(center.x() - 7.4, center.y() - 8.6),
+            )):
+                painter.drawLine(hub, point)
+                _paint_signal_pixel(painter, point, 1.9 if index != 3 else 1.5, hot if index == 0 else dim)
+            _paint_signal_pixel(painter, trunk, 2.0, hot)
+            return True
+
+        if agent_id in {"bolt", "lovable", "v0"}:
+            seed = _agent_signature_seed(agent_id)
+            painter.setPen(QPen(hot, 0.88))
+            path = QPainterPath()
+            path.moveTo(center.x() - 11.4, center.y() + 8.4)
+            path.lineTo(center.x() - 3.6, center.y() - 8.6)
+            path.lineTo(center.x() + 1.6, center.y() + 0.6)
+            path.lineTo(center.x() + 11.4, center.y() - 7.4)
+            painter.drawPath(path)
+            painter.setPen(QPen(dim, 0.62))
+            painter.drawLine(QPointF(center.x() - 12.0, center.y() - 10.0), QPointF(center.x() + 12.0, center.y() - 10.0))
+            painter.drawLine(QPointF(center.x() - 12.0, center.y() + 10.0), QPointF(center.x() + 12.0, center.y() + 10.0))
+            pulse = QPointF(
+                center.x() - 8.0 + 16.0 * ((phase + seed * 0.017) % 1.0),
+                center.y() + 4.8,
+            )
+            _paint_signal_pixel(painter, pulse, 1.9, hot)
             return True
 
         return False
@@ -2743,6 +2821,14 @@ class _AgentGlyph(QFrame):
             painter.drawLine(QPointF(slot.right(), center.y()), QPointF(slot.right() + 4.2, center.y()))
             painter.drawLine(QPointF(center.x() - 3.8, slot.top() - 4.0), QPointF(center.x() - 3.8, slot.top()))
             painter.drawLine(QPointF(center.x() + 3.8, slot.bottom()), QPointF(center.x() + 3.8, slot.bottom() + 4.0))
+        elif family == "web":
+            painter.setPen(QPen(hot, 0.86))
+            painter.drawLine(QPointF(center.x() - 11.4, center.y() + 7.4), QPointF(center.x() - 3.8, center.y() - 7.8))
+            painter.drawLine(QPointF(center.x() - 3.8, center.y() - 7.8), QPointF(center.x() + 1.8, center.y() + 0.8))
+            painter.drawLine(QPointF(center.x() + 1.8, center.y() + 0.8), QPointF(center.x() + 11.4, center.y() - 6.8))
+            painter.setPen(QPen(dim, 0.62))
+            painter.drawLine(QPointF(center.x() - 11.4, center.y() - 10.0), QPointF(center.x() + 11.4, center.y() - 10.0))
+            painter.drawLine(QPointF(center.x() - 11.4, center.y() + 10.0), QPointF(center.x() + 11.4, center.y() + 10.0))
         else:
             fallback = QRectF(center.x() - 7.0, center.y() - 7.0, 14.0, 14.0)
             painter.setPen(QPen(hot, 0.82))
@@ -3428,7 +3514,7 @@ class _DiagnosisReadinessRail(QFrame):
         self.setMinimumHeight(42)
         self.setMaximumHeight(46)
         route = " -> ".join(self._order[:3]) if self._order else "先修路径"
-        self.setAccessibleName("复盘诊断准备源场")
+        self.setAccessibleName("复盘路线准备源场")
         self.setAccessibleDescription(f"项目索引 -> 知识缺口 -> 课程入口; 建议路线: {route}")
         self.setStyleSheet("background: transparent; border: none;")
 
@@ -3487,7 +3573,7 @@ class _DiagnosisActionGate(QFrame):
         self._timer.timeout.connect(self._advance)
         self.setMinimumHeight(38)
         self.setMaximumHeight(42)
-        self.setAccessibleName("复盘诊断启动门")
+        self.setAccessibleName("复盘路线启动门")
         self.setAccessibleDescription("点击进入知识复盘路线")
         self.setStyleSheet("background: transparent; border: none;")
 
@@ -3546,9 +3632,9 @@ class _DiagnosisReadinessDock(QFrame):
         super().__init__(parent)
         self.setObjectName("DiagnosisReadinessDock")
         self.setMinimumWidth(138)
-        self.setAccessibleName("复盘诊断准备舱")
+        self.setAccessibleName("复盘路线准备舱")
         self.setAccessibleDescription(
-            f"诊断准备就绪; 预计修复 {max(1, len(order))} 类知识缺口; 最近 {_short_date(project.last_active)}"
+            f"复盘路线准备就绪; 预计修复 {max(1, len(order))} 类知识缺口; 最近 {_short_date(project.last_active)}"
         )
         self.setStyleSheet("QFrame#DiagnosisReadinessDock { background: transparent; border: none; }")
 
@@ -4001,14 +4087,14 @@ class DiagnosisPanel(QFrame):
             self.hide()
             return
         self.show()
-        self.setAccessibleName(f"下一次复盘诊断: {index.get('title') or project.name}")
+        self.setAccessibleName(f"下一条复盘路线: {index.get('title') or project.name}")
         scores = score_from_project_index(index)
         order = repair_order(scores, limit=3)
 
         copy = QVBoxLayout()
         copy.setContentsMargins(0, 0, 0, 0)
         copy.setSpacing(7)
-        eyebrow = QLabel("下一次复盘诊断")
+        eyebrow = QLabel("下一条复盘路线")
         eyebrow.setStyleSheet(
             f"color: {theme.FG_DIM}; font-size: 10px; font-weight: 700; "
             f"background: transparent;"
@@ -4576,11 +4662,7 @@ class _AgentBrandAvatar(QFrame):
         self._name = name or profile_for_agent(agent_id, name).name
         self._active = False
         self._hovered = False
-        self._official_icon_path = (
-            _bundled_agent_icon_path(self._agent_id)
-            if self._agent_id in _DIRECT_ICON_AGENT_IDS
-            else None
-        )
+        self._official_icon_path = _bundled_agent_icon_path(self._agent_id)
         self._official_pixmap = QPixmap(str(self._official_icon_path)) if self._official_icon_path else QPixmap()
         self.setFixedSize(34, 34)
         self.setAccessibleName(f"{self._name} Agent 头像标记")
@@ -4622,8 +4704,17 @@ class _AgentBrandAvatar(QFrame):
     def uses_codex_terminal_bubble_avatar(self) -> bool:
         return self._agent_id == "codex"
 
+    def uses_hermes_official_short_hair_headband_icon(self) -> bool:
+        return self._agent_id == "hermes" and self.uses_direct_official_icon_asset()
+
+    def uses_hermes_short_hair_headband_details(self) -> bool:
+        return self._agent_id == "hermes"
+
     def uses_family_agent_avatar(self) -> bool:
-        return self._agent_id not in {"claude_code", "codex", "cursor", "hermes"}
+        return False
+
+    def uses_pixel_name_fallback_avatar(self) -> bool:
+        return not self.uses_direct_official_icon_asset()
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)
@@ -4636,7 +4727,6 @@ class _AgentBrandAvatar(QFrame):
         dark = QColor(dark_hex)
         lift = self._active or self._hovered
 
-        shell = rect.adjusted(1.0, 1.0, -1.0, -1.0)
         if self.uses_direct_official_icon_asset():
             self._paint_official_icon_asset(painter, rect)
             painter.end()
@@ -4649,42 +4739,10 @@ class _AgentBrandAvatar(QFrame):
             self._paint_codex_tile(painter, rect, accent, light, lift)
             painter.end()
             return
-
-        plate = QLinearGradient(shell.topLeft(), shell.bottomRight())
-        plate.setColorAt(0.0, _with_alpha(accent, 26 if lift else 16))
-        plate.setColorAt(0.48, QColor(7, 8, 9, 184 if lift else 152))
-        plate.setColorAt(1.0, _with_alpha(dark, 64 if lift else 42))
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QBrush(plate))
-        painter.drawRect(shell)
-
-        edge = QLinearGradient(shell.topLeft(), shell.bottomRight())
-        edge.setColorAt(0.0, _with_alpha(light, 96 if lift else 64))
-        edge.setColorAt(0.50, _with_alpha(accent, 58 if lift else 34))
-        edge.setColorAt(1.0, _with_alpha(theme.FG_FAINT, 38 if lift else 20))
-        painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(QPen(QBrush(edge), 0.74 if lift else 0.54))
-        painter.drawRect(shell)
-
-        painter.setPen(QPen(_with_alpha(accent, 42 if lift else 24), 0.36))
-        painter.drawLine(QPointF(shell.left() + 4.0, shell.top() + 5.0), QPointF(shell.right() - 4.0, shell.top() + 5.0))
-        painter.drawLine(QPointF(shell.left() + 5.0, shell.bottom() - 4.0), QPointF(shell.right() - 6.0, shell.bottom() - 4.0))
-
-        profile = profile_for_agent(self._agent_id)
-        if self._agent_id == "cursor":
-            self._paint_cursor_avatar(painter, shell, accent, light)
-        elif self._agent_id == "hermes":
-            self._paint_hermes_avatar(painter, shell, accent, light)
-        else:
-            self._paint_family_avatar(painter, shell, profile.family, accent, light, dark)
-
-        if lift:
-            _paint_signal_pixel(
-                painter,
-                QPointF(shell.right() - 5.0, shell.top() + 5.0),
-                2.0,
-                _with_alpha(light, 132),
-            )
+        if self.uses_pixel_name_fallback_avatar():
+            self._paint_pixel_name_avatar(painter, rect, accent, light, dark, lift)
+            painter.end()
+            return
         painter.end()
 
     def _paint_official_icon_asset(self, painter: QPainter, rect: QRectF) -> None:
@@ -4693,7 +4751,7 @@ class _AgentBrandAvatar(QFrame):
         if self._agent_id == "claude_code":
             target = rect.adjusted(0.0, 2.0, 0.0, -2.0)
         else:
-            target = rect.adjusted(1.0, 1.0, -1.0, -1.0)
+            target = rect.adjusted(2.0, 2.0, -2.0, -2.0)
         painter.drawPixmap(target, self._official_pixmap, QRectF(self._official_pixmap.rect()))
 
     def _paint_robot_avatar(self, painter: QPainter, rect: QRectF, accent: QColor, light: QColor, dark: QColor) -> None:
@@ -4774,67 +4832,53 @@ class _AgentBrandAvatar(QFrame):
         painter.drawLine(QPointF(bubble.left() + 7.0, y + 4.0), QPointF(bubble.left() + 11.5, y))
         painter.drawLine(QPointF(bubble.left() + 15.0, y + 4.0), QPointF(bubble.left() + 22.0, y + 4.0))
 
-    def _paint_cursor_avatar(self, painter: QPainter, rect: QRectF, accent: QColor, light: QColor) -> None:
-        path = QPainterPath()
-        path.moveTo(rect.left() + 11.0, rect.top() + 7.0)
-        path.lineTo(rect.right() - 8.0, rect.center().y())
-        path.lineTo(rect.left() + 15.0, rect.bottom() - 6.0)
-        path.lineTo(rect.left() + 18.0, rect.center().y() + 2.0)
-        path.closeSubpath()
-        painter.setPen(QPen(_with_alpha(light, 158), 0.76))
-        painter.setBrush(_with_alpha(accent, 42))
-        painter.drawPath(path)
-        painter.setPen(QPen(_with_alpha(accent, 98), 0.52))
-        painter.drawLine(QPointF(rect.left() + 14.0, rect.center().y()), QPointF(rect.right() - 9.0, rect.center().y()))
-
-    def _paint_hermes_avatar(self, painter: QPainter, rect: QRectF, accent: QColor, light: QColor) -> None:
-        center = rect.center()
-        wing = QPainterPath()
-        wing.moveTo(rect.left() + 8.0, center.y())
-        wing.cubicTo(rect.left() + 11.0, rect.top() + 8.0, center.x() - 2.0, rect.top() + 9.0, center.x(), center.y())
-        wing.cubicTo(center.x() + 4.0, rect.bottom() - 8.0, rect.right() - 9.0, rect.bottom() - 10.0, rect.right() - 6.0, center.y())
-        painter.setPen(QPen(_with_alpha(accent, 150), 0.78))
-        painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.drawPath(wing)
-        painter.setPen(QPen(_with_alpha(light, 104), 0.54))
-        painter.drawLine(QPointF(rect.left() + 9.0, center.y() + 5.0), QPointF(rect.right() - 8.0, center.y() + 5.0))
-        _paint_signal_pixel(painter, center, 2.2, _with_alpha(light, 152))
-
-    def _paint_family_avatar(
+    def _paint_pixel_name_avatar(
         self,
         painter: QPainter,
         rect: QRectF,
-        family: str,
         accent: QColor,
         light: QColor,
         dark: QColor,
+        lift: bool,
     ) -> None:
-        core = rect.adjusted(8.0, 8.0, -8.0, -8.0)
-        painter.setPen(QPen(_with_alpha(accent, 138), 0.70))
-        painter.setBrush(_with_alpha(dark, 54))
-        painter.drawRect(core)
-        if family == "terminal":
-            painter.setPen(QPen(_with_alpha(light, 142), 0.68))
-            painter.drawLine(QPointF(core.left() + 3.0, core.top() + 5.0), QPointF(core.center().x(), core.center().y()))
-            painter.drawLine(QPointF(core.center().x(), core.center().y()), QPointF(core.left() + 3.0, core.bottom() - 5.0))
-            painter.drawLine(QPointF(core.center().x() + 2.0, core.bottom() - 5.0), QPointF(core.right() - 3.0, core.bottom() - 5.0))
-        elif family == "open":
-            painter.setPen(QPen(_with_alpha(light, 134), 0.62))
-            for offset in (0.0, 4.0, 8.0):
-                painter.drawLine(QPointF(core.left() + 3.0 + offset, core.bottom() - 4.0), QPointF(core.center().x() + offset * 0.22, core.top() + 4.0))
-        elif family == "ide":
-            painter.setPen(QPen(_with_alpha(light, 132), 0.58))
-            painter.drawLine(QPointF(core.left() + 4.0, core.center().y()), QPointF(core.right() - 4.0, core.top() + 4.0))
-            painter.drawLine(QPointF(core.left() + 4.0, core.center().y()), QPointF(core.right() - 4.0, core.bottom() - 4.0))
-        else:
-            _paint_micro_source_mark(
-                painter,
-                QPointF(core.left() + 1.0, core.center().y() - 8.0),
-                width=max(16.0, core.width() - 2.0),
-                alpha=42,
-                tone=light,
-            )
+        shell = rect.adjusted(1.0, 1.0, -1.0, -1.0)
+        plate = QLinearGradient(shell.topLeft(), shell.bottomRight())
+        plate.setColorAt(0.0, _with_alpha(accent, 22 if lift else 12))
+        plate.setColorAt(0.48, QColor(5, 6, 7, 214 if lift else 186))
+        plate.setColorAt(1.0, _with_alpha(dark, 58 if lift else 34))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QBrush(plate))
+        painter.drawRect(shell)
 
+        edge = QLinearGradient(shell.topLeft(), shell.bottomRight())
+        edge.setColorAt(0.0, _with_alpha(light, 96 if lift else 60))
+        edge.setColorAt(0.52, _with_alpha(accent, 52 if lift else 28))
+        edge.setColorAt(1.0, _with_alpha(theme.FG_FAINT, 32 if lift else 18))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(QBrush(edge), 0.62 if lift else 0.48))
+        painter.drawRect(shell)
+
+        code = _agent_code(self._agent_id)
+        scale = 1
+        text_size = _pixel_text_size(code, scale=scale)
+        origin = QPointF(
+            shell.center().x() - text_size.width() / 2,
+            shell.center().y() - text_size.height() / 2,
+        )
+        _draw_pixel_text(
+            painter,
+            origin,
+            code,
+            scale=scale,
+            color=_with_alpha(theme.FG, 228 if lift else 196),
+        )
+
+        top = QLinearGradient(QPointF(shell.left() + 3.0, shell.top() + 4.0), QPointF(shell.right() - 3.0, shell.top() + 4.0))
+        top.setColorAt(0.0, QColor(255, 255, 255, 0))
+        top.setColorAt(0.50, QColor(246, 248, 250, 28 if lift else 14))
+        top.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(top), 0.30))
+        painter.drawLine(QPointF(shell.left() + 3.0, shell.top() + 4.0), QPointF(shell.right() - 3.0, shell.top() + 4.0))
 
 class AgentSourceCell(QFrame):
     """Single agent source cell with default, active, and hover states."""
@@ -4885,8 +4929,8 @@ class AgentSourceCell(QFrame):
         title_row.setSpacing(10)
         self._brand_avatar = _AgentBrandAvatar(agent.id, agent.name)
         title_row.addWidget(self._brand_avatar, 0, Qt.AlignmentFlag.AlignVCenter)
-        name = QLabel(agent.name)
-        name.setStyleSheet(f"color: {theme.FG}; font-size: 20px; font-weight: 650; background: transparent;")
+        name = _PixelLabel(agent.name.upper(), scale=2, color=_with_alpha(theme.FG, 232))
+        name.set_lit(True)
         name.setToolTip(agent.name)
         title_row.addWidget(name, 0, Qt.AlignmentFlag.AlignVCenter)
         title_row.addStretch(1)

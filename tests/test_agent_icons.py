@@ -21,6 +21,7 @@ def test_agent_icon_cache_uses_official_assets_then_source_aperture_codes(monkey
         "zcode": "ZC",
         "openclaw": "OC",
         "trae": "TR",
+        "antigravity": "AN",
         "zed": "ZD",
         "augment": "AG",
         "void": "VD",
@@ -34,6 +35,19 @@ def test_agent_icon_cache_uses_official_assets_then_source_aperture_codes(monkey
         "crush": "CS",
         "github_copilot": "GH",
         "kiro": "KR",
+        "junie": "JN",
+        "amp": "AM",
+        "amazon_q": "AQ",
+        "sourcegraph_cody": "CY",
+        "openhands": "OH",
+        "factory_droid": "FD",
+        "codebuff": "CB",
+        "tabby": "TB",
+        "supermaven": "SM",
+        "blackbox": "BX",
+        "bolt": "BT",
+        "lovable": "LV",
+        "v0": "V0",
         "tabnine": "TN",
         "devin": "DV",
         "jules": "JL",
@@ -45,7 +59,38 @@ def test_agent_icon_cache_uses_official_assets_then_source_aperture_codes(monkey
     paths = agent_icons.ensure_all_icons(force=True)
     assert set(expected_codes).issubset(paths)
 
-    official_asset_ids = {"claude_code", "codex"}
+    official_asset_ids = {
+        "claude_code",
+        "codex",
+        "cursor",
+        "hermes",
+        "vscode",
+        "trae",
+        "antigravity",
+        "windsurf",
+        "zed",
+        "augment",
+        "void",
+        "pearai",
+        "continue",
+        "cline",
+        "roo_code",
+        "opencode",
+        "gemini_cli",
+        "github_copilot",
+        "kiro",
+        "amp",
+        "factory_droid",
+        "supermaven",
+        "blackbox",
+        "bolt",
+        "lovable",
+        "v0",
+        "tabnine",
+        "devin",
+        "jules",
+        "replit_agent",
+    }
     for agent_id in expected_codes:
         path = paths[agent_id]
         assert path.exists(), agent_id
@@ -56,10 +101,8 @@ def test_agent_icon_cache_uses_official_assets_then_source_aperture_codes(monkey
             assert _visible_pixels(img.crop((36, 36, 220, 220))) > 3000, agent_id
             continue
 
-        center = img.crop((92, 92, 164, 164))
-        label = img.crop((196, 42, 246, 82))
-        assert _visible_pixels(center) > 80, agent_id
-        assert _visible_pixels(label) > 40, agent_id
+        center = img.crop((58, 72, 198, 184))
+        assert _visible_pixels(center) > 1200, agent_id
         assert _opaque_pixels(img.crop((58, 58, 198, 198))) > 12000, agent_id
 
 
@@ -79,7 +122,7 @@ def test_unknown_agent_profile_generates_cache_icon(monkeypatch, tmp_path) -> No
     assert path.exists()
     img = Image.open(path).convert("RGBA")
     assert img.size == (256, 256)
-    assert _visible_pixels(img.crop((92, 92, 164, 164))) > 80
+    assert _visible_pixels(img.crop((58, 72, 198, 184))) > 1200
 
 
 def test_agent_profile_aliases_cover_more_ai_development_tools() -> None:
@@ -87,6 +130,7 @@ def test_agent_profile_aliases_cover_more_ai_development_tools() -> None:
     assert profile_for_agent("z-code").id == "zcode"
     assert profile_for_agent("open-claw").name == "OpenClaw"
     assert profile_for_agent("trae-ai").blurb == "AI IDE 开发轨迹"
+    assert profile_for_agent("google-antigravity").id == "antigravity"
     assert profile_for_agent("zed-ai").family == "ide"
     assert profile_for_agent("augment-code").code == "AG"
     assert profile_for_agent("void-ai").family == "ide"
@@ -96,22 +140,42 @@ def test_agent_profile_aliases_cover_more_ai_development_tools() -> None:
     assert profile_for_agent("devin-ai").family == "agent"
     assert profile_for_agent("jules-ai").code == "JL"
     assert profile_for_agent("replit").id == "replit_agent"
+    assert profile_for_agent("jetbrains-junie").id == "junie"
+    assert profile_for_agent("sourcegraph-amp").family == "terminal"
+    assert profile_for_agent("amazon-q-cli").id == "amazon_q"
+    assert profile_for_agent("cody").id == "sourcegraph_cody"
+    assert profile_for_agent("open-devin").id == "openhands"
+    assert profile_for_agent("factory").id == "factory_droid"
+    assert profile_for_agent("code-buff").id == "codebuff"
+    assert profile_for_agent("tabby-ai").family == "assistant"
+    assert profile_for_agent("super-maven").id == "supermaven"
+    assert profile_for_agent("blackbox-ai").id == "blackbox"
+    assert profile_for_agent("bolt-new").family == "web"
+    assert profile_for_agent("lovable-ai").id == "lovable"
+    assert profile_for_agent("vercel-v0").id == "v0"
     assert profile_for_agent("unknown-protocol").family == "generic"
 
 
 def test_agent_icon_fallbacks_use_hard_source_lattice() -> None:
     source = Path("src/debrief/engine/agent_icons.py").read_text(encoding="utf-8")
 
-    assert "_draw_pil_sigil" in source
-    assert "冷白协议色" in source
+    assert "像素名称牌" in source
+    assert "不主观重绘品牌图形" in source
     assert '"QD"' in source
+    assert '"AN"' in source
     assert '"OC"' in source
+    assert '"OH"' in source
     assert '"AD"' in source
     assert '"ZD"' in source
+    assert '"AQ"' in source
+    assert '"CY"' in source
+    assert '"BT"' in source
     assert '"GC"' in source
     assert '"RA"' in source
     assert "d.rectangle" in source
     assert "d.line" in source
+    letter_icon_body = source.split("def _make_letter_icon", 1)[1].split("def _try_load_local", 1)[0]
+    assert "_draw_pil_sigil(" not in letter_icon_body
     assert "d.ellipse" not in source
     assert "d.arc" not in source
     assert "rounded_rectangle" not in source

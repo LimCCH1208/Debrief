@@ -1,8 +1,8 @@
 """每家 agent 的来源图标解析。
 
 有清晰官方小图标的 agent 优先使用原图资产, 让用户一眼认出来源。
-缺少稳定品牌图标的 agent 再回落到 debrief 的「来源协议节点」:
-黑底、冷白线框、点阵和极简 sigil。
+缺少稳定品牌图标的 agent 再回落到 debrief 的像素名称牌:
+黑底、冷白像素缩写和极轻 IDE 线条, 不主观重绘品牌图形。
 
 Cache 到平台数据目录/debrief/agent-icons/<id>.png, 第二次启动直接命中。
 """
@@ -154,19 +154,19 @@ def _draw_pil_sigil(d, code: str, cx: int, cy: int, unit: float) -> None:
             pixel(x, y, 0.16, hot)
         return
 
-    if code in {"QD", "ZC", "TR", "WS", "KR", "ZD", "AG", "VD", "PA"}:
+    if code in {"QD", "ZC", "TR", "AN", "WS", "KR", "ZD", "AG", "VD", "PA"}:
         tilt = -1 if code in {"TR", "KR"} else 1
         polyline([(-1.0, -0.92), (1.02, -0.16 * tilt), (0.22, 0.10), (0.62, 0.96), (-0.12, 0.62), (-1.0, -0.92)])
         polyline([(-0.55, -0.34), (0.36, -0.08)], dim, max(1, width))
         polyline([(0.84, 0.08), (0.84, 0.74)], dim, max(1, width))
         pixel(1.02, -0.16 * tilt, 0.12, hot)
         pixel(0.84, 0.74, 0.12, dim)
-        if code in {"AG", "PA"}:
+        if code in {"AN", "AG", "PA"}:
             polyline([(-0.78, 0.24), (0.28, 0.24)], ghost, max(1, width))
             pixel(-0.78, 0.24, 0.10, dim)
         return
 
-    if code in {"OC", "CT", "OP", "GC", "CS"}:
+    if code in {"OC", "OH", "CT", "OP", "GC", "CS"}:
         polyline([(-0.96, 0.72), (-0.08, -0.04)])
         for end in ((0.92, -0.86), (0.98, 0.05), (0.48, 0.96)):
             polyline([(-0.08, -0.04), end], dim, max(1, width))
@@ -177,7 +177,7 @@ def _draw_pil_sigil(d, code: str, cx: int, cy: int, unit: float) -> None:
             polyline([(-0.12, 0.54), (0.72, 0.54)], ghost, max(1, width))
         return
 
-    if code in {"CL", "RC", "SA", "DV", "JL", "RA"}:
+    if code in {"CL", "RC", "SA", "DV", "JL", "RA", "JN", "FD"}:
         polyline([(-0.98, 0.46), (-0.42, -0.78), (0.22, 0.72), (0.98, -0.42)])
         polyline([(-1.0, -0.46), (1.0, -0.46)], dim, max(1, width))
         polyline([(-1.0, 0.46), (1.0, 0.46)], dim, max(1, width))
@@ -195,12 +195,27 @@ def _draw_pil_sigil(d, code: str, cx: int, cy: int, unit: float) -> None:
         pixel(1.04, 0.60, 0.14, hot)
         return
 
-    if code in {"GH", "TN"}:
+    if code in {"GH", "TN", "CY", "TB", "SM", "BX"}:
         for index, y in enumerate((-0.62, -0.05, 0.52)):
             end_x = 0.86 - index * 0.20
             polyline([(-0.92, y), (end_x, y)], hot if index == 0 else dim, max(1, width))
             pixel(end_x + 0.16, y, 0.12, hot if code == "GH" and index == 1 else dim)
         polyline([(-0.52, -0.86), (-0.52, 0.84)], ghost, max(1, width))
+        return
+
+    if code in {"AQ", "AM", "CB"}:
+        polyline([(-0.86, -0.48), (-0.36, 0.02), (-0.86, 0.52)], hot, max(1, width))
+        polyline([(-0.10, 0.54), (0.88, 0.54)], dim, max(1, width))
+        polyline([(-0.18, -0.60), (0.72, -0.60)], ghost, max(1, width))
+        pixel(0.90, 0.54, 0.12, hot)
+        return
+
+    if code in {"BT", "LV", "V0"}:
+        polyline([(-0.88, 0.62), (-0.18, -0.50), (0.22, 0.08), (0.92, -0.58)], hot, max(1, width))
+        polyline([(-0.96, -0.68), (0.96, -0.68)], dim, max(1, width))
+        polyline([(-0.96, 0.70), (0.96, 0.70)], dim, max(1, width))
+        pixel(-0.18, -0.50, 0.12, hot)
+        pixel(0.22, 0.08, 0.10, dim)
         return
 
     polyline([(-0.56, -0.56), (0.56, -0.56), (0.56, 0.56), (-0.56, 0.56), (-0.56, -0.56)])
@@ -219,11 +234,9 @@ def _on_black(rgb: tuple[int, int, int], alpha: int) -> tuple[int, int, int, int
 
 
 def _make_letter_icon(color_rgb: tuple, text: str, size: int = 256) -> "Image.Image":
-    """PIL 画 debrief 统一来源协议图标.
+    """PIL 画 debrief 像素名称牌兜底图标.
 
-    保留函数名是为了兼容旧调用, 但输出已经不是品牌色字母圆。
-    缓存 PNG 与入口页 Agent aperture 保持一致: 中央是 provider 细线
-    sigil, 小型 code 只作为识别标签。
+    找不到官方资产时只显示 agent 缩写, 不重新设计品牌图形。
     """
     from PIL import Image, ImageDraw
     img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
@@ -248,64 +261,29 @@ def _make_letter_icon(color_rgb: tuple, text: str, size: int = 256) -> "Image.Im
         d.line([(x0, y0), (x0 + sx * bracket, y0)], fill=_on_black(light, 92), width=max(1, int(size * 0.005)))
         d.line([(x0, y0), (x0, y0 + sy * bracket)], fill=_on_black(light, 92), width=max(1, int(size * 0.005)))
 
-    # Fine dot field: Nothing/Vercel cue without using noisy gradients.
-    for col in range(12):
-        for row in range(10):
-            if (col * 3 + row * 5 + len(text)) % 4 == 0:
-                continue
-            x = int(size * 0.12 + col * size * 0.066)
-            y = int(size * 0.12 + row * size * 0.072)
-            alpha = 22 + ((col + row) % 4) * 10
-            d.rectangle(
-                [(x - 1, y - 1), (x + 1, y + 1)],
-                fill=_on_black((238, 242, 245), alpha),
-            )
-
-    cx = cy = size // 2
-    r = int(size * 0.245)
-    core = [(cx - int(r * 1.12), cy - int(r * 0.86)), (cx + int(r * 1.12), cy + int(r * 0.86))]
-    d.rectangle(core, fill=_on_black(accent, 22), outline=_on_black(light, 136), width=max(1, int(size * 0.008)))
-    inner = [(cx - int(r * 0.58), cy - int(r * 0.42)), (cx + int(r * 0.58), cy + int(r * 0.42))]
-    d.rectangle(inner, outline=_on_black(light, 72), width=max(1, int(size * 0.005)))
-    rail_y = cy - int(r * 0.66)
-    d.line([(cx - int(r * 1.00), rail_y), (cx + int(r * 1.00), rail_y)], fill=_on_black(accent, 124), width=max(1, int(size * 0.005)))
-    rail_y = cy + int(r * 0.66)
-    d.line([(cx - int(r * 0.92), rail_y), (cx + int(r * 0.92), rail_y)], fill=_on_black(light, 96), width=max(1, int(size * 0.004)))
-
     code = "".join(ch for ch in text.upper() if ch.isalnum())[:2] or "AI"
-    _draw_pil_sigil(d, code, cx, cy, size * 0.115)
-
-    font = _load_bold_font(int(size * 0.072))
+    font = _load_bold_font(int(size * 0.265 if len(code) <= 2 else size * 0.20))
     bbox = d.textbbox((0, 0), code, font=font)
-    label_pad_x = int(size * 0.045)
-    label_pad_y = int(size * 0.024)
-    label_x = size - pad - (bbox[2] - bbox[0]) - label_pad_x * 2
-    label_y = pad + int(size * 0.065)
-    d.rectangle(
-        [
-            (label_x, label_y),
-            (size - pad, label_y + (bbox[3] - bbox[1]) + label_pad_y * 2),
-        ],
-        fill=(0, 0, 0, 255),
-        outline=_on_black(light, 62),
-        width=max(1, int(size * 0.004)),
-    )
+    text_w = bbox[2] - bbox[0]
+    text_h = bbox[3] - bbox[1]
+    label_x = (size - text_w) // 2 - bbox[0]
+    label_y = (size - text_h) // 2 - bbox[1] - int(size * 0.01)
+
+    plate = [
+        (int(size * 0.17), int(size * 0.33)),
+        (int(size * 0.83), int(size * 0.67)),
+    ]
+    d.rectangle(plate, fill=_on_black(accent, 24), outline=_on_black(light, 80), width=max(1, int(size * 0.006)))
+    top_y = int(size * 0.37)
+    d.line([(int(size * 0.20), top_y), (int(size * 0.80), top_y)], fill=_on_black(light, 92), width=max(1, int(size * 0.005)))
+    bottom_y = int(size * 0.64)
+    d.line([(int(size * 0.22), bottom_y), (int(size * 0.78), bottom_y)], fill=_on_black(light, 50), width=max(1, int(size * 0.004)))
     d.text(
-        (label_x + label_pad_x, label_y + label_pad_y - int(size * 0.002)),
+        (label_x, label_y),
         code,
         fill=_on_black(light, 218),
         font=font,
     )
-
-    # Bottom protocol rail.
-    y = size - int(size * 0.17)
-    d.line(
-        [(int(size * 0.20), y), (int(size * 0.80), y)],
-        fill=_on_black(light, 112),
-        width=max(1, int(size * 0.006)),
-    )
-    for x in (int(size * 0.20), int(size * 0.50), int(size * 0.80)):
-        d.rectangle([(x - 3, y - 3), (x + 3, y + 3)], fill=_on_black(light, 154))
     return img
 
 

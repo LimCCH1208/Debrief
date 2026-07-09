@@ -19,13 +19,16 @@ def test_project_intake_signal_respects_reduced_motion(monkeypatch) -> None:
         assert signal.accessibleName() == "项目拖入接入源场"
         assert signal.accessibleDescription() == "项目文件夹接入后会依次进入本地代码、AI 开发痕迹、证据索引和复盘路径"
         assert signal.uses_source_ports()
-        assert signal.uses_intake_spatial_field()
-        assert signal.uses_source_calibration_gate()
+        assert not signal.uses_intake_spatial_field()
+        assert not signal.uses_source_calibration_gate()
         assert signal.uses_black_field_lumen()
-        assert signal.uses_twinkling_star_specks()
-        assert signal.uses_rotating_wire_geometry()
+        assert not signal.uses_twinkling_star_specks()
+        assert not signal.uses_rotating_wire_geometry()
         assert signal.uses_quiet_project_intake_runway()
         assert signal.uses_minimal_project_intake_symbols()
+        assert signal.uses_compact_status_intake_bar()
+        assert signal.uses_contextual_visual_language()
+        assert signal.uses_restrained_status_path()
         assert not signal._timer.isActive()
         signal.set_active(False)
         assert signal.accessibleDescription() == "项目接入源场静止: 本地代码 -> AI 痕迹 -> 证据索引 -> 复盘路径"
@@ -147,6 +150,9 @@ def test_project_intake_source_ports_do_not_use_old_round_glow_language() -> Non
     assert "uses_intake_signal_lumen" in combined
     assert "uses_quiet_project_intake_runway" in combined
     assert "uses_minimal_project_intake_symbols" in combined
+    assert "uses_compact_status_intake_bar" in combined
+    assert "uses_contextual_visual_language" in combined
+    assert "uses_restrained_status_path" in combined
     assert "PROJECT INTAKE" not in combined
     assert "LOCAL CODE" not in combined
     assert "AI TRACE" not in combined
@@ -154,6 +160,7 @@ def test_project_intake_source_ports_do_not_use_old_round_glow_language() -> Non
     assert "paint_black_field_lumen" in combined
     assert "paint_twinkling_star_specks" in combined
     assert "paint_rotating_wire_geometry" in combined
+    assert "_paint_compact_status_path" in combined
     assert "_paint_micro_spark_field" in combined
     assert "_paint_rotating_wire_geometry" not in combined
     assert "_paint_intake_spatial_field" in combined
