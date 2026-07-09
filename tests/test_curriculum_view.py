@@ -320,7 +320,7 @@ def test_curriculum_lesson_detail_progress_reaches_sidebar_row(monkeypatch) -> N
             "task": "lesson_detail",
             "lesson_id": "l3",
             "title": "DeepSeek 正在生成本课内容",
-            "message": "已接收 1200 字符, 正在拼接讲解、证据引用和练习。",
+            "message": "已接收 1200 字符, 正在拼接课程复盘、证据引用和练习。",
             "model": "deepseek/deepseek-v4-pro",
         })
         app.processEvents()

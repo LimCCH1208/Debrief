@@ -79,7 +79,7 @@ ProgressCallback = Callable[[dict], None]
 
 _PROGRESS_QUEUE_LABELS = {
     "skeleton": ("扫描证据", "连接 DeepSeek", "接收课表", "解析缓存"),
-    "lesson_detail": ("读取证据", "连接 DeepSeek", "生成讲解", "解析缓存"),
+    "lesson_detail": ("读取证据", "连接 DeepSeek", "生成复盘路线", "解析缓存"),
     "grade": ("读取答案", "DeepSeek 判分", "解析反馈"),
     "retry": ("读取错题", "DeepSeek 出题", "写回练习"),
 }
@@ -741,8 +741,8 @@ async def generate_lesson_detail(
         progress,
         task="lesson_detail",
         active_index=1,
-        title="正在连接 DeepSeek 讲解模型",
-        message=f"{router.config.model} 正在准备 {spec.title} 的讲解和练习。",
+        title="正在连接 DeepSeek 复盘模型",
+        message=f"{router.config.model} 正在准备 {spec.title} 的课程复盘和练习。",
         model=router.config.model,
         lesson_id=lesson_id,
     )
@@ -763,7 +763,7 @@ async def generate_lesson_detail(
                     task="lesson_detail",
                     active_index=2,
                     title="DeepSeek 正在生成本课内容",
-                    message=f"已接收 {total_chars} 字符, 正在拼接讲解、证据引用和练习。",
+                    message=f"已接收 {total_chars} 字符, 正在拼接课程复盘、证据引用和练习。",
                     model=router.config.model,
                     chars=total_chars,
                     lesson_id=lesson_id,
@@ -778,7 +778,7 @@ async def generate_lesson_detail(
         task="lesson_detail",
         active_index=3,
         title="正在解析本课 JSON",
-        message=f"DeepSeek 输出完成, 共 {len(raw)} 字符, 正在校验讲解和练习结构。",
+        message=f"DeepSeek 输出完成, 共 {len(raw)} 字符, 正在校验课程复盘和练习结构。",
         model=router.config.model,
         chars=len(raw),
         lesson_id=lesson_id,

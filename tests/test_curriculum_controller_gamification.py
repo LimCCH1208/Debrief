@@ -65,7 +65,7 @@ def test_curriculum_generation_progress_reaches_shell_and_view() -> None:
         "title": "DeepSeek 正在生成本课内容",
         "message": "已接收 1200 字符",
         "model": "deepseek/deepseek-v4-pro",
-        "queue": [{"code": "03", "label": "生成讲解", "state": "active"}],
+        "queue": [{"code": "03", "label": "生成复盘路线", "state": "active"}],
     }
 
     CurriculumController(mw).on_generation_progress(event)
