@@ -2841,7 +2841,7 @@ class CurriculumView(QWidget):
             {
                 "title": "在同一页完成理解和验证",
                 "desc": (
-                    "右侧把讲解、项目证据、段落复盘提问和练习放在一条复盘流里。"
+                    "右侧把课程复盘、项目证据、段落复盘线索和练习放在一条复盘流里。"
                     "遇到不懂的段落，可以直接在原处绑定复盘线索。"
                 ),
                 "target_fn": lambda: self._lesson_page,

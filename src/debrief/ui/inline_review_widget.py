@@ -53,7 +53,7 @@ class _InlineSubmitButton(QPushButton):
 
     def __init__(self, text: str = "复盘", parent=None):
         super().__init__(text, parent)
-        self.setAccessibleName("提交段落复盘提问")
+        self.setAccessibleName("提交段落复盘线索")
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setMouseTracking(True)
         self.setMinimumSize(104, 44)
@@ -144,7 +144,7 @@ class _InlineCollapseButton(QPushButton):
 
     def __init__(self, text: str = "收起", parent=None):
         super().__init__(text, parent)
-        self.setAccessibleName("收起段落复盘提问")
+        self.setAccessibleName("收起段落复盘线索")
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setMouseTracking(True)
         self.setMinimumSize(92, 44)
@@ -415,7 +415,7 @@ class _InlineQuestionSourceSlot(QFrame):
         self._input = input_widget
         self._state = "ready"
         self._phase = 0.0
-        self.setAccessibleName("段落复盘提问源场")
+        self.setAccessibleName("段落复盘线索源场")
         self.setMinimumHeight(44)
         self.setStyleSheet("background: transparent; border: none;")
 
@@ -432,11 +432,11 @@ class _InlineQuestionSourceSlot(QFrame):
     def set_state(self, state: str) -> None:
         self._state = state if state in self._STATE_TONES else "ready"
         descriptions = {
-            "ready": "等待输入段落复盘提问",
-            "generating": "段落复盘提问正在对齐证据",
-            "answering": "段落复盘提问正在生成短复盘",
-            "answered": "段落复盘提问已有答案",
-            "error": "段落复盘提问需要重试",
+            "ready": "等待输入段落复盘线索",
+            "generating": "段落复盘线索正在对齐证据",
+            "answering": "段落复盘线索正在生成短复盘",
+            "answered": "段落复盘线索已有答案",
+            "error": "段落复盘线索需要重试",
         }
         self.setAccessibleDescription(descriptions.get(self._state, descriptions["ready"]))
         if self._state in {"generating", "answering"} and not theme.reduce_motion_enabled():
@@ -563,7 +563,7 @@ class _InlineReviewSignal(QFrame):
         copy.addWidget(_PixelLabel("INLINE REVIEW", scale=1, color=_NODE_DIM))
         self._title = QLabel("段落证据接入中")
         self._title.setStyleSheet(f"color: {theme.FG}; font-size: 12px; font-weight: 750;")
-        self._detail = QLabel("正在把当前段落、复盘提问和短复盘对齐")
+        self._detail = QLabel("正在把当前段落、复盘线索和短复盘对齐")
         self._detail.setWordWrap(True)
         self._detail.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 11px;")
         copy.addWidget(self._title)
@@ -580,7 +580,7 @@ class _InlineReviewSignal(QFrame):
     def show_running(self) -> None:
         self._mode = "running"
         self._title.setText("段落证据接入中")
-        self._detail.setText("正在把当前段落、复盘提问和短复盘对齐")
+        self._detail.setText("正在把当前段落、复盘线索和短复盘对齐")
         self.setAccessibleDescription(self._detail.text())
         self._path.set_state(self._mode, self._phase)
         self.setVisible(True)
@@ -903,7 +903,7 @@ class InlineReviewWidget(QFrame):
         super().__init__(parent)
         self._buffer: list[str] = []
         self.setObjectName("InlineReviewWidget")
-        self.setAccessibleName("段落复盘提问面板")
+        self.setAccessibleName("段落复盘线索面板")
         self.setStyleSheet(
             "QFrame#InlineReviewWidget { background: transparent; border: none; }\n"
             "QLabel { background: transparent; }"
@@ -918,7 +918,7 @@ class InlineReviewWidget(QFrame):
         title_box.setContentsMargins(0, 0, 0, 0)
         title_box.setSpacing(2)
         title_box.addWidget(_PixelLabel("REVIEW CUE", scale=1, color=_NODE_DIM))
-        title = QLabel("段落复盘提问")
+        title = QLabel("段落复盘线索")
         title.setStyleSheet(f"color: {theme.FG}; font-size: 12px; font-weight: 750;")
         subtitle = QLabel("只围绕当前段落补齐理解，不切走学习现场")
         subtitle.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 11px;")
@@ -928,7 +928,7 @@ class InlineReviewWidget(QFrame):
 
         self._status_label = QLabel("待复盘")
         self._status_label.setObjectName("ReviewStatusNode")
-        self._status_label.setAccessibleName("段落复盘提问状态")
+        self._status_label.setAccessibleName("段落复盘线索状态")
         self._status_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self._status_label.setMinimumWidth(72)
         self._status_label.setMaximumHeight(28)
@@ -939,8 +939,8 @@ class InlineReviewWidget(QFrame):
         row = QHBoxLayout()
         row.setSpacing(8)
         self._input = _QuestionInput()
-        self._input.setAccessibleName("段落复盘提问输入框")
-        self._input.setPlaceholderText("把没懂的地方绑定到这一段")
+        self._input.setAccessibleName("段落复盘线索输入框")
+        self._input.setPlaceholderText("把复盘线索绑定到这一段")
         self._input.setMinimumHeight(34)
         self._input.setStyleSheet(
             f"QLineEdit {{ background: transparent; color: {theme.FG}; border: none; "
@@ -953,7 +953,7 @@ class InlineReviewWidget(QFrame):
         row.addWidget(self._input_slot, 1)
 
         self._submit_btn = _InlineSubmitButton("复盘")
-        self._submit_btn.setAccessibleName("提交段落复盘提问")
+        self._submit_btn.setAccessibleName("提交段落复盘线索")
         self._submit_btn.clicked.connect(self._on_submit)
         row.addWidget(self._submit_btn)
 
@@ -1043,7 +1043,7 @@ class InlineReviewWidget(QFrame):
         self._submit_btn.setEnabled(False)
         self._submit_btn.setText("梳理中")
         self._set_status("生成中", _NODE_HOT)
-        self._answer_label.setText("AI 正在把复盘提问对齐到当前段落")
+        self._answer_label.setText("AI 正在把复盘线索对齐到当前段落")
         self._recovery_field.hide()
         self._signal.show_running()
         self._answer.setVisible(True)

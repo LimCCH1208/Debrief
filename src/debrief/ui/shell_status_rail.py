@@ -375,7 +375,7 @@ class ShellStatusRail(QFrame):
         text = f"{self._status} {self._debt}".lower()
         if any(key in text for key in ("练习", "掌握", "固化", "归档", "archive")):
             return 3
-        if any(key in text for key in ("ai", "复盘提问", "代码", "line", "复盘", "evidence")):
+        if any(key in text for key in ("ai", "复盘线索", "代码", "line", "复盘", "evidence")):
             return 2
         if any(key in text for key in ("负债", "诊断", "课程", "生成", "概念", "debt")):
             return 1
