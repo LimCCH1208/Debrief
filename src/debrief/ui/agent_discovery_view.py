@@ -11,7 +11,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import (
-    QBrush, QColor, QFont, QLinearGradient, QPainter, QPainterPath, QPen,
+    QBrush, QColor, QFont, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap,
 )
 from PySide6.QtWidgets import (
     QFrame, QGridLayout, QHBoxLayout, QLabel, QListWidget, QListWidgetItem,
@@ -41,7 +41,7 @@ _DIAGNOSIS_AXES = (
 )
 
 _SOURCE_CELL_WIDTH = 1180
-_SOURCE_CELL_HEIGHT = 236
+_SOURCE_CELL_HEIGHT = 180
 _SOURCE_GLYPH_WIDTH = 246
 _SOURCE_GLYPH_HEIGHT = 154
 _SOURCE_ICON_COLUMN_WIDTH = 54
@@ -60,6 +60,23 @@ _NAMED_PROTOCOL_SIGNATURES = (
     | _EXTENSION_PROTOCOL_SIGNATURES
     | _OPEN_PROTOCOL_SIGNATURES
 )
+_DIRECT_ICON_AGENT_IDS = {"claude_code", "codex", "cursor", "vscode"}
+
+
+def _bundled_agent_icon_path(agent_id: str) -> Path | None:
+    import sys
+
+    profile = profile_for_agent(agent_id)
+    bases: list[Path] = []
+    if getattr(sys, "_MEIPASS", None):
+        bases.append(Path(getattr(sys, "_MEIPASS")) / "assets" / "agents")
+    bases.append(Path(__file__).resolve().parent.parent.parent.parent / "assets" / "agents")
+    for filename in profile.asset_names:
+        for base in bases:
+            candidate = base / filename
+            if candidate.exists():
+                return candidate
+    return None
 
 
 def _agent_accent(agent_id: str) -> str:
@@ -647,6 +664,52 @@ class _EntrySourceDock(QFrame):
                 tone=QColor(245, 248, 250, 58 if active else 30),
             )
         painter.end()
+
+
+class _EntryCopyBlock(QFrame):
+    """Small debrief wordmark and entry description, kept below source-row weight."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setMinimumWidth(420)
+        self.setMaximumWidth(660)
+        self.setAccessibleName("debrief 入口说明")
+        self.setAccessibleDescription("选择 Agent 前的 debrief 像素字标与复盘说明")
+        self.setStyleSheet("background: transparent; border: none;")
+
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 1, 0, 0)
+        layout.setSpacing(10)
+
+        self._label = _PixelLabel("DEBRIEF", scale=8, color=_with_alpha(theme.FG, 222))
+        layout.addWidget(self._label, 0, Qt.AlignmentFlag.AlignLeft)
+
+        self._title = QLabel("把 AI 开发记忆接成\n可复盘知识图谱")
+        self._title.setStyleSheet(
+            f"color: {theme.FG}; font-size: 22px; font-weight: 760; "
+            "background: transparent;"
+        )
+        layout.addWidget(self._title)
+
+        self._body = QLabel("接入 Claude Code、Codex、Cursor 或本地项目，debrief 会把项目细节、知识负债和下一节课串成一条清晰路径。")
+        self._body.setWordWrap(True)
+        self._body.setStyleSheet(
+            f"color: {theme.FG_DIM}; font-size: 12px; line-height: 145%; background: transparent;"
+        )
+        layout.addWidget(self._body)
+        layout.addStretch(1)
+
+    def uses_compact_entry_copy(self) -> bool:
+        return True
+
+    def uses_restored_entry_label_and_description(self) -> bool:
+        return True
+
+    def uses_debrief_pixel_wordmark(self) -> bool:
+        return True
+
+    def uses_large_debrief_wordmark(self) -> bool:
+        return True
 
 
 class _Chip(QLabel):
@@ -4354,8 +4417,8 @@ class _AgentSourceRail(QFrame):
         self._project_count = max(0, int(project_count or 0))
         self._active = active
         self._hovered = False
-        self.setMinimumHeight(31)
-        self.setMaximumHeight(33)
+        self.setMinimumHeight(24)
+        self.setMaximumHeight(27)
         self.setAccessibleName("AI 来源项目索引线")
         self._sync_accessibility()
         self.setStyleSheet("background: transparent; border: none;")
@@ -4513,6 +4576,12 @@ class _AgentBrandAvatar(QFrame):
         self._name = name or profile_for_agent(agent_id, name).name
         self._active = False
         self._hovered = False
+        self._official_icon_path = (
+            _bundled_agent_icon_path(self._agent_id)
+            if self._agent_id in _DIRECT_ICON_AGENT_IDS
+            else None
+        )
+        self._official_pixmap = QPixmap(str(self._official_icon_path)) if self._official_icon_path else QPixmap()
         self.setFixedSize(34, 34)
         self.setAccessibleName(f"{self._name} Agent 头像标记")
         self.setAccessibleDescription("用于快速识别 AI agent 的小型品牌头像, 与 Agent 名称并列显示")
@@ -4538,10 +4607,16 @@ class _AgentBrandAvatar(QFrame):
     def uses_cursor_scale_micro_symbols(self) -> bool:
         return True
 
+    def uses_direct_official_icon_asset(self) -> bool:
+        return bool(self._official_icon_path and not self._official_pixmap.isNull())
+
     def uses_claude_pixel_robot_avatar(self) -> bool:
         return self._agent_id == "claude_code"
 
     def uses_claude_official_pixel_robot_avatar(self) -> bool:
+        return self._agent_id == "claude_code" and self.uses_direct_official_icon_asset()
+
+    def uses_claude_pixel_robot_details(self) -> bool:
         return self._agent_id == "claude_code"
 
     def uses_codex_terminal_bubble_avatar(self) -> bool:
@@ -4562,6 +4637,10 @@ class _AgentBrandAvatar(QFrame):
         lift = self._active or self._hovered
 
         shell = rect.adjusted(1.0, 1.0, -1.0, -1.0)
+        if self.uses_direct_official_icon_asset():
+            self._paint_official_icon_asset(painter, rect)
+            painter.end()
+            return
         if self._agent_id == "claude_code":
             self._paint_robot_avatar(painter, rect, accent, light, dark)
             painter.end()
@@ -4608,26 +4687,31 @@ class _AgentBrandAvatar(QFrame):
             )
         painter.end()
 
+    def _paint_official_icon_asset(self, painter: QPainter, rect: QRectF) -> None:
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        if self._agent_id == "claude_code":
+            target = rect.adjusted(0.0, 2.0, 0.0, -2.0)
+        else:
+            target = rect.adjusted(1.0, 1.0, -1.0, -1.0)
+        painter.drawPixmap(target, self._official_pixmap, QRectF(self._official_pixmap.rect()))
+
     def _paint_robot_avatar(self, painter: QPainter, rect: QRectF, accent: QColor, light: QColor, dark: QColor) -> None:
-        orange = QColor("#D96E4E")
+        orange = QColor("#D77858")
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, False)
         painter.setBrush(orange)
         cell = 2.0
-        origin = QPointF(rect.left() + 2.0, rect.top() + 5.0)
+        origin = QPointF(rect.left() + 4.0, rect.top() + 6.0)
         shape = (
-            "000111111111000",
-            "000111111111000",
-            "111111111111111",
-            "111111111111111",
-            "111111111111111",
-            "000111111111000",
-            "000111111111000",
-            "000111111111000",
-            "000111111111000",
-            "000110011001100",
-            "000110011001100",
-            "000110011001100",
+            "001111111100",
+            "001111111100",
+            "111111111111",
+            "111111111111",
+            "001111111100",
+            "001111111100",
+            "001100110011",
+            "001100110011",
         )
         for row, bits in enumerate(shape):
             for col, bit in enumerate(bits):
@@ -4642,8 +4726,8 @@ class _AgentBrandAvatar(QFrame):
                     )
         eye = QColor(10, 11, 12)
         painter.setBrush(eye)
-        painter.drawRect(QRectF(origin.x() + 4.0 * cell, origin.y() + 3.0 * cell, cell * 2.0, cell * 2.0))
-        painter.drawRect(QRectF(origin.x() + 10.0 * cell, origin.y() + 3.0 * cell, cell * 2.0, cell * 2.0))
+        painter.drawRect(QRectF(origin.x() + 3.0 * cell, origin.y() + 2.0 * cell, cell * 1.5, cell * 1.5))
+        painter.drawRect(QRectF(origin.x() + 8.0 * cell, origin.y() + 2.0 * cell, cell * 1.5, cell * 1.5))
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
 
     def _paint_codex_tile(self, painter: QPainter, rect: QRectF, accent: QColor, light: QColor, lift: bool) -> None:
@@ -4786,8 +4870,8 @@ class AgentSourceCell(QFrame):
 
     def _build(self, agent: AgentInfo) -> None:
         v = QVBoxLayout(self)
-        v.setContentsMargins(34, 24, 34, 22)
-        v.setSpacing(14)
+        v.setContentsMargins(34, 18, 34, 16)
+        v.setSpacing(8)
 
         top = QHBoxLayout()
         top.setContentsMargins(0, 0, 0, 0)
@@ -4795,7 +4879,7 @@ class AgentSourceCell(QFrame):
 
         name_box = QVBoxLayout()
         name_box.setContentsMargins(0, 0, 0, 0)
-        name_box.setSpacing(8)
+        name_box.setSpacing(5)
         title_row = QHBoxLayout()
         title_row.setContentsMargins(0, 0, 0, 0)
         title_row.setSpacing(10)
@@ -4899,6 +4983,9 @@ class AgentSourceCell(QFrame):
         return True
 
     def uses_premium_source_command_rows(self) -> bool:
+        return True
+
+    def uses_command_scale_source_rows(self) -> bool:
         return True
 
     def uses_cursor_scale_micro_symbols(self) -> bool:
@@ -5148,9 +5235,9 @@ class AgentSourceCell(QFrame):
     ) -> None:
         plane = QRectF(
             rect.left() + _SOURCE_ROW_ROUTE_LEFT,
-            rect.top() + 116.0,
+            rect.top() + 92.0,
             rect.width() - _SOURCE_ROW_ROUTE_LEFT - 44.0,
-            48.0,
+            38.0,
         )
         if plane.width() < 190:
             return
@@ -5196,7 +5283,7 @@ class AgentSourceCell(QFrame):
         )
         _draw_pixel_text(
             painter,
-            QPointF(plane.left() + 8.0, plane.bottom() - 14.0),
+            QPointF(plane.left() + 8.0, plane.bottom() - 13.0),
             family[:7],
             scale=1,
             color=_with_alpha(accent, 68 if lift else 48),
@@ -5258,7 +5345,7 @@ class AgentSourceCell(QFrame):
         *,
         lift: bool,
     ) -> None:
-        queue_rect = QRectF(rect.right() - 258.0, rect.bottom() - 104.0, 222.0, 66.0)
+        queue_rect = QRectF(rect.right() - 258.0, rect.bottom() - 88.0, 222.0, 58.0)
         if queue_rect.left() < rect.left() + _SOURCE_ROW_ROUTE_LEFT + 118.0:
             return
 
@@ -5284,7 +5371,7 @@ class AgentSourceCell(QFrame):
         _draw_pixel_text(
             painter,
             QPointF(queue_rect.left() + 6.0, queue_rect.top() + 5.0),
-            "MEMORY QUEUE",
+            "QUEUE",
             scale=1,
             color=_with_alpha(theme.FG_FAINT, 90 if lift else 64),
         )
@@ -5303,7 +5390,7 @@ class AgentSourceCell(QFrame):
         font.setPointSize(7)
         painter.setFont(font)
         for index, row in enumerate(self._memory_queue[:3]):
-            y = queue_rect.top() + 24.0 + index * 13.4
+            y = queue_rect.top() + 21.0 + index * 11.6
             hot = row["state"] == "READY"
             point_alpha = 74 if hot and lift else 52 if hot else 30
             _paint_signal_pixel(
@@ -5406,12 +5493,30 @@ class AgentDiscoveryView(QWidget):
         return True
 
     def uses_minimal_entry_header_symbol(self) -> bool:
-        return True
+        return False
 
     def uses_compact_entry_icon_dock(self) -> bool:
-        return True
+        return False
 
     def uses_icon_only_entry_header(self) -> bool:
+        return False
+
+    def uses_compact_entry_copy(self) -> bool:
+        return True
+
+    def uses_restored_entry_label_and_description(self) -> bool:
+        return True
+
+    def uses_single_wordmark_entry(self) -> bool:
+        return True
+
+    def uses_restrained_entry_whitespace(self) -> bool:
+        return True
+
+    def uses_ide_code_backdrop(self) -> bool:
+        return True
+
+    def uses_background_code_context(self) -> bool:
         return True
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
@@ -5422,224 +5527,109 @@ class AgentDiscoveryView(QWidget):
 
         content = rect.adjusted(34, 22, -34, -22)
         self._paint_agentic_black_field(painter, content)
-        self._paint_source_command_plane(painter, content)
-        _paint_signal_specks(
-            painter,
-            content.adjusted(content.width() * 0.10, content.height() * 0.05, -content.width() * 0.09, -content.height() * 0.34),
-            self._phase,
-            count=1,
-            tone=QColor(214, 232, 238),
-        )
-
-        spacing = 82
-        phase_px = int((self._phase / (math.pi * 2)) * spacing)
-        for x in range(int(content.left()) - spacing + phase_px, int(content.right()) + spacing, spacing):
-            for y in range(int(content.top()) + 10, int(content.bottom()), spacing):
-                shimmer = (1 + math.sin(self._phase + x * 0.023 + y * 0.017)) / 2
-                alpha = 1 if (x * 7 + y * 11) % 29 == 0 else 0
-                if alpha <= 0:
-                    continue
-                painter.setPen(QPen(QColor(255, 255, 255, min(alpha, 2)), 1))
-                painter.drawPoint(QPointF(x, y))
-
-        painter.setBrush(Qt.BrushStyle.NoBrush)
-        band_y = content.top() + 110 + math.sin(self._phase * 0.7) * 18
-        flow = QPainterPath()
-        flow.moveTo(content.left() + 12, band_y)
-        flow.cubicTo(
-            content.left() + content.width() * 0.30,
-            band_y - 58,
-            content.left() + content.width() * 0.58,
-            band_y + 56,
-            content.right() - 12,
-            band_y - 12,
-        )
-        painter.setPen(QPen(QColor(242, 245, 248, 1), 0.18))
-        painter.drawPath(flow)
-
-        lower = QPainterPath()
-        lower.moveTo(content.left() + 80, content.bottom() - 118)
-        lower.cubicTo(
-            content.left() + content.width() * 0.36,
-            content.bottom() - 80 + math.sin(self._phase) * 18,
-            content.left() + content.width() * 0.66,
-            content.bottom() - 150,
-            content.right() - 70,
-            content.bottom() - 104,
-        )
-        painter.setPen(QPen(QColor(185, 193, 202, 1), 0.18))
-        painter.drawPath(lower)
-
-        anchors = [
-            QPointF(content.left() + content.width() * 0.10, content.top() + content.height() * 0.21),
-            QPointF(content.left() + content.width() * 0.26, content.top() + content.height() * 0.14),
-            QPointF(content.left() + content.width() * 0.43, content.top() + content.height() * 0.24),
-            QPointF(content.left() + content.width() * 0.62, content.top() + content.height() * 0.17),
-            QPointF(content.left() + content.width() * 0.80, content.top() + content.height() * 0.25),
-            QPointF(content.left() + content.width() * 0.88, content.top() + content.height() * 0.18),
-            QPointF(content.left() + content.width() * 0.64, content.top() + content.height() * 0.72),
-        ]
-        for index, point in enumerate(anchors):
-            drift = QPointF(
-                math.sin(self._phase + index * 0.61) * 3.5,
-                math.cos(self._phase * 0.8 + index * 0.53) * 2.5,
-            )
-            anchors[index] = point + drift
-        for index in range(len(anchors) - 1):
-            a = anchors[index]
-            b = anchors[index + 1]
-            painter.setPen(QPen(QColor(255, 255, 255, 1), 0.14))
-            painter.drawLine(a, b)
-        for index, point in enumerate(anchors):
-            pulse = (1 + math.sin(self._phase + index * 0.47)) / 2
-            _paint_signal_pixel(
-                painter,
-                point,
-                1.2 + pulse * 0.35,
-                QColor(255, 255, 255, 2 + int(pulse * 3)),
-            )
-
-        aperture_center = QPointF(content.right() - 190, content.top() + 132)
-        aperture_field = QRectF(aperture_center.x() - 116, aperture_center.y() - 64, 232, 128)
-        aura = QLinearGradient(aperture_field.topLeft(), aperture_field.bottomRight())
-        aura.setColorAt(0.0, QColor(214, 232, 238, 0))
-        aura.setColorAt(0.42, QColor(255, 255, 255, 0))
-        aura.setColorAt(1.0, QColor(255, 255, 255, 0))
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QBrush(aura))
-        painter.drawRect(aperture_field)
-
-        painter.setBrush(Qt.BrushStyle.NoBrush)
-        _paint_source_port(
-            painter,
-            QRectF(aperture_center.x() - 42, aperture_center.y() - 28, 84, 56),
-            active=True,
-            engaged=False,
-            tone=QColor(246, 248, 250, 26),
-        )
-        painter.setPen(QPen(QColor(255, 255, 255, 1), 0.24))
-        painter.drawRect(QRectF(aperture_center.x() - 58, aperture_center.y() - 17, 116, 34))
-        painter.drawRect(QRectF(aperture_center.x() - 22, aperture_center.y() - 50, 44, 100))
-        painter.setPen(QPen(QColor(255, 255, 255, 1), 0.24))
-        painter.drawLine(QPointF(aperture_center.x() - 66, aperture_center.y()),
-                         QPointF(aperture_center.x() + 66, aperture_center.y()))
-        for index, angle in enumerate((0.18, 1.92, 3.54, 5.18)):
-            point = QPointF(
-                aperture_center.x() + math.cos(angle + self._phase * 0.12) * 49,
-                aperture_center.y() + math.sin(angle + self._phase * 0.12) * 22,
-            )
-            _paint_signal_pixel(painter, point, 1.0, QColor(255, 255, 255, 5 + index))
-
-        painter.setPen(QPen(QColor(255, 255, 255, 2), 0.28))
-        top_y = content.top() + 70
-        painter.drawLine(QPointF(content.left() + 28, top_y), QPointF(content.right() - 28, top_y))
-        painter.setPen(QPen(QColor(255, 255, 255, 1), 0.22))
-        painter.drawLine(QPointF(content.left() + 28, top_y + 1), QPointF(content.right() - 28, top_y + 1))
+        self._paint_restrained_code_texture(painter, content)
+        self._paint_entry_copy_scrim(painter, content)
 
         painter.end()
         super().paintEvent(event)
 
-    def _paint_source_command_plane(self, painter: QPainter, content: QRectF) -> None:
-        plane = QRectF(
-            content.left() + content.width() * 0.18,
-            content.top() + content.height() * 0.18,
-            content.width() * 0.64,
-            content.height() * 0.32,
+    def _paint_entry_copy_scrim(self, painter: QPainter, content: QRectF) -> None:
+        scrim = QRectF(
+            content.left(),
+            content.top(),
+            min(content.width() * 0.47, 690.0),
+            min(content.height() * 0.34, 330.0),
         )
-        phase = 0.0 if self._reduced_motion else self._phase
-
-        field = QLinearGradient(plane.topLeft(), plane.bottomRight())
-        field.setColorAt(0.0, QColor(255, 255, 255, 0))
-        field.setColorAt(0.28, QColor(214, 232, 238, 0))
-        field.setColorAt(0.58, QColor(255, 255, 255, 0))
-        field.setColorAt(1.0, QColor(0, 0, 0, 5))
+        horizontal = QLinearGradient(scrim.topLeft(), scrim.topRight())
+        horizontal.setColorAt(0.0, QColor(0, 0, 0, 218))
+        horizontal.setColorAt(0.58, QColor(0, 0, 0, 168))
+        horizontal.setColorAt(1.0, QColor(0, 0, 0, 0))
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QBrush(field))
-        painter.drawRect(plane)
+        painter.setBrush(QBrush(horizontal))
+        painter.drawRect(scrim)
+
+        vertical = QLinearGradient(scrim.topLeft(), scrim.bottomLeft())
+        vertical.setColorAt(0.0, QColor(0, 0, 0, 110))
+        vertical.setColorAt(0.68, QColor(0, 0, 0, 74))
+        vertical.setColorAt(1.0, QColor(0, 0, 0, 0))
+        painter.setBrush(QBrush(vertical))
+        painter.drawRect(scrim)
+
+    def _paint_restrained_code_texture(self, painter: QPainter, content: QRectF) -> None:
+        """Paint a quiet IDE-like code backdrop without competing with the wordmark."""
+        if content.width() < 360 or content.height() < 240:
+            return
+
+        painter.save()
+        phase = 0.0 if self._reduced_motion else self._phase
+        font = QFont(theme.FONT_MONO, 14)
+        font.setStyleHint(QFont.StyleHint.Monospace)
+        painter.setFont(font)
+        metrics = painter.fontMetrics()
+        line_h = 27.0
+        left = content.left() + 56.0
+        top = content.top() + 35.0 + (0.0 if self._reduced_motion else math.sin(phase * 0.24) * 2.0)
+        code_lines: tuple[tuple[str, tuple[tuple[str, str], ...]], ...] = (
+            ("01", (("async ", "kw"), ("def build_debrief_route", "fn"), ("(agent, project):", "fg"))),
+            ("02", (("    trace = ", "fg"), ("await ", "kw"), ("agent.read_history", "fn"), ("(project.path)", "fg"))),
+            ("03", (("    memory = ", "fg"), ("KnowledgeGraph", "type"), (".from_trace(trace)", "fg"))),
+            ("04", (("    gaps = memory.find", "fg"), ("(kind=", "fg"), ("\"knowledge_debt\"", "str"), (")", "fg"))),
+            ("05", (("    lesson = ", "fg"), ("DeepSeek", "type"), (".plan_next_step(memory, gaps)", "fg"))),
+            ("06", (("    queue.push", "fn"), ("({", "fg"), ("\"source\"", "str"), (": agent.name, ", "fg"), ("\"review\"", "str"), (": lesson})", "fg"))),
+            ("07", (("    return ", "kw"), ("ReviewRoute", "type"), ("(memory=memory, next_lesson=lesson)", "fg"))),
+            ("08", (("# developer sees the path, not another black box", "comment"),)),
+            ("09", (("route = ", "fg"), ("await ", "kw"), ("build_debrief_route", "fn"), ("(claude_code, local_repo)", "fg"))),
+            ("10", (("ui.mount", "fn"), ("(route, mode=", "fg"), ("\"teaching_review\"", "str"), (")", "fg"))),
+        )
+        palette = {
+            "fg": QColor(230, 236, 238, 72),
+            "kw": QColor(255, 126, 126, 82),
+            "fn": QColor(178, 125, 255, 86),
+            "type": QColor(128, 224, 131, 86),
+            "str": QColor(146, 229, 134, 82),
+            "comment": QColor(198, 204, 206, 52),
+            "line": QColor(184, 190, 194, 46),
+        }
+        band_alpha = 22
+        band = QLinearGradient(QPointF(content.left(), top + line_h * 2.28), QPointF(content.right(), top + line_h * 2.28))
+        band.setColorAt(0.0, QColor(40, 88, 58, 0))
+        band.setColorAt(0.20, QColor(40, 88, 58, band_alpha))
+        band.setColorAt(0.68, QColor(40, 88, 58, band_alpha + 4))
+        band.setColorAt(1.0, QColor(40, 88, 58, 0))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QBrush(band))
+        painter.drawRect(QRectF(content.left(), top + line_h * 2.02, content.width(), line_h * 1.10))
+
+        warn = QLinearGradient(QPointF(content.left(), top + line_h * 3.28), QPointF(content.right(), top + line_h * 3.28))
+        warn.setColorAt(0.0, QColor(92, 48, 42, 0))
+        warn.setColorAt(0.20, QColor(92, 48, 42, 18))
+        warn.setColorAt(0.68, QColor(92, 48, 42, 20))
+        warn.setColorAt(1.0, QColor(92, 48, 42, 0))
+        painter.setBrush(QBrush(warn))
+        painter.drawRect(QRectF(content.left(), top + line_h * 3.02, content.width(), line_h * 1.10))
+
+        for index, (line_no, segments) in enumerate(code_lines):
+            y = top + index * line_h
+            if y > content.bottom() - 74:
+                break
+            painter.setPen(QPen(palette["line"], 0.2))
+            painter.drawText(QPointF(left - 38.0, y), line_no)
+            x = left
+            for text, role in segments:
+                painter.setPen(QPen(palette[role], 0.2))
+                painter.drawText(QPointF(x, y), text)
+                x += metrics.horizontalAdvance(text)
 
         painter.setBrush(Qt.BrushStyle.NoBrush)
-        edge = QLinearGradient(plane.topLeft(), plane.topRight())
-        edge.setColorAt(0.0, QColor(255, 255, 255, 0))
-        edge.setColorAt(0.18, QColor(255, 255, 255, 1))
-        edge.setColorAt(0.52, QColor(214, 232, 238, 2))
-        edge.setColorAt(0.82, QColor(255, 255, 255, 1))
-        edge.setColorAt(1.0, QColor(255, 255, 255, 0))
-        painter.setPen(QPen(QBrush(edge), 0.24))
-        painter.drawLine(QPointF(plane.left() + 6, plane.top()), QPointF(plane.right() - 6, plane.top()))
-
-        floor = QLinearGradient(plane.bottomLeft(), plane.bottomRight())
-        floor.setColorAt(0.0, QColor(255, 255, 255, 0))
-        floor.setColorAt(0.38, QColor(255, 255, 255, 1))
-        floor.setColorAt(0.68, QColor(214, 232, 238, 1))
-        floor.setColorAt(1.0, QColor(255, 255, 255, 0))
-        painter.setPen(QPen(QBrush(floor), 0.20))
-        painter.drawLine(QPointF(plane.left() + 18, plane.bottom()), QPointF(plane.right() - 18, plane.bottom()))
-
-        vanishing = QPointF(plane.center().x(), plane.top() - plane.height() * 0.46)
-        for index, ratio in enumerate((0.0, 0.18, 0.36, 0.56, 0.76, 1.0)):
-            x = plane.left() + plane.width() * ratio
-            ray = QLinearGradient(QPointF(x, plane.bottom()), vanishing)
-            ray.setColorAt(0.0, QColor(255, 255, 255, 1 if index in {0, 5} else 0))
-            ray.setColorAt(1.0, QColor(255, 255, 255, 0))
-            painter.setPen(QPen(QBrush(ray), 0.16))
-            painter.drawLine(QPointF(x, plane.bottom()), vanishing)
-
-        for row in range(5):
-            t = (row + 1) / 6
-            y = plane.top() + plane.height() * t
-            row_line = QLinearGradient(QPointF(plane.left() + 22, y), QPointF(plane.right() - 22, y))
-            row_line.setColorAt(0.0, QColor(255, 255, 255, 0))
-            row_line.setColorAt(0.48, QColor(255, 255, 255, 1 if row < 2 else 0))
-            row_line.setColorAt(1.0, QColor(255, 255, 255, 0))
-            painter.setPen(QPen(QBrush(row_line), 0.16))
-            painter.drawLine(QPointF(plane.left() + 22, y), QPointF(plane.right() - 22, y))
-
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing, False)
-        scan_t = (phase / (math.pi * 2)) % 1.0
-        scan_y = plane.top() + plane.height() * (0.18 + scan_t * 0.56)
-        scan = QLinearGradient(QPointF(plane.left() + 36, scan_y), QPointF(plane.right() - 36, scan_y))
-        scan.setColorAt(0.0, QColor(255, 255, 255, 0))
-        scan.setColorAt(0.48, QColor(245, 248, 250, 2))
-        scan.setColorAt(1.0, QColor(255, 255, 255, 0))
-        painter.setPen(QPen(QBrush(scan), 0.26))
-        painter.drawLine(QPointF(plane.left() + 36, scan_y), QPointF(plane.right() - 36, scan_y))
-
-        for index in range(6):
-            x = plane.left() + 28 + (index * 37) % max(1, int(plane.width() - 56))
-            y = plane.top() + 20 + ((index * 53 + int(phase * 9)) % max(1, int(plane.height() - 40)))
-            alpha = 1
-            painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(246, 248, 250, alpha))
-            painter.drawRect(QRectF(x, y, 1.0, 1.0))
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-
-        paint_rotating_wire_geometry(
-            painter,
-            QRectF(
-                plane.left() + plane.width() * 0.72 - 48.0,
-                plane.top() + plane.height() * 0.35 - 40.0,
-                96.0,
-                80.0,
-            ),
-            phase + 1.1,
-            tone=QColor(214, 232, 238),
-            alpha=1,
-        )
-
-        _paint_micro_source_mark(
-            painter,
-            QPointF(plane.left() + 22.0, plane.top() + 9.0),
-            width=34.0,
-            alpha=20,
-            tone=theme.FG_FAINT,
-        )
-        _paint_micro_source_mark(
-            painter,
-            QPointF(plane.right() - 58.0, plane.bottom() - 29.0),
-            width=36.0,
-            alpha=16,
-            tone=theme.FG_FAINT,
-        )
+        guide_y = top + line_h * 10.25
+        guide = QLinearGradient(QPointF(content.left() + 48.0, guide_y), QPointF(content.right() - 48.0, guide_y))
+        guide.setColorAt(0.0, QColor(255, 255, 255, 0))
+        guide.setColorAt(0.42, QColor(255, 255, 255, 8))
+        guide.setColorAt(0.68, QColor(214, 232, 238, 5))
+        guide.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(guide), 0.32))
+        painter.drawLine(QPointF(content.left() + 48.0, guide_y), QPointF(content.right() - 48.0, guide_y))
+        painter.restore()
 
     def _paint_agentic_black_field(self, painter: QPainter, content: QRectF) -> None:
         base = QLinearGradient(content.topLeft(), content.bottomRight())
@@ -5732,31 +5722,32 @@ class AgentDiscoveryView(QWidget):
     def _build(self) -> None:
         root = QVBoxLayout(self)
         root.setContentsMargins(62, 30, 62, 28)
-        root.setSpacing(22)
+        root.setSpacing(34)
         root.setAlignment(Qt.AlignmentFlag.AlignTop)
 
         hero = QHBoxLayout()
-        hero.setContentsMargins(4, 4, 4, 0)
-        hero.setSpacing(28)
+        hero.setContentsMargins(4, 2, 4, 0)
+        hero.setSpacing(0)
 
-        self._entry_icon_dock = _EntrySourceDock()
-        self._entry_source_mark = self._entry_icon_dock.findChild(_SourceHeaderSymbol)
-        hero.addWidget(self._entry_icon_dock, 0, Qt.AlignmentFlag.AlignTop)
-
-        self._hero_signal = _HeroSignalField()
-        hero.addWidget(self._hero_signal, 1)
+        self._entry_icon_dock = None
+        self._entry_source_mark = None
+        self._hero_signal = None
+        self._entry_copy = _EntryCopyBlock()
+        hero.addWidget(self._entry_copy, 0, Qt.AlignmentFlag.AlignTop)
+        hero.addStretch(1)
         root.addLayout(hero)
+        root.addSpacing(42)
 
         self._source_scroller = QScrollArea()
         self._source_scroller.setObjectName("AgentSourceScroller")
         self._source_scroller.setAccessibleName("AI 来源记忆跑道")
-        self._source_scroller.setAccessibleDescription("来源选项以大尺寸 premium source command row 呈现，可上下滚动浏览")
+        self._source_scroller.setAccessibleDescription("来源选项以宽松 source command row 呈现，可上下滚动浏览")
         self._source_scroller.setWidgetResizable(True)
         self._source_scroller.setFrameShape(QFrame.Shape.NoFrame)
         self._source_scroller.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self._source_scroller.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
-        self._source_scroller.setMinimumHeight(518)
-        self._source_scroller.setMaximumHeight(602)
+        self._source_scroller.setMinimumHeight(390)
+        self._source_scroller.setMaximumHeight(468)
         self._source_scroller.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self._source_scroller.setStyleSheet(
             "QScrollArea#AgentSourceScroller { background: transparent; border: none; }"
@@ -5771,7 +5762,7 @@ class AgentDiscoveryView(QWidget):
         self._source_cells_surface.setObjectName("AgentSourceTileSurface")
         self._source_cells_surface.setStyleSheet("QFrame#AgentSourceTileSurface { background: transparent; border: none; }")
         self._source_cells_grid = QGridLayout(self._source_cells_surface)
-        self._source_cells_grid.setSpacing(18)
+        self._source_cells_grid.setSpacing(14)
         self._source_cells_grid.setContentsMargins(0, 6, 0, 24)
         self._source_cells_grid.setAlignment(Qt.AlignmentFlag.AlignTop)
         self._source_scroller.setWidget(self._source_cells_surface)

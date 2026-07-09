@@ -12,9 +12,8 @@ def test_agent_discovery_shows_designed_empty_state(monkeypatch) -> None:
     from debrief.ui.agent_discovery_view import (
         AgentDiscoveryView,
         _EmptyMemoryStageRail,
-        _EntrySourceDock,
+        _EntryCopyBlock,
         _PixelLabel,
-        _SourceHeaderSymbol,
     )
 
     app = QApplication.instance() or QApplication([])
@@ -35,31 +34,32 @@ def test_agent_discovery_shows_designed_empty_state(monkeypatch) -> None:
         assert receipt.uses_minimal_intake_symbols()
         assert "agent 记忆" in receipt.accessibleDescription()
         assert view._drop_signal.accessibleName() == "项目拖入接入源场"
-        assert view._hero_signal.accessibleName() == "AI 项目记忆源图谱"
-        assert view._hero_signal.uses_source_ports()
-        assert view._hero_signal.uses_grazing_light_field()
-        assert view._hero_signal.uses_micro_motion_details()
-        assert view._hero_signal.uses_quiet_hero_signal_field()
-        assert view._hero_signal.uses_minimal_hero_node_symbols()
+        assert view._hero_signal is None
         assert view.uses_micro_motion_details()
         assert view.uses_black_field_lumen()
         assert view.uses_quiet_hero_stage()
-        assert view.uses_minimal_entry_header_symbol()
-        assert view.uses_compact_entry_icon_dock()
-        assert view.uses_icon_only_entry_header()
-        assert view._entry_icon_dock.accessibleName() == "debrief 入口小图标组"
-        assert view._entry_icon_dock.uses_compact_entry_icon_dock()
-        assert view._entry_icon_dock.uses_icon_only_entry_header()
-        assert isinstance(view._entry_icon_dock, _EntrySourceDock)
+        assert not view.uses_minimal_entry_header_symbol()
+        assert not view.uses_compact_entry_icon_dock()
+        assert not view.uses_icon_only_entry_header()
+        assert view.uses_compact_entry_copy()
+        assert view.uses_restored_entry_label_and_description()
+        assert view.uses_single_wordmark_entry()
+        assert view.uses_restrained_entry_whitespace()
+        assert view.uses_ide_code_backdrop()
+        assert view.uses_background_code_context()
+        assert view._entry_icon_dock is None
+        assert view._entry_copy.accessibleName() == "debrief 入口说明"
+        assert view._entry_copy.uses_compact_entry_copy()
+        assert view._entry_copy.uses_restored_entry_label_and_description()
+        assert view._entry_copy.uses_debrief_pixel_wordmark()
+        assert view._entry_copy.uses_large_debrief_wordmark()
+        assert view._entry_copy._label.sizeHint().height() >= 56
+        assert isinstance(view._entry_copy, _EntryCopyBlock)
         assert view._empty_state._memory_trace.uses_source_ports()
         assert view._empty_state._memory_trace.uses_minimal_intake_symbols()
-        assert "本地项目记忆汇入" in view._hero_signal.accessibleDescription()
-        entry_mark = view.findChild(_SourceHeaderSymbol)
-        assert entry_mark is not None
-        assert entry_mark.accessibleName() == "debrief 入口源符号"
-        assert entry_mark.uses_codex_style_header_symbol()
-        assert entry_mark.uses_minimal_source_mark()
         pixel_labels = {label.text() for label in view.findChildren(_PixelLabel)}
+        assert "DEBRIEF" in pixel_labels
+        assert "DEBRIEF / AGENT MEMORY" not in pixel_labels
         assert "DEBRIEF / PROJECT MEMORY" not in pixel_labels
         assert "SOURCE NODES" not in pixel_labels
         assert not view._diagnosis.isVisible()
@@ -159,19 +159,29 @@ def test_agent_discovery_source_fields_do_not_use_orbit_or_glow_language() -> No
     assert "PROFILE" not in source
     assert "AgentSourceCell" in source
     assert "_AgentBrandAvatar" in source
-    assert "_EntrySourceDock" in source
+    assert "_EntryCopyBlock" in source
     assert "uses_agent_brand_avatar" in source
     assert "uses_recognizable_agent_avatar" in source
     assert "uses_claude_pixel_robot_avatar" in source
     assert "uses_claude_official_pixel_robot_avatar" in source
+    assert "uses_claude_pixel_robot_details" in source
     assert "uses_codex_terminal_bubble_avatar" in source
     assert "uses_agent_brand_avatars" in source
-    assert "uses_compact_entry_icon_dock" in source
-    assert "uses_icon_only_entry_header" in source
+    assert "uses_single_wordmark_entry" in source
+    assert "uses_restrained_entry_whitespace" in source
+    assert "uses_compact_entry_copy" in source
+    assert "uses_restored_entry_label_and_description" in source
     assert "uses_compact_brand_icon_source_rows" in source
     assert "uses_no_left_source_portrait_block" in source
+    assert "uses_command_scale_source_rows" in source
     assert "_draw_debrief_aperture_core" in source
-    assert "_paint_source_command_plane" in source
+    assert "_paint_restrained_code_texture" in source
+    assert "_paint_source_command_plane" not in source
+    assert "async " in source
+    assert "build_debrief_route" in source
+    assert "queue.push" in source
+    assert "uses_ide_code_backdrop" in source
+    assert "uses_background_code_context" in source
     assert "_paint_source_lattice" in source
     assert "_paint_source_scan_spine" in source
     assert "uses_source_portrait" in source
@@ -195,11 +205,11 @@ def test_agent_discovery_source_fields_do_not_use_orbit_or_glow_language() -> No
     assert "uses_protocol_genome_weave" in source
     assert "uses_source_recognition_plane" in source
     assert "uses_agentic_black_field" in source
-    assert "uses_quiet_hero_signal_field" in source
+    assert "self._hero_signal = None" in source
     assert "uses_quiet_hero_stage" in source
     assert "uses_minimal_hero_source_field" in source
     assert "uses_minimal_hero_node_symbols" in source
-    assert "uses_minimal_entry_header_symbol" in source
+    assert "self._entry_icon_dock = None" in source
     assert "uses_codex_style_header_symbol" in source
     assert "uses_codex_style_header_symbols" in source
     assert "uses_minimal_diagnosis_symbols" in source
@@ -210,7 +220,7 @@ def test_agent_discovery_source_fields_do_not_use_orbit_or_glow_language() -> No
     assert '"CODE", 0.30' not in source
     assert '"IDE", 0.66' not in source
     assert '"LOCAL", 0.50' not in source
-    assert "把 AI 开发记忆接成" not in source
+    assert "把 AI 开发记忆接成" in source
     assert "接入任意 AI agent、IDE 轨迹或本地项目" not in source
     assert "top.addWidget(self._glyph)" not in source
     assert "self._glyph = _AgentGlyph(agent.id)" not in source
@@ -286,7 +296,7 @@ def test_agent_discovery_empty_trace_respects_reduced_motion(monkeypatch) -> Non
         trace.set_animation_phase(1.2)
         assert trace.isVisible()
         assert not trace._timer.isActive()
-        assert not view._hero_signal._timer.isActive()
+        assert view._hero_signal is None
     finally:
         view.close()
 
@@ -403,11 +413,12 @@ def test_agent_source_cell_exposes_source_rail(monkeypatch, tmp_path) -> None:
         assert avatar is not None
         assert ring is not None
         assert cell.width() == 1180
-        assert cell.height() == 236
+        assert cell.height() == 180
         assert cell.uses_expanded_source_tile()
         assert cell.uses_single_column_source_runway()
         assert cell.uses_compact_brand_icon_source_rows()
         assert cell.uses_no_left_source_portrait_block()
+        assert cell.uses_command_scale_source_rows()
         assert cell.uses_three_row_memory_queue()
         assert cell.uses_live_memory_queue()
         assert cell.uses_contextual_detail_reveal()
@@ -448,6 +459,7 @@ def test_agent_source_cell_exposes_source_rail(monkeypatch, tmp_path) -> None:
         assert "最近 2026-07-06" in cell.accessibleDescription()
         assert rail.accessibleName() == "AI 来源项目索引线"
         assert rail.uses_source_ports()
+        assert 24 <= rail.minimumHeight() <= 27
         assert "可选择" in rail.accessibleDescription()
         cell.set_animation_phase(1.2)
         assert round(cell._phase, 1) == 1.2
@@ -567,8 +579,12 @@ def test_agent_brand_avatars_keep_key_agent_features(monkeypatch) -> None:
             assert avatar.height() == 34
         assert claude.uses_claude_pixel_robot_avatar()
         assert claude.uses_claude_official_pixel_robot_avatar()
+        assert claude.uses_direct_official_icon_asset()
+        assert claude.uses_claude_pixel_robot_details()
         assert codex.uses_codex_terminal_bubble_avatar()
+        assert codex.uses_direct_official_icon_asset()
         assert not hermes.uses_codex_terminal_bubble_avatar()
+        assert not hermes.uses_direct_official_icon_asset()
         assert qoder.uses_family_agent_avatar()
         codex.set_active(True)
         codex.set_hovered(True)
@@ -685,7 +701,8 @@ def test_agent_discovery_refresh_removes_stale_source_cells(monkeypatch, tmp_pat
         assert view.uses_calm_premium_motion()
         assert view._source_scroller.accessibleName() == "AI 来源记忆跑道"
         assert "可上下滚动浏览" in view._source_scroller.accessibleDescription()
-        assert "premium source command row" in view._source_scroller.accessibleDescription()
+        assert "source command row" in view._source_scroller.accessibleDescription()
+        assert 390 <= view._source_scroller.minimumHeight() <= 468
         cells = view.findChildren(AgentSourceCell)
         assert len(cells) == 1
         assert cells[0].accessibleName() == "AI 来源: Claude Code"

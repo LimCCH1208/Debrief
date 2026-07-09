@@ -8,7 +8,7 @@ from debrief.engine import agent_icons
 from debrief.engine.agent_profiles import profile_for_agent
 
 
-def test_agent_icon_cache_uses_source_aperture_codes(monkeypatch, tmp_path) -> None:
+def test_agent_icon_cache_uses_official_assets_then_source_aperture_codes(monkeypatch, tmp_path) -> None:
     monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path))
 
     expected_codes = {
@@ -45,11 +45,16 @@ def test_agent_icon_cache_uses_source_aperture_codes(monkeypatch, tmp_path) -> N
     paths = agent_icons.ensure_all_icons(force=True)
     assert set(expected_codes).issubset(paths)
 
+    official_asset_ids = {"claude_code", "codex"}
     for agent_id in expected_codes:
         path = paths[agent_id]
         assert path.exists(), agent_id
         img = Image.open(path).convert("RGBA")
         assert img.size == (256, 256)
+
+        if agent_id in official_asset_ids:
+            assert _visible_pixels(img.crop((36, 36, 220, 220))) > 3000, agent_id
+            continue
 
         center = img.crop((92, 92, 164, 164))
         label = img.crop((196, 42, 246, 82))

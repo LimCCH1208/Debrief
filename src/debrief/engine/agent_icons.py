@@ -1,8 +1,8 @@
 """每家 agent 的来源图标解析。
 
-UI 现在不再把第三方品牌 logo 当作入口主视觉。Agent 在 debrief 里
-统一呈现为「来源协议节点」: 黑底、冷白线框、点阵和极简 sigil。
-这样用户看到的是 debrief 自己的复盘系统, 而不是一排外部产品 badge。
+有清晰官方小图标的 agent 优先使用原图资产, 让用户一眼认出来源。
+缺少稳定品牌图标的 agent 再回落到 debrief 的「来源协议节点」:
+黑底、冷白线框、点阵和极简 sigil。
 
 Cache 到平台数据目录/debrief/agent-icons/<id>.png, 第二次启动直接命中。
 """
@@ -64,7 +64,7 @@ def _brand_spec(profile: AgentProfile) -> dict[str, object]:
 
 
 # local_paths 第 1 项是项目内 assets/agents/ 官方 logo (最高优先); 后面才走机器路径.
-# 现在即使没有本地 logo, profile 也会生成 debrief 自己的来源协议图标.
+# 找不到官方/本机 logo 时, profile 会生成 debrief 自己的来源协议图标.
 AGENT_BRAND = {profile.id: _brand_spec(profile) for profile in all_known_profiles()}
 
 
@@ -405,10 +405,11 @@ def ensure_icon(agent_id: str, force: bool = False) -> Path:
     if cache.exists() and not force:
         return cache
     spec = AGENT_BRAND.get(profile.id) or _brand_spec(profile)
-    # Deliberately ignore bundled/vendor logos. The app-level design language
-    # uses provider-neutral source glyphs, while the text label still names the
-    # source clearly for recognition and accessibility.
-    img = _make_letter_icon(spec["color"], spec["display_text"])  # type: ignore[arg-type]
+    official = _try_load_local(spec["local_paths"])  # type: ignore[arg-type]
+    if official is not None:
+        img = _adapt_for_dark_bg(official, _ADAPT_MODE.get(profile.id, "passthrough"))
+    else:
+        img = _make_letter_icon(spec["color"], spec["display_text"])  # type: ignore[arg-type]
     img.save(cache, "PNG")
     return cache
 
