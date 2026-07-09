@@ -65,6 +65,8 @@ def test_agent_icon_cache_uses_official_assets_then_source_aperture_codes(monkey
         "cursor",
         "hermes",
         "vscode",
+        "qoder",
+        "zcode",
         "trae",
         "antigravity",
         "windsurf",
@@ -125,8 +127,38 @@ def test_unknown_agent_profile_generates_cache_icon(monkeypatch, tmp_path) -> No
     assert _visible_pixels(img.crop((58, 72, 198, 184))) > 1200
 
 
+def test_dark_agent_assets_preserve_brand_carriers_where_needed() -> None:
+    """Dark-field logos keep their original carrier when cutouts would erase identity."""
+    assets = Path("assets/agents")
+
+    qoder = Image.open(assets / "qoder.png").convert("RGBA")
+    assert qoder.getpixel((8, 8))[3] > 220
+    assert _dark_pixels(qoder) > 30000
+    assert _light_pixels(qoder) > 6000
+
+    roo = Image.open(assets / "roo_code.png").convert("RGBA")
+    assert roo.getpixel((8, 8))[3] > 220
+    assert _dark_pixels(roo) > 30000
+    assert _light_pixels(roo) > 5000
+
+    hermes = Image.open(assets / "hermes.png").convert("RGBA")
+    assert hermes.getpixel((24, 24))[3] > 120
+    assert _dark_pixels(hermes) > 5000
+    assert _light_pixels(hermes) > 12000
+
+    void = Image.open(assets / "void.png").convert("RGBA")
+    assert void.getpixel((128, 24))[3] > 220
+    assert _light_pixels(void) > 14000
+    assert _dark_pixels(void) > 3000
+
+    zcode = Image.open(assets / "zcode.png").convert("RGBA")
+    assert zcode.getpixel((8, 8))[3] == 0
+    assert _visible_pixels(zcode.crop((34, 34, 222, 222))) > 9000
+
+
 def test_agent_profile_aliases_cover_more_ai_development_tools() -> None:
     assert profile_for_agent("qoder").code == "QD"
+    assert profile_for_agent("qorder").id == "qoder"
     assert profile_for_agent("z-code").id == "zcode"
     assert profile_for_agent("open-claw").name == "OpenClaw"
     assert profile_for_agent("trae-ai").blurb == "AI IDE 开发轨迹"
@@ -187,3 +219,21 @@ def _visible_pixels(img: Image.Image) -> int:
 
 def _opaque_pixels(img: Image.Image) -> int:
     return sum(1 for alpha in img.tobytes()[3::4] if alpha > 220)
+
+
+def _dark_pixels(img: Image.Image) -> int:
+    rgba = img.tobytes()
+    return sum(
+        1
+        for r, g, b, a in zip(rgba[0::4], rgba[1::4], rgba[2::4], rgba[3::4])
+        if a > 80 and (r + g + b) / 3 < 80
+    )
+
+
+def _light_pixels(img: Image.Image) -> int:
+    rgba = img.tobytes()
+    return sum(
+        1
+        for r, g, b, a in zip(rgba[0::4], rgba[1::4], rgba[2::4], rgba[3::4])
+        if a > 80 and (r + g + b) / 3 > 170
+    )

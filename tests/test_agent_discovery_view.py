@@ -587,11 +587,12 @@ def test_agent_brand_avatars_keep_key_agent_features(monkeypatch) -> None:
     codex = _AgentBrandAvatar("codex", "Codex")
     hermes = _AgentBrandAvatar("hermes", "Hermes")
     qoder = _AgentBrandAvatar("qoder", "Qoder")
+    zcode = _AgentBrandAvatar("zcode", "ZCode")
     trae = _AgentBrandAvatar("trae", "Trae")
     antigravity = _AgentBrandAvatar("google-antigravity", "Antigravity")
 
     try:
-        for avatar in (claude, codex, hermes, qoder, trae, antigravity):
+        for avatar in (claude, codex, hermes, qoder, zcode, trae, antigravity):
             avatar.show()
             app.processEvents()
             assert avatar.uses_agent_brand_avatar()
@@ -610,7 +611,10 @@ def test_agent_brand_avatars_keep_key_agent_features(monkeypatch) -> None:
         assert hermes.uses_hermes_official_short_hair_headband_icon()
         assert hermes.uses_hermes_short_hair_headband_details()
         assert not qoder.uses_family_agent_avatar()
-        assert qoder.uses_pixel_name_fallback_avatar()
+        assert qoder.uses_direct_official_icon_asset()
+        assert not qoder.uses_pixel_name_fallback_avatar()
+        assert zcode.uses_direct_official_icon_asset()
+        assert not zcode.uses_pixel_name_fallback_avatar()
         assert trae.uses_direct_official_icon_asset()
         assert not trae.uses_pixel_name_fallback_avatar()
         assert antigravity.uses_direct_official_icon_asset()
@@ -620,7 +624,7 @@ def test_agent_brand_avatars_keep_key_agent_features(monkeypatch) -> None:
         assert codex._active
         assert codex._hovered
     finally:
-        for avatar in (claude, codex, hermes, qoder, trae, antigravity):
+        for avatar in (claude, codex, hermes, qoder, zcode, trae, antigravity):
             avatar.close()
 
 

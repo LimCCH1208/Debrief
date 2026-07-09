@@ -96,6 +96,7 @@ _KNOWN_PROFILES: tuple[AgentProfile, ...] = (
         "#B7C3D8",
         "代码智能体轨迹",
         "ide",
+        ("zcode.png",),
         memory_roots=("~/.zcode", "~/Library/Application Support/ZCode"),
     ),
     AgentProfile(
@@ -448,6 +449,7 @@ _ALIASES = {
     "cursor_ide": "cursor",
     "vs_code": "vscode",
     "visual_studio_code": "vscode",
+    "qorder": "qoder",
     "qoder_ide": "qoder",
     "z_code": "zcode",
     "open_claw": "openclaw",
