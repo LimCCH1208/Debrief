@@ -339,6 +339,83 @@ def _paint_signal_specks(
             painter.drawRect(QRectF(x + 2.0, y - 1.0, 0.9, 0.9))
 
 
+_LESSON_CODE_BACKDROP = (
+    (("memory", "var"), (" = ", "fg"), ("ProjectMemory", "type"), (".from_trace(trace)", "fg")),
+    (("route", "var"), (" = ", "fg"), ("DeepSeek", "type"), (".plan_next_step(memory)", "fg")),
+    (("if ", "kw"), ("route.has_gap(", "fg"), ("\"knowledge_debt\"", "str"), ("):", "fg")),
+    (("    ", "fg"), ("lesson", "var"), (" = ", "fg"), ("ReviewRoute", "type"), ("(evidence=trace)", "fg")),
+    (("# developer sees the path, not another black box", "comment"),),
+)
+
+
+def _paint_lesson_code_backdrop(painter: QPainter, rect: QRectF, *, phase: float = 0.0) -> None:
+    """Paint the homepage-approved IDE-memory language as a restrained lesson backdrop."""
+    if rect.width() < 420 or rect.height() < 210:
+        return
+
+    painter.save()
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing, False)
+    field = QRectF(
+        rect.left() + 18.0,
+        rect.top() + 20.0,
+        min(rect.width() * 0.62, 650.0),
+        rect.height() * 0.40,
+    )
+    phase = float(phase or 0.0) % 1.0
+
+    wash = QLinearGradient(field.topLeft(), field.bottomRight())
+    wash.setColorAt(0.0, QColor(246, 248, 250, 3))
+    wash.setColorAt(0.34, QColor(137, 180, 165, 2))
+    wash.setColorAt(0.58, QColor(183, 170, 132, 2))
+    wash.setColorAt(1.0, QColor(0, 0, 0, 0))
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(QBrush(wash))
+    painter.drawRect(field)
+
+    cursor_y = field.top() + 18.0 + ((phase * 0.42 + 0.28) % 1.0) * (field.height() - 25.0)
+    cursor = QLinearGradient(QPointF(field.left(), cursor_y), QPointF(field.right(), cursor_y))
+    cursor.setColorAt(0.0, QColor(255, 255, 255, 0))
+    cursor.setColorAt(0.30, QColor(137, 180, 165, 7))
+    cursor.setColorAt(0.54, QColor(183, 155, 146, 5))
+    cursor.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setBrush(QBrush(cursor))
+    painter.drawRect(QRectF(field.left(), cursor_y - 8.0, field.width(), 16.0))
+
+    palette = {
+        "fg": QColor(246, 248, 250, 16),
+        "kw": QColor(170, 164, 188, 24),
+        "type": QColor(137, 180, 165, 24),
+        "str": QColor(183, 170, 132, 22),
+        "var": QColor(143, 175, 192, 24),
+        "comment": QColor(168, 170, 163, 12),
+    }
+    font = _mono_font(11, QFont.Weight.Medium)
+    painter.setFont(font)
+    metrics = painter.fontMetrics()
+    y = field.top() + 20.0
+    line_h = 19.0
+    for index, segments in enumerate(_LESSON_CODE_BACKDROP, start=1):
+        line_y = y + (index - 1) * line_h
+        if line_y > field.bottom() - 5:
+            break
+        painter.setPen(QColor(246, 248, 250, 9))
+        painter.drawText(QRectF(field.left() + 3, line_y - 11, 24, 16), Qt.AlignmentFlag.AlignRight, f"{index:02d}")
+        x = field.left() + 38.0
+        for text, role in segments:
+            painter.setPen(palette.get(role, palette["fg"]))
+            painter.drawText(QPointF(x, line_y), text)
+            x += metrics.horizontalAdvance(text)
+
+    painter.setPen(Qt.PenStyle.NoPen)
+    fade = QLinearGradient(QPointF(field.left(), field.top()), QPointF(field.left(), field.bottom()))
+    fade.setColorAt(0.0, QColor(0, 0, 0, 0))
+    fade.setColorAt(0.62, QColor(0, 0, 0, 26))
+    fade.setColorAt(1.0, QColor(0, 0, 0, 156))
+    painter.setBrush(QBrush(fade))
+    painter.drawRect(field)
+    painter.restore()
+
+
 def _mono_font(point_size: int, weight: QFont.Weight = QFont.Weight.Normal) -> QFont:
     font = QFont()
     families = [name.strip().strip('"') for name in theme.FONT_MONO.split(",")]
@@ -1911,6 +1988,7 @@ class _CheckpointNode(QFrame):
         self._state = "future"
         self._tone_color = theme.FG_FAINT
         self.setObjectName("CheckpointNode")
+        self.setMinimumSize(164, 58)
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, False)
         self.setAccessibleName(f"课程检查点 {number:02d}: {title}")
         self.setAccessibleDescription(detail)
@@ -1946,7 +2024,7 @@ class _CheckpointNode(QFrame):
         self._port.set_state(state)
         self._title.setStyleSheet(
             f"color: {title_color}; background: transparent; "
-            "font-size: 12px; font-weight: 700;"
+            "font-size: 12px; font-weight: 720;"
         )
         self._detail.setStyleSheet(
             f"color: {detail_color}; background: transparent; font-size: 10px;"
@@ -1964,24 +2042,24 @@ class _CheckpointNode(QFrame):
         _paint_panel_field(
             painter,
             rect,
-            fill_alpha=9 if active else 6 if done else 4,
-            frame_alpha=72 if active else 38 if done else 16,
-            signal_alpha=28 if active else 17 if done else 8,
+            fill_alpha=6 if active else 4 if done else 2,
+            frame_alpha=46 if active else 26 if done else 10,
+            signal_alpha=18 if active else 10 if done else 4,
             corner=11.0,
         )
 
-        _paint_source_scan_spine(painter, rect, signal_alpha=28 if active else 17 if done else 8)
+        _paint_source_scan_spine(painter, rect, signal_alpha=18 if active else 10 if done else 4)
 
         rail_y = rect.bottom() - 8
         rail_left = rect.left() + 48
         rail_right = rect.right() - 12
         painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(QPen(QColor(255, 255, 255, 14 if active else 8), 0.7))
+        painter.setPen(QPen(QColor(255, 255, 255, 10 if active else 5), 0.52))
         painter.drawLine(QPointF(rail_left, rail_y), QPointF(rail_right, rail_y))
         for i in range(3):
             x = rail_left + (rail_right - rail_left) * i / 2
-            painter.setPen(QPen(QColor(255, 255, 255, 68 if active else 36), 0.7))
-            painter.setBrush(QColor(255, 255, 255, 34 if active else 16))
+            painter.setPen(QPen(QColor(255, 255, 255, 44 if active else 20), 0.52))
+            painter.setBrush(QColor(255, 255, 255, 20 if active else 8))
             size = 3.0 if active else 2.3
             painter.drawRect(QRectF(x - size / 2, rail_y - size / 2, size, size))
 
@@ -2662,23 +2740,23 @@ class _LessonObjectiveRunway(QWidget):
 
 class _LessonCockpit(_SourceFieldFrame):
     def __init__(self, spec: LessonSpec, detail: LessonDetail, exercise_count: int, parent=None):
-        super().__init__(parent, fill_alpha=2, frame_alpha=8, signal_alpha=10, corner=16.0)
+        super().__init__(parent, fill_alpha=4, frame_alpha=12, signal_alpha=14, corner=16.0)
         self.setObjectName("LessonCockpit")
         self.setAccessibleName("课程源场主控台")
-        self.setMinimumHeight(334)
+        self.setMinimumHeight(360)
         self.setStyleSheet(
             "QFrame#LessonCockpit { background: transparent; border: none; }"
         )
         root = QVBoxLayout(self)
-        root.setContentsMargins(24, 22, 24, 24)
-        root.setSpacing(16)
+        root.setContentsMargins(30, 26, 30, 28)
+        root.setSpacing(17)
 
         part_names = {1: "Part 1 · Python 入门", 2: "Part 2 · 项目代码",
                       3: "Part 3 · 进阶概念", 4: "Part 4 · 综合复盘"}
         top = QHBoxLayout()
         top.setContentsMargins(0, 0, 0, 0)
-        top.setSpacing(8)
-        top.addWidget(_PixelLabel("LESSON NODE", scale=1, color=theme.FG_FAINT), 0)
+        top.setSpacing(10)
+        top.addWidget(_PixelLabel("DEBRIEF ROUTE", scale=1, color=theme.FG_FAINT), 0)
         self._part_node = _LessonSourceNode(part_names.get(spec.part, f"Part {spec.part}"), tone="accent")
         self._duration_node = _LessonSourceNode(f"{spec.estimated_minutes} 分钟", tone="neutral")
         self._action_node = _LessonSourceNode(f"{exercise_count or 1} 个完成动作", tone="amber")
@@ -2691,10 +2769,17 @@ class _LessonCockpit(_SourceFieldFrame):
         title = QLabel(spec.title)
         title.setWordWrap(True)
         title.setStyleSheet(
-            f"color: {theme.FG}; font-size: 19px; font-weight: 680; "
+            f"color: #F8F7F1; font-size: 24px; font-weight: 760; "
             f"background: transparent;"
         )
         root.addWidget(title)
+        subtitle = QLabel("把项目代码、AI 痕迹和练习验证接成一条可回看的复盘路线。")
+        subtitle.setWordWrap(True)
+        subtitle.setStyleSheet(
+            f"color: {theme.FG}; font-size: 13px; line-height: 150%; "
+            "background: transparent;"
+        )
+        root.addWidget(subtitle)
 
         refs = detail.user_code_refs or spec.user_code_refs
         ref_text = refs[0].file if refs else "当前项目"
@@ -2703,9 +2788,9 @@ class _LessonCockpit(_SourceFieldFrame):
 
         console = QHBoxLayout()
         console.setContentsMargins(0, 0, 0, 0)
-        console.setSpacing(22)
-        self._signal_map = _LessonSignalMap(scores)
-        console.addWidget(self._signal_map, 4)
+        console.setSpacing(34)
+        self._signal_map = _LessonSignalMap(scores, compact=True)
+        console.addWidget(self._signal_map, 0, Qt.AlignmentFlag.AlignVCenter)
 
         tiles = QVBoxLayout()
         tiles.setContentsMargins(0, 0, 0, 0)
@@ -2729,6 +2814,20 @@ class _LessonCockpit(_SourceFieldFrame):
 
     def uses_quiet_lesson_workspace(self) -> bool:
         return True
+
+    def uses_code_memory_backdrop(self) -> bool:
+        return True
+
+    def uses_compact_route_map(self) -> bool:
+        return self._signal_map._compact
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, False)
+        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        _paint_lesson_code_backdrop(painter, rect, phase=self._signal_map._phase)
+        painter.end()
 
 
 class _ArchiveReceiptSignal(QWidget):
@@ -3423,19 +3522,19 @@ class LessonPage(QWidget):
         rect = QRectF(self.rect())
 
         base = QLinearGradient(rect.topLeft(), rect.bottomLeft())
-        base.setColorAt(0.0, QColor(13, 15, 13, 248))
-        base.setColorAt(0.34, QColor(7, 8, 7, 250))
-        base.setColorAt(1.0, QColor(3, 4, 3, 255))
+        base.setColorAt(0.0, QColor(18, 20, 19, 248))
+        base.setColorAt(0.34, QColor(12, 14, 13, 250))
+        base.setColorAt(1.0, QColor(7, 8, 8, 255))
         painter.fillRect(rect, QBrush(base))
 
         side = QLinearGradient(rect.topLeft(), rect.topRight())
-        side.setColorAt(0.0, QColor(255, 255, 255, 5))
-        side.setColorAt(0.38, QColor(255, 255, 255, 1))
-        side.setColorAt(0.72, QColor(140, 183, 210, 3))
-        side.setColorAt(1.0, QColor(0, 0, 0, 34))
+        side.setColorAt(0.0, QColor(255, 255, 255, 8))
+        side.setColorAt(0.38, QColor(255, 255, 255, 2))
+        side.setColorAt(0.72, QColor(140, 183, 210, 4))
+        side.setColorAt(1.0, QColor(0, 0, 0, 28))
         painter.fillRect(rect, QBrush(side))
 
-        painter.setPen(QPen(QColor(255, 255, 255, 3), 0.32))
+        painter.setPen(QPen(QColor(255, 255, 255, 4), 0.32))
         for y in range(38, max(40, self.height()), 68):
             painter.drawLine(QPointF(0, y), QPointF(self.width(), y))
         painter.end()

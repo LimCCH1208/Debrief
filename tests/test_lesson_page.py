@@ -185,11 +185,14 @@ def test_lesson_cockpit_uses_source_nodes(monkeypatch) -> None:
         assert cockpit.uses_source_ports()
         assert cockpit.uses_black_field_lumen()
         assert cockpit.uses_quiet_lesson_workspace()
+        assert cockpit.uses_code_memory_backdrop()
+        assert cockpit.uses_compact_route_map()
         assert cockpit.minimumHeight() >= 334
         assert isinstance(cockpit._signal_map, _LessonSignalMap)
         assert cockpit._signal_map.uses_source_ports()
         assert cockpit._signal_map.uses_black_field_grazing()
         assert cockpit._signal_map.uses_black_field_lumen()
+        assert cockpit._signal_map._compact
         assert isinstance(cockpit._objective_runway, _LessonObjectiveRunway)
         assert cockpit._objective_runway.accessibleName() == "课程目标源线"
         assert cockpit._objective_runway.uses_source_ports()
