@@ -1,6 +1,36 @@
 from __future__ import annotations
 
 
+def test_skeleton_prompt_uses_replay_route_planner_language() -> None:
+    from debrief.engine import debrief_prompter
+
+    prompt = debrief_prompter.CURRICULUM_SKELETON_PROMPT
+
+    assert "debrief 复盘路线规划器" in prompt
+    assert "可复盘课程路线" in prompt
+    assert "课程复盘路线的**唯一目的**" in prompt
+    assert "title 是复盘线索式" in prompt
+    assert "自己复盘一遍" in prompt
+    assert "你是【AI 老师】" not in prompt
+    assert "教学大纲的**唯一目的**" not in prompt
+    assert "Part 2 项目讲解" not in prompt
+    assert "自己讲一遍" not in prompt
+
+
+def test_grade_prompt_uses_practice_calibration_language() -> None:
+    from debrief.engine import debrief_prompter
+
+    prompt = debrief_prompter.CURRICULUM_GRADE_PROMPT
+
+    assert "debrief 练习校准伙伴" in prompt
+    assert "校准用户对一道 predict output 例题的答案" in prompt
+    assert "练习校准铁律" in prompt
+    assert "让用户回到代码证据再想" in prompt
+    assert "你是【AI 老师】" not in prompt
+    assert "判用户对一道 predict output 例题的答案" not in prompt
+    assert "判分铁律" not in prompt
+
+
 def test_lesson_detail_prompt_uses_replay_route_language() -> None:
     from debrief.engine import debrief_prompter
 
