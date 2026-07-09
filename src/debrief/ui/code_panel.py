@@ -1127,9 +1127,9 @@ class _FileEvidenceTreeDelegate(QStyledItemDelegate):
 
 
 class _CodeEvidenceIntakeSignal(QWidget):
-    """Static project -> file -> line signal for the empty code reader."""
+    """Static project -> evidence -> replay signal for the empty code reader."""
 
-    _STEPS = ("项目", "文件", "行号")
+    _STEPS = ("项目", "证据", "复盘")
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -1274,7 +1274,7 @@ class _CodeEvidenceIntakeField(QFrame):
         )
         self._status_node.setFixedHeight(28)
         top.addWidget(self._status_node, 0, Qt.AlignmentFlag.AlignTop)
-        self._detail = QLabel("项目 -> Python 文件 -> 选中行")
+        self._detail = QLabel("项目 -> Python 证据 -> 复盘路线")
         self._detail.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 11px;")
         top.addWidget(self._detail, 0, Qt.AlignmentFlag.AlignTop)
         top.addStretch(1)
@@ -1319,7 +1319,7 @@ class _CodeEvidenceIntakeField(QFrame):
 
         self.configure(
             "等待代码证据接入",
-            "打开项目后，debrief 会从 Python 文件中抽取行级证据，把讲解、复盘提问和练习固化绑定到具体代码。",
+            "打开项目后，debrief 会把 Python 文件里的行级证据接成复盘路线，再沉淀理解线索和练习固化。",
         )
 
     def uses_black_field_lumen(self) -> bool:
@@ -1333,6 +1333,9 @@ class _CodeEvidenceIntakeField(QFrame):
 
     def uses_cursor_scale_micro_symbols(self) -> bool:
         return self._signal.uses_cursor_scale_micro_symbols()
+
+    def uses_evidence_to_replay_route_copy(self) -> bool:
+        return True
 
     def set_visual_phase(self, phase: float) -> None:
         next_phase = float(phase) % 1.0
@@ -2025,7 +2028,7 @@ class CodePanel(QWidget):
         self._proxy: _PyOnlyProxy | None = None
         self._show_evidence_intake(
             "等待代码证据接入",
-            "打开项目后，debrief 会从 Python 文件中抽取行级证据，把讲解、复盘提问和练习固化绑定到具体代码。",
+            "打开项目后，debrief 会把 Python 文件里的行级证据接成复盘路线，再沉淀理解线索和练习固化。",
         )
 
     def uses_code_evidence_plane(self) -> bool:
@@ -2246,7 +2249,7 @@ class CodePanel(QWidget):
         else:
             self._show_evidence_intake(
                 "这个项目暂未找到 Python 证据",
-                f"{root.name} 里没有可载入的 .py 文件。拖入包含 Python 代码的项目后，行级证据会在这里接入课程、复盘提问和练习固化。",
+                f"{root.name} 里没有可载入的 .py 文件。拖入包含 Python 代码的项目后，行级证据会在这里接入复盘路线、理解线索和练习固化。",
                 source=root.name,
                 evidence="未发现 .py 文件",
                 next_step="选择含 Python 代码的项目",
