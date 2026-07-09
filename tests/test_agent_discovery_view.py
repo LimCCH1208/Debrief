@@ -39,6 +39,7 @@ def test_agent_discovery_shows_designed_empty_state(monkeypatch) -> None:
         assert view._hero_signal.uses_grazing_light_field()
         assert view._hero_signal.uses_micro_motion_details()
         assert view._hero_signal.uses_quiet_hero_signal_field()
+        assert view._hero_signal.uses_minimal_hero_node_symbols()
         assert view.uses_micro_motion_details()
         assert view.uses_black_field_lumen()
         assert view.uses_quiet_hero_stage()
@@ -178,6 +179,7 @@ def test_agent_discovery_source_fields_do_not_use_orbit_or_glow_language() -> No
     assert "uses_quiet_hero_signal_field" in source
     assert "uses_quiet_hero_stage" in source
     assert "uses_minimal_hero_source_field" in source
+    assert "uses_minimal_hero_node_symbols" in source
     assert "uses_minimal_entry_header_symbol" in source
     assert "uses_codex_style_header_symbol" in source
     assert "uses_codex_style_header_symbols" in source
@@ -186,6 +188,10 @@ def test_agent_discovery_source_fields_do_not_use_orbit_or_glow_language() -> No
     assert "uses_minimal_route_symbols" in source
     assert "uses_minimal_intake_symbols" in source
     assert "uses_minimal_archive_symbols" in source
+    assert '"CODE", 0.30' not in source
+    assert '"IDE", 0.66' not in source
+    assert '"LOCAL", 0.50' not in source
+    assert "mission control" not in source
     assert "uses_reference_scale_command_slabs" in source
     assert "uses_readable_graphite_source_slabs" in source
     assert "uses_premium_protocol_portrait" in source

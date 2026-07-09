@@ -572,12 +572,12 @@ class _Chip(QLabel):
 
 
 class _HeroSignalField(QFrame):
-    """Mission-control source graph for the discovery hero."""
+    """Minimal source graph for the discovery hero."""
 
     _SOURCE_NODES = (
-        ("codex", "CODE", 0.30, 0.34, 10.8),
-        ("cursor", "IDE", 0.66, 0.34, 10.8),
-        ("local", "LOCAL", 0.50, 0.68, 9.8),
+        ("codex", 0.30, 0.34, 10.8),
+        ("cursor", 0.66, 0.34, 10.8),
+        ("local", 0.50, 0.68, 9.8),
     )
     _SOURCE_EDGES = ((0, 2), (1, 2))
 
@@ -591,7 +591,7 @@ class _HeroSignalField(QFrame):
         self.setMinimumSize(560, 210)
         self.setMaximumHeight(248)
         self.setAccessibleName("AI 项目记忆源图谱")
-        self.setAccessibleDescription("AI 编码 agent、IDE 轨迹和本地项目记忆汇入 debrief agent mission control 复盘图谱")
+        self.setAccessibleDescription("AI agent、IDE 轨迹和本地项目记忆汇入 debrief 可复盘知识图谱")
         self.setStyleSheet("background: transparent; border: none;")
 
     def sizeHint(self) -> QSize:
@@ -610,6 +610,9 @@ class _HeroSignalField(QFrame):
         return True
 
     def uses_minimal_hero_source_field(self) -> bool:
+        return True
+
+    def uses_minimal_hero_node_symbols(self) -> bool:
         return True
 
     def showEvent(self, event):  # noqa: N802 - Qt override
@@ -705,8 +708,8 @@ class _HeroSignalField(QFrame):
         painter.drawLine(QPointF(inner.right() - corner, inner.top()), QPointF(inner.right(), inner.top()))
         painter.drawLine(QPointF(inner.right(), inner.top() + 8), QPointF(inner.right(), inner.top() + corner))
 
-        nodes: list[tuple[str, str, QPointF, float, float]] = []
-        for index, (source_id, label, px, py, radius) in enumerate(self._SOURCE_NODES):
+        nodes: list[tuple[str, QPointF, float, float]] = []
+        for index, (source_id, px, py, radius) in enumerate(self._SOURCE_NODES):
             drift = QPointF(
                 math.sin(self._phase + index * 0.83) * 0.8,
                 math.cos(self._phase * 0.76 + index * 0.61) * 0.6,
@@ -716,7 +719,7 @@ class _HeroSignalField(QFrame):
                 inner.top() + inner.height() * py,
             ) + drift
             pulse = (1 + math.sin(self._phase + index * 0.8)) / 2
-            nodes.append((source_id, label, point, radius, pulse))
+            nodes.append((source_id, point, radius, pulse))
 
         center = QPointF(inner.center().x(), inner.center().y() + 1.5)
         self._paint_debrief_agent_core(painter, center, min(inner.width() * 0.060, inner.height() * 0.24))
@@ -732,8 +735,8 @@ class _HeroSignalField(QFrame):
         painter.drawLine(QPointF(inner.left() + 20, horizon_y), QPointF(inner.right() - 20, horizon_y))
 
         for index, (start, end) in enumerate(self._SOURCE_EDGES):
-            a = nodes[start][2]
-            b = nodes[end][2]
+            a = nodes[start][1]
+            b = nodes[end][1]
             edge = QLinearGradient(a, b)
             edge.setColorAt(0.0, QColor(255, 255, 255, 0))
             edge.setColorAt(0.45, QColor(255, 255, 255, 2))
@@ -741,7 +744,7 @@ class _HeroSignalField(QFrame):
             painter.setPen(QPen(QBrush(edge), 0.24))
             painter.drawLine(a, b)
 
-        for point in [node[2] for node in nodes]:
+        for point in [node[1] for node in nodes]:
             bridge = QLinearGradient(point, center)
             bridge.setColorAt(0.0, QColor(255, 255, 255, 0))
             bridge.setColorAt(0.46, QColor(214, 232, 238, 2))
@@ -749,7 +752,7 @@ class _HeroSignalField(QFrame):
             painter.setPen(QPen(QBrush(bridge), 0.22))
             painter.drawLine(point, center)
 
-        for idx, (source_id, label, point, radius, pulse) in enumerate(nodes):
+        for idx, (source_id, point, radius, pulse) in enumerate(nodes):
             active = source_id in {"codex", "cursor"}
             node_radius = radius + (pulse * 0.7 if active and not self._reduced_motion else 0)
             self._paint_source_aperture(
@@ -760,13 +763,12 @@ class _HeroSignalField(QFrame):
                 active=active,
                 phase=self._phase + idx * 0.21,
             )
-            label_size = _pixel_text_size(label, scale=1)
-            _draw_pixel_text(
+            _paint_micro_source_mark(
                 painter,
-                QPointF(point.x() - label_size.width() / 2, point.y() + node_radius + 5.2),
-                label,
-                scale=1,
-                color=_with_alpha(theme.FG_FAINT, 62 if active else 46),
+                QPointF(point.x() - 13.0, point.y() + node_radius + 1.2),
+                width=26.0,
+                alpha=28 if active else 18,
+                tone=theme.FG_FAINT,
             )
 
         pulse_t = (self._phase / (math.pi * 2)) % 1.0
