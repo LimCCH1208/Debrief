@@ -15,7 +15,7 @@ import platform
 # ---------- 颜色 token ----------
 BG_DEEPEST  = "#030403"   # graphite black-field window base; avoids dead pure black
 BG          = BG_DEEPEST  # 兼容旧引用
-BG_PANEL    = "#090A09"   # Raycast/Codex sidebar graphite
+BG_PANEL    = "#090A09"   # Codex/Cursor sidebar graphite
 BG_SURFACE  = "#10110F"   # quiet working surface, not pure black
 BG_ELEVATED = "#171914"   # active source surface / popover
 BG_EDITOR   = "#121619"   # Cursor/Codex code canvas cool graphite

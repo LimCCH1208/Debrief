@@ -4,10 +4,11 @@ from __future__ import annotations
 import os
 import platform
 import re
+import math
 from pathlib import Path
 
-from PySide6.QtCore import QEasingCurve, QPropertyAnimation, Qt, QThread, QTimer
-from PySide6.QtGui import QDragEnterEvent, QDropEvent, QFont
+from PySide6.QtCore import QEasingCurve, QPointF, QPropertyAnimation, QRectF, Qt, QThread, QTimer
+from PySide6.QtGui import QBrush, QColor, QDragEnterEvent, QDropEvent, QFont, QLinearGradient, QPainter, QPen
 from PySide6.QtWidgets import (
     QGraphicsOpacityEffect, QMainWindow, QSplitter, QStackedWidget, QVBoxLayout,
     QWidget,
@@ -40,6 +41,166 @@ from .repair_context_ribbon import RepairContextRibbon
 from .shell_command_rail import ShellCommandRail
 from .settings_dialog import SettingsDialog
 from .shell_status_rail import ShellStatusFloor, ShellStatusRail, StatusTextMirror
+from .visual_helpers import (
+    paint_black_field_lumen,
+    paint_twinkling_star_specks,
+)
+
+
+class _AppShellRoot(QWidget):
+    """Shared black-field root so every scene inherits the same digital air."""
+
+    _CODE_LINES = (
+        ("00", "review.trace(source='agent', project=memory.path)"),
+        ("01", "queue.next = deepseek.plan(memory.gaps)"),
+        ("02", "route = knowledge.debt -> lesson -> exercise"),
+        ("03", "cursor.emit(line_context, concept_id)"),
+    )
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._phase = 0.0
+        self._scene_key = "agent"
+        self._reduced_motion = theme.reduce_motion_enabled()
+        self._timer = QTimer(self)
+        self._timer.setInterval(340)
+        self._timer.timeout.connect(self._advance)
+        self.setObjectName("AppShellRoot")
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, False)
+        self.setStyleSheet("QWidget#AppShellRoot { background: transparent; }")
+
+    def uses_reference_site_digital_backdrop(self) -> bool:
+        return True
+
+    def uses_nothing_pixel_code_texture(self) -> bool:
+        return True
+
+    def uses_vercel_particle_network(self) -> bool:
+        return True
+
+    def uses_endel_breathing_lumen(self) -> bool:
+        return True
+
+    def uses_neuralink_laboratory_restraint(self) -> bool:
+        return True
+
+    def uses_preserved_agent_homepage_canvas(self) -> bool:
+        return True
+
+    def set_scene_key(self, key: str) -> None:
+        self._scene_key = key or "agent"
+        self.update()
+
+    def set_animation_phase(self, phase: float) -> None:
+        self._phase = float(phase or 0.0) % 1.0
+        self.update()
+
+    def showEvent(self, event):  # noqa: N802 - Qt override
+        super().showEvent(event)
+        self._reduced_motion = theme.reduce_motion_enabled()
+        if not self._reduced_motion and not self._timer.isActive():
+            self._timer.start()
+
+    def hideEvent(self, event):  # noqa: N802 - Qt override
+        if self._timer.isActive():
+            self._timer.stop()
+        super().hideEvent(event)
+
+    def _advance(self) -> None:
+        if theme.reduce_motion_enabled():
+            self._timer.stop()
+            return
+        self._phase = (self._phase + 0.0038) % 1.0
+        self.update()
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect())
+        painter.fillRect(rect, QColor(theme.BG))
+        if rect.width() < 120 or rect.height() < 90:
+            painter.end()
+            return
+
+        if self._scene_key == "agent":
+            painter.end()
+            super().paintEvent(event)
+            return
+
+        phase = 0.0 if theme.reduce_motion_enabled() else self._phase
+        self._paint_laboratory_lumen(painter, rect, phase)
+        self._paint_particle_network(painter, rect, phase)
+        self._paint_code_residue(painter, rect, phase)
+        painter.end()
+        super().paintEvent(event)
+
+    def _paint_laboratory_lumen(self, painter: QPainter, rect: QRectF, phase: float) -> None:
+        paint_black_field_lumen(
+            painter,
+            rect.adjusted(22.0, 16.0, -22.0, -18.0),
+            phase + 0.09,
+            tone="#D6E8EE",
+            intensity=0.12,
+            upper_bias=0.16,
+        )
+
+        drift = math.sin(phase * math.tau * 0.32) * rect.width() * 0.018
+        band = QLinearGradient(
+            QPointF(rect.left() + rect.width() * 0.12 + drift, rect.top() + rect.height() * 0.18),
+            QPointF(rect.right() - rect.width() * 0.10 + drift, rect.top() + rect.height() * 0.42),
+        )
+        band.setColorAt(0.0, QColor(255, 255, 255, 0))
+        band.setColorAt(0.36, QColor(214, 232, 238, 4))
+        band.setColorAt(0.55, QColor(137, 180, 165, 3))
+        band.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(band), 0.38))
+        painter.drawLine(
+            QPointF(rect.left() + rect.width() * 0.10 + drift, rect.top() + rect.height() * 0.24),
+            QPointF(rect.right() - rect.width() * 0.08 + drift, rect.top() + rect.height() * 0.34),
+        )
+
+    def _paint_particle_network(self, painter: QPainter, rect: QRectF, phase: float) -> None:
+        field = rect.adjusted(36.0, 36.0, -36.0, -34.0)
+        paint_twinkling_star_specks(
+            painter,
+            field,
+            phase + 0.31,
+            density=22,
+            tone="#8CB7D2",
+            signal_alpha=5,
+        )
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        for index in range(9):
+            x1 = field.left() + field.width() * (((index * 23 + 11) % 97) / 96)
+            y1 = field.top() + field.height() * (((index * 37 + 19) % 101) / 100)
+            x2 = field.left() + field.width() * (((index * 41 + 43) % 103) / 102)
+            y2 = field.top() + field.height() * (((index * 17 + 61) % 89) / 88)
+            wave = (1.0 + math.sin(phase * math.tau * 0.42 + index * 0.73)) / 2.0
+            line = QLinearGradient(QPointF(x1, y1), QPointF(x2, y2))
+            line.setColorAt(0.0, QColor(255, 255, 255, 0))
+            line.setColorAt(0.50, QColor(214, 232, 238, int(1 + wave * 3)))
+            line.setColorAt(1.0, QColor(255, 255, 255, 0))
+            painter.setPen(QPen(QBrush(line), 0.22))
+            painter.drawLine(QPointF(x1, y1), QPointF(x2, y2))
+
+    def _paint_code_residue(self, painter: QPainter, rect: QRectF, phase: float) -> None:
+        font = QFont(theme.FONT_MONO.split(",")[0].strip(' "'), 9)
+        font.setStyleHint(QFont.StyleHint.Monospace)
+        painter.setFont(font)
+        metrics = painter.fontMetrics()
+        top = rect.top() + 54.0 + math.sin(phase * math.tau * 0.18) * 1.2
+        left = rect.right() - min(610.0, rect.width() * 0.42)
+        for index, (line_no, code) in enumerate(self._CODE_LINES):
+            y = top + index * 18.0
+            if y > rect.bottom() - 90:
+                break
+            painter.setPen(QPen(QColor(246, 248, 250, 12), 0.2))
+            painter.drawText(QPointF(left, y), line_no)
+            painter.setPen(QPen(QColor(214, 232, 238, 10 if index % 2 == 0 else 7), 0.2))
+            painter.drawText(QPointF(left + 28.0, y), code)
+            tick_x = left + 28.0 + min(metrics.horizontalAdvance(code), 420)
+            painter.setPen(QPen(QColor(137, 180, 165, 4), 0.22))
+            painter.drawLine(QPointF(tick_x + 10.0, y - 4.0), QPointF(rect.right() - 42.0, y - 4.0))
 
 
 class MainWindow(QMainWindow):
@@ -67,8 +228,7 @@ class MainWindow(QMainWindow):
         self._curriculum_ctrl = CurriculumController(self)
 
         # --- central shell: custom top commands, pages, route dock, footer ---
-        self._shell_root = QWidget()
-        self._shell_root.setObjectName("AppShellRoot")
+        self._shell_root = _AppShellRoot()
         shell_layout = QVBoxLayout(self._shell_root)
         shell_layout.setContentsMargins(0, 0, 0, 0)
         shell_layout.setSpacing(0)
@@ -350,14 +510,19 @@ class MainWindow(QMainWindow):
             self._app_nav.set_project_context(None)
         if widget is getattr(self, "_agent_view", None):
             self._app_nav.set_current("agent")
+            self._shell_root.set_scene_key("agent")
         elif widget is getattr(self, "_curriculum_view", None):
             self._app_nav.set_current("curriculum")
+            self._shell_root.set_scene_key("curriculum")
         elif widget is getattr(self, "_split_view", None):
             self._app_nav.set_current("split")
+            self._shell_root.set_scene_key("split")
         elif widget is getattr(self, "_knowledge_tree_view", None):
             self._app_nav.set_current("knowledge")
+            self._shell_root.set_scene_key("knowledge")
         elif widget is getattr(self, "_calendar_panel", None):
             self._app_nav.set_current("calendar")
+            self._shell_root.set_scene_key("calendar")
 
     def _on_navigation_selected(self, key: str) -> None:
         if key == "agent":

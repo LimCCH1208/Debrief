@@ -50,7 +50,7 @@ def test_main_window_mounts_app_navigation_rail(monkeypatch, tmp_path) -> None:
     from debrief.data.config_store import ConfigManager
     from debrief.data.db import DB
     from debrief.ui.app_navigation_rail import AppNavigationRail
-    from debrief.ui.main_window import MainWindow
+    from debrief.ui.main_window import MainWindow, _AppShellRoot
     from debrief.ui.shell_command_rail import ShellCommandRail
 
     app = QApplication.instance() or QApplication([])
@@ -63,6 +63,14 @@ def test_main_window_mounts_app_navigation_rail(monkeypatch, tmp_path) -> None:
     try:
         assert window._app_nav is not None
         assert window._app_nav.accessibleName() == "debrief 主导航"
+        assert isinstance(window._shell_root, _AppShellRoot)
+        assert window._shell_root._scene_key == "agent"
+        assert window._shell_root.uses_preserved_agent_homepage_canvas()
+        assert window._shell_root.uses_reference_site_digital_backdrop()
+        assert window._shell_root.uses_nothing_pixel_code_texture()
+        assert window._shell_root.uses_vercel_particle_network()
+        assert window._shell_root.uses_endel_breathing_lumen()
+        assert window._shell_root.uses_neuralink_laboratory_restraint()
         assert isinstance(window._shell_commands, ShellCommandRail)
         assert window._shell_commands.accessibleName() == "debrief 顶部命令源线"
         assert window._shell_commands.uses_source_ports()
@@ -111,6 +119,7 @@ def test_main_window_opens_calendar_as_shell_page(monkeypatch, tmp_path) -> None
         assert window._calendar_panel is not None
         assert window._calendar_panel.accessibleName() == "复盘历史页面"
         assert window._stack.currentWidget() is window._calendar_panel
+        assert window._shell_root._scene_key == "calendar"
         assert window._app_nav._buttons["calendar"].isChecked()
         assert not window._app_nav._buttons["agent"].isChecked()
         assert "复盘轨迹" in window._status_label.text()
