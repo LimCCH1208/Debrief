@@ -233,9 +233,9 @@ def _paint_source_port(
 
 
 class _LineExplainCommandButton(QPushButton):
-    """Cold black command node for the selected-code quick explanation."""
+    """Cold black command node for the selected-code review cue."""
 
-    def __init__(self, text: str = "解释这一行", parent=None):
+    def __init__(self, text: str = "复盘这一行", parent=None):
         super().__init__(text, parent)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setMouseTracking(True)
@@ -1480,7 +1480,7 @@ class ChatPanel(QWidget):
     """
     user_sent = Signal(str)                 # 用户输入了复盘提问
     assistant_finished = Signal(str)        # 完整回复
-    explain_line_requested = Signal(int)    # 「解释第 N 行」按钮 — main_window 用这条触发 anchor 模式
+    explain_line_requested = Signal(int)    # 「复盘第 N 行」按钮 — main_window 用这条触发 anchor 模式
     expansion_requested = Signal(str)       # 3 按钮 — kind: principle/alternatives/if_not
 
     def __init__(self, parent=None):
@@ -1508,8 +1508,8 @@ class ChatPanel(QWidget):
         self._context_label.setMinimumWidth(0)
         header_row.addWidget(self._context_label, 1)
 
-        self._quick_btn = _LineExplainCommandButton("解释这一行")
-        self._quick_btn.setAccessibleName("解释这一行")
+        self._quick_btn = _LineExplainCommandButton("复盘这一行")
+        self._quick_btn.setAccessibleName("复盘这一行")
         self._quick_btn.setEnabled(False)  # 没选中行时不可点
         self._quick_btn.clicked.connect(self._on_quick_btn_clicked)
         header_row.addWidget(self._quick_btn)
@@ -1831,8 +1831,8 @@ class ChatPanel(QWidget):
             self._current_file_path = None
             self._context_label.setText("尚未选中代码")
             self._context_label.setTextFormat(Qt.TextFormat.PlainText)
-            self._quick_btn.setText("解释这一行")
-            self._quick_btn.setAccessibleName("解释这一行")
+            self._quick_btn.setText("复盘这一行")
+            self._quick_btn.setAccessibleName("复盘这一行")
             self._quick_btn.setEnabled(False)
             self._lens.set_context(None, None, None)
             self._composer_scope.setText("未绑定代码")
@@ -1864,8 +1864,8 @@ class ChatPanel(QWidget):
         # Step 2 Part A: 按钮文字带行号 + 启用
         self._current_line = line
         self._current_file_path = file_path
-        self._quick_btn.setText(f"解释第 {line} 行")
-        self._quick_btn.setAccessibleName(f"解释第 {line} 行")
+        self._quick_btn.setText(f"复盘第 {line} 行")
+        self._quick_btn.setAccessibleName(f"复盘第 {line} 行")
         self._quick_btn.setEnabled(True)
         self._composer_scope.setText(f"绑定第 {line} 行")
         self._composer_scope.setStyleSheet(_source_node_qss(theme.FG))
@@ -1878,8 +1878,8 @@ class ChatPanel(QWidget):
         """按钮点击: 发 explain_line_requested 信号, main_window 用 anchor 模式调 LLM."""
         if self._current_line is None:
             return  # disabled 状态下不该走到这里, 兜底
-        self._append_replay_entry("user", f"解释第 {self._current_line} 行")
-        # 切走上一行的解释路线源场
+        self._append_replay_entry("user", f"复盘第 {self._current_line} 行")
+        # 切走上一行的复盘路线源场
         self.clear_explanation_field()
         self.explain_line_requested.emit(self._current_line)
 

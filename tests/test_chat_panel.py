@@ -77,7 +77,7 @@ def test_chat_panel_composer_scope_and_send(monkeypatch) -> None:
         assert panel._send_btn.uses_cursor_scale_micro_symbols()
         assert panel._quick_btn.uses_source_port()
         assert panel._quick_btn.uses_cursor_scale_micro_symbols()
-        assert panel._quick_btn.accessibleName() == "解释这一行"
+        assert panel._quick_btn.accessibleName() == "复盘这一行"
         assert "CHAT_PRIMARY_QSS" not in panel._quick_btn.styleSheet()
         assert "#1A1C1F" not in panel._quick_btn.styleSheet()
         assert panel._send_btn.text() == ""
@@ -88,7 +88,7 @@ def test_chat_panel_composer_scope_and_send(monkeypatch) -> None:
         panel.set_current_context("src/app.py", 12, "await run_task()")
         assert panel._composer_scope.text() == "绑定第 12 行"
         assert panel._quick_btn.isEnabled()
-        assert panel._quick_btn.accessibleName() == "解释第 12 行"
+        assert panel._quick_btn.accessibleName() == "复盘第 12 行"
         assert panel._composer.accessibleDescription() == "输入台已绑定第 12 行代码证据"
         assert panel._composer_route.accessibleDescription() == "第 12 行代码证据 -> 复盘提问 -> AI 讲解"
         assert panel._input_shell.accessibleDescription() == "输入已绑定第 12 行代码证据"
