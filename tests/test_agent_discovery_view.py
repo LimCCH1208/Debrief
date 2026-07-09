@@ -12,6 +12,7 @@ def test_agent_discovery_shows_designed_empty_state(monkeypatch) -> None:
     from debrief.ui.agent_discovery_view import (
         AgentDiscoveryView,
         _EmptyMemoryStageRail,
+        _EntrySourceDock,
         _PixelLabel,
         _SourceHeaderSymbol,
     )
@@ -44,6 +45,12 @@ def test_agent_discovery_shows_designed_empty_state(monkeypatch) -> None:
         assert view.uses_black_field_lumen()
         assert view.uses_quiet_hero_stage()
         assert view.uses_minimal_entry_header_symbol()
+        assert view.uses_compact_entry_icon_dock()
+        assert view.uses_icon_only_entry_header()
+        assert view._entry_icon_dock.accessibleName() == "debrief 入口小图标组"
+        assert view._entry_icon_dock.uses_compact_entry_icon_dock()
+        assert view._entry_icon_dock.uses_icon_only_entry_header()
+        assert isinstance(view._entry_icon_dock, _EntrySourceDock)
         assert view._empty_state._memory_trace.uses_source_ports()
         assert view._empty_state._memory_trace.uses_minimal_intake_symbols()
         assert "本地项目记忆汇入" in view._hero_signal.accessibleDescription()
@@ -152,11 +159,15 @@ def test_agent_discovery_source_fields_do_not_use_orbit_or_glow_language() -> No
     assert "PROFILE" not in source
     assert "AgentSourceCell" in source
     assert "_AgentBrandAvatar" in source
+    assert "_EntrySourceDock" in source
     assert "uses_agent_brand_avatar" in source
     assert "uses_recognizable_agent_avatar" in source
     assert "uses_claude_pixel_robot_avatar" in source
+    assert "uses_claude_official_pixel_robot_avatar" in source
     assert "uses_codex_terminal_bubble_avatar" in source
     assert "uses_agent_brand_avatars" in source
+    assert "uses_compact_entry_icon_dock" in source
+    assert "uses_icon_only_entry_header" in source
     assert "_draw_debrief_aperture_core" in source
     assert "_paint_source_command_plane" in source
     assert "_paint_source_lattice" in source
@@ -197,6 +208,8 @@ def test_agent_discovery_source_fields_do_not_use_orbit_or_glow_language() -> No
     assert '"CODE", 0.30' not in source
     assert '"IDE", 0.66' not in source
     assert '"LOCAL", 0.50' not in source
+    assert "把 AI 开发记忆接成" not in source
+    assert "接入任意 AI agent、IDE 轨迹或本地项目" not in source
     assert "mission control" not in source
     assert "uses_reference_scale_command_slabs" in source
     assert "uses_readable_graphite_source_slabs" in source
@@ -580,6 +593,7 @@ def test_agent_brand_avatars_keep_key_agent_features(monkeypatch) -> None:
             assert avatar.width() == 34
             assert avatar.height() == 34
         assert claude.uses_claude_pixel_robot_avatar()
+        assert claude.uses_claude_official_pixel_robot_avatar()
         assert codex.uses_codex_terminal_bubble_avatar()
         assert not hermes.uses_codex_terminal_bubble_avatar()
         assert qoder.uses_family_agent_avatar()

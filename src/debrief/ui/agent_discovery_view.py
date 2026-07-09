@@ -576,6 +576,77 @@ class _SourceHeaderSymbol(QFrame):
         painter.end()
 
 
+class _EntrySourceDock(QFrame):
+    """Compact icon-only intake mark for the agent selection entry."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setFixedSize(168, 72)
+        self.setAccessibleName("debrief 入口小图标组")
+        self.setAccessibleDescription("用小型端口、路径和源符号代替大段入口文案")
+        self.setStyleSheet("background: transparent; border: none;")
+
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(12, 9, 12, 9)
+        layout.setSpacing(7)
+        self._mark = _SourceHeaderSymbol(width=72, color=_with_alpha(theme.FG_FAINT, 54))
+        layout.addWidget(self._mark, 0, Qt.AlignmentFlag.AlignLeft)
+        layout.addStretch(1)
+
+    def uses_compact_entry_icon_dock(self) -> bool:
+        return True
+
+    def uses_icon_only_entry_header(self) -> bool:
+        return True
+
+    def uses_minimal_source_mark(self) -> bool:
+        return True
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+
+        wash = QLinearGradient(rect.topLeft(), rect.bottomRight())
+        wash.setColorAt(0.0, QColor(255, 255, 255, 3))
+        wash.setColorAt(0.44, QColor(214, 232, 238, 1))
+        wash.setColorAt(1.0, QColor(0, 0, 0, 14))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QBrush(wash))
+        painter.drawRect(rect)
+
+        _paint_field_brackets(
+            painter,
+            rect.adjusted(1.0, 1.0, -1.0, -1.0),
+            color=QColor(245, 248, 250, 13),
+            length=9.0,
+            width=0.44,
+        )
+
+        y = rect.bottom() - 17.0
+        left = rect.left() + 15.0
+        right = rect.right() - 15.0
+        lane = QLinearGradient(QPointF(left, y), QPointF(right, y))
+        lane.setColorAt(0.0, QColor(255, 255, 255, 0))
+        lane.setColorAt(0.45, QColor(245, 248, 250, 13))
+        lane.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(lane), 0.32))
+        painter.drawLine(QPointF(left, y), QPointF(right, y))
+
+        for index, x in enumerate((left, rect.center().x(), right)):
+            active = index == 1
+            port = QRectF(x - 4.2, y - 4.2, 8.4, 8.4)
+            _paint_source_port(
+                painter,
+                port,
+                active=active,
+                engaged=active,
+                tone=QColor(245, 248, 250, 58 if active else 30),
+            )
+        painter.end()
+
+
 class _Chip(QLabel):
     def __init__(self, text: str, *, tone: str = "neutral", parent=None):
         super().__init__(text, parent)
@@ -4468,6 +4539,9 @@ class _AgentBrandAvatar(QFrame):
     def uses_claude_pixel_robot_avatar(self) -> bool:
         return self._agent_id == "claude_code"
 
+    def uses_claude_official_pixel_robot_avatar(self) -> bool:
+        return self._agent_id == "claude_code"
+
     def uses_codex_terminal_bubble_avatar(self) -> bool:
         return self._agent_id == "codex"
 
@@ -4533,18 +4607,42 @@ class _AgentBrandAvatar(QFrame):
         painter.end()
 
     def _paint_robot_avatar(self, painter: QPainter, rect: QRectF, accent: QColor, light: QColor, dark: QColor) -> None:
-        orange = QColor("#D9714F")
-        body = QRectF(rect.left() + 7.0, rect.top() + 6.0, rect.width() - 14.0, 18.0)
+        orange = QColor("#D96E4E")
         painter.setPen(Qt.PenStyle.NoPen)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, False)
         painter.setBrush(orange)
-        painter.drawRect(body)
-        painter.drawRect(QRectF(body.left() - 5.0, body.top() + 7.0, 5.0, 9.0))
-        painter.drawRect(QRectF(body.right(), body.top() + 7.0, 5.0, 9.0))
-        for x in (body.left() + 1.0, body.left() + 9.0, body.right() - 10.0, body.right() - 2.0):
-            painter.drawRect(QRectF(x, body.bottom(), 4.0, 8.0))
-        painter.setBrush(QColor(12, 14, 15))
-        painter.drawRect(QRectF(body.left() + 5.0, body.top() + 6.0, 3.8, 3.8))
-        painter.drawRect(QRectF(body.right() - 8.8, body.top() + 6.0, 3.8, 3.8))
+        cell = 2.0
+        origin = QPointF(rect.left() + 2.0, rect.top() + 5.0)
+        shape = (
+            "000111111111000",
+            "000111111111000",
+            "111111111111111",
+            "111111111111111",
+            "111111111111111",
+            "000111111111000",
+            "000111111111000",
+            "000111111111000",
+            "000111111111000",
+            "000110011001100",
+            "000110011001100",
+            "000110011001100",
+        )
+        for row, bits in enumerate(shape):
+            for col, bit in enumerate(bits):
+                if bit == "1":
+                    painter.drawRect(
+                        QRectF(
+                            origin.x() + col * cell,
+                            origin.y() + row * cell,
+                            cell,
+                            cell,
+                        )
+                    )
+        eye = QColor(10, 11, 12)
+        painter.setBrush(eye)
+        painter.drawRect(QRectF(origin.x() + 4.0 * cell, origin.y() + 3.0 * cell, cell * 2.0, cell * 2.0))
+        painter.drawRect(QRectF(origin.x() + 10.0 * cell, origin.y() + 3.0 * cell, cell * 2.0, cell * 2.0))
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
 
     def _paint_codex_tile(self, painter: QPainter, rect: QRectF, accent: QColor, light: QColor, lift: bool) -> None:
         tile = rect.adjusted(0.5, 0.5, -0.5, -0.5)
@@ -5307,6 +5405,12 @@ class AgentDiscoveryView(QWidget):
     def uses_minimal_entry_header_symbol(self) -> bool:
         return True
 
+    def uses_compact_entry_icon_dock(self) -> bool:
+        return True
+
+    def uses_icon_only_entry_header(self) -> bool:
+        return True
+
     def paintEvent(self, event):  # noqa: N802 - Qt override
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
@@ -5630,36 +5734,14 @@ class AgentDiscoveryView(QWidget):
 
         hero = QHBoxLayout()
         hero.setContentsMargins(4, 4, 4, 0)
-        hero.setSpacing(54)
+        hero.setSpacing(28)
 
-        copy = QVBoxLayout()
-        copy.setContentsMargins(0, 0, 0, 0)
-        copy.setSpacing(10)
-        self._entry_source_mark = _SourceHeaderSymbol(color=_with_alpha(theme.FG_FAINT, 48))
-        copy.addWidget(self._entry_source_mark)
-
-        title = QLabel("把 AI 开发记忆接成\n可复盘知识图谱")
-        title.setWordWrap(True)
-        title.setMinimumWidth(500)
-        title.setMaximumWidth(620)
-        title.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
-        title.setStyleSheet(
-            f"color: {theme.FG}; font-size: 33px; font-weight: 760; "
-            f"font-family: {theme.FONT_UI}; background: transparent;"
-        )
-        copy.addWidget(title)
-
-        subtitle = QLabel("接入任意 AI agent、IDE 轨迹或本地项目，debrief 会把开发细节、知识负债和下一节课串成一条清晰路径。")
-        subtitle.setWordWrap(True)
-        subtitle.setMaximumWidth(580)
-        subtitle.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 13px; line-height: 150%; background: transparent;")
-        copy.addWidget(subtitle)
-
-        copy.addStretch(1)
-        hero.addLayout(copy, 3)
+        self._entry_icon_dock = _EntrySourceDock()
+        self._entry_source_mark = self._entry_icon_dock.findChild(_SourceHeaderSymbol)
+        hero.addWidget(self._entry_icon_dock, 0, Qt.AlignmentFlag.AlignTop)
 
         self._hero_signal = _HeroSignalField()
-        hero.addWidget(self._hero_signal, 4)
+        hero.addWidget(self._hero_signal, 1)
         root.addLayout(hero)
 
         self._source_scroller = QScrollArea()
