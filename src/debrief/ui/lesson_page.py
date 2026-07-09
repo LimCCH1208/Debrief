@@ -2799,7 +2799,7 @@ class _LessonCockpit(_SourceFieldFrame):
         tiles.addWidget(self._objective_runway)
         tiles.addWidget(_CockpitTile("本节修复", concepts, tone="mint"))
         tiles.addWidget(_CockpitTile("入口线索", ref_text, tone="accent"))
-        tiles.addWidget(_CockpitTile("完成条件", "理解复盘路线, 定位用法, 完成练习后归档。", tone="amber"))
+        tiles.addWidget(_CockpitTile("完成条件", "沿复盘路线回看证据, 完成练习后归档。", tone="amber"))
         console.addLayout(tiles, 2)
         root.addLayout(console)
 

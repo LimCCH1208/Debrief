@@ -1,4 +1,4 @@
-"""概念修复图谱。状态标记 + 源索引。"""
+"""概念复盘账本。状态标记 + 源索引。"""
 from __future__ import annotations
 
 import math
@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (
 )
 
 from . import theme
+from .agent_discovery_view import _PixelLabel
 from .visual_helpers import (
     paint_micro_scene_accents,
     paint_rotating_wire_geometry,
@@ -358,8 +359,8 @@ class _ConceptMasteryRail(QWidget):
         self._timer.timeout.connect(self._advance)
         self.setMinimumHeight(42)
         self.setMaximumHeight(46)
-        self.setAccessibleName("概念掌握修复源线")
-        self.setToolTip("待学、学习中、已掌握概念的固化路径")
+        self.setAccessibleName("概念掌握复盘源线")
+        self.setToolTip("待学、学习中、已掌握概念的复盘路径")
         self.setStyleSheet("background: transparent;")
 
     def uses_source_ports(self) -> bool:
@@ -963,21 +964,18 @@ class ConceptPanel(QWidget):
         title_box = QVBoxLayout()
         title_box.setContentsMargins(0, 0, 0, 0)
         title_box.setSpacing(2)
-        title = QLabel("概念修复图谱")
-        title.setStyleSheet(
-            f"color: {theme.FG}; font-size: 13px; font-weight: 700; "
-            "background: transparent;"
-        )
-        title.setToolTip(
+        self._title_label = _PixelLabel("CONCEPT REPLAY", scale=2, color=theme.FG)
+        self._title_label.set_lit(True)
+        self._title_label.setToolTip(
             "复盘代码时，提到的关键术语会出现在这里。\n"
-            "待学：你大概率还没真正理解\n"
-            "学习中：刚形成复盘线索\n"
-            "已掌握：自己点过"
+            "待学：还缺稳定复盘\n"
+            "学习中：已形成复盘线索\n"
+            "已掌握：能独立说清并复现"
         )
-        subtitle = QLabel("把代码证据沉淀成可复盘知识坐标")
-        subtitle.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 11px; background: transparent;")
-        title_box.addWidget(title)
-        title_box.addWidget(subtitle)
+        self._subtitle_label = QLabel("概念复盘账本 · 代码证据")
+        self._subtitle_label.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 11px; background: transparent;")
+        title_box.addWidget(self._title_label)
+        title_box.addWidget(self._subtitle_label)
         header.addLayout(title_box, 1)
         self._count_label = QLabel("")
         self._count_label.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 11px; background: transparent;")
@@ -987,7 +985,7 @@ class ConceptPanel(QWidget):
         header.addWidget(self._count_label)
         layout.addLayout(header)
 
-        hint = QLabel("点概念跳到代码证据，双击生成复盘路线和记忆线索")
+        hint = QLabel("单击跳到代码证据，双击把线索接成复盘路线")
         hint.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 11px;")
         hint.setWordWrap(True)
         layout.addWidget(hint)
@@ -1040,6 +1038,13 @@ class ConceptPanel(QWidget):
 
     def uses_rotating_wire_geometry(self) -> bool:
         return True
+
+    def uses_pixel_replay_title(self) -> bool:
+        return (
+            isinstance(self._title_label, _PixelLabel)
+            and self._title_label.text() == "CONCEPT REPLAY"
+            and self._title_label.uses_ide_lit_pixel_title()
+        )
 
     def showEvent(self, event):  # noqa: N802 - Qt override
         super().showEvent(event)

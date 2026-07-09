@@ -476,7 +476,7 @@ class _KnowledgeOverview(QFrame):
         meta_font.setPointSize(10)
         painter.setFont(meta_font)
         painter.setPen(QColor(theme.FG_FAINT))
-        meta_text = "把 AI 项目里的概念、证据和掌握度整理成一张可回看的项目记忆图谱"
+        meta_text = "把 AI 开发痕迹里的概念、证据和掌握度接成可回看的项目记忆图谱"
         if self._focus:
             self._paint_outcome_trace(painter, rect)
         else:
@@ -2545,7 +2545,7 @@ def _repair_action_copy(row: dict, level: int) -> tuple[str, str, str]:
         return (
             "无提示复盘一遍",
             f"已连到 {parent}, 还缺稳定回忆",
-            "下次项目里主动迁移",
+            "下次在新代码里主动迁移",
         )
     return (
         "安排一次轻复盘",

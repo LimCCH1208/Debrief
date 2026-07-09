@@ -479,6 +479,8 @@ def test_lesson_reading_controls_source_ports_do_not_use_round_visual_language()
     assert "uses_source_port" in combined
     assert "追问这一段" not in combined
     assert "继续追问" not in source
+    assert "定位用法" not in source
+    assert "沿复盘路线回看证据" in source
     assert "复盘这一段" in combined
     assert "继续复盘" in source
 

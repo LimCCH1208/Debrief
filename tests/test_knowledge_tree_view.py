@@ -314,7 +314,10 @@ def test_knowledge_tree_view_source_ports_do_not_use_round_visual_language() -> 
     assert "概念修复地图" not in source
     assert "KNOWLEDGE REPAIR" not in source
     assert "PROJECT MEMORY" not in source
+    assert "把 AI 开发痕迹里的概念、证据和掌握度接成可回看的项目记忆图谱" in source
     assert "看懂它在项目里的用法" not in source
+    assert "AI 项目里的概念" not in source
+    assert "下次项目里主动迁移" not in source
     assert "setIcon" not in source
     assert "load_icon" not in source
     banned_terms = (

@@ -30,6 +30,10 @@ def test_concept_panel_ledger_counts_and_signals(monkeypatch) -> None:
         assert panel.uses_shared_micro_scene_accents()
         assert panel.uses_twinkling_star_specks()
         assert panel.uses_rotating_wire_geometry()
+        assert panel.uses_pixel_replay_title()
+        assert panel._title_label.text() == "CONCEPT REPLAY"
+        assert panel._title_label.uses_ide_lit_pixel_title()
+        assert panel._subtitle_label.text() == "概念复盘账本 · 代码证据"
         assert panel._empty_state.isVisible()
         assert panel._empty_state.accessibleName() == "概念索引空状态"
         assert panel._empty_state.uses_source_ports()
@@ -146,7 +150,11 @@ def test_concept_panel_source_ports_do_not_use_round_visual_language() -> None:
     assert "uses_concept_replay_route_copy" in source
     assert "代码证据 → 复盘路线 → 可复习索引" in source
     assert "复盘线索" in source
+    assert "CONCEPT REPLAY" in source
+    assert "概念复盘账本 · 代码证据" in source
     assert "AI 解释" not in source
+    assert "概念修复图谱" not in source
+    assert "概念掌握修复源线" not in source
 
 
 def test_concept_panel_ambient_respects_reduce_motion(monkeypatch) -> None:
