@@ -72,6 +72,7 @@ def test_curriculum_sidebar_uses_repair_route_rows(monkeypatch) -> None:
         assert view._progress.uses_graphite_progress_bow()
         assert view._progress.uses_breathing_progress_signal()
         assert view._progress.uses_progress_waypoint_lattice()
+        assert view._progress.uses_curriculum_progress_aperture()
         assert view._progress.uses_twinkling_star_specks()
         assert view._progress.uses_rotating_wire_geometry()
         view._progress.set_visual_phase(0.41)

@@ -472,6 +472,9 @@ class _LessonProgressRail(QFrame):
     def uses_progress_waypoint_lattice(self) -> bool:
         return True
 
+    def uses_curriculum_progress_aperture(self) -> bool:
+        return True
+
     def uses_twinkling_star_specks(self) -> bool:
         return True
 
@@ -558,12 +561,13 @@ class _LessonProgressRail(QFrame):
 
         breath = 0.68 + 0.32 * math.sin(self._phase * math.tau) ** 2
         _paint_signal_pixel(painter, QPointF(progress_x, progress_y), 2.3 + breath * 0.4, QColor(243, 241, 234, 82 + int(22 * breath)))
+        self._paint_progress_aperture_signal(painter, rect, ratio, phase)
         paint_rotating_wire_geometry(
             painter,
-            QRectF(rect.right() - 43.0, rect.top() + 9.0, 24.0, 20.0),
+            QRectF(rect.right() - 31.0, rect.top() + 14.0, 13.0, 11.0),
             phase + ratio * 0.31,
             tone="#D6E8EE",
-            alpha=9 + int(6 * ratio),
+            alpha=5 + int(4 * ratio),
         )
         speck_rect = QRectF(rect.left() + rect.width() * 0.46, rect.top() + 7.0, rect.width() * 0.42, rect.height() - 18.0)
         painter.setPen(Qt.PenStyle.NoPen)
@@ -606,11 +610,87 @@ class _LessonProgressRail(QFrame):
         painter.setFont(_mono_font(8, QFont.Weight.DemiBold))
         painter.setPen(QColor(theme.FG_DIM))
         painter.drawText(
-            QRectF(rect.left() + 80, rect.top() + 2, rect.width() - 90, 14),
+            QRectF(rect.left() + 76, rect.top() + 2, rect.width() - 126, 14),
             Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
             text,
         )
         painter.end()
+
+    def _paint_progress_aperture_signal(
+        self,
+        painter: QPainter,
+        rect: QRectF,
+        ratio: float,
+        phase: float,
+    ) -> None:
+        aperture = QRectF(rect.right() - 57.0, rect.top() + 14.0, 42.0, 17.0)
+        if aperture.width() < 30.0 or aperture.height() < 12.0:
+            return
+
+        painter.save()
+        breath = 0.58 + 0.42 * math.sin(phase * math.tau + ratio * 0.7) ** 2
+        field = QLinearGradient(aperture.topLeft(), aperture.bottomRight())
+        field.setColorAt(0.0, QColor(246, 248, 250, 2 + int(breath * 2)))
+        field.setColorAt(0.50, QColor(214, 232, 238, 4 + int(breath * 2)))
+        field.setColorAt(1.0, QColor(0, 0, 0, 32))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QBrush(field))
+        painter.drawRect(aperture)
+
+        frame = aperture.adjusted(4.0, 3.0, -4.0, -3.0)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(QColor(246, 248, 250, 26 + int(breath * 14)), 0.44))
+        corner = 4.0
+        painter.drawLine(frame.topLeft(), QPointF(frame.left() + corner, frame.top()))
+        painter.drawLine(frame.topLeft(), QPointF(frame.left(), frame.top() + corner))
+        painter.drawLine(QPointF(frame.right() - corner, frame.top()), frame.topRight())
+        painter.drawLine(frame.topRight(), QPointF(frame.right(), frame.top() + corner))
+        painter.drawLine(QPointF(frame.left(), frame.bottom() - corner), frame.bottomLeft())
+        painter.drawLine(frame.bottomLeft(), QPointF(frame.left() + corner, frame.bottom()))
+        painter.drawLine(QPointF(frame.right() - corner, frame.bottom()), frame.bottomRight())
+        painter.drawLine(frame.bottomRight(), QPointF(frame.right(), frame.bottom() - corner))
+
+        painter.setPen(QPen(QColor(246, 248, 250, 13), 0.36))
+        painter.drawLine(QPointF(frame.left(), frame.center().y()), QPointF(frame.right(), frame.center().y()))
+        painter.drawLine(QPointF(frame.center().x(), frame.top()), QPointF(frame.center().x(), frame.bottom()))
+
+        active = QColor(246, 248, 250, 58 + int(42 * breath))
+        painter.setPen(QPen(active, 0.82))
+        top_ratio = min(1.0, ratio / 0.36)
+        if top_ratio > 0:
+            painter.drawLine(frame.topLeft(), QPointF(frame.left() + frame.width() * top_ratio, frame.top()))
+        right_ratio = min(1.0, max(0.0, (ratio - 0.36) / 0.22))
+        if right_ratio > 0:
+            painter.drawLine(frame.topRight(), QPointF(frame.right(), frame.top() + frame.height() * right_ratio))
+        bottom_ratio = min(1.0, max(0.0, (ratio - 0.58) / 0.32))
+        if bottom_ratio > 0:
+            painter.drawLine(frame.bottomRight(), QPointF(frame.right() - frame.width() * bottom_ratio, frame.bottom()))
+        left_ratio = min(1.0, max(0.0, (ratio - 0.90) / 0.10))
+        if left_ratio > 0:
+            painter.drawLine(frame.bottomLeft(), QPointF(frame.left(), frame.bottom() - frame.height() * left_ratio))
+
+        if ratio > 0:
+            scan_t = min(ratio, max(0.0, ratio * ((phase * 1.7) % 1.0)))
+            if scan_t <= 0.36:
+                point = QPointF(frame.left() + frame.width() * (scan_t / 0.36), frame.top())
+            elif scan_t <= 0.58:
+                point = QPointF(frame.right(), frame.top() + frame.height() * ((scan_t - 0.36) / 0.22))
+            elif scan_t <= 0.90:
+                point = QPointF(frame.right() - frame.width() * ((scan_t - 0.58) / 0.32), frame.bottom())
+            else:
+                point = QPointF(frame.left(), frame.bottom() - frame.height() * ((scan_t - 0.90) / 0.10))
+            _paint_signal_pixel(painter, point, 1.45 + breath * 0.28, QColor(214, 232, 238, 76 + int(breath * 28)))
+
+        percent = f"{int(round(ratio * 100)):02d}"
+        size = _pixel_text_size(percent, scale=1)
+        _draw_pixel_text(
+            painter,
+            QPointF(aperture.center().x() - size.width() / 2, aperture.center().y() - size.height() / 2),
+            percent,
+            scale=1,
+            color=QColor(246, 248, 250, 86),
+        )
+        painter.restore()
 
 
 _STATUS_ROW_SPEC = {
