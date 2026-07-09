@@ -151,6 +151,12 @@ def test_agent_discovery_source_fields_do_not_use_orbit_or_glow_language() -> No
     assert "SRC-" not in source
     assert "PROFILE" not in source
     assert "AgentSourceCell" in source
+    assert "_AgentBrandAvatar" in source
+    assert "uses_agent_brand_avatar" in source
+    assert "uses_recognizable_agent_avatar" in source
+    assert "uses_claude_pixel_robot_avatar" in source
+    assert "uses_codex_terminal_bubble_avatar" in source
+    assert "uses_agent_brand_avatars" in source
     assert "_draw_debrief_aperture_core" in source
     assert "_paint_source_command_plane" in source
     assert "_paint_source_lattice" in source
@@ -343,6 +349,7 @@ def test_agent_source_cell_exposes_source_rail(monkeypatch, tmp_path) -> None:
 
     from debrief.ui.agent_discovery_view import (
         AgentSourceCell,
+        _AgentBrandAvatar,
         _AgentGlyph,
         _AgentProjectCountRing,
         _AgentSourceRail,
@@ -371,9 +378,11 @@ def test_agent_source_cell_exposes_source_rail(monkeypatch, tmp_path) -> None:
     try:
         rail = cell.findChild(_AgentSourceRail)
         glyph = cell.findChild(_AgentGlyph)
+        avatar = cell.findChild(_AgentBrandAvatar)
         ring = cell.findChild(_AgentProjectCountRing)
         assert rail is not None
         assert glyph is not None
+        assert avatar is not None
         assert ring is not None
         assert cell.width() == 1180
         assert cell.height() == 236
@@ -392,6 +401,7 @@ def test_agent_source_cell_exposes_source_rail(monkeypatch, tmp_path) -> None:
         assert cell.uses_cursor_scale_micro_symbols()
         assert cell.uses_cursor_graphite_source_rows()
         assert cell.uses_reduced_source_row_noise()
+        assert cell.uses_agent_brand_avatars()
         assert cell.uses_black_field_lumen()
         assert cell.uses_single_source_focus_beam()
         assert cell.uses_twinkling_star_specks()
@@ -437,6 +447,14 @@ def test_agent_source_cell_exposes_source_rail(monkeypatch, tmp_path) -> None:
         assert glyph.uses_quiet_source_glyph_system()
         assert glyph.uses_premium_protocol_portrait()
         assert glyph.uses_cursor_scale_micro_symbols()
+        assert avatar.accessibleName() == "Claude Code Agent 头像标记"
+        assert avatar.width() == 34
+        assert avatar.height() == 34
+        assert avatar.uses_agent_brand_avatar()
+        assert avatar.uses_recognizable_agent_avatar()
+        assert avatar.uses_claude_pixel_robot_avatar()
+        assert not avatar.uses_codex_terminal_bubble_avatar()
+        assert avatar.uses_cursor_scale_micro_symbols()
         assert ring.accessibleName() == "Agent 项目记忆环"
         assert ring.uses_source_ports()
         assert "1 个可复盘项目" in ring.accessibleDescription()
@@ -452,6 +470,7 @@ def test_agent_source_cell_exposes_source_rail(monkeypatch, tmp_path) -> None:
         cell.set_animation_phase(1.2)
         assert round(cell._phase, 1) == 1.2
         cell.set_active(True)
+        assert avatar._active
         assert "当前来源" in ring.accessibleDescription()
         assert "已选中" in rail.accessibleDescription()
     finally:
@@ -537,6 +556,40 @@ def test_agent_source_cell_uses_extensible_agent_profiles(monkeypatch, tmp_path)
         assert glyph.uses_named_agent_protocol_signature()
     finally:
         cell.close()
+
+
+def test_agent_brand_avatars_keep_key_agent_features(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.agent_discovery_view import _AgentBrandAvatar
+
+    app = QApplication.instance() or QApplication([])
+    claude = _AgentBrandAvatar("claude_code", "Claude Code")
+    codex = _AgentBrandAvatar("codex", "Codex")
+    hermes = _AgentBrandAvatar("hermes", "Hermes")
+    qoder = _AgentBrandAvatar("qoder", "Qoder")
+
+    try:
+        for avatar in (claude, codex, hermes, qoder):
+            avatar.show()
+            app.processEvents()
+            assert avatar.uses_agent_brand_avatar()
+            assert avatar.uses_recognizable_agent_avatar()
+            assert avatar.uses_cursor_scale_micro_symbols()
+            assert avatar.width() == 34
+            assert avatar.height() == 34
+        assert claude.uses_claude_pixel_robot_avatar()
+        assert codex.uses_codex_terminal_bubble_avatar()
+        assert not hermes.uses_codex_terminal_bubble_avatar()
+        assert qoder.uses_family_agent_avatar()
+        codex.set_active(True)
+        codex.set_hovered(True)
+        assert codex._active
+        assert codex._hovered
+    finally:
+        for avatar in (claude, codex, hermes, qoder):
+            avatar.close()
 
 
 def test_agent_glyphs_have_named_protocol_signatures_for_new_sources(monkeypatch) -> None:

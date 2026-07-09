@@ -98,6 +98,28 @@ def _agent_has_named_protocol_signature(agent_id: str) -> bool:
     return profile_for_agent(agent_id).id in _NAMED_PROTOCOL_SIGNATURES
 
 
+def _agent_avatar_palette(agent_id: str) -> tuple[str, str, str]:
+    profile = profile_for_agent(agent_id)
+    agent_id = profile.id
+    if agent_id == "claude_code":
+        return "#D64A3C", "#FFDCD6", "#5B1712"
+    if agent_id == "codex":
+        return "#5EA4FF", "#D8ECFF", "#102A4A"
+    if agent_id == "cursor":
+        return "#E7ECEF", "#FFFFFF", "#202326"
+    if agent_id == "hermes":
+        return "#A890FF", "#EEE8FF", "#2D244D"
+    if agent_id in {"qoder", "zcode", "trae", "windsurf", "zed", "augment", "void", "pearai", "kiro"}:
+        return profile.accent, "#F2F7FA", "#172022"
+    if agent_id == "openclaw":
+        return "#7BE0A0", "#DDFBE8", "#13351F"
+    if profile.family == "terminal":
+        return "#D8B978", "#FFF0C8", "#3B2A0E"
+    if profile.family in {"agent", "assistant"}:
+        return "#9EB9FF", "#E4ECFF", "#182A56"
+    return profile.accent, "#F1F4F4", "#202324"
+
+
 def _short_date(value: str) -> str:
     return value[:10] if value else "未记录"
 
@@ -4409,6 +4431,227 @@ class _AgentProjectCountRing(QFrame):
         painter.end()
 
 
+class _AgentBrandAvatar(QFrame):
+    """Small brand-coded source avatar shown next to the agent name."""
+
+    def __init__(self, agent_id: str, name: str, parent=None):
+        super().__init__(parent)
+        self._agent_id = profile_for_agent(agent_id, name).id
+        self._name = name or profile_for_agent(agent_id, name).name
+        self._active = False
+        self._hovered = False
+        self.setFixedSize(34, 34)
+        self.setAccessibleName(f"{self._name} Agent 头像标记")
+        self.setAccessibleDescription("用于快速识别 AI agent 的小型品牌头像, 与 Agent 名称并列显示")
+        self.setToolTip(self._name)
+        self.setStyleSheet("background: transparent; border: none;")
+
+    def set_active(self, active: bool) -> None:
+        if self._active != active:
+            self._active = bool(active)
+            self.update()
+
+    def set_hovered(self, hovered: bool) -> None:
+        if self._hovered != hovered:
+            self._hovered = bool(hovered)
+            self.update()
+
+    def uses_agent_brand_avatar(self) -> bool:
+        return True
+
+    def uses_recognizable_agent_avatar(self) -> bool:
+        return True
+
+    def uses_cursor_scale_micro_symbols(self) -> bool:
+        return True
+
+    def uses_claude_pixel_robot_avatar(self) -> bool:
+        return self._agent_id == "claude_code"
+
+    def uses_codex_terminal_bubble_avatar(self) -> bool:
+        return self._agent_id == "codex"
+
+    def uses_family_agent_avatar(self) -> bool:
+        return self._agent_id not in {"claude_code", "codex", "cursor", "hermes"}
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(1.0, 1.0, -1.0, -1.0)
+        accent_hex, light_hex, dark_hex = _agent_avatar_palette(self._agent_id)
+        accent = QColor(accent_hex)
+        light = QColor(light_hex)
+        dark = QColor(dark_hex)
+        lift = self._active or self._hovered
+
+        shell = rect.adjusted(1.0, 1.0, -1.0, -1.0)
+        if self._agent_id == "claude_code":
+            self._paint_robot_avatar(painter, rect, accent, light, dark)
+            painter.end()
+            return
+        if self._agent_id == "codex":
+            self._paint_codex_tile(painter, rect, accent, light, lift)
+            painter.end()
+            return
+
+        plate = QLinearGradient(shell.topLeft(), shell.bottomRight())
+        plate.setColorAt(0.0, _with_alpha(accent, 26 if lift else 16))
+        plate.setColorAt(0.48, QColor(7, 8, 9, 184 if lift else 152))
+        plate.setColorAt(1.0, _with_alpha(dark, 64 if lift else 42))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QBrush(plate))
+        painter.drawRect(shell)
+
+        edge = QLinearGradient(shell.topLeft(), shell.bottomRight())
+        edge.setColorAt(0.0, _with_alpha(light, 96 if lift else 64))
+        edge.setColorAt(0.50, _with_alpha(accent, 58 if lift else 34))
+        edge.setColorAt(1.0, _with_alpha(theme.FG_FAINT, 38 if lift else 20))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(QBrush(edge), 0.74 if lift else 0.54))
+        painter.drawRect(shell)
+
+        painter.setPen(QPen(_with_alpha(accent, 42 if lift else 24), 0.36))
+        painter.drawLine(QPointF(shell.left() + 4.0, shell.top() + 5.0), QPointF(shell.right() - 4.0, shell.top() + 5.0))
+        painter.drawLine(QPointF(shell.left() + 5.0, shell.bottom() - 4.0), QPointF(shell.right() - 6.0, shell.bottom() - 4.0))
+
+        profile = profile_for_agent(self._agent_id)
+        if self._agent_id == "cursor":
+            self._paint_cursor_avatar(painter, shell, accent, light)
+        elif self._agent_id == "hermes":
+            self._paint_hermes_avatar(painter, shell, accent, light)
+        else:
+            self._paint_family_avatar(painter, shell, profile.family, accent, light, dark)
+
+        if lift:
+            _paint_signal_pixel(
+                painter,
+                QPointF(shell.right() - 5.0, shell.top() + 5.0),
+                2.0,
+                _with_alpha(light, 132),
+            )
+        painter.end()
+
+    def _paint_robot_avatar(self, painter: QPainter, rect: QRectF, accent: QColor, light: QColor, dark: QColor) -> None:
+        orange = QColor("#D9714F")
+        body = QRectF(rect.left() + 7.0, rect.top() + 6.0, rect.width() - 14.0, 18.0)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(orange)
+        painter.drawRect(body)
+        painter.drawRect(QRectF(body.left() - 5.0, body.top() + 7.0, 5.0, 9.0))
+        painter.drawRect(QRectF(body.right(), body.top() + 7.0, 5.0, 9.0))
+        for x in (body.left() + 1.0, body.left() + 9.0, body.right() - 10.0, body.right() - 2.0):
+            painter.drawRect(QRectF(x, body.bottom(), 4.0, 8.0))
+        painter.setBrush(QColor(12, 14, 15))
+        painter.drawRect(QRectF(body.left() + 5.0, body.top() + 6.0, 3.8, 3.8))
+        painter.drawRect(QRectF(body.right() - 8.8, body.top() + 6.0, 3.8, 3.8))
+
+    def _paint_codex_tile(self, painter: QPainter, rect: QRectF, accent: QColor, light: QColor, lift: bool) -> None:
+        tile = rect.adjusted(0.5, 0.5, -0.5, -0.5)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(246, 248, 250, 248))
+        tile_path = QPainterPath()
+        radius = 7.0
+        tile_path.moveTo(tile.left() + radius, tile.top())
+        tile_path.lineTo(tile.right() - radius, tile.top())
+        tile_path.cubicTo(tile.right() - 2.0, tile.top(), tile.right(), tile.top() + 2.0, tile.right(), tile.top() + radius)
+        tile_path.lineTo(tile.right(), tile.bottom() - radius)
+        tile_path.cubicTo(tile.right(), tile.bottom() - 2.0, tile.right() - 2.0, tile.bottom(), tile.right() - radius, tile.bottom())
+        tile_path.lineTo(tile.left() + radius, tile.bottom())
+        tile_path.cubicTo(tile.left() + 2.0, tile.bottom(), tile.left(), tile.bottom() - 2.0, tile.left(), tile.bottom() - radius)
+        tile_path.lineTo(tile.left(), tile.top() + radius)
+        tile_path.cubicTo(tile.left(), tile.top() + 2.0, tile.left() + 2.0, tile.top(), tile.left() + radius, tile.top())
+        painter.drawPath(tile_path)
+        painter.setBrush(QColor(0, 0, 0, 18 if lift else 10))
+        painter.drawRect(tile.adjusted(6.0, tile.height() - 4.0, -6.0, -2.0))
+
+        bubble = QRectF(tile.left() + 5.0, tile.top() + 7.0, tile.width() - 10.0, tile.height() - 13.0)
+        bubble_fill = QLinearGradient(bubble.topLeft(), bubble.bottomRight())
+        bubble_fill.setColorAt(0.0, QColor(170, 134, 255, 236))
+        bubble_fill.setColorAt(0.42, QColor(81, 113, 255, 238))
+        bubble_fill.setColorAt(1.0, QColor(57, 158, 255, 232))
+        painter.setBrush(QBrush(bubble_fill))
+        bubble_path = QPainterPath()
+        bubble_path.moveTo(bubble.left() + 6.0, bubble.top())
+        bubble_path.lineTo(bubble.right() - 6.0, bubble.top())
+        bubble_path.cubicTo(bubble.right() - 2.0, bubble.top(), bubble.right(), bubble.top() + 2.0, bubble.right(), bubble.top() + 6.0)
+        bubble_path.lineTo(bubble.right(), bubble.bottom() - 6.0)
+        bubble_path.cubicTo(bubble.right(), bubble.bottom() - 2.0, bubble.right() - 2.0, bubble.bottom(), bubble.right() - 6.0, bubble.bottom())
+        bubble_path.lineTo(bubble.left() + 6.0, bubble.bottom())
+        bubble_path.cubicTo(bubble.left() + 2.0, bubble.bottom(), bubble.left(), bubble.bottom() - 2.0, bubble.left(), bubble.bottom() - 6.0)
+        bubble_path.lineTo(bubble.left(), bubble.top() + 6.0)
+        bubble_path.cubicTo(bubble.left(), bubble.top() + 2.0, bubble.left() + 2.0, bubble.top(), bubble.left() + 6.0, bubble.top())
+        painter.drawPath(bubble_path)
+        painter.setBrush(QColor(255, 255, 255, 34))
+        painter.drawRect(QRectF(bubble.left() + 4.0, bubble.top() + 2.0, bubble.width() - 8.0, 2.0))
+        painter.setPen(QPen(QColor(255, 255, 255, 224), 1.45))
+        y = bubble.center().y() + 1.0
+        painter.drawLine(QPointF(bubble.left() + 7.0, y - 4.0), QPointF(bubble.left() + 11.5, y))
+        painter.drawLine(QPointF(bubble.left() + 7.0, y + 4.0), QPointF(bubble.left() + 11.5, y))
+        painter.drawLine(QPointF(bubble.left() + 15.0, y + 4.0), QPointF(bubble.left() + 22.0, y + 4.0))
+
+    def _paint_cursor_avatar(self, painter: QPainter, rect: QRectF, accent: QColor, light: QColor) -> None:
+        path = QPainterPath()
+        path.moveTo(rect.left() + 11.0, rect.top() + 7.0)
+        path.lineTo(rect.right() - 8.0, rect.center().y())
+        path.lineTo(rect.left() + 15.0, rect.bottom() - 6.0)
+        path.lineTo(rect.left() + 18.0, rect.center().y() + 2.0)
+        path.closeSubpath()
+        painter.setPen(QPen(_with_alpha(light, 158), 0.76))
+        painter.setBrush(_with_alpha(accent, 42))
+        painter.drawPath(path)
+        painter.setPen(QPen(_with_alpha(accent, 98), 0.52))
+        painter.drawLine(QPointF(rect.left() + 14.0, rect.center().y()), QPointF(rect.right() - 9.0, rect.center().y()))
+
+    def _paint_hermes_avatar(self, painter: QPainter, rect: QRectF, accent: QColor, light: QColor) -> None:
+        center = rect.center()
+        wing = QPainterPath()
+        wing.moveTo(rect.left() + 8.0, center.y())
+        wing.cubicTo(rect.left() + 11.0, rect.top() + 8.0, center.x() - 2.0, rect.top() + 9.0, center.x(), center.y())
+        wing.cubicTo(center.x() + 4.0, rect.bottom() - 8.0, rect.right() - 9.0, rect.bottom() - 10.0, rect.right() - 6.0, center.y())
+        painter.setPen(QPen(_with_alpha(accent, 150), 0.78))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.drawPath(wing)
+        painter.setPen(QPen(_with_alpha(light, 104), 0.54))
+        painter.drawLine(QPointF(rect.left() + 9.0, center.y() + 5.0), QPointF(rect.right() - 8.0, center.y() + 5.0))
+        _paint_signal_pixel(painter, center, 2.2, _with_alpha(light, 152))
+
+    def _paint_family_avatar(
+        self,
+        painter: QPainter,
+        rect: QRectF,
+        family: str,
+        accent: QColor,
+        light: QColor,
+        dark: QColor,
+    ) -> None:
+        core = rect.adjusted(8.0, 8.0, -8.0, -8.0)
+        painter.setPen(QPen(_with_alpha(accent, 138), 0.70))
+        painter.setBrush(_with_alpha(dark, 54))
+        painter.drawRect(core)
+        if family == "terminal":
+            painter.setPen(QPen(_with_alpha(light, 142), 0.68))
+            painter.drawLine(QPointF(core.left() + 3.0, core.top() + 5.0), QPointF(core.center().x(), core.center().y()))
+            painter.drawLine(QPointF(core.center().x(), core.center().y()), QPointF(core.left() + 3.0, core.bottom() - 5.0))
+            painter.drawLine(QPointF(core.center().x() + 2.0, core.bottom() - 5.0), QPointF(core.right() - 3.0, core.bottom() - 5.0))
+        elif family == "open":
+            painter.setPen(QPen(_with_alpha(light, 134), 0.62))
+            for offset in (0.0, 4.0, 8.0):
+                painter.drawLine(QPointF(core.left() + 3.0 + offset, core.bottom() - 4.0), QPointF(core.center().x() + offset * 0.22, core.top() + 4.0))
+        elif family == "ide":
+            painter.setPen(QPen(_with_alpha(light, 132), 0.58))
+            painter.drawLine(QPointF(core.left() + 4.0, core.center().y()), QPointF(core.right() - 4.0, core.top() + 4.0))
+            painter.drawLine(QPointF(core.left() + 4.0, core.center().y()), QPointF(core.right() - 4.0, core.bottom() - 4.0))
+        else:
+            _paint_micro_source_mark(
+                painter,
+                QPointF(core.left() + 1.0, core.center().y() - 8.0),
+                width=max(16.0, core.width() - 2.0),
+                alpha=42,
+                tone=light,
+            )
+
+
 class AgentSourceCell(QFrame):
     """Single agent source cell with default, active, and hover states."""
     clicked = Signal(str)  # agent id
@@ -4422,6 +4665,7 @@ class AgentSourceCell(QFrame):
         self._phase = 0.0
         self._memory_queue = _agent_memory_queue(agent.projects)
         self._glyph: _AgentGlyph | None = None
+        self._brand_avatar: _AgentBrandAvatar | None = None
         self._source_rail: _AgentSourceRail | None = None
         self._count_ring: _AgentProjectCountRing | None = None
         self._route_label: _SourceHeaderSymbol | None = None
@@ -4454,10 +4698,17 @@ class AgentSourceCell(QFrame):
         name_box = QVBoxLayout()
         name_box.setContentsMargins(0, 0, 0, 0)
         name_box.setSpacing(8)
+        title_row = QHBoxLayout()
+        title_row.setContentsMargins(0, 0, 0, 0)
+        title_row.setSpacing(10)
+        self._brand_avatar = _AgentBrandAvatar(agent.id, agent.name)
+        title_row.addWidget(self._brand_avatar, 0, Qt.AlignmentFlag.AlignVCenter)
         name = QLabel(agent.name)
         name.setStyleSheet(f"color: {theme.FG}; font-size: 20px; font-weight: 650; background: transparent;")
         name.setToolTip(agent.name)
-        name_box.addWidget(name)
+        title_row.addWidget(name, 0, Qt.AlignmentFlag.AlignVCenter)
+        title_row.addStretch(1)
+        name_box.addLayout(title_row)
         blurb = QLabel(_agent_blurb(agent))
         blurb.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 12px; letter-spacing: 0px; background: transparent;")
         name_box.addWidget(blurb)
@@ -4493,6 +4744,8 @@ class AgentSourceCell(QFrame):
             self._active = active
             if self._glyph:
                 self._glyph.set_active(active)
+            if self._brand_avatar:
+                self._brand_avatar.set_active(active)
             if self._source_rail:
                 self._source_rail.set_active(active)
             if self._count_ring:
@@ -4556,6 +4809,9 @@ class AgentSourceCell(QFrame):
     def uses_reduced_source_row_noise(self) -> bool:
         return True
 
+    def uses_agent_brand_avatars(self) -> bool:
+        return True
+
     def memory_queue_snapshot(self) -> list[dict[str, str]]:
         return [dict(row) for row in self._memory_queue]
 
@@ -4570,6 +4826,8 @@ class AgentSourceCell(QFrame):
         self._hovered = True
         if self._glyph:
             self._glyph.set_hovered(True)
+        if self._brand_avatar:
+            self._brand_avatar.set_hovered(True)
         if self._source_rail:
             self._source_rail.set_hovered(True)
         if self._count_ring:
@@ -4583,6 +4841,8 @@ class AgentSourceCell(QFrame):
         self._hovered = False
         if self._glyph:
             self._glyph.set_hovered(False)
+        if self._brand_avatar:
+            self._brand_avatar.set_hovered(False)
         if self._source_rail:
             self._source_rail.set_hovered(False)
         if self._count_ring:
