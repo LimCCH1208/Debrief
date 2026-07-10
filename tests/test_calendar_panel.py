@@ -182,19 +182,20 @@ def test_calendar_panel_empty_history_uses_replay_trail_state(monkeypatch) -> No
         assert panel._empty_tail.isVisible()
         assert not panel._signal_strip.isVisible()
         assert panel._empty_trail.accessibleName() == "复盘轨迹空状态"
-        assert panel._empty_trail.uses_black_field_lumen()
+        assert not panel._empty_trail.uses_black_field_lumen()
         assert panel._empty_trail.uses_quiet_replay_history_workspace()
         assert panel._empty_trail._signal.accessibleName() == "复盘轨迹接入信号"
         assert panel._empty_trail._signal.uses_source_ports()
-        assert panel._empty_trail._signal.uses_black_field_lumen()
-        assert panel._empty_trail._signal.uses_twinkling_star_specks()
-        assert panel._empty_trail._signal.uses_rotating_wire_geometry()
+        assert not panel._empty_trail._signal.uses_black_field_lumen()
+        assert not panel._empty_trail._signal.uses_twinkling_star_specks()
+        assert not panel._empty_trail._signal.uses_rotating_wire_geometry()
         assert panel._empty_trail._signal.uses_quiet_replay_history_workspace()
-        assert panel._empty_trail._signal._timer.isActive()
+        assert not panel._empty_trail._signal._timer.isActive()
+        assert panel._empty_trail._title.property("debriefPixelTitle") is True
         assert panel._active_metric._value.text() == "0"
         assert panel._insight.text() == "第一次复盘完成后，debrief 会把日期、证据片段和总结状态写入轨迹。"
         labels = [child.text() for child in panel._empty_trail.findChildren(QLabel)]
-        assert "回到代码复盘完成一次证据线索" in labels
+        assert "打开项目并完成一次代码复盘" in labels
     finally:
         panel.close()
 

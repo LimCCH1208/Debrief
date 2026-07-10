@@ -2045,7 +2045,7 @@ class _DaySummarySignalStrip(QFrame):
 
 
 class _CalendarEmptyTrailSignal(QFrame):
-    """Low-motion replay-intake signal for an empty history page."""
+    """Static replay-intake path for an empty history page."""
 
     _NODES = ("代码", "复盘", "轨迹")
 
@@ -2053,8 +2053,6 @@ class _CalendarEmptyTrailSignal(QFrame):
         super().__init__(parent)
         self._phase = 0.0
         self._timer = QTimer(self)
-        self._timer.setInterval(118)
-        self._timer.timeout.connect(self._advance)
         self.setMinimumHeight(88)
         self.setMaximumHeight(104)
         self.setAccessibleName("复盘轨迹接入信号")
@@ -2068,20 +2066,19 @@ class _CalendarEmptyTrailSignal(QFrame):
         return True
 
     def uses_black_field_lumen(self) -> bool:
-        return True
+        return False
 
     def uses_twinkling_star_specks(self) -> bool:
-        return True
+        return False
 
     def uses_rotating_wire_geometry(self) -> bool:
-        return True
+        return False
 
     def uses_quiet_replay_history_workspace(self) -> bool:
         return True
 
     def showEvent(self, event):  # noqa: N802 - Qt override
         super().showEvent(event)
-        self._sync_timer()
 
     def hideEvent(self, event):  # noqa: N802 - Qt override
         if self._timer.isActive():
@@ -2089,18 +2086,11 @@ class _CalendarEmptyTrailSignal(QFrame):
         super().hideEvent(event)
 
     def _sync_timer(self) -> None:
-        live = self.isVisible() and not theme.reduce_motion_enabled()
-        if live and not self._timer.isActive():
-            self._timer.start()
-        elif not live and self._timer.isActive():
+        if self._timer.isActive():
             self._timer.stop()
 
     def _advance(self) -> None:
-        if theme.reduce_motion_enabled():
-            self._sync_timer()
-            return
-        self._phase = (self._phase + 0.008) % 1.0
-        self.update()
+        self._sync_timer()
 
     def paintEvent(self, ev):  # noqa: N802 - Qt override
         super().paintEvent(ev)
@@ -2108,101 +2098,25 @@ class _CalendarEmptyTrailSignal(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 1.5, -0.5, -1.5)
 
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(0, 0, 0, 28))
-        painter.drawRect(rect.adjusted(1.5, 4.0, -1.5, 2.0))
-
-        painter.setBrush(QColor(12, 14, 16, 226))
-        painter.setPen(QPen(QColor(255, 255, 255, 11), 0.56))
-        painter.drawRect(rect)
-        phase = 0.0 if theme.reduce_motion_enabled() else self._phase
-        paint_black_field_lumen(
-            painter,
-            rect.adjusted(6.0, 5.0, -6.0, -5.0),
-            phase + 0.17,
-            tone="#D6E8EE",
-            intensity=0.20,
-            upper_bias=0.22,
-        )
-        paint_twinkling_star_specks(
-            painter,
-            rect.adjusted(14.0, 10.0, -14.0, -10.0),
-            phase + 0.16,
-            density=6,
-            tone="#D6E8EE",
-            signal_alpha=2,
-        )
-        paint_rotating_wire_geometry(
-            painter,
-            QRectF(rect.right() - 76.0, rect.top() + 18.0, 38.0, 30.0),
-            phase + 0.51,
-            tone="#D6E8EE",
-            alpha=2,
-        )
-
         _draw_pixel_text(
             painter,
-            QPointF(rect.left() + 12, rect.top() + 9),
+            QPointF(rect.left(), rect.top() + 4),
             "TRAIL INTAKE",
             scale=1,
             color=QColor(142, 150, 160, 168),
         )
-
-        floor = rect.adjusted(22, rect.height() * 0.56, -22, -10)
-        vanishing = QPointF(rect.center().x(), rect.top() + 18)
-        painter.setBrush(Qt.BrushStyle.NoBrush)
-        for row in range(4):
-            y = floor.top() + floor.height() * row / 3
-            painter.setPen(QPen(QColor(255, 255, 255, 3 + row * 2), 0.38))
-            painter.drawLine(QPointF(floor.left(), y), QPointF(floor.right(), y))
-        for index in range(6):
-            x = floor.left() + floor.width() * index / 5
-            painter.setPen(QPen(QColor(255, 255, 255, 3), 0.34))
-            painter.drawLine(QPointF(x, floor.bottom()), vanishing)
-
-        plot = rect.adjusted(30, 16, -30, -24)
-        points_top: list[QPointF] = []
-        points_bottom: list[QPointF] = []
-        steps = 42
-        for index in range(steps):
-            t = index / max(1, steps - 1)
-            x = plot.left() + plot.width() * t
-            wave = math.sin(t * math.pi * 3.0)
-            y_mid = plot.center().y()
-            amplitude = plot.height() * 0.28
-            points_top.append(QPointF(x, y_mid - wave * amplitude))
-            points_bottom.append(QPointF(x, y_mid + wave * amplitude))
-
-        top_path = QPainterPath(points_top[0])
-        bottom_path = QPainterPath(points_bottom[0])
-        for point in points_top[1:]:
-            top_path.lineTo(point)
-        for point in points_bottom[1:]:
-            bottom_path.lineTo(point)
-
-        painter.setPen(QPen(QColor(255, 255, 255, 20), 0.66))
-        painter.drawPath(top_path)
-        painter.setPen(QPen(QColor(255, 255, 255, 28), 0.66))
-        painter.drawPath(bottom_path)
-
-        for index in range(0, steps, 7):
-            painter.setPen(QPen(QColor(255, 255, 255, 7), 0.38))
-            painter.drawLine(points_top[index], points_bottom[index])
-
-        node_positions = [points_top[4], points_bottom[21], points_top[37]]
+        y = rect.center().y() - 2
+        left = rect.left() + 30
+        right = rect.right() - 30
+        node_positions = [QPointF(left + (right - left) * index / 2, y) for index in range(3)]
+        painter.setPen(QPen(QColor(255, 255, 255, 20), 0.62))
+        painter.drawLine(QPointF(left, y), QPointF(right, y))
         for index, (label, point) in enumerate(zip(self._NODES, node_positions)):
             active = index == 1
-            tone = QColor(220, 226, 232, 170) if active else QColor(132, 140, 150, 132)
-            port_width = 13.8 if active else 11.6
-            port_height = 9.4 if active else 8.0
-            _paint_source_port(
-                painter,
-                QRectF(point.x() - port_width / 2, point.y() - port_height / 2, port_width, port_height),
-                active=True,
-                emphasis=active,
-                tone=tone,
-                alpha=64 if active else 32,
-            )
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(140, 190, 220, 210) if active else QColor(238, 242, 246, 164))
+            size = 4.0 if active else 3.0
+            painter.drawRect(QRectF(point.x() - size / 2, point.y() - size / 2, size, size))
 
             font = QFont()
             font.setPointSize(8)
@@ -2210,21 +2124,10 @@ class _CalendarEmptyTrailSignal(QFrame):
             painter.setFont(font)
             painter.setPen(QColor(216, 222, 228, 206) if active else QColor(132, 140, 150, 174))
             painter.drawText(
-                QRectF(point.x() - 28, rect.bottom() - 20, 56, 12),
+                QRectF(point.x() - 28, rect.bottom() - 18, 56, 12),
                 Qt.AlignmentFlag.AlignCenter,
                 label,
             )
-
-        pulse_index = int(self._phase * (steps - 1))
-        pulse = points_top[min(steps - 1, max(0, pulse_index))]
-        _paint_source_port(
-            painter,
-            QRectF(pulse.x() - 6.0, pulse.y() - 4.2, 12.0, 8.4),
-            active=True,
-            emphasis=True,
-            tone=theme.FG,
-            alpha=56,
-        )
         painter.end()
 
 
@@ -2246,13 +2149,7 @@ class _CalendarEmptyTrailState(QFrame):
         top = QHBoxLayout()
         top.setContentsMargins(0, 0, 0, 0)
         top.setSpacing(10)
-        status_label = QLabel("轨迹接入待命")
-        status_label.setStyleSheet(
-            f"color: {theme.FG}; background: rgba(255,255,255,4); "
-            "border: none; border-top: 1px solid rgba(255,255,255,20); "
-            "border-bottom: 1px solid rgba(255,255,255,7); "
-            f"padding: 4px 8px; font-size: 10px; font-weight: 760; font-family: {theme.FONT_MONO};"
-        )
+        status_label = _PixelLabel("FIRST REPLAY", scale=1, color=theme.FG_FAINT)
         top.addWidget(status_label, 0)
         self._detail = QLabel("代码证据 -> 复盘路线 -> 学习轨迹")
         self._detail.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 11px; font-family: {theme.FONT_MONO};")
@@ -2260,13 +2157,11 @@ class _CalendarEmptyTrailState(QFrame):
         top.addStretch(1)
         root.addLayout(top)
 
-        root.addWidget(_PixelLabel("NO TRAIL YET", scale=1, color=theme.FG_FAINT), 0, Qt.AlignmentFlag.AlignLeft)
+        self._title = QLabel("等待第一次复盘轨迹")
+        apply_pixel_title(self._title, 16, accent_light=True)
+        root.addWidget(self._title)
 
-        title = QLabel("等待第一次复盘轨迹")
-        title.setStyleSheet(f"color: {theme.FG}; font-size: 15px; font-weight: 780;")
-        root.addWidget(title)
-
-        body = QLabel("完成一次代码复盘后，日期、证据片段、概念数量和总结状态会沉淀到这里。")
+        body = QLabel("完成一次代码复盘后，日期、证据线索、概念数量和总结状态会沉淀到这里。")
         body.setWordWrap(True)
         body.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 12px;")
         root.addWidget(body)
@@ -2280,7 +2175,7 @@ class _CalendarEmptyTrailState(QFrame):
         for label, value in (
             ("来源", "等待代码复盘"),
             ("记录", "日期 · 片段 · 概念"),
-            ("下一步", "回到代码复盘完成一次证据线索"),
+            ("下一步", "打开项目并完成一次代码复盘"),
         ):
             item = QVBoxLayout()
             item.setContentsMargins(0, 0, 0, 0)
@@ -2306,7 +2201,7 @@ class _CalendarEmptyTrailState(QFrame):
         painter.end()
 
     def uses_black_field_lumen(self) -> bool:
-        return True
+        return False
 
     def uses_quiet_replay_history_workspace(self) -> bool:
         return True

@@ -52,9 +52,9 @@ def test_code_panel_initial_state_uses_evidence_intake_field(monkeypatch) -> Non
         assert panel._empty_field._status_node.accessibleName() == "代码证据接入状态源节点"
         assert panel._empty_field._signal.accessibleName() == "代码证据接入信号"
         assert panel._empty_field._signal.uses_source_ports()
-        assert panel._empty_field._signal.uses_black_field_lumen()
-        assert panel._empty_field._signal.uses_twinkling_star_specks()
-        assert panel._empty_field._signal.uses_rotating_wire_geometry()
+        assert not panel._empty_field._signal.uses_black_field_lumen()
+        assert not panel._empty_field._signal.uses_twinkling_star_specks()
+        assert not panel._empty_field._signal.uses_rotating_wire_geometry()
         assert panel._empty_field._signal.uses_cursor_scale_micro_symbols()
         assert not panel.uses_code_evidence_plane()
         assert not panel.uses_black_field_lumen()
@@ -65,8 +65,10 @@ def test_code_panel_initial_state_uses_evidence_intake_field(monkeypatch) -> Non
         assert "复盘路线" in panel._empty_field._body.text()
         assert "理解线索" in panel._empty_field._body.text()
         assert "练习固化" in panel._empty_field._body.text()
-        assert panel._empty_field.uses_black_field_lumen()
-        assert panel._empty_field.uses_twinkling_star_specks()
+        assert not panel._empty_field.uses_black_field_lumen()
+        assert not panel._empty_field.uses_twinkling_star_specks()
+        assert not panel._empty_field.uses_rotating_wire_geometry()
+        assert panel._empty_field._title.property("debriefPixelTitle") is True
         assert panel._empty_field.uses_cursor_scale_micro_symbols()
         assert panel._empty_field.uses_evidence_to_replay_route_copy()
         assert panel._route_strip.accessibleName() == "代码证据路径"

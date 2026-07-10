@@ -108,10 +108,11 @@ class ProjectIntakeSignal(QFrame):
         ("课程", "下一节课与练习"),
     ]
 
-    def __init__(self, *, compact: bool = True, active: bool = True, parent=None):
+    def __init__(self, *, compact: bool = True, active: bool = True, show_copy: bool = True, parent=None):
         super().__init__(parent)
         self._compact = compact
         self._active = active
+        self._show_copy = show_copy
         self._phase = 0.0
         self._hover_index: int | None = None
         self._node_hitboxes: dict[int, QRectF] = {}
@@ -356,6 +357,9 @@ class ProjectIntakeSignal(QFrame):
             )
 
     def _paint_compact(self, painter: QPainter, rect: QRectF) -> None:
+        if not self._show_copy:
+            self._paint_path(painter, rect.adjusted(24, 10, -24, -12))
+            return
         copy_w = min(256.0, max(214.0, rect.width() * 0.28))
         copy = QRectF(rect.left() + 18, rect.top() + 13, copy_w, rect.height() - 26)
         self._paint_copy(painter, copy, title_size=9, value_size=14, compact=True)

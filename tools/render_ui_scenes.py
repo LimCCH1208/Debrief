@@ -21,6 +21,7 @@ from debrief.ui.calendar_panel import CalendarPanel
 from debrief.ui.code_panel import CodePanel
 from debrief.ui.concept_panel import ConceptPanel
 from debrief.ui.curriculum_view import CurriculumView
+from debrief.ui.drop_zone import DropZone
 from debrief.ui.exercise_placeholder import ExercisePlaceholder
 from debrief.ui.import_issue_dialog import ProjectImportIssueDialog
 from debrief.ui.inline_review_widget import InlineReviewWidget
@@ -314,6 +315,16 @@ def main() -> None:
 
     inline_review = InlineReviewWidget()
     render(app, inline_review, "17-inline-review.png", (760, 420))
+
+    project_drop = DropZone()
+    render(app, project_drop, "18-project-drop.png", (1180, 720))
+
+    code_empty = CodePanel()
+    render(app, code_empty, "19-code-empty.png", (1180, 720))
+
+    calendar_empty = CalendarPanel()
+    calendar_empty.set_activity([])
+    render(app, calendar_empty, "20-calendar-empty.png", (1180, 720))
 
     with TemporaryDirectory() as temp_dir:
         temp = Path(temp_dir)

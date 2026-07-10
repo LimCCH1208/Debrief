@@ -21,6 +21,7 @@ from pygments.token import Token
 
 from . import theme
 from .agent_discovery_view import _PixelLabel
+from .pixel_title import apply_pixel_title
 from .visual_helpers import (
     paint_black_field_lumen,
     paint_code_depth_field,
@@ -1147,13 +1148,13 @@ class _CodeEvidenceIntakeSignal(QWidget):
         return True
 
     def uses_black_field_lumen(self) -> bool:
-        return True
+        return False
 
     def uses_twinkling_star_specks(self) -> bool:
-        return True
+        return False
 
     def uses_rotating_wire_geometry(self) -> bool:
-        return True
+        return False
 
     def uses_cursor_scale_micro_symbols(self) -> bool:
         return True
@@ -1171,67 +1172,20 @@ class _CodeEvidenceIntakeSignal(QWidget):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 3.5, -0.5, -3.5)
 
-        phase = 0.0 if theme.reduce_motion_enabled() else self._phase
-        _paint_source_surface(painter, rect, fill_alpha=3, edge_alpha=10, phase=phase)
-        paint_twinkling_star_specks(
-            painter,
-            rect.adjusted(rect.width() * 0.54, 10.0, -18.0, -22.0),
-            phase + 0.19,
-            density=4,
-            tone="#D6E8EE",
-            signal_alpha=2,
-        )
-        paint_rotating_wire_geometry(
-            painter,
-            QRectF(rect.right() - 60.0, rect.top() + 20.0, 24.0, 20.0),
-            phase + 0.28,
-            tone="#D6E8EE",
-            alpha=2,
-        )
-
-        floor = rect.adjusted(26, rect.height() * 0.52, -26, -14)
-        vanish = QPointF(rect.center().x(), rect.top() + 16)
-        for row in range(4):
-            y = floor.top() + floor.height() * row / 3
-            painter.setPen(QPen(QColor(255, 255, 255, 3 + row * 2), 0.46))
-            painter.drawLine(QPointF(floor.left(), y), QPointF(floor.right(), y))
-        for index in range(7):
-            x = floor.left() + floor.width() * index / 6
-            painter.setPen(QPen(QColor(255, 255, 255, 3), 0.42))
-            painter.drawLine(QPointF(x, floor.bottom()), vanish)
-
-        y = rect.top() + rect.height() * 0.43
+        y = rect.center().y() - 4
         left = rect.left() + 42
         right = rect.right() - 42
         points = [QPointF(left + (right - left) * index / 2, y) for index in range(3)]
 
-        painter.setPen(QPen(QColor(0, 0, 0, 38), 2.4))
-        painter.drawLine(QPointF(left, y + 2.1), QPointF(right, y + 2.1))
-        painter.setPen(QPen(QColor(255, 255, 255, 18), 0.58))
+        painter.setPen(QPen(QColor(255, 255, 255, 20), 0.62))
         painter.drawLine(QPointF(left, y), QPointF(right, y))
-
-        scan_left = points[1].x() - 34
-        scan_rect = QRectF(scan_left, y - 24, 68, 48)
-        painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(QPen(QColor(255, 255, 255, 9), 0.44))
-        painter.drawRect(scan_rect)
-
-        for offset in (-11, 0, 11):
-            painter.setPen(QPen(QColor(255, 255, 255, 8), 0.48))
-            painter.drawLine(
-                QPointF(scan_rect.left() + 10, y + offset),
-                QPointF(scan_rect.right() - 10, y + offset),
-            )
 
         for index, (label, point) in enumerate(zip(self._STEPS, points)):
             active = index == 1
-            size = 12.0 if active else 9.2
-            _paint_source_port(
-                painter,
-                QRectF(point.x() - size / 2, point.y() - size / 2, size, size),
-                active=active,
-                engaged=active,
-            )
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(140, 190, 220, 210) if active else QColor(238, 242, 246, 164))
+            size = 4.0 if active else 3.0
+            painter.drawRect(QRectF(point.x() - size / 2, point.y() - size / 2, size, size))
 
             font = QFont()
             font.setPointSize(8)
@@ -1286,7 +1240,7 @@ class _CodeEvidenceIntakeField(QFrame):
 
         self._title = QLabel()
         self._title.setWordWrap(True)
-        self._title.setStyleSheet(f"color: {theme.FG}; font-size: 18px; font-weight: 760;")
+        apply_pixel_title(self._title, 18, accent_light=True)
         root.addWidget(self._title)
 
         self._body = QLabel()
@@ -1327,10 +1281,10 @@ class _CodeEvidenceIntakeField(QFrame):
         )
 
     def uses_black_field_lumen(self) -> bool:
-        return True
+        return False
 
     def uses_twinkling_star_specks(self) -> bool:
-        return True
+        return False
 
     def uses_rotating_wire_geometry(self) -> bool:
         return self._signal.uses_rotating_wire_geometry()
@@ -1368,23 +1322,9 @@ class _CodeEvidenceIntakeField(QFrame):
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)
         painter = QPainter(self)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-        phase = 0.0 if theme.reduce_motion_enabled() else self._phase
-        _paint_source_surface(painter, rect, fill_alpha=2, edge_alpha=8, phase=phase)
-        paint_twinkling_star_specks(
-            painter,
-            rect.adjusted(rect.width() * 0.56, 16.0, -20.0, -18.0),
-            phase + 0.41,
-            density=6,
-            tone="#D6E8EE",
-            signal_alpha=2,
-        )
-        horizon = QPointF(rect.left() + rect.width() * 0.50, rect.top() + rect.height() * 0.44)
-        painter.setPen(QPen(QColor(255, 255, 255, 2), 0.42))
-        for index in range(7):
-            x = rect.left() + 28 + (rect.width() - 56) * index / 6
-            painter.drawLine(QPointF(x, rect.bottom() - 18), horizon)
+        painter.setPen(QPen(QColor(255, 255, 255, 10), 0.5))
+        painter.drawLine(rect.topLeft(), rect.topRight())
         painter.end()
 
 

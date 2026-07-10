@@ -91,22 +91,24 @@ def test_drop_zone_uses_project_intake_signal(monkeypatch) -> None:
     try:
         signal = zone.findChild(ProjectIntakeSignal)
         assert signal is not None
+        assert not signal._show_copy
         assert zone.uses_source_ports()
-        assert zone.uses_black_field_coordinates()
-        assert zone.uses_black_field_lumen()
-        assert zone.uses_micro_spark_field()
-        assert zone.uses_twinkling_star_specks()
-        assert zone.uses_rotating_wire_geometry()
-        assert zone.uses_intake_spatial_field()
-        assert zone.uses_source_calibration_gate()
+        assert not zone.uses_black_field_coordinates()
+        assert not zone.uses_black_field_lumen()
+        assert not zone.uses_micro_spark_field()
+        assert not zone.uses_twinkling_star_specks()
+        assert not zone.uses_rotating_wire_geometry()
+        assert not zone.uses_intake_spatial_field()
+        assert not zone.uses_source_calibration_gate()
         assert zone.uses_intake_signal_lumen()
         assert zone.uses_quiet_project_intake_runway()
+        assert zone.uses_pixel_title_language()
         assert signal.uses_source_ports()
-        assert signal.uses_intake_spatial_field()
-        assert signal.uses_source_calibration_gate()
+        assert not signal.uses_intake_spatial_field()
+        assert not signal.uses_source_calibration_gate()
         assert signal.uses_black_field_lumen()
-        assert signal.uses_twinkling_star_specks()
-        assert signal.uses_rotating_wire_geometry()
+        assert not signal.uses_twinkling_star_specks()
+        assert not signal.uses_rotating_wire_geometry()
         assert signal.uses_quiet_project_intake_runway()
         assert signal.uses_minimal_project_intake_symbols()
         assert signal.accessibleName() == "项目拖入接入源场"
@@ -161,7 +163,7 @@ def test_project_intake_source_ports_do_not_use_old_round_glow_language() -> Non
     assert "paint_twinkling_star_specks" in combined
     assert "paint_rotating_wire_geometry" in combined
     assert "_paint_compact_status_path" in combined
-    assert "_paint_micro_spark_field" in combined
+    assert "_paint_micro_spark_field" not in combined
     assert "_paint_rotating_wire_geometry" not in combined
     assert "_paint_intake_spatial_field" in combined
     assert "prism" not in combined.lower()
