@@ -74,17 +74,6 @@ class _InlineSubmitButton(QPushButton):
             corner=10.0,
         )
 
-        node = QPointF(rect.left() + 18, rect.center().y())
-        _paint_source_port(
-            painter,
-            QRectF(node.x() - 7.4, node.y() - 5.4, 14.8, 10.8),
-            active=enabled,
-            emphasis=engaged,
-            tone=_NODE_HOT,
-            alpha=112 if enabled else 40,
-        )
-        self._paint_message_node(painter, node, enabled)
-
         code = self._code_label()
         pixel = _pixel_text_size(code, scale=1)
         _draw_pixel_text(
@@ -100,10 +89,10 @@ class _InlineSubmitButton(QPushButton):
         font.setBold(True)
         painter.setFont(font)
         painter.setPen(QColor(theme.FG if enabled else theme.FG_FAINT))
-        text_width = max(34, int(rect.width() - 44))
+        text_width = max(34, int(rect.width() - 28))
         label = painter.fontMetrics().elidedText(self.text(), Qt.TextElideMode.ElideRight, text_width)
         painter.drawText(
-            QRectF(rect.left() + 34, rect.top() + 13, text_width, rect.height() - 14),
+            QRectF(rect.left() + 14, rect.top() + 13, text_width, rect.height() - 14),
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
             label,
         )
@@ -119,21 +108,10 @@ class _InlineSubmitButton(QPushButton):
             return "MORE"
         return "CUE"
 
-    def _paint_message_node(self, painter: QPainter, center: QPointF, enabled: bool) -> None:
-        painter.save()
-        pen = QPen(_tone(_NODE_HOT, 138 if enabled else 42), 1.1)
-        pen.setCapStyle(Qt.PenCapStyle.FlatCap)
-        pen.setJoinStyle(Qt.PenJoinStyle.MiterJoin)
-        painter.setPen(pen)
-        painter.setBrush(Qt.BrushStyle.NoBrush)
-        body = QRectF(center.x() - 4.6, center.y() - 3.6, 9.2, 7.2)
-        painter.drawRect(body)
-        painter.drawLine(QPointF(body.left() + 1.6, center.y() - 0.8), QPointF(body.right() - 1.6, center.y() - 0.8))
-        painter.drawLine(QPointF(body.left() + 1.6, center.y() + 1.2), QPointF(body.right() - 2.8, center.y() + 1.2))
-        painter.drawLine(QPointF(body.right() - 1.6, body.bottom()), QPointF(body.right() + 1.8, body.bottom() + 2.2))
-        painter.restore()
-
     def uses_source_port(self) -> bool:
+        return False
+
+    def uses_plain_text_command(self) -> bool:
         return True
 
 
@@ -165,16 +143,10 @@ class _InlineCollapseButton(QPushButton):
             corner=10.0,
         )
 
-        node = QPointF(rect.left() + 17, rect.center().y())
-        _paint_source_port(
-            painter,
-            QRectF(node.x() - 6.8, node.y() - 5.0, 13.6, 10.0),
-            active=enabled,
-            emphasis=engaged,
-            tone=_NODE_MID,
-            alpha=96 if enabled else 38,
-        )
-        self._paint_collapse_node(painter, node, enabled)
+        node = QPointF(rect.left() + 15, rect.center().y())
+        painter.setPen(QPen(_tone(_NODE_HOT if engaged else _NODE_MID, 150 if enabled else 42), 1.0))
+        painter.drawLine(QPointF(node.x() - 4, node.y() + 2), QPointF(node.x(), node.y() - 2))
+        painter.drawLine(QPointF(node.x(), node.y() - 2), QPointF(node.x() + 4, node.y() + 2))
 
         code = "HIDE" if enabled else "WAIT"
         pixel = _pixel_text_size(code, scale=1)
@@ -191,7 +163,7 @@ class _InlineCollapseButton(QPushButton):
         font.setBold(True)
         painter.setFont(font)
         painter.setPen(QColor(_NODE_HOT if engaged else _NODE_MID if enabled else theme.FG_FAINT))
-        text_width = max(28, int(rect.width() - 42))
+        text_width = max(28, int(rect.width() - 38))
         label = painter.fontMetrics().elidedText(self.text(), Qt.TextElideMode.ElideRight, text_width)
         painter.drawText(
             QRectF(rect.left() + 32, rect.top() + 13, text_width, rect.height() - 14),
@@ -200,27 +172,10 @@ class _InlineCollapseButton(QPushButton):
         )
         painter.end()
 
-    def _paint_collapse_node(self, painter: QPainter, center: QPointF, enabled: bool) -> None:
-        painter.save()
-        pen = QPen(_tone(_NODE_MID, 128 if enabled else 42), 1.1)
-        pen.setCapStyle(Qt.PenCapStyle.FlatCap)
-        pen.setJoinStyle(Qt.PenJoinStyle.MiterJoin)
-        painter.setPen(pen)
-        painter.drawLine(
-            QPointF(center.x() - 3.8, center.y()),
-            QPointF(center.x() + 3.8, center.y()),
-        )
-        painter.drawLine(
-            QPointF(center.x() - 0.5, center.y() - 3.4),
-            QPointF(center.x() - 3.8, center.y()),
-        )
-        painter.drawLine(
-            QPointF(center.x() - 0.5, center.y() + 3.4),
-            QPointF(center.x() - 3.8, center.y()),
-        )
-        painter.restore()
-
     def uses_source_port(self) -> bool:
+        return False
+
+    def uses_unboxed_command_glyph(self) -> bool:
         return True
 
 
