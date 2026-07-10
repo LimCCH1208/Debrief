@@ -56,6 +56,10 @@ _KNOWN_PROFILES: tuple[AgentProfile, ...] = (
         "编辑器开发轨迹",
         "ide",
         ("cursor.png", "cursor.ico"),
+        memory_roots=(
+            "~/.cursor/projects",
+            "~/Library/Application Support/Cursor/User/workspaceStorage",
+        ),
     ),
     AgentProfile(
         "vscode",
@@ -78,6 +82,7 @@ _KNOWN_PROFILES: tuple[AgentProfile, ...] = (
         "session",
         ("hermes.png",),
         (r"C:\Users\17583\.hermes-desktop\hermes.ico",),
+        ("~/.hermes/sessions", "~/.hermes-desktop/sessions"),
     ),
     AgentProfile(
         "qoder",

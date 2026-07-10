@@ -18,6 +18,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import sys
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -111,22 +112,11 @@ def _mtime_float(p: Path) -> float:
         return 0.0
 
 
-def _decode_path(encoded: str) -> str | None:
-    """C--Users-17583-feishu-bridge → C:\\Users\\17583\\feishu-bridge
-
-    编码歧义: '-' 同时代表 ':' / '\\' / 原文 '-'. 问文件系统消歧 —— 从盘符开始,
-    每层尝试把后续 tokens 用 '-' 连成最长的匹配子目录名.
-    """
-    if not encoded or "-" not in encoded:
-        return None
-    m = re.match(r"^([A-Za-z])-+(.+)$", encoded)
-    if not m:
-        return None
-    drive, rest = m.group(1), m.group(2)
+def _decode_tokens_from_root(root: Path, rest: str) -> str | None:
     tokens = [t for t in rest.split("-") if t]
     if not tokens:
         return None
-    cur = Path(f"{drive.upper()}:\\")
+    cur = root
     if not cur.exists():
         return None
     i = 0
@@ -151,6 +141,24 @@ def _decode_path(encoded: str) -> str | None:
             tail = "-".join(tokens[i:])
             return str(cur / tail)
     return str(cur)
+
+
+def _decode_path(encoded: str) -> str | None:
+    """Decode Claude/Cursor project directory names on Windows and POSIX.
+
+    Hyphens are ambiguous because they represent both path separators and real
+    filename characters. Walk the live filesystem greedily so ``a1-6`` remains
+    one directory while ``-Users-a1-6-project`` becomes a POSIX path.
+    """
+    if not encoded or "-" not in encoded:
+        return None
+    if encoded.startswith("-"):
+        return _decode_tokens_from_root(Path("/"), encoded.lstrip("-"))
+    m = re.match(r"^([A-Za-z])-+(.+)$", encoded)
+    if not m:
+        return None
+    drive, rest = m.group(1), m.group(2)
+    return _decode_tokens_from_root(Path(f"{drive.upper()}:\\"), rest)
 
 
 # ============================================================
@@ -205,6 +213,33 @@ def discover_cursor(icon: Path | None = None) -> AgentInfo:
     return info
 
 
+def _codex_session_cwd(path: Path, max_lines: int = 40) -> str | None:
+    try:
+        with path.open("r", encoding="utf-8", errors="replace") as fh:
+            for index, line in enumerate(fh):
+                if index >= max_lines:
+                    break
+                try:
+                    obj = json.loads(line)
+                except json.JSONDecodeError:
+                    obj = None
+                if isinstance(obj, dict):
+                    payload = obj.get("payload")
+                    if isinstance(payload, dict) and isinstance(payload.get("cwd"), str):
+                        return payload["cwd"]
+                    if isinstance(obj.get("cwd"), str):
+                        return obj["cwd"]
+                match = re.search(r'"cwd"\s*:\s*"((?:[^"\\]|\\.)*)"', line)
+                if match:
+                    try:
+                        return json.loads(f'"{match.group(1)}"')
+                    except json.JSONDecodeError:
+                        return match.group(1).replace("\\\\", "\\")
+    except OSError:
+        return None
+    return None
+
+
 def _scan_codex_cwds(base: Path, max_files: int = 200) -> dict[str, str]:
     """扫 Codex jsonl, 拿每个文件第 1 个 "cwd" 字段, 按 cwd 聚合.
 
@@ -214,26 +249,37 @@ def _scan_codex_cwds(base: Path, max_files: int = 200) -> dict[str, str]:
     files = list(base.rglob("rollout-*.jsonl"))
     files.sort(key=lambda p: p.stat().st_mtime if p.exists() else 0, reverse=True)
     for f in files[:max_files]:
-        try:
-            with f.open("r", encoding="utf-8") as fh:
-                for i, line in enumerate(fh):
-                    if i > 30:    # 头 30 行内找
-                        break
-                    m = re.search(r'"cwd"\s*:\s*"((?:[^"\\]|\\.)*)"', line)
-                    if m:
-                        cwd_raw = m.group(1)
-                        # JSON 解 \\ → \
-                        try:
-                            cwd = json.loads(f'"{cwd_raw}"')
-                        except Exception:
-                            cwd = cwd_raw.replace("\\\\", "\\")
-                        mt = _mtime_iso(f)
-                        if cwd not in cwd_to_mtime or mt > cwd_to_mtime[cwd]:
-                            cwd_to_mtime[cwd] = mt
-                        break
-        except OSError:
+        cwd = _codex_session_cwd(f)
+        if not cwd:
             continue
+        mt = _mtime_iso(f)
+        if cwd not in cwd_to_mtime or mt > cwd_to_mtime[cwd]:
+            cwd_to_mtime[cwd] = mt
     return cwd_to_mtime
+
+
+def find_codex_session_files(project_path: str | Path, max_files: int = 400) -> list[Path]:
+    """Return recent Codex rollouts whose recorded cwd is this project."""
+    base = Path.home() / ".codex" / "sessions"
+    if not base.exists():
+        return []
+    try:
+        target = Path(project_path).resolve()
+    except (OSError, ValueError):
+        return []
+    files = list(base.rglob("rollout-*.jsonl"))
+    files.sort(key=_mtime_float, reverse=True)
+    matched: list[Path] = []
+    for file_path in files[:max_files]:
+        cwd = _codex_session_cwd(file_path)
+        if not cwd:
+            continue
+        try:
+            if Path(cwd).expanduser().resolve() == target:
+                matched.append(file_path)
+        except (OSError, ValueError):
+            continue
+    return matched
 
 
 def discover_codex(icon: Path | None = None) -> AgentInfo:
@@ -259,6 +305,29 @@ def discover_codex(icon: Path | None = None) -> AgentInfo:
 
 
 _HERMES_SESSIONS_DIR = Path(r"G:\.hermes\sessions")
+
+
+def _hermes_session_dirs() -> list[Path]:
+    roots: list[Path] = []
+    configured = os.environ.get("DEBRIEF_HERMES_SESSION_DIRS", "")
+    for raw in configured.split(os.pathsep):
+        if raw.strip():
+            roots.append(Path(raw.strip()).expanduser())
+    roots.extend([
+        Path.home() / ".hermes" / "sessions",
+        Path.home() / ".hermes-desktop" / "sessions",
+        _HERMES_SESSIONS_DIR,
+    ])
+    unique: list[Path] = []
+    seen: set[str] = set()
+    for root in roots:
+        key = str(root)
+        if key not in seen:
+            seen.add(key)
+            unique.append(root)
+    return unique
+
+
 # Windows 路径: 盘符 + 至少 1 段 ([CDEFG]:\\\\... 兼容 1-8 个反斜杠 JSON 嵌套, 段名允许中文)
 _WIN_PATH_RE = re.compile(
     r'([A-Za-z]):((?:\\{1,8}[^\s"\\,\[\]<>|*?:\n\r\t]+){1,15})'
@@ -269,7 +338,7 @@ _HERMES_PATH_DENY = {
 }
 
 _POSIX_PATH_RE = re.compile(
-    r'((?:~|/Users|/Volumes|/home|/workspace|/private)/[^\s"\'\]\[{}<>|]+(?:/[^\s"\'\]\[{}<>|]+){0,18})'
+    r'((?:~|/Users|/Volumes|/home|/workspace|/private|/tmp|/var|/opt)/[^\\\s"\'\]\[{}<>|]+(?:/[^\\\s"\'\]\[{}<>|]+){0,18})'
 )
 _GENERIC_MEMORY_SUFFIXES = {
     ".jsonl", ".json", ".code-workspace", ".log", ".txt", ".md", ".yaml", ".yml",
@@ -334,6 +403,12 @@ def _generic_project_for_path(value: str) -> Path | None:
         p = Path(raw).expanduser()
     except (OSError, ValueError):
         return None
+    if not _is_local_path_candidate(raw, p):
+        return None
+    if p.is_absolute() and len(p.parts) > 1:
+        first_root = Path(p.anchor) / p.parts[1]
+        if not first_root.exists():
+            return None
 
     cur = p if p.exists() and p.is_dir() else p.parent
     while cur and not cur.exists():
@@ -392,6 +467,25 @@ def _iter_path_candidates_from_text(text: str) -> Iterable[str]:
         raw = _clean_path_candidate(m.group(1))
         if raw:
             yield raw
+
+
+def _iter_regex_path_candidates(text: str) -> Iterable[str]:
+    for match in _WIN_PATH_RE.finditer(text):
+        raw = _normalize_win_path(match.group(1), match.group(2))
+        if raw:
+            yield raw
+    for match in _POSIX_PATH_RE.finditer(text):
+        raw = _clean_path_candidate(match.group(1))
+        if raw:
+            yield raw
+
+
+def _is_local_path_candidate(raw: str, path: Path) -> bool:
+    if os.name != "nt" and re.match(r"^[A-Za-z]:[\\/]", raw):
+        return False
+    if sys.platform == "darwin" and path.is_absolute() and len(path.parts) > 1:
+        return path.parts[1] in {"Users", "Volumes", "private", "tmp", "var", "opt"}
+    return True
 
 
 def _iter_memory_files(root: Path, max_files: int = 260) -> list[Path]:
@@ -485,6 +579,103 @@ def discover_generic_agent(profile: AgentProfile, icon: Path | None = None, max_
     return info
 
 
+def _same_project_path(candidate: Path, target: Path) -> bool:
+    try:
+        return candidate.resolve() == target.resolve()
+    except (OSError, ValueError):
+        return False
+
+
+def _trace_file_mentions_project(file_path: Path, target: Path) -> bool:
+    try:
+        with file_path.open("r", encoding="utf-8", errors="replace") as fh:
+            text = fh.read(2_000_000)
+    except OSError:
+        return False
+    for candidate in _iter_path_candidates_from_text(text):
+        project = _generic_project_for_path(candidate)
+        if project is not None and _same_project_path(project, target):
+            return True
+    return False
+
+
+def find_generic_trace_files(
+    profile: AgentProfile,
+    project_path: str | Path,
+    max_files: int = 120,
+) -> list[Path]:
+    """Find local text/JSON traces that carry explicit evidence for a project."""
+    try:
+        target = Path(project_path).resolve()
+    except (OSError, ValueError):
+        return []
+    matched: list[Path] = []
+    seen: set[str] = set()
+    for root, configured in _profile_memory_roots(profile):
+        if not root.exists():
+            continue
+        direct_match = configured and _same_project_path(root, target)
+        for file_path in _iter_memory_files(root, max_files=max_files):
+            key = str(file_path)
+            if key in seen:
+                continue
+            try:
+                inside_project = file_path.resolve().is_relative_to(target)
+            except (OSError, ValueError):
+                inside_project = False
+            if direct_match or inside_project or _trace_file_mentions_project(file_path, target):
+                seen.add(key)
+                matched.append(file_path)
+    matched.sort(key=_mtime_float, reverse=True)
+    return matched[:max_files]
+
+
+def find_cursor_trace_files(project_path: str | Path, max_files: int = 120) -> list[Path]:
+    base = Path.home() / ".cursor" / "projects"
+    if not base.exists():
+        return []
+    try:
+        target = Path(project_path).resolve()
+    except (OSError, ValueError):
+        return []
+    for child in base.iterdir():
+        if not child.is_dir():
+            continue
+        decoded = _decode_path(child.name)
+        if decoded and _same_project_path(Path(decoded), target):
+            return _iter_memory_files(child, max_files=max_files)
+    return []
+
+
+def find_project_trace_files(project_path: str | Path) -> dict[str, list[Path]]:
+    """Map every locally matched agent source to the traces for one project."""
+    traces: dict[str, list[Path]] = {}
+    claude_files = find_claude_session_files(project_path)
+    if claude_files:
+        traces["claude_code"] = claude_files
+    codex_files = find_codex_session_files(project_path)
+    if codex_files:
+        traces["codex"] = codex_files
+    cursor_files = find_cursor_trace_files(project_path)
+    if cursor_files:
+        traces["cursor"] = cursor_files
+    hermes_files = find_hermes_session_files(project_path)
+    if hermes_files:
+        traces["hermes"] = hermes_files
+
+    profiles = list(all_known_profiles()) + _configured_extra_profiles()
+    for profile in profiles:
+        if profile.id in {"claude_code", "codex", "hermes"} or not profile.memory_roots:
+            continue
+        files = find_generic_trace_files(profile, project_path)
+        if not files:
+            continue
+        current = traces.setdefault(profile.id, [])
+        known = {str(path) for path in current}
+        current.extend(path for path in files if str(path) not in known)
+    return traces
+
+
 def _git_root(path: Path) -> Path | None:
     """从 path 往上找 .git 目录, 返回项目根; 找不到返回 None."""
     cur = path if path.is_dir() else path.parent
@@ -521,9 +712,17 @@ def _is_generic_root(path: str) -> bool:
 def _hermes_project_for_path(p_str: str) -> Path | None:
     """从路径字符串反推项目根: 优先 .git 根, 否则最深存在的目录且非特殊文件夹."""
     try:
-        p = Path(p_str)
+        p = Path(p_str).expanduser()
     except (OSError, ValueError):
         return None
+    if not _is_local_path_candidate(p_str, p):
+        return None
+    if not p.is_absolute() and not p.exists():
+        return None
+    if p.is_absolute() and len(p.parts) > 1:
+        first_root = Path(p.anchor) / p.parts[1]
+        if not first_root.exists():
+            return None
     cur = p if p.exists() and p.is_dir() else p.parent
     while cur and not cur.exists():
         nxt = cur.parent
@@ -554,17 +753,20 @@ def _hermes_scan_session(jsonl: Path) -> Path | None:
     counts: dict[Path, int] = {}
     try:
         with jsonl.open("r", encoding="utf-8", errors="replace") as fh:
-            for line in fh:
-                for m in _WIN_PATH_RE.finditer(line):
-                    raw = _normalize_win_path(m.group(1), m.group(2))
-                    if not raw:
-                        continue
-                    root = _hermes_project_for_path(raw)
-                    if root is None:
-                        continue
-                    counts[root] = counts.get(root, 0) + 1
+            text = fh.read(512_000)
     except OSError:
         return None
+    seen: set[str] = set()
+    for candidate in _iter_regex_path_candidates(text):
+        if candidate in seen:
+            continue
+        seen.add(candidate)
+        if len(seen) > 300:
+            break
+        root = _hermes_project_for_path(candidate)
+        if root is None:
+            continue
+        counts[root] = counts.get(root, 0) + 1
     if not counts:
         return None
     # 频率最高, 同频取路径更深的 (更具体)
@@ -572,7 +774,15 @@ def _hermes_scan_session(jsonl: Path) -> Path | None:
 
 
 def _hermes_cache_path() -> Path:
-    root = Path(os.environ.get("APPDATA") or Path.home()) / "debrief"
+    override = os.environ.get("DEBRIEF_DATA_DIR")
+    if override:
+        root = Path(override).expanduser()
+    elif sys.platform == "darwin":
+        root = Path.home() / "Library" / "Application Support" / "debrief"
+    elif os.name == "nt":
+        root = Path(os.environ.get("APPDATA") or Path.home()) / "debrief"
+    else:
+        root = Path(os.environ.get("XDG_DATA_HOME") or (Path.home() / ".local" / "share")) / "debrief"
     root.mkdir(parents=True, exist_ok=True)
     return root / "hermes_session_cache.json"
 
@@ -582,7 +792,8 @@ def _hermes_load_cache() -> dict[str, str]:
     if not p.exists():
         return {}
     try:
-        return json.loads(p.read_text(encoding="utf-8"))
+        data = json.loads(p.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
     except (OSError, json.JSONDecodeError):
         return {}
 
@@ -594,25 +805,62 @@ def _hermes_save_cache(cache: dict[str, str]) -> None:
         pass
 
 
+def _recent_hermes_sessions(max_sessions: int) -> list[Path]:
+    sessions: list[Path] = []
+    for root in _hermes_session_dirs():
+        if not root.exists():
+            continue
+        sessions.extend(
+            path
+            for pattern in ("*.jsonl", "*.json")
+            for path in root.glob(pattern)
+            if path.is_file() and path.name != "sessions.json"
+        )
+    sessions.sort(key=_mtime_float, reverse=True)
+    return sessions[:max_sessions]
+
+
+def find_hermes_session_files(
+    project_path: str | Path,
+    max_sessions: int = 150,
+) -> list[Path]:
+    try:
+        target = Path(project_path).resolve()
+    except (OSError, ValueError):
+        return []
+    cache = _hermes_load_cache()
+    dirty = False
+    matched: list[Path] = []
+    for session in _recent_hermes_sessions(max_sessions):
+        key = str(session)
+        cached = cache.get(key)
+        if cached is None:
+            root = _hermes_scan_session(session)
+            cached = str(root) if root else ""
+            cache[key] = cached
+            dirty = True
+        if cached and _same_project_path(Path(cached), target):
+            matched.append(session)
+    if dirty:
+        _hermes_save_cache(cache)
+    return matched
+
+
 def discover_hermes(icon: Path | None = None, max_sessions: int = 150) -> AgentInfo:
     """扫 Hermes jsonl 里的 Windows 路径反推项目根 (.git 优先), 按文件夹聚合.
 
-    缓存: %APPDATA%/debrief/hermes_session_cache.json, {session_filename: project_path}
+    缓存: 平台 debrief 数据目录/hermes_session_cache.json, {session_path: project_path}
     只扫最近 max_sessions 个 session, 已缓存的直接命中.
     """
     info = AgentInfo(id="hermes", name="Hermes", icon_path=icon)
-    if not _HERMES_SESSIONS_DIR.exists():
+    sessions = _recent_hermes_sessions(max_sessions)
+    if not sessions:
         return info
-    sessions = sorted(
-        (s for s in _HERMES_SESSIONS_DIR.glob("*.jsonl") if s.is_file()),
-        key=lambda p: p.stat().st_mtime,
-        reverse=True,
-    )[:max_sessions]
     cache = _hermes_load_cache()
     cache_dirty = False
     proj_to_mtime: dict[str, float] = {}  # path -> latest session mtime
     for s in sessions:
-        key = s.name
+        key = str(s)
         if key in cache:
             cached = cache[key]
             if cached == "":  # 之前确认无项目

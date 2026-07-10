@@ -1,0 +1,89 @@
+from __future__ import annotations
+
+import json
+
+from debrief.engine import conversation_parser
+
+
+def test_parse_codex_rollout_keeps_user_and_final_messages(tmp_path) -> None:
+    rollout = tmp_path / "rollout.jsonl"
+    records = [
+        {"type": "session_meta", "timestamp": "2026-07-10T10:00:00", "payload": {"id": "cx-1"}},
+        {
+            "type": "response_item",
+            "timestamp": "2026-07-10T10:00:01",
+            "payload": {"type": "message", "role": "user", "content": [{"type": "input_text", "text": "检查 app.py"}]},
+        },
+        {
+            "type": "response_item",
+            "timestamp": "2026-07-10T10:00:02",
+            "payload": {"type": "message", "role": "assistant", "phase": "commentary", "content": [{"type": "output_text", "text": "正在检查"}]},
+        },
+        {
+            "type": "response_item",
+            "timestamp": "2026-07-10T10:00:03",
+            "payload": {"type": "message", "role": "assistant", "phase": "final_answer", "content": [{"type": "output_text", "text": "app.py 已验证"}]},
+        },
+    ]
+    rollout.write_text("\n".join(json.dumps(item, ensure_ascii=False) for item in records), encoding="utf-8")
+
+    rows = conversation_parser.parse_codex_session_file(rollout)
+
+    assert [row["role"] for row in rows] == ["user", "assistant"]
+    assert all(row["session_uuid"] == "cx-1" for row in rows)
+    assert rows[0]["content"] == "检查 app.py"
+    assert rows[1]["content"] == "app.py 已验证"
+
+
+def test_parse_generic_hermes_session_inherits_session_metadata(tmp_path) -> None:
+    session = tmp_path / "session.json"
+    session.write_text(
+        json.dumps({
+            "session_id": "hm-9",
+            "session_start": "2026-07-09T13:00:00",
+            "messages": [
+                {"role": "user", "content": "解释 route.py"},
+                {"role": "tool", "content": "noise"},
+                {"role": "assistant", "content": "route.py 负责组织复盘路线"},
+            ],
+        }, ensure_ascii=False),
+        encoding="utf-8",
+    )
+
+    rows = conversation_parser.parse_generic_session_file(session)
+
+    assert [row["role"] for row in rows] == ["user", "assistant"]
+    assert all(row["session_uuid"] == "hm-9" for row in rows)
+    assert all(row["ts"] == "2026-07-09T13:00:00" for row in rows)
+
+
+def test_parse_project_history_keeps_sources_separate(monkeypatch, tmp_path) -> None:
+    claude = tmp_path / "claude.jsonl"
+    claude.write_text(
+        json.dumps({
+            "type": "user",
+            "sessionId": "cc-1",
+            "timestamp": "2026-07-10T09:00:00",
+            "message": {"role": "user", "content": "看看 main.py"},
+        }, ensure_ascii=False) + "\n",
+        encoding="utf-8",
+    )
+    hermes = tmp_path / "hermes.json"
+    hermes.write_text(
+        json.dumps({"session_id": "hm-1", "messages": [{"role": "assistant", "content": "main.py 是入口"}]}, ensure_ascii=False),
+        encoding="utf-8",
+    )
+    from debrief.engine import agent_discovery
+
+    monkeypatch.setattr(
+        agent_discovery,
+        "find_project_trace_files",
+        lambda _path: {"claude_code": [claude], "hermes": [hermes]},
+    )
+
+    histories, sessions = conversation_parser.parse_project_agent_history(tmp_path)
+
+    assert sessions == 2
+    assert set(histories) == {"claude_code", "hermes"}
+    assert histories["claude_code"][0]["mentioned_files"] == ["main"]
+    assert histories["hermes"][0]["mentioned_files"] == ["main"]

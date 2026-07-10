@@ -119,9 +119,11 @@ class ImportController:
                 mw._repair_ribbon.set_project(root, len(mw._concepts))
             # 导入完成后直接进入项目复盘路线。
             mw._curriculum_ctrl.show_curriculum()
+            history_sources = int(summary.get("history_sources") or 0)
+            source_text = f" · {history_sources} 个来源" if history_sources else ""
             mw._status_label.setText(
                 f"已导入 {root.name} · {summary['files']} 文件 · {summary['concepts_total']} 概念 · "
-                f"{summary['history_items']} 条历史对话 — debrief 正在编排复盘路线"
+                f"{summary['history_items']} 条 Agent 轨迹{source_text} — debrief 正在编排复盘路线"
             )
             # 异步生成知识负债
             proj = mw._db.get_project_by_path(str(root))

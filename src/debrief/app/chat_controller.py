@@ -14,6 +14,7 @@ from loguru import logger
 
 from ..core.llm_router import LLMConfig
 from ..engine import debrief_prompter
+from ..engine.agent_profiles import profile_for_agent
 from ..util.line_context import LineContext
 from ..ui.settings_dialog import SettingsDialog
 
@@ -123,7 +124,10 @@ class ChatController:
             mw._db.find_agent_history_for_file(mw._project_id, stem, limit=8)
             if mw._project_id else []
         )
-        snippets = [f"[{h['role']}] {h['content'][:600]}" for h in history]
+        snippets = [
+            f"[{profile_for_agent(h.get('source')).name} / {h['role']}] {h['content'][:600]}"
+            for h in history
+        ]
 
         # 同一 session 内的之前消息 (debrief 对话历史)
         prior: list[dict] = []

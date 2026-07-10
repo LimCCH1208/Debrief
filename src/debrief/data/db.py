@@ -210,12 +210,50 @@ class DB:
                 )
             return len(items)
 
+    def replace_project_agent_history(
+        self,
+        project_id: int,
+        items_by_source: dict[str, list[dict]],
+    ) -> int:
+        """Atomically replace every agent source attached to one project."""
+        rows = [
+            (
+                project_id,
+                source,
+                item.get("session_uuid"),
+                item.get("ts"),
+                item.get("role"),
+                item.get("content", ""),
+                json.dumps(item.get("mentioned_files", []), ensure_ascii=False),
+            )
+            for source, items in items_by_source.items()
+            for item in items
+        ]
+        with self._lock:
+            self._conn.execute("BEGIN")
+            try:
+                self._conn.execute(
+                    "DELETE FROM agent_history WHERE project_id = ?",
+                    (project_id,),
+                )
+                self._conn.executemany(
+                    "INSERT INTO agent_history "
+                    "(project_id, source, session_uuid, ts, role, content, mentioned_files) "
+                    "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                    rows,
+                )
+                self._conn.execute("COMMIT")
+            except Exception:
+                self._conn.execute("ROLLBACK")
+                raise
+        return len(rows)
+
     def find_agent_history_for_file(self, project_id: int, file_stem: str, limit: int = 8) -> list[dict]:
         """按文件名/stem 命中历史对话。"""
         with self._lock:
             like = f'%"{file_stem}"%'
             rows = self._conn.execute(
-                "SELECT role, content, ts, session_uuid FROM agent_history "
+                "SELECT source, role, content, ts, session_uuid FROM agent_history "
                 "WHERE project_id = ? AND (mentioned_files LIKE ? OR content LIKE ?) "
                 "ORDER BY ts DESC LIMIT ?",
                 (project_id, like, f"%{file_stem}%", limit),

@@ -13,7 +13,7 @@ from PySide6.QtCore import QThread, Signal
 from loguru import logger
 
 from ..engine import (
-    agent_discovery, concept_extractor, conversation_parser,
+    concept_extractor, conversation_parser,
     daily_summary, knowledge_debt, project_namer, project_scanner,
 )
 from ..util.async_worker import AsyncWorker
@@ -24,7 +24,7 @@ if TYPE_CHECKING:
 
 
 class ImportWorker(QThread):
-    """后台扫描项目: concept 提取 + Claude Code 历史解析."""
+    """后台扫描项目: concept 提取 + 多 Agent 项目记忆解析."""
     progress = Signal(str)
     finished_ok = Signal(int, dict)   # project_id, summary_dict
     finished_err = Signal(str)
@@ -46,20 +46,17 @@ class ImportWorker(QThread):
             self.progress.emit(f"概念提取完成 ({len(concepts)} 个), 写入数据库…")
             added = self._db.add_concepts(project_id, concepts)
 
-            self.progress.emit("查找 Claude Code 历史对话…")
-            session_files = agent_discovery.find_claude_session_files(self._root)
-            history_items: list[dict] = []
-            for sf in session_files:
-                history_items.extend(conversation_parser.parse_session_file(sf))
-            conversation_parser.precompute_mentioned_files(history_items)
-            self._db.replace_agent_history(project_id, "claude_code", history_items)
+            self.progress.emit("匹配本机 Agent 项目记忆…")
+            histories, history_sessions = conversation_parser.parse_project_agent_history(self._root)
+            history_items = self._db.replace_project_agent_history(project_id, histories)
 
             self.finished_ok.emit(project_id, {
                 "files": len(files),
                 "concepts_added": added,
                 "concepts_total": len(concepts),
-                "history_sessions": len(session_files),
-                "history_items": len(history_items),
+                "history_sources": len(histories),
+                "history_sessions": history_sessions,
+                "history_items": history_items,
             })
         except Exception as e:
             logger.exception("导入失败")

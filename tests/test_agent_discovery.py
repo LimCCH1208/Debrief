@@ -80,3 +80,70 @@ def test_discover_all_adds_future_agent_sources_from_json_config(monkeypatch, tm
 def test_uri_to_path_supports_mac_and_windows_file_uris() -> None:
     assert agent_discovery._uri_to_path("file:///Users/a1/demo") == "/Users/a1/demo"
     assert agent_discovery._uri_to_path("file:///c%3A/Users/a1/demo") == r"c:\Users\a1\demo"
+
+
+def test_decode_path_supports_posix_agent_project_names(tmp_path) -> None:
+    project = tmp_path / "quant-lab"
+    project.mkdir()
+    encoded = agent_discovery.encode_project_path(str(project.resolve()))
+
+    decoded = agent_discovery._decode_path(encoded)
+
+    assert decoded is not None
+    assert agent_discovery.Path(decoded).resolve() == project.resolve()
+
+
+def test_find_codex_session_files_matches_recorded_cwd(monkeypatch, tmp_path) -> None:
+    home = tmp_path / "home"
+    project = home / "code" / "debrief"
+    project.mkdir(parents=True)
+    sessions = home / ".codex" / "sessions" / "2026" / "07" / "10"
+    sessions.mkdir(parents=True)
+    matched = sessions / "rollout-matched.jsonl"
+    other = sessions / "rollout-other.jsonl"
+    matched.write_text(
+        json.dumps({"type": "session_meta", "payload": {"cwd": str(project)}}) + "\n",
+        encoding="utf-8",
+    )
+    other.write_text(
+        json.dumps({"type": "session_meta", "payload": {"cwd": str(home / "other")}}) + "\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("HOME", str(home))
+
+    files = agent_discovery.find_codex_session_files(project)
+
+    assert files == [matched]
+
+
+def test_discover_hermes_reads_posix_session_roots(monkeypatch, tmp_path) -> None:
+    home = tmp_path / "home"
+    project = home / "code" / "hermes-lab"
+    project.mkdir(parents=True)
+    (project / "app.py").write_text("print('ok')\n", encoding="utf-8")
+    sessions = home / ".hermes" / "sessions"
+    sessions.mkdir(parents=True)
+    (sessions / "session.json").write_text(
+        json.dumps({
+            "session_id": "hm-1",
+            "messages": [
+                {"role": "user", "content": f"请修改 {project / 'app.py'}"},
+            ],
+        }),
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "debrief-data"))
+
+    info = agent_discovery.discover_hermes(max_sessions=10)
+
+    assert any(agent_discovery.Path(item.path).resolve() == project.resolve() for item in info.projects)
+    assert agent_discovery.find_hermes_session_files(project, max_sessions=10) == [sessions / "session.json"]
+
+
+def test_posix_trace_paths_stop_at_json_escaped_newlines() -> None:
+    text = json.dumps({"content": "/Users/demo/one.py\n/Users/demo/two.py"})
+
+    paths = list(agent_discovery._iter_regex_path_candidates(text))
+
+    assert paths == ["/Users/demo/one.py", "/Users/demo/two.py"]

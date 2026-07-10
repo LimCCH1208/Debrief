@@ -1,4 +1,4 @@
-"""Claude Code .jsonl 解析 + 按文件名检索片段。
+"""Normalize local AI-agent conversations and search them by source file.
 
 JSONL schema 关键字段:
   type:      user / assistant / queue-operation / summary / ...
@@ -17,17 +17,43 @@ from loguru import logger
 
 
 _VALID_TYPES = {"user", "assistant"}
+_MAX_CONTENT_CHARS = 12_000
+_MAX_CODEX_ROWS_PER_SESSION = 800
+_ROLE_ALIASES = {
+    "user": "user",
+    "human": "user",
+    "assistant": "assistant",
+    "ai": "assistant",
+    "model": "assistant",
+}
+
+
+def _normalize_role(value: object) -> str | None:
+    return _ROLE_ALIASES.get(str(value or "").strip().lower())
+
+
+def _trim_content(value: str) -> str:
+    return value.strip()[:_MAX_CONTENT_CHARS]
 
 
 def _stringify_content(content) -> str:
     if isinstance(content, str):
         return content
+    if isinstance(content, dict):
+        if isinstance(content.get("text"), str):
+            return content["text"]
+        for key in ("content", "message", "value"):
+            if key in content:
+                nested = _stringify_content(content[key])
+                if nested:
+                    return nested
+        return ""
     if isinstance(content, list):
         parts: list[str] = []
         for block in content:
             if not isinstance(block, dict):
                 continue
-            if block.get("type") == "text" and block.get("text"):
+            if block.get("type") in {"text", "input_text", "output_text"} and block.get("text"):
                 parts.append(block["text"])
             elif block.get("type") == "tool_use":
                 # 工具调用塞个摘要，方便检索
@@ -42,6 +68,10 @@ def _stringify_content(content) -> str:
                 if isinstance(out, list):
                     out = " ".join(b.get("text", "") for b in out if isinstance(b, dict))
                 parts.append(f"[tool_result] {str(out)[:400]}")
+            elif isinstance(block.get("content"), (str, list, dict)):
+                nested = _stringify_content(block["content"])
+                if nested:
+                    parts.append(nested)
         return "\n".join(parts)
     return ""
 
@@ -62,18 +92,164 @@ def parse_session_file(path: Path) -> list[dict]:
                 if obj.get("type") not in _VALID_TYPES:
                     continue
                 msg = obj.get("message") or {}
-                content = _stringify_content(msg.get("content"))
+                content = _trim_content(_stringify_content(msg.get("content")))
                 if not content.strip():
                     continue
                 rows.append({
                     "session_uuid": obj.get("sessionId") or path.stem,
                     "ts": obj.get("timestamp"),
-                    "role": msg.get("role") or obj.get("type"),
+                    "role": _normalize_role(msg.get("role") or obj.get("type")) or obj.get("type"),
                     "content": content,
                 })
     except OSError as e:
         logger.warning("无法读 {}: {}", path, e)
     return rows
+
+
+def parse_codex_session_file(path: Path) -> list[dict]:
+    """Parse user prompts and final assistant answers from a Codex rollout."""
+    rows: list[dict] = []
+    session_uuid = path.stem
+    try:
+        with path.open("r", encoding="utf-8", errors="replace") as fh:
+            for line in fh:
+                try:
+                    obj = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                if not isinstance(obj, dict):
+                    continue
+                payload = obj.get("payload")
+                if not isinstance(payload, dict):
+                    continue
+                if obj.get("type") == "session_meta":
+                    session_uuid = str(payload.get("id") or payload.get("session_id") or session_uuid)
+                    continue
+                if obj.get("type") != "response_item":
+                    continue
+                payload_type = str(payload.get("type") or "")
+                role = _normalize_role(payload.get("role"))
+                if payload_type != "message" or not role:
+                    continue
+                phase = str(payload.get("phase") or "")
+                if role == "assistant" and phase not in {"", "final", "final_answer"}:
+                    continue
+                content = _trim_content(_stringify_content(payload.get("content")))
+                if not role or not content:
+                    continue
+                rows.append({
+                    "session_uuid": session_uuid,
+                    "ts": obj.get("timestamp") or payload.get("timestamp"),
+                    "role": role,
+                    "content": content,
+                })
+    except OSError as exc:
+        logger.warning("无法读 Codex 轨迹 {}: {}", path, exc)
+    return rows[-_MAX_CODEX_ROWS_PER_SESSION:]
+
+
+def _generic_message_rows(value: object, path: Path) -> list[dict]:
+    rows: list[dict] = []
+    seen: set[tuple[str, str, str, str]] = set()
+
+    def visit(node: object, session_uuid: str, timestamp: object, depth: int) -> None:
+        if depth > 8:
+            return
+        if isinstance(node, list):
+            for item in node:
+                visit(item, session_uuid, timestamp, depth + 1)
+            return
+        if not isinstance(node, dict):
+            return
+        next_session = str(
+            node.get("session_uuid")
+            or node.get("sessionId")
+            or node.get("session_id")
+            or session_uuid
+        )
+        next_ts = (
+            node.get("timestamp")
+            or node.get("ts")
+            or node.get("created_at")
+            or node.get("createdAt")
+            or node.get("session_start")
+            or timestamp
+        )
+        role = _normalize_role(node.get("role") or node.get("author"))
+        if role:
+            content = _trim_content(_stringify_content(
+                node.get("content")
+                if "content" in node
+                else node.get("message", node.get("text", ""))
+            ))
+            if content:
+                key = (next_session, str(next_ts or ""), role, content)
+                if key not in seen:
+                    seen.add(key)
+                    rows.append({
+                        "session_uuid": next_session,
+                        "ts": next_ts,
+                        "role": role,
+                        "content": content,
+                    })
+                return
+        for nested in node.values():
+            if isinstance(nested, (dict, list)):
+                visit(nested, next_session, next_ts, depth + 1)
+
+    visit(value, path.stem, None, 0)
+    return rows
+
+
+def parse_generic_session_file(path: Path) -> list[dict]:
+    """Best-effort parser for Hermes and future JSON/JSONL agent traces."""
+    try:
+        text = path.read_text(encoding="utf-8", errors="replace")
+    except OSError as exc:
+        logger.warning("无法读 agent 轨迹 {}: {}", path, exc)
+        return []
+    try:
+        parsed = json.loads(text)
+    except json.JSONDecodeError:
+        parsed = None
+    if parsed is not None:
+        return _generic_message_rows(parsed, path)
+    rows: list[dict] = []
+    for line in text.splitlines():
+        try:
+            item = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        rows.extend(_generic_message_rows(item, path))
+    return rows
+
+
+def parse_agent_session_file(path: Path, source: str) -> list[dict]:
+    if source == "claude_code":
+        return parse_session_file(path)
+    if source == "codex":
+        return parse_codex_session_file(path)
+    return parse_generic_session_file(path)
+
+
+def parse_project_agent_history(
+    project_path: str | Path,
+) -> tuple[dict[str, list[dict]], int]:
+    """Collect normalized history for every local agent matched to a project."""
+    from . import agent_discovery
+
+    traces = agent_discovery.find_project_trace_files(project_path)
+    by_source: dict[str, list[dict]] = {}
+    session_count = 0
+    for source, files in traces.items():
+        items: list[dict] = []
+        for file_path in files:
+            session_count += 1
+            items.extend(parse_agent_session_file(file_path, source))
+        if items:
+            precompute_mentioned_files(items)
+            by_source[source] = items
+    return by_source, session_count
 
 
 _FILE_TOKEN = re.compile(r"[A-Za-z_][\w]*\.py")
