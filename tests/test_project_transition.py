@@ -12,7 +12,6 @@ def test_project_transition_exposes_learning_handoff_state(monkeypatch) -> None:
         ProjectTransitionOverlay,
         _HandoffStage,
         _SourceFieldDiagram,
-        _TransitionStepRail,
     )
 
     app = QApplication.instance() or QApplication([])
@@ -29,24 +28,24 @@ def test_project_transition_exposes_learning_handoff_state(monkeypatch) -> None:
         assert "debrief" in overlay.accessibleDescription()
         assert overlay._step.text() == "当前阶段 · 读取项目记忆"
         assert overlay._title.property("debriefPixelTitle") is True
-        assert isinstance(overlay._step_rail, _TransitionStepRail)
-        assert overlay._step_rail.accessibleName() == "项目转场步骤源线"
-        assert overlay._step_rail.accessibleDescription() == "1/4 · 读取项目记忆"
-        assert overlay.uses_source_ports()
-        assert overlay._step_rail.uses_source_ports()
+        assert not overlay.uses_source_ports()
+        assert overlay.uses_open_transition_canvas()
+        assert overlay._panel.uses_open_transition_band()
         assert isinstance(overlay._stage, _HandoffStage)
         assert overlay._stage.accessibleName() == "项目源线接入舱"
-        assert overlay._stage.uses_source_ports()
+        assert not overlay._stage.uses_source_ports()
+        assert overlay._stage.uses_open_stage()
         assert isinstance(overlay._field, _SourceFieldDiagram)
         assert overlay._field.accessibleName() == "项目源线转场图谱"
-        assert overlay._field.uses_source_ports()
+        assert not overlay._field.uses_source_ports()
+        assert overlay._field.uses_linear_signal_nodes()
         assert overlay._field._previous == "old-ai-helper"
         assert overlay._field._current == "debrief"
         assert overlay._field._stage_index == 0
-        assert overlay._panel.minimumWidth() == 760
-        assert overlay._panel.maximumWidth() == 1120
-        assert overlay._panel.minimumHeight() == 360
-        assert overlay._stage.minimumHeight() == 112
+        assert overlay._panel.minimumWidth() == 0
+        assert overlay._panel.maximumWidth() == 1280
+        assert overlay._panel.minimumHeight() == 320
+        assert overlay._stage.minimumHeight() == 96
         assert "old-ai-helper" in overlay._stage.accessibleDescription()
         assert "debrief" in overlay._stage.accessibleDescription()
         assert "项目源线" in overlay._stage.accessibleDescription()
@@ -56,13 +55,15 @@ def test_project_transition_exposes_learning_handoff_state(monkeypatch) -> None:
 
         overlay._advance_step()
         assert overlay._step.text() == "当前阶段 · 定位知识负债"
-        assert overlay._step_rail.accessibleDescription() == "2/4 · 定位知识负债"
         assert overlay._field._stage_index == 1
+        host.resize(720, 520)
+        app.processEvents()
+        assert overlay.size() == host.size()
     finally:
         host.close()
 
 
-def test_project_transition_source_ports_do_not_use_round_visual_language() -> None:
+def test_project_transition_uses_open_linear_visual_language() -> None:
     source = (
         Path(__file__).resolve().parents[1] / "src/debrief/ui/project_transition.py"
     ).read_text(encoding="utf-8")
@@ -83,7 +84,14 @@ def test_project_transition_source_ports_do_not_use_round_visual_language() -> N
     assert "cubicTo" not in source
     assert "源场" not in source
     assert "uses_source_ports" in source
-    assert "_paint_source_scan_spine" in source
+    assert "uses_open_transition_canvas" in source
+    assert "uses_open_transition_band" in source
+    assert "uses_linear_signal_nodes" in source
+    assert "_paint_source_scan_spine" not in source
+    assert "_paint_source_port" not in source
+    assert "_paint_corner_brackets" not in source
+    assert "_TransitionStepRail" not in source
+    assert "def _apply_ready" in source
 
 
 def test_project_transition_finish_hides_under_reduce_motion(monkeypatch) -> None:
@@ -108,6 +116,8 @@ def test_project_transition_finish_hides_under_reduce_motion(monkeypatch) -> Non
         overlay.finish("复盘路线准备就绪")
         app.processEvents()
         assert not overlay.isVisible()
+        assert overlay._field._stage_index == 3
+        assert "复盘路线准备就绪" in overlay.accessibleDescription()
     finally:
         host.close()
 
@@ -132,7 +142,7 @@ def test_project_transition_runs_selective_motion_only_while_active(monkeypatch)
         assert overlay._step_timer.isActive()
         assert overlay._ambient_timer.isActive()
         overlay._advance_ambient()
-        assert overlay._stage._phase == overlay._ambient_phase
+        assert overlay._stage._phase == 0.0
         assert overlay._field._phase == overlay._ambient_phase
         overlay.abort()
         assert not overlay._step_timer.isActive()
