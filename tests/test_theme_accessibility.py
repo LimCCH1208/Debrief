@@ -253,13 +253,13 @@ def test_action_dock_rails_respect_reduce_motion(monkeypatch) -> None:
     from PySide6.QtWidgets import QApplication
 
     from debrief.ui.concept_panel import _ConceptMasteryRail, _ConceptSeedTrace
-    from debrief.ui.exercise_panel import _PracticeRepairStrip
+    from debrief.ui.exercise_panel import _PracticeOutputSignal
 
     app = QApplication.instance() or QApplication([])
-    strip = _PracticeRepairStrip()
+    strip = _PracticeOutputSignal()
     rail = _ConceptMasteryRail()
     trace = _ConceptSeedTrace()
-    strip.set_status("running", "运行中")
+    strip.set_mode("running", "运行中")
     rail.set_counts(2, 1, 1)
     strip.show()
     rail.show()

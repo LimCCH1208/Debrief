@@ -34,24 +34,15 @@ def test_exercise_panel_updates_verification_states(monkeypatch) -> None:
     try:
         assert panel._output_stack.currentWidget() is panel._output_empty
         assert panel._output_empty.accessibleName() == "练习输出空状态"
-        assert panel._output_empty.uses_source_ports()
+        assert not panel._output_empty.uses_source_ports()
         assert not panel._output_empty.uses_black_field_lumen()
         assert not panel._output_empty.uses_twinkling_star_specks()
         assert not panel._output_empty.uses_rotating_wire_geometry()
         assert panel._output_empty.uses_quiet_practice_workspace()
         assert panel._output_empty.uses_calm_practice_console()
-        assert panel._output_empty._signal.accessibleName() == "练习输出接入信号"
-        assert panel._output_empty._signal.uses_source_ports()
-        assert not panel._output_empty._signal.uses_black_field_lumen()
-        assert not panel._output_empty._signal.uses_twinkling_star_specks()
-        assert not panel._output_empty._signal.uses_rotating_wire_geometry()
-        assert not panel._output_empty._signal._timer.isActive()
-        assert panel._output_empty._signal.uses_quiet_practice_workspace()
-        assert panel._output_empty._signal.uses_calm_practice_console()
         assert panel._output_empty._title.text() == "等待沙箱验证"
         assert panel._output_empty._title.property("debriefPixelTitle") is not True
-        assert panel._output_empty.uses_practice_consolidation_route_copy()
-        assert "练习固化" in panel._output_empty._detail.text()
+        assert not panel._output_empty.uses_practice_consolidation_route_copy()
         assert "可固化证据" in panel._output_empty._body.text()
         assert isinstance(panel._sandbox_bench, _PracticeSandboxBench)
         assert panel._sandbox_bench.uses_source_ports()
@@ -71,8 +62,8 @@ def test_exercise_panel_updates_verification_states(monkeypatch) -> None:
         assert not panel._header.uses_rotating_wire_geometry()
         assert panel._header.uses_quiet_practice_workspace()
         assert panel._header.uses_calm_practice_console()
-        assert panel._runtime_node.accessibleName() == "练习运行时源节点"
-        assert panel._limit_node.accessibleName() == "练习限制源节点"
+        assert panel._runtime_contract.accessibleName() == "练习运行协议"
+        assert panel._runtime_contract.text() == "PYTHON -I / 5S / OFFLINE"
         assert panel._run_state_node.accessibleName() == "练习运行状态源节点"
         assert panel._output_state_node.accessibleName() == "练习输出状态源节点"
         assert isinstance(panel._output, _PracticeOutputLedger)
@@ -103,11 +94,7 @@ def test_exercise_panel_updates_verification_states(monkeypatch) -> None:
         assert panel._run_btn.geometry().right() <= panel._header.width() - 14
         assert not panel._status_bar.isVisible()
         assert panel._status_bar.accessibleName() == "语法错误详情"
-        assert not panel._repair_strip.uses_source_ports()
-        assert panel._repair_strip.uses_linear_signal_nodes()
-        assert panel._repair_strip.uses_quiet_practice_workspace()
-        assert panel._repair_strip.uses_calm_practice_console()
-        assert not panel._repair_strip._timer.isActive()
+        assert panel.uses_single_runtime_route()
 
         panel._on_run()
         assert panel._run_state_node.text() == "待输入"
@@ -123,6 +110,7 @@ def test_exercise_panel_updates_verification_states(monkeypatch) -> None:
         assert panel._output_signal.uses_quiet_practice_workspace()
         assert panel._output_signal.uses_calm_practice_console()
         assert panel._output_signal._mode == "empty"
+        assert panel._output_signal.isVisible()
         assert panel._output_signal.validation_event_clock() == {
             "revision": 1,
             "active_code": "01",
@@ -198,12 +186,11 @@ def test_exercise_panel_updates_verification_states(monkeypatch) -> None:
         assert panel._header._phase == 0.42
         assert panel._sandbox_bench._phase == 0.42
         assert panel._output_signal._phase == 0.42
-        assert panel._output_empty._signal._phase == 0.42
     finally:
         panel.close()
 
 
-def test_exercise_panel_repair_strip_uses_selective_motion(monkeypatch) -> None:
+def test_exercise_panel_runtime_route_uses_selective_motion(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     monkeypatch.delenv("DEBRIEF_REDUCE_MOTION", raising=False)
     monkeypatch.delenv("QT_ACCESSIBILITY_REDUCE_MOTION", raising=False)
@@ -217,13 +204,6 @@ def test_exercise_panel_repair_strip_uses_selective_motion(monkeypatch) -> None:
     app.processEvents()
 
     try:
-        assert not panel._repair_strip._timer.isActive()
-        panel._repair_strip.set_status("running", "运行中")
-        app.processEvents()
-        assert panel._repair_strip._timer.isActive()
-        panel._repair_strip.set_status("done", "固化完成")
-        app.processEvents()
-        assert not panel._repair_strip._timer.isActive()
         assert not panel._output_signal._timer.isActive()
         panel._show_output_text()
         panel._output_signal.set_mode("running", "沙箱运行中")
@@ -251,9 +231,7 @@ def test_exercise_panel_output_empty_state_exposes_syntax_repair(monkeypatch) ->
         panel._on_error_state("SyntaxError: invalid syntax")
         assert panel._output_stack.currentWidget() is panel._output_empty
         assert panel._output_empty._title.text() == "先修复语法再运行"
-        assert panel._output_empty._status_node.text() == "语法待修复"
-        assert panel._output_empty._status_node.accessibleName() == "练习输出状态源节点"
-        assert panel._output_empty._signal._mode == "syntax"
+        assert panel._output_signal._mode == "syntax"
         assert "先修复语法再运行" in panel._output_empty.accessibleDescription()
         assert panel._status_bar.isVisible()
         assert panel._status_bar.text() == "SyntaxError: invalid syntax"
@@ -268,7 +246,8 @@ def test_exercise_panel_output_empty_state_exposes_syntax_repair(monkeypatch) ->
 def test_exercise_panel_source_ports_do_not_use_round_visual_language() -> None:
     source = Path("src/debrief/ui/exercise_panel.py").read_text(encoding="utf-8")
 
-    assert "_PracticeRepairStrip" in source
+    assert "_PracticeRepairStrip" not in source
+    assert "_PracticeOutputEmptySignal" not in source
     assert "_PracticeOutputEmptyField" in source
     assert "_PracticeOutputLedger" in source
     assert "RUN RECEIPT /" in source
@@ -296,10 +275,8 @@ def test_exercise_panel_source_ports_do_not_use_round_visual_language() -> None:
     assert "uses_motion_accents" in source
     assert "uses_quiet_practice_workspace" in source
     assert "uses_calm_practice_console" in source
-    assert "uses_practice_consolidation_route_copy" in source
-    assert "代码\", \"沙箱\", \"固化" in source
+    assert "uses_single_runtime_route" in source
     assert "可固化证据" in source
-    assert "练习固化" in source
     assert "_paint_source_scan_lines" not in source
     assert "uses_source_ports" in source
     assert "del corner" not in source

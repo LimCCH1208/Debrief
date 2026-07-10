@@ -254,6 +254,10 @@ def render_practice_state(app: QApplication, state: str) -> None:
     if state in {"waiting", "waiting-narrow"}:
         practice.set_code("async def fetch_trace():\n    return await load_trace()\n")
         name = "21b-practice-narrow.png" if state == "waiting-narrow" else "21-practice-waiting.png"
+    elif state == "syntax":
+        practice.set_code("def fetch_trace(:\n    return None\n")
+        practice._on_error_state("SyntaxError: invalid syntax")
+        name = "21c-practice-syntax.png"
     else:
         practice.set_code("import time\ntime.sleep(0.4)\nprint('review route')\n")
         if state == "running":
@@ -263,7 +267,6 @@ def render_practice_state(app: QApplication, state: str) -> None:
             practice._show_output_text()
             practice._output.setPlainText("正在隔离沙箱中运行...")
             practice._output_signal.set_mode("running", "沙箱运行中")
-            practice._repair_strip.set_status("running", "运行中")
             practice._run_state_node.setText("运行中")
             practice._output_state_node.setText("运行中")
             practice._run_btn.setEnabled(False)
@@ -658,7 +661,7 @@ if __name__ == "__main__":
             jobs = (
                 ("", ""),
                 *(("DEBRIEF_AUDIT_DAY_SUMMARY_STATE", state) for state in ("ready", "ready-narrow", "error", "error-narrow", "generating")),
-                *(("DEBRIEF_AUDIT_PRACTICE_STATE", state) for state in ("waiting", "waiting-narrow", "running", "done")),
+                *(("DEBRIEF_AUDIT_PRACTICE_STATE", state) for state in ("waiting", "waiting-narrow", "syntax", "running", "done")),
             )
         for state_key, state in jobs:
             env = os.environ.copy()

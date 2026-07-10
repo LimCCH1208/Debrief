@@ -503,16 +503,6 @@ _PANEL_BG = "#0D0F12"
 _PANEL_EDGE = "#30343B"
 
 
-def _source_node_qss(color: str = theme.FG_DIM, background: str | None = None) -> str:
-    _ = background
-    return (
-        f"color: {color}; background: transparent; "
-        "border: none; border-top: 1px solid rgba(255,255,255,14); "
-        "border-bottom: 1px solid rgba(174,231,255,4); "
-        f"padding: 5px 2px 2px 2px; font-size: 11px; font-weight: 650; font-family: {theme.FONT_MONO};"
-    )
-
-
 def _status_bar_qss(color: str, border: str) -> str:
     _ = border
     return (
@@ -523,12 +513,10 @@ def _status_bar_qss(color: str, border: str) -> str:
     )
 
 
-def _source_status_qss(color: str = theme.FG) -> str:
+def _inline_state_qss(color: str = theme.FG_DIM) -> str:
     return (
-        f"color: {color}; background: transparent; "
-        "border: none; border-top: 1px solid rgba(255,255,255,12); "
-        "border-bottom: 1px solid rgba(174,231,255,3); "
-        f"padding: 3px 6px 3px 6px; font-size: 10px; font-weight: 720; font-family: {theme.FONT_MONO};"
+        f"color: {color}; background: transparent; border: none; "
+        f"padding: 3px 4px; font-size: 10px; font-weight: 700; font-family: {theme.FONT_MONO};"
     )
 
 
@@ -598,139 +586,6 @@ class _RunCommandButton(QPushButton):
         path.closeSubpath()
         painter.drawPath(path)
         painter.restore()
-
-
-class _PracticeRepairStrip(QWidget):
-    """Micro spatial status for writing, running, and consolidating practice."""
-
-    _STEPS = [
-        ("写代码", _NODE_DIM),
-        ("运行", _NODE_MID),
-        ("固化", _NODE_HOT),
-    ]
-
-    def __init__(self, parent=None):
-        super().__init__(parent)
-        self._phase = 0.0
-        self._active_index = 0
-        self._status = "语法正确"
-        self._tone = "ready"
-        self._timer = QTimer(self)
-        self._timer.setInterval(148)
-        self._timer.timeout.connect(self._advance)
-        self.setMinimumHeight(48)
-        self.setMaximumHeight(54)
-        self.setAccessibleName("练习修复动作源线")
-        self.setToolTip("写代码、运行、固化概念的练习路径")
-        self.setStyleSheet("background: transparent;")
-
-    def uses_source_ports(self) -> bool:
-        return False
-
-    def uses_linear_signal_nodes(self) -> bool:
-        return True
-
-    def uses_quiet_practice_workspace(self) -> bool:
-        return True
-
-    def uses_calm_practice_console(self) -> bool:
-        return True
-
-    def sizeHint(self) -> QSize:
-        return QSize(560, 52)
-
-    def set_status(self, tone: str, text: str) -> None:
-        self._tone = tone
-        self._status = text
-        self._active_index = {"ready": 0, "running": 1, "done": 2, "error": 1}.get(tone, 0)
-        self._sync_timer()
-        self.update()
-
-    def showEvent(self, event):  # noqa: N802 - Qt override
-        super().showEvent(event)
-        self._sync_timer()
-
-    def hideEvent(self, event):  # noqa: N802 - Qt override
-        if self._timer.isActive():
-            self._timer.stop()
-        super().hideEvent(event)
-
-    def set_animation_phase(self, phase: float) -> None:
-        self._phase = phase % 1.0
-        self.update()
-
-    def _advance(self) -> None:
-        if theme.reduce_motion_enabled():
-            self._sync_timer()
-            return
-        self._phase = (self._phase + 0.0048) % 1.0
-        self.update()
-
-    def _sync_timer(self) -> None:
-        live = self._tone == "running" and self.isVisible() and not theme.reduce_motion_enabled()
-        if live and not self._timer.isActive():
-            self._timer.start()
-        elif not live and self._timer.isActive():
-            self._timer.stop()
-
-    def paintEvent(self, event):  # noqa: N802 - Qt override
-        super().paintEvent(event)
-        painter = QPainter(self)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-        rect = QRectF(self.rect()).adjusted(0.5, 3.5, -0.5, -3.5)
-
-        _paint_open_practice_band(
-            painter, rect, active=self._tone == "running", edge_alpha=8
-        )
-
-        left = rect.left() + 22
-        right = rect.right() - max(164, rect.width() * 0.28)
-        y = rect.center().y() + 1
-        points = [QPointF(left + (right - left) * i / 2, y) for i in range(3)]
-        painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(QPen(QColor(255, 255, 255, 7), 0.46))
-        painter.drawLine(QPointF(left, y), QPointF(right, y))
-
-        if self._tone == "running":
-            pulse_x = left + (right - left) * self._phase
-            painter.setPen(QPen(QColor(255, 255, 255, 20), 0.56))
-            painter.drawLine(QPointF(max(left, pulse_x - rect.width() * 0.06), y), QPointF(pulse_x, y))
-        elif self._active_index > 0:
-            painter.setPen(QPen(QColor(255, 255, 255, 18), 0.52))
-            painter.drawLine(points[0], points[self._active_index])
-
-        for index, (label, tone) in enumerate(self._STEPS):
-            point = points[index]
-            active = index == self._active_index
-            if self._tone == "error" and index == self._active_index:
-                tone = _NODE_WARN
-            size = 5.0 if active else 3.0
-            _paint_signal_pixel(
-                painter,
-                point,
-                size,
-                _alpha(tone, 210 if active else 96),
-            )
-
-            font = QFont()
-            font.setPointSize(7)
-            font.setBold(active)
-            painter.setFont(font)
-            painter.setPen(QPen(QColor(theme.FG if active else theme.FG_DIM)))
-            painter.drawText(QRectF(point.x() - 30, point.y() + 8, 60, 12), Qt.AlignmentFlag.AlignCenter, label)
-
-        status_rect = QRectF(right + 18, rect.top() + 8, rect.right() - right - 30, rect.height() - 12)
-        font = QFont()
-        font.setPointSize(8)
-        font.setBold(True)
-        painter.setFont(font)
-        color = {"ready": _NODE_MID, "running": _NODE_HOT, "done": _NODE_HOT, "error": _NODE_WARN}.get(self._tone, theme.FG_DIM)
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(_alpha(color, 30))
-        painter.drawRect(QRectF(status_rect.left() + 2.5, status_rect.center().y() - 1.8, 3.6, 3.6))
-        painter.setPen(QPen(QColor(color)))
-        painter.drawText(status_rect.adjusted(12, 0, 0, 0), Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, self._status)
-        painter.end()
 
 
 class _PracticeOutputSignal(QWidget):
@@ -962,106 +817,6 @@ class _PracticeOutputSignal(QWidget):
         return _NODE_MID
 
 
-class _PracticeOutputEmptySignal(QWidget):
-    """Static sandbox-intake signal for the practice output well."""
-
-    _STEPS = ("代码", "沙箱", "固化")
-
-    def __init__(self, parent=None):
-        super().__init__(parent)
-        self._mode = "idle"
-        self._phase = 0.0
-        self._timer = QTimer(self)
-        self.setMinimumHeight(58)
-        self.setMaximumHeight(66)
-        self.setAccessibleName("练习输出接入信号")
-        self.setStyleSheet("background: transparent;")
-
-    def uses_source_ports(self) -> bool:
-        return True
-
-    def uses_black_field_lumen(self) -> bool:
-        return False
-
-    def uses_twinkling_star_specks(self) -> bool:
-        return False
-
-    def uses_rotating_wire_geometry(self) -> bool:
-        return False
-
-    def uses_quiet_practice_workspace(self) -> bool:
-        return True
-
-    def uses_calm_practice_console(self) -> bool:
-        return True
-
-    def set_mode(self, mode: str) -> None:
-        self._mode = mode or "idle"
-        self._sync_timer()
-        self.update()
-
-    def showEvent(self, event):  # noqa: N802 - Qt override
-        super().showEvent(event)
-
-    def hideEvent(self, event):  # noqa: N802 - Qt override
-        super().hideEvent(event)
-        if self._timer.isActive():
-            self._timer.stop()
-
-    def set_animation_phase(self, phase: float) -> None:
-        self._phase = phase % 1.0
-        self.update()
-        if theme.reduce_motion_enabled():
-            self._sync_timer()
-
-    def _advance(self) -> None:
-        self._sync_timer()
-
-    def _sync_timer(self) -> None:
-        if self._timer.isActive():
-            self._timer.stop()
-
-    def paintEvent(self, event):  # noqa: N802 - Qt override
-        super().paintEvent(event)
-        painter = QPainter(self)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-        rect = QRectF(self.rect()).adjusted(0.5, 1.5, -0.5, -1.5)
-
-        rail = rect.adjusted(26, 16, -26, -26)
-        points = [
-            QPointF(rail.left() + rail.width() * index / 2, rail.center().y())
-            for index in range(3)
-        ]
-        path_pen = QColor(_NODE_MID)
-        path_pen.setAlpha(10)
-        painter.setPen(QPen(path_pen, 0.48))
-        painter.drawLine(points[0], points[1])
-        painter.drawLine(points[1], points[2])
-
-        active_index = {"idle": 0, "empty": 0, "syntax": 0}.get(self._mode, 0)
-        for index, (label, point) in enumerate(zip(self._STEPS, points)):
-            active = index == active_index
-            tone = _NODE_WARN if self._mode == "syntax" and active else (
-                _NODE_HOT if index == 1 else _NODE_MID
-            )
-            painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(_alpha(tone, 180 if active else 110))
-            size = 4.0 if active else 3.0
-            painter.drawRect(QRectF(point.x() - size / 2, point.y() - size / 2, size, size))
-
-            font = QFont()
-            font.setPointSize(8)
-            font.setBold(active)
-            painter.setFont(font)
-            painter.setPen(QColor(theme.FG if active else theme.FG_DIM))
-            painter.drawText(
-                QRectF(point.x() - 28, rect.bottom() - 20, 56, 12),
-                Qt.AlignmentFlag.AlignCenter,
-                label,
-            )
-        painter.end()
-
-
 class _PracticeOutputEmptyField(QFrame):
     """Source-field empty state before a practice run produces output."""
 
@@ -1069,17 +824,14 @@ class _PracticeOutputEmptyField(QFrame):
         "idle": (
             "等待沙箱验证",
             "写一小段 Python，再运行验证。debrief 会把输出、退出码和耗时整理成可固化证据。",
-            "代码证据 -> 隔离沙箱 -> 练习固化",
         ),
         "empty": (
             "还没有可运行代码",
             "先补一段最小代码，再让沙箱验证这个概念是否真的跑通。",
-            "输入代码 -> 运行验证 -> 固化概念",
         ),
         "syntax": (
             "先修复语法再运行",
             "当前代码还没有通过静态语法检查，修复后输出区会恢复为沙箱验证入口。",
-            "语法修复 -> 隔离沙箱 -> 练习固化",
         ),
     }
 
@@ -1095,19 +847,6 @@ class _PracticeOutputEmptyField(QFrame):
         root.setContentsMargins(14, 12, 14, 12)
         root.setSpacing(6)
 
-        top = QHBoxLayout()
-        top.setContentsMargins(0, 0, 0, 0)
-        top.setSpacing(9)
-        self._status_node = QLabel("验证待命")
-        self._status_node.setAccessibleName("练习输出状态源节点")
-        self._status_node.setStyleSheet(_source_status_qss())
-        top.addWidget(self._status_node, 0)
-        self._detail = QLabel("代码证据 -> 隔离沙箱 -> 练习固化")
-        self._detail.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 11px; font-family: {theme.FONT_MONO};")
-        top.addWidget(self._detail, 0)
-        top.addStretch(1)
-        root.addLayout(top)
-
         self._title = QLabel("等待沙箱验证")
         self._title.setStyleSheet(
             f"color: {theme.FG}; font-size: 14px; font-weight: 650; "
@@ -1120,9 +859,6 @@ class _PracticeOutputEmptyField(QFrame):
         self._body.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 11px;")
         root.addWidget(self._body)
 
-        self._signal = _PracticeOutputEmptySignal(self)
-        self._signal.hide()
-
         telemetry = QLabel("Python -I   5s · 无网络   stdout / stderr / exit")
         telemetry.setStyleSheet(
             f"color: {theme.FG_FAINT}; font-size: 10px; font-family: {theme.FONT_MONO};"
@@ -1131,10 +867,10 @@ class _PracticeOutputEmptyField(QFrame):
         self.set_mode("idle")
 
     def uses_source_ports(self) -> bool:
-        return True
+        return False
 
     def uses_black_field_lumen(self) -> bool:
-        return self._signal.uses_black_field_lumen()
+        return False
 
     def uses_twinkling_star_specks(self) -> bool:
         return False
@@ -1149,24 +885,13 @@ class _PracticeOutputEmptyField(QFrame):
         return True
 
     def uses_practice_consolidation_route_copy(self) -> bool:
-        return True
-
-    def set_animation_phase(self, phase: float) -> None:
-        self._signal.set_animation_phase(float(phase or 0.0) % 1.0)
+        return False
 
     def set_mode(self, mode: str) -> None:
         mode = mode if mode in self._COPY else "idle"
-        title, body, detail = self._COPY[mode]
+        title, body = self._COPY[mode]
         self._title.setText(title)
         self._body.setText(body)
-        self._detail.setText(detail)
-        self._signal.set_mode(mode)
-        if mode == "syntax":
-            self._status_node.setText("语法待修复")
-            self._status_node.setStyleSheet(_source_status_qss())
-        else:
-            self._status_node.setText("验证待命")
-            self._status_node.setStyleSheet(_source_status_qss())
         self.setAccessibleDescription(f"{title}: {body}")
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
@@ -1520,21 +1245,16 @@ class ExercisePanel(QWidget):
         title_box.addWidget(subtitle)
         head.addLayout(title_box, 1)
 
-        self._runtime_node = QLabel("Python -I")
-        self._runtime_node.setAccessibleName("练习运行时源节点")
-        self._runtime_node.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self._runtime_node.setStyleSheet(_source_node_qss())
-        self._limit_node = QLabel("5s 超时")
-        self._limit_node.setAccessibleName("练习限制源节点")
-        self._limit_node.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self._limit_node.setStyleSheet(_source_node_qss())
+        self._runtime_contract = _PixelLabel(
+            "PYTHON -I / 5S / OFFLINE", scale=1, color=theme.FG_FAINT
+        )
+        self._runtime_contract.setAccessibleName("练习运行协议")
         self._run_state_node = QLabel("待运行")
         self._run_state_node.setAccessibleName("练习运行状态源节点")
         self._run_state_node.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self._run_state_node.setMinimumWidth(62)
-        self._run_state_node.setStyleSheet(_source_node_qss(theme.FG_FAINT))
-        head.addWidget(self._runtime_node)
-        head.addWidget(self._limit_node)
+        self._run_state_node.setMinimumWidth(54)
+        self._run_state_node.setStyleSheet(_inline_state_qss(theme.FG_FAINT))
+        head.addWidget(self._runtime_contract)
         head.addWidget(self._run_state_node)
 
         self._run_btn = _RunCommandButton("运行验证")
@@ -1543,9 +1263,6 @@ class ExercisePanel(QWidget):
         self._run_btn.clicked.connect(self._on_run)
         head.addWidget(self._run_btn)
         v.addWidget(header)
-
-        self._repair_strip = _PracticeRepairStrip()
-        v.addWidget(self._repair_strip)
 
         self._sandbox_bench = _PracticeSandboxBench()
         splitter = QSplitter(Qt.Orientation.Vertical)
@@ -1573,7 +1290,7 @@ class ExercisePanel(QWidget):
         self._output_state_node.setAccessibleName("练习输出状态源节点")
         self._output_state_node.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self._output_state_node.setMinimumWidth(72)
-        self._output_state_node.setStyleSheet(_source_node_qss(theme.FG_FAINT, "#15171A"))
+        self._output_state_node.setStyleSheet(_inline_state_qss(theme.FG_FAINT))
         output_head.addWidget(self._output_state_node)
         output_layout.addLayout(output_head)
 
@@ -1633,6 +1350,9 @@ class ExercisePanel(QWidget):
     def uses_calm_practice_console(self) -> bool:
         return True
 
+    def uses_single_runtime_route(self) -> bool:
+        return True
+
     def showEvent(self, event):  # noqa: N802 - Qt override
         super().showEvent(event)
         self._sync_ambient_timer()
@@ -1649,13 +1369,10 @@ class ExercisePanel(QWidget):
 
     def set_animation_phase(self, phase: float) -> None:
         self._ambient_phase = float(phase or 0.0) % 1.0
-        for child_name in ("_header", "_sandbox_bench", "_repair_strip", "_output_signal"):
+        for child_name in ("_header", "_sandbox_bench", "_output_signal"):
             child = getattr(self, child_name, None)
             if child is not None and hasattr(child, "set_animation_phase"):
                 child.set_animation_phase(self._ambient_phase)
-        output_empty = getattr(self, "_output_empty", None)
-        if output_empty is not None and hasattr(output_empty, "set_animation_phase"):
-            output_empty.set_animation_phase(self._ambient_phase)
         self.update()
 
     def _advance_ambient(self) -> None:
@@ -1744,15 +1461,14 @@ class ExercisePanel(QWidget):
         self._editor.setPlainText(code)
 
     def _on_error_state(self, msg: str) -> None:
-        # Concrete syntax errors get a detail row; valid state already lives in the repair strip.
+        # Concrete syntax errors get a detail row; the shared runtime route carries the state.
         if msg:
             self._last_receipt_code = None
             self._sandbox_bench.set_state("syntax")
-            self._repair_strip.set_status("error", "语法需修复")
             self._run_state_node.setText("需修复")
-            self._run_state_node.setStyleSheet(_source_node_qss(_NODE_WARN, "#15171A"))
+            self._run_state_node.setStyleSheet(_inline_state_qss(_NODE_WARN))
             self._output_state_node.setText("未运行")
-            self._output_state_node.setStyleSheet(_source_node_qss(theme.FG_FAINT, "#15171A"))
+            self._output_state_node.setStyleSheet(_inline_state_qss(theme.FG_FAINT))
             self._output_signal.set_mode("syntax", "语法需修复")
             self._show_output_empty("syntax")
             self._status_bar.setText(msg)
@@ -1772,9 +1488,8 @@ class ExercisePanel(QWidget):
                 return
             self._last_receipt_code = None
             self._sandbox_bench.set_state("ready")
-            self._repair_strip.set_status("ready", "语法正确")
             self._run_state_node.setText("可运行")
-            self._run_state_node.setStyleSheet(_source_node_qss(_NODE_MID, "#15171A"))
+            self._run_state_node.setStyleSheet(_inline_state_qss(_NODE_MID))
             self._output_signal.set_mode("idle", "等待运行")
             self._show_output_empty("idle")
             self._status_bar.clear()
@@ -1787,11 +1502,10 @@ class ExercisePanel(QWidget):
         if not code.strip():
             self._last_receipt_code = None
             self._sandbox_bench.set_state("empty")
-            self._repair_strip.set_status("ready", "等待代码")
             self._run_state_node.setText("待输入")
-            self._run_state_node.setStyleSheet(_source_node_qss(theme.FG_FAINT, "#15171A"))
+            self._run_state_node.setStyleSheet(_inline_state_qss(theme.FG_FAINT))
             self._output_state_node.setText("无代码")
-            self._output_state_node.setStyleSheet(_source_node_qss(theme.FG_FAINT, "#15171A"))
+            self._output_state_node.setStyleSheet(_inline_state_qss(theme.FG_FAINT))
             self._output_signal.set_mode("empty", "等待代码")
             self._show_output_empty("empty")
             return
@@ -1799,11 +1513,10 @@ class ExercisePanel(QWidget):
         if bad:
             self._last_receipt_code = code
             self._sandbox_bench.set_state("blocked")
-            self._repair_strip.set_status("error", "沙箱拦截")
             self._run_state_node.setText("已拦截")
-            self._run_state_node.setStyleSheet(_source_node_qss(_NODE_WARN, "#15171A"))
+            self._run_state_node.setStyleSheet(_inline_state_qss(_NODE_WARN))
             self._output_state_node.setText("沙箱拦截")
-            self._output_state_node.setStyleSheet(_source_node_qss(_NODE_WARN, "#15171A"))
+            self._output_state_node.setStyleSheet(_inline_state_qss(_NODE_WARN))
             self._output_signal.set_mode("blocked", f"禁用关键字 {bad}")
             self._show_output_text()
             self._output.setPlainText(
@@ -1819,11 +1532,10 @@ class ExercisePanel(QWidget):
         self._show_output_text()
         self._output.setPlainText("正在隔离沙箱中运行...")
         self._output_signal.set_mode("running", "沙箱运行中")
-        self._repair_strip.set_status("running", "运行中")
         self._run_state_node.setText("运行中")
-        self._run_state_node.setStyleSheet(_source_node_qss(_NODE_HOT, "#15171A"))
+        self._run_state_node.setStyleSheet(_inline_state_qss(_NODE_HOT))
         self._output_state_node.setText("运行中")
-        self._output_state_node.setStyleSheet(_source_node_qss(_NODE_HOT, "#15171A"))
+        self._output_state_node.setStyleSheet(_inline_state_qss(_NODE_HOT))
         self._run_btn.setEnabled(False)
 
         self._thread = QThread()
@@ -1841,27 +1553,24 @@ class ExercisePanel(QWidget):
         if exit_code == 0 and not stderr:
             self._sandbox_bench.set_state("passed")
             self._output_signal.set_mode("passed", f"通过 · {elapsed_ms}ms")
-            self._repair_strip.set_status("done", f"固化完成 · {elapsed_ms}ms")
             self._run_state_node.setText("已验证")
-            self._run_state_node.setStyleSheet(_source_node_qss(_NODE_HOT, "#15171A"))
+            self._run_state_node.setStyleSheet(_inline_state_qss(_NODE_HOT))
             self._output_state_node.setText("通过")
-            self._output_state_node.setStyleSheet(_source_node_qss(_NODE_HOT, "#15171A"))
+            self._output_state_node.setStyleSheet(_inline_state_qss(_NODE_HOT))
         elif exit_code == -1:
             self._sandbox_bench.set_state("timeout")
             self._output_signal.set_mode("timeout", f"超时 · {elapsed_ms}ms")
-            self._repair_strip.set_status("error", "运行超时")
             self._run_state_node.setText("超时")
-            self._run_state_node.setStyleSheet(_source_node_qss(_NODE_WARN, "#15171A"))
+            self._run_state_node.setStyleSheet(_inline_state_qss(_NODE_WARN))
             self._output_state_node.setText("超时")
-            self._output_state_node.setStyleSheet(_source_node_qss(_NODE_WARN, "#15171A"))
+            self._output_state_node.setStyleSheet(_inline_state_qss(_NODE_WARN))
         else:
             self._sandbox_bench.set_state("failed")
             self._output_signal.set_mode("failed", f"退出码 {exit_code}")
-            self._repair_strip.set_status("error", f"退出码 {exit_code}")
             self._run_state_node.setText("未通过")
-            self._run_state_node.setStyleSheet(_source_node_qss(_NODE_WARN, "#15171A"))
+            self._run_state_node.setStyleSheet(_inline_state_qss(_NODE_WARN))
             self._output_state_node.setText(f"退出码 {exit_code}")
-            self._output_state_node.setStyleSheet(_source_node_qss(_NODE_WARN, "#15171A"))
+            self._output_state_node.setStyleSheet(_inline_state_qss(_NODE_WARN))
         self._run_btn.setEnabled(True)
         self.attempt_finished.emit(code, stdout, stderr, exit_code, elapsed_ms)
         try:
@@ -1874,7 +1583,7 @@ class ExercisePanel(QWidget):
 
     def _show_output_empty(self, mode: str) -> None:
         self._output.clear()
-        self._output_signal.hide()
+        self._output_signal.show()
         self._output_empty.set_mode(mode)
         self._output_stack.setCurrentWidget(self._output_empty)
 
