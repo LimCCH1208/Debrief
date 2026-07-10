@@ -269,7 +269,8 @@ def test_action_dock_rails_respect_reduce_motion(monkeypatch) -> None:
     try:
         assert not strip._timer.isActive()
         assert not rail._timer.isActive()
-        assert not trace._timer.isActive()
+        assert not trace.uses_twinkling_star_specks()
+        assert not trace.uses_rotating_wire_geometry()
     finally:
         strip.hide()
         rail.hide()

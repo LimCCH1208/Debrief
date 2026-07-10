@@ -19,9 +19,11 @@ from debrief.engine.curriculum_planner import CodeRef, Curriculum, LessonDetail,
 from debrief.ui import theme
 from debrief.ui.calendar_panel import CalendarPanel
 from debrief.ui.code_panel import CodePanel
+from debrief.ui.concept_panel import ConceptPanel
 from debrief.ui.curriculum_view import CurriculumView
 from debrief.ui.exercise_placeholder import ExercisePlaceholder
 from debrief.ui.import_issue_dialog import ProjectImportIssueDialog
+from debrief.ui.inline_review_widget import InlineReviewWidget
 from debrief.ui.knowledge_tree_view import KnowledgeTreeView
 from debrief.ui.lesson_page import LessonPage
 from debrief.ui.main_window import MainWindow
@@ -291,6 +293,27 @@ def main() -> None:
     transition = ProjectTransitionOverlay(transition_host)
     transition.begin("/Users/a1-6/Documents/debrief", previous_path="/Users/a1-6/Documents/async-lab")
     render(app, transition_host, "12-project-transition.png", (980, 620))
+
+    concept_empty = ConceptPanel()
+    concept_empty.set_concepts([])
+    render(app, concept_empty, "13-concept-empty.png", (760, 520))
+
+    lesson_empty = LessonPage()
+    lesson_empty.show_empty_state()
+    render(app, lesson_empty, "14-lesson-empty.png", (860, 620))
+
+    lesson_assist = LessonPage()
+    lesson_assist.show_lesson(spec, detail)
+    lesson_assist.show_retry_capped("连续两次验证未通过，先梳理代码证据和概念关系。")
+    render(app, lesson_assist, "15-lesson-assist.png", (860, 620))
+
+    lesson_archive = LessonPage()
+    lesson_archive.show_lesson(spec, detail)
+    lesson_archive.show_archive_transition()
+    render(app, lesson_archive, "16-lesson-archive.png", (860, 620))
+
+    inline_review = InlineReviewWidget()
+    render(app, inline_review, "17-inline-review.png", (760, 420))
 
     with TemporaryDirectory() as temp_dir:
         temp = Path(temp_dir)

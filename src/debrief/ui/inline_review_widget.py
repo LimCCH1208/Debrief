@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import html
-import math
 import re
 
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer, Signal
@@ -13,7 +12,7 @@ from PySide6.QtWidgets import (
 
 from . import theme
 from .agent_discovery_view import _PixelLabel, _draw_pixel_text, _pixel_text_size
-from .visual_helpers import paint_rotating_wire_geometry, paint_twinkling_star_specks
+from .pixel_title import apply_pixel_title
 
 
 _NODE_DIM = "#777F89"
@@ -450,10 +449,10 @@ class _InlineQuestionSourceSlot(QFrame):
         return True
 
     def uses_twinkling_star_specks(self) -> bool:
-        return True
+        return False
 
     def uses_rotating_wire_geometry(self) -> bool:
-        return True
+        return False
 
     def _advance(self) -> None:
         if theme.reduce_motion_enabled():
@@ -488,52 +487,19 @@ class _InlineQuestionSourceSlot(QFrame):
             signal_alpha=27 if active else 10,
             corner=11.0,
         )
-        paint_twinkling_star_specks(
-            painter,
-            rect.adjusted(10, 5, -10, -5),
-            self._phase + 0.17,
-            density=8,
-            tone=tone,
-            signal_alpha=6 if active else 3,
-        )
-
         if rect.width() >= 190:
             glyph = QRectF(rect.right() - 48, rect.top() + 8, 34, rect.height() - 16)
             self._paint_trace_glyph(painter, glyph, tone, active)
-            paint_rotating_wire_geometry(
-                painter,
-                glyph.adjusted(7, 3, -7, -3),
-                self._phase + 0.49,
-                tone=tone,
-                alpha=4 if active else 2,
-            )
         painter.end()
 
     def _paint_trace_glyph(self, painter: QPainter, rect: QRectF, tone: str, active: bool) -> None:
-        points_left: list[QPointF] = []
-        points_right: list[QPointF] = []
-        amp = min(8.5, rect.width() * 0.24)
-        center = rect.center().x()
-        count = 5
-        phase = self._phase if active else 0.0
-        for index in range(count):
-            t = index / (count - 1)
-            y = rect.top() + rect.height() * t
-            x_shift = math.sin(t * math.tau + phase * math.tau + math.pi / 5) * amp
-            points_left.append(QPointF(center - x_shift, y))
-            points_right.append(QPointF(center + x_shift, y))
-
-        painter.setPen(QPen(_tone(tone, 28 if active else 15), 1.0))
-        for index in range(count - 1):
-            painter.drawLine(points_left[index], points_left[index + 1])
-            painter.drawLine(points_right[index], points_right[index + 1])
-            painter.drawLine(points_left[index], points_right[index])
-
-        hot_index = int((phase * count) % count)
-        for index, (left, right) in enumerate(zip(points_left, points_right)):
-            hot = active and index == hot_index
-            _paint_signal_pixel(painter, left, 2.6 if hot else 1.8, _tone(tone, 96 if hot else 46))
-            _paint_signal_pixel(painter, right, 2.6 if hot else 1.8, _tone(tone, 96 if hot else 46))
+        y = rect.center().y()
+        left = rect.left() + 4
+        right = rect.right() - 4
+        painter.setPen(QPen(_tone(tone, 28 if active else 15), 0.8))
+        painter.drawLine(QPointF(left, y), QPointF(right, y))
+        marker_x = left + (right - left) * (self._phase if active else 0.5)
+        _paint_signal_pixel(painter, QPointF(marker_x, y), 3.0 if active else 2.0, _tone(tone, 92 if active else 42))
 
 
 class _InlineReviewSignal(QFrame):
@@ -562,7 +528,7 @@ class _InlineReviewSignal(QFrame):
         copy.setSpacing(2)
         copy.addWidget(_PixelLabel("INLINE REVIEW", scale=1, color=_NODE_DIM))
         self._title = QLabel("段落证据接入中")
-        self._title.setStyleSheet(f"color: {theme.FG}; font-size: 12px; font-weight: 750;")
+        apply_pixel_title(self._title, 11)
         self._detail = QLabel("正在把当前段落、复盘线索和短复盘对齐")
         self._detail.setWordWrap(True)
         self._detail.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 11px;")
@@ -621,10 +587,10 @@ class _InlineReviewSignal(QFrame):
         return True
 
     def uses_twinkling_star_specks(self) -> bool:
-        return True
+        return False
 
     def uses_rotating_wire_geometry(self) -> bool:
-        return True
+        return False
 
     def _advance(self) -> None:
         if theme.reduce_motion_enabled():
@@ -650,23 +616,6 @@ class _InlineReviewSignal(QFrame):
             signal_alpha=22 if self._mode != "error" else 14,
             corner=12.0,
         )
-        tone = _NODE_WARN if self._mode == "error" else _NODE_HOT
-        paint_twinkling_star_specks(
-            painter,
-            rect.adjusted(14, 7, -14, -7),
-            self._phase + 0.24,
-            density=10,
-            tone=tone,
-            signal_alpha=6 if self._mode != "error" else 4,
-        )
-        if rect.width() > 420:
-            paint_rotating_wire_geometry(
-                painter,
-                QRectF(rect.right() - 46, rect.top() + 14, 24, 20),
-                self._phase + 0.37,
-                tone=tone,
-                alpha=4,
-            )
         painter.end()
 
 
@@ -695,10 +644,10 @@ class _InlineReviewSignalPath(QFrame):
         return True
 
     def uses_twinkling_star_specks(self) -> bool:
-        return True
+        return False
 
     def uses_rotating_wire_geometry(self) -> bool:
-        return True
+        return False
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)
@@ -707,32 +656,11 @@ class _InlineReviewSignalPath(QFrame):
         rect = QRectF(self.rect()).adjusted(4, 5, -4, -5)
         floor = rect.adjusted(2, 8, -2, -5)
         self._paint_floor(painter, floor)
-        tone = _NODE_WARN if self._mode == "error" else _NODE_HOT
-        paint_twinkling_star_specks(
-            painter,
-            floor.adjusted(7, 4, -7, -4),
-            self._phase + 0.12,
-            density=6,
-            tone=tone,
-            signal_alpha=4,
-        )
-        paint_rotating_wire_geometry(
-            painter,
-            QRectF(floor.right() - 24, floor.top() + 6, 18, 15),
-            self._phase + 0.53,
-            tone=tone,
-            alpha=3,
-        )
         self._paint_signal(painter, floor)
         painter.end()
 
     def _paint_floor(self, painter: QPainter, floor: QRectF) -> None:
         _paint_source_field(painter, floor, fill_alpha=4, frame_alpha=13, signal_alpha=12, corner=9.0)
-        for index in range(4):
-            t = index / 3
-            x = floor.left() + floor.width() * t
-            painter.setPen(QPen(QColor(255, 255, 255, 8), 0.7))
-            painter.drawLine(QPointF(x, floor.top()), QPointF(x, floor.bottom()))
 
     def _paint_signal(self, painter: QPainter, floor: QRectF) -> None:
         left = floor.left() + 12
@@ -741,22 +669,10 @@ class _InlineReviewSignalPath(QFrame):
         width = max(1.0, right - left)
         points = [QPointF(left + width * i / 2, y) for i in range(3)]
         tone = _NODE_WARN if self._mode == "error" else _NODE_HOT
-        amp = min(7.0, floor.height() * 0.24)
-
         painter.setPen(QPen(QColor(0, 0, 0, 48), 3.0))
         painter.drawLine(QPointF(left, y + 1.6), QPointF(right, y + 1.6))
         painter.setPen(QPen(QColor(255, 255, 255, 28), 1.0))
         painter.drawLine(QPointF(left, y), QPointF(right, y))
-
-        wave_points = []
-        for sample in range(28):
-            t = sample / 27
-            x = left + width * t
-            wave_y = y + math.sin(t * math.tau * 1.4 + self._phase * math.tau) * amp
-            wave_points.append(QPointF(x, wave_y))
-        painter.setPen(QPen(_tone(tone, 70), 1.2))
-        for index in range(len(wave_points) - 1):
-            painter.drawLine(wave_points[index], wave_points[index + 1])
 
         pulse_x = left + width * self._phase
         painter.setPen(QPen(_tone(tone, 72), 1.6))
@@ -812,12 +728,7 @@ class _InlineReviewRecoveryField(QFrame):
         top.addWidget(_PixelLabel("RECOVERY NODE", scale=1, color=_NODE_DIM), 0, Qt.AlignmentFlag.AlignVCenter)
         self._status_node = QLabel("复盘中断")
         self._status_node.setAccessibleName("段落复盘恢复状态源节点")
-        self._status_node.setStyleSheet(
-            f"color: {_NODE_WARN}; background: {theme.FIELD_BG_FAINT_QSS}; "
-            "border: none; border-top: 1px solid rgba(255,255,255,16); "
-            "border-bottom: 1px solid rgba(255,255,255,6); "
-            f"padding: 3px 7px; font-size: 10px; font-weight: 750; font-family: {theme.FONT_MONO};"
-        )
+        apply_pixel_title(self._status_node, 9, color=_NODE_WARN)
         top.addWidget(self._status_node, 0)
         hint = QLabel("段落上下文已保留")
         hint.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 11px; font-family: {theme.FONT_MONO};")
@@ -835,9 +746,9 @@ class _InlineReviewRecoveryField(QFrame):
         copy.setContentsMargins(0, 0, 0, 0)
         copy.setSpacing(5)
 
-        title = QLabel("这次短复盘没有完成")
-        title.setStyleSheet(f"color: {theme.FG}; font-size: 12px; font-weight: 750;")
-        copy.addWidget(title)
+        self._title = QLabel("这次短复盘没有完成")
+        apply_pixel_title(self._title, 11)
+        copy.addWidget(self._title)
 
         self._message = QLabel("未知错误")
         self._message.setWordWrap(True)
@@ -863,10 +774,10 @@ class _InlineReviewRecoveryField(QFrame):
         self.setAccessibleDescription(f"段落复盘中断: {detail}")
 
     def uses_twinkling_star_specks(self) -> bool:
-        return True
+        return False
 
     def uses_rotating_wire_geometry(self) -> bool:
-        return True
+        return False
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)
@@ -874,22 +785,6 @@ class _InlineReviewRecoveryField(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, False)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
         _paint_source_field(painter, rect, fill_alpha=5, frame_alpha=16, signal_alpha=18, corner=12.0)
-        paint_twinkling_star_specks(
-            painter,
-            rect.adjusted(14, 8, -14, -8),
-            0.76,
-            density=12,
-            tone=_NODE_WARN,
-            signal_alpha=4,
-        )
-        if rect.width() > 360:
-            paint_rotating_wire_geometry(
-                painter,
-                QRectF(rect.right() - 42, rect.top() + 12, 24, 20),
-                0.29,
-                tone=_NODE_WARN,
-                alpha=4,
-            )
         painter.end()
 
 
@@ -918,11 +813,11 @@ class InlineReviewWidget(QFrame):
         title_box.setContentsMargins(0, 0, 0, 0)
         title_box.setSpacing(2)
         title_box.addWidget(_PixelLabel("REVIEW CUE", scale=1, color=_NODE_DIM))
-        title = QLabel("段落复盘线索")
-        title.setStyleSheet(f"color: {theme.FG}; font-size: 12px; font-weight: 750;")
+        self._title = QLabel("段落复盘线索")
+        apply_pixel_title(self._title, 12)
         subtitle = QLabel("只围绕当前段落补齐理解，不切走学习现场")
         subtitle.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 11px;")
-        title_box.addWidget(title)
+        title_box.addWidget(self._title)
         title_box.addWidget(subtitle)
         header.addLayout(title_box, 1)
 
@@ -996,29 +891,13 @@ class InlineReviewWidget(QFrame):
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
 
         _paint_source_field(painter, rect, fill_alpha=5, frame_alpha=17, signal_alpha=24, corner=14.0)
-        paint_twinkling_star_specks(
-            painter,
-            rect.adjusted(18, 10, -18, -10),
-            0.42,
-            density=14,
-            tone=_NODE_HOT,
-            signal_alpha=3,
-        )
-        if rect.width() > 520:
-            paint_rotating_wire_geometry(
-                painter,
-                QRectF(rect.right() - 52, rect.top() + 18, 26, 22),
-                0.64,
-                tone=_NODE_MID,
-                alpha=3,
-            )
         painter.end()
 
     def uses_twinkling_star_specks(self) -> bool:
-        return True
+        return False
 
     def uses_rotating_wire_geometry(self) -> bool:
-        return True
+        return False
 
     def _status_qss(self, color: str, background: str) -> str:
         return (

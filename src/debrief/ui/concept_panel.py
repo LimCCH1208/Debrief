@@ -12,7 +12,7 @@ from PySide6.QtWidgets import (
 
 from . import theme
 from .agent_discovery_view import _PixelLabel, _draw_pixel_text
-from .pixel_title import draw_pixel_title
+from .pixel_title import apply_pixel_title, draw_pixel_title
 from .visual_helpers import (
     paint_micro_scene_accents,
     paint_rotating_wire_geometry,
@@ -495,14 +495,11 @@ class _ConceptMetric(QFrame):
 
 
 class _ConceptSeedTrace(QWidget):
-    """Small concept-intake signal for the empty mastery ledger."""
+    """Static concept-intake route for the empty mastery ledger."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
         self._phase = 0.0
-        self._timer = QTimer(self)
-        self._timer.setInterval(58)
-        self._timer.timeout.connect(self._advance)
         self.setMinimumHeight(64)
         self.setMaximumHeight(74)
         self.setAccessibleName("概念证据接入源场")
@@ -513,35 +510,20 @@ class _ConceptSeedTrace(QWidget):
         return True
 
     def uses_twinkling_star_specks(self) -> bool:
-        return True
+        return False
 
     def uses_rotating_wire_geometry(self) -> bool:
-        return True
+        return False
 
     def sizeHint(self) -> QSize:
         return QSize(280, 70)
 
     def showEvent(self, event):  # noqa: N802 - Qt override
         super().showEvent(event)
-        if not theme.reduce_motion_enabled() and not self._timer.isActive():
-            self._timer.start()
-
-    def hideEvent(self, event):  # noqa: N802 - Qt override
-        if self._timer.isActive():
-            self._timer.stop()
-        super().hideEvent(event)
 
     def set_animation_phase(self, phase: float) -> None:
         """Set deterministic animation phase for visual audit screenshots."""
         self._phase = phase % 1.0
-        self.update()
-
-    def _advance(self) -> None:
-        if theme.reduce_motion_enabled():
-            if self._timer.isActive():
-                self._timer.stop()
-            return
-        self._phase = (self._phase + 0.014) % 1.0
         self.update()
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
@@ -550,23 +532,7 @@ class _ConceptSeedTrace(QWidget):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 4.5, -0.5, -4.5)
 
-        _paint_panel_field(painter, rect, fill_alpha=3, frame_alpha=12, signal_alpha=16, corner=10.0)
-        phase = 0.0 if theme.reduce_motion_enabled() else self._phase
-        paint_twinkling_star_specks(
-            painter,
-            rect.adjusted(12.0, 7.0, -12.0, -9.0),
-            phase + 0.12,
-            density=10,
-            tone=theme.ACCENT_CYAN,
-            signal_alpha=9,
-        )
-        paint_rotating_wire_geometry(
-            painter,
-            QRectF(rect.right() - 42.0, rect.top() + 11.0, 24.0, 19.0),
-            phase + 0.24,
-            tone=theme.ACCENT_CYAN,
-            alpha=6,
-        )
+        _paint_panel_field(painter, rect, fill_alpha=2, frame_alpha=9, signal_alpha=12, corner=10.0)
 
         labels = ["代码", "复盘", "索引"]
         tones = [theme.DEBT_MUTED, theme.DEBT_PRIMARY, theme.STATUS_MASTERED]
@@ -575,43 +541,9 @@ class _ConceptSeedTrace(QWidget):
         center_y = rect.center().y() - 4
         points = [QPointF(left + (right - left) * index / 2, center_y) for index in range(3)]
 
-        upper = QPainterPath()
-        lower = QPainterPath()
-        samples = 26
-        rung_points: list[tuple[QPointF, QPointF, float]] = []
-        for index in range(samples + 1):
-            t = index / samples
-            x = left + (right - left) * t
-            taper = math.sin(math.pi * t)
-            wave = math.sin((t * 2.5 + self._phase) * math.pi * 2)
-            amp = rect.height() * 0.15 * (0.45 + taper * 0.55)
-            point_a = QPointF(x, center_y + wave * amp)
-            point_b = QPointF(x, center_y - wave * amp)
-            rung_points.append((point_a, point_b, taper))
-            if index == 0:
-                upper.moveTo(point_a)
-                lower.moveTo(point_b)
-            else:
-                upper.lineTo(point_a)
-                lower.lineTo(point_b)
-
         painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(QPen(QColor(0, 0, 0, 44), 3))
-        painter.drawLine(QPointF(left, center_y + 2), QPointF(right, center_y + 2))
-        painter.setPen(QPen(_alpha(theme.DEBT_PRIMARY, 76), 1.15))
-        painter.drawPath(upper)
-        painter.setPen(QPen(_alpha(theme.DEBT_SECONDARY, 58), 1.15))
-        painter.drawPath(lower)
-        for point_a, point_b, taper in rung_points[3:-3:5]:
-            painter.setPen(QPen(_alpha(theme.DEBT_RISK, int(18 + taper * 34)), 0.9))
-            painter.drawLine(point_a, point_b)
-
-        pulse_t = self._phase
-        pulse_x = left + (right - left) * pulse_t
-        pulse_y = center_y + math.sin((pulse_t * 2.5 + self._phase) * math.pi * 2) * rect.height() * 0.11
-        painter.setPen(QPen(_alpha(theme.DEBT_PRIMARY, 66), 1.4))
-        painter.drawLine(QPointF(max(left, pulse_x - rect.width() * 0.10), pulse_y), QPointF(pulse_x, pulse_y))
-        _paint_signal_pixel(painter, QPointF(pulse_x, pulse_y), 4.2, _alpha(theme.FG, 76))
+        painter.setPen(QPen(QColor(255, 255, 255, 28), 0.8))
+        painter.drawLine(QPointF(left, center_y), QPointF(right, center_y))
 
         font = QFont()
         font.setPointSize(7)
@@ -653,7 +585,7 @@ class _ConceptEmptyState(QFrame):
 
         self._title = QLabel("等待第一条概念证据")
         self._title.setWordWrap(True)
-        self._title.setStyleSheet(f"color: {theme.FG}; font-size: 13px; font-weight: 750;")
+        apply_pixel_title(self._title, 12)
         root.addWidget(self._title)
 
         self._body = QLabel("选中一行代码并生成复盘线索，术语会进入待学、学习中、已掌握账本。")
@@ -676,10 +608,10 @@ class _ConceptEmptyState(QFrame):
         return True
 
     def uses_twinkling_star_specks(self) -> bool:
-        return True
+        return False
 
     def uses_rotating_wire_geometry(self) -> bool:
-        return True
+        return False
 
     def uses_concept_replay_route_copy(self) -> bool:
         return True
@@ -692,15 +624,7 @@ class _ConceptEmptyState(QFrame):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-        _paint_panel_field(painter, rect, fill_alpha=4, frame_alpha=15, signal_alpha=20, corner=13.0)
-        paint_twinkling_star_specks(
-            painter,
-            rect.adjusted(18.0, 16.0, -18.0, -18.0),
-            self._trace._phase + 0.18,
-            density=14,
-            tone=theme.ACCENT_CYAN,
-            signal_alpha=8,
-        )
+        _paint_panel_field(painter, rect, fill_alpha=3, frame_alpha=11, signal_alpha=14, corner=13.0)
         painter.end()
 
 
