@@ -21,7 +21,6 @@ from pygments.token import Token
 
 from . import theme
 from .agent_discovery_view import _PixelLabel
-from .pixel_title import apply_pixel_title
 from .visual_helpers import (
     paint_black_field_lumen,
     paint_code_depth_field,
@@ -1240,7 +1239,10 @@ class _CodeEvidenceIntakeField(QFrame):
 
         self._title = QLabel()
         self._title.setWordWrap(True)
-        apply_pixel_title(self._title, 18, accent_light=True)
+        self._title.setStyleSheet(
+            f"color: {theme.FG}; font-size: 20px; font-weight: 650; "
+            f"font-family: {theme.FONT_UI}; background: transparent;"
+        )
         root.addWidget(self._title)
 
         self._body = QLabel()

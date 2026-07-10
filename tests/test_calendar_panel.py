@@ -103,7 +103,8 @@ def test_calendar_panel_updates_replay_signal(monkeypatch) -> None:
         assert not panel.uses_twinkling_star_specks()
         assert not panel.uses_rotating_wire_geometry()
         assert panel.uses_pixel_title_language()
-        assert panel._title.property("debriefPixelTitle") is True
+        assert panel._pixel_eyebrow.text() == "REPLAY CALENDAR"
+        assert panel._title.property("debriefPixelTitle") is not True
         assert panel.uses_quiet_replay_history_workspace()
         assert not panel._ambient_timer.isActive()
         panel.set_animation_phase(0.37)
@@ -192,7 +193,7 @@ def test_calendar_panel_empty_history_uses_replay_trail_state(monkeypatch) -> No
         assert not panel._empty_trail._signal.uses_rotating_wire_geometry()
         assert panel._empty_trail._signal.uses_quiet_replay_history_workspace()
         assert not panel._empty_trail._signal._timer.isActive()
-        assert panel._empty_trail._title.property("debriefPixelTitle") is True
+        assert panel._empty_trail._title.property("debriefPixelTitle") is not True
         assert panel._active_metric._value.text() == "0"
         assert panel._insight.text() == "第一次复盘完成后，debrief 会把日期、证据片段和总结状态写入轨迹。"
         labels = [child.text() for child in panel._empty_trail.findChildren(QLabel)]

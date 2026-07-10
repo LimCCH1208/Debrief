@@ -20,7 +20,6 @@ from PySide6.QtWidgets import (
 
 from . import theme
 from .agent_discovery_view import _PixelLabel, _draw_pixel_text, _pixel_text_size
-from .pixel_title import apply_pixel_title
 from .visual_helpers import paint_black_field_lumen, paint_rotating_wire_geometry, paint_twinkling_star_specks
 
 
@@ -2204,7 +2203,10 @@ class _CalendarEmptyTrailState(QFrame):
         root.addLayout(top)
 
         self._title = QLabel("等待第一次复盘轨迹")
-        apply_pixel_title(self._title, 16, accent_light=True)
+        self._title.setStyleSheet(
+            f"color: {theme.FG}; font-size: 18px; font-weight: 650; "
+            f"font-family: {theme.FONT_UI}; background: transparent;"
+        )
         root.addWidget(self._title)
 
         body = QLabel("完成一次代码复盘后，日期、证据线索、概念数量和总结状态会沉淀到这里。")
@@ -2274,9 +2276,13 @@ class CalendarPanel(QWidget):
         title_box = QVBoxLayout()
         title_box.setContentsMargins(0, 0, 0, 0)
         title_box.setSpacing(4)
-        title_box.addWidget(_PixelLabel("REPLAY CALENDAR", scale=1, color=theme.FG_FAINT), 0, Qt.AlignmentFlag.AlignLeft)
+        self._pixel_eyebrow = _PixelLabel("REPLAY CALENDAR", scale=1, color=theme.FG_FAINT)
+        title_box.addWidget(self._pixel_eyebrow, 0, Qt.AlignmentFlag.AlignLeft)
         self._title = QLabel("复盘轨迹")
-        apply_pixel_title(self._title, 20, accent_light=True)
+        self._title.setStyleSheet(
+            f"color: {theme.FG}; font-size: 22px; font-weight: 650; "
+            f"font-family: {theme.FONT_UI}; background: transparent;"
+        )
         subtitle = QLabel("把每次复盘沉淀为日期、代码证据与学习节奏")
         subtitle.setStyleSheet(f"background: transparent; color: {theme.FG_DIM}; font-size: 12px;")
         title_box.addWidget(self._title)
@@ -2355,7 +2361,7 @@ class CalendarPanel(QWidget):
         return False
 
     def uses_pixel_title_language(self) -> bool:
-        return bool(self._title.property("debriefPixelTitle"))
+        return self._pixel_eyebrow.text() == "REPLAY CALENDAR"
 
     def uses_quiet_replay_history_workspace(self) -> bool:
         return True

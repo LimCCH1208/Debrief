@@ -68,7 +68,7 @@ def test_code_panel_initial_state_uses_evidence_intake_field(monkeypatch) -> Non
         assert not panel._empty_field.uses_black_field_lumen()
         assert not panel._empty_field.uses_twinkling_star_specks()
         assert not panel._empty_field.uses_rotating_wire_geometry()
-        assert panel._empty_field._title.property("debriefPixelTitle") is True
+        assert panel._empty_field._title.property("debriefPixelTitle") is not True
         assert panel._empty_field.uses_cursor_scale_micro_symbols()
         assert panel._empty_field.uses_evidence_to_replay_route_copy()
         assert panel._route_strip.accessibleName() == "代码证据路径"

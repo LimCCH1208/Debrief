@@ -26,7 +26,6 @@ from PySide6.QtWidgets import (
 
 from . import theme
 from .agent_discovery_view import _PixelLabel, _draw_pixel_text, _pixel_text_size
-from .pixel_title import apply_pixel_title
 
 
 _NODE_DIM = "#777F89"
@@ -774,7 +773,10 @@ class ProjectImportIssueDialog(QDialog):
 
         self._title = QLabel(title)
         self._title.setWordWrap(True)
-        apply_pixel_title(self._title, 17, accent_light=True)
+        self._title.setStyleSheet(
+            f"color: {theme.FG}; font-size: 20px; font-weight: 650; "
+            f"font-family: {theme.FONT_UI}; background: transparent;"
+        )
         copy.addWidget(self._title)
 
         self._detail = QLabel(detail)

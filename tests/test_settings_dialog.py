@@ -151,7 +151,7 @@ def test_settings_dialog_uses_source_field_slots(monkeypatch, tmp_path) -> None:
 
     try:
         assert len(dialog._field_slots) == 5
-        assert dialog._title.property("debriefPixelTitle") is True
+        assert dialog._title.property("debriefPixelTitle") is not True
         assert dialog.uses_settings_black_field()
         assert not dialog.uses_settings_motion_accents()
         assert not dialog.uses_twinkling_star_specks()

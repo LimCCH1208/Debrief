@@ -25,7 +25,7 @@ def test_project_import_issue_dialog_exposes_recovery_path(monkeypatch) -> None:
     try:
         assert dialog.accessibleName() == "项目接入诊断"
         assert dialog._title.text() == "这个文件夹暂时不能复盘"
-        assert dialog._title.property("debriefPixelTitle") is True
+        assert dialog._title.property("debriefPixelTitle") is not True
         assert "代码/文档" in dialog._detail.text()
         assert dialog._path.text() == "/tmp/empty-folder"
         assert dialog._rail.accessibleName() == "项目接入诊断信号"

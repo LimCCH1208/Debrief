@@ -15,7 +15,6 @@ from PySide6.QtWidgets import (
 from ..data.config_store import ConfigManager
 from . import theme
 from .agent_discovery_view import _PixelLabel, _draw_pixel_text, _pixel_text_size
-from .pixel_title import apply_pixel_title
 
 
 _NODE_DIM = "#777F89"
@@ -1055,7 +1054,10 @@ class SettingsDialog(QDialog):
         copy.addWidget(eyebrow)
         self._title = QLabel("把模型链路接到本机项目")
         self._title.setWordWrap(True)
-        apply_pixel_title(self._title, 18, accent_light=True)
+        self._title.setStyleSheet(
+            f"color: {theme.FG}; font-size: 22px; font-weight: 650; "
+            f"font-family: {theme.FONT_UI}; background: transparent;"
+        )
         copy.addWidget(self._title)
         desc = QLabel(
             "API key 只写入本机 config.json。debrief 用这条链路编排复盘路线、校验练习，并复盘当前代码证据。"
@@ -1096,7 +1098,10 @@ class SettingsDialog(QDialog):
         section_head.setContentsMargins(0, 0, 0, 0)
         section_head.setSpacing(10)
         section_title = QLabel("模型服务")
-        apply_pixel_title(section_title, 13)
+        section_title.setStyleSheet(
+            f"color: {theme.FG}; font-size: 14px; font-weight: 650; "
+            f"font-family: {theme.FONT_UI}; background: transparent;"
+        )
         section_head.addWidget(section_title)
         section_head.addWidget(_PixelLabel("LOCAL ROUTER", scale=1, color=_NODE_DIM))
         section_head.addStretch(1)
