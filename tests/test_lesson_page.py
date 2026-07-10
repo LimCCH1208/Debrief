@@ -390,7 +390,8 @@ def test_paragraph_review_command_emits_paragraph(monkeypatch) -> None:
         assert isinstance(widget._review_btn, _ParagraphReviewCommandButton)
         assert widget._review_btn.text() == "复盘这一段"
         assert widget._review_btn.accessibleName() == "复盘这一段内容"
-        assert widget._review_btn.uses_source_port()
+        assert not widget._review_btn.uses_source_port()
+        assert widget._review_btn.uses_unboxed_command_glyph()
         assert widget.uses_hover_reveal_review_command()
         assert not widget._review_btn.isVisible()
         widget._pointer_seen = True
@@ -407,7 +408,7 @@ def test_paragraph_review_command_emits_paragraph(monkeypatch) -> None:
         widget.close()
 
 
-def test_lesson_hint_command_uses_source_port(monkeypatch) -> None:
+def test_lesson_hint_command_uses_unboxed_glyph(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication
 
@@ -419,7 +420,8 @@ def test_lesson_hint_command_uses_source_port(monkeypatch) -> None:
     app.processEvents()
 
     try:
-        assert button.uses_source_port()
+        assert not button.uses_source_port()
+        assert button.uses_unboxed_command_glyph()
         assert button.text() == "卡了? 看提示"
         assert "border: none" in button.styleSheet()
     finally:
@@ -619,7 +621,8 @@ def test_lesson_page_action_dock_emits_lesson_actions(monkeypatch) -> None:
         assert isinstance(page._action_dock._ask_btn, _LessonCommandButton)
         assert page._action_dock._ask_btn.accessibleName() == "继续复盘当前节点证据"
         assert page._action_dock._ask_btn._mode == "ask"
-        assert page._action_dock._ask_btn.uses_source_port()
+        assert not page._action_dock._ask_btn.uses_source_port()
+        assert page._action_dock._ask_btn.uses_unboxed_command_glyph()
         assert page._action_dock._path.uses_source_ports()
         assert "message-circle" not in page._action_dock._ask_btn.styleSheet()
         assert "#2A2E34" not in page._action_dock._ask_btn.styleSheet()
@@ -765,7 +768,8 @@ def test_lesson_page_retry_capped_uses_assist_field(monkeypatch) -> None:
         assert page._assist_field._ask_btn.text() == "梳理思路"
         assert isinstance(page._assist_field._ask_btn, _LessonCommandButton)
         assert page._assist_field._ask_btn.accessibleName() == "复盘卡住的题目与证据"
-        assert page._assist_field._ask_btn.uses_source_port()
+        assert not page._assist_field._ask_btn.uses_source_port()
+        assert page._assist_field._ask_btn.uses_unboxed_command_glyph()
         assert page._assist_field._path.uses_source_ports()
         assert "#FFFFFF" not in page._assist_field._ask_btn.styleSheet()
         assert "white" not in page._assist_field._ask_btn.styleSheet().lower()

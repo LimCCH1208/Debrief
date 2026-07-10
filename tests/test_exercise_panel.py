@@ -90,7 +90,8 @@ def test_exercise_panel_updates_verification_states(monkeypatch) -> None:
         assert panel._editor.uses_dark_viewport()
         assert panel._editor.uses_calm_editor_surface()
         assert isinstance(panel._run_btn, _RunCommandButton)
-        assert panel._run_btn.uses_source_port()
+        assert not panel._run_btn.uses_source_port()
+        assert panel._run_btn.uses_unboxed_command_glyph()
         assert panel._run_btn.accessibleDescription() == "隔离 Python 沙箱中运行当前练习代码"
         assert "rgba(255,255,255,6)" not in panel._run_btn.styleSheet()
         assert "EXERCISE_PRIMARY_QSS" not in panel._run_btn.styleSheet()

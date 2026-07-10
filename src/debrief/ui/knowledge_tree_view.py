@@ -215,6 +215,9 @@ class _ConceptRepairActionButton(QPushButton):
         self.setStyleSheet("QPushButton#conceptRepairActionButton { background: transparent; border: none; }")
 
     def uses_source_port(self) -> bool:
+        return False
+
+    def uses_unboxed_command_glyph(self) -> bool:
         return True
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
@@ -237,15 +240,8 @@ class _ConceptRepairActionButton(QPushButton):
             painter.setBrush(QColor(255, 255, 255, 13))
             painter.drawRect(rect.adjusted(1.0, 1.0, -1.0, -1.0))
 
-        port = QRectF(rect.left() + 7.5, rect.center().y() - 10.5, 21.0, 21.0)
-        _paint_source_port(
-            painter,
-            port,
-            active=engaged,
-            engaged=engaged,
-            tone=_NODE_HOT if enabled else theme.FG_FAINT,
-        )
-        self._paint_arrow(painter, port.center(), enabled)
+        glyph_center = QPointF(rect.left() + 17.0, rect.center().y())
+        self._paint_arrow(painter, glyph_center, enabled)
 
         font = QFont()
         font.setPointSize(10)
@@ -253,7 +249,7 @@ class _ConceptRepairActionButton(QPushButton):
         painter.setFont(font)
         painter.setPen(QColor(theme.FG if enabled else theme.FG_FAINT))
         painter.drawText(
-            QRectF(rect.left() + 34, rect.top() + 8, rect.width() - 42, rect.height() - 12),
+            QRectF(rect.left() + 31, rect.top() + 8, rect.width() - 39, rect.height() - 12),
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
             self.text(),
         )
@@ -287,9 +283,15 @@ class _KnowledgeBackCommandButton(QPushButton):
         self.setStyleSheet("QPushButton { background: transparent; border: none; }")
 
     def uses_source_port(self) -> bool:
+        return False
+
+    def uses_unboxed_command_glyph(self) -> bool:
         return True
 
     def uses_pixel_title_language(self) -> bool:
+        return False
+
+    def uses_system_label_language(self) -> bool:
         return True
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
@@ -312,24 +314,18 @@ class _KnowledgeBackCommandButton(QPushButton):
             painter.setBrush(QColor(255, 255, 255, 12))
             painter.drawRect(rect.adjusted(1.0, 1.0, -1.0, -1.0))
 
-        port = QRectF(rect.left() + 7.0, rect.center().y() - 10.0, 20.0, 20.0)
-        _paint_source_port(
-            painter,
-            port,
-            active=engaged,
-            engaged=engaged,
-            tone=_NODE_HOT if enabled else theme.FG_FAINT,
-        )
-        self._paint_back_glyph(painter, port.center(), enabled)
+        glyph_center = QPointF(rect.left() + 17.0, rect.center().y())
+        self._paint_back_glyph(painter, glyph_center, enabled)
 
-        text_width = max(68, int(rect.width() - 44))
-        draw_pixel_title(
-            painter,
-            QRectF(rect.left() + 33, rect.top() + 11, text_width, rect.height() - 12),
+        font = painter.font()
+        font.setPointSize(10)
+        font.setBold(True)
+        painter.setFont(font)
+        painter.setPen(QColor(_NODE_HOT if engaged else theme.FG if enabled else theme.FG_FAINT))
+        painter.drawText(
+            QRectF(rect.left() + 32, rect.top() + 7, rect.width() - 40, rect.height() - 10),
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
             self.text(),
-            11,
-            color=_NODE_HOT if engaged else theme.FG if enabled else theme.FG_FAINT,
-            accent_light=engaged,
         )
         painter.end()
 

@@ -173,8 +173,10 @@ def test_knowledge_tree_view_updates_concept_signal(monkeypatch) -> None:
         assert not view._summary.isVisible()
         assert isinstance(view._back_btn, _KnowledgeBackCommandButton)
         assert view._back_btn.accessibleName() == "回到代码复盘"
-        assert view._back_btn.uses_source_port()
-        assert view._back_btn.uses_pixel_title_language()
+        assert not view._back_btn.uses_source_port()
+        assert view._back_btn.uses_unboxed_command_glyph()
+        assert not view._back_btn.uses_pixel_title_language()
+        assert view._back_btn.uses_system_label_language()
         assert "message-circle" not in view._back_btn.styleSheet()
         assert "border: 1px solid" not in view._back_btn.styleSheet()
         assert "#30343B" not in view._back_btn.styleSheet()
@@ -234,7 +236,8 @@ def test_knowledge_tree_view_updates_concept_signal(monkeypatch) -> None:
         assert "下一步" in view._inspector.accessibleDescription()
         assert view._inspector._lens._action_button.isEnabled()
         assert isinstance(view._inspector._lens._action_button, _ConceptRepairActionButton)
-        assert view._inspector._lens._action_button.uses_source_port()
+        assert not view._inspector._lens._action_button.uses_source_port()
+        assert view._inspector._lens._action_button.uses_unboxed_command_glyph()
         assert view._inspector._lens._action_button.text() in {"开始练习", "轻复盘"}
         assert view._inspector._lens._action_button.accessibleName() == "开始概念练习"
         assert "#F1F3F5" not in view._inspector._lens._action_button.styleSheet()

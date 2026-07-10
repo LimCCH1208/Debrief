@@ -416,6 +416,9 @@ class _LessonCommandButton(QPushButton):
         self.setStyleSheet("QPushButton { background: transparent; border: none; }")
 
     def uses_source_port(self) -> bool:
+        return False
+
+    def uses_unboxed_command_glyph(self) -> bool:
         return True
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
@@ -452,26 +455,8 @@ class _LessonCommandButton(QPushButton):
             QPointF(min(rect.left() + 74, rect.right() - 18), rect.bottom() - 0.5),
         )
 
-        port = QRectF(rect.left() + 8.0, rect.center().y() - 10.0, 21.0, 20.0)
-        if engaged:
-            painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(255, 255, 255, 4))
-            painter.drawRect(port.adjusted(1.0, 1.0, -1.0, -1.0))
-        corner = 4.2
-        painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(QPen(_tone(theme.FG, 48 if engaged else 22 if enabled else 10), 0.40))
-        painter.drawLine(port.topLeft(), QPointF(port.left() + corner, port.top()))
-        painter.drawLine(port.topLeft(), QPointF(port.left(), port.top() + corner))
-        painter.drawLine(QPointF(port.right() - corner, port.top()), port.topRight())
-        painter.drawLine(port.topRight(), QPointF(port.right(), port.top() + corner))
-        painter.drawLine(QPointF(port.left(), port.bottom() - corner), port.bottomLeft())
-        painter.drawLine(port.bottomLeft(), QPointF(port.left() + corner, port.bottom()))
-        painter.drawLine(QPointF(port.right() - corner, port.bottom()), port.bottomRight())
-        painter.drawLine(port.bottomRight(), QPointF(port.right(), port.bottom() - corner))
-        painter.setPen(QPen(_tone(theme.FG, 20 if engaged else 8 if enabled else 4), 0.30))
-        painter.drawLine(QPointF(port.left() + 4.0, port.center().y()), QPointF(port.right() - 4.0, port.center().y()))
-        painter.drawLine(QPointF(port.center().x(), port.top() + 4.0), QPointF(port.center().x(), port.bottom() - 4.0))
-        self._paint_mode_glyph(painter, port.center(), enabled)
+        glyph_center = QPointF(rect.left() + 18.0, rect.center().y())
+        self._paint_mode_glyph(painter, glyph_center, enabled)
 
         font = painter.font()
         font.setPointSize(10)
@@ -510,11 +495,16 @@ class _LessonCommandButton(QPushButton):
                 QPointF(center.x() - 3.8, center.y() + 4.0),
                 QPointF(center.x() + 4.4, center.y() + 4.0),
             )
-        elif self._mode in {"ask", "assist"}:
-            field = QRectF(center.x() - 4.3, center.y() - 4.0, 8.6, 7.6)
-            painter.drawRect(field)
-            painter.drawLine(QPointF(field.left() + 2.0, center.y()), QPointF(field.right() - 2.0, center.y()))
-            painter.drawLine(QPointF(center.x(), field.top() + 1.8), QPointF(center.x(), field.bottom() - 1.8))
+        elif self._mode == "assist":
+            painter.drawLine(QPointF(center.x() - 4.5, center.y()), QPointF(center.x() - 0.5, center.y()))
+            painter.drawLine(QPointF(center.x() - 0.5, center.y()), QPointF(center.x() + 4.2, center.y() - 3.8))
+            painter.drawLine(QPointF(center.x() - 0.5, center.y()), QPointF(center.x() + 4.2, center.y() + 3.8))
+            painter.drawPoint(QPointF(center.x() + 4.2, center.y() - 3.8))
+            painter.drawPoint(QPointF(center.x() + 4.2, center.y() + 3.8))
+        elif self._mode == "ask":
+            painter.drawLine(QPointF(center.x() - 4.5, center.y()), QPointF(center.x() + 3.8, center.y()))
+            painter.drawLine(QPointF(center.x() + 0.8, center.y() - 3.2), QPointF(center.x() + 4.2, center.y()))
+            painter.drawLine(QPointF(center.x() + 0.8, center.y() + 3.2), QPointF(center.x() + 4.2, center.y()))
         else:
             painter.drawLine(
                 QPointF(center.x() - 4.4, center.y()),
@@ -554,6 +544,9 @@ class _ParagraphReviewCommandButton(QPushButton):
         self.setStyleSheet("QPushButton { background: transparent; border: none; }")
 
     def uses_source_port(self) -> bool:
+        return False
+
+    def uses_unboxed_command_glyph(self) -> bool:
         return True
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
@@ -576,9 +569,8 @@ class _ParagraphReviewCommandButton(QPushButton):
             painter.setBrush(QColor(255, 255, 255, 5))
             painter.drawRect(rect.adjusted(1.0, 1.0, -1.0, -1.0))
 
-        node = QPointF(rect.left() + 16, rect.center().y())
-        _paint_source_port(painter, node, 12.4, theme.FG, active=engaged)
-        self._paint_review_glyph(painter, node, enabled)
+        glyph_center = QPointF(rect.left() + 16, rect.center().y())
+        self._paint_review_glyph(painter, glyph_center, enabled)
 
         font = painter.font()
         font.setPointSize(9)
@@ -608,10 +600,9 @@ class _ParagraphReviewCommandButton(QPushButton):
         pen.setJoinStyle(Qt.PenJoinStyle.MiterJoin)
         painter.setPen(pen)
         painter.setBrush(Qt.BrushStyle.NoBrush)
-        field = QRectF(center.x() - 4.2, center.y() - 3.6, 8.4, 7.2)
-        painter.drawRect(field)
-        painter.drawLine(QPointF(field.left() + 2.0, center.y()), QPointF(field.right() - 2.0, center.y()))
-        painter.drawLine(QPointF(center.x(), field.top() + 1.7), QPointF(center.x(), field.bottom() - 1.7))
+        painter.drawLine(QPointF(center.x() - 4.2, center.y() - 3.2), QPointF(center.x() + 3.8, center.y() - 3.2))
+        painter.drawLine(QPointF(center.x() - 4.2, center.y()), QPointF(center.x() + 2.2, center.y()))
+        painter.drawLine(QPointF(center.x() - 4.2, center.y() + 3.2), QPointF(center.x() + 0.8, center.y() + 3.2))
         painter.restore()
 
 
@@ -627,6 +618,9 @@ class _LessonHintCommandButton(QPushButton):
         self.setStyleSheet("QPushButton { background: transparent; border: none; }")
 
     def uses_source_port(self) -> bool:
+        return False
+
+    def uses_unboxed_command_glyph(self) -> bool:
         return True
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
@@ -649,9 +643,8 @@ class _LessonHintCommandButton(QPushButton):
             painter.setBrush(QColor(255, 255, 255, 4))
             painter.drawRect(rect.adjusted(1.0, 1.0, -1.0, -1.0))
 
-        node = QPointF(rect.left() + 16, rect.center().y())
-        _paint_source_port(painter, node, 12.2, theme.FG_DIM, active=engaged)
-        self._paint_hint_glyph(painter, node, enabled)
+        glyph_center = QPointF(rect.left() + 16, rect.center().y())
+        self._paint_hint_glyph(painter, glyph_center, enabled)
 
         font = painter.font()
         font.setPointSize(9)
@@ -677,17 +670,14 @@ class _LessonHintCommandButton(QPushButton):
         pen.setJoinStyle(Qt.PenJoinStyle.MiterJoin)
         painter.setPen(pen)
         painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.drawLine(QPointF(center.x() - 3.8, center.y() - 4.0), QPointF(center.x() + 3.8, center.y() - 4.0))
-        painter.drawLine(QPointF(center.x() + 3.8, center.y() - 4.0), QPointF(center.x() + 3.8, center.y() + 1.8))
-        painter.drawLine(QPointF(center.x() + 3.8, center.y() + 1.8), QPointF(center.x() - 3.8, center.y() + 1.8))
-        painter.drawLine(QPointF(center.x() - 3.8, center.y() + 1.8), QPointF(center.x() - 3.8, center.y() - 1.2))
-        painter.drawLine(
-            QPointF(center.x() - 2.2, center.y() + 2.8),
-            QPointF(center.x() + 2.2, center.y() + 2.8),
-        )
-        painter.drawLine(
-            QPointF(center.x() - 1.4, center.y() + 4.2),
-            QPointF(center.x() + 1.4, center.y() + 4.2),
+        font = painter.font()
+        font.setPointSize(10)
+        font.setBold(True)
+        painter.setFont(font)
+        painter.drawText(
+            QRectF(center.x() - 7, center.y() - 8, 14, 16),
+            Qt.AlignmentFlag.AlignCenter,
+            "?",
         )
         painter.restore()
 

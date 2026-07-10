@@ -485,6 +485,9 @@ class _RunCommandButton(QPushButton):
         self.setStyleSheet("QPushButton { background: transparent; border: none; }")
 
     def uses_source_port(self) -> bool:
+        return False
+
+    def uses_unboxed_command_glyph(self) -> bool:
         return True
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
@@ -513,9 +516,8 @@ class _RunCommandButton(QPushButton):
             painter.setBrush(QColor(255, 255, 255, 7))
             painter.drawRect(rect.adjusted(1.0, 1.0, -1.0, -1.0))
 
-        port = QRectF(rect.left() + 8.0, rect.center().y() - 9.5, 19.0, 19.0)
-        _paint_source_port(painter, port, active=engaged, engaged=engaged, tone=_NODE_HOT if enabled else theme.FG_FAINT)
-        self._paint_run_glyph(painter, port.center(), enabled)
+        glyph_center = QPointF(rect.left() + 17.5, rect.center().y())
+        self._paint_run_glyph(painter, glyph_center, enabled)
 
         font = painter.font()
         font.setPointSize(10)

@@ -38,7 +38,8 @@ def test_predict_output_widget_feedback_lifecycle(monkeypatch) -> None:
         assert widget._type_node.accessibleName() == "例题类型源节点"
         assert widget._grade_node.accessibleName() == "例题判分源节点"
         assert widget._submit_btn.accessibleName() == "提交例题答案"
-        assert widget._submit_btn.uses_source_port()
+        assert not widget._submit_btn.uses_source_port()
+        assert widget._submit_btn.uses_unboxed_command_glyph()
         assert "#FFFFFF" not in widget._submit_btn.styleSheet()
         assert "white" not in widget._submit_btn.styleSheet().lower()
         assert widget._code_view.accessibleName() == "例题代码证据视口"
