@@ -170,6 +170,7 @@ def test_knowledge_tree_view_updates_concept_signal(monkeypatch) -> None:
         assert view._overview.uses_pixel_title_language()
         assert view._overview.minimumHeight() >= 110
         assert view._summary.objectName() == "knowledgeHeroSummary"
+        assert not view._summary.isVisible()
         assert isinstance(view._back_btn, _KnowledgeBackCommandButton)
         assert view._back_btn.accessibleName() == "回到代码复盘"
         assert view._back_btn.uses_source_port()
@@ -181,6 +182,9 @@ def test_knowledge_tree_view_updates_concept_signal(monkeypatch) -> None:
         assert "1 个已固化" in view._overview.accessibleDescription()
         assert "当前焦点" in view._overview.accessibleDescription()
         assert "练后结果" in view._overview.accessibleDescription()
+        overview_rect = QRectF(view._overview.rect()).adjusted(0.5, 1.5, -0.5, -1.5)
+        signal_rail = view._overview._signal_rail_layout(overview_rect)
+        assert signal_rail.right() <= view._back_btn.geometry().left() - 8
         _, practice_label, practice_title = view._overview._outcome_trace_layout(QRectF(0, 0, 960, 162))
         assert practice_title.top() - practice_label.bottom() >= 12
         assert view._repair_stage.accessibleName() == "概念复盘舞台"

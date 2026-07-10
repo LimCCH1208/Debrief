@@ -552,7 +552,7 @@ class _KnowledgeOverview(QFrame):
         domains: int,
         rate: int,
     ) -> None:
-        rail = QRectF(rect.left() + rect.width() * 0.52, rect.top() + 54, rect.width() * 0.43, rect.height() - 72)
+        rail = self._signal_rail_layout(rect)
         left = rail.left() + 8
         right = rail.right() - 8
         span = max(1.0, right - left)
@@ -597,6 +597,11 @@ class _KnowledgeOverview(QFrame):
             focus_x = left + span * active_index / (len(steps) - 1)
             painter.setPen(QPen(QColor(255, 255, 255, 38), 0.58))
             painter.drawLine(QPointF(focus_x, rail.bottom() - 2), QPointF(focus_x, rect.bottom() - 11))
+
+    def _signal_rail_layout(self, rect: QRectF) -> QRectF:
+        left = rect.left() + rect.width() * 0.52
+        right = rect.right() - 212.0
+        return QRectF(left, rect.top() + 54, max(1.0, right - left), rect.height() - 72)
 
 
 class _ConceptSignalStrip(QFrame):
@@ -1831,7 +1836,10 @@ class KnowledgeTreeView(QWidget):
             f"border-bottom: 1px solid rgba(174,231,255,4); padding: 6px 9px; "
             f"font-size: 12px; font-family: {theme.FONT_MONO}; }}"
         )
-        hero_controls.addWidget(self._summary, 0, Qt.AlignmentFlag.AlignTop)
+        # Metrics are already drawn by _KnowledgeOverview. Keep this label as
+        # the state mirror used by callers and accessibility tests, but do not
+        # duplicate it visibly over the signal rail.
+        self._summary.hide()
 
         self._back_btn = _KnowledgeBackCommandButton("回到代码复盘")
         self._back_btn.clicked.connect(self.back_to_main.emit)

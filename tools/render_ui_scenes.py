@@ -11,7 +11,7 @@ from tempfile import TemporaryDirectory
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 os.environ.setdefault("DEBRIEF_REDUCE_MOTION", "1")
 
-from PySide6.QtCore import QEvent
+from PySide6.QtCore import QEvent, Qt
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QWidget
 
@@ -64,6 +64,7 @@ def render(
     widget.repaint()
     widget.grab().save(str(OUTPUT / name))
     if close:
+        widget.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose, True)
         widget.close()
         QApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
         app.processEvents()
@@ -190,11 +191,8 @@ def main() -> None:
 
     curriculum = CurriculumView()
     curriculum.set_curriculum(curriculum_fixture(spec, detail))
-    render(app, curriculum, "01-curriculum-segments.png", (1400, 920))
-
-    curriculum_narrow = CurriculumView()
-    curriculum_narrow.set_curriculum(curriculum_fixture(spec, detail))
-    render(app, curriculum_narrow, "01b-curriculum-narrow.png", (1040, 760))
+    render(app, curriculum, "01-curriculum-segments.png", (1400, 920), close=False)
+    render(app, curriculum, "01b-curriculum-narrow.png", (1040, 760))
 
     curriculum_recovery = CurriculumView()
     curriculum_recovery.set_curriculum(curriculum_fixture(spec, detail))
@@ -206,19 +204,22 @@ def main() -> None:
 
     lesson = LessonPage()
     lesson.show_lesson(spec, detail)
-    render(app, lesson, "02-lesson-segments.png", (1120, 820))
+    render(app, lesson, "02-lesson-segments.png", (1120, 820), close=False)
+    render(app, lesson, "02b-lesson-narrow.png", (860, 720), close=False)
 
-    lesson_narrow = LessonPage()
-    lesson_narrow.show_lesson(spec, detail)
-    render(app, lesson_narrow, "02b-lesson-narrow.png", (860, 720))
+    lesson.show_archive_transition()
+    render(app, lesson, "16-lesson-archive.png", (860, 620), close=False)
+
+    lesson.show_lesson(spec, detail)
+    app.processEvents()
+    QTest.qWait(40)
+    lesson.show_retry_capped("连续两次验证未通过，先梳理代码证据和概念关系。")
+    render(app, lesson, "15-lesson-assist.png", (860, 620))
 
     knowledge = KnowledgeTreeView()
     knowledge.load_data(_KnowledgeWindow())
-    render(app, knowledge, "03-concept-segments.png", (1400, 850))
-
-    knowledge_narrow = KnowledgeTreeView()
-    knowledge_narrow.load_data(_KnowledgeWindow())
-    render(app, knowledge_narrow, "03b-concept-narrow.png", (1040, 760))
+    render(app, knowledge, "03-concept-segments.png", (1400, 850), close=False)
+    render(app, knowledge, "03b-concept-narrow.png", (1040, 760))
 
     calendar = CalendarPanel()
     calendar.set_activity(
@@ -325,16 +326,6 @@ def main() -> None:
     lesson_empty.show_empty_state()
     render(app, lesson_empty, "14-lesson-empty.png", (860, 620))
 
-    lesson_assist = LessonPage()
-    lesson_assist.show_lesson(spec, detail)
-    lesson_assist.show_retry_capped("连续两次验证未通过，先梳理代码证据和概念关系。")
-    render(app, lesson_assist, "15-lesson-assist.png", (860, 620))
-
-    lesson_archive = LessonPage()
-    lesson_archive.show_lesson(spec, detail)
-    lesson_archive.show_archive_transition()
-    render(app, lesson_archive, "16-lesson-archive.png", (860, 620))
-
     inline_review = InlineReviewWidget()
     render(app, inline_review, "17-inline-review.png", (760, 420))
 
@@ -348,25 +339,31 @@ def main() -> None:
     calendar_empty.set_activity([])
     render(app, calendar_empty, "20-calendar-empty.png", (1180, 720))
 
-    practice_waiting = ExercisePanel()
-    practice_waiting.set_code("async def fetch_trace():\n    return await load_trace()\n")
-    render(app, practice_waiting, "21-practice-waiting.png", (980, 760))
+    practice = ExercisePanel()
+    practice.set_code("async def fetch_trace():\n    return await load_trace()\n")
+    render(app, practice, "21-practice-waiting.png", (980, 760), close=False)
 
-    practice_running = ExercisePanel()
-    practice_running.set_code("print('review route')\n")
-    practice_running._sandbox_bench.set_state("running")
-    practice_running._show_output_text()
-    practice_running._output.setPlainText("正在隔离沙箱中运行...")
-    practice_running._output_signal.set_mode("running", "沙箱运行中")
-    practice_running._repair_strip.set_status("running", "运行中")
-    practice_running._run_state_node.setText("运行中")
-    practice_running._output_state_node.setText("运行中")
-    render(app, practice_running, "22-practice-running.png", (980, 760))
+    practice.set_code("import time\ntime.sleep(0.4)\nprint('review route')\n")
+    app.processEvents()
+    practice._sandbox_bench.set_state("running")
+    practice._show_output_text()
+    practice._output.setPlainText("正在隔离沙箱中运行...")
+    practice._output_signal.set_mode("running", "沙箱运行中")
+    practice._repair_strip.set_status("running", "运行中")
+    practice._run_state_node.setText("运行中")
+    practice._output_state_node.setText("运行中")
+    practice._run_btn.setEnabled(False)
+    render(app, practice, "22-practice-running.png", (980, 760), close=False)
 
-    practice_done = ExercisePanel()
-    practice_done.set_code("print('review route')\n")
-    practice_done._on_done(0, "review route\n", "", 24)
-    render(app, practice_done, "23-practice-done.png", (980, 760))
+    practice._on_run()
+    for _ in range(100):
+        app.processEvents()
+        if practice._thread is None:
+            break
+        QTest.qWait(10)
+    QTest.qWait(100)
+    app.processEvents()
+    render(app, practice, "23-practice-done.png", (980, 760))
 
     navigation = AppNavigationRail()
     navigation.set_project_context("async-lab")
