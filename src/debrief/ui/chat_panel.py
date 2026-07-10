@@ -19,7 +19,6 @@ from PySide6.QtWidgets import (
 from . import theme
 from .agent_discovery_view import _PixelLabel, _draw_pixel_text, _pixel_text_size
 from .explanation_card import ExplanationField
-from .pixel_title import draw_pixel_title
 from .visual_helpers import (
     paint_black_field_lumen,
     paint_micro_scene_accents,
@@ -1090,12 +1089,14 @@ class _ChatRepairLens(QWidget):
             color=QColor(theme.FG_FAINT),
         )
         title = f"复盘第 {self._line} 行" if has_context else "选择代码证据"
-        draw_pixel_title(
-            painter,
+        title_font = QFont(theme.FONT_UI.split(",")[0].strip(' "'), 15)
+        title_font.setWeight(QFont.Weight.DemiBold)
+        painter.setFont(title_font)
+        painter.setPen(QColor(theme.FG))
+        painter.drawText(
             QRectF(rect.left() + 12, rect.top() + 28, rect.width() - 24, 30),
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
             title,
-            15,
-            accent_light=has_context,
         )
         body = (
             _shorten(self._line_text or "这一行代码会成为复盘证据。", 64)

@@ -45,7 +45,7 @@ def test_concept_panel_ledger_counts_and_signals(monkeypatch) -> None:
         assert not panel._empty_state._trace.uses_twinkling_star_specks()
         assert not panel._empty_state._trace.uses_rotating_wire_geometry()
         assert panel._empty_state._title.text() == "等待第一条概念证据"
-        assert panel._empty_state._title.property("debriefPixelTitle") is True
+        assert panel._empty_state._title.property("debriefPixelTitle") is not True
         assert "代码证据 → 复盘路线 → 可复习索引" in panel._empty_state._detail.text()
         assert "复盘线索" in panel._empty_state._body.text()
         assert panel._empty_state.uses_concept_replay_route_copy()

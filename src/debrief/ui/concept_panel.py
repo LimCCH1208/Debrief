@@ -12,7 +12,6 @@ from PySide6.QtWidgets import (
 
 from . import theme
 from .agent_discovery_view import _PixelLabel, _draw_pixel_text
-from .pixel_title import apply_pixel_title, draw_pixel_title
 from .visual_helpers import (
     paint_micro_scene_accents,
     paint_rotating_wire_geometry,
@@ -585,7 +584,10 @@ class _ConceptEmptyState(QFrame):
 
         self._title = QLabel("等待第一条概念证据")
         self._title.setWordWrap(True)
-        apply_pixel_title(self._title, 12)
+        self._title.setStyleSheet(
+            f"color: {theme.FG}; font-size: 13px; font-weight: 650; "
+            f"font-family: {theme.FONT_UI}; background: transparent;"
+        )
         root.addWidget(self._title)
 
         self._body = QLabel("选中一行代码并生成复盘线索，术语会进入待学、学习中、已掌握账本。")
@@ -688,13 +690,14 @@ class _ConceptListItemDelegate(QStyledItemDelegate):
         meta_rect = QRectF(text_left, rect.top() + 29, rect.width() - 64 - right_width, 14)
 
         display_name = name if len(name) <= 14 else f"{name[:13]}…"
-        draw_pixel_title(
-            painter,
+        title_font = QFont(theme.FONT_UI.split(",")[0].strip(' "'), 10)
+        title_font.setWeight(QFont.Weight.DemiBold if selected else QFont.Weight.Medium)
+        painter.setFont(title_font)
+        painter.setPen(QColor(theme.FG if selected else "#E4E6EB"))
+        painter.drawText(
             title_rect,
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
             display_name,
-            10,
-            color=theme.FG if selected else "#E4E6EB",
-            accent_light=selected,
         )
 
         meta = " · ".join(part for part in (kind, loc) if part) or "等待代码证据"
