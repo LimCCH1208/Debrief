@@ -259,6 +259,9 @@ def test_day_summary_dialog_exposes_replay_evidence(monkeypatch) -> None:
 
     try:
         assert dialog.accessibleName() == "单日复盘详情"
+        assert dialog.uses_pixel_day_title()
+        assert dialog._header.text() == "2026-07-03"
+        assert dialog._header.accessibleName() == "复盘日期 2026-07-03"
         assert dialog._day_metric_rail.accessibleName() == "单日复盘摘要索引带"
         assert "42 条证据片段" in dialog._day_metric_rail.accessibleDescription()
         assert "3 个复盘段落" in dialog._day_metric_rail.accessibleDescription()
@@ -388,6 +391,7 @@ def test_day_summary_dialog_error_state_is_text_backed(monkeypatch) -> None:
     try:
         assert dialog._summary_state.text() == "生成中断"
         assert dialog._header.text() == "2026-07-03"
+        assert dialog.uses_pixel_day_title()
         assert dialog._header.isVisible()
         assert dialog._meta.text() == "3 个复盘段落 · 42 条证据片段"
         assert dialog._meta.isVisible()

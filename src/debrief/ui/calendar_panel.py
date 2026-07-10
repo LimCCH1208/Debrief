@@ -1708,8 +1708,9 @@ class DaySummaryDialog(QDialog):
         title_box.setContentsMargins(0, 0, 0, 0)
         title_box.setSpacing(3)
         self._eyebrow = _PixelLabel("DAY REPLAY", scale=1, color=theme.FG_FAINT)
-        self._header = QLabel(date_str)
-        self._header.setStyleSheet(f"font-size: 20px; font-weight: 760; color: {theme.FG};")
+        self._header = _PixelLabel(date_str, scale=3, color=theme.FG)
+        self._header.set_lit(True)
+        self._header.setAccessibleName(f"复盘日期 {date_str}")
         self._meta = QLabel("等待复盘证据")
         self._meta.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 12px;")
         title_box.addWidget(self._eyebrow)
@@ -1777,6 +1778,13 @@ class DaySummaryDialog(QDialog):
         btns.addWidget(self._close_btn)
         v.addLayout(btns)
 
+    def uses_pixel_day_title(self) -> bool:
+        return (
+            isinstance(self._header, _PixelLabel)
+            and self._header.uses_ide_lit_pixel_title()
+            and self._header.uses_luminous_pixel_title()
+        )
+
     def set_meta(self, sessions: int, messages: int) -> None:
         self._meta.setText(f"{sessions} 个复盘段落 · {messages} 条证据片段")
         self._session_metric.set_value(str(sessions))
@@ -1792,7 +1800,7 @@ class DaySummaryDialog(QDialog):
         )
 
     def _refresh_header_context(self) -> None:
-        self._hero.update()
+        self._hero.repaint()
         for widget in (
             self._eyebrow,
             self._header,
@@ -1804,7 +1812,7 @@ class DaySummaryDialog(QDialog):
             self._summary_metric,
             self._day_strip,
         ):
-            widget.update()
+            widget.repaint()
 
     def set_summary(self, text: str) -> None:
         if not text:
