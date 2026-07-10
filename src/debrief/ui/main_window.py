@@ -19,13 +19,13 @@ from ..app.chat_controller import ChatController
 from ..app.curriculum_controller import CurriculumController
 from ..app.import_controller import ImportController
 from ..app.workers import (
-    CurriculumSkeletonWorker, DailySummaryWorker, DebtWorker,
+    AgentScanWorker, CurriculumSkeletonWorker, DailySummaryWorker, DebtWorker,
     ImportWorker, TaglineWorker,
 )
 from ..core.llm_router import LLMConfig, LLMRouter
 from ..data.config_store import ConfigManager
 from ..data.db import DB
-from ..engine import agent_icons, agent_discovery, project_namer
+from ..engine import project_namer
 from ..util.line_context import LineContext
 from . import theme
 from .agent_discovery_view import AgentDiscoveryView
@@ -294,7 +294,10 @@ class MainWindow(QMainWindow):
         self._lesson_workers: dict[str, QThread] = {}
         self._grade_workers: dict[str, QThread] = {}
 
-        # 异步扫 agent 填卡片 (启动一瞬别卡)
+        self._agent_scan_worker: AgentScanWorker | None = None
+        self._closing = False
+
+        # 首帧绘制完成后再启动后台扫描，避免 Mac 启动时窗口假死。
         QTimer.singleShot(50, self._refresh_agents)
 
         # 启动显示项目记忆入口，历史项目仍由 agent 来源分组呈现.
@@ -559,23 +562,26 @@ class MainWindow(QMainWindow):
     # ------------------ v0.3: 我的 agent 入口 ------------------
 
     def _refresh_agents(self) -> None:
-        """后台扫 5 家 agent 填卡片. 注: 内部 IO, 但都是 ~/.claude 级目录, 总和 <100ms."""
-        try:
-            # force=True 保证每次启动都重新解析最新 logo (assets/agents/ 改动会被及时反映)
-            icons = agent_icons.ensure_all_icons(force=True)
-        except Exception:
-            logger.exception("agent_icons 生成失败")
-            icons = {}
-        try:
-            agents = agent_discovery.discover_all(icons)
-        except Exception:
-            logger.exception("agent_discovery 失败")
-            agents = []
+        """Start local Agent discovery without blocking the Qt UI thread."""
+        if self._closing:
+            return
+        if self._agent_scan_worker and self._agent_scan_worker.isRunning():
+            return
+        self._agent_scan_worker = AgentScanWorker()
+        self._agent_scan_worker.finished_ok.connect(self._on_agents_discovered)
+        self._agent_scan_worker.finished_err.connect(self._on_agent_scan_failed)
+        self._agent_scan_worker.start()
+
+    def _on_agents_discovered(self, agents: list) -> None:
         self._agent_view.set_agents(agents)
         total = sum(a.project_count for a in agents)
         logger.info("agent 扫描: {} 家 / {} 个项目", len(agents), total)
         # 后台让 LLM 给没缓存的项目起中文标签
         self._kick_off_tagline_worker()
+
+    def _on_agent_scan_failed(self, error: str) -> None:
+        logger.error("agent_discovery 失败: {}", error)
+        self._agent_view.set_agents([])
 
     def _kick_off_tagline_worker(self) -> None:
         """收集所有项目路径, 跳掉已缓存的, 剩下喂给 TaglineWorker."""
@@ -599,6 +605,30 @@ class MainWindow(QMainWindow):
 
     def _on_tagline_done(self, path: str, tagline: str) -> None:
         self._agent_view.apply_taglines({path: tagline})
+
+    def shutdown_startup_workers(self, wait_ms: int = 5000) -> bool:
+        """Cancel startup workers before Qt releases their QThread objects."""
+        workers = (self._agent_scan_worker, self._tagline_worker)
+        for worker in workers:
+            if worker is None or not worker.isRunning():
+                continue
+            request_stop = getattr(worker, "request_stop", None)
+            if callable(request_stop):
+                request_stop()
+            else:
+                worker.requestInterruption()
+
+        all_stopped = True
+        for worker in workers:
+            if worker is not None and worker.isRunning() and not worker.wait(wait_ms):
+                logger.warning("{} 未在退出时限内停止", type(worker).__name__)
+                all_stopped = False
+        return all_stopped
+
+    def closeEvent(self, event) -> None:  # noqa: N802 - Qt override
+        self._closing = True
+        self.shutdown_startup_workers()
+        super().closeEvent(event)
 
     def _show_agent_view(self) -> None:
         self._agent_view.show_overview()

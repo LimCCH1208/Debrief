@@ -13,7 +13,7 @@ from PySide6.QtCore import QThread, Signal
 from loguru import logger
 
 from ..engine import (
-    concept_extractor, conversation_parser,
+    agent_discovery, agent_icons, concept_extractor, conversation_parser,
     daily_summary, knowledge_debt, project_namer, project_scanner,
 )
 from ..util.async_worker import AsyncWorker
@@ -21,6 +21,25 @@ from ..util.async_worker import AsyncWorker
 if TYPE_CHECKING:
     from ..core.llm_router import LLMRouter
     from ..data.db import DB
+
+
+class AgentScanWorker(QThread):
+    """Prepare agent icons and discover local projects without blocking first paint."""
+    finished_ok = Signal(list)
+    finished_err = Signal(str)
+
+    def run(self) -> None:
+        try:
+            icons = agent_icons.ensure_all_icons(force=False)
+            if self.isInterruptionRequested():
+                return
+            agents = agent_discovery.discover_all(icons)
+            if self.isInterruptionRequested():
+                return
+            self.finished_ok.emit(agents)
+        except Exception as e:
+            logger.exception("agent 扫描失败")
+            self.finished_err.emit(str(e))
 
 
 class ImportWorker(QThread):
@@ -75,6 +94,8 @@ class TaglineWorker(AsyncWorker):
 
     async def _work(self) -> None:
         for path in self._paths:
+            if self.isInterruptionRequested():
+                break
             try:
                 tag = await project_namer.summarize_and_cache(self._router, path)
             except Exception:

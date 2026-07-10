@@ -42,21 +42,43 @@ class AsyncWorker(QThread):
     def _on_err(self, error: Exception) -> None:
         raise NotImplementedError("AsyncWorker 子类必须实现 _on_err(error)")
 
+    def request_stop(self) -> None:
+        """Cooperatively cancel the active asyncio task from the Qt thread."""
+        self.requestInterruption()
+        loop = getattr(self, "_async_loop", None)
+        task = getattr(self, "_async_task", None)
+        if loop is None or task is None or loop.is_closed() or task.done():
+            return
+        try:
+            loop.call_soon_threadsafe(task.cancel)
+        except RuntimeError:
+            # The worker may finish between the state check and this callback.
+            pass
+
     # ----- Qt 入口, 子类一般不要覆盖 -----
     def run(self) -> None:
+        if self.isInterruptionRequested():
+            return
         try:
             loop = asyncio.new_event_loop()
+            self._async_loop = loop
             asyncio.set_event_loop(loop)
             try:
-                result = loop.run_until_complete(self._work())
+                task = loop.create_task(self._work())
+                self._async_task = task
+                result = loop.run_until_complete(task)
                 self._on_ok(result)
+            except asyncio.CancelledError:
+                logger.info("AsyncWorker {} 已取消", type(self).__name__)
             finally:
+                self._async_task = None
                 # 先 shutdown async generators 再 close, 避免 "Task pending" warning
                 try:
                     loop.run_until_complete(loop.shutdown_asyncgens())
                 except Exception:
                     pass
                 loop.close()
+                self._async_loop = None
         except Exception as e:
             logger.exception("AsyncWorker {} 失败", type(self).__name__)
             try:

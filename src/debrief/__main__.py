@@ -104,7 +104,12 @@ def main() -> int:
         # 延迟 200ms 让窗口先 paint, 再触发导入
         QTimer.singleShot(200, lambda: win._import_project(target))
 
-    return app.exec()
+    try:
+        return app.exec()
+    finally:
+        # QThread objects must outlive their running tasks. In particular, the
+        # startup project-index worker may still be inside a network request.
+        win.shutdown_startup_workers()
 
 
 if __name__ == "__main__":
