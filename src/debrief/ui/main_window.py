@@ -678,6 +678,7 @@ class MainWindow(QMainWindow):
     def _generate_summary_for(self, date_str: str, day_messages: list[dict], dlg) -> None:
         dlg.set_generating()
         worker = DailySummaryWorker(self._router, date_str, day_messages)
+        worker.progress.connect(dlg.apply_generation_progress)
         worker.finished_ok.connect(lambda s: self._on_daily_ok(date_str, s, day_messages, dlg))
         worker.finished_err.connect(lambda e: dlg.set_error(e))
         worker.start()

@@ -259,6 +259,7 @@ class ExerciseRetryWorker(AsyncWorker):
 
 class DailySummaryWorker(AsyncWorker):
     """LLM 生成每日复盘总结."""
+    progress = Signal(object)
     finished_ok = Signal(str)
     finished_err = Signal(str)
 
@@ -271,6 +272,7 @@ class DailySummaryWorker(AsyncWorker):
     async def _work(self) -> str:
         return await daily_summary.generate_summary(
             self._router, self._date, self._msgs,
+            progress=self.progress.emit,
         )
 
     def _on_ok(self, summary: str) -> None:

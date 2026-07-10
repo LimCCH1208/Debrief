@@ -375,9 +375,8 @@ class _DaySummaryCloseCommandButton(QPushButton):
         )
         self._paint_done_glyph(painter, node, enabled)
 
-        font = painter.font()
-        font.setPointSize(10)
-        font.setBold(True)
+        font = QFont(theme.FONT_UI.split(",")[0].strip(' "'), 10)
+        font.setWeight(QFont.Weight.DemiBold)
         painter.setFont(font)
         painter.setPen(QColor(theme.FG if enabled else theme.FG_FAINT))
         text_rect = QRectF(
@@ -461,9 +460,8 @@ class _DaySummaryRegenerateCommandButton(QPushButton):
         )
         self._paint_regen_glyph(painter, node, enabled)
 
-        font = painter.font()
-        font.setPointSize(10)
-        font.setBold(True)
+        font = QFont(theme.FONT_UI.split(",")[0].strip(' "'), 10)
+        font.setWeight(QFont.Weight.DemiBold)
         painter.setFont(font)
         painter.setPen(QColor(theme.FG if enabled else theme.FG_FAINT))
         text_rect = QRectF(
@@ -1706,6 +1704,7 @@ class DaySummaryDialog(QDialog):
             f"QDialog {{ background: {theme.BG}; color: {theme.FG}; }}"
             "QLabel { background: transparent; }"
         )
+        self._generation_progress: dict = {}
         v = QVBoxLayout(self)
         v.setContentsMargins(18, 18, 18, 16)
         v.setSpacing(12)
@@ -1835,6 +1834,26 @@ class DaySummaryDialog(QDialog):
         self._summary.setPlainText("正在把当天的复盘证据整理成总结。")
         self._regen.setEnabled(False)
 
+    def apply_generation_progress(self, event: dict) -> None:
+        if not isinstance(event, dict):
+            return
+        self._generation_progress = dict(event)
+        title = str(event.get("title") or "正在生成当日复盘")
+        message = str(event.get("message") or title)
+        chars = max(0, int(event.get("chars") or 0))
+        self._summary_state.setText(title)
+        self._summary_metric.set_value(f"{chars} 字符" if chars else "生成中")
+        self._sync_metric_accessibility()
+        self._summary_error_field.hide()
+        self._summary_surface.show()
+        self._summary.show()
+        self._summary.setPlainText(message)
+        self._regen.setEnabled(False)
+        self._day_strip.apply_generation_progress(event)
+
+    def current_generation_progress(self) -> dict:
+        return dict(self._generation_progress)
+
     def set_config_missing(self) -> None:
         self._summary_error_field.hide()
         self._summary_surface.show()
@@ -1867,6 +1886,7 @@ class _DaySummarySignalStrip(QFrame):
         self._messages = 0
         self._summary_ready = False
         self._mode = "empty"
+        self._generation_event: dict = {}
         self._phase = 0.0
         self._timer = QTimer(self)
         self._timer.setInterval(58)
@@ -1889,6 +1909,21 @@ class _DaySummarySignalStrip(QFrame):
         self._summary_ready = self._mode == "ready"
         self._sync_timer()
         self.update()
+
+    def apply_generation_progress(self, event: dict) -> None:
+        if not isinstance(event, dict):
+            return
+        self._generation_event = dict(event)
+        self._mode = "generating"
+        self._summary_ready = False
+        title = str(event.get("title") or "正在生成当日复盘")
+        chars = max(0, int(event.get("chars") or 0))
+        self.setAccessibleDescription(f"{title}; {chars} 字符")
+        self._sync_timer()
+        self.update()
+
+    def generation_progress_snapshot(self) -> dict:
+        return dict(self._generation_event)
 
     def set_animation_phase(self, phase: float) -> None:
         """Set deterministic animation phase for visual audits."""
@@ -1968,11 +2003,20 @@ class _DaySummarySignalStrip(QFrame):
             alpha=4,
         )
 
-        labels = [
-            ("段落", self._sessions > 0, f"{self._sessions}"),
-            ("片段", self._messages > 0, f"{self._messages}"),
-            ("总结", self._summary_ready, "OK" if self._summary_ready else "待"),
-        ]
+        if self._mode == "generating" and self._generation_event:
+            backend_index = max(0, int(self._generation_event.get("active_index") or 0))
+            chars = max(0, int(self._generation_event.get("chars") or 0))
+            labels = [
+                ("证据", backend_index >= 0, str(self._messages)),
+                ("模型", backend_index >= 1, "已接入" if backend_index >= 1 else "等待"),
+                ("总结", backend_index >= 2, f"{chars} 字" if chars else "等待"),
+            ]
+        else:
+            labels = [
+                ("段落", self._sessions > 0, f"{self._sessions}"),
+                ("片段", self._messages > 0, f"{self._messages}"),
+                ("总结", self._summary_ready, "OK" if self._summary_ready else "待"),
+            ]
         left = rect.left() + 22
         right = rect.right() - 22
         y = rect.center().y() - 4
@@ -2024,6 +2068,8 @@ class _DaySummarySignalStrip(QFrame):
         painter.end()
 
     def _active_index(self) -> int:
+        if self._mode == "generating" and self._generation_event:
+            return min(2, max(0, int(self._generation_event.get("active_index") or 0)))
         return {
             "empty": 0,
             "config": 0,

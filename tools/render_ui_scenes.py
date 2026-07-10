@@ -20,7 +20,8 @@ from debrief.engine.curriculum_planner import CodeRef, Curriculum, LessonDetail,
 from debrief.ui import theme
 from debrief.ui.agent_discovery_view import AgentDiscoveryView
 from debrief.ui.app_navigation_rail import AppNavigationRail
-from debrief.ui.calendar_panel import CalendarPanel
+from debrief.ui.calendar_panel import CalendarPanel, DaySummaryDialog
+from debrief.ui.chat_panel import ChatPanel
 from debrief.ui.code_panel import CodePanel
 from debrief.ui.concept_panel import ConceptPanel
 from debrief.ui.curriculum_view import CurriculumView
@@ -411,6 +412,50 @@ def main() -> None:
         )
         window._show_page(window._split_view, duration_ms=0)
         render(app, window, "08-main-workbench.png", (1400, 900))
+
+    day_summary = DaySummaryDialog("2026-07-10")
+    day_summary.set_meta(4, 38)
+    day_summary.set_summary(
+        "## 当日主线\n\n梳理 Agent 记忆进入项目复盘路线的调用链。\n\n"
+        "## 已确认\n\n`worker.progress` 会把 DeepSeek 流式事件同步到课程 queue。"
+    )
+    render(app, day_summary, "28-day-summary.png", (860, 620))
+
+    day_summary_error = DaySummaryDialog("2026-07-10")
+    day_summary_error.set_meta(4, 38)
+    day_summary_error.set_error("DeepSeek 暂时没有返回可用的当日总结，现有证据片段仍然保留。")
+    render(app, day_summary_error, "29-day-summary-recovery.png", (860, 620))
+
+    chat_generating = ChatPanel()
+    chat_generating.set_current_context("src/debrief/app/workers.py", 144, "progress=self.progress.emit")
+    chat_generating.append_assistant_start()
+    render(app, chat_generating, "30-chat-generating.png", (820, 720))
+
+    chat_error = ChatPanel()
+    chat_error.set_current_context("src/debrief/app/workers.py", 144, "progress=self.progress.emit")
+    chat_error.append_error("DeepSeek 连接中断，当前代码证据与复盘上下文已经保留。")
+    render(app, chat_error, "31-chat-recovery.png", (820, 720))
+
+    day_summary_generating = DaySummaryDialog("2026-07-10")
+    day_summary_generating.set_meta(4, 38)
+    day_summary_generating.set_generating()
+    day_summary_generating.apply_generation_progress(
+        {
+            "task": "daily_summary",
+            "active_index": 2,
+            "title": "DeepSeek 正在生成当日总结",
+            "message": "已接收 180 字符，正在整理当天学习主线。",
+            "model": "deepseek/deepseek-v4-pro",
+            "chars": 180,
+            "queue": [
+                {"code": "01", "label": "读取证据", "state": "done"},
+                {"code": "02", "label": "连接模型", "state": "done"},
+                {"code": "03", "label": "生成总结", "state": "active"},
+                {"code": "04", "label": "写入复盘", "state": "pending"},
+            ],
+        }
+    )
+    render(app, day_summary_generating, "32-day-summary-generating.png", (860, 620))
 
 
 if __name__ == "__main__":

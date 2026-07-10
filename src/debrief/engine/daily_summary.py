@@ -5,7 +5,14 @@
 """
 from __future__ import annotations
 
+from typing import Callable
+
+from loguru import logger
+
 from ..core.llm_router import LLMRouter
+
+
+ProgressCallback = Callable[[dict], None]
 
 
 DAILY_SUMMARY_PROMPT = """你帮用户复盘**今天 ({date}) 的代码学习**.
@@ -41,11 +48,87 @@ def build_messages_for_day(date: str, day_messages: list[dict]) -> list[dict]:
     ]
 
 
-async def generate_summary(router: LLMRouter, date: str, day_messages: list[dict]) -> str:
+def _emit_progress(
+    callback: ProgressCallback | None,
+    *,
+    active_index: int,
+    title: str,
+    message: str,
+    model: str = "",
+    chars: int = 0,
+) -> None:
+    if callback is None:
+        return
+    labels = ("读取证据", "连接模型", "生成总结", "写入复盘")
+    active = max(0, min(len(labels) - 1, int(active_index or 0)))
+    event = {
+        "task": "daily_summary",
+        "active_index": active,
+        "title": title,
+        "message": message,
+        "chars": max(0, int(chars or 0)),
+        "queue": [
+            {
+                "code": f"{index + 1:02d}",
+                "label": label,
+                "state": "done" if index < active else "active" if index == active else "pending",
+            }
+            for index, label in enumerate(labels)
+        ],
+    }
+    if model:
+        event["model"] = model
+    try:
+        callback(event)
+    except Exception:
+        logger.exception("daily summary progress callback failed")
+
+
+async def generate_summary(
+    router: LLMRouter,
+    date: str,
+    day_messages: list[dict],
+    progress: ProgressCallback | None = None,
+) -> str:
     msgs = build_messages_for_day(date, day_messages)
     if not msgs:
         return ""
+    model = str(getattr(getattr(router, "config", None), "model", "") or "")
+    _emit_progress(
+        progress,
+        active_index=0,
+        title="正在读取当日复盘证据",
+        message=f"已整理 {len(day_messages)} 条当天证据片段。",
+        model=model,
+    )
+    _emit_progress(
+        progress,
+        active_index=1,
+        title="正在连接总结模型",
+        message="等待 DeepSeek 返回当日复盘总结。",
+        model=model,
+    )
     out: list[str] = []
+    total_chars = 0
     async for chunk in router.ask_with_messages(msgs):
         out.append(chunk)
-    return "".join(out).strip()
+        total_chars += len(chunk or "")
+        if len(out) == 1 or total_chars % 320 < len(chunk or ""):
+            _emit_progress(
+                progress,
+                active_index=2,
+                title="DeepSeek 正在生成当日总结",
+                message=f"已接收 {total_chars} 字符，正在整理当天学习主线。",
+                model=model,
+                chars=total_chars,
+            )
+    summary = "".join(out).strip()
+    _emit_progress(
+        progress,
+        active_index=3,
+        title="正在写入当日复盘",
+        message=f"总结生成完成，共 {len(summary)} 字符。",
+        model=model,
+        chars=len(summary),
+    )
+    return summary
