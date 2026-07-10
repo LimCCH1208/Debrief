@@ -21,4 +21,30 @@ def test_macos_bundle_uses_repository_app_icon() -> None:
 def test_macos_bundle_excludes_qt_developer_apps() -> None:
     spec = Path("installer/debrief.spec").read_text(encoding="utf-8")
 
-    assert '"Assistant", "Linguist"' in spec
+    assert 'collect_all("PySide6")' not in spec
+    assert "pyside_datas, pyside_binaries, pyside_hiddenimports = [], [], []" in spec
+    assert '"PySide6.QtDesigner"' in spec
+    assert '"PySide6.QtUiTools"' in spec
+    assert '"PySide6.QtHelp"' in spec
+    assert '"qtvirtualkeyboard"' in spec
+    assert "a.binaries = _without_optional_qt_runtime(a.binaries)" in spec
+    assert "a.datas = _without_optional_qt_runtime(a.datas)" in spec
+    assert "model_prices_and_context_window_backup.json" in spec
+    assert "anthropic_beta_headers_config.json" in spec
+    assert '"containers" / "endpoints.json"' in spec
+    assert '"litellm/litellm_core_utils/tokenizers"' in spec
+    assert '"litellm.litellm_core_utils.tokenizers"' in spec
+    assert 'collect_all("litellm")' not in spec
+    assert 'collect_all("pygments")' not in spec
+
+
+def test_macos_build_smoke_launches_the_frozen_bundle() -> None:
+    build_script = Path("scripts/build-mac.sh").read_text(encoding="utf-8")
+    entrypoint = Path("src/debrief/__main__.py").read_text(encoding="utf-8")
+
+    assert "uv venv --python 3.11 .venv" in build_script
+    assert "/Users/" not in build_script
+    assert "DEBRIEF_SMOKE_EXIT_MS=1200" in build_script
+    assert 'dist/debrief.app/Contents/MacOS/debrief"' in build_script
+    assert 'os.environ.get("DEBRIEF_SMOKE_EXIT_MS", "0")' in entrypoint
+    assert "QTimer.singleShot(smoke_exit_ms, app.quit)" in entrypoint

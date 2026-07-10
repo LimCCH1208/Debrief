@@ -4,8 +4,8 @@
 - onedir 模式 (一个文件夹, 启动快, 排查方便)
 - windowed=True (不弹 console)
 - macOS 下额外生成 debrief.app
-- collect_all() litellm / PySide6 / loguru / pygments (动态 import 大户)
-- 排除 WebEngine / Qt3D / Multimedia 等不用的 Qt 模块, 砍体积
+- LiteLLM 动态子模块进 PYZ，只额外携带运行时读取的离线模型表
+- PySide6 交给标准 hook 按实际 import 收集, 避免把 Qt3D / Quick / WebView 全塞进 bundle
 
 跑法:
     # Windows
@@ -18,50 +18,31 @@ from __future__ import annotations
 
 import sys
 from pathlib import Path
-from PyInstaller.utils.hooks import collect_all, collect_submodules
+from PyInstaller.utils.hooks import collect_submodules, get_package_paths
 
 HERE = Path(SPECPATH).resolve()
 PROJECT_ROOT = HERE.parent
 
 # ---------- 动态 import 大户 ----------
-litellm_datas, litellm_binaries, litellm_hiddenimports = collect_all("litellm")
-pyside_datas, pyside_binaries, pyside_hiddenimports = collect_all("PySide6")
-loguru_datas, loguru_binaries, loguru_hiddenimports = collect_all("loguru")
-pygments_datas, pygments_binaries, pygments_hiddenimports = collect_all("pygments")
-
-# ---------- 过滤 PySide6 没用到的模块 ----------
-_QT_UNUSED_PATTERNS = [
-    "WebEngine", "WebChannel", "WebSocket", "WebView",
-    "Quick", "Qml",
-    "Qt3D", "3DCore", "3DRender", "3DInput", "3DLogic", "3DAnimation", "3DExtras",
-    "Charts", "DataVisualization",
-    "Multimedia", "avcodec", "avformat", "avutil", "swresample", "swscale",
-    "Positioning", "Location", "Sensors",
-    "SerialPort", "SerialBus", "Bluetooth", "Nfc",
-    "RemoteObjects", "Scxml", "StateMachine",
-    "TextToSpeech", "SpatialAudio",
-    "Pdf",
-    "Designer", "UiTools", "Help",
-    "Assistant", "Linguist",
-    "OpenGL", "opengl32sw",
-    "Sql", "qsqlibase", "qsqlmimer", "qsqloci", "qsqlpsql", "qsqlmysql", "qsqlodbc",
-    "HttpServer",
-    "Graphs",
-    "Test",
+_, litellm_package_dir = get_package_paths("litellm")
+litellm_package_path = Path(litellm_package_dir)
+litellm_datas = [
+    (str(litellm_package_path / "model_prices_and_context_window_backup.json"), "litellm"),
+    (str(litellm_package_path / "anthropic_beta_headers_config.json"), "litellm"),
+    (str(litellm_package_path / "containers" / "endpoints.json"), "litellm/containers"),
+    (
+        str(litellm_package_path / "litellm_core_utils" / "tokenizers"),
+        "litellm/litellm_core_utils/tokenizers",
+    ),
 ]
-
-
-def _is_unused_qt(dest_path: str) -> bool:
-    p = dest_path.replace("\\", "/").lower()
-    return any(pat.lower() in p for pat in _QT_UNUSED_PATTERNS)
-
-
-def _filter_qt(items):
-    return [e for e in items if not _is_unused_qt(e[0] if e else "")]
-
-
-pyside_datas = _filter_qt(pyside_datas)
-pyside_binaries = _filter_qt(pyside_binaries)
+litellm_binaries = []
+litellm_hiddenimports = [
+    *collect_submodules("litellm"),
+    "litellm.litellm_core_utils.tokenizers",
+]
+loguru_datas, loguru_binaries, loguru_hiddenimports = [], [], []
+pygments_datas, pygments_binaries, pygments_hiddenimports = [], [], []
+pyside_datas, pyside_binaries, pyside_hiddenimports = [], [], []
 
 # ---------- 显式 hiddenimports ----------
 hidden = [
@@ -184,6 +165,26 @@ a = Analysis(
     noarchive=False,
     optimize=0,
 )
+
+# QtGui 会把虚拟键盘平台插件一并收集，后者又拖入整套 QML/Quick/Pdf。
+# debrief 只使用 Widgets + Svg，且不提供触屏虚拟键盘，因此在完整依赖分析后移除这条可选链。
+_QT_OPTIONAL_RUNTIME_PATTERNS = (
+    "qtquick",
+    "qtqml",
+    "qtvirtualkeyboard",
+    "qtpdf",
+)
+
+
+def _without_optional_qt_runtime(items):
+    return [
+        entry for entry in items
+        if entry and not any(pattern in entry[0].replace("\\", "/").lower() for pattern in _QT_OPTIONAL_RUNTIME_PATTERNS)
+    ]
+
+
+a.binaries = _without_optional_qt_runtime(a.binaries)
+a.datas = _without_optional_qt_runtime(a.datas)
 
 pyz = PYZ(a.pure)
 

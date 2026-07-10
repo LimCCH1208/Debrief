@@ -71,6 +71,7 @@ def main() -> int:
 
     # Qt
     from PySide6.QtGui import QFont, QFontDatabase
+    from PySide6.QtCore import QTimer
     from PySide6.QtWidgets import QApplication
 
     app = QApplication.instance() or QApplication(sys.argv)
@@ -98,8 +99,11 @@ def main() -> int:
     win = MainWindow(config, db)
     win.show()
 
+    smoke_exit_ms = int(os.environ.get("DEBRIEF_SMOKE_EXIT_MS", "0") or 0)
+    if smoke_exit_ms > 0:
+        QTimer.singleShot(smoke_exit_ms, app.quit)
+
     if args.import_path:
-        from PySide6.QtCore import QTimer
         target = Path(args.import_path).resolve()
         # 延迟 200ms 让窗口先 paint, 再触发导入
         QTimer.singleShot(200, lambda: win._import_project(target))
