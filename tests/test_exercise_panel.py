@@ -94,6 +94,8 @@ def test_exercise_panel_updates_verification_states(monkeypatch) -> None:
         assert "EXERCISE_PRIMARY_QSS" not in panel._run_btn.styleSheet()
         assert panel._sandbox_bench.accessibleName() == "练习沙箱验证台"
         assert panel._sandbox_bench.accessibleDescription() == "练习验证台等待代码输入"
+        assert not panel._status_bar.isVisible()
+        assert panel._status_bar.accessibleName() == "语法错误详情"
         assert panel._repair_strip.uses_source_ports()
         assert panel._repair_strip.uses_quiet_practice_workspace()
         assert panel._repair_strip.uses_calm_practice_console()
@@ -134,6 +136,9 @@ def test_exercise_panel_updates_verification_states(monkeypatch) -> None:
         assert "禁用关键字: subprocess" in panel._output.toPlainText()
         assert panel._sandbox_bench.accessibleDescription() == "练习验证台已拦截危险调用"
         assert panel._sandbox_bench.runtime_event_clock() == {"revision": 2, "state": "blocked"}
+        panel._on_error_state("")
+        assert panel._output_stack.currentWidget() is panel._output
+        assert panel._run_state_node.text() == "已拦截"
 
         emitted: list[tuple[int, int]] = []
         panel.attempt_finished.connect(lambda _code, _out, _err, code, elapsed: emitted.append((code, elapsed)))
@@ -149,6 +154,15 @@ def test_exercise_panel_updates_verification_states(monkeypatch) -> None:
         assert "exit_code=0 · 24ms" in panel._output.toPlainText()
         assert emitted == [(0, 24)]
         assert panel._sandbox_bench.accessibleDescription() == "练习验证台已通过运行验证"
+        panel._on_error_state("")
+        assert panel._output_stack.currentWidget() is panel._output
+        assert panel._run_state_node.text() == "已验证"
+        assert "RUN RECEIPT / PASS" in panel._output.toPlainText()
+
+        panel.set_code("print('changed')\n")
+        panel._on_error_state("")
+        assert panel._output_stack.currentWidget() is panel._output_empty
+        assert panel._run_state_node.text() == "可运行"
 
         panel._on_done(2, "", "boom", 31)
         assert panel._run_state_node.text() == "未通过"
@@ -228,6 +242,12 @@ def test_exercise_panel_output_empty_state_exposes_syntax_repair(monkeypatch) ->
         assert panel._output_empty._status_node.accessibleName() == "练习输出状态源节点"
         assert panel._output_empty._signal._mode == "syntax"
         assert "先修复语法再运行" in panel._output_empty.accessibleDescription()
+        assert panel._status_bar.isVisible()
+        assert panel._status_bar.text() == "SyntaxError: invalid syntax"
+        assert panel._status_bar.accessibleDescription() == "SyntaxError: invalid syntax"
+
+        panel._on_error_state("")
+        assert not panel._status_bar.isVisible()
     finally:
         panel.close()
 

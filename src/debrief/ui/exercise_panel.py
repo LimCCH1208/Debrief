@@ -1654,7 +1654,7 @@ class ExercisePanel(QWidget):
         title_box.addWidget(_PixelLabel("PRACTICE SANDBOX", scale=1, color=theme.FG_FAINT), 0, Qt.AlignmentFlag.AlignLeft)
         title = QLabel("练习验证")
         title.setStyleSheet(f"color: {theme.FG}; font-size: 14px; font-weight: 700;")
-        subtitle = QLabel("在隔离 Python 沙箱里，把刚学到的概念跑一遍")
+        subtitle = QLabel("在隔离 Python 沙箱里验证当前项目概念")
         subtitle.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 11px;")
         title_box.addWidget(title)
         title_box.addWidget(subtitle)
@@ -1736,14 +1736,15 @@ class ExercisePanel(QWidget):
         splitter.addWidget(output_wrap)
         splitter.setSizes([260, 190])
 
-        # 底部状态行: 语法 OK / 错误描述 (固定高度, IDE 风)
-        # Workflow B+: 加左 3px 状态竖线 (绿/红) + font-weight 600, 给"状态"加视觉锚点
-        self._status_bar = QLabel("语法正确")
+        self._status_bar = QLabel("")
+        self._status_bar.setAccessibleName("语法错误详情")
         self._status_bar.setStyleSheet(_status_bar_qss(_NODE_MID, _NODE_HOT))
+        self._status_bar.hide()
         v.addWidget(self._status_bar)
 
         self._thread: QThread | None = None
         self._worker: _RunWorker | None = None
+        self._last_receipt_code: str | None = None
 
     def uses_practice_black_field(self) -> bool:
         return True
@@ -1874,8 +1875,9 @@ class ExercisePanel(QWidget):
         self._editor.setPlainText(code)
 
     def _on_error_state(self, msg: str) -> None:
-        # Workflow B+: 状态行加左 3px 竖线 (红/绿) + 加粗, 给状态更强视觉信号
+        # Concrete syntax errors get a detail row; valid state already lives in the repair strip.
         if msg:
+            self._last_receipt_code = None
             self._sandbox_bench.set_state("syntax")
             self._repair_strip.set_status("error", "语法需修复")
             self._run_state_node.setText("需修复")
@@ -1885,20 +1887,36 @@ class ExercisePanel(QWidget):
             self._output_signal.set_mode("syntax", "语法需修复")
             self._show_output_empty("syntax")
             self._status_bar.setText(msg)
+            self._status_bar.setAccessibleDescription(msg)
             self._status_bar.setStyleSheet(_status_bar_qss(_NODE_WARN, _NODE_WARN))
+            self._status_bar.show()
         else:
+            current_code = self._editor.toPlainText()
+            if (
+                self._last_receipt_code is not None
+                and current_code == self._last_receipt_code
+                and self._output_stack.currentWidget() is self._output
+            ):
+                self._status_bar.clear()
+                self._status_bar.setAccessibleDescription("")
+                self._status_bar.hide()
+                return
+            self._last_receipt_code = None
             self._sandbox_bench.set_state("ready")
             self._repair_strip.set_status("ready", "语法正确")
             self._run_state_node.setText("可运行")
             self._run_state_node.setStyleSheet(_source_node_qss(_NODE_MID, "#15171A"))
             self._output_signal.set_mode("idle", "等待运行")
             self._show_output_empty("idle")
-            self._status_bar.setText("语法正确")
+            self._status_bar.clear()
+            self._status_bar.setAccessibleDescription("")
             self._status_bar.setStyleSheet(_status_bar_qss(_NODE_MID, _NODE_HOT))
+            self._status_bar.hide()
 
     def _on_run(self):
         code = self._editor.toPlainText()
         if not code.strip():
+            self._last_receipt_code = None
             self._sandbox_bench.set_state("empty")
             self._repair_strip.set_status("ready", "等待代码")
             self._run_state_node.setText("待输入")
@@ -1910,6 +1928,7 @@ class ExercisePanel(QWidget):
             return
         bad = safety_check(code)
         if bad:
+            self._last_receipt_code = code
             self._sandbox_bench.set_state("blocked")
             self._repair_strip.set_status("error", "沙箱拦截")
             self._run_state_node.setText("已拦截")
@@ -1926,6 +1945,7 @@ class ExercisePanel(QWidget):
             return
         if self._thread is not None:
             return
+        self._last_receipt_code = code
         self._sandbox_bench.set_state("running")
         self._show_output_text()
         self._output.setPlainText("正在隔离沙箱中运行...")
@@ -1945,6 +1965,8 @@ class ExercisePanel(QWidget):
         self._thread.start()
 
     def _on_done(self, exit_code: int, stdout: str, stderr: str, elapsed_ms: int):
+        code = self._editor.toPlainText()
+        self._last_receipt_code = code
         self._show_output_text()
         self._output.setPlainText(_format_run_receipt(exit_code, stdout, stderr, elapsed_ms))
         if exit_code == 0 and not stderr:
@@ -1972,7 +1994,6 @@ class ExercisePanel(QWidget):
             self._output_state_node.setText(f"退出码 {exit_code}")
             self._output_state_node.setStyleSheet(_source_node_qss(_NODE_WARN, "#15171A"))
         self._run_btn.setEnabled(True)
-        code = self._editor.toPlainText()
         self.attempt_finished.emit(code, stdout, stderr, exit_code, elapsed_ms)
         try:
             self._thread.quit()

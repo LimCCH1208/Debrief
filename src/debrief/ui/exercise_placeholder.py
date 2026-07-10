@@ -289,6 +289,9 @@ class _PracticeReadinessField(QFrame):
     def uses_source_ports(self) -> bool:
         return True
 
+    def sizeHint(self) -> QSize:  # noqa: N802 - Qt override
+        return QSize(760, 320)
+
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)
         painter = QPainter(self)
@@ -327,7 +330,7 @@ class ExercisePlaceholder(QWidget):
         self._timer.setInterval(118)
         self._timer.timeout.connect(self._advance)
         self.setAccessibleName("练习验证准备状态")
-        self.setAccessibleDescription("打开课程后，概念、代码证据和隔离沙箱会进入练习验证实验台")
+        self.setAccessibleDescription("打开复盘路线中的练习节点后，代码证据会进入隔离沙箱完成验证")
         self.setAutoFillBackground(False)
         self.setStyleSheet("ExercisePlaceholder { background: transparent; }")
 
@@ -355,12 +358,15 @@ class ExercisePlaceholder(QWidget):
         )
         field_layout.addWidget(eyebrow)
 
-        self._title = QLabel("把概念送进练习实验台")
+        self._title = QLabel("用代码验证项目概念")
         self._title.setWordWrap(True)
         self._title.setStyleSheet(f"color: {theme.FG}; font-size: 22px; font-weight: 780;")
         field_layout.addWidget(self._title)
 
-        self._body = QLabel("打开课程后，debrief 会把代码证据改写成可运行的小验证，在隔离 Python 沙箱里证明你真的会了。")
+        self._body = QLabel(
+            "打开复盘路线里的练习节点后，debrief 会把项目代码改写成一个可运行的小验证，"
+            "放进隔离 Python 沙箱里检查结果。"
+        )
         self._body.setWordWrap(True)
         self._body.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 12px;")
         field_layout.addWidget(self._body)
@@ -368,7 +374,7 @@ class ExercisePlaceholder(QWidget):
         self._signal = _PracticeReadinessSignal()
         field_layout.addWidget(self._signal)
 
-        self._detail = QLabel("概念 -> 代码证据 -> 隔离沙箱 -> 验证结果 · 等待课程接入")
+        self._detail = QLabel("概念 -> 代码证据 -> 隔离沙箱 -> 验证结果 · 等待复盘节点")
         self._detail.setWordWrap(True)
         self._detail.setStyleSheet(
             f"color: {theme.FG_FAINT}; font-size: 10px; "

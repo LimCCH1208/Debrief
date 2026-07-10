@@ -20,7 +20,7 @@ def test_exercise_placeholder_uses_readiness_surface(monkeypatch) -> None:
 
     try:
         assert widget.accessibleName() == "练习验证准备状态"
-        assert "练习验证实验台" in widget.accessibleDescription()
+        assert "复盘路线中的练习节点" in widget.accessibleDescription()
         assert widget.uses_source_ports()
         assert widget.uses_twinkling_star_specks()
         assert widget.uses_rotating_wire_geometry()
@@ -28,9 +28,11 @@ def test_exercise_placeholder_uses_readiness_surface(monkeypatch) -> None:
         assert widget._readiness_field.accessibleName() == "练习验证实验台待接入场"
         assert isinstance(widget._readiness_field, _PracticeReadinessField)
         assert widget._readiness_field.uses_source_ports()
-        assert widget._title.text() == "把概念送进练习实验台"
+        assert widget._readiness_field.sizeHint().width() == 760
+        assert widget._title.text() == "用代码验证项目概念"
         assert "隔离 Python 沙箱" in widget._body.text()
         assert "概念 -> 代码证据 -> 隔离沙箱 -> 验证结果" in widget._detail.text()
+        assert "等待复盘节点" in widget._detail.text()
         assert isinstance(widget._signal, _PracticeReadinessSignal)
         assert widget._signal.accessibleName() == "练习验证实验台预览"
         assert "练习实验路径" in widget._signal.accessibleDescription()
@@ -86,6 +88,8 @@ def test_exercise_placeholder_source_ports_do_not_use_round_visual_language() ->
     assert "uses_rotating_wire_geometry" in source
     assert "uses_readiness_motion" in source
     assert "uses_source_ports" in source
+    assert "打开课程后" not in source
+    assert "等待课程接入" not in source
     assert "drawEllipse" not in source
     assert "drawRoundedRect" not in source
     assert "drawArc" not in source
