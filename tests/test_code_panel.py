@@ -2,7 +2,16 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from debrief.ui.code_panel import _code_metrics
+from pygments.token import Token
+
+from debrief.ui.code_panel import _code_metrics, _resolve_color
+
+
+def test_python_highlighter_uses_restrained_semantic_palette() -> None:
+    assert _resolve_color(Token.Keyword) == "#8FAFC0"
+    assert _resolve_color(Token.String) == "#89B4A5"
+    assert _resolve_color(Token.Number) == "#AAA4BC"
+    assert _resolve_color(Token.Comment) == "#68717B"
 
 
 def test_code_metrics_count_python_symbols() -> None:
@@ -198,6 +207,7 @@ def test_code_panel_project_opens_first_python_file(monkeypatch, tmp_path) -> No
         assert panel._code.uses_cursor_scale_micro_symbols()
         assert panel._code.uses_quiet_code_reading_viewport()
         assert panel._code.uses_quiet_learning_editor_surface()
+        assert panel._code.uses_indent_guides()
         assert not panel._code.uses_calibrated_code_depth()
         assert not panel._code.uses_focus_coordinate_slice()
         assert panel._code.uses_code_focus_field()

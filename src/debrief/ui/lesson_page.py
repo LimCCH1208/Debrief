@@ -521,16 +521,23 @@ class _LessonCommandButton(QPushButton):
 class _MiddleElideLabel(QLabel):
     """Label that keeps file identity readable at compact widths."""
 
-    def __init__(self, text: str, parent=None):
+    def __init__(
+        self,
+        text: str,
+        parent=None,
+        *,
+        elide_mode: Qt.TextElideMode = Qt.TextElideMode.ElideMiddle,
+    ):
         super().__init__(parent)
         self.full_text = text
+        self.elide_mode = elide_mode
         self.setText(text)
         self.setToolTip(text)
 
     def resizeEvent(self, event):  # noqa: N802 - Qt override
         super().resizeEvent(event)
         width = max(32, self.width())
-        self.setText(QFontMetrics(self.font()).elidedText(self.full_text, Qt.TextElideMode.ElideMiddle, width))
+        self.setText(QFontMetrics(self.font()).elidedText(self.full_text, self.elide_mode, width))
 
 
 class _ParagraphReviewCommandButton(QPushButton):
@@ -991,7 +998,7 @@ class _CodeRefBar(QFrame):
         h.addLayout(copy, 2)
         h.addStretch(1)
         if why:
-            self._why_label = QLabel(why)
+            self._why_label = _MiddleElideLabel(why, elide_mode=Qt.TextElideMode.ElideRight)
             self._why_label.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 11px;")
             self._why_label.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
             self._why_label.setToolTip(why)

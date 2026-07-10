@@ -33,7 +33,7 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import QFrame, QPlainTextEdit, QTextEdit, QWidget
 
-from .code_panel import PythonHighlighter
+from .code_panel import PythonHighlighter, _paint_indent_guides
 from . import theme
 from .visual_helpers import (
     paint_code_depth_field,
@@ -432,6 +432,9 @@ class CodeEditor(QPlainTextEdit):
     def uses_calm_editor_surface(self) -> bool:
         return True
 
+    def uses_indent_guides(self) -> bool:
+        return True
+
     def uses_twinkling_star_specks(self) -> bool:
         return True
 
@@ -576,6 +579,7 @@ class CodeEditor(QPlainTextEdit):
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)
         painter = QPainter(self.viewport())
+        _paint_indent_guides(self, painter, QRectF(event.rect()))
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.viewport().rect()).adjusted(0.5, 0.5, -0.5, -0.5)
         if rect.width() <= 0 or rect.height() <= 0:

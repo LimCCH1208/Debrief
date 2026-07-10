@@ -34,6 +34,7 @@ def test_code_editor_exposes_source_port_viewport(monkeypatch) -> None:
         assert editor.uses_source_caret_emitter()
         assert editor.uses_lesson_relay_lane()
         assert editor.uses_calm_editor_surface()
+        assert editor.uses_indent_guides()
         assert editor.uses_twinkling_star_specks()
         assert editor.uses_rotating_wire_geometry()
         assert editor._ambient_timer.isActive()
@@ -79,6 +80,7 @@ def test_code_editor_current_line_signal_avoids_round_visual_language() -> None:
     assert "paint_code_depth_field" in source
     assert "paint_focus_coordinate_slice" in source
     assert "_paint_lesson_relay_lane" in source
+    assert "_paint_indent_guides" in source
     assert "EDITOR_BG_QSS" in source
     assert "drawEllipse" not in source
     assert "drawArc" not in source

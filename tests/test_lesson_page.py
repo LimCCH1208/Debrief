@@ -218,7 +218,7 @@ def test_code_ref_bar_exposes_material_evidence_coordinate(monkeypatch) -> None:
     from PySide6.QtGui import QKeyEvent
     from PySide6.QtWidgets import QApplication
 
-    from debrief.ui.lesson_page import _CodeEvidenceGlyph, _CodeRefBar
+    from debrief.ui.lesson_page import _CodeEvidenceGlyph, _CodeRefBar, _MiddleElideLabel
 
     app = QApplication.instance() or QApplication([])
     bar = _CodeRefBar(
@@ -244,6 +244,9 @@ def test_code_ref_bar_exposes_material_evidence_coordinate(monkeypatch) -> None:
         assert bar._line_node.accessibleName() == "代码证据行号源节点"
         assert bar._route_label.text() == "代码证据 → 复盘路线 → 练习"
         assert bar._why_label is not None
+        assert isinstance(bar._why_label, _MiddleElideLabel)
+        assert bar._why_label.full_text == "项目入口把用户代码交给复盘流程"
+        assert bar._why_label.elide_mode == Qt.TextElideMode.ElideRight
         assert bar._why_label.text() == "项目入口把用户代码交给复盘流程"
         assert round(bar._signal, 2) == 0.16
 

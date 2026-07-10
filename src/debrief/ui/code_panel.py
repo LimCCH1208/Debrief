@@ -36,19 +36,19 @@ from .visual_helpers import (
 # ---------- Pygments-driven syntax highlighter ----------
 
 _TOKEN_COLORS: dict = {
-    Token.Keyword:                "#E6EAEE",
-    Token.Keyword.Namespace:      "#E6EAEE",
-    Token.Keyword.Constant:       "#CAD2D8",
-    Token.Name.Function:          "#F0F3F5",
-    Token.Name.Class:             "#D7DEE3",
-    Token.Name.Builtin:           "#C8D0D6",
-    Token.Name.Decorator:         "#B9C3CA",
-    Token.String:                 "#B5BEC6",
+    Token.Keyword:                "#8FAFC0",
+    Token.Keyword.Namespace:      "#8FAFC0",
+    Token.Keyword.Constant:       "#AAA4BC",
+    Token.Name.Function:          "#D7DEE3",
+    Token.Name.Class:             "#AAA4BC",
+    Token.Name.Builtin:           "#8FAFC0",
+    Token.Name.Decorator:         "#89B4A5",
+    Token.String:                 "#89B4A5",
     Token.String.Doc:             "#747D87",
-    Token.Number:                 "#CED5DA",
+    Token.Number:                 "#AAA4BC",
     Token.Comment:                "#68717B",
-    Token.Operator:               "#909AA3",
-    Token.Punctuation:            "#89939C",
+    Token.Operator:               "#9CA7AE",
+    Token.Punctuation:            "#818C94",
 }
 
 
@@ -59,6 +59,45 @@ def _resolve_color(tok) -> str | None:
             return _TOKEN_COLORS[cur]
         cur = cur.parent
     return None
+
+
+def _paint_indent_guides(editor: QPlainTextEdit, painter: QPainter, clip: QRectF) -> None:
+    """Paint low-contrast guides only where source lines actually indent."""
+    if clip.width() < 180 or editor.blockCount() < 2:
+        return
+    space_width = max(1.0, float(QFontMetrics(editor.font()).horizontalAdvance(" ")))
+    indent_step = space_width * 4.0
+    text_left = float(editor.contentOffset().x()) + float(editor.document().documentMargin())
+    active_block = editor.textCursor().blockNumber()
+    block = editor.firstVisibleBlock()
+    block_number = block.blockNumber()
+    top = editor.blockBoundingGeometry(block).translated(editor.contentOffset()).top()
+
+    painter.save()
+    painter.setClipRect(clip)
+    while block.isValid() and top <= clip.bottom():
+        height = editor.blockBoundingRect(block).height()
+        bottom = top + height
+        if block.isVisible() and bottom >= clip.top():
+            indent = 0
+            for char in block.text():
+                if char == " ":
+                    indent += 1
+                elif char == "\t":
+                    indent += 4 - (indent % 4)
+                else:
+                    break
+            levels = indent // 4
+            for level in range(1, levels + 1):
+                x = text_left + indent_step * level
+                tone = QColor(theme.ACCENT if block_number == active_block and level == levels else theme.FG_FAINT)
+                tone.setAlpha(25 if block_number == active_block and level == levels else 10)
+                painter.setPen(QPen(tone, 0.55))
+                painter.drawLine(QPointF(x, top + 1.5), QPointF(x, bottom - 1.5))
+        block = block.next()
+        block_number += 1
+        top = bottom
+    painter.restore()
 
 
 def _code_metrics(text: str) -> dict[str, int]:
@@ -616,6 +655,9 @@ class CodeView(QPlainTextEdit):
     def uses_quiet_learning_editor_surface(self) -> bool:
         return True
 
+    def uses_indent_guides(self) -> bool:
+        return True
+
     def uses_calibrated_code_depth(self) -> bool:
         return False
 
@@ -801,6 +843,9 @@ class CodeView(QPlainTextEdit):
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)
+        guide_painter = QPainter(self.viewport())
+        _paint_indent_guides(self, guide_painter, QRectF(event.rect()))
+        guide_painter.end()
         if self._quiet_segment_mode:
             return
         painter = QPainter(self.viewport())
