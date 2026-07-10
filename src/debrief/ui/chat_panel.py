@@ -70,7 +70,7 @@ class _ChatInput(QTextEdit):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setAccessibleName("代码证据复盘输入框")
-        self.setPlaceholderText("把复盘线索绑定到这行代码，Enter 发送，Shift+Enter 换行")
+        self.setPlaceholderText("写下复盘线索 · Enter 发送 · Shift+Enter 换行")
         self.setFixedHeight(64)
         self.setFrameShape(QFrame.Shape.NoFrame)
         self.setAutoFillBackground(False)
@@ -1965,7 +1965,7 @@ class ChatPanel(QWidget):
         self._composer.set_bound_line(line)
         self._composer_route.set_bound_line(line)
         self._input_shell.set_bound_line(line)
-        self._input.setPlaceholderText("把复盘线索绑定到这行代码，Enter 发送，Shift+Enter 换行")
+        self._input.setPlaceholderText("写下复盘线索 · Enter 发送 · Shift+Enter 换行")
 
     def _on_quick_btn_clicked(self) -> None:
         """按钮点击: 发 legacy explain_line_requested 信号, main_window 用 anchor 模式调 LLM."""

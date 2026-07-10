@@ -73,7 +73,10 @@ def test_app_navigation_rail_switches_active_view(monkeypatch) -> None:
         assert not rail._timer.isActive()
         rail.resize(1200, 152)
         app.processEvents()
-        assert 144 <= rail._buttons["agent"].width() <= 152
+        button_widths = [button.width() for button in rail._buttons.values()]
+        assert min(button_widths) >= 176
+        assert max(button_widths) - min(button_widths) <= 1
+        assert rail._buttons["calendar"].geometry().right() >= rail.width() - 32
         assert 88 <= rail._buttons["agent"].height() <= 96
         assert rail._buttons["agent"].text() == "项目记忆"
         assert rail._buttons["split"].text() == "代码复盘"

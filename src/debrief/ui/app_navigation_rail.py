@@ -367,7 +367,7 @@ class _NavIconButton(QToolButton):
         self.update()
 
     def sizeHint(self) -> QSize:  # noqa: N802 - Qt override
-        return QSize(148, 92)
+        return QSize(176, 92)
 
     def uses_source_port(self) -> bool:
         return True
@@ -622,8 +622,7 @@ class AppNavigationRail(QFrame):
             button = self._make_button(key, label, icon_name, tooltip)
             self._buttons[key] = button
             self._group.addButton(button)
-            layout.addWidget(button)
-        layout.addStretch(1)
+            layout.addWidget(button, 1)
 
         self.set_current("agent")
 
@@ -706,7 +705,6 @@ class AppNavigationRail(QFrame):
         button.setCheckable(True)
         button.setCursor(Qt.CursorShape.PointingHandCursor)
         button.setMinimumSize(118, 92)
-        button.setMaximumSize(148, 92)
         button.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         button.setStyleSheet(self._button_qss())
         button.clicked.connect(lambda _checked=False, view_key=key: self.view_selected.emit(view_key))

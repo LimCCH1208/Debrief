@@ -10,6 +10,9 @@ from tempfile import TemporaryDirectory
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 os.environ.setdefault("DEBRIEF_REDUCE_MOTION", "1")
+_AUDIT_RUNTIME = Path("/private/tmp/debrief-ui-audit")
+os.environ.setdefault("APPDATA", str(_AUDIT_RUNTIME))
+os.environ.setdefault("DEBRIEF_DATA_DIR", str(_AUDIT_RUNTIME / "app-data"))
 
 from PySide6.QtCore import QEvent, Qt
 from PySide6.QtTest import QTest
@@ -17,6 +20,7 @@ from PySide6.QtWidgets import QApplication, QWidget
 
 from debrief.data.config_store import ConfigManager
 from debrief.data.db import DB
+from debrief.engine import agent_icons
 from debrief.engine.agent_discovery import AgentInfo, AgentProject
 from debrief.engine.curriculum_planner import CodeRef, Curriculum, LessonDetail, LessonSpec
 from debrief.ui import theme
@@ -182,12 +186,57 @@ class _KnowledgeWindow:
 
 def main() -> None:
     OUTPUT.mkdir(parents=True, exist_ok=True)
-    onboarding_flag = Path.home() / "debrief" / "onboarding_seen.json"
+    onboarding_flag = Path(os.environ["APPDATA"]) / "debrief" / "onboarding_seen.json"
     onboarding_flag.parent.mkdir(parents=True, exist_ok=True)
     onboarding_flag.write_text('{"curriculum_v1": true}', encoding="utf-8")
     app = QApplication.instance() or QApplication([])
     app.setQuitOnLastWindowClosed(False)
     spec, detail = lesson_fixture()
+
+    with TemporaryDirectory() as temp_dir:
+        temp = Path(temp_dir)
+        claude_project = temp / "async-lab"
+        codex_project = temp / "debrief-core"
+        for project in (claude_project, codex_project):
+            project.mkdir()
+            (project / "app.py").write_text("def replay():\n    return 'memory route'\n", encoding="utf-8")
+        icons = agent_icons.ensure_all_icons(force=False)
+        market_agents = [
+            AgentInfo(
+                id="claude_code",
+                name="Claude Code",
+                icon_path=icons.get("claude_code"),
+                projects=[AgentProject(str(claude_project), "async-lab", "2026-07-10T10:00:00")],
+            ),
+            AgentInfo(
+                id="codex",
+                name="Codex",
+                icon_path=icons.get("codex"),
+                projects=[AgentProject(str(codex_project), "debrief-core", "2026-07-10T09:00:00")],
+            ),
+            AgentInfo(id="cursor", name="Cursor", icon_path=icons.get("cursor"), projects=[]),
+            AgentInfo(id="hermes", name="Hermes", icon_path=icons.get("hermes"), projects=[]),
+            AgentInfo(id="trae", name="Trae", icon_path=icons.get("trae"), projects=[]),
+            AgentInfo(id="antigravity", name="Antigravity", icon_path=icons.get("antigravity"), projects=[]),
+            AgentInfo(id="qoder", name="Qoder", icon_path=icons.get("qoder"), projects=[]),
+            AgentInfo(id="zcode", name="ZCode", icon_path=icons.get("zcode"), projects=[]),
+            AgentInfo(id="github_copilot", name="GitHub Copilot", icon_path=icons.get("github_copilot"), projects=[]),
+            AgentInfo(id="opencode", name="OpenCode", icon_path=icons.get("opencode"), projects=[]),
+            AgentInfo(id="roo_code", name="Roo Code", icon_path=icons.get("roo_code"), projects=[]),
+        ]
+        agent_entry = AgentDiscoveryView()
+        agent_entry.set_agents(market_agents)
+        render(app, agent_entry, "00-agent-entry.png", (1400, 900))
+
+        qoder_entry = AgentDiscoveryView()
+        qoder_entry.set_agents([market_agents[6], market_agents[7]])
+        render(app, qoder_entry, "00b-agent-entry-qoder-zcode.png", (1400, 900))
+
+        market_entry = AgentDiscoveryView()
+        market_entry.set_agents(
+            [market_agents[4], market_agents[5], market_agents[8], market_agents[9], market_agents[10]]
+        )
+        render(app, market_entry, "00c-agent-entry-market.png", (1400, 900))
 
     curriculum = CurriculumView()
     curriculum.set_curriculum(curriculum_fixture(spec, detail))

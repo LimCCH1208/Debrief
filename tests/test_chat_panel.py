@@ -95,7 +95,7 @@ def test_chat_panel_composer_scope_and_send(monkeypatch) -> None:
         assert panel._composer.accessibleDescription() == "输入台已绑定第 12 行代码证据"
         assert panel._composer_route.accessibleDescription() == "第 12 行代码证据 -> 复盘线索 -> AI 复盘"
         assert panel._input_shell.accessibleDescription() == "输入已绑定第 12 行代码证据"
-        assert panel._input.placeholderText() == "把复盘线索绑定到这行代码，Enter 发送，Shift+Enter 换行"
+        assert panel._input.placeholderText() == "写下复盘线索 · Enter 发送 · Shift+Enter 换行"
 
         panel._input.setPlainText("为什么这里要 await？")
         panel._submit_input_text()
@@ -371,7 +371,7 @@ def test_chat_panel_replay_signal_uses_hard_source_trace_language() -> None:
     assert "uses_quiet_replay_teaching_surface" in source
     assert "uses_cursor_scale_micro_symbols" in source
     assert "uses_evidence_review_prompt" in source
-    assert "把复盘线索绑定到这行代码" in source
+    assert "写下复盘线索" in source
     assert "代码证据复盘输入框" in source
     assert "EVIDENCE - CUE - REVIEW" in source
     assert "复盘线索 -> AI 复盘" in source
