@@ -263,22 +263,25 @@ def test_day_summary_dialog_exposes_replay_evidence(monkeypatch) -> None:
         assert "42 条证据片段" in dialog._day_metric_rail.accessibleDescription()
         assert "3 个复盘段落" in dialog._day_metric_rail.accessibleDescription()
         assert dialog._day_metric_rail.uses_source_ports()
+        assert dialog._day_metric_rail.uses_open_surface()
         assert dialog._session_metric._value.text() == "3"
         assert dialog._message_metric._value.text() == "42"
         assert dialog._summary_metric._value.text() == "已生成"
         assert dialog._day_strip.accessibleName() == "单日复盘证据源线"
-        assert dialog._day_strip.uses_source_ports()
-        assert dialog._day_strip.uses_black_field_lumen()
-        assert dialog._day_strip.uses_twinkling_star_specks()
-        assert dialog._day_strip.uses_rotating_wire_geometry()
+        assert not dialog._day_strip.uses_source_ports()
+        assert dialog._day_strip.uses_linear_signal_nodes()
+        assert not dialog._day_strip.uses_black_field_lumen()
+        assert not dialog._day_strip.uses_twinkling_star_specks()
+        assert not dialog._day_strip.uses_rotating_wire_geometry()
         assert dialog._day_strip._summary_ready is True
+        assert dialog._summary_surface.uses_open_summary_band()
         assert dialog._summary_state.text() == "已生成总结"
         assert isinstance(dialog._regen, _DaySummaryRegenerateCommandButton)
         assert dialog._regen.objectName() == "daySummaryRegenerateButton"
         assert dialog._regen.accessibleName() == "重新生成单日复盘"
         assert not dialog._regen.uses_source_port()
         assert dialog._regen.uses_unboxed_command_glyph()
-        assert dialog._regen.uses_black_field_lumen()
+        assert dialog._regen.uses_open_command_surface()
         assert "refresh-cw" not in dialog._regen.styleSheet()
         assert "border: 1px solid" not in dialog._regen.styleSheet()
         assert "#30343B" not in dialog._regen.styleSheet()
@@ -286,12 +289,16 @@ def test_day_summary_dialog_exposes_replay_evidence(monkeypatch) -> None:
         assert dialog._close_btn.objectName() == "daySummaryCloseButton"
         assert not dialog._close_btn.uses_source_port()
         assert dialog._close_btn.uses_unboxed_command_glyph()
-        assert dialog._close_btn.uses_black_field_lumen()
+        assert dialog._close_btn.uses_open_command_surface()
         assert "#F1F3F5" not in dialog._close_btn.styleSheet()
         assert "#FFFFFF" not in dialog._close_btn.styleSheet()
         assert "#090A0C" not in dialog._close_btn.styleSheet()
         assert "##" not in dialog._summary.toPlainText()
         assert "当日复盘" in dialog._summary.toPlainText()
+        dialog.resize(660, 440)
+        app.processEvents()
+        assert dialog._summary_state.geometry().left() > dialog._header.geometry().right()
+        assert dialog._close_btn.geometry().right() <= dialog.width() - 30
     finally:
         dialog.close()
 
@@ -385,7 +392,8 @@ def test_day_summary_dialog_error_state_is_text_backed(monkeypatch) -> None:
         assert isinstance(dialog._summary_error_field, _DaySummaryRecoveryField)
         assert dialog._summary_error_field.isVisible()
         assert dialog._summary_error_field.accessibleName() == "单日复盘恢复场"
-        assert dialog._summary_error_field.uses_source_ports()
+        assert not dialog._summary_error_field.uses_source_ports()
+        assert dialog._summary_error_field._signal.uses_linear_signal_nodes()
         assert "模型暂时不可用" in dialog._summary_error_field._message.text()
         assert "模型暂时不可用" in dialog._summary_error_field.accessibleDescription()
         assert dialog._regen.isEnabled()

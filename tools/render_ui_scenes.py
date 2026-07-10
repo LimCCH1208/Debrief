@@ -5,6 +5,8 @@ Run with ``QT_QPA_PLATFORM=offscreen .venv/bin/python tools/render_ui_scenes.py`
 from __future__ import annotations
 
 import os
+import subprocess
+import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -15,6 +17,7 @@ os.environ.setdefault("APPDATA", str(_AUDIT_RUNTIME))
 os.environ.setdefault("DEBRIEF_DATA_DIR", str(_AUDIT_RUNTIME / "app-data"))
 
 from PySide6.QtCore import QEvent, Qt
+from PySide6.QtGui import QColor, QPixmap
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QWidget
 
@@ -70,7 +73,10 @@ def render(
     QTest.qWait(40)
     app.processEvents()
     widget.repaint()
-    widget.grab().save(str(OUTPUT / name))
+    pixmap = QPixmap(widget.size())
+    pixmap.fill(QColor(theme.BG))
+    widget.render(pixmap)
+    pixmap.save(str(OUTPUT / name))
     if close:
         if retain:
             widget.hide()
@@ -193,6 +199,46 @@ class _KnowledgeWindow:
     _concepts: list[dict] = []
 
 
+def render_day_summary_state(app: QApplication, state: str) -> None:
+    dialog = DaySummaryDialog("2026-07-10")
+    size = (680, 560) if state == "ready-narrow" else (860, 620)
+    dialog.resize(*size)
+    dialog.set_meta(4, 38)
+    dialog.show()
+    app.processEvents()
+    if state in {"ready", "ready-narrow"}:
+        dialog.set_summary(
+            "## 当日主线\n\n梳理 Agent 记忆进入项目复盘路线的调用链。\n\n"
+            "## 已确认\n\n`worker.progress` 会把 DeepSeek 流式事件同步到课程 queue。\n\n"
+            "## 下一次复盘\n\n回到错误分支，确认中断后证据是否仍然保留。"
+        )
+        name = "28b-day-summary-narrow.png" if state == "ready-narrow" else "28-day-summary.png"
+    elif state == "error":
+        dialog.set_error("DeepSeek 暂时没有返回可用的当日总结，现有证据片段仍然保留。")
+        name = "29-day-summary-recovery.png"
+    else:
+        dialog.set_generating()
+        dialog.apply_generation_progress(
+            {
+                "task": "daily_summary",
+                "active_index": 2,
+                "title": "DeepSeek 正在生成当日总结",
+                "message": "已接收 180 字符，正在整理当天学习主线。",
+                "model": "deepseek/deepseek-v4-pro",
+                "chars": 180,
+                "queue": [
+                    {"code": "01", "label": "读取证据", "state": "done"},
+                    {"code": "02", "label": "连接模型", "state": "done"},
+                    {"code": "03", "label": "生成总结", "state": "active"},
+                    {"code": "04", "label": "写入复盘", "state": "pending"},
+                ],
+            }
+        )
+        name = "32-day-summary-generating.png"
+    app.processEvents()
+    render(app, dialog, name, size)
+
+
 def main() -> None:
     OUTPUT.mkdir(parents=True, exist_ok=True)
     onboarding_flag = Path(os.environ["APPDATA"]) / "debrief" / "onboarding_seen.json"
@@ -200,6 +246,10 @@ def main() -> None:
     onboarding_flag.write_text('{"curriculum_v1": true}', encoding="utf-8")
     app = QApplication.instance() or QApplication([])
     app.setQuitOnLastWindowClosed(False)
+    day_summary_state = os.environ.get("DEBRIEF_AUDIT_DAY_SUMMARY_STATE", "").strip()
+    if day_summary_state:
+        render_day_summary_state(app, day_summary_state)
+        return
     spec, detail = lesson_fixture()
 
     # Render this custom-painted command surface before complex overlay scenes;
@@ -501,19 +551,6 @@ def main() -> None:
         window._show_page(window._split_view, duration_ms=0)
         render(app, window, "08-main-workbench.png", (1400, 900))
 
-    day_summary = DaySummaryDialog("2026-07-10")
-    day_summary.set_meta(4, 38)
-    day_summary.set_summary(
-        "## 当日主线\n\n梳理 Agent 记忆进入项目复盘路线的调用链。\n\n"
-        "## 已确认\n\n`worker.progress` 会把 DeepSeek 流式事件同步到课程 queue。"
-    )
-    render(app, day_summary, "28-day-summary.png", (860, 620), retain=True)
-
-    day_summary_error = DaySummaryDialog("2026-07-10")
-    day_summary_error.set_meta(4, 38)
-    day_summary_error.set_error("DeepSeek 暂时没有返回可用的当日总结，现有证据片段仍然保留。")
-    render(app, day_summary_error, "29-day-summary-recovery.png", (860, 620))
-
     chat_generating = ChatPanel()
     chat_generating.set_current_context("src/debrief/app/workers.py", 144, "progress=self.progress.emit")
     chat_generating.append_assistant_start()
@@ -539,27 +576,18 @@ def main() -> None:
     chat_error.append_error("DeepSeek 连接中断，当前代码证据与复盘上下文已经保留。")
     render(app, chat_error, "31-chat-recovery.png", (820, 720))
 
-    day_summary_generating = DaySummaryDialog("2026-07-10")
-    day_summary_generating.set_meta(4, 38)
-    day_summary_generating.set_generating()
-    day_summary_generating.apply_generation_progress(
-        {
-            "task": "daily_summary",
-            "active_index": 2,
-            "title": "DeepSeek 正在生成当日总结",
-            "message": "已接收 180 字符，正在整理当天学习主线。",
-            "model": "deepseek/deepseek-v4-pro",
-            "chars": 180,
-            "queue": [
-                {"code": "01", "label": "读取证据", "state": "done"},
-                {"code": "02", "label": "连接模型", "state": "done"},
-                {"code": "03", "label": "生成总结", "state": "active"},
-                {"code": "04", "label": "写入复盘", "state": "pending"},
-            ],
-        }
-    )
-    render(app, day_summary_generating, "32-day-summary-generating.png", (860, 620))
-
-
 if __name__ == "__main__":
-    main()
+    if os.environ.get("DEBRIEF_AUDIT_CHILD") == "1":
+        main()
+    else:
+        requested_state = os.environ.get("DEBRIEF_AUDIT_DAY_SUMMARY_STATE", "").strip()
+        states: tuple[str | None, ...]
+        states = (requested_state,) if requested_state else (None, "ready", "ready-narrow", "error", "generating")
+        for state in states:
+            env = os.environ.copy()
+            env["DEBRIEF_AUDIT_CHILD"] = "1"
+            if state:
+                env["DEBRIEF_AUDIT_DAY_SUMMARY_STATE"] = state
+            else:
+                env.pop("DEBRIEF_AUDIT_DAY_SUMMARY_STATE", None)
+            subprocess.run([sys.executable, str(Path(__file__).resolve())], env=env, check=True)

@@ -65,7 +65,7 @@ def test_day_summary_dialog_tracks_backend_generation_event(monkeypatch) -> None
 
     try:
         assert dialog.current_generation_progress() == event
-        assert dialog._summary_state.text() == "DeepSeek 正在生成当日总结"
+        assert dialog._summary_state.text() == "DeepSeek / 生成中"
         assert dialog._summary_metric._value.text() == "180 字符"
         assert "已接收 180 字符" in dialog._summary.toPlainText()
         assert dialog._day_strip.generation_progress_snapshot() == event
