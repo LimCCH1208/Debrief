@@ -101,10 +101,10 @@ def test_curriculum_sidebar_uses_repair_route_rows(monkeypatch) -> None:
         assert current_row.objectName() == "LessonRouteRow"
         assert current_row._status_label.text() == "当前"
         assert current_row.uses_route_command_scan()
-        assert current_row.uses_lesson_waypoint_lane()
+        assert not current_row.uses_lesson_waypoint_lane()
         assert current_row.uses_expanded_lesson_route_surface()
-        assert current_row.uses_twinkling_star_specks()
-        assert current_row.uses_rotating_wire_geometry()
+        assert not current_row.uses_twinkling_star_specks()
+        assert not current_row.uses_rotating_wire_geometry()
         assert current_row.uses_quiet_lesson_command_rows()
         current_row.set_visual_phase(0.36)
         assert round(current_row._phase, 2) == 0.36
@@ -142,8 +142,8 @@ def test_curriculum_sidebar_uses_repair_route_rows(monkeypatch) -> None:
         assert all(item.sizeHint().height() >= 142 for item in lesson_items)
         assert all(view._sidebar.itemWidget(item) is not None for item in lesson_items)
         assert view._sidebar.minimumWidth() >= 392
-        assert "rgba(8,9,8,202)" in view._sidebar.styleSheet()
-        assert "rgba(255,255,255,3)" in view._sidebar.styleSheet()
+        assert theme.WORKSPACE_BG in view._sidebar.styleSheet()
+        assert "rgba(255,255,255,14)" in view._sidebar.styleSheet()
         assert "width: 4px" in view._sidebar.styleSheet()
         assert "rgba(214,232,238,18)" in view._sidebar.styleSheet()
     finally:
@@ -352,7 +352,7 @@ def test_curriculum_view_respects_reduce_motion(monkeypatch) -> None:
         assert not view._timer.isActive()
         from debrief.ui import theme
 
-        assert "rgba(8,9,8,202)" in view._sidebar.styleSheet()
+        assert theme.WORKSPACE_BG in view._sidebar.styleSheet()
         assert "QSplitter::handle" in view._splitter.styleSheet()
     finally:
         view.close()

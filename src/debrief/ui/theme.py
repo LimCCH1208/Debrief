@@ -18,11 +18,19 @@ BG          = BG_DEEPEST  # 兼容旧引用
 BG_PANEL    = "#090A09"   # Codex/Cursor sidebar graphite
 BG_SURFACE  = "#10110F"   # quiet working surface, not pure black
 BG_ELEVATED = "#171914"   # active source surface / popover
-BG_EDITOR   = "#121619"   # Cursor/Codex code canvas cool graphite
-BG_EDITOR_GUTTER = "#0D1012"
+BG_EDITOR   = "#171B1D"   # Cursor/Codex code canvas cool graphite
+BG_EDITOR_GUTTER = "#101416"
 BG_HOVER    = "#1E211B"   # hover 态
 BG_SELECTED = "#242A24"   # selected, cool signal, not bright blue
 BG_OVERLAY  = "#0E100E"   # popup / menu
+
+# Internal learning scenes sit one step above the homepage black field. This
+# keeps long reading sessions calm without changing the approved Agent entry.
+WORKSPACE_BG = "#0B0D0C"
+WORKSPACE_PANEL = "#101310"
+WORKSPACE_SURFACE = "#151816"
+WORKSPACE_ELEVATED = "#1B1F1C"
+WORKSPACE_HAIRLINE = "rgba(255,255,255,20)"
 
 FG          = "#F3F1EA"   # Apple-like warm white, avoids blue chalkiness
 FG_DIM      = "#A8AAA3"   # 次要文字 / 提示
@@ -64,8 +72,8 @@ SCENE_SIGNAL_SOFT = "rgba(214,232,238,16)"
 SCENE_FLOOR = "rgba(0,0,0,132)"
 SCENE_HAIRLINE = "rgba(255,255,255,14)"
 
-EDITOR_BG_QSS = "rgba(18,22,25,246)"
-EDITOR_GUTTER_QSS = "rgba(13,16,18,255)"
+EDITOR_BG_QSS = "rgba(23,27,29,246)"
+EDITOR_GUTTER_QSS = "rgba(16,20,22,255)"
 FIELD_BG_QSS = "rgba(14,16,14,218)"
 FIELD_BG_FAINT_QSS = "rgba(14,16,14,172)"
 FIELD_BG_MUTED_QSS = "rgba(14,16,14,150)"

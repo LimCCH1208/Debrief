@@ -294,7 +294,7 @@ def test_knowledge_tree_view_source_ports_do_not_use_round_visual_language() -> 
     assert "_paint_knowledge_field_plane" in source
     assert "_paint_knowledge_black_field" in source
     assert "_paint_knowledge_motion_accents" in source
-    assert "_paint_knowledge_wire_space" in source
+    assert "_paint_knowledge_wire_space" not in source
     assert "uses_source_ports" in source
     assert "uses_source_coordinates" in source
     assert "uses_knowledge_field_plane" in source

@@ -165,12 +165,12 @@ class _AppShellRoot(QWidget):
             painter,
             field,
             phase + 0.31,
-            density=22,
+            density=8,
             tone="#8CB7D2",
-            signal_alpha=5,
+            signal_alpha=3,
         )
         painter.setBrush(Qt.BrushStyle.NoBrush)
-        for index in range(9):
+        for index in range(4):
             x1 = field.left() + field.width() * (((index * 23 + 11) % 97) / 96)
             y1 = field.top() + field.height() * (((index * 37 + 19) % 101) / 100)
             x2 = field.left() + field.width() * (((index * 41 + 43) % 103) / 102)
@@ -178,7 +178,7 @@ class _AppShellRoot(QWidget):
             wave = (1.0 + math.sin(phase * math.tau * 0.42 + index * 0.73)) / 2.0
             line = QLinearGradient(QPointF(x1, y1), QPointF(x2, y2))
             line.setColorAt(0.0, QColor(255, 255, 255, 0))
-            line.setColorAt(0.50, QColor(214, 232, 238, int(1 + wave * 3)))
+            line.setColorAt(0.50, QColor(214, 232, 238, int(1 + wave * 2)))
             line.setColorAt(1.0, QColor(255, 255, 255, 0))
             painter.setPen(QPen(QBrush(line), 0.22))
             painter.drawLine(QPointF(x1, y1), QPointF(x2, y2))

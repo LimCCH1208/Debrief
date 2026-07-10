@@ -60,9 +60,11 @@ def test_support_palette_stays_muted_for_dark_ui() -> None:
 
 def test_global_controls_default_to_black_field_surfaces() -> None:
     assert theme.BG == "#030403"
-    assert theme.BG_EDITOR == "#121619"
+    assert theme.BG_EDITOR == "#171B1D"
     assert theme.BG_EDITOR != theme.BG
-    assert theme.EDITOR_BG_QSS == "rgba(18,22,25,246)"
+    assert theme.EDITOR_BG_QSS == "rgba(23,27,29,246)"
+    assert theme.WORKSPACE_BG != theme.BG
+    assert theme.WORKSPACE_SURFACE != theme.WORKSPACE_BG
     assert _contrast(theme.FG_DIM, theme.BG_PANEL) >= 4.5
     assert _contrast(theme.FG, theme.BG_EDITOR) >= 10
     assert _contrast(theme.FG_DIM, theme.BG_EDITOR) >= 4.5
