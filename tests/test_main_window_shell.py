@@ -335,6 +335,81 @@ def test_main_window_refreshes_router_when_saved_model_link_changes(monkeypatch,
         window.close()
 
 
+def test_main_window_stops_visual_timers_on_hidden_routes(monkeypatch, tmp_path) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("DEBRIEF_REDUCE_MOTION", "0")
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    from PySide6.QtCore import QTimer
+    from PySide6.QtWidgets import QApplication, QWidget
+
+    from debrief.data.config_store import ConfigManager
+    from debrief.data.db import DB
+    from debrief.ui.main_window import MainWindow
+
+    monkeypatch.setattr(MainWindow, "_refresh_agents", lambda self: None)
+    app = QApplication.instance() or QApplication([])
+    window = MainWindow(ConfigManager(tmp_path / "config.json"), DB(tmp_path / "debrief.sqlite3"))
+    window.show()
+    app.processEvents()
+
+    routes = (
+        (window._show_agent_view, 5),
+        (window._curriculum_ctrl.show_curriculum, 3),
+        (window._show_split_view, 3),
+        (window._show_knowledge_tree, 4),
+        (window._open_calendar, 3),
+    )
+    try:
+        for show_route, timer_budget in routes:
+            show_route()
+            app.processEvents()
+            active_timers = [timer for timer in window.findChildren(QTimer) if timer.isActive()]
+            assert len(active_timers) <= timer_budget
+            hidden_active = []
+            for timer in active_timers:
+                owner = timer.parent()
+                while owner is not None and not isinstance(owner, QWidget):
+                    owner = owner.parent()
+                if owner is not None and not owner.isVisible():
+                    hidden_active.append((type(owner).__name__, timer.interval()))
+            assert hidden_active == []
+    finally:
+        window.close()
+
+
+def test_main_window_reduced_motion_keeps_visual_timers_stopped(monkeypatch, tmp_path) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("DEBRIEF_REDUCE_MOTION", "1")
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    from PySide6.QtCore import QTimer
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.data.config_store import ConfigManager
+    from debrief.data.db import DB
+    from debrief.ui.main_window import MainWindow
+
+    monkeypatch.setattr(MainWindow, "_refresh_agents", lambda self: None)
+    app = QApplication.instance() or QApplication([])
+    window = MainWindow(ConfigManager(tmp_path / "config.json"), DB(tmp_path / "debrief.sqlite3"))
+    window.show()
+    app.processEvents()
+
+    routes = (
+        window._show_agent_view,
+        window._curriculum_ctrl.show_curriculum,
+        window._show_split_view,
+        window._show_knowledge_tree,
+        window._open_calendar,
+    )
+    try:
+        for show_route in routes:
+            show_route()
+            app.processEvents()
+            assert [timer for timer in window.findChildren(QTimer) if timer.isActive()] == []
+    finally:
+        window.close()
+
+
 def test_shell_command_rail_uses_source_glyphs_instead_of_toolbar_icons() -> None:
     source = (
         Path(__file__).resolve().parents[1] / "src/debrief/ui/shell_command_rail.py"
