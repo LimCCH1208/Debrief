@@ -27,6 +27,8 @@ def test_pixel_title_registers_cjk_face(monkeypatch) -> None:
         assert label.font().hintingPreference() == QFont.HintingPreference.PreferFullHinting
         assert label.font().styleStrategy() == QFont.StyleStrategy.NoAntialias
         assert label.graphicsEffect() is not None
-        assert label.graphicsEffect().blurRadius() == 0.0
+        assert label.graphicsEffect().blurRadius() == 7.0
+        assert label.graphicsEffect().offset().x() == 0.0
+        assert label.graphicsEffect().offset().y() == 0.0
     finally:
         label.close()

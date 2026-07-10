@@ -63,10 +63,10 @@ def apply_pixel_title(
     label.setStyleSheet(f"color: {color}; background: transparent;")
     if accent_light:
         effect = QGraphicsDropShadowEffect(label)
-        effect.setBlurRadius(0.0)
-        effect.setOffset(1.0, 1.0)
+        effect.setBlurRadius(7.0)
+        effect.setOffset(0.0, 0.0)
         light = QColor(theme.ACCENT)
-        light.setAlpha(68)
+        light.setAlpha(44)
         effect.setColor(light)
         label.setGraphicsEffect(effect)
     return label
@@ -86,11 +86,14 @@ def draw_pixel_title(
     painter.save()
     painter.setRenderHint(QPainter.RenderHint.TextAntialiasing, False)
     painter.setFont(pixel_title_font(point_size))
-    if accent_light:
+    # A hard offset makes small CJK bitmap glyphs look duplicated. Keep the
+    # secondary edge only for Latin machine labels; Chinese titles stay crisp.
+    has_cjk = any("\u3400" <= char <= "\u9fff" for char in text)
+    if accent_light and not has_cjk:
         light = QColor(theme.ACCENT)
-        light.setAlpha(62)
+        light.setAlpha(38)
         painter.setPen(light)
-        painter.drawText(rect.translated(1.0, 1.0), alignment, text)
+        painter.drawText(rect.translated(0.0, 1.0), alignment, text)
     painter.setPen(QColor(color))
     painter.drawText(rect, alignment, text)
     painter.restore()

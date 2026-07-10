@@ -2272,7 +2272,6 @@ class CalendarPanel(QWidget):
         trail_layout = QVBoxLayout(self._trail_field)
         trail_layout.setContentsMargins(0, 0, 0, 0)
         trail_layout.setSpacing(10)
-        trail_layout.addStretch(1)
 
         self._heatmap = HeatmapView()
         self._heatmap.day_clicked.connect(self.day_clicked.emit)

@@ -156,6 +156,7 @@ def test_calendar_panel_updates_replay_signal(monkeypatch) -> None:
         assert not panel._empty_tail.isVisible()
         assert panel._signal_strip.isVisible()
         assert panel._trail_field.accessibleName() == "年度复盘轨迹场"
+        assert panel._heatmap.geometry().top() - panel._signal_strip.geometry().bottom() <= 24
         assert panel._insight.geometry().top() - panel._heatmap.geometry().bottom() <= 20
     finally:
         panel.close()

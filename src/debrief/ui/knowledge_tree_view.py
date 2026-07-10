@@ -525,12 +525,15 @@ class _KnowledgeOverview(QFrame):
             "下一次实践",
         )
 
-        draw_pixel_title(
-            painter,
+        result_font = QFont(theme.FONT_UI.split(",")[0].strip(' "'), 11)
+        result_font.setWeight(QFont.Weight.DemiBold)
+        result_font.setLetterSpacing(QFont.SpacingType.AbsoluteSpacing, 0.0)
+        painter.setFont(result_font)
+        painter.setPen(QColor(theme.FG))
+        painter.drawText(
             title_rect,
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
             _shorten(str(self._focus.get("result") or ""), 18),
-            10,
-            accent_light=False,
         )
 
     def _outcome_trace_layout(self, rect: QRectF) -> tuple[QRectF, QRectF, QRectF]:
