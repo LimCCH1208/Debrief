@@ -11,7 +11,6 @@ from tempfile import TemporaryDirectory
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 os.environ.setdefault("DEBRIEF_REDUCE_MOTION", "1")
 
-from PySide6.QtCore import QEvent
 from PySide6.QtWidgets import QApplication, QFrame, QWidget
 
 from debrief.data.config_store import ConfigManager
@@ -47,8 +46,6 @@ def render(app: QApplication, widget: QWidget, name: str, size: tuple[int, int])
         widget.repaint()
     widget.grab().save(str(OUTPUT / name))
     widget.close()
-    widget.deleteLater()
-    app.sendPostedEvents(None, QEvent.Type.DeferredDelete)
     app.processEvents()
 
 

@@ -19,7 +19,7 @@ from debrief.ui.knowledge_tree_view import (
     _source_summary,
     _source_text,
 )
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QRectF, Qt
 from PySide6.QtWidgets import QFrame
 
 
@@ -181,6 +181,8 @@ def test_knowledge_tree_view_updates_concept_signal(monkeypatch) -> None:
         assert "1 个已固化" in view._overview.accessibleDescription()
         assert "当前焦点" in view._overview.accessibleDescription()
         assert "练后结果" in view._overview.accessibleDescription()
+        _, practice_label, practice_title = view._overview._outcome_trace_layout(QRectF(0, 0, 960, 162))
+        assert practice_title.top() - practice_label.bottom() >= 12
         assert view._repair_stage.accessibleName() == "概念复盘舞台"
         assert view._repair_stage.uses_source_ports()
         assert view._repair_stage.uses_black_field_lumen()

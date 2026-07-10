@@ -500,8 +500,8 @@ class _KnowledgeOverview(QFrame):
             return
         level = int(self._focus.get("level", 1))
         tone = _LEVEL_COLOR.get(level, _NODE_MID)
-        signal = QRectF(rect.left() + 18, rect.top() + 76, min(440.0, rect.width() * 0.46), 49)
-        y = signal.bottom() - 2
+        signal, label_rect, title_rect = self._outcome_trace_layout(rect)
+        y = signal.bottom() - 1
         node = QPointF(signal.left() + 8, y)
 
         trace = QLinearGradient(QPointF(signal.left(), y), QPointF(signal.right(), y))
@@ -520,18 +520,24 @@ class _KnowledgeOverview(QFrame):
         painter.setFont(label_font)
         painter.setPen(QColor(theme.FG_DIM))
         painter.drawText(
-            QRectF(signal.left(), signal.top(), signal.width(), 11),
+            label_rect,
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
             "下一次实践",
         )
 
         draw_pixel_title(
             painter,
-            QRectF(signal.left(), signal.top() + 21, signal.width(), 18),
+            title_rect,
             _shorten(str(self._focus.get("result") or ""), 18),
             10,
             accent_light=False,
         )
+
+    def _outcome_trace_layout(self, rect: QRectF) -> tuple[QRectF, QRectF, QRectF]:
+        signal = QRectF(rect.left() + 18, rect.top() + 72, min(440.0, rect.width() * 0.46), 61)
+        label_rect = QRectF(signal.left(), signal.top(), signal.width(), 11)
+        title_rect = QRectF(signal.left(), signal.top() + 27, signal.width(), 20)
+        return signal, label_rect, title_rect
 
     def _paint_signal_rail(
         self,
