@@ -15,8 +15,11 @@ from PySide6.QtWidgets import QApplication, QFrame, QWidget
 
 from debrief.data.config_store import ConfigManager
 from debrief.data.db import DB
+from debrief.engine.agent_discovery import AgentInfo, AgentProject
 from debrief.engine.curriculum_planner import CodeRef, Curriculum, LessonDetail, LessonSpec
 from debrief.ui import theme
+from debrief.ui.agent_discovery_view import AgentDiscoveryView
+from debrief.ui.app_navigation_rail import AppNavigationRail
 from debrief.ui.calendar_panel import CalendarPanel
 from debrief.ui.code_panel import CodePanel
 from debrief.ui.concept_panel import ConceptPanel
@@ -347,6 +350,16 @@ def main() -> None:
     practice_done._on_done(0, "review route\n", "", 24)
     render(app, practice_done, "23-practice-done.png", (980, 760))
 
+    navigation = AppNavigationRail()
+    navigation.set_project_context("async-lab")
+    navigation.set_current("split")
+    render(app, navigation, "24-navigation-wide.png", (1400, 152))
+
+    navigation_narrow = AppNavigationRail()
+    navigation_narrow.set_project_context("async-lab")
+    navigation_narrow.set_current("knowledge")
+    render(app, navigation_narrow, "25-navigation-narrow.png", (980, 152))
+
     with TemporaryDirectory() as temp_dir:
         temp = Path(temp_dir)
         project = temp / "async-lab"
@@ -357,6 +370,31 @@ def main() -> None:
             "    return trace.to_replay_route()\n",
             encoding="utf-8",
         )
+        agent_fixtures = [
+            AgentInfo(
+                id="claude_code",
+                name="Claude Code",
+                icon_path=None,
+                projects=[
+                    AgentProject(
+                        path=str(project),
+                        name="async-lab",
+                        last_active="2026-07-10T10:00:00",
+                    )
+                ],
+            ),
+            AgentInfo(id="hermes", name="Hermes", icon_path=None, projects=[]),
+        ]
+        claude_memory = AgentDiscoveryView()
+        claude_memory.set_agents(agent_fixtures)
+        claude_memory.open_agent("claude_code")
+        render(app, claude_memory, "26-claude-memory-page.png", (1400, 900))
+
+        hermes_memory = AgentDiscoveryView()
+        hermes_memory.set_agents(agent_fixtures)
+        hermes_memory.open_agent("hermes")
+        render(app, hermes_memory, "27-hermes-memory-page.png", (1400, 900))
+
         config = ConfigManager(temp / "config.json")
         db = DB(temp / "debrief.sqlite3")
         window = MainWindow(config, db)

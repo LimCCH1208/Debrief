@@ -106,8 +106,11 @@ def test_agent_discovery_switches_to_diagnosis_when_project_exists(monkeypatch, 
     ])
     view.show()
     app.processEvents()
+    view.open_agent("codex")
+    app.processEvents()
 
     try:
+        assert view._scene_stack.currentWidget() is view._detail_scene
         assert view._diagnosis.isVisible()
         assert 248 <= view._diagnosis.minimumHeight() <= 260
         assert view._diagnosis.maximumHeight() <= 276
@@ -785,6 +788,8 @@ def test_agent_discovery_project_archive_header_exposes_count(monkeypatch, tmp_p
     view.set_agents(agents)
     view.show()
     app.processEvents()
+    view.open_agent("codex")
+    app.processEvents()
 
     try:
         header = view.findChild(_ProjectArchiveHeader)
@@ -793,5 +798,63 @@ def test_agent_discovery_project_archive_header_exposes_count(monkeypatch, tmp_p
         assert header.accessibleName() == "项目记忆归档标题"
         assert "1 个项目" in header.accessibleDescription()
         assert header.uses_minimal_archive_symbols()
+    finally:
+        view.close()
+
+
+def test_agent_source_cards_open_distinct_memory_pages_and_return(monkeypatch, tmp_path) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.agent_discovery_view import AgentDiscoveryView
+
+    claude_project = tmp_path / "claude-project"
+    claude_project.mkdir()
+    app = QApplication.instance() or QApplication([])
+    view = AgentDiscoveryView()
+    view.resize(1200, 820)
+    view.set_agents([
+        AgentInfo(
+            id="claude_code",
+            name="Claude Code",
+            icon_path=None,
+            projects=[
+                AgentProject(
+                    path=str(claude_project),
+                    name="claude-project",
+                    last_active="2026-07-10T00:00:00",
+                )
+            ],
+        ),
+        AgentInfo(id="hermes", name="Hermes", icon_path=None, projects=[]),
+    ])
+    opened: list[tuple[str, str]] = []
+    view.agent_opened.connect(lambda agent_id, name: opened.append((agent_id, name)))
+    view.show()
+    app.processEvents()
+
+    try:
+        assert view._scene_stack.currentWidget() is view._overview_scene
+
+        QTest.mouseClick(view._source_cells["claude_code"], Qt.MouseButton.LeftButton)
+        app.processEvents()
+        assert view._scene_stack.currentWidget() is view._detail_scene
+        assert view._detail_title.text() == "CLAUDE CODE"
+        assert view._diagnosis.isVisible()
+        assert opened[-1] == ("claude_code", "Claude Code")
+
+        QTest.mouseClick(view._detail_back, Qt.MouseButton.LeftButton)
+        app.processEvents()
+        assert view._scene_stack.currentWidget() is view._overview_scene
+
+        QTest.mouseClick(view._source_cells["hermes"], Qt.MouseButton.LeftButton)
+        app.processEvents()
+        assert view._scene_stack.currentWidget() is view._detail_scene
+        assert view._detail_title.text() == "HERMES"
+        assert view._empty_state.isVisible()
+        assert not view._diagnosis.isVisible()
+        assert opened[-1] == ("hermes", "Hermes")
     finally:
         view.close()

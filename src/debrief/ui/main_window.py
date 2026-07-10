@@ -249,6 +249,7 @@ class MainWindow(QMainWindow):
         shell_layout.addWidget(self._app_nav)
 
         self._agent_view = AgentDiscoveryView()
+        self._agent_view.agent_opened.connect(self._on_agent_opened)
         self._agent_view.project_selected.connect(self._import_ctrl.on_agent_project_selected)
         self._agent_view.session_unavailable.connect(self._import_ctrl.on_session_unavailable)
         self._agent_page = QScrollArea()
@@ -600,7 +601,13 @@ class MainWindow(QMainWindow):
         self._agent_view.apply_taglines({path: tagline})
 
     def _show_agent_view(self) -> None:
+        self._agent_view.show_overview()
+        self._agent_page.verticalScrollBar().setValue(0)
         self._show_page(self._agent_page)
+
+    def _on_agent_opened(self, _agent_id: str, agent_name: str) -> None:
+        self._agent_page.verticalScrollBar().setValue(0)
+        self._status_label.setText(f"{agent_name} 项目记忆已打开。选择一条路线进入复盘。")
 
     def _show_split_view(self) -> None:
         if self._project_id is None:

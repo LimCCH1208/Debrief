@@ -92,8 +92,8 @@ def test_main_window_mounts_app_navigation_rail(monkeypatch, tmp_path) -> None:
         assert window._shell_commands.uses_twinkling_star_specks()
         assert window._shell_commands.uses_rotating_wire_geometry()
         assert window._shell_commands.uses_quiet_system_chrome()
-        assert window._app_nav.uses_twinkling_star_specks()
-        assert window._app_nav.uses_rotating_wire_geometry()
+        assert not window._app_nav.uses_twinkling_star_specks()
+        assert not window._app_nav.uses_rotating_wire_geometry()
         assert window._app_nav.uses_active_cold_light_point()
         assert window._app_nav.uses_breathable_route_dock()
         assert window._shell_root.findChild(AppNavigationRail) is window._app_nav
@@ -103,6 +103,39 @@ def test_main_window_mounts_app_navigation_rail(monkeypatch, tmp_path) -> None:
         window._on_navigation_selected("split")
         assert window._status_label.text() == "先在「项目记忆」选择项目，再打开代码复盘"
         assert window._app_nav._buttons["agent"].isChecked()
+    finally:
+        window.close()
+
+
+def test_main_window_tracks_agent_memory_page_navigation(monkeypatch, tmp_path) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.data.config_store import ConfigManager
+    from debrief.data.db import DB
+    from debrief.ui.main_window import MainWindow
+
+    app = QApplication.instance() or QApplication([])
+    cfg = ConfigManager(tmp_path / "config.json")
+    db = DB(tmp_path / "debrief.sqlite3")
+    window = MainWindow(cfg, db)
+    window.show()
+    app.processEvents()
+
+    try:
+        window._agent_page.verticalScrollBar().setValue(
+            window._agent_page.verticalScrollBar().maximum()
+        )
+        window._agent_view.agent_opened.emit("hermes", "Hermes")
+        app.processEvents()
+        assert window._agent_page.verticalScrollBar().value() == 0
+        assert window._status_label.text() == "Hermes 项目记忆已打开。选择一条路线进入复盘。"
+
+        window._agent_view._scene_stack.setCurrentWidget(window._agent_view._detail_scene)
+        window._show_agent_view()
+        app.processEvents()
+        assert window._agent_view._scene_stack.currentWidget() is window._agent_view._overview_scene
     finally:
         window.close()
 

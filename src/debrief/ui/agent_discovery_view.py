@@ -15,7 +15,8 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import (
     QFrame, QGridLayout, QHBoxLayout, QLabel, QListWidget, QListWidgetItem,
-    QScrollArea, QSizePolicy, QVBoxLayout, QWidget,
+    QScrollArea, QSizePolicy, QStackedWidget, QToolButton, QVBoxLayout,
+    QWidget,
 )
 
 from ..engine.agent_discovery import AgentInfo, AgentProject
@@ -589,11 +590,7 @@ class _PixelLabel(QFrame):
     def set_text(self, text: str) -> None:
         self._text = str(text or "")
         self.setAccessibleName(self._text)
-        size = self._visual_size()
-        self.setMinimumSize(size.width(), size.height())
-        self.setMaximumHeight(size.height())
-        self.updateGeometry()
-        self.update()
+        self.set_lit(self._lit)
 
     def set_color(self, color: str | QColor) -> None:
         self._color = QColor(color)
@@ -5529,6 +5526,7 @@ class AgentSourceCell(QFrame):
 
 class AgentDiscoveryView(QWidget):
     """空状态总页面."""
+    agent_opened = Signal(str, str)  # (agent id, display name)
     project_selected = Signal(str)  # 项目文件夹路径
     session_unavailable = Signal(str, str)  # (agent_name, message) — 暂不可导入的 session 提示
 
@@ -5823,8 +5821,22 @@ class AgentDiscoveryView(QWidget):
     def _build(self) -> None:
         root = QVBoxLayout(self)
         root.setContentsMargins(62, 30, 62, 28)
-        root.setSpacing(34)
+        root.setSpacing(0)
         root.setAlignment(Qt.AlignmentFlag.AlignTop)
+
+        self._scene_stack = QStackedWidget()
+        self._scene_stack.setObjectName("AgentMemorySceneStack")
+        self._scene_stack.setStyleSheet(
+            "QStackedWidget#AgentMemorySceneStack { background: transparent; border: none; }"
+        )
+        root.addWidget(self._scene_stack)
+
+        self._overview_scene = QWidget()
+        self._overview_scene.setObjectName("AgentMemoryOverviewScene")
+        overview = QVBoxLayout(self._overview_scene)
+        overview.setContentsMargins(0, 0, 0, 0)
+        overview.setSpacing(34)
+        overview.setAlignment(Qt.AlignmentFlag.AlignTop)
 
         hero = QHBoxLayout()
         hero.setContentsMargins(4, 2, 4, 0)
@@ -5836,8 +5848,8 @@ class AgentDiscoveryView(QWidget):
         self._entry_copy = _EntryCopyBlock()
         hero.addWidget(self._entry_copy, 0, Qt.AlignmentFlag.AlignTop)
         hero.addStretch(1)
-        root.addLayout(hero)
-        root.addSpacing(42)
+        overview.addLayout(hero)
+        overview.addSpacing(42)
 
         self._source_scroller = QScrollArea()
         self._source_scroller.setObjectName("AgentSourceScroller")
@@ -5867,18 +5879,62 @@ class AgentDiscoveryView(QWidget):
         self._source_cells_grid.setContentsMargins(0, 6, 0, 24)
         self._source_cells_grid.setAlignment(Qt.AlignmentFlag.AlignTop)
         self._source_scroller.setWidget(self._source_cells_surface)
-        root.addWidget(self._source_scroller)
+        overview.addWidget(self._source_scroller)
+
+        self._overview_drop_signal = ProjectIntakeSignal(compact=True, active=True)
+        overview.addWidget(self._overview_drop_signal)
+        overview.addStretch(1)
+        self._scene_stack.addWidget(self._overview_scene)
+
+        self._detail_scene = QWidget()
+        self._detail_scene.setObjectName("AgentMemoryDetailScene")
+        detail = QVBoxLayout(self._detail_scene)
+        detail.setContentsMargins(0, 0, 0, 0)
+        detail.setSpacing(28)
+        detail.setAlignment(Qt.AlignmentFlag.AlignTop)
+
+        detail_header = QHBoxLayout()
+        detail_header.setContentsMargins(0, 0, 0, 2)
+        detail_header.setSpacing(14)
+        self._detail_back = QToolButton()
+        self._detail_back.setObjectName("AgentMemoryBackButton")
+        self._detail_back.setText("←")
+        self._detail_back.setToolTip("返回全部 Agent")
+        self._detail_back.setAccessibleName("返回全部 Agent")
+        self._detail_back.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._detail_back.setFixedSize(34, 34)
+        self._detail_back.setStyleSheet(
+            f"QToolButton#AgentMemoryBackButton {{ color: {theme.FG}; background: transparent; "
+            f"border: 1px solid {theme.BORDER}; font-size: 18px; }}"
+            f"QToolButton#AgentMemoryBackButton:hover {{ background: {theme.BG_HOVER}; "
+            f"border-color: {theme.BORDER_HOT}; }}"
+        )
+        self._detail_back.clicked.connect(self.show_overview)
+        detail_header.addWidget(self._detail_back, 0, Qt.AlignmentFlag.AlignTop)
+        detail_copy = QVBoxLayout()
+        detail_copy.setContentsMargins(0, 0, 0, 0)
+        detail_copy.setSpacing(4)
+        self._detail_title = _PixelLabel("AGENT MEMORY", scale=2, color=_with_alpha(theme.FG, 232))
+        self._detail_title.set_lit(True)
+        detail_copy.addWidget(self._detail_title)
+        self._detail_subtitle = QLabel("项目记忆 / 复盘路线")
+        self._detail_subtitle.setStyleSheet(
+            f"color: {theme.FG_DIM}; font-size: 12px; background: transparent;"
+        )
+        detail_copy.addWidget(self._detail_subtitle)
+        detail_header.addLayout(detail_copy, 1)
+        detail.addLayout(detail_header)
 
         self._diagnosis = DiagnosisPanel()
         self._diagnosis.clicked.connect(self.project_selected.emit)
-        root.addWidget(self._diagnosis)
+        detail.addWidget(self._diagnosis)
 
         self._empty_state = EmptyMemoryPanel()
-        root.addWidget(self._empty_state)
+        detail.addWidget(self._empty_state)
 
         # Project archive header for secondary memories.
         self._section_label = _ProjectArchiveHeader()
-        root.addWidget(self._section_label)
+        detail.addWidget(self._section_label)
         self._section_label.hide()
 
         # 项目列表 (滚动)
@@ -5900,19 +5956,22 @@ class AgentDiscoveryView(QWidget):
         )
         # 单击即进 (用户偏好: 选了 agent 后再点项目直接打开, 不要双击)
         self._project_list.itemClicked.connect(self._on_project_activated)
-        root.addWidget(self._project_list)
+        detail.addWidget(self._project_list)
         self._project_list.hide()
 
-        root.addStretch(1)
+        detail.addStretch(1)
 
         # 兜底拖文件夹提示
         self._drop_signal = ProjectIntakeSignal(compact=True, active=True)
-        root.addWidget(self._drop_signal)
+        detail.addWidget(self._drop_signal)
+        self._scene_stack.addWidget(self._detail_scene)
+        self._scene_stack.setCurrentWidget(self._overview_scene)
 
     # ---------- 数据 ----------
 
     def set_agents(self, agents: list[AgentInfo]) -> None:
         self._agents = {a.id: a for a in agents}
+        self._detail_back.setVisible(bool(agents))
         self._project_indexes.clear()
         # 预填缓存里已有的项目记忆索引; 没有缓存时用本地文件做一个轻量索引.
         cached = project_namer.load_cache()
@@ -5933,15 +5992,17 @@ class AgentDiscoveryView(QWidget):
         self._source_cells.clear()
         for index, a in enumerate(agents):
             cell = AgentSourceCell(a)
-            cell.clicked.connect(self._on_source_cell_clicked)
+            cell.clicked.connect(self.open_agent)
             self._source_cells_grid.addWidget(cell, index, 0)
             self._source_cells[a.id] = cell
         # 自动选第 1 张有项目的
         first_with = next((a for a in agents if a.project_count > 0), None)
         if first_with:
-            self._on_source_cell_clicked(first_with.id)
+            self._select_agent(first_with.id)
+            self.show_overview()
         elif agents:
-            self._on_source_cell_clicked(agents[0].id)
+            self._select_agent(agents[0].id)
+            self.show_overview()
         else:
             self._diagnosis.hide()
             self._section_label.hide()
@@ -5952,10 +6013,31 @@ class AgentDiscoveryView(QWidget):
                 "本机扫描完成 · 等待项目记忆或本地文件夹",
             )
             self._empty_state.show()
+            self._detail_title.set_text("AGENT MEMORY")
+            self._detail_subtitle.setText("等待可复盘的本地开发记忆")
+            self._scene_stack.setCurrentWidget(self._detail_scene)
+
+    def show_overview(self) -> None:
+        self._scene_stack.setCurrentWidget(self._overview_scene)
+
+    def open_agent(self, agent_id: str) -> None:
+        if not self._select_agent(agent_id):
+            return
+        agent = self._agents[agent_id]
+        self._detail_title.set_text(agent.name.upper())
+        self._detail_subtitle.setText(
+            f"{_agent_blurb(agent)} · {agent.project_count} 条项目记忆"
+        )
+        self._scene_stack.setCurrentWidget(self._detail_scene)
+        self.agent_opened.emit(agent.id, agent.name)
 
     def _on_source_cell_clicked(self, agent_id: str) -> None:
+        """Compatibility hook for callers that only need to refresh selection."""
+        self._select_agent(agent_id)
+
+    def _select_agent(self, agent_id: str) -> bool:
         if agent_id not in self._agents:
-            return
+            return False
         self._active_id = agent_id
         for aid, cell in self._source_cells.items():
             cell.set_active(aid == agent_id)
@@ -5981,11 +6063,11 @@ class AgentDiscoveryView(QWidget):
         if not a.projects:
             self._section_label.hide()
             self._project_list.hide()
-            return
+            return True
         if not other_projects:
             self._section_label.hide()
             self._project_list.hide()
-            return
+            return True
         self._section_label.show()
         self._project_list.show()
         for p in other_projects:
@@ -5998,6 +6080,7 @@ class AgentDiscoveryView(QWidget):
             route = ProjectMemoryRoute(p, idx, compact_row=True)
             route.clicked.connect(lambda item=item: self._on_project_activated(item))
             self._project_list.setItemWidget(item, route)
+        return True
 
     def _empty_message(self, agent_id: str, agent_name: str) -> str:
         if agent_id == "hermes":
