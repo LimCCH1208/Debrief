@@ -11,6 +11,7 @@ from tempfile import TemporaryDirectory
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 os.environ.setdefault("DEBRIEF_REDUCE_MOTION", "1")
 
+from PySide6.QtCore import QEvent
 from PySide6.QtWidgets import QApplication, QFrame, QWidget
 
 from debrief.data.config_store import ConfigManager
@@ -23,6 +24,7 @@ from debrief.ui.concept_panel import ConceptPanel
 from debrief.ui.curriculum_view import CurriculumView
 from debrief.ui.drop_zone import DropZone
 from debrief.ui.exercise_placeholder import ExercisePlaceholder
+from debrief.ui.exercise_panel import ExercisePanel
 from debrief.ui.import_issue_dialog import ProjectImportIssueDialog
 from debrief.ui.inline_review_widget import InlineReviewWidget
 from debrief.ui.knowledge_tree_view import KnowledgeTreeView
@@ -45,6 +47,8 @@ def render(app: QApplication, widget: QWidget, name: str, size: tuple[int, int])
         widget.repaint()
     widget.grab().save(str(OUTPUT / name))
     widget.close()
+    widget.deleteLater()
+    app.sendPostedEvents(None, QEvent.Type.DeferredDelete)
     app.processEvents()
 
 
@@ -325,6 +329,26 @@ def main() -> None:
     calendar_empty = CalendarPanel()
     calendar_empty.set_activity([])
     render(app, calendar_empty, "20-calendar-empty.png", (1180, 720))
+
+    practice_waiting = ExercisePanel()
+    practice_waiting.set_code("async def fetch_trace():\n    return await load_trace()\n")
+    render(app, practice_waiting, "21-practice-waiting.png", (980, 760))
+
+    practice_running = ExercisePanel()
+    practice_running.set_code("print('review route')\n")
+    practice_running._sandbox_bench.set_state("running")
+    practice_running._show_output_text()
+    practice_running._output.setPlainText("正在隔离沙箱中运行...")
+    practice_running._output_signal.set_mode("running", "沙箱运行中")
+    practice_running._repair_strip.set_status("running", "运行中")
+    practice_running._run_state_node.setText("运行中")
+    practice_running._output_state_node.setText("运行中")
+    render(app, practice_running, "22-practice-running.png", (980, 760))
+
+    practice_done = ExercisePanel()
+    practice_done.set_code("print('review route')\n")
+    practice_done._on_done(0, "review route\n", "", 24)
+    render(app, practice_done, "23-practice-done.png", (980, 760))
 
     with TemporaryDirectory() as temp_dir:
         temp = Path(temp_dir)
