@@ -355,7 +355,7 @@ def _paint_corner_brackets(
 
 
 class _ImportReturnButton(QPushButton):
-    """Cold black return command for the project intake dialog."""
+    """Open return command for the project intake dialog."""
 
     def __init__(self, text: str = "回到项目入口", parent=None):
         super().__init__(text, parent)
@@ -363,7 +363,7 @@ class _ImportReturnButton(QPushButton):
         self.setAccessibleName("回到项目入口")
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setMouseTracking(True)
-        self.setMinimumSize(190, 38)
+        self.setMinimumSize(176, 40)
         self.setStyleSheet("QPushButton#ImportReturnButton { background: transparent; border: none; }")
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
@@ -371,20 +371,24 @@ class _ImportReturnButton(QPushButton):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
         enabled = self.isEnabled()
-        engaged = enabled and (self.underMouse() or self.hasFocus() or self.isDown())
+        engaged = enabled and (self.underMouse() or self.isDown())
         pressed = enabled and self.isDown()
 
-        _paint_source_field_surface(
-            painter,
-            rect,
-            active=engaged,
-            fill_alpha=10 if enabled else 4,
-            edge_alpha=22 if enabled else 9,
-        )
-        if pressed:
+        if engaged or pressed:
+            wash = QLinearGradient(rect.topLeft(), rect.topRight())
+            wash.setColorAt(0.0, QColor(255, 255, 255, 2))
+            wash.setColorAt(1.0, _alpha(_NODE_HOT, 10 if pressed else 6))
             painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(255, 255, 255, 11))
-            painter.drawRect(rect.adjusted(1, 1, -1, -1))
+            painter.setBrush(QBrush(wash))
+            painter.drawRect(rect)
+
+        divider = QLinearGradient(rect.topLeft(), rect.bottomLeft())
+        divider.setColorAt(0.0, QColor(255, 255, 255, 0))
+        divider.setColorAt(0.30, QColor(255, 255, 255, 30 if engaged else 16))
+        divider.setColorAt(0.70, _alpha(_NODE_MID, 24 if engaged else 10))
+        divider.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(divider), 0.65))
+        painter.drawLine(QPointF(rect.left(), rect.top() + 5), QPointF(rect.left(), rect.bottom() - 5))
 
         node = QPointF(rect.left() + 17, rect.center().y())
         self._paint_return_arrow(painter, node, enabled)
@@ -421,6 +425,9 @@ class _ImportReturnButton(QPushButton):
     def uses_source_port(self) -> bool:
         return False
 
+    def uses_open_command_surface(self) -> bool:
+        return True
+
     def uses_unboxed_command_glyph(self) -> bool:
         return True
 
@@ -428,25 +435,28 @@ class _ImportReturnButton(QPushButton):
 class _ImportIssueRail(QFrame):
     """Source-port diagnostic rail for a failed project intake path."""
 
-    _STEPS = ("文件夹", "代码证据", "复盘路径")
-    _FAILED_LABELS = ("文件夹不可读", "代码证据缺失", "复盘路径未建立")
+    _STEPS = ("文件夹", "代码证据", "复盘路线")
+    _FAILED_LABELS = ("文件夹不可读", "代码证据缺失", "复盘路线未建立")
 
     def __init__(self, failed_step: int = 1, parent: QWidget | None = None):
         super().__init__(parent)
         self._failed_step = self._clamp_step(failed_step)
         self._phase = 0.18
-        self.setMinimumSize(330, 118)
-        self.setMaximumHeight(138)
+        self.setMinimumSize(330, 88)
+        self.setMaximumHeight(102)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self.setAccessibleName("项目接入诊断信号")
-        self.setAccessibleDescription("项目接入 source-port 诊断: 文件夹、代码证据、复盘路径")
-        self.setToolTip("文件夹、代码证据、复盘路径的接入异常定位")
+        self.setAccessibleDescription("项目接入线性诊断: 文件夹、代码证据、复盘路线")
+        self.setToolTip("文件夹、代码证据、复盘路线的接入异常定位")
         self.setStyleSheet("background: transparent;")
 
     def sizeHint(self) -> QSize:
-        return QSize(372, 126)
+        return QSize(620, 94)
 
     def uses_source_ports(self) -> bool:
+        return False
+
+    def uses_linear_signal_nodes(self) -> bool:
         return True
 
     def uses_evidence_lattice(self) -> bool:
@@ -471,17 +481,31 @@ class _ImportIssueRail(QFrame):
         super().paintEvent(event)
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-        rect = QRectF(self.rect()).adjusted(0.5, 2.5, -0.5, -2.5)
+        rect = QRectF(self.rect()).adjusted(0.5, 1.5, -0.5, -1.5)
 
         self._paint_source_field(painter, rect)
         self._paint_header(painter, rect)
-        self._paint_stage_path(painter, rect.adjusted(16, 40, -16, -8))
+        self._paint_stage_path(painter, rect.adjusted(16, 34, -16, -7))
         painter.end()
 
     def _paint_source_field(self, painter: QPainter, rect: QRectF) -> None:
-        _paint_source_field_surface(painter, rect, fill_alpha=3, edge_alpha=8)
-        painter.setPen(QPen(QColor(255, 255, 255, 12), 0.6))
+        wash = QLinearGradient(rect.topLeft(), rect.topRight())
+        wash.setColorAt(0.0, QColor(255, 255, 255, 1))
+        wash.setColorAt(0.52, _alpha(_NODE_MID, 5))
+        wash.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QBrush(wash))
+        painter.drawRect(rect)
+
+        edge = QLinearGradient(rect.topLeft(), rect.topRight())
+        edge.setColorAt(0.0, QColor(255, 255, 255, 0))
+        edge.setColorAt(0.18, QColor(255, 255, 255, 16))
+        edge.setColorAt(0.76, _alpha(_NODE_MID, 11))
+        edge.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(QBrush(edge), 0.62))
         painter.drawLine(rect.topLeft(), rect.topRight())
+        painter.drawLine(rect.bottomLeft(), rect.bottomRight())
 
     def _paint_header(self, painter: QPainter, rect: QRectF) -> None:
         _draw_pixel_text(
@@ -491,8 +515,7 @@ class _ImportIssueRail(QFrame):
             scale=1,
             color=_alpha(_NODE_DIM, 170),
         )
-        failed = self._FAILED_LABELS[self._failed_step]
-        status = f"NODE {self._failed_step}"
+        status = f"{self._failed_step + 1:02d} / {len(self._STEPS):02d}"
         status_size = _pixel_text_size(status, scale=1)
         _draw_pixel_text(
             painter,
@@ -500,15 +523,6 @@ class _ImportIssueRail(QFrame):
             status,
             scale=1,
             color=_alpha(_NODE_HOT, 170),
-        )
-        status_font = QFont()
-        status_font.setPointSize(7)
-        painter.setFont(status_font)
-        painter.setPen(QColor(theme.FG_DIM))
-        painter.drawText(
-            QRectF(rect.right() - 164, rect.top() + 22, 150, 13),
-            Qt.AlignmentFlag.AlignRight,
-            failed,
         )
 
     def _paint_route_grid(self, painter: QPainter, rect: QRectF) -> None:
@@ -648,9 +662,9 @@ class _ImportIssueRail(QFrame):
         left = rect.left() + 14
         right = rect.right() - 14
         span = max(1.0, right - left)
-        mid_y = rect.top() + 13
+        mid_y = rect.top() + 11
         points = [
-            QPointF(left + span * index / max(1, len(self._STEPS) - 1), mid_y + math.sin(index * 1.25) * 3.6)
+            QPointF(left + span * index / max(1, len(self._STEPS) - 1), mid_y)
             for index in range(len(self._STEPS))
         ]
 
@@ -658,15 +672,13 @@ class _ImportIssueRail(QFrame):
         for point in points[1:]:
             path.lineTo(point)
         painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(QPen(QColor(0, 0, 0, 54), 3.2))
-        painter.drawPath(path)
-        painter.setPen(QPen(QColor(255, 255, 255, 28), 1.0))
+        painter.setPen(QPen(QColor(255, 255, 255, 24), 0.72))
         painter.drawPath(path)
 
         active_path = QPainterPath(points[0])
         for point in points[1:self._failed_step + 1]:
             active_path.lineTo(point)
-        painter.setPen(QPen(_alpha(_NODE_HOT, 100), 1.7))
+        painter.setPen(QPen(_alpha("#A9DDF3", 112), 1.0))
         painter.drawPath(active_path)
 
         label_font = QFont()
@@ -675,9 +687,9 @@ class _ImportIssueRail(QFrame):
         for index, (label, point) in enumerate(zip(self._STEPS, points)):
             ready = index < self._failed_step
             failed = index == self._failed_step
-            tone = _NODE_MID if ready else (_NODE_HOT if failed else theme.FG_FAINT)
-            port = QRectF(point.x() - (8.0 if failed else 6.4), point.y() - (5.5 if failed else 4.4), 16.0 if failed else 12.8, 11.0 if failed else 8.8)
-            _paint_source_port(painter, port, active=ready or failed, failed=failed, alpha=112 if failed else 70)
+            size = 5.0 if failed else 3.2
+            tone = "#A9DDF3" if failed else (_NODE_MID if ready else theme.FG_FAINT)
+            _paint_signal_pixel(painter, point, size, _alpha(tone, 184 if failed else 112 if ready else 48))
 
             label_font.setBold(failed)
             painter.setFont(label_font)
@@ -689,38 +701,39 @@ class _ImportIssueRail(QFrame):
             )
 
 
-class _ImportPanelFrame(QFrame):
-    """Thin source frame used by the import issue dialog."""
+class _ImportInfoBand(QFrame):
+    """Open information band with only horizontal signal edges."""
 
-    def __init__(
-        self,
-        *,
-        fill_alpha: int = 5,
-        frame_alpha: int = 18,
-        signal_alpha: int = 24,
-        parent: QWidget | None = None,
-    ):
+    def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
-        self._fill_alpha = fill_alpha
-        self._frame_alpha = frame_alpha
-        self._signal_alpha = signal_alpha
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, False)
         self.setStyleSheet("background: transparent; border: none; QLabel { background: transparent; }")
+
+    def uses_open_information_band(self) -> bool:
+        return True
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)
         painter = QPainter(self)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-        _paint_source_field_surface(
-            painter,
-            rect,
-            fill_alpha=max(1, self._fill_alpha),
-            edge_alpha=max(6, min(18, self._frame_alpha)),
-            signal_alpha=max(5, min(32, self._signal_alpha)),
-        )
-        painter.setPen(QPen(QColor(255, 255, 255, max(8, min(18, self._frame_alpha))), 0.6))
+
+        wash = QLinearGradient(rect.topLeft(), rect.topRight())
+        wash.setColorAt(0.0, QColor(255, 255, 255, 2))
+        wash.setColorAt(0.56, _alpha(_NODE_MID, 4))
+        wash.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QBrush(wash))
+        painter.drawRect(rect)
+
+        edge = QLinearGradient(rect.topLeft(), rect.topRight())
+        edge.setColorAt(0.0, QColor(255, 255, 255, 0))
+        edge.setColorAt(0.12, QColor(255, 255, 255, 14))
+        edge.setColorAt(0.78, _alpha(_NODE_MID, 9))
+        edge.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(QBrush(edge), 0.6))
         painter.drawLine(rect.topLeft(), rect.topRight())
+        painter.drawLine(rect.bottomLeft(), rect.bottomRight())
         painter.end()
 
 
@@ -735,7 +748,7 @@ class ProjectImportIssueDialog(QDialog):
         detail: str,
         *,
         path_text: str = "",
-        recovery: str = "拖入包含代码的项目文件夹，或回到 agent 列表选择另一条项目记忆。",
+        recovery: str = "选择包含代码或文档的项目文件夹；也可以返回 Agent 列表，切换另一条项目记忆。",
         failed_step: int = 1,
         parent: QWidget | None = None,
     ):
@@ -743,7 +756,7 @@ class ProjectImportIssueDialog(QDialog):
         failed_step = max(0, min(len(self._FAILED_LABELS) - 1, int(failed_step or 0)))
         self.setWindowTitle(title)
         self.setAccessibleName("项目接入诊断")
-        self.setMinimumWidth(760)
+        self.setMinimumWidth(720)
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, False)
         self.setStyleSheet(
             f"QDialog {{ background: {theme.WORKSPACE_BG}; color: {theme.FG}; }}"
@@ -755,25 +768,23 @@ class ProjectImportIssueDialog(QDialog):
         self._ambient_timer.timeout.connect(self._advance_ambient)
 
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(26, 24, 26, 20)
-        layout.setSpacing(14)
+        layout.setContentsMargins(34, 28, 34, 22)
+        layout.setSpacing(12)
 
-        hero = _ImportPanelFrame(fill_alpha=7, frame_alpha=22, signal_alpha=28)
-        hero.setObjectName("ImportIssueHero")
-        hero_layout = QHBoxLayout(hero)
-        hero_layout.setContentsMargins(20, 20, 20, 20)
-        hero_layout.setSpacing(24)
+        heading = QHBoxLayout()
+        heading.setContentsMargins(0, 0, 0, 0)
+        heading.setSpacing(28)
 
         copy = QVBoxLayout()
         copy.setContentsMargins(0, 0, 0, 0)
-        copy.setSpacing(9)
+        copy.setSpacing(7)
 
-        copy.addWidget(_PixelLabel("INTAKE INTERRUPT", scale=3, color=theme.FG), 0, Qt.AlignmentFlag.AlignLeft)
+        copy.addWidget(_PixelLabel("INTAKE INTERRUPT", scale=2, color=theme.FG), 0, Qt.AlignmentFlag.AlignLeft)
 
         self._title = QLabel(title)
         self._title.setWordWrap(True)
         self._title.setStyleSheet(
-            f"color: {theme.FG}; font-size: 20px; font-weight: 650; "
+            f"color: {theme.FG}; font-size: 19px; font-weight: 650; "
             f"font-family: {theme.FONT_UI}; background: transparent;"
         )
         copy.addWidget(self._title)
@@ -783,60 +794,62 @@ class ProjectImportIssueDialog(QDialog):
         self._detail.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 12px; line-height: 145%;")
         copy.addWidget(self._detail)
 
-        self._stage = QLabel(f"异常定位 · {self._FAILED_LABELS[failed_step]}")
+        heading.addLayout(copy, 1)
+
+        self._stage = QLabel(f"异常定位  /  {self._FAILED_LABELS[failed_step]}")
+        self._stage.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        self._stage.setMinimumWidth(188)
         self._stage.setStyleSheet(
-            f"color: {theme.FG}; background: transparent; "
+            f"color: {theme.FG_DIM}; background: transparent; "
             "border: none; border-top: 1px solid rgba(255,255,255,20); "
             "border-bottom: 1px solid rgba(255,255,255,8); "
-            "padding: 8px 10px; font-size: 12px; font-weight: 650;"
+            f"padding: 8px 0; font-size: 11px; font-weight: 650; font-family: {theme.FONT_MONO};"
         )
-        copy.addWidget(self._stage)
-        copy.addStretch(1)
-        hero_layout.addLayout(copy, 4)
+        heading.addWidget(self._stage, 0, Qt.AlignmentFlag.AlignBottom)
+        layout.addLayout(heading)
 
         self._rail = _ImportIssueRail(failed_step)
-        hero_layout.addWidget(self._rail, 5)
-        layout.addWidget(hero)
+        layout.addWidget(self._rail)
 
-        path_box = _ImportPanelFrame(fill_alpha=4, frame_alpha=15, signal_alpha=16)
+        path_box = _ImportInfoBand()
         path_box.setObjectName("ImportIssuePath")
-        path_layout = QVBoxLayout(path_box)
-        path_layout.setContentsMargins(12, 10, 12, 10)
-        path_layout.setSpacing(4)
-        path_layout.addWidget(_PixelLabel("LOCAL PATH", scale=1, color=_NODE_DIM), 0, Qt.AlignmentFlag.AlignLeft)
+        path_layout = QHBoxLayout(path_box)
+        path_layout.setContentsMargins(12, 9, 12, 9)
+        path_layout.setSpacing(20)
+        path_label = _PixelLabel("LOCAL PATH", scale=1, color=_NODE_DIM)
+        path_label.setMinimumWidth(94)
+        path_layout.addWidget(path_label, 0, Qt.AlignmentFlag.AlignVCenter)
         self._path = QLabel(path_text)
         self._path.setWordWrap(True)
         self._path.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 11px; font-family: {theme.FONT_MONO};")
-        path_layout.addWidget(self._path)
+        path_layout.addWidget(self._path, 1, Qt.AlignmentFlag.AlignVCenter)
         if path_text:
             layout.addWidget(path_box)
         else:
             path_box.hide()
 
-        recovery_box = _ImportPanelFrame(fill_alpha=5, frame_alpha=17, signal_alpha=20)
+        recovery_box = _ImportInfoBand()
         recovery_box.setObjectName("ImportIssueRecovery")
         recovery_layout = QHBoxLayout(recovery_box)
-        recovery_layout.setContentsMargins(12, 10, 12, 10)
-        recovery_layout.setSpacing(10)
-        recovery_marker = QLabel()
-        recovery_marker.setFixedSize(8, 8)
-        recovery_marker.setStyleSheet(
-            "background: rgba(242,245,248,150); border: 1px solid rgba(255,255,255,64);"
-        )
-        recovery_layout.addWidget(recovery_marker, 0, Qt.AlignmentFlag.AlignTop)
-        recovery_text = QVBoxLayout()
-        recovery_text.setContentsMargins(0, 0, 0, 0)
-        recovery_text.setSpacing(3)
-        recovery_text.addWidget(_PixelLabel("RECOVERY PATH", scale=1, color=_NODE_DIM), 0, Qt.AlignmentFlag.AlignLeft)
+        recovery_layout.setContentsMargins(12, 11, 12, 11)
+        recovery_layout.setSpacing(20)
+        recovery_label = _PixelLabel("RECOVERY ROUTE", scale=1, color=_NODE_DIM)
+        recovery_label.setMinimumWidth(94)
+        recovery_layout.addWidget(recovery_label, 0, Qt.AlignmentFlag.AlignTop)
         self._recovery = QLabel(recovery)
         self._recovery.setWordWrap(True)
         self._recovery.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 11px; line-height: 140%;")
-        recovery_text.addWidget(self._recovery)
-        recovery_layout.addLayout(recovery_text, 1)
+        recovery_layout.addWidget(self._recovery, 1)
         layout.addWidget(recovery_box)
+
+        layout.addStretch(1)
 
         actions = QHBoxLayout()
         actions.setContentsMargins(0, 0, 0, 0)
+        action_line = QFrame()
+        action_line.setFixedHeight(1)
+        action_line.setStyleSheet("background: rgba(255,255,255,10); border: none;")
+        actions.addWidget(action_line, 1, Qt.AlignmentFlag.AlignVCenter)
         actions.addStretch(1)
         self._ok = _ImportReturnButton("回到项目入口")
         self._ok.clicked.connect(self.accept)

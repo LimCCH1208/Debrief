@@ -10,7 +10,7 @@ def test_project_import_issue_dialog_exposes_recovery_path(monkeypatch) -> None:
     from PySide6.QtWidgets import QApplication
 
     from debrief.ui.agent_discovery_view import _PixelLabel
-    from debrief.ui.import_issue_dialog import ProjectImportIssueDialog, _ImportReturnButton
+    from debrief.ui.import_issue_dialog import ProjectImportIssueDialog, _ImportInfoBand, _ImportReturnButton
 
     app = QApplication.instance() or QApplication([])
     dialog = ProjectImportIssueDialog(
@@ -29,11 +29,16 @@ def test_project_import_issue_dialog_exposes_recovery_path(monkeypatch) -> None:
         assert "代码/文档" in dialog._detail.text()
         assert dialog._path.text() == "/tmp/empty-folder"
         assert dialog._rail.accessibleName() == "项目接入诊断信号"
-        assert dialog._rail.uses_source_ports()
+        assert not dialog._rail.uses_source_ports()
+        assert dialog._rail.uses_linear_signal_nodes()
         assert not dialog._rail.uses_evidence_lattice()
         assert not dialog._rail.uses_motion_accents()
-        assert "source-port" in dialog._rail.accessibleDescription()
+        assert "线性诊断" in dialog._rail.accessibleDescription()
+        assert "复盘路线" in dialog._rail.accessibleDescription()
         assert dialog._rail._failed_step == 1
+        dialog.resize(720, 520)
+        app.processEvents()
+        assert dialog._title.geometry().right() < dialog._stage.geometry().left()
         assert dialog.uses_import_black_field()
         assert not dialog.uses_import_motion_accents()
         assert not dialog._ambient_timer.isActive()
@@ -44,9 +49,13 @@ def test_project_import_issue_dialog_exposes_recovery_path(monkeypatch) -> None:
         pixel_labels = {label.text() for label in dialog.findChildren(_PixelLabel)}
         assert "INTAKE INTERRUPT" in pixel_labels
         assert "LOCAL PATH" in pixel_labels
-        assert "RECOVERY PATH" in pixel_labels
+        assert "RECOVERY ROUTE" in pixel_labels
+        info_bands = dialog.findChildren(_ImportInfoBand)
+        assert len(info_bands) == 2
+        assert all(band.uses_open_information_band() for band in info_bands)
         assert isinstance(dialog._ok, _ImportReturnButton)
         assert not dialog._ok.uses_source_port()
+        assert dialog._ok.uses_open_command_surface()
         assert dialog._ok.uses_unboxed_command_glyph()
         assert dialog._ok.accessibleName() == "回到项目入口"
         assert "#FFFFFF" not in dialog._ok.styleSheet()
@@ -88,6 +97,10 @@ def test_project_import_issue_dialog_uses_source_ports_not_orbit_core() -> None:
     assert "uses_motion_accents" in source
     assert "uses_evidence_lattice" in source
     assert "_paint_source_scan_spine" in source
+    assert "_ImportInfoBand" in source
+    assert "_ImportPanelFrame" not in source
+    assert "uses_linear_signal_nodes" in source
+    assert "RECOVERY ROUTE" in source
     assert "项目接入诊断" in source
     assert "异常定位" in source
     assert "项目接入问题" not in source
@@ -112,7 +125,7 @@ def test_project_import_issue_dialog_respects_reduce_motion(monkeypatch) -> None
     app.processEvents()
 
     try:
-        assert dialog._stage.text() == "异常定位 · 文件夹不可读"
+        assert dialog._stage.text() == "异常定位  /  文件夹不可读"
         assert not dialog._ambient_timer.isActive()
     finally:
         dialog.close()

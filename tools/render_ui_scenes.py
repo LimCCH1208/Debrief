@@ -329,7 +329,8 @@ def main() -> None:
         path_text="/Users/lim/Projects/empty-folder",
         failed_step=1,
     )
-    render(app, issue, "07-import-recovery.png", (860, 560))
+    render(app, issue, "07-import-recovery.png", (860, 560), close=False)
+    render(app, issue, "07b-import-recovery-narrow.png", (720, 520))
 
     thinking = ThinkingIndicator()
     thinking.start("lesson_detail")
