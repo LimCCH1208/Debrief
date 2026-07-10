@@ -24,7 +24,6 @@ from PySide6.QtWidgets import (
 
 from . import theme
 from .agent_discovery_view import _PixelLabel, _draw_pixel_text, _pixel_text_size
-from .pixel_title import apply_pixel_title
 
 
 _NODE_DIM = theme.FG_FAINT
@@ -906,7 +905,10 @@ class ThinkingIndicator(QFrame):
 
         self._title_label = _full_width(QLabel("AI 思考中"))
         self._title_label.setWordWrap(True)
-        apply_pixel_title(self._title_label, 12)
+        self._title_label.setStyleSheet(
+            f"color: {theme.FG}; font-size: 15px; font-weight: 650; "
+            f"font-family: {theme.FONT_UI}; background: transparent;"
+        )
         v.addWidget(self._title_label)
 
         self._dots_label = _full_width(QLabel("."))

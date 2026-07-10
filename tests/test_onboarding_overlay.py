@@ -49,8 +49,8 @@ def test_onboarding_tooltip_uses_replay_route_progress(monkeypatch, tmp_path) ->
         assert glyph is not None
         assert not glyph.uses_black_field_lumen()
         assert tooltip._scope_label.text() == "复盘导览"
-        assert tooltip._scope_label.property("debriefPixelTitle") is True
-        assert tooltip._title_label.property("debriefPixelTitle") is True
+        assert tooltip._scope_label.property("debriefPixelTitle") is not True
+        assert tooltip._title_label.property("debriefPixelTitle") is not True
         assert tooltip._step_label.text() == "STEP 1/3"
         assert tooltip._route_label.text() == "LOCAL CODE -> AI TRACE -> REVIEW ROUTE"
         assert isinstance(tooltip._skip_btn, _GuideSkipCommandButton)

@@ -56,7 +56,7 @@ def test_inline_review_widget_question_lifecycle(monkeypatch) -> None:
         assert not widget._recovery_field.uses_rotating_wire_geometry()
         assert not widget.uses_twinkling_star_specks()
         assert not widget.uses_rotating_wire_geometry()
-        assert widget._title.property("debriefPixelTitle") is True
+        assert widget._title.property("debriefPixelTitle") is not True
         assert widget._status_label.text() == "待复盘"
         assert widget._status_label.accessibleName() == "段落复盘线索状态"
         assert widget._input.accessibleName() == "段落复盘线索输入框"

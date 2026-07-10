@@ -52,7 +52,7 @@ def test_thinking_indicator_shows_generation_stage_rail(monkeypatch) -> None:
         assert indicator._stage_rail.uses_source_ports()
         assert not indicator._stage_rail.uses_twinkling_star_specks()
         assert not indicator._stage_rail.uses_rotating_wire_geometry()
-        assert indicator._title_label.property("debriefPixelTitle") is True
+        assert indicator._title_label.property("debriefPixelTitle") is not True
         assert indicator._dots_label.isHidden()
         assert not indicator._dots_timer.isActive()
         signal_cores = indicator.findChildren(_GenerationSignalCore)

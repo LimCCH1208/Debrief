@@ -12,7 +12,6 @@ from PySide6.QtWidgets import (
 
 from . import theme
 from .agent_discovery_view import _PixelLabel, _draw_pixel_text, _pixel_text_size
-from .pixel_title import apply_pixel_title
 
 
 _NODE_DIM = "#777F89"
@@ -528,7 +527,10 @@ class _InlineReviewSignal(QFrame):
         copy.setSpacing(2)
         copy.addWidget(_PixelLabel("INLINE REVIEW", scale=1, color=_NODE_DIM))
         self._title = QLabel("段落证据接入中")
-        apply_pixel_title(self._title, 11)
+        self._title.setStyleSheet(
+            f"color: {theme.FG}; font-size: 12px; font-weight: 650; "
+            f"font-family: {theme.FONT_UI}; background: transparent;"
+        )
         self._detail = QLabel("正在把当前段落、复盘线索和短复盘对齐")
         self._detail.setWordWrap(True)
         self._detail.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 11px;")
@@ -728,7 +730,10 @@ class _InlineReviewRecoveryField(QFrame):
         top.addWidget(_PixelLabel("RECOVERY NODE", scale=1, color=_NODE_DIM), 0, Qt.AlignmentFlag.AlignVCenter)
         self._status_node = QLabel("复盘中断")
         self._status_node.setAccessibleName("段落复盘恢复状态源节点")
-        apply_pixel_title(self._status_node, 9, color=_NODE_WARN)
+        self._status_node.setStyleSheet(
+            f"color: {_NODE_WARN}; font-size: 10px; font-weight: 650; "
+            f"font-family: {theme.FONT_UI}; background: transparent;"
+        )
         top.addWidget(self._status_node, 0)
         hint = QLabel("段落上下文已保留")
         hint.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 11px; font-family: {theme.FONT_MONO};")
@@ -747,7 +752,10 @@ class _InlineReviewRecoveryField(QFrame):
         copy.setSpacing(5)
 
         self._title = QLabel("这次短复盘没有完成")
-        apply_pixel_title(self._title, 11)
+        self._title.setStyleSheet(
+            f"color: {theme.FG}; font-size: 12px; font-weight: 650; "
+            f"font-family: {theme.FONT_UI}; background: transparent;"
+        )
         copy.addWidget(self._title)
 
         self._message = QLabel("未知错误")
@@ -814,7 +822,10 @@ class InlineReviewWidget(QFrame):
         title_box.setSpacing(2)
         title_box.addWidget(_PixelLabel("REVIEW CUE", scale=1, color=_NODE_DIM))
         self._title = QLabel("段落复盘线索")
-        apply_pixel_title(self._title, 12)
+        self._title.setStyleSheet(
+            f"color: {theme.FG}; font-size: 14px; font-weight: 650; "
+            f"font-family: {theme.FONT_UI}; background: transparent;"
+        )
         subtitle = QLabel("只围绕当前段落补齐理解，不切走学习现场")
         subtitle.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 11px;")
         title_box.addWidget(self._title)

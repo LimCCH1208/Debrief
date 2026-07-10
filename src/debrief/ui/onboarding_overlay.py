@@ -25,7 +25,6 @@ from PySide6.QtWidgets import (
 
 from . import theme
 from .agent_discovery_view import _PixelLabel, _draw_pixel_text, _pixel_text_size
-from .pixel_title import apply_pixel_title
 from .visual_helpers import paint_black_field_lumen, paint_rotating_wire_geometry, paint_twinkling_star_specks
 
 
@@ -524,7 +523,10 @@ class _TooltipBox(QFrame):
         title_box.setContentsMargins(0, 0, 0, 0)
         title_box.setSpacing(2)
         self._scope_label = QLabel("复盘导览")
-        apply_pixel_title(self._scope_label, 10)
+        self._scope_label.setStyleSheet(
+            f"color: {theme.FG}; font-size: 11px; font-weight: 650; "
+            f"font-family: {theme.FONT_UI}; background: transparent;"
+        )
         title_box.addWidget(self._scope_label)
         self._step_label = _PixelLabel("", scale=1, color=_NODE_DIM)
         self._step_label.setStyleSheet(
@@ -551,7 +553,10 @@ class _TooltipBox(QFrame):
         self._v.addLayout(self._rail)
 
         self._title_label = QLabel("")
-        apply_pixel_title(self._title_label, 14)
+        self._title_label.setStyleSheet(
+            f"color: {theme.FG}; font-size: 18px; font-weight: 650; "
+            f"font-family: {theme.FONT_UI}; background: transparent;"
+        )
         self._title_label.setWordWrap(True)
         self._v.addWidget(self._title_label)
 
