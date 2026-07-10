@@ -53,6 +53,7 @@ def test_agent_discovery_shows_designed_empty_state(monkeypatch) -> None:
         assert view._entry_copy.uses_restored_entry_label_and_description()
         assert view._entry_copy.uses_debrief_pixel_wordmark()
         assert view._entry_copy.uses_large_debrief_wordmark()
+        assert view._entry_copy._label.uses_luminous_pixel_title()
         assert view._entry_copy._label.sizeHint().height() >= 56
         assert isinstance(view._entry_copy, _EntryCopyBlock)
         assert view._empty_state._memory_trace.uses_source_ports()

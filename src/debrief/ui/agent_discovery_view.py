@@ -512,6 +512,43 @@ def _draw_pixel_text(
     painter.restore()
 
 
+def _draw_luminous_pixel_text(
+    painter: QPainter,
+    point: QPointF,
+    text: str,
+    *,
+    scale: int,
+    color: QColor,
+) -> None:
+    """Add a crisp edge light to display-scale pixel type without blur."""
+    offset = max(1, scale // 4)
+    shadow = QColor(theme.ACCENT)
+    shadow.setAlpha(36)
+    _draw_pixel_text(
+        painter,
+        QPointF(point.x(), point.y() + offset),
+        text,
+        scale=scale,
+        color=shadow,
+    )
+    _draw_pixel_text(painter, point, text, scale=scale, color=color)
+
+    text_size = _pixel_text_size(text, scale)
+    highlight = color.lighter(120)
+    highlight.setAlpha(min(255, max(96, color.alpha() + 32)))
+    painter.save()
+    painter.setClipRect(
+        QRectF(
+            point.x(),
+            point.y(),
+            text_size.width(),
+            max(float(scale), text_size.height() * 0.42),
+        )
+    )
+    _draw_pixel_text(painter, point, text, scale=scale, color=highlight)
+    painter.restore()
+
+
 class _PixelLabel(QFrame):
     """Crisp 5x7 status typography for machine-facing labels only."""
 
@@ -530,13 +567,21 @@ class _PixelLabel(QFrame):
         self._lit = False
         self.setAccessibleName(self._text)
         self.setStyleSheet("background: transparent; border: none;")
-        size = _pixel_text_size(self._text, self._scale)
+        size = self._visual_size()
         self.setMinimumSize(size.width(), size.height())
         self.setMaximumHeight(size.height())
         self.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
 
     def sizeHint(self) -> QSize:
-        return _pixel_text_size(self._text, self._scale)
+        size = self._visual_size()
+        if self._lit:
+            return QSize(size.width() + 12, size.height() + 8)
+        return size
+
+    def _visual_size(self) -> QSize:
+        size = _pixel_text_size(self._text, self._scale)
+        extra = 2 if self.uses_luminous_pixel_title() else 0
+        return QSize(size.width() + extra, size.height() + extra)
 
     def text(self) -> str:
         return self._text
@@ -544,7 +589,7 @@ class _PixelLabel(QFrame):
     def set_text(self, text: str) -> None:
         self._text = str(text or "")
         self.setAccessibleName(self._text)
-        size = _pixel_text_size(self._text, self._scale)
+        size = self._visual_size()
         self.setMinimumSize(size.width(), size.height())
         self.setMaximumHeight(size.height())
         self.updateGeometry()
@@ -556,7 +601,7 @@ class _PixelLabel(QFrame):
 
     def set_lit(self, lit: bool) -> None:
         self._lit = bool(lit)
-        size = _pixel_text_size(self._text, self._scale)
+        size = self._visual_size()
         if self._lit:
             self.setMinimumSize(size.width() + 12, size.height() + 8)
             self.setMaximumHeight(size.height() + 8)
@@ -568,6 +613,9 @@ class _PixelLabel(QFrame):
 
     def uses_ide_lit_pixel_title(self) -> bool:
         return self._lit
+
+    def uses_luminous_pixel_title(self) -> bool:
+        return self._scale >= 3 or self._lit
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)
@@ -597,7 +645,16 @@ class _PixelLabel(QFrame):
             painter.setPen(QPen(QBrush(bottom), 0.28))
             painter.drawLine(QPointF(plate.left() + 3.0, plate.bottom() - 1.0), QPointF(plate.right() - 3.0, plate.bottom() - 1.0))
             origin = QPointF(6.0, 4.0)
-        _draw_pixel_text(painter, origin, self._text, scale=self._scale, color=self._color)
+        if self.uses_luminous_pixel_title():
+            _draw_luminous_pixel_text(
+                painter,
+                origin,
+                self._text,
+                scale=self._scale,
+                color=self._color,
+            )
+        else:
+            _draw_pixel_text(painter, origin, self._text, scale=self._scale, color=self._color)
         painter.end()
 
 

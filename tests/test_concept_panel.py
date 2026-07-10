@@ -33,6 +33,7 @@ def test_concept_panel_ledger_counts_and_signals(monkeypatch) -> None:
         assert panel.uses_pixel_replay_title()
         assert panel._title_label.text() == "CONCEPT REPLAY"
         assert panel._title_label.uses_ide_lit_pixel_title()
+        assert panel._title_label.uses_luminous_pixel_title()
         assert panel._subtitle_label.text() == "概念复盘账本 · 代码证据"
         assert panel._empty_state.isVisible()
         assert panel._empty_state.accessibleName() == "概念索引空状态"
