@@ -11,11 +11,10 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
-
 import math
 
 from PySide6.QtCore import (
-    QEasingCurve, QPoint, QPointF, QPropertyAnimation, QRect, QRectF, Qt, QTimer,
+    QEasingCurve, QPoint, QPointF, QPropertyAnimation, QRect, QRectF, Qt,
     Signal,
 )
 from PySide6.QtGui import QBrush, QColor, QLinearGradient, QPainter, QPainterPath, QPen
@@ -26,6 +25,7 @@ from PySide6.QtWidgets import (
 
 from . import theme
 from .agent_discovery_view import _PixelLabel, _draw_pixel_text, _pixel_text_size
+from .pixel_title import apply_pixel_title
 from .visual_helpers import paint_black_field_lumen, paint_rotating_wire_geometry, paint_twinkling_star_specks
 
 
@@ -112,15 +112,6 @@ def _paint_source_field(
     source_layer.setColorAt(1.0, QColor(0, 0, 0, 34 if active else 24))
     painter.setBrush(QBrush(source_layer))
     painter.drawRect(rect.adjusted(0.35, 0.35, -0.35, -0.35))
-    paint_black_field_lumen(
-        painter,
-        rect.adjusted(1.2, 1.2, -1.2, -1.2),
-        phase,
-        tone="#D6E8EE",
-        intensity=0.42 if active else 0.28,
-        upper_bias=0.25,
-    )
-
     painter.setBrush(Qt.BrushStyle.NoBrush)
     painter.setPen(QPen(QColor(255, 255, 255, edge_alpha + (7 if active else 0)), 0.72))
     painter.drawRect(rect)
@@ -302,7 +293,7 @@ class _GuideGlyph(QFrame):
         return True
 
     def uses_black_field_lumen(self) -> bool:
-        return True
+        return False
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)
@@ -317,14 +308,6 @@ class _GuideGlyph(QFrame):
         painter.setPen(QPen(_alpha(_NODE_MID, 68), 0.82))
         painter.setBrush(QBrush(source_layer))
         painter.drawRect(rect)
-        paint_black_field_lumen(
-            painter,
-            rect.adjusted(1.0, 1.0, -1.0, -1.0),
-            0.18,
-            tone="#D6E8EE",
-            intensity=0.34,
-            upper_bias=0.25,
-        )
         _paint_corner_brackets(painter, rect, alpha=76, span=7, inset=4)
 
         center = rect.center()
@@ -367,7 +350,7 @@ class _GuidePrimaryButton(QPushButton):
         return True
 
     def uses_black_field_lumen(self) -> bool:
-        return True
+        return False
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
         painter = QPainter(self)
@@ -433,7 +416,7 @@ class _GuideSkipCommandButton(QPushButton):
         return True
 
     def uses_black_field_lumen(self) -> bool:
-        return True
+        return False
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
         painter = QPainter(self)
@@ -541,10 +524,7 @@ class _TooltipBox(QFrame):
         title_box.setContentsMargins(0, 0, 0, 0)
         title_box.setSpacing(2)
         self._scope_label = QLabel("复盘导览")
-        self._scope_label.setStyleSheet(
-            f"color: {theme.FG}; font-size: 12px; font-weight: 700; "
-            "background: transparent;"
-        )
+        apply_pixel_title(self._scope_label, 10)
         title_box.addWidget(self._scope_label)
         self._step_label = _PixelLabel("", scale=1, color=_NODE_DIM)
         self._step_label.setStyleSheet(
@@ -571,10 +551,7 @@ class _TooltipBox(QFrame):
         self._v.addLayout(self._rail)
 
         self._title_label = QLabel("")
-        self._title_label.setStyleSheet(
-            f"color: {theme.FG}; font-size: 16px; font-weight: 750; "
-            "background: transparent;"
-        )
+        apply_pixel_title(self._title_label, 14)
         self._title_label.setWordWrap(True)
         self._v.addWidget(self._title_label)
 
@@ -602,16 +579,16 @@ class _TooltipBox(QFrame):
         return True
 
     def uses_motion_accents(self) -> bool:
-        return True
+        return False
 
     def uses_black_field_lumen(self) -> bool:
-        return True
+        return False
 
     def uses_twinkling_star_specks(self) -> bool:
-        return True
+        return False
 
     def uses_rotating_wire_geometry(self) -> bool:
-        return True
+        return False
 
     def set_animation_phase(self, phase: float) -> None:
         self._phase = float(phase or 0.0) % 1.0
@@ -622,52 +599,8 @@ class _TooltipBox(QFrame):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-        phase = 0.0 if theme.reduce_motion_enabled() else self._phase
-
-        _paint_source_field(painter, rect, active=True, fill_alpha=11, edge_alpha=20, phase=phase + 0.24)
+        _paint_source_field(painter, rect, active=True, fill_alpha=8, edge_alpha=16, phase=0.0)
         _paint_corner_brackets(painter, rect, color=_NODE_HOT, alpha=82, span=24, inset=8)
-        _paint_guide_signal_specks(painter, rect.adjusted(14, 12, -14, -12), phase, density=0.54)
-        paint_twinkling_star_specks(
-            painter,
-            rect.adjusted(18.0, 16.0, -18.0, -16.0),
-            phase + 0.13,
-            density=18,
-            tone="#D6E8EE",
-            signal_alpha=6,
-        )
-        if rect.width() > 360:
-            _paint_guide_wire_volume(
-                painter,
-                QPointF(rect.right() - 50, rect.top() + 50),
-                10,
-                (phase + 0.42) % 1.0,
-            )
-            paint_rotating_wire_geometry(
-                painter,
-                QRectF(rect.right() - 84.0, rect.bottom() - 58.0, 38.0, 30.0),
-                phase + 0.27,
-                tone="#D6E8EE",
-                alpha=5,
-            )
-
-        painter.save()
-        painter.setPen(QPen(_alpha(_NODE_DIM, 32), 0.52))
-        grid_top = rect.top() + 64
-        grid_bottom = rect.bottom() - 36
-        for x in range(int(rect.left()) + 34, int(rect.right()) - 30, 43):
-            painter.drawLine(QPointF(x, grid_top), QPointF(x, grid_bottom))
-        for y in range(int(grid_top) + 28, int(grid_bottom), 31):
-            painter.drawLine(QPointF(rect.left() + 18, y), QPointF(rect.right() - 18, y))
-        painter.restore()
-
-        signal = QLinearGradient(rect.topLeft(), rect.topRight())
-        signal.setColorAt(0.0, _alpha(_NODE_HOT, 0))
-        signal.setColorAt(0.18, _alpha(_NODE_MID, 12))
-        signal.setColorAt(0.58, _alpha(_NODE_HOT, 16))
-        signal.setColorAt(1.0, _alpha(_NODE_HOT, 0))
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QBrush(signal))
-        painter.drawRect(rect.adjusted(1, 1, -1, -1))
 
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.setPen(QPen(QColor(255, 255, 255, 16), 0.66))
@@ -736,9 +669,6 @@ class OnboardingOverlay(QWidget):
         self._current = 0
         self._target_rect: QRect | None = None
         self._phase = 0.0
-        self._timer = QTimer(self)
-        self._timer.setInterval(68)
-        self._timer.timeout.connect(self._advance)
 
         self._tooltip = _TooltipBox(self)
         self._tooltip._skip_btn.clicked.connect(self._on_skip)
@@ -752,22 +682,16 @@ class OnboardingOverlay(QWidget):
         return True
 
     def uses_black_field_lumen(self) -> bool:
-        return True
+        return False
 
     def uses_twinkling_star_specks(self) -> bool:
-        return True
+        return False
 
     def uses_rotating_wire_geometry(self) -> bool:
-        return True
+        return False
 
     def showEvent(self, event):  # noqa: N802 - Qt override
         super().showEvent(event)
-        self._sync_timer()
-
-    def hideEvent(self, event):  # noqa: N802 - Qt override
-        if self._timer.isActive():
-            self._timer.stop()
-        super().hideEvent(event)
 
     def set_animation_phase(self, phase: float) -> None:
         """Set deterministic phase for UI audit screenshots."""
@@ -775,19 +699,6 @@ class OnboardingOverlay(QWidget):
         if hasattr(self, "_tooltip"):
             self._tooltip.set_animation_phase(self._phase)
         self.update()
-
-    def _sync_timer(self) -> None:
-        if self.isVisible() and not theme.reduce_motion_enabled():
-            if not self._timer.isActive():
-                self._timer.start()
-        elif self._timer.isActive():
-            self._timer.stop()
-
-    def _advance(self) -> None:
-        if theme.reduce_motion_enabled():
-            self._sync_timer()
-            return
-        self.set_animation_phase(self._phase + 0.012)
 
     def set_steps(self, steps: list[dict]) -> None:
         """steps = [{title, desc, target_fn: callable -> QWidget|None}, ...].
@@ -869,7 +780,6 @@ class OnboardingOverlay(QWidget):
         overlay.setColorAt(1.0, QColor(0, 0, 0, 226))
         if self._target_rect is None:
             painter.fillRect(full, QBrush(overlay))
-            self._paint_field(painter, QRectF(full))
             return
         path = QPainterPath()
         path.addRect(full)
@@ -879,10 +789,6 @@ class OnboardingOverlay(QWidget):
         cutout.addRect(hole)
         path = path.subtracted(cutout)
         painter.fillPath(path, QBrush(overlay))
-        painter.save()
-        painter.setClipPath(path)
-        self._paint_field(painter, QRectF(full))
-        painter.restore()
         self._paint_guide_relation(painter, hole, QRectF(self._tooltip.geometry()))
         self._paint_focus_frame(painter, hole)
 

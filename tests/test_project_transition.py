@@ -28,6 +28,7 @@ def test_project_transition_exposes_learning_handoff_state(monkeypatch) -> None:
         assert "old-ai-helper" in overlay.accessibleDescription()
         assert "debrief" in overlay.accessibleDescription()
         assert overlay._step.text() == "当前阶段 · 读取项目记忆"
+        assert overlay._title.property("debriefPixelTitle") is True
         assert isinstance(overlay._step_rail, _TransitionStepRail)
         assert overlay._step_rail.accessibleName() == "项目转场步骤源线"
         assert overlay._step_rail.accessibleDescription() == "1/4 · 读取项目记忆"
@@ -39,6 +40,9 @@ def test_project_transition_exposes_learning_handoff_state(monkeypatch) -> None:
         assert isinstance(overlay._field, _SourceFieldDiagram)
         assert overlay._field.accessibleName() == "项目源线转场图谱"
         assert overlay._field.uses_source_ports()
+        assert overlay._field._previous == "old-ai-helper"
+        assert overlay._field._current == "debrief"
+        assert overlay._field._stage_index == 0
         assert "old-ai-helper" in overlay._stage.accessibleDescription()
         assert "debrief" in overlay._stage.accessibleDescription()
         assert "项目源线" in overlay._stage.accessibleDescription()
@@ -48,6 +52,7 @@ def test_project_transition_exposes_learning_handoff_state(monkeypatch) -> None:
         overlay._advance_step()
         assert overlay._step.text() == "当前阶段 · 定位知识负债"
         assert overlay._step_rail.accessibleDescription() == "2/4 · 定位知识负债"
+        assert overlay._field._stage_index == 1
     finally:
         host.close()
 

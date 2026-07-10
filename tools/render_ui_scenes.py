@@ -11,19 +11,24 @@ from tempfile import TemporaryDirectory
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 os.environ.setdefault("DEBRIEF_REDUCE_MOTION", "1")
 
-from PySide6.QtWidgets import QApplication, QWidget
+from PySide6.QtWidgets import QApplication, QFrame, QWidget
 
 from debrief.data.config_store import ConfigManager
 from debrief.data.db import DB
 from debrief.engine.curriculum_planner import CodeRef, Curriculum, LessonDetail, LessonSpec
+from debrief.ui import theme
 from debrief.ui.calendar_panel import CalendarPanel
 from debrief.ui.code_panel import CodePanel
 from debrief.ui.curriculum_view import CurriculumView
+from debrief.ui.exercise_placeholder import ExercisePlaceholder
 from debrief.ui.import_issue_dialog import ProjectImportIssueDialog
 from debrief.ui.knowledge_tree_view import KnowledgeTreeView
 from debrief.ui.lesson_page import LessonPage
 from debrief.ui.main_window import MainWindow
+from debrief.ui.onboarding_overlay import OnboardingOverlay
+from debrief.ui.project_transition import ProjectTransitionOverlay
 from debrief.ui.settings_dialog import SettingsDialog
+from debrief.ui.thinking_indicator import ThinkingIndicator
 
 
 OUTPUT = Path("tools/test_reports/ui_audit/2026-07-10-pixel-title-pass")
@@ -232,6 +237,60 @@ def main() -> None:
         failed_step=1,
     )
     render(app, issue, "07-import-recovery.png", (860, 560))
+
+    thinking = ThinkingIndicator()
+    thinking.start("lesson_detail")
+    thinking.apply_generation_progress(
+        {
+            "task": "lesson_detail",
+            "active_index": 2,
+            "title": "DeepSeek 正在生成复盘节点",
+            "message": "已接收 1200 字符，正在校验代码证据与练习入口。",
+            "model": "deepseek/deepseek-v4-pro",
+            "chars": 1200,
+            "queue": [
+                {"code": "01", "label": "读取证据", "state": "done"},
+                {"code": "02", "label": "连接模型", "state": "done"},
+                {"code": "03", "label": "生成节点", "state": "active"},
+                {"code": "04", "label": "校验入口", "state": "pending"},
+            ],
+        }
+    )
+    render(app, thinking, "09-generation-progress.png", (860, 560))
+
+    placeholder = ExercisePlaceholder()
+    render(app, placeholder, "10-practice-empty.png", (980, 620))
+
+    onboarding_host = QWidget()
+    onboarding_host.resize(980, 620)
+    onboarding_host.setStyleSheet(f"background: {theme.WORKSPACE_BG};")
+    onboarding_target = QFrame(onboarding_host)
+    onboarding_target.setGeometry(54, 72, 360, 168)
+    onboarding_target.setStyleSheet("background: rgba(255,255,255,5); border: none;")
+    onboarding_target.show()
+    onboarding = OnboardingOverlay(onboarding_host)
+    onboarding.set_steps(
+        [
+            {
+                "title": "沿复盘路线回看项目",
+                "desc": "从项目证据开始，逐步理解概念、完成练习并写回项目记忆。",
+                "target_fn": lambda: onboarding_target,
+            },
+            {
+                "title": "在同一页理解并验证",
+                "desc": "代码证据、复盘说明与练习验证保持在同一条路径上。",
+                "target_fn": lambda: onboarding_target,
+            },
+        ]
+    )
+    onboarding.show()
+    render(app, onboarding_host, "11-onboarding.png", (980, 620))
+
+    transition_host = QWidget()
+    transition_host.resize(980, 620)
+    transition = ProjectTransitionOverlay(transition_host)
+    transition.begin("/Users/a1-6/Documents/debrief", previous_path="/Users/a1-6/Documents/async-lab")
+    render(app, transition_host, "12-project-transition.png", (980, 620))
 
     with TemporaryDirectory() as temp_dir:
         temp = Path(temp_dir)

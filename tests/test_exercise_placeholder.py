@@ -22,14 +22,15 @@ def test_exercise_placeholder_uses_readiness_surface(monkeypatch) -> None:
         assert widget.accessibleName() == "练习验证准备状态"
         assert "复盘路线中的练习节点" in widget.accessibleDescription()
         assert widget.uses_source_ports()
-        assert widget.uses_twinkling_star_specks()
-        assert widget.uses_rotating_wire_geometry()
-        assert widget.uses_readiness_motion()
+        assert not widget.uses_twinkling_star_specks()
+        assert not widget.uses_rotating_wire_geometry()
+        assert not widget.uses_readiness_motion()
         assert widget._readiness_field.accessibleName() == "练习验证实验台待接入场"
         assert isinstance(widget._readiness_field, _PracticeReadinessField)
         assert widget._readiness_field.uses_source_ports()
         assert widget._readiness_field.sizeHint().width() == 760
         assert widget._title.text() == "用代码验证项目概念"
+        assert widget._title.property("debriefPixelTitle") is True
         assert "隔离 Python 沙箱" in widget._body.text()
         assert "概念 -> 代码证据 -> 隔离沙箱 -> 验证结果" in widget._detail.text()
         assert "等待复盘节点" in widget._detail.text()
@@ -37,10 +38,9 @@ def test_exercise_placeholder_uses_readiness_surface(monkeypatch) -> None:
         assert widget._signal.accessibleName() == "练习验证实验台预览"
         assert "练习实验路径" in widget._signal.accessibleDescription()
         assert widget._signal.uses_source_ports()
-        assert widget._signal.uses_twinkling_star_specks()
-        assert widget._signal.uses_rotating_wire_geometry()
-        assert widget._signal.uses_readiness_motion()
-        assert widget._timer.isActive()
+        assert not widget._signal.uses_twinkling_star_specks()
+        assert not widget._signal.uses_rotating_wire_geometry()
+        assert not widget._signal.uses_readiness_motion()
         widget.set_animation_phase(0.42)
         assert widget._phase == 0.42
         assert widget._signal._phase == 0.42
@@ -67,7 +67,6 @@ def test_exercise_placeholder_respects_reduce_motion(monkeypatch) -> None:
     app.processEvents()
 
     try:
-        assert not widget._timer.isActive()
         widget.set_animation_phase(0.66)
         assert widget._phase == 0.66
         assert widget._signal._phase == 0.66
@@ -82,8 +81,8 @@ def test_exercise_placeholder_source_ports_do_not_use_round_visual_language() ->
     assert "_paint_signal_pixel" in source
     assert "_paint_source_scan_spine" in source
     assert "_PracticeReadinessField" in source
-    assert "paint_twinkling_star_specks" in source
-    assert "paint_rotating_wire_geometry" in source
+    assert "paint_twinkling_star_specks" not in source
+    assert "paint_rotating_wire_geometry" not in source
     assert "uses_twinkling_star_specks" in source
     assert "uses_rotating_wire_geometry" in source
     assert "uses_readiness_motion" in source

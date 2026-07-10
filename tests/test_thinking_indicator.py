@@ -40,26 +40,28 @@ def test_thinking_indicator_shows_generation_stage_rail(monkeypatch) -> None:
         assert "复盘节点" in indicator._subtitle_label.text()
         assert indicator._stage_rail._stages == ["读证据", "成节点", "出练习", "校验"]
         assert indicator._stage_rail._active_index == 2
+        assert indicator._stage_rail.isHidden()
         assert indicator.uses_source_ports()
         assert indicator.uses_generation_black_field()
         assert indicator.uses_generation_motion_accents()
-        assert indicator.uses_black_field_lumen()
-        assert indicator.uses_twinkling_star_specks()
-        assert indicator.uses_rotating_wire_geometry()
+        assert not indicator.uses_black_field_lumen()
+        assert not indicator.uses_twinkling_star_specks()
+        assert not indicator.uses_rotating_wire_geometry()
         assert indicator.uses_quiet_generation_workspace()
         assert indicator.uses_quiet_focus_field()
         assert indicator._stage_rail.uses_source_ports()
-        assert indicator._stage_rail.uses_twinkling_star_specks()
-        assert indicator._stage_rail.uses_rotating_wire_geometry()
+        assert not indicator._stage_rail.uses_twinkling_star_specks()
+        assert not indicator._stage_rail.uses_rotating_wire_geometry()
+        assert indicator._title_label.property("debriefPixelTitle") is True
         assert indicator._dots_label.isHidden()
-        assert indicator._dots_timer.isActive()
+        assert not indicator._dots_timer.isActive()
         signal_cores = indicator.findChildren(_GenerationSignalCore)
         assert len(signal_cores) == 1
         assert signal_cores[0].accessibleName() == "AI 生成信号核心"
         assert signal_cores[0].uses_source_ports()
-        assert signal_cores[0].uses_black_field_lumen()
-        assert signal_cores[0].uses_twinkling_star_specks()
-        assert signal_cores[0].uses_rotating_wire_geometry()
+        assert not signal_cores[0].uses_black_field_lumen()
+        assert not signal_cores[0].uses_twinkling_star_specks()
+        assert not signal_cores[0].uses_rotating_wire_geometry()
         tip_fields = indicator.findChildren(_TipSourceField)
         assert len(tip_fields) == 1
         assert tip_fields[0].uses_source_ports()
@@ -103,7 +105,7 @@ def test_thinking_indicator_queue_tracks_backend_progress(monkeypatch) -> None:
         assert signal_core.uses_realtime_queue()
         assert signal_core.uses_realtime_queue_motion()
         assert signal_core.uses_backend_event_clock()
-        assert signal_core.uses_black_field_lumen()
+        assert not signal_core.uses_black_field_lumen()
         assert signal_core.queue_snapshot()[2] == {
             "code": "03",
             "label": "生成节点",
@@ -116,6 +118,7 @@ def test_thinking_indicator_queue_tracks_backend_progress(monkeypatch) -> None:
         }
         assert indicator._stage_rail._active_index == 2
         assert indicator._stage_rail._stages == ["读取证据", "连接 DeepSeek", "生成节点", "解析缓存"]
+        assert indicator._stage_rail.isHidden()
         assert indicator.current_generation_progress()["chars"] == 1200
         assert "已接收 1200 字符" in indicator.accessibleDescription()
 
@@ -178,12 +181,12 @@ def test_thinking_indicator_source_ports_do_not_use_round_glow_language() -> Non
     for term in banned_terms:
         assert term not in source
     assert "_paint_wire_volume" not in source
-    assert "paint_black_field_lumen" in source
+    assert "paint_black_field_lumen" not in source
     assert "uses_black_field_lumen" in source
     assert "uses_backend_event_clock" in source
     assert "queue_event_clock" in source
-    assert "paint_twinkling_star_specks" in source
-    assert "paint_rotating_wire_geometry" in source
+    assert "paint_twinkling_star_specks" not in source
+    assert "paint_rotating_wire_geometry" not in source
     assert "uses_twinkling_star_specks" in source
     assert "uses_rotating_wire_geometry" in source
     assert "uses_quiet_focus_field" in source

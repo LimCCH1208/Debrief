@@ -36,31 +36,33 @@ def test_onboarding_tooltip_uses_replay_route_progress(monkeypatch, tmp_path) ->
         tooltip = overlay._tooltip
         assert tooltip.accessibleName() == "复盘路线新手引导"
         assert overlay.uses_source_ports()
-        assert overlay.uses_black_field_lumen()
-        assert overlay.uses_twinkling_star_specks()
-        assert overlay.uses_rotating_wire_geometry()
+        assert not overlay.uses_black_field_lumen()
+        assert not overlay.uses_twinkling_star_specks()
+        assert not overlay.uses_rotating_wire_geometry()
         assert tooltip.uses_source_ports()
         assert tooltip.uses_route_aperture()
-        assert tooltip.uses_motion_accents()
-        assert tooltip.uses_black_field_lumen()
-        assert tooltip.uses_twinkling_star_specks()
-        assert tooltip.uses_rotating_wire_geometry()
+        assert not tooltip.uses_motion_accents()
+        assert not tooltip.uses_black_field_lumen()
+        assert not tooltip.uses_twinkling_star_specks()
+        assert not tooltip.uses_rotating_wire_geometry()
         glyph = tooltip.findChild(_GuideGlyph)
         assert glyph is not None
-        assert glyph.uses_black_field_lumen()
+        assert not glyph.uses_black_field_lumen()
         assert tooltip._scope_label.text() == "复盘导览"
+        assert tooltip._scope_label.property("debriefPixelTitle") is True
+        assert tooltip._title_label.property("debriefPixelTitle") is True
         assert tooltip._step_label.text() == "STEP 1/3"
         assert tooltip._route_label.text() == "LOCAL CODE -> AI TRACE -> REVIEW ROUTE"
         assert isinstance(tooltip._skip_btn, _GuideSkipCommandButton)
         assert tooltip._skip_btn.accessibleName() == "跳过新手引导"
         assert tooltip._skip_btn.uses_source_ports()
-        assert tooltip._skip_btn.uses_black_field_lumen()
+        assert not tooltip._skip_btn.uses_black_field_lumen()
         assert "rgba(255,255,255,6)" not in tooltip._skip_btn.styleSheet()
         assert "border: 1px solid" not in tooltip._skip_btn.styleSheet()
         assert isinstance(tooltip._next_btn, _GuidePrimaryButton)
         assert tooltip._next_btn.text() == "继续"
         assert tooltip._next_btn.uses_source_ports()
-        assert tooltip._next_btn.uses_black_field_lumen()
+        assert not tooltip._next_btn.uses_black_field_lumen()
         assert "#FFFFFF" not in tooltip._next_btn.styleSheet()
         assert "#0B0C0F" not in tooltip._next_btn.styleSheet()
         assert _SEGMENT_ACTIVE in tooltip._segments[0].styleSheet()
