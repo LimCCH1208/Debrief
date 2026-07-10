@@ -79,12 +79,12 @@ def test_curriculum_sidebar_uses_repair_route_rows(monkeypatch) -> None:
         assert round(view._progress._phase, 2) == 0.41
         assert 172 <= view._progress.minimumWidth() <= 188
         assert isinstance(view._regen_btn, _CurriculumRegenerateCommandButton)
-        assert view._regen_btn.accessibleName() == "重新生成课程"
+        assert view._regen_btn.accessibleName() == "重新编排路线"
         assert view._regen_btn.uses_source_ports()
         assert "refresh-cw" not in view._regen_btn.styleSheet()
         assert "border: 1px solid" not in view._regen_btn.styleSheet()
         assert "QProgressBar::chunk" not in view._progress.styleSheet()
-        assert view._progress.accessibleDescription() == "课程阅读进度: 1 / 3 已读"
+        assert view._progress.accessibleDescription() == "复盘路线进度: 1 / 3 已读"
         assert set(view._lesson_rows) == {"l1", "l2", "l3"}
         assert view._lesson_cards is view._lesson_rows
         assert view.uses_curriculum_route_plane()
@@ -110,7 +110,7 @@ def test_curriculum_sidebar_uses_repair_route_rows(monkeypatch) -> None:
         assert round(current_row._phase, 2) == 0.36
         assert isinstance(current_row._node, _LessonNodeGlyph)
         assert current_row._node.width() >= 54
-        assert current_row._node.accessibleName() == "课程 source-port 02"
+        assert current_row._node.accessibleName() == "复盘节点 02"
         assert current_row._node.uses_source_port()
         assert current_row._node.uses_lesson_signature_glyph()
         assert current_row._node.uses_lesson_route_scanner()
@@ -118,7 +118,7 @@ def test_curriculum_sidebar_uses_repair_route_rows(monkeypatch) -> None:
         assert current_row._node.uses_rotating_wire_geometry()
         assert current_row._node._signature_code == "RTE"
         assert view._lesson_rows["l1"]._node._signature_code == "VAR"
-        assert "source-port" in current_row._node.accessibleDescription()
+        assert "复盘节点状态" in current_row._node.accessibleDescription()
         assert "概念签名 路径" in current_row._node.accessibleDescription()
         assert "路线扫描" in current_row._node.accessibleDescription()
         assert "P2" in current_row._meta_label.text()
@@ -131,7 +131,7 @@ def test_curriculum_sidebar_uses_repair_route_rows(monkeypatch) -> None:
             if isinstance(view._sidebar.itemWidget(view._sidebar.item(i)), _LessonPartHeader)
         ]
         assert part_headers
-        assert part_headers[0].accessibleName() == "课程路径分段: PATH 01"
+        assert part_headers[0].accessibleName() == "复盘路线分段: PATH 01"
 
         lesson_items = [
             view._sidebar.item(i)
@@ -231,7 +231,7 @@ def test_curriculum_sidebar_state_fields(monkeypatch) -> None:
         view.show_generating()
         generating_state = view._sidebar.itemWidget(view._sidebar.item(0))
         assert isinstance(generating_state, _SidebarStateField)
-        assert generating_state.accessibleName() == "AI 正在设计课程路径"
+        assert generating_state.accessibleName() == "debrief 正在编排复盘路线"
         assert generating_state._signal_strip._active
         assert generating_state._signal_strip.uses_shared_micro_scene_accents()
         assert generating_state.uses_quiet_generation_workspace()
@@ -250,7 +250,7 @@ def test_curriculum_sidebar_state_fields(monkeypatch) -> None:
         view.show_error("模型返回格式错误")
         error_state = view._sidebar.itemWidget(view._sidebar.item(0))
         assert isinstance(error_state, _SidebarStateField)
-        assert error_state.accessibleName() == "课程路径生成中断"
+        assert error_state.accessibleName() == "复盘路线生成中断"
         assert not error_state._signal_strip._active
     finally:
         view.close()
@@ -271,14 +271,14 @@ def test_curriculum_generation_progress_updates_live_queue(monkeypatch) -> None:
     try:
         event = {
             "task": "skeleton",
-            "title": "DeepSeek 正在返回课程路径",
+            "title": "DeepSeek 正在返回复盘路线",
             "message": "已接收 1420 字符, 正在拼接 lesson JSON。",
             "model": "deepseek/deepseek-v4-flash",
             "chars": 1420,
             "queue": [
                 {"code": "01", "label": "扫描证据", "state": "done"},
                 {"code": "02", "label": "连接 DeepSeek", "state": "done"},
-                {"code": "03", "label": "接收课表", "state": "active"},
+                {"code": "03", "label": "接收路线", "state": "active"},
                 {"code": "04", "label": "解析缓存", "state": "pending"},
             ],
         }
@@ -287,7 +287,7 @@ def test_curriculum_generation_progress_updates_live_queue(monkeypatch) -> None:
 
         state = view._sidebar.itemWidget(view._sidebar.item(0))
         assert isinstance(state, _SidebarStateField)
-        assert state.accessibleName() == "DeepSeek 正在返回课程路径"
+        assert state.accessibleName() == "DeepSeek 正在返回复盘路线"
         queue = state._live_queue
         assert isinstance(queue, _DeepSeekLiveQueueRail)
         assert queue._entries[2]["state"] == "active"
@@ -296,7 +296,7 @@ def test_curriculum_generation_progress_updates_live_queue(monkeypatch) -> None:
         assert queue.uses_quiet_generation_workspace()
         assert queue.uses_calm_task_console()
         assert "deepseek/deepseek-v4-flash" in queue.accessibleDescription()
-        assert "DeepSeek 正在返回课程路径" in queue.accessibleDescription()
+        assert "DeepSeek 正在返回复盘路线" in queue.accessibleDescription()
         assert "1420 字符" in queue.accessibleDescription()
     finally:
         view.close()
@@ -319,8 +319,8 @@ def test_curriculum_lesson_detail_progress_reaches_sidebar_row(monkeypatch) -> N
         view.apply_generation_progress({
             "task": "lesson_detail",
             "lesson_id": "l3",
-            "title": "DeepSeek 正在生成本课内容",
-            "message": "已接收 1200 字符, 正在拼接课程复盘、证据引用和练习。",
+            "title": "DeepSeek 正在生成节点内容",
+            "message": "已接收 1200 字符，正在拼接节点说明、证据引用和练习。",
             "model": "deepseek/deepseek-v4-pro",
         })
         app.processEvents()
@@ -328,7 +328,7 @@ def test_curriculum_lesson_detail_progress_reaches_sidebar_row(monkeypatch) -> N
         row = view._lesson_rows["l3"]
         assert row.uses_backend_progress_binding()
         assert not row._progress_label.isHidden()
-        assert "DeepSeek 正在生成本课内容" in row._progress_label.text()
+        assert "DeepSeek 正在生成节点内容" in row._progress_label.text()
         assert row._status_label.text() == "生成中"
         assert row._status_code.text() == "DE"
         assert "已接收 1200 字符" in row.accessibleDescription()
@@ -374,7 +374,7 @@ def test_curriculum_sidebar_no_project_state(monkeypatch) -> None:
         item = view._sidebar.item(0)
         field = view._sidebar.itemWidget(item)
         assert isinstance(field, _SidebarStateField)
-        assert field.accessibleName() == "还没有可上课的项目"
+        assert field.accessibleName() == "还没有可复盘的项目"
         assert not view._lesson_rows
     finally:
         view.close()
@@ -404,17 +404,17 @@ def test_curriculum_lesson_error_uses_repair_route(monkeypatch) -> None:
     try:
         route = view._lesson_error_route
         assert isinstance(route, _LessonRepairRoute)
-        assert route.accessibleName() == "课程节点恢复源线"
-        assert route._status_node.text() == "课程节点中断"
-        assert route._status_node.accessibleName() == "课程节点恢复状态源节点"
+        assert route.accessibleName() == "复盘节点恢复源线"
+        assert route._status_node.text() == "复盘节点中断"
+        assert route._status_node.accessibleName() == "复盘节点恢复状态源节点"
         assert isinstance(route._signal, _LessonRepairSignal)
-        assert route._signal.accessibleName() == "课程节点恢复源线"
+        assert route._signal.accessibleName() == "复盘节点恢复源线"
         assert route._signal.uses_source_ports()
         assert route._signal.uses_shared_micro_scene_accents()
         assert route._signal.uses_twinkling_star_specks()
         assert route._signal.uses_rotating_wire_geometry()
         assert isinstance(route._retry_btn, _LessonRetryCommandButton)
-        assert route._retry_btn.accessibleName() == "重新生成当前课"
+        assert route._retry_btn.accessibleName() == "重新生成当前节点"
         assert route._retry_btn.uses_source_ports()
         assert "PRIMARY_BTN_QSS" not in route._retry_btn.styleSheet()
         assert "white" not in route._retry_btn.styleSheet().lower()
@@ -497,7 +497,8 @@ def test_curriculum_view_source_ports_do_not_use_round_visual_language() -> None
     assert "uses_twinkling_star_specks" in source
     assert "uses_rotating_wire_geometry" in source
     assert "视图 → 我的 agent" not in source
-    assert "底部 Debrief Route" in source
+    assert "底部 Debrief Route" not in source
+    assert "底部「项目记忆」" in source
     assert "_paint_source_scan_spine" in source
     assert "uses_source_ports" in source
     assert "段落追问" not in source
@@ -506,9 +507,16 @@ def test_curriculum_view_source_ports_do_not_use_round_visual_language() -> None
     assert "REPAIR NODE" not in source
     assert "RECOVERY NODE" in source
     assert "课程节点修复源线" not in source
-    assert "课程节点恢复源线" in source
+    assert "课程节点恢复源线" not in source
+    assert "复盘节点恢复源线" in source
     assert "左侧修复路径" not in source
-    assert "左侧复盘路径已保留" in source
+    assert "左侧复盘路径已保留" not in source
+    assert "左侧复盘路线已保留" in source
+    assert "课程 cockpit" not in source
+    assert "AI 正在设计课程路径" not in source
+    assert "沿着修复路径上课" not in source
+    assert '("FIX",' not in source
+    assert '("LESSON",' not in source
     assert "段落复盘线索" in source
     assert "段落复盘提问" not in source
     assert "复盘线索" in source

@@ -280,7 +280,7 @@ class _DebtInsightSignal(QFrame):
         self.setMinimumSize(156, 42)
         self.setMaximumWidth(188)
         self.setAccessibleName("知识负债洞察信号")
-        self.setToolTip("代码证据、概念风险和修复路径的洞察状态")
+        self.setToolTip("代码证据、概念风险和复盘路线的索引状态")
         self.setStyleSheet("background: transparent;")
 
     def sizeHint(self) -> QSize:
@@ -629,7 +629,7 @@ class DebtInsightBanner(QFrame):
         self._apply(
             "generating",
             "正在索引知识负债",
-            "AI 正在读取代码证据、聚合概念风险，并生成下一步修复路径。",
+            "debrief 正在读取代码证据、聚合概念风险，并编排下一步复盘路线。",
             action=False,
             expanded=False,
         )

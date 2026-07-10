@@ -117,11 +117,11 @@ class ImportController:
             mw._concept_panel.set_concepts(mw._concepts)
             if hasattr(mw, "_repair_ribbon"):
                 mw._repair_ribbon.set_project(root, len(mw._concepts))
-            # 导入完成默认直接进课程页 (AI 老师带着走 = 主路径)
+            # 导入完成后直接进入项目复盘路线。
             mw._curriculum_ctrl.show_curriculum()
             mw._status_label.setText(
                 f"已导入 {root.name} · {summary['files']} 文件 · {summary['concepts_total']} 概念 · "
-                f"{summary['history_items']} 条历史对话 — 老师正在为你备课"
+                f"{summary['history_items']} 条历史对话 — debrief 正在编排复盘路线"
             )
             # 异步生成知识负债
             proj = mw._db.get_project_by_path(str(root))
@@ -130,15 +130,15 @@ class ImportController:
             else:
                 self.kick_debt_generation()
             if hasattr(mw, "_project_transition"):
-                mw._project_transition.finish("课程 cockpit 准备就绪")
+                mw._project_transition.finish("复盘路线准备就绪")
         except Exception:
             # Hotfix 2: 不再强制切 split_view, 让 show_curriculum 自己的 try/except 显示错误页
             # 至少在 status bar 提示用户去看日志
             logger.exception("on_import_done 失败")
             try:
-                mw._status_label.setText("导入完成但课程页打开失败, 查看日志")
+                mw._status_label.setText("导入完成但复盘路线打开失败，请查看日志")
                 if hasattr(mw, "_project_transition"):
-                    mw._project_transition.abort("课程页打开失败")
+                    mw._project_transition.abort("复盘路线打开失败")
             except Exception:
                 pass
         finally:
@@ -151,7 +151,7 @@ class ImportController:
             "项目接入失败",
             msg,
             path_text=str(self._pending_import_root or self._mw._project_root or ""),
-            recovery="项目没有被写入课程路径。可以重新拖入文件夹，或回到 agent 入口选择另一条项目记忆。",
+            recovery="项目没有写入复盘路线。可以重新拖入文件夹，或回到 agent 入口选择另一条项目记忆。",
             failed_step=2,
         )
         self._pending_import_root = None

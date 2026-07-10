@@ -1,4 +1,4 @@
-"""Step 2f: 课程大纲 view — 左 sidebar (lesson list) + 主区 (LessonPage)."""
+"""Step 2f: 项目复盘路线 view — 左 sidebar (lesson list) + 主区 (LessonPage)."""
 from __future__ import annotations
 
 import math
@@ -39,7 +39,7 @@ def _elide_middle(text: str, limit: int) -> str:
 
 
 class _ProjectHandoffRail(QFrame):
-    """Persistent project-switching path in the curriculum cockpit."""
+    """Persistent project-switching path in the replay route view."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -51,8 +51,8 @@ class _ProjectHandoffRail(QFrame):
         self._timer.timeout.connect(self._advance)
         self.setMinimumSize(320, 54)
         self.setMaximumHeight(58)
-        self.setAccessibleName("项目修复路径交接源线")
-        self.setToolTip("上一项目、当前修复路径和课程 cockpit 的空间交接")
+        self.setAccessibleName("项目复盘路线交接源线")
+        self.setToolTip("上一项目、当前复盘路线和学习视图的交接状态")
         self.setStyleSheet("background: transparent;")
 
     def sizeHint(self) -> QSize:
@@ -103,8 +103,8 @@ class _ProjectHandoffRail(QFrame):
         right = QPointF(rect.right() - rect.width() * 0.18, rect.center().y() + 2)
         nodes = [
             ("MEM", _path_name(self._previous_path) if self._previous_path else "项目记忆", left),
-            ("FIX", _path_name(self._current_path), mid),
-            ("LESSON", "下一节课", right),
+            ("ROUTE", _path_name(self._current_path), mid),
+            ("NEXT", "下一节点", right),
         ]
 
         painter.setBrush(Qt.BrushStyle.NoBrush)
@@ -735,7 +735,7 @@ def _lesson_signature(spec: LessonSpec) -> tuple[str, str]:
 
 
 class _LessonNodeGlyph(QFrame):
-    """Compact source-port node for one lesson in the repair path list."""
+    """Compact source-port node for one lesson in the replay route list."""
 
     def __init__(self, spec: LessonSpec, index: int, parent=None):
         super().__init__(parent)
@@ -746,9 +746,9 @@ class _LessonNodeGlyph(QFrame):
         self._phase = 0.0
         self._signature_code, self._signature_label = _lesson_signature(spec)
         self.setFixedSize(54, 60)
-        self.setAccessibleName(f"课程 source-port {index + 1:02d}")
+        self.setAccessibleName(f"复盘节点 {index + 1:02d}")
         self.setAccessibleDescription(
-            f"课程 source-port 节点: {_status_code(spec.status)}; "
+            f"复盘节点状态: {_status_code(spec.status)}; "
             f"概念签名 {self._signature_label}; 路线扫描; {_lesson_meta(spec)}"
         )
         self.setStyleSheet("background: transparent;")
@@ -1005,7 +1005,7 @@ class _LessonRouteRow(QFrame):
         self.setMouseTracking(True)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
-        self.setAccessibleName(f"课程修复节点: {index + 1}. {spec.title}")
+        self.setAccessibleName(f"复盘节点: {index + 1}. {spec.title}")
         self.setAccessibleDescription(self._accessibility_text())
         self.setToolTip(self._tooltip_text())
 
@@ -1312,7 +1312,7 @@ class _LessonPartHeader(QFrame):
         self._part = int(part)
         self._title = title
         self.setFixedHeight(28)
-        self.setAccessibleName(f"课程路径分段: PATH {self._part:02d}")
+        self.setAccessibleName(f"复盘路线分段: PATH {self._part:02d}")
         self.setAccessibleDescription(title)
         self.setStyleSheet("background: transparent; border: none;")
 
@@ -1382,7 +1382,7 @@ class _SidebarSignalStrip(QFrame):
         self._timer.setInterval(54)
         self._timer.timeout.connect(self._advance)
         self.setFixedHeight(34)
-        self.setAccessibleName("课程状态信号源线")
+        self.setAccessibleName("复盘路线状态源线")
         self.setStyleSheet("background: transparent;")
 
     def showEvent(self, event):  # noqa: N802 - Qt override
@@ -1808,7 +1808,7 @@ class _LessonRepairSignal(QFrame):
         self._timer.timeout.connect(self._advance)
         self.setMinimumSize(246, 166)
         self.setMaximumWidth(292)
-        self.setAccessibleName("课程节点恢复源线")
+        self.setAccessibleName("复盘节点恢复源线")
         self.setStyleSheet("background: transparent;")
 
     def sizeHint(self) -> QSize:
@@ -1941,7 +1941,7 @@ class _LessonRepairSignal(QFrame):
         painter.setFont(label_font)
         for label, point, color in (
             ("证据", left, theme.FG_FAINT),
-            ("课程节点", mid, theme.FG),
+            ("复盘节点", mid, theme.FG),
             ("重试", right, theme.FG_DIM),
         ):
             painter.setPen(QPen(QColor(color)))
@@ -1956,7 +1956,7 @@ class _LessonRepairSignal(QFrame):
 class _LessonRetryCommandButton(QPushButton):
     """Cold black retry command for a failed curriculum node."""
 
-    def __init__(self, text: str = "重新生成当前课", parent=None):
+    def __init__(self, text: str = "重新生成当前节点", parent=None):
         super().__init__(text, parent)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setMouseTracking(True)
@@ -2029,7 +2029,7 @@ class _LessonRetryCommandButton(QPushButton):
 class _CurriculumRegenerateCommandButton(QPushButton):
     """Cold black command for regenerating the full lesson path."""
 
-    def __init__(self, text: str = "重新生成课程", parent=None):
+    def __init__(self, text: str = "重新编排路线", parent=None):
         super().__init__(text, parent)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setMouseTracking(True)
@@ -2122,7 +2122,7 @@ class _LessonRepairRoute(QFrame):
     def __init__(self, lesson_title: str, reason: str, parent=None):
         super().__init__(parent)
         self.setObjectName("LessonRepairRoute")
-        self.setAccessibleName("课程节点恢复源线")
+        self.setAccessibleName("复盘节点恢复源线")
         self.setMaximumWidth(780)
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, False)
         self.setStyleSheet(
@@ -2138,8 +2138,8 @@ class _LessonRepairRoute(QFrame):
         top.setContentsMargins(0, 0, 0, 0)
         top.setSpacing(10)
         top.addWidget(_PixelLabel("RECOVERY NODE", scale=1, color=theme.FG_FAINT), 0)
-        self._status_node = QLabel("课程节点中断")
-        self._status_node.setAccessibleName("课程节点恢复状态源节点")
+        self._status_node = QLabel("复盘节点中断")
+        self._status_node.setAccessibleName("复盘节点恢复状态源节点")
         self._status_node.setStyleSheet(
             f"color: {theme.FG}; background: rgba(255,255,255,12); "
             "border: none; border-top: 1px solid rgba(255,255,255,30); "
@@ -2147,7 +2147,7 @@ class _LessonRepairRoute(QFrame):
             "padding: 4px 8px; font-size: 10px; font-weight: 700;"
         )
         top.addWidget(self._status_node, 0)
-        continuity = QLabel("左侧复盘路径已保留")
+        continuity = QLabel("左侧复盘路线已保留")
         continuity.setStyleSheet(
             f"color: {theme.FG_FAINT}; background: transparent; font-size: 11px;"
         )
@@ -2165,7 +2165,7 @@ class _LessonRepairRoute(QFrame):
         copy.setContentsMargins(0, 2, 0, 0)
         copy.setSpacing(10)
 
-        self._title_label = QLabel("这一课生成中断")
+        self._title_label = QLabel("当前节点生成中断")
         self._title_label.setWordWrap(True)
         self._title_label.setStyleSheet(
             f"color: {theme.FG}; background: transparent; "
@@ -2203,9 +2203,9 @@ class _LessonRepairRoute(QFrame):
         actions = QHBoxLayout()
         actions.setContentsMargins(0, 2, 0, 0)
         actions.setSpacing(10)
-        self._retry_btn = _LessonRetryCommandButton("重新生成当前课")
-        self._retry_btn.setAccessibleName("重新生成当前课")
-        self._retry_btn.setToolTip("只重新生成当前课程节点，保留左侧课程路径")
+        self._retry_btn = _LessonRetryCommandButton("重新生成当前节点")
+        self._retry_btn.setAccessibleName("重新生成当前节点")
+        self._retry_btn.setToolTip("只重新生成当前节点，保留左侧复盘路线")
         self._retry_btn.clicked.connect(self.retry_requested.emit)
         actions.addWidget(self._retry_btn, 0)
         hint = QLabel("保持当前位置")
@@ -2585,8 +2585,8 @@ class CurriculumView(QWidget):
         title_box = QVBoxLayout()
         title_box.setContentsMargins(0, 0, 0, 0)
         title_box.setSpacing(2)
-        title_box.addWidget(_PixelLabel("LESSON PATH", scale=1, color=theme.FG_FAINT))
-        self._title_label = QLabel("课程大纲")
+        title_box.addWidget(_PixelLabel("REPLAY ROUTE", scale=1, color=theme.FG_FAINT))
+        self._title_label = QLabel("复盘路线")
         self._title_label.setStyleSheet(
             f"color: {theme.FG}; font-size: 15px; font-weight: 700; background: transparent;"
         )
@@ -2604,14 +2604,14 @@ class CurriculumView(QWidget):
         topbar.addWidget(self._handoff_rail, 1)
 
         self._progress = _LessonProgressRail()
-        self._progress.setAccessibleName("课程阅读进度")
+        self._progress.setAccessibleName("复盘路线进度")
         self._progress.setMaximum(100)
         self._progress.setValue(0)
         self._progress.setFormat("0/0")
         topbar.addWidget(self._progress)
 
-        self._regen_btn = _CurriculumRegenerateCommandButton("重新生成课程")
-        self._regen_btn.setAccessibleName("重新生成课程")
+        self._regen_btn = _CurriculumRegenerateCommandButton("重新编排路线")
+        self._regen_btn.setAccessibleName("重新编排路线")
         self._regen_btn.clicked.connect(self.regenerate_requested)
         self._regen_btn.setEnabled(False)
         topbar.addWidget(self._regen_btn)
@@ -2627,7 +2627,7 @@ class CurriculumView(QWidget):
         )
 
         self._sidebar = QListWidget()
-        self._sidebar.setAccessibleName("课程大纲列表")
+        self._sidebar.setAccessibleName("复盘路线列表")
         self._sidebar.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self._sidebar.setTextElideMode(Qt.TextElideMode.ElideRight)
         self._sidebar.setStyleSheet(
@@ -2664,10 +2664,10 @@ class CurriculumView(QWidget):
         # 默认空状态
         self._set_sidebar_state(
             "等待项目接入",
-            "导入项目后，这里会生成课程修复路径。",
+            "导入项目后，这里会生成项目复盘路线。",
             status="未接入",
         )
-        self._lesson_page.show_loading("还没生成课程, 切到这个视图时 AI 会自动开始备课…")
+        self._lesson_page.show_loading("复盘路线尚未生成。进入这个视图后，debrief 会自动整理项目证据。")
 
     # ---------- 状态管理 ----------
 
@@ -2679,7 +2679,7 @@ class CurriculumView(QWidget):
         current = Path(current_path) if current_path else None
         previous = Path(previous_path) if previous_path else None
         if current is None:
-            self._title_label.setText("课程大纲")
+            self._title_label.setText("复盘路线")
             self._project_caption.setText("等待项目接入")
             self._handoff_rail.set_paths(None)
             return
@@ -2691,7 +2691,7 @@ class CurriculumView(QWidget):
 
     def show_generating(self, msg: str | None = None) -> None:
         self._set_sidebar_state(
-            "AI 正在设计课程路径",
+            "debrief 正在编排复盘路线",
             msg or "正在把项目证据、概念依赖和练习节点排成可学习的顺序。",
             status="生成中",
             tone="accent",
@@ -2730,7 +2730,7 @@ class CurriculumView(QWidget):
             widget = self._sidebar.itemWidget(self._sidebar.item(0)) if self._sidebar.count() else None
             if isinstance(widget, _SidebarStateField):
                 widget.set_progress(
-                    str(event.get("title") or "AI 正在设计课程路径"),
+                    str(event.get("title") or "debrief 正在编排复盘路线"),
                     str(event.get("message") or ""),
                     "DeepSeek",
                     event=event,
@@ -2779,18 +2779,18 @@ class CurriculumView(QWidget):
     def show_no_project(self) -> None:
         self.set_project_context(None)
         self._set_sidebar_state(
-            "还没有可上课的项目",
+            "还没有可复盘的项目",
             "先从「我的 agent」选择项目，或直接拖入项目文件夹。",
             status="等待项目",
             tone="neutral",
         )
-        self._lesson_page.show_loading("先从底部 Debrief Route 的「我的 agent」选个项目, 再回来上课")
+        self._lesson_page.show_loading("先从底部「项目记忆」选择项目，或直接拖入项目文件夹。")
         self._regen_btn.setEnabled(False)
 
     def show_error(self, msg: str) -> None:
         """整体出错 (例如骨架都生不出来) — 才动 sidebar."""
         self._set_sidebar_state(
-            "课程路径生成中断",
+            "复盘路线生成中断",
             "右侧会显示具体原因。检查配置或稍后重试即可继续。",
             status="需处理",
             tone="risk",
@@ -2803,7 +2803,7 @@ class CurriculumView(QWidget):
         self._lesson_page._clear()
         v = self._lesson_page._v
         spec = self._find_spec(lesson_id)
-        title = spec.title if spec else f"课程节点 {lesson_id}"
+        title = spec.title if spec else f"复盘节点 {lesson_id}"
         route = _LessonRepairRoute(title, msg)
         route.retry_requested.connect(lambda: self.lesson_open_requested.emit(lesson_id))
         self._lesson_error_route = route
@@ -2831,26 +2831,26 @@ class CurriculumView(QWidget):
         overlay = OnboardingOverlay(self)
         overlay.set_steps([
             {
-                "title": "沿着修复路径上课",
+                "title": "沿复盘路线回看项目",
                 "desc": (
-                    "左侧按你的项目生成课程节点。每一课都显示状态、概念数量和代码证据，"
-                    "从第一个待修节点开始即可。"
+                    "左侧按项目生成复盘节点。每个节点都显示状态、概念数量和代码证据，"
+                    "从第一个待复盘节点开始即可。"
                 ),
                 "target_fn": lambda: self._sidebar,
             },
             {
-                "title": "在同一页完成理解和验证",
+                "title": "在同一页理解并验证",
                 "desc": (
-                    "右侧把课程复盘、项目证据、段落复盘线索和练习放在一条复盘流里。"
-                    "遇到不懂的段落，可以直接在原处绑定复盘线索。"
+                    "右侧把节点说明、代码证据、段落复盘线索和练习串在同一条复盘流里。"
+                    "遇到不懂的段落，可以直接在原处添加复盘线索。"
                 ),
                 "target_fn": lambda: self._lesson_page,
             },
             {
-                "title": "需要时重新排课",
+                "title": "需要时重新编排路线",
                 "desc": (
-                    "项目变了，或课程顺序不合适，就让 AI 按当前代码和项目记忆重新生成。"
-                    "读课时也能回到本页复盘流，带着当前证据继续复盘。"
+                    "项目发生变化或顺序不合适时，debrief 会根据当前代码和项目记忆重新编排。"
+                    "阅读过程中也可以随时回到代码证据继续复盘。"
                 ),
                 "target_fn": lambda: self._regen_btn,
             },
@@ -2868,7 +2868,7 @@ class CurriculumView(QWidget):
         self._progress.setMaximum(max(total, 1))
         self._progress.setValue(done)
         self._progress.setFormat(f"{done}/{total} 已读")
-        self._progress.setAccessibleDescription(f"课程阅读进度: {done} / {total} 已读")
+        self._progress.setAccessibleDescription(f"复盘路线进度: {done} / {total} 已读")
         # Step 2g: 按 Part 分组, 每 Part 前面插一行不可选 header
         part_titles = {
             1: "Python 入门",

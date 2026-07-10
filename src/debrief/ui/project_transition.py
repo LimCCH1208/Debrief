@@ -235,7 +235,7 @@ class _HandoffStage(QFrame):
         self._timer.timeout.connect(self._advance_phase)
         self.setMinimumHeight(220)
         self.setAccessibleName("项目源线接入舱")
-        self.setAccessibleDescription("项目源线在转场中接入课程 cockpit")
+        self.setAccessibleDescription("项目源线在转场中接入复盘路线")
         self.setStyleSheet("background: transparent; border: none;")
 
     def uses_source_ports(self) -> bool:
@@ -352,7 +352,7 @@ class _SourceFieldDiagram(QWidget):
         self._timer.timeout.connect(self._advance_phase)
         self.setMinimumSize(320, 190)
         self.setAccessibleName("项目源线转场图谱")
-        self.setAccessibleDescription("项目记忆、知识负债和课程路径以 source ports 接入")
+        self.setAccessibleDescription("项目记忆、知识负债和复盘路线以 source ports 接入")
         self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
 
     def uses_source_ports(self) -> bool:
@@ -433,7 +433,7 @@ class _SourceFieldDiagram(QWidget):
         center = core.center()
         caption = QRectF(plane.left() + 8, plane.top() + 5, plane.width() - 16, 14)
         painter.setPen(QColor(theme.FG_FAINT))
-        painter.drawText(caption, Qt.AlignmentFlag.AlignRight, "LOCAL CODE -> AI TRACE -> REVIEW ROUTE")
+        painter.drawText(caption, Qt.AlignmentFlag.AlignRight, "CODE -> TRACE -> REVIEW")
 
         ports: list[tuple[str, str, QPointF, float]] = []
         for label, value, x_ratio, y_ratio in self._PORTS:
@@ -564,13 +564,13 @@ class _TransitionStepRail(QFrame):
 
 
 class ProjectTransitionOverlay(QWidget):
-    """A short app-shell transition from project diagnosis into lesson cockpit."""
+    """A short app-shell transition from project diagnosis into the replay route."""
 
     _STEPS = [
         "读取项目记忆",
         "定位知识负债",
-        "生成修复路径",
-        "进入课程 cockpit",
+        "编排复盘路线",
+        "打开复盘路线",
     ]
 
     def __init__(self, parent: QWidget):
@@ -722,17 +722,17 @@ class ProjectTransitionOverlay(QWidget):
             self.setAccessibleName("项目切换复盘转场")
             self.setAccessibleDescription(f"从 {previous.name or previous} 切换到 {project_path.name or project_path}")
             self._subtitle.setText(
-                "debrief 正在收束上一条学习路径, 并把新项目接到课程 cockpit。"
+                "debrief 正在归档上一条复盘路线，并接入新项目。"
             )
             prev_name = escape(str(previous.name or previous))
             current_name = escape(str(project_path.name or project_path))
             self._stage.setAccessibleDescription(
-                f"从 {previous.name or previous} 到 {project_path.name or project_path} 的项目源线正在接入课程 cockpit"
+                f"从 {previous.name or previous} 到 {project_path.name or project_path} 的项目源线正在接入复盘路线"
             )
             self._handoff.setText(
                 f"<span style='color:{theme.FG_FAINT}'>上一项目</span> "
                 f"<b>{prev_name}</b>"
-                f"<span style='color:{theme.FG_FAINT}'> &nbsp;→&nbsp; 新学习路径 </span>"
+                f"<span style='color:{theme.FG_FAINT}'> &nbsp;→&nbsp; 新复盘路线 </span>"
                 f"<b>{current_name}</b>"
             )
             self._handoff.show()
@@ -740,10 +740,10 @@ class ProjectTransitionOverlay(QWidget):
             self.setAccessibleName("项目复盘转场")
             self.setAccessibleDescription(f"正在接入项目 {project_path.name or project_path}")
             self._stage.setAccessibleDescription(
-                f"{project_path.name or project_path} 的项目源线正在接入课程 cockpit"
+                f"{project_path.name or project_path} 的项目源线正在接入复盘路线"
             )
             self._subtitle.setText(
-                "debrief 正在把 agent 记忆、代码入口和概念依赖接到同一条学习路径。"
+                "debrief 正在把 agent 记忆、代码证据和概念依赖接成一条复盘路线。"
             )
             self._handoff.hide()
         self._apply_step()
@@ -753,7 +753,7 @@ class ProjectTransitionOverlay(QWidget):
             self._fade(0.0, 1.0, 190)
             self._step_timer.start()
 
-    def finish(self, message: str = "课程 cockpit 准备就绪") -> None:
+    def finish(self, message: str = "复盘路线准备就绪") -> None:
         if self._step_timer.isActive():
             self._step_timer.stop()
         self._step_index = len(self._STEPS) - 1

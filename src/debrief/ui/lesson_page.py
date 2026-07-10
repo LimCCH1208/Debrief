@@ -1914,8 +1914,8 @@ class _CheckpointSourcePort(QFrame):
         self._number = number
         self._state = "future"
         self.setFixedSize(34, 34)
-        self.setAccessibleName(f"课程 source-port 检查点 {number:02d}")
-        self.setAccessibleDescription("课程检查点 source-port")
+        self.setAccessibleName(f"复盘检查点端口 {number:02d}")
+        self.setAccessibleDescription("复盘节点的检查点端口")
         self.setStyleSheet("background: transparent;")
 
     def set_state(self, state: str) -> None:
@@ -1990,7 +1990,7 @@ class _CheckpointNode(QFrame):
         self.setObjectName("CheckpointNode")
         self.setMinimumSize(164, 58)
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, False)
-        self.setAccessibleName(f"课程检查点 {number:02d}: {title}")
+        self.setAccessibleName(f"复盘检查点 {number:02d}: {title}")
         self.setAccessibleDescription(detail)
         self.setStyleSheet("QFrame#CheckpointNode { background: transparent; border: none; }")
 
@@ -2078,7 +2078,7 @@ class _StepperProgressAperture(QFrame):
         self._timer.setInterval(134)
         self._timer.timeout.connect(self._advance)
         self.setFixedSize(118, 48)
-        self.setAccessibleName("课程进度源场")
+        self.setAccessibleName("复盘进度")
         self._sync_accessibility()
         self.setStyleSheet("background: transparent; border: none;")
 
@@ -2129,7 +2129,7 @@ class _StepperProgressAperture(QFrame):
         self.set_animation_phase(self._phase + 0.018)
 
     def _sync_accessibility(self) -> None:
-        self.setAccessibleDescription(f"课程进度 {self._current + 1}/{self._total}")
+        self.setAccessibleDescription(f"复盘进度 {self._current + 1}/{self._total}")
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)
@@ -2248,13 +2248,13 @@ class _StepperBar(QFrame):
     CAPTIONS = [
         "当前检查点: 理解复盘路线与项目证据",
         "当前检查点: 用练习验证概念",
-        "当前检查点: 归档这一课的知识路径",
+        "当前检查点: 归档当前复盘节点",
     ]
 
     def __init__(self, parent=None):
         super().__init__(parent)
         self._current = 0
-        self.setAccessibleName("课程复盘检查点")
+        self.setAccessibleName("复盘节点检查点")
         self.setStyleSheet("_StepperBar { background: transparent; border: none; }")
 
         root = QVBoxLayout(self)
@@ -2338,7 +2338,7 @@ class _LessonSignalMap(QFrame):
         self._timer.setInterval(118 if compact else 84)
         self._timer.timeout.connect(self._advance)
         self.setMinimumSize(340 if not compact else 214, 172 if not compact else 116)
-        self.setAccessibleName("课程信号图谱")
+        self.setAccessibleName("复盘节点关系图")
         self.setStyleSheet("background: transparent; border: none;")
 
     def uses_source_ports(self) -> bool:
@@ -2400,7 +2400,7 @@ class _LessonSignalMap(QFrame):
         _draw_pixel_text(
             painter,
             QPointF(rect.left() + 14, rect.top() + 10),
-            "LESSON ROUTE",
+            "REPLAY ROUTE",
             scale=1,
             color=QColor(255, 255, 255, 52),
         )
@@ -2584,7 +2584,7 @@ class _LessonSourceNode(QLabel):
     def __init__(self, text: str, *, tone: str = "neutral", parent=None):
         super().__init__(text, parent)
         color = theme.FG if tone == "accent" else theme.FG_DIM
-        self.setAccessibleName(f"课程源节点: {text}")
+        self.setAccessibleName(f"复盘源节点: {text}")
         self.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.setMinimumHeight(24)
         self.setStyleSheet(
@@ -2634,7 +2634,7 @@ class _CockpitTile(QFrame):
 class _LessonObjectiveRunway(QWidget):
     """Thin learning objective route linking repair target, code entry, and done condition."""
 
-    _STEPS = ("FIX", "ENTRY", "DONE")
+    _STEPS = ("FOCUS", "ENTRY", "DONE")
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -2644,8 +2644,8 @@ class _LessonObjectiveRunway(QWidget):
         self._timer.timeout.connect(self._advance)
         self.setMinimumHeight(42)
         self.setMaximumHeight(46)
-        self.setAccessibleName("课程目标源线")
-        self.setAccessibleDescription("本节修复、代码入口和完成条件被接成一条课程目标源线")
+        self.setAccessibleName("复盘节点目标")
+        self.setAccessibleDescription("节点说明、代码入口和完成条件被接成一条复盘目标线")
         self.setStyleSheet("background: transparent; border: none;")
 
     def uses_source_ports(self) -> bool:
@@ -2742,7 +2742,7 @@ class _LessonCockpit(_SourceFieldFrame):
     def __init__(self, spec: LessonSpec, detail: LessonDetail, exercise_count: int, parent=None):
         super().__init__(parent, fill_alpha=4, frame_alpha=12, signal_alpha=14, corner=16.0)
         self.setObjectName("LessonCockpit")
-        self.setAccessibleName("课程源场主控台")
+        self.setAccessibleName("复盘节点主内容")
         self.setMinimumHeight(360)
         self.setStyleSheet(
             "QFrame#LessonCockpit { background: transparent; border: none; }"
@@ -2797,7 +2797,7 @@ class _LessonCockpit(_SourceFieldFrame):
         tiles.setSpacing(10)
         self._objective_runway = _LessonObjectiveRunway()
         tiles.addWidget(self._objective_runway)
-        tiles.addWidget(_CockpitTile("本节修复", concepts, tone="mint"))
+        tiles.addWidget(_CockpitTile("复盘重点", concepts, tone="mint"))
         tiles.addWidget(_CockpitTile("入口线索", ref_text, tone="accent"))
         tiles.addWidget(_CockpitTile("完成条件", "沿复盘路线回看证据, 完成练习后归档。", tone="amber"))
         console.addLayout(tiles, 2)
@@ -2833,7 +2833,7 @@ class _LessonCockpit(_SourceFieldFrame):
 class _ArchiveReceiptSignal(QWidget):
     """Contained motion cue for writing a completed lesson into project memory."""
 
-    _NODES = ("证据", "项目记忆", "下一课")
+    _NODES = ("证据", "项目记忆", "下一节点")
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -2843,8 +2843,8 @@ class _ArchiveReceiptSignal(QWidget):
         self._timer.timeout.connect(self._advance)
         self.setMinimumSize(190, 68)
         self.setMaximumHeight(72)
-        self.setAccessibleName("课程归档写回信号")
-        self.setAccessibleDescription("证据、项目记忆、下一课的写回路径")
+        self.setAccessibleName("复盘归档写回信号")
+        self.setAccessibleDescription("证据、项目记忆、下一节点的写回路径")
         self.setStyleSheet("background: transparent;")
 
     def sizeHint(self) -> QSize:
@@ -2933,8 +2933,8 @@ class _ArchiveReceiptField(QFrame):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setObjectName("ArchiveReceiptField")
-        self.setAccessibleName("课程归档回写源场")
-        self.setAccessibleDescription("知识路径已写入项目记忆, 下一节课准备中")
+        self.setAccessibleName("复盘归档结果")
+        self.setAccessibleDescription("知识路径已写入项目记忆，下一复盘节点准备中")
         self.setStyleSheet(
             "QFrame#ArchiveReceiptField { background: transparent; border: none; }"
         )
@@ -2954,13 +2954,13 @@ class _ArchiveReceiptField(QFrame):
             "background: transparent;"
         )
         copy.addWidget(self._status_label)
-        self._body_label = QLabel("本课证据、练习验证和复盘结论已经进入项目记忆。")
+        self._body_label = QLabel("当前节点的代码证据、练习验证和复盘结论已经进入项目记忆。")
         self._body_label.setWordWrap(True)
         self._body_label.setStyleSheet(f"color: {theme.FG}; font-size: 12px; background: transparent;")
         copy.addWidget(self._body_label)
         row.addLayout(copy, 1)
 
-        self._next_label = QLabel("下一课准备中")
+        self._next_label = QLabel("下一节点准备中")
         self._next_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self._next_label.setStyleSheet(
             f"color: {theme.FG}; background: transparent; "
@@ -2995,7 +2995,7 @@ class _LessonArchivePath(QWidget):
         super().__init__(parent)
         self.setMinimumSize(184, 54)
         self.setMaximumHeight(58)
-        self.setAccessibleName("课程归档路径信号")
+        self.setAccessibleName("复盘归档路径信号")
         self.setStyleSheet("background: transparent;")
 
     def sizeHint(self) -> QSize:
@@ -3050,7 +3050,7 @@ class _LessonActionDock(_SourceFieldFrame):
     def __init__(self, parent=None):
         super().__init__(parent, fill_alpha=6, frame_alpha=15, signal_alpha=20, corner=14.0)
         self.setObjectName("LessonActionDock")
-        self.setAccessibleName("课程收束动作栏")
+        self.setAccessibleName("复盘操作栏")
         self.setStyleSheet(
             "QFrame#LessonActionDock { background: transparent; border: none; }"
             "QLabel { background: transparent; }"
@@ -3066,7 +3066,7 @@ class _LessonActionDock(_SourceFieldFrame):
         copy = QVBoxLayout()
         copy.setContentsMargins(0, 0, 0, 0)
         copy.setSpacing(3)
-        title = QLabel("本课收束")
+        title = QLabel("节点收束")
         title.setStyleSheet(f"color: {theme.FG}; font-size: 13px; font-weight: 750;")
         detail = QLabel("继续复盘，或把这条知识路径写回项目记忆。")
         detail.setWordWrap(True)
@@ -3085,12 +3085,12 @@ class _LessonActionDock(_SourceFieldFrame):
         actions.addStretch(1)
 
         self._ask_btn = _LessonCommandButton("继续复盘", mode="ask")
-        self._ask_btn.setAccessibleName("继续复盘本课证据")
+        self._ask_btn.setAccessibleName("继续复盘当前节点证据")
         self._ask_btn.clicked.connect(self.ask_requested.emit)
         actions.addWidget(self._ask_btn)
 
         self._next_btn = _LessonCommandButton("归档并继续", mode="archive")
-        self._next_btn.setAccessibleName("归档本课并继续下一课")
+        self._next_btn.setAccessibleName("归档当前节点并继续下一节点")
         self._next_btn.clicked.connect(self.complete_requested.emit)
         actions.addWidget(self._next_btn)
         root.addLayout(actions)
@@ -3257,7 +3257,7 @@ class _LessonEmptySignal(QWidget):
 
     _STEPS = (
         ("项目", theme.FG_DIM),
-        ("课程", theme.FG),
+        ("复盘", theme.FG),
         ("练习", theme.FG_DIM),
     )
 
@@ -3265,7 +3265,7 @@ class _LessonEmptySignal(QWidget):
         super().__init__(parent)
         self.setMinimumHeight(76)
         self.setMaximumHeight(90)
-        self.setAccessibleName("课程路径接入信号")
+        self.setAccessibleName("复盘路线接入信号")
         self.setStyleSheet("background: transparent;")
 
     def uses_source_ports(self) -> bool:
@@ -3316,7 +3316,7 @@ class _LessonEmptyPathField(_SourceFieldFrame):
     def __init__(self, message: str, parent=None):
         super().__init__(parent, fill_alpha=7, frame_alpha=18, signal_alpha=24, corner=0.0)
         self.setObjectName("LessonEmptyPathField")
-        self.setAccessibleName("课程复盘路径源场")
+        self.setAccessibleName("复盘路线源场")
         self.setStyleSheet(
             "QFrame#LessonEmptyPathField { background: transparent; border: none; }"
             "QLabel { background: transparent; }"
@@ -3328,9 +3328,9 @@ class _LessonEmptyPathField(_SourceFieldFrame):
         top = QHBoxLayout()
         top.setContentsMargins(0, 0, 0, 0)
         top.setSpacing(10)
-        top.addWidget(_PixelLabel("LESSON INTAKE", scale=1, color=theme.FG_FAINT), 0)
-        self._status_node = QLabel("课程路径待接入")
-        self._status_node.setAccessibleName("课程路径接入状态源节点")
+        top.addWidget(_PixelLabel("REPLAY INTAKE", scale=1, color=theme.FG_FAINT), 0)
+        self._status_node = QLabel("复盘路线待接入")
+        self._status_node.setAccessibleName("复盘路线接入状态源节点")
         self._status_node.setStyleSheet(
             f"color: {theme.FG_DIM}; background: transparent; "
             "border: none; border-top: 1px solid rgba(255,255,255,18); "
@@ -3338,13 +3338,13 @@ class _LessonEmptyPathField(_SourceFieldFrame):
             "padding: 4px 8px; font-size: 10px; font-weight: 760;"
         )
         top.addWidget(self._status_node, 0)
-        self._detail = QLabel("项目记忆 -> 课程节点 -> 练习固化")
+        self._detail = QLabel("项目记忆 -> 复盘节点 -> 练习固化")
         self._detail.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 11px;")
         top.addWidget(self._detail, 0)
         top.addStretch(1)
         root.addLayout(top)
 
-        self._title = QLabel("选择一节课开始复盘")
+        self._title = QLabel("选择一个节点开始复盘")
         self._title.setWordWrap(True)
         self._title.setStyleSheet(f"color: {theme.FG}; font-size: 18px; font-weight: 760;")
         root.addWidget(self._title)
@@ -3352,9 +3352,9 @@ class _LessonEmptyPathField(_SourceFieldFrame):
         clean_message = (message or "").strip()
         if clean_message:
             stop = "" if clean_message.endswith(("。", "！", "？", ".", "!", "?")) else "。"
-            body = f"{clean_message}{stop}debrief 会把课程复盘、代码证据和练习验证接成一条复盘路径。"
+            body = f"{clean_message}{stop}debrief 会把节点说明、代码证据和练习验证接成一条复盘路线。"
         else:
-            body = "从左侧课程路径选择一个节点，debrief 会把课程复盘、代码证据和练习验证接成一条复盘路径。"
+            body = "从左侧复盘路线选择一个节点，debrief 会把节点说明、代码证据和练习验证接成一条复盘路线。"
         self._body = QLabel(body)
         self._body.setWordWrap(True)
         self._body.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 13px; line-height: 150%;")
@@ -3367,9 +3367,9 @@ class _LessonEmptyPathField(_SourceFieldFrame):
         rows.setContentsMargins(0, 0, 0, 0)
         rows.setSpacing(10)
         for label, value in (
-            ("来源", "左侧课程路径"),
-            ("内容", "课程复盘 · 代码证据 · 例题"),
-            ("下一步", "选择课程节点进入复盘"),
+            ("来源", "左侧复盘路线"),
+            ("内容", "节点说明 · 代码证据 · 练习验证"),
+            ("下一步", "选择复盘节点进入复盘"),
         ):
             item = QVBoxLayout()
             item.setContentsMargins(0, 0, 0, 0)
@@ -3487,7 +3487,7 @@ class LessonPage(QWidget):
 
         # 滚动容器
         self._scroll = QScrollArea()
-        self._scroll.setAccessibleName("课程阅读源滚动区")
+        self._scroll.setAccessibleName("复盘内容滚动区")
         self._scroll.setWidgetResizable(True)
         self._scroll.setAlignment(Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop)
         self._scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
@@ -3609,16 +3609,16 @@ class LessonPage(QWidget):
             return
         indicator.apply_generation_progress(event)
 
-    def show_empty_state(self, text: str = "从左侧选一节课开始") -> None:
+    def show_empty_state(self, text: str = "从左侧选择一个复盘节点") -> None:
         self._clear()
-        message = text or "从左侧选一节课开始"
+        message = text or "从左侧选择一个复盘节点"
         self._empty_path_field = _LessonEmptyPathField(message)
         self._v.addWidget(self._empty_path_field)
         self._v.addStretch(1)
 
     def show_error(self, text: str) -> None:
         self._clear()
-        self._v.addWidget(self._state_panel("修复路径中断", text, {
+        self._v.addWidget(self._state_panel("复盘路线中断", text, {
             "path": 5, "concept": 2, "test": 3, "arch": 3, "dep": 4,
         }, risk=True))
         self._v.addStretch(1)
@@ -3863,7 +3863,7 @@ class LessonPage(QWidget):
                             widget: InlineReviewWidget) -> None:
         """把 inline review 请求转给外层 — 带上 lesson 标题 + 全文 + widget 引用."""
         if self._current_spec is None or self._current_detail is None:
-            widget.append_error("当前 lesson 上下文丢了, 回到课程复盘后再继续。")
+            widget.append_error("当前复盘节点上下文丢失，请回到复盘路线后再继续。")
             return
         self.inline_review_submitted.emit(
             self._current_spec.title or "",

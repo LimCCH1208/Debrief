@@ -522,7 +522,7 @@ class _TooltipBox(QFrame):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setObjectName("OnboardingTooltip")
-        self.setAccessibleName("课程页新手引导")
+        self.setAccessibleName("复盘路线新手引导")
         self.setFixedWidth(424)
         self.setStyleSheet("QFrame#OnboardingTooltip { background: transparent; border: none; }")
         self._current = 1
@@ -540,7 +540,7 @@ class _TooltipBox(QFrame):
         title_box = QVBoxLayout()
         title_box.setContentsMargins(0, 0, 0, 0)
         title_box.setSpacing(2)
-        self._scope_label = QLabel("课程导览")
+        self._scope_label = QLabel("复盘导览")
         self._scope_label.setStyleSheet(
             f"color: {theme.FG}; font-size: 12px; font-weight: 700; "
             "background: transparent;"
@@ -958,7 +958,7 @@ class OnboardingOverlay(QWidget):
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.setPen(QPen(_alpha(_NODE_DIM, 34), 0.56))
         painter.drawRect(rail_rect)
-        for index, label in enumerate(("LESSON PATH", "MEM", "FIX", "LESSON")):
+        for index, label in enumerate(("MEM", "TRACE", "ROUTE", "NODE")):
             _draw_pixel_text(
                 painter,
                 QPointF(rail_rect.left() + 10 + index * 68, rail_rect.top() + 8),

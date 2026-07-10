@@ -128,4 +128,8 @@ def test_debt_insight_banner_source_ports_do_not_use_round_glow_language() -> No
     assert "DebtInsightTelemetryRail" in source
     assert "_paint_source_scan_spine" in source
     assert "复盘优先级" in source
+    assert "复盘路线" in source
+    assert "debrief 正在读取代码证据" in source
     assert "修复优先级" not in source
+    assert "修复路径" not in source
+    assert "AI 正在读取代码证据" not in source

@@ -194,7 +194,7 @@ def test_repair_context_ribbon_uses_selective_motion(monkeypatch) -> None:
         app.processEvents()
         assert ribbon._timer.isActive()
 
-        ribbon.set_debt_status("8 个概念已接入修复路径")
+        ribbon.set_debt_status("8 个概念已接入复盘路线")
         app.processEvents()
         assert not ribbon._timer.isActive()
     finally:

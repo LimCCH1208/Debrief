@@ -49,9 +49,9 @@ def test_generate_skeleton_emits_backend_progress(tmp_path, monkeypatch) -> None
     assert curriculum is not None
     assert curriculum.skeleton[0].title == "变量入口"
     assert [event["active_index"] for event in events[:3]] == [0, 1, 2]
-    assert any(event["title"] == "DeepSeek 正在返回课程路径" for event in events)
-    assert any(event["title"] == "正在解析课程路径 JSON" for event in events)
-    assert events[-1]["title"] == "正在写入课程缓存"
+    assert any(event["title"] == "DeepSeek 正在返回复盘路线" for event in events)
+    assert any(event["title"] == "正在解析复盘路线 JSON" for event in events)
+    assert events[-1]["title"] == "正在写入复盘路线缓存"
     assert events[-1]["queue"][-1] == {
         "code": "04",
         "label": "解析缓存",

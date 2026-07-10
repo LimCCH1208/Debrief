@@ -1,4 +1,4 @@
-"""Step 2f: AI 老师带着走 — 课程大纲生成器 + JSON 缓存.
+"""Step 2f: 项目复盘路线生成器 + JSON 缓存.
 
 工艺:
 - 阶段 A (generate_skeleton): 一次性调 LLM 出全部 lesson 标题/前置/概念引用 (节数由项目内容自然决定)
@@ -78,8 +78,8 @@ FAST_MODEL = "deepseek/deepseek-v4-flash"
 ProgressCallback = Callable[[dict], None]
 
 _PROGRESS_QUEUE_LABELS = {
-    "skeleton": ("扫描证据", "连接 DeepSeek", "接收课表", "解析缓存"),
-    "lesson_detail": ("读取证据", "连接 DeepSeek", "生成复盘路线", "解析缓存"),
+    "skeleton": ("扫描证据", "连接 DeepSeek", "接收路线", "解析缓存"),
+    "lesson_detail": ("读取证据", "连接 DeepSeek", "生成节点", "解析缓存"),
     "grade": ("读取答案", "DeepSeek 判分", "解析反馈"),
     "retry": ("读取错题", "DeepSeek 出题", "写回练习"),
 }
@@ -469,8 +469,8 @@ async def _try_skeleton_one(
         progress,
         task="skeleton",
         active_index=1,
-        title="正在连接 DeepSeek 课程模型",
-        message=f"{model} 已收到课程路径 prompt, 等待流式输出。",
+        title="正在连接 DeepSeek 路线模型",
+        message=f"{model} 已收到复盘路线 prompt，等待流式输出。",
         model=model,
     )
     total_chars = 0
@@ -489,7 +489,7 @@ async def _try_skeleton_one(
                     progress,
                     task="skeleton",
                     active_index=2,
-                    title="DeepSeek 正在返回课程路径",
+                    title="DeepSeek 正在返回复盘路线",
                     message=f"已接收 {total_chars} 字符, 正在拼接 lesson JSON。",
                     model=model,
                     chars=total_chars,
@@ -502,7 +502,7 @@ async def _try_skeleton_one(
         progress,
         task="skeleton",
         active_index=3,
-        title="正在解析课程路径 JSON",
+        title="正在解析复盘路线 JSON",
         message=f"DeepSeek 输出完成, 共 {len(raw)} 字符, 正在校验 lesson 结构。",
         model=model,
         chars=len(raw),
@@ -617,8 +617,8 @@ async def generate_skeleton(
         progress,
         task="skeleton",
         active_index=3,
-        title="正在写入课程缓存",
-        message=f"已生成 {len(skeleton)} 个课程节点, 正在落盘并刷新课程路径。",
+        title="正在写入复盘路线缓存",
+        message=f"已生成 {len(skeleton)} 个复盘节点，正在落盘并刷新复盘路线。",
     )
     save_curriculum(curr)
     return curr
@@ -668,7 +668,7 @@ async def generate_lesson_detail(
         progress,
         task="lesson_detail",
         active_index=0,
-        title="正在读取本课证据",
+        title="正在读取节点证据",
         message=f"读取 {spec.title} 的概念、前置路径和项目代码片段。",
         lesson_id=lesson_id,
     )
@@ -742,7 +742,7 @@ async def generate_lesson_detail(
         task="lesson_detail",
         active_index=1,
         title="正在连接 DeepSeek 复盘模型",
-        message=f"{router.config.model} 正在准备 {spec.title} 的课程复盘和练习。",
+        message=f"{router.config.model} 正在准备 {spec.title} 的节点说明和练习。",
         model=router.config.model,
         lesson_id=lesson_id,
     )
@@ -762,8 +762,8 @@ async def generate_lesson_detail(
                     progress,
                     task="lesson_detail",
                     active_index=2,
-                    title="DeepSeek 正在生成本课内容",
-                    message=f"已接收 {total_chars} 字符, 正在拼接课程复盘、证据引用和练习。",
+                    title="DeepSeek 正在生成节点内容",
+                    message=f"已接收 {total_chars} 字符，正在拼接节点说明、证据引用和练习。",
                     model=router.config.model,
                     chars=total_chars,
                     lesson_id=lesson_id,
@@ -777,8 +777,8 @@ async def generate_lesson_detail(
         progress,
         task="lesson_detail",
         active_index=3,
-        title="正在解析本课 JSON",
-        message=f"DeepSeek 输出完成, 共 {len(raw)} 字符, 正在校验课程复盘和练习结构。",
+        title="正在解析节点 JSON",
+        message=f"DeepSeek 输出完成，共 {len(raw)} 字符，正在校验节点说明和练习结构。",
         model=router.config.model,
         chars=len(raw),
         lesson_id=lesson_id,
@@ -822,8 +822,8 @@ async def generate_lesson_detail(
         progress,
         task="lesson_detail",
         active_index=3,
-        title="正在写回本课缓存",
-        message=f"{spec.title} 已生成, 正在写回课程缓存。",
+        title="正在写回节点缓存",
+        message=f"{spec.title} 已生成，正在写回复盘路线缓存。",
         lesson_id=lesson_id,
     )
     save_curriculum(curriculum)

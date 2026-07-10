@@ -66,8 +66,10 @@ def test_debt_map_source_field_avoids_glow_or_orbit_language() -> None:
     assert "_paint_repair_topology_mesh" in source
     assert "知识负债复盘图谱" in source
     assert "复盘优先级" in source
+    assert "复盘向量" in source
     assert "知识负债修复图谱" not in source
     assert "修复优先级" not in source
+    assert "修复向量" not in source
     assert "_paint_dna_helix" not in source
     assert "helix" not in source
     assert "uses_source_ports" in source

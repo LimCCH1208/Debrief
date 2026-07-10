@@ -95,8 +95,20 @@ def test_project_transition_finish_hides_under_reduce_motion(monkeypatch) -> Non
         assert overlay.isVisible()
         assert overlay.accessibleName() == "项目复盘转场"
         assert overlay.accessibleDescription() == "正在接入项目 debrief"
-        overlay.finish("课程 cockpit 准备就绪")
+        overlay.finish("复盘路线准备就绪")
         app.processEvents()
         assert not overlay.isVisible()
     finally:
         host.close()
+
+
+def test_project_transition_uses_replay_route_language() -> None:
+    source = (
+        Path(__file__).resolve().parents[1] / "src/debrief/ui/project_transition.py"
+    ).read_text(encoding="utf-8")
+
+    assert "编排复盘路线" in source
+    assert "打开复盘路线" in source
+    assert "复盘路线准备就绪" in source
+    assert "修复路径" not in source
+    assert "课程 cockpit" not in source

@@ -7,7 +7,7 @@ from pathlib import Path
 def test_thinking_indicator_stage_index_tracks_tip_thresholds() -> None:
     from debrief.ui.thinking_indicator import _stage_index_for_elapsed
 
-    stages = ["读证据", "成路线", "出练习"]
+    stages = ["读证据", "成节点", "出练习"]
     tips = [(0, "read"), (20, "write"), (60, "exercise"), (120, "slow")]
 
     assert _stage_index_for_elapsed(0, stages, tips) == 0
@@ -36,9 +36,9 @@ def test_thinking_indicator_shows_generation_stage_rail(monkeypatch) -> None:
 
     try:
         assert indicator._stage_rail.accessibleName() == "AI 生成链路"
-        assert indicator._title_label.text() == "debrief 正在准备这节课"
-        assert "复盘路线" in indicator._subtitle_label.text()
-        assert indicator._stage_rail._stages == ["读证据", "成路线", "出练习", "校验"]
+        assert indicator._title_label.text() == "debrief 正在生成复盘节点"
+        assert "复盘节点" in indicator._subtitle_label.text()
+        assert indicator._stage_rail._stages == ["读证据", "成节点", "出练习", "校验"]
         assert indicator._stage_rail._active_index == 2
         assert indicator.uses_source_ports()
         assert indicator.uses_generation_black_field()
@@ -84,14 +84,14 @@ def test_thinking_indicator_queue_tracks_backend_progress(monkeypatch) -> None:
     event = {
         "task": "lesson_detail",
         "active_index": 2,
-        "title": "DeepSeek 正在生成本课内容",
-        "message": "已接收 1200 字符, 正在拼接课程复盘、证据引用和练习。",
+        "title": "DeepSeek 正在生成节点内容",
+        "message": "已接收 1200 字符，正在拼接节点说明、证据引用和练习。",
         "model": "deepseek/deepseek-v4-pro",
         "chars": 1200,
         "queue": [
             {"code": "01", "label": "读取证据", "state": "done"},
             {"code": "02", "label": "连接 DeepSeek", "state": "done"},
-            {"code": "03", "label": "生成复盘路线", "state": "active"},
+            {"code": "03", "label": "生成节点", "state": "active"},
             {"code": "04", "label": "解析缓存", "state": "pending"},
         ],
     }
@@ -106,7 +106,7 @@ def test_thinking_indicator_queue_tracks_backend_progress(monkeypatch) -> None:
         assert signal_core.uses_black_field_lumen()
         assert signal_core.queue_snapshot()[2] == {
             "code": "03",
-            "label": "生成复盘路线",
+            "label": "生成节点",
             "state": "active",
         }
         assert signal_core.queue_event_clock() == {
@@ -115,7 +115,7 @@ def test_thinking_indicator_queue_tracks_backend_progress(monkeypatch) -> None:
             "chars": 1200,
         }
         assert indicator._stage_rail._active_index == 2
-        assert indicator._stage_rail._stages == ["读取证据", "连接 DeepSeek", "生成复盘路线", "解析缓存"]
+        assert indicator._stage_rail._stages == ["读取证据", "连接 DeepSeek", "生成节点", "解析缓存"]
         assert indicator.current_generation_progress()["chars"] == 1200
         assert "已接收 1200 字符" in indicator.accessibleDescription()
 
@@ -127,7 +127,7 @@ def test_thinking_indicator_queue_tracks_backend_progress(monkeypatch) -> None:
             "queue": [
                 {"code": "01", "label": "读取证据", "state": "done"},
                 {"code": "02", "label": "连接 DeepSeek", "state": "done"},
-                {"code": "03", "label": "生成复盘路线", "state": "done"},
+                {"code": "03", "label": "生成节点", "state": "done"},
                 {"code": "04", "label": "解析缓存", "state": "active"},
             ],
         }
@@ -187,9 +187,9 @@ def test_thinking_indicator_source_ports_do_not_use_round_glow_language() -> Non
     assert "uses_twinkling_star_specks" in source
     assert "uses_rotating_wire_geometry" in source
     assert "uses_quiet_focus_field" in source
-    assert "debrief 正在编排课程路线" in source
-    assert "debrief 正在准备这节课" in source
-    assert "正在读取本课概念对应的代码证据" in source
+    assert "debrief 正在编排复盘路线" in source
+    assert "debrief 正在生成复盘节点" in source
+    assert "正在读取当前节点对应的代码证据" in source
     assert "AI 老师" not in source
     assert "修复图谱" not in source
     assert "正在读本课的概念和你项目里的相关代码" not in source
@@ -214,8 +214,8 @@ def test_thinking_indicator_respects_reduced_motion(monkeypatch) -> None:
     app.processEvents()
 
     try:
-        assert indicator._stage_rail._stages == ["读项目", "排概念", "成课表", "校验"]
-        assert indicator._title_label.text() == "debrief 正在编排课程路线"
+        assert indicator._stage_rail._stages == ["读项目", "排概念", "成路线", "校验"]
+        assert indicator._title_label.text() == "debrief 正在编排复盘路线"
         assert not indicator._dots_timer.isActive()
         assert indicator._elapsed_timer.isActive()
     finally:

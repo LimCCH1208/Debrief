@@ -16,33 +16,33 @@ def test_stepper_bar_checkpoint_states(monkeypatch) -> None:
     app.processEvents()
 
     try:
-        assert stepper.accessibleName() == "课程复盘检查点"
+        assert stepper.accessibleName() == "复盘节点检查点"
         assert stepper.accessibleDescription() == "当前检查点: 理解复盘路线与项目证据"
         assert stepper._caption.text() == "当前检查点: 理解复盘路线与项目证据"
         assert isinstance(stepper._nodes[0]._port, _CheckpointSourcePort)
-        assert stepper._nodes[0].accessibleName() == "课程检查点 01: 理解"
-        assert stepper._nodes[0]._port.accessibleName() == "课程 source-port 检查点 01"
+        assert stepper._nodes[0].accessibleName() == "复盘检查点 01: 理解"
+        assert stepper._nodes[0]._port.accessibleName() == "复盘检查点端口 01"
         assert stepper._nodes[0]._port.uses_source_port()
         assert isinstance(stepper._progress, _StepperProgressAperture)
-        assert stepper._progress.accessibleName() == "课程进度源场"
+        assert stepper._progress.accessibleName() == "复盘进度"
         assert stepper._progress.uses_source_ports()
         assert stepper._progress.uses_black_field_lumen()
         assert stepper._progress.uses_breathing_progress_aperture()
         assert stepper._progress.uses_micro_field_accents()
         assert stepper._progress.uses_twinkling_star_specks()
         assert stepper._progress.uses_rotating_wire_geometry()
-        assert stepper._progress.accessibleDescription() == "课程进度 1/3"
+        assert stepper._progress.accessibleDescription() == "复盘进度 1/3"
 
         stepper.set_step(1)
         assert stepper._current == 1
         assert stepper._caption.text() == "当前检查点: 用练习验证概念"
         assert stepper.accessibleDescription() == "当前检查点: 用练习验证概念"
-        assert stepper._progress.accessibleDescription() == "课程进度 2/3"
+        assert stepper._progress.accessibleDescription() == "复盘进度 2/3"
         assert theme.STATUS_MASTERED in stepper._connectors[0].styleSheet()
 
         stepper.set_step(2)
         assert stepper._current == 2
-        assert stepper._caption.text() == "当前检查点: 归档这一课的知识路径"
+        assert stepper._caption.text() == "当前检查点: 归档当前复盘节点"
     finally:
         stepper.close()
 
@@ -119,7 +119,7 @@ def test_lesson_signal_map_uses_source_ports(monkeypatch) -> None:
     app.processEvents()
 
     try:
-        assert signal.accessibleName() == "课程信号图谱"
+        assert signal.accessibleName() == "复盘节点关系图"
         assert signal.uses_source_ports()
         assert signal.uses_black_field_grazing()
         assert signal.uses_black_field_lumen()
@@ -181,7 +181,7 @@ def test_lesson_cockpit_uses_source_nodes(monkeypatch) -> None:
     app.processEvents()
 
     try:
-        assert cockpit.accessibleName() == "课程源场主控台"
+        assert cockpit.accessibleName() == "复盘节点主内容"
         assert cockpit.uses_source_ports()
         assert cockpit.uses_black_field_lumen()
         assert cockpit.uses_quiet_lesson_workspace()
@@ -194,7 +194,7 @@ def test_lesson_cockpit_uses_source_nodes(monkeypatch) -> None:
         assert cockpit._signal_map.uses_black_field_lumen()
         assert cockpit._signal_map._compact
         assert isinstance(cockpit._objective_runway, _LessonObjectiveRunway)
-        assert cockpit._objective_runway.accessibleName() == "课程目标源线"
+        assert cockpit._objective_runway.accessibleName() == "复盘节点目标"
         assert cockpit._objective_runway.uses_source_ports()
         assert cockpit._objective_runway.uses_objective_runway()
         assert cockpit._objective_runway.uses_twinkling_star_specks()
@@ -202,9 +202,9 @@ def test_lesson_cockpit_uses_source_nodes(monkeypatch) -> None:
         assert isinstance(cockpit._part_node, _LessonSourceNode)
         assert isinstance(cockpit._duration_node, _LessonSourceNode)
         assert isinstance(cockpit._action_node, _LessonSourceNode)
-        assert cockpit._part_node.accessibleName() == "课程源节点: Part 2 · 项目代码"
-        assert cockpit._duration_node.accessibleName() == "课程源节点: 14 分钟"
-        assert cockpit._action_node.accessibleName() == "课程源节点: 2 个完成动作"
+        assert cockpit._part_node.accessibleName() == "复盘源节点: Part 2 · 项目代码"
+        assert cockpit._duration_node.accessibleName() == "复盘源节点: 14 分钟"
+        assert cockpit._action_node.accessibleName() == "复盘源节点: 2 个完成动作"
         assert cockpit._part_node.uses_source_ports()
         assert cockpit._duration_node.uses_source_ports()
         assert cockpit._action_node.uses_source_ports()
@@ -317,7 +317,7 @@ def test_lesson_page_stepper_advances_with_answer(monkeypatch) -> None:
         assert page._scroll.alignment() & Qt.AlignmentFlag.AlignTop
         assert page._scroll.verticalScrollBarPolicy() == Qt.ScrollBarPolicy.ScrollBarAlwaysOff
         assert page._scroll.horizontalScrollBarPolicy() == Qt.ScrollBarPolicy.ScrollBarAlwaysOff
-        assert page._scroll.accessibleName() == "课程阅读源滚动区"
+        assert page._scroll.accessibleName() == "复盘内容滚动区"
         assert page.uses_source_scrollbar()
         assert page.uses_graphite_lesson_canvas()
         assert "rgba(214,232,238,14)" in page._scroll.styleSheet()
@@ -336,7 +336,7 @@ def test_lesson_page_stepper_advances_with_answer(monkeypatch) -> None:
 
         page.apply_grade_indexed(0, "correct", "答对了", "main", "入口已确认")
         assert page._stepper._current == 2
-        assert page._stepper._caption.text() == "当前检查点: 归档这一课的知识路径"
+        assert page._stepper._caption.text() == "当前检查点: 归档当前复盘节点"
     finally:
         page.close()
 
@@ -544,15 +544,15 @@ def test_lesson_page_empty_state_uses_path_intake_field(monkeypatch) -> None:
 
     try:
         assert page._empty_path_field is not None
-        assert page._empty_path_field.accessibleName() == "课程复盘路径源场"
+        assert page._empty_path_field.accessibleName() == "复盘路线源场"
         assert page._empty_path_field.uses_source_ports()
-        assert page._empty_path_field._signal.accessibleName() == "课程路径接入信号"
+        assert page._empty_path_field._signal.accessibleName() == "复盘路线接入信号"
         assert page._empty_path_field._signal.uses_source_ports()
-        assert page._empty_path_field._status_node.text() == "课程路径待接入"
-        assert page._empty_path_field._status_node.accessibleName() == "课程路径接入状态源节点"
-        assert page._empty_path_field._title.text() == "选择一节课开始复盘"
-        assert "从左侧选一节课开始" in page._empty_path_field._body.text()
-        assert "从左侧选一节课开始" in page._empty_path_field.accessibleDescription()
+        assert page._empty_path_field._status_node.text() == "复盘路线待接入"
+        assert page._empty_path_field._status_node.accessibleName() == "复盘路线接入状态源节点"
+        assert page._empty_path_field._title.text() == "选择一个节点开始复盘"
+        assert "从左侧选择一个复盘节点" in page._empty_path_field._body.text()
+        assert "从左侧选择一个复盘节点" in page._empty_path_field.accessibleDescription()
     finally:
         page.close()
 
@@ -561,6 +561,11 @@ def test_lesson_empty_state_source_ports_do_not_use_round_visual_language() -> N
     source = (
         Path(__file__).resolve().parents[1] / "src/debrief/ui/lesson_page.py"
     ).read_text(encoding="utf-8")
+
+    assert "REPLAY ROUTE" in source
+    assert "复盘重点" in source
+    assert "本节修复" not in source
+    assert "LESSON INTAKE" not in source
 
     chunks = [
         source[source.index("class _LessonEmptySignal"):source.index("class _LessonEmptyPathField")],
@@ -608,11 +613,11 @@ def test_lesson_page_action_dock_emits_lesson_actions(monkeypatch) -> None:
 
     try:
         assert page._action_dock is not None
-        assert page._action_dock.accessibleName() == "课程收束动作栏"
+        assert page._action_dock.accessibleName() == "复盘操作栏"
         assert page._action_dock._ask_btn.text() == "继续复盘"
         assert page._action_dock._next_btn.text() == "归档并继续"
         assert isinstance(page._action_dock._ask_btn, _LessonCommandButton)
-        assert page._action_dock._ask_btn.accessibleName() == "继续复盘本课证据"
+        assert page._action_dock._ask_btn.accessibleName() == "继续复盘当前节点证据"
         assert page._action_dock._ask_btn._mode == "ask"
         assert page._action_dock._ask_btn.uses_source_port()
         assert page._action_dock._path.uses_source_ports()
@@ -620,7 +625,7 @@ def test_lesson_page_action_dock_emits_lesson_actions(monkeypatch) -> None:
         assert "#2A2E34" not in page._action_dock._ask_btn.styleSheet()
         assert "border: 1px solid" not in page._action_dock._ask_btn.styleSheet()
         assert isinstance(page._action_dock._next_btn, _LessonCommandButton)
-        assert page._action_dock._next_btn.accessibleName() == "归档本课并继续下一课"
+        assert page._action_dock._next_btn.accessibleName() == "归档当前节点并继续下一节点"
         assert "#FFFFFF" not in page._action_dock._next_btn.styleSheet()
         assert "white" not in page._action_dock._next_btn.styleSheet().lower()
 
@@ -658,14 +663,14 @@ def test_lesson_page_archive_transition_uses_source_receipt_field(monkeypatch) -
     try:
         receipt = page._archive_receipt_field
         assert isinstance(receipt, _ArchiveReceiptField)
-        assert receipt.accessibleName() == "课程归档回写源场"
+        assert receipt.accessibleName() == "复盘归档结果"
         assert "项目记忆" in receipt.accessibleDescription()
         assert receipt.uses_source_ports()
         assert isinstance(receipt._signal, _ArchiveReceiptSignal)
-        assert receipt._signal.accessibleName() == "课程归档写回信号"
+        assert receipt._signal.accessibleName() == "复盘归档写回信号"
         assert receipt._signal.uses_source_ports()
         assert receipt._status_label.text() == "知识路径已写回"
-        assert receipt._next_label.text() == "下一课准备中"
+        assert receipt._next_label.text() == "下一节点准备中"
 
         receipt._signal.set_animation_phase(0.42)
         assert receipt._signal._phase == 0.42

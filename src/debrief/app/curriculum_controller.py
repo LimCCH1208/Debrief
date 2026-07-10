@@ -28,7 +28,7 @@ class CurriculumController:
         # Task C: lesson_key -> ExerciseRetryWorker, 防 GC + dedup
         self._retry_workers: dict[str, object] = {}
 
-    # ===================== 入口: 展示课程页 =====================
+    # ===================== 入口: 展示复盘路线 =====================
 
     def show_curriculum(self) -> None:
         mw = self._mw
@@ -52,11 +52,11 @@ class CurriculumController:
             self.kick_off_skeleton_worker()
         except Exception as e:
             # Hotfix 2: 防御性处理 — 异常不冒泡, 让用户停在 curriculum_view 看到错误
-            # 否则 on_import_done 的 except 会强制切到 split_view, 用户彻底看不到课程页
+            # 否则 on_import_done 的 except 会强制切到 split_view, 用户彻底看不到复盘路线
             logger.exception("show_curriculum 失败")
             try:
                 mw._curriculum_view.show_error(
-                    f"课程页加载失败: {type(e).__name__}: {str(e)[:200]}"
+                    f"复盘路线加载失败: {type(e).__name__}: {str(e)[:200]}"
                 )
                 mw._show_page(mw._curriculum_view)
             except Exception:
@@ -69,7 +69,7 @@ class CurriculumController:
         if mw._curriculum_worker and mw._curriculum_worker.isRunning():
             return
         if not mw._chat_ctrl.ensure_api_key():
-            mw._curriculum_view.show_error("先配置 API key 才能让 AI 备课")
+            mw._curriculum_view.show_error("先配置 API Key，debrief 才能生成复盘路线。")
             return
         mw._curriculum_view.show_generating()
         profile = mw._chat_ctrl.build_user_profile()
@@ -97,10 +97,10 @@ class CurriculumController:
         mw = self._mw
         mw._curriculum = curr
         mw._curriculum_view.set_curriculum(curr)
-        logger.info("课程骨架生成: {} 个 lesson", len(curr.skeleton))
+        logger.info("复盘路线生成: {} 个 lesson", len(curr.skeleton))
 
     def on_skeleton_err(self, err: str) -> None:
-        self._mw._curriculum_view.show_error(f"课程生成失败: {err}")
+        self._mw._curriculum_view.show_error(f"复盘路线生成失败: {err}")
 
     def regenerate_curriculum(self) -> None:
         mw = self._mw
@@ -265,9 +265,9 @@ class CurriculumController:
         if title or message:
             prefix = "DeepSeek"
             if task == "skeleton":
-                prefix = "课程路径"
+                prefix = "复盘路线"
             elif task == "lesson_detail":
-                prefix = "课程内容"
+                prefix = "节点内容"
             elif task == "grade":
                 prefix = "答案判分"
             elif task == "retry":
@@ -286,7 +286,7 @@ class CurriculumController:
             try:
                 mw._curriculum_view.apply_generation_progress(event)
             except Exception:
-                logger.exception("更新课程生成 queue 失败")
+                logger.exception("更新复盘路线 queue 失败")
 
     def on_grade_ok(self, lesson_id: str, grade: str, feedback: str) -> None:
         mw = self._mw
@@ -379,7 +379,7 @@ class CurriculumController:
         # 重试上限检查 (per lesson, 不 per exercise)
         used = self._retry_count.get(lesson_id, 0)
         if used >= self._MAX_RETRY_PER_LESSON:
-            logger.info("lesson {} 重试已达上限 {}, 显示找老师提示",
+            logger.info("lesson {} 重试已达上限 {}, 显示复盘提示",
                         lesson_id, self._MAX_RETRY_PER_LESSON)
             mw._curriculum_view.show_retry_capped(
                 lesson_id,
@@ -440,7 +440,7 @@ class CurriculumController:
                 logger.exception("refresh_lesson 失败 (静默)")
 
     def on_retry_err(self, lesson_key: str, err: str) -> None:
-        """Task C: LLM 出新题挂了, 不打断用户, 提示去找老师."""
+        """Task C: LLM 出新题挂了, 不打断用户, 显示复盘提示."""
         mw = self._mw
         lesson_id = lesson_key.split("#")[0]
         logger.warning("retry exercise 生成失败 for {}: {}", lesson_key, err)

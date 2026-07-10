@@ -130,8 +130,8 @@ class RepairContextRibbon(QFrame):
         self._timer.timeout.connect(self._advance)
         self.setMinimumHeight(70)
         self.setMaximumHeight(76)
-        self.setAccessibleName("代码复盘修复上下文源线")
-        self.setToolTip("项目记忆、代码证据、复盘线索和练习固化的当前复盘路径")
+        self.setAccessibleName("代码复盘上下文源线")
+        self.setToolTip("项目记忆、代码证据、复盘线索和练习固化的当前复盘路线")
         self.setStyleSheet("background: transparent;")
         self._update_accessibility()
 
@@ -142,7 +142,7 @@ class RepairContextRibbon(QFrame):
         self._project_path = Path(path) if path else None
         self._concept_count = max(0, int(concept_count or 0))
         if self._project_path:
-            self._status = f"{self._concept_count} 个概念已接入修复路径"
+            self._status = f"{self._concept_count} 个概念已接入复盘路线"
             self.show()
         else:
             self._status = "项目记忆待接入"

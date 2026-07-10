@@ -564,7 +564,7 @@ class DebtMapWidget(QFrame):
         font.setPointSize(10 if self._hero else 9)
         font.setBold(True)
         painter.setFont(font)
-        painter.drawText(QRectF(center.x() - 38, center.y() - 18, 76, 20), Qt.AlignmentFlag.AlignCenter, "修复向量")
+        painter.drawText(QRectF(center.x() - 38, center.y() - 18, 76, 20), Qt.AlignmentFlag.AlignCenter, "复盘向量")
         font.setPointSize(8 if self._hero else 8)
         font.setBold(False)
         painter.setFont(font)

@@ -69,15 +69,15 @@ def test_curriculum_generation_progress_reaches_shell_and_view() -> None:
     mw = _DummyMainWindow(home_widget=None)
     event = {
         "task": "lesson_detail",
-        "title": "DeepSeek 正在生成本课内容",
+        "title": "DeepSeek 正在生成节点内容",
         "message": "已接收 1200 字符",
         "model": "deepseek/deepseek-v4-pro",
-        "queue": [{"code": "03", "label": "生成复盘路线", "state": "active"}],
+        "queue": [{"code": "03", "label": "生成节点", "state": "active"}],
     }
 
     CurriculumController(mw).on_generation_progress(event)
 
-    assert "课程内容: DeepSeek 正在生成本课内容" in mw._status_label.text
+    assert "节点内容: DeepSeek 正在生成节点内容" in mw._status_label.text
     assert "已接收 1200 字符" in mw._status_label.text
     assert mw._curriculum_view.progress_events == [event]
 
