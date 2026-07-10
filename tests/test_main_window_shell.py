@@ -299,6 +299,42 @@ def test_shell_command_rail_emits_global_actions(monkeypatch) -> None:
         rail.close()
 
 
+def test_main_window_refreshes_router_when_saved_model_link_changes(monkeypatch, tmp_path) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.data.config_store import ConfigManager
+    from debrief.data.db import DB
+    from debrief.ui.main_window import MainWindow
+
+    app = QApplication.instance() or QApplication([])
+    cfg = ConfigManager(tmp_path / "config.json")
+    window = MainWindow(cfg, DB(tmp_path / "debrief.sqlite3"))
+    refreshed = []
+    window._router.update_config = refreshed.append
+
+    try:
+        cfg.update(
+            {
+                "model": "deepseek/deepseek-v4-pro",
+                "api_key": "sk-local-test",
+                "api_base": "https://api.deepseek.com/v1",
+                "max_tokens": "8192",
+                "temperature": "0.35",
+            },
+            save=False,
+        )
+        app.processEvents()
+
+        assert len(refreshed) == 1
+        assert refreshed[0].model == "deepseek/deepseek-v4-pro"
+        assert refreshed[0].max_tokens == 8192
+        assert refreshed[0].temperature == 0.35
+    finally:
+        window.close()
+
+
 def test_shell_command_rail_uses_source_glyphs_instead_of_toolbar_icons() -> None:
     source = (
         Path(__file__).resolve().parents[1] / "src/debrief/ui/shell_command_rail.py"

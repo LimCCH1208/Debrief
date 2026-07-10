@@ -11,6 +11,8 @@ from tempfile import TemporaryDirectory
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 os.environ.setdefault("DEBRIEF_REDUCE_MOTION", "1")
 
+from PySide6.QtCore import QEvent
+from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QWidget
 
 from debrief.data.config_store import ConfigManager
@@ -42,15 +44,29 @@ from debrief.ui.thinking_indicator import ThinkingIndicator
 OUTPUT = Path("tools/test_reports/ui_audit/2026-07-10-pixel-title-pass")
 
 
-def render(app: QApplication, widget: QWidget, name: str, size: tuple[int, int]) -> None:
+def render(
+    app: QApplication,
+    widget: QWidget,
+    name: str,
+    size: tuple[int, int],
+    *,
+    close: bool = True,
+) -> None:
+    QApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    app.processEvents()
     widget.resize(*size)
     widget.show()
     for _ in range(4):
         app.processEvents()
         widget.repaint()
-    widget.grab().save(str(OUTPUT / name))
-    widget.close()
+    QTest.qWait(40)
     app.processEvents()
+    widget.repaint()
+    widget.grab().save(str(OUTPUT / name))
+    if close:
+        widget.close()
+        QApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+        app.processEvents()
 
 
 def lesson_fixture() -> tuple[LessonSpec, LessonDetail]:
@@ -169,6 +185,7 @@ def main() -> None:
     onboarding_flag.parent.mkdir(parents=True, exist_ok=True)
     onboarding_flag.write_text('{"curriculum_v1": true}', encoding="utf-8")
     app = QApplication.instance() or QApplication([])
+    app.setQuitOnLastWindowClosed(False)
     spec, detail = lesson_fixture()
 
     curriculum = CurriculumView()
@@ -239,7 +256,8 @@ def main() -> None:
             save=False,
         )
         settings = SettingsDialog(config)
-        render(app, settings, "06-settings.png", (900, 720))
+        render(app, settings, "06-settings.png", (900, 720), close=False)
+        render(app, settings, "06b-settings-minimum.png", (780, 650))
 
     issue = ProjectImportIssueDialog(
         "这个文件夹暂时不能复盘",
@@ -385,15 +403,12 @@ def main() -> None:
             ),
             AgentInfo(id="hermes", name="Hermes", icon_path=None, projects=[]),
         ]
-        claude_memory = AgentDiscoveryView()
-        claude_memory.set_agents(agent_fixtures)
-        claude_memory.open_agent("claude_code")
-        render(app, claude_memory, "26-claude-memory-page.png", (1400, 900))
-
-        hermes_memory = AgentDiscoveryView()
-        hermes_memory.set_agents(agent_fixtures)
-        hermes_memory.open_agent("hermes")
-        render(app, hermes_memory, "27-hermes-memory-page.png", (1400, 900))
+        agent_memory = AgentDiscoveryView()
+        agent_memory.set_agents(agent_fixtures)
+        agent_memory.open_agent("claude_code")
+        render(app, agent_memory, "26-claude-memory-page.png", (1400, 900), close=False)
+        agent_memory.open_agent("hermes")
+        render(app, agent_memory, "27-hermes-memory-page.png", (1400, 900))
 
         config = ConfigManager(temp / "config.json")
         db = DB(temp / "debrief.sqlite3")

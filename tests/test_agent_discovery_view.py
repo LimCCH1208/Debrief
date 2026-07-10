@@ -855,6 +855,9 @@ def test_agent_source_cards_open_distinct_memory_pages_and_return(monkeypatch, t
         assert view._detail_title.text() == "HERMES"
         assert view._empty_state.isVisible()
         assert not view._diagnosis.isVisible()
+        assert "会话线索与代码证据" in view._empty_state._body.text()
+        assert "没扫到" not in view._empty_state._body.text()
+        assert view._empty_state._detail.text() == "本机索引完成 · 等待项目路径或本地文件夹"
         assert opened[-1] == ("hermes", "Hermes")
     finally:
         view.close()

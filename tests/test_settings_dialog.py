@@ -207,6 +207,53 @@ def test_settings_dialog_uses_source_field_slots(monkeypatch, tmp_path) -> None:
         dialog.close()
 
 
+def test_settings_dialog_keeps_verified_minimum_composition(monkeypatch, tmp_path) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtCore import QPoint
+    from PySide6.QtWidgets import QApplication
+
+    app = QApplication.instance() or QApplication([])
+    dialog = SettingsDialog(ConfigManager(tmp_path / "config.json"))
+    dialog.resize(640, 480)
+    dialog.show()
+    app.processEvents()
+
+    try:
+        assert dialog.width() >= 780
+        assert dialog.height() >= 650
+        title_top_left = dialog._title.mapTo(dialog, QPoint(0, 0))
+        summary_top_left = dialog._summary.mapTo(dialog, QPoint(0, 0))
+        assert title_top_left.x() + dialog._title.width() < summary_top_left.x()
+    finally:
+        dialog.close()
+
+
+def test_settings_save_persists_typed_model_link(monkeypatch, tmp_path) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    app = QApplication.instance() or QApplication([])
+    config_path = tmp_path / "config.json"
+    cfg = ConfigManager(config_path)
+    dialog = SettingsDialog(cfg)
+    accepted: list[bool] = []
+    dialog.accepted.connect(lambda: accepted.append(True))
+    dialog._model.setText("deepseek/deepseek-v4-pro")
+    dialog._api_key.setText("sk-local-test")
+    dialog._api_base.setText("https://api.deepseek.com/v1")
+    dialog._max_tokens.setText("8192")
+    dialog._temperature.setText("0.35")
+
+    dialog._save_btn.click()
+    app.processEvents()
+
+    assert accepted == [True]
+    assert config_path.exists()
+    assert cfg.get("model") == "deepseek/deepseek-v4-pro"
+    assert cfg.get("max_tokens") == 8192
+    assert cfg.get("temperature") == 0.35
+
+
 def test_settings_dialog_source_ports_do_not_use_round_glow_language() -> None:
     source = (Path(__file__).resolve().parents[1] / "src/debrief/ui/settings_dialog.py").read_text(encoding="utf-8")
 

@@ -1025,7 +1025,10 @@ class SettingsDialog(QDialog):
     def __init__(self, config: ConfigManager, parent=None):
         super().__init__(parent)
         self.setWindowTitle("debrief 设置")
-        self.setMinimumSize(680, 520)
+        # This is the smallest verified composition for the two-column hero and
+        # the five model fields. Qt otherwise compresses the hero fields until
+        # their text overlaps instead of wrapping them cleanly.
+        self.setMinimumSize(780, 650)
         self.setObjectName("SettingsDialog")
         self.setModal(True)
         self.setAccessibleName("debrief 模型链路设置")

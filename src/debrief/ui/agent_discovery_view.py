@@ -4456,7 +4456,7 @@ class EmptyMemoryPanel(QFrame):
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self.setAccessibleName("项目记忆空状态")
         self.setAccessibleDescription(
-            "等待项目接入; 拖入项目文件夹后建立本地索引, 生成知识负债和下一节课"
+            "等待项目接入; 拖入项目文件夹后建立本地索引, 形成知识负债图谱与复盘路线"
         )
         self.setStyleSheet(
             "QFrame#EmptyMemoryPanel { background: transparent; border: none; }"
@@ -4479,7 +4479,7 @@ class EmptyMemoryPanel(QFrame):
         )
         copy.addWidget(self._title)
 
-        self._body = QLabel("拖入一个项目文件夹，debrief 会把本地代码、agent 记忆和下一节课接成一条复盘路径。")
+        self._body = QLabel("拖入一个项目文件夹，debrief 会把本地代码与 agent 记忆整理成可追溯的复盘路线。")
         self._body.setWordWrap(True)
         self._body.setStyleSheet(f"background: transparent; color: {theme.FG_DIM}; font-size: 13px; line-height: 150%;")
         copy.addWidget(self._body)
@@ -4490,7 +4490,7 @@ class EmptyMemoryPanel(QFrame):
         for text, tone in (
             ("本地索引", "mint"),
             ("知识负债", "neutral"),
-            ("下一节课", "amber"),
+            ("复盘路线", "amber"),
         ):
             chips.addWidget(_Chip(text, tone=tone))
         chips.addStretch(1)
@@ -6051,7 +6051,7 @@ class AgentDiscoveryView(QWidget):
             self._empty_state.set_message(
                 f"接入 {a.name} 的可复盘路线",
                 self._empty_message(a.id, a.name),
-                "等待 agent 记忆 · 也可以直接拖入项目文件夹",
+                "本机索引完成 · 等待项目路径或本地文件夹",
             )
             self._empty_state.show()
         other_projects = [
@@ -6085,10 +6085,13 @@ class AgentDiscoveryView(QWidget):
     def _empty_message(self, agent_id: str, agent_name: str) -> str:
         if agent_id == "hermes":
             return (
-                "Hermes session 里没扫到指向真实项目文件夹的路径.\n"
-                "(只看最近 150 个 session, 旧的没扫. 你也可以直接拖项目文件夹进来.)"
+                "最近的 Hermes 会话尚未关联到本机项目路径。\n"
+                "拖入项目文件夹后，debrief 会把会话线索与代码证据合并成复盘路线。"
             )
-        return f"{agent_name} 还没找到可复盘的项目 — 直接拖个文件夹进来也行."
+        return (
+            f"{agent_name} 暂未发现可复盘的项目记忆。"
+            "拖入项目文件夹后，debrief 会从本地代码建立复盘入口。"
+        )
 
     def _format_project(self, p: AgentProject) -> str:
         date = p.last_active[:10] if p.last_active else "?"
