@@ -49,11 +49,14 @@ class _DebriefSignalMark(QFrame):
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
         self._phase = 0.0
-        self.setFixedSize(36, 36)
+        self.setFixedSize(26, 26)
         self.setAccessibleName("debrief 点阵标识")
         self.setStyleSheet("background: transparent; border: none;")
 
     def uses_source_ports(self) -> bool:
+        return False
+
+    def uses_unframed_pixel_mark(self) -> bool:
         return True
 
     def uses_twinkling_star_specks(self) -> bool:
@@ -82,47 +85,30 @@ class _DebriefSignalMark(QFrame):
         super().paintEvent(event)
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-        rect = QRectF(self.rect()).adjusted(1.5, 1.5, -1.5, -1.5)
-        painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(QPen(QColor(255, 255, 255, 8), 0.34))
-        painter.drawRect(rect)
-        corner = 5.4
-        painter.setPen(QPen(QColor(245, 248, 250, 24), 0.38))
-        painter.drawLine(rect.topLeft(), QPointF(rect.left() + corner, rect.top()))
-        painter.drawLine(rect.topLeft(), QPointF(rect.left(), rect.top() + corner))
-        painter.drawLine(QPointF(rect.right() - corner, rect.top()), rect.topRight())
-        painter.drawLine(rect.topRight(), QPointF(rect.right(), rect.top() + corner))
-        painter.drawLine(QPointF(rect.left(), rect.bottom() - corner), rect.bottomLeft())
-        painter.drawLine(rect.bottomLeft(), QPointF(rect.left() + corner, rect.bottom()))
-        painter.drawLine(QPointF(rect.right() - corner, rect.bottom()), rect.bottomRight())
-        painter.drawLine(rect.bottomRight(), QPointF(rect.right(), rect.bottom() - corner))
-
+        rect = QRectF(self.rect())
         grid = (
             "1110",
             "1001",
             "1001",
+            "1001",
             "1110",
         )
-        dot = 1.42
-        gap = 4.7
-        start = QPointF(rect.left() + 5.0, rect.top() + 4.8)
+        dot = 2.0
+        gap = 4.5
+        width = 3 * gap + dot
+        height = 4 * gap + dot
+        start = QPointF(rect.center().x() - width / 2 + dot / 2, rect.center().y() - height / 2 + dot / 2)
         for y, row in enumerate(grid):
             for x, value in enumerate(row):
                 if value != "1":
                     continue
-                alpha = 84 if x in (0, 3) or y in (0, 3) else 42
+                alpha = 108 if x in (0, 3) or y in (0, 4) else 62
                 _paint_signal_pixel(
                     painter,
                     QPointF(start.x() + x * gap, start.y() + y * gap),
-                    dot * 1.64,
+                    dot,
                     QColor(236, 240, 242, alpha),
                 )
-        center = rect.center()
-        painter.setPen(QPen(QColor(255, 255, 255, 8), 0.30))
-        painter.drawLine(QPointF(rect.left() + 4.4, center.y()), QPointF(rect.right() - 4.4, center.y()))
-        painter.drawLine(QPointF(center.x(), rect.top() + 4.4), QPointF(center.x(), rect.bottom() - 4.4))
-        painter.setPen(QPen(QColor(174, 231, 255, 8), 0.26))
-        painter.drawLine(QPointF(rect.left() + 5, rect.bottom() - 4), QPointF(rect.right() - 5, rect.top() + 4))
         painter.end()
 
 
@@ -370,12 +356,15 @@ class _NavIconButton(QToolButton):
         return QSize(176, 92)
 
     def uses_source_port(self) -> bool:
-        return True
+        return False
 
     def uses_source_glyph(self) -> bool:
         return True
 
     def uses_route_coordinate_cell(self) -> bool:
+        return False
+
+    def uses_transparent_icon_navigation(self) -> bool:
         return True
 
     def uses_weightless_command_node(self) -> bool:
@@ -421,31 +410,29 @@ class _NavIconButton(QToolButton):
         checked = self.isChecked()
         hover = self.underMouse()
         focused = self.hasFocus()
-        breath = 0.5
-
         cell = rect.adjusted(1.0, 1.0, -1.0, -1.0)
-        self._paint_command_port(painter, cell, checked=checked, hover=hover, focused=focused, breath=breath)
-        port = QRectF(cell.center().x() - 13.0, cell.top() + 22.0, 26.0, 22.0)
+        port = QRectF(cell.center().x() - 12.0, cell.top() + 18.0, 24.0, 24.0)
         glyph_color = theme.FG if checked else theme.FG_DIM
         glyph = load_pixmap(self._glyph_name, 22, glyph_color)
         painter.save()
-        painter.setOpacity(0.90 if checked else 0.64 if hover or focused else 0.44)
+        painter.setOpacity(0.96 if checked else 0.68 if hover or focused else 0.46)
         painter.drawPixmap(port.toRect(), glyph)
         painter.restore()
 
         self._paint_route_text(painter, cell, checked=checked, hover=hover or focused)
 
-        dot = QPointF(cell.right() - 9.5, cell.bottom() - 8.0)
+        dot = QPointF(cell.center().x(), cell.bottom() - 7.0)
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(214, 232, 238, 50 + int(8 * breath) if checked else (16 if hover else 5)))
-        painter.drawRect(QRectF(dot.x() - 0.85, dot.y() - 0.6, 1.7 if checked else 1.2, 1.1 if checked else 0.8))
+        painter.setBrush(QColor(174, 231, 255, 178 if checked else 34 if hover else 0))
+        painter.drawRect(QRectF(dot.x() - 1.2, dot.y() - 1.2, 2.4, 2.4))
 
         if checked:
-            stem = QLinearGradient(QPointF(dot.x(), dot.y() - 1.5), QPointF(dot.x(), cell.top() + 6))
-            stem.setColorAt(0.0, QColor(214, 232, 238, 12))
-            stem.setColorAt(1.0, QColor(214, 232, 238, 0))
-            painter.setPen(QPen(QBrush(stem), 0.42))
-            painter.drawLine(QPointF(dot.x(), dot.y() - 1.5), QPointF(dot.x(), cell.top() + 8))
+            line = QLinearGradient(QPointF(dot.x() - 24.0, dot.y()), QPointF(dot.x() + 24.0, dot.y()))
+            line.setColorAt(0.0, QColor(174, 231, 255, 0))
+            line.setColorAt(0.5, QColor(174, 231, 255, 42))
+            line.setColorAt(1.0, QColor(174, 231, 255, 0))
+            painter.setPen(QPen(QBrush(line), 0.5))
+            painter.drawLine(QPointF(dot.x() - 24.0, dot.y()), QPointF(dot.x() + 24.0, dot.y()))
         painter.end()
 
     def _paint_command_port(
@@ -513,31 +500,6 @@ class _NavIconButton(QToolButton):
             painter.drawRect(QRectF(scan_x - 0.8, bus_y - 1.0, 1.6, 1.8))
 
     def _paint_route_text(self, painter: QPainter, rect: QRectF, *, checked: bool, hover: bool) -> None:
-        mono = theme.FONT_MONO.split(",")[0].strip(' "')
-        index_font = QFont()
-        index_font.setFamily(mono)
-        index_font.setPointSize(7)
-        index_font.setBold(True)
-        painter.setFont(index_font)
-        painter.setPen(QColor(246, 248, 250, 108 if checked else 62 if hover else 42))
-        painter.drawText(
-            QRectF(rect.left() + 12.0, rect.top() + 7.0, 32.0, 12.0),
-            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
-            self._route_index,
-        )
-
-        code_font = QFont()
-        code_font.setFamily(mono)
-        code_font.setPointSize(7)
-        code_font.setBold(True)
-        painter.setFont(code_font)
-        painter.setPen(QColor(246, 248, 250, 148 if checked else 90 if hover else 62))
-        painter.drawText(
-            QRectF(rect.right() - 48.0, rect.top() + 7.0, 36.0, 12.0),
-            Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
-            self._route_code,
-        )
-
         label_font = QFont()
         label_font.setFamily(theme.FONT_UI.split(",")[0].strip(' "'))
         label_font.setPointSize(10)
@@ -566,7 +528,7 @@ class AppNavigationRail(QFrame):
         self.setObjectName("AppNavigationRail")
         self.setAccessibleName("debrief 主导航")
         self.setAccessibleDescription(
-            "底部 source-port 命令导航: 项目记忆、复盘路线、代码证据、概念账本和复盘轨迹"
+            "底部透明图标导航: 项目记忆、复盘路线、代码证据、概念账本和复盘轨迹"
         )
         self.setMinimumHeight(136)
         self.setMaximumHeight(152)
@@ -627,9 +589,12 @@ class AppNavigationRail(QFrame):
         self.set_current("agent")
 
     def uses_source_ports(self) -> bool:
-        return True
+        return False
 
     def uses_route_coordinate_cells(self) -> bool:
+        return False
+
+    def uses_transparent_icon_dock(self) -> bool:
         return True
 
     def uses_reference_site_black_field(self) -> bool:
@@ -745,9 +710,7 @@ class AppNavigationRail(QFrame):
             btn.update()
             route_label = next((item[3] for item in _VIEWS if item[0] == view_key), "")
             state = "当前视图" if view_key == key else "可切换"
-            coord, code = _VIEW_COORDS.get(view_key, ("00", "SRC"))
-            aperture_hint = "; 使用 Agent source-port 记忆源图像" if view_key == "agent" else ""
-            btn.setAccessibleDescription(f"{state}: {route_label}; 坐标 {coord} {code}{aperture_hint}")
+            btn.setAccessibleDescription(f"{state}: {route_label}; 透明图标导航")
         self._strip.set_current(key)
 
     def set_project_context(self, name: str | None) -> None:

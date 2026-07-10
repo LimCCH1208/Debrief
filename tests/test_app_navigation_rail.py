@@ -18,8 +18,9 @@ def test_app_navigation_rail_switches_active_view(monkeypatch) -> None:
 
     try:
         assert rail.accessibleName() == "debrief 主导航"
-        assert rail.uses_source_ports()
-        assert rail.uses_route_coordinate_cells()
+        assert not rail.uses_source_ports()
+        assert not rail.uses_route_coordinate_cells()
+        assert rail.uses_transparent_icon_dock()
         assert rail.uses_reference_site_black_field()
         assert not rail.uses_twinkling_star_specks()
         assert not rail.uses_rotating_wire_geometry()
@@ -33,7 +34,8 @@ def test_app_navigation_rail_switches_active_view(monkeypatch) -> None:
         assert rail.uses_spacious_system_dock()
         assert rail.uses_balanced_system_dock()
         assert rail.uses_cursor_scale_micro_symbols()
-        assert rail._mark.uses_source_ports()
+        assert not rail._mark.uses_source_ports()
+        assert rail._mark.uses_unframed_pixel_mark()
         assert not rail._mark.uses_black_field_lumen()
         assert not rail._mark.uses_twinkling_star_specks()
         assert not rail._mark.uses_rotating_wire_geometry()
@@ -51,9 +53,10 @@ def test_app_navigation_rail_switches_active_view(monkeypatch) -> None:
         assert rail._strip.uses_balanced_system_dock()
         assert rail._strip.uses_cursor_scale_micro_symbols()
         assert rail._buttons["agent"].isChecked()
-        assert all(button.uses_source_port() for button in rail._buttons.values())
+        assert all(not button.uses_source_port() for button in rail._buttons.values())
         assert all(button.uses_source_glyph() for button in rail._buttons.values())
-        assert all(button.uses_route_coordinate_cell() for button in rail._buttons.values())
+        assert all(not button.uses_route_coordinate_cell() for button in rail._buttons.values())
+        assert all(button.uses_transparent_icon_navigation() for button in rail._buttons.values())
         assert all(button.uses_weightless_command_node() for button in rail._buttons.values())
         assert all(button.uses_lit_status_point() for button in rail._buttons.values())
         assert all(not button.uses_twinkling_star_specks() for button in rail._buttons.values())
@@ -83,9 +86,9 @@ def test_app_navigation_rail_switches_active_view(monkeypatch) -> None:
         assert rail._buttons["curriculum"].text() == "复盘路线"
         assert rail._buttons["knowledge"].text() == "概念账本"
         assert rail._buttons["calendar"].text() == "复盘轨迹"
-        assert "03 REV" in rail._buttons["split"].accessibleDescription()
-        assert "Agent source-port" in rail._buttons["agent"].accessibleDescription()
-        assert "坐标 01 MEM" in rail._buttons["agent"].accessibleDescription()
+        assert "透明图标导航" in rail._buttons["split"].accessibleDescription()
+        assert "source-port" not in rail._buttons["agent"].accessibleDescription()
+        assert "坐标" not in rail._buttons["agent"].accessibleDescription()
 
         rail.set_current("knowledge")
         assert rail._buttons["knowledge"].isChecked()
@@ -93,7 +96,7 @@ def test_app_navigation_rail_switches_active_view(monkeypatch) -> None:
         assert rail._strip.accessibleName() == "应用视图路线信号"
         assert "概念账本" in rail._strip.accessibleDescription()
         assert "当前视图: 概念账本" in rail._buttons["knowledge"].accessibleDescription()
-        assert "坐标 04 LGR" in rail._buttons["knowledge"].accessibleDescription()
+        assert "坐标" not in rail._buttons["knowledge"].accessibleDescription()
         assert "可切换: 项目记忆" in rail._buttons["agent"].accessibleDescription()
 
         rail._buttons["curriculum"].click()
