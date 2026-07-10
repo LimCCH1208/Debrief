@@ -92,14 +92,19 @@ def test_exercise_panel_updates_verification_states(monkeypatch) -> None:
         assert isinstance(panel._run_btn, _RunCommandButton)
         assert not panel._run_btn.uses_source_port()
         assert panel._run_btn.uses_unboxed_command_glyph()
+        assert panel._run_btn.uses_open_command_surface()
         assert panel._run_btn.accessibleDescription() == "隔离 Python 沙箱中运行当前练习代码"
         assert "rgba(255,255,255,6)" not in panel._run_btn.styleSheet()
         assert "EXERCISE_PRIMARY_QSS" not in panel._run_btn.styleSheet()
         assert panel._sandbox_bench.accessibleName() == "练习沙箱验证台"
         assert panel._sandbox_bench.accessibleDescription() == "练习验证台等待代码输入"
+        panel.resize(760, 700)
+        app.processEvents()
+        assert panel._run_btn.geometry().right() <= panel._header.width() - 14
         assert not panel._status_bar.isVisible()
         assert panel._status_bar.accessibleName() == "语法错误详情"
-        assert panel._repair_strip.uses_source_ports()
+        assert not panel._repair_strip.uses_source_ports()
+        assert panel._repair_strip.uses_linear_signal_nodes()
         assert panel._repair_strip.uses_quiet_practice_workspace()
         assert panel._repair_strip.uses_calm_practice_console()
         assert not panel._repair_strip._timer.isActive()
@@ -108,7 +113,8 @@ def test_exercise_panel_updates_verification_states(monkeypatch) -> None:
         assert panel._run_state_node.text() == "待输入"
         assert panel._output_state_node.text() == "无代码"
         assert isinstance(panel._output_signal, _PracticeOutputSignal)
-        assert panel._output_signal.uses_source_ports()
+        assert not panel._output_signal.uses_source_ports()
+        assert panel._output_signal.uses_linear_signal_nodes()
         assert panel._output_signal.uses_realtime_validation_motion()
         assert panel._output_signal.uses_runtime_event_clock()
         assert not panel._output_signal.uses_black_field_lumen()

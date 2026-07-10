@@ -101,6 +101,13 @@ def _alpha(color: str | QColor, value: int) -> QColor:
     return qcolor
 
 
+def _paint_signal_pixel(painter: QPainter, point: QPointF, size: float, color: QColor) -> None:
+    half = size / 2
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(color)
+    painter.drawRect(QRectF(point.x() - half, point.y() - half, size, size))
+
+
 def _paint_corner_frame(
     painter: QPainter,
     rect: QRectF,
@@ -401,6 +408,57 @@ def _paint_source_field_surface(
     )
 
 
+def _paint_open_practice_band(
+    painter: QPainter,
+    rect: QRectF,
+    *,
+    active: bool = False,
+    edge_alpha: int = 10,
+) -> None:
+    wash = QLinearGradient(rect.topLeft(), rect.topRight())
+    wash.setColorAt(0.0, QColor(255, 255, 255, 1))
+    wash.setColorAt(0.55, QColor(174, 231, 255, 5 if active else 2))
+    wash.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(QBrush(wash))
+    painter.drawRect(rect)
+
+    edge = QLinearGradient(rect.topLeft(), rect.topRight())
+    edge.setColorAt(0.0, QColor(255, 255, 255, 0))
+    edge.setColorAt(0.12, QColor(255, 255, 255, edge_alpha + (4 if active else 0)))
+    edge.setColorAt(0.78, QColor(174, 231, 255, max(3, edge_alpha // 2)))
+    edge.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    painter.setPen(QPen(QBrush(edge), 0.58))
+    painter.drawLine(rect.topLeft(), rect.topRight())
+    painter.drawLine(rect.bottomLeft(), rect.bottomRight())
+
+
+def _paint_open_practice_command(
+    painter: QPainter,
+    rect: QRectF,
+    *,
+    engaged: bool,
+    pressed: bool,
+    enabled: bool,
+) -> None:
+    if engaged or pressed:
+        wash = QLinearGradient(rect.topLeft(), rect.topRight())
+        wash.setColorAt(0.0, QColor(255, 255, 255, 2))
+        wash.setColorAt(1.0, QColor(174, 231, 255, 9 if pressed else 5))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QBrush(wash))
+        painter.drawRect(rect)
+
+    divider = QLinearGradient(rect.topLeft(), rect.bottomLeft())
+    divider.setColorAt(0.0, QColor(255, 255, 255, 0))
+    divider.setColorAt(0.30, QColor(255, 255, 255, 28 if engaged else 15 if enabled else 6))
+    divider.setColorAt(0.70, QColor(174, 231, 255, 20 if engaged else 8 if enabled else 3))
+    divider.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setPen(QPen(QBrush(divider), 0.62))
+    painter.drawLine(QPointF(rect.left(), rect.top() + 6), QPointF(rect.left(), rect.bottom() - 6))
+
+
 def _paint_source_port(
     painter: QPainter,
     port: QRectF,
@@ -475,13 +533,13 @@ def _source_status_qss(color: str = theme.FG) -> str:
 
 
 class _RunCommandButton(QPushButton):
-    """Quiet sandbox execution command."""
+    """Open sandbox execution command."""
 
     def __init__(self, text: str = "运行验证", parent=None):
         super().__init__(text, parent)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setMouseTracking(True)
-        self.setMinimumSize(136, 42)
+        self.setMinimumSize(122, 42)
         self.setStyleSheet("QPushButton { background: transparent; border: none; }")
 
     def uses_source_port(self) -> bool:
@@ -490,31 +548,20 @@ class _RunCommandButton(QPushButton):
     def uses_unboxed_command_glyph(self) -> bool:
         return True
 
+    def uses_open_command_surface(self) -> bool:
+        return True
+
     def paintEvent(self, event):  # noqa: N802 - Qt override
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
         enabled = self.isEnabled()
-        engaged = enabled and (self.underMouse() or self.hasFocus() or self.isDown())
+        engaged = enabled and (self.underMouse() or self.isDown())
         pressed = enabled and self.isDown()
 
-        _paint_source_field_surface(
-            painter,
-            rect,
-            active=engaged,
-            fill_alpha=6 if enabled else 3,
-            edge_alpha=11 if enabled else 6,
+        _paint_open_practice_command(
+            painter, rect, engaged=engaged, pressed=pressed, enabled=enabled
         )
-        if enabled:
-            painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(255, 255, 255, 4 if engaged else 2))
-            for index in range(5):
-                painter.drawRect(QRectF(rect.left() + 39.0 + index * 6.0, rect.top() + 7.0, 2.0, 1.0))
-
-        painter.setPen(Qt.PenStyle.NoPen)
-        if pressed:
-            painter.setBrush(QColor(255, 255, 255, 7))
-            painter.drawRect(rect.adjusted(1.0, 1.0, -1.0, -1.0))
 
         glyph_center = QPointF(rect.left() + 17.5, rect.center().y())
         self._paint_run_glyph(painter, glyph_center, enabled)
@@ -578,6 +625,9 @@ class _PracticeRepairStrip(QWidget):
         self.setStyleSheet("background: transparent;")
 
     def uses_source_ports(self) -> bool:
+        return False
+
+    def uses_linear_signal_nodes(self) -> bool:
         return True
 
     def uses_quiet_practice_workspace(self) -> bool:
@@ -629,7 +679,9 @@ class _PracticeRepairStrip(QWidget):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 3.5, -0.5, -3.5)
 
-        _paint_source_field_surface(painter, rect, active=self._tone == "running", fill_alpha=2, edge_alpha=7)
+        _paint_open_practice_band(
+            painter, rect, active=self._tone == "running", edge_alpha=8
+        )
 
         left = rect.left() + 22
         right = rect.right() - max(164, rect.width() * 0.28)
@@ -652,13 +704,12 @@ class _PracticeRepairStrip(QWidget):
             active = index == self._active_index
             if self._tone == "error" and index == self._active_index:
                 tone = _NODE_WARN
-            size = 12.5 if active else 9.6
-            _paint_source_port(
+            size = 5.0 if active else 3.0
+            _paint_signal_pixel(
                 painter,
-                QRectF(point.x() - size / 2, point.y() - size / 2, size, size),
-                active=active,
-                engaged=active and self._tone == "running",
-                tone=tone,
+                point,
+                size,
+                _alpha(tone, 210 if active else 96),
             )
 
             font = QFont()
@@ -702,6 +753,9 @@ class _PracticeOutputSignal(QWidget):
         self.setStyleSheet("background: transparent;")
 
     def uses_source_ports(self) -> bool:
+        return False
+
+    def uses_linear_signal_nodes(self) -> bool:
         return True
 
     def uses_realtime_validation_motion(self) -> bool:
@@ -778,7 +832,9 @@ class _PracticeOutputSignal(QWidget):
         rect = QRectF(self.rect()).adjusted(0.5, 1.5, -0.5, -1.5)
 
         tone = self._tone()
-        _paint_source_field_surface(painter, rect, active=self._mode == "running", fill_alpha=2, edge_alpha=7)
+        _paint_open_practice_band(
+            painter, rect, active=self._mode == "running", edge_alpha=8
+        )
         phase = 0.0 if theme.reduce_motion_enabled() else self._phase
 
         left = rect.left() + 16
@@ -820,13 +876,12 @@ class _PracticeOutputSignal(QWidget):
             active = index == active_index
             complete = index < active_index and self._mode in {"passed", "failed", "timeout", "blocked"}
             node_tone = tone if active or complete else _NODE_DIM
-            size = 10.2 if active else 8.2
-            _paint_source_port(
+            size = 5.0 if active else 3.0
+            _paint_signal_pixel(
                 painter,
-                QRectF(point.x() - size / 2, point.y() - size / 2, size, size),
-                active=active or complete,
-                engaged=active and self._mode == "running",
-                tone=node_tone,
+                point,
+                size,
+                _alpha(node_tone, 210 if active else 118 if complete else 48),
             )
 
             font = QFont()

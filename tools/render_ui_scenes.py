@@ -62,6 +62,8 @@ def render(
     *,
     close: bool = True,
     retain: bool = False,
+    repaint_children: tuple[QWidget, ...] = (),
+    capture_mode: str = "render",
 ) -> None:
     QApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
     app.processEvents()
@@ -73,9 +75,15 @@ def render(
     QTest.qWait(40)
     app.processEvents()
     widget.repaint()
-    pixmap = QPixmap(widget.size())
-    pixmap.fill(QColor(theme.BG))
-    widget.render(pixmap)
+    for child in repaint_children:
+        if child.isVisible():
+            child.repaint()
+    if capture_mode == "grab":
+        pixmap = widget.grab()
+    else:
+        pixmap = QPixmap(widget.size())
+        pixmap.fill(QColor(theme.BG))
+        widget.render(pixmap)
     pixmap.save(str(OUTPUT / name))
     if close:
         if retain:
@@ -239,6 +247,53 @@ def render_day_summary_state(app: QApplication, state: str) -> None:
     render(app, dialog, name, size)
 
 
+def render_practice_state(app: QApplication, state: str) -> None:
+    practice = ExercisePanel()
+    size = (760, 700) if state == "waiting-narrow" else (980, 760)
+    practice.resize(*size)
+    if state in {"waiting", "waiting-narrow"}:
+        practice.set_code("async def fetch_trace():\n    return await load_trace()\n")
+        name = "21b-practice-narrow.png" if state == "waiting-narrow" else "21-practice-waiting.png"
+    else:
+        practice.set_code("import time\ntime.sleep(0.4)\nprint('review route')\n")
+        if state == "running":
+            practice.show()
+            app.processEvents()
+            practice._sandbox_bench.set_state("running")
+            practice._show_output_text()
+            practice._output.setPlainText("正在隔离沙箱中运行...")
+            practice._output_signal.set_mode("running", "沙箱运行中")
+            practice._repair_strip.set_status("running", "运行中")
+            practice._run_state_node.setText("运行中")
+            practice._output_state_node.setText("运行中")
+            practice._run_btn.setEnabled(False)
+            name = "22-practice-running.png"
+        else:
+            practice.show()
+            app.processEvents()
+            practice._on_run()
+            for _ in range(100):
+                app.processEvents()
+                if practice._thread is None:
+                    break
+                QTest.qWait(10)
+            QTest.qWait(100)
+            app.processEvents()
+            name = "23-practice-done.png"
+    render(
+        app,
+        practice,
+        name,
+        size,
+        repaint_children=(
+            practice._header,
+            practice._editor.viewport(),
+            practice._output.viewport(),
+        ),
+        capture_mode="grab",
+    )
+
+
 def main() -> None:
     OUTPUT.mkdir(parents=True, exist_ok=True)
     onboarding_flag = Path(os.environ["APPDATA"]) / "debrief" / "onboarding_seen.json"
@@ -249,6 +304,10 @@ def main() -> None:
     day_summary_state = os.environ.get("DEBRIEF_AUDIT_DAY_SUMMARY_STATE", "").strip()
     if day_summary_state:
         render_day_summary_state(app, day_summary_state)
+        return
+    practice_state = os.environ.get("DEBRIEF_AUDIT_PRACTICE_STATE", "").strip()
+    if practice_state:
+        render_practice_state(app, practice_state)
         return
     spec, detail = lesson_fixture()
 
@@ -458,32 +517,6 @@ def main() -> None:
     calendar_empty.set_activity([])
     render(app, calendar_empty, "20-calendar-empty.png", (1180, 720))
 
-    practice = ExercisePanel()
-    practice.set_code("async def fetch_trace():\n    return await load_trace()\n")
-    render(app, practice, "21-practice-waiting.png", (980, 760), close=False)
-
-    practice.set_code("import time\ntime.sleep(0.4)\nprint('review route')\n")
-    app.processEvents()
-    practice._sandbox_bench.set_state("running")
-    practice._show_output_text()
-    practice._output.setPlainText("正在隔离沙箱中运行...")
-    practice._output_signal.set_mode("running", "沙箱运行中")
-    practice._repair_strip.set_status("running", "运行中")
-    practice._run_state_node.setText("运行中")
-    practice._output_state_node.setText("运行中")
-    practice._run_btn.setEnabled(False)
-    render(app, practice, "22-practice-running.png", (980, 760), close=False)
-
-    practice._on_run()
-    for _ in range(100):
-        app.processEvents()
-        if practice._thread is None:
-            break
-        QTest.qWait(10)
-    QTest.qWait(100)
-    app.processEvents()
-    render(app, practice, "23-practice-done.png", (980, 760))
-
     navigation = AppNavigationRail()
     navigation.set_project_context("async-lab")
     navigation.set_current("split")
@@ -580,14 +613,23 @@ if __name__ == "__main__":
     if os.environ.get("DEBRIEF_AUDIT_CHILD") == "1":
         main()
     else:
-        requested_state = os.environ.get("DEBRIEF_AUDIT_DAY_SUMMARY_STATE", "").strip()
-        states: tuple[str | None, ...]
-        states = (requested_state,) if requested_state else (None, "ready", "ready-narrow", "error", "generating")
-        for state in states:
+        requested_day = os.environ.get("DEBRIEF_AUDIT_DAY_SUMMARY_STATE", "").strip()
+        requested_practice = os.environ.get("DEBRIEF_AUDIT_PRACTICE_STATE", "").strip()
+        if requested_day:
+            jobs = (("DEBRIEF_AUDIT_DAY_SUMMARY_STATE", requested_day),)
+        elif requested_practice:
+            jobs = (("DEBRIEF_AUDIT_PRACTICE_STATE", requested_practice),)
+        else:
+            jobs = (
+                ("", ""),
+                *(("DEBRIEF_AUDIT_DAY_SUMMARY_STATE", state) for state in ("ready", "ready-narrow", "error", "generating")),
+                *(("DEBRIEF_AUDIT_PRACTICE_STATE", state) for state in ("waiting", "waiting-narrow", "running", "done")),
+            )
+        for state_key, state in jobs:
             env = os.environ.copy()
             env["DEBRIEF_AUDIT_CHILD"] = "1"
-            if state:
-                env["DEBRIEF_AUDIT_DAY_SUMMARY_STATE"] = state
-            else:
-                env.pop("DEBRIEF_AUDIT_DAY_SUMMARY_STATE", None)
+            env.pop("DEBRIEF_AUDIT_DAY_SUMMARY_STATE", None)
+            env.pop("DEBRIEF_AUDIT_PRACTICE_STATE", None)
+            if state_key:
+                env[state_key] = state
             subprocess.run([sys.executable, str(Path(__file__).resolve())], env=env, check=True)

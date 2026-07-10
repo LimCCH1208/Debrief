@@ -27,8 +27,9 @@ def test_exercise_placeholder_uses_readiness_surface(monkeypatch) -> None:
         assert not widget.uses_readiness_motion()
         assert widget._readiness_field.accessibleName() == "练习验证实验台待接入场"
         assert isinstance(widget._readiness_field, _PracticeReadinessField)
-        assert widget._readiness_field.uses_source_ports()
-        assert widget._readiness_field.sizeHint().width() == 760
+        assert not widget._readiness_field.uses_source_ports()
+        assert widget._readiness_field.uses_open_readiness_band()
+        assert widget._readiness_field.sizeHint().width() == 840
         assert widget._title.text() == "用代码验证项目概念"
         assert widget._title.property("debriefPixelTitle") is not True
         assert "隔离 Python 沙箱" in widget._body.text()

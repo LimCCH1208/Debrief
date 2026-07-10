@@ -255,17 +255,20 @@ class _PracticeReadinessSignal(QWidget):
 
 
 class _PracticeReadinessField(QFrame):
-    """Source field that carries the practice readiness preview."""
+    """Open readiness band that carries the practice preview."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setStyleSheet("background: transparent; border: none; QLabel { background: transparent; }")
 
     def uses_source_ports(self) -> bool:
+        return False
+
+    def uses_open_readiness_band(self) -> bool:
         return True
 
     def sizeHint(self) -> QSize:  # noqa: N802 - Qt override
-        return QSize(760, 320)
+        return QSize(840, 268)
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)
@@ -273,25 +276,23 @@ class _PracticeReadinessField(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
 
-        field = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        field.setColorAt(0.0, QColor(255, 255, 255, 5))
-        field.setColorAt(0.44, QColor(2, 3, 5, 232))
-        field.setColorAt(1.0, QColor(0, 0, 0, 218))
-        painter.setPen(QPen(QColor(255, 255, 255, 18), 0.72))
-        painter.setBrush(QBrush(field))
+        wash = QLinearGradient(rect.topLeft(), rect.topRight())
+        wash.setColorAt(0.0, QColor(255, 255, 255, 1))
+        wash.setColorAt(0.54, _alpha(theme.ACCENT, 4))
+        wash.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QBrush(wash))
         painter.drawRect(rect)
 
-        inner = rect.adjusted(8, 8, -8, -8)
-        source_field = QLinearGradient(inner.topLeft(), inner.bottomRight())
-        source_field.setColorAt(0.0, QColor(255, 255, 255, 3))
-        source_field.setColorAt(0.52, _alpha(theme.ACCENT, 5))
-        source_field.setColorAt(1.0, QColor(0, 0, 0, 0))
-        painter.setPen(QPen(QColor(255, 255, 255, 7), 0.58))
-        painter.setBrush(QBrush(source_field))
-        painter.drawRect(inner)
-
-        _paint_source_scan_spine(painter, rect, signal_alpha=12)
-        _paint_corner_brackets(painter, rect, color=theme.FG, alpha=52, span=22, inset=8)
+        edge = QLinearGradient(rect.topLeft(), rect.topRight())
+        edge.setColorAt(0.0, QColor(255, 255, 255, 0))
+        edge.setColorAt(0.12, QColor(255, 255, 255, 16))
+        edge.setColorAt(0.78, _alpha(theme.ACCENT, 7))
+        edge.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(QBrush(edge), 0.6))
+        painter.drawLine(rect.topLeft(), rect.topRight())
+        painter.drawLine(rect.bottomLeft(), rect.bottomRight())
         painter.end()
 
 
@@ -307,7 +308,7 @@ class ExercisePlaceholder(QWidget):
         self.setStyleSheet("ExercisePlaceholder { background: transparent; }")
 
         root = QVBoxLayout(self)
-        root.setContentsMargins(22, 22, 22, 22)
+        root.setContentsMargins(44, 44, 44, 40)
         root.setSpacing(0)
         root.addStretch(1)
 
@@ -315,9 +316,9 @@ class ExercisePlaceholder(QWidget):
         self._readiness_field.setObjectName("ExerciseReadinessField")
         self._readiness_field.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self._readiness_field.setAccessibleName("练习验证实验台待接入场")
-        self._readiness_field.setMaximumWidth(760)
-        self._readiness_field.setMinimumHeight(300)
-        self._readiness_field.setMaximumHeight(336)
+        self._readiness_field.setMaximumWidth(10_000)
+        self._readiness_field.setMinimumHeight(252)
+        self._readiness_field.setMaximumHeight(286)
 
         field_layout = QVBoxLayout(self._readiness_field)
         field_layout.setContentsMargins(18, 14, 18, 14)
@@ -357,7 +358,7 @@ class ExercisePlaceholder(QWidget):
         )
         field_layout.addWidget(self._detail)
 
-        root.addWidget(self._readiness_field, 0, Qt.AlignmentFlag.AlignCenter)
+        root.addWidget(self._readiness_field)
         root.addStretch(1)
 
     def uses_source_ports(self) -> bool:
