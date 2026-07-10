@@ -79,6 +79,7 @@ def test_agent_discovery_switches_to_diagnosis_when_project_exists(monkeypatch, 
         _DiagnosisActionGate,
         _DiagnosisLearningField,
         _DiagnosisReadinessDock,
+        _SelectedProjectMemoryIndexBand,
     )
 
     project_root = tmp_path / "demo"
@@ -117,6 +118,13 @@ def test_agent_discovery_switches_to_diagnosis_when_project_exists(monkeypatch, 
         assert view._diagnosis.uses_quiet_diagnosis_runway()
         assert not view._empty_state.isVisible()
         assert not view._project_list.isVisible()
+        memory_band = view.findChild(_SelectedProjectMemoryIndexBand)
+        assert memory_band is view._memory_index
+        assert memory_band.isVisible()
+        assert memory_band.accessibleName() == "项目记忆索引"
+        assert str(project_root).split("/pytest-of-")[0] in memory_band._path.text()
+        assert memory_band._path.text().endswith("…") or memory_band._path.text().endswith("demo")
+        assert memory_band._detail.text()
         dock = view._diagnosis.findChild(_DiagnosisReadinessDock)
         assert dock is not None
         assert dock.accessibleName() == "复盘路线准备舱"

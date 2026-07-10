@@ -451,6 +451,13 @@ def main() -> None:
         ]
         agent_memory = AgentDiscoveryView()
         agent_memory.set_agents(agent_fixtures)
+        agent_memory._project_indexes[str(project)] = {
+            "title": "异步复盘链路",
+            "tagline": "把 Agent 会话、代码证据与练习结果串成可回看的项目记忆",
+            "detail": "从 workers.py 接收 DeepSeek 流式事件，经 MainWindow 写入复盘路线与练习状态。",
+            "cues": ["workers.py", "main_window.py", "project_namer.py"],
+            "tech": ["Python", "PySide6", "DeepSeek"],
+        }
         agent_memory.open_agent("claude_code")
         render(app, agent_memory, "26-claude-memory-page.png", (1400, 900), close=False)
         agent_memory.open_agent("hermes")

@@ -3742,6 +3742,122 @@ class _DiagnosisReadinessDock(QFrame):
         super().paintEvent(event)
 
 
+class _SelectedProjectMemoryIndexBand(QFrame):
+    """Expose the selected project's existing memory index as a quiet full-width band."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setObjectName("ProjectMemoryIndexStrip")
+        self.setMinimumHeight(146)
+        self.setMaximumHeight(168)
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        self.setStyleSheet("QFrame#ProjectMemoryIndexStrip { background: transparent; border: none; }")
+        self.setAccessibleName("项目记忆索引")
+
+        root = QHBoxLayout(self)
+        root.setContentsMargins(22, 17, 22, 17)
+        root.setSpacing(34)
+
+        summary = QVBoxLayout()
+        summary.setContentsMargins(0, 0, 0, 0)
+        summary.setSpacing(7)
+        eyebrow = _PixelLabel("PROJECT MEMORY", scale=1, color=_with_alpha(theme.FG_DIM, 118))
+        eyebrow.set_lit(True)
+        summary.addWidget(eyebrow)
+        self._detail = QLabel()
+        self._detail.setWordWrap(True)
+        self._detail.setStyleSheet(
+            f"color: {theme.FG}; font-size: 13px; font-weight: 560; background: transparent;"
+        )
+        summary.addWidget(self._detail)
+        self._path = QLabel()
+        self._path.setStyleSheet(
+            f"color: {theme.FG_FAINT}; font-size: 10px; font-family: {theme.FONT_MONO}; "
+            "background: transparent;"
+        )
+        summary.addWidget(self._path)
+        root.addLayout(summary, 6)
+
+        self._cues, self._cues_value = self._make_column("MEMORY CUES")
+        root.addWidget(self._cues, 3)
+        self._stack, self._stack_value = self._make_column("STACK")
+        root.addWidget(self._stack, 2)
+        self.hide()
+
+    def _make_column(self, title: str) -> tuple[QFrame, QLabel]:
+        column = QFrame()
+        column.setStyleSheet("background: transparent; border: none;")
+        layout = QVBoxLayout(column)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(7)
+        label = QLabel(title)
+        label.setStyleSheet(
+            f"color: {theme.FG_FAINT}; font-size: 9px; font-weight: 700; "
+            f"font-family: {theme.FONT_MONO}; background: transparent;"
+        )
+        value = QLabel()
+        value.setObjectName("ProjectMemoryIndexValue")
+        value.setWordWrap(True)
+        value.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
+        value.setStyleSheet(
+            f"color: {theme.FG_DIM}; font-size: 11px; line-height: 1.5; background: transparent;"
+        )
+        layout.addWidget(label)
+        layout.addWidget(value, 1)
+        return column, value
+
+    def set_project(self, project: AgentProject | None, index: dict | None) -> None:
+        if project is None or not index:
+            self.hide()
+            return
+        detail = str(index.get("detail") or index.get("tagline") or "项目代码与 Agent 轨迹已建立记忆索引。")
+        cues = [str(item) for item in (index.get("cues") or []) if str(item).strip()][:3]
+        tech = [str(item) for item in (index.get("tech") or []) if str(item).strip()][:5]
+        self._detail.setText(_clip_line(detail, 132))
+        self._path.setText(_clip_line(project.path, 82))
+        self._cues_value.setText(
+            "\n".join(f"{idx + 1:02d}  {cue}" for idx, cue in enumerate(cues)) or "本地代码结构"
+        )
+        self._stack_value.setText("  /  ".join(tech) or "待识别")
+        self.setAccessibleDescription(
+            f"{detail}; 记忆线索 {', '.join(cues) if cues else '本地代码结构'}; "
+            f"技术栈 {', '.join(tech) if tech else '待识别'}"
+        )
+        self.show()
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        wash = QLinearGradient(rect.topLeft(), rect.topRight())
+        wash.setColorAt(0.0, QColor(255, 255, 255, 3))
+        wash.setColorAt(0.46, QColor(214, 232, 238, 1))
+        wash.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QBrush(wash))
+        painter.drawRect(rect)
+        for y in (rect.top(), rect.bottom()):
+            edge = QLinearGradient(QPointF(rect.left(), y), QPointF(rect.right(), y))
+            edge.setColorAt(0.0, QColor(255, 255, 255, 12))
+            edge.setColorAt(0.58, QColor(214, 232, 238, 6))
+            edge.setColorAt(1.0, QColor(255, 255, 255, 0))
+            painter.setPen(QPen(QBrush(edge), 0.36))
+            painter.drawLine(QPointF(rect.left(), y), QPointF(rect.right(), y))
+        signal_y = rect.bottom() - 13
+        signal_x = rect.left() + rect.width() * 0.52
+        painter.setPen(QPen(QColor(255, 255, 255, 7), 0.32))
+        painter.drawLine(QPointF(signal_x, signal_y), QPointF(rect.right() - 22, signal_y))
+        for step in (0.0, 0.5, 1.0):
+            _paint_signal_pixel(
+                painter,
+                QPointF(signal_x + (rect.right() - 22 - signal_x) * step, signal_y),
+                1.8 if step == 0.5 else 1.2,
+                QColor(214, 232, 238, 34 if step == 0.5 else 20),
+            )
+        painter.end()
+
+
 class _DiagnosisLearningField(QFrame):
     """Codex/Cursor-style source field for the selected project's first diagnosis."""
 
@@ -5929,6 +6045,9 @@ class AgentDiscoveryView(QWidget):
         self._diagnosis.clicked.connect(self.project_selected.emit)
         detail.addWidget(self._diagnosis)
 
+        self._memory_index = _SelectedProjectMemoryIndexBand()
+        detail.addWidget(self._memory_index)
+
         self._empty_state = EmptyMemoryPanel()
         detail.addWidget(self._empty_state)
 
@@ -6005,6 +6124,7 @@ class AgentDiscoveryView(QWidget):
             self.show_overview()
         else:
             self._diagnosis.hide()
+            self._memory_index.hide()
             self._section_label.hide()
             self._project_list.hide()
             self._empty_state.set_message(
@@ -6045,9 +6165,11 @@ class AgentDiscoveryView(QWidget):
         first_project = a.projects[0] if a.projects else None
         self._diagnosis.set_project(first_project, self._index_for(first_project) if first_project else None)
         if first_project:
+            self._memory_index.set_project(first_project, self._index_for(first_project))
             self._empty_state.hide()
         else:
             self._diagnosis.hide()
+            self._memory_index.hide()
             self._empty_state.set_message(
                 f"接入 {a.name} 的可复盘路线",
                 self._empty_message(a.id, a.name),
