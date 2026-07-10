@@ -23,7 +23,7 @@ from PySide6.QtWidgets import (
 
 from ..engine import mastery_ladder
 from . import theme
-from .agent_discovery_view import _PixelLabel, _draw_pixel_text, _pixel_text_size
+from .agent_discovery_view import _PixelLabel, _draw_luminous_pixel_text, _draw_pixel_text, _pixel_text_size
 from .visual_helpers import (
     paint_black_field_lumen,
     paint_rotating_wire_geometry,
@@ -453,7 +453,7 @@ class _KnowledgeOverview(QFrame):
         domains: int,
         rate: int,
     ) -> None:
-        _draw_pixel_text(
+        _draw_luminous_pixel_text(
             painter,
             QPointF(rect.left() + 18, rect.top() + 15),
             "CONCEPT REPLAY",
@@ -616,14 +616,17 @@ class _ConceptSignalStrip(QFrame):
     def uses_source_ports(self) -> bool:
         return True
 
+    def uses_segment_endpoint_language(self) -> bool:
+        return True
+
     def uses_black_field_lumen(self) -> bool:
         return True
 
     def uses_twinkling_star_specks(self) -> bool:
-        return True
+        return False
 
     def uses_rotating_wire_geometry(self) -> bool:
-        return True
+        return False
 
     def uses_quiet_knowledge_workspace(self) -> bool:
         return True
@@ -651,10 +654,7 @@ class _ConceptSignalStrip(QFrame):
         self.update()
 
     def _sync_timer(self) -> None:
-        should_animate = bool(self._profile["total"]) and not theme.reduce_motion_enabled() and self.isVisible()
-        if should_animate and not self._timer.isActive():
-            self._timer.start()
-        elif not should_animate and self._timer.isActive():
+        if self._timer.isActive():
             self._timer.stop()
 
     def _advance(self) -> None:
@@ -671,29 +671,13 @@ class _ConceptSignalStrip(QFrame):
         rect = QRectF(self.rect()).adjusted(0.5, 2.5, -0.5, -2.5)
 
         _paint_source_field_surface(painter, rect, active=bool(self._profile["total"]), fill_alpha=4, edge_alpha=8)
-        phase = 0.0 if theme.reduce_motion_enabled() else self._phase
         paint_black_field_lumen(
             painter,
             rect.adjusted(2.0, 2.0, -2.0, -2.0),
-            phase + 0.10,
+            0.10,
             tone="#D6E8EE",
             intensity=0.10 if self._profile["total"] else 0.06,
             upper_bias=0.26,
-        )
-        paint_twinkling_star_specks(
-            painter,
-            rect.adjusted(16.0, 12.0, -16.0, -12.0),
-            phase + 0.08,
-            density=2,
-            tone="#D6E8EE",
-            signal_alpha=1,
-        )
-        paint_rotating_wire_geometry(
-            painter,
-            QRectF(rect.right() - 62.0, rect.top() + 18.0, 22.0, 18.0),
-            phase + 0.26,
-            tone="#D6E8EE",
-            alpha=1,
         )
 
         compact = rect.width() < 760
@@ -711,7 +695,7 @@ class _ConceptSignalStrip(QFrame):
         _draw_pixel_text(
             painter,
             QPointF(rect.left(), rect.top() + 2),
-            "CONCEPT DNA",
+            "CONCEPT PATH",
             scale=1,
             color=QColor(178, 186, 196, 132),
         )
@@ -758,81 +742,33 @@ class _ConceptSignalStrip(QFrame):
         left = rect.left() + 8
         right = rect.right() - 8
         width = max(1.0, right - left)
-        amplitude = min(24.0, max(12.0, rect.height() * 0.25))
-        cycles = 2.65
-        phase = self._phase * math.pi * 2
-
-        painter.setPen(QPen(QColor(255, 255, 255, 1), 0.30))
-        for index in range(3):
-            y = rect.top() + rect.height() * (index + 1) / 5
-            painter.drawLine(QPointF(left, y), QPointF(right, y))
-
-        upper = QPainterPath()
-        lower = QPainterPath()
-        rungs: list[tuple[QPointF, QPointF, float]] = []
-        samples = 64
-        for index in range(samples + 1):
-            t = index / samples
-            x = left + width * t
-            taper = math.sin(math.pi * t)
-            wave = math.sin(t * math.pi * cycles + phase)
-            amp = amplitude * (0.62 + 0.38 * taper)
-            point_a = QPointF(x, mid_y + wave * amp)
-            point_b = QPointF(x, mid_y - wave * amp)
-            rungs.append((point_a, point_b, taper))
-            if index == 0:
-                upper.moveTo(point_a)
-                lower.moveTo(point_b)
-            else:
-                upper.lineTo(point_a)
-                lower.lineTo(point_b)
-
-        painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(QPen(QColor(232, 237, 242, 32), 0.62))
-        painter.drawPath(upper)
-        painter.setPen(QPen(QColor(156, 164, 174, 22), 0.52))
-        painter.drawPath(lower)
-        for index, (point_a, point_b, taper) in enumerate(rungs[4:-4:6], start=4):
-            shimmer = 0.5 + 0.5 * math.sin(phase + index * 0.45)
-            painter.setPen(QPen(QColor(255, 255, 255, int(3 + taper * 4 + shimmer * 3)), 0.34))
-            painter.drawLine(point_a, point_b)
-
-        total = max(1, int(self._profile["total"]))
-        progress = (int(self._profile["mastered"]) + int(self._profile["learning"]) * 0.45) / total
-        painter.setPen(QPen(QColor(242, 246, 250, 24), 0.62))
-        painter.drawLine(QPointF(left, rect.bottom() - 8), QPointF(left + width * min(1.0, progress), rect.bottom() - 8))
-
         nodes = list(self._profile["domain_nodes"])
         if not nodes:
             self._paint_empty_signal(painter, rect)
             painter.restore()
             return
 
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(QColor(255, 255, 255, 24), 0.72))
+        painter.drawLine(QPointF(left, mid_y), QPointF(right, mid_y))
+
         for index, node in enumerate(nodes):
             t = (index + 1) / (len(nodes) + 1)
-            wave = math.sin(t * math.pi * cycles + phase)
-            point = QPointF(left + width * t, mid_y + wave * amplitude * 0.72)
+            point = QPointF(left + width * t, mid_y)
             mastery_ratio = node["mastered"] / max(1, node["count"])
-            tone = _NODE_HOT if mastery_ratio >= 0.66 else (_NODE_MID if mastery_ratio >= 0.28 else _NODE_DIM)
-            radius = 4.4 + min(3.2, node["count"] * 0.42)
-            self._paint_node(painter, point, radius, tone)
+            tone = theme.FG if mastery_ratio >= 0.66 else theme.ACCENT if mastery_ratio > 0 else theme.FG_FAINT
+            size = 5.0 if mastery_ratio > 0 and mastery_ratio < 0.66 else 3.8
+            color = QColor(tone)
+            color.setAlpha(190 if tone == theme.ACCENT else 154 if tone == theme.FG else 72)
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(color)
+            painter.drawRect(QRectF(point.x() - size / 2, point.y() - size / 2, size, size))
             label_font = QFont()
             label_font.setPointSize(7)
             painter.setFont(label_font)
             painter.setPen(QPen(QColor(theme.FG_FAINT)))
-            align_rect = QRectF(point.x() - 42, rect.bottom() - 24, 84, 12)
+            align_rect = QRectF(point.x() - 42, point.y() + 11, 84, 12)
             painter.drawText(align_rect, Qt.AlignmentFlag.AlignCenter, _shorten(node["domain"], 8))
-            painter.setPen(QPen(_alpha(tone, 38), 0.42))
-            painter.drawLine(QPointF(point.x(), point.y() + radius + 2), QPointF(point.x(), rect.bottom() - 27))
-
-        pulse_t = self._phase
-        pulse_x = left + width * pulse_t
-        pulse_y = mid_y + math.sin(pulse_t * math.pi * cycles + phase) * amplitude * 0.62
-        painter.setPen(QPen(QColor(255, 255, 255, 22), 0.58))
-        painter.drawLine(QPointF(max(left, pulse_x - width * 0.08), pulse_y), QPointF(pulse_x, pulse_y))
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(_alpha(theme.FG, 30))
-        painter.drawRect(QRectF(pulse_x - 1.1, pulse_y - 1.1, 2.2, 2.2))
         painter.restore()
 
     def _paint_empty_signal(self, painter: QPainter, rect: QRectF) -> None:
@@ -894,14 +830,17 @@ class _ConceptFocusLens(QWidget):
     def uses_source_ports(self) -> bool:
         return True
 
+    def uses_segment_endpoint_language(self) -> bool:
+        return True
+
     def uses_black_field_lumen(self) -> bool:
         return True
 
     def uses_twinkling_star_specks(self) -> bool:
-        return True
+        return False
 
     def uses_rotating_wire_geometry(self) -> bool:
-        return True
+        return False
 
     def uses_quiet_knowledge_workspace(self) -> bool:
         return True
@@ -970,10 +909,7 @@ class _ConceptFocusLens(QWidget):
         self.update()
 
     def _sync_timer(self) -> None:
-        should_animate = (not self._empty) and not theme.reduce_motion_enabled() and self.isVisible()
-        if should_animate and not self._timer.isActive():
-            self._timer.start()
-        elif not should_animate and self._timer.isActive():
+        if self._timer.isActive():
             self._timer.stop()
 
     def _advance(self) -> None:
@@ -1011,29 +947,13 @@ class _ConceptFocusLens(QWidget):
         tone = _LEVEL_COLOR.get(self._level, _NODE_MID)
 
         _paint_source_field_surface(painter, rect, active=not self._empty, fill_alpha=4, edge_alpha=8)
-        phase = 0.0 if theme.reduce_motion_enabled() else self._phase
         paint_black_field_lumen(
             painter,
             rect.adjusted(2.0, 2.0, -2.0, -2.0),
-            phase + 0.16,
+            0.16,
             tone=tone,
             intensity=0.09 if not self._empty else 0.05,
             upper_bias=0.28,
-        )
-        paint_twinkling_star_specks(
-            painter,
-            rect.adjusted(10.0, 11.0, -10.0, -12.0),
-            phase + 0.12,
-            density=2,
-            tone=tone,
-            signal_alpha=1,
-        )
-        paint_rotating_wire_geometry(
-            painter,
-            QRectF(rect.right() - 56.0, rect.top() + 72.0, 19.0, 16.0),
-            phase + 0.33,
-            tone=tone,
-            alpha=1,
         )
 
         self._paint_header(painter, rect, tone)
@@ -1091,95 +1011,34 @@ class _ConceptFocusLens(QWidget):
         painter.save()
         painter.setClipRect(rect.adjusted(-1, -1, 1, 1))
         center = QPointF(rect.center().x(), rect.top() + rect.height() * 0.42)
-        field_w = min(rect.width() * 0.52, 142.0)
-        field_h = min(rect.height() * 0.34, 34.0)
-        reactor_radius = min(12.0, max(9.0, rect.height() * 0.12))
         progress = 0.18 if self._empty else max(0.28, min(1.0, (self._level + 1) / 4))
-
-        for index, scale in enumerate((1.0, 0.68)):
-            trace_rect = QRectF(
-                center.x() - field_w * scale / 2,
-                center.y() - field_h * scale / 2 + index * 2,
-                field_w * scale,
-                field_h * scale,
-            )
-            painter.setPen(QPen(QColor(255, 255, 255, 3 - index), 0.30))
-            painter.setBrush(Qt.BrushStyle.NoBrush)
-            painter.drawRect(trace_rect)
-
-        core_size = reactor_radius * 1.72
-        _paint_source_port(
-            painter,
-            QRectF(center.x() - core_size / 2, center.y() - core_size / 2, core_size, core_size),
-            active=not self._empty,
-            engaged=not self._empty,
-            tone=tone,
-        )
-        if not self._empty:
-            painter.setBrush(Qt.BrushStyle.NoBrush)
-            painter.setPen(QPen(_alpha(tone, 13), 0.40))
-            painter.drawRect(
-                QRectF(center.x() - reactor_radius - 13, center.y() - reactor_radius - 7, (reactor_radius + 13) * 2, (reactor_radius + 7) * 2)
-            )
-            painter.setPen(QPen(_alpha(theme.FG, 5), 0.30))
-            painter.drawRect(
-                QRectF(center.x() - reactor_radius - 23, center.y() - reactor_radius - 10, (reactor_radius + 23) * 2, (reactor_radius + 10) * 2)
-            )
 
         left = rect.left() + 24
         right = rect.right() - 24
         points = [
-            QPointF(left, center.y() + 4),
+            QPointF(left, center.y()),
             center,
-            QPointF(right, center.y() + 4),
+            QPointF(right, center.y()),
         ]
-        route = QPainterPath()
-        route.moveTo(points[0])
-        route.cubicTo(
-            QPointF(rect.left() + rect.width() * 0.35, rect.top() + 4),
-            QPointF(rect.left() + rect.width() * 0.46, rect.bottom() - 12),
-            points[1],
-        )
-        route.cubicTo(
-            QPointF(rect.left() + rect.width() * 0.58, rect.top() + 4),
-            QPointF(rect.left() + rect.width() * 0.66, rect.bottom() - 12),
-            points[2],
-        )
         painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(QPen(QColor(255, 255, 255, 4), 0.38))
-        painter.drawPath(route)
-        progress_path = QPainterPath(route)
-        painter.setPen(QPen(_alpha(tone, 26 if not self._empty else 12), 0.52))
-        trim_right = left + (right - left) * progress
-        painter.save()
-        painter.setClipRect(QRectF(left - 4, rect.top(), trim_right - left + 4, rect.height()))
-        painter.drawPath(progress_path)
-        painter.restore()
-
-        if not self._empty:
-            pulse_t = 0.14 + 0.72 * self._phase
-            pulse = self._reactor_route_point(rect, points, pulse_t)
-            painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(_alpha(tone, 24))
-            painter.drawRect(QRectF(pulse.x() - 1.0, pulse.y() - 1.0, 2.0, 2.0))
-            painter.setBrush(_alpha(tone, 4))
-            painter.drawRect(QRectF(pulse.x() - 3.6, pulse.y() - 0.35, 7.2, 0.7))
+        painter.setPen(QPen(QColor(255, 255, 255, 22), 0.68))
+        painter.drawLine(points[0], points[2])
+        painter.setPen(QPen(QColor(theme.ACCENT), 0.92))
+        painter.drawLine(points[0], QPointF(left + (right - left) * progress, center.y()))
 
         label_font = QFont()
         label_font.setPointSize(7)
         painter.setFont(label_font)
-        for index, ((label, step_tone), point) in enumerate(zip(self._STEPS, points)):
-            active = (not self._empty) and index <= min(2, self._level)
-            size = 10.8 if active else 8.8
-            node_tone = tone if active else step_tone
-            _paint_source_port(
-                painter,
-                QRectF(point.x() - size / 2, point.y() - size / 2, size, size),
-                active=active,
-                engaged=active,
-                tone=node_tone,
-            )
-            painter.setPen(QColor(theme.FG if active else theme.FG_DIM))
+        for index, ((label, _step_tone), point) in enumerate(zip(self._STEPS, points)):
+            current = (not self._empty) and index == min(2, self._level)
+            done = (not self._empty) and index < min(2, self._level)
+            color = QColor(theme.ACCENT if current else theme.FG if done else theme.FG_FAINT)
+            color.setAlpha(190 if current else 154 if done else 68)
+            size = 5.0 if current else 3.8
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(color)
+            painter.drawRect(QRectF(point.x() - size / 2, point.y() - size / 2, size, size))
+            painter.setPen(QColor(theme.FG if current or done else theme.FG_DIM))
             painter.drawText(
                 QRectF(point.x() - 39, rect.bottom() - 16, 78, 12),
                 Qt.AlignmentFlag.AlignCenter,
@@ -1914,17 +1773,10 @@ class _KnowledgeTreeItemDelegate(QStyledItemDelegate):
         right = rect.right() - 8
         y = rect.center().y() - 2
         progress = max(0.12, min(1.0, (level + 1) / 4))
-        painter.setPen(QPen(QColor(255, 255, 255, 7), 0.50))
+        painter.setPen(QPen(QColor(255, 255, 255, 20), 0.68))
         painter.drawLine(QPointF(left, y), QPointF(right, y))
-        painter.setPen(QPen(QColor(238, 243, 248, 48), 0.72))
+        painter.setPen(QPen(QColor(theme.ACCENT), 0.92))
         painter.drawLine(QPointF(left, y), QPointF(left + (right - left) * progress, y))
-        if selected:
-            sync = QLinearGradient(QPointF(left, y), QPointF(right, y))
-            sync.setColorAt(0.0, QColor(255, 255, 255, 0))
-            sync.setColorAt(0.62, QColor(255, 255, 255, 24))
-            sync.setColorAt(1.0, QColor(255, 255, 255, 42))
-            painter.setPen(QPen(QBrush(sync), 0.86))
-            painter.drawLine(QPointF(left + (right - left) * 0.58, y), QPointF(right, y))
 
         steps = ("概念", "证据", "练习")
         font = QFont()
@@ -1932,23 +1784,16 @@ class _KnowledgeTreeItemDelegate(QStyledItemDelegate):
         painter.setFont(font)
         for index, label in enumerate(steps):
             x = left + (right - left) * index / 2
-            active = index <= min(2, level)
-            size = 7.8 if active else 6.6
-            _paint_source_port(
-                painter,
-                QRectF(x - size / 2, y - size / 2, size, size),
-                active=active,
-                tone=tone if active else theme.FG_DIM,
-            )
+            done = index < min(2, level)
+            current = index == min(2, level)
+            color = QColor(theme.FG if done else theme.ACCENT if current else theme.FG_FAINT)
+            color.setAlpha(166 if done else 196 if current else 68)
+            size = 4.8 if current else 3.6
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(color)
+            painter.drawRect(QRectF(x - size / 2, y - size / 2, size, size))
             painter.setPen(QColor(theme.FG_DIM))
             painter.drawText(QRectF(x - 24, rect.bottom() - 11, 48, 10), Qt.AlignmentFlag.AlignCenter, label)
-        if selected:
-            result_center = QPointF(right, y)
-            painter.setBrush(Qt.BrushStyle.NoBrush)
-            painter.setPen(QPen(QColor(255, 255, 255, 76), 0.62))
-            painter.drawRect(QRectF(result_center.x() - 5.8, result_center.y() - 5.8, 11.6, 11.6))
-            painter.setPen(QPen(_alpha(theme.FG, 24), 0.48))
-            painter.drawRect(QRectF(result_center.x() - 8.0, result_center.y() - 8.0, 16.0, 16.0))
 
         painter.setPen(QColor(theme.FG_FAINT))
         painter.drawText(QRectF(rect.left(), rect.top() - 1, rect.width(), 10), Qt.AlignmentFlag.AlignRight, f"XP {xp}")
@@ -2052,7 +1897,7 @@ class KnowledgeTreeView(QWidget):
         layout.addWidget(self._repair_stage, 1)
 
     def uses_knowledge_field_plane(self) -> bool:
-        return True
+        return False
 
     def uses_knowledge_black_field(self) -> bool:
         return True
@@ -2061,13 +1906,13 @@ class KnowledgeTreeView(QWidget):
         return True
 
     def uses_knowledge_motion_accents(self) -> bool:
-        return True
+        return False
 
     def uses_twinkling_star_specks(self) -> bool:
-        return True
+        return False
 
     def uses_rotating_wire_geometry(self) -> bool:
-        return True
+        return False
 
     def uses_quiet_knowledge_workspace(self) -> bool:
         return True
@@ -2077,8 +1922,6 @@ class KnowledgeTreeView(QWidget):
 
     def showEvent(self, event):  # noqa: N802 - Qt override
         super().showEvent(event)
-        if not theme.reduce_motion_enabled() and not self._timer.isActive():
-            self._timer.start()
 
     def hideEvent(self, event):  # noqa: N802 - Qt override
         if self._timer.isActive():
@@ -2098,8 +1941,6 @@ class KnowledgeTreeView(QWidget):
         rect = QRectF(self.rect())
         content = rect.adjusted(14, 12, -14, -14)
         self._paint_knowledge_black_field(painter, content)
-        self._paint_knowledge_field_plane(painter, content)
-        self._paint_knowledge_motion_accents(painter, content)
         painter.end()
 
     def _paint_knowledge_black_field(self, painter: QPainter, content: QRectF) -> None:

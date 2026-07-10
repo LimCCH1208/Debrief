@@ -116,9 +116,10 @@ def test_knowledge_tree_signal_strip_respects_reduced_motion(monkeypatch) -> Non
     try:
         assert strip.accessibleName() == "概念复盘信号带"
         assert strip.uses_source_ports()
+        assert strip.uses_segment_endpoint_language()
         assert strip.uses_black_field_lumen()
-        assert strip.uses_twinkling_star_specks()
-        assert strip.uses_rotating_wire_geometry()
+        assert not strip.uses_twinkling_star_specks()
+        assert not strip.uses_rotating_wire_geometry()
         assert strip.uses_quiet_knowledge_workspace()
         assert strip.uses_cursor_scale_micro_symbols()
         assert strip._profile["total"] == 2
@@ -154,14 +155,15 @@ def test_knowledge_tree_view_updates_concept_signal(monkeypatch) -> None:
         assert view._signal_strip._profile["total"] == 2
         assert view._signal_strip._profile["primary_domain"] in {"Python", "测试"}
         assert view._signal_strip.uses_source_ports()
-        assert view._signal_strip.uses_twinkling_star_specks()
-        assert view._signal_strip.uses_rotating_wire_geometry()
-        assert view.uses_knowledge_field_plane()
+        assert view._signal_strip.uses_segment_endpoint_language()
+        assert not view._signal_strip.uses_twinkling_star_specks()
+        assert not view._signal_strip.uses_rotating_wire_geometry()
+        assert not view.uses_knowledge_field_plane()
         assert view.uses_knowledge_black_field()
         assert view.uses_black_field_lumen()
-        assert view.uses_knowledge_motion_accents()
-        assert view.uses_twinkling_star_specks()
-        assert view.uses_rotating_wire_geometry()
+        assert not view.uses_knowledge_motion_accents()
+        assert not view.uses_twinkling_star_specks()
+        assert not view.uses_rotating_wire_geometry()
         assert view.uses_quiet_knowledge_workspace()
         assert view.uses_cursor_scale_micro_symbols()
         assert view._overview.accessibleName() == "知识复盘总览"
@@ -211,9 +213,10 @@ def test_knowledge_tree_view_updates_concept_signal(monkeypatch) -> None:
         assert view._inspector.accessibleName() == "概念焦点镜面板"
         assert view._inspector._lens.accessibleName() == "概念焦点镜"
         assert view._inspector._lens.uses_source_ports()
+        assert view._inspector._lens.uses_segment_endpoint_language()
         assert view._inspector._lens.uses_black_field_lumen()
-        assert view._inspector._lens.uses_twinkling_star_specks()
-        assert view._inspector._lens.uses_rotating_wire_geometry()
+        assert not view._inspector._lens.uses_twinkling_star_specks()
+        assert not view._inspector._lens.uses_rotating_wire_geometry()
         assert view._inspector._lens.uses_quiet_knowledge_workspace()
         assert view._inspector._lens.uses_cursor_scale_micro_symbols()
         assert not view._inspector._lens._empty

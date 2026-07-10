@@ -1,0 +1,201 @@
+"""Render deterministic UI scenes for visual review.
+
+Run with ``QT_QPA_PLATFORM=offscreen .venv/bin/python tools/render_ui_scenes.py``.
+"""
+from __future__ import annotations
+
+import os
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+os.environ.setdefault("DEBRIEF_REDUCE_MOTION", "1")
+
+from PySide6.QtWidgets import QApplication, QWidget
+
+from debrief.data.config_store import ConfigManager
+from debrief.engine.curriculum_planner import CodeRef, Curriculum, LessonDetail, LessonSpec
+from debrief.ui.curriculum_view import CurriculumView
+from debrief.ui.import_issue_dialog import ProjectImportIssueDialog
+from debrief.ui.knowledge_tree_view import KnowledgeTreeView
+from debrief.ui.lesson_page import LessonPage
+from debrief.ui.settings_dialog import SettingsDialog
+
+
+OUTPUT = Path("tools/test_reports/ui_audit/2026-07-10-segment-pass")
+
+
+def render(app: QApplication, widget: QWidget, name: str, size: tuple[int, int]) -> None:
+    widget.resize(*size)
+    widget.show()
+    app.processEvents()
+    widget.grab().save(str(OUTPUT / name))
+    widget.close()
+    app.processEvents()
+
+
+def lesson_fixture() -> tuple[LessonSpec, LessonDetail]:
+    ref = CodeRef(
+        file="src/debrief/app/curriculum_controller.py",
+        lines=[180, 212],
+        why_relevant="这里把 Agent 轨迹、项目证据与练习状态接进同一条复盘路线。",
+    )
+    spec = LessonSpec(
+        id="async-route",
+        title="理解异步任务与等待点",
+        part=2,
+        concept_refs=["async", "await", "事件循环"],
+        user_code_refs=[ref],
+        estimated_minutes=12,
+        status="current",
+    )
+    detail = LessonDetail(
+        content_md="## 先看等待点\n\n异步函数不会自动完成，await 把控制权交回事件循环，并在结果就绪后继续。",
+        user_code_refs=[ref],
+    )
+    return spec, detail
+
+
+def curriculum_fixture(spec: LessonSpec, detail: LessonDetail) -> Curriculum:
+    lessons = [
+        LessonSpec(
+            id="entry-route",
+            title="确认项目入口与启动路径",
+            part=2,
+            concept_refs=["入口", "调用路径"],
+            estimated_minutes=8,
+            status="completed",
+        ),
+        spec,
+        LessonSpec(
+            id="agent-memory",
+            title="把 Agent 轨迹接入项目记忆",
+            part=2,
+            concept_refs=["Agent 轨迹", "项目记忆"],
+            estimated_minutes=10,
+            status="pending",
+        ),
+        LessonSpec(
+            id="error-recovery",
+            title="验证错误恢复与重试回路",
+            part=3,
+            concept_refs=["错误恢复", "重试"],
+            estimated_minutes=11,
+            status="pending",
+        ),
+    ]
+    return Curriculum(
+        project_id=1,
+        project_path="/Users/a1-6/Documents/debrief",
+        generated_at="2026-07-10T10:00:00",
+        skeleton=lessons,
+        details={spec.id: detail},
+    )
+
+
+class _KnowledgeDb:
+    def get_user_knowledge_for_tree(self) -> list[dict]:
+        return [
+            {
+                "concept_name": "函数入口",
+                "mastery_level": 2,
+                "domain": "Python",
+                "subdomain": "调用结构",
+                "source_projects": "[1, 2]",
+                "xp": 86,
+            },
+            {
+                "concept_name": "事件循环",
+                "mastery_level": 1,
+                "domain": "Python",
+                "subdomain": "运行时",
+                "source_projects": "[1]",
+                "xp": 18,
+            },
+            {
+                "concept_name": "异步等待",
+                "mastery_level": 2,
+                "domain": "Python",
+                "subdomain": "运行时",
+                "source_projects": "[1]",
+                "xp": 42,
+            },
+            {
+                "concept_name": "错误恢复",
+                "mastery_level": 3,
+                "domain": "测试",
+                "subdomain": "可靠性",
+                "source_projects": "[1, 3]",
+                "xp": 51,
+            },
+            {
+                "concept_name": "测试桩",
+                "mastery_level": 0,
+                "domain": "测试",
+                "subdomain": "可靠性",
+                "source_projects": "[3]",
+                "xp": 12,
+            },
+        ]
+
+
+class _KnowledgeWindow:
+    _db = _KnowledgeDb()
+    _concepts: list[dict] = []
+
+
+def main() -> None:
+    OUTPUT.mkdir(parents=True, exist_ok=True)
+    app = QApplication.instance() or QApplication([])
+    spec, detail = lesson_fixture()
+
+    curriculum = CurriculumView()
+    curriculum.set_curriculum(curriculum_fixture(spec, detail))
+    render(app, curriculum, "01-curriculum-segments.png", (1400, 920))
+
+    curriculum_narrow = CurriculumView()
+    curriculum_narrow.set_curriculum(curriculum_fixture(spec, detail))
+    render(app, curriculum_narrow, "01b-curriculum-narrow.png", (1040, 760))
+
+    lesson = LessonPage()
+    lesson.show_lesson(spec, detail)
+    render(app, lesson, "02-lesson-segments.png", (1120, 820))
+
+    lesson_narrow = LessonPage()
+    lesson_narrow.show_lesson(spec, detail)
+    render(app, lesson_narrow, "02b-lesson-narrow.png", (860, 720))
+
+    knowledge = KnowledgeTreeView()
+    knowledge.load_data(_KnowledgeWindow())
+    render(app, knowledge, "03-concept-segments.png", (1400, 850))
+
+    knowledge_narrow = KnowledgeTreeView()
+    knowledge_narrow.load_data(_KnowledgeWindow())
+    render(app, knowledge_narrow, "03b-concept-narrow.png", (1040, 760))
+
+    with TemporaryDirectory() as temp_dir:
+        config = ConfigManager(Path(temp_dir) / "config.json")
+        config.update(
+            {
+                "model": "deepseek/deepseek-v4-pro",
+                "api_base": "https://api.deepseek.com/v1",
+                "api_key": "",
+                "max_tokens": 8192,
+                "temperature": 0.35,
+            },
+            save=False,
+        )
+        settings = SettingsDialog(config)
+        render(app, settings, "04-settings.png", (900, 720))
+
+    issue = ProjectImportIssueDialog(
+        "这个文件夹暂时不能复盘",
+        "目录里没有找到可复盘的代码或文档文件。",
+        path_text="/Users/lim/Projects/empty-folder",
+        failed_step=1,
+    )
+    render(app, issue, "05-import-recovery.png", (860, 560))
+
+
+if __name__ == "__main__":
+    main()

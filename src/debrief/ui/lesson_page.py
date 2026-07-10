@@ -1836,7 +1836,7 @@ class _CheckpointSourcePort(QFrame):
         super().__init__(parent)
         self._number = number
         self._state = "future"
-        self.setFixedSize(34, 34)
+        self.setFixedSize(28, 34)
         self.setAccessibleName(f"复盘检查点端口 {number:02d}")
         self.setAccessibleDescription("复盘节点的检查点端口")
         self.setStyleSheet("background: transparent;")
@@ -1863,39 +1863,18 @@ class _CheckpointSourcePort(QFrame):
         tone = self._tone()
         active = self._state == "active"
         done = self._state == "done"
-        port = rect.adjusted(2.0, 3.0, -2.0, -5.0)
-
+        point_tone = QColor(theme.ACCENT if active else theme.FG if done else theme.FG_FAINT)
+        point_tone.setAlpha(196 if active else 158 if done else 66)
+        size = 5.0 if active else 3.8
         painter.setPen(Qt.PenStyle.NoPen)
-        if active or done:
-            wash = QLinearGradient(port.topLeft(), port.bottomRight())
-            wash.setColorAt(0.0, QColor(255, 255, 255, 15 if active else 8))
-            wash.setColorAt(0.46, QColor(174, 231, 255, 7 if active else 3))
-            wash.setColorAt(1.0, QColor(255, 255, 255, 0))
-            painter.setBrush(QBrush(wash))
-            painter.drawRect(port.adjusted(1.0, 1.0, -1.0, -1.0))
-
-        corner = 5.0
-        painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(QPen(QColor(255, 255, 255, 104 if active else 64 if done else 28), 0.72))
-        painter.drawLine(port.topLeft(), QPointF(port.left() + corner, port.top()))
-        painter.drawLine(port.topLeft(), QPointF(port.left(), port.top() + corner))
-        painter.drawLine(QPointF(port.right() - corner, port.top()), port.topRight())
-        painter.drawLine(port.topRight(), QPointF(port.right(), port.top() + corner))
-        painter.drawLine(QPointF(port.left(), port.bottom() - corner), port.bottomLeft())
-        painter.drawLine(port.bottomLeft(), QPointF(port.left() + corner, port.bottom()))
-        painter.drawLine(QPointF(port.right() - corner, port.bottom()), port.bottomRight())
-        painter.drawLine(port.bottomRight(), QPointF(port.right(), port.bottom() - corner))
-
-        painter.setPen(QPen(QColor(255, 255, 255, 34 if active else 22 if done else 11), 0.52))
-        painter.drawLine(QPointF(port.left() + 5.0, port.top() + 5.0), QPointF(port.right() - 5.0, port.top() + 5.0))
-        painter.drawLine(QPointF(port.left() + 5.0, port.bottom() - 5.0), QPointF(port.right() - 5.0, port.bottom() - 5.0))
-        painter.drawLine(QPointF(port.center().x(), port.top() + 4.0), QPointF(port.center().x(), port.bottom() - 4.0))
+        painter.setBrush(point_tone)
+        painter.drawRect(QRectF(rect.center().x() - size / 2, rect.top() + 5, size, size))
 
         node_text = f"{self._number:02d}"
         node_size = _pixel_text_size(node_text, scale=1)
         _draw_pixel_text(
             painter,
-            QPointF(port.center().x() - node_size.width() / 2, port.center().y() - node_size.height() / 2),
+            QPointF(rect.center().x() - node_size.width() / 2, rect.bottom() - node_size.height() - 3),
             node_text,
             scale=1,
             color=QColor(tone if active or done else theme.FG_DIM),
@@ -1959,32 +1938,14 @@ class _CheckpointNode(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
         active = self._state == "active"
-        done = self._state == "done"
-        _ = QColor(self._tone_color)
 
-        _paint_panel_field(
-            painter,
-            rect,
-            fill_alpha=6 if active else 4 if done else 2,
-            frame_alpha=46 if active else 26 if done else 10,
-            signal_alpha=18 if active else 10 if done else 4,
-            corner=11.0,
-        )
-
-        _paint_source_scan_spine(painter, rect, signal_alpha=18 if active else 10 if done else 4)
-
-        rail_y = rect.bottom() - 8
-        rail_left = rect.left() + 48
-        rail_right = rect.right() - 12
-        painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(QPen(QColor(255, 255, 255, 10 if active else 5), 0.52))
-        painter.drawLine(QPointF(rail_left, rail_y), QPointF(rail_right, rail_y))
-        for i in range(3):
-            x = rail_left + (rail_right - rail_left) * i / 2
-            painter.setPen(QPen(QColor(255, 255, 255, 44 if active else 20), 0.52))
-            painter.setBrush(QColor(255, 255, 255, 20 if active else 8))
-            size = 3.0 if active else 2.3
-            painter.drawRect(QRectF(x - size / 2, rail_y - size / 2, size, size))
+        if active:
+            wash = QLinearGradient(rect.topLeft(), rect.topRight())
+            wash.setColorAt(0.0, QColor(140, 183, 210, 10))
+            wash.setColorAt(1.0, QColor(140, 183, 210, 0))
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QBrush(wash))
+            painter.drawRect(rect)
 
         painter.end()
 
@@ -2201,7 +2162,7 @@ class _StepperBar(QFrame):
             self._nodes.append(node)
         row.addStretch(1)
         self._progress = _StepperProgressAperture(len(self.STEPS))
-        row.addWidget(self._progress, 0, Qt.AlignmentFlag.AlignVCenter)
+        self._progress.hide()
         root.addLayout(row)
 
         self._caption = QLabel("")
@@ -2540,9 +2501,7 @@ class _CockpitTile(QFrame):
         title_label = QLabel(title)
         title_label.setStyleSheet(
             f"color: {color}; font-size: 11px; font-weight: 650; "
-            "background: transparent; border-top: 1px solid rgba(255,255,255,18); "
-            "border-bottom: 1px solid rgba(174,231,255,5); "
-            "padding: 3px 8px 3px 8px;"
+            "background: transparent; border: none; padding: 3px 0;"
         )
         v.addWidget(title_label)
         body_label = QLabel(body)
@@ -2574,16 +2533,17 @@ class _LessonObjectiveRunway(QWidget):
     def uses_source_ports(self) -> bool:
         return True
 
+    def uses_segment_endpoint_language(self) -> bool:
+        return True
+
     def uses_objective_runway(self) -> bool:
         return True
 
     def uses_twinkling_star_specks(self) -> bool:
-        return True
+        return False
 
     def showEvent(self, event):  # noqa: N802 - Qt override
         super().showEvent(event)
-        if not theme.reduce_motion_enabled() and not self._timer.isActive():
-            self._timer.start()
 
     def hideEvent(self, event):  # noqa: N802 - Qt override
         if self._timer.isActive():
@@ -2609,54 +2569,30 @@ class _LessonObjectiveRunway(QWidget):
             painter.end()
             return
 
-        phase = 0.0 if theme.reduce_motion_enabled() else self._phase
-        paint_twinkling_star_specks(
-            painter,
-            rect.adjusted(8.0, 2.0, -8.0, -2.0),
-            phase + 0.17,
-            density=5,
-            tone=theme.ACCENT_CYAN,
-            signal_alpha=5,
-        )
-
         left = rect.left() + 18.0
         right = rect.right() - 18.0
         y = rect.center().y()
-        rail = QLinearGradient(QPointF(left, y), QPointF(right, y))
-        rail.setColorAt(0.0, QColor(255, 255, 255, 0))
-        rail.setColorAt(0.24, QColor(246, 248, 250, 20))
-        rail.setColorAt(0.62, QColor(214, 232, 238, 16))
-        rail.setColorAt(1.0, QColor(255, 255, 255, 0))
         painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(QPen(QBrush(rail), 0.58))
+        painter.setPen(QPen(QColor(255, 255, 255, 24), 0.72))
         painter.drawLine(QPointF(left, y), QPointF(right, y))
-
-        sweep_x = left + (right - left) * ((phase * 0.68 + 0.08) % 1.0)
-        sweep = QLinearGradient(QPointF(sweep_x - 28.0, y), QPointF(sweep_x + 12.0, y))
-        sweep.setColorAt(0.0, QColor(255, 255, 255, 0))
-        sweep.setColorAt(0.62, QColor(214, 232, 238, 46))
-        sweep.setColorAt(1.0, QColor(255, 255, 255, 0))
-        painter.setPen(QPen(QBrush(sweep), 0.72))
-        painter.drawLine(QPointF(max(left, sweep_x - 28.0), y), QPointF(min(right, sweep_x + 12.0), y))
 
         for index, label in enumerate(self._STEPS):
             x = left + (right - left) * index / (len(self._STEPS) - 1)
-            active = index == int((phase * len(self._STEPS)) % len(self._STEPS))
-            size = 8.8 if active else 7.0
-            _paint_source_port(
-                painter,
-                QPointF(x, y),
-                size,
-                theme.FG,
-                active=active,
-            )
+            active = index == 0
+            done = index == 1
+            tone = QColor(theme.ACCENT if active else theme.FG if done else theme.FG_FAINT)
+            tone.setAlpha(190 if active else 154 if done else 72)
+            size = 5.0 if active else 3.8
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(tone)
+            painter.drawRect(QRectF(x - size / 2, y - size / 2, size, size))
             label_size = _pixel_text_size(label, scale=1)
             _draw_pixel_text(
                 painter,
                 QPointF(x - label_size.width() / 2, rect.top() + 1.0),
                 label,
                 scale=1,
-                color=QColor(246, 248, 250, 84 if active else 44),
+                color=tone,
             )
         painter.end()
 
@@ -2707,23 +2643,14 @@ class _LessonCockpit(_SourceFieldFrame):
         refs = detail.user_code_refs or spec.user_code_refs
         ref_text = refs[0].file if refs else "当前项目"
         concepts = ", ".join(spec.concept_refs[:5]) if spec.concept_refs else "本节关联代码和上下文"
-        scores = score_from_lesson(spec, detail, exercise_count)
-
         console = QHBoxLayout()
         console.setContentsMargins(0, 0, 0, 0)
-        console.setSpacing(34)
-        self._signal_map = _LessonSignalMap(scores, compact=True)
-        console.addWidget(self._signal_map, 0, Qt.AlignmentFlag.AlignVCenter)
-
-        tiles = QVBoxLayout()
-        tiles.setContentsMargins(0, 0, 0, 0)
-        tiles.setSpacing(10)
+        console.setSpacing(28)
         self._objective_runway = _LessonObjectiveRunway()
-        tiles.addWidget(self._objective_runway)
-        tiles.addWidget(_CockpitTile("复盘重点", concepts, tone="mint"))
-        tiles.addWidget(_CockpitTile("入口线索", ref_text, tone="accent"))
-        tiles.addWidget(_CockpitTile("完成条件", "沿复盘路线回看证据, 完成练习后归档。", tone="amber"))
-        console.addLayout(tiles, 2)
+        root.addWidget(self._objective_runway)
+        console.addWidget(_CockpitTile("复盘重点", concepts, tone="mint"), 1)
+        console.addWidget(_CockpitTile("入口线索", ref_text, tone="accent"), 1)
+        console.addWidget(_CockpitTile("完成条件", "沿复盘路线回看证据，完成练习后归档。", tone="amber"), 1)
         root.addLayout(console)
 
     def uses_source_ports(self) -> bool:
@@ -2745,7 +2672,7 @@ class _LessonCockpit(_SourceFieldFrame):
         return True
 
     def uses_compact_route_map(self) -> bool:
-        return self._signal_map._compact
+        return False
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)
@@ -3448,18 +3375,6 @@ class LessonPage(QWidget):
         base.setColorAt(1.0, QColor(theme.WORKSPACE_BG))
         painter.fillRect(rect, QBrush(base))
 
-        horizon = QLinearGradient(
-            QPointF(rect.left() + rect.width() * 0.18, rect.top() + 22.0),
-            QPointF(rect.right() - rect.width() * 0.12, rect.top() + 96.0),
-        )
-        horizon.setColorAt(0.0, QColor(255, 255, 255, 0))
-        horizon.setColorAt(0.52, QColor(214, 232, 238, 7))
-        horizon.setColorAt(1.0, QColor(255, 255, 255, 0))
-        painter.setPen(QPen(QBrush(horizon), 0.52))
-        painter.drawLine(
-            QPointF(rect.left() + rect.width() * 0.12, rect.top() + 42.0),
-            QPointF(rect.right() - rect.width() * 0.08, rect.top() + 78.0),
-        )
         painter.end()
 
     def _clear(self) -> None:

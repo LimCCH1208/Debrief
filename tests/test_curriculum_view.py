@@ -69,12 +69,13 @@ def test_curriculum_sidebar_uses_repair_route_rows(monkeypatch) -> None:
         assert view._progress.value() == 1
         assert view._progress.maximum() == 3
         assert view._progress.uses_source_ports()
-        assert view._progress.uses_graphite_progress_bow()
-        assert view._progress.uses_breathing_progress_signal()
-        assert view._progress.uses_progress_waypoint_lattice()
-        assert view._progress.uses_curriculum_progress_aperture()
-        assert view._progress.uses_twinkling_star_specks()
-        assert view._progress.uses_rotating_wire_geometry()
+        assert view._progress.uses_segment_endpoint_language()
+        assert not view._progress.uses_graphite_progress_bow()
+        assert not view._progress.uses_breathing_progress_signal()
+        assert not view._progress.uses_progress_waypoint_lattice()
+        assert not view._progress.uses_curriculum_progress_aperture()
+        assert not view._progress.uses_twinkling_star_specks()
+        assert not view._progress.uses_rotating_wire_geometry()
         view._progress.set_visual_phase(0.41)
         assert round(view._progress._phase, 2) == 0.41
         assert 172 <= view._progress.minimumWidth() <= 188
@@ -87,12 +88,12 @@ def test_curriculum_sidebar_uses_repair_route_rows(monkeypatch) -> None:
         assert view._progress.accessibleDescription() == "复盘路线进度: 1 / 3 已读"
         assert set(view._lesson_rows) == {"l1", "l2", "l3"}
         assert view._lesson_cards is view._lesson_rows
-        assert view.uses_curriculum_route_plane()
+        assert not view.uses_curriculum_route_plane()
         assert view.uses_curriculum_black_field()
         assert view.uses_black_field_lumen()
-        assert view.uses_low_power_motion_accents()
-        assert view.uses_twinkling_star_specks()
-        assert view.uses_rotating_wire_geometry()
+        assert not view.uses_low_power_motion_accents()
+        assert not view.uses_twinkling_star_specks()
+        assert not view.uses_rotating_wire_geometry()
         assert view.uses_quiet_curriculum_command_rows()
         assert view.uses_quiet_generation_workspace()
         assert view.uses_calm_task_console()
@@ -100,7 +101,7 @@ def test_curriculum_sidebar_uses_repair_route_rows(monkeypatch) -> None:
         assert isinstance(current_row, _LessonRouteRow)
         assert current_row.objectName() == "LessonRouteRow"
         assert current_row._status_label.text() == "当前"
-        assert current_row.uses_route_command_scan()
+        assert not current_row.uses_route_command_scan()
         assert not current_row.uses_lesson_waypoint_lane()
         assert current_row.uses_expanded_lesson_route_surface()
         assert not current_row.uses_twinkling_star_specks()

@@ -58,6 +58,9 @@ class _ProjectHandoffRail(QFrame):
     def sizeHint(self) -> QSize:
         return QSize(520, 56)
 
+    def uses_segment_endpoint_language(self) -> bool:
+        return True
+
     def set_paths(self, current_path: Path | str | None, previous_path: Path | str | None = None) -> None:
         current = Path(current_path) if current_path else None
         previous = Path(previous_path) if previous_path else None
@@ -71,8 +74,6 @@ class _ProjectHandoffRail(QFrame):
 
     def showEvent(self, event):  # noqa: N802 - Qt override
         super().showEvent(event)
-        if not theme.reduce_motion_enabled() and not self._timer.isActive():
-            self._timer.start()
 
     def hideEvent(self, event):  # noqa: N802 - Qt override
         if self._timer.isActive():
@@ -108,37 +109,20 @@ class _ProjectHandoffRail(QFrame):
         ]
 
         painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(QPen(QColor(255, 255, 255, 20), 1.0))
+        painter.setPen(QPen(QColor(255, 255, 255, 20), 0.72))
         painter.drawLine(left, right)
-        painter.setPen(QPen(QColor(255, 255, 255, 74), 1.2))
+        painter.setPen(QPen(QColor(243, 241, 234, 74), 0.92))
         painter.drawLine(left, mid)
-        painter.setPen(QPen(QColor(255, 255, 255, 28), 1.0))
+        painter.setPen(QPen(QColor(140, 183, 210, 42), 0.92))
         painter.drawLine(QPointF(mid.x() + 1.5, mid.y()), right)
-
-        pulse_x = left.x() + (right.x() - left.x()) * self._phase
-        pulse_y = left.y()
-        trail = QPointF(max(left.x(), pulse_x - rect.width() * 0.09), pulse_y)
-        pulse = QPointF(pulse_x, pulse_y)
-        pulse_alpha = 58 + int((1 + math.sin(self._phase * math.tau)) * 26)
-        painter.setPen(QPen(QColor(255, 255, 255, pulse_alpha), 1.8))
-        painter.drawLine(trail, pulse)
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(255, 255, 255, 118))
-        painter.drawRect(QRectF(pulse.x() - 2.0, pulse.y() - 2.0, 4.0, 4.0))
 
         for idx, (code, value, point) in enumerate(nodes):
             active = idx == 1
-            size = 12.5 if active else 9.5
+            size = 6.0 if active else 4.0
             node_rect = QRectF(point.x() - size / 2, point.y() - size / 2, size, size)
-            painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(0, 0, 0, 28))
-            painter.drawRect(node_rect.translated(0.8, 1.1))
-            painter.setBrush(QColor(232, 236, 239, 30 if active else 12))
-            painter.setPen(QPen(QColor(255, 255, 255, 90 if active else 38), 0.9))
+            painter.setBrush(QColor(theme.ACCENT if active else theme.FG))
+            painter.setPen(QPen(QColor(214, 232, 238, 112 if active else 58), 0.7))
             painter.drawRect(node_rect)
-            painter.setPen(QPen(QColor(255, 255, 255, 40 if active else 18), 0.8))
-            painter.drawLine(QPointF(node_rect.left() + 2, point.y()), QPointF(node_rect.right() - 2, point.y()))
-            painter.drawLine(QPointF(point.x(), node_rect.top() + 2), QPointF(point.x(), node_rect.bottom() - 2))
 
             code_size = _pixel_text_size(code, scale=1)
             _draw_pixel_text(
@@ -463,23 +447,26 @@ class _LessonProgressRail(QFrame):
     def uses_source_ports(self) -> bool:
         return True
 
-    def uses_graphite_progress_bow(self) -> bool:
+    def uses_segment_endpoint_language(self) -> bool:
         return True
+
+    def uses_graphite_progress_bow(self) -> bool:
+        return False
 
     def uses_breathing_progress_signal(self) -> bool:
-        return True
+        return False
 
     def uses_progress_waypoint_lattice(self) -> bool:
-        return True
+        return False
 
     def uses_curriculum_progress_aperture(self) -> bool:
-        return True
+        return False
 
     def uses_twinkling_star_specks(self) -> bool:
-        return True
+        return False
 
     def uses_rotating_wire_geometry(self) -> bool:
-        return True
+        return False
 
     def set_visual_phase(self, phase: float) -> None:
         next_phase = float(phase) % 1.0
@@ -492,111 +479,31 @@ class _LessonProgressRail(QFrame):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 2.5, -0.5, -2.5)
-
-        _paint_source_route_surface(painter, rect, fill_alpha=1, edge_alpha=5)
-        phase = 0.0 if theme.reduce_motion_enabled() else self._phase
-        paint_twinkling_star_specks(
-            painter,
-            rect.adjusted(12.0, 7.0, -12.0, -13.0),
-            phase + 0.17,
-            density=5,
-            tone="#D6E8EE",
-            signal_alpha=4,
-        )
-
         minimum = self.minimum()
         maximum = self.maximum()
         span = max(1, maximum - minimum)
         ratio = max(0.0, min(1.0, (self.value() - minimum) / span))
+        left = rect.left() + 12.0
+        right = rect.right() - 12.0
+        y = rect.bottom() - 10.0
+        width = max(1.0, right - left)
+        painter.setPen(QPen(QColor(255, 255, 255, 24), 0.72))
+        painter.drawLine(QPointF(left, y), QPointF(right, y))
+        painter.setPen(QPen(QColor(theme.ACCENT), 1.0))
+        painter.drawLine(QPointF(left, y), QPointF(left + width * ratio, y))
 
-        bow_left = rect.left() + 13
-        bow_right = rect.right() - 13
-        bow_top = rect.top() + 13
-        bow_span = max(1.0, bow_right - bow_left)
-        samples = 18
-        track_path = QPainterPath()
-        fill_path = QPainterPath()
-        fill_limit = max(1, int(samples * ratio))
-        for idx in range(samples + 1):
-            t = idx / samples
-            x = bow_left + bow_span * t
-            y = bow_top + 9.0 + math.sin(t * math.pi) * -7.0
-            point = QPointF(x, y)
-            if idx == 0:
-                track_path.moveTo(point)
-                fill_path.moveTo(point)
-            else:
-                track_path.lineTo(point)
-                if idx <= fill_limit:
-                    fill_path.lineTo(point)
-        painter.setBrush(Qt.BrushStyle.NoBrush)
-        track_pen = QLinearGradient(QPointF(bow_left, bow_top), QPointF(bow_right, bow_top))
-        track_pen.setColorAt(0.0, QColor(255, 255, 255, 0))
-        track_pen.setColorAt(0.28, QColor(255, 255, 255, 14))
-        track_pen.setColorAt(0.72, QColor(174, 231, 255, 13))
-        track_pen.setColorAt(1.0, QColor(255, 255, 255, 0))
-        painter.setPen(QPen(QBrush(track_pen), 1.0))
-        painter.drawPath(track_path)
-        if ratio > 0:
-            fill_pen = QLinearGradient(QPointF(bow_left, bow_top), QPointF(bow_right, bow_top))
-            fill_pen.setColorAt(0.0, QColor(255, 255, 255, 24))
-            fill_pen.setColorAt(0.48, QColor(243, 241, 234, 96))
-            fill_pen.setColorAt(1.0, QColor(140, 183, 210, 54))
-            painter.setPen(QPen(QBrush(fill_pen), 1.04))
-            painter.drawPath(fill_path)
-
-        progress_x = bow_left + bow_span * ratio
-        progress_y = bow_top + 9.0 + math.sin(ratio * math.pi) * -7.0
-        if ratio > 0:
-            sweep_t = ratio * self._phase
-            sweep_x = bow_left + bow_span * sweep_t
-            sweep_y = bow_top + 9.0 + math.sin(sweep_t * math.pi) * -7.0
-            sweep = QLinearGradient(QPointF(max(bow_left, sweep_x - 34.0), sweep_y), QPointF(sweep_x + 8.0, sweep_y))
-            sweep.setColorAt(0.0, QColor(255, 255, 255, 0))
-            sweep.setColorAt(0.72, QColor(214, 232, 238, 22))
-            sweep.setColorAt(1.0, QColor(255, 255, 255, 0))
-            painter.setPen(QPen(QBrush(sweep), 0.48))
-            painter.drawLine(QPointF(max(bow_left, sweep_x - 34.0), sweep_y), QPointF(min(progress_x, sweep_x + 8.0), sweep_y))
-            _paint_signal_pixel(painter, QPointF(min(progress_x, sweep_x), sweep_y), 1.2, QColor(214, 232, 238, 58))
-
-        breath = 0.68 + 0.32 * math.sin(self._phase * math.tau) ** 2
-        _paint_signal_pixel(painter, QPointF(progress_x, progress_y), 2.3 + breath * 0.4, QColor(243, 241, 234, 82 + int(22 * breath)))
-        self._paint_progress_aperture_signal(painter, rect, ratio, phase)
-        paint_rotating_wire_geometry(
-            painter,
-            QRectF(rect.right() - 31.0, rect.top() + 14.0, 13.0, 11.0),
-            phase + ratio * 0.31,
-            tone="#D6E8EE",
-            alpha=5 + int(4 * ratio),
-        )
-        speck_rect = QRectF(rect.left() + rect.width() * 0.46, rect.top() + 7.0, rect.width() * 0.42, rect.height() - 18.0)
-        painter.setPen(Qt.PenStyle.NoPen)
-        for index in range(8):
-            pulse = (1 + math.sin(self._phase * math.tau + index * 0.73)) / 2
-            x = speck_rect.left() + ((index * 31 + 7) % max(1, int(speck_rect.width())))
-            y = speck_rect.top() + ((index * 17 + 5) % max(1, int(speck_rect.height())))
-            painter.setBrush(QColor(214, 232, 238, int(5 + pulse * 18)))
-            painter.drawRect(QRectF(x, y, 1.0, 1.0))
-
-        track = QRectF(rect.left() + 13, rect.bottom() - 10.0, rect.width() - 26, 1.4)
-        line = QLinearGradient(QPointF(track.left(), track.center().y()), QPointF(track.right(), track.center().y()))
-        line.setColorAt(0.0, QColor(255, 255, 255, 0))
-        line.setColorAt(0.30, QColor(255, 255, 255, 20))
-        line.setColorAt(0.72, QColor(174, 231, 255, 16))
-        line.setColorAt(1.0, QColor(255, 255, 255, 0))
-        painter.setPen(QPen(QBrush(line), 0.72))
-        painter.drawLine(QPointF(track.left(), track.center().y()), QPointF(track.right(), track.center().y()))
-
-        for idx in range(maximum if maximum <= 8 else 4):
-            count = maximum if maximum <= 8 else 4
-            x = track.left() + track.width() * idx / max(1, count - 1)
-            completed = (idx + 1) / max(1, count) <= ratio + 0.001
-            painter.setPen(QPen(QColor(255, 255, 255, 72 if completed else 28), 0.74))
-            painter.setBrush(QColor(255, 255, 255, 140 if completed else 28))
-            size = 4.2 if completed else 2.9
-            painter.drawRect(QRectF(x - size / 2, track.center().y() - size / 2, size, size))
-
-        _paint_progress_waypoint_lattice(painter, rect, ratio, self._phase)
+        count = maximum if maximum <= 8 else 4
+        for idx in range(max(2, count)):
+            t = idx / max(1, count - 1)
+            x = left + width * t
+            completed = t < ratio - 0.001
+            current = abs(t - ratio) <= 0.18 / max(1, count - 1)
+            tone = QColor(theme.FG if completed else theme.ACCENT if current else theme.FG_FAINT)
+            tone.setAlpha(170 if completed else 190 if current else 72)
+            size = 4.2 if current else 3.2
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(tone)
+            painter.drawRect(QRectF(x - size / 2, y - size / 2, size, size))
 
         text = self.format() or f"{self.value()}/{maximum}"
         pixel = f"PATH {self.value():02d}/{maximum:02d}"
@@ -610,7 +517,7 @@ class _LessonProgressRail(QFrame):
         painter.setFont(_mono_font(8, QFont.Weight.DemiBold))
         painter.setPen(QColor(theme.FG_DIM))
         painter.drawText(
-            QRectF(rect.left() + 76, rect.top() + 2, rect.width() - 126, 14),
+            QRectF(rect.left() + 76, rect.top() + 2, rect.width() - 88, 14),
             Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
             text,
         )
@@ -1070,7 +977,7 @@ class _LessonRouteRow(QFrame):
         self.update()
 
     def uses_route_command_scan(self) -> bool:
-        return True
+        return False
 
     def uses_lesson_waypoint_lane(self) -> bool:
         return False
@@ -1150,68 +1057,23 @@ class _LessonRouteRow(QFrame):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-        status_label, tone = _STATUS_ROW_SPEC.get(self.spec.status, _STATUS_ROW_SPEC["pending"])
-        _ = status_label
-        _ = tone
-
         engaged = self._active or self._hover or self.hasFocus()
         if engaged:
             field = QLinearGradient(rect.topLeft(), rect.bottomRight())
-            field.setColorAt(0.0, QColor(255, 255, 255, 8 if self._active else 4))
-            field.setColorAt(0.42, QColor(214, 232, 238, 5 if self._active else 2))
-            field.setColorAt(1.0, QColor(0, 0, 0, 36 if self._active else 22))
+            field.setColorAt(0.0, QColor(140, 183, 210, 9 if self._active else 4))
+            field.setColorAt(0.42, QColor(255, 255, 255, 3 if self._active else 1))
+            field.setColorAt(1.0, QColor(0, 0, 0, 22))
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QBrush(field))
             painter.drawRect(rect.adjusted(0.5, 0.5, -0.5, -0.5))
-            edge = QLinearGradient(QPointF(rect.left() + 10.0, rect.top()), QPointF(rect.right() - 10.0, rect.top()))
-            edge.setColorAt(0.0, QColor(255, 255, 255, 0))
-            edge.setColorAt(0.32, QColor(255, 255, 255, 20 if self._active else 10))
-            edge.setColorAt(0.72, QColor(214, 232, 238, 16 if self._active else 7))
-            edge.setColorAt(1.0, QColor(255, 255, 255, 0))
-            painter.setPen(QPen(QBrush(edge), 0.56))
-            painter.drawLine(QPointF(rect.left() + 10, rect.top() + 0.7), QPointF(rect.right() - 10, rect.top() + 0.7))
-            lower = QLinearGradient(QPointF(rect.left() + 10.0, rect.bottom()), QPointF(rect.right() - 10.0, rect.bottom()))
-            lower.setColorAt(0.0, QColor(255, 255, 255, 0))
-            lower.setColorAt(0.38, QColor(255, 255, 255, 7 if self._active else 4))
-            lower.setColorAt(0.76, QColor(214, 232, 238, 9 if self._active else 3))
-            lower.setColorAt(1.0, QColor(255, 255, 255, 0))
-            painter.setPen(QPen(QBrush(lower), 0.48))
-            painter.drawLine(QPointF(rect.left() + 10, rect.bottom() - 0.7), QPointF(rect.right() - 10, rect.bottom() - 0.7))
-        else:
-            top_line = QLinearGradient(QPointF(rect.left() + 8, rect.top()), QPointF(rect.right() - 8, rect.top()))
-            top_line.setColorAt(0.0, QColor(255, 255, 255, 0))
-            top_line.setColorAt(0.32, QColor(255, 255, 255, 2))
-            top_line.setColorAt(0.84, QColor(255, 255, 255, 4))
-            top_line.setColorAt(1.0, QColor(255, 255, 255, 0))
-            painter.setPen(QPen(QBrush(top_line), 0.48))
-            painter.drawLine(QPointF(rect.left() + 8, rect.top() + 0.6), QPointF(rect.right() - 8, rect.top() + 0.6))
-            painter.drawLine(QPointF(rect.left() + 8, rect.bottom() - 0.6), QPointF(rect.right() - 8, rect.bottom() - 0.6))
+        if self._active:
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(theme.ACCENT))
+            painter.drawRect(QRectF(rect.left(), rect.top() + 18, 2.0, rect.height() - 36))
         if self.hasFocus():
             painter.setBrush(Qt.BrushStyle.NoBrush)
             painter.setPen(QPen(QColor(theme.FOCUS_RING), 1.0))
             painter.drawRect(rect.adjusted(1, 1, -1, -1))
-
-        rail_left = rect.left() + 56
-        rail_right = rect.right() - 24
-        rail_y = rect.bottom() - 8
-        painter.setBrush(Qt.BrushStyle.NoBrush)
-        rail = QLinearGradient(QPointF(rail_left, rail_y), QPointF(rail_right, rail_y))
-        rail.setColorAt(0.0, QColor(255, 255, 255, 0))
-        rail.setColorAt(0.22, QColor(255, 255, 255, 8 if self._active else 3))
-        rail.setColorAt(0.78, QColor(174, 231, 255, 9 if self._active else 2))
-        rail.setColorAt(1.0, QColor(255, 255, 255, 0))
-        painter.setPen(QPen(QBrush(rail), 0.50))
-        painter.drawLine(QPointF(rail_left, rail_y), QPointF(rail_right, rail_y))
-        if self._active or self._hover:
-            sweep_x = rail_left + max(1.0, rail_right - rail_left) * self._phase
-            sweep = QLinearGradient(QPointF(max(rail_left, sweep_x - 32.0), rail_y), QPointF(sweep_x + 10.0, rail_y))
-            sweep.setColorAt(0.0, QColor(255, 255, 255, 0))
-            sweep.setColorAt(0.72, QColor(214, 232, 238, 38 if self._active else 22))
-            sweep.setColorAt(1.0, QColor(255, 255, 255, 0))
-            painter.setPen(QPen(QBrush(sweep), 0.68))
-            painter.drawLine(QPointF(max(rail_left, sweep_x - 32.0), rail_y), QPointF(sweep_x + 10.0, rail_y))
-            _paint_signal_pixel(painter, QPointF(sweep_x, rail_y), 1.45, QColor(214, 232, 238, 78 if self._active else 46))
-
         painter.end()
 
     def enterEvent(self, event):  # noqa: N802 - Qt override
@@ -1450,8 +1312,6 @@ class _DeepSeekLiveQueueRail(QFrame):
 
     def showEvent(self, event):  # noqa: N802 - Qt override
         super().showEvent(event)
-        if not theme.reduce_motion_enabled() and not self._timer.isActive():
-            self._timer.start()
 
     def hideEvent(self, event):  # noqa: N802 - Qt override
         if self._timer.isActive():
@@ -2192,8 +2052,6 @@ class CurriculumView(QWidget):
 
     def showEvent(self, event):  # noqa: N802 - Qt override
         super().showEvent(event)
-        if not theme.reduce_motion_enabled() and not self._timer.isActive():
-            self._timer.start()
 
     def hideEvent(self, event):  # noqa: N802 - Qt override
         if self._timer.isActive():
@@ -2216,12 +2074,10 @@ class CurriculumView(QWidget):
         rect = QRectF(self.rect())
         content = rect.adjusted(14, 10, -14, -14)
         self._paint_curriculum_black_field(painter, content)
-        self._paint_curriculum_route_plane(painter, content)
-        self._paint_curriculum_motion_accents(painter, content)
         painter.end()
 
     def uses_curriculum_route_plane(self) -> bool:
-        return True
+        return False
 
     def uses_curriculum_black_field(self) -> bool:
         return True
@@ -2230,13 +2086,13 @@ class CurriculumView(QWidget):
         return True
 
     def uses_low_power_motion_accents(self) -> bool:
-        return True
+        return False
 
     def uses_twinkling_star_specks(self) -> bool:
-        return True
+        return False
 
     def uses_rotating_wire_geometry(self) -> bool:
-        return True
+        return False
 
     def uses_quiet_curriculum_command_rows(self) -> bool:
         return True

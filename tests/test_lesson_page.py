@@ -24,6 +24,7 @@ def test_stepper_bar_checkpoint_states(monkeypatch) -> None:
         assert stepper._nodes[0]._port.accessibleName() == "复盘检查点端口 01"
         assert stepper._nodes[0]._port.uses_source_port()
         assert isinstance(stepper._progress, _StepperProgressAperture)
+        assert stepper._progress.isHidden()
         assert stepper._progress.accessibleName() == "复盘进度"
         assert stepper._progress.uses_source_ports()
         assert stepper._progress.uses_black_field_lumen()
@@ -162,7 +163,6 @@ def test_lesson_cockpit_uses_source_nodes(monkeypatch) -> None:
     from debrief.ui.lesson_page import (
         _LessonCockpit,
         _LessonObjectiveRunway,
-        _LessonSignalMap,
         _LessonSourceNode,
     )
 
@@ -187,18 +187,15 @@ def test_lesson_cockpit_uses_source_nodes(monkeypatch) -> None:
         assert cockpit.uses_quiet_lesson_workspace()
         assert not cockpit.uses_code_memory_backdrop()
         assert cockpit.uses_quiet_workspace_surface()
-        assert cockpit.uses_compact_route_map()
+        assert not cockpit.uses_compact_route_map()
         assert cockpit.minimumHeight() >= 334
-        assert isinstance(cockpit._signal_map, _LessonSignalMap)
-        assert cockpit._signal_map.uses_source_ports()
-        assert cockpit._signal_map.uses_black_field_grazing()
-        assert cockpit._signal_map.uses_black_field_lumen()
-        assert cockpit._signal_map._compact
+        assert not hasattr(cockpit, "_signal_map")
         assert isinstance(cockpit._objective_runway, _LessonObjectiveRunway)
         assert cockpit._objective_runway.accessibleName() == "复盘节点目标"
         assert cockpit._objective_runway.uses_source_ports()
+        assert cockpit._objective_runway.uses_segment_endpoint_language()
         assert cockpit._objective_runway.uses_objective_runway()
-        assert cockpit._objective_runway.uses_twinkling_star_specks()
+        assert not cockpit._objective_runway.uses_twinkling_star_specks()
         assert cockpit.uses_objective_runway()
         assert isinstance(cockpit._part_node, _LessonSourceNode)
         assert isinstance(cockpit._duration_node, _LessonSourceNode)
