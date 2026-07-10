@@ -45,7 +45,8 @@ def test_main_window_mounts_learning_pulse(monkeypatch, tmp_path) -> None:
 def test_main_window_mounts_app_navigation_rail(monkeypatch, tmp_path) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
-    from PySide6.QtWidgets import QApplication
+    from PySide6.QtCore import Qt
+    from PySide6.QtWidgets import QApplication, QScrollArea, QSizePolicy
 
     from debrief.data.config_store import ConfigManager
     from debrief.data.db import DB
@@ -63,6 +64,16 @@ def test_main_window_mounts_app_navigation_rail(monkeypatch, tmp_path) -> None:
     try:
         assert window._app_nav is not None
         assert window._app_nav.accessibleName() == "debrief 主导航"
+        assert isinstance(window._agent_page, QScrollArea)
+        assert window._agent_page.accessibleName() == "项目记忆滚动页面"
+        assert "可上下滚动" in window._agent_page.accessibleDescription()
+        assert window._agent_page.widget() is window._agent_view
+        assert window._agent_page.horizontalScrollBarPolicy() == Qt.ScrollBarPolicy.ScrollBarAlwaysOff
+        assert window._agent_page.verticalScrollBarPolicy() == Qt.ScrollBarPolicy.ScrollBarAsNeeded
+        assert window._stack.currentWidget() is window._agent_page
+        assert window.height() <= 900
+        assert window._agent_page.verticalScrollBar().maximum() > 0
+        assert window._stack.sizePolicy().verticalPolicy() == QSizePolicy.Policy.Ignored
         assert isinstance(window._shell_root, _AppShellRoot)
         assert window._shell_root._scene_key == "agent"
         assert window._shell_root.uses_preserved_agent_homepage_canvas()
@@ -90,7 +101,7 @@ def test_main_window_mounts_app_navigation_rail(monkeypatch, tmp_path) -> None:
         assert window._app_nav._buttons["agent"].isChecked()
 
         window._on_navigation_selected("split")
-        assert "先在" in window._status_label.text()
+        assert window._status_label.text() == "先在「项目记忆」选择项目，再打开代码复盘"
         assert window._app_nav._buttons["agent"].isChecked()
     finally:
         window.close()

@@ -64,12 +64,17 @@ def test_app_navigation_rail_switches_active_view(monkeypatch) -> None:
         assert all(button.uses_spacious_system_dock() for button in rail._buttons.values())
         assert all(button.uses_balanced_system_dock() for button in rail._buttons.values())
         assert all(button.uses_cursor_scale_micro_symbols() for button in rail._buttons.values())
-        assert rail._buttons["agent"].uses_source_aperture()
+        assert all(button.uses_always_visible_route_label() for button in rail._buttons.values())
+        assert all(button.uses_lucide_glyph() for button in rail._buttons.values())
         assert rail._buttons["curriculum"].icon().isNull()
         assert 112 <= rail.minimumHeight() <= 136
         assert 50 <= rail._strip.height() <= 58
-        assert 118 <= rail._buttons["agent"].width() <= 130
-        assert 70 <= rail._buttons["agent"].height() <= 80
+        assert rail._strip.isHidden()
+        rail.resize(1200, 152)
+        app.processEvents()
+        assert 144 <= rail._buttons["agent"].width() <= 152
+        assert 88 <= rail._buttons["agent"].height() <= 96
+        assert rail._buttons["agent"].text() == "项目记忆"
         assert rail._buttons["split"].text() == "代码复盘"
         assert rail._buttons["curriculum"].text() == "复盘路线"
         assert rail._buttons["knowledge"].text() == "概念账本"
@@ -103,7 +108,7 @@ def test_app_navigation_rail_source_ports_do_not_use_round_visual_language() -> 
 
     assert "_paint_signal_pixel" in source
     assert "_paint_route_port" in source
-    assert "_paint_view_glyph" in source
+    assert "_paint_view_glyph" not in source
     assert "_paint_twinkling_star_specks" in source
     assert "_paint_rotating_wire_geometry" in source
     assert "_paint_black_field_lumen" in source
@@ -131,6 +136,9 @@ def test_app_navigation_rail_source_ports_do_not_use_round_visual_language() -> 
     assert "uses_spacious_system_dock" in source
     assert "uses_balanced_system_dock" in source
     assert "uses_cursor_scale_micro_symbols" in source
+    assert "uses_always_visible_route_label" in source
+    assert "uses_lucide_glyph" in source
+    assert "load_pixmap" in source
     assert "_paint_system_dock_light_path" in source
     assert "uses_dynamic_brand_mark" in source
     assert "uses_source_ports" in source

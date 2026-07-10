@@ -49,3 +49,24 @@ def test_icon_loader_fallbacks_avoid_round_visual_language() -> None:
     assert "glow" not in source
     assert "orbit" not in source
     assert "轨道" not in source
+
+
+def test_navigation_lucide_assets_render_from_repository(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.icon_loader import load_pixmap
+
+    app = QApplication.instance() or QApplication([])
+    icon_dir = Path("assets/icons")
+    names = ["folder-code", "route", "code-xml", "network", "calendar-days"]
+
+    for name in names:
+        assert (icon_dir / f"{name}.svg").is_file()
+        image = load_pixmap(name, 24, "#F3F1EA").toImage()
+        visible = sum(
+            image.pixelColor(x, y).alpha() > 0
+            for y in range(image.height())
+            for x in range(image.width())
+        )
+        assert visible > 24, name

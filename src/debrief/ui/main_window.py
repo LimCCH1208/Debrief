@@ -10,8 +10,8 @@ from pathlib import Path
 from PySide6.QtCore import QEasingCurve, QPointF, QPropertyAnimation, QRectF, Qt, QThread, QTimer
 from PySide6.QtGui import QBrush, QColor, QDragEnterEvent, QDropEvent, QFont, QLinearGradient, QPainter, QPen
 from PySide6.QtWidgets import (
-    QGraphicsOpacityEffect, QMainWindow, QSplitter, QStackedWidget, QVBoxLayout,
-    QWidget,
+    QFrame, QGraphicsOpacityEffect, QMainWindow, QScrollArea, QSplitter,
+    QSizePolicy, QStackedWidget, QVBoxLayout, QWidget,
 )
 from loguru import logger
 
@@ -240,6 +240,8 @@ class MainWindow(QMainWindow):
         shell_layout.addWidget(self._shell_commands)
 
         self._stack = QStackedWidget()
+        self._stack.setMinimumSize(0, 0)
+        self._stack.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Ignored)
         shell_layout.addWidget(self._stack, 1)
 
         self._app_nav = AppNavigationRail()
@@ -249,7 +251,21 @@ class MainWindow(QMainWindow):
         self._agent_view = AgentDiscoveryView()
         self._agent_view.project_selected.connect(self._import_ctrl.on_agent_project_selected)
         self._agent_view.session_unavailable.connect(self._import_ctrl.on_session_unavailable)
-        self._stack.addWidget(self._agent_view)
+        self._agent_page = QScrollArea()
+        self._agent_page.setObjectName("AgentMemoryPage")
+        self._agent_page.setAccessibleName("项目记忆滚动页面")
+        self._agent_page.setAccessibleDescription("项目记忆内容可上下滚动浏览")
+        self._agent_page.setWidgetResizable(True)
+        self._agent_page.setFrameShape(QFrame.Shape.NoFrame)
+        self._agent_page.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self._agent_page.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        self._agent_page.setStyleSheet(
+            "QScrollArea#AgentMemoryPage { background: transparent; border: none; }"
+            "QScrollArea#AgentMemoryPage > QWidget > QWidget { background: transparent; }"
+        )
+        self._agent_page.viewport().setStyleSheet("background: transparent;")
+        self._agent_page.setWidget(self._agent_view)
+        self._stack.addWidget(self._agent_page)
 
         self._split_view = self._build_split_view()
         self._stack.addWidget(self._split_view)
@@ -280,10 +296,10 @@ class MainWindow(QMainWindow):
         # 异步扫 agent 填卡片 (启动一瞬别卡)
         QTimer.singleShot(50, self._refresh_agents)
 
-        # 启动总显示 agent 选择页 — 让用户每次都从「找老师」入口走起.
+        # 启动显示项目记忆入口，历史项目仍由 agent 来源分组呈现.
         # 历史项目通过 agent_view 的 5 张卡片 + 列表能直接找到, 不丢失.
-        self._stack.setCurrentWidget(self._agent_view)
-        self._sync_navigation_for_widget(self._agent_view)
+        self._stack.setCurrentWidget(self._agent_page)
+        self._sync_navigation_for_widget(self._agent_page)
 
         # --- shell footer ---
         self._shell_floor = ShellStatusFloor()
@@ -508,7 +524,10 @@ class MainWindow(QMainWindow):
             self._app_nav.set_project_context(self._project_root.name)
         else:
             self._app_nav.set_project_context(None)
-        if widget is getattr(self, "_agent_view", None):
+        if widget in (
+            getattr(self, "_agent_page", None),
+            getattr(self, "_agent_view", None),
+        ):
             self._app_nav.set_current("agent")
             self._shell_root.set_scene_key("agent")
         elif widget is getattr(self, "_curriculum_view", None):
@@ -581,11 +600,11 @@ class MainWindow(QMainWindow):
         self._agent_view.apply_taglines({path: tagline})
 
     def _show_agent_view(self) -> None:
-        self._show_page(self._agent_view)
+        self._show_page(self._agent_page)
 
     def _show_split_view(self) -> None:
         if self._project_id is None:
-            self._status_label.setText("先在「我的 agent」选个项目, 再切代码面板")
+            self._status_label.setText("先在「项目记忆」选择项目，再打开代码复盘")
             self._sync_navigation_for_widget(self._stack.currentWidget())
             return
         self._show_page(self._split_view)

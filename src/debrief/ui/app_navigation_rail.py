@@ -3,11 +3,12 @@ from __future__ import annotations
 
 import math
 
-from PySide6.QtCore import QPointF, QRectF, Qt, QTimer, Signal
+from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QBrush, QColor, QFont, QLinearGradient, QPainter, QPen
 from PySide6.QtWidgets import QButtonGroup, QFrame, QHBoxLayout, QLabel, QSizePolicy, QToolButton, QWidget
 
 from . import theme
+from .icon_loader import load_pixmap
 from .visual_helpers import (
     paint_black_field_lumen as _paint_black_field_lumen,
     paint_rotating_wire_geometry as _paint_rotating_wire_geometry,
@@ -16,11 +17,11 @@ from .visual_helpers import (
 
 
 _VIEWS = (
-    ("agent", "Agent", "robot", "项目记忆"),
-    ("curriculum", "复盘路线", "book", "复盘路线"),
-    ("split", "代码复盘", "ask", "代码证据"),
-    ("knowledge", "概念账本", "git-compare", "概念账本"),
-    ("calendar", "复盘轨迹", "clock-3", "复盘轨迹"),
+    ("agent", "项目记忆", "folder-code", "项目记忆"),
+    ("curriculum", "复盘路线", "route", "复盘路线"),
+    ("split", "代码复盘", "code-xml", "代码证据"),
+    ("knowledge", "概念账本", "network", "概念账本"),
+    ("calendar", "复盘轨迹", "calendar-days", "复盘轨迹"),
 )
 
 _VIEW_COORDS = {
@@ -416,10 +417,10 @@ class _NavigationSignalStrip(QFrame):
 class _NavIconButton(QToolButton):
     """Transparent source-port button for the global command runway."""
 
-    def __init__(self, key: str, route_label: str, parent: QWidget | None = None):
+    def __init__(self, key: str, glyph_name: str, parent: QWidget | None = None):
         super().__init__(parent)
         self._key = key
-        self._route_label = route_label
+        self._glyph_name = glyph_name
         self._route_index, self._route_code = _VIEW_COORDS.get(key, ("00", "SRC"))
         self._phase = 0.0
 
@@ -427,14 +428,14 @@ class _NavIconButton(QToolButton):
         self._phase = phase % 1.0
         self.update()
 
+    def sizeHint(self) -> QSize:  # noqa: N802 - Qt override
+        return QSize(148, 92)
+
     def uses_source_port(self) -> bool:
         return True
 
     def uses_source_glyph(self) -> bool:
         return True
-
-    def uses_source_aperture(self) -> bool:
-        return self._key == "agent"
 
     def uses_route_coordinate_cell(self) -> bool:
         return True
@@ -469,6 +470,12 @@ class _NavIconButton(QToolButton):
     def uses_cursor_scale_micro_symbols(self) -> bool:
         return True
 
+    def uses_always_visible_route_label(self) -> bool:
+        return True
+
+    def uses_lucide_glyph(self) -> bool:
+        return True
+
     def paintEvent(self, event):  # noqa: N802 - Qt override
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
@@ -491,23 +498,13 @@ class _NavIconButton(QToolButton):
                 signal_alpha=2 if checked else 1,
             )
 
-        port = QRectF(cell.left() + 13.0, cell.top() + 16.0, 22.0, 18.0)
-        if self.uses_source_aperture():
-            self._paint_source_port(
-                painter,
-                port.adjusted(2.5, 1.5, -2.5, -1.5),
-                checked=checked,
-                hover=hover or focused,
-                breath=breath,
-            )
-        else:
-            self._paint_view_glyph(
-                painter,
-                port.adjusted(2.5, 1.5, -2.5, -1.5),
-                checked=checked,
-                hover=hover or focused,
-                breath=breath,
-            )
+        port = QRectF(cell.center().x() - 13.0, cell.top() + 22.0, 26.0, 22.0)
+        glyph_color = theme.FG if checked else theme.FG_DIM
+        glyph = load_pixmap(self._glyph_name, 22, glyph_color)
+        painter.save()
+        painter.setOpacity(0.90 if checked else 0.64 if hover or focused else 0.44)
+        painter.drawPixmap(port.toRect(), glyph)
+        painter.restore()
 
         self._paint_route_text(painter, cell, checked=checked, hover=hover or focused)
 
@@ -601,168 +598,42 @@ class _NavIconButton(QToolButton):
         mono = theme.FONT_MONO.split(",")[0].strip(' "')
         index_font = QFont()
         index_font.setFamily(mono)
-        index_font.setPointSize(6)
+        index_font.setPointSize(7)
         index_font.setBold(True)
         painter.setFont(index_font)
-        painter.setPen(QColor(246, 248, 250, 92 if checked else 46 if hover else 28))
+        painter.setPen(QColor(246, 248, 250, 108 if checked else 62 if hover else 42))
         painter.drawText(
-            QRectF(rect.left() + 11.0, rect.top() + 6.0, 28.0, 11.0),
+            QRectF(rect.left() + 12.0, rect.top() + 7.0, 32.0, 12.0),
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
             self._route_index,
         )
 
         code_font = QFont()
         code_font.setFamily(mono)
-        code_font.setPointSize(8)
+        code_font.setPointSize(7)
         code_font.setBold(True)
         painter.setFont(code_font)
-        painter.setPen(QColor(246, 248, 250, 166 if checked else 94 if hover else 66))
+        painter.setPen(QColor(246, 248, 250, 148 if checked else 90 if hover else 62))
         painter.drawText(
-            QRectF(rect.left() + 45.0, rect.top() + 21.0, rect.width() - 53.0, 14.0),
-            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+            QRectF(rect.right() - 48.0, rect.top() + 7.0, 36.0, 12.0),
+            Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
             self._route_code,
         )
 
-        if not (checked or hover):
-            return
-
         label_font = QFont()
         label_font.setFamily(theme.FONT_UI.split(",")[0].strip(' "'))
-        label_font.setPointSize(8)
-        label_font.setBold(True)
+        label_font.setPointSize(10)
+        label_font.setWeight(QFont.Weight.DemiBold if checked else QFont.Weight.Medium)
         painter.setFont(label_font)
-        painter.setPen(QColor(186, 194, 202, 98 if checked else 60))
+        painter.setPen(QColor(242, 244, 246, 226 if checked else 166 if hover else 128))
         painter.drawText(
-            QRectF(rect.left() + 45.0, rect.top() + 45.0, rect.width() - 53.0, 13.0),
-            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
-            self._route_label,
+            QRectF(rect.left() + 10.0, rect.bottom() - 31.0, rect.width() - 20.0, 18.0),
+            Qt.AlignmentFlag.AlignCenter,
+            self.text(),
         )
-
-    def _paint_source_port(
-        self,
-        painter: QPainter,
-        port: QRectF,
-        *,
-        checked: bool,
-        hover: bool,
-        breath: float,
-    ) -> None:
-        """Draw the same source-port language used by the agent source cells."""
-        intensity = 0.66 if checked else (0.42 if hover else 0.26)
-        center = port.center()
-        painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(QPen(QColor(246, 248, 250, int(7 + intensity * 24)), 0.26))
-        painter.drawLine(QPointF(port.left(), port.center().y()), QPointF(port.right(), port.center().y()))
-        painter.drawLine(QPointF(port.center().x(), port.top()), QPointF(port.center().x(), port.bottom()))
-
-        nodes = (
-            QPointF(port.left() + 2.0, port.top() + 3.0),
-            QPointF(port.right() - 2.5, port.top() + 4.2),
-            QPointF(port.right() - 3.6, port.bottom() - 2.6),
-            QPointF(port.left() + 3.2, port.bottom() - 3.8),
-        )
-        hot = QColor(246, 248, 250, int(46 + intensity * 52))
-        dim = QColor(246, 248, 250, int(18 + intensity * 30))
-        ghost = QColor(246, 248, 250, int(7 + intensity * 18))
-        painter.setPen(QPen(ghost, 0.26))
-        for index, node in enumerate(nodes):
-            painter.drawLine(center, node)
-            painter.drawLine(node, nodes[(index + 1) % len(nodes)])
-        painter.setPen(QPen(hot, 0.32))
-        painter.drawLine(QPointF(center.x() - 1.7, center.y()), QPointF(center.x() + 1.7, center.y()))
-        painter.drawLine(QPointF(center.x(), center.y() - 1.6), QPointF(center.x(), center.y() + 1.6))
-
-        active_node = int((self._phase + 0.08) * len(nodes)) % len(nodes)
-        for index, node in enumerate(nodes):
-            painter.setPen(QPen(hot if index == active_node and checked else dim, 0.34))
-            size = 1.15 if index == active_node and checked else 0.88
-            painter.drawRect(QRectF(node.x() - size / 2, node.y() - size / 2, size, size))
-
-        if checked:
-            signal_x = port.left() + 1.0 + (port.width() - 2.0) * self._phase
-            signal = QPointF(signal_x, port.top() + 1.2 + (1.0 - breath) * 2.0)
-            painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(248, 250, 252, 42 + int(8 * breath)))
-            painter.drawRect(QRectF(signal.x() - 0.45, signal.y() - 0.45, 0.9, 0.9))
-
-    def _paint_view_glyph(
-        self,
-        painter: QPainter,
-        rect: QRectF,
-        *,
-        checked: bool,
-        hover: bool,
-        breath: float,
-    ) -> None:
-        alpha = 82 if checked else 52 if hover else 28
-        hot = QColor(246, 248, 250, alpha)
-        dim = QColor(174, 231, 255, 13 if checked else 6)
-        painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(QPen(hot, 0.34))
-
-        if self._key == "curriculum":
-            painter.drawLine(QPointF(rect.left(), rect.top()), QPointF(rect.left(), rect.bottom()))
-            painter.drawLine(QPointF(rect.left() + 3, rect.top() + 1), QPointF(rect.right(), rect.top() + 1))
-            painter.drawLine(QPointF(rect.left() + 3, rect.center().y()), QPointF(rect.right() - 1, rect.center().y()))
-            painter.drawLine(QPointF(rect.left() + 3, rect.bottom() - 1), QPointF(rect.right(), rect.bottom() - 1))
-            painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(dim)
-            painter.drawRect(QRectF(rect.right() - 2.0, rect.top() + 0.5, 1.4, 1.4))
-            painter.drawRect(QRectF(rect.right() - 4.5, rect.center().y() - 0.7, 1.4, 1.4))
-            return
-
-        if self._key == "split":
-            mid = rect.center()
-            painter.drawLine(QPointF(rect.left(), rect.top() + 2), QPointF(mid.x() - 2, mid.y()))
-            painter.drawLine(QPointF(rect.left(), rect.bottom() - 2), QPointF(mid.x() - 2, mid.y()))
-            painter.drawLine(QPointF(rect.right(), rect.top() + 2), QPointF(mid.x() + 2, mid.y()))
-            painter.drawLine(QPointF(rect.right(), rect.bottom() - 2), QPointF(mid.x() + 2, mid.y()))
-            painter.setPen(QPen(dim, 0.28))
-            painter.drawLine(QPointF(mid.x(), rect.top()), QPointF(mid.x(), rect.bottom()))
-            return
-
-        if self._key == "knowledge":
-            center = rect.center()
-            nodes = (
-                QPointF(rect.left() + 1.0, rect.top() + 1.0),
-                QPointF(rect.right() - 1.0, rect.top() + 2.0),
-                QPointF(rect.right() - 2.0, rect.bottom() - 1.0),
-                QPointF(rect.left() + 2.0, rect.bottom() - 2.0),
-            )
-            painter.setPen(QPen(dim, 0.26))
-            for node in nodes:
-                painter.drawLine(center, node)
-            painter.setPen(QPen(hot, 0.32))
-            painter.drawLine(QPointF(center.x(), rect.top()), QPointF(center.x(), rect.bottom()))
-            painter.drawLine(QPointF(rect.left(), center.y()), QPointF(rect.right(), center.y()))
-            painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(hot)
-            active = int((self._phase + 0.12) * len(nodes)) % len(nodes)
-            for index, node in enumerate(nodes):
-                size = 1.35 if checked and index == active else 0.95
-                painter.drawRect(QRectF(node.x() - size / 2, node.y() - size / 2, size, size))
-            return
-
-        if self._key == "calendar":
-            painter.drawRect(rect.adjusted(0.4, 1.0, -0.4, -0.4))
-            painter.drawLine(
-                QPointF(rect.left() + 1.0, rect.top() + 4.0),
-                QPointF(rect.right() - 1.0, rect.top() + 4.0),
-            )
-            painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(hot)
-            for row in range(2):
-                for col in range(3):
-                    x = rect.left() + 2.2 + col * 3.4
-                    y = rect.top() + 6.1 + row * 3.0
-                    painter.drawRect(QRectF(x, y, 0.95, 0.95))
-            if checked:
-                painter.setBrush(QColor(214, 232, 238, 34 + int(8 * breath)))
-                painter.drawRect(QRectF(rect.right() - 2.2, rect.bottom() - 1.7, 0.9, 0.9))
-
 
 class AppNavigationRail(QFrame):
-    """Compact first-class navigation for the main desktop shell."""
+    """Readable first-class navigation for the main desktop shell."""
 
     view_selected = Signal(str)
 
@@ -779,8 +650,8 @@ class AppNavigationRail(QFrame):
         self.setAccessibleDescription(
             "底部 source-port 命令导航: 项目记忆、复盘路线、代码证据、概念账本和复盘轨迹"
         )
-        self.setMinimumHeight(116)
-        self.setMaximumHeight(132)
+        self.setMinimumHeight(136)
+        self.setMaximumHeight(152)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self.setStyleSheet(
             "QFrame#AppNavigationRail { background: transparent; border: none; }"
@@ -788,8 +659,8 @@ class AppNavigationRail(QFrame):
         )
 
         layout = QHBoxLayout(self)
-        layout.setContentsMargins(32, 18, 32, 18)
-        layout.setSpacing(15)
+        layout.setContentsMargins(28, 16, 28, 16)
+        layout.setSpacing(10)
 
         brand = QFrame()
         brand.setObjectName("AppNavBrand")
@@ -809,25 +680,26 @@ class AppNavigationRail(QFrame):
         copy_layout.setSpacing(10)
         title = QLabel("debrief")
         title.setStyleSheet(
-            f"color: {theme.FG}; font-size: 14px; font-weight: 760; "
+            f"color: {theme.FG}; font-size: 15px; font-weight: 760; "
             f"letter-spacing: 0px; font-family: {theme.FONT_UI};"
         )
         self._context_label = QLabel("项目复盘")
         self._context_label.setStyleSheet(
-            f"color: {_NODE_DIM}; font-size: 10px; font-weight: 620; font-family: {theme.FONT_MONO};"
+            f"color: {_NODE_DIM}; font-size: 11px; font-weight: 620; font-family: {theme.FONT_MONO};"
         )
         copy_layout.addWidget(title)
         copy_layout.addWidget(self._context_label)
         brand_layout.addWidget(copy)
         layout.addWidget(brand, 0)
 
-        layout.addSpacing(16)
+        layout.addSpacing(10)
         self._strip = _NavigationSignalStrip()
+        self._strip.hide()
         layout.addWidget(self._strip, 0, Qt.AlignmentFlag.AlignVCenter)
 
         self._group = QButtonGroup(self)
         self._group.setExclusive(True)
-        layout.addSpacing(14)
+        layout.addSpacing(4)
         for key, label, icon_name, tooltip in _VIEWS:
             button = self._make_button(key, label, icon_name, tooltip)
             self._buttons[key] = button
@@ -918,8 +790,8 @@ class AppNavigationRail(QFrame):
                 button.set_animation_phase(self._phase)
         self.update()
 
-    def _make_button(self, key: str, label: str, _glyph_name: str, tooltip: str) -> QToolButton:
-        button = _NavIconButton(key, tooltip)
+    def _make_button(self, key: str, label: str, glyph_name: str, tooltip: str) -> QToolButton:
+        button = _NavIconButton(key, glyph_name)
         button.setObjectName(f"AppNavButton_{key}")
         button.setText(label)
         button.setToolTip(tooltip)
@@ -927,7 +799,9 @@ class AppNavigationRail(QFrame):
         button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
         button.setCheckable(True)
         button.setCursor(Qt.CursorShape.PointingHandCursor)
-        button.setFixedSize(122, 74)
+        button.setMinimumSize(118, 92)
+        button.setMaximumSize(148, 92)
+        button.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         button.setStyleSheet(self._button_qss())
         button.clicked.connect(lambda _checked=False, view_key=key: self.view_selected.emit(view_key))
         return button
@@ -1118,8 +992,6 @@ class AppNavigationRail(QFrame):
         if lens.width() < 40 or lens.height() < 28:
             return
 
-        current = next((item for item in _VIEWS if item[0] == self._current_key), _VIEWS[0])
-        coord, code = _VIEW_COORDS.get(self._current_key, ("00", "SRC"))
         pulse = 0.5 + 0.5 * math.sin(self._phase * math.tau)
 
         painter.save()
@@ -1182,24 +1054,6 @@ class AppNavigationRail(QFrame):
             QColor(214, 232, 238, 20 + int(8 * pulse)),
         )
 
-        mono = theme.FONT_MONO.split(",")[0].strip(' "')
-        font = QFont()
-        font.setFamily(mono)
-        font.setPointSize(6)
-        font.setBold(True)
-        painter.setFont(font)
-        painter.setPen(QColor(246, 248, 250, 30 + int(10 * pulse)))
-        painter.drawText(
-            QRectF(lens.left() + 10.0, lens.top() + 6.0, 70.0, 10.0),
-            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
-            f"{coord} {code}",
-        )
-        painter.setPen(QColor(246, 248, 250, 24 + int(8 * pulse)))
-        painter.drawText(
-            QRectF(lens.right() - 92.0, lens.bottom() - 16.0, 82.0, 10.0),
-            Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
-            current[3].upper(),
-        )
         painter.restore()
 
     def _paint_system_dock_light_path(self, painter: QPainter, shell: QRectF) -> None:
@@ -1281,6 +1135,8 @@ class AppNavigationRail(QFrame):
             )
 
     def _paint_current_route_light_bridge(self, painter: QPainter, shell: QRectF) -> None:
+        if self._strip.isHidden():
+            return
         active_button = self._buttons.get(self._current_key)
         if active_button is None or active_button.isHidden():
             return
