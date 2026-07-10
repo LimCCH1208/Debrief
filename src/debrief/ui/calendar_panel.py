@@ -2245,6 +2245,175 @@ class _CalendarEmptyTrailState(QFrame):
         return True
 
 
+class _RecentReplayLedger(QFrame):
+    """Latest active replay days rendered as one quiet, clickable evidence ledger."""
+
+    day_clicked = Signal(str)
+    _MAX_ROWS = 4
+    _HEADER_H = 34.0
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._rows: list[dict] = []
+        self._hover_index = -1
+        self.setAccessibleName("近期复盘记录带")
+        self.setMinimumHeight(148)
+        self.setMaximumHeight(172)
+        self.setMouseTracking(True)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setStyleSheet("background: transparent;")
+
+    def set_activity(self, rows: list[dict]) -> None:
+        active_rows = [
+            dict(row)
+            for row in rows
+            if int(row.get("mc", 0) or 0) > 0
+            or int(row.get("sc", 0) or 0) > 0
+            or bool(row.get("has_summary"))
+        ]
+        self._rows = sorted(active_rows, key=lambda row: str(row.get("d") or ""), reverse=True)[: self._MAX_ROWS]
+        self._hover_index = -1
+        if self._rows:
+            dates = ", ".join(str(row.get("d") or "") for row in self._rows)
+            self.setAccessibleDescription(f"最近 {len(self._rows)} 个复盘日: {dates}")
+        else:
+            self.setAccessibleDescription("暂无近期复盘记录")
+        self.update()
+
+    def row_dates(self) -> list[str]:
+        return [str(row.get("d") or "") for row in self._rows]
+
+    def uses_segment_endpoint_language(self) -> bool:
+        return True
+
+    def _row_rect(self, index: int) -> QRectF:
+        available = max(1.0, self.height() - self._HEADER_H - 8.0)
+        row_h = available / max(1, self._MAX_ROWS)
+        return QRectF(0.0, self._HEADER_H + index * row_h, float(self.width()), row_h)
+
+    def _row_at(self, point: QPointF) -> int:
+        for index in range(len(self._rows)):
+            if self._row_rect(index).contains(point):
+                return index
+        return -1
+
+    def mouseMoveEvent(self, event: QMouseEvent) -> None:  # noqa: N802 - Qt override
+        index = self._row_at(event.position())
+        if index != self._hover_index:
+            self._hover_index = index
+            self.update()
+        super().mouseMoveEvent(event)
+
+    def leaveEvent(self, event) -> None:  # noqa: N802 - Qt override
+        if self._hover_index != -1:
+            self._hover_index = -1
+            self.update()
+        super().leaveEvent(event)
+
+    def mouseReleaseEvent(self, event: QMouseEvent) -> None:  # noqa: N802 - Qt override
+        if event.button() == Qt.MouseButton.LeftButton:
+            index = self._row_at(event.position())
+            if 0 <= index < len(self._rows):
+                self.day_clicked.emit(str(self._rows[index].get("d") or ""))
+                event.accept()
+                return
+        super().mouseReleaseEvent(event)
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+
+        _draw_pixel_text(
+            painter,
+            QPointF(rect.left() + 12.0, rect.top() + 10.0),
+            "RECENT REPLAY",
+            scale=1,
+            color=QColor(168, 176, 186, 172),
+        )
+        header_font = QFont(theme.FONT_UI.split(",")[0].strip(' "'), 8)
+        painter.setFont(header_font)
+        painter.setPen(QColor(theme.FG_FAINT))
+        painter.drawText(
+            QRectF(rect.left() + 132.0, rect.top() + 4.0, rect.width() - 144.0, 18.0),
+            Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft,
+            "最近完成或仍待整理的复盘日",
+        )
+        painter.setPen(QPen(QColor(255, 255, 255, 15), 0.6))
+        painter.drawLine(
+            QPointF(rect.left() + 12.0, self._HEADER_H - 2.0),
+            QPointF(rect.right() - 12.0, self._HEADER_H - 2.0),
+        )
+
+        max_messages = max((int(row.get("mc", 0) or 0) for row in self._rows), default=1)
+        date_font = QFont(theme.FONT_MONO.split(",")[0].strip(' "'), 9)
+        label_font = QFont(theme.FONT_UI.split(",")[0].strip(' "'), 8)
+        for index, row in enumerate(self._rows):
+            row_rect = self._row_rect(index).adjusted(12.0, 0.0, -12.0, 0.0)
+            hovered = index == self._hover_index
+            if hovered:
+                painter.fillRect(row_rect, QColor(255, 255, 255, 4))
+
+            line_y = row_rect.bottom() - 0.7
+            painter.setPen(QPen(QColor(255, 255, 255, 13 if hovered else 7), 0.5))
+            painter.drawLine(QPointF(row_rect.left(), line_y), QPointF(row_rect.right(), line_y))
+
+            day = str(row.get("d") or "")
+            messages = int(row.get("mc", 0) or 0)
+            sessions = int(row.get("sc", 0) or 0)
+            has_summary = bool(row.get("has_summary"))
+
+            painter.setFont(date_font)
+            painter.setPen(QColor(theme.FG if index == 0 else theme.FG_DIM))
+            painter.drawText(
+                QRectF(row_rect.left(), row_rect.top(), row_rect.width() * 0.20, row_rect.height()),
+                Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft,
+                day,
+            )
+
+            painter.setFont(label_font)
+            painter.setPen(QColor(theme.FG_DIM))
+            painter.drawText(
+                QRectF(row_rect.left() + row_rect.width() * 0.21, row_rect.top(), row_rect.width() * 0.12, row_rect.height()),
+                Qt.AlignmentFlag.AlignCenter,
+                f"{messages} 条证据",
+            )
+
+            lane_left = row_rect.left() + row_rect.width() * 0.36
+            lane_right = row_rect.left() + row_rect.width() * 0.68
+            lane_y = row_rect.center().y()
+            painter.setPen(QPen(QColor(255, 255, 255, 15), 0.65))
+            painter.drawLine(QPointF(lane_left, lane_y), QPointF(lane_right, lane_y))
+            ratio = min(1.0, messages / max(1, max_messages))
+            active_right = lane_left + (lane_right - lane_left) * ratio
+            painter.setPen(QPen(QColor(theme.ACCENT if index == 0 else theme.FG_DIM), 0.9))
+            painter.drawLine(QPointF(lane_left, lane_y), QPointF(active_right, lane_y))
+            _paint_signal_pixel(
+                painter,
+                QPointF(active_right, lane_y),
+                3.2 if index == 0 else 2.4,
+                _alpha(theme.ACCENT if index == 0 else theme.FG_DIM, 176 if index == 0 else 92),
+            )
+
+            painter.setFont(label_font)
+            painter.setPen(QColor(theme.FG_DIM))
+            painter.drawText(
+                QRectF(row_rect.left() + row_rect.width() * 0.71, row_rect.top(), row_rect.width() * 0.12, row_rect.height()),
+                Qt.AlignmentFlag.AlignCenter,
+                f"{sessions} 个段落",
+            )
+            state_tone = QColor(theme.FG if has_summary else theme.FG_FAINT)
+            painter.setPen(state_tone)
+            painter.drawText(
+                QRectF(row_rect.left() + row_rect.width() * 0.84, row_rect.top(), row_rect.width() * 0.15, row_rect.height()),
+                Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight,
+                "已生成总结" if has_summary else "待生成总结",
+            )
+
+        painter.end()
+
+
 class CalendarPanel(QWidget):
     """日历视图 = 标题 + 热力图 + 提示行"""
     day_clicked = Signal(str)
@@ -2324,6 +2493,10 @@ class CalendarPanel(QWidget):
         self._insight.setContentsMargins(2, 0, 0, 0)
         self._insight.setStyleSheet(f"background: transparent; color: {theme.FG_FAINT}; font-size: 11px;")
         trail_layout.addWidget(self._insight)
+
+        self._recent_ledger = _RecentReplayLedger()
+        self._recent_ledger.day_clicked.connect(self.day_clicked.emit)
+        trail_layout.addWidget(self._recent_ledger)
         trail_layout.addStretch(1)
         layout.addWidget(self._trail_field, 1)
 
@@ -2472,6 +2645,7 @@ class CalendarPanel(QWidget):
     def set_activity(self, rows: list[dict]) -> None:
         self._signal_strip.set_activity(rows)
         self._heatmap.set_activity(rows)
+        self._recent_ledger.set_activity(rows)
         metrics = _calendar_metrics(rows)
         self._active_metric.set_value(str(metrics["active_days"]))
         self._session_metric.set_value(str(metrics["sessions"]))

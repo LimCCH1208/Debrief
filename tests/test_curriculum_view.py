@@ -118,8 +118,8 @@ def test_curriculum_sidebar_uses_repair_route_rows(monkeypatch) -> None:
         assert not current_row._node.uses_lesson_route_scanner()
         assert not current_row._node.uses_twinkling_star_specks()
         assert not current_row._node.uses_rotating_wire_geometry()
-        assert current_row.uses_pixel_title_language()
-        assert current_row._title.property("debriefPixelTitle") is True
+        assert not current_row.uses_pixel_title_language()
+        assert current_row._title.property("debriefInterfaceTitle") is True
         assert current_row._node._signature_code == "RTE"
         assert view._lesson_rows["l1"]._node._signature_code == "VAR"
         assert "复盘节点状态" in current_row._node.accessibleDescription()
@@ -411,8 +411,8 @@ def test_curriculum_lesson_error_uses_repair_route(monkeypatch) -> None:
         assert route.accessibleName() == "复盘节点恢复源线"
         assert route._status_node.text() == "复盘节点中断"
         assert route._status_node.accessibleName() == "复盘节点恢复状态源节点"
-        assert route._status_node.property("debriefPixelTitle") is True
-        assert route._title_label.property("debriefPixelTitle") is True
+        assert route._status_node.property("debriefInterfaceTitle") is True
+        assert route._title_label.property("debriefInterfaceTitle") is True
         assert isinstance(route._signal, _LessonRepairSignal)
         assert route._signal.accessibleName() == "复盘节点恢复源线"
         assert route._signal.uses_source_ports()

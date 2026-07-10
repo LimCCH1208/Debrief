@@ -32,3 +32,23 @@ def test_pixel_title_registers_cjk_face(monkeypatch) -> None:
         assert label.graphicsEffect().offset().y() == 0.0
     finally:
         label.close()
+
+
+def test_compact_cjk_title_uses_readable_interface_face(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtGui import QFont
+    from PySide6.QtWidgets import QApplication, QLabel
+
+    from debrief.ui.pixel_title import apply_pixel_title
+
+    app = QApplication.instance() or QApplication([])
+    label = QLabel("函数入口")
+    apply_pixel_title(label, 14)
+
+    try:
+        assert label.property("debriefPixelTitle") is False
+        assert label.property("debriefInterfaceTitle") is True
+        assert not label.font().family().startswith("Ark Pixel")
+        assert label.font().styleStrategy() == QFont.StyleStrategy.PreferAntialias
+    finally:
+        label.close()

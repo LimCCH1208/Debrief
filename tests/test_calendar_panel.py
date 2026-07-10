@@ -78,6 +78,8 @@ def test_calendar_panel_updates_replay_signal(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     monkeypatch.delenv("DEBRIEF_REDUCE_MOTION", raising=False)
     monkeypatch.delenv("QT_ACCESSIBILITY_REDUCE_MOTION", raising=False)
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
     from PySide6.QtWidgets import QApplication
 
     from debrief.ui.calendar_panel import CalendarPanel
@@ -89,6 +91,8 @@ def test_calendar_panel_updates_replay_signal(monkeypatch) -> None:
         {"d": "2026-07-03", "mc": 30, "sc": 3, "has_summary": False},
     ]
     panel.set_activity(rows)
+    opened_days: list[str] = []
+    panel.day_clicked.connect(opened_days.append)
     panel.resize(880, 520)
     panel.show()
     app.processEvents()
@@ -149,6 +153,16 @@ def test_calendar_panel_updates_replay_signal(monkeypatch) -> None:
         assert panel._heatmap.uses_quiet_replay_history_workspace()
         assert panel._heatmap._phase == 0.37
         assert panel._heatmap.accessibleDescription() == "2 个活跃复盘日, 1 个已生成总结"
+        assert panel._recent_ledger.accessibleName() == "近期复盘记录带"
+        assert panel._recent_ledger.uses_segment_endpoint_language()
+        assert panel._recent_ledger.row_dates() == ["2026-07-03", "2026-07-02"]
+        assert panel._recent_ledger.isVisible()
+        QTest.mouseClick(
+            panel._recent_ledger,
+            Qt.MouseButton.LeftButton,
+            pos=panel._recent_ledger._row_rect(0).center().toPoint(),
+        )
+        assert opened_days == ["2026-07-03"]
         assert max(panel._signal_strip._samples) == 30
         assert panel._signal_strip._metrics["peak_day"] == "2026-07-03"
         assert panel._active_metric._value.text() == "2"
@@ -181,6 +195,7 @@ def test_calendar_panel_empty_history_uses_replay_trail_state(monkeypatch) -> No
     try:
         assert panel._empty_trail.isVisible()
         assert not panel._trail_field.isVisible()
+        assert panel._recent_ledger.row_dates() == []
         assert panel._empty_tail.isVisible()
         assert not panel._signal_strip.isVisible()
         assert panel._empty_trail.accessibleName() == "复盘轨迹空状态"

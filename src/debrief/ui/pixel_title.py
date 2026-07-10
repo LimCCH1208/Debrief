@@ -1,4 +1,4 @@
-"""Shared pixel-title typography for Chinese and Latin interface headings."""
+"""Shared title typography for pixel protocol labels and readable CJK headings."""
 from __future__ import annotations
 
 import sys
@@ -13,6 +13,17 @@ from . import theme
 
 _FONT_FILENAME = "ark-pixel-16px-proportional-zh_cn.ttf"
 _FONT_FAMILY: str | None = None
+_CJK_PIXEL_MIN_SIZE = 18
+
+
+def _contains_cjk(text: str) -> bool:
+    return any("\u3400" <= char <= "\u9fff" for char in text)
+
+
+def _uses_pixel_face(text: str, point_size: int) -> bool:
+    # Compact CJK bitmap glyphs become visually noisy in dense teaching rows.
+    # Keep the pixel face for hero titles while preserving legibility below 18pt.
+    return not _contains_cjk(text) or point_size >= _CJK_PIXEL_MIN_SIZE
 
 
 def _font_candidates() -> list[Path]:
@@ -50,6 +61,16 @@ def pixel_title_font(point_size: int, weight: QFont.Weight = QFont.Weight.Normal
     return font
 
 
+def interface_title_font(point_size: int) -> QFont:
+    family = theme.FONT_UI.split(",")[0].strip(' "')
+    font = QFont(family, point_size)
+    font.setWeight(QFont.Weight.DemiBold)
+    font.setHintingPreference(QFont.HintingPreference.PreferDefaultHinting)
+    font.setStyleStrategy(QFont.StyleStrategy.PreferAntialias)
+    font.setLetterSpacing(QFont.SpacingType.AbsoluteSpacing, 0.0)
+    return font
+
+
 def apply_pixel_title(
     label: QLabel,
     point_size: int,
@@ -57,9 +78,11 @@ def apply_pixel_title(
     color: str = theme.FG,
     accent_light: bool = False,
 ) -> QLabel:
-    """Apply the title face while keeping explanatory copy in the system font."""
-    label.setFont(pixel_title_font(point_size))
-    label.setProperty("debriefPixelTitle", True)
+    """Use pixel type for machine labels and large CJK display headings."""
+    uses_pixel = _uses_pixel_face(label.text(), point_size)
+    label.setFont(pixel_title_font(point_size) if uses_pixel else interface_title_font(point_size))
+    label.setProperty("debriefPixelTitle", uses_pixel)
+    label.setProperty("debriefInterfaceTitle", not uses_pixel)
     label.setStyleSheet(f"color: {color}; background: transparent;")
     if accent_light:
         effect = QGraphicsDropShadowEffect(label)
@@ -82,13 +105,14 @@ def draw_pixel_title(
     alignment: Qt.AlignmentFlag = Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
     accent_light: bool = True,
 ) -> None:
-    """Draw a restrained two-pass pixel heading on custom-painted controls."""
+    """Draw a restrained title with a legible compact-CJK fallback."""
     painter.save()
-    painter.setRenderHint(QPainter.RenderHint.TextAntialiasing, False)
-    painter.setFont(pixel_title_font(point_size))
+    uses_pixel = _uses_pixel_face(text, point_size)
+    painter.setRenderHint(QPainter.RenderHint.TextAntialiasing, not uses_pixel)
+    painter.setFont(pixel_title_font(point_size) if uses_pixel else interface_title_font(point_size))
     # A hard offset makes small CJK bitmap glyphs look duplicated. Keep the
     # secondary edge only for Latin machine labels; Chinese titles stay crisp.
-    has_cjk = any("\u3400" <= char <= "\u9fff" for char in text)
+    has_cjk = _contains_cjk(text)
     if accent_light and not has_cjk:
         light = QColor(theme.ACCENT)
         light.setAlpha(38)
