@@ -278,21 +278,76 @@ def test_chat_panel_thinking_uses_replay_signal(monkeypatch) -> None:
         assert panel._thinking_signal.uses_rotating_wire_geometry()
         assert panel._thinking_signal.uses_quiet_replay_teaching_surface()
         assert panel._thinking_signal.uses_cursor_scale_micro_symbols()
+        assert panel._thinking_signal.uses_backend_progress_binding()
         assert panel._thinking_signal._trace.uses_source_ports()
         assert panel._thinking_signal._trace.uses_black_field_lumen()
         assert panel._thinking_signal._trace.uses_twinkling_star_specks()
         assert panel._thinking_signal._trace.uses_rotating_wire_geometry()
         assert panel._thinking_signal._trace.uses_quiet_replay_teaching_surface()
         assert panel._thinking_signal._trace.uses_cursor_scale_micro_symbols()
+        assert panel._thinking_signal._trace.uses_realtime_backend_queue()
         assert panel._thinking_signal._timer.isActive()
+
+        event = {
+            "task": "chat_replay",
+            "active_index": 2,
+            "title": "接收回复",
+            "message": "已接收 128 字符",
+            "chars": 128,
+            "queue": [
+                {"code": "01", "label": "整理上下文", "state": "done"},
+                {"code": "02", "label": "连接模型", "state": "done"},
+                {"code": "03", "label": "接收回复", "state": "active"},
+                {"code": "04", "label": "完成复盘", "state": "pending"},
+            ],
+        }
+        panel.apply_stream_progress(event)
+        app.processEvents()
+
+        assert panel.current_stream_progress() == event
+        assert panel._thinking_signal._trace.queue_snapshot()[2]["state"] == "active"
+        assert panel._thinking_signal._trace.queue_event_clock()["active_index"] == 2
+        assert panel._thinking_signal._trace.queue_event_clock()["chars"] == 128
 
         panel.append_assistant_chunk("解释内容")
         app.processEvents()
 
+        assert panel._thinking_signal.isVisible()
+        panel.append_assistant_done()
+        app.processEvents()
         assert not panel._thinking_signal.isVisible()
         assert not panel._thinking_signal._timer.isActive()
     finally:
         panel.close()
+
+
+def test_stream_worker_emits_backend_lifecycle_progress() -> None:
+    from debrief.ui.chat_panel import StreamWorker
+
+    async def build_stream():
+        yield "a" * 60
+        yield "b" * 60
+
+    worker = StreamWorker(build_stream)
+    events: list[dict] = []
+    chunks: list[str] = []
+    finished: list[str] = []
+    worker.progress.connect(events.append)
+    worker.chunk.connect(chunks.append)
+    worker.finished.connect(finished.append)
+
+    worker.run()
+
+    assert [event["active_index"] for event in events] == [0, 1, 2, 3]
+    assert events[2]["chars"] == 60
+    assert events[-1]["chars"] == 120
+    assert events[-1]["queue"][-1] == {
+        "code": "04",
+        "label": "完成复盘",
+        "state": "done",
+    }
+    assert chunks == ["a" * 60, "b" * 60]
+    assert finished == ["a" * 60 + "b" * 60]
 
 
 def test_chat_panel_replay_signal_uses_hard_source_trace_language() -> None:

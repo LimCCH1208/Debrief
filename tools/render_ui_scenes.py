@@ -507,6 +507,21 @@ def main() -> None:
     chat_generating = ChatPanel()
     chat_generating.set_current_context("src/debrief/app/workers.py", 144, "progress=self.progress.emit")
     chat_generating.append_assistant_start()
+    chat_generating.apply_stream_progress(
+        {
+            "task": "chat_replay",
+            "active_index": 2,
+            "title": "接收回复",
+            "message": "已接收 384 字符",
+            "chars": 384,
+            "queue": [
+                {"code": "01", "label": "整理上下文", "state": "done"},
+                {"code": "02", "label": "连接模型", "state": "done"},
+                {"code": "03", "label": "接收回复", "state": "active"},
+                {"code": "04", "label": "完成复盘", "state": "pending"},
+            ],
+        }
+    )
     render(app, chat_generating, "30-chat-generating.png", (820, 720))
 
     chat_error = ChatPanel()

@@ -30,20 +30,62 @@ from .visual_helpers import (
 class StreamWorker(QObject):
     """跑一次 LLM 流式调用的 QThread worker。"""
     chunk = Signal(str)
+    progress = Signal(object)
     finished = Signal(str)   # 完整文本
     failed = Signal(str)
+
+    _STAGES = ("整理上下文", "连接模型", "接收回复", "完成复盘")
 
     def __init__(self, build_stream: Callable):
         super().__init__()
         self._build = build_stream
+        self._chars = 0
+        self._reported_chars = 0
+
+    def _emit_progress(self, active_index: int, *, error: bool = False) -> None:
+        active_index = max(0, min(len(self._STAGES) - 1, int(active_index)))
+        queue = []
+        for index, label in enumerate(self._STAGES):
+            if error and index == active_index:
+                state = "error"
+            elif active_index == len(self._STAGES) - 1:
+                state = "done"
+            elif index < active_index:
+                state = "done"
+            elif index == active_index:
+                state = "active"
+            else:
+                state = "pending"
+            queue.append({"code": f"{index + 1:02d}", "label": label, "state": state})
+        title = self._STAGES[active_index]
+        message = "DeepSeek 流式连接中"
+        if active_index == 2:
+            message = f"已接收 {self._chars} 字符"
+        elif active_index == 3:
+            message = f"回复完成，共 {self._chars} 字符"
+        elif error:
+            message = "DeepSeek 连接中断"
+        self.progress.emit(
+            {
+                "task": "chat_replay",
+                "active_index": active_index,
+                "title": title,
+                "message": message,
+                "chars": self._chars,
+                "queue": queue,
+            }
+        )
 
     def run(self) -> None:
         loop = asyncio.new_event_loop()
         try:
             asyncio.set_event_loop(loop)
+            self._emit_progress(0)
             text = loop.run_until_complete(self._consume())
+            self._emit_progress(3)
             self.finished.emit(text)
         except Exception:
+            self._emit_progress(2 if self._chars else 1, error=True)
             self.failed.emit(traceback.format_exc())
         finally:
             try:
@@ -57,8 +99,13 @@ class StreamWorker(QObject):
 
     async def _consume(self) -> str:
         out: list[str] = []
+        self._emit_progress(1)
         async for chunk in self._build():
             out.append(chunk)
+            self._chars += len(chunk)
+            if self._reported_chars == 0 or self._chars - self._reported_chars >= 96:
+                self._reported_chars = self._chars
+                self._emit_progress(2)
             self.chunk.emit(chunk)
         return "".join(out)
 
@@ -1256,12 +1303,16 @@ class _ChatRepairLens(QWidget):
 class _ChatReplayTrace(QWidget):
     """Compact spatial signal for the replay generation state."""
 
-    _STAGES = ("证据", "线索", "复盘")
+    _STAGES = ("上下文", "模型", "回复", "完成")
 
     def __init__(self, parent=None):
         super().__init__(parent)
         self._phase = 0.0
         self._mode = "running"
+        self._active_index = 0
+        self._queue_rows: list[dict[str, str]] = []
+        self._queue_revision = 0
+        self._chars = 0
         self.setMinimumSize(168, 68)
         self.setAccessibleName("复盘生成信号图")
         self.setToolTip("代码证据、复盘线索和 AI 复盘正在连接")
@@ -1287,6 +1338,46 @@ class _ChatReplayTrace(QWidget):
 
     def uses_cursor_scale_micro_symbols(self) -> bool:
         return True
+
+    def uses_realtime_backend_queue(self) -> bool:
+        return True
+
+    def set_progress(self, event: dict | object) -> None:
+        if not isinstance(event, dict):
+            return
+        rows = []
+        for raw in event.get("queue") or []:
+            if not isinstance(raw, dict):
+                continue
+            rows.append(
+                {
+                    "code": str(raw.get("code") or f"{len(rows) + 1:02d}"),
+                    "label": str(raw.get("label") or "等待"),
+                    "state": str(raw.get("state") or "pending"),
+                }
+            )
+        if rows != self._queue_rows:
+            self._queue_revision += 1
+        self._queue_rows = rows
+        try:
+            self._active_index = max(0, min(max(0, len(rows or self._STAGES) - 1), int(event.get("active_index", 0))))
+        except (TypeError, ValueError):
+            self._active_index = 0
+        try:
+            self._chars = max(0, int(event.get("chars") or 0))
+        except (TypeError, ValueError):
+            self._chars = 0
+        self._mode = "error" if any(row["state"] == "error" for row in rows) else "running"
+        self.setAccessibleDescription(
+            f"DeepSeek 实时复盘队列: 第 {self._active_index + 1} 阶段; {self._chars} 字符; 事件 {self._queue_revision}"
+        )
+        self.update()
+
+    def queue_snapshot(self) -> list[dict[str, str]]:
+        return [dict(row) for row in self._queue_rows]
+
+    def queue_event_clock(self) -> dict[str, int]:
+        return {"revision": self._queue_revision, "active_index": self._active_index, "chars": self._chars}
 
     def set_state(self, mode: str, phase: float) -> None:
         self._mode = mode if mode in {"running", "error"} else "running"
@@ -1391,10 +1482,15 @@ class _ChatReplayTrace(QWidget):
             painter.setPen(QPen(QColor(255, 255, 255, 6), 0.38))
             painter.drawLine(QPointF(x, y1), QPointF(x, y2))
 
-        active_index = 1 if self._mode == "error" else int(self._phase * len(self._STAGES)) % len(self._STAGES)
+        rows = self._queue_rows or [
+            {"code": f"{index + 1:02d}", "label": label, "state": "active" if index == self._active_index else "pending"}
+            for index, label in enumerate(self._STAGES)
+        ]
+        active_index = max(0, min(len(rows) - 1, self._active_index))
         stage_y = floor.bottom() - 2
-        for index, label in enumerate(self._STAGES):
-            x = left + width * index / max(1, len(self._STAGES) - 1)
+        for index, row in enumerate(rows):
+            label = row["label"]
+            x = left + width * index / max(1, len(rows) - 1)
             active = index == active_index
             size = 10.8 if active else 8.4
             _paint_source_port(
@@ -1420,6 +1516,7 @@ class _ChatReplaySignal(QFrame):
         super().__init__(parent)
         self._phase = 0.0
         self._mode = "running"
+        self._generation_progress: dict = {}
         self._visibility_token = 0
         self.setObjectName("ChatReplaySignal")
         self.setAccessibleName("复盘生成状态")
@@ -1470,6 +1567,9 @@ class _ChatReplaySignal(QFrame):
     def uses_cursor_scale_micro_symbols(self) -> bool:
         return True
 
+    def uses_backend_progress_binding(self) -> bool:
+        return True
+
     def show_running(self, context_label: str | None = None) -> None:
         self._visibility_token += 1
         self._mode = "running"
@@ -1477,6 +1577,21 @@ class _ChatReplaySignal(QFrame):
         self._detail_label.setText("正在把当前代码证据、复盘线索和 AI 复盘接成一条可回放的学习路径。")
         self._meta_label.setText(f"{context_label or '代码证据'} · 证据 → 线索 → 复盘")
         self.setAccessibleDescription(self._detail_label.text())
+        initial = {
+            "task": "chat_replay",
+            "active_index": 0,
+            "title": "整理上下文",
+            "message": "正在整理当前代码证据与复盘线索",
+            "chars": 0,
+            "queue": [
+                {"code": "01", "label": "整理上下文", "state": "active"},
+                {"code": "02", "label": "连接模型", "state": "pending"},
+                {"code": "03", "label": "接收回复", "state": "pending"},
+                {"code": "04", "label": "完成复盘", "state": "pending"},
+            ],
+        }
+        self._generation_progress = initial
+        self._trace.set_progress(initial)
         self._trace.set_state(self._mode, self._phase)
         self.setVisible(True)
         if theme.reduce_motion_enabled():
@@ -1494,6 +1609,21 @@ class _ChatReplaySignal(QFrame):
         self._detail_label.setText(short_reason)
         self._meta_label.setText("上下文已保留 · 检查模型连接后可直接重试")
         self.setAccessibleDescription(f"复盘中断: {short_reason}")
+        error_event = {
+            "task": "chat_replay",
+            "active_index": 1,
+            "title": "连接中断",
+            "message": short_reason,
+            "chars": int(self._generation_progress.get("chars") or 0),
+            "queue": [
+                {"code": "01", "label": "整理上下文", "state": "done"},
+                {"code": "02", "label": "连接模型", "state": "error"},
+                {"code": "03", "label": "接收回复", "state": "pending"},
+                {"code": "04", "label": "完成复盘", "state": "pending"},
+            ],
+        }
+        self._generation_progress = error_event
+        self._trace.set_progress(error_event)
         self._trace.set_state(self._mode, 0.72)
         self.setVisible(True)
         if auto_hide_ms > 0:
@@ -1509,6 +1639,32 @@ class _ChatReplaySignal(QFrame):
         self._phase = phase % 1.0
         self._trace.set_state(self._mode, self._phase)
         self.update()
+
+    def apply_generation_progress(self, event: dict | object) -> None:
+        if not isinstance(event, dict) or event.get("task") != "chat_replay":
+            return
+        self._generation_progress = dict(event)
+        title = str(event.get("title") or "复盘生成中")
+        message = str(event.get("message") or "DeepSeek 正在处理当前复盘")
+        chars = int(event.get("chars") or 0)
+        self._mode = "error" if any(
+            isinstance(row, dict) and row.get("state") == "error"
+            for row in event.get("queue") or []
+        ) else "running"
+        self._title_label.setText(title)
+        self._detail_label.setText(message)
+        self._meta_label.setText(f"DeepSeek 实时事件 · {chars} 字符")
+        self.setAccessibleDescription(f"{title}: {message}")
+        self._trace.set_progress(event)
+        self._trace.set_state(self._mode, self._phase)
+        self.setVisible(True)
+        if theme.reduce_motion_enabled():
+            self._timer.stop()
+        elif not self._timer.isActive():
+            self._timer.start()
+
+    def current_generation_progress(self) -> dict:
+        return dict(self._generation_progress)
 
     def _advance(self) -> None:
         if theme.reduce_motion_enabled():
@@ -2023,6 +2179,12 @@ class ChatPanel(QWidget):
     def _show_thinking_failed(self, reason: str) -> None:
         self._thinking_signal.show_error(reason)
 
+    def apply_stream_progress(self, event: dict | object) -> None:
+        self._thinking_signal.apply_generation_progress(event)
+
+    def current_stream_progress(self) -> dict:
+        return self._thinking_signal.current_generation_progress()
+
     def _current_evidence_meta(self) -> str:
         if self._current_line:
             return f"绑定代码证据 · 第 {self._current_line} 行"
@@ -2119,9 +2281,6 @@ class ChatPanel(QWidget):
     def append_assistant_chunk(self, chunk: str) -> None:
         if not self._streaming or not chunk:
             return
-        # 第一个 chunk = 思考完, 关掉指示器
-        if not self._buffer:
-            self._stop_thinking_indicator()
         self._buffer.append(chunk)
         cur = self._assistant_response_cursor or self._view.textCursor()
         fmt = QTextCharFormat()
@@ -2243,6 +2402,7 @@ class ChatPanel(QWidget):
         self._worker = StreamWorker(build_stream)
         self._worker.moveToThread(self._thread)
         self._thread.started.connect(self._worker.run)
+        self._worker.progress.connect(self.apply_stream_progress)
         self._worker.chunk.connect(self.append_assistant_chunk)
         self._worker.finished.connect(self._on_stream_done)
         self._worker.failed.connect(self._on_stream_failed)
