@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "debrief"
 version = "0.1.0"
-description = "AI 时代野路子开发者的代码复盘平台 —— 不教，复盘"
+description = "为零基础 AI 开发者把代码与 Agent 轨迹整理成项目记忆和复盘路线"
 requires-python = ">=3.11"
 dependencies = [
     "PySide6>=6.6",
