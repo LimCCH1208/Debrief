@@ -97,13 +97,15 @@ def test_calendar_panel_updates_replay_signal(monkeypatch) -> None:
         assert panel.accessibleName() == "复盘轨迹页面"
         assert panel._signal_strip.accessibleName() == "复盘轨迹信号带"
         assert panel.uses_calendar_black_field()
-        assert panel.uses_calendar_motion_accents()
-        assert panel.uses_completion_aperture_signal()
-        assert panel.uses_black_field_lumen()
-        assert panel.uses_twinkling_star_specks()
-        assert panel.uses_rotating_wire_geometry()
+        assert not panel.uses_calendar_motion_accents()
+        assert not panel.uses_completion_aperture_signal()
+        assert not panel.uses_black_field_lumen()
+        assert not panel.uses_twinkling_star_specks()
+        assert not panel.uses_rotating_wire_geometry()
+        assert panel.uses_pixel_title_language()
+        assert panel._title.property("debriefPixelTitle") is True
         assert panel.uses_quiet_replay_history_workspace()
-        assert panel._ambient_timer.isActive()
+        assert not panel._ambient_timer.isActive()
         panel.set_animation_phase(0.37)
         assert panel._ambient_phase == 0.37
         assert panel._completion_aperture._phase == 0.37
@@ -111,18 +113,20 @@ def test_calendar_panel_updates_replay_signal(monkeypatch) -> None:
         assert panel._empty_trail._signal._phase == 0.37
         assert panel._completion_aperture.accessibleName() == "年度复盘完成度信号"
         assert panel._completion_aperture.uses_source_ports()
-        assert panel._completion_aperture.uses_completion_aperture_signal()
-        assert panel._completion_aperture.uses_black_field_lumen()
-        assert panel._completion_aperture.uses_twinkling_star_specks()
-        assert panel._completion_aperture.uses_rotating_wire_geometry()
+        assert not panel._completion_aperture.uses_completion_aperture_signal()
+        assert panel._completion_aperture.uses_segment_endpoint_language()
+        assert not panel._completion_aperture.uses_black_field_lumen()
+        assert not panel._completion_aperture.uses_twinkling_star_specks()
+        assert not panel._completion_aperture.uses_rotating_wire_geometry()
         assert panel._completion_aperture.uses_quiet_replay_history_workspace()
         assert "活跃 2/365 天" in panel._completion_aperture.accessibleDescription()
         assert "38 条证据片段" in panel._completion_aperture.accessibleDescription()
         assert panel._signal_strip.uses_source_ports()
-        assert panel._signal_strip.uses_evidence_cadence_scanner()
-        assert panel._signal_strip.uses_black_field_lumen()
-        assert panel._signal_strip.uses_twinkling_star_specks()
-        assert panel._signal_strip.uses_rotating_wire_geometry()
+        assert not panel._signal_strip.uses_evidence_cadence_scanner()
+        assert panel._signal_strip.uses_segment_endpoint_language()
+        assert not panel._signal_strip.uses_black_field_lumen()
+        assert not panel._signal_strip.uses_twinkling_star_specks()
+        assert not panel._signal_strip.uses_rotating_wire_geometry()
         assert panel._signal_strip.uses_quiet_replay_history_workspace()
         assert "38 条证据片段" in panel._signal_strip.accessibleDescription()
         assert panel._metric_rail.accessibleName() == "复盘摘要索引带"
@@ -133,13 +137,14 @@ def test_calendar_panel_updates_replay_signal(monkeypatch) -> None:
         assert "5 个复盘段落" in panel._metric_rail.accessibleDescription()
         assert panel._active_metric.uses_source_ports()
         assert panel._active_metric.uses_replay_coordinate()
+        assert panel._active_metric.uses_pixel_metric_marker()
         assert panel._active_metric.uses_quiet_replay_history_workspace()
         assert panel._active_metric.accessibleDescription() == "活跃天数: 2"
         assert panel._heatmap.accessibleName() == "复盘轨迹材料账本"
         assert panel._heatmap.uses_source_ports()
-        assert panel._heatmap.uses_black_field_lumen()
-        assert panel._heatmap.uses_twinkling_star_specks()
-        assert panel._heatmap.uses_rotating_wire_geometry()
+        assert not panel._heatmap.uses_black_field_lumen()
+        assert not panel._heatmap.uses_twinkling_star_specks()
+        assert not panel._heatmap.uses_rotating_wire_geometry()
         assert panel._heatmap.uses_quiet_replay_history_workspace()
         assert panel._heatmap._phase == 0.37
         assert panel._heatmap.accessibleDescription() == "2 个活跃复盘日, 1 个已生成总结"

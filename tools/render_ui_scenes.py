@@ -15,6 +15,8 @@ from PySide6.QtWidgets import QApplication, QWidget
 
 from debrief.data.config_store import ConfigManager
 from debrief.engine.curriculum_planner import CodeRef, Curriculum, LessonDetail, LessonSpec
+from debrief.ui.calendar_panel import CalendarPanel
+from debrief.ui.code_panel import CodePanel
 from debrief.ui.curriculum_view import CurriculumView
 from debrief.ui.import_issue_dialog import ProjectImportIssueDialog
 from debrief.ui.knowledge_tree_view import KnowledgeTreeView
@@ -22,7 +24,7 @@ from debrief.ui.lesson_page import LessonPage
 from debrief.ui.settings_dialog import SettingsDialog
 
 
-OUTPUT = Path("tools/test_reports/ui_audit/2026-07-10-segment-pass")
+OUTPUT = Path("tools/test_reports/ui_audit/2026-07-10-pixel-title-pass")
 
 
 def render(app: QApplication, widget: QWidget, name: str, size: tuple[int, int]) -> None:
@@ -173,6 +175,29 @@ def main() -> None:
     knowledge_narrow.load_data(_KnowledgeWindow())
     render(app, knowledge_narrow, "03b-concept-narrow.png", (1040, 760))
 
+    calendar = CalendarPanel()
+    calendar.set_activity(
+        [
+            {"d": "2026-07-05", "mc": 8, "sc": 2, "has_summary": True},
+            {"d": "2026-07-06", "mc": 18, "sc": 3, "has_summary": False},
+            {"d": "2026-07-08", "mc": 30, "sc": 4, "has_summary": True},
+            {"d": "2026-07-09", "mc": 12, "sc": 2, "has_summary": True},
+        ]
+    )
+    render(app, calendar, "04-calendar.png", (1180, 720))
+
+    with TemporaryDirectory() as project_dir:
+        project = Path(project_dir)
+        (project / "app.py").write_text(
+            "async def build_route(agent, project):\n"
+            "    trace = await agent.read_history(project)\n"
+            "    return trace.to_replay_route()\n",
+            encoding="utf-8",
+        )
+        code = CodePanel()
+        code.set_project(project)
+        render(app, code, "05-code-replay.png", (1180, 720))
+
     with TemporaryDirectory() as temp_dir:
         config = ConfigManager(Path(temp_dir) / "config.json")
         config.update(
@@ -186,7 +211,7 @@ def main() -> None:
             save=False,
         )
         settings = SettingsDialog(config)
-        render(app, settings, "04-settings.png", (900, 720))
+        render(app, settings, "06-settings.png", (900, 720))
 
     issue = ProjectImportIssueDialog(
         "这个文件夹暂时不能复盘",
@@ -194,7 +219,7 @@ def main() -> None:
         path_text="/Users/lim/Projects/empty-folder",
         failed_step=1,
     )
-    render(app, issue, "05-import-recovery.png", (860, 560))
+    render(app, issue, "07-import-recovery.png", (860, 560))
 
 
 if __name__ == "__main__":

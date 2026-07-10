@@ -17,6 +17,7 @@ from ..engine.curriculum_planner import Curriculum, LessonSpec
 from . import theme
 from .agent_discovery_view import _PixelLabel, _draw_pixel_text, _pixel_text_size
 from .lesson_page import LessonPage
+from .pixel_title import apply_pixel_title
 from .visual_helpers import (
     paint_black_field_lumen,
     paint_micro_scene_accents,
@@ -656,7 +657,7 @@ class _LessonNodeGlyph(QFrame):
         self.setAccessibleName(f"复盘节点 {index + 1:02d}")
         self.setAccessibleDescription(
             f"复盘节点状态: {_status_code(spec.status)}; "
-            f"概念签名 {self._signature_label}; 路线扫描; {_lesson_meta(spec)}"
+            f"概念签名 {self._signature_label}; 像素状态标记; {_lesson_meta(spec)}"
         )
         self.setStyleSheet("background: transparent;")
 
@@ -681,19 +682,28 @@ class _LessonNodeGlyph(QFrame):
         return True
 
     def uses_lesson_route_scanner(self) -> bool:
+        return False
+
+    def uses_pixel_status_marker(self) -> bool:
         return True
 
     def uses_twinkling_star_specks(self) -> bool:
-        return True
+        return False
 
     def uses_rotating_wire_geometry(self) -> bool:
-        return True
+        return False
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(1.5, 1.5, -1.5, -1.5)
+        self._paint_pixel_status_marker(painter, rect)
+        painter.end()
+        return
+
+        # Legacy instrument glyph retained below for compatibility while the
+        # active visual language uses the compact pixel status marker.
         status_label, tone = _STATUS_ROW_SPEC.get(self.spec.status, _STATUS_ROW_SPEC["pending"])
         _ = status_label
         tone_color = QColor(tone)
@@ -800,6 +810,47 @@ class _LessonNodeGlyph(QFrame):
             painter.setPen(QPen(_color(tone_color, 24 if self._active else 12), 0.58))
             painter.drawLine(QPointF(dock.left() + 3, dock.center().y()), QPointF(dock.right() - 3, dock.center().y()))
         painter.end()
+
+    def _paint_pixel_status_marker(self, painter: QPainter, rect: QRectF) -> None:
+        state = self.spec.status
+        current = self._active or state == "current"
+        if current:
+            tone = QColor(theme.ACCENT)
+            alpha = 214
+        elif state == "completed":
+            tone = QColor(theme.FG)
+            alpha = 176
+        else:
+            tone = QColor(theme.ACCENT_LILAC)
+            alpha = 92 if self._hover else 68
+        tone.setAlpha(alpha)
+
+        center_x = rect.center().x()
+        point_size = 5.0 if current else 3.8
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(tone)
+        painter.drawRect(QRectF(center_x - point_size / 2, rect.top() + 4, point_size, point_size))
+
+        node_text = f"{self._index + 1:02d}"
+        node_size = _pixel_text_size(node_text, scale=2)
+        _draw_pixel_text(
+            painter,
+            QPointF(center_x - node_size.width() / 2, rect.top() + 15),
+            node_text,
+            scale=2,
+            color=tone,
+        )
+        signature = self._signature_code
+        signature_size = _pixel_text_size(signature, scale=1)
+        signature_tone = QColor(tone)
+        signature_tone.setAlpha(max(48, alpha - 72))
+        _draw_pixel_text(
+            painter,
+            QPointF(center_x - signature_size.width() / 2, rect.bottom() - signature_size.height() - 5),
+            signature,
+            scale=1,
+            color=signature_tone,
+        )
 
     def _paint_route_scanner(self, painter: QPainter, port: QRectF, engaged: bool, tone: QColor) -> None:
         frame = port.adjusted(6.0, 6.0, -6.0, -6.0)
@@ -933,7 +984,7 @@ class _LessonRouteRow(QFrame):
         self._title = QLabel(spec.title)
         self._title.setWordWrap(True)
         self._title.setMaximumHeight(52)
-        self._title.setStyleSheet("background: transparent;")
+        apply_pixel_title(self._title, 14)
         text_box.addWidget(self._title)
 
         self._meta_label = QLabel(_lesson_meta(spec))
@@ -997,6 +1048,9 @@ class _LessonRouteRow(QFrame):
     def uses_quiet_lesson_command_rows(self) -> bool:
         return True
 
+    def uses_pixel_title_language(self) -> bool:
+        return bool(self._title.property("debriefPixelTitle"))
+
     def set_progress(self, title: str, body: str, status: str = "DeepSeek") -> None:
         clean_title = (title or "后台生成中").strip()
         clean_body = (body or "").strip()
@@ -1031,8 +1085,7 @@ class _LessonRouteRow(QFrame):
             "QFrame#LessonRouteRow { background: transparent; border: none; }"
         )
         self._title.setStyleSheet(
-            f"color: {title_color}; background: transparent; "
-            "font-size: 14px; font-weight: 650;"
+            f"color: {title_color}; background: transparent;"
         )
         self._meta_label.setStyleSheet(
             f"color: {meta_color}; background: transparent; "

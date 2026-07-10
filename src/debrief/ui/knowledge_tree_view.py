@@ -24,6 +24,7 @@ from PySide6.QtWidgets import (
 from ..engine import mastery_ladder
 from . import theme
 from .agent_discovery_view import _PixelLabel, _draw_luminous_pixel_text, _draw_pixel_text, _pixel_text_size
+from .pixel_title import apply_pixel_title, draw_pixel_title
 from .visual_helpers import (
     paint_black_field_lumen,
     paint_rotating_wire_geometry,
@@ -288,6 +289,9 @@ class _KnowledgeBackCommandButton(QPushButton):
     def uses_source_port(self) -> bool:
         return True
 
+    def uses_pixel_title_language(self) -> bool:
+        return True
+
     def paintEvent(self, event):  # noqa: N802 - Qt override
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
@@ -318,19 +322,14 @@ class _KnowledgeBackCommandButton(QPushButton):
         )
         self._paint_back_glyph(painter, port.center(), enabled)
 
-        font = painter.font()
-        font.setPointSize(10)
-        font.setBold(True)
-        painter.setFont(font)
-        painter.setPen(QColor(_NODE_HOT if engaged else theme.FG if enabled else theme.FG_FAINT))
         text_width = max(68, int(rect.width() - 44))
-        label = painter.fontMetrics().elidedText(
-            self.text(), Qt.TextElideMode.ElideRight, text_width
-        )
-        painter.drawText(
+        draw_pixel_title(
+            painter,
             QRectF(rect.left() + 33, rect.top() + 11, text_width, rect.height() - 12),
-            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
-            label,
+            self.text(),
+            11,
+            color=_NODE_HOT if engaged else theme.FG if enabled else theme.FG_FAINT,
+            accent_light=engaged,
         )
         painter.end()
 
@@ -830,6 +829,9 @@ class _ConceptFocusLens(QWidget):
     def uses_source_ports(self) -> bool:
         return True
 
+    def uses_pixel_title_language(self) -> bool:
+        return True
+
     def uses_segment_endpoint_language(self) -> bool:
         return True
 
@@ -970,15 +972,11 @@ class _ConceptFocusLens(QWidget):
             color=QColor(178, 186, 196, 132),
         )
 
-        title = QFont()
-        title.setPointSize(15)
-        title.setBold(True)
-        painter.setFont(title)
-        painter.setPen(QColor(theme.FG))
-        painter.drawText(
+        draw_pixel_title(
+            painter,
             QRectF(rect.left() + 14, rect.top() + 31, rect.width() - 28, 22),
-            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
             _shorten(self._concept, 18),
+            15,
         )
 
         meta = QFont()
@@ -1504,7 +1502,7 @@ class _KnowledgeLedgerEmptyState(QFrame):
 
         self._title = QLabel("等待第一组项目概念")
         self._title.setWordWrap(True)
-        self._title.setStyleSheet(f"color: {theme.FG}; font-size: 18px; font-weight: 750;")
+        apply_pixel_title(self._title, 18, accent_light=True)
         layout.addWidget(self._title)
 
         self._body = QLabel("完成一次代码复盘后，概念会按领域、证据来源和掌握度进入这里。")
@@ -1729,27 +1727,26 @@ class _KnowledgeTreeItemDelegate(QStyledItemDelegate):
             tone=tone,
         )
 
-        code_rect = QRectF(rect.left() + 32, rect.top() + 11, 32, 15)
-        painter.setPen(QPen(_alpha(tone, 30 if selected else 16), 0.36))
-        painter.setBrush(QColor(255, 255, 255, 3 if selected else 1))
-        painter.drawRect(code_rect)
-        code_font = QFont()
-        code_font.setPointSize(7)
-        code_font.setBold(True)
-        painter.setFont(code_font)
-        painter.setPen(_alpha(tone, 142 if selected else 82))
-        painter.drawText(code_rect, Qt.AlignmentFlag.AlignCenter, _level_source_code(level))
+        code = _level_source_code(level)
+        code_color = QColor(
+            theme.FG if level >= 3 else theme.ACCENT if level == 2 else theme.ACCENT_CYAN if level == 1 else theme.ACCENT_LILAC
+        )
+        code_color.setAlpha(188 if selected else 112)
+        _draw_pixel_text(
+            painter,
+            QPointF(rect.left() + 38, rect.top() + 14),
+            code,
+            scale=1,
+            color=code_color,
+        )
 
-        title_rect = QRectF(rect.left() + 76, rect.top() + 10, rect.width() * 0.38, 17)
-        title_font = QFont()
-        title_font.setPointSize(10)
-        title_font.setBold(True)
-        painter.setFont(title_font)
-        painter.setPen(QColor(theme.FG))
-        painter.drawText(
+        title_rect = QRectF(rect.left() + 66, rect.top() + 10, rect.width() * 0.38, 17)
+        draw_pixel_title(
+            painter,
             title_rect,
-            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
             _shorten(str(row.get("concept_name") or index.data() or "未命名概念"), 24),
+            10,
+            accent_light=selected,
         )
 
         meta_font = QFont()
@@ -1759,7 +1756,7 @@ class _KnowledgeTreeItemDelegate(QStyledItemDelegate):
         painter.setFont(meta_font)
         painter.setPen(QColor(theme.FG_FAINT))
         painter.drawText(
-            QRectF(rect.left() + 76, rect.top() + 34, rect.width() * 0.38, 13),
+            QRectF(rect.left() + 66, rect.top() + 34, rect.width() * 0.38, 13),
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
             _shorten(f"{status} / {source}", 32),
         )

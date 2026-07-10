@@ -183,6 +183,8 @@ def test_lesson_cockpit_uses_source_nodes(monkeypatch) -> None:
     try:
         assert cockpit.accessibleName() == "复盘节点主内容"
         assert cockpit.uses_source_ports()
+        assert cockpit.uses_pixel_title_language()
+        assert cockpit._title.property("debriefPixelTitle") is True
         assert cockpit.uses_black_field_lumen()
         assert cockpit.uses_quiet_lesson_workspace()
         assert not cockpit.uses_code_memory_backdrop()

@@ -28,6 +28,7 @@ from .agent_discovery_view import _PixelLabel, _draw_pixel_text, _pixel_text_siz
 from .code_panel import CodeView
 from .debt_map import score_from_lesson
 from .inline_review_widget import InlineReviewWidget, _mini_md_to_html
+from .pixel_title import apply_pixel_title
 from .thinking_indicator import ThinkingIndicator
 from .visual_helpers import (
     paint_black_field_lumen,
@@ -722,11 +723,7 @@ class _ParagraphWidget(_SourceFieldFrame):
 
         if heading:
             title = QLabel(heading)
-            title.setStyleSheet(
-                f"color: {theme.FG}; font-size: 15px; font-weight: 640; "
-                "background: transparent; border: none; "
-                "padding-left: 2px;"
-            )
+            apply_pixel_title(title, 15)
             self._v.addWidget(title)
 
         label = QLabel(_mini_md_to_html(body_md or paragraph_md))
@@ -1596,10 +1593,7 @@ class PredictOutputWidget(_SourceFieldFrame):
         title_box.setSpacing(2)
         title_box.addWidget(_PixelLabel("PRACTICE TRACE", scale=1, color=theme.FG_FAINT), 0, Qt.AlignmentFlag.AlignLeft)
         title = QLabel(title_text)
-        title.setStyleSheet(
-            f"color: {theme.FG}; font-size: 14px; font-weight: 700; "
-            "background: transparent;"
-        )
+        apply_pixel_title(title, 14)
         subtitle = QLabel("先预测，再让 AI 对照代码证据给出复盘反馈")
         subtitle.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 11px; background: transparent;")
         title_box.addWidget(title)
@@ -1848,8 +1842,8 @@ class _CheckpointSourcePort(QFrame):
     def _tone(self) -> str:
         return {
             "done": theme.FG,
-            "active": theme.FG,
-            "future": theme.FG_FAINT,
+            "active": theme.ACCENT,
+            "future": theme.ACCENT_LILAC,
         }.get(self._state, theme.FG_FAINT)
 
     def uses_source_port(self) -> bool:
@@ -1899,7 +1893,7 @@ class _CheckpointNode(QFrame):
         self._port = _CheckpointSourcePort(number)
 
         self._title = QLabel(title)
-        self._title.setStyleSheet("background: transparent;")
+        apply_pixel_title(self._title, 12)
         self._detail = QLabel(detail)
         self._detail.setStyleSheet("background: transparent;")
 
@@ -1925,8 +1919,7 @@ class _CheckpointNode(QFrame):
         detail_color = theme.FG_DIM if state == "active" else theme.FG_FAINT
         self._port.set_state(state)
         self._title.setStyleSheet(
-            f"color: {title_color}; background: transparent; "
-            "font-size: 12px; font-weight: 720;"
+            f"color: {title_color}; background: transparent;"
         )
         self._detail.setStyleSheet(
             f"color: {detail_color}; background: transparent; font-size: 10px;"
@@ -2625,13 +2618,10 @@ class _LessonCockpit(_SourceFieldFrame):
         top.addStretch(1)
         root.addLayout(top)
 
-        title = QLabel(spec.title)
-        title.setWordWrap(True)
-        title.setStyleSheet(
-            f"color: {theme.FG}; font-size: 27px; font-weight: 730; "
-            f"background: transparent;"
-        )
-        root.addWidget(title)
+        self._title = QLabel(spec.title)
+        self._title.setWordWrap(True)
+        apply_pixel_title(self._title, 27, accent_light=True)
+        root.addWidget(self._title)
         subtitle = QLabel("把项目代码、AI 痕迹和练习验证接成一条可回看的复盘路线。")
         subtitle.setWordWrap(True)
         subtitle.setStyleSheet(
@@ -2655,6 +2645,9 @@ class _LessonCockpit(_SourceFieldFrame):
 
     def uses_source_ports(self) -> bool:
         return True
+
+    def uses_pixel_title_language(self) -> bool:
+        return bool(self._title.property("debriefPixelTitle"))
 
     def uses_black_field_lumen(self) -> bool:
         return True
@@ -2915,7 +2908,7 @@ class _LessonActionDock(_SourceFieldFrame):
         copy.setContentsMargins(0, 0, 0, 0)
         copy.setSpacing(3)
         title = QLabel("节点收束")
-        title.setStyleSheet(f"color: {theme.FG}; font-size: 13px; font-weight: 750;")
+        apply_pixel_title(title, 13)
         detail = QLabel("继续复盘，或把这条知识路径写回项目记忆。")
         detail.setWordWrap(True)
         detail.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 11px;")
@@ -3049,7 +3042,7 @@ class _LessonAssistField(_SourceFieldFrame):
         copy.setSpacing(4)
         copy.addWidget(_PixelLabel("AI HANDOFF", scale=1, color=theme.FG_FAINT))
         self._title = QLabel("卡点交接")
-        self._title.setStyleSheet(f"color: {theme.FG}; font-size: 13px; font-weight: 750;")
+        apply_pixel_title(self._title, 13)
         self._body = QLabel("")
         self._body.setWordWrap(True)
         self._body.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 11px; line-height: 140%;")
@@ -3194,7 +3187,7 @@ class _LessonEmptyPathField(_SourceFieldFrame):
 
         self._title = QLabel("选择一个节点开始复盘")
         self._title.setWordWrap(True)
-        self._title.setStyleSheet(f"color: {theme.FG}; font-size: 18px; font-weight: 760;")
+        apply_pixel_title(self._title, 18, accent_light=True)
         root.addWidget(self._title)
 
         clean_message = (message or "").strip()
@@ -3518,10 +3511,7 @@ class LessonPage(QWidget):
         refs = detail.user_code_refs or spec.user_code_refs
         if refs:
             refs_title = QLabel("项目里的证据")
-            refs_title.setStyleSheet(
-                f"color: {theme.FG}; font-size: 13px; font-weight: 650; "
-                f"background: transparent; padding-top: 2px;"
-            )
+            apply_pixel_title(refs_title, 13)
             self._v.addWidget(refs_title)
             for r in refs[:5]:
                 bar = _CodeRefBar(r.file, r.lines, getattr(r, "why_relevant", ""))

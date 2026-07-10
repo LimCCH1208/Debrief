@@ -173,6 +173,7 @@ def test_knowledge_tree_view_updates_concept_signal(monkeypatch) -> None:
         assert isinstance(view._back_btn, _KnowledgeBackCommandButton)
         assert view._back_btn.accessibleName() == "回到代码复盘"
         assert view._back_btn.uses_source_port()
+        assert view._back_btn.uses_pixel_title_language()
         assert "message-circle" not in view._back_btn.styleSheet()
         assert "border: 1px solid" not in view._back_btn.styleSheet()
         assert "#30343B" not in view._back_btn.styleSheet()
@@ -213,6 +214,7 @@ def test_knowledge_tree_view_updates_concept_signal(monkeypatch) -> None:
         assert view._inspector.accessibleName() == "概念焦点镜面板"
         assert view._inspector._lens.accessibleName() == "概念焦点镜"
         assert view._inspector._lens.uses_source_ports()
+        assert view._inspector._lens.uses_pixel_title_language()
         assert view._inspector._lens.uses_segment_endpoint_language()
         assert view._inspector._lens.uses_black_field_lumen()
         assert not view._inspector._lens.uses_twinkling_star_specks()

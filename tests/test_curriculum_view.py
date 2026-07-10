@@ -114,14 +114,17 @@ def test_curriculum_sidebar_uses_repair_route_rows(monkeypatch) -> None:
         assert current_row._node.accessibleName() == "复盘节点 02"
         assert current_row._node.uses_source_port()
         assert current_row._node.uses_lesson_signature_glyph()
-        assert current_row._node.uses_lesson_route_scanner()
-        assert current_row._node.uses_twinkling_star_specks()
-        assert current_row._node.uses_rotating_wire_geometry()
+        assert current_row._node.uses_pixel_status_marker()
+        assert not current_row._node.uses_lesson_route_scanner()
+        assert not current_row._node.uses_twinkling_star_specks()
+        assert not current_row._node.uses_rotating_wire_geometry()
+        assert current_row.uses_pixel_title_language()
+        assert current_row._title.property("debriefPixelTitle") is True
         assert current_row._node._signature_code == "RTE"
         assert view._lesson_rows["l1"]._node._signature_code == "VAR"
         assert "复盘节点状态" in current_row._node.accessibleDescription()
         assert "概念签名 路径" in current_row._node.accessibleDescription()
-        assert "路线扫描" in current_row._node.accessibleDescription()
+        assert "像素状态标记" in current_row._node.accessibleDescription()
         assert "P2" in current_row._meta_label.text()
         assert "概念3" in current_row._meta_label.text()
         assert "证据1" in current_row._meta_label.text()
