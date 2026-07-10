@@ -531,7 +531,8 @@ def main() -> None:
 
     concept_empty = ConceptPanel()
     concept_empty.set_concepts([])
-    render(app, concept_empty, "13-concept-empty.png", (760, 520))
+    render(app, concept_empty, "13-concept-empty.png", (760, 520), close=False, capture_mode="grab")
+    render(app, concept_empty, "13b-concept-empty-narrow.png", (620, 440), capture_mode="grab")
 
     lesson_empty = LessonPage()
     lesson_empty.show_empty_state()

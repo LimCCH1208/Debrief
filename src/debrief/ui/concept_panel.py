@@ -7,7 +7,7 @@ from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QBrush, QColor, QFont, QLinearGradient, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import (
     QFrame, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QStyle,
-    QStyledItemDelegate, QStyleOptionViewItem, QVBoxLayout, QWidget,
+    QSizePolicy, QStyledItemDelegate, QStyleOptionViewItem, QVBoxLayout, QWidget,
 )
 
 from . import theme
@@ -494,18 +494,21 @@ class _ConceptMetric(QFrame):
 
 
 class _ConceptSeedTrace(QWidget):
-    """Static concept-intake route for the empty mastery ledger."""
+    """Open concept-intake route for the empty mastery ledger."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
         self._phase = 0.0
-        self.setMinimumHeight(64)
-        self.setMaximumHeight(74)
+        self.setMinimumHeight(82)
+        self.setMaximumHeight(92)
         self.setAccessibleName("概念证据接入源场")
         self.setToolTip("代码证据、复盘路线和复习索引的接入状态")
         self.setStyleSheet("background: transparent;")
 
     def uses_source_ports(self) -> bool:
+        return False
+
+    def uses_linear_signal_nodes(self) -> bool:
         return True
 
     def uses_twinkling_star_specks(self) -> bool:
@@ -529,28 +532,33 @@ class _ConceptSeedTrace(QWidget):
         super().paintEvent(event)
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-        rect = QRectF(self.rect()).adjusted(0.5, 4.5, -0.5, -4.5)
-
-        _paint_panel_field(painter, rect, fill_alpha=2, frame_alpha=9, signal_alpha=12, corner=10.0)
-
-        labels = ["代码", "复盘", "索引"]
-        tones = [theme.DEBT_MUTED, theme.DEBT_PRIMARY, theme.STATUS_MASTERED]
-        left = rect.left() + rect.width() * 0.16
-        right = rect.right() - rect.width() * 0.16
-        center_y = rect.center().y() - 4
+        rect = QRectF(self.rect()).adjusted(0.5, 6.5, -0.5, -6.5)
+        labels = ["代码证据", "复盘路线", "概念索引"]
+        left = rect.left() + rect.width() * 0.10
+        right = rect.right() - rect.width() * 0.10
+        center_y = rect.center().y() - 5
         points = [QPointF(left + (right - left) * index / 2, center_y) for index in range(3)]
 
         painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(QPen(QColor(255, 255, 255, 28), 0.8))
+        line = QLinearGradient(QPointF(left, center_y), QPointF(right, center_y))
+        line.setColorAt(0.0, _alpha(theme.ACCENT, 72))
+        line.setColorAt(0.34, QColor(255, 255, 255, 24))
+        line.setColorAt(1.0, QColor(255, 255, 255, 8))
+        painter.setPen(QPen(QBrush(line), 0.72))
         painter.drawLine(QPointF(left, center_y), QPointF(right, center_y))
 
         font = QFont()
         font.setPointSize(7)
         painter.setFont(font)
         for index, point in enumerate(points):
-            active = index == 1
-            tone = tones[index]
-            _paint_source_port(painter, point, 13.2 if active else 11.4, tone, active=active)
+            active = index == 0
+            tone = theme.ACCENT if active else theme.FG_FAINT
+            _paint_signal_pixel(
+                painter,
+                point,
+                4.0 if active else 2.2,
+                _alpha(tone, 180 if active else 54),
+            )
             painter.setPen(QColor(theme.FG if active else theme.FG_DIM))
             painter.drawText(
                 QRectF(point.x() - 24, rect.bottom() - 16, 48, 12),
@@ -562,21 +570,22 @@ class _ConceptSeedTrace(QWidget):
 
 
 class _ConceptEmptyState(QFrame):
-    """Designed empty state before the first concept has been extracted."""
+    """Open empty canvas before the first concept has been extracted."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setObjectName("ConceptEmptyState")
-        self.setMinimumHeight(178)
-        self.setMaximumHeight(218)
+        self.setMinimumHeight(240)
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.setAccessibleName("概念索引空状态")
         self.setStyleSheet(
             "QFrame#ConceptEmptyState { background: transparent; border: none; }"
             "QLabel { background: transparent; }"
         )
         root = QVBoxLayout(self)
-        root.setContentsMargins(14, 13, 14, 13)
-        root.setSpacing(8)
+        root.setContentsMargins(14, 18, 14, 20)
+        root.setSpacing(10)
+        root.addStretch(1)
 
         eyebrow = QLabel("概念索引")
         eyebrow.setStyleSheet(f"color: {theme.ACCENT}; font-size: 10px; font-weight: 700;")
@@ -590,7 +599,7 @@ class _ConceptEmptyState(QFrame):
         )
         root.addWidget(self._title)
 
-        self._body = QLabel("选中一行代码并生成复盘线索，术语会进入待学、学习中、已掌握账本。")
+        self._body = QLabel("选中代码证据并生成复盘线索，术语会按待学、学习中、已掌握进入这里。")
         self._body.setWordWrap(True)
         self._body.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 11px;")
         root.addWidget(self._body)
@@ -601,12 +610,15 @@ class _ConceptEmptyState(QFrame):
         self._detail = QLabel("代码证据 → 复盘路线 → 可复习索引")
         self._detail.setWordWrap(True)
         self._detail.setStyleSheet(
-            f"color: {theme.FG_FAINT}; font-size: 10px; "
-            f"border-top: 1px solid {_CONCEPT_EDGE_SOFT}; padding-top: 8px;"
+            f"color: {theme.FG_FAINT}; font-size: 10px; border: none; padding-top: 2px;"
         )
         root.addWidget(self._detail)
+        root.addStretch(2)
 
     def uses_source_ports(self) -> bool:
+        return False
+
+    def uses_open_empty_canvas(self) -> bool:
         return True
 
     def uses_twinkling_star_specks(self) -> bool:
@@ -620,15 +632,6 @@ class _ConceptEmptyState(QFrame):
 
     def set_animation_phase(self, phase: float) -> None:
         self._trace.set_animation_phase(float(phase or 0.0) % 1.0)
-
-    def paintEvent(self, event):  # noqa: N802 - Qt override
-        super().paintEvent(event)
-        painter = QPainter(self)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-        _paint_panel_field(painter, rect, fill_alpha=3, frame_alpha=11, signal_alpha=14, corner=13.0)
-        painter.end()
-
 
 class _ConceptListItemDelegate(QStyledItemDelegate):
     """Draw a quiet source-row state for the concept ledger list."""
@@ -906,7 +909,7 @@ class ConceptPanel(QWidget):
         layout.addWidget(self._mastery_rail)
 
         self._empty_state = _ConceptEmptyState()
-        layout.addWidget(self._empty_state)
+        layout.addWidget(self._empty_state, 1)
 
         self._list_shell = _ConceptLedgerShell()
         self._list = QListWidget()

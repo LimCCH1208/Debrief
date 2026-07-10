@@ -37,11 +37,13 @@ def test_concept_panel_ledger_counts_and_signals(monkeypatch) -> None:
         assert panel._subtitle_label.text() == "概念复盘账本 · 代码证据"
         assert panel._empty_state.isVisible()
         assert panel._empty_state.accessibleName() == "概念索引空状态"
-        assert panel._empty_state.uses_source_ports()
+        assert not panel._empty_state.uses_source_ports()
+        assert panel._empty_state.uses_open_empty_canvas()
         assert not panel._empty_state.uses_twinkling_star_specks()
         assert not panel._empty_state.uses_rotating_wire_geometry()
         assert panel._empty_state._trace.accessibleName() == "概念证据接入源场"
-        assert panel._empty_state._trace.uses_source_ports()
+        assert not panel._empty_state._trace.uses_source_ports()
+        assert panel._empty_state._trace.uses_linear_signal_nodes()
         assert not panel._empty_state._trace.uses_twinkling_star_specks()
         assert not panel._empty_state._trace.uses_rotating_wire_geometry()
         assert panel._empty_state._title.text() == "等待第一条概念证据"
@@ -152,6 +154,8 @@ def test_concept_panel_source_ports_do_not_use_round_visual_language() -> None:
     assert "uses_twinkling_star_specks" in source
     assert "uses_rotating_wire_geometry" in source
     assert "uses_concept_replay_route_copy" in source
+    assert "uses_open_empty_canvas" in source
+    assert "uses_linear_signal_nodes" in source
     assert "代码证据 → 复盘路线 → 可复习索引" in source
     assert "复盘线索" in source
     assert "CONCEPT REPLAY" in source
