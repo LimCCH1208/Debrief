@@ -215,6 +215,15 @@ class _HandoffStage(QFrame):
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.setPen(QPen(QColor(255, 255, 255, 12), 0.7))
         painter.drawRect(chamber)
+        sweep = (self._phase % math.tau) / math.tau
+        beam_x = chamber.left() + chamber.width() * sweep
+        beam = QLinearGradient(QPointF(beam_x - 68.0, chamber.top()), QPointF(beam_x + 68.0, chamber.top()))
+        beam.setColorAt(0.0, QColor(255, 255, 255, 0))
+        beam.setColorAt(0.48, _alpha(theme.ACCENT, 48))
+        beam.setColorAt(0.52, QColor(246, 248, 250, 64))
+        beam.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(beam), 0.9))
+        painter.drawLine(QPointF(chamber.left(), chamber.top()), QPointF(chamber.right(), chamber.top()))
         painter.end()
 
 
@@ -294,6 +303,16 @@ class _SourceFieldDiagram(QWidget):
                 scale=1,
                 color=tone,
             )
+
+        current_x = field.left() + field.width() * self._stage_index / (len(self._STAGES) - 1)
+        next_index = min(len(self._STAGES) - 1, self._stage_index + 1)
+        next_x = field.left() + field.width() * next_index / (len(self._STAGES) - 1)
+        pulse_t = (self._phase % math.tau) / math.tau
+        pulse_x = current_x + (next_x - current_x) * pulse_t
+        pulse_tone = _alpha(theme.ACCENT, 176)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(pulse_tone)
+        painter.drawRect(QRectF(pulse_x - 2.2, field.center().y() - 2.2, 4.4, 4.4))
 
         font = painter.font()
         font.setPointSize(10)
@@ -425,13 +444,19 @@ class ProjectTransitionOverlay(QWidget):
         self._step_timer = QTimer(self)
         self._step_timer.setInterval(520)
         self._step_timer.timeout.connect(self._advance_step)
+        self._ambient_phase = 0.0
+        self._ambient_timer = QTimer(self)
+        self._ambient_timer.setInterval(80)
+        self._ambient_timer.timeout.connect(self._advance_ambient)
 
         root = QVBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
         root.addStretch(1)
 
         self._panel = _TransitionPanel()
-        self._panel.setMaximumWidth(820)
+        self._panel.setMinimumWidth(760)
+        self._panel.setMaximumWidth(1120)
+        self._panel.setMinimumHeight(340)
         panel_layout = QHBoxLayout(self._panel)
         panel_layout.setContentsMargins(24, 21, 22, 21)
         panel_layout.setSpacing(18)
@@ -499,6 +524,13 @@ class ProjectTransitionOverlay(QWidget):
     def uses_source_ports(self) -> bool:
         return True
 
+    def hideEvent(self, event):  # noqa: N802 - Qt override
+        if self._step_timer.isActive():
+            self._step_timer.stop()
+        if self._ambient_timer.isActive():
+            self._ambient_timer.stop()
+        super().hideEvent(event)
+
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)
         painter = QPainter(self)
@@ -560,10 +592,13 @@ class ProjectTransitionOverlay(QWidget):
         if not theme.reduce_motion_enabled():
             self._fade(0.0, 1.0, 190)
             self._step_timer.start()
+            self._ambient_timer.start()
 
     def finish(self, message: str = "复盘路线准备就绪") -> None:
         if self._step_timer.isActive():
             self._step_timer.stop()
+        if self._ambient_timer.isActive():
+            self._ambient_timer.stop()
         self._step_index = len(self._STEPS) - 1
         self._step.setText(message)
         if theme.reduce_motion_enabled():
@@ -574,12 +609,19 @@ class ProjectTransitionOverlay(QWidget):
     def abort(self, message: str = "项目接入中止") -> None:
         if self._step_timer.isActive():
             self._step_timer.stop()
+        if self._ambient_timer.isActive():
+            self._ambient_timer.stop()
         self._step.setText(message)
         self.hide()
 
     def _advance_step(self) -> None:
         self._step_index = min(self._step_index + 1, len(self._STEPS) - 1)
         self._apply_step()
+
+    def _advance_ambient(self) -> None:
+        self._ambient_phase = (self._ambient_phase + 0.035) % math.tau
+        self._stage.set_animation_phase(self._ambient_phase)
+        self._field.set_animation_phase(self._ambient_phase)
 
     def _apply_step(self) -> None:
         step = self._STEPS[self._step_index]

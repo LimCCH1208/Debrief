@@ -43,11 +43,15 @@ def test_project_transition_exposes_learning_handoff_state(monkeypatch) -> None:
         assert overlay._field._previous == "old-ai-helper"
         assert overlay._field._current == "debrief"
         assert overlay._field._stage_index == 0
+        assert overlay._panel.minimumWidth() == 760
+        assert overlay._panel.maximumWidth() == 1120
+        assert overlay._panel.minimumHeight() == 340
         assert "old-ai-helper" in overlay._stage.accessibleDescription()
         assert "debrief" in overlay._stage.accessibleDescription()
         assert "项目源线" in overlay._stage.accessibleDescription()
         assert not overlay._stage._timer.isActive()
         assert not overlay._step_timer.isActive()
+        assert not overlay._ambient_timer.isActive()
 
         overlay._advance_step()
         assert overlay._step.text() == "当前阶段 · 定位知识负债"
@@ -103,6 +107,35 @@ def test_project_transition_finish_hides_under_reduce_motion(monkeypatch) -> Non
         overlay.finish("复盘路线准备就绪")
         app.processEvents()
         assert not overlay.isVisible()
+    finally:
+        host.close()
+
+
+def test_project_transition_runs_selective_motion_only_while_active(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.delenv("DEBRIEF_REDUCE_MOTION", raising=False)
+    monkeypatch.delenv("QT_ACCESSIBILITY_REDUCE_MOTION", raising=False)
+    from PySide6.QtWidgets import QApplication, QWidget
+
+    from debrief.ui.project_transition import ProjectTransitionOverlay
+
+    app = QApplication.instance() or QApplication([])
+    host = QWidget()
+    host.resize(1200, 760)
+    host.show()
+    overlay = ProjectTransitionOverlay(host)
+    overlay.begin("/tmp/debrief", previous_path="/tmp/async-lab")
+    app.processEvents()
+
+    try:
+        assert overlay._step_timer.isActive()
+        assert overlay._ambient_timer.isActive()
+        overlay._advance_ambient()
+        assert overlay._stage._phase == overlay._ambient_phase
+        assert overlay._field._phase == overlay._ambient_phase
+        overlay.abort()
+        assert not overlay._step_timer.isActive()
+        assert not overlay._ambient_timer.isActive()
     finally:
         host.close()
 

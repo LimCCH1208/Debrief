@@ -11,7 +11,7 @@ from tempfile import TemporaryDirectory
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 os.environ.setdefault("DEBRIEF_REDUCE_MOTION", "1")
 
-from PySide6.QtWidgets import QApplication, QFrame, QWidget
+from PySide6.QtWidgets import QApplication, QWidget
 
 from debrief.data.config_store import ConfigManager
 from debrief.data.db import DB
@@ -164,6 +164,9 @@ class _KnowledgeWindow:
 
 def main() -> None:
     OUTPUT.mkdir(parents=True, exist_ok=True)
+    onboarding_flag = Path.home() / "debrief" / "onboarding_seen.json"
+    onboarding_flag.parent.mkdir(parents=True, exist_ok=True)
+    onboarding_flag.write_text('{"curriculum_v1": true}', encoding="utf-8")
     app = QApplication.instance() or QApplication([])
     spec, detail = lesson_fixture()
 
@@ -268,13 +271,9 @@ def main() -> None:
     placeholder = ExercisePlaceholder()
     render(app, placeholder, "10-practice-empty.png", (980, 620))
 
-    onboarding_host = QWidget()
-    onboarding_host.resize(980, 620)
-    onboarding_host.setStyleSheet(f"background: {theme.WORKSPACE_BG};")
-    onboarding_target = QFrame(onboarding_host)
-    onboarding_target.setGeometry(54, 72, 360, 168)
-    onboarding_target.setStyleSheet("background: rgba(255,255,255,5); border: none;")
-    onboarding_target.show()
+    onboarding_host = CurriculumView()
+    onboarding_host.set_curriculum(curriculum_fixture(spec, detail))
+    onboarding_target = onboarding_host._sidebar
     onboarding = OnboardingOverlay(onboarding_host)
     onboarding.set_steps(
         [

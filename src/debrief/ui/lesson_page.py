@@ -2711,6 +2711,9 @@ class _ArchiveReceiptField(QFrame):
         self.setObjectName("ArchiveReceiptField")
         self.setAccessibleName("复盘归档结果")
         self.setAccessibleDescription("知识路径已写入项目记忆，下一复盘节点准备中")
+        self.setMinimumHeight(104)
+        self.setMaximumHeight(118)
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self.setStyleSheet(
             "QFrame#ArchiveReceiptField { background: transparent; border: none; }"
         )

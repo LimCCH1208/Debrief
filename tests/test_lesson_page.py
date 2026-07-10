@@ -670,6 +670,9 @@ def test_lesson_page_archive_transition_uses_source_receipt_field(monkeypatch) -
         assert receipt._signal.uses_source_ports()
         assert receipt._status_label.text() == "知识路径已写回"
         assert receipt._next_label.text() == "下一节点准备中"
+        assert receipt.minimumHeight() == 104
+        assert receipt.maximumHeight() == 118
+        assert receipt.height() <= 118
 
         receipt._signal.set_animation_phase(0.42)
         assert receipt._signal._phase == 0.42
