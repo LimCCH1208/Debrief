@@ -47,14 +47,14 @@ class _QuestionInput(QLineEdit):
 
 
 class _InlineSubmitButton(QPushButton):
-    """Cold black command node for paragraph-bound review cues."""
+    """Open command rail for paragraph-bound review cues."""
 
     def __init__(self, text: str = "复盘", parent=None):
         super().__init__(text, parent)
         self.setAccessibleName("提交段落复盘线索")
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setMouseTracking(True)
-        self.setMinimumSize(104, 44)
+        self.setMinimumSize(88, 44)
         self.setStyleSheet("QPushButton { background: transparent; border: none; }")
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
@@ -65,53 +65,36 @@ class _InlineSubmitButton(QPushButton):
         engaged = enabled and (self.underMouse() or self.hasFocus() or self.isDown())
         pressed = enabled and self.isDown()
 
-        _paint_source_field(
-            painter,
-            rect,
-            fill_alpha=9 if pressed else 6 if engaged else 4 if enabled else 2,
-            frame_alpha=52 if engaged else 26 if enabled else 9,
-            signal_alpha=30 if engaged else 13 if enabled else 4,
-            corner=10.0,
-        )
-
-        code = self._code_label()
-        pixel = _pixel_text_size(code, scale=1)
-        _draw_pixel_text(
-            painter,
-            QPointF(rect.right() - pixel.width() - 9, rect.top() + 7),
-            code,
-            scale=1,
-            color=_tone(_NODE_HOT, 74 if enabled else 28),
-        )
+        _paint_open_command_surface(painter, rect, engaged=engaged, pressed=pressed, enabled=enabled)
 
         font = painter.font()
         font.setPointSize(10)
         font.setBold(True)
         painter.setFont(font)
         painter.setPen(QColor(theme.FG if enabled else theme.FG_FAINT))
-        text_width = max(34, int(rect.width() - 28))
+        text_width = max(34, int(rect.width() - 34))
         label = painter.fontMetrics().elidedText(self.text(), Qt.TextElideMode.ElideRight, text_width)
         painter.drawText(
-            QRectF(rect.left() + 14, rect.top() + 13, text_width, rect.height() - 14),
+            QRectF(rect.left() + 13, rect.top(), text_width, rect.height()),
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
             label,
         )
-        painter.end()
 
-    def _code_label(self) -> str:
-        text = self.text()
-        if not self.isEnabled():
-            return "WAIT"
-        if "重试" in text:
-            return "RETRY"
-        if "继续" in text:
-            return "MORE"
-        return "CUE"
+        arrow_x = rect.right() - 13
+        arrow_y = rect.center().y()
+        painter.setPen(QPen(_tone(_NODE_HOT if engaged else _NODE_MID, 170 if enabled else 42), 1.0))
+        painter.drawLine(QPointF(arrow_x - 5, arrow_y), QPointF(arrow_x + 2, arrow_y))
+        painter.drawLine(QPointF(arrow_x - 1, arrow_y - 3), QPointF(arrow_x + 2, arrow_y))
+        painter.drawLine(QPointF(arrow_x - 1, arrow_y + 3), QPointF(arrow_x + 2, arrow_y))
+        painter.end()
 
     def uses_source_port(self) -> bool:
         return False
 
-    def uses_plain_text_command(self) -> bool:
+    def uses_open_command_surface(self) -> bool:
+        return True
+
+    def uses_trailing_arrow_glyph(self) -> bool:
         return True
 
 
@@ -123,7 +106,7 @@ class _InlineCollapseButton(QPushButton):
         self.setAccessibleName("收起段落复盘线索")
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setMouseTracking(True)
-        self.setMinimumSize(92, 44)
+        self.setMinimumSize(76, 44)
         self.setStyleSheet("QPushButton { background: transparent; border: none; }")
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
@@ -134,39 +117,22 @@ class _InlineCollapseButton(QPushButton):
         engaged = enabled and (self.underMouse() or self.hasFocus() or self.isDown())
         pressed = enabled and self.isDown()
 
-        _paint_source_field(
-            painter,
-            rect,
-            fill_alpha=8 if pressed else 5 if engaged else 3 if enabled else 2,
-            frame_alpha=42 if engaged else 20 if enabled else 8,
-            signal_alpha=23 if engaged else 10 if enabled else 4,
-            corner=10.0,
-        )
+        _paint_open_command_surface(painter, rect, engaged=engaged, pressed=pressed, enabled=enabled)
 
-        node = QPointF(rect.left() + 15, rect.center().y())
+        node = QPointF(rect.right() - 13, rect.center().y())
         painter.setPen(QPen(_tone(_NODE_HOT if engaged else _NODE_MID, 150 if enabled else 42), 1.0))
         painter.drawLine(QPointF(node.x() - 4, node.y() + 2), QPointF(node.x(), node.y() - 2))
         painter.drawLine(QPointF(node.x(), node.y() - 2), QPointF(node.x() + 4, node.y() + 2))
-
-        code = "HIDE" if enabled else "WAIT"
-        pixel = _pixel_text_size(code, scale=1)
-        _draw_pixel_text(
-            painter,
-            QPointF(rect.right() - pixel.width() - 8, rect.top() + 7),
-            code,
-            scale=1,
-            color=_tone(_NODE_DIM, 154 if enabled else 70),
-        )
 
         font = painter.font()
         font.setPointSize(10)
         font.setBold(True)
         painter.setFont(font)
         painter.setPen(QColor(_NODE_HOT if engaged else _NODE_MID if enabled else theme.FG_FAINT))
-        text_width = max(28, int(rect.width() - 38))
+        text_width = max(28, int(rect.width() - 31))
         label = painter.fontMetrics().elidedText(self.text(), Qt.TextElideMode.ElideRight, text_width)
         painter.drawText(
-            QRectF(rect.left() + 32, rect.top() + 13, text_width, rect.height() - 14),
+            QRectF(rect.left() + 12, rect.top(), text_width, rect.height()),
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
             label,
         )
@@ -174,6 +140,9 @@ class _InlineCollapseButton(QPushButton):
 
     def uses_source_port(self) -> bool:
         return False
+
+    def uses_open_command_surface(self) -> bool:
+        return True
 
     def uses_unboxed_command_glyph(self) -> bool:
         return True
@@ -183,6 +152,40 @@ def _tone(color: str | QColor, alpha: int) -> QColor:
     qcolor = QColor(color)
     qcolor.setAlpha(max(0, min(255, alpha)))
     return qcolor
+
+
+def _paint_open_command_surface(
+    painter: QPainter,
+    rect: QRectF,
+    *,
+    engaged: bool,
+    pressed: bool,
+    enabled: bool,
+) -> None:
+    """Separate adjacent commands without drawing another closed box."""
+    if engaged or pressed:
+        wash = QLinearGradient(rect.topLeft(), rect.topRight())
+        wash.setColorAt(0.0, QColor(255, 255, 255, 3 if pressed else 1))
+        wash.setColorAt(1.0, QColor(186, 224, 244, 10 if pressed else 6))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QBrush(wash))
+        painter.drawRect(rect)
+
+    divider = QLinearGradient(rect.topLeft(), rect.bottomLeft())
+    divider.setColorAt(0.0, QColor(255, 255, 255, 0))
+    divider.setColorAt(0.28, QColor(255, 255, 255, 32 if engaged else 18 if enabled else 7))
+    divider.setColorAt(0.72, QColor(186, 224, 244, 24 if engaged else 10 if enabled else 4))
+    divider.setColorAt(1.0, QColor(255, 255, 255, 0))
+    painter.setPen(QPen(QBrush(divider), 0.65))
+    painter.drawLine(QPointF(rect.left(), rect.top() + 6), QPointF(rect.left(), rect.bottom() - 6))
+
+    if engaged:
+        underline = QLinearGradient(rect.bottomLeft(), rect.bottomRight())
+        underline.setColorAt(0.0, QColor(255, 255, 255, 0))
+        underline.setColorAt(0.55, _tone(_NODE_HOT, 36))
+        underline.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(underline), 0.65))
+        painter.drawLine(QPointF(rect.left() + 8, rect.bottom()), QPointF(rect.right() - 8, rect.bottom()))
 
 
 def _paint_signal_pixel(painter: QPainter, point: QPointF, size: float, color: QColor) -> None:

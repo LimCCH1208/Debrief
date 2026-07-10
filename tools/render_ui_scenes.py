@@ -48,6 +48,7 @@ from debrief.ui.thinking_indicator import ThinkingIndicator
 
 
 OUTPUT = Path("tools/test_reports/ui_audit/2026-07-10-pixel-title-pass")
+_RETAINED_WIDGETS: list[QWidget] = []
 
 
 def render(
@@ -57,6 +58,7 @@ def render(
     size: tuple[int, int],
     *,
     close: bool = True,
+    retain: bool = False,
 ) -> None:
     QApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
     app.processEvents()
@@ -70,10 +72,15 @@ def render(
     widget.repaint()
     widget.grab().save(str(OUTPUT / name))
     if close:
-        widget.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose, True)
-        widget.close()
-        QApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
-        app.processEvents()
+        if retain:
+            widget.hide()
+            _RETAINED_WIDGETS.append(widget)
+            app.processEvents()
+        else:
+            widget.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose, True)
+            widget.close()
+            QApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+            app.processEvents()
 
 
 def lesson_fixture() -> tuple[LessonSpec, LessonDetail]:
@@ -194,6 +201,11 @@ def main() -> None:
     app = QApplication.instance() or QApplication([])
     app.setQuitOnLastWindowClosed(False)
     spec, detail = lesson_fixture()
+
+    # Render this custom-painted command surface before complex overlay scenes;
+    # Qt's offscreen plugin can otherwise retain stale backing-store regions.
+    inline_review = InlineReviewWidget()
+    render(app, inline_review, "17-inline-review.png", (760, 420))
 
     with TemporaryDirectory() as temp_dir:
         temp = Path(temp_dir)
@@ -385,9 +397,6 @@ def main() -> None:
     lesson_empty.show_empty_state()
     render(app, lesson_empty, "14-lesson-empty.png", (860, 620))
 
-    inline_review = InlineReviewWidget()
-    render(app, inline_review, "17-inline-review.png", (760, 420))
-
     project_drop = DropZone()
     render(app, project_drop, "18-project-drop.png", (1180, 720))
 
@@ -497,7 +506,7 @@ def main() -> None:
         "## 当日主线\n\n梳理 Agent 记忆进入项目复盘路线的调用链。\n\n"
         "## 已确认\n\n`worker.progress` 会把 DeepSeek 流式事件同步到课程 queue。"
     )
-    render(app, day_summary, "28-day-summary.png", (860, 620))
+    render(app, day_summary, "28-day-summary.png", (860, 620), retain=True)
 
     day_summary_error = DaySummaryDialog("2026-07-10")
     day_summary_error.set_meta(4, 38)
@@ -522,7 +531,7 @@ def main() -> None:
             ],
         }
     )
-    render(app, chat_generating, "30-chat-generating.png", (820, 720))
+    render(app, chat_generating, "30-chat-generating.png", (820, 720), retain=True)
 
     chat_error = ChatPanel()
     chat_error.set_current_context("src/debrief/app/workers.py", 144, "progress=self.progress.emit")

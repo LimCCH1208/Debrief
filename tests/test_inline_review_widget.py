@@ -36,12 +36,14 @@ def test_inline_review_widget_question_lifecycle(monkeypatch) -> None:
         assert "#FFFFFF" not in widget._submit_btn.styleSheet()
         assert "#090A0C" not in widget._submit_btn.styleSheet()
         assert not widget._submit_btn.uses_source_port()
-        assert widget._submit_btn.uses_plain_text_command()
+        assert widget._submit_btn.uses_open_command_surface()
+        assert widget._submit_btn.uses_trailing_arrow_glyph()
         assert isinstance(widget._cancel_btn, _InlineCollapseButton)
         assert widget._cancel_btn.accessibleName() == "收起段落复盘线索"
         assert "border: 1px solid" not in widget._cancel_btn.styleSheet()
         assert "#30343B" not in widget._cancel_btn.styleSheet()
         assert not widget._cancel_btn.uses_source_port()
+        assert widget._cancel_btn.uses_open_command_surface()
         assert widget._cancel_btn.uses_unboxed_command_glyph()
         assert widget._input_slot.uses_source_ports()
         assert not widget._input_slot.uses_twinkling_star_specks()
@@ -165,7 +167,9 @@ def test_inline_review_source_ports_do_not_use_round_glow_language() -> None:
     assert "REVIEW CUE" in source
     assert "段落复盘线索" in source
     assert "段落复盘提问" not in source
-    assert "CUE" in source
+    assert "_paint_open_command_surface" in source
+    assert 'return "CUE"' not in source
+    assert 'code = "HIDE"' not in source
 
 
 def test_inline_review_signal_respects_reduce_motion(monkeypatch) -> None:
