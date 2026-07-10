@@ -154,21 +154,21 @@ def test_settings_dialog_uses_source_field_slots(monkeypatch, tmp_path) -> None:
         assert len(dialog._field_slots) == 5
         assert dialog.uses_settings_black_field()
         assert dialog.uses_settings_motion_accents()
-        assert dialog.uses_twinkling_star_specks()
-        assert dialog.uses_rotating_wire_geometry()
+        assert not dialog.uses_twinkling_star_specks()
+        assert not dialog.uses_rotating_wire_geometry()
         assert dialog._ambient_timer.isActive()
         assert isinstance(dialog._hero, _SettingsHeroPanel)
-        assert dialog._hero.uses_motion_accents()
-        assert dialog._hero.uses_twinkling_star_specks()
-        assert dialog._hero.uses_rotating_wire_geometry()
+        assert not dialog._hero.uses_motion_accents()
+        assert not dialog._hero.uses_twinkling_star_specks()
+        assert not dialog._hero.uses_rotating_wire_geometry()
         assert isinstance(dialog._form_panel, _SettingsFormPanel)
-        assert dialog._form_panel.uses_motion_accents()
-        assert dialog._form_panel.uses_twinkling_star_specks()
-        assert dialog._form_panel.uses_rotating_wire_geometry()
+        assert not dialog._form_panel.uses_motion_accents()
+        assert not dialog._form_panel.uses_twinkling_star_specks()
+        assert not dialog._form_panel.uses_rotating_wire_geometry()
         dialog.set_animation_phase(0.37)
         assert dialog._ambient_phase == 0.37
-        assert dialog._hero._phase == 0.37
-        assert dialog._form_panel._phase == 0.37
+        assert dialog._hero._phase == 0.0
+        assert dialog._form_panel._phase == 0.0
         assert dialog._summary._signal._phase == 0.37
         assert dialog._summary._signal.uses_model_calibration_rangefinder()
         assert dialog._summary._signal.uses_twinkling_star_specks()

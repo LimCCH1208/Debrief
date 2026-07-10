@@ -438,10 +438,10 @@ class _ImportIssueRail(QFrame):
         self._phase = 0.18
         self._reduced_motion = theme.reduce_motion_enabled()
         self._timer = QTimer(self)
-        self._timer.setInterval(46)
+        self._timer.setInterval(118)
         self._timer.timeout.connect(self._advance_phase)
-        self.setMinimumSize(330, 184)
-        self.setMaximumHeight(210)
+        self.setMinimumSize(330, 118)
+        self.setMaximumHeight(138)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self.setAccessibleName("项目接入诊断信号")
         self.setAccessibleDescription("项目接入 source-port 诊断: 文件夹、代码证据、复盘路径")
@@ -449,13 +449,13 @@ class _ImportIssueRail(QFrame):
         self.setStyleSheet("background: transparent;")
 
     def sizeHint(self) -> QSize:
-        return QSize(372, 194)
+        return QSize(372, 126)
 
     def uses_source_ports(self) -> bool:
         return True
 
     def uses_evidence_lattice(self) -> bool:
-        return True
+        return False
 
     def uses_motion_accents(self) -> bool:
         return True
@@ -504,26 +504,13 @@ class _ImportIssueRail(QFrame):
 
         self._paint_source_field(painter, rect)
         self._paint_header(painter, rect)
-
-        signal = rect.adjusted(14, 32, -14, -50)
-        self._paint_route_grid(painter, signal)
-        self._paint_issue_core(painter, signal)
-        self._paint_scan_beam(painter, signal)
-        self._paint_stage_path(painter, rect.adjusted(16, rect.height() - 47, -16, -8))
+        self._paint_stage_path(painter, rect.adjusted(16, 40, -16, -8))
         painter.end()
 
     def _paint_source_field(self, painter: QPainter, rect: QRectF) -> None:
         _paint_source_field_surface(painter, rect, fill_alpha=3, edge_alpha=8)
-        _paint_corner_brackets(painter, rect, alpha=58, span=18, inset=7)
-        phase = 0.0 if self._reduced_motion else self._phase
-        _paint_import_signal_specks(painter, rect.adjusted(12, 10, -12, -10), phase, density=0.64)
-        if rect.width() > 330:
-            _paint_import_wire_volume(
-                painter,
-                QPointF(rect.right() - 48, rect.top() + 54),
-                11,
-                (phase + 0.40) % 1.0,
-            )
+        painter.setPen(QPen(QColor(255, 255, 255, 12), 0.6))
+        painter.drawLine(rect.topLeft(), rect.topRight())
 
     def _paint_header(self, painter: QPainter, rect: QRectF) -> None:
         _draw_pixel_text(
@@ -772,7 +759,8 @@ class _ImportPanelFrame(QFrame):
             edge_alpha=max(6, min(18, self._frame_alpha)),
             signal_alpha=max(5, min(32, self._signal_alpha)),
         )
-        _paint_corner_brackets(painter, rect, alpha=max(42, min(84, self._frame_alpha * 3)), span=16, inset=7)
+        painter.setPen(QPen(QColor(255, 255, 255, max(8, min(18, self._frame_alpha))), 0.6))
+        painter.drawLine(rect.topLeft(), rect.topRight())
         painter.end()
 
 
@@ -795,32 +783,32 @@ class ProjectImportIssueDialog(QDialog):
         failed_step = max(0, min(len(self._FAILED_LABELS) - 1, int(failed_step or 0)))
         self.setWindowTitle(title)
         self.setAccessibleName("项目接入诊断")
-        self.setMinimumWidth(720)
+        self.setMinimumWidth(760)
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, False)
         self.setStyleSheet(
-            f"QDialog {{ background: {theme.BG}; color: {theme.FG}; }}"
+            f"QDialog {{ background: {theme.WORKSPACE_BG}; color: {theme.FG}; }}"
             "QLabel { background: transparent; }"
         )
         self._ambient_phase = 0.0
         self._ambient_timer = QTimer(self)
-        self._ambient_timer.setInterval(72)
+        self._ambient_timer.setInterval(118)
         self._ambient_timer.timeout.connect(self._advance_ambient)
 
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(18, 18, 18, 16)
-        layout.setSpacing(12)
+        layout.setContentsMargins(26, 24, 26, 20)
+        layout.setSpacing(14)
 
         hero = _ImportPanelFrame(fill_alpha=7, frame_alpha=22, signal_alpha=28)
         hero.setObjectName("ImportIssueHero")
         hero_layout = QHBoxLayout(hero)
-        hero_layout.setContentsMargins(16, 15, 16, 16)
-        hero_layout.setSpacing(16)
+        hero_layout.setContentsMargins(20, 20, 20, 20)
+        hero_layout.setSpacing(24)
 
         copy = QVBoxLayout()
         copy.setContentsMargins(0, 0, 0, 0)
         copy.setSpacing(9)
 
-        copy.addWidget(_PixelLabel("INTAKE INTERRUPT", scale=1, color=_NODE_DIM), 0, Qt.AlignmentFlag.AlignLeft)
+        copy.addWidget(_PixelLabel("INTAKE INTERRUPT", scale=3, color=theme.FG), 0, Qt.AlignmentFlag.AlignLeft)
 
         self._title = QLabel(title)
         self._title.setWordWrap(True)
@@ -896,11 +884,10 @@ class ProjectImportIssueDialog(QDialog):
         return True
 
     def uses_import_motion_accents(self) -> bool:
-        return True
+        return False
 
     def showEvent(self, event):  # noqa: N802 - Qt override
         super().showEvent(event)
-        self._sync_ambient_timer()
 
     def hideEvent(self, event):  # noqa: N802 - Qt override
         if self._ambient_timer.isActive():
@@ -925,55 +912,29 @@ class ProjectImportIssueDialog(QDialog):
         self.set_animation_phase(self._ambient_phase + 0.006)
 
     def _sync_ambient_timer(self) -> None:
-        active = self.isVisible() and not theme.reduce_motion_enabled()
-        if active and not self._ambient_timer.isActive():
-            self._ambient_timer.start()
-        elif not active and self._ambient_timer.isActive():
+        if self._ambient_timer.isActive():
             self._ambient_timer.stop()
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect())
-        phase = 0.0 if theme.reduce_motion_enabled() else self._ambient_phase
-        _paint_import_black_field(painter, rect, phase)
+        painter.fillRect(rect, QColor(theme.WORKSPACE_BG))
+        field = rect.adjusted(22, 20, -22, -20)
+        wash = QLinearGradient(field.topLeft(), field.topRight())
+        wash.setColorAt(0.0, QColor(140, 183, 210, 0))
+        wash.setColorAt(0.58, QColor(140, 183, 210, 7))
+        wash.setColorAt(1.0, QColor(140, 183, 210, 0))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QBrush(wash))
+        painter.drawRect(QRectF(field.left(), field.top(), field.width(), 84))
 
-        field = rect.adjusted(16, 16, -16, -16)
-        _paint_import_signal_specks(painter, field, phase, density=0.82)
-        if field.width() > 540 and field.height() > 360:
-            _paint_import_wire_volume(
-                painter,
-                QPointF(field.right() - 42, field.bottom() - 48),
-                15,
-                (phase + 0.62) % 1.0,
-            )
-
-        drift = int(phase * 32)
-        for x in range(int(field.left()) - 32 + drift, int(field.right()), 32):
-            for y in range(int(field.top()), int(field.bottom()), 32):
-                pulse = (1 + math.sin(phase * math.tau + x * 0.017 + y * 0.021)) / 2
-                if (x * 5 + y * 7) % 23 == 0:
-                    painter.setPen(QPen(QColor(255, 255, 255, 4 + int(pulse * 6)), 1))
-                    painter.drawPoint(QPointF(x, y))
-
-        top_trace = QLinearGradient(QPointF(field.left() + 10, field.top()), QPointF(field.right() - 10, field.top()))
+        top_trace = QLinearGradient(field.topLeft(), field.topRight())
         top_trace.setColorAt(0.0, QColor(255, 255, 255, 0))
-        top_trace.setColorAt(0.32, QColor(255, 255, 255, 11))
-        top_trace.setColorAt(0.72, QColor(183, 191, 200, 8))
+        top_trace.setColorAt(0.32, QColor(255, 255, 255, 13))
+        top_trace.setColorAt(0.72, QColor(140, 183, 210, 10))
         top_trace.setColorAt(1.0, QColor(255, 255, 255, 0))
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.setPen(QPen(QBrush(top_trace), 0.6))
-        painter.drawLine(QPointF(field.left() + 10, field.top()), QPointF(field.right() - 10, field.top()))
-
-        start = QPointF(field.left() + 18, field.bottom() - 28)
-        elbow_a = QPointF(field.left() + field.width() * 0.34, field.bottom() - 28)
-        elbow_b = QPointF(field.left() + field.width() * 0.34, field.top() + 38)
-        end = QPointF(field.right() - 18, field.top() + 38)
-        route = QPainterPath(start)
-        route.lineTo(elbow_a)
-        route.lineTo(elbow_b)
-        route.lineTo(end)
-        painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(QPen(QColor(255, 255, 255, 6), 0.7))
-        painter.drawPath(route)
+        painter.drawLine(field.topLeft(), field.topRight())
         painter.end()

@@ -31,15 +31,9 @@ class _SettingsSourceNode(QLabel):
             "accent": _NODE_HOT,
             "risk": _NODE_MID,
         }.get(tone, _NODE_DIM)
-        bg = {
-            "accent": "rgba(255,255,255,16)",
-            "risk": "rgba(255,255,255,11)",
-        }.get(tone, "rgba(255,255,255,8)")
         self.setStyleSheet(
-            f"QLabel {{ color: {color}; background: {bg}; "
-            "border: none; border-top: 1px solid rgba(255,255,255,28); "
-            "border-bottom: 1px solid rgba(255,255,255,12); "
-            "padding: 4px 9px; "
+            f"QLabel {{ color: {color}; background: transparent; "
+            "border: none; padding: 2px 0; "
             f"font-size: 11px; }}"
         )
 
@@ -238,7 +232,7 @@ class _SettingsFieldSlot(QFrame):
         self.setStyleSheet("background: transparent; border: none;")
 
         layout = QHBoxLayout(self)
-        layout.setContentsMargins(10, 4, 78, 4)
+        layout.setContentsMargins(10, 4, 48, 4)
         layout.setSpacing(0)
         layout.addWidget(self._field, 1)
         self._field.textChanged.connect(self._sync_description)
@@ -278,11 +272,9 @@ class _SettingsFieldSlot(QFrame):
                 scale=1,
                 color=_alpha(_NODE_HOT if filled else _NODE_DIM, 160 if filled else 105),
             )
-            self._paint_field_glyph(
-                painter,
-                QRectF(rect.right() - 48, rect.top() + 24, 34, max(10, rect.height() - 31)),
-                filled,
-            )
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(_alpha(_NODE_HOT if filled else _NODE_DIM, 116 if filled else 52))
+            painter.drawRect(QRectF(rect.right() - 15, rect.bottom() - 13, 2.0, 2.0))
         painter.end()
 
     def _paint_field_glyph(self, painter: QPainter, rect: QRectF, filled: bool) -> None:
@@ -322,13 +314,13 @@ class _SettingsHeroPanel(QFrame):
         self.setStyleSheet("QFrame#SettingsHero { background: transparent; border: none; }")
 
     def uses_motion_accents(self) -> bool:
-        return True
+        return False
 
     def uses_twinkling_star_specks(self) -> bool:
-        return True
+        return False
 
     def uses_rotating_wire_geometry(self) -> bool:
-        return True
+        return False
 
     def set_animation_phase(self, phase: float) -> None:
         self._phase = float(phase or 0.0) % 1.0
@@ -339,47 +331,15 @@ class _SettingsHeroPanel(QFrame):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-        phase = 0.0 if theme.reduce_motion_enabled() else self._phase
-
-        _paint_source_field_surface(painter, rect, fill_alpha=3, edge_alpha=8)
-        _paint_settings_signal_specks(painter, rect.adjusted(12, 8, -12, -8), phase, density=0.74)
-        paint_twinkling_star_specks(
-            painter,
-            rect.adjusted(16.0, 12.0, -16.0, -12.0),
-            phase + 0.12,
-            density=18,
-            tone="#D6E8EE",
-            signal_alpha=6,
-        )
-
-        painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(QPen(_alpha(_NODE_MID, 18), 0.8))
-        painter.drawLine(QPointF(rect.left() + 14, rect.top() + 14), QPointF(rect.right() - 14, rect.top() + 14))
-        painter.setPen(QPen(_alpha(_NODE_DIM, 12), 0.7))
-        for offset in (0.25, 0.58, 0.84):
-            x = rect.left() + rect.width() * offset
-            painter.drawLine(QPointF(x, rect.top() + 14), QPointF(x + 22, rect.bottom() - 16))
-
-        if rect.width() > 440:
-            _paint_settings_wire_volume(
-                painter,
-                QPointF(rect.right() - 76, rect.center().y() - 5),
-                16,
-                (phase + 0.33) % 1.0,
-            )
-            paint_rotating_wire_geometry(
-                painter,
-                QRectF(rect.right() - 112.0, rect.bottom() - 48.0, 42.0, 32.0),
-                phase + 0.28,
-                tone="#D6E8EE",
-                alpha=5,
-            )
-
+        surface = QLinearGradient(rect.topLeft(), rect.bottomRight())
+        surface.setColorAt(0.0, QColor(theme.WORKSPACE_SURFACE))
+        surface.setColorAt(0.56, QColor(theme.WORKSPACE_PANEL))
+        surface.setColorAt(1.0, QColor(theme.WORKSPACE_BG))
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(_alpha(_NODE_MID, 40))
-        y = int(rect.bottom() - 15)
-        for x in range(int(rect.left() + 16), int(rect.right() - 16), 18):
-            painter.drawRect(x, y, 1, 1)
+        painter.setBrush(QBrush(surface))
+        painter.drawRect(rect)
+        painter.setPen(QPen(QColor(255, 255, 255, 15), 0.6))
+        painter.drawLine(rect.topLeft(), rect.topRight())
         painter.end()
 
 
@@ -395,13 +355,13 @@ class _SettingsFormPanel(QFrame):
         self.setStyleSheet("QFrame#SettingsFormPanel { background: transparent; border: none; }")
 
     def uses_motion_accents(self) -> bool:
-        return True
+        return False
 
     def uses_twinkling_star_specks(self) -> bool:
-        return True
+        return False
 
     def uses_rotating_wire_geometry(self) -> bool:
-        return True
+        return False
 
     def set_animation_phase(self, phase: float) -> None:
         self._phase = float(phase or 0.0) % 1.0
@@ -412,37 +372,11 @@ class _SettingsFormPanel(QFrame):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-        phase = 0.0 if theme.reduce_motion_enabled() else self._phase
-
-        _paint_source_field_surface(painter, rect, fill_alpha=3, edge_alpha=8)
-        _paint_settings_signal_specks(painter, rect.adjusted(14, 14, -14, -14), phase, density=0.52)
-        paint_twinkling_star_specks(
-            painter,
-            rect.adjusted(18.0, 16.0, -18.0, -16.0),
-            phase + 0.16,
-            density=16,
-            tone="#D6E8EE",
-            signal_alpha=5,
-        )
-
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(_alpha(_NODE_DIM, 20))
-        for x in range(int(rect.left() + 15), int(rect.right() - 15), 22):
-            painter.drawRect(x, int(rect.bottom() - 13), 1, 1)
-        if rect.width() > 540:
-            _paint_settings_wire_volume(
-                painter,
-                QPointF(rect.right() - 52, rect.top() + 48),
-                12,
-                (phase + 0.70) % 1.0,
-            )
-            paint_rotating_wire_geometry(
-                painter,
-                QRectF(rect.right() - 92.0, rect.bottom() - 54.0, 38.0, 30.0),
-                phase + 0.46,
-                tone="#D6E8EE",
-                alpha=5,
-            )
+        painter.setBrush(QColor(theme.WORKSPACE_PANEL))
+        painter.drawRect(rect)
+        painter.setPen(QPen(QColor(255, 255, 255, 13), 0.6))
+        painter.drawLine(rect.topLeft(), rect.topRight())
         painter.end()
 
 
@@ -1142,32 +1076,32 @@ class SettingsDialog(QDialog):
         self.setAccessibleName("debrief 模型链路设置")
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, False)
         self.setStyleSheet(
-            f"QDialog#SettingsDialog {{ background: {theme.BG}; color: {theme.FG}; }}"
+            f"QDialog#SettingsDialog {{ background: {theme.WORKSPACE_BG}; color: {theme.FG}; }}"
         )
         self._cfg = config
         self._ambient_phase = 0.0
         self._ambient_timer = QTimer(self)
-        self._ambient_timer.setInterval(72)
+        self._ambient_timer.setInterval(118)
         self._ambient_timer.timeout.connect(self._advance_ambient)
 
         root = QVBoxLayout(self)
-        root.setContentsMargins(22, 22, 22, 18)
-        root.setSpacing(14)
+        root.setContentsMargins(28, 26, 28, 22)
+        root.setSpacing(16)
 
         self._hero = _SettingsHeroPanel()
         hero_layout = QHBoxLayout(self._hero)
-        hero_layout.setContentsMargins(18, 16, 18, 16)
-        hero_layout.setSpacing(18)
+        hero_layout.setContentsMargins(22, 20, 22, 20)
+        hero_layout.setSpacing(28)
 
         copy = QVBoxLayout()
         copy.setContentsMargins(0, 0, 0, 0)
         copy.setSpacing(8)
-        eyebrow = _PixelLabel("MODEL LINK", scale=2, color=_NODE_DIM)
+        eyebrow = _PixelLabel("MODEL LINK", scale=3, color=theme.FG)
         copy.addWidget(eyebrow)
         title = QLabel("把模型链路接到本机项目")
         title.setWordWrap(True)
         title.setStyleSheet(
-            f"color: {theme.FG}; font-size: 20px; font-weight: 750; "
+            f"color: {theme.FG}; font-size: 19px; font-weight: 720; "
             f"background: transparent;"
         )
         copy.addWidget(title)
@@ -1184,23 +1118,27 @@ class SettingsDialog(QDialog):
         ]
         source_nodes = QHBoxLayout()
         source_nodes.setContentsMargins(0, 0, 0, 0)
-        source_nodes.setSpacing(7)
-        for node in self._source_nodes:
+        source_nodes.setSpacing(12)
+        for index, node in enumerate(self._source_nodes):
             source_nodes.addWidget(node)
+            if index < len(self._source_nodes) - 1:
+                divider = QLabel("/")
+                divider.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 10px;")
+                source_nodes.addWidget(divider)
         source_nodes.addStretch(1)
         copy.addLayout(source_nodes)
         hero_layout.addLayout(copy, 3)
 
         summary = _ConnectionSummary(config)
-        summary.setMinimumWidth(300)
+        summary.setMinimumWidth(330)
         hero_layout.addWidget(summary, 2)
         self._summary = summary
         root.addWidget(self._hero)
 
         self._form_panel = _SettingsFormPanel()
         form_wrap = QVBoxLayout(self._form_panel)
-        form_wrap.setContentsMargins(18, 16, 18, 16)
-        form_wrap.setSpacing(12)
+        form_wrap.setContentsMargins(22, 18, 22, 18)
+        form_wrap.setSpacing(14)
 
         section_head = QHBoxLayout()
         section_head.setContentsMargins(0, 0, 0, 0)
@@ -1269,10 +1207,10 @@ class SettingsDialog(QDialog):
         return True
 
     def uses_twinkling_star_specks(self) -> bool:
-        return True
+        return False
 
     def uses_rotating_wire_geometry(self) -> bool:
-        return True
+        return False
 
     def showEvent(self, event):  # noqa: N802 - Qt override
         super().showEvent(event)
@@ -1290,10 +1228,6 @@ class SettingsDialog(QDialog):
 
     def set_animation_phase(self, phase: float) -> None:
         self._ambient_phase = float(phase or 0.0) % 1.0
-        for child_name in ("_hero", "_form_panel"):
-            child = getattr(self, child_name, None)
-            if child is not None and hasattr(child, "set_animation_phase"):
-                child.set_animation_phase(self._ambient_phase)
         signal = getattr(getattr(self, "_summary", None), "_signal", None)
         if signal is not None and hasattr(signal, "set_animation_phase"):
             signal.set_animation_phase(self._ambient_phase)
@@ -1316,68 +1250,24 @@ class SettingsDialog(QDialog):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect())
-        phase = 0.0 if theme.reduce_motion_enabled() else self._ambient_phase
-        _paint_settings_black_field(painter, rect, phase)
+        painter.fillRect(rect, QColor(theme.WORKSPACE_BG))
+        content = rect.adjusted(24, 22, -24, -22)
+        wash = QLinearGradient(content.topLeft(), content.topRight())
+        wash.setColorAt(0.0, QColor(140, 183, 210, 0))
+        wash.setColorAt(0.62, QColor(140, 183, 210, 7))
+        wash.setColorAt(1.0, QColor(140, 183, 210, 0))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QBrush(wash))
+        painter.drawRect(QRectF(content.left(), content.top(), content.width(), 92))
 
-        content = rect.adjusted(18, 18, -18, -18)
-        _paint_settings_signal_specks(painter, content, phase, density=0.82)
-        paint_twinkling_star_specks(
-            painter,
-            content.adjusted(28.0, 24.0, -28.0, -24.0),
-            phase + 0.05,
-            density=34,
-            tone="#D6E8EE",
-            signal_alpha=7,
-        )
-        if content.width() > 560 and content.height() > 420:
-            _paint_settings_wire_volume(
-                painter,
-                QPointF(content.right() - 42, content.bottom() - 52),
-                15,
-                (phase + 0.58) % 1.0,
-            )
-            paint_rotating_wire_geometry(
-                painter,
-                QRectF(
-                    content.left() + content.width() * 0.60,
-                    content.top() + content.height() * 0.72,
-                    42.0,
-                    34.0,
-                ),
-                phase + 0.34,
-                tone="#D6E8EE",
-                alpha=6,
-            )
-        painter.setPen(QPen(QColor(255, 255, 255, 10), 1))
-        drift = int(phase * 34)
-        for x in range(int(content.left()) - 34 + drift, int(content.right()), 34):
-            for y in range(int(content.top()), int(content.bottom()), 34):
-                pulse = (1 + math.sin(phase * math.tau + x * 0.017 + y * 0.023)) / 2
-                if (x * 3 + y * 5) % 19 == 0:
-                    painter.setPen(QPen(QColor(255, 255, 255, 4 + int(pulse * 6)), 1))
-                    painter.drawPoint(QPointF(x, y))
-
-        top_trace = QLinearGradient(QPointF(content.left() + 10, content.top()), QPointF(content.right() - 10, content.top()))
+        top_trace = QLinearGradient(QPointF(content.left(), content.top()), QPointF(content.right(), content.top()))
         top_trace.setColorAt(0.0, QColor(255, 255, 255, 0))
-        top_trace.setColorAt(0.32, QColor(255, 255, 255, 12))
-        top_trace.setColorAt(0.72, QColor(183, 191, 200, 10))
+        top_trace.setColorAt(0.32, QColor(255, 255, 255, 14))
+        top_trace.setColorAt(0.72, QColor(140, 183, 210, 11))
         top_trace.setColorAt(1.0, QColor(255, 255, 255, 0))
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.setPen(QPen(QBrush(top_trace), 0.62))
-        painter.drawLine(QPointF(content.left() + 10, content.top()), QPointF(content.right() - 10, content.top()))
-
-        route = QPainterPath(QPointF(content.left() + 22, content.bottom() - 34))
-        route.cubicTo(
-            content.left() + content.width() * 0.34,
-            content.bottom() - 64,
-            content.left() + content.width() * 0.64,
-            content.top() + 42,
-            content.right() - 24,
-            content.top() + 38,
-        )
-        painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(QPen(QColor(255, 255, 255, 3), 0.54))
-        painter.drawPath(route)
+        painter.drawLine(content.topLeft(), content.topRight())
         painter.end()
 
     def _save(self) -> None:
