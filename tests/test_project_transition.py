@@ -45,7 +45,8 @@ def test_project_transition_exposes_learning_handoff_state(monkeypatch) -> None:
         assert overlay._field._stage_index == 0
         assert overlay._panel.minimumWidth() == 760
         assert overlay._panel.maximumWidth() == 1120
-        assert overlay._panel.minimumHeight() == 340
+        assert overlay._panel.minimumHeight() == 360
+        assert overlay._stage.minimumHeight() == 112
         assert "old-ai-helper" in overlay._stage.accessibleDescription()
         assert "debrief" in overlay._stage.accessibleDescription()
         assert "项目源线" in overlay._stage.accessibleDescription()

@@ -186,7 +186,7 @@ class _HandoffStage(QFrame):
         super().__init__(parent)
         self._phase = 0.0
         self._timer = QTimer(self)
-        self.setMinimumHeight(178)
+        self.setMinimumHeight(112)
         self.setAccessibleName("项目源线接入舱")
         self.setAccessibleDescription("项目源线在转场中接入复盘路线")
         self.setStyleSheet("background: transparent; border: none;")
@@ -211,10 +211,12 @@ class _HandoffStage(QFrame):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(1.0, 1.0, -1.0, -1.0)
-        chamber = rect.adjusted(4, 8, -4, -8)
+        chamber = rect.adjusted(10, 4, -10, -4)
         painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(QPen(QColor(255, 255, 255, 12), 0.7))
-        painter.drawRect(chamber)
+        painter.setPen(QPen(QColor(255, 255, 255, 9), 0.5))
+        painter.drawLine(chamber.topLeft(), chamber.topRight())
+        painter.setPen(QPen(QColor(255, 255, 255, 4), 0.4))
+        painter.drawLine(chamber.bottomLeft(), chamber.bottomRight())
         sweep = (self._phase % math.tau) / math.tau
         beam_x = chamber.left() + chamber.width() * sweep
         beam = QLinearGradient(QPointF(beam_x - 68.0, chamber.top()), QPointF(beam_x + 68.0, chamber.top()))
@@ -239,7 +241,7 @@ class _SourceFieldDiagram(QWidget):
         self._stage_index = 0
         self._previous = "PROJECT MEMORY"
         self._current = "REPLAY ROUTE"
-        self.setMinimumSize(320, 160)
+        self.setMinimumSize(320, 108)
         self.setAccessibleName("项目源线转场图谱")
         self.setAccessibleDescription("项目记忆、知识负债和复盘路线以 source ports 接入")
         self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
@@ -364,56 +366,35 @@ class _TransitionStepRail(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 1.5, -0.5, -1.5)
 
-        field_wash = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        field_wash.setColorAt(0.0, QColor(255, 255, 255, 6))
-        field_wash.setColorAt(0.52, _alpha(_SIGNAL_MID, 7))
-        field_wash.setColorAt(1.0, QColor(0, 0, 0, 18))
-        painter.setBrush(QBrush(field_wash))
-        painter.setPen(QPen(QColor(255, 255, 255, 18), 1))
-        painter.drawRect(rect)
-        _paint_source_scan_spine(painter, rect, signal_alpha=13)
-
-        inner = rect.adjusted(8, 8, -8, -8)
-        painter.setPen(QPen(QColor(255, 255, 255, 9), 0.7))
-        painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.drawRect(inner)
-
         if not self._steps:
             painter.end()
             return
 
-        plot = rect.adjusted(16, 12, -16, -13)
-        y = plot.center().y() - 2
+        plot = rect.adjusted(4, 5, -4, -12)
+        y = plot.center().y() - 3
         points = [
             QPointF(plot.left() + plot.width() * index / max(1, len(self._steps) - 1), y)
             for index in range(len(self._steps))
         ]
-        painter.setPen(QPen(QColor(0, 0, 0, 62), 3.2))
-        painter.drawLine(points[0], points[-1])
-        painter.setPen(QPen(QColor(255, 255, 255, 26), 1.0))
+        painter.setPen(QPen(QColor(255, 255, 255, 16), 0.7))
         painter.drawLine(points[0], points[-1])
         if self._index > 0:
             progress = QLinearGradient(points[0], points[self._index])
             progress.setColorAt(0.0, _alpha(_SIGNAL_DIM, 66))
             progress.setColorAt(1.0, _alpha(_SIGNAL_HOT, 118))
-            painter.setPen(QPen(QBrush(progress), 1.8))
+            painter.setPen(QPen(QBrush(progress), 0.9))
             painter.drawLine(points[0], points[self._index])
 
         for index, point in enumerate(points):
             done = index < self._index
             active = index == self._index
             tone = _SIGNAL_HOT if active else (_SIGNAL_MID if done else theme.FG_FAINT)
-            port_size = 14.5 if active else 11.5
-            if active:
-                active_field = QRectF(point.x() - 20, point.y() - 15, 40, 30)
-                active_brush = QLinearGradient(active_field.topLeft(), active_field.topRight())
-                active_brush.setColorAt(0.0, _alpha(_SIGNAL_HOT, 0))
-                active_brush.setColorAt(0.48, _alpha(_SIGNAL_HOT, 28))
-                active_brush.setColorAt(1.0, _alpha(_SIGNAL_HOT, 0))
-                painter.setPen(QPen(QColor(255, 255, 255, 22), 0.65))
-                painter.setBrush(QBrush(active_brush))
-                painter.drawRect(active_field)
-            _paint_source_port(painter, point, port_size, tone, active=active, done=done)
+            _paint_signal_pixel(
+                painter,
+                point,
+                4.2 if active else 3.0 if done else 2.4,
+                _alpha(tone, 188 if active else 104 if done else 46),
+            )
 
         painter.setPen(QColor(theme.FG if self._steps else theme.FG_DIM))
         painter.drawText(
@@ -456,10 +437,10 @@ class ProjectTransitionOverlay(QWidget):
         self._panel = _TransitionPanel()
         self._panel.setMinimumWidth(760)
         self._panel.setMaximumWidth(1120)
-        self._panel.setMinimumHeight(340)
-        panel_layout = QHBoxLayout(self._panel)
-        panel_layout.setContentsMargins(24, 21, 22, 21)
-        panel_layout.setSpacing(18)
+        self._panel.setMinimumHeight(360)
+        panel_layout = QVBoxLayout(self._panel)
+        panel_layout.setContentsMargins(24, 20, 24, 18)
+        panel_layout.setSpacing(9)
 
         copy = QVBoxLayout()
         copy.setContentsMargins(0, 0, 0, 0)
@@ -489,9 +470,9 @@ class ProjectTransitionOverlay(QWidget):
         self._handoff.setWordWrap(True)
         self._handoff.setStyleSheet(
             f"color: {theme.FG_DIM}; font-size: 11px; "
-            f"background: rgba(255,255,255,7); "
-            f"border: 1px solid rgba(255,255,255,24); "
-            "padding: 7px 10px;"
+            "background: transparent; border: none; "
+            "border-top: 1px solid rgba(255,255,255,18); "
+            "padding: 7px 0 0 0;"
         )
         copy.addWidget(self._handoff)
 
@@ -500,17 +481,17 @@ class ProjectTransitionOverlay(QWidget):
             f"color: {theme.FG}; font-size: 12px; font-weight: 650; background: transparent;"
         )
         copy.addWidget(self._step)
-        self._step_rail = _TransitionStepRail(self._STEPS)
-        copy.addWidget(self._step_rail)
-        copy.addStretch(1)
-        panel_layout.addLayout(copy, 3)
+        panel_layout.addLayout(copy)
 
         self._field = _SourceFieldDiagram()
         self._stage = _HandoffStage()
         stage_layout = QVBoxLayout(self._stage)
-        stage_layout.setContentsMargins(5, 5, 5, 5)
+        stage_layout.setContentsMargins(6, 2, 6, 2)
         stage_layout.addWidget(self._field)
-        panel_layout.addWidget(self._stage, 4)
+        panel_layout.addWidget(self._stage, 1)
+
+        self._step_rail = _TransitionStepRail(self._STEPS)
+        panel_layout.addWidget(self._step_rail)
 
         row = QHBoxLayout()
         row.setContentsMargins(20, 0, 20, 0)

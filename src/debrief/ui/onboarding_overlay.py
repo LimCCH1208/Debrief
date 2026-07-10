@@ -510,7 +510,7 @@ class _TooltipBox(QFrame):
         self.setObjectName("OnboardingTooltip")
         self.setAccessibleName("复盘路线新手引导")
         self.setFixedWidth(424)
-        self.setStyleSheet("QFrame#OnboardingTooltip { background: transparent; border: none; }")
+        self.setStyleSheet("QFrame#OnboardingTooltip { background: rgba(6,7,7,252); border: none; }")
         self._current = 1
         self._total = 3
         self._phase = 0.0
@@ -538,7 +538,7 @@ class _TooltipBox(QFrame):
         )
         title_box.addWidget(self._step_label)
         top.addLayout(title_box, 1)
-        self._route_label = _PixelLabel("LOCAL CODE -> AI TRACE -> REVIEW ROUTE", scale=1, color=_NODE_DIM)
+        self._route_label = _PixelLabel("REPLAY ROUTE", scale=1, color=_NODE_DIM)
         top.addWidget(self._route_label, 0, Qt.AlignmentFlag.AlignTop)
         self._v.addLayout(top)
 
@@ -585,6 +585,9 @@ class _TooltipBox(QFrame):
         return True
 
     def uses_route_aperture(self) -> bool:
+        return True
+
+    def uses_opaque_focus_surface(self) -> bool:
         return True
 
     def uses_motion_accents(self) -> bool:
@@ -784,9 +787,9 @@ class OnboardingOverlay(QWidget):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         full = self.rect()
         overlay = QLinearGradient(full.topLeft(), full.bottomRight())
-        overlay.setColorAt(0.0, QColor(0, 0, 0, 222))
-        overlay.setColorAt(0.52, QColor(2, 3, 5, 204))
-        overlay.setColorAt(1.0, QColor(0, 0, 0, 226))
+        overlay.setColorAt(0.0, QColor(0, 0, 0, 240))
+        overlay.setColorAt(0.52, QColor(2, 3, 4, 232))
+        overlay.setColorAt(1.0, QColor(0, 0, 0, 242))
         if self._target_rect is None:
             painter.fillRect(full, QBrush(overlay))
             return
@@ -798,6 +801,7 @@ class OnboardingOverlay(QWidget):
         cutout.addRect(hole)
         path = path.subtracted(cutout)
         painter.fillPath(path, QBrush(overlay))
+        painter.fillRect(hole, QColor(0, 0, 0, 12))
         self._paint_guide_relation(painter, hole, QRectF(self._tooltip.geometry()))
         self._paint_focus_frame(painter, hole)
 

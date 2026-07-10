@@ -41,6 +41,7 @@ def test_onboarding_tooltip_uses_replay_route_progress(monkeypatch, tmp_path) ->
         assert not overlay.uses_rotating_wire_geometry()
         assert tooltip.uses_source_ports()
         assert tooltip.uses_route_aperture()
+        assert tooltip.uses_opaque_focus_surface()
         assert not tooltip.uses_motion_accents()
         assert not tooltip.uses_black_field_lumen()
         assert not tooltip.uses_twinkling_star_specks()
@@ -52,7 +53,7 @@ def test_onboarding_tooltip_uses_replay_route_progress(monkeypatch, tmp_path) ->
         assert tooltip._scope_label.property("debriefPixelTitle") is not True
         assert tooltip._title_label.property("debriefPixelTitle") is not True
         assert tooltip._step_label.text() == "STEP 1/3"
-        assert tooltip._route_label.text() == "LOCAL CODE -> AI TRACE -> REVIEW ROUTE"
+        assert tooltip._route_label.text() == "REPLAY ROUTE"
         assert isinstance(tooltip._skip_btn, _GuideSkipCommandButton)
         assert tooltip._skip_btn.accessibleName() == "跳过新手引导"
         assert not tooltip._skip_btn.uses_source_ports()
