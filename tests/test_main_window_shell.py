@@ -84,13 +84,13 @@ def test_main_window_mounts_app_navigation_rail(monkeypatch, tmp_path) -> None:
         assert window._shell_root.uses_neuralink_laboratory_restraint()
         assert isinstance(window._shell_commands, ShellCommandRail)
         assert window._shell_commands.accessibleName() == "debrief 顶部命令源线"
-        assert window._shell_commands.uses_source_ports()
-        assert window._shell_commands.uses_source_command_runway()
-        assert window._shell_commands.uses_command_dock_light_path()
+        assert not window._shell_commands.uses_source_ports()
+        assert not window._shell_commands.uses_source_command_runway()
+        assert not window._shell_commands.uses_command_dock_light_path()
         assert window._shell_commands.uses_spacious_command_nodes()
-        assert window._shell_commands.uses_micro_scene_accents()
-        assert window._shell_commands.uses_twinkling_star_specks()
-        assert window._shell_commands.uses_rotating_wire_geometry()
+        assert not window._shell_commands.uses_micro_scene_accents()
+        assert not window._shell_commands.uses_twinkling_star_specks()
+        assert not window._shell_commands.uses_rotating_wire_geometry()
         assert window._shell_commands.uses_quiet_system_chrome()
         assert not window._app_nav.uses_twinkling_star_specks()
         assert not window._app_nav.uses_rotating_wire_geometry()
@@ -249,38 +249,43 @@ def test_shell_command_rail_emits_global_actions(monkeypatch) -> None:
 
     try:
         assert rail.accessibleDescription() == (
-            "全局命令源线: 打开模型链路设置, 重新扫描当前项目; 视图切换使用底部 Debrief Route"
+            "全局命令: 打开模型链路设置, 重新扫描当前项目; 视图切换使用底部 debrief 导航"
         )
-        assert rail._mark.uses_source_ports()
-        assert rail._mark.uses_twinkling_star_specks()
-        assert rail._mark.uses_rotating_wire_geometry()
-        assert rail._mark.uses_dynamic_command_mark()
+        assert not rail._mark.uses_source_ports()
+        assert rail._mark.uses_unframed_pixel_mark()
+        assert not rail._mark.uses_twinkling_star_specks()
+        assert not rail._mark.uses_rotating_wire_geometry()
+        assert not rail._mark.uses_dynamic_command_mark()
         assert rail._mark.uses_quiet_top_command_line()
         assert rail._mark.uses_quiet_system_chrome()
-        assert rail._settings_btn.uses_source_port()
-        assert rail._reimport_btn.uses_source_port()
-        assert rail._settings_btn.uses_source_glyph()
-        assert rail._reimport_btn.uses_source_glyph()
-        assert rail._settings_btn.uses_source_command_cell()
-        assert rail._reimport_btn.uses_source_command_cell()
+        assert not rail._settings_btn.uses_source_port()
+        assert not rail._reimport_btn.uses_source_port()
+        assert not rail._settings_btn.uses_source_glyph()
+        assert not rail._reimport_btn.uses_source_glyph()
+        assert not rail._settings_btn.uses_source_command_cell()
+        assert not rail._reimport_btn.uses_source_command_cell()
+        assert rail._settings_btn.uses_unboxed_command_glyph()
+        assert rail._reimport_btn.uses_unboxed_command_glyph()
+        assert rail._settings_btn.uses_lucide_glyph()
+        assert rail._reimport_btn.uses_lucide_glyph()
         assert rail._settings_btn.uses_spacious_command_node()
         assert rail._reimport_btn.uses_spacious_command_node()
-        assert rail._settings_btn.uses_command_focus_plane()
-        assert rail._reimport_btn.uses_command_focus_plane()
+        assert not rail._settings_btn.uses_command_focus_plane()
+        assert not rail._reimport_btn.uses_command_focus_plane()
         assert rail._settings_btn.uses_quiet_top_command_line()
         assert rail._reimport_btn.uses_quiet_top_command_line()
         assert rail._settings_btn.uses_quiet_system_chrome()
         assert rail._reimport_btn.uses_quiet_system_chrome()
         assert 34 <= rail.minimumHeight() <= 42
-        assert 118 <= rail._settings_btn.sizeHint().width() <= 132
+        assert 88 <= rail._settings_btn.sizeHint().width() <= 104
         assert rail._settings_btn.sizeHint().height() <= 34
-        assert rail._settings_btn.uses_twinkling_star_specks()
-        assert rail._reimport_btn.uses_twinkling_star_specks()
-        assert rail._settings_btn.uses_rotating_micro_geometry()
-        assert rail._reimport_btn.uses_rotating_micro_geometry()
-        assert rail.uses_micro_scene_accents()
-        assert rail.uses_twinkling_star_specks()
-        assert rail.uses_rotating_wire_geometry()
+        assert not rail._settings_btn.uses_twinkling_star_specks()
+        assert not rail._reimport_btn.uses_twinkling_star_specks()
+        assert not rail._settings_btn.uses_rotating_micro_geometry()
+        assert not rail._reimport_btn.uses_rotating_micro_geometry()
+        assert not rail.uses_micro_scene_accents()
+        assert not rail.uses_twinkling_star_specks()
+        assert not rail.uses_rotating_wire_geometry()
         assert rail.uses_quiet_top_command_line()
         assert rail.uses_quiet_system_chrome()
         assert rail._settings_btn.icon().isNull()
@@ -410,14 +415,17 @@ def test_main_window_reduced_motion_keeps_visual_timers_stopped(monkeypatch, tmp
         window.close()
 
 
-def test_shell_command_rail_uses_source_glyphs_instead_of_toolbar_icons() -> None:
+def test_shell_command_rail_uses_static_lucide_commands() -> None:
     source = (
         Path(__file__).resolve().parents[1] / "src/debrief/ui/shell_command_rail.py"
     ).read_text(encoding="utf-8")
 
-    assert "_paint_command_glyph" in source
-    assert "_paint_signal_pixel" in source
-    assert "_paint_command_dock_light_path" in source
+    assert "_paint_command_glyph" not in source
+    assert "_paint_signal_pixel" not in source
+    assert "_paint_command_dock_light_path" not in source
+    assert "load_pixmap" in source
+    assert "uses_unboxed_command_glyph" in source
+    assert "uses_lucide_glyph" in source
     assert "uses_source_glyph" in source
     assert "uses_source_command_runway" in source
     assert "uses_source_command_cell" in source
@@ -427,16 +435,17 @@ def test_shell_command_rail_uses_source_glyphs_instead_of_toolbar_icons() -> Non
     assert "uses_spacious_command_node" in source
     assert "uses_quiet_top_command_line" in source
     assert "uses_quiet_system_chrome" in source
-    assert "paint_twinkling_star_specks" in source
-    assert "paint_rotating_wire_geometry" in source
+    assert "paint_twinkling_star_specks" not in source
+    assert "paint_rotating_wire_geometry" not in source
     assert "paint_ambient_specks" not in source
     assert "paint_wire_prism" not in source
     assert "uses_micro_scene_accents" in source
     assert "uses_twinkling_star_specks" in source
     assert "uses_dynamic_command_mark" in source
     assert "uses_rotating_micro_geometry" in source
-    assert "/CONFIG" in source
-    assert "/RESCAN" in source
+    assert "/CONFIG" not in source
+    assert "/RESCAN" not in source
+    assert "QTimer" not in source
     assert "load_icon" not in source
     assert "setIcon" not in source
     assert "drawRoundedRect" not in source
