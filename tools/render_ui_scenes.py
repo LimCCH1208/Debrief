@@ -32,6 +32,8 @@ from debrief.ui.code_panel import CodePanel
 from debrief.ui.concept_panel import ConceptPanel
 from debrief.ui.curriculum_view import CurriculumView
 from debrief.ui.drop_zone import DropZone
+from debrief.ui.debt_insight_banner import DebtInsightBanner
+from debrief.ui.explanation_card import ExplanationField
 from debrief.ui.exercise_placeholder import ExercisePlaceholder
 from debrief.ui.exercise_panel import ExercisePanel
 from debrief.ui.import_issue_dialog import ProjectImportIssueDialog
@@ -339,6 +341,14 @@ def main() -> None:
 
     placeholder = ExercisePlaceholder()
     render(app, placeholder, "10-practice-empty.png", (980, 620))
+
+    expansion = ExplanationField()
+    expansion._on_clicked("principle")
+    render(app, expansion, "33-explanation-branches.png", (980, 220))
+
+    model_link = DebtInsightBanner()
+    model_link.set_config_missing()
+    render(app, model_link, "34-model-link-recovery.png", (980, 72))
 
     onboarding_host = CurriculumView()
     onboarding_host.set_curriculum(curriculum_fixture(spec, detail))

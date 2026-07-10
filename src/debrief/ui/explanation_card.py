@@ -265,6 +265,9 @@ class _ExpansionChoiceButton(QPushButton):
         self.update()
 
     def uses_source_port(self) -> bool:
+        return False
+
+    def uses_unboxed_command_glyph(self) -> bool:
         return True
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
@@ -274,53 +277,20 @@ class _ExpansionChoiceButton(QPushButton):
         enabled = self.isEnabled() or self._completed
         engaged = enabled and (self.underMouse() or self.hasFocus())
 
-        base_field = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        top = QColor(theme.BG_ELEVATED)
-        top.setAlpha(238 if enabled else 136)
-        middle = QColor(theme.BG_SURFACE)
-        middle.setAlpha(248 if enabled else 152)
-        bottom = QColor(theme.BG_PANEL)
-        bottom.setAlpha(232 if enabled else 128)
-        base_field.setColorAt(0.0, top)
-        base_field.setColorAt(0.52, middle)
-        base_field.setColorAt(1.0, bottom)
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QBrush(base_field))
-        painter.drawRect(rect)
-
         if engaged or self._completed:
-            active_field = QLinearGradient(
-                QPointF(rect.left() + 8, rect.top() + 4),
-                QPointF(rect.right() - 8, rect.bottom() - 4),
-            )
-            active_field.setColorAt(0.0, QColor(238, 242, 245, 12 if self._completed else 8))
-            active_field.setColorAt(0.52, QColor(174, 231, 255, 4))
-            active_field.setColorAt(1.0, QColor(238, 242, 245, 0))
-            painter.setBrush(QBrush(active_field))
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(255, 255, 255, 5 if self._completed else 3))
             painter.drawRect(rect.adjusted(0.8, 0.8, -0.8, -0.8))
 
-        rim = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        rim.setColorAt(0.0, QColor(255, 255, 255, 22 if engaged else 15 if enabled else 7))
-        rim.setColorAt(0.48, QColor(255, 255, 255, 5 if enabled else 2))
-        rim.setColorAt(1.0, QColor(255, 255, 255, 17 if engaged else 10 if enabled else 5))
-        painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(QPen(QBrush(rim), 0.72))
-        painter.drawRect(rect)
-        _paint_field_corners(painter, rect, alpha=48 if engaged or self._completed else 24, length=11.0)
+        line = QLinearGradient(QPointF(rect.left(), rect.bottom()), QPointF(rect.right(), rect.bottom()))
+        line.setColorAt(0.0, QColor(174, 231, 255, 32 if self._completed else 12 if engaged else 4))
+        line.setColorAt(0.58, QColor(255, 255, 255, 10 if enabled else 3))
+        line.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(line), 0.5))
+        painter.drawLine(rect.bottomLeft(), rect.bottomRight())
 
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(255, 255, 255, 74 if self._completed else 30 if engaged else 14))
-        painter.drawRect(QRectF(rect.left() + 1.1, rect.top() + 9, 1.2, rect.height() - 18))
-        painter.setBrush(QColor(255, 255, 255, 24 if engaged or self._completed else 9))
-        painter.drawRect(QRectF(rect.left() + 5.0, rect.bottom() - 5.0, rect.width() - 10.0, 1.0))
-        painter.setBrush(QColor(255, 255, 255, 18 if engaged or self._completed else 6))
-        for mark in range(5):
-            x = rect.left() + 46.0 + mark * 7.0
-            painter.drawRect(QRectF(x, rect.top() + 6.0, 2.0, 1.0))
-
-        port = QRectF(rect.left() + 10.0, rect.center().y() - 10.5, 21.0, 21.0)
-        _paint_source_port(painter, port, active=self._completed, engaged=engaged)
-        self._paint_branch_icon(painter, QRectF(port.center().x() - 5, port.center().y() - 5, 10, 10))
+        icon_rect = QRectF(rect.left() + 12, rect.center().y() - 5, 10, 10)
+        self._paint_branch_icon(painter, icon_rect)
 
         code = f"B{self._index + 1}"
         _draw_pixel_text(
@@ -359,7 +329,7 @@ class _ExpansionChoiceButton(QPushButton):
         if self._completed:
             painter.setPen(QPen(QColor(238, 242, 245, 34), 0.62))
             y = rect.bottom() - 4.5
-            painter.drawLine(QPointF(port.right() + 3.0, y), QPointF(rect.right() - 13.0, y))
+            painter.drawLine(QPointF(rect.left() + 38.0, y), QPointF(rect.right() - 13.0, y))
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QColor(238, 242, 245, 68))
             painter.drawRect(QRectF(rect.right() - 14.8, y - 1.0, 2.0, 2.0))

@@ -9,6 +9,7 @@ from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QSizePol
 
 from . import theme
 from .agent_discovery_view import _draw_pixel_text, _pixel_text_size
+from .icon_loader import load_pixmap
 from .inline_review_widget import _mini_md_to_html
 from .visual_helpers import paint_rotating_wire_geometry, paint_twinkling_star_specks
 
@@ -169,7 +170,7 @@ class _DebtSettingsCommandButton(QPushButton):
         self.setAccessibleName("打开模型链路设置")
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setMouseTracking(True)
-        self.setMinimumSize(118, 42)
+        self.setMinimumSize(108, 36)
         self.setStyleSheet("QPushButton { background: transparent; border: none; }")
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
@@ -178,49 +179,13 @@ class _DebtSettingsCommandButton(QPushButton):
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
         enabled = self.isEnabled()
         engaged = enabled and (self.underMouse() or self.hasFocus() or self.isDown())
-        pressed = enabled and self.isDown()
 
-        command_field = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        command_field.setColorAt(
-            0.0,
-            QColor(
-                10 if not pressed else 17,
-                11 if not pressed else 18,
-                13 if not pressed else 20,
-                240 if enabled else 152,
-            ),
-        )
-        command_field.setColorAt(0.58, QColor(3, 4, 5, 248 if enabled else 164))
-        command_field.setColorAt(1.0, QColor(14, 15, 17, 230 if enabled else 142))
-        painter.setPen(QPen(_alpha(theme.FG, 92 if engaged else 50 if enabled else 22), 1.0))
-        painter.setBrush(QBrush(command_field))
-        painter.drawRect(rect)
-
-        painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(QPen(QColor(255, 255, 255, 8 if enabled else 3), 0.54))
-        painter.drawRect(rect.adjusted(1.0, 1.0, -1.0, -1.0))
-        _paint_source_scan_spine(painter, rect, signal_alpha=18 if engaged else 12 if enabled else 5)
-
-        node = QPointF(rect.left() + 18, rect.center().y())
-        _paint_source_port(
-            painter,
-            QRectF(node.x() - 7.4, node.y() - 5.4, 14.8, 10.8),
-            active=enabled,
-            emphasis=engaged,
-            tone=theme.FG,
-            alpha=112 if enabled else 40,
-        )
-        self._paint_link_glyph(painter, node, enabled)
-
-        code = "LINK" if enabled else "WAIT"
-        pixel = _pixel_text_size(code, scale=1)
-        _draw_pixel_text(
-            painter,
-            QPointF(rect.right() - pixel.width() - 9, rect.top() + 7),
-            code,
-            scale=1,
-            color=_alpha(theme.FG, 76 if enabled else 30),
-        )
+        glyph_rect = QRectF(rect.left() + 9, rect.center().y() - 6.5, 13, 13)
+        glyph = load_pixmap("settings", 14, theme.FG if engaged else theme.FG_DIM)
+        painter.save()
+        painter.setOpacity(0.94 if engaged else 0.64 if enabled else 0.32)
+        painter.drawPixmap(glyph_rect.toRect(), glyph)
+        painter.restore()
 
         font = painter.font()
         font.setPointSize(10)
@@ -228,10 +193,10 @@ class _DebtSettingsCommandButton(QPushButton):
         painter.setFont(font)
         painter.setPen(QColor(theme.FG if enabled else theme.FG_FAINT))
         text_rect = QRectF(
-            rect.left() + 35,
-            rect.top() + 12,
-            max(34, rect.width() - 48),
-            rect.height() - 13,
+            rect.left() + 30,
+            rect.top(),
+            max(34, rect.width() - 38),
+            rect.height(),
         )
         label = painter.fontMetrics().elidedText(
             self.text(), Qt.TextElideMode.ElideRight, int(text_rect.width())
@@ -241,27 +206,25 @@ class _DebtSettingsCommandButton(QPushButton):
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
             label,
         )
+        if engaged:
+            underline = QLinearGradient(
+                QPointF(rect.left() + 8, rect.bottom()),
+                QPointF(rect.right() - 8, rect.bottom()),
+            )
+            underline.setColorAt(0.0, QColor(174, 231, 255, 0))
+            underline.setColorAt(0.5, QColor(174, 231, 255, 42))
+            underline.setColorAt(1.0, QColor(174, 231, 255, 0))
+            painter.setPen(QPen(QBrush(underline), 0.5))
+            painter.drawLine(QPointF(rect.left() + 8, rect.bottom()), QPointF(rect.right() - 8, rect.bottom()))
         painter.end()
 
-    def _paint_link_glyph(self, painter: QPainter, center: QPointF, enabled: bool) -> None:
-        painter.save()
-        pen = QPen(_alpha(theme.FG, 138 if enabled else 42), 1.1)
-        pen.setCapStyle(Qt.PenCapStyle.FlatCap)
-        pen.setJoinStyle(Qt.PenJoinStyle.MiterJoin)
-        painter.setPen(pen)
-        painter.setBrush(Qt.BrushStyle.NoBrush)
-        left = QRectF(center.x() - 5.6, center.y() - 2.6, 4.8, 5.2)
-        right = QRectF(center.x() + 0.8, center.y() - 2.6, 4.8, 5.2)
-        painter.drawRect(left)
-        painter.drawRect(right)
-        painter.drawLine(
-            QPointF(left.right(), center.y()),
-            QPointF(right.left(), center.y()),
-        )
-        painter.drawLine(QPointF(center.x() - 0.3, center.y() - 2.0), QPointF(center.x() + 0.3, center.y() + 2.0))
-        painter.restore()
-
     def uses_source_port(self) -> bool:
+        return False
+
+    def uses_unboxed_command_glyph(self) -> bool:
+        return True
+
+    def uses_lucide_glyph(self) -> bool:
         return True
 
 

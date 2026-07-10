@@ -72,7 +72,9 @@ def test_debt_insight_banner_config_uses_link_command(monkeypatch) -> None:
         assert isinstance(banner._action, _DebtSettingsCommandButton)
         assert banner._action.isVisible()
         assert banner._action.accessibleName() == "打开模型链路设置"
-        assert banner._action.uses_source_port()
+        assert not banner._action.uses_source_port()
+        assert banner._action.uses_unboxed_command_glyph()
+        assert banner._action.uses_lucide_glyph()
         assert "SECONDARY_BTN_QSS" not in banner._action.styleSheet()
         assert "settings" not in banner._action.styleSheet()
 
