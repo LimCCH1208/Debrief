@@ -25,15 +25,15 @@ def test_project_import_issue_dialog_exposes_recovery_path(monkeypatch) -> None:
     try:
         assert dialog.accessibleName() == "项目接入诊断"
         assert dialog._title.text() == "这个文件夹暂时不能复盘"
+        assert dialog._title.property("debriefPixelTitle") is True
         assert "代码/文档" in dialog._detail.text()
         assert dialog._path.text() == "/tmp/empty-folder"
         assert dialog._rail.accessibleName() == "项目接入诊断信号"
         assert dialog._rail.uses_source_ports()
         assert not dialog._rail.uses_evidence_lattice()
-        assert dialog._rail.uses_motion_accents()
+        assert not dialog._rail.uses_motion_accents()
         assert "source-port" in dialog._rail.accessibleDescription()
         assert dialog._rail._failed_step == 1
-        assert dialog._rail._timer.isActive()
         assert dialog.uses_import_black_field()
         assert not dialog.uses_import_motion_accents()
         assert not dialog._ambient_timer.isActive()
@@ -111,7 +111,6 @@ def test_project_import_issue_dialog_respects_reduce_motion(monkeypatch) -> None
 
     try:
         assert dialog._stage.text() == "异常定位 · 文件夹不可读"
-        assert not dialog._rail._timer.isActive()
         assert not dialog._ambient_timer.isActive()
     finally:
         dialog.close()

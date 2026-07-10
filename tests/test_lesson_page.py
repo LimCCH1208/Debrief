@@ -124,9 +124,9 @@ def test_lesson_signal_map_uses_source_ports(monkeypatch) -> None:
         assert signal.uses_source_ports()
         assert signal.uses_black_field_grazing()
         assert signal.uses_black_field_lumen()
-        assert signal.uses_dimensional_source_motion()
-        assert signal.uses_twinkling_star_specks()
-        assert signal.uses_rotating_wire_geometry()
+        assert not signal.uses_dimensional_source_motion()
+        assert not signal.uses_twinkling_star_specks()
+        assert not signal.uses_rotating_wire_geometry()
         assert signal.minimumWidth() >= 340
         assert signal.minimumHeight() >= 172
         signal.set_animation_phase(0.37)
@@ -148,7 +148,6 @@ def test_lesson_signal_map_respects_reduced_motion(monkeypatch) -> None:
     app.processEvents()
 
     try:
-        assert not signal._timer.isActive()
         signal.set_animation_phase(0.81)
         assert signal._phase == 0.81
     finally:
@@ -519,10 +518,10 @@ def test_lesson_cockpit_source_nodes_do_not_use_round_or_pill_language() -> None
     assert "uses_dimensional_source_motion" in combined
     assert "uses_twinkling_star_specks" in combined
     assert "uses_rotating_wire_geometry" in combined
-    assert "_paint_signal_specks" in combined
+    assert "_paint_signal_specks" not in combined
     assert "_paint_wire_prism" not in combined
-    assert "paint_twinkling_star_specks" in combined
-    assert "paint_rotating_wire_geometry" in combined
+    assert "paint_twinkling_star_specks" not in combined
+    assert "paint_rotating_wire_geometry" not in combined
     assert "drawRect(core)" in combined
     assert "_part_node" in combined
     assert "_duration_node" in combined

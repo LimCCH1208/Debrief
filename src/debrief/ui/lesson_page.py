@@ -2196,7 +2196,7 @@ class _StepperBar(QFrame):
 
 
 class _LessonSignalMap(QFrame):
-    """Monochrome lesson signal map for loading and lesson cockpit states."""
+    """Static lesson relationship map for loading and cockpit states."""
 
     _LABELS = {
         "path": "路径",
@@ -2211,9 +2211,6 @@ class _LessonSignalMap(QFrame):
         self._scores = dict(scores or {})
         self._compact = compact
         self._phase = 0.0
-        self._timer = QTimer(self)
-        self._timer.setInterval(118 if compact else 84)
-        self._timer.timeout.connect(self._advance)
         self.setMinimumSize(340 if not compact else 214, 172 if not compact else 116)
         self.setAccessibleName("复盘节点关系图")
         self.setStyleSheet("background: transparent; border: none;")
@@ -2228,32 +2225,19 @@ class _LessonSignalMap(QFrame):
         return True
 
     def uses_dimensional_source_motion(self) -> bool:
-        return True
+        return False
 
     def uses_twinkling_star_specks(self) -> bool:
-        return True
+        return False
 
     def uses_rotating_wire_geometry(self) -> bool:
-        return True
+        return False
 
     def sizeHint(self) -> QSize:
         return QSize(386 if not self._compact else 224, 196 if not self._compact else 116)
 
     def showEvent(self, event):  # noqa: N802 - Qt override
         super().showEvent(event)
-        if not theme.reduce_motion_enabled() and not self._timer.isActive():
-            self._timer.start()
-
-    def hideEvent(self, event):  # noqa: N802 - Qt override
-        if self._timer.isActive():
-            self._timer.stop()
-        super().hideEvent(event)
-
-    def _advance(self) -> None:
-        if theme.reduce_motion_enabled():
-            self._timer.stop()
-            return
-        self.set_animation_phase(self._phase + (0.009 if self._compact else 0.013))
 
     def set_animation_phase(self, phase: float) -> None:
         self._phase = phase % 1.0
@@ -2264,15 +2248,7 @@ class _LessonSignalMap(QFrame):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-        self._paint_black_field_grazing(painter, rect, phase=self._phase)
-        paint_twinkling_star_specks(
-            painter,
-            rect.adjusted(14.0, 15.0, -14.0, -12.0),
-            self._phase + (0.11 if self._compact else 0.07),
-            density=8 if not self._compact else 5,
-            tone="#D6E8EE",
-            signal_alpha=6 if not self._compact else 4,
-        )
+        self._paint_black_field_grazing(painter, rect, phase=0.0)
 
         _draw_pixel_text(
             painter,
@@ -2307,38 +2283,6 @@ class _LessonSignalMap(QFrame):
             lane.setColorAt(1.0, QColor(255, 255, 255, 0))
             painter.setPen(QPen(QBrush(lane), 0.42))
             painter.drawLine(QPointF(inner.left(), y), QPointF(inner.right(), y))
-
-        _paint_signal_specks(
-            painter,
-            inner.adjusted(3.0, 4.0, -3.0, -2.0),
-            phase=self._phase,
-            alpha=7 if not self._compact else 5,
-            density=8 if not self._compact else 5,
-        )
-        paint_rotating_wire_geometry(
-            painter,
-            QRectF(
-                center.x() - radius * (1.44 if not self._compact else 1.20),
-                center.y() - radius * (0.86 if not self._compact else 0.68),
-                radius * (2.88 if not self._compact else 2.40),
-                radius * (1.72 if not self._compact else 1.36),
-            ),
-            self._phase,
-            tone="#D6E8EE",
-            alpha=7 if not self._compact else 5,
-        )
-        paint_rotating_wire_geometry(
-            painter,
-            QRectF(
-                inner.right() - radius * 1.42,
-                inner.top() + radius * 0.18,
-                radius * 1.02,
-                radius * 0.82,
-            ),
-            self._phase + 0.27,
-            tone="#D6E8EE",
-            alpha=6 if not self._compact else 4,
-        )
 
         source_field = QRectF(center.x() - radius * 1.56, center.y() - radius * 0.94, radius * 3.12, radius * 1.88)
         field_brush = QLinearGradient(source_field.topLeft(), source_field.bottomRight())
@@ -2384,15 +2328,6 @@ class _LessonSignalMap(QFrame):
             lane.setColorAt(1.0, QColor(255, 255, 255, 0))
             painter.setPen(QPen(QBrush(lane), 0.40))
             painter.drawLine(center, point)
-            packet_t = (self._phase + score * 0.077) % 1.0
-            packet = QPointF(
-                center.x() + (point.x() - center.x()) * packet_t,
-                center.y() + (point.y() - center.y()) * packet_t,
-            )
-            painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(255, 255, 255, 12 if active else 5))
-            painter.drawRect(QRectF(packet.x() - 0.8, packet.y() - 0.8, 1.6, 1.6))
-
             _paint_source_port(painter, point, node_radius * 2.1, theme.FG, active=active)
             _paint_signal_pixel(
                 painter,

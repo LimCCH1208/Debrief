@@ -15,7 +15,7 @@ from PySide6.QtWidgets import (
 from ..data.config_store import ConfigManager
 from . import theme
 from .agent_discovery_view import _PixelLabel, _draw_pixel_text, _pixel_text_size
-from .visual_helpers import paint_rotating_wire_geometry, paint_twinkling_star_specks
+from .pixel_title import apply_pixel_title
 
 
 _NODE_DIM = "#777F89"
@@ -744,15 +744,12 @@ def _model_link_profile(config: ConfigManager) -> dict:
 
 
 class _ModelLinkSignal(QFrame):
-    """Subtle spatial signal for model connectivity."""
+    """Static source route for model connectivity."""
 
     def __init__(self, config: ConfigManager, parent=None):
         super().__init__(parent)
         self._profile = _model_link_profile(config)
         self._phase = 0.0
-        self._timer = QTimer(self)
-        self._timer.setInterval(58)
-        self._timer.timeout.connect(self._advance)
         self.setMinimumHeight(92)
         self.setMaximumHeight(104)
         self.setAccessibleName("模型链路信号")
@@ -769,46 +766,21 @@ class _ModelLinkSignal(QFrame):
         return True
 
     def uses_twinkling_star_specks(self) -> bool:
-        return True
+        return False
 
     def uses_rotating_wire_geometry(self) -> bool:
-        return True
+        return False
 
     def set_config(self, config: ConfigManager) -> None:
         self._profile = _model_link_profile(config)
-        self._sync_timer()
         self.update()
 
     def showEvent(self, event):  # noqa: N802 - Qt override
         super().showEvent(event)
-        self._sync_timer()
-
-    def hideEvent(self, event):  # noqa: N802 - Qt override
-        if self._timer.isActive():
-            self._timer.stop()
-        super().hideEvent(event)
 
     def set_animation_phase(self, phase: float) -> None:
-        """Set deterministic animation phase for visual audit screenshots."""
+        """Retain the visual-audit API; this route is intentionally static."""
         self._phase = phase % 1.0
-        self.update()
-
-    def _sync_timer(self) -> None:
-        should_animate = (
-            bool(self._profile["live"])
-            and self.isVisible()
-            and not theme.reduce_motion_enabled()
-        )
-        if should_animate and not self._timer.isActive():
-            self._timer.start()
-        elif not should_animate and self._timer.isActive():
-            self._timer.stop()
-
-    def _advance(self) -> None:
-        if theme.reduce_motion_enabled():
-            self._sync_timer()
-            return
-        self._phase = (self._phase + 0.016) % 1.0
         self.update()
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
@@ -824,23 +796,6 @@ class _ModelLinkSignal(QFrame):
             fill_alpha=4,
             edge_alpha=12 if self._profile["live"] else 8,
         )
-        phase = 0.0 if theme.reduce_motion_enabled() else self._phase
-        paint_twinkling_star_specks(
-            painter,
-            rect.adjusted(12.0, 10.0, -12.0, -10.0),
-            phase + 0.09,
-            density=12,
-            tone="#D6E8EE",
-            signal_alpha=5 if self._profile["live"] else 3,
-        )
-        paint_rotating_wire_geometry(
-            painter,
-            QRectF(rect.right() - 58.0, rect.top() + 26.0, 30.0, 24.0),
-            phase + 0.38,
-            tone="#D6E8EE",
-            alpha=4 if self._profile["live"] else 3,
-        )
-
         _draw_pixel_text(
             painter,
             QPointF(rect.left() + 12, rect.top() + 10),
@@ -1079,10 +1034,7 @@ class SettingsDialog(QDialog):
             f"QDialog#SettingsDialog {{ background: {theme.WORKSPACE_BG}; color: {theme.FG}; }}"
         )
         self._cfg = config
-        self._ambient_phase = 0.0
         self._ambient_timer = QTimer(self)
-        self._ambient_timer.setInterval(118)
-        self._ambient_timer.timeout.connect(self._advance_ambient)
 
         root = QVBoxLayout(self)
         root.setContentsMargins(28, 26, 28, 22)
@@ -1098,13 +1050,10 @@ class SettingsDialog(QDialog):
         copy.setSpacing(8)
         eyebrow = _PixelLabel("MODEL LINK", scale=3, color=theme.FG)
         copy.addWidget(eyebrow)
-        title = QLabel("把模型链路接到本机项目")
-        title.setWordWrap(True)
-        title.setStyleSheet(
-            f"color: {theme.FG}; font-size: 19px; font-weight: 720; "
-            f"background: transparent;"
-        )
-        copy.addWidget(title)
+        self._title = QLabel("把模型链路接到本机项目")
+        self._title.setWordWrap(True)
+        apply_pixel_title(self._title, 18, accent_light=True)
+        copy.addWidget(self._title)
         desc = QLabel(
             "API key 只写入本机 config.json。debrief 用这条链路编排复盘路线、校验练习，并复盘当前代码证据。"
         )
@@ -1144,10 +1093,7 @@ class SettingsDialog(QDialog):
         section_head.setContentsMargins(0, 0, 0, 0)
         section_head.setSpacing(10)
         section_title = QLabel("模型服务")
-        section_title.setStyleSheet(
-            f"color: {theme.FG}; font-size: 14px; font-weight: 700; "
-            f"background: transparent; padding-left: 0;"
-        )
+        apply_pixel_title(section_title, 13)
         section_head.addWidget(section_title)
         section_head.addWidget(_PixelLabel("LOCAL ROUTER", scale=1, color=_NODE_DIM))
         section_head.addStretch(1)
@@ -1204,7 +1150,7 @@ class SettingsDialog(QDialog):
         return True
 
     def uses_settings_motion_accents(self) -> bool:
-        return True
+        return False
 
     def uses_twinkling_star_specks(self) -> bool:
         return False
@@ -1214,7 +1160,6 @@ class SettingsDialog(QDialog):
 
     def showEvent(self, event):  # noqa: N802 - Qt override
         super().showEvent(event)
-        self._sync_ambient_timer()
 
     def hideEvent(self, event):  # noqa: N802 - Qt override
         if self._ambient_timer.isActive():
@@ -1227,24 +1172,11 @@ class SettingsDialog(QDialog):
         super().closeEvent(event)
 
     def set_animation_phase(self, phase: float) -> None:
-        self._ambient_phase = float(phase or 0.0) % 1.0
+        phase = float(phase or 0.0) % 1.0
         signal = getattr(getattr(self, "_summary", None), "_signal", None)
         if signal is not None and hasattr(signal, "set_animation_phase"):
-            signal.set_animation_phase(self._ambient_phase)
+            signal.set_animation_phase(phase)
         self.update()
-
-    def _advance_ambient(self) -> None:
-        if theme.reduce_motion_enabled():
-            self._sync_ambient_timer()
-            return
-        self.set_animation_phase(self._ambient_phase + 0.006)
-
-    def _sync_ambient_timer(self) -> None:
-        active = self.isVisible() and not theme.reduce_motion_enabled()
-        if active and not self._ambient_timer.isActive():
-            self._ambient_timer.start()
-        elif not active and self._ambient_timer.isActive():
-            self._ambient_timer.stop()
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
         painter = QPainter(self)

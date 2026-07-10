@@ -1648,47 +1648,33 @@ class _SidebarStateField(QFrame):
 
 
 class _LessonRepairSignal(QFrame):
-    """Contained source-line repair signal for a single failed lesson node."""
+    """Static source-line diagnostic for a failed lesson node."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
         self._phase = 0.0
-        self._timer = QTimer(self)
-        self._timer.setInterval(46)
-        self._timer.timeout.connect(self._advance)
-        self.setMinimumSize(246, 166)
+        self.setMinimumSize(246, 132)
         self.setMaximumWidth(292)
         self.setAccessibleName("复盘节点恢复源线")
         self.setStyleSheet("background: transparent;")
 
     def sizeHint(self) -> QSize:
-        return QSize(266, 172)
+        return QSize(266, 138)
 
     def uses_source_ports(self) -> bool:
         return True
 
     def uses_shared_micro_scene_accents(self) -> bool:
-        return True
+        return False
 
     def uses_twinkling_star_specks(self) -> bool:
-        return True
+        return False
 
     def uses_rotating_wire_geometry(self) -> bool:
-        return True
+        return False
 
     def showEvent(self, event):  # noqa: N802 - Qt override
         super().showEvent(event)
-        if not theme.reduce_motion_enabled() and not self._timer.isActive():
-            self._timer.start()
-
-    def hideEvent(self, event):  # noqa: N802 - Qt override
-        if self._timer.isActive():
-            self._timer.stop()
-        super().hideEvent(event)
-
-    def _advance(self) -> None:
-        self._phase = (self._phase + 0.022) % 1.0
-        self.update()
 
     def set_animation_phase(self, phase: float) -> None:
         """Set deterministic phase for UI audit screenshots."""
@@ -1712,78 +1698,21 @@ class _LessonRepairSignal(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
 
-        _paint_source_route_surface(painter, rect, fill_alpha=4, edge_alpha=12)
-        phase = 0.0 if theme.reduce_motion_enabled() else self._phase
-        paint_micro_scene_accents(
-            painter,
-            rect.adjusted(12.0, 10.0, -12.0, -16.0),
-            phase + 0.19,
-            tone="#D6E8EE",
-            density=18,
-            signal_alpha=10,
-            wire_volume=True,
-            scan=True,
-        )
-
-        floor = QRectF(rect.left() + 16, rect.bottom() - 50, rect.width() - 32, 36)
-        vanishing = QPointF(rect.center().x(), floor.top() - 18)
-        painter.setBrush(Qt.BrushStyle.NoBrush)
-        for i, alpha in enumerate((46, 32, 20)):
-            y = floor.top() + (i + 1) * 8
-            painter.setPen(QPen(QColor(255, 255, 255, alpha), 0.8))
-            painter.drawLine(QPointF(floor.left() + i * 8, y), QPointF(floor.right() - i * 8, y))
-        for x in (floor.left(), floor.left() + floor.width() * 0.32, floor.center().x(),
-                  floor.left() + floor.width() * 0.68, floor.right()):
-            painter.setPen(QPen(QColor(255, 255, 255, 24), 0.8))
-            painter.drawLine(QPointF(x, floor.bottom()), vanishing)
-
-        left = QPointF(rect.left() + rect.width() * 0.20, rect.top() + rect.height() * 0.56)
-        mid = QPointF(rect.center().x(), rect.top() + rect.height() * 0.38)
-        right = QPointF(rect.right() - rect.width() * 0.20, rect.top() + rect.height() * 0.56)
-        route_points = (left, QPointF(mid.x(), left.y()), mid, QPointF(right.x(), mid.y()), right)
+        _paint_source_route_surface(painter, rect, fill_alpha=3, edge_alpha=8)
+        y = rect.center().y() - 6.0
+        left = QPointF(rect.left() + rect.width() * 0.18, y)
+        mid = QPointF(rect.center().x(), y)
+        right = QPointF(rect.right() - rect.width() * 0.18, y)
 
         painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(QPen(QColor(0, 0, 0, 60), 3.0))
-        for start, end in zip(route_points, route_points[1:]):
-            painter.drawLine(start, end)
-        route_grad = QLinearGradient(left, right)
-        route_grad.setColorAt(0.0, QColor(255, 255, 255, 34))
-        route_grad.setColorAt(0.50, QColor(255, 255, 255, 96))
-        route_grad.setColorAt(1.0, QColor(255, 255, 255, 32))
-        painter.setPen(QPen(QBrush(route_grad), 1.0))
-        for start, end in zip(route_points, route_points[1:]):
-            painter.drawLine(start, end)
+        painter.setPen(QPen(QColor(255, 255, 255, 28), 0.8))
+        painter.drawLine(left, right)
+        painter.setPen(QPen(QColor(theme.ACCENT), 1.0))
+        painter.drawLine(left, mid)
 
-        for point in route_points[1:-1]:
-            _paint_signal_pixel(painter, point, 2.4, QColor(255, 255, 255, 62))
-
-        pulse_t = self._phase
-        if pulse_t < 0.34:
-            ratio = pulse_t / 0.34
-            pulse = QPointF(left.x() + (mid.x() - left.x()) * ratio, left.y())
-        elif pulse_t < 0.67:
-            ratio = (pulse_t - 0.34) / 0.33
-            pulse = QPointF(mid.x(), left.y() + (mid.y() - left.y()) * ratio)
-        else:
-            ratio = (pulse_t - 0.67) / 0.33
-            pulse = QPointF(mid.x() + (right.x() - mid.x()) * ratio, mid.y() + (right.y() - mid.y()) * ratio)
-        painter.setPen(QPen(QColor(255, 255, 255, 92), 1.4))
-        painter.drawLine(QPointF(max(left.x(), pulse.x() - rect.width() * 0.12), pulse.y()), pulse)
-        _paint_signal_pixel(painter, pulse, 4.2, QColor(255, 255, 255, 122))
-
-        core_frame = QRectF(mid.x() - 38.0, mid.y() - 22.0, 76.0, 44.0)
-        painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(QPen(QColor(255, 255, 255, 34), 0.92))
-        painter.drawRect(core_frame)
-        _paint_corner_brackets(painter, core_frame, color=theme.FG, alpha=88, span=11, inset=5)
-        painter.setPen(QPen(QColor(255, 255, 255, 20), 0.82))
-        painter.drawRect(core_frame.adjusted(8, 6, -8, -6))
-        painter.setPen(QPen(QColor(255, 255, 255, 92), 1.3))
-        painter.drawLine(QPointF(mid.x() - 9, mid.y() + 11), QPointF(mid.x() + 9, mid.y() - 11))
-
-        self._draw_node(painter, left, 7.4, theme.DEBT_MUTED)
-        self._draw_node(painter, mid, 12.4, theme.DEBT_PRIMARY, active=True)
-        self._draw_node(painter, right, 8.0, theme.DEBT_RISK)
+        self._draw_node(painter, left, 6.4, theme.DEBT_MUTED)
+        self._draw_node(painter, mid, 8.0, theme.DEBT_PRIMARY, active=True)
+        self._draw_node(painter, right, 6.4, theme.DEBT_RISK)
 
         label_font = QFont()
         label_font.setPointSize(7)
@@ -1990,12 +1919,7 @@ class _LessonRepairRoute(QFrame):
         top.addWidget(_PixelLabel("RECOVERY NODE", scale=1, color=theme.FG_FAINT), 0)
         self._status_node = QLabel("复盘节点中断")
         self._status_node.setAccessibleName("复盘节点恢复状态源节点")
-        self._status_node.setStyleSheet(
-            f"color: {theme.FG}; background: rgba(255,255,255,12); "
-            "border: none; border-top: 1px solid rgba(255,255,255,30); "
-            "border-bottom: 1px solid rgba(255,255,255,14); "
-            "padding: 4px 8px; font-size: 10px; font-weight: 700;"
-        )
+        apply_pixel_title(self._status_node, 9)
         top.addWidget(self._status_node, 0)
         continuity = QLabel("左侧复盘路线已保留")
         continuity.setStyleSheet(
@@ -2017,10 +1941,7 @@ class _LessonRepairRoute(QFrame):
 
         self._title_label = QLabel("当前节点生成中断")
         self._title_label.setWordWrap(True)
-        self._title_label.setStyleSheet(
-            f"color: {theme.FG}; background: transparent; "
-            "font-size: 20px; font-weight: 760;"
-        )
+        apply_pixel_title(self._title_label, 17)
         copy.addWidget(self._title_label)
 
         self._lesson_label = QLabel(_elide_middle(lesson_title, 72))
@@ -2035,10 +1956,9 @@ class _LessonRepairRoute(QFrame):
         self._reason_label.setTextFormat(Qt.TextFormat.PlainText)
         self._reason_label.setWordWrap(True)
         self._reason_label.setStyleSheet(
-            f"color: {theme.FG_DIM}; background: rgba(0,0,0,76); "
-            "border-top: 1px solid rgba(255,255,255,12); "
-            "border-bottom: 1px solid rgba(174,231,255,8); "
-            f"font-family: {theme.FONT_MONO}; padding: 9px 10px; font-size: 12px;"
+            f"color: {theme.FG_DIM}; background: transparent; "
+            "border: none; "
+            f"font-family: {theme.FONT_MONO}; padding: 7px 0; font-size: 12px;"
         )
         copy.addWidget(self._reason_label)
 

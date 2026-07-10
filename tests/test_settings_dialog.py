@@ -122,10 +122,9 @@ def test_settings_model_link_signal_respects_reduced_motion(monkeypatch, tmp_pat
         assert signal.accessibleName() == "模型链路信号"
         assert signal.uses_source_ports()
         assert signal.uses_model_calibration_rangefinder()
-        assert signal.uses_twinkling_star_specks()
-        assert signal.uses_rotating_wire_geometry()
+        assert not signal.uses_twinkling_star_specks()
+        assert not signal.uses_rotating_wire_geometry()
         assert signal._profile["live"] is True
-        assert not signal._timer.isActive()
     finally:
         signal.hide()
 
@@ -152,11 +151,12 @@ def test_settings_dialog_uses_source_field_slots(monkeypatch, tmp_path) -> None:
 
     try:
         assert len(dialog._field_slots) == 5
+        assert dialog._title.property("debriefPixelTitle") is True
         assert dialog.uses_settings_black_field()
-        assert dialog.uses_settings_motion_accents()
+        assert not dialog.uses_settings_motion_accents()
         assert not dialog.uses_twinkling_star_specks()
         assert not dialog.uses_rotating_wire_geometry()
-        assert dialog._ambient_timer.isActive()
+        assert not dialog._ambient_timer.isActive()
         assert isinstance(dialog._hero, _SettingsHeroPanel)
         assert not dialog._hero.uses_motion_accents()
         assert not dialog._hero.uses_twinkling_star_specks()
@@ -166,13 +166,12 @@ def test_settings_dialog_uses_source_field_slots(monkeypatch, tmp_path) -> None:
         assert not dialog._form_panel.uses_twinkling_star_specks()
         assert not dialog._form_panel.uses_rotating_wire_geometry()
         dialog.set_animation_phase(0.37)
-        assert dialog._ambient_phase == 0.37
         assert dialog._hero._phase == 0.0
         assert dialog._form_panel._phase == 0.0
         assert dialog._summary._signal._phase == 0.37
         assert dialog._summary._signal.uses_model_calibration_rangefinder()
-        assert dialog._summary._signal.uses_twinkling_star_specks()
-        assert dialog._summary._signal.uses_rotating_wire_geometry()
+        assert not dialog._summary._signal.uses_twinkling_star_specks()
+        assert not dialog._summary._signal.uses_rotating_wire_geometry()
         assert all(isinstance(slot, _SettingsFieldSlot) for slot in dialog._field_slots)
         assert all(slot.uses_source_ports() for slot in dialog._field_slots)
         assert dialog._field_slots[0].accessibleName() == "模型输入源槽"
@@ -246,7 +245,7 @@ def test_settings_dialog_source_ports_do_not_use_round_glow_language() -> None:
     assert "uses_settings_black_field" in source
     assert "uses_settings_motion_accents" in source
     assert "uses_model_calibration_rangefinder" in source
-    assert "paint_twinkling_star_specks" in source
-    assert "paint_rotating_wire_geometry" in source
+    assert "paint_twinkling_star_specks" not in source
+    assert "paint_rotating_wire_geometry" not in source
     assert "uses_twinkling_star_specks" in source
     assert "uses_rotating_wire_geometry" in source

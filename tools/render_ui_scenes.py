@@ -163,6 +163,14 @@ def main() -> None:
     curriculum_narrow.set_curriculum(curriculum_fixture(spec, detail))
     render(app, curriculum_narrow, "01b-curriculum-narrow.png", (1040, 760))
 
+    curriculum_recovery = CurriculumView()
+    curriculum_recovery.set_curriculum(curriculum_fixture(spec, detail))
+    curriculum_recovery.show_lesson_error(
+        spec.id,
+        "DeepSeek 返回内容不完整，当前复盘节点尚未写入项目记忆。",
+    )
+    render(app, curriculum_recovery, "01c-curriculum-recovery.png", (1180, 760))
+
     lesson = LessonPage()
     lesson.show_lesson(spec, detail)
     render(app, lesson, "02-lesson-segments.png", (1120, 820))

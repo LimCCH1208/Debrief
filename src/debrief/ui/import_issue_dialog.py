@@ -26,6 +26,7 @@ from PySide6.QtWidgets import (
 
 from . import theme
 from .agent_discovery_view import _PixelLabel, _draw_pixel_text, _pixel_text_size
+from .pixel_title import apply_pixel_title
 
 
 _NODE_DIM = "#777F89"
@@ -436,10 +437,6 @@ class _ImportIssueRail(QFrame):
         super().__init__(parent)
         self._failed_step = self._clamp_step(failed_step)
         self._phase = 0.18
-        self._reduced_motion = theme.reduce_motion_enabled()
-        self._timer = QTimer(self)
-        self._timer.setInterval(118)
-        self._timer.timeout.connect(self._advance_phase)
         self.setMinimumSize(330, 118)
         self.setMaximumHeight(138)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
@@ -458,39 +455,15 @@ class _ImportIssueRail(QFrame):
         return False
 
     def uses_motion_accents(self) -> bool:
-        return True
+        return False
 
     def set_failed_step(self, failed_step: int) -> None:
         self._failed_step = self._clamp_step(failed_step)
         self.update()
 
     def set_animation_phase(self, phase: float) -> None:
-        """Set deterministic animation phase for visual audits."""
+        """Retain the visual-audit API; the diagnostic path is static."""
         self._phase = float(phase or 0.0) % 1.0
-        self.update()
-
-    def showEvent(self, event):  # noqa: N802 - Qt override
-        super().showEvent(event)
-        self._sync_timer()
-
-    def hideEvent(self, event):  # noqa: N802 - Qt override
-        if self._timer.isActive():
-            self._timer.stop()
-        super().hideEvent(event)
-
-    def _sync_timer(self) -> None:
-        self._reduced_motion = theme.reduce_motion_enabled()
-        should_run = self.isVisible() and not self._reduced_motion
-        if should_run and not self._timer.isActive():
-            self._timer.start()
-        elif not should_run and self._timer.isActive():
-            self._timer.stop()
-
-    def _advance_phase(self) -> None:
-        if theme.reduce_motion_enabled():
-            self._sync_timer()
-            return
-        self._phase = (self._phase + 0.018) % 1.0
         self.update()
 
     def _clamp_step(self, failed_step: int) -> int:
@@ -698,17 +671,6 @@ class _ImportIssueRail(QFrame):
         painter.setPen(QPen(_alpha(_NODE_HOT, 100), 1.7))
         painter.drawPath(active_path)
 
-        if self._failed_step > 0:
-            pulse_t = self._phase
-            start = points[0]
-            end = points[self._failed_step]
-            pulse = QPointF(
-                start.x() + (end.x() - start.x()) * pulse_t,
-                start.y() + (end.y() - start.y()) * pulse_t,
-            )
-            painter.setPen(QPen(_alpha(_NODE_HOT, 76), 1.3))
-            painter.drawLine(QPointF(max(start.x(), pulse.x() - span * 0.10), pulse.y()), pulse)
-
         label_font = QFont()
         label_font.setPointSize(7)
         painter.setFont(label_font)
@@ -812,7 +774,7 @@ class ProjectImportIssueDialog(QDialog):
 
         self._title = QLabel(title)
         self._title.setWordWrap(True)
-        self._title.setStyleSheet(f"color: {theme.FG}; font-size: 22px; font-weight: 760;")
+        apply_pixel_title(self._title, 17, accent_light=True)
         copy.addWidget(self._title)
 
         self._detail = QLabel(detail)

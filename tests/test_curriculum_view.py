@@ -411,12 +411,14 @@ def test_curriculum_lesson_error_uses_repair_route(monkeypatch) -> None:
         assert route.accessibleName() == "复盘节点恢复源线"
         assert route._status_node.text() == "复盘节点中断"
         assert route._status_node.accessibleName() == "复盘节点恢复状态源节点"
+        assert route._status_node.property("debriefPixelTitle") is True
+        assert route._title_label.property("debriefPixelTitle") is True
         assert isinstance(route._signal, _LessonRepairSignal)
         assert route._signal.accessibleName() == "复盘节点恢复源线"
         assert route._signal.uses_source_ports()
-        assert route._signal.uses_shared_micro_scene_accents()
-        assert route._signal.uses_twinkling_star_specks()
-        assert route._signal.uses_rotating_wire_geometry()
+        assert not route._signal.uses_shared_micro_scene_accents()
+        assert not route._signal.uses_twinkling_star_specks()
+        assert not route._signal.uses_rotating_wire_geometry()
         assert isinstance(route._retry_btn, _LessonRetryCommandButton)
         assert route._retry_btn.accessibleName() == "重新生成当前节点"
         assert route._retry_btn.uses_source_ports()
