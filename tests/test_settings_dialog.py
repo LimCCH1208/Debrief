@@ -43,6 +43,8 @@ def test_settings_connection_state_requires_api_key(tmp_path) -> None:
 
     assert state == "需要 API Key"
     assert "保存后启用" in detail
+    assert "路线编排" in detail
+    assert "练习校验" in detail
 
 
 def test_settings_connection_state_ready(tmp_path) -> None:
@@ -73,6 +75,8 @@ def test_settings_model_link_profile_marks_missing_key(tmp_path) -> None:
     assert profile["state"] == "missing_key"
     assert profile["active_index"] == 1
     assert profile["live"] is False
+    assert [node["label"] for node in profile["nodes"]] == ["本机", "密钥", "模型", "复盘"]
+    assert "复盘路线" in profile["detail"]
     assert [node["state"] for node in profile["nodes"]] == [
         "complete",
         "attention",
@@ -181,7 +185,7 @@ def test_settings_dialog_uses_source_field_slots(monkeypatch, tmp_path) -> None:
         assert [node.accessibleName() for node in dialog._source_nodes] == [
             "设置源节点: 本机保存",
             "设置源节点: 可换服务商",
-            "设置源节点: 影响课程生成",
+            "设置源节点: 驱动复盘路线",
         ]
 
         dialog._api_key.clear()
@@ -220,6 +224,11 @@ def test_settings_dialog_source_ports_do_not_use_round_glow_language() -> None:
     assert "_SettingsPill" not in source
     assert "把模型链路接到本机项目" in source
     assert "把 AI 老师接到本机项目" not in source
+    assert "路线编排 / 练习校验 / 代码复盘" in source
+    assert "密钥本机保存；复盘上下文发往模型服务" in source
+    assert "生成课程" not in source
+    assert "课程生成" not in source
+    assert "判题" not in source
     assert "SettingsPill" not in source
     assert "pill" not in source
     assert "Pill" not in source

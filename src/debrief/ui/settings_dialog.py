@@ -741,7 +741,7 @@ def _connection_state(config: ConfigManager) -> tuple[str, str, str]:
     api_key = str(config.get("api_key", "") or "").strip()
     api_base = str(config.get("api_base", "") or "").strip()
     if not api_key:
-        return "需要 API Key", "课程生成、判题和代码复盘会在保存后启用", _NODE_MID
+        return "需要 API Key", "路线编排、练习校验和代码复盘会在保存后启用", _NODE_MID
     if model and api_base:
         return "模型链路已就绪", f"{model} · {_mask_secret(api_key)}", _NODE_HOT
     return "链路信息不完整", "补齐模型名称和 API Base 后再保存", _NODE_MID
@@ -775,20 +775,20 @@ def _model_link_profile(config: ConfigManager) -> dict:
     if ready:
         state = "ready"
         title = "模型链路已闭合"
-        detail = "本机配置、密钥、模型服务与课程生成已形成完整回路"
+        detail = "本机配置、密钥与模型服务已接入复盘路线"
         active_index = 3
     elif missing_key:
         state = "missing_key"
         title = "密钥节点未接入"
-        detail = "API Key 保存后，模型服务和课程生成会接入复盘链路"
+        detail = "API Key 保存后，模型服务会接入复盘路线"
         active_index = 1
     else:
         state = "incomplete"
         title = "模型节点待校准"
-        detail = "补齐模型名称和 API Base 后，课程生成链路才会闭合"
+        detail = "补齐模型名称和 API Base 后，模型链路才会闭合"
         active_index = 2
     node_states = []
-    labels = ["本机", "密钥", "模型", "课程"]
+    labels = ["本机", "密钥", "模型", "复盘"]
     for index, label in enumerate(labels):
         if ready or index < active_index:
             node_state = "complete"
@@ -822,7 +822,7 @@ class _ModelLinkSignal(QFrame):
         self.setMinimumHeight(92)
         self.setMaximumHeight(104)
         self.setAccessibleName("模型链路信号")
-        self.setToolTip("本机配置、API Key、模型服务和课程生成的接入状态")
+        self.setToolTip("本机配置、API Key、模型服务和复盘路线的接入状态")
         self.setStyleSheet("background: transparent;")
 
     def sizeHint(self) -> QSize:
@@ -1113,8 +1113,8 @@ class _ConnectionSummary(QFrame):
         rows = [
             ("链路状态", state),
             ("保存位置", _short_path(config.path, limit=30)),
-            ("使用范围", "课程生成 / 判题 / 代码复盘"),
-            ("数据边界", "密钥留在本机配置文件"),
+            ("使用范围", "路线编排 / 练习校验 / 代码复盘"),
+            ("数据边界", "密钥本机保存；复盘上下文发往模型服务"),
         ]
         for label, value in rows:
             row = QHBoxLayout()
@@ -1172,7 +1172,7 @@ class SettingsDialog(QDialog):
         )
         copy.addWidget(title)
         desc = QLabel(
-            "API key 只写入本机 config.json。debrief 会用这条链路生成课程、判题、复盘代码上下文。"
+            "API key 只写入本机 config.json。debrief 用这条链路编排复盘路线、校验练习，并复盘当前代码证据。"
         )
         desc.setWordWrap(True)
         desc.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 12px; background: transparent;")
@@ -1180,7 +1180,7 @@ class SettingsDialog(QDialog):
         self._source_nodes: list[_SettingsSourceNode] = [
             _SettingsSourceNode("本机保存", tone="accent"),
             _SettingsSourceNode("可换服务商"),
-            _SettingsSourceNode("影响课程生成", tone="risk"),
+            _SettingsSourceNode("驱动复盘路线", tone="accent"),
         ]
         source_nodes = QHBoxLayout()
         source_nodes.setContentsMargins(0, 0, 0, 0)

@@ -94,7 +94,8 @@ def test_calendar_panel_updates_replay_signal(monkeypatch) -> None:
     app.processEvents()
 
     try:
-        assert panel._signal_strip.accessibleName() == "复盘历史信号带"
+        assert panel.accessibleName() == "复盘轨迹页面"
+        assert panel._signal_strip.accessibleName() == "复盘轨迹信号带"
         assert panel.uses_calendar_black_field()
         assert panel.uses_calendar_motion_accents()
         assert panel.uses_completion_aperture_signal()
@@ -146,6 +147,11 @@ def test_calendar_panel_updates_replay_signal(monkeypatch) -> None:
         assert panel._signal_strip._metrics["peak_day"] == "2026-07-03"
         assert panel._active_metric._value.text() == "2"
         assert not panel._empty_trail.isVisible()
+        assert panel._trail_field.isVisible()
+        assert not panel._empty_tail.isVisible()
+        assert panel._signal_strip.isVisible()
+        assert panel._trail_field.accessibleName() == "年度复盘轨迹场"
+        assert panel._insight.geometry().top() - panel._heatmap.geometry().bottom() <= 20
     finally:
         panel.close()
 
@@ -167,6 +173,9 @@ def test_calendar_panel_empty_history_uses_replay_trail_state(monkeypatch) -> No
 
     try:
         assert panel._empty_trail.isVisible()
+        assert not panel._trail_field.isVisible()
+        assert panel._empty_tail.isVisible()
+        assert not panel._signal_strip.isVisible()
         assert panel._empty_trail.accessibleName() == "复盘轨迹空状态"
         assert panel._empty_trail.uses_black_field_lumen()
         assert panel._empty_trail.uses_quiet_replay_history_workspace()
@@ -382,6 +391,11 @@ def test_calendar_panel_source_ports_do_not_use_round_glow_language() -> None:
     assert "uses_twinkling_star_specks" in source
     assert "uses_rotating_wire_geometry" in source
     assert "uses_quiet_replay_history_workspace" in source
+    assert "把每次复盘沉淀为日期、代码证据与学习节奏" in source
+    assert 'self.setAccessibleName("复盘轨迹页面")' in source
+    assert "把 AI 复盘沉淀成日期、证据片段与学习节奏" not in source
+    assert "代码证据 -> 复盘路线 -> 学习轨迹" in source
+    assert "完成一次 AI 复盘后" not in source
     assert "#111316" not in source
     assert "#2B3037" not in source
 

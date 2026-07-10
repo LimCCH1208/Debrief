@@ -1103,7 +1103,7 @@ class _FileEvidenceTreeDelegate(QStyledItemDelegate):
 
         meta_font = QFont("Menlo", 6)
         painter.setFont(meta_font)
-        painter.setPen(QColor(theme.FG_DIM if selected else theme.FG_FAINT))
+        painter.setPen(QColor(theme.FG_DIM))
         meta = "路径分支" if is_dir else "代码证据"
         painter.drawText(meta_rect, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, meta)
 
@@ -1457,7 +1457,7 @@ class _FileEvidenceIndexShell(QFrame):
         label_font.setWeight(QFont.Weight.DemiBold)
         label_font.setBold(True)
         painter.setFont(label_font)
-        painter.setPen(QColor(theme.FG_FAINT))
+        painter.setPen(QColor(theme.FG_DIM))
         painter.drawText(
             QRectF(header.left() + 28, header.top() + 4, 62, 13),
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
@@ -1641,7 +1641,7 @@ class _CodeEvidenceRouteStrip(QWidget):
         meta_font.setBold(True)
         meta_font.setFamily("Menlo")
         painter.setFont(meta_font)
-        painter.setPen(QColor(theme.FG_FAINT))
+        painter.setPen(QColor(theme.FG_DIM))
         focus = f"第 {self._line} 行" if self._line else "等待行证据"
         painter.drawText(
             QRectF(rect.left() + 10, rect.top() + 3, rect.width() - 20, 10),
@@ -1796,7 +1796,7 @@ class _CodeViewportShell(QFrame):
         label_font.setPointSize(8)
         label_font.setWeight(QFont.Weight.DemiBold)
         painter.setFont(label_font)
-        painter.setPen(QColor(theme.FG_FAINT))
+        painter.setPen(QColor(theme.FG_DIM))
         painter.drawText(
             QRectF(header.left() + 27, header.top() + 4, 52, 13),
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
@@ -1806,7 +1806,7 @@ class _CodeViewportShell(QFrame):
         file_text = self._file
         if len(file_text) > 34:
             file_text = "..." + file_text[-31:]
-        painter.setPen(QColor(theme.FG_FAINT))
+        painter.setPen(QColor(theme.FG_DIM))
         painter.drawText(
             QRectF(header.left() + 76, header.top() + 4, max(40.0, header.width() - 206), 13),
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
@@ -1952,7 +1952,7 @@ class CodePanel(QWidget):
         title_box.setContentsMargins(0, 0, 0, 0)
         title_box.setSpacing(2)
         title = QLabel("代码证据")
-        title.setStyleSheet("color: rgba(116,123,134,230); font-size: 10px; font-weight: 760;")
+        title.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 10px; font-weight: 760;")
         self._file_label = QLabel("打开项目后自动载入第一份 Python 文件")
         self._file_label.setStyleSheet(f"color: {theme.FG}; font-size: 13px; font-weight: 720;")
         title_box.addWidget(title)

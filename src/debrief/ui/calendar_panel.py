@@ -802,7 +802,7 @@ class _ReplaySignalStrip(QFrame):
         self._phase = 0.0
         self.setMinimumHeight(76)
         self.setMaximumHeight(92)
-        self.setAccessibleName("复盘历史信号带")
+        self.setAccessibleName("复盘轨迹信号带")
         self.setStyleSheet("background: transparent;")
 
     def set_activity(self, rows: list[dict]) -> None:
@@ -2160,7 +2160,7 @@ class _CalendarEmptyTrailState(QFrame):
             f"padding: 4px 8px; font-size: 10px; font-weight: 760; font-family: {theme.FONT_MONO};"
         )
         top.addWidget(status_label, 0)
-        self._detail = QLabel("代码证据 -> AI 复盘 -> 学习轨迹")
+        self._detail = QLabel("代码证据 -> 复盘路线 -> 学习轨迹")
         self._detail.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 11px; font-family: {theme.FONT_MONO};")
         top.addWidget(self._detail, 0)
         top.addStretch(1)
@@ -2172,7 +2172,7 @@ class _CalendarEmptyTrailState(QFrame):
         title.setStyleSheet(f"color: {theme.FG}; font-size: 15px; font-weight: 780;")
         root.addWidget(title)
 
-        body = QLabel("完成一次 AI 复盘后，日期、证据片段、概念数量和总结状态会沉淀到这里。")
+        body = QLabel("完成一次代码复盘后，日期、证据片段、概念数量和总结状态会沉淀到这里。")
         body.setWordWrap(True)
         body.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 12px;")
         root.addWidget(body)
@@ -2184,7 +2184,7 @@ class _CalendarEmptyTrailState(QFrame):
         path.setContentsMargins(0, 0, 0, 0)
         path.setSpacing(12)
         for label, value in (
-            ("来源", "等待 AI 复盘"),
+            ("来源", "等待代码复盘"),
             ("记录", "日期 · 片段 · 概念"),
             ("下一步", "回到代码复盘完成一次证据线索"),
         ):
@@ -2224,7 +2224,7 @@ class CalendarPanel(QWidget):
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setAccessibleName("复盘历史页面")
+        self.setAccessibleName("复盘轨迹页面")
         self.setStyleSheet(f"CalendarPanel {{ background: {theme.BG}; }}")
         self._ambient_phase = 0.0
         self._ambient_timer = QTimer(self)
@@ -2243,7 +2243,7 @@ class CalendarPanel(QWidget):
         title.setStyleSheet(
             f"background: transparent; color: {theme.FG}; font-size: 20px; font-weight: 720;"
         )
-        subtitle = QLabel("把 AI 复盘沉淀成日期、证据片段与学习节奏")
+        subtitle = QLabel("把每次复盘沉淀为日期、代码证据与学习节奏")
         subtitle.setStyleSheet(f"background: transparent; color: {theme.FG_DIM}; font-size: 12px;")
         title_box.addWidget(title)
         title_box.addWidget(subtitle)
@@ -2274,17 +2274,34 @@ class CalendarPanel(QWidget):
         layout.addWidget(self._signal_strip)
 
         self._empty_trail = _CalendarEmptyTrailState()
+        self._empty_trail.setMaximumHeight(320)
         self._empty_trail.hide()
         layout.addWidget(self._empty_trail)
 
+        self._trail_field = QWidget()
+        self._trail_field.setAccessibleName("年度复盘轨迹场")
+        self._trail_field.setStyleSheet("background: transparent;")
+        trail_layout = QVBoxLayout(self._trail_field)
+        trail_layout.setContentsMargins(0, 0, 0, 0)
+        trail_layout.setSpacing(10)
+        trail_layout.addStretch(1)
+
         self._heatmap = HeatmapView()
         self._heatmap.day_clicked.connect(self.day_clicked.emit)
-        layout.addWidget(self._heatmap, 1)
+        trail_layout.addWidget(self._heatmap)
 
         self._insight = QLabel("点一个日期查看当天复盘。圆点表示已生成当日总结。")
         self._insight.setWordWrap(True)
+        self._insight.setContentsMargins(2, 0, 0, 0)
         self._insight.setStyleSheet(f"background: transparent; color: {theme.FG_FAINT}; font-size: 11px;")
-        layout.addWidget(self._insight)
+        trail_layout.addWidget(self._insight)
+        trail_layout.addStretch(1)
+        layout.addWidget(self._trail_field, 1)
+
+        self._empty_tail = QWidget()
+        self._empty_tail.setStyleSheet("background: transparent;")
+        self._empty_tail.hide()
+        layout.addWidget(self._empty_tail, 1)
 
     def uses_calendar_black_field(self) -> bool:
         return True
@@ -2445,10 +2462,16 @@ class CalendarPanel(QWidget):
         self._streak_label.setText(f"连续 {streak} 天 · 累计 {total_days} 天")
         if metrics["peak_day"]:
             self._empty_trail.hide()
+            self._trail_field.show()
+            self._empty_tail.hide()
+            self._signal_strip.show()
             self._insight.setText(
                 f"峰值复盘日 {metrics['peak_day']} · {metrics['peak_messages']} 条证据片段。"
                 " 点日期查看当日总结，圆点表示已生成。"
             )
         else:
             self._empty_trail.show()
+            self._trail_field.hide()
+            self._empty_tail.show()
+            self._signal_strip.hide()
             self._insight.setText("第一次复盘完成后，debrief 会把日期、证据片段和总结状态写入轨迹。")

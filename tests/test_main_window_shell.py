@@ -117,7 +117,7 @@ def test_main_window_opens_calendar_as_shell_page(monkeypatch, tmp_path) -> None
         app.processEvents()
 
         assert window._calendar_panel is not None
-        assert window._calendar_panel.accessibleName() == "复盘历史页面"
+        assert window._calendar_panel.accessibleName() == "复盘轨迹页面"
         assert window._stack.currentWidget() is window._calendar_panel
         assert window._shell_root._scene_key == "calendar"
         assert window._app_nav._buttons["calendar"].isChecked()

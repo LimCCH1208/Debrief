@@ -788,7 +788,7 @@ class _ConceptListItemDelegate(QStyledItemDelegate):
         code_font.setPointSize(6)
         code_font.setBold(False)
         painter.setFont(code_font)
-        painter.setPen(_alpha(tone, 132 if selected else 86))
+        painter.setPen(_alpha(tone, 150 if selected else 116))
         painter.drawText(
             QRectF(rect.left() + 8, rect.bottom() - 14, 35, 10),
             Qt.AlignmentFlag.AlignCenter,
@@ -814,19 +814,19 @@ class _ConceptListItemDelegate(QStyledItemDelegate):
         meta_font.setStyleHint(QFont.StyleHint.Monospace)
         meta_font.setPointSize(8)
         painter.setFont(meta_font)
-        painter.setPen(QColor(theme.FG_DIM if selected else theme.FG_FAINT))
+        painter.setPen(QColor(theme.FG_DIM))
         meta_text = painter.fontMetrics().elidedText(meta, Qt.TextElideMode.ElideMiddle, int(meta_rect.width()))
         painter.drawText(meta_rect, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, meta_text)
 
         status_rect = QRectF(rect.right() - right_width - 8, rect.top() + 9, right_width, 17)
-        painter.setPen(QPen(_alpha(tone, 72 if selected else 36), 0.7))
+        painter.setPen(QPen(_alpha(tone, 82 if selected else 52), 0.7))
         painter.drawLine(status_rect.topLeft(), status_rect.topRight())
         painter.drawLine(status_rect.bottomLeft(), status_rect.bottomRight())
         status_font = QFont()
         status_font.setPointSize(8)
         status_font.setBold(True)
         painter.setFont(status_font)
-        painter.setPen(_alpha(tone, 178 if selected else 112))
+        painter.setPen(_alpha(tone, 190 if selected else 158))
         painter.drawText(status_rect, Qt.AlignmentFlag.AlignCenter, status_label)
 
         rail_left = text_left
@@ -978,7 +978,7 @@ class ConceptPanel(QWidget):
         title_box.addWidget(self._subtitle_label)
         header.addLayout(title_box, 1)
         self._count_label = QLabel("")
-        self._count_label.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 11px; background: transparent;")
+        self._count_label.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 11px; background: transparent;")
         self._count_label.setToolTip("待学 / 学习中 / 已掌握")
         self._count_label.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         self._count_label.setMinimumWidth(34)

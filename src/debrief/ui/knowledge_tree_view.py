@@ -475,7 +475,7 @@ class _KnowledgeOverview(QFrame):
         meta_font = QFont()
         meta_font.setPointSize(10)
         painter.setFont(meta_font)
-        painter.setPen(QColor(theme.FG_FAINT))
+        painter.setPen(QColor(theme.FG_DIM))
         meta_text = "把 AI 开发痕迹里的概念、证据和掌握度接成可回看的项目记忆图谱"
         if self._focus:
             self._paint_outcome_trace(painter, rect)
@@ -489,7 +489,7 @@ class _KnowledgeOverview(QFrame):
         rate_font = QFont()
         rate_font.setPointSize(8)
         painter.setFont(rate_font)
-        painter.setPen(QColor(theme.FG_FAINT))
+        painter.setPen(QColor(theme.FG_DIM))
         painter.drawText(
             QRectF(rect.left() + 18, rect.bottom() - 18, rect.width() * 0.42, 12),
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
@@ -519,7 +519,7 @@ class _KnowledgeOverview(QFrame):
         label_font.setPointSize(7)
         label_font.setBold(True)
         painter.setFont(label_font)
-        painter.setPen(QColor(theme.FG_FAINT))
+        painter.setPen(QColor(theme.FG_DIM))
         painter.drawText(
             QRectF(signal.left() + 16, signal.top() + 1, 54, 12),
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
@@ -1751,7 +1751,7 @@ class _KnowledgeTreeItemDelegate(QStyledItemDelegate):
         meta_font = QFont()
         meta_font.setPointSize(8)
         painter.setFont(meta_font)
-        painter.setPen(QColor(theme.FG_FAINT))
+        painter.setPen(QColor(theme.FG_DIM))
         painter.drawText(
             QRectF(rect.left() + 20, rect.top() + 26, rect.width() * 0.56, 12),
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
@@ -1792,7 +1792,7 @@ class _KnowledgeTreeItemDelegate(QStyledItemDelegate):
         font.setPointSize(8)
         font.setBold(True)
         painter.setFont(font)
-        painter.setPen(QColor(theme.FG_FAINT))
+        painter.setPen(QColor(theme.FG_DIM))
         painter.drawText(
             QRectF(rect.left() + 18, rect.top(), 88, rect.height()),
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
@@ -1940,7 +1940,7 @@ class _KnowledgeTreeItemDelegate(QStyledItemDelegate):
                 active=active,
                 tone=tone if active else theme.FG_DIM,
             )
-            painter.setPen(QColor(theme.FG_DIM if active else theme.FG_FAINT))
+            painter.setPen(QColor(theme.FG_DIM))
             painter.drawText(QRectF(x - 24, rect.bottom() - 11, 48, 10), Qt.AlignmentFlag.AlignCenter, label)
         if selected:
             result_center = QPointF(right, y)
