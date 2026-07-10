@@ -209,7 +209,7 @@ class _KnowledgeWindow:
 
 def render_day_summary_state(app: QApplication, state: str) -> None:
     dialog = DaySummaryDialog("2026-07-10")
-    size = (680, 560) if state == "ready-narrow" else (860, 620)
+    size = (680, 560) if state.endswith("-narrow") else (860, 620)
     dialog.resize(*size)
     dialog.set_meta(4, 38)
     dialog.show()
@@ -221,9 +221,9 @@ def render_day_summary_state(app: QApplication, state: str) -> None:
             "## 下一次复盘\n\n回到错误分支，确认中断后证据是否仍然保留。"
         )
         name = "28b-day-summary-narrow.png" if state == "ready-narrow" else "28-day-summary.png"
-    elif state == "error":
+    elif state.startswith("error"):
         dialog.set_error("DeepSeek 暂时没有返回可用的当日总结，现有证据片段仍然保留。")
-        name = "29-day-summary-recovery.png"
+        name = "29b-day-summary-recovery-narrow.png" if state.endswith("-narrow") else "29-day-summary-recovery.png"
     else:
         dialog.set_generating()
         dialog.apply_generation_progress(
@@ -244,7 +244,7 @@ def render_day_summary_state(app: QApplication, state: str) -> None:
         )
         name = "32-day-summary-generating.png"
     app.processEvents()
-    render(app, dialog, name, size)
+    render(app, dialog, name, size, capture_mode="grab" if state.startswith("error") else "render")
 
 
 def render_practice_state(app: QApplication, state: str) -> None:
@@ -653,7 +653,7 @@ if __name__ == "__main__":
         else:
             jobs = (
                 ("", ""),
-                *(("DEBRIEF_AUDIT_DAY_SUMMARY_STATE", state) for state in ("ready", "ready-narrow", "error", "generating")),
+                *(("DEBRIEF_AUDIT_DAY_SUMMARY_STATE", state) for state in ("ready", "ready-narrow", "error", "error-narrow", "generating")),
                 *(("DEBRIEF_AUDIT_PRACTICE_STATE", state) for state in ("waiting", "waiting-narrow", "running", "done")),
             )
         for state_key, state in jobs:

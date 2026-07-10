@@ -380,12 +380,19 @@ def test_day_summary_dialog_error_state_is_text_backed(monkeypatch) -> None:
 
     app = QApplication.instance() or QApplication([])
     dialog = DaySummaryDialog("2026-07-03")
+    dialog.set_meta(3, 42)
     dialog.set_error("模型暂时不可用")
     dialog.show()
     app.processEvents()
 
     try:
         assert dialog._summary_state.text() == "生成中断"
+        assert dialog._header.text() == "2026-07-03"
+        assert dialog._header.isVisible()
+        assert dialog._meta.text() == "3 个复盘段落 · 42 条证据片段"
+        assert dialog._meta.isVisible()
+        assert dialog._session_metric._value.text() == "3"
+        assert dialog._message_metric._value.text() == "42"
         assert dialog._summary_metric._value.text() == "失败"
         assert dialog._day_strip._mode == "error"
         assert not dialog._summary.isVisible()

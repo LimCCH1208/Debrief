@@ -1696,8 +1696,8 @@ class DaySummaryDialog(QDialog):
         v.setContentsMargins(30, 24, 30, 20)
         v.setSpacing(10)
 
-        hero = _DaySummaryHeroFrame()
-        hero_lay = QVBoxLayout(hero)
+        self._hero = _DaySummaryHeroFrame()
+        hero_lay = QVBoxLayout(self._hero)
         hero_lay.setContentsMargins(12, 11, 12, 10)
         hero_lay.setSpacing(8)
 
@@ -1742,7 +1742,7 @@ class DaySummaryDialog(QDialog):
 
         self._day_strip = _DaySummarySignalStrip()
         hero_lay.addWidget(self._day_strip)
-        v.addWidget(hero)
+        v.addWidget(self._hero)
 
         self._summary_surface = _DaySummaryTextSurface()
         self._summary = QTextBrowser()
@@ -1790,6 +1790,21 @@ class DaySummaryDialog(QDialog):
             f"{self._message_metric._value.text()} 条证据片段, "
             f"总结状态 {self._summary_metric._value.text()}"
         )
+
+    def _refresh_header_context(self) -> None:
+        self._hero.update()
+        for widget in (
+            self._eyebrow,
+            self._header,
+            self._meta,
+            self._summary_state,
+            self._day_metric_rail,
+            self._session_metric,
+            self._message_metric,
+            self._summary_metric,
+            self._day_strip,
+        ):
+            widget.update()
 
     def set_summary(self, text: str) -> None:
         if not text:
@@ -1870,6 +1885,7 @@ class DaySummaryDialog(QDialog):
         self._summary_error_field.set_message(message)
         self._summary_error_field.show()
         self._regen.setEnabled(True)
+        self._refresh_header_context()
 
 
 class _DaySummarySignalStrip(QFrame):
