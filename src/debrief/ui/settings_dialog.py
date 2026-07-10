@@ -41,7 +41,7 @@ class _SettingsSourceNode(QLabel):
 
 
 class _SettingsSaveButton(QPushButton):
-    """Cold black command node for saving the local model route."""
+    """Open save command for the local model route."""
 
     def __init__(self, text: str = "保存", parent=None):
         super().__init__(text, parent)
@@ -64,8 +64,8 @@ class _SettingsSaveButton(QPushButton):
             painter,
             rect,
             active=engaged,
-            fill_alpha=10 if enabled else 4,
-            edge_alpha=22 if enabled else 9,
+            fill_alpha=8 if enabled else 3,
+            edge_alpha=26 if enabled else 8,
         )
         if pressed:
             painter.setPen(Qt.PenStyle.NoPen)
@@ -132,8 +132,8 @@ class _SettingsCancelButton(QPushButton):
             painter,
             rect,
             active=engaged,
-            fill_alpha=8 if enabled else 3,
-            edge_alpha=18 if enabled else 8,
+            fill_alpha=5 if enabled else 2,
+            edge_alpha=18 if enabled else 7,
         )
         if pressed:
             painter.setPen(Qt.PenStyle.NoPen)
@@ -198,7 +198,7 @@ class _SettingsField(QLineEdit):
 
 
 class _SettingsFieldSlot(QFrame):
-    """Source input slot for the local model trust form."""
+    """Open parameter row for the local model trust form."""
 
     def __init__(
         self,
@@ -221,7 +221,7 @@ class _SettingsFieldSlot(QFrame):
         self.setStyleSheet("background: transparent; border: none;")
 
         layout = QHBoxLayout(self)
-        layout.setContentsMargins(10, 4, 48, 4)
+        layout.setContentsMargins(8, 4, 48, 4)
         layout.setSpacing(0)
         layout.addWidget(self._field, 1)
         self._field.textChanged.connect(self._sync_description)
@@ -246,9 +246,9 @@ class _SettingsFieldSlot(QFrame):
         _paint_source_field_surface(
             painter,
             rect,
-            active=False,
-            fill_alpha=2,
-            edge_alpha=14 if filled else 7,
+            active=self._field.hasFocus(),
+            fill_alpha=3,
+            edge_alpha=19 if filled else 9,
         )
 
         if rect.width() >= 210 and self._code:
@@ -261,9 +261,12 @@ class _SettingsFieldSlot(QFrame):
                 scale=1,
                 color=_alpha(_NODE_HOT if filled else _NODE_DIM, 160 if filled else 105),
             )
-            painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(_alpha(_NODE_HOT if filled else _NODE_DIM, 116 if filled else 52))
-            painter.drawRect(QRectF(rect.right() - 15, rect.bottom() - 13, 2.0, 2.0))
+            _paint_signal_pixel(
+                painter,
+                QPointF(rect.right() - 14, rect.center().y()),
+                2.2 if filled else 1.5,
+                _alpha(_NODE_HOT if filled else _NODE_DIM, 116 if filled else 52),
+            )
         painter.end()
 
     def _paint_field_glyph(self, painter: QPainter, rect: QRectF, filled: bool) -> None:
@@ -290,11 +293,14 @@ class _SettingsFieldSlot(QFrame):
             )
 
     def uses_source_ports(self) -> bool:
+        return False
+
+    def uses_open_parameter_row(self) -> bool:
         return True
 
 
 class _SettingsHeroPanel(QFrame):
-    """Dark vector shell for the local model route."""
+    """Open header band for the local model route."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -311,6 +317,9 @@ class _SettingsHeroPanel(QFrame):
     def uses_rotating_wire_geometry(self) -> bool:
         return False
 
+    def uses_open_band(self) -> bool:
+        return True
+
     def set_animation_phase(self, phase: float) -> None:
         self._phase = float(phase or 0.0) % 1.0
         self.update()
@@ -320,20 +329,18 @@ class _SettingsHeroPanel(QFrame):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-        surface = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        surface.setColorAt(0.0, QColor(theme.WORKSPACE_SURFACE))
-        surface.setColorAt(0.56, QColor(theme.WORKSPACE_PANEL))
-        surface.setColorAt(1.0, QColor(theme.WORKSPACE_BG))
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QBrush(surface))
-        painter.drawRect(rect)
-        painter.setPen(QPen(QColor(255, 255, 255, 15), 0.6))
-        painter.drawLine(rect.topLeft(), rect.topRight())
+        trace = QLinearGradient(rect.topLeft(), rect.topRight())
+        trace.setColorAt(0.0, QColor(255, 255, 255, 0))
+        trace.setColorAt(0.16, QColor(255, 255, 255, 16))
+        trace.setColorAt(0.72, QColor(186, 224, 244, 10))
+        trace.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(trace), 0.62))
+        painter.drawLine(rect.bottomLeft(), rect.bottomRight())
         painter.end()
 
 
 class _SettingsFormPanel(QFrame):
-    """Trust surface for model service fields."""
+    """Open trust table for model service fields."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -352,6 +359,9 @@ class _SettingsFormPanel(QFrame):
     def uses_rotating_wire_geometry(self) -> bool:
         return False
 
+    def uses_open_parameter_table(self) -> bool:
+        return True
+
     def set_animation_phase(self, phase: float) -> None:
         self._phase = float(phase or 0.0) % 1.0
         self.update()
@@ -361,10 +371,12 @@ class _SettingsFormPanel(QFrame):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(theme.WORKSPACE_PANEL))
-        painter.drawRect(rect)
-        painter.setPen(QPen(QColor(255, 255, 255, 13), 0.6))
+        trace = QLinearGradient(rect.topLeft(), rect.topRight())
+        trace.setColorAt(0.0, QColor(255, 255, 255, 0))
+        trace.setColorAt(0.10, QColor(255, 255, 255, 15))
+        trace.setColorAt(0.74, QColor(186, 224, 244, 9))
+        trace.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(trace), 0.62))
         painter.drawLine(rect.topLeft(), rect.topRight())
         painter.end()
 
@@ -383,22 +395,15 @@ def _paint_source_field_surface(
     fill_alpha: int = 5,
     edge_alpha: int = 14,
 ) -> None:
-    base = QColor(theme.BG_ELEVATED if active else theme.BG_PANEL)
-    base.setAlpha(min(172, 82 + fill_alpha * 6 + (34 if active else 0)))
-    painter.setPen(Qt.PenStyle.NoPen)
-    painter.setBrush(base)
-    painter.drawRect(rect)
-
-    source_field = QLinearGradient(rect.topLeft(), rect.bottomRight())
-    source_field.setColorAt(0.0, QColor(255, 255, 255, min(13, fill_alpha + (6 if active else 2))))
-    source_field.setColorAt(0.52, QColor(255, 255, 255, max(1, fill_alpha // 3)))
-    source_field.setColorAt(1.0, QColor(0, 0, 0, 30 if active else 22))
-    painter.setBrush(QBrush(source_field))
-    painter.drawRect(rect.adjusted(0.4, 0.4, -0.4, -0.4))
-
-    painter.setBrush(Qt.BrushStyle.NoBrush)
-    painter.setPen(QPen(QColor(255, 255, 255, edge_alpha + (10 if active else 0)), 0.76))
-    painter.drawRect(rect)
+    if active:
+        focus = QLinearGradient(rect.topLeft(), rect.topRight())
+        focus.setColorAt(0.0, QColor(255, 255, 255, 0))
+        focus.setColorAt(0.18, QColor(255, 255, 255, min(14, fill_alpha + 4)))
+        focus.setColorAt(0.80, QColor(186, 224, 244, min(12, fill_alpha + 3)))
+        focus.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QBrush(focus))
+        painter.drawRect(rect.adjusted(0, 2, 0, -2))
     _paint_source_scan_spine(painter, rect, signal_alpha=edge_alpha + (8 if active else 0))
 
 
@@ -422,18 +427,11 @@ def _paint_source_scan_spine(
         QPointF(rect.right() - 12, rect.bottom() - 1.4),
     )
 
-    spine = QLinearGradient(
-        QPointF(rect.left() + 2.0, rect.top() + 13),
-        QPointF(rect.left() + 2.0, rect.bottom() - 13),
-    )
-    spine.setColorAt(0.0, QColor(255, 255, 255, 0))
-    spine.setColorAt(0.40, QColor(238, 242, 244, max(5, signal_alpha)))
-    spine.setColorAt(0.72, QColor(186, 224, 244, max(2, signal_alpha // 2)))
-    spine.setColorAt(1.0, QColor(255, 255, 255, 0))
-    painter.setPen(Qt.PenStyle.NoPen)
-    painter.setBrush(QBrush(spine))
-    painter.drawRect(
-        QRectF(rect.left() + 2.0, rect.top() + 13, 1.0, max(1.0, rect.height() - 26))
+    _paint_signal_pixel(
+        painter,
+        QPointF(rect.left() + 2.0, rect.bottom() - 1.4),
+        1.7,
+        QColor(186, 224, 244, max(4, signal_alpha)),
     )
 
 
@@ -606,50 +604,6 @@ def _paint_signal_pixel(painter: QPainter, point: QPointF, size: float, color: Q
     painter.drawRect(QRectF(point.x() - half, point.y() - half, size, size))
 
 
-def _paint_source_port(
-    painter: QPainter,
-    port: QRectF,
-    *,
-    active: bool,
-    emphasis: bool = False,
-    tone: str | QColor = _NODE_HOT,
-    alpha: int = 72,
-) -> None:
-    fill = QLinearGradient(port.topLeft(), port.bottomRight())
-    fill.setColorAt(0.0, QColor(255, 255, 255, 5 if active else 2))
-    fill.setColorAt(0.48, _alpha(tone, 10 if active else 4))
-    fill.setColorAt(1.0, QColor(255, 255, 255, 0))
-    painter.setPen(Qt.PenStyle.NoPen)
-    painter.setBrush(QBrush(fill))
-    painter.drawRect(port.adjusted(-2.0, -2.0, 2.0, 2.0))
-
-    painter.setBrush(Qt.BrushStyle.NoBrush)
-    painter.setPen(QPen(_alpha(tone, min(150, alpha + (30 if emphasis else 0))), 0.66 if emphasis else 0.54))
-    corner = min(4.4, port.width() * 0.25, port.height() * 0.48)
-    painter.drawLine(port.topLeft(), QPointF(port.left() + corner, port.top()))
-    painter.drawLine(port.topLeft(), QPointF(port.left(), port.top() + corner))
-    painter.drawLine(QPointF(port.right() - corner, port.top()), port.topRight())
-    painter.drawLine(port.topRight(), QPointF(port.right(), port.top() + corner))
-    painter.drawLine(QPointF(port.left(), port.bottom() - corner), port.bottomLeft())
-    painter.drawLine(port.bottomLeft(), QPointF(port.left() + corner, port.bottom()))
-    painter.drawLine(QPointF(port.right() - corner, port.bottom()), port.bottomRight())
-    painter.drawLine(port.bottomRight(), QPointF(port.right(), port.bottom() - corner))
-
-    lane = QLinearGradient(QPointF(port.left() - 7.0, port.center().y()), QPointF(port.right() + 7.0, port.center().y()))
-    lane.setColorAt(0.0, QColor(255, 255, 255, 0))
-    lane.setColorAt(0.50, _alpha(tone, 24 if emphasis else 12))
-    lane.setColorAt(1.0, QColor(255, 255, 255, 0))
-    painter.setPen(QPen(QBrush(lane), 0.48))
-    painter.drawLine(QPointF(port.left() - 7.0, port.center().y()), QPointF(port.right() + 7.0, port.center().y()))
-
-    _paint_signal_pixel(
-        painter,
-        port.center(),
-        2.5 if emphasis else 1.7,
-        _alpha(tone, 132 if emphasis else (86 if active else 42)),
-    )
-
-
 def _mask_secret(value: str) -> str:
     text = (value or "").strip()
     if not text:
@@ -733,7 +687,7 @@ def _model_link_profile(config: ConfigManager) -> dict:
 
 
 class _ModelLinkSignal(QFrame):
-    """Static source route for model connectivity."""
+    """Open linear route for model connectivity."""
 
     def __init__(self, config: ConfigManager, parent=None):
         super().__init__(parent)
@@ -749,6 +703,9 @@ class _ModelLinkSignal(QFrame):
         return QSize(320, 96)
 
     def uses_source_ports(self) -> bool:
+        return False
+
+    def uses_linear_signal_nodes(self) -> bool:
         return True
 
     def uses_model_calibration_rangefinder(self) -> bool:
@@ -782,7 +739,7 @@ class _ModelLinkSignal(QFrame):
             painter,
             rect,
             active=bool(self._profile["live"]),
-            fill_alpha=4,
+            fill_alpha=3,
             edge_alpha=12 if self._profile["live"] else 8,
         )
         _draw_pixel_text(
@@ -841,20 +798,16 @@ class _ModelLinkSignal(QFrame):
         phase = self._phase % 1.0
         painter.save()
         painter.setBrush(Qt.BrushStyle.NoBrush)
-
-        frame = QLinearGradient(rect.topLeft(), rect.topRight())
-        frame.setColorAt(0.0, QColor(255, 255, 255, 0))
-        frame.setColorAt(0.38, _alpha(_NODE_HOT, 18 if live else 10))
-        frame.setColorAt(0.72, _alpha(_NODE_MID, 10 if live else 6))
-        frame.setColorAt(1.0, QColor(255, 255, 255, 0))
-        painter.setPen(QPen(QBrush(frame), 0.52))
-        painter.drawLine(QPointF(rect.left() + 4, rect.top() + 1), QPointF(rect.right() - 4, rect.top() + 1))
-        painter.drawLine(QPointF(rect.left() + 4, rect.bottom() - 1), QPointF(rect.right() - 4, rect.bottom() - 1))
-
-        painter.setPen(QPen(QColor(255, 255, 255, 5 if live else 3), 0.42))
-        for row in range(1, 3):
-            y = rect.top() + rect.height() * row / 3
-            painter.drawLine(QPointF(rect.left() + 6, y), QPointF(rect.right() - 6, y))
+        baseline = QLinearGradient(rect.topLeft(), rect.topRight())
+        baseline.setColorAt(0.0, QColor(255, 255, 255, 0))
+        baseline.setColorAt(0.16, _alpha(_NODE_HOT, 18 if live else 10))
+        baseline.setColorAt(0.78, _alpha(_NODE_MID, 12 if live else 7))
+        baseline.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(baseline), 0.52))
+        painter.drawLine(
+            QPointF(rect.left() + 4, rect.center().y()),
+            QPointF(rect.right() - 4, rect.center().y()),
+        )
 
         nodes = list(self._profile.get("nodes") or [])
         count = max(1, len(nodes) - 1)
@@ -866,19 +819,11 @@ class _ModelLinkSignal(QFrame):
                 "attention": _NODE_MID,
                 "pending": theme.FG_FAINT,
             }.get(state, theme.FG_DIM)
-            painter.setPen(QPen(_alpha(tone, 30 if state != "pending" else 10), 0.48))
-            painter.drawLine(QPointF(x, rect.top() + 4), QPointF(x, rect.bottom() - 4))
-            for step in range(3):
-                active = state == "complete" or (state == "attention" and step <= 1)
-                alpha = 48 if active else 13
-                if live and active:
-                    alpha += int(((1 + math.sin(phase * math.tau + index * 0.8 + step * 0.45)) / 2) * 18)
-                _paint_signal_pixel(
-                    painter,
-                    QPointF(x, rect.top() + 6 + step * max(3.0, rect.height() / 4)),
-                    1.8 if active else 1.2,
-                    _alpha(tone, alpha),
-                )
+            painter.setPen(QPen(_alpha(tone, 24 if state != "pending" else 8), 0.48))
+            painter.drawLine(
+                QPointF(x, rect.center().y() - 4),
+                QPointF(x, rect.center().y() + 4),
+            )
 
         scan_t = phase if live else min(0.98, max(0.02, int(self._profile.get("active_index", 0)) / count))
         scan_x = rect.left() + rect.width() * scan_t
@@ -934,15 +879,6 @@ class _ModelLinkSignal(QFrame):
 
         for index, (node, point) in enumerate(zip(nodes, points)):
             self._paint_node(painter, point, node["state"])
-            code = f"N{index}"
-            code_size = _pixel_text_size(code, scale=1)
-            _draw_pixel_text(
-                painter,
-                QPointF(point.x() - code_size.width() / 2, max(rect.top() + 1, point.y() - 18)),
-                code,
-                scale=1,
-                color=_alpha(_NODE_DIM, 155),
-            )
             label_font = QFont()
             label_font.setPointSize(7)
             painter.setFont(label_font)
@@ -959,15 +895,11 @@ class _ModelLinkSignal(QFrame):
             "attention": _NODE_MID,
             "pending": theme.FG_FAINT,
         }.get(state, theme.FG_DIM)
-        width = 16.2 if state == "attention" else 13.8
-        height = 11.6 if state == "attention" else 9.8
-        _paint_source_port(
+        _paint_signal_pixel(
             painter,
-            QRectF(point.x() - width / 2, point.y() - height / 2, width, height),
-            active=state != "pending",
-            emphasis=state == "attention",
-            tone=tone,
-            alpha=112 if state == "attention" else 72,
+            point,
+            3.6 if state == "attention" else 2.8 if state == "complete" else 1.8,
+            _alpha(tone, 174 if state == "attention" else 124 if state == "complete" else 48),
         )
 
 
@@ -1014,9 +946,7 @@ class SettingsDialog(QDialog):
     def __init__(self, config: ConfigManager, parent=None):
         super().__init__(parent)
         self.setWindowTitle("debrief 设置")
-        # This is the smallest verified composition for the two-column hero and
-        # the five model fields. Qt otherwise compresses the hero fields until
-        # their text overlaps instead of wrapping them cleanly.
+        # Keep the two-column status band legible at the smallest app window.
         self.setMinimumSize(780, 650)
         self.setObjectName("SettingsDialog")
         self.setModal(True)
@@ -1029,17 +959,17 @@ class SettingsDialog(QDialog):
         self._ambient_timer = QTimer(self)
 
         root = QVBoxLayout(self)
-        root.setContentsMargins(28, 26, 28, 22)
-        root.setSpacing(16)
+        root.setContentsMargins(34, 28, 34, 24)
+        root.setSpacing(22)
 
         self._hero = _SettingsHeroPanel()
         hero_layout = QHBoxLayout(self._hero)
-        hero_layout.setContentsMargins(22, 20, 22, 20)
-        hero_layout.setSpacing(28)
+        hero_layout.setContentsMargins(0, 8, 0, 20)
+        hero_layout.setSpacing(36)
 
         copy = QVBoxLayout()
         copy.setContentsMargins(0, 0, 0, 0)
-        copy.setSpacing(8)
+        copy.setSpacing(10)
         eyebrow = _PixelLabel("MODEL LINK", scale=3, color=theme.FG)
         copy.addWidget(eyebrow)
         self._title = QLabel("把模型链路接到本机项目")
@@ -1074,14 +1004,14 @@ class SettingsDialog(QDialog):
         hero_layout.addLayout(copy, 3)
 
         summary = _ConnectionSummary(config)
-        summary.setMinimumWidth(330)
+        summary.setMinimumWidth(320)
         hero_layout.addWidget(summary, 2)
         self._summary = summary
         root.addWidget(self._hero)
 
         self._form_panel = _SettingsFormPanel()
         form_wrap = QVBoxLayout(self._form_panel)
-        form_wrap.setContentsMargins(22, 18, 22, 18)
+        form_wrap.setContentsMargins(0, 18, 0, 0)
         form_wrap.setSpacing(14)
 
         section_head = QHBoxLayout()
@@ -1099,7 +1029,8 @@ class SettingsDialog(QDialog):
 
         form = QFormLayout()
         form.setContentsMargins(0, 0, 0, 0)
-        form.setSpacing(10)
+        form.setVerticalSpacing(4)
+        form.setHorizontalSpacing(18)
         form.setLabelAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         form.setFormAlignment(Qt.AlignmentFlag.AlignTop)
 

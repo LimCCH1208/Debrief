@@ -120,7 +120,8 @@ def test_settings_model_link_signal_respects_reduced_motion(monkeypatch, tmp_pat
 
     try:
         assert signal.accessibleName() == "模型链路信号"
-        assert signal.uses_source_ports()
+        assert not signal.uses_source_ports()
+        assert signal.uses_linear_signal_nodes()
         assert signal.uses_model_calibration_rangefinder()
         assert not signal.uses_twinkling_star_specks()
         assert not signal.uses_rotating_wire_geometry()
@@ -158,10 +159,12 @@ def test_settings_dialog_uses_source_field_slots(monkeypatch, tmp_path) -> None:
         assert not dialog.uses_rotating_wire_geometry()
         assert not dialog._ambient_timer.isActive()
         assert isinstance(dialog._hero, _SettingsHeroPanel)
+        assert dialog._hero.uses_open_band()
         assert not dialog._hero.uses_motion_accents()
         assert not dialog._hero.uses_twinkling_star_specks()
         assert not dialog._hero.uses_rotating_wire_geometry()
         assert isinstance(dialog._form_panel, _SettingsFormPanel)
+        assert dialog._form_panel.uses_open_parameter_table()
         assert not dialog._form_panel.uses_motion_accents()
         assert not dialog._form_panel.uses_twinkling_star_specks()
         assert not dialog._form_panel.uses_rotating_wire_geometry()
@@ -170,10 +173,12 @@ def test_settings_dialog_uses_source_field_slots(monkeypatch, tmp_path) -> None:
         assert dialog._form_panel._phase == 0.0
         assert dialog._summary._signal._phase == 0.37
         assert dialog._summary._signal.uses_model_calibration_rangefinder()
+        assert dialog._summary._signal.uses_linear_signal_nodes()
         assert not dialog._summary._signal.uses_twinkling_star_specks()
         assert not dialog._summary._signal.uses_rotating_wire_geometry()
         assert all(isinstance(slot, _SettingsFieldSlot) for slot in dialog._field_slots)
-        assert all(slot.uses_source_ports() for slot in dialog._field_slots)
+        assert all(not slot.uses_source_ports() for slot in dialog._field_slots)
+        assert all(slot.uses_open_parameter_row() for slot in dialog._field_slots)
         assert dialog._field_slots[0].accessibleName() == "模型输入源槽"
         assert dialog._field_slots[0].accessibleDescription() == "模型字段已填写"
         assert dialog._field_slots[1].accessibleName() == "API Key输入源槽"

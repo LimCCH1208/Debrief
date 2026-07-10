@@ -422,7 +422,7 @@ def main() -> None:
             {
                 "model": "deepseek/deepseek-v4-pro",
                 "api_base": "https://api.deepseek.com/v1",
-                "api_key": "",
+                "api_key": "sk-local-audit-only",
                 "max_tokens": 8192,
                 "temperature": 0.35,
             },
@@ -431,6 +431,24 @@ def main() -> None:
         settings = SettingsDialog(config)
         render(app, settings, "06-settings.png", (900, 720), close=False)
         render(app, settings, "06b-settings-minimum.png", (780, 650))
+
+        missing_key_config = ConfigManager(Path(temp_dir) / "missing-key-config.json")
+        missing_key_config.update(
+            {
+                "model": "deepseek/deepseek-v4-pro",
+                "api_base": "https://api.deepseek.com/v1",
+                "api_key": "",
+                "max_tokens": 8192,
+                "temperature": 0.35,
+            },
+            save=False,
+        )
+        render(
+            app,
+            SettingsDialog(missing_key_config),
+            "06c-settings-key-missing.png",
+            (900, 720),
+        )
 
     issue = ProjectImportIssueDialog(
         "这个文件夹暂时不能复盘",
