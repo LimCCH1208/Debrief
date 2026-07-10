@@ -28,7 +28,6 @@ from PySide6.QtWidgets import (
 from . import theme
 from .agent_discovery_view import _PixelLabel, _draw_pixel_text, _pixel_text_size
 from .code_editor import CodeEditor  # v0.3c: IDE-grade 编辑器
-from .pixel_title import apply_pixel_title
 from .visual_helpers import (
     paint_black_field_lumen,
     paint_micro_scene_accents,
@@ -1053,7 +1052,10 @@ class _PracticeOutputEmptyField(QFrame):
         root.addLayout(top)
 
         self._title = QLabel("等待沙箱验证")
-        apply_pixel_title(self._title, 14)
+        self._title.setStyleSheet(
+            f"color: {theme.FG}; font-size: 14px; font-weight: 650; "
+            f"font-family: {theme.FONT_UI}; background: transparent;"
+        )
         root.addWidget(self._title)
 
         self._body = QLabel("")
@@ -1448,9 +1450,13 @@ class ExercisePanel(QWidget):
         title_box = QVBoxLayout()
         title_box.setContentsMargins(0, 0, 0, 0)
         title_box.setSpacing(2)
-        title_box.addWidget(_PixelLabel("PRACTICE SANDBOX", scale=1, color=theme.FG_FAINT), 0, Qt.AlignmentFlag.AlignLeft)
+        self._pixel_eyebrow = _PixelLabel("PRACTICE SANDBOX", scale=1, color=theme.FG_FAINT)
+        title_box.addWidget(self._pixel_eyebrow, 0, Qt.AlignmentFlag.AlignLeft)
         self._title = QLabel("练习验证")
-        apply_pixel_title(self._title, 14)
+        self._title.setStyleSheet(
+            f"color: {theme.FG}; font-size: 14px; font-weight: 650; "
+            f"font-family: {theme.FONT_UI}; background: transparent;"
+        )
         subtitle = QLabel("在隔离 Python 沙箱里验证当前项目概念")
         subtitle.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 11px;")
         title_box.addWidget(self._title)
@@ -1562,7 +1568,7 @@ class ExercisePanel(QWidget):
         return False
 
     def uses_pixel_title_language(self) -> bool:
-        return bool(self._title.property("debriefPixelTitle"))
+        return self._pixel_eyebrow.text() == "PRACTICE SANDBOX"
 
     def uses_quiet_practice_workspace(self) -> bool:
         return True

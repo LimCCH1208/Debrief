@@ -49,7 +49,7 @@ def test_exercise_panel_updates_verification_states(monkeypatch) -> None:
         assert panel._output_empty._signal.uses_quiet_practice_workspace()
         assert panel._output_empty._signal.uses_calm_practice_console()
         assert panel._output_empty._title.text() == "等待沙箱验证"
-        assert panel._output_empty._title.property("debriefPixelTitle") is True
+        assert panel._output_empty._title.property("debriefPixelTitle") is not True
         assert panel._output_empty.uses_practice_consolidation_route_copy()
         assert "练习固化" in panel._output_empty._detail.text()
         assert "可固化证据" in panel._output_empty._body.text()
@@ -181,7 +181,8 @@ def test_exercise_panel_updates_verification_states(monkeypatch) -> None:
         assert not panel.uses_twinkling_star_specks()
         assert not panel.uses_rotating_wire_geometry()
         assert panel.uses_pixel_title_language()
-        assert panel._title.property("debriefPixelTitle") is True
+        assert panel._pixel_eyebrow.text() == "PRACTICE SANDBOX"
+        assert panel._title.property("debriefPixelTitle") is not True
         assert panel.uses_quiet_practice_workspace()
         assert panel.uses_calm_practice_console()
         assert not panel._ambient_timer.isActive()
