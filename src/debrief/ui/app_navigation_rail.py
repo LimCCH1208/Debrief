@@ -57,16 +57,16 @@ class _DebriefSignalMark(QFrame):
         return True
 
     def uses_twinkling_star_specks(self) -> bool:
-        return True
+        return False
 
     def uses_rotating_wire_geometry(self) -> bool:
-        return True
+        return False
 
     def uses_dynamic_brand_mark(self) -> bool:
-        return True
+        return False
 
     def uses_black_field_lumen(self) -> bool:
-        return True
+        return False
 
     def uses_quiet_system_dock(self) -> bool:
         return True
@@ -83,24 +83,6 @@ class _DebriefSignalMark(QFrame):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(1.5, 1.5, -1.5, -1.5)
-        phase = 0.18 if theme.reduce_motion_enabled() else self._phase
-
-        field = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        field.setColorAt(0.0, QColor(255, 255, 255, 1))
-        field.setColorAt(0.42, QColor(174, 231, 255, 1))
-        field.setColorAt(1.0, QColor(255, 255, 255, 0))
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QBrush(field))
-        painter.drawRect(rect)
-        _paint_black_field_lumen(
-            painter,
-            rect.adjusted(1.0, 1.0, -1.0, -1.0),
-            phase + 0.12,
-            tone="#D6E8EE",
-            intensity=0.075,
-            upper_bias=0.24,
-        )
-
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.setPen(QPen(QColor(255, 255, 255, 8), 0.34))
         painter.drawRect(rect)
@@ -114,22 +96,6 @@ class _DebriefSignalMark(QFrame):
         painter.drawLine(rect.bottomLeft(), QPointF(rect.left() + corner, rect.bottom()))
         painter.drawLine(QPointF(rect.right() - corner, rect.bottom()), rect.bottomRight())
         painter.drawLine(rect.bottomRight(), QPointF(rect.right(), rect.bottom() - corner))
-
-        _paint_twinkling_star_specks(
-            painter,
-            rect.adjusted(3.0, 3.0, -3.0, -3.0),
-            phase + 0.11,
-            density=1,
-            tone="#8CB7D2",
-            signal_alpha=1,
-        )
-        _paint_rotating_wire_geometry(
-            painter,
-            QRectF(rect.right() - 14.0, rect.bottom() - 14.0, 12.5, 12.0),
-            phase + 0.43,
-            tone="#D6E8EE",
-            alpha=1,
-        )
 
         grid = (
             "1110",
@@ -191,13 +157,13 @@ class _NavigationSignalStrip(QFrame):
         return True
 
     def uses_twinkling_star_specks(self) -> bool:
-        return True
+        return False
 
     def uses_rotating_wire_geometry(self) -> bool:
-        return True
+        return False
 
     def uses_black_field_lumen(self) -> bool:
-        return True
+        return False
 
     def uses_quiet_system_dock(self) -> bool:
         return True
@@ -218,15 +184,6 @@ class _NavigationSignalStrip(QFrame):
         rect = QRectF(self.rect()).adjusted(0.5, 1.0, -0.5, -1.0)
         if rect.width() <= 0:
             return
-        _paint_black_field_lumen(
-            painter,
-            rect.adjusted(2.0, 2.0, -2.0, -2.0),
-            self._phase + 0.21,
-            tone="#D6E8EE",
-            intensity=0.055,
-            upper_bias=0.22,
-        )
-
         count = len(_VIEWS)
         current_index = next((index for index, item in enumerate(_VIEWS) if item[0] == self._current_key), 0)
         current_label = _VIEWS[current_index][3]
@@ -264,14 +221,6 @@ class _NavigationSignalStrip(QFrame):
             painter.setPen(QPen(QColor(255, 255, 255, 7), 0.30))
             painter.drawLine(points[0], points[current_index])
 
-        pulse_x = line_rect.left() + line_rect.width() * self._phase
-        pulse = QLinearGradient(QPointF(pulse_x - 34, y), QPointF(pulse_x + 34, y))
-        pulse.setColorAt(0.0, QColor(255, 255, 255, 0))
-        pulse.setColorAt(0.5, QColor(255, 255, 255, 5))
-        pulse.setColorAt(1.0, QColor(255, 255, 255, 0))
-        painter.setPen(QPen(pulse, 0.34))
-        painter.drawLine(QPointF(pulse_x - 34, y), QPointF(pulse_x + 34, y))
-
         coord_font = QFont()
         coord_font.setPointSize(5)
         coord_font.setBold(True)
@@ -281,8 +230,7 @@ class _NavigationSignalStrip(QFrame):
             key = _VIEWS[index][0]
             active = key == self._current_key
             completed = index < current_index
-            breath = 0.6 + 0.4 * math.sin((self._phase + index * 0.11) * math.tau)
-            self._paint_route_port(painter, point, active=active, completed=completed, breath=max(0.0, breath))
+            self._paint_route_port(painter, point, active=active, completed=completed, breath=0.6)
             coord, _code = _VIEW_COORDS.get(key, ("00", "SRC"))
             painter.setPen(QColor(246, 248, 250, 86 if active else 30 if completed else 20))
             painter.drawText(
@@ -291,21 +239,11 @@ class _NavigationSignalStrip(QFrame):
                 coord,
             )
 
-        if rect.width() > 260:
-            _paint_twinkling_star_specks(
-                painter,
-                rect.adjusted(80.0, 8.0, -92.0, -8.0),
-                self._phase + 0.29,
-                density=1,
-                tone="#8CB7D2",
-                signal_alpha=1,
-            )
-
     def _paint_progress_aperture(self, painter: QPainter, rect: QRectF, index: int, count: int) -> None:
         total = max(1, count)
         done = max(0, min(index + 1, total))
         progress = done / total
-        pulse = 0.5 + 0.5 * math.sin(self._phase * math.tau)
+        pulse = 0.5
         box = QRectF(rect.right() - 99.0, rect.top() + 19.0, 74.0, 23.0)
         if box.left() < rect.left() + 142.0:
             return
@@ -335,7 +273,7 @@ class _NavigationSignalStrip(QFrame):
         painter.setBrush(QColor(246, 248, 250, 7 + int(5 * pulse)))
         painter.drawRect(span_bottom)
 
-        packet_x = span_top.left() + max(1.0, span_top.width()) * (self._phase % 1.0)
+        packet_x = span_top.right()
         _paint_signal_pixel(
             painter,
             QPointF(packet_x, span_top.center().y()),
@@ -447,16 +385,16 @@ class _NavIconButton(QToolButton):
         return True
 
     def uses_twinkling_star_specks(self) -> bool:
-        return True
+        return False
 
     def uses_rotating_micro_geometry(self) -> bool:
-        return True
+        return False
 
     def uses_system_dock_lift(self) -> bool:
-        return True
+        return False
 
     def uses_black_field_lumen(self) -> bool:
-        return True
+        return False
 
     def uses_quiet_system_dock(self) -> bool:
         return True
@@ -483,21 +421,10 @@ class _NavIconButton(QToolButton):
         checked = self.isChecked()
         hover = self.underMouse()
         focused = self.hasFocus()
-        active_like = checked or hover or focused
-        breath = 0.5 + 0.5 * math.sin(self._phase * math.tau)
+        breath = 0.5
 
         cell = rect.adjusted(1.0, 1.0, -1.0, -1.0)
         self._paint_command_port(painter, cell, checked=checked, hover=hover, focused=focused, breath=breath)
-        if active_like:
-            _paint_twinkling_star_specks(
-                painter,
-                cell.adjusted(8.0, 5.0, -8.0, -6.0),
-                self._phase + 0.37,
-                density=1,
-                tone="#8CB7D2",
-                signal_alpha=2 if checked else 1,
-            )
-
         port = QRectF(cell.center().x() - 13.0, cell.top() + 22.0, 26.0, 22.0)
         glyph_color = theme.FG if checked else theme.FG_DIM
         glyph = load_pixmap(self._glyph_name, 22, glyph_color)
@@ -540,15 +467,6 @@ class _NavIconButton(QToolButton):
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QBrush(wash))
             painter.drawRect(port.adjusted(1.0, 1.0, -1.0, -1.0))
-        _paint_black_field_lumen(
-            painter,
-            port.adjusted(1.0, 1.0, -1.0, -1.0),
-            self._phase + (0.17 if checked else 0.39),
-            tone="#D6E8EE",
-            intensity=0.040 if checked else 0.022 if hover or focused else 0.008,
-            upper_bias=0.28,
-        )
-
         corner = 4.4
         alpha = int(7 + intensity * 24)
         hot_alpha = int(12 + intensity * 30)
@@ -719,10 +637,10 @@ class AppNavigationRail(QFrame):
         return True
 
     def uses_twinkling_star_specks(self) -> bool:
-        return True
+        return False
 
     def uses_rotating_wire_geometry(self) -> bool:
-        return True
+        return False
 
     def uses_active_cold_light_point(self) -> bool:
         return True
@@ -731,16 +649,16 @@ class AppNavigationRail(QFrame):
         return True
 
     def uses_system_dock_light_path(self) -> bool:
-        return True
+        return False
 
     def uses_current_route_light_bridge(self) -> bool:
-        return True
+        return False
 
     def uses_active_route_aperture(self) -> bool:
-        return True
+        return False
 
     def uses_black_field_lumen(self) -> bool:
-        return True
+        return False
 
     def uses_quiet_system_dock(self) -> bool:
         return True
@@ -755,22 +673,10 @@ class AppNavigationRail(QFrame):
         return True
 
     def _advance(self) -> None:
-        if theme.reduce_motion_enabled():
-            self._sync_motion()
-            return
-        self._phase = (self._phase + 0.0025) % 1.0
-        self._mark.set_animation_phase(self._phase)
-        self._strip.set_animation_phase(self._phase)
-        for button in self._buttons.values():
-            if isinstance(button, _NavIconButton):
-                button.set_animation_phase(self._phase)
-        self.update()
+        self._sync_motion()
 
     def _sync_motion(self) -> None:
-        should_animate = self.isVisible() and not theme.reduce_motion_enabled()
-        if should_animate and not self._timer.isActive():
-            self._timer.start()
-        elif not should_animate and self._timer.isActive():
+        if self._timer.isActive():
             self._timer.stop()
 
     def showEvent(self, event):  # noqa: N802 - Qt override
@@ -864,47 +770,6 @@ class AppNavigationRail(QFrame):
         field.setColorAt(0.46, QColor(17, 18, 15, 3))
         field.setColorAt(1.0, QColor(140, 183, 210, 1))
         painter.fillRect(shell, QBrush(field))
-        _paint_black_field_lumen(
-            painter,
-            shell.adjusted(4.0, 3.0, -4.0, -4.0),
-            self._phase + 0.08,
-            tone="#D6E8EE",
-            intensity=0.030,
-            upper_bias=0.24,
-        )
-        _paint_twinkling_star_specks(
-            painter,
-            shell.adjusted(26.0, 12.0, -26.0, -12.0),
-            self._phase + 0.21,
-            density=1,
-            tone="#8CB7D2",
-            signal_alpha=1,
-        )
-
-        for index, x in enumerate(range(int(shell.left()) + 18, int(shell.right()) - 18, 52)):
-            if index % 3 == 1:
-                continue
-            alpha = 2 + (index % 3)
-            y = shell.top() + 12 + ((index * 7) % max(1, int(shell.height() - 22)))
-            _paint_signal_pixel(painter, QPointF(float(x), float(y)), 1.18, QColor(255, 255, 255, alpha))
-
-        wash_x = shell.left() + shell.width() * (0.12 + 0.72 * self._phase)
-        cold_wash = QLinearGradient(
-            QPointF(wash_x - 180, shell.center().y()),
-            QPointF(wash_x + 180, shell.center().y()),
-        )
-        cold_wash.setColorAt(0.0, QColor(255, 255, 255, 0))
-        cold_wash.setColorAt(0.46, QColor(174, 231, 255, 1))
-        cold_wash.setColorAt(0.58, QColor(219, 202, 255, 1))
-        cold_wash.setColorAt(1.0, QColor(255, 255, 255, 0))
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QBrush(cold_wash))
-        painter.drawRect(shell.adjusted(0.0, 5.0, 0.0, -5.0))
-
-        self._paint_active_route_aperture(painter, shell)
-        self._paint_system_dock_light_path(painter, shell)
-        self._paint_current_route_light_bridge(painter, shell)
-
         top_line = QLinearGradient(QPointF(shell.left() + 10, shell.top()), QPointF(shell.right() - 10, shell.top()))
         top_line.setColorAt(0.0, QColor(255, 255, 255, 0))
         top_line.setColorAt(0.22, QColor(255, 255, 255, 2))
@@ -970,16 +835,8 @@ class AppNavigationRail(QFrame):
                 painter,
                 QPointF(marker_x, marker_y),
                 1.2,
-                QColor(248, 250, 252, 44 + int(8 * math.sin(self._phase * math.tau) ** 2)),
+                QColor(248, 250, 252, 48),
             )
-
-        pulse_x = 60 + (rect.width() - 120) * self._phase
-        pulse = QLinearGradient(QPointF(pulse_x - 70, rect.top() + 1), QPointF(pulse_x + 70, rect.top() + 1))
-        pulse.setColorAt(0.0, QColor(255, 255, 255, 0))
-        pulse.setColorAt(0.5, QColor(255, 255, 255, 3))
-        pulse.setColorAt(1.0, QColor(255, 255, 255, 0))
-        painter.setPen(QPen(pulse, 0.34))
-        painter.drawLine(QPointF(pulse_x - 70, rect.top() + 1), QPointF(pulse_x + 70, rect.top() + 1))
         painter.end()
 
     def _paint_active_route_aperture(self, painter: QPainter, shell: QRectF) -> None:
