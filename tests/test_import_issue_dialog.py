@@ -46,6 +46,8 @@ def test_project_import_issue_dialog_exposes_recovery_path(monkeypatch) -> None:
         assert "LOCAL PATH" in pixel_labels
         assert "RECOVERY PATH" in pixel_labels
         assert isinstance(dialog._ok, _ImportReturnButton)
+        assert not dialog._ok.uses_source_port()
+        assert dialog._ok.uses_unboxed_command_glyph()
         assert dialog._ok.accessibleName() == "回到项目入口"
         assert "#FFFFFF" not in dialog._ok.styleSheet()
         assert "#0B0C0F" not in dialog._ok.styleSheet()

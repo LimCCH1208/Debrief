@@ -364,14 +364,6 @@ class _DaySummaryCloseCommandButton(QPushButton):
             painter.drawRect(rect.adjusted(1, 1, -1, -1))
 
         node = QPointF(rect.left() + 17, rect.center().y())
-        _paint_source_port(
-            painter,
-            QRectF(node.x() - 7.2, node.y() - 5.2, 14.4, 10.4),
-            active=enabled,
-            emphasis=engaged,
-            tone=theme.FG,
-            alpha=104 if enabled else 38,
-        )
         self._paint_done_glyph(painter, node, enabled)
 
         font = QFont(theme.FONT_UI.split(",")[0].strip(' "'), 10)
@@ -395,6 +387,9 @@ class _DaySummaryCloseCommandButton(QPushButton):
         painter.end()
 
     def uses_source_port(self) -> bool:
+        return False
+
+    def uses_unboxed_command_glyph(self) -> bool:
         return True
 
     def uses_black_field_lumen(self) -> bool:
@@ -449,14 +444,6 @@ class _DaySummaryRegenerateCommandButton(QPushButton):
             painter.drawRect(rect.adjusted(1, 1, -1, -1))
 
         node = QPointF(rect.left() + 17, rect.center().y())
-        _paint_source_port(
-            painter,
-            QRectF(node.x() - 7.2, node.y() - 5.2, 14.4, 10.4),
-            active=enabled,
-            emphasis=engaged,
-            tone=theme.FG,
-            alpha=100 if enabled else 38,
-        )
         self._paint_regen_glyph(painter, node, enabled)
 
         font = QFont(theme.FONT_UI.split(",")[0].strip(' "'), 10)
@@ -480,6 +467,9 @@ class _DaySummaryRegenerateCommandButton(QPushButton):
         painter.end()
 
     def uses_source_port(self) -> bool:
+        return False
+
+    def uses_unboxed_command_glyph(self) -> bool:
         return True
 
     def uses_black_field_lumen(self) -> bool:

@@ -346,6 +346,9 @@ class _GuidePrimaryButton(QPushButton):
         self.setStyleSheet("QPushButton { background: transparent; border: none; }")
 
     def uses_source_ports(self) -> bool:
+        return False
+
+    def uses_unboxed_command_glyph(self) -> bool:
         return True
 
     def uses_black_field_lumen(self) -> bool:
@@ -368,7 +371,6 @@ class _GuidePrimaryButton(QPushButton):
         )
 
         node = QPointF(rect.left() + 18, rect.center().y())
-        _paint_source_port(painter, node, 13.0, _NODE_HOT, active=engaged)
         self._paint_arrow(painter, node, enabled)
 
         font = painter.font()
@@ -412,6 +414,9 @@ class _GuideSkipCommandButton(QPushButton):
         self.setStyleSheet("QPushButton { background: transparent; border: none; }")
 
     def uses_source_ports(self) -> bool:
+        return False
+
+    def uses_unboxed_command_glyph(self) -> bool:
         return True
 
     def uses_black_field_lumen(self) -> bool:
@@ -434,7 +439,6 @@ class _GuideSkipCommandButton(QPushButton):
         )
 
         node = QPointF(rect.left() + 17, rect.center().y())
-        _paint_source_port(painter, node, 12.0, _NODE_MID, active=engaged)
         self._paint_exit_glyph(painter, node, enabled)
 
         font = painter.font()

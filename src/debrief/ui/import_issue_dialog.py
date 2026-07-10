@@ -387,13 +387,6 @@ class _ImportReturnButton(QPushButton):
             painter.drawRect(rect.adjusted(1, 1, -1, -1))
 
         node = QPointF(rect.left() + 17, rect.center().y())
-        _paint_source_port(
-            painter,
-            QRectF(node.x() - 7.2, node.y() - 5.4, 14.4, 10.8),
-            active=enabled,
-            failed=False,
-            alpha=82 if engaged else 56,
-        )
         self._paint_return_arrow(painter, node, enabled)
 
         font = painter.font()
@@ -424,6 +417,12 @@ class _ImportReturnButton(QPushButton):
         path.lineTo(center.x() - 0.2, center.y() + 3.6)
         painter.drawPath(path)
         painter.restore()
+
+    def uses_source_port(self) -> bool:
+        return False
+
+    def uses_unboxed_command_glyph(self) -> bool:
+        return True
 
 
 class _ImportIssueRail(QFrame):

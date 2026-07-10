@@ -192,12 +192,14 @@ def test_settings_dialog_uses_source_field_slots(monkeypatch, tmp_path) -> None:
         assert dialog._field_slots[1].accessibleDescription() == "API Key字段未填写"
         assert isinstance(dialog._save_btn, _SettingsSaveButton)
         assert dialog._save_btn.accessibleName() == "保存设置"
-        assert dialog._save_btn.uses_source_port()
+        assert not dialog._save_btn.uses_source_port()
+        assert dialog._save_btn.uses_unboxed_command_glyph()
         assert "#FFFFFF" not in dialog._save_btn.styleSheet()
         assert "#101113" not in dialog._save_btn.styleSheet()
         assert isinstance(dialog._cancel_btn, _SettingsCancelButton)
         assert dialog._cancel_btn.accessibleName() == "取消设置"
-        assert dialog._cancel_btn.uses_source_port()
+        assert not dialog._cancel_btn.uses_source_port()
+        assert dialog._cancel_btn.uses_unboxed_command_glyph()
         assert "rgba(255,255,255,6)" not in dialog._cancel_btn.styleSheet()
         assert "border: 1px solid" not in dialog._cancel_btn.styleSheet()
 

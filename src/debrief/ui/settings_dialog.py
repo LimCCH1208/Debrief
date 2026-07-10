@@ -73,14 +73,6 @@ class _SettingsSaveButton(QPushButton):
             painter.drawRect(rect.adjusted(1, 1, -1, -1))
 
         node = QPointF(rect.left() + 17, rect.center().y())
-        _paint_source_port(
-            painter,
-            QRectF(node.x() - 7.2, node.y() - 5.3, 14.4, 10.6),
-            active=enabled,
-            emphasis=engaged,
-            tone=_NODE_HOT,
-            alpha=84 if engaged else 58,
-        )
         self._paint_check(painter, node, enabled)
 
         font = painter.font()
@@ -110,6 +102,9 @@ class _SettingsSaveButton(QPushButton):
         painter.restore()
 
     def uses_source_port(self) -> bool:
+        return False
+
+    def uses_unboxed_command_glyph(self) -> bool:
         return True
 
 
@@ -146,14 +141,6 @@ class _SettingsCancelButton(QPushButton):
             painter.drawRect(rect.adjusted(1, 1, -1, -1))
 
         node = QPointF(rect.left() + 17, rect.center().y())
-        _paint_source_port(
-            painter,
-            QRectF(node.x() - 6.8, node.y() - 5.0, 13.6, 10.0),
-            active=enabled,
-            emphasis=engaged,
-            tone=_NODE_MID,
-            alpha=72 if engaged else 48,
-        )
         self._paint_cancel(painter, node, enabled)
 
         font = painter.font()
@@ -189,6 +176,9 @@ class _SettingsCancelButton(QPushButton):
         painter.restore()
 
     def uses_source_port(self) -> bool:
+        return False
+
+    def uses_unboxed_command_glyph(self) -> bool:
         return True
 
 

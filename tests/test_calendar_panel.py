@@ -261,14 +261,16 @@ def test_day_summary_dialog_exposes_replay_evidence(monkeypatch) -> None:
         assert isinstance(dialog._regen, _DaySummaryRegenerateCommandButton)
         assert dialog._regen.objectName() == "daySummaryRegenerateButton"
         assert dialog._regen.accessibleName() == "重新生成单日复盘"
-        assert dialog._regen.uses_source_port()
+        assert not dialog._regen.uses_source_port()
+        assert dialog._regen.uses_unboxed_command_glyph()
         assert dialog._regen.uses_black_field_lumen()
         assert "refresh-cw" not in dialog._regen.styleSheet()
         assert "border: 1px solid" not in dialog._regen.styleSheet()
         assert "#30343B" not in dialog._regen.styleSheet()
         assert isinstance(dialog._close_btn, _DaySummaryCloseCommandButton)
         assert dialog._close_btn.objectName() == "daySummaryCloseButton"
-        assert dialog._close_btn.uses_source_port()
+        assert not dialog._close_btn.uses_source_port()
+        assert dialog._close_btn.uses_unboxed_command_glyph()
         assert dialog._close_btn.uses_black_field_lumen()
         assert "#F1F3F5" not in dialog._close_btn.styleSheet()
         assert "#FFFFFF" not in dialog._close_btn.styleSheet()

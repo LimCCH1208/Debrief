@@ -55,13 +55,15 @@ def test_onboarding_tooltip_uses_replay_route_progress(monkeypatch, tmp_path) ->
         assert tooltip._route_label.text() == "LOCAL CODE -> AI TRACE -> REVIEW ROUTE"
         assert isinstance(tooltip._skip_btn, _GuideSkipCommandButton)
         assert tooltip._skip_btn.accessibleName() == "跳过新手引导"
-        assert tooltip._skip_btn.uses_source_ports()
+        assert not tooltip._skip_btn.uses_source_ports()
+        assert tooltip._skip_btn.uses_unboxed_command_glyph()
         assert not tooltip._skip_btn.uses_black_field_lumen()
         assert "rgba(255,255,255,6)" not in tooltip._skip_btn.styleSheet()
         assert "border: 1px solid" not in tooltip._skip_btn.styleSheet()
         assert isinstance(tooltip._next_btn, _GuidePrimaryButton)
         assert tooltip._next_btn.text() == "继续"
-        assert tooltip._next_btn.uses_source_ports()
+        assert not tooltip._next_btn.uses_source_ports()
+        assert tooltip._next_btn.uses_unboxed_command_glyph()
         assert not tooltip._next_btn.uses_black_field_lumen()
         assert "#FFFFFF" not in tooltip._next_btn.styleSheet()
         assert "#0B0C0F" not in tooltip._next_btn.styleSheet()
