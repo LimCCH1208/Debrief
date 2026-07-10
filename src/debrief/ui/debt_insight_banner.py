@@ -8,8 +8,7 @@ from PySide6.QtGui import QBrush, QColor, QFont, QLinearGradient, QPainter, QPai
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QSizePolicy, QVBoxLayout, QWidget
 
 from . import theme
-from .agent_discovery_view import _draw_pixel_text, _pixel_text_size
-from .icon_loader import load_pixmap
+from .agent_discovery_view import _draw_pixel_text
 from .inline_review_widget import _mini_md_to_html
 from .visual_helpers import paint_rotating_wire_geometry, paint_twinkling_star_specks
 
@@ -163,14 +162,14 @@ def _mode_tone(mode: str) -> str:
 
 
 class _DebtSettingsCommandButton(QPushButton):
-    """Cold black command node for linking the local model route."""
+    """Open text command for linking the local model route."""
 
     def __init__(self, text: str = "打开设置", parent: QWidget | None = None):
         super().__init__(text, parent)
         self.setAccessibleName("打开模型链路设置")
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setMouseTracking(True)
-        self.setMinimumSize(108, 36)
+        self.setMinimumSize(94, 36)
         self.setStyleSheet("QPushButton { background: transparent; border: none; }")
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
@@ -180,22 +179,15 @@ class _DebtSettingsCommandButton(QPushButton):
         enabled = self.isEnabled()
         engaged = enabled and (self.underMouse() or self.hasFocus() or self.isDown())
 
-        glyph_rect = QRectF(rect.left() + 9, rect.center().y() - 6.5, 13, 13)
-        glyph = load_pixmap("settings", 14, theme.FG if engaged else theme.FG_DIM)
-        painter.save()
-        painter.setOpacity(0.94 if engaged else 0.64 if enabled else 0.32)
-        painter.drawPixmap(glyph_rect.toRect(), glyph)
-        painter.restore()
-
         font = painter.font()
         font.setPointSize(10)
         font.setBold(True)
         painter.setFont(font)
         painter.setPen(QColor(theme.FG if enabled else theme.FG_FAINT))
         text_rect = QRectF(
-            rect.left() + 30,
+            rect.left() + 4,
             rect.top(),
-            max(34, rect.width() - 38),
+            max(34, rect.width() - 24),
             rect.height(),
         )
         label = painter.fontMetrics().elidedText(
@@ -206,6 +198,14 @@ class _DebtSettingsCommandButton(QPushButton):
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
             label,
         )
+        arrow_tone = QColor(theme.ACCENT if engaged else theme.FG_DIM)
+        arrow_tone.setAlpha(220 if engaged else 122 if enabled else 62)
+        arrow_x = rect.right() - 8
+        arrow_y = rect.center().y()
+        painter.setPen(QPen(arrow_tone, 1.0))
+        painter.drawLine(QPointF(arrow_x - 7, arrow_y), QPointF(arrow_x, arrow_y))
+        painter.drawLine(QPointF(arrow_x - 3, arrow_y - 3), QPointF(arrow_x, arrow_y))
+        painter.drawLine(QPointF(arrow_x - 3, arrow_y + 3), QPointF(arrow_x, arrow_y))
         if engaged:
             underline = QLinearGradient(
                 QPointF(rect.left() + 8, rect.bottom()),
@@ -225,6 +225,9 @@ class _DebtSettingsCommandButton(QPushButton):
         return True
 
     def uses_lucide_glyph(self) -> bool:
+        return False
+
+    def uses_directional_arrow(self) -> bool:
         return True
 
 
@@ -302,6 +305,11 @@ class _DebtInsightSignal(QFrame):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 4.5, -0.5, -4.5)
+
+        if self._mode == "config":
+            self._paint_config_route(painter, rect)
+            painter.end()
+            return
 
         tone = self._tone()
         source_field = QLinearGradient(rect.topLeft(), rect.bottomRight())
@@ -403,6 +411,39 @@ class _DebtInsightSignal(QFrame):
 
         painter.end()
 
+    def _paint_config_route(self, painter: QPainter, rect: QRectF) -> None:
+        labels = ("LOCAL", "API KEY", "ROUTE")
+        left = rect.left() + 28
+        right = rect.right() - 28
+        y = rect.center().y() - 1
+        span = max(1.0, right - left)
+        points = [QPointF(left + span * index / 2, y) for index in range(3)]
+
+        painter.setPen(QPen(_alpha(theme.FG_DIM, 54), 0.82))
+        painter.drawLine(points[0], points[-1])
+
+        font = QFont("Menlo")
+        font.setPixelSize(7)
+        font.setLetterSpacing(QFont.SpacingType.AbsoluteSpacing, 0.8)
+        painter.setFont(font)
+        for index, (label, point) in enumerate(zip(labels, points, strict=True)):
+            active = index == 1
+            _paint_signal_pixel(
+                painter,
+                point,
+                3.2 if active else 2.2,
+                _alpha(theme.ACCENT if active else theme.FG, 214 if active else 92),
+            )
+            painter.setPen(_alpha(theme.ACCENT if active else theme.FG_DIM, 194 if active else 116))
+            painter.drawText(
+                QRectF(point.x() - 26, point.y() + 5, 52, 12),
+                Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop,
+                label,
+            )
+
+    def uses_open_config_route(self) -> bool:
+        return self._mode == "config"
+
     def _active_index(self) -> int:
         return {
             "config": 0,
@@ -482,6 +523,23 @@ class DebtInsightBanner(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
         tone = _mode_tone(self._mode)
+
+        if self._mode == "config":
+            base = QColor(theme.BG_SURFACE)
+            base.setAlpha(176)
+            painter.fillRect(rect, base)
+            baseline = QLinearGradient(rect.bottomLeft(), rect.bottomRight())
+            baseline.setColorAt(0.0, QColor(255, 255, 255, 0))
+            baseline.setColorAt(0.18, _alpha(theme.FG_DIM, 30))
+            baseline.setColorAt(0.64, _alpha(theme.ACCENT, 26))
+            baseline.setColorAt(1.0, QColor(255, 255, 255, 0))
+            painter.setPen(QPen(QBrush(baseline), 0.58))
+            painter.drawLine(
+                QPointF(rect.left() + 12, rect.bottom()),
+                QPointF(rect.right() - 12, rect.bottom()),
+            )
+            painter.end()
+            return
 
         painter.setPen(Qt.PenStyle.NoPen)
         base = QColor(theme.BG_SURFACE)
@@ -571,6 +629,9 @@ class DebtInsightBanner(QFrame):
 
     def uses_debt_telemetry_rail(self) -> bool:
         return True
+
+    def uses_open_config_band(self) -> bool:
+        return self._mode == "config"
 
     def uses_twinkling_star_specks(self) -> bool:
         return True

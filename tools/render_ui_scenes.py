@@ -490,6 +490,10 @@ def main() -> None:
     model_link.set_config_missing()
     render(app, model_link, "34-model-link-recovery.png", (980, 72))
 
+    model_link_narrow = DebtInsightBanner()
+    model_link_narrow.set_config_missing()
+    render(app, model_link_narrow, "34b-model-link-recovery-narrow.png", (680, 72))
+
     onboarding_host = CurriculumView()
     onboarding_host.set_curriculum(curriculum_fixture(spec, detail))
     onboarding_target = onboarding_host._sidebar
