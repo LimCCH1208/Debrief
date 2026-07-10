@@ -9,7 +9,6 @@ def test_onboarding_tooltip_uses_replay_route_progress(monkeypatch, tmp_path) ->
     from PySide6.QtWidgets import QApplication, QFrame, QWidget
 
     from debrief.ui.onboarding_overlay import (
-        _GuideGlyph,
         OnboardingOverlay,
         _GuidePrimaryButton,
         _GuideSkipCommandButton,
@@ -35,20 +34,19 @@ def test_onboarding_tooltip_uses_replay_route_progress(monkeypatch, tmp_path) ->
     try:
         tooltip = overlay._tooltip
         assert tooltip.accessibleName() == "复盘路线新手引导"
-        assert overlay.uses_source_ports()
+        assert not overlay.uses_source_ports()
+        assert overlay.uses_open_focus_trace()
         assert not overlay.uses_black_field_lumen()
         assert not overlay.uses_twinkling_star_specks()
         assert not overlay.uses_rotating_wire_geometry()
-        assert tooltip.uses_source_ports()
-        assert tooltip.uses_route_aperture()
-        assert tooltip.uses_opaque_focus_surface()
+        assert not tooltip.uses_source_ports()
+        assert not tooltip.uses_route_aperture()
+        assert tooltip.uses_open_guide_band()
+        assert not tooltip.uses_opaque_focus_surface()
         assert not tooltip.uses_motion_accents()
         assert not tooltip.uses_black_field_lumen()
         assert not tooltip.uses_twinkling_star_specks()
         assert not tooltip.uses_rotating_wire_geometry()
-        glyph = tooltip.findChild(_GuideGlyph)
-        assert glyph is not None
-        assert not glyph.uses_black_field_lumen()
         assert tooltip._scope_label.text() == "复盘导览"
         assert tooltip._scope_label.property("debriefPixelTitle") is not True
         assert tooltip._title_label.property("debriefPixelTitle") is not True
@@ -75,6 +73,7 @@ def test_onboarding_tooltip_uses_replay_route_progress(monkeypatch, tmp_path) ->
 
         overlay._on_next()
         app.processEvents()
+        assert overlay._target_rect is not None
         assert tooltip._title_label.text() == "在同一页理解并验证"
         assert tooltip._step_label.text() == "STEP 2/3"
         assert _SEGMENT_ACTIVE in tooltip._segments[1].styleSheet()
@@ -82,6 +81,7 @@ def test_onboarding_tooltip_uses_replay_route_progress(monkeypatch, tmp_path) ->
 
         overlay._on_next()
         app.processEvents()
+        assert overlay._target_rect is not None
         assert tooltip._title_label.text() == "需要时重新编排路线"
         assert tooltip._step_label.text() == "STEP 3/3"
         assert _SEGMENT_ACTIVE in tooltip._segments[2].styleSheet()
@@ -91,13 +91,10 @@ def test_onboarding_tooltip_uses_replay_route_progress(monkeypatch, tmp_path) ->
         parent.close()
 
 
-def test_onboarding_overlay_source_ports_do_not_use_round_visual_language() -> None:
+def test_onboarding_overlay_uses_open_linear_visual_language() -> None:
     source = (
         Path(__file__).resolve().parents[1] / "src/debrief/ui/onboarding_overlay.py"
     ).read_text(encoding="utf-8")
-
-    assert '("MEM", "TRACE", "ROUTE", "NODE")' in source
-    assert "LESSON PATH" not in source
 
     assert "drawEllipse" not in source
     assert "drawRoundedRect" not in source
@@ -112,17 +109,22 @@ def test_onboarding_overlay_source_ports_do_not_use_round_visual_language() -> N
     assert "pill" not in source
     assert "Pill" not in source
     assert "uses_source_ports" in source
+    assert "uses_open_focus_trace" in source
+    assert "uses_open_guide_band" in source
     assert "uses_route_aperture" in source
     assert "uses_motion_accents" in source
     assert "uses_black_field_lumen" in source
-    assert "paint_black_field_lumen" in source
-    assert "paint_twinkling_star_specks" in source
-    assert "paint_rotating_wire_geometry" in source
     assert "uses_twinkling_star_specks" in source
     assert "uses_rotating_wire_geometry" in source
-    assert "_paint_guide_signal_specks" in source
-    assert "_paint_guide_wire_volume" in source
-    assert "_paint_source_scan_spine" in source
+    assert "_paint_open_command_surface" in source
+    assert "_paint_focus_trace" in source
+    assert "_GuideGlyph" not in source
+    assert "_paint_source_port" not in source
+    assert "_paint_corner_brackets" not in source
+    assert "paint_black_field_lumen" not in source
+    assert "paint_twinkling_star_specks" not in source
+    assert "paint_rotating_wire_geometry" not in source
+    assert "TARGET NODE" not in source
     assert "RoundCap" not in source
     assert "RoundJoin" not in source
 
