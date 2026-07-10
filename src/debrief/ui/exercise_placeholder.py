@@ -6,7 +6,6 @@ from PySide6.QtGui import QBrush, QColor, QFont, QLinearGradient, QPainter, QPai
 from PySide6.QtWidgets import QFrame, QLabel, QSizePolicy, QVBoxLayout, QWidget
 
 from . import theme
-from .pixel_title import apply_pixel_title
 
 
 def _alpha(color: str | QColor, value: int) -> QColor:
@@ -333,7 +332,10 @@ class ExercisePlaceholder(QWidget):
 
         self._title = QLabel("用代码验证项目概念")
         self._title.setWordWrap(True)
-        apply_pixel_title(self._title, 17, accent_light=True)
+        self._title.setStyleSheet(
+            f"color: {theme.FG}; font-size: 21px; font-weight: 650; "
+            f"font-family: {theme.FONT_UI}; background: transparent;"
+        )
         field_layout.addWidget(self._title)
 
         self._body = QLabel(

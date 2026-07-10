@@ -30,7 +30,7 @@ def test_exercise_placeholder_uses_readiness_surface(monkeypatch) -> None:
         assert widget._readiness_field.uses_source_ports()
         assert widget._readiness_field.sizeHint().width() == 760
         assert widget._title.text() == "用代码验证项目概念"
-        assert widget._title.property("debriefPixelTitle") is True
+        assert widget._title.property("debriefPixelTitle") is not True
         assert "隔离 Python 沙箱" in widget._body.text()
         assert "概念 -> 代码证据 -> 隔离沙箱 -> 验证结果" in widget._detail.text()
         assert "等待复盘节点" in widget._detail.text()

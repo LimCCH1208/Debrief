@@ -550,6 +550,7 @@ def test_lesson_page_empty_state_uses_path_intake_field(monkeypatch) -> None:
         assert page._empty_path_field._status_node.text() == "复盘路线待接入"
         assert page._empty_path_field._status_node.accessibleName() == "复盘路线接入状态源节点"
         assert page._empty_path_field._title.text() == "选择一个节点开始复盘"
+        assert page._empty_path_field._title.property("debriefPixelTitle") is not True
         assert "从左侧选择一个复盘节点" in page._empty_path_field._body.text()
         assert "从左侧选择一个复盘节点" in page._empty_path_field.accessibleDescription()
     finally:

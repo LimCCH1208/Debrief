@@ -3125,7 +3125,10 @@ class _LessonEmptyPathField(_SourceFieldFrame):
 
         self._title = QLabel("选择一个节点开始复盘")
         self._title.setWordWrap(True)
-        apply_pixel_title(self._title, 18, accent_light=True)
+        self._title.setStyleSheet(
+            f"color: {theme.FG}; font-size: 22px; font-weight: 650; "
+            f"font-family: {theme.FONT_UI}; background: transparent;"
+        )
         root.addWidget(self._title)
 
         clean_message = (message or "").strip()
