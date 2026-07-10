@@ -11,7 +11,9 @@ job, and an implementation direction.
 - Cursor: `https://cursor.com/`; local captures under `tools/test_reports/reference_audit/2026-07-08/cursor_*`.
 - Linear: `https://linear.app/`; live page inspected on 2026-07-08, including
   agent work, issue rows, planning, build, and diff sections.
-- Raycast: `https://www.raycast.com/`; local captures under `tools/test_reports/reference_audit/2026-07-08/raycast_*`.
+- Raycast was inspected and captured, but is excluded from the active debrief
+  direction. Its luminous command-panel language conflicts with the later
+  product decision to favor Cursor/Codex restraint.
 - Vercel: `https://vercel.com/`; local captures under `tools/test_reports/reference_audit/2026-07-08/vercel_*`.
 - Nothing: `https://nothing.tech/`; local captures under `tools/test_reports/reference_audit/2026-07-08/nothing_*`.
 - Neuralink: `https://neuralink.com/`; local captures under `tools/test_reports/reference_audit/2026-07-08/neuralink_*`.
@@ -25,23 +27,23 @@ job, and an implementation direction.
 
 | Debrief scene | Primary references | What must change |
 | --- | --- | --- |
-| First-open Agent entry | Cursor + Raycast + Vercel + Nothing | One spacious mission-control field, large source command cells, monochrome provider apertures, clear project-memory route count. |
-| Global shell and navigation | Linear + Raycast + Apple | Larger command dock, route IDs, state labels, less cramped tabs, no decorative icon clutter. |
+| First-open Agent entry | Cursor + Vercel + Nothing | One spacious project-memory field, large source rows, official provider marks, and a clear route count. |
+| Global shell and navigation | Linear + Cursor + Apple | Larger navigation targets, clear state labels, less cramped tabs, and no decorative icon clutter. |
 | Code reading and code question | Cursor + Linear | Code surface is the protagonist. Chat, explanations, and line review become quiet evidence tools around it. |
 | Curriculum and lesson route | Linear + Cursor + Apple | Wide route rows, explicit generated/queued/done states, readable lesson titles, no tiny stacked tabs. |
 | DeepSeek generation queue | Linear + Codex/Cursor | Queue rows must bind to real backend progress events: planning, outline, lesson draft, exercise, validation, error, retry. |
 | Knowledge tree and concept repair | Spline + Linear + Nothing | Ledger remains flat and readable; depth only appears on selected concept focus and knowledge-DNA paths. |
 | Calendar replay | Oura + Linear + Apple | Calm progress arcs and day rows; replay state is health-data-like and quiet, not an analytics dashboard. |
-| Settings and recovery | Raycast + Apple + Neuralink | Trust surface with precise route diagnostics, one primary action, readable failure explanation. |
-| Empty states and onboarding | Nothing + Raycast + Apple | One headline, one route, one action. Empty pages still look like product scenes, not placeholders. |
+| Settings and recovery | Cursor + Apple + Neuralink | Trust surface with precise route diagnostics, one primary action, readable failure explanation. |
+| Empty states and onboarding | Nothing + Cursor + Apple | One headline, one route, one action. Empty pages still look like product scenes, not placeholders. |
 
 ## Current Implementation Slice
 
 - `theme.py` now adds shared scene-light tokens and tunes the graphite palette so
   pages can share a Cursor/Codex-like depth without falling back to dead black.
-- `AgentSourceCell` now reads as a larger source command unit: source ID,
-  route count, low-saturation provider color, local light band, and a precise
-  route line are all visible without using pasted provider badges.
+- `AgentSourceCell` reads as a larger project-memory source row: source ID,
+  route count, official provider mark, and a precise route line remain visible
+  without turning the page into a command launcher.
 - `AgentDiscoveryView` now gives the source chooser more vertical room and a
   quieter black-field texture, so source cells do not feel like cramped tabs.
 - The Agent entry now includes a single source command plane behind the source
@@ -56,8 +58,8 @@ job, and an implementation direction.
   lesson stage, with wider route rows and a less cramped lesson index. This
   moves the course navigator toward Linear's calm workflow rows while retaining
   the existing DeepSeek progress queue binding.
-- `AppNavigationRail` now uses a taller, wider command dock so all scenes start
-  from the same spacious workflow language.
+- `AppNavigationRail` uses larger, quieter navigation targets so all scenes
+  share the same spacious workflow language.
 - `KnowledgeTreeView` now paints a shared knowledge field plane behind the
   overview, concept DNA strip, ledger, and focus reactor. The top command now
   says "回到代码复盘" instead of positioning the product as a chat surface.
@@ -71,11 +73,10 @@ job, and an implementation direction.
   command micro labels, and family-aware internal signatures for IDE, agent,
   open, terminal, extension, and assistant sources. This keeps the first screen
   from reading as pasted external logos.
-- `AppNavigationRail` now behaves more like a global command runway than a
-  compressed tab bar: larger weightless command nodes, `COMMAND VECTOR` route
-  telemetry, a `REV` coordinate for code review, and the user-facing label
-  "代码复盘" instead of a generic Q&A surface. This borrows Raycast's command
-  launcher discipline and Vercel/Cursor's restrained black-field hierarchy.
+- `AppNavigationRail` behaves as a quiet global route rather than a compressed
+  tab bar: larger weightless targets, a `REV` coordinate for code review, and
+  the user-facing label "代码复盘" instead of a generic Q&A surface. The active
+  direction is Cursor/Codex restraint, not a luminous command launcher.
 
 ## Quality Bar For The Next Pass
 

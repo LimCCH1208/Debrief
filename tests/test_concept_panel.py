@@ -27,9 +27,9 @@ def test_concept_panel_ledger_counts_and_signals(monkeypatch) -> None:
     try:
         panel.set_concepts([])
         assert panel.uses_source_ports()
-        assert panel.uses_shared_micro_scene_accents()
-        assert panel.uses_twinkling_star_specks()
-        assert panel.uses_rotating_wire_geometry()
+        assert not panel.uses_shared_micro_scene_accents()
+        assert not panel.uses_twinkling_star_specks()
+        assert not panel.uses_rotating_wire_geometry()
         assert panel.uses_pixel_replay_title()
         assert panel._title_label.text() == "CONCEPT REPLAY"
         assert panel._title_label.uses_ide_lit_pixel_title()
@@ -53,17 +53,19 @@ def test_concept_panel_ledger_counts_and_signals(monkeypatch) -> None:
         assert not panel._list_shell.isVisible()
         assert panel._list_shell.accessibleName() == "概念黑场索引"
         assert panel._list_shell.uses_source_ports()
-        assert panel._list_shell.uses_coordinate_lattice()
-        assert panel._list_shell.uses_twinkling_star_specks()
-        assert panel._list_shell.uses_rotating_wire_geometry()
+        assert not panel._list_shell.uses_coordinate_lattice()
+        assert not panel._list_shell.uses_twinkling_star_specks()
+        assert not panel._list_shell.uses_rotating_wire_geometry()
         assert panel._count_label.text() == "0 项"
-        assert panel._ambient_timer.isActive()
+        assert not panel._ambient_timer.isActive()
         assert "background: transparent; border: none" in panel._list.styleSheet()
         assert "QFrame#ConceptMetric { background: transparent; border: none; }" in panel._pending_metric.styleSheet()
         assert panel._pending_metric.uses_source_ports()
+        assert panel._pending_metric.uses_unframed_metric()
+        assert not panel._metrics_host.isVisible()
         assert panel._mastery_rail.uses_source_ports()
-        assert panel._mastery_rail.uses_twinkling_star_specks()
-        assert panel._mastery_rail.uses_rotating_wire_geometry()
+        assert not panel._mastery_rail.uses_twinkling_star_specks()
+        assert not panel._mastery_rail.uses_rotating_wire_geometry()
         assert _status_source_code("mastered") == "READ"
 
         concepts = [

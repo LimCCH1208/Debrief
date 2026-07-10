@@ -11,7 +11,8 @@ from PySide6.QtWidgets import (
 )
 
 from . import theme
-from .agent_discovery_view import _PixelLabel
+from .agent_discovery_view import _PixelLabel, _draw_pixel_text
+from .pixel_title import draw_pixel_title
 from .visual_helpers import (
     paint_micro_scene_accents,
     paint_rotating_wire_geometry,
@@ -367,10 +368,10 @@ class _ConceptMasteryRail(QWidget):
         return True
 
     def uses_twinkling_star_specks(self) -> bool:
-        return True
+        return False
 
     def uses_rotating_wire_geometry(self) -> bool:
-        return True
+        return False
 
     def sizeHint(self) -> QSize:
         return QSize(360, 44)
@@ -383,8 +384,8 @@ class _ConceptMasteryRail(QWidget):
 
     def showEvent(self, event):  # noqa: N802 - Qt override
         super().showEvent(event)
-        if not theme.reduce_motion_enabled() and not self._timer.isActive():
-            self._timer.start()
+        if self._timer.isActive():
+            self._timer.stop()
 
     def hideEvent(self, event):  # noqa: N802 - Qt override
         if self._timer.isActive():
@@ -406,16 +407,6 @@ class _ConceptMasteryRail(QWidget):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 3.5, -0.5, -3.5)
-        _paint_panel_field(painter, rect, fill_alpha=3, frame_alpha=14, signal_alpha=18, corner=11.0)
-        phase = 0.0 if theme.reduce_motion_enabled() else self._phase
-        paint_twinkling_star_specks(
-            painter,
-            rect.adjusted(12.0, 7.0, -12.0, -8.0),
-            phase + 0.09,
-            density=9,
-            tone=theme.ACCENT_CYAN,
-            signal_alpha=8,
-        )
 
         left = rect.left() + rect.width() * 0.16
         right = rect.right() - rect.width() * 0.16
@@ -428,23 +419,19 @@ class _ConceptMasteryRail(QWidget):
         total = max(1, self._pending + self._learning + self._mastered)
         active_index = 2 if self._mastered >= max(self._pending, self._learning) and self._mastered else (1 if self._learning else 0)
         points = [QPointF(left + (right - left) * i / 2, y) for i in range(3)]
-        painter.setPen(QPen(QColor(0, 0, 0, 44), 3))
-        painter.drawLine(QPointF(left, y + 1.8), QPointF(right, y + 1.8))
-        painter.setPen(QPen(QColor(255, 255, 255, 30), 1))
+        painter.setPen(QPen(QColor(255, 255, 255, 24), 0.72))
         painter.drawLine(QPointF(left, y), QPointF(right, y))
 
         progress = min(1.0, (self._mastered + self._learning * 0.45) / total)
         painter.setPen(QPen(_alpha(theme.STATUS_MASTERED, 74), 1.8))
         painter.drawLine(QPointF(left, y), QPointF(left + (right - left) * progress, y))
 
-        pulse_x = left + (right - left) * self._phase
-        painter.setPen(QPen(_alpha(theme.DEBT_PRIMARY, 56), 1.4))
-        painter.drawLine(QPointF(max(left, pulse_x - rect.width() * 0.07), y), QPointF(pulse_x, y))
-
         for index, (label, count, tone) in enumerate(nodes):
             point = points[index]
             active = index == active_index
-            _paint_source_port(painter, point, 13.5 if active else 11.5, tone, active=active)
+            marker = QColor(theme.ACCENT if active else tone)
+            marker.setAlpha(188 if active else 90)
+            _paint_signal_pixel(painter, point, 4.8 if active else 3.4, marker)
 
             font = QFont()
             font.setPointSize(7)
@@ -456,13 +443,6 @@ class _ConceptMasteryRail(QWidget):
                 Qt.AlignmentFlag.AlignCenter,
                 f"{label} {count}",
             )
-        paint_rotating_wire_geometry(
-            painter,
-            QRectF(rect.right() - 40.0, rect.top() + 9.0, 22.0, 18.0),
-            phase + progress * 0.21,
-            tone=theme.ACCENT_CYAN,
-            alpha=6,
-        )
         painter.end()
 
 
@@ -492,6 +472,9 @@ class _ConceptMetric(QFrame):
     def uses_source_ports(self) -> bool:
         return True
 
+    def uses_unframed_metric(self) -> bool:
+        return True
+
     def set_value(self, value: str) -> None:
         self._value.setText(value)
 
@@ -500,17 +483,14 @@ class _ConceptMetric(QFrame):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 1.5, -0.5, -1.0)
-        _paint_panel_field(painter, rect, fill_alpha=3, frame_alpha=13, signal_alpha=16, corner=10.0)
-
         tone = QColor(self._tone)
-        painter.setPen(Qt.PenStyle.NoPen)
+        _paint_signal_pixel(painter, QPointF(rect.left() + 9, rect.center().y()), 3.2, _alpha(tone, 110))
         rail = QLinearGradient(QPointF(rect.left() + 13, rect.bottom() - 3), QPointF(rect.right() - 13, rect.bottom() - 3))
         rail.setColorAt(0.0, _alpha(tone, 0))
         rail.setColorAt(0.46, _alpha(tone, 42))
         rail.setColorAt(1.0, _alpha(tone, 0))
         painter.setPen(QPen(QBrush(rail), 0.9))
         painter.drawLine(QPointF(rect.left() + 13, rect.bottom() - 3), QPointF(rect.right() - 13, rect.bottom() - 3))
-        _paint_signal_pixel(painter, QPointF(rect.left() + 13, rect.top() + 12), 3.8, _alpha(tone, 86))
         painter.end()
 
 
@@ -751,62 +731,47 @@ class _ConceptListItemDelegate(QStyledItemDelegate):
         rect = QRectF(option.rect).adjusted(2.0, 3.0, -2.0, -3.0)
 
         if engaged:
-            _paint_panel_field(
-                painter,
-                rect,
-                fill_alpha=4 if selected else 2,
-                frame_alpha=19 if selected else 12,
-                signal_alpha=22 if selected else 13,
-                corner=11.0,
-            )
-        else:
-            line = QLinearGradient(QPointF(rect.left() + 11, rect.top()), QPointF(rect.right() - 11, rect.top()))
-            line.setColorAt(0.0, QColor(255, 255, 255, 0))
-            line.setColorAt(0.36, QColor(255, 255, 255, 6))
-            line.setColorAt(1.0, QColor(255, 255, 255, 0))
-            painter.setPen(QPen(QBrush(line), 0.54))
-            painter.drawLine(QPointF(rect.left() + 11, rect.top() + 0.8), QPointF(rect.right() - 11, rect.top() + 0.8))
-            painter.drawLine(QPointF(rect.left() + 11, rect.bottom() - 0.8), QPointF(rect.right() - 11, rect.bottom() - 0.8))
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(255, 255, 255, 7 if selected else 4))
+            painter.drawRect(rect)
+            painter.setBrush(_alpha(tone, 118 if selected else 64))
+            painter.drawRect(QRectF(rect.left(), rect.top() + 7, 1.5, rect.height() - 14))
+        painter.setPen(QPen(QColor(255, 255, 255, 9), 0.54))
+        painter.drawLine(QPointF(rect.left() + 8, rect.bottom() - 0.8), QPointF(rect.right() - 8, rect.bottom() - 0.8))
 
-        port_center = QPointF(rect.left() + 25, rect.center().y() - 2)
-        _paint_source_port(painter, port_center, 23.5 if engaged else 21.0, tone, active=selected)
-
-        index_font = QFont()
-        index_font.setFamily(_mono_family())
-        index_font.setStyleHint(QFont.StyleHint.Monospace)
-        index_font.setPointSize(7)
-        index_font.setBold(True)
-        painter.setFont(index_font)
-        painter.setPen(QColor(theme.FG if selected else theme.FG_DIM))
-        painter.drawText(
-            QRectF(port_center.x() - 13, port_center.y() - 7, 26, 14),
-            Qt.AlignmentFlag.AlignCenter,
-            f"{source_index + 1:02d}",
+        marker_tone = QColor(theme.ACCENT if selected else tone)
+        marker_tone.setAlpha(194 if selected else 110)
+        _paint_signal_pixel(painter, QPointF(rect.left() + 13, rect.center().y() - 2), 3.4, marker_tone)
+        index_text = f"{source_index + 1:02d}"
+        _draw_pixel_text(
+            painter,
+            QPointF(rect.left() + 20, rect.top() + 12),
+            index_text,
+            scale=1,
+            color=marker_tone,
         )
-
-        code_font = QFont(index_font)
-        code_font.setPointSize(6)
-        code_font.setBold(False)
-        painter.setFont(code_font)
-        painter.setPen(_alpha(tone, 150 if selected else 116))
-        painter.drawText(
-            QRectF(rect.left() + 8, rect.bottom() - 14, 35, 10),
-            Qt.AlignmentFlag.AlignCenter,
+        _draw_pixel_text(
+            painter,
+            QPointF(rect.left() + 20, rect.bottom() - 14),
             _status_source_code(status),
+            scale=1,
+            color=_alpha(tone, 150 if selected else 94),
         )
 
-        text_left = rect.left() + 50
+        text_left = rect.left() + 52
         right_width = 50
         title_rect = QRectF(text_left, rect.top() + 9, rect.width() - 64 - right_width, 18)
         meta_rect = QRectF(text_left, rect.top() + 29, rect.width() - 64 - right_width, 14)
 
-        title_font = QFont()
-        title_font.setPointSize(10)
-        title_font.setWeight(QFont.Weight.DemiBold if selected else QFont.Weight.Medium)
-        painter.setFont(title_font)
-        painter.setPen(QColor(theme.FG if selected else "#E4E6EB"))
-        title = painter.fontMetrics().elidedText(name, Qt.TextElideMode.ElideRight, int(title_rect.width()))
-        painter.drawText(title_rect, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, title)
+        display_name = name if len(name) <= 14 else f"{name[:13]}…"
+        draw_pixel_title(
+            painter,
+            title_rect,
+            display_name,
+            10,
+            color=theme.FG if selected else "#E4E6EB",
+            accent_light=selected,
+        )
 
         meta = " · ".join(part for part in (kind, loc) if part) or "等待代码证据"
         meta_font = QFont()
@@ -868,6 +833,7 @@ class _ConceptLedgerShell(QFrame):
         self.setAccessibleName("概念黑场索引")
         self._phase = 0.0
         self._node_count = 0
+        self._quiet_segment_mode = True
         self.setStyleSheet(
             "QFrame#ConceptLedgerShell { background: transparent; border: none; }"
         )
@@ -884,13 +850,13 @@ class _ConceptLedgerShell(QFrame):
         return True
 
     def uses_coordinate_lattice(self) -> bool:
-        return True
+        return False
 
     def uses_twinkling_star_specks(self) -> bool:
-        return True
+        return False
 
     def uses_rotating_wire_geometry(self) -> bool:
-        return True
+        return False
 
     def set_node_count(self, count: int) -> None:
         self._node_count = max(0, int(count or 0))
@@ -905,6 +871,13 @@ class _ConceptLedgerShell(QFrame):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        if self._quiet_segment_mode:
+            painter.fillRect(rect, QColor(theme.WORKSPACE_PANEL))
+            painter.setPen(QPen(QColor(255, 255, 255, 10), 0.58))
+            painter.drawLine(QPointF(rect.left() + 8, rect.top()), QPointF(rect.right() - 8, rect.top()))
+            painter.drawLine(QPointF(rect.left() + 8, rect.bottom()), QPointF(rect.right() - 8, rect.bottom()))
+            painter.end()
+            return
         _paint_panel_field(painter, rect, fill_alpha=1, frame_alpha=11, signal_alpha=10, corner=10.0)
         phase = 0.0 if theme.reduce_motion_enabled() else self._phase
         paint_twinkling_star_specks(
@@ -949,6 +922,7 @@ class ConceptPanel(QWidget):
         super().__init__(parent)
         self.setAccessibleName("概念掌握账本")
         self._phase = 0.0
+        self._quiet_segment_mode = True
         self._ambient_timer = QTimer(self)
         self._ambient_timer.setInterval(88)
         self._ambient_timer.timeout.connect(self._advance_ambient)
@@ -990,7 +964,8 @@ class ConceptPanel(QWidget):
         hint.setWordWrap(True)
         layout.addWidget(hint)
 
-        metrics = QHBoxLayout()
+        self._metrics_host = QWidget(self)
+        metrics = QHBoxLayout(self._metrics_host)
         metrics.setContentsMargins(0, 0, 0, 0)
         metrics.setSpacing(6)
         self._pending_metric = _ConceptMetric("待学", tone=theme.FG_DIM)
@@ -998,7 +973,7 @@ class ConceptPanel(QWidget):
         self._mastered_metric = _ConceptMetric("已掌握", tone=theme.STATUS_MASTERED)
         for metric in (self._pending_metric, self._learning_metric, self._mastered_metric):
             metrics.addWidget(metric, 1)
-        layout.addLayout(metrics)
+        self._metrics_host.hide()
 
         self._mastery_rail = _ConceptMasteryRail()
         layout.addWidget(self._mastery_rail)
@@ -1031,13 +1006,13 @@ class ConceptPanel(QWidget):
         return True
 
     def uses_shared_micro_scene_accents(self) -> bool:
-        return True
+        return False
 
     def uses_twinkling_star_specks(self) -> bool:
-        return True
+        return False
 
     def uses_rotating_wire_geometry(self) -> bool:
-        return True
+        return False
 
     def uses_pixel_replay_title(self) -> bool:
         return (
@@ -1070,7 +1045,7 @@ class ConceptPanel(QWidget):
         self.set_animation_phase(self._phase + 0.006)
 
     def _sync_ambient_timer(self) -> None:
-        live = self.isVisible() and not theme.reduce_motion_enabled()
+        live = False
         if live and not self._ambient_timer.isActive():
             self._ambient_timer.start()
         elif not live and self._ambient_timer.isActive():
@@ -1080,7 +1055,13 @@ class ConceptPanel(QWidget):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect())
-        painter.fillRect(rect, QColor(_CONCEPT_BLACK))
+        painter.fillRect(rect, QColor(theme.WORKSPACE_PANEL))
+
+        if self._quiet_segment_mode:
+            painter.setPen(QPen(QColor(255, 255, 255, 10), 0.58))
+            painter.drawLine(QPointF(rect.left() + 8, rect.top()), QPointF(rect.right() - 8, rect.top()))
+            painter.end()
+            return
 
         inset = rect.adjusted(6, 8, -6, -8)
         phase = 0.0 if theme.reduce_motion_enabled() else self._phase

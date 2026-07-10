@@ -11,6 +11,7 @@ def test_cjk_pixel_title_assets_are_bundled() -> None:
 
 def test_pixel_title_registers_cjk_face(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtGui import QFont
     from PySide6.QtWidgets import QApplication, QLabel
 
     from debrief.ui.pixel_title import apply_pixel_title, pixel_font_family
@@ -23,6 +24,9 @@ def test_pixel_title_registers_cjk_face(monkeypatch) -> None:
         assert pixel_font_family().startswith("Ark Pixel")
         assert label.property("debriefPixelTitle") is True
         assert label.font().family().startswith("Ark Pixel")
+        assert label.font().hintingPreference() == QFont.HintingPreference.PreferFullHinting
+        assert label.font().styleStrategy() == QFont.StyleStrategy.NoAntialias
         assert label.graphicsEffect() is not None
+        assert label.graphicsEffect().blurRadius() == 0.0
     finally:
         label.close()

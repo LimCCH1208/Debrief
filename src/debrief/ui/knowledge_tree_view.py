@@ -364,12 +364,12 @@ class _KnowledgeOverview(QFrame):
         self.setAccessibleName("知识复盘总览")
         self._metrics = {"total": 0, "learning": 0, "mastered": 0, "domains": 0}
         self._focus: dict[str, object] | None = None
-        self.setMinimumHeight(116)
-        self.setMaximumHeight(128)
+        self.setMinimumHeight(156)
+        self.setMaximumHeight(168)
         self.setStyleSheet("QFrame#knowledgeOverview { background: transparent; border: none; }")
 
     def sizeHint(self) -> QSize:
-        return QSize(920, 122)
+        return QSize(920, 162)
 
     def uses_pixel_title_language(self) -> bool:
         return True
@@ -500,8 +500,8 @@ class _KnowledgeOverview(QFrame):
             return
         level = int(self._focus.get("level", 1))
         tone = _LEVEL_COLOR.get(level, _NODE_MID)
-        signal = QRectF(rect.left() + 18, rect.top() + 67, min(420.0, rect.width() * 0.44), 28)
-        y = signal.bottom() - 7
+        signal = QRectF(rect.left() + 18, rect.top() + 76, min(440.0, rect.width() * 0.46), 49)
+        y = signal.bottom() - 2
         node = QPointF(signal.left() + 8, y)
 
         trace = QLinearGradient(QPointF(signal.left(), y), QPointF(signal.right(), y))
@@ -520,20 +520,17 @@ class _KnowledgeOverview(QFrame):
         painter.setFont(label_font)
         painter.setPen(QColor(theme.FG_DIM))
         painter.drawText(
-            QRectF(signal.left() + 16, signal.top() + 1, 54, 12),
+            QRectF(signal.left(), signal.top(), signal.width(), 11),
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
-            "练后会",
+            "下一次实践",
         )
 
-        value_font = QFont()
-        value_font.setPointSize(10)
-        value_font.setBold(True)
-        painter.setFont(value_font)
-        painter.setPen(QColor(theme.FG))
-        painter.drawText(
-            QRectF(signal.left() + 72, signal.top(), signal.width() - 86, 18),
-            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+        draw_pixel_title(
+            painter,
+            QRectF(signal.left(), signal.top() + 21, signal.width(), 18),
             _shorten(str(self._focus.get("result") or ""), 18),
+            10,
+            accent_light=False,
         )
 
     def _paint_signal_rail(
@@ -2186,7 +2183,7 @@ def _repair_action_copy(row: dict, level: int) -> tuple[str, str, str]:
         return (
             "无提示复盘一遍",
             f"已连到 {parent}, 还缺稳定回忆",
-            "下次在新代码里主动迁移",
+            "在新代码中主动复用",
         )
     return (
         "安排一次轻复盘",

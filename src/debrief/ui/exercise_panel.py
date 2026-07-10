@@ -28,6 +28,7 @@ from PySide6.QtWidgets import (
 from . import theme
 from .agent_discovery_view import _PixelLabel, _draw_pixel_text, _pixel_text_size
 from .code_editor import CodeEditor  # v0.3c: IDE-grade 编辑器
+from .pixel_title import apply_pixel_title
 from .visual_helpers import (
     paint_black_field_lumen,
     paint_micro_scene_accents,
@@ -1635,6 +1636,7 @@ class ExercisePanel(QWidget):
         self.setAccessibleName("练习验证台")
         self.setStyleSheet("ExercisePanel { background: transparent; }")
         self._ambient_phase = 0.0
+        self._quiet_segment_mode = True
         self._ambient_timer = QTimer(self)
         self._ambient_timer.setInterval(150)
         self._ambient_timer.timeout.connect(self._advance_ambient)
@@ -1652,11 +1654,11 @@ class ExercisePanel(QWidget):
         title_box.setContentsMargins(0, 0, 0, 0)
         title_box.setSpacing(2)
         title_box.addWidget(_PixelLabel("PRACTICE SANDBOX", scale=1, color=theme.FG_FAINT), 0, Qt.AlignmentFlag.AlignLeft)
-        title = QLabel("练习验证")
-        title.setStyleSheet(f"color: {theme.FG}; font-size: 14px; font-weight: 700;")
+        self._title = QLabel("练习验证")
+        apply_pixel_title(self._title, 14)
         subtitle = QLabel("在隔离 Python 沙箱里验证当前项目概念")
         subtitle.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 11px;")
-        title_box.addWidget(title)
+        title_box.addWidget(self._title)
         title_box.addWidget(subtitle)
         head.addLayout(title_box, 1)
 
@@ -1747,22 +1749,25 @@ class ExercisePanel(QWidget):
         self._last_receipt_code: str | None = None
 
     def uses_practice_black_field(self) -> bool:
-        return True
+        return False
 
     def uses_practice_motion_accents(self) -> bool:
-        return True
+        return False
 
     def uses_black_field_lumen(self) -> bool:
-        return True
+        return False
 
     def uses_shared_micro_scene_accents(self) -> bool:
-        return True
+        return False
 
     def uses_twinkling_star_specks(self) -> bool:
-        return True
+        return False
 
     def uses_rotating_wire_geometry(self) -> bool:
-        return True
+        return False
+
+    def uses_pixel_title_language(self) -> bool:
+        return bool(self._title.property("debriefPixelTitle"))
 
     def uses_quiet_practice_workspace(self) -> bool:
         return True
@@ -1802,7 +1807,7 @@ class ExercisePanel(QWidget):
         self.set_animation_phase(self._ambient_phase + 0.002)
 
     def _sync_ambient_timer(self) -> None:
-        active = self.isVisible() and not theme.reduce_motion_enabled()
+        active = False
         if active and not self._ambient_timer.isActive():
             self._ambient_timer.start()
         elif not active and self._ambient_timer.isActive():
@@ -1813,6 +1818,12 @@ class ExercisePanel(QWidget):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect())
+        if self._quiet_segment_mode:
+            painter.fillRect(rect, QColor(theme.WORKSPACE_PANEL))
+            painter.setPen(QPen(QColor(255, 255, 255, 10), 0.58))
+            painter.drawLine(QPointF(rect.left() + 10, rect.top()), QPointF(rect.right() - 10, rect.top()))
+            painter.end()
+            return
         phase = 0.0 if theme.reduce_motion_enabled() else self._ambient_phase
         _paint_practice_black_field(painter, rect, phase)
         content = rect.adjusted(10, 10, -10, -10)

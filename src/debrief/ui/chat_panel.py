@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (
 from . import theme
 from .agent_discovery_view import _PixelLabel, _draw_pixel_text, _pixel_text_size
 from .explanation_card import ExplanationField
+from .pixel_title import draw_pixel_title
 from .visual_helpers import (
     paint_black_field_lumen,
     paint_micro_scene_accents,
@@ -328,6 +329,7 @@ class _ComposerSourceField(QFrame):
         self._hovered = False
         self._focused = False
         self._phase = 0.0
+        self._quiet_segment_mode = True
         self.setAccessibleName("复盘输入源场")
         self.setMinimumHeight(72)
         self.setMouseTracking(True)
@@ -356,16 +358,16 @@ class _ComposerSourceField(QFrame):
         return True
 
     def uses_black_field_lumen(self) -> bool:
-        return True
+        return False
 
     def uses_quiet_replay_teaching_surface(self) -> bool:
         return True
 
     def uses_twinkling_star_specks(self) -> bool:
-        return True
+        return False
 
     def uses_rotating_wire_geometry(self) -> bool:
-        return True
+        return False
 
     def uses_cursor_scale_micro_symbols(self) -> bool:
         return True
@@ -414,11 +416,7 @@ class _ComposerSourceField(QFrame):
         super().hideEvent(event)
 
     def _sync_motion(self) -> None:
-        engaged = self._bound_line is not None or self._focused or self._hovered
-        if self.isVisible() and engaged and not theme.reduce_motion_enabled():
-            if not self._timer.isActive():
-                self._timer.start()
-        elif self._timer.isActive():
+        if self._timer.isActive():
             self._timer.stop()
 
     def _advance(self) -> None:
@@ -434,6 +432,30 @@ class _ComposerSourceField(QFrame):
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
         active = self._bound_line is not None
         engaged = active or self._focused or self._hovered
+
+        if self._quiet_segment_mode:
+            painter.fillRect(rect, QColor(theme.WORKSPACE_SURFACE))
+            painter.setPen(QPen(QColor(255, 255, 255, 15 if engaged else 8), 0.62))
+            painter.drawLine(QPointF(rect.left() + 12, rect.top()), QPointF(rect.right() - 12, rect.top()))
+            painter.drawLine(QPointF(rect.left() + 12, rect.bottom()), QPointF(rect.right() - 12, rect.bottom()))
+            tone = QColor(theme.ACCENT if active else theme.FG_FAINT)
+            tone.setAlpha(188 if active else 72)
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(tone)
+            painter.drawRect(QRectF(rect.left() + 17, rect.center().y() - 2, 4, 4))
+            painter.setPen(QPen(QColor(255, 255, 255, 16), 0.62))
+            painter.drawLine(QPointF(rect.left() + 25, rect.center().y()), QPointF(rect.right() - 16, rect.center().y()))
+            if active:
+                label = f"L{self._bound_line}"
+                _draw_pixel_text(
+                    painter,
+                    QPointF(rect.left() + 12, rect.top() + 9),
+                    label,
+                    scale=1,
+                    color=tone,
+                )
+            painter.end()
+            return
 
         _paint_source_field(
             painter,
@@ -529,8 +551,11 @@ class _ComposerRouteStrip(QFrame):
     def uses_source_ports(self) -> bool:
         return True
 
-    def uses_black_field_lumen(self) -> bool:
+    def uses_segment_endpoint_language(self) -> bool:
         return True
+
+    def uses_black_field_lumen(self) -> bool:
+        return False
 
     def uses_quiet_replay_teaching_surface(self) -> bool:
         return True
@@ -558,31 +583,26 @@ class _ComposerRouteStrip(QFrame):
         rail_y = rect.center().y() + 2
         left = rect.left() + 12
         right = rect.right() - 12
-        rail = QLinearGradient(QPointF(left, rail_y), QPointF(right, rail_y))
-        rail.setColorAt(0.0, QColor(255, 255, 255, 12 if active else 5))
-        rail.setColorAt(0.48, QColor(214, 232, 238, 4 if active else 2))
-        rail.setColorAt(1.0, QColor(255, 255, 255, 0))
-        painter.setPen(QPen(QBrush(rail), 0.42))
+        painter.setPen(QPen(QColor(255, 255, 255, 18 if active else 8), 0.62))
         painter.drawLine(QPointF(left, rail_y), QPointF(right, rail_y))
 
         for index, label in enumerate(self._STEPS):
             x = left + (right - left) * index / (len(self._STEPS) - 1)
-            node_active = active and index == 0
-            _paint_source_port(
+            completed = active and index == 0
+            current = active and index == 1
+            tone = QColor(theme.FG if completed else theme.ACCENT if current else theme.FG_FAINT)
+            tone.setAlpha(154 if completed else 190 if current else 58)
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(tone)
+            size = 4.0 if current else 3.0
+            painter.drawRect(QRectF(x - size / 2, rail_y - size / 2, size, size))
+            _draw_pixel_text(
                 painter,
-                QRectF(x - 4.2, rail_y - 4.2, 8.4, 8.4),
-                enabled=True,
-                active=node_active,
-                engaged=node_active,
+                QPointF(x - _pixel_text_size(label[:2], scale=1).width() / 2, rect.top() + 1),
+                label[:2],
+                scale=1,
+                color=tone,
             )
-            if index < 2:
-                _draw_pixel_text(
-                    painter,
-                    QPointF(x - 8, rect.top() + 1),
-                    label[:2],
-                    scale=1,
-                    color=QColor(255, 255, 255, 54 if active else 26),
-                )
 
         if active:
             code = f"L{self._bound_line}"
@@ -603,6 +623,7 @@ class _ChatComposerFrame(QFrame):
     def __init__(self, parent=None):
         super().__init__(parent)
         self._bound_line: int | None = None
+        self._quiet_segment_mode = True
         self.setObjectName("ChatComposer")
         self.setAccessibleName("AI 复盘输入台")
         self.setAccessibleDescription("输入台尚未绑定代码证据")
@@ -612,7 +633,7 @@ class _ChatComposerFrame(QFrame):
         return True
 
     def uses_black_field_lumen(self) -> bool:
-        return True
+        return False
 
     def uses_quiet_replay_teaching_surface(self) -> bool:
         return True
@@ -634,6 +655,14 @@ class _ChatComposerFrame(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
         active = self._bound_line is not None
+
+        if self._quiet_segment_mode:
+            painter.fillRect(rect, QColor(theme.WORKSPACE_PANEL))
+            painter.setPen(QPen(QColor(255, 255, 255, 12 if active else 7), 0.62))
+            painter.drawLine(QPointF(rect.left() + 12, rect.top()), QPointF(rect.right() - 12, rect.top()))
+            painter.drawLine(QPointF(rect.left() + 12, rect.bottom()), QPointF(rect.right() - 12, rect.bottom()))
+            painter.end()
+            return
 
         _paint_source_field(
             painter,
@@ -929,6 +958,7 @@ class _ChatRepairLens(QWidget):
         self._line = 0
         self._line_text = ""
         self._phase = 0.0
+        self._quiet_segment_mode = True
         self._timer = QTimer(self)
         self._timer.setInterval(180)
         self._timer.timeout.connect(self._advance)
@@ -944,15 +974,18 @@ class _ChatRepairLens(QWidget):
         return True
 
     def uses_black_field_lumen(self) -> bool:
-        return True
+        return False
 
     def uses_twinkling_star_specks(self) -> bool:
-        return True
+        return False
 
     def uses_rotating_wire_geometry(self) -> bool:
-        return True
+        return False
 
     def uses_evidence_route_lens(self) -> bool:
+        return False
+
+    def uses_segment_endpoint_language(self) -> bool:
         return True
 
     def uses_quiet_replay_teaching_surface(self) -> bool:
@@ -969,8 +1002,8 @@ class _ChatRepairLens(QWidget):
 
     def showEvent(self, event):  # noqa: N802 - Qt override
         super().showEvent(event)
-        if not theme.reduce_motion_enabled() and not self._timer.isActive():
-            self._timer.start()
+        if self._timer.isActive():
+            self._timer.stop()
 
     def hideEvent(self, event):  # noqa: N802 - Qt override
         if self._timer.isActive():
@@ -994,6 +1027,11 @@ class _ChatRepairLens(QWidget):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(12, 12, -12, -12)
         phase = 0.0 if theme.reduce_motion_enabled() else self._phase
+
+        if self._quiet_segment_mode:
+            self._paint_quiet_route(painter, rect)
+            painter.end()
+            return
 
         _paint_source_surface(painter, rect, fill_alpha=1, edge_alpha=6)
         _paint_source_scan_spine(painter, rect, signal_alpha=5)
@@ -1041,6 +1079,54 @@ class _ChatRepairLens(QWidget):
         self._paint_lens(painter, QPointF(cx, cy), radius)
         self._paint_copy(painter, rect, cy, radius)
         painter.end()
+
+    def _paint_quiet_route(self, painter: QPainter, rect: QRectF) -> None:
+        has_context = bool(self._file_path and self._line)
+        _draw_pixel_text(
+            painter,
+            QPointF(rect.left() + 12, rect.top() + 10),
+            "REVIEW ROUTE",
+            scale=1,
+            color=QColor(theme.FG_FAINT),
+        )
+        title = f"复盘第 {self._line} 行" if has_context else "选择代码证据"
+        draw_pixel_title(
+            painter,
+            QRectF(rect.left() + 12, rect.top() + 28, rect.width() - 24, 30),
+            title,
+            15,
+            accent_light=has_context,
+        )
+        body = (
+            _shorten(self._line_text or "这一行代码会成为复盘证据。", 64)
+            if has_context
+            else "从左侧选择一行代码，把证据、理解线索和复盘结果接在一起。"
+        )
+        painter.setFont(QFont(theme.FONT_UI.split(",")[0].strip(' "'), 9))
+        painter.setPen(QColor(theme.FG_DIM))
+        painter.drawText(
+            QRectF(rect.left() + 12, rect.top() + 62, rect.width() - 24, 36),
+            Qt.AlignmentFlag.AlignLeft | Qt.TextFlag.TextWordWrap,
+            body,
+        )
+        left = rect.left() + 18
+        right = rect.right() - 18
+        y = rect.top() + min(136.0, rect.height() * 0.56)
+        painter.setPen(QPen(QColor(255, 255, 255, 18), 0.68))
+        painter.drawLine(QPointF(left, y), QPointF(right, y))
+        for index, label in enumerate(("证据", "线索", "复盘")):
+            x = left + (right - left) * index / 2
+            completed = has_context and index == 0
+            current = (has_context and index == 1) or (not has_context and index == 0)
+            tone = QColor(theme.FG if completed else theme.ACCENT if current else theme.FG_FAINT)
+            tone.setAlpha(164 if completed else 194 if current else 60)
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(tone)
+            size = 5.0 if current else 3.6
+            painter.drawRect(QRectF(x - size / 2, y - size / 2, size, size))
+            painter.setFont(QFont(theme.FONT_UI.split(",")[0].strip(' "'), 8))
+            painter.setPen(tone)
+            painter.drawText(QRectF(x - 28, y + 9, 56, 14), Qt.AlignmentFlag.AlignCenter, label)
 
     def _paint_lens(self, painter: QPainter, center: QPointF, radius: float) -> None:
         phase = 0.0 if theme.reduce_motion_enabled() else self._phase
@@ -1486,6 +1572,7 @@ class ChatPanel(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         self._ambient_phase = 0.0
+        self._quiet_segment_mode = True
         self._ambient_timer = QTimer(self)
         self._ambient_timer.setInterval(180)
         self._ambient_timer.timeout.connect(self._advance_ambient)
@@ -1579,8 +1666,8 @@ class ChatPanel(QWidget):
 
     def showEvent(self, event):  # noqa: N802 - Qt override
         super().showEvent(event)
-        if not theme.reduce_motion_enabled() and not self._ambient_timer.isActive():
-            self._ambient_timer.start()
+        if self._ambient_timer.isActive():
+            self._ambient_timer.stop()
 
     def hideEvent(self, event):  # noqa: N802 - Qt override
         if self._ambient_timer.isActive():
@@ -1596,22 +1683,22 @@ class ChatPanel(QWidget):
         self.update()
 
     def uses_replay_black_field(self) -> bool:
-        return True
+        return False
 
     def uses_replay_motion_accents(self) -> bool:
-        return True
+        return False
 
     def uses_black_field_lumen(self) -> bool:
-        return True
+        return False
 
     def uses_shared_micro_scene_accents(self) -> bool:
-        return True
+        return False
 
     def uses_twinkling_star_specks(self) -> bool:
-        return True
+        return False
 
     def uses_rotating_wire_geometry(self) -> bool:
-        return True
+        return False
 
     def uses_quiet_replay_teaching_surface(self) -> bool:
         return True
@@ -1624,6 +1711,12 @@ class ChatPanel(QWidget):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect())
         content = rect.adjusted(8, 8, -8, -8)
+        if self._quiet_segment_mode:
+            painter.fillRect(rect, QColor(theme.WORKSPACE_PANEL))
+            painter.setPen(QPen(QColor(255, 255, 255, 11), 0.62))
+            painter.drawLine(QPointF(content.left(), content.top()), QPointF(content.right(), content.top()))
+            painter.end()
+            return
         self._paint_replay_black_field(painter, content)
         self._paint_replay_motion_accents(painter, content)
         phase = 0.0 if theme.reduce_motion_enabled() else self._ambient_phase

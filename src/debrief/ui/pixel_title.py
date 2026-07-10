@@ -44,7 +44,8 @@ def pixel_font_family() -> str:
 def pixel_title_font(point_size: int, weight: QFont.Weight = QFont.Weight.Normal) -> QFont:
     font = QFont(pixel_font_family(), point_size)
     font.setWeight(weight)
-    font.setHintingPreference(QFont.HintingPreference.PreferNoHinting)
+    font.setHintingPreference(QFont.HintingPreference.PreferFullHinting)
+    font.setStyleStrategy(QFont.StyleStrategy.NoAntialias)
     font.setLetterSpacing(QFont.SpacingType.AbsoluteSpacing, 0.0)
     return font
 
@@ -62,10 +63,10 @@ def apply_pixel_title(
     label.setStyleSheet(f"color: {color}; background: transparent;")
     if accent_light:
         effect = QGraphicsDropShadowEffect(label)
-        effect.setBlurRadius(2.0)
-        effect.setOffset(0.0, 1.0)
+        effect.setBlurRadius(0.0)
+        effect.setOffset(1.0, 1.0)
         light = QColor(theme.ACCENT)
-        light.setAlpha(46)
+        light.setAlpha(68)
         effect.setColor(light)
         label.setGraphicsEffect(effect)
     return label
@@ -83,12 +84,13 @@ def draw_pixel_title(
 ) -> None:
     """Draw a restrained two-pass pixel heading on custom-painted controls."""
     painter.save()
+    painter.setRenderHint(QPainter.RenderHint.TextAntialiasing, False)
     painter.setFont(pixel_title_font(point_size))
     if accent_light:
         light = QColor(theme.ACCENT)
-        light.setAlpha(42)
+        light.setAlpha(62)
         painter.setPen(light)
-        painter.drawText(rect.translated(0.0, 1.0), alignment, text)
+        painter.drawText(rect.translated(1.0, 1.0), alignment, text)
     painter.setPen(QColor(color))
     painter.drawText(rect, alignment, text)
     painter.restore()

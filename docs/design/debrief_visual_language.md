@@ -12,7 +12,8 @@ debrief is a quiet code-learning workspace with a small retro pixel accent. It i
 
 - Use the bundled Ark Pixel CJK face for product names, page titles, lesson titles, concept names, and compact route codes.
 - Keep explanations, evidence, status copy, and reading content in the system UI font.
-- Add a very small cold-blue title light only at major scene entrances. Compact titles stay flat.
+- Render Chinese pixel titles on a hard, non-antialiased grid. Major scene
+  entrances may use a 1px cold-blue offset shadow; compact titles stay flat.
 
 ## Color And State
 

@@ -14,6 +14,7 @@ os.environ.setdefault("DEBRIEF_REDUCE_MOTION", "1")
 from PySide6.QtWidgets import QApplication, QWidget
 
 from debrief.data.config_store import ConfigManager
+from debrief.data.db import DB
 from debrief.engine.curriculum_planner import CodeRef, Curriculum, LessonDetail, LessonSpec
 from debrief.ui.calendar_panel import CalendarPanel
 from debrief.ui.code_panel import CodePanel
@@ -21,6 +22,7 @@ from debrief.ui.curriculum_view import CurriculumView
 from debrief.ui.import_issue_dialog import ProjectImportIssueDialog
 from debrief.ui.knowledge_tree_view import KnowledgeTreeView
 from debrief.ui.lesson_page import LessonPage
+from debrief.ui.main_window import MainWindow
 from debrief.ui.settings_dialog import SettingsDialog
 
 
@@ -30,7 +32,9 @@ OUTPUT = Path("tools/test_reports/ui_audit/2026-07-10-pixel-title-pass")
 def render(app: QApplication, widget: QWidget, name: str, size: tuple[int, int]) -> None:
     widget.resize(*size)
     widget.show()
-    app.processEvents()
+    for _ in range(4):
+        app.processEvents()
+        widget.repaint()
     widget.grab().save(str(OUTPUT / name))
     widget.close()
     app.processEvents()
@@ -220,6 +224,34 @@ def main() -> None:
         failed_step=1,
     )
     render(app, issue, "07-import-recovery.png", (860, 560))
+
+    with TemporaryDirectory() as temp_dir:
+        temp = Path(temp_dir)
+        project = temp / "async-lab"
+        project.mkdir()
+        (project / "app.py").write_text(
+            "async def build_route(agent, project):\n"
+            "    trace = await agent.read_history(project)\n"
+            "    return trace.to_replay_route()\n",
+            encoding="utf-8",
+        )
+        config = ConfigManager(temp / "config.json")
+        db = DB(temp / "debrief.sqlite3")
+        window = MainWindow(config, db)
+        window._project_id = 1
+        window._project_root = project
+        window._code_panel.set_project(project)
+        window._chat_panel.set_current_context("app.py", 2, "trace = await agent.read_history(project)")
+        window._exercise.set_code("trace = await agent.read_history(project)\nprint(trace)")
+        window._concept_panel.set_concepts(
+            [
+                {"id": 1, "name": "异步等待", "kind": "运行时", "file_path": "app.py", "line": 2, "status": "learning"},
+                {"id": 2, "name": "函数入口", "kind": "调用结构", "file_path": "app.py", "line": 1, "status": "mastered"},
+                {"id": 3, "name": "项目记忆", "kind": "数据流", "file_path": "app.py", "line": 3, "status": "pending"},
+            ]
+        )
+        window._show_page(window._split_view, duration_ms=0)
+        render(app, window, "08-main-workbench.png", (1400, 900))
 
 
 if __name__ == "__main__":

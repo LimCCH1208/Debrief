@@ -172,15 +172,17 @@ def test_exercise_panel_updates_verification_states(monkeypatch) -> None:
         assert "[stderr]" in panel._output.toPlainText()
         assert "boom" in panel._output.toPlainText()
         assert panel._sandbox_bench.accessibleDescription() == "练习验证台运行未通过"
-        assert panel.uses_practice_black_field()
-        assert panel.uses_practice_motion_accents()
-        assert panel.uses_black_field_lumen()
-        assert panel.uses_shared_micro_scene_accents()
-        assert panel.uses_twinkling_star_specks()
-        assert panel.uses_rotating_wire_geometry()
+        assert not panel.uses_practice_black_field()
+        assert not panel.uses_practice_motion_accents()
+        assert not panel.uses_black_field_lumen()
+        assert not panel.uses_shared_micro_scene_accents()
+        assert not panel.uses_twinkling_star_specks()
+        assert not panel.uses_rotating_wire_geometry()
+        assert panel.uses_pixel_title_language()
+        assert panel._title.property("debriefPixelTitle") is True
         assert panel.uses_quiet_practice_workspace()
         assert panel.uses_calm_practice_console()
-        assert panel._ambient_timer.isActive()
+        assert not panel._ambient_timer.isActive()
         panel.set_animation_phase(0.42)
         assert panel._ambient_phase == 0.42
         assert panel._header._phase == 0.42
