@@ -42,6 +42,7 @@ _QT_UNUSED_PATTERNS = [
     "TextToSpeech", "SpatialAudio",
     "Pdf",
     "Designer", "UiTools", "Help",
+    "Assistant", "Linguist",
     "OpenGL", "opengl32sw",
     "Sql", "qsqlibase", "qsqlmimer", "qsqloci", "qsqlpsql", "qsqlmysql", "qsqlodbc",
     "HttpServer",
@@ -215,9 +216,11 @@ coll = COLLECT(
 )
 
 if sys.platform == "darwin":
+    app_icon = PROJECT_ROOT / "assets" / "app_icon.png"
     app = BUNDLE(
         coll,
         name="debrief.app",
+        icon=str(app_icon),
         bundle_identifier="ai.debrief.app",
         info_plist={
             "CFBundleName": "debrief",
