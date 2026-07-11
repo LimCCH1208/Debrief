@@ -5770,6 +5770,7 @@ class AgentDiscoveryView(QWidget):
             f"QListWidget QScrollBar::add-line:vertical, QListWidget QScrollBar::sub-line:vertical {{ height: 0px; }}"
             f"QListWidget QScrollBar::add-page:vertical, QListWidget QScrollBar::sub-page:vertical {{ background: transparent; }}"
         )
+        self._project_list.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         # 单击即进 (用户偏好: 选了 agent 后再点项目直接打开, 不要双击)
         self._project_list.itemClicked.connect(self._on_project_activated)
         detail.addWidget(self._project_list)
@@ -5865,9 +5866,9 @@ class AgentDiscoveryView(QWidget):
             self._diagnosis.hide()
             self._memory_index.hide()
             self._empty_state.set_message(
-                f"接入 {a.name} 的可复盘路线",
+                f"未发现 {a.name} 项目记忆",
                 self._empty_message(a.id, a.name),
-                "本机索引完成 · 等待项目路径或本地文件夹",
+                "本机扫描完成 · 0 个项目 · 0 条可导入路线",
             )
             self._empty_state.show()
         other_projects = [
@@ -5879,10 +5880,12 @@ class AgentDiscoveryView(QWidget):
         if not a.projects:
             self._section_label.hide()
             self._project_list.hide()
+            self._apply_detail_readability()
             return True
         if not other_projects:
             self._section_label.hide()
             self._project_list.hide()
+            self._apply_detail_readability()
             return True
         self._section_label.show()
         self._project_list.show()
@@ -5896,17 +5899,26 @@ class AgentDiscoveryView(QWidget):
             route = ProjectMemoryRoute(p, idx, compact_row=True)
             route.clicked.connect(lambda item=item: self._on_project_activated(item))
             self._project_list.setItemWidget(item, route)
+        self._project_list.setFixedHeight(len(other_projects) * 150 + 4)
+        self._apply_detail_readability()
         return True
+
+    def _apply_detail_readability(self) -> None:
+        from .visual_helpers import bump_explicit_font_sizes
+
+        bump_explicit_font_sizes(self._detail_scene, 1)
 
     def _empty_message(self, agent_id: str, agent_name: str) -> str:
         if agent_id == "hermes":
             return (
-                "最近的 Hermes 会话尚未关联到本机项目路径。\n"
-                "拖入项目文件夹后，debrief 会把会话线索与代码证据合并成复盘路线。"
+                "debrief 已检查本机 Hermes 会话、项目路径和备份日志，"
+                "但没有找到仍然存在且包含代码的项目文件夹。\n"
+                "如果项目已移动，可直接拖入文件夹重新关联。"
             )
         return (
-            f"{agent_name} 暂未发现可复盘的项目记忆。"
-            "拖入项目文件夹后，debrief 会从本地代码建立复盘入口。"
+            f"debrief 已检查本机 {agent_name} 配置、会话记录和备份日志，"
+            "当前没有找到关联到项目文件夹的数据。\n"
+            "你可能尚未用它做过项目；也可以直接拖入项目文件夹建立复盘入口。"
         )
 
     def _format_project(self, p: AgentProject) -> str:

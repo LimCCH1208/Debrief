@@ -31,6 +31,51 @@ def test_generic_agent_discovery_reads_configured_trace_roots(monkeypatch, tmp_p
     assert info.projects[0].raw["profile_family"] == "ide"
 
 
+def test_installed_generic_agent_with_no_project_stays_visible(monkeypatch, tmp_path) -> None:
+    home = tmp_path / "home"
+    memory = home / ".gemini"
+    memory.mkdir(parents=True)
+    (memory / "session.jsonl").write_text(
+        json.dumps({"cwd": str(memory)}) + "\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("HOME", str(home))
+
+    info = agent_discovery.discover_generic_agent(profile_for_agent("gemini_cli"), max_files=12)
+
+    assert info is not None
+    assert info.id == "gemini_cli"
+    assert info.projects == []
+
+
+def test_hermes_ignores_internal_and_temp_paths_but_keeps_manifest_project(monkeypatch, tmp_path) -> None:
+    home = tmp_path / "home"
+    project = home / "Documents" / "hermes-lab"
+    package = project / "venv" / "lib" / "site-packages" / "sample"
+    package.mkdir(parents=True)
+    (project / "pyproject.toml").write_text("[project]\nname='hermes-lab'\n", encoding="utf-8")
+    (package / "worker.py").write_text("print('ok')\n", encoding="utf-8")
+    internal = home / ".hermes" / "logs"
+    internal.mkdir(parents=True)
+    (internal / "gateway.py").write_text("print('internal')\n", encoding="utf-8")
+    sessions = home / ".hermes" / "sessions"
+    sessions.mkdir(parents=True)
+    (sessions / "session.json").write_text(
+        json.dumps({
+            "messages": [{
+                "content": f"inspect {internal / 'gateway.py'} then {package / 'worker.py'}",
+            }],
+        }),
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "debrief-data"))
+
+    info = agent_discovery.discover_hermes(max_sessions=10)
+
+    assert [agent_discovery.Path(item.path).resolve() for item in info.projects] == [project.resolve()]
+
+
 def test_market_agent_profiles_expose_generic_memory_roots() -> None:
     for agent_id in ("qoder", "zcode", "openclaw", "trae"):
         profile = profile_for_agent(agent_id)

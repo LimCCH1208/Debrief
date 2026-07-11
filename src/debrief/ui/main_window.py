@@ -419,6 +419,10 @@ class MainWindow(QMainWindow):
         self._concept_panel.concept_clicked.connect(self._chat_ctrl.on_concept_clicked)
         self._concept_panel.concept_ask_ai.connect(self._chat_ctrl.on_concept_ask_ai)
 
+        from .visual_helpers import bump_explicit_font_sizes
+
+        bump_explicit_font_sizes(wrap, 2)
+
         return wrap
 
     # ------------------ Drag & Drop ------------------
@@ -576,6 +580,15 @@ class MainWindow(QMainWindow):
             self._shell_root.set_scene_key("calendar")
 
     def _on_navigation_selected(self, key: str) -> None:
+        labels = {
+            "agent": "项目记忆",
+            "curriculum": "复盘路线",
+            "split": "代码复盘",
+            "knowledge": "概念账本",
+            "calendar": "复盘轨迹",
+        }
+        if key in labels:
+            self._status_label.setText(f"正在打开{labels[key]}…")
         if key == "agent":
             self._show_agent_view()
         elif key == "curriculum":
@@ -661,17 +674,25 @@ class MainWindow(QMainWindow):
     def _show_agent_view(self) -> None:
         self._agent_view.show_overview()
         self._agent_page.verticalScrollBar().setValue(0)
+        self._status_label.setText("项目记忆已打开。选择一个 Agent 查看本机项目记录。")
         self._show_page(self._agent_page)
 
     def _on_agent_opened(self, _agent_id: str, agent_name: str) -> None:
-        self._agent_page.verticalScrollBar().setValue(0)
-        self._status_label.setText(f"{agent_name} 项目记忆已打开。选择一条路线进入复盘。")
+        QTimer.singleShot(0, lambda: self._agent_page.verticalScrollBar().setValue(0))
+        agent = self._agent_view._agents.get(_agent_id)
+        count = agent.project_count if agent is not None else 0
+        if count:
+            self._status_label.setText(
+                f"{agent_name} 项目记忆已打开 · 发现 {count} 个项目。选择一条路线进入复盘。"
+            )
+        else:
+            self._status_label.setText(
+                f"{agent_name} 本机扫描完成 · 未发现可复盘项目。"
+            )
 
     def _show_split_view(self) -> None:
         if self._project_id is None:
-            self._status_label.setText("先在「项目记忆」选择项目，再打开代码复盘")
-            self._sync_navigation_for_widget(self._stack.currentWidget())
-            return
+            self._status_label.setText("尚未选择项目。代码复盘已打开，可回到「项目记忆」选择项目。")
         self._show_page(self._split_view)
 
     def _show_knowledge_tree(self) -> None:
@@ -689,6 +710,9 @@ class MainWindow(QMainWindow):
             self._knowledge_tree_view.load_data(self)
         except Exception:
             logger.exception("知识树 load_data 失败")
+        from .visual_helpers import bump_explicit_font_sizes
+        bump_explicit_font_sizes(self._knowledge_tree_view, 2)
+        self._status_label.setText("概念账本已更新。选择一个概念查看项目证据和掌握状态。")
         self._show_page(self._knowledge_tree_view)
         # 等 stack 切换 + paint 一帧后再放动画, 避免初帧黑屏闪
         QTimer.singleShot(80, self._knowledge_tree_view.play_entrance)
@@ -704,6 +728,8 @@ class MainWindow(QMainWindow):
     def _open_calendar(self) -> None:
         if self._calendar_panel is None:
             self._calendar_panel = CalendarPanel()
+            from .visual_helpers import bump_explicit_font_sizes
+            bump_explicit_font_sizes(self._calendar_panel, 2)
             self._calendar_panel.day_clicked.connect(lambda d: self._show_day_summary(d, self))
             self._stack.addWidget(self._calendar_panel)
         rows = self._db.list_active_days(self._project_id)

@@ -24,6 +24,7 @@ from .agent_discovery_view import _PixelLabel, _draw_pixel_text, _pixel_text_siz
 from .lesson_page import LessonPage
 from .pixel_title import apply_pixel_title
 from .visual_helpers import (
+    bump_explicit_font_sizes,
     draw_pixmap_cover,
     paint_black_field_lumen,
     paint_micro_scene_accents,
@@ -2185,6 +2186,7 @@ class CurriculumView(QWidget):
         self._timer.timeout.connect(self._advance_background)
         self.setStyleSheet("background: transparent;")
         self._build()
+        bump_explicit_font_sizes(self, 2)
 
     def showEvent(self, event):  # noqa: N802 - Qt override
         super().showEvent(event)
@@ -2575,6 +2577,7 @@ class CurriculumView(QWidget):
         self._regen_btn.setEnabled(True)
         # Step 2h.A: 首次进课程页弹引导蒙层
         self._maybe_show_onboarding()
+        bump_explicit_font_sizes(self, 2)
 
     def set_game_states(self, states: list[dict]) -> None:
         self._game_states = {
@@ -2727,6 +2730,7 @@ class CurriculumView(QWidget):
                 self._set_active_lesson(lesson_id)
                 break
         self._lesson_page.show_lesson(spec, detail)
+        bump_explicit_font_sizes(self, 2)
 
     def refresh_lesson(self, lesson_id: str) -> None:
         """Task C: 答错重出新题后, 刷新当前 lesson 页 (重建 widget 列表, 把新题渲染出来).

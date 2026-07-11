@@ -2,11 +2,35 @@
 from __future__ import annotations
 
 import math
+import re
 
 from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QBrush, QColor, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap
+from PySide6.QtWidgets import QWidget
 
 from . import theme
+
+
+_FONT_SIZE_PATTERN = re.compile(r"(font-size\s*:\s*)(\d+)(px)", re.IGNORECASE)
+
+
+def bump_explicit_font_sizes(root: QWidget, pixels: int) -> None:
+    """Increase explicit QSS font sizes once within one readability scope."""
+    delta = max(0, int(pixels))
+    if delta <= 0:
+        return
+    for widget in (root, *root.findChildren(QWidget)):
+        if widget.property("debriefFontBump"):
+            continue
+        style = widget.styleSheet()
+        if style and _FONT_SIZE_PATTERN.search(style):
+            widget.setStyleSheet(
+                _FONT_SIZE_PATTERN.sub(
+                    lambda match: f"{match.group(1)}{int(match.group(2)) + delta}{match.group(3)}",
+                    style,
+                )
+            )
+        widget.setProperty("debriefFontBump", delta)
 
 
 def draw_pixmap_cover(

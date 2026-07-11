@@ -106,8 +106,9 @@ def test_main_window_mounts_app_navigation_rail(monkeypatch, tmp_path) -> None:
         assert window._app_nav._buttons["agent"].isChecked()
 
         window._on_navigation_selected("split")
-        assert window._status_label.text() == "先在「项目记忆」选择项目，再打开代码复盘"
-        assert window._app_nav._buttons["agent"].isChecked()
+        assert window._status_label.text() == "尚未选择项目。代码复盘已打开，可回到「项目记忆」选择项目。"
+        assert window._stack.currentWidget() is window._split_view
+        assert window._app_nav._buttons["split"].isChecked()
     finally:
         window.close()
 
@@ -135,7 +136,7 @@ def test_main_window_tracks_agent_memory_page_navigation(monkeypatch, tmp_path) 
         window._agent_view.agent_opened.emit("hermes", "Hermes")
         app.processEvents()
         assert window._agent_page.verticalScrollBar().value() == 0
-        assert window._status_label.text() == "Hermes 项目记忆已打开。选择一条路线进入复盘。"
+        assert window._status_label.text() == "Hermes 本机扫描完成 · 未发现可复盘项目。"
 
         window._agent_view._scene_stack.setCurrentWidget(window._agent_view._detail_scene)
         window._show_agent_view()

@@ -502,12 +502,12 @@ class _NavIconButton(QToolButton):
     def _paint_route_text(self, painter: QPainter, rect: QRectF, *, checked: bool, hover: bool) -> None:
         label_font = QFont()
         label_font.setFamily(theme.FONT_UI.split(",")[0].strip(' "'))
-        label_font.setPointSize(10)
+        label_font.setPointSize(12)
         label_font.setWeight(QFont.Weight.DemiBold if checked else QFont.Weight.Medium)
         painter.setFont(label_font)
-        painter.setPen(QColor(242, 244, 246, 226 if checked else 166 if hover else 128))
+        painter.setPen(QColor(242, 244, 246, 232 if checked else 190 if hover else 168))
         painter.drawText(
-            QRectF(rect.left() + 10.0, rect.bottom() - 31.0, rect.width() - 20.0, 18.0),
+            QRectF(rect.left() + 10.0, rect.bottom() - 34.0, rect.width() - 20.0, 22.0),
             Qt.AlignmentFlag.AlignCenter,
             self.text(),
         )
@@ -680,7 +680,7 @@ class AppNavigationRail(QFrame):
             "QToolButton {"
             f" background: transparent; color: {theme.FG_DIM};"
             " border: none;"
-            " padding: 7px; font-size: 12px; font-weight: 640;"
+            " padding: 7px; font-size: 14px; font-weight: 640;"
             "}"
             "QToolButton:hover {"
             f" background: transparent; color: {theme.FG};"

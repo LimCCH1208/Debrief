@@ -19,6 +19,7 @@ import json
 import os
 import re
 import sys
+import tempfile
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -528,10 +529,57 @@ def _profile_memory_roots(profile: AgentProfile) -> list[tuple[Path, bool]]:
     return roots
 
 
+_AGENT_INTERNAL_HOME_DIRS = {
+    ".aider", ".claude", ".codex", ".config", ".cursor", ".gemini",
+    ".hermes", ".local", ".opencode", ".qoder", ".trae", ".vscode",
+}
+
+
+def _is_agent_internal_path(path: Path) -> bool:
+    """Reject tool state/cache roots that contain code but are not user projects."""
+    try:
+        resolved = path.expanduser().resolve()
+        relative = resolved.relative_to(Path.home().resolve())
+    except (OSError, ValueError):
+        return False
+    if not relative.parts:
+        return False
+    first = relative.parts[0].lower()
+    return first in _AGENT_INTERNAL_HOME_DIRS or first == "library"
+
+
+def _is_system_temporary_path(path: Path) -> bool:
+    try:
+        resolved = path.expanduser().resolve()
+    except (OSError, ValueError):
+        return False
+    try:
+        runtime_temp = Path(tempfile.gettempdir()).resolve()
+    except (OSError, ValueError):
+        runtime_temp = Path("/private/tmp")
+    return resolved in {Path("/tmp"), Path("/private/tmp"), runtime_temp}
+
+
+def _is_within_any_root(path: Path, roots: list[Path]) -> bool:
+    try:
+        resolved = path.resolve()
+    except (OSError, ValueError):
+        return False
+    for root in roots:
+        try:
+            resolved.relative_to(root.resolve())
+            return True
+        except (OSError, ValueError):
+            continue
+    return False
+
+
 def _scan_generic_profile_projects(profile: AgentProfile, max_files: int = 260) -> tuple[dict[str, float], bool]:
     project_mtimes: dict[str, float] = {}
     saw_root = False
-    for root, configured in _profile_memory_roots(profile):
+    profile_roots = _profile_memory_roots(profile)
+    memory_roots = [root for root, _configured in profile_roots if root.exists()]
+    for root, configured in profile_roots:
         if not root.exists():
             continue
         saw_root = True
@@ -549,6 +597,12 @@ def _scan_generic_profile_projects(profile: AgentProfile, max_files: int = 260) 
                             project = _generic_project_for_path(candidate)
                             if project is None:
                                 continue
+                            if (
+                                _is_agent_internal_path(project)
+                                or _is_system_temporary_path(project)
+                                or _is_within_any_root(project, memory_roots)
+                            ):
+                                continue
                             path = str(project)
                             project_mtimes[path] = max(project_mtimes.get(path, 0.0), _mtime_float(file_path))
             except OSError:
@@ -564,7 +618,7 @@ def discover_generic_agent(profile: AgentProfile, icon: Path | None = None, max_
     directly at a valid project.
     """
     project_mtimes, saw_root = _scan_generic_profile_projects(profile, max_files=max_files)
-    if not project_mtimes:
+    if not project_mtimes and not saw_root:
         return None
     info = AgentInfo(id=profile.id, name=profile.name, icon_path=icon)
     for path, mt in project_mtimes.items():
@@ -692,6 +746,23 @@ def _git_root(path: Path) -> Path | None:
     return None
 
 
+def _manifest_project_root(path: Path) -> Path | None:
+    """Find the nearest non-environment code manifest above a referenced file."""
+    cur = path if path.is_dir() else path.parent
+    markers = ("pyproject.toml", "package.json", "Cargo.toml", "go.mod")
+    for _ in range(14):
+        try:
+            if any((cur / marker).is_file() for marker in markers):
+                return cur
+        except OSError:
+            return None
+        parent = cur.parent
+        if parent == cur:
+            return None
+        cur = parent
+    return None
+
+
 _USER_GENERIC_DIRS = {
     # 用户特殊目录, 不算项目根 (即使有代码也太宽泛, 该用更深的子目录)
     str(Path.home()).lower(),
@@ -737,13 +808,20 @@ def _hermes_project_for_path(p_str: str) -> Path | None:
                                    r"\node_modules\\", r"\.venv\\", r"\__pycache__")):
         return None
     # 优先 git 根
-    root = _git_root(cur)
-    if root and len(root.parts) >= 3 and str(root).lower() not in _USER_GENERIC_DIRS:
+    root = _git_root(cur) or _manifest_project_root(cur)
+    if (
+        root and len(root.parts) >= 3
+        and str(root).lower() not in _USER_GENERIC_DIRS
+        and not _is_agent_internal_path(root)
+        and not _is_system_temporary_path(root)
+    ):
         return root
     # 否则 cur 必须 ≥ 3 段 且 不是用户特殊文件夹
     if len(cur.parts) < 3:
         return None
     if low in _USER_GENERIC_DIRS:
+        return None
+    if _is_agent_internal_path(cur) or _is_system_temporary_path(cur):
         return None
     return cur
 
@@ -865,7 +943,14 @@ def discover_hermes(icon: Path | None = None, max_sessions: int = 150) -> AgentI
             cached = cache[key]
             if cached == "":  # 之前确认无项目
                 continue
-            project_path = cached
+            validated = _hermes_project_for_path(cached)
+            if validated is None:
+                root = _hermes_scan_session(s)
+                project_path = str(root) if root else ""
+                cache[key] = project_path
+                cache_dirty = True
+            else:
+                project_path = str(validated)
         else:
             root = _hermes_scan_session(s)
             project_path = str(root) if root else ""

@@ -773,6 +773,7 @@ def test_agent_discovery_refresh_removes_stale_source_cells(monkeypatch, tmp_pat
 
 def test_agent_discovery_project_archive_header_exposes_count(monkeypatch, tmp_path) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtCore import Qt
     from PySide6.QtWidgets import QApplication
 
     from debrief.ui.agent_discovery_view import AgentDiscoveryView, _ProjectArchiveHeader
@@ -808,6 +809,8 @@ def test_agent_discovery_project_archive_header_exposes_count(monkeypatch, tmp_p
         assert header.accessibleName() == "项目记忆归档标题"
         assert "1 个项目" in header.accessibleDescription()
         assert header.uses_minimal_archive_symbols()
+        assert view._project_list.verticalScrollBarPolicy() == Qt.ScrollBarPolicy.ScrollBarAlwaysOff
+        assert view._project_list.height() >= 150
     finally:
         view.close()
 
@@ -868,9 +871,9 @@ def test_agent_source_cards_open_distinct_memory_pages_and_return(monkeypatch, t
         assert view._detail_title.text() == "HERMES"
         assert view._empty_state.isVisible()
         assert not view._diagnosis.isVisible()
-        assert "会话线索与代码证据" in view._empty_state._body.text()
+        assert "会话、项目路径和备份日志" in view._empty_state._body.text()
         assert "没扫到" not in view._empty_state._body.text()
-        assert view._empty_state._detail.text() == "本机索引完成 · 等待项目路径或本地文件夹"
+        assert view._empty_state._detail.text() == "本机扫描完成 · 0 个项目 · 0 条可导入路线"
         assert opened[-1] == ("hermes", "Hermes")
     finally:
         view.close()
