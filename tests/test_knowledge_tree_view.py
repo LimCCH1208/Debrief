@@ -5,13 +5,11 @@ from pathlib import Path
 from debrief.ui.knowledge_tree_view import (
     KnowledgeTreeView,
     _ConceptRepairActionButton,
-    _ConceptSignalStrip,
     _KnowledgeBackCommandButton,
     _KnowledgeTreeItemDelegate,
     _ROW_KIND_ROLE,
     _ROW_META_ROLE,
     _atlas_metrics,
-    _concept_signal_profile,
     _level_source_code,
     _level_from_row,
     _repair_action_button_label,
@@ -73,61 +71,6 @@ def test_knowledge_tree_repair_action_copy_tracks_mastery_level() -> None:
     assert _repair_action_copy(row, 3)[0] == "安排一次轻复盘"
 
 
-def test_knowledge_tree_signal_profile_groups_domains_and_sources() -> None:
-    rows = [
-        {"concept_name": "函数", "mastery_level": 0, "domain": "Python", "source_projects": "[1, 2]"},
-        {"concept_name": "闭包", "mastery_level": 1, "domain": "Python", "source_projects": "[2]"},
-        {"concept_name": "测试桩", "mastery_level": 3, "domain": "测试", "source_projects": "[3]"},
-        {"concept_name": "事件循环", "mastery_level": 2, "domain": "运行时", "source_projects": "bad-json"},
-    ]
-
-    profile = _concept_signal_profile(rows)
-
-    assert profile["total"] == 4
-    assert profile["pending"] == 1
-    assert profile["learning"] == 2
-    assert profile["mastered"] == 1
-    assert profile["domains"] == 3
-    assert profile["source_projects"] == 3
-    assert profile["primary_domain"] == "Python"
-    assert profile["domain_nodes"][0] == {
-        "domain": "Python",
-        "count": 2,
-        "mastered": 0,
-        "learning": 1,
-        "source_projects": 2,
-    }
-
-
-def test_knowledge_tree_signal_strip_respects_reduced_motion(monkeypatch) -> None:
-    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
-    monkeypatch.setenv("DEBRIEF_REDUCE_MOTION", "1")
-    from PySide6.QtWidgets import QApplication
-
-    app = QApplication.instance() or QApplication([])
-    strip = _ConceptSignalStrip()
-    strip.set_rows([
-        {"concept_name": "函数", "mastery_level": 1, "domain": "Python", "source_projects": "[1]"},
-        {"concept_name": "测试桩", "mastery_level": 3, "domain": "测试", "source_projects": "[2]"},
-    ])
-    strip.show()
-    app.processEvents()
-
-    try:
-        assert strip.accessibleName() == "概念复盘信号带"
-        assert strip.uses_source_ports()
-        assert strip.uses_segment_endpoint_language()
-        assert strip.uses_black_field_lumen()
-        assert not strip.uses_twinkling_star_specks()
-        assert not strip.uses_rotating_wire_geometry()
-        assert strip.uses_quiet_knowledge_workspace()
-        assert strip.uses_cursor_scale_micro_symbols()
-        assert strip._profile["total"] == 2
-        assert not strip._timer.isActive()
-    finally:
-        strip.hide()
-
-
 def test_knowledge_tree_view_updates_concept_signal(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     monkeypatch.setenv("DEBRIEF_REDUCE_MOTION", "1")
@@ -152,12 +95,7 @@ def test_knowledge_tree_view_updates_concept_signal(monkeypatch) -> None:
     app.processEvents()
 
     try:
-        assert view._signal_strip._profile["total"] == 2
-        assert view._signal_strip._profile["primary_domain"] in {"Python", "测试"}
-        assert view._signal_strip.uses_source_ports()
-        assert view._signal_strip.uses_segment_endpoint_language()
-        assert not view._signal_strip.uses_twinkling_star_specks()
-        assert not view._signal_strip.uses_rotating_wire_geometry()
+        assert not hasattr(view, "_signal_strip")
         assert not view.uses_knowledge_field_plane()
         assert view.uses_knowledge_black_field()
         assert view.uses_black_field_lumen()
@@ -184,9 +122,6 @@ def test_knowledge_tree_view_updates_concept_signal(monkeypatch) -> None:
         assert "1 个已固化" in view._overview.accessibleDescription()
         assert "当前焦点" in view._overview.accessibleDescription()
         assert "练后结果" in view._overview.accessibleDescription()
-        overview_rect = QRectF(view._overview.rect()).adjusted(0.5, 1.5, -0.5, -1.5)
-        signal_rail = view._overview._signal_rail_layout(overview_rect)
-        assert signal_rail.right() <= view._back_btn.geometry().left() - 8
         _, practice_label, practice_title = view._overview._outcome_trace_layout(QRectF(0, 0, 960, 162))
         assert practice_title.top() - practice_label.bottom() >= 12
         assert view._repair_stage.accessibleName() == "概念复盘舞台"
