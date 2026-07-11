@@ -4,6 +4,7 @@ from debrief.engine.gameful_learning import (
     should_teacher_intervene,
     state_for_grade,
     teacher_motion_for,
+    review_interval_days,
 )
 
 
@@ -29,3 +30,5 @@ def test_each_teacher_has_distinct_motion_semantics() -> None:
     assert teacher_motion_for("rowan", "lesson_opened") == "inspect"
     assert teacher_motion_for("mira", "answer_wrong") == "reframe"
     assert teacher_motion_for("rowan", "answer_wrong") == "compress"
+    assert review_interval_days(1) == 1
+    assert review_interval_days(2) == 3

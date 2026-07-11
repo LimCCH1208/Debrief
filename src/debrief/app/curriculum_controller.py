@@ -592,6 +592,7 @@ class CurriculumController:
                 )
                 if new_level != current:
                     mw._db.update_mastery_level(concept, new_level)
+                mw._db.schedule_concept_review(concept, new_level)
         except Exception:
             logger.exception("学习证据推进掌握度失败, 忽略")
 

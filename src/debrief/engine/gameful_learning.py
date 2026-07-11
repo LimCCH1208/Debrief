@@ -95,3 +95,8 @@ def teacher_motion_for(teacher_id: str, event: str) -> str:
     if event_name in {"answer_wrong", "answer_partial", "repairing"}:
         return "reframe" if teacher == "mira" else "compress"
     return shared.get(event_name, "idle")
+
+
+def review_interval_days(mastery_level: int) -> int:
+    level = max(0, min(3, int(mastery_level or 0)))
+    return {0: 1, 1: 1, 2: 3, 3: 14}[level]

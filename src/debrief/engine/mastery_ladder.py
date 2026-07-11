@@ -49,13 +49,19 @@ def apply_grade(current_level: int | str | None, grade: str) -> int:
     """
     current = clamp_level(current_level)
     if grade == "correct":
-        return min(MAX_LEVEL, current + 1)
+        return min(2, current + 1)
     return current
 
 
 def apply_lesson_completed(current_level: int | str | None) -> int:
-    """Marking a lesson understood advances its concepts by one step."""
-    return min(MAX_LEVEL, clamp_level(current_level) + 1)
+    """Course completion can prove proficiency, not delayed mastery."""
+    return min(2, clamp_level(current_level) + 1)
+
+
+def apply_review_pass(current_level: int | str | None) -> int:
+    """A delayed transfer review is the only path into Mastered."""
+    current = clamp_level(current_level)
+    return min(MAX_LEVEL, current + 1) if current >= 2 else min(2, current + 1)
 
 
 def status_for_level(level: int | str | None) -> str:

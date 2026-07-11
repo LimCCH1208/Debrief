@@ -603,6 +603,30 @@ class DB:
             except (TypeError, ValueError):
                 return 0
 
+    def schedule_concept_review(
+        self,
+        concept_name: str,
+        mastery_level: int,
+        *,
+        practiced_at: str | None = None,
+    ) -> str | None:
+        name = (concept_name or "").strip()
+        if not name:
+            return None
+        from ..engine.gameful_learning import review_interval_days
+
+        practiced = datetime.fromisoformat(practiced_at) if practiced_at else datetime.now()
+        due = practiced + timedelta(days=review_interval_days(mastery_level))
+        practiced_iso = practiced.isoformat(timespec="seconds")
+        due_iso = due.isoformat(timespec="seconds")
+        with self._lock:
+            self._conn.execute(
+                "UPDATE user_knowledge SET last_practiced_at = ?, next_review_due_at = ?, "
+                "last_updated = ? WHERE concept_name = ?",
+                (practiced_iso, due_iso, _now(), name),
+            )
+        return due_iso
+
     def get_due_reviews(self, now_iso: str) -> list[dict]:
         """SELECT next_review_due_at <= now 且 mastery_level < 3 的概念, 供复习队列."""
         with self._lock:
