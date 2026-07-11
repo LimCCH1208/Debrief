@@ -220,6 +220,9 @@ class _ConceptRepairActionButton(QPushButton):
     def uses_unboxed_command_glyph(self) -> bool:
         return True
 
+    def uses_open_command_surface(self) -> bool:
+        return True
+
     def paintEvent(self, event):  # noqa: N802 - Qt override
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
@@ -228,17 +231,20 @@ class _ConceptRepairActionButton(QPushButton):
         engaged = enabled and (self.underMouse() or self.hasFocus() or self.isDown())
         pressed = enabled and self.isDown()
 
-        _paint_source_field_surface(
-            painter,
-            rect,
-            active=engaged,
-            fill_alpha=18 if enabled else 7,
-            edge_alpha=28 if enabled else 12,
-        )
-        if pressed:
+        if engaged or pressed:
+            wash = QLinearGradient(rect.topLeft(), rect.topRight())
+            wash.setColorAt(0.0, QColor(255, 255, 255, 0))
+            wash.setColorAt(1.0, QColor(174, 231, 255, 9 if pressed else 5))
             painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(255, 255, 255, 13))
+            painter.setBrush(QBrush(wash))
             painter.drawRect(rect.adjusted(1.0, 1.0, -1.0, -1.0))
+
+        divider = QLinearGradient(rect.topLeft(), rect.bottomLeft())
+        divider.setColorAt(0.0, QColor(255, 255, 255, 0))
+        divider.setColorAt(0.5, QColor(255, 255, 255, 30 if engaged else 15 if enabled else 5))
+        divider.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(divider), 0.62))
+        painter.drawLine(QPointF(rect.left(), rect.top() + 6), QPointF(rect.left(), rect.bottom() - 6))
 
         glyph_center = QPointF(rect.left() + 17.0, rect.center().y())
         self._paint_arrow(painter, glyph_center, enabled)
@@ -585,6 +591,9 @@ class _ConceptFocusLens(QWidget):
         return QSize(320, 232)
 
     def uses_source_ports(self) -> bool:
+        return False
+
+    def uses_open_signal_nodes(self) -> bool:
         return True
 
     def uses_pixel_title_language(self) -> bool:
@@ -754,8 +763,9 @@ class _ConceptFocusLens(QWidget):
                 QPointF(rect.right() - 92, telemetry_y),
                 QPointF(rect.right() - 22, telemetry_y),
             )
-            xp_port = QRectF(rect.right() - 76, telemetry_y - 4.2, 8.4, 8.4)
-            _paint_source_port(painter, xp_port, active=True, tone=tone)
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(_alpha(tone, 158))
+            painter.drawRect(QRectF(rect.right() - 73.4, telemetry_y - 1.4, 2.8, 2.8))
             painter.setPen(QColor(theme.FG_DIM))
             painter.drawText(
                 QRectF(rect.right() - 62, rect.top() + 14, 44, 17),

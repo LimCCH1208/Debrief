@@ -157,7 +157,8 @@ def test_knowledge_tree_view_updates_concept_signal(monkeypatch) -> None:
         assert not (view._tree.topLevelItem(0).child(0).flags() & Qt.ItemFlag.ItemIsSelectable)
         assert view._inspector.accessibleName() == "概念焦点镜面板"
         assert view._inspector._lens.accessibleName() == "概念焦点镜"
-        assert view._inspector._lens.uses_source_ports()
+        assert not view._inspector._lens.uses_source_ports()
+        assert view._inspector._lens.uses_open_signal_nodes()
         assert view._inspector._lens.uses_pixel_title_language()
         assert view._inspector._lens.uses_segment_endpoint_language()
         assert view._inspector._lens.uses_black_field_lumen()
@@ -174,6 +175,7 @@ def test_knowledge_tree_view_updates_concept_signal(monkeypatch) -> None:
         assert isinstance(view._inspector._lens._action_button, _ConceptRepairActionButton)
         assert not view._inspector._lens._action_button.uses_source_port()
         assert view._inspector._lens._action_button.uses_unboxed_command_glyph()
+        assert view._inspector._lens._action_button.uses_open_command_surface()
         assert view._inspector._lens._action_button.text() in {"开始练习", "轻复盘"}
         assert view._inspector._lens._action_button.accessibleName() == "开始概念练习"
         assert "#F1F3F5" not in view._inspector._lens._action_button.styleSheet()
