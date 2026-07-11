@@ -302,51 +302,12 @@ class CurriculumController:
         from ..engine import curriculum_planner
         if mw._curriculum:
             curriculum_planner.save_curriculum(mw._curriculum)
-        # 判分 correct 时, 把本题所属 lesson 的 concept_refs 升级 mastered (跨项目知识库)
-        # Task B: 这是原有 mastery upsert, 保留 — 只在 correct 时升 mastered
-        if mw._db is not None and grade == "correct":
-            try:
-                lesson_id_only = lesson_id.split("#")[0]
-                spec = None
-                if mw._curriculum:
-                    spec = next(
-                        (s for s in mw._curriculum.skeleton if s.id == lesson_id_only),
-                        None,
-                    )
-                if spec and spec.concept_refs:
-                    mw._db.bulk_upsert_user_concepts(
-                        list(spec.concept_refs), "mastered", mw._project_id,
-                    )
-            except Exception:
-                logger.exception("bulk_upsert_user_concepts 失败 (grade correct)")
-
-        # v3 mastery_ladder 链路: 按 grade 升降 mastery_level (failsafe try/except)
-        if mw._db is not None and mw._curriculum:
-            try:
-                from ..engine import mastery_ladder
-                lesson_id_only = lesson_id.split("#")[0]
-                spec = next(
-                    (s for s in mw._curriculum.skeleton if s.id == lesson_id_only), None,
-                )
-                refs = list(spec.concept_refs) if (spec and spec.concept_refs) else []
-                for c in refs:
-                    if hasattr(mw._db, "get_mastery_level"):
-                        current = mw._db.get_mastery_level(c)
-                    else:
-                        current = 0
-                    # wrong 不带累计计数 — 单 lesson 内单次错不降级, 保守
-                    new_level = mastery_ladder.apply_grade(current, grade)
-                    if new_level != current and hasattr(mw._db, "update_mastery_level"):
-                        mw._db.update_mastery_level(c, new_level)
-            except Exception:
-                logger.exception("mastery_ladder v3 升级失败 (grade, 静默)")
-
         # Evidence-backed progression: deduplicated in SQLite, with an in-memory
         # fallback only for lightweight test/legacy hosts that do not expose a DB.
+        award = None
         try:
             from ..engine import learning_progress, xp_calculator
 
-            award = None
             if mw._db is not None and mw._project_id is not None:
                 award = learning_progress.record_grade(
                     mw._db,
@@ -390,6 +351,9 @@ class CurriculumController:
                     mw._home_widget.show_reward({"title": title, "xp": xp_gained})
         except Exception:
             logger.exception("学习进度写入失败, 忽略")
+
+        if grade == "correct" and award is not None and award.inserted:
+            self._advance_lesson_mastery(lesson_id, completed=False)
 
         # Task C: 答错 + 部分对 都触发重出同型不同考点的新题 (上限 5 题/lesson).
         # 用户原话: "做错了就一直出同类型的题目, 一直到做对为止". partial 视为没真正掌握, 也要重出.
@@ -507,36 +471,7 @@ class CurriculumController:
         mw = self._mw
         if mw._curriculum:
             curriculum_planner.save_curriculum(mw._curriculum)
-        # 用户点 "完成" 视为本课概念升级 mastered (MVP 简化, 不管 grade)
-        if mw._db is not None and mw._curriculum:
-            try:
-                spec = next(
-                    (s for s in mw._curriculum.skeleton if s.id == lesson_id), None,
-                )
-                if spec and spec.concept_refs:
-                    mw._db.bulk_upsert_user_concepts(
-                        list(spec.concept_refs), "mastered", mw._project_id,
-                    )
-            except Exception:
-                logger.exception("bulk_upsert_user_concepts 失败 (lesson_completed)")
-            # v3 mastery_ladder: lesson_completed → +1 (cap 3)
-            try:
-                from ..engine import mastery_ladder
-                spec2 = next(
-                    (s for s in mw._curriculum.skeleton if s.id == lesson_id), None,
-                )
-                if spec2 and spec2.concept_refs:
-                    for c in list(spec2.concept_refs):
-                        if hasattr(mw._db, "get_mastery_level"):
-                            current = mw._db.get_mastery_level(c)
-                        else:
-                            current = 0
-                        new_level = mastery_ladder.apply_lesson_completed(current)
-                        if new_level != current and hasattr(mw._db, "update_mastery_level"):
-                            mw._db.update_mastery_level(c, new_level)
-            except Exception:
-                logger.exception("mastery_ladder v3 升级失败 (lesson_completed, 静默)")
-
+        award = None
         if mw._db is not None and mw._project_id is not None:
             try:
                 from ..engine.learning_progress import record_lesson_completed
@@ -553,6 +488,39 @@ class CurriculumController:
                         mw._home_widget.show_reward({"title": "节点归档", "xp": award.xp})
             except Exception:
                 logger.exception("课程完成进度写入失败, 忽略")
+        if award is not None and award.inserted:
+            self._advance_lesson_mastery(lesson_id, completed=True)
+
+    def _advance_lesson_mastery(self, lesson_id: str, *, completed: bool) -> None:
+        """Advance concept mastery once for one newly persisted learning event."""
+        mw = self._mw
+        if mw._db is None or not mw._curriculum:
+            return
+        try:
+            from ..engine import mastery_ladder
+
+            lesson_base = lesson_id.split("#", 1)[0]
+            spec = next(
+                (item for item in mw._curriculum.skeleton if item.id == lesson_base),
+                None,
+            )
+            refs = list(spec.concept_refs) if spec and spec.concept_refs else []
+            for concept in refs:
+                current = mw._db.get_mastery_level(concept)
+                mw._db.upsert_user_concept_v3(
+                    concept,
+                    current,
+                    source_project_id=mw._project_id,
+                )
+                new_level = (
+                    mastery_ladder.apply_lesson_completed(current)
+                    if completed
+                    else mastery_ladder.apply_grade(current, "correct")
+                )
+                if new_level != current:
+                    mw._db.update_mastery_level(concept, new_level)
+        except Exception:
+            logger.exception("学习证据推进掌握度失败, 忽略")
 
     # ===================== 课程页 → 分屏切换 =====================
 

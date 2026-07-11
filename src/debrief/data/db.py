@@ -658,6 +658,34 @@ class DB:
             ).fetchone()
             return row is not None
 
+    def has_lesson_learning_event(
+        self,
+        *,
+        project_id: int,
+        lesson_id: str,
+        grades: tuple[str, ...] = (),
+        event_types: tuple[str, ...] = (),
+    ) -> bool:
+        base = (lesson_id or "").split("#", 1)[0].strip()
+        if not base or (not grades and not event_types):
+            return False
+        clauses = []
+        params: list[Any] = [int(project_id), base, f"{base}#%"]
+        if grades:
+            clauses.append(f"grade IN ({','.join('?' for _ in grades)})")
+            params.extend(grades)
+        if event_types:
+            clauses.append(f"event_type IN ({','.join('?' for _ in event_types)})")
+            params.extend(event_types)
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT 1 FROM learning_event WHERE project_id = ? "
+                "AND (lesson_id = ? OR lesson_id LIKE ?) "
+                f"AND ({' OR '.join(clauses)}) LIMIT 1",
+                tuple(params),
+            ).fetchone()
+            return row is not None
+
     def record_learning_event(
         self,
         *,

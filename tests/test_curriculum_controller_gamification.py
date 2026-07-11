@@ -69,6 +69,7 @@ def test_curriculum_grade_uses_persisted_deduplicated_progress(monkeypatch, tmp_
 
     from debrief.app.curriculum_controller import CurriculumController
     from debrief.data.db import DB
+    from debrief.engine.curriculum_planner import Curriculum, LessonSpec
     from debrief.ui.home_widget import HomeWidget
 
     app = QApplication.instance() or QApplication([])
@@ -77,6 +78,12 @@ def test_curriculum_grade_uses_persisted_deduplicated_progress(monkeypatch, tmp_
     mw = _DummyMainWindow(widget)
     mw._db = db
     mw._project_id = db.upsert_project(str(tmp_path / "project"), "project")
+    mw._curriculum = Curriculum(
+        project_id=mw._project_id,
+        project_path=str(tmp_path / "project"),
+        generated_at="2026-07-11T00:00:00",
+        skeleton=[LessonSpec(id="lesson-1", title="入口", concept_refs=["异步任务"])],
+    )
     try:
         controller = CurriculumController(mw)
         controller.on_grade_ok("lesson-1#0", "correct", "答对了")
@@ -86,6 +93,7 @@ def test_curriculum_grade_uses_persisted_deduplicated_progress(monkeypatch, tmp_
         assert widget._xp_label.text() == "10 XP"
         assert len(db.list_learning_events()) == 1
         assert mw._curriculum_view.awards[0][1]["progress"]["total_xp"] == 10
+        assert db.get_mastery_level("异步任务") == 1
     finally:
         widget.close()
         db.close()
@@ -109,6 +117,43 @@ def test_curriculum_generation_progress_reaches_shell_and_view() -> None:
     assert "节点内容: DeepSeek 正在生成节点内容" in mw._status_label.text
     assert "已接收 1200 字符" in mw._status_label.text
     assert mw._curriculum_view.progress_events == [event]
+
+
+def test_lesson_completion_award_uses_controller_and_deduplicates(monkeypatch, tmp_path) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("APPDATA", str(tmp_path / "appdata"))
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.data.db import DB
+    from debrief.engine.curriculum_planner import Curriculum, LessonSpec
+    from debrief.ui.home_widget import HomeWidget
+
+    app = QApplication.instance() or QApplication([])
+    db = DB(tmp_path / "debrief.sqlite3")
+    widget = HomeWidget()
+    mw = _DummyMainWindow(widget)
+    mw._db = db
+    mw._project_id = db.upsert_project(str(tmp_path / "project"), "project")
+    mw._curriculum = Curriculum(
+        project_id=mw._project_id,
+        project_path=str(tmp_path / "project"),
+        generated_at="2026-07-11T00:00:00",
+        skeleton=[LessonSpec(id="lesson-1", title="入口", concept_refs=["异步任务"])],
+    )
+    try:
+        controller = CurriculumController(mw)
+        controller.on_lesson_completed("lesson-1")
+        controller.on_lesson_completed("lesson-1")
+        assert mw._total_xp == 30
+        assert widget._xp_label.text() == "30 XP"
+        assert len(db.list_learning_events()) == 1
+        assert db.list_learning_events()[0]["event_type"] == "lesson_completed"
+        assert db.get_mastery_level("异步任务") == 1
+    finally:
+        widget.close()
+        db.close()
+        app.processEvents()
 
 
 def test_retry_error_uses_replay_assist_language() -> None:

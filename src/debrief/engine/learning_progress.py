@@ -56,9 +56,17 @@ def record_grade(
     if not lesson:
         raise ValueError("lesson_key is required")
 
-    missed = db.has_learning_event(_grade_key(project_id, lesson, "wrong"))
-    partial = db.has_learning_event(_grade_key(project_id, lesson, "partial"))
-    repaired = normalized == "correct" and (missed or partial)
+    had_miss = db.has_lesson_learning_event(
+        project_id=project_id,
+        lesson_id=lesson,
+        grades=("wrong", "partial"),
+    )
+    repair_already_awarded = db.has_lesson_learning_event(
+        project_id=project_id,
+        lesson_id=lesson,
+        event_types=("exercise_repaired",),
+    )
+    repaired = normalized == "correct" and had_miss and not repair_already_awarded
     xp = GRADE_XP[normalized] + (REPAIR_BONUS_XP if repaired else 0)
     event_type = "exercise_repaired" if repaired else f"exercise_{normalized}"
     result = db.record_learning_event(

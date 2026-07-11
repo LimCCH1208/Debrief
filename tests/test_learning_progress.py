@@ -72,6 +72,37 @@ def test_correcting_a_miss_earns_repair_bonus_once(tmp_path) -> None:
         db.close()
 
 
+def test_generated_retry_index_closes_one_lesson_repair_loop(tmp_path) -> None:
+    db = DB(tmp_path / "debrief.sqlite3")
+    try:
+        record_grade(
+            db,
+            project_id=12,
+            lesson_key="lesson-4#0",
+            grade="wrong",
+            occurred_at="2026-07-09T10:00:00",
+        )
+        repaired = record_grade(
+            db,
+            project_id=12,
+            lesson_key="lesson-4#1",
+            grade="correct",
+            occurred_at="2026-07-09T10:02:00",
+        )
+        next_correct = record_grade(
+            db,
+            project_id=12,
+            lesson_key="lesson-4#2",
+            grade="correct",
+            occurred_at="2026-07-09T10:04:00",
+        )
+        assert repaired.repaired and repaired.xp == 15
+        assert not next_correct.repaired and next_correct.xp == 10
+        assert db.get_learning_progress()["total_xp"] == 25
+    finally:
+        db.close()
+
+
 def test_meaningful_learning_days_advance_streak(tmp_path) -> None:
     db = DB(tmp_path / "debrief.sqlite3")
     try:

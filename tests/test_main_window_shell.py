@@ -10,6 +10,7 @@ def test_main_window_mounts_learning_pulse(monkeypatch, tmp_path) -> None:
 
     from debrief.data.config_store import ConfigManager
     from debrief.data.db import DB
+    from debrief.engine.learning_progress import record_grade
     from debrief.ui.home_widget import HomeWidget
     from debrief.ui.main_window import MainWindow
     from debrief.ui.shell_status_rail import ShellStatusFloor, ShellStatusRail
@@ -17,6 +18,8 @@ def test_main_window_mounts_learning_pulse(monkeypatch, tmp_path) -> None:
     app = QApplication.instance() or QApplication([])
     cfg = ConfigManager(tmp_path / "config.json")
     db = DB(tmp_path / "debrief.sqlite3")
+    project_id = db.upsert_project(str(tmp_path / "project"), "project")
+    record_grade(db, project_id=project_id, lesson_key="lesson-1#0", grade="correct")
     window = MainWindow(cfg, db)
     window.show()
     app.processEvents()
@@ -35,6 +38,8 @@ def test_main_window_mounts_learning_pulse(monkeypatch, tmp_path) -> None:
         assert window._shell_status.uses_quiet_status_footer()
         assert window._shell_status.uses_quiet_system_chrome()
         assert window._shell_floor.findChild(HomeWidget) is window._home_widget
+        assert window._total_xp == 10
+        assert window._home_widget._xp_label.text() == "10 XP"
 
         window._home_widget.update_state(210)
         assert window._home_widget._rank_label.text() == "7 kyu"
@@ -336,6 +341,11 @@ def test_main_window_refreshes_router_when_saved_model_link_changes(monkeypatch,
         assert refreshed[0].model == "deepseek/deepseek-v4-pro"
         assert refreshed[0].max_tokens == 8192
         assert refreshed[0].temperature == 0.35
+
+        cfg.set("teacher_id", "rowan", save=False)
+        app.processEvents()
+        assert window._chat_panel._teacher_identity.accessibleDescription() == "Rowan，代码教练"
+        assert len(refreshed) == 1
     finally:
         window.close()
 
