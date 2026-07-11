@@ -50,8 +50,10 @@ def test_agent_discovery_shows_designed_empty_state(monkeypatch) -> None:
         assert view._entry_copy._label.uses_luminous_pixel_title()
         assert view._entry_copy._label.sizeHint().height() >= 56
         assert isinstance(view._entry_copy, _EntryCopyBlock)
-        assert view._empty_state._memory_trace.uses_source_ports()
+        assert not view._empty_state._memory_trace.uses_source_ports()
         assert view._empty_state._memory_trace.uses_minimal_intake_symbols()
+        assert view._empty_state._memory_trace.uses_open_signal_nodes()
+        assert view._empty_state.uses_unframed_intake_field()
         pixel_labels = {label.text() for label in view.findChildren(_PixelLabel)}
         assert "DEBRIEF" in pixel_labels
         assert "DEBRIEF / AGENT MEMORY" not in pixel_labels
@@ -222,6 +224,8 @@ def test_agent_discovery_source_fields_do_not_use_orbit_or_glow_language() -> No
     assert "uses_codex_style_diagnosis_symbols" in source
     assert "uses_minimal_route_symbols" in source
     assert "uses_minimal_intake_symbols" in source
+    assert "uses_open_signal_nodes" in source
+    assert "uses_unframed_intake_field" in source
     assert "uses_minimal_archive_symbols" in source
     assert '"CODE", 0.30' not in source
     assert '"IDE", 0.66' not in source

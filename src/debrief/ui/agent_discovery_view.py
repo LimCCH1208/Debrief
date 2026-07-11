@@ -4341,9 +4341,12 @@ class _MemoryIntakeTrace(QFrame):
         return QSize(300, 94)
 
     def uses_source_ports(self) -> bool:
-        return True
+        return False
 
     def uses_minimal_intake_symbols(self) -> bool:
+        return True
+
+    def uses_open_signal_nodes(self) -> bool:
         return True
 
     def showEvent(self, event):  # noqa: N802 - Qt override
@@ -4429,13 +4432,13 @@ class _MemoryIntakeTrace(QFrame):
                 upper.lineTo(point_a)
                 lower.lineTo(point_b)
 
-        painter.setPen(QPen(QColor(255, 255, 255, 48), 1.1))
+        painter.setPen(QPen(QColor(255, 255, 255, 38), 0.86))
         painter.drawPath(upper)
-        painter.setPen(QPen(QColor(255, 255, 255, 30), 1.1))
+        painter.setPen(QPen(QColor(255, 255, 255, 22), 0.86))
         painter.drawPath(lower)
         for index, (point_a, point_b, taper) in enumerate(rung_points[3:-3:5], start=3):
             shimmer = (1 + math.sin(self._phase + index * 0.34)) / 2
-            painter.setPen(QPen(QColor(255, 255, 255, int(16 + taper * 24 + shimmer * 14)), 0.9))
+            painter.setPen(QPen(QColor(255, 255, 255, int(10 + taper * 16 + shimmer * 8)), 0.62))
             painter.drawLine(point_a, point_b)
 
         pulse_t = (self._phase / (math.pi * 2)) % 1.0
@@ -4443,21 +4446,16 @@ class _MemoryIntakeTrace(QFrame):
         pulse_y = center_y + math.sin(pulse_t * math.pi * 3.2 + self._phase) * rect.height() * 0.09
         pulse = QPointF(pulse_x, pulse_y)
         trail = QPointF(max(start.x(), pulse_x - rect.width() * 0.12), pulse_y)
-        painter.setPen(QPen(QColor(255, 255, 255, 58), 1.4))
+        painter.setPen(QPen(QColor(157, 224, 255, 54), 0.82))
         painter.drawLine(trail, pulse)
-        _paint_signal_pixel(painter, pulse, 5.0, QColor(242, 242, 247, 150))
+        _paint_signal_pixel(painter, pulse, 3.2, QColor(174, 231, 255, 126))
 
         for idx, (_key, label, point) in enumerate(nodes):
             active = idx == 1
-            size = 12.0 if active else 10.2
-            _paint_source_port(
-                painter,
-                QRectF(point.x() - size / 2, point.y() - size / 2, size, size),
-                active=active,
-                engaged=active,
-                tone=QColor(246, 248, 250, 104 if active else 54),
-            )
-            _paint_signal_pixel(painter, point, 2.2, QColor(255, 255, 255, 96 if active else 46))
+            tone = QColor(174, 231, 255, 154) if active else QColor(255, 255, 255, 62)
+            painter.setPen(QPen(tone, 0.7))
+            painter.drawLine(QPointF(point.x() - 4.0, point.y()), QPointF(point.x() + 4.0, point.y()))
+            _paint_signal_pixel(painter, point, 3.0 if active else 2.2, tone)
             painter.setPen(QPen(QColor(theme.FG_DIM if not active else theme.FG)))
             painter.drawText(
                 QRectF(point.x() - 24, signal_rect.bottom() - 14, 48, 13),
@@ -4540,34 +4538,34 @@ class EmptyMemoryPanel(QFrame):
         self._body.setText(body)
         self._detail.setText(detail)
 
+    def uses_unframed_intake_field(self) -> bool:
+        return True
+
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
 
-        _paint_agent_source_field(painter, rect, fill_alpha=4, edge_alpha=12)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(2, 4, 4, 218))
+        painter.drawRect(rect)
 
-        field_center = QPointF(rect.left() + rect.width() * 0.74, rect.center().y() - 6)
-        field_rect = QRectF(
-            field_center.x() - rect.width() * 0.20,
-            field_center.y() - rect.height() * 0.34,
-            rect.width() * 0.40,
-            rect.height() * 0.68,
-        )
-        field = QLinearGradient(field_rect.topLeft(), field_rect.bottomRight())
-        field.setColorAt(0.0, QColor(255, 255, 255, 10))
-        field.setColorAt(0.46, QColor(255, 255, 255, 3))
-        field.setColorAt(1.0, QColor(255, 255, 255, 0))
-        painter.setBrush(QBrush(field))
-        painter.drawRect(field_rect)
+        top_scan = QLinearGradient(rect.topLeft(), rect.topRight())
+        top_scan.setColorAt(0.0, QColor(255, 255, 255, 0))
+        top_scan.setColorAt(0.08, QColor(255, 255, 255, 10))
+        top_scan.setColorAt(0.58, QColor(174, 231, 255, 7))
+        top_scan.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(top_scan), 0.52))
+        painter.drawLine(QPointF(rect.left() + 22, rect.top() + 1), QPointF(rect.right() - 22, rect.top() + 1))
 
-        split_x = rect.left() + rect.width() * 0.58
-        painter.setPen(QPen(QColor(255, 255, 255, 14), 1))
-        painter.drawLine(QPointF(split_x, rect.top() + 24), QPointF(split_x, rect.bottom() - 24))
-
-        painter.setPen(QPen(QColor(255, 255, 255, 12), 0.8))
-        painter.drawLine(QPointF(rect.left() + 22, rect.bottom() - 21), QPointF(rect.right() - 22, rect.bottom() - 21))
+        lower_scan = QLinearGradient(rect.topLeft(), rect.topRight())
+        lower_scan.setColorAt(0.0, QColor(255, 255, 255, 0))
+        lower_scan.setColorAt(0.42, QColor(255, 255, 255, 6))
+        lower_scan.setColorAt(0.82, QColor(255, 255, 255, 3))
+        lower_scan.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(lower_scan), 0.48))
+        painter.drawLine(QPointF(rect.left() + 22, rect.bottom() - 1), QPointF(rect.right() - 22, rect.bottom() - 1))
         painter.end()
 
 
