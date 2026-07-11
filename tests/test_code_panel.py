@@ -226,6 +226,7 @@ def test_code_panel_project_opens_first_python_file(monkeypatch, tmp_path) -> No
         assert "#010204" not in panel.styleSheet()
         assert isinstance(panel._tree.itemDelegate(), _FileEvidenceTreeDelegate)
         assert panel._tree.itemDelegate().uses_cursor_scale_micro_symbols()
+        assert panel._tree.itemDelegate().uses_open_file_signal_node()
         assert "QTreeView::item:selected { background: transparent;" in panel._tree.styleSheet()
         assert "QTreeView::branch { background: transparent; image: none; border: none; }" in panel._tree.styleSheet()
         assert "height: 34px" in panel._tree.styleSheet()
@@ -243,7 +244,7 @@ def test_code_panel_evidence_index_avoids_round_glow_language() -> None:
 
     assert "_FileEvidenceTreeDelegate" in source
     assert "line_scan" in source
-    assert "source_code" in source
+    assert "uses_open_file_signal_node" in source
     assert "_paint_source_scan_spine" in source
     assert "_paint_code_evidence_plane" in source
     assert "_paint_signal_specks" in source

@@ -1092,6 +1092,9 @@ class _FileEvidenceTreeDelegate(QStyledItemDelegate):
     def uses_cursor_scale_micro_symbols(self) -> bool:
         return True
 
+    def uses_open_file_signal_node(self) -> bool:
+        return True
+
     def sizeHint(self, option: QStyleOptionViewItem, index) -> QSize:  # noqa: N802 - Qt override
         base = super().sizeHint(option, index)
         return QSize(base.width(), 34)
@@ -1105,40 +1108,29 @@ class _FileEvidenceTreeDelegate(QStyledItemDelegate):
         engaged = selected or hovered or focused
         name = str(index.data(Qt.ItemDataRole.DisplayRole) or "")
         is_dir = bool(index.model().hasChildren(index))
-        source_code = "[]" if is_dir else "{}"
 
         painter.save()
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(option.rect).adjusted(2.0, 2.5, -2.0, -2.5)
 
-        if engaged:
-            _paint_source_surface(
-                painter,
-                rect,
-                active=selected or focused,
-                fill_alpha=2 if hovered else 3,
-                edge_alpha=10 if hovered else 14,
-            )
-        else:
-            row_scan = QLinearGradient(rect.topLeft(), rect.topRight())
-            row_scan.setColorAt(0.0, QColor(255, 255, 255, 0))
-            row_scan.setColorAt(0.26, QColor(255, 255, 255, 2))
-            row_scan.setColorAt(0.82, QColor(255, 255, 255, 4))
-            row_scan.setColorAt(1.0, QColor(255, 255, 255, 0))
-            painter.setPen(QPen(QBrush(row_scan), 0.48))
-            painter.drawLine(QPointF(rect.left() + 7, rect.top() + 0.6), QPointF(rect.right() - 7, rect.top() + 0.6))
-            painter.drawLine(QPointF(rect.left() + 7, rect.bottom() - 0.6), QPointF(rect.right() - 7, rect.bottom() - 0.6))
+        row_scan = QLinearGradient(rect.topLeft(), rect.topRight())
+        row_scan.setColorAt(0.0, QColor(122, 217, 255, 8 if selected else 0))
+        row_scan.setColorAt(0.18, QColor(122, 217, 255, 5 if selected else 2 if hovered else 0))
+        row_scan.setColorAt(0.7, QColor(255, 255, 255, 2 if engaged else 0))
+        row_scan.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.fillRect(rect, QBrush(row_scan))
 
-        port = QRectF(rect.left() + 8.4, rect.center().y() - 5.6, 11.2, 11.2)
-        _paint_source_port(painter, port, active=selected, engaged=engaged)
+        signal_x = rect.left() + 9.0
+        signal_y = rect.center().y()
+        signal_color = QColor(theme.FOCUS_RING if selected or focused else theme.FG_FAINT)
+        painter.setPen(QPen(signal_color, 0.8 if engaged else 0.5))
+        painter.drawLine(QPointF(signal_x - 3.0, signal_y), QPointF(signal_x + 3.0, signal_y))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(signal_color)
+        signal_size = 2.8 if selected or focused else 2.0
+        painter.drawRect(QRectF(signal_x - signal_size / 2, signal_y - signal_size / 2, signal_size, signal_size))
 
-        code_font = QFont("Menlo", 6)
-        code_font.setBold(True)
-        painter.setFont(code_font)
-        painter.setPen(QColor(theme.FG if selected else theme.FG_FAINT))
-        painter.drawText(port, Qt.AlignmentFlag.AlignCenter, source_code)
-
-        label_left = rect.left() + 28
+        label_left = rect.left() + 20
         label_rect = QRectF(label_left, rect.top() + 5, max(24.0, rect.width() - 76), 15)
         meta_rect = QRectF(label_left, rect.top() + 18, max(24.0, rect.width() - 76), 10)
 
@@ -1158,20 +1150,13 @@ class _FileEvidenceTreeDelegate(QStyledItemDelegate):
 
         right = rect.right() - 13
         rail_y = rect.center().y()
-        painter.setPen(QPen(QColor(255, 255, 255, 26 if selected else 10), 0.44))
-        painter.drawLine(QPointF(right - 28, rail_y), QPointF(right - 5, rail_y))
-        for step in range(3):
-            x = right - 28 + step * 11.5
-            hot = selected or (not is_dir and step < 2)
-            size = 2.3 if hot else 1.8
-            painter.setPen(QPen(QColor(255, 255, 255, 42 if hot else 14), 0.42))
-            painter.setBrush(QColor(236, 240, 242, 38 if hot else 10))
-            painter.drawRect(QRectF(x - size / 2, rail_y - size / 2, size, size))
-
-        if focused:
-            painter.setBrush(Qt.BrushStyle.NoBrush)
-            painter.setPen(QPen(QColor(theme.FOCUS_RING), 1.0))
-            painter.drawRect(rect.adjusted(1, 1, -1, -1))
+        painter.setPen(QPen(QColor(255, 255, 255, 18 if selected else 7), 0.44))
+        painter.drawLine(QPointF(right - 19, rail_y), QPointF(right - 4, rail_y))
+        endpoint_color = QColor(theme.FOCUS_RING if selected else theme.FG_FAINT)
+        endpoint_color.setAlpha(82 if selected else 24)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(endpoint_color)
+        painter.drawRect(QRectF(right - 1.2, rail_y - 1.2, 2.4, 2.4))
         painter.restore()
 
 

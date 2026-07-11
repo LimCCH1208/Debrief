@@ -438,7 +438,8 @@ def main() -> None:
         )
         code = CodePanel()
         code.set_project(project)
-        render(app, code, "05-code-replay.png", (1180, 720))
+        render(app, code, "05-code-replay.png", (1180, 720), close=False, capture_mode="grab")
+        render(app, code, "05b-code-replay-narrow.png", (900, 680), capture_mode="grab")
 
     with TemporaryDirectory() as temp_dir:
         config = ConfigManager(Path(temp_dir) / "config.json")
