@@ -88,3 +88,30 @@ CREATE INDEX IF NOT EXISTS idx_agent_history_project ON agent_history(project_id
 CREATE INDEX IF NOT EXISTS idx_daily_summary_date ON daily_summary(date);
 CREATE INDEX IF NOT EXISTS idx_message_ts ON message(ts);
 CREATE INDEX IF NOT EXISTS idx_user_knowledge_mastery ON user_knowledge(mastery);
+
+CREATE TABLE IF NOT EXISTS learning_event (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    event_type      TEXT NOT NULL,
+    evidence_key    TEXT UNIQUE NOT NULL,
+    project_id      INTEGER,
+    lesson_id       TEXT,
+    grade           TEXT,
+    xp              INTEGER NOT NULL DEFAULT 0,
+    meaningful      INTEGER NOT NULL DEFAULT 0,
+    occurred_at     TEXT NOT NULL,
+    FOREIGN KEY (project_id) REFERENCES project(id)
+);
+
+CREATE TABLE IF NOT EXISTS learning_progress (
+    id                  INTEGER PRIMARY KEY CHECK (id = 1),
+    total_xp            INTEGER NOT NULL DEFAULT 0,
+    current_streak      INTEGER NOT NULL DEFAULT 0,
+    longest_streak      INTEGER NOT NULL DEFAULT 0,
+    last_learning_date  TEXT,
+    updated_at          TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_learning_event_occurred_at
+ON learning_event(occurred_at DESC);
+CREATE INDEX IF NOT EXISTS idx_learning_event_lesson
+ON learning_event(project_id, lesson_id, occurred_at DESC);

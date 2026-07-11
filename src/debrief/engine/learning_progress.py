@@ -1,0 +1,66 @@
+"""Evidence-backed scoring policy for the learning progression loop."""
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class ProgressAward:
+    event_type: str
+    grade: str
+    xp: int
+    inserted: bool
+    repaired: bool
+    progress: dict
+
+
+GRADE_XP = {
+    "correct": 10,
+    "partial": 3,
+    "wrong": 0,
+}
+REPAIR_BONUS_XP = 5
+
+
+def _grade_key(project_id: int, lesson_key: str, grade: str) -> str:
+    return f"project:{int(project_id)}:lesson:{lesson_key}:grade:{grade}"
+
+
+def record_grade(
+    db,
+    *,
+    project_id: int,
+    lesson_key: str,
+    grade: str,
+    occurred_at: str | None = None,
+) -> ProgressAward:
+    normalized = (grade or "").strip().lower()
+    if normalized not in GRADE_XP:
+        raise ValueError(f"unsupported grade: {grade}")
+    lesson = (lesson_key or "").strip()
+    if not lesson:
+        raise ValueError("lesson_key is required")
+
+    missed = db.has_learning_event(_grade_key(project_id, lesson, "wrong"))
+    partial = db.has_learning_event(_grade_key(project_id, lesson, "partial"))
+    repaired = normalized == "correct" and (missed or partial)
+    xp = GRADE_XP[normalized] + (REPAIR_BONUS_XP if repaired else 0)
+    event_type = "exercise_repaired" if repaired else f"exercise_{normalized}"
+    result = db.record_learning_event(
+        event_type=event_type,
+        evidence_key=_grade_key(project_id, lesson, normalized),
+        project_id=project_id,
+        lesson_id=lesson,
+        grade=normalized,
+        xp=xp,
+        meaningful=normalized in {"correct", "partial"},
+        occurred_at=occurred_at,
+    )
+    return ProgressAward(
+        event_type=event_type,
+        grade=normalized,
+        xp=int(result["awarded_xp"]),
+        inserted=bool(result["inserted"]),
+        repaired=repaired and bool(result["inserted"]),
+        progress=dict(result["progress"]),
+    )

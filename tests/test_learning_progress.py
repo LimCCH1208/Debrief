@@ -1,0 +1,109 @@
+from debrief.data.db import DB
+from debrief.engine.learning_progress import record_grade
+
+
+def test_learning_event_is_deduplicated_and_persisted(tmp_path) -> None:
+    path = tmp_path / "debrief.sqlite3"
+    db = DB(path)
+    first = record_grade(
+        db,
+        project_id=7,
+        lesson_key="lesson-1#0",
+        grade="correct",
+        occurred_at="2026-07-09T10:00:00",
+    )
+    duplicate = record_grade(
+        db,
+        project_id=7,
+        lesson_key="lesson-1#0",
+        grade="correct",
+        occurred_at="2026-07-09T10:01:00",
+    )
+    db.close()
+
+    reopened = DB(path)
+    try:
+        assert first.xp == 10
+        assert duplicate.xp == 0
+        assert reopened.get_learning_progress()["total_xp"] == 10
+        assert len(reopened.list_learning_events()) == 1
+    finally:
+        reopened.close()
+
+
+def test_wrong_answer_records_evidence_without_rewarding_failure(tmp_path) -> None:
+    db = DB(tmp_path / "debrief.sqlite3")
+    try:
+        award = record_grade(
+            db,
+            project_id=3,
+            lesson_key="lesson-2#0",
+            grade="wrong",
+            occurred_at="2026-07-09T10:00:00",
+        )
+        assert award.xp == 0
+        assert db.get_learning_progress()["current_streak"] == 0
+        assert db.list_learning_events()[0]["meaningful"] == 0
+    finally:
+        db.close()
+
+
+def test_correcting_a_miss_earns_repair_bonus_once(tmp_path) -> None:
+    db = DB(tmp_path / "debrief.sqlite3")
+    try:
+        record_grade(
+            db,
+            project_id=3,
+            lesson_key="lesson-2#0",
+            grade="wrong",
+            occurred_at="2026-07-09T10:00:00",
+        )
+        repaired = record_grade(
+            db,
+            project_id=3,
+            lesson_key="lesson-2#0",
+            grade="correct",
+            occurred_at="2026-07-09T10:04:00",
+        )
+        assert repaired.repaired
+        assert repaired.xp == 15
+        assert db.get_learning_progress()["total_xp"] == 15
+    finally:
+        db.close()
+
+
+def test_meaningful_learning_days_advance_streak(tmp_path) -> None:
+    db = DB(tmp_path / "debrief.sqlite3")
+    try:
+        for index, day in enumerate(("2026-07-07", "2026-07-08", "2026-07-09")):
+            record_grade(
+                db,
+                project_id=9,
+                lesson_key=f"lesson-{index}#0",
+                grade="correct",
+                occurred_at=f"{day}T20:00:00",
+            )
+        progress = db.get_learning_progress()
+        assert progress["current_streak"] == 3
+        assert progress["longest_streak"] == 3
+        assert progress["last_learning_date"] == "2026-07-09"
+    finally:
+        db.close()
+
+
+def test_gap_restarts_current_streak_without_losing_longest(tmp_path) -> None:
+    db = DB(tmp_path / "debrief.sqlite3")
+    try:
+        for index, day in enumerate(("2026-07-01", "2026-07-02", "2026-07-05")):
+            record_grade(
+                db,
+                project_id=4,
+                lesson_key=f"lesson-{index}#0",
+                grade="partial",
+                occurred_at=f"{day}T08:00:00",
+            )
+        progress = db.get_learning_progress()
+        assert progress["current_streak"] == 1
+        assert progress["longest_streak"] == 2
+    finally:
+        db.close()

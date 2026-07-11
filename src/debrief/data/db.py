@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 import sqlite3
 import threading
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -616,6 +616,136 @@ class DB:
                 (now_iso,),
             ).fetchall()
             return [dict(r) for r in rows]
+
+    # ---------- learning progression ----------
+
+    def get_learning_progress(self) -> dict:
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT total_xp, current_streak, longest_streak, "
+                "last_learning_date, updated_at FROM learning_progress WHERE id = 1"
+            ).fetchone()
+            if row is None:
+                return {
+                    "total_xp": 0,
+                    "current_streak": 0,
+                    "longest_streak": 0,
+                    "last_learning_date": None,
+                    "updated_at": None,
+                }
+            return dict(row)
+
+    def has_learning_event(self, evidence_key: str) -> bool:
+        key = (evidence_key or "").strip()
+        if not key:
+            return False
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT 1 FROM learning_event WHERE evidence_key = ?", (key,)
+            ).fetchone()
+            return row is not None
+
+    def record_learning_event(
+        self,
+        *,
+        event_type: str,
+        evidence_key: str,
+        xp: int,
+        meaningful: bool,
+        project_id: int | None = None,
+        lesson_id: str | None = None,
+        grade: str | None = None,
+        occurred_at: str | None = None,
+    ) -> dict:
+        """Insert one evidence-backed event and update aggregate progress once."""
+        kind = (event_type or "").strip()
+        key = (evidence_key or "").strip()
+        if not kind or not key:
+            raise ValueError("event_type and evidence_key are required")
+        awarded_xp = max(0, int(xp or 0))
+        timestamp = (occurred_at or _now()).strip()
+        event_day = date.fromisoformat(timestamp[:10])
+
+        with self._lock:
+            self._conn.execute("BEGIN IMMEDIATE")
+            try:
+                cur = self._conn.execute(
+                    "INSERT OR IGNORE INTO learning_event "
+                    "(event_type, evidence_key, project_id, lesson_id, grade, xp, meaningful, occurred_at) "
+                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                    (
+                        kind,
+                        key,
+                        project_id,
+                        lesson_id,
+                        grade,
+                        awarded_xp,
+                        1 if meaningful else 0,
+                        timestamp,
+                    ),
+                )
+                inserted = bool(cur.rowcount)
+                if inserted:
+                    row = self._conn.execute(
+                        "SELECT total_xp, current_streak, longest_streak, last_learning_date "
+                        "FROM learning_progress WHERE id = 1"
+                    ).fetchone()
+                    total_xp = int(row["total_xp"] or 0) if row else 0
+                    current_streak = int(row["current_streak"] or 0) if row else 0
+                    longest_streak = int(row["longest_streak"] or 0) if row else 0
+                    last_day_raw = str(row["last_learning_date"] or "") if row else ""
+
+                    total_xp += awarded_xp
+                    last_learning_date = last_day_raw or None
+                    if meaningful:
+                        last_day = date.fromisoformat(last_day_raw) if last_day_raw else None
+                        if last_day is None or event_day > last_day + timedelta(days=1):
+                            current_streak = 1
+                        elif event_day == last_day + timedelta(days=1):
+                            current_streak += 1
+                        elif event_day < last_day:
+                            current_streak = max(1, current_streak)
+                        last_learning_date = max(last_day, event_day).isoformat() if last_day else event_day.isoformat()
+                        longest_streak = max(longest_streak, current_streak)
+
+                    self._conn.execute(
+                        "INSERT INTO learning_progress "
+                        "(id, total_xp, current_streak, longest_streak, last_learning_date, updated_at) "
+                        "VALUES (1, ?, ?, ?, ?, ?) "
+                        "ON CONFLICT(id) DO UPDATE SET "
+                        "total_xp = excluded.total_xp, "
+                        "current_streak = excluded.current_streak, "
+                        "longest_streak = excluded.longest_streak, "
+                        "last_learning_date = excluded.last_learning_date, "
+                        "updated_at = excluded.updated_at",
+                        (
+                            total_xp,
+                            current_streak,
+                            longest_streak,
+                            last_learning_date,
+                            timestamp,
+                        ),
+                    )
+                self._conn.execute("COMMIT")
+            except Exception:
+                self._conn.execute("ROLLBACK")
+                raise
+
+        progress = self.get_learning_progress()
+        return {
+            "inserted": inserted,
+            "awarded_xp": awarded_xp if inserted else 0,
+            "progress": progress,
+        }
+
+    def list_learning_events(self, limit: int = 50) -> list[dict]:
+        safe_limit = max(1, min(500, int(limit or 50)))
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT * FROM learning_event ORDER BY occurred_at DESC, id DESC LIMIT ?",
+                (safe_limit,),
+            ).fetchall()
+            return [dict(row) for row in rows]
 
     # ---------- exercise_attempt (v0.2) ----------
     def add_exercise_attempt(self, session_id: int | None, code: str, stdout: str,
