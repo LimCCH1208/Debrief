@@ -853,6 +853,9 @@ def test_agent_source_cards_open_distinct_memory_pages_and_return(monkeypatch, t
         assert view._scene_stack.currentWidget() is view._detail_scene
         assert view._detail_title.text() == "CLAUDE CODE"
         assert view._diagnosis.isVisible()
+        assert view._detail_back.accessibleDescription() == "返回 Agent 记忆来源列表"
+        assert "border: none" in view._detail_back.styleSheet()
+        assert "border-bottom-color" in view._detail_back.styleSheet()
         assert opened[-1] == ("claude_code", "Claude Code")
 
         QTest.mouseClick(view._detail_back, Qt.MouseButton.LeftButton)

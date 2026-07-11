@@ -5712,13 +5712,15 @@ class AgentDiscoveryView(QWidget):
         self._detail_back.setText("←")
         self._detail_back.setToolTip("返回全部 Agent")
         self._detail_back.setAccessibleName("返回全部 Agent")
+        self._detail_back.setAccessibleDescription("返回 Agent 记忆来源列表")
         self._detail_back.setCursor(Qt.CursorShape.PointingHandCursor)
-        self._detail_back.setFixedSize(34, 34)
+        self._detail_back.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self._detail_back.setFixedSize(36, 32)
         self._detail_back.setStyleSheet(
-            f"QToolButton#AgentMemoryBackButton {{ color: {theme.FG}; background: transparent; "
-            f"border: 1px solid {theme.BORDER}; font-size: 18px; }}"
-            f"QToolButton#AgentMemoryBackButton:hover {{ background: {theme.BG_HOVER}; "
-            f"border-color: {theme.BORDER_HOT}; }}"
+            f"QToolButton#AgentMemoryBackButton {{ color: {theme.FG_DIM}; background: transparent; "
+            f"border: none; border-bottom: 1px solid transparent; font-size: 19px; }}"
+            f"QToolButton#AgentMemoryBackButton:hover, QToolButton#AgentMemoryBackButton:focus {{ "
+            f"color: {theme.FG}; background: transparent; border-bottom-color: {theme.FOCUS_RING}; }}"
         )
         self._detail_back.clicked.connect(self.show_overview)
         detail_header.addWidget(self._detail_back, 0, Qt.AlignmentFlag.AlignTop)
