@@ -135,9 +135,10 @@ def test_agent_discovery_switches_to_diagnosis_when_project_exists(monkeypatch, 
         field = view._diagnosis.findChild(_DiagnosisLearningField)
         assert field is not None
         assert field.accessibleName() == "复盘学习源场核心"
-        assert field.uses_source_ports()
+        assert not field.uses_source_ports()
         assert field.uses_minimal_diagnosis_symbols()
         assert field.uses_codex_style_diagnosis_symbols()
+        assert field.uses_open_diagnosis_route()
         assert "建议路线" in field.accessibleDescription()
     finally:
         view.close()
@@ -148,7 +149,8 @@ def test_agent_discovery_source_fields_do_not_use_orbit_or_glow_language() -> No
 
     assert "_DiagnosisLearningField" in source
     assert "REVIEW FIELD" not in source
-    assert "_paint_source_matrix" in source
+    assert "_paint_diagnosis_route" in source
+    assert "uses_open_diagnosis_route" in source
     assert "_paint_internal_signal" not in source
     assert "REVIEW CORE" not in source
     assert "VECTOR " not in source

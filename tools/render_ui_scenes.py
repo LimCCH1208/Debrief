@@ -650,6 +650,7 @@ def main() -> None:
         }
         agent_memory.open_agent("claude_code")
         render(app, agent_memory, "26-claude-memory-page.png", (1400, 900), close=False)
+        render(app, agent_memory, "26b-claude-memory-page-narrow.png", (1040, 760), close=False)
         agent_memory.open_agent("hermes")
         render(app, agent_memory, "27-hermes-memory-page.png", (1400, 900), close=False, capture_mode="grab")
         render(app, agent_memory, "27b-hermes-memory-page-narrow.png", (1040, 760))
