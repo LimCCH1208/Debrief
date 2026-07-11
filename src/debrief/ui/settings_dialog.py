@@ -5,7 +5,7 @@ import math
 
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer
 from PySide6.QtGui import (
-    QBrush, QColor, QFont, QLinearGradient, QPainter, QPainterPath, QPen,
+    QBrush, QColor, QFont, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap,
 )
 from PySide6.QtWidgets import (
     QDialog, QFrame, QFormLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton,
@@ -13,7 +13,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..data.config_store import ConfigManager
-from ..engine.teacher_profiles import TEACHERS, get_teacher
+from ..engine.teacher_profiles import TEACHERS, get_teacher, teacher_asset_path
 from . import theme
 from .agent_discovery_view import _PixelLabel, _draw_pixel_text, _pixel_text_size
 from .model_picker_dialog import ModelPickerDialog
@@ -390,9 +390,10 @@ class _TeacherChoiceButton(QPushButton):
         super().__init__(parent)
         self.teacher = teacher
         self._selected = False
+        self._portrait = QPixmap(str(teacher_asset_path(teacher.id)))
         self.setCheckable(True)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.setMinimumHeight(72)
+        self.setMinimumHeight(100)
         self.setAccessibleName(f"选择 {teacher.name} 作为主导师")
         self.setStyleSheet("background: transparent; border: none;")
 
@@ -419,21 +420,16 @@ class _TeacherChoiceButton(QPushButton):
         painter.setPen(QPen(_alpha(self.teacher.accent, 74 if active else 24), 0.7))
         painter.drawLine(rect.bottomLeft(), rect.bottomRight())
 
-        marker = QRectF(rect.left() + 12, rect.top() + 16, 30, 30)
-        painter.setPen(QPen(_alpha(self.teacher.accent, 104 if self._selected else 42), 0.8))
-        painter.setBrush(_alpha(self.teacher.accent, 12 if self._selected else 3))
-        painter.drawRect(marker)
-        _draw_pixel_text(
-            painter,
-            QPointF(marker.left() + 9, marker.top() + 10),
-            self.teacher.name[0].upper(),
-            scale=2,
-            color=_alpha(self.teacher.accent, 230 if self._selected else 125),
-        )
+        portrait = QRectF(rect.left() + 10, rect.top() + 10, 78, 78)
+        painter.setPen(QPen(_alpha(self.teacher.accent, 82 if self._selected else 24), 0.7))
+        painter.setBrush(QColor(theme.WORKSPACE_BG))
+        painter.drawRect(portrait)
+        if not self._portrait.isNull():
+            painter.drawPixmap(portrait.toRect(), self._portrait)
 
         _draw_pixel_text(
             painter,
-            QPointF(rect.left() + 54, rect.top() + 13),
+            QPointF(rect.left() + 102, rect.top() + 15),
             self.teacher.name.upper(),
             scale=2,
             color=QColor(theme.FG if self._selected else theme.FG_DIM),
@@ -443,14 +439,14 @@ class _TeacherChoiceButton(QPushButton):
         painter.setFont(font)
         painter.setPen(QColor(theme.FG_DIM))
         painter.drawText(
-            QRectF(rect.left() + 54, rect.top() + 36, rect.width() - 66, 18),
-            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
-            f"{self.teacher.role} · {self.teacher.teaching_style}",
+            QRectF(rect.left() + 102, rect.top() + 39, rect.width() - 114, 46),
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop | Qt.TextFlag.TextWordWrap,
+            f"{self.teacher.role}\n{self.teacher.teaching_style}",
         )
         if self._selected:
             painter.setPen(QColor(self.teacher.accent))
             painter.drawText(
-                QRectF(rect.right() - 58, rect.top() + 12, 46, 16),
+                QRectF(rect.right() - 52, rect.top() + 12, 40, 16),
                 Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
                 "主导师",
             )
@@ -1044,7 +1040,7 @@ class SettingsDialog(QDialog):
         super().__init__(parent)
         self.setWindowTitle("debrief 设置")
         # Keep the two-column status band legible at the smallest app window.
-        self.setMinimumSize(780, 748)
+        self.setMinimumSize(780, 780)
         self.setObjectName("SettingsDialog")
         self.setModal(True)
         self.setAccessibleName("debrief 模型链路设置")

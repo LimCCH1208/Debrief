@@ -34,6 +34,8 @@ def test_settings_dialog_persists_primary_teacher(monkeypatch, tmp_path) -> None
     dialog = SettingsDialog(config)
     try:
         assert dialog._teacher_selector.selected_teacher_id() == "mira"
+        assert not dialog._teacher_selector._buttons["mira"]._portrait.isNull()
+        assert not dialog._teacher_selector._buttons["rowan"]._portrait.isNull()
         dialog._teacher_selector.select("rowan")
         dialog._save()
         assert config.get("teacher_id") == "rowan"

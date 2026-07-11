@@ -2,11 +2,11 @@
 from __future__ import annotations
 
 from PySide6.QtCore import QEasingCurve, QPointF, QRectF, QSize, Qt, QVariantAnimation
-from PySide6.QtGui import QBrush, QColor, QLinearGradient, QPainter, QPen
+from PySide6.QtGui import QBrush, QColor, QLinearGradient, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import QFrame
 
 from ..engine.learning_progress import checkpoint_state
-from ..engine.teacher_profiles import get_teacher
+from ..engine.teacher_profiles import get_teacher, teacher_asset_path
 from . import theme
 from .agent_discovery_view import _draw_pixel_text
 
@@ -31,6 +31,7 @@ class LearningCheckpointFeedback(QFrame):
         self._total_xp = 0
         self._streak = 0
         self._checkpoint = checkpoint_state(0)
+        self._portrait = QPixmap(str(teacher_asset_path("mira")))
         self._display_progress = 0.0
         self._animation = QVariantAnimation(self)
         self._animation.setDuration(460)
@@ -46,6 +47,7 @@ class LearningCheckpointFeedback(QFrame):
 
     def set_award(self, payload: dict) -> None:
         self._teacher_id = get_teacher(str(payload.get("teacher_id") or "mira")).id
+        self._portrait = QPixmap(str(teacher_asset_path(self._teacher_id)))
         self._event_type = str(payload.get("event_type") or "exercise_correct")
         self._xp = max(0, int(payload.get("xp") or 0))
         progress = payload.get("progress") if isinstance(payload.get("progress"), dict) else {}
@@ -118,8 +120,15 @@ class LearningCheckpointFeedback(QFrame):
         title_font.setBold(True)
         painter.setFont(title_font)
         painter.setPen(QColor(theme.FG))
+        portrait = QRectF(rect.left() + 18, rect.top() + 29, 46, 46)
+        if not self._portrait.isNull():
+            painter.drawPixmap(portrait.toRect(), self._portrait)
+        painter.setPen(QPen(QColor(accent.red(), accent.green(), accent.blue(), 54), 0.6))
+        painter.drawRect(portrait)
+
+        painter.setPen(QColor(theme.FG))
         painter.drawText(
-            QRectF(rect.left() + 18, rect.top() + 31, rect.width() * 0.52, 24),
+            QRectF(rect.left() + 78, rect.top() + 31, rect.width() * 0.48, 24),
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
             title,
         )
@@ -131,7 +140,7 @@ class LearningCheckpointFeedback(QFrame):
         painter.setPen(QColor(theme.FG_DIM))
         streak_text = f"{self._streak} 天连续学习" if self._streak else "等待首次连续学习"
         painter.drawText(
-            QRectF(rect.left() + 18, rect.top() + 54, rect.width() * 0.56, 18),
+            QRectF(rect.left() + 78, rect.top() + 54, rect.width() * 0.50, 18),
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
             f"{streak_text} · {self._total_xp} XP 总计",
         )

@@ -5,6 +5,7 @@ from debrief.engine.teacher_profiles import (
     get_teacher,
     local_grade_feedback,
     teaching_voice_block,
+    teacher_asset_path,
 )
 
 
@@ -32,3 +33,11 @@ def test_teacher_voice_changes_method_but_keeps_standards() -> None:
 def test_teacher_feedback_is_distinct_and_attributed() -> None:
     assert local_grade_feedback("mira", "correct") != local_grade_feedback("rowan", "correct")
     assert attributed_feedback("rowan", "答案一致") == "Rowan · 答案一致"
+
+
+def test_teacher_assets_resolve_to_full_resolution_pngs() -> None:
+    for teacher in TEACHERS:
+        path = teacher_asset_path(teacher.id)
+        assert path.exists()
+        assert path.suffix == ".png"
+        assert path.stat().st_size > 100_000

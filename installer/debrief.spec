@@ -77,6 +77,9 @@ if icons_dir.exists():
 fonts_dir = PROJECT_ROOT / "assets" / "fonts"
 if fonts_dir.exists():
     datas.append((str(fonts_dir), "assets/fonts"))
+teachers_dir = PROJECT_ROOT / "assets" / "teachers"
+if teachers_dir.exists():
+    datas.append((str(teachers_dir), "assets/teachers"))
 
 config_example = PROJECT_ROOT / "config.example.json"
 if config_example.exists():

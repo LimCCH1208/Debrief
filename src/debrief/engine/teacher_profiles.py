@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from pathlib import Path
+import sys
 
 
 @dataclass(frozen=True)
@@ -12,6 +14,7 @@ class TeacherProfile:
     teaching_style: str
     feedback_style: str
     accent: str
+    asset_name: str
 
 
 TEACHERS: tuple[TeacherProfile, ...] = (
@@ -22,6 +25,7 @@ TEACHERS: tuple[TeacherProfile, ...] = (
         teaching_style="先建立直觉，再用项目证据把概念讲清楚",
         feedback_style="冷静、耐心，擅长类比和拆解复杂关系",
         accent="#A7DDF4",
+        asset_name="mira.png",
     ),
     TeacherProfile(
         id="rowan",
@@ -30,6 +34,7 @@ TEACHERS: tuple[TeacherProfile, ...] = (
         teaching_style="先定位代码行为，再用最小实验验证理解",
         feedback_style="直接、清晰，擅长诊断和带你修正路径",
         accent="#B7C8FF",
+        asset_name="rowan.png",
     ),
 )
 
@@ -39,6 +44,16 @@ DEFAULT_TEACHER_ID = TEACHERS[0].id
 def get_teacher(teacher_id: str | None) -> TeacherProfile:
     selected = (teacher_id or "").strip().lower()
     return next((teacher for teacher in TEACHERS if teacher.id == selected), TEACHERS[0])
+
+
+def teacher_asset_path(teacher_id: str | None) -> Path:
+    teacher = get_teacher(teacher_id)
+    candidates: list[Path] = []
+    bundle_root = getattr(sys, "_MEIPASS", None)
+    if bundle_root:
+        candidates.append(Path(bundle_root) / "assets" / "teachers" / teacher.asset_name)
+    candidates.append(Path(__file__).resolve().parents[3] / "assets" / "teachers" / teacher.asset_name)
+    return next((path for path in candidates if path.exists()), candidates[-1])
 
 
 def teaching_voice_block(teacher_id: str | None, *, surface: str) -> str:
