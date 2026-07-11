@@ -37,8 +37,11 @@ def test_settings_dialog_persists_primary_teacher(monkeypatch, tmp_path) -> None
         assert not dialog._teacher_selector._buttons["mira"]._portrait.isNull()
         assert not dialog._teacher_selector._buttons["rowan"]._portrait.isNull()
         dialog._teacher_selector.select("rowan")
+        assert dialog._presence_selector.selected_presence() == "standard"
+        dialog._presence_selector.select("quiet")
         dialog._save()
         assert config.get("teacher_id") == "rowan"
+        assert config.get("teacher_presence") == "quiet"
     finally:
         dialog.close()
         app.processEvents()

@@ -115,3 +115,20 @@ CREATE INDEX IF NOT EXISTS idx_learning_event_occurred_at
 ON learning_event(occurred_at DESC);
 CREATE INDEX IF NOT EXISTS idx_learning_event_lesson
 ON learning_event(project_id, lesson_id, occurred_at DESC);
+
+CREATE TABLE IF NOT EXISTS learning_node_state (
+    project_id          INTEGER NOT NULL,
+    lesson_id           TEXT NOT NULL,
+    part                INTEGER NOT NULL DEFAULT 1,
+    state               TEXT NOT NULL DEFAULT 'available',
+    support_level       INTEGER NOT NULL DEFAULT 0,
+    checkpoint_index    INTEGER NOT NULL DEFAULT 0,
+    micro_goal          TEXT NOT NULL DEFAULT '',
+    review_due_at       TEXT,
+    updated_at          TEXT NOT NULL,
+    PRIMARY KEY (project_id, lesson_id),
+    FOREIGN KEY (project_id) REFERENCES project(id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_learning_node_state_route
+ON learning_node_state(project_id, part, state, lesson_id);

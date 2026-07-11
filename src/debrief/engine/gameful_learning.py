@@ -1,0 +1,97 @@
+"""Pure gameful-learning state decisions, independent from Qt rendering."""
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+
+NODE_STATES = {
+    "available",
+    "observing",
+    "predicting",
+    "validating",
+    "repairing",
+    "verified",
+    "archived",
+    "review_due",
+}
+
+PRESENCE_MODES = {"quiet", "standard", "active"}
+
+
+@dataclass(frozen=True)
+class MicroGoal:
+    state: str
+    label: str
+    action: str
+    support_level: int = 0
+
+
+def normalize_presence(value: str | None) -> str:
+    mode = (value or "").strip().lower()
+    return mode if mode in PRESENCE_MODES else "standard"
+
+
+def state_for_grade(grade: str) -> str:
+    normalized = (grade or "").strip().lower()
+    if normalized == "correct":
+        return "verified"
+    if normalized in {"partial", "wrong"}:
+        return "repairing"
+    return "validating"
+
+
+def micro_goal_for(state: str, *, support_level: int = 0) -> MicroGoal:
+    normalized = state if state in NODE_STATES else "available"
+    level = max(0, int(support_level))
+    if normalized == "repairing":
+        if level >= 4:
+            return MicroGoal(normalized, "只验证一个行为", "完成当前微练习", level)
+        if level >= 2:
+            return MicroGoal(normalized, "范围已经缩小", "观察唯一变化点", level)
+        return MicroGoal(normalized, "修复当前断点", "回看代码证据", level)
+    goals = {
+        "available": ("开始这条路径", "查看项目证据"),
+        "observing": ("找到变化位置", "阅读高亮代码"),
+        "predicting": ("先作出预测", "写下预期结果"),
+        "validating": ("验证你的判断", "运行或提交答案"),
+        "verified": ("解释为什么成立", "复述代码行为"),
+        "archived": ("保持这条记忆", "等待间隔复习"),
+        "review_due": ("确认记忆仍然有效", "完成迁移复习"),
+    }
+    label, action = goals[normalized]
+    return MicroGoal(normalized, label, action, level)
+
+
+def should_teacher_intervene(
+    presence: str | None,
+    event: str,
+    *,
+    support_level: int = 0,
+) -> bool:
+    mode = normalize_presence(presence)
+    event_name = (event or "").strip().lower()
+    if event_name in {"part_completed", "repair_completed"}:
+        return True
+    if mode == "quiet":
+        return event_name == "repairing" and support_level >= 2
+    if mode == "standard":
+        return event_name in {"lesson_opened", "answer_wrong", "answer_partial", "repairing"}
+    return event_name in {
+        "lesson_opened", "answer_submitted", "answer_correct", "answer_wrong",
+        "answer_partial", "repairing", "review_due",
+    }
+
+
+def teacher_motion_for(teacher_id: str, event: str) -> str:
+    teacher = "rowan" if (teacher_id or "").strip().lower() == "rowan" else "mira"
+    event_name = (event or "").strip().lower()
+    shared = {
+        "lesson_opened": "observe" if teacher == "mira" else "inspect",
+        "answer_submitted": "challenge" if teacher == "mira" else "next_step",
+        "answer_correct": "confirm",
+        "repair_completed": "confirm",
+        "part_completed": "part_complete",
+    }
+    if event_name in {"answer_wrong", "answer_partial", "repairing"}:
+        return "reframe" if teacher == "mira" else "compress"
+    return shared.get(event_name, "idle")

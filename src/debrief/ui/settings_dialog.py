@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (
 
 from ..data.config_store import ConfigManager
 from ..engine.teacher_profiles import TEACHERS, get_teacher, teacher_asset_path
+from ..engine.gameful_learning import normalize_presence
 from . import theme
 from .agent_discovery_view import _PixelLabel, _draw_pixel_text, _pixel_text_size
 from .model_picker_dialog import ModelPickerDialog
@@ -478,6 +479,60 @@ class _TeacherSelector(QFrame):
 
     def selected_teacher_id(self) -> str:
         return self._teacher_id
+
+
+class _PresenceModeButton(QPushButton):
+    def __init__(self, text: str, detail: str, parent=None):
+        super().__init__(text, parent)
+        self._detail = detail
+        self.setCheckable(True)
+        self.setMinimumHeight(34)
+        self.setAccessibleDescription(detail)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+
+    def set_selected(self, selected: bool) -> None:
+        self.setChecked(bool(selected))
+        self.setStyleSheet(
+            "QPushButton {"
+            f"background: {'rgba(255,255,255,7)' if selected else 'transparent'};"
+            f"color: {theme.FG if selected else theme.FG_DIM};"
+            f"border: 1px solid {'rgba(126,174,211,72)' if selected else 'rgba(255,255,255,14)'};"
+            "padding: 6px 18px; font-size: 12px;"
+            "}"
+            "QPushButton:hover { background: rgba(255,255,255,5); color: #F1F4F7; }"
+        )
+
+
+class _PresenceSelector(QFrame):
+    _MODES = (
+        ("quiet", "安静", "只在连续卡住、修复完成和 Part 完成时主动出现"),
+        ("standard", "标准", "在进入节点、错误、修复和 Part 完成时提供简短陪伴"),
+        ("active", "主动", "增加提交确认、复习提醒和阶段回顾，不改变教学难度"),
+    )
+
+    def __init__(self, value: str, parent=None):
+        super().__init__(parent)
+        self._value = normalize_presence(value)
+        self.setAccessibleName("导师陪伴强度")
+        self.setStyleSheet("background: transparent; border: none;")
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
+        self._buttons: dict[str, _PresenceModeButton] = {}
+        for mode, label, detail in self._MODES:
+            button = _PresenceModeButton(label, detail)
+            button.clicked.connect(lambda checked=False, selected=mode: self.select(selected))
+            self._buttons[mode] = button
+            layout.addWidget(button, 1)
+        self.select(self._value)
+
+    def select(self, value: str) -> None:
+        self._value = normalize_presence(value)
+        for mode, button in self._buttons.items():
+            button.set_selected(mode == self._value)
+
+    def selected_presence(self) -> str:
+        return self._value
 
 
 def _alpha(color: str | QColor, value: int) -> QColor:
@@ -1187,6 +1242,25 @@ class SettingsDialog(QDialog):
         self._teacher_selector = _TeacherSelector(str(config.get("teacher_id", "mira")))
         root.addWidget(self._teacher_selector)
 
+        presence_head = QHBoxLayout()
+        presence_head.setContentsMargins(0, 2, 0, 0)
+        presence_title = QLabel("陪伴强度")
+        presence_title.setStyleSheet(
+            f"color: {theme.FG_DIM}; font-size: 12px; background: transparent;"
+        )
+        presence_head.addWidget(presence_title)
+        presence_head.addStretch(1)
+        presence_hint = QLabel("只改变出现频率，不改变评分")
+        presence_hint.setStyleSheet(
+            f"color: {theme.FG_FAINT}; font-size: 10px; background: transparent;"
+        )
+        presence_head.addWidget(presence_hint)
+        root.addLayout(presence_head)
+        self._presence_selector = _PresenceSelector(
+            str(config.get("teacher_presence", "standard"))
+        )
+        root.addWidget(self._presence_selector)
+
         actions = QHBoxLayout()
         actions.setContentsMargins(0, 0, 0, 0)
         hint = QLabel("保存后立即更新当前会话的模型路由。")
@@ -1265,6 +1339,7 @@ class SettingsDialog(QDialog):
             "max_tokens": self._max_tokens.text().strip(),
             "temperature": self._temperature.text().strip(),
             "teacher_id": self._teacher_selector.selected_teacher_id(),
+            "teacher_presence": self._presence_selector.selected_presence(),
         })
         self.accept()
 

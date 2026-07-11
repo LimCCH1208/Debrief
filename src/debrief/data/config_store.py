@@ -18,6 +18,7 @@ CONFIG_SCHEMA: dict[str, tuple[str, Any]] = {
     "max_tokens":  ("MAX_TOKENS", 2048),
     "temperature": ("TEMPERATURE", 0.3),
     "teacher_id":  ("DEBRIEF_TEACHER", "mira"),
+    "teacher_presence": ("DEBRIEF_TEACHER_PRESENCE", "standard"),
 }
 
 

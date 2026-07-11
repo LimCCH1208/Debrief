@@ -94,6 +94,10 @@ def test_curriculum_grade_uses_persisted_deduplicated_progress(monkeypatch, tmp_
         assert len(db.list_learning_events()) == 1
         assert mw._curriculum_view.awards[0][1]["progress"]["total_xp"] == 10
         assert db.get_mastery_level("异步任务") == 1
+        node = db.get_learning_node_state(mw._project_id, "lesson-1")
+        assert node is not None
+        assert node["state"] == "verified"
+        assert node["micro_goal"] == "解释为什么成立"
     finally:
         widget.close()
         db.close()
@@ -150,6 +154,8 @@ def test_lesson_completion_award_uses_controller_and_deduplicates(monkeypatch, t
         assert len(db.list_learning_events()) == 1
         assert db.list_learning_events()[0]["event_type"] == "lesson_completed"
         assert db.get_mastery_level("异步任务") == 1
+        node = db.get_learning_node_state(mw._project_id, "lesson-1")
+        assert node is not None and node["state"] == "archived"
     finally:
         widget.close()
         db.close()

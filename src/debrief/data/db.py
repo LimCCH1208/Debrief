@@ -788,6 +788,55 @@ class DB:
             ).fetchall()
             return [dict(row) for row in rows]
 
+    def upsert_learning_node_state(
+        self,
+        *,
+        project_id: int,
+        lesson_id: str,
+        part: int,
+        state: str,
+        support_level: int = 0,
+        checkpoint_index: int = 0,
+        micro_goal: str = "",
+        review_due_at: str | None = None,
+    ) -> None:
+        lesson = (lesson_id or "").split("#", 1)[0].strip()
+        if not lesson:
+            raise ValueError("lesson_id is required")
+        with self._lock:
+            self._conn.execute(
+                "INSERT INTO learning_node_state "
+                "(project_id, lesson_id, part, state, support_level, checkpoint_index, "
+                "micro_goal, review_due_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) "
+                "ON CONFLICT(project_id, lesson_id) DO UPDATE SET "
+                "part=excluded.part, state=excluded.state, support_level=excluded.support_level, "
+                "checkpoint_index=excluded.checkpoint_index, micro_goal=excluded.micro_goal, "
+                "review_due_at=excluded.review_due_at, updated_at=excluded.updated_at",
+                (
+                    int(project_id), lesson, max(1, int(part)), state,
+                    max(0, int(support_level)), max(0, int(checkpoint_index)),
+                    (micro_goal or "").strip(), review_due_at, _now(),
+                ),
+            )
+
+    def get_learning_node_state(self, project_id: int, lesson_id: str) -> dict | None:
+        lesson = (lesson_id or "").split("#", 1)[0].strip()
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT * FROM learning_node_state WHERE project_id = ? AND lesson_id = ?",
+                (int(project_id), lesson),
+            ).fetchone()
+            return dict(row) if row else None
+
+    def list_learning_node_states(self, project_id: int) -> list[dict]:
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT * FROM learning_node_state WHERE project_id = ? "
+                "ORDER BY part, lesson_id",
+                (int(project_id),),
+            ).fetchall()
+            return [dict(row) for row in rows]
+
     # ---------- exercise_attempt (v0.2) ----------
     def add_exercise_attempt(self, session_id: int | None, code: str, stdout: str,
                               stderr: str, exit_code: int, elapsed_ms: int) -> int:

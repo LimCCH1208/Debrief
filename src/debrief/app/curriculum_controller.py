@@ -121,8 +121,16 @@ class CurriculumController:
     def on_lesson_open_requested(self, lesson_id: str) -> None:
         """用户在 sidebar 点 lesson — 主动看, 没缓存就生成 (UI loading)."""
         self._mw._current_lesson_id = lesson_id  # Task A: 记录当前选中, 后台 worker 完成时判断别抢焦点
-        # Task C: 切 lesson 重置重试计数 (per lesson session)
-        self._retry_count[lesson_id] = 0
+        support_level = 0
+        if self._mw._db is not None and self._mw._project_id is not None:
+            try:
+                row = self._mw._db.get_learning_node_state(self._mw._project_id, lesson_id)
+                if row and row.get("state") == "repairing":
+                    support_level = max(0, int(row.get("support_level") or 0))
+            except Exception:
+                logger.exception("恢复关卡支持档位失败, 从 0 开始")
+        self._retry_count[lesson_id] = support_level
+        self._persist_game_state(lesson_id, "observing", support_level=support_level)
         self.kick_lesson_detail(lesson_id, prefetch=False)
         self.prefetch_ahead(lesson_id, count=5)
 
@@ -241,6 +249,12 @@ class CurriculumController:
         if idx >= len(ex_list):
             return
         exercise = ex_list[idx]
+        self._persist_game_state(
+            lesson_key,
+            "validating",
+            support_level=self._retry_count.get(lid, 0),
+            checkpoint_index=idx + 1,
+        )
         # Task C: 记下用户答案, 后续 retry prompt 需要它
         try:
             exercise.user_answer = user_answer
@@ -359,6 +373,24 @@ class CurriculumController:
 
         if grade == "correct" and award is not None and award.inserted:
             self._advance_lesson_mastery(lesson_id, completed=False)
+
+        from ..engine.gameful_learning import state_for_grade
+        lesson_base = lesson_id.split("#", 1)[0]
+        support_level = (
+            self._retry_count.get(lesson_base, 0) + 1
+            if grade in {"wrong", "partial"}
+            else 0
+        )
+        try:
+            checkpoint_index = int(lesson_id.split("#", 1)[1]) + 1 if "#" in lesson_id else 1
+        except ValueError:
+            checkpoint_index = 1
+        self._persist_game_state(
+            lesson_id,
+            state_for_grade(grade),
+            support_level=support_level,
+            checkpoint_index=checkpoint_index,
+        )
 
         # Task C: 答错 + 部分对 都触发重出同型不同考点的新题 (上限 5 题/lesson).
         # 用户原话: "做错了就一直出同类型的题目, 一直到做对为止". partial 视为没真正掌握, 也要重出.
@@ -496,6 +528,41 @@ class CurriculumController:
                 logger.exception("课程完成进度写入失败, 忽略")
         if award is not None and award.inserted:
             self._advance_lesson_mastery(lesson_id, completed=True)
+        self._persist_game_state(lesson_id, "archived")
+
+    def _persist_game_state(
+        self,
+        lesson_key: str,
+        state: str,
+        *,
+        support_level: int = 0,
+        checkpoint_index: int = 0,
+    ) -> None:
+        mw = self._mw
+        if mw._db is None or mw._project_id is None or not mw._curriculum:
+            return
+        lesson_id = lesson_key.split("#", 1)[0]
+        spec = next(
+            (item for item in mw._curriculum.skeleton if item.id == lesson_id),
+            None,
+        )
+        if spec is None:
+            return
+        try:
+            from ..engine.gameful_learning import micro_goal_for
+
+            goal = micro_goal_for(state, support_level=support_level)
+            mw._db.upsert_learning_node_state(
+                project_id=mw._project_id,
+                lesson_id=lesson_id,
+                part=spec.part,
+                state=goal.state,
+                support_level=goal.support_level,
+                checkpoint_index=checkpoint_index,
+                micro_goal=goal.label,
+            )
+        except Exception:
+            logger.exception("关卡状态写入失败, 忽略")
 
     def _advance_lesson_mastery(self, lesson_id: str, *, completed: bool) -> None:
         """Advance concept mastery once for one newly persisted learning event."""
