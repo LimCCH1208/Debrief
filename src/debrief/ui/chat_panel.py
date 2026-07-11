@@ -153,6 +153,16 @@ def _tone(color: str | QColor, alpha: int) -> QColor:
     return qcolor
 
 
+def _paint_signal_pixel(
+    painter: QPainter, point: QPointF, size: float, color: QColor
+) -> None:
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(color)
+    painter.drawRect(
+        QRectF(point.x() - size / 2, point.y() - size / 2, size, size)
+    )
+
+
 def _paint_source_surface(
     painter: QPainter,
     rect: QRectF,
@@ -1313,7 +1323,8 @@ class _ChatReplayTrace(QWidget):
         self._queue_rows: list[dict[str, str]] = []
         self._queue_revision = 0
         self._chars = 0
-        self.setMinimumSize(168, 68)
+        self.setMinimumSize(184, 44)
+        self.setMaximumHeight(50)
         self.setAccessibleName("复盘生成信号图")
         self.setToolTip("代码证据、复盘线索和 AI 复盘正在连接")
         self.setStyleSheet("background: transparent;")
@@ -1322,16 +1333,16 @@ class _ChatReplayTrace(QWidget):
         return QSize(198, 78)
 
     def uses_source_ports(self) -> bool:
-        return True
+        return False
 
     def uses_black_field_lumen(self) -> bool:
-        return True
+        return False
 
     def uses_twinkling_star_specks(self) -> bool:
-        return True
+        return False
 
     def uses_rotating_wire_geometry(self) -> bool:
-        return True
+        return False
 
     def uses_quiet_replay_teaching_surface(self) -> bool:
         return True
@@ -1340,6 +1351,9 @@ class _ChatReplayTrace(QWidget):
         return True
 
     def uses_realtime_backend_queue(self) -> bool:
+        return True
+
+    def uses_open_backend_route(self) -> bool:
         return True
 
     def set_progress(self, event: dict | object) -> None:
@@ -1388,125 +1402,61 @@ class _ChatReplayTrace(QWidget):
         super().paintEvent(event)
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-        rect = QRectF(self.rect()).adjusted(4, 7, -4, -7)
-        floor = rect.adjusted(4, 11, -2, -11)
-
-        painter.setPen(QPen(QColor(255, 255, 255, 8), 0.42))
-        painter.setBrush(QColor(14, 15, 13, 112))
-        painter.drawRect(floor)
-        paint_black_field_lumen(
-            painter,
-            floor.adjusted(2.0, 2.0, -2.0, -2.0),
-            self._phase + 0.17,
-            tone="#D6E8EE",
-            intensity=0.07 if self._mode == "running" else 0.04,
-            upper_bias=0.35,
-        )
-        paint_twinkling_star_specks(
-            painter,
-            floor.adjusted(8.0, 5.0, -8.0, -5.0),
-            self._phase + 0.19,
-            density=2,
-            tone=theme.ACCENT_CYAN,
-            signal_alpha=2 if self._mode == "running" else 1,
-        )
-        paint_rotating_wire_geometry(
-            painter,
-            QRectF(floor.right() - 30.0, floor.top() + 8.0, 15.0, 13.0),
-            self._phase + 0.58,
-            tone=QColor(246, 248, 250),
-            alpha=2 if self._mode == "running" else 1,
-        )
-
-        self._paint_floor_grid(painter, floor)
-        self._paint_source_trace(painter, floor)
-        painter.end()
-
-    def _paint_floor_grid(self, painter: QPainter, floor: QRectF) -> None:
-        for row in range(1, 4):
-            t = row / 4
-            y = floor.top() + floor.height() * t
-            inset = 18 * (1 - t)
-            painter.setPen(QPen(QColor(255, 255, 255, 3 + row), 0.34))
-            painter.drawLine(QPointF(floor.left() + inset, y), QPointF(floor.right() - inset, y))
-
-        for index in range(7):
-            t = index / 6
-            x_top = floor.left() + 18 + (floor.width() - 30) * t
-            x_bottom = floor.left() + floor.width() * t
-            painter.setPen(QPen(QColor(255, 255, 255, 3), 0.34))
-            painter.drawLine(QPointF(x_top, floor.top()), QPointF(x_bottom, floor.bottom()))
-
-        if self._mode == "running":
-            beam_center = floor.left() + floor.width() * (0.12 + 0.76 * self._phase)
-            beam = QRectF(beam_center - 30, floor.top(), 60, floor.height())
-            painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(255, 255, 255, 4))
-            painter.drawRect(beam)
-
-    def _paint_source_trace(self, painter: QPainter, floor: QRectF) -> None:
-        center_y = floor.center().y() - 2
-        left = floor.left() + 16
-        right = floor.right() - 14
-        width = max(1.0, right - left)
-        amp = min(13.0, floor.height() * 0.22)
-        phase = self._phase * math.tau
-        samples = 34
-        paths: list[QPainterPath] = []
-        for strand in (0, math.pi):
-            path = QPainterPath()
-            for sample in range(samples):
-                t = sample / (samples - 1)
-                x = left + width * t
-                y = center_y + math.sin(t * math.tau * 1.35 + phase + strand) * amp
-                if sample == 0:
-                    path.moveTo(x, y)
-                else:
-                    path.lineTo(x, y)
-            paths.append(path)
-
-        painter.setPen(QPen(QColor(0, 0, 0, 30), 1.8))
-        for path in paths:
-            painter.drawPath(path.translated(1.5, 2.2))
-
-        painter.setPen(QPen(QColor(255, 255, 255, 34), 0.72))
-        painter.drawPath(paths[0])
-        painter.setPen(QPen(QColor(255, 255, 255, 16), 0.52))
-        painter.drawPath(paths[1])
-
-        for sample in range(0, samples, 5):
-            t = sample / (samples - 1)
-            x = left + width * t
-            y1 = center_y + math.sin(t * math.tau * 1.35 + phase) * amp
-            y2 = center_y + math.sin(t * math.tau * 1.35 + phase + math.pi) * amp
-            painter.setPen(QPen(QColor(255, 255, 255, 6), 0.38))
-            painter.drawLine(QPointF(x, y1), QPointF(x, y2))
-
+        rect = QRectF(self.rect()).adjusted(8, 5, -8, -5)
         rows = self._queue_rows or [
             {"code": f"{index + 1:02d}", "label": label, "state": "active" if index == self._active_index else "pending"}
             for index, label in enumerate(self._STAGES)
         ]
         active_index = max(0, min(len(rows) - 1, self._active_index))
-        stage_y = floor.bottom() - 2
-        for index, row in enumerate(rows):
-            label = row["label"]
-            x = left + width * index / max(1, len(rows) - 1)
-            active = index == active_index
-            size = 10.8 if active else 8.4
-            _paint_source_port(
-                painter,
-                QRectF(x - size / 2, center_y - size / 2, size, size),
-                enabled=True,
-                active=active,
-                engaged=active and self._mode == "running",
-            )
+        left = rect.left() + 10
+        right = rect.right() - 10
+        y = rect.center().y() + 5
+        span = max(1.0, right - left)
+        points = [
+            QPointF(left + span * index / max(1, len(rows) - 1), y)
+            for index in range(len(rows))
+        ]
+        painter.setPen(QPen(QColor(255, 255, 255, 16), 0.58))
+        painter.drawLine(points[0], points[-1])
 
+        if active_index > 0:
+            tone = theme.DEBT_RISK if self._mode == "error" else theme.ACCENT
+            painter.setPen(QPen(_tone(tone, 66), 0.72))
+            painter.drawLine(points[0], points[active_index])
+
+        if self._mode == "running":
+            start = points[max(0, active_index - 1)]
+            end = points[active_index]
+            signal = QPointF(
+                start.x() + (end.x() - start.x()) * self._phase,
+                y,
+            )
+            _paint_signal_pixel(painter, signal, 2.2, _tone(theme.ACCENT, 180))
+
+        for index, row in enumerate(rows):
+            point = points[index]
+            active = index == active_index
+            complete = row.get("state") == "done"
+            error = row.get("state") == "error"
+            tone = theme.DEBT_RISK if error else theme.ACCENT if active else theme.FG
+            _paint_signal_pixel(
+                painter,
+                point,
+                4.0 if active else 2.6,
+                _tone(tone, 220 if active else 130 if complete else 54),
+            )
             font = QFont()
             font.setPointSize(7)
             font.setBold(active)
             painter.setFont(font)
             painter.setPen(QColor(theme.FG if active else theme.FG_DIM))
-            painter.drawText(QRectF(x - 26, stage_y - 7, 52, 13), Qt.AlignmentFlag.AlignCenter, label)
+            label = self._STAGES[index] if index < len(self._STAGES) else row["label"]
+            painter.drawText(
+                QRectF(point.x() - 25, rect.top(), 50, 12),
+                Qt.AlignmentFlag.AlignCenter,
+                label,
+            )
+        painter.end()
 
 
 class _ChatReplaySignal(QFrame):
@@ -1521,7 +1471,7 @@ class _ChatReplaySignal(QFrame):
         self.setObjectName("ChatReplaySignal")
         self.setAccessibleName("复盘生成状态")
         self.setVisible(False)
-        self.setMinimumHeight(90)
+        self.setMinimumHeight(74)
         self.setStyleSheet("QFrame#ChatReplaySignal { background: transparent; border: none; } QLabel { background: transparent; }")
 
         layout = QHBoxLayout(self)
@@ -1550,16 +1500,16 @@ class _ChatReplaySignal(QFrame):
         self._timer.timeout.connect(self._advance)
 
     def uses_source_ports(self) -> bool:
-        return True
+        return False
 
     def uses_black_field_lumen(self) -> bool:
-        return True
+        return False
 
     def uses_twinkling_star_specks(self) -> bool:
-        return True
+        return False
 
     def uses_rotating_wire_geometry(self) -> bool:
-        return True
+        return False
 
     def uses_quiet_replay_teaching_surface(self) -> bool:
         return True
@@ -1569,6 +1519,9 @@ class _ChatReplaySignal(QFrame):
 
     def uses_backend_progress_binding(self) -> bool:
         return True
+
+    def uses_open_backend_route(self) -> bool:
+        return self._trace.uses_open_backend_route()
 
     def show_running(self, context_label: str | None = None) -> None:
         self._visibility_token += 1
@@ -1686,29 +1639,14 @@ class _ChatReplaySignal(QFrame):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-        _paint_source_field(
-            painter,
-            rect,
-            fill_alpha=2,
-            frame_alpha=10,
-            signal_alpha=12 if self._mode != "error" else 8,
-        )
-        paint_black_field_lumen(
-            painter,
-            rect.adjusted(3.0, 3.0, -3.0, -3.0),
-            self._phase + 0.21,
-            tone="#D6E8EE",
-            intensity=0.07 if self._mode == "running" else 0.04,
-            upper_bias=0.28,
-        )
-        paint_twinkling_star_specks(
-            painter,
-            rect.adjusted(14.0, 8.0, -14.0, -8.0),
-            self._phase + 0.33,
-            density=2,
-            tone=theme.ACCENT_CYAN,
-            signal_alpha=2 if self._mode == "running" else 1,
-        )
+        line = QLinearGradient(rect.topLeft(), rect.topRight())
+        line.setColorAt(0.0, QColor(255, 255, 255, 0))
+        line.setColorAt(0.18, QColor(255, 255, 255, 18))
+        line.setColorAt(0.72, _tone(theme.ACCENT, 18 if self._mode == "running" else 8))
+        line.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(line), 0.56))
+        painter.drawLine(rect.topLeft(), rect.topRight())
+        painter.drawLine(rect.bottomLeft(), rect.bottomRight())
 
         painter.end()
 

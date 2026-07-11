@@ -641,11 +641,13 @@ def main() -> None:
         }
     )
     render(app, chat_generating, "30-chat-generating.png", (820, 720), retain=True)
+    render(app, chat_generating, "30b-chat-generating-narrow.png", (560, 720))
 
     chat_error = ChatPanel()
     chat_error.set_current_context("src/debrief/app/workers.py", 144, "progress=self.progress.emit")
     chat_error.append_error("DeepSeek 连接中断，当前代码证据与复盘上下文已经保留。")
-    render(app, chat_error, "31-chat-recovery.png", (820, 720))
+    render(app, chat_error, "31-chat-recovery.png", (820, 720), retain=True)
+    render(app, chat_error, "31b-chat-recovery-narrow.png", (560, 720))
 
 if __name__ == "__main__":
     if os.environ.get("DEBRIEF_AUDIT_CHILD") == "1":
