@@ -30,6 +30,7 @@ def test_project_transition_exposes_learning_handoff_state(monkeypatch) -> None:
         assert overlay._title.property("debriefPixelTitle") is True
         assert not overlay.uses_source_ports()
         assert overlay.uses_open_transition_canvas()
+        assert overlay.uses_flat_black_field()
         assert overlay._panel.uses_open_transition_band()
         assert isinstance(overlay._stage, _HandoffStage)
         assert overlay._stage.accessibleName() == "项目源线接入舱"

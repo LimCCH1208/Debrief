@@ -309,6 +309,9 @@ class ProjectTransitionOverlay(QWidget):
     def uses_open_transition_canvas(self) -> bool:
         return True
 
+    def uses_flat_black_field(self) -> bool:
+        return True
+
     def hideEvent(self, event):  # noqa: N802 - Qt override
         if self._step_timer.isActive():
             self._step_timer.stop()
@@ -326,15 +329,17 @@ class ProjectTransitionOverlay(QWidget):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect())
-        backdrop = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        top = QColor(theme.BG_SURFACE)
-        top.setAlpha(248)
-        mid = QColor(theme.BG_PANEL)
-        mid.setAlpha(240)
-        backdrop.setColorAt(0.0, top)
-        backdrop.setColorAt(0.44, mid)
-        backdrop.setColorAt(1.0, QColor(0, 0, 0, 248))
-        painter.fillRect(rect, QBrush(backdrop))
+        painter.fillRect(rect, QColor(3, 4, 5, 252))
+
+        for ratio, alpha in ((0.24, 8), (0.74, 5)):
+            y = rect.top() + rect.height() * ratio
+            scan = QLinearGradient(QPointF(rect.left(), y), QPointF(rect.right(), y))
+            scan.setColorAt(0.0, QColor(255, 255, 255, 0))
+            scan.setColorAt(0.22, QColor(235, 241, 244, alpha))
+            scan.setColorAt(0.72, QColor(174, 231, 255, max(1, alpha // 2)))
+            scan.setColorAt(1.0, QColor(255, 255, 255, 0))
+            painter.setPen(QPen(QBrush(scan), 0.45))
+            painter.drawLine(QPointF(rect.left() + 24, y), QPointF(rect.right() - 24, y))
         painter.end()
 
     def begin(self, path: Path | str, previous_path: Path | str | None = None) -> None:
