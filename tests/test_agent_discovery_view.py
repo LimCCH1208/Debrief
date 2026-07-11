@@ -129,9 +129,11 @@ def test_agent_discovery_switches_to_diagnosis_when_project_exists(monkeypatch, 
         gate = dock.findChild(_DiagnosisActionGate)
         assert gate is not None
         assert gate.accessibleName() == "复盘路线启动门"
-        assert gate.uses_source_ports()
-        assert dock._rail.uses_source_ports()
+        assert not gate.uses_source_ports()
+        assert gate.uses_open_command()
+        assert not dock._rail.uses_source_ports()
         assert dock._rail.uses_codex_style_header_symbols()
+        assert dock._rail.uses_open_readiness_signal()
         field = view._diagnosis.findChild(_DiagnosisLearningField)
         assert field is not None
         assert field.accessibleName() == "复盘学习源场核心"

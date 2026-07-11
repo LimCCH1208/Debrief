@@ -3565,54 +3565,37 @@ class _DiagnosisReadinessRail(QFrame):
     def __init__(self, order: list[str], parent=None):
         super().__init__(parent)
         self._order = list(order)
-        self.setMinimumHeight(42)
-        self.setMaximumHeight(46)
+        self.setMinimumHeight(20)
+        self.setMaximumHeight(24)
         route = " -> ".join(self._order[:3]) if self._order else "先修路径"
         self.setAccessibleName("复盘路线准备源场")
         self.setAccessibleDescription(f"项目索引 -> 知识缺口 -> 课程入口; 建议路线: {route}")
         self.setStyleSheet("background: transparent; border: none;")
 
     def uses_source_ports(self) -> bool:
-        return True
+        return False
 
     def uses_codex_style_header_symbols(self) -> bool:
+        return True
+
+    def uses_open_readiness_signal(self) -> bool:
         return True
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-        rect = QRectF(self.rect()).adjusted(0.5, 3.5, -0.5, -2.5)
-
-        stages = 3
-        left = rect.left() + 18
-        right = rect.right() - 18
-        y = rect.center().y() - 4
-        points = [
-            QPointF(left + (right - left) * index / (stages - 1), y + (2 if index == 1 else 0))
-            for index in range(stages)
-        ]
-        painter.setPen(QPen(QColor(255, 255, 255, 9), 0.46))
-        painter.drawLine(points[0], points[-1])
-
-        for index, point in enumerate(points):
-            size = 10.4 if index == 1 else 9.0
-            _paint_source_port(
-                painter,
-                QRectF(point.x() - size / 2, point.y() - size / 2, size, size),
-                active=index == 1,
-                engaged=index == 1,
-                tone=QColor(236, 240, 242, 52 if index == 1 else 24),
-            )
-
-        for index, point in enumerate(points):
-            _paint_micro_source_mark(
-                painter,
-                QPointF(point.x() - 13.0, rect.bottom() - 17.0),
-                width=26.0,
-                alpha=28 if index == 1 else 18,
-                tone=theme.FG_FAINT,
-            )
+        rect = QRectF(self.rect()).adjusted(0.5, 2.5, -0.5, -2.5)
+        left = rect.left() + 9
+        right = rect.right() - 9
+        y = rect.center().y()
+        signal = QLinearGradient(QPointF(left, y), QPointF(right, y))
+        signal.setColorAt(0.0, QColor(255, 255, 255, 4))
+        signal.setColorAt(0.72, QColor(174, 231, 255, 26))
+        signal.setColorAt(1.0, QColor(174, 231, 255, 72))
+        painter.setPen(QPen(QBrush(signal), 0.72))
+        painter.drawLine(QPointF(left, y), QPointF(right, y))
+        _paint_signal_pixel(painter, QPointF(right, y), 3.0, QColor(174, 231, 255, 126))
         painter.end()
 
 
@@ -3621,40 +3604,17 @@ class _DiagnosisActionGate(QFrame):
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self._phase = 0.0
-        self._timer = QTimer(self)
-        self._timer.setInterval(118)
-        self._timer.timeout.connect(self._advance)
         self.setMinimumHeight(38)
         self.setMaximumHeight(42)
         self.setAccessibleName("复盘路线启动门")
         self.setAccessibleDescription("点击进入知识复盘路线")
         self.setStyleSheet("background: transparent; border: none;")
 
-    def showEvent(self, event):  # noqa: N802 - Qt override
-        super().showEvent(event)
-        self._sync_timer()
-
-    def hideEvent(self, event):  # noqa: N802 - Qt override
-        if self._timer.isActive():
-            self._timer.stop()
-        super().hideEvent(event)
-
-    def set_animation_phase(self, phase: float) -> None:
-        self._phase = phase % 1.0
-        self.update()
-        if theme.reduce_motion_enabled():
-            self._sync_timer()
-
     def uses_source_ports(self) -> bool:
+        return False
+
+    def uses_open_command(self) -> bool:
         return True
-
-    def _advance(self) -> None:
-        self.set_animation_phase(self._phase + 0.014)
-
-    def _sync_timer(self) -> None:
-        if self._timer.isActive():
-            self._timer.stop()
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)
@@ -3662,8 +3622,7 @@ class _DiagnosisActionGate(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 2.5, -0.5, -2.5)
 
-        _paint_agent_source_field(painter, rect, fill_alpha=1, edge_alpha=4)
-        painter.setPen(QPen(QColor(255, 255, 255, 8), 0.42))
+        painter.setPen(QPen(QColor(255, 255, 255, 10), 0.48))
         painter.drawLine(QPointF(rect.left() + 9, rect.bottom() - 3.0), QPointF(rect.right() - 25, rect.bottom() - 3.0))
         font = QFont()
         font.setPointSize(10)
@@ -3693,8 +3652,8 @@ class _DiagnosisReadinessDock(QFrame):
         self.setStyleSheet("QFrame#DiagnosisReadinessDock { background: transparent; border: none; }")
 
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(12, 12, 12, 12)
-        layout.setSpacing(8)
+        layout.setContentsMargins(12, 14, 12, 14)
+        layout.setSpacing(6)
         layout.addStretch(1)
 
         status = QLabel("复盘准备就绪")
@@ -3732,12 +3691,6 @@ class _DiagnosisReadinessDock(QFrame):
         side.setColorAt(1.0, QColor(255, 255, 255, 0))
         painter.setPen(QPen(QBrush(side), 0.36))
         painter.drawLine(QPointF(rect.left(), rect.top() + 12), QPointF(rect.left(), rect.bottom() - 12))
-        top = QLinearGradient(QPointF(rect.left() + 10, rect.top() + 1.2), QPointF(rect.right() - 10, rect.top() + 1.2))
-        top.setColorAt(0.0, QColor(255, 255, 255, 0))
-        top.setColorAt(0.5, QColor(255, 255, 255, 2))
-        top.setColorAt(1.0, QColor(255, 255, 255, 0))
-        painter.setPen(QPen(QBrush(top), 0.32))
-        painter.drawLine(QPointF(rect.left() + 10, rect.top() + 1.2), QPointF(rect.right() - 10, rect.top() + 1.2))
         painter.end()
         super().paintEvent(event)
 
