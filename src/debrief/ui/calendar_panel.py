@@ -11,7 +11,9 @@ from html import escape
 from datetime import date, datetime, timedelta
 from typing import Callable
 
-from PySide6.QtCore import QPointF, QRect, QRectF, QSize, Qt, QTimer, Signal
+from PySide6.QtCore import (
+    QEasingCurve, QPointF, QRect, QRectF, QSize, Qt, QTimer, QVariantAnimation, Signal,
+)
 from PySide6.QtGui import (
     QBrush, QColor, QFont, QLinearGradient, QMouseEvent, QPainter,
     QPainterPath, QPen, QRadialGradient,
@@ -1987,6 +1989,7 @@ class _ReplayTreeNode(QGraphicsObject):
         self.kind = kind
         self.day = day
         self._press_scene_pos = QPointF()
+        self._hovered = False
         self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsMovable, True)
         self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsFocusable, True)
         self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemSendsGeometryChanges, True)
@@ -1995,8 +1998,8 @@ class _ReplayTreeNode(QGraphicsObject):
         self.setToolTip(label)
 
     def boundingRect(self) -> QRectF:  # noqa: N802 - Qt override
-        width = 178.0 if self.kind == "day" else 146.0 if self.kind == "root" else 118.0
-        return QRectF(-width / 2, -22, width, 44)
+        width = 184.0 if self.kind == "root" else 150.0 if self.kind in {"day", "domain"} else 126.0
+        return QRectF(-width / 2, -24, width, 54)
 
     def itemChange(self, change, value):  # noqa: N802 - Qt override
         if change == QGraphicsItem.GraphicsItemChange.ItemPositionChange and self.scene():
@@ -2024,11 +2027,13 @@ class _ReplayTreeNode(QGraphicsObject):
             self._graph.day_clicked.emit(self.day)
 
     def hoverEnterEvent(self, event):  # noqa: N802 - Qt override
+        self._hovered = True
         self._graph.focus_node(self.key)
         self.update()
         super().hoverEnterEvent(event)
 
     def hoverLeaveEvent(self, event):  # noqa: N802 - Qt override
+        self._hovered = False
         self.update()
         super().hoverLeaveEvent(event)
 
@@ -2037,10 +2042,14 @@ class _ReplayTreeNode(QGraphicsObject):
         muted = self._graph.has_focus() and not focused
         if self.kind == "root":
             radius = 13.0
+        elif self.kind == "domain":
+            radius = 9.5
         elif self.kind == "day":
             radius = 8.5
+        elif self.kind == "file":
+            radius = 6.5
         else:
-            radius = 5.5
+            radius = 4.5
         center = QPointF(0, 0)
 
         halo = QRadialGradient(center, radius * 3.2)
@@ -2064,14 +2073,16 @@ class _ReplayTreeNode(QGraphicsObject):
             painter.drawEllipse(center, 2.1, 2.1)
 
         font = QFont(theme.FONT_UI.split(",")[0].strip(' "'))
-        font.setPointSize(12 if self.kind in {"root", "day"} else 10)
-        font.setWeight(QFont.Weight.DemiBold if self.kind in {"root", "day"} else QFont.Weight.Normal)
+        font.setPointSize(12 if self.kind == "root" else 10 if self.kind in {"day", "domain"} else 9)
+        font.setWeight(QFont.Weight.DemiBold if self.kind in {"root", "day", "domain"} else QFont.Weight.Normal)
         painter.setFont(font)
         text_color = QColor(theme.FG if focused else "#CFC7A8")
-        text_color.setAlpha(44 if muted else 238 if focused else 156)
+        major = self.kind in {"root", "day", "domain"}
+        text_color.setAlpha(34 if muted else 238 if focused else 156 if major else 72)
         painter.setPen(text_color)
         text_rect = self.boundingRect().adjusted(4, radius + 5, -4, 0)
-        painter.drawText(text_rect, Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop, self.label)
+        if major or focused or self._hovered:
+            painter.drawText(text_rect, Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop, self.label)
 
 
 class ReplayKnowledgeTree(QGraphicsView):
@@ -2085,11 +2096,17 @@ class ReplayKnowledgeTree(QGraphicsView):
         self.setScene(self._scene)
         self._nodes: dict[str, _ReplayTreeNode] = {}
         self._links: list[tuple[str, str]] = []
+        self._link_set: set[tuple[str, str]] = set()
         self._focused_key = ""
+        self._focus_mix = 1.0
+        self._focus_animation = QVariantAnimation(self)
+        self._focus_animation.setDuration(220)
+        self._focus_animation.setEasingCurve(QEasingCurve.Type.OutCubic)
+        self._focus_animation.valueChanged.connect(self._on_focus_frame)
         self.setAccessibleName("可拖拽复盘知识树")
-        self.setAccessibleDescription("拖动端点查看关联路径；点击日期端点打开当日复盘")
-        self.setMinimumHeight(286)
-        self.setMaximumHeight(342)
+        self.setAccessibleDescription("拖动端点拉开两跳关联网络；点击日期端点打开当日复盘")
+        self.setMinimumHeight(410)
+        self.setMaximumHeight(520)
         self.setFrameShape(QFrame.Shape.NoFrame)
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
@@ -2097,41 +2114,174 @@ class ReplayKnowledgeTree(QGraphicsView):
         self.setViewportUpdateMode(QGraphicsView.ViewportUpdateMode.FullViewportUpdate)
         self.setBackgroundBrush(QColor(theme.WORKSPACE_BG))
         self.setStyleSheet("QGraphicsView { background: transparent; border: none; }")
-        self._scene.setSceneRect(0, 0, 1000, 320)
+        self._scene.setSceneRect(0, 0, 1200, 510)
 
-    def set_activity(self, rows: list[dict]) -> None:
+    def set_activity(
+        self,
+        rows: list[dict],
+        *,
+        concepts: list[dict] | None = None,
+        evidence_by_day: dict[str, list[dict]] | None = None,
+        project_name: str = "",
+    ) -> None:
         self._scene.clear()
         self._nodes.clear()
         self._links.clear()
+        self._link_set.clear()
         self._focused_key = ""
         active = sorted(
             (row for row in rows if int(row.get("mc", 0) or 0) > 0),
             key=lambda row: str(row.get("d") or ""),
             reverse=True,
-        )[:4]
-        self._add_node("root", "复盘记忆", "root", QPointF(500, 274))
+        )[:6]
+        root_label = project_name.strip() or "复盘记忆"
+        self._add_node("root", root_label, "root", QPointF(600, 472))
         if not active:
             self.viewport().update()
             return
-        spacing = 760 / max(1, len(active) - 1) if len(active) > 1 else 0
-        start_x = 120 if len(active) > 1 else 500
-        for index, row in enumerate(reversed(active)):
+
+        graph_concepts = list(concepts or [])[:18]
+        if graph_concepts:
+            self._build_semantic_canopy(active, graph_concepts, evidence_by_day or {})
+        else:
+            self._build_activity_canopy(active)
+        self.viewport().update()
+
+    def _build_activity_canopy(self, active: list[dict]) -> None:
+        ordered = list(reversed(active))
+        spacing = 920 / max(1, len(ordered) - 1) if len(ordered) > 1 else 0
+        start_x = 140 if len(ordered) > 1 else 600
+        previous: dict[str, str] | None = None
+        for index, row in enumerate(ordered):
             day = str(row.get("d") or "")
             x = start_x + index * spacing
             day_key = f"day:{day}"
-            self._add_node(day_key, day[5:] if len(day) >= 10 else day, "day", QPointF(x, 166), day)
-            self._links.append(("root", day_key))
+            day_y = 306 + (index % 2) * 18
+            self._add_node(day_key, day[5:] if len(day) >= 10 else day, "day", QPointF(x, day_y), day)
+            self._add_link("root", day_key)
             leaves = (
                 (f"evidence:{day}", f"{int(row.get('mc', 0) or 0)} 条证据"),
                 (f"session:{day}", f"{int(row.get('sc', 0) or 0)} 个段落"),
                 (f"summary:{day}", "总结已生成" if row.get("has_summary") else "总结待生成"),
             )
             for leaf_index, (key, label) in enumerate(leaves):
-                leaf_x = x + (leaf_index - 1) * 62
-                leaf_y = 62 + (leaf_index % 2) * 13
-                self._add_node(key, label, "leaf", QPointF(leaf_x, leaf_y), day)
-                self._links.append((day_key, key))
-        self.viewport().update()
+                leaf_x = x + (leaf_index - 1) * 104
+                leaf_y = 92 + ((index + leaf_index) % 3) * 42
+                self._add_node(key, label, "evidence", QPointF(leaf_x, leaf_y), day)
+                self._add_link(day_key, key)
+                if previous:
+                    self._add_link(previous[("evidence", "session", "summary")[leaf_index]], key)
+            previous = {
+                "evidence": f"evidence:{day}",
+                "session": f"session:{day}",
+                "summary": f"summary:{day}",
+            }
+
+    def _build_semantic_canopy(
+        self,
+        active: list[dict],
+        concepts: list[dict],
+        evidence_by_day: dict[str, list[dict]],
+    ) -> None:
+        files = list(dict.fromkeys(
+            str(row.get("file_path") or "").strip()
+            for row in concepts
+            if str(row.get("file_path") or "").strip()
+        ))[:8]
+        domains = list(dict.fromkeys(
+            self._domain_label(str(row.get("kind") or "概念")) for row in concepts
+        ))[:5]
+
+        for index, domain in enumerate(domains):
+            x = 280 + index * (640 / max(1, len(domains) - 1)) if len(domains) > 1 else 600
+            key = f"domain:{domain}"
+            self._add_node(key, domain, "domain", QPointF(x, 332 + (index % 2) * 12))
+            self._add_link("root", key)
+
+        for index, file_path in enumerate(files):
+            x = 145 + index * (910 / max(1, len(files) - 1)) if len(files) > 1 else 600
+            key = f"file:{file_path}"
+            self._add_node(key, file_path.rsplit("/", 1)[-1], "file", QPointF(x, 270 + (index % 3) * 18))
+
+        concept_keys: list[str] = []
+        by_file: dict[str, list[str]] = {}
+        by_domain: dict[str, list[str]] = {}
+        count = len(concepts)
+        for index, concept in enumerate(concepts):
+            key = f"concept:{concept.get('id', index)}"
+            concept_keys.append(key)
+            t = index / max(1, count - 1)
+            x = 92 + t * 1016
+            y = 238 - math.sin(math.pi * t) * 164 + ((index % 4) - 1.5) * 16
+            label = str(concept.get("name") or "未命名概念")
+            self._add_node(key, label, "concept", QPointF(x, y))
+
+            file_path = str(concept.get("file_path") or "").strip()
+            if file_path in files:
+                self._add_link(key, f"file:{file_path}")
+                by_file.setdefault(file_path, []).append(key)
+            domain = self._domain_label(str(concept.get("kind") or "概念"))
+            if domain in domains:
+                self._add_link(f"domain:{domain}", key)
+                by_domain.setdefault(domain, []).append(key)
+
+        # Same-file and same-kind relationships form the intersecting canopy.
+        for groups in (by_file.values(), by_domain.values()):
+            for keys in groups:
+                for index in range(len(keys) - 1):
+                    self._add_link(keys[index], keys[index + 1])
+                if len(keys) >= 4:
+                    self._add_link(keys[0], keys[-1])
+                    self._add_link(keys[1], keys[-2])
+
+        ordered_days = list(reversed(active))
+        for index, row in enumerate(ordered_days):
+            day = str(row.get("d") or "")
+            x = 94 + index * (1012 / max(1, len(ordered_days) - 1)) if len(ordered_days) > 1 else 600
+            key = f"day:{day}"
+            self._add_node(key, day[5:] if len(day) >= 10 else day, "day", QPointF(x, 418 - (index % 2) * 25), day)
+            self._add_link("root", key)
+
+            mentioned_files = list(dict.fromkeys(
+                str(message.get("file_path") or "").strip()
+                for message in evidence_by_day.get(day, [])
+                if str(message.get("file_path") or "").strip() in files
+            ))
+            if not mentioned_files and files:
+                mentioned_files = [files[index % len(files)]]
+                if len(files) > 2:
+                    mentioned_files.append(files[(index * 2 + 1) % len(files)])
+            for file_path in mentioned_files[:3]:
+                self._add_link(key, f"file:{file_path}")
+
+            if concept_keys:
+                self._add_link(key, concept_keys[(index * 3) % len(concept_keys)])
+                if len(concept_keys) > 5:
+                    self._add_link(key, concept_keys[(index * 3 + 5) % len(concept_keys)])
+
+    @staticmethod
+    def _domain_label(kind: str) -> str:
+        lowered = kind.lower()
+        if "async" in lowered or "await" in lowered:
+            return "异步"
+        if "class" in lowered:
+            return "结构"
+        if "function" in lowered or "def" in lowered:
+            return "函数"
+        if "import" in lowered or "module" in lowered:
+            return "依赖"
+        if "call" in lowered:
+            return "调用"
+        return kind[:8] or "概念"
+
+    def _add_link(self, left: str, right: str) -> None:
+        if left == right or left not in self._nodes or right not in self._nodes:
+            return
+        normalized = tuple(sorted((left, right)))
+        if normalized in self._link_set:
+            return
+        self._link_set.add(normalized)
+        self._links.append((left, right))
 
     def _add_node(self, key: str, label: str, kind: str, point: QPointF, day: str = "") -> None:
         node = _ReplayTreeNode(self, key, label, kind, day)
@@ -2143,9 +2293,22 @@ class ReplayKnowledgeTree(QGraphicsView):
         self.viewport().update()
 
     def focus_node(self, key: str) -> None:
-        self._focused_key = key if key in self._nodes else ""
+        next_key = key if key in self._nodes else ""
+        if next_key == self._focused_key:
+            return
+        self._focused_key = next_key
+        self._focus_animation.stop()
+        self._focus_mix = 1.0 if theme.reduce_motion_enabled() else 0.0
+        if not theme.reduce_motion_enabled():
+            self._focus_animation.setStartValue(0.0)
+            self._focus_animation.setEndValue(1.0)
+            self._focus_animation.start()
         for node in self._nodes.values():
             node.update()
+        self.viewport().update()
+
+    def _on_focus_frame(self, value) -> None:
+        self._focus_mix = float(value)
         self.viewport().update()
 
     def clear_focus(self) -> None:
@@ -2154,13 +2317,20 @@ class ReplayKnowledgeTree(QGraphicsView):
     def has_focus(self) -> bool:
         return bool(self._focused_key)
 
-    def connected_keys(self, key: str) -> set[str]:
+    def connected_keys(self, key: str, depth: int = 2) -> set[str]:
         connected = {key}
-        for left, right in self._links:
-            if left == key:
-                connected.add(right)
-            elif right == key:
-                connected.add(left)
+        frontier = {key}
+        for _ in range(max(0, depth)):
+            next_frontier: set[str] = set()
+            for left, right in self._links:
+                if left in frontier and right not in connected:
+                    next_frontier.add(right)
+                elif right in frontier and left not in connected:
+                    next_frontier.add(left)
+            connected.update(next_frontier)
+            frontier = next_frontier
+            if not frontier:
+                break
         return connected
 
     def is_emphasized(self, key: str) -> bool:
@@ -2175,18 +2345,38 @@ class ReplayKnowledgeTree(QGraphicsView):
     def drawBackground(self, painter, rect):  # noqa: N802 - Qt override
         painter.fillRect(rect, QColor(theme.WORKSPACE_BG))
         center_x = self._scene.sceneRect().center().x()
-        canopy = QRadialGradient(QPointF(center_x, 112), 380)
-        canopy.setColorAt(0.0, QColor(216, 188, 99, 18))
-        canopy.setColorAt(0.56, QColor(145, 116, 52, 5))
+        canopy = QRadialGradient(QPointF(center_x, 168), 530)
+        canopy.setColorAt(0.0, QColor(232, 204, 111, 22))
+        canopy.setColorAt(0.38, QColor(177, 142, 58, 9))
+        canopy.setColorAt(0.70, QColor(91, 73, 31, 3))
         canopy.setColorAt(1.0, QColor(0, 0, 0, 0))
         painter.fillRect(self._scene.sceneRect(), QBrush(canopy))
-        for offset in (-250, -120, 0, 120, 250):
-            ray = QLinearGradient(center_x + offset, 8, center_x + offset * 0.28, 310)
+
+        trunk = QLinearGradient(center_x, 510, center_x, 184)
+        trunk.setColorAt(0.0, QColor(216, 188, 99, 0))
+        trunk.setColorAt(0.28, QColor(241, 223, 151, 20))
+        trunk.setColorAt(0.72, QColor(216, 188, 99, 8))
+        trunk.setColorAt(1.0, QColor(216, 188, 99, 0))
+        painter.setPen(QPen(QBrush(trunk), 14.0))
+        painter.drawLine(QPointF(center_x, 492), QPointF(center_x, 178))
+
+        for offset in (-420, -260, -120, 0, 120, 260, 420):
+            ray = QLinearGradient(center_x + offset, 2, center_x + offset * 0.18, 492)
             ray.setColorAt(0.0, QColor(242, 224, 155, 0))
-            ray.setColorAt(0.45, QColor(242, 224, 155, 8 if offset == 0 else 3))
+            ray.setColorAt(0.48, QColor(242, 224, 155, 9 if offset == 0 else 3))
             ray.setColorAt(1.0, QColor(216, 188, 99, 0))
             painter.setPen(QPen(QBrush(ray), 0.7 if offset == 0 else 0.35))
-            painter.drawLine(QPointF(center_x + offset, 8), QPointF(center_x + offset * 0.28, 310))
+            painter.drawLine(QPointF(center_x + offset, 4), QPointF(center_x + offset * 0.18, 492))
+
+        for index in range(62):
+            x = 34 + ((index * 197) % 1132)
+            y = 22 + ((index * 83) % 404)
+            radius = 0.65 + (index % 3) * 0.28
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(238, 218, 143, 10 + (index % 5) * 4))
+            painter.drawEllipse(QPointF(x, y), radius, radius)
+
+        focus_keys = self.connected_keys(self._focused_key, depth=2) if self._focused_key else set()
         for left, right in self._links:
             source = self._nodes.get(left)
             target = self._nodes.get(right)
@@ -2195,16 +2385,35 @@ class ReplayKnowledgeTree(QGraphicsView):
             start = source.pos()
             end = target.pos()
             path = QPainterPath(start)
-            bend = (start.y() + end.y()) / 2
-            path.cubicTo(QPointF(start.x(), bend), QPointF(end.x(), bend), end)
-            focused = not self._focused_key or {left, right}.issubset(self.connected_keys(self._focused_key))
+            delta_y = end.y() - start.y()
+            bend = min(88.0, max(34.0, abs(delta_y) * 0.44))
+            direction = 1.0 if delta_y >= 0 else -1.0
+            crossing = ((sum(map(ord, left + right)) % 9) - 4) * 7.0
+            path.cubicTo(
+                QPointF(start.x() + crossing, start.y() + direction * bend),
+                QPointF(end.x() - crossing, end.y() - direction * bend),
+                end,
+            )
+            focused = not self._focused_key or (left in focus_keys and right in focus_keys)
+            mix = self._focus_mix if self._focused_key else 1.0
+            trunk_edge = "root" in {left, right}
             glow = QColor(_TREE_GOLD)
-            glow.setAlpha(42 if focused else 5)
-            painter.setPen(QPen(glow, 3.4 if focused else 1.2))
+            if self._focused_key:
+                glow.setAlpha(int((6 + (42 if focused else 0)) * mix))
+                glow_width = 3.3 if focused else 0.9
+            else:
+                glow.setAlpha(20 if trunk_edge else 3)
+                glow_width = 2.6 if trunk_edge else 0.82
+            painter.setPen(QPen(glow, glow_width))
             painter.drawPath(path)
             line = QColor(_TREE_GOLD_LIGHT if focused else _TREE_GOLD_DIM)
-            line.setAlpha(188 if focused else 22)
-            painter.setPen(QPen(line, 1.0 if focused else 0.55))
+            if self._focused_key:
+                line.setAlpha(int((16 if not focused else 210) * mix))
+                line_width = 0.96 if focused else 0.42
+            else:
+                line.setAlpha(108 if trunk_edge else 54)
+                line_width = 0.78 if trunk_edge else 0.40
+            painter.setPen(QPen(line, line_width))
             painter.drawPath(path)
 
     def resizeEvent(self, event):  # noqa: N802 - Qt override
@@ -2240,7 +2449,7 @@ class CalendarPanel(QWidget):
             f"color: {theme.FG}; font-size: 22px; font-weight: 650; "
             f"font-family: {theme.FONT_UI}; background: transparent;"
         )
-        subtitle = QLabel("把日期、代码证据和学习结果长成一棵可追溯的复盘树")
+        subtitle = QLabel("让代码证据、概念和复盘日期在同一棵知识树里显出关联")
         subtitle.setStyleSheet(f"background: transparent; color: {theme.FG_DIM}; font-size: 12px;")
         title_box.addWidget(self._title)
         title_box.addWidget(subtitle)
@@ -2287,7 +2496,7 @@ class CalendarPanel(QWidget):
         self._heatmap.day_clicked.connect(self.day_clicked.emit)
         self._heatmap.hide()
 
-        self._insight = QLabel("拖动端点查看关联路径；点击日期端点打开当天复盘。")
+        self._insight = QLabel("拖动任一端点拉开两跳关联网络；点击日期端点打开当天复盘。")
         self._insight.setWordWrap(True)
         self._insight.setContentsMargins(2, 0, 0, 0)
         self._insight.setStyleSheet(f"background: transparent; color: {theme.FG_FAINT}; font-size: 11px;")
@@ -2436,9 +2645,21 @@ class CalendarPanel(QWidget):
         painter.drawLine(QPointF(content.left() + 4, content.top() + 1), QPointF(content.right() - 4, content.top() + 1))
         painter.end()
 
-    def set_activity(self, rows: list[dict]) -> None:
+    def set_activity(
+        self,
+        rows: list[dict],
+        *,
+        concepts: list[dict] | None = None,
+        evidence_by_day: dict[str, list[dict]] | None = None,
+        project_name: str = "",
+    ) -> None:
         self._heatmap.set_activity(rows)
-        self._knowledge_tree.set_activity(rows)
+        self._knowledge_tree.set_activity(
+            rows,
+            concepts=concepts,
+            evidence_by_day=evidence_by_day,
+            project_name=project_name,
+        )
         self._recent_ledger.set_activity(rows)
         metrics = _calendar_metrics(rows)
         self._active_metric.set_value(str(metrics["active_days"]))

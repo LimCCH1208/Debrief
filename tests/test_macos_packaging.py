@@ -48,3 +48,5 @@ def test_macos_build_smoke_launches_the_frozen_bundle() -> None:
     assert 'dist/debrief.app/Contents/MacOS/debrief"' in build_script
     assert 'os.environ.get("DEBRIEF_SMOKE_EXIT_MS", "0")' in entrypoint
     assert "QTimer.singleShot(smoke_exit_ms, app.quit)" in entrypoint
+    assert "win.import_project(target)" in entrypoint
+    assert "win._import_project(target)" not in entrypoint

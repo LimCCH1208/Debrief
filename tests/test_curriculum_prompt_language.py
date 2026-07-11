@@ -23,7 +23,8 @@ def test_grade_prompt_uses_practice_calibration_language() -> None:
     prompt = debrief_prompter.CURRICULUM_GRADE_PROMPT
 
     assert "debrief 练习校准伙伴" in prompt
-    assert "校准用户对一道 predict output 例题的答案" in prompt
+    assert "根据题型校准用户答案" in prompt
+    assert "mcq 是概念选择题时" in prompt
     assert "练习校准铁律" in prompt
     assert "让用户回到代码证据再想" in prompt
     assert "你是【AI 老师】" not in prompt

@@ -70,6 +70,11 @@ class ImportController:
     def import_project(self, path: Path) -> None:
         mw = self._mw
         logger.info("import_project 触发: {}", path)
+        # Project taglines are decorative. Once the user starts a replay, release
+        # the model connection so the curriculum request owns the critical path.
+        tagline_worker = getattr(mw, "_tagline_worker", None)
+        if tagline_worker is not None and tagline_worker.isRunning():
+            tagline_worker.request_stop()
         try:
             root = project_scanner.validate(path)
         except project_scanner.InvalidProject as e:

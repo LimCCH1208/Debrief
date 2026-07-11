@@ -19,7 +19,7 @@ if TYPE_CHECKING:
 class CurriculumController:
     """处理: 课表骨架 / lesson 详情 / 后台预生成 / 例题判分 / 跳代码 / 切 chat."""
 
-    _MAX_CONCURRENT_PREFETCH = 5  # DeepSeek 并发上限, 实测安全 (>5 偶发 429)
+    _MAX_CONCURRENT_PREFETCH = 2  # 当前课 + 下一课，避免后台生成挤占用户请求
     _MAX_RETRY_PER_LESSON = 5     # Task C: 答错重出同型题, 每节课最多 5 次
 
     def __init__(self, mw: "MainWindow"):
@@ -136,7 +136,7 @@ class CurriculumController:
         self._persist_game_state(lesson_id, "observing", support_level=support_level)
         self._show_teacher_event("lesson_opened", support_level=support_level)
         self.kick_lesson_detail(lesson_id, prefetch=False)
-        self.prefetch_ahead(lesson_id, count=5)
+        self.prefetch_ahead(lesson_id, count=1)
 
     def kick_lesson_detail(self, lesson_id: str, *, prefetch: bool) -> None:
         """统一 lesson 详情调度. prefetch=True 时静默生成不刷 UI."""
@@ -203,7 +203,7 @@ class CurriculumController:
                 "prefetch 完成: {}, content_len={}",
                 lesson_id, len(detail.content_md or ""),
             )
-            self.prefetch_ahead(lesson_id, count=2)
+            self.prefetch_ahead(lesson_id, count=1)
             return
         # Task A: 用户主动点了这个 lesson, 但可能已经切走 — 完成时再判断一次
         if lesson_id == mw._current_lesson_id:
@@ -213,7 +213,7 @@ class CurriculumController:
                 "lesson {} 生成完成但用户已切到 {}, 静默缓存",
                 lesson_id, mw._current_lesson_id,
             )
-        self.prefetch_ahead(lesson_id, count=5)
+        self.prefetch_ahead(lesson_id, count=1)
 
     def on_lesson_detail_err(self, lesson_id: str, err: str) -> None:
         mw = self._mw
@@ -474,6 +474,16 @@ class CurriculumController:
         if detail is None:
             logger.warning("on_retry_ok: lesson {} 没有 detail, 丢弃 new_exercise", lesson_id)
             return
+        idx_text = lesson_key.split("#", 1)[1] if "#" in lesson_key else "0"
+        try:
+            source_index = int(idx_text)
+        except ValueError:
+            source_index = 0
+        exercises = detail.exercises or ([detail.exercise] if detail.exercise else [])
+        if 0 <= source_index < len(exercises):
+            parent = exercises[source_index]
+            inherited = getattr(parent, "repair_for", None)
+            new_exercise.repair_for = source_index if inherited is None else inherited
         # append 到 exercises 列表
         try:
             detail.exercises.append(new_exercise)

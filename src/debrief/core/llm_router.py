@@ -8,6 +8,7 @@
 """
 from __future__ import annotations
 
+import asyncio
 import os
 from dataclasses import dataclass
 from typing import AsyncIterator
@@ -88,6 +89,7 @@ class LLMRouter:
             "stream": True,
             "max_tokens": max_tokens if max_tokens is not None else self.config.max_tokens,
             "temperature": temperature if temperature is not None else self.config.temperature,
+            "timeout": float(os.environ.get("DEBRIEF_LLM_TIMEOUT", "60")),
         }
         if self.config.api_key:
             kwargs["api_key"] = self.config.api_key
@@ -99,11 +101,19 @@ class LLMRouter:
         if extra:
             kwargs["extra_body"] = extra
 
-        response = await litellm.acompletion(**kwargs)
-        async for chunk in response:
-            try:
-                delta = chunk.choices[0].delta.content
-            except (AttributeError, IndexError):
-                delta = None
-            if delta:
-                yield delta
+        timeout_s = float(kwargs["timeout"])
+        response = None
+        try:
+            async with asyncio.timeout(timeout_s):
+                response = await litellm.acompletion(**kwargs)
+                async for chunk in response:
+                    try:
+                        delta = chunk.choices[0].delta.content
+                    except (AttributeError, IndexError):
+                        delta = None
+                    if delta:
+                        yield delta
+        finally:
+            close = getattr(response, "aclose", None)
+            if callable(close):
+                await close()

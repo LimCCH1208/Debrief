@@ -511,25 +511,51 @@ def main() -> None:
     render(app, knowledge, "03-concept-segments.png", (1400, 850), close=False)
     render(app, knowledge, "03b-concept-narrow.png", (1040, 760))
 
+    replay_rows = [
+        {"d": "2026-07-05", "mc": 8, "sc": 2, "has_summary": True},
+        {"d": "2026-07-06", "mc": 18, "sc": 3, "has_summary": False},
+        {"d": "2026-07-08", "mc": 30, "sc": 4, "has_summary": True},
+        {"d": "2026-07-09", "mc": 12, "sc": 2, "has_summary": True},
+    ]
+    replay_concepts = [
+        {"id": 1, "name": "build_route", "file_path": "app.py", "kind": "function"},
+        {"id": 2, "name": "read_history", "file_path": "app.py", "kind": "call"},
+        {"id": 3, "name": "await", "file_path": "app.py", "kind": "async"},
+        {"id": 4, "name": "ReplayRoute", "file_path": "routes.py", "kind": "class"},
+        {"id": 5, "name": "from_trace", "file_path": "routes.py", "kind": "function"},
+        {"id": 6, "name": "EvidenceIndex", "file_path": "evidence.py", "kind": "class"},
+        {"id": 7, "name": "bind_line", "file_path": "evidence.py", "kind": "call"},
+        {"id": 8, "name": "ConceptDebt", "file_path": "concepts.py", "kind": "class"},
+        {"id": 9, "name": "extract_ast", "file_path": "concepts.py", "kind": "function"},
+        {"id": 10, "name": "asyncio.gather", "file_path": "workers.py", "kind": "async"},
+        {"id": 11, "name": "Curriculum", "file_path": "curriculum.py", "kind": "class"},
+        {"id": 12, "name": "generate_lesson", "file_path": "curriculum.py", "kind": "function"},
+        {"id": 13, "name": "LLMRouter", "file_path": "router.py", "kind": "class"},
+        {"id": 14, "name": "stream_reply", "file_path": "router.py", "kind": "async"},
+        {"id": 15, "name": "pytest", "file_path": "test_routes.py", "kind": "import"},
+        {"id": 16, "name": "test_replay", "file_path": "test_routes.py", "kind": "function"},
+    ]
+    replay_evidence = {
+        "2026-07-05": [{"file_path": "app.py"}, {"file_path": "routes.py"}],
+        "2026-07-06": [{"file_path": "evidence.py"}, {"file_path": "concepts.py"}],
+        "2026-07-08": [{"file_path": "workers.py"}, {"file_path": "curriculum.py"}, {"file_path": "router.py"}],
+        "2026-07-09": [{"file_path": "test_routes.py"}, {"file_path": "app.py"}],
+    }
     calendar = CalendarPanel()
     calendar.set_activity(
-        [
-            {"d": "2026-07-05", "mc": 8, "sc": 2, "has_summary": True},
-            {"d": "2026-07-06", "mc": 18, "sc": 3, "has_summary": False},
-            {"d": "2026-07-08", "mc": 30, "sc": 4, "has_summary": True},
-            {"d": "2026-07-09", "mc": 12, "sc": 2, "has_summary": True},
-        ]
+        replay_rows,
+        concepts=replay_concepts,
+        evidence_by_day=replay_evidence,
+        project_name="debrief-core",
     )
     render(app, calendar, "04-calendar.png", (1180, 720), close=False, capture_mode="grab")
     render(app, calendar, "04b-calendar-narrow.png", (900, 680), capture_mode="grab")
     calendar_focus = CalendarPanel()
     calendar_focus.set_activity(
-        [
-            {"d": "2026-07-05", "mc": 8, "sc": 2, "has_summary": True},
-            {"d": "2026-07-06", "mc": 18, "sc": 3, "has_summary": False},
-            {"d": "2026-07-08", "mc": 30, "sc": 4, "has_summary": True},
-            {"d": "2026-07-09", "mc": 12, "sc": 2, "has_summary": True},
-        ]
+        replay_rows,
+        concepts=replay_concepts,
+        evidence_by_day=replay_evidence,
+        project_name="debrief-core",
     )
     calendar_focus._knowledge_tree.focus_node("day:2026-07-08")
     focus_node = calendar_focus._knowledge_tree._nodes["day:2026-07-08"]

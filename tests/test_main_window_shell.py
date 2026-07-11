@@ -351,6 +351,29 @@ def test_main_window_refreshes_router_when_saved_model_link_changes(monkeypatch,
         window.close()
 
 
+def test_main_window_public_import_entry_delegates_to_controller(monkeypatch, tmp_path) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.data.config_store import ConfigManager
+    from debrief.data.db import DB
+    from debrief.ui.main_window import MainWindow
+
+    monkeypatch.setattr(MainWindow, "_refresh_agents", lambda self: None)
+    app = QApplication.instance() or QApplication([])
+    window = MainWindow(ConfigManager(tmp_path / "config.json"), DB(tmp_path / "debrief.sqlite3"))
+    imported = []
+    window._import_ctrl.import_project = imported.append
+
+    try:
+        project = tmp_path / "project"
+        window.import_project(project)
+        assert imported == [project]
+    finally:
+        window.close()
+
+
 def test_main_window_stops_visual_timers_on_hidden_routes(monkeypatch, tmp_path) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     monkeypatch.setenv("DEBRIEF_REDUCE_MOTION", "0")

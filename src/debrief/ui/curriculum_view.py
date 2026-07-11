@@ -45,6 +45,30 @@ _NODE_STATE_STYLE = {
 }
 
 
+def _exercise_chain_complete(exercises: list) -> bool:
+    """Treat a correct repair as resolving its original failed checkpoint."""
+    if not exercises or any(getattr(exercise, "grade", "") not in {"correct", "partial", "wrong"} for exercise in exercises):
+        return False
+    has_repair_links = any(getattr(exercise, "repair_for", None) is not None for exercise in exercises)
+    if not has_repair_links:
+        # Legacy caches predate repair_for. Retries were appended in order, so a
+        # fully answered chain ending in success is the only recoverable signal.
+        return getattr(exercises[-1], "grade", "") == "correct"
+    for index, exercise in enumerate(exercises):
+        if getattr(exercise, "repair_for", None) is not None:
+            continue
+        if getattr(exercise, "grade", "") == "correct":
+            continue
+        if any(
+            getattr(candidate, "repair_for", None) == index
+            and getattr(candidate, "grade", "") == "correct"
+            for candidate in exercises
+        ):
+            continue
+        return False
+    return True
+
+
 class _TeacherPresenceCue(QFrame):
     """Compact event-driven teacher cue; deliberately has no idle loop."""
 
@@ -2855,7 +2879,7 @@ class CurriculumView(QWidget):
         detail = self._curriculum.details.get(lesson_id)
         if detail is not None:
             exercises = detail.exercises or ([detail.exercise] if detail.exercise else [])
-            if exercises and any(exercise.grade != "correct" for exercise in exercises):
+            if exercises and not _exercise_chain_complete(exercises):
                 self._lesson_page.show_retry_capped(
                     "先完成当前节点的全部练习，再把这条知识路径归档。"
                 )

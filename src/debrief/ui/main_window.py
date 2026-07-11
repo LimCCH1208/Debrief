@@ -350,6 +350,10 @@ class MainWindow(QMainWindow):
 
     # ------------------ UI 构造 ------------------
 
+    def import_project(self, path: Path) -> None:
+        """Import through the same controller used by drag and agent entry points."""
+        self._import_ctrl.import_project(path)
+
     def _build_split_view(self) -> QWidget:
         wrap = QWidget()
         v = QVBoxLayout(wrap)
@@ -626,6 +630,9 @@ class MainWindow(QMainWindow):
 
     def _kick_off_tagline_worker(self) -> None:
         """收集所有项目路径, 跳掉已缓存的, 剩下喂给 TaglineWorker."""
+        if self._project_id is not None or self._import_ctrl._pending_import_root is not None:
+            logger.info("项目复盘已进入关键路径，跳过后台 tagline 生成")
+            return
         if self._tagline_worker and self._tagline_worker.isRunning():
             return
         cached = project_namer.load_cache()
@@ -648,10 +655,21 @@ class MainWindow(QMainWindow):
         self._agent_view.apply_taglines({path: tagline})
 
     def shutdown_startup_workers(self, wait_ms: int = 5000) -> bool:
-        """Cancel startup workers before Qt releases their QThread objects."""
-        workers = (self._agent_scan_worker, self._tagline_worker)
+        """Cancel every active worker before Qt releases its QThread object."""
+        workers = [
+            self._agent_scan_worker,
+            self._tagline_worker,
+            self._import_worker,
+            self._debt_worker,
+            self._curriculum_worker,
+            getattr(self, "_last_daily_worker", None),
+            *self._lesson_workers.values(),
+            *self._grade_workers.values(),
+            *self._curriculum_ctrl._retry_workers.values(),
+        ]
+        workers = list(dict.fromkeys(worker for worker in workers if worker is not None))
         for worker in workers:
-            if worker is None or not worker.isRunning():
+            if not worker.isRunning():
                 continue
             request_stop = getattr(worker, "request_stop", None)
             if callable(request_stop):
@@ -661,7 +679,7 @@ class MainWindow(QMainWindow):
 
         all_stopped = True
         for worker in workers:
-            if worker is not None and worker.isRunning() and not worker.wait(wait_ms):
+            if worker.isRunning() and not worker.wait(wait_ms):
                 logger.warning("{} 未在退出时限内停止", type(worker).__name__)
                 all_stopped = False
         return all_stopped
@@ -733,7 +751,21 @@ class MainWindow(QMainWindow):
             self._calendar_panel.day_clicked.connect(lambda d: self._show_day_summary(d, self))
             self._stack.addWidget(self._calendar_panel)
         rows = self._db.list_active_days(self._project_id)
-        self._calendar_panel.set_activity(rows)
+        concepts = self._db.list_concepts(self._project_id) if self._project_id is not None else []
+        evidence_by_day = {
+            str(row.get("d") or ""): self._db.get_messages_for_day(
+                self._project_id, str(row.get("d") or ""), limit=80,
+            )
+            for row in rows
+            if row.get("d")
+        }
+        project_name = self._project_root.name if self._project_root is not None else ""
+        self._calendar_panel.set_activity(
+            rows,
+            concepts=concepts,
+            evidence_by_day=evidence_by_day,
+            project_name=project_name,
+        )
         self._status_label.setText("复盘轨迹已更新。点一个日期查看当天总结。")
         self._show_page(self._calendar_panel)
 

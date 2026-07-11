@@ -106,7 +106,7 @@ def main() -> int:
     if args.import_path:
         target = Path(args.import_path).resolve()
         # 延迟 200ms 让窗口先 paint, 再触发导入
-        QTimer.singleShot(200, lambda: win._import_project(target))
+        QTimer.singleShot(200, lambda: win.import_project(target))
 
     try:
         return app.exec()

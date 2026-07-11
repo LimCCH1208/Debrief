@@ -25,6 +25,7 @@ from PySide6.QtGui import (
     QFont,
     QFontMetrics,
     QKeyEvent,
+    QKeySequence,
     QLinearGradient,
     QPainter,
     QPen,
@@ -822,6 +823,13 @@ class CodeEditor(QPlainTextEdit):
         key = event.key()
         mods = event.modifiers()
 
+        if event.matches(QKeySequence.StandardKey.SelectAll) or (
+            key == Qt.Key.Key_A
+            and mods & (Qt.KeyboardModifier.MetaModifier | Qt.KeyboardModifier.ControlModifier)
+        ):
+            self.selectAll()
+            return
+
         # Ctrl + / 切换行注释
         if mods & Qt.KeyboardModifier.ControlModifier and event.text() == "/":
             self._toggle_line_comment()
@@ -844,12 +852,13 @@ class CodeEditor(QPlainTextEdit):
             return
 
         # 输入开括号 → 自动补闭括号 (VSCode 风)
-        if event.text() in _BRACE_OPEN:
-            self._insert_brace_pair(event.text())
+        typed = event.text()
+        if typed and typed in _BRACE_OPEN:
+            self._insert_brace_pair(typed)
             return
         # 引号自动配对
-        if event.text() in ("'", '"'):
-            self._insert_quote_pair(event.text())
+        if typed in ("'", '"'):
+            self._insert_quote_pair(typed)
             return
 
         super().keyPressEvent(event)

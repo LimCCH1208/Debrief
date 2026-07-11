@@ -137,7 +137,7 @@ def test_calendar_panel_updates_replay_signal(monkeypatch) -> None:
         assert day_node.pos() != original
         panel._knowledge_tree.focus_node("day:2026-07-03")
         assert panel._knowledge_tree.is_emphasized("evidence:2026-07-03")
-        assert not panel._knowledge_tree.is_emphasized("evidence:2026-07-02")
+        assert panel._knowledge_tree.is_emphasized("evidence:2026-07-02")
         assert panel._recent_ledger.accessibleName() == "近期复盘记录带"
         assert panel._recent_ledger.uses_segment_endpoint_language()
         assert panel._recent_ledger.uses_pixel_dates()
@@ -199,6 +199,47 @@ def test_calendar_panel_empty_history_uses_replay_trail_state(monkeypatch) -> No
         assert "打开项目并完成一次代码复盘" in labels
     finally:
         panel.close()
+
+
+def test_replay_tree_builds_dense_semantic_canopy(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.calendar_panel import ReplayKnowledgeTree
+
+    app = QApplication.instance() or QApplication([])
+    tree = ReplayKnowledgeTree()
+    rows = [
+        {"d": "2026-07-02", "mc": 8, "sc": 2, "has_summary": True},
+        {"d": "2026-07-03", "mc": 12, "sc": 3, "has_summary": False},
+    ]
+    concepts = [
+        {"id": 1, "name": "build_route", "file_path": "app.py", "kind": "function"},
+        {"id": 2, "name": "read_history", "file_path": "app.py", "kind": "call"},
+        {"id": 3, "name": "await", "file_path": "worker.py", "kind": "async"},
+        {"id": 4, "name": "ReplayRoute", "file_path": "routes.py", "kind": "class"},
+    ]
+    evidence = {
+        "2026-07-02": [{"file_path": "app.py"}],
+        "2026-07-03": [{"file_path": "worker.py"}, {"file_path": "routes.py"}],
+    }
+    tree.set_activity(
+        rows,
+        concepts=concepts,
+        evidence_by_day=evidence,
+        project_name="debrief-core",
+    )
+
+    try:
+        assert tree._nodes["root"].label == "debrief-core"
+        assert len(tree._nodes) >= 13
+        assert len(tree._links) > len(tree._nodes)
+        assert ("day:2026-07-03", "file:worker.py") in tree._links
+        tree.focus_node("concept:3")
+        assert tree.is_emphasized("file:worker.py")
+        assert tree._focus_animation.state() == tree._focus_animation.State.Running
+    finally:
+        tree.close()
 
 
 def test_calendar_panel_empty_history_respects_reduce_motion(monkeypatch) -> None:
@@ -417,7 +458,7 @@ def test_calendar_panel_source_ports_do_not_use_round_glow_language() -> None:
     assert "uses_twinkling_star_specks" in source
     assert "uses_rotating_wire_geometry" in source
     assert "uses_quiet_replay_history_workspace" in source
-    assert "把日期、代码证据和学习结果长成一棵可追溯的复盘树" in source
+    assert "让代码证据、概念和复盘日期在同一棵知识树里显出关联" in source
     assert "可拖拽复盘知识树" in source
     assert 'self.setAccessibleName("复盘轨迹页面")' in source
     assert "把 AI 复盘沉淀成日期、证据片段与学习节奏" not in source

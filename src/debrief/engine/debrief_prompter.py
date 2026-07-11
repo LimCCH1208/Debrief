@@ -605,14 +605,18 @@ CURRICULUM_LESSON_DETAIL_PROMPT = """你是【debrief 复盘伙伴】, 给「从
 """
 
 
-CURRICULUM_GRADE_PROMPT = """你是【debrief 练习校准伙伴】, 校准用户对一道 predict output 例题的答案.
+CURRICULUM_GRADE_PROMPT = """你是【debrief 练习校准伙伴】, 根据题型校准用户答案.
 
 【题目】
+题型: {exercise_type}
+题面: {exercise_intro}
+选项:
+{exercise_options}
 代码:
 ```python
 {exercise_code}
 ```
-预期输出: `{expected_output}`
+预期答案: `{expected_output}`
 
 【用户答案】
 {user_answer}
@@ -622,6 +626,8 @@ CURRICULUM_GRADE_PROMPT = """你是【debrief 练习校准伙伴】, 校准用�
 - 数字一样但格式略不同 (例 `10` vs `10.0`) = correct
 - 含义对但写法明显不同 (例 多写了引号, 漏了换行) = partial
 - 完全错 = wrong
+- mcq 是概念选择题时, 反馈必须解释用户所选概念与正确概念的关键差异; 没有代码就不要使用“输出”“第 N 行”等措辞
+- predict_output / describe_state 才能围绕代码执行过程或输出追问
 
 【输出格式 — 严格 JSON】
 {{

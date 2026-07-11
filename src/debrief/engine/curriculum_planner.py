@@ -13,6 +13,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import sys
 from dataclasses import asdict, dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -46,6 +47,7 @@ class Exercise:
     user_answer: str = ""
     grade: str = ""  # "correct" / "partial" / "wrong" / ""
     feedback: str = ""
+    repair_for: int | None = None
 
 
 @dataclass
@@ -156,7 +158,15 @@ class Curriculum:
 # =============== 缓存路径 ===============
 
 def _appdata() -> Path:
-    p = Path(os.environ.get("APPDATA") or Path.home()) / "debrief"
+    override = os.environ.get("DEBRIEF_DATA_DIR")
+    if override:
+        p = Path(override).expanduser() / "curriculum"
+    elif os.name == "nt":
+        p = Path(os.environ.get("APPDATA") or Path.home()) / "debrief"
+    elif sys.platform == "darwin":
+        p = Path.home() / "Library" / "Application Support" / "debrief" / "curriculum"
+    else:
+        p = Path(os.environ.get("XDG_DATA_HOME") or (Path.home() / ".local" / "share")) / "debrief" / "curriculum"
     p.mkdir(parents=True, exist_ok=True)
     return p
 
@@ -1168,6 +1178,9 @@ async def grade_exercise(
         )
 
     prompt = debrief_prompter.CURRICULUM_GRADE_PROMPT.format(
+        exercise_type=exercise.type,
+        exercise_intro=exercise.intro,
+        exercise_options="\n".join(exercise.options) or "(无)",
         exercise_code=exercise.code,
         expected_output=ea,
         user_answer=ua,

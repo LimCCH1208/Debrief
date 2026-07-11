@@ -113,3 +113,25 @@ def test_code_editor_micro_motion_respects_reduce_motion(monkeypatch) -> None:
         assert round(editor._ambient_phase, 2) == 0.73
     finally:
         editor.close()
+
+
+def test_code_editor_meta_a_selects_all_without_brace_crash(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.code_editor import CodeEditor
+
+    app = QApplication.instance() or QApplication([])
+    editor = CodeEditor()
+    editor.setPlainText("print('review')")
+    editor.show()
+    editor.setFocus()
+    app.processEvents()
+
+    try:
+        QTest.keyClick(editor, Qt.Key.Key_A, Qt.KeyboardModifier.MetaModifier)
+        assert editor.textCursor().selectedText() == "print('review')"
+    finally:
+        editor.close()
