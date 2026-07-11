@@ -16,7 +16,7 @@ _AUDIT_RUNTIME = Path("/private/tmp/debrief-ui-audit")
 os.environ.setdefault("APPDATA", str(_AUDIT_RUNTIME))
 os.environ.setdefault("DEBRIEF_DATA_DIR", str(_AUDIT_RUNTIME / "app-data"))
 
-from PySide6.QtCore import QEvent, Qt
+from PySide6.QtCore import QEvent, QPointF, Qt
 from PySide6.QtGui import QColor, QPixmap
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QWidget
@@ -54,7 +54,7 @@ from debrief.ui.teacher_celebration import TeacherCelebrationOverlay
 from debrief.ui.thinking_indicator import ThinkingIndicator
 
 
-OUTPUT = Path("tools/test_reports/ui_audit/2026-07-11-gameful-route")
+OUTPUT = Path("tools/test_reports/ui_audit/2026-07-11-readability-golden-tree")
 _RETAINED_WIDGETS: list[QWidget] = []
 
 
@@ -522,6 +522,19 @@ def main() -> None:
     )
     render(app, calendar, "04-calendar.png", (1180, 720), close=False, capture_mode="grab")
     render(app, calendar, "04b-calendar-narrow.png", (900, 680), capture_mode="grab")
+    calendar_focus = CalendarPanel()
+    calendar_focus.set_activity(
+        [
+            {"d": "2026-07-05", "mc": 8, "sc": 2, "has_summary": True},
+            {"d": "2026-07-06", "mc": 18, "sc": 3, "has_summary": False},
+            {"d": "2026-07-08", "mc": 30, "sc": 4, "has_summary": True},
+            {"d": "2026-07-09", "mc": 12, "sc": 2, "has_summary": True},
+        ]
+    )
+    calendar_focus._knowledge_tree.focus_node("day:2026-07-08")
+    focus_node = calendar_focus._knowledge_tree._nodes["day:2026-07-08"]
+    focus_node.setPos(focus_node.pos() + QPointF(46, -18))
+    render(app, calendar_focus, "04c-calendar-drag-focus.png", (1180, 720), capture_mode="grab")
 
     with TemporaryDirectory() as project_dir:
         project = Path(project_dir)

@@ -1,9 +1,8 @@
-"""日历热力图 (GitHub contribution style) + 点击某天弹总结。
+"""Interactive replay knowledge tree plus date-ledger summaries.
 
-自绘 QWidget, 不依赖任何第三方日历库:
-- 12 列 × 7 行 = 一年的格子 (每列一周, 每行一天)
-- 颜色深度按当天 messages_count 分级 (0 / 1-5 / 6-20 / 21+)
-- 点格子 → 弹出 dialog 显示当天 summary (若没生成就调 LLM 生成)
+The primary surface is a low-power QGraphicsScene: draggable date/evidence
+endpoints redraw only while manipulated. The compact calendar model remains as
+the date-index compatibility layer for existing summaries and tests.
 """
 from __future__ import annotations
 
@@ -13,9 +12,13 @@ from datetime import date, datetime, timedelta
 from typing import Callable
 
 from PySide6.QtCore import QPointF, QRect, QRectF, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QBrush, QColor, QFont, QLinearGradient, QMouseEvent, QPainter, QPainterPath, QPen
+from PySide6.QtGui import (
+    QBrush, QColor, QFont, QLinearGradient, QMouseEvent, QPainter,
+    QPainterPath, QPen, QRadialGradient,
+)
 from PySide6.QtWidgets import (
-    QDialog, QFrame, QHBoxLayout, QLabel, QPushButton, QTextBrowser, QVBoxLayout, QWidget,
+    QDialog, QFrame, QGraphicsItem, QGraphicsObject, QGraphicsScene, QGraphicsView, QHBoxLayout,
+    QLabel, QPushButton, QTextBrowser, QVBoxLayout, QWidget,
 )
 
 from ..core.model_catalog import model_display_name
@@ -1961,6 +1964,254 @@ class _RecentReplayLedger(QFrame):
         painter.end()
 
 
+_TREE_GOLD = QColor("#D8BC63")
+_TREE_GOLD_LIGHT = QColor("#F1E5A5")
+_TREE_GOLD_DIM = QColor("#776635")
+
+
+class _ReplayTreeNode(QGraphicsObject):
+    """One draggable replay-memory endpoint."""
+
+    def __init__(
+        self,
+        graph: "ReplayKnowledgeTree",
+        key: str,
+        label: str,
+        kind: str,
+        day: str = "",
+    ):
+        super().__init__()
+        self._graph = graph
+        self.key = key
+        self.label = label
+        self.kind = kind
+        self.day = day
+        self._press_scene_pos = QPointF()
+        self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsMovable, True)
+        self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsFocusable, True)
+        self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemSendsGeometryChanges, True)
+        self.setAcceptHoverEvents(True)
+        self.setCursor(Qt.CursorShape.OpenHandCursor)
+        self.setToolTip(label)
+
+    def boundingRect(self) -> QRectF:  # noqa: N802 - Qt override
+        width = 178.0 if self.kind == "day" else 146.0 if self.kind == "root" else 118.0
+        return QRectF(-width / 2, -22, width, 44)
+
+    def itemChange(self, change, value):  # noqa: N802 - Qt override
+        if change == QGraphicsItem.GraphicsItemChange.ItemPositionChange and self.scene():
+            point = value
+            bounds = self.scene().sceneRect().adjusted(26, 24, -26, -24)
+            return QPointF(
+                max(bounds.left(), min(bounds.right(), point.x())),
+                max(bounds.top(), min(bounds.bottom(), point.y())),
+            )
+        if change == QGraphicsItem.GraphicsItemChange.ItemPositionHasChanged:
+            self._graph._node_moved()
+        return super().itemChange(change, value)
+
+    def mousePressEvent(self, event):  # noqa: N802 - Qt override
+        self._press_scene_pos = event.scenePos()
+        self.setCursor(Qt.CursorShape.ClosedHandCursor)
+        self._graph.focus_node(self.key)
+        super().mousePressEvent(event)
+
+    def mouseReleaseEvent(self, event):  # noqa: N802 - Qt override
+        moved = (event.scenePos() - self._press_scene_pos).manhattanLength()
+        self.setCursor(Qt.CursorShape.OpenHandCursor)
+        super().mouseReleaseEvent(event)
+        if self.day and moved < 5:
+            self._graph.day_clicked.emit(self.day)
+
+    def hoverEnterEvent(self, event):  # noqa: N802 - Qt override
+        self._graph.focus_node(self.key)
+        self.update()
+        super().hoverEnterEvent(event)
+
+    def hoverLeaveEvent(self, event):  # noqa: N802 - Qt override
+        self.update()
+        super().hoverLeaveEvent(event)
+
+    def paint(self, painter, option, widget=None):  # noqa: N802 - Qt override
+        focused = self._graph.is_emphasized(self.key)
+        muted = self._graph.has_focus() and not focused
+        if self.kind == "root":
+            radius = 13.0
+        elif self.kind == "day":
+            radius = 8.5
+        else:
+            radius = 5.5
+        center = QPointF(0, 0)
+
+        halo = QRadialGradient(center, radius * 3.2)
+        halo.setColorAt(0.0, QColor(245, 223, 139, 70 if focused else 28))
+        halo.setColorAt(0.45, QColor(216, 188, 99, 20 if focused else 7))
+        halo.setColorAt(1.0, QColor(216, 188, 99, 0))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QBrush(halo))
+        painter.drawEllipse(center, radius * 3.2, radius * 3.2)
+
+        fill = QColor(_TREE_GOLD_LIGHT if focused else _TREE_GOLD)
+        fill.setAlpha(52 if muted else 236 if focused else 170)
+        painter.setBrush(fill)
+        edge = QColor(_TREE_GOLD_LIGHT)
+        edge.setAlpha(28 if muted else 210 if focused else 92)
+        painter.setPen(QPen(edge, 1.0 if focused else 0.65))
+        painter.drawEllipse(center, radius, radius)
+        if focused:
+            painter.setBrush(QColor(255, 246, 196, 210))
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.drawEllipse(center, 2.1, 2.1)
+
+        font = QFont(theme.FONT_UI.split(",")[0].strip(' "'))
+        font.setPointSize(12 if self.kind in {"root", "day"} else 10)
+        font.setWeight(QFont.Weight.DemiBold if self.kind in {"root", "day"} else QFont.Weight.Normal)
+        painter.setFont(font)
+        text_color = QColor(theme.FG if focused else "#CFC7A8")
+        text_color.setAlpha(44 if muted else 238 if focused else 156)
+        painter.setPen(text_color)
+        text_rect = self.boundingRect().adjusted(4, radius + 5, -4, 0)
+        painter.drawText(text_rect, Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop, self.label)
+
+
+class ReplayKnowledgeTree(QGraphicsView):
+    """Low-power draggable knowledge tree for replay history."""
+
+    day_clicked = Signal(str)
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._scene = QGraphicsScene(self)
+        self.setScene(self._scene)
+        self._nodes: dict[str, _ReplayTreeNode] = {}
+        self._links: list[tuple[str, str]] = []
+        self._focused_key = ""
+        self.setAccessibleName("可拖拽复盘知识树")
+        self.setAccessibleDescription("拖动端点查看关联路径；点击日期端点打开当日复盘")
+        self.setMinimumHeight(286)
+        self.setMaximumHeight(342)
+        self.setFrameShape(QFrame.Shape.NoFrame)
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        self.setViewportUpdateMode(QGraphicsView.ViewportUpdateMode.FullViewportUpdate)
+        self.setBackgroundBrush(QColor(theme.WORKSPACE_BG))
+        self.setStyleSheet("QGraphicsView { background: transparent; border: none; }")
+        self._scene.setSceneRect(0, 0, 1000, 320)
+
+    def set_activity(self, rows: list[dict]) -> None:
+        self._scene.clear()
+        self._nodes.clear()
+        self._links.clear()
+        self._focused_key = ""
+        active = sorted(
+            (row for row in rows if int(row.get("mc", 0) or 0) > 0),
+            key=lambda row: str(row.get("d") or ""),
+            reverse=True,
+        )[:4]
+        self._add_node("root", "复盘记忆", "root", QPointF(500, 274))
+        if not active:
+            self.viewport().update()
+            return
+        spacing = 760 / max(1, len(active) - 1) if len(active) > 1 else 0
+        start_x = 120 if len(active) > 1 else 500
+        for index, row in enumerate(reversed(active)):
+            day = str(row.get("d") or "")
+            x = start_x + index * spacing
+            day_key = f"day:{day}"
+            self._add_node(day_key, day[5:] if len(day) >= 10 else day, "day", QPointF(x, 166), day)
+            self._links.append(("root", day_key))
+            leaves = (
+                (f"evidence:{day}", f"{int(row.get('mc', 0) or 0)} 条证据"),
+                (f"session:{day}", f"{int(row.get('sc', 0) or 0)} 个段落"),
+                (f"summary:{day}", "总结已生成" if row.get("has_summary") else "总结待生成"),
+            )
+            for leaf_index, (key, label) in enumerate(leaves):
+                leaf_x = x + (leaf_index - 1) * 62
+                leaf_y = 62 + (leaf_index % 2) * 13
+                self._add_node(key, label, "leaf", QPointF(leaf_x, leaf_y), day)
+                self._links.append((day_key, key))
+        self.viewport().update()
+
+    def _add_node(self, key: str, label: str, kind: str, point: QPointF, day: str = "") -> None:
+        node = _ReplayTreeNode(self, key, label, kind, day)
+        self._scene.addItem(node)
+        node.setPos(point)
+        self._nodes[key] = node
+
+    def _node_moved(self) -> None:
+        self.viewport().update()
+
+    def focus_node(self, key: str) -> None:
+        self._focused_key = key if key in self._nodes else ""
+        for node in self._nodes.values():
+            node.update()
+        self.viewport().update()
+
+    def clear_focus(self) -> None:
+        self.focus_node("")
+
+    def has_focus(self) -> bool:
+        return bool(self._focused_key)
+
+    def connected_keys(self, key: str) -> set[str]:
+        connected = {key}
+        for left, right in self._links:
+            if left == key:
+                connected.add(right)
+            elif right == key:
+                connected.add(left)
+        return connected
+
+    def is_emphasized(self, key: str) -> bool:
+        return not self._focused_key or key in self.connected_keys(self._focused_key)
+
+    def uses_drag_focus_interaction(self) -> bool:
+        return True
+
+    def uses_continuous_animation(self) -> bool:
+        return False
+
+    def drawBackground(self, painter, rect):  # noqa: N802 - Qt override
+        painter.fillRect(rect, QColor(theme.WORKSPACE_BG))
+        center_x = self._scene.sceneRect().center().x()
+        canopy = QRadialGradient(QPointF(center_x, 112), 380)
+        canopy.setColorAt(0.0, QColor(216, 188, 99, 18))
+        canopy.setColorAt(0.56, QColor(145, 116, 52, 5))
+        canopy.setColorAt(1.0, QColor(0, 0, 0, 0))
+        painter.fillRect(self._scene.sceneRect(), QBrush(canopy))
+        for offset in (-250, -120, 0, 120, 250):
+            ray = QLinearGradient(center_x + offset, 8, center_x + offset * 0.28, 310)
+            ray.setColorAt(0.0, QColor(242, 224, 155, 0))
+            ray.setColorAt(0.45, QColor(242, 224, 155, 8 if offset == 0 else 3))
+            ray.setColorAt(1.0, QColor(216, 188, 99, 0))
+            painter.setPen(QPen(QBrush(ray), 0.7 if offset == 0 else 0.35))
+            painter.drawLine(QPointF(center_x + offset, 8), QPointF(center_x + offset * 0.28, 310))
+        for left, right in self._links:
+            source = self._nodes.get(left)
+            target = self._nodes.get(right)
+            if source is None or target is None:
+                continue
+            start = source.pos()
+            end = target.pos()
+            path = QPainterPath(start)
+            bend = (start.y() + end.y()) / 2
+            path.cubicTo(QPointF(start.x(), bend), QPointF(end.x(), bend), end)
+            focused = not self._focused_key or {left, right}.issubset(self.connected_keys(self._focused_key))
+            glow = QColor(_TREE_GOLD)
+            glow.setAlpha(42 if focused else 5)
+            painter.setPen(QPen(glow, 3.4 if focused else 1.2))
+            painter.drawPath(path)
+            line = QColor(_TREE_GOLD_LIGHT if focused else _TREE_GOLD_DIM)
+            line.setAlpha(188 if focused else 22)
+            painter.setPen(QPen(line, 1.0 if focused else 0.55))
+            painter.drawPath(path)
+
+    def resizeEvent(self, event):  # noqa: N802 - Qt override
+        super().resizeEvent(event)
+        self.fitInView(self._scene.sceneRect(), Qt.AspectRatioMode.KeepAspectRatio)
+
+
 class CalendarPanel(QWidget):
     """日历视图 = 标题 + 热力图 + 提示行"""
     day_clicked = Signal(str)
@@ -1982,14 +2233,14 @@ class CalendarPanel(QWidget):
         title_box = QVBoxLayout()
         title_box.setContentsMargins(0, 0, 0, 0)
         title_box.setSpacing(4)
-        self._pixel_eyebrow = _PixelLabel("REPLAY CALENDAR", scale=1, color=theme.FG_FAINT)
+        self._pixel_eyebrow = _PixelLabel("REPLAY TREE", scale=1, color=theme.FG_FAINT)
         title_box.addWidget(self._pixel_eyebrow, 0, Qt.AlignmentFlag.AlignLeft)
         self._title = QLabel("复盘轨迹")
         self._title.setStyleSheet(
             f"color: {theme.FG}; font-size: 22px; font-weight: 650; "
             f"font-family: {theme.FONT_UI}; background: transparent;"
         )
-        subtitle = QLabel("把每次复盘沉淀为日期、代码证据与学习节奏")
+        subtitle = QLabel("把日期、代码证据和学习结果长成一棵可追溯的复盘树")
         subtitle.setStyleSheet(f"background: transparent; color: {theme.FG_DIM}; font-size: 12px;")
         title_box.addWidget(self._title)
         title_box.addWidget(subtitle)
@@ -2026,11 +2277,17 @@ class CalendarPanel(QWidget):
         trail_layout.setContentsMargins(0, 0, 0, 0)
         trail_layout.setSpacing(10)
 
+        self._knowledge_tree = ReplayKnowledgeTree()
+        self._knowledge_tree.day_clicked.connect(self.day_clicked.emit)
+        trail_layout.addWidget(self._knowledge_tree, 1)
+
+        # Keep the calendar ledger model for compatibility and date hit-testing,
+        # while the draggable tree is now the primary replay-history surface.
         self._heatmap = HeatmapView()
         self._heatmap.day_clicked.connect(self.day_clicked.emit)
-        trail_layout.addWidget(self._heatmap)
+        self._heatmap.hide()
 
-        self._insight = QLabel("点一个日期查看当天复盘。圆点表示已生成当日总结。")
+        self._insight = QLabel("拖动端点查看关联路径；点击日期端点打开当天复盘。")
         self._insight.setWordWrap(True)
         self._insight.setContentsMargins(2, 0, 0, 0)
         self._insight.setStyleSheet(f"background: transparent; color: {theme.FG_FAINT}; font-size: 11px;")
@@ -2063,7 +2320,7 @@ class CalendarPanel(QWidget):
         return False
 
     def uses_pixel_title_language(self) -> bool:
-        return self._pixel_eyebrow.text() == "REPLAY CALENDAR"
+        return self._pixel_eyebrow.text() == "REPLAY TREE"
 
     def uses_quiet_replay_history_workspace(self) -> bool:
         return True
@@ -2181,6 +2438,7 @@ class CalendarPanel(QWidget):
 
     def set_activity(self, rows: list[dict]) -> None:
         self._heatmap.set_activity(rows)
+        self._knowledge_tree.set_activity(rows)
         self._recent_ledger.set_activity(rows)
         metrics = _calendar_metrics(rows)
         self._active_metric.set_value(str(metrics["active_days"]))
@@ -2214,7 +2472,7 @@ class CalendarPanel(QWidget):
             self._empty_tail.hide()
             self._insight.setText(
                 f"峰值复盘日 {metrics['peak_day']} · {metrics['peak_messages']} 条证据片段。"
-                " 点日期查看当日总结，圆点表示已生成。"
+                " 拖动端点聚焦关联路径，点击日期打开当日总结。"
             )
         else:
             self._streak_label.clear()

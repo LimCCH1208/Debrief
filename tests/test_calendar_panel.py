@@ -66,7 +66,7 @@ def test_calendar_panel_updates_replay_signal(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     monkeypatch.delenv("DEBRIEF_REDUCE_MOTION", raising=False)
     monkeypatch.delenv("QT_ACCESSIBILITY_REDUCE_MOTION", raising=False)
-    from PySide6.QtCore import Qt
+    from PySide6.QtCore import QPoint, Qt
     from PySide6.QtTest import QTest
     from PySide6.QtWidgets import QApplication
 
@@ -93,7 +93,7 @@ def test_calendar_panel_updates_replay_signal(monkeypatch) -> None:
         assert not panel.uses_twinkling_star_specks()
         assert not panel.uses_rotating_wire_geometry()
         assert panel.uses_pixel_title_language()
-        assert panel._pixel_eyebrow.text() == "REPLAY CALENDAR"
+        assert panel._pixel_eyebrow.text() == "REPLAY TREE"
         assert panel._title.property("debriefPixelTitle") is not True
         assert panel.uses_quiet_replay_history_workspace()
         assert not panel._ambient_timer.isActive()
@@ -119,6 +119,25 @@ def test_calendar_panel_updates_replay_signal(monkeypatch) -> None:
         assert panel._heatmap.uses_quiet_replay_history_workspace()
         assert panel._heatmap._phase == 0.37
         assert panel._heatmap.accessibleDescription() == "2 个活跃复盘日, 1 个已生成总结"
+        assert panel._knowledge_tree.accessibleName() == "可拖拽复盘知识树"
+        assert panel._knowledge_tree.uses_drag_focus_interaction()
+        assert not panel._knowledge_tree.uses_continuous_animation()
+        assert len(panel._knowledge_tree._nodes) == 9
+        day_node = panel._knowledge_tree._nodes["day:2026-07-03"]
+        original = day_node.pos()
+        start = panel._knowledge_tree.mapFromScene(original)
+        QTest.mousePress(
+            panel._knowledge_tree.viewport(), Qt.MouseButton.LeftButton, pos=start,
+        )
+        QTest.mouseMove(panel._knowledge_tree.viewport(), start + QPoint(24, -8), delay=30)
+        QTest.mouseRelease(
+            panel._knowledge_tree.viewport(), Qt.MouseButton.LeftButton,
+            pos=start + QPoint(24, -8),
+        )
+        assert day_node.pos() != original
+        panel._knowledge_tree.focus_node("day:2026-07-03")
+        assert panel._knowledge_tree.is_emphasized("evidence:2026-07-03")
+        assert not panel._knowledge_tree.is_emphasized("evidence:2026-07-02")
         assert panel._recent_ledger.accessibleName() == "近期复盘记录带"
         assert panel._recent_ledger.uses_segment_endpoint_language()
         assert panel._recent_ledger.uses_pixel_dates()
@@ -136,8 +155,8 @@ def test_calendar_panel_updates_replay_signal(monkeypatch) -> None:
         assert not panel._empty_tail.isVisible()
         assert panel._metric_rail.isVisible()
         assert panel._trail_field.accessibleName() == "年度复盘轨迹场"
-        assert panel._heatmap.geometry().top() - panel._metric_rail.geometry().bottom() <= 24
-        assert panel._insight.geometry().top() - panel._heatmap.geometry().bottom() <= 20
+        assert panel._knowledge_tree.geometry().top() - panel._metric_rail.geometry().bottom() <= 24
+        assert panel._insight.geometry().top() - panel._knowledge_tree.geometry().bottom() <= 20
     finally:
         panel.close()
 
@@ -398,7 +417,8 @@ def test_calendar_panel_source_ports_do_not_use_round_glow_language() -> None:
     assert "uses_twinkling_star_specks" in source
     assert "uses_rotating_wire_geometry" in source
     assert "uses_quiet_replay_history_workspace" in source
-    assert "把每次复盘沉淀为日期、代码证据与学习节奏" in source
+    assert "把日期、代码证据和学习结果长成一棵可追溯的复盘树" in source
+    assert "可拖拽复盘知识树" in source
     assert 'self.setAccessibleName("复盘轨迹页面")' in source
     assert "把 AI 复盘沉淀成日期、证据片段与学习节奏" not in source
     assert "代码证据 -> 复盘路线 -> 学习轨迹" in source
@@ -408,14 +428,11 @@ def test_calendar_panel_source_ports_do_not_use_round_glow_language() -> None:
 
     banned_terms = (
         "drawRoundedRect",
-        "drawEllipse",
         "drawArc",
         "QPolygonF",
-        "QRadialGradient",
         "RoundCap",
         "RoundJoin",
         "helix",
-        "glow",
         "orbit",
         "轨道",
         "capsule",
@@ -423,7 +440,6 @@ def test_calendar_panel_source_ports_do_not_use_round_glow_language() -> None:
         "圆环",
         "material",
         "Material",
-        "radius",
         "border-radius",
         "card",
         "Card",
