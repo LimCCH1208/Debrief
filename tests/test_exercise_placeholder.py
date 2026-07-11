@@ -81,7 +81,7 @@ def test_exercise_placeholder_source_ports_do_not_use_round_visual_language() ->
 
     assert "_paint_source_port" not in source
     assert "_paint_signal_pixel" in source
-    assert "_paint_source_scan_spine" in source
+    assert "_paint_source_scan_spine" not in source
     assert "_PracticeReadinessField" in source
     assert "paint_twinkling_star_specks" not in source
     assert "paint_rotating_wire_geometry" not in source

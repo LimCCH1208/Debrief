@@ -21,41 +21,6 @@ def _paint_signal_pixel(painter: QPainter, point: QPointF, size: float, color: Q
     painter.drawRect(QRectF(point.x() - half, point.y() - half, size, size))
 
 
-def _paint_source_scan_spine(
-    painter: QPainter,
-    rect: QRectF,
-    *,
-    signal_alpha: int = 12,
-) -> None:
-    bottom = QLinearGradient(
-        QPointF(rect.left() + 12, rect.bottom() - 1.4),
-        QPointF(rect.right() - 12, rect.bottom() - 1.4),
-    )
-    bottom.setColorAt(0.0, QColor(255, 255, 255, 0))
-    bottom.setColorAt(0.24, QColor(255, 255, 255, max(2, signal_alpha // 3)))
-    bottom.setColorAt(0.72, QColor(186, 224, 244, max(2, signal_alpha // 4)))
-    bottom.setColorAt(1.0, QColor(255, 255, 255, 0))
-    painter.setPen(QPen(QBrush(bottom), 0.56))
-    painter.drawLine(
-        QPointF(rect.left() + 12, rect.bottom() - 1.4),
-        QPointF(rect.right() - 12, rect.bottom() - 1.4),
-    )
-
-    spine = QLinearGradient(
-        QPointF(rect.left() + 2.0, rect.top() + 13),
-        QPointF(rect.left() + 2.0, rect.bottom() - 13),
-    )
-    spine.setColorAt(0.0, QColor(255, 255, 255, 0))
-    spine.setColorAt(0.40, QColor(238, 242, 244, max(5, signal_alpha)))
-    spine.setColorAt(0.72, QColor(186, 224, 244, max(2, signal_alpha // 2)))
-    spine.setColorAt(1.0, QColor(255, 255, 255, 0))
-    painter.setPen(Qt.PenStyle.NoPen)
-    painter.setBrush(QBrush(spine))
-    painter.drawRect(
-        QRectF(rect.left() + 2.0, rect.top() + 13, 1.0, max(1.0, rect.height() - 26))
-    )
-
-
 class _PracticeReadinessSignal(QWidget):
     """Readiness signal for the fallback practice surface."""
 
@@ -91,14 +56,6 @@ class _PracticeReadinessSignal(QWidget):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 5.5, -0.5, -5.5)
-        field = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        field.setColorAt(0.0, QColor(255, 255, 255, 4))
-        field.setColorAt(0.50, QColor(255, 255, 255, 0))
-        field.setColorAt(1.0, _alpha(theme.ACCENT, 5))
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QBrush(field))
-        painter.drawRect(rect)
-        _paint_source_scan_spine(painter, rect, signal_alpha=10)
 
         left = rect.left() + 38
         right = rect.right() - 38
@@ -167,14 +124,6 @@ class _PracticeReadinessField(QFrame):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-
-        wash = QLinearGradient(rect.topLeft(), rect.topRight())
-        wash.setColorAt(0.0, QColor(255, 255, 255, 1))
-        wash.setColorAt(0.54, _alpha(theme.ACCENT, 4))
-        wash.setColorAt(1.0, QColor(255, 255, 255, 0))
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QBrush(wash))
-        painter.drawRect(rect)
 
         edge = QLinearGradient(rect.topLeft(), rect.topRight())
         edge.setColorAt(0.0, QColor(255, 255, 255, 0))
