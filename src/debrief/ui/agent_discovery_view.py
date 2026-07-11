@@ -4468,107 +4468,14 @@ class _MemoryIntakeTrace(QFrame):
         painter.end()
 
 
-class _EmptyMemoryStageRail(QFrame):
-    """Static intake receipt for the empty project-memory state."""
-
-    _STAGES = (
-        ("来源", "agent 记忆"),
-        ("索引", "本地项目"),
-        ("复盘", "学习路径"),
-    )
-
-    def __init__(self, parent=None):
-        super().__init__(parent)
-        self.setMinimumHeight(94)
-        self.setMaximumHeight(104)
-        self.setAccessibleName("项目记忆接入凭证")
-        self.setAccessibleDescription(
-            "项目接入步骤: agent 记忆 -> 本地项目 -> 学习路径; 当前等待项目文件夹或 agent 记忆"
-        )
-        self.setStyleSheet("background: transparent; border: none;")
-
-    def uses_source_ports(self) -> bool:
-        return True
-
-    def uses_minimal_intake_symbols(self) -> bool:
-        return True
-
-    def paintEvent(self, event):  # noqa: N802 - Qt override
-        super().paintEvent(event)
-        painter = QPainter(self)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-        rect = QRectF(self.rect()).adjusted(0.5, 1.5, -0.5, -1.5)
-
-        _paint_micro_source_mark(
-            painter,
-            QPointF(rect.left() + 2, rect.top() + 5),
-            width=42.0,
-            alpha=36,
-            tone=theme.FG_FAINT,
-        )
-        _paint_micro_source_mark(
-            painter,
-            QPointF(rect.right() - 44.0, rect.top() + 5),
-            width=42.0,
-            alpha=24,
-            tone=theme.FG_FAINT,
-        )
-
-        content = rect.adjusted(6, 28, -6, -9)
-        cell_w = content.width() / len(self._STAGES)
-        connector_y = content.top() + 21
-        left = content.left() + cell_w * 0.16
-        right = content.right() - cell_w * 0.16
-
-        painter.setPen(QPen(QColor(255, 255, 255, 24), 0.72))
-        painter.drawLine(QPointF(left, connector_y), QPointF(right, connector_y))
-
-        for index, (label, value) in enumerate(self._STAGES):
-            cell = QRectF(content.left() + cell_w * index, content.top(), cell_w, content.height())
-            if index:
-                painter.setPen(QPen(QColor(255, 255, 255, 14), 1))
-                painter.drawLine(QPointF(cell.left(), cell.top() + 2), QPointF(cell.left(), cell.bottom() - 2))
-
-            node = QPointF(cell.center().x(), connector_y)
-            size = 10.4 if index == 1 else 8.8
-            _paint_source_port(
-                painter,
-                QRectF(node.x() - size / 2, node.y() - size / 2, size, size),
-                active=index == 1,
-                engaged=index == 1,
-                tone=QColor(246, 248, 250, 92 if index == 1 else 48),
-            )
-
-            label_font = QFont()
-            label_font.setPointSize(8)
-            label_font.setBold(True)
-            painter.setFont(label_font)
-            painter.setPen(QPen(QColor(theme.FG if index == 1 else theme.FG_DIM)))
-            painter.drawText(
-                QRectF(cell.left() + 4, content.bottom() - 32, cell.width() - 8, 13),
-                Qt.AlignmentFlag.AlignCenter,
-                label,
-            )
-            value_font = QFont()
-            value_font.setPointSize(8)
-            painter.setFont(value_font)
-            painter.setPen(QPen(QColor(theme.FG_FAINT)))
-            painter.drawText(
-                QRectF(cell.left() + 4, content.bottom() - 17, cell.width() - 8, 12),
-                Qt.AlignmentFlag.AlignCenter,
-                value,
-            )
-        painter.end()
-
-
 class EmptyMemoryPanel(QFrame):
     """Designed empty state for agent discovery before any project is available."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setObjectName("EmptyMemoryPanel")
-        self.setMinimumHeight(282)
-        self.setMaximumHeight(326)
+        self.setMinimumHeight(224)
+        self.setMaximumHeight(252)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self.setAccessibleName("项目记忆空状态")
         self.setAccessibleDescription(
@@ -4621,11 +4528,10 @@ class EmptyMemoryPanel(QFrame):
 
         rail = QVBoxLayout()
         rail.setContentsMargins(0, 0, 0, 0)
-        rail.setSpacing(10)
+        rail.setSpacing(0)
+        rail.addStretch(1)
         self._memory_trace = _MemoryIntakeTrace()
         rail.addWidget(self._memory_trace)
-        self._stage_rail = _EmptyMemoryStageRail()
-        rail.addWidget(self._stage_rail)
         rail.addStretch(1)
         root.addLayout(rail, 2)
 
@@ -6080,9 +5986,6 @@ class AgentDiscoveryView(QWidget):
 
         detail.addStretch(1)
 
-        # 兜底拖文件夹提示
-        self._drop_signal = ProjectIntakeSignal(compact=True, active=True)
-        detail.addWidget(self._drop_signal)
         self._scene_stack.addWidget(self._detail_scene)
         self._scene_stack.setCurrentWidget(self._overview_scene)
 

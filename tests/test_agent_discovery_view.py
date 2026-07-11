@@ -11,7 +11,6 @@ def test_agent_discovery_shows_designed_empty_state(monkeypatch) -> None:
 
     from debrief.ui.agent_discovery_view import (
         AgentDiscoveryView,
-        _EmptyMemoryStageRail,
         _EntryCopyBlock,
         _PixelLabel,
     )
@@ -27,13 +26,8 @@ def test_agent_discovery_shows_designed_empty_state(monkeypatch) -> None:
         assert view._empty_state._memory_trace.isVisible()
         assert view._empty_state._memory_trace.accessibleName() == "项目记忆接入源场"
         assert "可复盘路线" in view._empty_state._title.text()
-        receipt = view._empty_state.findChild(_EmptyMemoryStageRail)
-        assert receipt is not None
-        assert receipt.accessibleName() == "项目记忆接入凭证"
-        assert receipt.uses_source_ports()
-        assert receipt.uses_minimal_intake_symbols()
-        assert "agent 记忆" in receipt.accessibleDescription()
-        assert view._drop_signal.accessibleName() == "项目拖入接入源场"
+        assert not hasattr(view._empty_state, "_stage_rail")
+        assert not hasattr(view, "_drop_signal")
         assert view._hero_signal is None
         assert view.uses_micro_motion_details()
         assert view.uses_black_field_lumen()
