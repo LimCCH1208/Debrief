@@ -26,9 +26,10 @@ def test_explanation_field_tracks_completed_choices(monkeypatch) -> None:
         assert field.uses_twinkling_star_specks()
         assert field.uses_rotating_wire_geometry()
         assert field.uses_branch_lattice()
-        assert field._rail.uses_source_ports()
-        assert field._rail.uses_twinkling_star_specks()
-        assert field._rail.uses_rotating_wire_geometry()
+        assert not field._rail.uses_source_ports()
+        assert field._rail.uses_linear_signal_nodes()
+        assert not field._rail.uses_twinkling_star_specks()
+        assert not field._rail.uses_rotating_wire_geometry()
         assert all(isinstance(button, _ExpansionChoiceButton) for button in field._buttons.values())
         assert all(not button.uses_source_port() for button in field._buttons.values())
         assert all(button.uses_unboxed_command_glyph() for button in field._buttons.values())
@@ -42,7 +43,7 @@ def test_explanation_field_tracks_completed_choices(monkeypatch) -> None:
         field.close()
 
 
-def test_explanation_field_rail_respects_reduce_motion(monkeypatch) -> None:
+def test_explanation_field_rail_is_static(monkeypatch) -> None:
     monkeypatch.setenv("DEBRIEF_REDUCE_MOTION", "1")
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication
@@ -56,10 +57,8 @@ def test_explanation_field_rail_respects_reduce_motion(monkeypatch) -> None:
 
     try:
         assert field._progress_label.text() == "PATH 0/3"
-        assert not field._rail._timer.isActive()
-
-        field._rail.set_animation_phase(0.42)
-        assert field._rail._phase == 0.42
+        assert not hasattr(field._rail, "_timer")
+        assert not hasattr(field._rail, "set_animation_phase")
     finally:
         field.close()
 

@@ -1,7 +1,7 @@
 """Concept expansion source field shown after a line-level explanation."""
 from __future__ import annotations
 
-from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer, Signal
+from PySide6.QtCore import QPointF, QRectF, QSize, Qt, Signal
 from PySide6.QtGui import QBrush, QColor, QFont, QLinearGradient, QPainter, QPen
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
@@ -21,40 +21,6 @@ def _alpha(color: str | QColor, value: int) -> QColor:
     qcolor = QColor(color)
     qcolor.setAlpha(max(0, min(255, value)))
     return qcolor
-
-
-def _paint_source_port(
-    painter: QPainter,
-    port: QRectF,
-    *,
-    active: bool = False,
-    engaged: bool = False,
-) -> None:
-    if active or engaged:
-        wash = QLinearGradient(port.topLeft(), port.bottomRight())
-        wash.setColorAt(0.0, QColor(255, 255, 255, 13 if active else 8))
-        wash.setColorAt(0.48, QColor(174, 231, 255, 7 if active else 3))
-        wash.setColorAt(1.0, QColor(255, 255, 255, 0))
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QBrush(wash))
-        painter.drawRect(port.adjusted(1.0, 1.0, -1.0, -1.0))
-
-    corner = min(4.4, max(2.4, port.width() * 0.24))
-    frame_alpha = 108 if engaged else 82 if active else 42
-    cross_alpha = 52 if engaged else 34 if active else 14
-    painter.setBrush(Qt.BrushStyle.NoBrush)
-    painter.setPen(QPen(QColor(255, 255, 255, frame_alpha), 0.72))
-    painter.drawLine(port.topLeft(), QPointF(port.left() + corner, port.top()))
-    painter.drawLine(port.topLeft(), QPointF(port.left(), port.top() + corner))
-    painter.drawLine(QPointF(port.right() - corner, port.top()), port.topRight())
-    painter.drawLine(port.topRight(), QPointF(port.right(), port.top() + corner))
-    painter.drawLine(QPointF(port.left(), port.bottom() - corner), port.bottomLeft())
-    painter.drawLine(port.bottomLeft(), QPointF(port.left() + corner, port.bottom()))
-    painter.drawLine(QPointF(port.right() - corner, port.bottom()), port.bottomRight())
-    painter.drawLine(port.bottomRight(), QPointF(port.right(), port.bottom() - corner))
-    painter.setPen(QPen(QColor(255, 255, 255, cross_alpha), 0.52))
-    painter.drawLine(QPointF(port.left() + corner, port.center().y()), QPointF(port.right() - corner, port.center().y()))
-    painter.drawLine(QPointF(port.center().x(), port.top() + corner), QPointF(port.center().x(), port.bottom() - corner))
 
 
 def _paint_field_corners(painter: QPainter, rect: QRectF, *, alpha: int, length: float = 13.0) -> None:
@@ -124,54 +90,29 @@ class _ExpansionPathRail(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         self._completed: set[str] = set()
-        self._phase = 0.0
         self.setMinimumHeight(26)
         self.setMaximumHeight(28)
         self.setAccessibleName("概念展开进度")
         self.setStyleSheet("background: transparent;")
-        self._timer = QTimer(self)
-        self._timer.setInterval(92)
-        self._timer.timeout.connect(self._advance)
 
     def sizeHint(self) -> QSize:
         return QSize(240, 28)
 
     def uses_source_ports(self) -> bool:
+        return False
+
+    def uses_linear_signal_nodes(self) -> bool:
         return True
 
     def uses_twinkling_star_specks(self) -> bool:
-        return True
+        return False
 
     def uses_rotating_wire_geometry(self) -> bool:
-        return True
+        return False
 
     def set_completed(self, completed: set[str]) -> None:
         self._completed = set(completed)
         self.update()
-
-    def set_animation_phase(self, phase: float) -> None:
-        """Set deterministic animation phase for visual audit screenshots."""
-        self._phase = phase % 1.0
-        self.update()
-
-    def showEvent(self, event):  # noqa: N802 - Qt override
-        super().showEvent(event)
-        if not theme.reduce_motion_enabled() and not self._timer.isActive():
-            self._timer.start()
-
-    def hideEvent(self, event):  # noqa: N802 - Qt override
-        if self._timer.isActive():
-            self._timer.stop()
-        super().hideEvent(event)
-
-    def _advance(self) -> None:
-        if theme.reduce_motion_enabled():
-            self._timer.stop()
-            return
-        self.set_animation_phase(self._phase + 0.015)
-        parent = self.parentWidget()
-        if parent is not None:
-            parent.update()
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)
@@ -184,48 +125,18 @@ class _ExpansionPathRail(QWidget):
 
         left = rect.left() + 14
         right = rect.right() - 14
-        y = rect.center().y()
+        y = rect.bottom() - 4.0
         painter.setPen(QPen(QColor(255, 255, 255, 17), 0.82))
         painter.drawLine(QPointF(left, y), QPointF(right, y))
-        painter.setPen(QPen(QColor(255, 255, 255, 9), 0.5))
-        painter.drawLine(QPointF(left + 5, rect.bottom() - 2), QPointF(right - 5, rect.bottom() - 2))
-        painter.drawLine(QPointF(left + 5, rect.top() + 2), QPointF(right - 5, rect.top() + 2))
-        paint_twinkling_star_specks(
-            painter,
-            rect.adjusted(6, 2, -6, -2),
-            self._phase + 0.21,
-            density=6,
-            tone="#D6E8EE",
-            signal_alpha=4,
-        )
-        if rect.width() > 170:
-            paint_rotating_wire_geometry(
-                painter,
-                QRectF(rect.right() - 28, rect.top() + 2, 18, 15),
-                self._phase + 0.44,
-                tone="#B7BFC8",
-                alpha=3,
-            )
-
-        scan_x = left + (right - left) * self._phase
-        sweep = QLinearGradient(QPointF(scan_x - 40, y), QPointF(scan_x + 12, y))
-        sweep.setColorAt(0.0, QColor(255, 255, 255, 0))
-        sweep.setColorAt(0.62, QColor(238, 242, 245, 54))
-        sweep.setColorAt(1.0, QColor(255, 255, 255, 0))
-        painter.setPen(QPen(QBrush(sweep), 1.0))
-        painter.drawLine(QPointF(max(left, scan_x - 40), y), QPointF(min(right, scan_x + 12), y))
 
         node_count = len(_BUTTONS)
         for index, (key, _label, _tooltip) in enumerate(_BUTTONS):
             x = left + (right - left) * index / max(1, node_count - 1)
             done = key in self._completed
-            size = 13.2 if done else 10.6
-            _paint_source_port(
-                painter,
-                QRectF(x - size / 2, y - size / 2, size, size),
-                active=done,
-                engaged=done,
-            )
+            size = 3.4 if done else 2.4
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(theme.ACCENT if done else theme.FG_FAINT))
+            painter.drawRect(QRectF(x - size / 2, y - size / 2, size, size))
             label = f"0{index + 1}"
             pixel = _pixel_text_size(label, scale=1)
             _draw_pixel_text(
@@ -233,11 +144,8 @@ class _ExpansionPathRail(QWidget):
                 QPointF(x - pixel.width() / 2, rect.top() - 2),
                 label,
                 scale=1,
-                color=QColor(255, 255, 255, 62 if done else 34),
+                color=QColor(theme.ACCENT if done else theme.FG_FAINT),
             )
-            if done:
-                painter.setPen(QPen(QColor(255, 255, 255, 28), 0.58))
-                painter.drawLine(QPointF(x, y + 7.8), QPointF(x, rect.bottom() - 2.0))
         painter.end()
 
 
@@ -480,7 +388,7 @@ class ExplanationField(QFrame):
             painter,
             rect,
             progress=len(self._completed),
-            phase=self._rail._phase if hasattr(self, "_rail") else 0.0,
+            phase=0.0,
         )
 
         rim = QLinearGradient(rect.topLeft(), rect.bottomRight())

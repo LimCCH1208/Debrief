@@ -304,6 +304,12 @@ def main() -> None:
     onboarding_flag.write_text('{"curriculum_v1": true}', encoding="utf-8")
     app = QApplication.instance() or QApplication([])
     app.setQuitOnLastWindowClosed(False)
+    if os.environ.get("DEBRIEF_AUDIT_EXPLANATION") == "1":
+        expansion = ExplanationField()
+        expansion._on_clicked("principle")
+        render(app, expansion, "33-explanation-branches.png", (980, 220), close=False)
+        render(app, expansion, "33-explanation-branches.png", (980, 220))
+        return
     day_summary_state = os.environ.get("DEBRIEF_AUDIT_DAY_SUMMARY_STATE", "").strip()
     if day_summary_state:
         render_day_summary_state(app, day_summary_state)
@@ -484,10 +490,6 @@ def main() -> None:
 
     placeholder = ExercisePlaceholder()
     render(app, placeholder, "10-practice-empty.png", (980, 620))
-
-    expansion = ExplanationField()
-    expansion._on_clicked("principle")
-    render(app, expansion, "33-explanation-branches.png", (980, 220))
 
     model_link = DebtInsightBanner()
     model_link.set_config_missing()
@@ -672,12 +674,14 @@ if __name__ == "__main__":
                 ("", ""),
                 *(("DEBRIEF_AUDIT_DAY_SUMMARY_STATE", state) for state in ("ready", "ready-narrow", "error", "error-narrow", "generating")),
                 *(("DEBRIEF_AUDIT_PRACTICE_STATE", state) for state in ("waiting", "waiting-narrow", "syntax", "running", "done")),
+                ("DEBRIEF_AUDIT_EXPLANATION", "1"),
             )
         for state_key, state in jobs:
             env = os.environ.copy()
             env["DEBRIEF_AUDIT_CHILD"] = "1"
             env.pop("DEBRIEF_AUDIT_DAY_SUMMARY_STATE", None)
             env.pop("DEBRIEF_AUDIT_PRACTICE_STATE", None)
+            env.pop("DEBRIEF_AUDIT_EXPLANATION", None)
             if state_key:
                 env[state_key] = state
             subprocess.run([sys.executable, str(Path(__file__).resolve())], env=env, check=True)
