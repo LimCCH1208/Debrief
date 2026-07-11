@@ -16,7 +16,7 @@ _AUDIT_RUNTIME = Path("/private/tmp/debrief-ui-audit")
 os.environ.setdefault("APPDATA", str(_AUDIT_RUNTIME))
 os.environ.setdefault("DEBRIEF_DATA_DIR", str(_AUDIT_RUNTIME / "app-data"))
 
-from PySide6.QtCore import QEvent, QPointF, Qt
+from PySide6.QtCore import QEvent, QPoint, QPointF, Qt
 from PySide6.QtGui import QColor, QPixmap
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QWidget
@@ -139,6 +139,46 @@ def render_drag_demo(
         save_all=True,
         append_images=frames[1:],
         duration=58,
+        loop=0,
+        disposal=2,
+        optimize=False,
+    )
+
+
+def render_pointer_light_demo(
+    app: QApplication,
+    widget: CalendarPanel,
+    name: str,
+    size: tuple[int, int],
+) -> None:
+    widget.resize(*size)
+    widget.show()
+    for _ in range(4):
+        app.processEvents()
+        widget.repaint()
+
+    viewport = widget._knowledge_tree.viewport()
+    frames: list[Image.Image] = []
+    positions = (
+        QPoint(220, 320), QPoint(300, 255), QPoint(390, 185), QPoint(490, 135),
+        QPoint(600, 120), QPoint(710, 150), QPoint(805, 210), QPoint(860, 285),
+        QPoint(795, 345), QPoint(690, 365), QPoint(565, 330), QPoint(440, 275),
+    )
+    with TemporaryDirectory() as frame_dir:
+        for index, position in enumerate(positions):
+            QTest.mouseMove(viewport, position, delay=24)
+            app.processEvents()
+            widget.repaint()
+            frame_path = Path(frame_dir) / f"pointer-{index:02d}.png"
+            widget.grab().save(str(frame_path))
+            with Image.open(frame_path) as frame:
+                frames.append(frame.convert("P", palette=Image.Palette.ADAPTIVE))
+
+    frames[0].save(
+        OUTPUT / name,
+        save_all=True,
+        append_images=frames[1:],
+        duration=86,
         loop=0,
         disposal=2,
         optimize=False,
@@ -593,6 +633,11 @@ def main() -> None:
         project_name="debrief-core",
     )
     render(app, calendar, "04-calendar.png", (1180, 720), close=False, capture_mode="grab")
+    QTest.mouseMove(calendar._knowledge_tree.viewport(), QPoint(810, 155), delay=24)
+    app.processEvents()
+    render(app, calendar, "04e-calendar-pointer-light.png", (1180, 720), close=False, capture_mode="grab")
+    render_pointer_light_demo(app, calendar, "04f-calendar-pointer-light.gif", (1180, 720))
+    calendar._knowledge_tree._pointer_light_active = False
     render(app, calendar, "04b-calendar-narrow.png", (900, 680), capture_mode="grab")
     calendar_focus = CalendarPanel()
     calendar_focus.set_activity(
