@@ -20,7 +20,7 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import (
     QDialog, QFrame, QGraphicsItem, QGraphicsObject, QGraphicsScene, QGraphicsView, QHBoxLayout,
-    QLabel, QPushButton, QTextBrowser, QVBoxLayout, QWidget,
+    QLabel, QPushButton, QTextBrowser, QToolButton, QVBoxLayout, QWidget,
 )
 
 from ..core.model_catalog import model_display_name
@@ -1993,6 +1993,7 @@ class _ReplayTreeNode(QGraphicsObject):
         self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsMovable, True)
         self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsFocusable, True)
         self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemSendsGeometryChanges, True)
+        self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIgnoresTransformations, True)
         self.setAcceptHoverEvents(True)
         self.setCursor(Qt.CursorShape.OpenHandCursor)
         self.setToolTip(label)
@@ -2039,8 +2040,11 @@ class _ReplayTreeNode(QGraphicsObject):
         moved = (event.scenePos() - self._press_scene_pos).manhattanLength()
         self.setCursor(Qt.CursorShape.OpenHandCursor)
         super().mouseReleaseEvent(event)
-        if self.day and moved < 5:
-            self._graph.day_clicked.emit(self.day)
+        if moved < 5:
+            if self.day:
+                self._graph.day_clicked.emit(self.day)
+            else:
+                self._graph.zoom_to_node(self.key)
 
     def hoverEnterEvent(self, event):  # noqa: N802 - Qt override
         self._hovered = True
@@ -2070,11 +2074,11 @@ class _ReplayTreeNode(QGraphicsObject):
         painter.drawEllipse(center, radius * (4.0 if focused else 2.8), radius * (4.0 if focused else 2.8))
 
         fill = QColor("#FFF7D3" if focused else "#E5C66F")
-        fill.setAlpha(28 if muted else 252 if focused else 232)
+        fill.setAlpha(8 if muted else 74 if focused else 24)
         painter.setBrush(fill)
         edge = QColor("#FFF8DB")
-        edge.setAlpha(16 if muted else 242 if focused else 142)
-        painter.setPen(QPen(edge, 0.9 if focused else 0.55))
+        edge.setAlpha(12 if muted else 228 if focused else 116)
+        painter.setPen(QPen(edge, 0.85 if focused else 0.5))
         painter.drawEllipse(center, radius, radius)
         painter.setBrush(QColor(255, 253, 231, 236 if focused else 148 if not muted else 18))
         painter.setPen(Qt.PenStyle.NoPen)
@@ -2094,10 +2098,18 @@ class _ReplayTreeNode(QGraphicsObject):
         painter.setFont(font)
         text_color = QColor("#FFF7DB" if focused else "#D8CEB1")
         major = self.kind in {"root", "day", "domain"}
+        zoom_level = self._graph.semantic_zoom_level()
         text_color.setAlpha(20 if muted else 244 if focused else 178 if major else 112)
         painter.setPen(text_color)
         text_rect = self.boundingRect().adjusted(4, radius + 5, -4, 0)
-        if major or focused or self._hovered or not has_focus:
+        show_label = (
+            major
+            or focused
+            or self._hovered
+            or (zoom_level >= 1 and self.kind == "file" and self._graph.is_emphasized(self.key))
+            or (zoom_level >= 2 and self._graph.is_emphasized(self.key))
+        )
+        if show_label:
             painter.drawText(text_rect, Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop, self.label)
 
 
@@ -2115,6 +2127,15 @@ class ReplayKnowledgeTree(QGraphicsView):
         self._link_set: set[tuple[str, str]] = set()
         self._focused_key = ""
         self._focus_mix = 1.0
+        self._detail_zoom_active = False
+        self._detail_node_key = ""
+        self._overview_scale = 1.0
+        self._growth_progress = 0.12
+        self._display_growth_progress = 0.12
+        self._growth_animation = QVariantAnimation(self)
+        self._growth_animation.setDuration(460)
+        self._growth_animation.setEasingCurve(QEasingCurve.Type.OutCubic)
+        self._growth_animation.valueChanged.connect(self._on_growth_frame)
         self._focus_animation = QVariantAnimation(self)
         self._focus_animation.setDuration(220)
         self._focus_animation.setEasingCurve(QEasingCurve.Type.OutCubic)
@@ -2131,6 +2152,18 @@ class ReplayKnowledgeTree(QGraphicsView):
         self.setBackgroundBrush(QColor(theme.WORKSPACE_BG))
         self.setStyleSheet("QGraphicsView { background: transparent; border: none; }")
         self._scene.setSceneRect(0, 0, 1200, 510)
+        self._overview_button = QToolButton(self)
+        self._overview_button.setText("-")
+        self._overview_button.setToolTip("缩小到整棵黄金树")
+        self._overview_button.setAccessibleName("缩小到黄金树总览")
+        self._overview_button.setFixedSize(28, 28)
+        self._overview_button.setStyleSheet(
+            "QToolButton { background: rgba(12, 14, 13, 176); color: rgba(244, 236, 207, 210); "
+            "border: 1px solid rgba(226, 207, 145, 72); font-size: 18px; } "
+            "QToolButton:hover { background: rgba(28, 29, 25, 220); border-color: rgba(244, 229, 175, 130); }"
+        )
+        self._overview_button.clicked.connect(self.show_overview)
+        self._overview_button.hide()
 
     def set_activity(
         self,
@@ -2145,6 +2178,9 @@ class ReplayKnowledgeTree(QGraphicsView):
         self._links.clear()
         self._link_set.clear()
         self._focused_key = ""
+        self._detail_zoom_active = False
+        self._detail_node_key = ""
+        self._overview_button.hide()
         active = sorted(
             (row for row in rows if int(row.get("mc", 0) or 0) > 0),
             key=lambda row: str(row.get("d") or ""),
@@ -2156,7 +2192,18 @@ class ReplayKnowledgeTree(QGraphicsView):
             self.viewport().update()
             return
 
-        graph_concepts = list(concepts or [])[:18]
+        all_concepts = list(concepts or [])
+        next_growth = min(1.0, 0.12 + (len(all_concepts) / 48.0) + (len(active) / 180.0))
+        previous_growth = self._growth_progress
+        self._growth_progress = next_growth
+        if previous_growth > 0.12 and next_growth > previous_growth and not theme.reduce_motion_enabled():
+            self._growth_animation.stop()
+            self._growth_animation.setStartValue(previous_growth)
+            self._growth_animation.setEndValue(next_growth)
+            self._growth_animation.start()
+        else:
+            self._display_growth_progress = next_growth
+        graph_concepts = all_concepts
         if graph_concepts:
             self._build_semantic_canopy(active, graph_concepts, evidence_by_day or {})
         else:
@@ -2234,6 +2281,10 @@ class ReplayKnowledgeTree(QGraphicsView):
         concept_keys: list[str] = []
         by_file: dict[str, list[str]] = {}
         by_domain: dict[str, list[str]] = {}
+        concepts_by_file: dict[str, list[dict]] = {}
+        for concept in concepts:
+            file_path = str(concept.get("file_path") or "").strip()
+            concepts_by_file.setdefault(file_path, []).append(concept)
         unbound_index = 0
         for index, concept in enumerate(concepts):
             key = f"concept:{concept.get('id', index)}"
@@ -2242,10 +2293,7 @@ class ReplayKnowledgeTree(QGraphicsView):
             file_path = str(concept.get("file_path") or "").strip()
             if file_path in files:
                 file_index = files.index(file_path)
-                siblings = [
-                    row for row in concepts
-                    if str(row.get("file_path") or "").strip() == file_path
-                ]
+                siblings = concepts_by_file[file_path]
                 sibling_index = siblings.index(concept)
                 center = file_points[file_index % len(file_points)]
                 angle = sibling_index * 2.24 + file_index * 0.83
@@ -2377,6 +2425,10 @@ class ReplayKnowledgeTree(QGraphicsView):
             node.update()
         self.viewport().update()
 
+    def _on_growth_frame(self, value) -> None:
+        self._display_growth_progress = float(value)
+        self.viewport().update()
+
     def focus_progress(self) -> float:
         return self._focus_mix
 
@@ -2403,7 +2455,8 @@ class ReplayKnowledgeTree(QGraphicsView):
         return connected
 
     def is_emphasized(self, key: str) -> bool:
-        return not self._focused_key or key in self.connected_keys(self._focused_key, depth=1)
+        depth = 2 if self._detail_zoom_active else 1
+        return not self._focused_key or key in self.connected_keys(self._focused_key, depth=depth)
 
     def node_degree(self, key: str) -> int:
         return sum(1 for left, right in self._links if key in {left, right})
@@ -2420,26 +2473,180 @@ class ReplayKnowledgeTree(QGraphicsView):
     def uses_sacred_gold_light_field(self) -> bool:
         return True
 
+    def uses_subtle_erdtree_contour(self) -> bool:
+        return True
+
+    def uses_semantic_zoom_navigation(self) -> bool:
+        return True
+
+    def growth_progress(self) -> float:
+        return self._growth_progress
+
+    def growth_stage(self) -> str:
+        if self._growth_progress < 0.32:
+            return "seedling"
+        if self._growth_progress < 0.70:
+            return "growing"
+        return "erdtree"
+
+    def semantic_zoom_level(self) -> int:
+        if self._overview_scale <= 0:
+            return 0
+        ratio = self.transform().m11() / self._overview_scale
+        if ratio >= 2.25:
+            return 2
+        if ratio >= 1.22 or self._detail_zoom_active:
+            return 1
+        return 0
+
+    def _detail_rect(self, key: str) -> QRectF:
+        keys = self.connected_keys(key, depth=1)
+        bounds = QRectF()
+        for connected_key in keys:
+            node = self._nodes.get(connected_key)
+            if node is None:
+                continue
+            node_rect = node.sceneBoundingRect()
+            bounds = node_rect if bounds.isNull() else bounds.united(node_rect)
+        if bounds.isNull():
+            node = self._nodes.get(key)
+            bounds = node.sceneBoundingRect() if node else self._scene.sceneRect()
+        return bounds.adjusted(-78, -68, 78, 68).intersected(self._scene.sceneRect())
+
+    def zoom_to_node(self, key: str) -> None:
+        if key not in self._nodes:
+            return
+        if key == "root":
+            self.show_overview()
+            return
+        self._detail_zoom_active = True
+        self._detail_node_key = key
+        self.focus_node(key)
+        self.fitInView(self._detail_rect(key), Qt.AspectRatioMode.KeepAspectRatio)
+        self._overview_button.show()
+        self._overview_button.raise_()
+        for node in self._nodes.values():
+            node.update()
+        self.viewport().update()
+
+    def show_overview(self) -> None:
+        self._detail_zoom_active = False
+        self._detail_node_key = ""
+        self.clear_focus()
+        self.fitInView(self._scene.sceneRect(), Qt.AspectRatioMode.KeepAspectRatio)
+        self._overview_scale = self.transform().m11()
+        self._overview_button.hide()
+        for node in self._nodes.values():
+            node.update()
+        self.viewport().update()
+
+    def wheelEvent(self, event):  # noqa: N802 - Qt override
+        direction = event.angleDelta().y()
+        if direction == 0:
+            return super().wheelEvent(event)
+        current_ratio = self.transform().m11() / max(0.001, self._overview_scale)
+        target_ratio = max(1.0, min(4.0, current_ratio * (1.18 if direction > 0 else 1 / 1.18)))
+        if target_ratio <= 1.01:
+            self.show_overview()
+            event.accept()
+            return
+        factor = target_ratio / current_ratio
+        self.setTransformationAnchor(QGraphicsView.ViewportAnchor.AnchorUnderMouse)
+        self.scale(factor, factor)
+        self.setTransformationAnchor(QGraphicsView.ViewportAnchor.AnchorViewCenter)
+        self._detail_zoom_active = True
+        self._overview_button.show()
+        self._overview_button.raise_()
+        for node in self._nodes.values():
+            node.update()
+        self.viewport().update()
+        event.accept()
+
+    @staticmethod
+    def _paint_erdtree_contour(painter: QPainter, progress: float) -> None:
+        progress = max(0.12, min(1.0, progress))
+        painter.save()
+        base = QPointF(520, 510)
+        painter.translate(base)
+        painter.scale(0.28 + progress * 0.72, 0.18 + progress * 0.82)
+        painter.translate(-base)
+        paths: list[QPainterPath] = []
+
+        left_trunk = QPainterPath(QPointF(496, 510))
+        left_trunk.cubicTo(501, 430, 512, 355, 507, 286)
+        left_trunk.cubicTo(503, 220, 514, 148, 521, 62)
+        paths.append(left_trunk)
+
+        right_trunk = QPainterPath(QPointF(550, 510))
+        right_trunk.cubicTo(541, 430, 526, 355, 532, 286)
+        right_trunk.cubicTo(538, 211, 527, 139, 525, 62)
+        paths.append(right_trunk)
+
+        branch_specs = (
+            (QPointF(512, 324), QPointF(455, 286), QPointF(342, 244), QPointF(174, 230)),
+            (QPointF(529, 319), QPointF(596, 274), QPointF(730, 236), QPointF(1022, 216)),
+            (QPointF(509, 274), QPointF(448, 232), QPointF(322, 171), QPointF(132, 132)),
+            (QPointF(532, 270), QPointF(616, 219), QPointF(760, 154), QPointF(1060, 118)),
+            (QPointF(511, 226), QPointF(452, 178), QPointF(373, 107), QPointF(276, 72)),
+            (QPointF(532, 218), QPointF(594, 162), QPointF(688, 90), QPointF(806, 54)),
+            (QPointF(516, 178), QPointF(480, 135), QPointF(451, 91), QPointF(430, 46)),
+            (QPointF(529, 168), QPointF(558, 124), QPointF(589, 82), QPointF(612, 39)),
+            (QPointF(505, 351), QPointF(420, 334), QPointF(296, 344), QPointF(145, 391)),
+            (QPointF(537, 350), QPointF(632, 326), QPointF(795, 340), QPointF(1052, 390)),
+        )
+        visible_branches = max(2, math.ceil(len(branch_specs) * progress))
+        for start, control_a, control_b, end in branch_specs[:visible_branches]:
+            branch = QPainterPath(start)
+            branch.cubicTo(control_a, control_b, end)
+            paths.append(branch)
+
+        root_specs = (
+            (QPointF(520, 472), QPointF(420, 458), QPointF(294, 482), QPointF(116, 500)),
+            (QPointF(526, 474), QPointF(642, 450), QPointF(812, 474), QPointF(1084, 494)),
+            (QPointF(514, 478), QPointF(461, 465), QPointF(417, 482), QPointF(352, 506)),
+            (QPointF(532, 478), QPointF(584, 463), QPointF(644, 482), QPointF(708, 506)),
+        )
+        visible_roots = max(1, math.ceil(len(root_specs) * progress))
+        for start, control_a, control_b, end in root_specs[:visible_roots]:
+            root = QPainterPath(start)
+            root.cubicTo(control_a, control_b, end)
+            paths.append(root)
+
+        glow = QLinearGradient(QPointF(520, 510), QPointF(520, 30))
+        glow.setColorAt(0.0, QColor(181, 128, 42, 4))
+        glow.setColorAt(0.42, QColor(230, 194, 99, 7))
+        glow.setColorAt(1.0, QColor(255, 244, 190, 3))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(QBrush(glow), 2.2))
+        for path in paths:
+            painter.drawPath(path)
+
+        contour = QLinearGradient(QPointF(520, 510), QPointF(520, 30))
+        contour.setColorAt(0.0, QColor(202, 151, 57, 25))
+        contour.setColorAt(0.48, QColor(239, 213, 139, 36))
+        contour.setColorAt(1.0, QColor(255, 249, 215, 18))
+        painter.setPen(QPen(QBrush(contour), 0.48))
+        for path in paths:
+            painter.drawPath(path)
+        painter.restore()
+
     def drawBackground(self, painter, rect):  # noqa: N802 - Qt override
         scene_rect = self._scene.sceneRect()
-        painter.fillRect(rect, QColor("#080907"))
-
-        # A restrained top-down light field supplies the Erdtree atmosphere;
-        # topology remains the irregular straight-line graph from the reference.
-        for offset, width, alpha in ((-34, 72.0, 3), (28, 54.0, 3), (0, 18.0, 7), (0, 0.8, 24)):
-            beam = QLinearGradient(QPointF(520 + offset, 0), QPointF(520, 420))
-            beam.setColorAt(0.0, QColor(255, 250, 218, alpha))
-            beam.setColorAt(0.48, QColor(235, 204, 125, max(1, alpha // 2)))
-            beam.setColorAt(1.0, QColor(180, 132, 52, 0))
-            painter.setPen(QPen(QBrush(beam), width))
-            painter.drawLine(QPointF(520 + offset, 0), QPointF(520, 420))
+        painter.fillRect(rect, QColor("#070908"))
 
         sanctum = QRadialGradient(QPointF(520, 270), 390)
-        sanctum.setColorAt(0.0, QColor(255, 252, 229, 62))
-        sanctum.setColorAt(0.18, QColor(244, 215, 140, 34))
-        sanctum.setColorAt(0.52, QColor(190, 140, 48, 11))
+        sanctum.setColorAt(0.0, QColor(255, 253, 235, 48))
+        sanctum.setColorAt(0.22, QColor(240, 214, 145, 24))
+        sanctum.setColorAt(0.58, QColor(174, 127, 47, 7))
         sanctum.setColorAt(1.0, QColor(0, 0, 0, 0))
         painter.fillRect(scene_rect, QBrush(sanctum))
+
+        cool_shadow = QRadialGradient(QPointF(840, 290), 340)
+        cool_shadow.setColorAt(0.0, QColor(137, 175, 170, 9))
+        cool_shadow.setColorAt(1.0, QColor(36, 64, 64, 0))
+        painter.fillRect(scene_rect, QBrush(cool_shadow))
+
+        self._paint_erdtree_contour(painter, self._display_growth_progress)
 
         for index in range(76):
             x = 28 + ((index * 197) % 1144)
@@ -2467,7 +2674,9 @@ class ReplayKnowledgeTree(QGraphicsView):
 
             glow = QColor(218, 176, 74)
             glow.setAlpha(int((34 if focused else 3 if related else 1) * mix))
-            painter.setPen(QPen(glow, 3.0 if focused else 0.9))
+            glow_pen = QPen(glow, 3.0 if focused else 0.9)
+            glow_pen.setCosmetic(True)
+            painter.setPen(glow_pen)
             painter.drawLine(start, end)
 
             line = QColor(255, 235, 166)
@@ -2475,14 +2684,27 @@ class ReplayKnowledgeTree(QGraphicsView):
                 line.setAlpha(int((230 if focused else 54 if related else 7) * mix))
                 width = 1.05 if focused else 0.48
             else:
-                line.setAlpha(96 if hub_edge else 66)
+                zoom_level = self.semantic_zoom_level()
+                if zoom_level == 0:
+                    line.setAlpha(30 if hub_edge else 12)
+                elif zoom_level == 1:
+                    line.setAlpha(78 if hub_edge else 46)
+                else:
+                    line.setAlpha(96 if hub_edge else 66)
                 width = 0.54 if hub_edge else 0.42
-            painter.setPen(QPen(line, width))
+            line_pen = QPen(line, width)
+            line_pen.setCosmetic(True)
+            painter.setPen(line_pen)
             painter.drawLine(start, end)
 
     def resizeEvent(self, event):  # noqa: N802 - Qt override
         super().resizeEvent(event)
-        self.fitInView(self._scene.sceneRect(), Qt.AspectRatioMode.KeepAspectRatio)
+        self._overview_button.move(max(8, self.width() - 42), 14)
+        if self._detail_zoom_active and self._detail_node_key in self._nodes:
+            self.fitInView(self._detail_rect(self._detail_node_key), Qt.AspectRatioMode.KeepAspectRatio)
+        else:
+            self.fitInView(self._scene.sceneRect(), Qt.AspectRatioMode.KeepAspectRatio)
+            self._overview_scale = self.transform().m11()
 
 
 class CalendarPanel(QWidget):

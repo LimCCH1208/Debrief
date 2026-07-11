@@ -609,6 +609,43 @@ def main() -> None:
         (1180, 720),
     )
     render(app, calendar_focus, "04c-calendar-drag-focus.png", (1180, 720), capture_mode="grab")
+    calendar_zoom = CalendarPanel()
+    calendar_zoom.set_activity(
+        replay_rows,
+        concepts=replay_concepts,
+        evidence_by_day=replay_evidence,
+        project_name="debrief-core",
+    )
+    calendar_zoom.resize(1180, 720)
+    calendar_zoom.show()
+    app.processEvents()
+    calendar_zoom._knowledge_tree.zoom_to_node("concept:5")
+    render(app, calendar_zoom, "04g-calendar-semantic-zoom.png", (1180, 720), capture_mode="grab")
+    seedling = CalendarPanel()
+    seedling.set_activity(
+        replay_rows[:1],
+        concepts=replay_concepts[:3],
+        evidence_by_day={"2026-07-05": replay_evidence["2026-07-05"]},
+        project_name="debrief-core",
+    )
+    render(app, seedling, "04h-calendar-seedling.png", (1180, 720), capture_mode="grab")
+    mature_concepts = replay_concepts + [
+        {
+            "id": 100 + index,
+            "name": f"knowledge_{index + 1}",
+            "file_path": ("app.py", "routes.py", "workers.py", "curriculum.py", "evidence.py")[index % 5],
+            "kind": ("function", "call", "async", "class", "import")[index % 5],
+        }
+        for index in range(42)
+    ]
+    mature = CalendarPanel()
+    mature.set_activity(
+        replay_rows,
+        concepts=mature_concepts,
+        evidence_by_day=replay_evidence,
+        project_name="debrief-core",
+    )
+    render(app, mature, "04i-calendar-mature-erdtree.png", (1180, 720), capture_mode="grab")
 
     with TemporaryDirectory() as project_dir:
         project = Path(project_dir)

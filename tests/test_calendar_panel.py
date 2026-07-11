@@ -234,12 +234,29 @@ def test_replay_tree_builds_dense_semantic_canopy(monkeypatch) -> None:
         assert tree._nodes["root"].label == "debrief-core"
         assert tree.uses_reference_graph_topology()
         assert tree.uses_sacred_gold_light_field()
+        assert tree.uses_subtle_erdtree_contour()
+        assert tree.uses_semantic_zoom_navigation()
+        assert tree.growth_stage() == "seedling"
+        assert 0.12 < tree.growth_progress() < 0.32
         assert len(tree._nodes) >= 19
         assert len(tree._links) > len(tree._nodes)
         assert ("day:2026-07-03", "file:worker.py") in tree._links
         tree.focus_node("concept:3")
         assert tree.is_emphasized("file:worker.py")
         assert tree._focus_animation.state() == tree._focus_animation.State.Running
+        tree.resize(900, 460)
+        tree.show()
+        app.processEvents()
+        overview_scale = tree.transform().m11()
+        tree.zoom_to_node("concept:3")
+        assert tree._detail_zoom_active
+        assert tree.semantic_zoom_level() >= 1
+        assert tree.transform().m11() > overview_scale
+        assert tree._overview_button.isVisible()
+        tree.show_overview()
+        assert not tree._detail_zoom_active
+        assert tree.semantic_zoom_level() == 0
+        assert not tree._overview_button.isVisible()
     finally:
         tree.close()
 
