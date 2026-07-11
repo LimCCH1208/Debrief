@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt
-from PySide6.QtGui import QBrush, QColor, QFont, QLinearGradient, QPainter, QPainterPath, QPen
+from PySide6.QtGui import QBrush, QColor, QFont, QLinearGradient, QPainter, QPen
 from PySide6.QtWidgets import QFrame, QLabel, QSizePolicy, QVBoxLayout, QWidget
 
 from . import theme
@@ -56,82 +56,11 @@ def _paint_source_scan_spine(
     )
 
 
-def _paint_corner_brackets(
-    painter: QPainter,
-    rect: QRectF,
-    *,
-    color: str | QColor = theme.FG_DIM,
-    alpha: int = 66,
-    span: float = 18.0,
-    inset: float = 7.0,
-) -> None:
-    painter.save()
-    painter.setBrush(Qt.BrushStyle.NoBrush)
-    painter.setPen(QPen(_alpha(color, alpha), 0.64))
-    left = rect.left() + inset
-    right = rect.right() - inset
-    top = rect.top() + inset
-    bottom = rect.bottom() - inset
-    for sx, ex, y in (
-        (left, left + span, top),
-        (right, right - span, top),
-        (left, left + span, bottom),
-        (right, right - span, bottom),
-    ):
-        painter.drawLine(QPointF(sx, y), QPointF(ex, y))
-    for x, sy, ey in (
-        (left, top, top + span),
-        (right, top, top + span),
-        (left, bottom, bottom - span),
-        (right, bottom, bottom - span),
-    ):
-        painter.drawLine(QPointF(x, sy), QPointF(x, ey))
-    painter.restore()
-
-
-def _paint_source_port(
-    painter: QPainter,
-    rect: QRectF,
-    *,
-    active: bool = False,
-    show_lane: bool = True,
-    tone: str | QColor = theme.FG,
-) -> None:
-    intensity = 1.0 if active else 0.46
-    tone_color = _alpha(tone, int(44 + intensity * 78))
-
-    field = QLinearGradient(rect.topLeft(), rect.bottomRight())
-    field.setColorAt(0.0, QColor(255, 255, 255, int(3 + intensity * 8)))
-    field.setColorAt(0.52, _alpha(tone, int(2 + intensity * 10)))
-    field.setColorAt(1.0, QColor(255, 255, 255, 0))
-    painter.setPen(Qt.PenStyle.NoPen)
-    painter.setBrush(QBrush(field))
-    painter.drawRect(rect.adjusted(1.0, 1.0, -1.0, -1.0))
-
-    painter.setBrush(Qt.BrushStyle.NoBrush)
-    painter.setPen(QPen(tone_color, 0.64 if active else 0.52))
-    corner = min(7.0, rect.width() * 0.22, rect.height() * 0.34)
-    painter.drawLine(rect.topLeft(), QPointF(rect.left() + corner, rect.top()))
-    painter.drawLine(rect.topLeft(), QPointF(rect.left(), rect.top() + corner))
-    painter.drawLine(QPointF(rect.right() - corner, rect.top()), rect.topRight())
-    painter.drawLine(rect.topRight(), QPointF(rect.right(), rect.top() + corner))
-    painter.drawLine(QPointF(rect.left(), rect.bottom() - corner), rect.bottomLeft())
-    painter.drawLine(rect.bottomLeft(), QPointF(rect.left() + corner, rect.bottom()))
-    painter.drawLine(QPointF(rect.right() - corner, rect.bottom()), rect.bottomRight())
-    painter.drawLine(rect.bottomRight(), QPointF(rect.right(), rect.bottom() - corner))
-
-    if show_lane:
-        painter.setPen(QPen(_alpha(theme.FG, int(12 + intensity * 24)), 0.46))
-        painter.drawLine(QPointF(rect.left() + 7.0, rect.center().y()), QPointF(rect.right() - 7.0, rect.center().y()))
-    _paint_signal_pixel(painter, rect.center(), 2.2 if active else 1.6, _alpha(theme.FG, int(76 + intensity * 88)))
-
-
 class _PracticeReadinessSignal(QWidget):
     """Readiness signal for the fallback practice surface."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self._phase = 0.0
         self.setMinimumHeight(122)
         self.setMaximumHeight(136)
         self.setAccessibleName("练习验证实验台预览")
@@ -143,6 +72,9 @@ class _PracticeReadinessSignal(QWidget):
         return QSize(500, 128)
 
     def uses_source_ports(self) -> bool:
+        return False
+
+    def uses_linear_signal_nodes(self) -> bool:
         return True
 
     def uses_twinkling_star_specks(self) -> bool:
@@ -153,10 +85,6 @@ class _PracticeReadinessSignal(QWidget):
 
     def uses_readiness_motion(self) -> bool:
         return False
-
-    def set_animation_phase(self, phase: float) -> None:
-        self._phase = float(phase or 0.0) % 1.0
-        self.update()
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)
@@ -172,84 +100,48 @@ class _PracticeReadinessSignal(QWidget):
         painter.drawRect(rect)
         _paint_source_scan_spine(painter, rect, signal_alpha=10)
 
-        painter.save()
-        clip = QPainterPath()
-        clip.addRect(rect.adjusted(3, 3, -3, -3))
-        painter.setClipPath(clip)
-        painter.setPen(QPen(QColor(255, 255, 255, 8), 0.54))
-        for row in range(3):
-            y = rect.top() + 28 + row * 29
-            painter.drawLine(QPointF(rect.left() + 18, y), QPointF(rect.right() - 18, y))
-        for index, x_ratio in enumerate((0.08, 0.18, 0.31, 0.47, 0.66, 0.82, 0.93)):
-            x = rect.left() + rect.width() * x_ratio
-            y = rect.top() + 17 + ((index * 19) % 84)
-            _paint_signal_pixel(painter, QPointF(x, y), 1.3, QColor(255, 255, 255, 16 + (index % 3) * 7))
-        header_scan = QLinearGradient(
-            QPointF(rect.left() + 16, rect.top() + 16),
-            QPointF(rect.right() - 16, rect.top() + 16),
-        )
-        header_scan.setColorAt(0.0, _alpha(theme.ACCENT, 0))
-        header_scan.setColorAt(0.50, _alpha(theme.ACCENT, 34))
-        header_scan.setColorAt(1.0, _alpha(theme.ACCENT, 0))
-        painter.setPen(QPen(QBrush(header_scan), 0.72))
-        painter.drawLine(QPointF(rect.left() + 16, rect.top() + 16), QPointF(rect.right() - 16, rect.top() + 16))
-        painter.restore()
-
-        concept = QRectF(rect.left() + 22, rect.top() + 44, 92, 42)
-        code = QRectF(rect.center().x() - 92, rect.top() + 33, 184, 64)
-        sandbox = QRectF(rect.right() - 224, rect.top() + 45, 86, 40)
-        result = QRectF(rect.right() - 112, rect.top() + 45, 88, 40)
-
-        route = QPainterPath(QPointF(concept.right(), concept.center().y()))
-        route.lineTo(QPointF(code.left() - 18, concept.center().y()))
-        route.lineTo(QPointF(code.left(), code.center().y()))
-        route.moveTo(QPointF(code.right(), code.center().y()))
-        route.lineTo(QPointF(sandbox.left(), sandbox.center().y()))
-        route.lineTo(QPointF(result.left(), result.center().y()))
-        painter.setBrush(Qt.BrushStyle.NoBrush)
-        route_pen = QLinearGradient(QPointF(concept.right(), rect.center().y()), QPointF(result.left(), rect.center().y()))
+        left = rect.left() + 38
+        right = rect.right() - 38
+        y = rect.center().y() + 3
+        route_pen = QLinearGradient(QPointF(left, y), QPointF(right, y))
         route_pen.setColorAt(0.0, _alpha(theme.FG, 24))
         route_pen.setColorAt(0.48, _alpha(theme.ACCENT, 82))
         route_pen.setColorAt(1.0, _alpha(theme.STATUS_MASTERED, 58))
         painter.setPen(QPen(QBrush(route_pen), 0.86))
-        painter.drawPath(route)
-        _paint_source_port(painter, concept, active=False, tone=theme.FG_DIM)
-        _paint_source_port(painter, code, active=True, show_lane=False, tone=theme.ACCENT)
-        _paint_source_port(painter, sandbox, active=False, tone=theme.FG_DIM)
-        _paint_source_port(painter, result, active=False, tone=theme.STATUS_MASTERED)
+        painter.drawLine(QPointF(left, y), QPointF(right, y))
+
+        ratios = (0.0, 0.38, 0.72, 1.0)
+        labels = (("CONCEPT", "待接入"), ("CODE", "代码证据"), ("SANDBOX", "隔离验证"), ("PROOF", "结果回写"))
+        points = [QPointF(left + (right - left) * ratio, y) for ratio in ratios]
 
         font = QFont()
         font.setPointSize(7)
         painter.setFont(font)
-        painter.setPen(_alpha(theme.FG_DIM, 210))
-        painter.drawText(concept.adjusted(9, 7, -8, -22), Qt.AlignmentFlag.AlignLeft, "CONCEPT")
-        painter.drawText(sandbox.adjusted(9, 7, -8, -22), Qt.AlignmentFlag.AlignLeft, "SANDBOX")
-        painter.drawText(result.adjusted(9, 7, -8, -22), Qt.AlignmentFlag.AlignLeft, "PROOF")
-        painter.setPen(QColor(theme.FG))
-        painter.drawText(concept.adjusted(9, 22, -8, -6), Qt.AlignmentFlag.AlignLeft, "待接入")
-        painter.drawText(sandbox.adjusted(9, 22, -8, -6), Qt.AlignmentFlag.AlignLeft, "隔离")
-        painter.drawText(result.adjusted(9, 22, -8, -6), Qt.AlignmentFlag.AlignLeft, "回写")
+        for index, (point, (code, label)) in enumerate(zip(points, labels, strict=True)):
+            active = index == 1
+            tone = theme.ACCENT if active else theme.STATUS_MASTERED if index == 3 else theme.FG_DIM
+            _paint_signal_pixel(painter, point, 3.6 if active else 2.4, _alpha(tone, 174 if active else 92))
+            painter.setPen(_alpha(tone, 220 if active else 154))
+            painter.drawText(
+                QRectF(point.x() - 48, y - 31, 96, 12),
+                Qt.AlignmentFlag.AlignCenter,
+                code,
+            )
+            painter.setPen(QColor(theme.FG if active else theme.FG_DIM))
+            painter.drawText(
+                QRectF(point.x() - 48, y + 10, 96, 13),
+                Qt.AlignmentFlag.AlignCenter,
+                label,
+            )
 
         code_font = QFont("Menlo", 7)
         code_font.setBold(True)
         painter.setFont(code_font)
         painter.setPen(QColor(theme.FG))
-        painter.drawText(code.adjusted(12, 8, -10, -36), Qt.AlignmentFlag.AlignLeft, "python -I")
+        code_x = points[1].x()
+        painter.drawText(QRectF(code_x - 70, rect.top() + 8, 140, 12), Qt.AlignmentFlag.AlignCenter, "python -I")
         painter.setPen(QColor(theme.FG_DIM))
-        painter.drawText(code.adjusted(12, 24, -10, -22), Qt.AlignmentFlag.AlignLeft, "assert repair.ok()")
-        painter.setPen(QColor(theme.ACCENT))
-        painter.drawText(code.adjusted(12, 40, -10, -6), Qt.AlignmentFlag.AlignLeft, "5s isolated proof")
-
-        route_font = QFont()
-        route_font.setPointSize(7)
-        route_font.setBold(True)
-        painter.setFont(route_font)
-        painter.setPen(QColor(theme.FG_FAINT))
-        painter.drawText(
-            QRectF(rect.left() + 18, rect.bottom() - 20, rect.width() - 36, 12),
-            Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
-            "CONCEPT -> CODE EVIDENCE -> ISOLATED PROOF",
-        )
+        painter.drawText(QRectF(code_x - 70, rect.top() + 20, 140, 12), Qt.AlignmentFlag.AlignCenter, "assert repair.ok()")
 
         painter.end()
 
@@ -301,7 +193,6 @@ class ExercisePlaceholder(QWidget):
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self._phase = 0.0
         self.setAccessibleName("练习验证准备状态")
         self.setAccessibleDescription("打开复盘路线中的练习节点后，代码证据会进入隔离沙箱完成验证")
         self.setAutoFillBackground(False)
@@ -350,7 +241,7 @@ class ExercisePlaceholder(QWidget):
         self._signal = _PracticeReadinessSignal()
         field_layout.addWidget(self._signal)
 
-        self._detail = QLabel("概念 -> 代码证据 -> 隔离沙箱 -> 验证结果 · 等待复盘节点")
+        self._detail = QLabel("等待复盘路线中的练习节点")
         self._detail.setWordWrap(True)
         self._detail.setStyleSheet(
             f"color: {theme.FG_FAINT}; font-size: 10px; "
@@ -362,6 +253,9 @@ class ExercisePlaceholder(QWidget):
         root.addStretch(1)
 
     def uses_source_ports(self) -> bool:
+        return False
+
+    def uses_linear_signal_nodes(self) -> bool:
         return True
 
     def uses_twinkling_star_specks(self) -> bool:
@@ -375,11 +269,6 @@ class ExercisePlaceholder(QWidget):
 
     def showEvent(self, event):  # noqa: N802 - Qt override
         super().showEvent(event)
-
-    def set_animation_phase(self, phase: float) -> None:
-        self._phase = float(phase or 0.0) % 1.0
-        self._signal.set_animation_phase(self._phase)
-        self.update()
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
         painter = QPainter(self)

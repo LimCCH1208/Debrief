@@ -497,7 +497,8 @@ def main() -> None:
     render(app, thinking, "09-generation-progress.png", (860, 560))
 
     placeholder = ExercisePlaceholder()
-    render(app, placeholder, "10-practice-empty.png", (980, 620))
+    render(app, placeholder, "10-practice-empty.png", (980, 620), close=False)
+    render(app, placeholder, "10b-practice-empty-narrow.png", (680, 520))
 
     model_link = DebtInsightBanner()
     model_link.set_config_missing()
