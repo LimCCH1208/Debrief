@@ -50,6 +50,7 @@ from debrief.ui.model_picker_dialog import ModelPickerDialog
 from debrief.ui.onboarding_overlay import OnboardingOverlay
 from debrief.ui.project_transition import ProjectTransitionOverlay
 from debrief.ui.settings_dialog import SettingsDialog
+from debrief.ui.teacher_celebration import TeacherCelebrationOverlay
 from debrief.ui.thinking_indicator import ThinkingIndicator
 
 
@@ -426,6 +427,11 @@ def main() -> None:
         "DeepSeek 返回内容不完整，当前复盘节点尚未写入项目记忆。",
     )
     render(app, curriculum_recovery, "01c-curriculum-recovery.png", (1180, 760))
+
+    course_complete = TeacherCelebrationOverlay()
+    course_complete.resize(1400, 900)
+    course_complete.show_celebration("mira", 4, course_complete=True)
+    render(app, course_complete, "01d-course-complete.png", (1400, 900))
 
     lesson = LessonPage()
     lesson.show_lesson(spec, detail)

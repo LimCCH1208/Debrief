@@ -25,6 +25,10 @@ def test_teacher_celebration_uses_distinct_one_shot_actions(monkeypatch) -> None
         overlay.show_celebration("rowan", 3)
         assert overlay._teacher_id == "rowan"
         assert overlay.accessibleDescription().startswith("Part 3 已完成")
+
+        overlay.show_celebration("mira", 4, course_complete=True)
+        assert overlay._course_complete
+        assert overlay.accessibleDescription().startswith("整条复盘路线已完成")
     finally:
         overlay.dismiss()
         host.close()

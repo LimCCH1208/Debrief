@@ -24,6 +24,7 @@ class TeacherCelebrationOverlay(QWidget):
         super().__init__(parent)
         self._teacher_id = "mira"
         self._part = 1
+        self._course_complete = False
         self._progress = 0.0
         self._portrait = QPixmap()
         self._animation = QPropertyAnimation(self, b"progress", self)
@@ -48,16 +49,22 @@ class TeacherCelebrationOverlay(QWidget):
 
     progress = Property(float, get_progress, set_progress)
 
-    def show_celebration(self, teacher_id: str, part: int) -> None:
+    def show_celebration(
+        self,
+        teacher_id: str,
+        part: int,
+        *,
+        course_complete: bool = False,
+    ) -> None:
         teacher = get_teacher(teacher_id)
         self._teacher_id = teacher.id
         self._part = max(1, int(part))
+        self._course_complete = bool(course_complete)
         self._portrait = QPixmap(str(teacher_asset_path(teacher.id)))
         if self.parentWidget() is not None:
             self.setGeometry(self.parentWidget().rect())
-        self.setAccessibleDescription(
-            f"Part {self._part} 已完成，{teacher.name} 正在给予学习鼓励"
-        )
+        completion = "整条复盘路线已完成" if self._course_complete else f"Part {self._part} 已完成"
+        self.setAccessibleDescription(f"{completion}，{teacher.name} 正在给予学习鼓励")
         self._animation.stop()
         self.set_progress(0.52 if theme.reduce_motion_enabled() else 0.0)
         self.show()
@@ -157,10 +164,11 @@ class TeacherCelebrationOverlay(QWidget):
             width * (0.86 if compact else 0.40),
             56.0,
         )
+        title = "REPLAY ROUTE / COMPLETE" if self._course_complete else f"PART {self._part:02d} / COMPLETE"
         draw_pixel_title(
             painter,
             title_rect,
-            f"PART {self._part:02d} / COMPLETE",
+            title,
             22,
             color="#F1F4F7",
         )
@@ -172,7 +180,13 @@ class TeacherCelebrationOverlay(QWidget):
         painter.setPen(QColor(232, 237, 242, 190))
         font_family = theme.FONT_UI.split(",")[0].strip(' "')
         painter.setFont(QFont(font_family, 11))
-        message = teacher.celebration_line
+        message = (
+            "整条路线已经接通。现在你能用自己的证据复现这个项目。"
+            if self._course_complete and teacher.id == "mira"
+            else "路线完成。你把每个断点都变成了能亲手验证的步骤。"
+            if self._course_complete
+            else teacher.celebration_line
+        )
         painter.drawText(
             QRectF(width * 0.07, title_rect.bottom() + 14, width * 0.38, 28.0),
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,

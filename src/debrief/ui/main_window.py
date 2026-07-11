@@ -485,9 +485,15 @@ class MainWindow(QMainWindow):
             self._teacher_celebration.setGeometry(self._shell_root.rect())
 
     def _show_part_celebration(self, part: int) -> None:
+        course_complete = bool(
+            self._curriculum
+            and getattr(self._curriculum, "skeleton", None)
+            and all(spec.status == "completed" for spec in self._curriculum.skeleton)
+        )
         self._teacher_celebration.show_celebration(
             str(self._cfg.get("teacher_id", "mira")),
             part,
+            course_complete=course_complete,
         )
 
     # ------------------ 配置 ------------------
