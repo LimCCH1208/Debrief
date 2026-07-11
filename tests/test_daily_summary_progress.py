@@ -67,11 +67,12 @@ def test_day_summary_dialog_tracks_backend_generation_event(monkeypatch) -> None
     try:
         assert dialog.current_generation_progress() == event
         assert dialog._summary_state.text() == "Claude Opus 4.6 / 生成中"
-        assert dialog._summary_metric._value.text() == "180 字符"
+        assert dialog.summary_status() == "180 字符"
         assert "已接收 180 字符" in dialog._summary.toPlainText()
         assert dialog._day_strip.generation_progress_snapshot() == event
         assert dialog._day_strip._active_index() == 2
-        assert "180 字符" in dialog._day_strip.accessibleDescription()
+        assert "180 字" in dialog._day_strip.accessibleDescription()
+        assert dialog._day_strip.signal_snapshot()[1]["value"] == "Claude Opus 4.6"
     finally:
         dialog.close()
 

@@ -227,14 +227,8 @@ def test_day_summary_dialog_exposes_replay_evidence(monkeypatch) -> None:
         assert dialog.uses_pixel_day_title()
         assert dialog._header.text() == "2026-07-03"
         assert dialog._header.accessibleName() == "复盘日期 2026-07-03"
-        assert dialog._day_metric_rail.accessibleName() == "单日复盘摘要索引带"
-        assert "42 条证据片段" in dialog._day_metric_rail.accessibleDescription()
-        assert "3 个复盘段落" in dialog._day_metric_rail.accessibleDescription()
-        assert dialog._day_metric_rail.uses_source_ports()
-        assert dialog._day_metric_rail.uses_open_surface()
-        assert dialog._session_metric._value.text() == "3"
-        assert dialog._message_metric._value.text() == "42"
-        assert dialog._summary_metric._value.text() == "已生成"
+        assert dialog.uses_single_replay_signal_path()
+        assert dialog.summary_status() == "已生成"
         assert dialog._day_strip.accessibleName() == "单日复盘证据源线"
         assert not dialog._day_strip.uses_source_ports()
         assert dialog._day_strip.uses_linear_signal_nodes()
@@ -242,6 +236,12 @@ def test_day_summary_dialog_exposes_replay_evidence(monkeypatch) -> None:
         assert not dialog._day_strip.uses_twinkling_star_specks()
         assert not dialog._day_strip.uses_rotating_wire_geometry()
         assert dialog._day_strip._summary_ready is True
+        assert dialog._day_strip.signal_snapshot() == [
+            {"label": "证据", "value": "42 条", "ready": True},
+            {"label": "模型", "value": "3 段", "ready": True},
+            {"label": "总结", "value": "已生成", "ready": True},
+        ]
+        assert "42 条" in dialog._day_strip.accessibleDescription()
         assert dialog._summary_surface.uses_open_summary_band()
         assert dialog._summary_state.text() == "已生成总结"
         assert isinstance(dialog._regen, _DaySummaryRegenerateCommandButton)
@@ -312,7 +312,7 @@ def test_day_summary_dialog_generating_uses_selective_motion(monkeypatch) -> Non
 
     try:
         assert dialog._summary_state.text() == "正在生成复盘"
-        assert dialog._summary_metric._value.text() == "生成中"
+        assert dialog.summary_status() == "生成中"
         assert dialog._day_strip._mode == "generating"
         assert dialog._day_strip._timer.isActive()
         assert not dialog._regen.isEnabled()
@@ -360,16 +360,18 @@ def test_day_summary_dialog_error_state_is_text_backed(monkeypatch) -> None:
         assert dialog._header.isVisible()
         assert dialog._meta.text() == "3 个复盘段落 · 42 条证据片段"
         assert dialog._meta.isVisible()
-        assert dialog._session_metric._value.text() == "3"
-        assert dialog._message_metric._value.text() == "42"
-        assert dialog._summary_metric._value.text() == "失败"
+        assert dialog.summary_status() == "失败"
         assert dialog._day_strip._mode == "error"
         assert not dialog._summary.isVisible()
         assert isinstance(dialog._summary_error_field, _DaySummaryRecoveryField)
         assert dialog._summary_error_field.isVisible()
         assert dialog._summary_error_field.accessibleName() == "单日复盘恢复场"
-        assert not dialog._summary_error_field.uses_source_ports()
-        assert dialog._summary_error_field._signal.uses_linear_signal_nodes()
+        assert dialog._summary_error_field.uses_text_backed_recovery()
+        assert dialog._day_strip.signal_snapshot()[1] == {
+            "label": "模型",
+            "value": "连接中断",
+            "ready": False,
+        }
         assert "模型暂时不可用" in dialog._summary_error_field._message.text()
         assert "模型暂时不可用" in dialog._summary_error_field.accessibleDescription()
         assert dialog._regen.isEnabled()

@@ -1091,62 +1091,6 @@ class HeatmapView(QWidget):
         return None, None
 
 
-class _DaySummaryRecoverySignal(QFrame):
-    """Static linear recovery signal for day-summary failures."""
-
-    _NODES = ("证据", "模型", "重试")
-
-    def __init__(self, parent=None):
-        super().__init__(parent)
-        self.setMinimumHeight(50)
-        self.setMaximumHeight(58)
-        self.setAccessibleName("单日复盘恢复信号")
-        self.setStyleSheet("background: transparent;")
-
-    def uses_source_ports(self) -> bool:
-        return False
-
-    def uses_linear_signal_nodes(self) -> bool:
-        return True
-
-    def paintEvent(self, ev):  # noqa: N802 - Qt override
-        super().paintEvent(ev)
-        painter = QPainter(self)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing, False)
-        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-        _paint_day_summary_open_band(painter, rect, active=True, edge_alpha=10)
-
-        plot = rect.adjusted(20, 8, -20, -8)
-        y = plot.center().y() - 1
-        left = plot.left()
-        right = plot.right()
-        span = max(1.0, right - left)
-        points = [QPointF(left + span * index / 2, y) for index in range(3)]
-
-        painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(QPen(QColor(255, 255, 255, 24), 0.72))
-        painter.drawLine(QPointF(left, y), QPointF(right, y))
-        painter.setPen(QPen(QColor(169, 221, 243, 92), 1.0))
-        painter.drawLine(points[0], points[1])
-
-        for index, (label, point) in enumerate(zip(self._NODES, points)):
-            active = index == 1
-            tone = QColor(169, 221, 243, 210) if active else QColor(218, 224, 230, 122)
-            _paint_signal_pixel(painter, point, 5.0 if active else 3.0, tone)
-
-            font = QFont()
-            font.setPointSize(8)
-            font.setBold(active)
-            painter.setFont(font)
-            painter.setPen(QColor(theme.FG if active else theme.FG_DIM))
-            painter.drawText(
-                QRectF(point.x() - 34, rect.top() + 5, 68, 12),
-                Qt.AlignmentFlag.AlignCenter,
-                label,
-            )
-        painter.end()
-
-
 class _DaySummaryRecoveryField(QFrame):
     """Text-backed source field for failed day-summary generation."""
 
@@ -1178,11 +1122,9 @@ class _DaySummaryRecoveryField(QFrame):
         top.addStretch(1)
         root.addLayout(top)
 
-        self._signal = _DaySummaryRecoverySignal()
         title = QLabel("这一天的总结还没有完成")
         title.setStyleSheet(f"color: {theme.FG}; font-size: 14px; font-weight: 760;")
         root.addWidget(title)
-        root.addWidget(self._signal)
 
         self._message = QLabel("未知错误")
         self._message.setTextFormat(Qt.TextFormat.PlainText)
@@ -1199,6 +1141,7 @@ class _DaySummaryRecoveryField(QFrame):
         guidance.setWordWrap(True)
         guidance.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 12px;")
         root.addWidget(guidance)
+        root.addStretch(1)
 
     def set_message(self, message: str) -> None:
         detail = (message or "未知错误").strip()
@@ -1215,8 +1158,8 @@ class _DaySummaryRecoveryField(QFrame):
         _paint_day_summary_open_band(painter, rect, active=True, edge_alpha=11)
         painter.end()
 
-    def uses_source_ports(self) -> bool:
-        return self._signal.uses_source_ports()
+    def uses_text_backed_recovery(self) -> bool:
+        return True
 
 
 class _DaySummaryHeroFrame(QFrame):
@@ -1280,6 +1223,7 @@ class DaySummaryDialog(QDialog):
             "QLabel { background: transparent; }"
         )
         self._generation_progress: dict = {}
+        self._summary_status = "待生成"
         v = QVBoxLayout(self)
         v.setContentsMargins(30, 24, 30, 20)
         v.setSpacing(10)
@@ -1315,19 +1259,6 @@ class DaySummaryDialog(QDialog):
         )
         top.addWidget(self._summary_state, 0, Qt.AlignmentFlag.AlignTop)
         hero_lay.addLayout(top)
-
-        self._day_metric_rail = _CalendarMetricRail(segments=3, accessible_name="单日复盘摘要索引带")
-        self._day_metric_rail.use_open_surface()
-        metrics = QHBoxLayout(self._day_metric_rail)
-        metrics.setContentsMargins(10, 8, 10, 8)
-        metrics.setSpacing(0)
-        self._session_metric = _CalendarMetric("段落", "0")
-        self._message_metric = _CalendarMetric("片段", "0")
-        self._summary_metric = _CalendarMetric("总结", "待生成")
-        for metric in (self._session_metric, self._message_metric, self._summary_metric):
-            metric.use_rail_style()
-            metrics.addWidget(metric, 1)
-        hero_lay.addWidget(self._day_metric_rail)
 
         self._day_strip = _DaySummarySignalStrip()
         hero_lay.addWidget(self._day_strip)
@@ -1375,17 +1306,14 @@ class DaySummaryDialog(QDialog):
 
     def set_meta(self, sessions: int, messages: int) -> None:
         self._meta.setText(f"{sessions} 个复盘段落 · {messages} 条证据片段")
-        self._session_metric.set_value(str(sessions))
-        self._message_metric.set_value(str(messages))
-        self._sync_metric_accessibility()
         self._day_strip.set_meta(sessions, messages)
+        self._refresh_header_context()
 
-    def _sync_metric_accessibility(self) -> None:
-        self._day_metric_rail.setAccessibleDescription(
-            f"{self._session_metric._value.text()} 个复盘段落, "
-            f"{self._message_metric._value.text()} 条证据片段, "
-            f"总结状态 {self._summary_metric._value.text()}"
-        )
+    def summary_status(self) -> str:
+        return self._summary_status
+
+    def uses_single_replay_signal_path(self) -> bool:
+        return True
 
     def _refresh_header_context(self) -> None:
         self._hero.repaint()
@@ -1394,10 +1322,6 @@ class DaySummaryDialog(QDialog):
             self._header,
             self._meta,
             self._summary_state,
-            self._day_metric_rail,
-            self._session_metric,
-            self._message_metric,
-            self._summary_metric,
             self._day_strip,
         ):
             widget.repaint()
@@ -1410,33 +1334,33 @@ class DaySummaryDialog(QDialog):
             self._summary_surface.show()
             self._summary.show()
             self._summary_state.setText("已生成总结")
-            self._summary_metric.set_value("已生成")
-            self._sync_metric_accessibility()
+            self._summary_status = "已生成"
             self._day_strip.set_mode("ready")
             self._summary.setHtml(_summary_to_html(text))
             self._regen.setEnabled(True)
+            self._refresh_header_context()
 
     def set_empty(self) -> None:
         self._summary_error_field.hide()
         self._summary_surface.show()
         self._summary.show()
         self._summary_state.setText("无当天复盘")
-        self._summary_metric.set_value("无数据")
-        self._sync_metric_accessibility()
+        self._summary_status = "无数据"
         self._day_strip.set_mode("empty")
         self._summary.setPlainText("今天没有可复盘的证据片段。")
         self._regen.setEnabled(False)
+        self._refresh_header_context()
 
     def set_generating(self) -> None:
         self._summary_error_field.hide()
         self._summary_surface.show()
         self._summary.show()
         self._summary_state.setText("正在生成复盘")
-        self._summary_metric.set_value("生成中")
-        self._sync_metric_accessibility()
+        self._summary_status = "生成中"
         self._day_strip.set_mode("generating")
         self._summary.setPlainText("正在把当天的复盘证据整理成总结。")
         self._regen.setEnabled(False)
+        self._refresh_header_context()
 
     def apply_generation_progress(self, event: dict) -> None:
         if not isinstance(event, dict):
@@ -1447,14 +1371,14 @@ class DaySummaryDialog(QDialog):
         chars = max(0, int(event.get("chars") or 0))
         model = str(event.get("model") or "")
         self._summary_state.setText(f"{model_display_name(model)} / 生成中")
-        self._summary_metric.set_value(f"{chars} 字符" if chars else "生成中")
-        self._sync_metric_accessibility()
+        self._summary_status = f"{chars} 字符" if chars else "生成中"
         self._summary_error_field.hide()
         self._summary_surface.show()
         self._summary.show()
         self._summary.setPlainText(message)
         self._regen.setEnabled(False)
         self._day_strip.apply_generation_progress(event)
+        self._refresh_header_context()
 
     def current_generation_progress(self) -> dict:
         return dict(self._generation_progress)
@@ -1464,16 +1388,15 @@ class DaySummaryDialog(QDialog):
         self._summary_surface.show()
         self._summary.show()
         self._summary_state.setText("需要模型链路")
-        self._summary_metric.set_value("待配置")
-        self._sync_metric_accessibility()
+        self._summary_status = "待配置"
         self._day_strip.set_mode("config")
         self._summary.setPlainText("保存 API Key 后，debrief 才能生成当天的 LLM 复盘总结。")
         self._regen.setEnabled(False)
+        self._refresh_header_context()
 
     def set_error(self, message: str) -> None:
         self._summary_state.setText("生成中断")
-        self._summary_metric.set_value("失败")
-        self._sync_metric_accessibility()
+        self._summary_status = "失败"
         self._day_strip.set_mode("error")
         self._summary.hide()
         self._summary_surface.hide()
@@ -1505,6 +1428,7 @@ class _DaySummarySignalStrip(QFrame):
     def set_meta(self, sessions: int, messages: int) -> None:
         self._sessions = max(0, int(sessions or 0))
         self._messages = max(0, int(messages or 0))
+        self._sync_accessibility()
         self.update()
 
     def set_summary_ready(self, ready: bool) -> None:
@@ -1514,6 +1438,7 @@ class _DaySummarySignalStrip(QFrame):
         self._mode = mode or "empty"
         self._summary_ready = self._mode == "ready"
         self._sync_timer()
+        self._sync_accessibility()
         self.update()
 
     def apply_generation_progress(self, event: dict) -> None:
@@ -1522,14 +1447,18 @@ class _DaySummarySignalStrip(QFrame):
         self._generation_event = dict(event)
         self._mode = "generating"
         self._summary_ready = False
-        title = str(event.get("title") or "正在生成当日复盘")
-        chars = max(0, int(event.get("chars") or 0))
-        self.setAccessibleDescription(f"{title}; {chars} 字符")
+        self._sync_accessibility()
         self._sync_timer()
         self.update()
 
     def generation_progress_snapshot(self) -> dict:
         return dict(self._generation_event)
+
+    def signal_snapshot(self) -> list[dict[str, object]]:
+        return [
+            {"label": label, "value": value, "ready": ready}
+            for label, ready, value in self._labels()
+        ]
 
     def set_animation_phase(self, phase: float) -> None:
         """Set deterministic animation phase for visual audits."""
@@ -1586,20 +1515,7 @@ class _DaySummarySignalStrip(QFrame):
             edge_alpha=9,
         )
 
-        if self._mode == "generating" and self._generation_event:
-            backend_index = max(0, int(self._generation_event.get("active_index") or 0))
-            chars = max(0, int(self._generation_event.get("chars") or 0))
-            labels = [
-                ("证据", backend_index >= 0, str(self._messages)),
-                ("模型", backend_index >= 1, "已接入" if backend_index >= 1 else "等待"),
-                ("总结", backend_index >= 2, f"{chars} 字" if chars else "等待"),
-            ]
-        else:
-            labels = [
-                ("段落", self._sessions > 0, f"{self._sessions}"),
-                ("片段", self._messages > 0, f"{self._messages}"),
-                ("总结", self._summary_ready, "OK" if self._summary_ready else "待"),
-            ]
+        labels = self._labels()
         left = rect.left() + 22
         right = rect.right() - 22
         y = rect.center().y() - 4
@@ -1609,10 +1525,16 @@ class _DaySummarySignalStrip(QFrame):
         ]
         painter.setPen(QPen(QColor(255, 255, 255, 24), 0.72))
         painter.drawLine(points[0], points[-1])
+        active_index = self._active_index()
+        if active_index > 0:
+            painter.setPen(QPen(QColor(169, 221, 243, 92), 0.9))
+            painter.drawLine(points[0], points[active_index])
         if self._mode == "generating":
-            pulse_x = left + (right - left) * self._phase
+            segment_start = points[max(0, active_index - 1)].x()
+            segment_end = points[active_index].x()
+            pulse_x = segment_start + (segment_end - segment_start) * self._phase
             painter.setPen(QPen(QColor(169, 221, 243, 148), 1.0))
-            painter.drawLine(QPointF(max(left, pulse_x - (right - left) * 0.14), y), QPointF(pulse_x, y))
+            painter.drawLine(QPointF(max(segment_start, pulse_x - (segment_end - segment_start) * 0.28), y), QPointF(pulse_x, y))
             _paint_signal_pixel(painter, QPointF(pulse_x, y), 3.0, QColor(169, 221, 243, 210))
 
         for index, (label, ready, value) in enumerate(labels):
@@ -1639,21 +1561,48 @@ class _DaySummarySignalStrip(QFrame):
             font.setBold(False)
             painter.setFont(font)
             painter.setPen(QColor(theme.FG_FAINT))
+            value = painter.fontMetrics().elidedText(
+                value,
+                Qt.TextElideMode.ElideRight,
+                112,
+            )
             painter.drawText(
-                QRectF(point.x() - 34, rect.bottom() - 15, 68, 12),
+                QRectF(point.x() - 58, rect.bottom() - 15, 116, 12),
                 Qt.AlignmentFlag.AlignCenter,
                 value,
             )
         painter.end()
+
+    def _labels(self) -> list[tuple[str, bool, str]]:
+        if self._mode == "generating" and self._generation_event:
+            backend_index = max(0, int(self._generation_event.get("active_index") or 0))
+            chars = max(0, int(self._generation_event.get("chars") or 0))
+            model = model_display_name(str(self._generation_event.get("model") or ""))
+            return [
+                ("证据", True, f"{self._messages} 条"),
+                ("模型", backend_index >= 1, model),
+                ("总结", backend_index >= 2, f"{chars} 字" if chars else "等待"),
+            ]
+        if self._mode == "ready":
+            return [("证据", True, f"{self._messages} 条"), ("模型", True, f"{self._sessions} 段"), ("总结", True, "已生成")]
+        if self._mode == "error":
+            return [("证据", self._messages > 0, f"{self._messages} 条"), ("模型", False, "连接中断"), ("总结", False, "待生成")]
+        if self._mode == "config":
+            return [("证据", self._messages > 0, f"{self._messages} 条"), ("模型", False, "待配置"), ("总结", False, "等待")]
+        return [("证据", self._messages > 0, f"{self._messages} 条"), ("模型", False, "未调用"), ("总结", False, "无数据")]
+
+    def _sync_accessibility(self) -> None:
+        values = "，".join(f"{label} {value}" for label, _ready, value in self._labels())
+        self.setAccessibleDescription(f"{self._sessions} 个复盘段落，{values}")
 
     def _active_index(self) -> int:
         if self._mode == "generating" and self._generation_event:
             return min(2, max(0, int(self._generation_event.get("active_index") or 0)))
         return {
             "empty": 0,
-            "config": 0,
+            "config": 1,
             "generating": 1,
-            "error": 2,
+            "error": 1,
             "ready": 2,
         }.get(self._mode, 0)
 

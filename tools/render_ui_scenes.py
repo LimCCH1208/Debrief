@@ -219,12 +219,12 @@ def render_day_summary_state(app: QApplication, state: str) -> None:
     if state in {"ready", "ready-narrow"}:
         dialog.set_summary(
             "## 当日主线\n\n梳理 Agent 记忆进入项目复盘路线的调用链。\n\n"
-            "## 已确认\n\n`worker.progress` 会把 DeepSeek 流式事件同步到课程 queue。\n\n"
+            "## 已确认\n\n`worker.progress` 会把所选模型的流式事件同步到课程 queue。\n\n"
             "## 下一次复盘\n\n回到错误分支，确认中断后证据是否仍然保留。"
         )
         name = "28b-day-summary-narrow.png" if state == "ready-narrow" else "28-day-summary.png"
     elif state.startswith("error"):
-        dialog.set_error("DeepSeek 暂时没有返回可用的当日总结，现有证据片段仍然保留。")
+        dialog.set_error("所选模型暂时没有返回可用的当日总结，现有证据片段仍然保留。")
         name = "29b-day-summary-recovery-narrow.png" if state.endswith("-narrow") else "29-day-summary-recovery.png"
     else:
         dialog.set_generating()
@@ -232,9 +232,9 @@ def render_day_summary_state(app: QApplication, state: str) -> None:
             {
                 "task": "daily_summary",
                 "active_index": 2,
-                "title": "DeepSeek 正在生成当日总结",
+                "title": "Claude Opus 4.6 正在生成当日总结",
                 "message": "已接收 180 字符，正在整理当天学习主线。",
-                "model": "deepseek/deepseek-v4-pro",
+                "model": "anthropic/claude-opus-4-6",
                 "chars": 180,
                 "queue": [
                     {"code": "01", "label": "读取证据", "state": "done"},
@@ -246,7 +246,8 @@ def render_day_summary_state(app: QApplication, state: str) -> None:
         )
         name = "32-day-summary-generating.png"
     app.processEvents()
-    render(app, dialog, name, size, capture_mode="grab" if state.startswith("error") else "render")
+    capture_mode = "grab" if state.startswith("error") or state == "generating" else "render"
+    render(app, dialog, name, size, capture_mode=capture_mode)
 
 
 def render_practice_state(app: QApplication, state: str) -> None:
