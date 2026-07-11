@@ -45,10 +45,13 @@ def test_build_anchor_messages_send_replay_prompt() -> None:
         user_question="复盘第 12 行",
         mode="anchor",
         user_profile={"mastered": ["dict"], "learning": [], "pending": ["await"]},
+        teacher_id="rowan",
     )
 
     assert messages[0]["role"] == "system"
     assert "复盘第 12 行" in messages[0]["content"]
     assert "代码复盘铁律" in messages[0]["content"]
     assert "解释第 12 行" not in messages[0]["content"]
+    assert "主导师: Rowan / 代码教练" in messages[0]["content"]
+    assert "最小可验证步骤" in messages[0]["content"]
     assert messages[-1] == {"role": "user", "content": "复盘第 12 行"}

@@ -26,7 +26,8 @@ from debrief.core.model_catalog import DiscoveryResult, ModelOption
 from debrief.data.db import DB
 from debrief.engine import agent_icons
 from debrief.engine.agent_discovery import AgentInfo, AgentProject
-from debrief.engine.curriculum_planner import CodeRef, Curriculum, LessonDetail, LessonSpec
+from debrief.engine.curriculum_planner import CodeRef, Curriculum, Exercise, LessonDetail, LessonSpec
+from debrief.engine.teacher_profiles import attributed_feedback
 from debrief.ui import theme
 from debrief.ui.agent_discovery_view import AgentDiscoveryView
 from debrief.ui.app_navigation_rail import AppNavigationRail
@@ -421,6 +422,36 @@ def main() -> None:
     lesson.show_lesson(spec, detail)
     render(app, lesson, "02-lesson-segments.png", (1120, 820), close=False)
     render(app, lesson, "02b-lesson-narrow.png", (860, 720), close=False)
+
+    feedback_detail = LessonDetail(
+        content_md=detail.content_md,
+        user_code_refs=detail.user_code_refs,
+        exercises=[
+            Exercise(
+                type="predict_output",
+                intro="执行到 await 时，当前任务会发生什么？",
+                code="result = await load_trace()\nprint(result)",
+                expected_output="等待结果后继续",
+                hint="沿着 await 前后的执行顺序看。",
+            )
+        ],
+    )
+    lesson_feedback = LessonPage()
+    lesson_feedback.show_lesson(spec, feedback_detail)
+    lesson_feedback.apply_grade_indexed(
+        0,
+        "correct",
+        attributed_feedback("mira", "对，这一步已经接通了：答案和代码行为一致。"),
+        "等待结果后继续",
+        "等待结果后继续",
+    )
+    lesson_feedback.resize(920, 760)
+    lesson_feedback.show()
+    app.processEvents()
+    lesson_feedback._scroll.verticalScrollBar().setValue(
+        lesson_feedback._scroll.verticalScrollBar().maximum()
+    )
+    render(app, lesson_feedback, "02d-lesson-mira-feedback.png", (920, 760), capture_mode="grab")
 
     lesson_action_dock = _LessonActionDock()
     render(app, lesson_action_dock, "02c-lesson-action-dock.png", (680, 112), capture_mode="grab")

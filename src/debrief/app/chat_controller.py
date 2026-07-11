@@ -152,6 +152,7 @@ class ChatController:
             prior_messages=prior,
             mode=mode,
             user_profile=user_profile,
+            teacher_id=str(mw._cfg.get("teacher_id", "mira")),
         )
 
         # 告诉 chat_panel 这次流式属于哪种模式 (anchor 流完会插 3 按钮卡片)
@@ -199,6 +200,7 @@ class ChatController:
             paragraph_text=paragraph_text,
             user_question=question,
             user_profile=profile,
+            teacher_id=str(mw._cfg.get("teacher_id", "mira")),
         )
 
         router = mw._router

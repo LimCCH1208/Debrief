@@ -11,6 +11,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from .teacher_profiles import teaching_voice_block
+
 
 # Step 2e: 「成体系」教学骨架 — Python 12 章微课程, 给 LLM 当参考定位表
 # 用户原话: "教学要成体系, 像教科书一样, 有思路和步骤".
@@ -714,6 +716,7 @@ def build_messages(
     prior_messages: list[dict] | None = None,
     mode: str = "free",
     user_profile: dict | None = None,
+    teacher_id: str | None = None,
 ) -> list[dict]:
     """组装发给 LLM 的 messages 数组。
 
@@ -731,7 +734,7 @@ def build_messages(
         hb = NO_HISTORY_PLACEHOLDER
 
     tpl = SYSTEM_PROMPT_ANCHOR_TEMPLATE if mode == "anchor" else SYSTEM_PROMPT_TEMPLATE
-    system_content = tpl.format(
+    system_content = teaching_voice_block(teacher_id, surface="代码复盘") + "\n\n" + tpl.format(
         line=line,
         symbol=_pick_symbol(selected_line),
         file_path=file_path,
@@ -824,6 +827,7 @@ def build_inline_review_messages(
     paragraph_text: str,
     user_question: str,
     user_profile: dict | None = None,
+    teacher_id: str | None = None,
 ) -> list[dict]:
     """Step 2m: 拼 inline review 短复盘 messages.
 
@@ -843,7 +847,7 @@ def build_inline_review_messages(
     if not summary:
         summary = "(无内容)"
 
-    system_content = INLINE_REVIEW_PROMPT.format(
+    system_content = teaching_voice_block(teacher_id, surface="段落短复盘") + "\n\n" + INLINE_REVIEW_PROMPT.format(
         lesson_title=lesson_title or "(未命名 lesson)",
         paragraph_text=(paragraph_text or "").strip() or "(空段)",
         lesson_content_summary=summary,

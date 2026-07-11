@@ -59,6 +59,7 @@ def test_curriculum_grade_keeps_reward_visible(monkeypatch) -> None:
     CurriculumController(mw).on_grade_ok("lesson-1#0", "correct", "答对了")
 
     assert mw._total_xp == 10
+    assert mw._curriculum_view.applied == [("lesson-1#0", "correct", "Mira · 答对了")]
     assert widget._xp_label.text() == "10 XP"
     assert widget._detail_label.text() == "Clean +20 XP"
 

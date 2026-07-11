@@ -1,4 +1,11 @@
-from debrief.engine.teacher_profiles import DEFAULT_TEACHER_ID, TEACHERS, get_teacher
+from debrief.engine.teacher_profiles import (
+    DEFAULT_TEACHER_ID,
+    TEACHERS,
+    attributed_feedback,
+    get_teacher,
+    local_grade_feedback,
+    teaching_voice_block,
+)
 
 
 def test_teacher_profiles_keep_distinct_teaching_styles() -> None:
@@ -10,3 +17,18 @@ def test_teacher_profiles_keep_distinct_teaching_styles() -> None:
 
 def test_teacher_profile_falls_back_to_default() -> None:
     assert get_teacher("missing").id == DEFAULT_TEACHER_ID
+
+
+def test_teacher_voice_changes_method_but_keeps_standards() -> None:
+    mira = teaching_voice_block("mira", surface="课程节点讲解")
+    rowan = teaching_voice_block("rowan", surface="课程节点讲解")
+
+    assert "Mira" in mira and "准确直觉" in mira
+    assert "Rowan" in rowan and "最小可验证步骤" in rowan
+    assert "不得改变知识顺序、正确答案、评分尺度或练习难度" in mira
+    assert "不得改变知识顺序、正确答案、评分尺度或练习难度" in rowan
+
+
+def test_teacher_feedback_is_distinct_and_attributed() -> None:
+    assert local_grade_feedback("mira", "correct") != local_grade_feedback("rowan", "correct")
+    assert attributed_feedback("rowan", "答案一致") == "Rowan · 答案一致"

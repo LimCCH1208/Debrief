@@ -17,7 +17,7 @@ def test_english_quotes_still_correct():
         grade_exercise(_RouterShouldNotBeCalled(), exercise, '"苹果"')
     )
     assert grade == "correct"
-    assert "完全正确" in feedback
+    assert "实际输出一致" in feedback
 
 
 def test_chinese_quotes_are_wrong_with_syntaxerror_feedback():

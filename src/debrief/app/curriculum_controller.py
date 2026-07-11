@@ -144,7 +144,10 @@ class CurriculumController:
             return
         profile = mw._chat_ctrl.build_user_profile()
         from .workers import LessonDetailWorker
-        w = LessonDetailWorker(mw._router, mw._curriculum, lesson_id, profile)
+        teacher_id = str(mw._cfg.get("teacher_id", "mira"))
+        w = LessonDetailWorker(
+            mw._router, mw._curriculum, lesson_id, profile, teacher_id,
+        )
         setattr(w, "_user_facing", not prefetch)
         w.progress.connect(self.on_generation_progress)
         w.finished_ok.connect(self.on_lesson_detail_ok)
@@ -247,7 +250,8 @@ class CurriculumController:
         if worker_key in mw._grade_workers and mw._grade_workers[worker_key].isRunning():
             return
         from .workers import GradeWorker
-        w = GradeWorker(mw._router, worker_key, exercise, user_answer)
+        teacher_id = str(mw._cfg.get("teacher_id", "mira"))
+        w = GradeWorker(mw._router, worker_key, exercise, user_answer, teacher_id)
         w.progress.connect(self.on_generation_progress)
         w.finished_ok.connect(self.on_grade_ok)
         w.finished_err.connect(self.on_grade_err)
@@ -290,7 +294,11 @@ class CurriculumController:
 
     def on_grade_ok(self, lesson_id: str, grade: str, feedback: str) -> None:
         mw = self._mw
-        mw._curriculum_view.apply_grade(lesson_id, grade, feedback)
+        from ..engine.teacher_profiles import attributed_feedback
+        teacher_id = str(getattr(mw, "_cfg", None).get("teacher_id", "mira")) if getattr(mw, "_cfg", None) else "mira"
+        mw._curriculum_view.apply_grade(
+            lesson_id, grade, attributed_feedback(teacher_id, feedback),
+        )
         from ..engine import curriculum_planner
         if mw._curriculum:
             curriculum_planner.save_curriculum(mw._curriculum)
@@ -402,6 +410,7 @@ class CurriculumController:
         w = ExerciseRetryWorker(
             mw._router, lesson_key, mw._curriculum, lesson_id,
             old_exercise, user_answer, feedback_text,
+            str(mw._cfg.get("teacher_id", "mira")),
         )
         w.progress.connect(self.on_generation_progress)
         w.finished_ok.connect(self.on_retry_ok)

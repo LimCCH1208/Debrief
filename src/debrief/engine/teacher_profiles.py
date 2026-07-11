@@ -40,3 +40,38 @@ def get_teacher(teacher_id: str | None) -> TeacherProfile:
     selected = (teacher_id or "").strip().lower()
     return next((teacher for teacher in TEACHERS if teacher.id == selected), TEACHERS[0])
 
+
+def teaching_voice_block(teacher_id: str | None, *, surface: str) -> str:
+    """Return a bounded style instruction without changing learning standards."""
+    teacher = get_teacher(teacher_id)
+    if teacher.id == "rowan":
+        method = (
+            "先指出代码正在做什么，再给一个最小可验证步骤，最后让用户自己说出结论。"
+            "反馈直接但不刻薄；少用宽泛类比，多用逐行观察和小实验。"
+        )
+    else:
+        method = (
+            "先用一个准确直觉降低理解门槛，再拆清结构，最后把概念接回用户项目证据。"
+            "反馈冷静耐心；可以使用简短类比，但类比之后必须落回代码。"
+        )
+    return (
+        f"【主导师: {teacher.name} / {teacher.role}】\n"
+        f"当前教学场景: {surface}。{method}\n"
+        "导师只影响表达路径，不得改变知识顺序、正确答案、评分尺度或练习难度。"
+        "不要自称虚拟角色，不要表演人设，不要添加寒暄、口号或无关鼓励。"
+    )
+
+
+def local_grade_feedback(teacher_id: str | None, grade: str) -> str:
+    teacher = get_teacher(teacher_id)
+    if grade == "correct":
+        if teacher.id == "rowan":
+            return "命中。答案与实际输出一致，这条代码行为已经验证。"
+        return "对，这一步已经接通了：你的答案和代码实际输出一致。"
+    return "回到当前代码证据，再校准一次。"
+
+
+def attributed_feedback(teacher_id: str | None, feedback: str) -> str:
+    teacher = get_teacher(teacher_id)
+    body = (feedback or "").strip()
+    return f"{teacher.name} · {body}" if body else teacher.name
