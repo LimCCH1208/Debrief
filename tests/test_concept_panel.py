@@ -60,6 +60,8 @@ def test_concept_panel_ledger_counts_and_signals(monkeypatch) -> None:
         assert not panel._list_shell.uses_twinkling_star_specks()
         assert not panel._list_shell.uses_rotating_wire_geometry()
         assert panel._count_label.text() == "0 项"
+        assert not panel._count_label.isVisible()
+        assert not panel._mastery_rail.isVisible()
         assert not panel._ambient_timer.isActive()
         assert "background: transparent; border: none" in panel._list.styleSheet()
         assert "QFrame#ConceptMetric { background: transparent; border: none; }" in panel._pending_metric.styleSheet()
@@ -85,6 +87,8 @@ def test_concept_panel_ledger_counts_and_signals(monkeypatch) -> None:
         assert isinstance(panel._list.itemDelegate(), _ConceptListItemDelegate)
         assert "QListWidget::item:selected { background: transparent; }" in panel._list.styleSheet()
         assert panel._count_label.text() == "3 项"
+        assert panel._count_label.isVisible()
+        assert panel._mastery_rail.isVisible()
         assert panel._pending_metric._value.text() == "1"
         assert panel._learning_metric._value.text() == "1"
         assert panel._mastered_metric._value.text() == "1"
