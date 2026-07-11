@@ -113,6 +113,7 @@ def test_knowledge_tree_view_updates_concept_signal(monkeypatch) -> None:
         assert view._back_btn.accessibleName() == "回到代码复盘"
         assert not view._back_btn.uses_source_port()
         assert view._back_btn.uses_unboxed_command_glyph()
+        assert view._back_btn.uses_open_command_surface()
         assert not view._back_btn.uses_pixel_title_language()
         assert view._back_btn.uses_system_label_language()
         assert "message-circle" not in view._back_btn.styleSheet()

@@ -279,13 +279,16 @@ class _KnowledgeBackCommandButton(QPushButton):
         self.setAccessibleName("回到代码复盘")
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setMouseTracking(True)
-        self.setMinimumSize(180, 38)
+        self.setMinimumSize(164, 38)
         self.setStyleSheet("QPushButton { background: transparent; border: none; }")
 
     def uses_source_port(self) -> bool:
         return False
 
     def uses_unboxed_command_glyph(self) -> bool:
+        return True
+
+    def uses_open_command_surface(self) -> bool:
         return True
 
     def uses_pixel_title_language(self) -> bool:
@@ -302,17 +305,20 @@ class _KnowledgeBackCommandButton(QPushButton):
         engaged = enabled and (self.underMouse() or self.hasFocus() or self.isDown())
         pressed = enabled and self.isDown()
 
-        _paint_source_field_surface(
-            painter,
-            rect,
-            active=engaged,
-            fill_alpha=14 if enabled else 6,
-            edge_alpha=24 if enabled else 11,
-        )
-        if pressed:
+        if engaged or pressed:
+            wash = QLinearGradient(rect.topLeft(), rect.topRight())
+            wash.setColorAt(0.0, QColor(255, 255, 255, 0))
+            wash.setColorAt(1.0, QColor(174, 231, 255, 8 if pressed else 5))
             painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(255, 255, 255, 12))
+            painter.setBrush(QBrush(wash))
             painter.drawRect(rect.adjusted(1.0, 1.0, -1.0, -1.0))
+
+        divider = QLinearGradient(rect.topLeft(), rect.bottomLeft())
+        divider.setColorAt(0.0, QColor(255, 255, 255, 0))
+        divider.setColorAt(0.5, QColor(255, 255, 255, 30 if engaged else 14 if enabled else 5))
+        divider.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(divider), 0.62))
+        painter.drawLine(QPointF(rect.left(), rect.top() + 7), QPointF(rect.left(), rect.bottom() - 7))
 
         glyph_center = QPointF(rect.left() + 17.0, rect.center().y())
         self._paint_back_glyph(painter, glyph_center, enabled)
@@ -323,7 +329,7 @@ class _KnowledgeBackCommandButton(QPushButton):
         painter.setFont(font)
         painter.setPen(QColor(_NODE_HOT if engaged else theme.FG if enabled else theme.FG_FAINT))
         painter.drawText(
-            QRectF(rect.left() + 32, rect.top() + 7, rect.width() - 40, rect.height() - 10),
+            QRectF(rect.left() + 32, rect.top() + 7, rect.width() - 38, rect.height() - 10),
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
             self.text(),
         )
