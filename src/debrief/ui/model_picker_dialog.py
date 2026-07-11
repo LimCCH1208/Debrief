@@ -4,8 +4,19 @@ from __future__ import annotations
 from dataclasses import asdict
 from typing import Callable
 
-from PySide6.QtCore import QObject, QRunnable, QRectF, QSize, Qt, QThreadPool, Signal, Slot
-from PySide6.QtGui import QBrush, QColor, QLinearGradient, QPainter, QPen
+from PySide6.QtCore import (
+    QObject,
+    QPointF,
+    QRunnable,
+    QRectF,
+    QSize,
+    Qt,
+    QThreadPool,
+    QTimer,
+    Signal,
+    Slot,
+)
+from PySide6.QtGui import QBrush, QColor, QFont, QLinearGradient, QPainter, QPen
 from PySide6.QtWidgets import (
     QComboBox,
     QDialog,
@@ -100,6 +111,120 @@ class _PickerCommand(QPushButton):
         )
 
 
+class _ProviderRouteRail(QFrame):
+    """Small live route: provider -> endpoint -> model catalog."""
+
+    _LABELS = ("来源", "接口", "模型")
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._state = "idle"
+        self._provider = "等待来源"
+        self._phase = 0.0
+        self.setFixedHeight(58)
+        self.setAccessibleName("模型服务连接路线")
+        self.setStyleSheet("background: transparent; border: none;")
+        self._timer = QTimer(self)
+        self._timer.setInterval(90)
+        self._timer.timeout.connect(self._advance_phase)
+
+    def uses_live_provider_route(self) -> bool:
+        return True
+
+    def uses_single_low_power_pulse(self) -> bool:
+        return True
+
+    def route_snapshot(self) -> dict[str, object]:
+        return {
+            "state": self._state,
+            "provider": self._provider,
+            "nodes": self._node_states(),
+        }
+
+    def set_route(self, state: str, provider: str = "") -> None:
+        self._state = state if state in {"idle", "scanning", "ready", "error"} else "idle"
+        if provider:
+            self._provider = provider
+        should_pulse = self._state == "scanning" and not theme.reduce_motion_enabled()
+        if should_pulse and self.isVisible():
+            self._timer.start()
+        else:
+            self._timer.stop()
+            self._phase = 0.0
+        state_name = {
+            "idle": "等待连接",
+            "scanning": "正在读取模型",
+            "ready": "模型路线已连接",
+            "error": "连接未完成",
+        }[self._state]
+        self.setAccessibleDescription(f"{self._provider}，{state_name}")
+        self.update()
+
+    def showEvent(self, event):  # noqa: N802 - Qt override
+        super().showEvent(event)
+        if self._state == "scanning" and not theme.reduce_motion_enabled():
+            self._timer.start()
+
+    def hideEvent(self, event):  # noqa: N802 - Qt override
+        self._timer.stop()
+        super().hideEvent(event)
+
+    def _advance_phase(self) -> None:
+        self._phase = (self._phase + 0.06) % 1.0
+        self.update()
+
+    def _node_states(self) -> list[str]:
+        if self._state == "ready":
+            return ["complete", "complete", "complete"]
+        if self._state == "scanning":
+            return ["complete", "active", "pending"]
+        if self._state == "error":
+            return ["complete", "attention", "pending"]
+        return ["active", "pending", "pending"]
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(2, 4, -2, -3)
+        xs = [rect.left() + rect.width() * ratio for ratio in (0.04, 0.50, 0.96)]
+        y = rect.top() + 22
+        states = self._node_states()
+
+        painter.setPen(QPen(QColor(255, 255, 255, 20), 0.7))
+        painter.drawLine(QPointF(xs[0], y), QPointF(xs[-1], y))
+        completed_to = 2 if self._state == "ready" else 1 if self._state in {"scanning", "error"} else 0
+        if completed_to:
+            painter.setPen(QPen(QColor(169, 224, 247, 100), 0.9))
+            painter.drawLine(QPointF(xs[0], y), QPointF(xs[completed_to], y))
+
+        label_font = QFont(theme.FONT_MONO)
+        label_font.setPixelSize(8)
+        painter.setFont(label_font)
+        for index, (x, label, state) in enumerate(zip(xs, self._LABELS, states)):
+            alpha = 190 if state == "complete" else 220 if state in {"active", "attention"} else 70
+            color = QColor(174, 230, 255, alpha) if state in {"active", "complete"} else QColor(210, 218, 222, alpha)
+            radius = 2.3 if state in {"active", "attention"} else 1.8
+            if self._state == "scanning" and index == 1 and not theme.reduce_motion_enabled():
+                radius += 0.8 * (1.0 - abs(self._phase * 2.0 - 1.0))
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(color)
+            painter.drawRect(QRectF(x - radius, y - radius, radius * 2, radius * 2))
+            painter.setPen(QColor(190, 198, 202, 130 if state != "pending" else 60))
+            alignment = Qt.AlignmentFlag.AlignLeft if index == 0 else Qt.AlignmentFlag.AlignRight if index == 2 else Qt.AlignmentFlag.AlignHCenter
+            width = 70
+            left = x - width / 2
+            if index == 0:
+                left = x
+            elif index == 2:
+                left = x - width
+            painter.drawText(QRectF(left, y + 8, width, 16), alignment, label)
+
+        painter.setPen(QColor(174, 230, 255, 105))
+        painter.drawText(QRectF(rect.left(), rect.top(), rect.width(), 12), Qt.AlignmentFlag.AlignRight, self._provider)
+        painter.end()
+
+
 class ModelPickerDialog(QDialog):
     """Select a recap model from an official API or OpenAI-compatible relay."""
 
@@ -123,8 +248,8 @@ class ModelPickerDialog(QDialog):
         self.setWindowTitle("选择复盘大模型")
         self.setObjectName("ModelPickerDialog")
         self.setModal(True)
-        self.setMinimumSize(900, 650)
-        self.resize(980, 700)
+        self.setMinimumSize(760, 640)
+        self.resize(980, 720)
         self.setAccessibleName("选择复盘大模型")
         self.setStyleSheet(
             f"QDialog#ModelPickerDialog {{ background: {theme.WORKSPACE_BG}; color: {theme.FG}; }}"
@@ -151,8 +276,11 @@ class ModelPickerDialog(QDialog):
         header.addWidget(subtitle)
         root.addLayout(header)
 
+        self._route = _ProviderRouteRail()
+        root.addWidget(self._route)
+
         body = QHBoxLayout()
-        body.setSpacing(30)
+        body.setSpacing(22)
 
         connection = QVBoxLayout()
         connection.setSpacing(12)
@@ -204,7 +332,7 @@ class ModelPickerDialog(QDialog):
 
         left = QWidget()
         left.setLayout(connection)
-        left.setMinimumWidth(330)
+        left.setMinimumWidth(275)
         body.addWidget(left, 4)
 
         separator = QFrame()
@@ -230,6 +358,10 @@ class ModelPickerDialog(QDialog):
             f"QListWidget::item:selected {{ color: {theme.FG}; background: {theme.BG_HOVER}; "
             f"border-bottom-color: {theme.FOCUS_RING}; }}"
             f"QListWidget::item:hover {{ background: {theme.BG_HOVER}; }}"
+            f"QScrollBar:vertical {{ background: transparent; width: 4px; margin: 0; }}"
+            "QScrollBar::handle:vertical { background: rgba(140,183,210,72); min-height: 28px; }"
+            f"QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {{ height: 0; }}"
+            f"QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical {{ background: transparent; }}"
         )
         self._model_list.currentItemChanged.connect(self._select_list_item)
         models.addWidget(self._model_list, 1)
@@ -306,6 +438,7 @@ class ModelPickerDialog(QDialog):
             self._provider_note.setText(f"官方直连 · {spec.protocol} 协议 · 实时读取当前 Key 可用模型。")
         self._resolved_provider = "" if provider_id == "auto" else provider_id
         self._status.setText("等待连接")
+        self._route.set_route("idle", spec.label if provider_id == "auto" else self._provider.currentText())
         self._sync_use_state()
 
     def _discover(self) -> None:
@@ -314,12 +447,15 @@ class ModelPickerDialog(QDialog):
         api_key = self._api_key.text().strip()
         if not api_base:
             self._status.setText("请先填写 API Base")
+            self._route.set_route("error", self._provider.currentText())
             return
         if not api_key:
             self._status.setText("请先填写 API Key")
+            self._route.set_route("error", self._provider.currentText())
             return
         self._scan.setEnabled(False)
         self._status.setText("正在识别服务并读取模型…")
+        self._route.set_route("scanning", self._provider.currentText())
         self._model_list.clear()
         task = _DiscoveryTask(self._catalog_factory, provider_id, api_base, api_key)
         task.signals.succeeded.connect(self._apply_discovery_result)
@@ -335,8 +471,9 @@ class ModelPickerDialog(QDialog):
         self._models = list(result.models)
         self._render_models(self._models)
         self._status.setText(
-            f"已识别 {result.provider_name} · {result.protocol} · {len(result.models)} 个文本模型"
+            f"已读取 {len(result.models)} 个可用模型 · {result.protocol}"
         )
+        self._route.set_route("ready", result.provider_name)
         self._scan.setEnabled(True)
         if self._model_list.count():
             current = self._manual_model.text().strip()
@@ -353,6 +490,7 @@ class ModelPickerDialog(QDialog):
     @Slot(str)
     def _apply_discovery_error(self, message: str) -> None:
         self._status.setText(message)
+        self._route.set_route("error", self._provider.currentText())
         self._scan.setEnabled(True)
 
     def _release_task(self, task: _DiscoveryTask) -> None:

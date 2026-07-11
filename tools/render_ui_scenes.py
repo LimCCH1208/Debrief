@@ -503,40 +503,49 @@ def main() -> None:
                 "api_key": "sk-local-audit-only",
             }
         )
-        picker._apply_discovery_result(
-            DiscoveryResult(
-                provider_id="relay",
-                provider_name="自定义中转站",
-                protocol="OpenAI 兼容",
-                endpoint="https://relay.example.com/v1/models",
-                models=(
-                    ModelOption("gpt-5-mini", "openai/gpt-5-mini", "GPT-5 mini", "openai", 400000),
-                    ModelOption(
-                        "claude-opus-4-6",
-                        "openai/claude-opus-4-6",
-                        "Claude Opus 4.6",
-                        "anthropic",
-                        1000000,
-                    ),
-                    ModelOption(
-                        "gemini-3.5-flash",
-                        "openai/gemini-3.5-flash",
-                        "Gemini 3.5 Flash",
-                        "google",
-                        1000000,
-                    ),
-                    ModelOption(
-                        "deepseek-v4-pro",
-                        "openai/deepseek-v4-pro",
-                        "DeepSeek V4 Pro",
-                        "deepseek",
-                        128000,
-                    ),
+        relay_result = DiscoveryResult(
+            provider_id="relay",
+            provider_name="自定义中转站",
+            protocol="OpenAI 兼容",
+            endpoint="https://relay.example.com/v1/models",
+            models=(
+                ModelOption("gpt-5-mini", "openai/gpt-5-mini", "GPT-5 mini", "openai", 400000),
+                ModelOption(
+                    "claude-opus-4-6",
+                    "openai/claude-opus-4-6",
+                    "Claude Opus 4.6",
+                    "anthropic",
+                    1000000,
                 ),
-            )
+                ModelOption(
+                    "gemini-3.5-flash",
+                    "openai/gemini-3.5-flash",
+                    "Gemini 3.5 Flash",
+                    "google",
+                    1000000,
+                ),
+                ModelOption(
+                    "deepseek-v4-pro",
+                    "openai/deepseek-v4-pro",
+                    "DeepSeek V4 Pro",
+                    "deepseek",
+                    128000,
+                ),
+            ),
         )
-        render(app, picker, "35-model-picker.png", (980, 700), close=False)
-        render(app, picker, "35b-model-picker-narrow.png", (900, 650))
+        picker._apply_discovery_result(relay_result)
+        render(app, picker, "35-model-picker.png", (980, 720))
+
+        narrow_picker = ModelPickerDialog(
+            {
+                "provider": "relay",
+                "model": "openai/gpt-5-mini",
+                "api_base": "https://relay.example.com/v1",
+                "api_key": "sk-local-audit-only",
+            }
+        )
+        narrow_picker._apply_discovery_result(relay_result)
+        render(app, narrow_picker, "35b-model-picker-narrow.png", (760, 640))
 
         official_picker = ModelPickerDialog(
             {
@@ -573,6 +582,19 @@ def main() -> None:
             )
         )
         render(app, official_picker, "35c-model-picker-official.png", (980, 700))
+
+        recovery_picker = ModelPickerDialog(
+            {
+                "provider": "relay",
+                "model": "openai/custom-recap-model",
+                "api_base": "https://relay.example.com/v1",
+                "api_key": "sk-relay-demo",
+            }
+        )
+        recovery_picker._apply_discovery_error(
+            "该地址没有提供模型列表接口，可以继续手动填写模型名称。"
+        )
+        render(app, recovery_picker, "35d-model-picker-recovery.png", (980, 720))
 
     issue = ProjectImportIssueDialog(
         "这个文件夹暂时不能复盘",

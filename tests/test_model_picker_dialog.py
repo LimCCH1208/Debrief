@@ -42,6 +42,9 @@ def test_model_picker_exposes_provider_aware_selection_page(monkeypatch) -> None
         assert "自定义中转站" in dialog._provider_note.text()
         assert dialog._scan.accessibleName() == "连接并读取可用模型"
         assert dialog._model_list.accessibleName() == "服务返回的可用模型"
+        assert dialog._route.uses_live_provider_route()
+        assert dialog._route.uses_single_low_power_pulse()
+        assert dialog._route.route_snapshot()["state"] == "idle"
         assert dialog._use.isEnabled()
     finally:
         dialog.close()
@@ -66,7 +69,12 @@ def test_model_picker_applies_live_catalog_and_filters_models(monkeypatch) -> No
     try:
         assert dialog._model_list.count() == 2
         assert dialog._resolved_provider == "relay"
-        assert "2 个文本模型" in dialog._status.text()
+        assert "2 个可用模型" in dialog._status.text()
+        assert dialog._route.route_snapshot() == {
+            "state": "ready",
+            "provider": "自定义中转站",
+            "nodes": ["complete", "complete", "complete"],
+        }
         assert dialog._manual_model.text() == "openai/gpt-5-mini"
 
         dialog._search.setText("claude")
@@ -149,10 +157,37 @@ def test_model_picker_discovers_without_blocking_ui_thread(monkeypatch) -> None:
     )
     dialog._scan.click()
     assert not dialog._scan.isEnabled()
+    assert dialog._route.route_snapshot()["state"] == "scanning"
     QThreadPool.globalInstance().waitForDone(1000)
     app.processEvents()
 
     assert dialog._scan.isEnabled()
     assert dialog._model_list.count() == 2
     assert "OpenAI 兼容" in dialog._status.text()
+    assert dialog._route.route_snapshot()["state"] == "ready"
     dialog.close()
+
+
+def test_model_picker_exposes_a_real_small_window_layout(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    app = QApplication.instance() or QApplication([])
+    dialog = ModelPickerDialog(
+        {
+            "provider": "relay",
+            "model": "openai/gpt-5-mini",
+            "api_base": "https://relay.example.com/v1",
+            "api_key": "key",
+        }
+    )
+    dialog.resize(760, 640)
+    dialog.show()
+    app.processEvents()
+
+    try:
+        assert dialog.width() == 760
+        assert dialog._model_list.width() >= 280
+        assert dialog._route.width() >= 680
+    finally:
+        dialog.close()
