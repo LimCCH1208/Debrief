@@ -622,7 +622,8 @@ def test_lesson_page_action_dock_emits_lesson_actions(monkeypatch) -> None:
         assert page._action_dock._ask_btn._mode == "ask"
         assert not page._action_dock._ask_btn.uses_source_port()
         assert page._action_dock._ask_btn.uses_unboxed_command_glyph()
-        assert page._action_dock._path.uses_source_ports()
+        assert not page._action_dock._path.uses_source_ports()
+        assert page._action_dock._path.uses_open_signal_nodes()
         assert "message-circle" not in page._action_dock._ask_btn.styleSheet()
         assert "#2A2E34" not in page._action_dock._ask_btn.styleSheet()
         assert "border: 1px solid" not in page._action_dock._ask_btn.styleSheet()
@@ -667,10 +668,12 @@ def test_lesson_page_archive_transition_uses_source_receipt_field(monkeypatch) -
         assert isinstance(receipt, _ArchiveReceiptField)
         assert receipt.accessibleName() == "复盘归档结果"
         assert "项目记忆" in receipt.accessibleDescription()
-        assert receipt.uses_source_ports()
+        assert not receipt.uses_source_ports()
+        assert receipt.uses_open_signal_path()
         assert isinstance(receipt._signal, _ArchiveReceiptSignal)
         assert receipt._signal.accessibleName() == "复盘归档写回信号"
-        assert receipt._signal.uses_source_ports()
+        assert not receipt._signal.uses_source_ports()
+        assert receipt._signal.uses_open_signal_nodes()
         assert receipt._status_label.text() == "知识路径已写回"
         assert receipt._next_label.text() == "下一节点准备中"
         assert receipt.minimumHeight() == 104

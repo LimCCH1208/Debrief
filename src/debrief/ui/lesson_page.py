@@ -2512,7 +2512,7 @@ class _LessonCockpit(_SourceFieldFrame):
 
 
 class _ArchiveReceiptSignal(QWidget):
-    """Contained motion cue for writing a completed lesson into project memory."""
+    """Open motion cue for writing a completed lesson into project memory."""
 
     _NODES = ("证据", "项目记忆", "下一节点")
 
@@ -2520,7 +2520,7 @@ class _ArchiveReceiptSignal(QWidget):
         super().__init__(parent)
         self._phase = 0.0
         self._timer = QTimer(self)
-        self._timer.setInterval(46)
+        self._timer.setInterval(64)
         self._timer.timeout.connect(self._advance)
         self.setMinimumSize(190, 68)
         self.setMaximumHeight(72)
@@ -2551,20 +2551,16 @@ class _ArchiveReceiptSignal(QWidget):
         self.update()
 
     def uses_source_ports(self) -> bool:
+        return False
+
+    def uses_open_signal_nodes(self) -> bool:
         return True
 
-    def _draw_node(self, painter: QPainter, point: QPointF, tone: str, *, active: bool = False) -> None:
-        size = 8.0 if active else 6.4
-        port = QRectF(point.x() - size / 2, point.y() - size / 2, size, size)
+    def _draw_node(self, painter: QPainter, point: QPointF, *, active: bool = False) -> None:
+        size = 3.2 if active else 2.4
         painter.setPen(Qt.PenStyle.NoPen)
-        _ = tone
-        painter.setBrush(QColor(255, 255, 255, 6 if active else 2))
-        painter.drawRect(port.adjusted(-2.0, -2.0, 2.0, 2.0))
-        painter.setBrush(QColor(255, 255, 255, 9 if active else 4))
-        painter.setPen(QPen(QColor(255, 255, 255, 44 if active else 24), 0.58))
-        painter.drawRect(port)
-        painter.setPen(QPen(QColor(255, 255, 255, 38 if active else 16), 0.48))
-        painter.drawLine(QPointF(port.left() + 1.4, port.center().y()), QPointF(port.right() - 1.4, port.center().y()))
+        painter.setBrush(QColor(174, 231, 255, 176) if active else QColor(232, 238, 240, 88))
+        painter.drawRect(QRectF(point.x() - size / 2, point.y() - size / 2, size, size))
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)
@@ -2585,18 +2581,18 @@ class _ArchiveReceiptSignal(QWidget):
         trail_t = max(0.0, pulse_t - 0.16)
         trail_x = left.x() + (right.x() - left.x()) * trail_t
         trail_y = y
-        painter.setPen(QPen(QColor(255, 255, 255, 30), 0.72))
+        painter.setPen(QPen(QColor(174, 231, 255, 38), 0.66))
         painter.drawLine(QPointF(trail_x, trail_y), QPointF(pulse_x, pulse_y))
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(255, 255, 255, 42))
+        painter.setBrush(QColor(174, 231, 255, 112))
         painter.drawRect(QRectF(pulse_x - 1.0, pulse_y - 1.0, 2.0, 2.0))
 
-        for label, point, tone, active in (
-            (self._NODES[0], left, theme.FG_DIM, False),
-            (self._NODES[1], mid, theme.FG, True),
-            (self._NODES[2], right, theme.FG_DIM, False),
+        for label, point, active in (
+            (self._NODES[0], left, False),
+            (self._NODES[1], mid, True),
+            (self._NODES[2], right, False),
         ):
-            self._draw_node(painter, point, tone, active=active)
+            self._draw_node(painter, point, active=active)
             font = QFont()
             font.setPointSize(7)
             font.setBold(active)
@@ -2655,73 +2651,66 @@ class _ArchiveReceiptField(QFrame):
         row.addWidget(self._next_label, 0, Qt.AlignmentFlag.AlignVCenter)
 
     def uses_source_ports(self) -> bool:
+        return False
+
+    def uses_open_signal_path(self) -> bool:
         return True
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
-        painter = QPainter(self)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-
-        painter.setPen(QPen(QColor(255, 255, 255, 18), 0.72))
-        painter.drawLine(QPointF(rect.left() + 12, rect.top() + 0.5), QPointF(rect.left() + 142, rect.top() + 0.5))
-        painter.setPen(QPen(QColor(174, 231, 255, 12), 0.62))
-        painter.drawLine(QPointF(rect.right() - 158, rect.top() + 0.5), QPointF(rect.right() - 12, rect.top() + 0.5))
-        _paint_source_scan_spine(painter, rect, signal_alpha=18)
-        painter.end()
+        super().paintEvent(event)
 
 
 class _LessonArchivePath(QWidget):
-    """Static lesson closure path for the bottom action dock."""
+    """Quiet lesson closure path for the bottom action dock."""
 
     _NODES = ("证据", "验证", "归档")
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setMinimumSize(184, 54)
-        self.setMaximumHeight(58)
+        self.setMinimumSize(184, 44)
+        self.setMaximumHeight(46)
         self.setAccessibleName("复盘归档路径信号")
         self.setStyleSheet("background: transparent;")
 
     def sizeHint(self) -> QSize:
-        return QSize(196, 56)
+        return QSize(196, 44)
 
     def uses_source_ports(self) -> bool:
+        return False
+
+    def uses_open_signal_nodes(self) -> bool:
         return True
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-        rect = QRectF(self.rect()).adjusted(4, 6, -4, -6)
+        rect = QRectF(self.rect()).adjusted(4, 4, -4, -4)
 
         left = rect.left() + 16
         right = rect.right() - 16
-        y = rect.center().y() - 2
+        y = rect.center().y() - 3
         width = max(1.0, right - left)
         points = [QPointF(left + width * i / 2, y) for i in range(3)]
 
-        painter.setPen(QPen(QColor(255, 255, 255, 7), 0.46))
+        painter.setPen(QPen(QColor(255, 255, 255, 16), 0.56))
         painter.drawLine(QPointF(left, y), QPointF(right, y))
+        painter.setPen(QPen(QColor(174, 231, 255, 26), 0.62))
+        painter.drawLine(QPointF(points[1].x(), y), QPointF(right, y))
 
         for index, (label, point) in enumerate(zip(self._NODES, points)):
             active = index == len(self._NODES) - 1
-            size = 8.0 if active else 6.4
-            port = QRectF(point.x() - size / 2, point.y() - size / 2, size, size)
             painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(255, 255, 255, 5 if active else 2))
-            painter.drawRect(port.adjusted(-2.0, -2.0, 2.0, 2.0))
-            painter.setPen(QPen(QColor(255, 255, 255, 42 if active else 20), 0.50))
-            painter.setBrush(QColor(255, 255, 255, 8 if active else 3))
-            painter.drawRect(port)
-            painter.setPen(QPen(QColor(255, 255, 255, 28 if active else 12), 0.38))
-            painter.drawLine(QPointF(port.left() + 1.4, port.center().y()), QPointF(port.right() - 1.4, port.center().y()))
+            painter.setBrush(QColor(174, 231, 255, 176) if active else QColor(232, 238, 240, 88))
+            size = 3.2 if active else 2.4
+            painter.drawRect(QRectF(point.x() - size / 2, point.y() - size / 2, size, size))
 
             font = QFont()
             font.setPointSize(7)
             font.setBold(active)
             painter.setFont(font)
             painter.setPen(QColor(theme.FG_DIM if active else theme.FG_FAINT))
-            painter.drawText(QRectF(point.x() - 24, rect.bottom() - 11, 48, 12), Qt.AlignmentFlag.AlignCenter, label)
+            painter.drawText(QRectF(point.x() - 24, rect.bottom() - 10, 48, 11), Qt.AlignmentFlag.AlignCenter, label)
         painter.end()
 
 
@@ -2791,14 +2780,6 @@ class _LessonActionDock(_SourceFieldFrame):
             painter.setBrush(QColor(0, 0, 0))
             painter.drawRect(rect.adjusted(0.0, 0.5, -0.0, -0.5))
 
-        painter.setPen(QPen(QColor(255, 255, 255, 12 if engaged else 6), 0.54))
-        painter.drawLine(QPointF(rect.left() + 12, rect.top() + 0.5), QPointF(rect.left() + 142, rect.top() + 0.5))
-        painter.setPen(QPen(QColor(174, 231, 255, 8 if engaged else 3), 0.48))
-        painter.drawLine(QPointF(rect.right() - 164, rect.top() + 0.5), QPointF(rect.right() - 12, rect.top() + 0.5))
-        painter.setPen(QPen(QColor(255, 255, 255, 4 if engaged else 2), 0.40))
-        painter.drawLine(QPointF(rect.left() + 28, rect.bottom() - 0.5), QPointF(rect.left() + 154, rect.bottom() - 0.5))
-
-        _paint_source_scan_spine(painter, rect, signal_alpha=12 if engaged else 6)
         painter.end()
 
 

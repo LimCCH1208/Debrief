@@ -42,7 +42,7 @@ from debrief.ui.exercise_panel import ExercisePanel
 from debrief.ui.import_issue_dialog import ProjectImportIssueDialog
 from debrief.ui.inline_review_widget import InlineReviewWidget
 from debrief.ui.knowledge_tree_view import KnowledgeTreeView
-from debrief.ui.lesson_page import LessonPage
+from debrief.ui.lesson_page import LessonPage, _LessonActionDock
 from debrief.ui.main_window import MainWindow
 from debrief.ui.onboarding_overlay import OnboardingOverlay
 from debrief.ui.project_transition import ProjectTransitionOverlay
@@ -396,8 +396,13 @@ def main() -> None:
     render(app, lesson, "02-lesson-segments.png", (1120, 820), close=False)
     render(app, lesson, "02b-lesson-narrow.png", (860, 720), close=False)
 
+    lesson_action_dock = _LessonActionDock()
+    render(app, lesson_action_dock, "02c-lesson-action-dock.png", (680, 112), capture_mode="grab")
+
     lesson.show_archive_transition()
-    render(app, lesson, "16-lesson-archive.png", (860, 620), close=False)
+    lesson._archive_receipt_field._signal.set_animation_phase(0.42)
+    render(app, lesson, "16-lesson-archive.png", (860, 620), close=False, capture_mode="grab")
+    render(app, lesson, "16b-lesson-archive-narrow.png", (680, 620), close=False, capture_mode="grab")
 
     lesson.show_lesson(spec, detail)
     app.processEvents()
