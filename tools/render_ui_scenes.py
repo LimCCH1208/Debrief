@@ -20,6 +20,7 @@ from PySide6.QtCore import QEvent, QPointF, Qt
 from PySide6.QtGui import QColor, QPixmap
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QWidget
+from PIL import Image
 
 from debrief.data.config_store import ConfigManager
 from debrief.core.model_catalog import DiscoveryResult, ModelOption
@@ -99,6 +100,49 @@ def render(
             widget.close()
             QApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
             app.processEvents()
+
+
+def render_drag_demo(
+    app: QApplication,
+    widget: CalendarPanel,
+    node_key: str,
+    name: str,
+    size: tuple[int, int],
+) -> None:
+    widget.resize(*size)
+    widget.show()
+    for _ in range(4):
+        app.processEvents()
+        widget.repaint()
+
+    tree = widget._knowledge_tree
+    node = tree._nodes[node_key]
+    origin = node.pos()
+    tree.focus_node(node_key)
+    frames: list[Image.Image] = []
+
+    with TemporaryDirectory() as frame_dir:
+        for index in range(18):
+            progress = index / 17
+            eased = 1 - (1 - progress) ** 3
+            node.setPos(origin + QPointF(142 * eased, -74 * eased))
+            app.processEvents()
+            widget.repaint()
+            QTest.qWait(24)
+            frame_path = Path(frame_dir) / f"frame-{index:02d}.png"
+            widget.grab().save(str(frame_path))
+            with Image.open(frame_path) as frame:
+                frames.append(frame.convert("P", palette=Image.Palette.ADAPTIVE))
+
+    frames[0].save(
+        OUTPUT / name,
+        save_all=True,
+        append_images=frames[1:],
+        duration=58,
+        loop=0,
+        disposal=2,
+        optimize=False,
+    )
 
 
 def lesson_fixture() -> tuple[LessonSpec, LessonDetail]:
@@ -557,9 +601,13 @@ def main() -> None:
         evidence_by_day=replay_evidence,
         project_name="debrief-core",
     )
-    calendar_focus._knowledge_tree.focus_node("day:2026-07-08")
-    focus_node = calendar_focus._knowledge_tree._nodes["day:2026-07-08"]
-    focus_node.setPos(focus_node.pos() + QPointF(46, -18))
+    render_drag_demo(
+        app,
+        calendar_focus,
+        "day:2026-07-08",
+        "04d-calendar-drag-demo.gif",
+        (1180, 720),
+    )
     render(app, calendar_focus, "04c-calendar-drag-focus.png", (1180, 720), capture_mode="grab")
 
     with TemporaryDirectory() as project_dir:
