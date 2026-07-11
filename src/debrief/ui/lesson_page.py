@@ -2398,18 +2398,15 @@ class _LessonSourceNode(QLabel):
         self.setMinimumHeight(24)
         self.setStyleSheet(
             f"QLabel {{ color: {color}; background: transparent; "
-            "border: none; border-top: 1px solid rgba(255,255,255,13); "
-            "border-bottom: 1px solid rgba(255,255,255,4); "
-            "border-right: 1px solid rgba(174,231,255,5); "
-            "padding: 4px 8px 3px 8px; "
+            "border: none; padding: 3px 0; "
             f"font-size: 11px; }}"
         )
 
     def uses_source_ports(self) -> bool:
-        return True
+        return False
 
     def uses_black_field_lumen(self) -> bool:
-        return True
+        return False
 
 
 class _CockpitTile(QFrame):
@@ -2438,96 +2435,12 @@ class _CockpitTile(QFrame):
         v.addWidget(body_label)
 
 
-class _LessonObjectiveRunway(QWidget):
-    """Thin learning objective route linking repair target, code entry, and done condition."""
-
-    _STEPS = ("FOCUS", "ENTRY", "DONE")
-
-    def __init__(self, parent=None):
-        super().__init__(parent)
-        self._phase = 0.0
-        self._timer = QTimer(self)
-        self._timer.setInterval(96)
-        self._timer.timeout.connect(self._advance)
-        self.setMinimumHeight(42)
-        self.setMaximumHeight(46)
-        self.setAccessibleName("复盘节点目标")
-        self.setAccessibleDescription("节点说明、代码入口和完成条件被接成一条复盘目标线")
-        self.setStyleSheet("background: transparent; border: none;")
-
-    def uses_source_ports(self) -> bool:
-        return True
-
-    def uses_segment_endpoint_language(self) -> bool:
-        return True
-
-    def uses_objective_runway(self) -> bool:
-        return True
-
-    def uses_twinkling_star_specks(self) -> bool:
-        return False
-
-    def showEvent(self, event):  # noqa: N802 - Qt override
-        super().showEvent(event)
-
-    def hideEvent(self, event):  # noqa: N802 - Qt override
-        if self._timer.isActive():
-            self._timer.stop()
-        super().hideEvent(event)
-
-    def set_animation_phase(self, phase: float) -> None:
-        self._phase = float(phase or 0.0) % 1.0
-        self.update()
-
-    def _advance(self) -> None:
-        if theme.reduce_motion_enabled():
-            self._timer.stop()
-            return
-        self.set_animation_phase(self._phase + 0.013)
-
-    def paintEvent(self, event):  # noqa: N802 - Qt override
-        super().paintEvent(event)
-        painter = QPainter(self)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-        rect = QRectF(self.rect()).adjusted(0.5, 4.5, -0.5, -4.5)
-        if rect.width() <= 90:
-            painter.end()
-            return
-
-        left = rect.left() + 18.0
-        right = rect.right() - 18.0
-        y = rect.center().y()
-        painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(QPen(QColor(255, 255, 255, 24), 0.72))
-        painter.drawLine(QPointF(left, y), QPointF(right, y))
-
-        for index, label in enumerate(self._STEPS):
-            x = left + (right - left) * index / (len(self._STEPS) - 1)
-            active = index == 0
-            done = index == 1
-            tone = QColor(theme.ACCENT if active else theme.FG if done else theme.FG_FAINT)
-            tone.setAlpha(190 if active else 154 if done else 72)
-            size = 5.0 if active else 3.8
-            painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(tone)
-            painter.drawRect(QRectF(x - size / 2, y - size / 2, size, size))
-            label_size = _pixel_text_size(label, scale=1)
-            _draw_pixel_text(
-                painter,
-                QPointF(x - label_size.width() / 2, rect.top() + 1.0),
-                label,
-                scale=1,
-                color=tone,
-            )
-        painter.end()
-
-
 class _LessonCockpit(_SourceFieldFrame):
     def __init__(self, spec: LessonSpec, detail: LessonDetail, exercise_count: int, parent=None):
         super().__init__(parent, fill_alpha=4, frame_alpha=12, signal_alpha=14, corner=16.0)
         self.setObjectName("LessonCockpit")
         self.setAccessibleName("复盘节点主内容")
-        self.setMinimumHeight(352)
+        self.setMinimumHeight(306)
         self.setStyleSheet(
             "QFrame#LessonCockpit { background: transparent; border: none; }"
         )
@@ -2539,7 +2452,7 @@ class _LessonCockpit(_SourceFieldFrame):
                       3: "Part 3 · 进阶概念", 4: "Part 4 · 综合复盘"}
         top = QHBoxLayout()
         top.setContentsMargins(0, 0, 0, 0)
-        top.setSpacing(10)
+        top.setSpacing(18)
         top.addWidget(_PixelLabel("DEBRIEF ROUTE", scale=1, color=theme.FG_FAINT), 0)
         self._part_node = _LessonSourceNode(part_names.get(spec.part, f"Part {spec.part}"), tone="accent")
         self._duration_node = _LessonSourceNode(f"{spec.estimated_minutes} 分钟", tone="neutral")
@@ -2568,8 +2481,6 @@ class _LessonCockpit(_SourceFieldFrame):
         console = QHBoxLayout()
         console.setContentsMargins(0, 0, 0, 0)
         console.setSpacing(28)
-        self._objective_runway = _LessonObjectiveRunway()
-        root.addWidget(self._objective_runway)
         console.addWidget(_CockpitTile("复盘重点", concepts, tone="mint"), 1)
         console.addWidget(_CockpitTile("入口线索", ref_text, tone="accent"), 1)
         console.addWidget(_CockpitTile("完成条件", "沿复盘路线回看证据，完成练习后归档。", tone="amber"), 1)
@@ -2583,9 +2494,6 @@ class _LessonCockpit(_SourceFieldFrame):
 
     def uses_black_field_lumen(self) -> bool:
         return True
-
-    def uses_objective_runway(self) -> bool:
-        return self._objective_runway.uses_objective_runway()
 
     def uses_quiet_lesson_workspace(self) -> bool:
         return True
