@@ -769,7 +769,8 @@ def test_lesson_page_retry_capped_uses_assist_field(monkeypatch) -> None:
         assert page._assist_field._ask_btn.accessibleName() == "复盘卡住的题目与证据"
         assert not page._assist_field._ask_btn.uses_source_port()
         assert page._assist_field._ask_btn.uses_unboxed_command_glyph()
-        assert page._assist_field._path.uses_source_ports()
+        assert not page._assist_field._path.uses_source_ports()
+        assert page._assist_field._path.uses_open_signal_nodes()
         assert "#FFFFFF" not in page._assist_field._ask_btn.styleSheet()
         assert "white" not in page._assist_field._ask_btn.styleSheet().lower()
 

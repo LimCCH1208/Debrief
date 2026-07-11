@@ -403,7 +403,8 @@ def main() -> None:
     app.processEvents()
     QTest.qWait(40)
     lesson.show_retry_capped("连续两次验证未通过，先梳理代码证据和概念关系。")
-    render(app, lesson, "15-lesson-assist.png", (860, 620))
+    render(app, lesson, "15-lesson-assist.png", (860, 620), close=False, capture_mode="grab")
+    render(app, lesson, "15b-lesson-assist-narrow.png", (680, 620), capture_mode="grab")
 
     knowledge = KnowledgeTreeView()
     knowledge.load_data(_KnowledgeWindow())

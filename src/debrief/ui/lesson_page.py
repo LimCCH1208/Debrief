@@ -2803,59 +2803,56 @@ class _LessonActionDock(_SourceFieldFrame):
 
 
 class _LessonAssistPath(QWidget):
-    """Static stuck-state handoff path."""
+    """Quiet stuck-state handoff path with open signal coordinates."""
 
     _NODES = ("卡点", "思路", "复盘")
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setMinimumSize(176, 50)
-        self.setMaximumHeight(54)
+        self.setMinimumSize(176, 44)
+        self.setMaximumHeight(46)
         self.setAccessibleName("卡点求助路径信号")
         self.setStyleSheet("background: transparent;")
 
     def sizeHint(self) -> QSize:
-        return QSize(188, 52)
+        return QSize(188, 44)
 
     def uses_source_ports(self) -> bool:
+        return False
+
+    def uses_open_signal_nodes(self) -> bool:
         return True
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-        rect = QRectF(self.rect()).adjusted(4, 5, -4, -5)
+        rect = QRectF(self.rect()).adjusted(4, 4, -4, -4)
 
         left = rect.left() + 15
         right = rect.right() - 15
-        y = rect.center().y() - 2
+        y = rect.center().y() - 3
         width = max(1.0, right - left)
         points = [QPointF(left + width * i / 2, y) for i in range(3)]
 
-        painter.setPen(QPen(QColor(255, 255, 255, 14), 0.62))
+        painter.setPen(QPen(QColor(255, 255, 255, 16), 0.56))
         painter.drawLine(QPointF(left, y), QPointF(right, y))
-        painter.setPen(QPen(QColor(174, 231, 255, 10), 0.56))
+        painter.setPen(QPen(QColor(174, 231, 255, 26), 0.62))
         painter.drawLine(QPointF(points[1].x(), y), QPointF(right, y))
 
         for index, (label, point) in enumerate(zip(self._NODES, points)):
             active = index == len(self._NODES) - 1
-            size = 8.2 if active else 6.4
-            port = QRectF(point.x() - size / 2, point.y() - size / 2, size, size)
             painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(255, 255, 255, 8 if active else 3))
-            painter.drawRect(port.adjusted(-2.0, -2.0, 2.0, 2.0))
-            painter.setPen(QPen(QColor(255, 255, 255, 62 if active else 28), 0.62))
-            painter.setBrush(QColor(255, 255, 255, 12 if active else 5))
-            painter.drawRect(port)
-            painter.setPen(QPen(QColor(255, 255, 255, 42 if active else 18), 0.48))
-            painter.drawLine(QPointF(port.left() + 1.4, port.center().y()), QPointF(port.right() - 1.4, port.center().y()))
+            painter.setBrush(QColor(174, 231, 255, 176) if active else QColor(232, 238, 240, 88))
+            size = 3.2 if active else 2.4
+            painter.drawRect(QRectF(point.x() - size / 2, point.y() - size / 2, size, size))
 
             font = QFont()
             font.setPointSize(7)
             font.setBold(active)
             painter.setFont(font)
             painter.setPen(QColor(theme.FG_DIM if active else theme.FG_FAINT))
-            painter.drawText(QRectF(point.x() - 26, rect.bottom() - 11, 52, 12), Qt.AlignmentFlag.AlignCenter, label)
+            painter.drawText(QRectF(point.x() - 26, rect.bottom() - 10, 52, 11), Qt.AlignmentFlag.AlignCenter, label)
         painter.end()
 
 
@@ -2932,7 +2929,6 @@ class _LessonAssistField(_SourceFieldFrame):
         painter.setPen(QPen(QColor(255, 255, 255, 5 if engaged else 2), 0.52))
         painter.drawLine(QPointF(rect.left() + 28, rect.bottom() - 0.5), QPointF(rect.left() + 138, rect.bottom() - 0.5))
 
-        _paint_source_scan_spine(painter, rect, signal_alpha=16 if engaged else 8)
         painter.end()
 
 
