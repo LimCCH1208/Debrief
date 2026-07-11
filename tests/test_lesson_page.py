@@ -545,7 +545,8 @@ def test_lesson_page_empty_state_uses_path_intake_field(monkeypatch) -> None:
         assert page._empty_path_field.accessibleName() == "复盘路线源场"
         assert page._empty_path_field.uses_source_ports()
         assert page._empty_path_field._signal.accessibleName() == "复盘路线接入信号"
-        assert page._empty_path_field._signal.uses_source_ports()
+        assert not page._empty_path_field._signal.uses_source_ports()
+        assert page._empty_path_field._signal.uses_linear_signal_nodes()
         assert page._empty_path_field._status_node.text() == "复盘路线待接入"
         assert page._empty_path_field._status_node.accessibleName() == "复盘路线接入状态源节点"
         assert page._empty_path_field._title.text() == "选择一个节点开始复盘"
@@ -580,7 +581,8 @@ def test_lesson_empty_state_source_ports_do_not_use_round_visual_language() -> N
     assert "card" not in combined
     assert "badge" not in combined
     assert "Badge" not in combined
-    assert "_paint_source_port" in combined
+    assert "_paint_source_port" not in chunks[0]
+    assert "uses_linear_signal_nodes" in chunks[0]
     assert "uses_source_ports" in combined
 
 

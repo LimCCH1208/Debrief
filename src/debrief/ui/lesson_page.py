@@ -2953,6 +2953,9 @@ class _LessonEmptySignal(QWidget):
         self.setStyleSheet("background: transparent;")
 
     def uses_source_ports(self) -> bool:
+        return False
+
+    def uses_linear_signal_nodes(self) -> bool:
         return True
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
@@ -2973,12 +2976,11 @@ class _LessonEmptySignal(QWidget):
 
         for index, ((label, tone), point) in enumerate(zip(self._STEPS, points)):
             active = index == 1
-            _paint_source_port(painter, point, 12.2 if active else 10.2, tone, active=active)
             _paint_signal_pixel(
                 painter,
                 point,
-                2.4,
-                QColor(255, 255, 255, 74 if active else 38),
+                3.4 if active else 2.4,
+                QColor(theme.ACCENT if active else tone),
             )
 
             font = QFont()

@@ -543,7 +543,8 @@ def main() -> None:
 
     lesson_empty = LessonPage()
     lesson_empty.show_empty_state()
-    render(app, lesson_empty, "14-lesson-empty.png", (860, 620))
+    render(app, lesson_empty, "14-lesson-empty.png", (860, 620), close=False)
+    render(app, lesson_empty, "14b-lesson-empty-narrow.png", (680, 520))
 
     project_drop = DropZone()
     render(app, project_drop, "18-project-drop.png", (1180, 720))
