@@ -21,6 +21,20 @@ GRADE_XP = {
 }
 REPAIR_BONUS_XP = 5
 LESSON_COMPLETED_XP = 30
+CHECKPOINT_XP = 100
+
+
+def checkpoint_state(total_xp: int) -> dict:
+    total = max(0, int(total_xp or 0))
+    checkpoint_index = total // CHECKPOINT_XP + 1
+    within = total % CHECKPOINT_XP
+    return {
+        "index": checkpoint_index,
+        "current_xp": within,
+        "target_xp": CHECKPOINT_XP,
+        "remaining_xp": CHECKPOINT_XP - within,
+        "progress": within / CHECKPOINT_XP,
+    }
 
 
 def _grade_key(project_id: int, lesson_key: str, grade: str) -> str:

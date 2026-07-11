@@ -2578,6 +2578,19 @@ class CurriculumView(QWidget):
             idx, grade, feedback, ex.expected_output, ex.explanation,
         )
 
+    def show_progress_award(self, lesson_key: str, payload: dict) -> None:
+        if "#" in lesson_key:
+            lesson_id, idx_text = lesson_key.split("#", 1)
+            try:
+                idx = int(idx_text)
+            except ValueError:
+                idx = 0
+        else:
+            lesson_id, idx = lesson_key, 0
+        if lesson_id != getattr(self._lesson_page, "_lesson_id", ""):
+            return
+        self._lesson_page.show_progress_award(idx, payload)
+
     def mark_completed(self, lesson_id: str) -> None:
         if not self._curriculum:
             return

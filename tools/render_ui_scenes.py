@@ -445,13 +445,36 @@ def main() -> None:
         "等待结果后继续",
         "等待结果后继续",
     )
+    lesson_feedback.show_progress_award(
+        0,
+        {
+            "teacher_id": "mira",
+            "event_type": "exercise_repaired",
+            "xp": 15,
+            "progress": {"total_xp": 135, "current_streak": 3},
+        },
+    )
     lesson_feedback.resize(920, 760)
     lesson_feedback.show()
     app.processEvents()
     lesson_feedback._scroll.verticalScrollBar().setValue(
         lesson_feedback._scroll.verticalScrollBar().maximum()
     )
-    render(app, lesson_feedback, "02d-lesson-mira-feedback.png", (920, 760), capture_mode="grab")
+    render(
+        app,
+        lesson_feedback,
+        "02d-lesson-mira-feedback.png",
+        (920, 760),
+        close=False,
+        capture_mode="grab",
+    )
+    render(
+        app,
+        lesson_feedback,
+        "02e-lesson-mira-feedback-narrow.png",
+        (680, 760),
+        capture_mode="grab",
+    )
 
     lesson_action_dock = _LessonActionDock()
     render(app, lesson_action_dock, "02c-lesson-action-dock.png", (680, 112), capture_mode="grab")

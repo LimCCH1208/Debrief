@@ -3146,6 +3146,7 @@ class LessonPage(QWidget):
         self._action_dock: _LessonActionDock | None = None
         self._assist_field: _LessonAssistField | None = None
         self._empty_path_field: _LessonEmptyPathField | None = None
+        self._progression_feedback_widgets: dict[int, QWidget] = {}
         self.setStyleSheet("background: transparent;")
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, False)
         outer = QVBoxLayout(self)
@@ -3218,6 +3219,7 @@ class LessonPage(QWidget):
         self._action_dock = None
         self._assist_field = None
         self._empty_path_field = None
+        self._progression_feedback_widgets = {}
 
     def _dispose_layout_item(self, item) -> None:
         widget = item.widget()
@@ -3445,6 +3447,23 @@ class LessonPage(QWidget):
         # 任一题答完都推进到「完成」一步 (粗略, 反正颜色会指示)
         if self._stepper:
             self._stepper.set_step(2)
+
+    def show_progress_award(self, idx: int, payload: dict) -> None:
+        """Mount one evidence-backed checkpoint rail beside the graded exercise."""
+        if not (0 <= idx < len(self._exercise_widgets)):
+            return
+        from .progression_feedback import LearningCheckpointFeedback
+
+        panel = self._progression_feedback_widgets.get(idx)
+        if panel is None:
+            panel = LearningCheckpointFeedback(self._content)
+            exercise = self._exercise_widgets[idx]
+            insert_at = self._v.indexOf(exercise) + 1
+            self._v.insertWidget(max(0, insert_at), panel)
+            self._progression_feedback_widgets[idx] = panel
+        panel.set_award(payload)
+        panel.show()
+        self._scroll.ensureWidgetVisible(panel, 0, 28)
 
     def show_retry_capped(self, message: str) -> None:
         """Task C: 重试达到上限 (或 LLM 出新题挂了) 时, 显示求助交接源场.

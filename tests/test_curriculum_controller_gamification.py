@@ -8,6 +8,7 @@ class _DummyCurriculumView:
         self.applied: list[tuple[str, str, str]] = []
         self.progress_events: list[dict] = []
         self.retry_capped: list[tuple[str, str]] = []
+        self.awards: list[tuple[str, dict]] = []
 
     def apply_grade(self, lesson_id: str, grade: str, feedback: str) -> None:
         self.applied.append((lesson_id, grade, feedback))
@@ -17,6 +18,9 @@ class _DummyCurriculumView:
 
     def show_retry_capped(self, lesson_id: str, message: str) -> None:
         self.retry_capped.append((lesson_id, message))
+
+    def show_progress_award(self, lesson_id: str, payload: dict) -> None:
+        self.awards.append((lesson_id, payload))
 
 
 class _DummyStatusLabel:
@@ -55,6 +59,8 @@ def test_curriculum_grade_keeps_reward_visible(monkeypatch) -> None:
     assert mw._curriculum_view.applied == [("lesson-1#0", "correct", "Mira · 答对了")]
     assert widget._xp_label.text() == "10 XP"
     assert widget._detail_label.text() == "验证通过 +10 XP"
+    assert mw._curriculum_view.awards[0][1]["event_type"] == "exercise_correct"
+    assert mw._curriculum_view.awards[0][1]["xp"] == 10
 
 
 def test_curriculum_grade_uses_persisted_deduplicated_progress(monkeypatch, tmp_path) -> None:
@@ -79,6 +85,7 @@ def test_curriculum_grade_uses_persisted_deduplicated_progress(monkeypatch, tmp_
         assert mw._total_xp == 10
         assert widget._xp_label.text() == "10 XP"
         assert len(db.list_learning_events()) == 1
+        assert mw._curriculum_view.awards[0][1]["progress"]["total_xp"] == 10
     finally:
         widget.close()
         db.close()

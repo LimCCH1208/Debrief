@@ -360,6 +360,26 @@ class CurriculumController:
                 xp_gained = xp_calculator.xp_for_grade(grade)
                 mw._total_xp = (mw._total_xp or 0) + xp_gained
 
+            if hasattr(mw._curriculum_view, "show_progress_award"):
+                if award is not None:
+                    payload = {
+                        "teacher_id": teacher_id,
+                        "event_type": award.event_type,
+                        "xp": award.xp,
+                        "progress": award.progress,
+                    }
+                else:
+                    payload = {
+                        "teacher_id": teacher_id,
+                        "event_type": f"exercise_{grade}",
+                        "xp": xp_gained,
+                        "progress": {
+                            "total_xp": mw._total_xp,
+                            "current_streak": 0,
+                        },
+                    }
+                mw._curriculum_view.show_progress_award(lesson_id, payload)
+
             if hasattr(mw, "_home_widget") and mw._home_widget is not None:
                 mw._home_widget.update_state(mw._total_xp, 0, 0, 0)
                 if xp_gained > 0:
