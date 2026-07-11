@@ -19,12 +19,16 @@ def test_chat_panel_composer_scope_and_send(monkeypatch) -> None:
 
     app = QApplication.instance() or QApplication([])
     panel = ChatPanel()
+    panel.set_teacher("rowan")
     sent: list[str] = []
     panel.user_sent.connect(sent.append)
     panel.show()
     app.processEvents()
 
     try:
+        assert panel._teacher_identity.uses_static_teacher_identity()
+        assert panel._teacher_identity.accessibleDescription() == "Rowan，代码教练"
+        assert not panel._teacher_identity._portrait.isNull()
         assert panel._composer_scope.text() == "未绑定代码"
         assert panel._input.placeholderText() == "先在左侧选择代码证据，再输入复盘线索"
         assert panel._input.accessibleName() == "代码证据复盘输入框"

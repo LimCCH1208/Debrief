@@ -372,6 +372,7 @@ class MainWindow(QMainWindow):
 
         self._code_panel = CodePanel()
         self._chat_panel = ChatPanel()
+        self._chat_panel.set_teacher(str(self._cfg.get("teacher_id", "mira")))
         self._exercise = ExercisePanel()
         self._exercise.attempt_finished.connect(self._on_exercise_finished)
         self._concept_panel = ConceptPanel()
@@ -497,6 +498,8 @@ class MainWindow(QMainWindow):
         )
 
     def _on_config_changed(self, changed: dict) -> None:
+        if "teacher_id" in changed and hasattr(self, "_chat_panel"):
+            self._chat_panel.set_teacher(str(self._cfg.get("teacher_id", "mira")))
         if any(k in changed for k in ("provider", "model", "api_key", "api_base", "max_tokens", "temperature")):
             self._router.update_config(self._build_llm_config())
 

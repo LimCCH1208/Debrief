@@ -9,7 +9,7 @@ from typing import Callable
 from PySide6.QtCore import QEvent, QPointF, QRectF, QObject, QSize, Qt, QThread, QTimer, Signal
 from PySide6.QtGui import (
     QBrush, QColor, QFont, QKeyEvent, QLinearGradient, QPainter, QPainterPath, QPen,
-    QTextCharFormat, QTextCursor, QTextLength, QTextTableCellFormat, QTextTableFormat,
+    QPixmap, QTextCharFormat, QTextCursor, QTextLength, QTextTableCellFormat, QTextTableFormat,
 )
 from PySide6.QtWidgets import (
     QFrame, QHBoxLayout, QLabel, QPushButton, QStackedWidget, QTextBrowser, QTextEdit,
@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (
 
 from . import theme
 from ..core.model_catalog import model_display_name
+from ..engine.teacher_profiles import get_teacher, teacher_asset_path
 from .agent_discovery_view import _PixelLabel, _draw_pixel_text, _pixel_text_size
 from .explanation_card import ExplanationField
 from .visual_helpers import (
@@ -149,6 +150,63 @@ class _ChatInput(QTextEdit):
             event.accept()
             return
         super().keyPressEvent(event)
+
+
+class _TeacherIdentityNode(QWidget):
+    """Static identity coordinate for the active replay teacher."""
+
+    def __init__(self, teacher_id: str = "mira", parent=None):
+        super().__init__(parent)
+        self._teacher = get_teacher(teacher_id)
+        self._portrait = QPixmap(str(teacher_asset_path(self._teacher.id)))
+        self.setFixedSize(132, 34)
+        self.setAccessibleName("当前代码复盘导师")
+        self.setStyleSheet("background: transparent; border: none;")
+        self._sync_accessibility()
+
+    def set_teacher(self, teacher_id: str) -> None:
+        self._teacher = get_teacher(teacher_id)
+        self._portrait = QPixmap(str(teacher_asset_path(self._teacher.id)))
+        self._sync_accessibility()
+        self.update()
+
+    def _sync_accessibility(self) -> None:
+        self.setAccessibleDescription(f"{self._teacher.name}，{self._teacher.role}")
+        self.setToolTip(f"当前主导师: {self._teacher.name} · {self._teacher.role}")
+
+    def uses_static_teacher_identity(self) -> bool:
+        return True
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        portrait = QRectF(rect.left() + 3, rect.top() + 4, 26, 26)
+        if not self._portrait.isNull():
+            painter.drawPixmap(portrait.toRect(), self._portrait)
+        accent = QColor(self._teacher.accent)
+        accent.setAlpha(64)
+        painter.setPen(QPen(accent, 0.55))
+        painter.drawRect(portrait)
+        _draw_pixel_text(
+            painter,
+            QPointF(rect.left() + 36, rect.top() + 7),
+            self._teacher.name.upper(),
+            scale=1,
+            color=QColor(self._teacher.accent),
+        )
+        font = painter.font()
+        font.setPointSize(8)
+        painter.setFont(font)
+        painter.setPen(QColor(theme.FG_FAINT))
+        painter.drawText(
+            QRectF(rect.left() + 36, rect.top() + 18, rect.width() - 40, 13),
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+            self._teacher.role,
+        )
+        painter.setPen(QPen(QColor(255, 255, 255, 10), 0.5))
+        painter.drawLine(rect.bottomLeft(), rect.bottomRight())
+        painter.end()
 
 
 def _tone(color: str | QColor, alpha: int) -> QColor:
@@ -1683,6 +1741,9 @@ class ChatPanel(QWidget):
         self._context_label.setMinimumWidth(0)
         header_row.addWidget(self._context_label, 1)
 
+        self._teacher_identity = _TeacherIdentityNode("mira")
+        header_row.addWidget(self._teacher_identity)
+
         self._quick_btn = _LineExplainCommandButton("复盘这一行")
         self._quick_btn.setAccessibleName("复盘这一行")
         self._quick_btn.setEnabled(False)  # 没选中行时不可点
@@ -1751,6 +1812,9 @@ class ChatPanel(QWidget):
         # 当前流式属于哪种模式 — main_window 在 start_stream 前用 set_stream_mode 标好
         # "anchor" 表示这次流完要插 3 按钮源场, "free" 表示不要
         self._stream_mode: str = "free"
+
+    def set_teacher(self, teacher_id: str) -> None:
+        self._teacher_identity.set_teacher(teacher_id)
 
     def showEvent(self, event):  # noqa: N802 - Qt override
         super().showEvent(event)
