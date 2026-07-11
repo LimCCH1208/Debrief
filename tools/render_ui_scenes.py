@@ -529,8 +529,8 @@ def main() -> None:
     onboarding.show()
     render(app, onboarding_host, "11-onboarding.png", (980, 620), close=False)
     onboarding._on_next()
-    render(app, onboarding_host, "11b-onboarding-step-2.png", (980, 620), close=False)
-    render(app, onboarding_host, "11c-onboarding-narrow.png", (760, 520))
+    render(app, onboarding_host, "11b-onboarding-step-2.png", (980, 620), close=False, capture_mode="grab")
+    render(app, onboarding_host, "11c-onboarding-narrow.png", (760, 520), capture_mode="grab")
 
     transition_host = QWidget()
     transition_host.resize(980, 620)

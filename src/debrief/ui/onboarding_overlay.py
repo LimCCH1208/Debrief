@@ -12,6 +12,7 @@ from PySide6.QtCore import (
     QPropertyAnimation,
     QRect,
     QRectF,
+    QSize,
     Qt,
     Signal,
 )
@@ -34,8 +35,6 @@ _FLAG_NAME = "curriculum_v1"
 _NODE_DIM = "#777F89"
 _NODE_MID = "#B7BFC8"
 _NODE_HOT = "#F2F5F8"
-_SEGMENT_ACTIVE = _NODE_HOT
-_SEGMENT_IDLE = "rgba(255,255,255,18)"
 
 
 def _alpha(color: str | QColor, value: int) -> QColor:
@@ -191,6 +190,58 @@ class _GuideSkipCommandButton(QPushButton):
         painter.end()
 
 
+class _GuideProgressRail(QWidget):
+    """Static step rail using the same linear signal language as replay routes."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._current = 1
+        self._total = 1
+        self.setFixedHeight(16)
+        self.setAccessibleName("复盘导览进度")
+        self.setStyleSheet("background: transparent;")
+
+    def sizeHint(self) -> QSize:  # noqa: N802 - Qt override
+        return QSize(280, 16)
+
+    def uses_source_ports(self) -> bool:
+        return False
+
+    def uses_linear_signal_nodes(self) -> bool:
+        return True
+
+    def set_step(self, current: int, total: int) -> None:
+        self._total = max(1, int(total or 1))
+        self._current = max(1, min(int(current or 1), self._total))
+        self.setAccessibleDescription(f"第 {self._current} 步，共 {self._total} 步")
+        self.update()
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(1.5, 3.5, -1.5, -3.5)
+        left = rect.left() + 3
+        right = rect.right() - 3
+        y = rect.center().y()
+        painter.setPen(QPen(QColor(255, 255, 255, 20), 0.68))
+        painter.drawLine(QPointF(left, y), QPointF(right, y))
+        for index in range(self._total):
+            x = left + (right - left) * index / max(1, self._total - 1)
+            step = index + 1
+            current = step == self._current
+            complete = step < self._current
+            tone = theme.ACCENT if current else _NODE_MID if complete else _NODE_DIM
+            alpha = 174 if current else 108 if complete else 54
+            _paint_signal_pixel(
+                painter,
+                QPointF(x, y),
+                3.4 if current else 2.2,
+                _alpha(tone, alpha),
+            )
+        painter.end()
+
+
 def _flag_path() -> Path:
     root = Path(os.environ.get("APPDATA") or Path.home()) / "debrief"
     root.mkdir(parents=True, exist_ok=True)
@@ -234,7 +285,6 @@ class _TooltipBox(QFrame):
         self.setStyleSheet("QFrame#OnboardingTooltip { background: transparent; border: none; }")
         self._current = 1
         self._total = 3
-        self._phase = 0.0
 
         self._v = QVBoxLayout(self)
         self._v.setContentsMargins(24, 18, 12, 16)
@@ -256,17 +306,8 @@ class _TooltipBox(QFrame):
         top.addWidget(self._step_label)
         self._v.addLayout(top)
 
-        self._rail = QHBoxLayout()
-        self._rail.setContentsMargins(0, 0, 0, 0)
-        self._rail.setSpacing(6)
-        self._segments: list[QFrame] = []
-        for _ in range(3):
-            segment = QFrame()
-            segment.setFixedHeight(1)
-            segment.setStyleSheet(f"background: {_SEGMENT_IDLE}; border: none;")
-            self._rail.addWidget(segment, 1)
-            self._segments.append(segment)
-        self._v.addLayout(self._rail)
+        self._progress = _GuideProgressRail()
+        self._v.addWidget(self._progress)
 
         self._title_label = QLabel("")
         self._title_label.setWordWrap(True)
@@ -317,10 +358,6 @@ class _TooltipBox(QFrame):
     def uses_rotating_wire_geometry(self) -> bool:
         return False
 
-    def set_animation_phase(self, phase: float) -> None:
-        self._phase = float(phase or 0.0) % 1.0
-        self.update()
-
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)
         painter = QPainter(self)
@@ -362,23 +399,11 @@ class _TooltipBox(QFrame):
         total = max(1, int(total or 1))
         self._current = max(1, min(int(current or 1), total))
         self._total = total
-        while len(self._segments) < total:
-            segment = QFrame()
-            segment.setFixedHeight(1)
-            self._rail.addWidget(segment, 1)
-            self._segments.append(segment)
-        while len(self._segments) > total:
-            segment = self._segments.pop()
-            self._rail.removeWidget(segment)
-            segment.setParent(None)
-            segment.deleteLater()
         self._step_label.set_text(f"STEP {current}/{total}")
         self._title_label.setText(title)
         self._desc_label.setText(desc)
         self._next_btn.setText("开始复盘" if is_last else "继续")
-        for index, segment in enumerate(self._segments):
-            color = _SEGMENT_ACTIVE if index < self._current else _SEGMENT_IDLE
-            segment.setStyleSheet(f"background: {color}; border: none;")
+        self._progress.set_step(self._current, self._total)
         self.update()
 
 
@@ -394,7 +419,6 @@ class OnboardingOverlay(QWidget):
         self._steps: list[dict] = []
         self._current = 0
         self._target_rect: QRect | None = None
-        self._phase = 0.0
         self._tooltip = _TooltipBox(self)
         self._tooltip._skip_btn.clicked.connect(self._on_skip)
         self._tooltip._next_btn.clicked.connect(self._on_next)
@@ -419,11 +443,6 @@ class OnboardingOverlay(QWidget):
 
     def showEvent(self, event):  # noqa: N802 - Qt override
         super().showEvent(event)
-
-    def set_animation_phase(self, phase: float) -> None:
-        self._phase = phase % 1.0
-        self._tooltip.set_animation_phase(self._phase)
-        self.update()
 
     def set_steps(self, steps: list[dict]) -> None:
         self._steps = steps

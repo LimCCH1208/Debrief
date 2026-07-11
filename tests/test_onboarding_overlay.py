@@ -10,9 +10,9 @@ def test_onboarding_tooltip_uses_replay_route_progress(monkeypatch, tmp_path) ->
 
     from debrief.ui.onboarding_overlay import (
         OnboardingOverlay,
+        _GuideProgressRail,
         _GuidePrimaryButton,
         _GuideSkipCommandButton,
-        _SEGMENT_ACTIVE,
     )
 
     app = QApplication.instance() or QApplication([])
@@ -52,6 +52,12 @@ def test_onboarding_tooltip_uses_replay_route_progress(monkeypatch, tmp_path) ->
         assert tooltip._title_label.property("debriefPixelTitle") is not True
         assert tooltip._step_label.text() == "STEP 1/3"
         assert tooltip._route_label.text() == "REPLAY ROUTE"
+        assert isinstance(tooltip._progress, _GuideProgressRail)
+        assert tooltip._progress.accessibleName() == "复盘导览进度"
+        assert not tooltip._progress.uses_source_ports()
+        assert tooltip._progress.uses_linear_signal_nodes()
+        assert tooltip._progress._current == 1
+        assert tooltip._progress._total == 3
         assert isinstance(tooltip._skip_btn, _GuideSkipCommandButton)
         assert tooltip._skip_btn.accessibleName() == "跳过新手引导"
         assert not tooltip._skip_btn.uses_source_ports()
@@ -66,17 +72,15 @@ def test_onboarding_tooltip_uses_replay_route_progress(monkeypatch, tmp_path) ->
         assert not tooltip._next_btn.uses_black_field_lumen()
         assert "#FFFFFF" not in tooltip._next_btn.styleSheet()
         assert "#0B0C0F" not in tooltip._next_btn.styleSheet()
-        assert _SEGMENT_ACTIVE in tooltip._segments[0].styleSheet()
-        overlay.set_animation_phase(0.37)
-        assert overlay._phase == 0.37
-        assert tooltip._phase == 0.37
+        assert not hasattr(overlay, "set_animation_phase")
+        assert not hasattr(tooltip, "set_animation_phase")
 
         overlay._on_next()
         app.processEvents()
         assert overlay._target_rect is not None
         assert tooltip._title_label.text() == "在同一页理解并验证"
         assert tooltip._step_label.text() == "STEP 2/3"
-        assert _SEGMENT_ACTIVE in tooltip._segments[1].styleSheet()
+        assert tooltip._progress._current == 2
         assert tooltip._next_btn.text() == "继续"
 
         overlay._on_next()
@@ -84,7 +88,7 @@ def test_onboarding_tooltip_uses_replay_route_progress(monkeypatch, tmp_path) ->
         assert overlay._target_rect is not None
         assert tooltip._title_label.text() == "需要时重新编排路线"
         assert tooltip._step_label.text() == "STEP 3/3"
-        assert _SEGMENT_ACTIVE in tooltip._segments[2].styleSheet()
+        assert tooltip._progress._current == 3
         assert tooltip._next_btn.text() == "开始复盘"
     finally:
         overlay.close()
@@ -117,6 +121,8 @@ def test_onboarding_overlay_uses_open_linear_visual_language() -> None:
     assert "uses_twinkling_star_specks" in source
     assert "uses_rotating_wire_geometry" in source
     assert "_paint_open_command_surface" in source
+    assert "_GuideProgressRail" in source
+    assert "uses_linear_signal_nodes" in source
     assert "_paint_focus_trace" in source
     assert "_GuideGlyph" not in source
     assert "_paint_source_port" not in source
