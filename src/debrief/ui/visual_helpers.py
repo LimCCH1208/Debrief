@@ -4,9 +4,34 @@ from __future__ import annotations
 import math
 
 from PySide6.QtCore import QPointF, QRectF, Qt
-from PySide6.QtGui import QBrush, QColor, QLinearGradient, QPainter, QPainterPath, QPen
+from PySide6.QtGui import QBrush, QColor, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap
 
 from . import theme
+
+
+def draw_pixmap_cover(
+    painter: QPainter,
+    target: QRectF,
+    pixmap: QPixmap,
+    *,
+    vertical_focus: float = 0.12,
+) -> None:
+    """Fill a portrait target without stretching faces."""
+    if pixmap.isNull() or target.isEmpty():
+        return
+    source = QRectF(pixmap.rect())
+    target_ratio = target.width() / target.height()
+    source_ratio = source.width() / source.height()
+    if source_ratio > target_ratio:
+        crop_width = source.height() * target_ratio
+        source.setLeft(source.left() + (source.width() - crop_width) * 0.5)
+        source.setWidth(crop_width)
+    else:
+        crop_height = source.width() / target_ratio
+        spare = max(0.0, source.height() - crop_height)
+        source.setTop(source.top() + spare * max(0.0, min(1.0, vertical_focus)))
+        source.setHeight(crop_height)
+    painter.drawPixmap(target, pixmap, source)
 
 
 def section_title_qss(accent: str | None = None, *, font_size: int = 13) -> str:

@@ -53,5 +53,6 @@ def test_build_anchor_messages_send_replay_prompt() -> None:
     assert "代码复盘铁律" in messages[0]["content"]
     assert "解释第 12 行" not in messages[0]["content"]
     assert "主导师: Rowan / 代码教练" in messages[0]["content"]
-    assert "最小可验证步骤" in messages[0]["content"]
+    assert "混乱压缩者" in messages[0]["content"]
+    assert "马上能执行的最小步骤" in messages[0]["content"]
     assert messages[-1] == {"role": "user", "content": "复盘第 12 行"}

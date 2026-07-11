@@ -2008,6 +2008,7 @@ class CurriculumView(QWidget):
     code_ref_clicked = Signal(str, int)
     exercise_submitted = Signal(str, str)  # lesson_id, answer
     lesson_completed = Signal(str)
+    part_completed = Signal(int)
     ask_chat = Signal(str)
     regenerate_requested = Signal()
     # Step 2m: 段落 inline review — 传 (lesson_title, lesson_content_md, paragraph_text, question, widget)
@@ -2021,6 +2022,7 @@ class CurriculumView(QWidget):
         self._lesson_cards = self._lesson_rows  # Backward-compatible route alias for older controller code.
         self._active_lesson_id: str | None = None
         self._lesson_error_route: _LessonRepairRoute | None = None
+        self._celebrated_parts: set[int] = set()
         self._phase = 0.0
         self._timer = QTimer(self)
         self._timer.setInterval(132)
@@ -2399,6 +2401,11 @@ class CurriculumView(QWidget):
 
     def set_curriculum(self, curr: Curriculum) -> None:
         self._curriculum = curr
+        parts = {spec.part for spec in curr.skeleton}
+        self._celebrated_parts = {
+            part for part in parts
+            if all(spec.status == "completed" for spec in curr.skeleton if spec.part == part)
+        }
         self.set_project_context(curr.project_path)
         self._refresh_sidebar()
         # 默认打开第一个未完成的 lesson
@@ -2652,9 +2659,20 @@ class CurriculumView(QWidget):
                     "先完成当前节点的全部练习，再把这条知识路径归档。"
                 )
                 return
+        completed_spec = self._find_spec(lesson_id)
         self._lesson_page.show_archive_transition()
         self.mark_completed(lesson_id)
         self.lesson_completed.emit(lesson_id)
+        if completed_spec is not None:
+            part = completed_spec.part
+            part_lessons = [spec for spec in self._curriculum.skeleton if spec.part == part]
+            if (
+                part not in self._celebrated_parts
+                and part_lessons
+                and all(spec.status == "completed" for spec in part_lessons)
+            ):
+                self._celebrated_parts.add(part)
+                self.part_completed.emit(part)
         # 自动跳下一课 (如果有)
         next_spec = self._find_next_lesson(lesson_id)
         if next_spec:

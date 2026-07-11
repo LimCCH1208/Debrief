@@ -159,6 +159,7 @@ def test_external_model_retry_stays_on_selected_provider(tmp_path, monkeypatch) 
             "2",
             "输出不一致",
             progress=events.append,
+            retry_level=3,
         )
     )
 
@@ -166,3 +167,5 @@ def test_external_model_retry_stays_on_selected_provider(tmp_path, monkeypatch) 
     assert exercise.code == "print(2)"
     assert [call.get("model") for call in router.calls] == ["anthropic/claude-opus-4-6"]
     assert all("deepseek" not in str(event).lower() for event in events)
+    assert "低挫败支持档位 3" in router.calls[0]["messages"][0]["content"]
+    assert "缩短代码和问题范围" in router.calls[0]["messages"][0]["content"]

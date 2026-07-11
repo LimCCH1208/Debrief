@@ -255,7 +255,7 @@ class ExerciseRetryWorker(AsyncWorker):
 
     def __init__(self, router: "LLMRouter", lesson_key: str, curriculum,
                  lesson_id: str, old_exercise, user_answer: str, grade_feedback: str,
-                 teacher_id: str | None = None):
+                 teacher_id: str | None = None, retry_level: int = 1):
         super().__init__()
         self._router = router
         self._lesson_key = lesson_key
@@ -265,6 +265,7 @@ class ExerciseRetryWorker(AsyncWorker):
         self._answer = user_answer
         self._feedback = grade_feedback
         self._teacher_id = teacher_id
+        self._retry_level = max(1, int(retry_level))
         # 后台任务, 不阻 UI
         self._user_facing = False
 
@@ -275,6 +276,7 @@ class ExerciseRetryWorker(AsyncWorker):
             self._old_ex, self._answer, self._feedback,
             progress=self.progress.emit,
             teacher_id=self._teacher_id,
+            retry_level=self._retry_level,
         )
 
     def _on_ok(self, new_ex) -> None:

@@ -70,6 +70,28 @@ def test_curriculum_requires_exercise_evidence_before_archive(monkeypatch) -> No
     app.processEvents()
 
 
+def test_curriculum_emits_part_completion_once_after_last_lesson(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.curriculum_view import CurriculumView
+
+    app = QApplication.instance() or QApplication([])
+    curriculum = _sample_curriculum()
+    view = CurriculumView()
+    view.set_curriculum(curriculum)
+    completed_parts: list[int] = []
+    view.part_completed.connect(completed_parts.append)
+
+    view._on_lesson_completed("l2")
+    view._on_lesson_completed("l3")
+    view._on_lesson_completed("l3")
+
+    assert completed_parts == [2, 4]
+    view.close()
+    app.processEvents()
+
+
 def test_curriculum_sidebar_uses_repair_route_rows(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication

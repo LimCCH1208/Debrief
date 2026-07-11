@@ -22,6 +22,7 @@ from ..engine.teacher_profiles import get_teacher, teacher_asset_path
 from .agent_discovery_view import _PixelLabel, _draw_pixel_text, _pixel_text_size
 from .explanation_card import ExplanationField
 from .visual_helpers import (
+    draw_pixmap_cover,
     paint_black_field_lumen,
     paint_micro_scene_accents,
     paint_rotating_wire_geometry,
@@ -183,7 +184,7 @@ class _TeacherIdentityNode(QWidget):
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
         portrait = QRectF(rect.left() + 3, rect.top() + 4, 26, 26)
         if not self._portrait.isNull():
-            painter.drawPixmap(portrait.toRect(), self._portrait)
+            draw_pixmap_cover(painter, portrait, self._portrait)
         accent = QColor(self._teacher.accent)
         accent.setAlpha(64)
         painter.setPen(QPen(accent, 0.55))

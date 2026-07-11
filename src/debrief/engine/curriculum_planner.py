@@ -952,6 +952,7 @@ async def generate_retry_exercise(
     grade_feedback: str,
     progress: ProgressCallback | None = None,
     teacher_id: str | None = None,
+    retry_level: int = 1,
 ) -> Exercise | None:
     """根据 lesson 内容 + 错题 + 用户答案, 出一道同 type 不同考点的新题.
 
@@ -1000,7 +1001,24 @@ async def generate_retry_exercise(
         taught_so_far_block=taught_so_far_block,
     )
     from .teacher_profiles import teaching_voice_block
-    prompt = teaching_voice_block(teacher_id, surface="错题再练") + "\n\n" + prompt
+    level = max(1, int(retry_level))
+    if level >= 4:
+        support = (
+            "这是连续卡住后的微练习。只验证一个代码行为；缩短代码，去掉无关分支，"
+            "最多保留两个选项，并在 intro 给一个不泄露答案的观察锚点。难度不得提高。"
+        )
+    elif level >= 2:
+        support = (
+            "用户已经连续卡住。保持同一知识目标，但缩短代码和问题范围，减少干扰项，"
+            "在 intro 明确只需要观察哪一个行为。不要泄露答案，难度不得提高。"
+        )
+    else:
+        support = "这是第一次再练。保持同型同难度，只更换考点和代码证据。"
+    prompt = (
+        teaching_voice_block(teacher_id, surface="错题再练")
+        + f"\n\n【低挫败支持档位 {level}】{support}\n\n"
+        + prompt
+    )
 
     primary_model = _fast_model_for(router)
     data, raw = await _try_retry_one(router, prompt, primary_model, 3000, progress, lesson_id)

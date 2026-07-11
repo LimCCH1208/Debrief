@@ -6,9 +6,10 @@ from PySide6.QtGui import QBrush, QColor, QLinearGradient, QPainter, QPen, QPixm
 from PySide6.QtWidgets import QFrame
 
 from ..engine.learning_progress import checkpoint_state
-from ..engine.teacher_profiles import get_teacher, teacher_asset_path
+from ..engine.teacher_profiles import checkpoint_feedback, get_teacher, teacher_asset_path
 from . import theme
 from .agent_discovery_view import _draw_pixel_text
+from .visual_helpers import draw_pixmap_cover
 
 
 _EVENT_TITLES = {
@@ -30,6 +31,7 @@ class LearningCheckpointFeedback(QFrame):
         self._xp = 0
         self._total_xp = 0
         self._streak = 0
+        self._support_level = 0
         self._checkpoint = checkpoint_state(0)
         self._portrait = QPixmap(str(teacher_asset_path("mira")))
         self._display_progress = 0.0
@@ -53,6 +55,7 @@ class LearningCheckpointFeedback(QFrame):
         progress = payload.get("progress") if isinstance(payload.get("progress"), dict) else {}
         self._total_xp = max(0, int(progress.get("total_xp") or 0))
         self._streak = max(0, int(progress.get("current_streak") or 0))
+        self._support_level = max(0, int(payload.get("support_level") or 0))
         self._checkpoint = checkpoint_state(self._total_xp)
         target = float(self._checkpoint["progress"])
         self._animation.stop()
@@ -68,10 +71,15 @@ class LearningCheckpointFeedback(QFrame):
 
     def _accessible_summary(self) -> str:
         teacher = get_teacher(self._teacher_id)
-        title = _EVENT_TITLES.get(self._event_type, "学习记录已更新")
+        title = self._event_title()
         xp = f"获得 {self._xp} XP" if self._xp else "本次不增加 XP"
         streak = f"连续学习 {self._streak} 天" if self._streak else "连续学习尚未建立"
         return f"{teacher.name}，{title}，{xp}，{streak}，总计 {self._total_xp} XP"
+
+    def _event_title(self) -> str:
+        if self._support_level >= 2 and self._event_type in {"exercise_wrong", "exercise_partial"}:
+            return "练习已自动拆小"
+        return _EVENT_TITLES.get(self._event_type, "学习记录已更新")
 
     def _on_progress_value(self, value) -> None:
         self._display_progress = max(0.0, min(1.0, float(value or 0.0)))
@@ -105,7 +113,7 @@ class LearningCheckpointFeedback(QFrame):
             scale=1,
             color=QColor(teacher.accent),
         )
-        xp_text = f"+{self._xp} XP" if self._xp else "NO XP"
+        xp_text = f"+{self._xp} XP" if self._xp else "进度保留"
         _draw_pixel_text(
             painter,
             QPointF(rect.right() - 78, rect.top() + 12),
@@ -114,7 +122,7 @@ class LearningCheckpointFeedback(QFrame):
             color=QColor(theme.FG_DIM),
         )
 
-        title = _EVENT_TITLES.get(self._event_type, "学习记录已更新")
+        title = self._event_title()
         title_font = painter.font()
         title_font.setPointSize(13)
         title_font.setBold(True)
@@ -122,7 +130,7 @@ class LearningCheckpointFeedback(QFrame):
         painter.setPen(QColor(theme.FG))
         portrait = QRectF(rect.left() + 18, rect.top() + 29, 46, 46)
         if not self._portrait.isNull():
-            painter.drawPixmap(portrait.toRect(), self._portrait)
+            draw_pixmap_cover(painter, portrait, self._portrait)
         painter.setPen(QPen(QColor(accent.red(), accent.green(), accent.blue(), 54), 0.6))
         painter.drawRect(portrait)
 
@@ -138,15 +146,19 @@ class LearningCheckpointFeedback(QFrame):
         meta_font.setBold(False)
         painter.setFont(meta_font)
         painter.setPen(QColor(theme.FG_DIM))
-        streak_text = f"{self._streak} 天连续学习" if self._streak else "等待首次连续学习"
         painter.drawText(
-            QRectF(rect.left() + 78, rect.top() + 54, rect.width() * 0.50, 18),
+            QRectF(rect.left() + 78, rect.top() + 54, rect.width() * 0.58, 18),
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
-            f"{streak_text} · {self._total_xp} XP 总计",
+            checkpoint_feedback(
+                self._teacher_id,
+                self._event_type,
+                support_level=self._support_level,
+            ),
         )
         checkpoint_text = (
             f"CP {int(self._checkpoint['index']):02d} · "
-            f"{int(self._checkpoint['current_xp'])}/{int(self._checkpoint['target_xp'])}"
+            f"{int(self._checkpoint['current_xp'])}/{int(self._checkpoint['target_xp'])} · "
+            f"{self._streak}D"
         )
         painter.drawText(
             QRectF(rect.right() - 164, rect.top() + 50, 146, 18),

@@ -71,3 +71,30 @@ def test_lesson_page_mounts_checkpoint_after_graded_exercise(monkeypatch) -> Non
     finally:
         page.close()
         app.processEvents()
+
+
+def test_checkpoint_turns_repeated_miss_into_one_small_next_step(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("DEBRIEF_REDUCE_MOTION", "1")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.progression_feedback import LearningCheckpointFeedback
+
+    app = QApplication.instance() or QApplication([])
+    widget = LearningCheckpointFeedback()
+    widget.set_award(
+        {
+            "teacher_id": "rowan",
+            "event_type": "exercise_wrong",
+            "xp": 0,
+            "support_level": 2,
+            "progress": {"total_xp": 40, "current_streak": 2},
+        }
+    )
+    try:
+        assert widget._event_title() == "练习已自动拆小"
+        assert "练习已自动拆小" in widget.accessibleDescription()
+        assert widget._support_level == 2
+    finally:
+        widget.close()
+        app.processEvents()

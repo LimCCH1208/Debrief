@@ -328,6 +328,11 @@ class CurriculumController:
                         "event_type": award.event_type,
                         "xp": award.xp,
                         "progress": award.progress,
+                        "support_level": (
+                            self._retry_count.get(lesson_id.split("#", 1)[0], 0) + 1
+                            if grade in {"wrong", "partial"}
+                            else 0
+                        ),
                     }
                 else:
                     payload = {
@@ -407,6 +412,7 @@ class CurriculumController:
             mw._router, lesson_key, mw._curriculum, lesson_id,
             old_exercise, user_answer, feedback_text,
             str(mw._cfg.get("teacher_id", "mira")),
+            retry_level=used + 1,
         )
         w.progress.connect(self.on_generation_progress)
         w.finished_ok.connect(self.on_retry_ok)

@@ -17,6 +17,7 @@ from ..engine.teacher_profiles import TEACHERS, get_teacher, teacher_asset_path
 from . import theme
 from .agent_discovery_view import _PixelLabel, _draw_pixel_text, _pixel_text_size
 from .model_picker_dialog import ModelPickerDialog
+from .visual_helpers import draw_pixmap_cover
 
 
 _NODE_DIM = "#777F89"
@@ -425,7 +426,7 @@ class _TeacherChoiceButton(QPushButton):
         painter.setBrush(QColor(theme.WORKSPACE_BG))
         painter.drawRect(portrait)
         if not self._portrait.isNull():
-            painter.drawPixmap(portrait.toRect(), self._portrait)
+            draw_pixmap_cover(painter, portrait, self._portrait)
 
         _draw_pixel_text(
             painter,

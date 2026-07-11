@@ -42,6 +42,7 @@ from .repair_context_ribbon import RepairContextRibbon
 from .shell_command_rail import ShellCommandRail
 from .settings_dialog import SettingsDialog
 from .shell_status_rail import ShellStatusFloor, ShellStatusRail, StatusTextMirror
+from .teacher_celebration import TeacherCelebrationOverlay
 from .visual_helpers import (
     paint_black_field_lumen,
     paint_twinkling_star_specks,
@@ -282,6 +283,7 @@ class MainWindow(QMainWindow):
         self._curriculum_view.code_ref_clicked.connect(self._curriculum_ctrl.on_curriculum_code_ref)
         self._curriculum_view.exercise_submitted.connect(self._curriculum_ctrl.on_exercise_submitted)
         self._curriculum_view.lesson_completed.connect(self._curriculum_ctrl.on_lesson_completed)
+        self._curriculum_view.part_completed.connect(self._show_part_celebration)
         self._curriculum_view.ask_chat.connect(self._curriculum_ctrl.on_lesson_ask_chat)
         self._curriculum_view.regenerate_requested.connect(self._curriculum_ctrl.regenerate_curriculum)
         self._curriculum_view.lesson_open_requested.connect(self._curriculum_ctrl.on_lesson_open_requested)
@@ -290,6 +292,8 @@ class MainWindow(QMainWindow):
         self._calendar_panel: CalendarPanel | None = None
         self._project_transition = ProjectTransitionOverlay(self._stack)
         self._project_transition.setGeometry(self._stack.rect())
+        self._teacher_celebration = TeacherCelebrationOverlay(self._shell_root)
+        self._teacher_celebration.setGeometry(self._shell_root.rect())
         self._curriculum: object = None  # Curriculum
         self._curriculum_worker = None
         self._lesson_workers: dict[str, QThread] = {}
@@ -477,6 +481,14 @@ class MainWindow(QMainWindow):
         super().resizeEvent(event)
         if hasattr(self, "_project_transition"):
             self._project_transition.setGeometry(self._stack.rect())
+        if hasattr(self, "_teacher_celebration"):
+            self._teacher_celebration.setGeometry(self._shell_root.rect())
+
+    def _show_part_celebration(self, part: int) -> None:
+        self._teacher_celebration.show_celebration(
+            str(self._cfg.get("teacher_id", "mira")),
+            part,
+        )
 
     # ------------------ 配置 ------------------
 
