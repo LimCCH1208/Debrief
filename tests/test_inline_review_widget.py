@@ -45,17 +45,21 @@ def test_inline_review_widget_question_lifecycle(monkeypatch) -> None:
         assert not widget._cancel_btn.uses_source_port()
         assert widget._cancel_btn.uses_open_command_surface()
         assert widget._cancel_btn.uses_unboxed_command_glyph()
-        assert widget._input_slot.uses_source_ports()
+        assert not widget._input_slot.uses_source_ports()
+        assert widget._input_slot.uses_linear_signal_nodes()
         assert not widget._input_slot.uses_twinkling_star_specks()
         assert not widget._input_slot.uses_rotating_wire_geometry()
-        assert widget._signal.uses_source_ports()
+        assert not widget._signal.uses_source_ports()
+        assert widget._signal.uses_linear_signal_nodes()
         assert not widget._signal.uses_twinkling_star_specks()
         assert not widget._signal.uses_rotating_wire_geometry()
-        assert widget._signal._path.uses_source_ports()
+        assert not widget._signal._path.uses_source_ports()
+        assert widget._signal._path.uses_linear_signal_nodes()
         assert not widget._signal._path.uses_twinkling_star_specks()
         assert not widget._signal._path.uses_rotating_wire_geometry()
         assert widget._signal._path._NODES == ("段落", "线索", "复盘")
-        assert widget._recovery_field._path.uses_source_ports()
+        assert not widget._recovery_field._path.uses_source_ports()
+        assert widget._recovery_field._path.uses_linear_signal_nodes()
         assert not widget._recovery_field.uses_twinkling_star_specks()
         assert not widget._recovery_field.uses_rotating_wire_geometry()
         assert not widget.uses_twinkling_star_specks()
@@ -160,6 +164,7 @@ def test_inline_review_source_ports_do_not_use_round_glow_language() -> None:
     for term in banned_terms:
         assert term not in source
     assert "_paint_source_scan_spine" in source
+    assert "_paint_source_port" not in source
     assert "paint_twinkling_star_specks" not in source
     assert "paint_rotating_wire_geometry" not in source
     assert "uses_twinkling_star_specks" in source

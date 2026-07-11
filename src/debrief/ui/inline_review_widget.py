@@ -195,53 +195,6 @@ def _paint_signal_pixel(painter: QPainter, point: QPointF, size: float, color: Q
     painter.drawRect(QRectF(point.x() - half, point.y() - half, size, size))
 
 
-def _paint_source_port(
-    painter: QPainter,
-    port: QRectF,
-    *,
-    active: bool,
-    emphasis: bool = False,
-    tone: str | QColor = _NODE_HOT,
-    alpha: int = 72,
-) -> None:
-    backing = port.adjusted(-2.0, -2.0, 2.0, 2.0)
-    wash = QLinearGradient(port.topLeft(), port.bottomRight())
-    wash.setColorAt(0.0, QColor(255, 255, 255, 5 if active else 2))
-    wash.setColorAt(0.50, _tone(tone, 10 if active else 4))
-    wash.setColorAt(1.0, QColor(255, 255, 255, 0))
-    painter.setPen(Qt.PenStyle.NoPen)
-    painter.setBrush(QBrush(wash))
-    painter.drawRect(backing)
-
-    painter.setBrush(Qt.BrushStyle.NoBrush)
-    painter.setPen(QPen(_tone(tone, min(150, alpha + (28 if emphasis else 0))), 0.66 if emphasis else 0.54))
-    corner = min(4.4, port.width() * 0.26, port.height() * 0.48)
-    painter.drawLine(port.topLeft(), QPointF(port.left() + corner, port.top()))
-    painter.drawLine(port.topLeft(), QPointF(port.left(), port.top() + corner))
-    painter.drawLine(QPointF(port.right() - corner, port.top()), port.topRight())
-    painter.drawLine(port.topRight(), QPointF(port.right(), port.top() + corner))
-    painter.drawLine(QPointF(port.left(), port.bottom() - corner), port.bottomLeft())
-    painter.drawLine(port.bottomLeft(), QPointF(port.left() + corner, port.bottom()))
-    painter.drawLine(QPointF(port.right() - corner, port.bottom()), port.bottomRight())
-    painter.drawLine(port.bottomRight(), QPointF(port.right(), port.bottom() - corner))
-    painter.setPen(QPen(_tone(tone, 18 if active else 8), 0.42))
-    painter.drawLine(QPointF(port.center().x(), port.top() - 1.5), QPointF(port.center().x(), port.bottom() + 1.5))
-
-    lane = QLinearGradient(QPointF(port.left() - 7.0, port.center().y()), QPointF(port.right() + 7.0, port.center().y()))
-    lane.setColorAt(0.0, QColor(255, 255, 255, 0))
-    lane.setColorAt(0.50, _tone(tone, 25 if emphasis else 12))
-    lane.setColorAt(1.0, QColor(255, 255, 255, 0))
-    painter.setPen(QPen(QBrush(lane), 0.48))
-    painter.drawLine(QPointF(port.left() - 7.0, port.center().y()), QPointF(port.right() + 7.0, port.center().y()))
-
-    _paint_signal_pixel(
-        painter,
-        port.center(),
-        2.5 if emphasis else 1.7,
-        _tone(tone, 132 if emphasis else (86 if active else 42)),
-    )
-
-
 def _paint_corner_frame(
     painter: QPainter,
     rect: QRectF,
@@ -403,6 +356,9 @@ class _InlineQuestionSourceSlot(QFrame):
         self.update()
 
     def uses_source_ports(self) -> bool:
+        return False
+
+    def uses_linear_signal_nodes(self) -> bool:
         return True
 
     def uses_twinkling_star_specks(self) -> bool:
@@ -436,13 +392,17 @@ class _InlineQuestionSourceSlot(QFrame):
         tone = self._STATE_TONES.get(self._state, _NODE_MID)
         active = self._state in {"generating", "answering"}
 
-        _paint_source_field(
+        baseline = QLinearGradient(rect.bottomLeft(), rect.bottomRight())
+        baseline.setColorAt(0.0, _tone(tone, 52 if active else 24))
+        baseline.setColorAt(0.55, QColor(255, 255, 255, 18 if active else 9))
+        baseline.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(baseline), 0.72))
+        painter.drawLine(rect.bottomLeft(), rect.bottomRight())
+        _paint_signal_pixel(
             painter,
-            rect,
-            fill_alpha=7 if active else 4,
-            frame_alpha=34 if active else 15,
-            signal_alpha=27 if active else 10,
-            corner=11.0,
+            QPointF(rect.left() + 4, rect.bottom()),
+            2.8,
+            _tone(tone, 112 if active else 52),
         )
         if rect.width() >= 190:
             glyph = QRectF(rect.right() - 48, rect.top() + 8, 34, rect.height() - 16)
@@ -544,6 +504,9 @@ class _InlineReviewSignal(QFrame):
         self.update()
 
     def uses_source_ports(self) -> bool:
+        return False
+
+    def uses_linear_signal_nodes(self) -> bool:
         return True
 
     def uses_twinkling_star_specks(self) -> bool:
@@ -568,14 +531,12 @@ class _InlineReviewSignal(QFrame):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-        _paint_source_field(
-            painter,
-            rect,
-            fill_alpha=5,
-            frame_alpha=16,
-            signal_alpha=22 if self._mode != "error" else 14,
-            corner=12.0,
-        )
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(_tone(theme.BG_SURFACE, 220))
+        painter.drawRect(rect)
+        _paint_top_signal(painter, rect, alpha=18 if self._mode != "error" else 12)
+        painter.setPen(QPen(QColor(255, 255, 255, 8), 0.56))
+        painter.drawLine(QPointF(rect.left() + 10, rect.bottom()), QPointF(rect.right() - 10, rect.bottom()))
         painter.end()
 
 
@@ -601,6 +562,9 @@ class _InlineReviewSignalPath(QFrame):
         self.update()
 
     def uses_source_ports(self) -> bool:
+        return False
+
+    def uses_linear_signal_nodes(self) -> bool:
         return True
 
     def uses_twinkling_star_specks(self) -> bool:
@@ -620,7 +584,8 @@ class _InlineReviewSignalPath(QFrame):
         painter.end()
 
     def _paint_floor(self, painter: QPainter, floor: QRectF) -> None:
-        _paint_source_field(painter, floor, fill_alpha=4, frame_alpha=13, signal_alpha=12, corner=9.0)
+        painter.setPen(QPen(QColor(255, 255, 255, 8), 0.52))
+        painter.drawLine(QPointF(floor.left(), floor.bottom()), QPointF(floor.right(), floor.bottom()))
 
     def _paint_signal(self, painter: QPainter, floor: QRectF) -> None:
         left = floor.left() + 12
@@ -642,15 +607,11 @@ class _InlineReviewSignalPath(QFrame):
         for index, point in enumerate(points):
             active = index == active_index
             node_tone = _NODE_WARN if self._mode == "error" and active else (_NODE_HOT if active else _NODE_DIM)
-            width = 14.6 if active else 12.2
-            height = 10.4 if active else 8.8
-            _paint_source_port(
+            _paint_signal_pixel(
                 painter,
-                QRectF(point.x() - width / 2, point.y() - height / 2, width, height),
-                active=active,
-                emphasis=active,
-                tone=node_tone,
-                alpha=112 if active else 60,
+                point,
+                3.4 if active else 2.2,
+                _tone(node_tone, 132 if active else 54),
             )
 
             code = ("PARA", "CUE", "RECAP")[index]
@@ -772,6 +733,7 @@ class InlineReviewWidget(QFrame):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(12, 10, 12, 12)
         layout.setSpacing(9)
+        layout.setAlignment(Qt.AlignmentFlag.AlignTop)
 
         header = QHBoxLayout()
         header.setSpacing(10)
@@ -859,7 +821,15 @@ class InlineReviewWidget(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
 
-        _paint_source_field(painter, rect, fill_alpha=5, frame_alpha=17, signal_alpha=24, corner=14.0)
+        base = QColor(theme.BG_SURFACE)
+        base.setAlpha(226)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(base)
+        painter.drawRect(rect)
+        _paint_top_signal(painter, rect, alpha=20)
+        _paint_source_scan_spine(painter, rect, signal_alpha=13)
+        painter.setPen(QPen(QColor(255, 255, 255, 9), 0.58))
+        painter.drawLine(QPointF(rect.left() + 12, rect.bottom()), QPointF(rect.right() - 12, rect.bottom()))
         painter.end()
 
     def uses_twinkling_star_specks(self) -> bool:

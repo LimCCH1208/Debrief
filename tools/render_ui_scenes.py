@@ -323,7 +323,15 @@ def main() -> None:
     # Render this custom-painted command surface before complex overlay scenes;
     # Qt's offscreen plugin can otherwise retain stale backing-store regions.
     inline_review = InlineReviewWidget()
-    render(app, inline_review, "17-inline-review.png", (760, 420))
+    render(app, inline_review, "17-inline-review.png", (760, 220), close=False)
+    inline_review._input.setText("这里为什么需要 await？")
+    inline_review._on_submit()
+    render(app, inline_review, "17b-inline-review-generating.png", (760, 280), close=False)
+    inline_review.append_error("模型连接中断，当前段落和复盘线索已经保留。")
+    render(app, inline_review, "17c-inline-review-recovery.png", (760, 320))
+
+    inline_review_narrow = InlineReviewWidget()
+    render(app, inline_review_narrow, "17d-inline-review-narrow.png", (560, 240))
 
     with TemporaryDirectory() as temp_dir:
         temp = Path(temp_dir)
