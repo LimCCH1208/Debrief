@@ -513,19 +513,6 @@ def _calendar_metrics(rows: list[dict]) -> dict[str, int | str]:
     }
 
 
-def _activity_signal_samples(rows: list[dict], buckets: int = 18) -> list[int]:
-    """Return compact chronological message samples for the replay signal strip."""
-    buckets = max(1, int(buckets or 1))
-    ordered = sorted(rows, key=lambda r: str(r.get("d") or ""))
-    if not ordered:
-        return [0] * buckets
-    samples = [0] * buckets
-    for index, row in enumerate(ordered):
-        slot = min(buckets - 1, int(index * buckets / max(1, len(ordered))))
-        samples[slot] += int(row.get("mc", 0) or 0)
-    return samples
-
-
 def _summary_to_html(text: str) -> str:
     blocks: list[str] = []
     for raw_line in (text or "").splitlines():
@@ -821,406 +808,6 @@ class _CalendarMetricRail(QFrame):
             painter.drawLine(QPointF(x, rect.top() + 10), QPointF(x, rect.bottom() - 10))
 
         painter.end()
-
-
-class _ReplaySignalStrip(QFrame):
-    """Compact historical replay signal above the heatmap."""
-
-    def __init__(self, parent=None):
-        super().__init__(parent)
-        self._samples: list[int] = [0] * 18
-        self._metrics = _calendar_metrics([])
-        self._phase = 0.0
-        self._quiet_segment_mode = True
-        self.setMinimumHeight(76)
-        self.setMaximumHeight(92)
-        self.setAccessibleName("复盘轨迹信号带")
-        self.setStyleSheet("background: transparent;")
-
-    def set_activity(self, rows: list[dict]) -> None:
-        self._samples = _activity_signal_samples(rows)
-        self._metrics = _calendar_metrics(rows)
-        self.setAccessibleDescription(
-            f"{self._metrics['active_days']} 个活跃复盘日, "
-            f"{self._metrics['messages']} 条证据片段, "
-            f"峰值 {self._metrics['peak_messages']}"
-        )
-        self.update()
-
-    def uses_source_ports(self) -> bool:
-        return True
-
-    def uses_evidence_cadence_scanner(self) -> bool:
-        return False
-
-    def uses_segment_endpoint_language(self) -> bool:
-        return True
-
-    def uses_black_field_lumen(self) -> bool:
-        return False
-
-    def uses_twinkling_star_specks(self) -> bool:
-        return False
-
-    def uses_rotating_wire_geometry(self) -> bool:
-        return False
-
-    def uses_quiet_replay_history_workspace(self) -> bool:
-        return True
-
-    def set_animation_phase(self, phase: float) -> None:
-        self._phase = float(phase or 0.0) % 1.0
-        self.update()
-
-    def paintEvent(self, ev):  # noqa: N802 - Qt override
-        super().paintEvent(ev)
-        painter = QPainter(self)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-
-        if self._quiet_segment_mode:
-            self._paint_segment_signal(painter, rect)
-            painter.end()
-            return
-
-        phase = 0.0 if theme.reduce_motion_enabled() else self._phase
-        _paint_replay_source_field(painter, rect, fill_alpha=2, edge_alpha=7, phase=phase + 0.16)
-        paint_twinkling_star_specks(
-            painter,
-            rect.adjusted(12.0, 10.0, -12.0, -10.0),
-            phase + 0.11,
-            density=6,
-            tone="#D6E8EE",
-            signal_alpha=2,
-        )
-        paint_rotating_wire_geometry(
-            painter,
-            QRectF(rect.right() - 70.0, rect.top() + 10.0, 34.0, 27.0),
-            phase + 0.29,
-            tone="#D6E8EE",
-            alpha=2,
-        )
-
-        _draw_pixel_text(
-            painter,
-            QPointF(rect.left() + 13, rect.top() + 10),
-            "REPLAY SIGNAL",
-            scale=1,
-            color=QColor(168, 176, 186, 174),
-        )
-
-        meta = (
-            f"{self._metrics['active_days']} 活跃天 · "
-            f"{self._metrics['messages']} 证据片段 · 峰值 {self._metrics['peak_messages']}"
-        )
-        label_font = QFont(theme.FONT_UI.split(",")[0].strip(' "'))
-        label_font.setPointSize(8)
-        label_font.setBold(False)
-        painter.setFont(label_font)
-        painter.setPen(QColor(142, 150, 160, 188))
-        painter.drawText(
-            QRectF(rect.left() + 12, rect.top() + 23, rect.width() - 24, 13),
-            Qt.AlignmentFlag.AlignLeft,
-            meta,
-        )
-
-        plot = rect.adjusted(12, 39, -12, -11)
-        painter.setPen(QPen(QColor(255, 255, 255, 5), 0.46))
-        painter.drawLine(QPointF(plot.left(), plot.center().y()), QPointF(plot.right(), plot.center().y()))
-        self._paint_evidence_cadence_scanner(painter, plot, max(self._samples) if self._samples else 0)
-
-        max_value = max(self._samples) if self._samples else 0
-        if max_value <= 0:
-            center = plot.center()
-            span = plot.width()
-            for row in range(3):
-                y = plot.top() + plot.height() * (row + 1) / 4
-                painter.setPen(QPen(QColor(255, 255, 255, 4 + row * 2), 0.42))
-                painter.drawLine(QPointF(plot.left(), y), QPointF(plot.right(), y))
-            painter.setPen(QPen(QColor(255, 255, 255, 16), 0.62))
-            for index in range(6):
-                x = plot.left() + span * index / 5
-                top = center.y() - 4 - math.sin(index * math.pi / 2.5) * 5
-                bottom = center.y() + 4 + math.sin(index * math.pi / 2.5) * 5
-                painter.drawLine(QPointF(x, top), QPointF(x, bottom))
-                _paint_signal_pixel(painter, QPointF(x, top), 1.5, QColor(255, 255, 255, 46))
-                _paint_signal_pixel(painter, QPointF(x, bottom), 1.5, QColor(255, 255, 255, 46))
-            painter.setPen(QPen(QColor(theme.FG_FAINT), 1))
-            painter.drawText(plot, Qt.AlignmentFlag.AlignCenter, "轨迹信号待接入")
-            painter.end()
-            return
-
-        path = QPainterPath()
-        points: list[QPointF] = []
-        count = max(1, len(self._samples) - 1)
-        for index, value in enumerate(self._samples):
-            x = plot.left() + plot.width() * index / count
-            ratio = value / max_value if max_value else 0
-            y = plot.bottom() - plot.height() * (0.18 + ratio * 0.72)
-            point = QPointF(x, y)
-            points.append(point)
-            if index == 0:
-                path.moveTo(point)
-            else:
-                prev = points[index - 1]
-                mid_x = (prev.x() + point.x()) / 2
-                path.cubicTo(QPointF(mid_x, prev.y()), QPointF(mid_x, point.y()), point)
-
-        trace_wash = QColor(255, 255, 255, 12)
-        painter.setPen(QPen(trace_wash, 1.2))
-        painter.drawPath(path)
-        line = QColor(214, 220, 226, 112)
-        painter.setPen(QPen(line, 0.82))
-        painter.drawPath(path)
-
-        peak_index = self._samples.index(max_value)
-        peak = points[peak_index]
-        _paint_source_port(
-            painter,
-            QRectF(peak.x() - 7.0, peak.y() - 5.0, 14.0, 10.0),
-            active=True,
-            emphasis=True,
-            tone=theme.FG,
-            alpha=72,
-        )
-
-        for index in range(0, len(points), max(1, len(points) // 5)):
-            point = points[index]
-            marker = QColor(255, 255, 255, 36)
-            _paint_signal_pixel(painter, point, 1.4, marker)
-        painter.end()
-
-    def _paint_segment_signal(self, painter: QPainter, rect: QRectF) -> None:
-        _draw_pixel_text(
-            painter,
-            QPointF(rect.left() + 13, rect.top() + 9),
-            "REPLAY SIGNAL",
-            scale=1,
-            color=QColor(168, 176, 186, 174),
-        )
-        meta = (
-            f"{self._metrics['active_days']} 活跃天 · "
-            f"{self._metrics['messages']} 证据片段 · 峰值 {self._metrics['peak_messages']}"
-        )
-        label_font = QFont(theme.FONT_UI.split(",")[0].strip(' "'))
-        label_font.setPointSize(8)
-        painter.setFont(label_font)
-        painter.setPen(QColor(theme.FG_DIM))
-        painter.drawText(
-            QRectF(rect.left() + 12, rect.top() + 22, rect.width() - 24, 13),
-            Qt.AlignmentFlag.AlignLeft,
-            meta,
-        )
-        plot = rect.adjusted(12, 40, -12, -12)
-        painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(QPen(QColor(255, 255, 255, 18), 0.72))
-        painter.drawLine(QPointF(plot.left(), plot.bottom()), QPointF(plot.right(), plot.bottom()))
-        max_value = max(self._samples) if self._samples else 0
-        points: list[QPointF] = []
-        count = max(1, len(self._samples) - 1)
-        for index, value in enumerate(self._samples):
-            x = plot.left() + plot.width() * index / count
-            ratio = value / max_value if max_value else 0.0
-            points.append(QPointF(x, plot.bottom() - plot.height() * ratio))
-        for start, end in zip(points, points[1:]):
-            painter.setPen(QPen(QColor(theme.ACCENT if end.y() < start.y() else theme.FG_DIM), 0.82))
-            painter.drawLine(start, end)
-        for index, point in enumerate(points):
-            if index not in {0, len(points) - 1} and self._samples[index] <= 0:
-                continue
-            tone = QColor(theme.ACCENT if index == len(points) - 1 else theme.FG if self._samples[index] else theme.FG_FAINT)
-            tone.setAlpha(178 if index == len(points) - 1 else 112)
-            _paint_signal_pixel(painter, point, 3.4 if index == len(points) - 1 else 2.4, tone)
-
-    def _paint_evidence_cadence_scanner(self, painter: QPainter, plot: QRectF, max_value: int) -> None:
-        painter.save()
-        frame = plot.adjusted(0.0, 1.0, 0.0, -1.0)
-        painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(QPen(QColor(255, 255, 255, 4), 0.32))
-        painter.drawRect(frame)
-
-        phase = self._phase % 1.0
-        scan_x = frame.left() + frame.width() * phase
-        scan = QLinearGradient(QPointF(scan_x, frame.top()), QPointF(scan_x, frame.bottom()))
-        scan.setColorAt(0.0, QColor(255, 255, 255, 0))
-        scan.setColorAt(0.48, QColor(214, 232, 238, 10))
-        scan.setColorAt(1.0, QColor(255, 255, 255, 0))
-        painter.setPen(QPen(QBrush(scan), 0.38))
-        painter.drawLine(QPointF(scan_x, frame.top() + 2), QPointF(scan_x, frame.bottom() - 2))
-
-        if max_value <= 0 or not self._samples:
-            painter.restore()
-            return
-
-        painter.setPen(Qt.PenStyle.NoPen)
-        count = len(self._samples)
-        for index, value in enumerate(self._samples):
-            ratio = min(1.0, max(0.0, value / max_value))
-            if ratio <= 0:
-                continue
-            x = frame.left() + frame.width() * index / max(1, count - 1)
-            pulse = (1 + math.sin(phase * math.tau + index * 0.51)) / 2
-            alpha = 3 + int(ratio * 14) + int(pulse * 4)
-            painter.setBrush(QColor(246, 248, 250, min(24, alpha)))
-            painter.drawRect(QRectF(x - 0.55, frame.bottom() - frame.height() * ratio, 1.1, frame.height() * ratio))
-        painter.restore()
-
-
-class _CalendarCompletionAperture(QFrame):
-    """Year-scale replay completion signal for the calendar header."""
-
-    def __init__(self, parent=None):
-        super().__init__(parent)
-        self._metrics = _calendar_metrics([])
-        self._phase = 0.0
-        self._quiet_segment_mode = True
-        self.setFixedSize(166, 54)
-        self.setAccessibleName("年度复盘完成度信号")
-        self.setStyleSheet("background: transparent; border: none;")
-        self.set_metrics(self._metrics)
-
-    def set_metrics(self, metrics: dict[str, int | str]) -> None:
-        self._metrics = dict(metrics)
-        active = int(self._metrics.get("active_days", 0) or 0)
-        summaries = int(self._metrics.get("summary_days", 0) or 0)
-        messages = int(self._metrics.get("messages", 0) or 0)
-        self.setAccessibleDescription(f"年度复盘完成度: 活跃 {active}/365 天, 总结 {summaries} 天, {messages} 条证据片段")
-        self.update()
-
-    def set_animation_phase(self, phase: float) -> None:
-        self._phase = float(phase or 0.0) % 1.0
-        self.update()
-
-    def uses_source_ports(self) -> bool:
-        return True
-
-    def uses_completion_aperture_signal(self) -> bool:
-        return False
-
-    def uses_segment_endpoint_language(self) -> bool:
-        return True
-
-    def uses_black_field_lumen(self) -> bool:
-        return False
-
-    def uses_twinkling_star_specks(self) -> bool:
-        return False
-
-    def uses_rotating_wire_geometry(self) -> bool:
-        return False
-
-    def uses_quiet_replay_history_workspace(self) -> bool:
-        return True
-
-    def paintEvent(self, ev):  # noqa: N802 - Qt override
-        super().paintEvent(ev)
-        painter = QPainter(self)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-        active_days = max(0, min(365, int(self._metrics.get("active_days", 0) or 0)))
-        summary_days = max(0, min(365, int(self._metrics.get("summary_days", 0) or 0)))
-        messages = max(0, int(self._metrics.get("messages", 0) or 0))
-        if self._quiet_segment_mode:
-            self._paint_segment_summary(painter, rect, active_days, summary_days, messages)
-            painter.end()
-            return
-        activity_ratio = active_days / 365
-        summary_ratio = summary_days / max(1, active_days)
-        message_ratio = min(1.0, messages / 420)
-        breath = 0.5 + 0.5 * math.sin(self._phase * math.tau)
-
-        phase = 0.0 if theme.reduce_motion_enabled() else self._phase
-        _paint_replay_source_field(painter, rect, fill_alpha=1, edge_alpha=6, phase=phase + 0.08)
-        paint_twinkling_star_specks(
-            painter,
-            rect.adjusted(8.0, 7.0, -8.0, -7.0),
-            phase + 0.07,
-            density=4,
-            tone="#D6E8EE",
-            signal_alpha=2,
-        )
-        paint_rotating_wire_geometry(
-            painter,
-            QRectF(rect.right() - 44.0, rect.center().y() - 13.0, 28.0, 22.0),
-            phase + 0.35,
-            tone="#D6E8EE",
-            alpha=2,
-        )
-
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(214, 232, 238, 2 + int(3 * breath)))
-        beam_x = rect.left() + 12 + (rect.width() - 24) * ((self._phase * 0.52 + 0.18) % 1.0)
-        painter.drawRect(QRectF(beam_x - 18, rect.top() + 5, 36, rect.height() - 10))
-
-        frame = rect.adjusted(12, 11, -12, -11)
-        painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(QPen(QColor(255, 255, 255, 9), 0.38))
-        painter.drawRect(frame)
-
-        top_len = frame.width() * activity_ratio
-        right_len = frame.height() * summary_ratio
-        bottom_len = frame.width() * message_ratio
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(246, 248, 250, 24 + int(9 * breath)))
-        painter.drawRect(QRectF(frame.left(), frame.top(), max(2.0, top_len), 1.2))
-        painter.setBrush(QColor(214, 232, 238, 18 + int(10 * breath)))
-        painter.drawRect(QRectF(frame.right() - 1.2, frame.top(), 1.2, max(2.0, right_len)))
-        painter.setBrush(QColor(246, 248, 250, 11 + int(8 * breath)))
-        painter.drawRect(QRectF(frame.left(), frame.bottom() - 1.2, max(2.0, bottom_len), 1.2))
-
-        slots = 9
-        painter.setPen(Qt.PenStyle.NoPen)
-        for index in range(slots):
-            x = frame.left() + frame.width() * index / max(1, slots - 1)
-            hot = index / max(1, slots - 1) <= activity_ratio
-            pulse = (1 + math.sin(self._phase * math.tau + index * 0.77)) / 2
-            painter.setBrush(QColor(246, 248, 250, (28 + int(12 * pulse)) if hot else 8))
-            painter.drawRect(QRectF(x - 0.8, frame.center().y() - 0.8, 1.6, 1.6))
-
-        code_font = QFont(theme.FONT_MONO.split(",")[0].strip(' "'))
-        code_font.setPointSize(6)
-        code_font.setBold(True)
-        painter.setFont(code_font)
-        painter.setPen(QColor(168, 176, 186, 132))
-        painter.drawText(QRectF(rect.left() + 8, rect.top() + 5, 52, 10), Qt.AlignmentFlag.AlignLeft, "YEAR")
-        painter.setPen(QColor(226, 232, 238, 112))
-        painter.drawText(QRectF(rect.right() - 70, rect.top() + 5, 62, 10), Qt.AlignmentFlag.AlignRight, f"{active_days:03d}/365")
-        painter.setPen(QColor(142, 150, 160, 152))
-        painter.drawText(QRectF(rect.left() + 13, rect.bottom() - 17, rect.width() - 26, 10), Qt.AlignmentFlag.AlignCenter, f"SUM {summary_days:02d} · EVD {messages}")
-        painter.end()
-
-    def _paint_segment_summary(
-        self,
-        painter: QPainter,
-        rect: QRectF,
-        active_days: int,
-        summary_days: int,
-        messages: int,
-    ) -> None:
-        left = rect.left() + 10
-        right = rect.right() - 10
-        y = rect.center().y() - 1
-        painter.setPen(QPen(QColor(255, 255, 255, 18), 0.72))
-        painter.drawLine(QPointF(left, y), QPointF(right, y))
-        nodes = (
-            (left, "DAY", str(active_days), theme.ACCENT if active_days else theme.FG_FAINT),
-            ((left + right) / 2, "SUM", str(summary_days), theme.FG if summary_days else theme.FG_FAINT),
-            (right, "EVD", str(messages), theme.FG_DIM if messages else theme.FG_FAINT),
-        )
-        for x, code, value, tone_name in nodes:
-            tone = QColor(tone_name)
-            tone.setAlpha(188 if value != "0" else 70)
-            _paint_signal_pixel(painter, QPointF(x, y), 4.0, tone)
-            _draw_pixel_text(
-                painter,
-                QPointF(x - _pixel_text_size(code, scale=1).width() / 2, rect.top() + 4),
-                code,
-                scale=1,
-                color=tone,
-            )
-            painter.setFont(QFont(theme.FONT_MONO.split(",")[0].strip(' "'), 7))
-            painter.setPen(tone)
-            painter.drawText(QRectF(x - 24, y + 6, 48, 10), Qt.AlignmentFlag.AlignCenter, value)
 
 
 class HeatmapView(QWidget):
@@ -2450,8 +2037,6 @@ class CalendarPanel(QWidget):
         title_box.addWidget(self._title)
         title_box.addWidget(subtitle)
         head.addLayout(title_box, 1)
-        self._completion_aperture = _CalendarCompletionAperture()
-        head.addWidget(self._completion_aperture, 0, Qt.AlignmentFlag.AlignVCenter)
         self._streak_label = QLabel("")
         self._streak_label.setStyleSheet(
             f"background: transparent; color: {theme.FG_DIM}; font-size: 11px; font-family: {theme.FONT_MONO};"
@@ -2471,9 +2056,6 @@ class CalendarPanel(QWidget):
             metric.use_rail_style()
             metrics.addWidget(metric, 1)
         layout.addWidget(self._metric_rail)
-
-        self._signal_strip = _ReplaySignalStrip()
-        layout.addWidget(self._signal_strip)
 
         self._empty_trail = _CalendarEmptyTrailState()
         self._empty_trail.setMaximumHeight(320)
@@ -2514,9 +2096,6 @@ class CalendarPanel(QWidget):
     def uses_calendar_motion_accents(self) -> bool:
         return False
 
-    def uses_completion_aperture_signal(self) -> bool:
-        return False
-
     def uses_black_field_lumen(self) -> bool:
         return False
 
@@ -2548,8 +2127,6 @@ class CalendarPanel(QWidget):
 
     def set_animation_phase(self, phase: float) -> None:
         self._ambient_phase = float(phase or 0.0) % 1.0
-        self._completion_aperture.set_animation_phase(self._ambient_phase)
-        self._signal_strip.set_animation_phase(self._ambient_phase)
         self._empty_trail._signal.set_animation_phase(self._ambient_phase)
         self._heatmap.set_animation_phase(self._ambient_phase)
         self.update()
@@ -2646,7 +2223,6 @@ class CalendarPanel(QWidget):
         painter.end()
 
     def set_activity(self, rows: list[dict]) -> None:
-        self._signal_strip.set_activity(rows)
         self._heatmap.set_activity(rows)
         self._recent_ledger.set_activity(rows)
         metrics = _calendar_metrics(rows)
@@ -2654,7 +2230,6 @@ class CalendarPanel(QWidget):
         self._session_metric.set_value(str(metrics["sessions"]))
         self._message_metric.set_value(str(metrics["messages"]))
         self._summary_metric.set_value(str(metrics["summary_days"]))
-        self._completion_aperture.set_metrics(metrics)
         self._metric_rail.setAccessibleDescription(
             f"{metrics['active_days']} 个活跃复盘日, "
             f"{metrics['sessions']} 个复盘段落, "
@@ -2674,19 +2249,20 @@ class CalendarPanel(QWidget):
                 elif ds < cur.isoformat():
                     break
         total_days = sum(1 for r in rows if r.get("mc", 0) > 0)
-        self._streak_label.setText(f"连续 {streak} 天 · 累计 {total_days} 天")
         if metrics["peak_day"]:
+            self._streak_label.setText(f"连续 {streak} 天 · 累计 {total_days} 天")
+            self._metric_rail.show()
             self._empty_trail.hide()
             self._trail_field.show()
             self._empty_tail.hide()
-            self._signal_strip.show()
             self._insight.setText(
                 f"峰值复盘日 {metrics['peak_day']} · {metrics['peak_messages']} 条证据片段。"
                 " 点日期查看当日总结，圆点表示已生成。"
             )
         else:
+            self._streak_label.clear()
+            self._metric_rail.hide()
             self._empty_trail.show()
             self._trail_field.hide()
             self._empty_tail.show()
-            self._signal_strip.hide()
             self._insight.setText("第一次复盘完成后，debrief 会把日期、证据片段和总结状态写入轨迹。")

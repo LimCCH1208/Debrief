@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from debrief.ui.calendar_panel import _activity_signal_samples, _bucket, _calendar_metrics, _metric_source_code
+from debrief.ui.calendar_panel import _bucket, _calendar_metrics, _metric_source_code
 
 
 def test_calendar_metrics_summarize_activity() -> None:
@@ -28,18 +28,6 @@ def test_calendar_bucket_boundaries() -> None:
     assert _bucket(20) == 2
     assert _bucket(50) == 3
     assert _bucket(51) == 4
-
-
-def test_calendar_signal_samples_bucket_activity() -> None:
-    rows = [
-        {"d": "2026-07-01", "mc": 2},
-        {"d": "2026-07-02", "mc": 0},
-        {"d": "2026-07-03", "mc": 5},
-        {"d": "2026-07-04", "mc": 8},
-    ]
-
-    assert _activity_signal_samples(rows, buckets=2) == [2, 13]
-    assert _activity_signal_samples([], buckets=3) == [0, 0, 0]
 
 
 def test_calendar_metric_source_codes_match_replay_fields() -> None:
@@ -99,10 +87,8 @@ def test_calendar_panel_updates_replay_signal(monkeypatch) -> None:
 
     try:
         assert panel.accessibleName() == "复盘轨迹页面"
-        assert panel._signal_strip.accessibleName() == "复盘轨迹信号带"
         assert panel.uses_calendar_black_field()
         assert not panel.uses_calendar_motion_accents()
-        assert not panel.uses_completion_aperture_signal()
         assert not panel.uses_black_field_lumen()
         assert not panel.uses_twinkling_star_specks()
         assert not panel.uses_rotating_wire_geometry()
@@ -113,27 +99,7 @@ def test_calendar_panel_updates_replay_signal(monkeypatch) -> None:
         assert not panel._ambient_timer.isActive()
         panel.set_animation_phase(0.37)
         assert panel._ambient_phase == 0.37
-        assert panel._completion_aperture._phase == 0.37
-        assert panel._signal_strip._phase == 0.37
         assert panel._empty_trail._signal._phase == 0.37
-        assert panel._completion_aperture.accessibleName() == "年度复盘完成度信号"
-        assert panel._completion_aperture.uses_source_ports()
-        assert not panel._completion_aperture.uses_completion_aperture_signal()
-        assert panel._completion_aperture.uses_segment_endpoint_language()
-        assert not panel._completion_aperture.uses_black_field_lumen()
-        assert not panel._completion_aperture.uses_twinkling_star_specks()
-        assert not panel._completion_aperture.uses_rotating_wire_geometry()
-        assert panel._completion_aperture.uses_quiet_replay_history_workspace()
-        assert "活跃 2/365 天" in panel._completion_aperture.accessibleDescription()
-        assert "38 条证据片段" in panel._completion_aperture.accessibleDescription()
-        assert panel._signal_strip.uses_source_ports()
-        assert not panel._signal_strip.uses_evidence_cadence_scanner()
-        assert panel._signal_strip.uses_segment_endpoint_language()
-        assert not panel._signal_strip.uses_black_field_lumen()
-        assert not panel._signal_strip.uses_twinkling_star_specks()
-        assert not panel._signal_strip.uses_rotating_wire_geometry()
-        assert panel._signal_strip.uses_quiet_replay_history_workspace()
-        assert "38 条证据片段" in panel._signal_strip.accessibleDescription()
         assert panel._metric_rail.accessibleName() == "复盘摘要索引带"
         assert panel._metric_rail.uses_source_ports()
         assert panel._metric_rail.uses_black_field_lumen()
@@ -163,15 +129,13 @@ def test_calendar_panel_updates_replay_signal(monkeypatch) -> None:
             pos=panel._recent_ledger._row_rect(0).center().toPoint(),
         )
         assert opened_days == ["2026-07-03"]
-        assert max(panel._signal_strip._samples) == 30
-        assert panel._signal_strip._metrics["peak_day"] == "2026-07-03"
         assert panel._active_metric._value.text() == "2"
         assert not panel._empty_trail.isVisible()
         assert panel._trail_field.isVisible()
         assert not panel._empty_tail.isVisible()
-        assert panel._signal_strip.isVisible()
+        assert panel._metric_rail.isVisible()
         assert panel._trail_field.accessibleName() == "年度复盘轨迹场"
-        assert panel._heatmap.geometry().top() - panel._signal_strip.geometry().bottom() <= 24
+        assert panel._heatmap.geometry().top() - panel._metric_rail.geometry().bottom() <= 24
         assert panel._insight.geometry().top() - panel._heatmap.geometry().bottom() <= 20
     finally:
         panel.close()
@@ -197,7 +161,7 @@ def test_calendar_panel_empty_history_uses_replay_trail_state(monkeypatch) -> No
         assert not panel._trail_field.isVisible()
         assert panel._recent_ledger.row_dates() == []
         assert panel._empty_tail.isVisible()
-        assert not panel._signal_strip.isVisible()
+        assert not panel._metric_rail.isVisible()
         assert panel._empty_trail.accessibleName() == "复盘轨迹空状态"
         assert not panel._empty_trail.uses_black_field_lumen()
         assert panel._empty_trail.uses_quiet_replay_history_workspace()
@@ -235,7 +199,7 @@ def test_calendar_panel_empty_history_respects_reduce_motion(monkeypatch) -> Non
         assert panel._empty_trail.isVisible()
         assert not panel._empty_trail._signal._timer.isActive()
         assert not panel._ambient_timer.isActive()
-        assert "活跃 0/365 天" in panel._completion_aperture.accessibleDescription()
+        assert panel._streak_label.text() == ""
     finally:
         panel.close()
 
@@ -421,13 +385,9 @@ def test_calendar_panel_source_ports_do_not_use_round_glow_language() -> None:
     assert "_paint_calendar_black_field" in source
     assert "_paint_calendar_signal_specks" in source
     assert "_paint_calendar_wire_volume" in source
-    assert "_paint_evidence_cadence_scanner" in source
-    assert "_CalendarCompletionAperture" in source
     assert "uses_calendar_black_field" in source
     assert "uses_calendar_motion_accents" in source
-    assert "uses_completion_aperture_signal" in source
     assert "uses_replay_coordinate" in source
-    assert "uses_evidence_cadence_scanner" in source
     assert "paint_twinkling_star_specks" in source
     assert "paint_rotating_wire_geometry" in source
     assert "paint_black_field_lumen" in source
