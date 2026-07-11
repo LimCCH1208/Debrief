@@ -7,7 +7,6 @@ from PySide6.QtWidgets import QLabel, QVBoxLayout, QWidget
 
 from . import theme
 from .agent_discovery_view import _PixelLabel
-from .pixel_title import apply_pixel_title
 from .project_intake_signal import ProjectIntakeSignal
 
 
@@ -32,7 +31,10 @@ class DropZone(QWidget):
         title = QLabel("把 AI 开发记忆接成复盘路线")
         title.setObjectName("projectIntakeTitle")
         title.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        apply_pixel_title(title, 30, accent_light=True)
+        title.setStyleSheet(
+            f"font-family: {theme.FONT_UI}; font-size: 30px; font-weight: 680; "
+            f"color: {theme.FG}; background: transparent;"
+        )
 
         hint = QLabel("拖入本地项目后，debrief 会读取代码证据与 AI 开发痕迹，整理知识负债、下一节课和可练习路径。")
         hint.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -87,9 +89,13 @@ class DropZone(QWidget):
     def uses_quiet_project_intake_runway(self) -> bool:
         return self._signal.uses_quiet_project_intake_runway()
 
-    def uses_pixel_title_language(self) -> bool:
+    def uses_system_chinese_title(self) -> bool:
         title = self.findChild(QLabel, "projectIntakeTitle")
-        return bool(title and title.property("debriefPixelTitle"))
+        return bool(title and title.property("debriefPixelTitle") is not True)
+
+    def uses_pixel_protocol_labels(self) -> bool:
+        labels = {label.text() for label in self.findChildren(_PixelLabel)}
+        return {"LOCAL PROJECT / INTAKE", "DRAG FOLDER TO START"}.issubset(labels)
 
     def set_animation_phase(self, phase: float) -> None:
         """Set deterministic visual phase for UI audit screenshots."""

@@ -118,6 +118,7 @@ def test_project_transition_finish_hides_under_reduce_motion(monkeypatch) -> Non
         app.processEvents()
         assert not overlay.isVisible()
         assert overlay._field._stage_index == 3
+        assert "项目证据、知识负债和复盘节点已经接入" in overlay._subtitle.text()
         assert "复盘路线准备就绪" in overlay.accessibleDescription()
     finally:
         host.close()

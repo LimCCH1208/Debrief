@@ -121,6 +121,29 @@ def lesson_fixture() -> tuple[LessonSpec, LessonDetail]:
     return spec, detail
 
 
+def transition_fixture(
+    size: tuple[int, int],
+    *,
+    stage: int = 0,
+    ready: bool = False,
+) -> QWidget:
+    host = QWidget()
+    host.resize(*size)
+    overlay = ProjectTransitionOverlay(host)
+    overlay.begin(
+        "/Users/a1-6/Documents/debrief",
+        previous_path="/Users/a1-6/Documents/async-lab",
+    )
+    overlay.setGraphicsEffect(None)
+    overlay._step_timer.stop()
+    overlay._ambient_timer.stop()
+    for _ in range(max(0, min(3, stage))):
+        overlay._advance_step()
+    if ready:
+        overlay._apply_ready()
+    return host
+
+
 def curriculum_fixture(spec: LessonSpec, detail: LessonDetail) -> Curriculum:
     lessons = [
         LessonSpec(
@@ -682,24 +705,17 @@ def main() -> None:
     render(app, onboarding_host, "11b-onboarding-step-2.png", (980, 620), close=False, capture_mode="grab")
     render(app, onboarding_host, "11c-onboarding-narrow.png", (760, 520), capture_mode="grab")
 
-    transition_host = QWidget()
-    transition_host.resize(980, 620)
-    transition = ProjectTransitionOverlay(transition_host)
-    transition.begin("/Users/a1-6/Documents/debrief", previous_path="/Users/a1-6/Documents/async-lab")
-    transition.setGraphicsEffect(None)
-    transition._step_timer.stop()
-    transition._ambient_timer.stop()
-    render(app, transition_host, "12-project-transition.png", (980, 620), close=False, capture_mode="grab")
-    transition._advance_step()
-    transition._advance_step()
-    render(app, transition_host, "_warmup-transition.png", (980, 620), close=False, capture_mode="grab")
-    render(app, transition_host, "12b-project-transition-routing.png", (980, 620), close=False, capture_mode="grab")
-    (OUTPUT / "_warmup-transition.png").unlink(missing_ok=True)
-    render(app, transition_host, "12c-project-transition-narrow.png", (760, 520), close=False, capture_mode="grab")
-    transition._apply_ready()
-    render(app, transition_host, "_warmup-transition.png", (760, 520), close=False, capture_mode="grab")
-    render(app, transition_host, "12d-project-transition-ready.png", (760, 520), capture_mode="grab")
-    (OUTPUT / "_warmup-transition.png").unlink(missing_ok=True)
+    transition_start = transition_fixture((980, 620))
+    render(app, transition_start, "12-project-transition.png", (980, 620), capture_mode="grab")
+
+    transition_routing = transition_fixture((980, 620), stage=2)
+    render(app, transition_routing, "12b-project-transition-routing.png", (980, 620))
+
+    transition_narrow = transition_fixture((760, 520), stage=2)
+    render(app, transition_narrow, "12c-project-transition-narrow.png", (760, 520), capture_mode="grab")
+
+    transition_ready = transition_fixture((760, 520), stage=3, ready=True)
+    render(app, transition_ready, "12d-project-transition-ready.png", (760, 520))
 
     concept_empty = ConceptPanel()
     concept_empty.set_concepts([])
@@ -719,7 +735,7 @@ def main() -> None:
 
     project_drop_hover = DropZone()
     project_drop_hover._signal._hover_index = 1
-    render(app, project_drop_hover, "18c-project-drop-hover.png", (1180, 720))
+    render(app, project_drop_hover, "18c-project-drop-hover.png", (1180, 720), capture_mode="grab")
 
     code_empty = CodePanel()
     render(app, code_empty, "19-code-empty.png", (1180, 720))

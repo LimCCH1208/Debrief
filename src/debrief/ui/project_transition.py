@@ -403,6 +403,7 @@ class ProjectTransitionOverlay(QWidget):
     def _apply_ready(self, message: str = "复盘路线准备就绪") -> None:
         self._step_index = len(self._STEPS) - 1
         self._field.set_stage(self._step_index)
+        self._subtitle.setText("项目证据、知识负债和复盘节点已经接入，可以开始复盘。")
         self._step.setText(message)
         self.setAccessibleDescription(f"{message} · {self._field._current}")
 
