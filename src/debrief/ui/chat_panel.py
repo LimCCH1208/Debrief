@@ -290,7 +290,7 @@ def _paint_source_port(
 
 
 class _LineExplainCommandButton(QPushButton):
-    """Cold black command node for the selected-code review cue."""
+    """Open command for reviewing the selected line."""
 
     def __init__(self, text: str = "复盘这一行", parent=None):
         super().__init__(text, parent)
@@ -300,6 +300,9 @@ class _LineExplainCommandButton(QPushButton):
         self.setStyleSheet("QPushButton { background: transparent; border: none; }")
 
     def uses_source_port(self) -> bool:
+        return False
+
+    def uses_unboxed_command_glyph(self) -> bool:
         return True
 
     def uses_cursor_scale_micro_symbols(self) -> bool:
@@ -313,21 +316,20 @@ class _LineExplainCommandButton(QPushButton):
         engaged = enabled and (self.underMouse() or self.hasFocus() or self.isDown())
         pressed = enabled and self.isDown()
 
-        _paint_source_field(
-            painter,
-            rect,
-            fill_alpha=3 if engaged else 1,
-            frame_alpha=22 if engaged else 8 if enabled else 4,
-            signal_alpha=22 if engaged else 8 if enabled else 4,
-        )
-        if pressed:
+        if engaged or pressed:
+            wash = QLinearGradient(rect.topLeft(), rect.topRight())
+            wash.setColorAt(0.0, QColor(255, 255, 255, 0))
+            wash.setColorAt(1.0, QColor(174, 231, 255, 8 if pressed else 5))
             painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(255, 255, 255, 9))
+            painter.setBrush(QBrush(wash))
             painter.drawRect(rect.adjusted(1.0, 1.0, -1.0, -1.0))
 
-        port = QRectF(rect.left() + 8.0, rect.center().y() - 8.8, 17.6, 17.6)
-        _paint_source_port(painter, port, enabled=enabled, active=False, engaged=engaged)
-        self._paint_line_glyph(painter, port.center(), enabled)
+        divider = QLinearGradient(rect.topLeft(), rect.bottomLeft())
+        divider.setColorAt(0.0, QColor(255, 255, 255, 0))
+        divider.setColorAt(0.5, QColor(255, 255, 255, 32 if engaged else 16 if enabled else 6))
+        divider.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(divider), 0.65))
+        painter.drawLine(QPointF(rect.left(), rect.top() + 6), QPointF(rect.left(), rect.bottom() - 6))
 
         font = painter.font()
         font.setPointSize(10)
@@ -335,10 +337,10 @@ class _LineExplainCommandButton(QPushButton):
         painter.setFont(font)
         painter.setPen(QColor(theme.FG if enabled else theme.FG_FAINT))
         text_rect = QRectF(
-            rect.left() + 34,
-            rect.top() + 8,
-            max(34, rect.width() - 42),
-            rect.height() - 14,
+            rect.left() + 12,
+            rect.top(),
+            max(34, rect.width() - 34),
+            rect.height(),
         )
         label = painter.fontMetrics().elidedText(
             self.text(), Qt.TextElideMode.ElideRight, int(text_rect.width())
@@ -348,31 +350,13 @@ class _LineExplainCommandButton(QPushButton):
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
             label,
         )
+        x = rect.right() - 13
+        y = rect.center().y()
+        painter.setPen(QPen(_tone(theme.FG, 132 if engaged else 82 if enabled else 30), 1.0))
+        painter.drawLine(QPointF(x - 5, y), QPointF(x + 2, y))
+        painter.drawLine(QPointF(x - 1, y - 3), QPointF(x + 2, y))
+        painter.drawLine(QPointF(x - 1, y + 3), QPointF(x + 2, y))
         painter.end()
-
-    def _paint_line_glyph(self, painter: QPainter, center: QPointF, enabled: bool) -> None:
-        painter.save()
-        pen = QPen(_tone(theme.FG, 118 if enabled else 38), 0.92)
-        pen.setCapStyle(Qt.PenCapStyle.FlatCap)
-        painter.setPen(pen)
-        painter.drawLine(
-            QPointF(center.x() - 4.2, center.y() - 3.0),
-            QPointF(center.x() + 4.2, center.y() - 3.0),
-        )
-        painter.drawLine(
-            QPointF(center.x() - 4.2, center.y()),
-            QPointF(center.x() + 2.8, center.y()),
-        )
-        painter.drawLine(
-            QPointF(center.x() - 4.2, center.y() + 3.0),
-            QPointF(center.x() + 4.2, center.y() + 3.0),
-        )
-        painter.setPen(QPen(_tone(theme.FG, 128 if enabled else 40), 1.02))
-        painter.drawLine(
-            QPointF(center.x() + 4.4, center.y() - 4.8),
-            QPointF(center.x() + 4.4, center.y() + 4.8),
-        )
-        painter.restore()
 
 
 class _ComposerSourceField(QFrame):
@@ -765,7 +749,7 @@ class _ChatComposerFrame(QFrame):
 
 
 class _SendNodeButton(QPushButton):
-    """Icon-first send command with a small replay node affordance."""
+    """Unboxed send command at the end of the review input."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -773,10 +757,13 @@ class _SendNodeButton(QPushButton):
         self.setAccessibleName("发送复盘线索")
         self.setToolTip("发送复盘线索")
         self.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.setFixedSize(52, 72)
+        self.setFixedSize(44, 72)
         self.setStyleSheet("background: transparent; border: none;")
 
     def uses_source_port(self) -> bool:
+        return False
+
+    def uses_unboxed_command_glyph(self) -> bool:
         return True
 
     def uses_cursor_scale_micro_symbols(self) -> bool:
@@ -790,22 +777,22 @@ class _SendNodeButton(QPushButton):
         engaged = enabled and (self.underMouse() or self.hasFocus() or self.isDown())
         pressed = enabled and self.isDown()
 
-        _paint_source_field(
-            painter,
-            rect,
-            fill_alpha=3 if engaged else 1,
-            frame_alpha=22 if engaged else 8 if enabled else 4,
-            signal_alpha=20 if engaged else 7 if enabled else 3,
-        )
-        if pressed:
+        if engaged or pressed:
+            wash = QLinearGradient(rect.topLeft(), rect.topRight())
+            wash.setColorAt(0.0, QColor(255, 255, 255, 0))
+            wash.setColorAt(1.0, QColor(174, 231, 255, 9 if pressed else 5))
             painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(255, 255, 255, 9))
+            painter.setBrush(QBrush(wash))
             painter.drawRect(rect.adjusted(1.0, 1.0, -1.0, -1.0))
 
-        center = QPointF(rect.center().x(), rect.center().y() - 5)
-        port = QRectF(center.x() - 10, center.y() - 10, 20, 20)
-        _paint_source_port(painter, port, enabled=enabled, active=engaged, engaged=engaged)
+        divider = QLinearGradient(rect.topLeft(), rect.bottomLeft())
+        divider.setColorAt(0.0, QColor(255, 255, 255, 0))
+        divider.setColorAt(0.5, QColor(255, 255, 255, 32 if engaged else 14 if enabled else 5))
+        divider.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(divider), 0.65))
+        painter.drawLine(QPointF(rect.left(), rect.top() + 10), QPointF(rect.left(), rect.bottom() - 10))
 
+        center = QPointF(rect.center().x(), rect.center().y())
         pen = QPen(QColor(255, 255, 255, 118 if enabled else 40), 1.12)
         pen.setCapStyle(Qt.PenCapStyle.FlatCap)
         pen.setJoinStyle(Qt.PenJoinStyle.MiterJoin)

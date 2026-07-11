@@ -76,9 +76,11 @@ def test_chat_panel_composer_scope_and_send(monkeypatch) -> None:
         assert not panel._input_shell.uses_rotating_wire_geometry()
         assert panel._input_shell.uses_quiet_replay_teaching_surface()
         assert panel._input_shell.uses_cursor_scale_micro_symbols()
-        assert panel._send_btn.uses_source_port()
+        assert not panel._send_btn.uses_source_port()
+        assert panel._send_btn.uses_unboxed_command_glyph()
         assert panel._send_btn.uses_cursor_scale_micro_symbols()
-        assert panel._quick_btn.uses_source_port()
+        assert not panel._quick_btn.uses_source_port()
+        assert panel._quick_btn.uses_unboxed_command_glyph()
         assert panel._quick_btn.uses_cursor_scale_micro_symbols()
         assert panel._quick_btn.accessibleName() == "复盘这一行"
         assert "CHAT_PRIMARY_QSS" not in panel._quick_btn.styleSheet()
