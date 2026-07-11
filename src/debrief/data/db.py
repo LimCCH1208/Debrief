@@ -619,7 +619,7 @@ class DB:
 
     # ---------- learning progression ----------
 
-    def get_learning_progress(self) -> dict:
+    def get_learning_progress(self, as_of: str | date | None = None) -> dict:
         with self._lock:
             row = self._conn.execute(
                 "SELECT total_xp, current_streak, longest_streak, "
@@ -633,7 +633,20 @@ class DB:
                     "last_learning_date": None,
                     "updated_at": None,
                 }
-            return dict(row)
+            progress = dict(row)
+        reference_day = (
+            as_of
+            if isinstance(as_of, date)
+            else date.fromisoformat(str(as_of)[:10])
+            if as_of
+            else date.today()
+        )
+        last_day_raw = str(progress.get("last_learning_date") or "")
+        if last_day_raw:
+            last_day = date.fromisoformat(last_day_raw)
+            if reference_day > last_day + timedelta(days=1):
+                progress["current_streak"] = 0
+        return progress
 
     def has_learning_event(self, evidence_key: str) -> bool:
         key = (evidence_key or "").strip()
@@ -731,7 +744,7 @@ class DB:
                 self._conn.execute("ROLLBACK")
                 raise
 
-        progress = self.get_learning_progress()
+        progress = self.get_learning_progress(as_of=event_day)
         return {
             "inserted": inserted,
             "awarded_xp": awarded_xp if inserted else 0,

@@ -83,7 +83,7 @@ def test_meaningful_learning_days_advance_streak(tmp_path) -> None:
                 grade="correct",
                 occurred_at=f"{day}T20:00:00",
             )
-        progress = db.get_learning_progress()
+        progress = db.get_learning_progress(as_of="2026-07-09")
         assert progress["current_streak"] == 3
         assert progress["longest_streak"] == 3
         assert progress["last_learning_date"] == "2026-07-09"
@@ -102,7 +102,7 @@ def test_gap_restarts_current_streak_without_losing_longest(tmp_path) -> None:
                 grade="partial",
                 occurred_at=f"{day}T08:00:00",
             )
-        progress = db.get_learning_progress()
+        progress = db.get_learning_progress(as_of="2026-07-05")
         assert progress["current_streak"] == 1
         assert progress["longest_streak"] == 2
     finally:
@@ -127,5 +127,24 @@ def test_lesson_completion_award_is_deduplicated(tmp_path) -> None:
         assert first.xp == 30
         assert duplicate.xp == 0
         assert db.get_learning_progress()["total_xp"] == 30
+    finally:
+        db.close()
+
+
+def test_stale_streak_reads_as_zero_without_erasing_longest(tmp_path) -> None:
+    db = DB(tmp_path / "debrief.sqlite3")
+    try:
+        for index, day in enumerate(("2026-07-07", "2026-07-08")):
+            record_grade(
+                db,
+                project_id=11,
+                lesson_key=f"lesson-{index}#0",
+                grade="correct",
+                occurred_at=f"{day}T10:00:00",
+            )
+        progress = db.get_learning_progress(as_of="2026-07-10")
+        assert progress["current_streak"] == 0
+        assert progress["longest_streak"] == 2
+        assert progress["last_learning_date"] == "2026-07-08"
     finally:
         db.close()
