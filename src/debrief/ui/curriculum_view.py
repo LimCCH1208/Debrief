@@ -51,14 +51,14 @@ class _ProjectHandoffRail(QFrame):
         self._timer = QTimer(self)
         self._timer.setInterval(42)
         self._timer.timeout.connect(self._advance)
-        self.setMinimumSize(320, 54)
-        self.setMaximumHeight(58)
+        self.setMinimumSize(340, 60)
+        self.setMaximumHeight(64)
         self.setAccessibleName("项目复盘路线交接源线")
         self.setToolTip("上一项目、当前复盘路线和学习视图的交接状态")
         self.setStyleSheet("background: transparent;")
 
     def sizeHint(self) -> QSize:
-        return QSize(520, 56)
+        return QSize(540, 62)
 
     def uses_segment_endpoint_language(self) -> bool:
         return True
@@ -414,12 +414,12 @@ class _LessonProgressRail(QFrame):
         self._value = 0
         self._format = "0/0"
         self._phase = 0.0
-        self.setMinimumSize(176, 40)
-        self.setMaximumWidth(218)
+        self.setMinimumSize(192, 44)
+        self.setMaximumWidth(232)
         self.setStyleSheet("background: transparent; border: none;")
 
     def sizeHint(self) -> QSize:
-        return QSize(204, 42)
+        return QSize(218, 46)
 
     def minimum(self) -> int:
         return self._minimum
@@ -969,12 +969,12 @@ class _LessonRouteRow(QFrame):
         self.setToolTip(self._tooltip_text())
 
         root = QHBoxLayout(self)
-        root.setContentsMargins(18, 18, 16, 20)
+        root.setContentsMargins(20, 21, 18, 22)
         root.setSpacing(0)
 
         body_wrap = QHBoxLayout()
         body_wrap.setContentsMargins(0, 0, 0, 0)
-        body_wrap.setSpacing(16)
+        body_wrap.setSpacing(18)
 
         self._node = _LessonNodeGlyph(spec, index)
         body_wrap.addWidget(self._node, 0, Qt.AlignmentFlag.AlignTop)
@@ -984,8 +984,8 @@ class _LessonRouteRow(QFrame):
         text_box.setSpacing(6)
         self._title = QLabel(spec.title)
         self._title.setWordWrap(True)
-        self._title.setMaximumHeight(52)
-        apply_pixel_title(self._title, 14)
+        self._title.setMaximumHeight(58)
+        apply_pixel_title(self._title, 15)
         text_box.addWidget(self._title)
 
         self._meta_label = QLabel(_lesson_meta(spec))
@@ -1220,7 +1220,7 @@ class _LessonListItem(QListWidgetItem):
         self.spec = spec
         self.setText("")
         self.setToolTip(f"{index + 1}. {spec.title}")
-        self.setSizeHint(QSize(0, 142))
+        self.setSizeHint(QSize(0, 154))
 
 
 class _SidebarSignalStrip(QFrame):
@@ -2163,9 +2163,10 @@ class CurriculumView(QWidget):
             f"QFrame#CurriculumTopBar {{ background: {theme.WORKSPACE_PANEL}; "
             "border: none; border-bottom: 1px solid rgba(255,255,255,14); }"
         )
+        top_wrap.setMinimumHeight(88)
         topbar = QHBoxLayout(top_wrap)
-        topbar.setContentsMargins(22, 10, 18, 10)
-        topbar.setSpacing(16)
+        topbar.setContentsMargins(24, 13, 20, 13)
+        topbar.setSpacing(22)
 
         title_box = QVBoxLayout()
         title_box.setContentsMargins(0, 0, 0, 0)
@@ -2173,15 +2174,15 @@ class CurriculumView(QWidget):
         title_box.addWidget(_PixelLabel("REPLAY ROUTE", scale=1, color=theme.FG_FAINT))
         self._title_label = QLabel("复盘路线")
         self._title_label.setStyleSheet(
-            f"color: {theme.FG}; font-size: 17px; font-weight: 720; background: transparent;"
+            f"color: {theme.FG}; font-size: 18px; font-weight: 720; background: transparent;"
         )
-        self._title_label.setMaximumWidth(190)
+        self._title_label.setMaximumWidth(210)
         title_box.addWidget(self._title_label)
         self._project_caption = QLabel("等待项目接入")
         self._project_caption.setStyleSheet(
             f"color: {theme.FG_FAINT}; font-size: 11px; background: transparent;"
         )
-        self._project_caption.setMaximumWidth(220)
+        self._project_caption.setMaximumWidth(240)
         title_box.addWidget(self._project_caption)
         topbar.addLayout(title_box, 0)
 
@@ -2217,7 +2218,7 @@ class CurriculumView(QWidget):
         self._sidebar.setTextElideMode(Qt.TextElideMode.ElideRight)
         self._sidebar.setStyleSheet(
             f"QListWidget {{ background: {theme.WORKSPACE_BG}; border: none; "
-            "border-right: 1px solid rgba(255,255,255,14); outline: 0; padding: 26px 22px 28px 22px; }"
+            "border-right: 1px solid rgba(255,255,255,14); outline: 0; padding: 30px 24px 30px 24px; }"
             "QListWidget::item { background: transparent; border: none; padding: 0; }"
             "QListWidget::item:hover { background: transparent; }"
             "QListWidget::item:selected { background: transparent; }"
@@ -2227,7 +2228,7 @@ class CurriculumView(QWidget):
             "QListWidget QScrollBar::add-line:vertical, QListWidget QScrollBar::sub-line:vertical { height: 0px; }"
             "QListWidget QScrollBar::add-page:vertical, QListWidget QScrollBar::sub-page:vertical { background: transparent; }"
         )
-        self._sidebar.setMinimumWidth(392)
+        self._sidebar.setMinimumWidth(410)
         self._sidebar.itemClicked.connect(self._on_sidebar_clicked)
         self._sidebar.itemActivated.connect(self._on_sidebar_clicked)
         self._splitter.addWidget(self._sidebar)
@@ -2242,7 +2243,7 @@ class CurriculumView(QWidget):
 
         self._splitter.setStretchFactor(0, 1)
         self._splitter.setStretchFactor(1, 3)
-        self._splitter.setSizes([440, 820])
+        self._splitter.setSizes([460, 820])
         self._splitter.setChildrenCollapsible(False)
         outer.addWidget(self._splitter, 1)
 

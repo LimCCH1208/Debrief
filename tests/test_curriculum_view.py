@@ -78,7 +78,7 @@ def test_curriculum_sidebar_uses_repair_route_rows(monkeypatch) -> None:
         assert not view._progress.uses_rotating_wire_geometry()
         view._progress.set_visual_phase(0.41)
         assert round(view._progress._phase, 2) == 0.41
-        assert 172 <= view._progress.minimumWidth() <= 188
+        assert 190 <= view._progress.minimumWidth() <= 200
         assert isinstance(view._regen_btn, _CurriculumRegenerateCommandButton)
         assert view._regen_btn.accessibleName() == "重新编排路线"
         assert view._regen_btn.uses_source_ports()
@@ -143,9 +143,9 @@ def test_curriculum_sidebar_uses_repair_route_rows(monkeypatch) -> None:
             if isinstance(view._sidebar.item(i), _LessonListItem)
         ]
         assert len(lesson_items) == 3
-        assert all(item.sizeHint().height() >= 142 for item in lesson_items)
+        assert all(item.sizeHint().height() >= 154 for item in lesson_items)
         assert all(view._sidebar.itemWidget(item) is not None for item in lesson_items)
-        assert view._sidebar.minimumWidth() >= 392
+        assert view._sidebar.minimumWidth() >= 410
         assert theme.WORKSPACE_BG in view._sidebar.styleSheet()
         assert "rgba(255,255,255,14)" in view._sidebar.styleSheet()
         assert "width: 4px" in view._sidebar.styleSheet()
