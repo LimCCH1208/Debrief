@@ -2013,8 +2013,9 @@ class CurriculumView(QWidget):
     # Step 2m: 段落 inline review — 传 (lesson_title, lesson_content_md, paragraph_text, question, widget)
     inline_review_submitted = Signal(str, str, str, str, object)
 
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, config=None):
         super().__init__(parent)
+        self._config = config
         self._curriculum: Curriculum | None = None
         self._lesson_rows: dict[str, _LessonRouteRow] = {}
         self._lesson_cards = self._lesson_rows  # Backward-compatible route alias for older controller code.
@@ -2414,8 +2415,17 @@ class CurriculumView(QWidget):
             return
         if not self._curriculum or not self._curriculum.skeleton:
             return
-        overlay = OnboardingOverlay(self)
+        overlay = OnboardingOverlay(self, config=self._config)
         overlay.set_steps([
+            {
+                "title": "选择陪你复盘的主导师",
+                "desc": (
+                    "Mira 先建立直觉再连接项目证据；Rowan 先观察代码行为再用最小实验验证。"
+                    "两位导师使用相同的课程标准，之后可在设置中随时切换。"
+                ),
+                "teacher_choice": True,
+                "target_fn": lambda: None,
+            },
             {
                 "title": "沿复盘路线回看项目",
                 "desc": (

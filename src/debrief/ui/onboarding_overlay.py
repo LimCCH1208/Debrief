@@ -277,7 +277,7 @@ def mark_seen() -> None:
 class _TooltipBox(QFrame):
     """Open guide band placed beside the live target."""
 
-    def __init__(self, parent=None):
+    def __init__(self, config=None, parent=None):
         super().__init__(parent)
         self.setObjectName("OnboardingTooltip")
         self.setAccessibleName("复盘路线新手引导")
@@ -323,6 +323,13 @@ class _TooltipBox(QFrame):
             f"color: {theme.FG_DIM}; font-size: 13px; line-height: 150%; background: transparent;"
         )
         self._v.addWidget(self._desc_label)
+
+        from .settings_dialog import _TeacherSelector
+
+        selected_teacher = str(config.get("teacher_id", "mira")) if config is not None else "mira"
+        self._teacher_selector = _TeacherSelector(selected_teacher)
+        self._teacher_selector.hide()
+        self._v.addWidget(self._teacher_selector)
 
         btn_row = QHBoxLayout()
         btn_row.setContentsMargins(0, 2, 0, 0)
@@ -395,14 +402,32 @@ class _TooltipBox(QFrame):
         )
         painter.end()
 
-    def set_step(self, current: int, total: int, title: str, desc: str, is_last: bool) -> None:
+    def set_step(
+        self,
+        current: int,
+        total: int,
+        title: str,
+        desc: str,
+        is_last: bool,
+        teacher_choice: bool = False,
+    ) -> None:
         total = max(1, int(total or 1))
         self._current = max(1, min(int(current or 1), total))
         self._total = total
         self._step_label.set_text(f"STEP {current}/{total}")
         self._title_label.setText(title)
         self._desc_label.setText(desc)
-        self._next_btn.setText("开始复盘" if is_last else "继续")
+        self.setFixedWidth(680 if teacher_choice else 404)
+        self._teacher_selector.setVisible(teacher_choice)
+        self._skip_btn.setVisible(not teacher_choice)
+        self._scope_label.setText("主导师" if teacher_choice else "复盘导览")
+        self._route_label.set_text("TEACHING VOICE" if teacher_choice else "REPLAY ROUTE")
+        if teacher_choice:
+            self._next_btn.setText("确认导师")
+            self._next_btn.setAccessibleName("确认主导师并继续")
+        else:
+            self._next_btn.setText("开始复盘" if is_last else "继续")
+            self._next_btn.setAccessibleName("下一步新手引导")
         self._progress.set_step(self._current, self._total)
         self.update()
 
@@ -412,14 +437,15 @@ class OnboardingOverlay(QWidget):
 
     finished = Signal()
 
-    def __init__(self, parent: QWidget):
+    def __init__(self, parent: QWidget, config=None):
         super().__init__(parent)
         self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, False)
         self.setAutoFillBackground(False)
         self._steps: list[dict] = []
         self._current = 0
         self._target_rect: QRect | None = None
-        self._tooltip = _TooltipBox(self)
+        self._config = config
+        self._tooltip = _TooltipBox(config, self)
         self._tooltip._skip_btn.clicked.connect(self._on_skip)
         self._tooltip._next_btn.clicked.connect(self._on_next)
         self._tooltip.adjustSize()
@@ -460,6 +486,7 @@ class OnboardingOverlay(QWidget):
             title=step.get("title", ""),
             desc=step.get("desc", ""),
             is_last=self._current == len(self._steps) - 1,
+            teacher_choice=bool(step.get("teacher_choice")),
         )
         self._tooltip.adjustSize()
         target_fn = step.get("target_fn")
@@ -611,6 +638,13 @@ class OnboardingOverlay(QWidget):
         anim.start()
 
     def _on_next(self) -> None:
+        if self._steps and self._current < len(self._steps):
+            step = self._steps[self._current]
+            if step.get("teacher_choice") and self._config is not None:
+                self._config.set(
+                    "teacher_id",
+                    self._tooltip._teacher_selector.selected_teacher_id(),
+                )
         self._current += 1
         if self._current >= len(self._steps):
             self._finish()

@@ -278,7 +278,7 @@ class MainWindow(QMainWindow):
 
         # Step 2f: 课程大纲 view (第 2 页)
         from .curriculum_view import CurriculumView
-        self._curriculum_view = CurriculumView()
+        self._curriculum_view = CurriculumView(config=self._cfg)
         self._curriculum_view.code_ref_clicked.connect(self._curriculum_ctrl.on_curriculum_code_ref)
         self._curriculum_view.exercise_submitted.connect(self._curriculum_ctrl.on_exercise_submitted)
         self._curriculum_view.lesson_completed.connect(self._curriculum_ctrl.on_lesson_completed)

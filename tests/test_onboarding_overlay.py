@@ -186,3 +186,45 @@ def test_onboarding_skip_uses_exit_command(monkeypatch, tmp_path) -> None:
         assert has_seen()
     finally:
         parent.close()
+
+
+def test_onboarding_teacher_choice_persists_before_route_steps(monkeypatch, tmp_path) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("APPDATA", str(tmp_path))
+    from PySide6.QtWidgets import QApplication, QWidget
+
+    from debrief.data.config_store import ConfigManager
+    from debrief.ui.onboarding_overlay import OnboardingOverlay
+
+    app = QApplication.instance() or QApplication([])
+    config = ConfigManager(tmp_path / "config.json")
+    parent = QWidget()
+    parent.resize(900, 620)
+    overlay = OnboardingOverlay(parent, config=config)
+    overlay.set_steps(
+        [
+            {
+                "title": "选择主导师",
+                "desc": "选择教学方法",
+                "teacher_choice": True,
+                "target_fn": lambda: None,
+            },
+            {"title": "进入路线", "desc": "开始", "target_fn": lambda: None},
+        ]
+    )
+    parent.show()
+    overlay.show()
+    app.processEvents()
+
+    try:
+        assert overlay._tooltip._teacher_selector.isVisible()
+        assert not overlay._tooltip._skip_btn.isVisible()
+        assert overlay._tooltip._next_btn.text() == "确认导师"
+        overlay._tooltip._teacher_selector.select("rowan")
+        overlay._on_next()
+        app.processEvents()
+        assert config.get("teacher_id") == "rowan"
+        assert not overlay._tooltip._teacher_selector.isVisible()
+        assert overlay._tooltip._skip_btn.isVisible()
+    finally:
+        parent.close()

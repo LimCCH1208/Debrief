@@ -735,12 +735,20 @@ def main() -> None:
     model_link_narrow.set_config_missing()
     render(app, model_link_narrow, "34b-model-link-recovery-narrow.png", (680, 72))
 
-    onboarding_host = CurriculumView()
+    onboarding_config = ConfigManager(_AUDIT_RUNTIME / "onboarding-config.json")
+    onboarding_config.set("teacher_id", "mira", save=False)
+    onboarding_host = CurriculumView(config=onboarding_config)
     onboarding_host.set_curriculum(curriculum_fixture(spec, detail))
     onboarding_target = onboarding_host._sidebar
-    onboarding = OnboardingOverlay(onboarding_host)
+    onboarding = OnboardingOverlay(onboarding_host, config=onboarding_config)
     onboarding.set_steps(
         [
+            {
+                "title": "选择陪你复盘的主导师",
+                "desc": "两位导师使用同一套课程标准，但会用不同的方法陪你理解代码。",
+                "teacher_choice": True,
+                "target_fn": lambda: None,
+            },
             {
                 "title": "沿复盘路线回看项目",
                 "desc": "从项目证据开始，逐步理解概念、完成练习并写回项目记忆。",
@@ -754,7 +762,15 @@ def main() -> None:
         ]
     )
     onboarding.show()
-    render(app, onboarding_host, "11-onboarding.png", (980, 620), close=False)
+    render(app, onboarding_host, "11-onboarding-teacher.png", (980, 620), close=False)
+    render(
+        app,
+        onboarding_host,
+        "11a-onboarding-teacher-narrow.png",
+        (760, 520),
+        close=False,
+        capture_mode="grab",
+    )
     onboarding._on_next()
     render(app, onboarding_host, "11b-onboarding-step-2.png", (980, 620), close=False, capture_mode="grab")
     render(app, onboarding_host, "11c-onboarding-narrow.png", (760, 520), capture_mode="grab")
