@@ -708,6 +708,9 @@ class _ModelLinkSignal(QFrame):
     def uses_linear_signal_nodes(self) -> bool:
         return True
 
+    def uses_straight_signal_path(self) -> bool:
+        return True
+
     def uses_model_calibration_rangefinder(self) -> bool:
         return True
 
@@ -846,16 +849,13 @@ class _ModelLinkSignal(QFrame):
         points = []
         for index in range(len(nodes)):
             x = left + span * index / (len(nodes) - 1)
-            y = mid + math.sin(index * math.pi * 0.72) * rect.height() * 0.16
-            points.append(QPointF(x, y))
+            points.append(QPointF(x, mid))
 
         path = QPainterPath(points[0])
         for point in points[1:]:
             path.lineTo(point)
         painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(QPen(QColor(0, 0, 0, 46), 3.4))
-        painter.drawPath(path)
-        painter.setPen(QPen(QColor(255, 255, 255, 28), 1.0))
+        painter.setPen(QPen(QColor(255, 255, 255, 22), 0.62))
         painter.drawPath(path)
 
         active_index = int(self._profile["active_index"])
@@ -863,19 +863,14 @@ class _ModelLinkSignal(QFrame):
             completed = QPainterPath(points[0])
             for point in points[1: min(active_index + 1, len(points))]:
                 completed.lineTo(point)
-            painter.setPen(QPen(_alpha(_NODE_HOT, 108), 2.0))
+            painter.setPen(QPen(_alpha(_NODE_HOT, 108), 0.92))
             painter.drawPath(completed)
 
         if self._profile["live"]:
             pulse_x = left + span * self._phase
-            segment = min(len(points) - 2, max(0, int(self._phase * (len(points) - 1))))
-            start = points[segment]
-            end = points[segment + 1]
-            local = (pulse_x - start.x()) / max(1.0, end.x() - start.x())
-            pulse_y = start.y() + (end.y() - start.y()) * max(0.0, min(1.0, local))
-            painter.setPen(QPen(_alpha(_NODE_HOT, 94), 1.7))
-            painter.drawLine(QPointF(max(left, pulse_x - span * 0.10), pulse_y), QPointF(pulse_x, pulse_y))
-            _paint_signal_pixel(painter, QPointF(pulse_x, pulse_y), 3.8, _alpha(theme.FG, 92))
+            painter.setPen(QPen(_alpha(_NODE_HOT, 94), 0.86))
+            painter.drawLine(QPointF(max(left, pulse_x - span * 0.10), mid), QPointF(pulse_x, mid))
+            _paint_signal_pixel(painter, QPointF(pulse_x, mid), 3.2, _alpha(theme.FG, 92))
 
         for index, (node, point) in enumerate(zip(nodes, points)):
             self._paint_node(painter, point, node["state"])

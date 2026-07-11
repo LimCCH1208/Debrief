@@ -453,8 +453,25 @@ def main() -> None:
             save=False,
         )
         settings = SettingsDialog(config)
-        render(app, settings, "06-settings.png", (900, 720), close=False)
-        render(app, settings, "06b-settings-minimum.png", (780, 650))
+        render(
+            app,
+            settings,
+            "_warmup-settings.png",
+            (900, 720),
+            close=False,
+            capture_mode="grab",
+        )
+        render(
+            app,
+            settings,
+            "06-settings.png",
+            (900, 720),
+            close=False,
+            repaint_children=tuple(settings.findChildren(QWidget)),
+            capture_mode="grab",
+        )
+        (OUTPUT / "_warmup-settings.png").unlink(missing_ok=True)
+        render(app, settings, "06b-settings-minimum.png", (780, 650), capture_mode="grab")
 
         missing_key_config = ConfigManager(Path(temp_dir) / "missing-key-config.json")
         missing_key_config.update(
@@ -472,6 +489,7 @@ def main() -> None:
             SettingsDialog(missing_key_config),
             "06c-settings-key-missing.png",
             (900, 720),
+            capture_mode="grab",
         )
 
     issue = ProjectImportIssueDialog(

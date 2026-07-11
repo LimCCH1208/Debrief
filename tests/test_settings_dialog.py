@@ -122,6 +122,7 @@ def test_settings_model_link_signal_respects_reduced_motion(monkeypatch, tmp_pat
         assert signal.accessibleName() == "模型链路信号"
         assert not signal.uses_source_ports()
         assert signal.uses_linear_signal_nodes()
+        assert signal.uses_straight_signal_path()
         assert signal.uses_model_calibration_rangefinder()
         assert not signal.uses_twinkling_star_specks()
         assert not signal.uses_rotating_wire_geometry()
@@ -174,6 +175,7 @@ def test_settings_dialog_uses_source_field_slots(monkeypatch, tmp_path) -> None:
         assert dialog._summary._signal._phase == 0.37
         assert dialog._summary._signal.uses_model_calibration_rangefinder()
         assert dialog._summary._signal.uses_linear_signal_nodes()
+        assert dialog._summary._signal.uses_straight_signal_path()
         assert not dialog._summary._signal.uses_twinkling_star_specks()
         assert not dialog._summary._signal.uses_rotating_wire_geometry()
         assert all(isinstance(slot, _SettingsFieldSlot) for slot in dialog._field_slots)
