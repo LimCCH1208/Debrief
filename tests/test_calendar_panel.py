@@ -201,7 +201,7 @@ def test_calendar_panel_empty_history_uses_replay_trail_state(monkeypatch) -> No
         panel.close()
 
 
-def test_replay_tree_builds_dense_semantic_canopy(monkeypatch) -> None:
+def test_replay_tree_builds_data_driven_knowledge_tree(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication
 
@@ -214,9 +214,9 @@ def test_replay_tree_builds_dense_semantic_canopy(monkeypatch) -> None:
         {"d": "2026-07-03", "mc": 12, "sc": 3, "has_summary": False},
     ]
     concepts = [
-        {"id": 1, "name": "build_route", "file_path": "app.py", "kind": "function"},
+        {"id": 1, "name": "build_route", "file_path": "app.py", "kind": "function", "status": "pending"},
         {"id": 2, "name": "read_history", "file_path": "app.py", "kind": "call"},
-        {"id": 3, "name": "await", "file_path": "worker.py", "kind": "async"},
+        {"id": 3, "name": "await", "file_path": "worker.py", "kind": "async", "status": "mastered"},
         {"id": 4, "name": "ReplayRoute", "file_path": "routes.py", "kind": "class"},
     ]
     evidence = {
@@ -232,22 +232,40 @@ def test_replay_tree_builds_dense_semantic_canopy(monkeypatch) -> None:
 
     try:
         assert tree._nodes["root"].label == "debrief-core"
-        assert tree.uses_reference_graph_topology()
+        assert not tree.uses_reference_graph_topology()
+        assert tree.uses_vertical_data_tree()
         assert tree.uses_sacred_gold_light_field()
         assert tree.uses_subtle_erdtree_contour()
         assert tree.uses_semantic_zoom_navigation()
+        assert tree.uses_three_depth_layers()
+        assert tree.uses_pointer_directed_light()
+        assert tree.uses_immersive_overview()
+        assert tree.uses_knowledge_lifecycle_light()
+        assert tree.knowledge_state("concept:1") == "pending"
+        assert tree.knowledge_state("concept:3") == "mastered"
         assert tree.growth_stage() == "seedling"
         assert 0.12 < tree.growth_progress() < 0.32
-        assert len(tree._nodes) >= 19
-        assert len(tree._links) > len(tree._nodes)
-        assert ("day:2026-07-03", "file:worker.py") in tree._links
+        assert len(tree._nodes) >= 12
+        assert len(tree._links) == len(tree._nodes) - 1
+        assert tree._parent_by_key["day:2026-07-02"] == "root"
+        assert tree._parent_by_key["day:2026-07-03"] == "day:2026-07-02"
+        assert tree._parent_by_key["concept:3"] == "day:2026-07-03"
+        route = tree.path_to_root("concept:3")
+        assert route == ["concept:3", "day:2026-07-03", "day:2026-07-02", "root"]
+        assert len(route) == len(set(route))
+        assert tree._nodes["root"].pos().y() > tree._nodes["day:2026-07-03"].pos().y()
         tree.focus_node("concept:3")
-        assert tree.is_emphasized("file:worker.py")
+        assert tree.is_emphasized("root")
+        assert tree.is_emphasized("day:2026-07-02")
+        assert tree.is_emphasized("day:2026-07-03")
         assert tree._focus_animation.state() == tree._focus_animation.State.Running
         tree.resize(900, 460)
         tree.show()
         app.processEvents()
         overview_scale = tree.transform().m11()
+        detail_rect = tree._detail_rect("concept:3")
+        assert detail_rect.contains(tree._nodes["concept:3"].pos())
+        assert detail_rect.contains(tree._nodes["root"].pos())
         tree.zoom_to_node("concept:3")
         assert tree._detail_zoom_active
         assert tree.semantic_zoom_level() >= 1
@@ -257,6 +275,12 @@ def test_replay_tree_builds_dense_semantic_canopy(monkeypatch) -> None:
         assert not tree._detail_zoom_active
         assert tree.semantic_zoom_level() == 0
         assert not tree._overview_button.isVisible()
+        tree.set_immersive(True)
+        assert tree._immersive
+        assert tree.maximumHeight() > 520
+        tree.set_immersive(False)
+        assert not tree._immersive
+        assert tree.maximumHeight() == 520
     finally:
         tree.close()
 

@@ -579,6 +579,8 @@ def main() -> None:
         {"id": 15, "name": "pytest", "file_path": "test_routes.py", "kind": "import"},
         {"id": 16, "name": "test_replay", "file_path": "test_routes.py", "kind": "function"},
     ]
+    for index, concept in enumerate(replay_concepts):
+        concept["status"] = ("pending", "learning", "mastered")[index % 3]
     replay_evidence = {
         "2026-07-05": [{"file_path": "app.py"}, {"file_path": "routes.py"}],
         "2026-07-06": [{"file_path": "evidence.py"}, {"file_path": "concepts.py"}],
@@ -635,6 +637,7 @@ def main() -> None:
             "name": f"knowledge_{index + 1}",
             "file_path": ("app.py", "routes.py", "workers.py", "curriculum.py", "evidence.py")[index % 5],
             "kind": ("function", "call", "async", "class", "import")[index % 5],
+            "status": ("pending", "learning", "mastered")[index % 3],
         }
         for index in range(42)
     ]
@@ -646,6 +649,21 @@ def main() -> None:
         project_name="debrief-core",
     )
     render(app, mature, "04i-calendar-mature-erdtree.png", (1180, 720), capture_mode="grab")
+    immersive_tree = CalendarPanel()
+    immersive_tree.set_activity(
+        replay_rows,
+        concepts=mature_concepts,
+        evidence_by_day=replay_evidence,
+        project_name="debrief-core",
+    )
+    immersive_tree._set_tree_immersive(True)
+    render(
+        app,
+        immersive_tree,
+        "04j-calendar-immersive-tree.png",
+        (1440, 900),
+        capture_mode="grab",
+    )
 
     with TemporaryDirectory() as project_dir:
         project = Path(project_dir)
