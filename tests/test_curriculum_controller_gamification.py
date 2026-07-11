@@ -9,6 +9,8 @@ class _DummyCurriculumView:
         self.progress_events: list[dict] = []
         self.retry_capped: list[tuple[str, str]] = []
         self.awards: list[tuple[str, dict]] = []
+        self.game_states: list[dict] = []
+        self.teacher_events: list[tuple[str, str]] = []
 
     def apply_grade(self, lesson_id: str, grade: str, feedback: str) -> None:
         self.applied.append((lesson_id, grade, feedback))
@@ -21,6 +23,15 @@ class _DummyCurriculumView:
 
     def show_progress_award(self, lesson_id: str, payload: dict) -> None:
         self.awards.append((lesson_id, payload))
+
+    def set_game_states(self, states: list[dict]) -> None:
+        self.game_states = states
+
+    def update_game_state(self, lesson_id: str, state: dict) -> None:
+        self.game_states = [dict(state)]
+
+    def show_teacher_event(self, event: str, message: str = "") -> None:
+        self.teacher_events.append((event, message))
 
 
 class _DummyStatusLabel:
@@ -41,6 +52,7 @@ class _DummyMainWindow:
         self._home_widget = home_widget
         self._status_label = _DummyStatusLabel()
         self._current_lesson_id = "lesson-1"
+        self._cfg = {"teacher_id": "mira", "teacher_presence": "standard"}
 
 
 def test_curriculum_grade_keeps_reward_visible(monkeypatch) -> None:
@@ -178,6 +190,46 @@ def test_retry_error_uses_replay_assist_language() -> None:
             "新题暂时没有生成成功。当前题目证据还在, 可以让 AI 梳理这道题的复盘思路。",
         )
     ]
+
+
+def test_due_concept_marks_matching_route_for_review(tmp_path) -> None:
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.data.db import DB
+    from debrief.engine.curriculum_planner import Curriculum, LessonSpec
+
+    db = DB(tmp_path / "debrief.sqlite3")
+    mw = _DummyMainWindow(home_widget=None)
+    mw._db = db
+    mw._project_id = db.upsert_project(str(tmp_path / "project"), "project")
+    mw._curriculum = Curriculum(
+        project_id=mw._project_id,
+        project_path=str(tmp_path / "project"),
+        generated_at="2026-07-11T00:00:00",
+        skeleton=[LessonSpec(id="lesson-1", title="异步入口", concept_refs=["异步任务"])],
+    )
+    try:
+        db.upsert_user_concept_v3("异步任务", 1, source_project_id=mw._project_id)
+        db.schedule_concept_review("异步任务", 1, practiced_at="2026-07-01T00:00:00")
+
+        CurriculumController(mw)._sync_game_states()
+
+        node = db.get_learning_node_state(mw._project_id, "lesson-1")
+        assert node is not None
+        assert node["state"] == "review_due"
+        assert node["micro_goal"] == "确认记忆仍然有效"
+        assert mw._curriculum_view.game_states[0]["state"] == "review_due"
+    finally:
+        db.close()
+
+
+def test_standard_teacher_presence_reacts_to_wrong_answer() -> None:
+    from debrief.app.curriculum_controller import CurriculumController
+
+    mw = _DummyMainWindow(home_widget=None)
+    controller = CurriculumController(mw)
+    controller._show_teacher_event("answer_wrong", support_level=1)
+
+    assert mw._curriculum_view.teacher_events == [("answer_wrong", "")]
 
 
 def test_curriculum_controller_uses_replay_assist_copy() -> None:

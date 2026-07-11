@@ -7,6 +7,7 @@
 """
 from __future__ import annotations
 
+from datetime import datetime
 from typing import TYPE_CHECKING
 
 from loguru import logger
@@ -48,6 +49,7 @@ class CurriculumController:
                 mw._curriculum = curriculum_planner.load_curriculum(mw._project_id)
             if mw._curriculum is not None and mw._curriculum.skeleton:
                 mw._curriculum_view.set_curriculum(mw._curriculum)
+                self._sync_game_states()
                 return
             self.kick_off_skeleton_worker()
         except Exception as e:
@@ -97,6 +99,7 @@ class CurriculumController:
         mw = self._mw
         mw._curriculum = curr
         mw._curriculum_view.set_curriculum(curr)
+        self._sync_game_states()
         logger.info("复盘路线生成: {} 个 lesson", len(curr.skeleton))
 
     def on_skeleton_err(self, err: str) -> None:
@@ -131,6 +134,7 @@ class CurriculumController:
                 logger.exception("恢复关卡支持档位失败, 从 0 开始")
         self._retry_count[lesson_id] = support_level
         self._persist_game_state(lesson_id, "observing", support_level=support_level)
+        self._show_teacher_event("lesson_opened", support_level=support_level)
         self.kick_lesson_detail(lesson_id, prefetch=False)
         self.prefetch_ahead(lesson_id, count=5)
 
@@ -255,6 +259,7 @@ class CurriculumController:
             support_level=self._retry_count.get(lid, 0),
             checkpoint_index=idx + 1,
         )
+        self._show_teacher_event("answer_submitted", support_level=self._retry_count.get(lid, 0))
         # Task C: 记下用户答案, 后续 retry prompt 需要它
         try:
             exercise.user_answer = user_answer
@@ -391,6 +396,11 @@ class CurriculumController:
             support_level=support_level,
             checkpoint_index=checkpoint_index,
         )
+        teacher_event = (
+            "repair_completed" if grade == "correct" and self._retry_count.get(lesson_base, 0) > 0
+            else f"answer_{grade}"
+        )
+        self._show_teacher_event(teacher_event, support_level=support_level)
 
         # Task C: 答错 + 部分对 都触发重出同型不同考点的新题 (上限 5 题/lesson).
         # 用户原话: "做错了就一直出同类型的题目, 一直到做对为止". partial 视为没真正掌握, 也要重出.
@@ -561,8 +571,75 @@ class CurriculumController:
                 checkpoint_index=checkpoint_index,
                 micro_goal=goal.label,
             )
+            if hasattr(mw._curriculum_view, "update_game_state"):
+                mw._curriculum_view.update_game_state(
+                    lesson_id,
+                    {
+                        "lesson_id": lesson_id,
+                        "state": goal.state,
+                        "support_level": goal.support_level,
+                        "checkpoint_index": checkpoint_index,
+                        "micro_goal": goal.label,
+                    },
+                )
         except Exception:
             logger.exception("关卡状态写入失败, 忽略")
+
+    def _show_teacher_event(self, event: str, *, support_level: int = 0) -> None:
+        mw = self._mw
+        if not hasattr(mw._curriculum_view, "show_teacher_event"):
+            return
+        from ..engine.gameful_learning import should_teacher_intervene
+
+        presence = str(mw._cfg.get("teacher_presence", "standard")) if getattr(mw, "_cfg", None) else "standard"
+        if should_teacher_intervene(presence, event, support_level=support_level):
+            mw._curriculum_view.show_teacher_event(event)
+
+    def _sync_game_states(self) -> None:
+        mw = self._mw
+        if (
+            mw._db is None or mw._project_id is None or not mw._curriculum
+            or not hasattr(mw._curriculum_view, "set_game_states")
+        ):
+            return
+        try:
+            states = {
+                str(row.get("lesson_id") or ""): row
+                for row in mw._db.list_learning_node_states(mw._project_id)
+            }
+            due_rows = mw._db.get_due_reviews(datetime.now().isoformat(timespec="seconds"))
+            due_by_concept = {
+                str(row.get("concept_name") or ""): str(row.get("next_review_due_at") or "")
+                for row in due_rows
+            }
+            for spec in mw._curriculum.skeleton:
+                due_dates = [due_by_concept[name] for name in spec.concept_refs if name in due_by_concept]
+                current = states.get(spec.id)
+                if due_dates and (not current or current.get("state") not in {"observing", "predicting", "validating", "repairing"}):
+                    from ..engine.gameful_learning import micro_goal_for
+
+                    goal = micro_goal_for("review_due")
+                    mw._db.upsert_learning_node_state(
+                        project_id=mw._project_id,
+                        lesson_id=spec.id,
+                        part=spec.part,
+                        state=goal.state,
+                        support_level=0,
+                        checkpoint_index=0,
+                        micro_goal=goal.label,
+                        review_due_at=min(due_dates),
+                    )
+                    states[spec.id] = {
+                        "lesson_id": spec.id,
+                        "state": goal.state,
+                        "support_level": 0,
+                        "checkpoint_index": 0,
+                        "micro_goal": goal.label,
+                        "review_due_at": min(due_dates),
+                    }
+            mw._curriculum_view.set_game_states(list(states.values()))
+        except Exception:
+            logger.exception("同步闯关路线状态失败, 保留课程页")
 
     def _advance_lesson_mastery(self, lesson_id: str, *, completed: bool) -> None:
         """Advance concept mastery once for one newly persisted learning event."""

@@ -4,9 +4,11 @@ from __future__ import annotations
 import math
 from pathlib import Path
 
-from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer, Signal
+from PySide6.QtCore import (
+    QEasingCurve, QPointF, QRectF, QSize, Qt, QTimer, QVariantAnimation, Signal,
+)
 from PySide6.QtGui import (
-    QBrush, QColor, QFont, QLinearGradient, QPainter, QPainterPath, QPen,
+    QBrush, QColor, QFont, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap,
 )
 from PySide6.QtWidgets import (
     QFrame, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QPushButton,
@@ -14,17 +16,141 @@ from PySide6.QtWidgets import (
 )
 
 from ..engine.curriculum_planner import Curriculum, LessonSpec
+from ..engine.gameful_learning import micro_goal_for, teacher_motion_for
+from ..engine.teacher_profiles import get_teacher, teacher_asset_path
 from ..core.model_catalog import model_display_name
 from . import theme
 from .agent_discovery_view import _PixelLabel, _draw_pixel_text, _pixel_text_size
 from .lesson_page import LessonPage
 from .pixel_title import apply_pixel_title
 from .visual_helpers import (
+    draw_pixmap_cover,
     paint_black_field_lumen,
     paint_micro_scene_accents,
     paint_rotating_wire_geometry,
     paint_twinkling_star_specks,
 )
+
+
+_NODE_STATE_STYLE = {
+    "available": ("可开始", "OPEN", "#8A918D"),
+    "observing": ("观察中", "OBS", "#78BFFF"),
+    "predicting": ("预测中", "PRE", "#A9D2FF"),
+    "validating": ("验证中", "RUN", "#E7F5FF"),
+    "repairing": ("修复中", "FIX", "#FFB45C"),
+    "verified": ("已验证", "PASS", "#7DD6C6"),
+    "archived": ("已归档", "DONE", "#93AAA6"),
+    "review_due": ("待复习", "REV", "#8EC9FF"),
+}
+
+
+class _TeacherPresenceCue(QFrame):
+    """Compact event-driven teacher cue; deliberately has no idle loop."""
+
+    def __init__(self, teacher_id: str = "mira", parent=None):
+        super().__init__(parent)
+        self._teacher_id = get_teacher(teacher_id).id
+        self._portrait = QPixmap(str(teacher_asset_path(self._teacher_id)))
+        self._motion = "idle"
+        self._message = "准备好时，从下一条证据开始。"
+        self._progress = 1.0
+        self._animation = QVariantAnimation(self)
+        self._animation.setDuration(440)
+        self._animation.setEasingCurve(QEasingCurve.Type.OutCubic)
+        self._animation.valueChanged.connect(self._set_progress)
+        self.setFixedSize(218, 62)
+        self.setAccessibleName("主导师状态")
+        self.setStyleSheet("background: transparent; border: none;")
+
+    def set_teacher(self, teacher_id: str) -> None:
+        teacher = get_teacher(teacher_id)
+        if teacher.id == self._teacher_id:
+            return
+        self._teacher_id = teacher.id
+        self._portrait = QPixmap(str(teacher_asset_path(teacher.id)))
+        self.update()
+
+    def play_event(self, event: str, message: str = "") -> None:
+        self._motion = teacher_motion_for(self._teacher_id, event)
+        self._message = (message or self._default_message(event)).strip()
+        self._animation.stop()
+        if theme.reduce_motion_enabled():
+            self._progress = 1.0
+        else:
+            self._progress = 0.0
+            self._animation.setStartValue(0.0)
+            self._animation.setEndValue(1.0)
+            self._animation.start()
+        teacher = get_teacher(self._teacher_id)
+        self.setAccessibleDescription(f"{teacher.name}: {self._message}")
+        self.update()
+
+    def _default_message(self, event: str) -> str:
+        messages = {
+            "lesson_opened": "先看证据，再下结论。",
+            "answer_submitted": "判断已送去验证。",
+            "answer_correct": "证据对上了。",
+            "answer_wrong": "进度保留，先找断点。",
+            "answer_partial": "只差最后一个证据。",
+            "repair_completed": "这个断点已经修好。",
+            "review_due": "这条记忆到复习时间了。",
+        }
+        return messages.get(event, "继续沿证据往前。")
+
+    def _set_progress(self, value) -> None:
+        self._progress = max(0.0, min(1.0, float(value or 0.0)))
+        self.update()
+
+    def uses_event_driven_motion(self) -> bool:
+        return True
+
+    def uses_continuous_animation(self) -> bool:
+        return False
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        teacher = get_teacher(self._teacher_id)
+        accent = QColor(teacher.accent)
+        pulse = math.sin(self._progress * math.pi)
+        direction = -1.0 if self._motion in {"observe", "challenge", "reframe"} else 1.0
+        shift = direction * pulse * 4.0
+        scale = 1.0 + (0.035 * pulse if self._motion in {"challenge", "confirm"} else 0.0)
+
+        line_y = rect.bottom() - 10
+        painter.setPen(QPen(QColor(255, 255, 255, 18), 0.7))
+        painter.drawLine(QPointF(rect.left() + 4, line_y), QPointF(rect.right() - 4, line_y))
+        endpoint = rect.left() + 4 + (rect.width() - 8) * min(1.0, 0.35 + self._progress * 0.65)
+        painter.setPen(Qt.PenStyle.NoPen)
+        marker = QColor(accent)
+        marker.setAlpha(150)
+        painter.setBrush(marker)
+        painter.drawRect(QRectF(endpoint - 1.5, line_y - 1.5, 3, 3))
+
+        portrait_size = 42.0 * scale
+        portrait = QRectF(rect.left() + 3 + shift, rect.top() + 4 - (portrait_size - 42) / 2, portrait_size, portrait_size)
+        draw_pixmap_cover(painter, portrait, self._portrait)
+        border = QColor(accent)
+        border.setAlpha(76 + int(74 * pulse))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(border, 0.8))
+        painter.drawRect(portrait)
+
+        _draw_pixel_text(
+            painter, QPointF(rect.left() + 55, rect.top() + 8),
+            teacher.name.upper(), scale=1, color=accent,
+        )
+        font = painter.font()
+        font.setPointSize(9)
+        painter.setFont(font)
+        painter.setPen(QColor(theme.FG_DIM))
+        painter.drawText(
+            QRectF(rect.left() + 55, rect.top() + 23, rect.width() - 60, 25),
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+            self._message,
+        )
+        painter.end()
 
 
 def _path_name(path: Path | None) -> str:
@@ -653,6 +779,7 @@ class _LessonNodeGlyph(QFrame):
         self._active = False
         self._hover = False
         self._phase = 0.0
+        self._game_state = "archived" if spec.status == "completed" else "available"
         self._signature_code, self._signature_label = _lesson_signature(spec)
         self.setFixedSize(54, 60)
         self.setAccessibleName(f"复盘节点 {index + 1:02d}")
@@ -674,6 +801,14 @@ class _LessonNodeGlyph(QFrame):
 
     def set_visual_phase(self, phase: float) -> None:
         self._phase = float(phase or 0.0) % 1.0
+        self.update()
+
+    def set_game_state(self, state: str) -> None:
+        self._game_state = state if state in _NODE_STATE_STYLE else "available"
+        self.setAccessibleDescription(
+            f"复盘节点状态: {_NODE_STATE_STYLE[self._game_state][1]}; "
+            f"概念签名 {self._signature_label}; 像素状态标记; {_lesson_meta(self.spec)}"
+        )
         self.update()
 
     def uses_source_port(self) -> bool:
@@ -813,17 +948,14 @@ class _LessonNodeGlyph(QFrame):
         painter.end()
 
     def _paint_pixel_status_marker(self, painter: QPainter, rect: QRectF) -> None:
-        state = self.spec.status
-        current = self._active or state == "current"
+        current = self._active
+        tone = QColor(_NODE_STATE_STYLE[self._game_state][2])
         if current:
-            tone = QColor(theme.ACCENT)
             alpha = 214
-        elif state == "completed":
-            tone = QColor(theme.FG)
+        elif self._game_state in {"verified", "archived"}:
             alpha = 176
         else:
-            tone = QColor(theme.ACCENT_LILAC)
-            alpha = 92 if self._hover else 68
+            alpha = 108 if self._hover else 82
         tone.setAlpha(alpha)
 
         center_x = rect.center().x()
@@ -959,6 +1091,8 @@ class _LessonRouteRow(QFrame):
         self._active = False
         self._hover = False
         self._phase = 0.0
+        self._game_state = "archived" if spec.status == "completed" else "available"
+        self._micro_goal = micro_goal_for(self._game_state).label
         self.setObjectName("LessonRouteRow")
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, False)
         self.setMouseTracking(True)
@@ -998,6 +1132,10 @@ class _LessonRouteRow(QFrame):
         self._progress_label.setVisible(False)
         self._progress_label.setStyleSheet("background: transparent;")
         text_box.addWidget(self._progress_label)
+        self._goal_label = QLabel(f"下一步  {self._micro_goal}")
+        self._goal_label.setWordWrap(False)
+        self._goal_label.setStyleSheet("background: transparent;")
+        text_box.addWidget(self._goal_label)
         body_wrap.addLayout(text_box, 1)
 
         label, _tone = _STATUS_ROW_SPEC.get(spec.status, _STATUS_ROW_SPEC["pending"])
@@ -1067,6 +1205,17 @@ class _LessonRouteRow(QFrame):
         self.setAccessibleDescription(f"后台生成中; {clean_title}; {clean_body}")
         self.update()
 
+    def set_game_state(self, state: str, micro_goal: str = "", support_level: int = 0) -> None:
+        goal = micro_goal_for(state, support_level=support_level)
+        self._game_state = goal.state
+        self._micro_goal = (micro_goal or goal.label).strip()
+        self._goal_label.setText(f"下一步  {self._micro_goal}")
+        self._node.set_game_state(self._game_state)
+        self.setAccessibleDescription(
+            f"{_NODE_STATE_STYLE[self._game_state][0]}; 下一步 {self._micro_goal}; {_lesson_meta(self.spec)}"
+        )
+        self._refresh_style()
+
     def _tooltip_text(self) -> str:
         concepts = ", ".join((getattr(self.spec, "concept_refs", []) or [])[:4])
         meta = _lesson_meta(self.spec)
@@ -1079,7 +1228,7 @@ class _LessonRouteRow(QFrame):
         return f"{status_label}; {_lesson_meta(self.spec)}"
 
     def _refresh_style(self) -> None:
-        status_label, tone = _STATUS_ROW_SPEC.get(self.spec.status, _STATUS_ROW_SPEC["pending"])
+        status_label, status_code, tone = _NODE_STATE_STYLE[self._game_state]
         title_color = theme.FG if self._active else "#E2E6E4"
         meta_color = theme.FG_DIM if self._active else "#757B76"
         self.setStyleSheet(
@@ -1096,7 +1245,13 @@ class _LessonRouteRow(QFrame):
             f"color: {theme.FG_DIM}; background: transparent; "
             f"font-size: 10px; font-family: {theme.FONT_MONO};"
         )
+        self._goal_label.setStyleSheet(
+            f"color: {tone}; background: transparent; font-size: 10px; "
+            f"font-family: {theme.FONT_UI};"
+        )
         self._status_label.setText(status_label)
+        self._status_code.set_text(status_code)
+        self._status_code.set_color(tone)
         status_alpha = "58" if self._active else "30"
         self._status_label.setStyleSheet(
             f"color: {tone}; background: transparent; "
@@ -2019,6 +2174,7 @@ class CurriculumView(QWidget):
         self._config = config
         self._curriculum: Curriculum | None = None
         self._lesson_rows: dict[str, _LessonRouteRow] = {}
+        self._game_states: dict[str, dict] = {}
         self._lesson_cards = self._lesson_rows  # Backward-compatible route alias for older controller code.
         self._active_lesson_id: str | None = None
         self._lesson_error_route: _LessonRepairRoute | None = None
@@ -2198,6 +2354,10 @@ class CurriculumView(QWidget):
         self._progress.setValue(0)
         self._progress.setFormat("0/0")
         topbar.addWidget(self._progress)
+
+        teacher_id = str(self._config.get("teacher_id", "mira")) if self._config else "mira"
+        self._teacher_cue = _TeacherPresenceCue(teacher_id)
+        topbar.addWidget(self._teacher_cue)
 
         self._regen_btn = _CurriculumRegenerateCommandButton("重新编排路线")
         self._regen_btn.setAccessibleName("重新编排路线")
@@ -2416,6 +2576,36 @@ class CurriculumView(QWidget):
         # Step 2h.A: 首次进课程页弹引导蒙层
         self._maybe_show_onboarding()
 
+    def set_game_states(self, states: list[dict]) -> None:
+        self._game_states = {
+            str(row.get("lesson_id") or ""): dict(row)
+            for row in states if row.get("lesson_id")
+        }
+        for lesson_id, row in self._lesson_rows.items():
+            state = self._game_states.get(lesson_id)
+            if state:
+                row.set_game_state(
+                    str(state.get("state") or "available"),
+                    str(state.get("micro_goal") or ""),
+                    int(state.get("support_level") or 0),
+                )
+
+    def update_game_state(self, lesson_id: str, state: dict) -> None:
+        base = lesson_id.split("#", 1)[0]
+        self._game_states[base] = dict(state)
+        row = self._lesson_rows.get(base)
+        if row:
+            row.set_game_state(
+                str(state.get("state") or "available"),
+                str(state.get("micro_goal") or ""),
+                int(state.get("support_level") or 0),
+            )
+
+    def show_teacher_event(self, event: str, message: str = "") -> None:
+        teacher_id = str(self._config.get("teacher_id", "mira")) if self._config else "mira"
+        self._teacher_cue.set_teacher(teacher_id)
+        self._teacher_cue.play_event(event, message)
+
     def _maybe_show_onboarding(self) -> None:
         from .onboarding_overlay import has_seen, OnboardingOverlay
         if has_seen():
@@ -2495,6 +2685,13 @@ class CurriculumView(QWidget):
             row.clicked.connect(self._on_lesson_row_clicked)
             self._sidebar.setItemWidget(item, row)
             self._lesson_rows[spec.id] = row
+            state = self._game_states.get(spec.id)
+            if state:
+                row.set_game_state(
+                    str(state.get("state") or "available"),
+                    str(state.get("micro_goal") or ""),
+                    int(state.get("support_level") or 0),
+                )
         if self._active_lesson_id:
             self._set_active_lesson(self._active_lesson_id)
 
@@ -2622,12 +2819,12 @@ class CurriculumView(QWidget):
         if not spec or not self._curriculum:
             return
         self._set_active_lesson(lesson_id)
-        # 如果详情已缓存, 直接显示; 否则触发外层去生成
+        # 缓存内容先立即显示，再通知 controller 恢复持久状态和导师事件。
         if lesson_id in self._curriculum.details:
             self.show_lesson(lesson_id)
         else:
             self.show_lesson_loading(lesson_id)
-            self.lesson_open_requested.emit(lesson_id)
+        self.lesson_open_requested.emit(lesson_id)
 
     def _set_active_lesson(self, lesson_id: str | None) -> None:
         self._active_lesson_id = lesson_id

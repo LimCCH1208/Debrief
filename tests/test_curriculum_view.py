@@ -151,7 +151,8 @@ def test_curriculum_sidebar_uses_repair_route_rows(monkeypatch) -> None:
         current_row = view._lesson_rows["l2"]
         assert isinstance(current_row, _LessonRouteRow)
         assert current_row.objectName() == "LessonRouteRow"
-        assert current_row._status_label.text() == "当前"
+        assert current_row._status_label.text() == "可开始"
+        assert current_row._goal_label.text() == "下一步  开始这条路径"
         assert not current_row.uses_route_command_scan()
         assert not current_row.uses_lesson_waypoint_lane()
         assert current_row.uses_expanded_lesson_route_surface()
@@ -203,6 +204,53 @@ def test_curriculum_sidebar_uses_repair_route_rows(monkeypatch) -> None:
         assert "rgba(214,232,238,18)" in view._sidebar.styleSheet()
     finally:
         view.close()
+
+
+def test_curriculum_route_reflects_persisted_game_state(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.curriculum_view import CurriculumView
+
+    app = QApplication.instance() or QApplication([])
+    view = CurriculumView()
+    view._curriculum = _sample_curriculum()
+    view.set_game_states([
+        {
+            "lesson_id": "l2",
+            "state": "repairing",
+            "support_level": 2,
+            "micro_goal": "范围已经缩小",
+        }
+    ])
+    view._refresh_sidebar()
+    try:
+        row = view._lesson_rows["l2"]
+        assert row._status_label.text() == "修复中"
+        assert row._status_code._text == "FIX"
+        assert row._goal_label.text() == "下一步  范围已经缩小"
+        assert "下一步 范围已经缩小" in row.accessibleDescription()
+    finally:
+        view.close()
+
+
+def test_teacher_presence_uses_one_shot_motion(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.curriculum_view import _TeacherPresenceCue
+
+    app = QApplication.instance() or QApplication([])
+    cue = _TeacherPresenceCue("rowan")
+    cue.play_event("answer_wrong")
+    try:
+        assert cue._motion == "compress"
+        assert cue.uses_event_driven_motion()
+        assert not cue.uses_continuous_animation()
+        assert cue._animation.state().name == "Running"
+        assert "进度保留" in cue._message
+    finally:
+        cue.close()
 
 
 def test_curriculum_sidebar_route_row_opens_lesson(monkeypatch) -> None:

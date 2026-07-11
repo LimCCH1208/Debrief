@@ -53,7 +53,7 @@ from debrief.ui.settings_dialog import SettingsDialog
 from debrief.ui.thinking_indicator import ThinkingIndicator
 
 
-OUTPUT = Path("tools/test_reports/ui_audit/2026-07-10-pixel-title-pass")
+OUTPUT = Path("tools/test_reports/ui_audit/2026-07-11-gameful-route")
 _RETAINED_WIDGETS: list[QWidget] = []
 
 
@@ -407,6 +407,15 @@ def main() -> None:
 
     curriculum = CurriculumView()
     curriculum.set_curriculum(curriculum_fixture(spec, detail))
+    curriculum.set_game_states([
+        {
+            "lesson_id": spec.id,
+            "state": "repairing",
+            "support_level": 2,
+            "micro_goal": "范围已经缩小",
+        }
+    ])
+    curriculum.show_teacher_event("answer_wrong")
     render(app, curriculum, "01-curriculum-segments.png", (1400, 920), close=False)
     render(app, curriculum, "01b-curriculum-narrow.png", (1040, 760))
 
