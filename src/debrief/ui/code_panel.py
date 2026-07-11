@@ -1883,8 +1883,15 @@ class CodePanel(QWidget):
         title_box.addWidget(self._file_label)
         header_layout.addLayout(title_box, 1)
 
+        self._header_evidence = QFrame()
+        self._header_evidence.setObjectName("CodeHeaderEvidenceIndex")
+        self._header_evidence.setStyleSheet("QFrame#CodeHeaderEvidenceIndex { background: transparent; border: none; }")
+        evidence_layout = QHBoxLayout(self._header_evidence)
+        evidence_layout.setContentsMargins(0, 0, 0, 0)
+        evidence_layout.setSpacing(11)
+
         self._route_strip = _CodeEvidenceRouteStrip()
-        header_layout.addWidget(self._route_strip, 0, Qt.AlignmentFlag.AlignVCenter)
+        evidence_layout.addWidget(self._route_strip, 0, Qt.AlignmentFlag.AlignVCenter)
 
         self._line_metric = QLabel("0 行")
         self._line_metric.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -1902,7 +1909,8 @@ class CodePanel(QWidget):
         self._focus_metric.setMaximumHeight(30)
         self._focus_metric.setStyleSheet(_metric_label_qss(theme.FG))
         for metric in (self._line_metric, self._symbol_metric, self._focus_metric):
-            header_layout.addWidget(metric, 0, Qt.AlignmentFlag.AlignVCenter)
+            evidence_layout.addWidget(metric, 0, Qt.AlignmentFlag.AlignVCenter)
+        header_layout.addWidget(self._header_evidence, 0, Qt.AlignmentFlag.AlignVCenter)
         layout.addWidget(header)
 
         self._splitter = QSplitter(Qt.Orientation.Horizontal, self)
@@ -2204,6 +2212,7 @@ class CodePanel(QWidget):
             return
         self._current_file = path
         self._select_tree_path(path)
+        self._header_evidence.show()
         self._empty_field.hide()
         self._splitter.setMaximumHeight(16777215)
         self._splitter.show()
@@ -2299,6 +2308,7 @@ class CodePanel(QWidget):
     ) -> None:
         self._current_file = None
         self._code.set_source("")
+        self._header_evidence.hide()
         self._empty_field.configure(title, body, source=source, evidence=evidence, next_step=next_step)
         self._empty_field.show()
         self._splitter.hide()

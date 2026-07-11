@@ -55,6 +55,7 @@ def test_code_panel_initial_state_uses_evidence_intake_field(monkeypatch) -> Non
 
     try:
         assert panel._empty_field.isVisible()
+        assert not panel._header_evidence.isVisible()
         assert not panel._splitter.isVisible()
         assert panel._empty_field.accessibleName() == "代码证据接入空状态"
         assert panel._empty_field._status_node.text() == "证据待接入"
@@ -146,6 +147,7 @@ def test_code_panel_project_opens_first_python_file(monkeypatch, tmp_path) -> No
 
     try:
         assert not panel._empty_field.isVisible()
+        assert panel._header_evidence.isVisible()
         assert panel._splitter.isVisible()
         assert panel.current_file_rel() == "app.py"
         assert panel._file_label.text() == "app.py"
