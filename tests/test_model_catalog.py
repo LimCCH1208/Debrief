@@ -8,6 +8,7 @@ from debrief.core.model_catalog import (
     detect_provider,
     discovery_headers,
     models_endpoint,
+    model_display_name,
     parse_model_response,
     runtime_api_base,
     routing_model_name,
@@ -100,6 +101,11 @@ def test_routes_official_and_relay_model_names() -> None:
     assert routing_model_name("relay", "", "anthropic/claude-opus-4-6") == "openai/anthropic/claude-opus-4-6"
     assert runtime_api_base("deepseek", "https://api.deepseek.com/v1") is None
     assert runtime_api_base("relay", "https://relay.example.com/v1") == "https://relay.example.com/v1"
+    assert model_display_name("anthropic/claude-opus-4-6") == "Claude Opus 4.6"
+    assert model_display_name("deepseek/deepseek-v4-pro") == "DeepSeek V4 Pro"
+    assert model_display_name("openai/gpt-5-mini") == "GPT-5 Mini"
+    assert model_display_name("gemini/gemini-3.5-flash") == "Gemini 3.5 Flash"
+    assert model_display_name("openai/custom-recap") == "custom-recap"
 
 
 class _Response:

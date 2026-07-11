@@ -54,8 +54,9 @@ def test_day_summary_dialog_tracks_backend_generation_event(monkeypatch) -> None
     event = {
         "task": "daily_summary",
         "active_index": 2,
-        "title": "DeepSeek 正在生成当日总结",
+        "title": "Claude Opus 4.6 正在生成当日总结",
         "message": "已接收 180 字符，正在整理当天学习主线。",
+        "model": "anthropic/claude-opus-4-6",
         "chars": 180,
         "queue": [{"code": "03", "label": "生成总结", "state": "active"}],
     }
@@ -65,7 +66,7 @@ def test_day_summary_dialog_tracks_backend_generation_event(monkeypatch) -> None
 
     try:
         assert dialog.current_generation_progress() == event
-        assert dialog._summary_state.text() == "DeepSeek / 生成中"
+        assert dialog._summary_state.text() == "Claude Opus 4.6 / 生成中"
         assert dialog._summary_metric._value.text() == "180 字符"
         assert "已接收 180 字符" in dialog._summary.toPlainText()
         assert dialog._day_strip.generation_progress_snapshot() == event

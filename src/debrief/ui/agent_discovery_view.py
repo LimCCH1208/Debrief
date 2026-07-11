@@ -5484,7 +5484,7 @@ class AgentDiscoveryView(QWidget):
             ("02", (("    trace = ", "fg"), ("await ", "kw"), ("agent.read_history", "fn"), ("(project.path)", "fg"))),
             ("03", (("    memory = ", "fg"), ("KnowledgeGraph", "type"), (".from_trace(trace)", "fg"))),
             ("04", (("    gaps = memory.find", "fg"), ("(kind=", "fg"), ("\"knowledge_debt\"", "str"), (")", "fg"))),
-            ("05", (("    lesson = ", "fg"), ("DeepSeek", "type"), (".plan_next_step(memory, gaps)", "fg"))),
+            ("05", (("    lesson = ", "fg"), ("ModelRouter", "type"), (".plan_next_step(memory, gaps)", "fg"))),
             ("06", (("    queue.push", "fn"), ("({", "fg"), ("\"source\"", "str"), (": agent.name, ", "fg"), ("\"review\"", "str"), (": lesson})", "fg"))),
             ("07", (("    return ", "kw"), ("ReviewRoute", "type"), ("(memory=memory, next_lesson=lesson)", "fg"))),
             ("08", (("# developer sees the path, not another black box", "comment"),)),

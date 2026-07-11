@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (
     QDialog, QFrame, QHBoxLayout, QLabel, QPushButton, QTextBrowser, QVBoxLayout, QWidget,
 )
 
+from ..core.model_catalog import model_display_name
 from . import theme
 from .agent_discovery_view import _PixelLabel, _draw_pixel_text, _pixel_text_size
 from .visual_helpers import paint_black_field_lumen, paint_rotating_wire_geometry, paint_twinkling_star_specks
@@ -1445,8 +1446,7 @@ class DaySummaryDialog(QDialog):
         message = str(event.get("message") or title)
         chars = max(0, int(event.get("chars") or 0))
         model = str(event.get("model") or "")
-        provider = "DeepSeek" if "deepseek" in f"{model} {title}".lower() else "模型"
-        self._summary_state.setText(f"{provider} / 生成中")
+        self._summary_state.setText(f"{model_display_name(model)} / 生成中")
         self._summary_metric.set_value(f"{chars} 字符" if chars else "生成中")
         self._sync_metric_accessibility()
         self._summary_error_field.hide()

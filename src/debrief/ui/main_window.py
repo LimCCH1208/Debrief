@@ -53,7 +53,7 @@ class _AppShellRoot(QWidget):
 
     _CODE_LINES = (
         ("00", "review.trace(source='agent', project=memory.path)"),
-        ("01", "queue.next = deepseek.plan(memory.gaps)"),
+        ("01", "queue.next = model_router.plan(memory.gaps)"),
         ("02", "route = knowledge.debt -> lesson -> exercise"),
         ("03", "cursor.emit(line_context, concept_id)"),
     )

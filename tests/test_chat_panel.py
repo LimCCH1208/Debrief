@@ -332,7 +332,7 @@ def test_stream_worker_emits_backend_lifecycle_progress() -> None:
         yield "a" * 60
         yield "b" * 60
 
-    worker = StreamWorker(build_stream)
+    worker = StreamWorker(build_stream, model="anthropic/claude-opus-4-6")
     events: list[dict] = []
     chunks: list[str] = []
     finished: list[str] = []
@@ -345,6 +345,8 @@ def test_stream_worker_emits_backend_lifecycle_progress() -> None:
     assert [event["active_index"] for event in events] == [0, 1, 2, 3]
     assert events[2]["chars"] == 60
     assert events[-1]["chars"] == 120
+    assert all(event["model"] == "anthropic/claude-opus-4-6" for event in events)
+    assert "Claude Opus 4.6" in events[1]["message"]
     assert events[-1]["queue"][-1] == {
         "code": "04",
         "label": "完成复盘",

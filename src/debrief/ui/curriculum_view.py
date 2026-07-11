@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..engine.curriculum_planner import Curriculum, LessonSpec
+from ..core.model_catalog import model_display_name
 from . import theme
 from .agent_discovery_view import _PixelLabel, _draw_pixel_text, _pixel_text_size
 from .lesson_page import LessonPage
@@ -1051,10 +1052,10 @@ class _LessonRouteRow(QFrame):
     def uses_pixel_title_language(self) -> bool:
         return bool(self._title.property("debriefPixelTitle"))
 
-    def set_progress(self, title: str, body: str, status: str = "DeepSeek") -> None:
+    def set_progress(self, title: str, body: str, status: str = "复盘模型") -> None:
         clean_title = (title or "后台生成中").strip()
         clean_body = (body or "").strip()
-        clean_status = (status or "DeepSeek").strip()
+        clean_status = model_display_name(status)
         progress_text = clean_title
         if clean_body:
             progress_text = f"{progress_text} · {_elide_middle(clean_body, 34)}"
@@ -1316,7 +1317,7 @@ class _SidebarSignalStrip(QFrame):
 
 
 class _DeepSeekLiveQueueRail(QFrame):
-    """Live DeepSeek generation queue sourced from backend progress events."""
+    """Live model generation queue sourced from backend progress events."""
 
     _WAITING_ROWS = (
         {"code": "01", "label": "扫描证据", "state": "active"},
@@ -1328,9 +1329,9 @@ class _DeepSeekLiveQueueRail(QFrame):
     def __init__(self, parent=None):
         super().__init__(parent)
         self._entries: list[dict[str, str]] = [row.copy() for row in self._WAITING_ROWS]
-        self._headline = "等待 DeepSeek 生成事件"
+        self._headline = "等待模型生成事件"
         self._detail = "后台进度会实时同步到这里"
-        self._model = "DeepSeek"
+        self._model = "复盘模型"
         self._chars: int | None = None
         self._phase = 0.0
         self._timer = QTimer(self)
@@ -1338,7 +1339,7 @@ class _DeepSeekLiveQueueRail(QFrame):
         self._timer.timeout.connect(self._advance)
         self.setMinimumSize(252, 108)
         self.setMaximumHeight(118)
-        self.setAccessibleName("DeepSeek 实时生成队列")
+        self.setAccessibleName("模型实时生成队列")
         self.setAccessibleDescription("等待后台生成事件")
         self.setStyleSheet("background: transparent;")
 
@@ -1346,6 +1347,9 @@ class _DeepSeekLiveQueueRail(QFrame):
         return QSize(292, 112)
 
     def uses_live_deepseek_queue(self) -> bool:
+        return True
+
+    def uses_live_model_queue(self) -> bool:
         return True
 
     def uses_backend_progress_binding(self) -> bool:
@@ -1379,11 +1383,11 @@ class _DeepSeekLiveQueueRail(QFrame):
         self._phase = float(phase or 0.0) % 1.0
         self.update()
 
-    def set_waiting(self, title: str, body: str, status: str = "DeepSeek") -> None:
+    def set_waiting(self, title: str, body: str, status: str = "复盘模型") -> None:
         self._entries = [row.copy() for row in self._WAITING_ROWS]
-        self._headline = (title or "等待 DeepSeek 生成事件").strip()
+        self._headline = (title or "等待模型生成事件").strip()
         self._detail = (body or "后台进度会实时同步到这里").strip()
-        self._model = (status or "DeepSeek").strip()
+        self._model = model_display_name(status)
         self._chars = None
         self._sync_accessibility()
         self.update()
@@ -1405,10 +1409,10 @@ class _DeepSeekLiveQueueRail(QFrame):
             rows.append({"code": "01", "label": str(event.get("title") or "生成"), "state": "active"})
         self._entries = rows
         self._headline = str(
-            event.get("title") or event.get("stage_label") or "DeepSeek 正在生成"
+            event.get("title") or event.get("stage_label") or "复盘模型正在生成"
         ).strip()
         self._detail = str(event.get("message") or "").strip()
-        self._model = str(event.get("model") or "DeepSeek").strip()
+        self._model = model_display_name(str(event.get("model") or ""))
         try:
             self._chars = int(event["chars"]) if "chars" in event else None
         except (TypeError, ValueError):
@@ -1588,7 +1592,7 @@ class _SidebarStateField(QFrame):
         self,
         title: str,
         body: str,
-        status: str = "DeepSeek",
+        status: str = "复盘模型",
         event: dict | object | None = None,
     ) -> None:
         clean_title = (title or "").strip()
@@ -2303,7 +2307,7 @@ class CurriculumView(QWidget):
                 row.set_progress(
                     str(event.get("title") or event.get("stage_label") or "后台生成中"),
                     str(event.get("message") or ""),
-                    str(event.get("model") or "DeepSeek"),
+                    str(event.get("model") or "复盘模型"),
                 )
             if lesson_id != self._active_lesson_id:
                 return
@@ -2313,7 +2317,7 @@ class CurriculumView(QWidget):
                 widget.set_progress(
                     str(event.get("title") or "debrief 正在编排复盘路线"),
                     str(event.get("message") or ""),
-                    "DeepSeek",
+                    str(event.get("model") or "复盘模型"),
                     event=event,
                 )
         self._lesson_page.apply_generation_progress(event)

@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (
 )
 
 from . import theme
+from ..core.model_catalog import model_display_name
 from .agent_discovery_view import _PixelLabel, _draw_pixel_text, _pixel_text_size
 from .explanation_card import ExplanationField
 from .visual_helpers import (
@@ -36,9 +37,10 @@ class StreamWorker(QObject):
 
     _STAGES = ("整理上下文", "连接模型", "接收回复", "完成复盘")
 
-    def __init__(self, build_stream: Callable):
+    def __init__(self, build_stream: Callable, model: str = ""):
         super().__init__()
         self._build = build_stream
+        self._model = str(model or "").strip()
         self._chars = 0
         self._reported_chars = 0
 
@@ -58,13 +60,14 @@ class StreamWorker(QObject):
                 state = "pending"
             queue.append({"code": f"{index + 1:02d}", "label": label, "state": state})
         title = self._STAGES[active_index]
-        message = "DeepSeek 流式连接中"
+        display_model = model_display_name(self._model)
+        message = f"{display_model} 流式连接中"
         if active_index == 2:
             message = f"已接收 {self._chars} 字符"
         elif active_index == 3:
             message = f"回复完成，共 {self._chars} 字符"
         elif error:
-            message = "DeepSeek 连接中断"
+            message = f"{display_model} 连接中断"
         self.progress.emit(
             {
                 "task": "chat_replay",
@@ -72,6 +75,7 @@ class StreamWorker(QObject):
                 "title": title,
                 "message": message,
                 "chars": self._chars,
+                "model": self._model,
                 "queue": queue,
             }
         )
@@ -1370,7 +1374,7 @@ class _ChatReplayTrace(QWidget):
             self._chars = 0
         self._mode = "error" if any(row["state"] == "error" for row in rows) else "running"
         self.setAccessibleDescription(
-            f"DeepSeek 实时复盘队列: 第 {self._active_index + 1} 阶段; {self._chars} 字符; 事件 {self._queue_revision}"
+            f"实时复盘队列: 第 {self._active_index + 1} 阶段; {self._chars} 字符; 事件 {self._queue_revision}"
         )
         self.update()
 
@@ -1585,7 +1589,9 @@ class _ChatReplaySignal(QFrame):
             return
         self._generation_progress = dict(event)
         title = str(event.get("title") or "复盘生成中")
-        message = str(event.get("message") or "DeepSeek 正在处理当前复盘")
+        model = str(event.get("model") or "").strip()
+        display_model = model_display_name(model)
+        message = str(event.get("message") or f"{display_model} 正在处理当前复盘")
         chars = int(event.get("chars") or 0)
         self._mode = "error" if any(
             isinstance(row, dict) and row.get("state") == "error"
@@ -1593,7 +1599,7 @@ class _ChatReplaySignal(QFrame):
         ) else "running"
         self._title_label.setText(title)
         self._detail_label.setText(message)
-        self._meta_label.setText(f"DeepSeek 实时事件 · {chars} 字符")
+        self._meta_label.setText(f"{display_model} 实时事件 · {chars} 字符")
         self.setAccessibleDescription(f"{title}: {message}")
         self._trace.set_progress(event)
         self._trace.set_state(self._mode, self._phase)
@@ -2318,13 +2324,13 @@ class ChatPanel(QWidget):
         self._stream_mode = mode
 
     # ---------- 启动 worker ----------
-    def start_stream(self, build_stream: Callable) -> None:
+    def start_stream(self, build_stream: Callable, *, model: str = "") -> None:
         """启动后台流式调用。build_stream() 必须返回 async generator。"""
         if self._thread is not None:
             return  # 简化：一次只跑一个
         self.append_assistant_start()
         self._thread = QThread()
-        self._worker = StreamWorker(build_stream)
+        self._worker = StreamWorker(build_stream, model=model)
         self._worker.moveToThread(self._thread)
         self._thread.started.connect(self._worker.run)
         self._worker.progress.connect(self.apply_stream_progress)

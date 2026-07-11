@@ -263,7 +263,7 @@ class CurriculumController:
         message = str(event.get("message") or "").strip()
         model = str(event.get("model") or "").strip()
         if title or message:
-            prefix = "DeepSeek"
+            prefix = "模型任务"
             if task == "skeleton":
                 prefix = "复盘路线"
             elif task == "lesson_detail":

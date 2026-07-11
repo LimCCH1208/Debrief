@@ -86,13 +86,13 @@ def test_thinking_indicator_queue_tracks_backend_progress(monkeypatch) -> None:
     event = {
         "task": "lesson_detail",
         "active_index": 2,
-        "title": "DeepSeek 正在生成节点内容",
+        "title": "Claude Opus 4.6 正在生成节点内容",
         "message": "已接收 1200 字符，正在拼接节点说明、证据引用和练习。",
-        "model": "deepseek/deepseek-v4-pro",
+        "model": "anthropic/claude-opus-4-6",
         "chars": 1200,
         "queue": [
             {"code": "01", "label": "读取证据", "state": "done"},
-            {"code": "02", "label": "连接 DeepSeek", "state": "done"},
+            {"code": "02", "label": "连接模型", "state": "done"},
             {"code": "03", "label": "生成节点", "state": "active"},
             {"code": "04", "label": "解析缓存", "state": "pending"},
         ],
@@ -117,7 +117,7 @@ def test_thinking_indicator_queue_tracks_backend_progress(monkeypatch) -> None:
             "chars": 1200,
         }
         assert indicator._stage_rail._active_index == 2
-        assert indicator._stage_rail._stages == ["读取证据", "连接 DeepSeek", "生成节点", "解析缓存"]
+        assert indicator._stage_rail._stages == ["读取证据", "连接模型", "生成节点", "解析缓存"]
         assert indicator._stage_rail.isHidden()
         assert indicator.current_generation_progress()["chars"] == 1200
         assert "已接收 1200 字符" in indicator.accessibleDescription()
@@ -129,7 +129,7 @@ def test_thinking_indicator_queue_tracks_backend_progress(monkeypatch) -> None:
             "chars": 1800,
             "queue": [
                 {"code": "01", "label": "读取证据", "state": "done"},
-                {"code": "02", "label": "连接 DeepSeek", "state": "done"},
+                {"code": "02", "label": "连接模型", "state": "done"},
                 {"code": "03", "label": "生成节点", "state": "done"},
                 {"code": "04", "label": "解析缓存", "state": "active"},
             ],

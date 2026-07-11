@@ -162,7 +162,7 @@ class ChatController:
         def build_stream():
             return router.ask_with_messages(messages)
 
-        mw._chat_panel.start_stream(build_stream)
+        mw._chat_panel.start_stream(build_stream, model=router.config.model)
 
     # ===================== Step 2m: 段落 inline review 短复盘 =====================
 

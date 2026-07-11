@@ -10,6 +10,7 @@ from typing import Callable
 from loguru import logger
 
 from ..core.llm_router import LLMRouter
+from ..core.model_catalog import model_display_name
 
 
 ProgressCallback = Callable[[dict], None]
@@ -94,6 +95,7 @@ async def generate_summary(
     if not msgs:
         return ""
     model = str(getattr(getattr(router, "config", None), "model", "") or "")
+    display_model = model_display_name(model)
     _emit_progress(
         progress,
         active_index=0,
@@ -105,7 +107,7 @@ async def generate_summary(
         progress,
         active_index=1,
         title="正在连接总结模型",
-        message="等待 DeepSeek 返回当日复盘总结。",
+        message=f"等待 {display_model} 返回当日复盘总结。",
         model=model,
     )
     out: list[str] = []
@@ -117,7 +119,7 @@ async def generate_summary(
             _emit_progress(
                 progress,
                 active_index=2,
-                title="DeepSeek 正在生成当日总结",
+                title=f"{display_model} 正在生成当日总结",
                 message=f"已接收 {total_chars} 字符，正在整理当天学习主线。",
                 model=model,
                 chars=total_chars,

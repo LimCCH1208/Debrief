@@ -244,6 +244,7 @@ def test_curriculum_sidebar_state_fields(monkeypatch) -> None:
         assert isinstance(generating_state._live_queue, _DeepSeekLiveQueueRail)
         assert generating_state._live_queue.isVisible()
         assert generating_state._live_queue.uses_live_deepseek_queue()
+        assert generating_state._live_queue.uses_live_model_queue()
         assert generating_state._live_queue.uses_backend_progress_binding()
         assert generating_state._live_queue.uses_twinkling_star_specks()
         assert generating_state._live_queue.uses_rotating_wire_geometry()
@@ -275,13 +276,13 @@ def test_curriculum_generation_progress_updates_live_queue(monkeypatch) -> None:
     try:
         event = {
             "task": "skeleton",
-            "title": "DeepSeek 正在返回复盘路线",
+            "title": "Claude Opus 4.6 正在返回复盘路线",
             "message": "已接收 1420 字符, 正在拼接 lesson JSON。",
-            "model": "deepseek/deepseek-v4-flash",
+            "model": "anthropic/claude-opus-4-6",
             "chars": 1420,
             "queue": [
                 {"code": "01", "label": "扫描证据", "state": "done"},
-                {"code": "02", "label": "连接 DeepSeek", "state": "done"},
+                {"code": "02", "label": "连接模型", "state": "done"},
                 {"code": "03", "label": "接收路线", "state": "active"},
                 {"code": "04", "label": "解析缓存", "state": "pending"},
             ],
@@ -291,7 +292,7 @@ def test_curriculum_generation_progress_updates_live_queue(monkeypatch) -> None:
 
         state = view._sidebar.itemWidget(view._sidebar.item(0))
         assert isinstance(state, _SidebarStateField)
-        assert state.accessibleName() == "DeepSeek 正在返回复盘路线"
+        assert state.accessibleName() == "Claude Opus 4.6 正在返回复盘路线"
         queue = state._live_queue
         assert isinstance(queue, _DeepSeekLiveQueueRail)
         assert queue._entries[2]["state"] == "active"
@@ -299,8 +300,8 @@ def test_curriculum_generation_progress_updates_live_queue(monkeypatch) -> None:
         assert state.uses_calm_task_console()
         assert queue.uses_quiet_generation_workspace()
         assert queue.uses_calm_task_console()
-        assert "deepseek/deepseek-v4-flash" in queue.accessibleDescription()
-        assert "DeepSeek 正在返回复盘路线" in queue.accessibleDescription()
+        assert "Claude Opus 4.6" in queue.accessibleDescription()
+        assert "Claude Opus 4.6 正在返回复盘路线" in queue.accessibleDescription()
         assert "1420 字符" in queue.accessibleDescription()
     finally:
         view.close()

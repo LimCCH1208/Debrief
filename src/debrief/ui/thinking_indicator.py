@@ -1,6 +1,6 @@
 """通用「AI 思考中」指示器 — 生成链路 + 计时 + 阶段性提示.
 
-用于慢调用场景 (DeepSeek v4-pro 推理一次要几十秒到几分钟):
+用于课程生成、节点解释和判分等慢模型调用场景:
 - 课程骨架生成 (~3-5 min)
 - 单节课详情生成 (~1-2 min)
 - 例题判分 (~30-60s)
@@ -23,6 +23,7 @@ from PySide6.QtWidgets import (
 )
 
 from . import theme
+from ..core.model_catalog import model_display_name
 from .agent_discovery_view import _PixelLabel, _draw_pixel_text, _pixel_text_size
 
 
@@ -43,20 +44,20 @@ _SIGNAL_AXES = (
 PRESETS = {
     "skeleton": {
         "title": "debrief 正在编排复盘路线",
-        "subtitle": "扫描项目证据，按概念依赖、代码入口和练习验证组织路线。走 v4-flash，约 30-90 秒。",
+        "subtitle": "扫描项目证据，按概念依赖、代码入口和练习验证组织路线。耗时取决于所选模型。",
         "scores": {"path": 5, "concept": 4, "test": 2, "arch": 4, "dep": 3},
         "stages": ["读项目", "排概念", "成路线", "校验"],
         "tips": [
             (0,  "正在读取项目文件树和入口代码证据..."),
             (15, "在计算每个复盘节点的概念依赖，排出可回看的顺序..."),
             (40, "在拼依赖图, 按你项目用到的概念展开..."),
-            (80, "复杂项目偶尔会到 1-2 分钟; 如果 flash 解不出, 会自动 fallback 到 v4-pro 兜底"),
-            (150, "已经 2.5 分钟, 在尝试 v4-pro fallback..."),
+            (80, "复杂项目偶尔会到 1-2 分钟，模型仍在整理完整路线"),
+            (150, "已经 2.5 分钟，可以继续等待或稍后重试"),
         ],
     },
     "lesson_detail": {
         "title": "debrief 正在生成复盘节点",
-        "subtitle": "v4-pro 在深推理 — 生成复盘节点说明 + 出例题 + 检查概念没越级. 大约 1-2 分钟.",
+        "subtitle": "所选模型正在生成复盘节点说明、练习和概念边界检查，通常需要 1-2 分钟。",
         "scores": {"path": 3, "concept": 5, "test": 4, "arch": 3, "dep": 2},
         "stages": ["读证据", "成节点", "出练习", "校验"],
         "tips": [
@@ -69,7 +70,7 @@ PRESETS = {
     },
     "grade": {
         "title": "debrief 正在校验你的答案",
-        "subtitle": "对照你的回答和预期结果，生成可复盘的反馈。走 flash，通常 5-15 秒。",
+        "subtitle": "对照你的回答和预期结果，生成可复盘的反馈，通常需要 5-15 秒。",
         "scores": {"path": 1, "concept": 3, "test": 5, "arch": 1, "dep": 1},
         "stages": ["读答案", "对预期", "给反馈"],
         "tips": [
@@ -424,7 +425,13 @@ class _GenerationSignalCore(QFrame):
         }
         self.update()
 
-    def set_realtime_queue(self, rows: list[dict] | tuple[dict, ...], *, chars: int | None = None) -> None:
+    def set_realtime_queue(
+        self,
+        rows: list[dict] | tuple[dict, ...],
+        *,
+        chars: int | None = None,
+        model: str = "",
+    ) -> None:
         normalized: list[dict[str, str]] = []
         for index, row in enumerate(list(rows or [])[:5]):
             if not isinstance(row, dict):
@@ -452,8 +459,9 @@ class _GenerationSignalCore(QFrame):
         self._queue_active_code = active["code"] if active else ""
         if normalized:
             label = active["label"] if active else normalized[0]["label"]
+            display_model = model_display_name(model)
             self.setAccessibleDescription(
-                f"DeepSeek 实时队列: {label}; {self._queue_chars} chars; event {self._queue_revision:02d}"
+                f"{display_model} 实时队列: {label}; {self._queue_chars} chars; event {self._queue_revision:02d}"
             )
         self.update()
 
@@ -1042,7 +1050,7 @@ class ThinkingIndicator(QFrame):
             self._title_label.setText(title)
         if model:
             suffix = f" · {chars} chars" if isinstance(chars, int) and chars > 0 else ""
-            self._subtitle_label.setText(f"{model}{suffix}")
+            self._subtitle_label.setText(f"{model_display_name(model)}{suffix}")
         if message:
             self._live_tip = message
             self._tip_label.setText(message)
@@ -1050,6 +1058,7 @@ class ThinkingIndicator(QFrame):
             self._signal_core.set_realtime_queue(
                 queue,
                 chars=chars if isinstance(chars, int) else None,
+                model=model,
             )
             labels = [
                 str(row.get("label") or "").strip()
@@ -1069,7 +1078,7 @@ class ThinkingIndicator(QFrame):
                 self._manual_stage_index = None
         self._update_stage_rail()
         self.update()
-        accessible = title or "DeepSeek 后台进度"
+        accessible = title or f"{model_display_name(model)} 后台进度"
         if message:
             accessible = f"{accessible}; {message}"
         self.setAccessibleDescription(accessible)

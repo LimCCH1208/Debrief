@@ -603,6 +603,26 @@ def main() -> None:
     )
     render(app, thinking, "09-generation-progress.png", (860, 560))
 
+    external_thinking = ThinkingIndicator()
+    external_thinking.start("lesson_detail")
+    external_thinking.apply_generation_progress(
+        {
+            "task": "lesson_detail",
+            "active_index": 2,
+            "title": "Claude Opus 4.6 正在生成复盘节点",
+            "message": "已接收 1200 字符，正在校验代码证据与练习入口。",
+            "model": "anthropic/claude-opus-4-6",
+            "chars": 1200,
+            "queue": [
+                {"code": "01", "label": "读取证据", "state": "done"},
+                {"code": "02", "label": "连接模型", "state": "done"},
+                {"code": "03", "label": "生成节点", "state": "active"},
+                {"code": "04", "label": "校验入口", "state": "pending"},
+            ],
+        }
+    )
+    render(app, external_thinking, "09b-generation-progress-external.png", (860, 560))
+
     placeholder = ExercisePlaceholder()
     render(app, placeholder, "10-practice-empty.png", (980, 620), close=False)
     render(app, placeholder, "10b-practice-empty-narrow.png", (680, 520))
@@ -775,9 +795,32 @@ def main() -> None:
     render(app, chat_generating, "30-chat-generating.png", (820, 720), retain=True)
     render(app, chat_generating, "30b-chat-generating-narrow.png", (560, 720))
 
+    external_chat_generating = ChatPanel()
+    external_chat_generating.set_current_context(
+        "src/debrief/app/workers.py", 144, "progress=self.progress.emit"
+    )
+    external_chat_generating.append_assistant_start()
+    external_chat_generating.apply_stream_progress(
+        {
+            "task": "chat_replay",
+            "active_index": 2,
+            "title": "接收回复",
+            "message": "已接收 384 字符",
+            "model": "anthropic/claude-opus-4-6",
+            "chars": 384,
+            "queue": [
+                {"code": "01", "label": "整理上下文", "state": "done"},
+                {"code": "02", "label": "连接模型", "state": "done"},
+                {"code": "03", "label": "接收回复", "state": "active"},
+                {"code": "04", "label": "完成复盘", "state": "pending"},
+            ],
+        }
+    )
+    render(app, external_chat_generating, "30c-chat-generating-external.png", (820, 720))
+
     chat_error = ChatPanel()
     chat_error.set_current_context("src/debrief/app/workers.py", 144, "progress=self.progress.emit")
-    chat_error.append_error("DeepSeek 连接中断，当前代码证据与复盘上下文已经保留。")
+    chat_error.append_error("模型连接中断，当前代码证据与复盘上下文已经保留。")
     render(app, chat_error, "31-chat-recovery.png", (820, 720), retain=True)
     render(app, chat_error, "31b-chat-recovery-narrow.png", (560, 720))
 

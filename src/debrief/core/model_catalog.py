@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import re
 from typing import Any, Mapping
 from urllib.parse import urlparse
 
@@ -128,6 +129,30 @@ def runtime_api_base(provider_id: str, api_base: str) -> str | None:
     if provider.id != "relay" and base == provider.default_base.rstrip("/"):
         return None
     return base or None
+
+
+def model_display_name(model: str) -> str:
+    """Turn a LiteLLM route into a compact user-facing model name."""
+    raw = (model or "").strip().rsplit("/", 1)[-1]
+    if not raw:
+        return "复盘模型"
+    lowered = raw.lower()
+    claude = re.fullmatch(r"claude-(opus|sonnet|haiku)-(\d+)-(\d+)", lowered)
+    if claude:
+        return f"Claude {claude.group(1).title()} {claude.group(2)}.{claude.group(3)}"
+    deepseek = re.fullmatch(r"deepseek-(v?\d+(?:\.\d+)?)-(.*)", lowered)
+    if deepseek:
+        version = deepseek.group(1).upper()
+        return f"DeepSeek {version} {deepseek.group(2).replace('-', ' ').title()}".strip()
+    gpt = re.fullmatch(r"gpt-(\d+(?:\.\d+)?)(?:-(.*))?", lowered)
+    if gpt:
+        suffix = f" {gpt.group(2).replace('-', ' ').title()}" if gpt.group(2) else ""
+        return f"GPT-{gpt.group(1)}{suffix}"
+    gemini = re.fullmatch(r"gemini-(\d+(?:\.\d+)?)(?:-(.*))?", lowered)
+    if gemini:
+        suffix = f" {gemini.group(2).replace('-', ' ').title()}" if gemini.group(2) else ""
+        return f"Gemini {gemini.group(1)}{suffix}"
+    return raw
 
 
 _NON_TEXT_MODEL_MARKERS = (

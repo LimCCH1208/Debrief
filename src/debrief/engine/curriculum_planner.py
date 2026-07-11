@@ -21,6 +21,7 @@ from typing import Callable
 from loguru import logger
 
 from ..core.llm_router import LLMRouter
+from ..core.model_catalog import model_display_name
 from . import debrief_prompter
 
 
@@ -78,11 +79,17 @@ FAST_MODEL = "deepseek/deepseek-v4-flash"
 ProgressCallback = Callable[[dict], None]
 
 _PROGRESS_QUEUE_LABELS = {
-    "skeleton": ("扫描证据", "连接 DeepSeek", "接收路线", "解析缓存"),
-    "lesson_detail": ("读取证据", "连接 DeepSeek", "生成节点", "解析缓存"),
-    "grade": ("读取答案", "DeepSeek 判分", "解析反馈"),
-    "retry": ("读取错题", "DeepSeek 出题", "写回练习"),
+    "skeleton": ("扫描证据", "连接模型", "接收路线", "解析缓存"),
+    "lesson_detail": ("读取证据", "连接模型", "生成节点", "解析缓存"),
+    "grade": ("读取答案", "模型判分", "解析反馈"),
+    "retry": ("读取错题", "模型出题", "写回练习"),
 }
+
+
+def _fast_model_for(router: LLMRouter) -> str:
+    """Use the DeepSeek fast lane only when the selected route is DeepSeek."""
+    configured = str(router.config.model or "").strip()
+    return FAST_MODEL if configured.startswith("deepseek/") else configured
 
 
 def _queue_snapshot(task: str, active_index: int) -> list[dict[str, str]]:
@@ -465,12 +472,13 @@ async def _try_skeleton_one(
 ) -> tuple[dict | None, str]:
     """单次 LLM 调用 + JSON 解析. 返回 (parsed_dict_or_None, raw_text)."""
     chunks: list[str] = []
+    display_model = model_display_name(model)
     _emit_progress(
         progress,
         task="skeleton",
         active_index=1,
-        title="正在连接 DeepSeek 路线模型",
-        message=f"{model} 已收到复盘路线 prompt，等待流式输出。",
+        title=f"正在连接 {display_model}",
+        message=f"{display_model} 已收到复盘路线请求，等待流式输出。",
         model=model,
     )
     total_chars = 0
@@ -489,7 +497,7 @@ async def _try_skeleton_one(
                     progress,
                     task="skeleton",
                     active_index=2,
-                    title="DeepSeek 正在返回复盘路线",
+                    title=f"{display_model} 正在返回复盘路线",
                     message=f"已接收 {total_chars} 字符, 正在拼接 lesson JSON。",
                     model=model,
                     chars=total_chars,
@@ -503,7 +511,7 @@ async def _try_skeleton_one(
         task="skeleton",
         active_index=3,
         title="正在解析复盘路线 JSON",
-        message=f"DeepSeek 输出完成, 共 {len(raw)} 字符, 正在校验 lesson 结构。",
+        message=f"{display_model} 输出完成，共 {len(raw)} 字符，正在校验节点结构。",
         model=model,
         chars=len(raw),
     )
@@ -555,21 +563,24 @@ async def generate_skeleton(
         cross_project_mastered_block=cross_block,
     )
 
-    # Try 1: FAST_MODEL (v4-flash)
-    data, raw = await _try_skeleton_one(router, prompt, FAST_MODEL, 16000, progress)
+    primary_model = _fast_model_for(router)
+    data, raw = await _try_skeleton_one(router, prompt, primary_model, 16000, progress)
     if data is None:
-        _dump_raw_for_debug("skeleton_flash", FAST_MODEL, raw)
-        logger.warning("skeleton flash 拿不到合法 JSON ({}字), 尝试 fallback 到 {}",
+        _dump_raw_for_debug("skeleton_primary", primary_model, raw)
+        if primary_model == router.config.model:
+            logger.error("selected model returned invalid skeleton JSON ({} chars)", len(raw))
+            return None
+        logger.warning("skeleton fast model returned invalid JSON ({} chars), fallback to {}",
                        len(raw), router.config.model)
+        fallback_name = model_display_name(router.config.model)
         _emit_progress(
             progress,
             task="skeleton",
             active_index=1,
-            title="正在切换 DeepSeek 兜底模型",
-            message=f"flash 输出未通过 JSON 校验, 改用 {router.config.model} 重试。",
+            title=f"正在切换 {fallback_name}",
+            message=f"快速模型输出未通过 JSON 校验，改用 {fallback_name} 重试。",
             model=router.config.model,
         )
-        # Try 2: config.model (v4-pro) — 同样的 prompt, 更聪明的模型, 同样的质量铁律
         data, raw2 = await _try_skeleton_one(router, prompt, router.config.model, 16000, progress)
         if data is None:
             _dump_raw_for_debug("skeleton_pro_fallback", router.config.model, raw2)
@@ -737,12 +748,13 @@ async def generate_lesson_detail(
     user_msg = prompt + "\n\n【lesson 涉及的真实代码片段】\n" + ("\n\n".join(code_snippets) or "(无)")
 
     chunks: list[str] = []
+    display_model = model_display_name(router.config.model)
     _emit_progress(
         progress,
         task="lesson_detail",
         active_index=1,
-        title="正在连接 DeepSeek 复盘模型",
-        message=f"{router.config.model} 正在准备 {spec.title} 的节点说明和练习。",
+        title=f"正在连接 {display_model}",
+        message=f"{display_model} 正在准备 {spec.title} 的节点说明和练习。",
         model=router.config.model,
         lesson_id=lesson_id,
     )
@@ -762,7 +774,7 @@ async def generate_lesson_detail(
                     progress,
                     task="lesson_detail",
                     active_index=2,
-                    title="DeepSeek 正在生成节点内容",
+                    title=f"{display_model} 正在生成节点内容",
                     message=f"已接收 {total_chars} 字符，正在拼接节点说明、证据引用和练习。",
                     model=router.config.model,
                     chars=total_chars,
@@ -778,7 +790,7 @@ async def generate_lesson_detail(
         task="lesson_detail",
         active_index=3,
         title="正在解析节点 JSON",
-        message=f"DeepSeek 输出完成，共 {len(raw)} 字符，正在校验节点说明和练习结构。",
+        message=f"{display_model} 输出完成，共 {len(raw)} 字符，正在校验节点说明和练习结构。",
         model=router.config.model,
         chars=len(raw),
         lesson_id=lesson_id,
@@ -867,12 +879,13 @@ async def _try_retry_one(
     """单次 LLM 调用 + JSON 解析. model=None 走 router 默认 (config.model)."""
     chunks: list[str] = []
     active_model = model or router.config.model
+    display_model = model_display_name(active_model)
     _emit_progress(
         progress,
         task="retry",
         active_index=1,
-        title="正在连接 DeepSeek 出题模型",
-        message=f"{active_model} 正在根据错题生成同型新题。",
+        title=f"正在连接 {display_model}",
+        message=f"{display_model} 正在根据错题生成同型新题。",
         model=active_model,
         lesson_id=lesson_id,
     )
@@ -896,7 +909,7 @@ async def _try_retry_one(
                     progress,
                     task="retry",
                     active_index=1,
-                    title="DeepSeek 正在生成新题",
+                    title=f"{display_model} 正在生成新题",
                     message=f"已接收 {total_chars} 字符, 正在等待完整练习 JSON。",
                     model=active_model,
                     chars=total_chars,
@@ -911,7 +924,7 @@ async def _try_retry_one(
         task="retry",
         active_index=2,
         title="正在解析新题 JSON",
-        message=f"DeepSeek 输出完成, 共 {len(raw)} 字符, 正在写入练习队列。",
+        message=f"{display_model} 输出完成，共 {len(raw)} 字符，正在写入练习队列。",
         model=active_model,
         chars=len(raw),
         lesson_id=lesson_id,
@@ -978,21 +991,24 @@ async def generate_retry_exercise(
         taught_so_far_block=taught_so_far_block,
     )
 
-    # Try 1: FAST_MODEL (v4-flash) — 重试出题不需要顶配 reasoning
-    data, raw = await _try_retry_one(router, prompt, FAST_MODEL, 3000, progress, lesson_id)
+    primary_model = _fast_model_for(router)
+    data, raw = await _try_retry_one(router, prompt, primary_model, 3000, progress, lesson_id)
     if not data or "type" not in data:
-        _dump_raw_for_debug("retry_flash", FAST_MODEL, raw)
-        logger.warning("retry exercise flash 拿不到合法 JSON, 尝试 fallback")
+        _dump_raw_for_debug("retry_primary", primary_model, raw)
+        if primary_model == router.config.model:
+            logger.error("selected model returned invalid retry exercise JSON")
+            return None
+        logger.warning("retry exercise fast model returned invalid JSON, trying fallback")
+        fallback_name = model_display_name(router.config.model)
         _emit_progress(
             progress,
             task="retry",
             active_index=1,
-            title="正在切换 DeepSeek 兜底出题",
-            message=f"flash 新题 JSON 未通过校验, 改用 {router.config.model} 重试。",
+            title=f"正在切换 {fallback_name}",
+            message=f"快速模型的新题 JSON 未通过校验，改用 {fallback_name} 重试。",
             model=router.config.model,
             lesson_id=lesson_id,
         )
-        # Try 2: config.model (v4-pro) 兜底
         data, raw2 = await _try_retry_one(router, prompt, None, 3000, progress, lesson_id)
         if not data or "type" not in data:
             _dump_raw_for_debug("retry_pro_fallback", router.config.model, raw2)
@@ -1099,7 +1115,7 @@ async def grade_exercise(
             task="grade",
             active_index=2,
             title="本地判分已命中",
-            message="答案与预期输出完全一致, 不需要请求 DeepSeek。",
+            message="答案与预期输出完全一致，不需要请求远程模型。",
         )
         return "correct", "完全正确, 你猜对了!"
     # 中文 IME 标点检测: 如果用户答案归一化后跟期望相等 = 仅差在中文标点。
@@ -1113,7 +1129,7 @@ async def grade_exercise(
             task="grade",
             active_index=2,
             title="本地标点检查已命中",
-            message=f"发现 {problems}, 不需要请求 DeepSeek。",
+            message=f"发现 {problems}，不需要请求远程模型。",
         )
         return "wrong", (
             f"思路对了, 但你用了中文标点 {problems} -- 真实 Python 代码里这些会让解释器报 "
@@ -1126,20 +1142,22 @@ async def grade_exercise(
         user_answer=ua,
     )
     chunks: list[str] = []
+    grade_model = _fast_model_for(router)
+    display_model = model_display_name(grade_model)
     _emit_progress(
         progress,
         task="grade",
         active_index=1,
-        title="正在连接 DeepSeek 判分模型",
-        message=f"{FAST_MODEL} 正在对照预期输出判断答案。",
-        model=FAST_MODEL,
+        title=f"正在连接 {display_model}",
+        message=f"{display_model} 正在对照预期输出判断答案。",
+        model=grade_model,
     )
     total_chars = 0
     try:
-        # 判分简单, 走 flash, 用户提交答案 30s 内就能看反馈
+        # DeepSeek 路由走快速模型；其他供应商保持用户选择的模型。
         async for c in router.ask_with_messages(
             [{"role": "user", "content": prompt}],
-            model=FAST_MODEL,
+            model=grade_model,
             temperature=0.2,
             max_tokens=2000,
             json_mode=True,
@@ -1151,9 +1169,9 @@ async def grade_exercise(
                     progress,
                     task="grade",
                     active_index=1,
-                    title="DeepSeek 正在返回判分反馈",
+                    title=f"{display_model} 正在返回判分反馈",
                     message=f"已接收 {total_chars} 字符, 等待完整 feedback JSON。",
-                    model=FAST_MODEL,
+                    model=grade_model,
                     chars=total_chars,
                 )
     except Exception as e:
@@ -1166,8 +1184,8 @@ async def grade_exercise(
         task="grade",
         active_index=2,
         title="正在解析判分反馈",
-        message=f"DeepSeek 输出完成, 共 {len(raw)} 字符。",
-        model=FAST_MODEL,
+        message=f"{display_model} 输出完成，共 {len(raw)} 字符。",
+        model=grade_model,
         chars=len(raw),
     )
     data = _extract_json(raw)
