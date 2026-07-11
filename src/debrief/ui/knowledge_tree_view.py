@@ -191,6 +191,27 @@ def _paint_source_port(
     )
 
 
+def _paint_open_signal_node(
+    painter: QPainter,
+    center: QPointF,
+    *,
+    tone: str | QColor = theme.FG,
+    active: bool = False,
+    size: float | None = None,
+) -> None:
+    node_size = size if size is not None else (3.4 if active else 2.4)
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(_alpha(tone, 174 if active else 78))
+    painter.drawRect(
+        QRectF(
+            center.x() - node_size / 2,
+            center.y() - node_size / 2,
+            node_size,
+            node_size,
+        )
+    )
+
+
 def _shorten(text: object, limit: int) -> str:
     value = str(text or "")
     if len(value) <= limit:
@@ -1316,6 +1337,9 @@ class _KnowledgeTreeItemDelegate(QStyledItemDelegate):
     def uses_cursor_scale_micro_symbols(self) -> bool:
         return True
 
+    def uses_open_signal_nodes(self) -> bool:
+        return True
+
     def sizeHint(self, option: QStyleOptionViewItem, index) -> QSize:
         kind = index.data(_ROW_KIND_ROLE)
         if kind == "domain":
@@ -1354,12 +1378,12 @@ class _KnowledgeTreeItemDelegate(QStyledItemDelegate):
         painter.setPen(QPen(QColor(255, 255, 255, 4), 0.34))
         painter.drawLine(QPointF(rect.left(), rect.bottom()), QPointF(rect.right(), rect.bottom()))
 
-        _paint_source_port(
+        _paint_open_signal_node(
             painter,
-            QRectF(rect.left() + 1.0, rect.top() + 15.0, 9.6, 9.6),
+            QPointF(rect.left() + 5.8, rect.top() + 19.8),
             active=True,
-            engaged=False,
             tone=theme.FG_DIM,
+            size=3.2,
         )
 
         title_font = QFont()
@@ -1407,11 +1431,11 @@ class _KnowledgeTreeItemDelegate(QStyledItemDelegate):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         painter.setPen(QPen(QColor(255, 255, 255, 4), 0.34))
         painter.drawLine(QPointF(rect.left(), rect.bottom()), QPointF(rect.right() - 10, rect.bottom()))
-        _paint_source_port(
+        _paint_open_signal_node(
             painter,
-            QRectF(rect.left(), rect.center().y() - 3.8, 7.6, 7.6),
-            active=False,
+            QPointF(rect.left() + 3.8, rect.center().y()),
             tone=theme.FG_DIM,
+            size=2.4,
         )
         font = QFont()
         font.setPointSize(8)
@@ -1481,18 +1505,12 @@ class _KnowledgeTreeItemDelegate(QStyledItemDelegate):
             painter.drawLine(QPointF(rect.left() + 26, rect.top() + 1), QPointF(rect.right() - 8, rect.top() + 1))
 
         node_center = QPointF(rect.left() + 16, rect.center().y())
-        node_size = 11.6 if selected else 9.6
-        _paint_source_port(
+        _paint_open_signal_node(
             painter,
-            QRectF(
-                node_center.x() - node_size / 2,
-                node_center.y() - node_size / 2,
-                node_size,
-                node_size,
-            ),
+            node_center,
             active=selected,
-            engaged=selected,
             tone=tone,
+            size=3.6 if selected else 2.6,
         )
 
         code = _level_source_code(level)

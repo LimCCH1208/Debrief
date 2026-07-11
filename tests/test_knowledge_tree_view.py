@@ -145,6 +145,7 @@ def test_knowledge_tree_view_updates_concept_signal(monkeypatch) -> None:
         assert isinstance(view._tree.itemDelegate(), _KnowledgeTreeItemDelegate)
         assert view._tree.itemDelegate().uses_source_coordinates()
         assert view._tree.itemDelegate().uses_cursor_scale_micro_symbols()
+        assert view._tree.itemDelegate().uses_open_signal_nodes()
         assert "item:selected { background: transparent" in view._tree.styleSheet()
         assert view._tree.topLevelItem(0).data(0, _ROW_KIND_ROLE) == "domain"
         assert view._tree.topLevelItem(0).child(0).data(0, _ROW_KIND_ROLE) == "subdomain"
