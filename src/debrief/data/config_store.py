@@ -17,6 +17,7 @@ CONFIG_SCHEMA: dict[str, tuple[str, Any]] = {
     "api_base":    ("API_BASE", "https://www.dmxapi.com/v1"),
     "max_tokens":  ("MAX_TOKENS", 2048),
     "temperature": ("TEMPERATURE", 0.3),
+    "teacher_id":  ("DEBRIEF_TEACHER", "mira"),
 }
 
 

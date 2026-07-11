@@ -25,6 +25,23 @@ def test_settings_dialog_masks_api_key() -> None:
     assert _mask_secret("sk-abcdef123456") == "sk-a…3456"
 
 
+def test_settings_dialog_persists_primary_teacher(monkeypatch, tmp_path) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    app = QApplication.instance() or QApplication([])
+    config = ConfigManager(tmp_path / "config.json")
+    dialog = SettingsDialog(config)
+    try:
+        assert dialog._teacher_selector.selected_teacher_id() == "mira"
+        dialog._teacher_selector.select("rowan")
+        dialog._save()
+        assert config.get("teacher_id") == "rowan"
+    finally:
+        dialog.close()
+        app.processEvents()
+
+
 def test_settings_dialog_shortens_long_paths() -> None:
     path = "/Users/example/Library/Application Support/debrief/config.json"
 

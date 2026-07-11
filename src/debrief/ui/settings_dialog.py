@@ -13,6 +13,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..data.config_store import ConfigManager
+from ..engine.teacher_profiles import TEACHERS, get_teacher
 from . import theme
 from .agent_discovery_view import _PixelLabel, _draw_pixel_text, _pixel_text_size
 from .model_picker_dialog import ModelPickerDialog
@@ -380,6 +381,106 @@ class _SettingsFormPanel(QFrame):
         painter.setPen(QPen(QBrush(trace), 0.62))
         painter.drawLine(rect.topLeft(), rect.topRight())
         painter.end()
+
+
+class _TeacherChoiceButton(QPushButton):
+    """Compact primary-teacher choice while portrait assets are kept separate."""
+
+    def __init__(self, teacher, parent=None):
+        super().__init__(parent)
+        self.teacher = teacher
+        self._selected = False
+        self.setCheckable(True)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setMinimumHeight(72)
+        self.setAccessibleName(f"选择 {teacher.name} 作为主导师")
+        self.setStyleSheet("background: transparent; border: none;")
+
+    def set_selected(self, selected: bool) -> None:
+        self._selected = bool(selected)
+        self.setChecked(self._selected)
+        self.setAccessibleDescription(
+            f"{self.teacher.role}，{self.teacher.teaching_style}"
+            + ("，当前主导师" if self._selected else "")
+        )
+        self.update()
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        active = self._selected or self.underMouse() or self.hasFocus()
+
+        fill = QLinearGradient(rect.topLeft(), rect.topRight())
+        fill.setColorAt(0.0, QColor(255, 255, 255, 7 if self._selected else 2))
+        fill.setColorAt(0.68, _alpha(self.teacher.accent, 10 if self._selected else 3))
+        fill.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.fillRect(rect, QBrush(fill))
+        painter.setPen(QPen(_alpha(self.teacher.accent, 74 if active else 24), 0.7))
+        painter.drawLine(rect.bottomLeft(), rect.bottomRight())
+
+        marker = QRectF(rect.left() + 12, rect.top() + 16, 30, 30)
+        painter.setPen(QPen(_alpha(self.teacher.accent, 104 if self._selected else 42), 0.8))
+        painter.setBrush(_alpha(self.teacher.accent, 12 if self._selected else 3))
+        painter.drawRect(marker)
+        _draw_pixel_text(
+            painter,
+            QPointF(marker.left() + 9, marker.top() + 10),
+            self.teacher.name[0].upper(),
+            scale=2,
+            color=_alpha(self.teacher.accent, 230 if self._selected else 125),
+        )
+
+        _draw_pixel_text(
+            painter,
+            QPointF(rect.left() + 54, rect.top() + 13),
+            self.teacher.name.upper(),
+            scale=2,
+            color=QColor(theme.FG if self._selected else theme.FG_DIM),
+        )
+        font = painter.font()
+        font.setPointSize(9)
+        painter.setFont(font)
+        painter.setPen(QColor(theme.FG_DIM))
+        painter.drawText(
+            QRectF(rect.left() + 54, rect.top() + 36, rect.width() - 66, 18),
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+            f"{self.teacher.role} · {self.teacher.teaching_style}",
+        )
+        if self._selected:
+            painter.setPen(QColor(self.teacher.accent))
+            painter.drawText(
+                QRectF(rect.right() - 58, rect.top() + 12, 46, 16),
+                Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
+                "主导师",
+            )
+        painter.end()
+
+
+class _TeacherSelector(QFrame):
+    def __init__(self, teacher_id: str, parent=None):
+        super().__init__(parent)
+        self._teacher_id = get_teacher(teacher_id).id
+        self.setAccessibleName("主导师选择")
+        self.setStyleSheet("background: transparent; border: none;")
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(18)
+        self._buttons: dict[str, _TeacherChoiceButton] = {}
+        for teacher in TEACHERS:
+            button = _TeacherChoiceButton(teacher)
+            button.clicked.connect(lambda checked=False, value=teacher.id: self.select(value))
+            self._buttons[teacher.id] = button
+            layout.addWidget(button, 1)
+        self.select(self._teacher_id)
+
+    def select(self, teacher_id: str) -> None:
+        self._teacher_id = get_teacher(teacher_id).id
+        for value, button in self._buttons.items():
+            button.set_selected(value == self._teacher_id)
+
+    def selected_teacher_id(self) -> str:
+        return self._teacher_id
 
 
 def _alpha(color: str | QColor, value: int) -> QColor:
@@ -943,7 +1044,7 @@ class SettingsDialog(QDialog):
         super().__init__(parent)
         self.setWindowTitle("debrief 设置")
         # Keep the two-column status band legible at the smallest app window.
-        self.setMinimumSize(780, 650)
+        self.setMinimumSize(780, 748)
         self.setObjectName("SettingsDialog")
         self.setModal(True)
         self.setAccessibleName("debrief 模型链路设置")
@@ -1070,6 +1171,25 @@ class SettingsDialog(QDialog):
         form_wrap.addLayout(form)
         root.addWidget(self._form_panel)
 
+        teacher_head = QHBoxLayout()
+        teacher_head.setContentsMargins(0, 0, 0, 0)
+        teacher_title = QLabel("主导师")
+        teacher_title.setStyleSheet(
+            f"color: {theme.FG}; font-size: 14px; font-weight: 650; "
+            f"font-family: {theme.FONT_UI}; background: transparent;"
+        )
+        teacher_head.addWidget(teacher_title)
+        teacher_head.addWidget(_PixelLabel("TEACHING VOICE", scale=1, color=_NODE_DIM))
+        teacher_head.addStretch(1)
+        teacher_hint = QLabel("设置中可随时切换")
+        teacher_hint.setStyleSheet(
+            f"color: {theme.FG_FAINT}; font-size: 11px; background: transparent;"
+        )
+        teacher_head.addWidget(teacher_hint)
+        root.addLayout(teacher_head)
+        self._teacher_selector = _TeacherSelector(str(config.get("teacher_id", "mira")))
+        root.addWidget(self._teacher_selector)
+
         actions = QHBoxLayout()
         actions.setContentsMargins(0, 0, 0, 0)
         hint = QLabel("保存后立即更新当前会话的模型路由。")
@@ -1147,6 +1267,7 @@ class SettingsDialog(QDialog):
             "api_base": self._api_base.text().strip(),
             "max_tokens": self._max_tokens.text().strip(),
             "temperature": self._temperature.text().strip(),
+            "teacher_id": self._teacher_selector.selected_teacher_id(),
         })
         self.accept()
 
