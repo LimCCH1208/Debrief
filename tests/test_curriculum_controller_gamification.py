@@ -44,24 +44,45 @@ def test_curriculum_grade_keeps_reward_visible(monkeypatch) -> None:
     from PySide6.QtWidgets import QApplication
 
     from debrief.app.curriculum_controller import CurriculumController
-    from debrief.engine import variable_reward
     from debrief.ui.home_widget import HomeWidget
 
     app = QApplication.instance() or QApplication([])
     widget = HomeWidget()
     mw = _DummyMainWindow(widget)
-    monkeypatch.setattr(
-        variable_reward,
-        "roll",
-        lambda: {"title": "Clean Solve", "xp": 20},
-    )
-
     CurriculumController(mw).on_grade_ok("lesson-1#0", "correct", "答对了")
 
     assert mw._total_xp == 10
     assert mw._curriculum_view.applied == [("lesson-1#0", "correct", "Mira · 答对了")]
     assert widget._xp_label.text() == "10 XP"
-    assert widget._detail_label.text() == "Clean +20 XP"
+    assert widget._detail_label.text() == "验证通过 +10 XP"
+
+
+def test_curriculum_grade_uses_persisted_deduplicated_progress(monkeypatch, tmp_path) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.data.db import DB
+    from debrief.ui.home_widget import HomeWidget
+
+    app = QApplication.instance() or QApplication([])
+    db = DB(tmp_path / "debrief.sqlite3")
+    widget = HomeWidget()
+    mw = _DummyMainWindow(widget)
+    mw._db = db
+    mw._project_id = db.upsert_project(str(tmp_path / "project"), "project")
+    try:
+        controller = CurriculumController(mw)
+        controller.on_grade_ok("lesson-1#0", "correct", "答对了")
+        controller.on_grade_ok("lesson-1#0", "correct", "仍然答对")
+
+        assert mw._total_xp == 10
+        assert widget._xp_label.text() == "10 XP"
+        assert len(db.list_learning_events()) == 1
+    finally:
+        widget.close()
+        db.close()
+        app.processEvents()
 
 
 def test_curriculum_generation_progress_reaches_shell_and_view() -> None:

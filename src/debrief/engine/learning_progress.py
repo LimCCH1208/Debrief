@@ -20,6 +20,7 @@ GRADE_XP = {
     "wrong": 0,
 }
 REPAIR_BONUS_XP = 5
+LESSON_COMPLETED_XP = 30
 
 
 def _grade_key(project_id: int, lesson_key: str, grade: str) -> str:
@@ -62,5 +63,35 @@ def record_grade(
         xp=int(result["awarded_xp"]),
         inserted=bool(result["inserted"]),
         repaired=repaired and bool(result["inserted"]),
+        progress=dict(result["progress"]),
+    )
+
+
+def record_lesson_completed(
+    db,
+    *,
+    project_id: int,
+    lesson_id: str,
+    occurred_at: str | None = None,
+) -> ProgressAward:
+    lesson = (lesson_id or "").strip()
+    if not lesson:
+        raise ValueError("lesson_id is required")
+    result = db.record_learning_event(
+        event_type="lesson_completed",
+        evidence_key=f"project:{int(project_id)}:lesson:{lesson}:completed",
+        project_id=project_id,
+        lesson_id=lesson,
+        grade="completed",
+        xp=LESSON_COMPLETED_XP,
+        meaningful=True,
+        occurred_at=occurred_at,
+    )
+    return ProgressAward(
+        event_type="lesson_completed",
+        grade="completed",
+        xp=int(result["awarded_xp"]),
+        inserted=bool(result["inserted"]),
+        repaired=False,
         progress=dict(result["progress"]),
     )

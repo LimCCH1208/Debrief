@@ -4,8 +4,8 @@ from __future__ import annotations
 
 GRADE_XP = {
     "correct": 10,
-    "partial": 5,
-    "wrong": 2,
+    "partial": 3,
+    "wrong": 0,
 }
 
 LESSON_COMPLETED_XP = 50

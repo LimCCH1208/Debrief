@@ -1,5 +1,5 @@
 from debrief.data.db import DB
-from debrief.engine.learning_progress import record_grade
+from debrief.engine.learning_progress import record_grade, record_lesson_completed
 
 
 def test_learning_event_is_deduplicated_and_persisted(tmp_path) -> None:
@@ -105,5 +105,27 @@ def test_gap_restarts_current_streak_without_losing_longest(tmp_path) -> None:
         progress = db.get_learning_progress()
         assert progress["current_streak"] == 1
         assert progress["longest_streak"] == 2
+    finally:
+        db.close()
+
+
+def test_lesson_completion_award_is_deduplicated(tmp_path) -> None:
+    db = DB(tmp_path / "debrief.sqlite3")
+    try:
+        first = record_lesson_completed(
+            db,
+            project_id=8,
+            lesson_id="lesson-3",
+            occurred_at="2026-07-09T12:00:00",
+        )
+        duplicate = record_lesson_completed(
+            db,
+            project_id=8,
+            lesson_id="lesson-3",
+            occurred_at="2026-07-09T12:01:00",
+        )
+        assert first.xp == 30
+        assert duplicate.xp == 0
+        assert db.get_learning_progress()["total_xp"] == 30
     finally:
         db.close()

@@ -2619,6 +2619,16 @@ class CurriculumView(QWidget):
 
     def _on_lesson_completed(self, lesson_id: str) -> None:
         """用户点了"下一课" — emit 给 main_window 决定下一步."""
+        if not self._curriculum:
+            return
+        detail = self._curriculum.details.get(lesson_id)
+        if detail is not None:
+            exercises = detail.exercises or ([detail.exercise] if detail.exercise else [])
+            if exercises and any(exercise.grade != "correct" for exercise in exercises):
+                self._lesson_page.show_retry_capped(
+                    "先完成当前节点的全部练习，再把这条知识路径归档。"
+                )
+                return
         self._lesson_page.show_archive_transition()
         self.mark_completed(lesson_id)
         self.lesson_completed.emit(lesson_id)

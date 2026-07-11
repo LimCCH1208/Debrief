@@ -341,23 +341,35 @@ class CurriculumController:
             except Exception:
                 logger.exception("mastery_ladder v3 升级失败 (grade, 静默)")
 
-        # Workflow E: XP 累计 + variable reward (MVP, 失败静默)
+        # Evidence-backed progression: deduplicated in SQLite, with an in-memory
+        # fallback only for lightweight test/legacy hosts that do not expose a DB.
         try:
-            from ..engine import variable_reward, xp_calculator
-            xp_gained = xp_calculator.xp_for_grade(grade)
-            reward = None
-            if grade == "correct":
-                reward = variable_reward.roll()
-                if reward:
-                    logger.info("variable reward triggered: {}", reward)
-            if hasattr(mw, "_total_xp"):
+            from ..engine import learning_progress, xp_calculator
+
+            award = None
+            if mw._db is not None and mw._project_id is not None:
+                award = learning_progress.record_grade(
+                    mw._db,
+                    project_id=mw._project_id,
+                    lesson_key=lesson_id,
+                    grade=grade,
+                )
+                mw._total_xp = int(award.progress.get("total_xp", 0))
+                xp_gained = award.xp
+            else:
+                xp_gained = xp_calculator.xp_for_grade(grade)
                 mw._total_xp = (mw._total_xp or 0) + xp_gained
-                if hasattr(mw, "_home_widget") and mw._home_widget is not None:
-                    mw._home_widget.update_state(mw._total_xp, 0, 0, 0)
-            if reward and hasattr(mw, "_home_widget") and mw._home_widget is not None:
-                mw._home_widget.show_reward(reward)
+
+            if hasattr(mw, "_home_widget") and mw._home_widget is not None:
+                mw._home_widget.update_state(mw._total_xp, 0, 0, 0)
+                if xp_gained > 0:
+                    title = "修复完成" if award and award.repaired else {
+                        "correct": "验证通过",
+                        "partial": "接近掌握",
+                    }.get(grade, "学习记录")
+                    mw._home_widget.show_reward({"title": title, "xp": xp_gained})
         except Exception:
-            logger.exception("XP/reward 计算挂了, 忽略")
+            logger.exception("学习进度写入失败, 忽略")
 
         # Task C: 答错 + 部分对 都触发重出同型不同考点的新题 (上限 5 题/lesson).
         # 用户原话: "做错了就一直出同类型的题目, 一直到做对为止". partial 视为没真正掌握, 也要重出.
@@ -504,6 +516,23 @@ class CurriculumController:
                             mw._db.update_mastery_level(c, new_level)
             except Exception:
                 logger.exception("mastery_ladder v3 升级失败 (lesson_completed, 静默)")
+
+        if mw._db is not None and mw._project_id is not None:
+            try:
+                from ..engine.learning_progress import record_lesson_completed
+
+                award = record_lesson_completed(
+                    mw._db,
+                    project_id=mw._project_id,
+                    lesson_id=lesson_id,
+                )
+                mw._total_xp = int(award.progress.get("total_xp", 0))
+                if hasattr(mw, "_home_widget") and mw._home_widget is not None:
+                    mw._home_widget.update_state(mw._total_xp, 0, 0, 0)
+                    if award.xp:
+                        mw._home_widget.show_reward({"title": "节点归档", "xp": award.xp})
+            except Exception:
+                logger.exception("课程完成进度写入失败, 忽略")
 
     # ===================== 课程页 → 分屏切换 =====================
 

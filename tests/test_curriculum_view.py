@@ -41,6 +41,35 @@ def _sample_curriculum():
     )
 
 
+def test_curriculum_requires_exercise_evidence_before_archive(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.engine.curriculum_planner import Exercise, LessonDetail
+    from debrief.ui.curriculum_view import CurriculumView
+
+    app = QApplication.instance() or QApplication([])
+    curriculum = _sample_curriculum()
+    curriculum.details["l2"] = LessonDetail(
+        content_md="看懂调用路径。",
+        exercises=[Exercise(grade="wrong")],
+    )
+    view = CurriculumView()
+    view.set_curriculum(curriculum)
+    blocked: list[str] = []
+    view._lesson_page.show_retry_capped = blocked.append
+    completed: list[str] = []
+    view.lesson_completed.connect(completed.append)
+
+    view._on_lesson_completed("l2")
+
+    assert completed == []
+    assert curriculum.skeleton[1].status == "current"
+    assert blocked == ["先完成当前节点的全部练习，再把这条知识路径归档。"]
+    view.close()
+    app.processEvents()
+
+
 def test_curriculum_sidebar_uses_repair_route_rows(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication

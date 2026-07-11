@@ -323,6 +323,9 @@ class MainWindow(QMainWindow):
             from .home_widget import HomeWidget
             self._home_widget = HomeWidget(self)
             self._shell_floor.mount_memory(self._home_widget)
+            progress = self._db.get_learning_progress()
+            self._total_xp = int(progress.get("total_xp", 0))
+            self._home_widget.update_state(self._total_xp, 0, 0, 0)
         except Exception:
             logger.exception("HomeWidget 初始化失败")
             self._home_widget = None

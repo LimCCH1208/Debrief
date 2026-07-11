@@ -14,8 +14,8 @@ def test_mastery_ladder_partial_and_wrong_are_conservative():
 
 def test_xp_for_grade_matches_product_table():
     assert xp_calculator.xp_for_grade("correct") == 10
-    assert xp_calculator.xp_for_grade("partial") == 5
-    assert xp_calculator.xp_for_grade("wrong") == 2
+    assert xp_calculator.xp_for_grade("partial") == 3
+    assert xp_calculator.xp_for_grade("wrong") == 0
     assert xp_calculator.xp_for_grade("unknown") == 0
 
 
