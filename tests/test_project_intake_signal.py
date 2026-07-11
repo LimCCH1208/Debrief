@@ -18,10 +18,10 @@ def test_project_intake_signal_respects_reduced_motion(monkeypatch) -> None:
     try:
         assert signal.accessibleName() == "项目拖入接入源场"
         assert signal.accessibleDescription() == "项目文件夹接入后会依次进入本地代码、AI 开发痕迹、证据索引和复盘路径"
-        assert signal.uses_source_ports()
+        assert not signal.uses_source_ports()
         assert not signal.uses_intake_spatial_field()
         assert not signal.uses_source_calibration_gate()
-        assert signal.uses_black_field_lumen()
+        assert not signal.uses_black_field_lumen()
         assert not signal.uses_twinkling_star_specks()
         assert not signal.uses_rotating_wire_geometry()
         assert signal.uses_quiet_project_intake_runway()
@@ -29,6 +29,7 @@ def test_project_intake_signal_respects_reduced_motion(monkeypatch) -> None:
         assert signal.uses_compact_status_intake_bar()
         assert signal.uses_contextual_visual_language()
         assert signal.uses_restrained_status_path()
+        assert signal.uses_open_compact_route()
         assert not signal._timer.isActive()
         signal.set_active(False)
         assert signal.accessibleDescription() == "项目接入源场静止: 本地代码 -> AI 痕迹 -> 证据索引 -> 复盘路径"
@@ -92,7 +93,7 @@ def test_drop_zone_uses_project_intake_signal(monkeypatch) -> None:
         signal = zone.findChild(ProjectIntakeSignal)
         assert signal is not None
         assert not signal._show_copy
-        assert zone.uses_source_ports()
+        assert not zone.uses_source_ports()
         assert not zone.uses_black_field_coordinates()
         assert not zone.uses_black_field_lumen()
         assert not zone.uses_micro_spark_field()
@@ -100,17 +101,18 @@ def test_drop_zone_uses_project_intake_signal(monkeypatch) -> None:
         assert not zone.uses_rotating_wire_geometry()
         assert not zone.uses_intake_spatial_field()
         assert not zone.uses_source_calibration_gate()
-        assert zone.uses_intake_signal_lumen()
+        assert not zone.uses_intake_signal_lumen()
         assert zone.uses_quiet_project_intake_runway()
         assert zone.uses_pixel_title_language()
-        assert signal.uses_source_ports()
+        assert not signal.uses_source_ports()
         assert not signal.uses_intake_spatial_field()
         assert not signal.uses_source_calibration_gate()
-        assert signal.uses_black_field_lumen()
+        assert not signal.uses_black_field_lumen()
         assert not signal.uses_twinkling_star_specks()
         assert not signal.uses_rotating_wire_geometry()
         assert signal.uses_quiet_project_intake_runway()
         assert signal.uses_minimal_project_intake_symbols()
+        assert signal.uses_open_compact_route()
         assert signal.accessibleName() == "项目拖入接入源场"
         assert signal.accessibleDescription() == "项目文件夹接入后会依次进入本地代码、AI 开发痕迹、证据索引和复盘路径"
         assert zone.accessibleName() == "项目接入空状态"
@@ -155,6 +157,7 @@ def test_project_intake_source_ports_do_not_use_old_round_glow_language() -> Non
     assert "uses_compact_status_intake_bar" in combined
     assert "uses_contextual_visual_language" in combined
     assert "uses_restrained_status_path" in combined
+    assert "uses_open_compact_route" in combined
     assert "PROJECT INTAKE" not in combined
     assert "LOCAL CODE" not in combined
     assert "AI TRACE" not in combined

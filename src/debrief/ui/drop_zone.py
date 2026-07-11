@@ -58,7 +58,7 @@ class DropZone(QWidget):
         layout.addStretch(3)
 
     def uses_source_ports(self) -> bool:
-        return True
+        return self._signal.uses_source_ports()
 
     def uses_black_field_coordinates(self) -> bool:
         return False

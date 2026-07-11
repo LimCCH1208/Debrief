@@ -548,6 +548,13 @@ def main() -> None:
     project_drop = DropZone()
     render(app, project_drop, "18-project-drop.png", (1180, 720))
 
+    project_drop_narrow = DropZone()
+    render(app, project_drop_narrow, "18b-project-drop-narrow.png", (760, 680))
+
+    project_drop_hover = DropZone()
+    project_drop_hover._signal._hover_index = 1
+    render(app, project_drop_hover, "18c-project-drop-hover.png", (1180, 720))
+
     code_empty = CodePanel()
     render(app, code_empty, "19-code-empty.png", (1180, 720))
 
