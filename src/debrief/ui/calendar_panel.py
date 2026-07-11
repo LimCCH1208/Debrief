@@ -12,11 +12,11 @@ from datetime import date, datetime, timedelta
 from typing import Callable
 
 from PySide6.QtCore import (
-    QEasingCurve, QElapsedTimer, QPointF, QRect, QRectF, QSize, Qt, QTimer, QVariantAnimation, Signal,
+    QEasingCurve, QPointF, QRect, QRectF, QSize, Qt, QTimer, QVariantAnimation, Signal,
 )
 from PySide6.QtGui import (
     QBrush, QColor, QFont, QLinearGradient, QMouseEvent, QPainter,
-    QPainterPath, QPen, QPixmap, QRadialGradient,
+    QPainterPath, QPen, QRadialGradient,
 )
 from PySide6.QtWidgets import (
     QDialog, QFrame, QGraphicsItem, QGraphicsObject, QGraphicsScene, QGraphicsView, QHBoxLayout,
@@ -2010,12 +2010,12 @@ class _ReplayTreeNode(QGraphicsObject):
     def _radius(self) -> float:
         degree = self._graph.node_degree(self.key)
         base = {
-            "root": 8.5,
-            "domain": 5.8,
-            "day": 4.8,
-            "file": 4.4,
-        }.get(self.kind, 2.45)
-        return base + min(2.6, degree * 0.24)
+            "root": 11.0,
+            "domain": 7.5,
+            "day": 6.8,
+            "file": 5.8,
+        }.get(self.kind, 3.7)
+        return base + min(3.8, degree * 0.34)
 
     def itemChange(self, change, value):  # noqa: N802 - Qt override
         if change == QGraphicsItem.GraphicsItemChange.ItemPositionChange and self.scene():
@@ -2071,47 +2071,36 @@ class _ReplayTreeNode(QGraphicsObject):
             "evidence": "#BFA45E",
         }.get(self.kind, "#DCC27A"))
 
-        outer_radius = radius * (4.4 if selected else 3.8 if focused else 3.1)
+        outer_radius = radius * (5.0 if selected else 4.2 if focused else 3.5)
         outer = QRadialGradient(center, outer_radius)
-        outer.setColorAt(0.0, QColor(255, 248, 211, 38 if selected else 24 if focused else 10 if not muted else 2))
-        outer.setColorAt(0.24, QColor(tone.red(), tone.green(), tone.blue(), 24 if selected else 15 if focused else 6 if not muted else 1))
-        outer.setColorAt(0.62, QColor(196, 151, 62, 8 if selected else 4 if focused else 2 if not muted else 0))
+        outer.setColorAt(0.0, QColor(255, 248, 211, 86 if selected else 52 if focused else 24 if not muted else 3))
+        outer.setColorAt(0.24, QColor(tone.red(), tone.green(), tone.blue(), 50 if selected else 29 if focused else 11 if not muted else 1))
+        outer.setColorAt(0.62, QColor(196, 151, 62, 13 if selected else 7 if focused else 3 if not muted else 0))
         outer.setColorAt(1.0, QColor(151, 111, 43, 0))
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QBrush(outer))
         painter.drawEllipse(center, outer_radius, outer_radius)
 
-        fill = QLinearGradient(QPointF(-radius, -radius), QPointF(radius, radius))
-        fill.setColorAt(0.0, QColor(255, 255, 248, 8 if muted else 72 if selected else 48 if focused else 30))
-        fill.setColorAt(0.42, QColor(tone.red(), tone.green(), tone.blue(), 5 if muted else 32 if selected else 22 if focused else 13))
-        fill.setColorAt(0.72, QColor(101, 137, 141, 4 if muted else 18 if selected else 12 if focused else 7))
-        fill.setColorAt(1.0, QColor(20, 25, 24, 3 if muted else 28 if selected else 18))
+        inner_radius = radius * 2.25
+        inner = QRadialGradient(QPointF(-radius * 0.18, -radius * 0.22), inner_radius)
+        inner.setColorAt(0.0, QColor(255, 255, 238, 92 if selected else 62 if focused else 34 if not muted else 3))
+        inner.setColorAt(0.42, QColor(tone.red(), tone.green(), tone.blue(), 38 if selected else 25 if focused else 16 if not muted else 1))
+        inner.setColorAt(1.0, QColor(tone.red(), tone.green(), tone.blue(), 0))
+        painter.setBrush(QBrush(inner))
+        painter.drawEllipse(center, inner_radius, inner_radius)
+
+        fill = QRadialGradient(QPointF(-radius * 0.28, -radius * 0.32), radius * 1.35)
+        fill.setColorAt(0.0, QColor(255, 255, 244, 28 if muted else 255 if selected else 246 if focused else 224))
+        fill.setColorAt(0.36, QColor(tone.red(), tone.green(), tone.blue(), 24 if muted else 248 if focused else 220))
+        fill.setColorAt(1.0, QColor(104, 78, 32, 18 if muted else 214))
         painter.setBrush(QBrush(fill))
         edge = QColor("#FFF8DB")
-        edge.setAlpha(10 if muted else 218 if selected else 174 if focused else 112)
-        painter.setPen(QPen(edge, 1.05 if selected else 0.78 if focused else 0.55))
+        edge.setAlpha(12 if muted else 248 if selected else 214 if focused else 132)
+        painter.setPen(QPen(edge, 1.0 if selected else 0.75 if focused else 0.5))
         painter.drawEllipse(center, radius, radius)
-
-        inner_edge = QColor(tone)
-        inner_edge.setAlpha(4 if muted else 62 if selected else 38 if focused else 22)
-        painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(QPen(inner_edge, 0.55))
-        painter.drawEllipse(center, max(1.0, radius - 1.6), max(1.0, radius - 1.6))
-
-        light = self._graph.light_direction_for(self.scenePos())
-        tangent = QPointF(-light.y(), light.x())
-        specular = QColor(255, 255, 248, 14 if muted else 228 if selected else 164 if focused else 92)
-        painter.setPen(QPen(specular, 1.1 if selected else 0.75))
-        painter.drawLine(
-            light * (radius * 0.68) - tangent * (radius * 0.22),
-            light * (radius * 0.78) + tangent * (radius * 0.22),
-        )
-        lower_refraction = QColor(126, 184, 184, 4 if muted else 70 if selected else 42 if focused else 24)
-        painter.setPen(QPen(lower_refraction, 0.65))
-        painter.drawLine(
-            -light * (radius * 0.66) - tangent * (radius * 0.18),
-            -light * (radius * 0.76) + tangent * (radius * 0.18),
-        )
+        painter.setBrush(QColor(255, 255, 244, 252 if selected else 222 if focused else 128 if not muted else 12))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.drawEllipse(center, 2.0 if selected else 1.6 if focused else 1.0, 2.0 if selected else 1.6 if focused else 1.0)
 
         if selected and self._graph.focus_progress() < 1.0:
             progress = self._graph.focus_progress()
@@ -2126,11 +2115,11 @@ class _ReplayTreeNode(QGraphicsObject):
         font.setWeight(QFont.Weight.DemiBold if self.kind in {"root", "day", "domain"} else QFont.Weight.Normal)
         painter.setFont(font)
         text_color = QColor("#FFF7DB" if focused else "#D8CEB1")
-        major = self.kind in {"root", "day", "domain", "file"}
+        major = self.kind in {"root", "day", "domain"}
         text_color.setAlpha(20 if muted else 244 if focused else 178 if major else 112)
         painter.setPen(text_color)
         text_rect = QRectF(self.boundingRect().left() + 4, radius + 5, self.boundingRect().width() - 8, 24)
-        if major or focused or self._hovered:
+        if major or focused or self._hovered or not has_focus:
             painter.drawText(text_rect, Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop, self.label)
 
 
@@ -2148,11 +2137,6 @@ class ReplayKnowledgeTree(QGraphicsView):
         self._link_set: set[tuple[str, str]] = set()
         self._focused_key = ""
         self._focus_mix = 1.0
-        self._light_field_cache = QPixmap()
-        self._pointer_scene_pos = QPointF(520, 270)
-        self._pointer_light_active = False
-        self._pointer_update_clock = QElapsedTimer()
-        self._pointer_update_clock.start()
         self._focus_animation = QVariantAnimation(self)
         self._focus_animation.setDuration(220)
         self._focus_animation.setEasingCurve(QEasingCurve.Type.OutCubic)
@@ -2165,8 +2149,6 @@ class ReplayKnowledgeTree(QGraphicsView):
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-        self.setMouseTracking(True)
-        self.viewport().setMouseTracking(True)
         self.setViewportUpdateMode(QGraphicsView.ViewportUpdateMode.FullViewportUpdate)
         self.setBackgroundBrush(QColor(theme.WORKSPACE_BG))
         self.setStyleSheet("QGraphicsView { background: transparent; border: none; }")
@@ -2191,13 +2173,12 @@ class ReplayKnowledgeTree(QGraphicsView):
             reverse=True,
         )[:6]
         root_label = project_name.strip() or "复盘记忆"
-        graph_concepts = list(concepts or [])[:18]
-        root_point = QPointF(520, 476) if graph_concepts else QPointF(520, 270)
-        self._add_node("root", root_label, "root", root_point)
+        self._add_node("root", root_label, "root", QPointF(520, 270))
         if not active:
             self.viewport().update()
             return
 
+        graph_concepts = list(concepts or [])[:18]
         if graph_concepts:
             self._build_semantic_canopy(active, graph_concepts, evidence_by_day or {})
         else:
@@ -2251,33 +2232,26 @@ class ReplayKnowledgeTree(QGraphicsView):
             self._domain_label(str(row.get("kind") or "概念")) for row in concepts
         ))[:5]
 
-        domain_points = (
-            QPointF(382, 336), QPointF(470, 292), QPointF(566, 278),
-            QPointF(658, 306), QPointF(748, 350),
-        )
         file_points = (
-            QPointF(124, 196), QPointF(292, 88), QPointF(488, 42), QPointF(704, 58),
-            QPointF(905, 128), QPointF(1080, 235), QPointF(212, 272), QPointF(936, 274),
+            QPointF(355, 150), QPointF(505, 120), QPointF(650, 165), QPointF(300, 270),
+            QPointF(475, 250), QPointF(660, 295), QPointF(390, 385), QPointF(570, 405),
         )
+        domain_points = (
+            QPointF(910, 105), QPointF(1015, 230), QPointF(920, 370),
+            QPointF(760, 75), QPointF(1080, 430),
+        )
+
+        for index, file_path in enumerate(files):
+            point = file_points[index % len(file_points)]
+            self._add_node(
+                f"file:{file_path}", file_path.rsplit("/", 1)[-1], "file", point,
+            )
+            self._add_link("root", f"file:{file_path}")
 
         for index, domain in enumerate(domains):
             key = f"domain:{domain}"
             self._add_node(key, domain, "domain", domain_points[index % len(domain_points)])
             self._add_link("root", key)
-
-        file_domains: dict[str, str] = {}
-        for concept in concepts:
-            file_path = str(concept.get("file_path") or "").strip()
-            domain = self._domain_label(str(concept.get("kind") or "概念"))
-            if file_path in files and domain in domains:
-                file_domains.setdefault(file_path, domain)
-
-        for index, file_path in enumerate(files):
-            point = file_points[index % len(file_points)]
-            file_key = f"file:{file_path}"
-            self._add_node(file_key, file_path.rsplit("/", 1)[-1], "file", point)
-            domain = file_domains.get(file_path, "")
-            self._add_link(f"domain:{domain}" if domain else "root", file_key)
 
         concept_keys: list[str] = []
         by_file: dict[str, list[str]] = {}
@@ -2296,18 +2270,17 @@ class ReplayKnowledgeTree(QGraphicsView):
                 ]
                 sibling_index = siblings.index(concept)
                 center = file_points[file_index % len(file_points)]
-                outward_angle = math.atan2(center.y() - 476, center.x() - 520)
-                angle = outward_angle + (sibling_index - (len(siblings) - 1) / 2) * 0.31
+                angle = sibling_index * 2.24 + file_index * 0.83
                 distance = 54 + (sibling_index % 3) * 22
                 point = QPointF(
                     center.x() + math.cos(angle) * distance,
-                    center.y() + math.sin(angle) * distance * 0.78,
+                    center.y() + math.sin(angle) * distance * 0.72,
                 )
             else:
                 angle = unbound_index * 2.31
                 point = QPointF(
-                    520 + math.cos(angle) * (150 + (unbound_index % 3) * 34),
-                    215 + math.sin(angle) * (98 + (unbound_index % 2) * 25),
+                    520 + math.cos(angle) * (110 + (unbound_index % 3) * 28),
+                    270 + math.sin(angle) * (82 + (unbound_index % 2) * 22),
                 )
                 unbound_index += 1
             self._add_node(key, label, "concept", point)
@@ -2331,8 +2304,8 @@ class ReplayKnowledgeTree(QGraphicsView):
 
         ordered_days = list(reversed(active))
         date_points = (
-            QPointF(112, 468), QPointF(244, 486), QPointF(382, 494),
-            QPointF(760, 492), QPointF(930, 478), QPointF(1085, 452),
+            QPointF(150, 105), QPointF(135, 265), QPointF(190, 420),
+            QPointF(760, 455), QPointF(1090, 305), QPointF(1080, 95),
         )
         for index, row in enumerate(ordered_days):
             day = str(row.get("d") or "")
@@ -2475,91 +2448,9 @@ class ReplayKnowledgeTree(QGraphicsView):
     def uses_layered_sacred_bloom(self) -> bool:
         return True
 
-    def uses_liquid_glass_nodes(self) -> bool:
-        return True
-
-    def uses_cached_light_field(self) -> bool:
-        return True
-
-    def uses_pointer_driven_lighting(self) -> bool:
-        return True
-
-    def semantic_branches_are_mind_map(self) -> bool:
-        return True
-
-    def light_direction_for(self, point: QPointF) -> QPointF:
-        if not self._pointer_light_active:
-            return QPointF(-0.58, -0.81)
-        delta = self._pointer_scene_pos - point
-        length = math.hypot(delta.x(), delta.y())
-        if length < 0.001:
-            return QPointF(-0.58, -0.81)
-        return QPointF(delta.x() / length, delta.y() / length)
-
-    def mouseMoveEvent(self, event):  # noqa: N802 - Qt override
-        next_position = self.mapToScene(event.position().toPoint())
-        distance = (next_position - self._pointer_scene_pos).manhattanLength()
-        should_update = not self._pointer_light_active or (
-            distance >= 5.0 and self._pointer_update_clock.elapsed() >= 16
-        )
-        if should_update:
-            self._pointer_scene_pos = next_position
-            self._pointer_light_active = True
-            self._pointer_update_clock.restart()
-            for node in self._nodes.values():
-                node.update()
-            self.viewport().update()
-        super().mouseMoveEvent(event)
-
-    def leaveEvent(self, event):  # noqa: N802 - Qt override
-        if self._pointer_light_active:
-            self._pointer_light_active = False
-            for node in self._nodes.values():
-                node.update()
-            self.viewport().update()
-        super().leaveEvent(event)
-
-    @staticmethod
-    def _branch_path(left: str, right: str, start: QPointF, end: QPointF) -> QPainterPath:
-        path = QPainterPath(start)
-        if "root" in {left, right}:
-            root = start if left == "root" else end
-            tip = end if left == "root" else start
-            lateral = tip.x() - root.x()
-            if tip.y() <= root.y() - 28:
-                control_root = QPointF(root.x() + lateral * 0.13, root.y() - 92)
-                control_tip = QPointF(tip.x() - lateral * 0.10, tip.y() + 48)
-            else:
-                control_root = QPointF(root.x() + lateral * 0.35, root.y() + 35)
-                control_tip = QPointF(tip.x() - lateral * 0.18, tip.y() + 12)
-            if left == "root":
-                path.cubicTo(control_root, control_tip, tip)
-            else:
-                path.cubicTo(control_tip, control_root, root)
-            return path
-
-        center = QPointF(520, 260)
-        bend_seed = sum(ord(char) for char in f"{left}:{right}") % 5 - 2
-        control_a = QPointF(
-            start.x() * 0.70 + center.x() * 0.30,
-            start.y() * 0.70 + center.y() * 0.30 + bend_seed * 7,
-        )
-        control_b = QPointF(
-            end.x() * 0.70 + center.x() * 0.30,
-            end.y() * 0.70 + center.y() * 0.30 - bend_seed * 6,
-        )
-        path.cubicTo(control_a, control_b, end)
-        return path
-
-    def _static_light_field(self) -> QPixmap:
-        if not self._light_field_cache.isNull():
-            return self._light_field_cache
-
+    def drawBackground(self, painter, rect):  # noqa: N802 - Qt override
         scene_rect = self._scene.sceneRect()
-        self._light_field_cache = QPixmap(scene_rect.size().toSize())
-        self._light_field_cache.fill(QColor("#060908"))
-        painter = QPainter(self._light_field_cache)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        painter.fillRect(rect, QColor("#060908"))
 
         shadow_field = QLinearGradient(scene_rect.topLeft(), scene_rect.bottomRight())
         shadow_field.setColorAt(0.0, QColor(35, 55, 55, 42))
@@ -2567,83 +2458,36 @@ class ReplayKnowledgeTree(QGraphicsView):
         shadow_field.setColorAt(1.0, QColor(72, 49, 23, 25))
         painter.fillRect(scene_rect, QBrush(shadow_field))
 
-        trunk = QPainterPath(QPointF(485, 510))
-        trunk.cubicTo(490, 430, 500, 340, 516, 273)
-        trunk.cubicTo(526, 221, 525, 160, 518, 92)
-        trunk.cubicTo(536, 167, 544, 224, 535, 278)
-        trunk.cubicTo(526, 353, 547, 432, 565, 510)
-        trunk.closeSubpath()
-        trunk_fill = QLinearGradient(QPointF(520, 86), QPointF(520, 510))
-        trunk_fill.setColorAt(0.0, QColor(227, 205, 142, 3))
-        trunk_fill.setColorAt(0.44, QColor(237, 205, 116, 18))
-        trunk_fill.setColorAt(1.0, QColor(119, 79, 29, 29))
-        painter.setPen(QPen(QColor(245, 224, 160, 15), 0.8))
-        painter.setBrush(QBrush(trunk_fill))
-        painter.drawPath(trunk)
-
-        crown = QPainterPath(QPointF(132, 372))
-        crown.cubicTo(84, 274, 118, 142, 248, 102)
-        crown.cubicTo(342, 35, 447, 54, 520, 82)
-        crown.cubicTo(632, 32, 765, 61, 842, 122)
-        crown.cubicTo(1010, 139, 1070, 275, 972, 380)
-        crown.cubicTo(853, 458, 677, 427, 526, 416)
-        crown.cubicTo(365, 462, 210, 444, 132, 372)
-        crown_edge = QLinearGradient(QPointF(130, 250), QPointF(1010, 250))
-        crown_edge.setColorAt(0.0, QColor(230, 193, 99, 7))
-        crown_edge.setColorAt(0.52, QColor(248, 229, 168, 10))
-        crown_edge.setColorAt(1.0, QColor(164, 205, 198, 6))
-        painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(QPen(QBrush(crown_edge), 0.8))
-        painter.drawPath(crown)
-
-        # Relationship lines stay informational; broad, offset light pools create
-        # the sacred atmosphere without pretending that a gold line is lighting.
-        def paint_light_pool(
-            center: QPointF,
-            radius_x: float,
-            radius_y: float,
-            colors: tuple[QColor, QColor, QColor],
-        ) -> None:
-            painter.save()
-            painter.translate(center)
-            painter.scale(radius_x / radius_y, 1.0)
-            pool = QRadialGradient(QPointF(0, 0), radius_y)
-            pool.setColorAt(0.0, colors[0])
-            pool.setColorAt(0.38, colors[1])
-            pool.setColorAt(1.0, colors[2])
-            painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QBrush(pool))
-            painter.drawEllipse(QPointF(0, 0), radius_y, radius_y)
-            painter.restore()
-
+        # A restrained top-down light field supplies the Erdtree atmosphere;
+        # topology remains the irregular straight-line graph from the reference.
         painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_Screen)
-        paint_light_pool(
-            QPointF(505, 265), 330, 185,
-            (QColor(255, 255, 238, 104), QColor(241, 210, 133, 42), QColor(168, 118, 42, 0)),
-        )
-        paint_light_pool(
-            QPointF(770, 150), 245, 105,
-            (QColor(208, 232, 225, 48), QColor(115, 167, 164, 18), QColor(35, 71, 70, 0)),
-        )
-        paint_light_pool(
-            QPointF(245, 365), 210, 92,
-            (QColor(246, 210, 120, 54), QColor(181, 126, 48, 20), QColor(78, 47, 18, 0)),
-        )
-        paint_light_pool(
-            QPointF(960, 365), 185, 72,
-            (QColor(193, 221, 215, 37), QColor(104, 147, 146, 14), QColor(32, 61, 61, 0)),
-        )
-        paint_light_pool(
-            QPointF(585, 455), 290, 54,
-            (QColor(225, 190, 105, 28), QColor(153, 101, 39, 10), QColor(66, 39, 16, 0)),
-        )
-        painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_SourceOver)
+        for offset, width, alpha in ((-42, 92.0, 5), (34, 68.0, 5), (0, 24.0, 9), (0, 1.0, 34)):
+            beam = QLinearGradient(QPointF(520 + offset, 0), QPointF(520, 420))
+            beam.setColorAt(0.0, QColor(255, 250, 218, alpha))
+            beam.setColorAt(0.48, QColor(235, 204, 125, max(1, alpha // 2)))
+            beam.setColorAt(1.0, QColor(180, 132, 52, 0))
+            painter.setPen(QPen(QBrush(beam), width))
+            painter.drawLine(QPointF(520 + offset, 0), QPointF(520, 420))
 
-        vignette = QRadialGradient(QPointF(530, 255), 690)
-        vignette.setColorAt(0.0, QColor(0, 0, 0, 0))
-        vignette.setColorAt(0.54, QColor(0, 0, 0, 10))
-        vignette.setColorAt(1.0, QColor(0, 0, 0, 128))
-        painter.fillRect(scene_rect, QBrush(vignette))
+        sanctum = QRadialGradient(QPointF(520, 270), 420)
+        sanctum.setColorAt(0.0, QColor(255, 255, 239, 78))
+        sanctum.setColorAt(0.15, QColor(248, 222, 151, 46))
+        sanctum.setColorAt(0.46, QColor(205, 157, 61, 16))
+        sanctum.setColorAt(1.0, QColor(0, 0, 0, 0))
+        painter.fillRect(scene_rect, QBrush(sanctum))
+
+        cool_bloom = QRadialGradient(QPointF(790, 325), 410)
+        cool_bloom.setColorAt(0.0, QColor(165, 208, 204, 17))
+        cool_bloom.setColorAt(0.42, QColor(91, 145, 148, 7))
+        cool_bloom.setColorAt(1.0, QColor(31, 65, 70, 0))
+        painter.fillRect(scene_rect, QBrush(cool_bloom))
+
+        warm_bloom = QRadialGradient(QPointF(210, 190), 250)
+        warm_bloom.setColorAt(0.0, QColor(240, 194, 93, 21))
+        warm_bloom.setColorAt(0.48, QColor(174, 116, 42, 7))
+        warm_bloom.setColorAt(1.0, QColor(87, 53, 22, 0))
+        painter.fillRect(scene_rect, QBrush(warm_bloom))
+        painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_SourceOver)
 
         for index in range(76):
             x = 28 + ((index * 197) % 1144)
@@ -2657,32 +2501,6 @@ class ReplayKnowledgeTree(QGraphicsView):
             painter.setBrush(dust)
             painter.drawEllipse(QPointF(x, y), radius, radius)
 
-        painter.end()
-        return self._light_field_cache
-
-    def drawBackground(self, painter, rect):  # noqa: N802 - Qt override
-        scene_rect = self._scene.sceneRect()
-        painter.fillRect(rect, QColor("#060908"))
-        painter.drawPixmap(scene_rect.topLeft(), self._static_light_field())
-
-        if self._pointer_light_active:
-            direction = self._pointer_scene_pos - QPointF(520, 270)
-            angle = math.degrees(math.atan2(direction.y(), direction.x()))
-            painter.save()
-            painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_Screen)
-            painter.translate(self._pointer_scene_pos)
-            painter.rotate(angle)
-            painter.scale(1.65, 0.72)
-            pointer_light = QRadialGradient(QPointF(0, 0), 108)
-            pointer_light.setColorAt(0.0, QColor(255, 255, 239, 52))
-            pointer_light.setColorAt(0.30, QColor(209, 224, 204, 25))
-            pointer_light.setColorAt(0.68, QColor(133, 177, 172, 9))
-            pointer_light.setColorAt(1.0, QColor(76, 117, 115, 0))
-            painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QBrush(pointer_light))
-            painter.drawEllipse(QPointF(0, 0), 108, 108)
-            painter.restore()
-
         focus_keys = self.connected_keys(self._focused_key, depth=1) if self._focused_key else set()
         for left, right in self._links:
             source = self._nodes.get(left)
@@ -2691,30 +2509,28 @@ class ReplayKnowledgeTree(QGraphicsView):
                 continue
             start = source.pos()
             end = target.pos()
-            branch = self._branch_path(left, right, start, end)
             focused = bool(self._focused_key) and self._focused_key in {left, right}
             related = not self._focused_key or (left in focus_keys and right in focus_keys)
             mix = self._focus_mix if self._focused_key else 1.0
-            root_edge = "root" in {left, right}
             hub_edge = "root" in {left, right} or left.startswith(("file:", "domain:")) or right.startswith(("file:", "domain:"))
 
-            glow = QColor(197, 220, 212)
-            glow.setAlpha(int((42 if focused else 17 if root_edge and related else 10 if hub_edge and related else 4 if related else 1) * mix))
-            painter.setPen(QPen(glow, 5.2 if focused else 4.6 if root_edge else 2.5 if hub_edge else 1.0))
-            painter.drawPath(branch)
+            glow = QColor(231, 184, 75)
+            glow.setAlpha(int((58 if focused else 12 if hub_edge and related else 6 if related else 1) * mix))
+            painter.setPen(QPen(glow, 4.2 if focused else 1.8 if hub_edge else 1.15))
+            painter.drawLine(start, end)
 
             line = QLinearGradient(start, end)
             if self._focused_key:
                 alpha = int((244 if focused else 54 if related else 7) * mix)
-                width = 1.12 if focused else 0.48
+                width = 1.05 if focused else 0.48
             else:
-                alpha = 126 if root_edge else 104 if hub_edge else 68
-                width = 1.26 if root_edge else 0.78 if hub_edge else 0.40
-            line.setColorAt(0.0, QColor(248, 239, 201, alpha))
-            line.setColorAt(0.52, QColor(218, 205, 151, max(1, int(alpha * 0.78))))
-            line.setColorAt(1.0, QColor(173, 207, 202, max(1, int(alpha * 0.58))))
+                alpha = 108 if hub_edge else 72
+                width = 0.54 if hub_edge else 0.42
+            line.setColorAt(0.0, QColor(255, 244, 198, alpha))
+            line.setColorAt(0.52, QColor(232, 196, 105, max(1, int(alpha * 0.82))))
+            line.setColorAt(1.0, QColor(190, 219, 211, max(1, int(alpha * 0.62))))
             painter.setPen(QPen(QBrush(line), width))
-            painter.drawPath(branch)
+            painter.drawLine(start, end)
 
     def resizeEvent(self, event):  # noqa: N802 - Qt override
         super().resizeEvent(event)

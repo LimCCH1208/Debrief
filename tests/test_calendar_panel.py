@@ -66,7 +66,7 @@ def test_calendar_panel_updates_replay_signal(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     monkeypatch.delenv("DEBRIEF_REDUCE_MOTION", raising=False)
     monkeypatch.delenv("QT_ACCESSIBILITY_REDUCE_MOTION", raising=False)
-    from PySide6.QtCore import QPoint, QPointF, Qt
+    from PySide6.QtCore import QPoint, Qt
     from PySide6.QtTest import QTest
     from PySide6.QtWidgets import QApplication
 
@@ -121,15 +121,8 @@ def test_calendar_panel_updates_replay_signal(monkeypatch) -> None:
         assert panel._heatmap.accessibleDescription() == "2 个活跃复盘日, 1 个已生成总结"
         assert panel._knowledge_tree.accessibleName() == "可拖拽复盘知识树"
         assert panel._knowledge_tree.uses_drag_focus_interaction()
-        assert panel._knowledge_tree.uses_pointer_driven_lighting()
-        assert panel._knowledge_tree.semantic_branches_are_mind_map()
         assert not panel._knowledge_tree.uses_continuous_animation()
         assert len(panel._knowledge_tree._nodes) == 9
-        default_light = panel._knowledge_tree.light_direction_for(QPointF(520, 270))
-        QTest.mouseMove(panel._knowledge_tree.viewport(), QPoint(260, 110), delay=20)
-        app.processEvents()
-        assert panel._knowledge_tree._pointer_light_active
-        assert panel._knowledge_tree.light_direction_for(QPointF(520, 270)) != default_light
         day_node = panel._knowledge_tree._nodes["day:2026-07-03"]
         original = day_node.pos()
         start = panel._knowledge_tree.mapFromScene(original)
@@ -243,13 +236,8 @@ def test_replay_tree_builds_dense_semantic_canopy(monkeypatch) -> None:
         assert tree.uses_reference_graph_topology()
         assert tree.uses_sacred_gold_light_field()
         assert tree.uses_layered_sacred_bloom()
-        assert tree.uses_liquid_glass_nodes()
-        assert tree.uses_cached_light_field()
-        light_field = tree._static_light_field()
-        assert light_field.cacheKey() == tree._static_light_field().cacheKey()
         assert len(tree._nodes) >= 19
         assert len(tree._links) > len(tree._nodes)
-        assert ("domain:函数", "file:app.py") in tree._links
         assert ("day:2026-07-03", "file:worker.py") in tree._links
         tree.focus_node("concept:3")
         assert tree.is_emphasized("file:worker.py")
