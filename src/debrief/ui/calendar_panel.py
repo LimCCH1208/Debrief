@@ -1876,6 +1876,9 @@ class _RecentReplayLedger(QFrame):
     def uses_segment_endpoint_language(self) -> bool:
         return True
 
+    def uses_pixel_dates(self) -> bool:
+        return True
+
     def _row_rect(self, index: int) -> QRectF:
         available = max(1.0, self.height() - self._HEADER_H - 8.0)
         row_h = available / max(1, self._MAX_ROWS)
@@ -1937,7 +1940,6 @@ class _RecentReplayLedger(QFrame):
         )
 
         max_messages = max((int(row.get("mc", 0) or 0) for row in self._rows), default=1)
-        date_font = QFont(theme.FONT_MONO.split(",")[0].strip(' "'), 9)
         label_font = QFont(theme.FONT_UI.split(",")[0].strip(' "'), 8)
         for index, row in enumerate(self._rows):
             row_rect = self._row_rect(index).adjusted(12.0, 0.0, -12.0, 0.0)
@@ -1954,12 +1956,18 @@ class _RecentReplayLedger(QFrame):
             sessions = int(row.get("sc", 0) or 0)
             has_summary = bool(row.get("has_summary"))
 
-            painter.setFont(date_font)
-            painter.setPen(QColor(theme.FG if index == 0 else theme.FG_DIM))
-            painter.drawText(
-                QRectF(row_rect.left(), row_rect.top(), row_rect.width() * 0.20, row_rect.height()),
-                Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft,
+            date_color = QColor(theme.FG if index == 0 else theme.FG_DIM)
+            date_color.setAlpha(194 if index == 0 else 112)
+            date_size = _pixel_text_size(day, scale=2)
+            _draw_pixel_text(
+                painter,
+                QPointF(
+                    row_rect.left(),
+                    row_rect.center().y() - date_size.height() / 2,
+                ),
                 day,
+                scale=2,
+                color=date_color,
             )
 
             painter.setFont(label_font)

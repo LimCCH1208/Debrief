@@ -121,6 +121,7 @@ def test_calendar_panel_updates_replay_signal(monkeypatch) -> None:
         assert panel._heatmap.accessibleDescription() == "2 个活跃复盘日, 1 个已生成总结"
         assert panel._recent_ledger.accessibleName() == "近期复盘记录带"
         assert panel._recent_ledger.uses_segment_endpoint_language()
+        assert panel._recent_ledger.uses_pixel_dates()
         assert panel._recent_ledger.row_dates() == ["2026-07-03", "2026-07-02"]
         assert panel._recent_ledger.isVisible()
         QTest.mouseClick(

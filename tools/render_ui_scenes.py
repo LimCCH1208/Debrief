@@ -425,7 +425,8 @@ def main() -> None:
             {"d": "2026-07-09", "mc": 12, "sc": 2, "has_summary": True},
         ]
     )
-    render(app, calendar, "04-calendar.png", (1180, 720))
+    render(app, calendar, "04-calendar.png", (1180, 720), close=False, capture_mode="grab")
+    render(app, calendar, "04b-calendar-narrow.png", (900, 680), capture_mode="grab")
 
     with TemporaryDirectory() as project_dir:
         project = Path(project_dir)
