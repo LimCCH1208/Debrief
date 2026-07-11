@@ -1999,7 +1999,7 @@ class _ReplayTreeNode(QGraphicsObject):
 
     def boundingRect(self) -> QRectF:  # noqa: N802 - Qt override
         width = 184.0 if self.kind == "root" else 150.0 if self.kind in {"day", "domain"} else 126.0
-        return QRectF(-width / 2, -24, width, 54)
+        return QRectF(-width / 2, -64, width, 112)
 
     def shape(self) -> QPainterPath:  # noqa: N802 - Qt override
         radius = self._radius() + 5.0
@@ -2057,30 +2057,52 @@ class _ReplayTreeNode(QGraphicsObject):
         has_focus = self._graph.has_focus()
         emphasized = self._graph.is_emphasized(self.key)
         focused = has_focus and emphasized
+        selected = self._graph.is_focus_origin(self.key)
         muted = has_focus and not emphasized
         radius = self._radius()
         center = QPointF(0, 0)
 
-        halo = QRadialGradient(center, radius * (4.0 if focused else 2.8))
-        halo.setColorAt(0.0, QColor(255, 243, 188, 96 if focused else 34 if not muted else 5))
-        halo.setColorAt(0.30, QColor(232, 194, 101, 34 if focused else 12 if not muted else 1))
-        halo.setColorAt(1.0, QColor(191, 145, 53, 0))
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QBrush(halo))
-        painter.drawEllipse(center, radius * (4.0 if focused else 2.8), radius * (4.0 if focused else 2.8))
+        tone = QColor({
+            "root": "#F4D783",
+            "day": "#E6C56A",
+            "domain": "#BFD8D0",
+            "file": "#B8CAD2",
+            "concept": "#DCC27A",
+            "evidence": "#BFA45E",
+        }.get(self.kind, "#DCC27A"))
 
-        fill = QColor("#FFF7D3" if focused else "#E5C66F")
-        fill.setAlpha(28 if muted else 252 if focused else 232)
-        painter.setBrush(fill)
+        outer_radius = radius * (5.0 if selected else 4.2 if focused else 3.5)
+        outer = QRadialGradient(center, outer_radius)
+        outer.setColorAt(0.0, QColor(255, 248, 211, 86 if selected else 52 if focused else 24 if not muted else 3))
+        outer.setColorAt(0.24, QColor(tone.red(), tone.green(), tone.blue(), 50 if selected else 29 if focused else 11 if not muted else 1))
+        outer.setColorAt(0.62, QColor(196, 151, 62, 13 if selected else 7 if focused else 3 if not muted else 0))
+        outer.setColorAt(1.0, QColor(151, 111, 43, 0))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QBrush(outer))
+        painter.drawEllipse(center, outer_radius, outer_radius)
+
+        inner_radius = radius * 2.25
+        inner = QRadialGradient(QPointF(-radius * 0.18, -radius * 0.22), inner_radius)
+        inner.setColorAt(0.0, QColor(255, 255, 238, 92 if selected else 62 if focused else 34 if not muted else 3))
+        inner.setColorAt(0.42, QColor(tone.red(), tone.green(), tone.blue(), 38 if selected else 25 if focused else 16 if not muted else 1))
+        inner.setColorAt(1.0, QColor(tone.red(), tone.green(), tone.blue(), 0))
+        painter.setBrush(QBrush(inner))
+        painter.drawEllipse(center, inner_radius, inner_radius)
+
+        fill = QRadialGradient(QPointF(-radius * 0.28, -radius * 0.32), radius * 1.35)
+        fill.setColorAt(0.0, QColor(255, 255, 244, 28 if muted else 255 if selected else 246 if focused else 224))
+        fill.setColorAt(0.36, QColor(tone.red(), tone.green(), tone.blue(), 24 if muted else 248 if focused else 220))
+        fill.setColorAt(1.0, QColor(104, 78, 32, 18 if muted else 214))
+        painter.setBrush(QBrush(fill))
         edge = QColor("#FFF8DB")
-        edge.setAlpha(16 if muted else 242 if focused else 142)
-        painter.setPen(QPen(edge, 0.9 if focused else 0.55))
+        edge.setAlpha(12 if muted else 248 if selected else 214 if focused else 132)
+        painter.setPen(QPen(edge, 1.0 if selected else 0.75 if focused else 0.5))
         painter.drawEllipse(center, radius, radius)
-        painter.setBrush(QColor(255, 253, 231, 236 if focused else 148 if not muted else 18))
+        painter.setBrush(QColor(255, 255, 244, 252 if selected else 222 if focused else 128 if not muted else 12))
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.drawEllipse(center, 1.8 if focused else 1.2, 1.8 if focused else 1.2)
+        painter.drawEllipse(center, 2.0 if selected else 1.6 if focused else 1.0, 2.0 if selected else 1.6 if focused else 1.0)
 
-        if focused and self._graph.focus_progress() < 1.0:
+        if selected and self._graph.focus_progress() < 1.0:
             progress = self._graph.focus_progress()
             ring = QColor(255, 238, 167, int(150 * (1.0 - progress)))
             painter.setBrush(Qt.BrushStyle.NoBrush)
@@ -2096,7 +2118,7 @@ class _ReplayTreeNode(QGraphicsObject):
         major = self.kind in {"root", "day", "domain"}
         text_color.setAlpha(20 if muted else 244 if focused else 178 if major else 112)
         painter.setPen(text_color)
-        text_rect = self.boundingRect().adjusted(4, radius + 5, -4, 0)
+        text_rect = QRectF(self.boundingRect().left() + 4, radius + 5, self.boundingRect().width() - 8, 24)
         if major or focused or self._hovered or not has_focus:
             painter.drawText(text_rect, Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop, self.label)
 
@@ -2405,6 +2427,9 @@ class ReplayKnowledgeTree(QGraphicsView):
     def is_emphasized(self, key: str) -> bool:
         return not self._focused_key or key in self.connected_keys(self._focused_key, depth=1)
 
+    def is_focus_origin(self, key: str) -> bool:
+        return bool(self._focused_key) and key == self._focused_key
+
     def node_degree(self, key: str) -> int:
         return sum(1 for left, right in self._links if key in {left, right})
 
@@ -2420,13 +2445,23 @@ class ReplayKnowledgeTree(QGraphicsView):
     def uses_sacred_gold_light_field(self) -> bool:
         return True
 
+    def uses_layered_sacred_bloom(self) -> bool:
+        return True
+
     def drawBackground(self, painter, rect):  # noqa: N802 - Qt override
         scene_rect = self._scene.sceneRect()
-        painter.fillRect(rect, QColor("#080907"))
+        painter.fillRect(rect, QColor("#060908"))
+
+        shadow_field = QLinearGradient(scene_rect.topLeft(), scene_rect.bottomRight())
+        shadow_field.setColorAt(0.0, QColor(35, 55, 55, 42))
+        shadow_field.setColorAt(0.42, QColor(10, 13, 12, 0))
+        shadow_field.setColorAt(1.0, QColor(72, 49, 23, 25))
+        painter.fillRect(scene_rect, QBrush(shadow_field))
 
         # A restrained top-down light field supplies the Erdtree atmosphere;
         # topology remains the irregular straight-line graph from the reference.
-        for offset, width, alpha in ((-34, 72.0, 3), (28, 54.0, 3), (0, 18.0, 7), (0, 0.8, 24)):
+        painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_Screen)
+        for offset, width, alpha in ((-42, 92.0, 5), (34, 68.0, 5), (0, 24.0, 9), (0, 1.0, 34)):
             beam = QLinearGradient(QPointF(520 + offset, 0), QPointF(520, 420))
             beam.setColorAt(0.0, QColor(255, 250, 218, alpha))
             beam.setColorAt(0.48, QColor(235, 204, 125, max(1, alpha // 2)))
@@ -2434,12 +2469,25 @@ class ReplayKnowledgeTree(QGraphicsView):
             painter.setPen(QPen(QBrush(beam), width))
             painter.drawLine(QPointF(520 + offset, 0), QPointF(520, 420))
 
-        sanctum = QRadialGradient(QPointF(520, 270), 390)
-        sanctum.setColorAt(0.0, QColor(255, 252, 229, 62))
-        sanctum.setColorAt(0.18, QColor(244, 215, 140, 34))
-        sanctum.setColorAt(0.52, QColor(190, 140, 48, 11))
+        sanctum = QRadialGradient(QPointF(520, 270), 420)
+        sanctum.setColorAt(0.0, QColor(255, 255, 239, 78))
+        sanctum.setColorAt(0.15, QColor(248, 222, 151, 46))
+        sanctum.setColorAt(0.46, QColor(205, 157, 61, 16))
         sanctum.setColorAt(1.0, QColor(0, 0, 0, 0))
         painter.fillRect(scene_rect, QBrush(sanctum))
+
+        cool_bloom = QRadialGradient(QPointF(790, 325), 410)
+        cool_bloom.setColorAt(0.0, QColor(165, 208, 204, 17))
+        cool_bloom.setColorAt(0.42, QColor(91, 145, 148, 7))
+        cool_bloom.setColorAt(1.0, QColor(31, 65, 70, 0))
+        painter.fillRect(scene_rect, QBrush(cool_bloom))
+
+        warm_bloom = QRadialGradient(QPointF(210, 190), 250)
+        warm_bloom.setColorAt(0.0, QColor(240, 194, 93, 21))
+        warm_bloom.setColorAt(0.48, QColor(174, 116, 42, 7))
+        warm_bloom.setColorAt(1.0, QColor(87, 53, 22, 0))
+        painter.fillRect(scene_rect, QBrush(warm_bloom))
+        painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_SourceOver)
 
         for index in range(76):
             x = 28 + ((index * 197) % 1144)
@@ -2449,7 +2497,8 @@ class ReplayKnowledgeTree(QGraphicsView):
             if 250 < x < 790 and 70 < y < 445:
                 alpha += 5
             painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(244, 218, 137, alpha))
+            dust = QColor(211, 232, 218, alpha) if index % 11 == 0 else QColor(248, 220, 137, alpha)
+            painter.setBrush(dust)
             painter.drawEllipse(QPointF(x, y), radius, radius)
 
         focus_keys = self.connected_keys(self._focused_key, depth=1) if self._focused_key else set()
@@ -2465,19 +2514,22 @@ class ReplayKnowledgeTree(QGraphicsView):
             mix = self._focus_mix if self._focused_key else 1.0
             hub_edge = "root" in {left, right} or left.startswith(("file:", "domain:")) or right.startswith(("file:", "domain:"))
 
-            glow = QColor(218, 176, 74)
-            glow.setAlpha(int((34 if focused else 3 if related else 1) * mix))
-            painter.setPen(QPen(glow, 3.0 if focused else 0.9))
+            glow = QColor(231, 184, 75)
+            glow.setAlpha(int((58 if focused else 12 if hub_edge and related else 6 if related else 1) * mix))
+            painter.setPen(QPen(glow, 4.2 if focused else 1.8 if hub_edge else 1.15))
             painter.drawLine(start, end)
 
-            line = QColor(255, 235, 166)
+            line = QLinearGradient(start, end)
             if self._focused_key:
-                line.setAlpha(int((230 if focused else 54 if related else 7) * mix))
+                alpha = int((244 if focused else 54 if related else 7) * mix)
                 width = 1.05 if focused else 0.48
             else:
-                line.setAlpha(96 if hub_edge else 66)
+                alpha = 108 if hub_edge else 72
                 width = 0.54 if hub_edge else 0.42
-            painter.setPen(QPen(line, width))
+            line.setColorAt(0.0, QColor(255, 244, 198, alpha))
+            line.setColorAt(0.52, QColor(232, 196, 105, max(1, int(alpha * 0.82))))
+            line.setColorAt(1.0, QColor(190, 219, 211, max(1, int(alpha * 0.62))))
+            painter.setPen(QPen(QBrush(line), width))
             painter.drawLine(start, end)
 
     def resizeEvent(self, event):  # noqa: N802 - Qt override

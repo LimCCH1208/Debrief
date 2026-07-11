@@ -136,6 +136,7 @@ def test_calendar_panel_updates_replay_signal(monkeypatch) -> None:
         )
         assert day_node.pos() != original
         panel._knowledge_tree.focus_node("day:2026-07-03")
+        assert panel._knowledge_tree.is_focus_origin("day:2026-07-03")
         assert panel._knowledge_tree.is_emphasized("evidence:2026-07-03")
         assert not panel._knowledge_tree.is_emphasized("evidence:2026-07-02")
         assert panel._recent_ledger.accessibleName() == "近期复盘记录带"
@@ -234,6 +235,7 @@ def test_replay_tree_builds_dense_semantic_canopy(monkeypatch) -> None:
         assert tree._nodes["root"].label == "debrief-core"
         assert tree.uses_reference_graph_topology()
         assert tree.uses_sacred_gold_light_field()
+        assert tree.uses_layered_sacred_bloom()
         assert len(tree._nodes) >= 19
         assert len(tree._links) > len(tree._nodes)
         assert ("day:2026-07-03", "file:worker.py") in tree._links
