@@ -1,0 +1,158 @@
+from __future__ import annotations
+
+from debrief.core.model_catalog import DiscoveryResult, ModelOption
+from debrief.ui.model_picker_dialog import ModelPickerDialog
+
+
+def _result() -> DiscoveryResult:
+    return DiscoveryResult(
+        provider_id="relay",
+        provider_name="自定义中转站",
+        protocol="OpenAI 兼容",
+        endpoint="https://relay.example.com/v1/models",
+        models=(
+            ModelOption("gpt-5-mini", "openai/gpt-5-mini", "GPT-5 mini", "openai", 400000),
+            ModelOption("claude-sonnet-4", "openai/claude-sonnet-4", "Claude Sonnet 4", "anthropic"),
+        ),
+    )
+
+
+def test_model_picker_exposes_provider_aware_selection_page(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    app = QApplication.instance() or QApplication([])
+    dialog = ModelPickerDialog(
+        {
+            "provider": "auto",
+            "model": "openai/gpt-5-mini",
+            "api_base": "https://relay.example.com/v1",
+            "api_key": "sk-relay",
+        }
+    )
+    dialog.show()
+    app.processEvents()
+
+    try:
+        assert dialog.accessibleName() == "选择复盘大模型"
+        assert dialog.uses_provider_model_discovery()
+        assert dialog.uses_relay_auto_detection()
+        assert dialog.uses_official_provider_protocols()
+        assert dialog._provider.currentData() == "auto"
+        assert "自定义中转站" in dialog._provider_note.text()
+        assert dialog._scan.accessibleName() == "连接并读取可用模型"
+        assert dialog._model_list.accessibleName() == "服务返回的可用模型"
+        assert dialog._use.isEnabled()
+    finally:
+        dialog.close()
+
+
+def test_model_picker_applies_live_catalog_and_filters_models(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    app = QApplication.instance() or QApplication([])
+    dialog = ModelPickerDialog(
+        {
+            "provider": "relay",
+            "model": "",
+            "api_base": "https://relay.example.com/v1",
+            "api_key": "sk-relay",
+        }
+    )
+    dialog._apply_discovery_result(_result())
+    app.processEvents()
+
+    try:
+        assert dialog._model_list.count() == 2
+        assert dialog._resolved_provider == "relay"
+        assert "2 个文本模型" in dialog._status.text()
+        assert dialog._manual_model.text() == "openai/gpt-5-mini"
+
+        dialog._search.setText("claude")
+        app.processEvents()
+        assert dialog._model_list.item(0).isHidden()
+        assert not dialog._model_list.item(1).isHidden()
+
+        dialog._model_list.setCurrentRow(1)
+        app.processEvents()
+        assert dialog._manual_model.text() == "openai/claude-sonnet-4"
+        assert dialog.selected_values() == {
+            "provider": "relay",
+            "model": "openai/claude-sonnet-4",
+            "api_base": "https://relay.example.com/v1",
+            "api_key": "sk-relay",
+        }
+    finally:
+        dialog.close()
+
+
+def test_model_picker_sets_official_endpoint_and_routes_manual_model(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    app = QApplication.instance() or QApplication([])
+    dialog = ModelPickerDialog(
+        {"provider": "relay", "model": "", "api_base": "https://relay.example.com/v1", "api_key": "key"}
+    )
+    deepseek_index = dialog._provider.findData("deepseek")
+    dialog._provider.setCurrentIndex(deepseek_index)
+    dialog._manual_model.setText("deepseek-v4-pro")
+    dialog._accept_selection()
+    app.processEvents()
+
+    assert dialog.result() == dialog.DialogCode.Accepted
+    assert dialog.selected_values()["provider"] == "deepseek"
+    assert dialog.selected_values()["api_base"] == "https://api.deepseek.com/v1"
+    assert dialog.selected_values()["model"] == "deepseek/deepseek-v4-pro"
+
+
+def test_model_picker_keeps_manual_fallback_after_models_404(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    app = QApplication.instance() or QApplication([])
+    dialog = ModelPickerDialog(
+        {"provider": "relay", "model": "", "api_base": "https://relay.example.com/v1", "api_key": "key"}
+    )
+    dialog._apply_discovery_error("该地址没有提供模型列表接口，可以改用手动模型名称")
+    dialog._manual_model.setText("custom-recap-model")
+    dialog._accept_selection()
+    app.processEvents()
+
+    assert dialog.result() == dialog.DialogCode.Accepted
+    assert dialog.selected_values()["model"] == "openai/custom-recap-model"
+
+    second = ModelPickerDialog(
+        {"provider": "relay", "model": "anthropic/claude-opus-4-6", "api_base": "https://relay.example.com/v1", "api_key": "key"}
+    )
+    second._accept_selection()
+    assert second.selected_values()["model"] == "openai/anthropic/claude-opus-4-6"
+    second.close()
+
+
+def test_model_picker_discovers_without_blocking_ui_thread(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtCore import QThreadPool
+    from PySide6.QtWidgets import QApplication
+
+    class _Catalog:
+        def discover(self, provider_id, api_base, api_key):
+            assert provider_id == "relay"
+            assert api_key == "key"
+            return _result()
+
+    app = QApplication.instance() or QApplication([])
+    dialog = ModelPickerDialog(
+        {"provider": "relay", "model": "", "api_base": "https://relay.example.com/v1", "api_key": "key"},
+        catalog_factory=_Catalog,
+    )
+    dialog._scan.click()
+    assert not dialog._scan.isEnabled()
+    QThreadPool.globalInstance().waitForDone(1000)
+    app.processEvents()
+
+    assert dialog._scan.isEnabled()
+    assert dialog._model_list.count() == 2
+    assert "OpenAI 兼容" in dialog._status.text()
+    dialog.close()

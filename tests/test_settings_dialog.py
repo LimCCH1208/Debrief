@@ -179,6 +179,8 @@ def test_settings_dialog_uses_source_field_slots(monkeypatch, tmp_path) -> None:
         assert not dialog._summary._signal.uses_twinkling_star_specks()
         assert not dialog._summary._signal.uses_rotating_wire_geometry()
         assert all(isinstance(slot, _SettingsFieldSlot) for slot in dialog._field_slots)
+        assert dialog._choose_model_btn.accessibleName() == "打开选择大模型页面"
+        assert "border-bottom" in dialog._choose_model_btn.styleSheet()
         assert all(not slot.uses_source_ports() for slot in dialog._field_slots)
         assert all(slot.uses_open_parameter_row() for slot in dialog._field_slots)
         assert dialog._field_slots[0].accessibleName() == "模型输入源槽"
@@ -252,6 +254,7 @@ def test_settings_save_persists_typed_model_link(monkeypatch, tmp_path) -> None:
     dialog._api_base.setText("https://api.deepseek.com/v1")
     dialog._max_tokens.setText("8192")
     dialog._temperature.setText("0.35")
+    dialog._provider_id = "deepseek"
 
     dialog._save_btn.click()
     app.processEvents()
@@ -259,8 +262,51 @@ def test_settings_save_persists_typed_model_link(monkeypatch, tmp_path) -> None:
     assert accepted == [True]
     assert config_path.exists()
     assert cfg.get("model") == "deepseek/deepseek-v4-pro"
+    assert cfg.get("provider") == "deepseek"
     assert cfg.get("max_tokens") == 8192
     assert cfg.get("temperature") == 0.35
+
+
+def test_settings_model_picker_result_updates_form(monkeypatch, tmp_path) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication, QDialog
+    from debrief.ui import settings_dialog as settings_module
+
+    class _Picker:
+        def __init__(self, values, parent=None):
+            assert values["model"]
+
+        def exec(self):
+            return QDialog.DialogCode.Accepted
+
+        def selected_values(self):
+            return {
+                "provider": "anthropic",
+                "model": "anthropic/claude-opus-4-6",
+                "api_base": "https://api.anthropic.com/v1",
+                "api_key": "sk-ant-test",
+            }
+
+    monkeypatch.setattr(settings_module, "ModelPickerDialog", _Picker)
+    app = QApplication.instance() or QApplication([])
+    dialog = SettingsDialog(ConfigManager(tmp_path / "config.json"))
+    dialog._open_model_picker()
+    app.processEvents()
+
+    assert dialog._provider_id == "anthropic"
+    assert dialog._model.text() == "anthropic/claude-opus-4-6"
+    assert dialog._api_base.text() == "https://api.anthropic.com/v1"
+    assert dialog._api_key.text() == "sk-ant-test"
+
+
+def test_config_file_is_owner_only_on_posix(tmp_path) -> None:
+    import os
+
+    cfg = ConfigManager(tmp_path / "config.json")
+    cfg.set("api_key", "secret")
+
+    if os.name != "nt":
+        assert cfg.path.stat().st_mode & 0o777 == 0o600
 
 
 def test_settings_dialog_source_ports_do_not_use_round_glow_language() -> None:

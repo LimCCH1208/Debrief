@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
 from ..data.config_store import ConfigManager
 from . import theme
 from .agent_discovery_view import _PixelLabel, _draw_pixel_text, _pixel_text_size
+from .model_picker_dialog import ModelPickerDialog
 
 
 _NODE_DIM = "#777F89"
@@ -1020,6 +1021,17 @@ class SettingsDialog(QDialog):
         section_head.addWidget(section_title)
         section_head.addWidget(_PixelLabel("LOCAL ROUTER", scale=1, color=_NODE_DIM))
         section_head.addStretch(1)
+        self._choose_model_btn = QPushButton("选择大模型  →")
+        self._choose_model_btn.setAccessibleName("打开选择大模型页面")
+        self._choose_model_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._choose_model_btn.setStyleSheet(
+            f"QPushButton {{ color: {theme.FG_DIM}; background: transparent; border: none; "
+            f"border-bottom: 1px solid {theme.BORDER}; padding: 5px 8px; font-size: 11px; }}"
+            f"QPushButton:hover, QPushButton:focus {{ color: {theme.FG}; "
+            f"border-bottom-color: {theme.FOCUS_RING}; }}"
+        )
+        self._choose_model_btn.clicked.connect(self._open_model_picker)
+        section_head.addWidget(self._choose_model_btn)
         form_wrap.addLayout(section_head)
 
         form = QFormLayout()
@@ -1039,6 +1051,7 @@ class SettingsDialog(QDialog):
         self._max_tokens.setAccessibleName("最大输出 token")
         self._temperature = _SettingsField(str(config.get("temperature", 0.3)))
         self._temperature.setAccessibleName("温度")
+        self._provider_id = str(config.get("provider", "auto") or "auto")
 
         rows = [
             ("模型", self._model, _NODE_MID, "MODEL", False),
@@ -1128,6 +1141,7 @@ class SettingsDialog(QDialog):
 
     def _save(self) -> None:
         self._cfg.update({
+            "provider": self._provider_id,
             "model": self._model.text().strip(),
             "api_key": self._api_key.text().strip(),
             "api_base": self._api_base.text().strip(),
@@ -1135,3 +1149,21 @@ class SettingsDialog(QDialog):
             "temperature": self._temperature.text().strip(),
         })
         self.accept()
+
+    def _open_model_picker(self) -> None:
+        picker = ModelPickerDialog(
+            {
+                "provider": self._provider_id,
+                "model": self._model.text().strip(),
+                "api_key": self._api_key.text().strip(),
+                "api_base": self._api_base.text().strip(),
+            },
+            self,
+        )
+        if picker.exec() != QDialog.DialogCode.Accepted:
+            return
+        selected = picker.selected_values()
+        self._provider_id = selected["provider"]
+        self._model.setText(selected["model"])
+        self._api_key.setText(selected["api_key"])
+        self._api_base.setText(selected["api_base"])

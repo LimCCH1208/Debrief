@@ -29,6 +29,16 @@ uv pip install -e . pytest pyinstaller
 DEBRIEF_DATA_DIR=/tmp/debrief-dev .venv/bin/python main.py
 ```
 
+## 选择复盘模型
+
+设置页里的“选择大模型”支持以下连接方式：
+
+- OpenAI、Claude、Gemini、DeepSeek 官方 API：按官方鉴权协议实时读取当前账号可用模型。
+- OpenAI 兼容中转站：根据自定义 `API Base` 调用 `/models`，并通过中转站执行复盘请求。
+- 未开放模型列表的中转站：保留手动模型名称入口。
+
+选择结果会写入本机 `config.json`，并立即更新当前会话的 LiteLLM 路由。macOS/Linux 下该文件权限会收紧为仅当前用户可读写。
+
 ## macOS 打包
 
 ```bash

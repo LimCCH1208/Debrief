@@ -22,6 +22,7 @@ from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QWidget
 
 from debrief.data.config_store import ConfigManager
+from debrief.core.model_catalog import DiscoveryResult, ModelOption
 from debrief.data.db import DB
 from debrief.engine import agent_icons
 from debrief.engine.agent_discovery import AgentInfo, AgentProject
@@ -44,6 +45,7 @@ from debrief.ui.inline_review_widget import InlineReviewWidget
 from debrief.ui.knowledge_tree_view import KnowledgeTreeView
 from debrief.ui.lesson_page import LessonPage, _LessonActionDock
 from debrief.ui.main_window import MainWindow
+from debrief.ui.model_picker_dialog import ModelPickerDialog
 from debrief.ui.onboarding_overlay import OnboardingOverlay
 from debrief.ui.project_transition import ProjectTransitionOverlay
 from debrief.ui.settings_dialog import SettingsDialog
@@ -492,6 +494,85 @@ def main() -> None:
             (900, 720),
             capture_mode="grab",
         )
+
+        picker = ModelPickerDialog(
+            {
+                "provider": "relay",
+                "model": "openai/gpt-5-mini",
+                "api_base": "https://relay.example.com/v1",
+                "api_key": "sk-local-audit-only",
+            }
+        )
+        picker._apply_discovery_result(
+            DiscoveryResult(
+                provider_id="relay",
+                provider_name="自定义中转站",
+                protocol="OpenAI 兼容",
+                endpoint="https://relay.example.com/v1/models",
+                models=(
+                    ModelOption("gpt-5-mini", "openai/gpt-5-mini", "GPT-5 mini", "openai", 400000),
+                    ModelOption(
+                        "claude-opus-4-6",
+                        "openai/claude-opus-4-6",
+                        "Claude Opus 4.6",
+                        "anthropic",
+                        1000000,
+                    ),
+                    ModelOption(
+                        "gemini-3.5-flash",
+                        "openai/gemini-3.5-flash",
+                        "Gemini 3.5 Flash",
+                        "google",
+                        1000000,
+                    ),
+                    ModelOption(
+                        "deepseek-v4-pro",
+                        "openai/deepseek-v4-pro",
+                        "DeepSeek V4 Pro",
+                        "deepseek",
+                        128000,
+                    ),
+                ),
+            )
+        )
+        render(app, picker, "35-model-picker.png", (980, 700), close=False)
+        render(app, picker, "35b-model-picker-narrow.png", (900, 650))
+
+        official_picker = ModelPickerDialog(
+            {
+                "provider": "anthropic",
+                "model": "anthropic/claude-opus-4-6",
+                "api_base": "https://api.anthropic.com/v1",
+                "api_key": "sk-ant-audit-only",
+            }
+        )
+        official_picker._apply_discovery_result(
+            DiscoveryResult(
+                provider_id="anthropic",
+                provider_name="Claude 官方",
+                protocol="Anthropic",
+                endpoint="https://api.anthropic.com/v1/models",
+                models=(
+                    ModelOption(
+                        "claude-opus-4-6",
+                        "anthropic/claude-opus-4-6",
+                        "Claude Opus 4.6",
+                        "anthropic",
+                        1000000,
+                        128000,
+                    ),
+                    ModelOption(
+                        "claude-sonnet-4-6",
+                        "anthropic/claude-sonnet-4-6",
+                        "Claude Sonnet 4.6",
+                        "anthropic",
+                        1000000,
+                        64000,
+                    ),
+                ),
+            )
+        )
+        render(app, official_picker, "35c-model-picker-official.png", (980, 700))
 
     issue = ProjectImportIssueDialog(
         "这个文件夹暂时不能复盘",

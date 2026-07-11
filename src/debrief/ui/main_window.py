@@ -23,6 +23,7 @@ from ..app.workers import (
     ImportWorker, TaglineWorker,
 )
 from ..core.llm_router import LLMConfig, LLMRouter
+from ..core.model_catalog import runtime_api_base
 from ..data.config_store import ConfigManager
 from ..data.db import DB
 from ..engine import project_namer
@@ -484,13 +485,16 @@ class MainWindow(QMainWindow):
         return LLMConfig(
             model=str(self._cfg.get("model", "openai/gemini-2.5-pro")),
             api_key=str(self._cfg.get("api_key") or "") or None,
-            api_base=str(self._cfg.get("api_base") or "") or None,
+            api_base=runtime_api_base(
+                str(self._cfg.get("provider", "auto") or "auto"),
+                str(self._cfg.get("api_base") or ""),
+            ),
             max_tokens=int(self._cfg.get("max_tokens", 2048)),
             temperature=float(self._cfg.get("temperature", 0.3)),
         )
 
     def _on_config_changed(self, changed: dict) -> None:
-        if any(k in changed for k in ("model", "api_key", "api_base", "max_tokens", "temperature")):
+        if any(k in changed for k in ("provider", "model", "api_key", "api_base", "max_tokens", "temperature")):
             self._router.update_config(self._build_llm_config())
 
     # ------------------ App-shell navigation ------------------

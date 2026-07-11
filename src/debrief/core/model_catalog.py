@@ -1,0 +1,248 @@
+"""Provider detection and model discovery for official and relay APIs."""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Any, Mapping
+from urllib.parse import urlparse
+
+import requests
+
+
+@dataclass(frozen=True)
+class ProviderSpec:
+    id: str
+    label: str
+    default_base: str
+    protocol: str
+    model_prefix: str
+
+
+PROVIDERS: dict[str, ProviderSpec] = {
+    "relay": ProviderSpec("relay", "自定义中转站", "", "OpenAI 兼容", "openai"),
+    "openai": ProviderSpec("openai", "OpenAI 官方", "https://api.openai.com/v1", "OpenAI", "openai"),
+    "anthropic": ProviderSpec("anthropic", "Claude 官方", "https://api.anthropic.com/v1", "Anthropic", "anthropic"),
+    "gemini": ProviderSpec(
+        "gemini",
+        "Gemini 官方",
+        "https://generativelanguage.googleapis.com/v1beta",
+        "Gemini",
+        "gemini",
+    ),
+    "deepseek": ProviderSpec(
+        "deepseek",
+        "DeepSeek 官方",
+        "https://api.deepseek.com/v1",
+        "OpenAI 兼容",
+        "deepseek",
+    ),
+}
+
+
+@dataclass(frozen=True)
+class ModelOption:
+    model_id: str
+    routing_model: str
+    display_name: str
+    owner: str = ""
+    context_window: int | None = None
+    max_output_tokens: int | None = None
+
+
+@dataclass(frozen=True)
+class DiscoveryResult:
+    provider_id: str
+    provider_name: str
+    protocol: str
+    endpoint: str
+    models: tuple[ModelOption, ...]
+
+
+class ModelDiscoveryError(RuntimeError):
+    """Safe user-facing model discovery failure without credentials."""
+
+
+def detect_provider(api_base: str) -> str:
+    """Infer an official provider from its host; unknown hosts are relays."""
+    host = (urlparse((api_base or "").strip()).hostname or "").lower()
+    if host == "api.openai.com" or host.endswith(".api.openai.com"):
+        return "openai"
+    if host == "api.anthropic.com":
+        return "anthropic"
+    if host == "generativelanguage.googleapis.com":
+        return "gemini"
+    if host == "api.deepseek.com":
+        return "deepseek"
+    return "relay"
+
+
+def resolve_provider(provider_id: str, api_base: str) -> ProviderSpec:
+    selected = (provider_id or "auto").strip().lower()
+    if selected == "auto":
+        selected = detect_provider(api_base)
+    return PROVIDERS.get(selected, PROVIDERS["relay"])
+
+
+def models_endpoint(provider_id: str, api_base: str) -> str:
+    provider = resolve_provider(provider_id, api_base)
+    base = (api_base or provider.default_base).strip().rstrip("/")
+    if not base:
+        raise ModelDiscoveryError("请填写中转站 API Base")
+    parsed = urlparse(base)
+    if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+        raise ModelDiscoveryError("API Base 必须是完整的 http 或 https 地址")
+    if parsed.path.rstrip("/").endswith("/models"):
+        return base
+    return f"{base}/models"
+
+
+def discovery_headers(provider_id: str, api_base: str, api_key: str) -> dict[str, str]:
+    provider = resolve_provider(provider_id, api_base)
+    key = (api_key or "").strip()
+    if not key:
+        raise ModelDiscoveryError("请先填写 API Key，再读取可用模型")
+    headers = {"Accept": "application/json"}
+    if provider.id == "anthropic":
+        headers.update({"x-api-key": key, "anthropic-version": "2023-06-01"})
+    elif provider.id == "gemini":
+        headers["x-goog-api-key"] = key
+    else:
+        headers["Authorization"] = f"Bearer {key}"
+    return headers
+
+
+def routing_model_name(provider_id: str, api_base: str, model_id: str) -> str:
+    provider = resolve_provider(provider_id, api_base)
+    raw = (model_id or "").strip()
+    if provider.id == "gemini" and raw.startswith("models/"):
+        raw = raw.removeprefix("models/")
+    prefix = provider.model_prefix
+    if raw.startswith(f"{prefix}/"):
+        return raw
+    return f"{prefix}/{raw}"
+
+
+def runtime_api_base(provider_id: str, api_base: str) -> str | None:
+    """Let LiteLLM use its built-in endpoint for untouched official URLs."""
+    provider = resolve_provider(provider_id, api_base)
+    base = (api_base or "").strip().rstrip("/")
+    if provider.id != "relay" and base == provider.default_base.rstrip("/"):
+        return None
+    return base or None
+
+
+_NON_TEXT_MODEL_MARKERS = (
+    "embedding",
+    "moderation",
+    "realtime",
+    "transcribe",
+    "speech",
+    "whisper",
+    "tts",
+    "dall-e",
+    "sora",
+    "image",
+    "computer-use",
+)
+
+
+def _is_text_generation_model(model_id: str) -> bool:
+    lowered = model_id.lower()
+    return bool(lowered) and not any(marker in lowered for marker in _NON_TEXT_MODEL_MARKERS)
+
+
+def parse_model_response(
+    provider_id: str,
+    api_base: str,
+    payload: Mapping[str, Any],
+) -> tuple[ModelOption, ...]:
+    """Parse OpenAI/Anthropic ``data`` or Gemini ``models`` responses."""
+    provider = resolve_provider(provider_id, api_base)
+    rows: Any = payload.get("models") if provider.id == "gemini" else payload.get("data")
+    if not isinstance(rows, list):
+        raise ModelDiscoveryError("模型接口返回了无法识别的数据格式")
+
+    parsed: list[ModelOption] = []
+    seen: set[str] = set()
+    for row in rows:
+        if not isinstance(row, Mapping):
+            continue
+        if provider.id == "gemini":
+            methods = row.get("supportedGenerationMethods") or row.get("supported_actions") or []
+            if methods and not any(str(method).lower() == "generatecontent" for method in methods):
+                continue
+            raw_id = str(row.get("baseModelId") or row.get("name") or "").strip()
+            raw_id = raw_id.removeprefix("models/")
+            display_name = str(row.get("displayName") or raw_id).strip()
+            context_window = _optional_int(row.get("inputTokenLimit"))
+            max_output = _optional_int(row.get("outputTokenLimit"))
+        else:
+            raw_id = str(row.get("id") or "").strip()
+            display_name = str(row.get("display_name") or raw_id).strip()
+            context_window = _optional_int(row.get("max_input_tokens"))
+            max_output = _optional_int(row.get("max_tokens"))
+        if not raw_id or raw_id in seen or not _is_text_generation_model(raw_id):
+            continue
+        seen.add(raw_id)
+        parsed.append(
+            ModelOption(
+                model_id=raw_id,
+                routing_model=routing_model_name(provider.id, api_base, raw_id),
+                display_name=display_name or raw_id,
+                owner=str(row.get("owned_by") or provider.label).strip(),
+                context_window=context_window,
+                max_output_tokens=max_output,
+            )
+        )
+    if not parsed:
+        raise ModelDiscoveryError("接口已连接，但没有返回可用于文本复盘的模型")
+    return tuple(parsed)
+
+
+def _optional_int(value: Any) -> int | None:
+    try:
+        parsed = int(value)
+    except (TypeError, ValueError):
+        return None
+    return parsed if parsed > 0 else None
+
+
+class ModelCatalog:
+    def __init__(self, session: Any = None):
+        self._session = session or requests
+
+    def discover(
+        self,
+        provider_id: str,
+        api_base: str,
+        api_key: str,
+        *,
+        timeout: float = 10.0,
+    ) -> DiscoveryResult:
+        provider = resolve_provider(provider_id, api_base)
+        base = (api_base or provider.default_base).strip()
+        endpoint = models_endpoint(provider.id, base)
+        headers = discovery_headers(provider.id, base, api_key)
+        try:
+            response = self._session.get(endpoint, headers=headers, timeout=timeout)
+        except requests.RequestException as exc:
+            raise ModelDiscoveryError("无法连接模型服务，请检查地址、网络或中转站状态") from exc
+        status = int(getattr(response, "status_code", 0) or 0)
+        if status in {401, 403}:
+            raise ModelDiscoveryError("API Key 无效，或当前账号没有读取模型的权限")
+        if status == 404:
+            raise ModelDiscoveryError("该地址没有提供模型列表接口，可以改用手动模型名称")
+        if status >= 400:
+            raise ModelDiscoveryError(f"模型服务返回 HTTP {status}")
+        try:
+            payload = response.json()
+        except (TypeError, ValueError) as exc:
+            raise ModelDiscoveryError("模型服务返回的不是有效 JSON") from exc
+        if not isinstance(payload, Mapping):
+            raise ModelDiscoveryError("模型接口返回了无法识别的数据格式")
+        return DiscoveryResult(
+            provider_id=provider.id,
+            provider_name=provider.label,
+            protocol=provider.protocol,
+            endpoint=endpoint,
+            models=parse_model_response(provider.id, base, payload),
+        )

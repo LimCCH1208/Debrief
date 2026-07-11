@@ -11,6 +11,7 @@ from loguru import logger
 
 
 CONFIG_SCHEMA: dict[str, tuple[str, Any]] = {
+    "provider":    ("MODEL_PROVIDER", "auto"),
     "model":       ("MODEL", "openai/gemini-2.5-pro"),
     "api_key":     ("API_KEY", ""),
     "api_base":    ("API_BASE", "https://www.dmxapi.com/v1"),
@@ -74,6 +75,8 @@ class ConfigManager:
                     json.dumps(data, indent=2, ensure_ascii=False),
                     encoding="utf-8",
                 )
+                if os.name != "nt":
+                    os.chmod(self.path, 0o600)
                 logger.info("config.json 已保存: {}", self.path)
             except OSError as e:
                 logger.error("config.json 保存失败: {}", e)

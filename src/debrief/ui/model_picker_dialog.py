@@ -1,0 +1,434 @@
+"""Provider-aware model selection page."""
+from __future__ import annotations
+
+from dataclasses import asdict
+from typing import Callable
+
+from PySide6.QtCore import QObject, QRunnable, QRectF, QSize, Qt, QThreadPool, Signal, Slot
+from PySide6.QtGui import QBrush, QColor, QLinearGradient, QPainter, QPen
+from PySide6.QtWidgets import (
+    QComboBox,
+    QDialog,
+    QFrame,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QListWidget,
+    QListWidgetItem,
+    QPushButton,
+    QVBoxLayout,
+    QWidget,
+)
+
+from ..core.model_catalog import (
+    PROVIDERS,
+    DiscoveryResult,
+    ModelCatalog,
+    ModelDiscoveryError,
+    ModelOption,
+    detect_provider,
+    resolve_provider,
+    routing_model_name,
+)
+from . import theme
+from .agent_discovery_view import _PixelLabel
+
+
+class _DiscoverySignals(QObject):
+    succeeded = Signal(object)
+    failed = Signal(str)
+
+
+class _DiscoveryTask(QRunnable):
+    def __init__(
+        self,
+        catalog_factory: Callable[[], ModelCatalog],
+        provider_id: str,
+        api_base: str,
+        api_key: str,
+    ):
+        super().__init__()
+        self.signals = _DiscoverySignals()
+        self._catalog_factory = catalog_factory
+        self._provider_id = provider_id
+        self._api_base = api_base
+        self._api_key = api_key
+
+    @Slot()
+    def run(self) -> None:
+        try:
+            result = self._catalog_factory().discover(
+                self._provider_id,
+                self._api_base,
+                self._api_key,
+            )
+        except ModelDiscoveryError as exc:
+            self.signals.failed.emit(str(exc))
+        except Exception:
+            self.signals.failed.emit("读取模型失败，请检查服务地址和网络")
+        else:
+            self.signals.succeeded.emit(result)
+
+
+class _PickerField(QLineEdit):
+    def __init__(self, value: str = "", *, secret: bool = False, parent=None):
+        super().__init__(value, parent)
+        if secret:
+            self.setEchoMode(QLineEdit.EchoMode.Password)
+        self.setMinimumHeight(38)
+        self.setStyleSheet(
+            f"QLineEdit {{ color: {theme.FG}; background: transparent; border: none; "
+            f"border-bottom: 1px solid {theme.BORDER}; padding: 7px 2px; "
+            f"font-family: {theme.FONT_MONO}; font-size: 12px; }}"
+            f"QLineEdit:focus {{ border-bottom-color: {theme.FOCUS_RING}; }}"
+        )
+
+
+class _PickerCommand(QPushButton):
+    def __init__(self, text: str, *, primary: bool = False, parent=None):
+        super().__init__(text, parent)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setMinimumHeight(38)
+        tone = theme.FG if primary else theme.FG_DIM
+        self.setStyleSheet(
+            f"QPushButton {{ color: {tone}; background: transparent; border: none; "
+            f"border-bottom: 1px solid {theme.BORDER}; padding: 7px 10px; "
+            f"font-size: 12px; font-weight: 650; text-align: left; }}"
+            f"QPushButton:hover, QPushButton:focus {{ color: {theme.FG}; "
+            f"border-bottom-color: {theme.FOCUS_RING}; }}"
+            f"QPushButton:disabled {{ color: {theme.FG_FAINT}; border-bottom-color: {theme.BORDER}; }}"
+        )
+
+
+class ModelPickerDialog(QDialog):
+    """Select a recap model from an official API or OpenAI-compatible relay."""
+
+    _PROVIDER_ROWS = (
+        ("auto", "自动识别"),
+        ("relay", "自定义中转站"),
+        ("openai", "OpenAI 官方"),
+        ("anthropic", "Claude 官方"),
+        ("gemini", "Gemini 官方"),
+        ("deepseek", "DeepSeek 官方"),
+    )
+
+    def __init__(
+        self,
+        values: dict,
+        parent=None,
+        *,
+        catalog_factory: Callable[[], ModelCatalog] = ModelCatalog,
+    ):
+        super().__init__(parent)
+        self.setWindowTitle("选择复盘大模型")
+        self.setObjectName("ModelPickerDialog")
+        self.setModal(True)
+        self.setMinimumSize(900, 650)
+        self.resize(980, 700)
+        self.setAccessibleName("选择复盘大模型")
+        self.setStyleSheet(
+            f"QDialog#ModelPickerDialog {{ background: {theme.WORKSPACE_BG}; color: {theme.FG}; }}"
+        )
+        self._catalog_factory = catalog_factory
+        self._tasks: list[_DiscoveryTask] = []
+        self._models: list[ModelOption] = []
+        self._resolved_provider = ""
+
+        root = QVBoxLayout(self)
+        root.setContentsMargins(32, 26, 32, 24)
+        root.setSpacing(22)
+
+        header = QVBoxLayout()
+        header.setSpacing(8)
+        header.addWidget(_PixelLabel("MODEL ROUTER", scale=3, color=theme.FG))
+        title = QLabel("选择复盘大模型")
+        title.setStyleSheet(
+            f"color: {theme.FG}; font-size: 24px; font-weight: 680; background: transparent;"
+        )
+        header.addWidget(title)
+        subtitle = QLabel("连接官方 API 或中转站，读取当前账号真正可用的文本模型。密钥只保存在本机。")
+        subtitle.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 12px; background: transparent;")
+        header.addWidget(subtitle)
+        root.addLayout(header)
+
+        body = QHBoxLayout()
+        body.setSpacing(30)
+
+        connection = QVBoxLayout()
+        connection.setSpacing(12)
+        connection.addWidget(self._section_label("连接来源", "PROVIDER / ENDPOINT / KEY"))
+
+        self._provider = QComboBox()
+        self._provider.setAccessibleName("模型服务来源")
+        for provider_id, label in self._PROVIDER_ROWS:
+            self._provider.addItem(label, provider_id)
+        self._provider.setMinimumHeight(38)
+        self._provider.setStyleSheet(
+            f"QComboBox {{ color: {theme.FG}; background: transparent; border: none; "
+            f"border-bottom: 1px solid {theme.BORDER}; padding: 7px 2px; font-size: 12px; }}"
+            f"QComboBox:focus {{ border-bottom-color: {theme.FOCUS_RING}; }}"
+            f"QComboBox QAbstractItemView {{ background: {theme.BG_OVERLAY}; color: {theme.FG}; "
+            f"border: 1px solid {theme.BORDER}; selection-background-color: {theme.BG_HOVER}; }}"
+        )
+        connection.addWidget(self._field_label("服务类型"))
+        connection.addWidget(self._provider)
+
+        self._api_base = _PickerField(str(values.get("api_base") or ""))
+        self._api_base.setAccessibleName("API Base")
+        self._api_base.textChanged.connect(self._sync_use_state)
+        connection.addWidget(self._field_label("API Base"))
+        connection.addWidget(self._api_base)
+
+        self._api_key = _PickerField(str(values.get("api_key") or ""), secret=True)
+        self._api_key.setAccessibleName("API Key")
+        connection.addWidget(self._field_label("API Key"))
+        connection.addWidget(self._api_key)
+
+        self._provider_note = QLabel()
+        self._provider_note.setWordWrap(True)
+        self._provider_note.setStyleSheet(
+            f"color: {theme.FG_FAINT}; font-size: 11px; line-height: 145%; background: transparent;"
+        )
+        connection.addWidget(self._provider_note)
+
+        self._scan = _PickerCommand("读取可用模型  →", primary=True)
+        self._scan.setAccessibleName("连接并读取可用模型")
+        self._scan.clicked.connect(self._discover)
+        connection.addWidget(self._scan)
+
+        self._status = QLabel("等待连接")
+        self._status.setWordWrap(True)
+        self._status.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 11px; background: transparent;")
+        connection.addWidget(self._status)
+        connection.addStretch(1)
+
+        left = QWidget()
+        left.setLayout(connection)
+        left.setMinimumWidth(330)
+        body.addWidget(left, 4)
+
+        separator = QFrame()
+        separator.setFrameShape(QFrame.Shape.VLine)
+        separator.setStyleSheet(f"color: {theme.BORDER}; background: transparent;")
+        body.addWidget(separator)
+
+        models = QVBoxLayout()
+        models.setSpacing(12)
+        models.addWidget(self._section_label("可用模型", "LIVE MODEL CATALOG"))
+        self._search = _PickerField()
+        self._search.setPlaceholderText("筛选模型")
+        self._search.setAccessibleName("筛选模型")
+        self._search.textChanged.connect(self._filter_models)
+        models.addWidget(self._search)
+
+        self._model_list = QListWidget()
+        self._model_list.setAccessibleName("服务返回的可用模型")
+        self._model_list.setSpacing(0)
+        self._model_list.setStyleSheet(
+            f"QListWidget {{ color: {theme.FG}; background: transparent; border: none; outline: none; }}"
+            f"QListWidget::item {{ border-bottom: 1px solid {theme.BORDER}; padding: 10px 4px; }}"
+            f"QListWidget::item:selected {{ color: {theme.FG}; background: {theme.BG_HOVER}; "
+            f"border-bottom-color: {theme.FOCUS_RING}; }}"
+            f"QListWidget::item:hover {{ background: {theme.BG_HOVER}; }}"
+        )
+        self._model_list.currentItemChanged.connect(self._select_list_item)
+        models.addWidget(self._model_list, 1)
+
+        models.addWidget(self._field_label("模型名称（也可手动填写）"))
+        self._manual_model = _PickerField(str(values.get("model") or ""))
+        self._manual_model.setAccessibleName("选中的模型路由")
+        self._manual_model.textChanged.connect(self._sync_use_state)
+        models.addWidget(self._manual_model)
+
+        right = QWidget()
+        right.setLayout(models)
+        body.addWidget(right, 6)
+        root.addLayout(body, 1)
+
+        actions = QHBoxLayout()
+        actions.addStretch(1)
+        cancel = _PickerCommand("取消")
+        cancel.clicked.connect(self.reject)
+        actions.addWidget(cancel)
+        self._use = _PickerCommand("使用这个模型  →", primary=True)
+        self._use.setAccessibleName("使用选中的复盘模型")
+        self._use.clicked.connect(self._accept_selection)
+        actions.addWidget(self._use)
+        root.addLayout(actions)
+
+        selected_provider = str(values.get("provider") or "auto")
+        provider_index = self._provider.findData(selected_provider)
+        self._provider.setCurrentIndex(provider_index if provider_index >= 0 else 0)
+        self._provider.currentIndexChanged.connect(self._provider_changed)
+        self._provider_changed()
+        self._sync_use_state()
+
+    def uses_provider_model_discovery(self) -> bool:
+        return True
+
+    def uses_relay_auto_detection(self) -> bool:
+        return True
+
+    def uses_official_provider_protocols(self) -> bool:
+        return True
+
+    def selected_values(self) -> dict[str, str]:
+        provider_id = self._resolved_provider or self._current_provider_id()
+        if provider_id == "auto":
+            provider_id = detect_provider(self._api_base.text())
+        return {
+            "provider": provider_id,
+            "model": self._manual_model.text().strip(),
+            "api_base": self._api_base.text().strip(),
+            "api_key": self._api_key.text().strip(),
+        }
+
+    def _current_provider_id(self) -> str:
+        return str(self._provider.currentData() or "auto")
+
+    def _provider_changed(self) -> None:
+        provider_id = self._current_provider_id()
+        current_base = self._api_base.text().strip()
+        if provider_id in PROVIDERS and provider_id != "relay":
+            current_kind = detect_provider(current_base)
+            if not current_base or current_kind != provider_id:
+                self._api_base.setText(PROVIDERS[provider_id].default_base)
+        detected = detect_provider(self._api_base.text())
+        if provider_id == "auto":
+            spec = resolve_provider("auto", self._api_base.text())
+            self._provider_note.setText(
+                f"将根据域名自动识别；当前判断为 {spec.label}，协议为 {spec.protocol}。"
+            )
+        elif provider_id == "relay":
+            self._provider_note.setText("按 OpenAI 兼容协议读取 /models；若中转站未开放该接口，可手动填写模型。")
+        else:
+            spec = PROVIDERS[provider_id]
+            self._provider_note.setText(f"官方直连 · {spec.protocol} 协议 · 实时读取当前 Key 可用模型。")
+        self._resolved_provider = "" if provider_id == "auto" else provider_id
+        self._status.setText("等待连接")
+        self._sync_use_state()
+
+    def _discover(self) -> None:
+        provider_id = self._current_provider_id()
+        api_base = self._api_base.text().strip()
+        api_key = self._api_key.text().strip()
+        if not api_base:
+            self._status.setText("请先填写 API Base")
+            return
+        if not api_key:
+            self._status.setText("请先填写 API Key")
+            return
+        self._scan.setEnabled(False)
+        self._status.setText("正在识别服务并读取模型…")
+        self._model_list.clear()
+        task = _DiscoveryTask(self._catalog_factory, provider_id, api_base, api_key)
+        task.signals.succeeded.connect(self._apply_discovery_result)
+        task.signals.failed.connect(self._apply_discovery_error)
+        task.signals.succeeded.connect(lambda _result, task=task: self._release_task(task))
+        task.signals.failed.connect(lambda _message, task=task: self._release_task(task))
+        self._tasks.append(task)
+        QThreadPool.globalInstance().start(task)
+
+    @Slot(object)
+    def _apply_discovery_result(self, result: DiscoveryResult) -> None:
+        self._resolved_provider = result.provider_id
+        self._models = list(result.models)
+        self._render_models(self._models)
+        self._status.setText(
+            f"已识别 {result.provider_name} · {result.protocol} · {len(result.models)} 个文本模型"
+        )
+        self._scan.setEnabled(True)
+        if self._model_list.count():
+            current = self._manual_model.text().strip()
+            match = next(
+                (
+                    index
+                    for index in range(self._model_list.count())
+                    if self._model_list.item(index).data(Qt.ItemDataRole.UserRole) == current
+                ),
+                0,
+            )
+            self._model_list.setCurrentRow(match)
+
+    @Slot(str)
+    def _apply_discovery_error(self, message: str) -> None:
+        self._status.setText(message)
+        self._scan.setEnabled(True)
+
+    def _release_task(self, task: _DiscoveryTask) -> None:
+        if task in self._tasks:
+            self._tasks.remove(task)
+
+    def _render_models(self, model_options: list[ModelOption]) -> None:
+        self._model_list.clear()
+        for model in model_options:
+            metadata = model.model_id
+            if model.context_window:
+                metadata += f"  ·  {model.context_window // 1000}k context"
+            item = QListWidgetItem(f"{model.display_name}\n{metadata}")
+            item.setData(Qt.ItemDataRole.UserRole, model.routing_model)
+            item.setData(Qt.ItemDataRole.UserRole + 1, asdict(model))
+            item.setSizeHint(QSize(0, 54))
+            self._model_list.addItem(item)
+        self._filter_models(self._search.text())
+
+    def _filter_models(self, query: str) -> None:
+        needle = (query or "").strip().lower()
+        for index in range(self._model_list.count()):
+            item = self._model_list.item(index)
+            item.setHidden(bool(needle) and needle not in item.text().lower())
+
+    def _select_list_item(self, current: QListWidgetItem | None, _previous=None) -> None:
+        if current is not None:
+            self._manual_model.setText(str(current.data(Qt.ItemDataRole.UserRole) or ""))
+
+    def _sync_use_state(self) -> None:
+        self._use.setEnabled(bool(self._manual_model.text().strip() and self._api_base.text().strip()))
+
+    def _accept_selection(self) -> None:
+        model = self._manual_model.text().strip()
+        if not model:
+            self._status.setText("请选择模型，或手动填写模型名称")
+            return
+        provider_id = self._resolved_provider or self._current_provider_id()
+        if provider_id == "auto":
+            provider_id = detect_provider(self._api_base.text())
+        self._manual_model.setText(routing_model_name(provider_id, self._api_base.text(), model))
+        self.accept()
+
+    @staticmethod
+    def _field_label(text: str) -> QLabel:
+        label = QLabel(text)
+        label.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 11px; background: transparent;")
+        return label
+
+    @staticmethod
+    def _section_label(title: str, code: str) -> QWidget:
+        widget = QWidget()
+        layout = QHBoxLayout(widget)
+        layout.setContentsMargins(0, 0, 0, 0)
+        heading = QLabel(title)
+        heading.setStyleSheet(
+            f"color: {theme.FG}; font-size: 14px; font-weight: 680; background: transparent;"
+        )
+        layout.addWidget(heading)
+        protocol = QLabel(code)
+        protocol.setStyleSheet(
+            f"color: {theme.FG_FAINT}; font-family: {theme.FONT_MONO}; font-size: 9px; background: transparent;"
+        )
+        layout.addWidget(protocol)
+        layout.addStretch(1)
+        return widget
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        painter = QPainter(self)
+        painter.fillRect(QRectF(self.rect()), QColor(theme.WORKSPACE_BG))
+        rect = QRectF(self.rect()).adjusted(24, 18, -24, -18)
+        line = QLinearGradient(rect.topLeft(), rect.topRight())
+        line.setColorAt(0.0, QColor(255, 255, 255, 0))
+        line.setColorAt(0.34, QColor(255, 255, 255, 16))
+        line.setColorAt(0.78, QColor(174, 231, 255, 12))
+        line.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.setPen(QPen(QBrush(line), 0.62))
+        painter.drawLine(rect.topLeft(), rect.topRight())
+        painter.end()

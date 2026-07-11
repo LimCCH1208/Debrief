@@ -1,0 +1,147 @@
+from __future__ import annotations
+
+import pytest
+
+from debrief.core.model_catalog import (
+    ModelCatalog,
+    ModelDiscoveryError,
+    detect_provider,
+    discovery_headers,
+    models_endpoint,
+    parse_model_response,
+    runtime_api_base,
+    routing_model_name,
+)
+
+
+def test_detects_official_hosts_and_relay() -> None:
+    assert detect_provider("https://api.openai.com/v1") == "openai"
+    assert detect_provider("https://api.anthropic.com/v1") == "anthropic"
+    assert detect_provider("https://generativelanguage.googleapis.com/v1beta") == "gemini"
+    assert detect_provider("https://api.deepseek.com/v1") == "deepseek"
+    assert detect_provider("https://relay.example.com/v1") == "relay"
+
+
+def test_builds_models_endpoint_from_chat_api_base() -> None:
+    assert models_endpoint("relay", "https://relay.example.com/v1") == "https://relay.example.com/v1/models"
+    assert models_endpoint("openai", "") == "https://api.openai.com/v1/models"
+    assert models_endpoint("gemini", "") == "https://generativelanguage.googleapis.com/v1beta/models"
+    assert models_endpoint("auto", "https://api.anthropic.com/v1/models") == "https://api.anthropic.com/v1/models"
+
+
+def test_uses_provider_specific_auth_headers() -> None:
+    assert discovery_headers("openai", "", "sk-openai") == {
+        "Accept": "application/json",
+        "Authorization": "Bearer sk-openai",
+    }
+    assert discovery_headers("anthropic", "", "sk-ant") == {
+        "Accept": "application/json",
+        "x-api-key": "sk-ant",
+        "anthropic-version": "2023-06-01",
+    }
+    assert discovery_headers("gemini", "", "gem-key")["x-goog-api-key"] == "gem-key"
+
+
+def test_parses_openai_compatible_relay_models_and_filters_non_text() -> None:
+    models = parse_model_response(
+        "relay",
+        "https://relay.example.com/v1",
+        {
+            "data": [
+                {"id": "gpt-5-mini", "owned_by": "openai"},
+                {"id": "claude-sonnet-4", "owned_by": "anthropic"},
+                {"id": "text-embedding-3-small", "owned_by": "openai"},
+            ]
+        },
+    )
+
+    assert [model.model_id for model in models] == ["gpt-5-mini", "claude-sonnet-4"]
+    assert [model.routing_model for model in models] == [
+        "openai/gpt-5-mini",
+        "openai/claude-sonnet-4",
+    ]
+
+
+def test_parses_anthropic_and_gemini_metadata() -> None:
+    anthropic = parse_model_response(
+        "anthropic",
+        "",
+        {"data": [{"id": "claude-opus-4-6", "display_name": "Claude Opus 4.6", "max_tokens": 64000}]},
+    )
+    gemini = parse_model_response(
+        "gemini",
+        "",
+        {
+            "models": [
+                {
+                    "name": "models/gemini-3.5-flash",
+                    "baseModelId": "gemini-3.5-flash",
+                    "displayName": "Gemini 3.5 Flash",
+                    "supportedGenerationMethods": ["generateContent"],
+                    "inputTokenLimit": 1000000,
+                },
+                {
+                    "name": "models/gemini-embedding-001",
+                    "supportedGenerationMethods": ["embedContent"],
+                },
+            ]
+        },
+    )
+
+    assert anthropic[0].routing_model == "anthropic/claude-opus-4-6"
+    assert anthropic[0].max_output_tokens == 64000
+    assert gemini[0].routing_model == "gemini/gemini-3.5-flash"
+    assert gemini[0].context_window == 1000000
+
+
+def test_routes_official_and_relay_model_names() -> None:
+    assert routing_model_name("deepseek", "", "deepseek-v4-pro") == "deepseek/deepseek-v4-pro"
+    assert routing_model_name("openai", "", "gpt-5-mini") == "openai/gpt-5-mini"
+    assert routing_model_name("relay", "", "anthropic/claude-opus-4-6") == "openai/anthropic/claude-opus-4-6"
+    assert runtime_api_base("deepseek", "https://api.deepseek.com/v1") is None
+    assert runtime_api_base("relay", "https://relay.example.com/v1") == "https://relay.example.com/v1"
+
+
+class _Response:
+    def __init__(self, status_code: int, payload):
+        self.status_code = status_code
+        self._payload = payload
+
+    def json(self):
+        return self._payload
+
+
+class _Session:
+    def __init__(self, response: _Response):
+        self.response = response
+        self.calls = []
+
+    def get(self, url, **kwargs):
+        self.calls.append((url, kwargs))
+        return self.response
+
+
+def test_catalog_discovers_models_with_selected_protocol() -> None:
+    session = _Session(_Response(200, {"data": [{"id": "deepseek-v4-flash", "owned_by": "deepseek"}]}))
+    result = ModelCatalog(session).discover("auto", "https://api.deepseek.com/v1", "sk-local")
+
+    assert result.provider_id == "deepseek"
+    assert result.protocol == "OpenAI 兼容"
+    assert result.models[0].routing_model == "deepseek/deepseek-v4-flash"
+    assert session.calls[0][0] == "https://api.deepseek.com/v1/models"
+    assert session.calls[0][1]["headers"]["Authorization"] == "Bearer sk-local"
+
+
+@pytest.mark.parametrize("status", [401, 403])
+def test_catalog_returns_safe_auth_error(status: int) -> None:
+    with pytest.raises(ModelDiscoveryError, match="API Key"):
+        ModelCatalog(_Session(_Response(status, {}))).discover(
+            "relay", "https://relay.example.com/v1", "secret"
+        )
+
+
+def test_catalog_explains_missing_models_endpoint() -> None:
+    with pytest.raises(ModelDiscoveryError, match="手动模型名称"):
+        ModelCatalog(_Session(_Response(404, {}))).discover(
+            "relay", "https://relay.example.com/v1", "secret"
+        )
