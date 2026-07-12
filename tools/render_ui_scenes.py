@@ -476,6 +476,42 @@ def main() -> None:
     lesson._scroll.verticalScrollBar().setValue(lesson._scroll.verticalScrollBar().maximum())
     render(app, lesson, "02f-lesson-single-checkpoint.png", (920, 760), close=False, capture_mode="grab")
 
+    repair_detail = LessonDetail(
+        content_md=detail.content_md,
+        user_code_refs=detail.user_code_refs,
+        exercises=[
+            Exercise(
+                type="predict_output",
+                intro="执行到 await 时，当前任务会先发生什么？",
+                code="result = await load_trace()\nprint(result)",
+                expected_output="等待结果后继续",
+                grade="wrong",
+                feedback="你跳过了 await 交还控制权的过程。",
+            )
+        ],
+    )
+    repair_lesson = LessonPage()
+    repair_lesson.show_lesson(spec, repair_detail)
+    repair_lesson.apply_generation_progress({
+        "task": "retry",
+        "lesson_id": spec.id,
+        "title": "正在生成更小的修复题",
+        "message": "只保留一个等待行为，降低当前检查点的干扰。",
+        "model": "deepseek/deepseek-v4-flash",
+        "queue": [
+            {"state": "done"},
+            {"state": "active"},
+            {"state": "pending"},
+        ],
+    })
+    repair_lesson.resize(920, 760)
+    repair_lesson.show()
+    app.processEvents()
+    repair_lesson._scroll.verticalScrollBar().setValue(
+        repair_lesson._scroll.verticalScrollBar().maximum()
+    )
+    render(app, repair_lesson, "02g-lesson-repair-queue.png", (920, 760), capture_mode="grab")
+
     feedback_detail = LessonDetail(
         content_md=detail.content_md,
         user_code_refs=detail.user_code_refs,

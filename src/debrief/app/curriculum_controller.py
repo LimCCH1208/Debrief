@@ -307,7 +307,7 @@ class CurriculumController:
             except Exception:
                 logger.exception("更新生成状态失败")
 
-        if task in {"skeleton", "lesson_detail"}:
+        if task in {"skeleton", "lesson_detail", "grade", "retry"}:
             try:
                 mw._curriculum_view.apply_generation_progress(event)
             except Exception:
@@ -518,6 +518,11 @@ class CurriculumController:
         # 只在用户还在该 lesson 时提示
         if lesson_id == mw._current_lesson_id:
             try:
+                if hasattr(mw._curriculum_view, "show_retry_failed"):
+                    mw._curriculum_view.show_retry_failed(
+                        lesson_id,
+                        "模型连接中断，当前答案和错题证据已经保留。",
+                    )
                 mw._curriculum_view.show_retry_capped(
                     lesson_id,
                     "新题暂时没有生成成功。当前题目证据还在, 可以让 AI 梳理这道题的复盘思路。",

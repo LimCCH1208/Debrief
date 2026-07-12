@@ -1193,6 +1193,93 @@ class _ExerciseValidationSignal(QFrame):
         painter.end()
 
 
+class _ExerciseRepairQueue(QFrame):
+    """Backend-driven repair generation queue; it has no polling timer."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setObjectName("ExerciseRepairQueue")
+        self.setAccessibleName("修复题实时生成队列")
+        self.setMinimumHeight(76)
+        self.setStyleSheet(
+            "QFrame#ExerciseRepairQueue { background: rgba(0,0,0,42); border: none; "
+            "border-top: 1px solid rgba(174,231,255,12); }"
+            "QLabel { background: transparent; }"
+        )
+        root = QHBoxLayout(self)
+        root.setContentsMargins(14, 10, 14, 10)
+        root.setSpacing(16)
+
+        copy = QVBoxLayout()
+        copy.setContentsMargins(0, 0, 0, 0)
+        copy.setSpacing(3)
+        copy.addWidget(_PixelLabel("REPAIR QUEUE", scale=1, color=theme.FG_FAINT))
+        self._title = QLabel("正在准备修复检查点")
+        self._title.setStyleSheet(f"color: {theme.FG}; font-size: 13px; font-weight: 680;")
+        self._detail = QLabel("读取当前错题和项目证据")
+        self._detail.setWordWrap(True)
+        self._detail.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 11px;")
+        copy.addWidget(self._title)
+        copy.addWidget(self._detail)
+        root.addLayout(copy, 1)
+
+        stages = QHBoxLayout()
+        stages.setContentsMargins(0, 0, 0, 0)
+        stages.setSpacing(10)
+        self._stage_labels: list[QLabel] = []
+        for label in ("证据", "出题", "写回"):
+            stage = QLabel(label)
+            stage.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            stage.setMinimumWidth(44)
+            self._stage_labels.append(stage)
+            stages.addWidget(stage)
+        root.addLayout(stages)
+        self._set_stage_states(["active", "pending", "pending"])
+
+    def apply_event(self, event: dict) -> None:
+        title = str(event.get("title") or "正在准备修复检查点").strip()
+        message = str(event.get("message") or "").strip()
+        model = str(event.get("model") or "").strip()
+        if model:
+            from ..core.model_catalog import model_display_name
+
+            model_name = model_display_name(model)
+            message = f"{message} · {model_name}" if message else model_name
+        self._title.setText(title)
+        self._detail.setText(message or "后台正在推进下一步")
+        queue = event.get("queue")
+        states = [
+            str(item.get("state") or "pending")
+            for item in queue
+            if isinstance(item, dict)
+        ] if isinstance(queue, list) else []
+        if states:
+            self._set_stage_states(states[:3])
+        self.setAccessibleDescription(f"{title}。{self._detail.text()}")
+
+    def show_failure(self, message: str) -> None:
+        self._title.setText("修复题暂未生成")
+        self._detail.setText(message or "当前答案和反馈已保留，可以稍后重试。")
+        self._set_stage_states(["done", "error", "pending"])
+        self.setAccessibleDescription(f"修复题生成失败。{self._detail.text()}")
+
+    def _set_stage_states(self, states: list[str]) -> None:
+        normalized = list(states) + ["pending"] * max(0, len(self._stage_labels) - len(states))
+        for label, state in zip(self._stage_labels, normalized):
+            color = theme.FG if state == "active" else theme.FG_DIM if state == "done" else theme.FG_FAINT
+            border = theme.ACCENT if state == "active" else "rgba(255,255,255,22)" if state == "done" else "rgba(255,255,255,8)"
+            if state == "error":
+                color = theme.DEBT_RISK
+                border = theme.DEBT_RISK
+            label.setStyleSheet(
+                f"color: {color}; font-size: 10px; font-weight: 650; "
+                f"border-top: 1px solid {border}; padding: 6px 4px;"
+            )
+
+    def uses_backend_events_only(self) -> bool:
+        return True
+
+
 class _ExerciseValidationPath(QFrame):
     """Small answer -> expected -> feedback rail."""
 
@@ -1567,6 +1654,7 @@ class PredictOutputWidget(_SourceFieldFrame):
         self._answer_input: QLineEdit | None = None
         self._answer_slot: _AnswerSourceSlot | None = None
         self._last_feedback_html = ""
+        self._repair_queue: _ExerciseRepairQueue | None = None
         self.setStyleSheet(
             "PredictOutputWidget { background: transparent; border: none; }"
         )
@@ -1690,6 +1778,22 @@ class PredictOutputWidget(_SourceFieldFrame):
         self._feedback_view.setPalette(feedback_palette)
         self._feedback_view.verticalScrollBar().setStyleSheet(_exercise_feedback_scrollbar_qss())
         v.addWidget(self._feedback_view)
+
+    def apply_backend_progress(self, event: dict) -> None:
+        if str(event.get("task") or "") != "retry":
+            return
+        if self._repair_queue is None:
+            self._repair_queue = _ExerciseRepairQueue(self)
+            self.layout().addWidget(self._repair_queue)
+        self._repair_queue.apply_event(event)
+        self._repair_queue.show()
+
+    def show_repair_failure(self, message: str) -> None:
+        if self._repair_queue is None:
+            self._repair_queue = _ExerciseRepairQueue(self)
+            self.layout().addWidget(self._repair_queue)
+        self._repair_queue.show_failure(message)
+        self._repair_queue.show()
 
     def uses_source_feedback_receipt(self) -> bool:
         qss = self._feedback_view.verticalScrollBar().styleSheet()
@@ -3295,6 +3399,15 @@ class LessonPage(QWidget):
         self._v.addStretch(1)
 
     def apply_generation_progress(self, event: dict | object) -> None:
+        if isinstance(event, dict) and str(event.get("task") or "") == "retry":
+            lesson_id = str(event.get("lesson_id") or "")
+            if lesson_id and lesson_id != self._lesson_id:
+                return
+            index = self._active_exercise_index
+            if index is not None and 0 <= index < len(self._exercise_widgets):
+                self._exercise_widgets[index].apply_backend_progress(event)
+                self._scroll.ensureWidgetVisible(self._exercise_widgets[index], 0, 28)
+            return
         indicator = self._thinking_indicator
         if indicator is None:
             return
@@ -3306,6 +3419,13 @@ class LessonPage(QWidget):
             self._thinking_indicator = None
             return
         indicator.apply_generation_progress(event)
+
+    def show_retry_failure(self, message: str) -> None:
+        index = self._active_exercise_index
+        if index is None or not (0 <= index < len(self._exercise_widgets)):
+            return
+        self._exercise_widgets[index].show_repair_failure(message)
+        self._scroll.ensureWidgetVisible(self._exercise_widgets[index], 0, 28)
 
     def show_empty_state(self, text: str = "从左侧选择一个复盘节点") -> None:
         self._clear()

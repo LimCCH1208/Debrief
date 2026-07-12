@@ -715,6 +715,49 @@ def test_lesson_shows_only_one_actionable_checkpoint_and_advances_explicitly(mon
     app.processEvents()
 
 
+def test_lesson_retry_queue_tracks_backend_events_without_polling(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.engine.curriculum_planner import Exercise, LessonDetail, LessonSpec
+    from debrief.ui import theme
+    from debrief.ui.lesson_page import LessonPage, _ExerciseRepairQueue
+
+    app = QApplication.instance() or QApplication([])
+    page = LessonPage()
+    page.show_lesson(
+        LessonSpec(id="lesson-repair", title="修复等待点"),
+        LessonDetail(exercises=[Exercise(grade="wrong", feedback="等待点判断错误")]),
+    )
+    event = {
+        "task": "retry",
+        "lesson_id": "lesson-repair",
+        "title": "正在生成更小的修复题",
+        "message": "只保留一个等待行为",
+        "model": "deepseek/deepseek-v4-flash",
+        "queue": [
+            {"state": "done"},
+            {"state": "active"},
+            {"state": "pending"},
+        ],
+    }
+
+    page.apply_generation_progress(event)
+
+    queue = page._exercise_widgets[0]._repair_queue
+    assert isinstance(queue, _ExerciseRepairQueue)
+    assert queue.uses_backend_events_only()
+    assert queue._title.text() == "正在生成更小的修复题"
+    assert "DeepSeek V4 Flash" in queue._detail.text()
+    assert queue._stage_labels[1].styleSheet().find(theme.FG) >= 0
+
+    page.show_retry_failure("连接中断，证据已保留。")
+    assert queue._title.text() == "修复题暂未生成"
+    assert "证据已保留" in queue._detail.text()
+    page.close()
+    app.processEvents()
+
+
 def test_lesson_page_archive_transition_uses_source_receipt_field(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication

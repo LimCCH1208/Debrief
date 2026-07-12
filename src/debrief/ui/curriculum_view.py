@@ -2779,6 +2779,11 @@ class CurriculumView(QWidget):
             # 老版本 LessonPage 没这方法 — 不影响主流程
             pass
 
+    def show_retry_failed(self, lesson_id: str, message: str) -> None:
+        if lesson_id != getattr(self._lesson_page, "_lesson_id", ""):
+            return
+        self._lesson_page.show_retry_failure(message)
+
     def apply_grade(self, lesson_key: str, grade: str, feedback: str) -> None:
         """lesson_key 是 lesson_id 或 'lesson_id#idx' (Step 2g 多题)."""
         if not self._curriculum:

@@ -8,6 +8,7 @@ class _DummyCurriculumView:
         self.applied: list[tuple[str, str, str]] = []
         self.progress_events: list[dict] = []
         self.retry_capped: list[tuple[str, str]] = []
+        self.retry_failures: list[tuple[str, str]] = []
         self.awards: list[tuple[str, dict]] = []
         self.game_states: list[dict] = []
         self.teacher_events: list[tuple[str, str]] = []
@@ -20,6 +21,9 @@ class _DummyCurriculumView:
 
     def show_retry_capped(self, lesson_id: str, message: str) -> None:
         self.retry_capped.append((lesson_id, message))
+
+    def show_retry_failed(self, lesson_id: str, message: str) -> None:
+        self.retry_failures.append((lesson_id, message))
 
     def show_progress_award(self, lesson_id: str, payload: dict) -> None:
         self.awards.append((lesson_id, payload))
@@ -165,6 +169,28 @@ def test_curriculum_generation_progress_reaches_shell_and_view() -> None:
     assert mw._curriculum_view.progress_events == [event]
 
 
+def test_retry_generation_progress_reaches_current_checkpoint() -> None:
+    from debrief.app.curriculum_controller import CurriculumController
+
+    mw = _DummyMainWindow(home_widget=None)
+    event = {
+        "task": "retry",
+        "lesson_id": "lesson-1",
+        "title": "正在生成修复题",
+        "message": "根据错题缩小范围",
+        "queue": [
+            {"code": "01", "label": "读取错题", "state": "done"},
+            {"code": "02", "label": "模型出题", "state": "active"},
+            {"code": "03", "label": "写回练习", "state": "pending"},
+        ],
+    }
+
+    CurriculumController(mw).on_generation_progress(event)
+
+    assert mw._curriculum_view.progress_events == [event]
+    assert "练习重出: 正在生成修复题" in mw._status_label.text
+
+
 def test_lesson_completion_award_uses_controller_and_deduplicates(monkeypatch, tmp_path) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     monkeypatch.setenv("APPDATA", str(tmp_path / "appdata"))
@@ -220,6 +246,9 @@ def test_retry_error_uses_replay_assist_language() -> None:
             "lesson-1",
             "新题暂时没有生成成功。当前题目证据还在, 可以让 AI 梳理这道题的复盘思路。",
         )
+    ]
+    assert mw._curriculum_view.retry_failures == [
+        ("lesson-1", "模型连接中断，当前答案和错题证据已经保留。")
     ]
 
 
