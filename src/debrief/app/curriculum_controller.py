@@ -127,18 +127,47 @@ class CurriculumController:
         """用户在 sidebar 点 lesson — 主动看, 没缓存就生成 (UI loading)."""
         self._mw._current_lesson_id = lesson_id  # Task A: 记录当前选中, 后台 worker 完成时判断别抢焦点
         support_level = 0
+        restored_state = ""
         if self._mw._db is not None and self._mw._project_id is not None:
             try:
                 row = self._mw._db.get_learning_node_state(self._mw._project_id, lesson_id)
-                if row and row.get("state") == "repairing":
+                restored_state = str(row.get("state") or "") if row else ""
+                if restored_state == "repairing":
                     support_level = max(0, int(row.get("support_level") or 0))
             except Exception:
                 logger.exception("恢复关卡支持档位失败, 从 0 开始")
         self._retry_count[lesson_id] = support_level
-        self._persist_game_state(lesson_id, "observing", support_level=support_level)
+        spec = next(
+            (item for item in self._mw._curriculum.skeleton if item.id == lesson_id),
+            None,
+        ) if self._mw._curriculum else None
+        if spec is not None and spec.status == "completed":
+            restored_state = "archived"
+        elif restored_state not in {"repairing", "archived"}:
+            self._persist_game_state(lesson_id, "observing", support_level=support_level)
         self._show_teacher_event("lesson_opened", support_level=support_level)
         self.kick_lesson_detail(lesson_id, prefetch=False)
+        if restored_state == "repairing":
+            self._resume_pending_repair(lesson_id)
         self.prefetch_ahead(lesson_id, count=1)
+
+    def _resume_pending_repair(self, lesson_id: str) -> None:
+        mw = self._mw
+        if not mw._curriculum:
+            return
+        detail = mw._curriculum.details.get(lesson_id)
+        if detail is None:
+            return
+        exercises = detail.exercises or ([detail.exercise] if detail.exercise else [])
+        from ..engine.gameful_learning import active_checkpoint_index
+
+        index = active_checkpoint_index(exercises)
+        if index is None or not (0 <= index < len(exercises)):
+            return
+        grade = str(getattr(exercises[index], "grade", "") or "").strip().lower()
+        if grade not in {"wrong", "partial"}:
+            return
+        self._maybe_kick_retry(f"{lesson_id}#{index}")
 
     def kick_lesson_detail(self, lesson_id: str, *, prefetch: bool) -> None:
         """统一 lesson 详情调度. prefetch=True 时静默生成不刷 UI."""
@@ -531,7 +560,9 @@ class CurriculumController:
                 logger.exception("show_retry_capped 失败 (静默)")
 
     def on_grade_err(self, lesson_id: str, err: str) -> None:
-        self._mw._curriculum_view.apply_grade(lesson_id, "wrong", f"判分挂了: {err}")
+        message = f"判分模型连接失败：{err}。当前答案已经保留，可以重新判分。"
+        if hasattr(self._mw._curriculum_view, "show_grade_failed"):
+            self._mw._curriculum_view.show_grade_failed(lesson_id, message)
 
     def on_lesson_completed(self, lesson_id: str) -> None:
         from ..engine import curriculum_planner

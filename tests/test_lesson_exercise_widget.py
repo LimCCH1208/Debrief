@@ -125,6 +125,36 @@ def test_predict_output_widget_mcq_submit(monkeypatch) -> None:
         widget.close()
 
 
+def test_grading_failure_restores_answer_and_allows_resubmit(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.lesson_page import PredictOutputWidget
+
+    app = QApplication.instance() or QApplication([])
+    widget = PredictOutputWidget(intro="预测输出", code="print(1)")
+    submitted: list[str] = []
+    widget.submit_requested.connect(submitted.append)
+    widget._answer_input.setText("1")
+    widget._on_submit()
+
+    widget.show_grading_failure("网络超时，答案已保留。")
+
+    assert widget._grade == ""
+    assert not widget._answered
+    assert widget._answer_input.isEnabled()
+    assert widget._answer_input.text() == "1"
+    assert widget._submit_btn.isEnabled()
+    assert widget._submit_btn.text() == "重新判分"
+    assert widget._answer_slot.accessibleDescription() == "判分连接中断，答案仍可重新提交"
+    assert "网络超时" in widget._feedback_view.toPlainText()
+
+    widget._on_submit()
+    assert submitted == ["1", "1"]
+    widget.close()
+    app.processEvents()
+
+
 def test_predict_output_hint_uses_receipt_node(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication

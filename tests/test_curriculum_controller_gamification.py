@@ -9,6 +9,7 @@ class _DummyCurriculumView:
         self.progress_events: list[dict] = []
         self.retry_capped: list[tuple[str, str]] = []
         self.retry_failures: list[tuple[str, str]] = []
+        self.grade_failures: list[tuple[str, str]] = []
         self.awards: list[tuple[str, dict]] = []
         self.game_states: list[dict] = []
         self.teacher_events: list[tuple[str, str]] = []
@@ -24,6 +25,9 @@ class _DummyCurriculumView:
 
     def show_retry_failed(self, lesson_id: str, message: str) -> None:
         self.retry_failures.append((lesson_id, message))
+
+    def show_grade_failed(self, lesson_id: str, message: str) -> None:
+        self.grade_failures.append((lesson_id, message))
 
     def show_progress_award(self, lesson_id: str, payload: dict) -> None:
         self.awards.append((lesson_id, payload))
@@ -250,6 +254,79 @@ def test_retry_error_uses_replay_assist_language() -> None:
     assert mw._curriculum_view.retry_failures == [
         ("lesson-1", "模型连接中断，当前答案和错题证据已经保留。")
     ]
+
+
+def test_grade_transport_error_is_retryable_and_not_recorded_as_wrong() -> None:
+    from debrief.app.curriculum_controller import CurriculumController
+
+    mw = _DummyMainWindow(home_widget=None)
+    CurriculumController(mw).on_grade_err("lesson-1#0", "timeout")
+
+    assert mw._curriculum_view.applied == []
+    assert mw._curriculum_view.grade_failures == [
+        (
+            "lesson-1#0",
+            "判分模型连接失败：timeout。当前答案已经保留，可以重新判分。",
+        )
+    ]
+
+
+def test_pending_repair_is_resumed_but_existing_unanswered_repair_is_not_duplicated() -> None:
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.engine.curriculum_planner import Curriculum, Exercise, LessonDetail, LessonSpec
+
+    mw = _DummyMainWindow(home_widget=None)
+    mw._curriculum = Curriculum(
+        project_id=1,
+        project_path="/tmp/project",
+        generated_at="2026-07-12T00:00:00",
+        skeleton=[LessonSpec(id="lesson-1", title="等待点")],
+        details={"lesson-1": LessonDetail(exercises=[Exercise(grade="wrong")])},
+    )
+    controller = CurriculumController(mw)
+    resumed: list[str] = []
+    controller._maybe_kick_retry = resumed.append
+
+    controller._resume_pending_repair("lesson-1")
+    assert resumed == ["lesson-1#0"]
+
+    mw._curriculum.details["lesson-1"].exercises.append(Exercise(repair_for=0))
+    resumed.clear()
+    controller._resume_pending_repair("lesson-1")
+    assert resumed == []
+
+
+def test_opening_archived_lesson_does_not_rewrite_observing_state(tmp_path) -> None:
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.data.db import DB
+    from debrief.engine.curriculum_planner import Curriculum, LessonSpec
+
+    db = DB(tmp_path / "debrief.sqlite3")
+    mw = _DummyMainWindow(home_widget=None)
+    mw._db = db
+    mw._project_id = db.upsert_project(str(tmp_path / "project"), "project")
+    mw._curriculum = Curriculum(
+        project_id=mw._project_id,
+        project_path=str(tmp_path / "project"),
+        generated_at="2026-07-12T00:00:00",
+        skeleton=[LessonSpec(id="lesson-1", title="入口", status="completed")],
+    )
+    db.upsert_learning_node_state(
+        project_id=mw._project_id,
+        lesson_id="lesson-1",
+        part=1,
+        state="archived",
+        micro_goal="保持这条记忆",
+    )
+    controller = CurriculumController(mw)
+    controller.kick_lesson_detail = lambda *args, **kwargs: None
+    controller.prefetch_ahead = lambda *args, **kwargs: None
+    try:
+        controller.on_lesson_open_requested("lesson-1")
+        row = db.get_learning_node_state(mw._project_id, "lesson-1")
+        assert row is not None and row["state"] == "archived"
+    finally:
+        db.close()
 
 
 def test_due_concept_marks_matching_route_for_review(tmp_path) -> None:

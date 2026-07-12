@@ -1376,6 +1376,7 @@ class _AnswerSourceSlot(QFrame):
     _STATE_TONES = {
         "ready": theme.FG_DIM,
         "grading": theme.FG,
+        "error": theme.DEBT_RISK,
         "correct": theme.FG,
         "partial": theme.FG_DIM,
         "wrong": theme.FG_DIM,
@@ -1401,6 +1402,7 @@ class _AnswerSourceSlot(QFrame):
         descriptions = {
             "ready": "等待输入答案并提交验证",
             "grading": "答案正在和预期输出对齐验证",
+            "error": "判分连接中断，答案仍可重新提交",
             "correct": "答案已通过验证",
             "partial": "答案接近，需要查看反馈",
             "wrong": "答案需要修复并查看反馈",
@@ -1926,6 +1928,37 @@ class PredictOutputWidget(_SourceFieldFrame):
             feedback=feedback,
             expected=expected,
             explanation=explanation,
+        )
+        self._feedback_view.setHtml(self._last_feedback_html)
+        self._feedback_view.setVisible(True)
+
+    def show_grading_failure(self, message: str) -> None:
+        """Restore the answer controls when the model failed to grade."""
+        self._answered = False
+        self._grade = ""
+        if self._answer_input is not None:
+            self._answer_input.setEnabled(True)
+            self._answer_input.setFocus(Qt.FocusReason.OtherFocusReason)
+        for option in self._mcq_buttons:
+            option.setEnabled(True)
+        self._submit_btn.setEnabled(True)
+        self._submit_btn.setText("重新判分")
+        self._submit_btn.setAccessibleName("重新提交当前答案判分")
+        gi = self._grade_indicator
+        if gi is not None:
+            gi.stop()
+            gi.setParent(None)
+            gi.deleteLater()
+            self._grade_indicator = None
+        self._grade_node.setText("连接中断")
+        self._grade_node.setStyleSheet(self._status_node_qss(theme.DEBT_RISK))
+        if self._answer_slot is not None:
+            self._answer_slot.set_state("error")
+        safe_message = html.escape((message or "判分模型暂时不可用，当前答案已经保留。").strip())
+        self._last_feedback_html = (
+            f"<div style='color:{theme.FG_DIM}; font-size:12px;'>"
+            f"<b style='color:{theme.DEBT_RISK};'>MODEL LINK / RETRY</b><br><br>"
+            f"{safe_message}</div>"
         )
         self._feedback_view.setHtml(self._last_feedback_html)
         self._feedback_view.setVisible(True)
@@ -3425,6 +3458,20 @@ class LessonPage(QWidget):
         if index is None or not (0 <= index < len(self._exercise_widgets)):
             return
         self._exercise_widgets[index].show_repair_failure(message)
+        self._scroll.ensureWidgetVisible(self._exercise_widgets[index], 0, 28)
+
+    def show_grade_failure(self, lesson_key: str, message: str) -> None:
+        if "#" in lesson_key:
+            lesson_id, index_text = lesson_key.split("#", 1)
+            try:
+                index = int(index_text)
+            except ValueError:
+                index = 0
+        else:
+            lesson_id, index = lesson_key, 0
+        if lesson_id != self._lesson_id or not (0 <= index < len(self._exercise_widgets)):
+            return
+        self._exercise_widgets[index].show_grading_failure(message)
         self._scroll.ensureWidgetVisible(self._exercise_widgets[index], 0, 28)
 
     def show_empty_state(self, text: str = "从左侧选择一个复盘节点") -> None:

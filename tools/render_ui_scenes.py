@@ -512,6 +512,40 @@ def main() -> None:
     )
     render(app, repair_lesson, "02g-lesson-repair-queue.png", (920, 760), capture_mode="grab")
 
+    grade_retry_lesson = LessonPage()
+    grade_retry_lesson.show_lesson(spec, LessonDetail(
+        content_md=detail.content_md,
+        user_code_refs=detail.user_code_refs,
+        exercises=[
+            Exercise(
+                type="predict_output",
+                intro="执行到 await 时，当前任务会发生什么？",
+                code="result = await load_trace()\nprint(result)",
+                expected_output="等待结果后继续",
+            )
+        ],
+    ))
+    grade_retry_widget = grade_retry_lesson._exercise_widgets[0]
+    grade_retry_widget._answer_input.setText("等待结果后继续")
+    grade_retry_widget._on_submit()
+    grade_retry_lesson.show_grade_failure(
+        f"{spec.id}#0",
+        "判分模型连接失败：请求超时。当前答案已经保留，可以重新判分。",
+    )
+    grade_retry_lesson.resize(920, 760)
+    grade_retry_lesson.show()
+    app.processEvents()
+    grade_retry_lesson._scroll.verticalScrollBar().setValue(
+        grade_retry_lesson._scroll.verticalScrollBar().maximum()
+    )
+    render(
+        app,
+        grade_retry_lesson,
+        "02j-lesson-grade-retry.png",
+        (920, 760),
+        capture_mode="grab",
+    )
+
     feedback_detail = LessonDetail(
         content_md=detail.content_md,
         user_code_refs=detail.user_code_refs,
