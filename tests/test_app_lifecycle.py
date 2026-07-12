@@ -1,0 +1,64 @@
+from __future__ import annotations
+
+import subprocess
+import sqlite3
+import sys
+import time
+
+
+def test_single_instance_lock_is_scoped_to_the_data_directory(tmp_path) -> None:
+    from debrief.__main__ import _acquire_single_instance_lock
+
+    first = _acquire_single_instance_lock(tmp_path / "one")
+    duplicate = _acquire_single_instance_lock(tmp_path / "one")
+    independent = _acquire_single_instance_lock(tmp_path / "two")
+    try:
+        assert first is not None
+        assert duplicate is None
+        assert independent is not None
+    finally:
+        if first is not None:
+            first.unlock()
+        if independent is not None:
+            independent.unlock()
+
+    recovered = _acquire_single_instance_lock(tmp_path / "one")
+    assert recovered is not None
+    recovered.unlock()
+
+
+def test_importing_router_does_not_eagerly_load_litellm() -> None:
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            "import sys; import debrief.core.llm_router; print('litellm' in sys.modules)",
+        ],
+        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        check=False,
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == "False"
+
+
+def test_current_database_opens_while_another_process_holds_a_write_reservation(tmp_path) -> None:
+    from debrief.data.db import DB
+
+    path = tmp_path / "debrief.db"
+    DB(path).close()
+    blocker = sqlite3.connect(path, timeout=0, isolation_level=None)
+    blocker.execute("BEGIN IMMEDIATE")
+    started = time.perf_counter()
+    reopened = None
+    try:
+        reopened = DB(path)
+        assert time.perf_counter() - started < 0.5
+        assert reopened.list_projects() == []
+    finally:
+        if reopened is not None:
+            reopened.close()
+        blocker.execute("ROLLBACK")
+        blocker.close()

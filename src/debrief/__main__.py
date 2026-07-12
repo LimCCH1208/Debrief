@@ -56,6 +56,16 @@ def _parse_args(argv: list[str] | None) -> argparse.Namespace:
     return p.parse_args(argv)
 
 
+def _acquire_single_instance_lock(data_dir: Path):
+    """Keep one process per user-data directory; dead-process locks recover automatically."""
+    from PySide6.QtCore import QLockFile
+
+    data_dir.mkdir(parents=True, exist_ok=True)
+    lock = QLockFile(str(data_dir / "debrief.instance.lock"))
+    lock.setStaleLockTime(0)
+    return lock if lock.tryLock(0) else None
+
+
 def main() -> int:
     args = _parse_args(sys.argv[1:])
     project_dir = _project_dir()
@@ -67,7 +77,6 @@ def main() -> int:
         logger.info("自动导入项目: {}", args.import_path)
 
     config = ConfigManager(project_dir / "config.json")
-    db = DB(project_dir / "temp" / "debrief.db")
 
     # Qt
     from PySide6.QtGui import QFont, QFontDatabase
@@ -77,6 +86,12 @@ def main() -> int:
     app = QApplication.instance() or QApplication(sys.argv)
     app.setApplicationName("debrief")
     app.setOrganizationName("debrief")
+    instance_lock = _acquire_single_instance_lock(_default_user_data_dir())
+    if instance_lock is None:
+        logger.warning("debrief 已经在运行，本次重复启动已退出")
+        return 0
+
+    db = DB(project_dir / "temp" / "debrief.db")
 
     # Workflow B: 启动时把 assets/fonts/*.ttf 注册进 Qt 字体库
     # assets/fonts/ 不存在或为空时静默跳过, Qt 自动 fallback 到 theme.FONT_UI 里
@@ -114,6 +129,8 @@ def main() -> int:
         # QThread objects must outlive their running tasks. In particular, the
         # startup project-index worker may still be inside a network request.
         win.shutdown_startup_workers()
+        db.close()
+        instance_lock.unlock()
 
 
 if __name__ == "__main__":

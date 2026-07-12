@@ -30,6 +30,23 @@ def _resolve_schema_path() -> Path:
 
 
 SCHEMA_FILE = _resolve_schema_path()
+_CURRENT_SCHEMA_TABLES = {
+    "learning_event",
+    "learning_progress",
+    "learning_node_state",
+}
+_CURRENT_USER_KNOWLEDGE_COLUMNS = {
+    "parent_concept",
+    "domain",
+    "subdomain",
+    "mastery_level",
+    "xp",
+    "last_practiced_at",
+    "next_review_due_at",
+    "prerequisites",
+    "tree_x",
+    "tree_y",
+}
 
 
 class DB:
@@ -41,14 +58,33 @@ class DB:
         self._lock = threading.RLock()
         self._conn = sqlite3.connect(
             self.path,
+            timeout=2.0,
             check_same_thread=False,
             isolation_level=None,
         )
         self._conn.row_factory = sqlite3.Row
+        self._conn.execute("PRAGMA busy_timeout = 2000")
         self._init_schema()
+
+    def _schema_is_current(self) -> bool:
+        tables = {
+            str(row[0])
+            for row in self._conn.execute(
+                "SELECT name FROM sqlite_master WHERE type = 'table'"
+            ).fetchall()
+        }
+        if not _CURRENT_SCHEMA_TABLES.issubset(tables) or "user_knowledge" not in tables:
+            return False
+        columns = {
+            str(row[1])
+            for row in self._conn.execute("PRAGMA table_info(user_knowledge)").fetchall()
+        }
+        return _CURRENT_USER_KNOWLEDGE_COLUMNS.issubset(columns)
 
     def _init_schema(self) -> None:
         with self._lock:
+            if self._schema_is_current():
+                return
             sql = SCHEMA_FILE.read_text(encoding="utf-8")
             self._conn.executescript(sql)
         # v3 增量迁移: 加 8+2 个新字段到 user_knowledge (含 tree_x/tree_y).

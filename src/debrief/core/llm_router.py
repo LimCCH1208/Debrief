@@ -11,10 +11,24 @@ from __future__ import annotations
 import asyncio
 import os
 from dataclasses import dataclass
+from types import ModuleType
 from typing import AsyncIterator
 
-import litellm
 from loguru import logger
+
+
+_LITELLM: ModuleType | None = None
+
+
+def _get_litellm() -> ModuleType:
+    """Load the large provider catalog only when the first model call starts."""
+    global _LITELLM
+    if _LITELLM is None:
+        import litellm
+
+        litellm.suppress_debug_info = True
+        _LITELLM = litellm
+    return _LITELLM
 
 
 def _get_thinking_extra_body(model: str) -> dict | None:
@@ -57,7 +71,6 @@ class LLMConfig:
 class LLMRouter:
     def __init__(self, config: LLMConfig):
         self.config = config
-        litellm.suppress_debug_info = True
         if not config.api_key:
             from loguru import logger
             logger.warning(
@@ -104,6 +117,7 @@ class LLMRouter:
         timeout_s = float(kwargs["timeout"])
         response = None
         try:
+            litellm = _get_litellm()
             async with asyncio.timeout(timeout_s):
                 response = await litellm.acompletion(**kwargs)
                 async for chunk in response:

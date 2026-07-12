@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+from types import SimpleNamespace
 
 import pytest
 
@@ -20,7 +21,10 @@ def test_llm_router_applies_a_finite_request_timeout(monkeypatch) -> None:
         return chunks()
 
     monkeypatch.setenv("DEBRIEF_LLM_TIMEOUT", "17")
-    monkeypatch.setattr("debrief.core.llm_router.litellm.acompletion", fake_completion)
+    monkeypatch.setattr(
+        "debrief.core.llm_router._get_litellm",
+        lambda: SimpleNamespace(acompletion=fake_completion),
+    )
     router = LLMRouter(LLMConfig(model="test/model", api_key="secret"))
 
     async def consume() -> None:
@@ -41,7 +45,10 @@ def test_llm_router_timeout_bounds_the_whole_stream(monkeypatch) -> None:
         return chunks()
 
     monkeypatch.setenv("DEBRIEF_LLM_TIMEOUT", "0.01")
-    monkeypatch.setattr("debrief.core.llm_router.litellm.acompletion", fake_completion)
+    monkeypatch.setattr(
+        "debrief.core.llm_router._get_litellm",
+        lambda: SimpleNamespace(acompletion=fake_completion),
+    )
     router = LLMRouter(LLMConfig(model="test/model", api_key="secret"))
 
     async def consume() -> None:
