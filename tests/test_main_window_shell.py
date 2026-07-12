@@ -248,14 +248,17 @@ def test_shell_command_rail_emits_global_actions(monkeypatch) -> None:
     rail = ShellCommandRail()
     settings: list[bool] = []
     reimports: list[bool] = []
+    models: list[bool] = []
     rail.settings_requested.connect(lambda: settings.append(True))
+    rail.model_requested.connect(lambda: models.append(True))
     rail.reimport_requested.connect(lambda: reimports.append(True))
     rail.show()
     app.processEvents()
 
     try:
         assert rail.accessibleDescription() == (
-            "全局命令: 打开模型链路设置, 重新扫描当前项目; 视图切换使用底部 debrief 导航"
+            "全局命令: 打开设置, 直接选择复盘大模型, 重新扫描当前项目; "
+            "视图切换使用底部 debrief 导航"
         )
         assert not rail._mark.uses_source_ports()
         assert rail._mark.uses_unframed_pixel_mark()
@@ -265,6 +268,7 @@ def test_shell_command_rail_emits_global_actions(monkeypatch) -> None:
         assert rail._mark.uses_quiet_top_command_line()
         assert rail._mark.uses_quiet_system_chrome()
         assert not rail._settings_btn.uses_source_port()
+        assert not rail._model_btn.uses_source_port()
         assert not rail._reimport_btn.uses_source_port()
         assert not rail._settings_btn.uses_source_glyph()
         assert not rail._reimport_btn.uses_source_glyph()
@@ -282,9 +286,9 @@ def test_shell_command_rail_emits_global_actions(monkeypatch) -> None:
         assert rail._reimport_btn.uses_quiet_top_command_line()
         assert rail._settings_btn.uses_quiet_system_chrome()
         assert rail._reimport_btn.uses_quiet_system_chrome()
-        assert 34 <= rail.minimumHeight() <= 42
-        assert 88 <= rail._settings_btn.sizeHint().width() <= 104
-        assert rail._settings_btn.sizeHint().height() <= 34
+        assert 44 <= rail.minimumHeight() <= 48
+        assert 104 <= rail._settings_btn.sizeHint().width() <= 120
+        assert 36 <= rail._settings_btn.sizeHint().height() <= 40
         assert not rail._settings_btn.uses_twinkling_star_specks()
         assert not rail._reimport_btn.uses_twinkling_star_specks()
         assert not rail._settings_btn.uses_rotating_micro_geometry()
@@ -299,15 +303,64 @@ def test_shell_command_rail_emits_global_actions(monkeypatch) -> None:
         rail.set_animation_phase(0.41)
         assert round(rail._mark._phase, 2) == 0.41
         assert round(rail._settings_btn._phase, 2) == 0.41
+        assert round(rail._model_btn._phase, 2) == 0.41
         assert round(rail._reimport_btn._phase, 2) == 0.41
 
         rail._settings_btn.click()
+        rail._model_btn.click()
         rail._reimport_btn.click()
 
         assert settings == [True]
+        assert models == [True]
         assert reimports == [True]
     finally:
         rail.close()
+
+
+def test_main_window_opens_model_picker_directly_and_refreshes_route(monkeypatch, tmp_path) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    from PySide6.QtWidgets import QApplication, QDialog
+
+    from debrief.data.config_store import ConfigManager
+    from debrief.data.db import DB
+    from debrief.ui import main_window as main_window_module
+    from debrief.ui.main_window import MainWindow
+
+    class _Picker:
+        DialogCode = QDialog.DialogCode
+
+        def __init__(self, values, parent=None):
+            self.values = values
+
+        def exec(self):
+            return QDialog.DialogCode.Accepted
+
+        def selected_values(self):
+            return {
+                "provider": "relay",
+                "model": "openai/test-model",
+                "api_key": "sk-local",
+                "api_base": "https://relay.example/v1",
+            }
+
+    monkeypatch.setattr(MainWindow, "_refresh_agents", lambda self: None)
+    monkeypatch.setattr(main_window_module, "ModelPickerDialog", _Picker)
+    app = QApplication.instance() or QApplication([])
+    cfg = ConfigManager(tmp_path / "config.json")
+    window = MainWindow(cfg, DB(tmp_path / "debrief.sqlite3"))
+    refreshed = []
+    window._router.update_config = refreshed.append
+
+    try:
+        window._shell_commands._model_btn.click()
+        assert cfg.get("provider") == "relay"
+        assert cfg.get("model") == "openai/test-model"
+        assert cfg.get("api_base") == "https://relay.example/v1"
+        assert len(refreshed) == 1
+        assert window._status_label.text() == "复盘大模型已更新"
+    finally:
+        window.close()
 
 
 def test_main_window_refreshes_router_when_saved_model_link_changes(monkeypatch, tmp_path) -> None:

@@ -41,6 +41,7 @@ from .project_transition import ProjectTransitionOverlay
 from .repair_context_ribbon import RepairContextRibbon
 from .shell_command_rail import ShellCommandRail
 from .settings_dialog import SettingsDialog
+from .model_picker_dialog import ModelPickerDialog
 from .shell_status_rail import ShellStatusFloor, ShellStatusRail, StatusTextMirror
 from .teacher_celebration import TeacherCelebrationOverlay
 from .visual_helpers import (
@@ -238,6 +239,7 @@ class MainWindow(QMainWindow):
 
         self._shell_commands = ShellCommandRail()
         self._shell_commands.settings_requested.connect(self._open_settings)
+        self._shell_commands.model_requested.connect(self._open_model_picker)
         self._shell_commands.reimport_requested.connect(self._import_ctrl.reimport_current)
         shell_layout.addWidget(self._shell_commands)
 
@@ -510,6 +512,21 @@ class MainWindow(QMainWindow):
         dlg = SettingsDialog(self._cfg, self)
         if dlg.exec() == SettingsDialog.DialogCode.Accepted:
             self._router.update_config(self._build_llm_config())
+
+    def _open_model_picker(self) -> None:
+        picker = ModelPickerDialog(
+            {
+                "provider": self._cfg.get("provider", "auto"),
+                "model": self._cfg.get("model", ""),
+                "api_key": self._cfg.get("api_key", ""),
+                "api_base": self._cfg.get("api_base", ""),
+            },
+            self,
+        )
+        if picker.exec() != ModelPickerDialog.DialogCode.Accepted:
+            return
+        self._cfg.update(picker.selected_values())
+        self._status_label.setText("复盘大模型已更新")
 
     def _build_llm_config(self) -> LLMConfig:
         return LLMConfig(

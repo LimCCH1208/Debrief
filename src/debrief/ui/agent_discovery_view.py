@@ -3217,7 +3217,7 @@ class _ProjectRouteGate(QFrame):
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setFixedSize(88, 34)
+        self.setFixedSize(104, 38)
         self.setAccessibleName("项目复盘路线启动门")
         self.setAccessibleDescription("点击项目记忆路线进入复盘")
         self.setStyleSheet("background: transparent; border: none;")
@@ -3246,7 +3246,7 @@ class _ProjectRouteGate(QFrame):
         painter.drawLine(QPointF(rect.left() + 9, rect.top() + 3.0), QPointF(rect.left() + 42, rect.top() + 3.0))
         painter.drawLine(QPointF(rect.left() + 9, rect.bottom() - 3.0), QPointF(rect.right() - 22, rect.bottom() - 3.0))
         font = QFont()
-        font.setPointSize(9)
+        font.setPointSize(11)
         font.setBold(True)
         painter.setFont(font)
         painter.setPen(_with_alpha(theme.FG, 190))
@@ -5709,16 +5709,17 @@ class AgentDiscoveryView(QWidget):
         detail_header.setSpacing(14)
         self._detail_back = QToolButton()
         self._detail_back.setObjectName("AgentMemoryBackButton")
-        self._detail_back.setText("←")
+        self._detail_back.setText("←  返回")
         self._detail_back.setToolTip("返回全部 Agent")
         self._detail_back.setAccessibleName("返回全部 Agent")
         self._detail_back.setAccessibleDescription("返回 Agent 记忆来源列表")
         self._detail_back.setCursor(Qt.CursorShape.PointingHandCursor)
         self._detail_back.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
-        self._detail_back.setFixedSize(36, 32)
+        self._detail_back.setFixedSize(76, 36)
         self._detail_back.setStyleSheet(
             f"QToolButton#AgentMemoryBackButton {{ color: {theme.FG_DIM}; background: transparent; "
-            f"border: none; border-bottom: 1px solid transparent; font-size: 19px; }}"
+            f"border: none; border-bottom: 1px solid {theme.FG_FAINT}; font-size: 12px; "
+            f"font-weight: 650; padding: 0 4px; }}"
             f"QToolButton#AgentMemoryBackButton:hover, QToolButton#AgentMemoryBackButton:focus {{ "
             f"color: {theme.FG}; background: transparent; border-bottom-color: {theme.FOCUS_RING}; }}"
         )

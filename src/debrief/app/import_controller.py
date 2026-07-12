@@ -8,6 +8,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from PySide6.QtCore import QTimer
 from loguru import logger
 
 from ..engine import project_scanner
@@ -23,6 +24,9 @@ class ImportController:
     def __init__(self, mw: "MainWindow"):
         self._mw = mw
         self._pending_import_root: Path | None = None
+        self._active_import_worker = None
+        self._active_import_root: Path | None = None
+        self._queued_import_root: Path | None = None
 
     # ===================== 拖拽业务 (Qt 事件入口在 MainWindow) =====================
 
@@ -85,6 +89,17 @@ class ImportController:
                 failed_step=1,
             )
             return
+        active = self._active_import_worker
+        if active is not None and active.isRunning():
+            if root == self._active_import_root:
+                mw._status_label.setText(f"正在接入: {root.name} · 请稍候")
+            else:
+                self._queued_import_root = root
+                mw._status_label.setText(
+                    f"正在接入 {self._active_import_root.name if self._active_import_root else '当前项目'}"
+                    f" · 已排队 {root.name}"
+                )
+            return
         self._pending_import_root = root
         previous_root = mw._project_root if mw._project_root and mw._project_root != root else None
         if hasattr(mw, "_curriculum_view"):
@@ -95,13 +110,52 @@ class ImportController:
             mw._project_transition.begin(root, previous_path=previous_root)
         mw._status_label.setText(f"导入中: {root}")
         from .workers import ImportWorker
-        mw._import_worker = ImportWorker(root, mw._db)
-        mw._import_worker.progress.connect(mw._status_label.setText)
-        mw._import_worker.finished_ok.connect(
-            lambda pid, summary: self.on_import_done(root, pid, summary)
+        worker = ImportWorker(root, mw._db)
+        self._active_import_worker = worker
+        self._active_import_root = root
+        mw._import_worker = worker
+        worker.progress.connect(mw._status_label.setText)
+        worker.finished_ok.connect(
+            lambda pid, summary, worker=worker: self._on_import_worker_ok(
+                worker, root, pid, summary
+            )
         )
-        mw._import_worker.finished_err.connect(self.on_import_err)
-        mw._import_worker.start()
+        worker.finished_err.connect(
+            lambda msg, worker=worker: self._on_import_worker_err(worker, msg)
+        )
+        worker.finished.connect(
+            lambda worker=worker: self._on_import_worker_finished(worker)
+        )
+        worker.start()
+
+    def _on_import_worker_ok(
+        self,
+        worker,
+        root: Path,
+        project_id: int,
+        summary: dict,
+    ) -> None:
+        if worker is not self._active_import_worker:
+            return
+        self.on_import_done(root, project_id, summary)
+
+    def _on_import_worker_err(self, worker, message: str) -> None:
+        if worker is not self._active_import_worker:
+            return
+        self.on_import_err(message)
+
+    def _on_import_worker_finished(self, worker) -> None:
+        """Release a QThread only after Qt confirms its native run has ended."""
+        if worker is not self._active_import_worker:
+            return
+        self._active_import_worker = None
+        self._active_import_root = None
+        if self._mw._import_worker is worker:
+            self._mw._import_worker = None
+        queued = self._queued_import_root
+        self._queued_import_root = None
+        if queued is not None:
+            QTimer.singleShot(0, lambda root=queued: self.import_project(root))
 
     def on_import_done(self, root: Path, project_id: int, summary: dict) -> None:
         mw = self._mw

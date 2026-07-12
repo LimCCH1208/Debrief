@@ -22,12 +22,12 @@ class _ShellCommandButton(QToolButton):
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
         self.setAutoRaise(True)
-        self.setMinimumHeight(28)
-        self.setMaximumHeight(32)
+        self.setMinimumHeight(36)
+        self.setMaximumHeight(40)
         self.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
         self.setStyleSheet(
             "QToolButton#ShellCommandButton { background: transparent; border: none; "
-            f"color: {theme.FG_DIM}; padding: 0 10px; font-size: 9px; font-weight: 620; "
+            f"color: {theme.FG_DIM}; padding: 0 12px; font-size: 11px; font-weight: 650; "
             f"font-family: {theme.FONT_UI}; }}"
             f"QToolButton#ShellCommandButton:hover {{ color: {theme.FG}; }}"
             f"QToolButton#ShellCommandButton:pressed {{ color: {theme.FG_FAINT}; }}"
@@ -71,7 +71,7 @@ class _ShellCommandButton(QToolButton):
         self.update()
 
     def sizeHint(self) -> QSize:
-        return QSize(max(92, len(self.text()) * 14 + 48), 32)
+        return QSize(max(104, len(self.text()) * 15 + 54), 38)
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
         painter = QPainter(self)
@@ -79,9 +79,13 @@ class _ShellCommandButton(QToolButton):
         rect = QRectF(self.rect()).adjusted(0.5, 3.5, -0.5, -3.5)
         engaged = self.underMouse() or self.hasFocus() or self.isDown()
 
-        glyph_name = "settings" if self._command_key == "settings" else "refresh-cw"
-        glyph_rect = QRectF(rect.left() + 8, rect.center().y() - 6.5, 13, 13)
-        glyph = load_pixmap(glyph_name, 14, theme.FG if engaged else theme.FG_DIM)
+        glyph_name = {
+            "settings": "settings",
+            "model": "cpu",
+            "refresh": "refresh-cw",
+        }.get(self._command_key, "circle")
+        glyph_rect = QRectF(rect.left() + 8, rect.center().y() - 8, 16, 16)
+        glyph = load_pixmap(glyph_name, 17, theme.FG if engaged else theme.FG_DIM)
         painter.save()
         painter.setOpacity(0.94 if engaged else 0.62)
         painter.drawPixmap(glyph_rect.toRect(), glyph)
@@ -89,12 +93,12 @@ class _ShellCommandButton(QToolButton):
 
         font = painter.font()
         font.setFamily(theme.FONT_UI.split(",")[0].strip(' "'))
-        font.setPointSize(9)
+        font.setPointSize(11)
         font.setBold(True)
         painter.setFont(font)
         painter.setPen(QColor(theme.FG if engaged else theme.FG_DIM))
         painter.drawText(
-            QRectF(rect.left() + 28, rect.top(), rect.width() - 36, rect.height()),
+            QRectF(rect.left() + 32, rect.top(), rect.width() - 40, rect.height()),
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
             self.text(),
         )
@@ -168,6 +172,7 @@ class ShellCommandRail(QFrame):
     """Custom top rail replacing native menu chrome."""
 
     settings_requested = Signal()
+    model_requested = Signal()
     reimport_requested = Signal()
 
     def __init__(self, parent=None):
@@ -175,8 +180,8 @@ class ShellCommandRail(QFrame):
         self._phase = 0.0
         self.setObjectName("ShellCommandRail")
         self.setAccessibleName("debrief 顶部命令源线")
-        self.setMinimumHeight(36)
-        self.setMaximumHeight(40)
+        self.setMinimumHeight(44)
+        self.setMaximumHeight(48)
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, False)
         self.setStyleSheet(
             "QFrame#ShellCommandRail { background: transparent; border: none; }"
@@ -213,6 +218,14 @@ class ShellCommandRail(QFrame):
         )
         self._settings_btn.clicked.connect(self.settings_requested.emit)
         root.addWidget(self._settings_btn, 0, Qt.AlignmentFlag.AlignVCenter)
+
+        self._model_btn = _ShellCommandButton(
+            "选择模型",
+            "model",
+            accessible_name="打开选择复盘大模型页面",
+        )
+        self._model_btn.clicked.connect(self.model_requested.emit)
+        root.addWidget(self._model_btn, 0, Qt.AlignmentFlag.AlignVCenter)
 
         self._reimport_btn = _ShellCommandButton(
             "重新扫描",
@@ -267,7 +280,7 @@ class ShellCommandRail(QFrame):
     def set_animation_phase(self, phase: float) -> None:
         self._phase = float(phase or 0.0) % 1.0
         self._mark.set_animation_phase(self._phase)
-        for button in (self._settings_btn, self._reimport_btn):
+        for button in (self._settings_btn, self._model_btn, self._reimport_btn):
             button.set_animation_phase(self._phase)
         self.update()
 
@@ -293,6 +306,6 @@ class ShellCommandRail(QFrame):
 
     def _sync_accessibility(self) -> None:
         self.setAccessibleDescription(
-            "全局命令: 打开模型链路设置, 重新扫描当前项目; "
+            "全局命令: 打开设置, 直接选择复盘大模型, 重新扫描当前项目; "
             "视图切换使用底部 debrief 导航"
         )
