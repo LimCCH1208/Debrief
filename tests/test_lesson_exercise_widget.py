@@ -67,7 +67,8 @@ def test_predict_output_widget_feedback_lifecycle(monkeypatch) -> None:
 
         widget.show_feedback("correct", "完全正确 <nice>", "<ok>", "输出来自 print")
         assert widget._grade_node.text() == "通过"
-        assert not widget._submit_btn.isEnabled()
+        assert widget._submit_btn.isEnabled()
+        assert widget._submit_btn.text() == "继续"
         assert not widget._answer_input.isEnabled()
         assert widget._grade_indicator is None
         assert widget._answer_slot.accessibleDescription() == "答案已通过验证"
@@ -75,6 +76,10 @@ def test_predict_output_widget_feedback_lifecycle(monkeypatch) -> None:
         assert "完全正确 &lt;nice&gt;" in widget._feedback_view.toHtml()
         assert "&lt;ok&gt;" in widget._feedback_view.toHtml()
         assert "border-radius" not in widget._feedback_view.toHtml()
+        continued: list[bool] = []
+        widget.continue_requested.connect(lambda: continued.append(True))
+        widget._submit_btn.click()
+        assert continued == [True]
     finally:
         widget.close()
 

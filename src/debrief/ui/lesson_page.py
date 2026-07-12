@@ -1537,6 +1537,7 @@ class _ExerciseCodeViewport(QFrame):
 class PredictOutputWidget(_SourceFieldFrame):
     """predict output 例题: 代码块 + 输入框 + 提交 + 反馈."""
     submit_requested = Signal(str)  # 用户答案
+    continue_requested = Signal()
 
     PLACEHOLDERS = {
         # 真实情况: Python 代码里中文引号 / 中文逗号 / 中文括号都会让解释器报 SyntaxError.
@@ -1556,9 +1557,10 @@ class PredictOutputWidget(_SourceFieldFrame):
 
     def __init__(self, intro: str, code: str, hint: str = "", parent=None,
                  ex_type: str = "predict_output", title_text: str | None = None,
-                 options: list[str] | None = None):
+                 options: list[str] | None = None, eyebrow_text: str = "PRACTICE TRACE"):
         super().__init__(parent, fill_alpha=1, frame_alpha=5, signal_alpha=6, corner=16.0)
         self._answered = False
+        self._grade = ""
         self._grade_indicator = None  # 提交后插入的「判分中」widget
         self._mcq_buttons: list[_ChoiceSourceOption] = []
         self._mcq_group: QButtonGroup | None = None
@@ -1588,9 +1590,11 @@ class PredictOutputWidget(_SourceFieldFrame):
         title_box = QVBoxLayout()
         title_box.setContentsMargins(0, 0, 0, 0)
         title_box.setSpacing(2)
-        title_box.addWidget(_PixelLabel("PRACTICE TRACE", scale=1, color=theme.FG_FAINT), 0, Qt.AlignmentFlag.AlignLeft)
+        title_box.addWidget(_PixelLabel(eyebrow_text, scale=1, color=theme.FG_FAINT), 0, Qt.AlignmentFlag.AlignLeft)
         title = QLabel(title_text)
-        apply_pixel_title(title, 14)
+        title.setStyleSheet(
+            f"color: {theme.FG}; font-size: 17px; font-weight: 720; background: transparent;"
+        )
         subtitle = QLabel("先预测，再让 AI 对照代码证据给出复盘反馈")
         subtitle.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 11px; background: transparent;")
         title_box.addWidget(title)
@@ -1759,6 +1763,8 @@ class PredictOutputWidget(_SourceFieldFrame):
 
     def _on_submit(self) -> None:
         if self._answered:
+            if self._grade == "correct":
+                self.continue_requested.emit()
             return
         # MCQ: 找选中的 source option, 索引 -> 字母 (A/B/C/D)
         if self._ex_type == "mcq" and self._mcq_buttons:
@@ -1786,12 +1792,13 @@ class PredictOutputWidget(_SourceFieldFrame):
     def show_feedback(self, grade: str, feedback: str, expected: str, explanation: str) -> None:
         """收到判分结果时调用."""
         self._answered = True
+        self._grade = (grade or "").strip().lower()
         if self._answer_input is not None:
             self._answer_input.setEnabled(False)
         for option in self._mcq_buttons:
             option.setEnabled(False)
-        self._submit_btn.setEnabled(False)
-        self._submit_btn.setText("已提交")
+        self._submit_btn.setEnabled(self._grade == "correct")
+        self._submit_btn.setText("继续" if self._grade == "correct" else "等待修复题")
         # 移除判分中 indicator (如果存在)
         gi = getattr(self, "_grade_indicator", None)
         if gi is not None:
@@ -1818,6 +1825,13 @@ class PredictOutputWidget(_SourceFieldFrame):
         )
         self._feedback_view.setHtml(self._last_feedback_html)
         self._feedback_view.setVisible(True)
+
+    def set_continue_label(self, text: str) -> None:
+        if self._grade != "correct":
+            return
+        label = (text or "继续").strip()
+        self._submit_btn.setText(label)
+        self._submit_btn.setAccessibleName(label)
 
 
 class _CheckpointSourcePort(QFrame):
@@ -3162,6 +3176,7 @@ class LessonPage(QWidget):
         self._current_detail: LessonDetail | None = None
         self._exercise_widget: PredictOutputWidget | None = None
         self._exercise_widgets: list[PredictOutputWidget] = []
+        self._active_exercise_index: int | None = None
         self._stepper: _StepperBar | None = None
         self._shake_anims: list[QPropertyAnimation] = []  # 防 GC
         self._entry_anims: list[QPropertyAnimation] = []
@@ -3236,6 +3251,7 @@ class LessonPage(QWidget):
             self._dispose_layout_item(item)
         self._exercise_widget = None
         self._exercise_widgets = []
+        self._active_exercise_index = None
         self._exercise_index = 0  # 当前判分回来时是第几道题
         self._stepper = None
         self._shake_anims = []
@@ -3379,22 +3395,40 @@ class LessonPage(QWidget):
 
         # 例题
         # Step 2g: 支持多道例题 (exercises 数组), 兼容老的单题 (exercise)
+        root_indices = [
+            index for index, exercise in enumerate(ex_list)
+            if getattr(exercise, "repair_for", None) is None
+        ]
+        root_order = {exercise_index: order for order, exercise_index in enumerate(root_indices)}
         for i, ex in enumerate(ex_list):
-            title_text = f"例题 {i+1}/{len(ex_list)}: " + {
-                "predict_output": "猜输出",
-                "cloze": "填空",
-                "describe_state": "描述变量状态",
-                "mcq": "选一个",
-            }.get(ex.type, "试试看")
+            base_title = {
+                "predict_output": "预测运行结果",
+                "cloze": "补全缺失代码",
+                "describe_state": "描述变量变化",
+                "mcq": "选择正确判断",
+            }.get(ex.type, "完成当前验证")
+            repair_for = getattr(ex, "repair_for", None)
+            if repair_for is None:
+                checkpoint_number = root_order.get(i, i) + 1
+                eyebrow_text = f"CHECKPOINT {checkpoint_number:02d} / {max(1, len(root_indices)):02d}"
+                title_text = base_title
+            else:
+                checkpoint_number = root_order.get(int(repair_for), 0) + 1
+                eyebrow_text = f"REPAIR {checkpoint_number:02d} / {max(1, len(root_indices)):02d}"
+                title_text = f"修复：{base_title}"
             w = PredictOutputWidget(
                 intro=ex.intro, code=ex.code, hint=ex.hint,
                 ex_type=ex.type, title_text=title_text,
                 options=ex.options,
+                eyebrow_text=eyebrow_text,
             )
             # 每个 widget 提交时带上自己的 index, main_window 知道判哪个
             idx = i
             w.submit_requested.connect(
                 lambda ans, lid=spec.id, j=idx: self._on_user_submit(lid, j, ans)
+            )
+            w.continue_requested.connect(
+                lambda j=idx: self._advance_from_checkpoint(j)
             )
             self._v.addWidget(w)
             self._exercise_widgets.append(w)
@@ -3411,6 +3445,7 @@ class LessonPage(QWidget):
         self._action_dock = action_dock
         self._update_completion_gate()
         self._v.addWidget(action_dock)
+        self._sync_checkpoint_surface()
 
         self._v.addStretch(1)
         self._scroll.verticalScrollBar().setValue(0)
@@ -3456,11 +3491,7 @@ class LessonPage(QWidget):
 
     def apply_grade(self, grade: str, feedback: str, expected: str, explanation: str) -> None:
         """main_window 拿到判分后调 (老接口, 兼容单题)."""
-        if self._exercise_widget:
-            self._exercise_widget.show_feedback(grade, feedback, expected, explanation)
-            self._play_feedback_animation(self._exercise_widget, grade)
-        if self._stepper:
-            self._stepper.set_step(2)
+        self.apply_grade_indexed(0, grade, feedback, expected, explanation)
 
     def apply_grade_indexed(self, idx: int, grade: str, feedback: str,
                             expected: str, explanation: str) -> None:
@@ -3478,6 +3509,13 @@ class LessonPage(QWidget):
             w.show_feedback(grade, feedback, expected, explanation)
             self._play_feedback_animation(w, grade)
         self._update_completion_gate()
+        if grade == "correct" and 0 <= idx < len(self._exercise_widgets):
+            from ..engine.gameful_learning import checkpoint_progress
+
+            progress = checkpoint_progress(exercises)
+            self._exercise_widgets[idx].set_continue_label(
+                "进入归档" if progress.complete else "继续下一项"
+            )
 
     def _update_completion_gate(self) -> None:
         detail = self._current_detail
@@ -3491,10 +3529,43 @@ class LessonPage(QWidget):
         if self._action_dock is not None:
             self._action_dock.set_checkpoint_progress(progress.resolved, progress.total)
         if self._stepper is not None:
-            if progress.complete:
-                self._stepper.set_step(2)
-            elif self._stepper._current > 1:
+            if not progress.complete and self._stepper._current > 1:
                 self._stepper.set_step(1)
+
+    def _sync_checkpoint_surface(self) -> None:
+        detail = self._current_detail
+        exercises = (
+            detail.exercises or ([detail.exercise] if detail.exercise else [])
+            if detail is not None else []
+        )
+        from ..engine.gameful_learning import active_checkpoint_index, checkpoint_progress
+
+        progress = checkpoint_progress(exercises)
+        active = active_checkpoint_index(exercises)
+        self._active_exercise_index = active
+        for index, widget in enumerate(self._exercise_widgets):
+            widget.setVisible(active is not None and index == active)
+        for index, panel in self._progression_feedback_widgets.items():
+            panel.setVisible(active is not None and index == active)
+        if self._action_dock is not None:
+            self._action_dock.setVisible(progress.total == 0 or progress.complete)
+        if self._stepper is not None and progress.complete:
+            self._stepper.set_step(2)
+
+    def _advance_from_checkpoint(self, index: int) -> None:
+        if index != self._active_exercise_index:
+            return
+        widget = self._exercise_widgets[index] if 0 <= index < len(self._exercise_widgets) else None
+        if widget is None or widget._grade != "correct":
+            return
+        self._sync_checkpoint_surface()
+        target = (
+            self._exercise_widgets[self._active_exercise_index]
+            if self._active_exercise_index is not None
+            else self._action_dock
+        )
+        if target is not None:
+            self._scroll.ensureWidgetVisible(target, 0, 28)
 
     def show_progress_award(self, idx: int, payload: dict) -> None:
         """Mount one evidence-backed checkpoint rail beside the graded exercise."""

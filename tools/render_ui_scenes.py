@@ -119,6 +119,21 @@ def lesson_fixture() -> tuple[LessonSpec, LessonDetail]:
     detail = LessonDetail(
         content_md="## 先看等待点\n\n异步函数不会自动完成，await 把控制权交回事件循环，并在结果就绪后继续。",
         user_code_refs=[ref],
+        exercises=[
+            Exercise(
+                type="predict_output",
+                intro="执行到 await 时，当前任务会先发生什么？",
+                code="result = await load_trace()\nprint(result)",
+                expected_output="等待结果后继续",
+                hint="沿着 await 前后的执行顺序看。",
+            ),
+            Exercise(
+                type="mcq",
+                intro="哪个位置重新接回事件循环？",
+                options=["A. 调用函数前", "B. await 得到结果后", "C. 程序启动前"],
+                expected_output="B",
+            ),
+        ],
     )
     return spec, detail
 
@@ -455,6 +470,11 @@ def main() -> None:
     lesson.show_lesson(spec, detail)
     render(app, lesson, "02-lesson-segments.png", (1120, 820), close=False)
     render(app, lesson, "02b-lesson-narrow.png", (860, 720), close=False)
+    lesson.resize(920, 760)
+    lesson.show()
+    app.processEvents()
+    lesson._scroll.verticalScrollBar().setValue(lesson._scroll.verticalScrollBar().maximum())
+    render(app, lesson, "02f-lesson-single-checkpoint.png", (920, 760), close=False, capture_mode="grab")
 
     feedback_detail = LessonDetail(
         content_md=detail.content_md,

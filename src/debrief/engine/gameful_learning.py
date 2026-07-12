@@ -63,6 +63,35 @@ def checkpoint_progress(exercises: list[object] | tuple[object, ...]) -> Checkpo
     return CheckpointProgress(total=len(roots), resolved=resolved)
 
 
+def active_checkpoint_index(exercises: list[object] | tuple[object, ...]) -> int | None:
+    """Return the single exercise that should be actionable right now."""
+    items = list(exercises or ())
+    roots = [
+        (index, exercise)
+        for index, exercise in enumerate(items)
+        if getattr(exercise, "repair_for", None) is None
+    ]
+    for root_index, root in roots:
+        root_grade = str(getattr(root, "grade", "") or "").lower()
+        repairs = [
+            (index, candidate)
+            for index, candidate in enumerate(items)
+            if getattr(candidate, "repair_for", None) == root_index
+        ]
+        if root_grade == "correct" or any(
+            str(getattr(candidate, "grade", "") or "").lower() == "correct"
+            for _, candidate in repairs
+        ):
+            continue
+        for index, candidate in repairs:
+            if not str(getattr(candidate, "grade", "") or "").strip():
+                return index
+        if repairs:
+            return repairs[-1][0]
+        return root_index
+    return None
+
+
 def normalize_presence(value: str | None) -> str:
     mode = (value or "").strip().lower()
     return mode if mode in PRESENCE_MODES else "standard"

@@ -1,4 +1,5 @@
 from debrief.engine.gameful_learning import (
+    active_checkpoint_index,
     checkpoint_progress,
     micro_goal_for,
     normalize_presence,
@@ -51,3 +52,18 @@ def test_checkpoint_progress_requires_each_root_or_its_repair() -> None:
     assert progress.pending == 0
     assert progress.complete
     assert not checkpoint_progress([]).complete
+
+
+def test_active_checkpoint_selects_one_root_or_repair_at_a_time() -> None:
+    exercises = [Exercise(), Exercise()]
+    assert active_checkpoint_index(exercises) == 0
+
+    exercises[0].grade = "correct"
+    assert active_checkpoint_index(exercises) == 1
+
+    exercises[1].grade = "wrong"
+    exercises.append(Exercise(repair_for=1))
+    assert active_checkpoint_index(exercises) == 2
+
+    exercises[2].grade = "correct"
+    assert active_checkpoint_index(exercises) is None

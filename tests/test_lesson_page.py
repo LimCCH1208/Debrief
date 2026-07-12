@@ -331,6 +331,9 @@ def test_lesson_page_stepper_advances_with_answer(monkeypatch) -> None:
         assert page._stepper._current == 1
 
         page.apply_grade_indexed(0, "correct", "答对了", "main", "入口已确认")
+        assert page._stepper._current == 1
+        assert page._exercise_widgets[0]._submit_btn.text() == "进入归档"
+        page._exercise_widgets[0]._submit_btn.click()
         assert page._stepper._current == 2
         assert page._stepper._caption.text() == "当前检查点: 归档当前复盘节点"
     finally:
@@ -669,6 +672,45 @@ def test_lesson_archive_action_stays_locked_until_all_checkpoints_pass(monkeypat
     page.apply_grade_indexed(1, "correct", "通过", "", "")
     assert page._action_dock._next_btn.isEnabled()
     assert page._action_dock._next_btn.text() == "归档并继续"
+    page.close()
+    app.processEvents()
+
+
+def test_lesson_shows_only_one_actionable_checkpoint_and_advances_explicitly(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.engine.curriculum_planner import Exercise, LessonDetail, LessonSpec
+    from debrief.ui.lesson_page import LessonPage
+
+    app = QApplication.instance() or QApplication([])
+    page = LessonPage()
+    detail = LessonDetail(exercises=[Exercise(), Exercise()])
+    page.show_lesson(LessonSpec(id="lesson-sequence", title="顺序验证"), detail)
+
+    assert page._active_exercise_index == 0
+    assert page._exercise_widgets[0].isVisibleTo(page._content)
+    assert not page._exercise_widgets[1].isVisibleTo(page._content)
+    assert not page._action_dock.isVisibleTo(page._content)
+
+    page.apply_grade_indexed(0, "correct", "第一项通过", "", "")
+    assert page._active_exercise_index == 0
+    assert page._exercise_widgets[0]._submit_btn.text() == "继续下一项"
+    page._exercise_widgets[0]._submit_btn.click()
+
+    assert page._active_exercise_index == 1
+    assert not page._exercise_widgets[0].isVisibleTo(page._content)
+    assert page._exercise_widgets[1].isVisibleTo(page._content)
+    assert not page._action_dock.isVisibleTo(page._content)
+
+    page.apply_grade_indexed(1, "correct", "第二项通过", "", "")
+    assert page._exercise_widgets[1]._submit_btn.text() == "进入归档"
+    page._exercise_widgets[1]._submit_btn.click()
+
+    assert page._active_exercise_index is None
+    assert not page._exercise_widgets[1].isVisibleTo(page._content)
+    assert page._action_dock.isVisibleTo(page._content)
+    assert page._stepper._current == 2
     page.close()
     app.processEvents()
 
