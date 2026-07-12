@@ -31,6 +31,7 @@ preflight() {
   [[ "$CODESIGN_IDENTITY" == Developer\ ID\ Application:* ]] || fail "release identity must be Developer ID Application"
   require_command security
   require_command codesign
+  require_command diskutil
   require_command hdiutil
   require_command ditto
   require_command spctl
@@ -70,7 +71,7 @@ mkdir -p "$STAGING_DIR"
 ditto "$APP" "$STAGING_DIR/debrief.app"
 ln -s /Applications "$STAGING_DIR/Applications"
 rm -f "$DMG" "$DMG.sha256" "$NOTARY_REPORT"
-hdiutil create -volname "debrief ${VERSION}" -srcfolder "$STAGING_DIR" -ov -format UDZO "$DMG"
+diskutil image create from --format UDZO "$STAGING_DIR" "$DMG"
 codesign --force --timestamp --sign "$CODESIGN_IDENTITY" "$DMG"
 hdiutil verify "$DMG"
 

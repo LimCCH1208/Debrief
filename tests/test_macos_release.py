@@ -36,7 +36,8 @@ def test_release_script_contains_every_distribution_gate() -> None:
     for command in (
         "security find-identity",
         "codesign --verify --deep --strict",
-        "hdiutil create",
+        "require_command diskutil",
+        "diskutil image create from",
         "hdiutil verify",
         "notarytool submit",
         "stapler staple",
@@ -65,3 +66,38 @@ def test_release_preflight_fails_closed_without_developer_identity() -> None:
 
     assert result.returncode != 0
     assert "set DEBRIEF_CODESIGN_IDENTITY" in result.stdout
+
+
+def test_local_qa_package_is_explicitly_not_a_release() -> None:
+    source = (ROOT / "scripts" / "package-mac-qa.sh").read_text(encoding="utf-8")
+
+    for check in (
+        "codesign --verify --deep --strict",
+        "CFBundleIdentifier",
+        "CFBundleShortVersionString",
+        "CFBundleVersion",
+        "lipo -archs",
+        "diskutil image create from",
+        "hdiutil verify",
+        "diskutil image attach",
+        "DEBRIEF_SMOKE_EXIT_MS=1200",
+        "shasum -a 256",
+    ):
+        assert check in source
+    assert '"signature": "ad-hoc"' in source
+    assert '"notarized": false' in source
+    assert "LOCAL QA BUILD ONLY" in source
+    assert "notarytool" not in source
+
+
+def test_local_qa_package_script_has_valid_shell_syntax() -> None:
+    result = subprocess.run(
+        ["bash", "-n", "scripts/package-mac-qa.sh"],
+        cwd=ROOT,
+        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        check=False,
+    )
+
+    assert result.returncode == 0, result.stdout

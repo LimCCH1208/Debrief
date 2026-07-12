@@ -14,7 +14,7 @@
 | 双教师陪伴与反馈 | 已验证 | Mira / Rowan 可切换；教学 voice、答题反馈、反差夸赞、支持强度、Part 完成全屏一次性动画及减少动态效果均有测试和截图 | 真实用户偏好与文案留存效果需产品数据验证 |
 | 性能与进程稳定性 | 已验证 | 单实例、退出清理、SQLite 锁恢复、LiteLLM 延迟导入；空闲 RSS 约 175MB；大型项目 500 次真实速度路由切换稳定；新增可重复 Mac soak 工具并修复课程页重复重建，修复后 60 秒 493 次五路由切换预热后 RSS 仅增长 1.83MB | 长时间连续学习的 4–8 小时 soak test 尚未执行 |
 | Apple Silicon Mac 打包 | 已验证 | PyInstaller arm64 构建与 smoke 启动通过；构建前自动运行全量测试 | 当前发行通道只支持 arm64 |
-| Developer ID 签名、公证、DMG | 待外部验收 | `scripts/release-mac.sh` 已实现证书预检、签名校验、DMG、公证、staple、Gatekeeper 和 SHA-256 | 需要 Developer ID Application 证书与 Keychain notary profile |
+| Developer ID 签名、公证、DMG | 待外部验收 | 本地 QA 链路已真实生成并校验 74MB DMG，只读挂载后从镜像内启动 App 并正常退出；正式 `scripts/release-mac.sh` 已实现证书预检、签名校验、DMG、公证、staple、Gatekeeper 和 SHA-256 | 需要 Developer ID Application 证书与 Keychain notary profile |
 
 ## 大型项目修复
 

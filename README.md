@@ -52,6 +52,17 @@ scripts/build-mac.sh
 
 开发构建是 Apple Silicon `arm64` App，并使用 ad-hoc 签名，只用于本机测试。
 
+生成明确标注为“未公证、仅本机 QA”的版本化 DMG：
+
+```bash
+scripts/package-mac-qa.sh
+```
+
+该脚本会验证 Bundle ID、版本、构建号、arm64 架构和 ad-hoc 签名，使用
+`diskutil` 创建镜像，执行完整性校验，只读挂载后从镜像内部启动一次 App，
+最后在 `dist/qa/` 生成 DMG、SHA-256 和 `notarized: false` 清单。该产物不能
+替代 Developer ID 签名和 Apple 公证，只用于发布前本机验证。
+
 ## macOS 正式发布
 
 直接分发使用 Developer ID 签名、公证后的 DMG。产品版本只在
