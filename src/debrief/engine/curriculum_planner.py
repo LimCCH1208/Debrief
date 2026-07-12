@@ -105,6 +105,14 @@ def _lesson_detail_from_data(data: dict) -> LessonDetail:
     )
 
 
+def _numbered_lesson_section(content: str, number: int) -> str:
+    match = re.search(
+        rf"(?ms)^## {number}\..*?\n(.*?)(?=^## \d+\.|\Z)",
+        content,
+    )
+    return match.group(1).strip() if match else ""
+
+
 def lesson_detail_quality_issues(detail: LessonDetail, spec: LessonSpec) -> list[str]:
     """Return beginner-facing teaching defects that require regeneration."""
     content = detail.content_md.strip()
@@ -117,13 +125,23 @@ def lesson_detail_quality_issues(detail: LessonDetail, spec: LessonSpec) -> list
         missing.append("## 4.")
     if missing:
         issues.append("缺少课程段落: " + ", ".join(missing))
-    if content.count("→") < 3:
+    analogy_section = _numbered_lesson_section(content, 2)
+    walkthrough_section = _numbered_lesson_section(content, 3)
+    if analogy_section.count("→") < 3:
         issues.append("生活类比没有完成角色、动作、结果三行映射")
-    example_count = content.count("例子") + content.count("示例")
+    if not all(marker in analogy_section for marker in ("类比只帮助建立直觉", "真正执行规则")):
+        issues.append("生活类比没有明确回到真实代码规则")
+    example_count = walkthrough_section.count("例子") + walkthrough_section.count("示例")
     if example_count < 3:
         issues.append("缺少三个递进示例")
-    if "你可以这样判断" not in content:
-        issues.append("没有教用户下次如何独立判断")
+    result_count = sum(
+        walkthrough_section.count(marker)
+        for marker in ("> 输出:", "> 输出：", "执行后", "现在装的是")
+    )
+    if result_count < 3:
+        issues.append("三个递进示例没有逐一展示运行结果或状态变化")
+    if walkthrough_section.count("你可以这样判断") < 3:
+        issues.append("三个递进示例没有逐一教会独立判断方法")
     if "```" in content and not any(
         marker in content for marker in ("> 输出:", "> 输出：", "现在装的是", "执行后")
     ):
@@ -132,6 +150,8 @@ def lesson_detail_quality_issues(detail: LessonDetail, spec: LessonSpec) -> list
         issues.append("没有把课程落回用户项目代码证据")
     if not detail.exercises:
         issues.append("没有可验证练习")
+    elif len(detail.exercises) < 2:
+        issues.append("少于两道递进验证，无法确认用户真正理解")
     for index, exercise in enumerate(detail.exercises, start=1):
         missing_fields = [
             name for name, value in (
@@ -149,7 +169,7 @@ def lesson_detail_quality_issues(detail: LessonDetail, spec: LessonSpec) -> list
 
 
 CURRICULUM_PROMPT_VERSION = 7  # v7: 去掉数字区间, 改颗粒度铁律 (内容定数量, 每一步够细)
-CURRICULUM_DETAIL_PROMPT_VERSION = 3  # v3: 生活映射 + 递进示例 + 练习质量门禁
+CURRICULUM_DETAIL_PROMPT_VERSION = 4  # v4: 完整初学者教学闭环 + 逐例结果门禁
 
 # Step 2k+: 混合路由 — 不同任务用不同模型
 # - skeleton: 结构化大输出, 不需 reasoning. 用 flash 快 5-6 倍

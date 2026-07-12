@@ -617,6 +617,7 @@ class _LessonProgressRail(QFrame):
         self._maximum = 100
         self._value = 0
         self._format = "0/0"
+        self._state_code = ""
         self._phase = 0.0
         self.setMinimumSize(192, 44)
         self.setMaximumWidth(232)
@@ -649,6 +650,13 @@ class _LessonProgressRail(QFrame):
     def setFormat(self, text: str) -> None:  # noqa: N802 - Qt-compatible local API
         self._format = str(text or "")
         self.update()
+
+    def set_state_code(self, text: str) -> None:
+        self._state_code = str(text or "")
+        self.update()
+
+    def state_code(self) -> str:
+        return self._state_code
 
     def uses_source_ports(self) -> bool:
         return True
@@ -712,7 +720,7 @@ class _LessonProgressRail(QFrame):
             painter.drawRect(QRectF(x - size / 2, y - size / 2, size, size))
 
         text = self.format() or f"{self.value()}/{maximum}"
-        pixel = f"PATH {self.value():02d}/{maximum:02d}"
+        pixel = self._state_code or f"PATH {self.value():02d}/{maximum:02d}"
         _draw_pixel_text(
             painter,
             QPointF(rect.left() + 10, rect.top() + 4),
@@ -2244,6 +2252,7 @@ class CurriculumView(QWidget):
     part_completed = Signal(int)
     ask_chat = Signal(str)
     regenerate_requested = Signal()
+    model_setup_requested = Signal()
     # Step 2m: 段落 inline review — 传 (lesson_title, lesson_content_md, paragraph_text, question, widget)
     inline_review_submitted = Signal(str, str, str, str, object)
 
@@ -2256,6 +2265,7 @@ class CurriculumView(QWidget):
         self._lesson_cards = self._lesson_rows  # Backward-compatible route alias for older controller code.
         self._active_lesson_id: str | None = None
         self._lesson_error_route: _LessonRepairRoute | None = None
+        self._model_setup_required = False
         self._celebrated_parts: set[int] = set()
         self._phase = 0.0
         self._timer = QTimer(self)
@@ -2480,6 +2490,7 @@ class CurriculumView(QWidget):
         self._lesson_page.exercise_submitted.connect(self.exercise_submitted)
         self._lesson_page.lesson_completed.connect(self._on_lesson_completed)
         self._lesson_page.ask_chat.connect(self.ask_chat)
+        self._lesson_page.state_action_requested.connect(self.model_setup_requested)
         self._lesson_page.quest_started.connect(self._open_lesson)
         self._lesson_page.inline_review_submitted.connect(self.inline_review_submitted)
         self._splitter.addWidget(self._lesson_page)
@@ -2519,6 +2530,9 @@ class CurriculumView(QWidget):
         self._handoff_rail.set_paths(current, previous)
 
     def show_generating(self, msg: str | None = None) -> None:
+        self._model_setup_required = False
+        self._progress.set_state_code("ROUTE / BUILD")
+        self._progress.setFormat("生成中")
         self._set_sidebar_state(
             "debrief 正在生成课程地图",
             msg or "正在把项目证据、概念依赖和练习节点排成按顺序解锁的关卡。",
@@ -2606,6 +2620,9 @@ class CurriculumView(QWidget):
         return None
 
     def show_no_project(self) -> None:
+        self._model_setup_required = False
+        self._progress.set_state_code("PROJECT / WAIT")
+        self._progress.setFormat("等待项目")
         self.set_project_context(None)
         self._set_sidebar_state(
             "还没有可复盘的项目",
@@ -2618,6 +2635,9 @@ class CurriculumView(QWidget):
 
     def show_error(self, msg: str) -> None:
         """整体出错 (例如骨架都生不出来) — 才动 sidebar."""
+        self._model_setup_required = False
+        self._progress.set_state_code("ROUTE / ERROR")
+        self._progress.setFormat("需处理")
         self._set_sidebar_state(
             "复盘路线生成中断",
             "右侧会显示具体原因。检查配置或稍后重试即可继续。",
@@ -2626,6 +2646,23 @@ class CurriculumView(QWidget):
         )
         self._lesson_page.show_error(msg)
         self._regen_btn.setEnabled(True)
+
+    def show_model_required(self, msg: str) -> None:
+        """Show a direct recovery command when no review model is configured."""
+        self._model_setup_required = True
+        self._progress.set_state_code("MODEL / WAIT")
+        self._progress.setFormat("等待模型")
+        self._set_sidebar_state(
+            "选择模型后生成课程",
+            "项目证据已经保留。连接官方 API 或中转站后会从这里继续。",
+            status="等待模型",
+            tone="risk",
+        )
+        self._lesson_page.show_error(msg, action_text="选择复盘模型")
+        self._regen_btn.setEnabled(False)
+
+    def needs_model_setup(self) -> bool:
+        return self._model_setup_required
 
     def show_lesson_error(self, lesson_id: str, msg: str) -> None:
         """单 lesson 失败 — 保留 sidebar, 只在主区显示恢复源线。"""
@@ -2640,6 +2677,7 @@ class CurriculumView(QWidget):
         v.addStretch(1)
 
     def set_curriculum(self, curr: Curriculum) -> None:
+        self._model_setup_required = False
         replacing_course = self._curriculum is not curr
         self._curriculum = curr
         parts = {spec.part for spec in curr.skeleton}
@@ -2763,6 +2801,7 @@ class CurriculumView(QWidget):
         self._progress.setMaximum(max(total, 1))
         self._progress.setValue(done)
         self._progress.setFormat(f"{done}/{total} 关")
+        self._progress.set_state_code("")
         self._progress.setAccessibleDescription(f"课程闯关进度: {done} / {total} 关完成")
         # Step 2g: 按 Part 分组, 每 Part 前面插一行不可选 header
         part_titles = {

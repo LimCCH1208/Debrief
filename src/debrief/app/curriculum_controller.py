@@ -71,8 +71,8 @@ class CurriculumController:
         if mw._curriculum_worker and mw._curriculum_worker.isRunning():
             return
         if not mw._cfg.get("api_key"):
-            mw._curriculum_view.show_error(
-                "先使用右上角「选择模型」连接官方 API 或中转站，debrief 才能生成课程地图。"
+            mw._curriculum_view.show_model_required(
+                "连接官方 API 或中转站并选择一个模型，debrief 就会继续生成这套课程。"
             )
             return
         mw._curriculum_view.show_generating()

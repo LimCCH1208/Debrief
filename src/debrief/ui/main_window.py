@@ -288,6 +288,7 @@ class MainWindow(QMainWindow):
         self._curriculum_view.part_completed.connect(self._show_part_celebration)
         self._curriculum_view.ask_chat.connect(self._curriculum_ctrl.on_lesson_ask_chat)
         self._curriculum_view.regenerate_requested.connect(self._curriculum_ctrl.regenerate_curriculum)
+        self._curriculum_view.model_setup_requested.connect(self._open_model_picker)
         self._curriculum_view.lesson_open_requested.connect(self._curriculum_ctrl.on_lesson_open_requested)
         self._curriculum_view.inline_review_submitted.connect(self._curriculum_ctrl.on_inline_review_submitted)
         self._stack.addWidget(self._curriculum_view)
@@ -526,6 +527,7 @@ class MainWindow(QMainWindow):
             self._router.update_config(self._build_llm_config())
 
     def _open_model_picker(self) -> None:
+        resume_course = self._curriculum_view.needs_model_setup()
         picker = ModelPickerDialog(
             {
                 "provider": self._cfg.get("provider", "auto"),
@@ -539,6 +541,8 @@ class MainWindow(QMainWindow):
             return
         self._cfg.update(picker.selected_values())
         self._status_label.setText("复盘大模型已更新")
+        if resume_course:
+            self._curriculum_ctrl.show_curriculum()
 
     def _build_llm_config(self) -> LLMConfig:
         return LLMConfig(

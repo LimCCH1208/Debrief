@@ -252,6 +252,7 @@ def test_curriculum_sidebar_uses_repair_route_rows(monkeypatch) -> None:
 
     try:
         assert view._progress.format() == "1/3 关"
+        assert view._progress.state_code() == ""
         assert isinstance(view._progress, _LessonProgressRail)
         assert view._progress.value() == 1
         assert view._progress.maximum() == 3
@@ -441,6 +442,33 @@ def test_curriculum_regenerate_command_emits(monkeypatch) -> None:
         assert view._regen_btn.isEnabled()
 
         view._regen_btn.click()
+        assert emitted == [True]
+    finally:
+        view.close()
+
+
+def test_curriculum_model_required_offers_direct_recovery(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.curriculum_view import CurriculumView
+
+    app = QApplication.instance() or QApplication([])
+    view = CurriculumView()
+    emitted: list[bool] = []
+    view.model_setup_requested.connect(lambda: emitted.append(True))
+    view.show_model_required("连接模型后继续生成课程。")
+    view.show()
+    app.processEvents()
+
+    try:
+        assert view.needs_model_setup()
+        assert not view._regen_btn.isEnabled()
+        assert view._progress.format() == "等待模型"
+        assert view._progress.state_code() == "MODEL / WAIT"
+        assert view._lesson_page._state_action_button is not None
+        assert view._lesson_page._state_action_button.text() == "选择复盘模型"
+        view._lesson_page._state_action_button.click()
         assert emitted == [True]
     finally:
         view.close()

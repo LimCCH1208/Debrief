@@ -3376,6 +3376,7 @@ class LessonPage(QWidget):
     # Step 2m: 段落级 inline review — emit 给 CurriculumView → main_window → curriculum_ctrl
     # 参数: lesson_title, lesson_content_md, paragraph_text, question, widget
     inline_review_submitted = Signal(str, str, str, str, object)
+    state_action_requested = Signal()
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -3393,6 +3394,7 @@ class LessonPage(QWidget):
         self._action_dock: _LessonActionDock | None = None
         self._assist_field: _LessonAssistField | None = None
         self._empty_path_field: _LessonEmptyPathField | None = None
+        self._state_action_button: _LessonCommandButton | None = None
         self._progression_feedback_widgets: dict[int, QWidget] = {}
         self.setStyleSheet("background: transparent;")
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, False)
@@ -3467,6 +3469,7 @@ class LessonPage(QWidget):
         self._action_dock = None
         self._assist_field = None
         self._empty_path_field = None
+        self._state_action_button = None
         self._progression_feedback_widgets = {}
 
     def _dispose_layout_item(self, item) -> None:
@@ -3557,15 +3560,15 @@ class LessonPage(QWidget):
         self._v.addWidget(self._empty_path_field)
         self._v.addStretch(1)
 
-    def show_error(self, text: str) -> None:
+    def show_error(self, text: str, *, action_text: str | None = None) -> None:
         self._clear()
         self._v.addWidget(self._state_panel("复盘路线中断", text, {
             "path": 5, "concept": 2, "test": 3, "arch": 3, "dep": 4,
-        }, risk=True))
+        }, risk=True, action_text=action_text))
         self._v.addStretch(1)
 
     def _state_panel(self, title: str, body: str, scores: dict[str, int], *,
-                     risk: bool = False) -> QFrame:
+                     risk: bool = False, action_text: str | None = None) -> QFrame:
         panel = _LessonStatePanel()
         panel.setAccessibleName(title)
         row = QHBoxLayout(panel)
@@ -3591,6 +3594,11 @@ class LessonPage(QWidget):
             "background: transparent;"
         )
         copy.addWidget(body_label)
+        if action_text:
+            self._state_action_button = _LessonCommandButton(action_text, mode="start")
+            self._state_action_button.setAccessibleName(action_text)
+            self._state_action_button.clicked.connect(self.state_action_requested.emit)
+            copy.addWidget(self._state_action_button, 0, Qt.AlignmentFlag.AlignLeft)
         copy.addStretch(1)
         row.addLayout(copy, 3)
 

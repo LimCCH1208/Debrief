@@ -350,14 +350,18 @@ def test_main_window_opens_model_picker_directly_and_refreshes_route(monkeypatch
     cfg = ConfigManager(tmp_path / "config.json")
     window = MainWindow(cfg, DB(tmp_path / "debrief.sqlite3"))
     refreshed = []
+    resumed = []
     window._router.update_config = refreshed.append
+    window._curriculum_ctrl.show_curriculum = lambda: resumed.append(True)
 
     try:
+        window._curriculum_view.show_model_required("连接模型后继续")
         window._shell_commands._model_btn.click()
         assert cfg.get("provider") == "relay"
         assert cfg.get("model") == "openai/test-model"
         assert cfg.get("api_base") == "https://relay.example/v1"
         assert len(refreshed) == 1
+        assert resumed == [True]
         assert window._status_label.text() == "复盘大模型已更新"
     finally:
         window.close()

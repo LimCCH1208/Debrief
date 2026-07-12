@@ -57,7 +57,21 @@ def _valid_data() -> dict:
                 "expected_output": "trace 保存 read_history 返回的结果",
                 "hint": "先看等号左侧的变量",
                 "explanation": "await 等到右侧调用返回，再把返回值赋给 trace。",
-            }
+            },
+            {
+                "type": "mcq",
+                "intro": "哪一步最能证明你知道 await 结束后从哪里继续？",
+                "code": "result = await fetch()\nuse(result)",
+                "options": [
+                    "A. 只指出 await 单词",
+                    "B. 指出 fetch 完成后执行 use(result)",
+                    "C. 说整个程序永远暂停",
+                    "D. 忽略 result 的来源",
+                ],
+                "expected_output": "B",
+                "hint": "回看暂停位置、等待对象和恢复位置",
+                "explanation": "fetch 完成后，返回值先交给 result，再执行下一行 use(result)。",
+            },
         ],
     }
 
@@ -78,6 +92,48 @@ def test_quality_gate_rejects_a_thin_lesson() -> None:
     assert "生活类比没有完成角色、动作、结果三行映射" in issues
     assert "缺少三个递进示例" in issues
     assert "没有可验证练习" in issues
+
+
+def test_quality_gate_rejects_examples_without_a_result_and_reasoning_loop() -> None:
+    from debrief.engine.curriculum_planner import (
+        LessonSpec,
+        _lesson_detail_from_data,
+        lesson_detail_quality_issues,
+    )
+
+    data = _valid_data()
+    data["content_md"] = data["content_md"].replace(
+        "执行后，程序从 await 的下一行继续。你可以这样判断：",
+        "程序稍后继续。",
+    )
+    data["content_md"] = data["content_md"].replace(
+        "执行后，first 和 second 分别保存各自返回值。你可以这样判断：",
+        "两个任务都会完成。",
+    )
+
+    issues = lesson_detail_quality_issues(
+        _lesson_detail_from_data(data),
+        LessonSpec(id="l1", title="等待", part=1),
+    )
+
+    assert "三个递进示例没有逐一展示运行结果或状态变化" in issues
+    assert "三个递进示例没有逐一教会独立判断方法" in issues
+
+
+def test_quality_gate_requires_two_progressive_checks() -> None:
+    from debrief.engine.curriculum_planner import (
+        LessonSpec,
+        _lesson_detail_from_data,
+        lesson_detail_quality_issues,
+    )
+
+    data = _valid_data()
+    data["exercises"] = data["exercises"][:1]
+
+    assert "少于两道递进验证，无法确认用户真正理解" in lesson_detail_quality_issues(
+        _lesson_detail_from_data(data),
+        LessonSpec(id="l1", title="等待", part=1),
+    )
 
 
 def test_quality_gate_accepts_a_complete_beginner_lesson() -> None:
