@@ -27,6 +27,42 @@ class MicroGoal:
     support_level: int = 0
 
 
+@dataclass(frozen=True)
+class CheckpointProgress:
+    total: int
+    resolved: int
+
+    @property
+    def pending(self) -> int:
+        return max(0, self.total - self.resolved)
+
+    @property
+    def complete(self) -> bool:
+        return self.total > 0 and self.resolved == self.total
+
+
+def checkpoint_progress(exercises: list[object] | tuple[object, ...]) -> CheckpointProgress:
+    """Return required-checkpoint progress, including generated repair chains."""
+    items = list(exercises or ())
+    roots = [
+        (index, exercise)
+        for index, exercise in enumerate(items)
+        if getattr(exercise, "repair_for", None) is None
+    ]
+    resolved = 0
+    for index, exercise in roots:
+        if str(getattr(exercise, "grade", "") or "").lower() == "correct":
+            resolved += 1
+            continue
+        if any(
+            getattr(candidate, "repair_for", None) == index
+            and str(getattr(candidate, "grade", "") or "").lower() == "correct"
+            for candidate in items
+        ):
+            resolved += 1
+    return CheckpointProgress(total=len(roots), resolved=resolved)
+
+
 def normalize_presence(value: str | None) -> str:
     mode = (value or "").strip().lower()
     return mode if mode in PRESENCE_MODES else "standard"

@@ -1,4 +1,5 @@
 from debrief.engine.gameful_learning import (
+    checkpoint_progress,
     micro_goal_for,
     normalize_presence,
     should_teacher_intervene,
@@ -6,6 +7,7 @@ from debrief.engine.gameful_learning import (
     teacher_motion_for,
     review_interval_days,
 )
+from debrief.engine.curriculum_planner import Exercise
 
 
 def test_grade_state_and_micro_goal_reduce_scope_after_repeated_misses() -> None:
@@ -33,3 +35,19 @@ def test_each_teacher_has_distinct_motion_semantics() -> None:
     assert teacher_motion_for("rowan", "answer_wrong") == "compress"
     assert review_interval_days(1) == 1
     assert review_interval_days(2) == 3
+
+
+def test_checkpoint_progress_requires_each_root_or_its_repair() -> None:
+    exercises = [
+        Exercise(grade="wrong"),
+        Exercise(grade="correct"),
+        Exercise(grade="correct", repair_for=0),
+    ]
+
+    progress = checkpoint_progress(exercises)
+
+    assert progress.total == 2
+    assert progress.resolved == 2
+    assert progress.pending == 0
+    assert progress.complete
+    assert not checkpoint_progress([]).complete

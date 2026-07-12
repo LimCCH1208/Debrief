@@ -16,7 +16,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..engine.curriculum_planner import Curriculum, LessonSpec
-from ..engine.gameful_learning import micro_goal_for, teacher_motion_for
+from ..engine.gameful_learning import checkpoint_progress, micro_goal_for, teacher_motion_for
 from ..engine.teacher_profiles import get_teacher, teacher_asset_path
 from ..core.model_catalog import model_display_name
 from . import theme
@@ -47,27 +47,7 @@ _NODE_STATE_STYLE = {
 
 
 def _exercise_chain_complete(exercises: list) -> bool:
-    """Treat a correct repair as resolving its original failed checkpoint."""
-    if not exercises or any(getattr(exercise, "grade", "") not in {"correct", "partial", "wrong"} for exercise in exercises):
-        return False
-    has_repair_links = any(getattr(exercise, "repair_for", None) is not None for exercise in exercises)
-    if not has_repair_links:
-        # Legacy caches predate repair_for. Retries were appended in order, so a
-        # fully answered chain ending in success is the only recoverable signal.
-        return getattr(exercises[-1], "grade", "") == "correct"
-    for index, exercise in enumerate(exercises):
-        if getattr(exercise, "repair_for", None) is not None:
-            continue
-        if getattr(exercise, "grade", "") == "correct":
-            continue
-        if any(
-            getattr(candidate, "repair_for", None) == index
-            and getattr(candidate, "grade", "") == "correct"
-            for candidate in exercises
-        ):
-            continue
-        return False
-    return True
+    return checkpoint_progress(exercises).complete
 
 
 class _TeacherPresenceCue(QFrame):
@@ -2890,13 +2870,19 @@ class CurriculumView(QWidget):
         if not self._curriculum:
             return
         detail = self._curriculum.details.get(lesson_id)
-        if detail is not None:
-            exercises = detail.exercises or ([detail.exercise] if detail.exercise else [])
-            if exercises and not _exercise_chain_complete(exercises):
-                self._lesson_page.show_retry_capped(
-                    "先完成当前节点的全部练习，再把这条知识路径归档。"
-                )
-                return
+        exercises = (
+            detail.exercises or ([detail.exercise] if detail.exercise else [])
+            if detail is not None else []
+        )
+        if not _exercise_chain_complete(exercises):
+            progress = checkpoint_progress(exercises)
+            message = (
+                f"还差 {progress.pending} 个检查点。验证完成后，才会解锁下一关。"
+                if progress.total
+                else "当前关卡缺少可验证练习。请重新生成当前关卡后再归档。"
+            )
+            self._lesson_page.show_retry_capped(message)
+            return
         completed_spec = self._find_spec(lesson_id)
         self._lesson_page.show_archive_transition()
         self.mark_completed(lesson_id)

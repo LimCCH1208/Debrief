@@ -81,7 +81,7 @@ def test_curriculum_grade_uses_persisted_deduplicated_progress(monkeypatch, tmp_
 
     from debrief.app.curriculum_controller import CurriculumController
     from debrief.data.db import DB
-    from debrief.engine.curriculum_planner import Curriculum, LessonSpec
+    from debrief.engine.curriculum_planner import Curriculum, Exercise, LessonDetail, LessonSpec
     from debrief.ui.home_widget import HomeWidget
 
     app = QApplication.instance() or QApplication([])
@@ -95,6 +95,7 @@ def test_curriculum_grade_uses_persisted_deduplicated_progress(monkeypatch, tmp_
         project_path=str(tmp_path / "project"),
         generated_at="2026-07-11T00:00:00",
         skeleton=[LessonSpec(id="lesson-1", title="入口", concept_refs=["异步任务"])],
+        details={"lesson-1": LessonDetail(exercises=[Exercise(grade="correct")])},
     )
     try:
         controller = CurriculumController(mw)
@@ -114,6 +115,35 @@ def test_curriculum_grade_uses_persisted_deduplicated_progress(monkeypatch, tmp_
         widget.close()
         db.close()
         app.processEvents()
+
+
+def test_lesson_completion_backend_rejects_unverified_checkpoint(monkeypatch, tmp_path) -> None:
+    monkeypatch.setenv("APPDATA", str(tmp_path / "appdata"))
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.data.db import DB
+    from debrief.engine.curriculum_planner import Curriculum, Exercise, LessonDetail, LessonSpec
+
+    db = DB(tmp_path / "debrief.sqlite3")
+    mw = _DummyMainWindow(home_widget=None)
+    mw._db = db
+    mw._project_id = db.upsert_project(str(tmp_path / "project"), "project")
+    mw._curriculum = Curriculum(
+        project_id=mw._project_id,
+        project_path=str(tmp_path / "project"),
+        generated_at="2026-07-12T00:00:00",
+        skeleton=[LessonSpec(id="lesson-1", title="入口")],
+        details={"lesson-1": LessonDetail(exercises=[Exercise(grade="wrong")])},
+    )
+    try:
+        CurriculumController(mw).on_lesson_completed("lesson-1")
+
+        assert db.list_learning_events() == []
+        assert db.get_learning_node_state(mw._project_id, "lesson-1") is None
+        assert mw._curriculum_view.retry_capped == [
+            ("lesson-1", "还差 1 个检查点。验证完成后，才会解锁下一关。")
+        ]
+    finally:
+        db.close()
 
 
 def test_curriculum_generation_progress_reaches_shell_and_view() -> None:
@@ -142,7 +172,7 @@ def test_lesson_completion_award_uses_controller_and_deduplicates(monkeypatch, t
 
     from debrief.app.curriculum_controller import CurriculumController
     from debrief.data.db import DB
-    from debrief.engine.curriculum_planner import Curriculum, LessonSpec
+    from debrief.engine.curriculum_planner import Curriculum, Exercise, LessonDetail, LessonSpec
     from debrief.ui.home_widget import HomeWidget
 
     app = QApplication.instance() or QApplication([])
@@ -156,6 +186,7 @@ def test_lesson_completion_award_uses_controller_and_deduplicates(monkeypatch, t
         project_path=str(tmp_path / "project"),
         generated_at="2026-07-11T00:00:00",
         skeleton=[LessonSpec(id="lesson-1", title="入口", concept_refs=["异步任务"])],
+        details={"lesson-1": LessonDetail(exercises=[Exercise(grade="correct")])},
     )
     try:
         controller = CurriculumController(mw)
@@ -195,7 +226,7 @@ def test_retry_error_uses_replay_assist_language() -> None:
 def test_due_concept_marks_matching_route_for_review(tmp_path) -> None:
     from debrief.app.curriculum_controller import CurriculumController
     from debrief.data.db import DB
-    from debrief.engine.curriculum_planner import Curriculum, LessonSpec
+    from debrief.engine.curriculum_planner import Curriculum, Exercise, LessonDetail, LessonSpec
 
     db = DB(tmp_path / "debrief.sqlite3")
     mw = _DummyMainWindow(home_widget=None)
@@ -226,7 +257,7 @@ def test_course_quests_persist_ordered_unlocks(monkeypatch, tmp_path) -> None:
     monkeypatch.setenv("APPDATA", str(tmp_path / "appdata"))
     from debrief.app.curriculum_controller import CurriculumController
     from debrief.data.db import DB
-    from debrief.engine.curriculum_planner import Curriculum, LessonSpec
+    from debrief.engine.curriculum_planner import Curriculum, Exercise, LessonDetail, LessonSpec
 
     db = DB(tmp_path / "debrief.sqlite3")
     mw = _DummyMainWindow(home_widget=None)
@@ -241,6 +272,7 @@ def test_course_quests_persist_ordered_unlocks(monkeypatch, tmp_path) -> None:
             LessonSpec(id="lesson-2", title="调用", part=1, status="pending"),
             LessonSpec(id="lesson-3", title="验证", part=2, status="pending"),
         ],
+        details={"lesson-1": LessonDetail(exercises=[Exercise(grade="correct")])},
     )
     try:
         controller = CurriculumController(mw)

@@ -510,6 +510,7 @@ def main() -> None:
     )
 
     lesson_action_dock = _LessonActionDock()
+    lesson_action_dock.set_checkpoint_progress(1, 2)
     render(app, lesson_action_dock, "02c-lesson-action-dock.png", (680, 112), capture_mode="grab")
 
     lesson.show_archive_transition()
@@ -520,7 +521,7 @@ def main() -> None:
     lesson.show_lesson(spec, detail)
     app.processEvents()
     QTest.qWait(40)
-    lesson.show_retry_capped("先完成当前节点的全部练习，再把这条知识路径归档。")
+    lesson.show_retry_capped("还差 1 个检查点。验证完成后，才会解锁下一关。")
     render(app, lesson, "15-lesson-completion-gate.png", (860, 620), close=False, capture_mode="grab")
     render(app, lesson, "15b-lesson-assist-narrow.png", (680, 620), capture_mode="grab")
 

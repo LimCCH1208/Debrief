@@ -158,7 +158,7 @@ def test_lesson_cockpit_uses_source_nodes(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication
 
-    from debrief.engine.curriculum_planner import LessonDetail, LessonSpec
+    from debrief.engine.curriculum_planner import Exercise, LessonDetail, LessonSpec
     from debrief.ui.lesson_page import (
         _LessonCockpit,
         _LessonSourceNode,
@@ -590,7 +590,7 @@ def test_lesson_page_action_dock_emits_lesson_actions(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication
 
-    from debrief.engine.curriculum_planner import LessonDetail, LessonSpec
+    from debrief.engine.curriculum_planner import Exercise, LessonDetail, LessonSpec
     from debrief.ui.lesson_page import LessonPage, _LessonCommandButton
 
     app = QApplication.instance() or QApplication([])
@@ -602,7 +602,10 @@ def test_lesson_page_action_dock_emits_lesson_actions(monkeypatch) -> None:
         concept_refs=["await"],
         status="current",
     )
-    detail = LessonDetail(content_md="## 看复盘\n\n把等待点和调用结果连起来。")
+    detail = LessonDetail(
+        content_md="## 看复盘\n\n把等待点和调用结果连起来。",
+        exercises=[Exercise(grade="correct")],
+    )
     asked: list[str] = []
     completed: list[str] = []
     page.ask_chat.connect(asked.append)
@@ -617,6 +620,8 @@ def test_lesson_page_action_dock_emits_lesson_actions(monkeypatch) -> None:
         assert page._action_dock.accessibleName() == "复盘操作栏"
         assert page._action_dock._ask_btn.text() == "继续复盘"
         assert page._action_dock._next_btn.text() == "归档并继续"
+        assert page._action_dock._next_btn.isEnabled()
+        assert "检查点 1/1" in page._action_dock._detail.text()
         assert isinstance(page._action_dock._ask_btn, _LessonCommandButton)
         assert page._action_dock._ask_btn.accessibleName() == "继续复盘当前节点证据"
         assert page._action_dock._ask_btn._mode == "ask"
@@ -639,6 +644,33 @@ def test_lesson_page_action_dock_emits_lesson_actions(monkeypatch) -> None:
         assert completed == ["lesson-2"]
     finally:
         page.close()
+
+
+def test_lesson_archive_action_stays_locked_until_all_checkpoints_pass(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.engine.curriculum_planner import Exercise, LessonDetail, LessonSpec
+    from debrief.ui.lesson_page import LessonPage
+
+    app = QApplication.instance() or QApplication([])
+    page = LessonPage()
+    detail = LessonDetail(exercises=[Exercise(), Exercise()])
+    page.show_lesson(LessonSpec(id="lesson-gate", title="验证入口"), detail)
+
+    assert page._action_dock is not None
+    assert not page._action_dock._next_btn.isEnabled()
+    assert page._action_dock._next_btn.text() == "待验证 2 项"
+
+    page.apply_grade_indexed(0, "correct", "通过", "", "")
+    assert not page._action_dock._next_btn.isEnabled()
+    assert page._action_dock._next_btn.text() == "待验证 1 项"
+
+    page.apply_grade_indexed(1, "correct", "通过", "", "")
+    assert page._action_dock._next_btn.isEnabled()
+    assert page._action_dock._next_btn.text() == "归档并继续"
+    page.close()
+    app.processEvents()
 
 
 def test_lesson_page_archive_transition_uses_source_receipt_field(monkeypatch) -> None:

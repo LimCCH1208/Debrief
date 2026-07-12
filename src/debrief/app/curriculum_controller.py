@@ -482,6 +482,8 @@ class CurriculumController:
         except ValueError:
             source_index = 0
         exercises = detail.exercises or ([detail.exercise] if detail.exercise else [])
+        if not detail.exercises and exercises:
+            detail.exercises = list(exercises)
         if 0 <= source_index < len(exercises):
             parent = exercises[source_index]
             inherited = getattr(parent, "repair_for", None)
@@ -529,8 +531,26 @@ class CurriculumController:
     def on_lesson_completed(self, lesson_id: str) -> None:
         from ..engine import curriculum_planner
         mw = self._mw
-        if mw._curriculum:
-            curriculum_planner.save_curriculum(mw._curriculum)
+        if not mw._curriculum:
+            return
+        lesson_base = lesson_id.split("#", 1)[0]
+        detail = mw._curriculum.details.get(lesson_base)
+        exercises = (
+            detail.exercises or ([detail.exercise] if detail.exercise else [])
+            if detail is not None else []
+        )
+        from ..engine.gameful_learning import checkpoint_progress
+
+        progress = checkpoint_progress(exercises)
+        if not progress.complete:
+            message = (
+                f"还差 {progress.pending} 个检查点。验证完成后，才会解锁下一关。"
+                if progress.total
+                else "当前关卡缺少可验证练习，暂时不能归档。"
+            )
+            mw._curriculum_view.show_retry_capped(lesson_base, message)
+            return
+        curriculum_planner.save_curriculum(mw._curriculum)
         award = None
         if mw._db is not None and mw._project_id is not None:
             try:

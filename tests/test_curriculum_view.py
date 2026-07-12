@@ -65,7 +65,7 @@ def test_curriculum_requires_exercise_evidence_before_archive(monkeypatch) -> No
 
     assert completed == []
     assert curriculum.skeleton[1].status == "current"
-    assert blocked == ["先完成当前节点的全部练习，再把这条知识路径归档。"]
+    assert blocked == ["还差 1 个检查点。验证完成后，才会解锁下一关。"]
     view.close()
     app.processEvents()
 
@@ -131,7 +131,7 @@ def test_curriculum_allows_archive_after_repair_chain_succeeds(monkeypatch) -> N
     app.processEvents()
 
 
-def test_curriculum_allows_legacy_repair_chain_ending_in_success(monkeypatch) -> None:
+def test_curriculum_does_not_treat_unlinked_wrong_answers_as_repaired(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication
 
@@ -155,7 +155,7 @@ def test_curriculum_allows_legacy_repair_chain_ending_in_success(monkeypatch) ->
 
     view._on_lesson_completed("l2")
 
-    assert completed == ["l2"]
+    assert completed == []
     view.close()
     app.processEvents()
 
@@ -164,10 +164,13 @@ def test_curriculum_emits_part_completion_once_after_last_lesson(monkeypatch) ->
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication
 
+    from debrief.engine.curriculum_planner import Exercise, LessonDetail
     from debrief.ui.curriculum_view import CurriculumView
 
     app = QApplication.instance() or QApplication([])
     curriculum = _sample_curriculum()
+    curriculum.details["l2"] = LessonDetail(exercises=[Exercise(grade="correct")])
+    curriculum.details["l3"] = LessonDetail(exercises=[Exercise(grade="correct")])
     view = CurriculumView()
     view.set_curriculum(curriculum)
     completed_parts: list[int] = []

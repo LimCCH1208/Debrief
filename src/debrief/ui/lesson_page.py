@@ -2741,11 +2741,11 @@ class _LessonActionDock(_SourceFieldFrame):
         copy.setSpacing(3)
         title = QLabel("节点收束")
         apply_pixel_title(title, 13)
-        detail = QLabel("继续复盘，或把这条知识路径写回项目记忆。")
-        detail.setWordWrap(True)
-        detail.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 11px;")
+        self._detail = QLabel("完成检查点后，才能把这条知识路径写回项目记忆。")
+        self._detail.setWordWrap(True)
+        self._detail.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 11px;")
         copy.addWidget(title)
-        copy.addWidget(detail)
+        copy.addWidget(self._detail)
         top.addLayout(copy, 1)
 
         self._path = _LessonArchivePath()
@@ -2767,6 +2767,30 @@ class _LessonActionDock(_SourceFieldFrame):
         self._next_btn.clicked.connect(self.complete_requested.emit)
         actions.addWidget(self._next_btn)
         root.addLayout(actions)
+        self.set_checkpoint_progress(0, 0)
+
+    def set_checkpoint_progress(self, resolved: int, total: int) -> None:
+        total_count = max(0, int(total))
+        resolved_count = max(0, min(total_count, int(resolved)))
+        pending = total_count - resolved_count
+        if total_count == 0:
+            self._detail.setText("当前关卡缺少可验证练习，需要重新生成后才能归档。")
+            self._next_btn.setText("等待练习")
+            self._next_btn.setAccessibleName("当前关卡缺少练习，归档暂不可用")
+            self._next_btn.setEnabled(False)
+        elif pending:
+            self._detail.setText(
+                f"检查点 {resolved_count}/{total_count} · 再验证 {pending} 个即可解锁下一关。"
+            )
+            self._next_btn.setText(f"待验证 {pending} 项")
+            self._next_btn.setAccessibleName(f"还有 {pending} 个检查点未验证，归档暂不可用")
+            self._next_btn.setEnabled(False)
+        else:
+            self._detail.setText(f"检查点 {total_count}/{total_count} · 已满足归档条件。")
+            self._next_btn.setText("归档并继续")
+            self._next_btn.setAccessibleName("归档当前节点并继续下一节点")
+            self._next_btn.setEnabled(True)
+        self.setAccessibleDescription(self._detail.text())
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
         QFrame.paintEvent(self, event)
@@ -3385,6 +3409,7 @@ class LessonPage(QWidget):
         action_dock.ask_requested.connect(lambda: self.ask_chat.emit(spec.id))
         action_dock.complete_requested.connect(lambda: self.lesson_completed.emit(spec.id))
         self._action_dock = action_dock
+        self._update_completion_gate()
         self._v.addWidget(action_dock)
 
         self._v.addStretch(1)
@@ -3439,14 +3464,37 @@ class LessonPage(QWidget):
 
     def apply_grade_indexed(self, idx: int, grade: str, feedback: str,
                             expected: str, explanation: str) -> None:
-        """Step 2g: 多题时把判分应用到第 idx 个 widget. 同时 stepper 进到「完成」."""
+        """Step 2g: 多题时把判分应用到第 idx 个 widget."""
+        detail = self._current_detail
+        exercises = (
+            detail.exercises or ([detail.exercise] if detail.exercise else [])
+            if detail is not None else []
+        )
+        if 0 <= idx < len(exercises):
+            exercises[idx].grade = grade
+            exercises[idx].feedback = feedback
         if 0 <= idx < len(self._exercise_widgets):
             w = self._exercise_widgets[idx]
             w.show_feedback(grade, feedback, expected, explanation)
             self._play_feedback_animation(w, grade)
-        # 任一题答完都推进到「完成」一步 (粗略, 反正颜色会指示)
-        if self._stepper:
-            self._stepper.set_step(2)
+        self._update_completion_gate()
+
+    def _update_completion_gate(self) -> None:
+        detail = self._current_detail
+        exercises = (
+            detail.exercises or ([detail.exercise] if detail.exercise else [])
+            if detail is not None else []
+        )
+        from ..engine.gameful_learning import checkpoint_progress
+
+        progress = checkpoint_progress(exercises)
+        if self._action_dock is not None:
+            self._action_dock.set_checkpoint_progress(progress.resolved, progress.total)
+        if self._stepper is not None:
+            if progress.complete:
+                self._stepper.set_step(2)
+            elif self._stepper._current > 1:
+                self._stepper.set_step(1)
 
     def show_progress_award(self, idx: int, payload: dict) -> None:
         """Mount one evidence-backed checkpoint rail beside the graded exercise."""
