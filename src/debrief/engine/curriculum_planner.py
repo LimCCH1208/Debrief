@@ -71,6 +71,7 @@ class LessonSpec:
 
 
 CURRICULUM_PROMPT_VERSION = 7  # v7: 去掉数字区间, 改颗粒度铁律 (内容定数量, 每一步够细)
+CURRICULUM_DETAIL_PROMPT_VERSION = 2  # v2: 生活直觉 -> 代码映射 -> 项目验证
 
 # Step 2k+: 混合路由 — 不同任务用不同模型
 # - skeleton: 结构化大输出, 不需 reasoning. 用 flash 快 5-6 倍
@@ -151,6 +152,7 @@ class Curriculum:
     project_path: str
     generated_at: str
     prompt_version: int = CURRICULUM_PROMPT_VERSION
+    detail_prompt_version: int = CURRICULUM_DETAIL_PROMPT_VERSION
     skeleton: list[LessonSpec] = field(default_factory=list)
     details: dict[str, LessonDetail] = field(default_factory=dict)
 
@@ -205,8 +207,17 @@ def load_curriculum(project_id: int) -> Curriculum | None:
             )
             for l in data.get("skeleton", [])
         ]
+        cached_detail_ver = int(data.get("detail_prompt_version", 0))
+        details_data = data.get("details", {})
+        if cached_detail_ver < CURRICULUM_DETAIL_PROMPT_VERSION:
+            logger.info(
+                "curriculum detail cache v{} < current v{}, keep route and regenerate lessons",
+                cached_detail_ver,
+                CURRICULUM_DETAIL_PROMPT_VERSION,
+            )
+            details_data = {}
         details = {}
-        for lid, d in data.get("details", {}).items():
+        for lid, d in details_data.items():
             ex_data = d.get("exercise")
             ex = Exercise(**ex_data) if ex_data else None
             exercises = [Exercise(**e) for e in d.get("exercises", []) if isinstance(e, dict)]
@@ -220,6 +231,8 @@ def load_curriculum(project_id: int) -> Curriculum | None:
             project_id=data["project_id"],
             project_path=data["project_path"],
             generated_at=data["generated_at"],
+            prompt_version=cached_ver,
+            detail_prompt_version=CURRICULUM_DETAIL_PROMPT_VERSION,
             skeleton=skeleton,
             details=details,
         )
@@ -235,6 +248,7 @@ def save_curriculum(c: Curriculum) -> None:
             "project_path": c.project_path,
             "generated_at": c.generated_at,
             "prompt_version": c.prompt_version,
+            "detail_prompt_version": c.detail_prompt_version,
             "skeleton": [asdict(s) for s in c.skeleton],
             "details": {lid: asdict(d) for lid, d in c.details.items()},
         }

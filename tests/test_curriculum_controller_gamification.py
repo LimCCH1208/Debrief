@@ -125,6 +125,43 @@ def test_curriculum_grade_uses_persisted_deduplicated_progress(monkeypatch, tmp_
         app.processEvents()
 
 
+def test_teacher_surprise_praise_triggers_on_real_xp_milestone(monkeypatch, tmp_path) -> None:
+    monkeypatch.setenv("APPDATA", str(tmp_path / "appdata"))
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.data.db import DB
+    from debrief.engine import learning_progress
+    from debrief.engine.curriculum_planner import Curriculum, Exercise, LessonDetail, LessonSpec
+
+    db = DB(tmp_path / "debrief.sqlite3")
+    mw = _DummyMainWindow(home_widget=None)
+    mw._db = db
+    mw._project_id = db.upsert_project(str(tmp_path / "project"), "project")
+    mw._curriculum = Curriculum(
+        project_id=mw._project_id,
+        project_path=str(tmp_path / "project"),
+        generated_at="2026-07-12T00:00:00",
+        skeleton=[LessonSpec(id="lesson-1", title="入口")],
+        details={"lesson-1": LessonDetail(exercises=[Exercise(grade="correct")])},
+    )
+    for index in range(4):
+        learning_progress.record_grade(
+            db,
+            project_id=mw._project_id,
+            lesson_key=f"warmup-{index}",
+            grade="correct",
+        )
+    try:
+        controller = CurriculumController(mw)
+        controller.on_grade_ok("lesson-1#0", "correct", "答对了")
+
+        assert mw._total_xp == 50
+        assert mw._curriculum_view.teacher_events[-1][0] == "surprise_praise"
+        assert "太漂亮了" in mw._curriculum_view.teacher_events[-1][1]
+        assert "证据" in mw._curriculum_view.teacher_events[-1][1]
+    finally:
+        db.close()
+
+
 def test_lesson_completion_backend_rejects_unverified_checkpoint(monkeypatch, tmp_path) -> None:
     monkeypatch.setenv("APPDATA", str(tmp_path / "appdata"))
     from debrief.app.curriculum_controller import CurriculumController
@@ -416,7 +453,7 @@ def test_standard_teacher_presence_reacts_to_wrong_answer() -> None:
     controller._show_teacher_event("answer_wrong", support_level=1)
 
     assert mw._curriculum_view.teacher_events == [
-        ("answer_wrong", "先别改答案。找出哪条证据断了。")
+        ("answer_wrong", "先别急着改。我更想知道：哪条证据被你跳过去了？")
     ]
 
 

@@ -619,10 +619,17 @@ def main() -> None:
 
     mira_confirm = _TeacherPresenceCue("mira")
     mira_confirm.play_event(
-        "answer_correct",
-        teacher_event_feedback("mira", "answer_correct"),
+        "surprise_praise",
+        teacher_event_feedback("mira", "answer_correct", surprise=True),
     )
     render(app, mira_confirm, "02k-teacher-mira-confirm.png", (340, 84), capture_mode="grab")
+
+    rowan_confirm = _TeacherPresenceCue("rowan")
+    rowan_confirm.play_event(
+        "surprise_praise",
+        teacher_event_feedback("rowan", "answer_correct", surprise=True),
+    )
+    render(app, rowan_confirm, "02l-teacher-rowan-confirm.png", (340, 84), capture_mode="grab")
 
     lesson.show_archive_transition()
     lesson._archive_receipt_field._signal.set_animation_phase(0.42)

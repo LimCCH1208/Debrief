@@ -45,10 +45,21 @@ def test_teacher_feedback_is_distinct_and_attributed() -> None:
         "rowan", "lesson_opened"
     )
     assert "证据" in teacher_event_feedback("mira", "lesson_opened")
-    assert "一个动作" in teacher_event_feedback("rowan", "lesson_opened")
+    assert "当前代码" in teacher_event_feedback("rowan", "lesson_opened")
     assert "只找这一个断点" in teacher_event_feedback(
         "mira", "answer_wrong", support_level=2
     )
+
+
+def test_teacher_surprise_praise_is_rare_stronger_and_evidence_specific() -> None:
+    normal = teacher_event_feedback("mira", "answer_correct")
+    surprise = teacher_event_feedback("mira", "answer_correct", surprise=True)
+    repaired = teacher_event_feedback("rowan", "repair_completed", surprise=True)
+
+    assert normal != surprise
+    assert "太漂亮了" in surprise
+    assert "证据" in surprise
+    assert "这个很硬" in repaired
 
 
 def test_teacher_assets_resolve_to_full_resolution_pngs() -> None:

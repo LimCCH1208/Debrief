@@ -27,7 +27,7 @@ TEACHERS: tuple[TeacherProfile, ...] = (
         teaching_style="精准挑错 · 找出推理里被忽略的那一步",
         feedback_style="锋利但不伤人，肯定必须具体，偶尔有一句克制的机智",
         personality_core="她不替用户想，而是让用户看见自己漏掉的关键一步",
-        celebration_line="判断成立。你把这一段真正接通了。",
+        celebration_line="等一下，这一段漂亮得有点过分。你不是跟着答案走，你是在自己建立证据链。",
         accent="#2F9BFF",
         asset_name="mira.png",
     ),
@@ -38,7 +38,7 @@ TEACHERS: tuple[TeacherProfile, ...] = (
         teaching_style="混乱压缩 · 把报错变成一个马上能做的下一步",
         feedback_style="稳定坦率，不接管问题，只给清楚的诊断、动作和原因",
         personality_core="他把混乱压缩到用户能够亲手完成，而不是替用户完成",
-        celebration_line="这段拿下了。不是运气，是你把证据走完了。",
+        celebration_line="这一下真的强。你没有绕开混乱，而是把它一层层压成了自己能验证的东西。",
         accent="#FF8A2A",
         asset_name="rowan.png",
     ),
@@ -96,6 +96,7 @@ def checkpoint_feedback(
     event_type: str,
     *,
     support_level: int = 0,
+    surprise: bool = False,
 ) -> str:
     teacher = get_teacher(teacher_id)
     if support_level >= 2 and event_type in {"exercise_wrong", "exercise_partial"}:
@@ -104,20 +105,35 @@ def checkpoint_feedback(
             if teacher.id == "mira"
             else "我把题目拆小了。下一步只验证一个行为。"
         )
-    lines = {
+    surprise_lines = {
         "mira": {
-            "exercise_correct": "这次不是猜中。你的判断和实际输出一致，证据对上了。",
-            "exercise_partial": "方向对了，但证据还差最后一格。",
-            "exercise_wrong": "先别改答案。找出哪条证据断了。",
-            "exercise_repaired": "很好。你修掉的是理解断点，不只是这一题。",
-            "lesson_completed": "这一段已经能被你独立复现。",
+            "exercise_correct": "等一下，这一下太漂亮了。你刚才不是在答题，是在像开发者一样拿证据做判断。",
+            "exercise_repaired": "好得有点离谱。你刚才亲手拆掉了一个真正的理解断点，这比一次答对值钱得多。",
+            "lesson_completed": teacher.celebration_line,
         },
         "rowan": {
-            "exercise_correct": "稳。你把代码行为和结果对上了。",
-            "exercise_partial": "已经接近了。再跑一个最小验证。",
-            "exercise_wrong": "错误把入口暴露出来了。现在从那里进。",
-            "exercise_repaired": "拿下。你已经知道它为什么会错。",
-            "lesson_completed": "这段完成。下一段继续按这个节奏。",
+            "exercise_correct": "这一下真强。不是碰巧答对，是你把混乱压到最后只剩一个必然结果。",
+            "exercise_repaired": "漂亮。你没躲开错误，反而顺着它把整条逻辑拿下了。这个很硬。",
+            "lesson_completed": teacher.celebration_line,
+        },
+    }
+    if surprise and event_type in surprise_lines[teacher.id]:
+        return surprise_lines[teacher.id][event_type]
+
+    lines = {
+        "mira": {
+            "exercise_correct": "嗯，这次我挑不出毛病。你的判断和实际输出一致，严丝合缝，证据对上了。",
+            "exercise_partial": "方向没跑偏，但有一步被你说快了。把那一步补上。",
+            "exercise_wrong": "先别急着改。我更想知道：哪条证据被你跳过去了？",
+            "exercise_repaired": "这就对了。你修掉的是理解断点，不只是这一题。",
+            "lesson_completed": "可以，这一段以后不用我扶着了。你能自己复现。",
+        },
+        "rowan": {
+            "exercise_correct": "好，这一下很稳。代码怎么走、结果怎么来，你都对上了。",
+            "exercise_partial": "已经摸到门把手了。再做一个最小验证，我们进去。",
+            "exercise_wrong": "这错得有用，入口自己露出来了。我们就从那里进。",
+            "exercise_repaired": "拿下。现在你不只知道答案，也知道它为什么会错。",
+            "lesson_completed": "这段可以放手了。下一段继续按你的节奏来。",
         },
     }
     return lines[teacher.id].get(event_type, "学习证据已经记录。")
@@ -128,6 +144,7 @@ def teacher_event_feedback(
     event: str,
     *,
     support_level: int = 0,
+    surprise: bool = False,
 ) -> str:
     """Return compact, event-specific copy for the persistent teacher cue."""
     teacher = get_teacher(teacher_id)
@@ -144,20 +161,21 @@ def teacher_event_feedback(
             teacher.id,
             mapped,
             support_level=max(0, int(support_level)),
+            surprise=surprise,
         )
     lines = {
         "mira": {
-            "lesson_opened": "先别接受结论。找出它依赖的那条证据。",
-            "answer_submitted": "判断已经送去验证，等实际行为说话。",
-            "repairing": "把被跳过的那一步单独拿出来。",
-            "review_due": "隔了一段时间，再证明一次它仍然成立。",
+            "lesson_opened": "先别急着相信结论。我们把它依赖的那条证据揪出来。",
+            "answer_submitted": "好，判断交出去了。现在让代码自己开口。",
+            "repairing": "我看到你跳过的那一步了。把它单独拿出来看。",
+            "review_due": "隔了一阵子。来，看看这条逻辑还在不在你手里。",
             "part_completed": teacher.celebration_line,
         },
         "rowan": {
-            "lesson_opened": "先压成一个动作：看当前代码会改变什么。",
-            "answer_submitted": "验证在跑。接下来只看结果和预期的差。",
-            "repairing": "范围已经缩小。下一步只验证一个行为。",
-            "review_due": "先做一次最小验证，再决定需不需要重学。",
+            "lesson_opened": "先别扛整座山。我们只看当前代码改变了什么。",
+            "answer_submitted": "验证在跑。别猜结果，我们等它落地。",
+            "repairing": "范围缩好了。现在只剩一个行为，拿下它。",
+            "review_due": "先跑一个最小验证。忘了也没事，我们马上找回来。",
             "part_completed": teacher.celebration_line,
         },
     }

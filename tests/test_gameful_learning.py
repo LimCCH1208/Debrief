@@ -83,6 +83,8 @@ def test_each_teacher_has_distinct_motion_semantics() -> None:
     assert teacher_expression_for("rowan", "answer_wrong") == "steady"
     assert teacher_expression_for("mira", "answer_correct") == "bright"
     assert teacher_expression_for("rowan", "answer_correct") == "proud"
+    assert teacher_motion_for("mira", "surprise_praise") == "part_complete"
+    assert teacher_expression_for("rowan", "surprise_praise") == "celebrate"
     assert review_interval_days(1) == 1
     assert review_interval_days(2) == 3
 

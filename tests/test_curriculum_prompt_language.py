@@ -41,6 +41,9 @@ def test_lesson_detail_prompt_uses_replay_route_language() -> None:
     assert "生成课程复盘路线" in prompt
     assert "课程复盘里的 + 例题里的" in prompt
     assert "## 2. 它是什么 (用类比复盘)" in prompt
+    assert "三行映射" in prompt
+    assert "不能依赖用户逐行点击" in prompt
+    assert "你可以这样判断" in prompt
     assert "课程复盘里已经演示过同款用法" in prompt
     assert "你是【AI 老师】" not in prompt
     assert "用类比讲" not in prompt

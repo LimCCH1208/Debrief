@@ -431,7 +431,23 @@ class CurriculumController:
             "repair_completed" if grade == "correct" and self._retry_count.get(lesson_base, 0) > 0
             else f"answer_{grade}"
         )
-        self._show_teacher_event(teacher_event, support_level=support_level)
+        total_xp = int(award.progress.get("total_xp", 0)) if award is not None else 0
+        surprise = bool(
+            award is not None
+            and award.inserted
+            and (
+                (teacher_event == "answer_correct" and total_xp >= 50 and total_xp % 50 == 0)
+                or (
+                    teacher_event == "repair_completed"
+                    and self._retry_count.get(lesson_base, 0) >= 2
+                )
+            )
+        )
+        self._show_teacher_event(
+            teacher_event,
+            support_level=support_level,
+            surprise=surprise,
+        )
 
         # Task C: 答错 + 部分对 都触发重出同型不同考点的新题 (上限 5 题/lesson).
         # 用户原话: "做错了就一直出同类型的题目, 一直到做对为止". partial 视为没真正掌握, 也要重出.
@@ -654,7 +670,13 @@ class CurriculumController:
         except Exception:
             logger.exception("关卡状态写入失败, 忽略")
 
-    def _show_teacher_event(self, event: str, *, support_level: int = 0) -> None:
+    def _show_teacher_event(
+        self,
+        event: str,
+        *,
+        support_level: int = 0,
+        surprise: bool = False,
+    ) -> None:
         mw = self._mw
         if not hasattr(mw._curriculum_view, "show_teacher_event"):
             return
@@ -664,9 +686,15 @@ class CurriculumController:
         presence = str(mw._cfg.get("teacher_presence", "standard")) if getattr(mw, "_cfg", None) else "standard"
         if should_teacher_intervene(presence, event, support_level=support_level):
             teacher_id = str(mw._cfg.get("teacher_id", "mira")) if getattr(mw, "_cfg", None) else "mira"
+            display_event = "surprise_praise" if surprise else event
             mw._curriculum_view.show_teacher_event(
-                event,
-                teacher_event_feedback(teacher_id, event, support_level=support_level),
+                display_event,
+                teacher_event_feedback(
+                    teacher_id,
+                    event,
+                    support_level=support_level,
+                    surprise=surprise,
+                ),
             )
 
     def _sync_game_states(self) -> None:

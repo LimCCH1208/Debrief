@@ -232,6 +232,7 @@ def teacher_motion_for(teacher_id: str, event: str) -> str:
         "answer_correct": "confirm",
         "repair_completed": "confirm",
         "part_completed": "part_complete",
+        "surprise_praise": "part_complete",
     }
     if event_name in {"answer_wrong", "answer_partial", "repairing"}:
         return "reframe" if teacher == "mira" else "compress"
@@ -243,7 +244,7 @@ def teacher_expression_for(teacher_id: str, event: str) -> str:
     event_name = (event or "").strip().lower()
     if event_name in {"answer_correct", "repair_completed"}:
         return "proud" if teacher == "rowan" else "bright"
-    if event_name == "part_completed":
+    if event_name in {"part_completed", "surprise_praise"}:
         return "celebrate"
     if event_name in {"answer_wrong", "answer_partial", "repairing"}:
         return "steady" if teacher == "rowan" else "curious"
