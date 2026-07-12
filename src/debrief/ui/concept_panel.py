@@ -31,9 +31,38 @@ _ROLE_STATUS = Qt.ItemDataRole.UserRole + 2
 _ROLE_KIND = Qt.ItemDataRole.UserRole + 3
 _ROLE_LOCATION = Qt.ItemDataRole.UserRole + 4
 _ROLE_SOURCE_INDEX = Qt.ItemDataRole.UserRole + 5
+_ROLE_EVIDENCE_COUNT = Qt.ItemDataRole.UserRole + 6
 
 _CONCEPT_BLACK = theme.BG
 _CONCEPT_EDGE_SOFT = "rgba(255,255,255,10)"
+
+
+def _group_concepts_for_display(concepts: list[dict]) -> list[dict]:
+    """Collapse repeated code occurrences while retaining their evidence count."""
+    status_rank = {"pending": 0, "learning": 1, "mastered": 2}
+    grouped: dict[str, dict] = {}
+    for concept in concepts:
+        name = str(concept.get("name") or "").strip()
+        if not name:
+            continue
+        current = grouped.get(name)
+        if current is None:
+            current = dict(concept)
+            current["name"] = name
+            current["evidence_count"] = 1
+            grouped[name] = current
+            continue
+        current["evidence_count"] = int(current.get("evidence_count") or 1) + 1
+        incoming_status = str(concept.get("status") or "pending")
+        current_status = str(current.get("status") or "pending")
+        if status_rank.get(incoming_status, 0) > status_rank.get(current_status, 0):
+            current["status"] = incoming_status
+        if not current.get("kind") and concept.get("kind"):
+            current["kind"] = concept["kind"]
+        if not current.get("file_path") and concept.get("file_path"):
+            current["file_path"] = concept["file_path"]
+            current["line"] = concept.get("line")
+    return list(grouped.values())
 
 
 def _alpha(color: str | QColor, value: int) -> QColor:
@@ -703,7 +732,9 @@ class _ConceptListItemDelegate(QStyledItemDelegate):
             display_name,
         )
 
-        meta = " · ".join(part for part in (kind, loc) if part) or "等待代码证据"
+        evidence_count = max(1, int(index.data(_ROLE_EVIDENCE_COUNT) or 1))
+        evidence_label = f"{evidence_count} 处证据"
+        meta = " · ".join(part for part in (kind, evidence_label, loc) if part)
         meta_font = QFont()
         meta_font.setFamily(_mono_family())
         meta_font.setStyleHint(QFont.StyleHint.Monospace)
@@ -876,16 +907,16 @@ class ConceptPanel(QWidget):
             "学习中：已形成复盘线索\n"
             "已掌握：能独立说清并复现"
         )
-        self._subtitle_label = QLabel("概念复盘账本 · 代码证据")
+        self._subtitle_label = QLabel("代码概念索引 · 同名证据已合并")
         self._subtitle_label.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 11px; background: transparent;")
         title_box.addWidget(self._title_label)
         title_box.addWidget(self._subtitle_label)
         header.addLayout(title_box, 1)
         self._count_label = QLabel("")
         self._count_label.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 11px; background: transparent;")
-        self._count_label.setToolTip("待学 / 学习中 / 已掌握")
+        self._count_label.setToolTip("不同概念数量 / 代码证据出现次数")
         self._count_label.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-        self._count_label.setMinimumWidth(34)
+        self._count_label.setMinimumWidth(126)
         header.addWidget(self._count_label)
         layout.addLayout(header)
 
@@ -931,6 +962,7 @@ class ConceptPanel(QWidget):
         layout.addWidget(self._list_shell, 1)
 
         self._items_by_id: dict[int, QListWidgetItem] = {}
+        self._evidence_total = 0
 
     def uses_source_ports(self) -> bool:
         return True
@@ -1060,17 +1092,21 @@ class ConceptPanel(QWidget):
     def set_concepts(self, concepts: list[dict]) -> None:
         self._list.clear()
         self._items_by_id.clear()
+        self._evidence_total = len(concepts)
+        display_concepts = _group_concepts_for_display(concepts)
         # 排序：状态 pending → learning → mastered，组内按 name
         order = {"pending": 0, "learning": 1, "mastered": 2}
-        concepts_sorted = sorted(concepts, key=lambda c: (order.get(c.get("status", "pending"), 0), c.get("name", "")))
+        concepts_sorted = sorted(display_concepts, key=lambda c: (order.get(c.get("status", "pending"), 0), c.get("name", "")))
         for source_index, c in enumerate(concepts_sorted):
             status = c.get("status", "pending")
             name = str(c["name"])
             kind = c.get("kind") or ""
             loc = _short_location(str(c.get("file_path", "")), c.get("line"))
+            evidence_count = max(1, int(c.get("evidence_count") or 1))
             full_loc = f"{c.get('file_path', '?')}:{c.get('line', '?')}" if c.get("file_path") else ""
-            descriptor = " · ".join(part for part in (name, kind, loc) if part)
-            tooltip = f"{kind} · {full_loc or loc}\n状态: {_STATUS_LABEL.get(status)}"
+            evidence_label = f"{evidence_count} 处证据"
+            descriptor = " · ".join(part for part in (name, kind, evidence_label) if part)
+            tooltip = f"{evidence_label} · 代表位置 {full_loc or loc}\n状态: {_STATUS_LABEL.get(status)}"
             item = QListWidgetItem(descriptor or name)
             item.setSizeHint(QSize(0, 58))
             item.setData(Qt.ItemDataRole.UserRole, c["id"])
@@ -1079,12 +1115,13 @@ class ConceptPanel(QWidget):
             item.setData(_ROLE_KIND, kind)
             item.setData(_ROLE_LOCATION, loc)
             item.setData(_ROLE_SOURCE_INDEX, source_index)
+            item.setData(_ROLE_EVIDENCE_COUNT, evidence_count)
             item.setToolTip(tooltip)
             self._list.addItem(item)
             self._items_by_id[c["id"]] = item
-        pending = sum(1 for c in concepts if c.get("status") == "pending")
-        learning = sum(1 for c in concepts if c.get("status") == "learning")
-        mastered = sum(1 for c in concepts if c.get("status") == "mastered")
+        pending = sum(1 for c in concepts_sorted if c.get("status") == "pending")
+        learning = sum(1 for c in concepts_sorted if c.get("status") == "learning")
+        mastered = sum(1 for c in concepts_sorted if c.get("status") == "mastered")
         self._apply_counts(pending, learning, mastered)
         self._mastery_rail.set_counts(pending, learning, mastered)
         self._list_shell.set_node_count(len(concepts_sorted))
@@ -1126,7 +1163,7 @@ class ConceptPanel(QWidget):
 
     def _apply_counts(self, pending: int, learning: int, mastered: int) -> None:
         total = pending + learning + mastered
-        self._count_label.setText(f"{total} 项")
+        self._count_label.setText(f"{total} 个概念 · {self._evidence_total} 处证据")
         self._pending_metric.set_value(str(pending))
         self._learning_metric.set_value(str(learning))
         self._mastered_metric.set_value(str(mastered))

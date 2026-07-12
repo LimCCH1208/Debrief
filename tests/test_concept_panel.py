@@ -13,9 +13,11 @@ def test_concept_panel_ledger_counts_and_signals(monkeypatch) -> None:
         ConceptPanel,
         _ConceptLedgerShell,
         _ConceptListItemDelegate,
+        _ROLE_EVIDENCE_COUNT,
         _ROLE_KIND,
         _ROLE_LOCATION,
         _ROLE_SOURCE_INDEX,
+        _group_concepts_for_display,
         _status_source_code,
     )
 
@@ -34,7 +36,7 @@ def test_concept_panel_ledger_counts_and_signals(monkeypatch) -> None:
         assert panel._title_label.text() == "CONCEPT REPLAY"
         assert panel._title_label.uses_ide_lit_pixel_title()
         assert panel._title_label.uses_luminous_pixel_title()
-        assert panel._subtitle_label.text() == "概念复盘账本 · 代码证据"
+        assert panel._subtitle_label.text() == "代码概念索引 · 同名证据已合并"
         assert panel._empty_state.isVisible()
         assert panel._empty_state.accessibleName() == "概念索引空状态"
         assert not panel._empty_state.uses_source_ports()
@@ -59,7 +61,7 @@ def test_concept_panel_ledger_counts_and_signals(monkeypatch) -> None:
         assert not panel._list_shell.uses_coordinate_lattice()
         assert not panel._list_shell.uses_twinkling_star_specks()
         assert not panel._list_shell.uses_rotating_wire_geometry()
-        assert panel._count_label.text() == "0 项"
+        assert panel._count_label.text() == "0 个概念 · 0 处证据"
         assert not panel._count_label.isVisible()
         assert not panel._mastery_rail.isVisible()
         assert not panel._ambient_timer.isActive()
@@ -77,6 +79,7 @@ def test_concept_panel_ledger_counts_and_signals(monkeypatch) -> None:
             {"id": 1, "name": "await", "status": "pending", "kind": "syntax", "file_path": "app.py", "line": 8},
             {"id": 2, "name": "dataclass", "status": "learning", "kind": "decorator", "file_path": "model.py", "line": 3},
             {"id": 3, "name": "pytest", "status": "mastered", "kind": "tool", "file_path": "tests/test_app.py", "line": 1},
+            {"id": 4, "name": "await", "status": "pending", "kind": "syntax", "file_path": "worker.py", "line": 12},
         ]
         panel.set_concepts(concepts)
 
@@ -86,19 +89,21 @@ def test_concept_panel_ledger_counts_and_signals(monkeypatch) -> None:
         assert panel._list_shell._node_count == 3
         assert isinstance(panel._list.itemDelegate(), _ConceptListItemDelegate)
         assert "QListWidget::item:selected { background: transparent; }" in panel._list.styleSheet()
-        assert panel._count_label.text() == "3 项"
+        assert panel._count_label.text() == "3 个概念 · 4 处证据"
         assert panel._count_label.isVisible()
         assert panel._mastery_rail.isVisible()
         assert panel._pending_metric._value.text() == "1"
         assert panel._learning_metric._value.text() == "1"
         assert panel._mastered_metric._value.text() == "1"
         assert not panel._items_by_id[1].text().startswith("[ ]")
-        assert "app.py:8" in panel._items_by_id[1].text()
+        assert "2 处证据" in panel._items_by_id[1].text()
         assert panel._items_by_id[1].sizeHint().height() == 58
         assert panel._items_by_id[1].icon().isNull()
         assert panel._items_by_id[1].data(_ROLE_KIND) == "syntax"
         assert panel._items_by_id[1].data(_ROLE_LOCATION) == "app.py:8"
         assert panel._items_by_id[1].data(_ROLE_SOURCE_INDEX) == 0
+        assert panel._items_by_id[1].data(_ROLE_EVIDENCE_COUNT) == 2
+        assert 4 not in panel._items_by_id
 
         clicked: list[tuple[int, str]] = []
         panel.concept_clicked.connect(lambda cid, name: clicked.append((cid, name)))
@@ -106,13 +111,31 @@ def test_concept_panel_ledger_counts_and_signals(monkeypatch) -> None:
         assert clicked == [(1, "await")]
 
         panel.update_status_by_name("await", "learning")
-        assert panel._count_label.text() == "3 项"
+        assert panel._count_label.text() == "3 个概念 · 4 处证据"
         assert panel._pending_metric._value.text() == "0"
         assert panel._learning_metric._value.text() == "2"
         panel.set_animation_phase(0.42)
         assert panel._mastery_rail._phase == 0.42
         assert panel._empty_state._trace._phase == 0.42
         assert panel._list_shell._phase == 0.42
+
+        grouped = _group_concepts_for_display(
+            [
+                {"id": 8, "name": "trace", "status": "pending", "kind": "", "file_path": "", "line": None},
+                {"id": 9, "name": "trace", "status": "mastered", "kind": "call", "file_path": "route.py", "line": 4},
+            ]
+        )
+        assert grouped == [
+            {
+                "id": 8,
+                "name": "trace",
+                "status": "mastered",
+                "kind": "call",
+                "file_path": "route.py",
+                "line": 4,
+                "evidence_count": 2,
+            }
+        ]
     finally:
         panel.close()
 
@@ -163,7 +186,7 @@ def test_concept_panel_source_ports_do_not_use_round_visual_language() -> None:
     assert "代码证据 → 复盘路线 → 可复习索引" in source
     assert "复盘线索" in source
     assert "CONCEPT REPLAY" in source
-    assert "概念复盘账本 · 代码证据" in source
+    assert "代码概念索引 · 同名证据已合并" in source
     assert "AI 解释" not in source
     assert "概念修复图谱" not in source
     assert "概念掌握修复源线" not in source
