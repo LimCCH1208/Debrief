@@ -5,6 +5,7 @@ from pathlib import Path
 
 class _DummyCurriculumView:
     def __init__(self) -> None:
+        self.curriculum = None
         self.applied: list[tuple[str, str, str]] = []
         self.progress_events: list[dict] = []
         self.retry_capped: list[tuple[str, str]] = []
@@ -16,6 +17,20 @@ class _DummyCurriculumView:
 
     def apply_grade(self, lesson_id: str, grade: str, feedback: str) -> None:
         self.applied.append((lesson_id, grade, feedback))
+        if self.curriculum is None:
+            return
+        base, _, index_text = lesson_id.partition("#")
+        detail = self.curriculum.details.get(base)
+        if detail is None:
+            return
+        exercises = detail.exercises or ([detail.exercise] if detail.exercise else [])
+        try:
+            index = int(index_text or 0)
+        except ValueError:
+            index = 0
+        if 0 <= index < len(exercises):
+            exercises[index].grade = grade
+            exercises[index].feedback = feedback
 
     def apply_generation_progress(self, event: dict) -> None:
         self.progress_events.append(event)
@@ -40,6 +55,9 @@ class _DummyCurriculumView:
 
     def show_teacher_event(self, event: str, message: str = "") -> None:
         self.teacher_events.append((event, message))
+
+    def refresh_lesson(self, lesson_id: str) -> None:
+        pass
 
 
 class _DummyStatusLabel:
@@ -482,3 +500,133 @@ def test_curriculum_controller_uses_replay_assist_copy() -> None:
     assert "梳理复盘思路" in source
     assert "讲清楚思路" not in source
     assert "直接讲解这道题" not in source
+
+
+def test_beginner_journey_repairs_a_miss_then_unlocks_only_the_next_quest(monkeypatch, tmp_path) -> None:
+    monkeypatch.setenv("APPDATA", str(tmp_path / "appdata"))
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.app import workers
+    from debrief.data.db import DB
+    from debrief.engine.curriculum_planner import Curriculum, Exercise, LessonDetail, LessonSpec
+
+    class _Signal:
+        def __init__(self) -> None:
+            self.callback = None
+
+        def connect(self, callback) -> None:
+            self.callback = callback
+
+        def emit(self, *args) -> None:
+            assert self.callback is not None
+            self.callback(*args)
+
+    class _GradeWorker:
+        outcomes = [
+            ("wrong", "你把创建任务当成已经拿到结果。回到 await 这一行再看一次。"),
+            ("correct", "这次你准确找到了等待对象和结果去向。"),
+        ]
+
+        def __init__(self, router, lesson_key, exercise, user_answer, teacher_id) -> None:
+            self.lesson_key = lesson_key
+            self.progress = _Signal()
+            self.finished_ok = _Signal()
+            self.finished_err = _Signal()
+
+        def isRunning(self) -> bool:  # noqa: N802
+            return False
+
+        def start(self) -> None:
+            grade, feedback = self.outcomes.pop(0)
+            self.finished_ok.emit(self.lesson_key, grade, feedback)
+
+    class _RetryWorker:
+        def __init__(self, router, lesson_key, curriculum, lesson_id, *args, **kwargs) -> None:
+            self.lesson_key = lesson_key
+            self.progress = _Signal()
+            self.finished_ok = _Signal()
+            self.finished_err = _Signal()
+
+        def isRunning(self) -> bool:  # noqa: N802
+            return False
+
+        def start(self) -> None:
+            repair = Exercise(
+                type="mcq",
+                intro="哪一项准确描述 await 的作用？",
+                expected_output="B",
+                hint="只判断当前任务会不会继续。",
+                explanation="await 等待结果；结果回来后，当前任务从下一步继续。",
+                options=["A. 删除任务", "B. 等待结果", "C. 关闭程序", "D. 重命名变量"],
+            )
+            self.finished_ok.emit(self.lesson_key, repair)
+
+    monkeypatch.setattr(workers, "GradeWorker", _GradeWorker)
+    monkeypatch.setattr(workers, "ExerciseRetryWorker", _RetryWorker)
+
+    db = DB(tmp_path / "debrief.sqlite3")
+    mw = _DummyMainWindow(home_widget=None)
+    mw._db = db
+    mw._project_id = db.upsert_project(str(tmp_path / "project"), "project")
+    mw._router = object()
+    mw._grade_workers = {}
+    mw._curriculum = Curriculum(
+        project_id=mw._project_id,
+        project_path=str(tmp_path / "project"),
+        generated_at="2026-07-12T00:00:00",
+        skeleton=[
+            LessonSpec(id="lesson-1", title="等待历史读取", part=1, status="current", concept_refs=["await"]),
+            LessonSpec(id="lesson-2", title="接住返回结果", part=1, concept_refs=["赋值"]),
+            LessonSpec(id="lesson-3", title="把结果交给路线", part=2, concept_refs=["return"]),
+        ],
+        details={
+            "lesson-1": LessonDetail(
+                exercises=[Exercise(
+                    type="predict_output",
+                    intro="trace 最后会保存什么？",
+                    code="trace = await agent.read_history(project)",
+                    expected_output="read_history 返回的历史",
+                    hint="看等号左侧",
+                    explanation="await 先等结果，再把它交给 trace。",
+                )]
+            )
+        },
+    )
+    mw._curriculum_view.curriculum = mw._curriculum
+    controller = CurriculumController(mw)
+    try:
+        controller._sync_game_states()
+        controller._show_teacher_event("lesson_opened")
+        controller.on_exercise_submitted("lesson-1#0", "任务已经创建")
+
+        exercises = mw._curriculum.details["lesson-1"].exercises
+        assert [exercise.grade for exercise in exercises] == ["wrong", ""]
+        assert exercises[1].repair_for == 0
+        repairing = db.get_learning_node_state(mw._project_id, "lesson-1")
+        assert repairing is not None and repairing["state"] == "repairing"
+
+        controller.on_exercise_submitted("lesson-1#1", "B")
+        assert [exercise.grade for exercise in exercises] == ["wrong", "correct"]
+        mw._curriculum.skeleton[0].status = "completed"
+        controller.on_lesson_completed("lesson-1")
+
+        states = {
+            row["lesson_id"]: row["state"]
+            for row in db.list_learning_node_states(mw._project_id)
+        }
+        assert states == {
+            "lesson-1": "archived",
+            "lesson-2": "available",
+            "lesson-3": "locked-risk",
+        }
+        assert mw._total_xp == 45
+        assert [event for event, _ in mw._curriculum_view.teacher_events] == [
+            "lesson_opened",
+            "answer_submitted",
+            "answer_wrong",
+            "answer_submitted",
+            "repair_completed",
+        ]
+        assert _GradeWorker.outcomes == []
+    finally:
+        db.close()

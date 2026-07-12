@@ -1,0 +1,168 @@
+from __future__ import annotations
+
+import asyncio
+import json
+from types import SimpleNamespace
+
+
+def _complete_content() -> str:
+    body = """## 0. 接上一课
+上一课我们确认了代码会按顺序执行。这一课继续观察任务如何等待结果。
+
+## 1. 你将学会
+学完后，你能看到 await 时说出程序正在等什么，以及结果回来后哪一行继续执行。
+
+## 2. 它是什么 (用类比复盘)
+把它想成餐厅出单：服务员把订单交给厨房后，不会假装菜已经做好，而是等厨房回传成品。
+- 服务员手里的订单 → 代码中的任务对象
+- 厨房处理订单的动作 → 异步任务在后台执行
+- 菜品送回前台 → await 取得结果后继续下一步
+类比只帮助建立直觉，真正执行规则是：await 暂停当前任务，直到被等待的对象给出结果。
+
+## 3. 用法逐步拆
+例子 1：先看最小等待关系。代码遇到 await fetch() 时，当前任务停在这里，fetch 完成后结果交给 result。执行后，result 装的是 fetch 返回的值。你可以这样判断：先找 await 右侧是谁，再找左侧谁接结果。
+
+例子 2：如果前一行先创建任务，下一行再 await task，创建只代表工作已登记，await 才是等待结果的时刻。执行后，程序从 await 的下一行继续。你可以这样判断：创建和等待是两个动作，不要看见 create 就认为结果已经回来。
+
+例子 3：连续等待两个任务时，代码会按写下的等待点逐个取得结果。每个结果都只属于对应的任务。执行后，first 和 second 分别保存各自返回值。你可以这样判断：沿赋值箭头逐行追踪，不要把两个返回值混在一起。
+
+这三个例子从单个等待、创建后等待，再到多个等待逐层增加一个变化。真正运行时，关键不是记住术语，而是能指出暂停位置、被等待对象和恢复位置。面对自己的项目，也先做同样三步：圈出 await，读取右侧调用，再观察下一行如何使用返回值。
+
+## 4. 你的项目里在哪用了
+在 app.py 第 2 行，trace = await agent.read_history(project) 等待历史读取完成，再把结果交给 trace。这里的证据同时给出了等待对象、接收变量和后续用途。你可以先遮住答案，预测 trace 会在什么时候获得值，再回到代码验证。
+
+## 5. 容易踩的坑
+第一，不要把 await 理解成让整个程序停住，它只暂停当前异步任务。第二，不要忽略返回值去了哪里；等到了结果却没有保存或使用，后续代码仍然拿不到它。第三，看到 async 定义不代表函数已经运行，调用和等待仍是独立步骤。
+
+## 6. 关键点总结
+- await 等待一个结果
+- 暂停的是当前任务
+- 返回值交给左侧变量
+- 下一行在结果到达后继续
+"""
+    return body + "\n" + ("回到证据，先预测，再运行验证，最后用自己的话解释为什么。" * 14)
+
+
+def _valid_data() -> dict:
+    return {
+        "content_md": _complete_content(),
+        "user_code_refs": [
+            {"file": "app.py", "lines": [2], "why_relevant": "这里真实等待项目历史"}
+        ],
+        "exercises": [
+            {
+                "type": "predict_output",
+                "intro": "先判断 await 右侧完成后，结果会交给谁。",
+                "code": "trace = await agent.read_history(project)",
+                "expected_output": "trace 保存 read_history 返回的结果",
+                "hint": "先看等号左侧的变量",
+                "explanation": "await 等到右侧调用返回，再把返回值赋给 trace。",
+            }
+        ],
+    }
+
+
+def test_quality_gate_rejects_a_thin_lesson() -> None:
+    from debrief.engine.curriculum_planner import (
+        LessonDetail,
+        LessonSpec,
+        lesson_detail_quality_issues,
+    )
+
+    issues = lesson_detail_quality_issues(
+        LessonDetail(content_md="await 就像等外卖。"),
+        LessonSpec(id="l1", title="等待", part=2),
+    )
+
+    assert "课程正文不足 800 字，无法构成完整微课" in issues
+    assert "生活类比没有完成角色、动作、结果三行映射" in issues
+    assert "缺少三个递进示例" in issues
+    assert "没有可验证练习" in issues
+
+
+def test_quality_gate_accepts_a_complete_beginner_lesson() -> None:
+    from debrief.engine.curriculum_planner import (
+        CodeRef,
+        LessonSpec,
+        _lesson_detail_from_data,
+        lesson_detail_quality_issues,
+    )
+
+    spec = LessonSpec(
+        id="l1",
+        title="等待项目历史",
+        part=2,
+        user_code_refs=[CodeRef(file="app.py", lines=[2])],
+    )
+
+    assert lesson_detail_quality_issues(_lesson_detail_from_data(_valid_data()), spec) == []
+
+
+def test_generation_retries_once_when_first_lesson_cannot_teach(monkeypatch, tmp_path) -> None:
+    from debrief.engine.curriculum_planner import (
+        CodeRef,
+        Curriculum,
+        LessonSpec,
+        generate_lesson_detail,
+    )
+
+    project = tmp_path / "project"
+    project.mkdir()
+    (project / "app.py").write_text(
+        "async def replay(agent, project):\n"
+        "    trace = await agent.read_history(project)\n"
+        "    return trace\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    responses = [
+        {"content_md": "await 就像等外卖。", "exercises": []},
+        _valid_data(),
+    ]
+
+    class _Router:
+        config = SimpleNamespace(model="test/provider-model")
+
+        async def ask_with_messages(self, messages, **kwargs):
+            payload = responses.pop(0)
+            yield json.dumps(payload, ensure_ascii=False)
+
+    curriculum = Curriculum(
+        project_id=1,
+        project_path=str(project),
+        generated_at="2026-07-12T00:00:00",
+        skeleton=[
+            LessonSpec(
+                id="l1",
+                title="等待项目历史",
+                part=2,
+                concept_refs=["await"],
+                user_code_refs=[CodeRef(file="app.py", lines=[2])],
+            )
+        ],
+    )
+    events: list[dict] = []
+
+    detail = asyncio.run(
+        generate_lesson_detail(_Router(), curriculum, "l1", progress=events.append)
+    )
+
+    assert detail is not None
+    assert responses == []
+    assert detail.content_md == _complete_content()
+    assert any(event["title"] == "教学质量校验未通过，正在自动重做" for event in events)
+
+
+def test_lesson_worker_reports_teaching_failure_in_user_language() -> None:
+    from debrief.app.workers import LessonDetailWorker
+
+    worker = LessonDetailWorker(None, None, "l1", None)
+    values: list[tuple[str, str]] = []
+    worker.finished_err.connect(lambda lesson_id, message: values.append((lesson_id, message)))
+
+    worker._on_ok(None)
+
+    assert values == [(
+        "l1",
+        "模型没有生成完整、可练习的课程内容。当前关卡已保留，可以重新生成。",
+    )]

@@ -204,7 +204,10 @@ class LessonDetailWorker(AsyncWorker):
         if detail:
             self.finished_ok.emit(self._lesson_id, detail)
         else:
-            self.finished_err.emit(self._lesson_id, "LLM 没返回合法 JSON")
+            self.finished_err.emit(
+                self._lesson_id,
+                "模型没有生成完整、可练习的课程内容。当前关卡已保留，可以重新生成。",
+            )
 
     def _on_err(self, e: Exception) -> None:
         self.finished_err.emit(self._lesson_id, str(e))

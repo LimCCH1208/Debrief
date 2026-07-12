@@ -70,8 +70,86 @@ class LessonSpec:
     status: str = "pending"  # pending / current / completed
 
 
+def _lesson_detail_from_data(data: dict) -> LessonDetail:
+    code_refs = [
+        CodeRef(
+            file=str(row.get("file") or ""),
+            lines=row.get("lines", []) if isinstance(row.get("lines"), list) else [],
+            why_relevant=str(row.get("why_relevant") or ""),
+        )
+        for row in (data.get("user_code_refs") or [])
+        if isinstance(row, dict)
+    ]
+    exercises_raw = data.get("exercises") or []
+    if not exercises_raw and data.get("exercise"):
+        exercises_raw = [data["exercise"]]
+    exercises = [
+        Exercise(
+            type=str(row.get("type") or "predict_output"),
+            intro=str(row.get("intro") or ""),
+            code=str(row.get("code") or ""),
+            expected_output=str(row.get("expected_output") or ""),
+            hint=str(row.get("hint") or ""),
+            explanation=str(row.get("explanation") or ""),
+            options=[str(option) for option in row.get("options", []) if option]
+            if isinstance(row.get("options"), list) else [],
+        )
+        for row in exercises_raw
+        if isinstance(row, dict)
+    ]
+    return LessonDetail(
+        content_md=str(data.get("content_md") or ""),
+        user_code_refs=code_refs,
+        exercise=exercises[0] if exercises else None,
+        exercises=exercises,
+    )
+
+
+def lesson_detail_quality_issues(detail: LessonDetail, spec: LessonSpec) -> list[str]:
+    """Return beginner-facing teaching defects that require regeneration."""
+    content = detail.content_md.strip()
+    issues: list[str] = []
+    if len(content) < 800:
+        issues.append("课程正文不足 800 字，无法构成完整微课")
+    required_sections = ("## 0.", "## 1.", "## 2.", "## 3.", "## 5.", "## 6.")
+    missing = [heading for heading in required_sections if heading not in content]
+    if spec.part > 1 and "## 4." not in content:
+        missing.append("## 4.")
+    if missing:
+        issues.append("缺少课程段落: " + ", ".join(missing))
+    if content.count("→") < 3:
+        issues.append("生活类比没有完成角色、动作、结果三行映射")
+    example_count = content.count("例子") + content.count("示例")
+    if example_count < 3:
+        issues.append("缺少三个递进示例")
+    if "你可以这样判断" not in content:
+        issues.append("没有教用户下次如何独立判断")
+    if "```" in content and not any(
+        marker in content for marker in ("> 输出:", "> 输出：", "现在装的是", "执行后")
+    ):
+        issues.append("代码示例没有展示运行结果或状态变化")
+    if spec.part > 1 and spec.user_code_refs and not detail.user_code_refs:
+        issues.append("没有把课程落回用户项目代码证据")
+    if not detail.exercises:
+        issues.append("没有可验证练习")
+    for index, exercise in enumerate(detail.exercises, start=1):
+        missing_fields = [
+            name for name, value in (
+                ("题面", exercise.intro),
+                ("标准答案", exercise.expected_output),
+                ("提示", exercise.hint),
+                ("错因解释", exercise.explanation),
+            ) if not value.strip()
+        ]
+        if exercise.type == "mcq" and len(exercise.options) != 4:
+            missing_fields.append("四个选项")
+        if missing_fields:
+            issues.append(f"练习 {index} 缺少: {', '.join(missing_fields)}")
+    return issues
+
+
 CURRICULUM_PROMPT_VERSION = 7  # v7: 去掉数字区间, 改颗粒度铁律 (内容定数量, 每一步够细)
-CURRICULUM_DETAIL_PROMPT_VERSION = 2  # v2: 生活直觉 -> 代码映射 -> 项目验证
+CURRICULUM_DETAIL_PROMPT_VERSION = 3  # v3: 生活映射 + 递进示例 + 练习质量门禁
 
 # Step 2k+: 混合路由 — 不同任务用不同模型
 # - skeleton: 结构化大输出, 不需 reasoning. 用 flash 快 5-6 倍
@@ -686,6 +764,70 @@ def _read_code_snippet(project_path: str, file_rel: str, lines: list[int],
     return "\n---\n".join(out)
 
 
+async def _request_lesson_detail_json(
+    router: LLMRouter,
+    user_message: str,
+    *,
+    progress: ProgressCallback | None,
+    display_model: str,
+    lesson_id: str,
+    lesson_title: str,
+    attempt: int,
+) -> dict | None:
+    action = "重新生成" if attempt > 1 else "生成"
+    _emit_progress(
+        progress,
+        task="lesson_detail",
+        active_index=1,
+        title=f"正在连接 {display_model}",
+        message=f"{display_model} 正在{action} {lesson_title} 的节点说明和练习。",
+        model=router.config.model,
+        lesson_id=lesson_id,
+    )
+    chunks: list[str] = []
+    total_chars = 0
+    try:
+        async for chunk in router.ask_with_messages(
+            [{"role": "user", "content": user_message}],
+            temperature=0.5,
+            max_tokens=8000,
+            json_mode=True,
+        ):
+            chunks.append(chunk)
+            total_chars += len(chunk or "")
+            if len(chunks) == 1 or total_chars % 1200 < len(chunk or ""):
+                _emit_progress(
+                    progress,
+                    task="lesson_detail",
+                    active_index=2,
+                    title=f"{display_model} 正在{action}节点内容",
+                    message=f"已接收 {total_chars} 字符，正在拼接节点说明、证据引用和练习。",
+                    model=router.config.model,
+                    chars=total_chars,
+                    lesson_id=lesson_id,
+                )
+    except Exception as exc:
+        logger.exception("generate_lesson_detail LLM 失败: {}", exc)
+        return None
+
+    raw = "".join(chunks)
+    _emit_progress(
+        progress,
+        task="lesson_detail",
+        active_index=3,
+        title="正在解析节点 JSON",
+        message=f"{display_model} 输出完成，共 {len(raw)} 字符，正在校验教学质量和练习结构。",
+        model=router.config.model,
+        chars=len(raw),
+        lesson_id=lesson_id,
+    )
+    data = _extract_json(raw)
+    if not data:
+        logger.warning("lesson detail 拿不到 JSON: {!r}", raw[:300])
+        return None
+    return data
+
+
 async def generate_lesson_detail(
     router: LLMRouter,
     curriculum: Curriculum,
@@ -779,88 +921,54 @@ async def generate_lesson_detail(
         + ("\n\n".join(code_snippets) or "(无)")
     )
 
-    chunks: list[str] = []
     display_model = model_display_name(router.config.model)
-    _emit_progress(
-        progress,
-        task="lesson_detail",
-        active_index=1,
-        title=f"正在连接 {display_model}",
-        message=f"{display_model} 正在准备 {spec.title} 的节点说明和练习。",
-        model=router.config.model,
+    data = await _request_lesson_detail_json(
+        router,
+        user_msg,
+        progress=progress,
+        display_model=display_model,
         lesson_id=lesson_id,
+        lesson_title=spec.title,
+        attempt=1,
     )
-    total_chars = 0
-    try:
-        # v4-pro 的 reasoning + lesson 详情 markdown + 例题 JSON 可能要 5-7K
-        async for c in router.ask_with_messages(
-            [{"role": "user", "content": user_msg}],
-            temperature=0.5,
-            max_tokens=8000,
-            json_mode=True,
-        ):
-            chunks.append(c)
-            total_chars += len(c or "")
-            if len(chunks) == 1 or total_chars % 1200 < len(c or ""):
-                _emit_progress(
-                    progress,
-                    task="lesson_detail",
-                    active_index=2,
-                    title=f"{display_model} 正在生成节点内容",
-                    message=f"已接收 {total_chars} 字符，正在拼接节点说明、证据引用和练习。",
-                    model=router.config.model,
-                    chars=total_chars,
-                    lesson_id=lesson_id,
-                )
-    except Exception as e:
-        logger.exception("generate_lesson_detail LLM 失败: {}", e)
-        return None
-
-    raw = "".join(chunks)
-    _emit_progress(
-        progress,
-        task="lesson_detail",
-        active_index=3,
-        title="正在解析节点 JSON",
-        message=f"{display_model} 输出完成，共 {len(raw)} 字符，正在校验节点说明和练习结构。",
-        model=router.config.model,
-        chars=len(raw),
-        lesson_id=lesson_id,
-    )
-    data = _extract_json(raw)
     if not data:
-        logger.warning("lesson detail 拿不到 JSON: {!r}", raw[:300])
         return None
+    detail = _lesson_detail_from_data(data)
+    issues = lesson_detail_quality_issues(detail, spec)
+    if issues:
+        logger.warning("lesson {} 教学质量未达标，自动重做: {}", lesson_id, "; ".join(issues))
+        _emit_progress(
+            progress,
+            task="lesson_detail",
+            active_index=2,
+            title="教学质量校验未通过，正在自动重做",
+            message="；".join(issues[:3]),
+            model=router.config.model,
+            lesson_id=lesson_id,
+        )
+        retry_message = (
+            user_msg
+            + "\n\n【上一次输出未通过 debrief 教学质量门禁】\n"
+            + "\n".join(f"- {issue}" for issue in issues)
+            + "\n请严格按原 JSON 格式从头重做，不要解释门禁。"
+        )
+        repaired_data = await _request_lesson_detail_json(
+            router,
+            retry_message,
+            progress=progress,
+            display_model=display_model,
+            lesson_id=lesson_id,
+            lesson_title=spec.title,
+            attempt=2,
+        )
+        if not repaired_data:
+            return None
+        detail = _lesson_detail_from_data(repaired_data)
+        issues = lesson_detail_quality_issues(detail, spec)
+        if issues:
+            logger.warning("lesson {} 自动重做后仍未达标: {}", lesson_id, "; ".join(issues))
+            return None
 
-    code_refs = [
-        CodeRef(file=r.get("file", ""), lines=r.get("lines", []),
-                why_relevant=r.get("why_relevant", ""))
-        for r in data.get("user_code_refs", [])
-    ]
-    # Step 2g: 兼容 exercises 数组 (新) + exercise 单条 (旧) 两种格式
-    exercises_raw = data.get("exercises") or []
-    if not exercises_raw and data.get("exercise"):
-        exercises_raw = [data["exercise"]]
-    exercises: list[Exercise] = []
-    for e in exercises_raw:
-        if not isinstance(e, dict):
-            continue
-        exercises.append(Exercise(
-            type=e.get("type", "predict_output"),
-            intro=e.get("intro", ""),
-            code=e.get("code", ""),
-            expected_output=str(e.get("expected_output", "")),
-            hint=e.get("hint", ""),
-            explanation=e.get("explanation", ""),
-            options=[str(o) for o in e.get("options", []) if o] if isinstance(e.get("options"), list) else [],
-        ))
-
-    detail = LessonDetail(
-        content_md=data.get("content_md", ""),
-        user_code_refs=code_refs,
-        exercise=exercises[0] if exercises else None,  # 兼容老代码读 .exercise
-        exercises=exercises,
-    )
     curriculum.details[lesson_id] = detail
     _emit_progress(
         progress,
