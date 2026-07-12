@@ -50,3 +50,10 @@ def test_macos_build_smoke_launches_the_frozen_bundle() -> None:
     assert "QTimer.singleShot(smoke_exit_ms, app.quit)" in entrypoint
     assert "win.import_project(target)" in entrypoint
     assert "win._import_project(target)" not in entrypoint
+
+
+def test_macos_build_refuses_to_replace_a_running_bundle() -> None:
+    build_script = Path("scripts/build-mac.sh").read_text(encoding="utf-8")
+
+    assert "lsof -t -a -c debrief" in build_script
+    assert "Quit that app before rebuilding" in build_script

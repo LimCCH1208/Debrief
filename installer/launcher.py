@@ -16,6 +16,11 @@ from pathlib import Path
 
 
 def _crash_log_path() -> Path:
+    override = os.environ.get("DEBRIEF_DATA_DIR")
+    if override:
+        base = Path(override).expanduser()
+        base.mkdir(parents=True, exist_ok=True)
+        return base / "crash.log"
     system = platform.system().lower()
     if system == "darwin":
         base = Path.home() / "Library" / "Application Support" / "debrief"

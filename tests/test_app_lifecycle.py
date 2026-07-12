@@ -62,3 +62,18 @@ def test_current_database_opens_while_another_process_holds_a_write_reservation(
             reopened.close()
         blocker.execute("ROLLBACK")
         blocker.close()
+
+
+def test_packaged_crash_log_respects_isolated_data_directory(monkeypatch, tmp_path) -> None:
+    import importlib.util
+    from pathlib import Path
+
+    launcher_path = Path(__file__).resolve().parents[1] / "installer" / "launcher.py"
+    spec = importlib.util.spec_from_file_location("debrief_test_launcher", launcher_path)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "isolated"))
+
+    assert module._crash_log_path() == tmp_path / "isolated" / "crash.log"
