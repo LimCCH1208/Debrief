@@ -3218,8 +3218,8 @@ class _ProjectRouteGate(QFrame):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setFixedSize(104, 38)
-        self.setAccessibleName("项目复盘路线启动门")
-        self.setAccessibleDescription("点击项目记忆路线进入复盘")
+        self.setAccessibleName("项目课程启动门")
+        self.setAccessibleDescription("点击项目记忆生成并进入课程闯关")
         self.setStyleSheet("background: transparent; border: none;")
 
     def uses_source_ports(self) -> bool:
@@ -3250,7 +3250,7 @@ class _ProjectRouteGate(QFrame):
         font.setBold(True)
         painter.setFont(font)
         painter.setPen(_with_alpha(theme.FG, 190))
-        painter.drawText(rect.adjusted(8, 0, -24, 0), Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, "进入复盘")
+        painter.drawText(rect.adjusted(8, 0, -24, 0), Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, "进入课程")
 
         arrow_y = rect.center().y()
         painter.setPen(QPen(QColor(255, 255, 255, 26), 0.44))
@@ -3629,7 +3629,7 @@ class _DiagnosisActionGate(QFrame):
         font.setBold(True)
         painter.setFont(font)
         painter.setPen(_with_alpha(theme.FG, 194))
-        painter.drawText(rect.adjusted(9, 0, -24, 0), Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, "开始复盘")
+        painter.drawText(rect.adjusted(9, 0, -24, 0), Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, "开始课程")
         painter.setPen(QPen(QColor(255, 255, 255, 30), 0.42))
         arrow_y = rect.center().y()
         painter.drawLine(QPointF(rect.right() - 18, arrow_y - 4.0), QPointF(rect.right() - 12, arrow_y))

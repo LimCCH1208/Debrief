@@ -350,11 +350,23 @@ class MainWindow(QMainWindow):
         self._tagline_worker: TaglineWorker | None = None
         self._page_anims: list[QPropertyAnimation] = []
 
+        # Returning learners resume the latest generated course instead of being
+        # dropped into a line-first code surface.
+        self._restore_latest_course()
+
     # ------------------ UI 构造 ------------------
 
     def import_project(self, path: Path) -> None:
         """Import through the same controller used by drag and agent entry points."""
         self._import_ctrl.import_project(path)
+
+    def _restore_latest_course(self) -> None:
+        if self._closing or self._project_id is not None:
+            return
+        project = self._import_ctrl.latest_project()
+        if project is None:
+            return
+        self._import_ctrl.load_project_from_db(project, show_course=True)
 
     def _build_split_view(self) -> QWidget:
         wrap = QWidget()
@@ -603,8 +615,8 @@ class MainWindow(QMainWindow):
     def _on_navigation_selected(self, key: str) -> None:
         labels = {
             "agent": "项目记忆",
-            "curriculum": "复盘路线",
-            "split": "代码复盘",
+            "curriculum": "课程闯关",
+            "split": "代码证据",
             "knowledge": "概念账本",
             "calendar": "复盘轨迹",
         }
@@ -727,7 +739,7 @@ class MainWindow(QMainWindow):
 
     def _show_split_view(self) -> None:
         if self._project_id is None:
-            self._status_label.setText("尚未选择项目。代码复盘已打开，可回到「项目记忆」选择项目。")
+            self._status_label.setText("尚未选择项目。代码证据页已打开，可回到「项目记忆」选择项目。")
         self._show_page(self._split_view)
 
     def _show_knowledge_tree(self) -> None:

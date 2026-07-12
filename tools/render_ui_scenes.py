@@ -410,11 +410,29 @@ def main() -> None:
     curriculum.set_curriculum(curriculum_fixture(spec, detail))
     curriculum.set_game_states([
         {
+            "lesson_id": "entry-route",
+            "state": "archived",
+            "support_level": 0,
+            "micro_goal": "保持这条记忆",
+        },
+        {
             "lesson_id": spec.id,
             "state": "repairing",
             "support_level": 2,
             "micro_goal": "范围已经缩小",
-        }
+        },
+        {
+            "lesson_id": "agent-memory",
+            "state": "locked-risk",
+            "support_level": 0,
+            "micro_goal": "完成前一关后解锁",
+        },
+        {
+            "lesson_id": "error-recovery",
+            "state": "locked-risk",
+            "support_level": 0,
+            "micro_goal": "完成前一关后解锁",
+        },
     ])
     curriculum.show_teacher_event("answer_wrong")
     render(app, curriculum, "01-curriculum-segments.png", (1400, 920), close=False)

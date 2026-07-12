@@ -82,8 +82,8 @@ def test_app_navigation_rail_switches_active_view(monkeypatch) -> None:
         assert rail._buttons["calendar"].geometry().right() >= rail.width() - 32
         assert 88 <= rail._buttons["agent"].height() <= 96
         assert rail._buttons["agent"].text() == "项目记忆"
-        assert rail._buttons["split"].text() == "代码复盘"
-        assert rail._buttons["curriculum"].text() == "复盘路线"
+        assert rail._buttons["split"].text() == "代码证据"
+        assert rail._buttons["curriculum"].text() == "课程闯关"
         assert rail._buttons["knowledge"].text() == "概念账本"
         assert rail._buttons["calendar"].text() == "复盘轨迹"
         assert "透明图标导航" in rail._buttons["split"].accessibleDescription()
@@ -154,7 +154,7 @@ def test_app_navigation_rail_source_ports_do_not_use_round_visual_language() -> 
     assert "修复路径" not in source
     assert "概念地图" not in source
     assert "知识树" not in source
-    assert "复盘路线" in source
+    assert "课程闯关" in source
     assert "概念账本" in source
     assert "复盘轨迹" in source
     assert "load_icon" not in source

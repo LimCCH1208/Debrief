@@ -34,6 +34,7 @@ from .visual_helpers import (
 
 
 _NODE_STATE_STYLE = {
+    "locked-risk": ("待解锁", "LOCK", "#626A70"),
     "available": ("可开始", "OPEN", "#8A918D"),
     "observing": ("观察中", "OBS", "#78BFFF"),
     "predicting": ("预测中", "PRE", "#A9D2FF"),
@@ -2356,8 +2357,8 @@ class CurriculumView(QWidget):
         title_box = QVBoxLayout()
         title_box.setContentsMargins(0, 0, 0, 0)
         title_box.setSpacing(2)
-        title_box.addWidget(_PixelLabel("REPLAY ROUTE", scale=1, color=theme.FG_FAINT))
-        self._title_label = QLabel("复盘路线")
+        title_box.addWidget(_PixelLabel("COURSE QUEST", scale=1, color=theme.FG_FAINT))
+        self._title_label = QLabel("课程闯关")
         self._title_label.setStyleSheet(
             f"color: {theme.FG}; font-size: 18px; font-weight: 720; background: transparent;"
         )
@@ -2375,7 +2376,7 @@ class CurriculumView(QWidget):
         topbar.addWidget(self._handoff_rail, 1)
 
         self._progress = _LessonProgressRail()
-        self._progress.setAccessibleName("复盘路线进度")
+        self._progress.setAccessibleName("课程闯关进度")
         self._progress.setMaximum(100)
         self._progress.setValue(0)
         self._progress.setFormat("0/0")
@@ -2402,7 +2403,7 @@ class CurriculumView(QWidget):
         )
 
         self._sidebar = QListWidget()
-        self._sidebar.setAccessibleName("复盘路线列表")
+        self._sidebar.setAccessibleName("课程闯关地图")
         self._sidebar.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self._sidebar.setTextElideMode(Qt.TextElideMode.ElideRight)
         self._sidebar.setStyleSheet(
@@ -2439,10 +2440,10 @@ class CurriculumView(QWidget):
         # 默认空状态
         self._set_sidebar_state(
             "等待项目接入",
-            "导入项目后，这里会生成项目复盘路线。",
+            "导入项目后，这里会生成按顺序解锁的课程地图。",
             status="未接入",
         )
-        self._lesson_page.show_loading("复盘路线尚未生成。进入这个视图后，debrief 会自动整理项目证据。")
+        self._lesson_page.show_loading("课程地图尚未生成。debrief 会先整理项目证据，再生成按顺序学习的关卡。")
 
     # ---------- 状态管理 ----------
 
@@ -2454,7 +2455,7 @@ class CurriculumView(QWidget):
         current = Path(current_path) if current_path else None
         previous = Path(previous_path) if previous_path else None
         if current is None:
-            self._title_label.setText("复盘路线")
+            self._title_label.setText("课程闯关")
             self._project_caption.setText("等待项目接入")
             self._handoff_rail.set_paths(None)
             return
@@ -2466,8 +2467,8 @@ class CurriculumView(QWidget):
 
     def show_generating(self, msg: str | None = None) -> None:
         self._set_sidebar_state(
-            "debrief 正在编排复盘路线",
-            msg or "正在把项目证据、概念依赖和练习节点排成可学习的顺序。",
+            "debrief 正在生成课程地图",
+            msg or "正在把项目证据、概念依赖和练习节点排成按顺序解锁的关卡。",
             status="生成中",
             tone="accent",
         )
@@ -2586,6 +2587,7 @@ class CurriculumView(QWidget):
         v.addStretch(1)
 
     def set_curriculum(self, curr: Curriculum) -> None:
+        replacing_course = self._curriculum is not curr
         self._curriculum = curr
         parts = {spec.part for spec in curr.skeleton}
         self._celebrated_parts = {
@@ -2594,10 +2596,15 @@ class CurriculumView(QWidget):
         }
         self.set_project_context(curr.project_path)
         self._refresh_sidebar()
-        # 默认打开第一个未完成的 lesson
-        first_unfinished = next((s for s in curr.skeleton if s.status != "completed"), curr.skeleton[0] if curr.skeleton else None)
-        if first_unfinished:
-            self._open_lesson(first_unfinished.id)
+        if replacing_course or not self._active_lesson_id:
+            first_unfinished = next(
+                (spec for spec in curr.skeleton if spec.status != "completed"),
+                curr.skeleton[0] if curr.skeleton else None,
+            )
+            recommendation = first_unfinished.title if first_unfinished else "课程已完成"
+            self._lesson_page.show_empty_state(
+                f"课程地图已生成，共 {len(curr.skeleton)} 关。推荐从「{recommendation}」开始"
+            )
         self._regen_btn.setEnabled(True)
         # Step 2h.A: 首次进课程页弹引导蒙层
         self._maybe_show_onboarding()
@@ -2687,8 +2694,8 @@ class CurriculumView(QWidget):
         done = sum(1 for s in self._curriculum.skeleton if s.status == "completed")
         self._progress.setMaximum(max(total, 1))
         self._progress.setValue(done)
-        self._progress.setFormat(f"{done}/{total} 已读")
-        self._progress.setAccessibleDescription(f"复盘路线进度: {done} / {total} 已读")
+        self._progress.setFormat(f"{done}/{total} 关")
+        self._progress.setAccessibleDescription(f"课程闯关进度: {done} / {total} 关完成")
         # Step 2g: 按 Part 分组, 每 Part 前面插一行不可选 header
         part_titles = {
             1: "Python 入门",
@@ -2845,6 +2852,12 @@ class CurriculumView(QWidget):
         """sidebar 点击或外部调用 — 触发外层 listener 决定加载详情."""
         spec = self._find_spec(lesson_id)
         if not spec or not self._curriculum:
+            return
+        game_state = str(self._game_states.get(lesson_id, {}).get("state") or "available")
+        if game_state == "locked-risk":
+            self._lesson_page.show_empty_state(
+                f"「{spec.title}」将在前一关完成后解锁。先完成课程地图中高亮的当前关卡"
+            )
             return
         self._set_active_lesson(lesson_id)
         # 缓存内容先立即显示，再通知 controller 恢复持久状态和导师事件。

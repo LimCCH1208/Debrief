@@ -70,6 +70,38 @@ def test_curriculum_requires_exercise_evidence_before_archive(monkeypatch) -> No
     app.processEvents()
 
 
+def test_course_map_is_shown_before_lesson_and_locked_quest_cannot_start(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.curriculum_view import CurriculumView
+
+    app = QApplication.instance() or QApplication([])
+    curriculum = _sample_curriculum()
+    view = CurriculumView()
+    opened: list[str] = []
+    view.lesson_open_requested.connect(opened.append)
+    view.set_curriculum(curriculum)
+    view.set_game_states([
+        {"lesson_id": "l1", "state": "archived", "micro_goal": "保持这条记忆"},
+        {"lesson_id": "l2", "state": "available", "micro_goal": "开始这条路径"},
+        {"lesson_id": "l3", "state": "locked-risk", "micro_goal": "完成前一关后解锁"},
+    ])
+
+    assert opened == []
+    assert view._active_lesson_id is None
+    assert "课程地图已生成" in view._lesson_page._empty_path_field._body.text()
+
+    view._open_lesson("l3")
+    assert opened == []
+    assert "前一关完成后解锁" in view._lesson_page._empty_path_field._body.text()
+
+    view._open_lesson("l2")
+    assert opened == ["l2"]
+    view.close()
+    app.processEvents()
+
+
 def test_curriculum_allows_archive_after_repair_chain_succeeds(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication
@@ -173,7 +205,7 @@ def test_curriculum_sidebar_uses_repair_route_rows(monkeypatch) -> None:
     app.processEvents()
 
     try:
-        assert view._progress.format() == "1/3 已读"
+        assert view._progress.format() == "1/3 关"
         assert isinstance(view._progress, _LessonProgressRail)
         assert view._progress.value() == 1
         assert view._progress.maximum() == 3
@@ -194,7 +226,7 @@ def test_curriculum_sidebar_uses_repair_route_rows(monkeypatch) -> None:
         assert "refresh-cw" not in view._regen_btn.styleSheet()
         assert "border: 1px solid" not in view._regen_btn.styleSheet()
         assert "QProgressBar::chunk" not in view._progress.styleSheet()
-        assert view._progress.accessibleDescription() == "复盘路线进度: 1 / 3 已读"
+        assert view._progress.accessibleDescription() == "课程闯关进度: 1 / 3 关完成"
         assert set(view._lesson_rows) == {"l1", "l2", "l3"}
         assert view._lesson_cards is view._lesson_rows
         assert not view.uses_curriculum_route_plane()
@@ -392,7 +424,7 @@ def test_curriculum_sidebar_state_fields(monkeypatch) -> None:
         view.show_generating()
         generating_state = view._sidebar.itemWidget(view._sidebar.item(0))
         assert isinstance(generating_state, _SidebarStateField)
-        assert generating_state.accessibleName() == "debrief 正在编排复盘路线"
+        assert generating_state.accessibleName() == "debrief 正在生成课程地图"
         assert generating_state._signal_strip._active
         assert generating_state._signal_strip.uses_shared_micro_scene_accents()
         assert generating_state.uses_quiet_generation_workspace()

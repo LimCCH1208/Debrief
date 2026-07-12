@@ -5,6 +5,7 @@ from dataclasses import dataclass
 
 
 NODE_STATES = {
+    "locked-risk",
     "available",
     "observing",
     "predicting",
@@ -50,6 +51,7 @@ def micro_goal_for(state: str, *, support_level: int = 0) -> MicroGoal:
             return MicroGoal(normalized, "范围已经缩小", "观察唯一变化点", level)
         return MicroGoal(normalized, "修复当前断点", "回看代码证据", level)
     goals = {
+        "locked-risk": ("完成前一关后解锁", "查看前置要求"),
         "available": ("开始这条路径", "查看项目证据"),
         "observing": ("找到变化位置", "阅读高亮代码"),
         "predicting": ("先作出预测", "写下预期结果"),

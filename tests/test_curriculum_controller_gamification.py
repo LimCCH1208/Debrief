@@ -222,6 +222,54 @@ def test_due_concept_marks_matching_route_for_review(tmp_path) -> None:
         db.close()
 
 
+def test_course_quests_persist_ordered_unlocks(monkeypatch, tmp_path) -> None:
+    monkeypatch.setenv("APPDATA", str(tmp_path / "appdata"))
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.data.db import DB
+    from debrief.engine.curriculum_planner import Curriculum, LessonSpec
+
+    db = DB(tmp_path / "debrief.sqlite3")
+    mw = _DummyMainWindow(home_widget=None)
+    mw._db = db
+    mw._project_id = db.upsert_project(str(tmp_path / "project"), "project")
+    mw._curriculum = Curriculum(
+        project_id=mw._project_id,
+        project_path=str(tmp_path / "project"),
+        generated_at="2026-07-12T00:00:00",
+        skeleton=[
+            LessonSpec(id="lesson-1", title="入口", part=1, status="current"),
+            LessonSpec(id="lesson-2", title="调用", part=1, status="pending"),
+            LessonSpec(id="lesson-3", title="验证", part=2, status="pending"),
+        ],
+    )
+    try:
+        controller = CurriculumController(mw)
+        controller._sync_game_states()
+        states = {
+            row["lesson_id"]: row["state"]
+            for row in db.list_learning_node_states(mw._project_id)
+        }
+        assert states == {
+            "lesson-1": "available",
+            "lesson-2": "locked-risk",
+            "lesson-3": "locked-risk",
+        }
+
+        mw._curriculum.skeleton[0].status = "completed"
+        controller.on_lesson_completed("lesson-1")
+        states = {
+            row["lesson_id"]: row["state"]
+            for row in db.list_learning_node_states(mw._project_id)
+        }
+        assert states == {
+            "lesson-1": "archived",
+            "lesson-2": "available",
+            "lesson-3": "locked-risk",
+        }
+    finally:
+        db.close()
+
+
 def test_standard_teacher_presence_reacts_to_wrong_answer() -> None:
     from debrief.app.curriculum_controller import CurriculumController
 

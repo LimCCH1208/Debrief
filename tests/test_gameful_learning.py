@@ -9,6 +9,7 @@ from debrief.engine.gameful_learning import (
 
 
 def test_grade_state_and_micro_goal_reduce_scope_after_repeated_misses() -> None:
+    assert micro_goal_for("locked-risk").action == "查看前置要求"
     assert state_for_grade("correct") == "verified"
     assert state_for_grade("wrong") == "repairing"
     assert micro_goal_for("repairing", support_level=1).action == "回看代码证据"

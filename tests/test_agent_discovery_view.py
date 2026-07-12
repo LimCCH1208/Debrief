@@ -364,7 +364,7 @@ def test_project_memory_route_exposes_memory_index_strip(monkeypatch, tmp_path) 
         assert route.accessibleName() == "项目记忆路线: screen-copilot"
         assert route.uses_source_ports()
         assert route.uses_quiet_project_route_runway()
-        assert gate.accessibleName() == "项目复盘路线启动门"
+        assert gate.accessibleName() == "项目课程启动门"
         assert "AI 桌面屏幕助手" in route.accessibleDescription()
         assert "Python" in route.accessibleDescription()
         assert glyph.accessibleName() == "项目代码证据节点"

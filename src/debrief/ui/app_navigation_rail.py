@@ -18,8 +18,8 @@ from .visual_helpers import (
 
 _VIEWS = (
     ("agent", "项目记忆", "folder-code", "项目记忆"),
-    ("curriculum", "复盘路线", "route", "复盘路线"),
-    ("split", "代码复盘", "code-xml", "代码证据"),
+    ("curriculum", "课程闯关", "route", "课程闯关"),
+    ("split", "代码证据", "code-xml", "代码证据"),
     ("knowledge", "概念账本", "network", "概念账本"),
     ("calendar", "复盘轨迹", "calendar-days", "复盘轨迹"),
 )
@@ -528,7 +528,7 @@ class AppNavigationRail(QFrame):
         self.setObjectName("AppNavigationRail")
         self.setAccessibleName("debrief 主导航")
         self.setAccessibleDescription(
-            "底部透明图标导航: 项目记忆、复盘路线、代码证据、概念账本和复盘轨迹"
+            "底部透明图标导航: 项目记忆、课程闯关、代码证据、概念账本和复盘轨迹"
         )
         self.setMinimumHeight(136)
         self.setMaximumHeight(152)

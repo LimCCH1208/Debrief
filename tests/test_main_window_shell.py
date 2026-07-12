@@ -106,7 +106,7 @@ def test_main_window_mounts_app_navigation_rail(monkeypatch, tmp_path) -> None:
         assert window._app_nav._buttons["agent"].isChecked()
 
         window._on_navigation_selected("split")
-        assert window._status_label.text() == "尚未选择项目。代码复盘已打开，可回到「项目记忆」选择项目。"
+        assert window._status_label.text() == "尚未选择项目。代码证据页已打开，可回到「项目记忆」选择项目。"
         assert window._stack.currentWidget() is window._split_view
         assert window._app_nav._buttons["split"].isChecked()
     finally:
@@ -425,6 +425,40 @@ def test_main_window_public_import_entry_delegates_to_controller(monkeypatch, tm
         assert imported == [project]
     finally:
         window.close()
+
+
+def test_main_window_restores_latest_project_into_course_quest(monkeypatch, tmp_path) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.data.config_store import ConfigManager
+    from debrief.data.db import DB
+    from debrief.ui.main_window import MainWindow
+
+    monkeypatch.setattr(MainWindow, "_refresh_agents", lambda self: None)
+    app = QApplication.instance() or QApplication([])
+    project = tmp_path / "course-project"
+    project.mkdir()
+    (project / "main.py").write_text("value = 1\n", encoding="utf-8")
+    db = DB(tmp_path / "debrief.sqlite3")
+    project_id = db.upsert_project(str(project), "course-project")
+    window = MainWindow(ConfigManager(tmp_path / "config.json"), db)
+
+    try:
+        QTest.qWait(180)
+        app.processEvents()
+        assert window._project_id == project_id
+        assert window._project_root == project
+        assert window._stack.currentWidget() is window._curriculum_view
+        assert window._app_nav._current_key == "curriculum"
+        assert "继续课程闯关" in window._status_label.text()
+    finally:
+        window.close()
+        window.deleteLater()
+        app.processEvents()
+        db.close()
 
 
 def test_main_window_stops_visual_timers_on_hidden_routes(monkeypatch, tmp_path) -> None:

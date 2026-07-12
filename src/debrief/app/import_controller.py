@@ -222,7 +222,7 @@ class ImportController:
         rows = self._mw._db.list_projects()
         return rows[0] if rows else None
 
-    def load_project_from_db(self, proj: dict) -> None:
+    def load_project_from_db(self, proj: dict, *, show_course: bool = False) -> None:
         mw = self._mw
         root = Path(proj["path"])
         if not root.exists():
@@ -236,7 +236,9 @@ class ImportController:
             mw._repair_ribbon.set_project(root, len(mw._concepts))
         if hasattr(mw, "_curriculum_view"):
             mw._curriculum_view.set_project_context(root)
-        mw._show_page(mw._split_view)
+        if show_course:
+            mw._curriculum_ctrl.show_curriculum()
+            mw._status_label.setText(f"已恢复 {root.name} · 继续课程闯关")
         if proj.get("debt_summary"):
             self.show_debt(proj["debt_summary"])
 

@@ -2979,7 +2979,7 @@ class _LessonEmptyPathField(_SourceFieldFrame):
     def __init__(self, message: str, parent=None):
         super().__init__(parent, fill_alpha=7, frame_alpha=18, signal_alpha=24, corner=0.0)
         self.setObjectName("LessonEmptyPathField")
-        self.setAccessibleName("复盘路线源场")
+        self.setAccessibleName("课程关卡地图")
         self.setStyleSheet(
             "QFrame#LessonEmptyPathField { background: transparent; border: none; }"
             "QLabel { background: transparent; }"
@@ -2991,9 +2991,9 @@ class _LessonEmptyPathField(_SourceFieldFrame):
         top = QHBoxLayout()
         top.setContentsMargins(0, 0, 0, 0)
         top.setSpacing(10)
-        top.addWidget(_PixelLabel("REPLAY INTAKE", scale=1, color=theme.FG_FAINT), 0)
-        self._status_node = QLabel("复盘路线待接入")
-        self._status_node.setAccessibleName("复盘路线接入状态源节点")
+        top.addWidget(_PixelLabel("QUEST MAP", scale=1, color=theme.FG_FAINT), 0)
+        self._status_node = QLabel("课程地图已就绪")
+        self._status_node.setAccessibleName("课程地图状态")
         self._status_node.setStyleSheet(
             f"color: {theme.FG_DIM}; background: transparent; "
             "border: none; border-top: 1px solid rgba(255,255,255,18); "
@@ -3001,13 +3001,13 @@ class _LessonEmptyPathField(_SourceFieldFrame):
             "padding: 4px 8px; font-size: 10px; font-weight: 760;"
         )
         top.addWidget(self._status_node, 0)
-        self._detail = QLabel("项目记忆 -> 复盘节点 -> 练习固化")
+        self._detail = QLabel("项目记忆 -> 课程关卡 -> 练习验证")
         self._detail.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 11px;")
         top.addWidget(self._detail, 0)
         top.addStretch(1)
         root.addLayout(top)
 
-        self._title = QLabel("选择一个节点开始复盘")
+        self._title = QLabel("选择当前关卡开始学习")
         self._title.setWordWrap(True)
         self._title.setStyleSheet(
             f"color: {theme.FG}; font-size: 22px; font-weight: 650; "
@@ -3018,9 +3018,9 @@ class _LessonEmptyPathField(_SourceFieldFrame):
         clean_message = (message or "").strip()
         if clean_message:
             stop = "" if clean_message.endswith(("。", "！", "？", ".", "!", "?")) else "。"
-            body = f"{clean_message}{stop}debrief 会把节点说明、代码证据和练习验证接成一条复盘路线。"
+            body = f"{clean_message}{stop}每一关会用项目代码讲清一个目标，并通过练习验证后解锁下一关。"
         else:
-            body = "从左侧复盘路线选择一个节点，debrief 会把节点说明、代码证据和练习验证接成一条复盘路线。"
+            body = "从左侧课程地图选择当前关卡。每一关会用项目代码讲清一个目标，并通过练习验证后解锁下一关。"
         self._body = QLabel(body)
         self._body.setWordWrap(True)
         self._body.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 13px; line-height: 150%;")
@@ -3033,9 +3033,9 @@ class _LessonEmptyPathField(_SourceFieldFrame):
         rows.setContentsMargins(0, 0, 0, 0)
         rows.setSpacing(10)
         for label, value in (
-            ("来源", "左侧复盘路线"),
-            ("内容", "节点说明 · 代码证据 · 练习验证"),
-            ("下一步", "选择复盘节点进入复盘"),
+            ("地图", "左侧课程关卡"),
+            ("每关", "目标讲解 · 代码证据 · 练习验证"),
+            ("下一步", "选择高亮关卡开始学习"),
         ):
             item = QVBoxLayout()
             item.setContentsMargins(0, 0, 0, 0)

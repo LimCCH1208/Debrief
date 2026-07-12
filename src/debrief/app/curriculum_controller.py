@@ -70,8 +70,10 @@ class CurriculumController:
         mw = self._mw
         if mw._curriculum_worker and mw._curriculum_worker.isRunning():
             return
-        if not mw._chat_ctrl.ensure_api_key():
-            mw._curriculum_view.show_error("先配置 API Key，debrief 才能生成复盘路线。")
+        if not mw._cfg.get("api_key"):
+            mw._curriculum_view.show_error(
+                "先使用右上角「选择模型」连接官方 API 或中转站，debrief 才能生成课程地图。"
+            )
             return
         mw._curriculum_view.show_generating()
         profile = mw._chat_ctrl.build_user_profile()
@@ -549,6 +551,7 @@ class CurriculumController:
         if award is not None and award.inserted:
             self._advance_lesson_mastery(lesson_id, completed=True)
         self._persist_game_state(lesson_id, "archived")
+        self._sync_game_states()
 
     def _persist_game_state(
         self,
@@ -617,6 +620,51 @@ class CurriculumController:
                 str(row.get("lesson_id") or ""): row
                 for row in mw._db.list_learning_node_states(mw._project_id)
             }
+            first_unfinished = next(
+                (
+                    index for index, spec in enumerate(mw._curriculum.skeleton)
+                    if spec.status != "completed"
+                    and str(states.get(spec.id, {}).get("state") or "") != "archived"
+                ),
+                len(mw._curriculum.skeleton),
+            )
+            active_states = {
+                "observing", "predicting", "validating", "repairing", "verified", "review_due",
+            }
+            for index, spec in enumerate(mw._curriculum.skeleton):
+                current = states.get(spec.id)
+                current_state = str(current.get("state") or "") if current else ""
+                if spec.status == "completed":
+                    desired_state = "archived"
+                elif current_state == "archived":
+                    continue
+                elif current_state in active_states:
+                    continue
+                elif index == first_unfinished:
+                    desired_state = "available"
+                else:
+                    desired_state = "locked-risk"
+                if current_state == desired_state:
+                    continue
+                from ..engine.gameful_learning import micro_goal_for
+
+                goal = micro_goal_for(desired_state)
+                mw._db.upsert_learning_node_state(
+                    project_id=mw._project_id,
+                    lesson_id=spec.id,
+                    part=spec.part,
+                    state=goal.state,
+                    support_level=0,
+                    checkpoint_index=0,
+                    micro_goal=goal.label,
+                )
+                states[spec.id] = {
+                    "lesson_id": spec.id,
+                    "state": goal.state,
+                    "support_level": 0,
+                    "checkpoint_index": 0,
+                    "micro_goal": goal.label,
+                }
             due_rows = mw._db.get_due_reviews(datetime.now().isoformat(timespec="seconds"))
             due_by_concept = {
                 str(row.get("concept_name") or ""): str(row.get("next_review_due_at") or "")
