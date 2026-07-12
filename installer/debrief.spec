@@ -16,12 +16,20 @@
 """
 from __future__ import annotations
 
+import os
 import sys
+import tomllib
 from pathlib import Path
 from PyInstaller.utils.hooks import collect_submodules, get_package_paths
 
 HERE = Path(SPECPATH).resolve()
 PROJECT_ROOT = HERE.parent
+PROJECT_METADATA = tomllib.loads((PROJECT_ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+APP_VERSION = str(PROJECT_METADATA["version"])
+BUILD_NUMBER = os.environ.get("DEBRIEF_BUILD_NUMBER", "1").strip() or "1"
+TARGET_ARCH = os.environ.get("DEBRIEF_TARGET_ARCH", "").strip() or None
+CODESIGN_IDENTITY = os.environ.get("DEBRIEF_CODESIGN_IDENTITY", "").strip() or None
+ENTITLEMENTS_FILE = PROJECT_ROOT / "installer" / "debrief.entitlements"
 
 # ---------- 动态 import 大户 ----------
 _, litellm_package_dir = get_package_paths("litellm")
@@ -204,9 +212,9 @@ exe = EXE(
     console=False,
     disable_windowed_traceback=False,
     argv_emulation=False,
-    target_arch=None,
-    codesign_identity=None,
-    entitlements_file=None,
+    target_arch=TARGET_ARCH,
+    codesign_identity=CODESIGN_IDENTITY,
+    entitlements_file=str(ENTITLEMENTS_FILE) if CODESIGN_IDENTITY else None,
 )
 
 coll = COLLECT(
@@ -224,12 +232,15 @@ if sys.platform == "darwin":
     app = BUNDLE(
         coll,
         name="debrief.app",
+        version=APP_VERSION,
         icon=str(app_icon),
         bundle_identifier="ai.debrief.app",
         info_plist={
             "CFBundleName": "debrief",
             "CFBundleDisplayName": "debrief",
-            "CFBundleShortVersionString": "0.1.0",
+            "CFBundleShortVersionString": APP_VERSION,
+            "CFBundleVersion": BUILD_NUMBER,
+            "LSMinimumSystemVersion": "11.0",
             "NSHighResolutionCapable": True,
         },
     )

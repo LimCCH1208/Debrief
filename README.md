@@ -50,6 +50,39 @@ scripts/build-mac.sh
 - `dist/debrief/debrief`：onedir 内的可执行文件
 - `dist/debrief.app`：macOS App bundle
 
+开发构建是 Apple Silicon `arm64` App，并使用 ad-hoc 签名，只用于本机测试。
+
+## macOS 正式发布
+
+直接分发使用 Developer ID 签名、公证后的 DMG。产品版本只在
+`pyproject.toml` 的 `project.version` 维护；`CFBundleVersion` 默认使用 Git
+提交计数，也可以通过 `DEBRIEF_BUILD_NUMBER` 显式指定。
+
+先把 Notary 凭据存入 macOS Keychain：
+
+```bash
+xcrun notarytool store-credentials debrief-notary
+```
+
+预检证书与公证连接：
+
+```bash
+DEBRIEF_CODESIGN_IDENTITY="Developer ID Application: Your Name (TEAMID)" \
+scripts/release-mac.sh --preflight
+```
+
+生成正式发布包：
+
+```bash
+DEBRIEF_CODESIGN_IDENTITY="Developer ID Application: Your Name (TEAMID)" \
+DEBRIEF_NOTARY_PROFILE=debrief-notary \
+scripts/release-mac.sh
+```
+
+脚本会依次执行完整测试、arm64 构建、Hardened Runtime 签名验证、DMG
+生成与签名、Apple 公证、ticket staple、Gatekeeper 检查和 SHA-256 输出。
+任一门禁失败都不会生成“发布成功”结果。
+
 ## 恢复来源
 
 恢复脚本保留在 `tools/`：
