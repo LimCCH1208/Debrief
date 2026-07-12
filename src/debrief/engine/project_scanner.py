@@ -90,5 +90,10 @@ def list_python_files(root: Path) -> list[Path]:
     return list(_iter_python_files(root))
 
 
+def first_python_file(root: Path) -> Path | None:
+    """Return the first Python evidence without materializing a large project."""
+    return next(_iter_python_files(root, limit=1), None)
+
+
 def project_display_name(path: Path) -> str:
     return path.name or str(path)

@@ -50,6 +50,18 @@ class _MainWindow:
         self._import_worker = None
 
 
+class _ProjectDB:
+    def __init__(self, project: dict | None):
+        self.project = project
+        self.paths: list[str] = []
+
+    def get_project_by_path(self, path: str):
+        self.paths.append(path)
+        if self.project and path == self.project["path"]:
+            return self.project
+        return None
+
+
 def test_import_controller_retains_worker_and_deduplicates_replay_clicks(
     monkeypatch, tmp_path
 ) -> None:
@@ -94,3 +106,43 @@ def test_import_controller_retains_worker_and_deduplicates_replay_clicks(
     assert len(_ImportWorker.instances) == 2
     assert _ImportWorker.instances[1].root == second
     assert mw._import_worker is _ImportWorker.instances[1]
+
+
+def test_agent_project_selection_reuses_existing_index_without_rescan(tmp_path) -> None:
+    from debrief.app.import_controller import ImportController
+
+    project = tmp_path / "large-project"
+    project.mkdir()
+    existing = {"id": 42, "name": project.name, "path": str(project)}
+    mw = _MainWindow()
+    mw._db = _ProjectDB(existing)
+    controller = ImportController(mw)
+    loaded: list[tuple[dict, bool]] = []
+    imported: list[Path] = []
+    controller.load_project_from_db = (
+        lambda row, *, show_course=False: loaded.append((row, show_course))
+    )
+    controller.import_project = imported.append
+
+    controller.on_agent_project_selected(str(project))
+
+    assert loaded == [(existing, True)]
+    assert imported == []
+    assert "本地索引恢复" in mw._status_label.text
+    assert "重新扫描" in mw._status_label.text
+
+
+def test_agent_project_selection_imports_a_new_project(tmp_path) -> None:
+    from debrief.app.import_controller import ImportController
+
+    project = tmp_path / "new-project"
+    project.mkdir()
+    mw = _MainWindow()
+    mw._db = _ProjectDB(None)
+    controller = ImportController(mw)
+    imported: list[Path] = []
+    controller.import_project = imported.append
+
+    controller.on_agent_project_selected(str(project))
+
+    assert imported == [project]

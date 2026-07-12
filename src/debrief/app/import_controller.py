@@ -227,6 +227,10 @@ class ImportController:
         root = Path(proj["path"])
         if not root.exists():
             return
+        mw._current_session_id = None
+        mw._current_ctx = None
+        mw._curriculum = None
+        mw._chat_panel.clear()
         mw._project_id = int(proj["id"])
         mw._project_root = root
         mw._concepts = mw._db.list_concepts(mw._project_id)
@@ -313,6 +317,16 @@ class ImportController:
                 path_text=path,
                 recovery="这个 agent 记忆里的路径可能已经移动或删除。可以拖入新的项目文件夹重新建立复盘路径。",
                 failed_step=0,
+            )
+            return
+        resolved = str(p.resolve())
+        existing = self._mw._db.get_project_by_path(resolved)
+        if existing is None and resolved != str(p):
+            existing = self._mw._db.get_project_by_path(str(p))
+        if existing is not None:
+            self.load_project_from_db(existing, show_course=True)
+            self._mw._status_label.setText(
+                f"已从本地索引恢复 {p.name} · 需要更新时再使用重新扫描"
             )
             return
         self.import_project(p)

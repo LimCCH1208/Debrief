@@ -455,6 +455,19 @@ def test_main_window_restores_latest_project_into_course_quest(monkeypatch, tmp_
         assert window._stack.currentWidget() is window._curriculum_view
         assert window._app_nav._current_key == "curriculum"
         assert "继续课程闯关" in window._status_label.text()
+
+        window._current_session_id = 99
+        stale_context = object()
+        window._current_ctx = stale_context
+        window._curriculum = object()
+        window._import_ctrl.load_project_from_db(
+            db.get_project_by_path(str(project)),
+            show_course=False,
+        )
+        assert window._current_session_id is None
+        assert window._current_ctx is not stale_context
+        assert window._current_ctx.file_rel == "main.py"
+        assert window._curriculum is None
     finally:
         window.close()
         window.deleteLater()

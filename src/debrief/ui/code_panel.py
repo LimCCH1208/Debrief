@@ -2171,9 +2171,8 @@ class CodePanel(QWidget):
             )
 
     def _find_first_py(self, root: Path) -> Path | None:
-        from ..engine.project_scanner import list_python_files
-        files = list_python_files(root)
-        return files[0] if files else None
+        from ..engine.project_scanner import first_python_file
+        return first_python_file(root)
 
     def _on_tree_clicked(self, proxy_idx: QModelIndex):
         if not self._proxy or not self._fs_model:

@@ -1,0 +1,105 @@
+from __future__ import annotations
+
+import json
+
+from debrief.data.config_store import ConfigManager, MacKeychainSecretStore
+
+
+class _SecretStore:
+    def __init__(self, value: str = "", *, succeeds: bool = True):
+        self.value = value
+        self.succeeds = succeeds
+        self.writes: list[str] = []
+
+    def read(self) -> str:
+        return self.value
+
+    def write(self, value: str) -> bool:
+        self.writes.append(value)
+        if self.succeeds:
+            self.value = value
+        return self.succeeds
+
+
+def test_config_reads_and_saves_api_key_through_secret_store(tmp_path) -> None:
+    path = tmp_path / "config.json"
+    path.write_text('{"model": "openai/gpt-5-mini"}', encoding="utf-8")
+    store = _SecretStore("sk-keychain")
+
+    config = ConfigManager(path, secret_store=store)
+    assert config.get("api_key") == "sk-keychain"
+
+    config.set("temperature", 0.4)
+    saved = json.loads(path.read_text(encoding="utf-8"))
+    assert "api_key" not in saved
+    assert store.writes[-1] == "sk-keychain"
+
+
+def test_config_migrates_plaintext_only_after_secret_write_succeeds(tmp_path) -> None:
+    path = tmp_path / "config.json"
+    path.write_text('{"api_key": "sk-legacy", "provider": "relay"}', encoding="utf-8")
+    store = _SecretStore()
+
+    config = ConfigManager(path, secret_store=store)
+
+    assert config.get("api_key") == "sk-legacy"
+    assert store.value == "sk-legacy"
+    assert "api_key" not in json.loads(path.read_text(encoding="utf-8"))
+
+
+def test_config_keeps_restricted_plaintext_fallback_when_secret_write_fails(tmp_path) -> None:
+    path = tmp_path / "config.json"
+    path.write_text('{"api_key": "sk-legacy"}', encoding="utf-8")
+
+    config = ConfigManager(path, secret_store=_SecretStore(succeeds=False))
+
+    assert config.get("api_key") == "sk-legacy"
+    assert json.loads(path.read_text(encoding="utf-8"))["api_key"] == "sk-legacy"
+
+
+def test_failed_keychain_delete_does_not_restore_an_old_secret(tmp_path) -> None:
+    path = tmp_path / "config.json"
+    store = _SecretStore("sk-old-keychain", succeeds=False)
+    config = ConfigManager(path, secret_store=store)
+    assert config.get("api_key") == "sk-old-keychain"
+
+    config.set("api_key", "")
+    assert json.loads(path.read_text(encoding="utf-8"))["api_key"] == ""
+
+    reloaded = ConfigManager(path, secret_store=store)
+    assert reloaded.get("api_key") == ""
+
+
+def test_environment_api_key_is_used_without_being_persisted(monkeypatch, tmp_path) -> None:
+    path = tmp_path / "config.json"
+    path.write_text('{"api_key": "sk-old", "temperature": 0.2}', encoding="utf-8")
+    store = _SecretStore("sk-keychain")
+    monkeypatch.setenv("API_KEY", "sk-session")
+
+    config = ConfigManager(path, secret_store=store)
+    assert config.get("api_key") == "sk-session"
+
+    config.set("temperature", 0.5)
+    assert store.writes == []
+    assert "api_key" not in json.loads(path.read_text(encoding="utf-8"))
+
+
+def test_keychain_write_does_not_put_secret_in_process_arguments(monkeypatch) -> None:
+    calls: list[tuple[list[str], dict]] = []
+
+    class _Result:
+        returncode = 0
+        stdout = ""
+
+    def fake_run(args, **kwargs):
+        calls.append((args, kwargs))
+        return _Result()
+
+    monkeypatch.setattr("debrief.data.config_store.subprocess.run", fake_run)
+    store = MacKeychainSecretStore()
+
+    assert store.write("sk-private")
+    args, kwargs = calls[0]
+    assert "sk-private" not in args
+    assert args[-1] == "-w"
+    assert kwargs["input"] == "sk-private\n"

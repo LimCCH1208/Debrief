@@ -1198,6 +1198,8 @@ class SettingsDialog(QDialog):
         self._model.setAccessibleName("模型名称")
         self._api_key = _SettingsField(str(config.get("api_key", "")), secret=True)
         self._api_key.setAccessibleName("API Key")
+        self._api_key.setAccessibleDescription("正式 Mac 版保存在 macOS 钥匙串")
+        self._api_key.setToolTip("正式 Mac 版保存在 macOS 钥匙串")
         self._api_base = _SettingsField(str(config.get("api_base", "")))
         self._api_base.setAccessibleName("API Base")
         self._max_tokens = _SettingsField(str(config.get("max_tokens", 2048)))
