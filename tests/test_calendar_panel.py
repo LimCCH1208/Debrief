@@ -66,7 +66,7 @@ def test_calendar_panel_updates_replay_signal(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     monkeypatch.delenv("DEBRIEF_REDUCE_MOTION", raising=False)
     monkeypatch.delenv("QT_ACCESSIBILITY_REDUCE_MOTION", raising=False)
-    from PySide6.QtCore import QPoint, Qt
+    from PySide6.QtCore import Qt
     from PySide6.QtTest import QTest
     from PySide6.QtWidgets import QApplication
 
@@ -93,7 +93,7 @@ def test_calendar_panel_updates_replay_signal(monkeypatch) -> None:
         assert not panel.uses_twinkling_star_specks()
         assert not panel.uses_rotating_wire_geometry()
         assert panel.uses_pixel_title_language()
-        assert panel._pixel_eyebrow.text() == "REPLAY TREE"
+        assert panel._pixel_eyebrow.text() == "REPLAY CALENDAR"
         assert panel._title.property("debriefPixelTitle") is not True
         assert panel.uses_quiet_replay_history_workspace()
         assert not panel._ambient_timer.isActive()
@@ -119,25 +119,6 @@ def test_calendar_panel_updates_replay_signal(monkeypatch) -> None:
         assert panel._heatmap.uses_quiet_replay_history_workspace()
         assert panel._heatmap._phase == 0.37
         assert panel._heatmap.accessibleDescription() == "2 个活跃复盘日, 1 个已生成总结"
-        assert panel._knowledge_tree.accessibleName() == "可拖拽复盘知识树"
-        assert panel._knowledge_tree.uses_drag_focus_interaction()
-        assert not panel._knowledge_tree.uses_continuous_animation()
-        assert len(panel._knowledge_tree._nodes) == 9
-        day_node = panel._knowledge_tree._nodes["day:2026-07-03"]
-        original = day_node.pos()
-        start = panel._knowledge_tree.mapFromScene(original)
-        QTest.mousePress(
-            panel._knowledge_tree.viewport(), Qt.MouseButton.LeftButton, pos=start,
-        )
-        QTest.mouseMove(panel._knowledge_tree.viewport(), start + QPoint(24, -8), delay=30)
-        QTest.mouseRelease(
-            panel._knowledge_tree.viewport(), Qt.MouseButton.LeftButton,
-            pos=start + QPoint(24, -8),
-        )
-        assert day_node.pos() != original
-        panel._knowledge_tree.focus_node("day:2026-07-03")
-        assert panel._knowledge_tree.is_emphasized("evidence:2026-07-03")
-        assert not panel._knowledge_tree.is_emphasized("evidence:2026-07-02")
         assert panel._recent_ledger.accessibleName() == "近期复盘记录带"
         assert panel._recent_ledger.uses_segment_endpoint_language()
         assert panel._recent_ledger.uses_pixel_dates()
@@ -155,8 +136,49 @@ def test_calendar_panel_updates_replay_signal(monkeypatch) -> None:
         assert not panel._empty_tail.isVisible()
         assert panel._metric_rail.isVisible()
         assert panel._trail_field.accessibleName() == "年度复盘轨迹场"
-        assert panel._knowledge_tree.geometry().top() - panel._metric_rail.geometry().bottom() <= 24
-        assert panel._insight.geometry().top() - panel._knowledge_tree.geometry().bottom() <= 20
+        assert panel._heatmap.geometry().top() - panel._metric_rail.geometry().bottom() <= 24
+        assert panel._day_focus.isVisible()
+        assert panel._day_focus.accessibleName() == "当前复盘日摘要带"
+        assert panel._day_focus.uses_evidence_backed_summary()
+        assert panel._day_focus._date.text() == "2026-07-03"
+        assert "30 条证据" in panel._day_focus._detail.text()
+        assert "连续 0 天" not in panel._streak_label.text()
+        assert panel._day_focus.geometry().top() - panel._heatmap.geometry().bottom() <= 20
+        assert panel._insight.geometry().top() - panel._day_focus.geometry().bottom() <= 20
+    finally:
+        panel.close()
+
+
+def test_calendar_focus_rail_uses_project_evidence_and_opens_selected_day(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.calendar_panel import CalendarPanel
+
+    app = QApplication.instance() or QApplication([])
+    panel = CalendarPanel()
+    panel.set_activity(
+        [{"d": "2026-07-03", "mc": 3, "sc": 2, "has_summary": True}],
+        concepts=[
+            {"id": 1, "name": "build_route", "file_path": "app.py"},
+            {"id": 2, "name": "ReplayRoute", "file_path": "routes.py"},
+        ],
+        evidence_by_day={"2026-07-03": [{"file_path": "/tmp/project/app.py"}]},
+        project_name="debrief-core",
+    )
+    opened: list[str] = []
+    panel.day_clicked.connect(opened.append)
+    panel.show()
+    app.processEvents()
+
+    try:
+        assert panel._day_focus._project.text() == "debrief-core"
+        assert "1 个相关概念" in panel._day_focus._detail.text()
+        assert "总结已生成" in panel._day_focus._detail.text()
+        assert panel._heatmap._selected_day == "2026-07-03"
+        assert panel._recent_ledger._selected_day == "2026-07-03"
+        panel._day_focus._open.click()
+        assert opened == ["2026-07-03"]
     finally:
         panel.close()
 
@@ -199,90 +221,6 @@ def test_calendar_panel_empty_history_uses_replay_trail_state(monkeypatch) -> No
         assert "打开项目并完成一次代码复盘" in labels
     finally:
         panel.close()
-
-
-def test_replay_tree_builds_data_driven_knowledge_tree(monkeypatch) -> None:
-    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
-    from PySide6.QtWidgets import QApplication
-
-    from debrief.ui.calendar_panel import ReplayKnowledgeTree
-
-    app = QApplication.instance() or QApplication([])
-    tree = ReplayKnowledgeTree()
-    rows = [
-        {"d": "2026-07-02", "mc": 8, "sc": 2, "has_summary": True},
-        {"d": "2026-07-03", "mc": 12, "sc": 3, "has_summary": False},
-    ]
-    concepts = [
-        {"id": 1, "name": "build_route", "file_path": "app.py", "kind": "function", "status": "pending"},
-        {"id": 2, "name": "read_history", "file_path": "app.py", "kind": "call"},
-        {"id": 3, "name": "await", "file_path": "worker.py", "kind": "async", "status": "mastered"},
-        {"id": 4, "name": "ReplayRoute", "file_path": "routes.py", "kind": "class"},
-    ]
-    evidence = {
-        "2026-07-02": [{"file_path": "app.py"}],
-        "2026-07-03": [{"file_path": "worker.py"}, {"file_path": "routes.py"}],
-    }
-    tree.set_activity(
-        rows,
-        concepts=concepts,
-        evidence_by_day=evidence,
-        project_name="debrief-core",
-    )
-
-    try:
-        assert tree._nodes["root"].label == "debrief-core"
-        assert not tree.uses_reference_graph_topology()
-        assert tree.uses_vertical_data_tree()
-        assert tree.uses_sacred_gold_light_field()
-        assert tree.uses_subtle_erdtree_contour()
-        assert tree.uses_semantic_zoom_navigation()
-        assert tree.uses_three_depth_layers()
-        assert tree.uses_pointer_directed_light()
-        assert tree.uses_immersive_overview()
-        assert tree.uses_knowledge_lifecycle_light()
-        assert tree.knowledge_state("concept:1") == "pending"
-        assert tree.knowledge_state("concept:3") == "mastered"
-        assert tree.growth_stage() == "seedling"
-        assert 0.12 < tree.growth_progress() < 0.32
-        assert len(tree._nodes) >= 12
-        assert len(tree._links) == len(tree._nodes) - 1
-        assert tree._parent_by_key["day:2026-07-02"] == "root"
-        assert tree._parent_by_key["day:2026-07-03"] == "day:2026-07-02"
-        assert tree._parent_by_key["concept:3"] == "day:2026-07-03"
-        route = tree.path_to_root("concept:3")
-        assert route == ["concept:3", "day:2026-07-03", "day:2026-07-02", "root"]
-        assert len(route) == len(set(route))
-        assert tree._nodes["root"].pos().y() > tree._nodes["day:2026-07-03"].pos().y()
-        tree.focus_node("concept:3")
-        assert tree.is_emphasized("root")
-        assert tree.is_emphasized("day:2026-07-02")
-        assert tree.is_emphasized("day:2026-07-03")
-        assert tree._focus_animation.state() == tree._focus_animation.State.Running
-        tree.resize(900, 460)
-        tree.show()
-        app.processEvents()
-        overview_scale = tree.transform().m11()
-        detail_rect = tree._detail_rect("concept:3")
-        assert detail_rect.contains(tree._nodes["concept:3"].pos())
-        assert detail_rect.contains(tree._nodes["root"].pos())
-        tree.zoom_to_node("concept:3")
-        assert tree._detail_zoom_active
-        assert tree.semantic_zoom_level() >= 1
-        assert tree.transform().m11() > overview_scale
-        assert tree._overview_button.isVisible()
-        tree.show_overview()
-        assert not tree._detail_zoom_active
-        assert tree.semantic_zoom_level() == 0
-        assert not tree._overview_button.isVisible()
-        tree.set_immersive(True)
-        assert tree._immersive
-        assert tree.maximumHeight() > 520
-        tree.set_immersive(False)
-        assert not tree._immersive
-        assert tree.maximumHeight() == 520
-    finally:
-        tree.close()
 
 
 def test_calendar_panel_empty_history_respects_reduce_motion(monkeypatch) -> None:
@@ -501,8 +439,7 @@ def test_calendar_panel_source_ports_do_not_use_round_glow_language() -> None:
     assert "uses_twinkling_star_specks" in source
     assert "uses_rotating_wire_geometry" in source
     assert "uses_quiet_replay_history_workspace" in source
-    assert "让代码证据、概念和复盘日期在同一棵知识树里显出关联" in source
-    assert "可拖拽复盘知识树" in source
+    assert "把每次复盘沉淀为日期、代码证据与学习节奏" in source
     assert 'self.setAccessibleName("复盘轨迹页面")' in source
     assert "把 AI 复盘沉淀成日期、证据片段与学习节奏" not in source
     assert "代码证据 -> 复盘路线 -> 学习轨迹" in source
@@ -512,11 +449,14 @@ def test_calendar_panel_source_ports_do_not_use_round_glow_language() -> None:
 
     banned_terms = (
         "drawRoundedRect",
+        "drawEllipse",
         "drawArc",
         "QPolygonF",
+        "QRadialGradient",
         "RoundCap",
         "RoundJoin",
         "helix",
+        "glow",
         "orbit",
         "轨道",
         "capsule",
@@ -524,6 +464,7 @@ def test_calendar_panel_source_ports_do_not_use_round_glow_language() -> None:
         "圆环",
         "material",
         "Material",
+        "radius",
         "border-radius",
         "card",
         "Card",

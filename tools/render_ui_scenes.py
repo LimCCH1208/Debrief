@@ -16,11 +16,10 @@ _AUDIT_RUNTIME = Path("/private/tmp/debrief-ui-audit")
 os.environ.setdefault("APPDATA", str(_AUDIT_RUNTIME))
 os.environ.setdefault("DEBRIEF_DATA_DIR", str(_AUDIT_RUNTIME / "app-data"))
 
-from PySide6.QtCore import QEvent, QPointF, Qt
+from PySide6.QtCore import QEvent, Qt
 from PySide6.QtGui import QColor, QPixmap
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QWidget
-from PIL import Image
 
 from debrief.data.config_store import ConfigManager
 from debrief.core.model_catalog import DiscoveryResult, ModelOption
@@ -55,7 +54,7 @@ from debrief.ui.teacher_celebration import TeacherCelebrationOverlay
 from debrief.ui.thinking_indicator import ThinkingIndicator
 
 
-OUTPUT = Path("tools/test_reports/ui_audit/2026-07-11-readability-golden-tree")
+OUTPUT = Path("tools/test_reports/ui_audit/2026-07-12-replay-calendar-polish")
 _RETAINED_WIDGETS: list[QWidget] = []
 
 
@@ -100,49 +99,6 @@ def render(
             widget.close()
             QApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
             app.processEvents()
-
-
-def render_drag_demo(
-    app: QApplication,
-    widget: CalendarPanel,
-    node_key: str,
-    name: str,
-    size: tuple[int, int],
-) -> None:
-    widget.resize(*size)
-    widget.show()
-    for _ in range(4):
-        app.processEvents()
-        widget.repaint()
-
-    tree = widget._knowledge_tree
-    node = tree._nodes[node_key]
-    origin = node.pos()
-    tree.focus_node(node_key)
-    frames: list[Image.Image] = []
-
-    with TemporaryDirectory() as frame_dir:
-        for index in range(18):
-            progress = index / 17
-            eased = 1 - (1 - progress) ** 3
-            node.setPos(origin + QPointF(142 * eased, -74 * eased))
-            app.processEvents()
-            widget.repaint()
-            QTest.qWait(24)
-            frame_path = Path(frame_dir) / f"frame-{index:02d}.png"
-            widget.grab().save(str(frame_path))
-            with Image.open(frame_path) as frame:
-                frames.append(frame.convert("P", palette=Image.Palette.ADAPTIVE))
-
-    frames[0].save(
-        OUTPUT / name,
-        save_all=True,
-        append_images=frames[1:],
-        duration=58,
-        loop=0,
-        disposal=2,
-        optimize=False,
-    )
 
 
 def lesson_fixture() -> tuple[LessonSpec, LessonDetail]:
@@ -596,74 +552,23 @@ def main() -> None:
     )
     render(app, calendar, "04-calendar.png", (1180, 720), close=False, capture_mode="grab")
     render(app, calendar, "04b-calendar-narrow.png", (900, 680), capture_mode="grab")
-    calendar_focus = CalendarPanel()
-    calendar_focus.set_activity(
+    selected_day = CalendarPanel()
+    selected_day.set_activity(
         replay_rows,
         concepts=replay_concepts,
         evidence_by_day=replay_evidence,
         project_name="debrief-core",
     )
-    render_drag_demo(
-        app,
-        calendar_focus,
-        "day:2026-07-08",
-        "04d-calendar-drag-demo.gif",
-        (1180, 720),
-    )
-    render(app, calendar_focus, "04c-calendar-drag-focus.png", (1180, 720), capture_mode="grab")
-    calendar_zoom = CalendarPanel()
-    calendar_zoom.set_activity(
-        replay_rows,
-        concepts=replay_concepts,
-        evidence_by_day=replay_evidence,
-        project_name="debrief-core",
-    )
-    calendar_zoom.resize(1180, 720)
-    calendar_zoom.show()
-    app.processEvents()
-    calendar_zoom._knowledge_tree.zoom_to_node("concept:5")
-    render(app, calendar_zoom, "04g-calendar-semantic-zoom.png", (1180, 720), capture_mode="grab")
-    seedling = CalendarPanel()
-    seedling.set_activity(
+    selected_day._select_day("2026-07-08")
+    render(app, selected_day, "04c-calendar-selected-day.png", (1180, 720), capture_mode="grab")
+    single_day = CalendarPanel()
+    single_day.set_activity(
         replay_rows[:1],
         concepts=replay_concepts[:3],
         evidence_by_day={"2026-07-05": replay_evidence["2026-07-05"]},
         project_name="debrief-core",
     )
-    render(app, seedling, "04h-calendar-seedling.png", (1180, 720), capture_mode="grab")
-    mature_concepts = replay_concepts + [
-        {
-            "id": 100 + index,
-            "name": f"knowledge_{index + 1}",
-            "file_path": ("app.py", "routes.py", "workers.py", "curriculum.py", "evidence.py")[index % 5],
-            "kind": ("function", "call", "async", "class", "import")[index % 5],
-            "status": ("pending", "learning", "mastered")[index % 3],
-        }
-        for index in range(42)
-    ]
-    mature = CalendarPanel()
-    mature.set_activity(
-        replay_rows,
-        concepts=mature_concepts,
-        evidence_by_day=replay_evidence,
-        project_name="debrief-core",
-    )
-    render(app, mature, "04i-calendar-mature-erdtree.png", (1180, 720), capture_mode="grab")
-    immersive_tree = CalendarPanel()
-    immersive_tree.set_activity(
-        replay_rows,
-        concepts=mature_concepts,
-        evidence_by_day=replay_evidence,
-        project_name="debrief-core",
-    )
-    immersive_tree._set_tree_immersive(True)
-    render(
-        app,
-        immersive_tree,
-        "04j-calendar-immersive-tree.png",
-        (1440, 900),
-        capture_mode="grab",
-    )
+    render(app, single_day, "04d-calendar-single-day.png", (1180, 720), capture_mode="grab")
 
     with TemporaryDirectory() as project_dir:
         project = Path(project_dir)
