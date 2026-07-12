@@ -399,6 +399,7 @@ def test_main_window_refreshes_router_when_saved_model_link_changes(monkeypatch,
         cfg.set("teacher_id", "rowan", save=False)
         app.processEvents()
         assert window._chat_panel._teacher_identity.accessibleDescription() == "Rowan，代码教练"
+        assert window._curriculum_view._teacher_cue._teacher_id == "rowan"
         assert len(refreshed) == 1
     finally:
         window.close()

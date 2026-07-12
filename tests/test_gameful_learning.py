@@ -26,6 +26,8 @@ def test_teacher_presence_changes_frequency_not_learning_rules() -> None:
     assert should_teacher_intervene("standard", "lesson_opened")
     assert should_teacher_intervene("active", "answer_submitted")
     assert should_teacher_intervene("quiet", "repairing", support_level=2)
+    assert should_teacher_intervene("quiet", "answer_wrong", support_level=2)
+    assert not should_teacher_intervene("quiet", "answer_wrong", support_level=1)
     assert should_teacher_intervene("quiet", "part_completed")
 
 

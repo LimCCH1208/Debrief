@@ -628,10 +628,15 @@ class CurriculumController:
         if not hasattr(mw._curriculum_view, "show_teacher_event"):
             return
         from ..engine.gameful_learning import should_teacher_intervene
+        from ..engine.teacher_profiles import teacher_event_feedback
 
         presence = str(mw._cfg.get("teacher_presence", "standard")) if getattr(mw, "_cfg", None) else "standard"
         if should_teacher_intervene(presence, event, support_level=support_level):
-            mw._curriculum_view.show_teacher_event(event)
+            teacher_id = str(mw._cfg.get("teacher_id", "mira")) if getattr(mw, "_cfg", None) else "mira"
+            mw._curriculum_view.show_teacher_event(
+                event,
+                teacher_event_feedback(teacher_id, event, support_level=support_level),
+            )
 
     def _sync_game_states(self) -> None:
         mw = self._mw

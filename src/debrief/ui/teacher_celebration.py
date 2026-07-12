@@ -63,7 +63,7 @@ class TeacherCelebrationOverlay(QWidget):
         self._portrait = QPixmap(str(teacher_asset_path(teacher.id)))
         if self.parentWidget() is not None:
             self.setGeometry(self.parentWidget().rect())
-        completion = "整条复盘路线已完成" if self._course_complete else f"Part {self._part} 已完成"
+        completion = "整套课程已完成" if self._course_complete else f"Part {self._part} 已完成"
         self.setAccessibleDescription(f"{completion}，{teacher.name} 正在给予学习鼓励")
         self._animation.stop()
         self.set_progress(0.52 if theme.reduce_motion_enabled() else 0.0)
@@ -164,7 +164,7 @@ class TeacherCelebrationOverlay(QWidget):
             width * (0.86 if compact else 0.40),
             56.0,
         )
-        title = "REPLAY ROUTE / COMPLETE" if self._course_complete else f"PART {self._part:02d} / COMPLETE"
+        title = "COURSE QUEST / COMPLETE" if self._course_complete else f"PART {self._part:02d} / COMPLETE"
         draw_pixel_title(
             painter,
             title_rect,
@@ -181,7 +181,7 @@ class TeacherCelebrationOverlay(QWidget):
         font_family = theme.FONT_UI.split(",")[0].strip(' "')
         painter.setFont(QFont(font_family, 11))
         message = (
-            "整条路线已经接通。现在你能用自己的证据复现这个项目。"
+            "整套课程已经完成。现在你能用自己的证据复现这个项目。"
             if self._course_complete and teacher.id == "mira"
             else "路线完成。你把每个断点都变成了能亲手验证的步骤。"
             if self._course_complete

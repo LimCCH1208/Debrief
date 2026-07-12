@@ -338,7 +338,25 @@ def test_standard_teacher_presence_reacts_to_wrong_answer() -> None:
     controller = CurriculumController(mw)
     controller._show_teacher_event("answer_wrong", support_level=1)
 
-    assert mw._curriculum_view.teacher_events == [("answer_wrong", "")]
+    assert mw._curriculum_view.teacher_events == [
+        ("answer_wrong", "先别改答案。找出哪条证据断了。")
+    ]
+
+
+def test_quiet_teacher_intervenes_only_after_repeated_miss() -> None:
+    from debrief.app.curriculum_controller import CurriculumController
+
+    mw = _DummyMainWindow(home_widget=None)
+    mw._cfg["teacher_presence"] = "quiet"
+    controller = CurriculumController(mw)
+
+    controller._show_teacher_event("answer_wrong", support_level=1)
+    assert mw._curriculum_view.teacher_events == []
+
+    controller._show_teacher_event("answer_wrong", support_level=2)
+    assert mw._curriculum_view.teacher_events == [
+        ("answer_wrong", "先缩小范围。现在只找这一个断点。")
+    ]
 
 
 def test_curriculum_controller_uses_replay_assist_copy() -> None:

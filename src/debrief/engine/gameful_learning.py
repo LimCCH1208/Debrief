@@ -140,7 +140,7 @@ def should_teacher_intervene(
     if event_name in {"part_completed", "repair_completed"}:
         return True
     if mode == "quiet":
-        return event_name == "repairing" and support_level >= 2
+        return event_name in {"repairing", "answer_wrong", "answer_partial"} and support_level >= 2
     if mode == "standard":
         return event_name in {"lesson_opened", "answer_wrong", "answer_partial", "repairing"}
     return event_name in {

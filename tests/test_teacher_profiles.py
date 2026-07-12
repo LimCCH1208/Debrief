@@ -6,6 +6,7 @@ from debrief.engine.teacher_profiles import (
     get_teacher,
     local_grade_feedback,
     teaching_voice_block,
+    teacher_event_feedback,
     teacher_asset_path,
 )
 
@@ -40,6 +41,14 @@ def test_teacher_feedback_is_distinct_and_attributed() -> None:
     assert attributed_feedback("rowan", "答案一致") == "Rowan · 答案一致"
     assert "证据" in checkpoint_feedback("mira", "exercise_correct")
     assert "最小验证" in checkpoint_feedback("rowan", "exercise_partial")
+    assert teacher_event_feedback("mira", "lesson_opened") != teacher_event_feedback(
+        "rowan", "lesson_opened"
+    )
+    assert "证据" in teacher_event_feedback("mira", "lesson_opened")
+    assert "一个动作" in teacher_event_feedback("rowan", "lesson_opened")
+    assert "只找这一个断点" in teacher_event_feedback(
+        "mira", "answer_wrong", support_level=2
+    )
 
 
 def test_teacher_assets_resolve_to_full_resolution_pngs() -> None:

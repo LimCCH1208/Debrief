@@ -341,7 +341,8 @@ def test_teacher_presence_uses_one_shot_motion(monkeypatch) -> None:
         assert cue.uses_event_driven_motion()
         assert not cue.uses_continuous_animation()
         assert cue._animation.state().name == "Running"
-        assert "进度保留" in cue._message
+        assert "入口" in cue._message
+        assert cue.toolTip() == f"Rowan · {cue._message}"
     finally:
         cue.close()
 

@@ -27,7 +27,7 @@ from debrief.data.db import DB
 from debrief.engine import agent_icons
 from debrief.engine.agent_discovery import AgentInfo, AgentProject
 from debrief.engine.curriculum_planner import CodeRef, Curriculum, Exercise, LessonDetail, LessonSpec
-from debrief.engine.teacher_profiles import attributed_feedback
+from debrief.engine.teacher_profiles import attributed_feedback, teacher_event_feedback
 from debrief.ui import theme
 from debrief.ui.agent_discovery_view import AgentDiscoveryView
 from debrief.ui.app_navigation_rail import AppNavigationRail
@@ -35,7 +35,7 @@ from debrief.ui.calendar_panel import CalendarPanel, DaySummaryDialog
 from debrief.ui.chat_panel import ChatPanel
 from debrief.ui.code_panel import CodePanel
 from debrief.ui.concept_panel import ConceptPanel
-from debrief.ui.curriculum_view import CurriculumView
+from debrief.ui.curriculum_view import CurriculumView, _TeacherPresenceCue
 from debrief.ui.drop_zone import DropZone
 from debrief.ui.debt_insight_banner import DebtInsightBanner
 from debrief.ui.explanation_card import ExplanationField
@@ -568,6 +568,20 @@ def main() -> None:
     lesson_action_dock = _LessonActionDock()
     lesson_action_dock.set_checkpoint_progress(1, 2)
     render(app, lesson_action_dock, "02c-lesson-action-dock.png", (680, 112), capture_mode="grab")
+
+    mira_cue = _TeacherPresenceCue("mira")
+    mira_cue.play_event(
+        "answer_wrong",
+        teacher_event_feedback("mira", "answer_wrong", support_level=2),
+    )
+    render(app, mira_cue, "02h-teacher-mira-repair.png", (280, 72), capture_mode="grab")
+
+    rowan_cue = _TeacherPresenceCue("rowan")
+    rowan_cue.play_event(
+        "answer_wrong",
+        teacher_event_feedback("rowan", "answer_wrong", support_level=2),
+    )
+    render(app, rowan_cue, "02i-teacher-rowan-repair.png", (280, 72), capture_mode="grab")
 
     lesson.show_archive_transition()
     lesson._archive_receipt_field._signal.set_animation_phase(0.42)

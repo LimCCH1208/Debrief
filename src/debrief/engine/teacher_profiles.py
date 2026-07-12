@@ -123,6 +123,47 @@ def checkpoint_feedback(
     return lines[teacher.id].get(event_type, "学习证据已经记录。")
 
 
+def teacher_event_feedback(
+    teacher_id: str | None,
+    event: str,
+    *,
+    support_level: int = 0,
+) -> str:
+    """Return compact, event-specific copy for the persistent teacher cue."""
+    teacher = get_teacher(teacher_id)
+    event_name = (event or "").strip().lower()
+    mapped = {
+        "answer_correct": "exercise_correct",
+        "answer_wrong": "exercise_wrong",
+        "answer_partial": "exercise_partial",
+        "repair_completed": "exercise_repaired",
+        "lesson_completed": "lesson_completed",
+    }.get(event_name)
+    if mapped:
+        return checkpoint_feedback(
+            teacher.id,
+            mapped,
+            support_level=max(0, int(support_level)),
+        )
+    lines = {
+        "mira": {
+            "lesson_opened": "先别接受结论。找出它依赖的那条证据。",
+            "answer_submitted": "判断已经送去验证，等实际行为说话。",
+            "repairing": "把被跳过的那一步单独拿出来。",
+            "review_due": "隔了一段时间，再证明一次它仍然成立。",
+            "part_completed": teacher.celebration_line,
+        },
+        "rowan": {
+            "lesson_opened": "先压成一个动作：看当前代码会改变什么。",
+            "answer_submitted": "验证在跑。接下来只看结果和预期的差。",
+            "repairing": "范围已经缩小。下一步只验证一个行为。",
+            "review_due": "先做一次最小验证，再决定需不需要重学。",
+            "part_completed": teacher.celebration_line,
+        },
+    }
+    return lines[teacher.id].get(event_name, "继续沿当前证据往前。")
+
+
 def attributed_feedback(teacher_id: str | None, feedback: str) -> str:
     teacher = get_teacher(teacher_id)
     body = (feedback or "").strip()

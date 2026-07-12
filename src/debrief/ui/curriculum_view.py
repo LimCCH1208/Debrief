@@ -8,7 +8,7 @@ from PySide6.QtCore import (
     QEasingCurve, QPointF, QRectF, QSize, Qt, QTimer, QVariantAnimation, Signal,
 )
 from PySide6.QtGui import (
-    QBrush, QColor, QFont, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap,
+    QBrush, QColor, QFont, QFontMetrics, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap,
 )
 from PySide6.QtWidgets import (
     QFrame, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QPushButton,
@@ -89,19 +89,13 @@ class _TeacherPresenceCue(QFrame):
             self._animation.start()
         teacher = get_teacher(self._teacher_id)
         self.setAccessibleDescription(f"{teacher.name}: {self._message}")
+        self.setToolTip(f"{teacher.name} · {self._message}")
         self.update()
 
     def _default_message(self, event: str) -> str:
-        messages = {
-            "lesson_opened": "先看证据，再下结论。",
-            "answer_submitted": "判断已送去验证。",
-            "answer_correct": "证据对上了。",
-            "answer_wrong": "进度保留，先找断点。",
-            "answer_partial": "只差最后一个证据。",
-            "repair_completed": "这个断点已经修好。",
-            "review_due": "这条记忆到复习时间了。",
-        }
-        return messages.get(event, "继续沿证据往前。")
+        from ..engine.teacher_profiles import teacher_event_feedback
+
+        return teacher_event_feedback(self._teacher_id, event)
 
     def _set_progress(self, value) -> None:
         self._progress = max(0.0, min(1.0, float(value or 0.0)))
@@ -151,10 +145,16 @@ class _TeacherPresenceCue(QFrame):
         font.setPointSize(9)
         painter.setFont(font)
         painter.setPen(QColor(theme.FG_DIM))
+        message_width = max(1, int(rect.width() - 60))
+        visible_message = QFontMetrics(font).elidedText(
+            self._message,
+            Qt.TextElideMode.ElideRight,
+            message_width,
+        )
         painter.drawText(
             QRectF(rect.left() + 55, rect.top() + 23, rect.width() - 60, 25),
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
-            self._message,
+            visible_message,
         )
         painter.end()
 
@@ -2619,6 +2619,9 @@ class CurriculumView(QWidget):
         teacher_id = str(self._config.get("teacher_id", "mira")) if self._config else "mira"
         self._teacher_cue.set_teacher(teacher_id)
         self._teacher_cue.play_event(event, message)
+
+    def set_teacher(self, teacher_id: str) -> None:
+        self._teacher_cue.set_teacher(teacher_id)
 
     def _maybe_show_onboarding(self) -> None:
         from .onboarding_overlay import has_seen, OnboardingOverlay

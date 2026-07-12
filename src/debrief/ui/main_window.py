@@ -554,7 +554,10 @@ class MainWindow(QMainWindow):
 
     def _on_config_changed(self, changed: dict) -> None:
         if "teacher_id" in changed and hasattr(self, "_chat_panel"):
-            self._chat_panel.set_teacher(str(self._cfg.get("teacher_id", "mira")))
+            teacher_id = str(self._cfg.get("teacher_id", "mira"))
+            self._chat_panel.set_teacher(teacher_id)
+            if hasattr(self, "_curriculum_view"):
+                self._curriculum_view.set_teacher(teacher_id)
         if any(k in changed for k in ("provider", "model", "api_key", "api_base", "max_tokens", "temperature")):
             self._router.update_config(self._build_llm_config())
 
