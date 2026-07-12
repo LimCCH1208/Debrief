@@ -2679,7 +2679,16 @@ class CurriculumView(QWidget):
     def set_curriculum(self, curr: Curriculum) -> None:
         self._model_setup_required = False
         replacing_course = self._curriculum is not curr
+        already_rendered = (
+            not replacing_course
+            and len(self._lesson_rows) == len(curr.skeleton)
+            and all(spec.id in self._lesson_rows for spec in curr.skeleton)
+        )
         self._curriculum = curr
+        if already_rendered:
+            self.set_project_context(curr.project_path)
+            self._regen_btn.setEnabled(True)
+            return
         parts = {spec.part for spec in curr.skeleton}
         self._celebrated_parts = {
             part for part in parts
@@ -2695,10 +2704,13 @@ class CurriculumView(QWidget):
         bump_explicit_font_sizes(self, 2)
 
     def set_game_states(self, states: list[dict]) -> None:
-        self._game_states = {
+        next_states = {
             str(row.get("lesson_id") or ""): dict(row)
             for row in states if row.get("lesson_id")
         }
+        if next_states == self._game_states:
+            return
+        self._game_states = next_states
         for lesson_id, row in self._lesson_rows.items():
             state = self._game_states.get(lesson_id)
             if state:

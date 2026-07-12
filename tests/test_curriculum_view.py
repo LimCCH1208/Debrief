@@ -343,6 +343,61 @@ def test_curriculum_sidebar_uses_repair_route_rows(monkeypatch) -> None:
         view.close()
 
 
+def test_setting_same_curriculum_twice_keeps_rendered_route_widgets(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.engine.curriculum_planner import Curriculum, LessonSpec
+    from debrief.ui.curriculum_view import CurriculumView
+
+    app = QApplication.instance() or QApplication([])
+    curriculum = Curriculum(
+        project_id=1,
+        project_path="/tmp/project",
+        generated_at="2026-07-13T00:00:00",
+        skeleton=[LessonSpec(id="lesson-1", title="理解入口", status="current")],
+    )
+    view = CurriculumView()
+    view.set_curriculum(curriculum)
+    first_row = view._lesson_rows["lesson-1"]
+    first_page_widget = view._lesson_page._empty_path_field
+
+    view.set_curriculum(curriculum)
+
+    try:
+        assert view._lesson_rows["lesson-1"] is first_row
+        assert view._lesson_page._empty_path_field is first_page_widget
+    finally:
+        view.close()
+
+
+def test_setting_identical_game_states_does_not_rebuild_course_brief(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.engine.curriculum_planner import Curriculum, LessonSpec
+    from debrief.ui.curriculum_view import CurriculumView
+
+    app = QApplication.instance() or QApplication([])
+    view = CurriculumView()
+    view.set_curriculum(Curriculum(
+        project_id=1,
+        project_path="/tmp/project",
+        generated_at="2026-07-13T00:00:00",
+        skeleton=[LessonSpec(id="lesson-1", title="理解入口", status="current")],
+    ))
+    states = [{"lesson_id": "lesson-1", "state": "available", "micro_goal": "开始"}]
+    view.set_game_states(states)
+    first_page_widget = view._lesson_page._empty_path_field
+
+    view.set_game_states(states)
+
+    try:
+        assert view._lesson_page._empty_path_field is first_page_widget
+    finally:
+        view.close()
+
+
 def test_curriculum_route_reflects_persisted_game_state(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication
