@@ -16,7 +16,13 @@ from PySide6.QtWidgets import (
 )
 
 from ..engine.curriculum_planner import Curriculum, LessonSpec
-from ..engine.gameful_learning import checkpoint_progress, micro_goal_for, teacher_motion_for
+from ..engine.gameful_learning import (
+    checkpoint_progress,
+    current_quest_brief,
+    micro_goal_for,
+    teacher_expression_for,
+    teacher_motion_for,
+)
 from ..engine.teacher_profiles import get_teacher, teacher_asset_path
 from ..core.model_catalog import model_display_name
 from . import theme
@@ -51,22 +57,38 @@ def _exercise_chain_complete(exercises: list) -> bool:
 
 
 class _TeacherPresenceCue(QFrame):
-    """Compact event-driven teacher cue; deliberately has no idle loop."""
+    """Event-driven game dialogue cue; deliberately has no idle loop."""
+
+    _EXPRESSION_LABELS = {
+        "focused": "FOCUS",
+        "calm": "CALM",
+        "thinking": "THINK",
+        "curious": "TRACE",
+        "steady": "STEADY",
+        "bright": "BRIGHT",
+        "proud": "PROUD",
+        "celebrate": "CLEAR",
+    }
 
     def __init__(self, teacher_id: str = "mira", parent=None):
         super().__init__(parent)
         self._teacher_id = get_teacher(teacher_id).id
         self._portrait = QPixmap(str(teacher_asset_path(self._teacher_id)))
         self._motion = "idle"
+        self._expression = "focused" if self._teacher_id == "mira" else "calm"
         self._message = "准备好时，从下一条证据开始。"
         self._progress = 1.0
         self._animation = QVariantAnimation(self)
-        self._animation.setDuration(440)
+        self._animation.setDuration(620)
         self._animation.setEasingCurve(QEasingCurve.Type.OutCubic)
         self._animation.valueChanged.connect(self._set_progress)
-        self.setFixedSize(218, 62)
-        self.setAccessibleName("主导师状态")
+        self.setMinimumSize(300, 76)
+        self.setMaximumSize(340, 76)
+        self.setAccessibleName("主导师对话")
         self.setStyleSheet("background: transparent; border: none;")
+
+    def sizeHint(self) -> QSize:
+        return QSize(314, 76)
 
     def set_teacher(self, teacher_id: str) -> None:
         teacher = get_teacher(teacher_id)
@@ -78,6 +100,7 @@ class _TeacherPresenceCue(QFrame):
 
     def play_event(self, event: str, message: str = "") -> None:
         self._motion = teacher_motion_for(self._teacher_id, event)
+        self._expression = teacher_expression_for(self._teacher_id, event)
         self._message = (message or self._default_message(event)).strip()
         self._animation.stop()
         if theme.reduce_motion_enabled():
@@ -88,7 +111,8 @@ class _TeacherPresenceCue(QFrame):
             self._animation.setEndValue(1.0)
             self._animation.start()
         teacher = get_teacher(self._teacher_id)
-        self.setAccessibleDescription(f"{teacher.name}: {self._message}")
+        expression = self._EXPRESSION_LABELS.get(self._expression, "FOCUS")
+        self.setAccessibleDescription(f"{teacher.name}; {expression}; {self._message}")
         self.setToolTip(f"{teacher.name} · {self._message}")
         self.update()
 
@@ -107,6 +131,12 @@ class _TeacherPresenceCue(QFrame):
     def uses_continuous_animation(self) -> bool:
         return False
 
+    def uses_expression_states(self) -> bool:
+        return True
+
+    def shows_complete_dialogue(self) -> bool:
+        return True
+
     def paintEvent(self, event):  # noqa: N802 - Qt override
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
@@ -115,22 +145,62 @@ class _TeacherPresenceCue(QFrame):
         accent = QColor(teacher.accent)
         pulse = math.sin(self._progress * math.pi)
         direction = -1.0 if self._motion in {"observe", "challenge", "reframe"} else 1.0
-        shift = direction * pulse * 4.0
-        scale = 1.0 + (0.035 * pulse if self._motion in {"challenge", "confirm"} else 0.0)
+        shift = direction * pulse * (6.0 if self._motion in {"reframe", "compress"} else 4.0)
+        lift = -5.0 * pulse if self._motion in {"confirm", "part_complete"} else 0.0
+        scale = 1.0 + (
+            0.065 * pulse
+            if self._motion in {"challenge", "confirm", "part_complete"}
+            else 0.025 * pulse
+        )
+        angle = direction * pulse * (
+            2.4 if self._motion in {"observe", "inspect", "reframe", "compress"} else 0.8
+        )
 
-        line_y = rect.bottom() - 10
-        painter.setPen(QPen(QColor(255, 255, 255, 18), 0.7))
-        painter.drawLine(QPointF(rect.left() + 4, line_y), QPointF(rect.right() - 4, line_y))
-        endpoint = rect.left() + 4 + (rect.width() - 8) * min(1.0, 0.35 + self._progress * 0.65)
+        dialogue = QRectF(rect.left() + 61, rect.top() + 4, rect.width() - 65, rect.height() - 9)
         painter.setPen(Qt.PenStyle.NoPen)
-        marker = QColor(accent)
-        marker.setAlpha(150)
-        painter.setBrush(marker)
-        painter.drawRect(QRectF(endpoint - 1.5, line_y - 1.5, 3, 3))
+        painter.setBrush(QColor(theme.WORKSPACE_PANEL))
+        painter.drawRect(dialogue)
+        field = QLinearGradient(dialogue.topLeft(), dialogue.bottomRight())
+        field.setColorAt(0.0, QColor(255, 255, 255, 8))
+        field.setColorAt(0.55, QColor(accent.red(), accent.green(), accent.blue(), 8))
+        field.setColorAt(1.0, QColor(0, 0, 0, 18))
+        painter.setPen(QPen(QColor(255, 255, 255, 18), 0.7))
+        painter.setBrush(QBrush(field))
+        painter.drawRect(dialogue)
+        pointer = QPainterPath(QPointF(dialogue.left(), dialogue.top() + 24))
+        pointer.lineTo(QPointF(dialogue.left() - 6, dialogue.top() + 29))
+        pointer.lineTo(QPointF(dialogue.left(), dialogue.top() + 34))
+        painter.drawPath(pointer)
 
-        portrait_size = 42.0 * scale
-        portrait = QRectF(rect.left() + 3 + shift, rect.top() + 4 - (portrait_size - 42) / 2, portrait_size, portrait_size)
-        draw_pixmap_cover(painter, portrait, self._portrait)
+        portrait_size = 50.0 * scale
+        portrait = QRectF(
+            rect.left() + 4 + shift,
+            rect.top() + 12 + lift - (portrait_size - 50) / 2,
+            portrait_size,
+            portrait_size,
+        )
+        halo = QColor(accent)
+        halo.setAlpha(18 + int(36 * pulse))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(halo)
+        painter.drawRect(portrait.adjusted(-3, -3, 3, 3))
+        painter.save()
+        painter.translate(portrait.center())
+        painter.rotate(angle)
+        rotated_portrait = QRectF(
+            -portrait.width() / 2,
+            -portrait.height() / 2,
+            portrait.width(),
+            portrait.height(),
+        )
+        vertical_focus = 0.06 if self._expression in {"curious", "thinking"} else 0.12
+        draw_pixmap_cover(
+            painter,
+            rotated_portrait,
+            self._portrait,
+            vertical_focus=vertical_focus,
+        )
+        painter.restore()
         border = QColor(accent)
         border.setAlpha(76 + int(74 * pulse))
         painter.setBrush(Qt.BrushStyle.NoBrush)
@@ -138,23 +208,25 @@ class _TeacherPresenceCue(QFrame):
         painter.drawRect(portrait)
 
         _draw_pixel_text(
-            painter, QPointF(rect.left() + 55, rect.top() + 8),
+            painter, QPointF(dialogue.left() + 10, dialogue.top() + 7),
             teacher.name.upper(), scale=1, color=accent,
         )
-        font = painter.font()
-        font.setPointSize(9)
-        painter.setFont(font)
-        painter.setPen(QColor(theme.FG_DIM))
-        message_width = max(1, int(rect.width() - 60))
-        visible_message = QFontMetrics(font).elidedText(
-            self._message,
-            Qt.TextElideMode.ElideRight,
-            message_width,
+        expression_label = self._EXPRESSION_LABELS.get(self._expression, "FOCUS")
+        _draw_pixel_text(
+            painter,
+            QPointF(dialogue.right() - 50, dialogue.top() + 7),
+            expression_label,
+            scale=1,
+            color=QColor(theme.FG_FAINT),
         )
+        font = painter.font()
+        font.setPointSize(10)
+        painter.setFont(font)
+        painter.setPen(QColor(theme.FG))
         painter.drawText(
-            QRectF(rect.left() + 55, rect.top() + 23, rect.width() - 60, 25),
-            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
-            visible_message,
+            QRectF(dialogue.left() + 10, dialogue.top() + 24, dialogue.width() - 20, 38),
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop | Qt.TextFlag.TextWordWrap,
+            self._message,
         )
         painter.end()
 
@@ -2408,6 +2480,7 @@ class CurriculumView(QWidget):
         self._lesson_page.exercise_submitted.connect(self.exercise_submitted)
         self._lesson_page.lesson_completed.connect(self._on_lesson_completed)
         self._lesson_page.ask_chat.connect(self.ask_chat)
+        self._lesson_page.quest_started.connect(self._open_lesson)
         self._lesson_page.inline_review_submitted.connect(self.inline_review_submitted)
         self._splitter.addWidget(self._lesson_page)
 
@@ -2577,14 +2650,7 @@ class CurriculumView(QWidget):
         self.set_project_context(curr.project_path)
         self._refresh_sidebar()
         if replacing_course or not self._active_lesson_id:
-            first_unfinished = next(
-                (spec for spec in curr.skeleton if spec.status != "completed"),
-                curr.skeleton[0] if curr.skeleton else None,
-            )
-            recommendation = first_unfinished.title if first_unfinished else "课程已完成"
-            self._lesson_page.show_empty_state(
-                f"课程地图已生成，共 {len(curr.skeleton)} 关。推荐从「{recommendation}」开始"
-            )
+            self._show_course_brief()
         self._regen_btn.setEnabled(True)
         # Step 2h.A: 首次进课程页弹引导蒙层
         self._maybe_show_onboarding()
@@ -2603,6 +2669,8 @@ class CurriculumView(QWidget):
                     str(state.get("micro_goal") or ""),
                     int(state.get("support_level") or 0),
                 )
+        if not self._active_lesson_id:
+            self._show_course_brief()
 
     def update_game_state(self, lesson_id: str, state: dict) -> None:
         base = lesson_id.split("#", 1)[0]
@@ -2614,6 +2682,23 @@ class CurriculumView(QWidget):
                 str(state.get("micro_goal") or ""),
                 int(state.get("support_level") or 0),
             )
+        if not self._active_lesson_id:
+            self._show_course_brief()
+
+    def _show_course_brief(self, message: str = "") -> None:
+        if not self._curriculum:
+            return
+        brief = current_quest_brief(self._curriculum.skeleton, self._game_states)
+        if brief is None:
+            self._lesson_page.show_empty_state(
+                "本轮课程已经完成。复习到期后会在这里生成新的迁移关卡。"
+            )
+            return
+        body = message.strip() or (
+            f"这是第 {brief.position} 关，共 {brief.total} 关。"
+            "先理解真实项目中的行为，再用一次练习证明你已经掌握。"
+        )
+        self._lesson_page.show_empty_state(body, brief)
 
     def show_teacher_event(self, event: str, message: str = "") -> None:
         teacher_id = str(self._config.get("teacher_id", "mira")) if self._config else "mira"
@@ -2849,8 +2934,8 @@ class CurriculumView(QWidget):
             return
         game_state = str(self._game_states.get(lesson_id, {}).get("state") or "available")
         if game_state == "locked-risk":
-            self._lesson_page.show_empty_state(
-                f"「{spec.title}」将在前一关完成后解锁。先完成课程地图中高亮的当前关卡"
+            self._show_course_brief(
+                f"「{spec.title}」将在前一关完成后解锁。请先完成当前高亮关卡。"
             )
             return
         self._set_active_lesson(lesson_id)

@@ -23,6 +23,7 @@ from loguru import logger
 from shiboken6 import isValid
 
 from ..engine.curriculum_planner import LessonDetail, LessonSpec
+from ..engine.gameful_learning import CourseQuestBrief
 from . import theme
 from .agent_discovery_view import _PixelLabel, _draw_pixel_text, _pixel_text_size
 from .code_panel import CodeView
@@ -405,6 +406,7 @@ class _LessonCommandButton(QPushButton):
         "ask": 118,
         "archive": 154,
         "assist": 152,
+        "start": 166,
     }
 
     def __init__(self, text: str, *, mode: str = "validate", parent=None):
@@ -428,6 +430,11 @@ class _LessonCommandButton(QPushButton):
         enabled = self.isEnabled()
         engaged = enabled and (self.underMouse() or self.hasFocus() or self.isDown())
         pressed = enabled and self.isDown()
+
+        if self._mode == "start":
+            painter.setPen(QPen(QColor(214, 232, 238, 38 if engaged else 22), 0.72))
+            painter.setBrush(QColor(214, 232, 238, 15 if engaged else 8))
+            painter.drawRect(rect.adjusted(0.5, 0.5, -0.5, -0.5))
 
         if engaged:
             painter.setPen(Qt.PenStyle.NoPen)
@@ -459,7 +466,7 @@ class _LessonCommandButton(QPushButton):
         self._paint_mode_glyph(painter, glyph_center, enabled)
 
         font = painter.font()
-        font.setPointSize(10)
+        font.setPointSize(11 if self._mode == "start" else 10)
         font.setBold(True)
         painter.setFont(font)
         painter.setPen(QColor(theme.FG if enabled else theme.FG_FAINT))
@@ -501,7 +508,7 @@ class _LessonCommandButton(QPushButton):
             painter.drawLine(QPointF(center.x() - 0.5, center.y()), QPointF(center.x() + 4.2, center.y() + 3.8))
             painter.drawPoint(QPointF(center.x() + 4.2, center.y() - 3.8))
             painter.drawPoint(QPointF(center.x() + 4.2, center.y() + 3.8))
-        elif self._mode == "ask":
+        elif self._mode in {"ask", "start"}:
             painter.drawLine(QPointF(center.x() - 4.5, center.y()), QPointF(center.x() + 3.8, center.y()))
             painter.drawLine(QPointF(center.x() + 0.8, center.y() - 3.2), QPointF(center.x() + 4.2, center.y()))
             painter.drawLine(QPointF(center.x() + 0.8, center.y() + 3.2), QPointF(center.x() + 4.2, center.y()))
@@ -3151,8 +3158,12 @@ class _LessonEmptySignal(QWidget):
 class _LessonEmptyPathField(_SourceFieldFrame):
     """Text-backed empty state for the curriculum lesson surface."""
 
-    def __init__(self, message: str, parent=None):
+    start_requested = Signal(str)
+
+    def __init__(self, message: str, quest: CourseQuestBrief | None = None, parent=None):
         super().__init__(parent, fill_alpha=7, frame_alpha=18, signal_alpha=24, corner=0.0)
+        self._quest = quest
+        self.setMinimumHeight(400 if quest else 260)
         self.setObjectName("LessonEmptyPathField")
         self.setAccessibleName("课程关卡地图")
         self.setStyleSheet(
@@ -3167,38 +3178,54 @@ class _LessonEmptyPathField(_SourceFieldFrame):
         top.setContentsMargins(0, 0, 0, 0)
         top.setSpacing(10)
         top.addWidget(_PixelLabel("QUEST MAP", scale=1, color=theme.FG_FAINT), 0)
-        self._status_node = QLabel("课程地图已就绪")
+        status_text = f"当前关卡 {quest.position}/{quest.total}" if quest else "课程地图已就绪"
+        self._status_node = QLabel(status_text)
         self._status_node.setAccessibleName("课程地图状态")
         self._status_node.setStyleSheet(
             f"color: {theme.FG_DIM}; background: transparent; "
             "border: none; border-top: 1px solid rgba(255,255,255,18); "
             "border-bottom: 1px solid rgba(174,231,255,8); "
-            "padding: 4px 8px; font-size: 10px; font-weight: 760;"
+            "padding: 5px 9px; font-size: 11px; font-weight: 760;"
         )
         top.addWidget(self._status_node, 0)
-        self._detail = QLabel("项目记忆 -> 课程关卡 -> 练习验证")
-        self._detail.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 11px;")
+        detail_text = (
+            f"PART {quest.part:02d}  /  QUEST {quest.position:02d}"
+            if quest else "项目记忆 -> 课程关卡 -> 练习验证"
+        )
+        self._detail = QLabel(detail_text)
+        self._detail.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 11px;")
         top.addWidget(self._detail, 0)
         top.addStretch(1)
         root.addLayout(top)
 
-        self._title = QLabel("选择当前关卡开始学习")
+        self._title = QLabel(quest.title if quest else "选择当前关卡开始学习")
         self._title.setWordWrap(True)
         self._title.setStyleSheet(
-            f"color: {theme.FG}; font-size: 22px; font-weight: 650; "
+            f"color: {theme.FG}; font-size: 24px; font-weight: 680; "
             f"font-family: {theme.FONT_UI}; background: transparent;"
         )
         root.addWidget(self._title)
 
         clean_message = (message or "").strip()
-        if clean_message:
+        if quest and clean_message:
+            body = clean_message
+        elif quest:
+            evidence = f"{quest.evidence_count} 处项目证据" if quest.evidence_count else "当前项目上下文"
+            body = f"从{evidence}出发，完成「{quest.micro_goal}」，通过验证后解锁下一关。"
+        elif clean_message:
             stop = "" if clean_message.endswith(("。", "！", "？", ".", "!", "?")) else "。"
-            body = f"{clean_message}{stop}每一关会用项目代码讲清一个目标，并通过练习验证后解锁下一关。"
+            body = (
+                f"{clean_message}{stop}每一关会用项目代码讲清一个目标，"
+                "并通过练习验证后解锁下一关。"
+            )
         else:
-            body = "从左侧课程地图选择当前关卡。每一关会用项目代码讲清一个目标，并通过练习验证后解锁下一关。"
+            body = (
+                "从左侧课程地图选择当前关卡。每一关会用项目代码讲清一个目标，"
+                "并通过练习验证后解锁下一关。"
+            )
         self._body = QLabel(body)
         self._body.setWordWrap(True)
-        self._body.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 13px; line-height: 150%;")
+        self._body.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 14px; line-height: 150%;")
         root.addWidget(self._body)
 
         self._signal = _LessonEmptySignal()
@@ -3207,24 +3234,67 @@ class _LessonEmptyPathField(_SourceFieldFrame):
         rows = QHBoxLayout()
         rows.setContentsMargins(0, 0, 0, 0)
         rows.setSpacing(10)
-        for label, value in (
-            ("地图", "左侧课程关卡"),
-            ("每关", "目标讲解 · 代码证据 · 练习验证"),
-            ("下一步", "选择高亮关卡开始学习"),
-        ):
+        concepts = " / ".join(quest.concepts[:3]) if quest and quest.concepts else "由项目证据生成"
+        rows_data = (
+            (
+                ("位置", f"第 {quest.position} / {quest.total} 关"),
+                ("项目证据", f"{quest.evidence_count} 处" if quest.evidence_count else "生成中"),
+                ("核心概念", concepts),
+                ("预计", f"{quest.estimated_minutes} 分钟"),
+            )
+            if quest else
+            (
+                ("地图", "左侧课程关卡"),
+                ("每关", "目标讲解 · 代码证据 · 练习验证"),
+                ("下一步", "选择高亮关卡开始学习"),
+            )
+        )
+        self._brief_values: dict[str, str] = {}
+        for label, value in rows_data:
+            self._brief_values[label] = value
             item = QVBoxLayout()
             item.setContentsMargins(0, 0, 0, 0)
             item.setSpacing(2)
             key = QLabel(label)
-            key.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 10px; font-weight: 720;")
+            key.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 11px; font-weight: 720;")
             val = QLabel(value)
             val.setWordWrap(True)
-            val.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 11px;")
+            val.setStyleSheet(f"color: {theme.FG}; font-size: 12px;")
             item.addWidget(key)
             item.addWidget(val)
             rows.addLayout(item, 1)
         root.addLayout(rows)
-        self.setAccessibleDescription(self._body.text())
+        if quest:
+            outcome = QLabel(
+                f"通关后  能用项目代码解释「{quest.title}」，并独立验证相关运行结果。"
+            )
+            outcome.setWordWrap(True)
+            outcome.setStyleSheet(
+                f"color: {theme.FG_DIM}; font-size: 13px; "
+                "border-top: 1px solid rgba(255,255,255,10); padding-top: 12px;"
+            )
+            root.addWidget(outcome)
+            root.addStretch(1)
+            action = QHBoxLayout()
+            action.setContentsMargins(0, 6, 0, 0)
+            action.setSpacing(12)
+            self._goal = QLabel(f"当前任务  {quest.micro_goal}")
+            self._goal.setWordWrap(True)
+            self._goal.setStyleSheet(
+                f"color: {theme.FG}; font-size: 13px; font-weight: 650;"
+            )
+            action.addWidget(self._goal, 1)
+            self._start_button = _LessonCommandButton(quest.action_label, mode="start")
+            self._start_button.setAccessibleName(f"{quest.action_label}: {quest.title}")
+            self._start_button.clicked.connect(
+                lambda _checked=False, lesson_id=quest.lesson_id: self.start_requested.emit(lesson_id)
+            )
+            action.addWidget(self._start_button, 0)
+            root.addLayout(action)
+        metrics_description = "; ".join(
+            f"{label}: {value}" for label, value in self._brief_values.items()
+        )
+        self.setAccessibleDescription(f"{self._body.text()}; {metrics_description}")
 
     def uses_source_ports(self) -> bool:
         return True
@@ -3302,6 +3372,7 @@ class LessonPage(QWidget):
     exercise_submitted = Signal(str, str)  # lesson_id, user_answer
     lesson_completed = Signal(str)        # lesson_id
     ask_chat = Signal(str)                # lesson_id
+    quest_started = Signal(str)           # course brief primary action
     # Step 2m: 段落级 inline review — emit 给 CurriculumView → main_window → curriculum_ctrl
     # 参数: lesson_title, lesson_content_md, paragraph_text, question, widget
     inline_review_submitted = Signal(str, str, str, str, object)
@@ -3474,10 +3545,15 @@ class LessonPage(QWidget):
         self._exercise_widgets[index].show_grading_failure(message)
         self._scroll.ensureWidgetVisible(self._exercise_widgets[index], 0, 28)
 
-    def show_empty_state(self, text: str = "从左侧选择一个复盘节点") -> None:
+    def show_empty_state(
+        self,
+        text: str = "从左侧选择一个复盘节点",
+        quest: CourseQuestBrief | None = None,
+    ) -> None:
         self._clear()
         message = text or "从左侧选择一个复盘节点"
-        self._empty_path_field = _LessonEmptyPathField(message)
+        self._empty_path_field = _LessonEmptyPathField(message, quest)
+        self._empty_path_field.start_requested.connect(self.quest_started)
         self._v.addWidget(self._empty_path_field)
         self._v.addStretch(1)
 

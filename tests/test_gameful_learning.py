@@ -1,14 +1,55 @@
 from debrief.engine.gameful_learning import (
     active_checkpoint_index,
     checkpoint_progress,
+    current_quest_brief,
     micro_goal_for,
     normalize_presence,
     should_teacher_intervene,
     state_for_grade,
+    teacher_expression_for,
     teacher_motion_for,
     review_interval_days,
 )
 from debrief.engine.curriculum_planner import Exercise
+
+
+def test_current_quest_brief_uses_persisted_course_state() -> None:
+    from debrief.engine.curriculum_planner import CodeRef, LessonSpec
+
+    lessons = [
+        LessonSpec(id="one", title="入口", status="completed"),
+        LessonSpec(
+            id="two",
+            title="理解异步等待",
+            part=2,
+            concept_refs=["await", "event loop"],
+            user_code_refs=[CodeRef(file="app.py", lines=[2])],
+            estimated_minutes=8,
+            status="current",
+        ),
+        LessonSpec(id="three", title="错误恢复"),
+    ]
+    brief = current_quest_brief(lessons, {
+        "one": {"state": "archived"},
+        "two": {"state": "repairing", "support_level": 2, "micro_goal": "范围已经缩小"},
+        "three": {"state": "locked-risk"},
+    })
+
+    assert brief is not None
+    assert brief.lesson_id == "two"
+    assert brief.position == 2 and brief.total == 3
+    assert brief.title == "理解异步等待"
+    assert brief.concepts == ("await", "event loop")
+    assert brief.evidence_count == 1
+    assert brief.micro_goal == "范围已经缩小"
+    assert brief.action_label == "继续第 2 关"
+
+
+def test_current_quest_brief_returns_none_when_course_is_complete() -> None:
+    from debrief.engine.curriculum_planner import LessonSpec
+
+    lessons = [LessonSpec(id="done", title="完成", status="completed")]
+    assert current_quest_brief(lessons, {"done": {"state": "archived"}}) is None
 
 
 def test_grade_state_and_micro_goal_reduce_scope_after_repeated_misses() -> None:
@@ -24,6 +65,8 @@ def test_teacher_presence_changes_frequency_not_learning_rules() -> None:
     assert normalize_presence("missing") == "standard"
     assert not should_teacher_intervene("quiet", "lesson_opened")
     assert should_teacher_intervene("standard", "lesson_opened")
+    assert should_teacher_intervene("standard", "answer_submitted")
+    assert should_teacher_intervene("standard", "answer_correct")
     assert should_teacher_intervene("active", "answer_submitted")
     assert should_teacher_intervene("quiet", "repairing", support_level=2)
     assert should_teacher_intervene("quiet", "answer_wrong", support_level=2)
@@ -36,6 +79,10 @@ def test_each_teacher_has_distinct_motion_semantics() -> None:
     assert teacher_motion_for("rowan", "lesson_opened") == "inspect"
     assert teacher_motion_for("mira", "answer_wrong") == "reframe"
     assert teacher_motion_for("rowan", "answer_wrong") == "compress"
+    assert teacher_expression_for("mira", "answer_wrong") == "curious"
+    assert teacher_expression_for("rowan", "answer_wrong") == "steady"
+    assert teacher_expression_for("mira", "answer_correct") == "bright"
+    assert teacher_expression_for("rowan", "answer_correct") == "proud"
     assert review_interval_days(1) == 1
     assert review_interval_days(2) == 3
 

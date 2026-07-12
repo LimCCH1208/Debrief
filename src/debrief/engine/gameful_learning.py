@@ -41,6 +41,77 @@ class CheckpointProgress:
         return self.total > 0 and self.resolved == self.total
 
 
+@dataclass(frozen=True)
+class CourseQuestBrief:
+    lesson_id: str
+    title: str
+    position: int
+    total: int
+    part: int
+    estimated_minutes: int
+    concepts: tuple[str, ...]
+    evidence_count: int
+    state: str
+    micro_goal: str
+    action_label: str
+
+
+def current_quest_brief(
+    lessons: list[object] | tuple[object, ...],
+    states: dict[str, dict] | None = None,
+) -> CourseQuestBrief | None:
+    """Select the one actionable course quest from persisted progress."""
+    items = list(lessons or ())
+    if not items:
+        return None
+    by_id = states or {}
+    selected: tuple[int, object, str, dict] | None = None
+    for index, lesson in enumerate(items):
+        lesson_id = str(getattr(lesson, "id", "") or "")
+        row = dict(by_id.get(lesson_id) or {})
+        state = str(row.get("state") or "").strip()
+        if not state:
+            status = str(getattr(lesson, "status", "pending") or "pending")
+            state = "archived" if status == "completed" else "available" if status == "current" else "locked-risk"
+        if state not in {"archived", "locked-risk"}:
+            selected = (index, lesson, state, row)
+            break
+    if selected is None:
+        for index, lesson in enumerate(items):
+            if str(getattr(lesson, "status", "pending") or "pending") != "completed":
+                lesson_id = str(getattr(lesson, "id", "") or "")
+                row = dict(by_id.get(lesson_id) or {})
+                selected = (index, lesson, "available", row)
+                break
+    if selected is None:
+        return None
+
+    index, lesson, state, row = selected
+    lesson_id = str(getattr(lesson, "id", "") or "")
+    support_level = int(row.get("support_level") or 0)
+    goal = micro_goal_for(state, support_level=support_level)
+    micro_goal = str(row.get("micro_goal") or goal.label).strip()
+    if state == "review_due":
+        action_label = f"复习第 {index + 1} 关"
+    elif state == "available":
+        action_label = f"开始第 {index + 1} 关"
+    else:
+        action_label = f"继续第 {index + 1} 关"
+    return CourseQuestBrief(
+        lesson_id=lesson_id,
+        title=str(getattr(lesson, "title", "") or "当前关卡"),
+        position=index + 1,
+        total=len(items),
+        part=max(1, int(getattr(lesson, "part", 1) or 1)),
+        estimated_minutes=max(1, int(getattr(lesson, "estimated_minutes", 5) or 5)),
+        concepts=tuple(str(value) for value in (getattr(lesson, "concept_refs", []) or []) if value),
+        evidence_count=len(getattr(lesson, "user_code_refs", []) or []),
+        state=goal.state,
+        micro_goal=micro_goal,
+        action_label=action_label,
+    )
+
+
 def checkpoint_progress(exercises: list[object] | tuple[object, ...]) -> CheckpointProgress:
     """Return required-checkpoint progress, including generated repair chains."""
     items = list(exercises or ())
@@ -142,7 +213,10 @@ def should_teacher_intervene(
     if mode == "quiet":
         return event_name in {"repairing", "answer_wrong", "answer_partial"} and support_level >= 2
     if mode == "standard":
-        return event_name in {"lesson_opened", "answer_wrong", "answer_partial", "repairing"}
+        return event_name in {
+            "lesson_opened", "answer_submitted", "answer_correct", "answer_wrong",
+            "answer_partial", "repairing", "review_due",
+        }
     return event_name in {
         "lesson_opened", "answer_submitted", "answer_correct", "answer_wrong",
         "answer_partial", "repairing", "review_due",
@@ -162,6 +236,22 @@ def teacher_motion_for(teacher_id: str, event: str) -> str:
     if event_name in {"answer_wrong", "answer_partial", "repairing"}:
         return "reframe" if teacher == "mira" else "compress"
     return shared.get(event_name, "idle")
+
+
+def teacher_expression_for(teacher_id: str, event: str) -> str:
+    teacher = "rowan" if (teacher_id or "").strip().lower() == "rowan" else "mira"
+    event_name = (event or "").strip().lower()
+    if event_name in {"answer_correct", "repair_completed"}:
+        return "proud" if teacher == "rowan" else "bright"
+    if event_name == "part_completed":
+        return "celebrate"
+    if event_name in {"answer_wrong", "answer_partial", "repairing"}:
+        return "steady" if teacher == "rowan" else "curious"
+    if event_name == "answer_submitted":
+        return "thinking"
+    if event_name == "review_due":
+        return "focused"
+    return "focused" if teacher == "mira" else "calm"
 
 
 def review_interval_days(mastery_level: int) -> int:

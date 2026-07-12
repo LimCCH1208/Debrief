@@ -90,7 +90,7 @@ def test_course_map_is_shown_before_lesson_and_locked_quest_cannot_start(monkeyp
 
     assert opened == []
     assert view._active_lesson_id is None
-    assert "课程地图已生成" in view._lesson_page._empty_path_field._body.text()
+    assert "这是第 2 关，共 3 关" in view._lesson_page._empty_path_field._body.text()
 
     view._open_lesson("l3")
     assert opened == []
@@ -98,6 +98,49 @@ def test_course_map_is_shown_before_lesson_and_locked_quest_cannot_start(monkeyp
 
     view._open_lesson("l2")
     assert opened == ["l2"]
+    view.close()
+    app.processEvents()
+
+
+def test_course_map_brief_starts_the_persisted_current_quest(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.curriculum_view import CurriculumView
+
+    app = QApplication.instance() or QApplication([])
+    curriculum = _sample_curriculum()
+    view = CurriculumView()
+    opened: list[str] = []
+    view.lesson_open_requested.connect(opened.append)
+    view.set_curriculum(curriculum)
+    view.set_game_states([
+        {"lesson_id": "l1", "state": "archived", "micro_goal": "保持这条记忆"},
+        {
+            "lesson_id": "l2",
+            "state": "repairing",
+            "support_level": 2,
+            "micro_goal": "范围已经缩小",
+        },
+        {"lesson_id": "l3", "state": "locked-risk", "micro_goal": "完成前一关后解锁"},
+    ])
+
+    brief = view._lesson_page._empty_path_field
+    assert brief._title.text() == "从项目入口理解调用路径"
+    assert brief._status_node.text() == "当前关卡 2/3"
+    assert brief._goal.text() == "当前任务  范围已经缩小"
+    assert brief._start_button.text() == "继续第 2 关"
+    assert brief._brief_values == {
+        "位置": "第 2 / 3 关",
+        "项目证据": "1 处",
+        "核心概念": "main / call graph / import",
+        "预计": "9 分钟",
+    }
+    assert "核心概念: main / call graph / import" in brief.accessibleDescription()
+
+    brief._start_button.click()
+    assert opened == ["l2"]
+    assert view._active_lesson_id == "l2"
     view.close()
     app.processEvents()
 
@@ -338,10 +381,15 @@ def test_teacher_presence_uses_one_shot_motion(monkeypatch) -> None:
     cue.play_event("answer_wrong")
     try:
         assert cue._motion == "compress"
+        assert cue._expression == "steady"
         assert cue.uses_event_driven_motion()
         assert not cue.uses_continuous_animation()
+        assert cue.uses_expression_states()
+        assert cue.shows_complete_dialogue()
+        assert cue.minimumWidth() >= 300
         assert cue._animation.state().name == "Running"
         assert "入口" in cue._message
+        assert "STEADY" in cue.accessibleDescription()
         assert cue.toolTip() == f"Rowan · {cue._message}"
     finally:
         cue.close()

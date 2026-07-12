@@ -608,14 +608,21 @@ def main() -> None:
         "answer_wrong",
         teacher_event_feedback("mira", "answer_wrong", support_level=2),
     )
-    render(app, mira_cue, "02h-teacher-mira-repair.png", (280, 72), capture_mode="grab")
+    render(app, mira_cue, "02h-teacher-mira-repair.png", (340, 84), capture_mode="grab")
 
     rowan_cue = _TeacherPresenceCue("rowan")
     rowan_cue.play_event(
         "answer_wrong",
         teacher_event_feedback("rowan", "answer_wrong", support_level=2),
     )
-    render(app, rowan_cue, "02i-teacher-rowan-repair.png", (280, 72), capture_mode="grab")
+    render(app, rowan_cue, "02i-teacher-rowan-repair.png", (340, 84), capture_mode="grab")
+
+    mira_confirm = _TeacherPresenceCue("mira")
+    mira_confirm.play_event(
+        "answer_correct",
+        teacher_event_feedback("mira", "answer_correct"),
+    )
+    render(app, mira_confirm, "02k-teacher-mira-confirm.png", (340, 84), capture_mode="grab")
 
     lesson.show_archive_transition()
     lesson._archive_receipt_field._signal.set_animation_phase(0.42)
