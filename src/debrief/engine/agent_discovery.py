@@ -178,7 +178,7 @@ def discover_claude_code(icon: Path | None = None) -> AgentInfo:
         decoded = _decode_path(child.name)
         if not decoded or not Path(decoded).exists() or not Path(decoded).is_dir():
             continue  # 文件夹不在了 → 跳过 (不放点不开的项)
-        if _is_generic_root(decoded) or not has_code_files(decoded):
+        if not _is_discoverable_user_project(Path(decoded)):
             continue  # 用户主页/Documents/空文件夹 → 不放
         info.projects.append(AgentProject(
             path=decoded,
@@ -202,7 +202,7 @@ def discover_cursor(icon: Path | None = None) -> AgentInfo:
         decoded = _decode_path(child.name)
         if not decoded or not Path(decoded).exists() or not Path(decoded).is_dir():
             continue
-        if _is_generic_root(decoded) or not has_code_files(decoded):
+        if not _is_discoverable_user_project(Path(decoded)):
             continue
         info.projects.append(AgentProject(
             path=decoded,
@@ -293,7 +293,7 @@ def discover_codex(icon: Path | None = None) -> AgentInfo:
     for cwd, mt in cwds.items():
         if not cwd or not Path(cwd).exists() or not Path(cwd).is_dir():
             continue
-        if _is_generic_root(cwd) or not has_code_files(cwd):
+        if not _is_discoverable_user_project(Path(cwd)):
             continue
         info.projects.append(AgentProject(
             path=cwd,
@@ -554,10 +554,36 @@ def _is_system_temporary_path(path: Path) -> bool:
     except (OSError, ValueError):
         return False
     try:
+        resolved.relative_to(Path.home().resolve())
+        return False
+    except (OSError, ValueError):
+        pass
+    try:
         runtime_temp = Path(tempfile.gettempdir()).resolve()
     except (OSError, ValueError):
         runtime_temp = Path("/private/tmp")
-    return resolved in {Path("/tmp"), Path("/private/tmp"), runtime_temp}
+    for root in {Path("/tmp"), Path("/private/tmp"), Path("/var/tmp"), runtime_temp}:
+        try:
+            resolved.relative_to(root.resolve())
+            return True
+        except (OSError, ValueError):
+            continue
+    return False
+
+
+def _is_discoverable_user_project(path: Path) -> bool:
+    try:
+        resolved = path.expanduser().resolve()
+    except (OSError, ValueError):
+        return False
+    return (
+        resolved.exists()
+        and resolved.is_dir()
+        and not _is_generic_root(str(resolved))
+        and not _is_agent_internal_path(resolved)
+        and not _is_system_temporary_path(resolved)
+        and has_code_files(resolved)
+    )
 
 
 def _is_within_any_root(path: Path, roots: list[Path]) -> bool:
@@ -585,7 +611,7 @@ def _scan_generic_profile_projects(profile: AgentProfile, max_files: int = 260) 
         saw_root = True
         if configured:
             direct = _generic_project_for_path(str(root))
-            if direct is not None:
+            if direct is not None and _is_discoverable_user_project(direct):
                 project_mtimes[str(direct)] = max(project_mtimes.get(str(direct), 0.0), _mtime_float(root))
         for file_path in _iter_memory_files(root, max_files=max_files):
             try:
@@ -956,8 +982,8 @@ def discover_hermes(icon: Path | None = None, max_sessions: int = 150) -> AgentI
             project_path = str(root) if root else ""
             cache[key] = project_path
             cache_dirty = True
-            if not project_path:
-                continue
+        if not project_path:
+            continue
         # 项目仍需通过 has_code_files 检查 (文件夹可能改了)
         if not Path(project_path).exists() or not Path(project_path).is_dir():
             continue
@@ -970,7 +996,7 @@ def discover_hermes(icon: Path | None = None, max_sessions: int = 150) -> AgentI
     if cache_dirty:
         _hermes_save_cache(cache)
     for path, mt in proj_to_mtime.items():
-        if not has_code_files(path):
+        if not _is_discoverable_user_project(Path(path)):
             continue
         info.projects.append(AgentProject(
             path=path,
@@ -1010,7 +1036,7 @@ def discover_vscode(icon: Path | None = None) -> AgentInfo:
         seen.add(path)
         if not Path(path).exists() or not Path(path).is_dir():
             continue
-        if _is_generic_root(path) or not has_code_files(path):
+        if not _is_discoverable_user_project(Path(path)):
             continue
         info.projects.append(AgentProject(
             path=path, name=Path(path).name or path,

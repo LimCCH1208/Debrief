@@ -7,11 +7,12 @@ from debrief.engine.agent_profiles import profile_for_agent
 
 
 def test_generic_agent_discovery_reads_configured_trace_roots(monkeypatch, tmp_path) -> None:
-    project = tmp_path / "qoder-lab"
-    project.mkdir()
+    home = tmp_path / "home"
+    project = home / "Documents" / "qoder-lab"
+    project.mkdir(parents=True)
     (project / "pyproject.toml").write_text("[project]\nname = 'qoder-lab'\n", encoding="utf-8")
 
-    memory = tmp_path / "qoder-memory"
+    memory = home / "qoder-memory"
     log_dir = memory / "logs"
     log_dir.mkdir(parents=True)
     (log_dir / "session.log").write_text(
@@ -20,6 +21,7 @@ def test_generic_agent_discovery_reads_configured_trace_roots(monkeypatch, tmp_p
     )
 
     monkeypatch.setenv("DEBRIEF_AGENT_ROOTS_QODER", str(memory))
+    monkeypatch.setenv("HOME", str(home))
 
     info = agent_discovery.discover_generic_agent(profile_for_agent("qoder"), max_files=12)
 
@@ -86,11 +88,12 @@ def test_market_agent_profiles_expose_generic_memory_roots() -> None:
 
 
 def test_discover_all_adds_future_agent_sources_from_json_config(monkeypatch, tmp_path) -> None:
-    project = tmp_path / "future-agent-lab"
-    project.mkdir()
+    home = tmp_path / "home"
+    project = home / "Documents" / "future-agent-lab"
+    project.mkdir(parents=True)
     (project / "README.md").write_text("# future agent lab\n", encoding="utf-8")
 
-    memory = tmp_path / "future-memory"
+    memory = home / "future-memory"
     memory.mkdir()
     (memory / "workspace.jsonl").write_text(
         json.dumps({"workspace": project.as_uri()}, ensure_ascii=False) + "\n",
@@ -108,6 +111,7 @@ def test_discover_all_adds_future_agent_sources_from_json_config(monkeypatch, tm
             }
         ]),
     )
+    monkeypatch.setenv("HOME", str(home))
     monkeypatch.setattr(agent_discovery, "discover_hermes", lambda icon=None: agent_discovery.AgentInfo("hermes", "Hermes", icon, []))
     monkeypatch.setattr(agent_discovery, "discover_claude_code", lambda icon=None: agent_discovery.AgentInfo("claude_code", "Claude Code", icon, []))
     monkeypatch.setattr(agent_discovery, "discover_cursor", lambda icon=None: agent_discovery.AgentInfo("cursor", "Cursor", icon, []))
@@ -192,3 +196,134 @@ def test_posix_trace_paths_stop_at_json_escaped_newlines() -> None:
     paths = list(agent_discovery._iter_regex_path_candidates(text))
 
     assert paths == ["/Users/demo/one.py", "/Users/demo/two.py"]
+
+
+def test_claude_and_cursor_ignore_their_internal_code_directories(monkeypatch, tmp_path) -> None:
+    home = tmp_path / "home"
+    project = home / "Documents" / "real-project"
+    project.mkdir(parents=True)
+    (project / "app.py").write_text("print('real')\n", encoding="utf-8")
+    monkeypatch.setenv("HOME", str(home))
+
+    cases = (
+        (".claude", agent_discovery.discover_claude_code),
+        (".cursor", agent_discovery.discover_cursor),
+    )
+    for state_dir, discover in cases:
+        internal = home / state_dir / "tooling"
+        internal.mkdir(parents=True)
+        (internal / "worker.py").write_text("print('internal')\n", encoding="utf-8")
+        encoded_root = home / state_dir / "projects"
+        (encoded_root / agent_discovery.encode_project_path(str(project))).mkdir(parents=True)
+        (encoded_root / agent_discovery.encode_project_path(str(internal))).mkdir(parents=True)
+
+        info = discover()
+
+        assert [agent_discovery.Path(item.path).resolve() for item in info.projects] == [
+            project.resolve()
+        ]
+
+
+def test_codex_ignores_internal_cwds_but_keeps_user_project(monkeypatch, tmp_path) -> None:
+    home = tmp_path / "home"
+    project = home / "Documents" / "codex-project"
+    project.mkdir(parents=True)
+    (project / "main.py").write_text("print('real')\n", encoding="utf-8")
+    internal = home / ".codex" / "worktrees" / "internal-project"
+    internal.mkdir(parents=True)
+    (internal / "worker.py").write_text("print('internal')\n", encoding="utf-8")
+    sessions = home / ".codex" / "sessions" / "2026" / "07" / "12"
+    sessions.mkdir(parents=True)
+    for name, cwd in (("real", project), ("internal", internal)):
+        (sessions / f"rollout-{name}.jsonl").write_text(
+            json.dumps({"type": "session_meta", "payload": {"cwd": str(cwd)}}) + "\n",
+            encoding="utf-8",
+        )
+    monkeypatch.setenv("HOME", str(home))
+
+    info = agent_discovery.discover_codex()
+
+    assert [agent_discovery.Path(item.path).resolve() for item in info.projects] == [
+        project.resolve()
+    ]
+
+
+def test_vscode_ignores_internal_workspaces_but_keeps_user_project(monkeypatch, tmp_path) -> None:
+    home = tmp_path / "home"
+    project = home / "Documents" / "vscode-project"
+    project.mkdir(parents=True)
+    (project / "main.py").write_text("print('real')\n", encoding="utf-8")
+    internal = home / "Library" / "Application Support" / "Code" / "cached-project"
+    internal.mkdir(parents=True)
+    (internal / "worker.py").write_text("print('internal')\n", encoding="utf-8")
+    appdata = tmp_path / "appdata"
+    storage = appdata / "Code" / "User" / "globalStorage" / "storage.json"
+    storage.parent.mkdir(parents=True)
+    storage.write_text(
+        json.dumps({
+            "backupWorkspaces": {
+                "folders": [
+                    {"folderUri": project.as_uri()},
+                    {"folderUri": internal.as_uri()},
+                ],
+            },
+        }),
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("APPDATA", str(appdata))
+
+    info = agent_discovery.discover_vscode()
+
+    assert [agent_discovery.Path(item.path).resolve() for item in info.projects] == [
+        project.resolve()
+    ]
+
+
+def test_configured_generic_agent_root_cannot_promote_internal_state(monkeypatch, tmp_path) -> None:
+    home = tmp_path / "home"
+    internal = home / ".qoder" / "runtime-project"
+    internal.mkdir(parents=True)
+    (internal / "main.py").write_text("print('internal')\n", encoding="utf-8")
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("DEBRIEF_AGENT_ROOTS_QODER", str(internal))
+
+    info = agent_discovery.discover_generic_agent(profile_for_agent("qoder"), max_files=10)
+
+    assert info is not None
+    assert info.projects == []
+
+
+def test_system_temporary_filter_rejects_descendants_not_fake_home(monkeypatch, tmp_path) -> None:
+    home = tmp_path / "home"
+    project = home / "Documents" / "project"
+    project.mkdir(parents=True)
+    runtime_temp = tmp_path / "runtime-temp"
+    transient = runtime_temp / "generated-project"
+    transient.mkdir(parents=True)
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setattr(agent_discovery.tempfile, "gettempdir", lambda: str(runtime_temp))
+
+    assert not agent_discovery._is_system_temporary_path(project)
+    assert agent_discovery._is_system_temporary_path(transient)
+
+
+def test_hermes_stale_cache_does_not_promote_empty_path(monkeypatch, tmp_path) -> None:
+    home = tmp_path / "home"
+    session_dir = home / ".hermes" / "sessions"
+    session_dir.mkdir(parents=True)
+    session = session_dir / "session.json"
+    session.write_text(json.dumps({"messages": []}), encoding="utf-8")
+    data_dir = tmp_path / "debrief-data"
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(data_dir))
+    cache_path = agent_discovery._hermes_cache_path()
+    cache_path.parent.mkdir(parents=True, exist_ok=True)
+    cache_path.write_text(
+        json.dumps({str(session): str(home / "missing-project")}),
+        encoding="utf-8",
+    )
+
+    info = agent_discovery.discover_hermes(max_sessions=10)
+
+    assert info.projects == []
