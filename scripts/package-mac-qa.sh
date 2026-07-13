@@ -3,7 +3,8 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
-APP="$PWD/dist/debrief.app"
+DEFAULT_APP="$PWD/dist/debrief.app"
+APP="${DEBRIEF_QA_APP:-$DEFAULT_APP}"
 QA_DIR="$PWD/dist/qa"
 STAGING_DIR="$PWD/build/qa-dmg"
 VERSION="$(awk -F '"' '/^version = / { print $2; exit }' pyproject.toml)"
@@ -25,6 +26,8 @@ fail() {
   || fail "DEBRIEF_BUILD_NUMBER must contain digits and dots"
 
 if [[ "${1:-}" != "--skip-build" ]]; then
+  [[ "$APP" == "$DEFAULT_APP" ]] \
+    || fail "DEBRIEF_QA_APP requires --skip-build"
   DEBRIEF_BUILD_NUMBER="$BUILD_NUMBER" DEBRIEF_TARGET_ARCH=arm64 scripts/build-mac.sh
 fi
 

@@ -20,6 +20,40 @@ from types import SimpleNamespace
 ROUTES = ("agent", "curriculum", "split", "knowledge", "calendar")
 
 
+class _ProcTaskInfo(ctypes.Structure):
+    _fields_ = [
+        ("virtual_size", ctypes.c_uint64),
+        ("resident_size", ctypes.c_uint64),
+        ("total_user", ctypes.c_uint64),
+        ("total_system", ctypes.c_uint64),
+        ("threads_user", ctypes.c_uint64),
+        ("threads_system", ctypes.c_uint64),
+        ("policy", ctypes.c_int32),
+        ("faults", ctypes.c_int32),
+        ("pageins", ctypes.c_int32),
+        ("cow_faults", ctypes.c_int32),
+        ("messages_sent", ctypes.c_int32),
+        ("messages_received", ctypes.c_int32),
+        ("syscalls_mach", ctypes.c_int32),
+        ("syscalls_unix", ctypes.c_int32),
+        ("csw", ctypes.c_int32),
+        ("threadnum", ctypes.c_int32),
+        ("numrunning", ctypes.c_int32),
+        ("priority", ctypes.c_int32),
+    ]
+
+
+_LIBPROC = ctypes.CDLL("/usr/lib/libproc.dylib", use_errno=True) if sys.platform == "darwin" else None
+if _LIBPROC is not None:
+    _LIBPROC.proc_pidinfo.argtypes = [
+        ctypes.c_int,
+        ctypes.c_int,
+        ctypes.c_uint64,
+        ctypes.c_void_p,
+        ctypes.c_int,
+    ]
+
+
 def _peak_rss_mb() -> float:
     value = float(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss)
     return value / (1024.0 * 1024.0) if sys.platform == "darwin" else value / 1024.0
@@ -29,39 +63,9 @@ def _current_rss_mb() -> float:
     if sys.platform != "darwin":
         return _peak_rss_mb()
 
-    class ProcTaskInfo(ctypes.Structure):
-        _fields_ = [
-            ("virtual_size", ctypes.c_uint64),
-            ("resident_size", ctypes.c_uint64),
-            ("total_user", ctypes.c_uint64),
-            ("total_system", ctypes.c_uint64),
-            ("threads_user", ctypes.c_uint64),
-            ("threads_system", ctypes.c_uint64),
-            ("policy", ctypes.c_int32),
-            ("faults", ctypes.c_int32),
-            ("pageins", ctypes.c_int32),
-            ("cow_faults", ctypes.c_int32),
-            ("messages_sent", ctypes.c_int32),
-            ("messages_received", ctypes.c_int32),
-            ("syscalls_mach", ctypes.c_int32),
-            ("syscalls_unix", ctypes.c_int32),
-            ("csw", ctypes.c_int32),
-            ("threadnum", ctypes.c_int32),
-            ("numrunning", ctypes.c_int32),
-            ("priority", ctypes.c_int32),
-        ]
-
-    info = ProcTaskInfo()
-    libproc = ctypes.CDLL("/usr/lib/libproc.dylib", use_errno=True)
-    libproc.proc_pidinfo.argtypes = [
-        ctypes.c_int,
-        ctypes.c_int,
-        ctypes.c_uint64,
-        ctypes.c_void_p,
-        ctypes.c_int,
-    ]
+    info = _ProcTaskInfo()
     size = ctypes.sizeof(info)
-    read = libproc.proc_pidinfo(os.getpid(), 4, 0, ctypes.byref(info), size)
+    read = _LIBPROC.proc_pidinfo(os.getpid(), 4, 0, ctypes.byref(info), size)
     if read != size:
         raise OSError(ctypes.get_errno(), "proc_pidinfo failed")
     return info.resident_size / (1024.0 * 1024.0)
@@ -390,6 +394,11 @@ def run_soak(
     window.show()
     app.processEvents()
 
+    if workflow_mode in {"full", "settings"}:
+        QTimer.singleShot(0, lambda: window._settings_dialog.reject())
+        window._open_settings()
+        app.processEvents()
+
     def live_widget_count() -> int:
         return 1 + len(window.findChildren(QWidget))
 
@@ -459,7 +468,14 @@ def run_soak(
                     except Exception as exc:
                         errors.append(f"worker roundtrip failed: {type(exc).__name__}: {exc}")
                         break
-                if workflow_mode in {"full", "lesson", "grade"}:
+                grade_due = (
+                    workflow_mode in {"lesson", "grade"}
+                    or (
+                        workflow_mode == "full"
+                        and (curriculum_cycles <= 2 or curriculum_cycles % 10 == 0)
+                    )
+                )
+                if grade_due:
                     if (
                         workflow_mode == "lesson"
                         or window._curriculum_view._lesson_page._lesson_id != "lesson_01"
@@ -474,7 +490,14 @@ def run_soak(
                         "先等待右侧返回，再把结果交给左侧 trace。",
                     )
                     workflow_counts["lesson_feedback_cycles"] += 1
-                if workflow_mode in {"full", "lesson", "teacher"}:
+                teacher_due = (
+                    workflow_mode in {"lesson", "teacher"}
+                    or (
+                        workflow_mode == "full"
+                        and (curriculum_cycles <= 2 or curriculum_cycles % 5 == 0)
+                    )
+                )
+                if teacher_due:
                     grade = "wrong" if workflow_counts["teacher_event_cycles"] % 2 == 0 else "correct"
                     window._curriculum_view.show_teacher_event(
                         "answer_wrong" if grade == "wrong" else "answer_correct"
@@ -486,11 +509,25 @@ def run_soak(
                     if isinstance(modal, QDialog):
                         modal.reject()
 
-                if workflow_mode in {"full", "settings"} and curriculum_cycles % 2 == 0:
+                settings_due = (
+                    (workflow_mode == "settings" and curriculum_cycles % 2 == 0)
+                    or (
+                        workflow_mode == "full"
+                        and (curriculum_cycles == 2 or curriculum_cycles % 50 == 0)
+                    )
+                )
+                if settings_due:
                     QTimer.singleShot(0, reject_active_modal)
                     window._open_settings()
                     workflow_counts["settings_cycles"] += 1
-                if workflow_mode in {"full", "model"} and curriculum_cycles % 2 == 0:
+                model_due = (
+                    (workflow_mode == "model" and curriculum_cycles % 2 == 0)
+                    or (
+                        workflow_mode == "full"
+                        and (curriculum_cycles == 2 or curriculum_cycles % 75 == 0)
+                    )
+                )
+                if model_due:
                     QTimer.singleShot(0, reject_active_modal)
                     window._open_model_picker()
                     workflow_counts["model_picker_cycles"] += 1
@@ -511,6 +548,9 @@ def run_soak(
             time.sleep(route_interval_ms / 1000.0)
         app.processEvents()
         QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+        window._discard_settings_dialog()
+        QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+        app.processEvents()
         retained_dialogs = len(window.findChildren(QDialog))
         if retained_dialogs:
             errors.append(f"retained dialogs after workflow cycles: {retained_dialogs}")

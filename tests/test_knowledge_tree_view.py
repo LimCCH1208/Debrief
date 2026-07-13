@@ -90,6 +90,8 @@ def test_knowledge_tree_view_updates_concept_signal(monkeypatch) -> None:
     app = QApplication.instance() or QApplication([])
     view = KnowledgeTreeView()
     view.load_data(DummyMainWindow())
+    first_top_level_item = view._tree.topLevelItem(0)
+    view.load_data(DummyMainWindow())
     view.resize(960, 620)
     view.show()
     app.processEvents()
@@ -120,6 +122,7 @@ def test_knowledge_tree_view_updates_concept_signal(monkeypatch) -> None:
         assert "border: 1px solid" not in view._back_btn.styleSheet()
         assert "#30343B" not in view._back_btn.styleSheet()
         assert "2 个概念" in view._overview.accessibleDescription()
+        assert view._tree.topLevelItem(0) is first_top_level_item
         assert "1 个已固化" in view._overview.accessibleDescription()
         assert "当前焦点" in view._overview.accessibleDescription()
         assert "练后结果" in view._overview.accessibleDescription()

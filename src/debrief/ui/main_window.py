@@ -238,6 +238,7 @@ class MainWindow(QMainWindow):
         self._cfg = config
         self._db = db
         self._router = LLMRouter(self._build_llm_config())
+        self._settings_dialog: SettingsDialog | None = None
         self._cfg.subscribe(self._on_config_changed)
 
         self._project_id: int | None = None
@@ -545,11 +546,21 @@ class MainWindow(QMainWindow):
     # ------------------ 配置 ------------------
 
     def _open_settings(self) -> None:
-        dlg = SettingsDialog(self._cfg, self)
+        if self._settings_dialog is None:
+            self._settings_dialog = SettingsDialog(self._cfg, self)
+        dlg = self._settings_dialog
         try:
             if dlg.exec() == SettingsDialog.DialogCode.Accepted:
                 self._router.update_config(self._build_llm_config())
-        finally:
+                self._discard_settings_dialog()
+        except Exception:
+            self._discard_settings_dialog()
+            raise
+
+    def _discard_settings_dialog(self) -> None:
+        dlg = self._settings_dialog
+        self._settings_dialog = None
+        if dlg is not None:
             dlg.deleteLater()
 
     def _open_model_picker(self) -> None:
@@ -566,6 +577,7 @@ class MainWindow(QMainWindow):
         try:
             if picker.exec() != ModelPickerDialog.DialogCode.Accepted:
                 return
+            self._discard_settings_dialog()
             self._cfg.update(picker.selected_values())
             self._status_label.setText("复盘大模型已更新")
             if resume_course:
@@ -759,6 +771,7 @@ class MainWindow(QMainWindow):
             self._status_label.setText("后台导入正在取消，完成后才能安全退出。请稍候再关闭。")
             event.ignore()
             return
+        self._discard_settings_dialog()
         super().closeEvent(event)
 
     def _show_agent_view(self) -> None:

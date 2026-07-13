@@ -64,3 +64,15 @@ def test_mac_runtime_soak_cycles_real_teaching_workers(monkeypatch, tmp_path) ->
     assert counts["worker_threads"] == counts["worker_roundtrips"] * 4
     assert counts["worker_model_calls"] == counts["worker_roundtrips"] * 4
     assert counts["worker_progress_events"] >= counts["worker_roundtrips"] * 8
+
+
+def test_mac_rss_sampler_reuses_one_libproc_binding() -> None:
+    module = _load_soak_module()
+    libproc = module._LIBPROC
+    info_type = module._ProcTaskInfo
+
+    readings = [module._current_rss_mb() for _ in range(20)]
+
+    assert module._LIBPROC is libproc
+    assert module._ProcTaskInfo is info_type
+    assert all(reading > 0 for reading in readings)

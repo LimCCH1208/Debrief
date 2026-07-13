@@ -2119,6 +2119,7 @@ class CalendarPanel(QWidget):
         self._concepts: list[dict] = []
         self._evidence_by_day: dict[str, list[dict]] = {}
         self._project_name = ""
+        self._activity_snapshot: tuple[list[dict], list[dict], dict[str, list[dict]], str] | None = None
         self._selected_day = ""
         self._ambient_timer = QTimer(self)
         self._ambient_timer.setInterval(118)
@@ -2380,6 +2381,14 @@ class CalendarPanel(QWidget):
         evidence_by_day: dict[str, list[dict]] | None = None,
         project_name: str = "",
     ) -> None:
+        snapshot = (
+            [dict(row) for row in rows],
+            [dict(concept) for concept in (concepts or [])],
+            {day: [dict(item) for item in items] for day, items in (evidence_by_day or {}).items()},
+            project_name.strip(),
+        )
+        if snapshot == self._activity_snapshot:
+            return
         self._rows_by_day = {str(row.get("d") or ""): row for row in rows if row.get("d")}
         self._concepts = list(concepts or [])
         self._evidence_by_day = dict(evidence_by_day or {})
@@ -2443,3 +2452,4 @@ class CalendarPanel(QWidget):
             self._day_focus.hide()
             self._insight.setText("第一次复盘完成后，debrief 会把日期、证据片段和总结状态写入轨迹。")
             self.setAccessibleDescription("暂无复盘轨迹")
+        self._activity_snapshot = snapshot

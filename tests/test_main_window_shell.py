@@ -698,6 +698,42 @@ def test_main_window_reduced_motion_keeps_visual_timers_stopped(monkeypatch, tmp
         window.close()
 
 
+def test_main_window_reuses_cancelled_settings_dialog(monkeypatch, tmp_path) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("DEBRIEF_REDUCE_MOTION", "1")
+    from PySide6.QtCore import QCoreApplication, QEvent, QTimer
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.data.config_store import ConfigManager
+    from debrief.data.db import DB
+    from debrief.ui.main_window import MainWindow
+
+    monkeypatch.setattr(MainWindow, "_refresh_agents", lambda self: None)
+    app = QApplication.instance() or QApplication([])
+    db = DB(tmp_path / "debrief.sqlite3")
+    window = MainWindow(ConfigManager(tmp_path / "config.json"), db)
+    try:
+        QTimer.singleShot(0, lambda: window._settings_dialog.reject())
+        window._open_settings()
+        first = window._settings_dialog
+        assert first is not None
+
+        QTimer.singleShot(0, lambda: window._settings_dialog.reject())
+        window._open_settings()
+        assert window._settings_dialog is first
+
+        QTimer.singleShot(0, lambda: window._settings_dialog.accept())
+        window._open_settings()
+        assert window._settings_dialog is None
+        QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+        app.processEvents()
+    finally:
+        window.close()
+        QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+        app.processEvents()
+        db.close()
+
+
 def test_shell_command_rail_uses_static_lucide_commands() -> None:
     source = (
         Path(__file__).resolve().parents[1] / "src/debrief/ui/shell_command_rail.py"

@@ -90,6 +90,8 @@ def test_local_qa_package_is_explicitly_not_a_release() -> None:
 
     for check in (
         "codesign --verify --deep --strict",
+        "DEBRIEF_QA_APP",
+        "DEBRIEF_QA_APP requires --skip-build",
         "CFBundleIdentifier",
         "CFBundleShortVersionString",
         "CFBundleVersion",

@@ -68,6 +68,14 @@ scripts/package-mac-qa.sh
 最后在 `dist/qa/` 生成 DMG、SHA-256 和 `notarized: false` 清单。该产物不能
 替代 Developer ID 签名和 Apple 公证，只用于发布前本机验证。
 
+已经在独立目录完成构建时，可以在不覆盖 `dist/debrief.app` 的情况下复用同一套
+QA 门禁：
+
+```bash
+DEBRIEF_QA_APP="$PWD/build/qa-dist/debrief.app" \
+DEBRIEF_BUILD_NUMBER=123 scripts/package-mac-qa.sh --skip-build
+```
+
 ## macOS 正式发布
 
 直接分发使用 Developer ID 签名、公证后的 DMG。产品版本只在

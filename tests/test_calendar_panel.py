@@ -183,6 +183,32 @@ def test_calendar_focus_rail_uses_project_evidence_and_opens_selected_day(monkey
         panel.close()
 
 
+def test_calendar_panel_skips_identical_activity_refresh(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.calendar_panel import CalendarPanel
+
+    app = QApplication.instance() or QApplication([])
+    panel = CalendarPanel()
+    calls: list[list[dict]] = []
+    original = panel._heatmap.set_activity
+
+    def record(rows: list[dict]) -> None:
+        calls.append(rows)
+        original(rows)
+
+    panel._heatmap.set_activity = record
+    rows = [{"d": "2026-07-03", "mc": 3, "sc": 2, "has_summary": True}]
+    panel.set_activity(rows, project_name="debrief-core")
+    panel.set_activity(rows, project_name="debrief-core")
+
+    try:
+        assert len(calls) == 1
+    finally:
+        panel.close()
+
+
 def test_calendar_panel_empty_history_uses_replay_trail_state(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     monkeypatch.delenv("DEBRIEF_REDUCE_MOTION", raising=False)

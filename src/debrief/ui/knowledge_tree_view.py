@@ -1590,6 +1590,7 @@ class KnowledgeTreeView(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         self._phase = 0.0
+        self._loaded_rows_snapshot: list[dict] | None = None
         self._timer = QTimer(self)
         self._timer.setInterval(240)
         self._timer.timeout.connect(self._advance_background)
@@ -1801,6 +1802,9 @@ class KnowledgeTreeView(QWidget):
     def load_data(self, main_window) -> None:
         """Load user knowledge rows from MainWindow/DB into the grouped tree."""
         rows = self._read_rows(main_window)
+        snapshot = [dict(row) for row in rows]
+        if snapshot == self._loaded_rows_snapshot:
+            return
         self._tree.clear()
         self._overview.set_metrics(_atlas_metrics(rows))
         if not rows:
@@ -1810,6 +1814,7 @@ class KnowledgeTreeView(QWidget):
             self._overview.set_focus(None)
             self._repair_stage.set_focus(None)
             self._inspector.set_empty("完成一次代码复盘后，概念、来源项目和练习状态会汇入这里。")
+            self._loaded_rows_snapshot = snapshot
             return
         self._empty_ledger.hide()
         self._tree.show()
@@ -1872,6 +1877,7 @@ class KnowledgeTreeView(QWidget):
                     sub_item.addChild(item)
         self._tree.expandToDepth(1)
         self._select_first_concept()
+        self._loaded_rows_snapshot = snapshot
 
     def play_entrance(self) -> None:
         """Reserved animation hook for MainWindow; keep it cheap and reliable."""

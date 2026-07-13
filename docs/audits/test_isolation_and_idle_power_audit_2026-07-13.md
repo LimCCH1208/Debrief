@@ -15,7 +15,7 @@
 
 根因修复位于 `tests/conftest.py`：每个测试自动获得独立临时 HOME 和数据目录，同时
 清除 Keychain 开关以及 OpenAI、Anthropic、DeepSeek、Gemini 等模型密钥环境变量。
-修复后完整 463 项测试通过；真实课程文件的修改时间在测试前后均为 `1783934706`，
+修复后完整 466 项测试通过；真实课程文件的修改时间在测试前后均为 `1783934706`，
 证明回归没有继续写入真实用户状态。
 
 soak 的控件增长统计也改为只观察本轮 MainWindow 的对象树，不再把同一 pytest 进程中
@@ -39,7 +39,7 @@ soak 的控件增长统计也改为只观察本轮 MainWindow 的对象树，不
 
 ## 验证
 
-- `QT_QPA_PLATFORM=offscreen .venv/bin/pytest -q`：463 passed。
+- `QT_QPA_PLATFORM=offscreen .venv/bin/pytest -q`：466 passed。
 - 主窗口、生命周期与 worker 定向回归：26 passed。
 - 性能复测使用独立 arm64 PyInstaller App 和真实数据库的 SQLite 备份副本。
 - 打包 App 恢复真实 `screen-assistant` 课程、扫描 9 家 Agent / 8 个项目并正常退出。
