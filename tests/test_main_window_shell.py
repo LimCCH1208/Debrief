@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 from pathlib import Path
+import threading
+import time
 
 
 def test_main_window_refuses_to_close_until_workers_stop() -> None:
@@ -109,6 +111,41 @@ def test_main_window_shutdown_includes_chat_and_exercise_tasks() -> None:
     assert exercise.stop_requested
     assert chat.wait_calls
     assert exercise.wait_calls
+
+
+def test_main_window_shutdown_stops_a_running_import_qthread(monkeypatch, tmp_path) -> None:
+    from debrief.app import workers
+    from debrief.ui.main_window import MainWindow
+
+    entered_scan = threading.Event()
+    worker = workers.ImportWorker(tmp_path, object())
+
+    def wait_for_interruption(_root):
+        entered_scan.set()
+        while not worker.isInterruptionRequested():
+            time.sleep(0.001)
+        return []
+
+    monkeypatch.setattr(workers.project_scanner, "list_python_files", wait_for_interruption)
+    window = type(
+        "Window",
+        (),
+        {
+            "_agent_scan_worker": None,
+            "_tagline_worker": None,
+            "_import_worker": worker,
+            "_debt_worker": None,
+            "_curriculum_worker": None,
+            "_lesson_workers": {},
+            "_grade_workers": {},
+            "_curriculum_ctrl": type("Controller", (), {"_retry_workers": {}})(),
+        },
+    )()
+
+    worker.start()
+    assert entered_scan.wait(1)
+    assert MainWindow.shutdown_startup_workers(window, wait_ms=1000)
+    assert not worker.isRunning()
 
 
 def test_main_window_mounts_learning_pulse(monkeypatch, tmp_path) -> None:

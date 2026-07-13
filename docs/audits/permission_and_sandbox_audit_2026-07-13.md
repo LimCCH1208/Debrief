@@ -80,7 +80,8 @@ Codex 的仓库沙箱由宿主平台强制执行，项目代码和本次任务�
 ## 验证
 
 - 权限、凭据、路径与打包门禁定向回归已纳入自动化测试。
-- `QT_QPA_PLATFORM=offscreen .venv/bin/pytest -q`：478 passed。
+- `QT_QPA_PLATFORM=offscreen .venv/bin/pytest -q`：479 passed；测试前后真实用户日志
+  元数据不变，隔离测试没有写入用户状态。
 - build 776 的 arm64 App 已通过严格签名校验；本地 QA DMG 通过 SHA-256、CRC、
   只读挂载和镜像内启动验证。隔离复制的真实数据恢复 `project_id=10` 课程路线，
   扫描 9 家 Agent / 8 个项目后按 smoke timer 正常退出。
