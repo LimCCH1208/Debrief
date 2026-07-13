@@ -22,6 +22,14 @@ def test_pyinstaller_uses_pyproject_version_and_build_number() -> None:
     assert '"CFBundleShortVersionString": "0.1.0"' not in source
 
 
+def test_mac_build_derives_bundle_build_number_from_git() -> None:
+    source = (ROOT / "scripts" / "build-mac.sh").read_text(encoding="utf-8")
+
+    assert 'DEBRIEF_BUILD_NUMBER="$(git rev-list --count HEAD)"' in source
+    assert 'export DEBRIEF_BUILD_NUMBER' in source
+    assert "DEBRIEF_BUILD_NUMBER must contain digits and dots" in source
+
+
 def test_runtime_version_matches_release_metadata() -> None:
     metadata = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     main_source = (ROOT / "src" / "debrief" / "__main__.py").read_text(encoding="utf-8")
