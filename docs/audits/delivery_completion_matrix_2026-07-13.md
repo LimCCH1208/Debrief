@@ -17,7 +17,7 @@
 | 双教师陪伴与反馈 | 已验证 | Mira / Rowan 可切换；教学 voice、答题反馈、反差夸赞、支持强度、Part 完成全屏一次性动画及减少动态效果均有测试和截图 | 真实用户偏好与文案留存效果需产品数据验证 |
 | 动态字号与键盘导航 | 已验证 | 五个主页面已应用可读性字号增强；修复控件延迟加载或状态切换后字号退回的问题；完整场景重新渲染无新增裁切；底部主导航可用 `Tab` 聚焦并用左右方向键依次切换五个页面，行为有自动化回归测试 | VoiceOver 的真实朗读语序仍需人工验收 |
 | 性能与进程稳定性 | 长测待复验 | 单实例、退出清理、SQLite 锁恢复、LiteLLM 延迟导入；首次四小时完成 15,024 次路由和 2,404 个教学线程，0 错误、0 widget 增长，但 RSS 增长 150.812 MB，超过 96 MB 门槛；已修复采样器自累积、设置窗重复构建和相同数据页面重建，修复后纯路由 3 分钟 195 次仅增 0.547 MB；全窗环境动画退到后台时停止 | 必须从修复提交重新跑满四小时并通过 96 MB 门槛；真实供应商并发仍待验收 |
-| Apple Silicon Mac 打包 | 已验证 | 已生成 `debrief-0.1.0-767-arm64-local-qa.dmg`；构建前 463 项测试、arm64 PyInstaller 构建、ad-hoc 签名校验、CRC、只读镜像内启动和 SHA-256 均通过；当前源码 466 项测试通过；SHA-256 为 `862e5e239102e2b73aa60af8959bbfd9423b9fc7284bee0d4f6e282e1628bc54` | 当前发行通道只支持 arm64；767 包尚未包含随后完成的长测采样器和重复设置窗口优化，需下一版 QA 包纳入 |
+| Apple Silicon Mac 打包 | 已验证 | 已生成包含长测采样器、设置窗复用与页面数据快照优化的 `debrief-0.1.0-768-arm64-local-qa.dmg`；466 项测试、arm64 PyInstaller 构建、ad-hoc 签名校验、CRC、只读镜像内启动、真实数据课程恢复和 SHA-256 均通过；SHA-256 为 `ab498e696f6f618fe17a17c29903926d25d29f54d72322a134e024dbf35358dc` | 当前发行通道只支持 arm64；正式分发仍需 Developer ID 与 Apple 公证 |
 | Developer ID 签名、公证、DMG | 待外部验收 | 本地 QA 链路已真实生成并校验 DMG，只读挂载后从镜像内启动 App 并正常退出；正式 `scripts/release-mac.sh` 已实现证书预检、Hardened Runtime 与安全时间戳验证、DMG、公证、完整 notary log 零问题校验、staple、Gatekeeper 和 SHA-256 | 当前机器 `security find-identity` 返回 0 个有效身份；需要 Developer ID Application 证书与 Keychain notary profile |
 
 ## 大型项目修复

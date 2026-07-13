@@ -69,12 +69,23 @@ scripts/package-mac-qa.sh
 替代 Developer ID 签名和 Apple 公证，只用于发布前本机验证。
 
 已经在独立目录完成构建时，可以在不覆盖 `dist/debrief.app` 的情况下复用同一套
-QA 门禁：
+QA 门禁。脚本直接读取 App 内的构建号，不需要额外设置临时环境变量：
 
 ```bash
-DEBRIEF_QA_APP="$PWD/build/qa-dist/debrief.app" \
-DEBRIEF_BUILD_NUMBER=123 scripts/package-mac-qa.sh --skip-build
+scripts/package-mac-qa.sh --skip-build "$PWD/build/qa-dist/debrief.app"
 ```
+
+## 权限与自动化边界
+
+日常开发、测试、离屏 UI 验证和本地 QA 打包默认只读写本仓库与 `/tmp`，不需要
+打开 Finder、控制其他 App、扫描受保护目录或关闭宿主沙箱。`package-mac-qa.sh`
+把构建、签名校验、只读挂载、启动冒烟和校验和收敛为一个固定入口，避免每次版本
+变化都产生新的命令授权。
+
+以下边界不能由项目脚本或 Codex 自行批准：Developer ID 与 Apple 公证凭据、用户
+提供的真实模型密钥和计费请求、工作区外受保护数据、GUI 辅助控制，以及破坏性 Git
+或进程操作。遇到这些边界时必须明确说明原因；权限失败不能被当成验证通过。完整
+审计见 `docs/audits/permission_and_sandbox_audit_2026-07-13.md`。
 
 ## macOS 正式发布
 

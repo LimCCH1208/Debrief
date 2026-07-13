@@ -4,14 +4,10 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 DEFAULT_APP="$PWD/dist/debrief.app"
-APP="${DEBRIEF_QA_APP:-$DEFAULT_APP}"
+APP="${2:-${DEBRIEF_QA_APP:-$DEFAULT_APP}}"
 QA_DIR="$PWD/dist/qa"
 STAGING_DIR="$PWD/build/qa-dmg"
 VERSION="$(awk -F '"' '/^version = / { print $2; exit }' pyproject.toml)"
-BUILD_NUMBER="${DEBRIEF_BUILD_NUMBER:-$(git rev-list --count HEAD)}"
-DMG="$QA_DIR/debrief-${VERSION}-${BUILD_NUMBER}-arm64-local-qa.dmg"
-CHECKSUM="$DMG.sha256"
-MANIFEST="$DMG.manifest.json"
 MOUNT_DIR="$PWD/build/qa-dmg-mount"
 
 fail() {
@@ -22,16 +18,27 @@ fail() {
 [[ "$(uname -s)" == "Darwin" ]] || fail "macOS is required"
 [[ "$(uname -m)" == "arm64" ]] || fail "local QA package requires Apple Silicon"
 [[ -n "$VERSION" ]] || fail "project version is missing"
-[[ "$BUILD_NUMBER" =~ ^[0-9]+([.][0-9]+)*$ ]] \
-  || fail "DEBRIEF_BUILD_NUMBER must contain digits and dots"
 
-if [[ "${1:-}" != "--skip-build" ]]; then
+if [[ -n "${1:-}" && "${1:-}" != "--skip-build" ]]; then
+  fail "usage: package-mac-qa.sh [--skip-build [app-path]]"
+elif [[ "${1:-}" != "--skip-build" ]]; then
   [[ "$APP" == "$DEFAULT_APP" ]] \
     || fail "DEBRIEF_QA_APP requires --skip-build"
+  BUILD_NUMBER="${DEBRIEF_BUILD_NUMBER:-$(git rev-list --count HEAD)}"
   DEBRIEF_BUILD_NUMBER="$BUILD_NUMBER" DEBRIEF_TARGET_ARCH=arm64 scripts/build-mac.sh
+elif [[ -n "${3:-}" ]]; then
+  fail "usage: package-mac-qa.sh [--skip-build [app-path]]"
+else
+  [[ -d "$APP" ]] || fail "QA app bundle does not exist: $APP"
+  BUILD_NUMBER="${DEBRIEF_BUILD_NUMBER:-$(plutil -extract CFBundleVersion raw "$APP/Contents/Info.plist")}"
 fi
 
-[[ -d "$APP" ]] || fail "dist/debrief.app was not produced"
+[[ -d "$APP" ]] || fail "QA app bundle does not exist: $APP"
+[[ "$BUILD_NUMBER" =~ ^[0-9]+([.][0-9]+)*$ ]] \
+  || fail "DEBRIEF_BUILD_NUMBER must contain digits and dots"
+DMG="$QA_DIR/debrief-${VERSION}-${BUILD_NUMBER}-arm64-local-qa.dmg"
+CHECKSUM="$DMG.sha256"
+MANIFEST="$DMG.manifest.json"
 codesign --verify --deep --strict "$APP"
 [[ "$(plutil -extract CFBundleIdentifier raw "$APP/Contents/Info.plist")" == "ai.debrief.app" ]] \
   || fail "unexpected bundle identifier"
