@@ -97,6 +97,57 @@ def test_external_model_route_never_calls_deepseek_fast_model(tmp_path, monkeypa
     assert all("deepseek" not in str(event).lower() for event in events)
 
 
+def test_external_model_repairs_invalid_skeleton_on_the_selected_route(
+    tmp_path, monkeypatch,
+) -> None:
+    monkeypatch.setenv("APPDATA", str(tmp_path / "appdata"))
+    project = tmp_path / "claude-repair-lab"
+    project.mkdir()
+    (project / "app.py").write_text("value = 1\n", encoding="utf-8")
+    outputs = [
+        "I will explain first instead of returning JSON.",
+        (
+            '{"lessons":['
+            '{"id":"lesson_01","title":"变量入口","part":1,'
+            '"concept_refs":["variable"],"estimated_minutes":5,'
+            '"user_code_refs":[]}'
+            "]}"
+        ),
+    ]
+
+    class _RepairRouter:
+        config = _FakeConfig(model="anthropic/claude-opus-4-6")
+
+        def __init__(self):
+            self.calls: list[dict] = []
+
+        async def ask_with_messages(self, messages, **kwargs):
+            self.calls.append({"messages": messages, **kwargs})
+            yield outputs.pop(0)
+
+    router = _RepairRouter()
+
+    from debrief.engine.curriculum_planner import generate_skeleton
+
+    curriculum = asyncio.run(
+        generate_skeleton(
+            router,
+            project_id=45,
+            project_path=str(project),
+            concepts=[{"name": "variable", "kind": "syntax"}],
+        )
+    )
+
+    assert curriculum is not None
+    assert outputs == []
+    assert [call["model"] for call in router.calls] == [
+        "anthropic/claude-opus-4-6",
+        "anthropic/claude-opus-4-6",
+    ]
+    assert "所有模型共享的教学契约" in router.calls[1]["messages"][0]["content"]
+    assert "输出不是可解析的 JSON 对象" in router.calls[1]["messages"][1]["content"]
+
+
 def test_external_model_grading_stays_on_selected_provider() -> None:
     from debrief.engine.curriculum_planner import Exercise, grade_exercise
 

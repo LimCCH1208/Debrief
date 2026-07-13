@@ -248,6 +248,58 @@ def test_generation_retries_once_when_first_lesson_cannot_teach(monkeypatch, tmp
     assert any(event["title"] == "教学质量校验未通过，正在自动重做" for event in events)
 
 
+def test_external_model_repairs_invalid_lesson_json_without_switching_provider(
+    monkeypatch, tmp_path,
+) -> None:
+    from debrief.engine.curriculum_planner import (
+        Curriculum,
+        LessonSpec,
+        generate_lesson_detail,
+    )
+
+    project = tmp_path / "project"
+    project.mkdir()
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    responses = ["not-json", json.dumps(_valid_data(), ensure_ascii=False)]
+
+    class _Router:
+        config = SimpleNamespace(model="gemini/gemini-2.5-pro")
+
+        def __init__(self):
+            self.calls: list[dict] = []
+
+        async def ask_with_messages(self, messages, **kwargs):
+            self.calls.append({"messages": messages, **kwargs})
+            yield responses.pop(0)
+
+    router = _Router()
+    curriculum = Curriculum(
+        project_id=2,
+        project_path=str(project),
+        generated_at="2026-07-13T00:00:00",
+        skeleton=[
+            LessonSpec(
+                id="l1",
+                title="等待项目历史",
+                part=1,
+                concept_refs=["await"],
+            )
+        ],
+    )
+
+    detail = asyncio.run(generate_lesson_detail(router, curriculum, "l1"))
+
+    assert detail is not None
+    assert responses == []
+    assert len(router.calls) == 2
+    assert all(call.get("model") is None for call in router.calls)
+    assert all(
+        "本模型的生成风格" in call["messages"][0]["content"]
+        for call in router.calls
+    )
+    assert "输出不是可解析的 JSON 对象" in router.calls[1]["messages"][1]["content"]
+
+
 def test_lesson_worker_reports_teaching_failure_in_user_language() -> None:
     from debrief.app.workers import LessonDetailWorker
 

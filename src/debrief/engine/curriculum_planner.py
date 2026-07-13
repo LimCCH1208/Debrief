@@ -24,6 +24,12 @@ from loguru import logger
 from ..core.llm_router import LLMRouter
 from ..core.model_catalog import model_display_name
 from . import debrief_prompter
+from .teaching_harness import (
+    HarnessReport,
+    assess_payload,
+    build_generation_messages,
+    build_repair_prompt,
+)
 
 
 # =============== 数据结构 ===============
@@ -200,7 +206,7 @@ def lesson_detail_quality_issues(detail: LessonDetail, spec: LessonSpec) -> list
 
 
 CURRICULUM_PROMPT_VERSION = 7  # v7: 去掉数字区间, 改颗粒度铁律 (内容定数量, 每一步够细)
-CURRICULUM_DETAIL_PROMPT_VERSION = 5  # v5: 逐例推理门禁 + 完整生活事件映射
+CURRICULUM_DETAIL_PROMPT_VERSION = 6  # v6: 多模型 Prompt profile + 教学 harness
 
 # Step 2k+: 混合路由 — 不同任务用不同模型
 # - skeleton: 结构化大输出, 不需 reasoning. 用 flash 快 5-6 倍
@@ -637,7 +643,7 @@ async def _try_skeleton_one(
     total_chars = 0
     try:
         async for c in router.ask_with_messages(
-            [{"role": "user", "content": prompt}],
+            build_generation_messages(prompt, model=model, stage="skeleton"),
             model=model,
             temperature=0.5,
             max_tokens=max_tokens,
@@ -669,9 +675,30 @@ async def _try_skeleton_one(
         chars=len(raw),
     )
     data = _extract_json(raw)
-    if not data or "lessons" not in data:
+    if not isinstance(data, dict) or "lessons" not in data:
         return None, raw
     return data, raw
+
+
+def _skeleton_payload_issues(data: dict | None) -> list[str]:
+    if data is None:
+        return []
+    lessons = data.get("lessons")
+    if not isinstance(lessons, list) or not lessons:
+        return ["lessons 必须是非空数组"]
+    issues: list[str] = []
+    for index, lesson in enumerate(lessons, start=1):
+        if not isinstance(lesson, dict):
+            issues.append(f"lesson {index} 不是对象")
+            continue
+        missing = [key for key in ("id", "title", "part") if not lesson.get(key)]
+        if missing:
+            issues.append(f"lesson {index} 缺少: {', '.join(missing)}")
+        if not isinstance(lesson.get("concept_refs", []), list):
+            issues.append(f"lesson {index} 的 concept_refs 不是数组")
+        if not isinstance(lesson.get("user_code_refs", []), list):
+            issues.append(f"lesson {index} 的 user_code_refs 不是数组")
+    return issues
 
 
 async def generate_skeleton(
@@ -718,28 +745,49 @@ async def generate_skeleton(
 
     primary_model = _fast_model_for(router)
     data, raw = await _try_skeleton_one(router, prompt, primary_model, 16000, progress)
-    if data is None:
+    report = assess_payload(
+        data,
+        model=primary_model,
+        stage="skeleton",
+        required_keys=("lessons",),
+        semantic_issues=_skeleton_payload_issues(data),
+    )
+    if not report.passed:
         _dump_raw_for_debug("skeleton_primary", primary_model, raw)
-        if primary_model == router.config.model:
-            logger.error("selected model returned invalid skeleton JSON ({} chars)", len(raw))
-            return None
-        logger.warning("skeleton fast model returned invalid JSON ({} chars), fallback to {}",
-                       len(raw), router.config.model)
-        fallback_name = model_display_name(router.config.model)
+        retry_model = str(router.config.model or primary_model)
+        retry_prompt = build_repair_prompt(
+            prompt,
+            HarnessReport(
+                stage=report.stage,
+                model=retry_model,
+                family=report.family,
+                issues=report.issues,
+            ),
+        )
+        fallback_name = model_display_name(retry_model)
         _emit_progress(
             progress,
             task="skeleton",
             active_index=1,
-            title=f"正在切换 {fallback_name}",
-            message=f"快速模型输出未通过 JSON 校验，改用 {fallback_name} 重试。",
-            model=router.config.model,
+            title=f"正在用 {fallback_name} 修复课程地图",
+            message="；".join(report.issues[:3]),
+            model=retry_model,
         )
-        data, raw2 = await _try_skeleton_one(router, prompt, router.config.model, 16000, progress)
-        if data is None:
-            _dump_raw_for_debug("skeleton_pro_fallback", router.config.model, raw2)
-            logger.error("skeleton 两次 LLM 调用都拿不到合法 JSON, raw 已 dump")
+        data, raw2 = await _try_skeleton_one(
+            router, retry_prompt, retry_model, 16000, progress,
+        )
+        retry_report = assess_payload(
+            data,
+            model=retry_model,
+            stage="skeleton",
+            required_keys=("lessons",),
+            semantic_issues=_skeleton_payload_issues(data),
+        )
+        if not retry_report.passed:
+            _dump_raw_for_debug("skeleton_repair", retry_model, raw2)
+            logger.error("skeleton harness 两次验收均失败: {}", "; ".join(retry_report.issues))
             return None
-        logger.info("skeleton fallback 成功: 用 {} 取得 JSON", router.config.model)
+        logger.info("skeleton harness 修复成功: {}", retry_model)
 
     skeleton: list[LessonSpec] = []
     for i, l in enumerate(data["lessons"]):
@@ -824,7 +872,7 @@ async def _request_lesson_detail_json(
     lesson_id: str,
     lesson_title: str,
     attempt: int,
-) -> dict | None:
+) -> tuple[dict | None, str]:
     action = "重新生成" if attempt > 1 else "生成"
     _emit_progress(
         progress,
@@ -839,7 +887,11 @@ async def _request_lesson_detail_json(
     total_chars = 0
     try:
         async for chunk in router.ask_with_messages(
-            [{"role": "user", "content": user_message}],
+            build_generation_messages(
+                user_message,
+                model=str(router.config.model or ""),
+                stage="lesson_detail",
+            ),
             temperature=0.5,
             max_tokens=8000,
             json_mode=True,
@@ -859,7 +911,7 @@ async def _request_lesson_detail_json(
                 )
     except Exception as exc:
         logger.exception("generate_lesson_detail LLM 失败: {}", exc)
-        return None
+        return None, ""
 
     raw = "".join(chunks)
     _emit_progress(
@@ -873,10 +925,10 @@ async def _request_lesson_detail_json(
         lesson_id=lesson_id,
     )
     data = _extract_json(raw)
-    if not data:
+    if not isinstance(data, dict) or not data:
         logger.warning("lesson detail 拿不到 JSON: {!r}", raw[:300])
-        return None
-    return data
+        return None, raw
+    return data, raw
 
 
 async def generate_lesson_detail(
@@ -973,7 +1025,7 @@ async def generate_lesson_detail(
     )
 
     display_model = model_display_name(router.config.model)
-    data = await _request_lesson_detail_json(
+    data, _raw = await _request_lesson_detail_json(
         router,
         user_msg,
         progress=progress,
@@ -982,11 +1034,17 @@ async def generate_lesson_detail(
         lesson_title=spec.title,
         attempt=1,
     )
-    if not data:
-        return None
-    detail = _lesson_detail_from_data(data)
-    issues = lesson_detail_quality_issues(detail, spec)
-    if issues:
+    detail = _lesson_detail_from_data(data or {})
+    semantic_issues = lesson_detail_quality_issues(detail, spec) if data else []
+    report = assess_payload(
+        data,
+        model=str(router.config.model or ""),
+        stage="lesson_detail",
+        required_keys=("content_md", "exercises"),
+        semantic_issues=semantic_issues,
+    )
+    if not report.passed:
+        issues = list(report.issues)
         logger.warning("lesson {} 教学质量未达标，自动重做: {}", lesson_id, "; ".join(issues))
         _emit_progress(
             progress,
@@ -997,13 +1055,8 @@ async def generate_lesson_detail(
             model=router.config.model,
             lesson_id=lesson_id,
         )
-        retry_message = (
-            user_msg
-            + "\n\n【上一次输出未通过 debrief 教学质量门禁】\n"
-            + "\n".join(f"- {issue}" for issue in issues)
-            + "\n请严格按原 JSON 格式从头重做，不要解释门禁。"
-        )
-        repaired_data = await _request_lesson_detail_json(
+        retry_message = build_repair_prompt(user_msg, report)
+        repaired_data, _repaired_raw = await _request_lesson_detail_json(
             router,
             retry_message,
             progress=progress,
@@ -1012,12 +1065,22 @@ async def generate_lesson_detail(
             lesson_title=spec.title,
             attempt=2,
         )
-        if not repaired_data:
-            return None
-        detail = _lesson_detail_from_data(repaired_data)
-        issues = lesson_detail_quality_issues(detail, spec)
-        if issues:
-            logger.warning("lesson {} 自动重做后仍未达标: {}", lesson_id, "; ".join(issues))
+        detail = _lesson_detail_from_data(repaired_data or {})
+        repaired_report = assess_payload(
+            repaired_data,
+            model=str(router.config.model or ""),
+            stage="lesson_detail",
+            required_keys=("content_md", "exercises"),
+            semantic_issues=(
+                lesson_detail_quality_issues(detail, spec) if repaired_data else []
+            ),
+        )
+        if not repaired_report.passed:
+            logger.warning(
+                "lesson {} 自动重做后仍未达标: {}",
+                lesson_id,
+                "; ".join(repaired_report.issues),
+            )
             return None
 
     curriculum.details[lesson_id] = detail
