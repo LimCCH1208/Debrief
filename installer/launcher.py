@@ -59,6 +59,12 @@ def _write_crash_log() -> None:
 
 def _safe_main() -> int:
     try:
+        if len(sys.argv) == 2 and sys.argv[1] == "--exercise-sandbox-smoke":
+            from debrief.engine.exercise_sandbox import run_packaged_sandbox_smoke
+            return run_packaged_sandbox_smoke()
+        if len(sys.argv) == 3 and sys.argv[1] == "--exercise-worker":
+            from debrief.engine.exercise_sandbox import run_worker_file
+            return run_worker_file(sys.argv[2])
         from debrief.__main__ import main
         return main()
     except SystemExit:

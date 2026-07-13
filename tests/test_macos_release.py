@@ -48,6 +48,8 @@ def test_release_script_contains_every_distribution_gate() -> None:
         "codesign --verify --deep --strict",
         "release app is missing hardened runtime",
         "release app is missing a secure signing timestamp",
+        "--exercise-sandbox-smoke",
+        "packaged exercise sandbox smoke failed",
         "require_command diskutil",
         "diskutil image create from",
         "hdiutil verify",

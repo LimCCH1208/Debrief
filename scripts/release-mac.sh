@@ -70,6 +70,8 @@ printf '%s\n' "$SIGN_INFO" | grep -E '^Timestamp=' >/dev/null \
   || fail "release app is missing a secure signing timestamp"
 codesign -d --entitlements :- "$APP" 2>&1 | grep -F "com.apple.security.get-task-allow" >/dev/null \
   && fail "release app must not include get-task-allow"
+"$APP/Contents/MacOS/debrief" --exercise-sandbox-smoke \
+  || fail "packaged exercise sandbox smoke failed"
 
 mkdir -p "$RELEASE_DIR"
 rm -rf "$STAGING_DIR"

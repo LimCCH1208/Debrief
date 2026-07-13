@@ -1,0 +1,286 @@
+"""Restricted runner for short beginner Python exercises.
+
+The UI process never executes learner code itself. On macOS the child is
+started through ``sandbox-exec`` with no network access and no filesystem
+access outside a private temporary directory plus the Python runtime.
+"""
+from __future__ import annotations
+
+import ast
+import json
+import os
+import platform
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+from dataclasses import dataclass
+from pathlib import Path
+
+
+_MAX_CODE_BYTES = 64 * 1024
+_MAX_OUTPUT_BYTES = 64 * 1024
+_ALLOWED_IMPORTS = {
+    "collections", "datetime", "decimal", "fractions", "functools", "itertools",
+    "json", "math", "random", "re", "statistics", "string",
+}
+_BLOCKED_CALLS = {
+    "__import__", "breakpoint", "compile", "delattr", "dir", "eval", "exec",
+    "getattr", "globals", "help", "input", "locals", "memoryview", "open",
+    "setattr", "vars",
+}
+
+
+class ExerciseSandboxUnavailable(RuntimeError):
+    """Raised when the current platform cannot provide an OS sandbox."""
+
+
+@dataclass(frozen=True)
+class ExerciseRunResult:
+    exit_code: int
+    stdout: str
+    stderr: str
+    elapsed_ms: int
+
+
+def validate_exercise_code(code: str) -> str | None:
+    """Return a user-facing blocked capability, or ``None`` when accepted.
+
+    This validator is defense in depth. The macOS sandbox remains the actual
+    security boundary; AST checks keep obviously unsafe code out of the child.
+    """
+    if len(code.encode("utf-8")) > _MAX_CODE_BYTES:
+        return "代码长度超过 64 KB"
+    try:
+        tree = ast.parse(code)
+    except SyntaxError:
+        return None
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.Import, ast.ImportFrom)):
+            names = (
+                [alias.name for alias in node.names]
+                if isinstance(node, ast.Import)
+                else [node.module or ""]
+            )
+            for name in names:
+                root = name.split(".", 1)[0]
+                if root not in _ALLOWED_IMPORTS:
+                    return root or "动态导入"
+        elif isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
+            if node.func.id in _BLOCKED_CALLS:
+                return node.func.id
+        elif isinstance(node, ast.Attribute) and node.attr.startswith("_"):
+            return node.attr
+        elif isinstance(node, ast.Name) and node.id.startswith("__"):
+            return node.id
+    return None
+
+
+def _sbpl_literal(value: str | Path) -> str:
+    return json.dumps(str(value), ensure_ascii=True)
+
+
+def _app_bundle_root(executable: Path) -> Path | None:
+    for candidate in (executable, *executable.parents):
+        if candidate.suffix == ".app":
+            return candidate
+    return None
+
+
+def macos_sandbox_profile(executable: Path, work_dir: Path) -> str:
+    """Build the narrow Seatbelt profile used by the exercise child."""
+    executable = executable.resolve()
+    work_dir = work_dir.resolve()
+    read_roots = [
+        Path("/System"), Path("/usr"), Path("/Library"), Path("/private/etc"),
+        work_dir,
+    ]
+    bundle_root = _app_bundle_root(executable)
+    if bundle_root is not None:
+        read_roots.append(bundle_root)
+    else:
+        read_roots.extend((Path(sys.prefix).resolve(), Path(__file__).resolve().parents[3]))
+
+    unique_roots = list(dict.fromkeys(str(path) for path in read_roots))
+    read_rules = "\n".join(f"    (subpath {_sbpl_literal(path)})" for path in unique_roots)
+    executable_rules = {_sbpl_literal(executable), _sbpl_literal(Path(sys.executable))}
+    process_rules = "\n".join(f"    (literal {path})" for path in sorted(executable_rules))
+    return f"""(version 1)
+(deny default)
+(allow process-exec
+{process_rules})
+(allow file-read*
+{read_rules}
+    (literal \"/dev/null\")
+    (literal \"/dev/urandom\"))
+(allow file-write* (subpath {_sbpl_literal(work_dir)}))
+(allow sysctl-read)
+(allow mach-lookup)
+(allow signal (target self))
+"""
+
+
+def build_exercise_command(script_path: Path, work_dir: Path) -> list[str]:
+    """Return the platform command for the isolated worker, failing closed."""
+    executable = Path(sys.executable)
+    if getattr(sys, "frozen", False):
+        worker = [str(executable), "--exercise-worker", str(script_path)]
+    else:
+        worker = [
+            str(executable), "-I", "-m", "debrief.engine.exercise_sandbox",
+            "--worker", str(script_path),
+        ]
+
+    if platform.system().lower() != "darwin":
+        raise ExerciseSandboxUnavailable("当前系统暂不支持安全的练习运行环境")
+    sandbox_exec = Path("/usr/bin/sandbox-exec")
+    if not sandbox_exec.is_file():
+        raise ExerciseSandboxUnavailable("macOS 练习沙箱不可用")
+    profile = macos_sandbox_profile(executable, work_dir)
+    return [str(sandbox_exec), "-p", profile, *worker]
+
+
+def _worker_environment(work_dir: Path) -> dict[str, str]:
+    env = {
+        "HOME": str(work_dir),
+        "TMPDIR": str(work_dir),
+        "PATH": "/usr/bin:/bin",
+        "PYTHONDONTWRITEBYTECODE": "1",
+        "PYTHONIOENCODING": "utf-8",
+        "LANG": "en_US.UTF-8",
+    }
+    for key in ("_PYI_ARCHIVE_FILE", "_PYI_APPLICATION_HOME_DIR", "DYLD_LIBRARY_PATH"):
+        value = os.environ.get(key)
+        if value:
+            env[key] = value
+    return env
+
+
+def _read_limited(path: Path) -> str:
+    size = path.stat().st_size if path.exists() else 0
+    data = path.read_bytes()[:_MAX_OUTPUT_BYTES] if path.exists() else b""
+    text = data.decode("utf-8", errors="replace")
+    if size >= _MAX_OUTPUT_BYTES:
+        text += "\n[输出超过 64 KB，已截断]"
+    return text
+
+
+def run_exercise_code(code: str, timeout: float = 5.0) -> ExerciseRunResult:
+    """Run accepted code in a private child and return bounded output."""
+    blocked = validate_exercise_code(code)
+    if blocked:
+        return ExerciseRunResult(126, "", f"练习沙箱拦截: {blocked}", 0)
+    started = time.monotonic()
+    with tempfile.TemporaryDirectory(prefix="debrief-exercise-") as raw_dir:
+        work_dir = Path(raw_dir)
+        if os.name != "nt":
+            work_dir.chmod(0o700)
+        script_path = work_dir / "exercise.py"
+        stdout_path = work_dir / "stdout.txt"
+        stderr_path = work_dir / "stderr.txt"
+        script_path.write_text(code, encoding="utf-8")
+        if os.name != "nt":
+            script_path.chmod(0o600)
+        try:
+            command = build_exercise_command(script_path, work_dir)
+        except ExerciseSandboxUnavailable as exc:
+            elapsed = int((time.monotonic() - started) * 1000)
+            return ExerciseRunResult(125, "", str(exc), elapsed)
+
+        try:
+            with stdout_path.open("wb") as stdout_file, stderr_path.open("wb") as stderr_file:
+                completed = subprocess.run(
+                    command,
+                    cwd=work_dir,
+                    env=_worker_environment(work_dir),
+                    stdin=subprocess.DEVNULL,
+                    stdout=stdout_file,
+                    stderr=stderr_file,
+                    timeout=timeout + 1.0,
+                    check=False,
+                )
+            exit_code = completed.returncode
+        except subprocess.TimeoutExpired:
+            exit_code = -1
+            stderr_path.write_text(f"超过 {timeout}s 超时, 已终止", encoding="utf-8")
+        except OSError as exc:
+            exit_code = 125
+            stderr_path.write_text(f"练习沙箱启动失败: {exc}", encoding="utf-8")
+
+        elapsed = int((time.monotonic() - started) * 1000)
+        stdout = _read_limited(stdout_path)
+        stderr = _read_limited(stderr_path)
+        if exit_code == 71 and stderr.startswith("sandbox-exec:"):
+            exit_code = 125
+        if exit_code == -signal.SIGXFSZ and not stderr:
+            stderr = "输出超过 64 KB，练习已终止"
+        return ExerciseRunResult(exit_code, stdout, stderr, elapsed)
+
+
+def _install_worker_limits() -> None:
+    if os.name == "nt":
+        return
+    import resource
+
+    limits = (
+        (resource.RLIMIT_CORE, 0),
+        (resource.RLIMIT_CPU, 5),
+        (resource.RLIMIT_FSIZE, _MAX_OUTPUT_BYTES),
+        (resource.RLIMIT_NOFILE, 32),
+    )
+    if hasattr(resource, "RLIMIT_NPROC"):
+        limits += ((resource.RLIMIT_NPROC, 0),)
+    if hasattr(resource, "RLIMIT_AS"):
+        limits += ((resource.RLIMIT_AS, 768 * 1024 * 1024),)
+    for kind, value in limits:
+        try:
+            resource.setrlimit(kind, (value, value))
+        except (OSError, ValueError):
+            pass
+
+
+def run_worker_file(script_path: str | Path) -> int:
+    """Internal child entry used by both source and PyInstaller builds."""
+    path = Path(script_path)
+    try:
+        code = path.read_text(encoding="utf-8")
+    except OSError as exc:
+        print(f"无法读取练习代码: {exc}", file=sys.stderr)
+        return 126
+    blocked = validate_exercise_code(code)
+    if blocked:
+        print(f"练习沙箱拦截: {blocked}", file=sys.stderr)
+        return 126
+    _install_worker_limits()
+    os.chdir(path.parent)
+    try:
+        compiled = compile(code, str(path), "exec")
+        exec(compiled, {"__name__": "__main__", "__file__": str(path)})
+    except SystemExit as exc:
+        return int(exc.code) if isinstance(exc.code, int) else 1
+    except BaseException:
+        import traceback
+
+        traceback.print_exc()
+        return 1
+    return 0
+
+
+def run_packaged_sandbox_smoke() -> int:
+    """Release gate: prove the frozen app can execute inside Seatbelt."""
+    result = run_exercise_code("import math\nprint(int(math.sqrt(144)))\n", timeout=2.0)
+    if result.exit_code == 0 and result.stdout.strip() == "12" and not result.stderr:
+        print("exercise sandbox smoke passed")
+        return 0
+    print(
+        f"exercise sandbox smoke failed: exit={result.exit_code} stderr={result.stderr.strip()}",
+        file=sys.stderr,
+    )
+    return 1
+
+
+if __name__ == "__main__":
+    if len(sys.argv) == 3 and sys.argv[1] == "--worker":
+        raise SystemExit(run_worker_file(sys.argv[2]))
+    raise SystemExit("exercise sandbox is an internal worker")

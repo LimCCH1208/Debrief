@@ -7,7 +7,26 @@ from debrief.ui.exercise_panel import safety_check
 
 def test_safety_check_blocks_dangerous_tokens() -> None:
     assert safety_check("import subprocess\n") == "subprocess"
+    assert safety_check("from pathlib import Path\n") == "pathlib"
+    assert safety_check("getattr(object, 'x')\n") == "getattr"
     assert safety_check("print('ok')") is None
+
+
+def test_run_worker_reports_runtime_setup_failure(monkeypatch) -> None:
+    from debrief.ui import exercise_panel
+
+    monkeypatch.setattr(
+        exercise_panel,
+        "run_exercise_code",
+        lambda _code, timeout: (_ for _ in ()).throw(OSError("disk unavailable")),
+    )
+    worker = exercise_panel._RunWorker("print('ok')")
+    results: list[tuple[int, str, str, int]] = []
+    worker.finished.connect(lambda *args: results.append(args))
+
+    worker.run()
+
+    assert results == [(-2, "", "练习运行环境异常: disk unavailable", 0)]
 
 
 def test_exercise_panel_updates_verification_states(monkeypatch) -> None:
@@ -63,7 +82,7 @@ def test_exercise_panel_updates_verification_states(monkeypatch) -> None:
         assert panel._header.uses_quiet_practice_workspace()
         assert panel._header.uses_calm_practice_console()
         assert panel._runtime_contract.accessibleName() == "练习运行协议"
-        assert panel._runtime_contract.text() == "PYTHON -I / 5S / OFFLINE"
+        assert panel._runtime_contract.text() == "PYTHON / 5S / OFFLINE"
         assert panel._run_state_node.accessibleName() == "练习运行状态源节点"
         assert panel._output_state_node.accessibleName() == "练习输出状态源节点"
         assert isinstance(panel._output, _PracticeOutputLedger)
@@ -169,6 +188,13 @@ def test_exercise_panel_updates_verification_states(monkeypatch) -> None:
         assert "[stderr]" in panel._output.toPlainText()
         assert "boom" in panel._output.toPlainText()
         assert panel._sandbox_bench.accessibleDescription() == "练习验证台运行未通过"
+
+        panel._on_done(125, "", "macOS 练习沙箱不可用", 12)
+        assert panel._run_state_node.text() == "已停止"
+        assert panel._output_state_node.text() == "安全拦截"
+        assert panel._output_signal._mode == "blocked"
+        assert "macOS 练习沙箱不可用" in panel._output.toPlainText()
+        assert "RUN RECEIPT / BLOCKED" in panel._output.toPlainText()
         assert not panel.uses_practice_black_field()
         assert not panel.uses_practice_motion_accents()
         assert not panel.uses_black_field_lumen()

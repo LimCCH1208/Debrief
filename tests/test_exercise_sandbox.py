@@ -1,0 +1,124 @@
+from __future__ import annotations
+
+import subprocess
+import sys
+from pathlib import Path
+
+from debrief.engine import exercise_sandbox
+
+
+def test_validator_blocks_common_keyword_filter_bypasses() -> None:
+    assert exercise_sandbox.validate_exercise_code("import os\n") == "os"
+    assert exercise_sandbox.validate_exercise_code("from pathlib import Path\n") == "pathlib"
+    assert exercise_sandbox.validate_exercise_code("getattr(object, 'x')\n") == "getattr"
+    assert exercise_sandbox.validate_exercise_code("print((1).__class__)\n") == "__class__"
+    assert exercise_sandbox.validate_exercise_code("open('secret.txt').read()\n") == "open"
+    assert exercise_sandbox.validate_exercise_code("import math, json\nprint(math.sqrt(9))\n") is None
+
+
+def test_macos_profile_denies_by_default_and_only_writes_to_work_dir(tmp_path) -> None:
+    executable = Path("/Applications/debrief.app/Contents/MacOS/debrief")
+    profile = exercise_sandbox.macos_sandbox_profile(executable, tmp_path)
+
+    assert "(deny default)" in profile
+    assert "(allow network" not in profile
+    assert f'(allow file-write* (subpath "{tmp_path}"))' in profile
+    assert '(subpath "/Applications/debrief.app")' in profile
+    assert '(subpath "/Users")' not in profile
+
+
+def test_packaged_command_uses_internal_worker_inside_macos_sandbox(monkeypatch, tmp_path) -> None:
+    monkeypatch.setattr(exercise_sandbox.sys, "frozen", True, raising=False)
+    monkeypatch.setattr(exercise_sandbox.platform, "system", lambda: "Darwin")
+    monkeypatch.setattr(exercise_sandbox.sys, "executable", "/Applications/debrief.app/Contents/MacOS/debrief")
+    command = exercise_sandbox.build_exercise_command(tmp_path / "exercise.py", tmp_path)
+
+    assert command[0] == "/usr/bin/sandbox-exec"
+    assert "(deny default)" in command[2]
+    assert command[-3:] == [
+        "/Applications/debrief.app/Contents/MacOS/debrief",
+        "--exercise-worker",
+        str(tmp_path / "exercise.py"),
+    ]
+
+
+def test_internal_worker_executes_safe_code_and_rejects_unsafe_import(tmp_path) -> None:
+    safe = tmp_path / "safe.py"
+    safe.write_text("import math\nprint(int(math.sqrt(81)))\n", encoding="utf-8")
+    safe_run = subprocess.run(
+        [sys.executable, "-I", "-m", "debrief.engine.exercise_sandbox", "--worker", str(safe)],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert safe_run.returncode == 0
+    assert safe_run.stdout == "9\n"
+
+    unsafe = tmp_path / "unsafe.py"
+    unsafe.write_text("from pathlib import Path\nprint(Path.home())\n", encoding="utf-8")
+    unsafe_run = subprocess.run(
+        [sys.executable, "-I", "-m", "debrief.engine.exercise_sandbox", "--worker", str(unsafe)],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert unsafe_run.returncode == 126
+    assert "pathlib" in unsafe_run.stderr
+
+
+def test_parent_runner_sanitizes_secrets_and_collects_bounded_result(monkeypatch) -> None:
+    monkeypatch.setenv("DEEPSEEK_API_KEY", "do-not-inherit")
+    monkeypatch.setattr(
+        exercise_sandbox,
+        "build_exercise_command",
+        lambda script_path, _work_dir: [
+            sys.executable,
+            "-I",
+            "-m",
+            "debrief.engine.exercise_sandbox",
+            "--worker",
+            str(script_path),
+        ],
+    )
+    result = exercise_sandbox.run_exercise_code(
+        "import math\nprint(int(math.sqrt(49)))\n",
+        timeout=2.0,
+    )
+
+    assert result.exit_code == 0
+    assert result.stdout == "7\n"
+    assert result.stderr == ""
+    assert "DEEPSEEK_API_KEY" not in exercise_sandbox._worker_environment(Path("/tmp"))
+
+
+def test_parent_runner_fails_closed_when_macos_sandbox_cannot_start(monkeypatch) -> None:
+    monkeypatch.setattr(
+        exercise_sandbox,
+        "build_exercise_command",
+        lambda _script_path, _work_dir: [
+            sys.executable,
+            "-c",
+            "import sys; print('sandbox-exec: sandbox_apply: denied', file=sys.stderr); sys.exit(71)",
+        ],
+    )
+
+    result = exercise_sandbox.run_exercise_code("print('never runs')", timeout=2.0)
+
+    assert result.exit_code == 125
+    assert result.stderr.startswith("sandbox-exec:")
+
+
+def test_packaged_sandbox_smoke_requires_safe_expected_output(monkeypatch) -> None:
+    monkeypatch.setattr(
+        exercise_sandbox,
+        "run_exercise_code",
+        lambda _code, timeout: exercise_sandbox.ExerciseRunResult(0, "12\n", "", 14),
+    )
+    assert exercise_sandbox.run_packaged_sandbox_smoke() == 0
+
+    monkeypatch.setattr(
+        exercise_sandbox,
+        "run_exercise_code",
+        lambda _code, timeout: exercise_sandbox.ExerciseRunResult(125, "", "sandbox unavailable", 2),
+    )
+    assert exercise_sandbox.run_packaged_sandbox_smoke() == 1

@@ -345,7 +345,7 @@ def render_practice_state(app: QApplication, state: str) -> None:
         practice._on_error_state("SyntaxError: invalid syntax")
         name = "21c-practice-syntax.png"
     else:
-        practice.set_code("import time\ntime.sleep(0.4)\nprint('review route')\n")
+        practice.set_code("import math\nprint(int(math.sqrt(144)))\n")
         if state == "running":
             practice.show()
             app.processEvents()
@@ -357,16 +357,15 @@ def render_practice_state(app: QApplication, state: str) -> None:
             practice._output_state_node.setText("运行中")
             practice._run_btn.setEnabled(False)
             name = "22-practice-running.png"
+        elif state == "blocked":
+            practice.show()
+            app.processEvents()
+            practice._on_done(125, "", "macOS 练习沙箱不可用，已停止运行", 12)
+            name = "23b-practice-sandbox-unavailable.png"
         else:
             practice.show()
             app.processEvents()
-            practice._on_run()
-            for _ in range(100):
-                app.processEvents()
-                if practice._thread is None:
-                    break
-                QTest.qWait(10)
-            QTest.qWait(100)
+            practice._on_done(0, "12\n", "", 24)
             app.processEvents()
             name = "23-practice-done.png"
     render(
@@ -1207,7 +1206,7 @@ if __name__ == "__main__":
             jobs = (
                 ("", ""),
                 *(("DEBRIEF_AUDIT_DAY_SUMMARY_STATE", state) for state in ("ready", "ready-narrow", "error", "error-narrow", "generating")),
-                *(("DEBRIEF_AUDIT_PRACTICE_STATE", state) for state in ("waiting", "waiting-narrow", "syntax", "running", "done")),
+                *(("DEBRIEF_AUDIT_PRACTICE_STATE", state) for state in ("waiting", "waiting-narrow", "syntax", "running", "done", "blocked")),
                 ("DEBRIEF_AUDIT_EXPLANATION", "1"),
             )
         for state_key, state in jobs:

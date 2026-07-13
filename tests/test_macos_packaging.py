@@ -41,6 +41,7 @@ def test_macos_bundle_excludes_qt_developer_apps() -> None:
 def test_macos_build_smoke_launches_the_frozen_bundle() -> None:
     build_script = Path("scripts/build-mac.sh").read_text(encoding="utf-8")
     entrypoint = Path("src/debrief/__main__.py").read_text(encoding="utf-8")
+    launcher = Path("installer/launcher.py").read_text(encoding="utf-8")
 
     assert "uv venv --python 3.11 .venv" in build_script
     assert "/Users/" not in build_script
@@ -50,6 +51,9 @@ def test_macos_build_smoke_launches_the_frozen_bundle() -> None:
     assert "QTimer.singleShot(smoke_exit_ms, app.quit)" in entrypoint
     assert "win.import_project(target)" in entrypoint
     assert "win._import_project(target)" not in entrypoint
+    assert 'sys.argv[1] == "--exercise-worker"' in launcher
+    assert "run_worker_file(sys.argv[2])" in launcher
+    assert 'sys.argv[1] == "--exercise-sandbox-smoke"' in launcher
 
 
 def test_macos_build_refuses_to_replace_a_running_bundle() -> None:

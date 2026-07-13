@@ -1,20 +1,14 @@
-"""练习区 (v0.2 实装) — 微型 Python 编辑器 + subprocess 沙箱 + 输出区。
+"""练习区 (v0.2 实装) — 微型 Python 编辑器 + 隔离子进程 + 输出区。
 
-沙箱限制:
-- 超时 5s
-- 只允许 stdlib + math/json
-- 禁止 import os.system / subprocess / requests / open 写文件
-- 不联网 (不导入 urllib/socket)
-- 不修改 file system (chdir/写文件被沙箱前置检查拦)
+macOS 沙箱限制:
+- 超时 5s，输出和代码各不超过 64 KB
+- 只开放适合入门练习的标准库
+- 无网络访问，文件访问仅限私有临时目录和 Python 运行时
+- 打包版通过专用 worker 执行，不会再次启动 debrief 窗口
 """
 from __future__ import annotations
 
 import math
-import subprocess
-import sys
-import tempfile
-import time
-from pathlib import Path
 
 from PySide6.QtCore import QPointF, QRectF, QObject, QSize, Qt, QThread, QTimer, Signal
 from PySide6.QtGui import (
@@ -34,26 +28,12 @@ from .visual_helpers import (
     paint_rotating_wire_geometry,
     paint_twinkling_star_specks,
 )
-
-
-_FORBIDDEN_TOKENS = [
-    "subprocess", "os.system", "os.popen", "os.execv",
-    "requests", "urllib", "httpx", "aiohttp",
-    "socket",
-    "shutil.rmtree", "os.remove", "os.unlink",
-    "open(",  # 简单拦写文件 (允许 readonly 太麻烦, 干脆禁)
-    "__import__",
-    "eval(", "exec(",
-    "ctypes", "win32",
-]
+from ..engine.exercise_sandbox import run_exercise_code, validate_exercise_code
 
 
 def safety_check(code: str) -> str | None:
     """返回违规字符串, 或 None 表示通过"""
-    for tok in _FORBIDDEN_TOKENS:
-        if tok in code:
-            return tok
-    return None
+    return validate_exercise_code(code)
 
 
 # v0.3c: _PyHighlighter / _SyntaxErrorMarker 全部下沉到 code_editor.CodeEditor.
@@ -69,30 +49,11 @@ class _RunWorker(QObject):
         self._timeout = timeout
 
     def run(self):
-        t0 = time.time()
-        with tempfile.NamedTemporaryFile(mode="w", suffix=".py", delete=False, encoding="utf-8") as f:
-            f.write(self._code)
-            f.flush()
-            path = f.name
         try:
-            r = subprocess.run(
-                [sys.executable, "-I", path],
-                capture_output=True, text=True,
-                timeout=self._timeout, encoding="utf-8", errors="replace",
-            )
-            elapsed = int((time.time() - t0) * 1000)
-            self.finished.emit(r.returncode, r.stdout or "", r.stderr or "", elapsed)
-        except subprocess.TimeoutExpired:
-            elapsed = int((time.time() - t0) * 1000)
-            self.finished.emit(-1, "", f"超过 {self._timeout}s 超时, 已终止", elapsed)
-        except Exception as e:
-            elapsed = int((time.time() - t0) * 1000)
-            self.finished.emit(-2, "", f"执行异常: {e}", elapsed)
-        finally:
-            try:
-                Path(path).unlink()
-            except Exception:
-                pass
+            result = run_exercise_code(self._code, timeout=self._timeout)
+            self.finished.emit(result.exit_code, result.stdout, result.stderr, result.elapsed_ms)
+        except Exception as exc:
+            self.finished.emit(-2, "", f"练习运行环境异常: {exc}", 0)
 
 
 def _alpha(color: str | QColor, value: int) -> QColor:
@@ -1246,7 +1207,7 @@ class ExercisePanel(QWidget):
         head.addLayout(title_box, 1)
 
         self._runtime_contract = _PixelLabel(
-            "PYTHON -I / 5S / OFFLINE", scale=1, color=theme.FG_FAINT
+            "PYTHON / 5S / OFFLINE", scale=1, color=theme.FG_FAINT
         )
         self._runtime_contract.setAccessibleName("练习运行协议")
         self._run_state_node = QLabel("待运行")
@@ -1564,6 +1525,13 @@ class ExercisePanel(QWidget):
             self._run_state_node.setStyleSheet(_inline_state_qss(_NODE_WARN))
             self._output_state_node.setText("超时")
             self._output_state_node.setStyleSheet(_inline_state_qss(_NODE_WARN))
+        elif exit_code in (125, 126):
+            self._sandbox_bench.set_state("blocked")
+            self._output_signal.set_mode("blocked", "安全运行环境不可用")
+            self._run_state_node.setText("已停止")
+            self._run_state_node.setStyleSheet(_inline_state_qss(_NODE_WARN))
+            self._output_state_node.setText("安全拦截")
+            self._output_state_node.setStyleSheet(_inline_state_qss(_NODE_WARN))
         else:
             self._sandbox_bench.set_state("failed")
             self._output_signal.set_mode("failed", f"退出码 {exit_code}")
@@ -1598,6 +1566,8 @@ def _format_run_receipt(exit_code: int, stdout: str, stderr: str, elapsed_ms: in
         state = "PASS"
     elif exit_code == -1:
         state = "TIMEOUT"
+    elif exit_code in (125, 126):
+        state = "BLOCKED"
     else:
         state = "FAIL"
     parts.append(f"RUN RECEIPT / {state} / PYTHON - SANDBOX - OUTPUT")
