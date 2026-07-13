@@ -4,9 +4,9 @@ from __future__ import annotations
 import math
 from pathlib import Path
 
-from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer
+from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QBrush, QColor, QFont, QLinearGradient, QPainter, QPen
-from PySide6.QtWidgets import QFrame
+from PySide6.QtWidgets import QFrame, QPushButton, QStyle
 
 from . import theme
 from .visual_helpers import paint_rotating_wire_geometry, paint_twinkling_star_specks
@@ -115,6 +115,8 @@ def _shorten(value: str, limit: int) -> str:
 class RepairContextRibbon(QFrame):
     """A durable repair path for code evidence, replay cues, and practice."""
 
+    return_requested = Signal()
+
     def __init__(self, parent=None):
         super().__init__(parent)
         self._project_path: Path | None = None
@@ -128,6 +130,18 @@ class RepairContextRibbon(QFrame):
         self._timer = QTimer(self)
         self._timer.setInterval(44)
         self._timer.timeout.connect(self._advance)
+        self._return_button = QPushButton("返回当前关卡", self)
+        self._return_button.setIcon(self.style().standardIcon(QStyle.StandardPixmap.SP_ArrowBack))
+        self._return_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._return_button.setAccessibleName("返回当前课程关卡")
+        self._return_button.setStyleSheet(
+            f"QPushButton {{ color: {theme.FG}; background: {theme.BG_PANEL}; "
+            f"border: none; border-left: 1px solid {theme.BORDER}; "
+            "padding: 0 12px; font-size: 12px; font-weight: 650; }"
+            f"QPushButton:hover {{ color: {theme.ACCENT}; background: {theme.BG_SURFACE}; }}"
+        )
+        self._return_button.clicked.connect(self.return_requested.emit)
+        self._return_button.hide()
         self.setMinimumHeight(70)
         self.setMaximumHeight(76)
         self.setAccessibleName("代码复盘上下文源线")
@@ -139,6 +153,7 @@ class RepairContextRibbon(QFrame):
         return QSize(1180, 72)
 
     def set_project(self, path: Path | str | None, concept_count: int = 0) -> None:
+        self.clear_course_return()
         self._project_path = Path(path) if path else None
         self._concept_count = max(0, int(concept_count or 0))
         if self._project_path:
@@ -150,6 +165,28 @@ class RepairContextRibbon(QFrame):
         self._sync_timer()
         self._update_accessibility()
         self.update()
+
+    def set_course_return(self, lesson_title: str) -> None:
+        title = (lesson_title or "当前关卡").strip()
+        self._return_button.setToolTip(f"返回课程关卡：{title}")
+        self._return_button.setAccessibleDescription(f"返回课程关卡：{title}")
+        self._return_button.show()
+        self._return_button.raise_()
+        self.update()
+
+    def clear_course_return(self) -> None:
+        self._return_button.hide()
+        self._return_button.setToolTip("")
+        self._return_button.setAccessibleDescription("")
+        self.update()
+
+    def has_course_return(self) -> bool:
+        return self._return_button.isVisible()
+
+    def resizeEvent(self, event):  # noqa: N802 - Qt override
+        super().resizeEvent(event)
+        width = min(178, max(148, self.width() // 7))
+        self._return_button.setGeometry(self.width() - width - 24, 18, width, 36)
 
     def set_code_context(self, file_rel: str, line: int, line_text: str) -> None:
         self._file_rel = file_rel or ""
@@ -273,7 +310,8 @@ class RepairContextRibbon(QFrame):
             path_right = rect.right() - 176
 
         self._paint_project_copy(painter, QRectF(rect.left() + 16, rect.top() + 8, left_w, rect.height() - 16))
-        self._paint_debt_copy(painter, QRectF(rect.right() - right_w - 12, rect.top() + 8, right_w, rect.height() - 16))
+        if not self._return_button.isVisible():
+            self._paint_debt_copy(painter, QRectF(rect.right() - right_w - 12, rect.top() + 8, right_w, rect.height() - 16))
         self._paint_repair_path(painter, path_left, path_right, path_y)
         painter.end()
 

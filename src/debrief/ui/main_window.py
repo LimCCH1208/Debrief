@@ -377,6 +377,7 @@ class MainWindow(QMainWindow):
 
         self._repair_ribbon = RepairContextRibbon()
         self._repair_ribbon.hide()
+        self._repair_ribbon.return_requested.connect(self._curriculum_ctrl.return_to_active_lesson)
         self._repair_ribbon.mousePressEvent = self._import_ctrl.toggle_debt_banner  # type: ignore
         v.addWidget(self._repair_ribbon)
 

@@ -825,6 +825,13 @@ class CurriculumController:
     def on_curriculum_code_ref(self, file_rel: str, line: int) -> None:
         """课程页点了"项目里这一行" → 切到分屏视图 + code_panel 跳到那行."""
         mw = self._mw
+        lesson_id = mw._current_lesson_id or getattr(mw._curriculum_view, "_active_lesson_id", None)
+        spec = next(
+            (item for item in mw._curriculum.skeleton if item.id == lesson_id),
+            None,
+        ) if mw._curriculum and lesson_id else None
+        if hasattr(mw, "_repair_ribbon"):
+            mw._repair_ribbon.set_course_return(spec.title if spec else "当前关卡")
         mw._show_page(mw._split_view)
         if mw._project_root is None:
             return
@@ -833,9 +840,29 @@ class CurriculumController:
             mw._code_panel.open_file(full)
             mw._code_panel._code.select_line(line)
 
+    def return_to_active_lesson(self) -> None:
+        """Return from code evidence without rebuilding the active lesson surface."""
+        mw = self._mw
+        if hasattr(mw, "_repair_ribbon"):
+            mw._repair_ribbon.clear_course_return()
+        mw._show_page(mw._curriculum_view)
+        lesson_id = mw._current_lesson_id or getattr(mw._curriculum_view, "_active_lesson_id", None)
+        if lesson_id and mw._curriculum:
+            spec = next((item for item in mw._curriculum.skeleton if item.id == lesson_id), None)
+            if spec is not None:
+                mw._status_label.setText(f"已返回关卡：{spec.title}")
+                return
+        mw._status_label.setText("已返回课程闯关。")
+
     def on_lesson_ask_chat(self, lesson_id: str) -> None:
         """课程页点"还有问题?" → 切分屏 + chat 注入 lesson context."""
         mw = self._mw
+        if hasattr(mw, "_repair_ribbon"):
+            spec = next(
+                (item for item in mw._curriculum.skeleton if item.id == lesson_id),
+                None,
+            ) if mw._curriculum else None
+            mw._repair_ribbon.set_course_return(spec.title if spec else "当前关卡")
         mw._show_page(mw._split_view)
         if mw._curriculum:
             spec = next((s for s in mw._curriculum.skeleton if s.id == lesson_id), None)

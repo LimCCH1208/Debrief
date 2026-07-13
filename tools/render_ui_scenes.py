@@ -1080,7 +1080,13 @@ def main() -> None:
             ]
         )
         window._show_page(window._split_view, duration_ms=0)
-        render(app, window, "08-main-workbench.png", (1400, 900))
+        render(app, window, "08-main-workbench.png", (1400, 900), close=False)
+        window._repair_ribbon.set_project(project, 3)
+        window._repair_ribbon.set_code_context(
+            "app.py", 2, "trace = await agent.read_history(project)"
+        )
+        window._repair_ribbon.set_course_return("理解异步任务与等待点")
+        render(app, window, "08b-code-evidence-return.png", (1400, 900))
 
     chat_generating = ChatPanel()
     chat_generating.set_current_context("src/debrief/app/workers.py", 144, "progress=self.progress.emit")

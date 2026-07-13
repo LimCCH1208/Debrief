@@ -192,6 +192,18 @@ def test_repair_context_ribbon_uses_selective_motion(monkeypatch) -> None:
         assert "代码证据待绑定" in ribbon.accessibleDescription()
         assert not ribbon._timer.isActive()
 
+        returned = []
+        ribbon.return_requested.connect(lambda: returned.append(True))
+        ribbon.set_course_return("理解异步等待")
+        app.processEvents()
+        assert ribbon.has_course_return()
+        assert "理解异步等待" in ribbon._return_button.toolTip()
+        ribbon._return_button.click()
+        assert returned == [True]
+
+        ribbon.clear_course_return()
+        assert not ribbon.has_course_return()
+
         ribbon.set_debt_status("AI 复盘正在生成知识负债摘要")
         app.processEvents()
         assert ribbon._timer.isActive()

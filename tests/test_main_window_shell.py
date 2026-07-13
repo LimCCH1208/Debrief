@@ -521,6 +521,79 @@ def test_main_window_stops_visual_timers_on_hidden_routes(monkeypatch, tmp_path)
         window.close()
 
 
+def test_code_evidence_returns_to_the_same_active_course_quest(monkeypatch, tmp_path) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.data.config_store import ConfigManager
+    from debrief.data.db import DB
+    from debrief.engine.curriculum_planner import (
+        CodeRef,
+        Curriculum,
+        Exercise,
+        LessonDetail,
+        LessonSpec,
+    )
+    from debrief.ui.main_window import MainWindow
+
+    monkeypatch.setattr(MainWindow, "_refresh_agents", lambda self: None)
+    app = QApplication.instance() or QApplication([])
+    project = tmp_path / "project"
+    project.mkdir()
+    (project / "main.py").write_text("value = 1\n", encoding="utf-8")
+    db = DB(tmp_path / "debrief.sqlite3")
+    project_id = db.upsert_project(str(project), project.name)
+    window = MainWindow(ConfigManager(tmp_path / "config.json"), db)
+    spec = LessonSpec(
+        id="lesson-1",
+        title="理解变量入口",
+        status="current",
+        user_code_refs=[CodeRef(file="main.py", lines=[1])],
+    )
+    curriculum = Curriculum(
+        project_id=project_id,
+        project_path=str(project),
+        generated_at="2026-07-13T00:00:00",
+        skeleton=[spec],
+        details={
+            spec.id: LessonDetail(
+                content_md="## 1. 你将学会\n变量会保存一个值。",
+                user_code_refs=spec.user_code_refs,
+                exercises=[Exercise(intro="value 是多少？", expected_output="1")],
+            )
+        },
+    )
+    window._project_id = project_id
+    window._project_root = project
+    window._curriculum = curriculum
+    window._curriculum_view.set_curriculum(curriculum)
+    window._curriculum_view.show_lesson(spec.id)
+    window._current_lesson_id = spec.id
+    window._repair_ribbon.set_project(project, 1)
+    window._show_page(window._curriculum_view, duration_ms=0)
+    window.show()
+    app.processEvents()
+    lesson_surface = window._curriculum_view._lesson_page
+
+    try:
+        window._curriculum_ctrl.on_curriculum_code_ref("main.py", 1)
+        app.processEvents()
+        assert window._stack.currentWidget() is window._split_view
+        assert window._repair_ribbon.has_course_return()
+        assert "理解变量入口" in window._repair_ribbon._return_button.toolTip()
+
+        window._repair_ribbon._return_button.click()
+        assert window._stack.currentWidget() is window._curriculum_view
+        assert window._curriculum_view._active_lesson_id == spec.id
+        assert window._curriculum_view._lesson_page is lesson_surface
+        assert not window._repair_ribbon.has_course_return()
+        assert window._status_label.text() == "已返回关卡：理解变量入口"
+    finally:
+        window.close()
+        db.close()
+
+
 def test_main_window_reduced_motion_keeps_visual_timers_stopped(monkeypatch, tmp_path) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     monkeypatch.setenv("DEBRIEF_REDUCE_MOTION", "1")
