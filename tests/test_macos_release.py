@@ -96,6 +96,9 @@ def test_local_qa_package_is_explicitly_not_a_release() -> None:
         "hdiutil verify",
         "diskutil image attach",
         "DEBRIEF_SMOKE_EXIT_MS=1200",
+        "packaged app data directory is not private",
+        "packaged app database directory is not private",
+        "packaged app database file is not private",
         "shasum -a 256",
     ):
         assert check in source

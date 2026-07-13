@@ -69,6 +69,12 @@ DEBRIEF_REDUCE_MOTION=1 \
 DEBRIEF_SMOKE_EXIT_MS=1200 \
 QT_QPA_PLATFORM=offscreen \
 "$MOUNT_DIR/debrief.app/Contents/MacOS/debrief"
+[[ "$(stat -f '%Lp' "$PWD/build/qa-dmg-smoke")" == "700" ]] \
+  || fail "packaged app data directory is not private"
+[[ "$(stat -f '%Lp' "$PWD/build/qa-dmg-smoke/temp")" == "700" ]] \
+  || fail "packaged app database directory is not private"
+[[ "$(stat -f '%Lp' "$PWD/build/qa-dmg-smoke/temp/debrief.db")" == "600" ]] \
+  || fail "packaged app database file is not private"
 cleanup_mount
 trap - EXIT
 
