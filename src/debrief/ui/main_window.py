@@ -5,6 +5,7 @@ import os
 import platform
 import re
 import math
+import time
 from pathlib import Path
 
 from PySide6.QtCore import QEasingCurve, QPointF, QPropertyAnimation, QRectF, Qt, QThread, QTimer
@@ -664,8 +665,9 @@ class MainWindow(QMainWindow):
         self._agent_view.set_agents(agents)
         total = sum(a.project_count for a in agents)
         logger.info("agent 扫描: {} 家 / {} 个项目", len(agents), total)
-        # 后台让 LLM 给没缓存的项目起中文标签
-        self._kick_off_tagline_worker()
+        # Agent discovery is local-only. Do not upload README or manifest
+        # content merely because the app started; the local index is enough
+        # until the user explicitly begins a model-backed replay.
 
     def _on_agent_scan_failed(self, error: str) -> None:
         logger.error("agent_discovery 失败: {}", error)
@@ -698,7 +700,7 @@ class MainWindow(QMainWindow):
         self._agent_view.apply_taglines({path: tagline})
 
     def shutdown_startup_workers(self, wait_ms: int = 5000) -> bool:
-        """Cancel every active worker before Qt releases its QThread object."""
+        """Cancel active workers within one bounded shutdown window."""
         workers = [
             self._agent_scan_worker,
             self._tagline_worker,
@@ -720,16 +722,22 @@ class MainWindow(QMainWindow):
             else:
                 worker.requestInterruption()
 
+        deadline = time.monotonic() + wait_ms / 1000
         all_stopped = True
         for worker in workers:
-            if worker.isRunning() and not worker.wait(wait_ms):
+            remaining_ms = max(0, int((deadline - time.monotonic()) * 1000))
+            if worker.isRunning() and (remaining_ms == 0 or not worker.wait(remaining_ms)):
                 logger.warning("{} 未在退出时限内停止", type(worker).__name__)
                 all_stopped = False
         return all_stopped
 
     def closeEvent(self, event) -> None:  # noqa: N802 - Qt override
         self._closing = True
-        self.shutdown_startup_workers()
+        if not self.shutdown_startup_workers():
+            self._closing = False
+            self._status_label.setText("后台导入正在取消，完成后才能安全退出。请稍候再关闭。")
+            event.ignore()
+            return
         super().closeEvent(event)
 
     def _show_agent_view(self) -> None:

@@ -57,3 +57,25 @@ def test_agent_scan_worker_reuses_cached_icons(monkeypatch) -> None:
 
     assert calls == [False]
     assert completed == [expected]
+
+
+def test_agent_discovery_does_not_start_model_backed_tagline_generation() -> None:
+    from debrief.ui.main_window import MainWindow
+
+    class _AgentView:
+        agents = None
+
+        def set_agents(self, agents) -> None:
+            self.agents = agents
+
+    class _Agent:
+        project_count = 2
+
+    window = type("Window", (), {"_agent_view": _AgentView()})()
+    window._kick_off_tagline_worker = lambda: (_ for _ in ()).throw(
+        AssertionError("startup discovery must stay local-only")
+    )
+
+    MainWindow._on_agents_discovered(window, [_Agent()])
+
+    assert len(window._agent_view.agents) == 1

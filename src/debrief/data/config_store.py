@@ -154,7 +154,7 @@ class ConfigManager:
             else secret_store
         )
         self._api_key_from_env = False
-        self._secret_write_fallback = False
+        self._secret_session_only = False
         self._lock = threading.RLock()
         self._values: dict[str, Any] = {}
         self._subscribers: list[Callable[[dict[str, Any]], None]] = []
@@ -186,18 +186,19 @@ class ConfigManager:
             if self._secret_store is not None and not self._api_key_from_env:
                 if api_key_present_in_json:
                     merged["api_key"] = plaintext_api_key
-                    self._secret_write_fallback = bool(plaintext_api_key)
+                    self._secret_session_only = bool(plaintext_api_key)
                 else:
                     stored_secret = self._secret_store.read()
                     if stored_secret:
                         merged["api_key"] = stored_secret
-                    self._secret_write_fallback = False
+                    self._secret_session_only = False
             elif not self._api_key_from_env:
-                self._secret_write_fallback = bool(plaintext_api_key)
+                self._secret_session_only = False
             self._values = merged
             if self._secret_store is not None and plaintext_api_key and not self._api_key_from_env:
-                # save() removes the plaintext only after Keychain confirms the
-                # write; otherwise it keeps the 0600 fallback intact.
+                # Migrate legacy plaintext into secure storage. If the secure
+                # write fails, save() removes the disk copy and keeps the key
+                # only in this process.
                 self.save()
 
     def save(self) -> None:
@@ -207,10 +208,14 @@ class ConfigManager:
                 secret = str(data.pop("api_key", "") or "").strip()
                 if not self._api_key_from_env:
                     if self._secret_store.write(secret):
-                        self._secret_write_fallback = False
+                        self._secret_session_only = False
                     else:
-                        data["api_key"] = secret
-                        self._secret_write_fallback = bool(secret)
+                        self._secret_session_only = bool(secret)
+                        if not secret:
+                            # A non-secret tombstone prevents a failed
+                            # Keychain delete from restoring an older key on
+                            # the next launch.
+                            data["api_key"] = ""
             try:
                 self.path.parent.mkdir(parents=True, exist_ok=True)
                 self.path.write_text(
@@ -236,8 +241,8 @@ class ConfigManager:
         with self._lock:
             if self._api_key_from_env:
                 return "环境变量"
-            if self._secret_write_fallback:
-                return "权限受限的 config.json"
+            if self._secret_session_only:
+                return "仅当前会话"
             if isinstance(self._secret_store, MacKeychainSecretStore):
                 return "macOS 钥匙串"
             if self._secret_store is not None:

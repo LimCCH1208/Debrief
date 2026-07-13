@@ -131,12 +131,17 @@ def main() -> int:
         # 延迟 200ms 让窗口先 paint, 再触发导入
         QTimer.singleShot(200, lambda: win.import_project(target))
 
+    exit_code = 0
     try:
-        return app.exec()
+        while True:
+            exit_code = app.exec()
+            if win.shutdown_startup_workers():
+                return exit_code
+            logger.warning("后台任务尚未退出；保持数据库和主窗口存活，等待其收敛后再退出")
+            win.show()
     finally:
-        # QThread objects must outlive their running tasks. In particular, the
-        # startup project-index worker may still be inside a network request.
-        win.shutdown_startup_workers()
+        # shutdown_startup_workers has already confirmed that no worker can
+        # still access this connection before the event loop is allowed to end.
         db.close()
         instance_lock.unlock()
 

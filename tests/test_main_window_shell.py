@@ -3,6 +3,70 @@ from __future__ import annotations
 from pathlib import Path
 
 
+def test_main_window_refuses_to_close_until_workers_stop() -> None:
+    from debrief.ui.main_window import MainWindow
+
+    class _Status:
+        def __init__(self) -> None:
+            self.text = ""
+
+        def setText(self, text: str) -> None:  # noqa: N802 - Qt compatibility
+            self.text = text
+
+    class _Event:
+        ignored = False
+
+        def ignore(self) -> None:
+            self.ignored = True
+
+    window = type("Window", (), {"_closing": False, "_status_label": _Status()})()
+    window.shutdown_startup_workers = lambda: False
+    event = _Event()
+
+    MainWindow.closeEvent(window, event)
+
+    assert event.ignored
+    assert not window._closing
+    assert "安全退出" in window._status_label.text
+
+
+def test_main_window_shutdown_uses_one_total_wait_budget(monkeypatch) -> None:
+    from debrief.ui import main_window
+
+    class _Worker:
+        def __init__(self) -> None:
+            self.wait_calls = []
+
+        def isRunning(self) -> bool:  # noqa: N802 - Qt compatibility
+            return True
+
+        def requestInterruption(self) -> None:  # noqa: N802 - Qt compatibility
+            pass
+
+        def wait(self, wait_ms: int) -> bool:
+            self.wait_calls.append(wait_ms)
+            return False
+
+    first = _Worker()
+    second = _Worker()
+    window = type("Window", (), {
+        "_agent_scan_worker": first,
+        "_tagline_worker": second,
+        "_import_worker": None,
+        "_debt_worker": None,
+        "_curriculum_worker": None,
+        "_lesson_workers": {},
+        "_grade_workers": {},
+        "_curriculum_ctrl": type("Controller", (), {"_retry_workers": {}})(),
+    })()
+    ticks = iter((0.0, 0.0, 0.06))
+    monkeypatch.setattr(main_window.time, "monotonic", lambda: next(ticks))
+
+    assert not main_window.MainWindow.shutdown_startup_workers(window, wait_ms=100)
+    assert first.wait_calls == [100]
+    assert second.wait_calls == [40]
+
+
 def test_main_window_mounts_learning_pulse(monkeypatch, tmp_path) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))

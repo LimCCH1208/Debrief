@@ -48,15 +48,15 @@ def test_config_migrates_plaintext_only_after_secret_write_succeeds(tmp_path) ->
     assert "api_key" not in json.loads(path.read_text(encoding="utf-8"))
 
 
-def test_config_keeps_restricted_plaintext_fallback_when_secret_write_fails(tmp_path) -> None:
+def test_config_keeps_key_in_memory_only_when_secret_write_fails(tmp_path) -> None:
     path = tmp_path / "config.json"
     path.write_text('{"api_key": "sk-legacy"}', encoding="utf-8")
 
     config = ConfigManager(path, secret_store=_SecretStore(succeeds=False))
 
     assert config.get("api_key") == "sk-legacy"
-    assert json.loads(path.read_text(encoding="utf-8"))["api_key"] == "sk-legacy"
-    assert config.api_key_storage_label() == "权限受限的 config.json"
+    assert "api_key" not in json.loads(path.read_text(encoding="utf-8"))
+    assert config.api_key_storage_label() == "仅当前会话"
 
 
 def test_failed_keychain_delete_does_not_restore_an_old_secret(tmp_path) -> None:
