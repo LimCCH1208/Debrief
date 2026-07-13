@@ -1,9 +1,16 @@
 from __future__ import annotations
 
+import importlib.util
+import os
+from pathlib import Path
+import stat
 import subprocess
 import sqlite3
 import sys
 import time
+import types
+
+import pytest
 
 
 def test_single_instance_lock_is_scoped_to_the_data_directory(tmp_path) -> None:
@@ -65,9 +72,6 @@ def test_current_database_opens_while_another_process_holds_a_write_reservation(
 
 
 def test_packaged_crash_log_respects_isolated_data_directory(monkeypatch, tmp_path) -> None:
-    import importlib.util
-    from pathlib import Path
-
     launcher_path = Path(__file__).resolve().parents[1] / "installer" / "launcher.py"
     spec = importlib.util.spec_from_file_location("debrief_test_launcher", launcher_path)
     assert spec is not None and spec.loader is not None
@@ -77,3 +81,29 @@ def test_packaged_crash_log_respects_isolated_data_directory(monkeypatch, tmp_pa
     monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "isolated"))
 
     assert module._crash_log_path() == tmp_path / "isolated" / "crash.log"
+
+
+def test_packaged_launcher_writes_private_versioned_crash_log(monkeypatch, tmp_path) -> None:
+    launcher_path = Path(__file__).resolve().parents[1] / "installer" / "launcher.py"
+    spec = importlib.util.spec_from_file_location("debrief_test_launcher_failure", launcher_path)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+
+    def fail() -> int:
+        raise RuntimeError("startup exploded")
+
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "isolated"))
+    monkeypatch.setitem(sys.modules, "debrief.__main__", types.SimpleNamespace(main=fail))
+
+    with pytest.raises(RuntimeError, match="startup exploded"):
+        module._safe_main()
+
+    path = tmp_path / "isolated" / "crash.log"
+    content = path.read_text(encoding="utf-8")
+    from debrief import __version__
+
+    assert f"debrief.version={__version__}" in content
+    assert "RuntimeError: startup exploded" in content
+    if os.name != "nt":
+        assert stat.S_IMODE(path.stat().st_mode) == 0o600

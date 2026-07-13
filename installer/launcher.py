@@ -32,23 +32,36 @@ def _crash_log_path() -> Path:
     return base / "crash.log"
 
 
+def _write_crash_log() -> None:
+    path = _crash_log_path()
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
+    if os.name != "nt":
+        os.chmod(path, 0o600)
+    with os.fdopen(fd, "a", encoding="utf-8") as f:
+        import datetime
+
+        try:
+            from debrief import __version__ as version
+        except Exception:
+            version = "unknown"
+        f.write(f"\n=== {datetime.datetime.now().isoformat()} ===\n")
+        f.write(f"debrief.version={version}\n")
+        f.write(f"sys.frozen={getattr(sys, 'frozen', False)}\n")
+        f.write(f"sys._MEIPASS={getattr(sys, '_MEIPASS', None)}\n")
+        f.write(f"sys.executable={sys.executable}\n")
+        f.write(f"sys.argv={sys.argv}\n")
+        traceback.print_exc(file=f)
+
+
 def _safe_main() -> int:
     try:
         from debrief.__main__ import main
         return main()
     except SystemExit:
         raise
-    except BaseException as e:
+    except BaseException:
         try:
-            path = _crash_log_path()
-            with path.open("a", encoding="utf-8") as f:
-                import datetime
-                f.write(f"\n=== {datetime.datetime.now().isoformat()} ===\n")
-                f.write(f"sys.frozen={getattr(sys, 'frozen', False)}\n")
-                f.write(f"sys._MEIPASS={getattr(sys, '_MEIPASS', None)}\n")
-                f.write(f"sys.executable={sys.executable}\n")
-                f.write(f"sys.argv={sys.argv}\n")
-                traceback.print_exc(file=f)
+            _write_crash_log()
         except Exception:
             pass
         raise
