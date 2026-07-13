@@ -45,9 +45,12 @@ def test_lesson_detail_prompt_uses_replay_route_language() -> None:
     assert "不能依赖用户逐行点击" in prompt
     assert "一关必须完成一次完整教学" in prompt
     assert "三个例子必须各自完整包含结果" in prompt
+    assert "先发生什么 → 接着发生什么 → 最后得到什么" in prompt
+    assert "先 / 再 / 因为 / 所以" in prompt
     assert "至少 2 道不同层次的验证" in prompt
     assert "你可以这样判断" in prompt
     assert "课程复盘里已经演示过同款用法" in prompt
+    assert "不能只复述标准答案" in prompt
     assert "你是【AI 老师】" not in prompt
     assert "用类比讲" not in prompt
     assert "讲解里的" not in prompt

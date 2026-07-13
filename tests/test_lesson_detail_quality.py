@@ -24,7 +24,7 @@ def _complete_content() -> str:
 
 例子 2：如果前一行先创建任务，下一行再 await task，创建只代表工作已登记，await 才是等待结果的时刻。执行后，程序从 await 的下一行继续。你可以这样判断：创建和等待是两个动作，不要看见 create 就认为结果已经回来。
 
-例子 3：连续等待两个任务时，代码会按写下的等待点逐个取得结果。每个结果都只属于对应的任务。执行后，first 和 second 分别保存各自返回值。你可以这样判断：沿赋值箭头逐行追踪，不要把两个返回值混在一起。
+例子 3：连续等待两个任务时，代码会按写下的等待点逐个取得结果。因为每个结果都只属于对应的任务，所以执行后，first 和 second 分别保存各自返回值。你可以这样判断：沿赋值箭头逐行追踪，不要把两个返回值混在一起。
 
 这三个例子从单个等待、创建后等待，再到多个等待逐层增加一个变化。真正运行时，关键不是记住术语，而是能指出暂停位置、被等待对象和恢复位置。面对自己的项目，也先做同样三步：圈出 await，读取右侧调用，再观察下一行如何使用返回值。
 
@@ -56,7 +56,7 @@ def _valid_data() -> dict:
                 "code": "trace = await agent.read_history(project)",
                 "expected_output": "trace 保存 read_history 返回的结果",
                 "hint": "先看等号左侧的变量",
-                "explanation": "await 等到右侧调用返回，再把返回值赋给 trace。",
+                "explanation": "先等待右侧调用返回，再把返回值赋给 trace，所以 trace 会保存读取结果。",
             },
             {
                 "type": "mcq",
@@ -70,7 +70,7 @@ def _valid_data() -> dict:
                 ],
                 "expected_output": "B",
                 "hint": "回看暂停位置、等待对象和恢复位置",
-                "explanation": "fetch 完成后，返回值先交给 result，再执行下一行 use(result)。",
+                "explanation": "先等 fetch 完成，返回值再交给 result，所以随后才执行 use(result)。",
             },
         ],
     }
@@ -118,6 +118,45 @@ def test_quality_gate_rejects_examples_without_a_result_and_reasoning_loop() -> 
 
     assert "三个递进示例没有逐一展示运行结果或状态变化" in issues
     assert "三个递进示例没有逐一教会独立判断方法" in issues
+
+
+def test_quality_gate_checks_each_example_instead_of_global_marker_counts() -> None:
+    from debrief.engine.curriculum_planner import (
+        LessonSpec,
+        _lesson_detail_from_data,
+        lesson_detail_quality_issues,
+    )
+
+    data = _valid_data()
+    data["content_md"] = data["content_md"].replace(
+        "例子 2：如果前一行先创建任务，下一行再 await task，创建只代表工作已登记，await 才是等待结果的时刻。执行后，程序从 await 的下一行继续。你可以这样判断：创建和等待是两个动作，不要看见 create 就认为结果已经回来。",
+        "例子 2：这里再放三个全局标记凑数：执行后，执行后，执行后。你可以这样判断：只看答案。",
+    )
+
+    issues = lesson_detail_quality_issues(
+        _lesson_detail_from_data(data),
+        LessonSpec(id="l1", title="等待", part=1),
+    )
+
+    assert "三个递进示例没有逐一解释结果是怎样推出来的" in issues
+
+
+def test_quality_gate_rejects_answer_only_explanations() -> None:
+    from debrief.engine.curriculum_planner import (
+        LessonSpec,
+        _lesson_detail_from_data,
+        lesson_detail_quality_issues,
+    )
+
+    data = _valid_data()
+    data["exercises"][0]["explanation"] = "答案就是 trace。"
+
+    issues = lesson_detail_quality_issues(
+        _lesson_detail_from_data(data),
+        LessonSpec(id="l1", title="等待", part=1),
+    )
+
+    assert "练习 1 的错因解释没有给出可复现的推理步骤" in issues
 
 
 def test_quality_gate_requires_two_progressive_checks() -> None:

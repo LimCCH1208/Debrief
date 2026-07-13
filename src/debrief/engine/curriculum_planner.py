@@ -113,6 +113,18 @@ def _numbered_lesson_section(content: str, number: int) -> str:
     return match.group(1).strip() if match else ""
 
 
+def _lesson_example_blocks(section: str) -> list[str]:
+    """Extract numbered worked examples so each one can be checked on its own."""
+    return [
+        match.group(0).strip()
+        for match in re.finditer(
+            r"(?ms)^[ \t]*(?:#{1,4}\s*)?例子\s*\d+\s*[：:].*?"
+            r"(?=^[ \t]*(?:#{1,4}\s*)?例子\s*\d+\s*[：:]|\Z)",
+            section,
+        )
+    ]
+
+
 def lesson_detail_quality_issues(detail: LessonDetail, spec: LessonSpec) -> list[str]:
     """Return beginner-facing teaching defects that require regeneration."""
     content = detail.content_md.strip()
@@ -127,21 +139,35 @@ def lesson_detail_quality_issues(detail: LessonDetail, spec: LessonSpec) -> list
         issues.append("缺少课程段落: " + ", ".join(missing))
     analogy_section = _numbered_lesson_section(content, 2)
     walkthrough_section = _numbered_lesson_section(content, 3)
+    goal_section = _numbered_lesson_section(content, 1)
+    if len(goal_section) < 30 or "学完" not in goal_section or "能" not in goal_section:
+        issues.append("学习目标没有说明学完后能独立完成什么")
+    if len(analogy_section) < 120:
+        issues.append("生活类比过于简略，没有形成完整事件过程")
     if analogy_section.count("→") < 3:
         issues.append("生活类比没有完成角色、动作、结果三行映射")
     if not all(marker in analogy_section for marker in ("类比只帮助建立直觉", "真正执行规则")):
         issues.append("生活类比没有明确回到真实代码规则")
-    example_count = walkthrough_section.count("例子") + walkthrough_section.count("示例")
-    if example_count < 3:
+    example_blocks = _lesson_example_blocks(walkthrough_section)
+    if len(example_blocks) < 3:
         issues.append("缺少三个递进示例")
-    result_count = sum(
-        walkthrough_section.count(marker)
-        for marker in ("> 输出:", "> 输出：", "执行后", "现在装的是")
-    )
-    if result_count < 3:
+    checked_examples = example_blocks[:3]
+    result_markers = ("> 输出:", "> 输出：", "执行后", "现在装的是", "装的是")
+    if len(checked_examples) == 3 and any(
+        not any(marker in block for marker in result_markers)
+        for block in checked_examples
+    ):
         issues.append("三个递进示例没有逐一展示运行结果或状态变化")
-    if walkthrough_section.count("你可以这样判断") < 3:
+    if len(checked_examples) == 3 and any(
+        "你可以这样判断" not in block for block in checked_examples
+    ):
         issues.append("三个递进示例没有逐一教会独立判断方法")
+    reasoning_markers = ("先", "再", "然后", "因为", "所以", "这意味着")
+    if len(checked_examples) == 3 and any(
+        sum(marker in block for marker in reasoning_markers) < 2
+        for block in checked_examples
+    ):
+        issues.append("三个递进示例没有逐一解释结果是怎样推出来的")
     if "```" in content and not any(
         marker in content for marker in ("> 输出:", "> 输出：", "现在装的是", "执行后")
     ):
@@ -163,13 +189,18 @@ def lesson_detail_quality_issues(detail: LessonDetail, spec: LessonSpec) -> list
         ]
         if exercise.type == "mcq" and len(exercise.options) != 4:
             missing_fields.append("四个选项")
+        if exercise.explanation.strip() and (
+            len(exercise.explanation.strip()) < 24
+            or not any(marker in exercise.explanation for marker in reasoning_markers)
+        ):
+            issues.append(f"练习 {index} 的错因解释没有给出可复现的推理步骤")
         if missing_fields:
             issues.append(f"练习 {index} 缺少: {', '.join(missing_fields)}")
     return issues
 
 
 CURRICULUM_PROMPT_VERSION = 7  # v7: 去掉数字区间, 改颗粒度铁律 (内容定数量, 每一步够细)
-CURRICULUM_DETAIL_PROMPT_VERSION = 4  # v4: 完整初学者教学闭环 + 逐例结果门禁
+CURRICULUM_DETAIL_PROMPT_VERSION = 5  # v5: 逐例推理门禁 + 完整生活事件映射
 
 # Step 2k+: 混合路由 — 不同任务用不同模型
 # - skeleton: 结构化大输出, 不需 reasoning. 用 flash 快 5-6 倍
