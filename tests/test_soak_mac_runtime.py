@@ -32,5 +32,12 @@ def test_mac_runtime_soak_cycles_every_primary_route(monkeypatch, tmp_path) -> N
     assert result["route_transitions"] >= 5
     assert result["errors"] == []
     assert result["peak_rss_mb"] > 0
+    assert result["workflow_counts"]["lesson_feedback_cycles"] >= 2
+    assert result["workflow_counts"]["teacher_event_cycles"] >= 2
+    assert result["workflow_counts"]["settings_cycles"] >= 1
+    assert result["workflow_counts"]["model_picker_cycles"] >= 1
+    assert result["retained_dialogs"] == 0
+    assert result["widget_growth_after_warmup"] <= result["max_widget_growth"]
+    assert all(sample["live_widgets"] > 0 for sample in result["samples"])
     assert os.environ["HOME"] == "/tmp/original-soak-home"
     assert "DEBRIEF_REDUCE_MOTION" not in os.environ

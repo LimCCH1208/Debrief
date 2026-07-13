@@ -320,6 +320,8 @@ def test_settings_model_picker_result_updates_form(monkeypatch, tmp_path) -> Non
     from debrief.ui import settings_dialog as settings_module
 
     class _Picker:
+        deleted = False
+
         def __init__(self, values, parent=None):
             assert values["model"]
 
@@ -334,6 +336,9 @@ def test_settings_model_picker_result_updates_form(monkeypatch, tmp_path) -> Non
                 "api_key": "sk-ant-test",
             }
 
+        def deleteLater(self):
+            type(self).deleted = True
+
     monkeypatch.setattr(settings_module, "ModelPickerDialog", _Picker)
     app = QApplication.instance() or QApplication([])
     dialog = SettingsDialog(ConfigManager(tmp_path / "config.json"))
@@ -344,6 +349,7 @@ def test_settings_model_picker_result_updates_form(monkeypatch, tmp_path) -> Non
     assert dialog._model.text() == "anthropic/claude-opus-4-6"
     assert dialog._api_base.text() == "https://api.anthropic.com/v1"
     assert dialog._api_key.text() == "sk-ant-test"
+    assert _Picker.deleted is True
 
 
 def test_config_file_is_owner_only_on_posix(tmp_path) -> None:

@@ -2,22 +2,22 @@
 
 ## 产物
 
-- 文件：`dist/qa/debrief-0.1.0-745-arm64-local-qa.dmg`
-- 大小：70,303,232 bytes
+- 文件：`dist/qa/debrief-0.1.0-750-arm64-local-qa.dmg`
+- 大小：70,308,352 bytes
 - 产品版本：0.1.0
-- 构建号：745
+- 构建号：750
 - Bundle ID：`ai.debrief.app`
 - 架构：arm64
 - 签名：ad-hoc
 - Apple 公证：否
-- SHA-256：`8793d2e50710b06f6fbe6a460bc51c692c149ed622f68609ca9f49bfadf33704`
+- SHA-256：`4345ccd2399cd759a4f348540b1d7d12a18ad472feed40506a1435e6d025dcf9`
 
 二进制 DMG 位于被 Git 忽略的 `dist/qa/`；仓库保存生成脚本、测试和本审计证据，
 避免将大体积构建产物提交到源码历史。
 
 ## 已执行验证
 
-1. 重新构建 App，并通过 406 项自动化测试和打包启动冒烟。
+1. 重新构建 App，并通过 412 项自动化测试和打包启动冒烟。
 2. 校验 `CFBundleIdentifier`、产品版本、构建号和 arm64 架构。
 3. 校验 App bundle 的 ad-hoc 签名完整性。
 4. 使用当前 macOS 的 `diskutil image create from` 创建压缩 DMG。

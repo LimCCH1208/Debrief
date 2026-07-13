@@ -329,6 +329,7 @@ def test_main_window_opens_model_picker_directly_and_refreshes_route(monkeypatch
 
     class _Picker:
         DialogCode = QDialog.DialogCode
+        deleted = False
 
         def __init__(self, values, parent=None):
             self.values = values
@@ -343,6 +344,9 @@ def test_main_window_opens_model_picker_directly_and_refreshes_route(monkeypatch
                 "api_key": "sk-local",
                 "api_base": "https://relay.example/v1",
             }
+
+        def deleteLater(self):
+            type(self).deleted = True
 
     monkeypatch.setattr(MainWindow, "_refresh_agents", lambda self: None)
     monkeypatch.setattr(main_window_module, "ModelPickerDialog", _Picker)
@@ -363,6 +367,7 @@ def test_main_window_opens_model_picker_directly_and_refreshes_route(monkeypatch
         assert len(refreshed) == 1
         assert resumed == [True]
         assert window._status_label.text() == "复盘大模型已更新"
+        assert _Picker.deleted is True
     finally:
         window.close()
 

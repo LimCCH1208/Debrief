@@ -524,8 +524,11 @@ class MainWindow(QMainWindow):
 
     def _open_settings(self) -> None:
         dlg = SettingsDialog(self._cfg, self)
-        if dlg.exec() == SettingsDialog.DialogCode.Accepted:
-            self._router.update_config(self._build_llm_config())
+        try:
+            if dlg.exec() == SettingsDialog.DialogCode.Accepted:
+                self._router.update_config(self._build_llm_config())
+        finally:
+            dlg.deleteLater()
 
     def _open_model_picker(self) -> None:
         resume_course = self._curriculum_view.needs_model_setup()
@@ -538,12 +541,15 @@ class MainWindow(QMainWindow):
             },
             self,
         )
-        if picker.exec() != ModelPickerDialog.DialogCode.Accepted:
-            return
-        self._cfg.update(picker.selected_values())
-        self._status_label.setText("复盘大模型已更新")
-        if resume_course:
-            self._curriculum_ctrl.show_curriculum()
+        try:
+            if picker.exec() != ModelPickerDialog.DialogCode.Accepted:
+                return
+            self._cfg.update(picker.selected_values())
+            self._status_label.setText("复盘大模型已更新")
+            if resume_course:
+                self._curriculum_ctrl.show_curriculum()
+        finally:
+            picker.deleteLater()
 
     def _build_llm_config(self) -> LLMConfig:
         return LLMConfig(

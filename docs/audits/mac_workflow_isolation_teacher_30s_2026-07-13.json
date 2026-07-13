@@ -1,0 +1,63 @@
+{
+  "passed": true,
+  "duration_seconds": 30.092,
+  "route_interval_ms": 100,
+  "route_transitions": 250,
+  "workflow_mode": "teacher",
+  "project_id": 1,
+  "baseline_after_warmup_mb": 209.375,
+  "final_rss_mb": 209.969,
+  "peak_rss_mb": 209.969,
+  "growth_after_warmup_mb": 0.594,
+  "max_growth_mb": 24.0,
+  "baseline_after_warmup_widgets": 440,
+  "final_live_widgets": 440,
+  "widget_growth_after_warmup": 0,
+  "max_widget_growth": 24,
+  "workflow_counts": {
+    "lesson_feedback_cycles": 0,
+    "teacher_event_cycles": 50,
+    "settings_cycles": 0,
+    "model_picker_cycles": 0
+  },
+  "retained_dialogs": 0,
+  "errors": [],
+  "samples": [
+    {
+      "elapsed_seconds": 0.015,
+      "current_rss_mb": 195.828,
+      "peak_rss_mb": 195.828,
+      "live_widgets": 358
+    },
+    {
+      "elapsed_seconds": 5.033,
+      "current_rss_mb": 209.375,
+      "peak_rss_mb": 209.406,
+      "live_widgets": 440
+    },
+    {
+      "elapsed_seconds": 10.076,
+      "current_rss_mb": 209.531,
+      "peak_rss_mb": 209.531,
+      "live_widgets": 440
+    },
+    {
+      "elapsed_seconds": 15.119,
+      "current_rss_mb": 209.688,
+      "peak_rss_mb": 209.688,
+      "live_widgets": 440
+    },
+    {
+      "elapsed_seconds": 20.156,
+      "current_rss_mb": 209.828,
+      "peak_rss_mb": 209.828,
+      "live_widgets": 440
+    },
+    {
+      "elapsed_seconds": 25.185,
+      "current_rss_mb": 209.969,
+      "peak_rss_mb": 209.969,
+      "live_widgets": 440
+    }
+  ]
+}

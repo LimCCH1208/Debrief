@@ -1,0 +1,62 @@
+{
+  "passed": true,
+  "duration_seconds": 30.112,
+  "route_interval_ms": 100,
+  "route_transitions": 244,
+  "workflow_mode": "model",
+  "project_id": 1,
+  "baseline_after_warmup_mb": 209.641,
+  "final_rss_mb": 211.281,
+  "peak_rss_mb": 211.281,
+  "growth_after_warmup_mb": 1.64,
+  "max_growth_mb": 24.0,
+  "baseline_after_warmup_widgets": 440,
+  "final_live_widgets": 440,
+  "widget_growth_after_warmup": 0,
+  "max_widget_growth": 24,
+  "workflow_counts": {
+    "lesson_feedback_cycles": 0,
+    "settings_cycles": 0,
+    "model_picker_cycles": 24
+  },
+  "retained_dialogs": 0,
+  "errors": [],
+  "samples": [
+    {
+      "elapsed_seconds": 0.015,
+      "current_rss_mb": 195.344,
+      "peak_rss_mb": 195.344,
+      "live_widgets": 358
+    },
+    {
+      "elapsed_seconds": 5.046,
+      "current_rss_mb": 209.641,
+      "peak_rss_mb": 209.672,
+      "live_widgets": 440
+    },
+    {
+      "elapsed_seconds": 10.084,
+      "current_rss_mb": 209.828,
+      "peak_rss_mb": 209.828,
+      "live_widgets": 440
+    },
+    {
+      "elapsed_seconds": 15.099,
+      "current_rss_mb": 210.141,
+      "peak_rss_mb": 210.141,
+      "live_widgets": 440
+    },
+    {
+      "elapsed_seconds": 20.108,
+      "current_rss_mb": 211.031,
+      "peak_rss_mb": 211.031,
+      "live_widgets": 440
+    },
+    {
+      "elapsed_seconds": 25.204,
+      "current_rss_mb": 211.281,
+      "peak_rss_mb": 211.281,
+      "live_widgets": 440
+    }
+  ]
+}

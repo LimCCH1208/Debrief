@@ -1371,10 +1371,13 @@ class SettingsDialog(QDialog):
             },
             self,
         )
-        if picker.exec() != QDialog.DialogCode.Accepted:
-            return
-        selected = picker.selected_values()
-        self._provider_id = selected["provider"]
-        self._model.setText(selected["model"])
-        self._api_key.setText(selected["api_key"])
-        self._api_base.setText(selected["api_base"])
+        try:
+            if picker.exec() != QDialog.DialogCode.Accepted:
+                return
+            selected = picker.selected_values()
+            self._provider_id = selected["provider"]
+            self._model.setText(selected["model"])
+            self._api_key.setText(selected["api_key"])
+            self._api_base.setText(selected["api_base"])
+        finally:
+            picker.deleteLater()

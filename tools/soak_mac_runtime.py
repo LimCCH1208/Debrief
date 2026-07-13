@@ -73,6 +73,7 @@ def _seed_project(data_dir: Path) -> tuple[object, object, int]:
         Exercise,
         LessonDetail,
         LessonSpec,
+        lesson_detail_quality_issues,
         save_curriculum,
     )
 
@@ -100,15 +101,40 @@ def _seed_project(data_dir: Path) -> tuple[object, object, int]:
         status="current",
     )
     detail = LessonDetail(
-        content_md=(
-            "## 0. 接上一课\n从代码执行顺序继续。\n\n"
-            "## 1. 你将学会\n看出等待点和恢复位置。\n\n"
-            "## 2. 它是什么 (用类比复盘)\n等待结果回来再继续。\n\n"
-            "## 3. 用法逐步拆\n先找 await，再看结果交给谁。\n\n"
-            "## 4. 你的项目里在哪用了\nmain.py 第 2 行。\n\n"
-            "## 5. 容易踩的坑\n暂停当前任务，不是关闭程序。\n\n"
-            "## 6. 关键点总结\n- 找等待对象\n- 找恢复位置"
-        ),
+        content_md="""## 0. 接上一课
+上一关我们学会了按代码顺序追踪结果。这一关加入真实项目常见的等待过程。
+
+## 1. 你将学会
+学完后，你能找到 await，说明程序正在等谁、结果交给谁，以及结果回来后从哪里继续。
+
+## 2. 它是什么 (用类比复盘)
+把它想成餐厅出单。服务员先把订单交给厨房，厨房接着做菜；等待期间，别桌的服务仍可继续。最后菜品回到服务员手里，原订单才进入上菜步骤。
+- 服务员手里的订单 → 当前任务
+- 厨房做菜的动作 → 异步工作在执行
+- 菜品回到前台 → await 取得结果后继续
+类比只帮助建立直觉，真正执行规则是：await 暂停当前任务，直到右侧工作返回结果。
+
+## 3. 用法逐步拆
+例子 1：先看 result = await load()。程序先调用 load，再等待结果，所以执行后 result 装的是返回值。你可以这样判断：先找右侧等谁，再看左侧谁接结果。
+
+例子 2：现在下一行多了 show(result)。因为 await 没拿到结果前不会越过去，所以执行后 show 只能使用已经就绪的 result。你可以这样判断：从等待点往下一行看，那里是恢复后的第一步。
+
+例子 3：最后连续读取项目和日志。代码先等项目，再等日志，所以执行后两个返回值分别装进各自变量。你可以这样判断：逐个圈出 await，再沿等号追踪每个结果。
+
+这三个例子逐次增加一个变化。面对自己的项目时，也先找等待对象、接收变量和恢复位置，再用运行结果验证判断。
+
+## 4. 你的项目里在哪用了
+main.py 第 2 行等待 read_history 完成，再把返回值交给 trace。这里同时给出了等待对象、接收变量和恢复位置。
+
+## 5. 容易踩的坑
+不要把 await 理解为让整个应用冻结；暂停的是当前任务。也不要忽略等号左侧，否则会丢掉结果去向。
+
+## 6. 关键点总结
+- 右侧是等待对象
+- 左侧接收返回值
+- 下一行是恢复位置
+- 用实际结果验证判断
+""" + ("回到证据，先预测，再运行验证，最后解释原因。" * 10),
         user_code_refs=spec.user_code_refs,
         exercises=[Exercise(
             type="predict_output",
@@ -116,9 +142,20 @@ def _seed_project(data_dir: Path) -> tuple[object, object, int]:
             code="trace = await agent.read_history(project)",
             expected_output="trace",
             hint="看等号左侧",
-            explanation="返回值会赋给 trace。",
+            explanation="先等待 read_history 返回，再看等号左侧，所以返回值会赋给 trace。",
+        ), Exercise(
+            type="mcq",
+            intro="哪一步最能说明 await 结束后从哪里继续？",
+            code="trace = await agent.read_history(project)\nuse(trace)",
+            options=["A. 只找到 await", "B. 指出随后执行 use(trace)", "C. 说应用永久停止", "D. 忽略 trace"],
+            expected_output="B",
+            hint="回看等待点后面的第一行",
+            explanation="先等右侧返回，再把结果交给 trace，所以随后才执行 use(trace)。",
         )],
     )
+    issues = lesson_detail_quality_issues(detail, spec)
+    if issues:
+        raise RuntimeError("soak lesson fixture failed teaching gate: " + "; ".join(issues))
     save_curriculum(Curriculum(
         project_id=project_id,
         project_path=str(project),
@@ -150,7 +187,13 @@ def run_soak(
     sample_interval_seconds: float,
     max_growth_mb: float,
     data_dir: Path,
+    max_widget_growth: int = 96,
+    workflow_mode: str = "full",
 ) -> dict:
+    if workflow_mode not in {
+        "full", "routes", "lesson", "grade", "teacher", "settings", "model",
+    }:
+        raise ValueError(f"unsupported workflow mode: {workflow_mode}")
     managed_env = (
         "QT_QPA_PLATFORM",
         "DEBRIEF_REDUCE_MOTION",
@@ -167,7 +210,7 @@ def run_soak(
     Path(os.environ["HOME"]).mkdir(parents=True, exist_ok=True)
 
     from PySide6.QtCore import QCoreApplication, QEvent, QTimer
-    from PySide6.QtWidgets import QApplication
+    from PySide6.QtWidgets import QApplication, QDialog
     from debrief.ui.main_window import MainWindow
 
     config, db, project_id = _seed_project(data_dir)
@@ -181,9 +224,17 @@ def run_soak(
     next_sample = started
     route_index = 0
     cycles = 0
+    curriculum_cycles = 0
     samples: list[dict[str, float]] = []
     errors: list[str] = []
     uncaught: list[str] = []
+    workflow_counts = {
+        "lesson_feedback_cycles": 0,
+        "teacher_event_cycles": 0,
+        "settings_cycles": 0,
+        "model_picker_cycles": 0,
+    }
+    retained_dialogs = 0
     original_hook = sys.excepthook
 
     def capture_exception(exc_type, exc, _traceback) -> None:
@@ -203,18 +254,63 @@ def run_soak(
                 errors.append(f"route widget mismatch: {route}")
                 break
             cycles += 1
+            if route == "curriculum":
+                curriculum_cycles += 1
+                if workflow_mode in {"full", "lesson", "grade"}:
+                    if (
+                        workflow_mode == "lesson"
+                        or window._curriculum_view._lesson_page._lesson_id != "lesson_01"
+                    ):
+                        window._curriculum_view.show_lesson("lesson_01")
+                    grade = "wrong" if workflow_counts["lesson_feedback_cycles"] % 2 == 0 else "correct"
+                    window._curriculum_view._lesson_page.apply_grade_indexed(
+                        0,
+                        grade,
+                        "先回到等号两边逐步核对。" if grade == "wrong" else "等待对象和结果去向都判断正确。",
+                        "trace",
+                        "先等待右侧返回，再把结果交给左侧 trace。",
+                    )
+                    workflow_counts["lesson_feedback_cycles"] += 1
+                if workflow_mode in {"full", "lesson", "teacher"}:
+                    grade = "wrong" if workflow_counts["teacher_event_cycles"] % 2 == 0 else "correct"
+                    window._curriculum_view.show_teacher_event(
+                        "answer_wrong" if grade == "wrong" else "answer_correct"
+                    )
+                    workflow_counts["teacher_event_cycles"] += 1
+
+                def reject_active_modal() -> None:
+                    modal = QApplication.activeModalWidget()
+                    if isinstance(modal, QDialog):
+                        modal.reject()
+
+                if workflow_mode in {"full", "settings"} and curriculum_cycles % 2 == 0:
+                    QTimer.singleShot(0, reject_active_modal)
+                    window._open_settings()
+                    workflow_counts["settings_cycles"] += 1
+                if workflow_mode in {"full", "model"} and curriculum_cycles % 2 == 0:
+                    QTimer.singleShot(0, reject_active_modal)
+                    window._open_model_picker()
+                    workflow_counts["model_picker_cycles"] += 1
+                app.processEvents()
+                QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
             now = time.monotonic()
             if now >= next_sample:
                 samples.append({
                     "elapsed_seconds": round(now - started, 3),
                     "current_rss_mb": round(_current_rss_mb(), 3),
                     "peak_rss_mb": round(_peak_rss_mb(), 3),
+                    "live_widgets": len(QApplication.allWidgets()),
                 })
                 next_sample = now + sample_interval_seconds
             QTimer.singleShot(route_interval_ms, lambda: None)
             app.processEvents()
             QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
             time.sleep(route_interval_ms / 1000.0)
+        app.processEvents()
+        QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+        retained_dialogs = len(window.findChildren(QDialog))
+        if retained_dialogs:
+            errors.append(f"retained dialogs after workflow cycles: {retained_dialogs}")
     finally:
         sys.excepthook = original_hook
         window.close()
@@ -232,24 +328,39 @@ def run_soak(
             "elapsed_seconds": 0.0,
             "current_rss_mb": round(_current_rss_mb(), 3),
             "peak_rss_mb": round(_peak_rss_mb(), 3),
+            "live_widgets": len(QApplication.allWidgets()),
         })
     warmup_index = min(len(samples) - 1, max(0, len(samples) // 5))
     baseline = samples[warmup_index]["current_rss_mb"]
     peak = max(sample["peak_rss_mb"] for sample in samples)
     final = samples[-1]["current_rss_mb"]
     growth = final - baseline
+    baseline_widgets = int(samples[warmup_index]["live_widgets"])
+    final_widgets = int(samples[-1]["live_widgets"])
+    widget_growth = final_widgets - baseline_widgets
+    if widget_growth > max_widget_growth:
+        errors.append(
+            f"live widget growth exceeded limit: {widget_growth} > {max_widget_growth}"
+        )
     passed = not errors and not uncaught and growth <= max_growth_mb
     return {
         "passed": passed,
         "duration_seconds": round(time.monotonic() - started, 3),
         "route_interval_ms": route_interval_ms,
         "route_transitions": cycles,
+        "workflow_mode": workflow_mode,
         "project_id": project_id,
         "baseline_after_warmup_mb": round(baseline, 3),
         "final_rss_mb": round(final, 3),
         "peak_rss_mb": round(peak, 3),
         "growth_after_warmup_mb": round(growth, 3),
         "max_growth_mb": max_growth_mb,
+        "baseline_after_warmup_widgets": baseline_widgets,
+        "final_live_widgets": final_widgets,
+        "widget_growth_after_warmup": widget_growth,
+        "max_widget_growth": max_widget_growth,
+        "workflow_counts": workflow_counts,
+        "retained_dialogs": retained_dialogs,
         "errors": errors + uncaught,
         "samples": samples,
     }
@@ -261,6 +372,12 @@ def main() -> int:
     parser.add_argument("--route-interval-ms", type=int, default=900)
     parser.add_argument("--sample-interval-seconds", type=float, default=60.0)
     parser.add_argument("--max-growth-mb", type=float, default=96.0)
+    parser.add_argument("--max-widget-growth", type=int, default=96)
+    parser.add_argument(
+        "--workflow",
+        choices=("full", "routes", "lesson", "grade", "teacher", "settings", "model"),
+        default="full",
+    )
     parser.add_argument("--data-dir", type=Path)
     parser.add_argument("--report", type=Path)
     args = parser.parse_args()
@@ -284,6 +401,8 @@ def main() -> int:
         sample_interval_seconds=args.sample_interval_seconds,
         max_growth_mb=args.max_growth_mb,
         data_dir=data_dir,
+        max_widget_growth=args.max_widget_growth,
+        workflow_mode=args.workflow,
     )
     payload = json.dumps(result, ensure_ascii=False, indent=2)
     print(payload)
