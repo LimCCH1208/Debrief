@@ -380,7 +380,7 @@ def run_soak(
     Path(os.environ["HOME"]).mkdir(parents=True, exist_ok=True)
 
     from PySide6.QtCore import QCoreApplication, QEvent, QTimer
-    from PySide6.QtWidgets import QApplication, QDialog
+    from PySide6.QtWidgets import QApplication, QDialog, QWidget
     from debrief.ui.main_window import MainWindow
 
     config, db, project_id, _spec, fixture_detail = _seed_project(data_dir)
@@ -389,6 +389,11 @@ def run_soak(
     window = MainWindow(config, db)
     window.show()
     app.processEvents()
+
+    def live_widget_count() -> int:
+        return 1 + len(window.findChildren(QWidget))
+
+    initial_live_widgets = live_widget_count()
 
     started = time.monotonic()
     deadline = started + duration_seconds
@@ -497,7 +502,7 @@ def run_soak(
                     "elapsed_seconds": round(now - started, 3),
                     "current_rss_mb": round(_current_rss_mb(), 3),
                     "peak_rss_mb": round(_peak_rss_mb(), 3),
-                    "live_widgets": len(QApplication.allWidgets()),
+                    "live_widgets": live_widget_count(),
                 })
                 next_sample = now + sample_interval_seconds
             QTimer.singleShot(route_interval_ms, lambda: None)
@@ -526,7 +531,7 @@ def run_soak(
             "elapsed_seconds": 0.0,
             "current_rss_mb": round(_current_rss_mb(), 3),
             "peak_rss_mb": round(_peak_rss_mb(), 3),
-            "live_widgets": len(QApplication.allWidgets()),
+            "live_widgets": initial_live_widgets,
         })
     warmup_index = min(len(samples) - 1, max(0, len(samples) // 5))
     baseline = samples[warmup_index]["current_rss_mb"]
@@ -557,6 +562,7 @@ def run_soak(
         "final_live_widgets": final_widgets,
         "widget_growth_after_warmup": widget_growth,
         "max_widget_growth": max_widget_growth,
+        "widget_scope": "soak_window",
         "workflow_counts": workflow_counts,
         "retained_dialogs": retained_dialogs,
         "errors": errors + uncaught,

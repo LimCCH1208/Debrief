@@ -47,6 +47,25 @@
 
 正式发行仍需要用户的 Apple Developer ID 证书与 notary profile 才能完成签名和公证。
 
+## 766 真实数据恢复与缺模型链路
+
+- 旧 QA 包在真实窗口中从 `screen-assistant` 的 `PATH 1/23` 点击“继续第 1 关”，
+  正确进入“当前关卡等待模型”；点击“选择复盘模型”后打开官方直连、中转 API Base、
+  模型目录和手动模型名页面，取消后仍返回同一课程与关卡。
+- 766 包因一个无法由当前外层沙箱发送信号的旧 GUI 进程占用，Computer Use 无法重新
+  附着。为避免请求额外系统权限，改用真实 SQLite 数据库备份和课程缓存副本做打包 App
+  启动验证：成功恢复 `project_id=10`、加载 `screen-assistant` 课程、扫描 9 家 Agent / 8
+  个项目，并在 smoke 时限后正常退出。
+- 上述启动过程没有模型凭据，也没有发送外部请求。最新包的真实实体点击仍应在下一个
+  可控 GUI 会话补验，当前不把离屏启动表述成实体点击通过。
+
+测试过程中另发现 pytest 曾把课程 fixture 写进真实用户课程目录，已通过全局临时 HOME、
+独立 `DEBRIEF_DATA_DIR` 和空凭据环境修复。证据见
+`test_isolation_and_idle_power_audit_2026-07-13.md`。
+
+本轮课程恢复状态效果图：
+`tools/test_reports/ui_audit/2026-07-13-release-walkthrough/01-course-model-recovery.png`。
+
 ## 751 模型恢复链复核
 
 真实点击 750 版首关时发现：配置没有 API 密钥，界面仍短暂显示“正在连接

@@ -11,7 +11,7 @@ from pathlib import Path
 from PySide6.QtCore import QEasingCurve, QPointF, QPropertyAnimation, QRectF, Qt, QThread, QTimer
 from PySide6.QtGui import QBrush, QColor, QDragEnterEvent, QDropEvent, QFont, QLinearGradient, QPainter, QPen
 from PySide6.QtWidgets import (
-    QFrame, QGraphicsOpacityEffect, QMainWindow, QScrollArea, QSplitter,
+    QApplication, QFrame, QGraphicsOpacityEffect, QMainWindow, QScrollArea, QSplitter,
     QSizePolicy, QStackedWidget, QVBoxLayout, QWidget,
 )
 from loguru import logger
@@ -67,8 +67,11 @@ class _AppShellRoot(QWidget):
         self._scene_key = "agent"
         self._reduced_motion = theme.reduce_motion_enabled()
         self._timer = QTimer(self)
-        self._timer.setInterval(340)
+        self._timer.setInterval(800)
         self._timer.timeout.connect(self._advance)
+        app = QApplication.instance()
+        if app is not None:
+            app.applicationStateChanged.connect(self._sync_motion)
         self.setObjectName("AppShellRoot")
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, False)
         self.setStyleSheet("QWidget#AppShellRoot { background: transparent; }")
@@ -91,6 +94,12 @@ class _AppShellRoot(QWidget):
     def uses_preserved_agent_homepage_canvas(self) -> bool:
         return True
 
+    def uses_application_activity_motion_gate(self) -> bool:
+        return True
+
+    def ambient_refresh_interval_ms(self) -> int:
+        return self._timer.interval()
+
     def set_scene_key(self, key: str) -> None:
         self._scene_key = key or "agent"
         self.update()
@@ -102,8 +111,16 @@ class _AppShellRoot(QWidget):
     def showEvent(self, event):  # noqa: N802 - Qt override
         super().showEvent(event)
         self._reduced_motion = theme.reduce_motion_enabled()
-        if not self._reduced_motion and not self._timer.isActive():
+        self._sync_motion()
+
+    def _sync_motion(self, *_args) -> None:
+        app = QApplication.instance()
+        app_active = app is None or app.applicationState() == Qt.ApplicationState.ApplicationActive
+        should_animate = self.isVisible() and not theme.reduce_motion_enabled() and app_active
+        if should_animate and not self._timer.isActive():
             self._timer.start()
+        elif not should_animate and self._timer.isActive():
+            self._timer.stop()
 
     def hideEvent(self, event):  # noqa: N802 - Qt override
         if self._timer.isActive():
@@ -111,8 +128,12 @@ class _AppShellRoot(QWidget):
         super().hideEvent(event)
 
     def _advance(self) -> None:
-        if theme.reduce_motion_enabled():
-            self._timer.stop()
+        app = QApplication.instance()
+        if (
+            theme.reduce_motion_enabled()
+            or (app is not None and app.applicationState() != Qt.ApplicationState.ApplicationActive)
+        ):
+            self._sync_motion()
             return
         self._phase = (self._phase + 0.0038) % 1.0
         self.update()
