@@ -82,3 +82,23 @@ DeepSeek”，随后把失败误报为模型格式漂移，只提供重复生成
 
 效果图：`tools/test_reports/ui_audit/2026-07-13-model-recovery/01-lesson-waits-for-model.png`。
 本轮 Computer Use 在读取 751 实体窗口时超时，因此没有把最后一次实体点击列为已完成证据。
+
+## 771 真实数据五路由与模型恢复复核
+
+build 771 对应源码提交 `0e16015`。使用隔离复制的真实数据目录
+`/tmp/debrief-real-state-smoke`，通过 Qt 导航按钮自身执行离屏鼠标点击，不直接调用页面
+切换方法：
+
+- 本地 Agent 扫描完成后读取到 9 家 Agent / 8 个项目。
+- 项目记忆、课程闯关、代码证据、概念账本和复盘轨迹五个按钮均进入对应页面；每次点击后
+  按钮选中态和 `QStackedWidget` 当前页面一致。
+- 课程恢复 `project_id=10` 的 `screen-assistant`，首关详情缓存版本过期且没有模型凭据时，
+  页面保持完整课程地图并进入“当前关卡等待模型”。
+- 点击“选择复盘模型”打开 `MODEL ROUTER`，页面提供自动识别、自定义中转站、OpenAI、
+  Claude、Gemini 和 DeepSeek 六种来源；取消后仍返回同一课程与 `lesson_01`。
+- 全程没有 API Key，也没有发起外部请求。
+
+截图位于 `tools/test_reports/ui_audit/2026-07-13-build-771-offscreen/`。当前 macOS 会话处于
+锁屏状态，Computer Use 被系统拒绝启动 App，因此这组证据只证明 build 771 同提交的真实
+数据与 Qt 控件链路，不冒充实体桌面点击。解锁后仍需补一次 Finder/实体鼠标五路由和运行
+中关闭验收。
