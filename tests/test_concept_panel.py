@@ -90,6 +90,7 @@ def test_concept_panel_ledger_counts_and_signals(monkeypatch) -> None:
         assert isinstance(panel._list.itemDelegate(), _ConceptListItemDelegate)
         assert "QListWidget::item:selected { background: transparent; }" in panel._list.styleSheet()
         assert panel._count_label.text() == "3 个概念 · 4 处证据"
+        assert not panel._load_more.isVisible()
         assert panel._count_label.isVisible()
         assert panel._mastery_rail.isVisible()
         assert panel._pending_metric._value.text() == "1"
@@ -136,6 +137,58 @@ def test_concept_panel_ledger_counts_and_signals(monkeypatch) -> None:
                 "evidence_count": 2,
             }
         ]
+    finally:
+        panel.close()
+
+
+def test_concept_panel_batches_large_indexes_without_losing_totals(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtCore import Qt
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.concept_panel import ConceptPanel, _CONCEPT_BATCH_SIZE
+
+    app = QApplication.instance() or QApplication([])
+    panel = ConceptPanel()
+    panel.show()
+    concepts = [
+        {
+            "id": index + 1,
+            "name": f"concept-{index:04d}",
+            "status": "learning" if index == 450 else "pending",
+            "kind": "symbol",
+            "file_path": "large.py",
+            "line": index + 1,
+        }
+        for index in range(501)
+    ]
+
+    try:
+        panel.set_concepts(concepts)
+        app.processEvents()
+
+        assert panel._list.count() == _CONCEPT_BATCH_SIZE
+        assert len(panel._items_by_id) == _CONCEPT_BATCH_SIZE
+        assert panel._count_label.text() == "501 个概念 · 501 处证据 · 已显示 200"
+        assert panel._pending_metric._value.text() == "500"
+        assert panel._learning_metric._value.text() == "1"
+        assert panel._load_more.isVisible()
+
+        panel._load_more.click()
+        app.processEvents()
+        assert panel._list.count() == _CONCEPT_BATCH_SIZE * 2
+        assert panel._count_label.text() == "501 个概念 · 501 处证据 · 已显示 400"
+
+        panel.update_status_by_name("concept-0450", "mastered")
+        assert panel._learning_metric._value.text() == "0"
+        assert panel._mastered_metric._value.text() == "1"
+
+        panel._load_more.click()
+        app.processEvents()
+        assert panel._list.count() == 501
+        assert panel._count_label.text() == "501 个概念 · 501 处证据"
+        assert not panel._load_more.isVisible()
+        assert panel._items_by_id[451].data(Qt.ItemDataRole.UserRole) == 451
     finally:
         panel.close()
 

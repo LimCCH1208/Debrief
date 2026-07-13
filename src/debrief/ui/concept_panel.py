@@ -7,7 +7,8 @@ from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QBrush, QColor, QFont, QLinearGradient, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import (
     QFrame, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QStyle,
-    QSizePolicy, QStyledItemDelegate, QStyleOptionViewItem, QVBoxLayout, QWidget,
+    QPushButton, QSizePolicy, QStyledItemDelegate, QStyleOptionViewItem,
+    QVBoxLayout, QWidget,
 )
 
 from . import theme
@@ -35,6 +36,7 @@ _ROLE_EVIDENCE_COUNT = Qt.ItemDataRole.UserRole + 6
 
 _CONCEPT_BLACK = theme.BG
 _CONCEPT_EDGE_SOFT = "rgba(255,255,255,10)"
+_CONCEPT_BATCH_SIZE = 200
 
 
 def _group_concepts_for_display(concepts: list[dict]) -> list[dict]:
@@ -961,7 +963,24 @@ class ConceptPanel(QWidget):
         self._list_shell.addWidget(self._list)
         layout.addWidget(self._list_shell, 1)
 
+        self._load_more = QPushButton("继续显示 200 个")
+        self._load_more.setAccessibleName("继续显示概念")
+        self._load_more.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._load_more.setStyleSheet(
+            "QPushButton { color: rgba(174,231,255,172); background: transparent; "
+            "border: none; border-top: 1px solid rgba(174,231,255,22); "
+            "padding: 8px 12px; font-size: 11px; }"
+            "QPushButton:hover { color: rgba(232,247,255,230); "
+            "border-top-color: rgba(174,231,255,52); }"
+        )
+        self._load_more.clicked.connect(self._append_next_batch)
+        self._load_more.hide()
+        layout.addWidget(self._load_more, 0, Qt.AlignmentFlag.AlignHCenter)
+
         self._items_by_id: dict[int, QListWidgetItem] = {}
+        self._display_concepts: list[dict] = []
+        self._displayed_count = 0
+        self._status_counts = (0, 0, 0)
         self._evidence_total = 0
 
     def uses_source_ports(self) -> bool:
@@ -1096,8 +1115,35 @@ class ConceptPanel(QWidget):
         display_concepts = _group_concepts_for_display(concepts)
         # 排序：状态 pending → learning → mastered，组内按 name
         order = {"pending": 0, "learning": 1, "mastered": 2}
-        concepts_sorted = sorted(display_concepts, key=lambda c: (order.get(c.get("status", "pending"), 0), c.get("name", "")))
-        for source_index, c in enumerate(concepts_sorted):
+        self._display_concepts = sorted(
+            display_concepts,
+            key=lambda c: (order.get(c.get("status", "pending"), 0), c.get("name", "")),
+        )
+        self._displayed_count = 0
+        pending = sum(1 for c in self._display_concepts if c.get("status") == "pending")
+        learning = sum(1 for c in self._display_concepts if c.get("status") == "learning")
+        mastered = sum(1 for c in self._display_concepts if c.get("status") == "mastered")
+        self._status_counts = (pending, learning, mastered)
+        self._append_next_batch()
+        self._apply_counts(pending, learning, mastered)
+        self._mastery_rail.set_counts(pending, learning, mastered)
+        self._list_shell.set_node_count(len(self._display_concepts))
+        has_concepts = bool(self._display_concepts)
+        self._count_label.setVisible(has_concepts)
+        self._mastery_rail.setVisible(has_concepts)
+        self._empty_state.setVisible(not self._display_concepts)
+        self._list.setVisible(has_concepts)
+        self._list_shell.setVisible(has_concepts)
+        # 避免默认选中第一项
+        self._list.clearSelection()
+        self._list.setCurrentRow(-1)
+
+    def _append_next_batch(self) -> None:
+        start = self._displayed_count
+        end = min(start + _CONCEPT_BATCH_SIZE, len(self._display_concepts))
+        self._list.setUpdatesEnabled(False)
+        for source_index in range(start, end):
+            c = self._display_concepts[source_index]
             status = c.get("status", "pending")
             name = str(c["name"])
             kind = c.get("kind") or ""
@@ -1119,51 +1165,54 @@ class ConceptPanel(QWidget):
             item.setToolTip(tooltip)
             self._list.addItem(item)
             self._items_by_id[c["id"]] = item
-        pending = sum(1 for c in concepts_sorted if c.get("status") == "pending")
-        learning = sum(1 for c in concepts_sorted if c.get("status") == "learning")
-        mastered = sum(1 for c in concepts_sorted if c.get("status") == "mastered")
-        self._apply_counts(pending, learning, mastered)
-        self._mastery_rail.set_counts(pending, learning, mastered)
-        self._list_shell.set_node_count(len(concepts_sorted))
-        has_concepts = bool(concepts_sorted)
-        self._count_label.setVisible(has_concepts)
-        self._mastery_rail.setVisible(has_concepts)
-        self._empty_state.setVisible(not concepts_sorted)
-        self._list.setVisible(has_concepts)
-        self._list_shell.setVisible(has_concepts)
-        # 避免默认选中第一项
-        self._list.clearSelection()
-        self._list.setCurrentRow(-1)
+        self._displayed_count = end
+        self._list.setUpdatesEnabled(True)
+        remaining = len(self._display_concepts) - self._displayed_count
+        self._load_more.setVisible(remaining > 0)
+        if remaining > 0:
+            next_count = min(_CONCEPT_BATCH_SIZE, remaining)
+            self._load_more.setText(f"继续显示 {next_count} 个")
+            self._load_more.setAccessibleDescription(
+                f"当前显示 {self._displayed_count} 个，共 {len(self._display_concepts)} 个概念"
+            )
+        self._apply_counts(*self._status_counts)
 
     def update_status_by_name(self, name: str, status: str) -> None:
         """name 命中时更新状态标记并刷新计数。"""
         changed = False
+        for concept in self._display_concepts:
+            if str(concept.get("name") or "") == name and concept.get("status") != status:
+                concept["status"] = status
+                changed = True
         for cid, item in self._items_by_id.items():
             current_name = str(item.data(_ROLE_NAME) or item.text())
             current_status = str(item.data(_ROLE_STATUS) or "pending")
             if current_name == name and current_status != status:
                 item.setData(_ROLE_STATUS, status)
-                changed = True
         if changed:
             self._recount_status_index()
             self._list.viewport().update()
 
     def _recount_status_index(self) -> None:
         pending = learning = mastered = 0
-        for _cid, item in self._items_by_id.items():
-            status = str(item.data(_ROLE_STATUS) or "pending")
+        for concept in self._display_concepts:
+            status = str(concept.get("status") or "pending")
             if status == "learning":
                 learning += 1
             elif status == "mastered":
                 mastered += 1
             else:
                 pending += 1
+        self._status_counts = (pending, learning, mastered)
         self._apply_counts(pending, learning, mastered)
         self._mastery_rail.set_counts(pending, learning, mastered)
 
     def _apply_counts(self, pending: int, learning: int, mastered: int) -> None:
         total = pending + learning + mastered
-        self._count_label.setText(f"{total} 个概念 · {self._evidence_total} 处证据")
+        text = f"{total} 个概念 · {self._evidence_total} 处证据"
+        if self._displayed_count < total:
+            text += f" · 已显示 {self._displayed_count}"
+        self._count_label.setText(text)
         self._pending_metric.set_value(str(pending))
         self._learning_metric.set_value(str(learning))
         self._mastered_metric.set_value(str(mastered))
