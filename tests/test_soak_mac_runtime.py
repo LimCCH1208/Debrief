@@ -41,3 +41,25 @@ def test_mac_runtime_soak_cycles_every_primary_route(monkeypatch, tmp_path) -> N
     assert all(sample["live_widgets"] > 0 for sample in result["samples"])
     assert os.environ["HOME"] == "/tmp/original-soak-home"
     assert "DEBRIEF_REDUCE_MOTION" not in os.environ
+
+
+def test_mac_runtime_soak_cycles_real_teaching_workers(monkeypatch, tmp_path) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    module = _load_soak_module()
+
+    result = module.run_soak(
+        duration_seconds=0.8,
+        route_interval_ms=50,
+        sample_interval_seconds=0.1,
+        max_growth_mb=256.0,
+        data_dir=tmp_path,
+        workflow_mode="workers",
+    )
+
+    counts = result["workflow_counts"]
+    assert result["passed"] is True
+    assert result["errors"] == []
+    assert counts["worker_roundtrips"] >= 2
+    assert counts["worker_threads"] == counts["worker_roundtrips"] * 4
+    assert counts["worker_model_calls"] == counts["worker_roundtrips"] * 4
+    assert counts["worker_progress_events"] >= counts["worker_roundtrips"] * 8

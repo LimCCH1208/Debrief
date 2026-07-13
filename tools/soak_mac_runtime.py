@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import asyncio
 import ctypes
 import json
 import os
@@ -10,8 +11,10 @@ import resource
 import sys
 import tempfile
 import time
+from dataclasses import asdict
 from datetime import datetime
 from pathlib import Path
+from types import SimpleNamespace
 
 
 ROUTES = ("agent", "curriculum", "split", "knowledge", "calendar")
@@ -64,7 +67,73 @@ def _current_rss_mb() -> float:
     return info.resident_size / (1024.0 * 1024.0)
 
 
-def _seed_project(data_dir: Path) -> tuple[object, object, int]:
+class _ScriptedTeachingRouter:
+    """Deterministic local model route that still exercises production workers."""
+
+    def __init__(self, lesson_payload: dict):
+        self.config = SimpleNamespace(model="openai/gpt-5.2")
+        self._lesson_payload = lesson_payload
+        self.calls = 0
+
+    async def ask_with_messages(self, messages, **_kwargs):
+        self.calls += 1
+        prompt = "\n".join(str(message.get("content") or "") for message in messages)
+        await asyncio.sleep(0)
+        if "debrief 复盘路线规划器" in prompt:
+            payload = {
+                "lessons": [
+                    {
+                        "id": "lesson_01",
+                        "title": "等待读取完成后，代码从哪里继续",
+                        "part": 2,
+                        "prereqs": [],
+                        "concept_refs": ["async", "await"],
+                        "user_code_refs": [{"file": "main.py", "lines": [1, 2, 3]}],
+                        "estimated_minutes": 6,
+                    },
+                    {
+                        "id": "lesson_02",
+                        "title": "返回值如何回到调用它的位置",
+                        "part": 2,
+                        "prereqs": ["lesson_01"],
+                        "concept_refs": ["return"],
+                        "user_code_refs": [{"file": "main.py", "lines": [3]}],
+                        "estimated_minutes": 5,
+                    },
+                    {
+                        "id": "lesson_03",
+                        "title": "把读取、等待和返回串成完整复盘路线",
+                        "part": 4,
+                        "prereqs": ["lesson_01", "lesson_02"],
+                        "concept_refs": ["async", "await", "return"],
+                        "user_code_refs": [{"file": "main.py", "lines": [1, 2, 3]}],
+                        "estimated_minutes": 7,
+                    },
+                ],
+            }
+        elif "任务: 按 lesson 骨架生成详情" in prompt:
+            payload = self._lesson_payload
+        elif "debrief 练习校准伙伴" in prompt:
+            payload = {
+                "grade": "wrong",
+                "feedback": "先看 await 右侧，再沿等号确认返回值交给谁。",
+            }
+        elif "重出一道同型不同考点" in prompt:
+            payload = {
+                "type": "predict_output",
+                "intro": "这次换一个等待对象，结果会交给哪个变量？",
+                "code": "memory = await agent.read_memory(project)",
+                "options": [],
+                "expected_output": "memory",
+                "hint": "先看等号左侧，不要先猜函数名。",
+                "explanation": "先等待右侧调用返回，再执行赋值，所以结果会交给左侧 memory。",
+            }
+        else:
+            raise RuntimeError("scripted teaching route received an unknown prompt")
+        yield json.dumps(payload, ensure_ascii=False)
+
+
+def _seed_project(data_dir: Path) -> tuple[object, object, int, object, object]:
     from debrief.data.config_store import ConfigManager
     from debrief.data.db import DB
     from debrief.engine.curriculum_planner import (
@@ -163,7 +232,108 @@ main.py 第 2 行等待 read_history 完成，再把返回值交给 trace。这�
         skeleton=[spec],
         details={spec.id: detail},
     ))
-    return ConfigManager(data_dir / "config.json"), db, project_id
+    return ConfigManager(data_dir / "config.json"), db, project_id, spec, detail
+
+
+def _wait_worker(app, worker, *, timeout_seconds: float = 5.0) -> None:
+    deadline = time.monotonic() + timeout_seconds
+    worker.start()
+    while worker.isRunning() and time.monotonic() < deadline:
+        app.processEvents()
+        time.sleep(0.001)
+    if worker.isRunning():
+        worker.request_stop()
+        worker.wait(1000)
+        raise TimeoutError(f"{type(worker).__name__} did not finish in time")
+    worker.wait(1000)
+    app.processEvents()
+
+
+def _run_worker_roundtrip(
+    app,
+    *,
+    router,
+    project_id: int,
+    project_path: str,
+    concepts: list[dict],
+) -> dict[str, int]:
+    """Run the real skeleton, lesson, grade, and retry QThreads once."""
+    from PySide6.QtCore import QCoreApplication, QEvent
+    from debrief.app.workers import (
+        CurriculumSkeletonWorker,
+        ExerciseRetryWorker,
+        GradeWorker,
+        LessonDetailWorker,
+    )
+
+    progress_events: list[dict] = []
+    failures: list[str] = []
+    skeleton_results: list[object] = []
+    skeleton = CurriculumSkeletonWorker(
+        router,
+        project_id,
+        project_path,
+        concepts,
+        user_profile=None,
+    )
+    skeleton.progress.connect(progress_events.append)
+    skeleton.finished_ok.connect(skeleton_results.append)
+    skeleton.finished_err.connect(failures.append)
+    _wait_worker(app, skeleton)
+    if failures or not skeleton_results:
+        raise RuntimeError("skeleton worker failed: " + "; ".join(failures))
+    curriculum = skeleton_results[0]
+
+    lesson_results: list[object] = []
+    lesson = LessonDetailWorker(router, curriculum, "lesson_01", None, "mira")
+    lesson.progress.connect(progress_events.append)
+    lesson.finished_ok.connect(lambda _lesson_id, detail: lesson_results.append(detail))
+    lesson.finished_err.connect(lambda _lesson_id, error: failures.append(error))
+    _wait_worker(app, lesson)
+    if failures or not lesson_results:
+        raise RuntimeError("lesson worker failed: " + "; ".join(failures))
+    detail = lesson_results[0]
+    exercise = detail.exercises[0]
+
+    grade_results: list[tuple[str, str]] = []
+    grade = GradeWorker(router, "lesson_01#0", exercise, "wrong answer", "mira")
+    grade.progress.connect(progress_events.append)
+    grade.finished_ok.connect(
+        lambda _lesson_key, result, feedback: grade_results.append((result, feedback))
+    )
+    grade.finished_err.connect(lambda _lesson_key, error: failures.append(error))
+    _wait_worker(app, grade)
+    if failures or not grade_results or grade_results[0][0] != "wrong":
+        raise RuntimeError("grade worker failed: " + "; ".join(failures))
+
+    retry_results: list[object] = []
+    retry = ExerciseRetryWorker(
+        router,
+        "lesson_01#0",
+        curriculum,
+        "lesson_01",
+        exercise,
+        "wrong answer",
+        grade_results[0][1],
+        "mira",
+    )
+    retry.progress.connect(progress_events.append)
+    retry.finished_ok.connect(lambda _lesson_key, new_exercise: retry_results.append(new_exercise))
+    retry.finished_err.connect(lambda _lesson_key, error: failures.append(error))
+    _wait_worker(app, retry)
+    if failures or not retry_results:
+        raise RuntimeError("retry worker failed: " + "; ".join(failures))
+
+    workers = (skeleton, lesson, grade, retry)
+    for worker in workers:
+        worker.deleteLater()
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    app.processEvents()
+    return {
+        "workers": len(workers),
+        "progress_events": len(progress_events),
+        "model_calls": 4,
+    }
 
 
 def _expected_widget(window, route: str):
@@ -191,7 +361,7 @@ def run_soak(
     workflow_mode: str = "full",
 ) -> dict:
     if workflow_mode not in {
-        "full", "routes", "lesson", "grade", "teacher", "settings", "model",
+        "full", "routes", "lesson", "grade", "teacher", "settings", "model", "workers",
     }:
         raise ValueError(f"unsupported workflow mode: {workflow_mode}")
     managed_env = (
@@ -213,7 +383,8 @@ def run_soak(
     from PySide6.QtWidgets import QApplication, QDialog
     from debrief.ui.main_window import MainWindow
 
-    config, db, project_id = _seed_project(data_dir)
+    config, db, project_id, _spec, fixture_detail = _seed_project(data_dir)
+    scripted_router = _ScriptedTeachingRouter(asdict(fixture_detail))
     app = QApplication.instance() or QApplication([])
     window = MainWindow(config, db)
     window.show()
@@ -233,6 +404,10 @@ def run_soak(
         "teacher_event_cycles": 0,
         "settings_cycles": 0,
         "model_picker_cycles": 0,
+        "worker_roundtrips": 0,
+        "worker_threads": 0,
+        "worker_progress_events": 0,
+        "worker_model_calls": 0,
     }
     retained_dialogs = 0
     original_hook = sys.excepthook
@@ -256,6 +431,29 @@ def run_soak(
             cycles += 1
             if route == "curriculum":
                 curriculum_cycles += 1
+                run_workers = (
+                    workflow_mode == "workers"
+                    or (workflow_mode == "full" and curriculum_cycles % 5 == 0)
+                )
+                if run_workers:
+                    try:
+                        worker_result = _run_worker_roundtrip(
+                            app,
+                            router=scripted_router,
+                            project_id=project_id,
+                            project_path=str(data_dir / "soak-project"),
+                            concepts=[
+                                {"name": "async", "kind": "syntax"},
+                                {"name": "await", "kind": "syntax"},
+                            ],
+                        )
+                        workflow_counts["worker_roundtrips"] += 1
+                        workflow_counts["worker_threads"] += worker_result["workers"]
+                        workflow_counts["worker_progress_events"] += worker_result["progress_events"]
+                        workflow_counts["worker_model_calls"] += worker_result["model_calls"]
+                    except Exception as exc:
+                        errors.append(f"worker roundtrip failed: {type(exc).__name__}: {exc}")
+                        break
                 if workflow_mode in {"full", "lesson", "grade"}:
                     if (
                         workflow_mode == "lesson"
@@ -375,7 +573,7 @@ def main() -> int:
     parser.add_argument("--max-widget-growth", type=int, default=96)
     parser.add_argument(
         "--workflow",
-        choices=("full", "routes", "lesson", "grade", "teacher", "settings", "model"),
+        choices=("full", "routes", "lesson", "grade", "teacher", "settings", "model", "workers"),
         default="full",
     )
     parser.add_argument("--data-dir", type=Path)
