@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os
 import sqlite3
 import threading
 from datetime import date, datetime, timedelta
@@ -35,18 +36,19 @@ _CURRENT_SCHEMA_TABLES = {
     "learning_progress",
     "learning_node_state",
 }
-_CURRENT_USER_KNOWLEDGE_COLUMNS = {
-    "parent_concept",
-    "domain",
-    "subdomain",
-    "mastery_level",
-    "xp",
-    "last_practiced_at",
-    "next_review_due_at",
-    "prerequisites",
-    "tree_x",
-    "tree_y",
+_USER_KNOWLEDGE_V3_COLUMNS = {
+    "parent_concept": "TEXT",
+    "domain": "TEXT",
+    "subdomain": "TEXT",
+    "mastery_level": "INTEGER NOT NULL DEFAULT 0",
+    "xp": "INTEGER NOT NULL DEFAULT 0",
+    "last_practiced_at": "TEXT",
+    "next_review_due_at": "TEXT",
+    "prerequisites": "TEXT NOT NULL DEFAULT '[]'",
+    "tree_x": "REAL",
+    "tree_y": "REAL",
 }
+_CURRENT_USER_KNOWLEDGE_COLUMNS = set(_USER_KNOWLEDGE_V3_COLUMNS)
 
 
 class DB:
@@ -54,6 +56,7 @@ class DB:
 
     def __init__(self, db_path: Path):
         self.path = Path(db_path)
+        self._had_existing_database = self.path.is_file() and self.path.stat().st_size > 0
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self._lock = threading.RLock()
         self._conn = sqlite3.connect(
@@ -64,7 +67,11 @@ class DB:
         )
         self._conn.row_factory = sqlite3.Row
         self._conn.execute("PRAGMA busy_timeout = 2000")
-        self._init_schema()
+        try:
+            self._init_schema()
+        except BaseException:
+            self._conn.close()
+            raise
 
     def _schema_is_current(self) -> bool:
         tables = {
@@ -81,42 +88,80 @@ class DB:
         }
         return _CURRENT_USER_KNOWLEDGE_COLUMNS.issubset(columns)
 
+    def _user_knowledge_columns(self) -> set[str]:
+        return {
+            str(row[1])
+            for row in self._conn.execute("PRAGMA table_info(user_knowledge)").fetchall()
+        }
+
     def _init_schema(self) -> None:
         with self._lock:
             if self._schema_is_current():
                 return
+            if self._had_existing_database:
+                self._backup_before_migration()
             sql = SCHEMA_FILE.read_text(encoding="utf-8")
-            self._conn.executescript(sql)
-        # v3 增量迁移: 加 8+2 个新字段到 user_knowledge (含 tree_x/tree_y).
-        # 已 migration 过则 noop, 不丢失旧数据.
+            existing = self._user_knowledge_columns()
+            missing = [
+                (name, column_type)
+                for name, column_type in _USER_KNOWLEDGE_V3_COLUMNS.items()
+                if name not in existing
+            ]
+            alters = "\n".join(
+                f"ALTER TABLE user_knowledge ADD COLUMN {name} {column_type};"
+                for name, column_type in missing
+            )
+            try:
+                self._conn.executescript(f"BEGIN IMMEDIATE;\n{sql}\n{alters}\nCOMMIT;")
+            except sqlite3.Error:
+                if self._conn.in_transaction:
+                    self._conn.execute("ROLLBACK")
+                raise
+            for name, _column_type in missing:
+                logger.info("migrate v3: 加列 {}", name)
+            if not self._schema_is_current():
+                raise sqlite3.DatabaseError("database schema migration did not reach the current version")
+
+    def _backup_before_migration(self) -> Path:
+        """Keep one untouched v2 snapshot before applying the v3 schema."""
+        backup_path = self.path.with_name(f"{self.path.name}.pre-v3.bak")
+        if backup_path.exists():
+            if os.name != "nt":
+                backup_path.chmod(0o600)
+            return backup_path
+        backup = sqlite3.connect(backup_path)
         try:
-            self.migrate_user_knowledge_v3()
-        except sqlite3.Error:
-            logger.exception("migrate_user_knowledge_v3 失败 (启动继续, 后续 v3 字段访问会报错)")
+            self._conn.backup(backup)
+        finally:
+            backup.close()
+        if os.name != "nt":
+            backup_path.chmod(0o600)
+        logger.info("database pre-v3 backup created: {}", backup_path)
+        return backup_path
 
     def migrate_user_knowledge_v3(self) -> None:
         """v3 migration: 加 8+2 个新字段到 user_knowledge. 启动时调, 已 migration 过则 noop."""
-        new_cols = [
-            ('parent_concept', 'TEXT'),
-            ('domain', 'TEXT'),
-            ('subdomain', 'TEXT'),
-            ('mastery_level', 'INTEGER NOT NULL DEFAULT 0'),
-            ('xp', 'INTEGER NOT NULL DEFAULT 0'),
-            ('last_practiced_at', 'TEXT'),
-            ('next_review_due_at', 'TEXT'),
-            ('prerequisites', "TEXT NOT NULL DEFAULT '[]'"),
-            ('tree_x', 'REAL'),
-            ('tree_y', 'REAL'),
-        ]
         with self._lock:
-            cur = self._conn.execute("PRAGMA table_info(user_knowledge)")
-            existing = {row[1] for row in cur.fetchall()}
-            for col_name, col_type in new_cols:
-                if col_name not in existing:
-                    self._conn.execute(
-                        f"ALTER TABLE user_knowledge ADD COLUMN {col_name} {col_type}"
-                    )
-                    logger.info("migrate v3: 加列 {}", col_name)
+            existing = self._user_knowledge_columns()
+            missing = [
+                (name, column_type)
+                for name, column_type in _USER_KNOWLEDGE_V3_COLUMNS.items()
+                if name not in existing
+            ]
+            if not missing:
+                return
+            alters = "\n".join(
+                f"ALTER TABLE user_knowledge ADD COLUMN {name} {column_type};"
+                for name, column_type in missing
+            )
+            try:
+                self._conn.executescript(f"BEGIN IMMEDIATE;\n{alters}\nCOMMIT;")
+            except sqlite3.Error:
+                if self._conn.in_transaction:
+                    self._conn.execute("ROLLBACK")
+                raise
+            for name, _column_type in missing:
+                logger.info("migrate v3: 加列 {}", name)
 
     # ---------- project ----------
     def upsert_project(self, path: str, name: str) -> int:

@@ -9,6 +9,10 @@ debrief 是给 0 基础 AI 开发者用的项目记忆与代码复盘客户端�
 - macOS 打包后的数据目录是 `~/Library/Application Support/debrief`。
 - 真实 `config.json` 不进仓库；请从 `config.example.json` 复制后本地填写。
 
+旧版数据库首次升级前会在同目录保留 `debrief.db.pre-v3.bak`。迁移使用
+SQLite 事务，任一步失败都会回滚并停止启动，不会带着半迁移的数据继续进入课程；
+macOS/Linux 下备份权限为 `0600`。
+
 ## 开发环境
 
 ```bash
