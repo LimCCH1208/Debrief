@@ -24,6 +24,7 @@ class CurriculumController:
 
     def __init__(self, mw: "MainWindow"):
         self._mw = mw
+        self._pending_model_lesson_id: str | None = None
         # Task C: lesson_id -> 已经重出过几道题 (per lesson, 非 per exercise)
         self._retry_count: dict[str, int] = {}
         # Task C: lesson_key -> ExerciseRetryWorker, 防 GC + dedup
@@ -126,6 +127,18 @@ class CurriculumController:
     def on_lesson_open_requested(self, lesson_id: str) -> None:
         """用户在 sidebar 点 lesson — 主动看, 没缓存就生成 (UI loading)."""
         self._mw._current_lesson_id = lesson_id  # Task A: 记录当前选中, 后台 worker 完成时判断别抢焦点
+        if (
+            self._mw._curriculum is not None
+            and lesson_id not in self._mw._curriculum.details
+            and not self._has_model_credentials()
+        ):
+            self._pending_model_lesson_id = lesson_id
+            self._mw._curriculum_view.show_lesson_model_required(
+                lesson_id,
+                "当前关卡还没有生成。选择官方 API 或中转站模型后，"
+                "debrief 会自动回到这里继续，不会丢失课程地图。",
+            )
+            return
         support_level = 0
         restored_state = ""
         if self._mw._db is not None and self._mw._project_id is not None:
@@ -178,6 +191,14 @@ class CurriculumController:
             if not prefetch:
                 mw._curriculum_view.show_lesson(lesson_id)
             return
+        if not self._has_model_credentials():
+            if not prefetch:
+                self._pending_model_lesson_id = lesson_id
+                mw._curriculum_view.show_lesson_model_required(
+                    lesson_id,
+                    "选择复盘模型后，debrief 会继续生成当前关卡。",
+                )
+            return
         existing = mw._lesson_workers.get(lesson_id)
         if existing is not None and existing.isRunning():
             # prefetch 中转 user-facing: 加 marker, finished_ok 时判断
@@ -199,6 +220,18 @@ class CurriculumController:
         w.start()
         if prefetch:
             logger.info("prefetch: 后台开始生成 {}", lesson_id)
+
+    def _has_model_credentials(self) -> bool:
+        return bool(str(self._mw._cfg.get("api_key") or "").strip())
+
+    def resume_after_model_setup(self) -> None:
+        """Resume the exact lesson that requested credentials, or the course map."""
+        lesson_id = self._pending_model_lesson_id
+        self._pending_model_lesson_id = None
+        if lesson_id and self._mw._curriculum is not None:
+            self.on_lesson_open_requested(lesson_id)
+            return
+        self.show_curriculum()
 
     def prefetch_ahead(self, current_id: str, count: int = 2) -> None:
         """从 current_id 往后找 count 个未缓存的, 后台预生成."""

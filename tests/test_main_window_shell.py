@@ -356,7 +356,7 @@ def test_main_window_opens_model_picker_directly_and_refreshes_route(monkeypatch
     refreshed = []
     resumed = []
     window._router.update_config = refreshed.append
-    window._curriculum_ctrl.show_curriculum = lambda: resumed.append(True)
+    window._curriculum_ctrl.resume_after_model_setup = lambda: resumed.append(True)
 
     try:
         window._curriculum_view.show_model_required("连接模型后继续")

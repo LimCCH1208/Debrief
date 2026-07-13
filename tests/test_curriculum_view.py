@@ -529,6 +529,37 @@ def test_curriculum_model_required_offers_direct_recovery(monkeypatch) -> None:
         view.close()
 
 
+def test_uncached_lesson_model_recovery_keeps_course_map(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.curriculum_view import CurriculumView
+
+    app = QApplication.instance() or QApplication([])
+    view = CurriculumView()
+    curriculum = _sample_curriculum()
+    view.set_curriculum(curriculum)
+    original_rows = list(view._lesson_rows)
+    emitted: list[bool] = []
+    view.model_setup_requested.connect(lambda: emitted.append(True))
+
+    view.show_lesson_model_required(curriculum.skeleton[0].id, "连接模型后继续当前关卡。")
+    view.show()
+    app.processEvents()
+
+    try:
+        assert list(view._lesson_rows) == original_rows
+        assert view.needs_model_setup()
+        assert view._progress.format() == "当前关卡等待模型"
+        assert view._lesson_page._state_action_button is not None
+        assert view._lesson_page._state_action_button.text() == "选择复盘模型"
+        assert view._lesson_page._state_action_button.parent().accessibleName() == "当前关卡等待模型"
+        view._lesson_page._state_action_button.click()
+        assert emitted == [True]
+    finally:
+        view.close()
+
+
 def test_curriculum_sidebar_state_fields(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication

@@ -547,7 +547,7 @@ class MainWindow(QMainWindow):
             self._cfg.update(picker.selected_values())
             self._status_label.setText("复盘大模型已更新")
             if resume_course:
-                self._curriculum_ctrl.show_curriculum()
+                self._curriculum_ctrl.resume_after_model_setup()
         finally:
             picker.deleteLater()
 

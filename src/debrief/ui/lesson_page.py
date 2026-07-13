@@ -3560,9 +3560,15 @@ class LessonPage(QWidget):
         self._v.addWidget(self._empty_path_field)
         self._v.addStretch(1)
 
-    def show_error(self, text: str, *, action_text: str | None = None) -> None:
+    def show_error(
+        self,
+        text: str,
+        *,
+        title: str = "复盘路线中断",
+        action_text: str | None = None,
+    ) -> None:
         self._clear()
-        self._v.addWidget(self._state_panel("复盘路线中断", text, {
+        self._v.addWidget(self._state_panel(title, text, {
             "path": 5, "concept": 2, "test": 3, "arch": 3, "dep": 4,
         }, risk=True, action_text=action_text))
         self._v.addStretch(1)

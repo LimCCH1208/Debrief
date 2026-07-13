@@ -2546,6 +2546,8 @@ class CurriculumView(QWidget):
         self._regen_btn.setEnabled(False)
 
     def show_lesson_loading(self, lesson_id: str) -> None:
+        self._model_setup_required = False
+        self._regen_btn.setEnabled(True)
         spec = self._find_spec(lesson_id)
         if spec:
             # 若已有 lesson worker 在跑 (prefetch 提前起的, 或用户切回), 拿它的 start_ts
@@ -2659,6 +2661,19 @@ class CurriculumView(QWidget):
             tone="risk",
         )
         self._lesson_page.show_error(msg, action_text="选择复盘模型")
+        self._regen_btn.setEnabled(False)
+
+    def show_lesson_model_required(self, lesson_id: str, msg: str) -> None:
+        """Keep the course map visible while one uncached lesson waits for a model."""
+        self._model_setup_required = True
+        self._progress.set_state_code("MODEL / WAIT")
+        self._progress.setFormat("当前关卡等待模型")
+        self._set_active_lesson(lesson_id)
+        self._lesson_page.show_error(
+            msg,
+            title="当前关卡等待模型",
+            action_text="选择复盘模型",
+        )
         self._regen_btn.setEnabled(False)
 
     def needs_model_setup(self) -> bool:
@@ -2872,6 +2887,8 @@ class CurriculumView(QWidget):
         detail = self._curriculum.details.get(lesson_id)
         if not spec or not detail:
             return
+        self._model_setup_required = False
+        self._regen_btn.setEnabled(True)
         # 把当前 lesson 在 sidebar 上选中
         for i in range(self._sidebar.count()):
             item = self._sidebar.item(i)

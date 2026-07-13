@@ -14,6 +14,7 @@ class _DummyCurriculumView:
         self.awards: list[tuple[str, dict]] = []
         self.game_states: list[dict] = []
         self.teacher_events: list[tuple[str, str]] = []
+        self.model_required: list[tuple[str, str]] = []
 
     def apply_grade(self, lesson_id: str, grade: str, feedback: str) -> None:
         self.applied.append((lesson_id, grade, feedback))
@@ -56,6 +57,9 @@ class _DummyCurriculumView:
     def show_teacher_event(self, event: str, message: str = "") -> None:
         self.teacher_events.append((event, message))
 
+    def show_lesson_model_required(self, lesson_id: str, message: str) -> None:
+        self.model_required.append((lesson_id, message))
+
     def refresh_lesson(self, lesson_id: str) -> None:
         pass
 
@@ -79,6 +83,52 @@ class _DummyMainWindow:
         self._status_label = _DummyStatusLabel()
         self._current_lesson_id = "lesson-1"
         self._cfg = {"teacher_id": "mira", "teacher_presence": "standard"}
+
+
+def test_uncached_lesson_without_credentials_opens_model_recovery() -> None:
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.engine.curriculum_planner import Curriculum, LessonSpec
+
+    mw = _DummyMainWindow(home_widget=None)
+    mw._curriculum = Curriculum(
+        project_id=1,
+        project_path="/tmp/project",
+        generated_at="2026-07-13T00:00:00",
+        skeleton=[LessonSpec(id="lesson-1", title="异步入口")],
+    )
+    controller = CurriculumController(mw)
+
+    controller.on_lesson_open_requested("lesson-1")
+
+    assert controller._pending_model_lesson_id == "lesson-1"
+    assert len(mw._curriculum_view.model_required) == 1
+    assert mw._curriculum_view.model_required[0][0] == "lesson-1"
+    assert "自动回到这里继续" in mw._curriculum_view.model_required[0][1]
+    assert getattr(mw, "_lesson_workers", {}) == {}
+
+
+def test_model_setup_resumes_pending_lesson() -> None:
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.engine.curriculum_planner import Curriculum, LessonSpec
+
+    mw = _DummyMainWindow(home_widget=None)
+    mw._cfg["api_key"] = "sk-test"
+    mw._curriculum = Curriculum(
+        project_id=1,
+        project_path="/tmp/project",
+        generated_at="2026-07-13T00:00:00",
+        skeleton=[LessonSpec(id="lesson-1", title="异步入口")],
+    )
+    controller = CurriculumController(mw)
+    controller._pending_model_lesson_id = "lesson-1"
+    resumed: list[tuple[str, bool]] = []
+    controller.kick_lesson_detail = lambda lesson_id, *, prefetch: resumed.append((lesson_id, prefetch))
+    controller.prefetch_ahead = lambda *args, **kwargs: None
+
+    controller.resume_after_model_setup()
+
+    assert resumed == [("lesson-1", False)]
+    assert controller._pending_model_lesson_id is None
 
 
 def test_curriculum_grade_keeps_reward_visible(monkeypatch) -> None:
