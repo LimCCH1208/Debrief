@@ -2,22 +2,22 @@
 
 ## 产物
 
-- 文件：`dist/qa/debrief-0.1.0-776-arm64-local-qa.dmg`
-- 大小：70,340,608 bytes
+- 文件：`dist/qa/debrief-0.1.0-778-arm64-local-qa.dmg`
+- 大小：70,343,680 bytes
 - 产品版本：0.1.0
-- 构建号：776
+- 构建号：778
 - Bundle ID：`ai.debrief.app`
 - 架构：arm64
 - 签名：ad-hoc
 - Apple 公证：否
-- SHA-256：`4cc68efddde93d1edc15b9add42795a5ceb6a88192d7ee007cd753cca747f14a`
+- SHA-256：`29626ac34112722f27f2fdf983512f723338cfa61624109a460ce6a0d4cf8b26`
 
 二进制 DMG 位于被 Git 忽略的 `dist/qa/`；仓库保存生成脚本、测试和本审计证据，
 避免将大体积构建产物提交到源码历史。
 
 ## 已执行验证
 
-1. 从提交 `79b2e5a` 重新构建 App，并通过 478 项自动化测试和打包启动冒烟。
+1. 从提交 `c9eb3c2` 重新构建 App，并通过 479 项自动化测试和打包启动冒烟。
 2. 校验 `CFBundleIdentifier`、产品版本、构建号和 arm64 架构。
 3. 校验 App bundle 的 ad-hoc 签名完整性。
 4. 使用当前 macOS 的 `diskutil image create from` 创建压缩 DMG。
@@ -25,7 +25,7 @@
 6. 只读、隐藏挂载 DMG，确认 `debrief.app` 与 `LOCAL-QA-ONLY.txt` 存在。
 7. 从挂载镜像内部启动 App；隔离数据目录完成私有权限初始化，SQLite schema 与 v3 字段事务升级成功，随后按 smoke timer 正常退出。
 8. 卸载镜像并生成 SHA-256 与 `notarized: false` manifest。
-9. 使用隔离复制的真实数据再次启动 build 776，恢复 `project_id=10` 的
+9. 使用隔离复制的真实数据再次启动 build 778，恢复 `project_id=10` 的
    `screen-assistant` 课程路线，扫描 9 家 Agent / 8 个项目后正常退出；未配置密钥
    时模型任务保持待配置，没有发起外部请求。
 
@@ -33,7 +33,7 @@
 `0600`；这些检查已经进入 `scripts/package-mac-qa.sh`，后续 QA 包会失败关闭。
 
 `Info.plist` 复核为 `CFBundleShortVersionString=0.1.0`、
-`CFBundleVersion=776`、`LSMinimumSystemVersion=11.0`；Mach-O 仅包含 `arm64`。
+`CFBundleVersion=778`、`LSMinimumSystemVersion=11.0`；Mach-O 仅包含 `arm64`。
 `codesign` 明确返回 `Signature=adhoc` 与 `TeamIdentifier=not set`，与 QA 清单一致。
 
 `scripts/build-mac.sh` 会在未显式覆盖时直接使用当前 Git 提交数作为构建号，并对

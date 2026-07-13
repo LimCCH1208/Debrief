@@ -4,7 +4,7 @@
 
 | 目标 | 状态 | 当前证据 | 剩余事项 |
 | --- | --- | --- | --- |
-| 复盘入口不崩溃、五路由可达 | 已验证（源码） | `packaged_gui_walkthrough_2026-07-13.md`、`crash_report_regression_audit_2026-07-14.md`；历史真实崩溃已定位为运行中的 `ImportWorker` 被析构，当前以真实 QThread 回归证明扫描中关闭会先中断并等待；build 771 已用真实数据副本通过 Qt 导航按钮点击五路由，build 776 恢复真实课程并正常启动退出；完整测试 479 passed | 当前 macOS 会话锁屏，仍需补一次 build 776 实体鼠标五路由与运行中关闭验收 |
+| 复盘入口不崩溃、五路由可达 | 已验证（源码） | `packaged_gui_walkthrough_2026-07-13.md`、`crash_report_regression_audit_2026-07-14.md`；历史真实崩溃已定位为运行中的 `ImportWorker` 被析构，当前以真实 QThread 回归证明扫描中关闭会先中断并等待；build 771 已用真实数据副本通过 Qt 导航按钮点击五路由，build 778 恢复真实课程并正常启动退出，未新增系统崩溃报告；完整测试 479 passed | 当前 macOS 会话锁屏，仍需补一次 build 778 实体鼠标五路由与运行中关闭验收 |
 | 大型 Codex 项目进入复盘 | 已验证 | 隔离复制真实数据库，恢复 203GB `quant-New-project-2`；8469 条证据加载约 0.77 秒，五路由各约 0.06–0.11 秒，峰值 RSS 约 259MB；重建后的打包 App 直接恢复 `project_id=8` 并正常退出 | 正式签名包中重复一次实体点击 |
 | Agent 项目发现与空状态 | 已验证 | 41 个已知 Agent 画像；未知 Agent 有通用画像；本机扫描 9 家 / 7 项目；无项目时显示明确空状态；已有项目直接恢复本地索引 | 新 Agent 格式变化需要持续维护解析器 |
 | 外部模型官方直连与中转站 | 已验证（本地协议） | OpenAI、Anthropic、Gemini、DeepSeek 官方识别；OpenAI 兼容中转站；本地 relay 已通过真实 LiteLLM 完成模型发现、Bearer 认证、JSON mode、SSE 流式解析、课程骨架生成与后台 queue 更新；未配置密钥时，未缓存关卡、缓存关卡判分和错题重出都不会误启动 worker，答案与错题证据会保留，保存模型后自动续接 | 未使用用户真实密钥发起计费请求 |
@@ -17,7 +17,7 @@
 | 双教师陪伴与反馈 | 已验证 | Mira / Rowan 可切换；教学 voice、答题反馈、反差夸赞、支持强度、Part 完成全屏一次性动画及减少动态效果均有测试和截图 | 真实用户偏好与文案留存效果需产品数据验证 |
 | 动态字号与键盘导航 | 已验证 | 五个主页面已应用可读性字号增强；修复控件延迟加载或状态切换后字号退回的问题；完整场景重新渲染无新增裁切；底部主导航可用 `Tab` 聚焦并用左右方向键依次切换五个页面，行为有自动化回归测试 | VoiceOver 的真实朗读语序仍需人工验收 |
 | 性能与进程稳定性 | 已验证（本地模型） | 单实例、退出清理、SQLite 锁恢复、LiteLLM 延迟导入；最终四小时完成 2,853 次五路由切换、288 个课程线程、144 个聊天/练习线程、144 次判分和教师事件，0 错误、0 widget 增长、0 残留 dialog，预热后 RSS 增长 30.5MB，低于 96MB 门槛；机器报告为 `mac_workflow_worker_soak_4h_2026-07-14.json` | 真实供应商网络抖动、限流和付费并发仍待凭据验收 |
-| Apple Silicon Mac 打包 | 已验证（build 776） | `debrief-0.1.0-776-arm64-local-qa.dmg` 包含聊天/练习关闭、缓存关卡模型恢复和 Git 构建号来源修复；478 项测试、arm64 构建、ad-hoc 签名、CRC、只读镜像启动、真实数据课程恢复和 SHA-256 均通过；SHA-256 为 `4cc68efddde93d1edc15b9add42795a5ceb6a88192d7ee007cd753cca747f14a` | 当前发行通道只支持 arm64；正式分发仍需 Developer ID 与 Apple 公证 |
+| Apple Silicon Mac 打包 | 已验证（build 778） | `debrief-0.1.0-778-arm64-local-qa.dmg` 包含聊天/练习关闭、缓存关卡模型恢复、Git 构建号来源和真实 ImportWorker 退出回归；479 项测试、arm64 构建、ad-hoc 签名、CRC、只读镜像启动、真实数据课程恢复和 SHA-256 均通过；SHA-256 为 `29626ac34112722f27f2fdf983512f723338cfa61624109a460ce6a0d4cf8b26` | 当前发行通道只支持 arm64；正式分发仍需 Developer ID 与 Apple 公证 |
 | Developer ID 签名、公证、DMG | 待外部验收 | 本地 QA 链路已真实生成并校验 DMG，只读挂载后从镜像内启动 App 并正常退出；正式 `scripts/release-mac.sh` 已实现证书预检、Hardened Runtime 与安全时间戳验证、DMG、公证、完整 notary log 零问题校验、staple、Gatekeeper 和 SHA-256 | 当前机器 `security find-identity` 返回 0 个有效身份；需要 Developer ID Application 证书与 Keychain notary profile |
 
 ## 大型项目修复
