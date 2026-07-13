@@ -110,6 +110,36 @@ def test_app_navigation_rail_switches_active_view(monkeypatch) -> None:
         rail.close()
 
 
+def test_app_navigation_rail_supports_arrow_key_navigation(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.app_navigation_rail import AppNavigationRail
+
+    app = QApplication.instance() or QApplication([])
+    rail = AppNavigationRail()
+    seen: list[str] = []
+    rail.view_selected.connect(seen.append)
+    rail.show()
+    rail._buttons["agent"].setFocus()
+    app.processEvents()
+
+    try:
+        QTest.keyClick(rail._buttons["agent"], Qt.Key.Key_Right)
+        app.processEvents()
+        assert app.focusWidget() is rail._buttons["curriculum"]
+        assert seen == ["curriculum"]
+
+        QTest.keyClick(rail._buttons["curriculum"], Qt.Key.Key_Right)
+        app.processEvents()
+        assert app.focusWidget() is rail._buttons["split"]
+        assert seen == ["curriculum", "split"]
+    finally:
+        rail.close()
+
+
 def test_app_navigation_rail_source_ports_do_not_use_round_visual_language() -> None:
     source = Path("src/debrief/ui/app_navigation_rail.py").read_text(encoding="utf-8")
 

@@ -20,17 +20,35 @@ def bump_explicit_font_sizes(root: QWidget, pixels: int) -> None:
     if delta <= 0:
         return
     for widget in (root, *root.findChildren(QWidget)):
-        if widget.property("debriefFontBump"):
-            continue
         style = widget.styleSheet()
-        if style and _FONT_SIZE_PATTERN.search(style):
-            widget.setStyleSheet(
-                _FONT_SIZE_PATTERN.sub(
-                    lambda match: f"{match.group(1)}{int(match.group(2)) + delta}{match.group(3)}",
-                    style,
-                )
-            )
+        matches = tuple(_FONT_SIZE_PATTERN.finditer(style)) if style else ()
+        if not matches:
+            continue
+
+        current_sizes = ",".join(match.group(2) for match in matches)
+        previous_delta = widget.property("debriefFontBump")
+        previous_result = widget.property("debriefFontBumpResult")
+        previous_sizes = widget.property("debriefFontBumpResultSizes")
+        if previous_delta == delta and (
+            style == previous_result or current_sizes == previous_sizes
+        ):
+            widget.setProperty("debriefFontBumpResult", style)
+            continue
+
+        bumped = _FONT_SIZE_PATTERN.sub(
+            lambda match: f"{match.group(1)}{int(match.group(2)) + delta}{match.group(3)}",
+            style,
+        )
+        widget.setStyleSheet(bumped)
         widget.setProperty("debriefFontBump", delta)
+        widget.setProperty("debriefFontBumpResult", bumped)
+        widget.setProperty(
+            "debriefFontBumpResultSizes",
+            ",".join(
+                match.group(2)
+                for match in _FONT_SIZE_PATTERN.finditer(bumped)
+            )
+        )
 
 
 def draw_pixmap_cover(
