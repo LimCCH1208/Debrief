@@ -4,6 +4,7 @@ from __future__ import annotations
 import asyncio
 import math
 import traceback
+from threading import Event
 from typing import Callable
 
 from PySide6.QtCore import QEvent, QPointF, QRectF, QObject, QSize, Qt, QThread, QTimer, Signal
@@ -45,6 +46,19 @@ class StreamWorker(QObject):
         self._model = str(model or "").strip()
         self._chars = 0
         self._reported_chars = 0
+        self._stop_requested = Event()
+        self._loop: asyncio.AbstractEventLoop | None = None
+        self._task: asyncio.Task | None = None
+
+    def request_stop(self) -> None:
+        self._stop_requested.set()
+        loop = self._loop
+        task = self._task
+        if loop is not None and task is not None and not task.done():
+            try:
+                loop.call_soon_threadsafe(task.cancel)
+            except RuntimeError:
+                pass
 
     def _emit_progress(self, active_index: int, *, error: bool = False) -> None:
         active_index = max(0, min(len(self._STAGES) - 1, int(active_index)))
@@ -84,16 +98,24 @@ class StreamWorker(QObject):
 
     def run(self) -> None:
         loop = asyncio.new_event_loop()
+        self._loop = loop
         try:
             asyncio.set_event_loop(loop)
             self._emit_progress(0)
-            text = loop.run_until_complete(self._consume())
+            task = loop.create_task(self._consume())
+            self._task = task
+            if self._stop_requested.is_set():
+                task.cancel()
+            text = loop.run_until_complete(task)
             self._emit_progress(3)
             self.finished.emit(text)
+        except asyncio.CancelledError:
+            self.failed.emit("复盘已取消")
         except Exception:
             self._emit_progress(2 if self._chars else 1, error=True)
             self.failed.emit(traceback.format_exc())
         finally:
+            self._task = None
             try:
                 loop.run_until_complete(loop.shutdown_asyncgens())
             except Exception:
@@ -102,6 +124,7 @@ class StreamWorker(QObject):
                 loop.close()
             except Exception:
                 pass
+            self._loop = None
 
     async def _consume(self) -> str:
         out: list[str] = []
@@ -2397,11 +2420,14 @@ class ChatPanel(QWidget):
         self._thread = QThread()
         self._worker = StreamWorker(build_stream, model=model)
         self._worker.moveToThread(self._thread)
+        self._thread.finished.connect(self._worker.deleteLater)
         self._thread.started.connect(self._worker.run)
         self._worker.progress.connect(self.apply_stream_progress)
         self._worker.chunk.connect(self.append_assistant_chunk)
         self._worker.finished.connect(self._on_stream_done)
         self._worker.failed.connect(self._on_stream_failed)
+        self._worker.finished.connect(self._thread.quit, Qt.ConnectionType.DirectConnection)
+        self._worker.failed.connect(self._thread.quit, Qt.ConnectionType.DirectConnection)
         self._thread.start()
 
     def _on_stream_done(self, full: str) -> None:
@@ -2424,10 +2450,25 @@ class ChatPanel(QWidget):
 
     def _cleanup_thread(self) -> None:
         if self._thread:
-            self._thread.quit()
-            self._thread.wait(2000)
+            thread = self._thread
+            thread.quit()
+            thread.wait(2000)
+            thread.deleteLater()
             self._thread = None
             self._worker = None
+
+    def isRunning(self) -> bool:  # noqa: N802 - shutdown task protocol
+        return bool(self._thread is not None and self._thread.isRunning())
+
+    def request_stop(self) -> None:
+        if self._worker is not None:
+            self._worker.request_stop()
+        if self._thread is not None:
+            self._thread.requestInterruption()
+            self._thread.quit()
+
+    def wait(self, wait_ms: int) -> bool:
+        return self._thread is None or self._thread.wait(wait_ms)
 
     def clear(self) -> None:
         self._view.clear()

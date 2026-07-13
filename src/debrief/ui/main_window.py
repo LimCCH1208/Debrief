@@ -744,6 +744,8 @@ class MainWindow(QMainWindow):
             *self._lesson_workers.values(),
             *self._grade_workers.values(),
             *self._curriculum_ctrl._retry_workers.values(),
+            getattr(self, "_chat_panel", None),
+            getattr(self, "_exercise", None),
         ]
         workers = list(dict.fromkeys(worker for worker in workers if worker is not None))
         for worker in workers:
@@ -768,7 +770,7 @@ class MainWindow(QMainWindow):
         self._closing = True
         if not self.shutdown_startup_workers():
             self._closing = False
-            self._status_label.setText("后台导入正在取消，完成后才能安全退出。请稍候再关闭。")
+            self._status_label.setText("后台任务正在取消，完成后才能安全退出。请稍候再关闭。")
             event.ignore()
             return
         self._discard_settings_dialog()

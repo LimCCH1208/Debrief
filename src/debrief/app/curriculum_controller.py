@@ -26,6 +26,8 @@ class CurriculumController:
     def __init__(self, mw: "MainWindow"):
         self._mw = mw
         self._pending_model_lesson_id: str | None = None
+        self._pending_model_submission: tuple[str, str] | None = None
+        self._pending_model_retry_key: str | None = None
         # Task C: lesson_id -> 已经重出过几道题 (per lesson, 非 per exercise)
         self._retry_count: dict[str, int] = {}
         # Task C: lesson_key -> ExerciseRetryWorker, 防 GC + dedup
@@ -73,7 +75,7 @@ class CurriculumController:
         mw = self._mw
         if mw._curriculum_worker and mw._curriculum_worker.isRunning():
             return
-        if not mw._cfg.get("api_key"):
+        if not self._has_model_credentials():
             mw._curriculum_view.show_model_required(
                 "连接官方 API 或中转站并选择一个模型，debrief 就会继续生成这套课程。"
             )
@@ -229,12 +231,26 @@ class CurriculumController:
             logger.info("prefetch: 后台开始生成 {}", lesson_id)
 
     def _has_model_credentials(self) -> bool:
-        return bool(str(self._mw._cfg.get("api_key") or "").strip())
+        configured = str(self._mw._cfg.get("api_key") or "").strip()
+        router = getattr(self._mw, "_router", None)
+        router_config = getattr(router, "config", None)
+        routed = str(getattr(router_config, "api_key", "") or "").strip()
+        return bool(configured or routed)
 
     def resume_after_model_setup(self) -> None:
         """Resume the exact lesson that requested credentials, or the course map."""
+        submission = self._pending_model_submission
+        retry_key = self._pending_model_retry_key
         lesson_id = self._pending_model_lesson_id
+        self._pending_model_submission = None
+        self._pending_model_retry_key = None
         self._pending_model_lesson_id = None
+        if submission is not None:
+            self.on_exercise_submitted(*submission)
+            return
+        if retry_key is not None:
+            self._maybe_kick_retry(retry_key)
+            return
         if lesson_id and self._mw._curriculum is not None:
             self.on_lesson_open_requested(lesson_id)
             return
@@ -326,6 +342,21 @@ class CurriculumController:
         if idx >= len(ex_list):
             return
         exercise = ex_list[idx]
+        if not self._has_model_credentials():
+            try:
+                exercise.user_answer = user_answer
+            except AttributeError:
+                pass
+            from ..engine import curriculum_planner
+            curriculum_planner.save_curriculum(mw._curriculum)
+            self._pending_model_submission = (lesson_key, user_answer)
+            self._pending_model_retry_key = None
+            self._pending_model_lesson_id = lid
+            mw._curriculum_view.show_lesson_model_required(
+                lid,
+                "当前答案已经保存。选择复盘模型后，debrief 会自动继续判分。",
+            )
+            return
         self._persist_game_state(
             lesson_key,
             "validating",
@@ -521,6 +552,16 @@ class CurriculumController:
         if idx >= len(ex_list):
             return
         old_exercise = ex_list[idx]
+
+        if not self._has_model_credentials():
+            self._pending_model_retry_key = lesson_key
+            self._pending_model_submission = None
+            self._pending_model_lesson_id = lesson_id
+            mw._curriculum_view.show_lesson_model_required(
+                lesson_id,
+                "错题证据已经保存。选择复盘模型后，debrief 会自动生成下一道修复题。",
+            )
+            return
 
         used = self._retry_count.get(lesson_id, 0)
 

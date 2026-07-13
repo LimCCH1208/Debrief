@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import subprocess
 import sys
+from threading import Event, Timer
 from pathlib import Path
 
 from debrief.engine import exercise_sandbox
@@ -114,6 +115,29 @@ def test_parent_runner_fails_closed_when_macos_sandbox_cannot_start(monkeypatch)
 
     assert result.exit_code == 125
     assert result.stderr.startswith("sandbox-exec:")
+
+
+def test_parent_runner_cancels_active_child(monkeypatch) -> None:
+    monkeypatch.setattr(
+        exercise_sandbox,
+        "build_exercise_command",
+        lambda *_args: [sys.executable, "-c", "import time; time.sleep(60)"],
+    )
+    stop_event = Event()
+    timer = Timer(0.1, stop_event.set)
+    timer.start()
+    try:
+        result = exercise_sandbox.run_exercise_code(
+            "print('never completes')",
+            timeout=5.0,
+            stop_event=stop_event,
+        )
+    finally:
+        timer.cancel()
+
+    assert result.exit_code == 130
+    assert result.stderr == "练习已取消"
+    assert result.elapsed_ms < 2000
 
 
 def test_packaged_sandbox_smoke_requires_safe_expected_output(monkeypatch) -> None:

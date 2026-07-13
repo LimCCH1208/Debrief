@@ -67,6 +67,50 @@ def test_main_window_shutdown_uses_one_total_wait_budget(monkeypatch) -> None:
     assert second.wait_calls == [40]
 
 
+def test_main_window_shutdown_includes_chat_and_exercise_tasks() -> None:
+    from debrief.ui.main_window import MainWindow
+
+    class _Task:
+        def __init__(self) -> None:
+            self.stop_requested = False
+            self.wait_calls: list[int] = []
+
+        def isRunning(self) -> bool:  # noqa: N802 - Qt-compatible test double
+            return True
+
+        def request_stop(self) -> None:
+            self.stop_requested = True
+
+        def wait(self, wait_ms: int) -> bool:
+            self.wait_calls.append(wait_ms)
+            return True
+
+    chat = _Task()
+    exercise = _Task()
+    window = type(
+        "Window",
+        (),
+        {
+            "_agent_scan_worker": None,
+            "_tagline_worker": None,
+            "_import_worker": None,
+            "_debt_worker": None,
+            "_curriculum_worker": None,
+            "_lesson_workers": {},
+            "_grade_workers": {},
+            "_curriculum_ctrl": type("Controller", (), {"_retry_workers": {}})(),
+            "_chat_panel": chat,
+            "_exercise": exercise,
+        },
+    )()
+
+    assert MainWindow.shutdown_startup_workers(window, wait_ms=100)
+    assert chat.stop_requested
+    assert exercise.stop_requested
+    assert chat.wait_calls
+    assert exercise.wait_calls
+
+
 def test_main_window_mounts_learning_pulse(monkeypatch, tmp_path) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))

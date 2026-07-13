@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import asyncio
 from pathlib import Path
+import time
 
 
 def test_chat_panel_composer_scope_and_send(monkeypatch) -> None:
@@ -358,6 +360,37 @@ def test_stream_worker_emits_backend_lifecycle_progress() -> None:
     }
     assert chunks == ["a" * 60, "b" * 60]
     assert finished == ["a" * 60 + "b" * 60]
+
+
+def test_stream_worker_cancels_blocked_async_stream() -> None:
+    from PySide6.QtCore import QCoreApplication, QThread, Qt
+
+    from debrief.ui.chat_panel import StreamWorker
+
+    app = QCoreApplication.instance() or QCoreApplication([])
+
+    async def build_stream():
+        await asyncio.sleep(60)
+        yield "never"
+
+    thread = QThread()
+    worker = StreamWorker(build_stream)
+    worker.moveToThread(thread)
+    thread.finished.connect(worker.deleteLater)
+    thread.started.connect(worker.run)
+    worker.finished.connect(thread.quit, Qt.ConnectionType.DirectConnection)
+    worker.failed.connect(thread.quit, Qt.ConnectionType.DirectConnection)
+    thread.start()
+    deadline = time.monotonic() + 1.0
+    while worker._task is None and time.monotonic() < deadline:
+        app.processEvents()
+        time.sleep(0.01)
+
+    worker.request_stop()
+
+    assert thread.wait(1000)
+    thread.deleteLater()
+    app.processEvents()
 
 
 def test_chat_panel_replay_signal_uses_hard_source_trace_language() -> None:

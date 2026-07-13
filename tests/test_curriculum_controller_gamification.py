@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from types import SimpleNamespace
 
 
 class _DummyCurriculumView:
@@ -82,7 +83,14 @@ class _DummyMainWindow:
         self._home_widget = home_widget
         self._status_label = _DummyStatusLabel()
         self._current_lesson_id = "lesson-1"
-        self._cfg = {"teacher_id": "mira", "teacher_presence": "standard"}
+        self._cfg = {
+            "teacher_id": "mira",
+            "teacher_presence": "standard",
+            "api_key": "sk-test",
+        }
+        self._router = SimpleNamespace(config=SimpleNamespace(api_key="sk-test"))
+        self._grade_workers = {}
+        self._lesson_workers = {}
 
 
 def test_uncached_lesson_without_credentials_opens_model_recovery() -> None:
@@ -90,6 +98,8 @@ def test_uncached_lesson_without_credentials_opens_model_recovery() -> None:
     from debrief.engine.curriculum_planner import Curriculum, LessonSpec
 
     mw = _DummyMainWindow(home_widget=None)
+    mw._cfg["api_key"] = ""
+    mw._router.config.api_key = ""
     mw._curriculum = Curriculum(
         project_id=1,
         project_path="/tmp/project",
@@ -105,6 +115,107 @@ def test_uncached_lesson_without_credentials_opens_model_recovery() -> None:
     assert mw._curriculum_view.model_required[0][0] == "lesson-1"
     assert "自动回到这里继续" in mw._curriculum_view.model_required[0][1]
     assert getattr(mw, "_lesson_workers", {}) == {}
+
+
+def test_cached_lesson_without_credentials_saves_answer_and_defers_grade(monkeypatch) -> None:
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.engine import curriculum_planner
+    from debrief.engine.curriculum_planner import Curriculum, Exercise, LessonDetail, LessonSpec
+
+    mw = _DummyMainWindow(home_widget=None)
+    mw._cfg["api_key"] = ""
+    mw._router.config.api_key = ""
+    exercise = Exercise(code="print(42)")
+    mw._curriculum = Curriculum(
+        project_id=1,
+        project_path="/tmp/project",
+        generated_at="2026-07-13T00:00:00",
+        skeleton=[LessonSpec(id="lesson-1", title="异步入口")],
+        details={"lesson-1": LessonDetail(exercises=[exercise])},
+    )
+    monkeypatch.setattr(curriculum_planner, "save_curriculum", lambda _curriculum: None)
+    controller = CurriculumController(mw)
+
+    controller.on_exercise_submitted("lesson-1#0", "42")
+
+    assert exercise.user_answer == "42"
+    assert controller._pending_model_submission == ("lesson-1#0", "42")
+    assert mw._grade_workers == {}
+    assert mw._curriculum_view.model_required == [
+        ("lesson-1", "当前答案已经保存。选择复盘模型后，debrief 会自动继续判分。")
+    ]
+
+
+def test_model_setup_resumes_pending_grade_before_reopening_lesson() -> None:
+    from debrief.app.curriculum_controller import CurriculumController
+
+    mw = _DummyMainWindow(home_widget=None)
+    controller = CurriculumController(mw)
+    controller._pending_model_lesson_id = "lesson-1"
+    controller._pending_model_submission = ("lesson-1#0", "42")
+    resumed: list[tuple[str, str]] = []
+    controller.on_exercise_submitted = lambda key, answer: resumed.append((key, answer))
+
+    controller.resume_after_model_setup()
+
+    assert resumed == [("lesson-1#0", "42")]
+    assert controller._pending_model_submission is None
+    assert controller._pending_model_lesson_id is None
+
+
+def test_model_setup_resumes_pending_retry() -> None:
+    from debrief.app.curriculum_controller import CurriculumController
+
+    mw = _DummyMainWindow(home_widget=None)
+    controller = CurriculumController(mw)
+    controller._pending_model_lesson_id = "lesson-1"
+    controller._pending_model_retry_key = "lesson-1#0"
+    resumed: list[str] = []
+    controller._maybe_kick_retry = resumed.append
+
+    controller.resume_after_model_setup()
+
+    assert resumed == ["lesson-1#0"]
+    assert controller._pending_model_retry_key is None
+    assert controller._pending_model_lesson_id is None
+
+
+def test_router_supplied_credentials_enable_model_work() -> None:
+    from debrief.app.curriculum_controller import CurriculumController
+
+    mw = _DummyMainWindow(home_widget=None)
+    mw._cfg["api_key"] = ""
+    mw._router.config.api_key = "keychain-or-environment-key"
+
+    assert CurriculumController(mw)._has_model_credentials()
+
+
+def test_retry_without_credentials_waits_for_model_setup() -> None:
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.engine.curriculum_planner import Curriculum, Exercise, LessonDetail, LessonSpec
+
+    mw = _DummyMainWindow(home_widget=None)
+    mw._cfg["api_key"] = ""
+    mw._router.config.api_key = ""
+    mw._curriculum = Curriculum(
+        project_id=1,
+        project_path="/tmp/project",
+        generated_at="2026-07-13T00:00:00",
+        skeleton=[LessonSpec(id="lesson-1", title="异步入口")],
+        details={"lesson-1": LessonDetail(exercises=[Exercise(grade="wrong")])},
+    )
+    controller = CurriculumController(mw)
+
+    controller._maybe_kick_retry("lesson-1#0")
+
+    assert controller._pending_model_retry_key == "lesson-1#0"
+    assert controller._retry_workers == {}
+    assert mw._curriculum_view.model_required == [
+        (
+            "lesson-1",
+            "错题证据已经保存。选择复盘模型后，debrief 会自动生成下一道修复题。",
+        )
+    ]
 
 
 def test_model_setup_resumes_pending_lesson() -> None:

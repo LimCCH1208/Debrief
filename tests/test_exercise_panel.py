@@ -18,7 +18,9 @@ def test_run_worker_reports_runtime_setup_failure(monkeypatch) -> None:
     monkeypatch.setattr(
         exercise_panel,
         "run_exercise_code",
-        lambda _code, timeout: (_ for _ in ()).throw(OSError("disk unavailable")),
+        lambda _code, timeout, stop_event=None: (_ for _ in ()).throw(
+            OSError("disk unavailable")
+        ),
     )
     worker = exercise_panel._RunWorker("print('ok')")
     results: list[tuple[int, str, str, int]] = []
@@ -27,6 +29,31 @@ def test_run_worker_reports_runtime_setup_failure(monkeypatch) -> None:
     worker.run()
 
     assert results == [(-2, "", "练习运行环境异常: disk unavailable", 0)]
+
+
+def test_exercise_panel_cancels_active_run_during_shutdown(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.engine.exercise_sandbox import ExerciseRunResult
+    from debrief.ui import exercise_panel
+
+    def fake_run(_code, timeout, stop_event=None):
+        assert stop_event is not None
+        assert stop_event.wait(1.0)
+        return ExerciseRunResult(130, "", "练习已取消", 10)
+
+    monkeypatch.setattr(exercise_panel, "run_exercise_code", fake_run)
+    app = QApplication.instance() or QApplication([])
+    panel = exercise_panel.ExercisePanel()
+    panel._editor.setPlainText("print('ok')")
+    panel._on_run()
+
+    panel.request_stop()
+
+    assert panel.wait(1000)
+    app.processEvents()
+    panel.close()
 
 
 def test_exercise_panel_updates_verification_states(monkeypatch) -> None:

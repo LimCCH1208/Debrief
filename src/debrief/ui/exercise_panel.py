@@ -9,6 +9,7 @@ macOS 沙箱限制:
 from __future__ import annotations
 
 import math
+from threading import Event
 
 from PySide6.QtCore import QPointF, QRectF, QObject, QSize, Qt, QThread, QTimer, Signal
 from PySide6.QtGui import (
@@ -47,10 +48,18 @@ class _RunWorker(QObject):
         super().__init__()
         self._code = code
         self._timeout = timeout
+        self._stop_requested = Event()
+
+    def request_stop(self) -> None:
+        self._stop_requested.set()
 
     def run(self):
         try:
-            result = run_exercise_code(self._code, timeout=self._timeout)
+            result = run_exercise_code(
+                self._code,
+                timeout=self._timeout,
+                stop_event=self._stop_requested,
+            )
             self.finished.emit(result.exit_code, result.stdout, result.stderr, result.elapsed_ms)
         except Exception as exc:
             self.finished.emit(-2, "", f"练习运行环境异常: {exc}", 0)
@@ -1502,8 +1511,10 @@ class ExercisePanel(QWidget):
         self._thread = QThread()
         self._worker = _RunWorker(code, timeout=5.0)
         self._worker.moveToThread(self._thread)
+        self._thread.finished.connect(self._worker.deleteLater)
         self._thread.started.connect(self._worker.run)
         self._worker.finished.connect(self._on_done)
+        self._worker.finished.connect(self._thread.quit, Qt.ConnectionType.DirectConnection)
         self._thread.start()
 
     def _on_done(self, exit_code: int, stdout: str, stderr: str, elapsed_ms: int):
@@ -1542,12 +1553,27 @@ class ExercisePanel(QWidget):
         self._run_btn.setEnabled(True)
         self.attempt_finished.emit(code, stdout, stderr, exit_code, elapsed_ms)
         try:
-            self._thread.quit()
-            self._thread.wait(2000)
+            thread = self._thread
+            thread.quit()
+            thread.wait(2000)
+            thread.deleteLater()
         except Exception:
             pass
         self._thread = None
         self._worker = None
+
+    def isRunning(self) -> bool:  # noqa: N802 - shutdown task protocol
+        return bool(self._thread is not None and self._thread.isRunning())
+
+    def request_stop(self) -> None:
+        if self._worker is not None:
+            self._worker.request_stop()
+        if self._thread is not None:
+            self._thread.requestInterruption()
+            self._thread.quit()
+
+    def wait(self, wait_ms: int) -> bool:
+        return self._thread is None or self._thread.wait(wait_ms)
 
     def _show_output_empty(self, mode: str) -> None:
         self._output.clear()

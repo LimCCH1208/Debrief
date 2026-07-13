@@ -253,6 +253,37 @@ def _wait_worker(app, worker, *, timeout_seconds: float = 5.0) -> None:
     app.processEvents()
 
 
+def _wait_panel_task(app, panel, *, timeout_seconds: float = 8.0) -> None:
+    deadline = time.monotonic() + timeout_seconds
+    while panel.isRunning() and time.monotonic() < deadline:
+        app.processEvents()
+        time.sleep(0.001)
+    if panel.isRunning():
+        panel.request_stop()
+        panel.wait(1000)
+        raise TimeoutError(f"{type(panel).__name__} task did not finish in time")
+    panel.wait(1000)
+    app.processEvents()
+
+
+def _run_panel_task_roundtrip(app, window) -> dict[str, int]:
+    """Exercise the production chat and sandbox panel QThread lifecycles."""
+
+    async def build_stream():
+        yield "本地复盘线程"
+        await asyncio.sleep(0)
+        yield "已完成"
+
+    window._chat_panel.start_stream(build_stream, model="openai/gpt-5.2")
+    _wait_panel_task(app, window._chat_panel)
+    window._chat_panel.clear()
+
+    window._exercise._editor.setPlainText("print(6 * 7)")
+    window._exercise._on_run()
+    _wait_panel_task(app, window._exercise)
+    return {"panel_tasks": 2}
+
+
 def _run_worker_roundtrip(
     app,
     *,
@@ -422,6 +453,8 @@ def run_soak(
         "worker_threads": 0,
         "worker_progress_events": 0,
         "worker_model_calls": 0,
+        "panel_task_roundtrips": 0,
+        "panel_threads": 0,
     }
     retained_dialogs = 0
     original_hook = sys.excepthook
@@ -465,6 +498,9 @@ def run_soak(
                         workflow_counts["worker_threads"] += worker_result["workers"]
                         workflow_counts["worker_progress_events"] += worker_result["progress_events"]
                         workflow_counts["worker_model_calls"] += worker_result["model_calls"]
+                        panel_result = _run_panel_task_roundtrip(app, window)
+                        workflow_counts["panel_task_roundtrips"] += 1
+                        workflow_counts["panel_threads"] += panel_result["panel_tasks"]
                     except Exception as exc:
                         errors.append(f"worker roundtrip failed: {type(exc).__name__}: {exc}")
                         break
@@ -558,7 +594,10 @@ def run_soak(
         sys.excepthook = original_hook
         window.close()
         window.deleteLater()
+        QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
         app.processEvents()
+        QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+        window = None
         db.close()
         for key, value in previous_env.items():
             if value is None:

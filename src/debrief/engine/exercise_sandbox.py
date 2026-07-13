@@ -18,6 +18,7 @@ import tempfile
 import time
 from dataclasses import dataclass
 from pathlib import Path
+from threading import Event
 
 
 _MAX_CODE_BYTES = 64 * 1024
@@ -186,7 +187,22 @@ def _read_limited(path: Path) -> str:
     return text
 
 
-def run_exercise_code(code: str, timeout: float = 5.0) -> ExerciseRunResult:
+def _stop_process(process: subprocess.Popen) -> None:
+    if process.poll() is not None:
+        return
+    process.terminate()
+    try:
+        process.wait(timeout=0.5)
+    except subprocess.TimeoutExpired:
+        process.kill()
+        process.wait(timeout=0.5)
+
+
+def run_exercise_code(
+    code: str,
+    timeout: float = 5.0,
+    stop_event: Event | None = None,
+) -> ExerciseRunResult:
     """Run accepted code in a private child and return bounded output."""
     blocked = validate_exercise_code(code)
     if blocked:
@@ -210,20 +226,30 @@ def run_exercise_code(code: str, timeout: float = 5.0) -> ExerciseRunResult:
 
         try:
             with stdout_path.open("wb") as stdout_file, stderr_path.open("wb") as stderr_file:
-                completed = subprocess.run(
+                process = subprocess.Popen(
                     command,
                     cwd=work_dir,
                     env=_worker_environment(work_dir),
                     stdin=subprocess.DEVNULL,
                     stdout=stdout_file,
                     stderr=stderr_file,
-                    timeout=timeout + 1.0,
-                    check=False,
                 )
-            exit_code = completed.returncode
-        except subprocess.TimeoutExpired:
-            exit_code = -1
-            stderr_path.write_text(f"超过 {timeout}s 超时, 已终止", encoding="utf-8")
+                deadline = time.monotonic() + timeout + 1.0
+                while process.poll() is None:
+                    if stop_event is not None and stop_event.wait(0.05):
+                        _stop_process(process)
+                        exit_code = 130
+                        stderr_path.write_text("练习已取消", encoding="utf-8")
+                        break
+                    if time.monotonic() >= deadline:
+                        _stop_process(process)
+                        exit_code = -1
+                        stderr_path.write_text(f"超过 {timeout}s 超时, 已终止", encoding="utf-8")
+                        break
+                    if stop_event is None:
+                        time.sleep(0.05)
+                else:
+                    exit_code = process.returncode
         except OSError as exc:
             exit_code = 125
             stderr_path.write_text(f"练习沙箱启动失败: {exc}", encoding="utf-8")
