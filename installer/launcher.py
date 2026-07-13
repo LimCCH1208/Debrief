@@ -20,6 +20,8 @@ def _crash_log_path() -> Path:
     if override:
         base = Path(override).expanduser()
         base.mkdir(parents=True, exist_ok=True)
+        if os.name != "nt":
+            base.chmod(0o700)
         return base / "crash.log"
     system = platform.system().lower()
     if system == "darwin":
@@ -29,6 +31,8 @@ def _crash_log_path() -> Path:
     else:
         base = Path(os.environ.get("XDG_DATA_HOME") or (Path.home() / ".local" / "share")) / "debrief"
     base.mkdir(parents=True, exist_ok=True)
+    if os.name != "nt":
+        base.chmod(0o700)
     return base / "crash.log"
 
 

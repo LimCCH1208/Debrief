@@ -77,6 +77,24 @@ def test_current_database_reopen_does_not_create_migration_backup(tmp_path) -> N
     assert not (tmp_path / "debrief.db.pre-v3.bak").exists()
 
 
+def test_database_and_parent_permissions_are_repaired_on_posix(tmp_path) -> None:
+    if os.name == "nt":
+        pytest.skip("Windows uses ACLs instead of POSIX file modes")
+
+    from debrief.data.db import DB
+
+    data_dir = tmp_path / "data"
+    data_dir.mkdir(mode=0o755)
+    path = data_dir / "debrief.db"
+    _create_legacy_database(path)
+    path.chmod(0o644)
+
+    DB(path).close()
+
+    assert stat.S_IMODE(data_dir.stat().st_mode) == 0o700
+    assert stat.S_IMODE(path.stat().st_mode) == 0o600
+
+
 def test_failed_schema_upgrade_stops_startup_and_preserves_legacy_database(
     monkeypatch, tmp_path
 ) -> None:

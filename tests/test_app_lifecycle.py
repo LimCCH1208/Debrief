@@ -32,6 +32,8 @@ def test_single_instance_lock_is_scoped_to_the_data_directory(tmp_path) -> None:
     recovered = _acquire_single_instance_lock(tmp_path / "one")
     assert recovered is not None
     recovered.unlock()
+    if os.name != "nt":
+        assert stat.S_IMODE((tmp_path / "one").stat().st_mode) == 0o700
 
 
 def test_importing_router_does_not_eagerly_load_litellm() -> None:
@@ -81,6 +83,8 @@ def test_packaged_crash_log_respects_isolated_data_directory(monkeypatch, tmp_pa
     monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "isolated"))
 
     assert module._crash_log_path() == tmp_path / "isolated" / "crash.log"
+    if os.name != "nt":
+        assert stat.S_IMODE((tmp_path / "isolated").stat().st_mode) == 0o700
 
 
 def test_packaged_launcher_writes_private_versioned_crash_log(monkeypatch, tmp_path) -> None:

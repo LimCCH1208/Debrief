@@ -28,10 +28,16 @@ def _default_user_data_dir() -> Path:
     return Path(os.environ.get("XDG_DATA_HOME") or (Path.home() / ".local" / "share")) / "debrief"
 
 
+def _ensure_private_directory(path: Path) -> None:
+    path.mkdir(parents=True, exist_ok=True)
+    if os.name != "nt":
+        path.chmod(0o700)
+
+
 # Hotfix 2: 加 loguru file sink, 打包后也能落日志 (追 on_import_done / show_curriculum 链路)
 _LOG_DIR = _default_user_data_dir()
 try:
-    _LOG_DIR.mkdir(parents=True, exist_ok=True)
+    _ensure_private_directory(_LOG_DIR)
     logger.add(str(_LOG_DIR / "debrief.log"), rotation="10 MB", retention=5, encoding="utf-8")
     logger.info("debrief 启动, log file: {}", _LOG_DIR / "debrief.log")
 except Exception:
@@ -61,7 +67,7 @@ def _acquire_single_instance_lock(data_dir: Path):
     """Keep one process per user-data directory; dead-process locks recover automatically."""
     from PySide6.QtCore import QLockFile
 
-    data_dir.mkdir(parents=True, exist_ok=True)
+    _ensure_private_directory(data_dir)
     lock = QLockFile(str(data_dir / "debrief.instance.lock"))
     lock.setStaleLockTime(0)
     return lock if lock.tryLock(0) else None

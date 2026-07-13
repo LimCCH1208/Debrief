@@ -58,6 +58,8 @@ class DB:
         self.path = Path(db_path)
         self._had_existing_database = self.path.is_file() and self.path.stat().st_size > 0
         self.path.parent.mkdir(parents=True, exist_ok=True)
+        if os.name != "nt":
+            self.path.parent.chmod(0o700)
         self._lock = threading.RLock()
         self._conn = sqlite3.connect(
             self.path,
@@ -65,6 +67,8 @@ class DB:
             check_same_thread=False,
             isolation_level=None,
         )
+        if os.name != "nt":
+            self.path.chmod(0o600)
         self._conn.row_factory = sqlite3.Row
         self._conn.execute("PRAGMA busy_timeout = 2000")
         try:
