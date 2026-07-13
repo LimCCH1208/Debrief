@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import importlib.util
+import json
 import os
 from pathlib import Path
 
@@ -28,7 +29,7 @@ def test_mac_runtime_soak_cycles_every_primary_route(monkeypatch, tmp_path) -> N
         data_dir=tmp_path,
     )
 
-    assert result["passed"] is True
+    assert result["passed"] is True, json.dumps(result, ensure_ascii=False, indent=2)
     assert result["route_transitions"] >= 5
     assert result["errors"] == []
     assert result["peak_rss_mb"] > 0
@@ -57,7 +58,7 @@ def test_mac_runtime_soak_cycles_real_teaching_workers(monkeypatch, tmp_path) ->
     )
 
     counts = result["workflow_counts"]
-    assert result["passed"] is True
+    assert result["passed"] is True, json.dumps(result, ensure_ascii=False, indent=2)
     assert result["errors"] == []
     assert counts["worker_roundtrips"] >= 2
     assert counts["worker_threads"] == counts["worker_roundtrips"] * 4

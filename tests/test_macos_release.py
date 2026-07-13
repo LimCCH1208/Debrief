@@ -36,10 +36,13 @@ def test_release_script_contains_every_distribution_gate() -> None:
     for command in (
         "security find-identity",
         "codesign --verify --deep --strict",
+        "release app is missing hardened runtime",
+        "release app is missing a secure signing timestamp",
         "require_command diskutil",
         "diskutil image create from",
         "hdiutil verify",
         "notarytool submit",
+        "notarytool log",
         "stapler staple",
         "stapler validate",
         "spctl -a -t open",
@@ -48,6 +51,8 @@ def test_release_script_contains_every_distribution_gate() -> None:
         assert command in source
     assert "codesign --force --deep" not in source
     assert "status == \"Accepted\"" in source
+    assert 'data.get("issues") or []' in source
+    assert "accepted notarization response has no submission id" in source
     assert 'git status --porcelain' in source
 
 
@@ -93,6 +98,19 @@ def test_local_qa_package_is_explicitly_not_a_release() -> None:
 def test_local_qa_package_script_has_valid_shell_syntax() -> None:
     result = subprocess.run(
         ["bash", "-n", "scripts/package-mac-qa.sh"],
+        cwd=ROOT,
+        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        check=False,
+    )
+
+    assert result.returncode == 0, result.stdout
+
+
+def test_release_script_has_valid_shell_syntax() -> None:
+    result = subprocess.run(
+        ["bash", "-n", "scripts/release-mac.sh"],
         cwd=ROOT,
         text=True,
         stdout=subprocess.PIPE,
