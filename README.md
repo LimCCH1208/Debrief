@@ -87,6 +87,14 @@ scripts/package-mac-qa.sh --skip-build "$PWD/build/qa-dist/debrief.app"
 或进程操作。遇到这些边界时必须明确说明原因；权限失败不能被当成验证通过。完整
 审计见 `docs/audits/permission_and_sandbox_audit_2026-07-13.md`。
 
+## 持续集成
+
+`.github/workflows/macos-ci.yml` 会在 Pull Request、`main` 分支提交和手动触发时，
+使用 GitHub 的 `macos-14` arm64 runner 执行完整测试并构建 App。流水线会复核产品
+版本、Git 构建号、Mach-O 架构和 bundle 签名，再上传保留 14 天的本地 QA App 压缩包。
+CI 不读取 Developer ID、Notary profile 或模型 API Key，上传产物仍是 ad-hoc QA 构建，
+不能作为公开发行包。
+
 ## macOS 正式发布
 
 直接分发使用 Developer ID 签名、公证后的 DMG。产品版本只在

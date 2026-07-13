@@ -1,0 +1,71 @@
+name: macOS arm64 CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: macos-arm64-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test-build:
+    runs-on: macos-14
+    timeout-minutes: 30
+    env:
+      QT_QPA_PLATFORM: offscreen
+      DEBRIEF_REDUCE_MOTION: "1"
+      PIP_DISABLE_PIP_VERSION_CHECK: "1"
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install uv
+        run: python -m pip install uv
+
+      - name: Test and build app
+        run: scripts/build-mac.sh
+
+      - name: Verify bundle provenance
+        shell: bash
+        run: |
+          set -euo pipefail
+          app="dist/debrief.app"
+          expected_build="$(git rev-list --count HEAD)"
+          actual_build="$(plutil -extract CFBundleVersion raw "$app/Contents/Info.plist")"
+          expected_version="$(awk -F '"' '/^version = / { print $2; exit }' pyproject.toml)"
+          actual_version="$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")"
+          [[ "$actual_build" == "$expected_build" ]]
+          [[ "$actual_version" == "$expected_version" ]]
+          [[ "$(lipo -archs "$app/Contents/MacOS/debrief")" == "arm64" ]]
+          codesign --verify --deep --strict "$app"
+
+      - name: Archive QA app
+        id: archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          build="$(plutil -extract CFBundleVersion raw dist/debrief.app/Contents/Info.plist)"
+          version="$(plutil -extract CFBundleShortVersionString raw dist/debrief.app/Contents/Info.plist)"
+          archive="dist/debrief-${version}-${build}-arm64-local-qa.zip"
+          ditto -c -k --sequesterRsrc --keepParent dist/debrief.app "$archive"
+          echo "path=$archive" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: debrief-macos-arm64-qa-${{ github.run_number }}
+          path: ${{ steps.archive.outputs.path }}
+          if-no-files-found: error
+          retention-days: 14

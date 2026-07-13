@@ -30,6 +30,29 @@ def test_mac_build_derives_bundle_build_number_from_git() -> None:
     assert "DEBRIEF_BUILD_NUMBER must contain digits and dots" in source
 
 
+def test_macos_ci_builds_and_verifies_an_arm64_bundle() -> None:
+    source = (ROOT / ".github" / "workflows" / "macos-ci.yml").read_text(
+        encoding="utf-8"
+    )
+
+    for gate in (
+        "runs-on: macos-14",
+        "fetch-depth: 0",
+        "scripts/build-mac.sh",
+        "git rev-list --count HEAD",
+        "CFBundleVersion",
+        "CFBundleShortVersionString",
+        '== "arm64"',
+        "codesign --verify --deep --strict",
+        "actions/upload-artifact@v4",
+        "retention-days: 14",
+    ):
+        assert gate in source
+    assert "DEBRIEF_CODESIGN_IDENTITY" not in source
+    assert "DEBRIEF_NOTARY_PROFILE" not in source
+    assert "debrief-0.1.0" not in source
+
+
 def test_runtime_version_matches_release_metadata() -> None:
     metadata = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     main_source = (ROOT / "src" / "debrief" / "__main__.py").read_text(encoding="utf-8")
