@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import importlib.util
+import inspect
 import json
 import os
 from pathlib import Path
@@ -40,6 +41,7 @@ def test_mac_runtime_soak_cycles_every_primary_route(monkeypatch, tmp_path) -> N
     assert result["retained_dialogs"] == 0
     assert result["widget_growth_after_warmup"] <= result["max_widget_growth"]
     assert all(sample["live_widgets"] > 0 for sample in result["samples"])
+    assert result["full_workflow_intervals_seconds"] == module.FULL_WORKFLOW_INTERVALS_SECONDS
     assert os.environ["HOME"] == "/tmp/original-soak-home"
     assert "DEBRIEF_REDUCE_MOTION" not in os.environ
 
@@ -78,3 +80,12 @@ def test_mac_rss_sampler_reuses_one_libproc_binding() -> None:
     assert module._LIBPROC is libproc
     assert module._ProcTaskInfo is info_type
     assert all(reading > 0 for reading in readings)
+
+
+def test_soak_pacing_does_not_enqueue_noop_qt_timers() -> None:
+    module = _load_soak_module()
+
+    source = inspect.getsource(module.run_soak)
+
+    assert "QTimer.singleShot(route_interval_ms" not in source
+    assert module.DEFAULT_ROUTE_INTERVAL_MS == 5000

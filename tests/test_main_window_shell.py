@@ -742,6 +742,37 @@ def test_main_window_reduced_motion_keeps_visual_timers_stopped(monkeypatch, tmp
         window.close()
 
 
+def test_knowledge_tree_font_bump_runs_only_when_page_is_created(monkeypatch, tmp_path) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("DEBRIEF_REDUCE_MOTION", "1")
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.data.config_store import ConfigManager
+    from debrief.data.db import DB
+    from debrief.ui import visual_helpers
+    from debrief.ui.main_window import MainWindow
+
+    monkeypatch.setattr(MainWindow, "_refresh_agents", lambda self: None)
+    app = QApplication.instance() or QApplication([])
+    window = MainWindow(ConfigManager(tmp_path / "config.json"), DB(tmp_path / "debrief.sqlite3"))
+    calls: list[object] = []
+    monkeypatch.setattr(
+        visual_helpers,
+        "bump_explicit_font_sizes",
+        lambda widget, _pixels: calls.append(widget),
+    )
+    try:
+        window._show_knowledge_tree()
+        window._show_agent_view()
+        window._show_knowledge_tree()
+        app.processEvents()
+
+        assert calls == [window._knowledge_tree_view]
+    finally:
+        window.close()
+
+
 def test_main_window_reuses_cancelled_settings_dialog(monkeypatch, tmp_path) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     monkeypatch.setenv("DEBRIEF_REDUCE_MOTION", "1")

@@ -808,15 +808,16 @@ class MainWindow(QMainWindow):
         """
         if not hasattr(self, "_knowledge_tree_view") or self._knowledge_tree_view is None:
             from .knowledge_tree_view import KnowledgeTreeView
+            from .visual_helpers import bump_explicit_font_sizes
+
             self._knowledge_tree_view = KnowledgeTreeView()
             self._knowledge_tree_view.back_to_main.connect(self._show_split_view)
             self._stack.addWidget(self._knowledge_tree_view)
+            bump_explicit_font_sizes(self._knowledge_tree_view, 2)
         try:
             self._knowledge_tree_view.load_data(self)
         except Exception:
             logger.exception("知识树 load_data 失败")
-        from .visual_helpers import bump_explicit_font_sizes
-        bump_explicit_font_sizes(self._knowledge_tree_view, 2)
         self._status_label.setText("概念账本已更新。选择一个概念查看项目证据和掌握状态。")
         self._show_page(self._knowledge_tree_view)
         # 等 stack 切换 + paint 一帧后再放动画, 避免初帧黑屏闪

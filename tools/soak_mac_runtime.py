@@ -18,6 +18,14 @@ from types import SimpleNamespace
 
 
 ROUTES = ("agent", "curriculum", "split", "knowledge", "calendar")
+DEFAULT_ROUTE_INTERVAL_MS = 5000
+FULL_WORKFLOW_INTERVALS_SECONDS = {
+    "workers": 180.0,
+    "grade": 90.0,
+    "teacher": 90.0,
+    "settings": 3600.0,
+    "model": 3600.0,
+}
 
 
 class _ProcTaskInfo(ctypes.Structure):
@@ -456,6 +464,9 @@ def run_soak(
         "panel_task_roundtrips": 0,
         "panel_threads": 0,
     }
+    full_next_due = {
+        name: started for name in FULL_WORKFLOW_INTERVALS_SECONDS
+    }
     retained_dialogs = 0
     original_hook = sys.excepthook
 
@@ -478,9 +489,13 @@ def run_soak(
             cycles += 1
             if route == "curriculum":
                 curriculum_cycles += 1
+                workflow_now = time.monotonic()
                 run_workers = (
                     workflow_mode == "workers"
-                    or (workflow_mode == "full" and curriculum_cycles % 5 == 0)
+                    or (
+                        workflow_mode == "full"
+                        and workflow_now >= full_next_due["workers"]
+                    )
                 )
                 if run_workers:
                     try:
@@ -501,6 +516,10 @@ def run_soak(
                         panel_result = _run_panel_task_roundtrip(app, window)
                         workflow_counts["panel_task_roundtrips"] += 1
                         workflow_counts["panel_threads"] += panel_result["panel_tasks"]
+                        if workflow_mode == "full":
+                            full_next_due["workers"] = (
+                                workflow_now + FULL_WORKFLOW_INTERVALS_SECONDS["workers"]
+                            )
                     except Exception as exc:
                         errors.append(f"worker roundtrip failed: {type(exc).__name__}: {exc}")
                         break
@@ -508,7 +527,10 @@ def run_soak(
                     workflow_mode in {"lesson", "grade"}
                     or (
                         workflow_mode == "full"
-                        and (curriculum_cycles <= 2 or curriculum_cycles % 10 == 0)
+                        and (
+                            workflow_counts["lesson_feedback_cycles"] < 2
+                            or workflow_now >= full_next_due["grade"]
+                        )
                     )
                 )
                 if grade_due:
@@ -526,11 +548,18 @@ def run_soak(
                         "先等待右侧返回，再把结果交给左侧 trace。",
                     )
                     workflow_counts["lesson_feedback_cycles"] += 1
+                    if workflow_mode == "full":
+                        full_next_due["grade"] = (
+                            workflow_now + FULL_WORKFLOW_INTERVALS_SECONDS["grade"]
+                        )
                 teacher_due = (
                     workflow_mode in {"lesson", "teacher"}
                     or (
                         workflow_mode == "full"
-                        and (curriculum_cycles <= 2 or curriculum_cycles % 5 == 0)
+                        and (
+                            workflow_counts["teacher_event_cycles"] < 2
+                            or workflow_now >= full_next_due["teacher"]
+                        )
                     )
                 )
                 if teacher_due:
@@ -539,6 +568,10 @@ def run_soak(
                         "answer_wrong" if grade == "wrong" else "answer_correct"
                     )
                     workflow_counts["teacher_event_cycles"] += 1
+                    if workflow_mode == "full":
+                        full_next_due["teacher"] = (
+                            workflow_now + FULL_WORKFLOW_INTERVALS_SECONDS["teacher"]
+                        )
 
                 def reject_active_modal() -> None:
                     modal = QApplication.activeModalWidget()
@@ -549,24 +582,38 @@ def run_soak(
                     (workflow_mode == "settings" and curriculum_cycles % 2 == 0)
                     or (
                         workflow_mode == "full"
-                        and (curriculum_cycles == 2 or curriculum_cycles % 50 == 0)
+                        and (
+                            workflow_counts["settings_cycles"] == 0
+                            or workflow_now >= full_next_due["settings"]
+                        )
                     )
                 )
                 if settings_due:
                     QTimer.singleShot(0, reject_active_modal)
                     window._open_settings()
                     workflow_counts["settings_cycles"] += 1
+                    if workflow_mode == "full":
+                        full_next_due["settings"] = (
+                            workflow_now + FULL_WORKFLOW_INTERVALS_SECONDS["settings"]
+                        )
                 model_due = (
                     (workflow_mode == "model" and curriculum_cycles % 2 == 0)
                     or (
                         workflow_mode == "full"
-                        and (curriculum_cycles == 2 or curriculum_cycles % 75 == 0)
+                        and (
+                            workflow_counts["model_picker_cycles"] == 0
+                            or workflow_now >= full_next_due["model"]
+                        )
                     )
                 )
                 if model_due:
                     QTimer.singleShot(0, reject_active_modal)
                     window._open_model_picker()
                     workflow_counts["model_picker_cycles"] += 1
+                    if workflow_mode == "full":
+                        full_next_due["model"] = (
+                            workflow_now + FULL_WORKFLOW_INTERVALS_SECONDS["model"]
+                        )
                 app.processEvents()
                 QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
             now = time.monotonic()
@@ -578,7 +625,6 @@ def run_soak(
                     "live_widgets": live_widget_count(),
                 })
                 next_sample = now + sample_interval_seconds
-            QTimer.singleShot(route_interval_ms, lambda: None)
             app.processEvents()
             QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
             time.sleep(route_interval_ms / 1000.0)
@@ -643,6 +689,9 @@ def run_soak(
         "max_widget_growth": max_widget_growth,
         "widget_scope": "soak_window",
         "workflow_counts": workflow_counts,
+        "full_workflow_intervals_seconds": (
+            dict(FULL_WORKFLOW_INTERVALS_SECONDS) if workflow_mode == "full" else {}
+        ),
         "retained_dialogs": retained_dialogs,
         "errors": errors + uncaught,
         "samples": samples,
@@ -652,7 +701,7 @@ def run_soak(
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--hours", type=float, default=4.0)
-    parser.add_argument("--route-interval-ms", type=int, default=900)
+    parser.add_argument("--route-interval-ms", type=int, default=DEFAULT_ROUTE_INTERVAL_MS)
     parser.add_argument("--sample-interval-seconds", type=float, default=60.0)
     parser.add_argument("--max-growth-mb", type=float, default=96.0)
     parser.add_argument("--max-widget-growth", type=int, default=96)
