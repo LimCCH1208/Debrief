@@ -351,7 +351,7 @@ class _SettingsFormPanel(QFrame):
         self._phase = 0.0
         self.setObjectName("SettingsFormPanel")
         self.setAccessibleName("模型服务表单")
-        self.setAccessibleDescription("模型名称、API Key、API Base 和生成参数保存在本机配置中")
+        self.setAccessibleDescription("API Key 由安全存储保管；模型名称、API Base 和生成参数保存在本机配置中")
         self.setStyleSheet("QFrame#SettingsFormPanel { background: transparent; border: none; }")
 
     def uses_motion_accents(self) -> bool:
@@ -1071,7 +1071,7 @@ class _ConnectionSummary(QFrame):
 
         rows = [
             ("链路状态", state),
-            ("保存位置", _short_path(config.path, limit=30)),
+            ("密钥位置", config.api_key_storage_label()),
             ("使用范围", "路线编排 / 练习校验 / 代码复盘"),
             ("数据边界", "密钥本机保存；复盘上下文发往模型服务"),
         ]
@@ -1099,6 +1099,7 @@ class SettingsDialog(QDialog):
         self.setMinimumSize(780, 780)
         self.setObjectName("SettingsDialog")
         self.setModal(True)
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setAccessibleName("debrief 模型链路设置")
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, False)
         self.setStyleSheet(
@@ -1129,7 +1130,8 @@ class SettingsDialog(QDialog):
         )
         copy.addWidget(self._title)
         desc = QLabel(
-            "API key 只写入本机 config.json。debrief 用这条链路编排复盘路线、校验练习，并复盘当前代码证据。"
+            f"API Key 由{config.api_key_storage_label()}保管；模型名称和路由参数留在本机。"
+            "debrief 用这条链路编排复盘路线、校验练习，并复盘当前代码证据。"
         )
         desc.setWordWrap(True)
         desc.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 12px; background: transparent;")
@@ -1198,8 +1200,9 @@ class SettingsDialog(QDialog):
         self._model.setAccessibleName("模型名称")
         self._api_key = _SettingsField(str(config.get("api_key", "")), secret=True)
         self._api_key.setAccessibleName("API Key")
-        self._api_key.setAccessibleDescription("正式 Mac 版保存在 macOS 钥匙串")
-        self._api_key.setToolTip("正式 Mac 版保存在 macOS 钥匙串")
+        storage_label = config.api_key_storage_label()
+        self._api_key.setAccessibleDescription(f"保存在{storage_label}")
+        self._api_key.setToolTip(f"保存在{storage_label}")
         self._api_base = _SettingsField(str(config.get("api_base", "")))
         self._api_base.setAccessibleName("API Base")
         self._max_tokens = _SettingsField(str(config.get("max_tokens", 2048)))
@@ -1290,6 +1293,19 @@ class SettingsDialog(QDialog):
 
     def showEvent(self, event):  # noqa: N802 - Qt override
         super().showEvent(event)
+        QTimer.singleShot(0, self._reset_initial_field_view)
+
+    def _reset_initial_field_view(self) -> None:
+        for field in (
+            self._model,
+            self._api_key,
+            self._api_base,
+            self._max_tokens,
+            self._temperature,
+        ):
+            field.deselect()
+            field.setCursorPosition(0)
+        self.setFocus(Qt.FocusReason.OtherFocusReason)
 
     def hideEvent(self, event):  # noqa: N802 - Qt override
         if self._ambient_timer.isActive():

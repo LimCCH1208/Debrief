@@ -74,8 +74,8 @@ class LLMRouter:
         if not config.api_key:
             from loguru import logger
             logger.warning(
-                "LLMRouter 初始化时 api_key 为空 — 第一次调 LLM 会挂. "
-                "请在 config.json / 设置对话框 / 环境变量 API_KEY 里配 key."
+                "LLMRouter 初始化时 api_key 为空，模型任务会保持在待配置状态。"
+                "请在设置中的模型链路或环境变量 API_KEY 里配置密钥。"
             )
 
     def update_config(self, new_config: LLMConfig) -> None:

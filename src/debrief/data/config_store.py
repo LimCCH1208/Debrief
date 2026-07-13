@@ -154,6 +154,7 @@ class ConfigManager:
             else secret_store
         )
         self._api_key_from_env = False
+        self._secret_write_fallback = False
         self._lock = threading.RLock()
         self._values: dict[str, Any] = {}
         self._subscribers: list[Callable[[dict[str, Any]], None]] = []
@@ -185,10 +186,14 @@ class ConfigManager:
             if self._secret_store is not None and not self._api_key_from_env:
                 if api_key_present_in_json:
                     merged["api_key"] = plaintext_api_key
+                    self._secret_write_fallback = bool(plaintext_api_key)
                 else:
                     stored_secret = self._secret_store.read()
                     if stored_secret:
                         merged["api_key"] = stored_secret
+                    self._secret_write_fallback = False
+            elif not self._api_key_from_env:
+                self._secret_write_fallback = bool(plaintext_api_key)
             self._values = merged
             if self._secret_store is not None and plaintext_api_key and not self._api_key_from_env:
                 # save() removes the plaintext only after Keychain confirms the
@@ -200,8 +205,12 @@ class ConfigManager:
             data = dict(self._values)
             if self._secret_store is not None:
                 secret = str(data.pop("api_key", "") or "").strip()
-                if not self._api_key_from_env and not self._secret_store.write(secret):
-                    data["api_key"] = secret
+                if not self._api_key_from_env:
+                    if self._secret_store.write(secret):
+                        self._secret_write_fallback = False
+                    else:
+                        data["api_key"] = secret
+                        self._secret_write_fallback = bool(secret)
             try:
                 self.path.parent.mkdir(parents=True, exist_ok=True)
                 self.path.write_text(
@@ -221,6 +230,19 @@ class ConfigManager:
     def get_all(self) -> dict[str, Any]:
         with self._lock:
             return dict(self._values)
+
+    def api_key_storage_label(self) -> str:
+        """Describe the active credential store without exposing the secret."""
+        with self._lock:
+            if self._api_key_from_env:
+                return "环境变量"
+            if self._secret_write_fallback:
+                return "权限受限的 config.json"
+            if isinstance(self._secret_store, MacKeychainSecretStore):
+                return "macOS 钥匙串"
+            if self._secret_store is not None:
+                return "系统安全存储"
+            return "权限受限的 config.json"
 
     def set(self, key: str, value: Any, save: bool = True) -> None:
         with self._lock:

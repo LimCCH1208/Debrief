@@ -33,6 +33,7 @@ def test_config_reads_and_saves_api_key_through_secret_store(tmp_path) -> None:
     saved = json.loads(path.read_text(encoding="utf-8"))
     assert "api_key" not in saved
     assert store.writes[-1] == "sk-keychain"
+    assert config.api_key_storage_label() == "系统安全存储"
 
 
 def test_config_migrates_plaintext_only_after_secret_write_succeeds(tmp_path) -> None:
@@ -55,6 +56,7 @@ def test_config_keeps_restricted_plaintext_fallback_when_secret_write_fails(tmp_
 
     assert config.get("api_key") == "sk-legacy"
     assert json.loads(path.read_text(encoding="utf-8"))["api_key"] == "sk-legacy"
+    assert config.api_key_storage_label() == "权限受限的 config.json"
 
 
 def test_failed_keychain_delete_does_not_restore_an_old_secret(tmp_path) -> None:
@@ -82,6 +84,13 @@ def test_environment_api_key_is_used_without_being_persisted(monkeypatch, tmp_pa
     config.set("temperature", 0.5)
     assert store.writes == []
     assert "api_key" not in json.loads(path.read_text(encoding="utf-8"))
+    assert config.api_key_storage_label() == "环境变量"
+
+
+def test_mac_keychain_store_has_a_user_facing_storage_label(tmp_path) -> None:
+    config = ConfigManager(tmp_path / "config.json", secret_store=MacKeychainSecretStore())
+
+    assert config.api_key_storage_label() == "macOS 钥匙串"
 
 
 def test_keychain_write_does_not_put_secret_in_process_arguments(monkeypatch) -> None:

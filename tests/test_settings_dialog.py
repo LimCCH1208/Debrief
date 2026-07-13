@@ -209,6 +209,7 @@ def test_settings_dialog_uses_source_field_slots(monkeypatch, tmp_path) -> None:
         assert dialog._field_slots[0].accessibleDescription() == "模型字段已填写"
         assert dialog._field_slots[1].accessibleName() == "API Key输入源槽"
         assert dialog._field_slots[1].accessibleDescription() == "API Key字段已填写，内容隐藏"
+        assert dialog._api_key.accessibleDescription() == "保存在权限受限的 config.json"
         assert len(dialog._source_nodes) == 3
         assert all(isinstance(node, _SettingsSourceNode) for node in dialog._source_nodes)
         assert all(node.uses_source_ports() for node in dialog._source_nodes)
@@ -257,6 +258,30 @@ def test_settings_dialog_keeps_verified_minimum_composition(monkeypatch, tmp_pat
         title_top_left = dialog._title.mapTo(dialog, QPoint(0, 0))
         summary_top_left = dialog._summary.mapTo(dialog, QPoint(0, 0))
         assert title_top_left.x() + dialog._title.width() < summary_top_left.x()
+    finally:
+        dialog.close()
+
+
+def test_settings_dialog_opens_long_fields_from_their_start(monkeypatch, tmp_path) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QApplication
+
+    cfg = ConfigManager(tmp_path / "config.json")
+    cfg.update({
+        "model": "openai/a-very-long-model-name-that-must-start-visible",
+        "api_base": "https://relay.example.test/a/very/long/openai-compatible/v1",
+    }, save=False)
+    app = QApplication.instance() or QApplication([])
+    dialog = SettingsDialog(cfg)
+    dialog.show()
+    QTest.qWait(20)
+    app.processEvents()
+
+    try:
+        assert dialog._model.cursorPosition() == 0
+        assert dialog._api_base.cursorPosition() == 0
+        assert dialog.focusWidget() is dialog
     finally:
         dialog.close()
 
@@ -346,6 +371,9 @@ def test_settings_dialog_source_ports_do_not_use_round_glow_language() -> None:
     assert "材料槽" not in source
     assert "_SettingsPill" not in source
     assert "把模型链路接到本机项目" in source
+    assert "API key 只写入本机 config.json" not in source
+    assert "API Key 由安全存储保管" in source
+    assert "密钥位置" in source
     assert "把 AI 老师接到本机项目" not in source
     assert "路线编排 / 练习校验 / 代码复盘" in source
     assert "密钥本机保存；复盘上下文发往模型服务" in source
