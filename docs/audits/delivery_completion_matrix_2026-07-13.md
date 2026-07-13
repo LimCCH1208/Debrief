@@ -14,7 +14,7 @@
 | 双教师陪伴与反馈 | 已验证 | Mira / Rowan 可切换；教学 voice、答题反馈、反差夸赞、支持强度、Part 完成全屏一次性动画及减少动态效果均有测试和截图 | 真实用户偏好与文案留存效果需产品数据验证 |
 | 动态字号与键盘导航 | 已验证 | 五个主页面已应用可读性字号增强；修复控件延迟加载或状态切换后字号退回的问题；完整场景重新渲染无新增裁切；底部主导航可用 `Tab` 聚焦并用左右方向键依次切换五个页面，行为有自动化回归测试 | VoiceOver 的真实朗读语序仍需人工验收 |
 | 性能与进程稳定性 | 已验证（短时强化） | 单实例、退出清理、SQLite 锁恢复、LiteLLM 延迟导入；新增真实课程 worker 耐久链路：60 秒完成 42 次课程地图→单关→判分→错题重出往返、168 个 `QThread` 和 168 次本地模型调用，0 错误、0 widget 增长；组合 3 分钟再完成 604 次路由、121 次判分与教师事件、120 次弹窗操作、96 个课程线程，0 残留 dialog，预热后 RSS 增长 10.38MB | 四小时增强 soak 正式结果待验收；真实供应商并发仍待验收 |
-| Apple Silicon Mac 打包 | 已验证 | PyInstaller arm64 构建与 smoke 启动通过；构建前自动运行全量测试 | 当前发行通道只支持 arm64 |
+| Apple Silicon Mac 打包 | 已验证 | PyInstaller arm64 构建与 smoke 启动通过；构建前自动运行全量测试；`pyproject.toml`、包内 `__version__`、Qt 运行时版本与 App Bundle 版本有一致性门禁 | 当前发行通道只支持 arm64 |
 | Developer ID 签名、公证、DMG | 待外部验收 | 本地 QA 链路已真实生成并校验 DMG，只读挂载后从镜像内启动 App 并正常退出；正式 `scripts/release-mac.sh` 已实现证书预检、Hardened Runtime 与安全时间戳验证、DMG、公证、完整 notary log 零问题校验、staple、Gatekeeper 和 SHA-256 | 当前机器 `security find-identity` 返回 0 个有效身份；需要 Developer ID Application 证书与 Keychain notary profile |
 
 ## 大型项目修复

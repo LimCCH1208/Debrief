@@ -22,6 +22,16 @@ def test_pyinstaller_uses_pyproject_version_and_build_number() -> None:
     assert '"CFBundleShortVersionString": "0.1.0"' not in source
 
 
+def test_runtime_version_matches_release_metadata() -> None:
+    metadata = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    main_source = (ROOT / "src" / "debrief" / "__main__.py").read_text(encoding="utf-8")
+
+    from debrief import __version__
+
+    assert __version__ == metadata["project"]["version"]
+    assert "app.setApplicationVersion(__version__)" in main_source
+
+
 def test_release_entitlements_are_valid_and_do_not_enable_debugging() -> None:
     path = ROOT / "installer" / "debrief.entitlements"
     tree = ET.parse(path)

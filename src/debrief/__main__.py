@@ -10,6 +10,7 @@ from pathlib import Path
 from dotenv import load_dotenv
 from loguru import logger
 
+from . import __version__
 from .data.config_store import ConfigManager
 from .data.db import DB
 from .util.logger import setup_logger
@@ -85,6 +86,7 @@ def main() -> int:
 
     app = QApplication.instance() or QApplication(sys.argv)
     app.setApplicationName("debrief")
+    app.setApplicationVersion(__version__)
     app.setOrganizationName("debrief")
     instance_lock = _acquire_single_instance_lock(_default_user_data_dir())
     if instance_lock is None:
