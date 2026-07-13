@@ -314,6 +314,26 @@ def test_settings_save_persists_typed_model_link(monkeypatch, tmp_path) -> None:
     assert cfg.get("temperature") == 0.35
 
 
+def test_settings_blocks_public_http_model_base_inline(monkeypatch, tmp_path) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    app = QApplication.instance() or QApplication([])
+    cfg = ConfigManager(tmp_path / "config.json")
+    dialog = SettingsDialog(cfg)
+    dialog._model.setText("openai/custom")
+    dialog._api_key.setText("sk-local-test")
+    dialog._api_base.setText("http://relay.example.com/v1")
+
+    dialog._save_btn.click()
+    app.processEvents()
+
+    assert dialog.result() != dialog.DialogCode.Accepted
+    assert "必须使用 HTTPS" in dialog._save_hint.text()
+    assert not (tmp_path / "config.json").exists()
+    dialog.close()
+
+
 def test_settings_model_picker_result_updates_form(monkeypatch, tmp_path) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication, QDialog

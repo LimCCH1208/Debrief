@@ -115,6 +115,22 @@ def test_model_picker_sets_official_endpoint_and_routes_manual_model(monkeypatch
     assert dialog.selected_values()["model"] == "deepseek/deepseek-v4-pro"
 
 
+def test_model_picker_blocks_public_http_without_a_popup(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    app = QApplication.instance() or QApplication([])
+    dialog = ModelPickerDialog(
+        {"provider": "relay", "model": "custom", "api_base": "http://relay.example.com/v1", "api_key": "key"}
+    )
+    dialog._accept_selection()
+    app.processEvents()
+
+    assert dialog.result() != dialog.DialogCode.Accepted
+    assert "必须使用 HTTPS" in dialog._status.text()
+    dialog.close()
+
+
 def test_model_picker_keeps_manual_fallback_after_models_404(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication

@@ -20,6 +20,7 @@ from pathlib import Path
 from loguru import logger
 
 from ..core.llm_router import LLMRouter
+from .project_scanner import is_safe_project_file
 
 
 _CACHE_SCHEMA = 2
@@ -102,6 +103,11 @@ def _read_head_bytes(p: Path, max_bytes: int) -> str:
         return ""
 
 
+def _safe_metadata_file(root: Path, name: str) -> Path | None:
+    candidate = root / name
+    return candidate if is_safe_project_file(root, candidate) else None
+
+
 def _iter_visible_children(path: Path) -> list[Path]:
     try:
         children = []
@@ -130,8 +136,8 @@ def _gather_context(path: Path) -> str:
 
     # 2) README
     for name in ("README.md", "readme.md", "README.rst", "README.txt"):
-        f = path / name
-        if f.exists() and f.is_file():
+        f = _safe_metadata_file(path, name)
+        if f is not None:
             head = _read_head_bytes(f, _MAX_FILE_BYTES)
             if head.strip():
                 parts.append(f"{name}:\n{head}")
@@ -139,8 +145,8 @@ def _gather_context(path: Path) -> str:
 
     # 3) 项目元文件 (告诉语言/框架)
     for name in ("pyproject.toml", "package.json", "Cargo.toml", "go.mod", "build.gradle"):
-        f = path / name
-        if f.exists() and f.is_file():
+        f = _safe_metadata_file(path, name)
+        if f is not None:
             head = _read_head_bytes(f, 2000)
             if head.strip():
                 parts.append(f"{name}:\n{head}")
@@ -151,8 +157,8 @@ def _gather_context(path: Path) -> str:
 
 def _first_readme(path: Path) -> tuple[str, str] | None:
     for name in ("README.md", "readme.md", "README.rst", "README.txt"):
-        f = path / name
-        if f.exists() and f.is_file():
+        f = _safe_metadata_file(path, name)
+        if f is not None:
             head = _read_head_bytes(f, _MAX_FILE_BYTES)
             if head.strip():
                 return name, head
@@ -170,8 +176,8 @@ def _clip(text: str, limit: int) -> str:
 
 def _read_project_metadata(path: Path) -> dict:
     """Best-effort local metadata from pyproject/package/Cargo/go files."""
-    pyproject = path / "pyproject.toml"
-    if pyproject.exists():
+    pyproject = _safe_metadata_file(path, "pyproject.toml")
+    if pyproject is not None:
         try:
             data = tomllib.loads(pyproject.read_text(encoding="utf-8", errors="replace"))
             project = data.get("project") or {}
@@ -182,8 +188,8 @@ def _read_project_metadata(path: Path) -> dict:
             }
         except Exception:
             pass
-    package = path / "package.json"
-    if package.exists():
+    package = _safe_metadata_file(path, "package.json")
+    if package is not None:
         try:
             data = json.loads(package.read_text(encoding="utf-8", errors="replace"))
             deps = list((data.get("dependencies") or {}).keys())
@@ -195,8 +201,8 @@ def _read_project_metadata(path: Path) -> dict:
             }
         except Exception:
             pass
-    cargo = path / "Cargo.toml"
-    if cargo.exists():
+    cargo = _safe_metadata_file(path, "Cargo.toml")
+    if cargo is not None:
         try:
             data = tomllib.loads(cargo.read_text(encoding="utf-8", errors="replace"))
             package_data = data.get("package") or {}
@@ -207,8 +213,8 @@ def _read_project_metadata(path: Path) -> dict:
             }
         except Exception:
             pass
-    go_mod = path / "go.mod"
-    if go_mod.exists():
+    go_mod = _safe_metadata_file(path, "go.mod")
+    if go_mod is not None:
         head = _read_head_bytes(go_mod, 1000)
         m = re.search(r"^module\s+(.+)$", head, re.MULTILINE)
         return {"name": m.group(1).strip() if m else None, "description": None, "dependencies": []}

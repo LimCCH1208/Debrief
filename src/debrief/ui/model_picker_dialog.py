@@ -40,6 +40,7 @@ from ..core.model_catalog import (
     detect_provider,
     resolve_provider,
     routing_model_name,
+    validate_api_base,
 )
 from . import theme
 from .agent_discovery_view import _PixelLabel
@@ -527,6 +528,12 @@ class ModelPickerDialog(QDialog):
         model = self._manual_model.text().strip()
         if not model:
             self._status.setText("请选择模型，或手动填写模型名称")
+            return
+        try:
+            validate_api_base(self._api_base.text())
+        except ModelDiscoveryError as exc:
+            self._status.setText(str(exc))
+            self._route.set_route("error", self._provider.currentText())
             return
         provider_id = self._resolved_provider or self._current_provider_id()
         if provider_id == "auto":

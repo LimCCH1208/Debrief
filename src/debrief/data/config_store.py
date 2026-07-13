@@ -79,10 +79,10 @@ class MacKeychainSecretStore:
                 timeout=4,
             )
         except (OSError, subprocess.SubprocessError):
-            logger.warning("macOS Keychain 写入失败，保留权限受限的本地配置")
+            logger.warning("macOS Keychain 写入失败，API Key 仅保留在当前会话")
             return False
         if result.returncode != 0:
-            logger.warning("macOS Keychain 写入失败，保留权限受限的本地配置")
+            logger.warning("macOS Keychain 写入失败，API Key 仅保留在当前会话")
             return False
         return True
 
@@ -204,6 +204,8 @@ class ConfigManager:
     def save(self) -> None:
         with self._lock:
             data = dict(self._values)
+            if self._api_key_from_env:
+                data.pop("api_key", None)
             if self._secret_store is not None:
                 secret = str(data.pop("api_key", "") or "").strip()
                 if not self._api_key_from_env:

@@ -65,6 +65,9 @@ def _safe_main() -> int:
         if len(sys.argv) == 3 and sys.argv[1] == "--exercise-worker":
             from debrief.engine.exercise_sandbox import run_worker_file
             return run_worker_file(sys.argv[2])
+        if len(sys.argv) == 3 and sys.argv[1] == "--exercise-sandbox-probe-worker":
+            from debrief.engine.exercise_sandbox import run_sandbox_probe_worker
+            return run_sandbox_probe_worker(sys.argv[2])
         from debrief.__main__ import main
         return main()
     except SystemExit:

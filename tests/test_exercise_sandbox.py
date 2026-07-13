@@ -41,6 +41,14 @@ def test_packaged_command_uses_internal_worker_inside_macos_sandbox(monkeypatch,
         str(tmp_path / "exercise.py"),
     ]
 
+    probe = exercise_sandbox.build_sandbox_probe_command(tmp_path / "outside.txt", tmp_path / "worker")
+    assert probe[0] == "/usr/bin/sandbox-exec"
+    assert probe[-3:] == [
+        "/Applications/debrief.app/Contents/MacOS/debrief",
+        "--exercise-sandbox-probe-worker",
+        str(tmp_path / "outside.txt"),
+    ]
+
 
 def test_internal_worker_executes_safe_code_and_rejects_unsafe_import(tmp_path) -> None:
     safe = tmp_path / "safe.py"
@@ -114,6 +122,7 @@ def test_packaged_sandbox_smoke_requires_safe_expected_output(monkeypatch) -> No
         "run_exercise_code",
         lambda _code, timeout: exercise_sandbox.ExerciseRunResult(0, "12\n", "", 14),
     )
+    monkeypatch.setattr(exercise_sandbox, "run_sandbox_boundary_probe", lambda: (True, "passed"))
     assert exercise_sandbox.run_packaged_sandbox_smoke() == 0
 
     monkeypatch.setattr(
@@ -122,3 +131,18 @@ def test_packaged_sandbox_smoke_requires_safe_expected_output(monkeypatch) -> No
         lambda _code, timeout: exercise_sandbox.ExerciseRunResult(125, "", "sandbox unavailable", 2),
     )
     assert exercise_sandbox.run_packaged_sandbox_smoke() == 1
+
+    monkeypatch.setattr(
+        exercise_sandbox,
+        "run_exercise_code",
+        lambda _code, timeout: exercise_sandbox.ExerciseRunResult(0, "12\n", "", 14),
+    )
+    monkeypatch.setattr(exercise_sandbox, "run_sandbox_boundary_probe", lambda: (False, "network allowed"))
+    assert exercise_sandbox.run_packaged_sandbox_smoke() == 1
+
+
+def test_boundary_probe_worker_fails_without_an_os_sandbox(tmp_path) -> None:
+    sentinel = tmp_path / "outside.txt"
+    sentinel.write_text("visible", encoding="utf-8")
+
+    assert exercise_sandbox.run_sandbox_probe_worker(sentinel) == 1

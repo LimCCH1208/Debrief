@@ -16,6 +16,8 @@ from typing import AsyncIterator
 
 from loguru import logger
 
+from .model_catalog import validate_api_base
+
 
 _LITELLM: ModuleType | None = None
 
@@ -107,7 +109,7 @@ class LLMRouter:
         if self.config.api_key:
             kwargs["api_key"] = self.config.api_key
         if self.config.api_base:
-            kwargs["api_base"] = self.config.api_base
+            kwargs["api_base"] = validate_api_base(self.config.api_base)
         if json_mode:
             kwargs["response_format"] = {"type": "json_object"}
         extra = _get_thinking_extra_body(kwargs["model"])

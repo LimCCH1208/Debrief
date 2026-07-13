@@ -34,6 +34,19 @@ class InvalidProject(Exception):
     pass
 
 
+def is_safe_project_file(root: Path, candidate: Path) -> bool:
+    """Return whether a real file stays inside the selected project root."""
+    try:
+        if candidate.is_symlink():
+            return False
+        resolved_root = root.resolve()
+        resolved = candidate.resolve()
+        resolved.relative_to(resolved_root)
+        return resolved.is_file()
+    except (OSError, ValueError):
+        return False
+
+
 def validate(path: str | Path) -> Path:
     p = Path(path).resolve()
     if not p.exists() or not p.is_dir():
@@ -51,7 +64,7 @@ def _iter_code_files(root: Path, limit: int | None = None):
     """遍历可复盘的代码/文档文件 (跳过 .git/.venv/node_modules 等)."""
     count = 0
     for child in root.rglob("*"):
-        if not child.is_file():
+        if not is_safe_project_file(root, child):
             continue
         if child.suffix.lower() not in _CODE_EXTENSIONS:
             continue
@@ -78,6 +91,8 @@ def _iter_python_files(root: Path, limit: int | None = None):
     """保留向后兼容 (concept_extractor 仍走 Python AST)."""
     count = 0
     for child in root.rglob("*.py"):
+        if not is_safe_project_file(root, child):
+            continue
         if any(part in _SKIP_DIRS for part in child.parts):
             continue
         yield child

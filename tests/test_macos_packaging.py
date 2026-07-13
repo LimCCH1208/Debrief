@@ -53,6 +53,8 @@ def test_macos_build_smoke_launches_the_frozen_bundle() -> None:
     assert "win._import_project(target)" not in entrypoint
     assert 'sys.argv[1] == "--exercise-worker"' in launcher
     assert "run_worker_file(sys.argv[2])" in launcher
+    assert 'sys.argv[1] == "--exercise-sandbox-probe-worker"' in launcher
+    assert "run_sandbox_probe_worker(sys.argv[2])" in launcher
     assert 'sys.argv[1] == "--exercise-sandbox-smoke"' in launcher
 
 

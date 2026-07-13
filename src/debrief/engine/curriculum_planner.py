@@ -24,6 +24,7 @@ from loguru import logger
 from ..core.llm_router import LLMRouter
 from ..core.model_catalog import model_display_name
 from . import debrief_prompter
+from .project_scanner import is_safe_project_file
 from .teaching_harness import (
     HarnessReport,
     assess_payload,
@@ -423,7 +424,7 @@ def _gather_entry_code(project_path: Path, max_chars: int = 4000) -> str:
     used = 0
     for rel in candidates:
         f = project_path / rel
-        if not f.exists() or not f.is_file():
+        if not is_safe_project_file(project_path, f):
             continue
         try:
             with f.open("r", encoding="utf-8", errors="replace") as fh:
@@ -844,8 +845,9 @@ def _read_code_snippet(project_path: str, file_rel: str, lines: list[int],
     """按 lesson 引用的 (file, lines) 读源代码片段."""
     if not lines:
         return ""
-    f = Path(project_path) / file_rel
-    if not f.exists():
+    root = Path(project_path)
+    f = root / file_rel
+    if not is_safe_project_file(root, f):
         return ""
     try:
         src = f.read_text(encoding="utf-8", errors="replace").splitlines()

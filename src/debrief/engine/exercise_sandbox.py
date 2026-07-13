@@ -7,6 +7,7 @@ access outside a private temporary directory plus the Python runtime.
 from __future__ import annotations
 
 import ast
+import errno
 import json
 import os
 import platform
@@ -132,6 +133,25 @@ def build_exercise_command(script_path: Path, work_dir: Path) -> list[str]:
             "--worker", str(script_path),
         ]
 
+    if platform.system().lower() != "darwin":
+        raise ExerciseSandboxUnavailable("当前系统暂不支持安全的练习运行环境")
+    sandbox_exec = Path("/usr/bin/sandbox-exec")
+    if not sandbox_exec.is_file():
+        raise ExerciseSandboxUnavailable("macOS 练习沙箱不可用")
+    profile = macos_sandbox_profile(executable, work_dir)
+    return [str(sandbox_exec), "-p", profile, *worker]
+
+
+def build_sandbox_probe_command(sentinel_path: Path, work_dir: Path) -> list[str]:
+    """Return the release-only worker that proves file and network denial."""
+    executable = Path(sys.executable)
+    if getattr(sys, "frozen", False):
+        worker = [str(executable), "--exercise-sandbox-probe-worker", str(sentinel_path)]
+    else:
+        worker = [
+            str(executable), "-I", "-m", "debrief.engine.exercise_sandbox",
+            "--probe-worker", str(sentinel_path),
+        ]
     if platform.system().lower() != "darwin":
         raise ExerciseSandboxUnavailable("当前系统暂不支持安全的练习运行环境")
     sandbox_exec = Path("/usr/bin/sandbox-exec")
@@ -267,14 +287,72 @@ def run_worker_file(script_path: str | Path) -> int:
     return 0
 
 
+def run_sandbox_probe_worker(sentinel_path: str | Path) -> int:
+    """Trusted release probe; succeeds only when Seatbelt denies both boundaries."""
+    file_denied = False
+    try:
+        Path(sentinel_path).read_bytes()
+    except OSError as exc:
+        file_denied = exc.errno in {errno.EACCES, errno.EPERM}
+
+    network_denied = False
+    try:
+        import socket
+
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+            sock.bind(("127.0.0.1", 0))
+    except OSError as exc:
+        network_denied = exc.errno in {errno.EACCES, errno.EPERM}
+
+    if file_denied and network_denied:
+        print("sandbox boundary probe passed")
+        return 0
+    print(
+        f"sandbox boundary probe failed: file_denied={file_denied} "
+        f"network_denied={network_denied}",
+        file=sys.stderr,
+    )
+    return 1
+
+
+def run_sandbox_boundary_probe(timeout: float = 3.0) -> tuple[bool, str]:
+    """Run the trusted denial probe inside the same profile as learner code."""
+    with tempfile.TemporaryDirectory(prefix="debrief-sandbox-probe-") as raw_parent:
+        parent = Path(raw_parent)
+        work_dir = parent / "worker"
+        work_dir.mkdir(mode=0o700)
+        sentinel = parent / "outside.txt"
+        sentinel.write_text("outside sandbox", encoding="utf-8")
+        sentinel.chmod(0o600)
+        try:
+            command = build_sandbox_probe_command(sentinel, work_dir)
+            completed = subprocess.run(
+                command,
+                cwd=work_dir,
+                env=_worker_environment(work_dir),
+                stdin=subprocess.DEVNULL,
+                capture_output=True,
+                text=True,
+                timeout=timeout,
+                check=False,
+            )
+        except (ExerciseSandboxUnavailable, OSError, subprocess.TimeoutExpired) as exc:
+            return False, str(exc)
+        detail = (completed.stderr or completed.stdout or "").strip()
+        return completed.returncode == 0, detail
+
+
 def run_packaged_sandbox_smoke() -> int:
     """Release gate: prove the frozen app can execute inside Seatbelt."""
     result = run_exercise_code("import math\nprint(int(math.sqrt(144)))\n", timeout=2.0)
-    if result.exit_code == 0 and result.stdout.strip() == "12" and not result.stderr:
+    safe_code_passed = result.exit_code == 0 and result.stdout.strip() == "12" and not result.stderr
+    boundaries_passed, boundary_detail = run_sandbox_boundary_probe()
+    if safe_code_passed and boundaries_passed:
         print("exercise sandbox smoke passed")
         return 0
     print(
-        f"exercise sandbox smoke failed: exit={result.exit_code} stderr={result.stderr.strip()}",
+        f"exercise sandbox smoke failed: exit={result.exit_code} stderr={result.stderr.strip()} "
+        f"boundaries={boundaries_passed} detail={boundary_detail}",
         file=sys.stderr,
     )
     return 1
@@ -283,4 +361,6 @@ def run_packaged_sandbox_smoke() -> int:
 if __name__ == "__main__":
     if len(sys.argv) == 3 and sys.argv[1] == "--worker":
         raise SystemExit(run_worker_file(sys.argv[2]))
+    if len(sys.argv) == 3 and sys.argv[1] == "--probe-worker":
+        raise SystemExit(run_sandbox_probe_worker(sys.argv[2]))
     raise SystemExit("exercise sandbox is an internal worker")

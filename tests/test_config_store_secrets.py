@@ -87,6 +87,17 @@ def test_environment_api_key_is_used_without_being_persisted(monkeypatch, tmp_pa
     assert config.api_key_storage_label() == "环境变量"
 
 
+def test_environment_api_key_is_never_persisted_without_a_secret_store(monkeypatch, tmp_path) -> None:
+    path = tmp_path / "config.json"
+    monkeypatch.setenv("API_KEY", "sk-environment-only")
+
+    config = ConfigManager(path, secret_store=None)
+    config.set("temperature", 0.6)
+
+    assert config.get("api_key") == "sk-environment-only"
+    assert "api_key" not in json.loads(path.read_text(encoding="utf-8"))
+
+
 def test_mac_keychain_store_has_a_user_facing_storage_label(tmp_path) -> None:
     config = ConfigManager(tmp_path / "config.json", secret_store=MacKeychainSecretStore())
 

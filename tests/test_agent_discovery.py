@@ -165,6 +165,23 @@ def test_find_codex_session_files_matches_recorded_cwd(monkeypatch, tmp_path) ->
     assert files == [matched]
 
 
+def test_agent_trace_scans_skip_symlinks_outside_registered_root(monkeypatch, tmp_path) -> None:
+    home = tmp_path / "home"
+    project = home / "code" / "debrief"
+    project.mkdir(parents=True)
+    sessions = home / ".codex" / "sessions"
+    sessions.mkdir(parents=True)
+    outside = tmp_path / "rollout-private.jsonl"
+    outside.write_text(
+        json.dumps({"type": "session_meta", "payload": {"cwd": str(project)}}) + "\n",
+        encoding="utf-8",
+    )
+    (sessions / "rollout-linked.jsonl").symlink_to(outside)
+    monkeypatch.setenv("HOME", str(home))
+
+    assert agent_discovery.find_codex_session_files(project) == []
+
+
 def test_discover_hermes_reads_posix_session_roots(monkeypatch, tmp_path) -> None:
     home = tmp_path / "home"
     project = home / "code" / "hermes-lab"

@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
+from ..core.model_catalog import ModelDiscoveryError, validate_api_base
 from ..data.config_store import ConfigManager
 from ..engine.teacher_profiles import TEACHERS, get_teacher, teacher_asset_path
 from ..engine.gameful_learning import normalize_presence
@@ -1268,9 +1269,9 @@ class SettingsDialog(QDialog):
 
         actions = QHBoxLayout()
         actions.setContentsMargins(0, 0, 0, 0)
-        hint = QLabel("保存后立即更新当前会话的模型路由。")
-        hint.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 11px; background: transparent;")
-        actions.addWidget(hint, 1)
+        self._save_hint = QLabel("保存后立即更新当前会话的模型路由。")
+        self._save_hint.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 11px; background: transparent;")
+        actions.addWidget(self._save_hint, 1)
         self._cancel_btn = _SettingsCancelButton("取消")
         self._cancel_btn.clicked.connect(self.reject)
         actions.addWidget(self._cancel_btn)
@@ -1349,6 +1350,12 @@ class SettingsDialog(QDialog):
         painter.end()
 
     def _save(self) -> None:
+        try:
+            validate_api_base(self._api_base.text())
+        except ModelDiscoveryError as exc:
+            self._save_hint.setText(str(exc))
+            self._api_base.setFocus(Qt.FocusReason.OtherFocusReason)
+            return
         self._cfg.update({
             "provider": self._provider_id,
             "model": self._model.text().strip(),

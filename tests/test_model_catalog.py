@@ -12,6 +12,7 @@ from debrief.core.model_catalog import (
     parse_model_response,
     runtime_api_base,
     routing_model_name,
+    validate_api_base,
 )
 
 
@@ -28,6 +29,21 @@ def test_builds_models_endpoint_from_chat_api_base() -> None:
     assert models_endpoint("openai", "") == "https://api.openai.com/v1/models"
     assert models_endpoint("gemini", "") == "https://generativelanguage.googleapis.com/v1beta/models"
     assert models_endpoint("auto", "https://api.anthropic.com/v1/models") == "https://api.anthropic.com/v1/models"
+
+
+def test_model_credentials_require_https_except_for_loopback_relays() -> None:
+    with pytest.raises(ModelDiscoveryError, match="必须使用 HTTPS"):
+        validate_api_base("http://relay.example.com/v1")
+
+    assert validate_api_base("http://127.0.0.1:8080/v1") == "http://127.0.0.1:8080/v1"
+    assert models_endpoint("relay", "http://localhost:8080/v1") == "http://localhost:8080/v1/models"
+
+
+def test_model_api_base_rejects_embedded_credentials_and_url_suffixes() -> None:
+    with pytest.raises(ModelDiscoveryError, match="用户名或密码"):
+        validate_api_base("https://user:secret@relay.example.com/v1")
+    with pytest.raises(ModelDiscoveryError, match="查询参数"):
+        validate_api_base("https://relay.example.com/v1?token=secret")
 
 
 def test_uses_provider_specific_auth_headers() -> None:

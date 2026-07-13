@@ -91,7 +91,7 @@ def find_claude_session_files(project_path: str | Path) -> list[Path]:
                 candidates.append(child)
     files: list[Path] = []
     for c in candidates:
-        files.extend(c.glob("*.jsonl"))
+        files.extend(path for path in c.glob("*.jsonl") if _is_safe_trace_file(base, path))
     return files
 
 
@@ -111,6 +111,18 @@ def _mtime_float(p: Path) -> float:
         return p.stat().st_mtime
     except OSError:
         return 0.0
+
+
+def _is_safe_trace_file(root: Path, candidate: Path) -> bool:
+    """Keep trace discovery inside its registered state root."""
+    try:
+        if candidate.is_symlink():
+            return False
+        resolved = candidate.resolve()
+        resolved.relative_to(root.resolve())
+        return resolved.is_file()
+    except (OSError, ValueError):
+        return False
 
 
 def _decode_tokens_from_root(root: Path, rest: str) -> str | None:
@@ -247,7 +259,7 @@ def _scan_codex_cwds(base: Path, max_files: int = 200) -> dict[str, str]:
     返回 {cwd_path: latest_jsonl_mtime_iso}
     """
     cwd_to_mtime: dict[str, str] = {}
-    files = list(base.rglob("rollout-*.jsonl"))
+    files = [path for path in base.rglob("rollout-*.jsonl") if _is_safe_trace_file(base, path)]
     files.sort(key=lambda p: p.stat().st_mtime if p.exists() else 0, reverse=True)
     for f in files[:max_files]:
         cwd = _codex_session_cwd(f)
@@ -268,7 +280,7 @@ def find_codex_session_files(project_path: str | Path, max_files: int = 400) -> 
         target = Path(project_path).resolve()
     except (OSError, ValueError):
         return []
-    files = list(base.rglob("rollout-*.jsonl"))
+    files = [path for path in base.rglob("rollout-*.jsonl") if _is_safe_trace_file(base, path)]
     files.sort(key=_mtime_float, reverse=True)
     matched: list[Path] = []
     for file_path in files[:max_files]:
@@ -491,14 +503,14 @@ def _is_local_path_candidate(raw: str, path: Path) -> bool:
 
 def _iter_memory_files(root: Path, max_files: int = 260) -> list[Path]:
     if root.is_file():
-        return [root]
+        return [root] if _is_safe_trace_file(root.parent, root) else []
     files: list[Path] = []
     try:
         walker = root.rglob("*")
         for child in walker:
             if len(files) >= max_files * 3:
                 break
-            if not child.is_file():
+            if not _is_safe_trace_file(root, child):
                 continue
             if any(part.lower() in _GENERIC_SKIP_DIRS for part in child.parts):
                 continue
@@ -918,7 +930,7 @@ def _recent_hermes_sessions(max_sessions: int) -> list[Path]:
             path
             for pattern in ("*.jsonl", "*.json")
             for path in root.glob(pattern)
-            if path.is_file() and path.name != "sessions.json"
+            if _is_safe_trace_file(root, path) and path.name != "sessions.json"
         )
     sessions.sort(key=_mtime_float, reverse=True)
     return sessions[:max_sessions]

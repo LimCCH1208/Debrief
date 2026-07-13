@@ -62,6 +62,26 @@ class ModelDiscoveryError(RuntimeError):
     """Safe user-facing model discovery failure without credentials."""
 
 
+def validate_api_base(api_base: str, *, allow_empty: bool = False) -> str:
+    """Validate transport before a credential can be sent to a model host."""
+    base = (api_base or "").strip().rstrip("/")
+    if not base:
+        if allow_empty:
+            return ""
+        raise ModelDiscoveryError("请填写中转站 API Base")
+    parsed = urlparse(base)
+    if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+        raise ModelDiscoveryError("API Base 必须是完整的 http 或 https 地址")
+    if parsed.username or parsed.password:
+        raise ModelDiscoveryError("API Base 不能包含用户名或密码")
+    if parsed.query or parsed.fragment:
+        raise ModelDiscoveryError("API Base 不能包含查询参数或锚点")
+    loopback_hosts = {"localhost", "127.0.0.1", "::1"}
+    if parsed.scheme == "http" and (parsed.hostname or "").lower() not in loopback_hosts:
+        raise ModelDiscoveryError("公网模型服务必须使用 HTTPS；HTTP 仅允许本机中转站")
+    return base
+
+
 def detect_provider(api_base: str) -> str:
     """Infer an official provider from its host; unknown hosts are relays."""
     host = (urlparse((api_base or "").strip()).hostname or "").lower()
@@ -85,12 +105,8 @@ def resolve_provider(provider_id: str, api_base: str) -> ProviderSpec:
 
 def models_endpoint(provider_id: str, api_base: str) -> str:
     provider = resolve_provider(provider_id, api_base)
-    base = (api_base or provider.default_base).strip().rstrip("/")
-    if not base:
-        raise ModelDiscoveryError("请填写中转站 API Base")
+    base = validate_api_base(api_base or provider.default_base)
     parsed = urlparse(base)
-    if parsed.scheme not in {"http", "https"} or not parsed.netloc:
-        raise ModelDiscoveryError("API Base 必须是完整的 http 或 https 地址")
     if parsed.path.rstrip("/").endswith("/models"):
         return base
     return f"{base}/models"
