@@ -464,6 +464,153 @@ def test_due_concept_marks_matching_route_for_review(tmp_path) -> None:
         db.close()
 
 
+def test_due_lesson_creates_persisted_review_checkpoint_and_completes_it(monkeypatch, tmp_path) -> None:
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.data.db import DB
+    from debrief.engine import curriculum_planner
+    from debrief.engine.curriculum_planner import Curriculum, Exercise, LessonDetail, LessonSpec
+
+    db = DB(tmp_path / "debrief.sqlite3")
+    mw = _DummyMainWindow(home_widget=None)
+    mw._db = db
+    mw._project_id = db.upsert_project(str(tmp_path / "project"), "project")
+    mw._curriculum = Curriculum(
+        project_id=mw._project_id,
+        project_path=str(tmp_path / "project"),
+        generated_at="2026-07-12T00:00:00",
+        skeleton=[LessonSpec(
+            id="lesson-1",
+            title="等待历史读取",
+            status="completed",
+            concept_refs=["异步任务"],
+        )],
+        details={"lesson-1": LessonDetail(exercises=[Exercise(
+            intro="trace 会拿到什么？",
+            code="trace = await agent.read_history(project)",
+            expected_output="历史记录",
+            grade="correct",
+        )])},
+    )
+    mw._curriculum_view.curriculum = mw._curriculum
+    db.upsert_user_concept_v3("异步任务", 2, source_project_id=mw._project_id)
+    db.schedule_concept_review("异步任务", 2, practiced_at="2026-07-01T00:00:00")
+    controller = CurriculumController(mw)
+    controller.kick_lesson_detail = lambda *args, **kwargs: None
+    controller.prefetch_ahead = lambda *args, **kwargs: None
+    try:
+        controller._sync_game_states()
+        controller.on_lesson_open_requested("lesson-1")
+        controller._ensure_review_exercise("lesson-1")
+
+        exercises = mw._curriculum.details["lesson-1"].exercises
+        assert len(exercises) == 2
+        assert exercises[1].review
+        assert exercises[1].grade == ""
+        assert db.get_learning_node_state(mw._project_id, "lesson-1")["state"] == "review_due"
+        assert [event for event, _message in mw._curriculum_view.teacher_events] == ["review_due"]
+
+        restored = curriculum_planner.load_curriculum(mw._project_id)
+        assert restored is not None
+        assert restored.details["lesson-1"].exercises[1].review
+        assert restored.details["lesson-1"].exercises[1].user_answer == ""
+
+        controller.on_grade_ok("lesson-1#1", "correct", "记忆仍然有效")
+
+        assert db.get_mastery_level("异步任务") == 3
+        assert db.get_due_reviews("2099-01-01T00:00:00") == []
+        node = db.get_learning_node_state(mw._project_id, "lesson-1")
+        assert node is not None and node["state"] == "archived"
+    finally:
+        db.close()
+
+
+def test_submitted_answer_is_cached_before_grade_worker_finishes(monkeypatch, tmp_path) -> None:
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    from debrief.app import workers
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.engine import curriculum_planner
+    from debrief.engine.curriculum_planner import Curriculum, Exercise, LessonDetail, LessonSpec
+
+    class _Signal:
+        def connect(self, _callback) -> None:
+            pass
+
+    class _PendingGradeWorker:
+        def __init__(self, *args, **kwargs) -> None:
+            self.progress = _Signal()
+            self.finished_ok = _Signal()
+            self.finished_err = _Signal()
+
+        def isRunning(self) -> bool:  # noqa: N802
+            return True
+
+        def start(self) -> None:
+            pass
+
+    monkeypatch.setattr(workers, "GradeWorker", _PendingGradeWorker)
+    mw = _DummyMainWindow(home_widget=None)
+    mw._router = object()
+    mw._grade_workers = {}
+    mw._curriculum = Curriculum(
+        project_id=7,
+        project_path=str(tmp_path / "project"),
+        generated_at="2026-07-13T00:00:00",
+        skeleton=[LessonSpec(id="lesson-1", title="入口")],
+        details={"lesson-1": LessonDetail(exercises=[Exercise()])},
+    )
+
+    CurriculumController(mw).on_exercise_submitted("lesson-1#0", "先等待，再接住结果")
+
+    restored = curriculum_planner.load_curriculum(7)
+    assert restored is not None
+    assert restored.details["lesson-1"].exercises[0].user_answer == "先等待，再接住结果"
+
+
+def test_retry_continues_after_support_level_reaches_cap(monkeypatch) -> None:
+    from debrief.app import workers
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.engine.curriculum_planner import Curriculum, Exercise, LessonDetail, LessonSpec
+
+    levels: list[int] = []
+
+    class _Signal:
+        def connect(self, _callback) -> None:
+            pass
+
+    class _RetryWorker:
+        def __init__(self, *args, retry_level: int, **kwargs) -> None:
+            levels.append(retry_level)
+            self.progress = _Signal()
+            self.finished_ok = _Signal()
+            self.finished_err = _Signal()
+
+        def isRunning(self) -> bool:  # noqa: N802
+            return True
+
+        def start(self) -> None:
+            pass
+
+    monkeypatch.setattr(workers, "ExerciseRetryWorker", _RetryWorker)
+    mw = _DummyMainWindow(home_widget=None)
+    mw._router = object()
+    mw._curriculum = Curriculum(
+        project_id=1,
+        project_path="/tmp/project",
+        generated_at="2026-07-13T00:00:00",
+        skeleton=[LessonSpec(id="lesson-1", title="入口")],
+        details={"lesson-1": LessonDetail(exercises=[Exercise(grade="wrong")])},
+    )
+    controller = CurriculumController(mw)
+    controller._retry_count["lesson-1"] = controller._MAX_SUPPORT_LEVEL
+
+    controller._maybe_kick_retry("lesson-1#0")
+
+    assert levels == [controller._MAX_SUPPORT_LEVEL]
+    assert controller._retry_count["lesson-1"] == controller._MAX_SUPPORT_LEVEL
+    assert mw._curriculum_view.retry_capped == []
+
+
 def test_course_quests_persist_ordered_unlocks(monkeypatch, tmp_path) -> None:
     monkeypatch.setenv("APPDATA", str(tmp_path / "appdata"))
     from debrief.app.curriculum_controller import CurriculumController
@@ -547,7 +694,7 @@ def test_curriculum_controller_uses_replay_assist_copy() -> None:
         / "src/debrief/app/curriculum_controller.py"
     ).read_text(encoding="utf-8")
 
-    assert "梳理复盘思路" in source
+    assert "梳理这道题的复盘思路" in source
     assert "讲清楚思路" not in source
     assert "直接讲解这道题" not in source
 

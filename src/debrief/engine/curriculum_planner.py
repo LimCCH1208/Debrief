@@ -54,6 +54,7 @@ class Exercise:
     grade: str = ""  # "correct" / "partial" / "wrong" / ""
     feedback: str = ""
     repair_for: int | None = None
+    review: bool = False
 
 
 @dataclass

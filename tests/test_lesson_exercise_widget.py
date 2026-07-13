@@ -155,6 +155,34 @@ def test_grading_failure_restores_answer_and_allows_resubmit(monkeypatch) -> Non
     app.processEvents()
 
 
+def test_exercise_widget_restores_cached_text_and_choice_answers(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.lesson_page import PredictOutputWidget
+
+    app = QApplication.instance() or QApplication([])
+    text_widget = PredictOutputWidget(
+        intro="预测输出",
+        code="print(1)",
+        user_answer="1",
+    )
+    choice_widget = PredictOutputWidget(
+        intro="选择等待动作",
+        code="",
+        ex_type="mcq",
+        options=["A. 删除", "B. 等待", "C. 退出"],
+        user_answer="B",
+    )
+
+    assert text_widget._answer_input.text() == "1"
+    assert choice_widget._mcq_buttons[1].isChecked()
+
+    text_widget.close()
+    choice_widget.close()
+    app.processEvents()
+
+
 def test_predict_output_hint_uses_receipt_node(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication

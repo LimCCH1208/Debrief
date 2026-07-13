@@ -1653,7 +1653,8 @@ class PredictOutputWidget(_SourceFieldFrame):
 
     def __init__(self, intro: str, code: str, hint: str = "", parent=None,
                  ex_type: str = "predict_output", title_text: str | None = None,
-                 options: list[str] | None = None, eyebrow_text: str = "PRACTICE TRACE"):
+                 options: list[str] | None = None, eyebrow_text: str = "PRACTICE TRACE",
+                 user_answer: str = ""):
         super().__init__(parent, fill_alpha=1, frame_alpha=5, signal_alpha=6, corner=16.0)
         self._answered = False
         self._grade = ""
@@ -1740,6 +1741,11 @@ class PredictOutputWidget(_SourceFieldFrame):
                 self._mcq_group.addButton(option, i)
                 self._mcq_buttons.append(option)
                 mcq_box.addWidget(option)
+            selected = (user_answer or "").strip().upper()
+            if len(selected) == 1 and "A" <= selected <= "Z":
+                selected_index = ord(selected) - ord("A")
+                if selected_index < len(self._mcq_buttons):
+                    self._mcq_buttons[selected_index].setChecked(True)
             v.addLayout(mcq_box)
         else:
             self._answer_input = QLineEdit()
@@ -1753,6 +1759,7 @@ class PredictOutputWidget(_SourceFieldFrame):
                 f"QLineEdit:disabled {{ color: {theme.FG_FAINT}; }}"
             )
             self._answer_input.returnPressed.connect(self._on_submit)
+            self._answer_input.setText(user_answer or "")
             self._answer_slot = _AnswerSourceSlot(self._answer_input)
             ans_row.addWidget(self._answer_slot, 1)
 
@@ -3657,6 +3664,10 @@ class LessonPage(QWidget):
             if getattr(exercise, "repair_for", None) is None
         ]
         root_order = {exercise_index: order for order, exercise_index in enumerate(root_indices)}
+        review_indices = [
+            index for index in root_indices if getattr(ex_list[index], "review", False)
+        ]
+        review_order = {exercise_index: order for order, exercise_index in enumerate(review_indices)}
         for i, ex in enumerate(ex_list):
             base_title = {
                 "predict_output": "预测运行结果",
@@ -3665,7 +3676,11 @@ class LessonPage(QWidget):
                 "mcq": "选择正确判断",
             }.get(ex.type, "完成当前验证")
             repair_for = getattr(ex, "repair_for", None)
-            if repair_for is None:
+            if getattr(ex, "review", False):
+                review_number = review_order.get(i, 0) + 1
+                eyebrow_text = f"REVIEW {review_number:02d} / {max(1, len(review_indices)):02d}"
+                title_text = f"间隔复习：{base_title}"
+            elif repair_for is None:
                 checkpoint_number = root_order.get(i, i) + 1
                 eyebrow_text = f"CHECKPOINT {checkpoint_number:02d} / {max(1, len(root_indices)):02d}"
                 title_text = base_title
@@ -3678,6 +3693,7 @@ class LessonPage(QWidget):
                 ex_type=ex.type, title_text=title_text,
                 options=ex.options,
                 eyebrow_text=eyebrow_text,
+                user_answer=getattr(ex, "user_answer", ""),
             )
             # 每个 widget 提交时带上自己的 index, main_window 知道判哪个
             idx = i

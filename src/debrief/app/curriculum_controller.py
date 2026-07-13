@@ -7,6 +7,7 @@
 """
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import datetime
 from typing import TYPE_CHECKING
 
@@ -20,7 +21,7 @@ class CurriculumController:
     """处理: 课表骨架 / lesson 详情 / 后台预生成 / 例题判分 / 跳代码 / 切 chat."""
 
     _MAX_CONCURRENT_PREFETCH = 2  # 当前课 + 下一课，避免后台生成挤占用户请求
-    _MAX_RETRY_PER_LESSON = 5     # Task C: 答错重出同型题, 每节课最多 5 次
+    _MAX_SUPPORT_LEVEL = 5        # 教师支持强度封顶，但练习可以继续重出
 
     def __init__(self, mw: "MainWindow"):
         self._mw = mw
@@ -29,6 +30,7 @@ class CurriculumController:
         self._retry_count: dict[str, int] = {}
         # Task C: lesson_key -> ExerciseRetryWorker, 防 GC + dedup
         self._retry_workers: dict[str, object] = {}
+        self._pending_review_lessons: set[str] = set()
 
     # ===================== 入口: 展示复盘路线 =====================
 
@@ -154,11 +156,16 @@ class CurriculumController:
             (item for item in self._mw._curriculum.skeleton if item.id == lesson_id),
             None,
         ) if self._mw._curriculum else None
-        if spec is not None and spec.status == "completed":
+        if spec is not None and spec.status == "completed" and restored_state != "review_due":
             restored_state = "archived"
-        elif restored_state not in {"repairing", "archived"}:
+        elif restored_state not in {"repairing", "archived", "review_due"}:
             self._persist_game_state(lesson_id, "observing", support_level=support_level)
-        self._show_teacher_event("lesson_opened", support_level=support_level)
+        if restored_state == "review_due":
+            self._pending_review_lessons.add(lesson_id)
+            self._ensure_review_exercise(lesson_id)
+            self._show_teacher_event("review_due", support_level=support_level)
+        else:
+            self._show_teacher_event("lesson_opened", support_level=support_level)
         self.kick_lesson_detail(lesson_id, prefetch=False)
         if restored_state == "repairing":
             self._resume_pending_repair(lesson_id)
@@ -260,6 +267,8 @@ class CurriculumController:
 
     def on_lesson_detail_ok(self, lesson_id: str, detail) -> None:
         mw = self._mw
+        if lesson_id in self._pending_review_lessons:
+            self._ensure_review_exercise(lesson_id)
         w = mw._lesson_workers.get(lesson_id)
         user_facing = bool(getattr(w, "_user_facing", True)) if w else True
         if not user_facing:
@@ -329,6 +338,8 @@ class CurriculumController:
             exercise.user_answer = user_answer
         except AttributeError:
             pass
+        from ..engine import curriculum_planner
+        curriculum_planner.save_curriculum(mw._curriculum)
         worker_key = lesson_key
         if worker_key in mw._grade_workers and mw._grade_workers[worker_key].isRunning():
             return
@@ -377,6 +388,7 @@ class CurriculumController:
 
     def on_grade_ok(self, lesson_id: str, grade: str, feedback: str) -> None:
         mw = self._mw
+        is_review = self._is_review_checkpoint(lesson_id)
         from ..engine.teacher_profiles import attributed_feedback
         teacher_id = str(getattr(mw, "_cfg", None).get("teacher_id", "mira")) if getattr(mw, "_cfg", None) else "mira"
         mw._curriculum_view.apply_grade(
@@ -440,7 +452,7 @@ class CurriculumController:
         except Exception:
             logger.exception("学习进度写入失败, 忽略")
 
-        if grade == "correct" and award is not None and award.inserted:
+        if grade == "correct" and not is_review and award is not None and award.inserted:
             self._advance_lesson_mastery(lesson_id, completed=False)
 
         from ..engine.gameful_learning import state_for_grade
@@ -456,7 +468,7 @@ class CurriculumController:
             checkpoint_index = 1
         self._persist_game_state(
             lesson_id,
-            state_for_grade(grade),
+            "archived" if grade == "correct" and is_review else state_for_grade(grade),
             support_level=support_level,
             checkpoint_index=checkpoint_index,
         )
@@ -482,7 +494,10 @@ class CurriculumController:
             surprise=surprise,
         )
 
-        # Task C: 答错 + 部分对 都触发重出同型不同考点的新题 (上限 5 题/lesson).
+        if grade == "correct" and is_review and (award is None or award.inserted):
+            self._complete_lesson_review(lesson_base)
+
+        # 答错 + 部分对都触发同型新题；支持强度封顶，练习次数不封顶。
         # 用户原话: "做错了就一直出同类型的题目, 一直到做对为止". partial 视为没真正掌握, 也要重出.
         if grade in ("wrong", "partial"):
             self._maybe_kick_retry(lesson_id)
@@ -507,17 +522,7 @@ class CurriculumController:
             return
         old_exercise = ex_list[idx]
 
-        # 重试上限检查 (per lesson, 不 per exercise)
         used = self._retry_count.get(lesson_id, 0)
-        if used >= self._MAX_RETRY_PER_LESSON:
-            logger.info("lesson {} 重试已达上限 {}, 显示复盘提示",
-                        lesson_id, self._MAX_RETRY_PER_LESSON)
-            mw._curriculum_view.show_retry_capped(
-                lesson_id,
-                f"这块卡了 {self._MAX_RETRY_PER_LESSON} 道题了, "
-                "先别硬猜。把当前答案和题目证据交给 AI, 让它梳理复盘思路。",
-            )
-            return
 
         # Dedup: 同一 lesson_key 已经在跑 retry, 不重复 kick
         existing = self._retry_workers.get(lesson_key)
@@ -528,13 +533,14 @@ class CurriculumController:
         feedback_text = old_exercise.feedback or ""
         user_answer = old_exercise.user_answer or ""
 
-        self._retry_count[lesson_id] = used + 1
+        support_level = min(used + 1, self._MAX_SUPPORT_LEVEL)
+        self._retry_count[lesson_id] = support_level
         from .workers import ExerciseRetryWorker
         w = ExerciseRetryWorker(
             mw._router, lesson_key, mw._curriculum, lesson_id,
             old_exercise, user_answer, feedback_text,
             str(mw._cfg.get("teacher_id", "mira")),
-            retry_level=used + 1,
+            retry_level=support_level,
         )
         w.progress.connect(self.on_generation_progress)
         w.finished_ok.connect(self.on_retry_ok)
@@ -612,6 +618,101 @@ class CurriculumController:
         message = f"判分模型连接失败：{err}。当前答案已经保留，可以重新判分。"
         if hasattr(self._mw._curriculum_view, "show_grade_failed"):
             self._mw._curriculum_view.show_grade_failed(lesson_id, message)
+
+    def _ensure_review_exercise(self, lesson_id: str) -> bool:
+        """Append one unanswered delayed-recall checkpoint for a due lesson."""
+        mw = self._mw
+        if not mw._curriculum:
+            return False
+        detail = mw._curriculum.details.get(lesson_id)
+        if detail is None:
+            return False
+        exercises = detail.exercises or ([detail.exercise] if detail.exercise else [])
+        if not detail.exercises and exercises:
+            detail.exercises = list(exercises)
+            exercises = detail.exercises
+        if any(
+            getattr(exercise, "review", False)
+            and not str(getattr(exercise, "grade", "") or "").strip()
+            for exercise in exercises
+        ):
+            return True
+        roots = [
+            exercise for exercise in exercises
+            if getattr(exercise, "repair_for", None) is None
+            and not getattr(exercise, "review", False)
+        ]
+        if not roots:
+            return False
+        completed_reviews = sum(
+            1 for exercise in exercises
+            if getattr(exercise, "review", False)
+            and getattr(exercise, "repair_for", None) is None
+        )
+        source = roots[completed_reviews % len(roots)]
+        review_exercise = replace(
+            source,
+            user_answer="",
+            grade="",
+            feedback="",
+            repair_for=None,
+            review=True,
+        )
+        detail.exercises.append(review_exercise)
+        from ..engine import curriculum_planner
+
+        curriculum_planner.save_curriculum(mw._curriculum)
+        return True
+
+    def _is_review_checkpoint(self, lesson_key: str) -> bool:
+        mw = self._mw
+        if not mw._curriculum:
+            return False
+        lesson_id, _, index_text = lesson_key.partition("#")
+        detail = mw._curriculum.details.get(lesson_id)
+        if detail is None:
+            return False
+        exercises = detail.exercises or ([detail.exercise] if detail.exercise else [])
+        try:
+            index = int(index_text or 0)
+        except ValueError:
+            return False
+        if not (0 <= index < len(exercises)):
+            return False
+        exercise = exercises[index]
+        if getattr(exercise, "review", False):
+            return True
+        root_index = getattr(exercise, "repair_for", None)
+        return bool(
+            isinstance(root_index, int)
+            and 0 <= root_index < len(exercises)
+            and getattr(exercises[root_index], "review", False)
+        )
+
+    def _complete_lesson_review(self, lesson_id: str) -> None:
+        mw = self._mw
+        if mw._db is None or not mw._curriculum:
+            return
+        spec = next(
+            (item for item in mw._curriculum.skeleton if item.id == lesson_id),
+            None,
+        )
+        if spec is None:
+            return
+        try:
+            from ..engine import mastery_ladder
+
+            for concept in spec.concept_refs:
+                current = mw._db.get_mastery_level(concept)
+                new_level = mastery_ladder.apply_review_pass(current)
+                if new_level != current:
+                    mw._db.update_mastery_level(concept, new_level)
+                mw._db.schedule_concept_review(concept, new_level)
+            self._pending_review_lessons.discard(lesson_id)
+            self._persist_game_state(lesson_id, "archived")
+            self._sync_game_states()
+        except Exception:
+            logger.exception("间隔复习掌握度写回失败, 保留复习状态")
 
     def on_lesson_completed(self, lesson_id: str) -> None:
         from ..engine import curriculum_planner

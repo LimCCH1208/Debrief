@@ -588,6 +588,47 @@ def main() -> None:
         capture_mode="grab",
     )
 
+    review_lesson = LessonPage()
+    review_lesson.show_lesson(spec, LessonDetail(
+        content_md=detail.content_md,
+        user_code_refs=detail.user_code_refs,
+        exercises=[
+            Exercise(
+                type="predict_output",
+                intro="执行到 await 时，当前任务会发生什么？",
+                code="result = await load_trace()\nprint(result)",
+                expected_output="等待结果后继续",
+                user_answer="等待结果后继续",
+                grade="correct",
+                feedback="首次关卡已经验证通过。",
+            ),
+            Exercise(
+                type="predict_output",
+                intro="隔了一段时间，再判断一次：print 会在什么时候执行？",
+                code="result = await load_trace()\nprint(result)",
+                expected_output="load_trace 返回结果以后",
+                hint="沿着 await 前后的执行顺序看。",
+                review=True,
+            ),
+        ],
+    ))
+    review_lesson.resize(920, 760)
+    review_lesson.show()
+    app.processEvents()
+    QTest.qWait(40)
+    app.processEvents()
+    review_lesson._scroll.ensureWidgetVisible(
+        review_lesson._exercise_widgets[-1],
+        0,
+        96,
+    )
+    render(
+        app,
+        review_lesson,
+        "02m-lesson-review-checkpoint.png",
+        (920, 760),
+    )
+
     feedback_detail = LessonDetail(
         content_md=detail.content_md,
         user_code_refs=detail.user_code_refs,
