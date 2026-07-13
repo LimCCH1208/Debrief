@@ -193,15 +193,27 @@ class ImportController:
             if hasattr(mw, "_project_transition"):
                 mw._project_transition.finish("复盘路线准备就绪")
         except Exception:
-            # Hotfix 2: 不再强制切 split_view, 让 show_curriculum 自己的 try/except 显示错误页
-            # 至少在 status bar 提示用户去看日志
+            # Keep the completed local index and give the learner a visible
+            # recovery route instead of sending a beginner to an unknown log.
             logger.exception("on_import_done 失败")
             try:
-                mw._status_label.setText("导入完成但复盘路线打开失败，请查看日志")
+                mw._status_label.setText(
+                    "项目索引已保留，但课程路线未能打开。回到项目入口后可以直接重试。"
+                )
                 if hasattr(mw, "_project_transition"):
                     mw._project_transition.abort("复盘路线打开失败")
+                self._show_project_issue(
+                    "课程路线暂时没有打开",
+                    "项目文件和 Agent 轨迹已经完成索引，这次只是课程页面没有成功初始化。",
+                    path_text=str(root),
+                    recovery=(
+                        "回到项目入口后重新选择这个项目即可复用本地索引，不会重新扫描；"
+                        "如果仍然失败，再检查复盘模型连接。"
+                    ),
+                    failed_step=2,
+                )
             except Exception:
-                pass
+                logger.exception("课程路线恢复诊断显示失败")
         finally:
             self._pending_import_root = None
 

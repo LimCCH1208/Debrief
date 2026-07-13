@@ -62,6 +62,52 @@ class _ProjectDB:
         return None
 
 
+class _Recorder:
+    def __init__(self) -> None:
+        self.calls = []
+
+    def clear(self) -> None:
+        self.calls.append(("clear",))
+
+    def set_project(self, root: Path) -> None:
+        self.calls.append(("set_project", root))
+
+    def set_concepts(self, concepts) -> None:
+        self.calls.append(("set_concepts", concepts))
+
+
+class _Transition:
+    def __init__(self) -> None:
+        self.aborted = []
+
+    def abort(self, message: str) -> None:
+        self.aborted.append(message)
+
+
+class _FailingCurriculumController:
+    def show_curriculum(self) -> None:
+        raise RuntimeError("curriculum unavailable")
+
+
+class _ImportedProjectDB:
+    def list_concepts(self, _project_id: int):
+        return []
+
+
+class _ImportedProjectMainWindow(_MainWindow):
+    def __init__(self) -> None:
+        super().__init__()
+        self._db = _ImportedProjectDB()
+        self._current_session_id = 9
+        self._current_ctx = object()
+        self._curriculum = object()
+        self._chat_panel = _Recorder()
+        self._code_panel = _Recorder()
+        self._concept_panel = _Recorder()
+        self._curriculum_ctrl = _FailingCurriculumController()
+        self._project_transition = _Transition()
+
+
 def test_import_controller_retains_worker_and_deduplicates_replay_clicks(
     monkeypatch, tmp_path
 ) -> None:
@@ -146,3 +192,34 @@ def test_agent_project_selection_imports_a_new_project(tmp_path) -> None:
     controller.on_agent_project_selected(str(project))
 
     assert imported == [project]
+
+
+def test_import_done_course_failure_preserves_index_and_shows_recovery(tmp_path) -> None:
+    from debrief.app.import_controller import ImportController
+
+    project = tmp_path / "indexed-project"
+    project.mkdir()
+    mw = _ImportedProjectMainWindow()
+    controller = ImportController(mw)
+    controller._pending_import_root = project
+    issues = []
+    controller._show_project_issue = lambda title, detail, **kwargs: issues.append(
+        (title, detail, kwargs)
+    )
+
+    controller.on_import_done(
+        project,
+        42,
+        {"files": 3, "concepts_total": 2, "history_items": 1},
+    )
+
+    assert mw._project_id == 42
+    assert mw._project_root == project
+    assert "项目索引已保留" in mw._status_label.text
+    assert "查看日志" not in mw._status_label.text
+    assert mw._project_transition.aborted == ["复盘路线打开失败"]
+    assert issues[0][0] == "课程路线暂时没有打开"
+    assert "已经完成索引" in issues[0][1]
+    assert "不会重新扫描" in issues[0][2]["recovery"]
+    assert issues[0][2]["failed_step"] == 2
+    assert controller._pending_import_root is None

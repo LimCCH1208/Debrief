@@ -925,6 +925,18 @@ def main() -> None:
     render(app, issue, "07-import-recovery.png", (860, 560), close=False)
     render(app, issue, "07b-import-recovery-narrow.png", (720, 520))
 
+    course_issue = ProjectImportIssueDialog(
+        "课程路线暂时没有打开",
+        "项目文件和 Agent 轨迹已经完成索引，这次只是课程页面没有成功初始化。",
+        path_text="/Users/lim/Projects/indexed-project",
+        recovery=(
+            "回到项目入口后重新选择这个项目即可复用本地索引，不会重新扫描；"
+            "如果仍然失败，再检查复盘模型连接。"
+        ),
+        failed_step=2,
+    )
+    render(app, course_issue, "07c-course-route-recovery.png", (860, 560))
+
     thinking = ThinkingIndicator()
     thinking.start("lesson_detail")
     thinking.apply_generation_progress(
