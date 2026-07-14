@@ -144,6 +144,9 @@ def test_knowledge_tree_view_updates_concept_signal(monkeypatch) -> None:
         view._repair_stage.set_animation_phase(0.42)
         assert not view._repair_stage._timer.isActive()
         assert view._tree.topLevelItemCount() == 2
+        assert view._tree.accessibleName() == "概念谱系列表"
+        assert "2 个概念" in view._tree.accessibleDescription()
+        assert "1 个已固化" in view._tree.accessibleDescription()
         assert view._tree.columnCount() == 1
         assert view._tree.isHeaderHidden()
         assert view._tree.horizontalScrollBarPolicy() == Qt.ScrollBarPolicy.ScrollBarAlwaysOff

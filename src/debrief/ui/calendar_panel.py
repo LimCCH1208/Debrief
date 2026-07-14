@@ -1737,6 +1737,10 @@ class _CalendarEmptyTrailState(QFrame):
         super().__init__(parent)
         self.setObjectName("CalendarEmptyTrailState")
         self.setAccessibleName("复盘轨迹空状态")
+        self.setAccessibleDescription(
+            "尚无复盘轨迹。完成一次代码复盘后，日期、证据线索、概念数量和总结状态会出现在这里。"
+        )
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setStyleSheet(
             "QFrame#CalendarEmptyTrailState { background: transparent; border: none; }"
             "QLabel { background: transparent; }"

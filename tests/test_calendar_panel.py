@@ -101,6 +101,9 @@ def test_calendar_panel_updates_replay_signal(monkeypatch) -> None:
         panel.set_animation_phase(0.37)
         assert panel._ambient_phase == 0.37
         assert panel._empty_trail._signal._phase == 0.37
+        assert panel._empty_trail.accessibleName() == "复盘轨迹空状态"
+        assert panel._empty_trail.focusPolicy() == Qt.FocusPolicy.StrongFocus
+        assert "尚无复盘轨迹" in panel._empty_trail.accessibleDescription()
         assert panel._metric_rail.accessibleName() == "复盘摘要索引带"
         assert panel._metric_rail.uses_source_ports()
         assert panel._metric_rail.uses_black_field_lumen()
