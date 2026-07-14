@@ -1,6 +1,7 @@
 """项目目录验证 + 列文件。"""
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 _SKIP_DIRS = {
@@ -34,6 +35,30 @@ class InvalidProject(Exception):
     pass
 
 
+def _iter_project_files(root: Path):
+    """Walk project files while pruning generated and linked directories early."""
+    for current_dir, dirnames, filenames in os.walk(
+        root,
+        topdown=True,
+        onerror=lambda _error: None,
+        followlinks=False,
+    ):
+        current = Path(current_dir)
+        traversable: list[str] = []
+        for name in dirnames:
+            if name in _SKIP_DIRS:
+                continue
+            try:
+                if (current / name).is_symlink():
+                    continue
+            except OSError:
+                continue
+            traversable.append(name)
+        dirnames[:] = traversable
+        for name in filenames:
+            yield current / name
+
+
 def is_safe_project_file(root: Path, candidate: Path) -> bool:
     """Return whether a real file stays inside the selected project root."""
     try:
@@ -63,12 +88,10 @@ def validate(path: str | Path) -> Path:
 def _iter_code_files(root: Path, limit: int | None = None):
     """遍历可复盘的代码/文档文件 (跳过 .git/.venv/node_modules 等)."""
     count = 0
-    for child in root.rglob("*"):
-        if not is_safe_project_file(root, child):
-            continue
+    for child in _iter_project_files(root):
         if child.suffix.lower() not in _CODE_EXTENSIONS:
             continue
-        if any(part in _SKIP_DIRS for part in child.parts):
+        if not is_safe_project_file(root, child):
             continue
         yield child
         count += 1
@@ -90,10 +113,10 @@ def has_code_files(path: str | Path) -> bool:
 def _iter_python_files(root: Path, limit: int | None = None):
     """保留向后兼容 (concept_extractor 仍走 Python AST)."""
     count = 0
-    for child in root.rglob("*.py"):
-        if not is_safe_project_file(root, child):
+    for child in _iter_project_files(root):
+        if child.suffix.lower() != ".py":
             continue
-        if any(part in _SKIP_DIRS for part in child.parts):
+        if not is_safe_project_file(root, child):
             continue
         yield child
         count += 1

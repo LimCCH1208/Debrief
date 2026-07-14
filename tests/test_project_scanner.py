@@ -21,6 +21,29 @@ def test_first_python_file_stops_after_first_match(monkeypatch, tmp_path) -> Non
     assert visited == [1]
 
 
+def test_scanner_prunes_ignored_directories_before_descending(monkeypatch, tmp_path) -> None:
+    project = tmp_path / "project"
+    source = project / "src" / "main.py"
+    visited: list[Path] = []
+
+    def fake_walk(root, *, topdown, onerror, followlinks):
+        assert Path(root) == project
+        assert topdown is True
+        assert callable(onerror)
+        assert followlinks is False
+        root_dirs = ["node_modules", ".git", ".venv", "src"]
+        yield str(project), root_dirs, []
+        assert root_dirs == ["src"]
+        visited.append(project / "src")
+        yield str(project / "src"), [], ["main.py"]
+
+    monkeypatch.setattr(project_scanner.os, "walk", fake_walk)
+    monkeypatch.setattr(project_scanner, "is_safe_project_file", lambda _root, _path: True)
+
+    assert project_scanner.first_python_file(project) == source
+    assert visited == [project / "src"]
+
+
 def test_scanner_skips_symlinked_code_outside_project(tmp_path) -> None:
     project = tmp_path / "project"
     project.mkdir()

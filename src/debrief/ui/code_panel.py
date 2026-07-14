@@ -2207,6 +2207,9 @@ class CodePanel(QWidget):
                 next_step="选择含 Python 代码的项目",
             )
 
+    def project_root(self) -> Path | None:
+        return self._project_root
+
     def _find_first_py(self, root: Path) -> Path | None:
         from ..engine.project_scanner import first_python_file
         return first_python_file(root)

@@ -758,6 +758,7 @@ def test_main_window_restores_latest_project_into_course_quest(monkeypatch, tmp_
     window = MainWindow(ConfigManager(tmp_path / "config.json"), db)
 
     try:
+        assert window._code_panel.project_root() is None
         QTest.qWait(180)
         app.processEvents()
         assert window._project_id == project_id
@@ -765,6 +766,11 @@ def test_main_window_restores_latest_project_into_course_quest(monkeypatch, tmp_
         assert window._stack.currentWidget() is window._curriculum_view
         assert window._app_nav._current_key == "curriculum"
         assert "继续课程闯关" in window._status_label.text()
+        assert window._code_panel.project_root() is None
+
+        window._show_split_view()
+        assert window._code_panel.project_root() == project
+        assert window._current_ctx.file_rel == "main.py"
 
         window._current_session_id = 99
         stale_context = object()

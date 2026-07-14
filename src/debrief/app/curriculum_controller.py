@@ -1019,7 +1019,7 @@ class CurriculumController:
         ) if mw._curriculum and lesson_id else None
         if hasattr(mw, "_repair_ribbon"):
             mw._repair_ribbon.set_course_return(spec.title if spec else "当前关卡")
-        mw._show_page(mw._split_view)
+        mw._show_split_view()
         if mw._project_root is None:
             return
         full = mw._project_root / file_rel
@@ -1050,7 +1050,7 @@ class CurriculumController:
                 None,
             ) if mw._curriculum else None
             mw._repair_ribbon.set_course_return(spec.title if spec else "当前关卡")
-        mw._show_page(mw._split_view)
+        mw._show_split_view()
         if mw._curriculum:
             spec = next((s for s in mw._curriculum.skeleton if s.id == lesson_id), None)
             if spec:

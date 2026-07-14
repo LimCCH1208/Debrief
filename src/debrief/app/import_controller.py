@@ -164,7 +164,7 @@ class ImportController:
             root, project_id, summary.get("files"),
         )
         try:
-            # 重置先于 set_project, 因为 set_project → open_file → line_focused 会把 _current_ctx 设上
+            # 先清掉旧项目上下文；代码证据树等用户真正进入该页时再绑定。
             mw._current_session_id = None
             mw._current_ctx = None
             mw._curriculum = None  # 切项目要清旧课程
@@ -172,7 +172,6 @@ class ImportController:
             mw._project_id = project_id
             mw._project_root = root
             mw._concepts = mw._db.list_concepts(project_id)
-            mw._code_panel.set_project(root)
             mw._concept_panel.set_concepts(mw._concepts)
             if hasattr(mw, "_repair_ribbon"):
                 mw._repair_ribbon.set_project(root, len(mw._concepts))
@@ -246,7 +245,8 @@ class ImportController:
         mw._project_id = int(proj["id"])
         mw._project_root = root
         mw._concepts = mw._db.list_concepts(mw._project_id)
-        mw._code_panel.set_project(root)
+        if not show_course:
+            mw._code_panel.set_project(root)
         mw._concept_panel.set_concepts(mw._concepts)
         if hasattr(mw, "_repair_ribbon"):
             mw._repair_ribbon.set_project(root, len(mw._concepts))

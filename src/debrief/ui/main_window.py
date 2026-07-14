@@ -980,7 +980,15 @@ class MainWindow(QMainWindow):
     def _show_split_view(self) -> None:
         if self._project_id is None:
             self._status_label.setText("尚未选择项目。代码证据页已打开，可回到「项目记忆」选择项目。")
+        else:
+            self._ensure_code_project()
         self._show_page(self._split_view)
+
+    def _ensure_code_project(self) -> None:
+        root = self._project_root
+        if root is None or self._code_panel.project_root() == root:
+            return
+        self._code_panel.set_project(root)
 
     def _show_knowledge_tree(self) -> None:
         """Workflow D: 切到黄金树知识树视图.
