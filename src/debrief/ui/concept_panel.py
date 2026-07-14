@@ -464,7 +464,7 @@ class _ConceptMasteryRail(QWidget):
             _paint_signal_pixel(painter, point, 4.8 if active else 3.4, marker)
 
             font = QFont()
-            font.setPointSize(7)
+            font.setPointSize(9)
             font.setBold(active)
             painter.setFont(font)
             painter.setPen(QPen(QColor(theme.FG if active else theme.FG_DIM)))
@@ -579,7 +579,7 @@ class _ConceptSeedTrace(QWidget):
         painter.drawLine(QPointF(left, center_y), QPointF(right, center_y))
 
         font = QFont()
-        font.setPointSize(7)
+        font.setPointSize(9)
         painter.setFont(font)
         for index, point in enumerate(points):
             active = index == 0
@@ -740,7 +740,7 @@ class _ConceptListItemDelegate(QStyledItemDelegate):
         meta_font = QFont()
         meta_font.setFamily(_mono_family())
         meta_font.setStyleHint(QFont.StyleHint.Monospace)
-        meta_font.setPointSize(9)
+        meta_font.setPointSize(10)
         painter.setFont(meta_font)
         painter.setPen(QColor(theme.FG_DIM))
         meta_text = painter.fontMetrics().elidedText(meta, Qt.TextElideMode.ElideMiddle, int(meta_rect.width()))
@@ -751,7 +751,7 @@ class _ConceptListItemDelegate(QStyledItemDelegate):
         painter.drawLine(status_rect.topLeft(), status_rect.topRight())
         painter.drawLine(status_rect.bottomLeft(), status_rect.bottomRight())
         status_font = QFont()
-        status_font.setPointSize(8)
+        status_font.setPointSize(9)
         status_font.setBold(True)
         painter.setFont(status_font)
         painter.setPen(_alpha(tone, 190 if selected else 158))

@@ -246,6 +246,10 @@ def test_calendar_panel_empty_history_uses_replay_trail_state(monkeypatch) -> No
         assert not panel._empty_trail._signal._timer.isActive()
         assert panel._empty_trail._title.property("debriefPixelTitle") is not True
         assert panel._active_metric._value.text() == "0"
+        assert panel._title.accessibleName() == "复盘轨迹"
+        assert panel._empty_trail._title.accessibleName() == "等待第一次复盘轨迹"
+        assert panel._empty_trail._body.accessibleName() == "复盘轨迹说明"
+        assert "日期、证据线索" in panel._empty_trail._body.text()
         assert panel._insight.text() == "第一次复盘完成后，debrief 会把日期、证据片段和总结状态写入轨迹。"
         labels = [child.text() for child in panel._empty_trail.findChildren(QLabel)]
         assert "打开项目并完成一次代码复盘" in labels

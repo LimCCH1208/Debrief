@@ -710,7 +710,7 @@ class _PracticeOutputSignal(QWidget):
             )
 
             font = QFont()
-            font.setPointSize(7)
+            font.setPointSize(9)
             font.setBold(active)
             painter.setFont(font)
             painter.setPen(QColor(theme.FG if active else theme.FG_DIM))
@@ -721,7 +721,7 @@ class _PracticeOutputSignal(QWidget):
             )
 
         font = QFont()
-        font.setPointSize(8)
+        font.setPointSize(9)
         font.setBold(True)
         painter.setFont(font)
         detail_rect = QRectF(right + 18, rect.bottom() - 21, rect.right() - right - 30, 14)
@@ -1061,7 +1061,7 @@ class _PracticeCodeInputShell(QFrame):
         painter.fillRect(QRectF(header.left() + 10, header.bottom() - 1, header.width() - 20, 1), QColor(255, 255, 255, 3))
         _paint_source_scan_spine(painter, QRectF(header.left() + 8, header.top() + 3, header.width() - 16, 17), alpha=3)
 
-        label_font = QFont("Menlo", 7)
+        label_font = QFont("Menlo", 9)
         label_font.setBold(True)
         painter.setFont(label_font)
         painter.setPen(QColor(theme.FG_FAINT))

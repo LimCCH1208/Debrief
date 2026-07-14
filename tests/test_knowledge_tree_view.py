@@ -110,6 +110,9 @@ def test_knowledge_tree_view_updates_concept_signal(monkeypatch) -> None:
         assert view.focusPolicy() == Qt.FocusPolicy.StrongFocus
         assert "2 个概念" in view.accessibleDescription()
         assert "1 个已固化" in view.accessibleDescription()
+        assert "概念预览" in view.accessibleDescription()
+        assert "函数 练习中" in view.accessibleDescription()
+        assert "当前焦点" in view.accessibleDescription()
         assert view._overview.accessibleName() == "知识复盘总览"
         assert view._overview.uses_pixel_title_language()
         assert view._overview.minimumHeight() >= 110
@@ -160,6 +163,15 @@ def test_knowledge_tree_view_updates_concept_signal(monkeypatch) -> None:
         assert view._tree.topLevelItem(0).data(0, _ROW_KIND_ROLE) == "domain"
         assert view._tree.topLevelItem(0).child(0).data(0, _ROW_KIND_ROLE) == "subdomain"
         assert view._tree.topLevelItem(0).child(0).child(0).data(0, _ROW_KIND_ROLE) == "concept"
+        assert "领域 Python" in view._tree.topLevelItem(0).data(
+            0, Qt.ItemDataRole.AccessibleTextRole
+        )
+        assert "概念 函数" in view._tree.topLevelItem(0).child(0).child(0).data(
+            0, Qt.ItemDataRole.AccessibleTextRole
+        )
+        assert "来源" in view._tree.topLevelItem(0).child(0).child(0).data(
+            0, Qt.ItemDataRole.AccessibleDescriptionRole
+        )
         sub_meta = view._tree.topLevelItem(0).child(0).data(0, _ROW_META_ROLE)
         assert sub_meta["count"] == 1
         assert sub_meta["rate"] in {0, 100}

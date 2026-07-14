@@ -477,7 +477,7 @@ def _paint_learning_focus_aperture(
     painter.setPen(QPen(QBrush(hot), 0.58))
     painter.drawLine(QPointF(rail_x, rail_top), QPointF(rail_x, hot_y))
 
-    label_font = QFont("Menlo", 6)
+    label_font = QFont("Menlo", 8)
     label_font.setBold(True)
     painter.setFont(label_font)
     painter.setPen(QColor(246, 248, 250, 54))
@@ -487,7 +487,7 @@ def _paint_learning_focus_aperture(
         "复盘坐标",
     )
 
-    route_font = QFont("Menlo", 6)
+    route_font = QFont("Menlo", 8)
     painter.setFont(route_font)
     stage_index = min(2, int(value * 3.0))
     for index, (label, anchor) in enumerate((("源", 0.13), ("复", 0.50), ("练", 0.87))):
@@ -1132,17 +1132,17 @@ class _FileEvidenceTreeDelegate(QStyledItemDelegate):
 
         label_left = rect.left() + 20
         label_rect = QRectF(label_left, rect.top() + 5, max(24.0, rect.width() - 76), 15)
-        meta_rect = QRectF(label_left, rect.top() + 18, max(24.0, rect.width() - 76), 10)
+        meta_rect = QRectF(label_left, rect.top() + 18, max(24.0, rect.width() - 76), 13)
 
         label_font = QFont()
-        label_font.setPointSize(9)
+        label_font.setPointSize(10)
         label_font.setWeight(QFont.Weight.DemiBold if selected else QFont.Weight.Medium)
         painter.setFont(label_font)
         painter.setPen(QColor(theme.FG if selected else "#D9DEE3"))
         label = painter.fontMetrics().elidedText(name, Qt.TextElideMode.ElideMiddle, int(label_rect.width()))
         painter.drawText(label_rect, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, label)
 
-        meta_font = QFont("Menlo", 6)
+        meta_font = QFont("Menlo", 8)
         painter.setFont(meta_font)
         painter.setPen(QColor(theme.FG_DIM))
         meta = "路径分支" if is_dir else "代码证据"
@@ -1429,7 +1429,7 @@ class _FileEvidenceIndexShell(QFrame):
         _paint_source_port(painter, mark, active=True, engaged=True)
 
         label_font = QFont()
-        label_font.setPointSize(8)
+        label_font.setPointSize(9)
         label_font.setWeight(QFont.Weight.DemiBold)
         label_font.setBold(True)
         painter.setFont(label_font)
@@ -1576,7 +1576,7 @@ class _CodeEvidenceRouteStrip(QWidget):
             painter.drawRect(QRectF(point.x() - size / 2, point.y() - size / 2, size, size))
 
             font = QFont()
-            font.setPointSize(7)
+            font.setPointSize(9)
             font.setBold(current)
             painter.setFont(font)
             painter.setPen(QColor(theme.FG if current or done else theme.FG_DIM))
@@ -1587,7 +1587,7 @@ class _CodeEvidenceRouteStrip(QWidget):
             )
 
         meta_font = QFont()
-        meta_font.setPointSize(7)
+        meta_font.setPointSize(9)
         meta_font.setBold(True)
         meta_font.setFamily("Menlo")
         painter.setFont(meta_font)
@@ -1741,7 +1741,7 @@ class _CodeViewportShell(QFrame):
         _paint_source_port(painter, mark, active=True, engaged=True)
 
         label_font = QFont()
-        label_font.setPointSize(8)
+        label_font.setPointSize(9)
         label_font.setWeight(QFont.Weight.DemiBold)
         painter.setFont(label_font)
         painter.setPen(QColor(theme.FG_DIM))

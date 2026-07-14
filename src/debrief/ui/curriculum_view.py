@@ -220,7 +220,7 @@ class _TeacherPresenceCue(QFrame):
             color=QColor(theme.FG_FAINT),
         )
         font = painter.font()
-        font.setPointSize(11)
+        font.setPointSize(12)
         painter.setFont(font)
         painter.setPen(QColor(theme.FG))
         painter.drawText(
@@ -338,7 +338,7 @@ class _ProjectHandoffRail(QFrame):
                 scale=1,
                 color=QColor(255, 255, 255, 128 if active else 72),
             )
-            painter.setFont(_mono_font(8, QFont.Weight.DemiBold if active else QFont.Weight.Normal))
+            painter.setFont(_mono_font(10, QFont.Weight.DemiBold if active else QFont.Weight.Normal))
             painter.setPen(QPen(QColor(theme.FG if active else theme.FG_DIM)))
             painter.drawText(
                 QRectF(point.x() - 58, point.y() + 8, 116, 14),
@@ -728,7 +728,7 @@ class _LessonProgressRail(QFrame):
             scale=1,
             color=QColor(255, 255, 255, 106),
         )
-        painter.setFont(_mono_font(8, QFont.Weight.DemiBold))
+        painter.setFont(_mono_font(10, QFont.Weight.DemiBold))
         painter.setPen(QColor(theme.FG_DIM))
         painter.drawText(
             QRectF(rect.left() + 76, rect.top() + 2, rect.width() - 88, 14),
@@ -1438,7 +1438,7 @@ class _LessonPartHeader(QFrame):
             scale=1,
             color=QColor(247, 249, 251, 126),
         )
-        painter.setFont(_mono_font(8, QFont.Weight.DemiBold))
+        painter.setFont(_mono_font(9, QFont.Weight.DemiBold))
         painter.setPen(QColor(theme.FG_FAINT))
         painter.drawText(
             QRectF(rect.left() + 72, rect.top() + 2, rect.width() - 92, rect.height() - 2),
@@ -1960,7 +1960,7 @@ class _LessonRepairSignal(QFrame):
         self._draw_node(painter, right, 6.4, theme.DEBT_RISK)
 
         label_font = QFont()
-        label_font.setPointSize(7)
+        label_font.setPointSize(9)
         label_font.setBold(True)
         painter.setFont(label_font)
         for label, point, color in (

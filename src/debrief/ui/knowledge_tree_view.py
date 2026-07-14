@@ -13,7 +13,8 @@ import math
 
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import (
-    QBrush, QColor, QFont, QLinearGradient, QPainter, QPainterPath, QPen,
+    QAccessible, QAccessibleEvent, QBrush, QColor, QFont, QLinearGradient,
+    QPainter, QPainterPath, QPen,
 )
 from PySide6.QtWidgets import (
     QAbstractItemView, QFrame, QHBoxLayout, QHeaderView, QLabel, QPushButton,
@@ -271,7 +272,7 @@ class _ConceptRepairActionButton(QPushButton):
         self._paint_arrow(painter, glyph_center, enabled)
 
         font = QFont()
-        font.setPointSize(10)
+        font.setPointSize(11)
         font.setBold(True)
         painter.setFont(font)
         painter.setPen(QColor(theme.FG if enabled else theme.FG_FAINT))
@@ -351,7 +352,7 @@ class _KnowledgeBackCommandButton(QPushButton):
         self._paint_back_glyph(painter, glyph_center, enabled)
 
         font = painter.font()
-        font.setPointSize(10)
+        font.setPointSize(11)
         font.setBold(True)
         painter.setFont(font)
         painter.setPen(QColor(_NODE_HOT if engaged else theme.FG if enabled else theme.FG_FAINT))
@@ -500,7 +501,7 @@ class _KnowledgeOverview(QFrame):
         )
 
         meta_font = QFont()
-        meta_font.setPointSize(10)
+        meta_font.setPointSize(11)
         painter.setFont(meta_font)
         painter.setPen(QColor(theme.FG_DIM))
         meta_text = "把 AI 开发痕迹里的概念、证据和掌握度接成可回看的项目记忆图谱"
@@ -514,7 +515,7 @@ class _KnowledgeOverview(QFrame):
             )
 
         rate_font = QFont()
-        rate_font.setPointSize(8)
+        rate_font.setPointSize(10)
         painter.setFont(rate_font)
         painter.setPen(QColor(theme.FG_DIM))
         painter.drawText(
@@ -543,7 +544,7 @@ class _KnowledgeOverview(QFrame):
         painter.drawRect(QRectF(node.x() - 2.4, node.y() - 2.4, 4.8, 4.8))
 
         label_font = QFont()
-        label_font.setPointSize(7)
+        label_font.setPointSize(9)
         label_font.setBold(True)
         painter.setFont(label_font)
         painter.setPen(QColor(theme.FG_DIM))
@@ -768,7 +769,7 @@ class _ConceptFocusLens(QWidget):
         )
 
         meta = QFont()
-        meta.setPointSize(10)
+        meta.setPointSize(11)
         painter.setFont(meta)
         painter.setPen(QColor(theme.FG_DIM))
         painter.drawText(
@@ -814,7 +815,7 @@ class _ConceptFocusLens(QWidget):
         painter.drawLine(points[0], QPointF(left + (right - left) * progress, center.y()))
 
         label_font = QFont()
-        label_font.setPointSize(9)
+        label_font.setPointSize(10)
         painter.setFont(label_font)
         for index, ((label, _step_tone), point) in enumerate(zip(self._STEPS, points)):
             current = (not self._empty) and index == min(2, self._level)
@@ -878,10 +879,10 @@ class _ConceptFocusLens(QWidget):
         painter.drawLine(QPointF(rect.left(), rect.top()), QPointF(rect.right(), rect.top()))
         row_h = rect.height() / 3
         font_label = QFont()
-        font_label.setPointSize(9)
+        font_label.setPointSize(10)
         font_label.setBold(True)
         font_value = QFont()
-        font_value.setPointSize(10)
+        font_value.setPointSize(11)
         for index, (label, value) in enumerate(rows):
             y = rect.top() + index * row_h
             current_h = row_h
@@ -1207,7 +1208,7 @@ class _LedgerEmptySignal(QWidget):
         painter.drawLine(QPointF(left, y), QPointF(right, y))
 
         font = QFont()
-        font.setPointSize(7)
+        font.setPointSize(9)
         painter.setFont(font)
         for index, ((label, tone), point) in enumerate(zip(self._STEPS, points)):
             active = index == 1
@@ -1398,7 +1399,7 @@ class _KnowledgeTreeItemDelegate(QStyledItemDelegate):
         )
 
         meta_font = QFont()
-        meta_font.setPointSize(10)
+        meta_font.setPointSize(11)
         painter.setFont(meta_font)
         painter.setPen(QColor(theme.FG_DIM))
         painter.drawText(
@@ -1438,7 +1439,7 @@ class _KnowledgeTreeItemDelegate(QStyledItemDelegate):
             size=2.4,
         )
         font = QFont()
-        font.setPointSize(10)
+        font.setPointSize(11)
         font.setBold(True)
         painter.setFont(font)
         painter.setPen(QColor(theme.FG_DIM))
@@ -1538,7 +1539,7 @@ class _KnowledgeTreeItemDelegate(QStyledItemDelegate):
         meta_font = QFont()
         meta_font.setFamily(theme.FONT_MONO)
         meta_font.setStyleHint(QFont.StyleHint.Monospace)
-        meta_font.setPointSize(10)
+        meta_font.setPointSize(11)
         painter.setFont(meta_font)
         painter.setPen(QColor(theme.FG_FAINT))
         painter.drawText(
@@ -1563,7 +1564,7 @@ class _KnowledgeTreeItemDelegate(QStyledItemDelegate):
 
         steps = ("概念", "证据", "练习")
         font = QFont()
-        font.setPointSize(9)
+        font.setPointSize(10)
         painter.setFont(font)
         for index, label in enumerate(steps):
             x = left + (right - left) * index / 2
@@ -1593,6 +1594,7 @@ class KnowledgeTreeView(QWidget):
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self._phase = 0.0
         self._loaded_rows_snapshot: list[dict] | None = None
+        self._accessible_overview = "概念账本暂无内容。"
         self._timer = QTimer(self)
         self._timer.setInterval(240)
         self._timer.timeout.connect(self._advance_background)
@@ -1818,9 +1820,10 @@ class KnowledgeTreeView(QWidget):
             self._repair_stage.set_focus(None)
             self._inspector.set_empty("完成一次代码复盘后，概念、来源项目和练习状态会汇入这里。")
             self._tree.setAccessibleDescription("概念谱系列表暂无内容")
-            self.setAccessibleDescription(
+            self._accessible_overview = (
                 "概念账本暂无学习概念。完成一次代码复盘后，概念、来源项目和练习状态会汇入这里。"
             )
+            self.setAccessibleDescription(self._accessible_overview)
             self._loaded_rows_snapshot = snapshot
             return
         self._empty_ledger.hide()
@@ -1840,16 +1843,31 @@ class KnowledgeTreeView(QWidget):
         self._tree.setAccessibleDescription(
             f"按领域分组的 {total} 个概念，{learning} 个复盘中，{mastered} 个已固化"
         )
-        self.setAccessibleDescription(
+        preview_rows = rows[:8]
+        preview = "；".join(
+            f"{str(row.get('concept_name') or '未命名概念')} "
+            f"{_LEVEL_LABEL_ZH.get(_level_from_row(row), '待复盘')}"
+            for row in preview_rows
+        )
+        remainder = f"；另有 {total - len(preview_rows)} 个概念" if total > len(preview_rows) else ""
+        self._accessible_overview = (
             f"概念账本，共 {total} 个概念，{domains} 个领域，"
             f"{learning} 个复盘中，{mastered} 个已固化。"
+            f"概念预览：{preview}{remainder}。"
         )
+        self.setAccessibleDescription(self._accessible_overview)
 
         for domain in sorted(grouped):
             domain_count = sum(len(v) for v in grouped[domain].values())
             domain_mastered = sum(1 for rows_ in grouped[domain].values() for row in rows_ if _level_from_row(row) >= 3)
             domain_rate = int(round(domain_mastered / domain_count * 100)) if domain_count else 0
             domain_item = QTreeWidgetItem([domain])
+            domain_accessible = (
+                f"领域 {domain}，{domain_count} 个概念，"
+                f"{domain_mastered} 个已固化，掌握率 {domain_rate}%"
+            )
+            domain_item.setData(0, Qt.ItemDataRole.AccessibleTextRole, domain_accessible)
+            domain_item.setData(0, Qt.ItemDataRole.AccessibleDescriptionRole, domain_accessible)
             domain_item.setData(0, _ROW_KIND_ROLE, "domain")
             domain_item.setData(0, _ROW_META_ROLE, {
                 "domain": domain,
@@ -1867,6 +1885,12 @@ class KnowledgeTreeView(QWidget):
                 sub_mastered = sum(1 for row in concepts if _level_from_row(row) >= 3)
                 sub_rate = int(round(sub_mastered / sub_count * 100)) if sub_count else 0
                 sub_item = QTreeWidgetItem([f"{subdomain}  ·  {len(concepts)}"])
+                subdomain_accessible = (
+                    f"概念组 {subdomain}，{sub_count} 个概念，"
+                    f"{sub_mastered} 个已固化，掌握率 {sub_rate}%"
+                )
+                sub_item.setData(0, Qt.ItemDataRole.AccessibleTextRole, subdomain_accessible)
+                sub_item.setData(0, Qt.ItemDataRole.AccessibleDescriptionRole, subdomain_accessible)
                 sub_item.setData(0, _ROW_KIND_ROLE, "subdomain")
                 sub_item.setData(0, _ROW_META_ROLE, {
                     "subdomain": subdomain,
@@ -1884,7 +1908,11 @@ class KnowledgeTreeView(QWidget):
                     status = _LEVEL_LABEL_ZH.get(level, mastery_ladder.LEVEL_LABEL.get(level, "Encountered"))
                     source = _source_text(row)
                     xp = str(row.get("xp") or 0)
-                    item = QTreeWidgetItem([f"{row.get('concept_name') or ''} · {status} · {source} · XP {xp}"])
+                    concept_name = str(row.get("concept_name") or "未命名概念")
+                    concept_accessible = f"概念 {concept_name}，{status}，来源 {source}，XP {xp}"
+                    item = QTreeWidgetItem([f"{concept_name} · {status} · {source} · XP {xp}"])
+                    item.setData(0, Qt.ItemDataRole.AccessibleTextRole, concept_accessible)
+                    item.setData(0, Qt.ItemDataRole.AccessibleDescriptionRole, concept_accessible)
                     item.setData(0, Qt.ItemDataRole.UserRole, dict(row))
                     item.setData(0, _ROW_KIND_ROLE, "concept")
                     item.setForeground(0, QBrush(QColor(color)))
@@ -1916,6 +1944,16 @@ class KnowledgeTreeView(QWidget):
             self._overview.set_focus(row)
             self._repair_stage.set_focus(row)
             self._inspector.set_row(row)
+            concept_name = str(row.get("concept_name") or "未命名概念")
+            status = _LEVEL_LABEL_ZH.get(_level_from_row(row), "待复盘")
+            self.setAccessibleDescription(
+                f"{self._accessible_overview}当前焦点：{concept_name}，{status}，"
+                f"来源 {_source_text(row)}。"
+            )
+            if QAccessible.isActive():
+                QAccessible.updateAccessibility(
+                    QAccessibleEvent(self, QAccessible.Event.DescriptionChanged)
+                )
 
     def _read_rows(self, main_window) -> list[dict]:
         db = getattr(main_window, "_db", None)

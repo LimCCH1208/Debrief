@@ -663,11 +663,13 @@ class _CalendarMetric(QFrame):
         layout.setContentsMargins(41, 8, 12, 8)
         layout.setSpacing(2)
         self._value = QLabel(value)
+        self._value.setAccessibleName(f"{label}数值")
         self._value.setStyleSheet(
             f"background: transparent; color: {theme.FG}; "
             f"font-size: 16px; font-weight: 760; font-family: {theme.FONT_MONO};"
         )
         self._label = QLabel(label)
+        self._label.setAccessibleName(f"复盘指标 {label}")
         self._label.setStyleSheet(
             f"background: transparent; color: {theme.FG_FAINT}; font-size: 10px; "
             f"font-weight: 650; font-family: {theme.FONT_UI};"
@@ -928,7 +930,7 @@ class HeatmapView(QWidget):
         # 头部 月份标签
         p.setPen(QColor(142, 150, 160, 170))
         font = QFont(theme.FONT_UI.split(",")[0].strip(' "'))
-        font.setPointSize(9)
+        font.setPointSize(10)
         p.setFont(font)
         last_month = -1
         month_columns: list[int] = []
@@ -1574,7 +1576,7 @@ class _DaySummarySignalStrip(QFrame):
             )
 
             font = QFont()
-            font.setPointSize(7)
+            font.setPointSize(9)
             font.setBold(True)
             painter.setFont(font)
             painter.setPen(QColor(theme.FG if ready else theme.FG_DIM))
@@ -1718,7 +1720,7 @@ class _CalendarEmptyTrailSignal(QFrame):
             painter.drawRect(QRectF(point.x() - size / 2, point.y() - size / 2, size, size))
 
             font = QFont()
-            font.setPointSize(8)
+            font.setPointSize(10)
             font.setBold(active)
             painter.setFont(font)
             painter.setPen(QColor(216, 222, 228, 206) if active else QColor(132, 140, 150, 174))
@@ -1755,22 +1757,25 @@ class _CalendarEmptyTrailState(QFrame):
         status_label = _PixelLabel("FIRST REPLAY", scale=1, color=theme.FG_FAINT)
         top.addWidget(status_label, 0)
         self._detail = QLabel("代码证据 -> 复盘路线 -> 学习轨迹")
+        self._detail.setAccessibleName("复盘轨迹生成路径")
         self._detail.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 12px; font-family: {theme.FONT_MONO};")
         top.addWidget(self._detail, 0)
         top.addStretch(1)
         root.addLayout(top)
 
         self._title = QLabel("等待第一次复盘轨迹")
+        self._title.setAccessibleName("等待第一次复盘轨迹")
         self._title.setStyleSheet(
             f"color: {theme.FG}; font-size: 18px; font-weight: 650; "
             f"font-family: {theme.FONT_UI}; background: transparent;"
         )
         root.addWidget(self._title)
 
-        body = QLabel("完成一次代码复盘后，日期、证据线索、概念数量和总结状态会沉淀到这里。")
-        body.setWordWrap(True)
-        body.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 13px;")
-        root.addWidget(body)
+        self._body = QLabel("完成一次代码复盘后，日期、证据线索、概念数量和总结状态会沉淀到这里。")
+        self._body.setAccessibleName("复盘轨迹说明")
+        self._body.setWordWrap(True)
+        self._body.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 13px;")
+        root.addWidget(self._body)
 
         self._signal = _CalendarEmptyTrailSignal()
         root.addWidget(self._signal)
@@ -1787,10 +1792,12 @@ class _CalendarEmptyTrailState(QFrame):
             item.setContentsMargins(0, 0, 0, 0)
             item.setSpacing(2)
             label_widget = QLabel(label)
+            label_widget.setAccessibleName(f"复盘轨迹{label}")
             label_widget.setStyleSheet(
                 f"color: {theme.FG_FAINT}; font-size: 11px; font-weight: 720; font-family: {theme.FONT_MONO};"
             )
             value_widget = QLabel(value)
+            value_widget.setAccessibleName(f"{label}: {value}")
             value_widget.setWordWrap(True)
             value_widget.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 12px;")
             item.addWidget(label_widget)
@@ -1908,7 +1915,7 @@ class _RecentReplayLedger(QFrame):
             scale=1,
             color=QColor(168, 176, 186, 172),
         )
-        header_font = QFont(theme.FONT_UI.split(",")[0].strip(' "'), 8)
+        header_font = QFont(theme.FONT_UI.split(",")[0].strip(' "'), 10)
         painter.setFont(header_font)
         painter.setPen(QColor(theme.FG_FAINT))
         painter.drawText(
@@ -1923,7 +1930,7 @@ class _RecentReplayLedger(QFrame):
         )
 
         max_messages = max((int(row.get("mc", 0) or 0) for row in self._rows), default=1)
-        label_font = QFont(theme.FONT_UI.split(",")[0].strip(' "'), 8)
+        label_font = QFont(theme.FONT_UI.split(",")[0].strip(' "'), 10)
         for index, row in enumerate(self._rows):
             row_rect = self._row_rect(index).adjusted(12.0, 0.0, -12.0, 0.0)
             hovered = index == self._hover_index
@@ -2140,11 +2147,13 @@ class CalendarPanel(QWidget):
         self._pixel_eyebrow = _PixelLabel("REPLAY CALENDAR", scale=1, color=theme.FG_FAINT)
         title_box.addWidget(self._pixel_eyebrow, 0, Qt.AlignmentFlag.AlignLeft)
         self._title = QLabel("复盘轨迹")
+        self._title.setAccessibleName("复盘轨迹")
         self._title.setStyleSheet(
             f"color: {theme.FG}; font-size: 22px; font-weight: 650; "
             f"font-family: {theme.FONT_UI}; background: transparent;"
         )
         subtitle = QLabel("把每次复盘沉淀为日期、代码证据与学习节奏")
+        subtitle.setAccessibleName("复盘轨迹页面说明")
         subtitle.setStyleSheet(f"background: transparent; color: {theme.FG_DIM}; font-size: 13px;")
         title_box.addWidget(self._title)
         title_box.addWidget(subtitle)

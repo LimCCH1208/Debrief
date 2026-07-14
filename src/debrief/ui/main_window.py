@@ -33,6 +33,7 @@ from ..data.db import DB
 from ..engine import project_namer
 from ..util.line_context import LineContext
 from . import theme
+from .accessibility_bridge import install_accessible_document_factory
 from .agent_discovery_view import AgentDiscoveryView
 from .app_navigation_rail import AppNavigationRail
 from .calendar_panel import CalendarPanel, DaySummaryDialog
@@ -261,6 +262,7 @@ class _AppShellRoot(QWidget):
 class MainWindow(QMainWindow):
     def __init__(self, config: ConfigManager, db: DB):
         super().__init__()
+        install_accessible_document_factory()
         self.setWindowTitle("debrief — AI 时代的代码复盘平台")
         self.resize(1400, 900)
         self.setAcceptDrops(True)
