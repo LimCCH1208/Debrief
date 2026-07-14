@@ -1,11 +1,25 @@
 from __future__ import annotations
 
 import asyncio
-from types import SimpleNamespace
+import os
+import sys
+from types import ModuleType, SimpleNamespace
 
 import pytest
 
 from debrief.core.llm_router import LLMConfig, LLMRouter
+
+
+def test_litellm_uses_the_pinned_local_cost_catalog_by_default(monkeypatch) -> None:
+    from debrief.core import llm_router
+
+    fake_litellm = ModuleType("litellm")
+    monkeypatch.delenv("LITELLM_LOCAL_MODEL_COST_MAP", raising=False)
+    monkeypatch.setitem(sys.modules, "litellm", fake_litellm)
+    monkeypatch.setattr(llm_router, "_LITELLM", None)
+
+    assert llm_router._get_litellm() is fake_litellm
+    assert os.environ["LITELLM_LOCAL_MODEL_COST_MAP"] == "True"
 
 
 def test_llm_router_applies_a_finite_request_timeout(monkeypatch) -> None:

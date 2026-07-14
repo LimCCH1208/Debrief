@@ -11,6 +11,7 @@ import resource
 import sys
 import tempfile
 import time
+import traceback
 from dataclasses import asdict
 from datetime import datetime
 from pathlib import Path
@@ -470,8 +471,8 @@ def run_soak(
     retained_dialogs = 0
     original_hook = sys.excepthook
 
-    def capture_exception(exc_type, exc, _traceback) -> None:
-        uncaught.append(f"{exc_type.__name__}: {exc}")
+    def capture_exception(exc_type, exc, traceback_object) -> None:
+        uncaught.append("".join(traceback.format_exception(exc_type, exc, traceback_object)).strip())
 
     sys.excepthook = capture_exception
     try:
@@ -623,6 +624,7 @@ def run_soak(
                     "current_rss_mb": round(_current_rss_mb(), 3),
                     "peak_rss_mb": round(_peak_rss_mb(), 3),
                     "live_widgets": live_widget_count(),
+                    "route_transitions": cycles,
                 })
                 next_sample = now + sample_interval_seconds
             app.processEvents()
@@ -657,8 +659,16 @@ def run_soak(
             "current_rss_mb": round(_current_rss_mb(), 3),
             "peak_rss_mb": round(_peak_rss_mb(), 3),
             "live_widgets": initial_live_widgets,
+            "route_transitions": cycles,
         })
-    warmup_index = min(len(samples) - 1, max(0, len(samples) // 5))
+    warmup_index = next(
+        (
+            index
+            for index, sample in enumerate(samples)
+            if int(sample["route_transitions"]) >= len(ROUTES)
+        ),
+        len(samples) - 1,
+    )
     baseline = samples[warmup_index]["current_rss_mb"]
     peak = max(sample["peak_rss_mb"] for sample in samples)
     final = samples[-1]["current_rss_mb"]

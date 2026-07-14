@@ -41,6 +41,10 @@ def test_mac_runtime_soak_cycles_every_primary_route(monkeypatch, tmp_path) -> N
     assert result["retained_dialogs"] == 0
     assert result["widget_growth_after_warmup"] <= result["max_widget_growth"]
     assert all(sample["live_widgets"] > 0 for sample in result["samples"])
+    assert any(
+        sample["route_transitions"] >= len(module.ROUTES)
+        for sample in result["samples"]
+    )
     assert result["full_workflow_intervals_seconds"] == module.FULL_WORKFLOW_INTERVALS_SECONDS
     assert os.environ["HOME"] == "/tmp/original-soak-home"
     assert "DEBRIEF_REDUCE_MOTION" not in os.environ

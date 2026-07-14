@@ -24,14 +24,13 @@ fi
 mkdir -p build
 export UV_CACHE_DIR="${UV_CACHE_DIR:-$PWD/build/uv-cache}"
 export PYINSTALLER_CONFIG_DIR="${PYINSTALLER_CONFIG_DIR:-$PWD/build/pyinstaller-cache}"
+export LITELLM_LOCAL_MODEL_COST_MAP=True
 
 if [[ ! -x .venv/bin/python ]]; then
   uv venv --python 3.11 .venv
 fi
 
-if ! .venv/bin/python -c "import PySide6, litellm, loguru, pygments, PIL, pytest, PyInstaller" 2>/dev/null; then
-  uv pip install -e . pytest pyinstaller
-fi
+uv sync --frozen --group dev
 .venv/bin/python -m pytest tests -q
 .venv/bin/python -m PyInstaller installer/debrief.spec --noconfirm --clean
 

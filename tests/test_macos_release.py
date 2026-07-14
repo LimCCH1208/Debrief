@@ -30,6 +30,30 @@ def test_mac_build_derives_bundle_build_number_from_git() -> None:
     assert "DEBRIEF_BUILD_NUMBER must contain digits and dots" in source
 
 
+def test_mac_build_uses_the_frozen_dependency_lock() -> None:
+    metadata = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    source = (ROOT / "scripts" / "build-mac.sh").read_text(encoding="utf-8")
+
+    assert (ROOT / "uv.lock").is_file()
+    assert "pytest>=8.0" in metadata["dependency-groups"]["dev"]
+    assert "pyinstaller>=6.0" in metadata["dependency-groups"]["dev"]
+    assert "uv sync --frozen --group dev" in source
+
+
+def test_mac_engineering_scripts_do_not_require_elevation_or_real_user_state() -> None:
+    build_source = (ROOT / "scripts" / "build-mac.sh").read_text(encoding="utf-8")
+    qa_source = (ROOT / "scripts" / "package-mac-qa.sh").read_text(encoding="utf-8")
+    sources = (build_source, qa_source)
+
+    assert all("sudo" not in source for source in sources)
+    assert 'UV_CACHE_DIR="${UV_CACHE_DIR:-$PWD/build/uv-cache}"' in build_source
+    assert 'PYINSTALLER_CONFIG_DIR="${PYINSTALLER_CONFIG_DIR:-$PWD/build/pyinstaller-cache}"' in build_source
+    assert "export LITELLM_LOCAL_MODEL_COST_MAP=True" in build_source
+    assert 'DEBRIEF_DATA_DIR="$PWD/build/smoke-data"' in build_source
+    assert 'DEBRIEF_DATA_DIR="$PWD/build/qa-dmg-smoke"' in qa_source
+    assert all("$HOME" not in source and "/Users/" not in source for source in sources)
+
+
 def test_macos_ci_builds_and_verifies_an_arm64_bundle() -> None:
     source = (ROOT / ".github" / "workflows" / "macos-ci.yml").read_text(
         encoding="utf-8"
@@ -38,6 +62,7 @@ def test_macos_ci_builds_and_verifies_an_arm64_bundle() -> None:
     for gate in (
         "runs-on: macos-14",
         "fetch-depth: 0",
+        "python -m pip install uv==0.11.24",
         "scripts/build-mac.sh",
         "git rev-list --count HEAD",
         "CFBundleVersion",

@@ -17,10 +17,13 @@ macOS/Linux 下应用数据目录权限为 `0700`，主数据库、配置回退�
 ## 开发环境
 
 ```bash
-uv venv --python /Users/a1-6/.local/bin/python3.11 .venv
-uv pip install -e . pytest pyinstaller
+uv sync --frozen --group dev
 .venv/bin/python -m pytest tests -q
 ```
+
+`pyproject.toml` 定义运行时和开发依赖，`uv.lock` 固定完整解析结果。开发、CI 和
+Mac 发布脚本都使用 frozen sync；升级依赖时必须显式运行 `uv lock --upgrade`，并随
+代码一起提交新的 lockfile。CI 使用生成当前锁文件的 `uv 0.11.24`。
 
 启动开发版：
 

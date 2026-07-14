@@ -26,6 +26,9 @@ def _get_litellm() -> ModuleType:
     """Load the large provider catalog only when the first model call starts."""
     global _LITELLM
     if _LITELLM is None:
+        # The bundled cost map is pinned by uv.lock; avoid an unrelated
+        # network request when the user starts a configured model call.
+        os.environ.setdefault("LITELLM_LOCAL_MODEL_COST_MAP", "True")
         import litellm
 
         litellm.suppress_debug_info = True

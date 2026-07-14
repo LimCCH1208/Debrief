@@ -44,6 +44,8 @@ def test_macos_build_smoke_launches_the_frozen_bundle() -> None:
     launcher = Path("installer/launcher.py").read_text(encoding="utf-8")
 
     assert "uv venv --python 3.11 .venv" in build_script
+    assert "uv sync --frozen --group dev" in build_script
+    assert "uv pip install -e . pytest pyinstaller" not in build_script
     assert "/Users/" not in build_script
     assert "DEBRIEF_SMOKE_EXIT_MS=1200" in build_script
     assert 'dist/debrief.app/Contents/MacOS/debrief"' in build_script
