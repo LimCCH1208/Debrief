@@ -173,6 +173,26 @@ def test_repair_context_ribbon_respects_reduce_motion(monkeypatch) -> None:
         ribbon.hide()
 
 
+def test_repair_context_ribbon_does_not_request_native_standard_icon(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication, QStyle
+
+    from debrief.ui.repair_context_ribbon import RepairContextRibbon
+
+    app = QApplication.instance() or QApplication([])
+
+    def fail_standard_icon(*_args, **_kwargs):
+        raise AssertionError("startup UI must not request a native standard icon")
+
+    monkeypatch.setattr(QStyle, "standardIcon", fail_standard_icon)
+    ribbon = RepairContextRibbon()
+    try:
+        assert not ribbon._return_button.icon().isNull()
+    finally:
+        ribbon.close()
+        app.processEvents()
+
+
 def test_repair_context_ribbon_stays_static(monkeypatch) -> None:
     monkeypatch.delenv("DEBRIEF_REDUCE_MOTION", raising=False)
     monkeypatch.delenv("QT_ACCESSIBILITY_REDUCE_MOTION", raising=False)

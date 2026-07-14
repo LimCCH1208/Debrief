@@ -5,9 +5,10 @@ from pathlib import Path
 
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt, Signal
 from PySide6.QtGui import QBrush, QColor, QFont, QLinearGradient, QPainter, QPen
-from PySide6.QtWidgets import QFrame, QPushButton, QStyle
+from PySide6.QtWidgets import QFrame, QPushButton
 
 from . import theme
+from .icon_loader import load_icon
 
 
 def _alpha(color: str | QColor, value: int) -> QColor:
@@ -39,7 +40,7 @@ class RepairContextRibbon(QFrame):
         self._debt_summary = ""
         self._status = "项目记忆待接入"
         self._return_button = QPushButton("返回当前关卡", self)
-        self._return_button.setIcon(self.style().standardIcon(QStyle.StandardPixmap.SP_ArrowBack))
+        self._return_button.setIcon(load_icon("arrow-left", 16, theme.FG))
         self._return_button.setCursor(Qt.CursorShape.PointingHandCursor)
         self._return_button.setAccessibleName("返回当前课程关卡")
         self._return_button.setStyleSheet(
