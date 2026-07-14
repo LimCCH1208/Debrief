@@ -1,0 +1,181 @@
+name: macOS signed release
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_number:
+        description: Optional numeric CFBundleVersion; defaults to the workflow run number
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: macos-signed-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: macos-14
+    timeout-minutes: 45
+    env:
+      DEBRIEF_NOTARY_PROFILE: debrief-notary-ci
+      PIP_DISABLE_PIP_VERSION_CHECK: "1"
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install uv
+        run: python -m pip install uv==0.11.24
+
+      - name: Verify release credentials are configured
+        env:
+          DEVELOPER_ID_P12_BASE64: ${{ secrets.DEBRIEF_DEVELOPER_ID_P12_BASE64 }}
+          DEVELOPER_ID_P12_PASSWORD: ${{ secrets.DEBRIEF_DEVELOPER_ID_P12_PASSWORD }}
+          NOTARY_KEY_BASE64: ${{ secrets.DEBRIEF_NOTARY_KEY_BASE64 }}
+          NOTARY_KEY_ID: ${{ secrets.DEBRIEF_NOTARY_KEY_ID }}
+          NOTARY_ISSUER_ID: ${{ secrets.DEBRIEF_NOTARY_ISSUER_ID }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          for name in \
+            DEVELOPER_ID_P12_BASE64 \
+            DEVELOPER_ID_P12_PASSWORD \
+            NOTARY_KEY_BASE64 \
+            NOTARY_KEY_ID \
+            NOTARY_ISSUER_ID
+          do
+            [[ -n "${!name:-}" ]] || {
+              printf 'release credential is missing: %s\n' "$name" >&2
+              exit 1
+            }
+          done
+
+      - name: Import Developer ID into an isolated keychain
+        env:
+          DEVELOPER_ID_P12_BASE64: ${{ secrets.DEBRIEF_DEVELOPER_ID_P12_BASE64 }}
+          DEVELOPER_ID_P12_PASSWORD: ${{ secrets.DEBRIEF_DEVELOPER_ID_P12_PASSWORD }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          cert_path="$RUNNER_TEMP/debrief-developer-id.p12"
+          keychain_path="$RUNNER_TEMP/debrief-signing.keychain-db"
+          keychain_password="$(uuidgen)$(uuidgen)"
+          printf '::add-mask::%s\n' "$keychain_password"
+          export CERT_PATH="$cert_path"
+          python - <<'PY'
+          import base64
+          import os
+          from pathlib import Path
+
+          Path(os.environ["CERT_PATH"]).write_bytes(
+              base64.b64decode(os.environ["DEVELOPER_ID_P12_BASE64"], validate=True)
+          )
+          PY
+          chmod 600 "$cert_path"
+          security create-keychain -p "$keychain_password" "$keychain_path"
+          security set-keychain-settings -lut 21600 "$keychain_path"
+          security unlock-keychain -p "$keychain_password" "$keychain_path"
+          security default-keychain -s "$keychain_path"
+          security list-keychains -d user -s "$keychain_path"
+          security import "$cert_path" \
+            -k "$keychain_path" \
+            -P "$DEVELOPER_ID_P12_PASSWORD" \
+            -T /usr/bin/codesign \
+            -T /usr/bin/security
+          security set-key-partition-list \
+            -S apple-tool:,apple: \
+            -s \
+            -k "$keychain_password" \
+            "$keychain_path"
+          identity="$(
+            security find-identity -v -p codesigning "$keychain_path" \
+              | sed -n 's/.*"\(Developer ID Application:[^"]*\)".*/\1/p' \
+              | head -n 1
+          )"
+          [[ "$identity" == Developer\ ID\ Application:* ]] || {
+            printf 'imported certificate does not contain a Developer ID Application identity\n' >&2
+            exit 1
+          }
+          rm -f "$cert_path"
+          {
+            printf 'DEBRIEF_CODESIGN_IDENTITY=%s\n' "$identity"
+            printf 'DEBRIEF_RELEASE_KEYCHAIN=%s\n' "$keychain_path"
+          } >> "$GITHUB_ENV"
+
+      - name: Store Notary API credentials in the isolated keychain
+        env:
+          NOTARY_KEY_BASE64: ${{ secrets.DEBRIEF_NOTARY_KEY_BASE64 }}
+          NOTARY_KEY_ID: ${{ secrets.DEBRIEF_NOTARY_KEY_ID }}
+          NOTARY_ISSUER_ID: ${{ secrets.DEBRIEF_NOTARY_ISSUER_ID }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          notary_key="$RUNNER_TEMP/debrief-notary.p8"
+          export NOTARY_KEY_PATH="$notary_key"
+          python - <<'PY'
+          import base64
+          import os
+          from pathlib import Path
+
+          Path(os.environ["NOTARY_KEY_PATH"]).write_bytes(
+              base64.b64decode(os.environ["NOTARY_KEY_BASE64"], validate=True)
+          )
+          PY
+          chmod 600 "$notary_key"
+          xcrun notarytool store-credentials "$DEBRIEF_NOTARY_PROFILE" \
+            --key "$notary_key" \
+            --key-id "$NOTARY_KEY_ID" \
+            --issuer "$NOTARY_ISSUER_ID"
+          rm -f "$notary_key"
+
+      - name: Build, sign, notarize, and verify release
+        shell: bash
+        run: |
+          set -euo pipefail
+          build_number="${{ inputs.build_number }}"
+          export DEBRIEF_BUILD_NUMBER="${build_number:-${{ github.run_number }}}"
+          export DEBRIEF_TARGET_ARCH=arm64
+          scripts/release-mac.sh
+
+      - name: Resolve release artifact paths
+        id: artifact
+        shell: bash
+        run: |
+          set -euo pipefail
+          dmg="$(find dist/releases -maxdepth 1 -name 'debrief-*.dmg' -print -quit)"
+          [[ -n "$dmg" && -f "$dmg.sha256" ]] || {
+            printf 'signed release artifacts are missing\n' >&2
+            exit 1
+          }
+          printf 'dmg=%s\n' "$dmg" >> "$GITHUB_OUTPUT"
+          printf 'sha=%s\n' "$dmg.sha256" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: debrief-macos-arm64-signed-${{ github.run_number }}
+          path: |
+            ${{ steps.artifact.outputs.dmg }}
+            ${{ steps.artifact.outputs.sha }}
+            dist/releases/notary-*.json
+            dist/releases/notary-log-*.json
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Remove temporary signing material
+        if: always()
+        shell: bash
+        run: |
+          rm -f "$RUNNER_TEMP/debrief-developer-id.p12" "$RUNNER_TEMP/debrief-notary.p8"
+          keychain="${DEBRIEF_RELEASE_KEYCHAIN:-$RUNNER_TEMP/debrief-signing.keychain-db}"
+          if [[ -f "$keychain" ]]; then
+            security delete-keychain "$keychain" || true
+          fi

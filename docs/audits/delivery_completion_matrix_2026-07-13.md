@@ -17,9 +17,9 @@
 | 双教师陪伴与反馈 | 已验证 | Mira / Rowan 可切换；教学 voice、答题反馈、反差夸赞、支持强度、Part 完成全屏一次性动画及减少动态效果均有测试；build 792 实机选择 Mira，并显示整套课程完成全屏反馈 | 真实用户偏好与文案留存效果需产品数据验证 |
 | 动态字号与键盘导航 | 已验证 | `build_799_typography_and_ax_navigation_audit_2026-07-14.md`、`build_803_readability_and_native_accessibility_audit_2026-07-14.md`；顶部全局命令保持 15px，build 803 又把课程、证据、概念、轨迹和底部状态中的自绘内容抬到 8-12pt 阅读基线；四页实机截图无裁切、重叠或导航位移；底部导航支持键盘切换，概念账本与复盘轨迹已通过原生 Document bridge 进入 macOS Accessibility，并暴露概念预览、当前焦点及空轨迹说明 | VoiceOver 的真实朗读语序与 rotor 分组仍需人工验收 |
 | 性能与进程稳定性 | 已验证（本地模型） | 单实例、退出清理、SQLite 锁恢复、LiteLLM 延迟导入；最终四小时完成 2,853 次五路由切换、288 个课程线程、144 个聊天/练习线程、144 次判分和教师事件，0 错误、0 widget 增长、0 残留 dialog，预热后 RSS 增长 30.5MB，低于 96MB 门槛；build 804 又以故障注入验证限流、超时、5xx 和半流中断边界 | 真实供应商付费并发与限流头仍待凭据验收 |
-| Apple Silicon CI | 已验证（本地等价命令） | `macos_ci_gate_audit_2026-07-14.md`；PR、main 和手动触发的 `macos-14` arm64 workflow 已纳入完整测试、构建号、版本、主程序与练习 helper 架构、签名、helper 无 Qt 和真实 Seatbelt smoke 门禁；陈旧或不安全 bundle 会失败关闭 | 分支尚未推送，首次 GitHub-hosted runner 与 artifact 上传记录待远端执行 |
+| Apple Silicon CI | 已验证（本地等价命令） | `macos_ci_gate_audit_2026-07-14.md`；PR、main 和手动触发的 `macos-14` arm64 workflow 已纳入完整测试、构建号、版本、主程序与练习 helper 架构、签名、helper 无 Qt 和真实 Seatbelt smoke 门禁；GitHub 当前官方 runner 表确认 `macos-14` 为 M1/arm64；陈旧或不安全 bundle 会失败关闭 | 当前仓库未配置 Git remote，首次 GitHub-hosted runner 与 artifact 上传记录待远端执行 |
 | Apple Silicon Mac 打包 | 已验证（build 805） | `debrief-0.1.0-805-arm64-local-qa.dmg` 包含可读性、原生辅助功能、课程与聊天模型故障恢复、独立练习 helper 与挂载镜像内 Seatbelt smoke；500 项测试、arm64 构建、ad-hoc 签名、CRC、只读镜像启动和 SHA-256 均通过；SHA-256 为 `0f549a015914a9e742e3f7a3f1fe9ab1f1589a187763b946649cab2bad33fd58` | 当前发行通道只支持 arm64；正式分发仍需 Developer ID 与 Apple 公证 |
-| Developer ID 签名、公证、DMG | 待外部验收 | 本地 QA 链路已真实生成并校验 DMG，只读挂载后从镜像内启动 App 并正常退出；正式 `scripts/release-mac.sh` 已实现证书预检、Hardened Runtime 与安全时间戳验证、DMG、公证、完整 notary log 零问题校验、staple、Gatekeeper 和 SHA-256 | 当前机器 `security find-identity` 返回 0 个有效身份；需要 Developer ID Application 证书与 Keychain notary profile |
+| Developer ID 签名、公证、DMG | 待外部验收 | 本地 QA 链路已真实生成并校验 DMG，只读挂载后从镜像内启动 App 并正常退出；正式 `scripts/release-mac.sh` 已实现证书预检、Hardened Runtime 与安全时间戳验证、DMG、公证、完整 notary log 零问题校验、staple、Gatekeeper 和 SHA-256；`macos-release.yml` 又提供仅手动触发、临时 Keychain、失败必清理和只读仓库权限的远端发布路径 | 当前机器 `security find-identity` 返回 0 个有效身份，仓库无 remote 且尚未配置五项发布 secrets；需要真实 Developer ID / Notary 凭据后执行一次 Apple 验收 |
 
 ## 大型项目修复
 

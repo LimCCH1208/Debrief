@@ -83,6 +83,45 @@ def test_macos_ci_builds_and_verifies_an_arm64_bundle() -> None:
     assert "debrief-0.1.0" not in source
 
 
+def test_signed_release_workflow_is_manual_and_keeps_credentials_isolated() -> None:
+    source = (ROOT / ".github" / "workflows" / "macos-release.yml").read_text(
+        encoding="utf-8"
+    )
+
+    for gate in (
+        "workflow_dispatch:",
+        "runs-on: macos-14",
+        "permissions:\n  contents: read",
+        "DEBRIEF_DEVELOPER_ID_P12_BASE64",
+        "DEBRIEF_NOTARY_KEY_BASE64",
+        "security create-keychain",
+        "security import",
+        "security set-key-partition-list",
+        "notarytool store-credentials",
+        "scripts/release-mac.sh",
+        "actions/upload-artifact@v4",
+        "if-no-files-found: error",
+        "if: always()",
+        "security delete-keychain",
+    ):
+        assert gate in source
+    assert "pull_request:" not in source
+    assert "push:" not in source
+    assert "contents: write" not in source
+    assert "DEBRIEF_DEVELOPER_ID_P12_PASSWORD }}" in source
+    assert "echo $DEVELOPER_ID_P12_PASSWORD" not in source
+
+
+def test_unsigned_pr_ci_does_not_reference_release_secrets() -> None:
+    source = (ROOT / ".github" / "workflows" / "macos-ci.yml").read_text(
+        encoding="utf-8"
+    )
+
+    assert "secrets." not in source
+    assert "security import" not in source
+    assert "notarytool" not in source
+
+
 def test_runtime_version_matches_release_metadata() -> None:
     metadata = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     main_source = (ROOT / "src" / "debrief" / "__main__.py").read_text(encoding="utf-8")
