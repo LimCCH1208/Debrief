@@ -44,8 +44,25 @@ litellm_datas = [
     ),
 ]
 litellm_binaries = []
+
+_LITELLM_DYNAMIC_COLLECTION_EXCLUDES = (
+    "litellm.proxy",
+    "litellm.integrations",
+    "litellm.experimental_mcp_client",
+    "litellm.a2a_protocol",
+    "litellm.llms.anthropic.chat.guardrail_translation",
+)
+
+
+def _is_litellm_client_module(name: str) -> bool:
+    return not any(
+        name == prefix or name.startswith(f"{prefix}.")
+        for prefix in _LITELLM_DYNAMIC_COLLECTION_EXCLUDES
+    )
+
+
 litellm_hiddenimports = [
-    *collect_submodules("litellm"),
+    *collect_submodules("litellm", filter=_is_litellm_client_module),
     "litellm.litellm_core_utils.tokenizers",
 ]
 loguru_datas, loguru_binaries, loguru_hiddenimports = [], [], []

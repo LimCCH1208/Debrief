@@ -34,6 +34,18 @@ def test_macos_bundle_excludes_qt_developer_apps() -> None:
     assert '"containers" / "endpoints.json"' in spec
     assert '"litellm/litellm_core_utils/tokenizers"' in spec
     assert '"litellm.litellm_core_utils.tokenizers"' in spec
+    assert "def _is_litellm_client_module" in spec
+    assert "_LITELLM_DYNAMIC_COLLECTION_EXCLUDES" in spec
+    for unused_prefix in (
+        "litellm.proxy",
+        "litellm.integrations",
+        "litellm.experimental_mcp_client",
+        "litellm.a2a_protocol",
+        "litellm.llms.anthropic.chat.guardrail_translation",
+    ):
+        assert f'"{unused_prefix}"' in spec
+    assert 'name.startswith(f"{prefix}.")' in spec
+    assert 'collect_submodules("litellm", filter=_is_litellm_client_module)' in spec
     assert 'collect_all("litellm")' not in spec
     assert 'collect_all("pygments")' not in spec
 
