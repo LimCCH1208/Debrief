@@ -334,7 +334,7 @@ def test_chat_panel_thinking_uses_replay_signal(monkeypatch) -> None:
 def test_stream_worker_emits_backend_lifecycle_progress() -> None:
     from debrief.ui.chat_panel import StreamWorker
 
-    async def build_stream():
+    async def build_stream(_retry_callback):
         yield "a" * 60
         yield "b" * 60
 
@@ -362,6 +362,53 @@ def test_stream_worker_emits_backend_lifecycle_progress() -> None:
     assert finished == ["a" * 60 + "b" * 60]
 
 
+def test_stream_worker_exposes_model_retry_as_backend_progress() -> None:
+    from debrief.ui.chat_panel import StreamWorker
+
+    async def build_stream(retry_callback):
+        retry_callback({
+            "model": "anthropic/claude-opus-4-6",
+            "next_attempt": 2,
+            "max_attempts": 3,
+            "delay_seconds": 0.6,
+            "kind": "rate_limit",
+        })
+        yield "recovered"
+
+    worker = StreamWorker(build_stream, model="anthropic/claude-opus-4-6")
+    events: list[dict] = []
+    worker.progress.connect(events.append)
+
+    worker.run()
+
+    reconnect = next(event for event in events if event.get("retry"))
+    assert reconnect["active_index"] == 1
+    assert reconnect["title"] == "正在重新连接 Claude Opus 4.6"
+    assert reconnect["message"] == "请求较多，0.6 秒后进行第 2/3 次连接。"
+    assert reconnect["queue"][1]["state"] == "active"
+
+
+def test_stream_worker_returns_actionable_error_without_traceback() -> None:
+    from debrief.ui.chat_panel import StreamWorker
+
+    class _AuthError(RuntimeError):
+        status_code = 401
+
+    async def build_stream(_retry_callback):
+        raise _AuthError("request headers contained a secret")
+        yield "never"
+
+    worker = StreamWorker(build_stream, model="openai/gpt-5")
+    failures: list[str] = []
+    worker.failed.connect(failures.append)
+
+    worker.run()
+
+    assert failures == ["模型凭据未通过验证，请在“选择大模型”中检查 API Key。"]
+    assert "Traceback" not in failures[0]
+    assert "secret" not in failures[0]
+
+
 def test_stream_worker_cancels_blocked_async_stream() -> None:
     from PySide6.QtCore import QCoreApplication, QThread, Qt
 
@@ -369,7 +416,7 @@ def test_stream_worker_cancels_blocked_async_stream() -> None:
 
     app = QCoreApplication.instance() or QCoreApplication([])
 
-    async def build_stream():
+    async def build_stream(_retry_callback):
         await asyncio.sleep(60)
         yield "never"
 

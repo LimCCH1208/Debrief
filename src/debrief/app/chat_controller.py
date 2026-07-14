@@ -160,8 +160,8 @@ class ChatController:
 
         router = mw._router
 
-        def build_stream():
-            return router.ask_with_messages(messages)
+        def build_stream(retry_callback):
+            return router.ask_with_messages(messages, retry_callback=retry_callback)
 
         mw._chat_panel.start_stream(build_stream, model=router.config.model)
 
@@ -205,10 +205,10 @@ class ChatController:
 
         router = mw._router
 
-        def build_stream():
-            return router.ask_with_messages(messages)
+        def build_stream(retry_callback):
+            return router.ask_with_messages(messages, retry_callback=retry_callback)
 
-        worker = StreamWorker(build_stream)
+        worker = StreamWorker(build_stream, model=router.config.model)
         thread = QThread()
         worker.moveToThread(thread)
         worker.chunk.connect(on_chunk)

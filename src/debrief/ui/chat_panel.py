@@ -3,9 +3,10 @@ from __future__ import annotations
 
 import asyncio
 import math
-import traceback
 from threading import Event
-from typing import Callable
+from typing import AsyncIterator, Callable
+
+from loguru import logger
 
 from PySide6.QtCore import QEvent, QPointF, QRectF, QObject, QSize, Qt, QThread, QTimer, Signal
 from PySide6.QtGui import (
@@ -31,6 +32,33 @@ from .visual_helpers import (
 )
 
 
+StreamRetryCallback = Callable[[dict], None]
+StreamBuilder = Callable[[StreamRetryCallback], AsyncIterator[str]]
+
+
+def _stream_error_status(exc: BaseException) -> int | None:
+    status = getattr(exc, "status_code", None)
+    if status is None:
+        status = getattr(getattr(exc, "response", None), "status_code", None)
+    try:
+        return int(status) if status is not None else None
+    except (TypeError, ValueError):
+        return None
+
+
+def _friendly_stream_error(exc: BaseException) -> str:
+    status = _stream_error_status(exc)
+    if status in {401, 403}:
+        return "模型凭据未通过验证，请在“选择大模型”中检查 API Key。"
+    if status == 429:
+        return "模型服务当前请求较多，自动重试后仍未恢复。当前代码上下文已保留。"
+    if isinstance(exc, TimeoutError):
+        return "模型响应超时，自动重试后仍未完成。当前代码上下文已保留。"
+    if isinstance(exc, (ConnectionError, OSError)) or status in {408, 500, 502, 503, 504}:
+        return "模型连接暂时不可用，自动重试后仍未恢复。当前代码上下文已保留。"
+    return "模型没有完成这次复盘。当前代码上下文已保留，可以直接重试。"
+
+
 class StreamWorker(QObject):
     """跑一次 LLM 流式调用的 QThread worker。"""
     chunk = Signal(str)
@@ -40,7 +68,7 @@ class StreamWorker(QObject):
 
     _STAGES = ("整理上下文", "连接模型", "接收回复", "完成复盘")
 
-    def __init__(self, build_stream: Callable, model: str = ""):
+    def __init__(self, build_stream: StreamBuilder, model: str = ""):
         super().__init__()
         self._build = build_stream
         self._model = str(model or "").strip()
@@ -60,7 +88,13 @@ class StreamWorker(QObject):
             except RuntimeError:
                 pass
 
-    def _emit_progress(self, active_index: int, *, error: bool = False) -> None:
+    def _emit_progress(
+        self,
+        active_index: int,
+        *,
+        error: bool = False,
+        retry_event: dict | None = None,
+    ) -> None:
         active_index = max(0, min(len(self._STAGES) - 1, int(active_index)))
         queue = []
         for index, label in enumerate(self._STAGES):
@@ -78,23 +112,41 @@ class StreamWorker(QObject):
         title = self._STAGES[active_index]
         display_model = model_display_name(self._model)
         message = f"{display_model} 流式连接中"
-        if active_index == 2:
+        if retry_event is not None:
+            reason_labels = {
+                "rate_limit": "请求较多",
+                "timeout": "响应超时",
+                "connection": "连接中断",
+                "service_unavailable": "服务暂不可用",
+            }
+            reason = reason_labels.get(str(retry_event.get("kind") or ""), "连接波动")
+            delay = float(retry_event.get("delay_seconds") or 0)
+            next_attempt = int(retry_event.get("next_attempt") or 1)
+            max_attempts = int(retry_event.get("max_attempts") or next_attempt)
+            wait_text = f"{delay:g} 秒后" if delay else "立即"
+            title = f"正在重新连接 {display_model}"
+            message = f"{reason}，{wait_text}进行第 {next_attempt}/{max_attempts} 次连接。"
+        elif active_index == 2:
             message = f"已接收 {self._chars} 字符"
         elif active_index == 3:
             message = f"回复完成，共 {self._chars} 字符"
         elif error:
             message = f"{display_model} 连接中断"
-        self.progress.emit(
-            {
-                "task": "chat_replay",
-                "active_index": active_index,
-                "title": title,
-                "message": message,
-                "chars": self._chars,
-                "model": self._model,
-                "queue": queue,
-            }
-        )
+        event = {
+            "task": "chat_replay",
+            "active_index": active_index,
+            "title": title,
+            "message": message,
+            "chars": self._chars,
+            "model": self._model,
+            "queue": queue,
+        }
+        if retry_event is not None:
+            event["retry"] = dict(retry_event)
+        self.progress.emit(event)
+
+    def _report_retry(self, event: dict) -> None:
+        self._emit_progress(1, retry_event=event)
 
     def run(self) -> None:
         loop = asyncio.new_event_loop()
@@ -111,9 +163,14 @@ class StreamWorker(QObject):
             self.finished.emit(text)
         except asyncio.CancelledError:
             self.failed.emit("复盘已取消")
-        except Exception:
+        except Exception as exc:
             self._emit_progress(2 if self._chars else 1, error=True)
-            self.failed.emit(traceback.format_exc())
+            logger.error(
+                "LLM stream failed: type={} status={}",
+                type(exc).__name__,
+                _stream_error_status(exc),
+            )
+            self.failed.emit(_friendly_stream_error(exc))
         finally:
             self._task = None
             try:
@@ -129,7 +186,7 @@ class StreamWorker(QObject):
     async def _consume(self) -> str:
         out: list[str] = []
         self._emit_progress(1)
-        async for chunk in self._build():
+        async for chunk in self._build(self._report_retry):
             out.append(chunk)
             self._chars += len(chunk)
             if self._reported_chars == 0 or self._chars - self._reported_chars >= 96:
@@ -2412,8 +2469,8 @@ class ChatPanel(QWidget):
         self._stream_mode = mode
 
     # ---------- 启动 worker ----------
-    def start_stream(self, build_stream: Callable, *, model: str = "") -> None:
-        """启动后台流式调用。build_stream() 必须返回 async generator。"""
+    def start_stream(self, build_stream: StreamBuilder, *, model: str = "") -> None:
+        """启动后台流式调用。build_stream(retry_callback) 返回 async generator。"""
         if self._thread is not None:
             return  # 简化：一次只跑一个
         self.append_assistant_start()
