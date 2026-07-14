@@ -76,7 +76,7 @@ def test_onboarding_tooltip_uses_replay_route_progress(monkeypatch, tmp_path) ->
         assert not hasattr(overlay, "set_animation_phase")
         assert not hasattr(tooltip, "set_animation_phase")
         assert all(
-            button.minimumHeight() == 110
+            button.minimumHeight() == 126
             for button in tooltip._teacher_selector._buttons.values()
         )
 
@@ -196,6 +196,8 @@ def test_onboarding_skip_uses_exit_command(monkeypatch, tmp_path) -> None:
 def test_onboarding_teacher_choice_persists_before_route_steps(monkeypatch, tmp_path) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     monkeypatch.setenv("APPDATA", str(tmp_path))
+    from PySide6.QtCore import QRect, Qt
+    from PySide6.QtGui import QFontMetrics
     from PySide6.QtWidgets import QApplication, QWidget
 
     from debrief.data.config_store import ConfigManager
@@ -225,6 +227,17 @@ def test_onboarding_teacher_choice_persists_before_route_steps(monkeypatch, tmp_
         assert overlay._tooltip._teacher_selector.isVisible()
         assert not overlay._tooltip._skip_btn.isVisible()
         assert overlay._tooltip._next_btn.text() == "确认导师"
+        for button in overlay._tooltip._teacher_selector._buttons.values():
+            font = button.font()
+            font.setPointSize(12)
+            text_rect = QRect(0, 0, max(1, button.width() - 114), button.height() - 47)
+            bounds = QFontMetrics(font).boundingRect(
+                text_rect,
+                int(Qt.AlignmentFlag.AlignLeft | Qt.TextFlag.TextWordWrap),
+                f"{button.teacher.role}\n{button.teacher.teaching_style}",
+            )
+            assert button.height() >= 126
+            assert bounds.height() <= text_rect.height()
         overlay._tooltip._teacher_selector.select("rowan")
         overlay._on_next()
         app.processEvents()

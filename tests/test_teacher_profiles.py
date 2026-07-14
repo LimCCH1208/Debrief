@@ -68,3 +68,25 @@ def test_teacher_assets_resolve_to_full_resolution_pngs() -> None:
         assert path.exists()
         assert path.suffix == ".png"
         assert path.stat().st_size > 100_000
+
+
+def test_teacher_assets_have_valid_display_p3_profiles_without_png_warnings() -> None:
+    from PySide6.QtCore import qInstallMessageHandler
+    from PySide6.QtGui import QImage
+
+    png_warnings: list[str] = []
+
+    def collect_png_warning(_message_type, _context, message: str) -> None:
+        if "libpng" in message or "iCCP" in message:
+            png_warnings.append(message)
+
+    previous_handler = qInstallMessageHandler(collect_png_warning)
+    try:
+        images = [QImage(str(teacher_asset_path(teacher.id))) for teacher in TEACHERS]
+    finally:
+        qInstallMessageHandler(previous_handler)
+
+    assert all(not image.isNull() for image in images)
+    assert all(image.colorSpace().isValid() for image in images)
+    assert all("Display P3" in image.colorSpace().description() for image in images)
+    assert png_warnings == []

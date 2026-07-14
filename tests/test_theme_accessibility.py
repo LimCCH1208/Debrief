@@ -405,3 +405,8 @@ def test_shell_status_rail_uses_source_floor_language() -> None:
         "border-radius",
     ):
         assert term not in source
+
+
+def test_font_stacks_do_not_include_missing_sf_mono_alias() -> None:
+    assert "SF Mono" not in theme.FONT_MONO
+    assert "SFMono" not in theme.FONT_MONO

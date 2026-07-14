@@ -396,7 +396,7 @@ class _TeacherChoiceButton(QPushButton):
         self._portrait = QPixmap(str(teacher_asset_path(teacher.id)))
         self.setCheckable(True)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.setMinimumHeight(110)
+        self.setMinimumHeight(126)
         self.setAccessibleName(f"选择 {teacher.name} 作为主导师")
         self.setStyleSheet("background: transparent; border: none;")
 
@@ -442,7 +442,12 @@ class _TeacherChoiceButton(QPushButton):
         painter.setFont(font)
         painter.setPen(QColor(theme.FG_DIM))
         painter.drawText(
-            QRectF(rect.left() + 102, rect.top() + 39, rect.width() - 114, 56),
+            QRectF(
+                rect.left() + 102,
+                rect.top() + 39,
+                rect.width() - 114,
+                rect.height() - 47,
+            ),
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop | Qt.TextFlag.TextWordWrap,
             f"{self.teacher.role}\n{self.teacher.teaching_style}",
         )
