@@ -656,7 +656,19 @@ class CurriculumController:
                 logger.exception("show_retry_capped 失败 (静默)")
 
     def on_grade_err(self, lesson_id: str, err: str) -> None:
-        message = f"判分模型连接失败：{err}。当前答案已经保留，可以重新判分。"
+        base_lesson = lesson_id.split("#", 1)[0]
+        try:
+            checkpoint_index = int(lesson_id.split("#", 1)[1]) + 1 if "#" in lesson_id else 1
+        except ValueError:
+            checkpoint_index = 1
+        self._persist_game_state(
+            lesson_id,
+            "predicting",
+            support_level=self._retry_count.get(base_lesson, 0),
+            checkpoint_index=checkpoint_index,
+        )
+        reason = (err or "模型暂时不可用").strip().rstrip("。")
+        message = f"判分暂未完成：{reason}。当前答案已经保留，可以重新判分。"
         if hasattr(self._mw._curriculum_view, "show_grade_failed"):
             self._mw._curriculum_view.show_grade_failed(lesson_id, message)
 

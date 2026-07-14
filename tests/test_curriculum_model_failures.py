@@ -1,0 +1,118 @@
+from __future__ import annotations
+
+import asyncio
+from dataclasses import dataclass
+
+import pytest
+
+
+@dataclass
+class _Config:
+    model: str = "anthropic/claude-opus-4-6"
+
+
+class _HTTPError(RuntimeError):
+    def __init__(self, status_code: int):
+        super().__init__(f"HTTP {status_code}")
+        self.status_code = status_code
+
+
+class _FailingRouter:
+    def __init__(self, error: BaseException):
+        self.config = _Config()
+        self.error = error
+        self.calls = 0
+
+    async def ask_with_messages(self, *_args, **_kwargs):
+        self.calls += 1
+        raise self.error
+        yield "never"
+
+
+class _StreamingRouter:
+    def __init__(self, chunks: list[str]):
+        self.config = _Config()
+        self.chunks = chunks
+        self.calls = 0
+
+    async def ask_with_messages(self, *_args, **_kwargs):
+        self.calls += 1
+        for chunk in self.chunks:
+            yield chunk
+
+
+@pytest.mark.parametrize(
+    ("error", "message", "kind"),
+    [
+        (_HTTPError(401), "API Key 无效", "authentication"),
+        (_HTTPError(429), "请求较多", "rate_limit"),
+        (TimeoutError("secret transport details"), "响应超时", "timeout"),
+    ],
+)
+def test_skeleton_transport_failure_does_not_enter_json_repair(
+    tmp_path, error: BaseException, message: str, kind: str,
+) -> None:
+    from debrief.engine.curriculum_planner import CurriculumModelError, generate_skeleton
+
+    project = tmp_path / "project"
+    project.mkdir()
+    (project / "app.py").write_text("print('hello')\n", encoding="utf-8")
+    router = _FailingRouter(error)
+
+    with pytest.raises(CurriculumModelError, match=message) as captured:
+        asyncio.run(
+            generate_skeleton(
+                router,
+                project_id=1,
+                project_path=str(project),
+                concepts=[{"name": "print", "kind": "call"}],
+            )
+        )
+
+    assert captured.value.kind == kind
+    assert router.calls == 1
+    assert "secret transport details" not in str(captured.value)
+
+
+def test_grade_transport_failure_is_not_returned_as_wrong() -> None:
+    from debrief.engine.curriculum_planner import (
+        CurriculumModelError,
+        Exercise,
+        grade_exercise,
+    )
+
+    router = _FailingRouter(_HTTPError(503))
+
+    with pytest.raises(CurriculumModelError, match="连接暂时不可用") as captured:
+        asyncio.run(
+            grade_exercise(
+                router,
+                Exercise(intro="输出是什么", expected_output="1"),
+                "2",
+            )
+        )
+
+    assert captured.value.kind == "connection"
+    assert router.calls == 1
+
+
+def test_grade_invalid_json_is_retryable_instead_of_wrong() -> None:
+    from debrief.engine.curriculum_planner import (
+        CurriculumModelError,
+        Exercise,
+        grade_exercise,
+    )
+
+    router = _StreamingRouter(["not json"])
+
+    with pytest.raises(CurriculumModelError, match="返回格式不完整") as captured:
+        asyncio.run(
+            grade_exercise(
+                router,
+                Exercise(intro="输出是什么", expected_output="1"),
+                "2",
+            )
+        )
+
+    assert captured.value.kind == "invalid_response"
+    assert router.calls == 1

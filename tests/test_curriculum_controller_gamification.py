@@ -476,13 +476,25 @@ def test_grade_transport_error_is_retryable_and_not_recorded_as_wrong() -> None:
     from debrief.app.curriculum_controller import CurriculumController
 
     mw = _DummyMainWindow(home_widget=None)
-    CurriculumController(mw).on_grade_err("lesson-1#0", "timeout")
+    controller = CurriculumController(mw)
+    states: list[tuple[str, str, dict]] = []
+    controller._persist_game_state = lambda lesson, state, **kwargs: states.append(
+        (lesson, state, kwargs)
+    )
+    controller.on_grade_err("lesson-1#0", "timeout")
 
     assert mw._curriculum_view.applied == []
+    assert states == [
+        (
+            "lesson-1#0",
+            "predicting",
+            {"support_level": 0, "checkpoint_index": 1},
+        )
+    ]
     assert mw._curriculum_view.grade_failures == [
         (
             "lesson-1#0",
-            "判分模型连接失败：timeout。当前答案已经保留，可以重新判分。",
+            "判分暂未完成：timeout。当前答案已经保留，可以重新判分。",
         )
     ]
 

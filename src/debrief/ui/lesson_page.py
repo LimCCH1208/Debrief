@@ -1409,7 +1409,7 @@ class _AnswerSourceSlot(QFrame):
         descriptions = {
             "ready": "等待输入答案并提交验证",
             "grading": "答案正在和预期输出对齐验证",
-            "error": "判分连接中断，答案仍可重新提交",
+            "error": "判分暂未完成，答案仍可重新提交",
             "correct": "答案已通过验证",
             "partial": "答案接近，需要查看反馈",
             "wrong": "答案需要修复并查看反馈",
@@ -1964,14 +1964,14 @@ class PredictOutputWidget(_SourceFieldFrame):
             gi.setParent(None)
             gi.deleteLater()
             self._grade_indicator = None
-        self._grade_node.setText("连接中断")
+        self._grade_node.setText("待重试")
         self._grade_node.setStyleSheet(self._status_node_qss(theme.DEBT_RISK))
         if self._answer_slot is not None:
             self._answer_slot.set_state("error")
         safe_message = html.escape((message or "判分模型暂时不可用，当前答案已经保留。").strip())
         self._last_feedback_html = (
-            f"<div style='color:{theme.FG_DIM}; font-size:12px;'>"
-            f"<b style='color:{theme.DEBT_RISK};'>MODEL LINK / RETRY</b><br><br>"
+            f"<div style='color:{theme.FG_DIM}; font-size:13px; line-height:1.55;'>"
+            f"<b style='color:{theme.DEBT_RISK}; font-size:14px;'>判分暂未完成</b><br><br>"
             f"{safe_message}</div>"
         )
         self._feedback_view.setHtml(self._last_feedback_html)

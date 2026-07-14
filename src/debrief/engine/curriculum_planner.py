@@ -226,6 +226,73 @@ _PROGRESS_QUEUE_LABELS = {
 }
 
 
+class CurriculumModelError(RuntimeError):
+    """A recoverable model failure that must not become learning evidence."""
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        stage: str,
+        kind: str,
+        status_code: int | None = None,
+    ) -> None:
+        super().__init__(message)
+        self.stage = stage
+        self.kind = kind
+        self.status_code = status_code
+
+
+def _model_status_code(exc: BaseException) -> int | None:
+    status = getattr(exc, "status_code", None)
+    if status is None:
+        status = getattr(getattr(exc, "response", None), "status_code", None)
+    try:
+        return int(status) if status is not None else None
+    except (TypeError, ValueError):
+        return None
+
+
+def _model_call_error(stage: str, exc: BaseException) -> CurriculumModelError:
+    status = _model_status_code(exc)
+    if status in {401, 403}:
+        message = "API Key 无效，或当前账号没有使用该模型的权限。"
+        kind = "authentication"
+    elif status == 429:
+        message = "模型服务请求较多，自动重试后仍未恢复。"
+        kind = "rate_limit"
+    elif status == 408 or isinstance(exc, TimeoutError):
+        message = "模型响应超时，自动重试后仍未完成。"
+        kind = "timeout"
+    elif status in {500, 502, 503, 504} or isinstance(exc, (ConnectionError, OSError)):
+        message = "模型连接暂时不可用，自动重试后仍未恢复。"
+        kind = "connection"
+    else:
+        message = "模型没有完成这次请求，请稍后重试或切换模型。"
+        kind = "request"
+    logger.error(
+        "curriculum model call failed: stage={} kind={} status={} type={}",
+        stage,
+        kind,
+        status,
+        type(exc).__name__,
+    )
+    return CurriculumModelError(
+        message,
+        stage=stage,
+        kind=kind,
+        status_code=status,
+    )
+
+
+def _invalid_model_response(stage: str, label: str) -> CurriculumModelError:
+    return CurriculumModelError(
+        f"{label}返回格式不完整，请重新尝试。",
+        stage=stage,
+        kind="invalid_response",
+    )
+
+
 def _fast_model_for(router: LLMRouter) -> str:
     """Use the DeepSeek fast lane only when the selected route is DeepSeek."""
     configured = str(router.config.model or "").strip()
@@ -706,9 +773,8 @@ async def _try_skeleton_one(
                     model=model,
                     chars=total_chars,
                 )
-    except Exception as e:
-        logger.exception("skeleton LLM 调用 ({}) 失败: {}", model, e)
-        return None, ""
+    except Exception as exc:
+        raise _model_call_error("skeleton", exc) from exc
     raw = "".join(chunks)
     _emit_progress(
         progress,
@@ -963,8 +1029,7 @@ async def _request_lesson_detail_json(
                     lesson_id=lesson_id,
                 )
     except Exception as exc:
-        logger.exception("generate_lesson_detail LLM 失败: {}", exc)
-        return None, ""
+        raise _model_call_error("lesson_detail", exc) from exc
 
     raw = "".join(chunks)
     _emit_progress(
@@ -1229,9 +1294,8 @@ async def _try_retry_one(
                     chars=total_chars,
                     lesson_id=lesson_id,
                 )
-    except Exception as e:
-        logger.exception("generate_retry_exercise ({}) 失败: {}", model or "default", e)
-        return None, ""
+    except Exception as exc:
+        raise _model_call_error("retry", exc) from exc
     raw = "".join(chunks)
     _emit_progress(
         progress,
@@ -1522,9 +1586,8 @@ async def grade_exercise(
                     model=grade_model,
                     chars=total_chars,
                 )
-    except Exception as e:
-        logger.exception("grade_exercise LLM 失败, 走字符串兜底: {}", e)
-        return ("partial" if ea in ua or ua in ea else "wrong"), "(LLM 判分失败, 仅字符串比对)"
+    except Exception as exc:
+        raise _model_call_error("grade", exc) from exc
 
     raw = "".join(chunks)
     _emit_progress(
@@ -1537,9 +1600,10 @@ async def grade_exercise(
         chars=len(raw),
     )
     data = _extract_json(raw)
-    if not data:
-        return ("partial" if ea in ua or ua in ea else "wrong"), "(判分 JSON 解析失败)"
-    grade = data.get("grade", "wrong")
-    if grade not in ("correct", "partial", "wrong"):
-        grade = "wrong"
-    return grade, data.get("feedback", "")
+    if not isinstance(data, dict):
+        raise _invalid_model_response("grade", "判分模型")
+    grade = str(data.get("grade") or "").strip().lower()
+    feedback = str(data.get("feedback") or "").strip()
+    if grade not in ("correct", "partial", "wrong") or not feedback:
+        raise _invalid_model_response("grade", "判分模型")
+    return grade, feedback

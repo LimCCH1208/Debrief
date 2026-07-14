@@ -146,7 +146,7 @@ def test_grading_failure_restores_answer_and_allows_resubmit(monkeypatch) -> Non
     assert widget._answer_input.text() == "1"
     assert widget._submit_btn.isEnabled()
     assert widget._submit_btn.text() == "重新判分"
-    assert widget._answer_slot.accessibleDescription() == "判分连接中断，答案仍可重新提交"
+    assert widget._answer_slot.accessibleDescription() == "判分暂未完成，答案仍可重新提交"
     assert "网络超时" in widget._feedback_view.toPlainText()
 
     widget._on_submit()

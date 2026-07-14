@@ -572,7 +572,7 @@ def main() -> None:
     grade_retry_widget._on_submit()
     grade_retry_lesson.show_grade_failure(
         f"{spec.id}#0",
-        "判分模型连接失败：请求超时。当前答案已经保留，可以重新判分。",
+        "判分暂未完成：模型响应超时。当前答案已经保留，可以重新判分。",
     )
     grade_retry_lesson.resize(920, 760)
     grade_retry_lesson.show()
