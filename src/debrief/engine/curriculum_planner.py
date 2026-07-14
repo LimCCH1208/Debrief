@@ -283,6 +283,43 @@ def _emit_progress(
         logger.exception("progress callback failed for {}", task)
 
 
+def _retry_progress_callback(
+    progress: ProgressCallback | None,
+    *,
+    task: str,
+    active_index: int,
+    display_model: str,
+    lesson_id: str | None = None,
+) -> ProgressCallback | None:
+    if progress is None:
+        return None
+
+    reason_labels = {
+        "rate_limit": "请求较多",
+        "timeout": "响应超时",
+        "connection": "连接中断",
+        "service_unavailable": "服务暂不可用",
+    }
+
+    def report(event: dict) -> None:
+        reason = reason_labels.get(str(event.get("kind") or ""), "连接波动")
+        delay = float(event.get("delay_seconds") or 0)
+        next_attempt = int(event.get("next_attempt") or 1)
+        max_attempts = int(event.get("max_attempts") or next_attempt)
+        wait_text = f"{delay:g} 秒后" if delay else "立即"
+        _emit_progress(
+            progress,
+            task=task,
+            active_index=active_index,
+            title=f"正在重新连接 {display_model}",
+            message=f"{reason}，{wait_text}进行第 {next_attempt}/{max_attempts} 次连接。",
+            model=str(event.get("model") or ""),
+            lesson_id=lesson_id,
+        )
+
+    return report
+
+
 @dataclass
 class Curriculum:
     project_id: int
@@ -650,6 +687,12 @@ async def _try_skeleton_one(
             temperature=0.5,
             max_tokens=max_tokens,
             json_mode=True,
+            retry_callback=_retry_progress_callback(
+                progress,
+                task="skeleton",
+                active_index=1,
+                display_model=display_model,
+            ),
         ):
             chunks.append(c)
             total_chars += len(c or "")
@@ -898,6 +941,13 @@ async def _request_lesson_detail_json(
             temperature=0.5,
             max_tokens=8000,
             json_mode=True,
+            retry_callback=_retry_progress_callback(
+                progress,
+                task="lesson_detail",
+                active_index=1,
+                display_model=display_model,
+                lesson_id=lesson_id,
+            ),
         ):
             chunks.append(chunk)
             total_chars += len(chunk or "")
@@ -1157,6 +1207,13 @@ async def _try_retry_one(
             kwargs["model"] = model
         async for c in router.ask_with_messages(
             [{"role": "user", "content": prompt}],
+            retry_callback=_retry_progress_callback(
+                progress,
+                task="retry",
+                active_index=1,
+                display_model=display_model,
+                lesson_id=lesson_id,
+            ),
             **kwargs,
         ):
             chunks.append(c)
@@ -1446,6 +1503,12 @@ async def grade_exercise(
             temperature=0.2,
             max_tokens=2000,
             json_mode=True,
+            retry_callback=_retry_progress_callback(
+                progress,
+                task="grade",
+                active_index=1,
+                display_model=display_model,
+            ),
         ):
             chunks.append(c)
             total_chars += len(c or "")

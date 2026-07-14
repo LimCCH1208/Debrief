@@ -64,6 +64,56 @@ def test_generate_skeleton_emits_backend_progress(tmp_path, monkeypatch) -> None
     }
 
 
+def test_generate_skeleton_exposes_router_reconnect_in_backend_progress(
+    tmp_path, monkeypatch,
+) -> None:
+    monkeypatch.setenv("APPDATA", str(tmp_path / "appdata"))
+    project = tmp_path / "reconnect-lab"
+    project.mkdir()
+    (project / "app.py").write_text("value = 1\n", encoding="utf-8")
+    raw = (
+        '{"lessons":['
+        '{"id":"lesson_01","title":"变量入口","part":1,'
+        '"concept_refs":["variable"],"estimated_minutes":5,"user_code_refs":[]}'
+        "]}"
+    )
+
+    class _ReconnectRouter(_StreamingRouter):
+        async def ask_with_messages(self, *args, **kwargs):
+            callback = kwargs.get("retry_callback")
+            assert callback is not None
+            callback({
+                "model": "deepseek/deepseek-v4-flash",
+                "next_attempt": 2,
+                "max_attempts": 3,
+                "delay_seconds": 0.6,
+                "kind": "rate_limit",
+            })
+            async for chunk in super().ask_with_messages(*args, **kwargs):
+                yield chunk
+
+    router = _ReconnectRouter([raw])
+    events: list[dict] = []
+
+    from debrief.engine.curriculum_planner import generate_skeleton
+
+    curriculum = asyncio.run(
+        generate_skeleton(
+            router,
+            project_id=46,
+            project_path=str(project),
+            concepts=[{"name": "variable", "kind": "syntax"}],
+            progress=events.append,
+        )
+    )
+
+    assert curriculum is not None
+    reconnect = next(event for event in events if event["title"].startswith("正在重新连接"))
+    assert reconnect["title"] == "正在重新连接 DeepSeek V4 Flash"
+    assert reconnect["message"] == "请求较多，0.6 秒后进行第 2/3 次连接。"
+    assert reconnect["queue"][1]["state"] == "active"
+
+
 def test_external_model_route_never_calls_deepseek_fast_model(tmp_path, monkeypatch) -> None:
     monkeypatch.setenv("APPDATA", str(tmp_path / "appdata"))
     project = tmp_path / "claude-lab"

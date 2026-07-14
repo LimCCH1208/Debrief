@@ -10,6 +10,30 @@ import pytest
 from debrief.core.llm_router import LLMConfig, LLMRouter
 
 
+class _Stream:
+    def __init__(self, chunks: list[str], failure: Exception | None = None):
+        self._chunks = chunks
+        self._failure = failure
+        self.closed = False
+
+    async def __aiter__(self):
+        for text in self._chunks:
+            yield SimpleNamespace(
+                choices=[SimpleNamespace(delta=SimpleNamespace(content=text))]
+            )
+        if self._failure is not None:
+            raise self._failure
+
+    async def aclose(self) -> None:
+        self.closed = True
+
+
+class _HTTPError(RuntimeError):
+    def __init__(self, status_code: int):
+        super().__init__(f"HTTP {status_code}")
+        self.status_code = status_code
+
+
 def test_litellm_uses_the_pinned_local_cost_catalog_by_default(monkeypatch) -> None:
     from debrief.core import llm_router
 
@@ -99,3 +123,158 @@ def test_llm_router_never_sends_credentials_to_public_http(monkeypatch) -> None:
     with pytest.raises(RuntimeError, match="必须使用 HTTPS"):
         asyncio.run(consume())
     assert not called
+
+
+@pytest.mark.parametrize(
+    ("status_code", "failure_kind"),
+    [(429, "rate_limit"), (503, "service_unavailable")],
+)
+def test_llm_router_retries_transient_failure_on_same_model_before_first_token(
+    monkeypatch, status_code: int, failure_kind: str,
+) -> None:
+    calls: list[dict] = []
+    stream = _Stream(["ok"])
+
+    async def fake_completion(**kwargs):
+        calls.append(kwargs)
+        if len(calls) == 1:
+            raise _HTTPError(status_code)
+        return stream
+
+    monkeypatch.setenv("DEBRIEF_LLM_MAX_ATTEMPTS", "3")
+    monkeypatch.setenv("DEBRIEF_LLM_RETRY_BASE_SECONDS", "0")
+    monkeypatch.setattr(
+        "debrief.core.llm_router._get_litellm",
+        lambda: SimpleNamespace(acompletion=fake_completion),
+    )
+    router = LLMRouter(LLMConfig(model="openai/selected", api_key="secret"))
+    events: list[dict] = []
+
+    async def consume() -> str:
+        return "".join([
+            chunk
+            async for chunk in router.ask_with_messages(
+                [{"role": "user", "content": "hello"}],
+                retry_callback=events.append,
+            )
+        ])
+
+    assert asyncio.run(consume()) == "ok"
+    assert [call["model"] for call in calls] == ["openai/selected", "openai/selected"]
+    assert events == [{
+        "model": "openai/selected",
+        "attempt": 1,
+        "next_attempt": 2,
+        "max_attempts": 3,
+        "delay_seconds": 0.0,
+        "kind": failure_kind,
+        "status_code": status_code,
+    }]
+    assert stream.closed
+
+
+def test_llm_router_recovers_from_timeout_before_first_token(monkeypatch) -> None:
+    calls = 0
+
+    async def fake_completion(**_kwargs):
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            await asyncio.sleep(0.03)
+        return _Stream(["recovered"])
+
+    monkeypatch.setenv("DEBRIEF_LLM_TIMEOUT", "0.01")
+    monkeypatch.setenv("DEBRIEF_LLM_RETRY_BASE_SECONDS", "0")
+    monkeypatch.setattr(
+        "debrief.core.llm_router._get_litellm",
+        lambda: SimpleNamespace(acompletion=fake_completion),
+    )
+    router = LLMRouter(LLMConfig(model="openai/selected", api_key="secret"))
+
+    async def consume() -> str:
+        return "".join([
+            chunk
+            async for chunk in router.ask_with_messages(
+                [{"role": "user", "content": "hello"}],
+            )
+        ])
+
+    assert asyncio.run(consume()) == "recovered"
+    assert calls == 2
+
+
+def test_llm_router_does_not_retry_auth_failure(monkeypatch) -> None:
+    calls = 0
+
+    async def fake_completion(**_kwargs):
+        nonlocal calls
+        calls += 1
+        raise _HTTPError(401)
+
+    monkeypatch.setenv("DEBRIEF_LLM_RETRY_BASE_SECONDS", "0")
+    monkeypatch.setattr(
+        "debrief.core.llm_router._get_litellm",
+        lambda: SimpleNamespace(acompletion=fake_completion),
+    )
+    router = LLMRouter(LLMConfig(model="openai/selected", api_key="secret"))
+
+    async def consume() -> None:
+        async for _ in router.ask_with_messages([{"role": "user", "content": "hello"}]):
+            pass
+
+    with pytest.raises(_HTTPError, match="401"):
+        asyncio.run(consume())
+    assert calls == 1
+
+
+def test_llm_router_does_not_retry_after_partial_stream(monkeypatch) -> None:
+    calls = 0
+    stream = _Stream(["partial"], _HTTPError(503))
+
+    async def fake_completion(**_kwargs):
+        nonlocal calls
+        calls += 1
+        return stream
+
+    monkeypatch.setenv("DEBRIEF_LLM_RETRY_BASE_SECONDS", "0")
+    monkeypatch.setattr(
+        "debrief.core.llm_router._get_litellm",
+        lambda: SimpleNamespace(acompletion=fake_completion),
+    )
+    router = LLMRouter(LLMConfig(model="openai/selected", api_key="secret"))
+    chunks: list[str] = []
+
+    async def consume() -> None:
+        async for chunk in router.ask_with_messages([{"role": "user", "content": "hello"}]):
+            chunks.append(chunk)
+
+    with pytest.raises(_HTTPError, match="503"):
+        asyncio.run(consume())
+    assert chunks == ["partial"]
+    assert calls == 1
+    assert stream.closed
+
+
+def test_llm_router_stops_after_configured_attempt_limit(monkeypatch) -> None:
+    calls = 0
+
+    async def fake_completion(**_kwargs):
+        nonlocal calls
+        calls += 1
+        raise ConnectionError("offline")
+
+    monkeypatch.setenv("DEBRIEF_LLM_MAX_ATTEMPTS", "2")
+    monkeypatch.setenv("DEBRIEF_LLM_RETRY_BASE_SECONDS", "0")
+    monkeypatch.setattr(
+        "debrief.core.llm_router._get_litellm",
+        lambda: SimpleNamespace(acompletion=fake_completion),
+    )
+    router = LLMRouter(LLMConfig(model="openai/selected", api_key="secret"))
+
+    async def consume() -> None:
+        async for _ in router.ask_with_messages([{"role": "user", "content": "hello"}]):
+            pass
+
+    with pytest.raises(ConnectionError, match="offline"):
+        asyncio.run(consume())
+    assert calls == 2

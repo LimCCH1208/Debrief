@@ -12,7 +12,7 @@ import asyncio
 import os
 from dataclasses import dataclass
 from types import ModuleType
-from typing import AsyncIterator
+from typing import AsyncIterator, Callable
 
 from loguru import logger
 
@@ -20,6 +20,16 @@ from .model_catalog import validate_api_base
 
 
 _LITELLM: ModuleType | None = None
+RetryCallback = Callable[[dict], None]
+
+_TRANSIENT_STATUS_CODES = {408, 409, 425, 429, 500, 502, 503, 504}
+_TRANSIENT_EXCEPTION_NAMES = {
+    "APIConnectionError",
+    "APITimeoutError",
+    "InternalServerError",
+    "RateLimitError",
+    "ServiceUnavailableError",
+}
 
 
 def _get_litellm() -> ModuleType:
@@ -50,6 +60,47 @@ def _get_thinking_extra_body(model: str) -> dict | None:
             }
         }
     }
+
+
+def _bounded_env_int(name: str, default: int, minimum: int, maximum: int) -> int:
+    try:
+        value = int(os.environ.get(name, str(default)))
+    except (TypeError, ValueError):
+        value = default
+    return max(minimum, min(maximum, value))
+
+
+def _bounded_env_float(name: str, default: float, minimum: float, maximum: float) -> float:
+    try:
+        value = float(os.environ.get(name, str(default)))
+    except (TypeError, ValueError):
+        value = default
+    return max(minimum, min(maximum, value))
+
+
+def _exception_status_code(exc: BaseException) -> int | None:
+    status = getattr(exc, "status_code", None)
+    if status is None:
+        status = getattr(getattr(exc, "response", None), "status_code", None)
+    try:
+        return int(status) if status is not None else None
+    except (TypeError, ValueError):
+        return None
+
+
+def _transient_failure_kind(exc: BaseException) -> str | None:
+    status = _exception_status_code(exc)
+    if status is not None:
+        if status == 429:
+            return "rate_limit"
+        if status in _TRANSIENT_STATUS_CODES:
+            return "service_unavailable"
+        return None
+    if isinstance(exc, (TimeoutError, ConnectionError, OSError)):
+        return "timeout" if isinstance(exc, TimeoutError) else "connection"
+    if type(exc).__name__ in _TRANSIENT_EXCEPTION_NAMES:
+        return "connection"
+    return None
 
 
 @dataclass
@@ -94,12 +145,15 @@ class LLMRouter:
         temperature: float | None = None,
         max_tokens: int | None = None,
         json_mode: bool = False,
+        retry_callback: RetryCallback | None = None,
     ) -> AsyncIterator[str]:
-        """流式 yield 增量文本。失败 raise 让 caller 处理重试。
+        """流式 yield 增量文本，并在首个字符前恢复短暂连接故障。
 
         temperature / max_tokens 缺省走 self.config; 调用方有特殊需求时 (如 tagline
         需要更高 temp 避免 stream 提前结束) 可以单独覆盖.
         json_mode=True 时强制 LLM 出 JSON (DeepSeek/OpenAI 兼容的 response_format).
+
+        重试始终保持原 provider/model。流一旦输出过字符就不再重试，避免重复内容。
         """
         kwargs: dict = {
             "model": model or self.config.model,
@@ -120,19 +174,68 @@ class LLMRouter:
             kwargs["extra_body"] = extra
 
         timeout_s = float(kwargs["timeout"])
-        response = None
-        try:
-            litellm = _get_litellm()
-            async with asyncio.timeout(timeout_s):
-                response = await litellm.acompletion(**kwargs)
-                async for chunk in response:
+        max_attempts = _bounded_env_int("DEBRIEF_LLM_MAX_ATTEMPTS", 3, 1, 5)
+        retry_base_s = _bounded_env_float("DEBRIEF_LLM_RETRY_BASE_SECONDS", 0.6, 0.0, 5.0)
+        attempt = 1
+
+        while True:
+            response = None
+            emitted_content = False
+            failure: Exception | None = None
+            try:
+                litellm = _get_litellm()
+                async with asyncio.timeout(timeout_s):
+                    response = await litellm.acompletion(**kwargs)
+                    async for chunk in response:
+                        try:
+                            delta = chunk.choices[0].delta.content
+                        except (AttributeError, IndexError):
+                            delta = None
+                        if delta:
+                            emitted_content = True
+                            yield delta
+            except asyncio.CancelledError:
+                raise
+            except Exception as exc:
+                failure = exc
+            finally:
+                close = getattr(response, "aclose", None)
+                if callable(close):
                     try:
-                        delta = chunk.choices[0].delta.content
-                    except (AttributeError, IndexError):
-                        delta = None
-                    if delta:
-                        yield delta
-        finally:
-            close = getattr(response, "aclose", None)
-            if callable(close):
-                await close()
+                        await close()
+                    except Exception as exc:
+                        logger.warning("关闭 LLM 流失败: {}", exc)
+
+            if failure is None:
+                return
+
+            failure_kind = _transient_failure_kind(failure)
+            if emitted_content or failure_kind is None or attempt >= max_attempts:
+                raise failure
+
+            delay_s = min(4.0, retry_base_s * (2 ** (attempt - 1)))
+            event = {
+                "model": kwargs["model"],
+                "attempt": attempt,
+                "next_attempt": attempt + 1,
+                "max_attempts": max_attempts,
+                "delay_seconds": delay_s,
+                "kind": failure_kind,
+                "status_code": _exception_status_code(failure),
+            }
+            logger.warning(
+                "LLM 瞬时故障，保持 model={} 并重试 {}/{}: kind={} status={}",
+                kwargs["model"],
+                attempt + 1,
+                max_attempts,
+                failure_kind,
+                event["status_code"],
+            )
+            if retry_callback is not None:
+                try:
+                    retry_callback(event)
+                except Exception:
+                    logger.exception("LLM retry callback failed")
+            attempt += 1
+            if delay_s:
+                await asyncio.sleep(delay_s)
