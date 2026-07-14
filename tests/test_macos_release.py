@@ -280,11 +280,21 @@ def test_local_qa_package_is_explicitly_not_a_release() -> None:
         "packaged app data directory is not private",
         "packaged app database directory is not private",
         "packaged app database file is not private",
+        "qa-install-smoke",
+        "installed app build number does not match the QA package",
+        "installed app did not initialize its database",
+        "reinstall did not preserve isolated user data",
+        "reinstall changed the existing user database",
+        "reinstalled app database file is not private",
+        "installed app wrote a crash log during launch validation",
         "shasum -a 256",
     ):
         assert check in source
     assert '"signature": "ad-hoc"' in source
     assert '"notarized": false' in source
+    assert '"installed_launches": 2' in source
+    assert '"installed_data_preserved": true' in source
+    assert '"installed_database_preserved": true' in source
     assert "LOCAL QA BUILD ONLY" in source
     assert "notarytool" not in source
 

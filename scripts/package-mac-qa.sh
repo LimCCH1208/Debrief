@@ -9,6 +9,10 @@ QA_DIR="$PWD/dist/qa"
 STAGING_DIR="$PWD/build/qa-dmg"
 VERSION="$(awk -F '"' '/^version = / { print $2; exit }' pyproject.toml)"
 MOUNT_DIR="$PWD/build/qa-dmg-mount"
+INSTALL_ROOT="$PWD/build/qa-install-smoke"
+INSTALL_APP="$INSTALL_ROOT/Applications/debrief.app"
+INSTALL_DATA="$INSTALL_ROOT/user-data"
+INSTALL_MARKER="$INSTALL_DATA/install-persistence.marker"
 
 fail() {
   printf 'qa package error: %s\n' "$1" >&2
@@ -97,12 +101,48 @@ QT_QPA_PLATFORM=offscreen \
   || fail "packaged app database directory is not private"
 [[ "$(stat -f '%Lp' "$PWD/build/qa-dmg-smoke/temp/debrief.db")" == "600" ]] \
   || fail "packaged app database file is not private"
+
+rm -rf "$INSTALL_ROOT"
+mkdir -p "$INSTALL_ROOT/Applications"
+ditto "$MOUNT_DIR/debrief.app" "$INSTALL_APP"
+codesign --verify --deep --strict "$INSTALL_APP"
+[[ "$(plutil -extract CFBundleVersion raw "$INSTALL_APP/Contents/Info.plist")" == "$BUILD_NUMBER" ]] \
+  || fail "installed app build number does not match the QA package"
+DEBRIEF_DATA_DIR="$INSTALL_DATA" \
+DEBRIEF_REDUCE_MOTION=1 \
+DEBRIEF_SMOKE_EXIT_MS=1200 \
+QT_QPA_PLATFORM=offscreen \
+"$INSTALL_APP/Contents/MacOS/debrief"
+[[ -f "$INSTALL_DATA/temp/debrief.db" ]] \
+  || fail "installed app did not initialize its database"
+FIRST_DB_SHA256="$(shasum -a 256 "$INSTALL_DATA/temp/debrief.db" | awk '{print $1}')"
+printf 'build=%s\n' "$BUILD_NUMBER" > "$INSTALL_MARKER"
+chmod 600 "$INSTALL_MARKER"
+
+rm -rf "$INSTALL_APP"
+ditto "$MOUNT_DIR/debrief.app" "$INSTALL_APP"
+codesign --verify --deep --strict "$INSTALL_APP"
+DEBRIEF_DATA_DIR="$INSTALL_DATA" \
+DEBRIEF_REDUCE_MOTION=1 \
+DEBRIEF_SMOKE_EXIT_MS=1200 \
+QT_QPA_PLATFORM=offscreen \
+"$INSTALL_APP/Contents/MacOS/debrief"
+[[ "$(cat "$INSTALL_MARKER")" == "build=$BUILD_NUMBER" ]] \
+  || fail "reinstall did not preserve isolated user data"
+[[ "$(shasum -a 256 "$INSTALL_DATA/temp/debrief.db" | awk '{print $1}')" == "$FIRST_DB_SHA256" ]] \
+  || fail "reinstall changed the existing user database"
+[[ "$(stat -f '%Lp' "$INSTALL_DATA")" == "700" ]] \
+  || fail "installed app data directory is not private"
+[[ "$(stat -f '%Lp' "$INSTALL_DATA/temp/debrief.db")" == "600" ]] \
+  || fail "reinstalled app database file is not private"
+[[ ! -e "$INSTALL_DATA/crash.log" ]] \
+  || fail "installed app wrote a crash log during launch validation"
 cleanup_mount
 trap - EXIT
 
 shasum -a 256 "$DMG" > "$CHECKSUM"
 SHA256="$(awk '{print $1}' "$CHECKSUM")"
-printf '{\n  "product": "debrief",\n  "version": "%s",\n  "build": "%s",\n  "arch": "arm64",\n  "bundle_id": "ai.debrief.app",\n  "signature": "ad-hoc",\n  "notarized": false,\n  "sha256": "%s"\n}\n' \
+printf '{\n  "product": "debrief",\n  "version": "%s",\n  "build": "%s",\n  "arch": "arm64",\n  "bundle_id": "ai.debrief.app",\n  "signature": "ad-hoc",\n  "notarized": false,\n  "installed_launches": 2,\n  "installed_data_preserved": true,\n  "installed_database_preserved": true,\n  "sha256": "%s"\n}\n' \
   "$VERSION" "$BUILD_NUMBER" "$SHA256" > "$MANIFEST"
 
 printf 'Local QA DMG: %s\nChecksum: %s\nManifest: %s\n' "$DMG" "$CHECKSUM" "$MANIFEST"
