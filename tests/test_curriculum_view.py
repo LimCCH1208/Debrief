@@ -233,6 +233,7 @@ def test_curriculum_emits_part_completion_once_after_last_lesson(monkeypatch) ->
 
 def test_curriculum_sidebar_uses_repair_route_rows(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtCore import Qt
     from PySide6.QtWidgets import QApplication
 
     from debrief.ui import theme
@@ -337,6 +338,15 @@ def test_curriculum_sidebar_uses_repair_route_rows(monkeypatch) -> None:
         assert len(lesson_items) == 3
         assert all(item.sizeHint().height() >= 154 for item in lesson_items)
         assert all(view._sidebar.itemWidget(item) is not None for item in lesson_items)
+        assert lesson_items[1].data(Qt.ItemDataRole.AccessibleTextRole) == (
+            "第 2 关: 从项目入口理解调用路径"
+        )
+        assert "可开始" in lesson_items[1].data(
+            Qt.ItemDataRole.AccessibleDescriptionRole
+        )
+        assert "证据1" in lesson_items[1].data(
+            Qt.ItemDataRole.AccessibleDescriptionRole
+        )
         assert view._sidebar.minimumWidth() >= 410
         assert theme.WORKSPACE_BG in view._sidebar.styleSheet()
         assert "rgba(255,255,255,14)" in view._sidebar.styleSheet()
@@ -403,6 +413,7 @@ def test_setting_identical_game_states_does_not_rebuild_course_brief(monkeypatch
 
 def test_curriculum_route_reflects_persisted_game_state(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtCore import Qt
     from PySide6.QtWidgets import QApplication
 
     from debrief.ui.curriculum_view import CurriculumView
@@ -425,6 +436,13 @@ def test_curriculum_route_reflects_persisted_game_state(monkeypatch) -> None:
         assert row._status_code._text == "FIX"
         assert row._goal_label.text() == "下一步  范围已经缩小"
         assert "下一步 范围已经缩小" in row.accessibleDescription()
+        item = view._lesson_items["l2"]
+        assert item.data(Qt.ItemDataRole.AccessibleTextRole) == (
+            "第 2 关: 从项目入口理解调用路径"
+        )
+        assert item.data(Qt.ItemDataRole.AccessibleDescriptionRole) == (
+            "修复中; 下一步 范围已经缩小; P2 · 9分 · 概念3 · 证据1"
+        )
     finally:
         view.close()
 

@@ -1459,9 +1459,30 @@ class _LessonListItem(QListWidgetItem):
     def __init__(self, spec: LessonSpec, index: int):
         super().__init__()
         self.spec = spec
+        self._index = index
         self.setText("")
         self.setToolTip(f"{index + 1}. {spec.title}")
         self.setSizeHint(QSize(0, 154))
+        initial_state = "archived" if spec.status == "completed" else "available"
+        self.set_game_state(initial_state)
+
+    def set_game_state(
+        self,
+        state: str,
+        micro_goal: str = "",
+        support_level: int = 0,
+    ) -> None:
+        goal = micro_goal_for(state, support_level=support_level)
+        next_step = (micro_goal or goal.label).strip()
+        status_label = _NODE_STATE_STYLE[goal.state][0]
+        self.setData(
+            Qt.ItemDataRole.AccessibleTextRole,
+            f"第 {self._index + 1} 关: {self.spec.title}",
+        )
+        self.setData(
+            Qt.ItemDataRole.AccessibleDescriptionRole,
+            f"{status_label}; 下一步 {next_step}; {_lesson_meta(self.spec)}",
+        )
 
 
 class _SidebarSignalStrip(QFrame):
@@ -2264,6 +2285,7 @@ class CurriculumView(QWidget):
         self._config = config
         self._curriculum: Curriculum | None = None
         self._lesson_rows: dict[str, _LessonRouteRow] = {}
+        self._lesson_items: dict[str, _LessonListItem] = {}
         self._game_states: dict[str, dict] = {}
         self._lesson_cards = self._lesson_rows  # Backward-compatible route alias for older controller code.
         self._active_lesson_id: str | None = None
@@ -2732,11 +2754,18 @@ class CurriculumView(QWidget):
         for lesson_id, row in self._lesson_rows.items():
             state = self._game_states.get(lesson_id)
             if state:
+                item = self._lesson_items.get(lesson_id)
                 row.set_game_state(
                     str(state.get("state") or "available"),
                     str(state.get("micro_goal") or ""),
                     int(state.get("support_level") or 0),
                 )
+                if item:
+                    item.set_game_state(
+                        str(state.get("state") or "available"),
+                        str(state.get("micro_goal") or ""),
+                        int(state.get("support_level") or 0),
+                    )
         if not self._active_lesson_id:
             self._show_course_brief()
 
@@ -2746,6 +2775,13 @@ class CurriculumView(QWidget):
         row = self._lesson_rows.get(base)
         if row:
             row.set_game_state(
+                str(state.get("state") or "available"),
+                str(state.get("micro_goal") or ""),
+                int(state.get("support_level") or 0),
+            )
+        item = self._lesson_items.get(base)
+        if item:
+            item.set_game_state(
                 str(state.get("state") or "available"),
                 str(state.get("micro_goal") or ""),
                 int(state.get("support_level") or 0),
@@ -2824,6 +2860,7 @@ class CurriculumView(QWidget):
     def _refresh_sidebar(self) -> None:
         self._sidebar.clear()
         self._lesson_rows.clear()
+        self._lesson_items.clear()
         if not self._curriculum:
             return
         total = len(self._curriculum.skeleton)
@@ -2847,6 +2884,14 @@ class CurriculumView(QWidget):
                 header = QListWidgetItem("")
                 header.setSizeHint(QSize(0, 28))
                 header.setFlags(Qt.ItemFlag.NoItemFlags)  # 不可选
+                header.setData(
+                    Qt.ItemDataRole.AccessibleTextRole,
+                    f"课程分段 {spec.part}: {title_text}",
+                )
+                header.setData(
+                    Qt.ItemDataRole.AccessibleDescriptionRole,
+                    f"第 {spec.part} 部分课程",
+                )
                 self._sidebar.addItem(header)
                 self._sidebar.setItemWidget(header, _LessonPartHeader(spec.part, title_text))
                 prev_part = spec.part
@@ -2856,9 +2901,15 @@ class CurriculumView(QWidget):
             row.clicked.connect(self._on_lesson_row_clicked)
             self._sidebar.setItemWidget(item, row)
             self._lesson_rows[spec.id] = row
+            self._lesson_items[spec.id] = item
             state = self._game_states.get(spec.id)
             if state:
                 row.set_game_state(
+                    str(state.get("state") or "available"),
+                    str(state.get("micro_goal") or ""),
+                    int(state.get("support_level") or 0),
+                )
+                item.set_game_state(
                     str(state.get("state") or "available"),
                     str(state.get("micro_goal") or ""),
                     int(state.get("support_level") or 0),
@@ -2876,9 +2927,12 @@ class CurriculumView(QWidget):
     ) -> None:
         self._sidebar.clear()
         self._lesson_rows.clear()
+        self._lesson_items.clear()
         item = QListWidgetItem()
         item.setFlags(Qt.ItemFlag.NoItemFlags)
         item.setSizeHint(QSize(0, 246 if tone == "accent" else 168))
+        item.setData(Qt.ItemDataRole.AccessibleTextRole, title)
+        item.setData(Qt.ItemDataRole.AccessibleDescriptionRole, f"{status}; {body}")
         self._sidebar.addItem(item)
         self._sidebar.setItemWidget(item, _SidebarStateField(title, body, status=status, tone=tone))
 
