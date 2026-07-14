@@ -803,6 +803,45 @@ def test_lesson_page_archive_transition_uses_source_receipt_field(monkeypatch) -
         page.close()
 
 
+def test_lesson_page_archive_transition_marks_course_complete(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.engine.curriculum_planner import Exercise, LessonDetail, LessonSpec
+    from debrief.ui.lesson_page import LessonPage
+
+    app = QApplication.instance() or QApplication([])
+    page = LessonPage()
+    spec = LessonSpec(
+        id="lesson-final",
+        title="完成课程",
+        part=4,
+        concept_refs=["review"],
+        status="current",
+    )
+    detail = LessonDetail(
+        content_md="## 最后一关",
+        exercises=[Exercise(grade="correct")],
+    )
+    page.show_lesson(spec, detail)
+    page.show_archive_transition(
+        next_label="课程已完成",
+        course_complete=True,
+        has_next=False,
+    )
+    page.show()
+    app.processEvents()
+
+    try:
+        assert page._archive_receipt_field._next_label.text() == "课程已完成"
+        assert "课程已完成" in page._archive_receipt_field.accessibleDescription()
+        assert page._action_dock._next_btn.text() == "课程已完成"
+        assert not page._action_dock._next_btn.isEnabled()
+        assert "整套课程" in page._action_dock.accessibleDescription()
+    finally:
+        page.close()
+
+
 def test_archive_receipt_signal_respects_reduced_motion(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     monkeypatch.setenv("DEBRIEF_REDUCE_MOTION", "1")

@@ -2772,11 +2772,11 @@ class _ArchiveReceiptSignal(QWidget):
 
 
 class _ArchiveReceiptField(QFrame):
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, *, next_label: str = "下一节点准备中"):
         super().__init__(parent)
         self.setObjectName("ArchiveReceiptField")
         self.setAccessibleName("复盘归档结果")
-        self.setAccessibleDescription("知识路径已写入项目记忆，下一复盘节点准备中")
+        self.setAccessibleDescription(f"知识路径已写入项目记忆，{next_label}")
         self.setMinimumHeight(104)
         self.setMaximumHeight(118)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
@@ -2805,7 +2805,7 @@ class _ArchiveReceiptField(QFrame):
         copy.addWidget(self._body_label)
         row.addLayout(copy, 1)
 
-        self._next_label = QLabel("下一节点准备中")
+        self._next_label = QLabel(next_label)
         self._next_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self._next_label.setStyleSheet(
             f"color: {theme.FG}; background: transparent; "
@@ -2956,6 +2956,25 @@ class _LessonActionDock(_SourceFieldFrame):
             self._next_btn.setAccessibleName("归档当前节点并继续下一节点")
             self._next_btn.setEnabled(True)
         self.setAccessibleDescription(self._detail.text())
+
+    def set_archived(self, *, course_complete: bool, has_next: bool) -> None:
+        if course_complete:
+            detail = "当前节点已归档 · 整套课程已经完成。"
+            button_text = "课程已完成"
+            accessible_name = "整套课程已完成，当前节点已经归档"
+        elif has_next:
+            detail = "当前节点已归档 · 下一节点已经解锁。"
+            button_text = "已归档"
+            accessible_name = "当前节点已归档，下一节点已经解锁"
+        else:
+            detail = "当前节点已归档 · 可返回课程地图。"
+            button_text = "已归档"
+            accessible_name = "当前节点已归档，可返回课程地图"
+        self._detail.setText(detail)
+        self._next_btn.setText(button_text)
+        self._next_btn.setAccessibleName(accessible_name)
+        self._next_btn.setEnabled(False)
+        self.setAccessibleDescription(detail)
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
         QFrame.paintEvent(self, event)
@@ -3723,15 +3742,23 @@ class LessonPage(QWidget):
         self._v.addStretch(1)
         self._scroll.verticalScrollBar().setValue(0)
 
-    def show_archive_transition(self) -> None:
+    def show_archive_transition(
+        self,
+        *,
+        next_label: str = "下一节点准备中",
+        course_complete: bool = False,
+        has_next: bool = True,
+    ) -> None:
         if self._stepper:
             self._stepper.set_step(2)
         if self._archive_receipt_field is not None:
             return
-        receipt = _ArchiveReceiptField(self)
+        receipt = _ArchiveReceiptField(self, next_label=next_label)
         self._archive_receipt_field = receipt
         insert_at = 2 if self._v.count() >= 2 else self._v.count()
         self._v.insertWidget(insert_at, receipt)
+        if self._action_dock is not None:
+            self._action_dock.set_archived(course_complete=course_complete, has_next=has_next)
         self._fade_in(receipt, duration_ms=220)
 
     def _fade_in(self, widget: QWidget, *, duration_ms: int) -> None:

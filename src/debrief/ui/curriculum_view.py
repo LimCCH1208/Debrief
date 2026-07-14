@@ -3036,6 +3036,9 @@ class CurriculumView(QWidget):
         """用户点了"下一课" — emit 给 main_window 决定下一步."""
         if not self._curriculum:
             return
+        completed_spec = self._find_spec(lesson_id)
+        if completed_spec is None or completed_spec.status == "completed":
+            return
         detail = self._curriculum.details.get(lesson_id)
         exercises = (
             detail.exercises or ([detail.exercise] if detail.exercise else [])
@@ -3050,22 +3053,33 @@ class CurriculumView(QWidget):
             )
             self._lesson_page.show_retry_capped(message)
             return
-        completed_spec = self._find_spec(lesson_id)
-        self._lesson_page.show_archive_transition()
-        self.mark_completed(lesson_id)
-        self.lesson_completed.emit(lesson_id)
-        if completed_spec is not None:
-            part = completed_spec.part
-            part_lessons = [spec for spec in self._curriculum.skeleton if spec.part == part]
-            if (
-                part not in self._celebrated_parts
-                and part_lessons
-                and all(spec.status == "completed" for spec in part_lessons)
-            ):
-                self._celebrated_parts.add(part)
-                self.part_completed.emit(part)
-        # 自动跳下一课 (如果有)
         next_spec = self._find_next_lesson(lesson_id)
+        self.mark_completed(lesson_id)
+        course_complete = all(
+            spec.status == "completed" for spec in self._curriculum.skeleton
+        )
+        if course_complete:
+            next_label = "课程已完成"
+        elif next_spec is not None:
+            next_label = "下一节点已解锁"
+        else:
+            next_label = "返回课程地图"
+        self._lesson_page.show_archive_transition(
+            next_label=next_label,
+            course_complete=course_complete,
+            has_next=next_spec is not None,
+        )
+        self.lesson_completed.emit(lesson_id)
+        part = completed_spec.part
+        part_lessons = [spec for spec in self._curriculum.skeleton if spec.part == part]
+        if (
+            part not in self._celebrated_parts
+            and part_lessons
+            and all(spec.status == "completed" for spec in part_lessons)
+        ):
+            self._celebrated_parts.add(part)
+            self.part_completed.emit(part)
+        # 自动跳下一课 (如果有)
         if next_spec:
             delay = 120 if theme.reduce_motion_enabled() else 720
             QTimer.singleShot(delay, lambda lesson_id=next_spec.id: self._open_lesson(lesson_id))

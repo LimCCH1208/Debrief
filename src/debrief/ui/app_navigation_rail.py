@@ -502,7 +502,7 @@ class _NavIconButton(QToolButton):
     def _paint_route_text(self, painter: QPainter, rect: QRectF, *, checked: bool, hover: bool) -> None:
         label_font = QFont()
         label_font.setFamily(theme.FONT_UI.split(",")[0].strip(' "'))
-        label_font.setPointSize(12)
+        label_font.setPointSize(14)
         label_font.setWeight(QFont.Weight.DemiBold if checked else QFont.Weight.Medium)
         painter.setFont(label_font)
         painter.setPen(QColor(242, 244, 246, 232 if checked else 190 if hover else 168))

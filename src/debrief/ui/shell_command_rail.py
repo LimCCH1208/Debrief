@@ -27,7 +27,7 @@ class _ShellCommandButton(QToolButton):
         self.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
         self.setStyleSheet(
             "QToolButton#ShellCommandButton { background: transparent; border: none; "
-            f"color: {theme.FG_DIM}; padding: 0 12px; font-size: 12px; font-weight: 650; "
+            f"color: {theme.FG_DIM}; padding: 0 12px; font-size: 14px; font-weight: 650; "
             f"font-family: {theme.FONT_UI}; }}"
             f"QToolButton#ShellCommandButton:hover {{ color: {theme.FG}; }}"
             f"QToolButton#ShellCommandButton:pressed {{ color: {theme.FG_FAINT}; }}"
@@ -93,7 +93,7 @@ class _ShellCommandButton(QToolButton):
 
         font = painter.font()
         font.setFamily(theme.FONT_UI.split(",")[0].strip(' "'))
-        font.setPointSize(12)
+        font.setPointSize(14)
         font.setBold(True)
         painter.setFont(font)
         painter.setPen(QColor(theme.FG if engaged else theme.FG_DIM))

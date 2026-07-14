@@ -119,7 +119,7 @@ class _GuidePrimaryButton(QPushButton):
         )
 
         font = painter.font()
-        font.setPointSize(10)
+        font.setPointSize(13)
         font.setBold(True)
         painter.setFont(font)
         painter.setPen(QColor(theme.FG if enabled else theme.FG_FAINT))
@@ -173,7 +173,7 @@ class _GuideSkipCommandButton(QPushButton):
         )
 
         font = painter.font()
-        font.setPointSize(10)
+        font.setPointSize(13)
         font.setBold(True)
         painter.setFont(font)
         painter.setPen(QColor(_NODE_HOT if engaged else _NODE_MID if enabled else theme.FG_FAINT))
@@ -281,7 +281,7 @@ class _TooltipBox(QFrame):
         super().__init__(parent)
         self.setObjectName("OnboardingTooltip")
         self.setAccessibleName("复盘路线新手引导")
-        self.setFixedWidth(404)
+        self.setFixedWidth(500)
         self.setStyleSheet("QFrame#OnboardingTooltip { background: transparent; border: none; }")
         self._current = 1
         self._total = 3
@@ -295,7 +295,7 @@ class _TooltipBox(QFrame):
         top.setSpacing(10)
         self._scope_label = QLabel("复盘导览")
         self._scope_label.setStyleSheet(
-            f"color: {theme.FG}; font-size: 11px; font-weight: 650; "
+            f"color: {theme.FG}; font-size: 13px; font-weight: 650; "
             f"font-family: {theme.FONT_UI}; background: transparent;"
         )
         top.addWidget(self._scope_label)
@@ -320,7 +320,7 @@ class _TooltipBox(QFrame):
         self._desc_label = QLabel("")
         self._desc_label.setWordWrap(True)
         self._desc_label.setStyleSheet(
-            f"color: {theme.FG_DIM}; font-size: 13px; line-height: 150%; background: transparent;"
+            f"color: {theme.FG_DIM}; font-size: 14px; line-height: 150%; background: transparent;"
         )
         self._v.addWidget(self._desc_label)
 
@@ -417,7 +417,7 @@ class _TooltipBox(QFrame):
         self._step_label.set_text(f"STEP {current}/{total}")
         self._title_label.setText(title)
         self._desc_label.setText(desc)
-        self.setFixedWidth(680 if teacher_choice else 404)
+        self.setFixedWidth(680 if teacher_choice else 500)
         self._teacher_selector.setVisible(teacher_choice)
         self._skip_btn.setVisible(not teacher_choice)
         self._scope_label.setText("主导师" if teacher_choice else "复盘导览")

@@ -34,6 +34,7 @@ def test_onboarding_tooltip_uses_replay_route_progress(monkeypatch, tmp_path) ->
     try:
         tooltip = overlay._tooltip
         assert tooltip.accessibleName() == "复盘路线新手引导"
+        assert tooltip.width() == 500
         assert not overlay.uses_source_ports()
         assert overlay.uses_open_focus_trace()
         assert not overlay.uses_black_field_lumen()
@@ -74,6 +75,10 @@ def test_onboarding_tooltip_uses_replay_route_progress(monkeypatch, tmp_path) ->
         assert "#0B0C0F" not in tooltip._next_btn.styleSheet()
         assert not hasattr(overlay, "set_animation_phase")
         assert not hasattr(tooltip, "set_animation_phase")
+        assert all(
+            button.minimumHeight() == 110
+            for button in tooltip._teacher_selector._buttons.values()
+        )
 
         overlay._on_next()
         app.processEvents()

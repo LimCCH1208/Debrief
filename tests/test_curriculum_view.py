@@ -217,13 +217,16 @@ def test_curriculum_emits_part_completion_once_after_last_lesson(monkeypatch) ->
     view = CurriculumView()
     view.set_curriculum(curriculum)
     completed_parts: list[int] = []
+    completed_lessons: list[str] = []
     view.part_completed.connect(completed_parts.append)
+    view.lesson_completed.connect(completed_lessons.append)
 
     view._on_lesson_completed("l2")
     view._on_lesson_completed("l3")
     view._on_lesson_completed("l3")
 
     assert completed_parts == [2, 4]
+    assert completed_lessons == ["l2", "l3"]
     view.close()
     app.processEvents()
 

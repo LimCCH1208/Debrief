@@ -179,7 +179,7 @@ class TeacherCelebrationOverlay(QWidget):
         )
         painter.setPen(QColor(232, 237, 242, 190))
         font_family = theme.FONT_UI.split(",")[0].strip(' "')
-        painter.setFont(QFont(font_family, 11))
+        painter.setFont(QFont(font_family, 14))
         message = (
             "整套课程已经完成。现在你能用自己的证据复现这个项目。"
             if self._course_complete and teacher.id == "mira"
@@ -187,9 +187,10 @@ class TeacherCelebrationOverlay(QWidget):
             if self._course_complete
             else teacher.celebration_line
         )
+        message_width = width * (0.86 if compact else 0.42)
         painter.drawText(
-            QRectF(width * 0.07, title_rect.bottom() + 14, width * 0.38, 28.0),
-            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+            QRectF(width * 0.07, title_rect.bottom() + 14, message_width, 46.0),
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter | Qt.TextFlag.TextWordWrap,
             f"{teacher.name.upper()}  ·  {message}",
         )
         painter.setOpacity(1.0)
