@@ -19,6 +19,7 @@ def test_pyinstaller_uses_pyproject_version_and_build_number() -> None:
     assert 'os.environ.get("DEBRIEF_BUILD_NUMBER", "1")' in source
     assert '"CFBundleVersion": BUILD_NUMBER' in source
     assert '"CFBundleShortVersionString": APP_VERSION' in source
+    assert '"LSBackgroundOnly": False' in source
     assert '"CFBundleShortVersionString": "0.1.0"' not in source
 
 
@@ -67,6 +68,7 @@ def test_macos_ci_builds_and_verifies_an_arm64_bundle() -> None:
         "git rev-list --count HEAD",
         "CFBundleVersion",
         "CFBundleShortVersionString",
+        "LSBackgroundOnly",
         '== "arm64"',
         "debrief-exercise-worker",
         "! otool -L",
@@ -161,6 +163,7 @@ def test_local_qa_package_is_explicitly_not_a_release() -> None:
         "CFBundleIdentifier",
         "CFBundleShortVersionString",
         "CFBundleVersion",
+        "bundle is marked as a background-only app",
         "lipo -archs",
         "diskutil image create from",
         "hdiutil verify",
@@ -176,6 +179,13 @@ def test_local_qa_package_is_explicitly_not_a_release() -> None:
     assert '"notarized": false' in source
     assert "LOCAL QA BUILD ONLY" in source
     assert "notarytool" not in source
+
+
+def test_release_rejects_a_background_only_app_bundle() -> None:
+    source = (ROOT / "scripts" / "release-mac.sh").read_text(encoding="utf-8")
+
+    assert "LSBackgroundOnly" in source
+    assert "release bundle is marked as a background-only app" in source
 
 
 def test_local_qa_package_script_has_valid_shell_syntax() -> None:

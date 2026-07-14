@@ -47,9 +47,11 @@ jobs:
           actual_build="$(plutil -extract CFBundleVersion raw "$app/Contents/Info.plist")"
           expected_version="$(awk -F '"' '/^version = / { print $2; exit }' pyproject.toml)"
           actual_version="$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")"
+          background_only="$(plutil -extract LSBackgroundOnly raw "$app/Contents/Info.plist" 2>/dev/null || printf 'false')"
           worker="$app/Contents/MacOS/debrief-exercise-worker"
           [[ "$actual_build" == "$expected_build" ]]
           [[ "$actual_version" == "$expected_version" ]]
+          [[ "$background_only" != "true" ]]
           [[ "$(lipo -archs "$app/Contents/MacOS/debrief")" == "arm64" ]]
           [[ -x "$worker" ]]
           [[ "$(lipo -archs "$worker")" == "arm64" ]]

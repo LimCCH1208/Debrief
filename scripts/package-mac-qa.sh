@@ -46,6 +46,9 @@ codesign --verify --deep --strict "$APP"
   || fail "bundle version does not match pyproject.toml"
 [[ "$(plutil -extract CFBundleVersion raw "$APP/Contents/Info.plist")" == "$BUILD_NUMBER" ]] \
   || fail "bundle build number does not match the QA package"
+BACKGROUND_ONLY="$(plutil -extract LSBackgroundOnly raw "$APP/Contents/Info.plist" 2>/dev/null || printf 'false')"
+[[ "$BACKGROUND_ONLY" != "true" ]] \
+  || fail "bundle is marked as a background-only app"
 [[ "$(lipo -archs "$APP/Contents/MacOS/debrief")" == "arm64" ]] \
   || fail "bundle executable is not arm64-only"
 WORKER="$APP/Contents/MacOS/debrief-exercise-worker"

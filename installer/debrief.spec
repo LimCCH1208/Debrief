@@ -274,6 +274,9 @@ if sys.platform == "darwin":
             "CFBundleShortVersionString": APP_VERSION,
             "CFBundleVersion": BUILD_NUMBER,
             "LSMinimumSystemVersion": "11.0",
+            # The console-mode exercise helper otherwise makes PyInstaller
+            # mark the entire app bundle as background-only.
+            "LSBackgroundOnly": False,
             "NSHighResolutionCapable": True,
         },
     )

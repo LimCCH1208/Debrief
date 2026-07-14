@@ -60,6 +60,9 @@ export DEBRIEF_CODESIGN_IDENTITY="$CODESIGN_IDENTITY"
 scripts/build-mac.sh
 
 [[ -d "$APP" ]] || fail "signed app bundle was not produced"
+BACKGROUND_ONLY="$(plutil -extract LSBackgroundOnly raw "$APP/Contents/Info.plist" 2>/dev/null || printf 'false')"
+[[ "$BACKGROUND_ONLY" != "true" ]] \
+  || fail "release bundle is marked as a background-only app"
 codesign --verify --deep --strict --verbose=2 "$APP"
 SIGN_INFO="$(codesign -dv --verbose=4 "$APP" 2>&1)"
 TEAM_ID="$(printf '%s\n' "$SIGN_INFO" | sed -n 's/^TeamIdentifier=//p' | head -n 1)"
