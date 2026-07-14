@@ -145,6 +145,37 @@ def test_app_navigation_rail_supports_arrow_key_navigation(monkeypatch) -> None:
         rail.close()
 
 
+def test_app_navigation_rail_exposes_visible_ax_items_in_route_order(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtGui import QAccessible
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.app_navigation_rail import AppNavigationRail
+
+    app = QApplication.instance() or QApplication([])
+    rail = AppNavigationRail()
+    rail.show()
+    app.processEvents()
+
+    try:
+        interface = QAccessible.queryAccessibleInterface(rail)
+        visible_navigation_names = []
+        for index in range(interface.childCount()):
+            child = interface.child(index)
+            name = child.text(QAccessible.Text.Name)
+            if not child.state().invisible and name.startswith("导航:"):
+                visible_navigation_names.append(name)
+        assert visible_navigation_names == [
+            "导航: 项目记忆",
+            "导航: 课程闯关",
+            "导航: 代码证据",
+            "导航: 概念账本",
+            "导航: 复盘轨迹",
+        ]
+    finally:
+        rail.close()
+
+
 def test_app_navigation_rail_source_ports_do_not_use_round_visual_language() -> None:
     source = Path("src/debrief/ui/app_navigation_rail.py").read_text(encoding="utf-8")
 

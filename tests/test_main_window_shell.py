@@ -215,7 +215,7 @@ def test_main_window_mounts_app_navigation_rail(monkeypatch, tmp_path) -> None:
         assert window._app_nav is not None
         assert window._app_nav.accessibleName() == "debrief 主导航"
         assert isinstance(window._agent_page, QScrollArea)
-        assert window._agent_page.accessibleName() == "项目记忆滚动页面"
+        assert window._agent_page.accessibleName() == "项目记忆页面"
         assert "可上下滚动" in window._agent_page.accessibleDescription()
         assert window._agent_page.widget() is window._agent_view
         assert window._agent_page.horizontalScrollBarPolicy() == Qt.ScrollBarPolicy.ScrollBarAlwaysOff
@@ -383,6 +383,97 @@ def test_page_switch_notifies_native_accessibility(monkeypatch) -> None:
         (page, QAccessible.Event.VisibleDataChanged, ""),
         (page, QAccessible.Event.Announcement, "概念账本页面。共 2 个概念，1 个已固化"),
     ]
+
+
+def test_main_window_pages_expose_complete_accessible_route(monkeypatch, tmp_path) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("DEBRIEF_REDUCE_MOTION", "1")
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    from PySide6.QtCore import Qt
+    from PySide6.QtGui import QAccessible, QAccessibleAnnouncementEvent
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.data.config_store import ConfigManager
+    from debrief.data.db import DB
+    from debrief.ui.main_window import MainWindow
+
+    monkeypatch.setattr(MainWindow, "_refresh_agents", lambda self: None)
+    app = QApplication.instance() or QApplication([])
+    window = MainWindow(ConfigManager(tmp_path / "config.json"), DB(tmp_path / "debrief.sqlite3"))
+    window.show()
+    app.processEvents()
+    announcements: list[str] = []
+    monkeypatch.setattr(QAccessible, "isActive", lambda: True)
+    monkeypatch.setattr(
+        QAccessible,
+        "updateAccessibility",
+        lambda event: announcements.append(event.message())
+        if isinstance(event, QAccessibleAnnouncementEvent)
+        else None,
+    )
+
+    routes = (
+        (window._show_agent_view, "项目记忆页面"),
+        (window._curriculum_ctrl.show_curriculum, "课程闯关页面"),
+        (window._show_split_view, "代码证据页面"),
+        (window._show_knowledge_tree, "概念账本页面"),
+        (window._open_calendar, "复盘轨迹页面"),
+    )
+    try:
+        for show_route, expected_name in routes:
+            show_route()
+            page = window._stack.currentWidget()
+            assert page.accessibleName() == expected_name
+            assert page.accessibleDescription()
+            assert page.focusPolicy() == Qt.FocusPolicy.StrongFocus
+        assert [message.split("。", 1)[0] for message in announcements] == [
+            expected_name for _show_route, expected_name in routes
+        ]
+    finally:
+        window.close()
+
+
+def test_main_window_coalesces_rapid_page_work(monkeypatch, tmp_path) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("DEBRIEF_REDUCE_MOTION", "0")
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.data.config_store import ConfigManager
+    from debrief.data.db import DB
+    from debrief.ui.knowledge_tree_view import KnowledgeTreeView
+    from debrief.ui.main_window import MainWindow
+
+    monkeypatch.setattr(MainWindow, "_refresh_agents", lambda self: None)
+    entrances: list[bool] = []
+    monkeypatch.setattr(KnowledgeTreeView, "play_entrance", lambda self: entrances.append(True))
+    app = QApplication.instance() or QApplication([])
+    window = MainWindow(ConfigManager(tmp_path / "config.json"), DB(tmp_path / "debrief.sqlite3"))
+    window.show()
+    app.processEvents()
+
+    try:
+        for _ in range(40):
+            window._show_knowledge_tree()
+        assert window._knowledge_entrance_timer.isActive()
+        assert len(window._page_anims) <= 1
+
+        tree = window._knowledge_tree_view
+        window._show_agent_view()
+        assert not window._knowledge_entrance_timer.isActive()
+        assert tree.graphicsEffect() is None
+        QTest.qWait(100)
+        assert entrances == []
+
+        for _ in range(40):
+            window._show_knowledge_tree()
+        QTest.qWait(100)
+        assert entrances == [True]
+        assert not window._knowledge_entrance_timer.isActive()
+        assert len(window._page_anims) <= 1
+    finally:
+        window.close()
 
 
 def test_main_window_uses_debt_insight_banner_for_missing_key(monkeypatch, tmp_path) -> None:

@@ -2258,6 +2258,9 @@ class CurriculumView(QWidget):
 
     def __init__(self, parent=None, config=None):
         super().__init__(parent)
+        self.setAccessibleName("课程闯关页面")
+        self.setAccessibleDescription("浏览按项目证据生成的课程地图和当前学习关卡")
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self._config = config
         self._curriculum: Curriculum | None = None
         self._lesson_rows: dict[str, _LessonRouteRow] = {}

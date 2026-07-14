@@ -372,8 +372,10 @@ class MainWindow(QMainWindow):
         self._agent_view.session_unavailable.connect(self._import_ctrl.on_session_unavailable)
         self._agent_page = QScrollArea()
         self._agent_page.setObjectName("AgentMemoryPage")
-        self._agent_page.setAccessibleName("项目记忆滚动页面")
-        self._agent_page.setAccessibleDescription("项目记忆内容可上下滚动浏览")
+        self._agent_page.setAccessibleName("项目记忆页面")
+        self._agent_page.setAccessibleDescription(
+            "浏览本机 Agent 发现的项目记录和可复盘入口，内容可上下滚动"
+        )
         self._agent_page.setWidgetResizable(True)
         self._agent_page.setFrameShape(QFrame.Shape.NoFrame)
         self._agent_page.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
@@ -464,6 +466,17 @@ class MainWindow(QMainWindow):
         self._debt_worker: DebtWorker | None = None
         self._tagline_worker: TaglineWorker | None = None
         self._page_anims: list[QPropertyAnimation] = []
+        self._page_anim: QPropertyAnimation | None = None
+        self._page_animation_page: QWidget | None = None
+        self._page_animation_effect: QGraphicsOpacityEffect | None = None
+        self._pending_accessibility_page: QWidget | None = None
+        self._page_accessibility_timer = QTimer(self)
+        self._page_accessibility_timer.setSingleShot(True)
+        self._page_accessibility_timer.timeout.connect(self._refresh_current_page_accessibility)
+        self._knowledge_entrance_timer = QTimer(self)
+        self._knowledge_entrance_timer.setSingleShot(True)
+        self._knowledge_entrance_timer.setInterval(80)
+        self._knowledge_entrance_timer.timeout.connect(self._play_current_knowledge_entrance)
 
         # Returning learners resume the latest generated course instead of being
         # dropped into a line-first code surface.
@@ -485,6 +498,11 @@ class MainWindow(QMainWindow):
 
     def _build_split_view(self) -> QWidget:
         wrap = QWidget()
+        wrap.setAccessibleName("代码证据页面")
+        wrap.setAccessibleDescription(
+            "查看文件索引、代码行证据、复盘线索、练习验证和概念索引"
+        )
+        wrap.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         v = QVBoxLayout(wrap)
         v.setContentsMargins(0, 0, 0, 0)
         v.setSpacing(0)
@@ -731,35 +749,72 @@ class MainWindow(QMainWindow):
     def _show_page(self, widget: QWidget, *, duration_ms: int = 220) -> None:
         """Switch central stack pages with a calm macOS-style source-field fade."""
         self._sync_navigation_for_widget(widget)
+        self._cancel_page_animations()
+        if widget is not getattr(self, "_knowledge_tree_view", None):
+            self._knowledge_entrance_timer.stop()
         if self._stack.currentWidget() is widget:
             _notify_accessibility_page_change(self._stack, widget, announce=True)
             return
         self._stack.setCurrentWidget(widget)
         _notify_accessibility_page_change(self._stack, widget, announce=True)
-        QTimer.singleShot(
-            0,
-            lambda stack=self._stack, page=widget: _notify_accessibility_page_change(stack, page),
-        )
+        self._pending_accessibility_page = widget
+        self._page_accessibility_timer.start(0)
         if theme.reduce_motion_enabled() or duration_ms <= 0:
             return
         effect = QGraphicsOpacityEffect(widget)
         effect.setOpacity(0.68)
         widget.setGraphicsEffect(effect)
-        anim = QPropertyAnimation(effect, b"opacity", self)
+        if self._page_anim is None:
+            self._page_anim = QPropertyAnimation(effect, b"opacity", self)
+            self._page_anim.finished.connect(self._finish_page_animation)
+        else:
+            self._page_anim.setTargetObject(effect)
+            self._page_anim.setPropertyName(b"opacity")
+        anim = self._page_anim
         anim.setDuration(duration_ms)
         anim.setStartValue(0.68)
         anim.setEndValue(1.0)
         anim.setEasingCurve(QEasingCurve.Type.OutQuart)
-
-        def _cleanup() -> None:
-            widget.setGraphicsEffect(None)
-            _notify_accessibility_page_change(self._stack, widget)
-            if anim in self._page_anims:
-                self._page_anims.remove(anim)
-
-        anim.finished.connect(_cleanup)
-        self._page_anims.append(anim)
+        self._page_animation_page = widget
+        self._page_animation_effect = effect
+        self._page_anims[:] = [anim]
         anim.start()
+
+    def _cancel_page_animations(self) -> None:
+        if self._page_anim is not None:
+            self._page_anim.stop()
+            self._page_anim.setTargetObject(None)
+        page = self._page_animation_page
+        effect = self._page_animation_effect
+        if page is not None and effect is not None and page.graphicsEffect() is effect:
+            page.setGraphicsEffect(None)
+        self._page_animation_page = None
+        self._page_animation_effect = None
+        self._page_anims.clear()
+
+    def _finish_page_animation(self) -> None:
+        page = self._page_animation_page
+        effect = self._page_animation_effect
+        if self._page_anim is not None:
+            self._page_anim.setTargetObject(None)
+        if page is not None and effect is not None and page.graphicsEffect() is effect:
+            page.setGraphicsEffect(None)
+        self._page_animation_page = None
+        self._page_animation_effect = None
+        self._page_anims.clear()
+        if page is not None and self._stack.currentWidget() is page:
+            _notify_accessibility_page_change(self._stack, page)
+
+    def _refresh_current_page_accessibility(self) -> None:
+        page = self._pending_accessibility_page
+        self._pending_accessibility_page = None
+        if page is not None and self._stack.currentWidget() is page:
+            _notify_accessibility_page_change(self._stack, page)
+
+    def _play_current_knowledge_entrance(self) -> None:
+        page = getattr(self, "_knowledge_tree_view", None)
+        if page is not None and self._stack.currentWidget() is page and page.isVisible():
+            page.play_entrance()
 
     def _sync_navigation_for_widget(self, widget: QWidget) -> None:
         if not hasattr(self, "_app_nav"):
@@ -948,7 +1003,10 @@ class MainWindow(QMainWindow):
         self._status_label.setText("概念账本已更新。选择一个概念查看项目证据和掌握状态。")
         self._show_page(self._knowledge_tree_view)
         # 等 stack 切换 + paint 一帧后再放动画, 避免初帧黑屏闪
-        QTimer.singleShot(80, self._knowledge_tree_view.play_entrance)
+        if theme.reduce_motion_enabled():
+            self._play_current_knowledge_entrance()
+        else:
+            self._knowledge_entrance_timer.start()
 
     # ------------------ v0.2: 练习区落库 ------------------
     def _on_exercise_finished(self, code: str, stdout: str, stderr: str, exit_code: int, elapsed_ms: int) -> None:

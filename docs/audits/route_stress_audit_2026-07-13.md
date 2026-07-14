@@ -1,5 +1,7 @@
 # debrief 大型项目路由压力审计（2026-07-13）
 
+> 2026-07-15 closure: Build 817 replaced the queued knowledge-page entrance callbacks and per-route opacity animations with coalesced, reusable runtime objects. The same 1500-switch no-wait scenario now settles with zero route timers, zero page animations, and zero stale knowledge-page focus calls. See `build_817_route_accessibility_2026-07-15/README.md`.
+
 ## 测试对象
 
 - 项目：真实 `quant-New-project-2` 隔离数据库副本
@@ -31,5 +33,5 @@
 ## 结论与边界
 
 - 真实交互速度下没有观察到持续内存泄漏。
-- 极端无等待连点会暂时堆积入场回调，但正常事件循环可完全消化。
-- 本测试覆盖高频路由和大型项目加载，不等价于 4–8 小时持续学习、模型流式生成和沙箱练习并发的长时 soak；该项仍保留为正式发行前验收。
+- Build 817 之前，极端无等待连点会暂时堆积入场回调；该风险现已由可取消、可合并的单实例计时器关闭。
+- 本测试覆盖高频路由和大型项目加载；后续 `mac_workflow_worker_soak_4h_2026-07-14.json` 已补齐四小时本地模型、Qt worker 与页面轮转门禁。真实供应商网络抖动、限流和付费请求仍属于凭据边界外的独立验收。
