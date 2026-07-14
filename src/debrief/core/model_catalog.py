@@ -9,6 +9,9 @@ from urllib.parse import urlparse
 import requests
 
 
+_MAX_DISCOVERY_PAGES = 20
+
+
 @dataclass(frozen=True)
 class ProviderSpec:
     id: str
@@ -263,8 +266,85 @@ class ModelCatalog:
         base = (api_base or provider.default_base).strip()
         endpoint = models_endpoint(provider.id, base)
         headers = discovery_headers(provider.id, base, api_key)
+        payload = self._discover_payload(
+            provider.id,
+            endpoint,
+            headers,
+            timeout=timeout,
+        )
+        return DiscoveryResult(
+            provider_id=provider.id,
+            provider_name=provider.label,
+            protocol=provider.protocol,
+            endpoint=endpoint,
+            models=parse_model_response(provider.id, base, payload),
+        )
+
+    def _discover_payload(
+        self,
+        provider_id: str,
+        endpoint: str,
+        headers: Mapping[str, str],
+        *,
+        timeout: float,
+    ) -> Mapping[str, Any]:
+        if provider_id not in {"anthropic", "gemini"}:
+            return self._request_payload(endpoint, headers, timeout=timeout)
+
+        collection_key = "models" if provider_id == "gemini" else "data"
+        params: dict[str, Any] = {
+            "pageSize": 1000,
+        } if provider_id == "gemini" else {
+            "limit": 1000,
+        }
+        rows: list[Any] = []
+        seen_cursors: set[str] = set()
+
+        for _ in range(_MAX_DISCOVERY_PAGES):
+            payload = self._request_payload(
+                endpoint,
+                headers,
+                timeout=timeout,
+                params=params,
+            )
+            page_rows = payload.get(collection_key)
+            if not isinstance(page_rows, list):
+                raise ModelDiscoveryError("模型接口返回了无法识别的数据格式")
+            rows.extend(page_rows)
+
+            if provider_id == "gemini":
+                cursor = str(payload.get("nextPageToken") or "").strip()
+                cursor_param = "pageToken"
+            else:
+                if not payload.get("has_more"):
+                    return {collection_key: rows}
+                cursor = str(payload.get("last_id") or "").strip()
+                cursor_param = "after_id"
+
+            if not cursor:
+                if provider_id == "anthropic":
+                    raise ModelDiscoveryError("模型列表缺少下一页游标，请稍后重试")
+                return {collection_key: rows}
+            if cursor in seen_cursors:
+                raise ModelDiscoveryError("模型列表分页游标重复，请稍后重试")
+            seen_cursors.add(cursor)
+            params[cursor_param] = cursor
+
+        raise ModelDiscoveryError("模型列表页数异常，请改用手动模型名称")
+
+    def _request_payload(
+        self,
+        endpoint: str,
+        headers: Mapping[str, str],
+        *,
+        timeout: float,
+        params: Mapping[str, Any] | None = None,
+    ) -> Mapping[str, Any]:
+        request_kwargs: dict[str, Any] = {"headers": headers, "timeout": timeout}
+        if params is not None:
+            request_kwargs["params"] = dict(params)
         try:
-            response = self._session.get(endpoint, headers=headers, timeout=timeout)
+            response = self._session.get(endpoint, **request_kwargs)
         except requests.RequestException as exc:
             raise ModelDiscoveryError("无法连接模型服务，请检查地址、网络或中转站状态") from exc
         status = int(getattr(response, "status_code", 0) or 0)
@@ -280,10 +360,4 @@ class ModelCatalog:
             raise ModelDiscoveryError("模型服务返回的不是有效 JSON") from exc
         if not isinstance(payload, Mapping):
             raise ModelDiscoveryError("模型接口返回了无法识别的数据格式")
-        return DiscoveryResult(
-            provider_id=provider.id,
-            provider_name=provider.label,
-            protocol=provider.protocol,
-            endpoint=endpoint,
-            models=parse_model_response(provider.id, base, payload),
-        )
+        return payload

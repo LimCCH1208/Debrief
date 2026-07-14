@@ -143,6 +143,16 @@ class _Session:
         return self.response
 
 
+class _SequenceSession:
+    def __init__(self, responses: list[_Response]):
+        self.responses = iter(responses)
+        self.calls = []
+
+    def get(self, url, **kwargs):
+        self.calls.append((url, kwargs))
+        return next(self.responses)
+
+
 def test_catalog_discovers_models_with_selected_protocol() -> None:
     session = _Session(_Response(200, {"data": [{"id": "deepseek-v4-flash", "owned_by": "deepseek"}]}))
     result = ModelCatalog(session).discover("auto", "https://api.deepseek.com/v1", "sk-local")
@@ -152,6 +162,113 @@ def test_catalog_discovers_models_with_selected_protocol() -> None:
     assert result.models[0].routing_model == "deepseek/deepseek-v4-flash"
     assert session.calls[0][0] == "https://api.deepseek.com/v1/models"
     assert session.calls[0][1]["headers"]["Authorization"] == "Bearer sk-local"
+
+
+def test_catalog_reads_all_gemini_model_pages() -> None:
+    session = _SequenceSession(
+        [
+            _Response(
+                200,
+                {
+                    "models": [
+                        {
+                            "name": "models/gemini-3.5-flash",
+                            "supportedGenerationMethods": ["generateContent"],
+                        },
+                        {
+                            "name": "models/gemini-embedding-001",
+                            "supportedGenerationMethods": ["embedContent"],
+                        },
+                    ],
+                    "nextPageToken": "page-two",
+                },
+            ),
+            _Response(
+                200,
+                {
+                    "models": [
+                        {
+                            "name": "models/gemini-3.5-pro",
+                            "supportedGenerationMethods": ["generateContent"],
+                        }
+                    ]
+                },
+            ),
+        ]
+    )
+
+    result = ModelCatalog(session).discover("gemini", "", "gem-key")
+
+    assert [model.model_id for model in result.models] == ["gemini-3.5-flash", "gemini-3.5-pro"]
+    assert session.calls[0][1]["params"] == {"pageSize": 1000}
+    assert session.calls[1][1]["params"] == {"pageSize": 1000, "pageToken": "page-two"}
+
+
+def test_catalog_reads_all_anthropic_model_pages() -> None:
+    session = _SequenceSession(
+        [
+            _Response(
+                200,
+                {
+                    "data": [{"id": "claude-opus-4-6"}],
+                    "has_more": True,
+                    "last_id": "claude-opus-4-6",
+                },
+            ),
+            _Response(
+                200,
+                {
+                    "data": [{"id": "claude-sonnet-4-6"}],
+                    "has_more": False,
+                    "last_id": "claude-sonnet-4-6",
+                },
+            ),
+        ]
+    )
+
+    result = ModelCatalog(session).discover("anthropic", "", "ant-key")
+
+    assert [model.model_id for model in result.models] == ["claude-opus-4-6", "claude-sonnet-4-6"]
+    assert session.calls[0][1]["params"] == {"limit": 1000}
+    assert session.calls[1][1]["params"] == {"limit": 1000, "after_id": "claude-opus-4-6"}
+
+
+def test_catalog_rejects_repeated_official_pagination_cursor() -> None:
+    session = _SequenceSession(
+        [
+            _Response(200, {"models": [], "nextPageToken": "same-page"}),
+            _Response(200, {"models": [], "nextPageToken": "same-page"}),
+        ]
+    )
+
+    with pytest.raises(ModelDiscoveryError, match="分页游标重复"):
+        ModelCatalog(session).discover("gemini", "", "gem-key")
+
+
+def test_catalog_rejects_missing_anthropic_pagination_cursor() -> None:
+    session = _Session(_Response(200, {"data": [{"id": "claude-opus-4-6"}], "has_more": True}))
+
+    with pytest.raises(ModelDiscoveryError, match="缺少下一页游标"):
+        ModelCatalog(session).discover("anthropic", "", "ant-key")
+
+
+def test_catalog_does_not_follow_relay_pagination_metadata() -> None:
+    session = _Session(
+        _Response(
+            200,
+            {
+                "data": [{"id": "relay-text-model"}],
+                "has_more": True,
+                "nextPageToken": "relay-owned-token",
+            },
+        )
+    )
+
+    result = ModelCatalog(session).discover("relay", "https://relay.example.com/v1", "secret")
+
+    assert [model.model_id for model in result.models] == ["relay-text-model"]
+    assert len(session.calls) == 1
+    assert "params" not in session.calls[0][1]
 
 
 @pytest.mark.parametrize("status", [401, 403])
