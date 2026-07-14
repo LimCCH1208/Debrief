@@ -433,9 +433,11 @@ def test_shell_command_rail_emits_global_actions(monkeypatch) -> None:
         assert rail._reimport_btn.uses_quiet_top_command_line()
         assert rail._settings_btn.uses_quiet_system_chrome()
         assert rail._reimport_btn.uses_quiet_system_chrome()
-        assert 44 <= rail.minimumHeight() <= 48
-        assert 104 <= rail._settings_btn.sizeHint().width() <= 120
-        assert 36 <= rail._settings_btn.sizeHint().height() <= 40
+        assert 48 <= rail.minimumHeight() <= 52
+        assert 112 <= rail._settings_btn.sizeHint().width() <= 128
+        assert rail._settings_btn.sizeHint().height() == 42
+        assert rail._settings_btn.minimumHeight() == 40
+        assert "font-size: 12px" in rail._settings_btn.styleSheet()
         assert not rail._settings_btn.uses_twinkling_star_specks()
         assert not rail._reimport_btn.uses_twinkling_star_specks()
         assert not rail._settings_btn.uses_rotating_micro_geometry()

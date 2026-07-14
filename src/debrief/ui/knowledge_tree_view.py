@@ -1589,6 +1589,8 @@ class KnowledgeTreeView(QWidget):
 
     def __init__(self, parent=None):
         super().__init__(parent)
+        self.setAccessibleName("概念账本页面")
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self._phase = 0.0
         self._loaded_rows_snapshot: list[dict] | None = None
         self._timer = QTimer(self)
@@ -1814,6 +1816,9 @@ class KnowledgeTreeView(QWidget):
             self._overview.set_focus(None)
             self._repair_stage.set_focus(None)
             self._inspector.set_empty("完成一次代码复盘后，概念、来源项目和练习状态会汇入这里。")
+            self.setAccessibleDescription(
+                "概念账本暂无学习概念。完成一次代码复盘后，概念、来源项目和练习状态会汇入这里。"
+            )
             self._loaded_rows_snapshot = snapshot
             return
         self._empty_ledger.hide()
@@ -1830,6 +1835,10 @@ class KnowledgeTreeView(QWidget):
         learning = sum(1 for r in rows if 0 < _level_from_row(r) < 3)
         domains = len({(r.get("domain") or "未分类").strip() or "未分类" for r in rows})
         self._summary.setText(f"{total} 个概念 · {domains} 个领域 · {learning} 复盘中 · {mastered} 已固化")
+        self.setAccessibleDescription(
+            f"概念账本，共 {total} 个概念，{domains} 个领域，"
+            f"{learning} 个复盘中，{mastered} 个已固化。"
+        )
 
         for domain in sorted(grouped):
             domain_count = sum(len(v) for v in grouped[domain].values())

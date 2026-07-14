@@ -22,12 +22,12 @@ class _ShellCommandButton(QToolButton):
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
         self.setAutoRaise(True)
-        self.setMinimumHeight(36)
-        self.setMaximumHeight(40)
+        self.setMinimumHeight(40)
+        self.setMaximumHeight(44)
         self.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
         self.setStyleSheet(
             "QToolButton#ShellCommandButton { background: transparent; border: none; "
-            f"color: {theme.FG_DIM}; padding: 0 12px; font-size: 11px; font-weight: 650; "
+            f"color: {theme.FG_DIM}; padding: 0 12px; font-size: 12px; font-weight: 650; "
             f"font-family: {theme.FONT_UI}; }}"
             f"QToolButton#ShellCommandButton:hover {{ color: {theme.FG}; }}"
             f"QToolButton#ShellCommandButton:pressed {{ color: {theme.FG_FAINT}; }}"
@@ -71,7 +71,7 @@ class _ShellCommandButton(QToolButton):
         self.update()
 
     def sizeHint(self) -> QSize:
-        return QSize(max(104, len(self.text()) * 15 + 54), 38)
+        return QSize(max(112, len(self.text()) * 16 + 56), 42)
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
         painter = QPainter(self)
@@ -84,8 +84,8 @@ class _ShellCommandButton(QToolButton):
             "model": "cpu",
             "refresh": "refresh-cw",
         }.get(self._command_key, "circle")
-        glyph_rect = QRectF(rect.left() + 8, rect.center().y() - 8, 16, 16)
-        glyph = load_pixmap(glyph_name, 17, theme.FG if engaged else theme.FG_DIM)
+        glyph_rect = QRectF(rect.left() + 8, rect.center().y() - 9, 18, 18)
+        glyph = load_pixmap(glyph_name, 19, theme.FG if engaged else theme.FG_DIM)
         painter.save()
         painter.setOpacity(0.94 if engaged else 0.62)
         painter.drawPixmap(glyph_rect.toRect(), glyph)
@@ -93,12 +93,12 @@ class _ShellCommandButton(QToolButton):
 
         font = painter.font()
         font.setFamily(theme.FONT_UI.split(",")[0].strip(' "'))
-        font.setPointSize(11)
+        font.setPointSize(12)
         font.setBold(True)
         painter.setFont(font)
         painter.setPen(QColor(theme.FG if engaged else theme.FG_DIM))
         painter.drawText(
-            QRectF(rect.left() + 32, rect.top(), rect.width() - 40, rect.height()),
+            QRectF(rect.left() + 35, rect.top(), rect.width() - 43, rect.height()),
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
             self.text(),
         )
@@ -180,8 +180,8 @@ class ShellCommandRail(QFrame):
         self._phase = 0.0
         self.setObjectName("ShellCommandRail")
         self.setAccessibleName("debrief 顶部命令源线")
-        self.setMinimumHeight(44)
-        self.setMaximumHeight(48)
+        self.setMinimumHeight(48)
+        self.setMaximumHeight(52)
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, False)
         self.setStyleSheet(
             "QFrame#ShellCommandRail { background: transparent; border: none; }"

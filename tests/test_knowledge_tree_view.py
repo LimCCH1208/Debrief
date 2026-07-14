@@ -106,6 +106,10 @@ def test_knowledge_tree_view_updates_concept_signal(monkeypatch) -> None:
         assert not view.uses_rotating_wire_geometry()
         assert view.uses_quiet_knowledge_workspace()
         assert view.uses_cursor_scale_micro_symbols()
+        assert view.accessibleName() == "概念账本页面"
+        assert view.focusPolicy() == Qt.FocusPolicy.StrongFocus
+        assert "2 个概念" in view.accessibleDescription()
+        assert "1 个已固化" in view.accessibleDescription()
         assert view._overview.accessibleName() == "知识复盘总览"
         assert view._overview.uses_pixel_title_language()
         assert view._overview.minimumHeight() >= 110

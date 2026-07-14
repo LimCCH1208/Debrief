@@ -2112,6 +2112,7 @@ class CalendarPanel(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setAccessibleName("复盘轨迹页面")
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setStyleSheet(f"CalendarPanel {{ background: {theme.BG}; }}")
         self._ambient_phase = 0.0
         self._quiet_segment_mode = True

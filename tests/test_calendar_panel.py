@@ -87,6 +87,7 @@ def test_calendar_panel_updates_replay_signal(monkeypatch) -> None:
 
     try:
         assert panel.accessibleName() == "复盘轨迹页面"
+        assert panel.focusPolicy() == Qt.FocusPolicy.StrongFocus
         assert panel.uses_calendar_black_field()
         assert not panel.uses_calendar_motion_accents()
         assert not panel.uses_black_field_lumen()
