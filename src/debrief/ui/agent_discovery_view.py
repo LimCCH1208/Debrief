@@ -3599,15 +3599,18 @@ class _DiagnosisReadinessRail(QFrame):
         painter.end()
 
 
-class _DiagnosisActionGate(QFrame):
+class _DiagnosisActionGate(QToolButton):
     """Thin command gate that keeps the diagnosis CTA source-light."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setMinimumHeight(38)
         self.setMaximumHeight(42)
-        self.setAccessibleName("复盘路线启动门")
-        self.setAccessibleDescription("点击进入知识复盘路线")
+        self.setText("开始课程")
+        self.setAccessibleName("开始当前项目课程")
+        self.setAccessibleDescription("进入当前项目的课程闯关地图")
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setStyleSheet("background: transparent; border: none;")
 
     def uses_source_ports(self) -> bool:
@@ -3617,7 +3620,6 @@ class _DiagnosisActionGate(QFrame):
         return True
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
-        super().paintEvent(event)
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 2.5, -0.5, -2.5)
@@ -3640,6 +3642,8 @@ class _DiagnosisActionGate(QFrame):
 
 class _DiagnosisReadinessDock(QFrame):
     """Source action dock for entering the next project diagnosis."""
+
+    clicked = Signal()
 
     def __init__(self, project: AgentProject, order: list[str], parent=None):
         super().__init__(parent)
@@ -3672,7 +3676,9 @@ class _DiagnosisReadinessDock(QFrame):
         impact.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 10px; background: transparent;")
         layout.addWidget(impact)
 
-        layout.addWidget(_DiagnosisActionGate())
+        self._action = _DiagnosisActionGate()
+        self._action.clicked.connect(lambda _checked=False: self.clicked.emit())
+        layout.addWidget(self._action)
 
         hint = QLabel(_short_date(project.last_active))
         hint.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -4048,9 +4054,14 @@ class DiagnosisPanel(QFrame):
             self.hide()
             return
         self.show()
-        self.setAccessibleName(f"下一条复盘路线: {index.get('title') or project.name}")
+        project_title = str(index.get("title") or project.name)
+        self.setAccessibleName(f"下一条复盘路线: {project_title}")
         scores = score_from_project_index(index)
         order = repair_order(scores, limit=3)
+        self.setAccessibleDescription(
+            f"{index.get('tagline') or '从这个项目开始修复知识负债'}; "
+            f"建议路线 {' -> '.join(order) if order else '先修路径'}"
+        )
 
         copy = QVBoxLayout()
         copy.setContentsMargins(0, 0, 0, 0)
@@ -4084,7 +4095,10 @@ class DiagnosisPanel(QFrame):
 
         self._root.addWidget(_DiagnosisLearningField(scores, order), 7)
 
-        self._root.addWidget(_DiagnosisReadinessDock(project, order), 2)
+        dock = _DiagnosisReadinessDock(project, order)
+        dock._action.setAccessibleDescription(f"进入 {project_title} 的课程闯关地图")
+        dock.clicked.connect(lambda path=project.path: self.clicked.emit(path))
+        self._root.addWidget(dock, 2)
 
     def _dispose_layout_item(self, item) -> None:
         widget = item.widget()
@@ -5755,6 +5769,8 @@ class AgentDiscoveryView(QWidget):
 
         # 项目列表 (滚动)
         self._project_list = QListWidget()
+        self._project_list.setAccessibleName("其他项目记忆")
+        self._project_list.setAccessibleDescription("当前 Agent 的其他可复盘项目")
         self._project_list.setSpacing(8)
         self._project_list.setFrameShape(QFrame.Shape.NoFrame)
         self._project_list.setMaximumHeight(292)
@@ -5878,17 +5894,22 @@ class AgentDiscoveryView(QWidget):
         self._section_label.set_context(a.name, len(other_projects))
         self._project_list.clear()
         if not a.projects:
+            self._project_list.setAccessibleDescription(f"{a.name} 暂无可复盘项目")
             self._section_label.hide()
             self._project_list.hide()
             self._apply_detail_readability()
             return True
         if not other_projects:
+            self._project_list.setAccessibleDescription(f"{a.name} 没有其他项目记忆")
             self._section_label.hide()
             self._project_list.hide()
             self._apply_detail_readability()
             return True
         self._section_label.show()
         self._project_list.show()
+        self._project_list.setAccessibleDescription(
+            f"{a.name} 的其他 {len(other_projects)} 个可复盘项目; 单击进入课程闯关"
+        )
         for p in other_projects:
             idx = self._index_for(p)
             item = QListWidgetItem()
@@ -5897,6 +5918,11 @@ class AgentDiscoveryView(QWidget):
             item.setToolTip(p.path)
             self._project_list.addItem(item)
             route = ProjectMemoryRoute(p, idx, compact_row=True)
+            item.setData(Qt.ItemDataRole.AccessibleTextRole, route.accessibleName())
+            item.setData(
+                Qt.ItemDataRole.AccessibleDescriptionRole,
+                route.accessibleDescription(),
+            )
             route.clicked.connect(lambda item=item: self._on_project_activated(item))
             self._project_list.setItemWidget(item, route)
         self._project_list.setFixedHeight(len(other_projects) * 150 + 4)

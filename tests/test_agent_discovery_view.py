@@ -105,6 +105,8 @@ def test_agent_discovery_switches_to_diagnosis_when_project_exists(monkeypatch, 
     app.processEvents()
     view.open_agent("codex")
     app.processEvents()
+    opened: list[str] = []
+    view.project_selected.connect(opened.append)
 
     try:
         assert view._scene_stack.currentWidget() is view._detail_scene
@@ -128,9 +130,13 @@ def test_agent_discovery_switches_to_diagnosis_when_project_exists(monkeypatch, 
         assert "预计修复" in dock.accessibleDescription()
         gate = dock.findChild(_DiagnosisActionGate)
         assert gate is not None
-        assert gate.accessibleName() == "复盘路线启动门"
+        assert gate.accessibleName() == "开始当前项目课程"
+        assert gate.text() == "开始课程"
+        assert "demo" in gate.accessibleDescription()
         assert not gate.uses_source_ports()
         assert gate.uses_open_command()
+        gate.click()
+        assert opened == [str(project_root)]
         assert not dock._rail.uses_source_ports()
         assert dock._rail.uses_codex_style_header_symbols()
         assert dock._rail.uses_open_readiness_signal()
@@ -815,6 +821,14 @@ def test_agent_discovery_project_archive_header_exposes_count(monkeypatch, tmp_p
         assert header.uses_minimal_archive_symbols()
         assert view._project_list.verticalScrollBarPolicy() == Qt.ScrollBarPolicy.ScrollBarAlwaysOff
         assert view._project_list.height() >= 150
+        assert view._project_list.accessibleName() == "其他项目记忆"
+        assert "Codex 的其他 1 个可复盘项目" in view._project_list.accessibleDescription()
+        item = view._project_list.item(0)
+        route = view._project_list.itemWidget(item)
+        assert item.data(Qt.ItemDataRole.AccessibleTextRole) == route.accessibleName()
+        assert item.data(Qt.ItemDataRole.AccessibleDescriptionRole) == route.accessibleDescription()
+        assert "项目记忆路线" in item.data(Qt.ItemDataRole.AccessibleTextRole)
+        assert str(project_b) == item.data(Qt.ItemDataRole.UserRole)[1].path
     finally:
         view.close()
 
