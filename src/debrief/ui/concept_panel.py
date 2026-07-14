@@ -619,7 +619,7 @@ class _ConceptEmptyState(QFrame):
         root.addStretch(1)
 
         eyebrow = QLabel("概念索引")
-        eyebrow.setStyleSheet(f"color: {theme.ACCENT}; font-size: 10px; font-weight: 700;")
+        eyebrow.setStyleSheet(f"color: {theme.ACCENT}; font-size: 11px; font-weight: 700;")
         root.addWidget(eyebrow)
 
         self._title = QLabel("等待第一条概念证据")
@@ -632,7 +632,7 @@ class _ConceptEmptyState(QFrame):
 
         self._body = QLabel("选中代码证据并生成复盘线索，术语会按待学、学习中、已掌握进入这里。")
         self._body.setWordWrap(True)
-        self._body.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 11px;")
+        self._body.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 12px;")
         root.addWidget(self._body)
 
         self._trace = _ConceptSeedTrace()
@@ -641,7 +641,7 @@ class _ConceptEmptyState(QFrame):
         self._detail = QLabel("代码证据 → 复盘路线 → 可复习索引")
         self._detail.setWordWrap(True)
         self._detail.setStyleSheet(
-            f"color: {theme.FG_FAINT}; font-size: 10px; border: none; padding-top: 2px;"
+            f"color: {theme.FG_FAINT}; font-size: 11px; border: none; padding-top: 2px;"
         )
         root.addWidget(self._detail)
         root.addStretch(2)
@@ -724,7 +724,7 @@ class _ConceptListItemDelegate(QStyledItemDelegate):
         meta_rect = QRectF(text_left, rect.top() + 29, rect.width() - 64 - right_width, 14)
 
         display_name = name if len(name) <= 14 else f"{name[:13]}…"
-        title_font = QFont(theme.FONT_UI.split(",")[0].strip(' "'), 10)
+        title_font = QFont(theme.FONT_UI.split(",")[0].strip(' "'), 11)
         title_font.setWeight(QFont.Weight.DemiBold if selected else QFont.Weight.Medium)
         painter.setFont(title_font)
         painter.setPen(QColor(theme.FG if selected else "#E4E6EB"))
@@ -740,7 +740,7 @@ class _ConceptListItemDelegate(QStyledItemDelegate):
         meta_font = QFont()
         meta_font.setFamily(_mono_family())
         meta_font.setStyleHint(QFont.StyleHint.Monospace)
-        meta_font.setPointSize(8)
+        meta_font.setPointSize(9)
         painter.setFont(meta_font)
         painter.setPen(QColor(theme.FG_DIM))
         meta_text = painter.fontMetrics().elidedText(meta, Qt.TextElideMode.ElideMiddle, int(meta_rect.width()))
@@ -910,12 +910,12 @@ class ConceptPanel(QWidget):
             "已掌握：能独立说清并复现"
         )
         self._subtitle_label = QLabel("代码概念索引 · 同名证据已合并")
-        self._subtitle_label.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 11px; background: transparent;")
+        self._subtitle_label.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 12px; background: transparent;")
         title_box.addWidget(self._title_label)
         title_box.addWidget(self._subtitle_label)
         header.addLayout(title_box, 1)
         self._count_label = QLabel("")
-        self._count_label.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 11px; background: transparent;")
+        self._count_label.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 12px; background: transparent;")
         self._count_label.setToolTip("不同概念数量 / 代码证据出现次数")
         self._count_label.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         self._count_label.setMinimumWidth(126)
@@ -923,7 +923,7 @@ class ConceptPanel(QWidget):
         layout.addLayout(header)
 
         hint = QLabel("单击跳到代码证据，双击把线索接成复盘路线")
-        hint.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 11px;")
+        hint.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 12px;")
         hint.setWordWrap(True)
         layout.addWidget(hint)
 
@@ -969,7 +969,7 @@ class ConceptPanel(QWidget):
         self._load_more.setStyleSheet(
             "QPushButton { color: rgba(174,231,255,172); background: transparent; "
             "border: none; border-top: 1px solid rgba(174,231,255,22); "
-            "padding: 8px 12px; font-size: 11px; }"
+            "padding: 8px 12px; font-size: 12px; }"
             "QPushButton:hover { color: rgba(232,247,255,230); "
             "border-top-color: rgba(174,231,255,52); }"
         )

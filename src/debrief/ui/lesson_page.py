@@ -3169,7 +3169,7 @@ class _LessonEmptySignal(QWidget):
             )
 
             font = QFont()
-            font.setPointSize(8)
+            font.setPointSize(9)
             font.setBold(active)
             painter.setFont(font)
             painter.setPen(QColor(theme.FG_DIM if active else theme.FG_FAINT))
@@ -3211,7 +3211,7 @@ class _LessonEmptyPathField(_SourceFieldFrame):
             f"color: {theme.FG_DIM}; background: transparent; "
             "border: none; border-top: 1px solid rgba(255,255,255,18); "
             "border-bottom: 1px solid rgba(174,231,255,8); "
-            "padding: 5px 9px; font-size: 11px; font-weight: 760;"
+            "padding: 5px 9px; font-size: 12px; font-weight: 760;"
         )
         top.addWidget(self._status_node, 0)
         detail_text = (
@@ -3219,7 +3219,7 @@ class _LessonEmptyPathField(_SourceFieldFrame):
             if quest else "项目记忆 -> 课程关卡 -> 练习验证"
         )
         self._detail = QLabel(detail_text)
-        self._detail.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 11px;")
+        self._detail.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 12px;")
         top.addWidget(self._detail, 0)
         top.addStretch(1)
         root.addLayout(top)
@@ -3282,10 +3282,10 @@ class _LessonEmptyPathField(_SourceFieldFrame):
             item.setContentsMargins(0, 0, 0, 0)
             item.setSpacing(2)
             key = QLabel(label)
-            key.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 11px; font-weight: 720;")
+            key.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 12px; font-weight: 720;")
             val = QLabel(value)
             val.setWordWrap(True)
-            val.setStyleSheet(f"color: {theme.FG}; font-size: 12px;")
+            val.setStyleSheet(f"color: {theme.FG}; font-size: 13px;")
             item.addWidget(key)
             item.addWidget(val)
             rows.addLayout(item, 1)
@@ -3296,7 +3296,7 @@ class _LessonEmptyPathField(_SourceFieldFrame):
             )
             outcome.setWordWrap(True)
             outcome.setStyleSheet(
-                f"color: {theme.FG_DIM}; font-size: 13px; "
+                f"color: {theme.FG_DIM}; font-size: 14px; "
                 "border-top: 1px solid rgba(255,255,255,10); padding-top: 12px;"
             )
             root.addWidget(outcome)
@@ -3307,7 +3307,7 @@ class _LessonEmptyPathField(_SourceFieldFrame):
             self._goal = QLabel(f"当前任务  {quest.micro_goal}")
             self._goal.setWordWrap(True)
             self._goal.setStyleSheet(
-                f"color: {theme.FG}; font-size: 13px; font-weight: 650;"
+                f"color: {theme.FG}; font-size: 14px; font-weight: 650;"
             )
             action.addWidget(self._goal, 1)
             self._start_button = _LessonCommandButton(quest.action_label, mode="start")

@@ -1217,7 +1217,7 @@ class _CodeEvidenceIntakeSignal(QWidget):
             painter.drawRect(QRectF(point.x() - size / 2, point.y() - size / 2, size, size))
 
             font = QFont()
-            font.setPointSize(8)
+            font.setPointSize(9)
             font.setBold(active)
             painter.setFont(font)
             painter.setPen(QColor(theme.FG if active else theme.FG_DIM))
@@ -1257,12 +1257,12 @@ class _CodeEvidenceIntakeField(QFrame):
             "color: rgba(242,242,247,190); background: transparent; "
             "border: none; border-top: 1px solid rgba(255,255,255,34); "
             "border-bottom: 1px solid rgba(174,231,255,8); "
-            "padding: 4px 7px 4px 7px; font-size: 10px; font-weight: 760; font-family: Menlo;"
+            "padding: 4px 7px 4px 7px; font-size: 11px; font-weight: 760; font-family: Menlo;"
         )
         self._status_node.setFixedHeight(28)
         top.addWidget(self._status_node, 0, Qt.AlignmentFlag.AlignTop)
         self._detail = QLabel("项目 -> Python 证据 -> 复盘路线")
-        self._detail.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 11px;")
+        self._detail.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 12px;")
         top.addWidget(self._detail, 0, Qt.AlignmentFlag.AlignTop)
         top.addStretch(1)
         root.addLayout(top)
@@ -1296,10 +1296,10 @@ class _CodeEvidenceIntakeField(QFrame):
             item.setContentsMargins(0, 0, 0, 0)
             item.setSpacing(2)
             key = QLabel(label)
-            key.setStyleSheet("color: rgba(116,123,134,210); font-size: 10px; font-weight: 720; font-family: Menlo;")
+            key.setStyleSheet("color: rgba(116,123,134,210); font-size: 11px; font-weight: 720; font-family: Menlo;")
             val = QLabel(value)
             val.setWordWrap(True)
-            val.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 11px;")
+            val.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 12px;")
             item.addWidget(key)
             item.addWidget(val)
             rows.addLayout(item, 1)

@@ -479,14 +479,14 @@ def _status_bar_qss(color: str, border: str) -> str:
         f"color: {color}; background: transparent; padding: 5px 8px 5px 8px; "
         "border: none; border-top: 1px solid rgba(255,255,255,10); "
         "border-bottom: 1px solid rgba(174,231,255,3); "
-        f"font-size: 11px; font-weight: 650; font-family: {theme.FONT_MONO};"
+        f"font-size: 12px; font-weight: 650; font-family: {theme.FONT_MONO};"
     )
 
 
 def _inline_state_qss(color: str = theme.FG_DIM) -> str:
     return (
         f"color: {color}; background: transparent; border: none; "
-        f"padding: 3px 4px; font-size: 10px; font-weight: 700; font-family: {theme.FONT_MONO};"
+        f"padding: 3px 4px; font-size: 11px; font-weight: 700; font-family: {theme.FONT_MONO};"
     )
 
 
@@ -826,12 +826,12 @@ class _PracticeOutputEmptyField(QFrame):
 
         self._body = QLabel("")
         self._body.setWordWrap(True)
-        self._body.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 11px;")
+        self._body.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 12px;")
         root.addWidget(self._body)
 
         telemetry = QLabel("Python -I   5s · 无网络   stdout / stderr / exit")
         telemetry.setStyleSheet(
-            f"color: {theme.FG_FAINT}; font-size: 10px; font-family: {theme.FONT_MONO};"
+            f"color: {theme.FG_FAINT}; font-size: 11px; font-family: {theme.FONT_MONO};"
         )
         root.addWidget(telemetry)
         self.set_mode("idle")
@@ -1210,7 +1210,7 @@ class ExercisePanel(QWidget):
             f"font-family: {theme.FONT_UI}; background: transparent;"
         )
         subtitle = QLabel("在隔离 Python 沙箱里验证当前项目概念")
-        subtitle.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 11px;")
+        subtitle.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 12px;")
         title_box.addWidget(self._title)
         title_box.addWidget(subtitle)
         head.addLayout(title_box, 1)

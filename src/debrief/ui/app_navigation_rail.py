@@ -521,6 +521,7 @@ class AppNavigationRail(QFrame):
         super().__init__(parent)
         self._current_key = "agent"
         self._buttons: dict[str, QToolButton] = {}
+        self._syncing_current = False
         self._phase = 0.0
         self._timer = QTimer(self)
         self._timer.setInterval(320)
@@ -672,8 +673,14 @@ class AppNavigationRail(QFrame):
         button.setMinimumSize(118, 92)
         button.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         button.setStyleSheet(self._button_qss())
-        button.clicked.connect(lambda _checked=False, view_key=key: self.view_selected.emit(view_key))
+        button.toggled.connect(
+            lambda checked, view_key=key: self._on_button_toggled(view_key, checked)
+        )
         return button
+
+    def _on_button_toggled(self, key: str, checked: bool) -> None:
+        if checked and not self._syncing_current:
+            self.view_selected.emit(key)
 
     def _button_qss(self) -> str:
         return (
@@ -703,8 +710,12 @@ class AppNavigationRail(QFrame):
         if key not in self._buttons:
             return
         self._current_key = key
-        for view_key, button in self._buttons.items():
-            button.setChecked(view_key == key)
+        self._syncing_current = True
+        try:
+            for view_key, button in self._buttons.items():
+                button.setChecked(view_key == key)
+        finally:
+            self._syncing_current = False
         for view_key, _label, _glyph_name, _tooltip in _VIEWS:
             btn = self._buttons[view_key]
             btn.update()

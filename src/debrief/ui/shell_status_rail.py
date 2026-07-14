@@ -279,7 +279,7 @@ class ShellStatusRail(QFrame):
         painter.drawLine(QPointF(port.left(), port.center().y()), QPointF(port.right(), port.center().y()))
 
         body = QFont()
-        body.setPointSize(8)
+        body.setPointSize(9)
         painter.setFont(body)
         painter.setPen(QPen(QColor(theme.FG_DIM if active else theme.FG_FAINT)))
         text = painter.fontMetrics().elidedText(self._status, Qt.TextElideMode.ElideRight, int(rect.width() - 28))
@@ -291,7 +291,7 @@ class ShellStatusRail(QFrame):
 
     def _paint_memory_text(self, painter: QPainter, rect: QRectF) -> None:
         body = QFont()
-        body.setPointSize(7)
+        body.setPointSize(8)
         body.setFamily(theme.FONT_MONO.split(",")[0].strip(' "'))
         painter.setFont(body)
         painter.setPen(QPen(QColor(theme.FG_DIM if self._debt else theme.FG_FAINT)))

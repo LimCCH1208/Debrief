@@ -256,6 +256,13 @@ def test_main_window_mounts_app_navigation_rail(monkeypatch, tmp_path) -> None:
         assert window._status_label.text() == "尚未选择项目。代码证据页已打开，可回到「项目记忆」选择项目。"
         assert window._stack.currentWidget() is window._split_view
         assert window._app_nav._buttons["split"].isChecked()
+
+        # macOS Accessibility invokes a checkable tool button through its
+        # checked state, so the toggled path must route the real page too.
+        window._app_nav._buttons["agent"].setChecked(True)
+        app.processEvents()
+        assert window._stack.currentWidget() is window._agent_page
+        assert window._app_nav._buttons["agent"].isChecked()
     finally:
         window.close()
 
@@ -473,7 +480,7 @@ def test_shell_command_rail_emits_global_actions(monkeypatch) -> None:
         assert 112 <= rail._settings_btn.sizeHint().width() <= 128
         assert rail._settings_btn.sizeHint().height() == 42
         assert rail._settings_btn.minimumHeight() == 40
-        assert "font-size: 14px" in rail._settings_btn.styleSheet()
+        assert "font-size: 15px" in rail._settings_btn.styleSheet()
         assert not rail._settings_btn.uses_twinkling_star_specks()
         assert not rail._reimport_btn.uses_twinkling_star_specks()
         assert not rail._settings_btn.uses_rotating_micro_geometry()

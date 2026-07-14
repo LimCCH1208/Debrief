@@ -1755,7 +1755,7 @@ class _CalendarEmptyTrailState(QFrame):
         status_label = _PixelLabel("FIRST REPLAY", scale=1, color=theme.FG_FAINT)
         top.addWidget(status_label, 0)
         self._detail = QLabel("代码证据 -> 复盘路线 -> 学习轨迹")
-        self._detail.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 11px; font-family: {theme.FONT_MONO};")
+        self._detail.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 12px; font-family: {theme.FONT_MONO};")
         top.addWidget(self._detail, 0)
         top.addStretch(1)
         root.addLayout(top)
@@ -1769,7 +1769,7 @@ class _CalendarEmptyTrailState(QFrame):
 
         body = QLabel("完成一次代码复盘后，日期、证据线索、概念数量和总结状态会沉淀到这里。")
         body.setWordWrap(True)
-        body.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 12px;")
+        body.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 13px;")
         root.addWidget(body)
 
         self._signal = _CalendarEmptyTrailSignal()
@@ -1788,11 +1788,11 @@ class _CalendarEmptyTrailState(QFrame):
             item.setSpacing(2)
             label_widget = QLabel(label)
             label_widget.setStyleSheet(
-                f"color: {theme.FG_FAINT}; font-size: 10px; font-weight: 720; font-family: {theme.FONT_MONO};"
+                f"color: {theme.FG_FAINT}; font-size: 11px; font-weight: 720; font-family: {theme.FONT_MONO};"
             )
             value_widget = QLabel(value)
             value_widget.setWordWrap(True)
-            value_widget.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 11px;")
+            value_widget.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 12px;")
             item.addWidget(label_widget)
             item.addWidget(value_widget)
             path.addLayout(item, 1)
@@ -2044,11 +2044,11 @@ class _ReplayDayFocusRail(QFrame):
         detail_box.setSpacing(4)
         self._project = QLabel("本地项目")
         self._project.setStyleSheet(
-            f"background: transparent; color: {theme.FG}; font-size: 11px; font-weight: 600;"
+            f"background: transparent; color: {theme.FG}; font-size: 12px; font-weight: 600;"
         )
         self._detail = QLabel("")
         self._detail.setStyleSheet(
-            f"background: transparent; color: {theme.FG_DIM}; font-size: 10px;"
+            f"background: transparent; color: {theme.FG_DIM}; font-size: 11px;"
         )
         detail_box.addWidget(self._project)
         detail_box.addWidget(self._detail)
@@ -2062,7 +2062,7 @@ class _ReplayDayFocusRail(QFrame):
         self._open.setCursor(Qt.CursorShape.PointingHandCursor)
         self._open.setStyleSheet(
             f"QPushButton {{ background: {theme.BG_ELEVATED}; color: {theme.FG}; "
-            f"border: 1px solid {theme.BORDER}; font-size: 11px; "
+            f"border: 1px solid {theme.BORDER}; font-size: 12px; "
             "padding: 0 10px; } "
             f"QPushButton:hover {{ background: {theme.BG_HOVER}; border-color: {theme.FG_FAINT}; }}"
         )
@@ -2145,13 +2145,13 @@ class CalendarPanel(QWidget):
             f"font-family: {theme.FONT_UI}; background: transparent;"
         )
         subtitle = QLabel("把每次复盘沉淀为日期、代码证据与学习节奏")
-        subtitle.setStyleSheet(f"background: transparent; color: {theme.FG_DIM}; font-size: 12px;")
+        subtitle.setStyleSheet(f"background: transparent; color: {theme.FG_DIM}; font-size: 13px;")
         title_box.addWidget(self._title)
         title_box.addWidget(subtitle)
         head.addLayout(title_box, 1)
         self._streak_label = QLabel("")
         self._streak_label.setStyleSheet(
-            f"background: transparent; color: {theme.FG_DIM}; font-size: 11px; font-family: {theme.FONT_MONO};"
+            f"background: transparent; color: {theme.FG_DIM}; font-size: 12px; font-family: {theme.FONT_MONO};"
         )
         head.addWidget(self._streak_label)
         layout.addLayout(head)
@@ -2193,7 +2193,7 @@ class CalendarPanel(QWidget):
         self._insight = QLabel("点一个日期查看当天复盘。圆点表示已生成当日总结。")
         self._insight.setWordWrap(True)
         self._insight.setContentsMargins(2, 0, 0, 0)
-        self._insight.setStyleSheet(f"background: transparent; color: {theme.FG_FAINT}; font-size: 11px;")
+        self._insight.setStyleSheet(f"background: transparent; color: {theme.FG_FAINT}; font-size: 12px;")
         trail_layout.addWidget(self._insight)
 
         self._recent_ledger = _RecentReplayLedger()

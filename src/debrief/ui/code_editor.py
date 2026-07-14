@@ -353,7 +353,7 @@ class CodeEditor(QPlainTextEdit):
         families = [name.strip().strip('"') for name in theme.FONT_MONO.split(",")]
         f.setFamilies(families)
         f.setStyleHint(QFont.StyleHint.Monospace)
-        f.setPointSize(10)
+        f.setPointSize(11)
         self.setFont(f)
         # Tab 宽度 = 4 字符
         self.setTabStopDistance(QFontMetrics(self.font()).horizontalAdvance(" ") * 4)

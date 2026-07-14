@@ -768,7 +768,7 @@ class _ConceptFocusLens(QWidget):
         )
 
         meta = QFont()
-        meta.setPointSize(8)
+        meta.setPointSize(10)
         painter.setFont(meta)
         painter.setPen(QColor(theme.FG_DIM))
         painter.drawText(
@@ -814,7 +814,7 @@ class _ConceptFocusLens(QWidget):
         painter.drawLine(points[0], QPointF(left + (right - left) * progress, center.y()))
 
         label_font = QFont()
-        label_font.setPointSize(7)
+        label_font.setPointSize(9)
         painter.setFont(label_font)
         for index, ((label, _step_tone), point) in enumerate(zip(self._STEPS, points)):
             current = (not self._empty) and index == min(2, self._level)
@@ -878,10 +878,10 @@ class _ConceptFocusLens(QWidget):
         painter.drawLine(QPointF(rect.left(), rect.top()), QPointF(rect.right(), rect.top()))
         row_h = rect.height() / 3
         font_label = QFont()
-        font_label.setPointSize(7)
+        font_label.setPointSize(9)
         font_label.setBold(True)
         font_value = QFont()
-        font_value.setPointSize(8)
+        font_value.setPointSize(10)
         for index, (label, value) in enumerate(rows):
             y = rect.top() + index * row_h
             current_h = row_h
@@ -1387,7 +1387,7 @@ class _KnowledgeTreeItemDelegate(QStyledItemDelegate):
         )
 
         title_font = QFont()
-        title_font.setPointSize(10)
+        title_font.setPointSize(12)
         title_font.setBold(True)
         painter.setFont(title_font)
         painter.setPen(QColor(theme.FG))
@@ -1398,7 +1398,7 @@ class _KnowledgeTreeItemDelegate(QStyledItemDelegate):
         )
 
         meta_font = QFont()
-        meta_font.setPointSize(8)
+        meta_font.setPointSize(10)
         painter.setFont(meta_font)
         painter.setPen(QColor(theme.FG_DIM))
         painter.drawText(
@@ -1438,7 +1438,7 @@ class _KnowledgeTreeItemDelegate(QStyledItemDelegate):
             size=2.4,
         )
         font = QFont()
-        font.setPointSize(8)
+        font.setPointSize(10)
         font.setBold(True)
         painter.setFont(font)
         painter.setPen(QColor(theme.FG_DIM))
@@ -1531,14 +1531,14 @@ class _KnowledgeTreeItemDelegate(QStyledItemDelegate):
             painter,
             title_rect,
             _shorten(str(row.get("concept_name") or index.data() or "未命名概念"), 24),
-            10,
+            12,
             accent_light=selected,
         )
 
         meta_font = QFont()
         meta_font.setFamily(theme.FONT_MONO)
         meta_font.setStyleHint(QFont.StyleHint.Monospace)
-        meta_font.setPointSize(8)
+        meta_font.setPointSize(10)
         painter.setFont(meta_font)
         painter.setPen(QColor(theme.FG_FAINT))
         painter.drawText(
@@ -1563,7 +1563,7 @@ class _KnowledgeTreeItemDelegate(QStyledItemDelegate):
 
         steps = ("概念", "证据", "练习")
         font = QFont()
-        font.setPointSize(7)
+        font.setPointSize(9)
         painter.setFont(font)
         for index, label in enumerate(steps):
             x = left + (right - left) * index / 2

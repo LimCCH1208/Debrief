@@ -220,7 +220,7 @@ class _TeacherPresenceCue(QFrame):
             color=QColor(theme.FG_FAINT),
         )
         font = painter.font()
-        font.setPointSize(10)
+        font.setPointSize(11)
         painter.setFont(font)
         painter.setPen(QColor(theme.FG))
         painter.drawText(
@@ -1325,14 +1325,14 @@ class _LessonRouteRow(QFrame):
         )
         self._meta_label.setStyleSheet(
             f"color: {meta_color}; background: transparent; "
-            f"font-size: 10px; font-family: {theme.FONT_MONO}; letter-spacing: 0px;"
+            f"font-size: 11px; font-family: {theme.FONT_MONO}; letter-spacing: 0px;"
         )
         self._progress_label.setStyleSheet(
             f"color: {theme.FG_DIM}; background: transparent; "
-            f"font-size: 10px; font-family: {theme.FONT_MONO};"
+            f"font-size: 11px; font-family: {theme.FONT_MONO};"
         )
         self._goal_label.setStyleSheet(
-            f"color: {tone}; background: transparent; font-size: 10px; "
+            f"color: {tone}; background: transparent; font-size: 11px; "
             f"font-family: {theme.FONT_UI};"
         )
         self._status_label.setText(status_label)
@@ -1344,7 +1344,7 @@ class _LessonRouteRow(QFrame):
             f"border: none; border-top: 1px solid rgba(255,255,255,{status_alpha}); "
             "border-bottom: 1px solid rgba(255,255,255,10); "
             f"font-family: {theme.FONT_UI}; "
-            "padding: 5px 4px; font-size: 10px; font-weight: 700;"
+            "padding: 5px 4px; font-size: 11px; font-weight: 700;"
         )
         self.update()
 
@@ -2428,7 +2428,7 @@ class CurriculumView(QWidget):
         title_box.addWidget(self._title_label)
         self._project_caption = QLabel("等待项目接入")
         self._project_caption.setStyleSheet(
-            f"color: {theme.FG_FAINT}; font-size: 11px; background: transparent;"
+            f"color: {theme.FG_FAINT}; font-size: 12px; background: transparent;"
         )
         self._project_caption.setMaximumWidth(240)
         title_box.addWidget(self._project_caption)
