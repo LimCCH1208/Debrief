@@ -24,13 +24,14 @@ if [[ -n "${1:-}" && "${1:-}" != "--skip-build" ]]; then
 elif [[ "${1:-}" != "--skip-build" ]]; then
   [[ "$APP" == "$DEFAULT_APP" ]] \
     || fail "DEBRIEF_QA_APP requires --skip-build"
-  BUILD_NUMBER="${DEBRIEF_BUILD_NUMBER:-$(git rev-list --count HEAD)}"
+  BUILD_NUMBER="$(scripts/resolve-mac-build-number.sh)"
   DEBRIEF_BUILD_NUMBER="$BUILD_NUMBER" DEBRIEF_TARGET_ARCH=arm64 scripts/build-mac.sh
 elif [[ -n "${3:-}" ]]; then
   fail "usage: package-mac-qa.sh [--skip-build [app-path]]"
 else
   [[ -d "$APP" ]] || fail "QA app bundle does not exist: $APP"
-  BUILD_NUMBER="${DEBRIEF_BUILD_NUMBER:-$(plutil -extract CFBundleVersion raw "$APP/Contents/Info.plist")}"
+  APP_BUILD_NUMBER="$(plutil -extract CFBundleVersion raw "$APP/Contents/Info.plist")"
+  BUILD_NUMBER="$(DEBRIEF_BUILD_NUMBER="${DEBRIEF_BUILD_NUMBER:-$APP_BUILD_NUMBER}" scripts/resolve-mac-build-number.sh)"
 fi
 
 [[ -d "$APP" ]] || fail "QA app bundle does not exist: $APP"

@@ -5,11 +5,7 @@ cd "$(dirname "$0")/.."
 
 APP_EXECUTABLE="$PWD/dist/debrief.app/Contents/MacOS/debrief"
 
-if [[ -z "${DEBRIEF_BUILD_NUMBER:-}" ]]; then
-  DEBRIEF_BUILD_NUMBER="$(git rev-list --count HEAD)"
-fi
-[[ "$DEBRIEF_BUILD_NUMBER" =~ ^[0-9]+([.][0-9]+)*$ ]] \
-  || { printf 'build error: DEBRIEF_BUILD_NUMBER must contain digits and dots\n' >&2; exit 1; }
+DEBRIEF_BUILD_NUMBER="$(scripts/resolve-mac-build-number.sh)"
 export DEBRIEF_BUILD_NUMBER
 
 if command -v lsof >/dev/null 2>&1; then

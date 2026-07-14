@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       build_number:
-        description: Optional numeric CFBundleVersion; defaults to the workflow run number
+        description: Optional numeric CFBundleVersion; must not be below the committed floor
         required: false
         type: string
 
@@ -142,7 +142,11 @@ jobs:
         run: |
           set -euo pipefail
           build_number="${{ inputs.build_number }}"
-          export DEBRIEF_BUILD_NUMBER="${build_number:-${{ github.run_number }}}"
+          if [[ -z "$build_number" ]]; then
+            build_floor="$(tr -d '[:space:]' < installer/macos-build-number.txt)"
+            build_number="$((build_floor + ${{ github.run_number }}))"
+          fi
+          export DEBRIEF_BUILD_NUMBER="$build_number"
           export DEBRIEF_TARGET_ARCH=arm64
           scripts/release-mac.sh
 

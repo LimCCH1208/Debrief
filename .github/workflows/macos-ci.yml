@@ -43,7 +43,7 @@ jobs:
         run: |
           set -euo pipefail
           app="dist/debrief.app"
-          expected_build="$(git rev-list --count HEAD)"
+          expected_build="$(scripts/resolve-mac-build-number.sh)"
           actual_build="$(plutil -extract CFBundleVersion raw "$app/Contents/Info.plist")"
           expected_version="$(awk -F '"' '/^version = / { print $2; exit }' pyproject.toml)"
           actual_version="$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")"

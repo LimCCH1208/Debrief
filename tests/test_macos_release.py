@@ -23,12 +23,79 @@ def test_pyinstaller_uses_pyproject_version_and_build_number() -> None:
     assert '"CFBundleShortVersionString": "0.1.0"' not in source
 
 
-def test_mac_build_derives_bundle_build_number_from_git() -> None:
+def test_mac_build_uses_the_shared_monotonic_build_number_resolver() -> None:
     source = (ROOT / "scripts" / "build-mac.sh").read_text(encoding="utf-8")
 
-    assert 'DEBRIEF_BUILD_NUMBER="$(git rev-list --count HEAD)"' in source
+    assert 'DEBRIEF_BUILD_NUMBER="$(scripts/resolve-mac-build-number.sh)"' in source
     assert 'export DEBRIEF_BUILD_NUMBER' in source
-    assert "DEBRIEF_BUILD_NUMBER must contain digits and dots" in source
+
+
+def test_mac_build_number_never_defaults_below_the_committed_floor() -> None:
+    floor = int(
+        (ROOT / "installer" / "macos-build-number.txt").read_text(encoding="utf-8").strip()
+    )
+    git_count = int(
+        subprocess.run(
+            ["git", "rev-list", "--count", "HEAD"],
+            cwd=ROOT,
+            text=True,
+            stdout=subprocess.PIPE,
+            check=True,
+        ).stdout.strip()
+    )
+    env = dict(os.environ)
+    env.pop("DEBRIEF_BUILD_NUMBER", None)
+    result = subprocess.run(
+        ["bash", "scripts/resolve-mac-build-number.sh"],
+        cwd=ROOT,
+        env=env,
+        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        check=False,
+    )
+
+    assert result.returncode == 0, result.stdout
+    assert int(result.stdout.strip()) == max(floor, git_count)
+
+
+def test_mac_build_number_rejects_an_explicit_regression() -> None:
+    floor = int(
+        (ROOT / "installer" / "macos-build-number.txt").read_text(encoding="utf-8").strip()
+    )
+    env = dict(os.environ, DEBRIEF_BUILD_NUMBER=str(floor - 1))
+    result = subprocess.run(
+        ["bash", "scripts/resolve-mac-build-number.sh"],
+        cwd=ROOT,
+        env=env,
+        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        check=False,
+    )
+
+    assert result.returncode != 0
+    assert f"below the committed floor {floor}" in result.stdout
+
+
+def test_mac_build_number_accepts_a_higher_dotted_override() -> None:
+    floor = int(
+        (ROOT / "installer" / "macos-build-number.txt").read_text(encoding="utf-8").strip()
+    )
+    override = f"{floor}.1"
+    env = dict(os.environ, DEBRIEF_BUILD_NUMBER=override)
+    result = subprocess.run(
+        ["bash", "scripts/resolve-mac-build-number.sh"],
+        cwd=ROOT,
+        env=env,
+        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        check=False,
+    )
+
+    assert result.returncode == 0, result.stdout
+    assert result.stdout.strip() == override
 
 
 def test_mac_build_uses_the_frozen_dependency_lock() -> None:
@@ -65,7 +132,7 @@ def test_macos_ci_builds_and_verifies_an_arm64_bundle() -> None:
         "fetch-depth: 0",
         "python -m pip install uv==0.11.24",
         "scripts/build-mac.sh",
-        "git rev-list --count HEAD",
+        "scripts/resolve-mac-build-number.sh",
         "CFBundleVersion",
         "CFBundleShortVersionString",
         "LSBackgroundOnly",
@@ -110,6 +177,8 @@ def test_signed_release_workflow_is_manual_and_keeps_credentials_isolated() -> N
     assert "contents: write" not in source
     assert "DEBRIEF_DEVELOPER_ID_P12_PASSWORD }}" in source
     assert "echo $DEVELOPER_ID_P12_PASSWORD" not in source
+    assert "installer/macos-build-number.txt" in source
+    assert "build_floor + ${{ github.run_number }}" in source
 
 
 def test_unsigned_pr_ci_does_not_reference_release_secrets() -> None:
@@ -198,7 +267,7 @@ def test_local_qa_package_is_explicitly_not_a_release() -> None:
         "DEBRIEF_QA_APP requires --skip-build",
         "--skip-build [app-path]",
         "QA app bundle does not exist",
-        'BUILD_NUMBER="${DEBRIEF_BUILD_NUMBER:-$(plutil -extract CFBundleVersion raw',
+        "scripts/resolve-mac-build-number.sh",
         "CFBundleIdentifier",
         "CFBundleShortVersionString",
         "CFBundleVersion",
