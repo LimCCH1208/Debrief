@@ -10,8 +10,8 @@ from pathlib import Path
 
 from PySide6.QtCore import QEasingCurve, QPointF, QPropertyAnimation, QRectF, Qt, QThread, QTimer
 from PySide6.QtGui import (
-    QAccessible, QAccessibleEvent, QBrush, QColor, QDragEnterEvent, QDropEvent,
-    QFont, QLinearGradient, QPainter, QPen,
+    QAccessible, QAccessibleAnnouncementEvent, QAccessibleEvent, QBrush, QColor,
+    QDragEnterEvent, QDropEvent, QFont, QLinearGradient, QPainter, QPen,
 )
 from PySide6.QtWidgets import (
     QApplication, QFrame, QGraphicsOpacityEffect, QMainWindow, QScrollArea, QSplitter,
@@ -54,7 +54,12 @@ from .visual_helpers import (
 )
 
 
-def _notify_accessibility_page_change(stack: QStackedWidget, widget: QWidget) -> None:
+def _notify_accessibility_page_change(
+    stack: QStackedWidget,
+    widget: QWidget,
+    *,
+    announce: bool = False,
+) -> None:
     """Refresh the native accessibility cache after a lazy stack-page switch."""
     if not QAccessible.isActive():
         return
@@ -64,6 +69,16 @@ def _notify_accessibility_page_change(stack: QStackedWidget, widget: QWidget) ->
         (widget, QAccessible.Event.VisibleDataChanged),
     ):
         QAccessible.updateAccessibility(QAccessibleEvent(target, event_type))
+    if announce:
+        message = "。".join(
+            value.strip()
+            for value in (widget.accessibleName(), widget.accessibleDescription())
+            if value.strip()
+        )
+        if message:
+            event = QAccessibleAnnouncementEvent(widget, message)
+            event.setPoliteness(QAccessible.AnnouncementPoliteness.Polite)
+            QAccessible.updateAccessibility(event)
 
 
 class _AppShellRoot(QWidget):
@@ -627,10 +642,10 @@ class MainWindow(QMainWindow):
         """Switch central stack pages with a calm macOS-style source-field fade."""
         self._sync_navigation_for_widget(widget)
         if self._stack.currentWidget() is widget:
-            _notify_accessibility_page_change(self._stack, widget)
+            _notify_accessibility_page_change(self._stack, widget, announce=True)
             return
         self._stack.setCurrentWidget(widget)
-        _notify_accessibility_page_change(self._stack, widget)
+        _notify_accessibility_page_change(self._stack, widget, announce=True)
         QTimer.singleShot(
             0,
             lambda stack=self._stack, page=widget: _notify_accessibility_page_change(stack, page),
