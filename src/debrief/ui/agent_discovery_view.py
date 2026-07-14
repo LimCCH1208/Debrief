@@ -4745,9 +4745,9 @@ class _AgentBrandAvatar(QFrame):
         painter.setPen(QPen(QBrush(top), 0.30))
         painter.drawLine(QPointF(shell.left() + 3.0, shell.top() + 4.0), QPointF(shell.right() - 3.0, shell.top() + 4.0))
 
-class AgentSourceCell(QFrame):
+class AgentSourceCell(QToolButton):
     """Single agent source cell with default, active, and hover states."""
-    clicked = Signal(str)  # agent id
+    agent_activated = Signal(str)
 
     def __init__(self, agent: AgentInfo, parent=None):
         super().__init__(parent)
@@ -4767,7 +4767,7 @@ class AgentSourceCell(QFrame):
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
-        self.setStyleSheet("AgentSourceCell { background: transparent; border: none; }")
+        self.setStyleSheet("QToolButton { background: transparent; border: none; }")
         self.setAccessibleName(f"AI 来源: {agent.name}")
         queue_summary = " / ".join(row["name"] for row in self._memory_queue[:3])
         self.setAccessibleDescription(
@@ -4775,6 +4775,7 @@ class AgentSourceCell(QFrame):
             f"{_latest_active(agent.projects)}; 记忆队列 {queue_summary}"
         )
         self._build(agent)
+        self.clicked.connect(self._emit_agent_activated)
         self._refresh_style()
 
     def _build(self, agent: AgentInfo) -> None:
@@ -5322,14 +5323,12 @@ class AgentSourceCell(QFrame):
             )
         painter.restore()
 
-    def mousePressEvent(self, ev):
-        if ev.button() == Qt.MouseButton.LeftButton:
-            self.clicked.emit(self._agent_id)
-        super().mousePressEvent(ev)
+    def _emit_agent_activated(self, _checked: bool = False) -> None:
+        self.agent_activated.emit(self._agent_id)
 
     def keyPressEvent(self, ev):  # noqa: N802 - Qt override
         if ev.key() in _ACTIVATION_KEYS:
-            self.clicked.emit(self._agent_id)
+            self.click()
             ev.accept()
             return
         super().keyPressEvent(ev)
@@ -5807,7 +5806,7 @@ class AgentDiscoveryView(QWidget):
         self._source_cells.clear()
         for index, a in enumerate(agents):
             cell = AgentSourceCell(a)
-            cell.clicked.connect(self.open_agent)
+            cell.agent_activated.connect(self.open_agent)
             self._source_cells_grid.addWidget(cell, index, 0)
             self._source_cells[a.id] = cell
         # 自动选第 1 张有项目的

@@ -387,6 +387,7 @@ def test_project_memory_route_exposes_memory_index_strip(monkeypatch, tmp_path) 
 
 def test_agent_source_cell_exposes_source_rail(monkeypatch, tmp_path) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtGui import QAccessible
     from PySide6.QtWidgets import QApplication
 
     from debrief.ui.agent_discovery_view import (
@@ -451,6 +452,9 @@ def test_agent_source_cell_exposes_source_rail(monkeypatch, tmp_path) -> None:
         assert cell.uses_twinkling_star_specks()
         assert cell.uses_rotating_wire_geometry()
         assert cell.accessibleName() == "AI 来源: Claude Code"
+        interface = QAccessible.queryAccessibleInterface(cell)
+        assert interface is not None
+        assert interface.role() == QAccessible.Role.Button
         assert "来源交接平面" in cell.accessibleDescription()
         assert "记忆队列 debrief" in cell.accessibleDescription()
         assert cell.memory_queue_snapshot()[0] == {
@@ -851,7 +855,8 @@ def test_agent_source_cards_open_distinct_memory_pages_and_return(monkeypatch, t
     try:
         assert view._scene_stack.currentWidget() is view._overview_scene
 
-        QTest.mouseClick(view._source_cells["claude_code"], Qt.MouseButton.LeftButton)
+        view._source_cells["claude_code"].setFocus()
+        QTest.keyClick(view._source_cells["claude_code"], Qt.Key.Key_Return)
         app.processEvents()
         assert view._scene_stack.currentWidget() is view._detail_scene
         assert view._detail_title.text() == "CLAUDE CODE"
