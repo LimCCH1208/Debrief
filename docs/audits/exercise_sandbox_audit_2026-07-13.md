@@ -37,10 +37,9 @@
 - 配置检查确认 Seatbelt profile 为默认拒绝，且没有网络 allow 规则。
 - 发布 probe 的命令、冻结 worker 入口、文件拒绝和网络拒绝条件均有自动测试。
 
-## 验证边界
+## 后续真机验收
 
-当前 Codex 会话本身运行在系统沙箱内，macOS 拒绝在其中再次调用
-`sandbox-exec`（`sandbox_apply: Operation not permitted`）。因此本轮没有绕过权限或
-弹出授权框；Seatbelt 的实际拒绝仍需在从 Finder 启动的 QA App 中跑一次正式 smoke
-验收。发布脚本已强制执行这项 smoke，未通过不能产出正式版本；日常练习路径也会
-失败关闭，不会在验证缺口期间执行不受限代码。
+2026-07-14 的 build 797 已在正常 macOS 权限和挂载后的 QA DMG 中两次运行正式
+smoke。安全代码输出正确，工作目录外文件读取与本机网络绑定均被 Seatbelt 拒绝。
+验收同时发现并移除了“复用完整 GUI 可执行文件作为 worker”的错误结构，改为不含 Qt
+的独立冻结 helper。完整证据见 `build_797_exercise_sandbox_gate_2026-07-14.md`。

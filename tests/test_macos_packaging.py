@@ -42,6 +42,8 @@ def test_macos_build_smoke_launches_the_frozen_bundle() -> None:
     build_script = Path("scripts/build-mac.sh").read_text(encoding="utf-8")
     entrypoint = Path("src/debrief/__main__.py").read_text(encoding="utf-8")
     launcher = Path("installer/launcher.py").read_text(encoding="utf-8")
+    worker = Path("installer/exercise_worker.py").read_text(encoding="utf-8")
+    spec = Path("installer/debrief.spec").read_text(encoding="utf-8")
 
     assert "uv venv --python 3.11 .venv" in build_script
     assert "uv sync --frozen --group dev" in build_script
@@ -53,11 +55,13 @@ def test_macos_build_smoke_launches_the_frozen_bundle() -> None:
     assert "QTimer.singleShot(smoke_exit_ms, app.quit)" in entrypoint
     assert "win.import_project(target)" in entrypoint
     assert "win._import_project(target)" not in entrypoint
-    assert 'sys.argv[1] == "--exercise-worker"' in launcher
-    assert "run_worker_file(sys.argv[2])" in launcher
-    assert 'sys.argv[1] == "--exercise-sandbox-probe-worker"' in launcher
-    assert "run_sandbox_probe_worker(sys.argv[2])" in launcher
     assert 'sys.argv[1] == "--exercise-sandbox-smoke"' in launcher
+    assert 'sys.argv[1] == "--run"' in worker
+    assert "run_worker_file(sys.argv[2])" in worker
+    assert 'sys.argv[1] == "--probe"' in worker
+    assert "run_sandbox_probe_worker(sys.argv[2])" in worker
+    assert 'name="debrief-exercise-worker"' in spec
+    assert "worker_a.binaries" in spec
 
 
 def test_macos_build_refuses_to_replace_a_running_bundle() -> None:

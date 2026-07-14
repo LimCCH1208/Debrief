@@ -90,23 +90,38 @@ def _app_bundle_root(executable: Path) -> Path | None:
     return None
 
 
+def _exercise_worker_executable() -> Path:
+    executable = Path(sys.executable)
+    if getattr(sys, "frozen", False):
+        return executable.with_name("debrief-exercise-worker")
+    return executable
+
+
 def macos_sandbox_profile(executable: Path, work_dir: Path) -> str:
     """Build the narrow Seatbelt profile used by the exercise child."""
     executable = executable.resolve()
     work_dir = work_dir.resolve()
     read_roots = [
-        Path("/System"), Path("/usr"), Path("/Library"), Path("/private/etc"),
+        Path("/System"),
+        Path("/usr"),
+        Path("/Library"),
+        Path("/private/etc"),
         work_dir,
     ]
     bundle_root = _app_bundle_root(executable)
     if bundle_root is not None:
         read_roots.append(bundle_root)
+        metadata_paths = [path for path in bundle_root.parents if path != Path("/")]
     else:
         read_roots.extend((Path(sys.prefix).resolve(), Path(__file__).resolve().parents[3]))
+        metadata_paths = [path for path in executable.parents if path != Path("/")]
 
     unique_roots = list(dict.fromkeys(str(path) for path in read_roots))
     read_rules = "\n".join(f"    (subpath {_sbpl_literal(path)})" for path in unique_roots)
-    executable_rules = {_sbpl_literal(executable), _sbpl_literal(Path(sys.executable))}
+    metadata_rules = "\n".join(
+        f"    (literal {_sbpl_literal(path)})" for path in metadata_paths
+    )
+    executable_rules = {_sbpl_literal(executable)}
     process_rules = "\n".join(f"    (literal {path})" for path in sorted(executable_rules))
     return f"""(version 1)
 (deny default)
@@ -114,8 +129,11 @@ def macos_sandbox_profile(executable: Path, work_dir: Path) -> str:
 {process_rules})
 (allow file-read*
 {read_rules}
+    (literal \"/\")
     (literal \"/dev/null\")
     (literal \"/dev/urandom\"))
+(allow file-read-metadata
+{metadata_rules})
 (allow file-write* (subpath {_sbpl_literal(work_dir)}))
 (allow sysctl-read)
 (allow mach-lookup)
@@ -125,9 +143,9 @@ def macos_sandbox_profile(executable: Path, work_dir: Path) -> str:
 
 def build_exercise_command(script_path: Path, work_dir: Path) -> list[str]:
     """Return the platform command for the isolated worker, failing closed."""
-    executable = Path(sys.executable)
+    executable = _exercise_worker_executable()
     if getattr(sys, "frozen", False):
-        worker = [str(executable), "--exercise-worker", str(script_path)]
+        worker = [str(executable), "--run", str(script_path)]
     else:
         worker = [
             str(executable), "-I", "-m", "debrief.engine.exercise_sandbox",
@@ -145,9 +163,9 @@ def build_exercise_command(script_path: Path, work_dir: Path) -> list[str]:
 
 def build_sandbox_probe_command(sentinel_path: Path, work_dir: Path) -> list[str]:
     """Return the release-only worker that proves file and network denial."""
-    executable = Path(sys.executable)
+    executable = _exercise_worker_executable()
     if getattr(sys, "frozen", False):
-        worker = [str(executable), "--exercise-sandbox-probe-worker", str(sentinel_path)]
+        worker = [str(executable), "--probe", str(sentinel_path)]
     else:
         worker = [
             str(executable), "-I", "-m", "debrief.engine.exercise_sandbox",
@@ -171,7 +189,9 @@ def _worker_environment(work_dir: Path) -> dict[str, str]:
         "PYTHONIOENCODING": "utf-8",
         "LANG": "en_US.UTF-8",
     }
-    for key in ("_PYI_ARCHIVE_FILE", "_PYI_APPLICATION_HOME_DIR", "DYLD_LIBRARY_PATH"):
+    if getattr(sys, "frozen", False):
+        env["PYINSTALLER_RESET_ENVIRONMENT"] = "1"
+    for key in ("DYLD_LIBRARY_PATH",):
         value = os.environ.get(key)
         if value:
             env[key] = value
@@ -209,7 +229,7 @@ def run_exercise_code(
         return ExerciseRunResult(126, "", f"练习沙箱拦截: {blocked}", 0)
     started = time.monotonic()
     with tempfile.TemporaryDirectory(prefix="debrief-exercise-") as raw_dir:
-        work_dir = Path(raw_dir)
+        work_dir = Path(raw_dir).resolve()
         if os.name != "nt":
             work_dir.chmod(0o700)
         script_path = work_dir / "exercise.py"
@@ -344,7 +364,7 @@ def run_sandbox_probe_worker(sentinel_path: str | Path) -> int:
 def run_sandbox_boundary_probe(timeout: float = 3.0) -> tuple[bool, str]:
     """Run the trusted denial probe inside the same profile as learner code."""
     with tempfile.TemporaryDirectory(prefix="debrief-sandbox-probe-") as raw_parent:
-        parent = Path(raw_parent)
+        parent = Path(raw_parent).resolve()
         work_dir = parent / "worker"
         work_dir.mkdir(mode=0o700)
         sentinel = parent / "outside.txt"

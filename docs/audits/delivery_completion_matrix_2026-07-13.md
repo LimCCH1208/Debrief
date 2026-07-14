@@ -13,12 +13,12 @@
 | 旧库升级与数据保护 | 已验证 | 用旧版 `user_knowledge` schema 和真实旧记录完成升级；迁移前通过 SQLite backup 保留 `0600` 的 `debrief.db.pre-v3.bak`；schema 与列升级处于同一事务；中途 SQL 故障测试证明新建对象回滚、旧记录保留且启动失败关闭数据库连接 | 后续 schema 版本需沿用独立版本备份名与同类迁移测试 |
 | 后台真实进度驱动 UI | 已验证 | 课程骨架、节点、错题、聊天和日总结均从 worker progress 事件更新 queue、字符数和阶段；对应生成进度测试通过 | 真实供应商的流式节奏仍需联网验收 |
 | 零基础闯关教学 | 已验证 | 完整微课质量门：生活类比三行映射后必须回到真实代码规则；三个递进例子逐一展示结果并教会独立判断；正常关卡至少两道递进验证；不合格自动重做；答错→修复→答对→解锁测试通过；build 792 打包 App 实际完成一关两题、20 XP、归档 30 XP 和课程完成，SQLite 仅产生 3 条去重事件 | 需要真实用户学习观察来校准难度，不影响功能完成度 |
-| 练习代码安全执行 | 已验证（调用链） | `exercise_sandbox_audit_2026-07-13.md`；打包内专用 worker、AST 双重校验、密钥环境隔离、64 KB 输出边界、资源限制和 macOS 默认拒绝 Seatbelt profile；发布 smoke 会用工作目录外哨兵文件和本机监听探针验证文件、网络均被拒绝 | 当前 Codex 外层沙箱禁止嵌套 `sandbox-exec`；需从 Finder 启动 QA App 后完成一次真实练习点击，确认系统级文件与网络拒绝 |
+| 练习代码安全执行 | 已验证（真机边界） | `exercise_sandbox_audit_2026-07-13.md`、`build_797_exercise_sandbox_gate_2026-07-14.md`；独立 arm64 helper 不含 Qt，AST 双重校验、密钥环境隔离、64 KB 输出边界与资源限制保持不变；build 797 从正常权限和挂载 QA DMG 两次运行正式 smoke，安全代码输出 `12`，工作目录外文件读取与本机 socket 绑定均被 Seatbelt 拒绝 | 正式 Developer ID 包会在发布脚本中重跑同一门禁 |
 | 双教师陪伴与反馈 | 已验证 | Mira / Rowan 可切换；教学 voice、答题反馈、反差夸赞、支持强度、Part 完成全屏一次性动画及减少动态效果均有测试；build 792 实机选择 Mira，并显示整套课程完成全屏反馈 | 真实用户偏好与文案留存效果需产品数据验证 |
 | 动态字号与键盘导航 | 已验证 | 五个主页面已应用可读性字号增强；顶部全局命令和底部主导航为 14px，导师卡正文为 12px，导览正文为 14px；build 792 实机截图无裁切或拥挤；底部主导航可用 `Tab` 聚焦并用左右方向键依次切换五个页面 | VoiceOver 的真实朗读语序仍需人工验收 |
 | 性能与进程稳定性 | 已验证（本地模型） | 单实例、退出清理、SQLite 锁恢复、LiteLLM 延迟导入；最终四小时完成 2,853 次五路由切换、288 个课程线程、144 个聊天/练习线程、144 次判分和教师事件，0 错误、0 widget 增长、0 残留 dialog，预热后 RSS 增长 30.5MB，低于 96MB 门槛；机器报告为 `mac_workflow_worker_soak_4h_2026-07-14.json` | 真实供应商网络抖动、限流和付费并发仍待凭据验收 |
-| Apple Silicon CI | 已验证（本地等价命令） | `macos_ci_gate_audit_2026-07-14.md`；PR、main 和手动触发的 `macos-14` arm64 workflow 已纳入完整测试、构建号、版本、架构、签名和 QA ZIP 门禁；陈旧 bundle 会失败关闭，build 780 ZIP 本地完整性通过 | 分支尚未推送，首次 GitHub-hosted runner 与 artifact 上传记录待远端执行 |
-| Apple Silicon Mac 打包 | 已验证（build 792） | `debrief-0.1.0-792-arm64-local-qa.dmg` 包含最终关归档去重、课程完成状态、全局字号提升和真实打包课程流程证据；490 项测试、arm64 构建、ad-hoc 签名、CRC、只读镜像启动和 SHA-256 均通过；SHA-256 为 `e653979de5f65aea5baca00c59517fe384ad2ea523cf99ef4e02a9b0222179c5` | 当前发行通道只支持 arm64；正式分发仍需 Developer ID 与 Apple 公证 |
+| Apple Silicon CI | 已验证（本地等价命令） | `macos_ci_gate_audit_2026-07-14.md`；PR、main 和手动触发的 `macos-14` arm64 workflow 已纳入完整测试、构建号、版本、主程序与练习 helper 架构、签名、helper 无 Qt 和真实 Seatbelt smoke 门禁；陈旧或不安全 bundle 会失败关闭 | 分支尚未推送，首次 GitHub-hosted runner 与 artifact 上传记录待远端执行 |
+| Apple Silicon Mac 打包 | 已验证（build 797） | `debrief-0.1.0-797-arm64-local-qa.dmg` 包含 build 792 的课程、字号和结课修复，以及独立练习 helper 与挂载镜像内 Seatbelt smoke；490 项测试、arm64 构建、ad-hoc 签名、CRC、只读镜像启动和 SHA-256 均通过；SHA-256 为 `9a88ab0ce186a88b3b5118312a9eecbba54788d40b7d7fb6a994c548c5e3a246` | 当前发行通道只支持 arm64；正式分发仍需 Developer ID 与 Apple 公证 |
 | Developer ID 签名、公证、DMG | 待外部验收 | 本地 QA 链路已真实生成并校验 DMG，只读挂载后从镜像内启动 App 并正常退出；正式 `scripts/release-mac.sh` 已实现证书预检、Hardened Runtime 与安全时间戳验证、DMG、公证、完整 notary log 零问题校验、staple、Gatekeeper 和 SHA-256 | 当前机器 `security find-identity` 返回 0 个有效身份；需要 Developer ID Application 证书与 Keychain notary profile |
 
 ## 大型项目修复

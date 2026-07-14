@@ -48,6 +48,12 @@ codesign --verify --deep --strict "$APP"
   || fail "bundle build number does not match the QA package"
 [[ "$(lipo -archs "$APP/Contents/MacOS/debrief")" == "arm64" ]] \
   || fail "bundle executable is not arm64-only"
+WORKER="$APP/Contents/MacOS/debrief-exercise-worker"
+[[ -x "$WORKER" ]] || fail "bundle is missing the exercise worker"
+[[ "$(lipo -archs "$WORKER")" == "arm64" ]] \
+  || fail "exercise worker is not arm64-only"
+! otool -L "$WORKER" | grep -q Qt \
+  || fail "exercise worker must not link Qt"
 
 mkdir -p "$QA_DIR"
 rm -rf "$STAGING_DIR"
@@ -73,6 +79,8 @@ trap cleanup_mount EXIT
 diskutil image attach --readOnly --mountOptions nobrowse --mountPoint "$MOUNT_DIR" "$DMG" >/dev/null
 [[ -x "$MOUNT_DIR/debrief.app/Contents/MacOS/debrief" ]] || fail "mounted DMG is missing debrief.app"
 [[ -f "$MOUNT_DIR/LOCAL-QA-ONLY.txt" ]] || fail "mounted DMG is missing its QA-only marker"
+"$MOUNT_DIR/debrief.app/Contents/MacOS/debrief" --exercise-sandbox-smoke \
+  || fail "mounted DMG exercise sandbox smoke failed"
 rm -rf "$PWD/build/qa-dmg-smoke"
 DEBRIEF_DATA_DIR="$PWD/build/qa-dmg-smoke" \
 DEBRIEF_REDUCE_MOTION=1 \

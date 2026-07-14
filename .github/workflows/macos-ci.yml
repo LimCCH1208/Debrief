@@ -47,10 +47,17 @@ jobs:
           actual_build="$(plutil -extract CFBundleVersion raw "$app/Contents/Info.plist")"
           expected_version="$(awk -F '"' '/^version = / { print $2; exit }' pyproject.toml)"
           actual_version="$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")"
+          worker="$app/Contents/MacOS/debrief-exercise-worker"
           [[ "$actual_build" == "$expected_build" ]]
           [[ "$actual_version" == "$expected_version" ]]
           [[ "$(lipo -archs "$app/Contents/MacOS/debrief")" == "arm64" ]]
+          [[ -x "$worker" ]]
+          [[ "$(lipo -archs "$worker")" == "arm64" ]]
+          ! otool -L "$worker" | grep -q Qt
           codesign --verify --deep --strict "$app"
+
+      - name: Verify packaged exercise sandbox
+        run: dist/debrief.app/Contents/MacOS/debrief --exercise-sandbox-smoke
 
       - name: Archive QA app
         id: archive

@@ -68,6 +68,9 @@ def test_macos_ci_builds_and_verifies_an_arm64_bundle() -> None:
         "CFBundleVersion",
         "CFBundleShortVersionString",
         '== "arm64"',
+        "debrief-exercise-worker",
+        "! otool -L",
+        "--exercise-sandbox-smoke",
         "codesign --verify --deep --strict",
         "actions/upload-artifact@v4",
         "retention-days: 14",
@@ -146,6 +149,10 @@ def test_local_qa_package_is_explicitly_not_a_release() -> None:
 
     for check in (
         "codesign --verify --deep --strict",
+        "debrief-exercise-worker",
+        "exercise worker must not link Qt",
+        "--exercise-sandbox-smoke",
+        "mounted DMG exercise sandbox smoke failed",
         "DEBRIEF_QA_APP",
         "DEBRIEF_QA_APP requires --skip-build",
         "--skip-build [app-path]",

@@ -217,10 +217,43 @@ exe = EXE(
     entitlements_file=str(ENTITLEMENTS_FILE) if CODESIGN_IDENTITY else None,
 )
 
+worker_entry_script = str(PROJECT_ROOT / "installer" / "exercise_worker.py")
+worker_a = Analysis(
+    [worker_entry_script],
+    pathex=[str(PROJECT_ROOT / "src")],
+    binaries=[],
+    datas=[],
+    hiddenimports=[],
+    hookspath=[],
+    runtime_hooks=[],
+    excludes=["PySide6", "litellm", "PIL", "loguru", "pygments", "tiktoken"],
+    noarchive=False,
+    optimize=0,
+)
+worker_pyz = PYZ(worker_a.pure)
+worker_exe = EXE(
+    worker_pyz,
+    worker_a.scripts,
+    [],
+    exclude_binaries=True,
+    name="debrief-exercise-worker",
+    debug=False,
+    bootloader_ignore_signals=False,
+    strip=False,
+    upx=False,
+    console=True,
+    target_arch=TARGET_ARCH,
+    codesign_identity=CODESIGN_IDENTITY,
+    entitlements_file=str(ENTITLEMENTS_FILE) if CODESIGN_IDENTITY else None,
+)
+
 coll = COLLECT(
     exe,
+    worker_exe,
     a.binaries,
     a.datas,
+    worker_a.binaries,
+    worker_a.datas,
     strip=False,
     upx=False,
     upx_exclude=[],

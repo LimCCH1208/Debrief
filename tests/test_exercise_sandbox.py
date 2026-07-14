@@ -25,6 +25,10 @@ def test_macos_profile_denies_by_default_and_only_writes_to_work_dir(tmp_path) -
     assert "(allow network" not in profile
     assert f'(allow file-write* (subpath "{tmp_path}"))' in profile
     assert '(subpath "/Applications/debrief.app")' in profile
+    assert '(literal "/")' in profile
+    assert '(subpath "/")' not in profile
+    assert '(literal "/Applications")' in profile
+    assert '(subpath "/Applications")' not in profile
     assert '(subpath "/Users")' not in profile
 
 
@@ -37,18 +41,22 @@ def test_packaged_command_uses_internal_worker_inside_macos_sandbox(monkeypatch,
     assert command[0] == "/usr/bin/sandbox-exec"
     assert "(deny default)" in command[2]
     assert command[-3:] == [
-        "/Applications/debrief.app/Contents/MacOS/debrief",
-        "--exercise-worker",
+        "/Applications/debrief.app/Contents/MacOS/debrief-exercise-worker",
+        "--run",
         str(tmp_path / "exercise.py"),
     ]
 
     probe = exercise_sandbox.build_sandbox_probe_command(tmp_path / "outside.txt", tmp_path / "worker")
     assert probe[0] == "/usr/bin/sandbox-exec"
     assert probe[-3:] == [
-        "/Applications/debrief.app/Contents/MacOS/debrief",
-        "--exercise-sandbox-probe-worker",
+        "/Applications/debrief.app/Contents/MacOS/debrief-exercise-worker",
+        "--probe",
         str(tmp_path / "outside.txt"),
     ]
+
+    environment = exercise_sandbox._worker_environment(tmp_path)
+    assert environment["PYINSTALLER_RESET_ENVIRONMENT"] == "1"
+    assert "_PYI_ARCHIVE_FILE" not in environment
 
 
 def test_internal_worker_executes_safe_code_and_rejects_unsafe_import(tmp_path) -> None:
