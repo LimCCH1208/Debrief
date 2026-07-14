@@ -324,6 +324,35 @@ def test_main_window_opens_calendar_as_shell_page(monkeypatch, tmp_path) -> None
         window.close()
 
 
+def test_page_switch_notifies_native_accessibility(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtGui import QAccessible
+    from PySide6.QtWidgets import QApplication, QStackedWidget, QWidget
+
+    from debrief.ui.main_window import _notify_accessibility_page_change
+
+    app = QApplication.instance() or QApplication([])
+    stack = QStackedWidget()
+    page = QWidget()
+    stack.addWidget(page)
+    events: list[tuple[object, QAccessible.Event]] = []
+
+    monkeypatch.setattr(QAccessible, "isActive", lambda: True)
+    monkeypatch.setattr(
+        QAccessible,
+        "updateAccessibility",
+        lambda event: events.append((event.object(), event.type())),
+    )
+
+    _notify_accessibility_page_change(stack, page)
+
+    assert events == [
+        (stack, QAccessible.Event.PageChanged),
+        (page, QAccessible.Event.ObjectShow),
+        (page, QAccessible.Event.VisibleDataChanged),
+    ]
+
+
 def test_main_window_uses_debt_insight_banner_for_missing_key(monkeypatch, tmp_path) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))

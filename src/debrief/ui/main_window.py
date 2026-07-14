@@ -9,7 +9,10 @@ import time
 from pathlib import Path
 
 from PySide6.QtCore import QEasingCurve, QPointF, QPropertyAnimation, QRectF, Qt, QThread, QTimer
-from PySide6.QtGui import QBrush, QColor, QDragEnterEvent, QDropEvent, QFont, QLinearGradient, QPainter, QPen
+from PySide6.QtGui import (
+    QAccessible, QAccessibleEvent, QBrush, QColor, QDragEnterEvent, QDropEvent,
+    QFont, QLinearGradient, QPainter, QPen,
+)
 from PySide6.QtWidgets import (
     QApplication, QFrame, QGraphicsOpacityEffect, QMainWindow, QScrollArea, QSplitter,
     QSizePolicy, QStackedWidget, QVBoxLayout, QWidget,
@@ -49,6 +52,18 @@ from .visual_helpers import (
     paint_black_field_lumen,
     paint_twinkling_star_specks,
 )
+
+
+def _notify_accessibility_page_change(stack: QStackedWidget, widget: QWidget) -> None:
+    """Refresh the native accessibility cache after a lazy stack-page switch."""
+    if not QAccessible.isActive():
+        return
+    for target, event_type in (
+        (stack, QAccessible.Event.PageChanged),
+        (widget, QAccessible.Event.ObjectShow),
+        (widget, QAccessible.Event.VisibleDataChanged),
+    ):
+        QAccessible.updateAccessibility(QAccessibleEvent(target, event_type))
 
 
 class _AppShellRoot(QWidget):
@@ -612,8 +627,14 @@ class MainWindow(QMainWindow):
         """Switch central stack pages with a calm macOS-style source-field fade."""
         self._sync_navigation_for_widget(widget)
         if self._stack.currentWidget() is widget:
+            _notify_accessibility_page_change(self._stack, widget)
             return
         self._stack.setCurrentWidget(widget)
+        _notify_accessibility_page_change(self._stack, widget)
+        QTimer.singleShot(
+            0,
+            lambda stack=self._stack, page=widget: _notify_accessibility_page_change(stack, page),
+        )
         if theme.reduce_motion_enabled() or duration_ms <= 0:
             return
         effect = QGraphicsOpacityEffect(widget)
@@ -627,6 +648,7 @@ class MainWindow(QMainWindow):
 
         def _cleanup() -> None:
             widget.setGraphicsEffect(None)
+            _notify_accessibility_page_change(self._stack, widget)
             if anim in self._page_anims:
                 self._page_anims.remove(anim)
 
