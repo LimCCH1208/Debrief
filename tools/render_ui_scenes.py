@@ -1176,6 +1176,12 @@ def main() -> None:
         )
         window._show_page(window._split_view, duration_ms=0)
         render(app, window, "08-main-workbench.png", (1400, 900), close=False)
+        window._toggle_evidence_tool("practice")
+        render(app, window, "08c-main-workbench-practice.png", (1400, 900), close=False)
+        window._toggle_evidence_tool("practice")
+        window._toggle_evidence_tool("concepts")
+        render(app, window, "08d-main-workbench-concepts.png", (1400, 900), close=False)
+        window._toggle_evidence_tool("concepts")
         window._repair_ribbon.set_project(project, 3)
         window._repair_ribbon.set_code_context(
             "app.py", 2, "trace = await agent.read_history(project)"

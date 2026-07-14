@@ -8,14 +8,14 @@ import math
 import time
 from pathlib import Path
 
-from PySide6.QtCore import QEasingCurve, QPointF, QPropertyAnimation, QRectF, Qt, QThread, QTimer
+from PySide6.QtCore import QEasingCurve, QPointF, QPropertyAnimation, QRectF, QSize, Qt, QThread, QTimer, Signal
 from PySide6.QtGui import (
     QAccessible, QAccessibleAnnouncementEvent, QAccessibleEvent, QBrush, QColor,
     QDragEnterEvent, QDropEvent, QFont, QLinearGradient, QPainter, QPen,
 )
 from PySide6.QtWidgets import (
-    QApplication, QFrame, QGraphicsOpacityEffect, QMainWindow, QScrollArea, QSplitter,
-    QSizePolicy, QStackedWidget, QVBoxLayout, QWidget,
+    QApplication, QFrame, QGraphicsOpacityEffect, QHBoxLayout, QMainWindow,
+    QScrollArea, QSplitter, QSizePolicy, QStackedWidget, QToolButton, QVBoxLayout, QWidget,
 )
 from loguru import logger
 
@@ -42,6 +42,7 @@ from .code_panel import CodePanel
 from .concept_panel import ConceptPanel
 from .debt_insight_banner import DebtInsightBanner
 from .exercise_panel import ExercisePanel
+from .icon_loader import load_icon
 from .project_transition import ProjectTransitionOverlay
 from .repair_context_ribbon import RepairContextRibbon
 from .shell_command_rail import ShellCommandRail
@@ -259,6 +260,64 @@ class _AppShellRoot(QWidget):
             painter.drawLine(QPointF(tick_x + 10.0, y - 4.0), QPointF(rect.right() - 42.0, y - 4.0))
 
 
+class _EvidenceToolsRail(QFrame):
+    """Quiet, on-demand access to secondary code-review tools."""
+
+    tool_requested = Signal(str)
+
+    _TOOLS = (
+        ("practice", "练习验证", "code-xml", "展开练习验证台"),
+        ("concepts", "相关概念", "network", "展开当前项目的概念索引"),
+    )
+
+    def __init__(self, parent: QWidget | None = None):
+        super().__init__(parent)
+        self.setObjectName("EvidenceToolsRail")
+        self.setAccessibleName("代码证据辅助工具")
+        self.setFixedHeight(46)
+        self.setStyleSheet(
+            "QFrame#EvidenceToolsRail { background: transparent; border: none; }"
+        )
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(18, 0, 18, 0)
+        layout.setSpacing(8)
+
+        layout.addStretch(1)
+
+        self._buttons: dict[str, QToolButton] = {}
+        for key, label, glyph, tooltip in self._TOOLS:
+            button = QToolButton(self)
+            button.setText(label)
+            button.setIcon(load_icon(glyph, 16, theme.FG_DIM))
+            button.setIconSize(QSize(16, 16))
+            button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+            button.setCheckable(True)
+            button.setCursor(Qt.CursorShape.PointingHandCursor)
+            button.setToolTip(tooltip)
+            button.setAccessibleName(label)
+            button.setMinimumHeight(34)
+            button.setStyleSheet(
+                "QToolButton { background: transparent; border: none; "
+                f"color: {theme.FG_DIM}; padding: 5px 8px; font-size: 13px; }}"
+                f"QToolButton:hover {{ color: {theme.FG}; }}"
+                "QToolButton:checked { background: transparent; "
+                f"color: {theme.ACCENT}; border-bottom: 1px solid {theme.ACCENT}; }}"
+                f"QToolButton:focus {{ color: {theme.FG}; border-bottom: 1px solid {theme.FG_FAINT}; }}"
+            )
+            button.clicked.connect(lambda _checked=False, tool=key: self.tool_requested.emit(tool))
+            layout.addWidget(button)
+            self._buttons[key] = button
+
+    def set_active_tool(self, key: str | None) -> None:
+        for tool, button in self._buttons.items():
+            button.setChecked(tool == key)
+        state = key or "已收起"
+        self.setAccessibleDescription(f"辅助工具状态: {state}")
+
+    def uses_on_demand_secondary_tools(self) -> bool:
+        return True
+
+
 class MainWindow(QMainWindow):
     def __init__(self, config: ConfigManager, db: DB):
         super().__init__()
@@ -445,9 +504,7 @@ class MainWindow(QMainWindow):
         self._debt_expanded = False
         v.addWidget(self._debt_banner)
 
-        outer = QSplitter(Qt.Orientation.Vertical)
         top = QSplitter(Qt.Orientation.Horizontal)
-        bot = QSplitter(Qt.Orientation.Horizontal)
 
         self._code_panel = CodePanel()
         self._chat_panel = ChatPanel()
@@ -469,21 +526,34 @@ class MainWindow(QMainWindow):
         # 显式指定初始 sizes (像素), splitter 后续不再根据 sizeHint 自动调整
         top.setSizes([900, 600])
 
-        bot.addWidget(self._exercise)
-        bot.addWidget(self._concept_panel)
-        bot.setStretchFactor(0, 3)
-        bot.setStretchFactor(1, 2)
-        bot.setChildrenCollapsible(False)
-        bot.setSizes([900, 600])
+        self._evidence_tools = _EvidenceToolsRail()
+        self._evidence_tools.tool_requested.connect(self._toggle_evidence_tool)
+        v.addWidget(self._evidence_tools)
 
-        outer.addWidget(top)
-        outer.addWidget(bot)
-        outer.setStretchFactor(0, 4)
-        outer.setStretchFactor(1, 1)
-        outer.setChildrenCollapsible(False)
-        outer.setSizes([720, 180])
+        # Keep the complex editors mounted at stable, non-zero sizes. On macOS,
+        # collapsing them inside a splitter can invalidate an active AX tree
+        # request. The first viewport stays focused on code + replay, while the
+        # secondary tools live as full-width chapters below it.
+        evidence_content = QWidget()
+        evidence_content.setObjectName("EvidenceScrollContent")
+        evidence_layout = QVBoxLayout(evidence_content)
+        evidence_layout.setContentsMargins(0, 0, 0, 0)
+        evidence_layout.setSpacing(12)
+        top.setMinimumHeight(680)
+        self._exercise.setMinimumHeight(520)
+        self._concept_panel.setMinimumHeight(600)
+        evidence_layout.addWidget(top)
+        evidence_layout.addWidget(self._exercise)
+        evidence_layout.addWidget(self._concept_panel)
 
-        v.addWidget(outer)
+        self._evidence_scroll = QScrollArea()
+        self._evidence_scroll.setObjectName("EvidenceScrollArea")
+        self._evidence_scroll.setFrameShape(QFrame.Shape.NoFrame)
+        self._evidence_scroll.setWidgetResizable(True)
+        self._evidence_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self._evidence_scroll.setWidget(evidence_content)
+        self._active_evidence_tool: str | None = None
+        v.addWidget(self._evidence_scroll, 1)
 
         # 信号连接 — 全部走 controller
         self._code_panel.line_focused.connect(self._chat_ctrl.on_line_focused)
@@ -499,6 +569,24 @@ class MainWindow(QMainWindow):
         bump_explicit_font_sizes(wrap, 2)
 
         return wrap
+
+    def _toggle_evidence_tool(self, key: str) -> None:
+        panels = {
+            "practice": self._exercise,
+            "concepts": self._concept_panel,
+        }
+        panel = panels.get(key)
+        if panel is None:
+            return
+        bar = self._evidence_scroll.verticalScrollBar()
+        if self._active_evidence_tool == key and bar.value() > 0:
+            bar.setValue(0)
+            self._active_evidence_tool = None
+            self._evidence_tools.set_active_tool(None)
+            return
+        self._active_evidence_tool = key
+        self._evidence_tools.set_active_tool(key)
+        bar.setValue(max(0, panel.y() - 12))
 
     # ------------------ Drag & Drop ------------------
 

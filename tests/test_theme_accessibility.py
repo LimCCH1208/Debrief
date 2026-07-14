@@ -160,11 +160,12 @@ def test_repair_context_ribbon_respects_reduce_motion(monkeypatch) -> None:
     app.processEvents()
 
     try:
-        assert ribbon.uses_source_ports()
-        assert ribbon.uses_twinkling_star_specks()
-        assert ribbon.uses_rotating_wire_geometry()
-        assert ribbon.uses_replay_cue_route_copy()
-        assert not ribbon._timer.isActive()
+        assert not ribbon.uses_source_ports()
+        assert not ribbon.uses_twinkling_star_specks()
+        assert not ribbon.uses_rotating_wire_geometry()
+        assert not ribbon.uses_replay_cue_route_copy()
+        assert ribbon.height() == 46
+        assert not hasattr(ribbon, "_timer")
         assert "复盘线索" in ribbon.toolTip()
         assert "复盘提问" not in ribbon.toolTip()
         assert "证据追问" not in ribbon.toolTip()
@@ -172,7 +173,7 @@ def test_repair_context_ribbon_respects_reduce_motion(monkeypatch) -> None:
         ribbon.hide()
 
 
-def test_repair_context_ribbon_uses_selective_motion(monkeypatch) -> None:
+def test_repair_context_ribbon_stays_static(monkeypatch) -> None:
     monkeypatch.delenv("DEBRIEF_REDUCE_MOTION", raising=False)
     monkeypatch.delenv("QT_ACCESSIBILITY_REDUCE_MOTION", raising=False)
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
@@ -187,10 +188,10 @@ def test_repair_context_ribbon_uses_selective_motion(monkeypatch) -> None:
     app.processEvents()
 
     try:
-        assert ribbon.uses_source_ports()
+        assert not ribbon.uses_source_ports()
         assert ribbon._code_label() == "代码证据待绑定"
         assert "代码证据待绑定" in ribbon.accessibleDescription()
-        assert not ribbon._timer.isActive()
+        assert not hasattr(ribbon, "_timer")
 
         returned = []
         ribbon.return_requested.connect(lambda: returned.append(True))
@@ -206,16 +207,16 @@ def test_repair_context_ribbon_uses_selective_motion(monkeypatch) -> None:
 
         ribbon.set_debt_status("AI 复盘正在生成知识负债摘要")
         app.processEvents()
-        assert ribbon._timer.isActive()
+        assert not hasattr(ribbon, "_timer")
 
         ribbon.set_debt_status("8 个概念已接入复盘路线")
         app.processEvents()
-        assert not ribbon._timer.isActive()
+        assert not hasattr(ribbon, "_timer")
     finally:
         ribbon.hide()
 
 
-def test_repair_context_ribbon_source_ports_do_not_use_round_glow_language() -> None:
+def test_repair_context_ribbon_keeps_static_linear_language() -> None:
     source = (
         Path(__file__).resolve().parents[1] / "src/debrief/ui/repair_context_ribbon.py"
     ).read_text(encoding="utf-8")
@@ -229,9 +230,10 @@ def test_repair_context_ribbon_source_ports_do_not_use_round_glow_language() -> 
     assert "material" not in source
     assert "Material" not in source
     assert "border-radius" not in source
-    assert "_paint_source_scan_spine" in source
-    assert "paint_twinkling_star_specks" in source
-    assert "paint_rotating_wire_geometry" in source
+    assert "_paint_source_scan_spine" not in source
+    assert "paint_twinkling_star_specks" not in source
+    assert "paint_rotating_wire_geometry" not in source
+    assert "QTimer" not in source
     assert "uses_twinkling_star_specks" in source
     assert "uses_rotating_wire_geometry" in source
     assert "uses_replay_cue_route_copy" in source

@@ -256,6 +256,24 @@ def test_main_window_mounts_app_navigation_rail(monkeypatch, tmp_path) -> None:
         assert window._status_label.text() == "尚未选择项目。代码证据页已打开，可回到「项目记忆」选择项目。"
         assert window._stack.currentWidget() is window._split_view
         assert window._app_nav._buttons["split"].isChecked()
+        assert window._evidence_tools.uses_on_demand_secondary_tools()
+        assert window._evidence_scroll.verticalScrollBar().value() == 0
+
+        window._evidence_tools._buttons["practice"].click()
+        app.processEvents()
+        assert window._active_evidence_tool == "practice"
+        assert window._evidence_scroll.verticalScrollBar().value() > 0
+
+        practice_position = window._evidence_scroll.verticalScrollBar().value()
+        window._evidence_tools._buttons["concepts"].click()
+        app.processEvents()
+        assert window._active_evidence_tool == "concepts"
+        assert window._evidence_scroll.verticalScrollBar().value() > practice_position
+
+        window._evidence_tools._buttons["concepts"].click()
+        app.processEvents()
+        assert window._evidence_scroll.verticalScrollBar().value() == 0
+        assert window._active_evidence_tool is None
 
         # macOS Accessibility invokes a checkable tool button through its
         # checked state, so the toggled path must route the real page too.
