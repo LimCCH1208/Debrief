@@ -495,7 +495,7 @@ class _ConceptMetric(QFrame):
         self._value.setStyleSheet(f"color: {theme.FG}; font-size: 14px; font-weight: 700;")
         self._label = QLabel(label)
         self._label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self._label.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 10px;")
+        self._label.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 10px;")
         layout.addWidget(self._value)
         layout.addWidget(self._label)
 
@@ -641,7 +641,7 @@ class _ConceptEmptyState(QFrame):
         self._detail = QLabel("代码证据 → 复盘路线 → 可复习索引")
         self._detail.setWordWrap(True)
         self._detail.setStyleSheet(
-            f"color: {theme.FG_FAINT}; font-size: 11px; border: none; padding-top: 2px;"
+            f"color: {theme.FG_DIM}; font-size: 11px; border: none; padding-top: 2px;"
         )
         root.addWidget(self._detail)
         root.addStretch(2)
@@ -754,7 +754,7 @@ class _ConceptListItemDelegate(QStyledItemDelegate):
         status_font.setPointSize(9)
         status_font.setBold(True)
         painter.setFont(status_font)
-        painter.setPen(_alpha(tone, 190 if selected else 158))
+        painter.setPen(_alpha(tone, 230 if selected else 214))
         painter.drawText(status_rect, Qt.AlignmentFlag.AlignCenter, status_label)
 
         rail_left = text_left
@@ -923,7 +923,7 @@ class ConceptPanel(QWidget):
         layout.addLayout(header)
 
         hint = QLabel("单击跳到代码证据，双击把线索接成复盘路线")
-        hint.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 12px;")
+        hint.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 12px;")
         hint.setWordWrap(True)
         layout.addWidget(hint)
 

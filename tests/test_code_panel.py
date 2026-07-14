@@ -41,6 +41,31 @@ def test_code_metrics_tolerate_syntax_error() -> None:
     }
 
 
+def test_code_header_elides_long_paths_without_losing_full_identity(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.code_panel import _MiddleElideLabel
+
+    app = QApplication.instance() or QApplication([])
+    path = "src/features/learning/routes/very_long_module_name/replay_session.py"
+    label = _MiddleElideLabel(path)
+    label.resize(190, 28)
+    label.show()
+    app.processEvents()
+
+    try:
+        assert label.full_text() == path
+        assert label.accessibleName() == path
+        assert label.toolTip() == path
+        assert label.text() != path
+        assert "…" in label.text()
+        assert label.text().startswith("src/")
+        assert label.text().endswith("session.py")
+    finally:
+        label.close()
+
+
 def test_code_panel_initial_state_uses_evidence_intake_field(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication

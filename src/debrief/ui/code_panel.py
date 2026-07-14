@@ -61,6 +61,43 @@ def _resolve_color(tok) -> str | None:
     return None
 
 
+class _MiddleElideLabel(QLabel):
+    """Keep both ends of a file path visible without widening the header."""
+
+    def __init__(self, text: str = "", parent=None):
+        super().__init__(parent)
+        self._full_text = ""
+        self.setMinimumWidth(0)
+        self.set_full_text(text)
+
+    def set_full_text(self, text: str) -> None:
+        self._full_text = text
+        self.setAccessibleName(text)
+        self.setToolTip(text)
+        self._refresh_text()
+
+    def full_text(self) -> str:
+        return self._full_text
+
+    def minimumSizeHint(self) -> QSize:  # noqa: N802 - Qt override
+        hint = super().minimumSizeHint()
+        return QSize(0, hint.height())
+
+    def resizeEvent(self, event):  # noqa: N802 - Qt override
+        super().resizeEvent(event)
+        self._refresh_text()
+
+    def _refresh_text(self) -> None:
+        width = max(32, self.contentsRect().width())
+        self.setText(
+            QFontMetrics(self.font()).elidedText(
+                self._full_text,
+                Qt.TextElideMode.ElideMiddle,
+                width,
+            )
+        )
+
+
 def _paint_indent_guides(editor: QPlainTextEdit, painter: QPainter, clip: QRectF) -> None:
     """Paint low-contrast guides only where source lines actually indent."""
     if clip.width() < 180 or editor.blockCount() < 2:
@@ -1262,7 +1299,7 @@ class _CodeEvidenceIntakeField(QFrame):
         self._status_node.setFixedHeight(28)
         top.addWidget(self._status_node, 0, Qt.AlignmentFlag.AlignTop)
         self._detail = QLabel("项目 -> Python 证据 -> 复盘路线")
-        self._detail.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 12px;")
+        self._detail.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 12px;")
         top.addWidget(self._detail, 0, Qt.AlignmentFlag.AlignTop)
         top.addStretch(1)
         root.addLayout(top)
@@ -1862,7 +1899,7 @@ class CodePanel(QWidget):
         title_box.setContentsMargins(0, 0, 0, 0)
         title_box.setSpacing(2)
         title = _PixelLabel("CODE REPLAY", scale=3, color=theme.FG)
-        self._file_label = QLabel("打开项目后自动载入第一份 Python 文件")
+        self._file_label = _MiddleElideLabel("打开项目后自动载入第一份 Python 文件")
         self._file_label.setStyleSheet(f"color: {theme.FG}; font-size: 14px; font-weight: 680;")
         title_box.addWidget(title)
         title_box.addWidget(self._file_label)
@@ -2233,8 +2270,7 @@ class CodePanel(QWidget):
 
     def _update_file_context(self, rel: str, text: str) -> None:
         metrics = _code_metrics(text)
-        self._file_label.setText(rel)
-        self._file_label.setToolTip(rel)
+        self._file_label.set_full_text(rel)
         self._line_metric.setText(f"{metrics['lines']} 行")
         symbol_label = f"{metrics['symbols']} 个入口"
         if metrics["classes"]:
@@ -2297,7 +2333,7 @@ class CodePanel(QWidget):
         self._empty_field.show()
         self._splitter.hide()
         self._splitter.setMaximumHeight(0)
-        self._file_label.setText(title)
+        self._file_label.set_full_text(title)
         self._file_label.setToolTip(body)
         self._line_metric.setText("0 行")
         self._line_metric.setToolTip("等待代码证据")

@@ -42,6 +42,16 @@ def test_core_dark_theme_contrast() -> None:
     assert _contrast(theme.ACCENT, theme.BG) >= 4.5
 
 
+def test_secondary_text_remains_readable_on_learning_workspaces() -> None:
+    for background in (
+        theme.WORKSPACE_BG,
+        theme.WORKSPACE_PANEL,
+        theme.WORKSPACE_SURFACE,
+        theme.WORKSPACE_ELEVATED,
+    ):
+        assert _contrast(theme.FG_DIM, background) >= 4.5
+
+
 def test_support_palette_stays_muted_for_dark_ui() -> None:
     support_colors = [
         theme.ACCENT_MINT,

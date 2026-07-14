@@ -9,6 +9,7 @@ def test_concept_panel_ledger_counts_and_signals(monkeypatch) -> None:
     monkeypatch.delenv("QT_ACCESSIBILITY_REDUCE_MOTION", raising=False)
     from PySide6.QtWidgets import QApplication
 
+    from debrief.ui import theme
     from debrief.ui.concept_panel import (
         ConceptPanel,
         _ConceptLedgerShell,
@@ -37,6 +38,7 @@ def test_concept_panel_ledger_counts_and_signals(monkeypatch) -> None:
         assert panel._title_label.uses_ide_lit_pixel_title()
         assert panel._title_label.uses_luminous_pixel_title()
         assert panel._subtitle_label.text() == "代码概念索引 · 同名证据已合并"
+        assert theme.FG_DIM in panel._empty_state._detail.styleSheet()
         assert panel._empty_state.isVisible()
         assert panel._empty_state.accessibleName() == "概念索引空状态"
         assert not panel._empty_state.uses_source_ports()
@@ -69,6 +71,7 @@ def test_concept_panel_ledger_counts_and_signals(monkeypatch) -> None:
         assert "QFrame#ConceptMetric { background: transparent; border: none; }" in panel._pending_metric.styleSheet()
         assert panel._pending_metric.uses_source_ports()
         assert panel._pending_metric.uses_unframed_metric()
+        assert theme.FG_DIM in panel._pending_metric._label.styleSheet()
         assert not panel._metrics_host.isVisible()
         assert panel._mastery_rail.uses_source_ports()
         assert not panel._mastery_rail.uses_twinkling_star_specks()
