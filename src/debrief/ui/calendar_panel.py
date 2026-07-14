@@ -493,13 +493,24 @@ def _bucket(mc: int) -> int:
     return 4
 
 
+def _has_replay_activity(row: dict) -> bool:
+    return (
+        int(row.get("mc", 0) or 0) > 0
+        or int(row.get("sc", 0) or 0) > 0
+        or bool(row.get("has_summary"))
+    )
+
+
 def _calendar_metrics(rows: list[dict]) -> dict[str, int | str]:
-    active_rows = [r for r in rows if int(r.get("mc", 0) or 0) > 0]
+    active_rows = [r for r in rows if _has_replay_activity(r)]
     total_messages = sum(int(r.get("mc", 0) or 0) for r in rows)
     total_sessions = sum(int(r.get("sc", 0) or 0) for r in rows)
     summary_days = sum(1 for r in rows if r.get("has_summary"))
     if active_rows:
-        peak = max(active_rows, key=lambda r: int(r.get("mc", 0) or 0))
+        peak = max(
+            active_rows,
+            key=lambda r: (int(r.get("mc", 0) or 0), str(r.get("d") or "")),
+        )
         peak_day = str(peak.get("d") or "")
         peak_messages = int(peak.get("mc", 0) or 0)
     else:
@@ -841,7 +852,8 @@ class HeatmapView(QWidget):
         self._activity = {r["d"]: r for r in activity_rows}
         if self._selected_day not in self._activity:
             self._selected_day = ""
-        active = sum(1 for row in activity_rows if int(row.get("mc", 0) or 0) > 0)
+        self._rebuild_day_buttons(activity_rows)
+        active = sum(1 for row in activity_rows if _has_replay_activity(row))
         summaries = sum(1 for row in activity_rows if row.get("has_summary"))
         self.setAccessibleDescription(f"{active} 个活跃复盘日, {summaries} 个已生成总结")
         self.update()
@@ -895,6 +907,113 @@ class HeatmapView(QWidget):
         if d > self._today or d < start_day:
             return None
         return d
+
+    def _cell_for_day(self, day: str) -> tuple[int, int] | None:
+        try:
+            target = date.fromisoformat(day)
+        except ValueError:
+            return None
+        start_day = self._today - timedelta(days=self._days_back)
+        first_col_mon = start_day - timedelta(days=start_day.weekday())
+        offset = (target - first_col_mon).days
+        if offset < 0 or target > self._today or target < start_day:
+            return None
+        return offset // 7, offset % 7
+
+    def _rebuild_day_buttons(self, activity_rows: list[dict]) -> None:
+        for button in self._access_day_buttons():
+            button.hide()
+            button.setParent(None)
+            button.deleteLater()
+
+        active_rows = sorted(
+            (
+                dict(row)
+                for row in activity_rows
+                if _has_replay_activity(row)
+            ),
+            key=lambda row: str(row.get("d") or ""),
+        )
+        previous: QPushButton | None = None
+        for row in active_rows:
+            day = str(row.get("d") or "")
+            if not day or self._cell_for_day(day) is None:
+                continue
+            evidence_count = int(row.get("mc", 0) or 0)
+            segment_count = int(row.get("sc", 0) or 0)
+            summary_state = "已生成当日总结" if row.get("has_summary") else "尚未生成当日总结"
+            button = QPushButton("", self)
+            button.setObjectName("replayDayAccessButton")
+            button.setProperty("replayDay", day)
+            button.setAccessibleName(f"{day} 复盘日")
+            button.setAccessibleDescription(
+                f"{evidence_count} 条证据片段，{segment_count} 个复盘段落，{summary_state}。"
+                "按下查看当天复盘。"
+            )
+            button.setToolTip(
+                f"{day} · {evidence_count} 条证据片段 · {segment_count} 个复盘段落"
+            )
+            button.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+            button.setCursor(Qt.CursorShape.PointingHandCursor)
+            button.setStyleSheet(
+                "QPushButton#replayDayAccessButton { background: transparent; "
+                "border: 1px solid transparent; padding: 0; } "
+                f"QPushButton#replayDayAccessButton:hover {{ border-color: {theme.FG_FAINT}; }} "
+                f"QPushButton#replayDayAccessButton:focus {{ border-color: {theme.ACCENT}; }}"
+            )
+            button.clicked.connect(self._emit_access_day)
+            button.show()
+            if previous is not None:
+                QWidget.setTabOrder(previous, button)
+            previous = button
+        self._layout_day_buttons()
+
+    def _layout_day_buttons(self) -> None:
+        cell, gap, left = self._grid_metrics()
+        for button in self._access_day_buttons():
+            day = str(button.property("replayDay") or "")
+            position = self._cell_for_day(day)
+            if position is None:
+                button.hide()
+                continue
+            col, row = position
+            button.setGeometry(
+                QRect(
+                    left + col * (cell + gap),
+                    self.HEADER_H + row * (cell + gap),
+                    cell,
+                    cell,
+                )
+            )
+            button.show()
+            button.raise_()
+
+    def _access_day_buttons(self) -> list[QPushButton]:
+        return self.findChildren(
+            QPushButton,
+            "replayDayAccessButton",
+            Qt.FindChildOption.FindDirectChildrenOnly,
+        )
+
+    def day_button(self, day: str) -> QPushButton | None:
+        return next(
+            (
+                button
+                for button in self._access_day_buttons()
+                if str(button.property("replayDay") or "") == day
+            ),
+            None,
+        )
+
+    def _emit_access_day(self) -> None:
+        button = self.sender()
+        day = str(button.property("replayDay") or "") if button is not None else ""
+        if day:
+            self.day_clicked.emit(day)
+
+    def resizeEvent(self, event):  # noqa: N802 - Qt override
+        super().resizeEvent(event)
+        self._layout_day_buttons()
 
     def paintEvent(self, ev):
         p = QPainter(self)
@@ -2350,7 +2469,7 @@ class CalendarPanel(QWidget):
 
     def _select_day(self, day: str) -> bool:
         row = self._rows_by_day.get(day)
-        if row is None or int(row.get("mc", 0) or 0) <= 0:
+        if row is None or not _has_replay_activity(row):
             return False
         self._selected_day = day
         self._heatmap.set_selected_day(day)
@@ -2421,7 +2540,10 @@ class CalendarPanel(QWidget):
             f"{metrics['summary_days']} 个已生成总结"
         )
         # 计算 streak
-        days_with_activity = sorted([r["d"] for r in rows if r.get("mc", 0) > 0], reverse=True)
+        days_with_activity = sorted(
+            [str(r.get("d") or "") for r in rows if r.get("d") and _has_replay_activity(r)],
+            reverse=True,
+        )
         streak = 0
         if days_with_activity:
             today = date.today()
@@ -2432,7 +2554,7 @@ class CalendarPanel(QWidget):
                     cur = cur - timedelta(days=1)
                 elif ds < cur.isoformat():
                     break
-        total_days = sum(1 for r in rows if r.get("mc", 0) > 0)
+        total_days = len(days_with_activity)
         if metrics["peak_day"]:
             latest_day = days_with_activity[0]
             if streak:
@@ -2445,9 +2567,12 @@ class CalendarPanel(QWidget):
             self._empty_tail.hide()
             selected = self._selected_day if self._selected_day in days_with_activity else latest_day
             self._select_day(selected)
+            if metrics["peak_messages"]:
+                lead = f"峰值复盘日 {metrics['peak_day']} · {metrics['peak_messages']} 条证据片段。"
+            else:
+                lead = f"最近复盘日 {latest_day} · 当日总结已保留。"
             self._insight.setText(
-                f"峰值复盘日 {metrics['peak_day']} · {metrics['peak_messages']} 条证据片段。"
-                " 点日期查看当日总结，圆点表示已生成。当前摘要来自真实项目证据。"
+                f"{lead} 点日期查看当日总结，圆点表示已生成。当前摘要来自真实项目证据。"
             )
             self.setAccessibleDescription(
                 f"{self._project_name or '本地项目'}, {total_days} 个活跃复盘日, "

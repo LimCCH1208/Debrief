@@ -22,6 +22,19 @@ def test_calendar_metrics_summarize_activity() -> None:
     }
 
 
+def test_calendar_metrics_keep_summary_only_days_visible() -> None:
+    assert _calendar_metrics(
+        [{"d": "2026-07-03", "mc": 0, "sc": 0, "has_summary": True}]
+    ) == {
+        "active_days": 1,
+        "messages": 0,
+        "sessions": 0,
+        "summary_days": 1,
+        "peak_day": "2026-07-03",
+        "peak_messages": 0,
+    }
+
+
 def test_calendar_bucket_boundaries() -> None:
     assert _bucket(0) == 0
     assert _bucket(5) == 1
@@ -60,6 +73,91 @@ def test_heatmap_grid_fits_compact_width(monkeypatch) -> None:
         assert grid_width <= heatmap.width()
     finally:
         heatmap.close()
+
+
+def test_heatmap_exposes_active_days_as_native_accessible_buttons(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from datetime import date
+
+    from PySide6.QtCore import Qt
+    from PySide6.QtGui import QAccessible
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.calendar_panel import HeatmapView
+
+    app = QApplication.instance() or QApplication([])
+    heatmap = HeatmapView()
+    heatmap._today = date(2026, 7, 15)
+    heatmap.set_activity(
+        [
+            {"d": "2026-07-02", "mc": 8, "sc": 2, "has_summary": True},
+            {"d": "2026-07-03", "mc": 30, "sc": 3, "has_summary": False},
+            {"d": "2026-07-04", "mc": 0, "sc": 0, "has_summary": False},
+        ]
+    )
+    heatmap.resize(880, 180)
+    heatmap.show()
+    app.processEvents()
+    opened: list[str] = []
+    heatmap.day_clicked.connect(opened.append)
+
+    try:
+        interface = QAccessible.queryAccessibleInterface(heatmap)
+        children = [interface.child(index) for index in range(interface.childCount())]
+        assert [child.text(QAccessible.Text.Name) for child in children] == [
+            "2026-07-02 复盘日",
+            "2026-07-03 复盘日",
+        ]
+        assert all(child.role() == QAccessible.Role.Button for child in children)
+        assert all(child.state().focusable for child in children)
+        assert "8 条证据片段" in children[0].text(QAccessible.Text.Description)
+        assert "已生成当日总结" in children[0].text(QAccessible.Text.Description)
+
+        button = heatmap.day_button("2026-07-03")
+        assert button is not None
+        button.setFocus()
+        app.processEvents()
+        assert button.hasFocus()
+        assert "QPushButton#replayDayAccessButton:focus" in button.styleSheet()
+        QTest.keyClick(button, Qt.Key.Key_Space)
+        assert opened == ["2026-07-03"]
+    finally:
+        heatmap.close()
+
+
+def test_calendar_opens_a_summary_only_replay_day(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from datetime import date
+
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.calendar_panel import CalendarPanel
+
+    app = QApplication.instance() or QApplication([])
+    panel = CalendarPanel()
+    panel._heatmap._today = date(2026, 7, 15)
+    panel.set_activity(
+        [{"d": "2026-07-03", "mc": 0, "sc": 0, "has_summary": True}]
+    )
+    panel.resize(880, 520)
+    panel.show()
+    app.processEvents()
+    opened: list[str] = []
+    panel.day_clicked.connect(opened.append)
+
+    try:
+        button = panel._heatmap.day_button("2026-07-03")
+        assert button is not None
+        button.click()
+        assert opened == ["2026-07-03"]
+        assert panel._selected_day == "2026-07-03"
+        assert panel._day_focus._date.text() == "2026-07-03"
+        assert panel._trail_field.isVisible()
+        assert panel._active_metric._value.text() == "1"
+        assert panel._insight.text().startswith("最近复盘日 2026-07-03")
+    finally:
+        panel.close()
 
 
 def test_calendar_panel_updates_replay_signal(monkeypatch) -> None:
