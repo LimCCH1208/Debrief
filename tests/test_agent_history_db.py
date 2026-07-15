@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import sqlite3
 
+import pytest
+
 from debrief.data.db import DB
 
 
@@ -42,3 +44,48 @@ def test_replace_project_agent_history_is_atomic_across_sources(tmp_path) -> Non
     assert rows == [("codex", "cx-1"), ("hermes", "hm-1")]
     route_history = db.find_agent_history_for_file(project_id, "route")
     assert route_history[0]["source"] == "codex"
+
+
+def test_import_project_snapshot_publishes_project_concepts_and_history_together(tmp_path) -> None:
+    db = DB(tmp_path / "debrief.db")
+    project = tmp_path / "project"
+
+    project_id, added, history_items = db.import_project_snapshot(
+        str(project),
+        "project",
+        [{"name": "asyncio", "file": "main.py", "line": 3, "kind": "import"}],
+        {
+            "codex": [{
+                "session_uuid": "cx-1",
+                "role": "assistant",
+                "content": "检查 main.py",
+                "mentioned_files": ["main"],
+            }],
+        },
+    )
+
+    assert db.get_project_by_path(str(project))["id"] == project_id
+    assert added == 1
+    assert history_items == 1
+    assert db.list_concepts(project_id)[0]["name"] == "asyncio"
+    assert db.find_agent_history_for_file(project_id, "main")[0]["source"] == "codex"
+
+
+def test_import_project_snapshot_rolls_back_a_new_partial_index(tmp_path) -> None:
+    db = DB(tmp_path / "debrief.db")
+    project = tmp_path / "cancelled-project"
+
+    with pytest.raises(KeyError):
+        db.import_project_snapshot(
+            str(project),
+            "cancelled-project",
+            [
+                {"name": "valid", "file": "main.py", "line": 1, "kind": "symbol"},
+                {"file": "broken.py", "line": 2, "kind": "symbol"},
+            ],
+            {},
+        )
+
+    assert db.get_project_by_path(str(project)) is None
+    with sqlite3.connect(db.path) as connection:
+        assert connection.execute("SELECT COUNT(*) FROM concept").fetchone()[0] == 0

@@ -60,23 +60,24 @@ class ImportWorker(QThread):
             if self.isInterruptionRequested():
                 return
             name = project_scanner.project_display_name(self._root)
-            project_id = self._db.upsert_project(str(self._root), name)
 
             self.progress.emit(f"分析 AST 提取概念 ({len(files)} 个文件)… 大文件可能 10-30 秒")
             concepts = concept_extractor.extract_all(files, self._root)
             if self.isInterruptionRequested():
                 return
-            self.progress.emit(f"概念提取完成 ({len(concepts)} 个), 写入数据库…")
-            added = self._db.add_concepts(project_id, concepts)
 
             self.progress.emit("匹配本机 Agent 项目记忆…")
             histories, history_sessions = conversation_parser.parse_project_agent_history(self._root)
             if self.isInterruptionRequested():
                 return
-            history_items = self._db.replace_project_agent_history(project_id, histories)
 
-            if self.isInterruptionRequested():
-                return
+            self.progress.emit(f"索引准备完成 ({len(concepts)} 个概念), 正在原子写入…")
+            project_id, added, history_items = self._db.import_project_snapshot(
+                str(self._root),
+                name,
+                concepts,
+                histories,
+            )
             self.finished_ok.emit(project_id, {
                 "files": len(files),
                 "concepts_added": added,

@@ -12,7 +12,7 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import (
     QFrame, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QPushButton,
-    QSplitter, QVBoxLayout, QWidget,
+    QSizePolicy, QSplitter, QVBoxLayout, QWidget,
 )
 
 from ..engine.curriculum_planner import Curriculum, LessonSpec
@@ -31,7 +31,6 @@ from .lesson_page import LessonPage
 from .pixel_title import apply_pixel_title
 from .visual_helpers import (
     bump_explicit_font_sizes,
-    draw_pixmap_cover,
     paint_black_field_lumen,
     paint_micro_scene_accents,
     paint_rotating_wire_geometry,
@@ -79,16 +78,17 @@ class _TeacherPresenceCue(QFrame):
         self._message = "准备好时，从下一条证据开始。"
         self._progress = 1.0
         self._animation = QVariantAnimation(self)
-        self._animation.setDuration(620)
-        self._animation.setEasingCurve(QEasingCurve.Type.OutCubic)
+        self._animation.setDuration(1080)
+        self._animation.setEasingCurve(QEasingCurve.Type.InOutCubic)
         self._animation.valueChanged.connect(self._set_progress)
-        self.setMinimumSize(300, 76)
-        self.setMaximumSize(340, 76)
+        self.setMinimumHeight(80)
+        self.setMaximumHeight(80)
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self.setAccessibleName("主导师对话")
         self.setStyleSheet("background: transparent; border: none;")
 
     def sizeHint(self) -> QSize:
-        return QSize(314, 76)
+        return QSize(720, 80)
 
     def set_teacher(self, teacher_id: str) -> None:
         teacher = get_teacher(teacher_id)
@@ -137,6 +137,33 @@ class _TeacherPresenceCue(QFrame):
     def shows_complete_dialogue(self) -> bool:
         return True
 
+    def dialogue_text_rect(self) -> QRectF:
+        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        dialogue = QRectF(rect.left() + 76, rect.top() + 4, rect.width() - 80, rect.height() - 9)
+        return QRectF(
+            dialogue.left() + 10,
+            dialogue.top() + 20,
+            dialogue.width() - 20,
+            dialogue.height() - 22,
+        )
+
+    def _motion_pose(self) -> tuple[float, float, float, float]:
+        """Return one-shot pose deltas for the current teacher event."""
+        progress = max(0.0, min(1.0, self._progress))
+        pulse = math.sin(progress * math.pi)
+        settle = math.sin(progress * math.tau) * (1.0 - progress)
+        direction = -1.0 if self._motion in {"observe", "challenge", "reframe"} else 1.0
+
+        if self._motion in {"confirm", "part_complete"}:
+            return direction * 2.0 * settle, -11.0 * pulse, 1.0 + 0.12 * pulse, direction * 1.8 * settle
+        if self._motion in {"reframe", "compress"}:
+            return direction * (8.0 * pulse + 5.0 * settle), -2.5 * pulse, 1.0 + 0.045 * pulse, direction * 6.0 * settle
+        if self._motion in {"challenge", "next_step"}:
+            return direction * 7.0 * pulse, -4.0 * pulse, 1.0 + 0.085 * pulse, direction * 3.2 * settle
+        if self._motion in {"observe", "inspect"}:
+            return direction * 4.0 * pulse, -2.0 * pulse, 1.0 + 0.035 * pulse, direction * 5.0 * settle
+        return 0.0, -1.5 * pulse, 1.0 + 0.018 * pulse, 0.0
+
     def paintEvent(self, event):  # noqa: N802 - Qt override
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
@@ -144,19 +171,9 @@ class _TeacherPresenceCue(QFrame):
         teacher = get_teacher(self._teacher_id)
         accent = QColor(teacher.accent)
         pulse = math.sin(self._progress * math.pi)
-        direction = -1.0 if self._motion in {"observe", "challenge", "reframe"} else 1.0
-        shift = direction * pulse * (6.0 if self._motion in {"reframe", "compress"} else 4.0)
-        lift = -5.0 * pulse if self._motion in {"confirm", "part_complete"} else 0.0
-        scale = 1.0 + (
-            0.065 * pulse
-            if self._motion in {"challenge", "confirm", "part_complete"}
-            else 0.025 * pulse
-        )
-        angle = direction * pulse * (
-            2.4 if self._motion in {"observe", "inspect", "reframe", "compress"} else 0.8
-        )
+        shift, lift, scale, angle = self._motion_pose()
 
-        dialogue = QRectF(rect.left() + 61, rect.top() + 4, rect.width() - 65, rect.height() - 9)
+        dialogue = QRectF(rect.left() + 76, rect.top() + 4, rect.width() - 80, rect.height() - 9)
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QColor(theme.WORKSPACE_PANEL))
         painter.drawRect(dialogue)
@@ -172,18 +189,14 @@ class _TeacherPresenceCue(QFrame):
         pointer.lineTo(QPointF(dialogue.left(), dialogue.top() + 34))
         painter.drawPath(pointer)
 
-        portrait_size = 50.0 * scale
+        portrait_width = 60.0 * scale
+        portrait_height = 74.0 * scale
         portrait = QRectF(
-            rect.left() + 4 + shift,
-            rect.top() + 12 + lift - (portrait_size - 50) / 2,
-            portrait_size,
-            portrait_size,
+            rect.left() + 5 + shift - (portrait_width - 60.0) / 2,
+            rect.top() + 3 + lift - (portrait_height - 74.0) / 2,
+            portrait_width,
+            portrait_height,
         )
-        halo = QColor(accent)
-        halo.setAlpha(18 + int(36 * pulse))
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(halo)
-        painter.drawRect(portrait.adjusted(-3, -3, 3, 3))
         painter.save()
         painter.translate(portrait.center())
         painter.rotate(angle)
@@ -193,19 +206,11 @@ class _TeacherPresenceCue(QFrame):
             portrait.width(),
             portrait.height(),
         )
-        vertical_focus = 0.06 if self._expression in {"curious", "thinking"} else 0.12
-        draw_pixmap_cover(
-            painter,
-            rotated_portrait,
-            self._portrait,
-            vertical_focus=vertical_focus,
-        )
+        if not self._portrait.isNull():
+            source_height = self._portrait.height() * 0.70
+            source = QRectF(0.0, 0.0, float(self._portrait.width()), source_height)
+            painter.drawPixmap(rotated_portrait, self._portrait, source)
         painter.restore()
-        border = QColor(accent)
-        border.setAlpha(76 + int(74 * pulse))
-        painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(QPen(border, 0.8))
-        painter.drawRect(portrait)
 
         _draw_pixel_text(
             painter, QPointF(dialogue.left() + 10, dialogue.top() + 7),
@@ -224,7 +229,7 @@ class _TeacherPresenceCue(QFrame):
         painter.setFont(font)
         painter.setPen(QColor(theme.FG))
         painter.drawText(
-            QRectF(dialogue.left() + 10, dialogue.top() + 24, dialogue.width() - 20, 38),
+            self.dialogue_text_rect(),
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop | Qt.TextFlag.TextWordWrap,
             self._message,
         )
@@ -253,7 +258,7 @@ class _ProjectHandoffRail(QFrame):
         self._previous_path: Path | None = None
         self._phase = 0.0
         self._timer = QTimer(self)
-        self._timer.setInterval(42)
+        self._timer.setInterval(84)
         self._timer.timeout.connect(self._advance)
         self.setMinimumSize(340, 60)
         self.setMaximumHeight(64)
@@ -289,7 +294,7 @@ class _ProjectHandoffRail(QFrame):
     def _advance(self) -> None:
         if theme.reduce_motion_enabled():
             return
-        self._phase = (self._phase + 0.018) % 1.0
+        self._phase = (self._phase + 0.032) % 1.0
         self.update()
 
     def set_animation_phase(self, phase: float) -> None:
@@ -1502,8 +1507,6 @@ class _SidebarSignalStrip(QFrame):
 
     def showEvent(self, event):  # noqa: N802 - Qt override
         super().showEvent(event)
-        if self._active and not theme.reduce_motion_enabled() and not self._timer.isActive():
-            self._timer.start()
 
     def hideEvent(self, event):  # noqa: N802 - Qt override
         if self._timer.isActive():
@@ -1638,7 +1641,7 @@ class _DeepSeekLiveQueueRail(QFrame):
         super().hideEvent(event)
 
     def _advance(self) -> None:
-        self._phase = (self._phase + 0.0058) % 1.0
+        self._phase = (self._phase + 0.018) % 1.0
         self.update()
 
     def set_animation_phase(self, phase: float) -> None:
@@ -2286,6 +2289,7 @@ class CurriculumView(QWidget):
         self._curriculum: Curriculum | None = None
         self._lesson_rows: dict[str, _LessonRouteRow] = {}
         self._lesson_items: dict[str, _LessonListItem] = {}
+        self._sidebar_state_field: _SidebarStateField | None = None
         self._game_states: dict[str, dict] = {}
         self._lesson_cards = self._lesson_rows  # Backward-compatible route alias for older controller code.
         self._active_lesson_id: str | None = None
@@ -2302,6 +2306,8 @@ class CurriculumView(QWidget):
 
     def showEvent(self, event):  # noqa: N802 - Qt override
         super().showEvent(event)
+        if not theme.reduce_motion_enabled() and not self._timer.isActive():
+            self._timer.start()
 
     def hideEvent(self, event):  # noqa: N802 - Qt override
         if self._timer.isActive():
@@ -2312,8 +2318,12 @@ class CurriculumView(QWidget):
         if theme.reduce_motion_enabled():
             self._timer.stop()
             return
-        self._phase = (self._phase + 0.0045) % 1.0
+        self._phase = (self._phase + 0.018) % 1.0
         self._progress.set_visual_phase(self._phase)
+        self._handoff_rail.set_animation_phase(self._phase)
+        if self._sidebar_state_field is not None:
+            self._sidebar_state_field._signal_strip.set_animation_phase(self._phase)
+            self._sidebar_state_field._live_queue.set_animation_phase(self._phase)
         for row in self._lesson_rows.values():
             row.set_visual_phase(self._phase)
         self.update()
@@ -2436,10 +2446,13 @@ class CurriculumView(QWidget):
             f"QFrame#CurriculumTopBar {{ background: {theme.WORKSPACE_PANEL}; "
             "border: none; border-bottom: 1px solid rgba(255,255,255,14); }"
         )
-        top_wrap.setMinimumHeight(88)
-        topbar = QHBoxLayout(top_wrap)
-        topbar.setContentsMargins(24, 13, 20, 13)
-        topbar.setSpacing(22)
+        top_wrap.setMinimumHeight(160)
+        topbar = QVBoxLayout(top_wrap)
+        topbar.setContentsMargins(24, 10, 20, 10)
+        topbar.setSpacing(8)
+        command_row = QHBoxLayout()
+        command_row.setContentsMargins(0, 0, 0, 0)
+        command_row.setSpacing(22)
 
         title_box = QVBoxLayout()
         title_box.setContentsMargins(0, 0, 0, 0)
@@ -2449,35 +2462,36 @@ class CurriculumView(QWidget):
         self._title_label.setStyleSheet(
             f"color: {theme.FG}; font-size: 18px; font-weight: 720; background: transparent;"
         )
-        self._title_label.setMaximumWidth(210)
+        self._title_label.setMaximumWidth(360)
         title_box.addWidget(self._title_label)
         self._project_caption = QLabel("等待项目接入")
         self._project_caption.setStyleSheet(
             f"color: {theme.FG_FAINT}; font-size: 12px; background: transparent;"
         )
-        self._project_caption.setMaximumWidth(240)
+        self._project_caption.setMaximumWidth(500)
         title_box.addWidget(self._project_caption)
-        topbar.addLayout(title_box, 0)
+        command_row.addLayout(title_box, 0)
 
         self._handoff_rail = _ProjectHandoffRail()
-        topbar.addWidget(self._handoff_rail, 1)
+        command_row.addWidget(self._handoff_rail, 1)
 
         self._progress = _LessonProgressRail()
         self._progress.setAccessibleName("课程闯关进度")
         self._progress.setMaximum(100)
         self._progress.setValue(0)
         self._progress.setFormat("0/0")
-        topbar.addWidget(self._progress)
-
-        teacher_id = str(self._config.get("teacher_id", "mira")) if self._config else "mira"
-        self._teacher_cue = _TeacherPresenceCue(teacher_id)
-        topbar.addWidget(self._teacher_cue)
+        command_row.addWidget(self._progress)
 
         self._regen_btn = _CurriculumRegenerateCommandButton("重新编排路线")
         self._regen_btn.setAccessibleName("重新编排路线")
         self._regen_btn.clicked.connect(self.regenerate_requested)
         self._regen_btn.setEnabled(False)
-        topbar.addWidget(self._regen_btn)
+        command_row.addWidget(self._regen_btn)
+        topbar.addLayout(command_row)
+
+        teacher_id = str(self._config.get("teacher_id", "mira")) if self._config else "mira"
+        self._teacher_cue = _TeacherPresenceCue(teacher_id)
+        topbar.addWidget(self._teacher_cue)
 
         outer.addWidget(top_wrap)
 
@@ -2550,7 +2564,7 @@ class CurriculumView(QWidget):
             return
 
         self._title_label.setText(_path_name(current))
-        self._project_caption.setText(_elide_middle(str(current), 54))
+        self._project_caption.setText(str(current))
         self._project_caption.setToolTip(str(current))
         self._handoff_rail.set_paths(current, previous)
 
@@ -2859,6 +2873,7 @@ class CurriculumView(QWidget):
 
     def _refresh_sidebar(self) -> None:
         self._sidebar.clear()
+        self._sidebar_state_field = None
         self._lesson_rows.clear()
         self._lesson_items.clear()
         if not self._curriculum:
@@ -2934,7 +2949,10 @@ class CurriculumView(QWidget):
         item.setData(Qt.ItemDataRole.AccessibleTextRole, title)
         item.setData(Qt.ItemDataRole.AccessibleDescriptionRole, f"{status}; {body}")
         self._sidebar.addItem(item)
-        self._sidebar.setItemWidget(item, _SidebarStateField(title, body, status=status, tone=tone))
+        self._sidebar_state_field = _SidebarStateField(
+            title, body, status=status, tone=tone,
+        )
+        self._sidebar.setItemWidget(item, self._sidebar_state_field)
 
     def show_lesson(self, lesson_id: str) -> None:
         """详情已 ready, 真显示."""

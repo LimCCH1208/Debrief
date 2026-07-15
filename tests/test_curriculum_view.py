@@ -455,6 +455,8 @@ def test_teacher_presence_uses_one_shot_motion(monkeypatch) -> None:
 
     app = QApplication.instance() or QApplication([])
     cue = _TeacherPresenceCue("rowan")
+    cue.resize(700, 80)
+    cue.show()
     cue.play_event("answer_wrong")
     try:
         assert cue._motion == "compress"
@@ -463,11 +465,59 @@ def test_teacher_presence_uses_one_shot_motion(monkeypatch) -> None:
         assert not cue.uses_continuous_animation()
         assert cue.uses_expression_states()
         assert cue.shows_complete_dialogue()
-        assert cue.minimumWidth() >= 300
+        assert cue.sizePolicy().horizontalPolicy().name == "Expanding"
         assert cue._animation.state().name == "Running"
         assert "入口" in cue._message
         assert "STEADY" in cue.accessibleDescription()
         assert cue.toolTip() == f"Rowan · {cue._message}"
+        cue._progress = 0.5
+        shift, lift, scale, angle = cue._motion_pose()
+        assert abs(shift) >= 7.0
+        assert lift < 0.0
+        assert scale > 1.03
+        assert abs(angle) < 0.1
+        cue._progress = 0.0
+        cue.update()
+        app.processEvents()
+        resting_frame = cue.grab().toImage()
+        cue._progress = 0.5
+        cue.update()
+        app.processEvents()
+        action_frame = cue.grab().toImage()
+        assert resting_frame != action_frame
+    finally:
+        cue.close()
+
+
+def test_teacher_presence_dialogue_fits_without_elision(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("DEBRIEF_REDUCE_MOTION", "1")
+    from PySide6.QtCore import Qt
+    from PySide6.QtGui import QFontMetrics
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.curriculum_view import _TeacherPresenceCue
+
+    app = QApplication.instance() or QApplication([])
+    cue = _TeacherPresenceCue("mira")
+    cue.resize(700, 80)
+    try:
+        for teacher_id in ("mira", "rowan"):
+            cue.set_teacher(teacher_id)
+            for event in (
+                "lesson_opened", "answer_submitted", "answer_correct",
+                "answer_wrong", "repair_completed", "part_completed",
+            ):
+                cue.play_event(event)
+                font = cue.font()
+                font.setPointSize(12)
+                bounds = QFontMetrics(font).boundingRect(
+                    cue.dialogue_text_rect().toRect(),
+                    int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop | Qt.TextFlag.TextWordWrap),
+                    cue._message,
+                )
+                assert bounds.height() <= cue.dialogue_text_rect().height()
+                assert "…" not in cue._message
     finally:
         cue.close()
 
@@ -735,6 +785,47 @@ def test_curriculum_view_respects_reduce_motion(monkeypatch) -> None:
 
         assert theme.WORKSPACE_BG in view._sidebar.styleSheet()
         assert "QSplitter::handle" in view._splitter.styleSheet()
+    finally:
+        view.close()
+
+
+def test_curriculum_motion_starts_only_while_visible(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("DEBRIEF_REDUCE_MOTION", "0")
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.curriculum_view import CurriculumView
+
+    app = QApplication.instance() or QApplication([])
+    view = CurriculumView()
+    view.show_generating("正在接收真实模型进度")
+    try:
+        view.show()
+        app.processEvents()
+        assert view._timer.isActive()
+        assert view._timer.interval() >= 100
+        state = view._sidebar_state_field
+        assert state is not None
+        assert not view._handoff_rail._timer.isActive()
+        assert not state._signal_strip._timer.isActive()
+        assert not state._live_queue._timer.isActive()
+        phases = (
+            view._phase,
+            view._handoff_rail._phase,
+            state._signal_strip._phase,
+            state._live_queue._phase,
+        )
+        QTest.qWait(220)
+        app.processEvents()
+        assert view._phase > phases[0]
+        assert view._handoff_rail._phase > phases[1]
+        assert state._signal_strip._phase > phases[2]
+        assert state._live_queue._phase > phases[3]
+
+        view.hide()
+        app.processEvents()
+        assert not view._timer.isActive()
     finally:
         view.close()
 

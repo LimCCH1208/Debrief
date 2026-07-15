@@ -181,6 +181,77 @@ class DB:
             )
             return int(cur.lastrowid)
 
+    def import_project_snapshot(
+        self,
+        path: str,
+        name: str,
+        concepts: list[dict],
+        histories: dict[str, list[dict]],
+    ) -> tuple[int, int, int]:
+        """Atomically publish one completed project scan."""
+        history_rows = [
+            (
+                source,
+                item.get("session_uuid"),
+                item.get("ts"),
+                item.get("role"),
+                item.get("content", ""),
+                json.dumps(item.get("mentioned_files", []), ensure_ascii=False),
+            )
+            for source, items in histories.items()
+            for item in items
+        ]
+        with self._lock:
+            self._conn.execute("BEGIN IMMEDIATE")
+            try:
+                row = self._conn.execute(
+                    "SELECT id FROM project WHERE path = ?", (path,)
+                ).fetchone()
+                if row:
+                    project_id = int(row["id"])
+                else:
+                    cur = self._conn.execute(
+                        "INSERT INTO project (path, name, imported_at) VALUES (?, ?, ?)",
+                        (path, name, _now()),
+                    )
+                    project_id = int(cur.lastrowid)
+
+                added = 0
+                for concept in concepts:
+                    cur = self._conn.execute(
+                        "INSERT OR IGNORE INTO concept "
+                        "(project_id, name, file_path, line, kind, status, first_seen) "
+                        "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                        (
+                            project_id,
+                            concept["name"],
+                            concept.get("file"),
+                            concept.get("line"),
+                            concept.get("kind"),
+                            "pending",
+                            _now(),
+                        ),
+                    )
+                    if cur.rowcount and cur.rowcount > 0:
+                        added += 1
+
+                self._conn.execute(
+                    "DELETE FROM agent_history WHERE project_id = ?",
+                    (project_id,),
+                )
+                self._conn.executemany(
+                    "INSERT INTO agent_history "
+                    "(project_id, source, session_uuid, ts, role, content, mentioned_files) "
+                    "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                    ((project_id, *values) for values in history_rows),
+                )
+                self._conn.execute("COMMIT")
+            except BaseException:
+                if self._conn.in_transaction:
+                    self._conn.execute("ROLLBACK")
+                raise
+        return project_id, added, len(history_rows)
+
     def list_projects(self) -> list[dict]:
         with self._lock:
             rows = self._conn.execute(

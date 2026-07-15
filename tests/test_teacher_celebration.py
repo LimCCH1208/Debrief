@@ -76,3 +76,39 @@ def test_teacher_portraits_are_real_alpha_cutouts() -> None:
                 (image.width - 1, image.height - 1),
             )
         )
+
+
+def test_part_completion_signal_opens_animated_teacher_overlay(monkeypatch, tmp_path) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("DEBRIEF_REDUCE_MOTION", "0")
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.data.config_store import ConfigManager
+    from debrief.data.db import DB
+    from debrief.ui.main_window import MainWindow
+
+    monkeypatch.setattr(MainWindow, "_refresh_agents", lambda self: None)
+    app = QApplication.instance() or QApplication([])
+    window = MainWindow(
+        ConfigManager(tmp_path / "config.json"),
+        DB(tmp_path / "debrief.sqlite3"),
+    )
+    window.resize(1200, 760)
+    window.show()
+    app.processEvents()
+    try:
+        window._curriculum_view.part_completed.emit(2)
+        app.processEvents()
+        overlay = window._teacher_celebration
+        assert overlay.isVisible()
+        assert overlay._part == 2
+        assert overlay._animation.state().name == "Running"
+        overlay.set_progress(0.15)
+        early_frame = overlay.grab().toImage()
+        overlay.set_progress(0.55)
+        action_frame = overlay.grab().toImage()
+        assert early_frame != action_frame
+    finally:
+        window._teacher_celebration.dismiss()
+        window.close()

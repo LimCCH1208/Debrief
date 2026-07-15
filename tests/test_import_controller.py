@@ -161,7 +161,7 @@ def test_import_worker_stops_before_the_first_database_write(monkeypatch, tmp_pa
     from debrief.app import workers
 
     class _DB:
-        def upsert_project(self, *_args):
+        def import_project_snapshot(self, *_args):
             raise AssertionError("cancelled import must not write to the database")
 
     worker = workers.ImportWorker(tmp_path, _DB())
@@ -186,30 +186,25 @@ def test_import_worker_stops_before_later_database_writes(monkeypatch, tmp_path)
     interrupted = False
 
     class _DB:
-        def upsert_project(self, *_args):
-            calls.append("upsert")
-            return 1
-
-        def add_concepts(self, *_args):
-            nonlocal interrupted
-            calls.append("add_concepts")
-            interrupted = True
-            return 0
-
-        def replace_project_agent_history(self, *_args):
-            calls.append("replace_history")
-            return 0
+        def import_project_snapshot(self, *_args):
+            calls.append("snapshot")
+            return 1, 0, 0
 
     worker._db = _DB()
     monkeypatch.setattr(workers.project_scanner, "list_python_files", lambda _root: [])
     monkeypatch.setattr(workers.project_scanner, "project_display_name", lambda _root: "project")
-    monkeypatch.setattr(workers.concept_extractor, "extract_all", lambda *_args: [])
+    def interrupt_after_concepts(*_args):
+        nonlocal interrupted
+        interrupted = True
+        return []
+
+    monkeypatch.setattr(workers.concept_extractor, "extract_all", interrupt_after_concepts)
     monkeypatch.setattr(workers.conversation_parser, "parse_project_agent_history", lambda _root: ([], 0))
     monkeypatch.setattr(worker, "isInterruptionRequested", lambda: interrupted)
 
     worker.run()
 
-    assert calls == ["upsert", "add_concepts"]
+    assert calls == []
 
 
 def test_agent_project_selection_reuses_existing_index_without_rescan(tmp_path) -> None:
