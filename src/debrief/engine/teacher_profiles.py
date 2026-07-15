@@ -29,7 +29,7 @@ TEACHERS: tuple[TeacherProfile, ...] = (
         personality_core="她不替用户想，而是让用户看见自己漏掉的关键一步",
         celebration_line="等一下，这一段漂亮得有点过分。你不是跟着答案走，你是在自己建立证据链。",
         accent="#2F9BFF",
-        asset_name="mira.png",
+        asset_name="mira-cutout.png",
     ),
     TeacherProfile(
         id="rowan",
@@ -40,7 +40,7 @@ TEACHERS: tuple[TeacherProfile, ...] = (
         personality_core="他把混乱压缩到用户能够亲手完成，而不是替用户完成",
         celebration_line="这一下真的强。你没有绕开混乱，而是把它一层层压成了自己能验证的东西。",
         accent="#FF8A2A",
-        asset_name="rowan.png",
+        asset_name="rowan-cutout.png",
     ),
 )
 

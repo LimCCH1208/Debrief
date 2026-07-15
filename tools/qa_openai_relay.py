@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -137,6 +138,194 @@ LESSON_RESPONSE = {
 }
 
 
+_LESSON_BLUEPRINTS = {
+    "lesson_02": {
+        "title": "变量如何保存项目状态",
+        "previous": "上一关我们先找到了程序入口，也确认了普通指令会按顺序向下执行",
+        "ability": "看到一次赋值时，指出哪个名字保存了什么值，并判断再次赋值后旧值去了哪里",
+        "scenario": "片场的道具寄存柜",
+        "actor": "贴着名字的柜门",
+        "code_object": "变量名",
+        "action": "工作人员把新道具放进指定柜子",
+        "code_action": "赋值把右侧的值交给左侧变量",
+        "result": "再次打开柜门时只看到最后放进去的道具",
+        "code_result": "读取变量时得到它当前保存的值",
+        "rule": "赋值先计算右侧的值，再把它保存到左侧变量；同一个变量再次赋值时，当前值会被新的值替换",
+        "examples": [
+            ("status = ready", "status 现在装的是 ready", "找等号左侧的名字", "读取右侧交过去的值"),
+            ("status 先保存 ready，随后又保存 running", "status 现在装的是 running", "按时间顺序看两次赋值", "保留最后一次交给它的值"),
+            ("source 保存 ready，target 再保存 source 当前的值", "source 和 target 此时都保存 ready", "先确定 source 当前是什么", "把这个值交给 target"),
+        ],
+        "project": "课程生成时会把项目路径、所选模型和当前关卡分别保存在状态变量里，界面读取这些变量后才能恢复同一条学习路线。",
+        "pitfall": "不要把变量名当成值本身，也不要以为第一次赋值会永远保留。再次赋值后要沿执行顺序重新判断当前值；读取另一个变量时，还要看读取发生的那个时刻它保存了什么。",
+        "summary": ["变量名指向当前值", "赋值先看右侧", "再次赋值会覆盖", "按执行时刻判断"],
+        "answer": "status 现在装的是 running",
+        "question": "status 先保存 ready，随后又保存 running。最后读取 status 会得到什么？",
+        "options": ["A. ready", "B. running", "C. 两个值同时出现", "D. 什么都没有"],
+        "correct": "B",
+        "explanation": "先按执行顺序看第一次赋值，再看第二次赋值覆盖了当前值，所以最后读取到 running。常见错误是停在第一次赋值，没有继续沿路线往下看。",
+    },
+    "lesson_03": {
+        "title": "函数如何串起一次任务",
+        "previous": "上一关我们学会了用变量保存某一步产生的状态",
+        "ability": "看到一个函数定义和调用时，分清“把步骤命名”和“真正执行步骤”，再说出返回结果交给了谁",
+        "scenario": "制作团队反复使用的标准流程卡",
+        "actor": "流程卡上醒目的名称",
+        "code_object": "函数名",
+        "action": "工作人员按名称取出流程卡并照着执行",
+        "code_action": "调用函数时运行函数内部的步骤",
+        "result": "流程完成后把成品或结果交回下一位工作人员",
+        "code_result": "return 把结果交回调用位置",
+        "rule": "定义函数只是把一组步骤收在一个名字下面；写出函数调用时才执行这些步骤，return 给出的结果会回到调用位置",
+        "examples": [
+            ("先定义 prepare，再调用 prepare", "执行后，准备步骤运行一次", "先区分定义和调用", "看到括号时确认这次开始执行"),
+            ("result 接住 prepare 调用返回的结果", "执行后，result 保存 prepare 交回的值", "先进入函数完成步骤", "再沿 return 回到等号左侧"),
+            ("先调用 prepare，再调用 publish", "执行后，准备和发布按这个顺序各执行一次", "先给两个调用编号", "再沿调用顺序还原完整任务"),
+        ],
+        "project": "项目导入、课程生成和课程显示分别由不同函数负责；控制器按顺序调用它们，并把前一步返回的项目编号交给下一步继续使用。",
+        "pitfall": "不要看到函数定义就认为任务已经运行，也不要忽略 return 的结果去了哪里。调用同一个函数两次会执行两次；如果调用顺序改变，依赖前一步结果的后续动作也会改变。",
+        "summary": ["定义给步骤命名", "调用才真正执行", "return 交回结果", "调用顺序串起任务"],
+        "answer": "函数把一组步骤收在一个名字下面，调用时才执行",
+        "question": "下面哪个说法最准确地区分了函数定义和函数调用？",
+        "options": ["A. 定义和调用都会立刻执行", "B. 定义给步骤命名，调用才执行", "C. 调用只会修改函数名字", "D. 定义以后永远不能调用"],
+        "correct": "B",
+        "explanation": "先用定义保存一组可复用步骤，再在调用位置真正执行，所以 B 准确。常见错误是把看到 def 和实际运行函数混成同一件事。",
+    },
+    "lesson_04": {
+        "title": "异步任务为什么需要等待",
+        "previous": "上一关我们用函数把多个步骤接成了一次完整任务",
+        "ability": "看到 await 时指出程序正在等谁、结果回来后保存到哪里，以及下一步从哪里继续",
+        "scenario": "餐厅前台把订单交给厨房后等待出餐",
+        "actor": "前台手里的订单号码",
+        "code_object": "正在等待的任务",
+        "action": "厨房独立处理订单，前台等待完成通知",
+        "code_action": "await 暂停当前任务直到结果可用",
+        "result": "菜品完成后回到前台，再交给对应顾客",
+        "code_result": "返回值交给左侧变量，当前任务从下一步继续",
+        "rule": "await 只暂停当前异步任务，等待右侧任务给出结果；结果到达后先交给接收位置，再从 await 后面的步骤继续",
+        "examples": [
+            ("trace 等待 read_history 完成", "执行后，trace 保存读取到的历史结果", "先找 await 右侧的任务", "再看等号左侧谁接结果"),
+            ("先创建读取任务，稍后再 await 它", "执行后，程序在 await 处取得结果并继续", "先区分创建和等待", "再定位真正暂停的位置"),
+            ("先等待历史，再用历史生成课程", "执行后，生成课程时历史已经准备好", "先画出前后依赖", "再确认后一步只在结果到达后发生"),
+        ],
+        "project": "项目复盘先异步读取 Agent 历史，再把读取结果交给课程规划器。等待关系保证课程生成时不会拿到尚未准备好的空输入。",
+        "pitfall": "不要把 await 理解成让整个应用停止，也不要把创建任务误当成结果已经回来。判断时始终找三个位置：等待对象、接收结果的位置、恢复执行的下一步。",
+        "summary": ["await 等待结果", "只暂停当前任务", "结果交给接收位置", "完成后继续下一步"],
+        "answer": "await 会等待任务结果，再从下一步继续",
+        "question": "trace = await read_history() 完成后，程序最先发生什么？",
+        "options": ["A. 永远停在 await", "B. 丢弃读取结果", "C. 把结果交给 trace 再继续", "D. 跳回程序入口"],
+        "correct": "C",
+        "explanation": "先等待 read_history 完成，再把返回结果交给 trace，所以随后才能继续下一步。常见错误是认为 await 会永久停止整个应用。",
+    },
+    "lesson_05": {
+        "title": "从入口复盘完整执行路线",
+        "previous": "前四关已经分别确认了入口、状态、函数调用和异步等待",
+        "ability": "把陌生项目压缩成一条可验证主干，从入口出发，沿状态和依赖关系复述最终结果",
+        "scenario": "城市轨道控制中心查看一列车的完整行驶路线",
+        "actor": "线路图上的始发站",
+        "code_object": "程序入口",
+        "action": "列车按站点和换乘关系向前行驶",
+        "code_action": "函数调用、状态变化和等待关系决定后续步骤",
+        "result": "控制中心能解释列车为何到达当前终点",
+        "code_result": "复盘者能用证据还原产品结果是怎样产生的",
+        "rule": "完整复盘先确定入口，再逐步记录每个动作产生的状态和后续依赖；遇到调用就进入对应步骤，遇到 await 就等结果，最后把主干结果与界面行为对上",
+        "examples": [
+            ("入口启动项目扫描", "执行后，项目文件被整理成可用证据", "先固定唯一入口", "再记录第一步产物"),
+            ("扫描结果交给课程生成函数", "执行后，课程地图使用当前项目证据生成", "先看函数接收什么", "再看返回结果交给哪里"),
+            ("课程完成状态写回数据库并刷新界面", "执行后，XP、归档状态和下一关同时使用同一份记录", "先沿数据库写入确认事实", "再对照界面是否展示同一结果"),
+        ],
+        "project": "debrief 的主线正是项目发现、导入证据、生成课程、完成练习、写回学习状态。把五个节点串起来，就能解释用户从 Agent 卡片到课程完成的全过程。",
+        "pitfall": "不要一开始钻进所有文件，也不要只凭界面猜后台已经完成。先保留主干，再为每个关键结果找数据库、缓存或日志证据；只有前后状态一致，复盘路线才算闭合。",
+        "summary": ["入口固定起点", "状态记录变化", "依赖决定后续", "证据闭合整条路线"],
+        "answer": "入口确定起点，依赖关系确定后续路线",
+        "question": "复盘一个陌生项目时，哪种顺序最可靠？",
+        "options": ["A. 先背所有文件名", "B. 只看最终界面", "C. 随机打开代码", "D. 从入口沿状态和依赖找证据"],
+        "correct": "D",
+        "explanation": "先确定入口，再沿状态变化和依赖关系收集证据，所以 D 能形成可复现路线。其他做法都缺少从原因到结果的连续关系。",
+    },
+}
+
+
+def _build_lesson_response(lesson_id: str) -> dict[str, Any]:
+    blueprint = _LESSON_BLUEPRINTS[lesson_id]
+    examples = "\n\n".join(
+        f"例子 {index}：{setup}。执行后，{result}。你可以这样判断："
+        f"先{first}，再{second}，所以能得到这个结果。"
+        for index, (setup, result, first, second) in enumerate(
+            blueprint["examples"], start=1
+        )
+    )
+    project_section = (
+        "\n\n## 4. 你的项目里在哪用了\n" + blueprint["project"]
+        if lesson_id not in {"lesson_01", "lesson_02"}
+        else ""
+    )
+    summary = "\n".join(f"- {item}" for item in blueprint["summary"])
+    content = f"""## 0. 接上一课
+{blueprint['previous']}。这一课在它的基础上学习“{blueprint['title']}”，把上一关留下的结果继续接到下一步。
+
+## 1. 你将学会
+学完这节，你能{blueprint['ability']}。比如重新打开一段陌生代码时，你不需要猜作者意图，而是能沿已经学过的证据位置独立判断当前状态和下一步。
+
+## 2. 它是什么 (用类比复盘)
+把这一课想成{blueprint['scenario']}。先确认负责起点的角色，接着完成对应动作，最后检查交接出来的结果；如果漏掉其中一步，后面的人就无法知道该使用哪份信息。这个过程不是装饰性的比喻，而是帮助我们先看到动作与结果的连续关系。
+
+- {blueprint['actor']} → {blueprint['code_object']}
+- {blueprint['action']} → {blueprint['code_action']}
+- {blueprint['result']} → {blueprint['code_result']}
+
+类比只帮助建立直觉，真正执行规则是：{blueprint['rule']}。
+
+## 3. 用法逐步拆
+先不要一次读完整个项目。把当前关卡压缩成“起点、动作、结果”三格，每完成一格再检查下一格使用了什么。这样做的目的不是背术语，而是形成一套下次换项目仍能复用的判断方法。每个例子只比前一个多一个变化，先验证最小关系，再增加交接，最后还原一条小路线。
+
+{examples}
+
+三个例子分别验证单步状态、两步交接和完整小路线。面对真实项目时，也先把长代码改写成动作短句，再给动作编号，最后为每个结果找一个可以回看的证据。只要能稳定回答“现在轮到哪一步、这一步拿到了什么、下一步为什么能开始”，就不是在背答案，而是在建立可迁移的复盘能力。{project_section}
+
+## 5. 容易踩的坑
+{blueprint['pitfall']}
+
+## 6. 关键点总结
+{summary}
+"""
+    return {
+        "content_md": content,
+        "user_code_refs": [],
+        "exercises": [
+            {
+                "type": "describe_state",
+                "intro": f"请用一句话复述这一关的核心判断：{blueprint['title']}。",
+                "code": "",
+                "expected_output": blueprint["answer"],
+                "hint": "回看关键点总结，并按起点、动作、结果的顺序组织答案。",
+                "explanation": (
+                    "先找这一关的起点，再判断动作改变了什么，所以能得到标准答案。"
+                    "常见错误是只复述名词，没有说明动作和结果之间的关系。"
+                ),
+            },
+            {
+                "type": "mcq",
+                "intro": blueprint["question"],
+                "code": "",
+                "options": blueprint["options"],
+                "expected_output": blueprint["correct"],
+                "hint": "先排除没有沿执行顺序或依赖关系判断的选项。",
+                "explanation": blueprint["explanation"],
+            },
+        ],
+    }
+
+
+LESSON_RESPONSES = {
+    "lesson_01": LESSON_RESPONSE,
+    **{
+        lesson_id: _build_lesson_response(lesson_id)
+        for lesson_id in _LESSON_BLUEPRINTS
+    },
+}
+
+
 def _message_text(payload: dict[str, Any]) -> str:
     messages = payload.get("messages")
     if not isinstance(messages, list):
@@ -154,7 +343,9 @@ def _response_for_payload(payload: dict[str, Any]) -> str:
     if "debrief 复盘伙伴" in prompt or (
         "content_md" in prompt and "exercises" in prompt
     ):
-        return json.dumps(LESSON_RESPONSE, ensure_ascii=False)
+        match = re.search(r"- id: (lesson_0[1-5])", prompt)
+        lesson_id = match.group(1) if match else "lesson_01"
+        return json.dumps(LESSON_RESPONSES[lesson_id], ensure_ascii=False)
     return DEFAULT_RESPONSE
 
 
