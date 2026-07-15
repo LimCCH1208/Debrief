@@ -7,7 +7,8 @@ debrief 是给 0 基础 AI 开发者用的项目记忆与代码复盘客户端�
 - 源码已从本机 Claude Code 历史与 file-history 备份恢复到 git 仓库。
 - 技术栈是 Python 3.11 + PySide6 + SQLite + LiteLLM + PyInstaller。
 - macOS 打包后的数据目录是 `~/Library/Application Support/debrief`。
-- 真实 `config.json` 不进仓库；请从 `config.example.json` 复制后本地填写。
+- 真实 `config.json` 不进仓库；优先在 App 的“选择大模型”页面连接，或从
+  `config.example.json` 复制后本地填写。
 
 旧版数据库首次升级前会在同目录保留 `debrief.db.pre-v3.bak`。迁移使用
 SQLite 事务，任一步失败都会回滚并停止启动，不会带着半迁移的数据继续进入课程；

@@ -17,6 +17,26 @@ def _result() -> DiscoveryResult:
     )
 
 
+def test_model_picker_starts_disconnected_without_a_third_party_default(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    app = QApplication.instance() or QApplication([])
+    dialog = ModelPickerDialog(
+        {"provider": "auto", "model": "", "api_base": "", "api_key": ""}
+    )
+    dialog.show()
+    app.processEvents()
+
+    try:
+        assert dialog._api_base.text() == ""
+        assert dialog._manual_model.text() == ""
+        assert "不会默认连接任何服务" in dialog._provider_note.text()
+        assert not dialog._use.isEnabled()
+    finally:
+        dialog.close()
+
+
 def test_model_picker_exposes_provider_aware_selection_page(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication

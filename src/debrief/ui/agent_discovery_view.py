@@ -4274,11 +4274,13 @@ class _MemoryIntakeTrace(QFrame):
 class EmptyMemoryPanel(QFrame):
     """Designed empty state for agent discovery before any project is available."""
 
+    browse_requested = Signal()
+
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setObjectName("EmptyMemoryPanel")
-        self.setMinimumHeight(224)
-        self.setMaximumHeight(252)
+        self.setMinimumHeight(252)
+        self.setMaximumHeight(286)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self.setAccessibleName("项目记忆空状态")
         self.setAccessibleDescription(
@@ -4309,6 +4311,26 @@ class EmptyMemoryPanel(QFrame):
         self._body.setWordWrap(True)
         self._body.setStyleSheet(f"background: transparent; color: {theme.FG_DIM}; font-size: 13px; line-height: 150%;")
         copy.addWidget(self._body)
+
+        self._browse = QToolButton()
+        self._browse.setObjectName("ProjectFolderBrowseButton")
+        self._browse.setText("选择项目文件夹  →")
+        self._browse.setToolTip("从 Finder 选择一个要复盘的本地项目")
+        self._browse.setAccessibleName("选择项目文件夹")
+        self._browse.setAccessibleDescription("打开文件夹选择器，把本地项目接入 debrief")
+        self._browse.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._browse.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self._browse.setMinimumSize(156, 34)
+        self._browse.setStyleSheet(
+            f"QToolButton#ProjectFolderBrowseButton {{ color: {theme.FG}; background: transparent; "
+            f"border: none; border-bottom: 1px solid {theme.FG_FAINT}; padding: 4px 2px; "
+            f"font-size: 12px; font-weight: 680; text-align: left; }}"
+            f"QToolButton#ProjectFolderBrowseButton:hover, "
+            f"QToolButton#ProjectFolderBrowseButton:focus {{ color: {theme.ACCENT}; "
+            f"border-bottom-color: {theme.FOCUS_RING}; }}"
+        )
+        self._browse.clicked.connect(self.browse_requested.emit)
+        copy.addWidget(self._browse, 0, Qt.AlignmentFlag.AlignLeft)
 
         chips = QHBoxLayout()
         chips.setContentsMargins(0, 2, 0, 0)
@@ -5352,6 +5374,7 @@ class AgentDiscoveryView(QWidget):
     """空状态总页面."""
     agent_opened = Signal(str, str)  # (agent id, display name)
     project_selected = Signal(str)  # 项目文件夹路径
+    project_browse_requested = Signal()
     session_unavailable = Signal(str, str)  # (agent_name, message) — 暂不可导入的 session 提示
 
     def __init__(self, parent=None):
@@ -5760,6 +5783,7 @@ class AgentDiscoveryView(QWidget):
         detail.addWidget(self._memory_index)
 
         self._empty_state = EmptyMemoryPanel()
+        self._empty_state.browse_requested.connect(self.project_browse_requested.emit)
         detail.addWidget(self._empty_state)
 
         # Project archive header for secondary memories.

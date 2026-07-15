@@ -343,7 +343,8 @@ def test_settings_model_picker_result_updates_form(monkeypatch, tmp_path) -> Non
         deleted = False
 
         def __init__(self, values, parent=None):
-            assert values["model"]
+            assert values["model"] == ""
+            assert values["api_base"] == ""
 
         def exec(self):
             return QDialog.DialogCode.Accepted

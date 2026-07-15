@@ -14,8 +14,9 @@ from PySide6.QtGui import (
     QDragEnterEvent, QDropEvent, QFont, QLinearGradient, QPainter, QPen,
 )
 from PySide6.QtWidgets import (
-    QApplication, QFrame, QGraphicsOpacityEffect, QHBoxLayout, QMainWindow,
-    QScrollArea, QSplitter, QSizePolicy, QStackedWidget, QToolButton, QVBoxLayout, QWidget,
+    QApplication, QFileDialog, QFrame, QGraphicsOpacityEffect, QHBoxLayout,
+    QMainWindow, QScrollArea, QSplitter, QSizePolicy, QStackedWidget,
+    QToolButton, QVBoxLayout, QWidget,
 )
 from loguru import logger
 
@@ -369,6 +370,7 @@ class MainWindow(QMainWindow):
         self._agent_view = AgentDiscoveryView()
         self._agent_view.agent_opened.connect(self._on_agent_opened)
         self._agent_view.project_selected.connect(self._import_ctrl.on_agent_project_selected)
+        self._agent_view.project_browse_requested.connect(self._choose_project_folder)
         self._agent_view.session_unavailable.connect(self._import_ctrl.on_session_unavailable)
         self._agent_page = QScrollArea()
         self._agent_page.setObjectName("AgentMemoryPage")
@@ -487,6 +489,16 @@ class MainWindow(QMainWindow):
     def import_project(self, path: Path) -> None:
         """Import through the same controller used by drag and agent entry points."""
         self._import_ctrl.import_project(path)
+
+    def _choose_project_folder(self) -> None:
+        selected = QFileDialog.getExistingDirectory(
+            self,
+            "选择要复盘的项目文件夹",
+            str(Path.home()),
+            QFileDialog.Option.ShowDirsOnly,
+        )
+        if selected:
+            self.import_project(Path(selected))
 
     def _restore_latest_course(self) -> None:
         if self._closing or self._project_id is not None:
@@ -725,7 +737,7 @@ class MainWindow(QMainWindow):
 
     def _build_llm_config(self) -> LLMConfig:
         return LLMConfig(
-            model=str(self._cfg.get("model", "openai/gemini-2.5-pro")),
+            model=str(self._cfg.get("model", "")),
             api_key=str(self._cfg.get("api_key") or "") or None,
             api_base=runtime_api_base(
                 str(self._cfg.get("provider", "auto") or "auto"),

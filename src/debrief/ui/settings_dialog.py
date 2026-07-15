@@ -1355,17 +1355,25 @@ class SettingsDialog(QDialog):
         painter.end()
 
     def _save(self) -> None:
-        try:
-            validate_api_base(self._api_base.text())
-        except ModelDiscoveryError as exc:
-            self._save_hint.setText(str(exc))
+        model = self._model.text().strip()
+        api_key = self._api_key.text().strip()
+        api_base = self._api_base.text().strip()
+        if api_base:
+            try:
+                validate_api_base(api_base)
+            except ModelDiscoveryError as exc:
+                self._save_hint.setText(str(exc))
+                self._api_base.setFocus(Qt.FocusReason.OtherFocusReason)
+                return
+        elif model or api_key:
+            self._save_hint.setText("模型链路尚未完成，请补充 API Base，或清空模型连接信息后只保存教师设置")
             self._api_base.setFocus(Qt.FocusReason.OtherFocusReason)
             return
         self._cfg.update({
             "provider": self._provider_id,
-            "model": self._model.text().strip(),
-            "api_key": self._api_key.text().strip(),
-            "api_base": self._api_base.text().strip(),
+            "model": model,
+            "api_key": api_key,
+            "api_base": api_base,
             "max_tokens": self._max_tokens.text().strip(),
             "temperature": self._temperature.text().strip(),
             "teacher_id": self._teacher_selector.selected_teacher_id(),

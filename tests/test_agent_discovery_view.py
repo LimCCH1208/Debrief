@@ -7,6 +7,7 @@ from debrief.engine.agent_discovery import AgentInfo, AgentProject
 
 def test_agent_discovery_shows_designed_empty_state(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtCore import Qt
     from PySide6.QtWidgets import QApplication
 
     from debrief.ui.agent_discovery_view import (
@@ -20,6 +21,8 @@ def test_agent_discovery_shows_designed_empty_state(monkeypatch) -> None:
     view.set_agents([])
     view.show()
     app.processEvents()
+    browse_requests: list[bool] = []
+    view.project_browse_requested.connect(lambda: browse_requests.append(True))
 
     try:
         assert view._empty_state.isVisible()
@@ -54,6 +57,10 @@ def test_agent_discovery_shows_designed_empty_state(monkeypatch) -> None:
         assert view._empty_state._memory_trace.uses_minimal_intake_symbols()
         assert view._empty_state._memory_trace.uses_open_signal_nodes()
         assert view._empty_state.uses_unframed_intake_field()
+        assert view._empty_state._browse.accessibleName() == "选择项目文件夹"
+        assert view._empty_state._browse.focusPolicy() == Qt.FocusPolicy.StrongFocus
+        view._empty_state._browse.click()
+        assert browse_requests == [True]
         pixel_labels = {label.text() for label in view.findChildren(_PixelLabel)}
         assert "DEBRIEF" in pixel_labels
         assert "DEBRIEF / AGENT MEMORY" not in pixel_labels

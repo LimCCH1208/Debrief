@@ -14,9 +14,9 @@ from loguru import logger
 
 CONFIG_SCHEMA: dict[str, tuple[str, Any]] = {
     "provider":    ("MODEL_PROVIDER", "auto"),
-    "model":       ("MODEL", "openai/gemini-2.5-pro"),
+    "model":       ("MODEL", ""),
     "api_key":     ("API_KEY", ""),
-    "api_base":    ("API_BASE", "https://www.dmxapi.com/v1"),
+    "api_base":    ("API_BASE", ""),
     "max_tokens":  ("MAX_TOKENS", 2048),
     "temperature": ("TEMPERATURE", 0.3),
     "teacher_id":  ("DEBRIEF_TEACHER", "mira"),

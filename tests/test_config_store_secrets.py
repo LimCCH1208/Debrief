@@ -21,6 +21,15 @@ class _SecretStore:
         return self.succeeds
 
 
+def test_fresh_config_has_no_implicit_provider_endpoint_or_model(tmp_path) -> None:
+    config = ConfigManager(tmp_path / "config.json", secret_store=None)
+
+    assert config.get("provider") == "auto"
+    assert config.get("api_base") == ""
+    assert config.get("model") == ""
+    assert config.get("api_key") == ""
+
+
 def test_config_reads_and_saves_api_key_through_secret_store(tmp_path) -> None:
     path = tmp_path / "config.json"
     path.write_text('{"model": "openai/gpt-5-mini"}', encoding="utf-8")

@@ -4,7 +4,7 @@
 - 去掉 ask_with_image / ask_with_images（debrief 不需要 vision）
 - 保留 ask_with_messages 流式输出
 - 保留 update_config 运行时热切换
-- 保留 dmxapi 中转商默认配置（中国用户友好）
+- 未配置时保持断开，由用户选择官方服务或自己的中转站
 """
 from __future__ import annotations
 
@@ -113,13 +113,11 @@ class LLMConfig:
 
     @classmethod
     def from_env(cls, prefix: str = "") -> "LLMConfig":
-        # 默认 DeepSeek V4 Pro — 跟 config.example.json 一致, 跟 debrief 实际生产用法一致.
-        # 历史 fallback 是 gemini-2.5-pro, 但 debrief 已转 DeepSeek 官方, 这里跟着改.
         return cls(
-            model=os.getenv(f"{prefix}MODEL", "deepseek/deepseek-v4-pro"),
+            model=os.getenv(f"{prefix}MODEL", ""),
             api_key=os.getenv(f"{prefix}API_KEY"),
-            api_base=os.getenv(f"{prefix}API_BASE", "https://api.deepseek.com/v1"),
-            max_tokens=int(os.getenv(f"{prefix}MAX_TOKENS", "4096")),
+            api_base=os.getenv(f"{prefix}API_BASE") or None,
+            max_tokens=int(os.getenv(f"{prefix}MAX_TOKENS", "2048")),
             temperature=float(os.getenv(f"{prefix}TEMPERATURE", "0.3")),
         )
 

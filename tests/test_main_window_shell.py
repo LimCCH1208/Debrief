@@ -32,6 +32,37 @@ def test_main_window_refuses_to_close_until_workers_stop() -> None:
     assert "安全退出" in window._status_label.text
 
 
+def test_empty_agent_folder_button_uses_the_normal_import_path(monkeypatch, tmp_path) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    from PySide6.QtWidgets import QApplication, QFileDialog
+
+    from debrief.data.config_store import ConfigManager
+    from debrief.data.db import DB
+    from debrief.ui.main_window import MainWindow
+
+    project = tmp_path / "chosen-project"
+    project.mkdir()
+    monkeypatch.setattr(MainWindow, "_refresh_agents", lambda self: None)
+    monkeypatch.setattr(
+        QFileDialog,
+        "getExistingDirectory",
+        lambda *_args, **_kwargs: str(project),
+    )
+
+    app = QApplication.instance() or QApplication([])
+    window = MainWindow(ConfigManager(tmp_path / "config.json"), DB(tmp_path / "debrief.sqlite3"))
+    imported: list[Path] = []
+    window._import_ctrl.import_project = imported.append
+
+    try:
+        window._agent_view._empty_state._browse.click()
+        app.processEvents()
+        assert imported == [project]
+    finally:
+        window.close()
+
+
 def test_main_window_shutdown_uses_one_total_wait_budget(monkeypatch) -> None:
     from debrief.ui import main_window
 
