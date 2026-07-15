@@ -56,7 +56,7 @@ def _exercise_chain_complete(exercises: list) -> bool:
 
 
 class _TeacherPresenceCue(QFrame):
-    """Event-driven game dialogue cue; deliberately has no idle loop."""
+    """Low-power teacher presence with event-driven emphasis."""
 
     _EXPRESSION_LABELS = {
         "focused": "FOCUS",
@@ -77,18 +77,19 @@ class _TeacherPresenceCue(QFrame):
         self._expression = "focused" if self._teacher_id == "mira" else "calm"
         self._message = "准备好时，从下一条证据开始。"
         self._progress = 1.0
+        self._ambient_phase = 0.0
         self._animation = QVariantAnimation(self)
-        self._animation.setDuration(1080)
+        self._animation.setDuration(1800)
         self._animation.setEasingCurve(QEasingCurve.Type.InOutCubic)
         self._animation.valueChanged.connect(self._set_progress)
-        self.setMinimumHeight(80)
-        self.setMaximumHeight(80)
+        self.setMinimumHeight(96)
+        self.setMaximumHeight(96)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self.setAccessibleName("主导师对话")
         self.setStyleSheet("background: transparent; border: none;")
 
     def sizeHint(self) -> QSize:
-        return QSize(720, 80)
+        return QSize(720, 96)
 
     def set_teacher(self, teacher_id: str) -> None:
         teacher = get_teacher(teacher_id)
@@ -125,11 +126,21 @@ class _TeacherPresenceCue(QFrame):
         self._progress = max(0.0, min(1.0, float(value or 0.0)))
         self.update()
 
+    def set_animation_phase(self, phase: float) -> None:
+        next_phase = float(phase) % 1.0
+        if abs(next_phase - self._ambient_phase) < 0.001:
+            return
+        self._ambient_phase = next_phase
+        self.update()
+
     def uses_event_driven_motion(self) -> bool:
         return True
 
     def uses_continuous_animation(self) -> bool:
-        return False
+        return True
+
+    def uses_shared_low_power_clock(self) -> bool:
+        return True
 
     def uses_expression_states(self) -> bool:
         return True
@@ -139,7 +150,7 @@ class _TeacherPresenceCue(QFrame):
 
     def dialogue_text_rect(self) -> QRectF:
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-        dialogue = QRectF(rect.left() + 76, rect.top() + 4, rect.width() - 80, rect.height() - 9)
+        dialogue = QRectF(rect.left() + 94, rect.top() + 5, rect.width() - 98, rect.height() - 10)
         return QRectF(
             dialogue.left() + 10,
             dialogue.top() + 20,
@@ -154,15 +165,48 @@ class _TeacherPresenceCue(QFrame):
         settle = math.sin(progress * math.tau) * (1.0 - progress)
         direction = -1.0 if self._motion in {"observe", "challenge", "reframe"} else 1.0
 
+        ambient = 0.0 if theme.reduce_motion_enabled() else math.sin(self._ambient_phase * math.tau)
+        ambient_shift = ambient * 1.15
+        ambient_lift = -1.6 - ambient * 1.25
+        ambient_scale = 1.0 + (ambient + 1.0) * 0.009
+        ambient_angle = ambient * 0.35
+
         if self._motion in {"confirm", "part_complete"}:
-            return direction * 2.0 * settle, -11.0 * pulse, 1.0 + 0.12 * pulse, direction * 1.8 * settle
-        if self._motion in {"reframe", "compress"}:
-            return direction * (8.0 * pulse + 5.0 * settle), -2.5 * pulse, 1.0 + 0.045 * pulse, direction * 6.0 * settle
-        if self._motion in {"challenge", "next_step"}:
-            return direction * 7.0 * pulse, -4.0 * pulse, 1.0 + 0.085 * pulse, direction * 3.2 * settle
-        if self._motion in {"observe", "inspect"}:
-            return direction * 4.0 * pulse, -2.0 * pulse, 1.0 + 0.035 * pulse, direction * 5.0 * settle
-        return 0.0, -1.5 * pulse, 1.0 + 0.018 * pulse, 0.0
+            event_pose = (
+                direction * (5.0 * pulse + 4.0 * settle),
+                -7.0 * pulse,
+                1.0 + 0.12 * pulse,
+                direction * (2.8 * pulse + 2.2 * settle),
+            )
+        elif self._motion in {"reframe", "compress"}:
+            event_pose = (
+                direction * (14.0 * pulse + 7.0 * settle),
+                -5.0 * pulse,
+                1.0 + 0.075 * pulse,
+                direction * (7.0 * settle + 1.5 * pulse),
+            )
+        elif self._motion in {"challenge", "next_step"}:
+            event_pose = (
+                direction * (12.0 * pulse + 4.0 * settle),
+                -8.0 * pulse,
+                1.0 + 0.12 * pulse,
+                direction * (4.5 * settle + 1.2 * pulse),
+            )
+        elif self._motion in {"observe", "inspect"}:
+            event_pose = (
+                direction * (8.0 * pulse + 3.0 * settle),
+                -4.0 * pulse,
+                1.0 + 0.065 * pulse,
+                direction * (5.5 * settle + 0.8 * pulse),
+            )
+        else:
+            event_pose = (0.0, 0.0, 1.0, 0.0)
+        return (
+            event_pose[0] + ambient_shift,
+            event_pose[1] + ambient_lift,
+            event_pose[2] * ambient_scale,
+            event_pose[3] + ambient_angle,
+        )
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
         painter = QPainter(self)
@@ -173,7 +217,7 @@ class _TeacherPresenceCue(QFrame):
         pulse = math.sin(self._progress * math.pi)
         shift, lift, scale, angle = self._motion_pose()
 
-        dialogue = QRectF(rect.left() + 76, rect.top() + 4, rect.width() - 80, rect.height() - 9)
+        dialogue = QRectF(rect.left() + 94, rect.top() + 5, rect.width() - 98, rect.height() - 10)
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QColor(theme.WORKSPACE_PANEL))
         painter.drawRect(dialogue)
@@ -189,11 +233,11 @@ class _TeacherPresenceCue(QFrame):
         pointer.lineTo(QPointF(dialogue.left(), dialogue.top() + 34))
         painter.drawPath(pointer)
 
-        portrait_width = 60.0 * scale
-        portrait_height = 74.0 * scale
+        portrait_width = 76.0 * scale
+        portrait_height = 94.0 * scale
         portrait = QRectF(
-            rect.left() + 5 + shift - (portrait_width - 60.0) / 2,
-            rect.top() + 3 + lift - (portrait_height - 74.0) / 2,
+            rect.left() + 7 + shift - (portrait_width - 76.0) / 2,
+            rect.top() + 4 + lift - (portrait_height - 94.0) / 2,
             portrait_width,
             portrait_height,
         )
@@ -211,6 +255,14 @@ class _TeacherPresenceCue(QFrame):
             source = QRectF(0.0, 0.0, float(self._portrait.width()), source_height)
             painter.drawPixmap(rotated_portrait, self._portrait, source)
         painter.restore()
+
+        if 0.0 < self._progress < 1.0:
+            sweep_x = dialogue.left() + dialogue.width() * self._progress
+            sweep = QLinearGradient(sweep_x - 72.0, 0.0, sweep_x + 72.0, 0.0)
+            sweep.setColorAt(0.0, QColor(accent.red(), accent.green(), accent.blue(), 0))
+            sweep.setColorAt(0.5, QColor(accent.red(), accent.green(), accent.blue(), int(42 * pulse)))
+            sweep.setColorAt(1.0, QColor(accent.red(), accent.green(), accent.blue(), 0))
+            painter.fillRect(QRectF(dialogue.left(), dialogue.top(), dialogue.width(), 1.2), sweep)
 
         _draw_pixel_text(
             painter, QPointF(dialogue.left() + 10, dialogue.top() + 7),
@@ -2319,6 +2371,7 @@ class CurriculumView(QWidget):
             self._timer.stop()
             return
         self._phase = (self._phase + 0.018) % 1.0
+        self._teacher_cue.set_animation_phase(self._phase)
         self._progress.set_visual_phase(self._phase)
         self._handoff_rail.set_animation_phase(self._phase)
         if self._sidebar_state_field is not None:

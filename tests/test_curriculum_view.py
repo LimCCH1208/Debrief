@@ -462,11 +462,13 @@ def test_teacher_presence_uses_one_shot_motion(monkeypatch) -> None:
         assert cue._motion == "compress"
         assert cue._expression == "steady"
         assert cue.uses_event_driven_motion()
-        assert not cue.uses_continuous_animation()
+        assert cue.uses_continuous_animation()
+        assert cue.uses_shared_low_power_clock()
         assert cue.uses_expression_states()
         assert cue.shows_complete_dialogue()
         assert cue.sizePolicy().horizontalPolicy().name == "Expanding"
         assert cue._animation.state().name == "Running"
+        assert cue._animation.duration() == 1800
         assert "入口" in cue._message
         assert "STEADY" in cue.accessibleDescription()
         assert cue.toolTip() == f"Rowan · {cue._message}"
@@ -475,16 +477,27 @@ def test_teacher_presence_uses_one_shot_motion(monkeypatch) -> None:
         assert abs(shift) >= 7.0
         assert lift < 0.0
         assert scale > 1.03
-        assert abs(angle) < 0.1
+        assert abs(angle) >= 1.0
         cue._progress = 0.0
+        cue.set_animation_phase(0.0)
         cue.update()
         app.processEvents()
         resting_frame = cue.grab().toImage()
         cue._progress = 0.5
+        cue.set_animation_phase(0.25)
         cue.update()
         app.processEvents()
         action_frame = cue.grab().toImage()
         assert resting_frame != action_frame
+
+        cue._progress = 1.0
+        cue.set_animation_phase(0.25)
+        app.processEvents()
+        idle_high_frame = cue.grab().toImage()
+        cue.set_animation_phase(0.75)
+        app.processEvents()
+        idle_low_frame = cue.grab().toImage()
+        assert idle_high_frame != idle_low_frame
     finally:
         cue.close()
 
@@ -812,6 +825,7 @@ def test_curriculum_motion_starts_only_while_visible(monkeypatch) -> None:
         assert not state._live_queue._timer.isActive()
         phases = (
             view._phase,
+            view._teacher_cue._ambient_phase,
             view._handoff_rail._phase,
             state._signal_strip._phase,
             state._live_queue._phase,
@@ -819,9 +833,10 @@ def test_curriculum_motion_starts_only_while_visible(monkeypatch) -> None:
         QTest.qWait(220)
         app.processEvents()
         assert view._phase > phases[0]
-        assert view._handoff_rail._phase > phases[1]
-        assert state._signal_strip._phase > phases[2]
-        assert state._live_queue._phase > phases[3]
+        assert view._teacher_cue._ambient_phase > phases[1]
+        assert view._handoff_rail._phase > phases[2]
+        assert state._signal_strip._phase > phases[3]
+        assert state._live_queue._phase > phases[4]
 
         view.hide()
         app.processEvents()

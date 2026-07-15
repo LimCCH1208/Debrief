@@ -98,3 +98,20 @@ def test_soak_pacing_does_not_enqueue_noop_qt_timers() -> None:
 
     assert "QTimer.singleShot(route_interval_ms" not in source
     assert module.DEFAULT_ROUTE_INTERVAL_MS == 5000
+
+
+def test_soak_accepts_known_outer_macos_sandbox_blocks() -> None:
+    module = _load_soak_module()
+
+    assert module._is_outer_sandbox_safe_block(
+        "安全拦截",
+        "sandbox-exec: sandbox_apply: Operation not permitted exit_code=125",
+    )
+    assert module._is_outer_sandbox_safe_block(
+        "安全拦截",
+        "sandbox-exec: execvp() of '/tmp/python' failed: Operation not permitted exit_code=125",
+    )
+    assert not module._is_outer_sandbox_safe_block(
+        "退出码 1",
+        "NameError: missing_name exit_code=1",
+    )

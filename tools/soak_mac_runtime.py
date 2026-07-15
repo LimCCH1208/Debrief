@@ -275,6 +275,15 @@ def _wait_panel_task(app, panel, *, timeout_seconds: float = 8.0) -> None:
     app.processEvents()
 
 
+def _is_outer_sandbox_safe_block(state: str, receipt: str) -> bool:
+    return (
+        state == "安全拦截"
+        and "sandbox-exec:" in receipt
+        and "Operation not permitted" in receipt
+        and "exit_code=125" in receipt
+    )
+
+
 def _run_panel_task_roundtrip(app, window) -> dict[str, int]:
     """Exercise the production chat and sandbox panel QThread lifecycles."""
 
@@ -293,16 +302,22 @@ def _run_panel_task_roundtrip(app, window) -> dict[str, int]:
     window._exercise._editor.setPlainText("print(6 * 7)")
     window._exercise._on_run()
     _wait_panel_task(app, window._exercise)
+    receipt_deadline = time.monotonic() + 1.0
+    while (
+        window._exercise._output_state_node.text() in {"等待代码", "运行中"}
+        and time.monotonic() < receipt_deadline
+    ):
+        app.processEvents()
+        time.sleep(0.001)
     receipt = window._exercise._output.toPlainText()
     state = window._exercise._output_state_node.text()
     sandbox_successes = int(state == "通过" and "42" in receipt)
-    sandbox_safe_blocks = int(
-        state == "安全拦截"
-        and "sandbox-exec: sandbox_apply: Operation not permitted" in receipt
-        and "exit_code=125" in receipt
-    )
+    sandbox_safe_blocks = int(_is_outer_sandbox_safe_block(state, receipt))
     if not sandbox_successes and not sandbox_safe_blocks:
-        raise RuntimeError("exercise panel did not return the sandbox receipt")
+        detail = " ".join(receipt.split())[-240:] or "<empty>"
+        raise RuntimeError(
+            f"exercise panel did not return the sandbox receipt: state={state!r}, receipt={detail!r}"
+        )
     return {
         "panel_tasks": 2,
         "chat_successes": 1,
