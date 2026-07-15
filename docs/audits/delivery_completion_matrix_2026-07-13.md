@@ -1,4 +1,4 @@
-# debrief Mac 交付完成度矩阵（更新至 2026-07-15 / Build 836）
+# debrief Mac 交付完成度矩阵（更新至 2026-07-15 / Build 837）
 
 本矩阵按总目标逐项核验证据。`已验证` 表示当前代码、测试与运行证据一致；`待外部验收` 表示实现已存在，但缺少真实凭据或外部服务；不以“有代码”替代完成声明。
 
@@ -18,7 +18,7 @@
 | 动态字号与键盘导航 | 已验证 | `build_799_typography_and_ax_navigation_audit_2026-07-14.md`、`build_803_readability_and_native_accessibility_audit_2026-07-14.md`、`build_817_route_accessibility_2026-07-15/README.md`、`build_819_replay_accessibility_2026-07-15/README.md`、`build_821_resource_integrity_2026-07-15/README.md`、`build_823_curriculum_accessibility_2026-07-15/README.md`、`build_824_project_entry_accessibility_2026-07-15/README.md`；顶部全局命令保持 15px，课程、证据、概念、轨迹和底部状态中的自绘内容达到 8-12pt 阅读基线；macOS 等宽字体只引用真实存在的 Menlo/Monaco，不再触发缺失别名回退；底部导航支持键盘切换，五个页面均有原生 AX 名称、说明与页面公告；概念账本保持原生树控件，复盘日按日期顺序暴露为可聚焦、可听读、可按键激活的原生按钮；Build 823 实机 AX 树确认 23 个课程关卡和 4 个 Part 分段可读，Build 824 又打通 Agent 主项目按钮及其他项目行到课程地图的原生语义和实机点击链路 | VoiceOver rotor 的主观分组效率仍需真实用户验收 |
 | 性能与进程稳定性 | 已验证（本地模型） | 单实例、退出清理、SQLite 锁恢复、LiteLLM 延迟导入；最终四小时完成 2,853 次五路由切换、288 个课程线程、144 个聊天/练习线程、144 次判分和教师事件，0 错误、0 widget 增长、0 残留 dialog，预热后 RSS 增长 30.5MB；Build 834 在动画开启状态又完成 180 秒、671 次五路由切换、4 个教学 worker、2 个面板线程和 3 次教师事件，0 widget 增长、0 残留 dialog、0 错误，预热后 RSS 增长 7.75MB；soak harness 现在要求聊天真实成功，并将沙箱成功与外层 Seatbelt 安全拦截分开计数 | 真实供应商付费并发与限流头仍待凭据验收 |
 | Apple Silicon CI | 已验证（本地等价命令） | `macos_ci_gate_audit_2026-07-14.md`、`build_818_monotonic_packaging_2026-07-15/README.md`；PR、main 和手动触发的 `macos-14` arm64 workflow 已纳入完整测试、单调构建号、版本、主程序与练习 helper 架构、签名、helper 无 Qt 和真实 Seatbelt smoke 门禁；仓库构建基线与共享解析器会拒绝低于已交付版本的产物；GitHub 当前官方 runner 表确认 `macos-14` 为 M1/arm64 | 当前仓库未配置 Git remote，首次 GitHub-hosted runner 与 artifact 上传记录待远端执行 |
-| Apple Silicon Mac 打包 | 已验证（Build 836） | `build_820_installed_replacement_2026-07-15/README.md` 至 `build_836_provider_neutral_queue_2026-07-15/README.md`；`debrief-0.1.0-836-arm64-local-qa.dmg` 通过 540 项测试、arm64 构建、ad-hoc 签名、CRC、只读镜像启动、复制安装、第二次启动、Seatbelt smoke 和数据库保留；Build 828 完成模型选择与课程自动续建，Build 829 完成原生钥匙串跨启动恢复，Build 830 完成外部模型到完整微课、练习、教师反馈、XP 与下一关解锁的打包闭环，Build 834 补齐原子导入，Build 835 补齐可见教师常驻与事件动画，Build 836 补齐提供商中立的真实模型队列；SHA-256 为 `605b2ef6e1291bc854d3f58a0efde2309bdd4bb5f0783391443c3b6aa5b2c76f` | 当前发行通道只支持 arm64；正式分发仍需 Developer ID 与 Apple 公证 |
+| Apple Silicon Mac 打包 | 已验证（Build 837） | `build_820_installed_replacement_2026-07-15/README.md` 至 `build_837_visible_teacher_motion_2026-07-15/README.md`；`debrief-0.1.0-837-arm64-local-qa.dmg` 通过 540 项测试、arm64 构建、ad-hoc 签名、CRC、只读镜像启动、复制安装、第二次启动、Seatbelt smoke 和数据库保留；Build 828 完成模型选择与课程自动续建，Build 829 完成原生钥匙串跨启动恢复，Build 830 完成外部模型到完整微课、练习、教师反馈、XP 与下一关解锁的打包闭环，Build 834 补齐原子导入，Build 835 补齐教师常驻与事件动画，Build 836 补齐提供商中立的真实模型队列，Build 837 将导师入场、呼吸和轻摆提升到真实窗口可感知强度；SHA-256 为 `30490c38a96c7532fd5bcbe2e9a57c553f8373854c030d1d64b7944c4f767e60` | 当前发行通道只支持 arm64；正式分发仍需 Developer ID 与 Apple 公证 |
 | Developer ID 签名、公证、DMG | 待外部验收 | 本地 QA 链路已真实生成并校验 DMG，并覆盖镜像内启动、复制安装、覆盖重装、第二次启动与用户数据库保留；正式 `scripts/release-mac.sh` 已实现证书预检、Hardened Runtime 与安全时间戳验证、DMG、公证、完整 notary log 零问题校验、staple、Gatekeeper 和 SHA-256；`macos-release.yml` 又提供仅手动触发、临时 Keychain、失败必清理和只读仓库权限的远端发布路径 | 当前机器 `security find-identity` 返回 0 个有效身份，仓库无 remote 且尚未配置五项发布 secrets；需要真实 Developer ID / Notary 凭据后执行一次 Apple 验收 |
 
 ## 大型项目修复
@@ -36,4 +36,4 @@
 
 ## 当前停止条件
 
-内部 QA 代码、稳定性、安装与课程闭环证据已更新到 Build 836；正式发布目标仍不能在缺少 Apple Developer ID 证书、公证 profile、首次 GitHub-hosted arm64 workflow 记录与真实供应商计费链路验收的情况下标记为完成。
+内部 QA 代码、稳定性、安装与课程闭环证据已更新到 Build 837；正式发布目标仍不能在缺少 Apple Developer ID 证书、公证 profile、首次 GitHub-hosted arm64 workflow 记录与真实供应商计费链路验收的情况下标记为完成。

@@ -19,7 +19,7 @@ from debrief.ui.curriculum_view import _TeacherPresenceCue
 
 def _render_teacher(app: QApplication, teacher_id: str, output_dir: Path) -> None:
     cue = _TeacherPresenceCue(teacher_id)
-    cue.resize(1200, 96)
+    cue.resize(1200, 112)
     cue.show()
     cue.play_event("answer_correct" if teacher_id == "mira" else "answer_wrong")
     cue._animation.stop()

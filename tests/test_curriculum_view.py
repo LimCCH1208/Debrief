@@ -467,6 +467,7 @@ def test_teacher_presence_uses_one_shot_motion(monkeypatch) -> None:
         assert cue.uses_expression_states()
         assert cue.shows_complete_dialogue()
         assert cue.sizePolicy().horizontalPolicy().name == "Expanding"
+        assert cue.minimumHeight() == 112
         assert cue._animation.state().name == "Running"
         assert cue._animation.duration() == 1800
         assert "入口" in cue._message
@@ -498,6 +499,13 @@ def test_teacher_presence_uses_one_shot_motion(monkeypatch) -> None:
         app.processEvents()
         idle_low_frame = cue.grab().toImage()
         assert idle_high_frame != idle_low_frame
+        cue._progress = 1.0
+        cue.set_animation_phase(0.0)
+        resting_pose = cue._motion_pose()
+        cue.set_animation_phase(0.5)
+        breathing_pose = cue._motion_pose()
+        assert breathing_pose[1] <= resting_pose[1] - 2.0
+        assert breathing_pose[2] >= resting_pose[2] + 0.02
     finally:
         cue.close()
 
@@ -839,6 +847,8 @@ def test_curriculum_motion_starts_only_while_visible(monkeypatch) -> None:
         view.show()
         app.processEvents()
         assert view._timer.isActive()
+        assert view._teacher_cue._animation.state().name == "Running"
+        assert view._teacher_cue._motion == "observe"
         assert view._timer.interval() >= 100
         state = view._sidebar_state_field
         assert state is not None

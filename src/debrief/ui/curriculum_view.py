@@ -82,14 +82,14 @@ class _TeacherPresenceCue(QFrame):
         self._animation.setDuration(1800)
         self._animation.setEasingCurve(QEasingCurve.Type.InOutCubic)
         self._animation.valueChanged.connect(self._set_progress)
-        self.setMinimumHeight(96)
-        self.setMaximumHeight(96)
+        self.setMinimumHeight(112)
+        self.setMaximumHeight(112)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self.setAccessibleName("主导师对话")
         self.setStyleSheet("background: transparent; border: none;")
 
     def sizeHint(self) -> QSize:
-        return QSize(720, 96)
+        return QSize(720, 112)
 
     def set_teacher(self, teacher_id: str) -> None:
         teacher = get_teacher(teacher_id)
@@ -150,7 +150,7 @@ class _TeacherPresenceCue(QFrame):
 
     def dialogue_text_rect(self) -> QRectF:
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-        dialogue = QRectF(rect.left() + 94, rect.top() + 5, rect.width() - 98, rect.height() - 10)
+        dialogue = QRectF(rect.left() + 108, rect.top() + 5, rect.width() - 112, rect.height() - 10)
         return QRectF(
             dialogue.left() + 10,
             dialogue.top() + 20,
@@ -166,10 +166,11 @@ class _TeacherPresenceCue(QFrame):
         direction = -1.0 if self._motion in {"observe", "challenge", "reframe"} else 1.0
 
         ambient = 0.0 if theme.reduce_motion_enabled() else math.sin(self._ambient_phase * math.tau)
-        ambient_shift = ambient * 1.15
-        ambient_lift = -1.6 - ambient * 1.25
-        ambient_scale = 1.0 + (ambient + 1.0) * 0.009
-        ambient_angle = ambient * 0.35
+        breath = 0.0 if theme.reduce_motion_enabled() else (1.0 - math.cos(self._ambient_phase * math.tau)) * 0.5
+        ambient_shift = ambient * 2.2
+        ambient_lift = -2.4 * breath
+        ambient_scale = 1.0 + breath * 0.026
+        ambient_angle = ambient * 0.65
 
         if self._motion in {"confirm", "part_complete"}:
             event_pose = (
@@ -217,7 +218,7 @@ class _TeacherPresenceCue(QFrame):
         pulse = math.sin(self._progress * math.pi)
         shift, lift, scale, angle = self._motion_pose()
 
-        dialogue = QRectF(rect.left() + 94, rect.top() + 5, rect.width() - 98, rect.height() - 10)
+        dialogue = QRectF(rect.left() + 108, rect.top() + 5, rect.width() - 112, rect.height() - 10)
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QColor(theme.WORKSPACE_PANEL))
         painter.drawRect(dialogue)
@@ -233,11 +234,11 @@ class _TeacherPresenceCue(QFrame):
         pointer.lineTo(QPointF(dialogue.left(), dialogue.top() + 34))
         painter.drawPath(pointer)
 
-        portrait_width = 76.0 * scale
-        portrait_height = 94.0 * scale
+        portrait_width = 90.0 * scale
+        portrait_height = 112.0 * scale
         portrait = QRectF(
-            rect.left() + 7 + shift - (portrait_width - 76.0) / 2,
-            rect.top() + 4 + lift - (portrait_height - 94.0) / 2,
+            rect.left() + 7 + shift - (portrait_width - 90.0) / 2,
+            rect.top() + 2 + lift - (portrait_height - 112.0) / 2,
             portrait_width,
             portrait_height,
         )
@@ -2369,6 +2370,7 @@ class CurriculumView(QWidget):
 
     def showEvent(self, event):  # noqa: N802 - Qt override
         super().showEvent(event)
+        self._teacher_cue.play_event("lesson_opened")
         if not theme.reduce_motion_enabled() and not self._timer.isActive():
             self._timer.start()
 
