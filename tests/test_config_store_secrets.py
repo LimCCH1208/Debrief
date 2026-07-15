@@ -2,7 +2,11 @@ from __future__ import annotations
 
 import json
 
-from debrief.data.config_store import ConfigManager, MacKeychainSecretStore
+from debrief.data.config_store import (
+    ConfigManager,
+    MacKeychainSecretStore,
+    _default_secret_store,
+)
 
 
 class _SecretStore:
@@ -111,6 +115,19 @@ def test_mac_keychain_store_has_a_user_facing_storage_label(tmp_path) -> None:
     config = ConfigManager(tmp_path / "config.json", secret_store=MacKeychainSecretStore())
 
     assert config.api_key_storage_label() == "macOS 钥匙串"
+
+
+def test_packaged_qa_can_isolate_keychain_service(monkeypatch) -> None:
+    monkeypatch.setattr("debrief.data.config_store.sys.platform", "darwin")
+    monkeypatch.setattr("debrief.data.config_store.sys.frozen", True, raising=False)
+    monkeypatch.setenv("DEBRIEF_KEYCHAIN_SERVICE", "com.debrief.app.qa-model-key")
+    monkeypatch.setenv("DEBRIEF_KEYCHAIN_ACCOUNT", "build-828")
+
+    store = _default_secret_store()
+
+    assert isinstance(store, MacKeychainSecretStore)
+    assert store.service == "com.debrief.app.qa-model-key"
+    assert store.account == "build-828"
 
 
 def test_keychain_write_does_not_put_secret_in_process_arguments(monkeypatch) -> None:

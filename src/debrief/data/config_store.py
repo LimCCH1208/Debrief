@@ -29,8 +29,16 @@ _DEFAULT_SECRET_STORE = object()
 class MacKeychainSecretStore:
     """Store the packaged app's model credential in the user's login keychain."""
 
-    service = "com.debrief.app.llm-api-key"
-    account = "default"
+    default_service = "com.debrief.app.llm-api-key"
+    default_account = "default"
+
+    def __init__(self, service: str | None = None, account: str | None = None):
+        self.service = (
+            (service or self.default_service).strip() or self.default_service
+        )
+        self.account = (
+            (account or self.default_account).strip() or self.default_account
+        )
 
     def read(self) -> str:
         try:
@@ -116,7 +124,10 @@ def _default_secret_store() -> MacKeychainSecretStore | None:
         or os.getenv("DEBRIEF_USE_KEYCHAIN") == "1"
     )
     if sys.platform == "darwin" and use_keychain:
-        return MacKeychainSecretStore()
+        return MacKeychainSecretStore(
+            service=os.getenv("DEBRIEF_KEYCHAIN_SERVICE") or None,
+            account=os.getenv("DEBRIEF_KEYCHAIN_ACCOUNT") or None,
+        )
     return None
 
 

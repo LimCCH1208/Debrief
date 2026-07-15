@@ -23,6 +23,72 @@ DEFAULT_RESPONSE = (
     "生活里像先拿到快递单，再按单号取包裹；如果读取失败，后面的复盘路线就没有输入。"
     "回到代码看，await 保证 trace 准备好以后才继续调用下一行。"
 )
+SKELETON_RESPONSE = {
+    "lessons": [
+        {
+            "id": "lesson_01",
+            "title": "程序从哪里开始运行",
+            "part": 1,
+            "prereqs": [],
+            "concept_refs": ["entry_point"],
+            "user_code_refs": [],
+            "estimated_minutes": 5,
+        },
+        {
+            "id": "lesson_02",
+            "title": "变量如何保存项目状态",
+            "part": 1,
+            "prereqs": ["lesson_01"],
+            "concept_refs": ["variable"],
+            "user_code_refs": [],
+            "estimated_minutes": 6,
+        },
+        {
+            "id": "lesson_03",
+            "title": "函数如何串起一次任务",
+            "part": 2,
+            "prereqs": ["lesson_02"],
+            "concept_refs": ["function", "call"],
+            "user_code_refs": [],
+            "estimated_minutes": 7,
+        },
+        {
+            "id": "lesson_04",
+            "title": "异步任务为什么需要等待",
+            "part": 3,
+            "prereqs": ["lesson_03"],
+            "concept_refs": ["async", "await"],
+            "user_code_refs": [],
+            "estimated_minutes": 8,
+        },
+        {
+            "id": "lesson_05",
+            "title": "从入口复盘完整执行路线",
+            "part": 4,
+            "prereqs": ["lesson_04"],
+            "concept_refs": ["control_flow"],
+            "user_code_refs": [],
+            "estimated_minutes": 8,
+        },
+    ]
+}
+
+
+def _message_text(payload: dict[str, Any]) -> str:
+    messages = payload.get("messages")
+    if not isinstance(messages, list):
+        return ""
+    return json.dumps(messages, ensure_ascii=False)
+
+
+def _response_for_payload(payload: dict[str, Any]) -> str:
+    prompt = _message_text(payload)
+    if (
+        "debrief 复盘路线规划器" in prompt
+        or ("课程地图" in prompt and "lessons" in prompt)
+    ):
+        return json.dumps(SKELETON_RESPONSE, ensure_ascii=False)
+    return DEFAULT_RESPONSE
 
 
 def _completion_chunks(content: str) -> list[str]:
@@ -135,6 +201,7 @@ class QAOpenAIHandler(BaseHTTPRequestHandler):
                 "message_count": len(messages) if isinstance(messages, list) else 0,
             }
         )
+        response = _response_for_payload(payload)
         if not payload.get("stream"):
             self._send_json(
                 200,
@@ -146,7 +213,7 @@ class QAOpenAIHandler(BaseHTTPRequestHandler):
                     "choices": [
                         {
                             "index": 0,
-                            "message": {"role": "assistant", "content": DEFAULT_RESPONSE},
+                            "message": {"role": "assistant", "content": response},
                             "finish_reason": "stop",
                         }
                     ],
@@ -154,7 +221,7 @@ class QAOpenAIHandler(BaseHTTPRequestHandler):
             )
             return
 
-        body = _sse_body(DEFAULT_RESPONSE)
+        body = _sse_body(response)
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream; charset=utf-8")
         self.send_header("Cache-Control", "no-cache")
