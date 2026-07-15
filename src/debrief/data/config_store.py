@@ -1,9 +1,10 @@
 """运行时配置管理 —— config.json + .env 合并。复用自 screen-copilot 风格，schema 精简。"""
 from __future__ import annotations
 
+import ctypes
+import ctypes.util
 import json
 import os
-import subprocess
 import sys
 import threading
 from pathlib import Path
@@ -26,96 +27,294 @@ CONFIG_SCHEMA: dict[str, tuple[str, Any]] = {
 _DEFAULT_SECRET_STORE = object()
 
 
+class _CFDictionaryKeyCallBacks(ctypes.Structure):
+    _fields_ = [
+        ("version", ctypes.c_long),
+        ("retain", ctypes.c_void_p),
+        ("release", ctypes.c_void_p),
+        ("copy_description", ctypes.c_void_p),
+        ("equal", ctypes.c_void_p),
+        ("hash", ctypes.c_void_p),
+    ]
+
+
+class _CFDictionaryValueCallBacks(ctypes.Structure):
+    _fields_ = [
+        ("version", ctypes.c_long),
+        ("retain", ctypes.c_void_p),
+        ("release", ctypes.c_void_p),
+        ("copy_description", ctypes.c_void_p),
+        ("equal", ctypes.c_void_p),
+    ]
+
+
+class _MacSecurityFramework:
+    """Minimal generic-password bridge to Apple's Security Framework."""
+
+    _ERR_SUCCESS = 0
+    _ERR_DUPLICATE_ITEM = -25299
+    _ERR_ITEM_NOT_FOUND = -25300
+    _UTF8 = 0x08000100
+
+    def __init__(self, service: str, account: str):
+        security_path = ctypes.util.find_library("Security")
+        core_path = ctypes.util.find_library("CoreFoundation")
+        if not security_path or not core_path:
+            raise OSError("macOS Security Framework is unavailable")
+        self._security = ctypes.CDLL(security_path)
+        self._core = ctypes.CDLL(core_path)
+        self._service = service
+        self._account = account
+        self._configure_functions()
+        self._key_callbacks = _CFDictionaryKeyCallBacks.in_dll(
+            self._core, "kCFTypeDictionaryKeyCallBacks"
+        )
+        self._value_callbacks = _CFDictionaryValueCallBacks.in_dll(
+            self._core, "kCFTypeDictionaryValueCallBacks"
+        )
+        self._k_sec_class = self._symbol(self._security, "kSecClass")
+        self._k_sec_class_generic = self._symbol(
+            self._security, "kSecClassGenericPassword"
+        )
+        self._k_sec_attr_service = self._symbol(
+            self._security, "kSecAttrService"
+        )
+        self._k_sec_attr_account = self._symbol(
+            self._security, "kSecAttrAccount"
+        )
+        self._k_sec_value_data = self._symbol(self._security, "kSecValueData")
+        self._k_sec_return_data = self._symbol(
+            self._security, "kSecReturnData"
+        )
+        self._k_sec_match_limit = self._symbol(
+            self._security, "kSecMatchLimit"
+        )
+        self._k_sec_match_limit_one = self._symbol(
+            self._security, "kSecMatchLimitOne"
+        )
+        self._k_cf_true = self._symbol(self._core, "kCFBooleanTrue")
+
+    @staticmethod
+    def _symbol(library, name: str) -> int:
+        value = ctypes.c_void_p.in_dll(library, name).value
+        if not value:
+            raise OSError(f"missing framework symbol: {name}")
+        return value
+
+    def _configure_functions(self) -> None:
+        self._core.CFStringCreateWithCString.argtypes = [
+            ctypes.c_void_p,
+            ctypes.c_char_p,
+            ctypes.c_uint32,
+        ]
+        self._core.CFStringCreateWithCString.restype = ctypes.c_void_p
+        self._core.CFDataCreate.argtypes = [
+            ctypes.c_void_p,
+            ctypes.POINTER(ctypes.c_uint8),
+            ctypes.c_long,
+        ]
+        self._core.CFDataCreate.restype = ctypes.c_void_p
+        self._core.CFDataGetLength.argtypes = [ctypes.c_void_p]
+        self._core.CFDataGetLength.restype = ctypes.c_long
+        self._core.CFDataGetBytePtr.argtypes = [ctypes.c_void_p]
+        self._core.CFDataGetBytePtr.restype = ctypes.POINTER(ctypes.c_uint8)
+        self._core.CFDictionaryCreateMutable.argtypes = [
+            ctypes.c_void_p,
+            ctypes.c_long,
+            ctypes.c_void_p,
+            ctypes.c_void_p,
+        ]
+        self._core.CFDictionaryCreateMutable.restype = ctypes.c_void_p
+        self._core.CFDictionarySetValue.argtypes = [
+            ctypes.c_void_p,
+            ctypes.c_void_p,
+            ctypes.c_void_p,
+        ]
+        self._core.CFRelease.argtypes = [ctypes.c_void_p]
+        self._security.SecItemCopyMatching.argtypes = [
+            ctypes.c_void_p,
+            ctypes.POINTER(ctypes.c_void_p),
+        ]
+        self._security.SecItemCopyMatching.restype = ctypes.c_int32
+        self._security.SecItemAdd.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+        self._security.SecItemAdd.restype = ctypes.c_int32
+        self._security.SecItemUpdate.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+        self._security.SecItemUpdate.restype = ctypes.c_int32
+        self._security.SecItemDelete.argtypes = [ctypes.c_void_p]
+        self._security.SecItemDelete.restype = ctypes.c_int32
+
+    def _string(self, value: str) -> int:
+        ref = self._core.CFStringCreateWithCString(
+            None,
+            value.encode("utf-8"),
+            self._UTF8,
+        )
+        if not ref:
+            raise OSError("failed to create Keychain string")
+        return ref
+
+    def _data(self, value: bytes) -> int:
+        buffer = (ctypes.c_uint8 * len(value)).from_buffer_copy(value)
+        ref = self._core.CFDataCreate(None, buffer, len(value))
+        if not ref:
+            raise OSError("failed to create Keychain data")
+        return ref
+
+    def _dictionary(self, entries: list[tuple[int, int]]) -> int:
+        ref = self._core.CFDictionaryCreateMutable(
+            None,
+            0,
+            ctypes.byref(self._key_callbacks),
+            ctypes.byref(self._value_callbacks),
+        )
+        if not ref:
+            raise OSError("failed to create Keychain query")
+        for key, value in entries:
+            self._core.CFDictionarySetValue(ref, key, value)
+        return ref
+
+    def _identity_entries(self) -> tuple[list[tuple[int, int]], list[int]]:
+        service = self._string(self._service)
+        account = self._string(self._account)
+        return (
+            [
+                (self._k_sec_class, self._k_sec_class_generic),
+                (self._k_sec_attr_service, service),
+                (self._k_sec_attr_account, account),
+            ],
+            [service, account],
+        )
+
+    def read(self) -> tuple[str, int]:
+        entries, owned = self._identity_entries()
+        query = self._dictionary(
+            entries
+            + [
+                (self._k_sec_return_data, self._k_cf_true),
+                (self._k_sec_match_limit, self._k_sec_match_limit_one),
+            ]
+        )
+        result = ctypes.c_void_p()
+        try:
+            status = int(
+                self._security.SecItemCopyMatching(query, ctypes.byref(result))
+            )
+            if status != self._ERR_SUCCESS or not result.value:
+                return "", status
+            length = self._core.CFDataGetLength(result.value)
+            pointer = self._core.CFDataGetBytePtr(result.value)
+            raw = ctypes.string_at(pointer, length) if length > 0 else b""
+            return raw.decode("utf-8"), status
+        finally:
+            if result.value:
+                self._core.CFRelease(result.value)
+            self._core.CFRelease(query)
+            for ref in owned:
+                self._core.CFRelease(ref)
+
+    def write(self, value: str) -> int:
+        encoded = value.encode("utf-8")
+        secret = self._data(encoded)
+        entries, owned = self._identity_entries()
+        query = self._dictionary(entries)
+        attrs = self._dictionary([(self._k_sec_value_data, secret)])
+        try:
+            status = int(self._security.SecItemUpdate(query, attrs))
+            if status != self._ERR_ITEM_NOT_FOUND:
+                return status
+            add_query = self._dictionary(entries + [(self._k_sec_value_data, secret)])
+            try:
+                status = int(self._security.SecItemAdd(add_query, None))
+                if status == self._ERR_DUPLICATE_ITEM:
+                    return int(self._security.SecItemUpdate(query, attrs))
+                return status
+            finally:
+                self._core.CFRelease(add_query)
+        finally:
+            self._core.CFRelease(attrs)
+            self._core.CFRelease(query)
+            self._core.CFRelease(secret)
+            for ref in owned:
+                self._core.CFRelease(ref)
+
+    def delete(self) -> int:
+        entries, owned = self._identity_entries()
+        query = self._dictionary(entries)
+        try:
+            return int(self._security.SecItemDelete(query))
+        finally:
+            self._core.CFRelease(query)
+            for ref in owned:
+                self._core.CFRelease(ref)
+
+
 class MacKeychainSecretStore:
     """Store the packaged app's model credential in the user's login keychain."""
 
     default_service = "com.debrief.app.llm-api-key"
     default_account = "default"
 
-    def __init__(self, service: str | None = None, account: str | None = None):
+    def __init__(
+        self,
+        service: str | None = None,
+        account: str | None = None,
+        *,
+        backend: Any = None,
+    ):
         self.service = (
             (service or self.default_service).strip() or self.default_service
         )
         self.account = (
             (account or self.default_account).strip() or self.default_account
         )
+        self._backend = backend
+        if self._backend is None and sys.platform == "darwin":
+            try:
+                self._backend = _MacSecurityFramework(self.service, self.account)
+            except (OSError, AttributeError):
+                logger.exception("macOS Security Framework 初始化失败")
 
     def read(self) -> str:
+        if self._backend is None:
+            return ""
         try:
-            result = subprocess.run(
-                [
-                    "/usr/bin/security",
-                    "find-generic-password",
-                    "-a",
-                    self.account,
-                    "-s",
-                    self.service,
-                    "-w",
-                ],
-                check=False,
-                capture_output=True,
-                text=True,
-                timeout=4,
-            )
-        except (OSError, subprocess.SubprocessError):
+            value, status = self._backend.read()
+        except (OSError, UnicodeError):
             logger.warning("macOS Keychain 读取失败，继续使用本地配置")
             return ""
-        return result.stdout.rstrip("\r\n") if result.returncode == 0 else ""
+        if status not in {0, _MacSecurityFramework._ERR_ITEM_NOT_FOUND}:
+            logger.warning("macOS Keychain 读取失败，状态码 {}", status)
+            return ""
+        return value.rstrip("\r\n")
 
     def write(self, value: str) -> bool:
         secret = (value or "").strip()
         if not secret:
             return self.delete()
+        if self._backend is None:
+            return False
         try:
-            # Keeping -w last makes security read the secret from stdin instead
-            # of exposing it in the process argument list.
-            result = subprocess.run(
-                [
-                    "/usr/bin/security",
-                    "add-generic-password",
-                    "-U",
-                    "-a",
-                    self.account,
-                    "-s",
-                    self.service,
-                    "-w",
-                ],
-                input=secret + "\n",
-                check=False,
-                capture_output=True,
-                text=True,
-                timeout=4,
-            )
-        except (OSError, subprocess.SubprocessError):
+            status = self._backend.write(secret)
+        except (OSError, UnicodeError):
             logger.warning("macOS Keychain 写入失败，API Key 仅保留在当前会话")
             return False
-        if result.returncode != 0:
-            logger.warning("macOS Keychain 写入失败，API Key 仅保留在当前会话")
+        if status != 0:
+            logger.warning(
+                "macOS Keychain 写入失败，状态码 {}，API Key 仅保留在当前会话",
+                status,
+            )
             return False
         return True
 
     def delete(self) -> bool:
+        if self._backend is None:
+            return False
         try:
-            result = subprocess.run(
-                [
-                    "/usr/bin/security",
-                    "delete-generic-password",
-                    "-a",
-                    self.account,
-                    "-s",
-                    self.service,
-                ],
-                check=False,
-                capture_output=True,
-                text=True,
-                timeout=4,
-            )
-        except (OSError, subprocess.SubprocessError):
+            status = self._backend.delete()
+        except OSError:
             logger.warning("macOS Keychain 清理失败")
             return False
-        # Exit 44 means there was no item to delete, which is already the
-        # desired state.
-        return result.returncode in {0, 44}
+        return status in {0, _MacSecurityFramework._ERR_ITEM_NOT_FOUND}
 
 
 def _default_secret_store() -> MacKeychainSecretStore | None:

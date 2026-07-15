@@ -112,7 +112,14 @@ def test_environment_api_key_is_never_persisted_without_a_secret_store(monkeypat
 
 
 def test_mac_keychain_store_has_a_user_facing_storage_label(tmp_path) -> None:
-    config = ConfigManager(tmp_path / "config.json", secret_store=MacKeychainSecretStore())
+    class _MissingBackend:
+        def read(self):
+            return "", -25300
+
+    config = ConfigManager(
+        tmp_path / "config.json",
+        secret_store=MacKeychainSecretStore(backend=_MissingBackend()),
+    )
 
     assert config.api_key_storage_label() == "macOS 钥匙串"
 
@@ -121,31 +128,34 @@ def test_packaged_qa_can_isolate_keychain_service(monkeypatch) -> None:
     monkeypatch.setattr("debrief.data.config_store.sys.platform", "darwin")
     monkeypatch.setattr("debrief.data.config_store.sys.frozen", True, raising=False)
     monkeypatch.setenv("DEBRIEF_KEYCHAIN_SERVICE", "com.debrief.app.qa-model-key")
-    monkeypatch.setenv("DEBRIEF_KEYCHAIN_ACCOUNT", "build-828")
+    monkeypatch.setenv("DEBRIEF_KEYCHAIN_ACCOUNT", "build-qa")
 
     store = _default_secret_store()
 
     assert isinstance(store, MacKeychainSecretStore)
     assert store.service == "com.debrief.app.qa-model-key"
-    assert store.account == "build-828"
+    assert store.account == "build-qa"
 
 
-def test_keychain_write_does_not_put_secret_in_process_arguments(monkeypatch) -> None:
-    calls: list[tuple[list[str], dict]] = []
+def test_keychain_store_uses_native_backend_without_spawning_a_process() -> None:
+    class _Backend:
+        def __init__(self):
+            self.writes: list[str] = []
 
-    class _Result:
-        returncode = 0
-        stdout = ""
+        def read(self):
+            return "", -25300
 
-    def fake_run(args, **kwargs):
-        calls.append((args, kwargs))
-        return _Result()
+        def write(self, value: str):
+            self.writes.append(value)
+            return 0
 
-    monkeypatch.setattr("debrief.data.config_store.subprocess.run", fake_run)
-    store = MacKeychainSecretStore()
+        def delete(self):
+            return 0
+
+    backend = _Backend()
+    store = MacKeychainSecretStore(backend=backend)
 
     assert store.write("sk-private")
-    args, kwargs = calls[0]
-    assert "sk-private" not in args
-    assert args[-1] == "-w"
-    assert kwargs["input"] == "sk-private\n"
+    assert backend.writes == ["sk-private"]
+    assert store.read() == ""
+    assert store.delete()
