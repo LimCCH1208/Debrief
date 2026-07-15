@@ -1633,7 +1633,7 @@ class _SidebarSignalStrip(QFrame):
         painter.end()
 
 
-class _DeepSeekLiveQueueRail(QFrame):
+class _LiveModelQueueRail(QFrame):
     """Live model generation queue sourced from backend progress events."""
 
     _WAITING_ROWS = (
@@ -1663,11 +1663,11 @@ class _DeepSeekLiveQueueRail(QFrame):
     def sizeHint(self) -> QSize:
         return QSize(292, 112)
 
-    def uses_live_deepseek_queue(self) -> bool:
-        return True
-
     def uses_live_model_queue(self) -> bool:
         return True
+
+    def live_model_label(self) -> str:
+        return f"LIVE / {self._model.upper()}"
 
     def uses_backend_progress_binding(self) -> bool:
         return True
@@ -1774,13 +1774,24 @@ class _DeepSeekLiveQueueRail(QFrame):
 
         painter.setFont(_mono_font(7, QFont.Weight.DemiBold))
         painter.setPen(QPen(QColor(246, 248, 250, 70)))
-        painter.drawText(QRectF(rect.left() + 10, rect.top() + 8, rect.width() - 20, 13), "LIVE / DEEPSEEK")
+        chars_label = f"{self._chars} CHARS" if self._chars is not None else ""
+        chars_width = QFontMetrics(painter.font()).horizontalAdvance(chars_label)
+        model_width = max(48, int(rect.width() - 20 - chars_width - (12 if chars_label else 0)))
+        model_label = QFontMetrics(painter.font()).elidedText(
+            self.live_model_label(),
+            Qt.TextElideMode.ElideRight,
+            model_width,
+        )
+        painter.drawText(
+            QRectF(rect.left() + 10, rect.top() + 8, model_width, 13),
+            model_label,
+        )
         if self._chars is not None:
-            painter.setPen(QPen(QColor(246, 248, 250, 42)))
+            painter.setPen(QPen(QColor(246, 248, 250, 70)))
             painter.drawText(
                 QRectF(rect.left() + 10, rect.top() + 8, rect.width() - 20, 13),
                 Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
-                f"{self._chars} CHARS",
+                chars_label,
             )
 
         painter.setFont(_mono_font(8, QFont.Weight.DemiBold))
@@ -1791,8 +1802,8 @@ class _DeepSeekLiveQueueRail(QFrame):
             _elide_middle(self._headline, 28),
         )
 
-        lane_left = rect.left() + 14.0
-        lane_right = rect.right() - 14.0
+        lane_left = rect.left() + 34.0
+        lane_right = rect.right() - 34.0
         lane_y = rect.top() + 68.0
         if lane_right <= lane_left:
             painter.end()
@@ -1899,7 +1910,7 @@ class _SidebarStateField(QFrame):
         )
         root.addWidget(self._body_label)
 
-        self._live_queue = _DeepSeekLiveQueueRail()
+        self._live_queue = _LiveModelQueueRail()
         self._live_queue.setVisible(tone == "accent")
         if tone == "accent":
             self._live_queue.set_waiting(title, body, status)

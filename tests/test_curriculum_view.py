@@ -650,7 +650,7 @@ def test_curriculum_sidebar_state_fields(monkeypatch) -> None:
 
     from debrief.ui.curriculum_view import (
         CurriculumView,
-        _DeepSeekLiveQueueRail,
+        _LiveModelQueueRail,
         _SidebarSignalStrip,
         _SidebarStateField,
     )
@@ -680,9 +680,8 @@ def test_curriculum_sidebar_state_fields(monkeypatch) -> None:
         assert generating_state.uses_quiet_generation_workspace()
         assert generating_state.uses_calm_task_console()
         assert generating_state.minimumHeight() >= 230
-        assert isinstance(generating_state._live_queue, _DeepSeekLiveQueueRail)
+        assert isinstance(generating_state._live_queue, _LiveModelQueueRail)
         assert generating_state._live_queue.isVisible()
-        assert generating_state._live_queue.uses_live_deepseek_queue()
         assert generating_state._live_queue.uses_live_model_queue()
         assert generating_state._live_queue.uses_backend_progress_binding()
         assert generating_state._live_queue.uses_twinkling_star_specks()
@@ -704,7 +703,7 @@ def test_curriculum_generation_progress_updates_live_queue(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication
 
-    from debrief.ui.curriculum_view import CurriculumView, _DeepSeekLiveQueueRail, _SidebarStateField
+    from debrief.ui.curriculum_view import CurriculumView, _LiveModelQueueRail, _SidebarStateField
 
     app = QApplication.instance() or QApplication([])
     view = CurriculumView()
@@ -733,17 +732,40 @@ def test_curriculum_generation_progress_updates_live_queue(monkeypatch) -> None:
         assert isinstance(state, _SidebarStateField)
         assert state.accessibleName() == "Claude Opus 4.6 正在返回复盘路线"
         queue = state._live_queue
-        assert isinstance(queue, _DeepSeekLiveQueueRail)
+        assert isinstance(queue, _LiveModelQueueRail)
         assert queue._entries[2]["state"] == "active"
         assert state.uses_quiet_generation_workspace()
         assert state.uses_calm_task_console()
         assert queue.uses_quiet_generation_workspace()
         assert queue.uses_calm_task_console()
         assert "Claude Opus 4.6" in queue.accessibleDescription()
+        assert queue.live_model_label() == "LIVE / CLAUDE OPUS 4.6"
+        assert "DEEPSEEK" not in queue.live_model_label()
         assert "Claude Opus 4.6 正在返回复盘路线" in queue.accessibleDescription()
         assert "1420 字符" in queue.accessibleDescription()
     finally:
         view.close()
+
+
+def test_live_model_queue_names_official_and_relay_models(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.curriculum_view import _LiveModelQueueRail
+
+    app = QApplication.instance() or QApplication([])
+    queue = _LiveModelQueueRail()
+    try:
+        for route, expected in (
+            ("openai/gpt-5-mini", "LIVE / GPT-5 MINI"),
+            ("gemini/gemini-3.5-flash", "LIVE / GEMINI 3.5 FLASH"),
+            ("openai/custom-recap", "LIVE / CUSTOM-RECAP"),
+            ("deepseek/deepseek-v4-pro", "LIVE / DEEPSEEK V4 PRO"),
+        ):
+            queue.apply_generation_progress({"model": route, "title": "生成课程"})
+            assert queue.live_model_label() == expected
+    finally:
+        queue.close()
 
 
 def test_curriculum_lesson_detail_progress_reaches_sidebar_row(monkeypatch) -> None:
