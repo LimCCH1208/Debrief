@@ -9,8 +9,11 @@
 - Architecture: the app and exercise worker are both arm64.
 - Package checks: DMG verification, installed-app relaunch, and exercise sandbox smoke passed.
 - Real Mac acceptance: the restored course map exposed 31 actionable accessibility buttons and remained responsive.
+- Installed app: `/Applications/debrief.app`, Build 839; its main executable matches the packaged executable SHA-256.
+- Teacher motion: two installed-app frames changed 6,264 pixels inside the portrait region; transparent cutouts and low-power motion are active.
 
 `01-real-mac-course-map.jpeg` is the final packaged-app acceptance capture.
+`02-teacher-mira-motion.gif` and `03-teacher-rowan-motion.gif` show the event pose settling into the shared low-power idle motion.
 
 ## Observed automation boundary
 
