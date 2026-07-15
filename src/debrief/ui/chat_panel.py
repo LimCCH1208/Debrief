@@ -1628,6 +1628,10 @@ class _ChatReplaySignal(QFrame):
         self._timer = QTimer(self)
         self._timer.setInterval(180)
         self._timer.timeout.connect(self._advance)
+        self._auto_hide_timer = QTimer(self)
+        self._auto_hide_timer.setSingleShot(True)
+        self._auto_hide_timer.timeout.connect(self._hide_after_error)
+        self._auto_hide_token = 0
 
     def uses_source_ports(self) -> bool:
         return False
@@ -1655,6 +1659,7 @@ class _ChatReplaySignal(QFrame):
 
     def show_running(self, context_label: str | None = None) -> None:
         self._visibility_token += 1
+        self._auto_hide_timer.stop()
         self._mode = "running"
         self._title_label.setText("复盘信号生成中")
         self._detail_label.setText("正在把当前代码证据、复盘线索和 AI 复盘接成一条可回放的学习路径。")
@@ -1685,6 +1690,7 @@ class _ChatReplaySignal(QFrame):
     def show_error(self, reason: str, *, auto_hide_ms: int = 10000) -> None:
         self._visibility_token += 1
         token = self._visibility_token
+        self._auto_hide_timer.stop()
         self._mode = "error"
         self._timer.stop()
         short_reason = _shorten(reason, 92)
@@ -1710,10 +1716,12 @@ class _ChatReplaySignal(QFrame):
         self._trace.set_state(self._mode, 0.72)
         self.setVisible(True)
         if auto_hide_ms > 0:
-            QTimer.singleShot(auto_hide_ms, lambda: self._hide_if_current(token))
+            self._auto_hide_token = token
+            self._auto_hide_timer.start(auto_hide_ms)
 
     def stop(self) -> None:
         self._visibility_token += 1
+        self._auto_hide_timer.stop()
         if self._timer.isActive():
             self._timer.stop()
         self.setVisible(False)
@@ -1726,6 +1734,7 @@ class _ChatReplaySignal(QFrame):
     def apply_generation_progress(self, event: dict | object) -> None:
         if not isinstance(event, dict) or event.get("task") != "chat_replay":
             return
+        self._auto_hide_timer.stop()
         self._generation_progress = dict(event)
         title = str(event.get("title") or "复盘生成中")
         model = str(event.get("model") or "").strip()
@@ -1761,7 +1770,11 @@ class _ChatReplaySignal(QFrame):
         if token == self._visibility_token:
             self.stop()
 
+    def _hide_after_error(self) -> None:
+        self._hide_if_current(self._auto_hide_token)
+
     def hideEvent(self, event):  # noqa: N802 - Qt override
+        self._auto_hide_timer.stop()
         if self._timer.isActive():
             self._timer.stop()
         super().hideEvent(event)

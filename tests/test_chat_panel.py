@@ -331,6 +331,33 @@ def test_chat_panel_thinking_uses_replay_signal(monkeypatch) -> None:
         panel.close()
 
 
+def test_chat_replay_error_auto_hide_is_owned_by_widget(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtCore import QCoreApplication, QEvent
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.chat_panel import _ChatReplaySignal
+
+    app = QApplication.instance() or QApplication([])
+    signal = _ChatReplaySignal()
+    signal.show()
+    signal.show_error("连接失败", auto_hide_ms=10)
+
+    assert signal._auto_hide_timer.parent() is signal
+    assert signal._auto_hide_timer.isSingleShot()
+    assert signal._auto_hide_timer.isActive()
+
+    signal.show_running("第 12 行")
+    assert not signal._auto_hide_timer.isActive()
+
+    signal.show_error("连接失败", auto_hide_ms=10)
+    signal.deleteLater()
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    QTest.qWait(30)
+    app.processEvents()
+
+
 def test_stream_worker_emits_backend_lifecycle_progress() -> None:
     from debrief.ui.chat_panel import StreamWorker
 
