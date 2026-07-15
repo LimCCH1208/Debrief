@@ -278,19 +278,37 @@ def _wait_panel_task(app, panel, *, timeout_seconds: float = 8.0) -> None:
 def _run_panel_task_roundtrip(app, window) -> dict[str, int]:
     """Exercise the production chat and sandbox panel QThread lifecycles."""
 
-    async def build_stream():
+    async def build_stream(_retry_callback):
         yield "本地复盘线程"
         await asyncio.sleep(0)
         yield "已完成"
 
     window._chat_panel.start_stream(build_stream, model="openai/gpt-5.2")
     _wait_panel_task(app, window._chat_panel)
+    chat_text = window._chat_panel._view.toPlainText()
+    if "本地复盘线程已完成" not in chat_text or "AI 复盘中断" in chat_text:
+        raise RuntimeError("chat panel did not complete the scripted stream")
     window._chat_panel.clear()
 
     window._exercise._editor.setPlainText("print(6 * 7)")
     window._exercise._on_run()
     _wait_panel_task(app, window._exercise)
-    return {"panel_tasks": 2}
+    receipt = window._exercise._output.toPlainText()
+    state = window._exercise._output_state_node.text()
+    sandbox_successes = int(state == "通过" and "42" in receipt)
+    sandbox_safe_blocks = int(
+        state == "安全拦截"
+        and "sandbox-exec: sandbox_apply: Operation not permitted" in receipt
+        and "exit_code=125" in receipt
+    )
+    if not sandbox_successes and not sandbox_safe_blocks:
+        raise RuntimeError("exercise panel did not return the sandbox receipt")
+    return {
+        "panel_tasks": 2,
+        "chat_successes": 1,
+        "sandbox_successes": sandbox_successes,
+        "sandbox_safe_blocks": sandbox_safe_blocks,
+    }
 
 
 def _run_worker_roundtrip(
@@ -464,6 +482,9 @@ def run_soak(
         "worker_model_calls": 0,
         "panel_task_roundtrips": 0,
         "panel_threads": 0,
+        "panel_chat_successes": 0,
+        "panel_sandbox_successes": 0,
+        "panel_sandbox_safe_blocks": 0,
     }
     full_next_due = {
         name: started for name in FULL_WORKFLOW_INTERVALS_SECONDS
@@ -517,6 +538,9 @@ def run_soak(
                         panel_result = _run_panel_task_roundtrip(app, window)
                         workflow_counts["panel_task_roundtrips"] += 1
                         workflow_counts["panel_threads"] += panel_result["panel_tasks"]
+                        workflow_counts["panel_chat_successes"] += panel_result["chat_successes"]
+                        workflow_counts["panel_sandbox_successes"] += panel_result["sandbox_successes"]
+                        workflow_counts["panel_sandbox_safe_blocks"] += panel_result["sandbox_safe_blocks"]
                         if workflow_mode == "full":
                             full_next_due["workers"] = (
                                 workflow_now + FULL_WORKFLOW_INTERVALS_SECONDS["workers"]

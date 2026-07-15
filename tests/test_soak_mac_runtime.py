@@ -72,6 +72,11 @@ def test_mac_runtime_soak_cycles_real_teaching_workers(monkeypatch, tmp_path) ->
     assert counts["worker_progress_events"] >= counts["worker_roundtrips"] * 8
     assert counts["panel_task_roundtrips"] == counts["worker_roundtrips"]
     assert counts["panel_threads"] == counts["worker_roundtrips"] * 2
+    assert counts["panel_chat_successes"] == counts["panel_task_roundtrips"]
+    assert (
+        counts["panel_sandbox_successes"] + counts["panel_sandbox_safe_blocks"]
+        == counts["panel_task_roundtrips"]
+    )
 
 
 def test_mac_rss_sampler_reuses_one_libproc_binding() -> None:

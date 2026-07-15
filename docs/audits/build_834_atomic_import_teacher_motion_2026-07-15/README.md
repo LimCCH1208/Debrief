@@ -36,6 +36,14 @@ Date: 2026-07-15
   teacher overlay and that early/action frames differ.
 - Timer regression test proves the shared phase advances while visible, child
   timers remain stopped, and the shared timer stops when hidden.
+- A motion-enabled 180-second full-workflow soak completed 671 primary-route
+  transitions, four teaching workers, two panel threads, and three teacher-event
+  cycles with zero widget growth, zero retained dialogs, and no errors. RSS grew
+  7.75 MB after warmup against a 48 MB limit.
+- The soak harness now verifies successful chat text instead of treating the
+  recovery surface as completion. Sandbox results are reported separately as
+  success or an explicit outer-sandbox safe block; this run recorded one real
+  chat success and one expected `sandbox-exec` safe block.
 - DMG mount, app launch, installed-copy restart, and exercise sandbox smoke passed.
 - Bundle: `0.1.0 (834)`.
 - DMG SHA-256: `47354d6b3bef0011538e08a48cde5127e893d3092db94bb626d048dcd7511694`.
@@ -46,6 +54,7 @@ Date: 2026-07-15
 - `teacher-motion-mid.png`: unframed teacher cue at the action apex.
 - `teacher-part-complete.gif`: full-app Part completion entrance.
 - `teacher-part-complete-mid.jpg`: full-app completion frame.
+- `runtime-soak-3m.json`: motion-enabled resource and workflow report.
 
 The Mac desktop was locked during final GUI automation, so visual acceptance uses
 real offscreen Qt frames from the same source plus the packaged app smoke results.
