@@ -457,9 +457,15 @@ def test_main_window_pages_expose_complete_accessible_route(monkeypatch, tmp_pat
             assert page.accessibleName() == expected_name
             assert page.accessibleDescription()
             assert page.focusPolicy() == Qt.FocusPolicy.StrongFocus
-        assert [message.split("。", 1)[0] for message in announcements] == [
+        page_announcements = [
+            message.split("。", 1)[0]
+            for message in announcements
+            if message.endswith("页面。") or "页面。" in message
+        ]
+        assert page_announcements == [
             expected_name for _show_route, expected_name in routes
         ]
+        assert any(message.startswith("Mira：") for message in announcements)
     finally:
         window.close()
 
@@ -673,7 +679,7 @@ def test_main_window_opens_model_picker_directly_and_refreshes_route(monkeypatch
             return {
                 "provider": "relay",
                 "model": "openai/test-model",
-                "api_key": "sk-local",
+                "api_key": "",
                 "api_base": "https://relay.example/v1",
             }
 
@@ -684,6 +690,7 @@ def test_main_window_opens_model_picker_directly_and_refreshes_route(monkeypatch
     monkeypatch.setattr(main_window_module, "ModelPickerDialog", _Picker)
     app = QApplication.instance() or QApplication([])
     cfg = ConfigManager(tmp_path / "config.json")
+    cfg.set("api_key", "sk-existing", save=False)
     window = MainWindow(cfg, DB(tmp_path / "debrief.sqlite3"))
     refreshed = []
     resumed = []
@@ -696,6 +703,7 @@ def test_main_window_opens_model_picker_directly_and_refreshes_route(monkeypatch
         assert cfg.get("provider") == "relay"
         assert cfg.get("model") == "openai/test-model"
         assert cfg.get("api_base") == "https://relay.example/v1"
+        assert cfg.get("api_key") == "sk-existing"
         assert len(refreshed) == 1
         assert resumed == [True]
         assert window._status_label.text() == "复盘大模型已更新"

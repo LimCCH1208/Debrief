@@ -210,12 +210,6 @@ def lesson_detail_quality_issues(detail: LessonDetail, spec: LessonSpec) -> list
 CURRICULUM_PROMPT_VERSION = 7  # v7: 去掉数字区间, 改颗粒度铁律 (内容定数量, 每一步够细)
 CURRICULUM_DETAIL_PROMPT_VERSION = 6  # v6: 多模型 Prompt profile + 教学 harness
 
-# Step 2k+: 混合路由 — 不同任务用不同模型
-# - skeleton: 结构化大输出, 不需 reasoning. 用 flash 快 5-6 倍
-# - detail: 需要 worked example / 类比 / 例题可推, reasoning 加分大. 用 config.model (默认 v4-pro)
-# - grade: 简短判分, reasoning 帮助有限, 用 flash 省时
-# 若 config.model 本身就是 flash, fast 路径直接退化为 None (用 default)
-FAST_MODEL = "deepseek/deepseek-v4-flash"
 ProgressCallback = Callable[[dict], None]
 
 _PROGRESS_QUEUE_LABELS = {
@@ -294,9 +288,8 @@ def _invalid_model_response(stage: str, label: str) -> CurriculumModelError:
 
 
 def _fast_model_for(router: LLMRouter) -> str:
-    """Use the DeepSeek fast lane only when the selected route is DeepSeek."""
-    configured = str(router.config.model or "").strip()
-    return FAST_MODEL if configured.startswith("deepseek/") else configured
+    """Keep curriculum work on the model the learner explicitly selected."""
+    return str(router.config.model or "").strip()
 
 
 def _queue_snapshot(task: str, active_index: int) -> list[dict[str, str]]:
@@ -823,7 +816,7 @@ async def generate_skeleton(
     progress: ProgressCallback | None = None,
 ) -> Curriculum | None:
     """生成 lesson 骨架. 三段 fallback 链:
-       1. FAST_MODEL (v4-flash) — 大多数项目 30-60s 出齐
+       1. 用户选择的模型 — 不在后台替换为其他型号
        2. router.config.model (用户选的, 通常 v4-pro) — 复杂项目 flash 吐不出合法 JSON 时兜底
        3. 都挂就 None, 但前两次的 raw 输出都 dump 到 appdata 便于复盘
     """

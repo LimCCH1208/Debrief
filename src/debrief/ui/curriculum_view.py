@@ -8,8 +8,8 @@ from PySide6.QtCore import (
     QEasingCurve, QPointF, QRectF, QSize, Qt, QTimer, QVariantAnimation, Signal,
 )
 from PySide6.QtGui import (
-    QBrush, QColor, QFont, QFontMetrics, QLinearGradient, QPainter, QPainterPath,
-    QPen, QPixmap,
+    QAccessible, QAccessibleAnnouncementEvent, QBrush, QColor, QFont, QFontMetrics,
+    QLinearGradient, QPainter, QPainterPath, QPen, QPixmap,
 )
 from PySide6.QtWidgets import (
     QFrame, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QPushButton,
@@ -86,14 +86,14 @@ class _TeacherPresenceCue(QFrame):
         self._animation.setDuration(1800)
         self._animation.setEasingCurve(QEasingCurve.Type.InOutCubic)
         self._animation.valueChanged.connect(self._set_progress)
-        self.setMinimumHeight(112)
-        self.setMaximumHeight(112)
+        self.setMinimumHeight(124)
+        self.setMaximumHeight(124)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self.setAccessibleName("主导师对话")
         self.setStyleSheet("background: transparent; border: none;")
 
     def sizeHint(self) -> QSize:
-        return QSize(720, 112)
+        return QSize(720, 124)
 
     def set_teacher(self, teacher_id: str) -> None:
         teacher = get_teacher(teacher_id)
@@ -119,6 +119,12 @@ class _TeacherPresenceCue(QFrame):
         expression = self._EXPRESSION_LABELS.get(self._expression, "FOCUS")
         self.setAccessibleDescription(f"{teacher.name}; {expression}; {self._message}")
         self.setToolTip(f"{teacher.name} · {self._message}")
+        if QAccessible.isActive():
+            announcement = QAccessibleAnnouncementEvent(
+                self, f"{teacher.name}：{self._message}",
+            )
+            announcement.setPoliteness(QAccessible.AnnouncementPoliteness.Polite)
+            QAccessible.updateAccessibility(announcement)
         self.update()
 
     def _default_message(self, event: str) -> str:
@@ -154,7 +160,7 @@ class _TeacherPresenceCue(QFrame):
 
     def dialogue_text_rect(self) -> QRectF:
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-        dialogue = QRectF(rect.left() + 108, rect.top() + 5, rect.width() - 112, rect.height() - 10)
+        dialogue = QRectF(rect.left() + 118, rect.top() + 5, rect.width() - 122, rect.height() - 10)
         return QRectF(
             dialogue.left() + 10,
             dialogue.top() + 20,
@@ -222,7 +228,7 @@ class _TeacherPresenceCue(QFrame):
         pulse = math.sin(self._progress * math.pi)
         shift, lift, scale, angle = self._motion_pose()
 
-        dialogue = QRectF(rect.left() + 108, rect.top() + 5, rect.width() - 112, rect.height() - 10)
+        dialogue = QRectF(rect.left() + 118, rect.top() + 5, rect.width() - 122, rect.height() - 10)
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QColor(theme.WORKSPACE_PANEL))
         painter.drawRect(dialogue)
@@ -238,11 +244,11 @@ class _TeacherPresenceCue(QFrame):
         pointer.lineTo(QPointF(dialogue.left(), dialogue.top() + 34))
         painter.drawPath(pointer)
 
-        portrait_width = 90.0 * scale
-        portrait_height = 112.0 * scale
+        portrait_width = 100.0 * scale
+        portrait_height = 124.0 * scale
         portrait = QRectF(
-            rect.left() + 7 + shift - (portrait_width - 90.0) / 2,
-            rect.top() + 2 + lift - (portrait_height - 112.0) / 2,
+            rect.left() + 7 + shift - (portrait_width - 100.0) / 2,
+            rect.top() + 2 + lift - (portrait_height - 124.0) / 2,
             portrait_width,
             portrait_height,
         )
@@ -1704,6 +1710,11 @@ class _CourseQuestMap(QWidget):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect())
+        base = QLinearGradient(QPointF(rect.center().x(), rect.top()), QPointF(rect.center().x(), rect.bottom()))
+        base.setColorAt(0.0, QColor(15, 21, 22, 245))
+        base.setColorAt(0.46, QColor(9, 15, 16, 248))
+        base.setColorAt(1.0, QColor(5, 9, 10, 250))
+        painter.fillRect(rect, QBrush(base))
         field = QLinearGradient(QPointF(rect.left(), 0), QPointF(rect.right(), 220))
         field.setColorAt(0.0, QColor(0, 0, 0, 0))
         field.setColorAt(0.48, QColor(84, 129, 145, 10))
@@ -1769,7 +1780,7 @@ class _CourseQuestMap(QWidget):
 
 
 class _QuestBeatOverlay(QWidget):
-    """One-shot feedback layer; no idle timer and no blocking interaction."""
+    """Story/feedback beat with a short entrance and learner-controlled exit."""
 
     dismissed = Signal()
 
@@ -1782,9 +1793,21 @@ class _QuestBeatOverlay(QWidget):
         self._animation = QVariantAnimation(self)
         self._animation.setEasingCurve(QEasingCurve.Type.InOutCubic)
         self._animation.valueChanged.connect(self._set_progress)
-        self._animation.finished.connect(self._finish)
+        self._animation.finished.connect(self._show_continue)
+        self._continue_button = QPushButton("继续", self)
+        self._continue_button.setAccessibleName("继续")
+        self._continue_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._continue_button.setStyleSheet(
+            f"QPushButton {{ color: {theme.FG}; background-color: #132126; "
+            "border: 1px solid #5E8794; padding: 9px 18px; "
+            "font-size: 13px; font-weight: bold; text-align: center; }"
+            "QPushButton:hover { background-color: #1A2D34; }"
+            f"QPushButton:focus {{ border: 1px solid {theme.FOCUS_RING}; }}"
+        )
+        self._continue_button.clicked.connect(self.dismiss)
+        self._continue_button.hide()
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, False)
-        self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.hide()
 
     def play(self, beat, teacher_id: str) -> None:
@@ -1793,10 +1816,20 @@ class _QuestBeatOverlay(QWidget):
         self._portrait = QPixmap(str(teacher_asset_path(self._teacher_id)))
         self.setAccessibleName(beat.title)
         self.setAccessibleDescription(beat.body)
+        self._continue_button.setText({
+            "story_intro": "进入关卡",
+            "lesson_complete": "查看下一关",
+            "repair_open": "开始修复",
+        }.get(beat.kind, "继续"))
+        self._continue_button.setAccessibleName(self._continue_button.text())
+        self._continue_button.hide()
         self.raise_()
         self.show()
+        self.setFocus(Qt.FocusReason.OtherFocusReason)
         self._animation.stop()
-        duration = 80 if theme.reduce_motion_enabled() else max(700, int(beat.duration_ms))
+        duration = 80 if theme.reduce_motion_enabled() else min(
+            760, max(420, int(beat.duration_ms * 0.34)),
+        )
         self._animation.setDuration(duration)
         self._animation.setStartValue(0.0)
         self._animation.setEndValue(1.0)
@@ -1806,14 +1839,48 @@ class _QuestBeatOverlay(QWidget):
         self._progress = float(value or 0.0)
         self.update()
 
-    def _finish(self) -> None:
+    def _show_continue(self) -> None:
+        self._progress = 1.0
+        self._layout_continue_button()
+        self._continue_button.show()
+        self._continue_button.raise_()
+        self._continue_button.setFocus(Qt.FocusReason.OtherFocusReason)
+        self.update()
+
+    def dismiss(self) -> None:
+        if not self.isVisible():
+            return
+        self._animation.stop()
+        self._continue_button.hide()
         self.hide()
         self.dismissed.emit()
 
     def mousePressEvent(self, event):  # noqa: N802 - Qt override
-        self._animation.stop()
-        self._finish()
+        self.dismiss()
         event.accept()
+
+    def keyPressEvent(self, event):  # noqa: N802 - Qt override
+        if event.key() in {
+            Qt.Key.Key_Enter, Qt.Key.Key_Return, Qt.Key.Key_Space, Qt.Key.Key_Escape,
+        }:
+            self.dismiss()
+            event.accept()
+            return
+        super().keyPressEvent(event)
+
+    def resizeEvent(self, event):  # noqa: N802 - Qt override
+        self._layout_continue_button()
+        super().resizeEvent(event)
+
+    def _panel_rect(self) -> QRectF:
+        width = min(800.0, max(560.0, self.width() - 80.0))
+        return QRectF((self.width() - width) / 2, self.height() * 0.26, width, 278.0)
+
+    def _layout_continue_button(self) -> None:
+        panel = self._panel_rect()
+        self._continue_button.setGeometry(
+            int(panel.right() - 150), int(panel.bottom() - 54), 126, 36,
+        )
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
         if self._beat is None:
@@ -1821,12 +1888,11 @@ class _QuestBeatOverlay(QWidget):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         p = self._progress
-        fade = min(1.0, p / 0.16) * min(1.0, (1.0 - p) / 0.16)
-        fade = max(0.0, min(1.0, fade))
+        fade = max(0.0, min(1.0, p / 0.42))
         painter.fillRect(self.rect(), QColor(2, 4, 5, int(176 * fade)))
-        width = min(760.0, self.width() - 80.0)
-        panel = QRectF((self.width() - width) / 2, self.height() * 0.28, width, 250)
-        lift = (1.0 - min(1.0, p / 0.32)) * 24.0
+        panel = self._panel_rect()
+        width = panel.width()
+        lift = (1.0 - min(1.0, p)) * 28.0
         panel.translate(0, lift)
         field = QLinearGradient(panel.topLeft(), panel.bottomRight())
         field.setColorAt(0.0, QColor(13, 18, 20, int(244 * fade)))
@@ -1835,7 +1901,14 @@ class _QuestBeatOverlay(QWidget):
         painter.setBrush(QBrush(field))
         painter.setPen(QPen(QColor(161, 211, 229, int(85 * fade)), 0.9))
         painter.drawRect(panel)
-        portrait_rect = QRectF(panel.left() + 24, panel.top() + 24, 150, 202)
+        pulse = math.sin(min(1.0, p) * math.pi)
+        portrait_scale = 0.90 + min(1.0, p) * 0.10 + pulse * 0.04
+        portrait_rect = QRectF(
+            panel.left() + 18 - (1.0 - min(1.0, p)) * 34.0,
+            panel.top() + 28 - pulse * 10.0,
+            166.0 * portrait_scale,
+            224.0 * portrait_scale,
+        )
         if not self._portrait.isNull():
             source = QRectF(self._portrait.rect())
             painter.setOpacity(fade)
@@ -1845,18 +1918,32 @@ class _QuestBeatOverlay(QWidget):
         painter.setFont(QFont(theme.FONT_MONO, 10, QFont.Weight.DemiBold))
         painter.setPen(QColor(128, 205, 235, int(220 * fade)))
         painter.drawText(QRectF(text_left, panel.top() + 34, width - 232, 24), self._beat.eyebrow)
-        painter.setFont(QFont(theme.FONT_UI, 25, QFont.Weight.Bold))
+        title_size = 22 if len(self._beat.title) > 24 else 25
+        painter.setFont(QFont(theme.FONT_UI, title_size, QFont.Weight.Bold))
         painter.setPen(QColor(245, 248, 250, int(250 * fade)))
-        painter.drawText(QRectF(text_left, panel.top() + 72, width - 232, 44), self._beat.title)
+        painter.drawText(
+            QRectF(text_left, panel.top() + 70, width - 232, 64),
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop | Qt.TextFlag.TextWordWrap,
+            self._beat.title,
+        )
         painter.setFont(QFont(theme.FONT_UI, 14))
         painter.setPen(QColor(193, 204, 207, int(235 * fade)))
         painter.drawText(
-            QRectF(text_left, panel.top() + 128, width - 238, 72),
+            QRectF(text_left, panel.top() + 142, width - 238, 66),
             Qt.TextFlag.TextWordWrap, self._beat.body,
         )
         line_x = panel.left() + width * min(1.0, p / 0.72)
         painter.setPen(QPen(QColor(126, 203, 230, int(145 * fade)), 1.2))
         painter.drawLine(QPointF(panel.left() + 198, panel.bottom() - 27), QPointF(line_x, panel.bottom() - 27))
+        if self._beat.tone in {"success", "bright"} and p < 1.0:
+            painter.setPen(Qt.PenStyle.NoPen)
+            for index in range(9):
+                angle = index * math.tau / 9.0
+                radius = 34.0 + 78.0 * p
+                point = portrait_rect.center() + QPointF(math.cos(angle), math.sin(angle)) * radius
+                size = 2.0 + (index % 3)
+                painter.setBrush(QColor(178, 230, 244, int(180 * (1.0 - p))))
+                painter.drawRect(QRectF(point.x() - size / 2, point.y() - size / 2, size, size))
         painter.end()
 
 

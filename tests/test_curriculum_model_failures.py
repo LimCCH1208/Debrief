@@ -41,6 +41,15 @@ class _StreamingRouter:
             yield chunk
 
 
+def test_curriculum_keeps_the_selected_deepseek_model() -> None:
+    from debrief.engine.curriculum_planner import _fast_model_for
+
+    router = _StreamingRouter([])
+    router.config.model = "deepseek/deepseek-v4-pro"
+
+    assert _fast_model_for(router) == "deepseek/deepseek-v4-pro"
+
+
 @pytest.mark.parametrize(
     ("error", "message", "kind"),
     [

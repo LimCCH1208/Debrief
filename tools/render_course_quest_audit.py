@@ -13,11 +13,12 @@ from PySide6.QtGui import QColor, QPixmap
 from PySide6.QtWidgets import QApplication
 
 from debrief.engine.curriculum_planner import CodeRef, Curriculum, Exercise, LessonDetail, LessonSpec
+from debrief.engine.gameful_learning import lesson_settlement_beat
 from debrief.ui.curriculum_view import CurriculumView
 from debrief.ui import theme
 
 
-OUTPUT = Path("docs/audits/build_838_course_quest_2026-07-15")
+OUTPUT = Path("docs/audits/build_841_course_quest_2026-07-16")
 SIZE = (1400, 920)
 
 
@@ -91,28 +92,51 @@ def main() -> None:
     view.show()
     _capture(view, OUTPUT / "01-course-map.png")
 
-    view.show_quest_feedback("correct", correct_chain=3)
+    view._open_lesson(current.id)
     view._beat_overlay._animation.stop()
     frames: list[Image.Image] = []
     for index in range(13):
         view._beat_overlay._set_progress(index / 12)
         frames.append(_capture(view, OUTPUT / f".frame-{index:02d}.png"))
+    view._beat_overlay._show_continue()
+    frames.append(_capture(view, OUTPUT / ".frame-13.png"))
     frames[0].save(
-        OUTPUT / "02-chain-feedback.gif",
+        OUTPUT / "02-mission-entry.gif",
         save_all=True,
         append_images=frames[1:],
-        duration=85,
+        duration=[65] * 13 + [900],
         loop=0,
         optimize=True,
     )
     for frame in OUTPUT.glob(".frame-*.png"):
         frame.unlink()
 
-    view._beat_overlay.hide()
-    view._open_lesson(current.id)
+    view._beat_overlay.dismiss()
+    view.show_quest_feedback("correct", correct_chain=3)
     view._beat_overlay._animation.stop()
-    view._beat_overlay._set_progress(0.42)
-    _capture(view, OUTPUT / "03-story-beat.png")
+    frames = []
+    for index in range(13):
+        view._beat_overlay._set_progress(index / 12)
+        frames.append(_capture(view, OUTPUT / f".frame-{index:02d}.png"))
+    view._beat_overlay._show_continue()
+    frames.append(_capture(view, OUTPUT / ".frame-13.png"))
+    frames[0].save(
+        OUTPUT / "03-chain-feedback.gif",
+        save_all=True,
+        append_images=frames[1:],
+        duration=[65] * 13 + [900],
+        loop=0,
+        optimize=True,
+    )
+    for frame in OUTPUT.glob(".frame-*.png"):
+        frame.unlink()
+
+    view._beat_overlay.dismiss()
+    view._beat_overlay.play(lesson_settlement_beat(current, xp=30), "mira")
+    view._beat_overlay._animation.stop()
+    view._beat_overlay._set_progress(1.0)
+    view._beat_overlay._show_continue()
+    _capture(view, OUTPUT / "04-mastery-receipt.png")
     view.close()
 
 

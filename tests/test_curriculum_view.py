@@ -474,7 +474,7 @@ def test_teacher_presence_uses_one_shot_motion(monkeypatch) -> None:
         assert cue.uses_expression_states()
         assert cue.shows_complete_dialogue()
         assert cue.sizePolicy().horizontalPolicy().name == "Expanding"
-        assert cue.minimumHeight() == 112
+        assert cue.minimumHeight() == 124
         assert cue._animation.state().name == "Running"
         assert cue._animation.duration() == 1800
         assert "入口" in cue._message
@@ -1048,3 +1048,39 @@ def test_curriculum_view_source_ports_do_not_use_round_visual_language() -> None
     assert "段落复盘线索" in source
     assert "段落复盘提问" not in source
     assert "复盘线索" in source
+
+
+def test_quest_beat_waits_for_explicit_keyboard_continue(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QApplication, QWidget
+
+    from debrief.engine.gameful_learning import QuestBeat
+    from debrief.ui.curriculum_view import _QuestBeatOverlay
+
+    app = QApplication.instance() or QApplication([])
+    host = QWidget()
+    host.resize(1100, 720)
+    overlay = _QuestBeatOverlay(host)
+    overlay.setGeometry(host.rect())
+    host.show()
+    overlay.play(
+        QuestBeat(
+            "story_intro", "MISSION 01 / 03", "找到异步入口",
+            "先读证据，再完成最小实验。", "focus", 1800,
+        ),
+        "mira",
+    )
+    QTest.qWait(900)
+    app.processEvents()
+
+    assert overlay.isVisible()
+    assert overlay._continue_button.isVisible()
+    assert overlay._continue_button.text() == "进入关卡"
+    assert overlay._continue_button.hasFocus()
+
+    QTest.keyClick(overlay._continue_button, Qt.Key.Key_Return)
+    app.processEvents()
+    assert not overlay.isVisible()
+    host.close()

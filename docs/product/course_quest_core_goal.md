@@ -58,6 +58,34 @@ The first implementation slice must include:
 6. Wrong answers opening a smaller repair route without lives, XP loss, or progress reset.
 7. Reduced-motion behavior and hidden-page timer suspension.
 
+## Current Delivery Target
+
+The course quest is complete only when a learner can finish this observable loop
+in the installed Mac app without guessing what to do next:
+
+`map -> explicit mission dialogue -> one observable concept -> two short checks ->
+targeted repair when needed -> transfer check -> mastery receipt -> next quest`
+
+- Story and settlement beats wait for the learner's confirmation; they do not
+  disappear on a timer.
+- Teacher motion has a visible entrance, response, and completion pose, while
+  reduced-motion mode resolves immediately to the final pose.
+- Each settlement names the concept and project evidence that justified mastery.
+- A selected provider model remains the selected model throughout generation,
+  grading, repair, and chat; the harness must not silently substitute a model.
+- Wrong answers preserve progress and produce a smaller next action, never lives,
+  shame, random loot, or a paid recovery gate.
+
+The implementation borrows the learning mechanics, not Duolingo's artwork or
+brand expression. Official references also include its adaptive frontier,
+difficult-exercise framing, practice hub, and character-feedback timing, plus
+Exercism's concept exercise prerequisites and short, testable practice units.
+
+- https://blog.duolingo.com/keeping-you-at-the-frontier-of-learning-with-adaptive-lessons/
+- https://blog.duolingo.com/duolingo-difficult-exercises/
+- https://blog.duolingo.com/guide-to-duolingo-practice-hub/
+- https://exercism.org/docs/building/product/concept-exercises
+
 This gate is informed by Duolingo's documented linear path, embedded stories and
 spaced practice, its character state-machine work, and its measured retention
 experiments around streak feedback. It also follows Duolingo's later product

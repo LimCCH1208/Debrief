@@ -54,7 +54,7 @@ def test_generate_skeleton_emits_backend_progress(tmp_path, monkeypatch) -> None
     assert curriculum is not None
     assert curriculum.skeleton[0].title == "变量入口"
     assert [event["active_index"] for event in events[:3]] == [0, 1, 2]
-    assert any(event["title"] == "DeepSeek V4 Flash 正在返回复盘路线" for event in events)
+    assert any(event["title"] == "DeepSeek V4 Pro 正在返回复盘路线" for event in events)
     assert any(event["title"] == "正在解析复盘路线 JSON" for event in events)
     assert events[-1]["title"] == "正在写入复盘路线缓存"
     assert events[-1]["queue"][-1] == {
@@ -83,7 +83,7 @@ def test_generate_skeleton_exposes_router_reconnect_in_backend_progress(
             callback = kwargs.get("retry_callback")
             assert callback is not None
             callback({
-                "model": "deepseek/deepseek-v4-flash",
+                "model": "deepseek/deepseek-v4-pro",
                 "next_attempt": 2,
                 "max_attempts": 3,
                 "delay_seconds": 0.6,
@@ -109,7 +109,7 @@ def test_generate_skeleton_exposes_router_reconnect_in_backend_progress(
 
     assert curriculum is not None
     reconnect = next(event for event in events if event["title"].startswith("正在重新连接"))
-    assert reconnect["title"] == "正在重新连接 DeepSeek V4 Flash"
+    assert reconnect["title"] == "正在重新连接 DeepSeek V4 Pro"
     assert reconnect["message"] == "请求较多，0.6 秒后进行第 2/3 次连接。"
     assert reconnect["queue"][1]["state"] == "active"
 

@@ -71,10 +71,12 @@ def test_quest_story_and_feedback_are_project_specific_and_low_penalty() -> None
 
     assert opening.eyebrow == "MISSION 02 / 05"
     assert "1 处项目证据" in opening.body and "await" in opening.body
+    assert "app.py" in opening.body and "最小实验" in opening.body
     assert repair.kind == "repair_open"
     assert "不会" in repair.body and "清" not in repair.title
     assert chain.kind == "correct_chain" and chain.duration_ms > 1000
     assert settlement.kind == "lesson_complete" and "+30 XP" in settlement.body
+    assert "1 处项目证据" in settlement.body and "await" in settlement.body
 
 
 def test_grade_state_and_micro_goal_reduce_scope_after_repeated_misses() -> None:

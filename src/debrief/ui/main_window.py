@@ -728,7 +728,12 @@ class MainWindow(QMainWindow):
             if picker.exec() != ModelPickerDialog.DialogCode.Accepted:
                 return
             self._discard_settings_dialog()
-            self._cfg.update(picker.selected_values())
+            selected = picker.selected_values()
+            if not str(selected.get("api_key") or "").strip() and str(
+                self._cfg.get("api_key") or ""
+            ).strip():
+                selected.pop("api_key", None)
+            self._cfg.update(selected)
             self._status_label.setText("复盘大模型已更新")
             if resume_course:
                 self._curriculum_ctrl.resume_after_model_setup()

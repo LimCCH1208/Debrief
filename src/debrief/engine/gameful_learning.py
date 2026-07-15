@@ -75,11 +75,20 @@ def lesson_story_beat(lesson: object, *, position: int, total: int) -> QuestBeat
     concepts = [str(value) for value in (getattr(lesson, "concept_refs", []) or []) if value]
     evidence = f"{len(refs)} 处项目证据" if refs else "一条真实项目线索"
     concept = concepts[0] if concepts else "代码行为"
+    location = " / ".join(
+        str(getattr(ref, "file", "") or "").strip()
+        for ref in refs[:1]
+        if str(getattr(ref, "file", "") or "").strip()
+    )
+    trail = f"线索藏在 {location}。" if location else "线索已经从项目记忆中标出。"
     return QuestBeat(
         kind="story_intro",
         eyebrow=f"MISSION {max(1, position):02d} / {max(1, total):02d}",
         title=title,
-        body=f"这次不背定义。先从{evidence}里找到「{concept}」怎样发生，再亲手验证它。",
+        body=(
+            f"{trail} 这次不背定义：先从{evidence}里找到「{concept}」怎样发生，"
+            "再用一次最小实验证明你的判断。"
+        ),
         tone="focus",
         duration_ms=1800,
     )
@@ -133,11 +142,15 @@ def lesson_settlement_beat(
     course_complete: bool = False,
 ) -> QuestBeat:
     title = str(getattr(lesson, "title", "") or "当前关卡")
+    refs = list(getattr(lesson, "user_code_refs", []) or [])
+    concepts = [str(value) for value in (getattr(lesson, "concept_refs", []) or []) if value]
+    proof = f"{len(refs)} 处项目证据" if refs else "本关练习证据"
+    learned = " / ".join(concepts[:2]) or "当前代码行为"
     if course_complete:
-        body = f"「{title}」已经写入你的知识路线。整条课程路径完成。"
+        body = f"你已经用{proof}掌握「{learned}」。整条课程路径完成。"
         headline = "路线完整闭环"
     else:
-        body = f"「{title}」已归档为可复用记忆。下一关已经解锁。"
+        body = f"你已经用{proof}掌握「{learned}」；「{title}」已归档，下一关已经解锁。"
         headline = "关卡完成"
     if xp:
         body = f"{body}  +{max(0, int(xp))} XP"
