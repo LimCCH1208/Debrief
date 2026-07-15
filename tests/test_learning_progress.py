@@ -179,3 +179,59 @@ def test_stale_streak_reads_as_zero_without_erasing_longest(tmp_path) -> None:
         assert progress["last_learning_date"] == "2026-07-08"
     finally:
         db.close()
+
+
+def test_learning_quest_run_survives_restart_and_keeps_best_chain(tmp_path) -> None:
+    path = tmp_path / "debrief.sqlite3"
+    db = DB(path)
+    db.upsert_learning_quest_run(
+        project_id=4,
+        lesson_id="lesson-2#1",
+        beat="checkpoint_clear",
+        checkpoint_index=2,
+        correct_chain=3,
+        best_chain=3,
+        mistakes=1,
+    )
+    db.upsert_learning_quest_run(
+        project_id=4,
+        lesson_id="lesson-2",
+        beat="repair_open",
+        checkpoint_index=3,
+        correct_chain=0,
+        best_chain=0,
+        mistakes=2,
+    )
+    db.close()
+
+    reopened = DB(path)
+    try:
+        run = reopened.get_learning_quest_run(4, "lesson-2")
+        assert run is not None
+        assert run["beat"] == "repair_open"
+        assert run["checkpoint_index"] == 3
+        assert run["correct_chain"] == 0
+        assert run["best_chain"] == 3
+        assert run["mistakes"] == 2
+    finally:
+        reopened.close()
+
+
+def test_daily_quest_counts_meaningful_progress_without_penalizing_miss(tmp_path) -> None:
+    db = DB(tmp_path / "debrief.sqlite3")
+    try:
+        record_grade(
+            db, project_id=2, lesson_key="one#0", grade="wrong",
+            occurred_at="2026-07-15T08:00:00",
+        )
+        assert db.get_daily_quest_progress("2026-07-15")["completed"] == 0
+        record_grade(
+            db, project_id=2, lesson_key="one#0", grade="correct",
+            occurred_at="2026-07-15T08:03:00",
+        )
+        daily = db.get_daily_quest_progress("2026-07-15")
+        assert daily["done"]
+        assert daily["completed"] == 1
+        assert daily["current_streak"] == 1
+    finally:
+        db.close()

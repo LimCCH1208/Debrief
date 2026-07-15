@@ -90,14 +90,21 @@ def test_course_map_is_shown_before_lesson_and_locked_quest_cannot_start(monkeyp
 
     assert opened == []
     assert view._active_lesson_id is None
+    assert view._body_stack.currentWidget() is view._map_scroll
+    assert set(view._quest_map._nodes) == {"l1", "l2", "l3"}
+    assert view._quest_map._nodes["l3"]._state == "locked-risk"
     assert "这是第 2 关，共 3 关" in view._lesson_page._empty_path_field._body.text()
 
-    view._open_lesson("l3")
+    view._quest_map._nodes["l3"].click()
     assert opened == []
     assert "前一关完成后解锁" in view._lesson_page._empty_path_field._body.text()
+    assert "前一关完成后解锁" in view._teacher_cue._message
 
     view._open_lesson("l2")
     assert opened == ["l2"]
+    assert view._body_stack.currentIndex() == 1
+    view.show_course_map()
+    assert view._body_stack.currentWidget() is view._map_scroll
     view.close()
     app.processEvents()
 

@@ -1,0 +1,120 @@
+"""Render the course-map and event-driven quest animation acceptance set."""
+from __future__ import annotations
+
+import os
+from pathlib import Path
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+os.environ.setdefault("DEBRIEF_REDUCE_MOTION", "0")
+
+from PIL import Image
+from PySide6.QtCore import QBuffer, QIODevice
+from PySide6.QtGui import QColor, QPixmap
+from PySide6.QtWidgets import QApplication
+
+from debrief.engine.curriculum_planner import CodeRef, Curriculum, Exercise, LessonDetail, LessonSpec
+from debrief.ui.curriculum_view import CurriculumView
+from debrief.ui import theme
+
+
+OUTPUT = Path("docs/audits/build_838_course_quest_2026-07-15")
+SIZE = (1400, 920)
+
+
+def _fixture() -> tuple[Curriculum, LessonSpec]:
+    ref = CodeRef(
+        file="src/debrief/app/curriculum_controller.py",
+        lines=[180, 212],
+        why_relevant="把 Agent 轨迹、项目证据和练习状态接入同一条复盘路线。",
+    )
+    current = LessonSpec(
+        id="async-route",
+        title="理解异步任务与等待点",
+        part=2,
+        concept_refs=["async", "await", "事件循环"],
+        user_code_refs=[ref],
+        estimated_minutes=7,
+        status="current",
+    )
+    lessons = [
+        LessonSpec(id="entry", title="确认项目入口与启动路径", part=1, status="completed"),
+        current,
+        LessonSpec(id="memory", title="把 Agent 轨迹接入项目记忆", part=2),
+        LessonSpec(id="recovery", title="验证错误恢复与重试回路", part=3),
+    ]
+    detail = LessonDetail(
+        content_md="先观察项目里的等待点，再预测任务恢复顺序。",
+        exercises=[Exercise(intro="哪一行真正暂停了当前协程？")],
+    )
+    return Curriculum(
+        project_id=1,
+        project_path="/Users/a1-6/Documents/debrief",
+        generated_at="2026-07-15T20:00:00",
+        skeleton=lessons,
+        details={current.id: detail},
+    ), current
+
+
+def _capture(widget: CurriculumView, path: Path) -> Image.Image:
+    app = QApplication.instance()
+    assert app is not None
+    for _ in range(3):
+        app.processEvents()
+        widget.repaint()
+    pixmap = QPixmap(widget.size())
+    pixmap.fill(QColor(theme.BG))
+    widget.render(pixmap)
+    buffer = QBuffer()
+    buffer.open(QIODevice.OpenModeFlag.WriteOnly)
+    pixmap.save(buffer, "PNG")
+    from io import BytesIO
+
+    image = Image.open(BytesIO(bytes(buffer.data()))).convert("RGB")
+    image.save(path)
+    return image
+
+
+def main() -> None:
+    OUTPUT.mkdir(parents=True, exist_ok=True)
+    app = QApplication.instance() or QApplication([])
+    curriculum, current = _fixture()
+    view = CurriculumView(config={"teacher_id": "mira"})
+    view.resize(*SIZE)
+    view.set_curriculum(curriculum)
+    view.set_game_states([
+        {"lesson_id": "entry", "state": "archived"},
+        {"lesson_id": current.id, "state": "available"},
+        {"lesson_id": "memory", "state": "locked-risk"},
+        {"lesson_id": "recovery", "state": "locked-risk"},
+    ])
+    view.set_daily_quest({"completed": 1, "target": 1, "done": True, "current_streak": 6})
+    view.show()
+    _capture(view, OUTPUT / "01-course-map.png")
+
+    view.show_quest_feedback("correct", correct_chain=3)
+    view._beat_overlay._animation.stop()
+    frames: list[Image.Image] = []
+    for index in range(13):
+        view._beat_overlay._set_progress(index / 12)
+        frames.append(_capture(view, OUTPUT / f".frame-{index:02d}.png"))
+    frames[0].save(
+        OUTPUT / "02-chain-feedback.gif",
+        save_all=True,
+        append_images=frames[1:],
+        duration=85,
+        loop=0,
+        optimize=True,
+    )
+    for frame in OUTPUT.glob(".frame-*.png"):
+        frame.unlink()
+
+    view._beat_overlay.hide()
+    view._open_lesson(current.id)
+    view._beat_overlay._animation.stop()
+    view._beat_overlay._set_progress(0.42)
+    _capture(view, OUTPUT / "03-story-beat.png")
+    view.close()
+
+
+if __name__ == "__main__":
+    main()

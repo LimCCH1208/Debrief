@@ -132,3 +132,19 @@ CREATE TABLE IF NOT EXISTS learning_node_state (
 
 CREATE INDEX IF NOT EXISTS idx_learning_node_state_route
 ON learning_node_state(project_id, part, state, lesson_id);
+
+CREATE TABLE IF NOT EXISTS learning_quest_run (
+    project_id          INTEGER NOT NULL,
+    lesson_id           TEXT NOT NULL,
+    beat                TEXT NOT NULL DEFAULT 'story_intro',
+    checkpoint_index    INTEGER NOT NULL DEFAULT 0,
+    correct_chain       INTEGER NOT NULL DEFAULT 0,
+    best_chain          INTEGER NOT NULL DEFAULT 0,
+    mistakes            INTEGER NOT NULL DEFAULT 0,
+    updated_at          TEXT NOT NULL,
+    PRIMARY KEY (project_id, lesson_id),
+    FOREIGN KEY (project_id) REFERENCES project(id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_learning_quest_run_updated
+ON learning_quest_run(project_id, updated_at DESC);

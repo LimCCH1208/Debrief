@@ -56,6 +56,97 @@ class CourseQuestBrief:
     action_label: str
 
 
+@dataclass(frozen=True)
+class QuestBeat:
+    """One visible story beat in a lesson run."""
+
+    kind: str
+    eyebrow: str
+    title: str
+    body: str
+    tone: str
+    duration_ms: int
+
+
+def lesson_story_beat(lesson: object, *, position: int, total: int) -> QuestBeat:
+    """Build a short project-specific opening without another model request."""
+    title = str(getattr(lesson, "title", "") or "当前关卡")
+    refs = list(getattr(lesson, "user_code_refs", []) or [])
+    concepts = [str(value) for value in (getattr(lesson, "concept_refs", []) or []) if value]
+    evidence = f"{len(refs)} 处项目证据" if refs else "一条真实项目线索"
+    concept = concepts[0] if concepts else "代码行为"
+    return QuestBeat(
+        kind="story_intro",
+        eyebrow=f"MISSION {max(1, position):02d} / {max(1, total):02d}",
+        title=title,
+        body=f"这次不背定义。先从{evidence}里找到「{concept}」怎样发生，再亲手验证它。",
+        tone="focus",
+        duration_ms=1800,
+    )
+
+
+def quest_beat_for_grade(
+    grade: str,
+    *,
+    correct_chain: int = 0,
+    support_level: int = 0,
+    repaired: bool = False,
+) -> QuestBeat:
+    """Translate grading into one calm, motivating, state-driven beat."""
+    normalized = (grade or "").strip().lower()
+    if normalized == "correct":
+        if repaired:
+            return QuestBeat(
+                "repair_complete", "ROUTE RESTORED", "断点已接回",
+                "你没有绕过错误，而是把原因真正修通了。下一段证据已经亮起。",
+                "success", 1500,
+            )
+        if correct_chain >= 3:
+            return QuestBeat(
+                "correct_chain", f"CHAIN {correct_chain:02d}", "连续验证成立",
+                "判断、证据和结果连续对上了。漂亮，这已经不是碰运气。",
+                "bright", 1450,
+            )
+        return QuestBeat(
+            "checkpoint_clear", "EVIDENCE LOCKED", "这一点，你证实了",
+            "项目里的真实行为已经和你的判断对齐。继续沿证据往前。",
+            "success", 1050,
+        )
+    if normalized == "partial":
+        return QuestBeat(
+            "repair_open", "REPAIR ROUTE", "方向对了，只差一个连接",
+            "答案不会清零。下一题只聚焦刚才缺失的那一步。",
+            "repair", 1350,
+        )
+    return QuestBeat(
+        "repair_open", "REPAIR ROUTE", "这里值得慢半拍",
+        "失败不会把你踢出关卡。我们缩小范围，只验证一个行为。"
+        if support_level >= 2 else "先保留这次判断，再从代码证据里找出分岔点。",
+        "repair", 1350,
+    )
+
+
+def lesson_settlement_beat(
+    lesson: object,
+    *,
+    xp: int = 0,
+    course_complete: bool = False,
+) -> QuestBeat:
+    title = str(getattr(lesson, "title", "") or "当前关卡")
+    if course_complete:
+        body = f"「{title}」已经写入你的知识路线。整条课程路径完成。"
+        headline = "路线完整闭环"
+    else:
+        body = f"「{title}」已归档为可复用记忆。下一关已经解锁。"
+        headline = "关卡完成"
+    if xp:
+        body = f"{body}  +{max(0, int(xp))} XP"
+    return QuestBeat(
+        "lesson_complete", "MISSION COMPLETE", headline, body,
+        "bright", 2400,
+    )
+
+
 def current_quest_brief(
     lessons: list[object] | tuple[object, ...],
     states: dict[str, dict] | None = None,

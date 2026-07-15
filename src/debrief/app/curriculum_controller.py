@@ -363,6 +363,20 @@ class CurriculumController:
             support_level=self._retry_count.get(lid, 0),
             checkpoint_index=idx + 1,
         )
+        if mw._db is not None and mw._project_id is not None:
+            try:
+                current_run = mw._db.get_learning_quest_run(mw._project_id, lid) or {}
+                mw._db.upsert_learning_quest_run(
+                    project_id=mw._project_id,
+                    lesson_id=lid,
+                    beat="validating",
+                    checkpoint_index=idx + 1,
+                    correct_chain=int(current_run.get("correct_chain") or 0),
+                    best_chain=int(current_run.get("best_chain") or 0),
+                    mistakes=int(current_run.get("mistakes") or 0),
+                )
+            except Exception:
+                logger.exception("关卡会话写入失败, 保留答题主流程")
         self._show_teacher_event("answer_submitted", support_level=self._retry_count.get(lid, 0))
         # Task C: 记下用户答案, 后续 retry prompt 需要它
         try:
@@ -471,6 +485,7 @@ class CurriculumController:
                         },
                     }
                 mw._curriculum_view.show_progress_award(lesson_id, payload)
+                self._sync_daily_quest()
 
             if hasattr(mw, "_home_widget") and mw._home_widget is not None:
                 mw._home_widget.update_state(mw._total_xp, 0, 0, 0)
@@ -524,6 +539,41 @@ class CurriculumController:
             support_level=support_level,
             surprise=surprise,
         )
+
+        if award is None or award.inserted:
+            correct_chain = 0
+            repaired = teacher_event == "repair_completed"
+            try:
+                if mw._db is not None and mw._project_id is not None:
+                    current_run = mw._db.get_learning_quest_run(mw._project_id, lesson_base) or {}
+                    previous_chain = int(current_run.get("correct_chain") or 0)
+                    previous_best = int(current_run.get("best_chain") or 0)
+                    previous_mistakes = int(current_run.get("mistakes") or 0)
+                    correct_chain = previous_chain + 1 if grade == "correct" else 0
+                    mistakes = previous_mistakes + (1 if grade in {"wrong", "partial"} else 0)
+                    beat_name = (
+                        "repair_complete" if repaired else
+                        "checkpoint_clear" if grade == "correct" else
+                        "repair_open"
+                    )
+                    mw._db.upsert_learning_quest_run(
+                        project_id=mw._project_id,
+                        lesson_id=lesson_base,
+                        beat=beat_name,
+                        checkpoint_index=checkpoint_index,
+                        correct_chain=correct_chain,
+                        best_chain=max(previous_best, correct_chain),
+                        mistakes=mistakes,
+                    )
+                if hasattr(mw._curriculum_view, "show_quest_feedback"):
+                    mw._curriculum_view.show_quest_feedback(
+                        grade,
+                        correct_chain=correct_chain,
+                        support_level=support_level,
+                        repaired=repaired,
+                    )
+            except Exception:
+                logger.exception("关卡反馈状态更新失败, 保留判分结果")
 
         if grade == "correct" and is_review and (award is None or award.inserted):
             self._complete_lesson_review(lesson_base)
@@ -810,6 +860,20 @@ class CurriculumController:
         if award is not None and award.inserted:
             self._advance_lesson_mastery(lesson_id, completed=True)
         self._persist_game_state(lesson_id, "archived")
+        if mw._db is not None and mw._project_id is not None:
+            try:
+                current_run = mw._db.get_learning_quest_run(mw._project_id, lesson_base) or {}
+                mw._db.upsert_learning_quest_run(
+                    project_id=mw._project_id,
+                    lesson_id=lesson_base,
+                    beat="lesson_complete",
+                    checkpoint_index=int(current_run.get("checkpoint_index") or 0),
+                    correct_chain=int(current_run.get("correct_chain") or 0),
+                    best_chain=int(current_run.get("best_chain") or 0),
+                    mistakes=int(current_run.get("mistakes") or 0),
+                )
+            except Exception:
+                logger.exception("关卡结算状态写入失败, 保留课程完成主流程")
         self._sync_game_states()
 
     def _persist_game_state(
@@ -972,8 +1036,20 @@ class CurriculumController:
                         "review_due_at": min(due_dates),
                     }
             mw._curriculum_view.set_game_states(list(states.values()))
+            self._sync_daily_quest()
         except Exception:
             logger.exception("同步闯关路线状态失败, 保留课程页")
+
+    def _sync_daily_quest(self) -> None:
+        mw = self._mw
+        if (
+            mw._db is None or not hasattr(mw._curriculum_view, "set_daily_quest")
+        ):
+            return
+        try:
+            mw._curriculum_view.set_daily_quest(mw._db.get_daily_quest_progress())
+        except Exception:
+            logger.exception("同步今日任务失败, 保留课程主流程")
 
     def _advance_lesson_mastery(self, lesson_id: str, *, completed: bool) -> None:
         """Advance concept mastery once for one newly persisted learning event."""

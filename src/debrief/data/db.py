@@ -35,6 +35,7 @@ _CURRENT_SCHEMA_TABLES = {
     "learning_event",
     "learning_progress",
     "learning_node_state",
+    "learning_quest_run",
 }
 _USER_KNOWLEDGE_V3_COLUMNS = {
     "parent_concept": "TEXT",
@@ -968,6 +969,24 @@ class DB:
             ).fetchall()
             return [dict(row) for row in rows]
 
+    def get_daily_quest_progress(self, day: str | date | None = None) -> dict:
+        quest_day = day.isoformat() if isinstance(day, date) else str(day or date.today().isoformat())[:10]
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT COUNT(*) AS completed FROM learning_event "
+                "WHERE meaningful = 1 AND substr(occurred_at, 1, 10) = ?",
+                (quest_day,),
+            ).fetchone()
+        completed = int(row["completed"] if row else 0)
+        progress = self.get_learning_progress(as_of=quest_day)
+        return {
+            "day": quest_day,
+            "completed": completed,
+            "target": 1,
+            "done": completed >= 1,
+            "current_streak": int(progress.get("current_streak") or 0),
+        }
+
     def upsert_learning_node_state(
         self,
         *,
@@ -1016,6 +1035,49 @@ class DB:
                 (int(project_id),),
             ).fetchall()
             return [dict(row) for row in rows]
+
+    def upsert_learning_quest_run(
+        self,
+        *,
+        project_id: int,
+        lesson_id: str,
+        beat: str,
+        checkpoint_index: int = 0,
+        correct_chain: int = 0,
+        best_chain: int = 0,
+        mistakes: int = 0,
+    ) -> dict:
+        lesson = (lesson_id or "").split("#", 1)[0].strip()
+        if not lesson:
+            raise ValueError("lesson_id is required")
+        chain = max(0, int(correct_chain))
+        best = max(chain, int(best_chain))
+        with self._lock:
+            self._conn.execute(
+                "INSERT INTO learning_quest_run "
+                "(project_id, lesson_id, beat, checkpoint_index, correct_chain, "
+                "best_chain, mistakes, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?) "
+                "ON CONFLICT(project_id, lesson_id) DO UPDATE SET "
+                "beat=excluded.beat, checkpoint_index=excluded.checkpoint_index, "
+                "correct_chain=excluded.correct_chain, "
+                "best_chain=MAX(learning_quest_run.best_chain, excluded.best_chain), "
+                "mistakes=excluded.mistakes, updated_at=excluded.updated_at",
+                (
+                    int(project_id), lesson, (beat or "story_intro").strip(),
+                    max(0, int(checkpoint_index)), chain, best,
+                    max(0, int(mistakes)), _now(),
+                ),
+            )
+        return self.get_learning_quest_run(project_id, lesson) or {}
+
+    def get_learning_quest_run(self, project_id: int, lesson_id: str) -> dict | None:
+        lesson = (lesson_id or "").split("#", 1)[0].strip()
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT * FROM learning_quest_run WHERE project_id = ? AND lesson_id = ?",
+                (int(project_id), lesson),
+            ).fetchone()
+            return dict(row) if row else None
 
     # ---------- exercise_attempt (v0.2) ----------
     def add_exercise_attempt(self, session_id: int | None, code: str, stdout: str,

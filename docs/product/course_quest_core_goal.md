@@ -39,3 +39,36 @@ quest. They are not competing primary workflows.
 - The course map appears before lesson content and names the recommended next quest.
 - Clicking a locked quest does not start lesson generation.
 - Full tests, a real packaged-app walkthrough, and an arm64 Mac build pass.
+
+## Complete Quest Loop Gate
+
+The course system is not considered delivered when it only shows XP, a streak,
+or lesson labels. A releasable build must visibly complete this loop:
+
+`course map -> story beat -> evidence checkpoint -> instant result -> repair or
+chain feedback -> lesson settlement -> map reveal -> restart recovery`
+
+The first implementation slice must include:
+
+1. A full-width scrollable route with large alternating nodes and one recommended quest.
+2. A project-derived opening beat before lesson content.
+3. Different one-shot animation states for correct, chain, repair, and completion.
+4. No automatic 720 ms jump that hides completion or steals the learner's choice.
+5. A persisted quest run containing checkpoint, chain, best chain, mistakes, and beat.
+6. Wrong answers opening a smaller repair route without lives, XP loss, or progress reset.
+7. Reduced-motion behavior and hidden-page timer suspension.
+
+This gate is informed by Duolingo's documented linear path, embedded stories and
+spaced practice, its character state-machine work, and its measured retention
+experiments around streak feedback. It also follows Duolingo's later product
+lesson that practice quality should be measured separately from raw XP grinding.
+
+Primary references:
+
+- https://blog.duolingo.com/new-duolingo-home-screen-design/
+- https://blog.duolingo.com/building-character/
+- https://blog.duolingo.com/world-character-visemes/
+- https://blog.duolingo.com/how-duolingo-streak-builds-habit/
+- https://blog.duolingo.com/improving-the-streak/
+- https://blog.duolingo.com/time-spent-learning-well/
+- https://blog.duolingo.com/duolingo-energy/

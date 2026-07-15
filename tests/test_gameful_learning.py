@@ -2,8 +2,11 @@ from debrief.engine.gameful_learning import (
     active_checkpoint_index,
     checkpoint_progress,
     current_quest_brief,
+    lesson_settlement_beat,
+    lesson_story_beat,
     micro_goal_for,
     normalize_presence,
+    quest_beat_for_grade,
     should_teacher_intervene,
     state_for_grade,
     teacher_expression_for,
@@ -50,6 +53,28 @@ def test_current_quest_brief_returns_none_when_course_is_complete() -> None:
 
     lessons = [LessonSpec(id="done", title="完成", status="completed")]
     assert current_quest_brief(lessons, {"done": {"state": "archived"}}) is None
+
+
+def test_quest_story_and_feedback_are_project_specific_and_low_penalty() -> None:
+    from debrief.engine.curriculum_planner import CodeRef, LessonSpec
+
+    lesson = LessonSpec(
+        id="async",
+        title="理解等待点",
+        concept_refs=["await"],
+        user_code_refs=[CodeRef(file="app.py", lines=[2])],
+    )
+    opening = lesson_story_beat(lesson, position=2, total=5)
+    repair = quest_beat_for_grade("wrong", support_level=2)
+    chain = quest_beat_for_grade("correct", correct_chain=3)
+    settlement = lesson_settlement_beat(lesson, xp=30)
+
+    assert opening.eyebrow == "MISSION 02 / 05"
+    assert "1 处项目证据" in opening.body and "await" in opening.body
+    assert repair.kind == "repair_open"
+    assert "不会" in repair.body and "清" not in repair.title
+    assert chain.kind == "correct_chain" and chain.duration_ms > 1000
+    assert settlement.kind == "lesson_complete" and "+30 XP" in settlement.body
 
 
 def test_grade_state_and_micro_goal_reduce_scope_after_repeated_misses() -> None:

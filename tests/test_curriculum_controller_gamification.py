@@ -15,6 +15,7 @@ class _DummyCurriculumView:
         self.awards: list[tuple[str, dict]] = []
         self.game_states: list[dict] = []
         self.teacher_events: list[tuple[str, str]] = []
+        self.quest_feedback: list[tuple[str, int, int, bool]] = []
         self.model_required: list[tuple[str, str]] = []
 
     def apply_grade(self, lesson_id: str, grade: str, feedback: str) -> None:
@@ -57,6 +58,16 @@ class _DummyCurriculumView:
 
     def show_teacher_event(self, event: str, message: str = "") -> None:
         self.teacher_events.append((event, message))
+
+    def show_quest_feedback(
+        self,
+        grade: str,
+        *,
+        correct_chain: int = 0,
+        support_level: int = 0,
+        repaired: bool = False,
+    ) -> None:
+        self.quest_feedback.append((grade, correct_chain, support_level, repaired))
 
     def show_lesson_model_required(self, lesson_id: str, message: str) -> None:
         self.model_required.append((lesson_id, message))
@@ -298,6 +309,11 @@ def test_curriculum_grade_uses_persisted_deduplicated_progress(monkeypatch, tmp_
         assert node is not None
         assert node["state"] == "verified"
         assert node["micro_goal"] == "解释为什么成立"
+        run = db.get_learning_quest_run(mw._project_id, "lesson-1")
+        assert run is not None
+        assert run["beat"] == "checkpoint_clear"
+        assert run["correct_chain"] == 1
+        assert mw._curriculum_view.quest_feedback == [("correct", 1, 0, False)]
     finally:
         widget.close()
         db.close()

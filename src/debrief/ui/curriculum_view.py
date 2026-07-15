@@ -8,18 +8,22 @@ from PySide6.QtCore import (
     QEasingCurve, QPointF, QRectF, QSize, Qt, QTimer, QVariantAnimation, Signal,
 )
 from PySide6.QtGui import (
-    QBrush, QColor, QFont, QFontMetrics, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap,
+    QBrush, QColor, QFont, QFontMetrics, QLinearGradient, QPainter, QPainterPath,
+    QPen, QPixmap,
 )
 from PySide6.QtWidgets import (
     QFrame, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QPushButton,
-    QSizePolicy, QSplitter, QVBoxLayout, QWidget,
+    QScrollArea, QSizePolicy, QSplitter, QStackedWidget, QVBoxLayout, QWidget,
 )
 
 from ..engine.curriculum_planner import Curriculum, LessonSpec
 from ..engine.gameful_learning import (
     checkpoint_progress,
     current_quest_brief,
+    lesson_settlement_beat,
+    lesson_story_beat,
     micro_goal_for,
+    quest_beat_for_grade,
     teacher_expression_for,
     teacher_motion_for,
 )
@@ -1513,6 +1517,349 @@ class _LessonPartHeader(QFrame):
         painter.end()
 
 
+class _QuestMapNode(QPushButton):
+    """One large, legible waypoint on the course map."""
+
+    lesson_requested = Signal(str)
+
+    def __init__(self, spec: LessonSpec, index: int, parent=None):
+        super().__init__("", parent)
+        self.spec = spec
+        self._index = index
+        self._state = (
+            "archived" if spec.status == "completed" else
+            "available" if spec.status == "current" else
+            "locked-risk"
+        )
+        self._active = False
+        self._phase = 0.0
+        self.setFixedSize(300, 104)
+        self.setFlat(True)
+        self.setStyleSheet("QPushButton { background: transparent; border: none; }")
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self.clicked.connect(lambda _checked=False: self.lesson_requested.emit(self.spec.id))
+        self.setAccessibleName(f"第 {index + 1} 关: {spec.title}")
+        self._sync_accessibility()
+
+    def set_game_state(self, state: str) -> None:
+        self._state = state if state in _NODE_STATE_STYLE else "available"
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._sync_accessibility()
+        self.update()
+
+    def set_active(self, active: bool) -> None:
+        self._active = bool(active)
+        self.update()
+
+    def set_visual_phase(self, phase: float) -> None:
+        self._phase = float(phase or 0.0) % 1.0
+        self.update()
+
+    def _sync_accessibility(self) -> None:
+        state_label = _NODE_STATE_STYLE.get(self._state, _NODE_STATE_STYLE["available"])[0]
+        self.setAccessibleDescription(f"{state_label}; {_lesson_meta(self.spec)}")
+
+    def anchor(self) -> QPointF:
+        return QPointF(self.x() + 45.0, self.y() + 52.0)
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        state_label, state_code, tone = _NODE_STATE_STYLE.get(
+            self._state, _NODE_STATE_STYLE["available"],
+        )
+        locked = self._state == "locked-risk"
+        archived = self._state == "archived"
+        active = self._active or self._state in {
+            "available", "observing", "predicting", "validating", "repairing", "review_due",
+        }
+        center = QPointF(45.0, 52.0)
+        pulse = 0.0 if theme.reduce_motion_enabled() else (math.sin(self._phase * math.tau) + 1.0) * 0.5
+
+        if active and not locked:
+            signal = QLinearGradient(QPointF(12, 18), QPointF(78, 82))
+            signal.setColorAt(0.0, QColor(0, 0, 0, 0))
+            signal.setColorAt(0.46, QColor(tone + "24"))
+            signal.setColorAt(0.54, QColor(tone + "38"))
+            signal.setColorAt(1.0, QColor(0, 0, 0, 0))
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QBrush(signal))
+            extent = 64.0 + pulse * 6.0
+            painter.drawRect(QRectF(center.x() - extent / 2, center.y() - extent / 2, extent, extent))
+
+        painter.setBrush(QColor(9, 12, 13, 238))
+        painter.setPen(QPen(QColor(tone if not locked else "#596065"), 1.4 if active else 0.8))
+        painter.drawRect(QRectF(center.x() - 24, center.y() - 24, 48, 48))
+        painter.setBrush(QColor(tone if not locked else "#596065"))
+        painter.setPen(Qt.PenStyle.NoPen)
+        if archived:
+            painter.drawRect(QRectF(center.x() - 7, center.y() - 7, 14, 14))
+            painter.setBrush(QColor(9, 12, 13))
+            painter.drawRect(QRectF(center.x() - 3, center.y() - 3, 6, 6))
+        elif locked:
+            painter.drawRect(QRectF(center.x() - 4, center.y() - 1, 8, 7))
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.setPen(QPen(QColor("#596065"), 1.4))
+            painter.drawLine(QPointF(center.x() - 5, center.y() - 1), QPointF(center.x() - 5, center.y() - 7))
+            painter.drawLine(QPointF(center.x() - 5, center.y() - 7), QPointF(center.x() + 5, center.y() - 7))
+            painter.drawLine(QPointF(center.x() + 5, center.y() - 7), QPointF(center.x() + 5, center.y() - 1))
+        else:
+            size = 9.0 + pulse * 2.0
+            painter.drawRect(QRectF(center.x() - size / 2, center.y() - size / 2, size, size))
+
+        painter.setFont(QFont(theme.FONT_MONO, 9, QFont.Weight.DemiBold))
+        painter.setPen(QColor(tone if not locked else theme.FG_FAINT))
+        painter.drawText(QRectF(84, 11, 190, 18), Qt.AlignmentFlag.AlignLeft, f"{self._index + 1:02d}  {state_code}")
+        painter.setFont(QFont(theme.FONT_UI, 15, QFont.Weight.DemiBold))
+        painter.setPen(QColor(theme.FG if not locked else "#737A7E"))
+        title = QFontMetrics(painter.font()).elidedText(
+            self.spec.title, Qt.TextElideMode.ElideRight, 202,
+        )
+        painter.drawText(QRectF(84, 32, 205, 28), Qt.AlignmentFlag.AlignVCenter, title)
+        painter.setFont(QFont(theme.FONT_UI, 10))
+        painter.setPen(QColor(theme.FG_DIM if not locked else theme.FG_FAINT))
+        painter.drawText(QRectF(84, 66, 205, 20), Qt.AlignmentFlag.AlignLeft, state_label)
+        if self.hasFocus():
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.setPen(QPen(QColor(theme.FOCUS_RING), 1.0))
+            painter.drawRect(QRectF(self.rect()).adjusted(1, 1, -1, -1))
+        painter.end()
+
+class _CourseQuestMap(QWidget):
+    """A scrollable course route: one clear path, large nodes, restrained motion."""
+
+    lesson_clicked = Signal(str)
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._lessons: list[LessonSpec] = []
+        self._nodes: dict[str, _QuestMapNode] = {}
+        self._states: dict[str, dict] = {}
+        self._active_lesson_id: str | None = None
+        self._daily_quest = {"completed": 0, "target": 1, "done": False, "current_streak": 0}
+        self._phase = 0.0
+        self.setMinimumWidth(760)
+        self.setAccessibleName("课程闯关主路线")
+        self.setStyleSheet("background: transparent; border: none;")
+
+    def set_lessons(self, lessons: list[LessonSpec]) -> None:
+        for node in self._nodes.values():
+            node.deleteLater()
+        self._lessons = list(lessons)
+        self._nodes = {}
+        for index, spec in enumerate(self._lessons):
+            node = _QuestMapNode(spec, index, self)
+            node.lesson_requested.connect(self.lesson_clicked)
+            state = self._states.get(spec.id)
+            if state:
+                node.set_game_state(str(state.get("state") or "available"))
+            node.show()
+            self._nodes[spec.id] = node
+        self.setMinimumHeight(max(640, 220 + len(self._lessons) * 154))
+        self._layout_nodes()
+        self.update()
+
+    def set_states(self, states: dict[str, dict]) -> None:
+        self._states = {key: dict(value) for key, value in states.items()}
+        for lesson_id, node in self._nodes.items():
+            row = self._states.get(lesson_id)
+            if row:
+                node.set_game_state(str(row.get("state") or "available"))
+        self.update()
+
+    def set_active_lesson(self, lesson_id: str | None) -> None:
+        self._active_lesson_id = lesson_id
+        for key, node in self._nodes.items():
+            node.set_active(key == lesson_id)
+
+    def set_daily_quest(self, progress: dict) -> None:
+        self._daily_quest = {
+            "completed": max(0, int(progress.get("completed") or 0)),
+            "target": max(1, int(progress.get("target") or 1)),
+            "done": bool(progress.get("done")),
+            "current_streak": max(0, int(progress.get("current_streak") or 0)),
+        }
+        self.update()
+
+    def set_visual_phase(self, phase: float) -> None:
+        self._phase = float(phase or 0.0) % 1.0
+        for node in self._nodes.values():
+            node.set_visual_phase(self._phase)
+        self.update()
+
+    def resizeEvent(self, event):  # noqa: N802 - Qt override
+        self._layout_nodes()
+        super().resizeEvent(event)
+
+    def _layout_nodes(self) -> None:
+        width = max(self.width(), self.minimumWidth())
+        left = max(72, int(width * 0.20) - 45)
+        right = min(width - 330, int(width * 0.62) - 45)
+        for index, node in enumerate(self._nodes.values()):
+            x = left if index % 2 == 0 else right
+            node.move(max(24, x), 152 + index * 154)
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect())
+        field = QLinearGradient(QPointF(rect.left(), 0), QPointF(rect.right(), 220))
+        field.setColorAt(0.0, QColor(0, 0, 0, 0))
+        field.setColorAt(0.48, QColor(84, 129, 145, 10))
+        field.setColorAt(1.0, QColor(0, 0, 0, 0))
+        painter.fillRect(QRectF(0, 0, rect.width(), 240), QBrush(field))
+
+        _draw_pixel_text(painter, QPointF(54, 43), "PROJECT ROUTE", scale=2, color=QColor(232, 242, 246, 220))
+        painter.setFont(QFont(theme.FONT_UI, 13))
+        painter.setPen(QColor(theme.FG_DIM))
+        painter.drawText(QRectF(54, 78, rect.width() - 108, 48), Qt.TextWordWrap, "每一关修复一段真实项目记忆。错误会生成修复支线，不会清空进度。")
+
+        daily = self._daily_quest
+        daily_left = max(420.0, rect.width() - 360.0)
+        painter.setFont(QFont(theme.FONT_MONO, 9, QFont.Weight.DemiBold))
+        painter.setPen(QColor(159, 194, 207, 150))
+        painter.drawText(
+            QRectF(daily_left, 42, 300, 20),
+            Qt.AlignmentFlag.AlignRight,
+            f"TODAY  {min(daily['completed'], daily['target'])}/{daily['target']}   ·   {daily['current_streak']} DAY STREAK",
+        )
+        track = QRectF(daily_left + 80, 75, 220, 2)
+        painter.fillRect(track, QColor(255, 255, 255, 20))
+        ratio = min(1.0, daily["completed"] / daily["target"])
+        painter.fillRect(QRectF(track.left(), track.top(), track.width() * ratio, track.height()), QColor(124, 200, 226, 180))
+
+        nodes = list(self._nodes.values())
+        for index in range(len(nodes) - 1):
+            start = nodes[index].anchor()
+            end = nodes[index + 1].anchor()
+            path = QPainterPath(start)
+            bend = (end.y() - start.y()) * 0.52
+            path.cubicTo(
+                QPointF(start.x(), start.y() + bend),
+                QPointF(end.x(), end.y() - bend),
+                end,
+            )
+            next_state = self._states.get(nodes[index + 1].spec.id, {}).get("state", "locked-risk")
+            unlocked = next_state != "locked-risk"
+            gradient = QLinearGradient(start, end)
+            gradient.setColorAt(0.0, QColor(135, 202, 224, 120 if unlocked else 35))
+            gradient.setColorAt(0.55, QColor(235, 246, 250, 76 if unlocked else 22))
+            gradient.setColorAt(1.0, QColor(105, 169, 197, 96 if unlocked else 28))
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.setPen(QPen(QBrush(gradient), 1.35 if unlocked else 0.75))
+            painter.drawPath(path)
+            if unlocked and not theme.reduce_motion_enabled():
+                point = path.pointAtPercent((self._phase + index * 0.17) % 1.0)
+                painter.setPen(Qt.PenStyle.NoPen)
+                painter.setBrush(QColor(211, 241, 251, 180))
+                painter.drawRect(QRectF(point.x() - 2.0, point.y() - 2.0, 4.0, 4.0))
+
+        previous_part = None
+        for node in nodes:
+            part = max(1, int(node.spec.part or 1))
+            if part == previous_part:
+                continue
+            previous_part = part
+            y = node.y() - 20
+            painter.setFont(QFont(theme.FONT_MONO, 9, QFont.Weight.DemiBold))
+            painter.setPen(QColor(193, 214, 222, 96))
+            painter.drawText(QRectF(54, y, 120, 18), Qt.AlignmentFlag.AlignLeft, f"CHAPTER {part:02d}")
+        painter.end()
+
+
+class _QuestBeatOverlay(QWidget):
+    """One-shot feedback layer; no idle timer and no blocking interaction."""
+
+    dismissed = Signal()
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._beat = None
+        self._teacher_id = "mira"
+        self._portrait = QPixmap()
+        self._progress = 0.0
+        self._animation = QVariantAnimation(self)
+        self._animation.setEasingCurve(QEasingCurve.Type.InOutCubic)
+        self._animation.valueChanged.connect(self._set_progress)
+        self._animation.finished.connect(self._finish)
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, False)
+        self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.hide()
+
+    def play(self, beat, teacher_id: str) -> None:
+        self._beat = beat
+        self._teacher_id = get_teacher(teacher_id).id
+        self._portrait = QPixmap(str(teacher_asset_path(self._teacher_id)))
+        self.setAccessibleName(beat.title)
+        self.setAccessibleDescription(beat.body)
+        self.raise_()
+        self.show()
+        self._animation.stop()
+        duration = 80 if theme.reduce_motion_enabled() else max(700, int(beat.duration_ms))
+        self._animation.setDuration(duration)
+        self._animation.setStartValue(0.0)
+        self._animation.setEndValue(1.0)
+        self._animation.start()
+
+    def _set_progress(self, value) -> None:
+        self._progress = float(value or 0.0)
+        self.update()
+
+    def _finish(self) -> None:
+        self.hide()
+        self.dismissed.emit()
+
+    def mousePressEvent(self, event):  # noqa: N802 - Qt override
+        self._animation.stop()
+        self._finish()
+        event.accept()
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        if self._beat is None:
+            return
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        p = self._progress
+        fade = min(1.0, p / 0.16) * min(1.0, (1.0 - p) / 0.16)
+        fade = max(0.0, min(1.0, fade))
+        painter.fillRect(self.rect(), QColor(2, 4, 5, int(176 * fade)))
+        width = min(760.0, self.width() - 80.0)
+        panel = QRectF((self.width() - width) / 2, self.height() * 0.28, width, 250)
+        lift = (1.0 - min(1.0, p / 0.32)) * 24.0
+        panel.translate(0, lift)
+        field = QLinearGradient(panel.topLeft(), panel.bottomRight())
+        field.setColorAt(0.0, QColor(13, 18, 20, int(244 * fade)))
+        field.setColorAt(0.55, QColor(17, 23, 25, int(238 * fade)))
+        field.setColorAt(1.0, QColor(7, 10, 11, int(246 * fade)))
+        painter.setBrush(QBrush(field))
+        painter.setPen(QPen(QColor(161, 211, 229, int(85 * fade)), 0.9))
+        painter.drawRect(panel)
+        portrait_rect = QRectF(panel.left() + 24, panel.top() + 24, 150, 202)
+        if not self._portrait.isNull():
+            source = QRectF(self._portrait.rect())
+            painter.setOpacity(fade)
+            painter.drawPixmap(portrait_rect, self._portrait, source)
+            painter.setOpacity(1.0)
+        text_left = panel.left() + 198
+        painter.setFont(QFont(theme.FONT_MONO, 10, QFont.Weight.DemiBold))
+        painter.setPen(QColor(128, 205, 235, int(220 * fade)))
+        painter.drawText(QRectF(text_left, panel.top() + 34, width - 232, 24), self._beat.eyebrow)
+        painter.setFont(QFont(theme.FONT_UI, 25, QFont.Weight.Bold))
+        painter.setPen(QColor(245, 248, 250, int(250 * fade)))
+        painter.drawText(QRectF(text_left, panel.top() + 72, width - 232, 44), self._beat.title)
+        painter.setFont(QFont(theme.FONT_UI, 14))
+        painter.setPen(QColor(193, 204, 207, int(235 * fade)))
+        painter.drawText(
+            QRectF(text_left, panel.top() + 128, width - 238, 72),
+            Qt.TextFlag.TextWordWrap, self._beat.body,
+        )
+        line_x = panel.left() + width * min(1.0, p / 0.72)
+        painter.setPen(QPen(QColor(126, 203, 230, int(145 * fade)), 1.2))
+        painter.drawLine(QPointF(panel.left() + 198, panel.bottom() - 27), QPointF(line_x, panel.bottom() - 27))
+        painter.end()
+
+
 class _LessonListItem(QListWidgetItem):
     def __init__(self, spec: LessonSpec, index: int):
         super().__init__()
@@ -2360,6 +2707,7 @@ class CurriculumView(QWidget):
         self._lesson_error_route: _LessonRepairRoute | None = None
         self._model_setup_required = False
         self._celebrated_parts: set[int] = set()
+        self._pending_map_return = False
         self._phase = 0.0
         self._timer = QTimer(self)
         self._timer.setInterval(132)
@@ -2392,7 +2740,13 @@ class CurriculumView(QWidget):
             self._sidebar_state_field._live_queue.set_animation_phase(self._phase)
         for row in self._lesson_rows.values():
             row.set_visual_phase(self._phase)
+        self._quest_map.set_visual_phase(self._phase)
         self.update()
+
+    def resizeEvent(self, event):  # noqa: N802 - Qt override
+        if hasattr(self, "_beat_overlay"):
+            self._beat_overlay.setGeometry(self.rect())
+        super().resizeEvent(event)
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
         painter = QPainter(self)
@@ -2561,7 +2915,47 @@ class CurriculumView(QWidget):
 
         outer.addWidget(top_wrap)
 
-        # 主体: 左 sidebar + 右 lesson page
+        self._body_stack = QStackedWidget()
+        self._body_stack.setStyleSheet("QStackedWidget { background: transparent; border: none; }")
+
+        self._map_scroll = QScrollArea()
+        self._map_scroll.setAccessibleName("课程闯关路线")
+        self._map_scroll.setWidgetResizable(True)
+        self._map_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self._map_scroll.setStyleSheet(
+            "QScrollArea { background: transparent; border: none; }"
+            "QScrollArea > QWidget > QWidget { background: transparent; }"
+            "QScrollBar:vertical { background: transparent; width: 5px; margin: 18px 2px; }"
+            "QScrollBar::handle:vertical { background: rgba(166,211,227,24); min-height: 44px; }"
+            "QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0px; }"
+        )
+        self._quest_map = _CourseQuestMap()
+        self._quest_map.lesson_clicked.connect(self._open_lesson)
+        self._map_scroll.setWidget(self._quest_map)
+        self._body_stack.addWidget(self._map_scroll)
+
+        lesson_shell = QFrame()
+        lesson_shell.setStyleSheet("background: transparent; border: none;")
+        lesson_layout = QVBoxLayout(lesson_shell)
+        lesson_layout.setContentsMargins(0, 0, 0, 0)
+        lesson_layout.setSpacing(0)
+        lesson_commands = QHBoxLayout()
+        lesson_commands.setContentsMargins(24, 10, 24, 10)
+        self._map_btn = QPushButton("←  返回课程路线")
+        self._map_btn.setAccessibleName("返回课程路线")
+        self._map_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._map_btn.setStyleSheet(
+            f"QPushButton {{ color: {theme.FG}; background: transparent; border: none; "
+            "padding: 7px 3px; font-size: 13px; font-weight: 700; text-align: left; }"
+            f"QPushButton:hover {{ color: {theme.ACCENT}; }}"
+            f"QPushButton:focus {{ border-bottom: 1px solid {theme.FOCUS_RING}; }}"
+        )
+        self._map_btn.clicked.connect(self.show_course_map)
+        lesson_commands.addWidget(self._map_btn)
+        lesson_commands.addStretch(1)
+        lesson_layout.addLayout(lesson_commands)
+
+        # 关卡内部保留证据导航 + 学习页，地图不再挤在这一列里。
         self._splitter = QSplitter(Qt.Orientation.Horizontal)
         self._splitter.setHandleWidth(1)
         self._splitter.setStyleSheet(
@@ -2604,7 +2998,13 @@ class CurriculumView(QWidget):
         self._splitter.setStretchFactor(1, 3)
         self._splitter.setSizes([460, 820])
         self._splitter.setChildrenCollapsible(False)
-        outer.addWidget(self._splitter, 1)
+        lesson_layout.addWidget(self._splitter, 1)
+        self._body_stack.addWidget(lesson_shell)
+        self._body_stack.setCurrentWidget(lesson_shell)
+        outer.addWidget(self._body_stack, 1)
+
+        self._beat_overlay = _QuestBeatOverlay(self)
+        self._beat_overlay.dismissed.connect(self._on_beat_dismissed)
 
         # 默认空状态
         self._set_sidebar_state(
@@ -2816,8 +3216,11 @@ class CurriculumView(QWidget):
         }
         self.set_project_context(curr.project_path)
         self._refresh_sidebar()
+        self._quest_map.set_lessons(curr.skeleton)
+        self._quest_map.set_states(self._game_states)
         if replacing_course or not self._active_lesson_id:
             self._show_course_brief()
+            self.show_course_map()
         self._regen_btn.setEnabled(True)
         # Step 2h.A: 首次进课程页弹引导蒙层
         self._maybe_show_onboarding()
@@ -2831,6 +3234,7 @@ class CurriculumView(QWidget):
         if next_states == self._game_states:
             return
         self._game_states = next_states
+        self._quest_map.set_states(self._game_states)
         for lesson_id, row in self._lesson_rows.items():
             state = self._game_states.get(lesson_id)
             if state:
@@ -2852,6 +3256,7 @@ class CurriculumView(QWidget):
     def update_game_state(self, lesson_id: str, state: dict) -> None:
         base = lesson_id.split("#", 1)[0]
         self._game_states[base] = dict(state)
+        self._quest_map.set_states(self._game_states)
         row = self._lesson_rows.get(base)
         if row:
             row.set_game_state(
@@ -2889,8 +3294,40 @@ class CurriculumView(QWidget):
         self._teacher_cue.set_teacher(teacher_id)
         self._teacher_cue.play_event(event, message)
 
+    def show_quest_feedback(
+        self,
+        grade: str,
+        *,
+        correct_chain: int = 0,
+        support_level: int = 0,
+        repaired: bool = False,
+    ) -> None:
+        teacher_id = str(self._config.get("teacher_id", "mira")) if self._config else "mira"
+        beat = quest_beat_for_grade(
+            grade,
+            correct_chain=correct_chain,
+            support_level=support_level,
+            repaired=repaired,
+        )
+        self._beat_overlay.setGeometry(self.rect())
+        self._beat_overlay.play(beat, teacher_id)
+
+    def show_course_map(self) -> None:
+        self._pending_map_return = False
+        self._body_stack.setCurrentWidget(self._map_scroll)
+        self._active_lesson_id = None
+        self._quest_map.set_active_lesson(None)
+        self._show_course_brief()
+
+    def _on_beat_dismissed(self) -> None:
+        if self._pending_map_return:
+            self.show_course_map()
+
     def set_teacher(self, teacher_id: str) -> None:
         self._teacher_cue.set_teacher(teacher_id)
+
+    def set_daily_quest(self, progress: dict) -> None:
+        self._quest_map.set_daily_quest(progress)
 
     def _maybe_show_onboarding(self) -> None:
         from .onboarding_overlay import has_seen, OnboardingOverlay
@@ -3030,6 +3467,7 @@ class CurriculumView(QWidget):
             return
         self._model_setup_required = False
         self._regen_btn.setEnabled(True)
+        self._body_stack.setCurrentIndex(1)
         # 把当前 lesson 在 sidebar 上选中
         for i in range(self._sidebar.count()):
             item = self._sidebar.item(i)
@@ -3143,11 +3581,22 @@ class CurriculumView(QWidget):
             return
         game_state = str(self._game_states.get(lesson_id, {}).get("state") or "available")
         if game_state == "locked-risk":
-            self._show_course_brief(
-                f"「{spec.title}」将在前一关完成后解锁。请先完成当前高亮关卡。"
-            )
+            message = f"「{spec.title}」将在前一关完成后解锁。先完成当前高亮关卡。"
+            self._show_course_brief(message)
+            self.show_teacher_event("lesson_opened", message)
             return
         self._set_active_lesson(lesson_id)
+        self._body_stack.setCurrentIndex(1)
+        position = next(
+            (index + 1 for index, item in enumerate(self._curriculum.skeleton) if item.id == lesson_id),
+            1,
+        )
+        teacher_id = str(self._config.get("teacher_id", "mira")) if self._config else "mira"
+        self._beat_overlay.setGeometry(self.rect())
+        self._beat_overlay.play(
+            lesson_story_beat(spec, position=position, total=len(self._curriculum.skeleton)),
+            teacher_id,
+        )
         # 缓存内容先立即显示，再通知 controller 恢复持久状态和导师事件。
         if lesson_id in self._curriculum.details:
             self.show_lesson(lesson_id)
@@ -3157,6 +3606,7 @@ class CurriculumView(QWidget):
 
     def _set_active_lesson(self, lesson_id: str | None) -> None:
         self._active_lesson_id = lesson_id
+        self._quest_map.set_active_lesson(lesson_id)
         for lid, row in self._lesson_rows.items():
             row.set_active(lid == lesson_id)
 
@@ -3220,10 +3670,18 @@ class CurriculumView(QWidget):
         ):
             self._celebrated_parts.add(part)
             self.part_completed.emit(part)
-        # 自动跳下一课 (如果有)
-        if next_spec:
-            delay = 120 if theme.reduce_motion_enabled() else 720
-            QTimer.singleShot(delay, lambda lesson_id=next_spec.id: self._open_lesson(lesson_id))
+        # 结算必须被看见；结束后回到地图，由用户主动进入已经解锁的下一关。
+        teacher_id = str(self._config.get("teacher_id", "mira")) if self._config else "mira"
+        self._pending_map_return = True
+        self._beat_overlay.setGeometry(self.rect())
+        self._beat_overlay.play(
+            lesson_settlement_beat(
+                completed_spec,
+                xp=30,
+                course_complete=course_complete,
+            ),
+            teacher_id,
+        )
 
     def _find_spec(self, lesson_id: str) -> LessonSpec | None:
         if not self._curriculum:
