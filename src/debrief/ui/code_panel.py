@@ -5,14 +5,15 @@ import ast
 import math
 from pathlib import Path
 
-from PySide6.QtCore import QItemSelectionModel, QModelIndex, QPointF, QRectF, QSize, QSortFilterProxyModel, Qt, QTimer, Signal
+from PySide6.QtCore import QItemSelectionModel, QModelIndex, QPointF, QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import (
     QBrush, QColor, QFont, QFontMetrics, QLinearGradient, QPainter, QPen,
-    QSyntaxHighlighter, QTextBlockFormat, QTextCharFormat, QTextCursor, QTextFormat,
+    QStandardItem, QStandardItemModel, QSyntaxHighlighter, QTextBlockFormat,
+    QTextCharFormat, QTextCursor, QTextFormat,
 )
 from PySide6.QtWidgets import (
-    QFileSystemModel, QFrame, QHBoxLayout, QLabel, QPlainTextEdit, QSizePolicy, QSplitter,
-    QStyle, QStyledItemDelegate, QStyleOptionViewItem, QTreeView, QVBoxLayout, QWidget,
+    QFrame, QHBoxLayout, QLabel, QPlainTextEdit, QSizePolicy, QSplitter, QStyle,
+    QStyledItemDelegate, QStyleOptionViewItem, QTreeView, QVBoxLayout, QWidget,
 )
 
 from pygments import lex
@@ -1103,24 +1104,109 @@ _SKIP_TREE_DIRS = {
 }
 
 
-class _PyOnlyProxy(QSortFilterProxyModel):
-    """只显示 .py 文件 + 含 .py 的子目录, 排除常见噪音目录。"""
-    def __init__(self, fs_model: QFileSystemModel, root: Path):
-        super().__init__()
-        self.setSourceModel(fs_model)
-        self._fs = fs_model
-        self._root = root
+_TREE_PATH_ROLE = int(Qt.ItemDataRole.UserRole) + 1
+_TREE_KIND_ROLE = int(Qt.ItemDataRole.UserRole) + 2
+_TREE_LOADED_ROLE = int(Qt.ItemDataRole.UserRole) + 3
+_TREE_PLACEHOLDER_ROLE = int(Qt.ItemDataRole.UserRole) + 4
 
-    def filterAcceptsRow(self, source_row: int, source_parent: QModelIndex) -> bool:
-        src_index = self._fs.index(source_row, 0, source_parent)
-        name = self._fs.fileName(src_index)
-        if self._fs.isDir(src_index):
-            if name in _SKIP_TREE_DIRS:
-                return False
-            if name.endswith(".egg-info"):
-                return False
-            return True
-        return name.endswith(".py")
+
+class _StablePythonTreeModel(QStandardItemModel):
+    """Lazy Python tree without QFileSystemModel's background row mutations."""
+
+    def __init__(self, root: Path, parent=None):
+        super().__init__(parent)
+        self._root = root
+        self._root_loaded = False
+        self.setHorizontalHeaderLabels(["代码证据"])
+        self.populate(QModelIndex())
+
+    def populate(self, index: QModelIndex) -> None:
+        item = self.itemFromIndex(index) if index.isValid() else self.invisibleRootItem()
+        if index.isValid():
+            if bool(item.data(_TREE_LOADED_ROLE)):
+                return
+            directory = Path(str(item.data(_TREE_PATH_ROLE) or ""))
+        else:
+            if self._root_loaded:
+                return
+            directory = self._root
+
+        item.removeRows(0, item.rowCount())
+        for path, is_dir in self._entries(directory):
+            child = QStandardItem(path.name)
+            child.setEditable(False)
+            child.setData(str(path), _TREE_PATH_ROLE)
+            child.setData("dir" if is_dir else "file", _TREE_KIND_ROLE)
+            child.setData(False, _TREE_LOADED_ROLE)
+            child.setData(
+                f"代码目录 {path.name}" if is_dir else f"Python 代码证据 {path.name}",
+                Qt.ItemDataRole.AccessibleTextRole,
+            )
+            child.setData(
+                str(path.relative_to(self._root)),
+                Qt.ItemDataRole.AccessibleDescriptionRole,
+            )
+            if is_dir:
+                placeholder = QStandardItem("")
+                placeholder.setData(True, _TREE_PLACEHOLDER_ROLE)
+                child.appendRow(placeholder)
+            item.appendRow(child)
+
+        if index.isValid():
+            item.setData(True, _TREE_LOADED_ROLE)
+        else:
+            self._root_loaded = True
+
+    def ensure_path(self, path: Path) -> QModelIndex:
+        try:
+            parts = path.relative_to(self._root).parts
+        except ValueError:
+            return QModelIndex()
+        parent = self.invisibleRootItem()
+        current = self._root
+        found = QModelIndex()
+        for part in parts:
+            current /= part
+            child = next(
+                (
+                    parent.child(row)
+                    for row in range(parent.rowCount())
+                    if parent.child(row).data(_TREE_PATH_ROLE) == str(current)
+                ),
+                None,
+            )
+            if child is None:
+                return QModelIndex()
+            found = child.index()
+            if child.data(_TREE_KIND_ROLE) == "dir":
+                self.populate(found)
+                parent = child
+        return found
+
+    def file_path(self, index: QModelIndex) -> Path | None:
+        value = index.data(_TREE_PATH_ROLE)
+        return Path(str(value)) if value else None
+
+    @staticmethod
+    def _entries(directory: Path) -> list[tuple[Path, bool]]:
+        rows: list[tuple[Path, bool]] = []
+        try:
+            children = list(directory.iterdir())
+        except OSError:
+            return rows
+        for child in children:
+            try:
+                if child.is_symlink():
+                    continue
+                if child.is_dir():
+                    if child.name in _SKIP_TREE_DIRS or child.name.endswith(".egg-info"):
+                        continue
+                    rows.append((child, True))
+                elif child.is_file() and child.suffix.lower() == ".py":
+                    rows.append((child, False))
+            except OSError:
+                continue
+        return sorted(rows, key=lambda row: (not row[1], row[0].name.casefold()))
 
 
 class _FileEvidenceTreeDelegate(QStyledItemDelegate):
@@ -1957,6 +2043,8 @@ class CodePanel(QWidget):
             "QTreeView::branch { background: transparent; image: none; border: none; }"
         )
         self._tree.setItemDelegate(_FileEvidenceTreeDelegate(self._tree))
+        self._tree.clicked.connect(self._on_tree_clicked)
+        self._tree.expanded.connect(self._on_tree_expanded)
         self._tree_shell = _FileEvidenceIndexShell(self._tree)
 
         self._code = CodeView()
@@ -1978,8 +2066,8 @@ class CodePanel(QWidget):
 
         self._project_root: Path | None = None
         self._current_file: Path | None = None
-        self._fs_model: QFileSystemModel | None = None
-        self._proxy: _PyOnlyProxy | None = None
+        self._tree_model: _StablePythonTreeModel | None = None
+        self._retired_tree_models: list[_StablePythonTreeModel] = []
         self._show_evidence_intake(
             "等待代码证据接入",
             "打开项目后，debrief 会把 Python 文件里的行级证据接成复盘路线，再沉淀理解线索和练习固化。",
@@ -2173,27 +2261,12 @@ class CodePanel(QWidget):
 
     def set_project(self, root: Path) -> None:
         self._project_root = root
-        self._fs_model = QFileSystemModel(self)
-        self._fs_model.setRootPath(str(root))
-        self._fs_model.setNameFilters(["*.py"])
-        self._fs_model.setNameFilterDisables(False)
-        # 让文件夹排在文件前面
-        from PySide6.QtCore import QDir
-        self._fs_model.setFilter(
-            QDir.Filter.AllDirs | QDir.Filter.Files | QDir.Filter.NoDotAndDotDot
-        )
-        self._proxy = _PyOnlyProxy(self._fs_model, root)
-        # SortFilterProxy 默认按文字字典序; QFileSystemModel 还有自己的 DirsFirst
-        self._proxy.setDynamicSortFilter(True)
-        self._tree.setModel(self._proxy)
+        if self._tree_model is not None:
+            # Keep old indexes alive while macOS retires its native AX cache.
+            self._retired_tree_models.append(self._tree_model)
+        self._tree_model = _StablePythonTreeModel(root, self)
+        self._tree.setModel(self._tree_model)
         self._tree.setSortingEnabled(False)
-        src_root_idx = self._fs_model.index(str(root))
-        proxy_root_idx = self._proxy.mapFromSource(src_root_idx)
-        self._tree.setRootIndex(proxy_root_idx)
-        # 只显示第一列
-        for col in range(1, self._fs_model.columnCount()):
-            self._tree.setColumnHidden(col, True)
-        self._tree.clicked.connect(self._on_tree_clicked)
         # 自动打开第一个 .py
         first = self._find_first_py(root)
         if first:
@@ -2210,16 +2283,34 @@ class CodePanel(QWidget):
     def project_root(self) -> Path | None:
         return self._project_root
 
+    def clear_project(self) -> None:
+        if self._tree_model is not None:
+            self._retired_tree_models.append(self._tree_model)
+        self._tree_model = None
+        self._tree.setModel(None)
+        self._project_root = None
+        self._current_file = None
+        self._header_evidence.hide()
+        self._splitter.hide()
+        self._show_evidence_intake(
+            "等待代码证据接入",
+            "重新扫描完成后，进入代码证据页会按需建立新的 Python 文件索引。",
+        )
+
     def _find_first_py(self, root: Path) -> Path | None:
         from ..engine.project_scanner import first_python_file
         return first_python_file(root)
 
-    def _on_tree_clicked(self, proxy_idx: QModelIndex):
-        if not self._proxy or not self._fs_model:
+    def _on_tree_expanded(self, index: QModelIndex) -> None:
+        if self._tree_model is None:
             return
-        src_idx = self._proxy.mapToSource(proxy_idx)
-        path = Path(self._fs_model.filePath(src_idx))
-        if path.is_file() and path.suffix == ".py":
+        self._tree_model.populate(index)
+
+    def _on_tree_clicked(self, index: QModelIndex):
+        if self._tree_model is None:
+            return
+        path = self._tree_model.file_path(index)
+        if path is not None and index.data(_TREE_KIND_ROLE) == "file":
             self.open_file(path)
 
     def open_file(self, path: Path) -> None:
@@ -2249,20 +2340,23 @@ class CodePanel(QWidget):
         self.line_focused.emit(rel, 1, self._code.get_line_text(1))
 
     def _select_tree_path(self, path: Path) -> None:
-        if not self._proxy or not self._fs_model:
+        if self._tree_model is None:
             return
-        src_idx = self._fs_model.index(str(path))
-        proxy_idx = self._proxy.mapFromSource(src_idx)
-        if not proxy_idx.isValid():
+        index = self._tree_model.ensure_path(path)
+        if not index.isValid():
             return
-        self._tree.setCurrentIndex(proxy_idx)
+        parent = index.parent()
+        while parent.isValid():
+            self._tree.expand(parent)
+            parent = parent.parent()
+        self._tree.setCurrentIndex(index)
         selection = self._tree.selectionModel()
         if selection is not None:
             selection.select(
-                proxy_idx,
+                index,
                 QItemSelectionModel.SelectionFlag.ClearAndSelect | QItemSelectionModel.SelectionFlag.Rows,
             )
-        self._tree.scrollTo(proxy_idx, QTreeView.ScrollHint.PositionAtCenter)
+        self._tree.scrollTo(index, QTreeView.ScrollHint.PositionAtCenter)
 
     def _on_line_clicked(self, line: int):
         if not self._current_file:

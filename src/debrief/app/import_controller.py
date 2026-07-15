@@ -169,6 +169,7 @@ class ImportController:
             mw._current_ctx = None
             mw._curriculum = None  # 切项目要清旧课程
             mw._chat_panel.clear()
+            mw._code_panel.clear_project()
             mw._project_id = project_id
             mw._project_root = root
             mw._concepts = mw._db.list_concepts(project_id)

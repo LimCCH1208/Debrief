@@ -264,6 +264,69 @@ def test_code_panel_project_opens_first_python_file(monkeypatch, tmp_path) -> No
         panel.close()
 
 
+def test_code_panel_uses_stable_lazy_tree_without_background_file_model(
+    monkeypatch, tmp_path
+) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtCore import Qt
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.code_panel import (
+        CodePanel,
+        _StablePythonTreeModel,
+        _TREE_LOADED_ROLE,
+    )
+
+    project = tmp_path / "project"
+    nested = project / "feature" / "inner"
+    ignored = project / "node_modules"
+    nested.mkdir(parents=True)
+    ignored.mkdir()
+    (project / "app.py").write_text("value = 1\n", encoding="utf-8")
+    (nested / "worker.py").write_text("result = 2\n", encoding="utf-8")
+    (ignored / "noise.py").write_text("ignore = True\n", encoding="utf-8")
+
+    app = QApplication.instance() or QApplication([])
+    panel = CodePanel()
+    panel.set_project(project)
+    panel.show()
+    app.processEvents()
+
+    try:
+        model = panel._tree_model
+        assert isinstance(model, _StablePythonTreeModel)
+        names = [
+            model.index(row, 0).data(Qt.ItemDataRole.DisplayRole)
+            for row in range(model.rowCount())
+        ]
+        assert names == ["feature", "app.py"]
+        feature = model.index(0, 0)
+        assert feature.data(_TREE_LOADED_ROLE) is False
+        assert model.rowCount(feature) == 1  # inert expansion placeholder
+
+        panel._tree.expand(feature)
+        app.processEvents()
+        assert feature.data(_TREE_LOADED_ROLE) is True
+        assert model.index(0, 0, feature).data() == "inner"
+        assert panel.current_file_rel() == "app.py"
+
+        panel.clear_project()
+        assert panel.project_root() is None
+        assert panel._tree_model is None
+        assert panel._tree.model() is None
+    finally:
+        panel.close()
+
+
+def test_code_panel_source_avoids_qfilesystemmodel_ax_race() -> None:
+    source = Path("src/debrief/ui/code_panel.py").read_text(encoding="utf-8")
+
+    assert "QFileSystemModel(" not in source
+    assert "QFileSystemModel," not in source
+    assert "QFileInfoGatherer" not in source
+    assert "_StablePythonTreeModel" in source
+
+
 def test_code_panel_evidence_index_avoids_round_glow_language() -> None:
     source = Path("src/debrief/ui/code_panel.py").read_text(encoding="utf-8")
 
