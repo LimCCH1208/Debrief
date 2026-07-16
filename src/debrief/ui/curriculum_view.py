@@ -1563,7 +1563,7 @@ class _QuestMapNode(QPushButton):
         )
         self._active = False
         self._phase = 0.0
-        self.setFixedSize(300, 104)
+        self.setFixedSize(380, 116)
         self.setFlat(True)
         self.setStyleSheet("QPushButton { background: transparent; border: none; }")
         self.clicked.connect(lambda _checked=False: self.lesson_requested.emit(self.spec.id))
@@ -1654,16 +1654,17 @@ class _QuestMapNode(QPushButton):
 
         painter.setFont(_mono_font(9, QFont.Weight.DemiBold))
         painter.setPen(QColor(tone if not locked else theme.FG_FAINT))
-        painter.drawText(QRectF(84, 11, 190, 18), Qt.AlignmentFlag.AlignLeft, f"{self._index + 1:02d}  {state_code}")
+        painter.drawText(QRectF(84, 9, 280, 18), Qt.AlignmentFlag.AlignLeft, f"{self._index + 1:02d}  {state_code}")
         painter.setFont(_ui_font(15, QFont.Weight.DemiBold))
         painter.setPen(QColor(theme.FG if not locked else "#737A7E"))
-        title = QFontMetrics(painter.font()).elidedText(
-            self.spec.title, Qt.TextElideMode.ElideRight, 202,
+        painter.drawText(
+            QRectF(84, 30, 280, 44),
+            Qt.TextFlag.TextWordWrap | Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+            self.spec.title,
         )
-        painter.drawText(QRectF(84, 32, 205, 28), Qt.AlignmentFlag.AlignVCenter, title)
         painter.setFont(_ui_font(10))
         painter.setPen(QColor(theme.FG_DIM if not locked else theme.FG_FAINT))
-        painter.drawText(QRectF(84, 66, 205, 20), Qt.AlignmentFlag.AlignLeft, state_label)
+        painter.drawText(QRectF(84, 84, 280, 20), Qt.AlignmentFlag.AlignLeft, state_label)
         if self.hasFocus():
             painter.setBrush(Qt.BrushStyle.NoBrush)
             painter.setPen(QPen(QColor(theme.FOCUS_RING), 1.0))
@@ -1700,7 +1701,7 @@ class _CourseQuestMap(QWidget):
                 node.set_game_state(str(state.get("state") or "available"))
             node.show()
             self._nodes[spec.id] = node
-        self.setMinimumHeight(max(640, 220 + len(self._lessons) * 154))
+        self.setMinimumHeight(max(640, 220 + len(self._lessons) * 170))
         self._layout_nodes()
         self.update()
 
@@ -1739,10 +1740,10 @@ class _CourseQuestMap(QWidget):
     def _layout_nodes(self) -> None:
         width = max(self.width(), self.minimumWidth())
         left = max(72, int(width * 0.20) - 45)
-        right = min(width - 330, int(width * 0.62) - 45)
+        right = min(width - 410, int(width * 0.62) - 45)
         for index, node in enumerate(self._nodes.values()):
             x = left if index % 2 == 0 else right
-            node.move(max(24, x), 152 + index * 154)
+            node.move(max(24, x), 152 + index * 170)
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
         painter = QPainter(self)
@@ -3507,8 +3508,15 @@ class CurriculumView(QWidget):
             )
             return
         body = message.strip() or (
-            f"这是第 {brief.position} 关，共 {brief.total} 关。"
-            "先理解真实项目中的行为，再用一次练习证明你已经掌握。"
+            (
+                f"已从本地项目索引整理出 {brief.total} 关完整路线。"
+                "连接复盘模型后，会按这张地图生成逐关讲解和练习。"
+            )
+            if self._curriculum.outline_source == "local"
+            else (
+                f"这是第 {brief.position} 关，共 {brief.total} 关。"
+                "先理解真实项目中的行为，再用一次练习证明你已经掌握。"
+            )
         )
         self._lesson_page.show_empty_state(body, brief)
 

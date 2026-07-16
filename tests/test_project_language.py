@@ -39,6 +39,46 @@ def test_language_detection_falls_back_to_rust_manifest(tmp_path) -> None:
     assert course_part_title(2, "Rust") == "你项目里的 Rust"
 
 
+def test_language_detection_accepts_database_file_path_evidence(tmp_path) -> None:
+    from debrief.engine.project_language import detect_project_language
+
+    project = tmp_path / "source-only"
+    project.mkdir()
+
+    profile = detect_project_language(
+        project,
+        [
+            {"file_path": "src/main.rs", "name": "main", "kind": "function_def"},
+            {"file_path": "src/store.rs", "name": "Store", "kind": "class_def"},
+        ],
+    )
+
+    assert profile.name == "Rust"
+
+
+def test_local_outline_exposes_complete_route_without_model(tmp_path) -> None:
+    from debrief.engine.curriculum_planner import build_local_curriculum_outline
+
+    project = tmp_path / "client"
+    project.mkdir()
+    concepts = [
+        {"file_path": "src/main.ts", "line": 4, "name": "start", "kind": "async_def"},
+        {"file_path": "src/router.ts", "line": 11, "name": "Router", "kind": "class_def"},
+        {"file_path": "src/store.ts", "line": 20, "name": "loadState", "kind": "call"},
+    ]
+
+    curriculum = build_local_curriculum_outline(18, str(project), concepts)
+
+    assert curriculum.outline_source == "local"
+    assert curriculum.language == "TypeScript"
+    assert len(curriculum.skeleton) == 6
+    assert {lesson.part for lesson in curriculum.skeleton} == {1, 2, 3, 4}
+    assert curriculum.skeleton[0].status == "current"
+    assert all(lesson.id == f"local_{index:02d}" for index, lesson in enumerate(curriculum.skeleton, 1))
+    assert any(lesson.user_code_refs for lesson in curriculum.skeleton)
+    assert curriculum.details == {}
+
+
 def test_generate_skeleton_binds_non_python_language_to_prompt_and_cache(
     tmp_path, monkeypatch,
 ) -> None:

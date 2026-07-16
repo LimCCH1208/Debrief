@@ -76,9 +76,15 @@ class CurriculumController:
         if mw._curriculum_worker and mw._curriculum_worker.isRunning():
             return
         if not self._has_model_credentials():
-            mw._curriculum_view.show_model_required(
-                "连接官方 API 或中转站并选择一个模型，debrief 就会继续生成这套课程。"
+            from ..engine.curriculum_planner import build_local_curriculum_outline
+
+            mw._curriculum = build_local_curriculum_outline(
+                mw._project_id,
+                str(mw._project_root),
+                mw._concepts or [],
             )
+            mw._curriculum_view.set_curriculum(mw._curriculum)
+            self._sync_game_states()
             return
         mw._curriculum_view.show_generating()
         profile = mw._chat_ctrl.build_user_profile()

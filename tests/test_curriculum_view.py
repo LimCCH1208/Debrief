@@ -124,6 +124,33 @@ def test_course_map_is_shown_before_lesson_and_locked_quest_cannot_start(monkeyp
     app.processEvents()
 
 
+def test_local_course_map_explains_model_boundary(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.curriculum_view import CurriculumView
+
+    app = QApplication.instance() or QApplication([])
+    curriculum = _sample_curriculum()
+    curriculum.outline_source = "local"
+    view = CurriculumView()
+    view.set_curriculum(curriculum)
+    view.set_game_states([
+        {"lesson_id": "l1", "state": "available", "micro_goal": "开始这条路径"},
+        {"lesson_id": "l2", "state": "locked-risk", "micro_goal": "完成前一关后解锁"},
+        {"lesson_id": "l3", "state": "locked-risk", "micro_goal": "完成前一关后解锁"},
+    ])
+
+    try:
+        body = view._lesson_page._empty_path_field._body.text()
+        assert "本地项目索引" in body
+        assert "3 关完整路线" in body
+        assert "连接复盘模型后" in body
+    finally:
+        view.close()
+        app.processEvents()
+
+
 def test_course_map_brief_starts_the_persisted_current_quest(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication

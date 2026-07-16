@@ -18,6 +18,13 @@ class _DummyCurriculumView:
         self.quest_feedback: list[tuple[str, int, int, bool]] = []
         self.model_required: list[tuple[str, str]] = []
         self.lesson_errors: list[tuple[str, str]] = []
+        self.project_context = None
+
+    def set_project_context(self, project) -> None:
+        self.project_context = project
+
+    def set_curriculum(self, curriculum) -> None:
+        self.curriculum = curriculum
 
     def apply_grade(self, lesson_id: str, grade: str, feedback: str) -> None:
         self.applied.append((lesson_id, grade, feedback))
@@ -102,6 +109,38 @@ class _DummyMainWindow:
         self._router = SimpleNamespace(config=SimpleNamespace(api_key="sk-test"))
         self._grade_workers = {}
         self._lesson_workers = {}
+        self._curriculum_worker = None
+        self._project_root = None
+        self._concepts = []
+        self.shown_page = None
+
+    def _show_page(self, page) -> None:
+        self.shown_page = page
+
+
+def test_course_map_uses_local_project_outline_without_credentials(tmp_path) -> None:
+    from debrief.app.curriculum_controller import CurriculumController
+
+    project = tmp_path / "demo"
+    project.mkdir()
+    mw = _DummyMainWindow(home_widget=None)
+    mw._cfg["api_key"] = ""
+    mw._router.config.api_key = ""
+    mw._project_id = 12
+    mw._project_root = project
+    mw._concepts = [
+        {"file_path": "src/main.py", "line": 1, "name": "main", "kind": "function_def"},
+        {"file_path": "src/service.py", "line": 8, "name": "Service", "kind": "class_def"},
+    ]
+
+    CurriculumController(mw).show_curriculum()
+
+    assert mw.shown_page is mw._curriculum_view
+    assert mw._curriculum is not None
+    assert mw._curriculum.outline_source == "local"
+    assert len(mw._curriculum.skeleton) >= 5
+    assert mw._curriculum_view.curriculum is mw._curriculum
+    assert mw._curriculum_worker is None
 
 
 def test_uncached_lesson_without_credentials_opens_model_recovery() -> None:

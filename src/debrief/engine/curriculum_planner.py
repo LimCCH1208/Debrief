@@ -500,6 +500,7 @@ class Curriculum:
     language: str = "Python"
     prompt_version: int = CURRICULUM_PROMPT_VERSION
     detail_prompt_version: int = CURRICULUM_DETAIL_PROMPT_VERSION
+    outline_source: str = "model"
     skeleton: list[LessonSpec] = field(default_factory=list)
     details: dict[str, LessonDetail] = field(default_factory=dict)
 
@@ -610,6 +611,7 @@ def load_curriculum(project_id: int) -> Curriculum | None:
             language=cached_language,
             prompt_version=cached_ver,
             detail_prompt_version=CURRICULUM_DETAIL_PROMPT_VERSION,
+            outline_source=str(data.get("outline_source") or "model"),
             skeleton=skeleton,
             details=details,
         )
@@ -627,6 +629,7 @@ def save_curriculum(c: Curriculum) -> None:
             "language": c.language,
             "prompt_version": c.prompt_version,
             "detail_prompt_version": c.detail_prompt_version,
+            "outline_source": c.outline_source,
             "skeleton": [asdict(s) for s in c.skeleton],
             "details": {lid: asdict(d) for lid, d in c.details.items()},
         }
@@ -700,6 +703,210 @@ def _format_concept_list(concepts: list[dict], max_items: int = 40) -> str:
         if len(lines) >= max_items:
             break
     return "\n".join(lines)
+
+
+_LOCAL_OUTLINE_KIND_PRIORITY = {
+    "class_def": 0,
+    "async_def": 1,
+    "function_def": 2,
+    "def": 2,
+    "context_mgr": 3,
+    "decorator": 4,
+    "call": 5,
+    "import": 9,
+}
+
+
+def _local_outline_file(concept: dict) -> str:
+    return str(concept.get("file") or concept.get("file_path") or "").strip()
+
+
+def _local_outline_name(concept: dict) -> str:
+    name = str(concept.get("name") or "").strip()
+    return name.rsplit(".", 1)[-1].strip() or name
+
+
+def _local_outline_ref(concept: dict, why: str) -> CodeRef | None:
+    file = _local_outline_file(concept)
+    try:
+        line = max(1, int(concept.get("line") or 1))
+    except (TypeError, ValueError):
+        line = 1
+    if not file:
+        return None
+    return CodeRef(file=file, lines=[line], why_relevant=why)
+
+
+def build_local_curriculum_outline(
+    project_id: int,
+    project_path: str,
+    concepts: list[dict],
+) -> Curriculum:
+    """Build a truthful course map from the completed local project index.
+
+    The outline gives learners the full route before credentials are configured.
+    Lesson explanations and exercises remain model-generated and are never faked.
+    """
+    language = detect_project_language(project_path, concepts)
+    rows: list[dict] = []
+    seen: set[tuple[str, str, int]] = set()
+    for concept in concepts or []:
+        name = str(concept.get("name") or "").strip()
+        file = _local_outline_file(concept)
+        if not name or not file:
+            continue
+        try:
+            line = max(1, int(concept.get("line") or 1))
+        except (TypeError, ValueError):
+            line = 1
+        key = (name, file, line)
+        if key in seen:
+            continue
+        seen.add(key)
+        row = dict(concept)
+        row["file"] = file
+        row["line"] = line
+        rows.append(row)
+
+    def source_rank(row: dict) -> tuple[int, int, str, int, str]:
+        file = _local_outline_file(row).replace("\\", "/")
+        kind = str(row.get("kind") or "")
+        if file.startswith("src/"):
+            lane = 0
+        elif not file.startswith(("tests/", "test/", "tools/", "docs/")):
+            lane = 1
+        elif file.startswith(("tests/", "test/")):
+            lane = 2
+        else:
+            lane = 3
+        return (
+            lane,
+            _LOCAL_OUTLINE_KIND_PRIORITY.get(kind, 7),
+            file.casefold(),
+            int(row.get("line") or 1),
+            str(row.get("name") or "").casefold(),
+        )
+
+    rows.sort(key=source_rank)
+    meaningful = [
+        row for row in rows
+        if str(row.get("kind") or "") != "import"
+    ] or rows
+
+    entry_names = {
+        "main.py", "app.py", "index.js", "index.ts", "main.go", "main.rs", "main.swift",
+    }
+    entry_candidates = [
+        row for row in rows
+        if Path(_local_outline_file(row)).name.casefold() in entry_names
+    ]
+    entry = min(
+        entry_candidates,
+        key=lambda row: (
+            len(Path(_local_outline_file(row)).parts),
+            str(row.get("kind") or "") == "import",
+            -int(row.get("line") or 1),
+            source_rank(row),
+        ),
+        default=meaningful[0] if meaningful else None,
+    )
+    lessons: list[LessonSpec] = []
+
+    def append_lesson(
+        title: str,
+        part: int,
+        selected: list[dict],
+        minutes: int,
+    ) -> None:
+        index = len(lessons) + 1
+        unique_selected: list[dict] = []
+        selected_keys: set[tuple[str, str]] = set()
+        for row in selected:
+            key = (
+                str(row.get("name") or ""),
+                _local_outline_file(row),
+            )
+            if key in selected_keys:
+                continue
+            selected_keys.add(key)
+            unique_selected.append(row)
+        refs = [
+            ref for row in unique_selected[:3]
+            if (ref := _local_outline_ref(row, title)) is not None
+        ]
+        concepts_for_lesson = [
+            str(row.get("name") or "").strip()
+            for row in unique_selected[:4]
+            if str(row.get("name") or "").strip()
+        ]
+        lessons.append(LessonSpec(
+            id=f"local_{index:02d}",
+            title=title,
+            part=part,
+            prereqs=[lessons[-1].id] if lessons else [],
+            concept_refs=concepts_for_lesson,
+            user_code_refs=refs,
+            estimated_minutes=minutes,
+            status="current" if not lessons else "pending",
+        ))
+
+    append_lesson(
+        f"从 {language.name} 项目入口读懂执行顺序",
+        1,
+        [entry] if entry else [],
+        6,
+    )
+
+    picked: list[dict] = []
+    used_areas: set[str] = set()
+    used_names: set[str] = set()
+    for prefer_new_area in (True, False):
+        for row in meaningful:
+            file = _local_outline_file(row).replace("\\", "/")
+            parts = Path(file).parts
+            area = parts[2] if len(parts) >= 3 and parts[0] == "src" else parts[0] if parts else file
+            name = _local_outline_name(row)
+            if not name or name.startswith("__") or name in used_names:
+                continue
+            if prefer_new_area and area in used_areas:
+                continue
+            picked.append(row)
+            used_areas.add(area)
+            used_names.add(name)
+            if len(picked) == 4:
+                break
+        if len(picked) == 4:
+            break
+
+    title_templates = {
+        "class_def": "读懂 {name} 的职责与状态",
+        "async_def": "追踪 {name} 的异步执行路径",
+        "context_mgr": "看清 {name} 的资源生命周期",
+        "decorator": "理解 {name} 如何改变函数行为",
+        "call": "沿 {name} 追踪一次真实调用",
+    }
+    for row in picked:
+        name = _local_outline_name(row)
+        kind = str(row.get("kind") or "")
+        title = title_templates.get(kind, "拆解 {name} 在项目里的作用").format(name=name)
+        related = [
+            item for item in meaningful
+            if _local_outline_file(item) == _local_outline_file(row)
+        ]
+        append_lesson(title, 2, [row, *related], 8)
+
+    cross_file = picked[:3] or meaningful[:3]
+    append_lesson("沿模块边界追踪数据如何流动", 3, cross_file, 10)
+    append_lesson("用真实代码完成一次综合复盘", 4, picked[:3] or meaningful[:3], 8)
+
+    return Curriculum(
+        project_id=project_id,
+        project_path=project_path,
+        generated_at=datetime.now().isoformat(timespec="seconds"),
+        language=language.name,
+        outline_source="local",
+        skeleton=lessons,
+    )
 
 
 # =============== JSON 解析容错 ===============

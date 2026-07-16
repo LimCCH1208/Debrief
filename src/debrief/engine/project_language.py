@@ -161,7 +161,7 @@ def detect_project_language(project_path: str | Path, concepts: list[dict]) -> L
     """Infer the dominant teaching language without rescanning the repository."""
     files_by_language: dict[str, set[str]] = {}
     for concept in concepts:
-        filename = str(concept.get("file") or "").strip()
+        filename = str(concept.get("file") or concept.get("file_path") or "").strip()
         language = language_for_file(filename)
         if language and filename:
             files_by_language.setdefault(language, set()).add(filename)
