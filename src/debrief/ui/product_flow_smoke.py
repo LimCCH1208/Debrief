@@ -7,14 +7,17 @@ def run_packaged_product_flow_smoke() -> int:
     from pathlib import Path
     from tempfile import TemporaryDirectory
 
-    from PySide6.QtGui import QFont
+    from PySide6.QtCore import QEvent, QEventLoop, QTimer, Qt
+    from PySide6.QtGui import QFont, QKeyEvent
     from PySide6.QtWidgets import QApplication, QDialog, QToolButton
 
     from ..data.config_store import ConfigManager
     from ..data.db import DB
     from ..engine.agent_discovery import AgentInfo, AgentProject
+    from ..engine.curriculum_planner import CodeRef, Exercise, LessonDetail
     from . import main_window as main_window_module
     from .agent_discovery_view import AgentDiscoveryView
+    from .lesson_page import _CodeRefBar
     from .main_window import MainWindow
 
     class _SmokeModelPicker:
@@ -38,6 +41,11 @@ def run_packaged_product_flow_smoke() -> int:
 
         def deleteLater(self):
             pass
+
+    def wait_for_ui(milliseconds: int) -> None:
+        loop = QEventLoop()
+        QTimer.singleShot(milliseconds, loop.quit)
+        loop.exec()
 
     app = QApplication.instance() or QApplication([])
     app.setFont(QFont("PingFang SC", 10))
@@ -124,6 +132,7 @@ def run_packaged_product_flow_smoke() -> int:
                 window._project_root = project
                 window._project_id = project_id
                 window._concepts = database.list_concepts(project_id)
+                window._repair_ribbon.set_project(project, len(window._concepts))
                 window._curriculum = None
                 window._curriculum_ctrl.show_curriculum()
                 window._sync_navigation_for_widget(window._agent_page)
@@ -136,6 +145,34 @@ def run_packaged_product_flow_smoke() -> int:
                 if len(window._curriculum.skeleton) < 4:
                     raise RuntimeError("local course map did not expose a complete multi-part route")
                 original_lesson_ids = tuple(window._curriculum_view._lesson_rows)
+                first_lesson_id = window._curriculum.skeleton[0].id
+                quest_nodes = window._curriculum_view._quest_map._nodes
+                available_ids = [
+                    lesson_id for lesson_id, node in quest_nodes.items()
+                    if node.isEnabled()
+                ]
+                if available_ids != [first_lesson_id]:
+                    raise RuntimeError(
+                        f"course map did not expose exactly one next quest: {available_ids}"
+                    )
+                if (
+                    window._curriculum_view._body_stack.currentWidget()
+                    is not window._curriculum_view._map_scroll
+                ):
+                    raise RuntimeError("course map was not shown before lesson content")
+
+                locked_lesson_id = window._curriculum.skeleton[1].id
+                quest_nodes[locked_lesson_id].click()
+                app.processEvents()
+                if window._current_lesson_id is not None:
+                    raise RuntimeError("locked quest changed the active lesson")
+                if window._curriculum_ctrl._pending_model_lesson_id is not None:
+                    raise RuntimeError("locked quest started lesson generation")
+                if (
+                    window._curriculum_view._body_stack.currentWidget()
+                    is not window._curriculum_view._map_scroll
+                ):
+                    raise RuntimeError("locked quest moved away from the course map")
 
                 expected_pages = {
                     "curriculum": lambda: window._curriculum_view,
@@ -165,13 +202,25 @@ def run_packaged_product_flow_smoke() -> int:
 
                 window._app_nav._buttons["curriculum"].click()
                 app.processEvents()
-                first_lesson_id = window._curriculum.skeleton[0].id
                 resumed_lessons: list[tuple[str, bool]] = []
                 window._curriculum_ctrl.kick_lesson_detail = (
                     lambda lesson_id, *, prefetch: resumed_lessons.append((lesson_id, prefetch))
                 )
                 window._curriculum_ctrl.prefetch_ahead = lambda *args, **kwargs: None
-                window._curriculum_view._lesson_rows[first_lesson_id].clicked.emit(first_lesson_id)
+                active_node = window._curriculum_view._quest_map._nodes.get(first_lesson_id)
+                if active_node is None or not active_node.isEnabled():
+                    raise RuntimeError("current quest node disappeared after route navigation")
+                active_node.click()
+                app.processEvents()
+                beat_overlay = window._curriculum_view._beat_overlay
+                wait_for_ui(100)
+                app.processEvents()
+                if (
+                    not beat_overlay.is_blocking_beat()
+                    or not beat_overlay._continue_button.isVisible()
+                ):
+                    raise RuntimeError("quest entry did not wait for explicit story confirmation")
+                beat_overlay._continue_button.click()
                 app.processEvents()
                 if window._curriculum_ctrl._pending_model_lesson_id != first_lesson_id:
                     raise RuntimeError("first quest did not preserve its pending model resume target")
@@ -192,6 +241,69 @@ def run_packaged_product_flow_smoke() -> int:
                     raise RuntimeError("selected teaching model was not persisted")
                 if window._router.config.api_key != "sk-smoke-only":
                     raise RuntimeError("selected teaching credentials did not reach the model router")
+
+                first_spec = window._curriculum.skeleton[0]
+                evidence = CodeRef(
+                    file="app.py",
+                    lines=[1],
+                    why_relevant="项目入口定义了本关要验证的异步调用路径",
+                )
+                window._curriculum.details[first_lesson_id] = LessonDetail(
+                    content_md=(
+                        "## 1. 这一关学什么\n\n"
+                        "先找到项目入口，再验证异步调用把结果交回哪里。"
+                    ),
+                    user_code_refs=[evidence],
+                    exercises=[
+                        Exercise(
+                            type="predict_output",
+                            intro="调用完成后会返回什么？",
+                            code="result = await build_route(agent, project)",
+                            expected_output="trace",
+                            hint="沿着 return 语句寻找结果。",
+                            explanation="await 等到调用完成，再把返回值交给 result。",
+                        )
+                    ],
+                )
+                window._current_lesson_id = first_lesson_id
+                window._curriculum_view.show_lesson(first_lesson_id)
+                app.processEvents()
+                lesson_surface = window._curriculum_view._lesson_page
+                evidence_bars = lesson_surface.findChildren(_CodeRefBar)
+                if len(evidence_bars) != 1:
+                    raise RuntimeError("generated lesson did not expose one project evidence action")
+                evidence_event = QKeyEvent(
+                    QEvent.Type.KeyPress,
+                    Qt.Key.Key_Return,
+                    Qt.KeyboardModifier.NoModifier,
+                )
+                evidence_bars[0].keyPressEvent(evidence_event)
+                if not evidence_event.isAccepted():
+                    raise RuntimeError("project evidence action rejected keyboard activation")
+                app.processEvents()
+                if window._stack.currentWidget() is not window._split_view:
+                    raise RuntimeError("lesson evidence action did not open code replay")
+                if not window._repair_ribbon.has_course_return():
+                    raise RuntimeError("code replay lost the route back to the active quest")
+                if first_spec.title not in window._repair_ribbon._return_button.toolTip():
+                    raise RuntimeError("course return action lost the active quest title")
+                window._repair_ribbon._return_button.click()
+                app.processEvents()
+                if window._stack.currentWidget() is not window._curriculum_view:
+                    raise RuntimeError("course return action did not restore the curriculum page")
+                if window._curriculum_view._active_lesson_id != first_lesson_id:
+                    raise RuntimeError("course return action restored the wrong quest")
+                if window._curriculum_view._lesson_page is not lesson_surface:
+                    raise RuntimeError("course return rebuilt and lost the active lesson surface")
+                if window._repair_ribbon.has_course_return():
+                    raise RuntimeError("course return action remained visible after returning")
+                window._curriculum_view._map_btn.click()
+                app.processEvents()
+                if (
+                    window._curriculum_view._body_stack.currentWidget()
+                    is not window._curriculum_view._map_scroll
+                ):
+                    raise RuntimeError("lesson map action did not return to the course route")
 
                 config.set("api_key", "")
                 if window._router.config.api_key:
