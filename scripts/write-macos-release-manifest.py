@@ -11,6 +11,12 @@ from pathlib import Path
 import tempfile
 
 
+_REQUIRED_NATIVE_CRASH_PROCESSES = {
+    "debrief",
+    "debrief-exercise-worker",
+}
+
+
 def _sha256(path: Path) -> str:
     digest = hashlib.sha256()
     with path.open("rb") as source:
@@ -34,15 +40,21 @@ def write_manifest(args: argparse.Namespace) -> None:
         crash_gate = json.loads(args.native_crash_report.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
         raise ValueError("native crash gate report is not valid JSON") from exc
+    crash_processes = {
+        str(process).strip()
+        for process in crash_gate.get("processes", [])
+        if str(process).strip()
+    }
     if (
         crash_gate.get("passed") is not True
         or crash_gate.get("new_crash_reports") != []
         or str(crash_gate.get("expected_build") or "") != args.build
+        or not _REQUIRED_NATIVE_CRASH_PROCESSES.issubset(crash_processes)
     ):
         raise ValueError("native crash gate report does not prove a clean release run")
 
     data = {
-        "schema_version": 1,
+        "schema_version": 2,
         "product": "debrief",
         "release_channel": "direct",
         "artifact": args.dmg.name,
@@ -72,6 +84,7 @@ def write_manifest(args: argparse.Namespace) -> None:
             "native_crash_reports": True,
         },
         "native_crash_report": args.native_crash_report.name,
+        "native_crash_processes": sorted(crash_processes),
         "sha256": _sha256(args.dmg),
     }
 

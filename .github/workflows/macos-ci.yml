@@ -85,6 +85,7 @@ jobs:
           .venv/bin/python scripts/check-new-macos-crashes.py \
             --marker build/native-crash-gate.marker \
             --process debrief \
+            --process debrief-exercise-worker \
             --expected-build "$build" \
             --output build/native-crash-gate.json
 

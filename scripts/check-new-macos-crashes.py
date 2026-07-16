@@ -89,17 +89,27 @@ def check(args: argparse.Namespace) -> int:
         time.sleep(args.settle_seconds)
 
     marker_mtime_ns = args.marker.stat().st_mtime_ns
-    reports = {
-        path.resolve()
-        for root in existing_roots
-        for path in _candidate_reports(root, args.process, marker_mtime_ns)
-    }
+    processes = tuple(dict.fromkeys(args.process or ["debrief"]))
+    report_matches: dict[Path, set[str]] = {}
+    for root in existing_roots:
+        for process in processes:
+            for path in _candidate_reports(root, process, marker_mtime_ns):
+                report_matches.setdefault(path.resolve(), set()).add(process)
     rows = []
-    for path in sorted(reports):
+    for path in sorted(report_matches):
         metadata = _metadata(path)
         build = str(metadata.get("build_version") or "")
+        metadata_process = str(
+            metadata.get("app_name") or metadata.get("procName") or ""
+        ).strip()
+        matched_process = (
+            metadata_process
+            if metadata_process in processes
+            else max(report_matches[path], key=len)
+        )
         rows.append({
             "path": _display_path(path),
+            "process": matched_process,
             "timestamp": str(metadata.get("timestamp") or ""),
             "build": build,
             "incident_id": str(metadata.get("incident_id") or ""),
@@ -108,8 +118,8 @@ def check(args: argparse.Namespace) -> int:
         })
 
     result = {
-        "schema_version": 1,
-        "process": args.process,
+        "schema_version": 2,
+        "processes": list(processes),
         "expected_build": args.expected_build,
         "marker_mtime_ns": marker_mtime_ns,
         "checked_roots": [_display_path(root) for root in existing_roots],
@@ -122,18 +132,21 @@ def check(args: argparse.Namespace) -> int:
         for row in rows:
             print(
                 f"native crash gate failed: {row['path']} "
-                f"(build={row['build'] or 'unknown'})",
+                f"(process={row['process']}, build={row['build'] or 'unknown'})",
                 file=sys.stderr,
             )
         return 1
-    print(f"native crash gate passed: no new {args.process} crash reports")
+    print(
+        "native crash gate passed: no new crash reports for "
+        + ", ".join(processes)
+    )
     return 0
 
 
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--marker", required=True, type=Path)
-    parser.add_argument("--process", default="debrief")
+    parser.add_argument("--process", action="append", default=[])
     parser.add_argument("--expected-build", required=True)
     parser.add_argument("--reports-root", action="append", type=Path, default=[])
     parser.add_argument("--output", type=Path)

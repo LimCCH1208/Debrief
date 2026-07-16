@@ -1,0 +1,24 @@
+{
+  "checked_roots": [
+    "~/Documents/debrief/build/build880-worker-crash-fixture/reports"
+  ],
+  "expected_build": "880",
+  "marker_mtime_ns": 1784236055484866426,
+  "new_crash_reports": [
+    {
+      "build": "880",
+      "expected_build": "880",
+      "expected_build_match": true,
+      "incident_id": "simulated-worker-880",
+      "path": "~/Documents/debrief/build/build880-worker-crash-fixture/reports/debrief-exercise-worker-2026-07-17.ips",
+      "process": "debrief-exercise-worker",
+      "timestamp": ""
+    }
+  ],
+  "passed": false,
+  "processes": [
+    "debrief",
+    "debrief-exercise-worker"
+  ],
+  "schema_version": 2
+}

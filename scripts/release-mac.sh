@@ -167,6 +167,7 @@ scripts/run-live-model-flow-smoke.sh "$VERIFY_APP/Contents/MacOS/debrief" \
 .venv/bin/python scripts/check-new-macos-crashes.py \
   --marker "$CRASH_GATE_MARKER" \
   --process debrief \
+  --process debrief-exercise-worker \
   --expected-build "$BUILD_NUMBER" \
   --output "$CRASH_GATE_REPORT" \
   || fail "macOS wrote a native debrief crash report during signed release verification"

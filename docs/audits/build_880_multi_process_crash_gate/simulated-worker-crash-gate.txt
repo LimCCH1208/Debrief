@@ -1,0 +1,1 @@
+native crash gate failed: ~/Documents/debrief/build/build880-worker-crash-fixture/reports/debrief-exercise-worker-2026-07-17.ips (process=debrief-exercise-worker, build=880)

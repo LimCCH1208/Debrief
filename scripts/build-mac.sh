@@ -49,6 +49,7 @@ scripts/run-live-model-flow-smoke.sh "$APP_EXECUTABLE"
 .venv/bin/python scripts/check-new-macos-crashes.py \
   --marker "$CRASH_GATE_MARKER" \
   --process debrief \
+  --process debrief-exercise-worker \
   --expected-build "$DEBRIEF_BUILD_NUMBER" \
   --output "$CRASH_GATE_REPORT"
 
