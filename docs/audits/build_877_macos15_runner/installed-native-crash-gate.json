@@ -1,0 +1,11 @@
+{
+  "checked_roots": [
+    "~/Library/Logs/DiagnosticReports"
+  ],
+  "expected_build": "877",
+  "marker_mtime_ns": 1784232587429524189,
+  "new_crash_reports": [],
+  "passed": true,
+  "process": "debrief",
+  "schema_version": 1
+}

@@ -96,8 +96,9 @@ scripts/package-mac-qa.sh --skip-build "$PWD/build/qa-dist/debrief.app"
 ## 持续集成
 
 `.github/workflows/macos-ci.yml` 会在 Pull Request、`main` 分支提交和手动触发时，
-使用 GitHub 的 `macos-14` arm64 runner 执行完整测试并构建 App。流水线会复核产品
-版本、单调构建号、Mach-O 架构和 bundle 签名，再上传保留 14 天的本地 QA App 压缩包。
+使用 GitHub 的 `macos-15` arm64 runner 执行完整测试并构建 App。流水线会在安装依赖前
+确认宿主为原生 Apple Silicon 且没有运行在 Rosetta，再复核产品版本、单调构建号、
+Mach-O 架构和 bundle 签名，最后上传保留 14 天的本地 QA App 压缩包。
 CI 还会从流水线开始时建立 DiagnosticReports 基线，任何新增 `debrief` 原生崩溃
 都会让任务失败并留下机器可读报告。CI 不读取 Developer ID、Notary profile 或模型
 API Key，上传产物仍是 ad-hoc QA 构建，不能作为公开发行包。

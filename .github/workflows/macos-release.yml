@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   release:
-    runs-on: macos-14
+    runs-on: macos-15
     timeout-minutes: 45
     env:
       DEBRIEF_NOTARY_PROFILE: debrief-notary-ci
@@ -27,6 +27,13 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+
+      - name: Verify Apple Silicon runner
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$(uname -m)" == "arm64" ]]
+          [[ "$(sysctl -in sysctl.proc_translated 2>/dev/null || printf 0)" != "1" ]]
 
       - uses: actions/setup-python@v5
         with:

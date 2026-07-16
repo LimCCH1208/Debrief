@@ -129,7 +129,10 @@ def test_macos_ci_builds_and_verifies_an_arm64_bundle() -> None:
     )
 
     for gate in (
-        "runs-on: macos-14",
+        "runs-on: macos-15",
+        "Verify Apple Silicon runner",
+        '[[ "$(uname -m)" == "arm64" ]]',
+        "sysctl.proc_translated",
         "fetch-depth: 0",
         "python -m pip install uv==0.11.24",
         "scripts/build-mac.sh",
@@ -154,6 +157,7 @@ def test_macos_ci_builds_and_verifies_an_arm64_bundle() -> None:
     assert "DEBRIEF_CODESIGN_IDENTITY" not in source
     assert "DEBRIEF_NOTARY_PROFILE" not in source
     assert "debrief-0.1.0" not in source
+    assert "runs-on: macos-14" not in source
 
 
 def test_signed_release_workflow_is_manual_and_keeps_credentials_isolated() -> None:
@@ -163,7 +167,10 @@ def test_signed_release_workflow_is_manual_and_keeps_credentials_isolated() -> N
 
     for gate in (
         "workflow_dispatch:",
-        "runs-on: macos-14",
+        "runs-on: macos-15",
+        "Verify Apple Silicon runner",
+        '[[ "$(uname -m)" == "arm64" ]]',
+        "sysctl.proc_translated",
         "permissions:\n  contents: read",
         "DEBRIEF_DEVELOPER_ID_P12_BASE64",
         "DEBRIEF_NOTARY_KEY_BASE64",
@@ -185,6 +192,7 @@ def test_signed_release_workflow_is_manual_and_keeps_credentials_isolated() -> N
     assert "echo $DEVELOPER_ID_P12_PASSWORD" not in source
     assert "installer/macos-build-number.txt" in source
     assert "build_floor + ${{ github.run_number }}" in source
+    assert "runs-on: macos-14" not in source
 
 
 def test_unsigned_pr_ci_does_not_reference_release_secrets() -> None:
