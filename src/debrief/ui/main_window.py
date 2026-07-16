@@ -8,7 +8,7 @@ import math
 import time
 from pathlib import Path
 
-from PySide6.QtCore import QEasingCurve, QPointF, QPropertyAnimation, QRectF, QSize, Qt, QThread, QTimer, Signal
+from PySide6.QtCore import QEasingCurve, QPointF, QPropertyAnimation, QRect, QRectF, QSize, Qt, QThread, QTimer, Signal
 from PySide6.QtGui import (
     QAccessible, QAccessibleAnnouncementEvent, QAccessibleEvent, QBrush, QColor,
     QDragEnterEvent, QDropEvent, QFont, QLinearGradient, QPainter, QPen,
@@ -82,6 +82,17 @@ def _notify_accessibility_page_change(
             event = QAccessibleAnnouncementEvent(widget, message)
             event.setPoliteness(QAccessible.AnnouncementPoliteness.Polite)
             QAccessible.updateAccessibility(event)
+
+
+def _initial_window_geometry(available: QRect) -> QRect:
+    """Fit the 1400x900 design canvas inside the current Mac work area."""
+    if not available.isValid():
+        return QRect(0, 0, 1400, 900)
+    width = min(1400, max(1, available.width() - 64))
+    height = min(900, max(1, available.height() - 72))
+    x = available.x() + (available.width() - width) // 2
+    y = available.y() + (available.height() - height) // 2
+    return QRect(x, y, width, height)
 
 
 class _AppShellRoot(QWidget):
@@ -324,7 +335,11 @@ class MainWindow(QMainWindow):
         super().__init__()
         install_accessible_document_factory()
         self.setWindowTitle("debrief — AI 时代的代码复盘平台")
-        self.resize(1400, 900)
+        screen = QApplication.primaryScreen()
+        if screen is None:
+            self.resize(1400, 900)
+        else:
+            self.setGeometry(_initial_window_geometry(screen.availableGeometry()))
         self.setAcceptDrops(True)
 
         self._cfg = config
@@ -877,11 +892,20 @@ class MainWindow(QMainWindow):
 
     def _on_agents_discovered(self, agents: list) -> None:
         self._agent_view.set_agents(agents)
+        QTimer.singleShot(0, self._reset_agent_overview_scroll)
         total = sum(a.project_count for a in agents)
         logger.info("agent 扫描: {} 家 / {} 个项目", len(agents), total)
         # Agent discovery is local-only. Do not upload README or manifest
         # content merely because the app started; the local index is enough
         # until the user explicitly begins a model-backed replay.
+
+    def _reset_agent_overview_scroll(self) -> None:
+        if (
+            self._stack.currentWidget() is self._agent_page
+            and self._agent_view.is_showing_overview()
+        ):
+            self._agent_view.reset_overview_scroll()
+            self._agent_page.verticalScrollBar().setValue(0)
 
     def _on_agent_scan_failed(self, error: str) -> None:
         logger.error("agent_discovery 失败: {}", error)

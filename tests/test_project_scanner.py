@@ -55,3 +55,23 @@ def test_scanner_skips_symlinked_code_outside_project(tmp_path) -> None:
 
     assert project_scanner.list_python_files(project) == [inside]
     assert not project_scanner.is_safe_project_file(project, project / "linked.py")
+
+
+def test_agent_discovery_code_probe_has_a_directory_budget(monkeypatch, tmp_path) -> None:
+    project = tmp_path / "oversized-candidate"
+    project.mkdir()
+    visited: list[int] = []
+
+    def fake_walk(root, *, topdown, onerror, followlinks):
+        assert Path(root) == project
+        assert topdown is True
+        assert callable(onerror)
+        assert followlinks is False
+        for index in range(20):
+            visited.append(index)
+            yield str(project / str(index)), [], []
+
+    monkeypatch.setattr(project_scanner.os, "walk", fake_walk)
+
+    assert not project_scanner.has_code_files(project, max_directories=3)
+    assert visited == [0, 1, 2]

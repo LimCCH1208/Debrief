@@ -3726,7 +3726,7 @@ class _SelectedProjectMemoryIndexBand(QFrame):
         self.setObjectName("ProjectMemoryIndexStrip")
         self.setMinimumHeight(146)
         self.setMaximumHeight(168)
-        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
         self.setStyleSheet("QFrame#ProjectMemoryIndexStrip { background: transparent; border: none; }")
         self.setAccessibleName("项目记忆索引")
 
@@ -4815,7 +4815,7 @@ class AgentSourceCell(QToolButton):
         self._source_rail: _AgentSourceRail | None = None
         self._count_ring: _AgentProjectCountRing | None = None
         self._route_label: _SourceHeaderSymbol | None = None
-        self.setMinimumSize(_SOURCE_CELL_WIDTH, _SOURCE_CELL_HEIGHT)
+        self.setMinimumSize(0, _SOURCE_CELL_HEIGHT)
         self.setMaximumHeight(_SOURCE_CELL_HEIGHT)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -4830,6 +4830,9 @@ class AgentSourceCell(QToolButton):
         self._build(agent)
         self.clicked.connect(self._emit_agent_activated)
         self._refresh_style()
+
+    def sizeHint(self) -> QSize:
+        return QSize(_SOURCE_CELL_WIDTH, _SOURCE_CELL_HEIGHT)
 
     def _build(self, agent: AgentInfo) -> None:
         v = QVBoxLayout(self)
@@ -5738,6 +5741,10 @@ class AgentDiscoveryView(QWidget):
         self._source_cells_surface = QFrame()
         self._source_cells_surface.setObjectName("AgentSourceTileSurface")
         self._source_cells_surface.setStyleSheet("QFrame#AgentSourceTileSurface { background: transparent; border: none; }")
+        self._source_cells_surface.setSizePolicy(
+            QSizePolicy.Policy.Ignored,
+            QSizePolicy.Policy.Preferred,
+        )
         self._source_cells_grid = QGridLayout(self._source_cells_surface)
         self._source_cells_grid.setSpacing(14)
         self._source_cells_grid.setContentsMargins(0, 6, 0, 24)
@@ -5889,6 +5896,14 @@ class AgentDiscoveryView(QWidget):
             self._detail_title.set_text("AGENT MEMORY")
             self._detail_subtitle.setText("等待可复盘的本地开发记忆")
             self._scene_stack.setCurrentWidget(self._detail_scene)
+        QTimer.singleShot(0, self.reset_overview_scroll)
+
+    def is_showing_overview(self) -> bool:
+        return self._scene_stack.currentWidget() is self._overview_scene
+
+    def reset_overview_scroll(self) -> None:
+        if self.is_showing_overview():
+            self._source_scroller.verticalScrollBar().setValue(0)
 
     def show_overview(self) -> None:
         self._scene_stack.setCurrentWidget(self._overview_scene)

@@ -5,6 +5,62 @@ import threading
 import time
 
 
+def test_initial_window_geometry_stays_inside_small_and_offset_screens() -> None:
+    from PySide6.QtCore import QRect
+
+    from debrief.ui.main_window import _initial_window_geometry
+
+    small = QRect(0, 25, 1159, 743)
+    fitted = _initial_window_geometry(small)
+    assert fitted == QRect(32, 61, 1095, 671)
+    assert small.contains(fitted)
+
+    secondary = QRect(-1920, 40, 1920, 1040)
+    fitted = _initial_window_geometry(secondary)
+    assert fitted.size().width() == 1400
+    assert fitted.size().height() == 900
+    assert secondary.contains(fitted)
+
+
+def test_agent_scan_resets_overview_scroll_without_moving_agent_detail(
+    monkeypatch, tmp_path
+) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.data.config_store import ConfigManager
+    from debrief.data.db import DB
+    from debrief.engine.agent_discovery import AgentInfo
+    from debrief.ui.main_window import MainWindow
+
+    monkeypatch.setattr(MainWindow, "_refresh_agents", lambda self: None)
+    app = QApplication.instance() or QApplication([])
+    window = MainWindow(ConfigManager(tmp_path / "config.json"), DB(tmp_path / "debrief.sqlite3"))
+    window._agent_view.set_agents(
+        [AgentInfo(id="codex", name="Codex", icon_path=None, projects=[])]
+    )
+    app.processEvents()
+
+    try:
+        outer = window._agent_page.verticalScrollBar()
+        inner = window._agent_view._source_scroller.verticalScrollBar()
+        outer.setRange(0, 200)
+        inner.setRange(0, 300)
+        outer.setValue(120)
+        inner.setValue(180)
+
+        window._reset_agent_overview_scroll()
+        assert outer.value() == 0
+        assert inner.value() == 0
+
+        window._agent_view.open_agent("codex")
+        outer.setValue(80)
+        window._reset_agent_overview_scroll()
+        assert outer.value() == 80
+    finally:
+        window.close()
+
+
 def test_main_window_refuses_to_close_until_workers_stop() -> None:
     from debrief.ui.main_window import MainWindow
 

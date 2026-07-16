@@ -35,14 +35,16 @@ class InvalidProject(Exception):
     pass
 
 
-def _iter_project_files(root: Path):
+def _iter_project_files(root: Path, *, max_directories: int | None = None):
     """Walk project files while pruning generated and linked directories early."""
+    visited_directories = 0
     for current_dir, dirnames, filenames in os.walk(
         root,
         topdown=True,
         onerror=lambda _error: None,
         followlinks=False,
     ):
+        visited_directories += 1
         current = Path(current_dir)
         traversable: list[str] = []
         for name in dirnames:
@@ -57,6 +59,8 @@ def _iter_project_files(root: Path):
         dirnames[:] = traversable
         for name in filenames:
             yield current / name
+        if max_directories is not None and visited_directories >= max_directories:
+            return
 
 
 def is_safe_project_file(root: Path, candidate: Path) -> bool:
@@ -85,10 +89,15 @@ def validate(path: str | Path) -> Path:
     return p
 
 
-def _iter_code_files(root: Path, limit: int | None = None):
+def _iter_code_files(
+    root: Path,
+    limit: int | None = None,
+    *,
+    max_directories: int | None = None,
+):
     """遍历可复盘的代码/文档文件 (跳过 .git/.venv/node_modules 等)."""
     count = 0
-    for child in _iter_project_files(root):
+    for child in _iter_project_files(root, max_directories=max_directories):
         if child.suffix.lower() not in _CODE_EXTENSIONS:
             continue
         if not is_safe_project_file(root, child):
@@ -99,13 +108,19 @@ def _iter_code_files(root: Path, limit: int | None = None):
             return
 
 
-def has_code_files(path: str | Path) -> bool:
+def has_code_files(path: str | Path, *, max_directories: int = 256) -> bool:
     """快速判断目录是否含至少 1 个可复盘文件 (供 agent_discovery 预过滤)."""
     try:
         p = Path(path)
         if not p.exists() or not p.is_dir():
             return False
-        return any(_iter_code_files(p, limit=1))
+        return any(
+            _iter_code_files(
+                p,
+                limit=1,
+                max_directories=max_directories,
+            )
+        )
     except OSError:
         return False
 

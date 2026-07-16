@@ -441,7 +441,8 @@ def test_agent_source_cell_exposes_source_rail(monkeypatch, tmp_path) -> None:
         assert glyph is None
         assert avatar is not None
         assert ring is not None
-        assert cell.width() == 1180
+        assert cell.sizeHint().width() == 1180
+        assert cell.minimumWidth() < cell.sizeHint().width()
         assert cell.height() == 180
         assert cell.uses_expanded_source_tile()
         assert cell.uses_single_column_source_runway()
@@ -765,6 +766,7 @@ def test_agent_discovery_refresh_removes_stale_source_cells(monkeypatch, tmp_pat
 
     app = QApplication.instance() or QApplication([])
     view = AgentDiscoveryView()
+    view.resize(960, 700)
     view.set_agents(agents)
     view.set_agents(agents[:1])
     view.show()
@@ -784,6 +786,9 @@ def test_agent_discovery_refresh_removes_stale_source_cells(monkeypatch, tmp_pat
         assert 390 <= view._source_scroller.minimumHeight() <= 468
         cells = view.findChildren(AgentSourceCell)
         assert len(cells) == 1
+        assert view.width() == 960
+        assert cells[0].width() <= view._source_scroller.viewport().width()
+        assert view._source_scroller.verticalScrollBar().value() == 0
         assert cells[0].accessibleName() == "AI 来源: Claude Code"
     finally:
         view.close()

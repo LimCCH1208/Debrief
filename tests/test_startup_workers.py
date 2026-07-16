@@ -71,7 +71,14 @@ def test_agent_discovery_does_not_start_model_backed_tagline_generation() -> Non
     class _Agent:
         project_count = 2
 
-    window = type("Window", (), {"_agent_view": _AgentView()})()
+    window = type(
+        "Window",
+        (),
+        {
+            "_agent_view": _AgentView(),
+            "_reset_agent_overview_scroll": lambda self: None,
+        },
+    )()
     window._kick_off_tagline_worker = lambda: (_ for _ in ()).throw(
         AssertionError("startup discovery must stay local-only")
     )
