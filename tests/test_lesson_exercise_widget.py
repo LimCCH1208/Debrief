@@ -2,6 +2,28 @@ from __future__ import annotations
 
 from pathlib import Path
 
+
+def test_exercise_code_view_uses_project_language_highlighter(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.lesson_page import PredictOutputWidget
+
+    app = QApplication.instance() or QApplication([])
+    widget = PredictOutputWidget(
+        intro="预测 TypeScript 输出",
+        code="const answer: number = 42;\nconsole.log(answer);",
+        language="TypeScript",
+    )
+    widget.show()
+    app.processEvents()
+    try:
+        lexer_name = widget._code_view._browser._highlighter._lexer.name
+        assert "TypeScript" in lexer_name
+    finally:
+        widget.close()
+        app.processEvents()
+
 def test_predict_output_widget_feedback_lifecycle(monkeypatch) -> None:
     monkeypatch.delenv("DEBRIEF_REDUCE_MOTION", raising=False)
     monkeypatch.delenv("QT_ACCESSIBILITY_REDUCE_MOTION", raising=False)

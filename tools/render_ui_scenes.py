@@ -207,7 +207,12 @@ def transition_fixture(
     return host
 
 
-def curriculum_fixture(spec: LessonSpec, detail: LessonDetail) -> Curriculum:
+def curriculum_fixture(
+    spec: LessonSpec,
+    detail: LessonDetail,
+    *,
+    language: str = "Python",
+) -> Curriculum:
     lessons = [
         LessonSpec(
             id="entry-route",
@@ -239,6 +244,7 @@ def curriculum_fixture(spec: LessonSpec, detail: LessonDetail) -> Curriculum:
         project_id=1,
         project_path="/Users/a1-6/Documents/debrief",
         generated_at="2026-07-10T10:00:00",
+        language=language,
         skeleton=lessons,
         details={spec.id: detail},
     )
@@ -516,6 +522,58 @@ def main() -> None:
         "DeepSeek 返回内容不完整，当前复盘节点尚未写入项目记忆。",
     )
     render(app, curriculum_recovery, "01c-curriculum-recovery.png", (1180, 760))
+
+    ts_spec = LessonSpec(
+        id="ts-route",
+        title="沿异步入口看懂请求为什么会等待",
+        part=2,
+        concept_refs=["Promise", "async", "await"],
+        user_code_refs=[CodeRef(file="src/router.ts", lines=[8, 12])],
+        estimated_minutes=9,
+        status="current",
+    )
+    ts_detail = LessonDetail(
+        content_md=(
+            "## 0. 接上一课\n\n上一关找到了请求入口，这一关把等待点接进执行路线。\n\n"
+            "## 1. 你将学会\n\n看懂 Promise 返回值如何被 await 接住。\n\n"
+            "## 2. 它是什么 (用类比复盘)\n\n先发出请求，再等待结果回来。\n\n"
+            "## 3. 用法逐步拆\n\n例子 1：先调用，再等待，最后把结果交给 response。\n\n"
+            "## 4. 你的项目里在哪用了\n\n`src/router.ts` 把模型请求接回课程路线。\n\n"
+            "## 5. 容易踩的坑\n\n不要漏掉 await，也不要把 Promise 当成最终结果。\n\n"
+            "## 6. 关键点总结\n\n先看右侧调用，再看左侧接收变量。"
+        ),
+        user_code_refs=ts_spec.user_code_refs,
+        exercises=[
+            Exercise(
+                type="predict_output",
+                intro="请求完成后，哪一行会先拿到结果？",
+                code=(
+                    "const response: Result = await loadRoute();\n"
+                    "console.log(response.status);"
+                ),
+                expected_output="response 先接住结果",
+                hint="沿 await 左右两侧看数据去向。",
+                language="TypeScript",
+            )
+        ],
+    )
+    ts_curriculum = CurriculumView()
+    ts_curriculum.set_curriculum(
+        Curriculum(
+            project_id=77,
+            project_path="/Users/a1-6/Documents/agent-router",
+            generated_at="2026-07-16T18:00:00",
+            language="TypeScript",
+            skeleton=[ts_spec],
+            details={ts_spec.id: ts_detail},
+        )
+    )
+    render(app, ts_curriculum, "01f-curriculum-typescript.png", (1180, 760))
+
+    ts_lesson = LessonPage()
+    ts_lesson.set_language("TypeScript")
+    ts_lesson.show_lesson(ts_spec, ts_detail)
+    render(app, ts_lesson, "02n-lesson-typescript.png", (960, 760))
 
     course_complete = QuestCelebrationOverlay()
     course_complete.resize(1400, 900)

@@ -24,6 +24,7 @@ from shiboken6 import isValid
 
 from ..engine.curriculum_planner import LessonDetail, LessonSpec
 from ..engine.gameful_learning import CourseQuestBrief
+from ..engine.project_language import profile_for_language
 from . import theme
 from .agent_discovery_view import _PixelLabel, _draw_pixel_text, _pixel_text_size
 from .code_panel import CodeView
@@ -1551,7 +1552,7 @@ class _ChoiceSourceOption(QPushButton):
 class _ExerciseCodeViewport(QFrame):
     """Small source-field code viewport for lesson validation exercises."""
 
-    def __init__(self, source: str, exercise_label: str, parent=None):
+    def __init__(self, source: str, exercise_label: str, language: str = "Python", parent=None):
         super().__init__(parent)
         self._source = source or ""
         self._line_count = max(1, len(self._source.splitlines()))
@@ -1573,7 +1574,8 @@ class _ExerciseCodeViewport(QFrame):
         self._browser = CodeView()
         self._browser.setAccessibleName("例题代码内容")
         self._browser.setMinimumHeight(0)
-        self._browser.set_source(self._source)
+        filename = profile_for_language(language).example_filename
+        self._browser.set_source(self._source, filename)
         self._browser.select_line(1)
         layout.addWidget(self._browser)
 
@@ -1636,10 +1638,8 @@ class PredictOutputWidget(_SourceFieldFrame):
     continue_requested = Signal()
 
     PLACEHOLDERS = {
-        # 真实情况: Python 代码里中文引号 / 中文逗号 / 中文括号都会让解释器报 SyntaxError.
-        # debrief 是教真编程, 不替用户兜底中文标点 -- 必须用英文输入法.
         "predict_output": "猜猜程序会输出什么？(多行用 \\n 分隔)",
-        "cloze": '切到英文输入法填 -- 中文引号 " " / 中文逗号 ，会让 Python 报 SyntaxError',
+        "cloze": '切到英文输入法填写，中文引号和中文标点会造成语法错误',
         "describe_state": "用自己的话写出判断依据和结果",
         "mcq": "回答你选的字母 (A/B/C/D)",
     }
@@ -1654,7 +1654,7 @@ class PredictOutputWidget(_SourceFieldFrame):
     def __init__(self, intro: str, code: str, hint: str = "", parent=None,
                  ex_type: str = "predict_output", title_text: str | None = None,
                  options: list[str] | None = None, eyebrow_text: str = "PRACTICE TRACE",
-                 user_answer: str = ""):
+                 user_answer: str = "", language: str = "Python"):
         super().__init__(parent, fill_alpha=1, frame_alpha=5, signal_alpha=6, corner=16.0)
         self._answered = False
         self._grade = ""
@@ -1725,6 +1725,7 @@ class PredictOutputWidget(_SourceFieldFrame):
             self._code_view = _ExerciseCodeViewport(
                 code,
                 self.TYPE_LABELS.get(ex_type, "例题"),
+                language,
             )
             v.addWidget(self._code_view)
 
@@ -2601,7 +2602,8 @@ class _CockpitTile(QFrame):
 
 
 class _LessonCockpit(_SourceFieldFrame):
-    def __init__(self, spec: LessonSpec, detail: LessonDetail, exercise_count: int, parent=None):
+    def __init__(self, spec: LessonSpec, detail: LessonDetail, exercise_count: int,
+                 language: str = "Python", parent=None):
         super().__init__(parent, fill_alpha=4, frame_alpha=12, signal_alpha=14, corner=16.0)
         self.setObjectName("LessonCockpit")
         self.setAccessibleName("复盘节点主内容")
@@ -2613,13 +2615,18 @@ class _LessonCockpit(_SourceFieldFrame):
         root.setContentsMargins(32, 28, 32, 30)
         root.setSpacing(18)
 
-        part_names = {1: "Part 1 · Python 入门", 2: "Part 2 · 项目代码",
-                      3: "Part 3 · 进阶概念", 4: "Part 4 · 综合复盘"}
         top = QHBoxLayout()
         top.setContentsMargins(0, 0, 0, 0)
         top.setSpacing(18)
         top.addWidget(_PixelLabel("DEBRIEF ROUTE", scale=1, color=theme.FG_FAINT), 0)
-        self._part_node = _LessonSourceNode(part_names.get(spec.part, f"Part {spec.part}"), tone="accent")
+        language_name = profile_for_language(language).name
+        part_name = {
+            1: f"{language_name} 入门",
+            2: "项目代码" if language_name == "Python" else f"项目 {language_name}",
+            3: "进阶概念",
+            4: "综合复盘",
+        }.get(spec.part, f"Part {spec.part}")
+        self._part_node = _LessonSourceNode(f"Part {spec.part} · {part_name}", tone="accent")
         self._duration_node = _LessonSourceNode(f"{spec.estimated_minutes} 分钟", tone="neutral")
         self._action_node = _LessonSourceNode(f"{exercise_count or 1} 个完成动作", tone="amber")
         top.addWidget(self._part_node)
@@ -3409,6 +3416,7 @@ class LessonPage(QWidget):
         self._lesson_id = ""
         self._current_spec: LessonSpec | None = None
         self._current_detail: LessonDetail | None = None
+        self._language_name = "Python"
         self._exercise_widget: PredictOutputWidget | None = None
         self._exercise_widgets: list[PredictOutputWidget] = []
         self._active_exercise_index: int | None = None
@@ -3456,6 +3464,9 @@ class LessonPage(QWidget):
 
     def uses_graphite_lesson_canvas(self) -> bool:
         return True
+
+    def set_language(self, language: str) -> None:
+        self._language_name = profile_for_language(language).name
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)
@@ -3649,7 +3660,7 @@ class LessonPage(QWidget):
             [detail.exercise] if detail.exercise else []
         )
 
-        cockpit = _LessonCockpit(spec, detail, len(ex_list))
+        cockpit = _LessonCockpit(spec, detail, len(ex_list), self._language_name)
         self._v.addWidget(cockpit)
         self._fade_in(cockpit, duration_ms=260)
 
@@ -3713,6 +3724,7 @@ class LessonPage(QWidget):
                 options=ex.options,
                 eyebrow_text=eyebrow_text,
                 user_answer=getattr(ex, "user_answer", ""),
+                language=getattr(ex, "language", self._language_name),
             )
             # 每个 widget 提交时带上自己的 index, main_window 知道判哪个
             idx = i

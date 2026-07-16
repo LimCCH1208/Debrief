@@ -28,6 +28,10 @@ from .project_scanner import (
     is_ignored_project_directory_name,
     is_safe_project_file,
 )
+from .project_language import (
+    detect_project_language,
+    profile_for_language,
+)
 from .teaching_harness import (
     HarnessReport,
     assess_payload,
@@ -59,6 +63,7 @@ class Exercise:
     feedback: str = ""
     repair_for: int | None = None
     review: bool = False
+    language: str = "Python"
 
 
 @dataclass
@@ -73,7 +78,7 @@ class LessonDetail:
 class LessonSpec:
     id: str
     title: str
-    part: int = 1  # Step 2g: 1=Python入门 / 2=你项目里的 / 3=进阶 / 4=综合复盘
+    part: int = 1  # 1=语言入门 / 2=你项目里的 / 3=进阶 / 4=综合复盘
     prereqs: list[str] = field(default_factory=list)
     concept_refs: list[str] = field(default_factory=list)
     user_code_refs: list[CodeRef] = field(default_factory=list)
@@ -81,7 +86,7 @@ class LessonSpec:
     status: str = "pending"  # pending / current / completed
 
 
-def _lesson_detail_from_data(data: dict) -> LessonDetail:
+def _lesson_detail_from_data(data: dict, language: str = "Python") -> LessonDetail:
     code_refs = [
         CodeRef(
             file=str(row.get("file") or ""),
@@ -104,6 +109,7 @@ def _lesson_detail_from_data(data: dict) -> LessonDetail:
             explanation=str(row.get("explanation") or ""),
             options=[str(option) for option in row.get("options", []) if option]
             if isinstance(row.get("options"), list) else [],
+            language=language,
         )
         for row in exercises_raw
         if isinstance(row, dict)
@@ -313,8 +319,8 @@ def retry_exercise_quality_issues(
     return issues
 
 
-CURRICULUM_PROMPT_VERSION = 7  # v7: 去掉数字区间, 改颗粒度铁律 (内容定数量, 每一步够细)
-CURRICULUM_DETAIL_PROMPT_VERSION = 7  # v7: 项目证据绑定 + 修复题语义门禁
+CURRICULUM_PROMPT_VERSION = 8  # v8: 项目主语言进入课程契约和缓存
+CURRICULUM_DETAIL_PROMPT_VERSION = 8  # v8: 非 Python 课程使用独立教学契约
 
 ProgressCallback = Callable[[dict], None]
 
@@ -491,6 +497,7 @@ class Curriculum:
     project_id: int
     project_path: str
     generated_at: str
+    language: str = "Python"
     prompt_version: int = CURRICULUM_PROMPT_VERSION
     detail_prompt_version: int = CURRICULUM_DETAIL_PROMPT_VERSION
     skeleton: list[LessonSpec] = field(default_factory=list)
@@ -517,6 +524,20 @@ def cache_path(project_id: int) -> Path:
     return _appdata() / f"curriculum_{project_id}.json"
 
 
+def _cached_language(data: dict) -> str:
+    explicit = str(data.get("language") or "").strip()
+    if explicit:
+        return profile_for_language(explicit).name
+    evidence = [
+        {"file": str(ref.get("file") or "")}
+        for lesson in data.get("skeleton", [])
+        if isinstance(lesson, dict)
+        for ref in lesson.get("user_code_refs", [])
+        if isinstance(ref, dict) and ref.get("file")
+    ]
+    return detect_project_language(data.get("project_path") or "", evidence).name
+
+
 def load_curriculum(project_id: int) -> Curriculum | None:
     p = cache_path(project_id)
     if not p.exists():
@@ -525,14 +546,22 @@ def load_curriculum(project_id: int) -> Curriculum | None:
         data = json.loads(p.read_text(encoding="utf-8"))
         # prompt 版本不匹配 → 自动作废, 强制 regenerate
         cached_ver = int(data.get("prompt_version", 0))
+        cached_language = _cached_language(data)
+        migrating_python_v7 = cached_ver == 7 and cached_language == "Python"
         if cached_ver < CURRICULUM_PROMPT_VERSION:
-            logger.info("curriculum cache v{} < current v{}, auto-regen",
-                        cached_ver, CURRICULUM_PROMPT_VERSION)
-            try:
-                p.unlink()
-            except OSError:
-                pass
-            return None
+            if migrating_python_v7:
+                logger.info("preserve Python curriculum cache v7 and add language metadata")
+                cached_ver = CURRICULUM_PROMPT_VERSION
+                data["prompt_version"] = cached_ver
+                data["language"] = "Python"
+            else:
+                logger.info("curriculum cache v{} < current v{}, auto-regen",
+                            cached_ver, CURRICULUM_PROMPT_VERSION)
+                try:
+                    p.unlink()
+                except OSError:
+                    pass
+                return None
         # 反序列化嵌套结构
         skeleton = [
             LessonSpec(
@@ -549,7 +578,14 @@ def load_curriculum(project_id: int) -> Curriculum | None:
         ]
         cached_detail_ver = int(data.get("detail_prompt_version", 0))
         details_data = data.get("details", {})
-        if cached_detail_ver < CURRICULUM_DETAIL_PROMPT_VERSION:
+        if migrating_python_v7 and cached_detail_ver == 7:
+            cached_detail_ver = CURRICULUM_DETAIL_PROMPT_VERSION
+            data["detail_prompt_version"] = cached_detail_ver
+            try:
+                p.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+            except OSError as error:
+                logger.warning("could not persist Python curriculum v7 migration: {}", error)
+        elif cached_detail_ver < CURRICULUM_DETAIL_PROMPT_VERSION:
             logger.info(
                 "curriculum detail cache v{} < current v{}, keep route and regenerate lessons",
                 cached_detail_ver,
@@ -571,6 +607,7 @@ def load_curriculum(project_id: int) -> Curriculum | None:
             project_id=data["project_id"],
             project_path=data["project_path"],
             generated_at=data["generated_at"],
+            language=cached_language,
             prompt_version=cached_ver,
             detail_prompt_version=CURRICULUM_DETAIL_PROMPT_VERSION,
             skeleton=skeleton,
@@ -587,6 +624,7 @@ def save_curriculum(c: Curriculum) -> None:
             "project_id": c.project_id,
             "project_path": c.project_path,
             "generated_at": c.generated_at,
+            "language": c.language,
             "prompt_version": c.prompt_version,
             "detail_prompt_version": c.detail_prompt_version,
             "skeleton": [asdict(s) for s in c.skeleton],
@@ -623,6 +661,8 @@ def _gather_entry_code(project_path: Path, max_chars: int = 4000) -> str:
         "main.py", "app.py", "__main__.py", "run.py",
         "src/main.py", "src/__main__.py",
         "index.js", "index.ts", "server.js", "server.ts",
+        "main.go", "cmd/main.go", "src/main.rs", "main.rs",
+        "Main.java", "src/Main.java", "main.swift", "Program.cs",
         "Cargo.toml", "pyproject.toml", "package.json",
     ]
     out = []
@@ -944,8 +984,13 @@ async def generate_skeleton(
     cross_block = debrief_prompter.format_cross_project_block(
         cross_mastered or [], cross_learning or [],
     )
-
-    prompt = debrief_prompter.CURRICULUM_SKELETON_PROMPT.format(
+    language = detect_project_language(p, concepts)
+    template = (
+        debrief_prompter.CURRICULUM_SKELETON_PROMPT
+        if language.name == "Python"
+        else debrief_prompter.MULTILANGUAGE_CURRICULUM_SKELETON_PROMPT
+    )
+    prompt = template.format(
         project_name=project_name,
         project_path=project_path,
         file_tree=file_tree,
@@ -953,6 +998,10 @@ async def generate_skeleton(
         concept_list=concept_list,
         user_profile_block=profile_block,
         cross_project_mastered_block=cross_block,
+        language_name=language.name,
+        language_basics=language.basics,
+        language_advanced=language.advanced,
+        language_syntax_note=language.syntax_note,
     )
 
     primary_model = _fast_model_for(router)
@@ -1035,6 +1084,7 @@ async def generate_skeleton(
         project_id=project_id,
         project_path=project_path,
         generated_at=datetime.now().isoformat(timespec="seconds"),
+        language=language.name,
         skeleton=skeleton,
     )
     _emit_progress(
@@ -1162,6 +1212,7 @@ async def generate_lesson_detail(
     if spec is None:
         logger.warning("lesson_id 不存在: {}", lesson_id)
         return None
+    language = profile_for_language(curriculum.language)
 
     _emit_progress(
         progress,
@@ -1175,7 +1226,9 @@ async def generate_lesson_detail(
     for r in spec.user_code_refs:
         snippet = _read_code_snippet(curriculum.project_path, r.file, r.lines)
         if snippet:
-            code_snippets.append(f"### {r.file}\n```\n{snippet}\n```")
+            code_snippets.append(
+                f"### {r.file}\n```{language.code_fence}\n{snippet}\n```"
+            )
     code_refs_for_prompt = json.dumps(
         [{"file": r.file, "lines": r.lines} for r in spec.user_code_refs],
         ensure_ascii=False,
@@ -1205,9 +1258,11 @@ async def generate_lesson_detail(
             taught_so_far_uniq.append(c)
     this_lesson_concepts = ", ".join(spec.concept_refs) or "(无)"
     taught_so_far_str = ", ".join(taught_so_far_uniq) or "(空, 这是第一课)"
-    # 简单判定: 本课或之前是否教过 print
-    print_taught = any(
-        "print" in (c or "").lower() for c in (taught_so_far_uniq + spec.concept_refs)
+    # 判断本课或之前是否教过当前语言的可观察输出语句。
+    output_taught = any(
+        marker.casefold() in (concept or "").casefold()
+        for concept in (taught_so_far_uniq + spec.concept_refs)
+        for marker in language.output_markers
     )
     # 上一课的描述 (用于 callback 段)
     if prev_lesson_id:
@@ -1215,7 +1270,17 @@ async def generate_lesson_detail(
     else:
         prev_lesson_desc = "(这是第一课, 没有上一课, 直接进入正题)"
 
-    prompt = debrief_prompter.CURRICULUM_LESSON_DETAIL_PROMPT.format(
+    template = (
+        debrief_prompter.CURRICULUM_LESSON_DETAIL_PROMPT
+        if language.name == "Python"
+        else debrief_prompter.MULTILANGUAGE_CURRICULUM_LESSON_DETAIL_PROMPT
+    )
+    output_taught_flag = (
+        f"✅ 用户已经学过 {language.output_markers[0]}，可以用它展示真实结果"
+        if output_taught
+        else f"❌ 用户还没学过 {language.output_markers[0]}；先用 describe_state 描述执行后的状态"
+    )
+    prompt = template.format(
         lesson_id=spec.id,
         lesson_title=spec.title,
         part=spec.part,
@@ -1223,14 +1288,20 @@ async def generate_lesson_detail(
         taught_so_far=taught_so_far_str,
         print_taught_flag=(
             "✅ 用户已经学过 print, 例题 1 (predict_output) 的 code **必须** 包含 print() 调用并产生真实输出"
-            if print_taught
+            if output_taught
             else "❌ 用户**还没学过 print()**. 例题 1 不能用 print, 改成 type=\"describe_state\" 让用户用中文描述变量执行后装的是什么"
         ),
+        output_taught_flag=output_taught_flag,
         prev_lesson_desc=prev_lesson_desc,
         user_code_refs_json=code_refs_for_prompt,
         mastered_list=", ".join(mastered[:10]) or "(无)",
         learning_list=", ".join(learning[:10]) or "(无)",
         pending_list=", ".join(pending[:10]) or "(无)",
+        language_name=language.name,
+        language_basics=language.basics,
+        language_advanced=language.advanced,
+        language_syntax_note=language.syntax_note,
+        code_fence=language.code_fence,
     )
     # 把代码片段附加到 user message 末尾
     from .teaching_policy import teaching_voice_block
@@ -1252,7 +1323,7 @@ async def generate_lesson_detail(
         lesson_title=spec.title,
         attempt=1,
     )
-    detail = _lesson_detail_from_data(data or {})
+    detail = _lesson_detail_from_data(data or {}, language.name)
     semantic_issues = lesson_detail_quality_issues(detail, spec) if data else []
     report = assess_payload(
         data,
@@ -1283,7 +1354,7 @@ async def generate_lesson_detail(
             lesson_title=spec.title,
             attempt=2,
         )
-        detail = _lesson_detail_from_data(repaired_data or {})
+        detail = _lesson_detail_from_data(repaired_data or {}, language.name)
         repaired_report = assess_payload(
             repaired_data,
             model=str(router.config.model or ""),
@@ -1463,6 +1534,7 @@ async def generate_retry_exercise(
     }
     old_exercise_json = json.dumps(old_ex_dict, ensure_ascii=False, indent=2)
     ex_type = old_exercise.type or "predict_output"
+    language = profile_for_language(curriculum.language)
 
     prompt = debrief_prompter.CURRICULUM_EXERCISE_RETRY_PROMPT.format(
         lesson_title=spec.title,
@@ -1472,6 +1544,8 @@ async def generate_retry_exercise(
         grade_feedback=(grade_feedback or "").strip() or "(无)",
         ex_type=ex_type,
         taught_so_far_block=taught_so_far_block,
+        language_name=language.name,
+        language_syntax_note=language.syntax_note,
     )
     from .teaching_policy import teaching_voice_block
     level = max(1, int(retry_level))
@@ -1555,6 +1629,7 @@ async def generate_retry_exercise(
             hint=str(data.get("hint", "")),
             explanation=str(data.get("explanation", "")),
             options=options,
+            language=old_exercise.language,
         )
         _emit_progress(
             progress,
@@ -1571,7 +1646,7 @@ async def generate_retry_exercise(
 
 
 # 中文 IME 标点 → 英文直标点. 这里不用于放水判 correct, 只用于判断
-# "思路对了但用了中文标点" 这种真实 Python 会 SyntaxError 的教学场景.
+# "思路对了但用了中文标点" 这种真实代码会语法错误的教学场景.
 _CN_TO_EN_PUNCT = str.maketrans({
     "“": '"', "”": '"',  # 弯双引号 " "
     "‘": "'", "’": "'",  # 弯单引号 ' '
@@ -1642,8 +1717,9 @@ async def grade_exercise(
         )
         from .teaching_policy import local_grade_feedback
         return "correct", local_grade_feedback("correct")
+    language = profile_for_language(exercise.language)
     # 中文 IME 标点检测: 如果用户答案归一化后跟期望相等 = 仅差在中文标点。
-    # 真实 Python 代码里中文引号 / 中文逗号会 SyntaxError, 所以这里必须判 wrong 并教会原因。
+    # 主流编程语言都不能把中文引号 / 中文逗号当作代码标点。
     ua_norm = _normalize_cn_punct(ua)
     ea_norm = _normalize_cn_punct(ea)
     if ua_norm == ea_norm and ua != ua_norm:
@@ -1656,8 +1732,8 @@ async def grade_exercise(
             message=f"发现 {problems}，不需要请求远程模型。",
         )
         return "wrong", (
-            f"思路对了, 但你用了中文标点 {problems} -- 真实 Python 代码里这些会让解释器报 "
-            "SyntaxError. 切到英文输入法, 用英文标点重做一次, 记住这个真实编程的坑."
+            f"思路对了，但你用了中文标点 {problems}。真实 {language.name} 代码里这些会造成"
+            "语法错误（常见提示是 SyntaxError）。切到英文输入法，用英文标点重做一次。"
         )
 
     prompt = debrief_prompter.CURRICULUM_GRADE_PROMPT.format(
@@ -1665,6 +1741,8 @@ async def grade_exercise(
         exercise_intro=exercise.intro,
         exercise_options="\n".join(exercise.options) or "(无)",
         exercise_code=exercise.code,
+        code_fence=language.code_fence,
+        language_name=language.name,
         expected_output=ea,
         user_answer=ua,
     )

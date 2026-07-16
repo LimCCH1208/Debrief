@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..engine.curriculum_planner import Curriculum, LessonSpec
+from ..engine.project_language import course_part_title
 from ..engine.gameful_learning import (
     checkpoint_progress,
     current_quest_brief,
@@ -3404,6 +3405,7 @@ class CurriculumView(QWidget):
             and all(spec.id in self._lesson_rows for spec in curr.skeleton)
         )
         self._curriculum = curr
+        self._lesson_page.set_language(curr.language)
         if already_rendered:
             self.set_project_context(curr.project_path)
             self._regen_btn.setEnabled(True)
@@ -3573,16 +3575,10 @@ class CurriculumView(QWidget):
         self._progress.set_state_code("")
         self._progress.setAccessibleDescription(f"课程闯关进度: {done} / {total} 关完成")
         # Step 2g: 按 Part 分组, 每 Part 前面插一行不可选 header
-        part_titles = {
-            1: "Python 入门",
-            2: "你项目里的 Python",
-            3: "进阶概念",
-            4: "综合复盘",
-        }
         prev_part = None
         for i, spec in enumerate(self._curriculum.skeleton):
             if spec.part != prev_part:
-                title_text = part_titles.get(spec.part, f"Part {spec.part}")
+                title_text = course_part_title(spec.part, self._curriculum.language)
                 header = QListWidgetItem("")
                 header.setSizeHint(QSize(0, 28))
                 header.setFlags(Qt.ItemFlag.NoItemFlags)  # 不可选
