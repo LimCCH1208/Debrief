@@ -11,7 +11,7 @@ from .llm_router import LLMConfig, LLMRouter
 from .model_catalog import ModelCatalog, runtime_api_base, validate_api_base
 
 
-_QA_MODEL_ID = "debrief-qa-teacher"
+_QA_MODEL_ID = "debrief-qa-learning"
 _LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "::1"}
 
 
@@ -278,6 +278,316 @@ async def _exercise_live_model_flow(api_base: str, api_key: str) -> None:
         raise RuntimeError("live model flow progress did not expose the active model")
 
 
+def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
+    """Complete one wrong-answer repair through the production Qt/controller path."""
+    import time
+    from unittest.mock import patch
+
+    from PySide6.QtCore import QCoreApplication, QEvent
+    from PySide6.QtGui import QFont
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.data.config_store import ConfigManager
+    from debrief.data.db import DB
+    from debrief.engine import curriculum_planner
+    from debrief.engine.gameful_learning import checkpoint_progress, current_quest_brief
+    from debrief.ui.main_window import MainWindow
+    from debrief.ui.onboarding_overlay import OnboardingOverlay, has_seen
+
+    discovered = ModelCatalog().discover("relay", api_base, api_key, timeout=5.0)
+    option = next(
+        (candidate for candidate in discovered.models if candidate.model_id == _QA_MODEL_ID),
+        None,
+    )
+    if option is None:
+        raise RuntimeError("QA relay model discovery did not return the UI quest model")
+
+    data_root_value = os.environ.get("DEBRIEF_DATA_DIR", "").strip()
+    if not data_root_value:
+        raise RuntimeError("DEBRIEF_DATA_DIR is required for isolated UI quest smoke")
+    data_root = Path(data_root_value).expanduser()
+    ui_data_root = data_root / "ui-flow"
+    screenshot_root_value = os.environ.get("DEBRIEF_QA_SCREENSHOT_DIR", "").strip()
+    screenshot_root = Path(screenshot_root_value).expanduser() if screenshot_root_value else None
+    if screenshot_root is not None:
+        screenshot_root.mkdir(parents=True, exist_ok=True)
+
+    app = QApplication.instance() or QApplication([])
+    app.setFont(QFont("PingFang SC", 10))
+
+    def wait_until(predicate, message: str, *, timeout_seconds: float = 30.0) -> None:
+        deadline = time.monotonic() + timeout_seconds
+        while time.monotonic() < deadline:
+            app.processEvents()
+            QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+            if predicate():
+                return
+            time.sleep(0.01)
+        raise RuntimeError(message)
+
+    def capture(window: MainWindow, name: str) -> None:
+        if screenshot_root is None:
+            return
+        app.processEvents()
+        if not window.grab().save(str(screenshot_root / name)):
+            raise RuntimeError(f"failed to capture UI quest evidence: {name}")
+
+    def submit(widget, answer: str) -> None:
+        if widget._mcq_buttons:
+            choice = answer.strip().upper()
+            index = ord(choice[0]) - ord("A") if choice else -1
+            if not (0 <= index < len(widget._mcq_buttons)):
+                raise RuntimeError(f"invalid UI smoke MCQ answer: {answer}")
+            widget._mcq_buttons[index].setChecked(True)
+        else:
+            if widget._answer_input is None:
+                raise RuntimeError("UI smoke exercise has no answer control")
+            widget._answer_input.setText(answer)
+        widget._submit_btn.click()
+        app.processEvents()
+
+    with (
+        patch.dict(
+            os.environ,
+            {
+                "APPDATA": str(ui_data_root / "appdata"),
+                "DEBRIEF_DATA_DIR": str(ui_data_root),
+            },
+        ),
+        tempfile.TemporaryDirectory(prefix="debrief-live-ui-") as project_dir,
+    ):
+        project = Path(project_dir) / "async-lab"
+        project.mkdir()
+        (project / "app.py").write_text(
+            "async def build_route(agent, project):\n"
+            "    trace = await agent.read_history(project)\n"
+            "    return trace\n",
+            encoding="utf-8",
+        )
+        config = ConfigManager(ui_data_root / "config.json", secret_store=None)
+        config.update({
+            "provider": "relay",
+            "model": option.routing_model,
+            "api_key": api_key,
+            "api_base": api_base,
+            "max_tokens": 16000,
+            "temperature": 0.0,
+        })
+        db = DB(ui_data_root / "temp" / "debrief.db")
+        project_id = db.upsert_project(str(project), project.name)
+        db.add_concepts(project_id, [
+            {"name": "entry_point", "file": "app.py", "line": 1, "kind": "structure"},
+            {"name": "async", "file": "app.py", "line": 1, "kind": "syntax"},
+            {"name": "await", "file": "app.py", "line": 2, "kind": "syntax"},
+        ])
+
+        original_refresh = MainWindow._refresh_agents
+        MainWindow._refresh_agents = lambda self: None
+        window = None
+        try:
+            window = MainWindow(config, db)
+        except BaseException:
+            db.close()
+            raise
+        finally:
+            MainWindow._refresh_agents = original_refresh
+        try:
+            window._project_root = project
+            window._project_id = project_id
+            window._concepts = db.list_concepts(project_id)
+            window._curriculum = None
+            window.resize(1280, 820)
+            window.show()
+            window._curriculum_ctrl.show_curriculum()
+            wait_until(
+                lambda: (
+                    window._curriculum is not None
+                    and len(window._curriculum.skeleton) >= 5
+                    and window._curriculum_worker is not None
+                    and not window._curriculum_worker.isRunning()
+                ),
+                "UI quest did not generate and render a complete course map",
+            )
+            onboarding = [
+                overlay
+                for overlay in window._curriculum_view.findChildren(OnboardingOverlay)
+                if overlay.isVisible()
+            ]
+            if len(onboarding) != 1:
+                raise RuntimeError(
+                    f"UI quest expected one first-run guide, found {len(onboarding)}"
+                )
+            guide = onboarding[0]
+            guide_finished: list[bool] = []
+            guide.finished.connect(lambda: guide_finished.append(True))
+            for expected_step in (1, 2):
+                guide._tooltip._next_btn.click()
+                wait_until(
+                    lambda step=expected_step: guide._current == step,
+                    f"UI quest onboarding did not reach step {expected_step + 1}",
+                )
+            guide._tooltip._next_btn.click()
+            wait_until(
+                lambda: bool(guide_finished),
+                "UI quest onboarding did not finish through its visible action",
+            )
+            if not has_seen():
+                raise RuntimeError("UI quest onboarding completion did not persist")
+            if any(
+                overlay.isVisible()
+                for overlay in window._curriculum_view.findChildren(OnboardingOverlay)
+            ):
+                raise RuntimeError("UI quest onboarding still blocks the course map")
+            initial_daily = db.get_daily_quest_progress()
+            initial_progress = db.get_learning_progress()
+            if initial_daily.get("done") or int(initial_daily.get("completed") or 0) != 0:
+                raise RuntimeError("UI quest did not start from a clean daily goal")
+            if int(initial_progress.get("total_xp") or 0) != 0:
+                raise RuntimeError("UI quest did not start from zero isolated XP")
+            first_id = window._curriculum.skeleton[0].id
+            second_id = window._curriculum.skeleton[1].id
+            capture(window, "01-course-map.png")
+
+            first_node = window._curriculum_view._quest_map._nodes.get(first_id)
+            if first_node is None or not first_node.isEnabled():
+                raise RuntimeError("UI quest map did not expose its first available node")
+            first_node.click()
+            wait_until(
+                lambda: (
+                    window._curriculum_view._beat_overlay.is_blocking_beat()
+                    and window._curriculum_view._beat_overlay._continue_button.isVisible()
+                ),
+                "UI quest did not wait for explicit mission confirmation",
+            )
+            window._curriculum_view._beat_overlay._continue_button.click()
+            wait_until(
+                lambda: (
+                    first_id in window._curriculum.details
+                    and window._curriculum_view._active_lesson_id == first_id
+                    and len(window._curriculum_view._lesson_page._exercise_widgets) >= 2
+                ),
+                "UI quest did not render the generated lesson checkpoints",
+            )
+
+            detail = window._curriculum.details[first_id]
+            first_widget = window._curriculum_view._lesson_page._exercise_widgets[0]
+            submit(first_widget, detail.exercises[0].expected_output)
+            wait_until(
+                lambda: detail.exercises[0].grade == "correct",
+                "UI quest did not apply the first correct grade",
+            )
+            first_widget._submit_btn.click()
+            app.processEvents()
+
+            missed = detail.exercises[1]
+            second_widget = window._curriculum_view._lesson_page._exercise_widgets[1]
+            wrong_answer = "A" if missed.expected_output.strip().upper() != "A" else "B"
+            submit(second_widget, wrong_answer)
+            wait_until(
+                lambda: missed.grade == "wrong",
+                "UI quest did not apply the deliberate wrong grade",
+            )
+            wait_until(
+                lambda: (
+                    len(detail.exercises) >= 3
+                    and getattr(detail.exercises[-1], "repair_for", None) == 1
+                    and len(window._curriculum_view._lesson_page._exercise_widgets) >= 3
+                ),
+                "UI quest did not append and render a same-type repair checkpoint",
+            )
+            repair = detail.exercises[-1]
+            capture(window, "02-repair-route.png")
+
+            repair_widget = window._curriculum_view._lesson_page._exercise_widgets[-1]
+            submit(repair_widget, repair.expected_output)
+            wait_until(
+                lambda: (
+                    repair.grade == "correct"
+                    and checkpoint_progress(detail.exercises).complete
+                    and window._curriculum_view._lesson_page._action_dock._next_btn.isEnabled()
+                ),
+                "UI quest did not clear the repair route or enable settlement",
+            )
+            window._curriculum_view._lesson_page._action_dock._next_btn.click()
+            wait_until(
+                lambda: (
+                    window._curriculum.skeleton[0].status == "completed"
+                    and window._curriculum_view._beat_overlay.is_blocking_beat()
+                    and window._curriculum_view._beat_overlay._continue_button.isVisible()
+                ),
+                "UI quest did not expose its visible settlement beat",
+            )
+            capture(window, "03-settlement.png")
+
+            states = {
+                str(row.get("lesson_id") or ""): row
+                for row in db.list_learning_node_states(project_id)
+            }
+            if states.get(first_id, {}).get("state") != "archived":
+                raise RuntimeError("UI quest settlement did not archive the completed lesson")
+            if states.get(second_id, {}).get("state") != "available":
+                raise RuntimeError("UI quest settlement did not unlock the next lesson")
+            if any(
+                states.get(spec.id, {}).get("state") != "locked-risk"
+                for spec in window._curriculum.skeleton[2:]
+            ):
+                raise RuntimeError("UI quest settlement unlocked later lessons out of order")
+            run = db.get_learning_quest_run(project_id, first_id) or {}
+            if run.get("beat") != "lesson_complete" or int(run.get("mistakes") or 0) != 1:
+                raise RuntimeError("UI quest did not persist repair and settlement evidence")
+            if not db.get_daily_quest_progress().get("done"):
+                raise RuntimeError("UI quest settlement did not complete the daily goal")
+            if int(db.get_learning_progress().get("total_xp") or 0) <= 0:
+                raise RuntimeError("UI quest settlement did not produce visible learning progress")
+
+            window._curriculum_view._beat_overlay._continue_button.click()
+            wait_until(
+                lambda: (
+                    window._curriculum_view._body_stack.currentWidget()
+                    is window._curriculum_view._map_scroll
+                ),
+                "UI quest settlement did not return to the course map",
+            )
+            route = current_quest_brief(window._curriculum.skeleton, states)
+            if route is None or route.lesson_id != second_id:
+                raise RuntimeError("UI quest map did not recommend the newly unlocked lesson")
+
+            wait_until(
+                lambda: all(not worker.isRunning() for worker in window._lesson_workers.values()),
+                "UI quest background lesson prefetch did not settle",
+            )
+            if not window.shutdown_startup_workers(wait_ms=30000):
+                raise RuntimeError("UI quest workers did not stop cleanly")
+            window.close()
+            app.processEvents()
+            if window.isVisible():
+                raise RuntimeError("UI quest window did not close cleanly")
+            curriculum_planner.save_curriculum(window._curriculum)
+        finally:
+            if window is not None:
+                window.shutdown_startup_workers(wait_ms=30000)
+                if window.isVisible():
+                    window.close()
+                app.processEvents()
+            db.close()
+
+        reopened = DB(ui_data_root / "temp" / "debrief.db")
+        try:
+            restored = curriculum_planner.load_curriculum(project_id)
+            restored_states = {
+                str(row.get("lesson_id") or ""): row
+                for row in reopened.list_learning_node_states(project_id)
+            }
+            if restored is None or restored.skeleton[0].status != "completed":
+                raise RuntimeError("UI-completed quest did not survive restart")
+            if restored_states.get(first_id, {}).get("state") != "archived":
+                raise RuntimeError("UI-completed quest archive state did not survive restart")
+            if restored_states.get(second_id, {}).get("state") != "available":
+                raise RuntimeError("UI-unlocked next quest did not survive restart")
+        finally:
+            reopened.close()
+
+
 def run_packaged_live_model_flow_smoke() -> int:
     """Run real model discovery, SSE generation, lesson, and grading in the bundle."""
     api_base = _qa_relay_base(os.environ.get("DEBRIEF_QA_RELAY_BASE", ""))
@@ -285,5 +595,6 @@ def run_packaged_live_model_flow_smoke() -> int:
     if not api_key:
         raise RuntimeError("DEBRIEF_QA_RELAY_KEY is required")
     asyncio.run(_exercise_live_model_flow(api_base, api_key))
+    _exercise_live_model_ui_quest(api_base, api_key)
     print("live model flow smoke passed")
     return 0

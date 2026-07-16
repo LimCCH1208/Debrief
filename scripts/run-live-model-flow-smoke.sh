@@ -66,9 +66,9 @@ gets = [row for row in rows if row.get("method") == "GET" and row.get("path") ==
 posts = [row for row in rows if row.get("method") == "POST" and row.get("path") == "/v1/chat/completions"]
 if not gets:
     raise SystemExit("live model flow smoke did not discover models")
-if len(posts) < 5:
-    raise SystemExit(f"live model flow smoke expected at least 5 streamed model calls, got {len(posts)}")
-if any(row.get("model") != "debrief-qa-teacher" for row in posts):
+if len(posts) < 12:
+    raise SystemExit(f"live model flow smoke expected at least 12 streamed model calls, got {len(posts)}")
+if any(row.get("model") != "debrief-qa-learning" for row in posts):
     raise SystemExit("live model flow smoke changed the selected model")
 if any(row.get("stream") is not True or int(row.get("message_count") or 0) < 1 for row in posts):
     raise SystemExit("live model flow smoke did not exercise SSE messages")

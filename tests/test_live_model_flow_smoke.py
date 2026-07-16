@@ -8,6 +8,7 @@ import pytest
 
 from debrief.core.live_model_flow_smoke import (
     _exercise_live_model_flow,
+    _exercise_live_model_ui_quest,
     _qa_relay_base,
 )
 from tools.qa_openai_relay import QAOpenAIHandler, _RequestLog
@@ -33,6 +34,8 @@ def test_live_model_smoke_uses_real_discovery_sse_course_and_grading(
     thread.start()
     monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
     monkeypatch.setenv("LITELLM_LOCAL_MODEL_COST_MAP", "True")
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("DEBRIEF_REDUCE_MOTION", "1")
     try:
         import asyncio
 
@@ -42,6 +45,10 @@ def test_live_model_smoke_uses_real_discovery_sse_course_and_grading(
                 api_key,
             )
         )
+        _exercise_live_model_ui_quest(
+            f"http://127.0.0.1:{server.server_address[1]}/v1",
+            api_key,
+        )
     finally:
         server.shutdown()
         server.server_close()
@@ -50,6 +57,6 @@ def test_live_model_smoke_uses_real_discovery_sse_course_and_grading(
     rows = [json.loads(line) for line in request_log.read_text(encoding="utf-8").splitlines()]
     assert rows[0] == {"method": "GET", "path": "/v1/models"}
     posts = [row for row in rows if row["method"] == "POST"]
-    assert len(posts) >= 5
-    assert {row["model"] for row in posts} == {"debrief-qa-teacher"}
+    assert len(posts) >= 12
+    assert {row["model"] for row in posts} == {"debrief-qa-learning"}
     assert all(row["stream"] is True and row["message_count"] >= 1 for row in posts)

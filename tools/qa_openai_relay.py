@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import Any
 
 
-MODEL_ID = "debrief-qa-teacher"
+MODEL_ID = "debrief-qa-learning"
 DEFAULT_RESPONSE = (
     "这一行先等待 agent 读取项目历史，再把结果交给下一步。"
     "生活里像先拿到快递单，再按单号取包裹；如果读取失败，后面的复盘路线就没有输入。"

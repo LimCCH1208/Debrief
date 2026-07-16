@@ -45,6 +45,9 @@ quest. They are not competing primary workflows.
 - Full tests, a real packaged-app walkthrough, and an arm64 Mac build pass.
 - The packaged walkthrough deliberately includes one wrong answer, a generated
   same-type repair, settlement, next-quest unlock, and restart recovery.
+- The frozen live-model gate completes that walkthrough through the production
+  Qt onboarding, exercise widgets, controller workers, settlement action, and
+  persisted course map; engine-only state manipulation is not sufficient.
 
 ## Complete Quest Loop Gate
 
