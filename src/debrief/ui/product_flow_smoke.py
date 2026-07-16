@@ -144,6 +144,20 @@ def run_packaged_product_flow_smoke() -> int:
                     raise RuntimeError("concept ledger did not load project knowledge")
                 if window._calendar_panel._project_name != project.name:
                     raise RuntimeError("review trail did not retain the selected project")
+
+                window._app_nav._buttons["split"].click()
+                app.processEvents()
+                model_setup_requests: list[str] = []
+                window._open_model_picker = lambda: model_setup_requests.append("code-replay")
+                window._chat_ctrl.on_line_focused(
+                    "app.py",
+                    1,
+                    "async def build_route(agent, project):",
+                )
+                window._chat_panel._quick_btn.click()
+                app.processEvents()
+                if model_setup_requests != ["code-replay"]:
+                    raise RuntimeError("code replay did not open the model picker when unconfigured")
             finally:
                 if window is not None:
                     window.close()

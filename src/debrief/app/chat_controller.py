@@ -16,8 +16,6 @@ from ..core.llm_router import LLMConfig
 from ..engine import debrief_prompter
 from ..engine.agent_profiles import profile_for_agent
 from ..util.line_context import LineContext
-from ..ui.settings_dialog import SettingsDialog
-
 if TYPE_CHECKING:
     from ..ui.main_window import MainWindow
 
@@ -63,11 +61,8 @@ class ChatController:
         mw = self._mw
         if mw._cfg.get("api_key"):
             return True
-        dlg = SettingsDialog(mw._cfg, mw)
-        if dlg.exec() == SettingsDialog.DialogCode.Accepted:
-            mw._router.update_config(mw._build_llm_config())
-            return bool(mw._cfg.get("api_key"))
-        return False
+        mw._open_model_picker()
+        return bool(mw._cfg.get("api_key"))
 
     # ===================== 用户提问入口 (3 种) =====================
 
