@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from time import monotonic
 from typing import TYPE_CHECKING
 
 from PySide6.QtCore import QTimer
@@ -27,6 +28,7 @@ class ImportController:
         self._active_import_worker = None
         self._active_import_root: Path | None = None
         self._queued_import_root: Path | None = None
+        self._last_agent_selection: tuple[str, float] | None = None
 
     # ===================== 拖拽业务 (Qt 事件入口在 MainWindow) =====================
 
@@ -333,6 +335,16 @@ class ImportController:
             )
             return
         resolved = str(p.resolve())
+        now = monotonic()
+        last_selection = self._last_agent_selection
+        if (
+            last_selection is not None
+            and last_selection[0] == resolved
+            and now - last_selection[1] < 0.5
+        ):
+            logger.debug("忽略重复项目激活: {}", resolved)
+            return
+        self._last_agent_selection = (resolved, now)
         existing = self._mw._db.get_project_by_path(resolved)
         if existing is None and resolved != str(p):
             existing = self._mw._db.get_project_by_path(str(p))

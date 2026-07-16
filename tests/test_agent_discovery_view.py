@@ -377,7 +377,8 @@ def test_project_memory_route_exposes_memory_index_strip(monkeypatch, tmp_path) 
         assert route.accessibleName() == "项目记忆路线: screen-copilot"
         assert route.uses_source_ports()
         assert route.uses_quiet_project_route_runway()
-        assert gate.accessibleName() == "项目课程启动门"
+        assert gate.accessibleName() == "进入 screen-copilot 课程"
+        assert "打开 screen-copilot" in gate.accessibleDescription()
         assert "AI 桌面屏幕助手" in route.accessibleDescription()
         assert "Python" in route.accessibleDescription()
         assert glyph.accessibleName() == "项目代码证据节点"
@@ -835,6 +836,9 @@ def test_agent_discovery_project_archive_header_exposes_count(monkeypatch, tmp_p
         assert "Codex 的其他 1 个可复盘项目" in view._project_list.accessibleDescription()
         item = view._project_list.item(0)
         route = view._project_list.itemWidget(item)
+        assert route._route_gate.text() == "进入课程"
+        assert route._route_gate.accessibleName() == "进入 beta 课程"
+        assert route._route_gate.focusPolicy() == Qt.FocusPolicy.StrongFocus
         assert item.data(Qt.ItemDataRole.AccessibleTextRole) == route.accessibleName()
         assert item.data(Qt.ItemDataRole.AccessibleDescriptionRole) == route.accessibleDescription()
         assert "项目记忆路线" in item.data(Qt.ItemDataRole.AccessibleTextRole)
@@ -843,6 +847,10 @@ def test_agent_discovery_project_archive_header_exposes_count(monkeypatch, tmp_p
         view._project_list.setCurrentItem(item)
         view._project_list.setFocus()
         QTest.keyClick(view._project_list, Qt.Key.Key_Return)
+        app.processEvents()
+        assert selected == [str(project_b)]
+        selected.clear()
+        QTest.mouseClick(route._route_gate, Qt.MouseButton.LeftButton)
         app.processEvents()
         assert selected == [str(project_b)]
     finally:

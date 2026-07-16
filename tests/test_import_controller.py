@@ -207,7 +207,10 @@ def test_import_worker_stops_before_later_database_writes(monkeypatch, tmp_path)
     assert calls == []
 
 
-def test_agent_project_selection_reuses_existing_index_without_rescan(tmp_path) -> None:
+def test_agent_project_selection_reuses_existing_index_without_rescan(
+    monkeypatch, tmp_path
+) -> None:
+    from debrief.app import import_controller
     from debrief.app.import_controller import ImportController
 
     project = tmp_path / "large-project"
@@ -222,10 +225,14 @@ def test_agent_project_selection_reuses_existing_index_without_rescan(tmp_path) 
         lambda row, *, show_course=False: loaded.append((row, show_course))
     )
     controller.import_project = imported.append
+    times = iter((10.0, 10.1, 10.6))
+    monkeypatch.setattr(import_controller, "monotonic", lambda: next(times))
 
     controller.on_agent_project_selected(str(project))
+    controller.on_agent_project_selected(str(project))
+    controller.on_agent_project_selected(str(project))
 
-    assert loaded == [(existing, True)]
+    assert loaded == [(existing, True), (existing, True)]
     assert imported == []
     assert "本地索引恢复" in mw._status_label.text
     assert "重新扫描" in mw._status_label.text

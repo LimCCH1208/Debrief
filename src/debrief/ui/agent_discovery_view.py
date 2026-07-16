@@ -3225,21 +3225,23 @@ class _ProjectEvidenceGlyph(QFrame):
         painter.end()
 
 
-class _ProjectRouteGate(QFrame):
+class _ProjectRouteGate(QToolButton):
     """Small quiet command gate for opening a project replay route."""
 
-    def __init__(self, parent=None):
+    def __init__(self, project_title: str, parent=None):
         super().__init__(parent)
-        self.setFixedSize(104, 38)
-        self.setAccessibleName("项目课程启动门")
-        self.setAccessibleDescription("点击项目记忆生成并进入课程闯关")
+        self.setFixedSize(112, 40)
+        self.setText("进入课程")
+        self.setAccessibleName(f"进入 {project_title} 课程")
+        self.setAccessibleDescription(f"打开 {project_title} 的课程闯关地图")
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setStyleSheet("background: transparent; border: none;")
 
     def uses_source_ports(self) -> bool:
         return True
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
-        super().paintEvent(event)
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 2.5, -0.5, -2.5)
@@ -3259,7 +3261,7 @@ class _ProjectRouteGate(QFrame):
         painter.drawLine(QPointF(rect.left() + 9, rect.top() + 3.0), QPointF(rect.left() + 42, rect.top() + 3.0))
         painter.drawLine(QPointF(rect.left() + 9, rect.bottom() - 3.0), QPointF(rect.right() - 22, rect.bottom() - 3.0))
         font = QFont()
-        font.setPointSize(11)
+        font.setPointSize(12)
         font.setBold(True)
         painter.setFont(font)
         painter.setPen(_with_alpha(theme.FG, 190))
@@ -3337,7 +3339,9 @@ class ProjectMemoryRoute(QFrame):
         head.addWidget(name, 1)
         date = _Chip(_short_date(project.last_active), tone="neutral")
         head.addWidget(date)
-        head.addWidget(_ProjectRouteGate(), 0, Qt.AlignmentFlag.AlignTop)
+        self._route_gate = _ProjectRouteGate(title)
+        self._route_gate.clicked.connect(self.clicked)
+        head.addWidget(self._route_gate, 0, Qt.AlignmentFlag.AlignTop)
         root.addLayout(head)
 
         if tagline:
@@ -5824,8 +5828,8 @@ class AgentDiscoveryView(QWidget):
             f"QListWidget QScrollBar::add-page:vertical, QListWidget QScrollBar::sub-page:vertical {{ background: transparent; }}"
         )
         self._project_list.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        # 单击即进 (用户偏好: 选了 agent 后再点项目直接打开, 不要双击)
-        self._project_list.itemClicked.connect(self._on_project_activated)
+        # The embedded route owns pointer activation; the list only owns keyboard
+        # activation. Connecting both surfaces makes one click emit twice on Qt.
         self._project_list.keyboard_activated.connect(self._on_project_activated)
         detail.addWidget(self._project_list)
         self._project_list.hide()
