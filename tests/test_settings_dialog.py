@@ -240,7 +240,7 @@ def test_settings_dialog_uses_source_field_slots(monkeypatch, tmp_path) -> None:
 def test_settings_dialog_keeps_verified_minimum_composition(monkeypatch, tmp_path) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtCore import QPoint
-    from PySide6.QtWidgets import QApplication
+    from PySide6.QtWidgets import QApplication, QFormLayout
 
     app = QApplication.instance() or QApplication([])
     dialog = SettingsDialog(ConfigManager(tmp_path / "config.json"))
@@ -251,6 +251,10 @@ def test_settings_dialog_keeps_verified_minimum_composition(monkeypatch, tmp_pat
     try:
         assert dialog.width() >= 780
         assert dialog.height() >= 650
+        form = dialog._form_panel.layout().itemAt(1).layout()
+        assert isinstance(form, QFormLayout)
+        assert form.fieldGrowthPolicy() == QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow
+        assert form.rowWrapPolicy() == QFormLayout.RowWrapPolicy.DontWrapRows
         title_top_left = dialog._title.mapTo(dialog, QPoint(0, 0))
         summary_top_left = dialog._summary.mapTo(dialog, QPoint(0, 0))
         assert title_top_left.x() + dialog._title.width() < summary_top_left.x()
@@ -277,6 +281,8 @@ def test_settings_dialog_opens_long_fields_from_their_start(monkeypatch, tmp_pat
     try:
         assert dialog._model.cursorPosition() == 0
         assert dialog._api_base.cursorPosition() == 0
+        assert dialog._model.width() >= 480
+        assert dialog._api_base.width() >= 480
         assert dialog.focusWidget() is dialog
     finally:
         dialog.close()

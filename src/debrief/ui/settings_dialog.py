@@ -187,11 +187,11 @@ class _SettingsField(QLineEdit):
         super().__init__(value, parent)
         if secret:
             self.setEchoMode(QLineEdit.EchoMode.Password)
-        self.setMinimumHeight(34)
+        self.setMinimumHeight(38)
         self.setStyleSheet(
             f"QLineEdit {{ background: transparent; color: {theme.FG}; "
             f"border: none; padding: 6px 8px; "
-            f"font-family: {theme.FONT_MONO}; }}"
+            f"font-family: {theme.FONT_MONO}; font-size: 13px; }}"
             "QLineEdit:focus { border: none; }"
             f"QLineEdit:disabled {{ color: {theme.FG_FAINT}; }}"
         )
@@ -217,7 +217,7 @@ class _SettingsFieldSlot(QFrame):
         self._code = code
         self._secret = secret
         self.setAccessibleName(f"{label}输入源槽")
-        self.setMinimumHeight(44)
+        self.setMinimumHeight(48)
         self.setStyleSheet("background: transparent; border: none;")
 
         layout = QHBoxLayout(self)
@@ -1027,7 +1027,7 @@ class SettingsDialog(QDialog):
         self._choose_model_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._choose_model_btn.setStyleSheet(
             f"QPushButton {{ color: {theme.FG_DIM}; background: transparent; border: none; "
-            f"border-bottom: 1px solid {theme.BORDER}; padding: 5px 8px; font-size: 11px; }}"
+            f"border-bottom: 1px solid {theme.BORDER}; padding: 5px 8px; font-size: 12px; }}"
             f"QPushButton:hover, QPushButton:focus {{ color: {theme.FG}; "
             f"border-bottom-color: {theme.FOCUS_RING}; }}"
         )
@@ -1039,6 +1039,8 @@ class SettingsDialog(QDialog):
         form.setContentsMargins(0, 0, 0, 0)
         form.setVerticalSpacing(4)
         form.setHorizontalSpacing(18)
+        form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
+        form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.DontWrapRows)
         form.setLabelAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         form.setFormAlignment(Qt.AlignmentFlag.AlignTop)
 
@@ -1067,7 +1069,7 @@ class SettingsDialog(QDialog):
         self._field_slots: list[_SettingsFieldSlot] = []
         for label_text, field, tone, code, secret in rows:
             label = QLabel(label_text)
-            label.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 12px; background: transparent;")
+            label.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 13px; background: transparent;")
             slot = _SettingsFieldSlot(label_text, field, tone=tone, code=code, secret=secret)
             self._field_slots.append(slot)
             form.addRow(label, slot)
@@ -1077,7 +1079,7 @@ class SettingsDialog(QDialog):
         actions = QHBoxLayout()
         actions.setContentsMargins(0, 0, 0, 0)
         self._save_hint = QLabel("保存后立即更新当前会话的模型路由。")
-        self._save_hint.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 11px; background: transparent;")
+        self._save_hint.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 12px; background: transparent;")
         actions.addWidget(self._save_hint, 1)
         self._cancel_btn = _SettingsCancelButton("取消")
         self._cancel_btn.clicked.connect(self.reject)
