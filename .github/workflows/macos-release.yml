@@ -156,12 +156,13 @@ jobs:
         run: |
           set -euo pipefail
           dmg="$(find dist/releases -maxdepth 1 -name 'debrief-*.dmg' -print -quit)"
-          [[ -n "$dmg" && -f "$dmg.sha256" ]] || {
+          [[ -n "$dmg" && -f "$dmg.sha256" && -f "$dmg.manifest.json" ]] || {
             printf 'signed release artifacts are missing\n' >&2
             exit 1
           }
           printf 'dmg=%s\n' "$dmg" >> "$GITHUB_OUTPUT"
           printf 'sha=%s\n' "$dmg.sha256" >> "$GITHUB_OUTPUT"
+          printf 'manifest=%s\n' "$dmg.manifest.json" >> "$GITHUB_OUTPUT"
 
       - uses: actions/upload-artifact@v4
         with:
@@ -169,6 +170,7 @@ jobs:
           path: |
             ${{ steps.artifact.outputs.dmg }}
             ${{ steps.artifact.outputs.sha }}
+            ${{ steps.artifact.outputs.manifest }}
             dist/releases/notary-*.json
             dist/releases/notary-log-*.json
           if-no-files-found: error

@@ -239,10 +239,12 @@ def test_release_script_contains_every_distribution_gate() -> None:
         'ditto "$VERIFY_MOUNT/debrief.app" "$VERIFY_APP"',
         "distributed app version does not match pyproject.toml",
         "distributed app build number does not match the release",
+        "distributed app bundle identifier does not match the release channel",
         "distributed app architecture does not match the release channel",
         "distributed app exercise sandbox smoke failed",
         "distributed app course quest smoke failed",
         "shasum -a 256",
+        "write-macos-release-manifest.py",
     ):
         assert command in source
     assert "codesign --force --deep" not in source
@@ -316,6 +318,70 @@ def test_release_verifies_the_app_extracted_from_the_stapled_dmg() -> None:
     assert attach < extract < verify < checksum
     assert "trap cleanup_mount EXIT" in source
     assert "hdiutil detach" in source
+
+
+def test_signed_release_manifest_binds_artifact_and_provenance(tmp_path: Path) -> None:
+    dmg = tmp_path / "debrief-0.1.0-861-arm64.dmg"
+    dmg.write_bytes(b"verified release artifact")
+    manifest = tmp_path / "release.json"
+    result = subprocess.run(
+        [
+            ".venv/bin/python",
+            "scripts/write-macos-release-manifest.py",
+            "--dmg",
+            str(dmg),
+            "--output",
+            str(manifest),
+            "--version",
+            "0.1.0",
+            "--build",
+            "861",
+            "--arch",
+            "arm64",
+            "--bundle-id",
+            "ai.debrief.app",
+            "--git-commit",
+            "0123456789abcdef",
+            "--team-id",
+            "TEAM123",
+            "--notary-status",
+            "Accepted",
+            "--submission-id",
+            "submission-123",
+        ],
+        cwd=ROOT,
+        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        check=False,
+    )
+
+    assert result.returncode == 0, result.stdout
+    data = json.loads(manifest.read_text(encoding="utf-8"))
+    assert data["artifact"] == dmg.name
+    assert data["build"] == "861"
+    assert data["bundle_id"] == "ai.debrief.app"
+    assert data["git_commit"] == "0123456789abcdef"
+    assert data["signature"] == {
+        "type": "Developer ID Application",
+        "team_id": "TEAM123",
+        "hardened_runtime": True,
+        "secure_timestamp": True,
+    }
+    assert data["notarization"]["submission_id"] == "submission-123"
+    assert data["notarization"]["ticket_covers"] == ["debrief.app"]
+    assert all(data["verification"].values())
+    assert len(data["sha256"]) == 64
+
+
+def test_signed_release_workflow_uploads_the_manifest() -> None:
+    source = (ROOT / ".github" / "workflows" / "macos-release.yml").read_text(
+        encoding="utf-8"
+    )
+
+    assert '-f "$dmg.manifest.json"' in source
+    assert 'printf \'manifest=%s\\n\' "$dmg.manifest.json"' in source
+    assert "${{ steps.artifact.outputs.manifest }}" in source
 
 
 def test_release_preflight_fails_closed_without_developer_identity() -> None:

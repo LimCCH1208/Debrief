@@ -1,6 +1,6 @@
 # debrief macOS signed release workflow audit
 
-Date: 2026-07-14
+Date: 2026-07-14; updated for Build 861 on 2026-07-16
 
 ## Implemented path
 
@@ -12,9 +12,10 @@ The workflow:
 2. Decodes the Developer ID P12 into the runner temporary directory without placing the certificate bytes or password in command arguments.
 3. Imports the identity into an isolated temporary Keychain and grants only Apple code-signing tools access.
 4. Stores the App Store Connect Notary API key in that same isolated Keychain.
-5. Calls the existing `scripts/release-mac.sh`, which builds, signs with Hardened Runtime, runs the exercise sandbox smoke, creates and signs the DMG, submits it to Apple, checks the full notary log, staples the ticket, runs Gatekeeper, and writes SHA-256.
-6. Uploads only the signed DMG, checksum, and Apple notary reports as a private workflow artifact.
-7. Deletes certificate files, Notary key files, and the temporary Keychain under `if: always()`.
+5. Calls `scripts/release-mac.sh`, which builds, signs with Hardened Runtime, runs both core smokes, creates and signs the DMG, submits it to Apple, verifies the log covers `debrief.app`, staples the ticket, extracts and verifies the final distributed App, and writes SHA-256.
+6. Generates a machine-readable manifest binding the DMG hash to version, Build, architecture, bundle identifier, Git commit, Developer ID Team, notarization submission and final verification gates.
+7. Uploads the signed DMG, checksum, manifest, and Apple notary reports as a private workflow artifact; any missing item fails the job.
+8. Deletes certificate files, Notary key files, and the temporary Keychain under `if: always()`.
 
 The workflow has `contents: read`; it cannot create a GitHub Release, tag, commit, or repository write by itself.
 
@@ -41,4 +42,4 @@ Therefore the workflow is repository-ready but has not been executed on GitHub o
 - GitHub's current hosted-runner reference lists `macos-14` as a standard M1/arm64 runner: <https://docs.github.com/en/actions/reference/runners/github-hosted-runners>
 - Apple documents notarizing the outermost disk image and stapling the returned ticket to the distribution: <https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution>
 - Workflow YAML parsed successfully with the local Ruby YAML parser.
-- `tests/test_macos_release.py`: 15 passed.
+- `tests/test_macos_release.py`: 23 passed at Build 861.

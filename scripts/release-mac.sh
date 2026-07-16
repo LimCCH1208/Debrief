@@ -17,6 +17,7 @@ NOTARY_PROFILE="${DEBRIEF_NOTARY_PROFILE:-debrief-notary}"
 DMG="$RELEASE_DIR/debrief-${VERSION}-${BUILD_NUMBER}-${TARGET_ARCH}.dmg"
 NOTARY_REPORT="$RELEASE_DIR/notary-${VERSION}-${BUILD_NUMBER}.json"
 NOTARY_LOG="$RELEASE_DIR/notary-log-${VERSION}-${BUILD_NUMBER}.json"
+MANIFEST="$DMG.manifest.json"
 
 fail() {
   printf 'release error: %s\n' "$1" >&2
@@ -58,6 +59,7 @@ fi
 
 [[ -z "$(git status --porcelain)" ]] \
   || fail "working tree must be clean before a release build"
+GIT_COMMIT="$(git rev-parse HEAD)"
 
 export DEBRIEF_BUILD_NUMBER="$BUILD_NUMBER"
 export DEBRIEF_TARGET_ARCH="$TARGET_ARCH"
@@ -89,7 +91,7 @@ rm -rf "$STAGING_DIR"
 mkdir -p "$STAGING_DIR"
 ditto "$APP" "$STAGING_DIR/debrief.app"
 ln -s /Applications "$STAGING_DIR/Applications"
-rm -f "$DMG" "$DMG.sha256" "$NOTARY_REPORT" "$NOTARY_LOG"
+rm -f "$DMG" "$DMG.sha256" "$MANIFEST" "$NOTARY_REPORT" "$NOTARY_LOG"
 diskutil image create from --format UDZO "$STAGING_DIR" "$DMG"
 codesign --force --timestamp --sign "$CODESIGN_IDENTITY" "$DMG"
 hdiutil verify "$DMG"
@@ -135,6 +137,8 @@ trap - EXIT
   || fail "distributed app version does not match pyproject.toml"
 [[ "$(plutil -extract CFBundleVersion raw "$VERIFY_APP/Contents/Info.plist")" == "$BUILD_NUMBER" ]] \
   || fail "distributed app build number does not match the release"
+[[ "$(plutil -extract CFBundleIdentifier raw "$VERIFY_APP/Contents/Info.plist")" == "ai.debrief.app" ]] \
+  || fail "distributed app bundle identifier does not match the release channel"
 [[ "$(lipo -archs "$VERIFY_APP/Contents/MacOS/debrief")" == "$TARGET_ARCH" ]] \
   || fail "distributed app architecture does not match the release channel"
 codesign --verify --deep --strict --verbose=2 "$VERIFY_APP"
@@ -145,5 +149,17 @@ QT_QPA_PLATFORM=offscreen \
 "$VERIFY_APP/Contents/MacOS/debrief" --quest-flow-smoke \
   || fail "distributed app course quest smoke failed"
 shasum -a 256 "$DMG" > "$DMG.sha256"
+.venv/bin/python scripts/write-macos-release-manifest.py \
+  --dmg "$DMG" \
+  --output "$MANIFEST" \
+  --version "$VERSION" \
+  --build "$BUILD_NUMBER" \
+  --arch "$TARGET_ARCH" \
+  --bundle-id ai.debrief.app \
+  --git-commit "$GIT_COMMIT" \
+  --team-id "$TEAM_ID" \
+  --notary-status Accepted \
+  --submission-id "$SUBMISSION_ID"
 
-printf 'Released: %s\nChecksum: %s\nNotary log: %s\n' "$DMG" "$DMG.sha256" "$NOTARY_LOG"
+printf 'Released: %s\nChecksum: %s\nManifest: %s\nNotary log: %s\n' \
+  "$DMG" "$DMG.sha256" "$MANIFEST" "$NOTARY_LOG"
