@@ -37,6 +37,38 @@ def test_model_picker_starts_disconnected_without_a_third_party_default(monkeypa
         dialog.close()
 
 
+def test_model_picker_blocks_stale_route_without_an_api_key(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    app = QApplication.instance() or QApplication([])
+    dialog = ModelPickerDialog(
+        {
+            "provider": "deepseek",
+            "model": "deepseek/deepseek-v4-pro",
+            "api_base": "https://api.deepseek.com/v1",
+            "api_key": "",
+        }
+    )
+    dialog.show()
+    app.processEvents()
+
+    try:
+        assert not dialog._use.isEnabled()
+        assert dialog._use.accessibleDescription() == "填写 API Key 后可用"
+        dialog._accept_selection()
+        assert dialog.result() != dialog.DialogCode.Accepted
+        assert dialog._status.text() == "请先填写 API Key"
+        assert dialog._route.route_snapshot()["state"] == "error"
+
+        dialog._api_key.setText("sk-restored")
+        app.processEvents()
+        assert dialog._use.isEnabled()
+        assert dialog._use.accessibleDescription() == "保存此模型并返回课程"
+    finally:
+        dialog.close()
+
+
 def test_model_picker_exposes_provider_aware_selection_page(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication

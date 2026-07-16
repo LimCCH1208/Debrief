@@ -311,6 +311,7 @@ class ModelPickerDialog(QDialog):
 
         self._api_key = _PickerField(str(values.get("api_key") or ""), secret=True)
         self._api_key.setAccessibleName("API Key")
+        self._api_key.textChanged.connect(self._sync_use_state)
         connection.addWidget(self._field_label("API Key"))
         connection.addWidget(self._api_key)
 
@@ -529,12 +530,27 @@ class ModelPickerDialog(QDialog):
             self._manual_model.setText(str(current.data(Qt.ItemDataRole.UserRole) or ""))
 
     def _sync_use_state(self) -> None:
-        self._use.setEnabled(bool(self._manual_model.text().strip() and self._api_base.text().strip()))
+        if not self._api_base.text().strip():
+            reason = "填写 API Base 后可用"
+        elif not self._api_key.text().strip():
+            reason = "填写 API Key 后可用"
+        elif not self._manual_model.text().strip():
+            reason = "选择或填写模型后可用"
+        else:
+            reason = "保存此模型并返回课程"
+        enabled = reason == "保存此模型并返回课程"
+        self._use.setEnabled(enabled)
+        self._use.setAccessibleDescription(reason)
+        self._use.setToolTip(reason)
 
     def _accept_selection(self) -> None:
         model = self._manual_model.text().strip()
         if not model:
             self._status.setText("请选择模型，或手动填写模型名称")
+            return
+        if not self._api_key.text().strip():
+            self._status.setText("请先填写 API Key")
+            self._route.set_route("error", self._provider.currentText())
             return
         try:
             validate_api_base(self._api_base.text())
