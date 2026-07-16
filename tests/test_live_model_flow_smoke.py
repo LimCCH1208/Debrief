@@ -50,6 +50,6 @@ def test_live_model_smoke_uses_real_discovery_sse_course_and_grading(
     rows = [json.loads(line) for line in request_log.read_text(encoding="utf-8").splitlines()]
     assert rows[0] == {"method": "GET", "path": "/v1/models"}
     posts = [row for row in rows if row["method"] == "POST"]
-    assert len(posts) >= 3
+    assert len(posts) >= 5
     assert {row["model"] for row in posts} == {"debrief-qa-teacher"}
     assert all(row["stream"] is True and row["message_count"] >= 1 for row in posts)
