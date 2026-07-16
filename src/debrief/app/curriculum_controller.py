@@ -293,12 +293,25 @@ class CurriculumController:
         self._pending_model_retry_key = None
         self._pending_model_lesson_id = None
         if submission is not None:
+            lesson_base = submission[0].split("#", 1)[0]
+            if (
+                self._mw._curriculum is not None
+                and lesson_base in self._mw._curriculum.details
+            ):
+                self._mw._curriculum_view.show_lesson(lesson_base)
             self.on_exercise_submitted(*submission)
             return
         if retry_key is not None:
+            lesson_base = retry_key.split("#", 1)[0]
+            if (
+                self._mw._curriculum is not None
+                and lesson_base in self._mw._curriculum.details
+            ):
+                self._mw._curriculum_view.show_lesson(lesson_base)
             self._maybe_kick_retry(retry_key)
             return
         if lesson_id and self._mw._curriculum is not None:
+            self._mw._curriculum_view.show_lesson_loading(lesson_id)
             self.on_lesson_open_requested(lesson_id)
             return
         self.show_curriculum()

@@ -148,11 +148,13 @@ def test_import_controller_retains_worker_and_deduplicates_replay_clicks(
     assert controller._queued_import_root == second
 
     active.finished_ok.emit(1, {"files": 1})
-    assert completed and mw._import_worker is active
+    assert completed == []
+    assert mw._import_worker is active
 
     active.running = False
     active.finished.emit()
     app.processEvents()
+    assert completed
     assert len(_ImportWorker.instances) == 2
     assert _ImportWorker.instances[1].root == second
     assert mw._import_worker is _ImportWorker.instances[1]

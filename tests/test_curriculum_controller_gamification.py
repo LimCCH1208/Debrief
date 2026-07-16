@@ -18,6 +18,8 @@ class _DummyCurriculumView:
         self.quest_feedback: list[tuple[str, int, int, bool]] = []
         self.model_required: list[tuple[str, str]] = []
         self.lesson_errors: list[tuple[str, str]] = []
+        self.shown_lessons: list[str] = []
+        self.loading_lessons: list[str] = []
         self.project_context = None
 
     def set_project_context(self, project) -> None:
@@ -82,6 +84,12 @@ class _DummyCurriculumView:
 
     def show_lesson_error(self, lesson_id: str, message: str) -> None:
         self.lesson_errors.append((lesson_id, message))
+
+    def show_lesson(self, lesson_id: str) -> None:
+        self.shown_lessons.append(lesson_id)
+
+    def show_lesson_loading(self, lesson_id: str) -> None:
+        self.loading_lessons.append(lesson_id)
 
     def refresh_lesson(self, lesson_id: str) -> None:
         pass
@@ -198,8 +206,16 @@ def test_cached_lesson_without_credentials_saves_answer_and_defers_grade(monkeyp
 
 def test_model_setup_resumes_pending_grade_before_reopening_lesson() -> None:
     from debrief.app.curriculum_controller import CurriculumController
+    from debrief.engine.curriculum_planner import Curriculum, LessonDetail, LessonSpec
 
     mw = _DummyMainWindow(home_widget=None)
+    mw._curriculum = Curriculum(
+        project_id=1,
+        project_path="/tmp/project",
+        generated_at="2026-07-13T00:00:00",
+        skeleton=[LessonSpec(id="lesson-1", title="异步入口")],
+        details={"lesson-1": LessonDetail()},
+    )
     controller = CurriculumController(mw)
     controller._pending_model_lesson_id = "lesson-1"
     controller._pending_model_submission = ("lesson-1#0", "42")
@@ -209,14 +225,23 @@ def test_model_setup_resumes_pending_grade_before_reopening_lesson() -> None:
     controller.resume_after_model_setup()
 
     assert resumed == [("lesson-1#0", "42")]
+    assert mw._curriculum_view.shown_lessons == ["lesson-1"]
     assert controller._pending_model_submission is None
     assert controller._pending_model_lesson_id is None
 
 
 def test_model_setup_resumes_pending_retry() -> None:
     from debrief.app.curriculum_controller import CurriculumController
+    from debrief.engine.curriculum_planner import Curriculum, LessonDetail, LessonSpec
 
     mw = _DummyMainWindow(home_widget=None)
+    mw._curriculum = Curriculum(
+        project_id=1,
+        project_path="/tmp/project",
+        generated_at="2026-07-13T00:00:00",
+        skeleton=[LessonSpec(id="lesson-1", title="异步入口")],
+        details={"lesson-1": LessonDetail()},
+    )
     controller = CurriculumController(mw)
     controller._pending_model_lesson_id = "lesson-1"
     controller._pending_model_retry_key = "lesson-1#0"
@@ -226,6 +251,7 @@ def test_model_setup_resumes_pending_retry() -> None:
     controller.resume_after_model_setup()
 
     assert resumed == ["lesson-1#0"]
+    assert mw._curriculum_view.shown_lessons == ["lesson-1"]
     assert controller._pending_model_retry_key is None
     assert controller._pending_model_lesson_id is None
 
@@ -289,6 +315,7 @@ def test_model_setup_resumes_pending_lesson() -> None:
     controller.resume_after_model_setup()
 
     assert resumed == [("lesson-1", False)]
+    assert mw._curriculum_view.loading_lessons == ["lesson-1"]
     assert controller._pending_model_lesson_id is None
 
 

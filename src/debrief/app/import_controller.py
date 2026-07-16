@@ -28,6 +28,8 @@ class ImportController:
         self._active_import_worker = None
         self._active_import_root: Path | None = None
         self._queued_import_root: Path | None = None
+        self._pending_import_result: tuple[Path, int, dict] | None = None
+        self._pending_import_error: str | None = None
         self._last_agent_selection: tuple[str, float] | None = None
 
     # ===================== 拖拽业务 (Qt 事件入口在 MainWindow) =====================
@@ -115,6 +117,8 @@ class ImportController:
         worker = ImportWorker(root, mw._db)
         self._active_import_worker = worker
         self._active_import_root = root
+        self._pending_import_result = None
+        self._pending_import_error = None
         mw._import_worker = worker
         worker.progress.connect(mw._status_label.setText)
         worker.finished_ok.connect(
@@ -139,25 +143,37 @@ class ImportController:
     ) -> None:
         if worker is not self._active_import_worker:
             return
-        self.on_import_done(root, project_id, summary)
+        self._pending_import_result = (root, project_id, summary)
+        self._pending_import_error = None
 
     def _on_import_worker_err(self, worker, message: str) -> None:
         if worker is not self._active_import_worker:
             return
-        self.on_import_err(message)
+        self._pending_import_error = message
+        self._pending_import_result = None
 
     def _on_import_worker_finished(self, worker) -> None:
         """Release a QThread only after Qt confirms its native run has ended."""
         if worker is not self._active_import_worker:
             return
+        result = self._pending_import_result
+        error = self._pending_import_error
+        self._pending_import_result = None
+        self._pending_import_error = None
         self._active_import_worker = None
         self._active_import_root = None
         if self._mw._import_worker is worker:
             self._mw._import_worker = None
         queued = self._queued_import_root
         self._queued_import_root = None
-        if queued is not None:
-            QTimer.singleShot(0, lambda root=queued: self.import_project(root))
+        try:
+            if result is not None:
+                self.on_import_done(*result)
+            elif error is not None:
+                self.on_import_err(error)
+        finally:
+            if queued is not None:
+                QTimer.singleShot(0, lambda root=queued: self.import_project(root))
 
     def on_import_done(self, root: Path, project_id: int, summary: dict) -> None:
         mw = self._mw
