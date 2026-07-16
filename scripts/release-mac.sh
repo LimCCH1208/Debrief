@@ -6,6 +6,9 @@ cd "$(dirname "$0")/.."
 APP="$PWD/dist/debrief.app"
 RELEASE_DIR="$PWD/dist/releases"
 STAGING_DIR="$PWD/build/release-dmg"
+VERIFY_DIR="$PWD/build/release-verify"
+VERIFY_MOUNT="$VERIFY_DIR/mount"
+VERIFY_APP="$VERIFY_DIR/debrief.app"
 VERSION="$(awk -F '"' '/^version = / { print $2; exit }' pyproject.toml)"
 BUILD_NUMBER="$(scripts/resolve-mac-build-number.sh)"
 TARGET_ARCH="${DEBRIEF_TARGET_ARCH:-arm64}"
@@ -35,6 +38,8 @@ preflight() {
   require_command diskutil
   require_command hdiutil
   require_command ditto
+  require_command lipo
+  require_command plutil
   require_command spctl
   require_command shasum
   require_command xcrun
@@ -99,13 +104,46 @@ SUBMISSION_ID="$(.venv/bin/python -c 'import json,sys; print(json.load(open(sys.
 [[ -n "$SUBMISSION_ID" ]] || fail "accepted notarization response has no submission id"
 xcrun notarytool log "$SUBMISSION_ID" "$NOTARY_LOG" \
   --keychain-profile "$NOTARY_PROFILE"
-.venv/bin/python -c 'import json,sys; data=json.load(open(sys.argv[1])); issues=data.get("issues") or []; print("notary issues:", len(issues)); raise SystemExit(0 if not issues else 1)' "$NOTARY_LOG" \
-  || fail "Apple notarization log contains issues; inspect $NOTARY_LOG"
+.venv/bin/python scripts/verify-macos-notary-log.py "$NOTARY_LOG" debrief.app \
+  || fail "Apple notarization log does not cover debrief.app; inspect $NOTARY_LOG"
 
 xcrun stapler staple -v "$DMG"
 xcrun stapler validate -v "$DMG"
 spctl -a -t open --context context:primary-signature -vv "$DMG"
-spctl -a --type execute -vv "$APP"
+
+rm -rf "$VERIFY_DIR"
+mkdir -p "$VERIFY_MOUNT"
+MOUNT_ATTACHED=0
+cleanup_mount() {
+  if [[ "$MOUNT_ATTACHED" == "1" ]]; then
+    hdiutil detach "$VERIFY_MOUNT" >/dev/null 2>&1 || true
+    MOUNT_ATTACHED=0
+  fi
+}
+trap cleanup_mount EXIT
+MOUNT_ATTACHED=1
+diskutil image attach --readOnly --mountOptions nobrowse --mountPoint "$VERIFY_MOUNT" "$DMG" >/dev/null
+[[ -x "$VERIFY_MOUNT/debrief.app/Contents/MacOS/debrief" ]] \
+  || fail "stapled DMG is missing debrief.app"
+[[ ! -e "$VERIFY_MOUNT/LOCAL-QA-ONLY.txt" ]] \
+  || fail "release DMG contains the local-QA marker"
+ditto "$VERIFY_MOUNT/debrief.app" "$VERIFY_APP"
+cleanup_mount
+trap - EXIT
+
+[[ "$(plutil -extract CFBundleShortVersionString raw "$VERIFY_APP/Contents/Info.plist")" == "$VERSION" ]] \
+  || fail "distributed app version does not match pyproject.toml"
+[[ "$(plutil -extract CFBundleVersion raw "$VERIFY_APP/Contents/Info.plist")" == "$BUILD_NUMBER" ]] \
+  || fail "distributed app build number does not match the release"
+[[ "$(lipo -archs "$VERIFY_APP/Contents/MacOS/debrief")" == "$TARGET_ARCH" ]] \
+  || fail "distributed app architecture does not match the release channel"
+codesign --verify --deep --strict --verbose=2 "$VERIFY_APP"
+spctl -a --type execute -vv "$VERIFY_APP"
+"$VERIFY_APP/Contents/MacOS/debrief" --exercise-sandbox-smoke \
+  || fail "distributed app exercise sandbox smoke failed"
+QT_QPA_PLATFORM=offscreen \
+"$VERIFY_APP/Contents/MacOS/debrief" --quest-flow-smoke \
+  || fail "distributed app course quest smoke failed"
 shasum -a 256 "$DMG" > "$DMG.sha256"
 
 printf 'Released: %s\nChecksum: %s\nNotary log: %s\n' "$DMG" "$DMG.sha256" "$NOTARY_LOG"

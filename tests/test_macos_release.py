@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -212,6 +213,9 @@ def test_release_entitlements_are_valid_and_do_not_enable_debugging() -> None:
 
 def test_release_script_contains_every_distribution_gate() -> None:
     source = (ROOT / "scripts" / "release-mac.sh").read_text(encoding="utf-8")
+    verifier_source = (ROOT / "scripts" / "verify-macos-notary-log.py").read_text(
+        encoding="utf-8"
+    )
 
     for command in (
         "security find-identity",
@@ -227,17 +231,91 @@ def test_release_script_contains_every_distribution_gate() -> None:
         "hdiutil verify",
         "notarytool submit",
         "notarytool log",
+        "verify-macos-notary-log.py",
         "stapler staple",
         "stapler validate",
         "spctl -a -t open",
+        "diskutil image attach",
+        'ditto "$VERIFY_MOUNT/debrief.app" "$VERIFY_APP"',
+        "distributed app version does not match pyproject.toml",
+        "distributed app build number does not match the release",
+        "distributed app architecture does not match the release channel",
+        "distributed app exercise sandbox smoke failed",
+        "distributed app course quest smoke failed",
         "shasum -a 256",
     ):
         assert command in source
     assert "codesign --force --deep" not in source
     assert "status == \"Accepted\"" in source
-    assert 'data.get("issues") or []' in source
+    assert 'data.get("issues") or []' in verifier_source
+    assert 'data.get("ticketContents")' in verifier_source
     assert "accepted notarization response has no submission id" in source
     assert 'git status --porcelain' in source
+
+
+def test_notary_log_verifier_requires_a_ticket_for_the_app(tmp_path: Path) -> None:
+    log = tmp_path / "notary-log.json"
+    log.write_text(
+        json.dumps(
+            {
+                "status": "Accepted",
+                "issues": [],
+                "ticketContents": [
+                    {"path": "debrief.app/Contents/MacOS/debrief", "arch": "arm64"}
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+    result = subprocess.run(
+        [".venv/bin/python", "scripts/verify-macos-notary-log.py", str(log), "debrief.app"],
+        cwd=ROOT,
+        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        check=False,
+    )
+
+    assert result.returncode == 0, result.stdout
+    assert "notary ticket covers debrief.app" in result.stdout
+
+
+def test_notary_log_verifier_rejects_an_uncovered_app(tmp_path: Path) -> None:
+    log = tmp_path / "notary-log.json"
+    log.write_text(
+        json.dumps(
+            {
+                "status": "Accepted",
+                "issues": [],
+                "ticketContents": [{"path": "unrelated.app/Contents/MacOS/tool"}],
+            }
+        ),
+        encoding="utf-8",
+    )
+    result = subprocess.run(
+        [".venv/bin/python", "scripts/verify-macos-notary-log.py", str(log), "debrief.app"],
+        cwd=ROOT,
+        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        check=False,
+    )
+
+    assert result.returncode != 0
+    assert "notary ticket does not cover debrief.app" in result.stdout
+
+
+def test_release_verifies_the_app_extracted_from_the_stapled_dmg() -> None:
+    source = (ROOT / "scripts" / "release-mac.sh").read_text(encoding="utf-8")
+
+    attach = source.index("diskutil image attach")
+    extract = source.index('ditto "$VERIFY_MOUNT/debrief.app" "$VERIFY_APP"')
+    verify = source.index('codesign --verify --deep --strict --verbose=2 "$VERIFY_APP"')
+    checksum = source.index('shasum -a 256 "$DMG"')
+
+    assert attach < extract < verify < checksum
+    assert "trap cleanup_mount EXIT" in source
+    assert "hdiutil detach" in source
 
 
 def test_release_preflight_fails_closed_without_developer_identity() -> None:
