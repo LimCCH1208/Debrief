@@ -79,6 +79,39 @@ def test_local_outline_exposes_complete_route_without_model(tmp_path) -> None:
     assert curriculum.details == {}
 
 
+def test_local_outline_scales_with_large_project_and_adds_validation_quest(tmp_path) -> None:
+    from debrief.engine.curriculum_planner import build_local_curriculum_outline
+
+    project = tmp_path / "large-client"
+    project.mkdir()
+    concepts = [
+        {
+            "file_path": f"src/area_{index % 4}/module_{index}.ts",
+            "line": index + 1,
+            "name": f"Component{index}",
+            "kind": "class_def",
+        }
+        for index in range(120)
+    ]
+    concepts.extend([
+        {"file_path": "src/main.ts", "line": 1, "name": "start", "kind": "async_def"},
+        {"file_path": "tests/test_router.ts", "line": 12, "name": "testRoute", "kind": "call"},
+        {"file_path": "tests/test_store.ts", "line": 9, "name": "testStore", "kind": "call"},
+    ])
+
+    curriculum = build_local_curriculum_outline(19, str(project), concepts)
+
+    project_lessons = [lesson for lesson in curriculum.skeleton if lesson.part == 2]
+    assert len(project_lessons) == 8
+    assert len(curriculum.skeleton) == 12
+    assert any(
+        lesson.title == "用测试与错误路径验证项目行为"
+        and len(lesson.user_code_refs) == 2
+        for lesson in curriculum.skeleton
+    )
+    assert curriculum.skeleton[-1].part == 4
+
+
 def test_generate_skeleton_binds_non_python_language_to_prompt_and_cache(
     tmp_path, monkeypatch,
 ) -> None:

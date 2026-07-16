@@ -860,22 +860,30 @@ def build_local_curriculum_outline(
     picked: list[dict] = []
     used_areas: set[str] = set()
     used_names: set[str] = set()
+    if len(meaningful) >= 500:
+        project_lesson_target = 10
+    elif len(meaningful) >= 100:
+        project_lesson_target = 8
+    elif len(meaningful) >= 30:
+        project_lesson_target = 6
+    else:
+        project_lesson_target = max(1, min(4, len(meaningful)))
     for prefer_new_area in (True, False):
         for row in meaningful:
             file = _local_outline_file(row).replace("\\", "/")
             parts = Path(file).parts
             area = parts[2] if len(parts) >= 3 and parts[0] == "src" else parts[0] if parts else file
             name = _local_outline_name(row)
-            if not name or name.startswith("__") or name in used_names:
+            if not name or name.startswith("_") or name in used_names:
                 continue
             if prefer_new_area and area in used_areas:
                 continue
             picked.append(row)
             used_areas.add(area)
             used_names.add(name)
-            if len(picked) == 4:
+            if len(picked) == project_lesson_target:
                 break
-        if len(picked) == 4:
+        if len(picked) == project_lesson_target:
             break
 
     title_templates = {
@@ -888,7 +896,10 @@ def build_local_curriculum_outline(
     for row in picked:
         name = _local_outline_name(row)
         kind = str(row.get("kind") or "")
-        title = title_templates.get(kind, "拆解 {name} 在项目里的作用").format(name=name)
+        if kind == "context_mgr" and name.casefold() == "open":
+            title = "看清文件读写的资源生命周期"
+        else:
+            title = title_templates.get(kind, "拆解 {name} 在项目里的作用").format(name=name)
         related = [
             item for item in meaningful
             if _local_outline_file(item) == _local_outline_file(row)
@@ -897,6 +908,22 @@ def build_local_curriculum_outline(
 
     cross_file = picked[:3] or meaningful[:3]
     append_lesson("沿模块边界追踪数据如何流动", 3, cross_file, 10)
+    test_rows = [
+        row for row in meaningful
+        if _local_outline_file(row).replace("\\", "/").startswith(("tests/", "test/"))
+    ]
+    if test_rows:
+        validation_rows: list[dict] = []
+        validation_files: set[str] = set()
+        for row in test_rows:
+            file = _local_outline_file(row)
+            if file in validation_files:
+                continue
+            validation_files.add(file)
+            validation_rows.append(row)
+            if len(validation_rows) == 3:
+                break
+        append_lesson("用测试与错误路径验证项目行为", 3, validation_rows, 9)
     append_lesson("用真实代码完成一次综合复盘", 4, picked[:3] or meaningful[:3], 8)
 
     return Curriculum(
