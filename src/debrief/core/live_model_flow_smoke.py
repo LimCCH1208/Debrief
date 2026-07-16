@@ -717,6 +717,8 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                 "code replay did not recover after the relay returned",
             )
             recovered_messages = reopened.list_messages(session_id)
+            if [row.get("role") for row in recovered_messages] != ["user", "assistant"]:
+                raise RuntimeError("recovered code replay duplicated its persisted review cue")
             assistant_rows = [
                 row for row in recovered_messages if row.get("role") == "assistant"
             ]

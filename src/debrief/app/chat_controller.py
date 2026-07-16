@@ -30,10 +30,14 @@ class ChatController:
 
     def __init__(self, mw: "MainWindow"):
         self._mw = mw
+        self._active_session_id: int | None = None
 
     # ===================== 行选中 =====================
 
     def on_line_focused(self, file_rel: str, line: int, line_text: str) -> None:
+        previous = self._mw._current_ctx
+        if previous is not None and (previous.file_rel != file_rel or previous.line != line):
+            self._mw._current_session_id = None
         self._mw._current_ctx = LineContext(file_rel=file_rel, line=line, line_text=line_text)
         self._mw._chat_panel.set_current_context(file_rel, line, line_text)
         if hasattr(self._mw, "_repair_ribbon"):
@@ -79,6 +83,14 @@ class ChatController:
         """「复盘第 N 行」按钮 → anchor 模式."""
         self.send_to_llm(f"复盘第 {line} 行", mode="anchor")
 
+    def on_replay_retry_requested(self, line: int) -> None:
+        """Retry the same anchor without duplicating its persisted user cue."""
+        self.send_to_llm(
+            f"复盘第 {line} 行",
+            mode="anchor",
+            persist_user_message=False,
+        )
+
     def on_explain_line_requested(self, line: int) -> None:
         """Compatibility shim for older signal wiring; sends replay language."""
         self.on_replay_line_requested(line)
@@ -97,7 +109,13 @@ class ChatController:
         self._mw._chat_panel.add_user_bubble(f"点了 [{label}]")
         self.send_to_llm(prompt, mode="free")
 
-    def send_to_llm(self, user_question: str, *, mode: str = "free") -> None:
+    def send_to_llm(
+        self,
+        user_question: str,
+        *,
+        mode: str = "free",
+        persist_user_message: bool = True,
+    ) -> None:
         """共用的 LLM 流式调用入口.
 
         mode:
@@ -136,8 +154,15 @@ class ChatController:
         elif mw._current_session_id is not None:
             prior = mw._db.list_messages(mw._current_session_id)[-6:]
 
-        if mw._current_session_id is not None:
-            mw._db.add_message(mw._current_session_id, "user", user_question)
+        session_id = mw._current_session_id
+        retry_reuses_last_cue = bool(
+            not persist_user_message
+            and prior
+            and prior[-1].get("role") == "user"
+            and prior[-1].get("content") == user_question
+        )
+        if retry_reuses_last_cue:
+            prior = prior[:-1]
 
         # 拼用户画像 — 按 status 分桶, 给 LLM 看 ZPD
         user_profile = self.build_user_profile()
@@ -162,7 +187,12 @@ class ChatController:
         def build_stream(retry_callback):
             return router.ask_with_messages(messages, retry_callback=retry_callback)
 
-        mw._chat_panel.start_stream(build_stream, model=router.config.model)
+        started = mw._chat_panel.start_stream(build_stream, model=router.config.model)
+        if started is False:
+            return
+        if session_id is not None and persist_user_message:
+            mw._db.add_message(session_id, "user", user_question)
+        self._active_session_id = session_id
 
     # ===================== Step 2m: 段落 inline review 短复盘 =====================
 
@@ -237,8 +267,10 @@ class ChatController:
     def on_assistant_done(self, full_text: str) -> None:
         from ..ui.main_window import _word_match
         mw = self._mw
-        if mw._current_session_id is not None:
-            mw._db.add_message(mw._current_session_id, "assistant", full_text)
+        session_id = self._active_session_id
+        self._active_session_id = None
+        if session_id is not None:
+            mw._db.add_message(session_id, "assistant", full_text)
         if mw._project_id is None:
             return
         mentioned = []

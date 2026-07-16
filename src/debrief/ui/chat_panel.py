@@ -1797,6 +1797,7 @@ class ChatPanel(QWidget):
     user_sent = Signal(str)                 # 用户输入了复盘线索
     assistant_finished = Signal(str)        # 完整回复
     explain_line_requested = Signal(int)    # legacy signal name; 「复盘第 N 行」按钮触发 anchor 模式
+    retry_line_requested = Signal(int)      # 重试同一次 anchor，不重复写入复盘线索
     expansion_requested = Signal(str)       # 3 按钮 — kind: principle/alternatives/if_not
 
     def __init__(self, parent=None):
@@ -1838,6 +1839,8 @@ class ChatPanel(QWidget):
         # Step 2 Part A: 跟踪当前选中行 + 文件, 按钮文字 / enabled 状态同步
         self._current_line: int | None = None
         self._current_file_path: str | None = None
+        self._anchor_retry_available = False
+        self._active_stream_line: int | None = None
 
         self._body_stack = QStackedWidget()
         self._body_stack.setStyleSheet("QStackedWidget { background: transparent; border: none; }")
@@ -2155,6 +2158,7 @@ class ChatPanel(QWidget):
                 self.clear_explanation_field()
             self._current_line = None
             self._current_file_path = None
+            self._anchor_retry_available = False
             self._context_label.setText("尚未选中代码")
             self._context_label.setTextFormat(Qt.TextFormat.PlainText)
             self._quick_btn.setText("复盘这一行")
@@ -2171,6 +2175,7 @@ class ChatPanel(QWidget):
         # Step 2 Part C: 行或文件变了, 老的 3 按钮源场不再适用, 清掉
         if (self._current_line != line) or (self._current_file_path != file_path):
             self.clear_explanation_field()
+            self._anchor_retry_available = False
         snippet = (line_text or "").strip()
         if len(snippet) > 50:
             snippet = snippet[:50] + "…"
@@ -2206,6 +2211,10 @@ class ChatPanel(QWidget):
         """按钮点击: 发 legacy explain_line_requested 信号, main_window 用 anchor 模式调 LLM."""
         if self._current_line is None or self._thread is not None:
             return  # disabled 状态下不该走到这里, 兜底
+        if self._anchor_retry_available:
+            self.clear_explanation_field()
+            self.retry_line_requested.emit(self._current_line)
+            return
         self._append_replay_entry("user", f"复盘第 {self._current_line} 行")
         # 切走上一行的复盘路线源场
         self.clear_explanation_field()
@@ -2498,10 +2507,11 @@ class ChatPanel(QWidget):
         self._quick_btn.setEnabled(True)
 
     # ---------- 启动 worker ----------
-    def start_stream(self, build_stream: StreamBuilder, *, model: str = "") -> None:
+    def start_stream(self, build_stream: StreamBuilder, *, model: str = "") -> bool:
         """启动后台流式调用。build_stream(retry_callback) 返回 async generator。"""
         if self._thread is not None:
-            return  # 简化：一次只跑一个
+            return False  # 简化：一次只跑一个
+        self._active_stream_line = self._current_line
         self._set_stream_controls_running()
         self.append_assistant_start()
         self._thread = QThread()
@@ -2516,6 +2526,7 @@ class ChatPanel(QWidget):
         self._worker.finished.connect(self._thread.quit, Qt.ConnectionType.DirectConnection)
         self._worker.failed.connect(self._thread.quit, Qt.ConnectionType.DirectConnection)
         self._thread.start()
+        return True
 
     def _on_stream_done(self, full: str) -> None:
         completed_mode = self._stream_mode
@@ -2531,14 +2542,23 @@ class ChatPanel(QWidget):
                 logger.info("anchor 输出未含 💡/🎯, 跳过 ExplanationField 挂载")
             # 模式只对当次流式有效, 用完归零
             self._stream_mode = "free"
+        self._anchor_retry_available = False
+        self._active_stream_line = None
         self._restore_stream_controls()
 
     def _on_stream_failed(self, err: str) -> None:
         failed_mode = self._stream_mode
+        failed_line = self._active_stream_line
         self.append_error(f"LLM 调用失败:\n{err}")
         self._cleanup_thread()
         self._stream_mode = "free"
-        self._restore_stream_controls(retry_anchor=failed_mode == "anchor")
+        self._active_stream_line = None
+        self._anchor_retry_available = bool(
+            failed_mode == "anchor"
+            and failed_line is not None
+            and failed_line == self._current_line
+        )
+        self._restore_stream_controls(retry_anchor=self._anchor_retry_available)
 
     def _cleanup_thread(self) -> None:
         if self._thread:
@@ -2567,6 +2587,8 @@ class ChatPanel(QWidget):
         self._buffer = []
         self._assistant_response_cursor = None
         self._has_messages = False
+        self._anchor_retry_available = False
+        self._active_stream_line = None
         self._body_stack.setCurrentWidget(self._lens)
 
     def _show_chat_body(self) -> None:

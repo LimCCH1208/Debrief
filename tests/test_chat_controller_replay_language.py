@@ -6,20 +6,135 @@ def test_line_replay_controller_sends_replay_anchor_language() -> None:
 
     class RecordingController(ChatController):
         def __init__(self) -> None:
-            self.calls: list[tuple[str, str]] = []
+            self.calls: list[tuple[str, str, bool]] = []
 
-        def send_to_llm(self, user_question: str, *, mode: str = "free") -> None:
-            self.calls.append((user_question, mode))
+        def send_to_llm(
+            self,
+            user_question: str,
+            *,
+            mode: str = "free",
+            persist_user_message: bool = True,
+        ) -> None:
+            self.calls.append((user_question, mode, persist_user_message))
 
     controller = RecordingController()
 
     controller.on_replay_line_requested(12)
     controller.on_explain_line_requested(13)
+    controller.on_replay_retry_requested(14)
 
     assert controller.calls == [
-        ("复盘第 12 行", "anchor"),
-        ("复盘第 13 行", "anchor"),
+        ("复盘第 12 行", "anchor", True),
+        ("复盘第 13 行", "anchor", True),
+        ("复盘第 14 行", "anchor", False),
     ]
+
+
+def test_replay_retry_reuses_one_user_cue_and_frozen_session(monkeypatch) -> None:
+    from types import SimpleNamespace
+
+    from debrief.app.chat_controller import ChatController
+
+    stored = [{"role": "user", "content": "复盘第 1 行"}]
+    writes: list[tuple[int, str, str]] = []
+    captured: dict[str, object] = {}
+
+    class DBStub:
+        def list_messages(self, session_id: int) -> list[dict]:
+            assert session_id == 7
+            return list(stored)
+
+        def add_message(self, session_id: int, role: str, content: str) -> None:
+            writes.append((session_id, role, content))
+
+        def find_agent_history_for_file(self, *_args, **_kwargs) -> list[dict]:
+            return []
+
+    class ChatPanelStub:
+        def set_stream_mode(self, mode: str) -> None:
+            captured["mode"] = mode
+
+        def start_stream(self, builder, *, model: str) -> bool:
+            captured["builder"] = builder
+            captured["model"] = model
+            return True
+
+        def set_current_context(self, *_args) -> None:
+            pass
+
+    def fake_build_messages(**kwargs):
+        captured["prior"] = kwargs["prior_messages"]
+        captured["question"] = kwargs["user_question"]
+        return [{"role": "user", "content": kwargs["user_question"]}]
+
+    monkeypatch.setattr(
+        "debrief.app.chat_controller.debrief_prompter.build_messages",
+        fake_build_messages,
+    )
+    router = SimpleNamespace(
+        config=SimpleNamespace(model="openai/replay-model"),
+        ask_with_messages=lambda *_args, **_kwargs: None,
+    )
+    mw = SimpleNamespace(
+        _current_ctx=SimpleNamespace(
+            file_rel="app.py",
+            line=1,
+            line_text="async def build_route(agent, project):",
+        ),
+        _current_session_id=7,
+        _project_id=None,
+        _concepts=[],
+        _cfg={"api_key": "configured"},
+        _db=DBStub(),
+        _code_panel=SimpleNamespace(
+            current_file_lines=lambda: ["async def build_route(agent, project):"],
+        ),
+        _chat_panel=ChatPanelStub(),
+        _router=router,
+    )
+    controller = ChatController(mw)  # type: ignore[arg-type]
+
+    controller.on_replay_retry_requested(1)
+
+    assert captured["prior"] == []
+    assert captured["question"] == "复盘第 1 行"
+    assert writes == []
+
+    mw._current_session_id = 9
+    controller.on_assistant_done("async 已解释完成")
+
+    assert writes == [(7, "assistant", "async 已解释完成")]
+
+    stored.clear()
+    writes.clear()
+    mw._current_session_id = 7
+    controller.on_replay_retry_requested(1)
+
+    assert writes == []
+
+
+def test_line_change_starts_a_new_replay_session() -> None:
+    from types import SimpleNamespace
+
+    from debrief.app.chat_controller import ChatController
+    from debrief.util.line_context import LineContext
+
+    contexts: list[tuple[str, int, str]] = []
+    mw = SimpleNamespace(
+        _current_ctx=LineContext(file_rel="app.py", line=1, line_text="first"),
+        _current_session_id=7,
+        _chat_panel=SimpleNamespace(
+            set_current_context=lambda file_rel, line, text: contexts.append(
+                (file_rel, line, text)
+            ),
+        ),
+    )
+
+    ChatController(mw).on_line_focused("app.py", 2, "second")
+
+    assert mw._current_session_id is None
+    assert mw._current_ctx == LineContext(file_rel="app.py", line=2, line_text="second")
+    assert contexts == [("app.py", 2, "second")]
 
 
 def test_missing_api_key_opens_the_model_picker() -> None:
