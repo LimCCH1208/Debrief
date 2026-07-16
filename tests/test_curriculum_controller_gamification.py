@@ -377,6 +377,15 @@ def test_curriculum_grade_uses_persisted_deduplicated_progress(monkeypatch, tmp_
         skeleton=[LessonSpec(id="lesson-1", title="入口", concept_refs=["异步任务"])],
         details={"lesson-1": LessonDetail(exercises=[Exercise(grade="correct")])},
     )
+    shell_snapshots: list[tuple[int, dict | None]] = []
+
+    def sync_home_learning_state(*, reward=None) -> None:
+        shell_snapshots.append((db.get_mastery_level("异步任务"), reward))
+        widget.update_state(mw._total_xp)
+        if reward:
+            widget.show_reward(reward)
+
+    mw.sync_home_learning_state = sync_home_learning_state
     try:
         controller = CurriculumController(mw)
         controller.on_grade_ok("lesson-1#0", "correct", "答对了")
@@ -387,6 +396,11 @@ def test_curriculum_grade_uses_persisted_deduplicated_progress(monkeypatch, tmp_
         assert len(db.list_learning_events()) == 1
         assert mw._curriculum_view.awards[0][1]["progress"]["total_xp"] == 10
         assert db.get_mastery_level("异步任务") == 1
+        assert shell_snapshots[0] == (
+            1,
+            {"title": "验证通过", "xp": 10},
+        )
+        assert shell_snapshots[1] == (1, None)
         node = db.get_learning_node_state(mw._project_id, "lesson-1")
         assert node is not None
         assert node["state"] == "verified"

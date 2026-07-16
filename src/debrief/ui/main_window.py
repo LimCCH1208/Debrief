@@ -6,6 +6,7 @@ import platform
 import re
 import math
 import time
+from datetime import datetime
 from pathlib import Path
 
 from PySide6.QtCore import QEasingCurve, QPointF, QPropertyAnimation, QRect, QRectF, QSize, Qt, QThread, QTimer, Signal
@@ -460,9 +461,7 @@ class MainWindow(QMainWindow):
             from .home_widget import HomeWidget
             self._home_widget = HomeWidget(self)
             self._shell_floor.mount_memory(self._home_widget)
-            progress = self._db.get_learning_progress()
-            self._total_xp = int(progress.get("total_xp", 0))
-            self._home_widget.update_state(self._total_xp, 0, 0, 0)
+            self.sync_home_learning_state()
         except Exception:
             logger.exception("HomeWidget 初始化失败")
             self._home_widget = None
@@ -496,6 +495,28 @@ class MainWindow(QMainWindow):
         # does not depend on the first window paint or event-loop timer, which
         # can be delayed while macOS is restoring or locking the desktop.
         self._refresh_agents()
+
+    def sync_home_learning_state(self, *, reward: dict | None = None) -> None:
+        """Refresh the shell summary from the course's persisted learning state."""
+        if self._home_widget is None:
+            return
+        try:
+            progress = self._db.get_learning_progress()
+            self._total_xp = int(progress.get("total_xp", 0))
+            mastered_count = len(self._db.list_user_mastered_concepts())
+            due_count = len(
+                self._db.get_due_reviews(datetime.now().isoformat(timespec="seconds"))
+            )
+            self._home_widget.update_state(
+                self._total_xp,
+                mastered_count,
+                due_count,
+                0,
+            )
+            if reward:
+                self._home_widget.show_reward(reward)
+        except Exception:
+            logger.exception("同步底部学习进度失败, 保留当前显示")
 
     # ------------------ UI 构造 ------------------
 

@@ -273,6 +273,13 @@ def test_main_window_mounts_learning_pulse(monkeypatch, tmp_path) -> None:
     db = DB(tmp_path / "debrief.sqlite3")
     project_id = db.upsert_project(str(tmp_path / "project"), "project")
     record_grade(db, project_id=project_id, lesson_key="lesson-1#0", grade="correct")
+    db.upsert_user_concept_v3("函数入口", 3, source_project_id=project_id)
+    db.upsert_user_concept_v3("异步等待", 2, source_project_id=project_id)
+    db.schedule_concept_review(
+        "异步等待",
+        2,
+        practiced_at="2026-01-01T09:00:00",
+    )
     window = MainWindow(cfg, db)
     window.show()
     app.processEvents()
@@ -293,6 +300,8 @@ def test_main_window_mounts_learning_pulse(monkeypatch, tmp_path) -> None:
         assert window._shell_floor.findChild(HomeWidget) is window._home_widget
         assert window._total_xp == 10
         assert window._home_widget._xp_label.text() == "10 XP"
+        assert window._home_widget._detail_label.text() == "1 掌握 · 1 待复习"
+        assert "1 掌握 · 1 待复习" in window._home_widget.accessibleDescription()
 
         window._home_widget.update_state(210)
         assert window._home_widget._rank_label.text() == "7 kyu"

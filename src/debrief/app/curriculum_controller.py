@@ -504,6 +504,7 @@ class CurriculumController:
         # Evidence-backed progression: deduplicated in SQLite, with an in-memory
         # fallback only for lightweight test/legacy hosts that do not expose a DB.
         award = None
+        xp_gained = 0
         try:
             from ..engine import learning_progress, xp_calculator
 
@@ -543,20 +544,19 @@ class CurriculumController:
                     }
                 mw._curriculum_view.show_progress_award(lesson_id, payload)
                 self._sync_daily_quest()
-
-            if hasattr(mw, "_home_widget") and mw._home_widget is not None:
-                mw._home_widget.update_state(mw._total_xp, 0, 0, 0)
-                if xp_gained > 0:
-                    title = "修复完成" if award and award.repaired else {
-                        "correct": "验证通过",
-                        "partial": "接近掌握",
-                    }.get(grade, "学习记录")
-                    mw._home_widget.show_reward({"title": title, "xp": xp_gained})
         except Exception:
             logger.exception("学习进度写入失败, 忽略")
 
         if grade == "correct" and not is_review and award is not None and award.inserted:
             self._advance_lesson_mastery(lesson_id, completed=False)
+        reward = None
+        if xp_gained > 0:
+            title = "修复完成" if award and award.repaired else {
+                "correct": "验证通过",
+                "partial": "接近掌握",
+            }.get(grade, "学习记录")
+            reward = {"title": title, "xp": xp_gained}
+        self._sync_shell_learning_state(reward=reward)
 
         from ..engine.gameful_learning import state_for_grade
         lesson_base = lesson_id.split("#", 1)[0]
@@ -913,14 +913,15 @@ class CurriculumController:
                     lesson_id=lesson_id,
                 )
                 mw._total_xp = int(award.progress.get("total_xp", 0))
-                if hasattr(mw, "_home_widget") and mw._home_widget is not None:
-                    mw._home_widget.update_state(mw._total_xp, 0, 0, 0)
-                    if award.xp:
-                        mw._home_widget.show_reward({"title": "节点归档", "xp": award.xp})
             except Exception:
                 logger.exception("课程完成进度写入失败, 忽略")
         if award is not None and award.inserted:
             self._advance_lesson_mastery(lesson_id, completed=True)
+        self._sync_shell_learning_state(
+            reward={"title": "节点归档", "xp": award.xp}
+            if award is not None and award.xp
+            else None,
+        )
         self._persist_game_state(lesson_id, "archived")
         if mw._db is not None and mw._project_id is not None:
             try:
@@ -1095,6 +1096,17 @@ class CurriculumController:
             self._sync_daily_quest()
         except Exception:
             logger.exception("同步闯关路线状态失败, 保留课程页")
+
+    def _sync_shell_learning_state(self, *, reward: dict | None = None) -> None:
+        mw = self._mw
+        if hasattr(mw, "sync_home_learning_state"):
+            mw.sync_home_learning_state(reward=reward)
+            return
+        if not hasattr(mw, "_home_widget") or mw._home_widget is None:
+            return
+        mw._home_widget.update_state(mw._total_xp, 0, 0, 0)
+        if reward:
+            mw._home_widget.show_reward(reward)
 
     def _sync_daily_quest(self) -> None:
         mw = self._mw
