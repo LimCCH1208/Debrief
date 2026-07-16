@@ -34,22 +34,11 @@ def _ensure_private_directory(path: Path) -> None:
         path.chmod(0o700)
 
 
-# Hotfix 2: 加 loguru file sink, 打包后也能落日志 (追 on_import_done / show_curriculum 链路)
-_LOG_DIR = _default_user_data_dir()
-try:
-    _ensure_private_directory(_LOG_DIR)
-    logger.add(str(_LOG_DIR / "debrief.log"), rotation="10 MB", retention=5, encoding="utf-8")
-    logger.info("debrief 启动, log file: {}", _LOG_DIR / "debrief.log")
-except Exception:
-    # 极端环境 (权限/磁盘满) 静默, 不让日志故障阻塞启动
-    pass
-
-
 def _project_dir() -> Path:
     """开发模式: 源码根目录; 打包后: 用户平台数据目录作为可写数据目录."""
-    if getattr(sys, "frozen", False):
+    if os.environ.get("DEBRIEF_DATA_DIR") or getattr(sys, "frozen", False):
         d = _default_user_data_dir()
-        d.mkdir(parents=True, exist_ok=True)
+        _ensure_private_directory(d)
         return d
     return Path(__file__).resolve().parent.parent.parent
 
@@ -77,9 +66,10 @@ def main() -> int:
     args = _parse_args(sys.argv[1:])
     project_dir = _project_dir()
     load_dotenv(project_dir / ".env")
-    setup_logger(project_dir / "temp" / "logs")
+    log_dir = project_dir / "temp" / "logs"
+    setup_logger(log_dir)
 
-    logger.info("debrief 启动: {}", project_dir)
+    logger.info("debrief 启动: {} (logs: {})", project_dir, log_dir)
     if args.import_path:
         logger.info("自动导入项目: {}", args.import_path)
 

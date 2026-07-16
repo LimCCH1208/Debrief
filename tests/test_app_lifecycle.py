@@ -36,6 +36,36 @@ def test_single_instance_lock_is_scoped_to_the_data_directory(tmp_path) -> None:
         assert stat.S_IMODE((tmp_path / "one").stat().st_mode) == 0o700
 
 
+def test_importing_main_has_no_user_data_side_effects(tmp_path) -> None:
+    data_dir = tmp_path / "import-only-data"
+    env = os.environ.copy()
+    env["DEBRIEF_DATA_DIR"] = str(data_dir)
+
+    result = subprocess.run(
+        [sys.executable, "-c", "import debrief.__main__"],
+        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        env=env,
+        check=False,
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert not data_dir.exists()
+
+
+def test_source_main_respects_explicit_data_directory(monkeypatch, tmp_path) -> None:
+    from debrief.__main__ import _project_dir
+
+    data_dir = tmp_path / "source-data"
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(data_dir))
+
+    assert _project_dir() == data_dir
+    assert data_dir.is_dir()
+    if os.name != "nt":
+        assert stat.S_IMODE(data_dir.stat().st_mode) == 0o700
+
+
 def test_importing_router_does_not_eagerly_load_litellm() -> None:
     result = subprocess.run(
         [

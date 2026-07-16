@@ -1,0 +1,15 @@
+{
+  "build": "887",
+  "source_data_root": "build/source-isolation-887",
+  "installed_data_root": "build/installed-887-isolation",
+  "data_root_mode": "0700",
+  "temp_mode": "0700",
+  "database_mode": "0600",
+  "installed_runtime_log": "docs/audits/build_887_runtime_data_isolation/installed-isolated-app.txt",
+  "runtime_log_source": "build/installed-887-isolation/temp/logs/debrief_2026-07-17.log",
+  "legacy_log_sha256_before": "8d13cc1125dfa734f278260db085244f7397bf1f4b4a2c6037b45f2f9f81c242",
+  "legacy_log_sha256_after": "8d13cc1125dfa734f278260db085244f7397bf1f4b4a2c6037b45f2f9f81c242",
+  "legacy_log_unchanged": true,
+  "import_has_filesystem_side_effect": false,
+  "native_crash_gate": true
+}
