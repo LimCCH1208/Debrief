@@ -144,6 +144,8 @@ def test_macos_ci_builds_and_verifies_an_arm64_bundle() -> None:
         "--quest-flow-smoke",
         "--product-flow-smoke",
         "run-live-model-flow-smoke.sh",
+        "check-new-macos-crashes.py",
+        "native-crash-gate.json",
         "codesign --verify --deep --strict",
         "actions/upload-artifact@v4",
         "retention-days: 14",
@@ -251,6 +253,8 @@ def test_release_script_contains_every_distribution_gate() -> None:
         "distributed app live model flow smoke failed",
         "shasum -a 256",
         "write-macos-release-manifest.py",
+        "check-new-macos-crashes.py",
+        "native debrief crash report during signed release verification",
     ):
         assert command in source
     assert "codesign --force --deep" not in source
@@ -330,6 +334,15 @@ def test_signed_release_manifest_binds_artifact_and_provenance(tmp_path: Path) -
     dmg = tmp_path / "debrief-0.1.0-861-arm64.dmg"
     dmg.write_bytes(b"verified release artifact")
     manifest = tmp_path / "release.json"
+    crash_gate = tmp_path / "native-crash-gate.json"
+    crash_gate.write_text(
+        json.dumps({
+            "passed": True,
+            "expected_build": "861",
+            "new_crash_reports": [],
+        }),
+        encoding="utf-8",
+    )
     result = subprocess.run(
         [
             ".venv/bin/python",
@@ -354,6 +367,8 @@ def test_signed_release_manifest_binds_artifact_and_provenance(tmp_path: Path) -
             "Accepted",
             "--submission-id",
             "submission-123",
+            "--native-crash-report",
+            str(crash_gate),
         ],
         cwd=ROOT,
         text=True,
@@ -377,8 +392,50 @@ def test_signed_release_manifest_binds_artifact_and_provenance(tmp_path: Path) -
     assert data["notarization"]["submission_id"] == "submission-123"
     assert data["notarization"]["ticket_covers"] == ["debrief.app"]
     assert data["verification"]["product_flow"] is True
+    assert data["verification"]["native_crash_reports"] is True
+    assert data["native_crash_report"] == crash_gate.name
     assert all(data["verification"].values())
     assert len(data["sha256"]) == 64
+
+
+def test_signed_release_manifest_rejects_a_failed_native_crash_gate(tmp_path: Path) -> None:
+    dmg = tmp_path / "debrief-0.1.0-876-arm64.dmg"
+    dmg.write_bytes(b"release candidate")
+    crash_gate = tmp_path / "native-crash-gate.json"
+    crash_gate.write_text(
+        json.dumps({
+            "passed": False,
+            "expected_build": "876",
+            "new_crash_reports": [{"path": "debrief-876.ips"}],
+        }),
+        encoding="utf-8",
+    )
+
+    result = subprocess.run(
+        [
+            ".venv/bin/python",
+            "scripts/write-macos-release-manifest.py",
+            "--dmg", str(dmg),
+            "--output", str(tmp_path / "release.json"),
+            "--version", "0.1.0",
+            "--build", "876",
+            "--arch", "arm64",
+            "--bundle-id", "ai.debrief.app",
+            "--git-commit", "0123456789abcdef",
+            "--team-id", "TEAM123",
+            "--notary-status", "Accepted",
+            "--submission-id", "submission-876",
+            "--native-crash-report", str(crash_gate),
+        ],
+        cwd=ROOT,
+        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        check=False,
+    )
+
+    assert result.returncode != 0
+    assert "does not prove a clean release run" in result.stdout
 
 
 def test_signed_release_workflow_uploads_the_manifest() -> None:
@@ -387,8 +444,10 @@ def test_signed_release_workflow_uploads_the_manifest() -> None:
     )
 
     assert '-f "$dmg.manifest.json"' in source
+    assert '-f "$dmg.native-crash-gate.json"' in source
     assert 'printf \'manifest=%s\\n\' "$dmg.manifest.json"' in source
     assert "${{ steps.artifact.outputs.manifest }}" in source
+    assert "${{ steps.artifact.outputs.native_crash_gate }}" in source
 
 
 def test_release_preflight_fails_closed_without_developer_identity() -> None:
@@ -441,6 +500,8 @@ def test_local_qa_package_is_explicitly_not_a_release() -> None:
         "reinstall changed the existing user database",
         "reinstalled app database file is not private",
         "installed app wrote a crash log during launch validation",
+        "check-new-macos-crashes.py",
+        "native debrief crash report during QA packaging",
         "shasum -a 256",
     ):
         assert check in source
@@ -449,6 +510,7 @@ def test_local_qa_package_is_explicitly_not_a_release() -> None:
     assert '"installed_launches": 2' in source
     assert '"installed_data_preserved": true' in source
     assert '"installed_database_preserved": true' in source
+    assert '"native_crash_gate": true' in source
     assert "LOCAL QA BUILD ONLY" in source
     assert "notarytool" not in source
 

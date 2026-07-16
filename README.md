@@ -69,8 +69,10 @@ scripts/package-mac-qa.sh
 
 该脚本会验证 Bundle ID、版本、构建号、arm64 架构和 ad-hoc 签名，使用
 `diskutil` 创建镜像，执行完整性校验，只读挂载后从镜像内部启动一次 App，
-最后在 `dist/qa/` 生成 DMG、SHA-256 和 `notarized: false` 清单。该产物不能
-替代 Developer ID 签名和 Apple 公证，只用于发布前本机验证。
+并在所有冻结 App、挂载镜像和重装检查结束后确认 macOS 没有新增原生
+`.ips/.crash` 报告。最后在 `dist/qa/` 生成 DMG、SHA-256、崩溃门禁 JSON 和
+`notarized: false` 清单。该产物不能替代 Developer ID 签名和 Apple 公证，只用于
+发布前本机验证。
 
 已经在独立目录完成构建时，可以在不覆盖 `dist/debrief.app` 的情况下复用同一套
 QA 门禁。脚本直接读取 App 内的构建号，不需要额外设置临时环境变量：
@@ -96,8 +98,9 @@ scripts/package-mac-qa.sh --skip-build "$PWD/build/qa-dist/debrief.app"
 `.github/workflows/macos-ci.yml` 会在 Pull Request、`main` 分支提交和手动触发时，
 使用 GitHub 的 `macos-14` arm64 runner 执行完整测试并构建 App。流水线会复核产品
 版本、单调构建号、Mach-O 架构和 bundle 签名，再上传保留 14 天的本地 QA App 压缩包。
-CI 不读取 Developer ID、Notary profile 或模型 API Key，上传产物仍是 ad-hoc QA 构建，
-不能作为公开发行包。
+CI 还会从流水线开始时建立 DiagnosticReports 基线，任何新增 `debrief` 原生崩溃
+都会让任务失败并留下机器可读报告。CI 不读取 Developer ID、Notary profile 或模型
+API Key，上传产物仍是 ad-hoc QA 构建，不能作为公开发行包。
 
 ## macOS 正式发布
 

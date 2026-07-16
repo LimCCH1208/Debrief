@@ -4,6 +4,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 APP_EXECUTABLE="$PWD/dist/debrief.app/Contents/MacOS/debrief"
+CRASH_GATE_MARKER="$PWD/build/native-crash-gate.marker"
+CRASH_GATE_REPORT="$PWD/build/native-crash-gate.json"
 
 DEBRIEF_BUILD_NUMBER="$(scripts/resolve-mac-build-number.sh)"
 export DEBRIEF_BUILD_NUMBER
@@ -18,6 +20,8 @@ if command -v lsof >/dev/null 2>&1; then
 fi
 
 mkdir -p build
+rm -f "$CRASH_GATE_REPORT"
+printf 'build=%s\n' "$DEBRIEF_BUILD_NUMBER" > "$CRASH_GATE_MARKER"
 export UV_CACHE_DIR="${UV_CACHE_DIR:-$PWD/build/uv-cache}"
 export PYINSTALLER_CONFIG_DIR="${PYINSTALLER_CONFIG_DIR:-$PWD/build/pyinstaller-cache}"
 export LITELLM_LOCAL_MODEL_COST_MAP=True
@@ -41,5 +45,11 @@ QT_QPA_PLATFORM=offscreen \
 "$APP_EXECUTABLE" --product-flow-smoke
 
 scripts/run-live-model-flow-smoke.sh "$APP_EXECUTABLE"
+
+.venv/bin/python scripts/check-new-macos-crashes.py \
+  --marker "$CRASH_GATE_MARKER" \
+  --process debrief \
+  --expected-build "$DEBRIEF_BUILD_NUMBER" \
+  --output "$CRASH_GATE_REPORT"
 
 echo "Built: dist/debrief.app"

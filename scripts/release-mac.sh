@@ -18,6 +18,8 @@ DMG="$RELEASE_DIR/debrief-${VERSION}-${BUILD_NUMBER}-${TARGET_ARCH}.dmg"
 NOTARY_REPORT="$RELEASE_DIR/notary-${VERSION}-${BUILD_NUMBER}.json"
 NOTARY_LOG="$RELEASE_DIR/notary-log-${VERSION}-${BUILD_NUMBER}.json"
 MANIFEST="$DMG.manifest.json"
+CRASH_GATE_MARKER="$PWD/build/release-native-crash-gate.marker"
+CRASH_GATE_REPORT="$DMG.native-crash-gate.json"
 
 fail() {
   printf 'release error: %s\n' "$1" >&2
@@ -60,6 +62,8 @@ fi
 [[ -z "$(git status --porcelain)" ]] \
   || fail "working tree must be clean before a release build"
 GIT_COMMIT="$(git rev-parse HEAD)"
+mkdir -p "$PWD/build"
+printf 'build=%s\n' "$BUILD_NUMBER" > "$CRASH_GATE_MARKER"
 
 export DEBRIEF_BUILD_NUMBER="$BUILD_NUMBER"
 export DEBRIEF_TARGET_ARCH="$TARGET_ARCH"
@@ -96,7 +100,9 @@ rm -rf "$STAGING_DIR"
 mkdir -p "$STAGING_DIR"
 ditto "$APP" "$STAGING_DIR/debrief.app"
 ln -s /Applications "$STAGING_DIR/Applications"
-rm -f "$DMG" "$DMG.sha256" "$MANIFEST" "$NOTARY_REPORT" "$NOTARY_LOG"
+rm -f \
+  "$DMG" "$DMG.sha256" "$MANIFEST" "$NOTARY_REPORT" "$NOTARY_LOG" \
+  "$CRASH_GATE_REPORT"
 diskutil image create from --format UDZO "$STAGING_DIR" "$DMG"
 codesign --force --timestamp --sign "$CODESIGN_IDENTITY" "$DMG"
 hdiutil verify "$DMG"
@@ -158,6 +164,12 @@ QT_QPA_PLATFORM=offscreen \
   || fail "distributed app product flow smoke failed"
 scripts/run-live-model-flow-smoke.sh "$VERIFY_APP/Contents/MacOS/debrief" \
   || fail "distributed app live model flow smoke failed"
+.venv/bin/python scripts/check-new-macos-crashes.py \
+  --marker "$CRASH_GATE_MARKER" \
+  --process debrief \
+  --expected-build "$BUILD_NUMBER" \
+  --output "$CRASH_GATE_REPORT" \
+  || fail "macOS wrote a native debrief crash report during signed release verification"
 shasum -a 256 "$DMG" > "$DMG.sha256"
 .venv/bin/python scripts/write-macos-release-manifest.py \
   --dmg "$DMG" \
@@ -169,7 +181,8 @@ shasum -a 256 "$DMG" > "$DMG.sha256"
   --git-commit "$GIT_COMMIT" \
   --team-id "$TEAM_ID" \
   --notary-status Accepted \
-  --submission-id "$SUBMISSION_ID"
+  --submission-id "$SUBMISSION_ID" \
+  --native-crash-report "$CRASH_GATE_REPORT"
 
-printf 'Released: %s\nChecksum: %s\nManifest: %s\nNotary log: %s\n' \
-  "$DMG" "$DMG.sha256" "$MANIFEST" "$NOTARY_LOG"
+printf 'Released: %s\nChecksum: %s\nManifest: %s\nNotary log: %s\nNative crash gate: %s\n' \
+  "$DMG" "$DMG.sha256" "$MANIFEST" "$NOTARY_LOG" "$CRASH_GATE_REPORT"

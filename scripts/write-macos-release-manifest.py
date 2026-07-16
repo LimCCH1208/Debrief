@@ -28,6 +28,18 @@ def write_manifest(args: argparse.Namespace) -> None:
         raise ValueError("release manifest requires a notarization submission id")
     if not args.team_id.strip():
         raise ValueError("release manifest requires a signing team id")
+    if not args.native_crash_report.is_file():
+        raise ValueError("release manifest requires a native crash gate report")
+    try:
+        crash_gate = json.loads(args.native_crash_report.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise ValueError("native crash gate report is not valid JSON") from exc
+    if (
+        crash_gate.get("passed") is not True
+        or crash_gate.get("new_crash_reports") != []
+        or str(crash_gate.get("expected_build") or "") != args.build
+    ):
+        raise ValueError("native crash gate report does not prove a clean release run")
 
     data = {
         "schema_version": 1,
@@ -57,7 +69,9 @@ def write_manifest(args: argparse.Namespace) -> None:
             "exercise_sandbox": True,
             "course_quest": True,
             "product_flow": True,
+            "native_crash_reports": True,
         },
+        "native_crash_report": args.native_crash_report.name,
         "sha256": _sha256(args.dmg),
     }
 
@@ -87,6 +101,7 @@ def main() -> int:
     parser.add_argument("--team-id", required=True)
     parser.add_argument("--notary-status", required=True)
     parser.add_argument("--submission-id", required=True)
+    parser.add_argument("--native-crash-report", required=True, type=Path)
     args = parser.parse_args()
     try:
         write_manifest(args)
