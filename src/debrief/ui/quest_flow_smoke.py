@@ -7,8 +7,10 @@ def run_packaged_quest_flow_smoke() -> int:
     from PySide6.QtGui import QFont
     from PySide6.QtWidgets import QApplication, QWidget
 
+    from ..engine.curriculum_planner import Exercise, retry_exercise_quality_issues
     from ..engine.gameful_learning import QuestBeat
     from .curriculum_view import _QuestBeatOverlay
+    from .lesson_page import _LessonAssistField
 
     app = QApplication.instance() or QApplication([])
     app.setFont(QFont("PingFang SC", 10))
@@ -49,6 +51,38 @@ def run_packaged_quest_flow_smoke() -> int:
     if not overlay._auto_dismiss_timer.isActive():
         raise RuntimeError("checkpoint beat did not schedule automatic dismissal")
     overlay.dismiss()
+
+    issues = retry_exercise_quality_issues(
+        {
+            "type": "predict_output",
+            "intro": "再做一次",
+            "code": "print(2)",
+            "expected_output": "2",
+            "hint": "2",
+            "explanation": "答案是 2",
+            "options": [],
+        },
+        Exercise(type="predict_output", intro="再做一次", code="print(2)"),
+        expected_type="predict_output",
+        retry_level=3,
+    )
+    required_issues = {
+        "修复题重复了原题代码，没有更换证据",
+        "提示直接泄露了标准答案",
+        "修复题解释没有给出可复现的推理步骤",
+        "连续卡住后的题面没有给出单一观察锚点",
+    }
+    if not required_issues.issubset(set(issues)):
+        raise RuntimeError("packaged repair-question teaching gate is incomplete")
+
+    assist = _LessonAssistField("先拆开执行顺序和结果去向。", host)
+    assist.show()
+    app.processEvents()
+    if assist.accessibleName() != "卡点证据拆解":
+        raise RuntimeError("packaged repair handoff still uses assistant persona language")
+    if assist._ask_btn.text() != "梳理证据":
+        raise RuntimeError("packaged repair handoff is missing its evidence action")
+    assist.close()
     host.close()
     print("quest flow smoke passed")
     return 0

@@ -180,8 +180,29 @@ def lesson_detail_quality_issues(detail: LessonDetail, spec: LessonSpec) -> list
         marker in content for marker in ("> 输出:", "> 输出：", "现在装的是", "执行后")
     ):
         issues.append("代码示例没有展示运行结果或状态变化")
-    if spec.part > 1 and spec.user_code_refs and not detail.user_code_refs:
-        issues.append("没有把课程落回用户项目代码证据")
+    if spec.part > 1 and spec.user_code_refs:
+        if not detail.user_code_refs:
+            issues.append("没有把课程落回用户项目代码证据")
+        allowed_refs = {
+            (ref.file.strip(), tuple(int(line) for line in ref.lines))
+            for ref in spec.user_code_refs
+            if ref.file.strip()
+        }
+        detail_refs = {
+            (ref.file.strip(), tuple(int(line) for line in ref.lines))
+            for ref in detail.user_code_refs
+            if ref.file.strip()
+        }
+        if detail_refs - allowed_refs:
+            issues.append("课程引用了项目扫描未提供的文件或行号")
+        cited_allowed_ref = any(
+            ref.file.strip() in content
+            and any(str(int(line)) in content for line in ref.lines)
+            for ref in spec.user_code_refs
+            if ref.file.strip() and ref.lines
+        )
+        if not cited_allowed_ref:
+            issues.append("项目讲解没有在正文中标出真实文件和行号")
     if not detail.exercises:
         issues.append("没有可验证练习")
     elif len(detail.exercises) < 2:
@@ -207,8 +228,90 @@ def lesson_detail_quality_issues(detail: LessonDetail, spec: LessonSpec) -> list
     return issues
 
 
+_SUPPORTED_EXERCISE_TYPES = {"predict_output", "cloze", "mcq", "describe_state"}
+_REASONING_MARKERS = ("先", "再", "然后", "因为", "所以", "这意味着")
+
+
+def retry_exercise_quality_issues(
+    payload: dict,
+    old_exercise: Exercise,
+    *,
+    expected_type: str,
+    retry_level: int,
+) -> list[str]:
+    """Reject parseable repair exercises that would not actually teach."""
+    issues: list[str] = []
+    level = max(1, int(retry_level))
+    exercise_type = str(payload.get("type") or "").strip()
+    intro = str(payload.get("intro") or "").strip()
+    code = str(payload.get("code") or "").strip()
+    expected = str(payload.get("expected_output") or "").strip()
+    hint = str(payload.get("hint") or "").strip()
+    explanation = str(payload.get("explanation") or "").strip()
+    options_raw = payload.get("options") or []
+    options = [str(option).strip() for option in options_raw if str(option).strip()] \
+        if isinstance(options_raw, list) else []
+
+    if exercise_type not in _SUPPORTED_EXERCISE_TYPES:
+        issues.append("修复题使用了不支持的题型")
+    if exercise_type != expected_type:
+        issues.append(f"修复题必须保持原题型 {expected_type}")
+    missing = [
+        label for label, value in (
+            ("题面", intro),
+            ("代码", code),
+            ("标准答案", expected),
+            ("提示", hint),
+            ("错因解释", explanation),
+        ) if not value
+    ]
+    if missing:
+        issues.append("修复题缺少: " + ", ".join(missing))
+
+    old_intro = str(old_exercise.intro or "").strip()
+    old_code = str(old_exercise.code or "").strip()
+    if code and old_code and code == old_code:
+        issues.append("修复题重复了原题代码，没有更换证据")
+    if intro and code and intro == old_intro and code == old_code:
+        issues.append("修复题与原题没有实质变化")
+
+    if exercise_type == "cloze" and "___" not in code:
+        issues.append("填空修复题没有唯一占位符 ___")
+    if exercise_type == "mcq":
+        expected_count = 2 if level >= 4 else 4
+        if len(options) != expected_count:
+            issues.append(f"当前支持档位的选择题必须有 {expected_count} 个选项")
+        expected_labels = tuple("AB" if level >= 4 else "ABCD")
+        if expected.upper() not in expected_labels:
+            issues.append("选择题标准答案必须对应现有选项字母")
+        for index, option in enumerate(options):
+            label = expected_labels[index] if index < len(expected_labels) else ""
+            if label and not option.startswith(f"{label}."):
+                issues.append("选择题选项必须按顺序使用字母标签")
+                break
+
+    if hint and expected and hint.casefold() == expected.casefold():
+        issues.append("提示直接泄露了标准答案")
+    if explanation and (
+        len(explanation) < 24
+        or sum(marker in explanation for marker in _REASONING_MARKERS) < 2
+    ):
+        issues.append("修复题解释没有给出可复现的推理步骤")
+
+    if level >= 2:
+        if not any(marker in intro for marker in ("只看", "只观察", "先找", "只需要")):
+            issues.append("连续卡住后的题面没有给出单一观察锚点")
+        old_lines = len([line for line in old_code.splitlines() if line.strip()])
+        new_lines = len([line for line in code.splitlines() if line.strip()])
+        if old_lines > 1 and new_lines >= old_lines:
+            issues.append("连续卡住后没有缩短代码范围")
+    if level >= 4 and len([line for line in code.splitlines() if line.strip()]) > 3:
+        issues.append("微练习最多保留三行代码")
+    return issues
+
+
 CURRICULUM_PROMPT_VERSION = 7  # v7: 去掉数字区间, 改颗粒度铁律 (内容定数量, 每一步够细)
-CURRICULUM_DETAIL_PROMPT_VERSION = 6  # v6: 多模型 Prompt profile + 教学 harness
+CURRICULUM_DETAIL_PROMPT_VERSION = 7  # v7: 项目证据绑定 + 修复题语义门禁
 
 ProgressCallback = Callable[[dict], None]
 
@@ -1263,7 +1366,11 @@ async def _try_retry_one(
         if model:
             kwargs["model"] = model
         async for c in router.ask_with_messages(
-            [{"role": "user", "content": prompt}],
+            build_generation_messages(
+                prompt,
+                model=str(active_model or ""),
+                stage="retry",
+            ),
             retry_callback=_retry_progress_callback(
                 progress,
                 task="retry",
@@ -1383,35 +1490,56 @@ async def generate_retry_exercise(
 
     primary_model = _fast_model_for(router)
     data, raw = await _try_retry_one(router, prompt, primary_model, 3000, progress, lesson_id)
-    if not data or "type" not in data:
+    report = assess_payload(
+        data,
+        model=str(primary_model or router.config.model or ""),
+        stage="retry",
+        required_keys=("type", "intro", "code", "expected_output", "hint", "explanation"),
+        semantic_issues=(
+            retry_exercise_quality_issues(
+                data,
+                old_exercise,
+                expected_type=ex_type,
+                retry_level=level,
+            ) if data else ()
+        ),
+    )
+    if not report.passed:
         _dump_raw_for_debug("retry_primary", primary_model, raw)
-        if primary_model == router.config.model:
-            logger.error("selected model returned invalid retry exercise JSON")
-            return None
-        logger.warning("retry exercise fast model returned invalid JSON, trying fallback")
+        logger.warning("retry exercise 教学质量未通过，正在用所选链路修复: {}", "; ".join(report.issues))
         fallback_name = model_display_name(router.config.model)
         _emit_progress(
             progress,
             task="retry",
             active_index=1,
-            title=f"正在切换 {fallback_name}",
-            message=f"快速模型的新题 JSON 未通过校验，改用 {fallback_name} 重试。",
+            title=f"{fallback_name} 正在重做修复题",
+            message="新题没有通过教学质量校验，正在缩小范围并重新生成。",
             model=router.config.model,
             lesson_id=lesson_id,
         )
-        data, raw2 = await _try_retry_one(router, prompt, None, 3000, progress, lesson_id)
-        if not data or "type" not in data:
+        repair_prompt = build_repair_prompt(prompt, report)
+        data, raw2 = await _try_retry_one(router, repair_prompt, None, 3000, progress, lesson_id)
+        repaired_report = assess_payload(
+            data,
+            model=str(router.config.model or ""),
+            stage="retry",
+            required_keys=("type", "intro", "code", "expected_output", "hint", "explanation"),
+            semantic_issues=(
+                retry_exercise_quality_issues(
+                    data,
+                    old_exercise,
+                    expected_type=ex_type,
+                    retry_level=level,
+                ) if data else ()
+            ),
+        )
+        if not repaired_report.passed:
             _dump_raw_for_debug("retry_pro_fallback", router.config.model, raw2)
-            logger.error("retry exercise 两次都拿不到合法 JSON")
+            logger.error("retry exercise 两次教学验收均失败: {}", "; ".join(repaired_report.issues))
             return None
 
     try:
         new_type = data.get("type") or ex_type
-        # type 强制对齐, 防 LLM 偷换题型
-        if new_type != ex_type:
-            logger.info("retry exercise LLM 偷换 type ({} -> {}), 强制改回 {}",
-                        ex_type, new_type, ex_type)
-            new_type = ex_type
         opts_raw = data.get("options") or []
         options = [str(o) for o in opts_raw if o] if isinstance(opts_raw, list) else []
         new_ex = Exercise(

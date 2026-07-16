@@ -476,7 +476,7 @@ def test_retry_error_uses_replay_assist_language() -> None:
     assert mw._curriculum_view.retry_capped == [
         (
             "lesson-1",
-            "新题暂时没有生成成功。当前题目证据还在, 可以让 AI 梳理这道题的复盘思路。",
+            "新题暂时没有生成成功。当前题目证据还在，可以先把执行顺序和结果去向拆开。",
         )
     ]
     assert mw._curriculum_view.retry_failures == [
@@ -746,6 +746,46 @@ def test_retry_continues_after_support_level_reaches_cap(monkeypatch) -> None:
     assert mw._curriculum_view.retry_capped == []
 
 
+def test_max_support_repair_surfaces_evidence_decomposition_after_new_question(
+    monkeypatch, tmp_path,
+) -> None:
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.engine.curriculum_planner import Curriculum, Exercise, LessonDetail, LessonSpec
+
+    mw = _DummyMainWindow(home_widget=None)
+    mw._curriculum = Curriculum(
+        project_id=1,
+        project_path=str(tmp_path / "project"),
+        generated_at="2026-07-16T00:00:00",
+        skeleton=[LessonSpec(id="lesson-1", title="等待点")],
+        details={"lesson-1": LessonDetail(exercises=[Exercise(grade="wrong")])},
+    )
+    controller = CurriculumController(mw)
+    controller._retry_count["lesson-1"] = controller._MAX_SUPPORT_LEVEL
+
+    controller.on_retry_ok(
+        "lesson-1#0",
+        Exercise(
+            type="predict_output",
+            intro="只观察等待点",
+            code="result = await task",
+            expected_output="任务结果",
+            hint="先找 await 右侧",
+            explanation="先等待 task，再把返回值交给 result，所以结果来自 task。",
+        ),
+    )
+
+    assert len(mw._curriculum.details["lesson-1"].exercises) == 2
+    assert mw._curriculum_view.retry_capped == [
+        (
+            "lesson-1",
+            "这道题已经缩到一个代码行为。先把证据拆成“哪一行先发生、"
+            "结果去了哪里”，再回到当前微练习；已有进度不会丢。",
+        )
+    ]
+
+
 def test_course_quests_persist_ordered_unlocks(monkeypatch, tmp_path) -> None:
     monkeypatch.setenv("APPDATA", str(tmp_path / "appdata"))
     from debrief.app.curriculum_controller import CurriculumController
@@ -825,7 +865,8 @@ def test_curriculum_controller_uses_replay_assist_copy() -> None:
         / "src/debrief/app/curriculum_controller.py"
     ).read_text(encoding="utf-8")
 
-    assert "梳理这道题的复盘思路" in source
+    assert "执行顺序和结果去向拆开" in source
+    assert "可以让 AI" not in source
     assert "讲清楚思路" not in source
     assert "直接讲解这道题" not in source
 

@@ -92,7 +92,11 @@ def resolve_teaching_profile(model: str) -> TeachingModelProfile:
 def build_generation_messages(prompt: str, *, model: str, stage: str) -> list[dict[str, str]]:
     """Wrap a task prompt with a stable contract and a model-specific strategy."""
     profile = resolve_teaching_profile(model)
-    stage_label = "课程地图" if stage == "skeleton" else "单关课程"
+    stage_label = {
+        "skeleton": "课程地图",
+        "lesson_detail": "单关课程",
+        "retry": "错题修复练习",
+    }.get(stage, "课程内容")
     system = f"""你是 debrief 的{stage_label}生成引擎。
 
 【所有模型共享的教学契约】
@@ -100,7 +104,7 @@ def build_generation_messages(prompt: str, *, model: str, stage: str) -> list[di
 - 课程必须从真实项目证据出发，先补前置，再解释规则，再练习验证。
 - 生活类比必须映射回准确代码规则，不能替代技术解释。
 - 不得虚构文件、行号、运行结果或用户已经掌握的知识。
-- 教师人设由产品层提供；不要提及模型、供应商、Prompt 或内部校验。
+- 保持清晰、可信、有温度的教学语气；不得使用虚拟教师人设，也不要提及模型、供应商、Prompt 或内部校验。
 - 输出必须是单个合法 JSON 对象，字段和内容要求以用户消息中的 schema 为准。
 
 【本模型的生成风格】

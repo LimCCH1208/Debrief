@@ -3046,14 +3046,14 @@ class _LessonAssistPath(QWidget):
 
 
 class _LessonAssistField(_SourceFieldFrame):
-    """Stuck-state source field that hands the learner to AI help."""
+    """Stuck-state field that decomposes one code-evidence bottleneck."""
 
     ask_requested = Signal()
 
     def __init__(self, message: str, parent=None):
         super().__init__(parent, fill_alpha=6, frame_alpha=15, signal_alpha=20, corner=0.0)
         self.setObjectName("retry_capped_field")
-        self.setAccessibleName("卡点求助交接源场")
+        self.setAccessibleName("卡点证据拆解")
         self.setStyleSheet(
             "QFrame#retry_capped_field { background: transparent; border: none; }"
             "QLabel { background: transparent; }"
@@ -3069,8 +3069,8 @@ class _LessonAssistField(_SourceFieldFrame):
         copy = QVBoxLayout()
         copy.setContentsMargins(0, 0, 0, 0)
         copy.setSpacing(4)
-        copy.addWidget(_PixelLabel("AI HANDOFF", scale=1, color=theme.FG_FAINT))
-        self._title = QLabel("卡点交接")
+        copy.addWidget(_PixelLabel("EVIDENCE RESET", scale=1, color=theme.FG_FAINT))
+        self._title = QLabel("拆开这个卡点")
         apply_pixel_title(self._title, 13)
         self._body = QLabel("")
         self._body.setWordWrap(True)
@@ -3087,7 +3087,7 @@ class _LessonAssistField(_SourceFieldFrame):
         actions.setContentsMargins(0, 0, 0, 0)
         actions.addStretch(1)
 
-        self._ask_btn = _LessonCommandButton("梳理思路", mode="assist")
+        self._ask_btn = _LessonCommandButton("梳理证据", mode="assist")
         self._ask_btn.setAccessibleName("复盘卡住的题目与证据")
         self._ask_btn.clicked.connect(self.ask_requested.emit)
         actions.addWidget(self._ask_btn)
@@ -3095,7 +3095,7 @@ class _LessonAssistField(_SourceFieldFrame):
         self.set_message(message)
 
     def set_message(self, message: str) -> None:
-        clean = (message or "这道题已经卡住，可以让 AI 梳理复盘思路。").strip()
+        clean = (message or "这道题已经卡住，先拆开执行顺序和结果去向。").strip()
         self._body.setText(clean)
         self.setAccessibleDescription(clean)
 

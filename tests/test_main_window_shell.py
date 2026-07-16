@@ -775,7 +775,7 @@ def test_main_window_public_import_entry_delegates_to_controller(monkeypatch, tm
         window.close()
 
 
-def test_main_window_restores_latest_project_into_course_quest(monkeypatch, tmp_path) -> None:
+def test_main_window_keeps_agent_home_then_opens_selected_project_course(monkeypatch, tmp_path) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
     from PySide6.QtTest import QTest
@@ -798,11 +798,20 @@ def test_main_window_restores_latest_project_into_course_quest(monkeypatch, tmp_
         assert window._code_panel.project_root() is None
         QTest.qWait(180)
         app.processEvents()
+        assert window._project_id is None
+        assert window._project_root is None
+        assert window._stack.currentWidget() is window._agent_page
+        assert window._app_nav._current_key == "agent"
+        assert "选你的 agent" in window._status_label.text()
+        assert window._code_panel.project_root() is None
+
+        window._import_ctrl.on_agent_project_selected(str(project))
+        app.processEvents()
         assert window._project_id == project_id
         assert window._project_root == project
         assert window._stack.currentWidget() is window._curriculum_view
         assert window._app_nav._current_key == "curriculum"
-        assert "继续课程闯关" in window._status_label.text()
+        assert "本地索引恢复" in window._status_label.text()
         assert window._code_panel.project_root() is None
 
         window._show_split_view()

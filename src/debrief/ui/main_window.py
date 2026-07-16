@@ -480,10 +480,6 @@ class MainWindow(QMainWindow):
         self._knowledge_entrance_timer.setInterval(80)
         self._knowledge_entrance_timer.timeout.connect(self._play_current_knowledge_entrance)
 
-        # Returning learners resume the latest generated course instead of being
-        # dropped into a line-first code surface.
-        self._restore_latest_course()
-
     # ------------------ UI 构造 ------------------
 
     def import_project(self, path: Path) -> None:
@@ -499,14 +495,6 @@ class MainWindow(QMainWindow):
         )
         if selected:
             self.import_project(Path(selected))
-
-    def _restore_latest_course(self) -> None:
-        if self._closing or self._project_id is not None:
-            return
-        project = self._import_ctrl.latest_project()
-        if project is None:
-            return
-        self._import_ctrl.load_project_from_db(project, show_course=True)
 
     def _build_split_view(self) -> QWidget:
         wrap = QWidget()

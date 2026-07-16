@@ -5,14 +5,14 @@
 Debrief is a project-driven programming course, not a line-by-line code explainer.
 The primary loop is:
 
-`agent/project memory -> generated course map -> ordered quest -> evidence checkpoint -> practice -> unlock next quest -> spaced review`
+`choose agent -> choose project memory -> generated course map -> ordered quest -> evidence checkpoint -> practice -> unlock next quest -> spaced review`
 
 Code lines, conversations, concepts, and replay history are evidence used inside a
 quest. They are not competing primary workflows.
 
 ## Required Product Behavior
 
-1. Importing a project generates or restores one complete ordered course map.
+1. The app opens on the Agent chooser; selecting an Agent project generates or restores one complete ordered course map.
 2. A learner sees the course map before entering an individual lesson.
 3. Exactly one unfinished lesson is the recommended next quest.
 4. Later lessons are visibly locked until the previous quest is archived.
@@ -35,7 +35,7 @@ quest. They are not competing primary workflows.
 
 - A fresh three-lesson course persists `available, locked-risk, locked-risk`.
 - Completing lesson one persists `archived, available, locked-risk`.
-- Restarting the Mac app restores the latest project and opens its course map.
+- Restarting the Mac app preserves the Agent chooser as the homepage; selecting an indexed project opens its course map without rescanning.
 - The course map appears before lesson content and names the recommended next quest.
 - Clicking a locked quest does not start lesson generation.
 - Full tests, a real packaged-app walkthrough, and an arm64 Mac build pass.

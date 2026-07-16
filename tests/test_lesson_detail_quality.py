@@ -193,6 +193,52 @@ def test_quality_gate_accepts_a_complete_beginner_lesson() -> None:
     assert lesson_detail_quality_issues(_lesson_detail_from_data(_valid_data()), spec) == []
 
 
+def test_quality_gate_rejects_model_invented_project_evidence() -> None:
+    from debrief.engine.curriculum_planner import (
+        CodeRef,
+        LessonSpec,
+        _lesson_detail_from_data,
+        lesson_detail_quality_issues,
+    )
+
+    data = _valid_data()
+    data["user_code_refs"] = [
+        {"file": "invented.py", "lines": [99], "why_relevant": "模型猜测"}
+    ]
+    spec = LessonSpec(
+        id="l1",
+        title="等待项目历史",
+        part=2,
+        user_code_refs=[CodeRef(file="app.py", lines=[2])],
+    )
+
+    issues = lesson_detail_quality_issues(_lesson_detail_from_data(data), spec)
+
+    assert "课程引用了项目扫描未提供的文件或行号" in issues
+
+
+def test_quality_gate_requires_visible_file_and_line_evidence() -> None:
+    from debrief.engine.curriculum_planner import (
+        CodeRef,
+        LessonSpec,
+        _lesson_detail_from_data,
+        lesson_detail_quality_issues,
+    )
+
+    data = _valid_data()
+    data["content_md"] = data["content_md"].replace("app.py 第 2 行", "项目代码里")
+    spec = LessonSpec(
+        id="l1",
+        title="等待项目历史",
+        part=2,
+        user_code_refs=[CodeRef(file="app.py", lines=[2])],
+    )
+
+    issues = lesson_detail_quality_issues(_lesson_detail_from_data(data), spec)
+
+    assert "项目讲解没有在正文中标出真实文件和行号" in issues
+
+
 def test_generation_retries_once_when_first_lesson_cannot_teach(monkeypatch, tmp_path) -> None:
     from debrief.engine.curriculum_planner import (
         CodeRef,

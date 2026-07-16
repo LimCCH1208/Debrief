@@ -669,6 +669,12 @@ class CurriculumController:
         if lesson_id == mw._current_lesson_id:
             try:
                 mw._curriculum_view.refresh_lesson(lesson_id)
+                if self._retry_count.get(lesson_id, 0) >= self._MAX_SUPPORT_LEVEL:
+                    mw._curriculum_view.show_retry_capped(
+                        lesson_id,
+                        "这道题已经缩到一个代码行为。先把证据拆成“哪一行先发生、"
+                        "结果去了哪里”，再回到当前微练习；已有进度不会丢。",
+                    )
             except Exception:
                 logger.exception("refresh_lesson 失败 (静默)")
 
@@ -691,7 +697,7 @@ class CurriculumController:
                     )
                 mw._curriculum_view.show_retry_capped(
                     lesson_id,
-                    "新题暂时没有生成成功。当前题目证据还在, 可以让 AI 梳理这道题的复盘思路。",
+                    "新题暂时没有生成成功。当前题目证据还在，可以先把执行顺序和结果去向拆开。",
                 )
             except Exception:
                 logger.exception("show_retry_capped 失败 (静默)")

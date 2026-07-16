@@ -234,9 +234,9 @@ def test_external_model_retry_stays_on_selected_provider(tmp_path, monkeypatch) 
 
     router = _StreamingRouter(
         [
-            '{"type":"predict_output","intro":"再看一次等待点",'
+            '{"type":"predict_output","intro":"只观察 print 括号里的这一项",'
             '"code":"print(2)","expected_output":"2","hint":"逐行读",'
-            '"explanation":"输出是 2","options":[]}'
+            '"explanation":"先找到 print 括号里的数字，再按原样输出，所以结果是数字 2。","options":[]}'
         ],
         model="anthropic/claude-opus-4-6",
     )
@@ -267,5 +267,88 @@ def test_external_model_retry_stays_on_selected_provider(tmp_path, monkeypatch) 
     assert exercise.code == "print(2)"
     assert [call.get("model") for call in router.calls] == ["anthropic/claude-opus-4-6"]
     assert all("deepseek" not in str(event).lower() for event in events)
-    assert "低挫败支持档位 3" in router.calls[0]["messages"][0]["content"]
-    assert "缩短代码和问题范围" in router.calls[0]["messages"][0]["content"]
+    assert "错题修复练习生成引擎" in router.calls[0]["messages"][0]["content"]
+    assert "低挫败支持档位 3" in router.calls[0]["messages"][1]["content"]
+    assert "缩短代码和问题范围" in router.calls[0]["messages"][1]["content"]
+
+
+def test_retry_harness_repairs_parseable_but_unteachable_question(
+    tmp_path, monkeypatch,
+) -> None:
+    monkeypatch.setenv("APPDATA", str(tmp_path / "appdata"))
+    from debrief.engine.curriculum_planner import (
+        Curriculum,
+        Exercise,
+        LessonDetail,
+        LessonSpec,
+        generate_retry_exercise,
+    )
+
+    responses = [
+        {
+            "type": "predict_output",
+            "intro": "再做一次",
+            "code": "print(1)",
+            "expected_output": "1",
+            "hint": "1",
+            "explanation": "答案是 1",
+            "options": [],
+        },
+        {
+            "type": "predict_output",
+            "intro": "只观察 print 括号里的数字，不需要考虑别的行为。",
+            "code": "print(2)",
+            "expected_output": "2",
+            "hint": "先找括号里的字面量",
+            "explanation": "先找到 print 接收的数字 2，再按 print 的规则输出，所以结果是 2。",
+            "options": [],
+        },
+    ]
+
+    class _RepairRouter:
+        config = _FakeConfig(model="anthropic/claude-opus-4-6")
+
+        def __init__(self):
+            self.calls: list[dict] = []
+
+        async def ask_with_messages(self, messages, **kwargs):
+            self.calls.append({"messages": messages, **kwargs})
+            import json
+
+            yield json.dumps(responses.pop(0), ensure_ascii=False)
+
+    router = _RepairRouter()
+    curriculum = Curriculum(
+        project_id=45,
+        project_path=str(tmp_path),
+        generated_at="2026-07-16T00:00:00",
+        skeleton=[LessonSpec(id="print-route", title="看懂 print", concept_refs=["print"])],
+        details={"print-route": LessonDetail(content_md="print 会显示括号里的内容。")},
+    )
+    events: list[dict] = []
+
+    exercise = asyncio.run(
+        generate_retry_exercise(
+            router,
+            curriculum,
+            "print-route",
+            Exercise(
+                type="predict_output",
+                intro="输出什么？",
+                code="print(1)",
+                expected_output="1",
+            ),
+            "2",
+            "你把字面量看错了",
+            progress=events.append,
+            retry_level=2,
+        )
+    )
+
+    assert exercise is not None and exercise.code == "print(2)"
+    assert responses == []
+    assert len(router.calls) == 2
+    assert router.calls[0].get("model") == "anthropic/claude-opus-4-6"
+    assert router.calls[1].get("model") is None
+    assert "修复题重复了原题代码" in router.calls[1]["messages"][1]["content"]
+    assert any(event["title"] == "Claude Opus 4.6 正在重做修复题" for event in events)

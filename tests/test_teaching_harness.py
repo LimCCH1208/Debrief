@@ -34,10 +34,25 @@ def test_every_profile_keeps_one_shared_teaching_contract() -> None:
         assert messages[-1] == {"role": "user", "content": "TASK"}
         assert "所有模型共享的教学契约" in messages[0]["content"]
         assert "生活类比必须映射回准确代码规则" in messages[0]["content"]
+        assert "不得使用虚拟教师人设" in messages[0]["content"]
         assert "输出必须是单个合法 JSON 对象" in messages[0]["content"]
         systems.append(messages[0]["content"])
 
     assert len(set(systems)) == 5
+
+
+def test_retry_stage_uses_the_same_provider_neutral_teaching_harness() -> None:
+    from debrief.engine.teaching_harness import build_generation_messages
+
+    messages = build_generation_messages(
+        "REPAIR TASK",
+        model="relay/custom-teacher",
+        stage="retry",
+    )
+
+    assert "错题修复练习生成引擎" in messages[0]["content"]
+    assert "所有模型共享的教学契约" in messages[0]["content"]
+    assert messages[1] == {"role": "user", "content": "REPAIR TASK"}
 
 
 def test_harness_combines_parse_schema_and_semantic_failures() -> None:

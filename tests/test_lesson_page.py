@@ -921,9 +921,9 @@ def test_lesson_page_retry_capped_uses_assist_field(monkeypatch) -> None:
 
     try:
         assert page._assist_field is not None
-        assert page._assist_field.accessibleName() == "卡点求助交接源场"
+        assert page._assist_field.accessibleName() == "卡点证据拆解"
         assert "卡了 2 道题" in page._assist_field._body.text()
-        assert page._assist_field._ask_btn.text() == "梳理思路"
+        assert page._assist_field._ask_btn.text() == "梳理证据"
         assert isinstance(page._assist_field._ask_btn, _LessonCommandButton)
         assert page._assist_field._ask_btn.accessibleName() == "复盘卡住的题目与证据"
         assert not page._assist_field._ask_btn.uses_source_port()
