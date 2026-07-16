@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+import time
 
 
 class _Signal:
@@ -155,6 +156,73 @@ def test_import_controller_retains_worker_and_deduplicates_replay_clicks(
     assert len(_ImportWorker.instances) == 2
     assert _ImportWorker.instances[1].root == second
     assert mw._import_worker is _ImportWorker.instances[1]
+
+
+def test_real_import_qthreads_survive_repeated_queued_project_switches(
+    monkeypatch, tmp_path
+) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.app import workers
+    from debrief.app.import_controller import ImportController
+
+    app = QApplication.instance() or QApplication([])
+    first = tmp_path / "first"
+    second = tmp_path / "second"
+    for root in (first, second):
+        root.mkdir()
+        (root / "main.py").write_text("value = 1\n", encoding="utf-8")
+
+    class _DB:
+        def __init__(self) -> None:
+            self.next_id = 0
+
+        def import_project_snapshot(self, *_args):
+            self.next_id += 1
+            return self.next_id, 1, 0
+
+    def scan(root: Path):
+        time.sleep(0.003)
+        return [root / "main.py"]
+
+    monkeypatch.setattr(workers.project_scanner, "list_code_files", scan)
+    monkeypatch.setattr(workers.project_scanner, "project_display_name", lambda root: root.name)
+    monkeypatch.setattr(
+        workers.concept_extractor,
+        "extract_all",
+        lambda files, root: [{"name": "value", "file": str(files[0]), "line": 1}],
+    )
+    monkeypatch.setattr(workers.concept_extractor, "select_learning_concepts", lambda rows: rows)
+    monkeypatch.setattr(
+        workers.conversation_parser,
+        "parse_project_agent_history",
+        lambda _root: ({}, 0),
+    )
+
+    mw = _MainWindow()
+    mw._db = _DB()
+    controller = ImportController(mw)
+    completed: list[Path] = []
+    errors: list[str] = []
+    controller.on_import_done = lambda root, *_args: completed.append(root)
+    controller.on_import_err = errors.append
+
+    for cycle in range(12):
+        controller.import_project(first)
+        controller.import_project(second)
+        deadline = time.monotonic() + 2.0
+        expected = (cycle + 1) * 2
+        while len(completed) < expected and time.monotonic() < deadline:
+            app.processEvents()
+            time.sleep(0.001)
+        assert len(completed) == expected
+        assert controller._active_import_worker is None
+        assert mw._import_worker is None
+
+    app.processEvents()
+    assert completed == [first, second] * 12
+    assert errors == []
 
 
 def test_import_worker_stops_before_the_first_database_write(monkeypatch, tmp_path) -> None:

@@ -1566,15 +1566,13 @@ class _QuestMapNode(QPushButton):
         self.setFixedSize(300, 104)
         self.setFlat(True)
         self.setStyleSheet("QPushButton { background: transparent; border: none; }")
-        self.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.clicked.connect(lambda _checked=False: self.lesson_requested.emit(self.spec.id))
-        self.setAccessibleName(f"第 {index + 1} 关: {spec.title}")
+        self._sync_interaction()
         self._sync_accessibility()
 
     def set_game_state(self, state: str) -> None:
         self._state = state if state in _NODE_STATE_STYLE else "available"
-        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._sync_interaction()
         self._sync_accessibility()
         self.update()
 
@@ -1588,7 +1586,23 @@ class _QuestMapNode(QPushButton):
 
     def _sync_accessibility(self) -> None:
         state_label = _NODE_STATE_STYLE.get(self._state, _NODE_STATE_STYLE["available"])[0]
-        self.setAccessibleDescription(f"{state_label}; {_lesson_meta(self.spec)}")
+        locked = self._state == "locked-risk"
+        suffix = "；完成前一关后解锁" if locked else ""
+        self.setAccessibleName(
+            f"第 {self._index + 1} 关: {self.spec.title}{'，已锁定' if locked else ''}"
+        )
+        self.setAccessibleDescription(f"{state_label}{suffix}; {_lesson_meta(self.spec)}")
+
+    def _sync_interaction(self) -> None:
+        locked = self._state == "locked-risk"
+        self.setEnabled(not locked)
+        self.setFocusPolicy(Qt.FocusPolicy.NoFocus if locked else Qt.FocusPolicy.StrongFocus)
+        self.setCursor(
+            Qt.CursorShape.ArrowCursor if locked else Qt.CursorShape.PointingHandCursor
+        )
+        self.setToolTip(
+            f"{self.spec.title} · 完成前一关后解锁" if locked else self.spec.title
+        )
 
     def anchor(self) -> QPointF:
         return QPointF(self.x() + 45.0, self.y() + 52.0)

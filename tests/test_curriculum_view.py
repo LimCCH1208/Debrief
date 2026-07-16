@@ -72,6 +72,7 @@ def test_curriculum_requires_exercise_evidence_before_archive(monkeypatch) -> No
 
 def test_course_map_is_shown_before_lesson_and_locked_quest_cannot_start(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtCore import Qt
     from PySide6.QtWidgets import QApplication
 
     from debrief.ui.curriculum_view import CurriculumView
@@ -92,13 +93,27 @@ def test_course_map_is_shown_before_lesson_and_locked_quest_cannot_start(monkeyp
     assert view._active_lesson_id is None
     assert view._body_stack.currentWidget() is view._map_scroll
     assert set(view._quest_map._nodes) == {"l1", "l2", "l3"}
-    assert view._quest_map._nodes["l3"]._state == "locked-risk"
+    locked = view._quest_map._nodes["l3"]
+    assert locked._state == "locked-risk"
+    assert not locked.isEnabled()
+    assert locked.focusPolicy() == Qt.FocusPolicy.NoFocus
+    assert locked.cursor().shape() == Qt.CursorShape.ArrowCursor
+    assert "完成前一关后解锁" in locked.toolTip()
+    assert "已锁定" in locked.accessibleName()
+    assert "完成前一关后解锁" in locked.accessibleDescription()
     assert "这是第 2 关，共 3 关" in view._lesson_page._empty_path_field._body.text()
 
-    view._quest_map._nodes["l3"].click()
+    locked.click()
     assert opened == []
+    view._open_lesson("l3")
     assert "前一关完成后解锁" in view._lesson_page._empty_path_field._body.text()
     assert "前一关完成后解锁" in view._learning_cue._message
+
+    locked.set_game_state("available")
+    assert locked.isEnabled()
+    assert locked.focusPolicy() == Qt.FocusPolicy.StrongFocus
+    assert locked.cursor().shape() == Qt.CursorShape.PointingHandCursor
+    assert "已锁定" not in locked.accessibleName()
 
     view._open_lesson("l2")
     assert opened == ["l2"]
