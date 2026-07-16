@@ -814,10 +814,10 @@ class MainWindow(QMainWindow):
     def _sync_navigation_for_widget(self, widget: QWidget) -> None:
         if not hasattr(self, "_app_nav"):
             return
-        if getattr(self, "_project_root", None) is not None:
-            self._app_nav.set_project_context(self._project_root.name)
-        else:
-            self._app_nav.set_project_context(None)
+        project_root = getattr(self, "_project_root", None)
+        self._app_nav.set_project_context(project_root.name if project_root is not None else None)
+        if hasattr(self, "_shell_commands"):
+            self._shell_commands.set_project_available(project_root is not None)
         if widget in (
             getattr(self, "_agent_page", None),
             getattr(self, "_agent_view", None),
@@ -845,6 +845,10 @@ class MainWindow(QMainWindow):
             "knowledge": "概念账本",
             "calendar": "复盘轨迹",
         }
+        if key != "agent" and self._project_root is None:
+            self._status_label.setText("先在项目记忆中选择 Agent 项目，再进入项目页面。")
+            self._show_page(self._agent_page)
+            return
         if key in labels:
             self._status_label.setText(f"正在打开{labels[key]}…")
         if key == "agent":

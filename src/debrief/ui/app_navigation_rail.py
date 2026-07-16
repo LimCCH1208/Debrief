@@ -407,19 +407,26 @@ class _NavIconButton(QToolButton):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(1.0, 1.0, -1.0, -1.0)
+        enabled = self.isEnabled()
         checked = self.isChecked()
-        hover = self.underMouse()
-        focused = self.hasFocus()
+        hover = enabled and self.underMouse()
+        focused = enabled and self.hasFocus()
         cell = rect.adjusted(1.0, 1.0, -1.0, -1.0)
         port = QRectF(cell.center().x() - 12.0, cell.top() + 18.0, 24.0, 24.0)
-        glyph_color = theme.FG if checked else theme.FG_DIM
+        glyph_color = theme.FG if checked and enabled else theme.FG_DIM
         glyph = load_pixmap(self._glyph_name, 22, glyph_color)
         painter.save()
-        painter.setOpacity(0.96 if checked else 0.68 if hover or focused else 0.46)
+        painter.setOpacity(0.18 if not enabled else 0.96 if checked else 0.68 if hover or focused else 0.46)
         painter.drawPixmap(port.toRect(), glyph)
         painter.restore()
 
-        self._paint_route_text(painter, cell, checked=checked, hover=hover or focused)
+        self._paint_route_text(
+            painter,
+            cell,
+            checked=checked and enabled,
+            hover=hover or focused,
+            enabled=enabled,
+        )
 
         dot = QPointF(cell.center().x(), cell.bottom() - 7.0)
         painter.setPen(Qt.PenStyle.NoPen)
@@ -499,13 +506,22 @@ class _NavIconButton(QToolButton):
             painter.setBrush(QColor(248, 250, 252, hot_alpha))
             painter.drawRect(QRectF(scan_x - 0.8, bus_y - 1.0, 1.6, 1.8))
 
-    def _paint_route_text(self, painter: QPainter, rect: QRectF, *, checked: bool, hover: bool) -> None:
+    def _paint_route_text(
+        self,
+        painter: QPainter,
+        rect: QRectF,
+        *,
+        checked: bool,
+        hover: bool,
+        enabled: bool,
+    ) -> None:
         label_font = QFont()
         label_font.setFamily(theme.FONT_UI.split(",")[0].strip(' "'))
         label_font.setPointSize(14)
         label_font.setWeight(QFont.Weight.DemiBold if checked else QFont.Weight.Medium)
         painter.setFont(label_font)
-        painter.setPen(QColor(242, 244, 246, 232 if checked else 190 if hover else 168))
+        alpha = 58 if not enabled else 232 if checked else 190 if hover else 168
+        painter.setPen(QColor(242, 244, 246, alpha))
         painter.drawText(
             QRectF(rect.left() + 10.0, rect.bottom() - 34.0, rect.width() - 20.0, 22.0),
             Qt.AlignmentFlag.AlignCenter,
@@ -588,6 +604,7 @@ class AppNavigationRail(QFrame):
             layout.addWidget(button, 1)
 
         self.set_current("agent")
+        self.set_project_context(None)
 
     def uses_source_ports(self) -> bool:
         return False
@@ -720,12 +737,26 @@ class AppNavigationRail(QFrame):
             btn = self._buttons[view_key]
             btn.update()
             route_label = next((item[3] for item in _VIEWS if item[0] == view_key), "")
-            state = "当前视图" if view_key == key else "可切换"
-            btn.setAccessibleDescription(f"{state}: {route_label}; 透明图标导航")
+            if not btn.isEnabled():
+                btn.setAccessibleDescription(
+                    f"暂不可用: {route_label}; 先在项目记忆中选择 Agent 项目"
+                )
+            else:
+                state = "当前视图" if view_key == key else "可切换"
+                btn.setAccessibleDescription(f"{state}: {route_label}; 透明图标导航")
         self._strip.set_current(key)
 
     def set_project_context(self, name: str | None) -> None:
         self._context_label.setText(name or "项目复盘")
+        has_project = bool(name)
+        for key, button in self._buttons.items():
+            button.setEnabled(key == "agent" or has_project)
+            button.setCursor(
+                Qt.CursorShape.PointingHandCursor
+                if button.isEnabled()
+                else Qt.CursorShape.ArrowCursor
+            )
+        self.set_current(self._current_key if has_project else "agent")
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)

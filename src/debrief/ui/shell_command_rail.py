@@ -77,7 +77,8 @@ class _ShellCommandButton(QToolButton):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 3.5, -0.5, -3.5)
-        engaged = self.underMouse() or self.hasFocus() or self.isDown()
+        enabled = self.isEnabled()
+        engaged = enabled and (self.underMouse() or self.hasFocus() or self.isDown())
 
         glyph_name = {
             "settings": "settings",
@@ -87,7 +88,7 @@ class _ShellCommandButton(QToolButton):
         glyph_rect = QRectF(rect.left() + 8, rect.center().y() - 9, 18, 18)
         glyph = load_pixmap(glyph_name, 19, theme.FG if engaged else theme.FG_DIM)
         painter.save()
-        painter.setOpacity(0.94 if engaged else 0.62)
+        painter.setOpacity(0.18 if not enabled else 0.94 if engaged else 0.62)
         painter.drawPixmap(glyph_rect.toRect(), glyph)
         painter.restore()
 
@@ -96,7 +97,7 @@ class _ShellCommandButton(QToolButton):
         font.setPointSize(15)
         font.setBold(True)
         painter.setFont(font)
-        painter.setPen(QColor(theme.FG if engaged else theme.FG_DIM))
+        painter.setPen(QColor(110, 116, 124, 58) if not enabled else QColor(theme.FG if engaged else theme.FG_DIM))
         painter.drawText(
             QRectF(rect.left() + 35, rect.top(), rect.width() - 43, rect.height()),
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
@@ -235,6 +236,7 @@ class ShellCommandRail(QFrame):
         self._reimport_btn.clicked.connect(self.reimport_requested.emit)
         root.addWidget(self._reimport_btn, 0, Qt.AlignmentFlag.AlignVCenter)
 
+        self.set_project_available(False)
         self._sync_accessibility()
 
     def uses_source_ports(self) -> bool:
@@ -284,6 +286,20 @@ class ShellCommandRail(QFrame):
             button.set_animation_phase(self._phase)
         self.update()
 
+    def set_project_available(self, available: bool) -> None:
+        self._reimport_btn.setEnabled(bool(available))
+        self._reimport_btn.setCursor(
+            Qt.CursorShape.PointingHandCursor
+            if available
+            else Qt.CursorShape.ArrowCursor
+        )
+        self._reimport_btn.setAccessibleDescription(
+            "重新扫描当前项目"
+            if available
+            else "暂不可用；先在项目记忆中选择 Agent 项目"
+        )
+        self._sync_accessibility()
+
     def paintEvent(self, event):  # noqa: N802 - Qt override
         super().paintEvent(event)
         painter = QPainter(self)
@@ -305,7 +321,12 @@ class ShellCommandRail(QFrame):
         painter.end()
 
     def _sync_accessibility(self) -> None:
+        refresh_state = (
+            "重新扫描当前项目"
+            if self._reimport_btn.isEnabled()
+            else "选择项目后可重新扫描"
+        )
         self.setAccessibleDescription(
-            "全局命令: 打开设置, 直接选择复盘大模型, 重新扫描当前项目; "
+            f"全局命令: 打开设置, 直接选择复盘大模型, {refresh_state}; "
             "视图切换使用底部 debrief 导航"
         )

@@ -9,8 +9,10 @@ def run_packaged_quest_flow_smoke() -> int:
 
     from ..engine.curriculum_planner import Exercise, retry_exercise_quality_issues
     from ..engine.gameful_learning import QuestBeat
+    from .app_navigation_rail import AppNavigationRail
     from .curriculum_view import _QuestBeatOverlay
     from .lesson_page import _LessonAssistField
+    from .shell_command_rail import ShellCommandRail
 
     app = QApplication.instance() or QApplication([])
     app.setFont(QFont("PingFang SC", 10))
@@ -83,6 +85,22 @@ def run_packaged_quest_flow_smoke() -> int:
     if assist._ask_btn.text() != "梳理证据":
         raise RuntimeError("packaged repair handoff is missing its evidence action")
     assist.close()
+
+    navigation = AppNavigationRail(host)
+    commands = ShellCommandRail(host)
+    project_routes = ("curriculum", "split", "knowledge", "calendar")
+    if any(navigation._buttons[key].isEnabled() for key in project_routes):
+        raise RuntimeError("project-dependent routes are enabled before project selection")
+    if commands._reimport_btn.isEnabled():
+        raise RuntimeError("project rescan is enabled before project selection")
+    navigation.set_project_context("smoke-project")
+    commands.set_project_available(True)
+    if not all(navigation._buttons[key].isEnabled() for key in project_routes):
+        raise RuntimeError("project-dependent routes did not unlock with project context")
+    if not commands._reimport_btn.isEnabled():
+        raise RuntimeError("project rescan did not unlock with project context")
+    navigation.close()
+    commands.close()
     host.close()
     print("quest flow smoke passed")
     return 0

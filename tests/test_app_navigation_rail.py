@@ -86,10 +86,19 @@ def test_app_navigation_rail_switches_active_view(monkeypatch) -> None:
         assert rail._buttons["curriculum"].text() == "课程闯关"
         assert rail._buttons["knowledge"].text() == "概念账本"
         assert rail._buttons["calendar"].text() == "复盘轨迹"
-        assert "透明图标导航" in rail._buttons["split"].accessibleDescription()
+        assert not rail._buttons["split"].isEnabled()
+        assert not rail._buttons["curriculum"].isEnabled()
+        assert "先在项目记忆中选择 Agent 项目" in rail._buttons["split"].accessibleDescription()
         assert "source-port" not in rail._buttons["agent"].accessibleDescription()
         assert "坐标" not in rail._buttons["agent"].accessibleDescription()
 
+        rail._buttons["curriculum"].click()
+        rail._buttons["calendar"].click()
+        assert seen == []
+
+        rail.set_project_context("demo-app")
+        assert all(button.isEnabled() for button in rail._buttons.values())
+        assert "透明图标导航" in rail._buttons["split"].accessibleDescription()
         rail.set_current("knowledge")
         assert rail._buttons["knowledge"].isChecked()
         assert not rail._buttons["agent"].isChecked()
@@ -109,7 +118,6 @@ def test_app_navigation_rail_switches_active_view(monkeypatch) -> None:
         rail._buttons["knowledge"].setChecked(True)
         assert seen == ["curriculum", "calendar", "knowledge"]
 
-        rail.set_project_context("demo-app")
         assert rail._context_label.text() == "demo-app"
     finally:
         rail.close()
@@ -125,6 +133,7 @@ def test_app_navigation_rail_supports_arrow_key_navigation(monkeypatch) -> None:
 
     app = QApplication.instance() or QApplication([])
     rail = AppNavigationRail()
+    rail.set_project_context("demo-app")
     seen: list[str] = []
     rail.view_selected.connect(seen.append)
     rail.show()
@@ -255,6 +264,7 @@ def test_app_navigation_rail_respects_reduce_motion(monkeypatch) -> None:
         assert round(rail._mark._phase, 2) == 0.67
         assert round(rail._strip._phase, 2) == 0.67
         assert round(rail._buttons["agent"]._phase, 2) == 0.67
+        rail.set_project_context("demo-app")
         rail.set_current("calendar")
         assert "当前视图: 复盘轨迹" in rail._buttons["calendar"].accessibleDescription()
     finally:

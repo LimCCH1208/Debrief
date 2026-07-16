@@ -13,13 +13,14 @@ quest. They are not competing primary workflows.
 ## Required Product Behavior
 
 1. The app opens on the Agent chooser; selecting an Agent project generates or restores one complete ordered course map.
-2. A learner sees the course map before entering an individual lesson.
-3. Exactly one unfinished lesson is the recommended next quest.
-4. Later lessons are visibly locked until the previous quest is archived.
-5. Completing verified exercises archives the current quest and unlocks the next.
-6. Quest state, XP, mastery, repair level, and review dates survive app restarts.
-7. Opening code evidence always preserves a clear route back to the active quest.
-8. Teaching signals react to real quest events; animation never substitutes for state.
+2. Project-dependent navigation and rescan actions stay unavailable until an Agent project is selected.
+3. A learner sees the course map before entering an individual lesson.
+4. Exactly one unfinished lesson is the recommended next quest.
+5. Later lessons are visibly locked until the previous quest is archived.
+6. Completing verified exercises archives the current quest and unlocks the next.
+7. Quest state, XP, mastery, repair level, and review dates survive app restarts.
+8. Opening code evidence always preserves a clear route back to the active quest.
+9. Teaching signals react to real quest events; animation never substitutes for state.
 
 ## UX Principles
 
@@ -36,6 +37,7 @@ quest. They are not competing primary workflows.
 - A fresh three-lesson course persists `available, locked-risk, locked-risk`.
 - Completing lesson one persists `archived, available, locked-risk`.
 - Restarting the Mac app preserves the Agent chooser as the homepage; selecting an indexed project opens its course map without rescanning.
+- Before project selection, only project memory and global configuration actions are operable.
 - The course map appears before lesson content and names the recommended next quest.
 - Clicking a locked quest does not start lesson generation.
 - Full tests, a real packaged-app walkthrough, and an arm64 Mac build pass.

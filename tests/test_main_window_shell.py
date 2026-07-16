@@ -284,7 +284,16 @@ def test_main_window_mounts_app_navigation_rail(monkeypatch, tmp_path) -> None:
         assert window._app_nav._buttons["agent"].isChecked()
 
         window._on_navigation_selected("split")
-        assert window._status_label.text() == "尚未选择项目。代码证据页已打开，可回到「项目记忆」选择项目。"
+        assert window._status_label.text() == "先在项目记忆中选择 Agent 项目，再进入项目页面。"
+        assert window._stack.currentWidget() is window._agent_page
+        assert window._app_nav._buttons["agent"].isChecked()
+
+        project = tmp_path / "demo-project"
+        project.mkdir()
+        (project / "main.py").write_text("value = 1\n", encoding="utf-8")
+        window._project_root = project
+        window._project_id = 1
+        window._on_navigation_selected("split")
         assert window._stack.currentWidget() is window._split_view
         assert window._app_nav._buttons["split"].isChecked()
         assert window._evidence_tools.uses_on_demand_secondary_tools()
@@ -593,9 +602,11 @@ def test_shell_command_rail_emits_global_actions(monkeypatch) -> None:
 
     try:
         assert rail.accessibleDescription() == (
-            "全局命令: 打开设置, 直接选择复盘大模型, 重新扫描当前项目; "
+            "全局命令: 打开设置, 直接选择复盘大模型, 选择项目后可重新扫描; "
             "视图切换使用底部 debrief 导航"
         )
+        assert not rail._reimport_btn.isEnabled()
+        assert "先在项目记忆中选择 Agent 项目" in rail._reimport_btn.accessibleDescription()
         assert not rail._mark.uses_source_ports()
         assert rail._mark.uses_unframed_pixel_mark()
         assert not rail._mark.uses_twinkling_star_specks()
@@ -650,6 +661,15 @@ def test_shell_command_rail_emits_global_actions(monkeypatch) -> None:
 
         assert settings == [True]
         assert models == [True]
+        assert reimports == []
+
+        rail.set_project_available(True)
+        assert rail._reimport_btn.isEnabled()
+        assert rail.accessibleDescription() == (
+            "全局命令: 打开设置, 直接选择复盘大模型, 重新扫描当前项目; "
+            "视图切换使用底部 debrief 导航"
+        )
+        rail._reimport_btn.click()
         assert reimports == [True]
     finally:
         rail.close()
@@ -804,6 +824,11 @@ def test_main_window_keeps_agent_home_then_opens_selected_project_course(monkeyp
         assert window._app_nav._current_key == "agent"
         assert "选你的 agent" in window._status_label.text()
         assert window._code_panel.project_root() is None
+        assert not window._shell_commands._reimport_btn.isEnabled()
+        assert all(
+            not window._app_nav._buttons[key].isEnabled()
+            for key in ("curriculum", "split", "knowledge", "calendar")
+        )
 
         window._import_ctrl.on_agent_project_selected(str(project))
         app.processEvents()
@@ -813,6 +838,8 @@ def test_main_window_keeps_agent_home_then_opens_selected_project_course(monkeyp
         assert window._app_nav._current_key == "curriculum"
         assert "本地索引恢复" in window._status_label.text()
         assert window._code_panel.project_root() is None
+        assert window._shell_commands._reimport_btn.isEnabled()
+        assert all(button.isEnabled() for button in window._app_nav._buttons.values())
 
         window._show_split_view()
         assert window._code_panel.project_root() == project

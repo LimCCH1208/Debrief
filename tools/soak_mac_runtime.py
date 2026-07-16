@@ -463,6 +463,8 @@ def run_soak(
     scripted_router = _ScriptedTeachingRouter(asdict(fixture_detail))
     app = QApplication.instance() or QApplication([])
     window = MainWindow(config, db)
+    window._project_id = project_id
+    window._project_root = data_dir / "soak-project"
     window.show()
     app.processEvents()
 
