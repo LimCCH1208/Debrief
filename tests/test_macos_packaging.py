@@ -18,6 +18,15 @@ def test_macos_bundle_uses_repository_app_icon() -> None:
     assert "icon=str(app_icon)" in spec
 
 
+def test_character_teacher_assets_do_not_return_to_the_bundle() -> None:
+    spec = Path("installer/debrief.spec").read_text(encoding="utf-8")
+
+    assert not Path("assets/teachers").exists()
+    assert "assets/teachers" not in spec
+    assert "teacher_celebration" not in spec
+    assert "teacher_profiles" not in spec
+
+
 def test_macos_bundle_excludes_qt_developer_apps() -> None:
     spec = Path("installer/debrief.spec").read_text(encoding="utf-8")
 

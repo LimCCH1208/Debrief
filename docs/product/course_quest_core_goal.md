@@ -79,6 +79,8 @@ targeted repair when needed -> transfer check -> mastery receipt -> next quest`
   grading, repair, and chat; the harness must not silently substitute a model.
 - Wrong answers preserve progress and produce a smaller next action, never lives,
   shame, random loot, or a paid recovery gate.
+- Teaching stays in the course, evidence, practice, repair, and settlement flow;
+  no virtual character teacher, avatar dialogue, or character portrait is shipped.
 
 The implementation borrows the learning mechanics, not Duolingo's artwork or
 brand expression. Official references also include its adaptive frontier,
