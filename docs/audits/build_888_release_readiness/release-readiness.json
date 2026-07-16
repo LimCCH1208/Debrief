@@ -1,0 +1,107 @@
+{
+  "build": "888",
+  "checked_at": "2026-07-16T23:42:26.293864+00:00",
+  "checks": [
+    {
+      "group": "local",
+      "id": "macos_host",
+      "remediation": "",
+      "status": "pass",
+      "summary": "host is macOS"
+    },
+    {
+      "group": "local",
+      "id": "native_arm64_host",
+      "remediation": "",
+      "status": "pass",
+      "summary": "host is native arm64"
+    },
+    {
+      "group": "local",
+      "id": "target_arch",
+      "remediation": "",
+      "status": "pass",
+      "summary": "target architecture is arm64"
+    },
+    {
+      "group": "local",
+      "id": "project_version",
+      "remediation": "",
+      "status": "pass",
+      "summary": "project version is 0.1.0"
+    },
+    {
+      "group": "local",
+      "id": "required_commands",
+      "remediation": "",
+      "status": "pass",
+      "summary": "all macOS release commands are available"
+    },
+    {
+      "group": "local",
+      "id": "build_number",
+      "remediation": "",
+      "status": "pass",
+      "summary": "build number is 888"
+    },
+    {
+      "group": "local",
+      "id": "git_commit",
+      "remediation": "",
+      "status": "pass",
+      "summary": "Git commit is available"
+    },
+    {
+      "group": "signed_release",
+      "id": "clean_worktree",
+      "remediation": "Commit the intended release changes and keep unrelated files out of the release checkout.",
+      "status": "fail",
+      "summary": "working tree has uncommitted files"
+    },
+    {
+      "group": "signed_release",
+      "id": "codesign_identity_configured",
+      "remediation": "Set DEBRIEF_CODESIGN_IDENTITY to the exact installed Developer ID Application identity.",
+      "status": "fail",
+      "summary": "set DEBRIEF_CODESIGN_IDENTITY to a Developer ID Application identity"
+    },
+    {
+      "group": "signed_release",
+      "id": "codesign_identity_format",
+      "remediation": "Use a Developer ID Application certificate, not Apple Development or ad-hoc signing.",
+      "status": "fail",
+      "summary": "release identity must be Developer ID Application"
+    },
+    {
+      "group": "signed_release",
+      "id": "codesign_identity_installed",
+      "remediation": "Import the matching certificate and private key into an accessible keychain.",
+      "status": "fail",
+      "summary": "Developer ID identity is not installed in the current keychain"
+    },
+    {
+      "group": "signed_release",
+      "id": "notary_profile_authenticated",
+      "remediation": "Store valid credentials with xcrun notarytool store-credentials and retry.",
+      "status": "fail",
+      "summary": "notary profile is missing or cannot authenticate"
+    },
+    {
+      "group": "hosted_release",
+      "id": "git_origin",
+      "remediation": "Add the intended GitHub repository as origin before running hosted release workflows.",
+      "status": "fail",
+      "summary": "Git origin is not configured"
+    }
+  ],
+  "product": "debrief",
+  "readiness": {
+    "hosted_release_ready": false,
+    "local_build_ready": true,
+    "signed_release_ready": false
+  },
+  "ready": false,
+  "schema_version": 1,
+  "target_arch": "arm64",
+  "version": "0.1.0"
+}

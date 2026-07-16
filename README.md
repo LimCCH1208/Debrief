@@ -116,12 +116,16 @@ API Key，上传产物仍是 ad-hoc QA 构建，不能作为公开发行包。
 xcrun notarytool store-credentials debrief-notary
 ```
 
-预检证书与公证连接：
+一次性预检本机架构、构建号、Git 状态、证书、公证连接和 GitHub 托管发布条件：
 
 ```bash
 DEBRIEF_CODESIGN_IDENTITY="Developer ID Application: Your Name (TEAMID)" \
 scripts/release-mac.sh --preflight
 ```
+
+预检会把全部结果写入 `build/macos-release-readiness.json`，并分别报告本机构建、
+本机正式签名发布和 GitHub 托管发布是否就绪；缺少多个条件时会一次列全，不会在
+第一项失败后停止。报告只记录检查状态和修复动作，不记录证书内容或公证凭据。
 
 生成正式发布包：
 

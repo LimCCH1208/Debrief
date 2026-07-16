@@ -254,6 +254,9 @@ def test_release_entitlements_are_valid_and_do_not_enable_debugging() -> None:
 
 def test_release_script_contains_every_distribution_gate() -> None:
     source = (ROOT / "scripts" / "release-mac.sh").read_text(encoding="utf-8")
+    readiness_source = (
+        ROOT / "scripts" / "check_macos_release_readiness.py"
+    ).read_text(encoding="utf-8")
     verifier_source = (ROOT / "scripts" / "verify-macos-notary-log.py").read_text(
         encoding="utf-8"
     )
@@ -262,7 +265,6 @@ def test_release_script_contains_every_distribution_gate() -> None:
     )
 
     for command in (
-        "security find-identity",
         "codesign --verify --deep --strict",
         "release app is missing hardened runtime",
         "release app is missing a secure signing timestamp",
@@ -271,7 +273,6 @@ def test_release_script_contains_every_distribution_gate() -> None:
         "--quest-flow-smoke",
         "packaged course quest smoke failed",
         "packaged product flow smoke failed",
-        "require_command diskutil",
         "diskutil image create from",
         "hdiutil verify",
         "notarytool submit",
@@ -308,6 +309,10 @@ def test_release_script_contains_every_distribution_gate() -> None:
     assert "notary log submission id does not match" in evidence_source
     assert "accepted notarization response has no submission id" in source
     assert 'git status --porcelain' in source
+    assert "check_macos_release_readiness.py" in source
+    assert '"security", "find-identity"' in readiness_source
+    assert '"xcrun",\n                "notarytool"' in readiness_source
+    assert '"diskutil"' in readiness_source
 
 
 def test_notary_log_verifier_requires_a_ticket_for_the_app(tmp_path: Path) -> None:

@@ -10,52 +10,41 @@ VERIFY_DIR="$PWD/build/release-verify"
 VERIFY_MOUNT="$VERIFY_DIR/mount"
 VERIFY_APP="$VERIFY_DIR/debrief.app"
 VERSION="$(awk -F '"' '/^version = / { print $2; exit }' pyproject.toml)"
-BUILD_NUMBER="$(scripts/resolve-mac-build-number.sh)"
 TARGET_ARCH="${DEBRIEF_TARGET_ARCH:-arm64}"
 CODESIGN_IDENTITY="${DEBRIEF_CODESIGN_IDENTITY:-}"
 NOTARY_PROFILE="${DEBRIEF_NOTARY_PROFILE:-debrief-notary}"
-DMG="$RELEASE_DIR/debrief-${VERSION}-${BUILD_NUMBER}-${TARGET_ARCH}.dmg"
-NOTARY_REPORT="$RELEASE_DIR/notary-${VERSION}-${BUILD_NUMBER}.json"
-NOTARY_LOG="$RELEASE_DIR/notary-log-${VERSION}-${BUILD_NUMBER}.json"
-MANIFEST="$DMG.manifest.json"
-CRASH_GATE_MARKER="$PWD/build/release-native-crash-gate.marker"
-CRASH_GATE_REPORT="$DMG.native-crash-gate.json"
+READINESS_REPORT="${DEBRIEF_RELEASE_READINESS_REPORT:-$PWD/build/macos-release-readiness.json}"
+if [[ -x "$PWD/.venv/bin/python" ]]; then
+  READINESS_PYTHON="$PWD/.venv/bin/python"
+else
+  READINESS_PYTHON="python3"
+fi
 
 fail() {
   printf 'release error: %s\n' "$1" >&2
   exit 1
 }
 
-require_command() {
-  command -v "$1" >/dev/null 2>&1 || fail "missing required command: $1"
-}
-
 preflight() {
-  [[ "$(uname -s)" == "Darwin" ]] || fail "macOS is required"
-  [[ "$TARGET_ARCH" == "arm64" ]] || fail "current release channel supports arm64 only"
-  [[ "$BUILD_NUMBER" =~ ^[0-9]+([.][0-9]+)*$ ]] || fail "DEBRIEF_BUILD_NUMBER must contain digits and dots"
-  [[ -n "$CODESIGN_IDENTITY" ]] || fail "set DEBRIEF_CODESIGN_IDENTITY to a Developer ID Application identity"
-  [[ "$CODESIGN_IDENTITY" == Developer\ ID\ Application:* ]] || fail "release identity must be Developer ID Application"
-  require_command security
-  require_command codesign
-  require_command diskutil
-  require_command hdiutil
-  require_command ditto
-  require_command lipo
-  require_command plutil
-  require_command spctl
-  require_command shasum
-  require_command xcrun
-  security find-identity -v -p codesigning | grep -F "$CODESIGN_IDENTITY" >/dev/null \
-    || fail "Developer ID identity is not installed in the current keychain"
-  xcrun notarytool history --keychain-profile "$NOTARY_PROFILE" --output-format json >/dev/null \
-    || fail "notary profile '$NOTARY_PROFILE' is missing or cannot authenticate"
+  DEBRIEF_TARGET_ARCH="$TARGET_ARCH" \
+  DEBRIEF_CODESIGN_IDENTITY="$CODESIGN_IDENTITY" \
+  DEBRIEF_NOTARY_PROFILE="$NOTARY_PROFILE" \
+  "$READINESS_PYTHON" scripts/check_macos_release_readiness.py --output "$READINESS_REPORT" \
+    || fail "release readiness is incomplete; inspect $READINESS_REPORT"
 }
 
 preflight
+BUILD_NUMBER="$(scripts/resolve-mac-build-number.sh)"
+DMG="$RELEASE_DIR/debrief-${VERSION}-${BUILD_NUMBER}-${TARGET_ARCH}.dmg"
+NOTARY_REPORT="$RELEASE_DIR/notary-${VERSION}-${BUILD_NUMBER}.json"
+NOTARY_LOG="$RELEASE_DIR/notary-log-${VERSION}-${BUILD_NUMBER}.json"
+MANIFEST="$DMG.manifest.json"
+CRASH_GATE_MARKER="$PWD/build/release-native-crash-gate.marker"
+CRASH_GATE_REPORT="$DMG.native-crash-gate.json"
 [[ -n "$VERSION" ]] || fail "project version is missing from pyproject.toml"
 if [[ "${1:-}" == "--preflight" ]]; then
-  printf 'release preflight passed: version=%s build=%s arch=%s\n' "$VERSION" "$BUILD_NUMBER" "$TARGET_ARCH"
+  printf 'release preflight passed: version=%s build=%s arch=%s report=%s\n' \
+    "$VERSION" "$BUILD_NUMBER" "$TARGET_ARCH" "$READINESS_REPORT"
   exit 0
 fi
 
