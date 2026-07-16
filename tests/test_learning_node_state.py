@@ -1,3 +1,5 @@
+import json
+
 from debrief.data.db import DB
 
 
@@ -47,5 +49,51 @@ def test_concept_review_is_scheduled_from_mastery_level(tmp_path) -> None:
         assert due == "2026-07-14T10:00:00"
         assert row["last_practiced_at"] == "2026-07-11T10:00:00"
         assert row["next_review_due_at"] == due
+    finally:
+        db.close()
+
+
+def test_project_knowledge_tree_uses_current_concepts_and_merges_mastery(tmp_path) -> None:
+    db = DB(tmp_path / "debrief.sqlite3")
+    try:
+        current_id, _added, _history = db.import_project_snapshot(
+            "/tmp/current-project",
+            "current-project",
+            [
+                {"name": "await", "file": "worker.py", "line": 4, "kind": "async_def"},
+                {"name": "await", "file": "queue.py", "line": 9, "kind": "async_def"},
+                {"name": "parse", "file": "parser.py", "line": 2, "kind": "function_def"},
+            ],
+            {},
+        )
+        other_id, _added, _history = db.import_project_snapshot(
+            "/tmp/other-project",
+            "other-project",
+            [{"name": "foreign-only", "file": "other.py", "line": 1, "kind": "function_def"}],
+            {},
+        )
+        db.upsert_user_concept_v3(
+            "await",
+            3,
+            domain="Python",
+            subdomain="异步",
+            source_project_id=other_id,
+        )
+        db.upsert_user_concept_v3("foreign-only", 3, source_project_id=other_id)
+
+        rows = db.get_project_knowledge_for_tree(current_id)
+
+        assert {row["concept_name"] for row in rows} == {"await", "parse"}
+        await_row = next(row for row in rows if row["concept_name"] == "await")
+        assert await_row["mastery_level"] == 3
+        assert await_row["domain"] == "Python"
+        assert await_row["subdomain"] == "异步"
+        assert await_row["evidence_count"] == 2
+        assert set(json.loads(await_row["source_projects"])) == {current_id, other_id}
+
+        parse_row = next(row for row in rows if row["concept_name"] == "parse")
+        assert parse_row["domain"] == "当前项目"
+        assert parse_row["subdomain"] == "function_def"
+        assert json.loads(parse_row["source_projects"]) == [current_id]
     finally:
         db.close()

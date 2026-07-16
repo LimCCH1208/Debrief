@@ -1025,6 +1025,9 @@ class MainWindow(QMainWindow):
 
             self._knowledge_tree_view = KnowledgeTreeView()
             self._knowledge_tree_view.back_to_main.connect(self._show_split_view)
+            self._knowledge_tree_view.concept_evidence_requested.connect(
+                self._open_knowledge_concept_evidence
+            )
             self._stack.addWidget(self._knowledge_tree_view)
             bump_explicit_font_sizes(self._knowledge_tree_view, 2)
         try:
@@ -1038,6 +1041,30 @@ class MainWindow(QMainWindow):
             self._play_current_knowledge_entrance()
         else:
             self._knowledge_entrance_timer.start()
+
+    def _open_knowledge_concept_evidence(self, row: object) -> None:
+        """Return to the current project's exact evidence for a ledger concept."""
+        self._show_split_view()
+        if not isinstance(row, dict) or self._project_root is None:
+            self._status_label.setText("概念证据暂时无法定位。请先选择一个项目概念。")
+            return
+        concept_name = str(row.get("concept_name") or "当前概念")
+        file_value = str(row.get("file_path") or "").strip()
+        if not file_value:
+            self._status_label.setText(f"{concept_name} 暂无可定位的项目代码证据。")
+            return
+        evidence_path = Path(file_value)
+        if not evidence_path.is_absolute():
+            evidence_path = self._project_root / evidence_path
+        if not evidence_path.is_file():
+            self._status_label.setText(f"{concept_name} 的原始代码文件已移动或删除。")
+            return
+        self._code_panel.open_file(evidence_path)
+        line = max(1, int(row.get("line") or 1))
+        self._code_panel._code.select_line(line)
+        self._status_label.setText(
+            f"已定位 {concept_name} · {evidence_path.name} 第 {line} 行"
+        )
 
     # ------------------ v0.2: 练习区落库 ------------------
     def _on_exercise_finished(self, code: str, stdout: str, stderr: str, exit_code: int, elapsed_ms: int) -> None:

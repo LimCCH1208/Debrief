@@ -55,6 +55,19 @@ _LEVEL_LABEL_ZH = {
 _ROW_KIND_ROLE = int(Qt.ItemDataRole.UserRole) + 1
 _ROW_META_ROLE = int(Qt.ItemDataRole.UserRole) + 2
 
+_SUBDOMAIN_LABELS = {
+    "async_def": "异步函数",
+    "function_def": "函数",
+    "class_def": "类与对象",
+    "interface_def": "接口",
+    "struct_def": "结构体",
+    "enum_def": "枚举",
+    "context_mgr": "上下文管理",
+    "decorator": "装饰器",
+    "call": "标准库调用",
+    "import": "模块与依赖",
+}
+
 
 def _alpha(color: str | QColor, value: int) -> QColor:
     qcolor = QColor(color)
@@ -422,7 +435,7 @@ class _KnowledgeOverview(QFrame):
             return
         level = _level_from_row(row)
         domain = (row.get("domain") or "未分类").strip() or "未分类"
-        subdomain = (row.get("subdomain") or "基础").strip() or "基础"
+        subdomain = _subdomain_display_name(row.get("subdomain"))
         action, _why, result = _repair_action_copy(row, level)
         self._focus = {
             "concept": str(row.get("concept_name") or "未命名概念"),
@@ -666,7 +679,7 @@ class _ConceptFocusLens(QWidget):
         self._concept = str(row.get("concept_name") or "未命名概念")
         self._status = f"{_LEVEL_LABEL_ZH.get(self._level, '练习中')} · XP {self._xp}"
         domain = (row.get("domain") or "未分类").strip() or "未分类"
-        subdomain = (row.get("subdomain") or "基础").strip() or "基础"
+        subdomain = _subdomain_display_name(row.get("subdomain"))
         self._domain = f"{domain} / {subdomain}"
         self._source = _source_summary(row)
         self._parent = str(row.get("parent_concept") or "独立概念")
@@ -1443,15 +1456,18 @@ class _KnowledgeTreeItemDelegate(QStyledItemDelegate):
         font.setBold(True)
         painter.setFont(font)
         painter.setPen(QColor(theme.FG_DIM))
+        source_label = f"SOURCE {count:02d}"
+        source_width = painter.fontMetrics().horizontalAdvance(source_label)
         painter.drawText(
-            QRectF(rect.left() + 18, rect.top(), 88, rect.height()),
+            QRectF(rect.left() + 18, rect.top(), source_width + 2, rect.height()),
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
-            f"SOURCE {count:02d}",
+            source_label,
         )
         painter.setPen(QColor(theme.FG_DIM))
-        label_width = max(90.0, rect.width() - 224.0)
+        label_left = rect.left() + 18 + source_width + 14
+        label_width = max(90.0, rect.right() - 126 - label_left)
         painter.drawText(
-            QRectF(rect.left() + 106, rect.top(), label_width, rect.height()),
+            QRectF(label_left, rect.top(), label_width, rect.height()),
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
             str(index.data() or "概念组"),
         )
@@ -1587,6 +1603,7 @@ class KnowledgeTreeView(QWidget):
     """Grouped concept mastery view."""
 
     back_to_main = Signal()
+    concept_evidence_requested = Signal(object)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -1681,7 +1698,7 @@ class KnowledgeTreeView(QWidget):
         body.addLayout(left_stack, 1)
 
         self._inspector = _KnowledgeInspector()
-        self._inspector.practice_requested.connect(self.back_to_main.emit)
+        self._inspector.practice_requested.connect(self._request_current_concept_evidence)
         body.addWidget(self._inspector)
         layout.addWidget(self._repair_stage, 1)
 
@@ -1832,7 +1849,7 @@ class KnowledgeTreeView(QWidget):
         grouped: dict[str, dict[str, list[dict]]] = defaultdict(lambda: defaultdict(list))
         for row in rows:
             domain = (row.get("domain") or "未分类").strip() or "未分类"
-            subdomain = (row.get("subdomain") or "基础").strip() or "基础"
+            subdomain = _subdomain_display_name(row.get("subdomain"))
             grouped[domain][subdomain].append(row)
 
         total = len(rows)
@@ -1955,9 +1972,31 @@ class KnowledgeTreeView(QWidget):
                     QAccessibleEvent(self, QAccessible.Event.DescriptionChanged)
                 )
 
+    def _request_current_concept_evidence(self) -> None:
+        item = self._tree.currentItem()
+        row = item.data(0, Qt.ItemDataRole.UserRole) if item is not None else None
+        if isinstance(row, dict):
+            self.concept_evidence_requested.emit(dict(row))
+            return
+        self.back_to_main.emit()
+
     def _read_rows(self, main_window) -> list[dict]:
         db = getattr(main_window, "_db", None)
-        if db is not None and hasattr(db, "get_user_knowledge_for_tree"):
+        project_id = getattr(main_window, "_project_id", None)
+        if (
+            project_id is not None
+            and db is not None
+            and hasattr(db, "get_project_knowledge_for_tree")
+        ):
+            try:
+                return [dict(row) for row in db.get_project_knowledge_for_tree(project_id)]
+            except Exception:
+                pass
+        if (
+            project_id is None
+            and db is not None
+            and hasattr(db, "get_user_knowledge_for_tree")
+        ):
             try:
                 rows = db.get_user_knowledge_for_tree()
                 if rows:
@@ -1977,7 +2016,9 @@ class KnowledgeTreeView(QWidget):
                 "mastery_level": mastery_ladder.STATUS_TO_LEVEL.get(status, 0),
                 "domain": "当前项目",
                 "subdomain": concept.get("kind") or "概念",
-                "source_projects": "[]",
+                "source_projects": json.dumps(
+                    [int(project_id)] if project_id is not None else []
+                ),
                 "xp": 0,
             })
         return rows
@@ -1988,6 +2029,13 @@ def _level_from_row(row: dict) -> int:
     if level is None:
         return mastery_ladder.STATUS_TO_LEVEL.get(str(row.get("mastery") or "pending"), 0)
     return mastery_ladder.clamp_level(level)
+
+
+def _subdomain_display_name(value: object) -> str:
+    raw = str(value or "").strip()
+    if not raw:
+        return "基础"
+    return _SUBDOMAIN_LABELS.get(raw, raw.replace("_", " "))
 
 
 def _source_text(row: dict) -> str:

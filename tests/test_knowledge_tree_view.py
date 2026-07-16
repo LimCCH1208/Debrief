@@ -16,6 +16,7 @@ from debrief.ui.knowledge_tree_view import (
     _repair_action_copy,
     _source_summary,
     _source_text,
+    _subdomain_display_name,
 )
 from PySide6.QtCore import QRectF, Qt
 from PySide6.QtWidgets import QFrame
@@ -35,6 +36,12 @@ def test_knowledge_tree_atlas_metrics_group_rows() -> None:
         "mastered": 1,
         "domains": 3,
     }
+
+
+def test_knowledge_tree_translates_extractor_kinds_for_beginners() -> None:
+    assert _subdomain_display_name("async_def") == "异步函数"
+    assert _subdomain_display_name("function_def") == "函数"
+    assert _subdomain_display_name("custom_runtime") == "custom runtime"
 
 
 def test_knowledge_tree_source_copy_hides_raw_json() -> None:
@@ -207,12 +214,52 @@ def test_knowledge_tree_view_updates_concept_signal(monkeypatch) -> None:
         view.back_to_main.connect(lambda: triggered.append(True))
         view._back_btn.click()
         assert triggered == [True]
-        triggered.clear()
+        evidence_rows: list[dict] = []
+        view.concept_evidence_requested.connect(evidence_rows.append)
         view._inspector._lens._action_button.click()
         assert triggered == [True]
+        assert len(evidence_rows) == 1
+        assert evidence_rows[0]["concept_name"] in {"函数", "测试桩"}
         view._inspector._lens.set_animation_phase(0.38)
         assert not view._inspector._lens._timer.isActive()
         assert "1 个来源项目" in view._inspector.accessibleDescription()
+    finally:
+        view.close()
+
+
+def test_knowledge_tree_prefers_current_project_over_unrelated_global_rows(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("DEBRIEF_REDUCE_MOTION", "1")
+    from PySide6.QtWidgets import QApplication
+
+    calls: list[int] = []
+
+    class DummyDb:
+        def get_project_knowledge_for_tree(self, project_id: int) -> list[dict]:
+            calls.append(project_id)
+            return [
+                {"concept_name": "当前入口", "mastery_level": 1, "domain": "当前项目"},
+                {"concept_name": "异步任务", "mastery_level": 2, "domain": "当前项目"},
+            ]
+
+        def get_user_knowledge_for_tree(self) -> list[dict]:
+            return [{"concept_name": "无关旧概念", "mastery_level": 3, "domain": "旧项目"}]
+
+    class DummyMainWindow:
+        _db = DummyDb()
+        _project_id = 42
+        _concepts: list[dict] = []
+
+    app = QApplication.instance() or QApplication([])
+    view = KnowledgeTreeView()
+    view.load_data(DummyMainWindow())
+    view.show()
+    app.processEvents()
+    try:
+        assert calls == [42]
+        assert "2 个概念" in view.accessibleDescription()
+        assert "当前入口" in view.accessibleDescription()
+        assert "无关旧概念" not in view.accessibleDescription()
     finally:
         view.close()
 

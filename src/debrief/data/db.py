@@ -331,6 +331,86 @@ class DB:
             ).fetchall()
             return [dict(r) for r in rows]
 
+    def get_project_knowledge_for_tree(self, project_id: int) -> list[dict]:
+        """Return the current project's concepts enriched with global mastery."""
+        project = int(project_id)
+        with self._lock:
+            concept_rows = [
+                dict(row)
+                for row in self._conn.execute(
+                    "SELECT name, file_path, line, kind, status, first_seen FROM concept "
+                    "WHERE project_id = ? ORDER BY name, file_path, line",
+                    (project,),
+                ).fetchall()
+            ]
+            knowledge_by_name = {
+                str(row["concept_name"]): dict(row)
+                for row in self._conn.execute("SELECT * FROM user_knowledge").fetchall()
+            }
+
+        status_rank = {"pending": 0, "learning": 1, "mastered": 2}
+        level_by_status = {"pending": 0, "learning": 2, "mastered": 3}
+        grouped: dict[str, dict] = {}
+        for concept in concept_rows:
+            name = str(concept.get("name") or "").strip()
+            if not name:
+                continue
+            project_status = str(concept.get("status") or "pending")
+            current = grouped.get(name)
+            if current is not None:
+                current["evidence_count"] = int(current.get("evidence_count") or 1) + 1
+                current_status = str(current.get("mastery") or "pending")
+                if status_rank.get(project_status, 0) > status_rank.get(current_status, 0):
+                    current["mastery"] = project_status
+                    current["mastery_level"] = level_by_status.get(project_status, 0)
+                continue
+
+            row = dict(knowledge_by_name.get(name) or {})
+            knowledge_status = str(row.get("mastery") or "pending")
+            best_status = max(
+                (knowledge_status, project_status),
+                key=lambda value: status_rank.get(value, 0),
+            )
+            level = row.get("mastery_level")
+            level = level_by_status.get(best_status, 0) if level is None else int(level)
+            level = max(level, level_by_status.get(project_status, 0))
+
+            try:
+                source_projects = json.loads(row.get("source_projects") or "[]")
+                if not isinstance(source_projects, list):
+                    source_projects = []
+            except (json.JSONDecodeError, TypeError, ValueError):
+                source_projects = []
+            if project not in source_projects:
+                source_projects.append(project)
+
+            row.update({
+                "concept_name": name,
+                "mastery": best_status,
+                "mastery_level": level,
+                "domain": row.get("domain") or "当前项目",
+                "subdomain": row.get("subdomain") or concept.get("kind") or "概念",
+                "source_projects": json.dumps(source_projects, ensure_ascii=False),
+                "file_path": concept.get("file_path"),
+                "line": concept.get("line"),
+                "kind": concept.get("kind"),
+                "first_seen": row.get("first_seen") or concept.get("first_seen"),
+                "sessions_count": int(row.get("sessions_count") or 0),
+                "xp": int(row.get("xp") or 0),
+                "evidence_count": 1,
+                "current_project_id": project,
+            })
+            grouped[name] = row
+
+        return sorted(
+            grouped.values(),
+            key=lambda row: (
+                str(row.get("domain") or ""),
+                str(row.get("subdomain") or ""),
+                str(row.get("concept_name") or "").casefold(),
+            ),
+        )
+
     def update_concept_status(self, concept_id: int, status: str) -> None:
         with self._lock:
             self._conn.execute(

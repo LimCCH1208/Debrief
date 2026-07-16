@@ -1035,6 +1035,44 @@ def test_code_evidence_returns_to_the_same_active_course_quest(monkeypatch, tmp_
         db.close()
 
 
+def test_knowledge_concept_action_opens_exact_project_evidence(monkeypatch, tmp_path) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("DEBRIEF_REDUCE_MOTION", "1")
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.data.config_store import ConfigManager
+    from debrief.data.db import DB
+    from debrief.ui.main_window import MainWindow
+
+    monkeypatch.setattr(MainWindow, "_refresh_agents", lambda self: None)
+    app = QApplication.instance() or QApplication([])
+    project = tmp_path / "project"
+    project.mkdir()
+    (project / "worker.py").write_text("first = 1\nsecond = 2\n", encoding="utf-8")
+    db = DB(tmp_path / "debrief.sqlite3")
+    project_id = db.upsert_project(str(project), project.name)
+    window = MainWindow(ConfigManager(tmp_path / "config.json"), db)
+    window._project_id = project_id
+    window._project_root = project
+    window.show()
+    app.processEvents()
+    try:
+        window._open_knowledge_concept_evidence({
+            "concept_name": "异步任务",
+            "file_path": "worker.py",
+            "line": 2,
+        })
+        app.processEvents()
+        assert window._stack.currentWidget() is window._split_view
+        assert window._code_panel.current_file_rel() == "worker.py"
+        assert window._code_panel._code.current_line_number() == 2
+        assert window._status_label.text() == "已定位 异步任务 · worker.py 第 2 行"
+    finally:
+        window.close()
+        db.close()
+
+
 def test_main_window_reduced_motion_keeps_visual_timers_stopped(monkeypatch, tmp_path) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     monkeypatch.setenv("DEBRIEF_REDUCE_MOTION", "1")
