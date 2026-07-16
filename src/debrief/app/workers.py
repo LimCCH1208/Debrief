@@ -28,14 +28,40 @@ class AgentScanWorker(QThread):
     finished_ok = Signal(list)
     finished_err = Signal(str)
 
+    def __init__(self, icons: dict[str, Path] | None = None, parent=None):
+        super().__init__(parent)
+        self._icons = dict(icons) if icons is not None else None
+        self.project_indexes: dict[str, dict] = {}
+
     def run(self) -> None:
         try:
-            icons = agent_icons.ensure_all_icons(force=False)
+            started = time.monotonic()
+            icons = (
+                self._icons
+                if self._icons is not None
+                else agent_icons.ensure_all_icons(force=False)
+            )
             if self.isInterruptionRequested():
                 return
             agents = agent_discovery.discover_all(icons)
+            discovered_at = time.monotonic()
             if self.isInterruptionRequested():
                 return
+            project_paths = [
+                project.path
+                for agent in agents
+                for project in agent.projects
+            ]
+            self.project_indexes = project_namer.prepare_local_project_indexes(project_paths)
+            if self.isInterruptionRequested():
+                return
+            finished_at = time.monotonic()
+            logger.info(
+                "agent 后台准备完成: discovery={:.3f}s index={:.3f}s total={:.3f}s",
+                discovered_at - started,
+                finished_at - discovered_at,
+                finished_at - started,
+            )
             self.finished_ok.emit(agents)
         except Exception as e:
             logger.exception("agent 扫描失败")

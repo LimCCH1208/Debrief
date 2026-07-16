@@ -22,6 +22,27 @@ def test_initial_window_geometry_stays_inside_small_and_offset_screens() -> None
     assert secondary.contains(fitted)
 
 
+def test_main_window_starts_agent_scan_after_shell_construction(
+    monkeypatch, tmp_path
+) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.data.config_store import ConfigManager
+    from debrief.data.db import DB
+    from debrief.ui.main_window import MainWindow
+
+    started: list[bool] = []
+    monkeypatch.setattr(MainWindow, "_refresh_agents", lambda self: started.append(True))
+    app = QApplication.instance() or QApplication([])
+    window = MainWindow(ConfigManager(tmp_path / "config.json"), DB(tmp_path / "debrief.sqlite3"))
+
+    try:
+        assert started == [True]
+    finally:
+        window.close()
+
+
 def test_agent_scan_resets_overview_scroll_without_moving_agent_detail(
     monkeypatch, tmp_path
 ) -> None:

@@ -31,7 +31,7 @@ from ..core.llm_router import LLMConfig, LLMRouter
 from ..core.model_catalog import runtime_api_base
 from ..data.config_store import ConfigManager
 from ..data.db import DB
-from ..engine import project_namer
+from ..engine import agent_icons, project_namer
 from ..util.line_context import LineContext
 from . import theme
 from .accessibility_bridge import install_accessible_document_factory
@@ -438,9 +438,6 @@ class MainWindow(QMainWindow):
         self._agent_scan_worker: AgentScanWorker | None = None
         self._closing = False
 
-        # 首帧绘制完成后再启动后台扫描，避免 Mac 启动时窗口假死。
-        QTimer.singleShot(50, self._refresh_agents)
-
         # 启动显示项目记忆入口，历史项目仍由 agent 来源分组呈现.
         # 历史项目通过 agent_view 的 5 张卡片 + 列表能直接找到, 不丢失.
         self._stack.setCurrentWidget(self._agent_page)
@@ -494,6 +491,11 @@ class MainWindow(QMainWindow):
         self._knowledge_entrance_timer.setSingleShot(True)
         self._knowledge_entrance_timer.setInterval(80)
         self._knowledge_entrance_timer.timeout.connect(self._play_current_knowledge_entrance)
+
+        # Start only after every shell widget and shutdown guard exists.  This
+        # does not depend on the first window paint or event-loop timer, which
+        # can be delayed while macOS is restoring or locking the desktop.
+        self._refresh_agents()
 
     # ------------------ UI 构造 ------------------
 
@@ -885,13 +887,21 @@ class MainWindow(QMainWindow):
             return
         if self._agent_scan_worker and self._agent_scan_worker.isRunning():
             return
-        self._agent_scan_worker = AgentScanWorker()
+        # Pillow icon decoding stays on the GUI thread: it is short (cached in
+        # normal runs) and avoids first-install image work racing Qt painting.
+        icons = agent_icons.ensure_all_icons(force=False)
+        self._agent_scan_worker = AgentScanWorker(icons=icons)
         self._agent_scan_worker.finished_ok.connect(self._on_agents_discovered)
         self._agent_scan_worker.finished_err.connect(self._on_agent_scan_failed)
         self._agent_scan_worker.start()
 
     def _on_agents_discovered(self, agents: list) -> None:
-        self._agent_view.set_agents(agents)
+        worker = getattr(self, "_agent_scan_worker", None)
+        project_indexes = getattr(worker, "project_indexes", None)
+        if project_indexes is None:
+            self._agent_view.set_agents(agents)
+        else:
+            self._agent_view.set_agents(agents, project_indexes=project_indexes)
         QTimer.singleShot(0, self._reset_agent_overview_scroll)
         total = sum(a.project_count for a in agents)
         logger.info("agent 扫描: {} 家 / {} 个项目", len(agents), total)

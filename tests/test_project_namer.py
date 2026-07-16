@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+from pathlib import Path
 
 from debrief.engine import project_namer
 
@@ -66,6 +67,49 @@ def test_cached_project_index_normalizes_legacy_cache(monkeypatch, tmp_path):
     assert "React" in idx["tech"]
     assert not project_namer.cache_entry_is_complete({"schema": 1, "tagline": "旧标签"})
     assert not project_namer.cache_entry_is_complete({"schema": "bad", "tagline": "坏缓存"})
+
+
+def test_local_project_index_never_recursively_scans_for_databases(monkeypatch, tmp_path):
+    project = tmp_path / "bounded-index"
+    project.mkdir()
+    (project / "main.py").write_text("print('ok')\n", encoding="utf-8")
+
+    monkeypatch.setattr(
+        Path,
+        "rglob",
+        lambda *_args, **_kwargs: (_ for _ in ()).throw(
+            AssertionError("local project index must stay bounded")
+        ),
+    )
+
+    idx = project_namer.build_local_project_index(project)
+
+    assert "Python" in idx["tech"]
+
+
+def test_prepare_local_project_indexes_caches_fallbacks(monkeypatch, tmp_path):
+    data_dir = tmp_path / "data"
+    project = tmp_path / "cached-project"
+    project.mkdir()
+    (project / "pyproject.toml").write_text(
+        "[project]\nname = 'cached-project'\ndescription = 'bounded local index'\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(data_dir))
+    monkeypatch.setattr(
+        project_namer,
+        "build_local_project_index",
+        lambda _path: (_ for _ in ()).throw(
+            AssertionError("startup index must not open project files")
+        ),
+    )
+
+    first = project_namer.prepare_local_project_indexes([str(project), str(project)])
+    second = project_namer.prepare_local_project_indexes([str(project)])
+
+    assert first == second
+    assert first[str(project)]["title"] == "cached-project"
+    assert project_namer.load_cache()[str(project)]["source"] == "local"
 
 
 def test_extract_json_object_handles_markdown_and_braces_in_strings():

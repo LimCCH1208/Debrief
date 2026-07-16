@@ -28,7 +28,7 @@ from typing import Iterable
 from loguru import logger
 
 from .agent_profiles import AgentProfile, all_known_profiles, normalize_agent_id, profile_for_agent
-from .project_scanner import has_code_files, is_ignored_project_directory_name
+from .project_scanner import is_ignored_project_directory_name
 
 
 # ============================================================
@@ -136,17 +136,19 @@ def _decode_tokens_from_root(root: Path, rest: str) -> str | None:
     while i < len(tokens):
         if not cur.is_dir():
             return None
-        try:
-            children_lower = {c.name.lower(): c.name for c in cur.iterdir() if c.is_dir()}
-        except (OSError, PermissionError):
-            return None
         matched = None
-        # 贪心: 尝试 tokens[i:j], j 从大到小, 优先最长匹配 (feishu-bridge 比 feishu 优先)
+        # Probe only the encoded candidates. Enumerating broad folders such as
+        # ~/Documents can block for minutes when a macOS File Provider is
+        # unavailable, even though the target project itself is local.
         for j in range(len(tokens), i, -1):
-            cand = "-".join(tokens[i:j]).lower()
-            if cand in children_lower:
-                matched = children_lower[cand]
-                cur = cur / matched
+            candidate = cur / "-".join(tokens[i:j])
+            try:
+                exists = candidate.is_dir()
+            except (OSError, PermissionError):
+                exists = False
+            if exists:
+                matched = candidate.name
+                cur = candidate
                 i = j
                 break
         if matched is None:
@@ -160,7 +162,7 @@ def _decode_path(encoded: str) -> str | None:
     """Decode Claude/Cursor project directory names on Windows and POSIX.
 
     Hyphens are ambiguous because they represent both path separators and real
-    filename characters. Walk the live filesystem greedily so ``a1-6`` remains
+    filename characters. Probe candidate segments greedily so ``a1-6`` remains
     one directory while ``-Users-a1-6-project`` becomes a POSIX path.
     """
     if not encoded or "-" not in encoded:
@@ -379,6 +381,28 @@ _GENERIC_PATH_KEYS = {
 }
 _GENERIC_TRACE_SKIP_DIRS = {"cache", "caches", ".system_generated"}
 _GENERIC_TRACE_MAX_DIRECTORIES = 512
+_PROJECT_EVIDENCE_NAMES = (
+    ".git",
+    "pyproject.toml",
+    "package.json",
+    "Cargo.toml",
+    "go.mod",
+    "requirements.txt",
+    "setup.py",
+    "setup.cfg",
+    "pom.xml",
+    "build.gradle",
+    "Makefile",
+    "README.md",
+    "main.py",
+    "app.py",
+    "index.js",
+    "src",
+    "app",
+    "lib",
+    "scripts",
+    "tests",
+)
 
 
 def _is_generic_ignored_directory(name: str) -> bool:
@@ -386,6 +410,17 @@ def _is_generic_ignored_directory(name: str) -> bool:
         name.casefold() in _GENERIC_TRACE_SKIP_DIRS
         or is_ignored_project_directory_name(name)
     )
+
+
+def _has_shallow_project_evidence(path: Path) -> bool:
+    """Check fixed project markers without listing or walking the directory."""
+    for name in _PROJECT_EVIDENCE_NAMES:
+        try:
+            if (path / name).exists():
+                return True
+        except OSError:
+            continue
+    return False
 
 
 def _normalize_win_path(drive: str, rest: str) -> str:
@@ -434,10 +469,10 @@ def _generic_project_for_path(value: str) -> Path | None:
     if any(_is_generic_ignored_directory(part) for part in cur.parts):
         return None
 
-    root = _git_root(cur)
-    if root and not _is_generic_root(str(root)) and has_code_files(root):
+    root = _git_root(cur) or _manifest_project_root(cur)
+    if root and not _is_generic_root(str(root)):
         return root
-    if _is_generic_root(str(cur)) or not has_code_files(cur):
+    if _is_generic_root(str(cur)) or not _has_shallow_project_evidence(cur):
         return None
     return cur
 
@@ -606,6 +641,12 @@ def _is_system_temporary_path(path: Path) -> bool:
 
 
 def _is_discoverable_user_project(path: Path) -> bool:
+    """Validate trace-backed project paths without walking their file trees.
+
+    Agent discovery already has direct cwd/workspace evidence. A recursive code
+    check here can block startup on unavailable File Provider folders; the
+    explicit import flow owns the full project-content validation instead.
+    """
     try:
         resolved = path.expanduser().resolve()
     except (OSError, ValueError):
@@ -616,7 +657,7 @@ def _is_discoverable_user_project(path: Path) -> bool:
         and not _is_generic_root(str(resolved))
         and not _is_agent_internal_path(resolved)
         and not _is_system_temporary_path(resolved)
-        and has_code_files(resolved)
+        and _has_shallow_project_evidence(resolved)
     )
 
 
@@ -1018,7 +1059,7 @@ def discover_hermes(icon: Path | None = None, max_sessions: int = 150) -> AgentI
             cache_dirty = True
         if not project_path:
             continue
-        # 项目仍需通过 has_code_files 检查 (文件夹可能改了)
+        # 缓存路径仍需存在；内容级验证留到用户真正进入复盘时执行。
         if not Path(project_path).exists() or not Path(project_path).is_dir():
             continue
         try:

@@ -165,15 +165,43 @@ def test_uri_to_path_supports_mac_and_windows_file_uris() -> None:
     assert agent_discovery._uri_to_path("file:///c%3A/Users/a1/demo") == r"c:\Users\a1\demo"
 
 
-def test_decode_path_supports_posix_agent_project_names(tmp_path) -> None:
+def test_decode_path_supports_posix_agent_project_names_without_listing_parents(
+    monkeypatch, tmp_path
+) -> None:
     project = tmp_path / "quant-lab"
     project.mkdir()
     encoded = agent_discovery.encode_project_path(str(project.resolve()))
+    monkeypatch.setattr(
+        agent_discovery.Path,
+        "iterdir",
+        lambda _path: (_ for _ in ()).throw(
+            AssertionError("agent path decoding must not enumerate parent directories")
+        ),
+    )
 
     decoded = agent_discovery._decode_path(encoded)
 
     assert decoded is not None
     assert agent_discovery.Path(decoded).resolve() == project.resolve()
+
+
+def test_trace_backed_project_discovery_never_walks_project_tree(
+    monkeypatch, tmp_path
+) -> None:
+    home = tmp_path / "home"
+    project = home / "Documents" / "provider-backed-project"
+    project.mkdir(parents=True)
+    (project / "pyproject.toml").write_text("[project]\nname='provider-backed-project'\n")
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setattr(
+        agent_discovery.os,
+        "walk",
+        lambda *_args, **_kwargs: (_ for _ in ()).throw(
+            AssertionError("startup discovery must not walk a project tree")
+        ),
+    )
+
+    assert agent_discovery._is_discoverable_user_project(project)
 
 
 def test_find_codex_session_files_matches_recorded_cwd(monkeypatch, tmp_path) -> None:

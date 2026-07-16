@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+from pathlib import Path
 import time
 
 
@@ -39,9 +40,10 @@ def test_async_worker_request_stop_cancels_active_task() -> None:
 
 def test_agent_scan_worker_reuses_cached_icons(monkeypatch) -> None:
     from debrief.app import workers
+    from debrief.engine.agent_discovery import AgentInfo
 
     calls = []
-    expected = [object()]
+    expected = [AgentInfo(id="claude_code", name="Claude Code", icon_path=None, projects=[])]
 
     def fake_icons(*, force: bool):
         calls.append(force)
@@ -49,6 +51,7 @@ def test_agent_scan_worker_reuses_cached_icons(monkeypatch) -> None:
 
     monkeypatch.setattr(workers.agent_icons, "ensure_all_icons", fake_icons)
     monkeypatch.setattr(workers.agent_discovery, "discover_all", lambda icons: expected)
+    monkeypatch.setattr(workers.project_namer, "prepare_local_project_indexes", lambda paths: {})
 
     completed = []
     worker = workers.AgentScanWorker()
@@ -57,6 +60,62 @@ def test_agent_scan_worker_reuses_cached_icons(monkeypatch) -> None:
 
     assert calls == [False]
     assert completed == [expected]
+
+
+def test_agent_scan_worker_prepares_project_indexes_before_emit(monkeypatch) -> None:
+    from debrief.app import workers
+    from debrief.engine.agent_discovery import AgentInfo, AgentProject
+
+    agents = [
+        AgentInfo(
+            id="codex",
+            name="Codex",
+            icon_path=None,
+            projects=[
+                AgentProject(path="/tmp/alpha", name="alpha", last_active=""),
+                AgentProject(path="/tmp/beta", name="beta", last_active=""),
+            ],
+        )
+    ]
+    expected_indexes = {"/tmp/alpha": {"title": "Alpha"}}
+    prepared: list[list[str]] = []
+
+    monkeypatch.setattr(workers.agent_icons, "ensure_all_icons", lambda *, force: {})
+    monkeypatch.setattr(workers.agent_discovery, "discover_all", lambda icons: agents)
+    monkeypatch.setattr(
+        workers.project_namer,
+        "prepare_local_project_indexes",
+        lambda paths: prepared.append(paths) or expected_indexes,
+    )
+
+    completed = []
+    worker = workers.AgentScanWorker()
+    worker.finished_ok.connect(completed.append)
+    worker.run()
+
+    assert prepared == [["/tmp/alpha", "/tmp/beta"]]
+    assert worker.project_indexes == expected_indexes
+    assert completed == [agents]
+
+
+def test_agent_scan_worker_reuses_prepared_icons_without_pillow_work(monkeypatch) -> None:
+    from debrief.app import workers
+
+    prepared_icons = {"codex": Path("/tmp/codex.png")}
+    monkeypatch.setattr(
+        workers.agent_icons,
+        "ensure_all_icons",
+        lambda **_kwargs: (_ for _ in ()).throw(
+            AssertionError("prepared icons must bypass worker image generation")
+        ),
+    )
+    monkeypatch.setattr(workers.agent_discovery, "discover_all", lambda icons: [])
+    monkeypatch.setattr(workers.project_namer, "prepare_local_project_indexes", lambda paths: {})
+
+    worker = workers.AgentScanWorker(icons=prepared_icons)
+    worker.run()
+
+    assert worker.project_indexes == {}
 
 
 def test_agent_discovery_does_not_start_model_backed_tagline_generation() -> None:

@@ -72,6 +72,90 @@ def test_agent_discovery_shows_designed_empty_state(monkeypatch) -> None:
         view.close()
 
 
+def test_agent_discovery_uses_worker_indexes_without_gui_file_scan(monkeypatch, tmp_path) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.engine import project_namer
+    from debrief.ui.agent_discovery_view import AgentDiscoveryView
+
+    project_root = tmp_path / "worker-indexed"
+    project_root.mkdir()
+    agent = AgentInfo(
+        id="codex",
+        name="Codex",
+        icon_path=None,
+        projects=[
+            AgentProject(
+                path=str(project_root),
+                name="worker-indexed",
+                last_active="2026-07-16T00:00:00",
+            )
+        ],
+    )
+    supplied = {
+        str(project_root): {
+            "title": "后台索引",
+            "tagline": "扫描线程已经准备",
+            "detail": "GUI 只负责渲染",
+            "cues": ["src"],
+            "tech": ["Python"],
+        }
+    }
+    monkeypatch.setattr(
+        project_namer,
+        "prepare_local_project_indexes",
+        lambda _paths: (_ for _ in ()).throw(AssertionError("GUI must not prepare indexes")),
+    )
+    monkeypatch.setattr(
+        project_namer,
+        "build_local_project_index",
+        lambda _path: (_ for _ in ()).throw(AssertionError("GUI must not scan project files")),
+    )
+
+    app = QApplication.instance() or QApplication([])
+    view = AgentDiscoveryView()
+    view.set_agents([agent], project_indexes=supplied)
+    view.show()
+    view.open_agent("codex")
+    app.processEvents()
+
+    try:
+        assert view._project_indexes[str(project_root)]["title"] == "后台索引"
+        assert view._diagnosis.isVisible()
+    finally:
+        view.close()
+
+
+def test_agent_discovery_waits_for_scan_before_starting_background_motion(
+    monkeypatch,
+) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.delenv("DEBRIEF_REDUCE_MOTION", raising=False)
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.agent_discovery_view import AgentDiscoveryView
+
+    app = QApplication.instance() or QApplication([])
+    view = AgentDiscoveryView()
+    view.show()
+    app.processEvents()
+
+    try:
+        assert not view._timer.isActive()
+        view.set_agents(
+            [AgentInfo(id="codex", name="Codex", icon_path=None, projects=[])],
+            project_indexes={},
+        )
+        app.processEvents()
+        assert view._timer.isActive()
+        view.set_agents([], project_indexes={})
+        app.processEvents()
+        assert not view._timer.isActive()
+    finally:
+        view.close()
+
+
 def test_agent_discovery_switches_to_diagnosis_when_project_exists(monkeypatch, tmp_path) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))

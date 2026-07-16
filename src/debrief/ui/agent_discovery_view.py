@@ -5415,10 +5415,10 @@ class AgentDiscoveryView(QWidget):
     def showEvent(self, event):  # noqa: N802 - Qt override
         super().showEvent(event)
         self._reduced_motion = theme.reduce_motion_enabled()
-        if self._reduced_motion:
+        if self._reduced_motion or not self._agents:
             self._timer.stop()
             return
-        if not self._timer.isActive():
+        if self._agents and not self._timer.isActive():
             self._timer.start()
 
     def hideEvent(self, event):  # noqa: N802 - Qt override
@@ -5848,19 +5848,24 @@ class AgentDiscoveryView(QWidget):
 
     # ---------- 数据 ----------
 
-    def set_agents(self, agents: list[AgentInfo]) -> None:
+    def set_agents(
+        self,
+        agents: list[AgentInfo],
+        *,
+        project_indexes: dict[str, dict] | None = None,
+    ) -> None:
         self._agents = {a.id: a for a in agents}
         self._detail_back.setVisible(bool(agents))
-        self._project_indexes.clear()
-        # 预填缓存里已有的项目记忆索引; 没有缓存时用本地文件做一个轻量索引.
-        cached = project_namer.load_cache()
-        for a in agents:
-            for p in a.projects:
-                idx = project_namer.get_cached_project_index(p.path)
-                if idx is None and p.path not in cached:
-                    idx = project_namer.build_local_project_index(p.path)
-                if idx:
-                    self._project_indexes[p.path] = idx
+        self._project_indexes = dict(project_indexes or {})
+        self._indexes_prepared_off_thread = project_indexes is not None
+        if project_indexes is None:
+            # Direct/test callers keep the fallback. MainWindow supplies the
+            # indexes prepared by AgentScanWorker.
+            self._project_indexes.update(
+                project_namer.prepare_local_project_indexes(
+                    [p.path for a in agents for p in a.projects]
+                )
+            )
         while self._source_cells_grid.count():
             item = self._source_cells_grid.takeAt(0)
             w = item.widget()
@@ -5896,6 +5901,11 @@ class AgentDiscoveryView(QWidget):
             self._detail_title.set_text("AGENT MEMORY")
             self._detail_subtitle.setText("等待可复盘的本地开发记忆")
             self._scene_stack.setCurrentWidget(self._detail_scene)
+        if self.isVisible() and agents and not self._reduced_motion:
+            if not self._timer.isActive():
+                self._timer.start()
+        elif self._timer.isActive():
+            self._timer.stop()
         QTimer.singleShot(0, self.reset_overview_scroll)
 
     def is_showing_overview(self) -> bool:
@@ -6025,7 +6035,17 @@ class AgentDiscoveryView(QWidget):
     def _index_for(self, p: AgentProject) -> dict:
         idx = self._project_indexes.get(p.path)
         if idx is None:
-            idx = project_namer.build_local_project_index(p.path)
+            if getattr(self, "_indexes_prepared_off_thread", False):
+                idx = {
+                    "title": p.name,
+                    "tagline": "本地代码项目",
+                    "detail": f"路径: {p.path}",
+                    "cues": [],
+                    "tech": [],
+                    "source": "placeholder",
+                }
+            else:
+                idx = project_namer.build_local_project_index(p.path)
             self._project_indexes[p.path] = idx
         return idx
 

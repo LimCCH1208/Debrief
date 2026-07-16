@@ -244,11 +244,16 @@ def _read_readme_summary(path: Path) -> tuple[str | None, str | None]:
 
 
 def _detect_tech(path: Path, dependencies: list | None = None) -> list[str]:
-    names = {c.name for c in _iter_visible_children(path)}
+    children = _iter_visible_children(path)
+    names = {c.name for c in children}
     deps = " ".join(map(str, dependencies or [])).lower()
+    has_top_level_python = any(c.suffix.lower() == ".py" for c in children)
+    has_top_level_database = any(
+        c.suffix.lower() in {".db", ".sqlite", ".sqlite3"} for c in children
+    )
     tech: list[str] = []
     checks = [
-        ("Python", "pyproject.toml" in names or "requirements.txt" in names or any(path.glob("*.py"))),
+        ("Python", "pyproject.toml" in names or "requirements.txt" in names or has_top_level_python),
         ("PySide6", "pyside6" in deps),
         ("Qt", "pyqt" in deps or "pyside" in deps),
         ("LLM", "litellm" in deps or "openai" in deps or "anthropic" in deps),
@@ -256,7 +261,7 @@ def _detect_tech(path: Path, dependencies: list | None = None) -> list[str]:
         ("React", "react" in deps or "vite" in deps or "next" in deps),
         ("Rust", "Cargo.toml" in names),
         ("Go", "go.mod" in names),
-        ("SQLite", "sqlite" in deps or any(path.rglob("*.db"))),
+        ("SQLite", "sqlite" in deps or has_top_level_database),
         ("Docker", "Dockerfile" in names or "docker-compose.yml" in names),
         ("Tests", "tests" in names or "test" in names),
     ]
@@ -316,6 +321,44 @@ def build_local_project_index(path: str | Path) -> dict:
         "name_hint": p.name,
         "source": "local",
     }
+
+
+def _startup_project_index(path: Path) -> dict:
+    title = path.name or str(path)
+    return {
+        "schema": _CACHE_SCHEMA,
+        "title": title,
+        "tagline": "本地代码项目",
+        "detail": f"从 {title} 的 Agent 轨迹进入代码复盘与课程路线",
+        "cues": ["项目记忆", "代码证据", "课程路线"],
+        "tech": [],
+        "name_hint": title,
+        "source": "local",
+    }
+
+
+def prepare_local_project_indexes(paths: list[str]) -> dict[str, dict]:
+    """Prepare startup indexes without opening files inside user projects."""
+    cache = load_cache()
+    indexes: dict[str, dict] = {}
+    changed = False
+    for raw_path in dict.fromkeys(str(path) for path in paths if path):
+        path = Path(raw_path)
+        fallback = _startup_project_index(path)
+        cached = cache.get(raw_path)
+        if isinstance(cached, dict):
+            index = _normalize_index(cached, path, fallback=fallback)
+            if index != cached:
+                cache[raw_path] = index
+                changed = True
+        else:
+            index = fallback
+            cache[raw_path] = index
+            changed = True
+        indexes[raw_path] = index
+    if changed:
+        save_cache(cache)
+    return indexes
 
 
 def _clean_tagline(text: str) -> str | None:
