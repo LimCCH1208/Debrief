@@ -571,8 +571,34 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                 app.processEvents()
             db.close()
 
+        restart_config = ConfigManager(ui_data_root / "config.json", secret_store=None)
         reopened = DB(ui_data_root / "temp" / "debrief.db")
+        restart_window = None
+        original_refresh = MainWindow._refresh_agents
+        MainWindow._refresh_agents = lambda self: None
         try:
+            restart_window = MainWindow(restart_config, reopened)
+        except BaseException:
+            reopened.close()
+            raise
+        finally:
+            MainWindow._refresh_agents = original_refresh
+        try:
+            restart_window._project_root = project
+            restart_window._project_id = project_id
+            restart_window._concepts = reopened.list_concepts(project_id)
+            restart_window._curriculum = None
+            restart_window.resize(1280, 820)
+            restart_window.show()
+            restart_window._curriculum_ctrl.show_curriculum()
+            wait_until(
+                lambda: (
+                    restart_window._curriculum is not None
+                    and restart_window._curriculum_view._body_stack.currentWidget()
+                    is restart_window._curriculum_view._map_scroll
+                ),
+                "restarted UI did not restore the completed course map",
+            )
             restored = curriculum_planner.load_curriculum(project_id)
             restored_states = {
                 str(row.get("lesson_id") or ""): row
@@ -584,7 +610,43 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                 raise RuntimeError("UI-completed quest archive state did not survive restart")
             if restored_states.get(second_id, {}).get("state") != "available":
                 raise RuntimeError("UI-unlocked next quest did not survive restart")
+            if any(
+                overlay.isVisible()
+                for overlay in restart_window._curriculum_view.findChildren(OnboardingOverlay)
+            ):
+                raise RuntimeError("completed onboarding reappeared after UI restart")
+            nodes = restart_window._curriculum_view._quest_map._nodes
+            if nodes.get(first_id) is None or nodes[first_id]._state != "archived":
+                raise RuntimeError("restarted course map did not render the archived first quest")
+            if nodes.get(second_id) is None or nodes[second_id]._state != "available":
+                raise RuntimeError("restarted course map did not render the available next quest")
+            if not nodes[second_id].isEnabled():
+                raise RuntimeError("restarted course map left the next quest unclickable")
+            if any(
+                nodes[spec.id].isEnabled()
+                for spec in restored.skeleton[2:]
+            ):
+                raise RuntimeError("restarted course map unlocked later quests out of order")
+            if int(restart_window._total_xp or 0) <= 0:
+                raise RuntimeError("restarted shell lost the completed quest XP")
+            route = current_quest_brief(restored.skeleton, restored_states)
+            if route is None or route.lesson_id != second_id:
+                raise RuntimeError("restarted UI did not recommend the next available quest")
+            capture(restart_window, "04-restarted-course-map.png")
+            nodes[second_id].click()
+            wait_until(
+                lambda: (
+                    restart_window._curriculum_view._beat_overlay.is_blocking_beat()
+                    and restart_window._curriculum_view._beat_overlay._continue_button.isVisible()
+                ),
+                "restarted UI could not continue into the next quest",
+            )
         finally:
+            if restart_window is not None:
+                restart_window.shutdown_startup_workers(wait_ms=30000)
+                if restart_window.isVisible():
+                    restart_window.close()
+                app.processEvents()
             reopened.close()
 
 
