@@ -25,7 +25,7 @@ def test_settings_dialog_masks_api_key() -> None:
     assert _mask_secret("sk-abcdef123456") == "sk-a…3456"
 
 
-def test_settings_dialog_persists_primary_teacher(monkeypatch, tmp_path) -> None:
+def test_settings_dialog_contains_only_model_runtime_controls(monkeypatch, tmp_path) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication
 
@@ -33,15 +33,11 @@ def test_settings_dialog_persists_primary_teacher(monkeypatch, tmp_path) -> None
     config = ConfigManager(tmp_path / "config.json")
     dialog = SettingsDialog(config)
     try:
-        assert dialog._teacher_selector.selected_teacher_id() == "mira"
-        assert not dialog._teacher_selector._buttons["mira"]._portrait.isNull()
-        assert not dialog._teacher_selector._buttons["rowan"]._portrait.isNull()
-        dialog._teacher_selector.select("rowan")
-        assert dialog._presence_selector.selected_presence() == "standard"
-        dialog._presence_selector.select("quiet")
+        assert not hasattr(dialog, "_teacher_selector")
+        assert not hasattr(dialog, "_presence_selector")
         dialog._save()
-        assert config.get("teacher_id") == "rowan"
-        assert config.get("teacher_presence") == "quiet"
+        assert config.get("teacher_id") is None
+        assert config.get("teacher_presence") is None
     finally:
         dialog.close()
         app.processEvents()

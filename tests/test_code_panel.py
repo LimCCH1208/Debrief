@@ -318,6 +318,42 @@ def test_code_panel_uses_stable_lazy_tree_without_background_file_model(
         panel.close()
 
 
+def test_code_panel_opens_selected_file_from_keyboard(monkeypatch, tmp_path) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.code_panel import CodePanel
+
+    project = tmp_path / "project"
+    project.mkdir()
+    (project / "app.py").write_text("value = 1\n", encoding="utf-8")
+    (project / "worker.py").write_text("result = 2\n", encoding="utf-8")
+    app = QApplication.instance() or QApplication([])
+    panel = CodePanel()
+    panel.set_project(project)
+    panel.show()
+    app.processEvents()
+
+    try:
+        model = panel._tree_model
+        assert model is not None
+        worker = next(
+            model.index(row, 0)
+            for row in range(model.rowCount())
+            if model.index(row, 0).data() == "worker.py"
+        )
+        panel._tree.setCurrentIndex(worker)
+        panel._tree.setFocus()
+        QTest.keyClick(panel._tree, Qt.Key.Key_Return)
+        app.processEvents()
+        assert panel.current_file_rel() == "worker.py"
+        assert panel._code.toPlainText() == "result = 2\n"
+    finally:
+        panel.close()
+
+
 def test_code_panel_source_avoids_qfilesystemmodel_ax_race() -> None:
     source = Path("src/debrief/ui/code_panel.py").read_text(encoding="utf-8")
 

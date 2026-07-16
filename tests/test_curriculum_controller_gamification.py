@@ -14,7 +14,7 @@ class _DummyCurriculumView:
         self.grade_failures: list[tuple[str, str]] = []
         self.awards: list[tuple[str, dict]] = []
         self.game_states: list[dict] = []
-        self.teacher_events: list[tuple[str, str]] = []
+        self.learning_events: list[tuple[str, str]] = []
         self.quest_feedback: list[tuple[str, int, int, bool]] = []
         self.model_required: list[tuple[str, str]] = []
 
@@ -56,8 +56,8 @@ class _DummyCurriculumView:
     def update_game_state(self, lesson_id: str, state: dict) -> None:
         self.game_states = [dict(state)]
 
-    def show_teacher_event(self, event: str, message: str = "") -> None:
-        self.teacher_events.append((event, message))
+    def show_learning_event(self, event: str, message: str = "") -> None:
+        self.learning_events.append((event, message))
 
     def show_quest_feedback(
         self,
@@ -94,11 +94,7 @@ class _DummyMainWindow:
         self._home_widget = home_widget
         self._status_label = _DummyStatusLabel()
         self._current_lesson_id = "lesson-1"
-        self._cfg = {
-            "teacher_id": "mira",
-            "teacher_presence": "standard",
-            "api_key": "sk-test",
-        }
+        self._cfg = {"api_key": "sk-test"}
         self._router = SimpleNamespace(config=SimpleNamespace(api_key="sk-test"))
         self._grade_workers = {}
         self._lesson_workers = {}
@@ -266,7 +262,7 @@ def test_curriculum_grade_keeps_reward_visible(monkeypatch) -> None:
     CurriculumController(mw).on_grade_ok("lesson-1#0", "correct", "答对了")
 
     assert mw._total_xp == 10
-    assert mw._curriculum_view.applied == [("lesson-1#0", "correct", "Mira · 答对了")]
+    assert mw._curriculum_view.applied == [("lesson-1#0", "correct", "答对了")]
     assert widget._xp_label.text() == "10 XP"
     assert widget._detail_label.text() == "验证通过 +10 XP"
     assert mw._curriculum_view.awards[0][1]["event_type"] == "exercise_correct"
@@ -320,7 +316,7 @@ def test_curriculum_grade_uses_persisted_deduplicated_progress(monkeypatch, tmp_
         app.processEvents()
 
 
-def test_teacher_surprise_praise_triggers_on_real_xp_milestone(monkeypatch, tmp_path) -> None:
+def test_learning_signal_surprise_praise_triggers_on_real_xp_milestone(monkeypatch, tmp_path) -> None:
     monkeypatch.setenv("APPDATA", str(tmp_path / "appdata"))
     from debrief.app.curriculum_controller import CurriculumController
     from debrief.data.db import DB
@@ -350,9 +346,9 @@ def test_teacher_surprise_praise_triggers_on_real_xp_milestone(monkeypatch, tmp_
         controller.on_grade_ok("lesson-1#0", "correct", "答对了")
 
         assert mw._total_xp == 50
-        assert mw._curriculum_view.teacher_events[-1][0] == "surprise_praise"
-        assert "太漂亮了" in mw._curriculum_view.teacher_events[-1][1]
-        assert "证据" in mw._curriculum_view.teacher_events[-1][1]
+        assert mw._curriculum_view.learning_events[-1][0] == "surprise_praise"
+        assert "漂亮" in mw._curriculum_view.learning_events[-1][1]
+        assert "证据" in mw._curriculum_view.learning_events[-1][1]
     finally:
         db.close()
 
@@ -647,7 +643,7 @@ def test_due_lesson_creates_persisted_review_checkpoint_and_completes_it(monkeyp
         assert exercises[1].review
         assert exercises[1].grade == ""
         assert db.get_learning_node_state(mw._project_id, "lesson-1")["state"] == "review_due"
-        assert [event for event, _message in mw._curriculum_view.teacher_events] == ["review_due"]
+        assert [event for event, _message in mw._curriculum_view.learning_events] == ["review_due"]
 
         restored = curriculum_planner.load_curriculum(mw._project_id)
         assert restored is not None
@@ -799,31 +795,27 @@ def test_course_quests_persist_ordered_unlocks(monkeypatch, tmp_path) -> None:
         db.close()
 
 
-def test_standard_teacher_presence_reacts_to_wrong_answer() -> None:
+def test_learning_signal_reacts_to_wrong_answer() -> None:
     from debrief.app.curriculum_controller import CurriculumController
 
     mw = _DummyMainWindow(home_widget=None)
     controller = CurriculumController(mw)
-    controller._show_teacher_event("answer_wrong", support_level=1)
+    controller._show_learning_event("answer_wrong", support_level=1)
 
-    assert mw._curriculum_view.teacher_events == [
-        ("answer_wrong", "先别急着改。我更想知道：哪条证据被你跳过去了？")
+    assert mw._curriculum_view.learning_events == [
+        ("answer_wrong", "答案与证据有分叉。找到第一个不一致点，问题就会缩小。")
     ]
 
 
-def test_quiet_teacher_intervenes_only_after_repeated_miss() -> None:
+def test_learning_signal_shrinks_task_after_repeated_miss() -> None:
     from debrief.app.curriculum_controller import CurriculumController
 
     mw = _DummyMainWindow(home_widget=None)
-    mw._cfg["teacher_presence"] = "quiet"
     controller = CurriculumController(mw)
 
-    controller._show_teacher_event("answer_wrong", support_level=1)
-    assert mw._curriculum_view.teacher_events == []
-
-    controller._show_teacher_event("answer_wrong", support_level=2)
-    assert mw._curriculum_view.teacher_events == [
-        ("answer_wrong", "先缩小范围。现在只找这一个断点。")
+    controller._show_learning_event("answer_wrong", support_level=2)
+    assert mw._curriculum_view.learning_events == [
+        ("answer_wrong", "先别重做整题。只看当前证据与答案第一次分叉的位置。")
     ]
 
 
@@ -863,7 +855,7 @@ def test_beginner_journey_repairs_a_miss_then_unlocks_only_the_next_quest(monkey
             ("correct", "这次你准确找到了等待对象和结果去向。"),
         ]
 
-        def __init__(self, router, lesson_key, exercise, user_answer, teacher_id) -> None:
+        def __init__(self, router, lesson_key, exercise, user_answer) -> None:
             self.lesson_key = lesson_key
             self.progress = _Signal()
             self.finished_ok = _Signal()
@@ -932,7 +924,7 @@ def test_beginner_journey_repairs_a_miss_then_unlocks_only_the_next_quest(monkey
     controller = CurriculumController(mw)
     try:
         controller._sync_game_states()
-        controller._show_teacher_event("lesson_opened")
+        controller._show_learning_event("lesson_opened")
         controller.on_exercise_submitted("lesson-1#0", "任务已经创建")
 
         exercises = mw._curriculum.details["lesson-1"].exercises
@@ -956,7 +948,7 @@ def test_beginner_journey_repairs_a_miss_then_unlocks_only_the_next_quest(monkey
             "lesson-3": "locked-risk",
         }
         assert mw._total_xp == 45
-        assert [event for event, _ in mw._curriculum_view.teacher_events] == [
+        assert [event for event, _ in mw._curriculum_view.learning_events] == [
             "lesson_opened",
             "answer_submitted",
             "answer_wrong",

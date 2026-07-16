@@ -2,14 +2,13 @@
 from __future__ import annotations
 
 from PySide6.QtCore import QEasingCurve, QPointF, QRectF, QSize, Qt, QVariantAnimation
-from PySide6.QtGui import QBrush, QColor, QLinearGradient, QPainter, QPen, QPixmap
+from PySide6.QtGui import QBrush, QColor, QLinearGradient, QPainter, QPen
 from PySide6.QtWidgets import QFrame
 
 from ..engine.learning_progress import checkpoint_state
-from ..engine.teacher_profiles import checkpoint_feedback, get_teacher, teacher_asset_path
+from ..engine.teaching_policy import checkpoint_feedback
 from . import theme
 from .agent_discovery_view import _draw_pixel_text
-from .visual_helpers import draw_pixmap_cover
 
 
 _EVENT_TITLES = {
@@ -26,14 +25,12 @@ class LearningCheckpointFeedback(QFrame):
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self._teacher_id = "mira"
         self._event_type = "exercise_correct"
         self._xp = 0
         self._total_xp = 0
         self._streak = 0
         self._support_level = 0
         self._checkpoint = checkpoint_state(0)
-        self._portrait = QPixmap(str(teacher_asset_path("mira")))
         self._display_progress = 0.0
         self._animation = QVariantAnimation(self)
         self._animation.setDuration(460)
@@ -48,8 +45,6 @@ class LearningCheckpointFeedback(QFrame):
         return QSize(720, 116)
 
     def set_award(self, payload: dict) -> None:
-        self._teacher_id = get_teacher(str(payload.get("teacher_id") or "mira")).id
-        self._portrait = QPixmap(str(teacher_asset_path(self._teacher_id)))
         self._event_type = str(payload.get("event_type") or "exercise_correct")
         self._xp = max(0, int(payload.get("xp") or 0))
         progress = payload.get("progress") if isinstance(payload.get("progress"), dict) else {}
@@ -70,11 +65,10 @@ class LearningCheckpointFeedback(QFrame):
         self.update()
 
     def _accessible_summary(self) -> str:
-        teacher = get_teacher(self._teacher_id)
         title = self._event_title()
         xp = f"获得 {self._xp} XP" if self._xp else "本次不增加 XP"
         streak = f"连续学习 {self._streak} 天" if self._streak else "连续学习尚未建立"
-        return f"{teacher.name}，{title}，{xp}，{streak}，总计 {self._total_xp} XP"
+        return f"{title}，{xp}，{streak}，总计 {self._total_xp} XP"
 
     def _event_title(self) -> str:
         if self._support_level >= 2 and self._event_type in {"exercise_wrong", "exercise_partial"}:
@@ -95,8 +89,7 @@ class LearningCheckpointFeedback(QFrame):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-        teacher = get_teacher(self._teacher_id)
-        accent = QColor(teacher.accent)
+        accent = QColor("#8CCCE4")
 
         wash = QLinearGradient(rect.topLeft(), rect.topRight())
         wash.setColorAt(0.0, QColor(255, 255, 255, 4))
@@ -109,9 +102,9 @@ class LearningCheckpointFeedback(QFrame):
         _draw_pixel_text(
             painter,
             QPointF(rect.left() + 18, rect.top() + 12),
-            f"{teacher.name.upper()} / CHECKPOINT",
+            "DEBRIEF / CHECKPOINT",
             scale=1,
-            color=QColor(teacher.accent),
+            color=accent,
         )
         xp_text = f"+{self._xp} XP" if self._xp else "进度保留"
         _draw_pixel_text(
@@ -128,11 +121,22 @@ class LearningCheckpointFeedback(QFrame):
         title_font.setBold(True)
         painter.setFont(title_font)
         painter.setPen(QColor(theme.FG))
-        portrait = QRectF(rect.left() + 18, rect.top() + 29, 46, 46)
-        if not self._portrait.isNull():
-            draw_pixmap_cover(painter, portrait, self._portrait)
-        painter.setPen(QPen(QColor(accent.red(), accent.green(), accent.blue(), 54), 0.6))
-        painter.drawRect(portrait)
+        node_field = QRectF(rect.left() + 18, rect.top() + 30, 46, 42)
+        nodes = (
+            QPointF(node_field.left() + 4, node_field.bottom() - 6),
+            QPointF(node_field.center().x(), node_field.center().y()),
+            QPointF(node_field.right() - 4, node_field.top() + 6),
+        )
+        painter.setPen(QPen(QColor(accent.red(), accent.green(), accent.blue(), 62), 0.8))
+        painter.drawLine(nodes[0], nodes[1])
+        painter.drawLine(nodes[1], nodes[2])
+        for index, point in enumerate(nodes):
+            active = index / max(1, len(nodes) - 1) <= self._display_progress + 0.001
+            tone = QColor(accent if active else QColor(theme.FG_FAINT))
+            tone.setAlpha(220 if active else 62)
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(tone)
+            painter.drawRect(QRectF(point.x() - 2, point.y() - 2, 4, 4))
 
         painter.setPen(QColor(theme.FG))
         painter.drawText(
@@ -149,11 +153,7 @@ class LearningCheckpointFeedback(QFrame):
         painter.drawText(
             QRectF(rect.left() + 78, rect.top() + 54, rect.width() * 0.58, 18),
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
-            checkpoint_feedback(
-                self._teacher_id,
-                self._event_type,
-                support_level=self._support_level,
-            ),
+            checkpoint_feedback(self._event_type, support_level=self._support_level),
         )
         checkpoint_text = (
             f"CP {int(self._checkpoint['index']):02d} · "

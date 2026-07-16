@@ -98,7 +98,7 @@ def test_course_map_is_shown_before_lesson_and_locked_quest_cannot_start(monkeyp
     view._quest_map._nodes["l3"].click()
     assert opened == []
     assert "前一关完成后解锁" in view._lesson_page._empty_path_field._body.text()
-    assert "前一关完成后解锁" in view._teacher_cue._message
+    assert "前一关完成后解锁" in view._learning_cue._message
 
     view._open_lesson("l2")
     assert opened == ["l2"]
@@ -454,20 +454,20 @@ def test_curriculum_route_reflects_persisted_game_state(monkeypatch) -> None:
         view.close()
 
 
-def test_teacher_presence_uses_one_shot_motion(monkeypatch) -> None:
+def test_learning_signal_uses_one_shot_motion(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication
 
-    from debrief.ui.curriculum_view import _TeacherPresenceCue
+    from debrief.ui.curriculum_view import _LearningGuideCue
 
     app = QApplication.instance() or QApplication([])
-    cue = _TeacherPresenceCue("rowan")
+    cue = _LearningGuideCue()
     cue.resize(700, 80)
     cue.show()
     cue.play_event("answer_wrong")
     try:
-        assert cue._motion == "compress"
-        assert cue._expression == "steady"
+        assert cue._motion == "reframe"
+        assert cue._expression == "curious"
         assert cue.uses_event_driven_motion()
         assert cue.uses_continuous_animation()
         assert cue.uses_shared_low_power_clock()
@@ -477,9 +477,9 @@ def test_teacher_presence_uses_one_shot_motion(monkeypatch) -> None:
         assert cue.minimumHeight() == 124
         assert cue._animation.state().name == "Running"
         assert cue._animation.duration() == 1800
-        assert "入口" in cue._message
-        assert "STEADY" in cue.accessibleDescription()
-        assert cue.toolTip() == f"Rowan · {cue._message}"
+        assert "证据" in cue._message
+        assert "TRACE" in cue.accessibleDescription()
+        assert cue.toolTip() == cue._message
         cue._progress = 0.5
         shift, lift, scale, angle = cue._motion_pose()
         assert abs(shift) >= 7.0
@@ -517,35 +517,33 @@ def test_teacher_presence_uses_one_shot_motion(monkeypatch) -> None:
         cue.close()
 
 
-def test_teacher_presence_dialogue_fits_without_elision(monkeypatch) -> None:
+def test_learning_signal_dialogue_fits_without_elision(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     monkeypatch.setenv("DEBRIEF_REDUCE_MOTION", "1")
     from PySide6.QtCore import Qt
     from PySide6.QtGui import QFontMetrics
     from PySide6.QtWidgets import QApplication
 
-    from debrief.ui.curriculum_view import _TeacherPresenceCue
+    from debrief.ui.curriculum_view import _LearningGuideCue
 
     app = QApplication.instance() or QApplication([])
-    cue = _TeacherPresenceCue("mira")
+    cue = _LearningGuideCue()
     cue.resize(700, 80)
     try:
-        for teacher_id in ("mira", "rowan"):
-            cue.set_teacher(teacher_id)
-            for event in (
-                "lesson_opened", "answer_submitted", "answer_correct",
-                "answer_wrong", "repair_completed", "part_completed",
-            ):
-                cue.play_event(event)
-                font = cue.font()
-                font.setPointSize(12)
-                bounds = QFontMetrics(font).boundingRect(
-                    cue.dialogue_text_rect().toRect(),
-                    int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop | Qt.TextFlag.TextWordWrap),
-                    cue._message,
-                )
-                assert bounds.height() <= cue.dialogue_text_rect().height()
-                assert "…" not in cue._message
+        for event in (
+            "lesson_opened", "answer_submitted", "answer_correct",
+            "answer_wrong", "repair_completed", "part_completed",
+        ):
+            cue.play_event(event)
+            font = cue.font()
+            font.setPointSize(12)
+            bounds = QFontMetrics(font).boundingRect(
+                cue.dialogue_text_rect().toRect(),
+                int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop | Qt.TextFlag.TextWordWrap),
+                cue._message,
+            )
+            assert bounds.height() <= cue.dialogue_text_rect().height()
+            assert "…" not in cue._message
     finally:
         cue.close()
 
@@ -854,8 +852,8 @@ def test_curriculum_motion_starts_only_while_visible(monkeypatch) -> None:
         view.show()
         app.processEvents()
         assert view._timer.isActive()
-        assert view._teacher_cue._animation.state().name == "Running"
-        assert view._teacher_cue._motion == "observe"
+        assert view._learning_cue._animation.state().name == "Running"
+        assert view._learning_cue._motion == "observe"
         assert view._timer.interval() >= 100
         state = view._sidebar_state_field
         assert state is not None
@@ -864,7 +862,7 @@ def test_curriculum_motion_starts_only_while_visible(monkeypatch) -> None:
         assert not state._live_queue._timer.isActive()
         phases = (
             view._phase,
-            view._teacher_cue._ambient_phase,
+            view._learning_cue._ambient_phase,
             view._handoff_rail._phase,
             state._signal_strip._phase,
             state._live_queue._phase,
@@ -872,7 +870,7 @@ def test_curriculum_motion_starts_only_while_visible(monkeypatch) -> None:
         QTest.qWait(220)
         app.processEvents()
         assert view._phase > phases[0]
-        assert view._teacher_cue._ambient_phase > phases[1]
+        assert view._learning_cue._ambient_phase > phases[1]
         assert view._handoff_rail._phase > phases[2]
         assert state._signal_strip._phase > phases[3]
         assert state._live_queue._phase > phases[4]
@@ -1070,7 +1068,6 @@ def test_quest_beat_waits_for_explicit_keyboard_continue(monkeypatch) -> None:
             "story_intro", "MISSION 01 / 03", "找到异步入口",
             "先读证据，再完成最小实验。", "focus", 1800,
         ),
-        "mira",
     )
     QTest.qWait(900)
     app.processEvents()

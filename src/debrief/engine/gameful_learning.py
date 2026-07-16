@@ -16,9 +16,6 @@ NODE_STATES = {
     "review_due",
 }
 
-PRESENCE_MODES = {"quiet", "standard", "active"}
-
-
 @dataclass(frozen=True)
 class MicroGoal:
     state: str
@@ -267,11 +264,6 @@ def active_checkpoint_index(exercises: list[object] | tuple[object, ...]) -> int
     return None
 
 
-def normalize_presence(value: str | None) -> str:
-    mode = (value or "").strip().lower()
-    return mode if mode in PRESENCE_MODES else "standard"
-
-
 def state_for_grade(grade: str) -> str:
     normalized = (grade or "").strip().lower()
     if normalized == "correct":
@@ -302,61 +294,6 @@ def micro_goal_for(state: str, *, support_level: int = 0) -> MicroGoal:
     }
     label, action = goals[normalized]
     return MicroGoal(normalized, label, action, level)
-
-
-def should_teacher_intervene(
-    presence: str | None,
-    event: str,
-    *,
-    support_level: int = 0,
-) -> bool:
-    mode = normalize_presence(presence)
-    event_name = (event or "").strip().lower()
-    if event_name in {"part_completed", "repair_completed"}:
-        return True
-    if mode == "quiet":
-        return event_name in {"repairing", "answer_wrong", "answer_partial"} and support_level >= 2
-    if mode == "standard":
-        return event_name in {
-            "lesson_opened", "answer_submitted", "answer_correct", "answer_wrong",
-            "answer_partial", "repairing", "review_due",
-        }
-    return event_name in {
-        "lesson_opened", "answer_submitted", "answer_correct", "answer_wrong",
-        "answer_partial", "repairing", "review_due",
-    }
-
-
-def teacher_motion_for(teacher_id: str, event: str) -> str:
-    teacher = "rowan" if (teacher_id or "").strip().lower() == "rowan" else "mira"
-    event_name = (event or "").strip().lower()
-    shared = {
-        "lesson_opened": "observe" if teacher == "mira" else "inspect",
-        "answer_submitted": "challenge" if teacher == "mira" else "next_step",
-        "answer_correct": "confirm",
-        "repair_completed": "confirm",
-        "part_completed": "part_complete",
-        "surprise_praise": "part_complete",
-    }
-    if event_name in {"answer_wrong", "answer_partial", "repairing"}:
-        return "reframe" if teacher == "mira" else "compress"
-    return shared.get(event_name, "idle")
-
-
-def teacher_expression_for(teacher_id: str, event: str) -> str:
-    teacher = "rowan" if (teacher_id or "").strip().lower() == "rowan" else "mira"
-    event_name = (event or "").strip().lower()
-    if event_name in {"answer_correct", "repair_completed"}:
-        return "proud" if teacher == "rowan" else "bright"
-    if event_name in {"part_completed", "surprise_praise"}:
-        return "celebrate"
-    if event_name in {"answer_wrong", "answer_partial", "repairing"}:
-        return "steady" if teacher == "rowan" else "curious"
-    if event_name == "answer_submitted":
-        return "thinking"
-    if event_name == "review_due":
-        return "focused"
-    return "focused" if teacher == "mira" else "calm"
 
 
 def review_interval_days(mastery_level: int) -> int:

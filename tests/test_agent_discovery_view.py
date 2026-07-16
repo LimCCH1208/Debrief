@@ -791,6 +791,7 @@ def test_agent_discovery_refresh_removes_stale_source_cells(monkeypatch, tmp_pat
 def test_agent_discovery_project_archive_header_exposes_count(monkeypatch, tmp_path) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
     from PySide6.QtWidgets import QApplication
 
     from debrief.ui.agent_discovery_view import AgentDiscoveryView, _ProjectArchiveHeader
@@ -813,6 +814,8 @@ def test_agent_discovery_project_archive_header_exposes_count(monkeypatch, tmp_p
     ]
 
     view = AgentDiscoveryView()
+    selected: list[str] = []
+    view.project_selected.connect(selected.append)
     view.set_agents(agents)
     view.show()
     app.processEvents()
@@ -836,6 +839,12 @@ def test_agent_discovery_project_archive_header_exposes_count(monkeypatch, tmp_p
         assert item.data(Qt.ItemDataRole.AccessibleDescriptionRole) == route.accessibleDescription()
         assert "项目记忆路线" in item.data(Qt.ItemDataRole.AccessibleTextRole)
         assert str(project_b) == item.data(Qt.ItemDataRole.UserRole)[1].path
+        assert "按 Enter" in view._project_list.accessibleDescription()
+        view._project_list.setCurrentItem(item)
+        view._project_list.setFocus()
+        QTest.keyClick(view._project_list, Qt.Key.Key_Return)
+        app.processEvents()
+        assert selected == [str(project_b)]
     finally:
         view.close()
 

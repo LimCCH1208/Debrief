@@ -21,7 +21,7 @@ class CurriculumController:
     """处理: 课表骨架 / lesson 详情 / 后台预生成 / 例题判分 / 跳代码 / 切 chat."""
 
     _MAX_CONCURRENT_PREFETCH = 2  # 当前课 + 下一课，避免后台生成挤占用户请求
-    _MAX_SUPPORT_LEVEL = 5        # 教师支持强度封顶，但练习可以继续重出
+    _MAX_SUPPORT_LEVEL = 5        # 教学支持强度封顶，但练习可以继续重出
 
     def __init__(self, mw: "MainWindow"):
         self._mw = mw
@@ -165,9 +165,9 @@ class CurriculumController:
         if restored_state == "review_due":
             self._pending_review_lessons.add(lesson_id)
             self._ensure_review_exercise(lesson_id)
-            self._show_teacher_event("review_due", support_level=support_level)
+            self._show_learning_event("review_due", support_level=support_level)
         else:
-            self._show_teacher_event("lesson_opened", support_level=support_level)
+            self._show_learning_event("lesson_opened", support_level=support_level)
         self.kick_lesson_detail(lesson_id, prefetch=False)
         if restored_state == "repairing":
             self._resume_pending_repair(lesson_id)
@@ -217,9 +217,8 @@ class CurriculumController:
             return
         profile = mw._chat_ctrl.build_user_profile()
         from .workers import LessonDetailWorker
-        teacher_id = str(mw._cfg.get("teacher_id", "mira"))
         w = LessonDetailWorker(
-            mw._router, mw._curriculum, lesson_id, profile, teacher_id,
+            mw._router, mw._curriculum, lesson_id, profile,
         )
         setattr(w, "_user_facing", not prefetch)
         w.progress.connect(self.on_generation_progress)
@@ -377,7 +376,7 @@ class CurriculumController:
                 )
             except Exception:
                 logger.exception("关卡会话写入失败, 保留答题主流程")
-        self._show_teacher_event("answer_submitted", support_level=self._retry_count.get(lid, 0))
+        self._show_learning_event("answer_submitted", support_level=self._retry_count.get(lid, 0))
         # Task C: 记下用户答案, 后续 retry prompt 需要它
         try:
             exercise.user_answer = user_answer
@@ -389,8 +388,7 @@ class CurriculumController:
         if worker_key in mw._grade_workers and mw._grade_workers[worker_key].isRunning():
             return
         from .workers import GradeWorker
-        teacher_id = str(mw._cfg.get("teacher_id", "mira"))
-        w = GradeWorker(mw._router, worker_key, exercise, user_answer, teacher_id)
+        w = GradeWorker(mw._router, worker_key, exercise, user_answer)
         w.progress.connect(self.on_generation_progress)
         w.finished_ok.connect(self.on_grade_ok)
         w.finished_err.connect(self.on_grade_err)
@@ -434,11 +432,7 @@ class CurriculumController:
     def on_grade_ok(self, lesson_id: str, grade: str, feedback: str) -> None:
         mw = self._mw
         is_review = self._is_review_checkpoint(lesson_id)
-        from ..engine.teacher_profiles import attributed_feedback
-        teacher_id = str(getattr(mw, "_cfg", None).get("teacher_id", "mira")) if getattr(mw, "_cfg", None) else "mira"
-        mw._curriculum_view.apply_grade(
-            lesson_id, grade, attributed_feedback(teacher_id, feedback),
-        )
+        mw._curriculum_view.apply_grade(lesson_id, grade, feedback)
         from ..engine import curriculum_planner
         if mw._curriculum:
             curriculum_planner.save_curriculum(mw._curriculum)
@@ -464,7 +458,6 @@ class CurriculumController:
             if hasattr(mw._curriculum_view, "show_progress_award"):
                 if award is not None:
                     payload = {
-                        "teacher_id": teacher_id,
                         "event_type": award.event_type,
                         "xp": award.xp,
                         "progress": award.progress,
@@ -476,7 +469,6 @@ class CurriculumController:
                     }
                 else:
                     payload = {
-                        "teacher_id": teacher_id,
                         "event_type": f"exercise_{grade}",
                         "xp": xp_gained,
                         "progress": {
@@ -518,7 +510,7 @@ class CurriculumController:
             support_level=support_level,
             checkpoint_index=checkpoint_index,
         )
-        teacher_event = (
+        learning_event = (
             "repair_completed" if grade == "correct" and self._retry_count.get(lesson_base, 0) > 0
             else f"answer_{grade}"
         )
@@ -527,22 +519,22 @@ class CurriculumController:
             award is not None
             and award.inserted
             and (
-                (teacher_event == "answer_correct" and total_xp >= 50 and total_xp % 50 == 0)
+                (learning_event == "answer_correct" and total_xp >= 50 and total_xp % 50 == 0)
                 or (
-                    teacher_event == "repair_completed"
+                    learning_event == "repair_completed"
                     and self._retry_count.get(lesson_base, 0) >= 2
                 )
             )
         )
-        self._show_teacher_event(
-            teacher_event,
+        self._show_learning_event(
+            learning_event,
             support_level=support_level,
             surprise=surprise,
         )
 
         if award is None or award.inserted:
             correct_chain = 0
-            repaired = teacher_event == "repair_completed"
+            repaired = learning_event == "repair_completed"
             try:
                 if mw._db is not None and mw._project_id is not None:
                     current_run = mw._db.get_learning_quest_run(mw._project_id, lesson_base) or {}
@@ -630,7 +622,6 @@ class CurriculumController:
         w = ExerciseRetryWorker(
             mw._router, lesson_key, mw._curriculum, lesson_id,
             old_exercise, user_answer, feedback_text,
-            str(mw._cfg.get("teacher_id", "mira")),
             retry_level=support_level,
         )
         w.progress.connect(self.on_generation_progress)
@@ -921,7 +912,7 @@ class CurriculumController:
         except Exception:
             logger.exception("关卡状态写入失败, 忽略")
 
-    def _show_teacher_event(
+    def _show_learning_event(
         self,
         event: str,
         *,
@@ -929,24 +920,18 @@ class CurriculumController:
         surprise: bool = False,
     ) -> None:
         mw = self._mw
-        if not hasattr(mw._curriculum_view, "show_teacher_event"):
+        if not hasattr(mw._curriculum_view, "show_learning_event"):
             return
-        from ..engine.gameful_learning import should_teacher_intervene
-        from ..engine.teacher_profiles import teacher_event_feedback
+        from ..engine.teaching_policy import learning_event_feedback
 
-        presence = str(mw._cfg.get("teacher_presence", "standard")) if getattr(mw, "_cfg", None) else "standard"
-        if should_teacher_intervene(presence, event, support_level=support_level):
-            teacher_id = str(mw._cfg.get("teacher_id", "mira")) if getattr(mw, "_cfg", None) else "mira"
-            display_event = "surprise_praise" if surprise else event
-            mw._curriculum_view.show_teacher_event(
-                display_event,
-                teacher_event_feedback(
-                    teacher_id,
-                    event,
-                    support_level=support_level,
-                    surprise=surprise,
-                ),
-            )
+        mw._curriculum_view.show_learning_event(
+            "surprise_praise" if surprise else event,
+            learning_event_feedback(
+                event,
+                support_level=support_level,
+                surprise=surprise,
+            ),
+        )
 
     def _sync_game_states(self) -> None:
         mw = self._mw

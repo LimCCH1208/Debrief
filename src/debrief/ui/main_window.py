@@ -50,7 +50,7 @@ from .shell_command_rail import ShellCommandRail
 from .settings_dialog import SettingsDialog
 from .model_picker_dialog import ModelPickerDialog
 from .shell_status_rail import ShellStatusFloor, ShellStatusRail, StatusTextMirror
-from .teacher_celebration import TeacherCelebrationOverlay
+from .quest_celebration import QuestCelebrationOverlay
 from .visual_helpers import (
     paint_black_field_lumen,
     paint_twinkling_star_specks,
@@ -413,8 +413,8 @@ class MainWindow(QMainWindow):
         self._calendar_panel: CalendarPanel | None = None
         self._project_transition = ProjectTransitionOverlay(self._stack)
         self._project_transition.setGeometry(self._stack.rect())
-        self._teacher_celebration = TeacherCelebrationOverlay(self._shell_root)
-        self._teacher_celebration.setGeometry(self._shell_root.rect())
+        self._quest_celebration = QuestCelebrationOverlay(self._shell_root)
+        self._quest_celebration.setGeometry(self._shell_root.rect())
         self._curriculum: object = None  # Curriculum
         self._curriculum_worker = None
         self._lesson_workers: dict[str, QThread] = {}
@@ -538,7 +538,6 @@ class MainWindow(QMainWindow):
 
         self._code_panel = CodePanel()
         self._chat_panel = ChatPanel()
-        self._chat_panel.set_teacher(str(self._cfg.get("teacher_id", "mira")))
         self._exercise = ExercisePanel()
         self._exercise.attempt_finished.connect(self._on_exercise_finished)
         self._concept_panel = ConceptPanel()
@@ -678,8 +677,8 @@ class MainWindow(QMainWindow):
         super().resizeEvent(event)
         if hasattr(self, "_project_transition"):
             self._project_transition.setGeometry(self._stack.rect())
-        if hasattr(self, "_teacher_celebration"):
-            self._teacher_celebration.setGeometry(self._shell_root.rect())
+        if hasattr(self, "_quest_celebration"):
+            self._quest_celebration.setGeometry(self._shell_root.rect())
 
     def _show_part_celebration(self, part: int) -> None:
         course_complete = bool(
@@ -687,11 +686,7 @@ class MainWindow(QMainWindow):
             and getattr(self._curriculum, "skeleton", None)
             and all(spec.status == "completed" for spec in self._curriculum.skeleton)
         )
-        self._teacher_celebration.show_celebration(
-            str(self._cfg.get("teacher_id", "mira")),
-            part,
-            course_complete=course_complete,
-        )
+        self._quest_celebration.show_celebration(part, course_complete=course_complete)
 
     # ------------------ 配置 ------------------
 
@@ -753,11 +748,6 @@ class MainWindow(QMainWindow):
         )
 
     def _on_config_changed(self, changed: dict) -> None:
-        if "teacher_id" in changed and hasattr(self, "_chat_panel"):
-            teacher_id = str(self._cfg.get("teacher_id", "mira"))
-            self._chat_panel.set_teacher(teacher_id)
-            if hasattr(self, "_curriculum_view"):
-                self._curriculum_view.set_teacher(teacher_id)
         if any(k in changed for k in ("provider", "model", "api_key", "api_base", "max_tokens", "temperature")):
             self._router.update_config(self._build_llm_config())
 

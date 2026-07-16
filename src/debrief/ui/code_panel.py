@@ -2044,6 +2044,7 @@ class CodePanel(QWidget):
         )
         self._tree.setItemDelegate(_FileEvidenceTreeDelegate(self._tree))
         self._tree.clicked.connect(self._on_tree_clicked)
+        self._tree.activated.connect(self._on_tree_clicked)
         self._tree.expanded.connect(self._on_tree_expanded)
         self._tree_shell = _FileEvidenceIndexShell(self._tree)
 

@@ -39,6 +39,21 @@ _CONCEPT_EDGE_SOFT = "rgba(255,255,255,10)"
 _CONCEPT_BATCH_SIZE = 200
 
 
+class _ConceptListWidget(QListWidget):
+    """Keep mouse double-click and keyboard activation as distinct actions."""
+
+    keyboard_activated = Signal(QListWidgetItem)
+
+    def keyPressEvent(self, event):  # noqa: N802 - Qt override
+        if event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Space):
+            item = self.currentItem()
+            if item is not None:
+                self.keyboard_activated.emit(item)
+                event.accept()
+                return
+        super().keyPressEvent(event)
+
+
 def _group_concepts_for_display(concepts: list[dict]) -> list[dict]:
     """Collapse repeated code occurrences while retaining their evidence count."""
     status_rank = {"pending": 0, "learning": 1, "mastered": 2}
@@ -945,7 +960,7 @@ class ConceptPanel(QWidget):
         layout.addWidget(self._empty_state, 1)
 
         self._list_shell = _ConceptLedgerShell()
-        self._list = QListWidget()
+        self._list = _ConceptListWidget()
         self._list.setAccessibleName("概念列表")
         self._list.setSelectionMode(QListWidget.SelectionMode.SingleSelection)
         self._list.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
@@ -960,6 +975,7 @@ class ConceptPanel(QWidget):
         self._list.setItemDelegate(_ConceptListItemDelegate(self._list))
         self._list.itemClicked.connect(self._on_clicked)
         self._list.itemDoubleClicked.connect(self._on_double_clicked)
+        self._list.keyboard_activated.connect(self._on_clicked)
         self._list_shell.addWidget(self._list)
         layout.addWidget(self._list_shell, 1)
 

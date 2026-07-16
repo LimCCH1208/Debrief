@@ -190,14 +190,12 @@ class LessonDetailWorker(AsyncWorker):
     finished_ok = Signal(str, object)
     finished_err = Signal(str, str)
 
-    def __init__(self, router, curriculum, lesson_id: str, user_profile: dict | None,
-                 teacher_id: str | None = None):
+    def __init__(self, router, curriculum, lesson_id: str, user_profile: dict | None):
         super().__init__()
         self._router = router
         self._curr = curriculum
         self._lesson_id = lesson_id
         self._profile = user_profile
-        self._teacher_id = teacher_id
         # 用于 thinking_indicator 跨 widget 重建时显示真实 elapsed
         self.start_ts: float = time.time()
 
@@ -206,7 +204,6 @@ class LessonDetailWorker(AsyncWorker):
         return await curriculum_planner.generate_lesson_detail(
             self._router, self._curr, self._lesson_id, self._profile,
             progress=self.progress.emit,
-            teacher_id=self._teacher_id,
         )
 
     def _on_ok(self, detail) -> None:
@@ -228,21 +225,18 @@ class GradeWorker(AsyncWorker):
     finished_ok = Signal(str, str, str)
     finished_err = Signal(str, str)
 
-    def __init__(self, router, lesson_id: str, exercise, user_answer: str,
-                 teacher_id: str | None = None):
+    def __init__(self, router, lesson_id: str, exercise, user_answer: str):
         super().__init__()
         self._router = router
         self._lesson_id = lesson_id
         self._exercise = exercise
         self._answer = user_answer
-        self._teacher_id = teacher_id
 
     async def _work(self):
         from ..engine import curriculum_planner
         return await curriculum_planner.grade_exercise(
             self._router, self._exercise, self._answer,
             progress=self._emit_progress,
-            teacher_id=self._teacher_id,
         )
 
     def _emit_progress(self, event: dict) -> None:
@@ -267,7 +261,7 @@ class ExerciseRetryWorker(AsyncWorker):
 
     def __init__(self, router: "LLMRouter", lesson_key: str, curriculum,
                  lesson_id: str, old_exercise, user_answer: str, grade_feedback: str,
-                 teacher_id: str | None = None, retry_level: int = 1):
+                 retry_level: int = 1):
         super().__init__()
         self._router = router
         self._lesson_key = lesson_key
@@ -276,7 +270,6 @@ class ExerciseRetryWorker(AsyncWorker):
         self._old_ex = old_exercise
         self._answer = user_answer
         self._feedback = grade_feedback
-        self._teacher_id = teacher_id
         self._retry_level = max(1, int(retry_level))
         # 后台任务, 不阻 UI
         self._user_facing = False
@@ -287,7 +280,6 @@ class ExerciseRetryWorker(AsyncWorker):
             self._router, self._curr, self._lesson_id,
             self._old_ex, self._answer, self._feedback,
             progress=self.progress.emit,
-            teacher_id=self._teacher_id,
             retry_level=self._retry_level,
         )
 

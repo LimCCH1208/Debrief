@@ -4,9 +4,7 @@ from __future__ import annotations
 import math
 
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer
-from PySide6.QtGui import (
-    QBrush, QColor, QFont, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap,
-)
+from PySide6.QtGui import QBrush, QColor, QFont, QLinearGradient, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import (
     QDialog, QFrame, QFormLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton,
     QVBoxLayout,
@@ -14,12 +12,9 @@ from PySide6.QtWidgets import (
 
 from ..core.model_catalog import ModelDiscoveryError, validate_api_base
 from ..data.config_store import ConfigManager
-from ..engine.teacher_profiles import TEACHERS, get_teacher, teacher_asset_path
-from ..engine.gameful_learning import normalize_presence
 from . import theme
 from .agent_discovery_view import _PixelLabel, _draw_pixel_text, _pixel_text_size
 from .model_picker_dialog import ModelPickerDialog
-from .visual_helpers import draw_pixmap_cover
 
 
 _NODE_DIM = "#777F89"
@@ -384,161 +379,6 @@ class _SettingsFormPanel(QFrame):
         painter.setPen(QPen(QBrush(trace), 0.62))
         painter.drawLine(rect.topLeft(), rect.topRight())
         painter.end()
-
-
-class _TeacherChoiceButton(QPushButton):
-    """Compact primary-teacher choice while portrait assets are kept separate."""
-
-    def __init__(self, teacher, parent=None):
-        super().__init__(parent)
-        self.teacher = teacher
-        self._selected = False
-        self._portrait = QPixmap(str(teacher_asset_path(teacher.id)))
-        self.setCheckable(True)
-        self.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.setMinimumHeight(126)
-        self.setAccessibleName(f"选择 {teacher.name} 作为主导师")
-        self.setStyleSheet("background: transparent; border: none;")
-
-    def set_selected(self, selected: bool) -> None:
-        self._selected = bool(selected)
-        self.setChecked(self._selected)
-        self.setAccessibleDescription(
-            f"{self.teacher.role}，{self.teacher.teaching_style}"
-            + ("，当前主导师" if self._selected else "")
-        )
-        self.update()
-
-    def paintEvent(self, event):  # noqa: N802 - Qt override
-        painter = QPainter(self)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-        active = self._selected or self.underMouse() or self.hasFocus()
-
-        fill = QLinearGradient(rect.topLeft(), rect.topRight())
-        fill.setColorAt(0.0, QColor(255, 255, 255, 7 if self._selected else 2))
-        fill.setColorAt(0.68, _alpha(self.teacher.accent, 10 if self._selected else 3))
-        fill.setColorAt(1.0, QColor(255, 255, 255, 0))
-        painter.fillRect(rect, QBrush(fill))
-        painter.setPen(QPen(_alpha(self.teacher.accent, 74 if active else 24), 0.7))
-        painter.drawLine(rect.bottomLeft(), rect.bottomRight())
-
-        portrait = QRectF(rect.left() + 10, rect.top() + 10, 78, 78)
-        painter.setPen(QPen(_alpha(self.teacher.accent, 82 if self._selected else 24), 0.7))
-        painter.setBrush(QColor(theme.WORKSPACE_BG))
-        painter.drawRect(portrait)
-        if not self._portrait.isNull():
-            draw_pixmap_cover(painter, portrait, self._portrait)
-
-        _draw_pixel_text(
-            painter,
-            QPointF(rect.left() + 102, rect.top() + 15),
-            self.teacher.name.upper(),
-            scale=2,
-            color=QColor(theme.FG if self._selected else theme.FG_DIM),
-        )
-        font = painter.font()
-        font.setPointSize(12)
-        painter.setFont(font)
-        painter.setPen(QColor(theme.FG_DIM))
-        painter.drawText(
-            QRectF(
-                rect.left() + 102,
-                rect.top() + 39,
-                rect.width() - 114,
-                rect.height() - 47,
-            ),
-            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop | Qt.TextFlag.TextWordWrap,
-            f"{self.teacher.role}\n{self.teacher.teaching_style}",
-        )
-        if self._selected:
-            painter.setPen(QColor(self.teacher.accent))
-            painter.drawText(
-                QRectF(rect.right() - 52, rect.top() + 12, 40, 16),
-                Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
-                "主导师",
-            )
-        painter.end()
-
-
-class _TeacherSelector(QFrame):
-    def __init__(self, teacher_id: str, parent=None):
-        super().__init__(parent)
-        self._teacher_id = get_teacher(teacher_id).id
-        self.setAccessibleName("主导师选择")
-        self.setStyleSheet("background: transparent; border: none;")
-        layout = QHBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(18)
-        self._buttons: dict[str, _TeacherChoiceButton] = {}
-        for teacher in TEACHERS:
-            button = _TeacherChoiceButton(teacher)
-            button.clicked.connect(lambda checked=False, value=teacher.id: self.select(value))
-            self._buttons[teacher.id] = button
-            layout.addWidget(button, 1)
-        self.select(self._teacher_id)
-
-    def select(self, teacher_id: str) -> None:
-        self._teacher_id = get_teacher(teacher_id).id
-        for value, button in self._buttons.items():
-            button.set_selected(value == self._teacher_id)
-
-    def selected_teacher_id(self) -> str:
-        return self._teacher_id
-
-
-class _PresenceModeButton(QPushButton):
-    def __init__(self, text: str, detail: str, parent=None):
-        super().__init__(text, parent)
-        self._detail = detail
-        self.setCheckable(True)
-        self.setMinimumHeight(34)
-        self.setAccessibleDescription(detail)
-        self.setCursor(Qt.CursorShape.PointingHandCursor)
-
-    def set_selected(self, selected: bool) -> None:
-        self.setChecked(bool(selected))
-        self.setStyleSheet(
-            "QPushButton {"
-            f"background: {'rgba(255,255,255,7)' if selected else 'transparent'};"
-            f"color: {theme.FG if selected else theme.FG_DIM};"
-            f"border: 1px solid {'rgba(126,174,211,72)' if selected else 'rgba(255,255,255,14)'};"
-            "padding: 6px 18px; font-size: 12px;"
-            "}"
-            "QPushButton:hover { background: rgba(255,255,255,5); color: #F1F4F7; }"
-        )
-
-
-class _PresenceSelector(QFrame):
-    _MODES = (
-        ("quiet", "安静", "只在连续卡住、修复完成和 Part 完成时主动出现"),
-        ("standard", "标准", "在进入节点、错误、修复和 Part 完成时提供简短陪伴"),
-        ("active", "主动", "增加提交确认、复习提醒和阶段回顾，不改变教学难度"),
-    )
-
-    def __init__(self, value: str, parent=None):
-        super().__init__(parent)
-        self._value = normalize_presence(value)
-        self.setAccessibleName("导师陪伴强度")
-        self.setStyleSheet("background: transparent; border: none;")
-        layout = QHBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(0)
-        self._buttons: dict[str, _PresenceModeButton] = {}
-        for mode, label, detail in self._MODES:
-            button = _PresenceModeButton(label, detail)
-            button.clicked.connect(lambda checked=False, selected=mode: self.select(selected))
-            self._buttons[mode] = button
-            layout.addWidget(button, 1)
-        self.select(self._value)
-
-    def select(self, value: str) -> None:
-        self._value = normalize_presence(value)
-        for mode, button in self._buttons.items():
-            button.set_selected(mode == self._value)
-
-    def selected_presence(self) -> str:
-        return self._value
 
 
 def _alpha(color: str | QColor, value: int) -> QColor:
@@ -1234,44 +1074,6 @@ class SettingsDialog(QDialog):
         form_wrap.addLayout(form)
         root.addWidget(self._form_panel)
 
-        teacher_head = QHBoxLayout()
-        teacher_head.setContentsMargins(0, 0, 0, 0)
-        teacher_title = QLabel("主导师")
-        teacher_title.setStyleSheet(
-            f"color: {theme.FG}; font-size: 14px; font-weight: 650; "
-            f"font-family: {theme.FONT_UI}; background: transparent;"
-        )
-        teacher_head.addWidget(teacher_title)
-        teacher_head.addWidget(_PixelLabel("TEACHING VOICE", scale=1, color=_NODE_DIM))
-        teacher_head.addStretch(1)
-        teacher_hint = QLabel("设置中可随时切换")
-        teacher_hint.setStyleSheet(
-            f"color: {theme.FG_FAINT}; font-size: 11px; background: transparent;"
-        )
-        teacher_head.addWidget(teacher_hint)
-        root.addLayout(teacher_head)
-        self._teacher_selector = _TeacherSelector(str(config.get("teacher_id", "mira")))
-        root.addWidget(self._teacher_selector)
-
-        presence_head = QHBoxLayout()
-        presence_head.setContentsMargins(0, 2, 0, 0)
-        presence_title = QLabel("陪伴强度")
-        presence_title.setStyleSheet(
-            f"color: {theme.FG_DIM}; font-size: 12px; background: transparent;"
-        )
-        presence_head.addWidget(presence_title)
-        presence_head.addStretch(1)
-        presence_hint = QLabel("只改变出现频率，不改变评分")
-        presence_hint.setStyleSheet(
-            f"color: {theme.FG_FAINT}; font-size: 10px; background: transparent;"
-        )
-        presence_head.addWidget(presence_hint)
-        root.addLayout(presence_head)
-        self._presence_selector = _PresenceSelector(
-            str(config.get("teacher_presence", "standard"))
-        )
-        root.addWidget(self._presence_selector)
-
         actions = QHBoxLayout()
         actions.setContentsMargins(0, 0, 0, 0)
         self._save_hint = QLabel("保存后立即更新当前会话的模型路由。")
@@ -1366,7 +1168,7 @@ class SettingsDialog(QDialog):
                 self._api_base.setFocus(Qt.FocusReason.OtherFocusReason)
                 return
         elif model or api_key:
-            self._save_hint.setText("模型链路尚未完成，请补充 API Base，或清空模型连接信息后只保存教师设置")
+            self._save_hint.setText("模型链路尚未完成，请补充 API Base，或清空模型连接信息")
             self._api_base.setFocus(Qt.FocusReason.OtherFocusReason)
             return
         self._cfg.update({
@@ -1376,8 +1178,6 @@ class SettingsDialog(QDialog):
             "api_base": api_base,
             "max_tokens": self._max_tokens.text().strip(),
             "temperature": self._temperature.text().strip(),
-            "teacher_id": self._teacher_selector.selected_teacher_id(),
-            "teacher_presence": self._presence_selector.selected_presence(),
         })
         self.accept()
 

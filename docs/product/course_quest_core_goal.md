@@ -19,7 +19,7 @@ quest. They are not competing primary workflows.
 5. Completing verified exercises archives the current quest and unlocks the next.
 6. Quest state, XP, mastery, repair level, and review dates survive app restarts.
 7. Opening code evidence always preserves a clear route back to the active quest.
-8. Teachers react to real quest events; animation never substitutes for state.
+8. Teaching signals react to real quest events; animation never substitutes for state.
 
 ## UX Principles
 
@@ -63,13 +63,15 @@ The first implementation slice must include:
 The course quest is complete only when a learner can finish this observable loop
 in the installed Mac app without guessing what to do next:
 
-`map -> explicit mission dialogue -> one observable concept -> two short checks ->
+`map -> explicit mission brief -> one observable concept -> two short checks ->
 targeted repair when needed -> transfer check -> mastery receipt -> next quest`
 
 - Story and settlement beats wait for the learner's confirmation; they do not
   disappear on a timer.
-- Teacher motion has a visible entrance, response, and completion pose, while
-  reduced-motion mode resolves immediately to the final pose.
+- Knowledge-route motion has a visible entrance, response, and completion state,
+  while reduced-motion mode resolves immediately to the final state.
+- Debrief teaches proactively with an intuitive example, real project evidence,
+  a prediction or verification step, and a smaller repair action after mistakes.
 - Each settlement names the concept and project evidence that justified mastery.
 - A selected provider model remains the selected model throughout generation,
   grading, repair, and chat; the harness must not silently substitute a model.

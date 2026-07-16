@@ -5,12 +5,8 @@ from debrief.engine.gameful_learning import (
     lesson_settlement_beat,
     lesson_story_beat,
     micro_goal_for,
-    normalize_presence,
     quest_beat_for_grade,
-    should_teacher_intervene,
     state_for_grade,
-    teacher_expression_for,
-    teacher_motion_for,
     review_interval_days,
 )
 from debrief.engine.curriculum_planner import Exercise
@@ -88,30 +84,7 @@ def test_grade_state_and_micro_goal_reduce_scope_after_repeated_misses() -> None
     assert micro_goal_for("repairing", support_level=4).action == "完成当前微练习"
 
 
-def test_teacher_presence_changes_frequency_not_learning_rules() -> None:
-    assert normalize_presence("missing") == "standard"
-    assert not should_teacher_intervene("quiet", "lesson_opened")
-    assert should_teacher_intervene("standard", "lesson_opened")
-    assert should_teacher_intervene("standard", "answer_submitted")
-    assert should_teacher_intervene("standard", "answer_correct")
-    assert should_teacher_intervene("active", "answer_submitted")
-    assert should_teacher_intervene("quiet", "repairing", support_level=2)
-    assert should_teacher_intervene("quiet", "answer_wrong", support_level=2)
-    assert not should_teacher_intervene("quiet", "answer_wrong", support_level=1)
-    assert should_teacher_intervene("quiet", "part_completed")
-
-
-def test_each_teacher_has_distinct_motion_semantics() -> None:
-    assert teacher_motion_for("mira", "lesson_opened") == "observe"
-    assert teacher_motion_for("rowan", "lesson_opened") == "inspect"
-    assert teacher_motion_for("mira", "answer_wrong") == "reframe"
-    assert teacher_motion_for("rowan", "answer_wrong") == "compress"
-    assert teacher_expression_for("mira", "answer_wrong") == "curious"
-    assert teacher_expression_for("rowan", "answer_wrong") == "steady"
-    assert teacher_expression_for("mira", "answer_correct") == "bright"
-    assert teacher_expression_for("rowan", "answer_correct") == "proud"
-    assert teacher_motion_for("mira", "surprise_praise") == "part_complete"
-    assert teacher_expression_for("rowan", "surprise_praise") == "celebrate"
+def test_review_schedule_keeps_short_first_interval() -> None:
     assert review_interval_days(1) == 1
     assert review_interval_days(2) == 3
 

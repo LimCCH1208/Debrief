@@ -213,14 +213,13 @@ def test_external_model_grading_stays_on_selected_provider() -> None:
             Exercise(code="print(1)", expected_output="1"),
             "2",
             progress=events.append,
-            teacher_id="rowan",
         )
     )
 
     assert (grade, feedback) == ("partial", "再检查一次等待点。")
     assert [call.get("model") for call in router.calls] == ["anthropic/claude-opus-4-6"]
     assert all("deepseek" not in str(event).lower() for event in events)
-    assert "主导师: Rowan / 代码教练" in router.calls[0]["messages"][0]["content"]
+    assert "debrief 教学引擎 / 练习判分反馈" in router.calls[0]["messages"][0]["content"]
 
 
 def test_external_model_retry_stays_on_selected_provider(tmp_path, monkeypatch) -> None:

@@ -7,6 +7,8 @@ def test_concept_panel_ledger_counts_and_signals(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     monkeypatch.delenv("DEBRIEF_REDUCE_MOTION", raising=False)
     monkeypatch.delenv("QT_ACCESSIBILITY_REDUCE_MOTION", raising=False)
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
     from PySide6.QtWidgets import QApplication
 
     from debrief.ui import theme
@@ -113,6 +115,14 @@ def test_concept_panel_ledger_counts_and_signals(monkeypatch) -> None:
         panel.concept_clicked.connect(lambda cid, name: clicked.append((cid, name)))
         panel._on_clicked(panel._items_by_id[1])
         assert clicked == [(1, "await")]
+
+        clicked.clear()
+        panel._list.setCurrentItem(panel._items_by_id[2])
+        panel._list.setFocus()
+        QTest.keyClick(panel._list, Qt.Key.Key_Return)
+        QTest.keyClick(panel._list, Qt.Key.Key_Space)
+        app.processEvents()
+        assert clicked == [(2, "dataclass"), (2, "dataclass")]
 
         panel.update_status_by_name("await", "learning")
         assert panel._count_label.text() == "3 个概念 · 4 处证据"

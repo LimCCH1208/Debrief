@@ -27,7 +27,7 @@ from debrief.data.db import DB
 from debrief.engine import agent_icons
 from debrief.engine.agent_discovery import AgentInfo, AgentProject
 from debrief.engine.curriculum_planner import CodeRef, Curriculum, Exercise, LessonDetail, LessonSpec
-from debrief.engine.teacher_profiles import attributed_feedback, teacher_event_feedback
+from debrief.engine.teaching_policy import attributed_feedback, learning_event_feedback
 from debrief.ui import theme
 from debrief.ui.agent_discovery_view import AgentDiscoveryView
 from debrief.ui.app_navigation_rail import AppNavigationRail
@@ -35,7 +35,7 @@ from debrief.ui.calendar_panel import CalendarPanel, DaySummaryDialog
 from debrief.ui.chat_panel import ChatPanel
 from debrief.ui.code_panel import CodePanel
 from debrief.ui.concept_panel import ConceptPanel
-from debrief.ui.curriculum_view import CurriculumView, _TeacherPresenceCue
+from debrief.ui.curriculum_view import CurriculumView, _LearningGuideCue
 from debrief.ui.drop_zone import DropZone
 from debrief.ui.debt_insight_banner import DebtInsightBanner
 from debrief.ui.explanation_card import ExplanationField
@@ -50,11 +50,14 @@ from debrief.ui.model_picker_dialog import ModelPickerDialog
 from debrief.ui.onboarding_overlay import OnboardingOverlay
 from debrief.ui.project_transition import ProjectTransitionOverlay
 from debrief.ui.settings_dialog import SettingsDialog
-from debrief.ui.teacher_celebration import TeacherCelebrationOverlay
+from debrief.ui.quest_celebration import QuestCelebrationOverlay
 from debrief.ui.thinking_indicator import ThinkingIndicator
 
 
-OUTPUT = Path("tools/test_reports/ui_audit/2026-07-12-replay-calendar-polish")
+OUTPUT = Path(os.environ.get(
+    "DEBRIEF_UI_AUDIT_DIR",
+    "tools/test_reports/ui_audit/2026-07-12-replay-calendar-polish",
+))
 _RETAINED_WIDGETS: list[QWidget] = []
 
 
@@ -491,7 +494,7 @@ def main() -> None:
             "micro_goal": "完成前一关后解锁",
         },
     ])
-    curriculum.show_teacher_event("answer_wrong")
+    curriculum.show_learning_event("answer_wrong")
     render(app, curriculum, "01-curriculum-segments.png", (1400, 920), close=False)
     curriculum.show_quest_feedback("correct", correct_chain=3)
     curriculum._beat_overlay._animation.stop()
@@ -514,9 +517,9 @@ def main() -> None:
     )
     render(app, curriculum_recovery, "01c-curriculum-recovery.png", (1180, 760))
 
-    course_complete = TeacherCelebrationOverlay()
+    course_complete = QuestCelebrationOverlay()
     course_complete.resize(1400, 900)
-    course_complete.show_celebration("mira", 4, course_complete=True)
+    course_complete.show_celebration(4, course_complete=True)
     render(app, course_complete, "01d-course-complete.png", (1400, 900))
 
     lesson = LessonPage()
@@ -658,14 +661,13 @@ def main() -> None:
     lesson_feedback.apply_grade_indexed(
         0,
         "correct",
-        attributed_feedback("mira", "对，这一步已经接通了：答案和代码行为一致。"),
+        attributed_feedback("对，这一步已经接通了：答案和代码行为一致。"),
         "等待结果后继续",
         "等待结果后继续",
     )
     lesson_feedback.show_progress_award(
         0,
         {
-            "teacher_id": "mira",
             "event_type": "exercise_repaired",
             "xp": 15,
             "progress": {"total_xp": 135, "current_streak": 3},
@@ -680,7 +682,7 @@ def main() -> None:
     render(
         app,
         lesson_feedback,
-        "02d-lesson-mira-feedback.png",
+        "02d-lesson-feedback.png",
         (920, 760),
         close=False,
         capture_mode="grab",
@@ -688,7 +690,7 @@ def main() -> None:
     render(
         app,
         lesson_feedback,
-        "02e-lesson-mira-feedback-narrow.png",
+        "02e-lesson-feedback-narrow.png",
         (680, 760),
         capture_mode="grab",
     )
@@ -697,33 +699,19 @@ def main() -> None:
     lesson_action_dock.set_checkpoint_progress(1, 2)
     render(app, lesson_action_dock, "02c-lesson-action-dock.png", (680, 112), capture_mode="grab")
 
-    mira_cue = _TeacherPresenceCue("mira")
-    mira_cue.play_event(
+    repair_cue = _LearningGuideCue()
+    repair_cue.play_event(
         "answer_wrong",
-        teacher_event_feedback("mira", "answer_wrong", support_level=2),
+        learning_event_feedback("answer_wrong", support_level=2),
     )
-    render(app, mira_cue, "02h-teacher-mira-repair.png", (340, 84), capture_mode="grab")
+    render(app, repair_cue, "02h-learning-signal-repair.png", (520, 124), capture_mode="grab")
 
-    rowan_cue = _TeacherPresenceCue("rowan")
-    rowan_cue.play_event(
-        "answer_wrong",
-        teacher_event_feedback("rowan", "answer_wrong", support_level=2),
-    )
-    render(app, rowan_cue, "02i-teacher-rowan-repair.png", (340, 84), capture_mode="grab")
-
-    mira_confirm = _TeacherPresenceCue("mira")
-    mira_confirm.play_event(
+    confirm_cue = _LearningGuideCue()
+    confirm_cue.play_event(
         "surprise_praise",
-        teacher_event_feedback("mira", "answer_correct", surprise=True),
+        learning_event_feedback("answer_correct", surprise=True),
     )
-    render(app, mira_confirm, "02k-teacher-mira-confirm.png", (340, 84), capture_mode="grab")
-
-    rowan_confirm = _TeacherPresenceCue("rowan")
-    rowan_confirm.play_event(
-        "surprise_praise",
-        teacher_event_feedback("rowan", "answer_correct", surprise=True),
-    )
-    render(app, rowan_confirm, "02l-teacher-rowan-confirm.png", (340, 84), capture_mode="grab")
+    render(app, confirm_cue, "02k-learning-signal-confirm.png", (520, 124), capture_mode="grab")
 
     lesson.show_archive_transition()
     lesson._archive_receipt_field._signal.set_animation_phase(0.42)
@@ -1041,19 +1029,12 @@ def main() -> None:
     render(app, model_link_narrow, "34b-model-link-recovery-narrow.png", (680, 72))
 
     onboarding_config = ConfigManager(_AUDIT_RUNTIME / "onboarding-config.json")
-    onboarding_config.set("teacher_id", "mira", save=False)
     onboarding_host = CurriculumView(config=onboarding_config)
     onboarding_host.set_curriculum(curriculum_fixture(spec, detail))
     onboarding_target = onboarding_host._sidebar
     onboarding = OnboardingOverlay(onboarding_host, config=onboarding_config)
     onboarding.set_steps(
         [
-            {
-                "title": "选择陪你复盘的主导师",
-                "desc": "两位导师使用同一套课程标准，但会用不同的方法陪你理解代码。",
-                "teacher_choice": True,
-                "target_fn": lambda: None,
-            },
             {
                 "title": "沿复盘路线回看项目",
                 "desc": "从项目证据开始，逐步理解概念、完成练习并写回项目记忆。",
@@ -1067,11 +1048,11 @@ def main() -> None:
         ]
     )
     onboarding.show()
-    render(app, onboarding_host, "11-onboarding-teacher.png", (980, 620), close=False)
+    render(app, onboarding_host, "11-onboarding-route.png", (980, 620), close=False)
     render(
         app,
         onboarding_host,
-        "11a-onboarding-teacher-narrow.png",
+        "11a-onboarding-route-narrow.png",
         (760, 520),
         close=False,
         capture_mode="grab",

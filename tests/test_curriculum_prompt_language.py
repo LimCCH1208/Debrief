@@ -95,7 +95,6 @@ def test_inline_review_messages_send_replay_cue_context() -> None:
         paragraph_text="这一段说明 await 为什么会暂停当前协程。",
         user_question="这里为什么要暂停?",
         user_profile={"mastered_concepts": ["print"]},
-        teacher_id="mira",
     )
 
     assert len(messages) == 2
@@ -103,5 +102,5 @@ def test_inline_review_messages_send_replay_cue_context() -> None:
     assert "debrief 段落复盘伙伴" in messages[0]["content"]
     assert "复盘线索" in messages[0]["content"]
     assert "这一段说明 await 为什么会暂停当前协程。" in messages[0]["content"]
-    assert "主导师: Mira / 概念引导师" in messages[0]["content"]
+    assert "debrief 教学引擎 / 段落短复盘" in messages[0]["content"]
     assert messages[1] == {"role": "user", "content": "这里为什么要暂停?"}

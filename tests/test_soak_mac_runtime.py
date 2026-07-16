@@ -35,7 +35,7 @@ def test_mac_runtime_soak_cycles_every_primary_route(monkeypatch, tmp_path) -> N
     assert result["errors"] == []
     assert result["peak_rss_mb"] > 0
     assert result["workflow_counts"]["lesson_feedback_cycles"] >= 2
-    assert result["workflow_counts"]["teacher_event_cycles"] >= 2
+    assert result["workflow_counts"]["learning_signal_cycles"] >= 2
     assert result["workflow_counts"]["settings_cycles"] >= 1
     assert result["workflow_counts"]["model_picker_cycles"] >= 1
     assert result["retained_dialogs"] == 0

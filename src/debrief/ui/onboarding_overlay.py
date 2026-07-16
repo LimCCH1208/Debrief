@@ -18,6 +18,7 @@ from PySide6.QtCore import (
 )
 from PySide6.QtGui import QBrush, QColor, QLinearGradient, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import (
+    QApplication,
     QFrame,
     QGraphicsOpacityEffect,
     QHBoxLayout,
@@ -324,13 +325,6 @@ class _TooltipBox(QFrame):
         )
         self._v.addWidget(self._desc_label)
 
-        from .settings_dialog import _TeacherSelector
-
-        selected_teacher = str(config.get("teacher_id", "mira")) if config is not None else "mira"
-        self._teacher_selector = _TeacherSelector(selected_teacher)
-        self._teacher_selector.hide()
-        self._v.addWidget(self._teacher_selector)
-
         btn_row = QHBoxLayout()
         btn_row.setContentsMargins(0, 2, 0, 0)
         self._skip_btn = _GuideSkipCommandButton("跳过")
@@ -409,7 +403,6 @@ class _TooltipBox(QFrame):
         title: str,
         desc: str,
         is_last: bool,
-        teacher_choice: bool = False,
     ) -> None:
         total = max(1, int(total or 1))
         self._current = max(1, min(int(current or 1), total))
@@ -417,17 +410,12 @@ class _TooltipBox(QFrame):
         self._step_label.set_text(f"STEP {current}/{total}")
         self._title_label.setText(title)
         self._desc_label.setText(desc)
-        self.setFixedWidth(680 if teacher_choice else 500)
-        self._teacher_selector.setVisible(teacher_choice)
-        self._skip_btn.setVisible(not teacher_choice)
-        self._scope_label.setText("主导师" if teacher_choice else "复盘导览")
-        self._route_label.set_text("TEACHING VOICE" if teacher_choice else "REPLAY ROUTE")
-        if teacher_choice:
-            self._next_btn.setText("确认导师")
-            self._next_btn.setAccessibleName("确认主导师并继续")
-        else:
-            self._next_btn.setText("开始复盘" if is_last else "继续")
-            self._next_btn.setAccessibleName("下一步新手引导")
+        self.setFixedWidth(500)
+        self._skip_btn.show()
+        self._scope_label.setText("复盘导览")
+        self._route_label.set_text("REPLAY ROUTE")
+        self._next_btn.setText("开始复盘" if is_last else "继续")
+        self._next_btn.setAccessibleName("下一步新手引导")
         self._progress.set_step(self._current, self._total)
         self.update()
 
@@ -440,6 +428,9 @@ class OnboardingOverlay(QWidget):
     def __init__(self, parent: QWidget, config=None):
         super().__init__(parent)
         self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, False)
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self.setAccessibleName("首次课程引导遮罩")
+        self.setAccessibleDescription("使用 Tab 浏览操作，Enter 确认，Escape 跳过引导")
         self.setAutoFillBackground(False)
         self._steps: list[dict] = []
         self._current = 0
@@ -450,6 +441,7 @@ class OnboardingOverlay(QWidget):
         self._tooltip._next_btn.clicked.connect(self._on_next)
         self._tooltip.adjustSize()
         self._step_anim: QPropertyAnimation | None = None
+        self._previous_focus: QWidget | None = None
         self._reposition()
 
     def uses_source_ports(self) -> bool:
@@ -469,6 +461,11 @@ class OnboardingOverlay(QWidget):
 
     def showEvent(self, event):  # noqa: N802 - Qt override
         super().showEvent(event)
+        focus = QApplication.focusWidget()
+        if focus is not None and focus is not self and not self.isAncestorOf(focus):
+            self._previous_focus = focus
+        self.raise_()
+        self._focus_primary_control()
 
     def set_steps(self, steps: list[dict]) -> None:
         self._steps = steps
@@ -486,7 +483,6 @@ class OnboardingOverlay(QWidget):
             title=step.get("title", ""),
             desc=step.get("desc", ""),
             is_last=self._current == len(self._steps) - 1,
-            teacher_choice=bool(step.get("teacher_choice")),
         )
         self._tooltip.adjustSize()
         target_fn = step.get("target_fn")
@@ -505,7 +501,23 @@ class OnboardingOverlay(QWidget):
             self._target_rect = None
         self._reposition()
         self._animate_tooltip()
+        if self.isVisible():
+            self._focus_primary_control()
         self.update()
+
+    def _focus_primary_control(self) -> None:
+        self._tooltip._next_btn.setFocus(Qt.FocusReason.OtherFocusReason)
+
+    def keyPressEvent(self, event):  # noqa: N802 - Qt override
+        if event.key() == Qt.Key.Key_Escape:
+            self._on_skip()
+            event.accept()
+            return
+        if event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Space):
+            self._tooltip._next_btn.click()
+            event.accept()
+            return
+        super().keyPressEvent(event)
 
     def _reposition(self) -> None:
         parent = self.parent()
@@ -638,13 +650,6 @@ class OnboardingOverlay(QWidget):
         anim.start()
 
     def _on_next(self) -> None:
-        if self._steps and self._current < len(self._steps):
-            step = self._steps[self._current]
-            if step.get("teacher_choice") and self._config is not None:
-                self._config.set(
-                    "teacher_id",
-                    self._tooltip._teacher_selector.selected_teacher_id(),
-                )
         self._current += 1
         if self._current >= len(self._steps):
             self._finish()
@@ -658,4 +663,11 @@ class OnboardingOverlay(QWidget):
         mark_seen()
         self.finished.emit()
         self.hide()
+        previous_focus = self._previous_focus
+        if previous_focus is not None:
+            try:
+                if previous_focus.isVisible() and previous_focus.isEnabled():
+                    previous_focus.setFocus(Qt.FocusReason.OtherFocusReason)
+            except RuntimeError:
+                pass
         self.deleteLater()

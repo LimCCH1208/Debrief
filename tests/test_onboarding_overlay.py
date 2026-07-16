@@ -75,10 +75,7 @@ def test_onboarding_tooltip_uses_replay_route_progress(monkeypatch, tmp_path) ->
         assert "#0B0C0F" not in tooltip._next_btn.styleSheet()
         assert not hasattr(overlay, "set_animation_phase")
         assert not hasattr(tooltip, "set_animation_phase")
-        assert all(
-            button.minimumHeight() == 126
-            for button in tooltip._teacher_selector._buttons.values()
-        )
+        assert not hasattr(tooltip, "_teacher_selector")
 
         overlay._on_next()
         app.processEvents()
@@ -193,56 +190,46 @@ def test_onboarding_skip_uses_exit_command(monkeypatch, tmp_path) -> None:
         parent.close()
 
 
-def test_onboarding_teacher_choice_persists_before_route_steps(monkeypatch, tmp_path) -> None:
+def test_onboarding_traps_keyboard_focus_and_restores_it(monkeypatch, tmp_path) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     monkeypatch.setenv("APPDATA", str(tmp_path))
-    from PySide6.QtCore import QRect, Qt
-    from PySide6.QtGui import QFontMetrics
-    from PySide6.QtWidgets import QApplication, QWidget
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QApplication, QPushButton, QWidget
 
-    from debrief.data.config_store import ConfigManager
-    from debrief.ui.onboarding_overlay import OnboardingOverlay
+    from debrief.ui.onboarding_overlay import OnboardingOverlay, has_seen
 
     app = QApplication.instance() or QApplication([])
-    config = ConfigManager(tmp_path / "config.json")
     parent = QWidget()
-    parent.resize(900, 620)
-    overlay = OnboardingOverlay(parent, config=config)
-    overlay.set_steps(
-        [
-            {
-                "title": "选择主导师",
-                "desc": "选择教学方法",
-                "teacher_choice": True,
-                "target_fn": lambda: None,
-            },
-            {"title": "进入路线", "desc": "开始", "target_fn": lambda: None},
-        ]
-    )
+    parent.resize(640, 420)
+    underlying = QPushButton("底层课程节点", parent)
+    underlying.move(24, 24)
+    activated: list[bool] = []
+    underlying.clicked.connect(lambda: activated.append(True))
     parent.show()
+    underlying.setFocus()
+
+    overlay = OnboardingOverlay(parent)
+    overlay.set_steps([
+        {"title": "第一步", "desc": "进入路线", "target_fn": lambda: underlying},
+        {"title": "第二步", "desc": "开始复盘", "target_fn": lambda: underlying},
+    ])
     overlay.show()
     app.processEvents()
 
     try:
-        assert overlay._tooltip._teacher_selector.isVisible()
-        assert not overlay._tooltip._skip_btn.isVisible()
-        assert overlay._tooltip._next_btn.text() == "确认导师"
-        for button in overlay._tooltip._teacher_selector._buttons.values():
-            font = button.font()
-            font.setPointSize(12)
-            text_rect = QRect(0, 0, max(1, button.width() - 114), button.height() - 47)
-            bounds = QFontMetrics(font).boundingRect(
-                text_rect,
-                int(Qt.AlignmentFlag.AlignLeft | Qt.TextFlag.TextWordWrap),
-                f"{button.teacher.role}\n{button.teacher.teaching_style}",
-            )
-            assert button.height() >= 126
-            assert bounds.height() <= text_rect.height()
-        overlay._tooltip._teacher_selector.select("rowan")
-        overlay._on_next()
+        assert overlay.accessibleName() == "首次课程引导遮罩"
+        assert app.focusWidget() is overlay._tooltip._next_btn
+        QTest.keyClick(app.focusWidget(), Qt.Key.Key_Return)
         app.processEvents()
-        assert config.get("teacher_id") == "rowan"
-        assert not overlay._tooltip._teacher_selector.isVisible()
-        assert overlay._tooltip._skip_btn.isVisible()
+        assert overlay._current == 1
+        assert activated == []
+        assert app.focusWidget() is overlay._tooltip._next_btn
+
+        QTest.keyClick(app.focusWidget(), Qt.Key.Key_Escape)
+        app.processEvents()
+        assert has_seen()
+        assert activated == []
+        assert app.focusWidget() is underlying
     finally:
         parent.close()

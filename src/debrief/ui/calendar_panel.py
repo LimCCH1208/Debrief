@@ -1950,8 +1950,10 @@ class _RecentReplayLedger(QFrame):
         super().__init__(parent)
         self._rows: list[dict] = []
         self._hover_index = -1
+        self._focus_index = 0
         self._selected_day = ""
         self.setAccessibleName("近期复盘记录带")
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setMinimumHeight(148)
         self.setMaximumHeight(172)
         self.setMouseTracking(True)
@@ -1968,6 +1970,7 @@ class _RecentReplayLedger(QFrame):
         ]
         self._rows = sorted(active_rows, key=lambda row: str(row.get("d") or ""), reverse=True)[: self._MAX_ROWS]
         self._hover_index = -1
+        self._focus_index = min(self._focus_index, max(0, len(self._rows) - 1))
         if self._rows:
             dates = ", ".join(str(row.get("d") or "") for row in self._rows)
             self.setAccessibleDescription(f"最近 {len(self._rows)} 个复盘日: {dates}")
@@ -2012,6 +2015,36 @@ class _RecentReplayLedger(QFrame):
             self.update()
         super().leaveEvent(event)
 
+    def keyPressEvent(self, event) -> None:  # noqa: N802 - Qt override
+        if not self._rows:
+            super().keyPressEvent(event)
+            return
+        if event.key() in (Qt.Key.Key_Down, Qt.Key.Key_Right):
+            self._focus_index = min(len(self._rows) - 1, self._focus_index + 1)
+        elif event.key() in (Qt.Key.Key_Up, Qt.Key.Key_Left):
+            self._focus_index = max(0, self._focus_index - 1)
+        elif event.key() == Qt.Key.Key_Home:
+            self._focus_index = 0
+        elif event.key() == Qt.Key.Key_End:
+            self._focus_index = len(self._rows) - 1
+        elif event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Space):
+            self.day_clicked.emit(str(self._rows[self._focus_index].get("d") or ""))
+            event.accept()
+            return
+        else:
+            super().keyPressEvent(event)
+            return
+        self.update()
+        event.accept()
+
+    def focusInEvent(self, event) -> None:  # noqa: N802 - Qt override
+        super().focusInEvent(event)
+        self.update()
+
+    def focusOutEvent(self, event) -> None:  # noqa: N802 - Qt override
+        super().focusOutEvent(event)
+        self.update()
+
     def mouseReleaseEvent(self, event: QMouseEvent) -> None:  # noqa: N802 - Qt override
         if event.button() == Qt.MouseButton.LeftButton:
             index = self._row_at(event.position())
@@ -2053,11 +2086,12 @@ class _RecentReplayLedger(QFrame):
         for index, row in enumerate(self._rows):
             row_rect = self._row_rect(index).adjusted(12.0, 0.0, -12.0, 0.0)
             hovered = index == self._hover_index
-            if hovered:
+            keyboard_focused = self.hasFocus() and index == self._focus_index
+            if hovered or keyboard_focused:
                 painter.fillRect(row_rect, QColor(255, 255, 255, 4))
 
             line_y = row_rect.bottom() - 0.7
-            painter.setPen(QPen(QColor(255, 255, 255, 13 if hovered else 7), 0.5))
+            painter.setPen(QPen(QColor(255, 255, 255, 18 if keyboard_focused else 13 if hovered else 7), 0.5))
             painter.drawLine(QPointF(row_rect.left(), line_y), QPointF(row_rect.right(), line_y))
 
             day = str(row.get("d") or "")

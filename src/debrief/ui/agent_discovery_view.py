@@ -64,6 +64,19 @@ _NAMED_PROTOCOL_SIGNATURES = (
     | _WEB_PROTOCOL_SIGNATURES
 )
 
+
+class _ProjectMemoryList(QListWidget):
+    keyboard_activated = Signal(QListWidgetItem)
+
+    def keyPressEvent(self, event):  # noqa: N802 - Qt override
+        if event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Space):
+            item = self.currentItem()
+            if item is not None:
+                self.keyboard_activated.emit(item)
+                event.accept()
+                return
+        super().keyPressEvent(event)
+
 def _bundled_agent_icon_path(agent_id: str) -> Path | None:
     import sys
 
@@ -5792,7 +5805,7 @@ class AgentDiscoveryView(QWidget):
         self._section_label.hide()
 
         # 项目列表 (滚动)
-        self._project_list = QListWidget()
+        self._project_list = _ProjectMemoryList()
         self._project_list.setAccessibleName("其他项目记忆")
         self._project_list.setAccessibleDescription("当前 Agent 的其他可复盘项目")
         self._project_list.setSpacing(8)
@@ -5813,6 +5826,7 @@ class AgentDiscoveryView(QWidget):
         self._project_list.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         # 单击即进 (用户偏好: 选了 agent 后再点项目直接打开, 不要双击)
         self._project_list.itemClicked.connect(self._on_project_activated)
+        self._project_list.keyboard_activated.connect(self._on_project_activated)
         detail.addWidget(self._project_list)
         self._project_list.hide()
 
@@ -5932,7 +5946,7 @@ class AgentDiscoveryView(QWidget):
         self._section_label.show()
         self._project_list.show()
         self._project_list.setAccessibleDescription(
-            f"{a.name} 的其他 {len(other_projects)} 个可复盘项目; 单击进入课程闯关"
+            f"{a.name} 的其他 {len(other_projects)} 个可复盘项目; 单击或按 Enter 进入课程闯关"
         )
         for p in other_projects:
             idx = self._index_for(p)

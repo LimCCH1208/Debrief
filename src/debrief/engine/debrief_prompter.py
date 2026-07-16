@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from .teacher_profiles import teaching_voice_block
+from .teaching_policy import teaching_voice_block
 
 
 # Step 2e: 「成体系」教学骨架 — Python 12 章微课程, 给 LLM 当参考定位表
@@ -473,7 +473,7 @@ CURRICULUM_LESSON_DETAIL_PROMPT = """你是【debrief 复盘伙伴】, 给「从
    - 顺序固定为: 先说这关学完能做什么 → 用生活场景建立直觉 → 给出准确代码规则 → 用 3 个递进例子验证 → 回到用户自己的项目 → 用练习确认理解.
    - 用户在看到第一道题以前, 必须已经知道“这段代码在做什么、为什么这样写、运行后会发生什么、下次自己怎么判断”.
    - 生活类比只能搭桥, 不能代替代码规则; 术语只能在对应的人话解释之后出现.
-   - 不要求用户靠逐行点击拼出课程, 也不把关键解释藏在提示、答案或导师对话里.
+   - 不要求用户靠逐行点击拼出课程, 也不把关键解释藏在提示、答案或附加对话里.
 
 ★★ 1. **概念严格前推 — 看上面 `taught_so_far` 列表**:
    - 你写的所有 Python 代码 (课程复盘里的 + 例题里的), **只能用 `taught_so_far` + 本课新教的概念**, 不准超纲半步.
@@ -741,7 +741,6 @@ def build_messages(
     prior_messages: list[dict] | None = None,
     mode: str = "free",
     user_profile: dict | None = None,
-    teacher_id: str | None = None,
 ) -> list[dict]:
     """组装发给 LLM 的 messages 数组。
 
@@ -759,7 +758,7 @@ def build_messages(
         hb = NO_HISTORY_PLACEHOLDER
 
     tpl = SYSTEM_PROMPT_ANCHOR_TEMPLATE if mode == "anchor" else SYSTEM_PROMPT_TEMPLATE
-    system_content = teaching_voice_block(teacher_id, surface="代码复盘") + "\n\n" + tpl.format(
+    system_content = teaching_voice_block(surface="代码复盘") + "\n\n" + tpl.format(
         line=line,
         symbol=_pick_symbol(selected_line),
         file_path=file_path,
@@ -852,7 +851,6 @@ def build_inline_review_messages(
     paragraph_text: str,
     user_question: str,
     user_profile: dict | None = None,
-    teacher_id: str | None = None,
 ) -> list[dict]:
     """Step 2m: 拼 inline review 短复盘 messages.
 
@@ -872,7 +870,7 @@ def build_inline_review_messages(
     if not summary:
         summary = "(无内容)"
 
-    system_content = teaching_voice_block(teacher_id, surface="段落短复盘") + "\n\n" + INLINE_REVIEW_PROMPT.format(
+    system_content = teaching_voice_block(surface="段落短复盘") + "\n\n" + INLINE_REVIEW_PROMPT.format(
         lesson_title=lesson_title or "(未命名 lesson)",
         paragraph_text=(paragraph_text or "").strip() or "(空段)",
         lesson_content_summary=summary,

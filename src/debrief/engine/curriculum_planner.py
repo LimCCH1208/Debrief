@@ -1048,7 +1048,6 @@ async def generate_lesson_detail(
     lesson_id: str,
     user_profile: dict | None = None,
     progress: ProgressCallback | None = None,
-    teacher_id: str | None = None,
 ) -> LessonDetail | None:
     """LLM 调用 — 给定骨架, 生成 lesson 详情 (content_md + predict output 例题)."""
     spec = next((s for s in curriculum.skeleton if s.id == lesson_id), None)
@@ -1126,9 +1125,9 @@ async def generate_lesson_detail(
         pending_list=", ".join(pending[:10]) or "(无)",
     )
     # 把代码片段附加到 user message 末尾
-    from .teacher_profiles import teaching_voice_block
+    from .teaching_policy import teaching_voice_block
     user_msg = (
-        teaching_voice_block(teacher_id, surface="课程节点讲解")
+        teaching_voice_block(surface="课程节点讲解")
         + "\n\n"
         + prompt
         + "\n\n【lesson 涉及的真实代码片段】\n"
@@ -1314,7 +1313,6 @@ async def generate_retry_exercise(
     user_answer: str,
     grade_feedback: str,
     progress: ProgressCallback | None = None,
-    teacher_id: str | None = None,
     retry_level: int = 1,
 ) -> Exercise | None:
     """根据 lesson 内容 + 错题 + 用户答案, 出一道同 type 不同考点的新题.
@@ -1363,7 +1361,7 @@ async def generate_retry_exercise(
         ex_type=ex_type,
         taught_so_far_block=taught_so_far_block,
     )
-    from .teacher_profiles import teaching_voice_block
+    from .teaching_policy import teaching_voice_block
     level = max(1, int(retry_level))
     if level >= 4:
         support = (
@@ -1378,7 +1376,7 @@ async def generate_retry_exercise(
     else:
         support = "这是第一次再练。保持同型同难度，只更换考点和代码证据。"
     prompt = (
-        teaching_voice_block(teacher_id, surface="错题再练")
+        teaching_voice_block(surface="错题再练")
         + f"\n\n【低挫败支持档位 {level}】{support}\n\n"
         + prompt
     )
@@ -1496,7 +1494,6 @@ async def grade_exercise(
     exercise: Exercise,
     user_answer: str,
     progress: ProgressCallback | None = None,
-    teacher_id: str | None = None,
 ) -> tuple[str, str]:
     """返回 (grade, feedback). grade ∈ correct / partial / wrong. 失败 fallback 字符串比对."""
     # 先做最简字符串相等兜底, 之后用 LLM 精判
@@ -1510,8 +1507,8 @@ async def grade_exercise(
             title="本地判分已命中",
             message="答案与预期输出完全一致，不需要请求远程模型。",
         )
-        from .teacher_profiles import local_grade_feedback
-        return "correct", local_grade_feedback(teacher_id, "correct")
+        from .teaching_policy import local_grade_feedback
+        return "correct", local_grade_feedback("correct")
     # 中文 IME 标点检测: 如果用户答案归一化后跟期望相等 = 仅差在中文标点。
     # 真实 Python 代码里中文引号 / 中文逗号会 SyntaxError, 所以这里必须判 wrong 并教会原因。
     ua_norm = _normalize_cn_punct(ua)
@@ -1538,8 +1535,8 @@ async def grade_exercise(
         expected_output=ea,
         user_answer=ua,
     )
-    from .teacher_profiles import teaching_voice_block
-    prompt = teaching_voice_block(teacher_id, surface="练习判分反馈") + "\n\n" + prompt
+    from .teaching_policy import teaching_voice_block
+    prompt = teaching_voice_block(surface="练习判分反馈") + "\n\n" + prompt
     chunks: list[str] = []
     grade_model = _fast_model_for(router)
     display_model = model_display_name(grade_model)

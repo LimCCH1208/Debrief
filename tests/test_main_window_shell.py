@@ -465,7 +465,7 @@ def test_main_window_pages_expose_complete_accessible_route(monkeypatch, tmp_pat
         assert page_announcements == [
             expected_name for _show_route, expected_name in routes
         ]
-        assert any(message.startswith("Mira：") for message in announcements)
+        assert any("证据" in message for message in announcements)
     finally:
         window.close()
 
@@ -745,10 +745,8 @@ def test_main_window_refreshes_router_when_saved_model_link_changes(monkeypatch,
         assert refreshed[0].max_tokens == 8192
         assert refreshed[0].temperature == 0.35
 
-        cfg.set("teacher_id", "rowan", save=False)
-        app.processEvents()
-        assert window._chat_panel._teacher_identity.accessibleDescription() == "Rowan，代码教练"
-        assert window._curriculum_view._teacher_cue._teacher_id == "rowan"
+        assert window._chat_panel._review_identity.uses_evidence_engine_identity()
+        assert window._curriculum_view._learning_cue.accessibleName() == "debrief 教学提示"
         assert len(refreshed) == 1
     finally:
         window.close()

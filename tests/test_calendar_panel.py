@@ -222,6 +222,7 @@ def test_calendar_panel_updates_replay_signal(monkeypatch) -> None:
         assert panel._heatmap._phase == 0.37
         assert panel._heatmap.accessibleDescription() == "2 个活跃复盘日, 1 个已生成总结"
         assert panel._recent_ledger.accessibleName() == "近期复盘记录带"
+        assert panel._recent_ledger.focusPolicy() == Qt.FocusPolicy.StrongFocus
         assert panel._recent_ledger.uses_segment_endpoint_language()
         assert panel._recent_ledger.uses_pixel_dates()
         assert panel._recent_ledger.row_dates() == ["2026-07-03", "2026-07-02"]
@@ -232,6 +233,10 @@ def test_calendar_panel_updates_replay_signal(monkeypatch) -> None:
             pos=panel._recent_ledger._row_rect(0).center().toPoint(),
         )
         assert opened_days == ["2026-07-03"]
+        panel._recent_ledger.setFocus()
+        QTest.keyClick(panel._recent_ledger, Qt.Key.Key_Down)
+        QTest.keyClick(panel._recent_ledger, Qt.Key.Key_Return)
+        assert opened_days == ["2026-07-03", "2026-07-02"]
         assert panel._active_metric._value.text() == "2"
         assert not panel._empty_trail.isVisible()
         assert panel._trail_field.isVisible()
@@ -242,8 +247,8 @@ def test_calendar_panel_updates_replay_signal(monkeypatch) -> None:
         assert panel._day_focus.isVisible()
         assert panel._day_focus.accessibleName() == "当前复盘日摘要带"
         assert panel._day_focus.uses_evidence_backed_summary()
-        assert panel._day_focus._date.text() == "2026-07-03"
-        assert "30 条证据" in panel._day_focus._detail.text()
+        assert panel._day_focus._date.text() == "2026-07-02"
+        assert "8 条证据" in panel._day_focus._detail.text()
         assert "连续 0 天" not in panel._streak_label.text()
         assert panel._day_focus.geometry().top() - panel._heatmap.geometry().bottom() <= 20
         assert panel._insight.geometry().top() - panel._day_focus.geometry().bottom() <= 20

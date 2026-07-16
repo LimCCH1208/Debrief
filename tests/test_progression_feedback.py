@@ -18,7 +18,6 @@ def test_learning_checkpoint_feedback_uses_one_shot_motion(monkeypatch) -> None:
     widget = LearningCheckpointFeedback()
     widget.set_award(
         {
-            "teacher_id": "rowan",
             "event_type": "exercise_repaired",
             "xp": 15,
             "progress": {"total_xp": 135, "current_streak": 3},
@@ -29,7 +28,7 @@ def test_learning_checkpoint_feedback_uses_one_shot_motion(monkeypatch) -> None:
         assert not widget.uses_continuous_animation()
         assert widget._display_progress == 0.35
         assert widget.accessibleDescription() == (
-            "Rowan，修复完成，获得 15 XP，连续学习 3 天，总计 135 XP"
+            "修复完成，获得 15 XP，连续学习 3 天，总计 135 XP"
         )
     finally:
         widget.close()
@@ -57,7 +56,6 @@ def test_lesson_page_mounts_checkpoint_after_graded_exercise(monkeypatch) -> Non
     page.show_progress_award(
         0,
         {
-            "teacher_id": "mira",
             "event_type": "exercise_correct",
             "xp": 10,
             "progress": {"total_xp": 40, "current_streak": 2},
@@ -67,7 +65,7 @@ def test_lesson_page_mounts_checkpoint_after_graded_exercise(monkeypatch) -> Non
         panel = page._progression_feedback_widgets[0]
         assert isinstance(panel, LearningCheckpointFeedback)
         assert page._v.indexOf(panel) == page._v.indexOf(page._exercise_widgets[0]) + 1
-        assert "Mira，验证通过" in panel.accessibleDescription()
+        assert "验证通过" in panel.accessibleDescription()
     finally:
         page.close()
         app.processEvents()
@@ -84,7 +82,6 @@ def test_checkpoint_turns_repeated_miss_into_one_small_next_step(monkeypatch) ->
     widget = LearningCheckpointFeedback()
     widget.set_award(
         {
-            "teacher_id": "rowan",
             "event_type": "exercise_wrong",
             "xp": 0,
             "support_level": 2,

@@ -23,7 +23,7 @@ DEFAULT_ROUTE_INTERVAL_MS = 5000
 FULL_WORKFLOW_INTERVALS_SECONDS = {
     "workers": 180.0,
     "grade": 90.0,
-    "teacher": 90.0,
+    "signal": 90.0,
     "settings": 3600.0,
     "model": 3600.0,
 }
@@ -362,7 +362,7 @@ def _run_worker_roundtrip(
     curriculum = skeleton_results[0]
 
     lesson_results: list[object] = []
-    lesson = LessonDetailWorker(router, curriculum, "lesson_01", None, "mira")
+    lesson = LessonDetailWorker(router, curriculum, "lesson_01", None)
     lesson.progress.connect(progress_events.append)
     lesson.finished_ok.connect(lambda _lesson_id, detail: lesson_results.append(detail))
     lesson.finished_err.connect(lambda _lesson_id, error: failures.append(error))
@@ -373,7 +373,7 @@ def _run_worker_roundtrip(
     exercise = detail.exercises[0]
 
     grade_results: list[tuple[str, str]] = []
-    grade = GradeWorker(router, "lesson_01#0", exercise, "wrong answer", "mira")
+    grade = GradeWorker(router, "lesson_01#0", exercise, "wrong answer")
     grade.progress.connect(progress_events.append)
     grade.finished_ok.connect(
         lambda _lesson_key, result, feedback: grade_results.append((result, feedback))
@@ -392,7 +392,6 @@ def _run_worker_roundtrip(
         exercise,
         "wrong answer",
         grade_results[0][1],
-        "mira",
     )
     retry.progress.connect(progress_events.append)
     retry.finished_ok.connect(lambda _lesson_key, new_exercise: retry_results.append(new_exercise))
@@ -438,7 +437,7 @@ def run_soak(
     workflow_mode: str = "full",
 ) -> dict:
     if workflow_mode not in {
-        "full", "routes", "lesson", "grade", "teacher", "settings", "model", "workers",
+        "full", "routes", "lesson", "grade", "signal", "settings", "model", "workers",
     }:
         raise ValueError(f"unsupported workflow mode: {workflow_mode}")
     managed_env = (
@@ -488,7 +487,7 @@ def run_soak(
     uncaught: list[str] = []
     workflow_counts = {
         "lesson_feedback_cycles": 0,
-        "teacher_event_cycles": 0,
+        "learning_signal_cycles": 0,
         "settings_cycles": 0,
         "model_picker_cycles": 0,
         "worker_roundtrips": 0,
@@ -592,25 +591,25 @@ def run_soak(
                         full_next_due["grade"] = (
                             workflow_now + FULL_WORKFLOW_INTERVALS_SECONDS["grade"]
                         )
-                teacher_due = (
-                    workflow_mode in {"lesson", "teacher"}
+                signal_due = (
+                    workflow_mode in {"lesson", "signal"}
                     or (
                         workflow_mode == "full"
                         and (
-                            workflow_counts["teacher_event_cycles"] < 2
-                            or workflow_now >= full_next_due["teacher"]
+                            workflow_counts["learning_signal_cycles"] < 2
+                            or workflow_now >= full_next_due["signal"]
                         )
                     )
                 )
-                if teacher_due:
-                    grade = "wrong" if workflow_counts["teacher_event_cycles"] % 2 == 0 else "correct"
-                    window._curriculum_view.show_teacher_event(
+                if signal_due:
+                    grade = "wrong" if workflow_counts["learning_signal_cycles"] % 2 == 0 else "correct"
+                    window._curriculum_view.show_learning_event(
                         "answer_wrong" if grade == "wrong" else "answer_correct"
                     )
-                    workflow_counts["teacher_event_cycles"] += 1
+                    workflow_counts["learning_signal_cycles"] += 1
                     if workflow_mode == "full":
-                        full_next_due["teacher"] = (
-                            workflow_now + FULL_WORKFLOW_INTERVALS_SECONDS["teacher"]
+                        full_next_due["signal"] = (
+                            workflow_now + FULL_WORKFLOW_INTERVALS_SECONDS["signal"]
                         )
 
                 def reject_active_modal() -> None:
@@ -756,7 +755,7 @@ def main() -> int:
     parser.add_argument("--max-widget-growth", type=int, default=96)
     parser.add_argument(
         "--workflow",
-        choices=("full", "routes", "lesson", "grade", "teacher", "settings", "model", "workers"),
+        choices=("full", "routes", "lesson", "grade", "signal", "settings", "model", "workers"),
         default="full",
     )
     parser.add_argument("--data-dir", type=Path)
