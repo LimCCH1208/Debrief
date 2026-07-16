@@ -747,8 +747,15 @@ class AppNavigationRail(QFrame):
         self._strip.set_current(key)
 
     def set_project_context(self, name: str | None) -> None:
-        self._context_label.setText(name or "项目复盘")
-        has_project = bool(name)
+        project_name = str(name or "").strip()
+        has_project = bool(project_name)
+        display_name = "当前项目" if project_name.casefold() == "debrief" else project_name
+        self._context_label.setText(display_name or "项目复盘")
+        self._context_label.setToolTip(project_name if has_project else "")
+        context = f"当前项目: {project_name}; " if has_project else ""
+        self.setAccessibleDescription(
+            context + "底部透明图标导航: 项目记忆、课程闯关、代码证据、概念账本和复盘轨迹"
+        )
         for key, button in self._buttons.items():
             button.setEnabled(key == "agent" or has_project)
             button.setCursor(

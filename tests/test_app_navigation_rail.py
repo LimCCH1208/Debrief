@@ -154,6 +154,28 @@ def test_app_navigation_rail_supports_arrow_key_navigation(monkeypatch) -> None:
         rail.close()
 
 
+def test_app_navigation_rail_does_not_repeat_the_product_name_as_project_context(
+    monkeypatch,
+) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.app_navigation_rail import AppNavigationRail
+
+    app = QApplication.instance() or QApplication([])
+    rail = AppNavigationRail()
+    rail.set_project_context(" debrief ")
+    app.processEvents()
+
+    try:
+        assert rail._context_label.text() == "当前项目"
+        assert rail._context_label.toolTip() == "debrief"
+        assert "当前项目: debrief" in rail.accessibleDescription()
+        assert all(button.isEnabled() for button in rail._buttons.values())
+    finally:
+        rail.close()
+
+
 def test_app_navigation_rail_exposes_visible_ax_items_in_route_order(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtGui import QAccessible
