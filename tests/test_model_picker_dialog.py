@@ -107,9 +107,13 @@ def test_model_picker_exposes_provider_aware_selection_page(monkeypatch) -> None
 
 def test_model_picker_applies_live_catalog_and_filters_models(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtCore import Qt
+    from PySide6.QtGui import QFont, QFontMetrics
     from PySide6.QtWidgets import QApplication
 
     app = QApplication.instance() or QApplication([])
+    previous_font = app.font()
+    app.setFont(QFont("PingFang SC", 10))
     dialog = ModelPickerDialog(
         {
             "provider": "relay",
@@ -131,6 +135,11 @@ def test_model_picker_applies_live_catalog_and_filters_models(monkeypatch) -> No
             "nodes": ["complete", "complete", "complete"],
         }
         assert dialog._manual_model.text() == "openai/gpt-5-mini"
+        assert dialog._model_list.wordWrap()
+        assert dialog._model_list.textElideMode() == Qt.TextElideMode.ElideNone
+        first_item = dialog._model_list.item(0)
+        assert "\n" in first_item.text()
+        assert first_item.sizeHint().height() >= QFontMetrics(dialog._model_list.font()).lineSpacing() * 2 + 16
 
         dialog._search.setText("claude")
         app.processEvents()
@@ -148,6 +157,7 @@ def test_model_picker_applies_live_catalog_and_filters_models(monkeypatch) -> No
         }
     finally:
         dialog.close()
+        app.setFont(previous_font)
 
 
 def test_model_picker_sets_official_endpoint_and_routes_manual_model(monkeypatch) -> None:

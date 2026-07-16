@@ -5,6 +5,7 @@ Run with ``QT_QPA_PLATFORM=offscreen .venv/bin/python tools/render_ui_scenes.py`
 from __future__ import annotations
 
 import os
+import platform
 import subprocess
 import sys
 from pathlib import Path
@@ -17,7 +18,7 @@ os.environ.setdefault("APPDATA", str(_AUDIT_RUNTIME))
 os.environ.setdefault("DEBRIEF_DATA_DIR", str(_AUDIT_RUNTIME / "app-data"))
 
 from PySide6.QtCore import QEvent, Qt
-from PySide6.QtGui import QColor, QPixmap
+from PySide6.QtGui import QColor, QFont, QPixmap
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QWidget
 
@@ -398,6 +399,8 @@ def main() -> None:
     onboarding_flag.write_text('{"curriculum_v1": true}', encoding="utf-8")
     app = QApplication.instance() or QApplication([])
     app.setQuitOnLastWindowClosed(False)
+    family = "PingFang SC" if platform.system().lower() == "darwin" else "Microsoft YaHei UI"
+    app.setFont(QFont(family, 10))
     if os.environ.get("DEBRIEF_AUDIT_EXPLANATION") == "1":
         expansion = ExplanationField()
         expansion._on_clicked("principle")

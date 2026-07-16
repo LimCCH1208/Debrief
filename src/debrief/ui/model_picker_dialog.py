@@ -358,8 +358,11 @@ class ModelPickerDialog(QDialog):
         self._model_list.setAccessibleDescription("连接服务后，这里会显示可用模型")
         self._model_list.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._model_list.setSpacing(0)
+        self._model_list.setWordWrap(True)
+        self._model_list.setTextElideMode(Qt.TextElideMode.ElideNone)
         self._model_list.setStyleSheet(
-            f"QListWidget {{ color: {theme.FG}; background: transparent; border: none; outline: none; }}"
+            f"QListWidget {{ color: {theme.FG}; background: transparent; border: none; "
+            "outline: none; font-size: 12px; }}"
             f"QListWidget::item {{ border-bottom: 1px solid {theme.BORDER}; padding: 10px 4px; }}"
             f"QListWidget::item:selected {{ color: {theme.FG}; background: {theme.BG_HOVER}; "
             f"border-bottom-color: {theme.FOCUS_RING}; }}"
@@ -548,7 +551,7 @@ class ModelPickerDialog(QDialog):
             item = QListWidgetItem(f"{model.display_name}\n{metadata}")
             item.setData(Qt.ItemDataRole.UserRole, model.routing_model)
             item.setData(Qt.ItemDataRole.UserRole + 1, asdict(model))
-            item.setSizeHint(QSize(0, 54))
+            item.setSizeHint(QSize(0, 58))
             self._model_list.addItem(item)
         self._sync_model_list_focus()
         self._filter_models(self._search.text())
