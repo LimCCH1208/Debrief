@@ -23,6 +23,11 @@ if TYPE_CHECKING:
     from ..data.db import DB
 
 
+def _snapshot_task_router(router):
+    snapshot = getattr(router, "snapshot", None)
+    return snapshot() if callable(snapshot) else router
+
+
 class AgentScanWorker(QThread):
     """Prepare agent icons and discover local projects without blocking first paint."""
     finished_ok = Signal(list)
@@ -128,7 +133,7 @@ class TaglineWorker(AsyncWorker):
 
     def __init__(self, router: "LLMRouter", paths: list[str]):
         super().__init__()
-        self._router = router
+        self._router = _snapshot_task_router(router)
         self._paths = paths
 
     async def _work(self) -> None:
@@ -157,7 +162,7 @@ class DebtWorker(AsyncWorker):
 
     def __init__(self, router: "LLMRouter", concepts: list[dict], project_name: str):
         super().__init__()
-        self._router = router
+        self._router = _snapshot_task_router(router)
         self._concepts = concepts
         self._project_name = project_name
 
@@ -184,7 +189,7 @@ class CurriculumSkeletonWorker(AsyncWorker):
                  cross_mastered: list[str] | None = None,
                  cross_learning: list[str] | None = None):
         super().__init__()
-        self._router = router
+        self._router = _snapshot_task_router(router)
         self._project_id = project_id
         self._project_path = project_path
         self._concepts = concepts
@@ -222,7 +227,7 @@ class LessonDetailWorker(AsyncWorker):
 
     def __init__(self, router, curriculum, lesson_id: str, user_profile: dict | None):
         super().__init__()
-        self._router = router
+        self._router = _snapshot_task_router(router)
         self._curr = curriculum
         self._lesson_id = lesson_id
         self._profile = user_profile
@@ -257,7 +262,7 @@ class GradeWorker(AsyncWorker):
 
     def __init__(self, router, lesson_id: str, exercise, user_answer: str):
         super().__init__()
-        self._router = router
+        self._router = _snapshot_task_router(router)
         self._lesson_id = lesson_id
         self._exercise = exercise
         self._answer = user_answer
@@ -293,7 +298,7 @@ class ExerciseRetryWorker(AsyncWorker):
                  lesson_id: str, old_exercise, user_answer: str, grade_feedback: str,
                  retry_level: int = 1):
         super().__init__()
-        self._router = router
+        self._router = _snapshot_task_router(router)
         self._lesson_key = lesson_key
         self._curr = curriculum
         self._lesson_id = lesson_id
@@ -331,7 +336,7 @@ class DailySummaryWorker(AsyncWorker):
 
     def __init__(self, router: "LLMRouter", date_str: str, day_messages: list[dict]):
         super().__init__()
-        self._router = router
+        self._router = _snapshot_task_router(router)
         self._date = date_str
         self._msgs = day_messages
 

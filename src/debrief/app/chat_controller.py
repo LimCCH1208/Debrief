@@ -20,6 +20,11 @@ if TYPE_CHECKING:
     from ..ui.main_window import MainWindow
 
 
+def _snapshot_task_router(router):
+    snapshot = getattr(router, "snapshot", None)
+    return snapshot() if callable(snapshot) else router
+
+
 class ChatController:
     """处理: code panel 行选中 / chat panel 流式提问 / concept 状态升级 / 概念点击."""
 
@@ -152,7 +157,7 @@ class ChatController:
         # 告诉 chat_panel 这次流式属于哪种模式 (anchor 流完会插 3 按钮卡片)
         mw._chat_panel.set_stream_mode(mode)
 
-        router = mw._router
+        router = _snapshot_task_router(mw._router)
 
         def build_stream(retry_callback):
             return router.ask_with_messages(messages, retry_callback=retry_callback)
@@ -196,7 +201,7 @@ class ChatController:
             user_profile=profile,
         )
 
-        router = mw._router
+        router = _snapshot_task_router(mw._router)
 
         def build_stream(retry_callback):
             return router.ask_with_messages(messages, retry_callback=retry_callback)

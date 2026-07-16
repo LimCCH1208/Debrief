@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from types import ModuleType
 from typing import AsyncIterator, Callable
 
@@ -135,6 +135,10 @@ class LLMRouter:
     def update_config(self, new_config: LLMConfig) -> None:
         logger.info("LLMRouter 配置切换: model={} → {}", self.config.model, new_config.model)
         self.config = new_config
+
+    def snapshot(self) -> "LLMRouter":
+        """Freeze provider credentials and model selection for one background task."""
+        return LLMRouter(replace(self.config))
 
     async def ask_with_messages(
         self,

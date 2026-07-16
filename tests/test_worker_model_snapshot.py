@@ -1,0 +1,139 @@
+from __future__ import annotations
+
+import asyncio
+from types import SimpleNamespace
+
+from debrief.app.chat_controller import (
+    ChatController,
+    _snapshot_task_router as snapshot_chat_router,
+)
+from debrief.app.workers import (
+    CurriculumSkeletonWorker,
+    DailySummaryWorker,
+    DebtWorker,
+    ExerciseRetryWorker,
+    GradeWorker,
+    LessonDetailWorker,
+    TaglineWorker,
+)
+from debrief.core.llm_router import LLMConfig, LLMRouter
+
+
+def test_model_tasks_freeze_provider_configuration_at_construction() -> None:
+    router = LLMRouter(LLMConfig(
+        model="openai/original-model",
+        api_key="original-key",
+        api_base="https://relay.example/v1",
+        max_tokens=4096,
+        temperature=0.2,
+    ))
+    workers = [
+        TaglineWorker(router, []),
+        DebtWorker(router, [], "project"),
+        CurriculumSkeletonWorker(router, 1, "/project", [], None),
+        LessonDetailWorker(router, None, "lesson-1", None),
+        GradeWorker(router, "lesson-1#0", object(), "answer"),
+        ExerciseRetryWorker(
+            router,
+            "lesson-1#0",
+            None,
+            "lesson-1",
+            object(),
+            "answer",
+            "feedback",
+        ),
+        DailySummaryWorker(router, "2026-07-17", []),
+    ]
+    chat_router = snapshot_chat_router(router)
+
+    router.update_config(LLMConfig(
+        model="anthropic/new-model",
+        api_key="new-key",
+        api_base="https://api.anthropic.com",
+    ))
+
+    task_routers = [worker._router for worker in workers] + [chat_router]
+    assert all(item is not router for item in task_routers)
+    assert all(item.config.model == "openai/original-model" for item in task_routers)
+    assert all(item.config.api_key == "original-key" for item in task_routers)
+    assert all(item.config.api_base == "https://relay.example/v1" for item in task_routers)
+    assert all(item.config.max_tokens == 4096 for item in task_routers)
+    assert all(item.config.temperature == 0.2 for item in task_routers)
+
+
+def test_router_snapshot_has_an_independent_config_object() -> None:
+    router = LLMRouter(LLMConfig(model="openai/selected", api_key="secret"))
+    snapshot = router.snapshot()
+
+    assert snapshot is not router
+    assert snapshot.config is not router.config
+    router.config.model = "openai/changed"
+    router.config.api_key = "changed-secret"
+
+    assert snapshot.config.model == "openai/selected"
+    assert snapshot.config.api_key == "secret"
+
+
+def test_chat_stream_keeps_the_model_selected_when_the_stream_was_created(
+    monkeypatch,
+) -> None:
+    captured_request: dict = {}
+
+    async def fake_completion(**kwargs):
+        captured_request.update(kwargs)
+
+        async def chunks():
+            yield SimpleNamespace(
+                choices=[SimpleNamespace(delta=SimpleNamespace(content="完成"))]
+            )
+
+        return chunks()
+
+    monkeypatch.setattr(
+        "debrief.core.llm_router._get_litellm",
+        lambda: SimpleNamespace(acompletion=fake_completion),
+    )
+
+    class _ChatPanel:
+        def set_stream_mode(self, mode: str) -> None:
+            self.mode = mode
+
+        def start_stream(self, builder, *, model: str) -> None:
+            self.builder = builder
+            self.model = model
+
+    router = LLMRouter(LLMConfig(
+        model="openai/original-model",
+        api_key="original-key",
+        api_base="https://relay.example/v1",
+    ))
+    chat_panel = _ChatPanel()
+    mw = SimpleNamespace(
+        _current_ctx=SimpleNamespace(file_rel="app.py", line=1, line_text="value = 1"),
+        _chat_panel=chat_panel,
+        _code_panel=SimpleNamespace(current_file_lines=lambda: ["value = 1"]),
+        _db=SimpleNamespace(),
+        _project_id=None,
+        _current_session_id=None,
+        _concepts=[],
+        _cfg={"api_key": "original-key"},
+        _router=router,
+    )
+
+    ChatController(mw).send_to_llm("这一行做什么？")
+    router.update_config(LLMConfig(
+        model="anthropic/new-model",
+        api_key="new-key",
+        api_base="https://api.anthropic.com",
+    ))
+
+    async def consume() -> None:
+        async for _ in chat_panel.builder(None):
+            pass
+
+    asyncio.run(consume())
+
+    assert chat_panel.model == "openai/original-model"
+    assert captured_request["model"] == "openai/original-model"
+    assert captured_request["api_key"] == "original-key"
+    assert captured_request["api_base"] == "https://relay.example/v1"
