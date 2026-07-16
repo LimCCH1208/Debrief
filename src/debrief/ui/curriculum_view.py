@@ -2778,6 +2778,7 @@ class _LessonRepairRoute(QFrame):
     """Source-line recovery route for lesson generation failures."""
 
     retry_requested = Signal()
+    model_setup_requested = Signal()
 
     def __init__(self, lesson_title: str, reason: str, parent=None):
         super().__init__(parent)
@@ -2859,6 +2860,11 @@ class _LessonRepairRoute(QFrame):
         self._retry_btn.setToolTip("只重新生成当前节点，保留左侧复盘路线")
         self._retry_btn.clicked.connect(self.retry_requested.emit)
         actions.addWidget(self._retry_btn, 0)
+        self._model_btn = _LessonRetryCommandButton("更换复盘模型")
+        self._model_btn.setAccessibleName("更换复盘模型后继续当前节点")
+        self._model_btn.setToolTip("保留当前课程地图和项目证据，只更换生成模型")
+        self._model_btn.clicked.connect(self.model_setup_requested.emit)
+        actions.addWidget(self._model_btn, 0)
         hint = QLabel("保持当前位置")
         hint.setStyleSheet(
             f"color: {theme.FG_FAINT}; background: transparent; font-size: 11px;"
@@ -3386,12 +3392,14 @@ class CurriculumView(QWidget):
 
     def show_lesson_error(self, lesson_id: str, msg: str) -> None:
         """单 lesson 失败 — 保留 sidebar, 只在主区显示恢复源线。"""
+        self._model_setup_required = True
         self._lesson_page._clear()
         v = self._lesson_page._v
         spec = self._find_spec(lesson_id)
         title = spec.title if spec else f"复盘节点 {lesson_id}"
         route = _LessonRepairRoute(title, msg)
         route.retry_requested.connect(lambda: self.lesson_open_requested.emit(lesson_id))
+        route.model_setup_requested.connect(self.model_setup_requested.emit)
         self._lesson_error_route = route
         v.addWidget(route, 0, Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignHCenter)
         v.addStretch(1)

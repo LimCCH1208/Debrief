@@ -657,6 +657,39 @@ def test_uncached_lesson_model_recovery_keeps_course_map(monkeypatch) -> None:
         view.close()
 
 
+def test_lesson_generation_failure_offers_retry_and_model_recovery(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.curriculum_view import CurriculumView, _LessonRepairRoute
+
+    app = QApplication.instance() or QApplication([])
+    view = CurriculumView()
+    curriculum = _sample_curriculum()
+    view.set_curriculum(curriculum)
+    retry: list[str] = []
+    model: list[bool] = []
+    view.lesson_open_requested.connect(retry.append)
+    view.model_setup_requested.connect(lambda: model.append(True))
+
+    view.show_lesson_error("l2", "401 invalid API key")
+    view.show()
+    app.processEvents()
+
+    try:
+        route = view._lesson_error_route
+        assert isinstance(route, _LessonRepairRoute)
+        assert view.needs_model_setup()
+        assert route._retry_btn.text() == "重新生成当前节点"
+        assert route._model_btn.text() == "更换复盘模型"
+        route._retry_btn.click()
+        route._model_btn.click()
+        assert retry == ["l2"]
+        assert model == [True]
+    finally:
+        view.close()
+
+
 def test_curriculum_sidebar_state_fields(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication

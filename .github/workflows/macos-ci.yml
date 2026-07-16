@@ -61,6 +61,9 @@ jobs:
       - name: Verify packaged exercise sandbox
         run: dist/debrief.app/Contents/MacOS/debrief --exercise-sandbox-smoke
 
+      - name: Verify packaged course quest
+        run: dist/debrief.app/Contents/MacOS/debrief --quest-flow-smoke
+
       - name: Archive QA app
         id: archive
         shell: bash

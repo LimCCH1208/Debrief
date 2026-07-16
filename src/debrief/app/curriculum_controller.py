@@ -145,12 +145,17 @@ class CurriculumController:
             return
         support_level = 0
         restored_state = ""
+        interrupted_grade_key: str | None = None
         if self._mw._db is not None and self._mw._project_id is not None:
             try:
                 row = self._mw._db.get_learning_node_state(self._mw._project_id, lesson_id)
                 restored_state = str(row.get("state") or "") if row else ""
                 if restored_state == "repairing":
                     support_level = max(0, int(row.get("support_level") or 0))
+                elif restored_state == "validating":
+                    support_level = max(0, int(row.get("support_level") or 0))
+                    checkpoint_index = max(1, int(row.get("checkpoint_index") or 1))
+                    interrupted_grade_key = f"{lesson_id}#{checkpoint_index - 1}"
             except Exception:
                 logger.exception("恢复关卡支持档位失败, 从 0 开始")
         self._retry_count[lesson_id] = support_level
@@ -160,6 +165,18 @@ class CurriculumController:
         ) if self._mw._curriculum else None
         if spec is not None and spec.status == "completed" and restored_state != "review_due":
             restored_state = "archived"
+        elif interrupted_grade_key is not None:
+            self._persist_game_state(
+                interrupted_grade_key,
+                "predicting",
+                support_level=support_level,
+                checkpoint_index=int(interrupted_grade_key.rsplit("#", 1)[1]) + 1,
+            )
+            self._mark_interrupted_quest_run(
+                lesson_id,
+                checkpoint_index=int(interrupted_grade_key.rsplit("#", 1)[1]) + 1,
+            )
+            restored_state = "predicting"
         elif restored_state not in {"repairing", "archived", "review_due"}:
             self._persist_game_state(lesson_id, "observing", support_level=support_level)
         if restored_state == "review_due":
@@ -169,9 +186,34 @@ class CurriculumController:
         else:
             self._show_learning_event("lesson_opened", support_level=support_level)
         self.kick_lesson_detail(lesson_id, prefetch=False)
+        if interrupted_grade_key is not None:
+            mw_view = self._mw._curriculum_view
+            if hasattr(mw_view, "show_grade_failed"):
+                mw_view.show_grade_failed(
+                    interrupted_grade_key,
+                    "上次判分因应用退出而中断。答案已经保留，请重新判分。",
+                )
         if restored_state == "repairing":
             self._resume_pending_repair(lesson_id)
         self.prefetch_ahead(lesson_id, count=1)
+
+    def _mark_interrupted_quest_run(self, lesson_id: str, *, checkpoint_index: int) -> None:
+        mw = self._mw
+        if mw._db is None or mw._project_id is None:
+            return
+        try:
+            current = mw._db.get_learning_quest_run(mw._project_id, lesson_id) or {}
+            mw._db.upsert_learning_quest_run(
+                project_id=mw._project_id,
+                lesson_id=lesson_id,
+                beat="grading_interrupted",
+                checkpoint_index=checkpoint_index,
+                correct_chain=int(current.get("correct_chain") or 0),
+                best_chain=int(current.get("best_chain") or 0),
+                mistakes=int(current.get("mistakes") or 0),
+            )
+        except Exception:
+            logger.exception("恢复中断判分会话失败, 保留可重新提交状态")
 
     def _resume_pending_repair(self, lesson_id: str) -> None:
         mw = self._mw
@@ -317,6 +359,7 @@ class CurriculumController:
                 lesson_id, mw._current_lesson_id, err,
             )
             return
+        self._pending_model_lesson_id = lesson_id
         mw._curriculum_view.show_lesson_error(lesson_id, err)
 
     # ===================== 例题判分 =====================

@@ -17,6 +17,7 @@ class _DummyCurriculumView:
         self.learning_events: list[tuple[str, str]] = []
         self.quest_feedback: list[tuple[str, int, int, bool]] = []
         self.model_required: list[tuple[str, str]] = []
+        self.lesson_errors: list[tuple[str, str]] = []
 
     def apply_grade(self, lesson_id: str, grade: str, feedback: str) -> None:
         self.applied.append((lesson_id, grade, feedback))
@@ -71,6 +72,9 @@ class _DummyCurriculumView:
 
     def show_lesson_model_required(self, lesson_id: str, message: str) -> None:
         self.model_required.append((lesson_id, message))
+
+    def show_lesson_error(self, lesson_id: str, message: str) -> None:
+        self.lesson_errors.append((lesson_id, message))
 
     def refresh_lesson(self, lesson_id: str) -> None:
         pass
@@ -509,6 +513,72 @@ def test_grade_transport_error_is_retryable_and_not_recorded_as_wrong() -> None:
             "判分暂未完成：timeout。当前答案已经保留，可以重新判分。",
         )
     ]
+
+
+def test_lesson_generation_error_can_resume_after_changing_model() -> None:
+    from debrief.app.curriculum_controller import CurriculumController
+
+    mw = _DummyMainWindow(home_widget=None)
+    controller = CurriculumController(mw)
+
+    controller.on_lesson_detail_err("lesson-1", "401 invalid API key")
+
+    assert controller._pending_model_lesson_id == "lesson-1"
+    assert mw._curriculum_view.lesson_errors == [("lesson-1", "401 invalid API key")]
+
+
+def test_interrupted_grade_restores_answer_as_retryable(tmp_path) -> None:
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.data.db import DB
+    from debrief.engine.curriculum_planner import Curriculum, Exercise, LessonDetail, LessonSpec
+
+    db = DB(tmp_path / "debrief.sqlite3")
+    mw = _DummyMainWindow(home_widget=None)
+    mw._db = db
+    mw._project_id = db.upsert_project(str(tmp_path / "project"), "project")
+    mw._curriculum = Curriculum(
+        project_id=mw._project_id,
+        project_path=str(tmp_path / "project"),
+        generated_at="2026-07-16T00:00:00",
+        skeleton=[LessonSpec(id="lesson-1", title="异步入口")],
+        details={
+            "lesson-1": LessonDetail(
+                exercises=[Exercise(user_answer="B")],
+            )
+        },
+    )
+    db.upsert_learning_node_state(
+        project_id=mw._project_id,
+        lesson_id="lesson-1",
+        part=1,
+        state="validating",
+        checkpoint_index=1,
+        micro_goal="正在验证答案",
+    )
+    db.upsert_learning_quest_run(
+        project_id=mw._project_id,
+        lesson_id="lesson-1",
+        beat="validating",
+        checkpoint_index=1,
+    )
+    controller = CurriculumController(mw)
+    controller.kick_lesson_detail = lambda *args, **kwargs: None
+    controller.prefetch_ahead = lambda *args, **kwargs: None
+    try:
+        controller.on_lesson_open_requested("lesson-1")
+
+        state = db.get_learning_node_state(mw._project_id, "lesson-1")
+        run = db.get_learning_quest_run(mw._project_id, "lesson-1")
+        assert state is not None and state["state"] == "predicting"
+        assert run is not None and run["beat"] == "grading_interrupted"
+        assert mw._curriculum_view.grade_failures == [
+            (
+                "lesson-1#0",
+                "上次判分因应用退出而中断。答案已经保留，请重新判分。",
+            )
+        ]
+    finally:
+        db.close()
 
 
 def test_pending_repair_is_resumed_but_existing_unanswered_repair_is_not_duplicated() -> None:

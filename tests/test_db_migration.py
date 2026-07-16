@@ -4,6 +4,8 @@ import os
 from pathlib import Path
 import sqlite3
 import stat
+import subprocess
+import sys
 
 import pytest
 
@@ -125,4 +127,52 @@ def test_failed_schema_upgrade_stops_startup_and_preserves_legacy_database(
         original.close()
     assert retained == ("asyncio", 3)
     assert partial_table is None
+    assert (tmp_path / "debrief.db.pre-v3.bak").is_file()
+
+
+@pytest.mark.skipif(os.name == "nt", reason="SIGKILL recovery is a POSIX lifecycle test")
+def test_migration_transaction_recovers_after_process_is_killed(tmp_path) -> None:
+    from debrief.data.db import DB
+
+    path = tmp_path / "debrief.db"
+    _create_legacy_database(path)
+    child = subprocess.Popen(
+        [
+            sys.executable,
+            "-c",
+            (
+                "import sqlite3,sys,time; "
+                "db=sqlite3.connect(sys.argv[1], isolation_level=None); "
+                "db.execute('BEGIN IMMEDIATE'); "
+                "db.execute('ALTER TABLE user_knowledge ADD COLUMN interrupted TEXT'); "
+                "print('migration-open', flush=True); time.sleep(30)"
+            ),
+            str(path),
+        ],
+        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+    )
+    assert child.stdout is not None
+    assert child.stdout.readline().strip() == "migration-open"
+    child.kill()
+    child.wait(timeout=5)
+
+    database = DB(path)
+    try:
+        columns = {
+            str(row[1])
+            for row in database._conn.execute("PRAGMA table_info(user_knowledge)").fetchall()
+        }
+        retained = database._conn.execute(
+            "SELECT concept_name, sessions_count FROM user_knowledge"
+        ).fetchone()
+        integrity = database._conn.execute("PRAGMA integrity_check").fetchone()[0]
+    finally:
+        database.close()
+
+    assert "interrupted" not in columns
+    assert "mastery_level" in columns
+    assert tuple(retained) == ("asyncio", 3)
+    assert integrity == "ok"
     assert (tmp_path / "debrief.db.pre-v3.bak").is_file()

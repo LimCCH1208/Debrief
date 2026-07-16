@@ -75,6 +75,9 @@ codesign -d --entitlements :- "$APP" 2>&1 | grep -F "com.apple.security.get-task
   && fail "release app must not include get-task-allow"
 "$APP/Contents/MacOS/debrief" --exercise-sandbox-smoke \
   || fail "packaged exercise sandbox smoke failed"
+QT_QPA_PLATFORM=offscreen \
+"$APP/Contents/MacOS/debrief" --quest-flow-smoke \
+  || fail "packaged course quest smoke failed"
 
 mkdir -p "$RELEASE_DIR"
 rm -rf "$STAGING_DIR"
