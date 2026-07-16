@@ -20,16 +20,16 @@ from pathlib import Path
 from loguru import logger
 
 from ..core.llm_router import LLMRouter
-from .project_scanner import is_safe_project_file
+from .project_scanner import (
+    is_ignored_project_directory_name,
+    is_safe_project_file,
+)
 
 
 _CACHE_SCHEMA = 2
 _MAX_README_LINES = 60
 _MAX_TREE_ENTRIES = 25
 _MAX_FILE_BYTES = 6000  # 单文件读取上限
-_SKIP_DIRS = {"node_modules", "__pycache__", "build", "dist", ".venv", "venv", ".git"}
-
-
 def _appdata() -> Path:
     override = os.environ.get("DEBRIEF_DATA_DIR")
     if override:
@@ -114,7 +114,7 @@ def _iter_visible_children(path: Path) -> list[Path]:
         for c in sorted(path.iterdir(), key=lambda x: x.name.lower()):
             if c.name.startswith(".") and c.name not in {".env.example", ".github"}:
                 continue
-            if c.name in _SKIP_DIRS:
+            if c.is_dir() and is_ignored_project_directory_name(c.name):
                 continue
             children.append(c)
             if len(children) >= _MAX_TREE_ENTRIES:

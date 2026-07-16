@@ -1,7 +1,6 @@
 """代码阅读器：文件树 + Pygments 高亮的只读代码区。"""
 from __future__ import annotations
 
-import ast
 import math
 from pathlib import Path
 
@@ -17,9 +16,17 @@ from PySide6.QtWidgets import (
 )
 
 from pygments import lex
-from pygments.lexers import PythonLexer
+from pygments.lexers import get_lexer_for_filename
+from pygments.lexers.special import TextLexer
 from pygments.token import Token
+from pygments.util import ClassNotFound
 
+from ..engine import concept_extractor
+from ..engine.project_scanner import (
+    first_code_file,
+    is_ignored_project_directory_name,
+    is_programming_project_file,
+)
 from . import theme
 from .agent_discovery_view import _PixelLabel
 from .visual_helpers import (
@@ -138,21 +145,15 @@ def _paint_indent_guides(editor: QPlainTextEdit, painter: QPainter, clip: QRectF
     painter.restore()
 
 
-def _code_metrics(text: str) -> dict[str, int]:
+def _code_metrics(text: str, filename: str = "evidence.py") -> dict[str, int]:
     lines = text.splitlines()
     non_empty = sum(1 for line in lines if line.strip())
-    try:
-        tree = ast.parse(text or "\n")
-    except SyntaxError:
-        return {"lines": len(lines), "non_empty": non_empty, "symbols": 0, "classes": 0}
-    symbols = 0
-    classes = 0
-    for node in ast.walk(tree):
-        if isinstance(node, ast.ClassDef):
-            classes += 1
-            symbols += 1
-        elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            symbols += 1
+    concepts = concept_extractor.extract_from_source(text, filename)
+    classes = sum(1 for item in concepts if item["kind"] in {"class_def", "interface_def"})
+    symbols = sum(
+        1 for item in concepts
+        if item["kind"] in {"class_def", "interface_def", "struct_def", "enum_def", "function_def", "async_def"}
+    )
     return {"lines": len(lines), "non_empty": non_empty, "symbols": symbols, "classes": classes}
 
 
@@ -578,10 +579,17 @@ def _metric_label_qss(color: str = theme.FG_DIM) -> str:
     )
 
 
-class PythonHighlighter(QSyntaxHighlighter):
-    def __init__(self, doc):
+class PygmentsHighlighter(QSyntaxHighlighter):
+    def __init__(self, doc, filename: str = "evidence.py"):
         super().__init__(doc)
-        self._lexer = PythonLexer(stripnl=False)
+        self.set_filename(filename)
+
+    def set_filename(self, filename: str) -> None:
+        try:
+            self._lexer = get_lexer_for_filename(filename or "evidence.txt", stripnl=False)
+        except ClassNotFound:
+            self._lexer = TextLexer(stripnl=False)
+        self.rehighlight()
 
     def highlightBlock(self, text: str) -> None:
         if not text:
@@ -595,6 +603,10 @@ class PythonHighlighter(QSyntaxHighlighter):
                 fmt.setForeground(QColor(color))
                 self.setFormat(index, length, fmt)
             index += length
+
+
+# Kept for the editable Python sandbox, which imports the historical name.
+PythonHighlighter = PygmentsHighlighter
 
 
 # ---------- 带行号的只读代码视图 ----------
@@ -661,7 +673,7 @@ class CodeView(QPlainTextEdit):
         self.blockCountChanged.connect(self._update_lna_width)
         self.updateRequest.connect(self._update_lna)
         self._update_lna_width(0)
-        self._highlighter: PythonHighlighter | None = None
+        self._highlighter: PygmentsHighlighter | None = None
         self.cursorPositionChanged.connect(self._on_cursor_changed)
         # 当前行使用极淡冷白面提示，避免教学代码区出现强色块。
         self.cursorPositionChanged.connect(self._refresh_line_highlights)
@@ -775,12 +787,14 @@ class CodeView(QPlainTextEdit):
         x = max(3.0, min(float(self.cursorRect(self.textCursor()).left()), self.viewport().width() * 0.42))
         return QRectF(x, block_rect.top(), 2.0, block_rect.height())
 
-    def set_source(self, text: str) -> None:
+    def set_source(self, text: str, filename: str = "evidence.py") -> None:
         self.blockSignals(True)
         self._hovered_block_number = None
         self.setPlainText(text)
         if self._highlighter is None:
-            self._highlighter = PythonHighlighter(self.document())
+            self._highlighter = PygmentsHighlighter(self.document(), filename)
+        else:
+            self._highlighter.set_filename(filename)
         # Workflow F: 应用 line-height 1.5 (150% proportional) 给所有 block
         cursor = self.textCursor()
         cursor.select(QTextCursor.SelectionType.Document)
@@ -1097,17 +1111,23 @@ class CodeView(QPlainTextEdit):
 
 # ---------- 文件树 + 代码区 复合组件 ----------
 
-_SKIP_TREE_DIRS = {
-    ".venv", "venv", ".git", "__pycache__", "node_modules", ".idea", ".vscode", ".vs",
-    "build", "dist", ".mypy_cache", ".pytest_cache", ".ruff_cache",
-    "site-packages", ".tox", ".eggs", "egg-info",
-}
-
-
 _TREE_PATH_ROLE = int(Qt.ItemDataRole.UserRole) + 1
 _TREE_KIND_ROLE = int(Qt.ItemDataRole.UserRole) + 2
 _TREE_LOADED_ROLE = int(Qt.ItemDataRole.UserRole) + 3
 _TREE_PLACEHOLDER_ROLE = int(Qt.ItemDataRole.UserRole) + 4
+
+
+class _EvidenceTreeView(QTreeView):
+    """Make Return activation deterministic across Qt and macOS AX backends."""
+
+    def keyPressEvent(self, event):  # noqa: N802 - Qt override
+        if event.key() in {Qt.Key.Key_Return, Qt.Key.Key_Enter}:
+            index = self.currentIndex()
+            if index.isValid():
+                self.activated.emit(index)
+                event.accept()
+                return
+        super().keyPressEvent(event)
 
 
 class _StablePythonTreeModel(QStandardItemModel):
@@ -1139,7 +1159,7 @@ class _StablePythonTreeModel(QStandardItemModel):
             child.setData("dir" if is_dir else "file", _TREE_KIND_ROLE)
             child.setData(False, _TREE_LOADED_ROLE)
             child.setData(
-                f"代码目录 {path.name}" if is_dir else f"Python 代码证据 {path.name}",
+                f"代码目录 {path.name}" if is_dir else f"代码证据 {path.name}",
                 Qt.ItemDataRole.AccessibleTextRole,
             )
             child.setData(
@@ -1199,10 +1219,10 @@ class _StablePythonTreeModel(QStandardItemModel):
                 if child.is_symlink():
                     continue
                 if child.is_dir():
-                    if child.name in _SKIP_TREE_DIRS or child.name.endswith(".egg-info"):
+                    if is_ignored_project_directory_name(child.name):
                         continue
                     rows.append((child, True))
-                elif child.is_file() and child.suffix.lower() == ".py":
+                elif child.is_file() and is_programming_project_file(child):
                     rows.append((child, False))
             except OSError:
                 continue
@@ -1384,7 +1404,7 @@ class _CodeEvidenceIntakeField(QFrame):
         )
         self._status_node.setFixedHeight(28)
         top.addWidget(self._status_node, 0, Qt.AlignmentFlag.AlignTop)
-        self._detail = QLabel("项目 -> Python 证据 -> 复盘路线")
+        self._detail = QLabel("项目 -> 代码证据 -> 复盘路线")
         self._detail.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 12px;")
         top.addWidget(self._detail, 0, Qt.AlignmentFlag.AlignTop)
         top.addStretch(1)
@@ -1412,7 +1432,7 @@ class _CodeEvidenceIntakeField(QFrame):
         self._row_values: dict[str, QLabel] = {}
         for label, value in (
             ("来源", "本地项目文件"),
-            ("证据", "Python 文件 · 符号 · 行号"),
+            ("证据", "代码文件 · 符号 · 行号"),
             ("下一步", "选择项目或等待自动载入"),
         ):
             item = QVBoxLayout()
@@ -1432,7 +1452,7 @@ class _CodeEvidenceIntakeField(QFrame):
 
         self.configure(
             "等待代码证据接入",
-            "打开项目后，debrief 会把 Python 文件里的行级证据接成复盘路线，再沉淀理解线索和练习固化。",
+            "打开项目后，debrief 会把代码文件里的行级证据接成复盘路线，再沉淀理解线索和练习固化。",
         )
 
     def uses_black_field_lumen(self) -> bool:
@@ -1464,7 +1484,7 @@ class _CodeEvidenceIntakeField(QFrame):
         body: str,
         *,
         source: str = "本地项目文件",
-        evidence: str = "Python 文件 · 符号 · 行号",
+        evidence: str = "代码文件 · 符号 · 行号",
         next_step: str = "选择项目或等待自动载入",
     ) -> None:
         self._title.setText(title)
@@ -1484,15 +1504,15 @@ class _CodeEvidenceIntakeField(QFrame):
 
 
 class _FileEvidenceIndexShell(QFrame):
-    """Thin index shell around the Python evidence tree."""
+    """Thin index shell around the project evidence tree."""
 
     def __init__(self, tree: QTreeView, parent=None):
         super().__init__(parent)
         self._tree = tree
         self._phase = 0.0
         self.setObjectName("FileEvidenceIndexShell")
-        self.setAccessibleName("Python 文件证据索引")
-        self.setAccessibleDescription("项目 Python 文件列表, 用于选择代码证据来源")
+        self.setAccessibleName("代码文件证据索引")
+        self.setAccessibleDescription("项目代码文件列表, 用于选择代码证据来源")
         self.setMinimumWidth(198)
         self.setMaximumWidth(382)
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, False)
@@ -1617,8 +1637,8 @@ class _CodeEvidenceRouteStrip(QWidget):
         self.setMinimumHeight(44)
         self.setMaximumHeight(52)
         self.setAccessibleName("代码证据路径")
-        self.setAccessibleDescription("等待项目 -> Python 文件 -> 行级证据")
-        self.setToolTip("本地项目、Python 文件和选中行的代码证据路径")
+        self.setAccessibleDescription("等待项目 -> 代码文件 -> 行级证据")
+        self.setToolTip("本地项目、代码文件和选中行的代码证据路径")
         self.setStyleSheet("background: transparent;")
 
     def uses_source_ports(self) -> bool:
@@ -1985,7 +2005,7 @@ class CodePanel(QWidget):
         title_box.setContentsMargins(0, 0, 0, 0)
         title_box.setSpacing(2)
         title = _PixelLabel("CODE REPLAY", scale=3, color=theme.FG)
-        self._file_label = _MiddleElideLabel("打开项目后自动载入第一份 Python 文件")
+        self._file_label = _MiddleElideLabel("打开项目后自动载入第一份代码文件")
         self._file_label.setStyleSheet(f"color: {theme.FG}; font-size: 14px; font-weight: 680;")
         title_box.addWidget(title)
         title_box.addWidget(self._file_label)
@@ -2025,8 +2045,8 @@ class CodePanel(QWidget):
         self._splitter.setStyleSheet(
             "QSplitter::handle { background: rgba(255,255,255,12); }"
         )
-        self._tree = QTreeView()
-        self._tree.setAccessibleName("Python 文件证据树")
+        self._tree = _EvidenceTreeView()
+        self._tree.setAccessibleName("代码文件证据树")
         self._tree.setHeaderHidden(True)
         self._tree.setIndentation(10)
         self._tree.setUniformRowHeights(True)
@@ -2071,7 +2091,7 @@ class CodePanel(QWidget):
         self._retired_tree_models: list[_StablePythonTreeModel] = []
         self._show_evidence_intake(
             "等待代码证据接入",
-            "打开项目后，debrief 会把 Python 文件里的行级证据接成复盘路线，再沉淀理解线索和练习固化。",
+            "打开项目后，debrief 会把代码文件里的行级证据接成复盘路线，再沉淀理解线索和练习固化。",
         )
 
     def uses_code_evidence_plane(self) -> bool:
@@ -2268,17 +2288,17 @@ class CodePanel(QWidget):
         self._tree_model = _StablePythonTreeModel(root, self)
         self._tree.setModel(self._tree_model)
         self._tree.setSortingEnabled(False)
-        # 自动打开第一个 .py
-        first = self._find_first_py(root)
+        # 自动打开第一份可复盘代码证据。
+        first = first_code_file(root)
         if first:
             self.open_file(first)
         else:
             self._show_evidence_intake(
-                "这个项目暂未找到 Python 证据",
-                f"{root.name} 里没有可载入的 .py 文件。拖入包含 Python 代码的项目后，行级证据会在这里接入复盘路线、理解线索和练习固化。",
+                "这个项目暂未找到代码证据",
+                f"{root.name} 里没有可载入的代码文件。拖入包含源代码的项目后，行级证据会在这里接入复盘路线、理解线索和练习固化。",
                 source=root.name,
-                evidence="未发现 .py 文件",
-                next_step="选择含 Python 代码的项目",
+                evidence="未发现源代码文件",
+                next_step="选择含源代码的项目",
             )
 
     def project_root(self) -> Path | None:
@@ -2295,12 +2315,8 @@ class CodePanel(QWidget):
         self._splitter.hide()
         self._show_evidence_intake(
             "等待代码证据接入",
-            "重新扫描完成后，进入代码证据页会按需建立新的 Python 文件索引。",
+            "重新扫描完成后，进入代码证据页会按需建立新的代码文件索引。",
         )
-
-    def _find_first_py(self, root: Path) -> Path | None:
-        from ..engine.project_scanner import first_python_file
-        return first_python_file(root)
 
     def _on_tree_expanded(self, index: QModelIndex) -> None:
         if self._tree_model is None:
@@ -2323,7 +2339,7 @@ class CodePanel(QWidget):
                 f"{path.name} 无法打开。保留项目路径后，可以换一份文件继续绑定行级复盘。",
                 source=self._rel(path),
                 evidence="读取被系统拒绝",
-                next_step="选择另一份 Python 文件",
+                next_step="选择另一份代码文件",
             )
             return
         self._current_file = path
@@ -2332,7 +2348,7 @@ class CodePanel(QWidget):
         self._empty_field.hide()
         self._splitter.setMaximumHeight(16777215)
         self._splitter.show()
-        self._code.set_source(text)
+        self._code.set_source(text, path.name)
         self._code.select_line(1)
         rel = self._rel(path)
         self._update_file_context(rel, text)
@@ -2367,7 +2383,7 @@ class CodePanel(QWidget):
         self.line_focused.emit(rel, line, self._code.get_line_text(line))
 
     def _update_file_context(self, rel: str, text: str) -> None:
-        metrics = _code_metrics(text)
+        metrics = _code_metrics(text, rel)
         self._file_label.set_full_text(rel)
         self._line_metric.setText(f"{metrics['lines']} 行")
         symbol_label = f"{metrics['symbols']} 个入口"
@@ -2401,7 +2417,7 @@ class CodePanel(QWidget):
         self._focus_metric.setToolTip(snippet or "空行")
         if self._current_file:
             rel = self._rel(self._current_file)
-            metrics = _code_metrics(self._code.toPlainText())
+            metrics = _code_metrics(self._code.toPlainText(), rel)
             self._route_strip.set_context(
                 rel,
                 line=line,
@@ -2421,7 +2437,7 @@ class CodePanel(QWidget):
         body: str,
         *,
         source: str = "本地项目文件",
-        evidence: str = "Python 文件 · 符号 · 行号",
+        evidence: str = "代码文件 · 符号 · 行号",
         next_step: str = "选择项目或等待自动载入",
     ) -> None:
         self._current_file = None
@@ -2436,7 +2452,7 @@ class CodePanel(QWidget):
         self._line_metric.setText("0 行")
         self._line_metric.setToolTip("等待代码证据")
         self._symbol_metric.setText("0 个入口")
-        self._symbol_metric.setToolTip("等待 Python 符号")
+        self._symbol_metric.setToolTip("等待代码符号")
         self._focus_metric.setText("未选行")
         self._focus_metric.setToolTip(next_step)
         self._route_strip.reset(title)

@@ -34,6 +34,28 @@ def test_fresh_config_has_no_implicit_provider_endpoint_or_model(tmp_path) -> No
     assert config.get("api_key") == ""
 
 
+def test_config_removes_retired_teacher_fields_on_load(tmp_path) -> None:
+    path = tmp_path / "config.json"
+    path.write_text(
+        json.dumps({
+            "provider": "deepseek",
+            "model": "deepseek/deepseek-chat",
+            "teacher_id": "mira",
+            "teacher_presence": "standard",
+        }),
+        encoding="utf-8",
+    )
+
+    config = ConfigManager(path, secret_store=None)
+    saved = json.loads(path.read_text(encoding="utf-8"))
+
+    assert config.get("provider") == "deepseek"
+    assert config.get("teacher_id") is None
+    assert config.get("teacher_presence") is None
+    assert "teacher_id" not in saved
+    assert "teacher_presence" not in saved
+
+
 def test_config_reads_and_saves_api_key_through_secret_store(tmp_path) -> None:
     path = tmp_path / "config.json"
     path.write_text('{"model": "openai/gpt-5-mini"}', encoding="utf-8")

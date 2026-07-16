@@ -96,7 +96,7 @@ def test_code_panel_initial_state_uses_evidence_intake_field(monkeypatch) -> Non
         assert panel.uses_segment_endpoint_language()
         assert panel.uses_cursor_scale_micro_symbols()
         assert panel._file_label.text() == "等待代码证据接入"
-        assert "项目 -> Python 证据 -> 复盘路线" in panel._empty_field._detail.text()
+        assert "项目 -> 代码证据 -> 复盘路线" in panel._empty_field._detail.text()
         assert "复盘路线" in panel._empty_field._body.text()
         assert "理解线索" in panel._empty_field._body.text()
         assert "练习固化" in panel._empty_field._body.text()
@@ -115,7 +115,7 @@ def test_code_panel_initial_state_uses_evidence_intake_field(monkeypatch) -> Non
         panel.close()
 
 
-def test_code_panel_no_python_project_uses_text_backed_intake(monkeypatch, tmp_path) -> None:
+def test_code_panel_no_source_project_uses_text_backed_intake(monkeypatch, tmp_path) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication
 
@@ -136,8 +136,8 @@ def test_code_panel_no_python_project_uses_text_backed_intake(monkeypatch, tmp_p
         assert panel._empty_field.isVisible()
         assert not panel._splitter.isVisible()
         assert panel.current_file_rel() is None
-        assert panel._empty_field._title.text() == "这个项目暂未找到 Python 证据"
-        assert panel._empty_field._row_values["证据"].text() == "未发现 .py 文件"
+        assert panel._empty_field._title.text() == "这个项目暂未找到代码证据"
+        assert panel._empty_field._row_values["证据"].text() == "未发现源代码文件"
         assert "notes-only" in panel._empty_field.accessibleDescription()
         assert "复盘路线" in panel._empty_field._body.text()
         assert "理解线索" in panel._empty_field._body.text()
@@ -191,7 +191,7 @@ def test_code_panel_project_opens_first_python_file(monkeypatch, tmp_path) -> No
         panel._route_strip.set_visual_phase(0.42)
         assert round(panel._route_strip._phase, 2) == 0.42
         assert isinstance(panel._tree_shell, _FileEvidenceIndexShell)
-        assert panel._tree_shell.accessibleName() == "Python 文件证据索引"
+        assert panel._tree_shell.accessibleName() == "代码文件证据索引"
         assert panel._tree_shell.uses_source_ports()
         assert panel._tree_shell.uses_black_field_lumen()
         assert panel._tree_shell.uses_twinkling_star_specks()
@@ -280,11 +280,15 @@ def test_code_panel_uses_stable_lazy_tree_without_background_file_model(
     project = tmp_path / "project"
     nested = project / "feature" / "inner"
     ignored = project / "node_modules"
+    agent_temp = project / "vendor"
     nested.mkdir(parents=True)
     ignored.mkdir()
+    agent_temp.mkdir()
     (project / "app.py").write_text("value = 1\n", encoding="utf-8")
+    (project / "route.ts").write_text("export const route = () => 1;\n", encoding="utf-8")
     (nested / "worker.py").write_text("result = 2\n", encoding="utf-8")
     (ignored / "noise.py").write_text("ignore = True\n", encoding="utf-8")
+    (agent_temp / "copied.py").write_text("ignore = True\n", encoding="utf-8")
 
     app = QApplication.instance() or QApplication([])
     panel = CodePanel()
@@ -299,7 +303,7 @@ def test_code_panel_uses_stable_lazy_tree_without_background_file_model(
             model.index(row, 0).data(Qt.ItemDataRole.DisplayRole)
             for row in range(model.rowCount())
         ]
-        assert names == ["feature", "app.py"]
+        assert names == ["feature", "app.py", "route.ts"]
         feature = model.index(0, 0)
         assert feature.data(_TREE_LOADED_ROLE) is False
         assert model.rowCount(feature) == 1  # inert expansion placeholder
@@ -314,6 +318,35 @@ def test_code_panel_uses_stable_lazy_tree_without_background_file_model(
         assert panel.project_root() is None
         assert panel._tree_model is None
         assert panel._tree.model() is None
+    finally:
+        panel.close()
+
+
+def test_code_panel_opens_typescript_with_language_highlighting(monkeypatch, tmp_path) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.code_panel import CodePanel, PygmentsHighlighter
+
+    project = tmp_path / "project"
+    source = project / "src"
+    source.mkdir(parents=True)
+    route = source / "route.ts"
+    route.write_text(
+        'import api from "client";\nexport const buildRoute = async () => api();\n',
+        encoding="utf-8",
+    )
+    app = QApplication.instance() or QApplication([])
+    panel = CodePanel()
+    panel.set_project(project)
+    panel.show()
+    app.processEvents()
+
+    try:
+        assert panel.current_file_rel() == "src/route.ts"
+        assert isinstance(panel._code._highlighter, PygmentsHighlighter)
+        assert "TypeScript" in panel._code._highlighter._lexer.name
+        assert panel._symbol_metric.text().startswith("1 个入口")
     finally:
         panel.close()
 

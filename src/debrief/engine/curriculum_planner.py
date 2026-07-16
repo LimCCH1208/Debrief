@@ -24,7 +24,10 @@ from loguru import logger
 from ..core.llm_router import LLMRouter
 from ..core.model_catalog import model_display_name
 from . import debrief_prompter
-from .project_scanner import is_safe_project_file
+from .project_scanner import (
+    is_ignored_project_directory_name,
+    is_safe_project_file,
+)
 from .teaching_harness import (
     HarnessReport,
     assess_payload,
@@ -604,7 +607,9 @@ def _build_file_tree(project_path: Path, max_files: int = 40) -> str:
     try:
         items = sorted(project_path.iterdir(), key=lambda p: (not p.is_dir(), p.name))
         for it in items[:max_files]:
-            if it.name.startswith(".") or it.name in {"__pycache__", "node_modules", "venv", ".venv"}:
+            if it.name.startswith(".") or (
+                it.is_dir() and is_ignored_project_directory_name(it.name)
+            ):
                 continue
             lines.append(f"{'📁' if it.is_dir() else '📄'} {it.name}")
     except OSError:

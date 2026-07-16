@@ -1,0 +1,62 @@
+from __future__ import annotations
+
+from pathlib import Path
+
+from debrief.engine import concept_extractor
+
+
+def test_typescript_concepts_come_from_token_stream(tmp_path) -> None:
+    project = tmp_path / "project"
+    source = project / "src"
+    source.mkdir(parents=True)
+    path = source / "route.ts"
+    path.write_text(
+        '''import api from "client";
+export class RouteBuilder {}
+export async function replay() {}
+export const buildRoute = async () => api();
+console.log(api());
+const count = 1;
+''',
+        encoding="utf-8",
+    )
+
+    concepts = concept_extractor.extract_from_file(path, project)
+    by_key = {(item["name"], item["kind"]) for item in concepts}
+
+    assert ("client", "import") in by_key
+    assert ("RouteBuilder", "class_def") in by_key
+    assert ("async replay", "async_def") in by_key
+    assert ("async buildRoute", "async_def") in by_key
+    assert all(item["name"] not in {"api", "log"} for item in concepts)
+    assert all(item["name"] != "count" for item in concepts)
+
+
+def test_python_functions_are_course_concepts(tmp_path) -> None:
+    project = tmp_path / "project"
+    project.mkdir()
+    path = project / "app.py"
+    path.write_text("def build_route():\n    return 1\n", encoding="utf-8")
+
+    concepts = concept_extractor.extract_from_file(path, project)
+
+    assert {item["name"] for item in concepts} == {"build_route"}
+    assert concepts[0]["kind"] == "function_def"
+
+
+def test_learning_concepts_are_bounded_and_keep_structural_evidence() -> None:
+    concepts = [
+        {"name": f"helper_{index}", "file": f"src/{index}.js", "line": 1, "kind": "function_def"}
+        for index in range(805)
+    ]
+    concepts.extend(
+        {"name": "async replay", "file": f"src/replay_{index}.js", "line": 2, "kind": "async_def"}
+        for index in range(9)
+    )
+
+    selected = concept_extractor.select_learning_concepts(concepts)
+    names = {item["name"] for item in selected}
+
+    assert len(names) == 800
+    assert "async replay" in names
+    assert sum(item["name"] == "async replay" for item in selected) == 5

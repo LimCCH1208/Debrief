@@ -31,7 +31,7 @@ def test_scanner_prunes_ignored_directories_before_descending(monkeypatch, tmp_p
         assert topdown is True
         assert callable(onerror)
         assert followlinks is False
-        root_dirs = ["node_modules", ".git", ".venv", "src"]
+        root_dirs = ["node_modules", ".git", ".venv", "vendor", "src"]
         yield str(project), root_dirs, []
         assert root_dirs == ["src"]
         visited.append(project / "src")
@@ -75,3 +75,51 @@ def test_agent_discovery_code_probe_has_a_directory_budget(monkeypatch, tmp_path
 
     assert not project_scanner.has_code_files(project, max_directories=3)
     assert visited == [0, 1, 2]
+
+
+def test_multilanguage_code_files_exclude_vendor_copies(tmp_path) -> None:
+    project = tmp_path / "project"
+    source = project / "src"
+    copied = project / "vendor" / "copied"
+    source.mkdir(parents=True)
+    copied.mkdir(parents=True)
+    app = source / "app.ts"
+    app.write_text("export const replay = () => 1;\n", encoding="utf-8")
+    (project / "README.md").write_text("# project\n", encoding="utf-8")
+    (copied / "vendor.py").write_text("class Vendor: pass\n", encoding="utf-8")
+
+    files = project_scanner.list_code_files(project)
+
+    assert app in files
+    assert all("vendor" not in item.parts for item in files)
+    assert project_scanner.first_code_file(project) == app
+
+
+def test_git_projects_follow_repository_ignore_rules(monkeypatch, tmp_path) -> None:
+    project = tmp_path / "project"
+    project.mkdir()
+    (project / ".git").mkdir()
+    tracked = project / ".codex-temp" / "core" / "route.ts"
+    tracked.parent.mkdir(parents=True)
+    tracked.write_text("export const route = () => 1;\n", encoding="utf-8")
+    ignored = project / "old-work" / "copy.ts"
+    ignored.parent.mkdir()
+    ignored.write_text("export const copy = () => 1;\n", encoding="utf-8")
+
+    class _Result:
+        returncode = 0
+        stdout = b".codex-temp/core/route.ts\0"
+
+    monkeypatch.setattr(project_scanner.shutil, "which", lambda _name: "/usr/bin/git")
+    monkeypatch.setattr(project_scanner.subprocess, "run", lambda *_args, **_kwargs: _Result())
+
+    assert project_scanner.list_code_files(project) == [tracked]
+
+
+def test_git_lookup_uses_absolute_fallback_without_shell_path(monkeypatch, tmp_path) -> None:
+    fallback = tmp_path / "git"
+    fallback.write_text("", encoding="utf-8")
+    monkeypatch.setattr(project_scanner.shutil, "which", lambda _name: None)
+    monkeypatch.setattr(project_scanner, "_FALLBACK_GIT_PATHS", (fallback,))
+
+    assert project_scanner._find_git_executable() == str(fallback)

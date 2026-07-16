@@ -1,14 +1,20 @@
-"""AST → 概念提取。
+"""Python AST + Pygments token stream → 多语言代码概念提取。
 
 输出格式：[{"name": str, "file": str, "line": int, "kind": str}]
-kind: import / async_def / class_def / decorator / context_mgr / call
+kind: import / async_def / function_def / class_def / interface_def / decorator / context_mgr / call
 """
 from __future__ import annotations
 
 import ast
+from bisect import bisect_right
 from pathlib import Path
 
 from loguru import logger
+from pygments.lexers import get_lexer_for_filename
+from pygments.token import Comment, Keyword, Name, String, Text, Token
+from pygments.util import ClassNotFound
+
+from .project_scanner import PROGRAMMING_CODE_EXTENSIONS
 
 
 STDLIB_CALLS_OF_INTEREST = {
@@ -69,6 +75,9 @@ class _Visitor(ast.NodeVisitor):
         self.generic_visit(node)
 
     def visit_FunctionDef(self, node: ast.FunctionDef) -> None:
+        self.found.append({
+            "name": node.name, "file": self.file_rel, "line": node.lineno, "kind": "function_def",
+        })
         for d in node.decorator_list:
             dn = _qualname(d)
             if dn:
@@ -115,17 +124,145 @@ def _qualname(node: ast.AST) -> str | None:
     return None
 
 
+_DECLARATION_KINDS = {
+    "class": "class_def",
+    "interface": "interface_def",
+    "struct": "struct_def",
+    "enum": "enum_def",
+    "function": "function_def",
+    "func": "function_def",
+    "fn": "function_def",
+    "fun": "function_def",
+    "def": "function_def",
+}
+_JS_LIKE_EXTENSIONS = {".js", ".mjs", ".cjs", ".jsx", ".ts", ".tsx"}
+_MAX_CONCEPTS_PER_FILE = 240
+_MAX_LEARNING_CONCEPTS = 800
+_MAX_EVIDENCE_PER_CONCEPT = 5
+_LEARNING_KIND_PRIORITY = {
+    "async_def": 0,
+    "class_def": 1,
+    "interface_def": 1,
+    "struct_def": 1,
+    "enum_def": 1,
+    "context_mgr": 2,
+    "decorator": 2,
+    "call": 2,
+    "import": 3,
+    "function_def": 4,
+}
+
+
+def _line_starts(source: str) -> list[int]:
+    starts = [0]
+    starts.extend(index + 1 for index, char in enumerate(source) if char == "\n")
+    return starts
+
+
+def _token_concepts(source: str, file_rel: str, filename: str) -> list[dict]:
+    try:
+        lexer = get_lexer_for_filename(filename, source, stripnl=False)
+    except ClassNotFound:
+        return []
+    starts = _line_starts(source)
+    significant: list[tuple[int, Token, str]] = []
+    for offset, token_type, value in lexer.get_tokens_unprocessed(source):
+        if token_type in Text or token_type in Comment or not value.strip():
+            continue
+        significant.append((offset, token_type, value))
+
+    found: list[dict] = []
+    seen: set[tuple[str, int, str]] = set()
+
+    def add(name: str, offset: int, kind: str) -> None:
+        clean = name.strip().strip("'\"`")
+        if not clean:
+            return
+        line = bisect_right(starts, offset)
+        key = (clean, line, kind)
+        if key in seen or len(found) >= _MAX_CONCEPTS_PER_FILE:
+            return
+        seen.add(key)
+        found.append({"name": clean, "file": file_rel, "line": line, "kind": kind})
+
+    suffix = Path(filename).suffix.casefold()
+    for index, (offset, token_type, value) in enumerate(significant):
+        lowered = value.casefold()
+        kind = _DECLARATION_KINDS.get(lowered)
+        if kind and token_type in Keyword:
+            for next_offset, next_type, next_value in significant[index + 1:index + 8]:
+                if next_type in Name:
+                    async_prefix = (
+                        kind == "function_def"
+                        and index > 0
+                        and significant[index - 1][2].casefold() == "async"
+                    )
+                    add(
+                        f"async {next_value}" if async_prefix else next_value,
+                        next_offset,
+                        "async_def" if async_prefix else kind,
+                    )
+                    break
+
+        if suffix in _JS_LIKE_EXTENSIONS and lowered == "import" and token_type in Keyword:
+            for next_offset, next_type, next_value in significant[index + 1:index + 18]:
+                if next_value == ";":
+                    break
+                if next_type in String:
+                    add(next_value, next_offset, "import")
+                    break
+
+        if suffix in _JS_LIKE_EXTENSIONS and lowered == "require" and token_type in Name:
+            for next_offset, next_type, next_value in significant[index + 1:index + 5]:
+                if next_type in String:
+                    add(next_value, next_offset, "import")
+                    break
+
+        if (
+            suffix in _JS_LIKE_EXTENSIONS
+            and lowered in {"const", "let", "var"}
+            and token_type in Keyword
+        ):
+            window = []
+            for item in significant[index + 1:index + 18]:
+                if item[2] == ";":
+                    break
+                window.append(item)
+            declared = next((item for item in window if item[1] in Name), None)
+            if declared and any(item[2] == "=>" for item in window):
+                async_arrow = any(item[2].casefold() == "async" for item in window)
+                add(
+                    f"async {declared[2]}" if async_arrow else declared[2],
+                    declared[0],
+                    "async_def" if async_arrow else "function_def",
+                )
+    return found
+
+
+def extract_from_source(source: str, file_rel: str) -> list[dict]:
+    suffix = Path(file_rel).suffix.casefold()
+    if suffix not in PROGRAMMING_CODE_EXTENSIONS:
+        return []
+    if suffix in {".py", ".pyi"}:
+        try:
+            tree = ast.parse(source, filename=file_rel)
+        except SyntaxError as error:
+            logger.debug("跳过文件 {}: {}", file_rel, error)
+            return []
+        visitor = _Visitor(file_rel)
+        visitor.visit(tree)
+        return visitor.found
+    return _token_concepts(source, file_rel, Path(file_rel).name)
+
+
 def extract_from_file(path: Path, project_root: Path) -> list[dict]:
     try:
         source = path.read_text(encoding="utf-8", errors="replace")
-        tree = ast.parse(source, filename=str(path))
-    except (SyntaxError, OSError) as e:
+    except OSError as e:
         logger.debug("跳过文件 {}: {}", path, e)
         return []
     rel = str(path.relative_to(project_root)).replace("\\", "/")
-    visitor = _Visitor(rel)
-    visitor.visit(tree)
-    return visitor.found
+    return extract_from_source(source, rel)
 
 
 def extract_all(files: list[Path], project_root: Path) -> list[dict]:
@@ -133,3 +270,33 @@ def extract_all(files: list[Path], project_root: Path) -> list[dict]:
     for f in files:
         out.extend(extract_from_file(f, project_root))
     return out
+
+
+def select_learning_concepts(
+    concepts: list[dict],
+    *,
+    max_concepts: int = _MAX_LEARNING_CONCEPTS,
+    max_evidence_per_concept: int = _MAX_EVIDENCE_PER_CONCEPT,
+) -> list[dict]:
+    """Keep a bounded, evidence-backed concept index for very large repositories."""
+    if max_concepts <= 0 or max_evidence_per_concept <= 0:
+        return []
+    grouped: dict[str, list[dict]] = {}
+    for concept in concepts:
+        name = str(concept.get("name") or "").strip()
+        if not name:
+            continue
+        grouped.setdefault(name, []).append(concept)
+
+    def rank(item: tuple[str, list[dict]]) -> tuple[int, int, int, str]:
+        name, evidence = item
+        kind_rank = min(
+            (_LEARNING_KIND_PRIORITY.get(str(row.get("kind") or ""), 9) for row in evidence),
+            default=9,
+        )
+        return (kind_rank, -len(evidence), len(name), name.casefold())
+
+    selected: list[dict] = []
+    for _name, evidence in sorted(grouped.items(), key=rank)[:max_concepts]:
+        selected.extend(evidence[:max_evidence_per_concept])
+    return selected

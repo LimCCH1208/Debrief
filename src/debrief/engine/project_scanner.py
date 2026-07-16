@@ -2,20 +2,28 @@
 from __future__ import annotations
 
 import os
+import shutil
+import subprocess
 from pathlib import Path
 
-_SKIP_DIRS = {
+IGNORED_PROJECT_DIRECTORY_NAMES = frozenset({
     ".git", ".venv", "venv", "__pycache__", "node_modules", ".idea", ".vscode",
     "build", "dist", ".mypy_cache", ".pytest_cache", ".ruff_cache", "site-packages",
-}
+    ".vs", ".tox", ".eggs", "vendor",
+})
 
 _SYSTEM_DIRS = {
     "C:\\Windows", "C:\\Program Files", "C:\\Program Files (x86)",
     "/usr", "/bin", "/sbin", "/etc",
 }
+_FALLBACK_GIT_PATHS = (
+    Path("/usr/bin/git"),
+    Path("/opt/homebrew/bin/git"),
+    Path("/usr/local/bin/git"),
+)
 
-# 可复盘的文件类型: 主流编程语言 + Markdown/JSON (AI 也常帮写文档/配置)
-_CODE_EXTENSIONS = {
+# 可复盘的文件类型: 主流编程语言 + Markdown/配置 (AI 也常帮写文档/配置)
+PROGRAMMING_CODE_EXTENSIONS = frozenset({
     ".py", ".pyi",
     ".js", ".mjs", ".cjs", ".jsx", ".ts", ".tsx",
     ".vue", ".svelte",
@@ -25,9 +33,10 @@ _CODE_EXTENSIONS = {
     ".html", ".css", ".scss", ".less",
     ".sql",
     ".sh", ".ps1", ".bat",
-    ".yml", ".yaml", ".toml",
-    ".md", ".mdx",
     ".lua", ".dart", ".scala", ".clj", ".ex", ".exs",
+})
+_CODE_EXTENSIONS = PROGRAMMING_CODE_EXTENSIONS | {
+    ".yml", ".yaml", ".toml", ".md", ".mdx",
 }
 
 
@@ -35,8 +44,92 @@ class InvalidProject(Exception):
     pass
 
 
+def is_ignored_project_directory_name(name: str) -> bool:
+    normalized = name.casefold()
+    return (
+        normalized in IGNORED_PROJECT_DIRECTORY_NAMES
+        or normalized.endswith(".egg-info")
+    )
+
+
+def is_supported_project_file(path: Path) -> bool:
+    return (
+        not path.name.casefold().startswith(".generated-")
+        and path.suffix.casefold() in _CODE_EXTENSIONS
+    )
+
+
+def is_programming_project_file(path: Path) -> bool:
+    return (
+        not path.name.casefold().startswith(".generated-")
+        and path.suffix.casefold() in PROGRAMMING_CODE_EXTENSIONS
+    )
+
+
+def _find_git_executable() -> str | None:
+    discovered = shutil.which("git")
+    if discovered:
+        return discovered
+    for candidate in _FALLBACK_GIT_PATHS:
+        if candidate.is_file():
+            return str(candidate)
+    return None
+
+
+def _git_project_files(root: Path) -> list[Path] | None:
+    """Use Git's own ignore rules when the selected folder is a repository root."""
+    if not (root / ".git").exists():
+        return None
+    git = _find_git_executable()
+    if not git:
+        return None
+    try:
+        result = subprocess.run(
+            [
+                git,
+                "-C",
+                str(root),
+                "ls-files",
+                "-z",
+                "--cached",
+                "--others",
+                "--exclude-standard",
+            ],
+            check=False,
+            capture_output=True,
+            timeout=8,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if result.returncode != 0:
+        return None
+    files: list[Path] = []
+    for raw in result.stdout.split(b"\0"):
+        if not raw:
+            continue
+        relative = Path(raw.decode("utf-8", errors="surrogateescape"))
+        if relative.is_absolute() or ".." in relative.parts:
+            continue
+        if any(is_ignored_project_directory_name(part) for part in relative.parts[:-1]):
+            continue
+        files.append(root / relative)
+    return files
+
+
 def _iter_project_files(root: Path, *, max_directories: int | None = None):
     """Walk project files while pruning generated and linked directories early."""
+    git_files = _git_project_files(root)
+    if git_files is not None:
+        visited_directories: set[Path] = set()
+        for child in git_files:
+            parent = child.parent
+            if parent not in visited_directories:
+                if max_directories is not None and len(visited_directories) >= max_directories:
+                    return
+                visited_directories.add(parent)
+            yield child
+        return
+
     visited_directories = 0
     for current_dir, dirnames, filenames in os.walk(
         root,
@@ -48,7 +141,7 @@ def _iter_project_files(root: Path, *, max_directories: int | None = None):
         current = Path(current_dir)
         traversable: list[str] = []
         for name in dirnames:
-            if name in _SKIP_DIRS:
+            if is_ignored_project_directory_name(name):
                 continue
             try:
                 if (current / name).is_symlink():
@@ -56,8 +149,8 @@ def _iter_project_files(root: Path, *, max_directories: int | None = None):
             except OSError:
                 continue
             traversable.append(name)
-        dirnames[:] = traversable
-        for name in filenames:
+        dirnames[:] = sorted(traversable, key=str.casefold)
+        for name in sorted(filenames, key=str.casefold):
             yield current / name
         if max_directories is not None and visited_directories >= max_directories:
             return
@@ -98,7 +191,7 @@ def _iter_code_files(
     """遍历可复盘的代码/文档文件 (跳过 .git/.venv/node_modules 等)."""
     count = 0
     for child in _iter_project_files(root, max_directories=max_directories):
-        if child.suffix.lower() not in _CODE_EXTENSIONS:
+        if not is_supported_project_file(child):
             continue
         if not is_safe_project_file(root, child):
             continue
@@ -146,6 +239,20 @@ def list_python_files(root: Path) -> list[Path]:
 def first_python_file(root: Path) -> Path | None:
     """Return the first Python evidence without materializing a large project."""
     return next(_iter_python_files(root, limit=1), None)
+
+
+def list_code_files(root: Path) -> list[Path]:
+    return list(_iter_code_files(root))
+
+
+def first_code_file(root: Path) -> Path | None:
+    """Prefer executable source over project documentation for the first evidence."""
+    for child in _iter_project_files(root):
+        if not is_programming_project_file(child):
+            continue
+        if is_safe_project_file(root, child):
+            return child
+    return None
 
 
 def project_display_name(path: Path) -> str:

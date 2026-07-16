@@ -217,8 +217,39 @@ class DB:
                     )
                     project_id = int(cur.lastrowid)
 
+                previous_concepts = {
+                    (
+                        str(previous["name"]),
+                        str(previous["file_path"] or ""),
+                        int(previous["line"] if previous["line"] is not None else -1),
+                    ): (str(previous["status"] or "pending"), str(previous["first_seen"]))
+                    for previous in self._conn.execute(
+                        "SELECT name, file_path, line, status, first_seen "
+                        "FROM concept WHERE project_id = ?",
+                        (project_id,),
+                    ).fetchall()
+                }
+                status_rank = {"pending": 0, "learning": 1, "mastered": 2}
+                previous_by_name: dict[str, tuple[str, str]] = {}
+                for (concept_name, _file_path, _line), state in previous_concepts.items():
+                    current = previous_by_name.get(concept_name)
+                    if current is None or status_rank.get(state[0], 0) > status_rank.get(current[0], 0):
+                        previous_by_name[concept_name] = state
+                self._conn.execute(
+                    "DELETE FROM concept WHERE project_id = ?",
+                    (project_id,),
+                )
                 added = 0
                 for concept in concepts:
+                    key = (
+                        str(concept["name"]),
+                        str(concept.get("file") or ""),
+                        int(concept.get("line") if concept.get("line") is not None else -1),
+                    )
+                    status, first_seen = previous_concepts.get(
+                        key,
+                        previous_by_name.get(key[0], ("pending", _now())),
+                    )
                     cur = self._conn.execute(
                         "INSERT OR IGNORE INTO concept "
                         "(project_id, name, file_path, line, kind, status, first_seen) "
@@ -229,11 +260,11 @@ class DB:
                             concept.get("file"),
                             concept.get("line"),
                             concept.get("kind"),
-                            "pending",
-                            _now(),
+                            status,
+                            first_seen,
                         ),
                     )
-                    if cur.rowcount and cur.rowcount > 0:
+                    if key not in previous_concepts and cur.rowcount and cur.rowcount > 0:
                         added += 1
 
                 self._conn.execute(

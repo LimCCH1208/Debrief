@@ -55,23 +55,25 @@ class ImportWorker(QThread):
 
     def run(self) -> None:
         try:
-            self.progress.emit("正在扫描 Python 文件…")
-            files = project_scanner.list_python_files(self._root)
+            self.progress.emit("正在扫描代码与项目文档…")
+            files = project_scanner.list_code_files(self._root)
             if self.isInterruptionRequested():
                 return
             name = project_scanner.project_display_name(self._root)
 
-            self.progress.emit(f"分析 AST 提取概念 ({len(files)} 个文件)… 大文件可能 10-30 秒")
-            concepts = concept_extractor.extract_all(files, self._root)
+            self.progress.emit(f"提取代码概念 ({len(files)} 个文件)… 大项目可能 10-60 秒")
+            extracted_concepts = concept_extractor.extract_all(files, self._root)
             if self.isInterruptionRequested():
                 return
+            concepts = concept_extractor.select_learning_concepts(extracted_concepts)
+            concept_count = len({str(item.get("name") or "") for item in concepts})
 
             self.progress.emit("匹配本机 Agent 项目记忆…")
             histories, history_sessions = conversation_parser.parse_project_agent_history(self._root)
             if self.isInterruptionRequested():
                 return
 
-            self.progress.emit(f"索引准备完成 ({len(concepts)} 个概念), 正在原子写入…")
+            self.progress.emit(f"索引准备完成 ({concept_count} 个概念), 正在原子写入…")
             project_id, added, history_items = self._db.import_project_snapshot(
                 str(self._root),
                 name,
@@ -81,7 +83,9 @@ class ImportWorker(QThread):
             self.finished_ok.emit(project_id, {
                 "files": len(files),
                 "concepts_added": added,
-                "concepts_total": len(concepts),
+                "concepts_total": concept_count,
+                "concept_evidence": len(concepts),
+                "concept_occurrences": len(extracted_concepts),
                 "history_sources": len(histories),
                 "history_sessions": history_sessions,
                 "history_items": history_items,

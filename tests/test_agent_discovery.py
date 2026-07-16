@@ -50,6 +50,40 @@ def test_installed_generic_agent_with_no_project_stays_visible(monkeypatch, tmp_
     assert info.projects == []
 
 
+def test_generic_trace_scan_prunes_system_generated_directories(monkeypatch, tmp_path) -> None:
+    home = tmp_path / "home"
+    project = home / "Documents" / "gemini-lab"
+    project.mkdir(parents=True)
+    (project / "main.py").write_text("print('ok')\n", encoding="utf-8")
+    memory = home / ".gemini"
+    generated = memory / ".system_generated" / "logs"
+    generated.mkdir(parents=True)
+    (generated / "ignored.jsonl").write_text(
+        json.dumps({"cwd": str(project)}) + "\n",
+        encoding="utf-8",
+    )
+    logs = memory / "logs"
+    logs.mkdir()
+    (logs / "session.jsonl").write_text(
+        json.dumps({"cwd": str(project)}) + "\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("HOME", str(home))
+
+    files = agent_discovery._iter_memory_files(memory, max_files=12)
+
+    assert files == [logs / "session.jsonl"]
+
+
+def test_generic_agent_ignores_projects_inside_vendor_directory(tmp_path) -> None:
+    project = tmp_path / "project"
+    copied = project / "vendor" / "copied-repo"
+    copied.mkdir(parents=True)
+    (copied / "main.py").write_text("print('copy')\n", encoding="utf-8")
+
+    assert agent_discovery._generic_project_for_path(str(copied)) is None
+
+
 def test_hermes_ignores_internal_and_temp_paths_but_keeps_manifest_project(monkeypatch, tmp_path) -> None:
     home = tmp_path / "home"
     project = home / "Documents" / "hermes-lab"

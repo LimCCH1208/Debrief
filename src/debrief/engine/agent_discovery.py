@@ -28,7 +28,7 @@ from typing import Iterable
 from loguru import logger
 
 from .agent_profiles import AgentProfile, all_known_profiles, normalize_agent_id, profile_for_agent
-from .project_scanner import has_code_files
+from .project_scanner import has_code_files, is_ignored_project_directory_name
 
 
 # ============================================================
@@ -377,15 +377,15 @@ _GENERIC_PATH_KEYS = {
     "repopath",
     "repository",
 }
-_GENERIC_SKIP_DIRS = {
-    "node_modules",
-    ".git",
-    ".venv",
-    "venv",
-    "__pycache__",
-    "cache",
-    "caches",
-}
+_GENERIC_TRACE_SKIP_DIRS = {"cache", "caches", ".system_generated"}
+_GENERIC_TRACE_MAX_DIRECTORIES = 512
+
+
+def _is_generic_ignored_directory(name: str) -> bool:
+    return (
+        name.casefold() in _GENERIC_TRACE_SKIP_DIRS
+        or is_ignored_project_directory_name(name)
+    )
 
 
 def _normalize_win_path(drive: str, rest: str) -> str:
@@ -431,7 +431,7 @@ def _generic_project_for_path(value: str) -> Path | None:
         cur = nxt
     if not cur or not cur.exists() or not cur.is_dir():
         return None
-    if any(part in _GENERIC_SKIP_DIRS for part in cur.parts):
+    if any(_is_generic_ignored_directory(part) for part in cur.parts):
         return None
 
     root = _git_root(cur)
@@ -505,23 +505,45 @@ def _iter_memory_files(root: Path, max_files: int = 260) -> list[Path]:
     if root.is_file():
         return [root] if _is_safe_trace_file(root.parent, root) else []
     files: list[Path] = []
+    visited_directories = 0
     try:
-        walker = root.rglob("*")
-        for child in walker:
-            if len(files) >= max_files * 3:
-                break
-            if not _is_safe_trace_file(root, child):
-                continue
-            if any(part.lower() in _GENERIC_SKIP_DIRS for part in child.parts):
-                continue
-            if child.suffix.lower() not in _GENERIC_MEMORY_SUFFIXES:
-                continue
-            try:
-                if child.stat().st_size > 4_000_000:
+        for current_dir, dirnames, filenames in os.walk(
+            root,
+            topdown=True,
+            onerror=lambda _error: None,
+            followlinks=False,
+        ):
+            visited_directories += 1
+            current = Path(current_dir)
+            traversable: list[str] = []
+            for name in dirnames:
+                if _is_generic_ignored_directory(name):
                     continue
-            except OSError:
-                continue
-            files.append(child)
+                try:
+                    if (current / name).is_symlink():
+                        continue
+                except OSError:
+                    continue
+                traversable.append(name)
+            dirnames[:] = sorted(traversable, key=str.casefold)
+            if visited_directories >= _GENERIC_TRACE_MAX_DIRECTORIES:
+                dirnames[:] = []
+            for name in sorted(filenames, key=str.casefold):
+                child = current / name
+                if len(files) >= max_files * 3:
+                    break
+                if not _is_safe_trace_file(root, child):
+                    continue
+                if child.suffix.lower() not in _GENERIC_MEMORY_SUFFIXES:
+                    continue
+                try:
+                    if child.stat().st_size > 4_000_000:
+                        continue
+                except OSError:
+                    continue
+                files.append(child)
+            if len(files) >= max_files * 3 or visited_directories >= _GENERIC_TRACE_MAX_DIRECTORIES:
+                break
     except (OSError, PermissionError):
         return []
     files.sort(key=_mtime_float, reverse=True)

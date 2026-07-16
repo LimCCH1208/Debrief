@@ -89,3 +89,59 @@ def test_import_project_snapshot_rolls_back_a_new_partial_index(tmp_path) -> Non
     assert db.get_project_by_path(str(project)) is None
     with sqlite3.connect(db.path) as connection:
         assert connection.execute("SELECT COUNT(*) FROM concept").fetchone()[0] == 0
+
+
+def test_import_project_snapshot_removes_stale_concepts_and_keeps_status(tmp_path) -> None:
+    db = DB(tmp_path / "debrief.db")
+    project = tmp_path / "project"
+    project_id, _, _ = db.import_project_snapshot(
+        str(project),
+        "project",
+        [
+            {"name": "keep", "file": "src/app.ts", "line": 2, "kind": "function_def"},
+            {"name": "vendor", "file": ".codex-temp/vendor.py", "line": 1, "kind": "class_def"},
+        ],
+        {},
+    )
+    keep = next(item for item in db.list_concepts(project_id) if item["name"] == "keep")
+    db.update_concept_status(keep["id"], "mastered")
+
+    _, added, _ = db.import_project_snapshot(
+        str(project),
+        "project",
+        [
+            {"name": "keep", "file": "src/app.ts", "line": 2, "kind": "function_def"},
+            {"name": "fresh", "file": "src/worker.ts", "line": 5, "kind": "class_def"},
+        ],
+        {},
+    )
+
+    concepts = {item["name"]: item for item in db.list_concepts(project_id)}
+    assert added == 1
+    assert set(concepts) == {"keep", "fresh"}
+    assert concepts["keep"]["status"] == "mastered"
+
+
+def test_import_project_snapshot_keeps_status_when_representative_evidence_moves(tmp_path) -> None:
+    db = DB(tmp_path / "debrief.db")
+    path = str(tmp_path / "project")
+    project_id, _, _ = db.import_project_snapshot(
+        path,
+        "project",
+        [{"name": "route", "file": "src/v1.ts", "line": 2, "kind": "function_def"}],
+        {},
+    )
+    original = db.list_concepts(project_id)[0]
+    db.update_concept_status(original["id"], "mastered")
+
+    db.import_project_snapshot(
+        path,
+        "project",
+        [{"name": "route", "file": "src/v2.ts", "line": 7, "kind": "function_def"}],
+        {},
+    )
+
+    updated = db.list_concepts(project_id)
+    assert len(updated) == 1
+    assert updated[0]["file_path"] == "src/v2.ts"
+    assert updated[0]["status"] == "mastered"

@@ -21,6 +21,7 @@ CONFIG_SCHEMA: dict[str, tuple[str, Any]] = {
     "max_tokens":  ("MAX_TOKENS", 2048),
     "temperature": ("TEMPERATURE", 0.3),
 }
+_RETIRED_CONFIG_KEYS = frozenset({"teacher_id", "teacher_presence"})
 
 _DEFAULT_SECRET_STORE = object()
 
@@ -377,10 +378,12 @@ class ConfigManager:
                 merged[key] = _coerce(env_val, default) if env_val is not None else default
             plaintext_api_key = ""
             api_key_present_in_json = False
+            retired_keys_present = False
             if self.path.exists():
                 try:
                     # utf-8-sig 兼容 Windows / PowerShell 写出的 BOM
                     user_data = json.loads(self.path.read_text(encoding="utf-8-sig"))
+                    retired_keys_present = bool(_RETIRED_CONFIG_KEYS.intersection(user_data))
                     api_key_present_in_json = "api_key" in user_data
                     for key, value in user_data.items():
                         if key in CONFIG_SCHEMA:
@@ -407,6 +410,8 @@ class ConfigManager:
                 # Migrate legacy plaintext into secure storage. If the secure
                 # write fails, save() removes the disk copy and keeps the key
                 # only in this process.
+                self.save()
+            elif retired_keys_present:
                 self.save()
 
     def save(self) -> None:

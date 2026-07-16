@@ -213,7 +213,7 @@ def test_main_window_shutdown_stops_a_running_import_qthread(monkeypatch, tmp_pa
             time.sleep(0.001)
         return []
 
-    monkeypatch.setattr(workers.project_scanner, "list_python_files", wait_for_interruption)
+    monkeypatch.setattr(workers.project_scanner, "list_code_files", wait_for_interruption)
     window = type(
         "Window",
         (),
