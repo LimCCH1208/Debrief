@@ -1,0 +1,55 @@
+from __future__ import annotations
+
+import json
+import threading
+from http.server import ThreadingHTTPServer
+
+import pytest
+
+from debrief.core.live_model_flow_smoke import (
+    _exercise_live_model_flow,
+    _qa_relay_base,
+)
+from tools.qa_openai_relay import QAOpenAIHandler, _RequestLog
+
+
+def test_live_model_smoke_rejects_non_loopback_relays() -> None:
+    with pytest.raises(RuntimeError, match="loopback"):
+        _qa_relay_base("https://relay.example.com/v1")
+    with pytest.raises(RuntimeError, match="end with /v1"):
+        _qa_relay_base("http://127.0.0.1:18791/api")
+
+
+def test_live_model_smoke_uses_real_discovery_sse_course_and_grading(
+    monkeypatch,
+    tmp_path,
+) -> None:
+    request_log = tmp_path / "requests.jsonl"
+    api_key = "sk-live-model-test"
+    server = ThreadingHTTPServer(("127.0.0.1", 0), QAOpenAIHandler)
+    server.expected_key = api_key
+    server.request_log = _RequestLog(request_log)
+    thread = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.05})
+    thread.start()
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("LITELLM_LOCAL_MODEL_COST_MAP", "True")
+    try:
+        import asyncio
+
+        asyncio.run(
+            _exercise_live_model_flow(
+                f"http://127.0.0.1:{server.server_address[1]}/v1",
+                api_key,
+            )
+        )
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=2)
+
+    rows = [json.loads(line) for line in request_log.read_text(encoding="utf-8").splitlines()]
+    assert rows[0] == {"method": "GET", "path": "/v1/models"}
+    posts = [row for row in rows if row["method"] == "POST"]
+    assert len(posts) >= 3
+    assert {row["model"] for row in posts} == {"debrief-qa-teacher"}
+    assert all(row["stream"] is True and row["message_count"] >= 1 for row in posts)

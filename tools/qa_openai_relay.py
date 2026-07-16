@@ -604,7 +604,7 @@ def main() -> int:
     if args.ready_file is not None:
         args.ready_file.parent.mkdir(parents=True, exist_ok=True)
         args.ready_file.write_text(
-            json.dumps({"host": "127.0.0.1", "port": args.port}),
+            json.dumps({"host": "127.0.0.1", "port": server.server_address[1]}),
             encoding="utf-8",
         )
     try:

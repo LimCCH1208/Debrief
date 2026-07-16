@@ -67,6 +67,9 @@ jobs:
       - name: Verify packaged product flow
         run: dist/debrief.app/Contents/MacOS/debrief --product-flow-smoke
 
+      - name: Verify packaged live model flow
+        run: scripts/run-live-model-flow-smoke.sh dist/debrief.app/Contents/MacOS/debrief
+
       - name: Archive QA app
         id: archive
         shell: bash

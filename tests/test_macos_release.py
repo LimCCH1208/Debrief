@@ -143,6 +143,7 @@ def test_macos_ci_builds_and_verifies_an_arm64_bundle() -> None:
         "--exercise-sandbox-smoke",
         "--quest-flow-smoke",
         "--product-flow-smoke",
+        "run-live-model-flow-smoke.sh",
         "codesign --verify --deep --strict",
         "actions/upload-artifact@v4",
         "retention-days: 14",
@@ -246,6 +247,8 @@ def test_release_script_contains_every_distribution_gate() -> None:
         "distributed app exercise sandbox smoke failed",
         "distributed app course quest smoke failed",
         "distributed app product flow smoke failed",
+        "packaged live model flow smoke failed",
+        "distributed app live model flow smoke failed",
         "shasum -a 256",
         "write-macos-release-manifest.py",
     ):

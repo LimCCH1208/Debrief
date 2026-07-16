@@ -88,6 +88,8 @@ QT_QPA_PLATFORM=offscreen \
 QT_QPA_PLATFORM=offscreen \
 "$APP/Contents/MacOS/debrief" --product-flow-smoke \
   || fail "packaged product flow smoke failed"
+scripts/run-live-model-flow-smoke.sh "$APP/Contents/MacOS/debrief" \
+  || fail "packaged live model flow smoke failed"
 
 mkdir -p "$RELEASE_DIR"
 rm -rf "$STAGING_DIR"
@@ -154,6 +156,8 @@ QT_QPA_PLATFORM=offscreen \
 QT_QPA_PLATFORM=offscreen \
 "$VERIFY_APP/Contents/MacOS/debrief" --product-flow-smoke \
   || fail "distributed app product flow smoke failed"
+scripts/run-live-model-flow-smoke.sh "$VERIFY_APP/Contents/MacOS/debrief" \
+  || fail "distributed app live model flow smoke failed"
 shasum -a 256 "$DMG" > "$DMG.sha256"
 .venv/bin/python scripts/write-macos-release-manifest.py \
   --dmg "$DMG" \

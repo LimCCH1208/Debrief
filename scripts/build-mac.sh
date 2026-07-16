@@ -40,4 +40,6 @@ DEBRIEF_REDUCE_MOTION=1 \
 QT_QPA_PLATFORM=offscreen \
 "$APP_EXECUTABLE" --product-flow-smoke
 
+scripts/run-live-model-flow-smoke.sh "$APP_EXECUTABLE"
+
 echo "Built: dist/debrief.app"

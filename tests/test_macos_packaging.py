@@ -79,6 +79,8 @@ def test_macos_build_smoke_launches_the_frozen_bundle() -> None:
     assert 'sys.argv[1] == "--exercise-sandbox-smoke"' in launcher
     assert 'sys.argv[1] == "--quest-flow-smoke"' in launcher
     assert 'sys.argv[1] == "--product-flow-smoke"' in launcher
+    assert 'sys.argv[1] == "--live-model-flow-smoke"' in launcher
+    assert 'scripts/run-live-model-flow-smoke.sh "$APP_EXECUTABLE"' in build_script
     assert 'sys.argv[1] == "--run"' in worker
     assert "run_worker_file(sys.argv[2])" in worker
     assert 'sys.argv[1] == "--probe"' in worker
@@ -94,6 +96,8 @@ def test_qa_package_runs_quest_flow_smoke_from_mounted_dmg() -> None:
     assert 'fail "mounted DMG quest flow smoke failed"' in source
     assert '"$MOUNT_DIR/debrief.app/Contents/MacOS/debrief" --product-flow-smoke' in source
     assert 'fail "mounted DMG product flow smoke failed"' in source
+    assert 'scripts/run-live-model-flow-smoke.sh "$MOUNT_DIR/debrief.app/Contents/MacOS/debrief"' in source
+    assert 'fail "mounted DMG live model flow smoke failed"' in source
 
 
 def test_macos_build_refuses_to_replace_a_running_bundle() -> None:

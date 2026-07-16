@@ -95,6 +95,8 @@ QT_QPA_PLATFORM=offscreen \
 QT_QPA_PLATFORM=offscreen \
 "$MOUNT_DIR/debrief.app/Contents/MacOS/debrief" --product-flow-smoke \
   || fail "mounted DMG product flow smoke failed"
+scripts/run-live-model-flow-smoke.sh "$MOUNT_DIR/debrief.app/Contents/MacOS/debrief" \
+  || fail "mounted DMG live model flow smoke failed"
 rm -rf "$PWD/build/qa-dmg-smoke"
 DEBRIEF_DATA_DIR="$PWD/build/qa-dmg-smoke" \
 DEBRIEF_REDUCE_MOTION=1 \
