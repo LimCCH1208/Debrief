@@ -282,7 +282,9 @@ class CurriculumController:
         router = getattr(self._mw, "_router", None)
         router_config = getattr(router, "config", None)
         routed = str(getattr(router_config, "api_key", "") or "").strip()
-        return bool(configured or routed)
+        configured_model = str(self._mw._cfg.get("model") or "").strip()
+        routed_model = str(getattr(router_config, "model", "") or "").strip()
+        return bool(configured or routed) and bool(configured_model or routed_model)
 
     def resume_after_model_setup(self) -> None:
         """Resume the exact lesson that requested credentials, or the course map."""
@@ -343,6 +345,7 @@ class CurriculumController:
 
     def on_lesson_detail_ok(self, lesson_id: str, detail) -> None:
         mw = self._mw
+        mw._curriculum_view.clear_lesson_progress(lesson_id)
         if lesson_id in self._pending_review_lessons:
             self._ensure_review_exercise(lesson_id)
         w = mw._lesson_workers.get(lesson_id)

@@ -3486,7 +3486,7 @@ class ProjectMemoryRoute(QFrame):
 
     def mousePressEvent(self, ev):
         if ev.button() == Qt.MouseButton.LeftButton:
-            self.clicked.emit()
+            self.setFocus(Qt.FocusReason.MouseFocusReason)
         super().mousePressEvent(ev)
 
     def keyPressEvent(self, ev):  # noqa: N802 - Qt override
@@ -5835,8 +5835,9 @@ class AgentDiscoveryView(QWidget):
             f"QListWidget QScrollBar::add-page:vertical, QListWidget QScrollBar::sub-page:vertical {{ background: transparent; }}"
         )
         self._project_list.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        # The embedded route owns pointer activation; the list only owns keyboard
-        # activation. Connecting both surfaces makes one click emit twice on Qt.
+        # The list owns whole-row pointer/keyboard activation. The embedded
+        # command gate remains independently accessible for assistive tools.
+        self._project_list.itemClicked.connect(self._on_project_activated)
         self._project_list.keyboard_activated.connect(self._on_project_activated)
         detail.addWidget(self._project_list)
         self._project_list.hide()

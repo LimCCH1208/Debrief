@@ -942,6 +942,10 @@ def test_agent_discovery_project_archive_header_exposes_count(monkeypatch, tmp_p
         QTest.mouseClick(route._route_gate, Qt.MouseButton.LeftButton)
         app.processEvents()
         assert selected == [str(project_b)]
+        selected.clear()
+        QTest.mouseClick(route, Qt.MouseButton.LeftButton)
+        app.processEvents()
+        assert selected == [str(project_b)]
     finally:
         view.close()
 

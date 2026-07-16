@@ -1383,6 +1383,16 @@ class _LessonRouteRow(QFrame):
         self.setAccessibleDescription(f"后台生成中; {clean_title}; {clean_body}")
         self.update()
 
+    def clear_progress(self) -> None:
+        self._progress_label.clear()
+        self._progress_label.setToolTip("")
+        self._progress_label.setVisible(False)
+        self.setAccessibleDescription(
+            f"{_NODE_STATE_STYLE[self._game_state][0]}; "
+            f"下一步 {self._micro_goal}; {_lesson_meta(self.spec)}"
+        )
+        self._refresh_style()
+
     def set_game_state(self, state: str, micro_goal: str = "", support_level: int = 0) -> None:
         goal = micro_goal_for(state, support_level=support_level)
         self._game_state = goal.state
@@ -3282,6 +3292,11 @@ class CurriculumView(QWidget):
                 text=None, preset="lesson_detail", start_ts=start_ts,
             )
 
+    def clear_lesson_progress(self, lesson_id: str) -> None:
+        row = self._lesson_rows.get(lesson_id)
+        if row is not None:
+            row.clear_progress()
+
     def apply_generation_progress(self, event: dict | object) -> None:
         if not isinstance(event, dict):
             return
@@ -3677,6 +3692,7 @@ class CurriculumView(QWidget):
             return
         self._model_setup_required = False
         self._regen_btn.setEnabled(True)
+        self.clear_lesson_progress(lesson_id)
         self._body_stack.setCurrentIndex(1)
         # 把当前 lesson 在 sidebar 上选中
         for i in range(self._sidebar.count()):

@@ -19,6 +19,7 @@ def _result() -> DiscoveryResult:
 
 def test_model_picker_starts_disconnected_without_a_third_party_default(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtCore import Qt
     from PySide6.QtWidgets import QApplication
 
     app = QApplication.instance() or QApplication([])
@@ -33,6 +34,8 @@ def test_model_picker_starts_disconnected_without_a_third_party_default(monkeypa
         assert dialog._manual_model.text() == ""
         assert "不会默认连接任何服务" in dialog._provider_note.text()
         assert not dialog._use.isEnabled()
+        assert dialog._provider.hasFocus()
+        assert dialog._model_list.focusPolicy() == Qt.FocusPolicy.NoFocus
     finally:
         dialog.close()
 
@@ -250,7 +253,7 @@ def test_model_picker_keeps_manual_fallback_after_models_404(monkeypatch) -> Non
 
 def test_model_picker_discovers_without_blocking_ui_thread(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
-    from PySide6.QtCore import QThreadPool
+    from PySide6.QtCore import QThreadPool, Qt
     from PySide6.QtWidgets import QApplication
 
     class _Catalog:
@@ -278,6 +281,8 @@ def test_model_picker_discovers_without_blocking_ui_thread(monkeypatch) -> None:
     assert dialog._api_base.isEnabled()
     assert dialog._api_key.isEnabled()
     assert dialog._model_list.count() == 2
+    assert dialog._model_list.focusPolicy() == Qt.FocusPolicy.StrongFocus
+    assert "2 个可用模型" in dialog._model_list.accessibleDescription()
     assert "OpenAI 兼容" in dialog._status.text()
     assert dialog._route.route_snapshot()["state"] == "ready"
     dialog.close()

@@ -20,6 +20,7 @@ class _DummyCurriculumView:
         self.lesson_errors: list[tuple[str, str]] = []
         self.shown_lessons: list[str] = []
         self.loading_lessons: list[str] = []
+        self.cleared_lesson_progress: list[str] = []
         self.project_context = None
 
     def set_project_context(self, project) -> None:
@@ -69,6 +70,9 @@ class _DummyCurriculumView:
     def show_learning_event(self, event: str, message: str = "") -> None:
         self.learning_events.append((event, message))
 
+    def clear_lesson_progress(self, lesson_id: str) -> None:
+        self.cleared_lesson_progress.append(lesson_id)
+
     def show_quest_feedback(
         self,
         grade: str,
@@ -113,8 +117,10 @@ class _DummyMainWindow:
         self._home_widget = home_widget
         self._status_label = _DummyStatusLabel()
         self._current_lesson_id = "lesson-1"
-        self._cfg = {"api_key": "sk-test"}
-        self._router = SimpleNamespace(config=SimpleNamespace(api_key="sk-test"))
+        self._cfg = {"api_key": "sk-test", "model": "test/model"}
+        self._router = SimpleNamespace(
+            config=SimpleNamespace(api_key="sk-test", model="test/model")
+        )
         self._grade_workers = {}
         self._lesson_workers = {}
         self._curriculum_worker = None
@@ -264,6 +270,16 @@ def test_router_supplied_credentials_enable_model_work() -> None:
     mw._router.config.api_key = "keychain-or-environment-key"
 
     assert CurriculumController(mw)._has_model_credentials()
+
+
+def test_api_key_without_a_selected_model_waits_for_model_setup() -> None:
+    from debrief.app.curriculum_controller import CurriculumController
+
+    mw = _DummyMainWindow(home_widget=None)
+    mw._cfg["model"] = ""
+    mw._router.config.model = ""
+
+    assert not CurriculumController(mw)._has_model_credentials()
 
 
 def test_retry_without_credentials_waits_for_model_setup() -> None:

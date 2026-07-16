@@ -355,6 +355,8 @@ class ModelPickerDialog(QDialog):
 
         self._model_list = QListWidget()
         self._model_list.setAccessibleName("服务返回的可用模型")
+        self._model_list.setAccessibleDescription("连接服务后，这里会显示可用模型")
+        self._model_list.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._model_list.setSpacing(0)
         self._model_list.setStyleSheet(
             f"QListWidget {{ color: {theme.FG}; background: transparent; border: none; outline: none; }}"
@@ -393,12 +395,22 @@ class ModelPickerDialog(QDialog):
         actions.addWidget(self._use)
         root.addLayout(actions)
 
+        QWidget.setTabOrder(self._provider, self._api_base)
+        QWidget.setTabOrder(self._api_base, self._api_key)
+        QWidget.setTabOrder(self._api_key, self._scan)
+        QWidget.setTabOrder(self._scan, self._search)
+        QWidget.setTabOrder(self._search, self._model_list)
+        QWidget.setTabOrder(self._model_list, self._manual_model)
+        QWidget.setTabOrder(self._manual_model, cancel)
+        QWidget.setTabOrder(cancel, self._use)
+
         selected_provider = str(values.get("provider") or "auto")
         provider_index = self._provider.findData(selected_provider)
         self._provider.setCurrentIndex(provider_index if provider_index >= 0 else 0)
         self._provider.currentIndexChanged.connect(self._provider_changed)
         self._provider_changed()
         self._sync_use_state()
+        self._provider.setFocus(Qt.FocusReason.OtherFocusReason)
 
     def uses_provider_model_discovery(self) -> bool:
         return True
@@ -434,6 +446,7 @@ class ModelPickerDialog(QDialog):
             self._manual_model.clear()
             self._models.clear()
             self._model_list.clear()
+            self._sync_model_list_focus()
             self._search.clear()
             self._resolved_provider = ""
         self._active_provider_id = provider_id
@@ -479,6 +492,7 @@ class ModelPickerDialog(QDialog):
         self._status.setText("正在识别服务并读取模型…")
         self._route.set_route("scanning", self._provider.currentText())
         self._model_list.clear()
+        self._sync_model_list_focus()
         task = _DiscoveryTask(self._catalog_factory, provider_id, api_base, api_key)
         task.signals.succeeded.connect(self._apply_discovery_result)
         task.signals.failed.connect(self._apply_discovery_error)
@@ -536,7 +550,19 @@ class ModelPickerDialog(QDialog):
             item.setData(Qt.ItemDataRole.UserRole + 1, asdict(model))
             item.setSizeHint(QSize(0, 54))
             self._model_list.addItem(item)
+        self._sync_model_list_focus()
         self._filter_models(self._search.text())
+
+    def _sync_model_list_focus(self) -> None:
+        has_models = self._model_list.count() > 0
+        self._model_list.setFocusPolicy(
+            Qt.FocusPolicy.StrongFocus if has_models else Qt.FocusPolicy.NoFocus
+        )
+        self._model_list.setAccessibleDescription(
+            f"{self._model_list.count()} 个可用模型; 使用方向键选择"
+            if has_models
+            else "连接服务后，这里会显示可用模型"
+        )
 
     def _filter_models(self, query: str) -> None:
         needle = (query or "").strip().lower()

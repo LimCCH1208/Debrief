@@ -358,6 +358,12 @@ def test_curriculum_sidebar_uses_repair_route_rows(monkeypatch) -> None:
         assert current_row._node.uses_lesson_signature_glyph()
         assert current_row._node.uses_pixel_status_marker()
         assert not current_row._node.uses_lesson_route_scanner()
+        current_row.set_progress("正在生成关卡", "等待流式输出")
+        assert current_row._progress_label.isVisible()
+        assert current_row._status_label.text() == "生成中"
+        view.clear_lesson_progress("l2")
+        assert not current_row._progress_label.isVisible()
+        assert current_row._status_label.text() == "可开始"
         assert not current_row._node.uses_twinkling_star_specks()
         assert not current_row._node.uses_rotating_wire_geometry()
         assert not current_row.uses_pixel_title_language()
