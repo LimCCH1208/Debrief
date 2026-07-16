@@ -25,6 +25,17 @@ def _qa_relay_base(value: str) -> str:
     return base
 
 
+def _arm_qa_relay_failures(api_base: str, *, count: int) -> None:
+    """Arm the loopback QA relay through its isolated local control file."""
+    _qa_relay_base(api_base)
+    control_value = os.environ.get("DEBRIEF_QA_FAILURE_FILE", "").strip()
+    if not control_value:
+        raise RuntimeError("DEBRIEF_QA_FAILURE_FILE is required for outage acceptance")
+    control = Path(control_value).expanduser()
+    control.parent.mkdir(parents=True, exist_ok=True)
+    control.write_text(str(count), encoding="ascii")
+
+
 async def _exercise_live_model_flow(api_base: str, api_key: str) -> None:
     from debrief.data.db import DB
     from debrief.engine import learning_progress
@@ -352,6 +363,7 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
             {
                 "APPDATA": str(ui_data_root / "appdata"),
                 "DEBRIEF_DATA_DIR": str(ui_data_root),
+                "DEBRIEF_LLM_RETRY_BASE_SECONDS": "0.01",
             },
         ),
         tempfile.TemporaryDirectory(prefix="debrief-live-ui-") as project_dir,
@@ -471,10 +483,34 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
 
             detail = window._curriculum.details[first_id]
             first_widget = window._curriculum_view._lesson_page._exercise_widgets[0]
-            submit(first_widget, detail.exercises[0].expected_output)
+            network_answer = f"{detail.exercises[0].expected_output}。"
+            _arm_qa_relay_failures(api_base, count=3)
+            submit(first_widget, network_answer)
+            first_worker = window._grade_workers.get(f"{first_id}#0")
+            if first_worker is None:
+                raise RuntimeError(
+                    "UI quest did not create a grade worker after the first submission"
+                )
+            wait_until(
+                lambda: first_widget._submit_btn.text() == "重新判分",
+                "UI quest did not expose a retry after model failures were exhausted",
+            )
+            if detail.exercises[0].grade:
+                raise RuntimeError("transport failure was recorded as a learning grade")
+            if detail.exercises[0].user_answer != network_answer:
+                raise RuntimeError("UI quest lost the answer after model failure")
+            failed_state = db.get_learning_node_state(project_id, first_id) or {}
+            if failed_state.get("state") != "predicting":
+                raise RuntimeError("UI quest did not restore a retryable checkpoint state")
+            if int(db.get_learning_progress().get("total_xp") or 0) != 0:
+                raise RuntimeError("transport failure incorrectly awarded learning XP")
+            if "当前答案已经保留" not in first_widget._feedback_view.toPlainText():
+                raise RuntimeError("UI quest did not explain that the failed answer was preserved")
+            capture(window, "02-network-retry.png")
+            submit(first_widget, network_answer)
             wait_until(
                 lambda: detail.exercises[0].grade == "correct",
-                "UI quest did not apply the first correct grade",
+                "UI quest did not recover the first grade after the relay returned",
             )
             first_widget._submit_btn.click()
             app.processEvents()
@@ -496,7 +532,7 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                 "UI quest did not append and render a same-type repair checkpoint",
             )
             repair = detail.exercises[-1]
-            capture(window, "02-repair-route.png")
+            capture(window, "03-repair-route.png")
 
             repair_widget = window._curriculum_view._lesson_page._exercise_widgets[-1]
             submit(repair_widget, repair.expected_output)
@@ -517,7 +553,7 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                 ),
                 "UI quest did not expose its visible settlement beat",
             )
-            capture(window, "03-settlement.png")
+            capture(window, "04-settlement.png")
 
             states = {
                 str(row.get("lesson_id") or ""): row
@@ -632,7 +668,7 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
             route = current_quest_brief(restored.skeleton, restored_states)
             if route is None or route.lesson_id != second_id:
                 raise RuntimeError("restarted UI did not recommend the next available quest")
-            capture(restart_window, "04-restarted-course-map.png")
+            capture(restart_window, "05-restarted-course-map.png")
             nodes[second_id].click()
             wait_until(
                 lambda: (

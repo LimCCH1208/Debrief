@@ -355,7 +355,9 @@ def _grade_response(prompt: str) -> str:
     )
     expected = expected_match.group(1).strip() if expected_match else ""
     answer = answer_match.group(1).strip() if answer_match else ""
-    correct = bool(expected and answer.casefold() == expected.casefold())
+    normalized_expected = expected.casefold().rstrip("。.!！")
+    normalized_answer = answer.casefold().rstrip("。.!！")
+    correct = bool(normalized_expected and normalized_answer == normalized_expected)
     payload = {
         "grade": "correct" if correct else "wrong",
         "feedback": (
@@ -549,6 +551,15 @@ class QAOpenAIHandler(BaseHTTPRequestHandler):
             return
 
         messages = payload.get("messages") if isinstance(payload, dict) else []
+        with self.server.failure_lock:
+            failure_file = getattr(self.server, "failure_control_file", None)
+            try:
+                remaining = int(failure_file.read_text(encoding="ascii")) if failure_file else 0
+            except (OSError, TypeError, ValueError):
+                remaining = 0
+            should_fail = remaining > 0
+            if should_fail and failure_file is not None:
+                failure_file.write_text(str(remaining - 1), encoding="ascii")
         self.server.request_log.append(
             {
                 "method": "POST",
@@ -556,8 +567,12 @@ class QAOpenAIHandler(BaseHTTPRequestHandler):
                 "model": payload.get("model"),
                 "stream": bool(payload.get("stream")),
                 "message_count": len(messages) if isinstance(messages, list) else 0,
+                "status": 503 if should_fail else 200,
             }
         )
+        if should_fail:
+            self._send_json(503, {"error": {"message": "injected QA outage"}})
+            return
         response = _response_for_payload(payload)
         if not payload.get("stream"):
             self._send_json(
@@ -596,11 +611,14 @@ def main() -> int:
     parser.add_argument("--api-key", default="sk-debrief-local-qa")
     parser.add_argument("--request-log", type=Path)
     parser.add_argument("--ready-file", type=Path)
+    parser.add_argument("--failure-control-file", type=Path)
     args = parser.parse_args()
 
     server = ThreadingHTTPServer(("127.0.0.1", args.port), QAOpenAIHandler)
     server.expected_key = args.api_key
     server.request_log = _RequestLog(args.request_log)
+    server.failure_lock = threading.Lock()
+    server.failure_control_file = args.failure_control_file
     if args.ready_file is not None:
         args.ready_file.parent.mkdir(parents=True, exist_ok=True)
         args.ready_file.write_text(

@@ -161,6 +161,9 @@ class LLMRouter:
             "model": model or self.config.model,
             "messages": messages,
             "stream": True,
+            # Retry only in this router so attempt caps and UI progress events
+            # match the actual provider requests.
+            "num_retries": 0,
             "max_tokens": max_tokens if max_tokens is not None else self.config.max_tokens,
             "temperature": temperature if temperature is not None else self.config.temperature,
             "timeout": float(os.environ.get("DEBRIEF_LLM_TIMEOUT", "60")),

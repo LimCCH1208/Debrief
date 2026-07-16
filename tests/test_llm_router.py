@@ -161,6 +161,7 @@ def test_llm_router_retries_transient_failure_on_same_model_before_first_token(
 
     assert asyncio.run(consume()) == "ok"
     assert [call["model"] for call in calls] == ["openai/selected", "openai/selected"]
+    assert [call["num_retries"] for call in calls] == [0, 0]
     assert events == [{
         "model": "openai/selected",
         "attempt": 1,

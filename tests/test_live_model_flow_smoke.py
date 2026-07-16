@@ -26,16 +26,20 @@ def test_live_model_smoke_uses_real_discovery_sse_course_and_grading(
     tmp_path,
 ) -> None:
     request_log = tmp_path / "requests.jsonl"
+    failure_file = tmp_path / "fail-next-chat.txt"
     api_key = "sk-live-model-test"
     server = ThreadingHTTPServer(("127.0.0.1", 0), QAOpenAIHandler)
     server.expected_key = api_key
     server.request_log = _RequestLog(request_log)
+    server.failure_lock = threading.Lock()
+    server.failure_control_file = failure_file
     thread = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.05})
     thread.start()
     monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
     monkeypatch.setenv("LITELLM_LOCAL_MODEL_COST_MAP", "True")
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     monkeypatch.setenv("DEBRIEF_REDUCE_MOTION", "1")
+    monkeypatch.setenv("DEBRIEF_QA_FAILURE_FILE", str(failure_file))
     try:
         import asyncio
 
@@ -60,3 +64,5 @@ def test_live_model_smoke_uses_real_discovery_sse_course_and_grading(
     assert len(posts) >= 12
     assert {row["model"] for row in posts} == {"debrief-qa-learning"}
     assert all(row["stream"] is True and row["message_count"] >= 1 for row in posts)
+    assert sum(row.get("status") == 503 for row in posts) == 3
+    assert any(row.get("status") == 200 for row in posts)

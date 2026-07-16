@@ -13,6 +13,7 @@ TMP_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/debrief-live-model.XXXXXX")"
 READY_FILE="$TMP_ROOT/ready.json"
 REQUEST_LOG="$TMP_ROOT/requests.jsonl"
 RELAY_LOG="$TMP_ROOT/relay.log"
+FAILURE_FILE="$TMP_ROOT/fail-next-chat.txt"
 API_KEY="sk-debrief-local-qa"
 RELAY_PID=""
 
@@ -30,6 +31,7 @@ trap cleanup EXIT
   --api-key "$API_KEY" \
   --request-log "$REQUEST_LOG" \
   --ready-file "$READY_FILE" \
+  --failure-control-file "$FAILURE_FILE" \
   >"$RELAY_LOG" 2>&1 &
 RELAY_PID=$!
 
@@ -50,6 +52,7 @@ done
 PORT="$(.venv/bin/python -c 'import json,sys; print(json.load(open(sys.argv[1]))["port"])' "$READY_FILE")"
 DEBRIEF_QA_RELAY_BASE="http://127.0.0.1:$PORT/v1" \
 DEBRIEF_QA_RELAY_KEY="$API_KEY" \
+DEBRIEF_QA_FAILURE_FILE="$FAILURE_FILE" \
 DEBRIEF_DATA_DIR="$TMP_ROOT/data" \
 DEBRIEF_REDUCE_MOTION=1 \
 QT_QPA_PLATFORM=offscreen \
