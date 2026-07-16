@@ -33,6 +33,52 @@ def test_qa_relay_keeps_the_existing_code_review_response() -> None:
     assert response == DEFAULT_RESPONSE
 
 
+def test_qa_relay_follows_current_grading_and_repair_contracts() -> None:
+    from debrief.engine.curriculum_planner import Exercise, retry_exercise_quality_issues
+
+    grade_response = _response_for_payload(
+        {
+            "messages": [{
+                "role": "user",
+                "content": (
+                    "你是【debrief 练习校准伙伴】\n"
+                    "预期答案: `B`\n\n【用户答案】\nA\n\n【练习校准铁律】"
+                ),
+            }]
+        }
+    )
+    grade_payload = json.loads(grade_response)
+    assert grade_payload["grade"] == "wrong"
+    assert grade_payload["feedback"]
+
+    old_exercise = Exercise(
+        type="mcq",
+        intro="一个项目依次读取设置并显示首页，哪个判断最准确？",
+        options=["A. 同时", "B. 先读取", "C. 先显示", "D. 无顺序"],
+        expected_output="B",
+    )
+    retry_response = _response_for_payload(
+        {
+            "messages": [{
+                "role": "user",
+                "content": (
+                    "你是【debrief 复盘伙伴】\n"
+                    "【低挫败支持档位 1】第一次再练。\n"
+                    "你要重出一道同型不同考点的新题。\n"
+                    'type = "mcq"'
+                ),
+            }]
+        }
+    )
+    retry_payload = json.loads(retry_response)
+    assert retry_exercise_quality_issues(
+        retry_payload,
+        old_exercise,
+        expected_type="mcq",
+        retry_level=1,
+    ) == []
+
+
 def test_qa_relay_lessons_pass_the_same_beginner_quality_gate_as_production() -> None:
     from debrief.engine.curriculum_planner import (
         LessonSpec,

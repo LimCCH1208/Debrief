@@ -1640,14 +1640,14 @@ class PredictOutputWidget(_SourceFieldFrame):
         # debrief 是教真编程, 不替用户兜底中文标点 -- 必须用英文输入法.
         "predict_output": "猜猜程序会输出什么？(多行用 \\n 分隔)",
         "cloze": '切到英文输入法填 -- 中文引号 " " / 中文逗号 ，会让 Python 报 SyntaxError',
-        "describe_state": "用中文描述每个变量执行后装了什么 (例: x 装数字 5)",
+        "describe_state": "用自己的话写出判断依据和结果",
         "mcq": "回答你选的字母 (A/B/C/D)",
     }
 
     TYPE_LABELS = {
         "predict_output": "猜输出",
         "cloze": "填空",
-        "describe_state": "变量状态",
+        "describe_state": "简述判断",
         "mcq": "选择题",
     }
 
@@ -1677,7 +1677,7 @@ class PredictOutputWidget(_SourceFieldFrame):
             title_text = {
                 "predict_output": "例题: 猜一下输出",
                 "cloze": "例题: 填空",
-                "describe_state": "例题: 描述变量装了什么",
+                "describe_state": "例题: 说明状态与依据",
                 "mcq": "例题: 选择题",
             }.get(ex_type, "例题")
         self._ex_type = ex_type

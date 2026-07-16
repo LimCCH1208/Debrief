@@ -330,11 +330,110 @@ def _message_text(payload: dict[str, Any]) -> str:
     messages = payload.get("messages")
     if not isinstance(messages, list):
         return ""
-    return json.dumps(messages, ensure_ascii=False)
+    parts: list[str] = []
+    for message in messages:
+        if not isinstance(message, dict):
+            continue
+        content = message.get("content")
+        if isinstance(content, str):
+            parts.append(content)
+        elif isinstance(content, list):
+            parts.extend(
+                str(item.get("text") or "")
+                for item in content
+                if isinstance(item, dict) and item.get("type") == "text"
+            )
+    return "\n".join(part for part in parts if part)
+
+
+def _grade_response(prompt: str) -> str:
+    expected_match = re.search(r"预期答案:\s*`([^`]*)`", prompt)
+    answer_match = re.search(
+        r"【用户答案】\s*(.*?)\s*【练习校准铁律】",
+        prompt,
+        flags=re.DOTALL,
+    )
+    expected = expected_match.group(1).strip() if expected_match else ""
+    answer = answer_match.group(1).strip() if answer_match else ""
+    correct = bool(expected and answer.casefold() == expected.casefold())
+    payload = {
+        "grade": "correct" if correct else "wrong",
+        "feedback": (
+            "判断和预期证据一致，可以继续下一项。"
+            if correct
+            else "先找题目要求的起点，再沿执行顺序检查后一步依赖了什么。"
+        ),
+    }
+    return json.dumps(payload, ensure_ascii=False)
+
+
+def _retry_response(prompt: str) -> str:
+    type_match = re.search(r'type = "([a-z_]+)"', prompt)
+    exercise_type = type_match.group(1) if type_match else "predict_output"
+    fixtures = {
+        "mcq": {
+            "type": "mcq",
+            "intro": "换一个执行场景，只看哪一步必须先完成。下面哪个判断最准确？",
+            "code": "入口 -> 检查项目 -> 建立课程地图",
+            "options": [
+                "A. 课程地图可以先于项目检查完成",
+                "B. 先检查项目，再用检查结果建立课程地图",
+                "C. 两步一定同时发生",
+                "D. 执行顺序不会影响结果",
+            ],
+            "expected_output": "B",
+            "hint": "先找后一步需要使用哪一步的结果。",
+            "explanation": (
+                "先完成项目检查，才能得到建立课程地图所需的信息；"
+                "再使用检查结果生成地图，所以 B 对应完整的依赖顺序。"
+            ),
+        },
+        "describe_state": {
+            "type": "describe_state",
+            "intro": "换一个场景，只说明入口之后的执行顺序和最终结果。",
+            "code": "入口 -> 读取设置 -> 显示首页",
+            "options": [],
+            "expected_output": "先读取设置，再用设置显示首页",
+            "hint": "先看显示首页依赖哪一步准备的数据。",
+            "explanation": (
+                "先读取设置，程序才拿到首页需要的数据；再显示首页，"
+                "所以最终画面使用的是已经准备好的设置。"
+            ),
+        },
+        "cloze": {
+            "type": "cloze",
+            "intro": "想让首页使用已经读取的设置，只需要补上中间动作。",
+            "code": "入口 -> ___ -> 显示首页",
+            "options": [],
+            "expected_output": "读取设置",
+            "hint": "先找显示首页前必须准备的数据。",
+            "explanation": (
+                "先读取设置，才能准备首页使用的数据；再显示首页，"
+                "所以空位应当是读取设置这一步。"
+            ),
+        },
+        "predict_output": {
+            "type": "predict_output",
+            "intro": "换一个最小例子，只观察这条指令产生的结果。",
+            "code": "print('ready')",
+            "options": [],
+            "expected_output": "ready",
+            "hint": "先看 print 括号里交给输出的文字。",
+            "explanation": (
+                "先读取 print 括号里的字符串 ready，再把它输出到屏幕；"
+                "所以最终结果是 ready。"
+            ),
+        },
+    }
+    return json.dumps(fixtures.get(exercise_type, fixtures["predict_output"]), ensure_ascii=False)
 
 
 def _response_for_payload(payload: dict[str, Any]) -> str:
     prompt = _message_text(payload)
+    if "debrief 练习校准伙伴" in prompt:
+        return _grade_response(prompt)
+    if "重出一道同型不同考点" in prompt or "【低挫败支持档位" in prompt:
+        return _retry_response(prompt)
     if (
         "debrief 复盘路线规划器" in prompt
         or ("课程地图" in prompt and "lessons" in prompt)

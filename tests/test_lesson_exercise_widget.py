@@ -174,12 +174,20 @@ def test_exercise_widget_restores_cached_text_and_choice_answers(monkeypatch) ->
         options=["A. 删除", "B. 等待", "C. 退出"],
         user_answer="B",
     )
+    explanation_widget = PredictOutputWidget(
+        intro="程序从哪里开始，又会怎样处理后面的指令？",
+        code="",
+        ex_type="describe_state",
+    )
 
     assert text_widget._answer_input.text() == "1"
     assert choice_widget._mcq_buttons[1].isChecked()
+    assert explanation_widget._answer_input.placeholderText() == "用自己的话写出判断依据和结果"
+    assert explanation_widget._type_node.text() == "简述判断"
 
     text_widget.close()
     choice_widget.close()
+    explanation_widget.close()
     app.processEvents()
 
 

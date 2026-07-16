@@ -21,6 +21,8 @@ quest. They are not competing primary workflows.
 7. Quest state, XP, mastery, repair level, and review dates survive app restarts.
 8. Opening code evidence always preserves a clear route back to the active quest.
 9. Teaching signals react to real quest events; animation never substitutes for state.
+10. Exercise wording matches the actual concept being checked; a generic reasoning
+    prompt must not silently inherit labels or examples from an unrelated topic.
 
 ## UX Principles
 
@@ -41,6 +43,8 @@ quest. They are not competing primary workflows.
 - The course map appears before lesson content and names the recommended next quest.
 - Clicking a locked quest does not start lesson generation.
 - Full tests, a real packaged-app walkthrough, and an arm64 Mac build pass.
+- The packaged walkthrough deliberately includes one wrong answer, a generated
+  same-type repair, settlement, next-quest unlock, and restart recovery.
 
 ## Complete Quest Loop Gate
 
