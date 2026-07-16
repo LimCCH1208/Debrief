@@ -68,12 +68,20 @@ def test_macos_build_smoke_launches_the_frozen_bundle() -> None:
     assert "win.import_project(target)" in entrypoint
     assert "win._import_project(target)" not in entrypoint
     assert 'sys.argv[1] == "--exercise-sandbox-smoke"' in launcher
+    assert 'sys.argv[1] == "--quest-flow-smoke"' in launcher
     assert 'sys.argv[1] == "--run"' in worker
     assert "run_worker_file(sys.argv[2])" in worker
     assert 'sys.argv[1] == "--probe"' in worker
     assert "run_sandbox_probe_worker(sys.argv[2])" in worker
     assert 'name="debrief-exercise-worker"' in spec
     assert "worker_a.binaries" in spec
+
+
+def test_qa_package_runs_quest_flow_smoke_from_mounted_dmg() -> None:
+    source = Path("scripts/package-mac-qa.sh").read_text(encoding="utf-8")
+
+    assert '"$MOUNT_DIR/debrief.app/Contents/MacOS/debrief" --quest-flow-smoke' in source
+    assert 'fail "mounted DMG quest flow smoke failed"' in source
 
 
 def test_macos_build_refuses_to_replace_a_running_bundle() -> None:

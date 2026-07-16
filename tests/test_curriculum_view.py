@@ -1081,3 +1081,71 @@ def test_quest_beat_waits_for_explicit_keyboard_continue(monkeypatch) -> None:
     app.processEvents()
     assert not overlay.isVisible()
     host.close()
+
+
+def test_checkpoint_beat_auto_dismisses_without_second_continue(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QApplication, QWidget
+
+    from debrief.engine.gameful_learning import QuestBeat
+    from debrief.ui.curriculum_view import _QuestBeatOverlay
+
+    app = QApplication.instance() or QApplication([])
+    host = QWidget()
+    host.resize(1100, 720)
+    overlay = _QuestBeatOverlay(host)
+    overlay.setGeometry(host.rect())
+    host.show()
+    overlay.play(
+        QuestBeat(
+            "checkpoint_clear", "EVIDENCE LOCKED", "这一点，你证实了",
+            "项目证据和判断已经对齐。", "success", 1050,
+        ),
+    )
+    QTest.qWait(520)
+    app.processEvents()
+
+    assert overlay.isVisible()
+    assert overlay.uses_transient_feedback()
+    assert overlay.uses_open_cinematic_field()
+    assert not overlay.is_blocking_beat()
+    assert not overlay._continue_button.isVisible()
+    assert overlay.testAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+
+    QTest.qWait(700)
+    app.processEvents()
+    assert not overlay.isVisible()
+    host.close()
+
+
+def test_lesson_complete_beat_keeps_explicit_next_quest_action(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QApplication, QWidget
+
+    from debrief.engine.gameful_learning import QuestBeat
+    from debrief.ui.curriculum_view import _QuestBeatOverlay
+
+    app = QApplication.instance() or QApplication([])
+    host = QWidget()
+    host.resize(1100, 720)
+    overlay = _QuestBeatOverlay(host)
+    overlay.setGeometry(host.rect())
+    host.show()
+    overlay.play(
+        QuestBeat(
+            "lesson_complete", "MISSION COMPLETE", "关卡完成",
+            "证据已归档，下一关已经解锁。", "bright", 1200,
+        ),
+    )
+    QTest.qWait(820)
+    app.processEvents()
+
+    assert overlay.isVisible()
+    assert overlay.is_blocking_beat()
+    assert overlay._continue_button.isVisible()
+    assert overlay._continue_button.text() == "查看下一关"
+    overlay.dismiss()
+    host.close()

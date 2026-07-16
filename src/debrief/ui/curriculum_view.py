@@ -446,6 +446,16 @@ def _mono_font(point_size: int, weight: QFont.Weight = QFont.Weight.Normal) -> Q
     return font
 
 
+def _ui_font(point_size: int, weight: QFont.Weight = QFont.Weight.Normal) -> QFont:
+    font = QFont()
+    families = [name.strip().strip('"') for name in theme.FONT_UI.split(",")]
+    if families and families[0]:
+        font.setFamily(families[0])
+    font.setPointSize(point_size)
+    font.setWeight(weight)
+    return font
+
+
 def _paint_source_route_surface(
     painter: QPainter,
     rect: QRectF,
@@ -1627,16 +1637,16 @@ class _QuestMapNode(QPushButton):
             size = 9.0 + pulse * 2.0
             painter.drawRect(QRectF(center.x() - size / 2, center.y() - size / 2, size, size))
 
-        painter.setFont(QFont(theme.FONT_MONO, 9, QFont.Weight.DemiBold))
+        painter.setFont(_mono_font(9, QFont.Weight.DemiBold))
         painter.setPen(QColor(tone if not locked else theme.FG_FAINT))
         painter.drawText(QRectF(84, 11, 190, 18), Qt.AlignmentFlag.AlignLeft, f"{self._index + 1:02d}  {state_code}")
-        painter.setFont(QFont(theme.FONT_UI, 15, QFont.Weight.DemiBold))
+        painter.setFont(_ui_font(15, QFont.Weight.DemiBold))
         painter.setPen(QColor(theme.FG if not locked else "#737A7E"))
         title = QFontMetrics(painter.font()).elidedText(
             self.spec.title, Qt.TextElideMode.ElideRight, 202,
         )
         painter.drawText(QRectF(84, 32, 205, 28), Qt.AlignmentFlag.AlignVCenter, title)
-        painter.setFont(QFont(theme.FONT_UI, 10))
+        painter.setFont(_ui_font(10))
         painter.setPen(QColor(theme.FG_DIM if not locked else theme.FG_FAINT))
         painter.drawText(QRectF(84, 66, 205, 20), Qt.AlignmentFlag.AlignLeft, state_label)
         if self.hasFocus():
@@ -1735,13 +1745,13 @@ class _CourseQuestMap(QWidget):
         painter.fillRect(QRectF(0, 0, rect.width(), 240), QBrush(field))
 
         _draw_pixel_text(painter, QPointF(54, 43), "PROJECT ROUTE", scale=2, color=QColor(232, 242, 246, 220))
-        painter.setFont(QFont(theme.FONT_UI, 13))
+        painter.setFont(_ui_font(13))
         painter.setPen(QColor(theme.FG_DIM))
         painter.drawText(QRectF(54, 78, rect.width() - 108, 48), Qt.TextWordWrap, "每一关修复一段真实项目记忆。错误会生成修复支线，不会清空进度。")
 
         daily = self._daily_quest
         daily_left = max(420.0, rect.width() - 360.0)
-        painter.setFont(QFont(theme.FONT_MONO, 9, QFont.Weight.DemiBold))
+        painter.setFont(_mono_font(9, QFont.Weight.DemiBold))
         painter.setPen(QColor(159, 194, 207, 150))
         painter.drawText(
             QRectF(daily_left, 42, 300, 20),
@@ -1786,7 +1796,7 @@ class _CourseQuestMap(QWidget):
                 continue
             previous_part = part
             y = node.y() - 20
-            painter.setFont(QFont(theme.FONT_MONO, 9, QFont.Weight.DemiBold))
+            painter.setFont(_mono_font(9, QFont.Weight.DemiBold))
             painter.setPen(QColor(193, 214, 222, 96))
             painter.drawText(QRectF(54, y, 120, 18), Qt.AlignmentFlag.AlignLeft, f"CHAPTER {part:02d}")
         painter.end()
@@ -1801,10 +1811,14 @@ class _QuestBeatOverlay(QWidget):
         super().__init__(parent)
         self._beat = None
         self._progress = 0.0
+        self._blocking = True
         self._animation = QVariantAnimation(self)
         self._animation.setEasingCurve(QEasingCurve.Type.InOutCubic)
         self._animation.valueChanged.connect(self._set_progress)
         self._animation.finished.connect(self._show_continue)
+        self._auto_dismiss_timer = QTimer(self)
+        self._auto_dismiss_timer.setSingleShot(True)
+        self._auto_dismiss_timer.timeout.connect(self.dismiss)
         self._continue_button = QPushButton("继续", self)
         self._continue_button.setAccessibleName("继续")
         self._continue_button.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -1823,6 +1837,7 @@ class _QuestBeatOverlay(QWidget):
 
     def play(self, beat) -> None:
         self._beat = beat
+        self._blocking = beat.kind in {"story_intro", "lesson_complete"}
         self.setAccessibleName(beat.title)
         self.setAccessibleDescription(beat.body)
         self._continue_button.setText({
@@ -1832,9 +1847,15 @@ class _QuestBeatOverlay(QWidget):
         }.get(beat.kind, "继续"))
         self._continue_button.setAccessibleName(self._continue_button.text())
         self._continue_button.hide()
+        self._auto_dismiss_timer.stop()
+        self.setAttribute(
+            Qt.WidgetAttribute.WA_TransparentForMouseEvents,
+            not self._blocking,
+        )
         self.raise_()
         self.show()
-        self.setFocus(Qt.FocusReason.OtherFocusReason)
+        if self._blocking:
+            self.setFocus(Qt.FocusReason.OtherFocusReason)
         self._animation.stop()
         duration = 80 if theme.reduce_motion_enabled() else min(
             760, max(420, int(beat.duration_ms * 0.34)),
@@ -1850,6 +1871,14 @@ class _QuestBeatOverlay(QWidget):
 
     def _show_continue(self) -> None:
         self._progress = 1.0
+        if not self._blocking:
+            remaining = max(
+                620,
+                int(getattr(self._beat, "duration_ms", 1200)) - self._animation.duration(),
+            )
+            self._auto_dismiss_timer.start(remaining)
+            self.update()
+            return
         self._layout_continue_button()
         self._continue_button.show()
         self._continue_button.raise_()
@@ -1860,16 +1889,29 @@ class _QuestBeatOverlay(QWidget):
         if not self.isVisible():
             return
         self._animation.stop()
+        self._auto_dismiss_timer.stop()
         self._continue_button.hide()
         self.hide()
         self.dismissed.emit()
 
+    def is_blocking_beat(self) -> bool:
+        return self._blocking
+
+    def uses_transient_feedback(self) -> bool:
+        return not self._blocking
+
+    def uses_open_cinematic_field(self) -> bool:
+        return True
+
     def mousePressEvent(self, event):  # noqa: N802 - Qt override
-        self.dismiss()
-        event.accept()
+        if self._blocking:
+            self.dismiss()
+            event.accept()
+            return
+        event.ignore()
 
     def keyPressEvent(self, event):  # noqa: N802 - Qt override
-        if event.key() in {
+        if self._blocking and event.key() in {
             Qt.Key.Key_Enter, Qt.Key.Key_Return, Qt.Key.Key_Space, Qt.Key.Key_Escape,
         }:
             self.dismiss()
@@ -1882,13 +1924,17 @@ class _QuestBeatOverlay(QWidget):
         super().resizeEvent(event)
 
     def _panel_rect(self) -> QRectF:
-        width = min(800.0, max(560.0, self.width() - 80.0))
-        return QRectF((self.width() - width) / 2, self.height() * 0.26, width, 278.0)
+        if self._blocking:
+            width = min(1040.0, max(620.0, self.width() - 140.0))
+            height = min(430.0, max(330.0, self.height() * 0.56))
+            return QRectF((self.width() - width) / 2, self.height() * 0.17, width, height)
+        width = min(860.0, max(520.0, self.width() - 120.0))
+        return QRectF((self.width() - width) / 2, self.height() - 204.0, width, 164.0)
 
     def _layout_continue_button(self) -> None:
         panel = self._panel_rect()
         self._continue_button.setGeometry(
-            int(panel.right() - 150), int(panel.bottom() - 54), 126, 36,
+            int(panel.right() - 150), int(panel.bottom() - 50), 126, 36,
         )
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
@@ -1898,67 +1944,110 @@ class _QuestBeatOverlay(QWidget):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         p = self._progress
         fade = max(0.0, min(1.0, p / 0.42))
-        painter.fillRect(self.rect(), QColor(2, 4, 5, int(176 * fade)))
+        if self._blocking:
+            backdrop = QLinearGradient(0.0, 0.0, float(self.width()), float(self.height()))
+            backdrop.setColorAt(0.0, QColor(2, 5, 7, int(238 * fade)))
+            backdrop.setColorAt(0.52, QColor(4, 8, 10, int(229 * fade)))
+            backdrop.setColorAt(1.0, QColor(7, 8, 8, int(242 * fade)))
+            painter.fillRect(self.rect(), QBrush(backdrop))
         panel = self._panel_rect()
         width = panel.width()
-        lift = (1.0 - min(1.0, p)) * 28.0
+        lift = (1.0 - min(1.0, p)) * (28.0 if self._blocking else 16.0)
         panel.translate(0, lift)
-        field = QLinearGradient(panel.topLeft(), panel.bottomRight())
-        field.setColorAt(0.0, QColor(13, 18, 20, int(244 * fade)))
-        field.setColorAt(0.55, QColor(17, 23, 25, int(238 * fade)))
-        field.setColorAt(1.0, QColor(7, 10, 11, int(246 * fade)))
+        if self._blocking:
+            field = QLinearGradient(panel.topLeft(), panel.bottomRight())
+            field.setColorAt(0.0, QColor(174, 231, 255, int(5 * fade)))
+            field.setColorAt(0.56, QColor(255, 255, 255, int(2 * fade)))
+            field.setColorAt(1.0, QColor(216, 194, 122, int(3 * fade)))
+        else:
+            field = QLinearGradient(panel.topLeft(), panel.topRight())
+            field.setColorAt(0.0, QColor(5, 10, 12, 0))
+            field.setColorAt(0.12, QColor(8, 15, 18, int(225 * fade)))
+            field.setColorAt(0.88, QColor(9, 14, 16, int(225 * fade)))
+            field.setColorAt(1.0, QColor(5, 9, 11, 0))
+        painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QBrush(field))
-        painter.setPen(QPen(QColor(161, 211, 229, int(85 * fade)), 0.9))
         painter.drawRect(panel)
+        painter.setPen(QPen(QColor(161, 211, 229, int((54 if self._blocking else 38) * fade)), 0.8))
+        painter.drawLine(panel.topLeft(), panel.topRight())
         pulse = math.sin(min(1.0, p) * math.pi)
-        graph_rect = QRectF(panel.left() + 24, panel.top() + 34, 154, 190)
+        graph_rect = (
+            QRectF(panel.left() + 24, panel.top() + 44, 176, panel.height() - 94)
+            if self._blocking
+            else QRectF(panel.left() + 28, panel.top() + 24, 106, panel.height() - 48)
+        )
         graph_points = (
-            QPointF(18, 148), QPointF(35, 92), QPointF(58, 124),
-            QPointF(72, 52), QPointF(104, 82), QPointF(126, 28), QPointF(136, 142),
+            QPointF(0.08, 0.79), QPointF(0.20, 0.49), QPointF(0.36, 0.66),
+            QPointF(0.47, 0.28), QPointF(0.68, 0.44), QPointF(0.83, 0.15), QPointF(0.91, 0.76),
         )
         for index in range(len(graph_points) - 1):
-            start = graph_rect.topLeft() + graph_points[index]
+            start_point = graph_points[index]
+            start = QPointF(
+                graph_rect.left() + graph_rect.width() * start_point.x(),
+                graph_rect.top() + graph_rect.height() * start_point.y(),
+            )
             for jump in (1, 2):
                 target_index = index + jump
                 if target_index >= len(graph_points):
                     continue
-                end = graph_rect.topLeft() + graph_points[target_index]
+                end_point = graph_points[target_index]
+                end = QPointF(
+                    graph_rect.left() + graph_rect.width() * end_point.x(),
+                    graph_rect.top() + graph_rect.height() * end_point.y(),
+                )
                 path = QPainterPath(start)
                 path.cubicTo(
-                    start + QPointF(12 + index * 2, -18),
-                    end + QPointF(-18, 16 - index * 2),
+                    start + QPointF(10 + index * 2, -graph_rect.height() * 0.10),
+                    end + QPointF(-graph_rect.width() * 0.12, graph_rect.height() * (0.09 - index * 0.01)),
                     end,
                 )
                 painter.setPen(QPen(QColor(126, 203, 230, int((28 + jump * 12) * fade)), 0.8))
                 painter.drawPath(path)
         for index, point in enumerate(graph_points):
-            absolute = graph_rect.topLeft() + point
+            absolute = QPointF(
+                graph_rect.left() + graph_rect.width() * point.x(),
+                graph_rect.top() + graph_rect.height() * point.y(),
+            )
             reveal = max(0.0, min(1.0, p * 1.4 - index * 0.08))
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QColor(178, 230, 244, int(210 * reveal)))
             size = 3.0 + 3.0 * reveal + pulse * (1.2 if index == len(graph_points) - 1 else 0.0)
             painter.drawRect(QRectF(absolute.x() - size / 2, absolute.y() - size / 2, size, size))
-        text_left = panel.left() + 198
-        painter.setFont(QFont(theme.FONT_MONO, 10, QFont.Weight.DemiBold))
+        text_left = graph_rect.right() + (48 if self._blocking else 30)
+        painter.setFont(_mono_font(10 if self._blocking else 9, QFont.Weight.DemiBold))
         painter.setPen(QColor(128, 205, 235, int(220 * fade)))
-        painter.drawText(QRectF(text_left, panel.top() + 34, width - 232, 24), self._beat.eyebrow)
-        title_size = 22 if len(self._beat.title) > 24 else 25
-        painter.setFont(QFont(theme.FONT_UI, title_size, QFont.Weight.Bold))
+        painter.drawText(
+            QRectF(text_left, panel.top() + (48 if self._blocking else 25), panel.right() - text_left - 28, 22),
+            self._beat.eyebrow,
+        )
+        title_size = (22 if len(self._beat.title) > 24 else 27) if self._blocking else 19
+        painter.setFont(_ui_font(title_size, QFont.Weight.Bold))
         painter.setPen(QColor(245, 248, 250, int(250 * fade)))
         painter.drawText(
-            QRectF(text_left, panel.top() + 70, width - 232, 64),
+            QRectF(
+                text_left,
+                panel.top() + (87 if self._blocking else 54),
+                panel.right() - text_left - 28,
+                64 if self._blocking else 34,
+            ),
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop | Qt.TextFlag.TextWordWrap,
             self._beat.title,
         )
-        painter.setFont(QFont(theme.FONT_UI, 14))
+        painter.setFont(_ui_font(14 if self._blocking else 12))
         painter.setPen(QColor(193, 204, 207, int(235 * fade)))
         painter.drawText(
-            QRectF(text_left, panel.top() + 142, width - 238, 66),
+            QRectF(
+                text_left,
+                panel.top() + (157 if self._blocking else 91),
+                panel.right() - text_left - 34,
+                78 if self._blocking else 50,
+            ),
             Qt.TextFlag.TextWordWrap, self._beat.body,
         )
         line_x = panel.left() + width * min(1.0, p / 0.72)
         painter.setPen(QPen(QColor(126, 203, 230, int(145 * fade)), 1.2))
-        painter.drawLine(QPointF(panel.left() + 198, panel.bottom() - 27), QPointF(line_x, panel.bottom() - 27))
+        line_start = text_left if self._blocking else panel.left() + panel.width() * 0.12
+        painter.drawLine(QPointF(line_start, panel.bottom() - 18), QPointF(line_x, panel.bottom() - 18))
         if self._beat.tone in {"success", "bright"} and p < 1.0:
             painter.setPen(Qt.PenStyle.NoPen)
             for index in range(9):

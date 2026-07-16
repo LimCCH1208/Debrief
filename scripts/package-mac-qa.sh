@@ -89,6 +89,9 @@ diskutil image attach --readOnly --mountOptions nobrowse --mountPoint "$MOUNT_DI
 [[ -f "$MOUNT_DIR/LOCAL-QA-ONLY.txt" ]] || fail "mounted DMG is missing its QA-only marker"
 "$MOUNT_DIR/debrief.app/Contents/MacOS/debrief" --exercise-sandbox-smoke \
   || fail "mounted DMG exercise sandbox smoke failed"
+QT_QPA_PLATFORM=offscreen \
+"$MOUNT_DIR/debrief.app/Contents/MacOS/debrief" --quest-flow-smoke \
+  || fail "mounted DMG quest flow smoke failed"
 rm -rf "$PWD/build/qa-dmg-smoke"
 DEBRIEF_DATA_DIR="$PWD/build/qa-dmg-smoke" \
 DEBRIEF_REDUCE_MOTION=1 \

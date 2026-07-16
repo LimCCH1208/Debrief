@@ -62,6 +62,9 @@ def _safe_main() -> int:
         if len(sys.argv) == 2 and sys.argv[1] == "--exercise-sandbox-smoke":
             from debrief.engine.exercise_sandbox import run_packaged_sandbox_smoke
             return run_packaged_sandbox_smoke()
+        if len(sys.argv) == 2 and sys.argv[1] == "--quest-flow-smoke":
+            from debrief.ui.quest_flow_smoke import run_packaged_quest_flow_smoke
+            return run_packaged_quest_flow_smoke()
         from debrief.__main__ import main
         return main()
     except SystemExit:

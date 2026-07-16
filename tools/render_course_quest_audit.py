@@ -1,6 +1,7 @@
 """Render the course-map and event-driven quest animation acceptance set."""
 from __future__ import annotations
 
+import argparse
 import os
 from pathlib import Path
 
@@ -9,7 +10,7 @@ os.environ.setdefault("DEBRIEF_REDUCE_MOTION", "0")
 
 from PIL import Image
 from PySide6.QtCore import QBuffer, QIODevice
-from PySide6.QtGui import QColor, QPixmap
+from PySide6.QtGui import QColor, QFont, QPixmap
 from PySide6.QtWidgets import QApplication
 
 from debrief.engine.curriculum_planner import CodeRef, Curriculum, Exercise, LessonDetail, LessonSpec
@@ -18,7 +19,6 @@ from debrief.ui.curriculum_view import CurriculumView
 from debrief.ui import theme
 
 
-OUTPUT = Path("docs/audits/build_841_course_quest_2026-07-16")
 SIZE = (1400, 920)
 
 
@@ -75,11 +75,12 @@ def _capture(widget: CurriculumView, path: Path) -> Image.Image:
     return image
 
 
-def main() -> None:
-    OUTPUT.mkdir(parents=True, exist_ok=True)
+def main(output: Path) -> None:
+    output.mkdir(parents=True, exist_ok=True)
     app = QApplication.instance() or QApplication([])
+    app.setFont(QFont("PingFang SC", 10))
     curriculum, current = _fixture()
-    view = CurriculumView(config={"teacher_id": "mira"})
+    view = CurriculumView()
     view.resize(*SIZE)
     view.set_curriculum(curriculum)
     view.set_game_states([
@@ -90,25 +91,26 @@ def main() -> None:
     ])
     view.set_daily_quest({"completed": 1, "target": 1, "done": True, "current_streak": 6})
     view.show()
-    _capture(view, OUTPUT / "01-course-map.png")
+    _capture(view, output / "01-course-map.png")
 
     view._open_lesson(current.id)
     view._beat_overlay._animation.stop()
     frames: list[Image.Image] = []
     for index in range(13):
         view._beat_overlay._set_progress(index / 12)
-        frames.append(_capture(view, OUTPUT / f".frame-{index:02d}.png"))
+        frames.append(_capture(view, output / f".frame-{index:02d}.png"))
     view._beat_overlay._show_continue()
-    frames.append(_capture(view, OUTPUT / ".frame-13.png"))
+    frames.append(_capture(view, output / ".frame-13.png"))
     frames[0].save(
-        OUTPUT / "02-mission-entry.gif",
+        output / "02-mission-entry.gif",
         save_all=True,
         append_images=frames[1:],
         duration=[65] * 13 + [900],
         loop=0,
         optimize=True,
     )
-    for frame in OUTPUT.glob(".frame-*.png"):
+    frames[7].save(output / "02-mission-entry-mid.png")
+    for frame in output.glob(".frame-*.png"):
         frame.unlink()
 
     view._beat_overlay.dismiss()
@@ -117,28 +119,38 @@ def main() -> None:
     frames = []
     for index in range(13):
         view._beat_overlay._set_progress(index / 12)
-        frames.append(_capture(view, OUTPUT / f".frame-{index:02d}.png"))
+        frames.append(_capture(view, output / f".frame-{index:02d}.png"))
     view._beat_overlay._show_continue()
-    frames.append(_capture(view, OUTPUT / ".frame-13.png"))
+    view._beat_overlay._auto_dismiss_timer.stop()
+    frames.append(_capture(view, output / ".frame-13.png"))
     frames[0].save(
-        OUTPUT / "03-chain-feedback.gif",
+        output / "03-chain-feedback.gif",
         save_all=True,
         append_images=frames[1:],
         duration=[65] * 13 + [900],
         loop=0,
         optimize=True,
     )
-    for frame in OUTPUT.glob(".frame-*.png"):
+    frames[7].save(output / "03-chain-feedback-mid.png")
+    for frame in output.glob(".frame-*.png"):
         frame.unlink()
 
     view._beat_overlay.dismiss()
-    view._beat_overlay.play(lesson_settlement_beat(current, xp=30), "mira")
+    view._beat_overlay.play(lesson_settlement_beat(current, xp=30))
     view._beat_overlay._animation.stop()
     view._beat_overlay._set_progress(1.0)
     view._beat_overlay._show_continue()
-    _capture(view, OUTPUT / "04-mastery-receipt.png")
+    _capture(view, output / "04-mastery-receipt.png")
     view.close()
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "output_dir",
+        type=Path,
+        nargs="?",
+        default=Path("docs/audits/build_843_quest_flow"),
+    )
+    args = parser.parse_args()
+    main(args.output_dir)
