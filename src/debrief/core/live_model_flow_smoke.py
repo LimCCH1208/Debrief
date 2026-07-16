@@ -669,6 +669,80 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
             if route is None or route.lesson_id != second_id:
                 raise RuntimeError("restarted UI did not recommend the next available quest")
             capture(restart_window, "05-restarted-course-map.png")
+
+            restart_window._show_split_view()
+            wait_until(
+                lambda: (
+                    restart_window._stack.currentWidget() is restart_window._split_view
+                    and restart_window._current_ctx is not None
+                    and restart_window._current_ctx.file_rel == "app.py"
+                    and restart_window._current_ctx.line == 1
+                    and restart_window._chat_panel._quick_btn.isEnabled()
+                ),
+                "restarted UI did not bind the first code line for replay",
+            )
+            replay_panel = restart_window._chat_panel
+            _arm_qa_relay_failures(api_base, count=3)
+            replay_panel._quick_btn.click()
+            wait_until(
+                lambda: (
+                    replay_panel._thread is None
+                    and replay_panel._quick_btn.text() == "重新复盘第 1 行"
+                ),
+                "code replay did not expose a visible retry after the relay outage",
+            )
+            session_id = restart_window._current_session_id
+            if session_id is None:
+                raise RuntimeError("failed code replay did not persist its review cue")
+            failed_messages = reopened.list_messages(session_id)
+            if [row.get("role") for row in failed_messages] != ["user"]:
+                raise RuntimeError("failed code replay persisted an incomplete assistant answer")
+            if restart_window._current_ctx.line != 1:
+                raise RuntimeError("failed code replay lost the selected line")
+            replay_text = replay_panel._view.toPlainText()
+            if "AI 复盘中断" not in replay_text or "当前代码上下文已经保留" not in replay_text:
+                raise RuntimeError("failed code replay did not explain its recoverable state")
+            capture(restart_window, "06-code-replay-network-retry.png")
+
+            replay_panel._quick_btn.click()
+            wait_until(
+                lambda: (
+                    replay_panel._thread is None
+                    and replay_panel._quick_btn.text() == "复盘第 1 行"
+                    and any(
+                        row.get("role") == "assistant"
+                        for row in reopened.list_messages(session_id)
+                    )
+                ),
+                "code replay did not recover after the relay returned",
+            )
+            recovered_messages = reopened.list_messages(session_id)
+            assistant_rows = [
+                row for row in recovered_messages if row.get("role") == "assistant"
+            ]
+            if len(assistant_rows) != 1:
+                raise RuntimeError("recovered code replay did not persist one complete answer")
+            answer = str(assistant_rows[0].get("content") or "")
+            if "💡" not in answer or "🎯 你在第 1 行用了 async def" not in answer or "💭" not in answer:
+                raise RuntimeError("recovered code replay did not return the three-part teaching anchor")
+            if replay_panel._explanation_field is None:
+                raise RuntimeError("recovered code replay did not expose its follow-up learning actions")
+            concept_states = {
+                str(row.get("name") or ""): str(row.get("status") or "")
+                for row in reopened.list_concepts(project_id)
+            }
+            if concept_states.get("async") != "learning":
+                raise RuntimeError("successful code replay did not update its mentioned concept")
+            capture(restart_window, "07-code-replay-recovered.png")
+
+            restart_window._curriculum_ctrl.show_curriculum()
+            wait_until(
+                lambda: (
+                    restart_window._curriculum_view._body_stack.currentWidget()
+                    is restart_window._curriculum_view._map_scroll
+                ),
+                "code replay could not return to the restored course map",
+            )
             nodes[second_id].click()
             wait_until(
                 lambda: (

@@ -87,6 +87,8 @@ def test_chat_panel_composer_scope_and_send(monkeypatch) -> None:
         assert panel._quick_btn.uses_unboxed_command_glyph()
         assert panel._quick_btn.uses_cursor_scale_micro_symbols()
         assert panel._quick_btn.accessibleName() == "复盘这一行"
+        assert panel._quick_btn.minimumWidth() == 164
+        assert panel._quick_btn.minimumHeight() == 42
         assert "CHAT_PRIMARY_QSS" not in panel._quick_btn.styleSheet()
         assert "#1A1C1F" not in panel._quick_btn.styleSheet()
         assert panel._send_btn.text() == ""
@@ -193,6 +195,39 @@ def test_chat_panel_error_uses_replay_source_article(monkeypatch) -> None:
         assert "LLM 调用失败" in panel._thinking_signal._detail_label.text()
         assert panel._thinking_signal._trace._mode == "error"
         assert not panel._thinking_signal._timer.isActive()
+    finally:
+        panel.close()
+
+
+def test_chat_panel_exposes_anchor_retry_and_restores_controls(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.chat_panel import ChatPanel
+
+    app = QApplication.instance() or QApplication([])
+    panel = ChatPanel()
+    panel.show()
+    app.processEvents()
+
+    try:
+        panel.set_current_context("app.py", 1, "async def build_route(agent, project):")
+        panel.set_stream_mode("anchor")
+        panel._set_stream_controls_running()
+
+        assert panel._quick_btn.text() == "正在复盘第 1 行"
+        assert not panel._quick_btn.isEnabled()
+        assert not panel._send_btn.isEnabled()
+        assert panel._input.isReadOnly()
+
+        panel._on_stream_failed("连接暂时不可用")
+        app.processEvents()
+
+        assert panel._quick_btn.text() == "重新复盘第 1 行"
+        assert panel._quick_btn.accessibleName() == "重新复盘第 1 行"
+        assert panel._quick_btn.isEnabled()
+        assert panel._send_btn.isEnabled()
+        assert not panel._input.isReadOnly()
     finally:
         panel.close()
 

@@ -430,8 +430,21 @@ def _retry_response(prompt: str) -> str:
     return json.dumps(fixtures.get(exercise_type, fixtures["predict_output"]), ensure_ascii=False)
 
 
+def _anchor_replay_response(prompt: str) -> str:
+    line_match = re.search(r"用户刚点击「复盘第 (\d+) 行」", prompt)
+    line = line_match.group(1) if line_match else "1"
+    return (
+        "💡 你这段代码让项目能够从入口开始读取开发历史。\n\n"
+        f"🎯 你在第 {line} 行用了 async def "
+        "(人话: 异步函数, 像先登记一个可以等待完成的任务)——这是 ch11 异步的入口。\n\n"
+        "💭 想一下: 如果删掉 async, 你猜下一行的 await 会怎样?"
+    )
+
+
 def _response_for_payload(payload: dict[str, Any]) -> str:
     prompt = _message_text(payload)
+    if "用户刚点击「复盘第" in prompt and "先看一眼锚点" in prompt:
+        return _anchor_replay_response(prompt)
     if "debrief 练习校准伙伴" in prompt:
         return _grade_response(prompt)
     if "重出一道同型不同考点" in prompt or "【低挫败支持档位" in prompt:

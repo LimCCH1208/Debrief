@@ -429,7 +429,7 @@ class _LineExplainCommandButton(QPushButton):
         super().__init__(text, parent)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setMouseTracking(True)
-        self.setMinimumSize(128, 40)
+        self.setMinimumSize(164, 42)
         self.setStyleSheet("QPushButton { background: transparent; border: none; }")
 
     def uses_source_port(self) -> bool:
@@ -465,7 +465,7 @@ class _LineExplainCommandButton(QPushButton):
         painter.drawLine(QPointF(rect.left(), rect.top() + 6), QPointF(rect.left(), rect.bottom() - 6))
 
         font = painter.font()
-        font.setPointSize(10)
+        font.setPointSize(11)
         font.setBold(True)
         painter.setFont(font)
         painter.setPen(QColor(theme.FG if enabled else theme.FG_FAINT))
@@ -2190,9 +2190,11 @@ class ChatPanel(QWidget):
         # Step 2 Part A: 按钮文字带行号 + 启用
         self._current_line = line
         self._current_file_path = file_path
-        self._quick_btn.setText(f"复盘第 {line} 行")
-        self._quick_btn.setAccessibleName(f"复盘第 {line} 行")
-        self._quick_btn.setEnabled(True)
+        running = self._thread is not None
+        action = f"正在复盘第 {line} 行" if running else f"复盘第 {line} 行"
+        self._quick_btn.setText(action)
+        self._quick_btn.setAccessibleName(action)
+        self._quick_btn.setEnabled(not running)
         self._composer_scope.setText(f"绑定第 {line} 行")
         self._composer_scope.setStyleSheet(_source_node_qss(theme.FG))
         self._composer.set_bound_line(line)
@@ -2202,7 +2204,7 @@ class ChatPanel(QWidget):
 
     def _on_quick_btn_clicked(self) -> None:
         """按钮点击: 发 legacy explain_line_requested 信号, main_window 用 anchor 模式调 LLM."""
-        if self._current_line is None:
+        if self._current_line is None or self._thread is not None:
             return  # disabled 状态下不该走到这里, 兜底
         self._append_replay_entry("user", f"复盘第 {self._current_line} 行")
         # 切走上一行的复盘路线源场
@@ -2229,10 +2231,14 @@ class ChatPanel(QWidget):
 
     # ---------- 流式输出 ----------
     def _on_user_submit(self, text: str) -> None:
+        if self._thread is not None:
+            return
         self.user_sent.emit(text)
         self._append_replay_entry("user", text)
 
     def _submit_input_text(self) -> None:
+        if self._thread is not None:
+            return
         text = self._input.take_text()
         if not text:
             self._input.setFocus()
@@ -2468,11 +2474,35 @@ class ChatPanel(QWidget):
         anchor 模式下流完会插 3 按钮源场 (前提是 LLM 真按格式回了)."""
         self._stream_mode = mode
 
+    def _set_stream_controls_running(self) -> None:
+        self._input.setReadOnly(True)
+        self._send_btn.setEnabled(False)
+        if self._current_line is not None:
+            action = f"正在复盘第 {self._current_line} 行"
+            self._quick_btn.setText(action)
+            self._quick_btn.setAccessibleName(action)
+        self._quick_btn.setEnabled(False)
+
+    def _restore_stream_controls(self, *, retry_anchor: bool = False) -> None:
+        self._input.setReadOnly(False)
+        self._send_btn.setEnabled(True)
+        if self._current_line is None:
+            self._quick_btn.setText("复盘这一行")
+            self._quick_btn.setAccessibleName("复盘这一行")
+            self._quick_btn.setEnabled(False)
+            return
+        verb = "重新复盘" if retry_anchor else "复盘"
+        action = f"{verb}第 {self._current_line} 行"
+        self._quick_btn.setText(action)
+        self._quick_btn.setAccessibleName(action)
+        self._quick_btn.setEnabled(True)
+
     # ---------- 启动 worker ----------
     def start_stream(self, build_stream: StreamBuilder, *, model: str = "") -> None:
         """启动后台流式调用。build_stream(retry_callback) 返回 async generator。"""
         if self._thread is not None:
             return  # 简化：一次只跑一个
+        self._set_stream_controls_running()
         self.append_assistant_start()
         self._thread = QThread()
         self._worker = StreamWorker(build_stream, model=model)
@@ -2488,10 +2518,11 @@ class ChatPanel(QWidget):
         self._thread.start()
 
     def _on_stream_done(self, full: str) -> None:
+        completed_mode = self._stream_mode
         self.append_assistant_done()
         self._cleanup_thread()
         # Step 2 Part B/C: anchor 模式且 LLM 严格按 2 段格式回了, 才挂 3 按钮源场
-        if self._stream_mode == "anchor":
+        if completed_mode == "anchor":
             if "💡" in full and "🎯" in full:
                 self.show_explanation_field()
             else:
@@ -2500,10 +2531,14 @@ class ChatPanel(QWidget):
                 logger.info("anchor 输出未含 💡/🎯, 跳过 ExplanationField 挂载")
             # 模式只对当次流式有效, 用完归零
             self._stream_mode = "free"
+        self._restore_stream_controls()
 
     def _on_stream_failed(self, err: str) -> None:
+        failed_mode = self._stream_mode
         self.append_error(f"LLM 调用失败:\n{err}")
         self._cleanup_thread()
+        self._stream_mode = "free"
+        self._restore_stream_controls(retry_anchor=failed_mode == "anchor")
 
     def _cleanup_thread(self) -> None:
         if self._thread:

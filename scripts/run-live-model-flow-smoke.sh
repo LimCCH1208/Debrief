@@ -75,5 +75,7 @@ if any(row.get("model") != "debrief-qa-learning" for row in posts):
     raise SystemExit("live model flow smoke changed the selected model")
 if any(row.get("stream") is not True or int(row.get("message_count") or 0) < 1 for row in posts):
     raise SystemExit("live model flow smoke did not exercise SSE messages")
+if sum(row.get("status") == 503 for row in posts) != 6:
+    raise SystemExit("live model flow smoke did not exhaust both visible retry paths")
 print("live model relay evidence passed")
 PY

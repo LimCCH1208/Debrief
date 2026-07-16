@@ -1,0 +1,132 @@
+2026-07-17 06:44:51.865 | INFO     | debrief.data.db:_init_schema:126 - migrate v3: 加列 parent_concept
+2026-07-17 06:44:51.865 | INFO     | debrief.data.db:_init_schema:126 - migrate v3: 加列 domain
+2026-07-17 06:44:51.865 | INFO     | debrief.data.db:_init_schema:126 - migrate v3: 加列 subdomain
+2026-07-17 06:44:51.865 | INFO     | debrief.data.db:_init_schema:126 - migrate v3: 加列 mastery_level
+2026-07-17 06:44:51.865 | INFO     | debrief.data.db:_init_schema:126 - migrate v3: 加列 xp
+2026-07-17 06:44:51.865 | INFO     | debrief.data.db:_init_schema:126 - migrate v3: 加列 last_practiced_at
+2026-07-17 06:44:51.865 | INFO     | debrief.data.db:_init_schema:126 - migrate v3: 加列 next_review_due_at
+2026-07-17 06:44:51.865 | INFO     | debrief.data.db:_init_schema:126 - migrate v3: 加列 prerequisites
+2026-07-17 06:44:51.865 | INFO     | debrief.data.db:_init_schema:126 - migrate v3: 加列 tree_x
+2026-07-17 06:44:51.865 | INFO     | debrief.data.db:_init_schema:126 - migrate v3: 加列 tree_y
+2026-07-17 06:44:52.913 | INFO     | debrief.data.config_store:save:442 - config.json 已保存: /var/folders/z8/86plk1nd72j1vcfy169bzkvw0000gn/T/debrief-live-model.zXIInV/data/ui-flow/config.json
+2026-07-17 06:44:52.914 | INFO     | debrief.data.db:_init_schema:126 - migrate v3: 加列 parent_concept
+2026-07-17 06:44:52.914 | INFO     | debrief.data.db:_init_schema:126 - migrate v3: 加列 domain
+2026-07-17 06:44:52.914 | INFO     | debrief.data.db:_init_schema:126 - migrate v3: 加列 subdomain
+2026-07-17 06:44:52.914 | INFO     | debrief.data.db:_init_schema:126 - migrate v3: 加列 mastery_level
+2026-07-17 06:44:52.914 | INFO     | debrief.data.db:_init_schema:126 - migrate v3: 加列 xp
+2026-07-17 06:44:52.914 | INFO     | debrief.data.db:_init_schema:126 - migrate v3: 加列 last_practiced_at
+2026-07-17 06:44:52.914 | INFO     | debrief.data.db:_init_schema:126 - migrate v3: 加列 next_review_due_at
+2026-07-17 06:44:52.914 | INFO     | debrief.data.db:_init_schema:126 - migrate v3: 加列 prerequisites
+2026-07-17 06:44:52.914 | INFO     | debrief.data.db:_init_schema:126 - migrate v3: 加列 tree_x
+2026-07-17 06:44:52.914 | INFO     | debrief.data.db:_init_schema:126 - migrate v3: 加列 tree_y
+This plugin does not support propagateSizeHints()
+2026-07-17 06:44:53.136 | INFO     | debrief.app.curriculum_controller:show_curriculum:41 - show_curriculum 触发: project_id=1, project_root=/var/folders/z8/86plk1nd72j1vcfy169bzkvw0000gn/T/debrief-live-ui-url890i8/async-lab
+This plugin does not support propagateSizeHints()
+2026-07-17 06:44:53.218 | INFO     | debrief.app.curriculum_controller:on_skeleton_ok:116 - 复盘路线生成: 5 个 lesson
+2026-07-17 06:44:53.295 | INFO     | debrief.app.curriculum_controller:kick_lesson_detail:278 - prefetch: 后台开始生成 lesson_02
+2026-07-17 06:44:53.349 | INFO     | debrief.app.curriculum_controller:kick_lesson_detail:278 - prefetch: 后台开始生成 lesson_03
+2026-07-17 06:44:53.349 | INFO     | debrief.app.curriculum_controller:kick_lesson_detail:278 - prefetch: 后台开始生成 lesson_04
+2026-07-17 06:44:53.350 | INFO     | debrief.app.curriculum_controller:on_lesson_detail_ok:354 - prefetch 完成: lesson_02, content_len=1196
+2026-07-17 06:44:53.409 | INFO     | debrief.app.curriculum_controller:on_lesson_detail_ok:354 - prefetch 完成: lesson_04, content_len=1278
+2026-07-17 06:44:53.409 | INFO     | debrief.app.curriculum_controller:kick_lesson_detail:278 - prefetch: 后台开始生成 lesson_05
+2026-07-17 06:44:53.410 | INFO     | debrief.app.curriculum_controller:on_lesson_detail_ok:354 - prefetch 完成: lesson_03, content_len=1288
+2026-07-17 06:44:53.427 | INFO     | debrief.app.curriculum_controller:on_lesson_detail_ok:354 - prefetch 完成: lesson_05, content_len=1271
+2026-07-17 06:44:53.439 | WARNING  | debrief.core.llm_router:ask_with_messages:231 - LLM 瞬时故障，保持 model=openai/debrief-qa-learning 并重试 2/3: kind=service_unavailable status=503
+2026-07-17 06:44:53.455 | WARNING  | debrief.core.llm_router:ask_with_messages:231 - LLM 瞬时故障，保持 model=openai/debrief-qa-learning 并重试 3/3: kind=service_unavailable status=503
+2026-07-17 06:44:53.481 | ERROR    | debrief.engine.curriculum_planner:_model_call_error:379 - curriculum model call failed: stage=grade kind=connection status=503 type=ServiceUnavailableError
+2026-07-17 06:44:53.481 | ERROR    | debrief.util.async_worker:run:83 - AsyncWorker GradeWorker 失败
+Traceback (most recent call last):
+
+  File "litellm/llms/openai/openai.py", line 1065, in async_streaming
+
+  File "litellm/litellm_core_utils/logging_utils.py", line 289, in async_wrapper
+
+  File "litellm/llms/openai/openai.py", line 447, in make_openai_chat_completion_request
+
+  File "litellm/llms/openai/openai.py", line 427, in make_openai_chat_completion_request
+
+  File "openai/_legacy_response.py", line 384, in wrapped
+
+  File "openai/resources/chat/completions/completions.py", line 2814, in create
+
+  File "openai/_base_client.py", line 1931, in post
+
+  File "openai/_base_client.py", line 1716, in request
+
+openai.InternalServerError: Error code: 503 - {'error': {'message': 'injected QA outage'}}
+
+
+During handling of the above exception, another exception occurred:
+
+
+Traceback (most recent call last):
+
+  File "litellm/main.py", line 637, in acompletion
+
+  File "litellm/llms/openai/openai.py", line 1115, in async_streaming
+
+litellm.llms.openai.common_utils.OpenAIError: Error code: 503 - {'error': {'message': 'injected QA outage'}}
+
+
+During handling of the above exception, another exception occurred:
+
+
+Traceback (most recent call last):
+
+  File "debrief/engine/curriculum_planner.py", line 1999, in grade_exercise
+
+  File "debrief/core/llm_router.py", line 219, in ask_with_messages
+
+  File "debrief/core/llm_router.py", line 193, in ask_with_messages
+
+  File "litellm/utils.py", line 1867, in wrapper_async
+
+  File "litellm/utils.py", line 1686, in wrapper_async
+
+  File "litellm/main.py", line 690, in acompletion
+
+  File "litellm/litellm_core_utils/exception_mapping_utils.py", line 2499, in exception_type
+
+  File "litellm/litellm_core_utils/exception_mapping_utils.py", line 2265, in exception_type
+
+  File "litellm/litellm_core_utils/exception_mapping_utils.py", line 455, in _map_openai_exception
+
+litellm.exceptions.ServiceUnavailableError: litellm.ServiceUnavailableError: ServiceUnavailableError: OpenAIException - injected QA outage
+
+
+The above exception was the direct cause of the following exception:
+
+
+Traceback (most recent call last):
+
+> File "debrief/util/async_worker.py", line 69, in run
+
+  File "asyncio/base_events.py", line 654, in run_until_complete
+
+  File "debrief/app/workers.py", line 272, in _work
+
+  File "debrief/engine/curriculum_planner.py", line 2025, in grade_exercise
+
+debrief.engine.curriculum_planner.CurriculumModelError: 模型连接暂时不可用，自动重试后仍未恢复。
+qt.qpa.fonts: Populating font family aliases took 37 ms. Replace uses of missing font family "Monospace" with one that exists to avoid this cost.
+2026-07-17 06:44:53.647 | INFO     | debrief.app.curriculum_controller:_maybe_kick_retry:697 - kick ExerciseRetryWorker for lesson_01#1 (第 1 次重试)
+2026-07-17 06:44:53.680 | INFO     | debrief.app.curriculum_controller:on_retry_ok:731 - retry exercise 追加到 lesson_01 (现在 3 道题)
+This plugin does not support propagateSizeHints()
+2026-07-17 06:44:54.013 | INFO     | debrief.app.curriculum_controller:show_curriculum:41 - show_curriculum 触发: project_id=1, project_root=/var/folders/z8/86plk1nd72j1vcfy169bzkvw0000gn/T/debrief-live-ui-url890i8/async-lab
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+2026-07-17 06:44:54.120 | WARNING  | debrief.core.llm_router:ask_with_messages:231 - LLM 瞬时故障，保持 model=openai/debrief-qa-learning 并重试 2/3: kind=service_unavailable status=503
+2026-07-17 06:44:54.138 | WARNING  | debrief.core.llm_router:ask_with_messages:231 - LLM 瞬时故障，保持 model=openai/debrief-qa-learning 并重试 3/3: kind=service_unavailable status=503
+2026-07-17 06:44:54.164 | ERROR    | debrief.ui.chat_panel:run:166 - LLM stream failed: type=ServiceUnavailableError status=503
+2026-07-17 06:44:54.284 | INFO     | debrief.app.curriculum_controller:show_curriculum:41 - show_curriculum 触发: project_id=1, project_root=/var/folders/z8/86plk1nd72j1vcfy169bzkvw0000gn/T/debrief-live-ui-url890i8/async-lab
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+live model flow smoke passed
+live model relay evidence passed

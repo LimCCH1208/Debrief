@@ -11,7 +11,20 @@ from debrief.core.live_model_flow_smoke import (
     _exercise_live_model_ui_quest,
     _qa_relay_base,
 )
-from tools.qa_openai_relay import QAOpenAIHandler, _RequestLog
+from tools.qa_openai_relay import QAOpenAIHandler, _RequestLog, _response_for_payload
+
+
+def test_qa_relay_returns_a_complete_anchor_replay() -> None:
+    response = _response_for_payload({
+        "messages": [{
+            "role": "system",
+            "content": "用户刚点击「复盘第 7 行」按钮. 这是「先看一眼锚点」阶段",
+        }],
+    })
+
+    assert "💡" in response
+    assert "🎯 你在第 7 行用了 async def" in response
+    assert "💭" in response
 
 
 def test_live_model_smoke_rejects_non_loopback_relays() -> None:
@@ -64,5 +77,5 @@ def test_live_model_smoke_uses_real_discovery_sse_course_and_grading(
     assert len(posts) >= 12
     assert {row["model"] for row in posts} == {"debrief-qa-learning"}
     assert all(row["stream"] is True and row["message_count"] >= 1 for row in posts)
-    assert sum(row.get("status") == 503 for row in posts) == 3
+    assert sum(row.get("status") == 503 for row in posts) == 6
     assert any(row.get("status") == 200 for row in posts)
