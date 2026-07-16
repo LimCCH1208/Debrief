@@ -259,6 +259,7 @@ class ModelPickerDialog(QDialog):
         self._tasks: list[_DiscoveryTask] = []
         self._models: list[ModelOption] = []
         self._resolved_provider = ""
+        self._active_provider_id: str | None = None
 
         root = QVBoxLayout(self)
         root.setContentsMargins(32, 26, 32, 24)
@@ -424,6 +425,18 @@ class ModelPickerDialog(QDialog):
 
     def _provider_changed(self) -> None:
         provider_id = self._current_provider_id()
+        provider_switched = (
+            self._active_provider_id is not None
+            and self._active_provider_id != provider_id
+        )
+        if provider_switched:
+            self._api_key.clear()
+            self._manual_model.clear()
+            self._models.clear()
+            self._model_list.clear()
+            self._search.clear()
+            self._resolved_provider = ""
+        self._active_provider_id = provider_id
         current_base = self._api_base.text().strip()
         if provider_id in PROVIDERS and provider_id != "relay":
             current_kind = detect_provider(current_base)
@@ -462,7 +475,7 @@ class ModelPickerDialog(QDialog):
             self._status.setText("请先填写 API Key")
             self._route.set_route("error", self._provider.currentText())
             return
-        self._scan.setEnabled(False)
+        self._set_connection_inputs_enabled(False)
         self._status.setText("正在识别服务并读取模型…")
         self._route.set_route("scanning", self._provider.currentText())
         self._model_list.clear()
@@ -483,7 +496,7 @@ class ModelPickerDialog(QDialog):
             f"已读取 {len(result.models)} 个可用模型 · {result.protocol}"
         )
         self._route.set_route("ready", result.provider_name)
-        self._scan.setEnabled(True)
+        self._set_connection_inputs_enabled(True)
         if self._model_list.count():
             current = self._manual_model.text().strip()
             match = next(
@@ -500,7 +513,13 @@ class ModelPickerDialog(QDialog):
     def _apply_discovery_error(self, message: str) -> None:
         self._status.setText(message)
         self._route.set_route("error", self._provider.currentText())
-        self._scan.setEnabled(True)
+        self._set_connection_inputs_enabled(True)
+
+    def _set_connection_inputs_enabled(self, enabled: bool) -> None:
+        self._provider.setEnabled(enabled)
+        self._api_base.setEnabled(enabled)
+        self._api_key.setEnabled(enabled)
+        self._scan.setEnabled(enabled)
 
     def _release_task(self, task: _DiscoveryTask) -> None:
         if task in self._tasks:

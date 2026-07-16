@@ -157,6 +157,7 @@ def test_model_picker_sets_official_endpoint_and_routes_manual_model(monkeypatch
     )
     deepseek_index = dialog._provider.findData("deepseek")
     dialog._provider.setCurrentIndex(deepseek_index)
+    dialog._api_key.setText("deepseek-key")
     dialog._manual_model.setText("deepseek-v4-pro")
     dialog._accept_selection()
     app.processEvents()
@@ -165,6 +166,46 @@ def test_model_picker_sets_official_endpoint_and_routes_manual_model(monkeypatch
     assert dialog.selected_values()["provider"] == "deepseek"
     assert dialog.selected_values()["api_base"] == "https://api.deepseek.com/v1"
     assert dialog.selected_values()["model"] == "deepseek/deepseek-v4-pro"
+
+
+def test_model_picker_clears_cross_provider_credentials_and_model(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    app = QApplication.instance() or QApplication([])
+    dialog = ModelPickerDialog(
+        {
+            "provider": "deepseek",
+            "model": "deepseek/deepseek-v4-pro",
+            "api_base": "https://api.deepseek.com/v1",
+            "api_key": "deepseek-secret",
+        }
+    )
+    dialog.show()
+    app.processEvents()
+
+    try:
+        assert dialog._use.isEnabled()
+        openai_index = dialog._provider.findData("openai")
+        dialog._provider.setCurrentIndex(openai_index)
+        app.processEvents()
+
+        assert dialog._api_base.text() == "https://api.openai.com/v1"
+        assert dialog._api_key.text() == ""
+        assert dialog._manual_model.text() == ""
+        assert dialog._model_list.count() == 0
+        assert not dialog._use.isEnabled()
+        assert dialog._use.accessibleDescription() == "填写 API Key 后可用"
+
+        dialog._api_key.setText("openai-secret")
+        dialog._manual_model.setText("gpt-5-mini")
+        dialog._accept_selection()
+        assert dialog.result() == dialog.DialogCode.Accepted
+        assert dialog.selected_values()["provider"] == "openai"
+        assert dialog.selected_values()["model"] == "openai/gpt-5-mini"
+        assert dialog.selected_values()["api_key"] == "openai-secret"
+    finally:
+        dialog.close()
 
 
 def test_model_picker_blocks_public_http_without_a_popup(monkeypatch) -> None:
@@ -225,11 +266,17 @@ def test_model_picker_discovers_without_blocking_ui_thread(monkeypatch) -> None:
     )
     dialog._scan.click()
     assert not dialog._scan.isEnabled()
+    assert not dialog._provider.isEnabled()
+    assert not dialog._api_base.isEnabled()
+    assert not dialog._api_key.isEnabled()
     assert dialog._route.route_snapshot()["state"] == "scanning"
     QThreadPool.globalInstance().waitForDone(1000)
     app.processEvents()
 
     assert dialog._scan.isEnabled()
+    assert dialog._provider.isEnabled()
+    assert dialog._api_base.isEnabled()
+    assert dialog._api_key.isEnabled()
     assert dialog._model_list.count() == 2
     assert "OpenAI 兼容" in dialog._status.text()
     assert dialog._route.route_snapshot()["state"] == "ready"
