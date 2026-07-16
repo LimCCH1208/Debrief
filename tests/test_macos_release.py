@@ -142,6 +142,7 @@ def test_macos_ci_builds_and_verifies_an_arm64_bundle() -> None:
         "! otool -L",
         "--exercise-sandbox-smoke",
         "--quest-flow-smoke",
+        "--product-flow-smoke",
         "codesign --verify --deep --strict",
         "actions/upload-artifact@v4",
         "retention-days: 14",
@@ -226,6 +227,7 @@ def test_release_script_contains_every_distribution_gate() -> None:
         "packaged exercise sandbox smoke failed",
         "--quest-flow-smoke",
         "packaged course quest smoke failed",
+        "packaged product flow smoke failed",
         "require_command diskutil",
         "diskutil image create from",
         "hdiutil verify",
@@ -243,6 +245,7 @@ def test_release_script_contains_every_distribution_gate() -> None:
         "distributed app architecture does not match the release channel",
         "distributed app exercise sandbox smoke failed",
         "distributed app course quest smoke failed",
+        "distributed app product flow smoke failed",
         "shasum -a 256",
         "write-macos-release-manifest.py",
     ):
@@ -370,6 +373,7 @@ def test_signed_release_manifest_binds_artifact_and_provenance(tmp_path: Path) -
     }
     assert data["notarization"]["submission_id"] == "submission-123"
     assert data["notarization"]["ticket_covers"] == ["debrief.app"]
+    assert data["verification"]["product_flow"] is True
     assert all(data["verification"].values())
     assert len(data["sha256"]) == 64
 

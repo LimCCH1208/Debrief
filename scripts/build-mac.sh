@@ -36,4 +36,8 @@ DEBRIEF_SMOKE_EXIT_MS=1200 \
 QT_QPA_PLATFORM=offscreen \
 "$APP_EXECUTABLE"
 
+DEBRIEF_REDUCE_MOTION=1 \
+QT_QPA_PLATFORM=offscreen \
+"$APP_EXECUTABLE" --product-flow-smoke
+
 echo "Built: dist/debrief.app"

@@ -64,6 +64,9 @@ jobs:
       - name: Verify packaged course quest
         run: dist/debrief.app/Contents/MacOS/debrief --quest-flow-smoke
 
+      - name: Verify packaged product flow
+        run: dist/debrief.app/Contents/MacOS/debrief --product-flow-smoke
+
       - name: Archive QA app
         id: archive
         shell: bash

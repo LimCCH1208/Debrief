@@ -92,6 +92,9 @@ diskutil image attach --readOnly --mountOptions nobrowse --mountPoint "$MOUNT_DI
 QT_QPA_PLATFORM=offscreen \
 "$MOUNT_DIR/debrief.app/Contents/MacOS/debrief" --quest-flow-smoke \
   || fail "mounted DMG quest flow smoke failed"
+QT_QPA_PLATFORM=offscreen \
+"$MOUNT_DIR/debrief.app/Contents/MacOS/debrief" --product-flow-smoke \
+  || fail "mounted DMG product flow smoke failed"
 rm -rf "$PWD/build/qa-dmg-smoke"
 DEBRIEF_DATA_DIR="$PWD/build/qa-dmg-smoke" \
 DEBRIEF_REDUCE_MOTION=1 \

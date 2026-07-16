@@ -56,6 +56,7 @@ def write_manifest(args: argparse.Namespace) -> None:
             "app_gatekeeper": True,
             "exercise_sandbox": True,
             "course_quest": True,
+            "product_flow": True,
         },
         "sha256": _sha256(args.dmg),
     }

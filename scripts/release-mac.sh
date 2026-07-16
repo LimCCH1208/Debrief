@@ -85,6 +85,9 @@ codesign -d --entitlements :- "$APP" 2>&1 | grep -F "com.apple.security.get-task
 QT_QPA_PLATFORM=offscreen \
 "$APP/Contents/MacOS/debrief" --quest-flow-smoke \
   || fail "packaged course quest smoke failed"
+QT_QPA_PLATFORM=offscreen \
+"$APP/Contents/MacOS/debrief" --product-flow-smoke \
+  || fail "packaged product flow smoke failed"
 
 mkdir -p "$RELEASE_DIR"
 rm -rf "$STAGING_DIR"
@@ -148,6 +151,9 @@ spctl -a --type execute -vv "$VERIFY_APP"
 QT_QPA_PLATFORM=offscreen \
 "$VERIFY_APP/Contents/MacOS/debrief" --quest-flow-smoke \
   || fail "distributed app course quest smoke failed"
+QT_QPA_PLATFORM=offscreen \
+"$VERIFY_APP/Contents/MacOS/debrief" --product-flow-smoke \
+  || fail "distributed app product flow smoke failed"
 shasum -a 256 "$DMG" > "$DMG.sha256"
 .venv/bin/python scripts/write-macos-release-manifest.py \
   --dmg "$DMG" \
