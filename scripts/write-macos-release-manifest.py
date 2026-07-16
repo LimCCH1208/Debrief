@@ -4,11 +4,12 @@
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import os
 from pathlib import Path
 import tempfile
+
+from macos_release_evidence import sha256, verify_notary_log, verify_notary_report
 
 
 _REQUIRED_NATIVE_CRASH_PROCESSES = {
@@ -17,23 +18,18 @@ _REQUIRED_NATIVE_CRASH_PROCESSES = {
 }
 
 
-def _sha256(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as source:
-        for chunk in iter(lambda: source.read(1024 * 1024), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
-
-
 def write_manifest(args: argparse.Namespace) -> None:
     if not args.dmg.is_file():
         raise ValueError(f"release artifact does not exist: {args.dmg}")
-    if args.notary_status != "Accepted":
-        raise ValueError("release manifest requires an Accepted notarization")
-    if not args.submission_id.strip():
-        raise ValueError("release manifest requires a notarization submission id")
     if not args.team_id.strip():
         raise ValueError("release manifest requires a signing team id")
+    notary_report = verify_notary_report(args.notary_report)
+    submission_id = str(notary_report["id"]).strip()
+    verify_notary_log(
+        args.notary_log,
+        "debrief.app",
+        expected_submission_id=submission_id,
+    )
     if not args.native_crash_report.is_file():
         raise ValueError("release manifest requires a native crash gate report")
     try:
@@ -54,7 +50,7 @@ def write_manifest(args: argparse.Namespace) -> None:
         raise ValueError("native crash gate report does not prove a clean release run")
 
     data = {
-        "schema_version": 2,
+        "schema_version": 3,
         "product": "debrief",
         "release_channel": "direct",
         "artifact": args.dmg.name,
@@ -70,10 +66,18 @@ def write_manifest(args: argparse.Namespace) -> None:
             "secure_timestamp": True,
         },
         "notarization": {
-            "status": args.notary_status,
-            "submission_id": args.submission_id,
+            "status": str(notary_report["status"]),
+            "submission_id": submission_id,
             "ticket_covers": ["debrief.app"],
             "stapled": True,
+            "submission_report": {
+                "file": args.notary_report.name,
+                "sha256": sha256(args.notary_report),
+            },
+            "ticket_log": {
+                "file": args.notary_log.name,
+                "sha256": sha256(args.notary_log),
+            },
         },
         "verification": {
             "dmg_gatekeeper": True,
@@ -81,11 +85,12 @@ def write_manifest(args: argparse.Namespace) -> None:
             "exercise_sandbox": True,
             "course_quest": True,
             "product_flow": True,
+            "live_model_flow": True,
             "native_crash_reports": True,
         },
         "native_crash_report": args.native_crash_report.name,
         "native_crash_processes": sorted(crash_processes),
-        "sha256": _sha256(args.dmg),
+        "sha256": sha256(args.dmg),
     }
 
     args.output.parent.mkdir(parents=True, exist_ok=True)
@@ -112,8 +117,8 @@ def main() -> int:
     parser.add_argument("--bundle-id", required=True)
     parser.add_argument("--git-commit", required=True)
     parser.add_argument("--team-id", required=True)
-    parser.add_argument("--notary-status", required=True)
-    parser.add_argument("--submission-id", required=True)
+    parser.add_argument("--notary-report", required=True, type=Path)
+    parser.add_argument("--notary-log", required=True, type=Path)
     parser.add_argument("--native-crash-report", required=True, type=Path)
     args = parser.parse_args()
     try:

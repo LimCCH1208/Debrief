@@ -1,0 +1,48 @@
+{
+  "arch": "arm64",
+  "artifact": "debrief-0.1.0-882-arm64-synthetic.dmg",
+  "build": "882",
+  "bundle_id": "ai.debrief.app",
+  "git_commit": "0000000000000000000000000000000000000882",
+  "native_crash_processes": [
+    "debrief",
+    "debrief-exercise-worker"
+  ],
+  "native_crash_report": "build882-installed-crash-gate.json",
+  "notarization": {
+    "stapled": true,
+    "status": "Accepted",
+    "submission_id": "00000000-0000-0000-0000-000000000882",
+    "submission_report": {
+      "file": "notary-report.json",
+      "sha256": "d691ef9581d0fcadc531d2389ef9c1d3706ed2322a10519318bcb11b387c3fd4"
+    },
+    "ticket_covers": [
+      "debrief.app"
+    ],
+    "ticket_log": {
+      "file": "notary-log.json",
+      "sha256": "62165b7ba96488b93cdc747fe0a225521b2edf45d5d380ee786fb872eb3d422c"
+    }
+  },
+  "product": "debrief",
+  "release_channel": "direct",
+  "schema_version": 3,
+  "sha256": "3b4eabdc159cb820f8c444a102e90c511c86c9ea59b9cce85c6faa903ab73bc2",
+  "signature": {
+    "hardened_runtime": true,
+    "secure_timestamp": true,
+    "team_id": "SYNTHETIC88",
+    "type": "Developer ID Application"
+  },
+  "verification": {
+    "app_gatekeeper": true,
+    "course_quest": true,
+    "dmg_gatekeeper": true,
+    "exercise_sandbox": true,
+    "live_model_flow": true,
+    "native_crash_reports": true,
+    "product_flow": true
+  },
+  "version": "0.1.0"
+}

@@ -181,8 +181,8 @@ shasum -a 256 "$DMG" > "$DMG.sha256"
   --bundle-id ai.debrief.app \
   --git-commit "$GIT_COMMIT" \
   --team-id "$TEAM_ID" \
-  --notary-status Accepted \
-  --submission-id "$SUBMISSION_ID" \
+  --notary-report "$NOTARY_REPORT" \
+  --notary-log "$NOTARY_LOG" \
   --native-crash-report "$CRASH_GATE_REPORT"
 
 printf 'Released: %s\nChecksum: %s\nManifest: %s\nNotary log: %s\nNative crash gate: %s\n' \

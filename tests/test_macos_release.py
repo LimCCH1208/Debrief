@@ -11,6 +11,34 @@ import xml.etree.ElementTree as ET
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def _write_notary_evidence(
+    tmp_path: Path,
+    *,
+    submission_id: str = "submission-123",
+    report_status: str = "Accepted",
+    log_submission_id: str | None = None,
+    covered_app: str = "debrief.app",
+) -> tuple[Path, Path]:
+    report = tmp_path / "notary-report.json"
+    report.write_text(
+        json.dumps({"id": submission_id, "status": report_status}),
+        encoding="utf-8",
+    )
+    log = tmp_path / "notary-log.json"
+    log.write_text(
+        json.dumps({
+            "jobId": log_submission_id or submission_id,
+            "status": "Accepted",
+            "issues": [],
+            "ticketContents": [
+                {"path": f"{covered_app}/Contents/MacOS/debrief", "arch": "arm64"}
+            ],
+        }),
+        encoding="utf-8",
+    )
+    return report, log
+
+
 def test_pyinstaller_uses_pyproject_version_and_build_number() -> None:
     metadata = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     source = (ROOT / "installer" / "debrief.spec").read_text(encoding="utf-8")
@@ -229,6 +257,9 @@ def test_release_script_contains_every_distribution_gate() -> None:
     verifier_source = (ROOT / "scripts" / "verify-macos-notary-log.py").read_text(
         encoding="utf-8"
     )
+    evidence_source = (ROOT / "scripts" / "macos_release_evidence.py").read_text(
+        encoding="utf-8"
+    )
 
     for command in (
         "security find-identity",
@@ -262,6 +293,8 @@ def test_release_script_contains_every_distribution_gate() -> None:
         "distributed app live model flow smoke failed",
         "shasum -a 256",
         "write-macos-release-manifest.py",
+        "--notary-report",
+        "--notary-log",
         "check-new-macos-crashes.py",
         "--process debrief-exercise-worker",
         "native debrief crash report during signed release verification",
@@ -269,8 +302,10 @@ def test_release_script_contains_every_distribution_gate() -> None:
         assert command in source
     assert "codesign --force --deep" not in source
     assert "status == \"Accepted\"" in source
-    assert 'data.get("issues") or []' in verifier_source
-    assert 'data.get("ticketContents")' in verifier_source
+    assert "verify_notary_log" in verifier_source
+    assert 'data.get("issues") or []' in evidence_source
+    assert 'data.get("ticketContents")' in evidence_source
+    assert "notary log submission id does not match" in evidence_source
     assert "accepted notarization response has no submission id" in source
     assert 'git status --porcelain' in source
 
@@ -354,6 +389,7 @@ def test_signed_release_manifest_binds_artifact_and_provenance(tmp_path: Path) -
         }),
         encoding="utf-8",
     )
+    notary_report, notary_log = _write_notary_evidence(tmp_path)
     result = subprocess.run(
         [
             ".venv/bin/python",
@@ -374,10 +410,10 @@ def test_signed_release_manifest_binds_artifact_and_provenance(tmp_path: Path) -
             "0123456789abcdef",
             "--team-id",
             "TEAM123",
-            "--notary-status",
-            "Accepted",
-            "--submission-id",
-            "submission-123",
+            "--notary-report",
+            str(notary_report),
+            "--notary-log",
+            str(notary_log),
             "--native-crash-report",
             str(crash_gate),
         ],
@@ -390,6 +426,7 @@ def test_signed_release_manifest_binds_artifact_and_provenance(tmp_path: Path) -
 
     assert result.returncode == 0, result.stdout
     data = json.loads(manifest.read_text(encoding="utf-8"))
+    assert data["schema_version"] == 3
     assert data["artifact"] == dmg.name
     assert data["build"] == "861"
     assert data["bundle_id"] == "ai.debrief.app"
@@ -402,6 +439,11 @@ def test_signed_release_manifest_binds_artifact_and_provenance(tmp_path: Path) -
     }
     assert data["notarization"]["submission_id"] == "submission-123"
     assert data["notarization"]["ticket_covers"] == ["debrief.app"]
+    assert data["notarization"]["submission_report"]["file"] == notary_report.name
+    assert len(data["notarization"]["submission_report"]["sha256"]) == 64
+    assert data["notarization"]["ticket_log"]["file"] == notary_log.name
+    assert len(data["notarization"]["ticket_log"]["sha256"]) == 64
+    assert data["verification"]["live_model_flow"] is True
     assert data["verification"]["product_flow"] is True
     assert data["verification"]["native_crash_reports"] is True
     assert data["native_crash_report"] == crash_gate.name
@@ -425,6 +467,10 @@ def test_signed_release_manifest_rejects_a_failed_native_crash_gate(tmp_path: Pa
         }),
         encoding="utf-8",
     )
+    notary_report, notary_log = _write_notary_evidence(
+        tmp_path,
+        submission_id="submission-876",
+    )
 
     result = subprocess.run(
         [
@@ -438,8 +484,8 @@ def test_signed_release_manifest_rejects_a_failed_native_crash_gate(tmp_path: Pa
             "--bundle-id", "ai.debrief.app",
             "--git-commit", "0123456789abcdef",
             "--team-id", "TEAM123",
-            "--notary-status", "Accepted",
-            "--submission-id", "submission-876",
+            "--notary-report", str(notary_report),
+            "--notary-log", str(notary_log),
             "--native-crash-report", str(crash_gate),
         ],
         cwd=ROOT,
@@ -468,6 +514,10 @@ def test_signed_release_manifest_rejects_missing_worker_crash_coverage(
         }),
         encoding="utf-8",
     )
+    notary_report, notary_log = _write_notary_evidence(
+        tmp_path,
+        submission_id="submission-879",
+    )
 
     result = subprocess.run(
         [
@@ -481,8 +531,8 @@ def test_signed_release_manifest_rejects_missing_worker_crash_coverage(
             "--bundle-id", "ai.debrief.app",
             "--git-commit", "0123456789abcdef",
             "--team-id", "TEAM123",
-            "--notary-status", "Accepted",
-            "--submission-id", "submission-879",
+            "--notary-report", str(notary_report),
+            "--notary-log", str(notary_log),
             "--native-crash-report", str(crash_gate),
         ],
         cwd=ROOT,
@@ -494,6 +544,98 @@ def test_signed_release_manifest_rejects_missing_worker_crash_coverage(
 
     assert result.returncode != 0
     assert "does not prove a clean release run" in result.stdout
+
+
+def test_signed_release_manifest_rejects_unaccepted_notary_report(
+    tmp_path: Path,
+) -> None:
+    dmg = tmp_path / "debrief-0.1.0-882-arm64.dmg"
+    dmg.write_bytes(b"release candidate")
+    crash_gate = tmp_path / "native-crash-gate.json"
+    crash_gate.write_text(
+        json.dumps({
+            "passed": True,
+            "expected_build": "882",
+            "new_crash_reports": [],
+            "processes": ["debrief", "debrief-exercise-worker"],
+        }),
+        encoding="utf-8",
+    )
+    notary_report, notary_log = _write_notary_evidence(
+        tmp_path,
+        submission_id="submission-882",
+        report_status="Invalid",
+    )
+
+    result = subprocess.run(
+        [
+            ".venv/bin/python", "scripts/write-macos-release-manifest.py",
+            "--dmg", str(dmg),
+            "--output", str(tmp_path / "release.json"),
+            "--version", "0.1.0",
+            "--build", "882",
+            "--arch", "arm64",
+            "--bundle-id", "ai.debrief.app",
+            "--git-commit", "0123456789abcdef",
+            "--team-id", "TEAM123",
+            "--notary-report", str(notary_report),
+            "--notary-log", str(notary_log),
+            "--native-crash-report", str(crash_gate),
+        ],
+        cwd=ROOT,
+        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        check=False,
+    )
+
+    assert result.returncode != 0
+    assert "notary submission status is 'Invalid'" in result.stdout
+
+
+def test_signed_release_manifest_rejects_crossed_notary_jobs(tmp_path: Path) -> None:
+    dmg = tmp_path / "debrief-0.1.0-882-arm64.dmg"
+    dmg.write_bytes(b"release candidate")
+    crash_gate = tmp_path / "native-crash-gate.json"
+    crash_gate.write_text(
+        json.dumps({
+            "passed": True,
+            "expected_build": "882",
+            "new_crash_reports": [],
+            "processes": ["debrief", "debrief-exercise-worker"],
+        }),
+        encoding="utf-8",
+    )
+    notary_report, notary_log = _write_notary_evidence(
+        tmp_path,
+        submission_id="submission-882",
+        log_submission_id="different-submission",
+    )
+
+    result = subprocess.run(
+        [
+            ".venv/bin/python", "scripts/write-macos-release-manifest.py",
+            "--dmg", str(dmg),
+            "--output", str(tmp_path / "release.json"),
+            "--version", "0.1.0",
+            "--build", "882",
+            "--arch", "arm64",
+            "--bundle-id", "ai.debrief.app",
+            "--git-commit", "0123456789abcdef",
+            "--team-id", "TEAM123",
+            "--notary-report", str(notary_report),
+            "--notary-log", str(notary_log),
+            "--native-crash-report", str(crash_gate),
+        ],
+        cwd=ROOT,
+        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        check=False,
+    )
+
+    assert result.returncode != 0
+    assert "notary log submission id does not match" in result.stdout
 
 
 def test_signed_release_workflow_uploads_the_manifest() -> None:

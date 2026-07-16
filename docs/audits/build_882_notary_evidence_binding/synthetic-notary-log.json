@@ -1,0 +1,11 @@
+{
+  "jobId": "00000000-0000-0000-0000-000000000882",
+  "status": "Accepted",
+  "issues": [],
+  "ticketContents": [
+    {
+      "path": "debrief.app/Contents/MacOS/debrief",
+      "arch": "arm64"
+    }
+  ]
+}
