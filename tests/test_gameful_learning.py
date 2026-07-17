@@ -1,5 +1,6 @@
 from debrief.engine.gameful_learning import (
     active_checkpoint_index,
+    build_execution_trace,
     checkpoint_progress,
     current_quest_brief,
     lesson_settlement_beat,
@@ -118,3 +119,37 @@ def test_active_checkpoint_selects_one_root_or_repair_at_a_time() -> None:
 
     exercises[2].grade = "correct"
     assert active_checkpoint_index(exercises) is None
+
+
+def test_execution_trace_reports_first_output_divergence_without_claiming_runtime() -> None:
+    trace = build_execution_trace(
+        exercise_type="predict_output",
+        user_answer="ready\n3",
+        expected_output="ready\n4",
+        grade="wrong",
+        explanation="循环结束后计数器已经加到 4。",
+    )
+
+    assert trace.prediction == "ready\n3"
+    assert trace.validated_result == "ready\n4"
+    assert trace.divergence == "第 2 行第 1 个字符开始不同"
+    assert trace.source_label == "课程模型 + 项目证据"
+    assert "更小检查点" in trace.next_action
+
+
+def test_execution_trace_marks_aligned_prediction_and_mcq_repair() -> None:
+    aligned = build_execution_trace(
+        exercise_type="cloze",
+        user_answer="await task",
+        expected_output="await task",
+        grade="correct",
+    )
+    choice = build_execution_trace(
+        exercise_type="mcq",
+        user_answer="A",
+        expected_output="C",
+        grade="partial",
+    )
+
+    assert aligned.tone == "success" and "含义与证据一致" in aligned.divergence
+    assert choice.tone == "repair" and "A" in choice.divergence and "C" in choice.divergence

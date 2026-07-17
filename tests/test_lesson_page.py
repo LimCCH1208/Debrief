@@ -359,7 +359,10 @@ def test_predict_output_feedback_uses_source_receipt(monkeypatch) -> None:
     try:
         widget.show_feedback("correct", "输出路径已确认", "debrief", "print 会写入 stdout。")
 
-        assert widget._feedback_view.isVisible()
+        assert not widget._feedback_view.isVisible()
+        assert widget._execution_theatre.isVisible()
+        assert widget._execution_theatre.accessibleName() == "关卡验证轨迹"
+        assert "debrief" in widget._execution_theatre.accessibleDescription()
         assert widget._feedback_view.accessibleName() == "例题反馈复盘"
         assert widget.uses_quiet_practice_trace()
         assert widget.uses_source_feedback_receipt()

@@ -23,7 +23,7 @@ from loguru import logger
 from shiboken6 import isValid
 
 from ..engine.curriculum_planner import LessonDetail, LessonSpec
-from ..engine.gameful_learning import CourseQuestBrief
+from ..engine.gameful_learning import CourseQuestBrief, ExecutionTrace, build_execution_trace
 from ..engine.project_language import profile_for_language
 from . import theme
 from .agent_discovery_view import _PixelLabel, _draw_pixel_text, _pixel_text_size
@@ -1632,6 +1632,204 @@ class _ExerciseCodeViewport(QFrame):
         super().paintEvent(event)
 
 
+class _ExecutionTraceRail(QFrame):
+    """Single-pass prediction-to-evidence signal."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._phase = 0.0
+        self._grade = "correct"
+        self.setMinimumHeight(58)
+        self.setMaximumHeight(64)
+        self.setStyleSheet("background: transparent; border: none;")
+
+    def set_trace_state(self, grade: str, phase: float) -> None:
+        self._grade = str(grade or "").strip().lower()
+        self._phase = max(0.0, min(1.0, float(phase)))
+        self.update()
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(10, 7, -10, -7)
+        repair = self._grade in {"partial", "wrong"}
+        primary = QColor("#FFB86B" if repair else "#77E7C3")
+        secondary = QColor("#79C8FF" if repair else "#66D9FF")
+
+        field = QLinearGradient(rect.topLeft(), rect.topRight())
+        field.setColorAt(0.0, _tone(primary, 14))
+        field.setColorAt(0.5, QColor(8, 14, 18, 144))
+        field.setColorAt(1.0, _tone(secondary, 12))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QBrush(field))
+        painter.drawRect(rect)
+
+        left = rect.left() + 28
+        right = rect.right() - 28
+        y = rect.center().y() - 2
+        width = max(1.0, right - left)
+        points = [QPointF(left + width * value, y) for value in (0.0, 0.5, 1.0)]
+        painter.setPen(QPen(QColor(255, 255, 255, 25), 0.7))
+        painter.drawLine(points[0], points[2])
+
+        sweep_x = left + width * self._phase
+        sweep = QLinearGradient(QPointF(max(left, sweep_x - 90), y), QPointF(sweep_x, y))
+        sweep.setColorAt(0.0, _tone(primary, 0))
+        sweep.setColorAt(1.0, _tone(primary, 170))
+        painter.setPen(QPen(QBrush(sweep), 1.8))
+        painter.drawLine(QPointF(max(left, sweep_x - 90), y), QPointF(sweep_x, y))
+
+        if repair and self._phase > 0.5:
+            branch = QPainterPath(points[1])
+            branch.cubicTo(
+                QPointF(points[1].x() + width * 0.12, y + 2),
+                QPointF(points[1].x() + width * 0.14, y + 17),
+                QPointF(points[1].x() + width * 0.28, y + 17),
+            )
+            painter.setPen(QPen(_tone(primary, 126), 1.1))
+            painter.drawPath(branch)
+
+        labels = ("PREDICT", "VALIDATE", "NEXT")
+        for index, (point, label) in enumerate(zip(points, labels)):
+            reached = self._phase >= index / 2
+            color = primary if reached else QColor(theme.FG_FAINT)
+            painter.setPen(QPen(_tone(color, 154 if reached else 54), 0.8))
+            painter.setBrush(_tone(color, 96 if reached else 18))
+            size = 8.0 if reached else 6.0
+            painter.drawRect(QRectF(point.x() - size / 2, point.y() - size / 2, size, size))
+            painter.setFont(_mono_font(7, QFont.Weight.DemiBold if reached else QFont.Weight.Normal))
+            painter.drawText(
+                QRectF(point.x() - 34, rect.bottom() - 13, 68, 12),
+                Qt.AlignmentFlag.AlignCenter,
+                label,
+            )
+        painter.end()
+
+
+class _ExecutionTheatre(QFrame):
+    """Backend-bound causal feedback shown after one checkpoint result."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._trace: ExecutionTrace | None = None
+        self._phase = 0.0
+        self._ticks = 0
+        self.setObjectName("ExecutionTheatre")
+        self.setAccessibleName("关卡验证轨迹")
+        self.setMinimumHeight(230)
+        self.setStyleSheet(
+            "QFrame#ExecutionTheatre { background: rgba(5,10,14,186); border: none; "
+            "border-top: 1px solid rgba(113,216,255,30); }"
+            "QLabel { background: transparent; }"
+        )
+
+        root = QVBoxLayout(self)
+        root.setContentsMargins(16, 14, 16, 14)
+        root.setSpacing(10)
+
+        header = QHBoxLayout()
+        header.setContentsMargins(0, 0, 0, 0)
+        header.addWidget(_PixelLabel("EXECUTION THEATRE", scale=1, color="#71D8FF"))
+        header.addStretch(1)
+        self._status = QLabel("等待验证")
+        self._status.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 11px; font-weight: 650;")
+        header.addWidget(self._status)
+        root.addLayout(header)
+
+        self._rail = _ExecutionTraceRail(self)
+        root.addWidget(self._rail)
+
+        comparison = QHBoxLayout()
+        comparison.setContentsMargins(0, 0, 0, 0)
+        comparison.setSpacing(18)
+        self._prediction = self._trace_column("YOUR PREDICTION", "你的预测")
+        self._result = self._trace_column("VALIDATED RESULT", "课程验证结果")
+        self._divergence = self._trace_column("FIRST DIVERGENCE", "第一处分岔")
+        comparison.addWidget(self._prediction[0], 1)
+        comparison.addWidget(self._result[0], 1)
+        comparison.addWidget(self._divergence[0], 1)
+        root.addLayout(comparison)
+
+        self._explanation = QLabel()
+        self._explanation.setWordWrap(True)
+        self._explanation.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 11px;")
+        root.addWidget(self._explanation)
+
+        footer = QHBoxLayout()
+        footer.setContentsMargins(0, 0, 0, 0)
+        self._source = QLabel()
+        self._source.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 10px;")
+        self._next = QLabel()
+        self._next.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        self._next.setStyleSheet("color: #71D8FF; font-size: 11px; font-weight: 650;")
+        footer.addWidget(self._source)
+        footer.addStretch(1)
+        footer.addWidget(self._next)
+        root.addLayout(footer)
+
+        self._timer = QTimer(self)
+        self._timer.setInterval(34)
+        self._timer.timeout.connect(self._advance)
+        self.hide()
+
+    def _trace_column(self, eyebrow: str, fallback: str) -> tuple[QWidget, QLabel]:
+        field = QWidget(self)
+        layout = QVBoxLayout(field)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(4)
+        label = _PixelLabel(eyebrow, scale=1, color=theme.FG_FAINT)
+        value = QLabel(fallback)
+        value.setWordWrap(True)
+        value.setMinimumHeight(42)
+        value.setStyleSheet(f"color: {theme.FG}; font-size: 12px; font-weight: 620;")
+        layout.addWidget(label)
+        layout.addWidget(value)
+        return field, value
+
+    def show_trace(self, trace: ExecutionTrace) -> None:
+        self._trace = trace
+        self._phase = 1.0 if theme.reduce_motion_enabled() else 0.0
+        self._ticks = 0
+        repair = trace.grade in {"partial", "wrong"}
+        accent = "#FFB86B" if repair else "#77E7C3"
+        self._status.setText("修复路线已生成" if repair else "预测与证据一致")
+        self._status.setStyleSheet(f"color: {accent}; font-size: 11px; font-weight: 680;")
+        self._prediction[1].setText(trace.prediction)
+        self._result[1].setText(trace.validated_result)
+        self._divergence[1].setText(trace.divergence)
+        self._explanation.setText(trace.explanation)
+        self._source.setText(f"验证来源 · {trace.source_label}")
+        self._next.setText(trace.next_action)
+        self._rail.set_trace_state(trace.grade, self._phase)
+        self.setAccessibleDescription(
+            f"你的预测：{trace.prediction}。课程验证结果：{trace.validated_result}。"
+            f"第一处分岔：{trace.divergence}。下一步：{trace.next_action}。"
+        )
+        self.show()
+        if theme.reduce_motion_enabled():
+            self._timer.stop()
+        else:
+            self._timer.start()
+
+    def _advance(self) -> None:
+        self._ticks += 1
+        self._phase = min(1.0, self._phase + 0.035)
+        self._rail.set_trace_state(self._trace.grade if self._trace else "", self._phase)
+        if self._phase >= 1.0 or self._ticks >= 36:
+            self._timer.stop()
+
+    def uses_backend_bound_trace(self) -> bool:
+        return True
+
+    def uses_single_pass_animation(self) -> bool:
+        return True
+
+    def hideEvent(self, event):  # noqa: N802 - Qt override
+        self._timer.stop()
+        super().hideEvent(event)
+
+
 class PredictOutputWidget(_SourceFieldFrame):
     """predict output 例题: 代码块 + 输入框 + 提交 + 反馈."""
     submit_requested = Signal(str)  # 用户答案
@@ -1663,6 +1861,7 @@ class PredictOutputWidget(_SourceFieldFrame):
         self._mcq_group: QButtonGroup | None = None
         self._answer_input: QLineEdit | None = None
         self._answer_slot: _AnswerSourceSlot | None = None
+        self._submitted_answer = str(user_answer or "").strip()
         self._last_feedback_html = ""
         self._repair_queue: _ExerciseRepairQueue | None = None
         self.setStyleSheet(
@@ -1794,6 +1993,8 @@ class PredictOutputWidget(_SourceFieldFrame):
         feedback_palette.setColor(QPalette.ColorRole.Text, QColor(theme.FG))
         self._feedback_view.setPalette(feedback_palette)
         self._feedback_view.verticalScrollBar().setStyleSheet(_exercise_feedback_scrollbar_qss())
+        self._execution_theatre = _ExecutionTheatre(self)
+        v.addWidget(self._execution_theatre)
         v.addWidget(self._feedback_view)
 
     def apply_backend_progress(self, event: dict) -> None:
@@ -1818,6 +2019,7 @@ class PredictOutputWidget(_SourceFieldFrame):
             "QScrollBar::handle:vertical:hover" in qss
             and "EXPECTED OUTPUT SOURCE" in self._last_feedback_html
             and f"bgcolor='{theme.BG_EDITOR}'" in self._last_feedback_html
+            and self._execution_theatre.uses_backend_bound_trace()
         )
 
     def _status_node_qss(self, color: str, background: str | None = None) -> str:
@@ -1899,6 +2101,7 @@ class PredictOutputWidget(_SourceFieldFrame):
             for option in self._mcq_buttons:
                 option.setEnabled(False)
             self._show_grading_state()
+            self._submitted_answer = ans
             self.submit_requested.emit(ans)
             return
         # 非 mcq 走老路径
@@ -1908,6 +2111,7 @@ class PredictOutputWidget(_SourceFieldFrame):
         if not ans:
             return
         self._show_grading_state()
+        self._submitted_answer = ans
         self.submit_requested.emit(ans)
 
     def show_feedback(self, grade: str, feedback: str, expected: str, explanation: str) -> None:
@@ -1945,7 +2149,16 @@ class PredictOutputWidget(_SourceFieldFrame):
             explanation=explanation,
         )
         self._feedback_view.setHtml(self._last_feedback_html)
-        self._feedback_view.setVisible(True)
+        self._feedback_view.setVisible(False)
+        trace = build_execution_trace(
+            exercise_type=self._ex_type,
+            user_answer=self._submitted_answer,
+            expected_output=expected,
+            grade=grade,
+            feedback=feedback,
+            explanation=explanation,
+        )
+        self._execution_theatre.show_trace(trace)
 
     def show_grading_failure(self, message: str) -> None:
         """Restore the answer controls when the model failed to grade."""
@@ -1975,6 +2188,7 @@ class PredictOutputWidget(_SourceFieldFrame):
             f"<b style='color:{theme.DEBT_RISK}; font-size:14px;'>判分暂未完成</b><br><br>"
             f"{safe_message}</div>"
         )
+        self._execution_theatre.hide()
         self._feedback_view.setHtml(self._last_feedback_html)
         self._feedback_view.setVisible(True)
 

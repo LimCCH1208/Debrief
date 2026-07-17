@@ -34,6 +34,7 @@ def test_predict_output_widget_feedback_lifecycle(monkeypatch) -> None:
         PredictOutputWidget,
         _AnswerSourceSlot,
         _ExerciseCodeViewport,
+        _ExecutionTheatre,
         _ExerciseValidationSignal,
         _LessonCommandButton,
     )
@@ -94,7 +95,14 @@ def test_predict_output_widget_feedback_lifecycle(monkeypatch) -> None:
         assert not widget._answer_input.isEnabled()
         assert widget._grade_indicator is None
         assert widget._answer_slot.accessibleDescription() == "答案已通过验证"
-        assert widget._feedback_view.isVisible()
+        assert not widget._feedback_view.isVisible()
+        assert isinstance(widget._execution_theatre, _ExecutionTheatre)
+        assert widget._execution_theatre.isVisible()
+        assert widget._execution_theatre.uses_backend_bound_trace()
+        assert widget._execution_theatre.uses_single_pass_animation()
+        assert widget._execution_theatre._prediction[1].text() == "<ok>"
+        assert widget._execution_theatre._result[1].text() == "<ok>"
+        assert "含义与证据一致" in widget._execution_theatre._divergence[1].text()
         assert "完全正确 &lt;nice&gt;" in widget._feedback_view.toHtml()
         assert "&lt;ok&gt;" in widget._feedback_view.toHtml()
         assert "border-radius" not in widget._feedback_view.toHtml()

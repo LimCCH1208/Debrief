@@ -512,6 +512,17 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                 lambda: detail.exercises[0].grade == "correct",
                 "UI quest did not recover the first grade after the relay returned",
             )
+            first_trace = first_widget._execution_theatre._trace
+            if (
+                first_trace is None
+                or first_trace.grade != "correct"
+                or first_trace.prediction != network_answer
+                or not first_widget._execution_theatre.isVisible()
+                or not first_widget._execution_theatre.uses_backend_bound_trace()
+            ):
+                raise RuntimeError(
+                    "UI quest did not bind the recovered backend grade to its execution trace"
+                )
             first_widget._submit_btn.click()
             app.processEvents()
 
@@ -523,6 +534,16 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                 lambda: missed.grade == "wrong",
                 "UI quest did not apply the deliberate wrong grade",
             )
+            missed_trace = second_widget._execution_theatre._trace
+            if (
+                missed_trace is None
+                or missed_trace.grade != "wrong"
+                or missed_trace.prediction != wrong_answer
+                or "课程证据指向" not in missed_trace.divergence
+            ):
+                raise RuntimeError(
+                    "UI quest did not bind the wrong grade to a repair divergence"
+                )
             wait_until(
                 lambda: (
                     len(detail.exercises) >= 3

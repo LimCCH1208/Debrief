@@ -65,6 +65,96 @@ class QuestBeat:
     duration_ms: int
 
 
+@dataclass(frozen=True)
+class ExecutionTrace:
+    """One evidence-bound comparison shown after a checkpoint is graded."""
+
+    grade: str
+    prediction: str
+    validated_result: str
+    divergence: str
+    explanation: str
+    next_action: str
+    source_label: str
+    tone: str
+
+
+def _compact_trace_value(value: str, *, fallback: str, limit: int = 180) -> str:
+    text = str(value or "").replace("\r\n", "\n").replace("\r", "\n").strip()
+    if not text:
+        return fallback
+    if len(text) <= limit:
+        return text
+    return text[: max(1, limit - 1)].rstrip() + "…"
+
+
+def _first_text_divergence(prediction: str, result: str) -> str:
+    predicted_lines = prediction.split("\n")
+    result_lines = result.split("\n")
+    for line_index in range(max(len(predicted_lines), len(result_lines))):
+        predicted_line = predicted_lines[line_index] if line_index < len(predicted_lines) else ""
+        result_line = result_lines[line_index] if line_index < len(result_lines) else ""
+        if predicted_line == result_line:
+            continue
+        shared = min(len(predicted_line), len(result_line))
+        column = next(
+            (index for index in range(shared) if predicted_line[index] != result_line[index]),
+            shared,
+        )
+        return f"第 {line_index + 1} 行第 {column + 1} 个字符开始不同"
+    return "未发现文本分岔"
+
+
+def build_execution_trace(
+    *,
+    exercise_type: str,
+    user_answer: str,
+    expected_output: str,
+    grade: str,
+    feedback: str = "",
+    explanation: str = "",
+    source_label: str = "课程模型 + 项目证据",
+) -> ExecutionTrace:
+    """Build an honest causal receipt without claiming unexecuted code ran."""
+    normalized_grade = str(grade or "").strip().lower()
+    prediction = _compact_trace_value(user_answer, fallback="未记录预测")
+    result = _compact_trace_value(expected_output, fallback="无输出")
+    kind = str(exercise_type or "predict_output").strip().lower()
+
+    if normalized_grade == "correct":
+        divergence = "课程判分通过 · 含义与证据一致"
+        next_action = "解释为什么成立，再继续下一项"
+        tone = "success"
+    elif kind == "mcq":
+        divergence = f"你的选择 {prediction} · 课程证据指向 {result}"
+        next_action = "回到选项依据，修复第一个错误判断"
+        tone = "repair"
+    elif kind in {"predict_output", "cloze"}:
+        divergence = _first_text_divergence(prediction, result)
+        next_action = "只修复第一处分岔，再完成一个更小检查点"
+        tone = "repair"
+    else:
+        divergence = "解释链与项目证据之间仍缺少一个连接"
+        next_action = "补上缺失的因果连接，再重新验证"
+        tone = "repair"
+
+    detail = _compact_trace_value(
+        explanation or feedback,
+        fallback="课程验证已经完成，沿上方轨迹继续。",
+        limit=260,
+    )
+    return ExecutionTrace(
+        grade=normalized_grade or "unknown",
+        prediction=prediction,
+        validated_result=result,
+        divergence=divergence,
+        explanation=detail,
+        next_action=next_action,
+        source_label=_compact_trace_value(source_label, fallback="课程验证", limit=80),
+        tone=tone,
+    )
+
+
 def lesson_story_beat(lesson: object, *, position: int, total: int) -> QuestBeat:
     """Build a short project-specific opening without another model request."""
     title = str(getattr(lesson, "title", "") or "当前关卡")
