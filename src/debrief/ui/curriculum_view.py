@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (
 from ..engine.curriculum_planner import Curriculum, LessonSpec
 from ..engine.project_language import course_part_title
 from ..engine.gameful_learning import (
+    checkpoint_block_message,
     checkpoint_progress,
     current_quest_brief,
     daily_quest_signal,
@@ -2405,12 +2406,21 @@ class _QuestBeatOverlay(QWidget):
             f"QPushButton:focus {{ border: 1px solid {theme.FOCUS_RING}; }}"
         )
         stage_details = tuple(getattr(beat, "stage_details", ()) or ())
+        stage_labels = tuple(getattr(beat, "stage_labels", ()) or ())
         stage_summary = ""
         if len(stage_details) == 3:
+            accessible_labels = {
+                "EVIDENCE": "代码证据",
+                "CONCEPT": "掌握概念",
+                "MASTERY": "掌握结果",
+                "TRANSFER": "迁移验证",
+                "NEXT ROUTE": "下一路线",
+            }
+            labels = stage_labels or ("EVIDENCE", "CONCEPT", "NEXT ROUTE")
             stage_summary = "；".join(
-                f"{label}：{value}"
+                f"{accessible_labels.get(label, label)}：{value}"
                 for label, value in zip(
-                    ("代码证据", "掌握概念", "下一路线"),
+                    labels,
                     stage_details,
                 )
                 if value
@@ -2626,24 +2636,35 @@ class _QuestBeatOverlay(QWidget):
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop | Qt.TextFlag.TextWordWrap,
             self._beat.title,
         )
-        painter.setFont(_ui_font(14 if self._blocking else 12))
+        stage_details = tuple(getattr(self._beat, "stage_details", ()) or ())
+        body_top = panel.top() + (157 if self._blocking else 91)
+        body_height = 78.0 if self._blocking else 50.0
+        if self._blocking:
+            stage_y = panel.bottom() - (128.0 if stage_details else 108.0)
+            body_height = max(78.0, stage_y - body_top - 14.0)
+        body_font_size = (
+            13 if self._blocking and width < 800
+            else 14 if self._blocking
+            else 12
+        )
+        painter.setFont(_ui_font(body_font_size))
         painter.setPen(QColor(193, 204, 207, int(235 * fade)))
         painter.drawText(
             QRectF(
                 text_left,
-                panel.top() + (157 if self._blocking else 91),
+                body_top,
                 panel.right() - text_left - 34,
-                78 if self._blocking else 50,
+                body_height,
             ),
             Qt.TextFlag.TextWordWrap, self._beat.body,
         )
         if self._blocking:
             stages = (
-                ("EVIDENCE", "CONCEPT", "NEXT ROUTE")
+                tuple(getattr(self._beat, "stage_labels", ()) or ())
+                or ("EVIDENCE", "CONCEPT", "NEXT ROUTE")
                 if self._beat.kind == "lesson_complete"
                 else ("OBSERVE", "PREDICT", "VERIFY")
             )
-            stage_details = tuple(getattr(self._beat, "stage_details", ()) or ())
             stage_left = text_left
             stage_right = panel.right() - 34.0
             stage_y = panel.bottom() - (128.0 if stage_details else 108.0)
@@ -2664,14 +2685,30 @@ class _QuestBeatOverlay(QWidget):
                     label,
                 )
                 if index < len(stage_details) and stage_details[index]:
-                    painter.setFont(_ui_font(11, QFont.Weight.DemiBold))
+                    painter.setFont(_ui_font(
+                        10 if width < 800 else 11,
+                        QFont.Weight.DemiBold,
+                    ))
                     painter.setPen(QColor(222, 230, 232, int(225 * fade)))
-                    painter.drawText(
-                        QRectF(left, stage_y + 31.0, stage_width - 22.0, 36.0),
+                    detail_text = stage_details[index]
+                    detail_flags = (
                         Qt.AlignmentFlag.AlignLeft
                         | Qt.AlignmentFlag.AlignTop
-                        | Qt.TextFlag.TextWrapAnywhere,
-                        stage_details[index],
+                        | Qt.TextFlag.TextWrapAnywhere
+                    )
+                    if width < 800 and stages[index] == "EVIDENCE":
+                        detail_text = QFontMetrics(painter.font()).elidedText(
+                            detail_text,
+                            Qt.TextElideMode.ElideMiddle,
+                            int(stage_width - 22.0),
+                        )
+                        detail_flags = (
+                            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop
+                        )
+                    painter.drawText(
+                        QRectF(left, stage_y + 31.0, stage_width - 22.0, 46.0),
+                        detail_flags,
+                        detail_text,
                     )
         line_x = panel.left() + width * min(1.0, p / 0.72)
         line_start = text_left if self._blocking else panel.left() + panel.width() * 0.12
@@ -4498,12 +4535,7 @@ class CurriculumView(QWidget):
         )
         if not _exercise_chain_complete(exercises):
             progress = checkpoint_progress(exercises)
-            message = (
-                f"还差 {progress.pending} 个检查点。验证完成后，才会解锁下一关。"
-                if progress.total
-                else "当前关卡缺少可验证练习。请重新生成当前关卡后再归档。"
-            )
-            self._lesson_page.show_retry_capped(message)
+            self._lesson_page.show_retry_capped(checkpoint_block_message(progress))
             return
         next_spec = self._find_next_lesson(lesson_id)
         self._pending_unlock_lesson_id = next_spec.id if next_spec is not None else ""
@@ -4538,6 +4570,7 @@ class CurriculumView(QWidget):
         self._beat_overlay.play(
             lesson_settlement_beat(
                 completed_spec,
+                exercises=exercises,
                 xp=30,
                 course_complete=course_complete,
                 next_title=next_spec.title if next_spec is not None else "",

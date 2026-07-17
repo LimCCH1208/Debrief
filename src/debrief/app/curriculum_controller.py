@@ -1032,16 +1032,17 @@ class CurriculumController:
             detail.exercises or ([detail.exercise] if detail.exercise else [])
             if detail is not None else []
         )
-        from ..engine.gameful_learning import checkpoint_progress
+        from ..engine.gameful_learning import (
+            checkpoint_block_message,
+            checkpoint_progress,
+        )
 
         progress = checkpoint_progress(exercises)
         if not progress.complete:
-            message = (
-                f"还差 {progress.pending} 个检查点。验证完成后，才会解锁下一关。"
-                if progress.total
-                else "当前关卡缺少可验证练习，暂时不能归档。"
+            mw._curriculum_view.show_retry_capped(
+                lesson_base,
+                checkpoint_block_message(progress),
             )
-            mw._curriculum_view.show_retry_capped(lesson_base, message)
             return
         curriculum_planner.save_curriculum(mw._curriculum)
         award = None

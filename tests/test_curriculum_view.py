@@ -413,6 +413,38 @@ def test_curriculum_does_not_treat_unlinked_wrong_answers_as_repaired(monkeypatc
     app.processEvents()
 
 
+def test_curriculum_requires_transfer_gate_for_role_aware_lesson(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.engine.curriculum_planner import Exercise, LessonDetail
+    from debrief.ui.curriculum_view import CurriculumView
+
+    app = QApplication.instance() or QApplication([])
+    curriculum = _sample_curriculum()
+    curriculum.details["l2"] = LessonDetail(
+        content_md="看懂调用路径。",
+        exercises=[
+            Exercise(grade="correct", checkpoint_role="understanding"),
+            Exercise(grade="correct", checkpoint_role="practice"),
+        ],
+    )
+    view = CurriculumView()
+    view.set_curriculum(curriculum)
+    blocked: list[str] = []
+    view._lesson_page.show_retry_capped = blocked.append
+    completed: list[str] = []
+    view.lesson_completed.connect(completed.append)
+
+    view._on_lesson_completed("l2")
+
+    assert completed == []
+    assert curriculum.skeleton[1].status == "current"
+    assert blocked == ["最后一道迁移检查还未通过。先在新场景里验证一次，再解锁下一关。"]
+    view.close()
+    app.processEvents()
+
+
 def test_curriculum_emits_part_completion_once_after_last_lesson(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication
@@ -1472,7 +1504,8 @@ def test_lesson_complete_beat_keeps_explicit_next_quest_action(monkeypatch) -> N
         QuestBeat(
             "lesson_complete", "MISSION COMPLETE", "关卡完成",
             "证据已归档，下一关已经解锁。", "bright", 1200,
-            ("app.py:L2", "await", "验证任务恢复顺序"),
+            ("app.py:L2", "已通过 · 头像上传任务", "验证任务恢复顺序"),
+            ("EVIDENCE", "TRANSFER", "NEXT ROUTE"),
         ),
     )
     QTest.qWait(820)
@@ -1483,7 +1516,7 @@ def test_lesson_complete_beat_keeps_explicit_next_quest_action(monkeypatch) -> N
     assert overlay._continue_button.isVisible()
     assert overlay._continue_button.text() == "查看下一关"
     assert overlay.accessibleDescription().endswith(
-        "代码证据：app.py:L2；掌握概念：await；下一路线：验证任务恢复顺序"
+        "代码证据：app.py:L2；迁移验证：已通过 · 头像上传任务；下一路线：验证任务恢复顺序"
     )
     assert "下一路线：验证任务恢复顺序" in (
         overlay._continue_button.accessibleDescription()

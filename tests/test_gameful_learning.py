@@ -79,6 +79,13 @@ def test_quest_story_and_feedback_are_project_specific_and_low_penalty() -> None
     chain = quest_beat_for_grade("correct", correct_chain=3)
     settlement = lesson_settlement_beat(
         lesson,
+        exercises=[
+            Exercise(
+                intro="把等待点迁移到头像上传任务，哪一步需要 await？",
+                grade="correct",
+                checkpoint_role="transfer",
+            )
+        ],
         xp=30,
         next_title="验证任务恢复顺序",
     )
@@ -91,11 +98,13 @@ def test_quest_story_and_feedback_are_project_specific_and_low_penalty() -> None
     assert chain.kind == "correct_chain" and chain.duration_ms > 1000
     assert settlement.kind == "lesson_complete" and "+30 XP" in settlement.body
     assert "1 处项目证据" in settlement.body and "await" in settlement.body
+    assert "新场景迁移验证" in settlement.body
     assert settlement.stage_details == (
         "app.py:L2",
-        "await",
+        "已通过 · 把等待点迁移到头像上传任务，哪一步需要 await？",
         "验证任务恢复顺序",
     )
+    assert settlement.stage_labels == ("EVIDENCE", "TRANSFER", "NEXT ROUTE")
 
 
 def test_story_without_code_refs_does_not_claim_real_project_evidence() -> None:
@@ -127,6 +136,7 @@ def test_course_settlement_replaces_next_route_with_course_completion() -> None:
         "证据闭环",
         "整条课程已完成",
     )
+    assert settlement.stage_labels == ("EVIDENCE", "MASTERY", "NEXT ROUTE")
 
 
 def test_grade_state_and_micro_goal_reduce_scope_after_repeated_misses() -> None:
@@ -157,6 +167,41 @@ def test_checkpoint_progress_requires_each_root_or_its_repair() -> None:
     assert progress.pending == 0
     assert progress.complete
     assert not checkpoint_progress([]).complete
+
+
+def test_role_aware_checkpoint_progress_requires_verified_transfer() -> None:
+    malformed = [
+        Exercise(grade="correct", checkpoint_role="understanding"),
+        Exercise(grade="correct", checkpoint_role="practice"),
+    ]
+    progress = checkpoint_progress(malformed)
+
+    assert progress.resolved == 2
+    assert progress.transfer_required
+    assert not progress.transfer_verified
+    assert not progress.complete
+
+    malformed[-1].checkpoint_role = "transfer"
+    progress = checkpoint_progress(malformed)
+    assert progress.transfer_verified
+    assert progress.complete
+
+
+def test_transfer_receipt_accepts_a_correct_repair_for_transfer_root() -> None:
+    from debrief.engine.gameful_learning import transfer_checkpoint_evidence
+
+    exercises = [
+        Exercise(
+            intro="把等待点迁移到文件上传任务，预测恢复顺序。",
+            grade="wrong",
+            checkpoint_role="transfer",
+        ),
+        Exercise(grade="correct", checkpoint_role="repair", repair_for=0),
+    ]
+
+    assert transfer_checkpoint_evidence(exercises) == (
+        "把等待点迁移到文件上传任务，预测恢复顺序。"
+    )
 
 
 def test_active_checkpoint_selects_one_root_or_repair_at_a_time() -> None:

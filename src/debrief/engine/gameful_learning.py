@@ -30,6 +30,8 @@ class MicroGoal:
 class CheckpointProgress:
     total: int
     resolved: int
+    transfer_required: bool = False
+    transfer_verified: bool = False
 
     @property
     def pending(self) -> int:
@@ -37,7 +39,11 @@ class CheckpointProgress:
 
     @property
     def complete(self) -> bool:
-        return self.total > 0 and self.resolved == self.total
+        return (
+            self.total > 0
+            and self.resolved == self.total
+            and (not self.transfer_required or self.transfer_verified)
+        )
 
 
 @dataclass(frozen=True)
@@ -78,6 +84,7 @@ class QuestBeat:
     tone: str
     duration_ms: int
     stage_details: tuple[str, str, str] = ()
+    stage_labels: tuple[str, str, str] = ()
 
 
 def daily_quest_signal(progress: dict | None = None) -> DailyQuestSignal:
@@ -490,6 +497,7 @@ def quest_beat_for_grade(
 def lesson_settlement_beat(
     lesson: object,
     *,
+    exercises: list[object] | tuple[object, ...] = (),
     xp: int = 0,
     course_complete: bool = False,
     next_title: str = "",
@@ -512,17 +520,29 @@ def lesson_settlement_beat(
         if course_complete
         else (str(next_title).strip() or "下一关已解锁")
     )
+    transfer_cue = transfer_checkpoint_evidence(exercises)
+    mastery_detail = learned
+    stage_labels = ("EVIDENCE", "MASTERY", "NEXT ROUTE")
+    if transfer_cue:
+        mastery_detail = f"已通过 · {transfer_cue}"
+        stage_labels = ("EVIDENCE", "TRANSFER", "NEXT ROUTE")
     if course_complete:
-        body = f"你已经用{proof}掌握「{learned}」。整条课程路径完成。"
+        body = f"你已经用{proof}掌握「{learned}」"
+        if transfer_cue:
+            body = f"{body}，并通过新场景迁移验证"
+        body = f"{body}。整条课程路径完成。"
         headline = "路线完整闭环"
     else:
-        body = f"你已经用{proof}掌握「{learned}」；「{title}」已归档。"
+        body = f"你已经用{proof}掌握「{learned}」"
+        if transfer_cue:
+            body = f"{body}，并通过新场景迁移验证"
+        body = f"{body}；「{title}」已归档。"
         headline = "关卡完成"
     if xp:
         body = f"{body}  +{max(0, int(xp))} XP"
     return QuestBeat(
         "lesson_complete", "MISSION COMPLETE", headline, body,
-        "bright", 2400, (evidence_detail, learned, next_detail),
+        "bright", 2400, (evidence_detail, mastery_detail, next_detail), stage_labels,
     )
 
 
@@ -582,6 +602,44 @@ def current_quest_brief(
     )
 
 
+def _checkpoint_resolved(
+    index: int,
+    exercise: object,
+    items: list[object],
+) -> bool:
+    if str(getattr(exercise, "grade", "") or "").lower() == "correct":
+        return True
+    return any(
+        getattr(candidate, "repair_for", None) == index
+        and str(getattr(candidate, "grade", "") or "").lower() == "correct"
+        for candidate in items
+    )
+
+
+def _compact_checkpoint_cue(exercise: object) -> str:
+    value = str(getattr(exercise, "intro", "") or "").strip()
+    if not value:
+        value = str(getattr(exercise, "code", "") or "").strip()
+    cue = re.sub(r"\s+", " ", value).strip(" `#")
+    if len(cue) > 44:
+        cue = f"{cue[:43].rstrip()}…"
+    return cue
+
+
+def transfer_checkpoint_evidence(
+    exercises: list[object] | tuple[object, ...],
+) -> str:
+    """Return the verified transfer scenario used by the mastery receipt."""
+    items = list(exercises or ())
+    for index, exercise in enumerate(items):
+        if getattr(exercise, "repair_for", None) is not None:
+            continue
+        role = str(getattr(exercise, "checkpoint_role", "") or "").strip().lower()
+        if role == "transfer" and _checkpoint_resolved(index, exercise, items):
+            return _compact_checkpoint_cue(exercise) or "新的代码场景"
+    return ""
+
+
 def checkpoint_progress(exercises: list[object] | tuple[object, ...]) -> CheckpointProgress:
     """Return required-checkpoint progress, including generated repair chains."""
     items = list(exercises or ())
@@ -591,17 +649,39 @@ def checkpoint_progress(exercises: list[object] | tuple[object, ...]) -> Checkpo
         if getattr(exercise, "repair_for", None) is None
     ]
     resolved = 0
+    transfer_required = False
+    transfer_verified = False
+    explicit_roles = {
+        str(getattr(exercise, "checkpoint_role", "") or "").strip().lower()
+        for _, exercise in roots
+    } - {""}
     for index, exercise in roots:
-        if str(getattr(exercise, "grade", "") or "").lower() == "correct":
+        role = str(getattr(exercise, "checkpoint_role", "") or "").strip().lower()
+        is_resolved = _checkpoint_resolved(index, exercise, items)
+        if is_resolved:
             resolved += 1
-            continue
-        if any(
-            getattr(candidate, "repair_for", None) == index
-            and str(getattr(candidate, "grade", "") or "").lower() == "correct"
-            for candidate in items
-        ):
-            resolved += 1
-    return CheckpointProgress(total=len(roots), resolved=resolved)
+        if role == "transfer":
+            transfer_required = True
+            transfer_verified = is_resolved
+    # Role-aware lessons with multiple checkpoints must include a transfer gate.
+    # Role-less legacy exercises retain their historical completion behavior.
+    if explicit_roles and len(roots) >= 2:
+        transfer_required = True
+    return CheckpointProgress(
+        total=len(roots),
+        resolved=resolved,
+        transfer_required=transfer_required,
+        transfer_verified=transfer_verified,
+    )
+
+
+def checkpoint_block_message(progress: CheckpointProgress) -> str:
+    """Explain the single reason a lesson cannot be archived yet."""
+    if progress.total <= 0:
+        return "当前关卡缺少可验证练习。请重新生成当前关卡后再归档。"
+    if progress.transfer_required and not progress.transfer_verified:
+        return "最后一道迁移检查还未通过。先在新场景里验证一次，再解锁下一关。"
+    return f"还差 {progress.pending} 个检查点。验证完成后，才会解锁下一关。"
 
 
 def active_checkpoint_index(exercises: list[object] | tuple[object, ...]) -> int | None:

@@ -45,7 +45,18 @@ def _fixture() -> tuple[Curriculum, LessonSpec]:
     ]
     detail = LessonDetail(
         content_md="先观察项目里的等待点，再预测任务恢复顺序。",
-        exercises=[Exercise(intro="哪一行真正暂停了当前协程？")],
+        exercises=[
+            Exercise(
+                intro="哪一行真正暂停了当前协程？",
+                grade="correct",
+                checkpoint_role="understanding",
+            ),
+            Exercise(
+                intro="把等待点迁移到头像上传任务，哪一步需要 await？",
+                grade="correct",
+                checkpoint_role="transfer",
+            ),
+        ],
     )
     return Curriculum(
         project_id=1,
@@ -188,6 +199,7 @@ def main(output: Path) -> None:
     view._beat_overlay.play(
         lesson_settlement_beat(
             current,
+            exercises=curriculum.details[current.id].exercises,
             xp=30,
             next_title="把 Agent 轨迹接入项目记忆",
         )
