@@ -1,0 +1,45 @@
+{
+  "schema": 1,
+  "app": "/Users/a1-6/Documents/debrief/build/qa-install-smoke/Applications/debrief.app",
+  "build": "914",
+  "mode": "native-foreground-motion-idle",
+  "warmup_seconds": 4.0,
+  "sample_seconds": 8.0,
+  "limits": {
+    "cpu_percent_one_core": 8.0,
+    "rss_mb": 380.0,
+    "rss_growth_mb": 24.0
+  },
+  "measurements": {
+    "schema": 1,
+    "mode": "native-foreground-motion-idle",
+    "warmup_seconds": 4.0,
+    "sample_seconds": 8.0,
+    "application_state_start": "ApplicationInactive",
+    "application_state_end": "ApplicationInactive",
+    "foreground_motion_forced": true,
+    "active_visual_timers": 3,
+    "cpu_percent_one_core": 3.297,
+    "rss_start_mb": 261.531,
+    "rss_peak_mb": 261.531,
+    "rss_growth_mb": 0.0
+  },
+  "exit_code": 0,
+  "stderr_tail": [
+    "18:05:32 | INFO    | debrief.data.db:126 - migrate v3: 加列 domain",
+    "18:05:32 | INFO    | debrief.data.db:126 - migrate v3: 加列 subdomain",
+    "18:05:32 | INFO    | debrief.data.db:126 - migrate v3: 加列 mastery_level",
+    "18:05:32 | INFO    | debrief.data.db:126 - migrate v3: 加列 xp",
+    "18:05:32 | INFO    | debrief.data.db:126 - migrate v3: 加列 last_practiced_at",
+    "18:05:32 | INFO    | debrief.data.db:126 - migrate v3: 加列 next_review_due_at",
+    "18:05:32 | INFO    | debrief.data.db:126 - migrate v3: 加列 prerequisites",
+    "18:05:32 | INFO    | debrief.data.db:126 - migrate v3: 加列 tree_x",
+    "18:05:32 | INFO    | debrief.data.db:126 - migrate v3: 加列 tree_y",
+    "18:05:32 | WARNING | debrief.core.llm_router:130 - LLMRouter 初始化时 api_key 为空，模型任务会保持在待配置状态。请在设置中的模型链路或环境变量 API_KEY 里配置密钥。",
+    "18:05:33 | INFO    | debrief.app.workers:70 - agent 后台准备完成: discovery=0.826s index=0.000s total=0.826s",
+    "18:05:33 | INFO    | debrief.ui.main_window:961 - agent 扫描: 9 家 / 8 个项目"
+  ],
+  "stdout_tail": [],
+  "failures": [],
+  "passed": true
+}

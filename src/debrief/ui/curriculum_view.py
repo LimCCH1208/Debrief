@@ -2363,6 +2363,7 @@ class _QuestBeatOverlay(QWidget):
     """Story/feedback beat with a short entrance and learner-controlled exit."""
 
     dismissed = Signal()
+    blocking_changed = Signal(bool)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -2411,6 +2412,9 @@ class _QuestBeatOverlay(QWidget):
             "repair_open": "开始修复",
         }.get(beat.kind, "继续"))
         self._continue_button.setAccessibleName(self._continue_button.text())
+        self._continue_button.setAccessibleDescription(
+            f"{beat.title}。{beat.body}"
+        )
         self._continue_button.hide()
         self._auto_dismiss_timer.stop()
         self.setAttribute(
@@ -2419,6 +2423,7 @@ class _QuestBeatOverlay(QWidget):
         )
         self.raise_()
         self.show()
+        self.blocking_changed.emit(self._blocking)
         if self._blocking:
             self.setFocus(Qt.FocusReason.OtherFocusReason)
         self._animation.stop()
@@ -2457,6 +2462,7 @@ class _QuestBeatOverlay(QWidget):
         self._auto_dismiss_timer.stop()
         self._continue_button.hide()
         self.hide()
+        self.blocking_changed.emit(False)
         self.dismissed.emit()
 
     def is_blocking_beat(self) -> bool:
@@ -3678,14 +3684,14 @@ class CurriculumView(QWidget):
         outer.setContentsMargins(0, 0, 0, 0)
 
         # 顶部条: 项目名 + 进度 + 重新生成
-        top_wrap = QFrame()
-        top_wrap.setObjectName("CurriculumTopBar")
-        top_wrap.setStyleSheet(
+        self._top_wrap = QFrame()
+        self._top_wrap.setObjectName("CurriculumTopBar")
+        self._top_wrap.setStyleSheet(
             f"QFrame#CurriculumTopBar {{ background: {theme.WORKSPACE_PANEL}; "
             "border: none; border-bottom: 1px solid rgba(255,255,255,14); }"
         )
-        top_wrap.setMinimumHeight(160)
-        topbar = QVBoxLayout(top_wrap)
+        self._top_wrap.setMinimumHeight(160)
+        topbar = QVBoxLayout(self._top_wrap)
         topbar.setContentsMargins(24, 10, 20, 10)
         topbar.setSpacing(8)
         command_row = QHBoxLayout()
@@ -3730,7 +3736,7 @@ class CurriculumView(QWidget):
         self._learning_cue = _LearningGuideCue()
         topbar.addWidget(self._learning_cue)
 
-        outer.addWidget(top_wrap)
+        outer.addWidget(self._top_wrap)
 
         self._body_stack = QStackedWidget()
         self._body_stack.setStyleSheet("QStackedWidget { background: transparent; border: none; }")
@@ -3824,6 +3830,7 @@ class CurriculumView(QWidget):
         outer.addWidget(self._body_stack, 1)
 
         self._beat_overlay = _QuestBeatOverlay(self)
+        self._beat_overlay.blocking_changed.connect(self._set_blocking_beat_active)
         self._beat_overlay.dismissed.connect(self._on_beat_dismissed)
 
         # 默认空状态
@@ -4143,6 +4150,17 @@ class CurriculumView(QWidget):
         )
         self._beat_overlay.setGeometry(self.rect())
         self._beat_overlay.play(beat)
+
+    def _set_blocking_beat_active(self, active: bool) -> None:
+        """Keep hidden lesson controls out of the macOS accessibility route."""
+        blocked = bool(active)
+        self._top_wrap.setVisible(not blocked)
+        self._body_stack.setVisible(not blocked)
+        self.setAccessibleDescription(
+            "当前显示关卡剧情；进入关卡后再浏览教学内容"
+            if blocked
+            else "浏览按项目证据生成的课程地图和当前学习关卡"
+        )
 
     def show_course_map(self) -> None:
         self._pending_map_return = False

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import threading
 
 from debrief.data.config_store import (
     ConfigManager,
@@ -189,3 +190,22 @@ def test_keychain_store_uses_native_backend_without_spawning_a_process() -> None
     assert backend.writes == ["sk-private"]
     assert store.read() == ""
     assert store.delete()
+
+
+def test_keychain_read_timeout_does_not_block_app_startup() -> None:
+    release = threading.Event()
+
+    class _BlockedBackend:
+        def read(self):
+            release.wait(1)
+            return "sk-late", 0
+
+    store = MacKeychainSecretStore(
+        backend=_BlockedBackend(),
+        read_timeout_seconds=0.05,
+    )
+
+    try:
+        assert store.read() == ""
+    finally:
+        release.set()

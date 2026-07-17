@@ -91,6 +91,12 @@ class _MacSecurityFramework:
         self._k_sec_match_limit_one = self._symbol(
             self._security, "kSecMatchLimitOne"
         )
+        self._k_sec_use_authentication_ui = self._symbol(
+            self._security, "kSecUseAuthenticationUI"
+        )
+        self._k_sec_use_authentication_ui_fail = self._symbol(
+            self._security, "kSecUseAuthenticationUIFail"
+        )
         self._k_cf_true = self._symbol(self._core, "kCFBooleanTrue")
 
     @staticmethod
@@ -191,6 +197,10 @@ class _MacSecurityFramework:
             + [
                 (self._k_sec_return_data, self._k_cf_true),
                 (self._k_sec_match_limit, self._k_sec_match_limit_one),
+                (
+                    self._k_sec_use_authentication_ui,
+                    self._k_sec_use_authentication_ui_fail,
+                ),
             ]
         )
         result = ctypes.c_void_p()
@@ -259,6 +269,7 @@ class MacKeychainSecretStore:
         account: str | None = None,
         *,
         backend: Any = None,
+        read_timeout_seconds: float = 1.5,
     ):
         self.service = (
             (service or self.default_service).strip() or self.default_service
@@ -267,6 +278,7 @@ class MacKeychainSecretStore:
             (account or self.default_account).strip() or self.default_account
         )
         self._backend = backend
+        self._read_timeout_seconds = max(0.05, float(read_timeout_seconds))
         if self._backend is None and sys.platform == "darwin":
             try:
                 self._backend = _MacSecurityFramework(self.service, self.account)
@@ -276,11 +288,30 @@ class MacKeychainSecretStore:
     def read(self) -> str:
         if self._backend is None:
             return ""
-        try:
-            value, status = self._backend.read()
-        except (OSError, UnicodeError):
+        completed = threading.Event()
+        result: dict[str, Any] = {}
+
+        def read_keychain() -> None:
+            try:
+                result["value"], result["status"] = self._backend.read()
+            except (OSError, UnicodeError) as exc:
+                result["error"] = exc
+            finally:
+                completed.set()
+
+        threading.Thread(
+            target=read_keychain,
+            name="debrief-keychain-read",
+            daemon=True,
+        ).start()
+        if not completed.wait(self._read_timeout_seconds):
+            logger.warning("macOS Keychain 读取超时，跳过本次自动恢复")
+            return ""
+        if "error" in result:
             logger.warning("macOS Keychain 读取失败，继续使用本地配置")
             return ""
+        value = str(result.get("value") or "")
+        status = int(result.get("status", _MacSecurityFramework._ERR_ITEM_NOT_FOUND))
         if status not in {0, _MacSecurityFramework._ERR_ITEM_NOT_FOUND}:
             logger.warning("macOS Keychain 读取失败，状态码 {}", status)
             return ""

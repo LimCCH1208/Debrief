@@ -1,0 +1,22 @@
+Window: "debrief — AI 时代的代码复盘平台", App: debrief.
+0 standard window debrief — AI 时代的代码复盘平台, Secondary Actions: Raise
+	1 text Value: DEBRIEF PROJECT MEMORY / AI TRACE / REVIEW ROUTE, ID: QApplication.MainWindow.AppShellRoot.ShellCommandRail.QLabel
+	2 button 打开模型链路设置, ID: QApplication.MainWindow.AppShellRoot.ShellCommandRail.ShellCommandButton, Secondary Actions: Raise
+	3 button 打开选择复盘大模型页面, ID: QApplication.MainWindow.AppShellRoot.ShellCommandRail.ShellCommandButton, Secondary Actions: Raise
+	4 button 重新扫描当前项目, ID: QApplication.MainWindow.AppShellRoot.ShellCommandRail.ShellCommandButton, Secondary Actions: Raise
+	5 button 进入关卡, Description: 程序从哪里开始运行。线索已经从项目记忆中标出。 这次不背定义：先从一条真实项目线索里找到「entry_point」怎样发生，再用一次最小实验证明判断，让结果点亮下一段路线。, ID: QApplication.MainWindow.AppShellRoot.QStackedWidget.CurriculumView._QuestBeatOverlay.QPushButton, Secondary Actions: Raise
+	6 text Value: debrief 当前项目, ID: QApplication.MainWindow.AppShellRoot.AppNavigationRail.AppNavBrand.QFrame.QLabel
+	7 checkbox 导航: 项目记忆, Description: 可切换: 项目记忆; 透明图标导航, Value: 0, ID: QApplication.MainWindow.AppShellRoot.AppNavigationRail.AppNavButton_agent, Secondary Actions: Raise
+	8 checkbox 导航: 课程闯关, Description: 当前视图: 课程闯关; 透明图标导航, Value: 1, ID: QApplication.MainWindow.AppShellRoot.AppNavigationRail.AppNavButton_curriculum, Secondary Actions: Raise
+	9 checkbox 导航: 代码证据, Description: 可切换: 代码证据; 透明图标导航, Value: 0, ID: QApplication.MainWindow.AppShellRoot.AppNavigationRail.AppNavButton_split, Secondary Actions: Raise
+	10 checkbox 导航: 概念账本, Description: 可切换: 概念账本; 透明图标导航, Value: 0, ID: QApplication.MainWindow.AppShellRoot.AppNavigationRail.AppNavButton_knowledge, Secondary Actions: Raise
+	11 checkbox 导航: 复盘轨迹, Description: 可切换: 复盘轨迹; 透明图标导航, Value: 0, ID: QApplication.MainWindow.AppShellRoot.AppNavigationRail.AppNavButton_calendar, Secondary Actions: Raise
+	12 text Value: 8 kyu 0 XP 等待首次复盘, ID: QApplication.MainWindow.AppShellRoot.ShellStatusFloor.HomeWidget.QLabel
+	13 close button
+	14 full screen button Help: this button also has an action to zoom the window, Secondary Actions: zoom the window
+	15 minimize button
+	16 text debrief — AI 时代的代码复盘平台
+17 menu bar
+	18 debrief
+
+The focused UI element is 5 button 进入关卡, Description: 程序从哪里开始运行。线索已经从项目记忆中标出。 这次不背定义：先从一条真实项目线索里找到「entry_point」怎样发生，再用一次最小实验证明判断，让结果点亮下一段路线。, ID: QApplication.MainWindow.AppShellRoot.QStackedWidget.CurriculumView._QuestBeatOverlay.QPushButton, Secondary Actions: Raise

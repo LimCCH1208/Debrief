@@ -1323,6 +1323,8 @@ def test_quest_beat_waits_for_explicit_keyboard_continue(monkeypatch) -> None:
     host = QWidget()
     host.resize(1100, 720)
     overlay = _QuestBeatOverlay(host)
+    blocking_states: list[bool] = []
+    overlay.blocking_changed.connect(blocking_states.append)
     overlay.setGeometry(host.rect())
     host.show()
     overlay.play(
@@ -1337,12 +1339,81 @@ def test_quest_beat_waits_for_explicit_keyboard_continue(monkeypatch) -> None:
     assert overlay.isVisible()
     assert overlay._continue_button.isVisible()
     assert overlay._continue_button.text() == "进入关卡"
+    assert overlay._continue_button.accessibleDescription() == (
+        "找到异步入口。先读证据，再完成最小实验。"
+    )
     assert overlay._continue_button.hasFocus()
+    assert blocking_states == [True]
 
     QTest.keyClick(overlay._continue_button, Qt.Key.Key_Return)
     app.processEvents()
     assert not overlay.isVisible()
+    assert blocking_states[-1] is False
     host.close()
+
+
+def test_blocking_quest_beat_isolates_background_course_content(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("DEBRIEF_REDUCE_MOTION", "1")
+    from PySide6.QtCore import QEvent
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.engine.gameful_learning import QuestBeat
+    from debrief.ui.curriculum_view import CurriculumView
+
+    app = QApplication.instance() or QApplication([])
+    view = CurriculumView()
+    view.resize(1100, 720)
+    view.show()
+    app.processEvents()
+
+    view._beat_overlay.play(
+        QuestBeat(
+            "story_intro", "MISSION 01 / 03", "找到程序入口",
+            "先读证据，再完成最小实验。", "focus", 1800,
+        ),
+    )
+    view._beat_overlay._animation.setCurrentTime(view._beat_overlay._animation.duration())
+    app.processEvents()
+
+    assert view._top_wrap.isHidden()
+    assert view._body_stack.isHidden()
+    assert view._beat_overlay.isVisible()
+    assert view._beat_overlay._continue_button.hasFocus()
+    assert "进入关卡后" in view.accessibleDescription()
+
+    view._beat_overlay.dismiss()
+    app.processEvents()
+    assert not view._top_wrap.isHidden()
+    assert not view._body_stack.isHidden()
+    assert view.accessibleDescription() == "浏览按项目证据生成的课程地图和当前学习关卡"
+    view.close()
+    view.deleteLater()
+    app.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+
+
+def test_transient_quest_feedback_keeps_course_content_available(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("DEBRIEF_REDUCE_MOTION", "1")
+    from PySide6.QtCore import QEvent
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.curriculum_view import CurriculumView
+
+    app = QApplication.instance() or QApplication([])
+    view = CurriculumView()
+    view.resize(1100, 720)
+    view.show()
+    view.show_quest_feedback("correct")
+    app.processEvents()
+
+    assert not view._top_wrap.isHidden()
+    assert not view._body_stack.isHidden()
+    assert view._beat_overlay.uses_transient_feedback()
+    view._beat_overlay.dismiss()
+    view.close()
+    view.deleteLater()
+    app.sendPostedEvents(None, QEvent.Type.DeferredDelete)
 
 
 def test_checkpoint_beat_auto_dismisses_without_second_continue(monkeypatch) -> None:
