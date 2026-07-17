@@ -2,10 +2,21 @@ from __future__ import annotations
 
 import subprocess
 import sys
+import platform
 from threading import Event, Timer
 from pathlib import Path
 
 from debrief.engine import exercise_sandbox
+
+
+def test_source_runner_executes_inside_real_macos_sandbox() -> None:
+    if platform.system() != "Darwin" or not Path("/usr/bin/sandbox-exec").is_file():
+        return
+
+    result = exercise_sandbox.run_exercise_code("print(6 * 7)\n", timeout=2.0)
+
+    assert result.exit_code == 0, result.stderr
+    assert result.stdout == "42\n"
 
 
 def test_validator_blocks_common_keyword_filter_bypasses() -> None:

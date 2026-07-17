@@ -418,6 +418,7 @@ class MainWindow(QMainWindow):
         self._curriculum_view = CurriculumView(config=self._cfg)
         self._curriculum_view.code_ref_clicked.connect(self._curriculum_ctrl.on_curriculum_code_ref)
         self._curriculum_view.exercise_submitted.connect(self._curriculum_ctrl.on_exercise_submitted)
+        self._curriculum_view.exercise_executed.connect(self._on_exercise_finished)
         self._curriculum_view.lesson_completed.connect(self._curriculum_ctrl.on_lesson_completed)
         self._curriculum_view.part_completed.connect(self._show_part_celebration)
         self._curriculum_view.ask_chat.connect(self._curriculum_ctrl.on_lesson_ask_chat)
@@ -1002,6 +1003,7 @@ class MainWindow(QMainWindow):
             *self._curriculum_ctrl._retry_workers.values(),
             getattr(self, "_chat_panel", None),
             getattr(self, "_exercise", None),
+            getattr(self, "_curriculum_view", None),
         ]
         workers = list(dict.fromkeys(worker for worker in workers if worker is not None))
         for worker in workers:

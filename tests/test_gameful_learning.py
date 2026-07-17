@@ -1,6 +1,7 @@
 from debrief.engine.gameful_learning import (
     active_checkpoint_index,
     build_execution_trace,
+    build_runtime_receipt,
     checkpoint_progress,
     current_quest_brief,
     lesson_settlement_beat,
@@ -153,3 +154,50 @@ def test_execution_trace_marks_aligned_prediction_and_mcq_repair() -> None:
 
     assert aligned.tone == "success" and "含义与证据一致" in aligned.divergence
     assert choice.tone == "repair" and "A" in choice.divergence and "C" in choice.divergence
+
+
+def test_execution_trace_prefers_verified_sandbox_stdout() -> None:
+    receipt = build_runtime_receipt(
+        exit_code=0,
+        stdout="ready\n4\n",
+        stderr="",
+        elapsed_ms=23,
+    )
+    trace = build_execution_trace(
+        exercise_type="predict_output",
+        user_answer="ready\n3",
+        expected_output="model fallback",
+        grade="wrong",
+        runtime_receipt=receipt,
+    )
+
+    assert receipt.status == "passed"
+    assert trace.validated_result == "ready\n4"
+    assert trace.divergence == "第 2 行第 1 个字符开始不同"
+    assert trace.source_label == "安全沙箱 + 课程模型 + 项目证据"
+    assert trace.runtime_status == "passed"
+    assert trace.runtime_label == "安全沙箱通过 · 23ms"
+
+
+def test_failed_sandbox_run_remains_distinct_from_learning_grade() -> None:
+    receipt = build_runtime_receipt(
+        exit_code=1,
+        stdout="",
+        stderr="NameError: name 'value' is not defined",
+        elapsed_ms=31,
+    )
+    trace = build_execution_trace(
+        exercise_type="predict_output",
+        user_answer="4",
+        expected_output="4",
+        grade="correct",
+        runtime_receipt=receipt,
+    )
+
+    assert trace.grade == "correct"
+    assert "NameError" in trace.validated_result
+    assert trace.runtime_status == "failed"
+    assert "退出码 1" in trace.runtime_label
+    assert trace.source_label == "安全沙箱 + 课程模型 + 项目证据"
+    assert trace.divergence == "安全运行在产生预期输出前停止"
+    assert trace.next_action == "保留当前判断，换成可运行代码后再验证"

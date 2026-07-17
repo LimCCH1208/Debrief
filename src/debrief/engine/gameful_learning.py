@@ -77,6 +77,18 @@ class ExecutionTrace:
     next_action: str
     source_label: str
     tone: str
+    runtime_status: str
+    runtime_label: str
+
+
+@dataclass(frozen=True)
+class RuntimeReceipt:
+    """Bounded evidence returned by the local exercise sandbox."""
+
+    status: str
+    output: str
+    detail: str
+    elapsed_ms: int
 
 
 def _compact_trace_value(value: str, *, fallback: str, limit: int = 180) -> str:
@@ -105,6 +117,42 @@ def _first_text_divergence(prediction: str, result: str) -> str:
     return "未发现文本分岔"
 
 
+def _runtime_error_summary(stderr: str) -> str:
+    lines = [line.strip() for line in str(stderr or "").splitlines() if line.strip()]
+    return _compact_trace_value(
+        lines[-1] if lines else "",
+        fallback="运行没有返回错误说明",
+        limit=180,
+    )
+
+
+def build_runtime_receipt(
+    *,
+    exit_code: int,
+    stdout: str,
+    stderr: str,
+    elapsed_ms: int,
+) -> RuntimeReceipt:
+    """Normalize a sandbox result without leaking an unbounded traceback."""
+    elapsed = max(0, int(elapsed_ms or 0))
+    out = _compact_trace_value(stdout, fallback="（没有标准输出）", limit=220)
+    error = _runtime_error_summary(stderr)
+    if exit_code == 0 and not str(stderr or "").strip():
+        return RuntimeReceipt("passed", out, f"安全沙箱通过 · {elapsed}ms", elapsed)
+    if exit_code == -1:
+        return RuntimeReceipt("timeout", error, f"安全沙箱超时 · {elapsed}ms", elapsed)
+    if exit_code in {125, 126}:
+        return RuntimeReceipt("blocked", error, "安全沙箱未执行", elapsed)
+    if exit_code == 130:
+        return RuntimeReceipt("cancelled", error, "安全运行已取消", elapsed)
+    return RuntimeReceipt(
+        "failed",
+        error,
+        f"安全沙箱退出码 {int(exit_code)} · {elapsed}ms",
+        elapsed,
+    )
+
+
 def build_execution_trace(
     *,
     exercise_type: str,
@@ -114,15 +162,32 @@ def build_execution_trace(
     feedback: str = "",
     explanation: str = "",
     source_label: str = "课程模型 + 项目证据",
+    runtime_receipt: RuntimeReceipt | None = None,
 ) -> ExecutionTrace:
     """Build an honest causal receipt without claiming unexecuted code ran."""
     normalized_grade = str(grade or "").strip().lower()
     prediction = _compact_trace_value(user_answer, fallback="未记录预测")
     result = _compact_trace_value(expected_output, fallback="无输出")
     kind = str(exercise_type or "predict_output").strip().lower()
+    runtime_status = runtime_receipt.status if runtime_receipt is not None else ""
+    runtime_label = runtime_receipt.detail if runtime_receipt is not None else ""
+    runtime_verified = runtime_status == "passed"
+    if runtime_verified and kind == "predict_output":
+        result = runtime_receipt.output
+        source_label = "安全沙箱 + 课程模型 + 项目证据"
+    elif runtime_status in {"failed", "timeout"} and kind == "predict_output":
+        result = runtime_receipt.output
+        source_label = "安全沙箱 + 课程模型 + 项目证据"
+    elif runtime_status == "blocked" and kind == "predict_output":
+        result = "安全沙箱未执行"
 
     if normalized_grade == "correct":
-        divergence = "课程判分通过 · 含义与证据一致"
+        if runtime_verified and _first_text_divergence(prediction, result) == "未发现文本分岔":
+            divergence = "安全沙箱输出一致 · 预测已被执行证实"
+        elif runtime_verified:
+            divergence = "课程判分通过 · 沙箱输出已记录"
+        else:
+            divergence = "课程判分通过 · 含义与证据一致"
         next_action = "解释为什么成立，再继续下一项"
         tone = "success"
     elif kind == "mcq":
@@ -136,6 +201,15 @@ def build_execution_trace(
     else:
         divergence = "解释链与项目证据之间仍缺少一个连接"
         next_action = "补上缺失的因果连接，再重新验证"
+        tone = "repair"
+
+    if runtime_status in {"failed", "timeout"}:
+        divergence = "安全运行在产生预期输出前停止"
+        next_action = "保留当前判断，换成可运行代码后再验证"
+        tone = "repair"
+    elif runtime_status == "blocked":
+        divergence = "安全策略阻止了这段代码自动运行"
+        next_action = "保留当前判断，改用不访问系统资源的最小例子"
         tone = "repair"
 
     detail = _compact_trace_value(
@@ -152,6 +226,8 @@ def build_execution_trace(
         next_action=next_action,
         source_label=_compact_trace_value(source_label, fallback="课程验证", limit=80),
         tone=tone,
+        runtime_status=runtime_status,
+        runtime_label=runtime_label,
     )
 
 

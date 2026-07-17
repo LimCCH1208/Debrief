@@ -3113,6 +3113,7 @@ class CurriculumView(QWidget):
 
     code_ref_clicked = Signal(str, int)
     exercise_submitted = Signal(str, str)  # lesson_id, answer
+    exercise_executed = Signal(str, str, str, int, int)
     lesson_completed = Signal(str)
     part_completed = Signal(int)
     ask_chat = Signal(str)
@@ -3416,6 +3417,7 @@ class CurriculumView(QWidget):
         self._lesson_page = LessonPage()
         self._lesson_page.code_ref_clicked.connect(self.code_ref_clicked)
         self._lesson_page.exercise_submitted.connect(self.exercise_submitted)
+        self._lesson_page.exercise_executed.connect(self.exercise_executed)
         self._lesson_page.lesson_completed.connect(self._on_lesson_completed)
         self._lesson_page.ask_chat.connect(self.ask_chat)
         self._lesson_page.state_action_requested.connect(self.model_setup_requested)
@@ -4116,6 +4118,15 @@ class CurriculumView(QWidget):
             if s.id == current_id and i + 1 < len(skel):
                 return skel[i + 1]
         return None
+
+    def isRunning(self) -> bool:  # noqa: N802 - shutdown protocol
+        return self._lesson_page.isRunning()
+
+    def request_stop(self) -> None:
+        self._lesson_page.request_stop()
+
+    def wait(self, wait_ms: int) -> bool:
+        return self._lesson_page.wait(wait_ms)
 
     # 外部触发"打开 lesson"用 — 主窗口需要异步生成详情
     lesson_open_requested = Signal(str)

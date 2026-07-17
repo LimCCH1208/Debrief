@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+import time
 
 
 def test_exercise_code_view_uses_project_language_highlighter(monkeypatch) -> None:
@@ -279,6 +280,105 @@ def test_predict_output_validation_signal_respects_reduce_motion(monkeypatch) ->
         assert not widget._grade_indicator._timer.isActive()
     finally:
         widget.close()
+
+
+def test_predict_output_binds_real_sandbox_stdout_into_theatre(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.engine.exercise_sandbox import ExerciseRunResult
+    from debrief.ui import lesson_page
+
+    monkeypatch.setattr(
+        lesson_page,
+        "run_exercise_code",
+        lambda _code, timeout, stop_event=None: ExerciseRunResult(0, "4\n", "", 17),
+    )
+    app = QApplication.instance() or QApplication([])
+    widget = lesson_page.PredictOutputWidget(
+        intro="结果是多少？",
+        code="value = 2 + 2\nprint(value)",
+        ex_type="predict_output",
+        language="Python",
+    )
+    attempts: list[tuple[str, str, str, int, int]] = []
+    widget.runtime_finished.connect(lambda *args: attempts.append(args))
+    widget._answer_input.setText("3")
+    widget.show()
+    app.processEvents()
+
+    try:
+        widget._on_submit()
+        deadline = time.monotonic() + 2
+        while widget._runtime_receipt is None and time.monotonic() < deadline:
+            app.processEvents()
+            time.sleep(0.01)
+        assert widget._runtime_receipt is not None
+        widget.show_feedback("wrong", "再看加法结果。", "4", "2 + 2 会得到 4。")
+
+        trace = widget._execution_theatre._trace
+        assert trace is not None
+        assert trace.validated_result == "4"
+        assert trace.runtime_status == "passed"
+        assert widget._execution_theatre._runtime.isVisible()
+        assert widget._execution_theatre._runtime.text() == "安全沙箱通过 · 17ms"
+        assert "安全沙箱" in widget._execution_theatre._source.text()
+        assert attempts == [("value = 2 + 2\nprint(value)", "4\n", "", 0, 17)]
+    finally:
+        widget.close()
+        app.processEvents()
+
+
+def test_late_sandbox_result_upgrades_existing_model_trace(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.lesson_page import PredictOutputWidget
+
+    app = QApplication.instance() or QApplication([])
+    widget = PredictOutputWidget(
+        intro="结果是多少？",
+        code="print('real')",
+        ex_type="predict_output",
+    )
+    widget._submitted_answer = "guess"
+    widget.show_feedback("wrong", "再看输出。", "fallback", "print 会写入 stdout。")
+    assert widget._execution_theatre._trace.validated_result == "fallback"
+
+    widget._on_runtime_done(0, "real\n", "", 9)
+
+    trace = widget._execution_theatre._trace
+    assert trace.validated_result == "real"
+    assert trace.runtime_status == "passed"
+    assert trace.divergence == "第 1 行第 1 个字符开始不同"
+    widget.close()
+    app.processEvents()
+
+
+def test_non_python_checkpoint_does_not_claim_python_sandbox(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.lesson_page import PredictOutputWidget
+
+    app = QApplication.instance() or QApplication([])
+    widget = PredictOutputWidget(
+        intro="预测输出",
+        code="console.log(4);",
+        ex_type="predict_output",
+        language="TypeScript",
+    )
+    widget._answer_input.setText("4")
+    widget._on_submit()
+    widget.show_feedback("correct", "判断成立。", "4", "console.log 输出 4。")
+
+    assert not widget._runtime_eligible
+    assert widget._runtime_thread is None
+    assert widget._execution_theatre._trace.runtime_status == ""
+    assert not widget._execution_theatre._runtime.isVisible()
+    assert widget._execution_theatre._source.text() == "验证来源 · 课程模型 + 项目证据"
+    widget.close()
+    app.processEvents()
 
 
 def test_predict_output_source_fields_do_not_use_material_or_pill_language() -> None:

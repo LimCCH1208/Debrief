@@ -374,6 +374,39 @@ def test_predict_output_feedback_uses_source_receipt(monkeypatch) -> None:
         widget.close()
 
 
+def test_lesson_page_forwards_checkpoint_runtime_receipt(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.engine.curriculum_planner import Exercise, LessonDetail, LessonSpec
+    from debrief.ui.lesson_page import LessonPage
+
+    app = QApplication.instance() or QApplication([])
+    page = LessonPage()
+    attempts: list[tuple[str, str, str, int, int]] = []
+    page.exercise_executed.connect(lambda *args: attempts.append(args))
+    page.show_lesson(
+        LessonSpec(id="runtime", title="观察输出"),
+        LessonDetail(
+            content_md="## 1. 观察\n\n先预测，再验证。",
+            exercises=[
+                Exercise(
+                    type="predict_output",
+                    intro="输出什么？",
+                    code="print(4)",
+                    expected_output="4",
+                )
+            ],
+        ),
+    )
+
+    page._exercise_widgets[0]._on_runtime_done(0, "4\n", "", 12)
+
+    assert attempts == [("print(4)", "4\n", "", 0, 12)]
+    page.close()
+    app.processEvents()
+
+
 def test_paragraph_review_command_emits_paragraph(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication

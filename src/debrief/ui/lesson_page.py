@@ -3,9 +3,12 @@ from __future__ import annotations
 
 import html
 import math
+import time
+from threading import Event
 
 from PySide6.QtCore import (
-    Property, QEasingCurve, QPoint, QPointF, QPropertyAnimation, QRectF, QSize, Qt, QTimer, Signal,
+    Property, QEasingCurve, QObject, QPoint, QPointF, QPropertyAnimation, QRectF, QSize,
+    Qt, QThread, QTimer, Signal,
 )
 
 
@@ -23,7 +26,14 @@ from loguru import logger
 from shiboken6 import isValid
 
 from ..engine.curriculum_planner import LessonDetail, LessonSpec
-from ..engine.gameful_learning import CourseQuestBrief, ExecutionTrace, build_execution_trace
+from ..engine.exercise_sandbox import run_exercise_code, validate_exercise_code
+from ..engine.gameful_learning import (
+    CourseQuestBrief,
+    ExecutionTrace,
+    RuntimeReceipt,
+    build_execution_trace,
+    build_runtime_receipt,
+)
 from ..engine.project_language import profile_for_language
 from . import theme
 from .agent_discovery_view import _PixelLabel, _draw_pixel_text, _pixel_text_size
@@ -1760,10 +1770,14 @@ class _ExecutionTheatre(QFrame):
         footer.setContentsMargins(0, 0, 0, 0)
         self._source = QLabel()
         self._source.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 10px;")
+        self._runtime = QLabel()
+        self._runtime.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 10px; font-weight: 650;")
+        self._runtime.hide()
         self._next = QLabel()
         self._next.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         self._next.setStyleSheet("color: #71D8FF; font-size: 11px; font-weight: 650;")
         footer.addWidget(self._source)
+        footer.addWidget(self._runtime)
         footer.addStretch(1)
         footer.addWidget(self._next)
         root.addLayout(footer)
@@ -1791,7 +1805,7 @@ class _ExecutionTheatre(QFrame):
         self._trace = trace
         self._phase = 1.0 if theme.reduce_motion_enabled() else 0.0
         self._ticks = 0
-        repair = trace.grade in {"partial", "wrong"}
+        repair = trace.tone == "repair"
         accent = "#FFB86B" if repair else "#77E7C3"
         self._status.setText("修复路线已生成" if repair else "预测与证据一致")
         self._status.setStyleSheet(f"color: {accent}; font-size: 11px; font-weight: 680;")
@@ -1800,8 +1814,20 @@ class _ExecutionTheatre(QFrame):
         self._divergence[1].setText(trace.divergence)
         self._explanation.setText(trace.explanation)
         self._source.setText(f"验证来源 · {trace.source_label}")
+        self._runtime.setText(trace.runtime_label)
+        runtime_color = {
+            "passed": "#77E7C3",
+            "failed": "#FFB86B",
+            "timeout": "#FFB86B",
+            "blocked": theme.FG_DIM,
+        }.get(trace.runtime_status, theme.FG_FAINT)
+        self._runtime.setStyleSheet(
+            f"color: {runtime_color}; font-size: 10px; font-weight: 650;"
+        )
+        self._runtime.setVisible(bool(trace.runtime_label))
         self._next.setText(trace.next_action)
-        self._rail.set_trace_state(trace.grade, self._phase)
+        rail_grade = "wrong" if repair else trace.grade
+        self._rail.set_trace_state(rail_grade, self._phase)
         self.setAccessibleDescription(
             f"你的预测：{trace.prediction}。课程验证结果：{trace.validated_result}。"
             f"第一处分岔：{trace.divergence}。下一步：{trace.next_action}。"
@@ -1815,7 +1841,10 @@ class _ExecutionTheatre(QFrame):
     def _advance(self) -> None:
         self._ticks += 1
         self._phase = min(1.0, self._phase + 0.035)
-        self._rail.set_trace_state(self._trace.grade if self._trace else "", self._phase)
+        rail_grade = ""
+        if self._trace is not None:
+            rail_grade = "wrong" if self._trace.tone == "repair" else self._trace.grade
+        self._rail.set_trace_state(rail_grade, self._phase)
         if self._phase >= 1.0 or self._ticks >= 36:
             self._timer.stop()
 
@@ -1830,10 +1859,42 @@ class _ExecutionTheatre(QFrame):
         super().hideEvent(event)
 
 
+class _LessonSandboxWorker(QObject):
+    """Run one fixed checkpoint snippet outside the UI process."""
+
+    finished = Signal(int, str, str, int)
+
+    def __init__(self, code: str, timeout: float = 5.0):
+        super().__init__()
+        self._code = code
+        self._timeout = timeout
+        self._stop_requested = Event()
+
+    def request_stop(self) -> None:
+        self._stop_requested.set()
+
+    def run(self) -> None:
+        try:
+            result = run_exercise_code(
+                self._code,
+                timeout=self._timeout,
+                stop_event=self._stop_requested,
+            )
+            self.finished.emit(
+                result.exit_code,
+                result.stdout,
+                result.stderr,
+                result.elapsed_ms,
+            )
+        except Exception as exc:
+            self.finished.emit(-2, "", f"练习运行环境异常: {exc}", 0)
+
+
 class PredictOutputWidget(_SourceFieldFrame):
     """predict output 例题: 代码块 + 输入框 + 提交 + 反馈."""
     submit_requested = Signal(str)  # 用户答案
     continue_requested = Signal()
+    runtime_finished = Signal(str, str, str, int, int)
 
     PLACEHOLDERS = {
         "predict_output": "猜猜程序会输出什么？(多行用 \\n 分隔)",
@@ -1854,6 +1915,9 @@ class PredictOutputWidget(_SourceFieldFrame):
                  options: list[str] | None = None, eyebrow_text: str = "PRACTICE TRACE",
                  user_answer: str = "", language: str = "Python"):
         super().__init__(parent, fill_alpha=1, frame_alpha=5, signal_alpha=6, corner=16.0)
+        self._ex_type = ex_type
+        self._exercise_code = str(code or "")
+        self._language_name = profile_for_language(language).name
         self._answered = False
         self._grade = ""
         self._grade_indicator = None  # 提交后插入的「判分中」widget
@@ -1863,6 +1927,15 @@ class PredictOutputWidget(_SourceFieldFrame):
         self._answer_slot: _AnswerSourceSlot | None = None
         self._submitted_answer = str(user_answer or "").strip()
         self._last_feedback_html = ""
+        self._last_grade_payload: tuple[str, str, str, str] | None = None
+        self._runtime_receipt: RuntimeReceipt | None = None
+        self._runtime_thread: QThread | None = None
+        self._runtime_worker: _LessonSandboxWorker | None = None
+        self._runtime_eligible = bool(
+            ex_type == "predict_output"
+            and self._language_name.lower() == "python"
+            and self._exercise_code.strip()
+        )
         self._repair_queue: _ExerciseRepairQueue | None = None
         self.setStyleSheet(
             "PredictOutputWidget { background: transparent; border: none; }"
@@ -1879,8 +1952,6 @@ class PredictOutputWidget(_SourceFieldFrame):
                 "describe_state": "例题: 说明状态与依据",
                 "mcq": "例题: 选择题",
             }.get(ex_type, "例题")
-        self._ex_type = ex_type
-
         header = QHBoxLayout()
         header.setContentsMargins(0, 0, 0, 0)
         header.setSpacing(10)
@@ -1892,7 +1963,11 @@ class PredictOutputWidget(_SourceFieldFrame):
         title.setStyleSheet(
             f"color: {theme.FG}; font-size: 17px; font-weight: 720; background: transparent;"
         )
-        subtitle = QLabel("先预测，再让 AI 对照代码证据给出复盘反馈")
+        subtitle = QLabel(
+            "先预测，再由安全沙箱和课程证据双重验证"
+            if self._runtime_eligible
+            else "先预测，再让课程模型对照代码证据给出复盘反馈"
+        )
         subtitle.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 11px; background: transparent;")
         title_box.addWidget(title)
         title_box.addWidget(subtitle)
@@ -2084,6 +2159,94 @@ class PredictOutputWidget(_SourceFieldFrame):
         self.layout().addWidget(self._grade_indicator)
         self._grade_indicator.start()
 
+    def _start_runtime_validation(self) -> None:
+        if not self._runtime_eligible or self._runtime_receipt is not None:
+            return
+        if self._runtime_thread is not None:
+            return
+        blocked = validate_exercise_code(self._exercise_code)
+        if blocked:
+            self._on_runtime_done(126, "", f"练习沙箱拦截: {blocked}", 0)
+            return
+        self._runtime_thread = QThread(self)
+        self._runtime_worker = _LessonSandboxWorker(self._exercise_code, timeout=5.0)
+        self._runtime_worker.moveToThread(self._runtime_thread)
+        self._runtime_thread.started.connect(self._runtime_worker.run)
+        self._runtime_worker.finished.connect(self._on_runtime_done)
+        self._runtime_worker.finished.connect(
+            self._runtime_thread.quit,
+            Qt.ConnectionType.DirectConnection,
+        )
+        self._runtime_thread.finished.connect(self._runtime_worker.deleteLater)
+        self._runtime_thread.start()
+
+    def _on_runtime_done(
+        self,
+        exit_code: int,
+        stdout: str,
+        stderr: str,
+        elapsed_ms: int,
+    ) -> None:
+        self._runtime_receipt = build_runtime_receipt(
+            exit_code=exit_code,
+            stdout=stdout,
+            stderr=stderr,
+            elapsed_ms=elapsed_ms,
+        )
+        self.runtime_finished.emit(
+            self._exercise_code,
+            stdout,
+            stderr,
+            exit_code,
+            elapsed_ms,
+        )
+        if self._last_grade_payload is not None:
+            self._render_execution_trace(*self._last_grade_payload)
+        thread = self._runtime_thread
+        if thread is not None:
+            thread.quit()
+            thread.wait(2000)
+            thread.deleteLater()
+        self._runtime_thread = None
+        self._runtime_worker = None
+
+    def _render_execution_trace(
+        self,
+        grade: str,
+        feedback: str,
+        expected: str,
+        explanation: str,
+    ) -> None:
+        trace = build_execution_trace(
+            exercise_type=self._ex_type,
+            user_answer=self._submitted_answer,
+            expected_output=expected,
+            grade=grade,
+            feedback=feedback,
+            explanation=explanation,
+            runtime_receipt=self._runtime_receipt,
+        )
+        self._execution_theatre.show_trace(trace)
+
+    def isRunning(self) -> bool:  # noqa: N802 - shutdown protocol
+        return bool(self._runtime_thread is not None and self._runtime_thread.isRunning())
+
+    def request_stop(self) -> None:
+        if self._runtime_worker is not None:
+            self._runtime_worker.request_stop()
+        if self._runtime_thread is not None:
+            self._runtime_thread.requestInterruption()
+
+    def wait(self, wait_ms: int) -> bool:
+        return self._runtime_thread is None or self._runtime_thread.wait(max(0, int(wait_ms)))
+
+    def closeEvent(self, event) -> None:  # noqa: N802 - Qt override
+        self.request_stop()
+        if not self.wait(1500):
+            event.ignore()
+            return
+        super().closeEvent(event)
+
     def _on_submit(self) -> None:
         if self._answered:
             if self._grade == "correct":
@@ -2102,6 +2265,7 @@ class PredictOutputWidget(_SourceFieldFrame):
                 option.setEnabled(False)
             self._show_grading_state()
             self._submitted_answer = ans
+            self._start_runtime_validation()
             self.submit_requested.emit(ans)
             return
         # 非 mcq 走老路径
@@ -2112,6 +2276,7 @@ class PredictOutputWidget(_SourceFieldFrame):
             return
         self._show_grading_state()
         self._submitted_answer = ans
+        self._start_runtime_validation()
         self.submit_requested.emit(ans)
 
     def show_feedback(self, grade: str, feedback: str, expected: str, explanation: str) -> None:
@@ -2150,15 +2315,8 @@ class PredictOutputWidget(_SourceFieldFrame):
         )
         self._feedback_view.setHtml(self._last_feedback_html)
         self._feedback_view.setVisible(False)
-        trace = build_execution_trace(
-            exercise_type=self._ex_type,
-            user_answer=self._submitted_answer,
-            expected_output=expected,
-            grade=grade,
-            feedback=feedback,
-            explanation=explanation,
-        )
-        self._execution_theatre.show_trace(trace)
+        self._last_grade_payload = (grade, feedback, expected, explanation)
+        self._render_execution_trace(grade, feedback, expected, explanation)
 
     def show_grading_failure(self, message: str) -> None:
         """Restore the answer controls when the model failed to grade."""
@@ -3617,6 +3775,7 @@ class LessonPage(QWidget):
 
     code_ref_clicked = Signal(str, int)  # file, line
     exercise_submitted = Signal(str, str)  # lesson_id, user_answer
+    exercise_executed = Signal(str, str, str, int, int)
     lesson_completed = Signal(str)        # lesson_id
     ask_chat = Signal(str)                # lesson_id
     quest_started = Signal(str)           # course brief primary action
@@ -3707,6 +3866,8 @@ class LessonPage(QWidget):
         for anim in self._entry_anims:
             anim.stop()
         self._entry_anims = []
+        self.request_stop()
+        self.wait(1000)
         while self._v.count():
             item = self._v.takeAt(0)
             self._dispose_layout_item(item)
@@ -3722,6 +3883,21 @@ class LessonPage(QWidget):
         self._empty_path_field = None
         self._state_action_button = None
         self._progression_feedback_widgets = {}
+
+    def isRunning(self) -> bool:  # noqa: N802 - shutdown protocol
+        return any(widget.isRunning() for widget in self._exercise_widgets)
+
+    def request_stop(self) -> None:
+        for widget in self._exercise_widgets:
+            widget.request_stop()
+
+    def wait(self, wait_ms: int) -> bool:
+        deadline = time.monotonic() + max(0, int(wait_ms)) / 1000
+        for widget in self._exercise_widgets:
+            remaining = max(0, int((deadline - time.monotonic()) * 1000))
+            if widget.isRunning() and not widget.wait(remaining):
+                return False
+        return True
 
     def _dispose_layout_item(self, item) -> None:
         widget = item.widget()
@@ -3948,6 +4124,7 @@ class LessonPage(QWidget):
             w.continue_requested.connect(
                 lambda j=idx: self._advance_from_checkpoint(j)
             )
+            w.runtime_finished.connect(self.exercise_executed)
             self._v.addWidget(w)
             self._exercise_widgets.append(w)
             # 老答案直接显示

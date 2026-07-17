@@ -94,11 +94,12 @@ def _exercise_worker_executable() -> Path:
     executable = Path(sys.executable)
     if getattr(sys, "frozen", False):
         return executable.with_name("debrief-exercise-worker")
-    return executable
+    return executable.resolve()
 
 
 def macos_sandbox_profile(executable: Path, work_dir: Path) -> str:
     """Build the narrow Seatbelt profile used by the exercise child."""
+    requested_executable = executable.absolute()
     executable = executable.resolve()
     work_dir = work_dir.resolve()
     read_roots = [
@@ -113,15 +114,26 @@ def macos_sandbox_profile(executable: Path, work_dir: Path) -> str:
         read_roots.append(bundle_root)
         metadata_paths = [path for path in bundle_root.parents if path != Path("/")]
     else:
-        read_roots.extend((Path(sys.prefix).resolve(), Path(__file__).resolve().parents[3]))
-        metadata_paths = [path for path in executable.parents if path != Path("/")]
+        read_roots.extend((
+            Path(sys.prefix).resolve(),
+            Path(sys.base_prefix).resolve(),
+            Path(__file__).resolve().parents[3],
+        ))
+        metadata_paths = [
+            path
+            for path in (*requested_executable.parents, *executable.parents)
+            if path != Path("/")
+        ]
 
     unique_roots = list(dict.fromkeys(str(path) for path in read_roots))
     read_rules = "\n".join(f"    (subpath {_sbpl_literal(path)})" for path in unique_roots)
     metadata_rules = "\n".join(
         f"    (literal {_sbpl_literal(path)})" for path in metadata_paths
     )
-    executable_rules = {_sbpl_literal(executable)}
+    executable_rules = {
+        _sbpl_literal(requested_executable),
+        _sbpl_literal(executable),
+    }
     process_rules = "\n".join(f"    (literal {path})" for path in sorted(executable_rules))
     return f"""(version 1)
 (deny default)
@@ -148,7 +160,7 @@ def build_exercise_command(script_path: Path, work_dir: Path) -> list[str]:
         worker = [str(executable), "--run", str(script_path)]
     else:
         worker = [
-            str(executable), "-I", "-m", "debrief.engine.exercise_sandbox",
+            str(executable), "-I", str(Path(__file__).resolve()),
             "--worker", str(script_path),
         ]
 
@@ -168,7 +180,7 @@ def build_sandbox_probe_command(sentinel_path: Path, work_dir: Path) -> list[str
         worker = [str(executable), "--probe", str(sentinel_path)]
     else:
         worker = [
-            str(executable), "-I", "-m", "debrief.engine.exercise_sandbox",
+            str(executable), "-I", str(Path(__file__).resolve()),
             "--probe-worker", str(sentinel_path),
         ]
     if platform.system().lower() != "darwin":

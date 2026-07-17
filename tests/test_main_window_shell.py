@@ -43,6 +43,33 @@ def test_main_window_starts_agent_scan_after_shell_construction(
         window.close()
 
 
+def test_course_checkpoint_runtime_is_persisted_through_main_window(
+    monkeypatch, tmp_path
+) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.data.config_store import ConfigManager
+    from debrief.data.db import DB
+    from debrief.ui.main_window import MainWindow
+
+    monkeypatch.setattr(MainWindow, "_refresh_agents", lambda self: None)
+    app = QApplication.instance() or QApplication([])
+    db = DB(tmp_path / "debrief.sqlite3")
+    saved: list[tuple] = []
+    monkeypatch.setattr(db, "add_exercise_attempt", lambda *args: saved.append(args) or 1)
+    window = MainWindow(ConfigManager(tmp_path / "config.json"), db)
+
+    try:
+        window._curriculum_view.exercise_executed.emit(
+            "print(4)", "4\n", "", 0, 12
+        )
+        app.processEvents()
+        assert saved == [(None, "print(4)", "4\n", "", 0, 12)]
+    finally:
+        window.close()
+
+
 def test_agent_scan_resets_overview_scroll_without_moving_agent_detail(
     monkeypatch, tmp_path
 ) -> None:
