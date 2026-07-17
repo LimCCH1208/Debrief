@@ -5,10 +5,10 @@ import math
 from html import escape
 from pathlib import Path
 
-from PySide6.QtCore import QEvent, QEasingCurve, QPointF, QRectF, Qt, QPropertyAnimation, QTimer
+from PySide6.QtCore import QEvent, QPointF, QRectF, Qt, QTimer
 from PySide6.QtGui import QBrush, QColor, QLinearGradient, QPainter, QPen
 from PySide6.QtWidgets import (
-    QFrame, QGraphicsOpacityEffect, QLabel, QSizePolicy, QVBoxLayout, QWidget,
+    QFrame, QLabel, QSizePolicy, QVBoxLayout, QWidget,
 )
 
 from . import theme
@@ -229,10 +229,13 @@ class ProjectTransitionOverlay(QWidget):
         self.setAccessibleName("项目复盘转场")
         self.setStyleSheet("QWidget#ProjectTransitionOverlay { background: transparent; }")
         self._step_index = 0
-        self._fade_anim: QPropertyAnimation | None = None
         self._step_timer = QTimer(self)
         self._step_timer.setInterval(520)
         self._step_timer.timeout.connect(self._advance_step)
+        self._finish_timer = QTimer(self)
+        self._finish_timer.setSingleShot(True)
+        self._finish_timer.setInterval(600)
+        self._finish_timer.timeout.connect(self.hide)
         self._ambient_phase = 0.0
         self._ambient_timer = QTimer(self)
         self._ambient_timer.setInterval(80)
@@ -317,6 +320,8 @@ class ProjectTransitionOverlay(QWidget):
             self._step_timer.stop()
         if self._ambient_timer.isActive():
             self._ambient_timer.stop()
+        if self._finish_timer.isActive():
+            self._finish_timer.stop()
         super().hideEvent(event)
 
     def eventFilter(self, watched, event):  # noqa: N802 - Qt override
@@ -382,10 +387,11 @@ class ProjectTransitionOverlay(QWidget):
             )
             self._handoff.hide()
         self._apply_step()
+        if self._finish_timer.isActive():
+            self._finish_timer.stop()
         self.show()
         self.raise_()
         if not theme.reduce_motion_enabled():
-            self._fade(0.0, 1.0, 190)
             self._step_timer.start()
             self._ambient_timer.start()
 
@@ -398,7 +404,7 @@ class ProjectTransitionOverlay(QWidget):
         if theme.reduce_motion_enabled():
             self.hide()
             return
-        QTimer.singleShot(420, lambda: self._fade(1.0, 0.0, 180, hide_on_done=True))
+        self._finish_timer.start()
 
     def _apply_ready(self, message: str = "复盘路线准备就绪") -> None:
         self._step_index = len(self._STEPS) - 1
@@ -412,6 +418,8 @@ class ProjectTransitionOverlay(QWidget):
             self._step_timer.stop()
         if self._ambient_timer.isActive():
             self._ambient_timer.stop()
+        if self._finish_timer.isActive():
+            self._finish_timer.stop()
         self._step.setText(message)
         self.hide()
 
@@ -427,22 +435,3 @@ class ProjectTransitionOverlay(QWidget):
         step = self._STEPS[self._step_index]
         self._step.setText(f"当前阶段 · {step}")
         self._field.set_stage(self._step_index)
-
-    def _fade(self, start: float, end: float, duration: int, *, hide_on_done: bool = False) -> None:
-        effect = QGraphicsOpacityEffect(self)
-        effect.setOpacity(start)
-        self.setGraphicsEffect(effect)
-        anim = QPropertyAnimation(effect, b"opacity", self)
-        anim.setDuration(duration)
-        anim.setStartValue(start)
-        anim.setEndValue(end)
-        anim.setEasingCurve(QEasingCurve.Type.OutCubic)
-
-        def _cleanup() -> None:
-            self.setGraphicsEffect(None)
-            if hide_on_done:
-                self.hide()
-
-        anim.finished.connect(_cleanup)
-        self._fade_anim = anim
-        anim.start()

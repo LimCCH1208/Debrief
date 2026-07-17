@@ -143,12 +143,45 @@ def test_project_transition_runs_selective_motion_only_while_active(monkeypatch)
     try:
         assert overlay._step_timer.isActive()
         assert overlay._ambient_timer.isActive()
+        assert not overlay._finish_timer.isActive()
+        assert overlay.graphicsEffect() is None
         overlay._advance_ambient()
         assert overlay._stage._phase == 0.0
         assert overlay._field._phase == overlay._ambient_phase
         overlay.abort()
         assert not overlay._step_timer.isActive()
         assert not overlay._ambient_timer.isActive()
+        assert not overlay._finish_timer.isActive()
+    finally:
+        host.close()
+
+
+def test_project_transition_completion_uses_one_shot_hide_without_offscreen_effect(
+    monkeypatch,
+) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("DEBRIEF_REDUCE_MOTION", "0")
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QApplication, QWidget
+
+    from debrief.ui.project_transition import ProjectTransitionOverlay
+
+    app = QApplication.instance() or QApplication([])
+    host = QWidget()
+    host.resize(900, 620)
+    host.show()
+    overlay = ProjectTransitionOverlay(host)
+    overlay._finish_timer.setInterval(20)
+    overlay.begin("/tmp/debrief")
+    overlay.finish()
+
+    try:
+        assert overlay.isVisible()
+        assert overlay._finish_timer.isActive()
+        assert overlay.graphicsEffect() is None
+        QTest.qWait(40)
+        assert not overlay.isVisible()
+        assert not overlay._finish_timer.isActive()
     finally:
         host.close()
 

@@ -616,6 +616,39 @@ def test_main_window_coalesces_rapid_page_work(monkeypatch, tmp_path) -> None:
         window.close()
 
 
+def test_project_transition_owns_import_motion_without_a_second_page_effect(
+    monkeypatch, tmp_path
+) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("DEBRIEF_REDUCE_MOTION", "0")
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.data.config_store import ConfigManager
+    from debrief.data.db import DB
+    from debrief.ui.main_window import MainWindow
+
+    monkeypatch.setattr(MainWindow, "_refresh_agents", lambda self: None)
+    app = QApplication.instance() or QApplication([])
+    window = MainWindow(ConfigManager(tmp_path / "config.json"), DB(tmp_path / "debrief.sqlite3"))
+    window.show()
+    app.processEvents()
+
+    try:
+        window._project_transition.begin(tmp_path / "project")
+        window._show_page(window._curriculum_view)
+
+        assert window._stack.currentWidget() is window._curriculum_view
+        assert window._curriculum_view.graphicsEffect() is None
+        assert window._page_animation_effect is None
+
+        window._project_transition.abort()
+        window._show_page(window._split_view)
+        assert window._split_view.graphicsEffect() is not None
+    finally:
+        window.close()
+
+
 def test_main_window_uses_debt_insight_banner_for_missing_key(monkeypatch, tmp_path) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))

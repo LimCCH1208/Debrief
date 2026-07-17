@@ -807,6 +807,9 @@ class MainWindow(QMainWindow):
         self._page_accessibility_timer.start(0)
         if theme.reduce_motion_enabled() or duration_ms <= 0:
             return
+        transition = getattr(self, "_project_transition", None)
+        if transition is not None and transition.isVisible():
+            return
         effect = QGraphicsOpacityEffect(widget)
         effect.setOpacity(0.68)
         widget.setGraphicsEffect(effect)
