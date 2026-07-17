@@ -64,6 +64,11 @@ class Exercise:
     repair_for: int | None = None
     review: bool = False
     language: str = "Python"
+    runtime_status: str = ""  # running / passed / failed / timeout / blocked / interrupted
+    runtime_stdout: str = ""
+    runtime_error: str = ""
+    runtime_exit_code: int | None = None
+    runtime_elapsed_ms: int = 0
 
 
 @dataclass
@@ -84,6 +89,98 @@ class LessonSpec:
     user_code_refs: list[CodeRef] = field(default_factory=list)
     estimated_minutes: int = 5
     status: str = "pending"  # pending / current / completed
+
+
+def _bounded_runtime_text(value: str, *, limit: int) -> str:
+    text = str(value or "").replace("\r\n", "\n").replace("\r", "\n").strip()
+    if len(text) <= limit:
+        return text
+    return text[: max(1, limit - 1)].rstrip() + "…"
+
+
+def _runtime_error_summary(stderr: str) -> str:
+    lines = [line.strip() for line in str(stderr or "").splitlines() if line.strip()]
+    return _bounded_runtime_text(lines[-1] if lines else "", limit=180)
+
+
+def _first_runtime_divergence(prediction: str, result: str) -> str:
+    predicted_lines = str(prediction or "").strip().split("\n")
+    result_lines = str(result or "").strip().split("\n")
+    for line_index in range(max(len(predicted_lines), len(result_lines))):
+        predicted = predicted_lines[line_index] if line_index < len(predicted_lines) else ""
+        actual = result_lines[line_index] if line_index < len(result_lines) else ""
+        if predicted == actual:
+            continue
+        shared = min(len(predicted), len(actual))
+        column = next((i for i in range(shared) if predicted[i] != actual[i]), shared)
+        return f"第 {line_index + 1} 行第 {column + 1} 个字符开始不同"
+    return "预测与真实输出一致"
+
+
+def record_runtime_evidence(
+    exercise: Exercise,
+    *,
+    stdout: str,
+    stderr: str,
+    exit_code: int,
+    elapsed_ms: int,
+) -> None:
+    """Attach only bounded sandbox evidence to a persisted exercise."""
+    code = int(exit_code)
+    exercise.runtime_exit_code = code
+    exercise.runtime_elapsed_ms = max(0, int(elapsed_ms or 0))
+    exercise.runtime_stdout = _bounded_runtime_text(stdout, limit=220)
+    exercise.runtime_error = _runtime_error_summary(stderr)
+    if code == 0 and not str(stderr or "").strip():
+        exercise.runtime_status = "passed"
+    elif code == -1:
+        exercise.runtime_status = "timeout"
+    elif code in {125, 126}:
+        exercise.runtime_status = "blocked"
+    elif code == 130:
+        exercise.runtime_status = "cancelled"
+    else:
+        exercise.runtime_status = "failed"
+
+
+def runtime_evidence_block(exercise: Exercise, user_answer: str) -> str:
+    """Provider-neutral runtime facts for adaptive repair generation."""
+    status = str(exercise.runtime_status or "").strip().lower()
+    if exercise.type != "predict_output" or exercise.language.lower() != "python":
+        return "未执行：当前题型或项目语言不使用 Python 安全沙箱。"
+    if status == "passed":
+        actual = exercise.runtime_stdout or "（没有标准输出）"
+        return (
+            "来源：debrief 本地安全沙箱（事实优先于课程预设答案）\n"
+            f"状态：运行通过，{exercise.runtime_elapsed_ms}ms\n"
+            f"真实 stdout：{actual}\n"
+            f"首处分歧：{_first_runtime_divergence(user_answer, actual)}"
+        )
+    if status in {"failed", "timeout", "blocked", "cancelled"}:
+        label = {
+            "failed": "运行失败",
+            "timeout": "运行超时",
+            "blocked": "被安全策略拦截",
+            "cancelled": "运行被取消",
+        }[status]
+        return (
+            "来源：debrief 本地安全沙箱\n"
+            f"状态：{label}，{exercise.runtime_elapsed_ms}ms\n"
+            f"错误摘要：{exercise.runtime_error or '没有返回错误说明'}\n"
+            "约束：这不是学习者的错误，不得据此责备学习者；修复题应使用可运行的最小代码。"
+        )
+    if status == "interrupted":
+        return "本次本地运行在应用关闭时中断；不得声称已获得真实输出。"
+    return "本题没有可用的本地运行证据；不得虚构 stdout 或执行结果。"
+
+
+def _exercise_from_cache(data: dict, language: str) -> Exercise:
+    allowed = Exercise.__dataclass_fields__.keys()
+    values = {key: value for key, value in data.items() if key in allowed}
+    values["language"] = str(values.get("language") or language)
+    if str(values.get("runtime_status") or "").lower() == "running":
+        values["runtime_status"] = "interrupted"
+    return Exercise(**values)
 
 
 def _lesson_detail_from_data(data: dict, language: str = "Python") -> LessonDetail:
@@ -596,8 +693,12 @@ def load_curriculum(project_id: int) -> Curriculum | None:
         details = {}
         for lid, d in details_data.items():
             ex_data = d.get("exercise")
-            ex = Exercise(**ex_data) if ex_data else None
-            exercises = [Exercise(**e) for e in d.get("exercises", []) if isinstance(e, dict)]
+            ex = _exercise_from_cache(ex_data, cached_language) if ex_data else None
+            exercises = [
+                _exercise_from_cache(e, cached_language)
+                for e in d.get("exercises", [])
+                if isinstance(e, dict)
+            ]
             details[lid] = LessonDetail(
                 content_md=d.get("content_md", ""),
                 user_code_refs=[CodeRef(**r) for r in d.get("user_code_refs", [])],
@@ -1776,6 +1877,7 @@ async def generate_retry_exercise(
         old_exercise_json=old_exercise_json,
         user_answer=(user_answer or "").strip() or "(空)",
         grade_feedback=(grade_feedback or "").strip() or "(无)",
+        runtime_evidence_block=runtime_evidence_block(old_exercise, user_answer),
         ex_type=ex_type,
         taught_so_far_block=taught_so_far_block,
         language_name=language.name,

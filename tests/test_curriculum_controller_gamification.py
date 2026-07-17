@@ -214,6 +214,47 @@ def test_cached_lesson_without_credentials_saves_answer_and_defers_grade(monkeyp
     ]
 
 
+def test_wrong_grade_waits_for_its_runtime_receipt_before_retry(monkeypatch) -> None:
+    from debrief.app.curriculum_controller import CurriculumController
+    from debrief.engine import curriculum_planner
+    from debrief.engine.curriculum_planner import Curriculum, Exercise, LessonDetail, LessonSpec
+
+    mw = _DummyMainWindow(home_widget=None)
+    exercise = Exercise(
+        code="print(4)",
+        expected_output="4",
+        user_answer="3",
+        grade="wrong",
+    )
+    mw._curriculum = Curriculum(
+        project_id=1,
+        project_path="/tmp/project",
+        generated_at="2026-07-17T00:00:00",
+        skeleton=[LessonSpec(id="lesson-1", title="输出")],
+        details={"lesson-1": LessonDetail(exercises=[exercise])},
+    )
+    monkeypatch.setattr(curriculum_planner, "save_curriculum", lambda _curriculum: None)
+    controller = CurriculumController(mw)
+
+    controller.on_exercise_runtime_started("lesson-1#0")
+    controller._maybe_kick_retry("lesson-1#0")
+
+    assert controller._pending_runtime_retry_keys == {"lesson-1#0"}
+    assert controller._retry_workers == {}
+
+    resumed: list[str] = []
+    controller._maybe_kick_retry = resumed.append
+    controller.on_exercise_runtime_recorded(
+        "lesson-1#0", "print(4)", "4\n", "", 0, 9
+    )
+
+    assert resumed == ["lesson-1#0"]
+    assert controller._pending_runtime_retry_keys == set()
+    assert exercise.runtime_status == "passed"
+    assert exercise.runtime_stdout == "4"
+    assert exercise.runtime_elapsed_ms == 9
+
+
 def test_saved_answer_resumes_after_controller_restart(monkeypatch, tmp_path) -> None:
     from debrief.app.curriculum_controller import CurriculumController
     from debrief.data.db import DB

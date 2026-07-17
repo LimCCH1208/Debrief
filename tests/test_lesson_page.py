@@ -384,7 +384,11 @@ def test_lesson_page_forwards_checkpoint_runtime_receipt(monkeypatch) -> None:
     app = QApplication.instance() or QApplication([])
     page = LessonPage()
     attempts: list[tuple[str, str, str, int, int]] = []
+    started: list[str] = []
+    recorded: list[tuple] = []
     page.exercise_executed.connect(lambda *args: attempts.append(args))
+    page.exercise_runtime_started.connect(started.append)
+    page.exercise_runtime_recorded.connect(lambda *args: recorded.append(args))
     page.show_lesson(
         LessonSpec(id="runtime", title="观察输出"),
         LessonDetail(
@@ -400,9 +404,50 @@ def test_lesson_page_forwards_checkpoint_runtime_receipt(monkeypatch) -> None:
         ),
     )
 
-    page._exercise_widgets[0]._on_runtime_done(0, "4\n", "", 12)
+    widget = page._exercise_widgets[0]
+    page._on_checkpoint_submit("runtime", 0, widget, "3")
+    widget._on_runtime_done(0, "4\n", "", 12)
 
+    assert started == ["runtime#0"]
     assert attempts == [("print(4)", "4\n", "", 0, 12)]
+    assert recorded == [("runtime#0", "print(4)", "4\n", "", 0, 12)]
+    page.close()
+    app.processEvents()
+
+
+def test_lesson_page_restores_persisted_runtime_receipt(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.engine.curriculum_planner import Exercise, LessonDetail, LessonSpec
+    from debrief.ui.lesson_page import LessonPage
+
+    app = QApplication.instance() or QApplication([])
+    page = LessonPage()
+    page.show_lesson(
+        LessonSpec(id="runtime", title="观察输出"),
+        LessonDetail(exercises=[Exercise(
+            type="predict_output",
+            intro="输出什么？",
+            code="print(4)",
+            expected_output="5",
+            user_answer="3",
+            grade="wrong",
+            feedback="先看真实输出。",
+            explanation="本地执行结果是 4。",
+            runtime_status="passed",
+            runtime_stdout="4",
+            runtime_exit_code=0,
+            runtime_elapsed_ms=12,
+        )]),
+    )
+
+    trace = page._exercise_widgets[0]._execution_theatre._trace
+
+    assert trace is not None
+    assert trace.validated_result == "4"
+    assert trace.runtime_status == "passed"
+    assert trace.source_label == "安全沙箱 + 课程模型 + 项目证据"
     page.close()
     app.processEvents()
 

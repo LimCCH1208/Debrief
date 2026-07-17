@@ -250,12 +250,21 @@ def test_external_model_retry_stays_on_selected_provider(tmp_path, monkeypatch) 
     )
     events: list[dict] = []
 
+    source_exercise = Exercise(
+        code="print(1)",
+        expected_output="1",
+        user_answer="2",
+        runtime_status="passed",
+        runtime_stdout="1",
+        runtime_exit_code=0,
+        runtime_elapsed_ms=14,
+    )
     exercise = asyncio.run(
         generate_retry_exercise(
             router,
             curriculum,
             "async-route",
-            Exercise(code="print(1)", expected_output="1"),
+            source_exercise,
             "2",
             "输出不一致",
             progress=events.append,
@@ -268,8 +277,44 @@ def test_external_model_retry_stays_on_selected_provider(tmp_path, monkeypatch) 
     assert [call.get("model") for call in router.calls] == ["anthropic/claude-opus-4-6"]
     assert all("deepseek" not in str(event).lower() for event in events)
     assert "错题修复练习生成引擎" in router.calls[0]["messages"][0]["content"]
-    assert "低挫败支持档位 3" in router.calls[0]["messages"][1]["content"]
-    assert "缩短代码和问题范围" in router.calls[0]["messages"][1]["content"]
+    prompt = router.calls[0]["messages"][1]["content"]
+    assert "低挫败支持档位 3" in prompt
+    assert "缩短代码和问题范围" in prompt
+    assert "来源：debrief 本地安全沙箱（事实优先于课程预设答案）" in prompt
+    assert "真实 stdout：1" in prompt
+    assert "第 1 行第 1 个字符开始不同" in prompt
+
+
+def test_runtime_evidence_never_claims_non_python_execution() -> None:
+    from debrief.engine.curriculum_planner import Exercise, runtime_evidence_block
+
+    exercise = Exercise(
+        type="predict_output",
+        language="TypeScript",
+        runtime_status="passed",
+        runtime_stdout="invented",
+    )
+
+    evidence = runtime_evidence_block(exercise, "guess")
+
+    assert evidence == "未执行：当前题型或项目语言不使用 Python 安全沙箱。"
+    assert "invented" not in evidence
+
+
+def test_runtime_failure_is_attributed_to_the_generated_question() -> None:
+    from debrief.engine.curriculum_planner import Exercise, runtime_evidence_block
+
+    exercise = Exercise(
+        runtime_status="failed",
+        runtime_error="NameError: name 'value' is not defined",
+        runtime_elapsed_ms=21,
+    )
+
+    evidence = runtime_evidence_block(exercise, "4")
+
+    assert "NameError: name 'value' is not defined" in evidence
+    assert "这不是学习者的错误" in evidence
+    assert "不得据此责备学习者" in evidence
 
 
 def test_retry_harness_repairs_parseable_but_unteachable_question(

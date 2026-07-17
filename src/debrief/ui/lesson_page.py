@@ -58,6 +58,28 @@ _ACTIVATION_KEYS = {
 }
 
 
+def _restored_runtime_receipt(exercise) -> RuntimeReceipt | None:
+    status = str(getattr(exercise, "runtime_status", "") or "").strip().lower()
+    if status not in {"passed", "failed", "timeout", "blocked", "cancelled"}:
+        return None
+    elapsed = max(0, int(getattr(exercise, "runtime_elapsed_ms", 0) or 0))
+    output = (
+        str(getattr(exercise, "runtime_stdout", "") or "").strip()
+        if status == "passed"
+        else str(getattr(exercise, "runtime_error", "") or "").strip()
+    )
+    if not output:
+        output = "（没有标准输出）" if status == "passed" else "运行没有返回错误说明"
+    detail = {
+        "passed": f"安全沙箱通过 · {elapsed}ms",
+        "timeout": f"安全沙箱超时 · {elapsed}ms",
+        "blocked": "安全沙箱未执行",
+        "cancelled": "安全运行已取消",
+        "failed": f"安全沙箱运行失败 · {elapsed}ms",
+    }[status]
+    return RuntimeReceipt(status, output, detail, elapsed)
+
+
 def _split_md_into_paragraphs(md: str) -> list[str]:
     """按 markdown 二级标题 `## ` 拆段, 标题留在段头. 没有 ## 时退化为单段全文.
 
@@ -3776,6 +3798,8 @@ class LessonPage(QWidget):
     code_ref_clicked = Signal(str, int)  # file, line
     exercise_submitted = Signal(str, str)  # lesson_id, user_answer
     exercise_executed = Signal(str, str, str, int, int)
+    exercise_runtime_started = Signal(str)
+    exercise_runtime_recorded = Signal(str, str, str, str, int, int)
     lesson_completed = Signal(str)        # lesson_id
     ask_chat = Signal(str)                # lesson_id
     quest_started = Signal(str)           # course brief primary action
@@ -4119,16 +4143,23 @@ class LessonPage(QWidget):
             # 每个 widget 提交时带上自己的 index, main_window 知道判哪个
             idx = i
             w.submit_requested.connect(
-                lambda ans, lid=spec.id, j=idx: self._on_user_submit(lid, j, ans)
+                lambda ans, lid=spec.id, j=idx, widget=w:
+                self._on_checkpoint_submit(lid, j, widget, ans)
             )
             w.continue_requested.connect(
                 lambda j=idx: self._advance_from_checkpoint(j)
             )
-            w.runtime_finished.connect(self.exercise_executed)
+            w.runtime_finished.connect(
+                lambda code, stdout, stderr, exit_code, elapsed_ms, lid=spec.id, j=idx:
+                self._on_checkpoint_runtime(
+                    lid, j, code, stdout, stderr, exit_code, elapsed_ms
+                )
+            )
             self._v.addWidget(w)
             self._exercise_widgets.append(w)
             # 老答案直接显示
             if ex.grade:
+                w._runtime_receipt = _restored_runtime_receipt(ex)
                 w.show_feedback(ex.grade, ex.feedback, ex.expected_output, ex.explanation)
         # 兼容老路径: _exercise_widget 指第一个, 老代码读它不挂
         if self._exercise_widgets:
@@ -4191,6 +4222,34 @@ class LessonPage(QWidget):
         if self._stepper and self._stepper._current < 1:
             self._stepper.set_step(1)
         self.exercise_submitted.emit(f"{lesson_id}#{ex_idx}", ans)
+
+    def _on_checkpoint_submit(
+        self,
+        lesson_id: str,
+        ex_idx: int,
+        widget: PredictOutputWidget,
+        answer: str,
+    ) -> None:
+        lesson_key = f"{lesson_id}#{ex_idx}"
+        if widget._runtime_eligible:
+            self.exercise_runtime_started.emit(lesson_key)
+        self._on_user_submit(lesson_id, ex_idx, answer)
+
+    def _on_checkpoint_runtime(
+        self,
+        lesson_id: str,
+        ex_idx: int,
+        code: str,
+        stdout: str,
+        stderr: str,
+        exit_code: int,
+        elapsed_ms: int,
+    ) -> None:
+        lesson_key = f"{lesson_id}#{ex_idx}"
+        self.exercise_executed.emit(code, stdout, stderr, exit_code, elapsed_ms)
+        self.exercise_runtime_recorded.emit(
+            lesson_key, code, stdout, stderr, exit_code, elapsed_ms
+        )
 
     def apply_grade(self, grade: str, feedback: str, expected: str, explanation: str) -> None:
         """main_window 拿到判分后调 (老接口, 兼容单题)."""

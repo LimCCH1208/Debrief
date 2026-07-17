@@ -31,6 +31,71 @@ def test_curriculum_cache_preserves_local_outline_source(monkeypatch, tmp_path) 
     assert loaded.outline_source == "local"
 
 
+def test_curriculum_cache_restores_bounded_runtime_evidence(monkeypatch, tmp_path) -> None:
+    from debrief.engine.curriculum_planner import (
+        Curriculum,
+        Exercise,
+        LessonDetail,
+        LessonSpec,
+        load_curriculum,
+        save_curriculum,
+    )
+
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    curriculum = Curriculum(
+        project_id=18,
+        project_path=str(tmp_path / "project"),
+        generated_at="2026-07-17T00:00:00",
+        skeleton=[LessonSpec(id="lesson-1", title="输出顺序")],
+        details={"lesson-1": LessonDetail(exercises=[Exercise(
+            code="print('real')",
+            user_answer="guess",
+            runtime_status="passed",
+            runtime_stdout="real",
+            runtime_exit_code=0,
+            runtime_elapsed_ms=12,
+        )])},
+    )
+
+    save_curriculum(curriculum)
+    loaded = load_curriculum(18)
+
+    assert loaded is not None
+    restored = loaded.details["lesson-1"].exercises[0]
+    assert restored.runtime_status == "passed"
+    assert restored.runtime_stdout == "real"
+    assert restored.runtime_elapsed_ms == 12
+
+
+def test_curriculum_cache_marks_inflight_runtime_as_interrupted(monkeypatch, tmp_path) -> None:
+    from debrief.engine.curriculum_planner import (
+        Curriculum,
+        Exercise,
+        LessonDetail,
+        LessonSpec,
+        load_curriculum,
+        save_curriculum,
+    )
+
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    curriculum = Curriculum(
+        project_id=19,
+        project_path=str(tmp_path / "project"),
+        generated_at="2026-07-17T00:00:00",
+        skeleton=[LessonSpec(id="lesson-1", title="输出顺序")],
+        details={"lesson-1": LessonDetail(exercises=[Exercise(
+            code="print('pending')",
+            runtime_status="running",
+        )])},
+    )
+
+    save_curriculum(curriculum)
+    loaded = load_curriculum(19)
+
+    assert loaded is not None
+    assert loaded.details["lesson-1"].exercises[0].runtime_status == "interrupted"
+
+
 def test_lesson_prompt_upgrade_keeps_route_but_drops_stale_teaching(monkeypatch, tmp_path) -> None:
     from debrief.engine.curriculum_planner import (
         Curriculum,

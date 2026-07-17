@@ -36,6 +36,7 @@ class CurriculumController:
         self._retry_count: dict[str, int] = {}
         # Task C: lesson_key -> ExerciseRetryWorker, 防 GC + dedup
         self._retry_workers: dict[str, object] = {}
+        self._pending_runtime_retry_keys: set[str] = set()
         self._pending_review_lessons: set[str] = set()
 
     # ===================== 入口: 展示复盘路线 =====================
@@ -460,6 +461,60 @@ class CurriculumController:
 
     # ===================== 例题判分 =====================
 
+    def _exercise_for_key(self, lesson_key: str):
+        curriculum = self._mw._curriculum
+        if curriculum is None:
+            return None
+        lesson_id, _, index_text = lesson_key.partition("#")
+        try:
+            index = int(index_text or 0)
+        except ValueError:
+            index = 0
+        detail = curriculum.details.get(lesson_id)
+        if detail is None:
+            return None
+        exercises = detail.exercises or ([detail.exercise] if detail.exercise else [])
+        return exercises[index] if 0 <= index < len(exercises) else None
+
+    def on_exercise_runtime_started(self, lesson_key: str) -> None:
+        exercise = self._exercise_for_key(lesson_key)
+        if exercise is None:
+            return
+        exercise.runtime_status = "running"
+        exercise.runtime_stdout = ""
+        exercise.runtime_error = ""
+        exercise.runtime_exit_code = None
+        exercise.runtime_elapsed_ms = 0
+        from ..engine import curriculum_planner
+        curriculum_planner.save_curriculum(self._mw._curriculum)
+
+    def on_exercise_runtime_recorded(
+        self,
+        lesson_key: str,
+        code: str,
+        stdout: str,
+        stderr: str,
+        exit_code: int,
+        elapsed_ms: int,
+    ) -> None:
+        exercise = self._exercise_for_key(lesson_key)
+        if exercise is None or str(exercise.code or "") != str(code or ""):
+            logger.warning("忽略无法关联的关卡运行证据: {}", lesson_key)
+            return
+        from ..engine import curriculum_planner
+        curriculum_planner.record_runtime_evidence(
+            exercise,
+            stdout=stdout,
+            stderr=stderr,
+            exit_code=exit_code,
+            elapsed_ms=elapsed_ms,
+        )
+        curriculum_planner.save_curriculum(self._mw._curriculum)
+        was_waiting = lesson_key in self._pending_runtime_retry_keys
+        self._pending_runtime_retry_keys.discard(lesson_key)
+        if was_waiting and exercise.grade in {"wrong", "partial"}:
+            self._maybe_kick_retry(lesson_key)
+
     def on_exercise_submitted(self, lesson_key: str, user_answer: str) -> None:
         """lesson_key 形如 'lesson_05#0' (lesson_id#exercise_index)."""
         mw = self._mw
@@ -734,6 +789,11 @@ class CurriculumController:
         if idx >= len(ex_list):
             return
         old_exercise = ex_list[idx]
+
+        if str(getattr(old_exercise, "runtime_status", "") or "") == "running":
+            self._pending_runtime_retry_keys.add(lesson_key)
+            logger.info("等待 {} 的安全沙箱回执后再生成修复题", lesson_key)
+            return
 
         if not self._has_model_credentials():
             self._pending_model_retry_key = lesson_key
