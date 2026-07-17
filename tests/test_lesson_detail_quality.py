@@ -52,6 +52,7 @@ def _valid_data() -> dict:
         "exercises": [
             {
                 "type": "predict_output",
+                "checkpoint_role": "understanding",
                 "intro": "先判断 await 右侧完成后，结果会交给谁。",
                 "code": "trace = await agent.read_history(project)",
                 "expected_output": "trace 保存 read_history 返回的结果",
@@ -60,17 +61,18 @@ def _valid_data() -> dict:
             },
             {
                 "type": "mcq",
-                "intro": "哪一步最能证明你知道 await 结束后从哪里继续？",
-                "code": "result = await fetch()\nuse(result)",
+                "checkpoint_role": "transfer",
+                "intro": "换到加载个人资料的新场景，哪一步最能证明你知道等待结束后从哪里继续？",
+                "code": "profile = await load_profile()\nrender(profile)",
                 "options": [
                     "A. 只指出 await 单词",
-                    "B. 指出 fetch 完成后执行 use(result)",
+                    "B. 指出资料加载完成后执行 render(profile)",
                     "C. 说整个程序永远暂停",
-                    "D. 忽略 result 的来源",
+                    "D. 忽略 profile 的来源",
                 ],
                 "expected_output": "B",
                 "hint": "回看暂停位置、等待对象和恢复位置",
-                "explanation": "先等 fetch 完成，返回值再交给 result，所以随后才执行 use(result)。",
+                "explanation": "先等 load_profile 完成，返回值再交给 profile，所以随后才执行 render(profile)。",
             },
         ],
     }
@@ -197,6 +199,54 @@ def test_quality_gate_requires_two_progressive_checks() -> None:
         _lesson_detail_from_data(data),
         LessonSpec(id="l1", title="等待", part=1),
     )
+
+
+def test_quality_gate_requires_explicit_understanding_and_transfer_roles() -> None:
+    from debrief.engine.curriculum_planner import (
+        LessonSpec,
+        _lesson_detail_from_data,
+        lesson_detail_quality_issues,
+    )
+
+    data = _valid_data()
+    data["exercises"][0].pop("checkpoint_role")
+    data["exercises"][1]["checkpoint_role"] = "practice"
+
+    issues = lesson_detail_quality_issues(
+        _lesson_detail_from_data(data),
+        LessonSpec(id="l1", title="等待", part=1),
+    )
+
+    assert "第一道检查点没有标记为理解验证" in issues
+
+    data = _valid_data()
+    data["exercises"][-1]["checkpoint_role"] = "practice"
+    issues = lesson_detail_quality_issues(
+        _lesson_detail_from_data(data),
+        LessonSpec(id="l1", title="等待", part=1),
+    )
+
+    assert "最后一道检查点没有标记为新场景迁移验证" in issues
+
+
+def test_quality_gate_rejects_transfer_that_reuses_worked_example() -> None:
+    from debrief.engine.curriculum_planner import (
+        LessonSpec,
+        _lesson_detail_from_data,
+        lesson_detail_quality_issues,
+    )
+
+    data = _valid_data()
+    transfer = data["exercises"][-1]
+    transfer["intro"] = "换个问法：程序遇到“创建任务”和“等待结果”时，哪一步才拿到结果？"
+    transfer["code"] = ""
+
+    issues = lesson_detail_quality_issues(
+        _lesson_detail_from_data(data),
+        LessonSpec(id="l1", title="等待", part=1),
+    )
+
+    assert "迁移检查复用了正文示例，没有换到新的代码或生活场景" in issues
 
 
 def test_quality_gate_accepts_a_complete_beginner_lesson() -> None:

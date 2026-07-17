@@ -220,6 +220,7 @@ main.py 第 2 行等待 read_history 完成，再把返回值交给 trace。这�
         user_code_refs=spec.user_code_refs,
         exercises=[Exercise(
             type="predict_output",
+            checkpoint_role="understanding",
             intro="read_history 完成后，结果交给谁？",
             code="trace = await agent.read_history(project)",
             expected_output="trace",
@@ -227,12 +228,13 @@ main.py 第 2 行等待 read_history 完成，再把返回值交给 trace。这�
             explanation="先等待 read_history 返回，再看等号左侧，所以返回值会赋给 trace。",
         ), Exercise(
             type="mcq",
-            intro="哪一步最能说明 await 结束后从哪里继续？",
-            code="trace = await agent.read_history(project)\nuse(trace)",
-            options=["A. 只找到 await", "B. 指出随后执行 use(trace)", "C. 说应用永久停止", "D. 忽略 trace"],
+            checkpoint_role="transfer",
+            intro="换到加载头像的新场景，哪一步最能说明 await 结束后从哪里继续？",
+            code="avatar = await load_avatar()\nrender(avatar)",
+            options=["A. 只找到 await", "B. 指出随后执行 render(avatar)", "C. 说应用永久停止", "D. 忽略 avatar"],
             expected_output="B",
             hint="回看等待点后面的第一行",
-            explanation="先等右侧返回，再把结果交给 trace，所以随后才执行 use(trace)。",
+            explanation="先等 load_avatar 返回，再把结果交给 avatar，所以随后才执行 render(avatar)。",
         )],
     )
     issues = lesson_detail_quality_issues(detail, spec)

@@ -48,6 +48,9 @@ def test_lesson_detail_prompt_uses_replay_route_language() -> None:
     assert "先发生什么 → 接着发生什么 → 最后得到什么" in prompt
     assert "先 / 再 / 因为 / 所以" in prompt
     assert "至少 2 道不同层次的验证" in prompt
+    assert '"checkpoint_role": "understanding"' in prompt
+    assert '"checkpoint_role": "transfer"' in prompt
+    assert "正文三个例子和项目代码片段里都没有出现过的新变量" in prompt
     assert "你可以这样判断" in prompt
     assert "课程复盘里已经演示过同款用法" in prompt
     assert "不能只复述标准答案" in prompt
@@ -55,6 +58,16 @@ def test_lesson_detail_prompt_uses_replay_route_language() -> None:
     assert "用类比讲" not in prompt
     assert "讲解里的" not in prompt
     assert "讲解里已经演示过" not in prompt
+
+
+def test_non_python_lesson_prompt_enforces_understanding_then_transfer() -> None:
+    from debrief.engine import debrief_prompter
+
+    prompt = debrief_prompter.MULTILANGUAGE_CURRICULUM_LESSON_DETAIL_PROMPT
+
+    assert '`checkpoint_role: "understanding"`' in prompt
+    assert '`checkpoint_role: "transfer"`' in prompt
+    assert "正文三个例子和项目片段都没出现过的新场景" in prompt
 
 
 def test_retry_prompt_uses_replay_content_language() -> None:

@@ -172,10 +172,60 @@ def test_v7_python_course_migrates_without_losing_progress(monkeypatch, tmp_path
     assert loaded.language == "Python"
     assert loaded.skeleton[0].status == "completed"
     assert loaded.details["lesson-1"].exercises[0].grade == "correct"
+    assert loaded.details["lesson-1"].exercises[0].checkpoint_role == "understanding"
     migrated = json.loads(cache_path(10).read_text(encoding="utf-8"))
     assert migrated["prompt_version"] == curriculum.prompt_version
     assert migrated["detail_prompt_version"] == curriculum.detail_prompt_version
     assert migrated["language"] == "Python"
+
+
+def test_v8_detail_upgrade_preserves_answers_and_assigns_checkpoint_roles(
+    monkeypatch, tmp_path,
+) -> None:
+    from debrief.engine.curriculum_planner import (
+        Curriculum,
+        Exercise,
+        LessonDetail,
+        LessonSpec,
+        cache_path,
+        load_curriculum,
+        save_curriculum,
+    )
+
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    curriculum = Curriculum(
+        project_id=23,
+        project_path=str(tmp_path / "project"),
+        generated_at="2026-07-17T00:00:00",
+        skeleton=[LessonSpec(id="lesson-1", title="入口顺序", status="current")],
+        details={"lesson-1": LessonDetail(exercises=[
+            Exercise(user_answer="入口", grade="correct"),
+            Exercise(user_answer="新场景", grade=""),
+        ])},
+    )
+    save_curriculum(curriculum)
+    data = json.loads(cache_path(23).read_text(encoding="utf-8"))
+    data["detail_prompt_version"] = 8
+    for exercise in data["details"]["lesson-1"]["exercises"]:
+        exercise.pop("checkpoint_role", None)
+    cache_path(23).write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+
+    loaded = load_curriculum(23)
+
+    assert loaded is not None
+    exercises = loaded.details["lesson-1"].exercises
+    assert [exercise.checkpoint_role for exercise in exercises] == [
+        "understanding", "transfer",
+    ]
+    assert exercises[0].user_answer == "入口"
+    assert exercises[0].grade == "correct"
+    assert exercises[1].user_answer == "新场景"
+    migrated = json.loads(cache_path(23).read_text(encoding="utf-8"))
+    assert migrated["detail_prompt_version"] == curriculum.detail_prompt_version
+    assert [
+        exercise["checkpoint_role"]
+        for exercise in migrated["details"]["lesson-1"]["exercises"]
+    ] == ["understanding", "transfer"]
 
 
 def test_v7_non_python_course_is_regenerated(monkeypatch, tmp_path) -> None:

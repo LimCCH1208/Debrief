@@ -36,8 +36,8 @@ def test_stepper_bar_checkpoint_states(monkeypatch) -> None:
 
         stepper.set_step(1)
         assert stepper._current == 1
-        assert stepper._caption.text() == "当前检查点: 用练习验证概念"
-        assert stepper.accessibleDescription() == "当前检查点: 用练习验证概念"
+        assert stepper._caption.text() == "当前检查点: 先确认理解，再完成迁移"
+        assert stepper.accessibleDescription() == "当前检查点: 先确认理解，再完成迁移"
         assert stepper._progress.accessibleDescription() == "复盘进度 2/3"
         assert theme.STATUS_MASTERED in stepper._connectors[0].styleSheet()
 
@@ -174,7 +174,12 @@ def test_lesson_cockpit_uses_source_nodes(monkeypatch) -> None:
         estimated_minutes=14,
     )
     detail = LessonDetail(content_md="## 看复盘\n\n把入口和调用路线连起来。")
-    cockpit = _LessonCockpit(spec, detail, 2)
+    cockpit = _LessonCockpit(
+        spec,
+        detail,
+        2,
+        checkpoint_roles=["understanding", "transfer"],
+    )
     cockpit.show()
     app.processEvents()
 
@@ -196,7 +201,7 @@ def test_lesson_cockpit_uses_source_nodes(monkeypatch) -> None:
         assert isinstance(cockpit._action_node, _LessonSourceNode)
         assert cockpit._part_node.accessibleName() == "复盘源节点: Part 2 · 项目代码"
         assert cockpit._duration_node.accessibleName() == "复盘源节点: 14 分钟"
-        assert cockpit._action_node.accessibleName() == "复盘源节点: 2 个完成动作"
+        assert cockpit._action_node.accessibleName() == "复盘源节点: 理解 + 迁移"
         assert not cockpit._part_node.uses_source_ports()
         assert not cockpit._duration_node.uses_source_ports()
         assert not cockpit._action_node.uses_source_ports()
@@ -766,13 +771,20 @@ def test_lesson_shows_only_one_actionable_checkpoint_and_advances_explicitly(mon
 
     app = QApplication.instance() or QApplication([])
     page = LessonPage()
-    detail = LessonDetail(exercises=[Exercise(), Exercise()])
+    detail = LessonDetail(exercises=[
+        Exercise(checkpoint_role="understanding"),
+        Exercise(checkpoint_role="transfer"),
+    ])
     page.show_lesson(LessonSpec(id="lesson-sequence", title="顺序验证"), detail)
 
     assert page._active_exercise_index == 0
     assert page._exercise_widgets[0].isVisibleTo(page._content)
     assert not page._exercise_widgets[1].isVisibleTo(page._content)
     assert not page._action_dock.isVisibleTo(page._content)
+    assert page._exercise_widgets[0]._eyebrow.text() == "UNDERSTAND 01 / 02"
+    assert page._exercise_widgets[0]._title.text().startswith("理解检查：")
+    assert page._exercise_widgets[1]._eyebrow.text() == "TRANSFER 02 / 02"
+    assert page._exercise_widgets[1]._title.text().startswith("迁移检查：")
 
     page.apply_grade_indexed(0, "correct", "第一项通过", "", "")
     assert page._active_exercise_index == 0

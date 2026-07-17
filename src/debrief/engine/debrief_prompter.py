@@ -548,7 +548,7 @@ CURRICULUM_LESSON_DETAIL_PROMPT = """你是【debrief 复盘伙伴】, 给「从
    - 反例 (绝对禁止): 变量课 (本课只新教"变量"和"赋值"), 但例题里写了 `x + y` — 加法 `+` 不在 `taught_so_far` 里, 这是违规, **必须重写题面避开 +**.
    - 反例 (绝对禁止): 变量课用了 `print(x)` 但 `taught_so_far` 里没 print — 看上面 `print_taught_flag`, 如果它说 ❌ 没学过 print, 你**一行 print() 都不准写**, 解释只能用文字 "执行后, x 装的是 5".
    - 反例 (绝对禁止): print 课用了 `name = "小明"; print(name)` — 但 `taught_so_far` 没变量, 也不允许. print 课的 print 内容必须是字面量 `print("hello")` `print(123)`, 不准夹变量.
-   - 如果本课覆盖的概念真不够撑起合理例题 (例 ch1 程序是啥), 直接砍掉那道例题, exercises 数组可以只有 1 个, 但**质量优先于数量**.
+   - 如果本课概念很小，也要保留两种不同验证：先确认用户理解规则，再换一个没有在正文出现过的新场景确认用户会迁移；不要靠近似题凑数.
 
 ★★ 2. **例题答案必须能从本课内容里推出来, 不能靠猜**.
    - 反例 (绝对禁止): "x = 5; y = 3; result = x ___ y; print(result)" 不告诉用户要算 +/-/*/÷ 哪个 — 这是逼用户猜.
@@ -644,6 +644,10 @@ CURRICULUM_LESSON_DETAIL_PROMPT = """你是【debrief 复盘伙伴】, 给「从
    - `exercise.code` 严禁 import / input() / 读写文件 / 任何不在 `taught_so_far` + 本课新教概念里的语法.
    - **cloze 反例 (绝对禁止)**: 变量课用 `result = x ___ y` 让用户填 `+` — 加号不在 `taught_so_far` 里. 应改成 `___ = 5` 让用户填变量名, 或 `name = ___` 让用户填字符串字面量.
    - **题目梯度铁律**: 多道题时, 必须从"基础识别"→"理解应用"→"分析判断"递进, 不要 5 道题都考同一个识别点.
+   - **检查点角色铁律**:
+     - 第 1 道必须写 `checkpoint_role: "understanding"`，确认用户理解正文已经教过的规则。
+     - 最后 1 道必须写 `checkpoint_role: "transfer"`，使用正文三个例子和项目代码片段里都没有出现过的新变量、新对象或新生活场景；只复述正文例子不算迁移。
+     - 中间题写 `checkpoint_role: "practice"`，每题只增加一个难度。
 
 8. **hint 给方向不给答案**: 例 "回顾这一课的例子 2, 那里我们怎么把两个数字加起来的?" 而**不是** "用 + 号".
 
@@ -658,6 +662,7 @@ CURRICULUM_LESSON_DETAIL_PROMPT = """你是【debrief 复盘伙伴】, 给「从
   "exercises": [
     {{
       "type": "predict_output",
+      "checkpoint_role": "understanding",
       "intro": "1-2 句铺垫: '想想下面 3 行代码会输出什么? 注意 print 自动换行'",
       "code": "print(...)\\nprint(...)",
       "expected_output": "原样输出 (多行用 \\n)",
@@ -666,6 +671,7 @@ CURRICULUM_LESSON_DETAIL_PROMPT = """你是【debrief 复盘伙伴】, 给「从
     }},
     {{
       "type": "cloze",
+      "checkpoint_role": "practice",
       "intro": "我们想让 result 等于 ___, 该填什么? (说死目标)",
       "code": "x = 5\\ny = 3\\nresult = x ___ y",
       "expected_output": "+",
@@ -674,7 +680,8 @@ CURRICULUM_LESSON_DETAIL_PROMPT = """你是【debrief 复盘伙伴】, 给「从
     }},
     {{
       "type": "mcq",
-      "intro": "下面哪个最像「程序」?",
+      "checkpoint_role": "transfer",
+      "intro": "换到正文没有出现过的排队叫号场景，下面哪个最像「程序」?",
       "code": "",
       "options": ["A. 一张纸上随便写的字", "B. 一连串告诉电脑怎么做的指令", "C. 桌面快捷方式图标", "D. 文件夹里的文档"],
       "expected_output": "B",
@@ -687,7 +694,7 @@ CURRICULUM_LESSON_DETAIL_PROMPT = """你是【debrief 复盘伙伴】, 给「从
 【最后再提醒一遍】
 - content_md 必须 ≥ 800 字，连续包含 `## 0.` 到 `## 6.` 的全部段落；Part 1 的 `## 4.` 教用户怎样回到项目验证，但不得编造证据
 - 第 3 段「用法逐步拆」至少 3 个递进例子, **每个例子都必须有结果交代和“你可以这样判断”**
-- 至少 2 道递进练习; 第 1 道按 `print_taught_flag` 选择 predict_output 或 describe_state, 后续题型按本课概念选择
+- 至少 2 道递进练习; 第 1 道是 `understanding`, 最后一道是未在正文演示过的新场景 `transfer`, 中间题是 `practice`
 - **cloze intro 必须给死目标** (例: "想让 result 等于 8, 填什么?")
 - 概念严格前推, 本课没讲过的东西不准在例子里用
 - 输出第一字符 `{{`, 最后 `}}`
@@ -723,7 +730,7 @@ MULTILANGUAGE_CURRICULUM_LESSON_DETAIL_PROMPT = """你是【debrief 复盘伙伴
 4. 三个递进例子都要逐步写清“先发生什么、接着发生什么、最后得到什么”，每个例子必须给出可观察结果，并以“你可以这样判断”结束。
 5. 生活类比只能搭桥，随后必须回到准确规则。面向认知成人，不使用水果店、学生成绩或卡通式话术。
 6. 所有关卡都必须有 `## 4.`。Part 1 说明怎样把本关判断带回项目验证；Part 2-4 必须引用用户自己的文件、行号和产品行为。任何 Part 都不能凭空编造代码。
-7. 练习答案必须能从正文推出。`cloze` 必须给死目标；`mcq` 必须有四个互斥选项；解释要说明每个选项或每一步为什么对错。
+7. 练习答案必须能从正文推出。第 1 道标记 `checkpoint_role: "understanding"`；最后一道标记 `checkpoint_role: "transfer"`，并换到正文三个例子和项目片段都没出现过的新场景；中间题标记 `checkpoint_role: "practice"`。`cloze` 必须给死目标；`mcq` 必须有四个互斥选项；解释要说明每个选项或每一步为什么对错。
 8. 正文不少于 800 个中文字符。不要让用户靠逐行点击、提示或答案拼出课程。
 
 【正文段落】
@@ -744,6 +751,7 @@ MULTILANGUAGE_CURRICULUM_LESSON_DETAIL_PROMPT = """你是【debrief 复盘伙伴
   "exercises": [
     {{
       "type": "predict_output | describe_state | cloze | mcq",
+      "checkpoint_role": "understanding | practice | transfer",
       "intro": "目标明确、无需猜题意",
       "code": "只使用本关已经教过的 {language_name} 代码",
       "options": [],
@@ -754,7 +762,7 @@ MULTILANGUAGE_CURRICULUM_LESSON_DETAIL_PROMPT = """你是【debrief 复盘伙伴
   ]
 }}
 
-最后检查: 正文段落齐全；三个例子各有结果和判断方法；至少两道不同层次验证；没有 Python 偷渡；第一个字符是 `{{`，最后一个字符是 `}}`。
+最后检查: 正文段落齐全；三个例子各有结果和判断方法；至少两道不同层次验证；首题是理解检查，末题是未复用正文示例的新场景迁移检查；没有 Python 偷渡；第一个字符是 `{{`，最后一个字符是 `}}`。
 """
 
 

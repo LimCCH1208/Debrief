@@ -63,6 +63,7 @@ class Exercise:
     user_answer: str = ""
     grade: str = ""  # "correct" / "partial" / "wrong" / ""
     feedback: str = ""
+    checkpoint_role: str = ""  # understanding / practice / transfer / repair / review
     repair_for: int | None = None
     review: bool = False
     language: str = "Python"
@@ -208,6 +209,7 @@ def _lesson_detail_from_data(data: dict, language: str = "Python") -> LessonDeta
             explanation=str(row.get("explanation") or ""),
             options=[str(option) for option in row.get("options", []) if option]
             if isinstance(row.get("options"), list) else [],
+            checkpoint_role=str(row.get("checkpoint_role") or "").strip().lower(),
             language=language,
         )
         for row in exercises_raw
@@ -239,6 +241,71 @@ def _lesson_example_blocks(section: str) -> list[str]:
             section,
         )
     ]
+
+
+_CHECKPOINT_ROLES = {"understanding", "practice", "transfer", "repair", "review"}
+
+
+def _normalize_checkpoint_roles(exercises: list[Exercise]) -> bool:
+    """Give old cached exercises explicit roles without losing learner state."""
+    changed = False
+    roots = [
+        index for index, exercise in enumerate(exercises)
+        if exercise.repair_for is None and not exercise.review
+    ]
+    root_order = {index: order for order, index in enumerate(roots)}
+    for index, exercise in enumerate(exercises):
+        role = str(exercise.checkpoint_role or "").strip().lower()
+        if role not in _CHECKPOINT_ROLES:
+            if exercise.review:
+                role = "review"
+            elif exercise.repair_for is not None:
+                role = "repair"
+            else:
+                order = root_order.get(index, 0)
+                if order == 0:
+                    role = "understanding"
+                elif order == len(roots) - 1:
+                    role = "transfer"
+                else:
+                    role = "practice"
+            changed = True
+        if exercise.checkpoint_role != role:
+            exercise.checkpoint_role = role
+            changed = True
+    return changed
+
+
+def _normalized_scenario_text(value: str) -> str:
+    return re.sub(r"[^0-9A-Za-z\u4e00-\u9fff]+", "", str(value or "").casefold())
+
+
+def _scenario_anchors(value: str) -> set[str]:
+    text = str(value or "")
+    anchors = {
+        _normalized_scenario_text(match)
+        for pattern in (
+            r"“([^”]{2,})”",
+            r"‘([^’]{2,})’",
+            r'"([^"\n]{2,})"',
+            r"'([^'\n]{2,})'",
+        )
+        for match in re.findall(pattern, text)
+    }
+    return {anchor for anchor in anchors if len(anchor) >= 2}
+
+
+def _transfer_reuses_worked_example(exercise: Exercise, walkthrough: str) -> bool:
+    """Reject a transfer check that merely repeats a worked example."""
+    lesson_signal = _normalized_scenario_text(walkthrough)
+    code_signal = _normalized_scenario_text(exercise.code)
+    intro_signal = _normalized_scenario_text(exercise.intro)
+    if code_signal and len(code_signal) >= 8 and code_signal in lesson_signal:
+        return True
+    if intro_signal and len(intro_signal) >= 24 and intro_signal in lesson_signal:
+        return True
+    anchors = _scenario_anchors(f"{exercise.intro}\n{exercise.code}")
+    return len(anchors) >= 2 and all(anchor in lesson_signal for anchor in anchors)
 
 
 def lesson_detail_quality_issues(detail: LessonDetail, spec: LessonSpec) -> list[str]:
@@ -315,6 +382,18 @@ def lesson_detail_quality_issues(detail: LessonDetail, spec: LessonSpec) -> list
         issues.append("没有可验证练习")
     elif len(detail.exercises) < 2:
         issues.append("少于两道递进验证，无法确认用户真正理解")
+    elif detail.exercises[0].checkpoint_role != "understanding":
+        issues.append("第一道检查点没有标记为理解验证")
+    elif detail.exercises[-1].checkpoint_role != "transfer":
+        issues.append("最后一道检查点没有标记为新场景迁移验证")
+    else:
+        middle_roles = {
+            exercise.checkpoint_role for exercise in detail.exercises[1:-1]
+        }
+        if middle_roles - {"practice"}:
+            issues.append("理解与迁移之间的检查点没有标记为递进练习")
+        if _transfer_reuses_worked_example(detail.exercises[-1], walkthrough_section):
+            issues.append("迁移检查复用了正文示例，没有换到新的代码或生活场景")
     for index, exercise in enumerate(detail.exercises, start=1):
         missing_fields = [
             name for name, value in (
@@ -419,7 +498,7 @@ def retry_exercise_quality_issues(
 
 
 CURRICULUM_PROMPT_VERSION = 8  # v8: 项目主语言进入课程契约和缓存
-CURRICULUM_DETAIL_PROMPT_VERSION = 8  # v8: 非 Python 课程使用独立教学契约
+CURRICULUM_DETAIL_PROMPT_VERSION = 9  # v9: 理解检查与新场景迁移检查
 
 ProgressCallback = Callable[[dict], None]
 
@@ -678,13 +757,12 @@ def load_curriculum(project_id: int) -> Curriculum | None:
         ]
         cached_detail_ver = int(data.get("detail_prompt_version", 0))
         details_data = data.get("details", {})
-        if migrating_python_v7 and cached_detail_ver == 7:
+        migrating_detail_roles = cached_detail_ver == 8 or (
+            migrating_python_v7 and cached_detail_ver == 7
+        )
+        if migrating_detail_roles:
             cached_detail_ver = CURRICULUM_DETAIL_PROMPT_VERSION
             data["detail_prompt_version"] = cached_detail_ver
-            try:
-                p.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
-            except OSError as error:
-                logger.warning("could not persist Python curriculum v7 migration: {}", error)
         elif cached_detail_ver < CURRICULUM_DETAIL_PROMPT_VERSION:
             logger.info(
                 "curriculum detail cache v{} < current v{}, keep route and regenerate lessons",
@@ -701,13 +779,17 @@ def load_curriculum(project_id: int) -> Curriculum | None:
                 for e in d.get("exercises", [])
                 if isinstance(e, dict)
             ]
+            if exercises:
+                _normalize_checkpoint_roles(exercises)
+            elif ex is not None:
+                _normalize_checkpoint_roles([ex])
             details[lid] = LessonDetail(
                 content_md=d.get("content_md", ""),
                 user_code_refs=[CodeRef(**r) for r in d.get("user_code_refs", [])],
                 exercise=ex,
                 exercises=exercises,
             )
-        return Curriculum(
+        curriculum = Curriculum(
             project_id=data["project_id"],
             project_path=data["project_path"],
             generated_at=data["generated_at"],
@@ -718,6 +800,9 @@ def load_curriculum(project_id: int) -> Curriculum | None:
             skeleton=skeleton,
             details=details,
         )
+        if migrating_detail_roles:
+            save_curriculum(curriculum)
+        return curriculum
     except (OSError, json.JSONDecodeError, KeyError, TypeError) as e:
         logger.warning("load_curriculum failed: {}", e)
         return None

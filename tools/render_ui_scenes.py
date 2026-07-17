@@ -4,6 +4,7 @@ Run with ``QT_QPA_PLATFORM=offscreen .venv/bin/python tools/render_ui_scenes.py`
 """
 from __future__ import annotations
 
+from copy import deepcopy
 import os
 import platform
 import subprocess
@@ -166,6 +167,7 @@ def lesson_fixture() -> tuple[LessonSpec, LessonDetail]:
         exercises=[
             Exercise(
                 type="predict_output",
+                checkpoint_role="understanding",
                 intro="执行到 await 时，当前任务会先发生什么？",
                 code="result = await load_trace()\nprint(result)",
                 expected_output="等待结果后继续",
@@ -174,11 +176,13 @@ def lesson_fixture() -> tuple[LessonSpec, LessonDetail]:
             ),
             Exercise(
                 type="mcq",
-                intro="哪个位置重新接回事件循环？",
-                options=["A. 调用函数前", "B. await 得到结果后", "C. 程序启动前", "D. 文件保存后"],
+                checkpoint_role="transfer",
+                intro="换到加载头像的新场景，哪个位置重新接回事件循环？",
+                code="avatar = await load_avatar()\nrender(avatar)",
+                options=["A. 调用函数前", "B. await 得到头像后", "C. 程序启动前", "D. 文件保存后"],
                 expected_output="B",
                 hint="回看例子 2 的恢复位置。",
-                explanation="先等待右侧工作结束，再取得结果，所以程序从 await 后面的下一步继续。",
+                explanation="先等待 load_avatar 结束，再取得头像结果，所以程序从 await 后面的 render(avatar) 继续。",
             ),
         ],
     )
@@ -592,6 +596,24 @@ def main() -> None:
     app.processEvents()
     lesson._scroll.verticalScrollBar().setValue(lesson._scroll.verticalScrollBar().maximum())
     render(app, lesson, "02f-lesson-single-checkpoint.png", (920, 760), close=False, capture_mode="grab")
+
+    transfer_lesson = LessonPage()
+    transfer_lesson.show_lesson(spec, deepcopy(detail))
+    transfer_lesson.apply_grade_indexed(0, "correct", "理解检查通过", "", "")
+    transfer_lesson._exercise_widgets[0]._submit_btn.click()
+    transfer_lesson.resize(920, 760)
+    transfer_lesson.show()
+    app.processEvents()
+    transfer_lesson._scroll.verticalScrollBar().setValue(
+        transfer_lesson._scroll.verticalScrollBar().maximum()
+    )
+    render(
+        app,
+        transfer_lesson,
+        "02o-lesson-transfer-checkpoint.png",
+        (920, 760),
+        capture_mode="grab",
+    )
 
     repair_detail = LessonDetail(
         content_md=detail.content_md,

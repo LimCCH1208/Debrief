@@ -59,6 +59,21 @@ _ACTIVATION_KEYS = {
 }
 
 
+def _checkpoint_role(exercise, position: int, total: int) -> str:
+    role = str(getattr(exercise, "checkpoint_role", "") or "").strip().lower()
+    if role in {"understanding", "practice", "transfer", "repair", "review"}:
+        return role
+    if getattr(exercise, "review", False):
+        return "review"
+    if getattr(exercise, "repair_for", None) is not None:
+        return "repair"
+    if position <= 0:
+        return "understanding"
+    if position >= max(1, total - 1):
+        return "transfer"
+    return "practice"
+
+
 def _restored_runtime_receipt(exercise) -> RuntimeReceipt | None:
     status = str(getattr(exercise, "runtime_status", "") or "").strip().lower()
     if status not in {"passed", "failed", "timeout", "blocked", "cancelled"}:
@@ -2202,9 +2217,18 @@ class PredictOutputWidget(_SourceFieldFrame):
         title_box = QVBoxLayout()
         title_box.setContentsMargins(0, 0, 0, 0)
         title_box.setSpacing(2)
-        title_box.addWidget(_PixelLabel(eyebrow_text, scale=1, color=theme.FG_FAINT), 0, Qt.AlignmentFlag.AlignLeft)
-        title = QLabel(title_text)
-        title.setStyleSheet(
+        self._eyebrow = _PixelLabel(
+            eyebrow_text,
+            scale=1,
+            color=theme.FG_FAINT,
+        )
+        title_box.addWidget(
+            self._eyebrow,
+            0,
+            Qt.AlignmentFlag.AlignLeft,
+        )
+        self._title = QLabel(title_text)
+        self._title.setStyleSheet(
             f"color: {theme.FG}; font-size: 17px; font-weight: 720; background: transparent;"
         )
         subtitle = QLabel(
@@ -2213,9 +2237,11 @@ class PredictOutputWidget(_SourceFieldFrame):
             else "先预测，再让课程模型对照代码证据给出复盘反馈"
         )
         subtitle.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 11px; background: transparent;")
-        title_box.addWidget(title)
+        title_box.addWidget(self._title)
         title_box.addWidget(subtitle)
         header.addLayout(title_box, 1)
+        self.setAccessibleName(title_text)
+        self.setAccessibleDescription(f"{eyebrow_text}: {intro or title_text}")
 
         self._type_node = QLabel(self.TYPE_LABELS.get(ex_type, "例题"))
         self._type_node.setAccessibleName("例题类型源节点")
@@ -2898,13 +2924,13 @@ class _StepperBar(QFrame):
 
     STEPS = [
         ("理解", "读复盘和证据"),
-        ("验证", "做例题校准"),
+        ("验证", "理解 + 迁移"),
         ("归档", "写回项目记忆"),
     ]
 
     CAPTIONS = [
         "当前检查点: 理解复盘路线与项目证据",
-        "当前检查点: 用练习验证概念",
+        "当前检查点: 先确认理解，再完成迁移",
         "当前检查点: 归档当前复盘节点",
     ]
 
@@ -3220,7 +3246,8 @@ class _CockpitTile(QFrame):
 
 class _LessonCockpit(_SourceFieldFrame):
     def __init__(self, spec: LessonSpec, detail: LessonDetail, exercise_count: int,
-                 language: str = "Python", parent=None):
+                 language: str = "Python", parent=None,
+                 checkpoint_roles: list[str] | None = None):
         super().__init__(parent, fill_alpha=4, frame_alpha=12, signal_alpha=14, corner=16.0)
         self.setObjectName("LessonCockpit")
         self.setAccessibleName("复盘节点主内容")
@@ -3245,7 +3272,13 @@ class _LessonCockpit(_SourceFieldFrame):
         }.get(spec.part, f"Part {spec.part}")
         self._part_node = _LessonSourceNode(f"Part {spec.part} · {part_name}", tone="accent")
         self._duration_node = _LessonSourceNode(f"{spec.estimated_minutes} 分钟", tone="neutral")
-        self._action_node = _LessonSourceNode(f"{exercise_count or 1} 个完成动作", tone="amber")
+        roles = set(checkpoint_roles or [])
+        action_label = (
+            "理解 + 迁移"
+            if {"understanding", "transfer"}.issubset(roles)
+            else f"{exercise_count or 1} 个完成动作"
+        )
+        self._action_node = _LessonSourceNode(action_label, tone="amber")
         top.addWidget(self._part_node)
         top.addWidget(self._duration_node)
         top.addWidget(self._action_node)
@@ -4296,8 +4329,24 @@ class LessonPage(QWidget):
         ex_list = list(detail.exercises) if detail.exercises else (
             [detail.exercise] if detail.exercise else []
         )
+        root_indices = [
+            index for index, exercise in enumerate(ex_list)
+            if getattr(exercise, "repair_for", None) is None
+            and not getattr(exercise, "review", False)
+        ]
+        root_order = {exercise_index: order for order, exercise_index in enumerate(root_indices)}
+        root_roles = [
+            _checkpoint_role(ex_list[index], order, len(root_indices))
+            for order, index in enumerate(root_indices)
+        ]
 
-        cockpit = _LessonCockpit(spec, detail, len(ex_list), self._language_name)
+        cockpit = _LessonCockpit(
+            spec,
+            detail,
+            len(ex_list),
+            self._language_name,
+            checkpoint_roles=root_roles,
+        )
         self._v.addWidget(cockpit)
         self._fade_in(cockpit, duration_ms=260)
 
@@ -4326,13 +4375,10 @@ class LessonPage(QWidget):
 
         # 例题
         # Step 2g: 支持多道例题 (exercises 数组), 兼容老的单题 (exercise)
-        root_indices = [
-            index for index, exercise in enumerate(ex_list)
-            if getattr(exercise, "repair_for", None) is None
-        ]
-        root_order = {exercise_index: order for order, exercise_index in enumerate(root_indices)}
         review_indices = [
-            index for index in root_indices if getattr(ex_list[index], "review", False)
+            index for index, exercise in enumerate(ex_list)
+            if getattr(exercise, "review", False)
+            and getattr(exercise, "repair_for", None) is None
         ]
         review_order = {exercise_index: order for order, exercise_index in enumerate(review_indices)}
         for i, ex in enumerate(ex_list):
@@ -4349,8 +4395,16 @@ class LessonPage(QWidget):
                 title_text = f"间隔复习：{base_title}"
             elif repair_for is None:
                 checkpoint_number = root_order.get(i, i) + 1
-                eyebrow_text = f"CHECKPOINT {checkpoint_number:02d} / {max(1, len(root_indices)):02d}"
-                title_text = base_title
+                role = _checkpoint_role(ex, checkpoint_number - 1, len(root_indices))
+                if role == "understanding":
+                    eyebrow_text = f"UNDERSTAND {checkpoint_number:02d} / {max(1, len(root_indices)):02d}"
+                    title_text = f"理解检查：{base_title}"
+                elif role == "transfer":
+                    eyebrow_text = f"TRANSFER {checkpoint_number:02d} / {max(1, len(root_indices)):02d}"
+                    title_text = f"迁移检查：{base_title}"
+                else:
+                    eyebrow_text = f"PRACTICE {checkpoint_number:02d} / {max(1, len(root_indices)):02d}"
+                    title_text = f"递进检查：{base_title}"
             else:
                 checkpoint_number = root_order.get(int(repair_for), 0) + 1
                 eyebrow_text = f"REPAIR {checkpoint_number:02d} / {max(1, len(root_indices)):02d}"

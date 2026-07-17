@@ -117,6 +117,7 @@ LESSON_RESPONSE = {
     "exercises": [
         {
             "type": "describe_state",
+            "checkpoint_role": "understanding",
             "intro": "请用这一课的三个关键词补全判断：程序会从哪里开始，又会怎样处理后面的指令？",
             "code": "",
             "expected_output": "程序会从入口开始，按顺序执行指令",
@@ -125,12 +126,13 @@ LESSON_RESPONSE = {
         },
         {
             "type": "predict_output",
-            "intro": "下面两步按什么顺序出现在标准输出里？",
-            "code": "print('读取设置')\nprint('显示首页')",
+            "checkpoint_role": "transfer",
+            "intro": "换到机场登机的新场景，下面两步按什么顺序出现在标准输出里？",
+            "code": "print('核验登机牌')\nprint('允许登机')",
             "options": [],
-            "expected_output": "读取设置\n显示首页",
+            "expected_output": "核验登机牌\n允许登机",
             "hint": "代码从上到下执行，每次 print 单独输出一行。",
-            "explanation": "第一行先输出读取设置，第二行再输出显示首页，所以标准输出保持相同顺序。常见错误是跳过第一行，或把两次输出写到同一行。",
+            "explanation": "第一行先输出核验登机牌，第二行再输出允许登机，所以标准输出保持相同顺序。常见错误是跳过第一行，或把两次输出写到同一行。",
         },
     ],
 }
@@ -158,10 +160,10 @@ _LESSON_BLUEPRINTS = {
         "pitfall": "不要把变量名当成值本身，也不要以为第一次赋值会永远保留。再次赋值后要沿执行顺序重新判断当前值；读取另一个变量时，还要看读取发生的那个时刻它保存了什么。",
         "summary": ["变量名指向当前值", "赋值先看右侧", "再次赋值会覆盖", "按执行时刻判断"],
         "answer": "status 现在装的是 running",
-        "question": "status 先保存 ready，随后又保存 running。最后读取 status 会得到什么？",
-        "options": ["A. ready", "B. running", "C. 两个值同时出现", "D. 什么都没有"],
+        "question": "换到界面主题的新场景：theme 先保存 light，随后又保存 dark。最后读取 theme 会得到什么？",
+        "options": ["A. light", "B. dark", "C. 两个值同时出现", "D. 什么都没有"],
         "correct": "B",
-        "explanation": "先按执行顺序看第一次赋值，再看第二次赋值覆盖了当前值，所以最后读取到 running。常见错误是停在第一次赋值，没有继续沿路线往下看。",
+        "explanation": "先按执行顺序看第一次赋值，再看第二次赋值覆盖了当前值，所以最后读取到 dark。常见错误是停在第一次赋值，没有继续沿路线往下看。",
     },
     "lesson_03": {
         "title": "函数如何串起一次任务",
@@ -184,10 +186,10 @@ _LESSON_BLUEPRINTS = {
         "pitfall": "不要看到函数定义就认为任务已经运行，也不要忽略 return 的结果去了哪里。调用同一个函数两次会执行两次；如果调用顺序改变，依赖前一步结果的后续动作也会改变。",
         "summary": ["定义给步骤命名", "调用才真正执行", "return 交回结果", "调用顺序串起任务"],
         "answer": "函数把一组步骤收在一个名字下面，调用时才执行",
-        "question": "下面哪个说法最准确地区分了函数定义和函数调用？",
-        "options": ["A. 定义和调用都会立刻执行", "B. 定义给步骤命名，调用才执行", "C. 调用只会修改函数名字", "D. 定义以后永远不能调用"],
+        "question": "换到导出报告的新场景：代码定义了 export_report，但还没有写 export_report()。此时哪句话准确？",
+        "options": ["A. 报告已经导出", "B. 只给导出步骤命了名，还没有执行", "C. 函数名已经被删除", "D. 程序会自动调用它"],
         "correct": "B",
-        "explanation": "先用定义保存一组可复用步骤，再在调用位置真正执行，所以 B 准确。常见错误是把看到 def 和实际运行函数混成同一件事。",
+        "explanation": "定义只把导出步骤收在 export_report 名字下，出现 export_report() 调用时才执行，所以 B 准确。常见错误是把看到定义和实际运行混成一件事。",
     },
     "lesson_04": {
         "title": "异步任务为什么需要等待",
@@ -210,10 +212,10 @@ _LESSON_BLUEPRINTS = {
         "pitfall": "不要把 await 理解成让整个应用停止，也不要把创建任务误当成结果已经回来。判断时始终找三个位置：等待对象、接收结果的位置、恢复执行的下一步。",
         "summary": ["await 等待结果", "只暂停当前任务", "结果交给接收位置", "完成后继续下一步"],
         "answer": "await 会等待任务结果，再从下一步继续",
-        "question": "trace = await read_history() 完成后，程序最先发生什么？",
-        "options": ["A. 永远停在 await", "B. 丢弃读取结果", "C. 把结果交给 trace 再继续", "D. 跳回程序入口"],
+        "question": "换到加载头像的新场景：avatar = await load_avatar() 完成后，程序最先发生什么？",
+        "options": ["A. 永远停在 await", "B. 丢弃头像结果", "C. 把结果交给 avatar 再继续", "D. 跳回程序入口"],
         "correct": "C",
-        "explanation": "先等待 read_history 完成，再把返回结果交给 trace，所以随后才能继续下一步。常见错误是认为 await 会永久停止整个应用。",
+        "explanation": "先等待 load_avatar 完成，再把返回结果交给 avatar，所以随后才能继续下一步。常见错误是认为 await 会永久停止整个应用。",
     },
     "lesson_05": {
         "title": "从入口复盘完整执行路线",
@@ -236,10 +238,10 @@ _LESSON_BLUEPRINTS = {
         "pitfall": "不要一开始钻进所有文件，也不要只凭界面猜后台已经完成。先保留主干，再为每个关键结果找数据库、缓存或日志证据；只有前后状态一致，复盘路线才算闭合。",
         "summary": ["入口固定起点", "状态记录变化", "依赖决定后续", "证据闭合整条路线"],
         "answer": "入口确定起点，依赖关系确定后续路线",
-        "question": "复盘一个陌生项目时，哪种顺序最可靠？",
-        "options": ["A. 先背所有文件名", "B. 只看最终界面", "C. 随机打开代码", "D. 从入口沿状态和依赖找证据"],
+        "question": "换到设备巡检系统的新场景：要解释告警通知怎样产生，哪种顺序最可靠？",
+        "options": ["A. 先背所有文件名", "B. 只看通知界面", "C. 随机打开代码", "D. 从巡检入口沿检测状态和通知依赖找证据"],
         "correct": "D",
-        "explanation": "先确定入口，再沿状态变化和依赖关系收集证据，所以 D 能形成可复现路线。其他做法都缺少从原因到结果的连续关系。",
+        "explanation": "先确定巡检入口，再沿检测状态和通知依赖收集证据，所以 D 能形成可复现路线。其他做法都缺少从原因到结果的连续关系。",
     },
 }
 
@@ -295,6 +297,7 @@ def _build_lesson_response(lesson_id: str) -> dict[str, Any]:
         "exercises": [
             {
                 "type": "describe_state",
+                "checkpoint_role": "understanding",
                 "intro": f"请用一句话复述这一关的核心判断：{blueprint['title']}。",
                 "code": "",
                 "expected_output": blueprint["answer"],
@@ -306,6 +309,7 @@ def _build_lesson_response(lesson_id: str) -> dict[str, Any]:
             },
             {
                 "type": "mcq",
+                "checkpoint_role": "transfer",
                 "intro": blueprint["question"],
                 "code": "",
                 "options": blueprint["options"],
