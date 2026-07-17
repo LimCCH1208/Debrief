@@ -38,6 +38,7 @@ from ..core.model_catalog import (
     ModelDiscoveryError,
     ModelOption,
     detect_provider,
+    provider_model_name,
     resolve_provider,
     routing_model_name,
     validate_api_base,
@@ -375,9 +376,15 @@ class ModelPickerDialog(QDialog):
         self._model_list.currentItemChanged.connect(self._select_list_item)
         models.addWidget(self._model_list, 1)
 
-        models.addWidget(self._field_label("模型名称（也可手动填写）"))
-        self._manual_model = _PickerField(str(values.get("model") or ""))
-        self._manual_model.setAccessibleName("选中的模型路由")
+        models.addWidget(self._field_label("模型 ID（也可手动填写）"))
+        self._manual_model = _PickerField(
+            provider_model_name(
+                str(values.get("provider") or "auto"),
+                str(values.get("api_base") or ""),
+                str(values.get("model") or ""),
+            )
+        )
+        self._manual_model.setAccessibleName("选中的模型 ID")
         self._manual_model.setPlaceholderText("连接后选择，或填写服务返回的模型名称")
         self._manual_model.textChanged.connect(self._sync_use_state)
         models.addWidget(self._manual_model)
@@ -428,9 +435,14 @@ class ModelPickerDialog(QDialog):
         provider_id = self._resolved_provider or self._current_provider_id()
         if provider_id == "auto":
             provider_id = detect_provider(self._api_base.text())
+        model_id = self._manual_model.text().strip()
         return {
             "provider": provider_id,
-            "model": self._manual_model.text().strip(),
+            "model": (
+                routing_model_name(provider_id, self._api_base.text(), model_id)
+                if model_id
+                else ""
+            ),
             "api_base": self._api_base.text().strip(),
             "api_key": self._api_key.text().strip(),
         }
@@ -549,7 +561,7 @@ class ModelPickerDialog(QDialog):
             if model.context_window:
                 metadata += f"  ·  {model.context_window // 1000}k context"
             item = QListWidgetItem(f"{model.display_name}\n{metadata}")
-            item.setData(Qt.ItemDataRole.UserRole, model.routing_model)
+            item.setData(Qt.ItemDataRole.UserRole, model.model_id)
             item.setData(Qt.ItemDataRole.UserRole + 1, asdict(model))
             item.setSizeHint(QSize(0, 58))
             self._model_list.addItem(item)
@@ -606,10 +618,6 @@ class ModelPickerDialog(QDialog):
             self._status.setText(str(exc))
             self._route.set_route("error", self._provider.currentText())
             return
-        provider_id = self._resolved_provider or self._current_provider_id()
-        if provider_id == "auto":
-            provider_id = detect_provider(self._api_base.text())
-        self._manual_model.setText(routing_model_name(provider_id, self._api_base.text(), model))
         self.accept()
 
     @staticmethod

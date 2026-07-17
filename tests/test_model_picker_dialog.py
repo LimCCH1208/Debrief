@@ -134,7 +134,7 @@ def test_model_picker_applies_live_catalog_and_filters_models(monkeypatch) -> No
             "provider": "自定义中转站",
             "nodes": ["complete", "complete", "complete"],
         }
-        assert dialog._manual_model.text() == "openai/gpt-5-mini"
+        assert dialog._manual_model.text() == "gpt-5-mini"
         assert dialog._model_list.wordWrap()
         assert dialog._model_list.textElideMode() == Qt.TextElideMode.ElideNone
         first_item = dialog._model_list.item(0)
@@ -148,7 +148,7 @@ def test_model_picker_applies_live_catalog_and_filters_models(monkeypatch) -> No
 
         dialog._model_list.setCurrentRow(1)
         app.processEvents()
-        assert dialog._manual_model.text() == "openai/claude-sonnet-4"
+        assert dialog._manual_model.text() == "claude-sonnet-4"
         assert dialog.selected_values() == {
             "provider": "relay",
             "model": "openai/claude-sonnet-4",
@@ -179,6 +179,7 @@ def test_model_picker_sets_official_endpoint_and_routes_manual_model(monkeypatch
     assert dialog.selected_values()["provider"] == "deepseek"
     assert dialog.selected_values()["api_base"] == "https://api.deepseek.com/v1"
     assert dialog.selected_values()["model"] == "deepseek/deepseek-v4-pro"
+    assert dialog._manual_model.text() == "deepseek-v4-pro"
 
 
 def test_model_picker_clears_cross_provider_credentials_and_model(monkeypatch) -> None:
@@ -199,6 +200,7 @@ def test_model_picker_clears_cross_provider_credentials_and_model(monkeypatch) -
 
     try:
         assert dialog._use.isEnabled()
+        assert dialog._manual_model.text() == "deepseek-v4-pro"
         openai_index = dialog._provider.findData("openai")
         dialog._provider.setCurrentIndex(openai_index)
         app.processEvents()

@@ -10,6 +10,7 @@ from debrief.core.model_catalog import (
     models_endpoint,
     model_display_name,
     parse_model_response,
+    provider_model_name,
     runtime_api_base,
     routing_model_name,
     validate_api_base,
@@ -115,6 +116,9 @@ def test_routes_official_and_relay_model_names() -> None:
     assert routing_model_name("deepseek", "", "deepseek-v4-pro") == "deepseek/deepseek-v4-pro"
     assert routing_model_name("openai", "", "gpt-5-mini") == "openai/gpt-5-mini"
     assert routing_model_name("relay", "", "anthropic/claude-opus-4-6") == "openai/anthropic/claude-opus-4-6"
+    assert provider_model_name("deepseek", "", "deepseek/deepseek-v4-pro") == "deepseek-v4-pro"
+    assert provider_model_name("auto", "https://api.deepseek.com/v1", "deepseek/deepseek-v4-pro") == "deepseek-v4-pro"
+    assert provider_model_name("relay", "", "openai/anthropic/claude-opus-4-6") == "anthropic/claude-opus-4-6"
     assert runtime_api_base("deepseek", "https://api.deepseek.com/v1") is None
     assert runtime_api_base("relay", "https://relay.example.com/v1") == "https://relay.example.com/v1"
     assert model_display_name("anthropic/claude-opus-4-6") == "Claude Opus 4.6"

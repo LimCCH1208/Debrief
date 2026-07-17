@@ -141,6 +141,16 @@ def routing_model_name(provider_id: str, api_base: str, model_id: str) -> str:
     return f"{prefix}/{raw}"
 
 
+def provider_model_name(provider_id: str, api_base: str, routing_model: str) -> str:
+    """Return the provider-native model ID shown in the picker."""
+    provider = resolve_provider(provider_id, api_base)
+    raw = (routing_model or "").strip()
+    prefix = f"{provider.model_prefix}/"
+    if raw.startswith(prefix):
+        return raw.removeprefix(prefix)
+    return raw
+
+
 def runtime_api_base(provider_id: str, api_base: str) -> str | None:
     """Let LiteLLM use its built-in endpoint for untouched official URLs."""
     provider = resolve_provider(provider_id, api_base)
