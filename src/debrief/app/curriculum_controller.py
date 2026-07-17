@@ -1153,23 +1153,81 @@ class CurriculumController:
 
     # ===================== 课程页 → 分屏切换 =====================
 
+    def _active_lesson_spec(self):
+        mw = self._mw
+        lesson_id = mw._current_lesson_id or getattr(
+            mw._curriculum_view, "_active_lesson_id", None
+        )
+        if not mw._curriculum:
+            return None
+        if not lesson_id:
+            from ..engine.gameful_learning import current_quest_brief
+
+            brief = current_quest_brief(
+                mw._curriculum.skeleton,
+                getattr(mw._curriculum_view, "_game_states", None),
+            )
+            lesson_id = brief.lesson_id if brief is not None else None
+        if not lesson_id:
+            return None
+        return next(
+            (item for item in mw._curriculum.skeleton if item.id == lesson_id),
+            None,
+        )
+
+    def _focus_curriculum_code_ref(self, spec, file_rel: str, line: int) -> bool:
+        """Focus one verified project-local ref without trusting model paths."""
+        mw = self._mw
+        if mw._project_root is None:
+            return False
+        from ..engine.project_scanner import is_safe_project_file
+
+        full = mw._project_root / str(file_rel or "").strip()
+        if not is_safe_project_file(mw._project_root, full):
+            return False
+        try:
+            focus_line = max(1, int(line or 1))
+        except (TypeError, ValueError):
+            focus_line = 1
+        if hasattr(mw, "_repair_ribbon"):
+            mw._repair_ribbon.set_course_return(spec.title if spec else "当前关卡")
+        mw._code_panel.open_file(full)
+        mw._code_panel._code.select_line(focus_line)
+        mw._status_label.setText(
+            f"已定位本关证据：{full.name} 第 {focus_line} 行"
+        )
+        return True
+
+    def focus_current_lesson_evidence(self) -> bool:
+        """Align the code route with the current quest's first valid evidence."""
+        spec = self._active_lesson_spec()
+        if spec is None:
+            return False
+        refs = list(getattr(spec, "user_code_refs", []) or [])
+        for ref in refs:
+            lines = list(getattr(ref, "lines", []) or [])
+            line = lines[0] if lines else 1
+            if self._focus_curriculum_code_ref(
+                spec,
+                str(getattr(ref, "file", "") or ""),
+                line,
+            ):
+                return True
+        if refs:
+            self._mw._status_label.setText(
+                "本关代码证据已移动或不在当前项目内，已保留项目代码索引。"
+            )
+        return False
+
     def on_curriculum_code_ref(self, file_rel: str, line: int) -> None:
         """课程页点了"项目里这一行" → 切到分屏视图 + code_panel 跳到那行."""
         mw = self._mw
-        lesson_id = mw._current_lesson_id or getattr(mw._curriculum_view, "_active_lesson_id", None)
-        spec = next(
-            (item for item in mw._curriculum.skeleton if item.id == lesson_id),
-            None,
-        ) if mw._curriculum and lesson_id else None
-        if hasattr(mw, "_repair_ribbon"):
-            mw._repair_ribbon.set_course_return(spec.title if spec else "当前关卡")
+        spec = self._active_lesson_spec()
         mw._show_split_view()
-        if mw._project_root is None:
-            return
-        full = mw._project_root / file_rel
-        if full.exists():
-            mw._code_panel.open_file(full)
-            mw._code_panel._code.select_line(line)
+        if not self._focus_curriculum_code_ref(spec, file_rel, line):
+            mw._status_label.setText(
+                "本关代码证据已移动或不在当前项目内，已保留项目代码索引。"
+            )
 
     def return_to_active_lesson(self) -> None:
         """Return from code evidence without rebuilding the active lesson surface."""

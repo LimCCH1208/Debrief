@@ -905,7 +905,11 @@ class MainWindow(QMainWindow):
         elif key == "curriculum":
             self._curriculum_ctrl.show_curriculum()
         elif key == "split":
-            self._show_split_view()
+            self._show_split_view(
+                prefer_curriculum_evidence=(
+                    self._stack.currentWidget() is self._curriculum_view
+                )
+            )
         elif key == "knowledge":
             self._show_knowledge_tree()
         elif key == "calendar":
@@ -1042,11 +1046,13 @@ class MainWindow(QMainWindow):
                 f"{agent_name} 本机扫描完成 · 未发现可复盘项目。"
             )
 
-    def _show_split_view(self) -> None:
+    def _show_split_view(self, *, prefer_curriculum_evidence: bool = False) -> None:
         if self._project_id is None:
             self._status_label.setText("尚未选择项目。代码证据页已打开，可回到「项目记忆」选择项目。")
         else:
             self._ensure_code_project()
+            if prefer_curriculum_evidence:
+                self._curriculum_ctrl.focus_current_lesson_evidence()
         self._show_page(self._split_view)
 
     def _ensure_code_project(self) -> None:

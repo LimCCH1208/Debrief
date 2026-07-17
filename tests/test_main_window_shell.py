@@ -1073,6 +1073,189 @@ def test_code_evidence_returns_to_the_same_active_course_quest(monkeypatch, tmp_
         db.close()
 
 
+def test_code_navigation_from_course_focuses_current_quest_evidence(
+    monkeypatch, tmp_path
+) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.data.config_store import ConfigManager
+    from debrief.data.db import DB
+    from debrief.engine.curriculum_planner import CodeRef, Curriculum, LessonSpec
+    from debrief.ui.main_window import MainWindow
+
+    monkeypatch.setattr(MainWindow, "_refresh_agents", lambda self: None)
+    app = QApplication.instance() or QApplication([])
+    project = tmp_path / "project"
+    proxy_script = project / "scripts" / "ensure_proxy.sh"
+    quest_evidence = (
+        project / ".codex-temp" / "crypto-factor-lab" / "adaptive_parameter_lab.mjs"
+    )
+    proxy_script.parent.mkdir(parents=True)
+    quest_evidence.parent.mkdir(parents=True)
+    proxy_script.write_text("#!/bin/sh\necho proxy\n", encoding="utf-8")
+    quest_evidence.write_text(
+        "import fs from 'node:fs';\n\nconst value = 1;\nconsole.log(value);\n",
+        encoding="utf-8",
+    )
+    db = DB(tmp_path / "debrief.sqlite3")
+    project_id = db.upsert_project(str(project), project.name)
+    window = MainWindow(ConfigManager(tmp_path / "config.json"), db)
+    spec = LessonSpec(
+        id="lesson-js-entry",
+        title="从 JavaScript 项目入口读懂执行顺序",
+        status="current",
+        user_code_refs=[
+            CodeRef(
+                file=".codex-temp/crypto-factor-lab/adaptive_parameter_lab.mjs",
+                lines=[4],
+            )
+        ],
+    )
+    curriculum = Curriculum(
+        project_id=project_id,
+        project_path=str(project),
+        generated_at="2026-07-17T00:00:00",
+        skeleton=[spec],
+    )
+    window._project_id = project_id
+    window._project_root = project
+    window._curriculum = curriculum
+    window._curriculum_view.set_curriculum(curriculum)
+    window._repair_ribbon.set_project(project, 1)
+    window._show_page(window._curriculum_view, duration_ms=0)
+    window.show()
+    app.processEvents()
+
+    try:
+        window._on_navigation_selected("split")
+        app.processEvents()
+
+        assert window._stack.currentWidget() is window._split_view
+        assert window._code_panel.current_file_rel() == (
+            ".codex-temp/crypto-factor-lab/adaptive_parameter_lab.mjs"
+        )
+        assert window._code_panel._code.current_line_number() == 4
+        assert window._repair_ribbon.has_course_return()
+        assert window._status_label.text() == (
+            "已定位本关证据：adaptive_parameter_lab.mjs 第 4 行"
+        )
+    finally:
+        window.close()
+        db.close()
+
+
+def test_code_navigation_rejects_quest_evidence_outside_project(
+    monkeypatch, tmp_path
+) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.data.config_store import ConfigManager
+    from debrief.data.db import DB
+    from debrief.engine.curriculum_planner import CodeRef, Curriculum, LessonSpec
+    from debrief.ui.main_window import MainWindow
+
+    monkeypatch.setattr(MainWindow, "_refresh_agents", lambda self: None)
+    app = QApplication.instance() or QApplication([])
+    project = tmp_path / "project"
+    project.mkdir()
+    (project / "main.py").write_text("value = 1\n", encoding="utf-8")
+    (tmp_path / "outside.py").write_text("secret = True\n", encoding="utf-8")
+    db = DB(tmp_path / "debrief.sqlite3")
+    project_id = db.upsert_project(str(project), project.name)
+    window = MainWindow(ConfigManager(tmp_path / "config.json"), db)
+    spec = LessonSpec(
+        id="lesson-outside",
+        title="项目边界",
+        status="current",
+        user_code_refs=[CodeRef(file="../outside.py", lines=[1])],
+    )
+    curriculum = Curriculum(
+        project_id=project_id,
+        project_path=str(project),
+        generated_at="2026-07-17T00:00:00",
+        skeleton=[spec],
+    )
+    window._project_id = project_id
+    window._project_root = project
+    window._curriculum = curriculum
+    window._current_lesson_id = spec.id
+    window._curriculum_view.set_curriculum(curriculum)
+    window._repair_ribbon.set_project(project, 1)
+    window._show_page(window._curriculum_view, duration_ms=0)
+    window.show()
+    app.processEvents()
+
+    try:
+        window._on_navigation_selected("split")
+        app.processEvents()
+
+        assert window._code_panel.current_file_rel() == "main.py"
+        assert not window._repair_ribbon.has_course_return()
+        assert "不在当前项目内" in window._status_label.text()
+    finally:
+        window.close()
+        db.close()
+
+
+def test_code_navigation_tolerates_invalid_cached_evidence_line(
+    monkeypatch, tmp_path
+) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.data.config_store import ConfigManager
+    from debrief.data.db import DB
+    from debrief.engine.curriculum_planner import CodeRef, Curriculum, LessonSpec
+    from debrief.ui.main_window import MainWindow
+
+    monkeypatch.setattr(MainWindow, "_refresh_agents", lambda self: None)
+    app = QApplication.instance() or QApplication([])
+    project = tmp_path / "project"
+    project.mkdir()
+    evidence = project / "entry.js"
+    evidence.write_text("console.log('ready');\n", encoding="utf-8")
+    db = DB(tmp_path / "debrief.sqlite3")
+    project_id = db.upsert_project(str(project), project.name)
+    window = MainWindow(ConfigManager(tmp_path / "config.json"), db)
+    spec = LessonSpec(
+        id="lesson-invalid-line",
+        title="入口证据",
+        status="current",
+        user_code_refs=[CodeRef(file="entry.js", lines=["not-a-line"])],
+    )
+    curriculum = Curriculum(
+        project_id=project_id,
+        project_path=str(project),
+        generated_at="2026-07-17T00:00:00",
+        skeleton=[spec],
+    )
+    window._project_id = project_id
+    window._project_root = project
+    window._curriculum = curriculum
+    window._current_lesson_id = spec.id
+    window._curriculum_view.set_curriculum(curriculum)
+    window._repair_ribbon.set_project(project, 1)
+    window._show_page(window._curriculum_view, duration_ms=0)
+    window.show()
+    app.processEvents()
+
+    try:
+        window._on_navigation_selected("split")
+        app.processEvents()
+
+        assert window._code_panel.current_file_rel() == "entry.js"
+        assert window._code_panel._code.current_line_number() == 1
+        assert window._status_label.text() == "已定位本关证据：entry.js 第 1 行"
+    finally:
+        window.close()
+        db.close()
+
+
 def test_knowledge_concept_action_opens_exact_project_evidence(monkeypatch, tmp_path) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     monkeypatch.setenv("DEBRIEF_REDUCE_MOTION", "1")

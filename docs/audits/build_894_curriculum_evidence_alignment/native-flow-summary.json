@@ -1,0 +1,16 @@
+{
+  "app": "/Applications/debrief.app",
+  "architecture": "arm64",
+  "build": "894",
+  "agent": "Codex",
+  "project": "quant-New-project-2",
+  "course_quest_count": 13,
+  "current_quest": "从 JavaScript 项目入口读懂执行顺序",
+  "quest_opened_before_code_route": false,
+  "opened_evidence": ".codex-temp/crypto-factor-lab/scripts/adaptive_parameter_lab.mjs",
+  "opened_line": 172,
+  "unexpected_previous_evidence_absent": "scripts/ensure_clash_global_proxy_20260703.sh",
+  "course_return_command_visible": true,
+  "returned_to_same_course_map": true,
+  "normal_quit": true
+}
