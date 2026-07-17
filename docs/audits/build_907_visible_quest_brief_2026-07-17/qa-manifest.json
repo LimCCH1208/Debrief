@@ -1,0 +1,18 @@
+{
+  "product": "debrief",
+  "version": "0.1.0",
+  "build": "907",
+  "arch": "arm64",
+  "bundle_id": "ai.debrief.app",
+  "signature": "ad-hoc",
+  "notarized": false,
+  "installed_launches": 3,
+  "installed_data_preserved": true,
+  "installed_database_preserved": true,
+  "idle_power_gate": true,
+  "idle_power_report": "debrief-0.1.0-907-arm64-local-qa.dmg.idle-power.json",
+  "native_crash_gate": true,
+  "native_crash_processes": ["debrief", "debrief-exercise-worker"],
+  "native_crash_report": "debrief-0.1.0-907-arm64-local-qa.dmg.native-crash-gate.json",
+  "sha256": "0ad6c219453211ebf2ee76b901aa9447005c5e3abf50f24b558f1d582549fbfe"
+}

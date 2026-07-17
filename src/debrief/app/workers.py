@@ -38,6 +38,9 @@ class AgentScanWorker(QThread):
         self._icons = dict(icons) if icons is not None else None
         self.project_indexes: dict[str, dict] = {}
 
+    def request_stop(self) -> None:
+        self.requestInterruption()
+
     def run(self) -> None:
         try:
             started = time.monotonic()
@@ -48,7 +51,10 @@ class AgentScanWorker(QThread):
             )
             if self.isInterruptionRequested():
                 return
-            agents = agent_discovery.discover_all(icons)
+            agents = agent_discovery.discover_all(
+                icons,
+                cancelled=self.isInterruptionRequested,
+            )
             discovered_at = time.monotonic()
             if self.isInterruptionRequested():
                 return

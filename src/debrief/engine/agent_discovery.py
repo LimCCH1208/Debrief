@@ -23,7 +23,7 @@ import tempfile
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
-from typing import Iterable
+from typing import Callable, Iterable
 
 from loguru import logger
 
@@ -675,12 +675,19 @@ def _is_within_any_root(path: Path, roots: list[Path]) -> bool:
     return False
 
 
-def _scan_generic_profile_projects(profile: AgentProfile, max_files: int = 260) -> tuple[dict[str, float], bool]:
+def _scan_generic_profile_projects(
+    profile: AgentProfile,
+    max_files: int = 260,
+    *,
+    cancelled: Callable[[], bool] | None = None,
+) -> tuple[dict[str, float], bool]:
     project_mtimes: dict[str, float] = {}
     saw_root = False
     profile_roots = _profile_memory_roots(profile)
     memory_roots = [root for root, _configured in profile_roots if root.exists()]
     for root, configured in profile_roots:
+        if cancelled and cancelled():
+            break
         if not root.exists():
             continue
         saw_root = True
@@ -689,10 +696,12 @@ def _scan_generic_profile_projects(profile: AgentProfile, max_files: int = 260) 
             if direct is not None and _is_discoverable_user_project(direct):
                 project_mtimes[str(direct)] = max(project_mtimes.get(str(direct), 0.0), _mtime_float(root))
         for file_path in _iter_memory_files(root, max_files=max_files):
+            if cancelled and cancelled():
+                break
             try:
                 with file_path.open("r", encoding="utf-8", errors="replace") as fh:
                     for line_no, line in enumerate(fh):
-                        if line_no > 280:
+                        if line_no > 280 or (cancelled and cancelled()):
                             break
                         for candidate in _iter_path_candidates_from_text(line):
                             project = _generic_project_for_path(candidate)
@@ -711,14 +720,24 @@ def _scan_generic_profile_projects(profile: AgentProfile, max_files: int = 260) 
     return project_mtimes, saw_root
 
 
-def discover_generic_agent(profile: AgentProfile, icon: Path | None = None, max_files: int = 260) -> AgentInfo | None:
+def discover_generic_agent(
+    profile: AgentProfile,
+    icon: Path | None = None,
+    max_files: int = 260,
+    *,
+    cancelled: Callable[[], bool] | None = None,
+) -> AgentInfo | None:
     """Best-effort project discovery for AI tools without a dedicated parser.
 
     A profile joins the source selector only when a matching local trace root
     exists and yields project evidence, or when an env-configured root points
     directly at a valid project.
     """
-    project_mtimes, saw_root = _scan_generic_profile_projects(profile, max_files=max_files)
+    project_mtimes, saw_root = _scan_generic_profile_projects(
+        profile,
+        max_files=max_files,
+        cancelled=cancelled,
+    )
     if not project_mtimes and not saw_root:
         return None
     info = AgentInfo(id=profile.id, name=profile.name, icon_path=icon)
@@ -1182,7 +1201,11 @@ def _configured_extra_profiles() -> list[AgentProfile]:
 # 主入口
 # ============================================================
 
-def discover_all(icons: dict[str, Path] | None = None) -> list[AgentInfo]:
+def discover_all(
+    icons: dict[str, Path] | None = None,
+    *,
+    cancelled: Callable[[], bool] | None = None,
+) -> list[AgentInfo]:
     icons = icons or {}
     out: list[AgentInfo] = []
     dedicated_ids: set[str] = set()
@@ -1193,6 +1216,8 @@ def discover_all(icons: dict[str, Path] | None = None) -> list[AgentInfo]:
         (discover_vscode, "vscode"),
         (discover_codex, "codex"),
     ]:
+        if cancelled and cancelled():
+            return out
         dedicated_ids.add(aid)
         try:
             out.append(fn(icons.get(aid)))
@@ -1211,8 +1236,14 @@ def discover_all(icons: dict[str, Path] | None = None) -> list[AgentInfo]:
         profile for profile in _configured_extra_profiles() if profile.id not in dedicated_ids and profile.id not in seen
     )
     for profile in generic_profiles:
+        if cancelled and cancelled():
+            break
         try:
-            info = discover_generic_agent(profile, icons.get(profile.id))
+            info = discover_generic_agent(
+                profile,
+                icons.get(profile.id),
+                cancelled=cancelled,
+            )
         except Exception:
             logger.exception("discover generic {} 失败", profile.id)
             continue

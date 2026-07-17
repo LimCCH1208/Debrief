@@ -13,7 +13,7 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import (
     QFrame, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QPushButton,
-    QScrollArea, QSizePolicy, QSplitter, QStackedWidget, QVBoxLayout, QWidget,
+    QScrollArea, QSizePolicy, QSplitter, QStackedWidget, QStyle, QVBoxLayout, QWidget,
 )
 
 from ..engine.curriculum_planner import Curriculum, LessonSpec
@@ -1757,6 +1757,145 @@ class _QuestMapNode(QPushButton):
             painter.drawRect(QRectF(self.rect()).adjusted(1, 1, -1, -1))
         painter.end()
 
+
+class _QuestLaunchDock(QFrame):
+    """Keep the one actionable quest visible on the course map."""
+
+    lesson_requested = Signal(str)
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._brief = None
+        self._phase = 0.0
+        self.setMinimumHeight(116)
+        self.setMaximumHeight(116)
+        self.setAccessibleName("当前关卡")
+        self.setStyleSheet("background: transparent; border: none;")
+
+        left = QVBoxLayout()
+        left.setContentsMargins(0, 0, 0, 0)
+        left.setSpacing(2)
+        self._eyebrow = QLabel("NEXT MISSION")
+        self._eyebrow.setFont(_mono_font(9, QFont.Weight.DemiBold))
+        self._title = QLabel("")
+        self._title.setFont(_ui_font(20, QFont.Weight.Bold))
+        self._title.setWordWrap(True)
+        self._goal = QLabel("")
+        self._goal.setFont(_ui_font(12, QFont.Weight.DemiBold))
+        self._goal.setWordWrap(True)
+        self._meta = QLabel("")
+        self._meta.setFont(_mono_font(9))
+        for label in (self._eyebrow, self._title, self._goal, self._meta):
+            label.setStyleSheet("background: transparent; border: none;")
+        left.addWidget(self._eyebrow)
+        left.addWidget(self._title)
+        left.addWidget(self._goal)
+        left.addWidget(self._meta)
+
+        self._start_button = QPushButton("开始关卡")
+        self._start_button.setIcon(
+            self.style().standardIcon(QStyle.StandardPixmap.SP_MediaPlay)
+        )
+        self._start_button.setFixedSize(158, 44)
+        self._start_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._start_button.setAccessibleName("开始当前关卡")
+        self._start_button.clicked.connect(self._request_lesson)
+
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(24, 14, 18, 14)
+        layout.setSpacing(24)
+        layout.addLayout(left, 1)
+        layout.addWidget(self._start_button, 0, Qt.AlignmentFlag.AlignVCenter)
+        self.hide()
+
+    def set_brief(self, brief) -> None:
+        self._brief = brief
+        if brief is None:
+            self.hide()
+            return
+        primary, secondary, _highlight = _quest_chapter_palette(brief.part)
+        self._eyebrow.setText(f"NEXT MISSION  {brief.position:02d}/{brief.total:02d}")
+        self._eyebrow.setStyleSheet(
+            f"color: {primary}; background: transparent; border: none;"
+        )
+        self._title.setText(brief.title)
+        self._title.setStyleSheet(
+            f"color: {theme.FG}; background: transparent; border: none;"
+        )
+        self._goal.setText(f"这一关只完成一件事：{brief.micro_goal}")
+        self._goal.setStyleSheet(
+            "color: rgba(226,235,239,205); background: transparent; border: none;"
+        )
+        concept = " / ".join(brief.concepts[:2]) or "项目行为"
+        self._meta.setText(
+            f"PART {brief.part:02d}  ·  {brief.estimated_minutes} MIN  ·  "
+            f"{brief.evidence_count} EVIDENCE  ·  {concept}"
+        )
+        self._meta.setStyleSheet(
+            "color: rgba(188,202,208,150); background: transparent; border: none;"
+        )
+        self._start_button.setText(brief.action_label)
+        self._start_button.setAccessibleName(brief.action_label)
+        self._start_button.setStyleSheet(
+            f"QPushButton {{ color: #F7FBFD; background-color: {secondary}; "
+            f"border: 1px solid {primary}; padding: 8px 14px; "
+            "font-size: 13px; font-weight: 700; text-align: center; }"
+            f"QPushButton:hover {{ background-color: {primary}; color: #071014; }}"
+            f"QPushButton:focus {{ border: 1px solid {theme.FOCUS_RING}; }}"
+        )
+        self.setAccessibleDescription(
+            f"第 {brief.position} / {brief.total} 关；{brief.title}；"
+            f"当前目标：{brief.micro_goal}；预计 {brief.estimated_minutes} 分钟；"
+            f"{brief.evidence_count} 处项目证据；核心概念：{concept}"
+        )
+        self.show()
+        self.raise_()
+        self.update()
+
+    def set_visual_phase(self, phase: float) -> None:
+        next_phase = float(phase or 0.0) % 1.0
+        if abs(next_phase - self._phase) < 0.001:
+            return
+        self._phase = next_phase
+        self.update()
+
+    def _request_lesson(self) -> None:
+        if self._brief is not None:
+            self.lesson_requested.emit(self._brief.lesson_id)
+
+    def uses_single_next_action(self) -> bool:
+        return True
+
+    def uses_persisted_quest_brief(self) -> bool:
+        return True
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        part = int(getattr(self._brief, "part", 1) or 1)
+        primary, secondary, highlight = _quest_chapter_palette(part)
+        pulse = 0.0 if theme.reduce_motion_enabled() else (
+            math.sin(self._phase * math.tau) + 1.0
+        ) * 0.5
+        field = QLinearGradient(rect.topLeft(), rect.topRight())
+        field.setColorAt(0.0, _tone(primary, 30 + int(pulse * 8)))
+        field.setColorAt(0.38, QColor(7, 15, 19, 226))
+        field.setColorAt(0.72, _tone(secondary, 26 + int(pulse * 6)))
+        field.setColorAt(1.0, _tone(highlight, 12))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QBrush(field))
+        painter.drawRect(rect)
+        painter.setPen(QPen(_tone(primary, 116), 0.9))
+        painter.drawLine(rect.topLeft(), rect.topRight())
+        painter.setPen(QPen(_tone(secondary, 82), 0.8))
+        painter.drawLine(rect.bottomLeft(), rect.bottomRight())
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(_tone(highlight, 176 + int(pulse * 48)))
+        painter.drawRect(QRectF(rect.left(), rect.top(), 3.0, rect.height()))
+        painter.end()
+
+
 class _CourseQuestMap(QWidget):
     """A scrollable course route: one clear path, large nodes, restrained motion."""
 
@@ -1773,6 +1912,8 @@ class _CourseQuestMap(QWidget):
         self.setMinimumWidth(860)
         self.setAccessibleName("课程闯关主路线")
         self.setStyleSheet("background: transparent; border: none;")
+        self._launch_dock = _QuestLaunchDock(self)
+        self._launch_dock.lesson_requested.connect(self.lesson_clicked)
 
     def set_lessons(self, lessons: list[LessonSpec]) -> None:
         for node in self._nodes.values():
@@ -1787,7 +1928,8 @@ class _CourseQuestMap(QWidget):
                 node.set_game_state(str(state.get("state") or "available"))
             node.show()
             self._nodes[spec.id] = node
-        self.setMinimumHeight(max(700, 250 + len(self._lessons) * 190))
+        self.setMinimumHeight(max(820, 390 + len(self._lessons) * 190))
+        self._sync_launch_dock()
         self._layout_nodes()
         self.update()
 
@@ -1797,6 +1939,7 @@ class _CourseQuestMap(QWidget):
             row = self._states.get(lesson_id)
             if row:
                 node.set_game_state(str(row.get("state") or "available"))
+        self._sync_launch_dock()
         self.update()
 
     def set_active_lesson(self, lesson_id: str | None) -> None:
@@ -1817,6 +1960,7 @@ class _CourseQuestMap(QWidget):
         self._phase = float(phase or 0.0) % 1.0
         for node in self._nodes.values():
             node.set_visual_phase(self._phase)
+        self._launch_dock.set_visual_phase(self._phase)
         self.update()
 
     def uses_gameplay_contrast_layer(self) -> bool:
@@ -1834,11 +1978,15 @@ class _CourseQuestMap(QWidget):
 
     def _layout_nodes(self) -> None:
         width = max(self.width(), self.minimumWidth())
+        self._launch_dock.setGeometry(54, 126, max(520, width - 108), 116)
         left = max(70, int(width * 0.13))
         right = min(width - 454, int(width * 0.57))
         for index, node in enumerate(self._nodes.values()):
             x = left if index % 2 == 0 else right
-            node.move(max(24, x), 170 + index * 190)
+            node.move(max(24, x), 320 + index * 190)
+
+    def _sync_launch_dock(self) -> None:
+        self._launch_dock.set_brief(current_quest_brief(self._lessons, self._states))
 
     def paintEvent(self, event):  # noqa: N802 - Qt override
         painter = QPainter(self)
@@ -1854,7 +2002,7 @@ class _CourseQuestMap(QWidget):
         nodes = list(self._nodes.values())
         for index, node in enumerate(nodes):
             primary, secondary, highlight = _quest_chapter_palette(node.spec.part)
-            zone_top = max(128.0, node.y() - 46.0)
+            zone_top = max(276.0, node.y() - 46.0)
             zone = QRectF(0.0, zone_top, rect.width(), 226.0)
             field = QLinearGradient(
                 QPointF(zone.left(), zone.center().y()),
@@ -1885,19 +2033,19 @@ class _CourseQuestMap(QWidget):
                 painter.setPen(QPen(_tone(primary, 17 - contour_index * 3), 0.55))
                 painter.drawPath(contour)
 
-        header_field = QLinearGradient(QPointF(0, 0), QPointF(rect.width(), 164))
+        header_field = QLinearGradient(QPointF(0, 0), QPointF(rect.width(), 270))
         header_field.setColorAt(0.0, QColor(16, 31, 39, 232))
         header_field.setColorAt(0.54, QColor(8, 15, 19, 216))
         header_field.setColorAt(1.0, QColor(20, 13, 27, 188))
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QBrush(header_field))
-        painter.drawRect(QRectF(0, 0, rect.width(), 144))
+        painter.drawRect(QRectF(0, 0, rect.width(), 270))
 
         _draw_pixel_text(painter, QPointF(54, 43), "PROJECT ROUTE", scale=2, color=QColor(232, 242, 246, 220))
         painter.setFont(_ui_font(13))
         painter.setPen(QColor(210, 221, 226, 190))
         painter.drawText(
-            QRectF(54, 78, rect.width() - 108, 44),
+            QRectF(54, 78, max(260.0, rect.width() - 500.0), 38),
             Qt.TextWordWrap,
             "让真实代码推动路线。先预测，再验证；错误只会打开更小的修复任务。",
         )

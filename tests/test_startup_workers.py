@@ -50,7 +50,11 @@ def test_agent_scan_worker_reuses_cached_icons(monkeypatch) -> None:
         return {"claude": "/tmp/claude.png"}
 
     monkeypatch.setattr(workers.agent_icons, "ensure_all_icons", fake_icons)
-    monkeypatch.setattr(workers.agent_discovery, "discover_all", lambda icons: expected)
+    monkeypatch.setattr(
+        workers.agent_discovery,
+        "discover_all",
+        lambda icons, **_kwargs: expected,
+    )
     monkeypatch.setattr(workers.project_namer, "prepare_local_project_indexes", lambda paths: {})
 
     completed = []
@@ -81,7 +85,11 @@ def test_agent_scan_worker_prepares_project_indexes_before_emit(monkeypatch) -> 
     prepared: list[list[str]] = []
 
     monkeypatch.setattr(workers.agent_icons, "ensure_all_icons", lambda *, force: {})
-    monkeypatch.setattr(workers.agent_discovery, "discover_all", lambda icons: agents)
+    monkeypatch.setattr(
+        workers.agent_discovery,
+        "discover_all",
+        lambda icons, **_kwargs: agents,
+    )
     monkeypatch.setattr(
         workers.project_namer,
         "prepare_local_project_indexes",
@@ -109,13 +117,48 @@ def test_agent_scan_worker_reuses_prepared_icons_without_pillow_work(monkeypatch
             AssertionError("prepared icons must bypass worker image generation")
         ),
     )
-    monkeypatch.setattr(workers.agent_discovery, "discover_all", lambda icons: [])
+    monkeypatch.setattr(
+        workers.agent_discovery,
+        "discover_all",
+        lambda icons, **_kwargs: [],
+    )
     monkeypatch.setattr(workers.project_namer, "prepare_local_project_indexes", lambda paths: {})
 
     worker = workers.AgentScanWorker(icons=prepared_icons)
     worker.run()
 
     assert worker.project_indexes == {}
+
+
+def test_agent_scan_worker_stops_inside_discovery(monkeypatch) -> None:
+    from debrief.app import workers
+
+    entered_scan = False
+
+    def wait_for_stop(_icons, *, cancelled):
+        nonlocal entered_scan
+        entered_scan = True
+        while not cancelled():
+            time.sleep(0.001)
+        return []
+
+    monkeypatch.setattr(workers.agent_discovery, "discover_all", wait_for_stop)
+    monkeypatch.setattr(
+        workers.project_namer,
+        "prepare_local_project_indexes",
+        lambda _paths: (_ for _ in ()).throw(
+            AssertionError("cancelled discovery must not build project indexes")
+        ),
+    )
+
+    worker = workers.AgentScanWorker(icons={})
+    worker.start()
+    assert _wait_until(lambda: entered_scan)
+
+    worker.request_stop()
+
+    assert worker.wait(1000)
+    assert not worker.isRunning()
 
 
 def test_agent_discovery_does_not_start_model_backed_tagline_generation() -> None:

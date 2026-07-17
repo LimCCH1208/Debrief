@@ -147,7 +147,10 @@ def test_course_map_uses_state_bound_gameplay_contrast(monkeypatch) -> None:
         assert view._quest_map.uses_gameplay_contrast_layer()
         assert view._quest_map.uses_event_bound_world_state()
         assert view._quest_map.uses_low_power_chapter_fields()
+        assert view._quest_map._launch_dock.uses_single_next_action()
+        assert view._quest_map._launch_dock.uses_persisted_quest_brief()
         assert view._quest_map.minimumWidth() >= 860
+        assert view._quest_map._launch_dock.height() == 116
         available = view._quest_map._nodes["l2"]
         locked = view._quest_map._nodes["l3"]
         assert available.uses_chapter_world_palette()
@@ -222,7 +225,16 @@ def test_course_map_brief_starts_the_persisted_current_quest(monkeypatch) -> Non
     }
     assert "核心概念: main / call graph / import" in brief.accessibleDescription()
 
-    brief._start_button.click()
+    launch = view._quest_map._launch_dock
+    assert not launch.isHidden()
+    assert launch._eyebrow.text() == "NEXT MISSION  02/03"
+    assert launch._title.text() == "从项目入口理解调用路径"
+    assert launch._goal.text() == "这一关只完成一件事：范围已经缩小"
+    assert launch._start_button.text() == "继续第 2 关"
+    assert "1 EVIDENCE" in launch._meta.text()
+    assert "范围已经缩小" in launch.accessibleDescription()
+
+    launch._start_button.click()
     assert opened == ["l2"]
     assert view._active_lesson_id == "l2"
     view.close()
