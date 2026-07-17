@@ -16,7 +16,6 @@ def run_packaged_product_flow_smoke() -> int:
     from ..engine.agent_discovery import AgentInfo, AgentProject
     from ..engine.curriculum_planner import CodeRef, Exercise, LessonDetail
     from . import main_window as main_window_module
-    from .agent_discovery_view import AgentDiscoveryView
     from .lesson_page import _CodeRefBar
     from .main_window import MainWindow
 
@@ -66,44 +65,18 @@ def run_packaged_product_flow_smoke() -> int:
             os.environ["DEBRIEF_DATA_DIR"] = str(data_dir)
             os.environ["DEBRIEF_REDUCE_MOTION"] = "1"
 
-            selected_projects: list[str] = []
             project_record = AgentProject(
                 path=str(project),
                 name="async-lab",
                 last_active="2026-07-16T12:00:00",
             )
-            agent_view = AgentDiscoveryView()
-            agent_view.project_selected.connect(selected_projects.append)
-            agent_view.set_agents([
-                AgentInfo(id="codex", name="Codex", icon_path=None, projects=[project_record])
-            ])
-            agent_view._project_indexes[str(project)] = {
+            project_index = {
                 "title": "async-lab",
                 "tagline": "异步项目复盘课程",
                 "detail": "从真实代码证据生成课程闯关路线。",
                 "cues": ["异步入口", "等待链路", "返回值"],
                 "tech": ["Python", "asyncio"],
             }
-            agent_view.open_agent("codex")
-            app.processEvents()
-            if agent_view.is_showing_overview():
-                raise RuntimeError("agent source did not open its project-memory detail")
-            start_course = next(
-                (
-                    button
-                    for button in agent_view.findChildren(QToolButton)
-                    if button.accessibleName() == "开始当前项目课程"
-                ),
-                None,
-            )
-            if start_course is None or not start_course.isEnabled():
-                raise RuntimeError("agent project is missing its course entry action")
-            start_course.click()
-            app.processEvents()
-            if selected_projects != [str(project)]:
-                raise RuntimeError("agent course entry did not emit the selected project")
-            agent_view.close()
-
             database = DB(data_dir / "debrief.db")
             config = ConfigManager(data_dir / "config.json", secret_store=None)
             project_id = database.upsert_project(str(project), project.name)
@@ -120,25 +93,108 @@ def run_packaged_product_flow_smoke() -> int:
             original_model_picker = main_window_module.ModelPickerDialog
             MainWindow._refresh_agents = lambda self: None
             main_window_module.ModelPickerDialog = _SmokeModelPicker
+            first_window = None
+            first_database = None
             window = None
             try:
+                first_database = DB(data_dir / "first-run.db")
+                first_window = MainWindow(
+                    ConfigManager(data_dir / "first-run-config.json", secret_store=None),
+                    first_database,
+                )
+                first_window.resize(1280, 820)
+                first_window.show()
+                app.processEvents()
+                if first_window._stack.currentWidget() is not first_window._agent_page:
+                    raise RuntimeError("first launch did not start on Agent project memory")
+                if first_window._app_nav._current_key != "agent":
+                    raise RuntimeError("first launch navigation did not select project memory")
+                if first_window._shell_commands._reimport_btn.isEnabled():
+                    raise RuntimeError("first launch enabled rescan before a project existed")
+                if any(
+                    first_window._app_nav._buttons[key].isEnabled()
+                    for key in ("curriculum", "split", "knowledge", "calendar")
+                ):
+                    raise RuntimeError("first launch enabled project routes without a project")
+
+                first_window._agent_view.set_agents([
+                    AgentInfo(
+                        id="gemini_cli",
+                        name="Gemini CLI",
+                        icon_path=None,
+                        projects=[],
+                    )
+                ])
+                first_window._agent_view.open_agent("gemini_cli")
+                app.processEvents()
+                empty_state = first_window._agent_view._empty_state
+                if empty_state._title.text() != "未发现 Gemini CLI 项目记忆":
+                    raise RuntimeError("empty Agent did not identify the missing project source")
+                if "配置、会话记录和备份日志" not in empty_state._body.text():
+                    raise RuntimeError("empty Agent did not explain what the local scan checked")
+                if empty_state._detail.text() != "本机扫描完成 · 0 个项目 · 0 条可导入路线":
+                    raise RuntimeError("empty Agent did not expose a truthful zero-result summary")
+                if "未发现可复盘项目" not in first_window._status_label.text():
+                    raise RuntimeError("empty Agent did not announce its zero-project status")
+                first_window._on_navigation_selected("split")
+                app.processEvents()
+                if first_window._stack.currentWidget() is not first_window._agent_page:
+                    raise RuntimeError("project route guard left the first-run Agent page")
+                if "先在项目记忆中选择" not in first_window._status_label.text():
+                    raise RuntimeError("project route guard did not explain the required next step")
+                first_window.close()
+                app.processEvents()
+                if first_window.isVisible():
+                    raise RuntimeError("first-run window did not close cleanly")
+                first_database.close()
+                first_database = None
+
                 window = MainWindow(config, database)
             except BaseException:
+                main_window_module.ModelPickerDialog = original_model_picker
+                if first_window is not None:
+                    first_window.close()
+                    app.processEvents()
+                if first_database is not None:
+                    first_database.close()
                 database.close()
                 raise
             finally:
                 MainWindow._refresh_agents = original_refresh
             try:
-                window._project_root = project
-                window._project_id = project_id
-                window._concepts = database.list_concepts(project_id)
-                window._repair_ribbon.set_project(project, len(window._concepts))
-                window._curriculum = None
-                window._curriculum_ctrl.show_curriculum()
-                window._sync_navigation_for_widget(window._agent_page)
                 window.resize(1280, 820)
                 window.show()
+                window._agent_view.set_agents(
+                    [
+                        AgentInfo(
+                            id="codex",
+                            name="Codex",
+                            icon_path=None,
+                            projects=[project_record],
+                        )
+                    ],
+                    project_indexes={str(project): project_index},
+                )
+                window._agent_view.open_agent("codex")
                 app.processEvents()
+                start_course = next(
+                    (
+                        button
+                        for button in window._agent_view.findChildren(QToolButton)
+                        if button.accessibleName() == "开始当前项目课程"
+                    ),
+                    None,
+                )
+                if start_course is None or not start_course.isEnabled():
+                    raise RuntimeError("Agent project is missing its course entry action")
+                start_course.click()
+                app.processEvents()
+                if window._project_id != project_id or window._project_root != project:
+                    raise RuntimeError("Agent course entry did not restore the selected project")
+                if window._stack.currentWidget() is not window._curriculum_view:
+                    raise RuntimeError("Agent course entry did not open the course map")
+                if "本地索引恢复" not in window._status_label.text():
+                    raise RuntimeError("Agent course entry did not report local index recovery")
 
                 if window._curriculum is None or window._curriculum.outline_source != "local":
                     raise RuntimeError("unconfigured project did not expose its local course map")
