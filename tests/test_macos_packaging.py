@@ -75,6 +75,12 @@ def test_macos_build_smoke_launches_the_frozen_bundle() -> None:
     assert 'dist/debrief.app/Contents/MacOS/debrief"' in build_script
     assert 'os.environ.get("DEBRIEF_SMOKE_EXIT_MS", "0")' in entrypoint
     assert "QTimer.singleShot(smoke_exit_ms, app.quit)" in entrypoint
+    assert '"--runtime-budget-report"' in entrypoint
+    assert '"application_state_start"' in entrypoint
+    assert '"foreground_motion_forced"' in entrypoint
+    assert '"cpu_percent_one_core"' in entrypoint
+    assert '"--qa-data-dir" in sys.argv' in launcher
+    assert 'os.environ["DEBRIEF_USE_KEYCHAIN"] = "0"' in launcher
     assert "win.import_project(target)" in entrypoint
     assert "win._import_project(target)" not in entrypoint
     assert 'sys.argv[1] == "--exercise-sandbox-smoke"' in launcher
@@ -95,6 +101,7 @@ def test_macos_build_smoke_launches_the_frozen_bundle() -> None:
 
 def test_qa_package_runs_quest_flow_smoke_from_mounted_dmg() -> None:
     source = Path("scripts/package-mac-qa.sh").read_text(encoding="utf-8")
+    idle_gate = Path("scripts/check-mac-app-idle.py").read_text(encoding="utf-8")
 
     assert '"$MOUNT_DIR/debrief.app/Contents/MacOS/debrief" --quest-flow-smoke' in source
     assert 'fail "mounted DMG quest flow smoke failed"' in source
@@ -103,6 +110,14 @@ def test_qa_package_runs_quest_flow_smoke_from_mounted_dmg() -> None:
     assert 'scripts/run-live-model-flow-smoke.sh "$MOUNT_DIR/debrief.app/Contents/MacOS/debrief"' in source
     assert 'fail "mounted DMG live model flow smoke failed"' in source
     assert source.count("DEBRIEF_USE_KEYCHAIN=0") >= 3
+    assert "check-mac-app-idle.py" in source
+    assert 'fail "installed app exceeded the idle power budget"' in source
+    assert '"idle_power_gate": true' in source
+    assert '"--runtime-budget-report"' in idle_gate
+    assert '"--qa-data-dir"' in idle_gate
+    assert '"native-foreground-motion-idle"' in idle_gate
+    assert 'str(executable)' in idle_gate
+    assert '"open", "-n", "-W"' not in idle_gate
 
 
 def test_macos_build_refuses_to_replace_a_running_bundle() -> None:

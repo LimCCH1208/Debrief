@@ -714,7 +714,9 @@ def test_local_qa_package_is_explicitly_not_a_release() -> None:
         assert check in source
     assert '"signature": "ad-hoc"' in source
     assert '"notarized": false' in source
-    assert '"installed_launches": 2' in source
+    assert '"installed_launches": 3' in source
+    assert '"idle_power_gate": true' in source
+    assert '"idle_power_report": "%s"' in source
     assert '"installed_data_preserved": true' in source
     assert '"installed_database_preserved": true' in source
     assert '"native_crash_gate": true' in source

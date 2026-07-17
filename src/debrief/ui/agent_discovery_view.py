@@ -7,6 +7,7 @@ drop fallback.
 from __future__ import annotations
 
 import math
+import os
 from pathlib import Path
 
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer, Signal
@@ -14,7 +15,7 @@ from PySide6.QtGui import (
     QBrush, QColor, QFont, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap,
 )
 from PySide6.QtWidgets import (
-    QFrame, QGridLayout, QHBoxLayout, QLabel, QScrollArea, QSizePolicy,
+    QApplication, QFrame, QGridLayout, QHBoxLayout, QLabel, QScrollArea, QSizePolicy,
     QStackedWidget, QToolButton, QVBoxLayout, QWidget,
 )
 
@@ -5448,19 +5449,18 @@ class AgentDiscoveryView(QWidget):
         self._phase = 0.0
         self._reduced_motion = theme.reduce_motion_enabled()
         self._timer = QTimer(self)
-        self._timer.setInterval(124)
+        self._timer.setInterval(800)
         self._timer.timeout.connect(self._advance_background)
         self.setStyleSheet("AgentDiscoveryView { background: transparent; }")
         self._build()
+        app = QApplication.instance()
+        if app is not None:
+            app.applicationStateChanged.connect(self._sync_motion)
 
     def showEvent(self, event):  # noqa: N802 - Qt override
         super().showEvent(event)
         self._reduced_motion = theme.reduce_motion_enabled()
-        if self._reduced_motion or not self._agents:
-            self._timer.stop()
-            return
-        if self._agents and not self._timer.isActive():
-            self._timer.start()
+        self._sync_motion()
 
     def hideEvent(self, event):  # noqa: N802 - Qt override
         if self._timer.isActive():
@@ -5468,12 +5468,40 @@ class AgentDiscoveryView(QWidget):
         super().hideEvent(event)
 
     def _advance_background(self) -> None:
-        if self._reduced_motion:
+        if not self._motion_active():
+            self._sync_motion()
             return
-        self._phase = (self._phase + 0.0026) % (math.pi * 2)
+        # Keep the original drift speed while avoiding a full-page repaint.
+        self._phase = (self._phase + 0.0168) % (math.pi * 2)
         for cell in self._source_cells.values():
-            cell.set_animation_phase(self._phase)
-        self.update()
+            if not cell.visibleRegion().isEmpty():
+                cell.set_animation_phase(self._phase)
+
+    def ambient_refresh_interval_ms(self) -> int:
+        return self._timer.interval()
+
+    def _application_is_active(self) -> bool:
+        if os.environ.get("DEBRIEF_RUNTIME_BUDGET_ACTIVE") == "1":
+            return True
+        app = QApplication.instance()
+        return app is None or app.applicationState() == Qt.ApplicationState.ApplicationActive
+
+    def _motion_active(self) -> bool:
+        return (
+            self.isVisible()
+            and bool(self._agents)
+            and self.is_showing_overview()
+            and not theme.reduce_motion_enabled()
+            and self._application_is_active()
+        )
+
+    def _sync_motion(self, *_args) -> None:
+        self._reduced_motion = theme.reduce_motion_enabled()
+        if self._motion_active():
+            if not self._timer.isActive():
+                self._timer.start()
+        elif self._timer.isActive():
+            self._timer.stop()
 
     def uses_agentic_black_field(self) -> bool:
         return True
@@ -5922,11 +5950,7 @@ class AgentDiscoveryView(QWidget):
             self._detail_title.set_text("AGENT MEMORY")
             self._detail_subtitle.setText("等待可复盘的本地开发记忆")
             self._scene_stack.setCurrentWidget(self._detail_scene)
-        if self.isVisible() and agents and not self._reduced_motion:
-            if not self._timer.isActive():
-                self._timer.start()
-        elif self._timer.isActive():
-            self._timer.stop()
+        self._sync_motion()
         QTimer.singleShot(0, self.reset_overview_scroll)
 
     def is_showing_overview(self) -> bool:
@@ -5938,6 +5962,7 @@ class AgentDiscoveryView(QWidget):
 
     def show_overview(self) -> None:
         self._scene_stack.setCurrentWidget(self._overview_scene)
+        self._sync_motion()
 
     def open_agent(self, agent_id: str) -> None:
         if not self._select_agent(agent_id):
@@ -5948,6 +5973,7 @@ class AgentDiscoveryView(QWidget):
             f"{_agent_blurb(agent)} · {agent.project_count} 条项目记忆"
         )
         self._scene_stack.setCurrentWidget(self._detail_scene)
+        self._sync_motion()
         self.agent_opened.emit(agent.id, agent.name)
 
     def _on_source_cell_clicked(self, agent_id: str) -> None:

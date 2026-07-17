@@ -136,6 +136,7 @@ def test_agent_discovery_waits_for_scan_before_starting_background_motion(
 
     from debrief.ui.agent_discovery_view import AgentDiscoveryView
 
+    monkeypatch.setattr(AgentDiscoveryView, "_application_is_active", lambda _self: True)
     app = QApplication.instance() or QApplication([])
     view = AgentDiscoveryView()
     view.show()
@@ -152,6 +153,52 @@ def test_agent_discovery_waits_for_scan_before_starting_background_motion(
         view.set_agents([], project_indexes={})
         app.processEvents()
         assert not view._timer.isActive()
+    finally:
+        view.close()
+
+
+def test_agent_discovery_ambient_motion_stops_in_background(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.delenv("DEBRIEF_REDUCE_MOTION", raising=False)
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.agent_discovery_view import AgentDiscoveryView
+
+    monkeypatch.setattr(AgentDiscoveryView, "_application_is_active", lambda _self: False)
+    app = QApplication.instance() or QApplication([])
+    view = AgentDiscoveryView()
+    view.set_agents(
+        [AgentInfo(id="codex", name="Codex", icon_path=None, projects=[])],
+        project_indexes={},
+    )
+    view.show()
+    app.processEvents()
+
+    try:
+        assert not view._timer.isActive()
+        assert view.ambient_refresh_interval_ms() >= 800
+    finally:
+        view.close()
+
+
+def test_agent_discovery_runtime_budget_can_exercise_foreground_motion(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("DEBRIEF_RUNTIME_BUDGET_ACTIVE", "1")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.agent_discovery_view import AgentDiscoveryView
+
+    app = QApplication.instance() or QApplication([])
+    view = AgentDiscoveryView()
+    view.set_agents(
+        [AgentInfo(id="codex", name="Codex", icon_path=None, projects=[])],
+        project_indexes={},
+    )
+    view.show()
+    app.processEvents()
+
+    try:
+        assert view._timer.isActive()
     finally:
         view.close()
 

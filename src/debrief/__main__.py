@@ -2,9 +2,11 @@
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import platform
 import sys
+import time
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -49,7 +51,59 @@ def _parse_args(argv: list[str] | None) -> argparse.Namespace:
         "--import", dest="import_path",
         help="启动时自动导入此项目目录（跳过拖入），用于自动化测试 / 一键复盘",
     )
+    p.add_argument("--qa-data-dir", help=argparse.SUPPRESS)
+    p.add_argument("--runtime-budget-report", help=argparse.SUPPRESS)
+    p.add_argument("--runtime-budget-warmup-ms", type=int, default=4000, help=argparse.SUPPRESS)
+    p.add_argument("--runtime-budget-sample-ms", type=int, default=8000, help=argparse.SUPPRESS)
     return p.parse_args(argv)
+
+
+def _schedule_runtime_budget_report(app, win, args: argparse.Namespace) -> None:
+    if not args.runtime_budget_report:
+        return
+    import resource
+
+    from PySide6.QtCore import QTimer
+
+    report_path = Path(args.runtime_budget_report).expanduser().resolve()
+    warmup_ms = max(1000, int(args.runtime_budget_warmup_ms))
+    sample_ms = max(2000, int(args.runtime_budget_sample_ms))
+    state: dict[str, float | str | int] = {}
+
+    def begin_sample() -> None:
+        state["wall"] = time.monotonic()
+        state["cpu"] = time.process_time()
+        state["rss_start_mb"] = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024 / 1024
+        state["application_state_start"] = app.applicationState().name
+        QTimer.singleShot(sample_ms, finish_sample)
+
+    def finish_sample() -> None:
+        elapsed = max(0.001, time.monotonic() - float(state["wall"]))
+        cpu_percent = (time.process_time() - float(state["cpu"])) / elapsed * 100.0
+        rss_end_mb = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024 / 1024
+        active_timers = sum(timer.isActive() for timer in win.findChildren(QTimer))
+        report = {
+            "schema": 1,
+            "mode": "native-foreground-motion-idle",
+            "warmup_seconds": warmup_ms / 1000,
+            "sample_seconds": round(elapsed, 3),
+            "application_state_start": state["application_state_start"],
+            "application_state_end": app.applicationState().name,
+            "foreground_motion_forced": os.environ.get("DEBRIEF_RUNTIME_BUDGET_ACTIVE") == "1",
+            "active_visual_timers": active_timers,
+            "cpu_percent_one_core": round(cpu_percent, 3),
+            "rss_start_mb": round(float(state["rss_start_mb"]), 3),
+            "rss_peak_mb": round(rss_end_mb, 3),
+            "rss_growth_mb": round(rss_end_mb - float(state["rss_start_mb"]), 3),
+        }
+        report_path.parent.mkdir(parents=True, exist_ok=True)
+        report_path.write_text(
+            json.dumps(report, ensure_ascii=False, indent=2) + "\n",
+            encoding="utf-8",
+        )
+        app.quit()
+
+    QTimer.singleShot(warmup_ms, begin_sample)
 
 
 def _acquire_single_instance_lock(data_dir: Path):
@@ -64,6 +118,11 @@ def _acquire_single_instance_lock(data_dir: Path):
 
 def main() -> int:
     args = _parse_args(sys.argv[1:])
+    if args.qa_data_dir:
+        os.environ["DEBRIEF_DATA_DIR"] = args.qa_data_dir
+        os.environ["DEBRIEF_USE_KEYCHAIN"] = "0"
+    if args.runtime_budget_report:
+        os.environ["DEBRIEF_RUNTIME_BUDGET_ACTIVE"] = "1"
     project_dir = _project_dir()
     load_dotenv(project_dir / ".env")
     log_dir = project_dir / "temp" / "logs"
@@ -111,6 +170,7 @@ def main() -> int:
 
     win = MainWindow(config, db)
     win.show()
+    _schedule_runtime_budget_report(app, win, args)
 
     smoke_exit_ms = int(os.environ.get("DEBRIEF_SMOKE_EXIT_MS", "0") or 0)
     if smoke_exit_ms > 0:

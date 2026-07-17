@@ -59,6 +59,11 @@ def _write_crash_log() -> None:
 
 def _safe_main() -> int:
     try:
+        if "--qa-data-dir" in sys.argv:
+            index = sys.argv.index("--qa-data-dir")
+            if index + 1 < len(sys.argv):
+                os.environ["DEBRIEF_DATA_DIR"] = sys.argv[index + 1]
+                os.environ["DEBRIEF_USE_KEYCHAIN"] = "0"
         if len(sys.argv) == 2 and sys.argv[1] == "--exercise-sandbox-smoke":
             from debrief.engine.exercise_sandbox import run_packaged_sandbox_smoke
             return run_packaged_sandbox_smoke()

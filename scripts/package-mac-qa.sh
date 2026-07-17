@@ -48,6 +48,7 @@ DMG="$QA_DIR/debrief-${VERSION}-${BUILD_NUMBER}-arm64-local-qa.dmg"
 CHECKSUM="$DMG.sha256"
 MANIFEST="$DMG.manifest.json"
 CRASH_GATE_REPORT="$DMG.native-crash-gate.json"
+IDLE_POWER_REPORT="$DMG.idle-power.json"
 codesign --verify --deep --strict "$APP"
 [[ "$(plutil -extract CFBundleIdentifier raw "$APP/Contents/Info.plist")" == "ai.debrief.app" ]] \
   || fail "unexpected bundle identifier"
@@ -77,7 +78,7 @@ printf '%s\n' \
   'This disk image uses an ad-hoc signature and is not notarized for distribution.' \
   > "$STAGING_DIR/LOCAL-QA-ONLY.txt"
 
-rm -f "$DMG" "$CHECKSUM" "$MANIFEST" "$CRASH_GATE_REPORT"
+rm -f "$DMG" "$CHECKSUM" "$MANIFEST" "$CRASH_GATE_REPORT" "$IDLE_POWER_REPORT"
 diskutil image create from --format UDZO "$STAGING_DIR" "$DMG"
 hdiutil verify "$DMG"
 
@@ -152,6 +153,12 @@ QT_QPA_PLATFORM=offscreen \
   || fail "reinstalled app database file is not private"
 [[ ! -e "$INSTALL_DATA/crash.log" ]] \
   || fail "installed app wrote a crash log during launch validation"
+.venv/bin/python scripts/check-mac-app-idle.py \
+  --app "$INSTALL_APP" \
+  --data-dir "$INSTALL_ROOT/idle-power-data" \
+  --expected-build "$BUILD_NUMBER" \
+  --output "$IDLE_POWER_REPORT" \
+  || fail "installed app exceeded the idle power budget"
 cleanup_mount
 trap - EXIT
 
@@ -164,8 +171,8 @@ trap - EXIT
   || fail "macOS wrote a native debrief crash report during QA packaging"
 shasum -a 256 "$DMG" > "$CHECKSUM"
 SHA256="$(awk '{print $1}' "$CHECKSUM")"
-printf '{\n  "product": "debrief",\n  "version": "%s",\n  "build": "%s",\n  "arch": "arm64",\n  "bundle_id": "ai.debrief.app",\n  "signature": "ad-hoc",\n  "notarized": false,\n  "installed_launches": 2,\n  "installed_data_preserved": true,\n  "installed_database_preserved": true,\n  "native_crash_gate": true,\n  "native_crash_processes": ["debrief", "debrief-exercise-worker"],\n  "native_crash_report": "%s",\n  "sha256": "%s"\n}\n' \
-  "$VERSION" "$BUILD_NUMBER" "$(basename "$CRASH_GATE_REPORT")" "$SHA256" > "$MANIFEST"
+printf '{\n  "product": "debrief",\n  "version": "%s",\n  "build": "%s",\n  "arch": "arm64",\n  "bundle_id": "ai.debrief.app",\n  "signature": "ad-hoc",\n  "notarized": false,\n  "installed_launches": 3,\n  "installed_data_preserved": true,\n  "installed_database_preserved": true,\n  "idle_power_gate": true,\n  "idle_power_report": "%s",\n  "native_crash_gate": true,\n  "native_crash_processes": ["debrief", "debrief-exercise-worker"],\n  "native_crash_report": "%s",\n  "sha256": "%s"\n}\n' \
+  "$VERSION" "$BUILD_NUMBER" "$(basename "$IDLE_POWER_REPORT")" "$(basename "$CRASH_GATE_REPORT")" "$SHA256" > "$MANIFEST"
 
-printf 'Local QA DMG: %s\nChecksum: %s\nManifest: %s\nNative crash gate: %s\n' \
-  "$DMG" "$CHECKSUM" "$MANIFEST" "$CRASH_GATE_REPORT"
+printf 'Local QA DMG: %s\nChecksum: %s\nManifest: %s\nIdle power gate: %s\nNative crash gate: %s\n' \
+  "$DMG" "$CHECKSUM" "$MANIFEST" "$IDLE_POWER_REPORT" "$CRASH_GATE_REPORT"
