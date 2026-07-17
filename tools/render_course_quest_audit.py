@@ -196,6 +196,13 @@ def main(output: Path) -> None:
         frame.unlink()
 
     view._beat_overlay.dismiss()
+    view.show_quest_feedback("wrong", support_level=2)
+    view._beat_overlay._animation.stop()
+    view._beat_overlay._set_progress(0.72)
+    view._beat_overlay._auto_dismiss_timer.stop()
+    _capture(view, output / "06b-repair-route.png")
+
+    view._beat_overlay.dismiss()
     view._beat_overlay.play(
         lesson_settlement_beat(
             current,
@@ -205,9 +212,23 @@ def main(output: Path) -> None:
         )
     )
     view._beat_overlay._animation.stop()
-    view._beat_overlay._set_progress(1.0)
+    frames = []
+    for index in range(13):
+        view._beat_overlay._set_progress(index / 12)
+        frames.append(_capture(view, output / f".settlement-{index:02d}.png"))
     view._beat_overlay._show_continue()
-    _capture(view, output / "07-mastery-receipt.png")
+    frames.append(_capture(view, output / ".settlement-13.png"))
+    frames[0].save(
+        output / "07-mastery-receipt.gif",
+        save_all=True,
+        append_images=frames[1:],
+        duration=[80] * 13 + [1000],
+        loop=0,
+        optimize=True,
+    )
+    frames[-1].save(output / "07-mastery-receipt.png")
+    for frame in output.glob(".settlement-*.png"):
+        frame.unlink()
     view.resize(860, 720)
     _capture(view, output / "07b-mastery-receipt-narrow.png")
     view.close()

@@ -79,7 +79,7 @@ def _quest_beat_palette(tone: str) -> tuple[str, str, str]:
     return {
         "success": ("#77E7C3", "#2F9BA8", "#F5D27A"),
         "bright": ("#76DFFF", "#536DFE", "#FFD166"),
-        "repair": ("#FFB86B", "#C95A72", "#79C8FF"),
+        "repair": ("#E6B86A", "#315766", "#82CFE3"),
         "focus": ("#71D8FF", "#315EDB", "#A9E8D7"),
     }.get(str(tone or "focus"), ("#71D8FF", "#315EDB", "#A9E8D7"))
 
@@ -2511,6 +2511,21 @@ class _QuestBeatOverlay(QWidget):
     def uses_tone_bound_feedback_world(self) -> bool:
         return True
 
+    def uses_compact_route_pulse(self) -> bool:
+        return True
+
+    def uses_sequential_settlement_reveal(self) -> bool:
+        return True
+
+    def visible_settlement_stage_count(self) -> int:
+        if self._beat is None or self._beat.kind != "lesson_complete":
+            return 0
+        return sum(
+            1
+            for threshold in (0.24, 0.50, 0.76)
+            if self._progress >= threshold
+        )
+
     def mousePressEvent(self, event):  # noqa: N802 - Qt override
         if self._blocking:
             self.dismiss()
@@ -2536,8 +2551,8 @@ class _QuestBeatOverlay(QWidget):
             width = min(1040.0, max(620.0, self.width() - 140.0))
             height = min(430.0, max(330.0, self.height() * 0.56))
             return QRectF((self.width() - width) / 2, self.height() * 0.17, width, height)
-        width = min(860.0, max(520.0, self.width() - 120.0))
-        return QRectF((self.width() - width) / 2, self.height() - 204.0, width, 164.0)
+        width = min(700.0, max(480.0, self.width() - 180.0))
+        return QRectF((self.width() - width) / 2, self.height() - 160.0, width, 120.0)
 
     def _layout_continue_button(self) -> None:
         panel = self._panel_rect()
@@ -2572,12 +2587,12 @@ class _QuestBeatOverlay(QWidget):
             field.setColorAt(1.0, _tone(highlight, int(28 * fade)))
         else:
             field = QLinearGradient(panel.topLeft(), panel.topRight())
-            field.setColorAt(0.0, QColor(5, 10, 12, 0))
-            field.setColorAt(0.12, _tone(secondary, int(180 * fade)))
-            field.setColorAt(0.36, QColor(8, 15, 18, int(232 * fade)))
-            field.setColorAt(0.72, QColor(9, 14, 16, int(232 * fade)))
-            field.setColorAt(0.88, _tone(primary, int(120 * fade)))
-            field.setColorAt(1.0, QColor(5, 9, 11, 0))
+            field.setColorAt(0.0, QColor(7, 12, 14, 0))
+            field.setColorAt(0.08, _tone(secondary, int(78 * fade)))
+            field.setColorAt(0.24, QColor(8, 14, 17, int(238 * fade)))
+            field.setColorAt(0.78, QColor(8, 14, 17, int(238 * fade)))
+            field.setColorAt(0.94, _tone(primary, int(52 * fade)))
+            field.setColorAt(1.0, QColor(7, 12, 14, 0))
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QBrush(field))
         painter.drawRect(panel)
@@ -2587,7 +2602,7 @@ class _QuestBeatOverlay(QWidget):
         graph_rect = (
             QRectF(panel.left() + 24, panel.top() + 44, 176, panel.height() - 94)
             if self._blocking
-            else QRectF(panel.left() + 28, panel.top() + 24, 106, panel.height() - 48)
+            else QRectF(panel.left() + 24, panel.top() + 24, 78, panel.height() - 48)
         )
         graph_points = (
             QPointF(0.08, 0.79), QPointF(0.20, 0.49), QPointF(0.36, 0.66),
@@ -2628,20 +2643,20 @@ class _QuestBeatOverlay(QWidget):
             painter.setBrush(_tone(node_tone, int(225 * reveal)))
             size = 3.0 + 3.0 * reveal + pulse * (1.2 if index == len(graph_points) - 1 else 0.0)
             painter.drawRect(QRectF(absolute.x() - size / 2, absolute.y() - size / 2, size, size))
-        text_left = graph_rect.right() + (48 if self._blocking else 30)
+        text_left = graph_rect.right() + (48 if self._blocking else 24)
         painter.setFont(_mono_font(10 if self._blocking else 9, QFont.Weight.DemiBold))
         painter.setPen(_tone(primary, int(235 * fade)))
         painter.drawText(
-            QRectF(text_left, panel.top() + (48 if self._blocking else 25), panel.right() - text_left - 28, 22),
+            QRectF(text_left, panel.top() + (48 if self._blocking else 20), panel.right() - text_left - 28, 22),
             self._beat.eyebrow,
         )
-        title_size = (22 if len(self._beat.title) > 24 else 27) if self._blocking else 19
+        title_size = (22 if len(self._beat.title) > 24 else 27) if self._blocking else 17
         painter.setFont(_ui_font(title_size, QFont.Weight.Bold))
         painter.setPen(QColor(245, 248, 250, int(250 * fade)))
         painter.drawText(
             QRectF(
                 text_left,
-                panel.top() + (87 if self._blocking else 54),
+                panel.top() + (87 if self._blocking else 46),
                 panel.right() - text_left - 28,
                 64 if self._blocking else 34,
             ),
@@ -2649,8 +2664,8 @@ class _QuestBeatOverlay(QWidget):
             self._beat.title,
         )
         stage_details = tuple(getattr(self._beat, "stage_details", ()) or ())
-        body_top = panel.top() + (157 if self._blocking else 91)
-        body_height = 78.0 if self._blocking else 50.0
+        body_top = panel.top() + (157 if self._blocking else 75)
+        body_height = 78.0 if self._blocking else 31.0
         if self._blocking:
             stage_y = panel.bottom() - (142.0 if stage_details else 108.0)
             body_height = max(78.0, stage_y - body_top - 14.0)
@@ -2684,13 +2699,20 @@ class _QuestBeatOverlay(QWidget):
             for index, label in enumerate(stages):
                 left = stage_left + stage_width * index
                 stage_tone = (primary, highlight, secondary)[index]
-                painter.setPen(QPen(_tone(stage_tone, int(118 * fade)), 1.15))
+                stage_progress = 1.0
+                if self._beat.kind == "lesson_complete":
+                    stage_progress = max(
+                        0.0,
+                        min(1.0, (p - (0.18 + index * 0.26)) / 0.20),
+                    )
+                stage_alpha = fade * stage_progress
+                painter.setPen(QPen(_tone(stage_tone, int(118 * stage_alpha)), 1.15))
                 painter.drawLine(
                     QPointF(left, stage_y),
                     QPointF(left + stage_width - 18.0, stage_y),
                 )
                 painter.setFont(_mono_font(9, QFont.Weight.DemiBold))
-                painter.setPen(_tone(stage_tone, int(215 * fade)))
+                painter.setPen(_tone(stage_tone, int(215 * stage_alpha)))
                 painter.drawText(
                     QRectF(left, stage_y + 10.0, stage_width - 18.0, 20.0),
                     Qt.AlignmentFlag.AlignLeft,
@@ -2701,7 +2723,7 @@ class _QuestBeatOverlay(QWidget):
                         10 if width < 800 else 11,
                         QFont.Weight.DemiBold,
                     ))
-                    painter.setPen(QColor(222, 230, 232, int(225 * fade)))
+                    painter.setPen(QColor(222, 230, 232, int(225 * stage_alpha)))
                     detail_text = stage_details[index]
                     detail_flags = (
                         Qt.AlignmentFlag.AlignLeft

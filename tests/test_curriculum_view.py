@@ -1510,6 +1510,9 @@ def test_checkpoint_beat_auto_dismisses_without_second_continue(monkeypatch) -> 
     assert overlay.uses_transient_feedback()
     assert overlay.uses_open_cinematic_field()
     assert overlay.uses_tone_bound_feedback_world()
+    assert overlay.uses_compact_route_pulse()
+    panel = overlay._panel_rect()
+    assert panel.width() <= 700 and panel.height() == 120
     assert not overlay.is_blocking_beat()
     assert not overlay._continue_button.isVisible()
     assert overlay.testAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
@@ -1547,6 +1550,15 @@ def test_lesson_complete_beat_keeps_explicit_next_quest_action(monkeypatch) -> N
 
     assert overlay.isVisible()
     assert overlay.is_blocking_beat()
+    assert overlay.uses_sequential_settlement_reveal()
+    overlay._set_progress(0.23)
+    assert overlay.visible_settlement_stage_count() == 0
+    overlay._set_progress(0.24)
+    assert overlay.visible_settlement_stage_count() == 1
+    overlay._set_progress(0.50)
+    assert overlay.visible_settlement_stage_count() == 2
+    overlay._set_progress(0.76)
+    assert overlay.visible_settlement_stage_count() == 3
     assert overlay._continue_button.isVisible()
     assert overlay._continue_button.text() == "查看下一关"
     assert overlay.accessibleDescription().endswith(
