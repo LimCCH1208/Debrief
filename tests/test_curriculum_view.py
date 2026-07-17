@@ -41,6 +41,40 @@ def _sample_curriculum():
     )
 
 
+def test_curriculum_explains_when_a_new_model_needs_to_be_applied(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.curriculum_view import CurriculumView
+
+    app = QApplication.instance() or QApplication([])
+    view = CurriculumView()
+    view.set_curriculum(_sample_curriculum())
+    view.show_model_route_changed("GPT-5 Mini")
+    app.processEvents()
+
+    try:
+        assert view._regen_btn.text() == "应用新模型"
+        assert view._regen_btn.accessibleName() == "应用 GPT-5 Mini 重新编排课程"
+        assert "当前课程保持不变" in view._learning_cue._message
+        assert view._pending_model_route_name == "GPT-5 Mini"
+
+        view.show_generating()
+        app.processEvents()
+        assert view._regen_btn.text() == "重新编排路线"
+        assert not view._regen_btn.isEnabled()
+        assert view._applying_model_route_name == "GPT-5 Mini"
+        assert "正在用 GPT-5 Mini" in view._learning_cue._message
+
+        view.set_curriculum(_sample_curriculum())
+        app.processEvents()
+        assert view._applying_model_route_name == ""
+        assert "GPT-5 Mini 已完成课程编排" in view._learning_cue._message
+        assert view._regen_btn.accessibleDescription() == "重新读取项目证据并生成完整课程地图"
+    finally:
+        view.close()
+
+
 def test_curriculum_requires_exercise_evidence_before_archive(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication

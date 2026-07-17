@@ -557,13 +557,19 @@ class ModelPickerDialog(QDialog):
     def _render_models(self, model_options: list[ModelOption]) -> None:
         self._model_list.clear()
         for model in model_options:
-            metadata = model.model_id
+            display_name = (model.display_name or model.model_id).strip()
+            metadata: list[str] = []
+            if display_name.casefold() != model.model_id.strip().casefold():
+                metadata.append(model.model_id)
             if model.context_window:
-                metadata += f"  ·  {model.context_window // 1000}k context"
-            item = QListWidgetItem(f"{model.display_name}\n{metadata}")
+                metadata.append(f"{model.context_window // 1000}k context")
+            item_text = display_name
+            if metadata:
+                item_text += f"\n{'  ·  '.join(metadata)}"
+            item = QListWidgetItem(item_text)
             item.setData(Qt.ItemDataRole.UserRole, model.model_id)
             item.setData(Qt.ItemDataRole.UserRole + 1, asdict(model))
-            item.setSizeHint(QSize(0, 58))
+            item.setSizeHint(QSize(0, 58 if metadata else 42))
             self._model_list.addItem(item)
         self._sync_model_list_focus()
         self._filter_models(self._search.text())

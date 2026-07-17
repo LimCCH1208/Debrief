@@ -111,6 +111,10 @@ class _LearningGuideCue(QFrame):
         "repair_completed": "confirm",
         "part_completed": "part_complete",
         "surprise_praise": "part_complete",
+        "model_updated": "confirm",
+        "model_applying": "challenge",
+        "model_applied": "confirm",
+        "model_apply_error": "reframe",
     }
 
     _EVENT_EXPRESSION = {
@@ -122,6 +126,10 @@ class _LearningGuideCue(QFrame):
         "repair_completed": "proud",
         "part_completed": "celebrate",
         "surprise_praise": "celebrate",
+        "model_updated": "bright",
+        "model_applying": "thinking",
+        "model_applied": "proud",
+        "model_apply_error": "steady",
     }
 
     def __init__(self, parent=None):
@@ -177,6 +185,10 @@ class _LearningGuideCue(QFrame):
             "repair_completed": "修复完成，这个断点已经变成可复用的理解。",
             "part_completed": "这一段路线已完成，新的知识分支已经解锁。",
             "surprise_praise": "这次推理非常漂亮：证据、解释和验证完全对齐。",
+            "model_updated": "新模型已接入；现有课程保持不变，应用后才会重新编排整条路线。",
+            "model_applying": "正在用新模型重新编排课程，项目证据和学习记录不会丢失。",
+            "model_applied": "新模型已经完成课程编排，接下来从当前可用关卡继续。",
+            "model_apply_error": "新模型暂时没有完成编排。课程仍然保留，可以直接重试。",
         }.get(event, "沿当前证据继续，下一步只做一件事。")
 
     def _set_progress(self, value) -> None:
@@ -3788,6 +3800,7 @@ class CurriculumView(QWidget):
 
         self._regen_btn = _CurriculumRegenerateCommandButton("重新编排路线")
         self._regen_btn.setAccessibleName("重新编排路线")
+        self._regen_btn.setAccessibleDescription("重新读取项目证据并生成完整课程地图")
         self._regen_btn.clicked.connect(self.regenerate_requested)
         self._regen_btn.setEnabled(False)
         command_row.addWidget(self._regen_btn)
@@ -3892,6 +3905,8 @@ class CurriculumView(QWidget):
         self._beat_overlay = _QuestBeatOverlay(self)
         self._beat_overlay.blocking_changed.connect(self._set_blocking_beat_active)
         self._beat_overlay.dismissed.connect(self._on_beat_dismissed)
+        self._pending_model_route_name = ""
+        self._applying_model_route_name = ""
 
         # 默认空状态
         self._set_sidebar_state(
@@ -3922,6 +3937,13 @@ class CurriculumView(QWidget):
         self._handoff_rail.set_paths(current, previous)
 
     def show_generating(self, msg: str | None = None) -> None:
+        if self._pending_model_route_name:
+            self._applying_model_route_name = self._pending_model_route_name
+            self._pending_model_route_name = ""
+            self._learning_cue.play_event(
+                "model_applying",
+                f"正在用 {self._applying_model_route_name} 重新编排完整课程。",
+            )
         self._model_setup_required = False
         self._progress.set_state_code("ROUTE / BUILD")
         self._progress.setFormat("生成中")
@@ -3935,6 +3957,10 @@ class CurriculumView(QWidget):
         # 若已经有 skeleton worker 在跑 (用户切走又切回), 拿它的 start_ts 显示真实 elapsed
         start_ts = self._skeleton_worker_start_ts()
         self._lesson_page.show_loading(text=None, preset="skeleton", start_ts=start_ts)
+        self._regen_btn.setText("重新编排路线")
+        self._regen_btn.setAccessibleName("重新编排路线")
+        self._regen_btn.setAccessibleDescription("正在生成课程地图")
+        self._regen_btn.setToolTip("正在生成课程地图")
         self._regen_btn.setEnabled(False)
 
     def show_lesson_loading(self, lesson_id: str) -> None:
@@ -4044,6 +4070,13 @@ class CurriculumView(QWidget):
             tone="risk",
         )
         self._lesson_page.show_error(msg)
+        if self._applying_model_route_name:
+            self._pending_model_route_name = self._applying_model_route_name
+            self._applying_model_route_name = ""
+            self._regen_btn.setText("重试新模型")
+            self._regen_btn.setAccessibleName("重试新模型编排")
+            self._regen_btn.setAccessibleDescription("再次使用新模型生成完整课程地图")
+            self._learning_cue.play_event("model_apply_error")
         self._regen_btn.setEnabled(True)
 
     def show_model_required(self, msg: str, *, retry_enabled: bool = False) -> None:
@@ -4058,6 +4091,13 @@ class CurriculumView(QWidget):
             tone="risk",
         )
         self._lesson_page.show_error(msg, action_text="选择复盘模型")
+        if self._applying_model_route_name:
+            self._pending_model_route_name = self._applying_model_route_name
+            self._applying_model_route_name = ""
+            self._regen_btn.setText("重试新模型")
+            self._regen_btn.setAccessibleName("重试新模型编排")
+            self._regen_btn.setAccessibleDescription("检查连接后再次生成完整课程地图")
+            self._learning_cue.play_event("model_apply_error")
         self._regen_btn.setEnabled(retry_enabled)
 
     def show_lesson_model_required(self, lesson_id: str, msg: str) -> None:
@@ -4100,6 +4140,18 @@ class CurriculumView(QWidget):
         )
         self._curriculum = curr
         self._lesson_page.set_language(curr.language)
+        applied_model = self._applying_model_route_name
+        self._applying_model_route_name = ""
+        self._pending_model_route_name = ""
+        self._regen_btn.setText("重新编排路线")
+        self._regen_btn.setAccessibleName("重新编排路线")
+        self._regen_btn.setAccessibleDescription("重新读取项目证据并生成完整课程地图")
+        self._regen_btn.setToolTip("重新读取项目证据并生成完整课程地图")
+        if applied_model:
+            self._learning_cue.play_event(
+                "model_applied",
+                f"{applied_model} 已完成课程编排。接下来从当前可用关卡继续。",
+            )
         if already_rendered:
             self.set_project_context(curr.project_path)
             self._regen_btn.setEnabled(True)
@@ -4193,6 +4245,26 @@ class CurriculumView(QWidget):
 
     def show_learning_event(self, event: str, message: str = "") -> None:
         self._learning_cue.play_event(event, message)
+
+    def show_model_route_changed(self, model_name: str) -> None:
+        """Explain how a newly selected model affects an existing course."""
+        name = (model_name or "新模型").strip()
+        self._pending_model_route_name = name
+        self._applying_model_route_name = ""
+        self._regen_btn.setText("应用新模型")
+        self._regen_btn.setAccessibleName(f"应用 {name} 重新编排课程")
+        self._regen_btn.setAccessibleDescription(
+            "后续判分和新内容已使用新模型；点击后重新生成完整课程地图"
+        )
+        self._regen_btn.setToolTip(
+            f"后续判分与新内容已使用 {name}；点击后让它重新编排完整课程。"
+        )
+        self._regen_btn.setEnabled(self._curriculum is not None)
+        self._learning_cue.play_event(
+            "model_updated",
+            f"{name} 已接入。后续判分和新内容会使用它；当前课程保持不变，"
+            "点“应用新模型”才会重新编排整条路线。",
+        )
 
     def show_quest_feedback(
         self,

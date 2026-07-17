@@ -160,6 +160,37 @@ def test_model_picker_applies_live_catalog_and_filters_models(monkeypatch) -> No
         app.setFont(previous_font)
 
 
+def test_model_picker_does_not_repeat_an_identical_display_name_and_id(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    app = QApplication.instance() or QApplication([])
+    dialog = ModelPickerDialog(
+        {
+            "provider": "relay",
+            "model": "",
+            "api_base": "https://relay.example.com/v1",
+            "api_key": "sk-relay",
+        }
+    )
+    dialog._render_models([
+        ModelOption(
+            "debrief-teaching",
+            "openai/debrief-teaching",
+            "debrief-teaching",
+            context_window=128000,
+        )
+    ])
+    app.processEvents()
+
+    try:
+        item = dialog._model_list.item(0)
+        assert item.text().splitlines() == ["debrief-teaching", "128k context"]
+        assert item.text().count("debrief-teaching") == 1
+    finally:
+        dialog.close()
+
+
 def test_model_picker_sets_official_endpoint_and_routes_manual_model(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication

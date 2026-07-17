@@ -1,0 +1,2 @@
+{"method": "GET", "path": "/v1/models"}
+{"message_count": 2, "method": "POST", "model": "debrief-qa-learning", "path": "/v1/chat/completions", "retry_request": false, "runtime_evidence": false, "status": 200, "stream": true}

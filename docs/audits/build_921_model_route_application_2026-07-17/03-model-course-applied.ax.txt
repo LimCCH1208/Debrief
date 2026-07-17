@@ -1,0 +1,32 @@
+Window: "debrief — AI 时代的代码复盘平台", App: debrief.
+0 standard window debrief — AI 时代的代码复盘平台, Secondary Actions: Raise
+	1 text Value: DEBRIEF PROJECT MEMORY / AI TRACE / REVIEW ROUTE, ID: QApplication.MainWindow.AppShellRoot.ShellCommandRail.QLabel
+	2 button 打开模型链路设置, ID: QApplication.MainWindow.AppShellRoot.ShellCommandRail.ShellCommandButton, Secondary Actions: Raise
+	3 button 打开选择复盘大模型页面, ID: QApplication.MainWindow.AppShellRoot.ShellCommandRail.ShellCommandButton, Secondary Actions: Raise
+	4 button 重新扫描当前项目, ID: QApplication.MainWindow.AppShellRoot.ShellCommandRail.ShellCommandButton, Secondary Actions: Raise
+	5 container QApplication.MainWindow.AppShellRoot.QStackedWidget
+		6 text Value: project-focus /private/tmp/debrief-build920-audit.k3rl92/project-focus, ID: QApplication.MainWindow.AppShellRoot.QStackedWidget.CurriculumView.CurriculumTopBar.QLabel
+		7 button 重新编排路线, Description: 重新读取项目证据并生成完整课程地图, Secondary Actions: Raise, ID: QApplication.MainWindow.AppShellRoot.QStackedWidget.CurriculumView.CurriculumTopBar._CurriculumRegenerateCommandButton
+		8 container QApplication.MainWindow.AppShellRoot.QStackedWidget.CurriculumView.QStackedWidget
+			9 text Value: DAILY SIGNAL  /  CLEAR 今日路线已点亮 一次真实验证已归档；今天停在这里也算完成。 1/1 连续 1 天, ID: QApplication.MainWindow.AppShellRoot.QStackedWidget.CurriculumView.QStackedWidget.QScrollArea.qt_scrollarea_viewport._CourseQuestMap._DailyQuestPulse.QLabel
+			10 button 第 1 关: 程序从哪里开始运行, Description: 修复中; P1 · 5分 · 概念1 · 证据1, Secondary Actions: Raise, ID: QApplication.MainWindow.AppShellRoot.QStackedWidget.CurriculumView.QStackedWidget.QScrollArea.qt_scrollarea_viewport._CourseQuestMap._QuestMapNode
+			11 button (disabled) 第 2 关: 变量如何保存项目状态，已锁定, Description: 待解锁；完成前一关后解锁; P1 · 6分 · 概念1 · 证据1, ID: QApplication.MainWindow.AppShellRoot.QStackedWidget.CurriculumView.QStackedWidget.QScrollArea.qt_scrollarea_viewport._CourseQuestMap._QuestMapNode
+			12 button (disabled) 第 3 关: 函数如何串起一次任务，已锁定, Description: 待解锁；完成前一关后解锁; P2 · 7分 · 概念2 · 证据1, ID: QApplication.MainWindow.AppShellRoot.QStackedWidget.CurriculumView.QStackedWidget.QScrollArea.qt_scrollarea_viewport._CourseQuestMap._QuestMapNode
+			13 button (disabled) 第 4 关: 异步任务为什么需要等待，已锁定, Description: 待解锁；完成前一关后解锁; P3 · 8分 · 概念2, ID: QApplication.MainWindow.AppShellRoot.QStackedWidget.CurriculumView.QStackedWidget.QScrollArea.qt_scrollarea_viewport._CourseQuestMap._QuestMapNode
+			14 button (disabled) 第 5 关: 从入口复盘完整执行路线，已锁定, Description: 待解锁；完成前一关后解锁; P4 · 8分 · 概念1 · 证据1, ID: QApplication.MainWindow.AppShellRoot.QStackedWidget.CurriculumView.QStackedWidget.QScrollArea.qt_scrollarea_viewport._CourseQuestMap._QuestMapNode
+			15 text Value: NEXT MISSION  01/05 程序从哪里开始运行 这一关只完成一件事：修复当前断点 PART 01  ·  5 MIN  ·  1 EVIDENCE  ·  entry_point, ID: QApplication.MainWindow.AppShellRoot.QStackedWidget.CurriculumView.QStackedWidget.QScrollArea.qt_scrollarea_viewport._CourseQuestMap._QuestLaunchDock.QLabel
+			16 button 继续第 1 关, Secondary Actions: Raise, ID: QApplication.MainWindow.AppShellRoot.QStackedWidget.CurriculumView.QStackedWidget.QScrollArea.qt_scrollarea_viewport._CourseQuestMap._QuestLaunchDock.QPushButton
+			17 scroll bar (settable, string) Value: 0, ID: QApplication.MainWindow.AppShellRoot.QStackedWidget.CurriculumView.QStackedWidget.QScrollArea.qt_scrollarea_vcontainer.QScrollBar
+	18 text Value: debrief project-focus, ID: QApplication.MainWindow.AppShellRoot.AppNavigationRail.AppNavBrand.QFrame.QLabel
+	19 checkbox 导航: 项目记忆, Description: 可切换: 项目记忆; 透明图标导航, Value: 0, ID: QApplication.MainWindow.AppShellRoot.AppNavigationRail.AppNavButton_agent, Secondary Actions: Raise
+	20 checkbox 导航: 课程闯关, Description: 当前视图: 课程闯关; 透明图标导航, Value: 1, ID: QApplication.MainWindow.AppShellRoot.AppNavigationRail.AppNavButton_curriculum, Secondary Actions: Raise
+	21 checkbox 导航: 代码证据, Description: 可切换: 代码证据; 透明图标导航, Value: 0, ID: QApplication.MainWindow.AppShellRoot.AppNavigationRail.AppNavButton_split, Secondary Actions: Raise
+	22 checkbox 导航: 概念账本, Description: 可切换: 概念账本; 透明图标导航, Value: 0, ID: QApplication.MainWindow.AppShellRoot.AppNavigationRail.AppNavButton_knowledge, Secondary Actions: Raise
+	23 checkbox 导航: 复盘轨迹, Description: 可切换: 复盘轨迹; 透明图标导航, Value: 0, ID: QApplication.MainWindow.AppShellRoot.AppNavigationRail.AppNavButton_calendar, Secondary Actions: Raise
+	24 text Value: 8 kyu 50 XP 距 7 kyu 150XP, ID: QApplication.MainWindow.AppShellRoot.ShellStatusFloor.HomeWidget.QLabel
+	25 close button
+	26 full screen button Help: this button also has an action to zoom the window, Secondary Actions: zoom the window
+	27 minimize button
+	28 text debrief — AI 时代的代码复盘平台
+29 menu bar
+	30 debrief

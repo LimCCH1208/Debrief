@@ -887,6 +887,63 @@ def test_main_window_opens_model_picker_directly_and_refreshes_route(monkeypatch
         window.close()
 
 
+def test_main_window_marks_an_existing_course_for_the_new_model(monkeypatch, tmp_path) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))
+    from types import SimpleNamespace
+
+    from PySide6.QtWidgets import QApplication, QDialog
+
+    from debrief.data.config_store import ConfigManager
+    from debrief.data.db import DB
+    from debrief.ui import main_window as main_window_module
+    from debrief.ui.main_window import MainWindow
+
+    class _Picker:
+        DialogCode = QDialog.DialogCode
+
+        def __init__(self, values, parent=None):
+            self.values = values
+
+        def exec(self):
+            return QDialog.DialogCode.Accepted
+
+        def selected_values(self):
+            return {
+                "provider": "relay",
+                "model": "openai/gpt-5-mini",
+                "api_key": "sk-new",
+                "api_base": "https://relay.example/v1",
+            }
+
+        def deleteLater(self):
+            pass
+
+    monkeypatch.setattr(MainWindow, "_refresh_agents", lambda self: None)
+    monkeypatch.setattr(main_window_module, "ModelPickerDialog", _Picker)
+    app = QApplication.instance() or QApplication([])
+    cfg = ConfigManager(tmp_path / "config.json")
+    cfg.update(
+        {
+            "provider": "deepseek",
+            "model": "deepseek/deepseek-chat",
+            "api_key": "sk-old",
+            "api_base": "https://api.deepseek.com/v1",
+        }
+    )
+    window = MainWindow(cfg, DB(tmp_path / "debrief.sqlite3"))
+    window._curriculum = SimpleNamespace(skeleton=[])
+    notices: list[str] = []
+    window._curriculum_view.show_model_route_changed = notices.append
+
+    try:
+        window._open_model_picker()
+        assert notices == ["GPT-5 Mini"]
+        assert window._status_label.text() == "GPT-5 Mini 已接入 · 课程待应用"
+    finally:
+        window.close()
+
+
 def test_main_window_refreshes_router_when_saved_model_link_changes(monkeypatch, tmp_path) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     monkeypatch.setenv("DEBRIEF_DATA_DIR", str(tmp_path / "data"))

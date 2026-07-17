@@ -29,7 +29,7 @@ from ..app.workers import (
     ImportWorker, TaglineWorker,
 )
 from ..core.llm_router import LLMConfig, LLMRouter
-from ..core.model_catalog import runtime_api_base
+from ..core.model_catalog import model_display_name, runtime_api_base
 from ..data.config_store import ConfigManager
 from ..data.db import DB
 from ..engine import agent_icons, project_namer
@@ -761,6 +761,11 @@ class MainWindow(QMainWindow):
 
     def _open_model_picker(self) -> None:
         resume_course = self._curriculum_view.needs_model_setup()
+        previous_route = (
+            str(self._cfg.get("provider", "auto") or "auto"),
+            str(self._cfg.get("model", "") or ""),
+            str(self._cfg.get("api_base", "") or "").rstrip("/"),
+        )
         picker = ModelPickerDialog(
             {
                 "provider": self._cfg.get("provider", "auto"),
@@ -780,7 +785,18 @@ class MainWindow(QMainWindow):
             ).strip():
                 selected.pop("api_key", None)
             self._cfg.update(selected)
-            self._status_label.setText("复盘大模型已更新")
+            current_route = (
+                str(self._cfg.get("provider", "auto") or "auto"),
+                str(self._cfg.get("model", "") or ""),
+                str(self._cfg.get("api_base", "") or "").rstrip("/"),
+            )
+            display_model = model_display_name(current_route[1])
+            route_changed = current_route != previous_route
+            if route_changed and self._curriculum is not None and not resume_course:
+                self._curriculum_view.show_model_route_changed(display_model)
+                self._status_label.setText(f"{display_model} 已接入 · 课程待应用")
+            else:
+                self._status_label.setText("复盘大模型已更新")
             if resume_course:
                 self._curriculum_ctrl.resume_after_model_setup()
             self._import_ctrl.kick_debt_generation()
