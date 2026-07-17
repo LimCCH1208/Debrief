@@ -673,7 +673,7 @@ class CurriculumController:
                         },
                     }
                 mw._curriculum_view.show_progress_award(lesson_id, payload)
-                self._sync_daily_quest()
+                self._sync_daily_quest(animate=bool(award is not None and award.inserted))
         except Exception:
             logger.exception("学习进度写入失败, 忽略")
 
@@ -1243,14 +1243,17 @@ class CurriculumController:
         if reward:
             mw._home_widget.show_reward(reward)
 
-    def _sync_daily_quest(self) -> None:
+    def _sync_daily_quest(self, *, animate: bool = False) -> None:
         mw = self._mw
         if (
             mw._db is None or not hasattr(mw._curriculum_view, "set_daily_quest")
         ):
             return
         try:
-            mw._curriculum_view.set_daily_quest(mw._db.get_daily_quest_progress())
+            mw._curriculum_view.set_daily_quest(
+                mw._db.get_daily_quest_progress(),
+                animate=animate,
+            )
         except Exception:
             logger.exception("同步今日任务失败, 保留课程主流程")
 

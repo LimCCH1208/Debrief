@@ -149,6 +149,9 @@ def test_course_map_uses_state_bound_gameplay_contrast(monkeypatch) -> None:
         assert view._quest_map.uses_low_power_chapter_fields()
         assert view._quest_map._launch_dock.uses_single_next_action()
         assert view._quest_map._launch_dock.uses_persisted_quest_brief()
+        assert view._quest_map._daily_pulse.uses_backend_daily_progress()
+        assert view._quest_map._daily_pulse.uses_one_shot_completion_animation()
+        assert not view._quest_map._daily_pulse.uses_continuous_animation()
         assert view._quest_map.minimumWidth() >= 860
         assert view._quest_map._launch_dock.height() == 116
         available = view._quest_map._nodes["l2"]
@@ -160,6 +163,41 @@ def test_course_map_uses_state_bound_gameplay_contrast(monkeypatch) -> None:
         assert not locked.isEnabled()
     finally:
         view.close()
+
+
+def test_daily_quest_pulse_responds_only_to_real_progress(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("DEBRIEF_REDUCE_MOTION", "0")
+    from PySide6.QtCore import QAbstractAnimation
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.curriculum_view import _DailyQuestPulse
+
+    app = QApplication.instance() or QApplication([])
+    pulse = _DailyQuestPulse()
+    pulse.show()
+    pulse.set_progress({"completed": 0, "target": 1, "done": False, "current_streak": 0})
+    assert pulse._animation.state() == QAbstractAnimation.State.Stopped
+    assert pulse._title.text() == "今天只推进一个检查点"
+
+    pulse.set_progress(
+        {"completed": 1, "target": 1, "done": True, "current_streak": 3},
+        animate=True,
+    )
+    app.processEvents()
+
+    assert pulse._animation.state() == QAbstractAnimation.State.Running
+    assert pulse._title.text() == "今日路线已点亮"
+    assert pulse._count.text() == "1/1"
+    assert pulse._streak.text() == "连续 3 天"
+    assert "真实验证" in pulse.accessibleDescription()
+    pulse._animation.stop()
+    pulse.set_progress(
+        {"completed": 1, "target": 1, "done": True, "current_streak": 3},
+        animate=False,
+    )
+    assert pulse._animation.state() == QAbstractAnimation.State.Stopped
+    pulse.close()
 
 
 def test_local_course_map_explains_model_boundary(monkeypatch) -> None:

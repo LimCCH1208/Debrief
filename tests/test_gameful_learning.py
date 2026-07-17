@@ -4,6 +4,7 @@ from debrief.engine.gameful_learning import (
     build_runtime_receipt,
     checkpoint_progress,
     current_quest_brief,
+    daily_quest_signal,
     lesson_settlement_beat,
     lesson_story_beat,
     micro_goal_for,
@@ -51,6 +52,17 @@ def test_current_quest_brief_returns_none_when_course_is_complete() -> None:
 
     lessons = [LessonSpec(id="done", title="完成", status="completed")]
     assert current_quest_brief(lessons, {"done": {"state": "archived"}}) is None
+
+
+def test_daily_quest_signal_is_clear_and_low_pressure() -> None:
+    active = daily_quest_signal({"completed": 0, "target": 1, "current_streak": 0})
+    complete = daily_quest_signal({"completed": 1, "target": 1, "current_streak": 4})
+
+    assert active.title == "今天只推进一个检查点"
+    assert active.progress_label == "0/1" and active.streak_label == "从今天开始"
+    assert complete.done and complete.title == "今日路线已点亮"
+    assert complete.progress_label == "1/1" and complete.streak_label == "连续 4 天"
+    assert "停" in complete.body and "也算完成" in complete.body
 
 
 def test_quest_story_and_feedback_are_project_specific_and_low_penalty() -> None:

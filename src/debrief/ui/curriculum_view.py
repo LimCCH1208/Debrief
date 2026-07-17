@@ -21,6 +21,7 @@ from ..engine.project_language import course_part_title
 from ..engine.gameful_learning import (
     checkpoint_progress,
     current_quest_brief,
+    daily_quest_signal,
     lesson_settlement_beat,
     lesson_story_beat,
     micro_goal_for,
@@ -1896,6 +1897,145 @@ class _QuestLaunchDock(QFrame):
         painter.end()
 
 
+class _DailyQuestPulse(QFrame):
+    """One persisted daily goal with a one-shot, evidence-bound response."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._signal = daily_quest_signal()
+        self._initialized = False
+        self._response_progress = 1.0
+        self._animation = QVariantAnimation(self)
+        self._animation.setDuration(620)
+        self._animation.setEasingCurve(QEasingCurve.Type.OutCubic)
+        self._animation.valueChanged.connect(self._set_response_progress)
+        self.setFixedSize(366, 78)
+        self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.setAccessibleName("今日学习挑战")
+        self.setStyleSheet("background: transparent; border: none;")
+
+        copy = QVBoxLayout()
+        copy.setContentsMargins(0, 0, 0, 0)
+        copy.setSpacing(1)
+        self._eyebrow = QLabel("DAILY SIGNAL")
+        self._eyebrow.setFont(_mono_font(8, QFont.Weight.DemiBold))
+        self._title = QLabel("")
+        self._title.setFont(_ui_font(12, QFont.Weight.Bold))
+        self._body = QLabel("")
+        self._body.setFont(_ui_font(10))
+        self._body.setWordWrap(False)
+        for label in (self._eyebrow, self._title, self._body):
+            label.setStyleSheet("background: transparent; border: none;")
+        copy.addWidget(self._eyebrow)
+        copy.addWidget(self._title)
+        copy.addWidget(self._body)
+
+        score = QVBoxLayout()
+        score.setContentsMargins(0, 0, 0, 0)
+        score.setSpacing(0)
+        self._count = QLabel("0/1")
+        self._count.setAlignment(Qt.AlignmentFlag.AlignRight)
+        self._count.setFont(_mono_font(15, QFont.Weight.Bold))
+        self._streak = QLabel("从今天开始")
+        self._streak.setAlignment(Qt.AlignmentFlag.AlignRight)
+        self._streak.setFont(_ui_font(9, QFont.Weight.DemiBold))
+        for label in (self._count, self._streak):
+            label.setStyleSheet("background: transparent; border: none;")
+        score.addWidget(self._count)
+        score.addWidget(self._streak)
+
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(16, 9, 14, 11)
+        layout.setSpacing(16)
+        layout.addLayout(copy, 1)
+        layout.addLayout(score, 0)
+        self.set_progress({})
+
+    def set_progress(self, progress: dict, *, animate: bool = False) -> None:
+        previous = self._signal
+        signal = daily_quest_signal(progress)
+        should_respond = animate and self._initialized and (
+            signal.completed > previous.completed or (signal.done and not previous.done)
+        )
+        self._signal = signal
+        self._eyebrow.setText("DAILY SIGNAL  /  CLEAR" if signal.done else "DAILY SIGNAL")
+        self._title.setText(signal.title)
+        self._body.setText(signal.body)
+        self._body.setToolTip(signal.body)
+        self._count.setText(signal.progress_label)
+        self._streak.setText(signal.streak_label)
+        tone = "#7CE7C5" if signal.done else "#71D8FF"
+        self._eyebrow.setStyleSheet(f"color: {tone}; background: transparent; border: none;")
+        self._title.setStyleSheet(f"color: {theme.FG}; background: transparent; border: none;")
+        self._body.setStyleSheet(
+            "color: rgba(198,211,217,155); background: transparent; border: none;"
+        )
+        self._count.setStyleSheet(f"color: {tone}; background: transparent; border: none;")
+        self._streak.setStyleSheet(
+            "color: rgba(214,224,228,175); background: transparent; border: none;"
+        )
+        self.setAccessibleDescription(
+            f"{signal.title}；{signal.body}；进度 {signal.progress_label}；{signal.streak_label}"
+        )
+        self._animation.stop()
+        if should_respond and not theme.reduce_motion_enabled():
+            self._animation.setStartValue(0.0)
+            self._animation.setEndValue(1.0)
+            self._animation.start()
+        else:
+            self._response_progress = 1.0
+            self.update()
+        self._initialized = True
+
+    def _set_response_progress(self, value) -> None:
+        self._response_progress = max(0.0, min(1.0, float(value or 0.0)))
+        self.update()
+
+    def uses_backend_daily_progress(self) -> bool:
+        return True
+
+    def uses_one_shot_completion_animation(self) -> bool:
+        return True
+
+    def uses_continuous_animation(self) -> bool:
+        return False
+
+    def paintEvent(self, event):  # noqa: N802 - Qt override
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        accent = QColor("#7CE7C5" if self._signal.done else "#71D8FF")
+        response = math.sin(self._response_progress * math.pi)
+
+        field = QLinearGradient(rect.topLeft(), rect.topRight())
+        field.setColorAt(0.0, QColor(accent.red(), accent.green(), accent.blue(), 14 + int(12 * response)))
+        field.setColorAt(0.48, QColor(7, 14, 18, 186))
+        field.setColorAt(1.0, QColor(accent.red(), accent.green(), accent.blue(), 5))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QBrush(field))
+        painter.drawRect(rect)
+        painter.setPen(QPen(QColor(accent.red(), accent.green(), accent.blue(), 70), 0.8))
+        painter.drawLine(rect.topLeft(), rect.topRight())
+
+        track = QRectF(rect.left() + 14, rect.bottom() - 5, rect.width() - 28, 1.5)
+        painter.fillRect(track, QColor(255, 255, 255, 16))
+        ratio = self._signal.completed / self._signal.target
+        painter.fillRect(
+            QRectF(track.left(), track.top(), track.width() * ratio, track.height()),
+            QColor(accent.red(), accent.green(), accent.blue(), 196),
+        )
+        if response > 0.03:
+            painter.setPen(Qt.PenStyle.NoPen)
+            for index in range(5):
+                x = track.left() + track.width() * (0.58 + index * 0.08)
+                y = rect.top() + 8 + ((index * 13) % 34)
+                alpha = int((70 + index * 24) * response)
+                painter.setBrush(QColor(accent.red(), accent.green(), accent.blue(), alpha))
+                size = 2.0 + (index % 2)
+                painter.drawRect(QRectF(x - size / 2, y - size / 2, size, size))
+        painter.end()
+
+
 class _CourseQuestMap(QWidget):
     """A scrollable course route: one clear path, large nodes, restrained motion."""
 
@@ -1912,6 +2052,7 @@ class _CourseQuestMap(QWidget):
         self.setMinimumWidth(860)
         self.setAccessibleName("课程闯关主路线")
         self.setStyleSheet("background: transparent; border: none;")
+        self._daily_pulse = _DailyQuestPulse(self)
         self._launch_dock = _QuestLaunchDock(self)
         self._launch_dock.lesson_requested.connect(self.lesson_clicked)
 
@@ -1947,13 +2088,14 @@ class _CourseQuestMap(QWidget):
         for key, node in self._nodes.items():
             node.set_active(key == lesson_id)
 
-    def set_daily_quest(self, progress: dict) -> None:
+    def set_daily_quest(self, progress: dict, *, animate: bool = False) -> None:
         self._daily_quest = {
             "completed": max(0, int(progress.get("completed") or 0)),
             "target": max(1, int(progress.get("target") or 1)),
             "done": bool(progress.get("done")),
             "current_streak": max(0, int(progress.get("current_streak") or 0)),
         }
+        self._daily_pulse.set_progress(self._daily_quest, animate=animate)
         self.update()
 
     def set_visual_phase(self, phase: float) -> None:
@@ -1978,6 +2120,7 @@ class _CourseQuestMap(QWidget):
 
     def _layout_nodes(self) -> None:
         width = max(self.width(), self.minimumWidth())
+        self._daily_pulse.move(max(470, width - 420), 20)
         self._launch_dock.setGeometry(54, 126, max(520, width - 108), 116)
         left = max(70, int(width * 0.13))
         right = min(width - 454, int(width * 0.57))
@@ -2048,28 +2191,6 @@ class _CourseQuestMap(QWidget):
             QRectF(54, 78, max(260.0, rect.width() - 500.0), 38),
             Qt.TextWordWrap,
             "让真实代码推动路线。先预测，再验证；错误只会打开更小的修复任务。",
-        )
-
-        daily = self._daily_quest
-        daily_left = max(420.0, rect.width() - 360.0)
-        painter.setFont(_mono_font(9, QFont.Weight.DemiBold))
-        daily_tone = QColor("#7CE7C5" if daily["done"] else "#71D8FF")
-        painter.setPen(_tone(daily_tone, 188))
-        painter.drawText(
-            QRectF(daily_left, 42, 300, 20),
-            Qt.AlignmentFlag.AlignRight,
-            f"TODAY  {min(daily['completed'], daily['target'])}/{daily['target']}   /   {daily['current_streak']} DAY TRACE",
-        )
-        track = QRectF(daily_left + 62, 76, 238, 3)
-        painter.fillRect(track, QColor(255, 255, 255, 18))
-        ratio = min(1.0, daily["completed"] / daily["target"])
-        daily_line = QLinearGradient(track.topLeft(), track.topRight())
-        daily_line.setColorAt(0.0, _tone("#71D8FF", 210))
-        daily_line.setColorAt(0.68, _tone("#7CE7C5", 225))
-        daily_line.setColorAt(1.0, _tone("#F5D27A", 210))
-        painter.fillRect(
-            QRectF(track.left(), track.top(), track.width() * ratio, track.height()),
-            QBrush(daily_line),
         )
 
         for index in range(len(nodes) - 1):
@@ -3918,8 +4039,8 @@ class CurriculumView(QWidget):
         if self._pending_map_return:
             self.show_course_map()
 
-    def set_daily_quest(self, progress: dict) -> None:
-        self._quest_map.set_daily_quest(progress)
+    def set_daily_quest(self, progress: dict, *, animate: bool = False) -> None:
+        self._quest_map.set_daily_quest(progress, animate=animate)
 
     def _maybe_show_onboarding(self) -> None:
         from .onboarding_overlay import has_seen, OnboardingOverlay

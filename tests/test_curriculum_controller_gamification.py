@@ -22,6 +22,7 @@ class _DummyCurriculumView:
         self.shown_lessons: list[str] = []
         self.loading_lessons: list[str] = []
         self.cleared_lesson_progress: list[str] = []
+        self.daily_quests: list[tuple[dict, bool]] = []
         self.project_context = None
 
     def set_project_context(self, project) -> None:
@@ -61,6 +62,9 @@ class _DummyCurriculumView:
 
     def show_progress_award(self, lesson_id: str, payload: dict) -> None:
         self.awards.append((lesson_id, payload))
+
+    def set_daily_quest(self, progress: dict, *, animate: bool = False) -> None:
+        self.daily_quests.append((dict(progress), animate))
 
     def set_game_states(self, states: list[dict]) -> None:
         self.game_states = states
@@ -534,6 +538,8 @@ def test_curriculum_grade_uses_persisted_deduplicated_progress(monkeypatch, tmp_
         assert run["beat"] == "checkpoint_clear"
         assert run["correct_chain"] == 1
         assert mw._curriculum_view.quest_feedback == [("correct", 1, 0, False)]
+        assert [animate for _progress, animate in mw._curriculum_view.daily_quests] == [True, False]
+        assert all(progress["done"] for progress, _animate in mw._curriculum_view.daily_quests)
     finally:
         widget.close()
         db.close()

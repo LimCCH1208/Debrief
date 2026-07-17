@@ -54,6 +54,18 @@ class CourseQuestBrief:
 
 
 @dataclass(frozen=True)
+class DailyQuestSignal:
+    completed: int
+    target: int
+    done: bool
+    title: str
+    body: str
+    progress_label: str
+    streak_label: str
+    tone: str
+
+
+@dataclass(frozen=True)
 class QuestBeat:
     """One visible story beat in a lesson run."""
 
@@ -63,6 +75,35 @@ class QuestBeat:
     body: str
     tone: str
     duration_ms: int
+
+
+def daily_quest_signal(progress: dict | None = None) -> DailyQuestSignal:
+    """Turn persisted daily progress into one low-pressure learning cue."""
+    values = progress or {}
+    completed = max(0, int(values.get("completed") or 0))
+    target = max(1, int(values.get("target") or 1))
+    done = bool(values.get("done")) or completed >= target
+    streak = max(0, int(values.get("current_streak") or 0))
+    visible_completed = min(completed, target)
+    if done:
+        title = "今日路线已点亮"
+        body = "一次真实验证已归档；今天停在这里也算完成。"
+        tone = "complete"
+    else:
+        remaining = max(1, target - visible_completed)
+        title = "今天只推进一个检查点" if target == 1 else f"今天再完成 {remaining} 个检查点"
+        body = "完成一次预测或代码验证，点亮今天的路线。"
+        tone = "active"
+    return DailyQuestSignal(
+        completed=visible_completed,
+        target=target,
+        done=done,
+        title=title,
+        body=body,
+        progress_label=f"{visible_completed}/{target}",
+        streak_label=f"连续 {streak} 天" if streak else "从今天开始",
+        tone=tone,
+    )
 
 
 @dataclass(frozen=True)
