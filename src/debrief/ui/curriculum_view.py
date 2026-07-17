@@ -4393,12 +4393,8 @@ class CurriculumView(QWidget):
         detail = self._curriculum.details.get(lesson_id)
         if not spec or not detail:
             return
-        # Risk mitigation: 保存滚动位置, 重建完恢复 (避免用户视觉跳)
-        sb = self._lesson_page._scroll.verticalScrollBar()
-        saved_scroll = sb.value()
         self._lesson_page.show_lesson(spec, detail)
-        # show_lesson 末尾会 setValue(0), 这里恢复
-        sb.setValue(saved_scroll)
+        self._lesson_page.focus_active_checkpoint()
 
     def show_retry_capped(self, lesson_id: str, message: str) -> None:
         """Task C: 重试达到上限 (或 LLM 出新题挂了) 时, 在 lesson 页底部插一行提示."""

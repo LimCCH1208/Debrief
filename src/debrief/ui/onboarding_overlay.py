@@ -415,7 +415,7 @@ class _TooltipBox(QFrame):
         self._scope_label.setText("复盘导览")
         self._route_label.set_text("REPLAY ROUTE")
         self._next_btn.setText("开始复盘" if is_last else "继续")
-        self._next_btn.setAccessibleName("下一步新手引导")
+        self._next_btn.setAccessibleName("开始复盘" if is_last else "下一步新手引导")
         self._progress.set_step(self._current, self._total)
         self.update()
 

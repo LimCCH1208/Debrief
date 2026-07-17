@@ -808,6 +808,66 @@ def test_lesson_shows_only_one_actionable_checkpoint_and_advances_explicitly(mon
     app.processEvents()
 
 
+def test_lesson_names_describe_state_checkpoint_from_its_learning_topic(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.engine.curriculum_planner import Exercise, LessonDetail, LessonSpec
+    from debrief.ui.lesson_page import LessonPage
+
+    app = QApplication.instance() or QApplication([])
+    page = LessonPage()
+    page.show_lesson(
+        LessonSpec(id="lesson-entry", title="程序从哪里开始执行", concept_refs=["entry_point"]),
+        LessonDetail(exercises=[Exercise(
+            type="describe_state",
+            intro="程序从哪里开始，又会怎样处理后面的指令？",
+        )]),
+    )
+
+    assert page._exercise_widgets[0]._title.text() == "理解检查：说明入口与执行顺序"
+    page.close()
+    app.processEvents()
+
+
+def test_lesson_focuses_new_repair_checkpoint_after_refresh(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.engine.curriculum_planner import Exercise, LessonDetail, LessonSpec
+    from debrief.ui.lesson_page import LessonPage
+
+    app = QApplication.instance() or QApplication([])
+    page = LessonPage()
+    page.resize(900, 620)
+    detail = LessonDetail(
+        content_md="\n\n".join(
+            f"## 第 {index} 段\n这是帮助初学者理解执行顺序的完整说明。" * 3
+            for index in range(10)
+        ),
+        exercises=[
+            Exercise(type="describe_state", grade="wrong", user_answer="同时执行"),
+            Exercise(type="describe_state", intro="只判断第一条指令", repair_for=0),
+        ],
+    )
+    page.show_lesson(LessonSpec(id="lesson-repair-focus", title="执行顺序"), detail)
+    page.show()
+    app.processEvents()
+
+    page.focus_active_checkpoint()
+    app.processEvents()
+
+    assert page._active_exercise_index == 1
+    bar = page._scroll.verticalScrollBar()
+    target = page._exercise_widgets[1]
+    viewport_top = bar.value()
+    viewport_bottom = viewport_top + page._scroll.viewport().height()
+    assert viewport_top <= target.y() < viewport_bottom
+    assert page._exercise_widgets[1].isVisibleTo(page._content)
+    page.close()
+    app.processEvents()
+
+
 def test_lesson_retry_queue_tracks_backend_events_without_polling(monkeypatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication

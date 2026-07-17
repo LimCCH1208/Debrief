@@ -251,6 +251,7 @@ def test_exercise_widget_restores_cached_text_and_choice_answers(monkeypatch) ->
     assert choice_widget._mcq_buttons[1].isChecked()
     assert explanation_widget._answer_input.placeholderText() == "用自己的话写出判断依据和结果"
     assert explanation_widget._type_node.text() == "简述判断"
+    assert explanation_widget._code_view is None
 
     text_widget.close()
     choice_widget.close()

@@ -74,6 +74,31 @@ def _checkpoint_role(exercise, position: int, total: int) -> str:
     return "practice"
 
 
+def _exercise_action_label(exercise, spec: LessonSpec) -> str:
+    exercise_type = str(getattr(exercise, "type", "") or "")
+    if exercise_type != "describe_state":
+        return {
+            "predict_output": "预测运行结果",
+            "cloze": "补全缺失代码",
+            "mcq": "选择正确判断",
+        }.get(exercise_type, "完成当前验证")
+
+    signal = " ".join([
+        str(spec.title or ""),
+        *[str(item or "") for item in (spec.concept_refs or [])],
+        str(getattr(exercise, "intro", "") or ""),
+    ]).casefold()
+    if any(marker in signal for marker in (
+        "入口", "从哪里开始", "执行顺序", "entry point", "entry_point",
+    )):
+        return "说明入口与执行顺序"
+    if any(marker in signal for marker in (
+        "变量", "赋值", "状态变化", "variable", "assignment",
+    )):
+        return "描述变量变化"
+    return "说明判断依据"
+
+
 def _restored_runtime_receipt(exercise) -> RuntimeReceipt | None:
     status = str(getattr(exercise, "runtime_status", "") or "").strip().lower()
     if status not in {"passed", "failed", "timeout", "blocked", "cancelled"}:
@@ -2262,8 +2287,8 @@ class PredictOutputWidget(_SourceFieldFrame):
             intro_label.setWordWrap(True)
             v.addWidget(intro_label)
 
-        # 代码块 — 等宽字体. MCQ 经常没 code, 别渲染空黑框.
-        if ex_type == "mcq" and not (code or "").strip():
+        # 没有代码证据的理解题不渲染空编辑器，避免把空白误认为加载失败。
+        if not (code or "").strip():
             self._code_view = None
         else:
             self._code_view = _ExerciseCodeViewport(
@@ -4382,12 +4407,7 @@ class LessonPage(QWidget):
         ]
         review_order = {exercise_index: order for order, exercise_index in enumerate(review_indices)}
         for i, ex in enumerate(ex_list):
-            base_title = {
-                "predict_output": "预测运行结果",
-                "cloze": "补全缺失代码",
-                "describe_state": "描述变量变化",
-                "mcq": "选择正确判断",
-            }.get(ex.type, "完成当前验证")
+            base_title = _exercise_action_label(ex, spec)
             repair_for = getattr(ex, "repair_for", None)
             if getattr(ex, "review", False):
                 review_number = review_order.get(i, 0) + 1
@@ -4452,6 +4472,25 @@ class LessonPage(QWidget):
 
         self._v.addStretch(1)
         self._scroll.verticalScrollBar().setValue(0)
+
+    def focus_active_checkpoint(self) -> None:
+        """重建题目列表后，把用户留在当前可作答的检查点。"""
+        index = self._active_exercise_index
+        if index is None or not (0 <= index < len(self._exercise_widgets)):
+            return
+        target = self._exercise_widgets[index]
+
+        def _focus() -> None:
+            if not isValid(target):
+                return
+            self._v.activate()
+            target_y = target.mapTo(self._content, QPoint(0, 0)).y()
+            bar = self._scroll.verticalScrollBar()
+            bar.setValue(max(0, min(bar.maximum(), target_y - 28)))
+
+        _focus()
+        QTimer.singleShot(0, _focus)
+        QTimer.singleShot(80, _focus)
 
     def show_archive_transition(
         self,

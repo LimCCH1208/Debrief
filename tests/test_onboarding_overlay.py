@@ -92,6 +92,7 @@ def test_onboarding_tooltip_uses_replay_route_progress(monkeypatch, tmp_path) ->
         assert tooltip._step_label.text() == "STEP 3/3"
         assert tooltip._progress._current == 3
         assert tooltip._next_btn.text() == "开始复盘"
+        assert tooltip._next_btn.accessibleName() == "开始复盘"
     finally:
         overlay.close()
         parent.close()
