@@ -33,6 +33,14 @@ def test_stepper_bar_checkpoint_states(monkeypatch) -> None:
         assert stepper._progress.uses_twinkling_star_specks()
         assert stepper._progress.uses_rotating_wire_geometry()
         assert stepper._progress.accessibleDescription() == "复盘进度 1/3"
+        requested: list[int] = []
+        stepper.stage_requested.connect(requested.append)
+        stepper._nodes[1].click()
+        assert requested == [1]
+        assert not stepper._nodes[2].isEnabled()
+        stepper._jump_button.click()
+        assert requested == [1, 1]
+        assert stepper._jump_button.text() == "开始理解检查"
 
         stepper.set_step(1)
         assert stepper._current == 1
@@ -40,10 +48,13 @@ def test_stepper_bar_checkpoint_states(monkeypatch) -> None:
         assert stepper.accessibleDescription() == "当前检查点: 先确认理解，再完成迁移"
         assert stepper._progress.accessibleDescription() == "复盘进度 2/3"
         assert theme.STATUS_MASTERED in stepper._connectors[0].styleSheet()
+        assert stepper._jump_button.text() == "继续当前检查"
 
         stepper.set_step(2)
         assert stepper._current == 2
         assert stepper._caption.text() == "当前检查点: 归档当前复盘节点"
+        assert stepper._nodes[2].isEnabled()
+        assert stepper._jump_button.text() == "查看归档条件"
     finally:
         stepper.close()
 
@@ -316,7 +327,7 @@ def test_lesson_page_stepper_advances_with_answer(monkeypatch) -> None:
         assert page._stepper is not None
         assert page._stepper._current == 0
         assert page._scroll.alignment() & Qt.AlignmentFlag.AlignTop
-        assert page._scroll.verticalScrollBarPolicy() == Qt.ScrollBarPolicy.ScrollBarAlwaysOff
+        assert page._scroll.verticalScrollBarPolicy() == Qt.ScrollBarPolicy.ScrollBarAsNeeded
         assert page._scroll.horizontalScrollBarPolicy() == Qt.ScrollBarPolicy.ScrollBarAlwaysOff
         assert page._scroll.accessibleName() == "复盘内容滚动区"
         assert page.uses_source_scrollbar()
@@ -341,6 +352,40 @@ def test_lesson_page_stepper_advances_with_answer(monkeypatch) -> None:
         page._exercise_widgets[0]._submit_btn.click()
         assert page._stepper._current == 2
         assert page._stepper._caption.text() == "当前检查点: 归档当前复盘节点"
+    finally:
+        page.close()
+
+
+def test_lesson_stage_command_jumps_over_long_reading_to_current_checkpoint(monkeypatch) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.engine.curriculum_planner import Exercise, LessonDetail, LessonSpec
+    from debrief.ui.lesson_page import LessonPage
+
+    app = QApplication.instance() or QApplication([])
+    page = LessonPage()
+    page.resize(900, 620)
+    detail = LessonDetail(
+        content_md="\n\n".join(
+            f"## 学习阶段 {index}\n这是零基础用户需要读懂的完整解释。" * 4
+            for index in range(7)
+        ),
+        exercises=[Exercise(type="describe_state", intro="程序从哪里开始？")],
+    )
+    page.show_lesson(LessonSpec(id="lesson-stage", title="程序入口"), detail)
+    page.show()
+    app.processEvents()
+
+    try:
+        bar = page._scroll.verticalScrollBar()
+        assert bar.maximum() > 0
+        assert bar.value() == 0
+        page._stepper._jump_button.click()
+        app.processEvents()
+        assert bar.value() > 0
+        assert page._exercise_widgets[0].isVisibleTo(page._content)
+        assert page._exercise_widgets[0].hasFocus()
     finally:
         page.close()
 

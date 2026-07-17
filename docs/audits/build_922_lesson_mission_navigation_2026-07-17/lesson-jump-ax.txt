@@ -1,0 +1,59 @@
+Window: "debrief — AI 时代的代码复盘平台", App: debrief.
+0 standard window debrief — AI 时代的代码复盘平台, Secondary Actions: Raise
+	1 text Value: DEBRIEF PROJECT MEMORY / AI TRACE / REVIEW ROUTE, ID: QApplication.MainWindow.AppShellRoot.ShellCommandRail.QLabel
+	2 button 打开模型链路设置, ID: QApplication.MainWindow.AppShellRoot.ShellCommandRail.ShellCommandButton, Secondary Actions: Raise
+	3 button 打开选择复盘大模型页面, ID: QApplication.MainWindow.AppShellRoot.ShellCommandRail.ShellCommandButton, Secondary Actions: Raise
+	4 button 重新扫描当前项目, ID: QApplication.MainWindow.AppShellRoot.ShellCommandRail.ShellCommandButton, Secondary Actions: Raise
+	5 container QApplication.MainWindow.AppShellRoot.QStackedWidget
+		6 text Value: project-focus /private/tmp/debrief-build920-audit.k3rl92/project-focus, ID: QApplication.MainWindow.AppShellRoot.QStackedWidget.CurriculumView.CurriculumTopBar.QLabel
+		7 button 重新编排路线, Description: 重新读取项目证据并生成完整课程地图, Secondary Actions: Raise, ID: QApplication.MainWindow.AppShellRoot.QStackedWidget.CurriculumView.CurriculumTopBar._CurriculumRegenerateCommandButton
+		8 container QApplication.MainWindow.AppShellRoot.QStackedWidget.CurriculumView.QStackedWidget
+			9 button 返回课程路线, ID: QApplication.MainWindow.AppShellRoot.QStackedWidget.CurriculumView.QStackedWidget.QFrame.QPushButton, Secondary Actions: Raise
+			10 split group QApplication.MainWindow.AppShellRoot.QStackedWidget.CurriculumView.QStackedWidget.QFrame.QSplitter
+				11 text Value: 复盘源节点: Part 1 · Python 入门 复盘源节点: 5 分钟 复盘源节点: 理解 + 迁移 程序从哪里开始运行 把项目代码、AI 痕迹和练习验证接成一条可回看的复盘路线。 复盘重点 entry_point 入口线索 app.py 完成条件 沿复盘路线回看证据，完成练习后归档。, ID: QApplication.MainWindow.AppShellRoot.QStackedWidget.CurriculumView.QStackedWidget.QFrame.QSplitter.LessonPage.QScrollArea.qt_scrollarea_viewport.QWidget.LessonCockpit._LessonSourceNode
+				12 button 复盘检查点 01: 理解, Description: 读复盘和证据, Secondary Actions: Raise, ID: QApplication.MainWindow.AppShellRoot.QStackedWidget.CurriculumView.QStackedWidget.QFrame.QSplitter.LessonPage.QScrollArea.qt_scrollarea_viewport.QWidget._StepperBar.CheckpointNode
+					13 text Value: 理解, ID: QApplication.MainWindow.AppShellRoot.QStackedWidget.CurriculumView.QStackedWidget.QFrame.QSplitter.LessonPage.QScrollArea.qt_scrollarea_viewport.QWidget._StepperBar.CheckpointNode.QLabel
+					14 text Value: 读复盘和证据, ID: QApplication.MainWindow.AppShellRoot.QStackedWidget.CurriculumView.QStackedWidget.QFrame.QSplitter.LessonPage.QScrollArea.qt_scrollarea_viewport.QWidget._StepperBar.CheckpointNode.QLabel
+				15 button 复盘检查点 02: 验证, Description: 理解 + 迁移, Secondary Actions: Raise, ID: QApplication.MainWindow.AppShellRoot.QStackedWidget.CurriculumView.QStackedWidget.QFrame.QSplitter.LessonPage.QScrollArea.qt_scrollarea_viewport.QWidget._StepperBar.CheckpointNode
+					16 text Value: 验证, ID: QApplication.MainWindow.AppShellRoot.QStackedWidget.CurriculumView.QStackedWidget.QFrame.QSplitter.LessonPage.QScrollArea.qt_scrollarea_viewport.QWidget._StepperBar.CheckpointNode.QLabel
+					17 text Value: 理解 + 迁移, ID: QApplication.MainWindow.AppShellRoot.QStackedWidget.CurriculumView.QStackedWidget.QFrame.QSplitter.LessonPage.QScrollArea.qt_scrollarea_viewport.QWidget._StepperBar.CheckpointNode.QLabel
+				18 button (disabled) 复盘检查点 03: 归档, Description: 写回项目记忆, ID: QApplication.MainWindow.AppShellRoot.QStackedWidget.CurriculumView.QStackedWidget.QFrame.QSplitter.LessonPage.QScrollArea.qt_scrollarea_viewport.QWidget._StepperBar.CheckpointNode
+					19 text Value: 归档, ID: QApplication.MainWindow.AppShellRoot.QStackedWidget.CurriculumView.QStackedWidget.QFrame.QSplitter.LessonPage.QScrollArea.qt_scrollarea_viewport.QWidget._StepperBar.CheckpointNode.QLabel
+					20 text Value: 写回项目记忆, ID: QApplication.MainWindow.AppShellRoot.QStackedWidget.CurriculumView.QStackedWidget.QFrame.QSplitter.LessonPage.QScrollArea.qt_scrollarea_viewport.QWidget._StepperBar.CheckpointNode.QLabel
+				21 button 跳到当前关卡的理解检查, Secondary Actions: Raise, ID: QApplication.MainWindow.AppShellRoot.QStackedWidget.CurriculumView.QStackedWidget.QFrame.QSplitter.LessonPage.QScrollArea.qt_scrollarea_viewport.QWidget._StepperBar._LessonCommandButton
+				22 text Value: 当前检查点: 理解复盘路线与项目证据 项目里的证据 app.py 代码证据行号源节点 代码证据 → 复盘路线 → 练习 项目的实际启动入口 0. 接上一课 这是第一课，我们从最基础的地方开始：先弄清楚一个程序究竟从哪里开始、电脑接下来会做什么。后面的变量、函数和异步任务都要建立在这个顺序感上，所以这一关先把整条学习路线的地基搭稳。 1. 你将学会 学完这节，你能面对一个陌生项目，先找到程序入口，再用自己的话说明电脑会怎样按顺序执行指令。比如看到一个启动文件时，你能判断哪一步先发生、哪一步后发生，而不是把整份代码当成同时运行的一团文字。 2. 它是什么 (用类比复盘) 把程序想成剧院正式开场前的一份舞台执行单。观众入场后，舞台监督先确认开场信号，接着灯光、音乐和演员按照执行单上的顺序依次行动，最后观众才看到一场完整演出。如果没有明确的开场信号，所有人都知道自己的工作，却不知道什么时候开始；如果跳过顺序，灯还没亮演员就登场，结果也会混乱。
+
+• 舞台监督收到的开场信号 → 程序找到入口
+• 执行单上一项接一项的动作 → 代码按顺序执行指令
+• 舞台上最终出现的画面 → 程序运行后产生的结果
+
+这组映射还有一个关键关系：入口 → 第一条动作 → 下一条动作 → 最终结果。类比只帮助建立直觉，真正执行规则是：程序从约定的入口开始，在没有分支或循环改变路线时，按照代码写下的先后顺序向下执行。 3. 用法逐步拆 先把“程序”理解成人写给电脑的一组明确指令。电脑不会猜作者心里想什么，也不会自动把最后一行提前完成；它只会从入口接过控制权，再依次处理当前路线上的步骤。阅读陌生项目时，可以把自己当成电脑，用手指沿着执行路线移动，每次只回答三个问题：我从哪里开始、我现在执行哪一步、下一步去哪里。
+
+例子 1：一个只有“启动应用”这一条指令的小程序。电脑先找到入口，再执行唯一的启动动作，所以执行后，应用进入已启动状态。你可以这样判断：先圈出入口，再看入口后紧跟的第一条指令，因为没有别的路线，所以这条指令就是当前结果。
+
+例子 2：执行单依次写着“读取设置”和“显示首页”。电脑先从入口进入，再读取设置，然后才显示首页，所以执行后，首页使用的是已经读到的设置。你可以这样判断：先给两步标上 1 和 2，再检查第二步是否依赖第一步，因为显示首页需要设置，所以不能把顺序倒过来。
+
+例子 3：执行单写着“检查项目”“建立课程地图”“打开第一关”。电脑先检查项目，再根据检查结果建立地图，然后才打开地图上的第一关，所以执行后，用户看到的是与当前项目对应的课程入口。你可以这样判断：先找每一步产生的结果，再看下一步使用了哪个结果，因为后一项需要前一 4. 把这条判断带回你的项目 回到自己的项目时，先不要急着读完整文件。先找启动命令或入口文件，再把入口后的动作编号成第一步、第二步、第三步；每走一步都写下它产生了什么结果，以及下一步是否使用了这个结果。当前关卡还不要求你认出所有语法，只要求你能用“入口、顺序、结果”把主干讲清楚。后续关卡会再把这些动作逐一绑定到真实文件和行号。 5. 容易踩的坑 第一，不要把文件最上面出现的每一行都当成业务入口，有些行只是在准备工具。第二，不要认为所有代码同时执行，普通路线仍然有先后。第三，不要只背入口文件名；真正要掌握的是“从起点沿执行关系追踪结果”的方法，这样换一个项目仍然会判断。 6. 关键点总结 • 入口决定从哪里开始
+• 指令通常按顺序执行
+• 后一步可以依赖前一步
+• 沿结果追踪执行路线
+• 先看主干，再补细节 修复：说明入口与执行顺序 先预测，再让课程模型对照代码证据给出复盘反馈 例题类型源节点 例题判分源节点 换一个场景，只说明入口之后的执行顺序和最终结果。, ID: QApplication.MainWindow.AppShellRoot.QStackedWidget.CurriculumView.QStackedWidget.QFrame.QSplitter.LessonPage.QScrollArea.qt_scrollarea_viewport.QWidget._StepperBar.QLabel
+				23 text entry area 例题代码内容, Value: 入口 -> 读取设置 -> 显示首页, Secondary Actions: Raise, ID: QApplication.MainWindow.AppShellRoot.QStackedWidget.CurriculumView.QStackedWidget.QFrame.QSplitter.LessonPage.QScrollArea.qt_scrollarea_viewport.QWidget.PredictOutputWidget.ExerciseCodeViewport.CodeView
+				24 text field (settable, string) Description: 用自己的话写出判断依据和结果, Secondary Actions: Raise, ID: QApplication.MainWindow.AppShellRoot.QStackedWidget.CurriculumView.QStackedWidget.QFrame.QSplitter.LessonPage.QScrollArea.qt_scrollarea_viewport.QWidget.PredictOutputWidget._AnswerSourceSlot.QLineEdit
+				25 button 提交例题答案, Secondary Actions: Raise, ID: QApplication.MainWindow.AppShellRoot.QStackedWidget.CurriculumView.QStackedWidget.QFrame.QSplitter.LessonPage.QScrollArea.qt_scrollarea_viewport.QWidget.PredictOutputWidget._LessonCommandButton
+				26 button 查看例题提示, Secondary Actions: Raise, ID: QApplication.MainWindow.AppShellRoot.QStackedWidget.CurriculumView.QStackedWidget.QFrame.QSplitter.LessonPage.QScrollArea.qt_scrollarea_viewport.QWidget.PredictOutputWidget._LessonHintCommandButton
+				27 scroll bar (settable, string) Value: 2292, ID: QApplication.MainWindow.AppShellRoot.QStackedWidget.CurriculumView.QStackedWidget.QFrame.QSplitter.LessonPage.QScrollArea.qt_scrollarea_vcontainer.QScrollBar
+				28 list 课程闯关地图, ID: QApplication.MainWindow.AppShellRoot.QStackedWidget.CurriculumView.QStackedWidget.QFrame.QSplitter.QListWidget
+	29 text Value: debrief project-focus, ID: QApplication.MainWindow.AppShellRoot.AppNavigationRail.AppNavBrand.QFrame.QLabel
+	30 checkbox 导航: 项目记忆, Description: 可切换: 项目记忆; 透明图标导航, Value: 0, ID: QApplication.MainWindow.AppShellRoot.AppNavigationRail.AppNavButton_agent, Secondary Actions: Raise
+	31 checkbox 导航: 课程闯关, Description: 当前视图: 课程闯关; 透明图标导航, Value: 1, ID: QApplication.MainWindow.AppShellRoot.AppNavigationRail.AppNavButton_curriculum, Secondary Actions: Raise
+	32 checkbox 导航: 代码证据, Description: 可切换: 代码证据; 透明图标导航, Value: 0, ID: QApplication.MainWindow.AppShellRoot.AppNavigationRail.AppNavButton_split, Secondary Actions: Raise
+	33 checkbox 导航: 概念账本, Description: 可切换: 概念账本; 透明图标导航, Value: 0, ID: QApplication.MainWindow.AppShellRoot.AppNavigationRail.AppNavButton_knowledge, Secondary Actions: Raise
+	34 checkbox 导航: 复盘轨迹, Description: 可切换: 复盘轨迹; 透明图标导航, Value: 0, ID: QApplication.MainWindow.AppShellRoot.AppNavigationRail.AppNavButton_calendar, Secondary Actions: Raise
+	35 text Value: 8 kyu 50 XP 距 7 kyu 150XP, ID: QApplication.MainWindow.AppShellRoot.ShellStatusFloor.HomeWidget.QLabel
+	36 close button
+	37 full screen button Help: this button also has an action to zoom the window, Secondary Actions: zoom the window
+	38 minimize button
+	39 text debrief — AI 时代的代码复盘平台
+40 menu bar
+	41 debrief

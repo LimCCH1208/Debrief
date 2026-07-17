@@ -1,0 +1,1 @@
+68203e727ca184b7e7af0e9794c3f2bd76aeffafa4e63a3ff17312c333703ded  /Users/a1-6/Documents/debrief/dist/qa/debrief-0.1.0-922-arm64-local-qa.dmg

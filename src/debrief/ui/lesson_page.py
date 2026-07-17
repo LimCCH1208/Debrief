@@ -2707,8 +2707,8 @@ class _CheckpointSourcePort(QFrame):
         painter.end()
 
 
-class _CheckpointNode(QFrame):
-    """One static source checkpoint in the lesson repair rail."""
+class _CheckpointNode(QPushButton):
+    """One keyboard-accessible checkpoint in the lesson mission rail."""
 
     def __init__(self, number: int, title: str, detail: str, parent=None):
         super().__init__(parent)
@@ -2716,10 +2716,12 @@ class _CheckpointNode(QFrame):
         self._tone_color = theme.FG_FAINT
         self.setObjectName("CheckpointNode")
         self.setMinimumSize(164, 58)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, False)
         self.setAccessibleName(f"复盘检查点 {number:02d}: {title}")
         self.setAccessibleDescription(detail)
-        self.setStyleSheet("QFrame#CheckpointNode { background: transparent; border: none; }")
+        self.setStyleSheet("QPushButton#CheckpointNode { background: transparent; border: none; }")
 
         self._port = _CheckpointSourcePort(number)
 
@@ -2762,14 +2764,23 @@ class _CheckpointNode(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
         active = self._state == "active"
+        engaged = self.underMouse() or self.hasFocus()
 
-        if active:
+        if active or engaged:
             wash = QLinearGradient(rect.topLeft(), rect.topRight())
-            wash.setColorAt(0.0, QColor(140, 183, 210, 10))
+            wash.setColorAt(0.0, QColor(140, 183, 210, 14 if engaged else 10))
             wash.setColorAt(1.0, QColor(140, 183, 210, 0))
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QBrush(wash))
             painter.drawRect(rect)
+
+        if engaged:
+            painter.setPen(QPen(QColor(174, 231, 255, 42), 0.7))
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.drawLine(
+                QPointF(rect.left() + 9, rect.bottom() - 0.5),
+                QPointF(rect.right() - 9, rect.bottom() - 0.5),
+            )
 
         painter.end()
 
@@ -2945,7 +2956,9 @@ class _StepperProgressAperture(QFrame):
 
 
 class _StepperBar(QFrame):
-    """Static repair checkpoint rail for a lesson."""
+    """Actionable lesson rail with one clear next-stage command."""
+
+    stage_requested = Signal(int)
 
     STEPS = [
         ("理解", "读复盘和证据"),
@@ -2982,9 +2995,14 @@ class _StepperBar(QFrame):
                 row.addWidget(connector, 1)
                 self._connectors.append(connector)
             node = _CheckpointNode(i + 1, title, detail)
+            node.clicked.connect(lambda _checked=False, index=i: self.stage_requested.emit(index))
             row.addWidget(node, 0)
             self._nodes.append(node)
         row.addStretch(1)
+        self._jump_button = _LessonCommandButton("开始理解检查", mode="start")
+        self._jump_button.setAccessibleName("跳到当前关卡的理解检查")
+        self._jump_button.clicked.connect(self._request_primary_stage)
+        row.addWidget(self._jump_button, 0, Qt.AlignmentFlag.AlignVCenter)
         self._progress = _StepperProgressAperture(len(self.STEPS))
         self._progress.hide()
         root.addLayout(row)
@@ -3007,6 +3025,12 @@ class _StepperBar(QFrame):
                 node.set_state("active")
             else:
                 node.set_state("future")
+            node.setEnabled(i < 2 or self._current >= 2)
+            node.setToolTip(
+                self.STEPS[i][1]
+                if node.isEnabled()
+                else "完成理解与迁移检查后解锁归档"
+            )
         for i, connector in enumerate(self._connectors):
             done = i < self._current
             fill = (
@@ -3021,6 +3045,16 @@ class _StepperBar(QFrame):
         self._progress.set_step(self._current)
         self._caption.setText(self.CAPTIONS[self._current])
         self.setAccessibleDescription(self.CAPTIONS[self._current])
+        button_text, accessible_name = {
+            0: ("开始理解检查", "跳到当前关卡的理解检查"),
+            1: ("继续当前检查", "回到当前尚未完成的检查点"),
+            2: ("查看归档条件", "查看当前关卡的归档条件"),
+        }[self._current]
+        self._jump_button.setText(button_text)
+        self._jump_button.setAccessibleName(accessible_name)
+
+    def _request_primary_stage(self) -> None:
+        self.stage_requested.emit(2 if self._current >= 2 else 1)
 
     def set_step(self, idx: int) -> None:
         self._apply_active(idx)
@@ -4108,6 +4142,8 @@ class LessonPage(QWidget):
         self._empty_path_field: _LessonEmptyPathField | None = None
         self._state_action_button: _LessonCommandButton | None = None
         self._progression_feedback_widgets: dict[int, QWidget] = {}
+        self._cockpit: _LessonCockpit | None = None
+        self._paragraph_widgets: list[_ParagraphWidget] = []
         self.setStyleSheet("background: transparent;")
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, False)
         outer = QVBoxLayout(self)
@@ -4118,7 +4154,7 @@ class LessonPage(QWidget):
         self._scroll.setAccessibleName("复盘内容滚动区")
         self._scroll.setWidgetResizable(True)
         self._scroll.setAlignment(Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop)
-        self._scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self._scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         self._scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self._scroll.setStyleSheet(_lesson_scroll_area_qss())
         self._scroll.verticalScrollBar().setStyleSheet(_lesson_source_scrollbar_qss())
@@ -4188,6 +4224,8 @@ class LessonPage(QWidget):
         self._empty_path_field = None
         self._state_action_button = None
         self._progression_feedback_widgets = {}
+        self._cockpit = None
+        self._paragraph_widgets = []
 
     def isRunning(self) -> bool:  # noqa: N802 - shutdown protocol
         return any(widget.isRunning() for widget in self._exercise_widgets)
@@ -4372,11 +4410,13 @@ class LessonPage(QWidget):
             self._language_name,
             checkpoint_roles=root_roles,
         )
+        self._cockpit = cockpit
         self._v.addWidget(cockpit)
         self._fade_in(cockpit, duration_ms=260)
 
         # Step 2h.B: 3 步 stepper, 默认第 1 步「理解复盘」高亮
         self._stepper = _StepperBar()
+        self._stepper.stage_requested.connect(self._focus_stage)
         self._v.addWidget(self._stepper)
 
         # 代码引用 (lesson 关联的项目实际代码位置)
@@ -4397,6 +4437,7 @@ class LessonPage(QWidget):
             pw = _ParagraphWidget(pmd)
             pw.review_requested.connect(self._on_review_requested)
             self._v.addWidget(pw)
+            self._paragraph_widgets.append(pw)
 
         # 例题
         # Step 2g: 支持多道例题 (exercises 数组), 兼容老的单题 (exercise)
@@ -4472,6 +4513,25 @@ class LessonPage(QWidget):
 
         self._v.addStretch(1)
         self._scroll.verticalScrollBar().setValue(0)
+
+    def _focus_stage(self, stage: int) -> None:
+        """Move through the lesson like a mission without hiding its full content."""
+        target: QWidget | None
+        if stage <= 0:
+            target = self._paragraph_widgets[0] if self._paragraph_widgets else self._cockpit
+        elif stage == 1:
+            if self._active_exercise_index is not None:
+                target = self._exercise_widgets[self._active_exercise_index]
+            else:
+                target = self._exercise_widgets[0] if self._exercise_widgets else self._action_dock
+        else:
+            target = self._archive_receipt_field or self._action_dock
+        if target is None:
+            return
+        self._v.activate()
+        self._scroll.ensureWidgetVisible(target, 0, 28)
+        if stage == 1 and isinstance(target, PredictOutputWidget):
+            target.setFocus(Qt.FocusReason.ShortcutFocusReason)
 
     def focus_active_checkpoint(self) -> None:
         """重建题目列表后，把用户留在当前可作答的检查点。"""
