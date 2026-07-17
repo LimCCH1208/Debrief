@@ -77,7 +77,11 @@ def test_quest_story_and_feedback_are_project_specific_and_low_penalty() -> None
     opening = lesson_story_beat(lesson, position=2, total=5)
     repair = quest_beat_for_grade("wrong", support_level=2)
     chain = quest_beat_for_grade("correct", correct_chain=3)
-    settlement = lesson_settlement_beat(lesson, xp=30)
+    settlement = lesson_settlement_beat(
+        lesson,
+        xp=30,
+        next_title="验证任务恢复顺序",
+    )
 
     assert opening.eyebrow == "MISSION 02 / 05"
     assert "1 处项目证据" in opening.body and "await" in opening.body
@@ -87,6 +91,28 @@ def test_quest_story_and_feedback_are_project_specific_and_low_penalty() -> None
     assert chain.kind == "correct_chain" and chain.duration_ms > 1000
     assert settlement.kind == "lesson_complete" and "+30 XP" in settlement.body
     assert "1 处项目证据" in settlement.body and "await" in settlement.body
+    assert settlement.stage_details == (
+        "app.py:L2",
+        "await",
+        "验证任务恢复顺序",
+    )
+
+
+def test_course_settlement_replaces_next_route_with_course_completion() -> None:
+    from debrief.engine.curriculum_planner import LessonSpec
+
+    settlement = lesson_settlement_beat(
+        LessonSpec(id="final", title="完成项目复盘", concept_refs=["证据闭环"]),
+        course_complete=True,
+        next_title="不应显示的下一关",
+    )
+
+    assert settlement.title == "路线完整闭环"
+    assert settlement.stage_details == (
+        "本关练习证据",
+        "证据闭环",
+        "整条课程已完成",
+    )
 
 
 def test_grade_state_and_micro_goal_reduce_scope_after_repeated_misses() -> None:

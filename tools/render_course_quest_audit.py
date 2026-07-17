@@ -185,11 +185,19 @@ def main(output: Path) -> None:
         frame.unlink()
 
     view._beat_overlay.dismiss()
-    view._beat_overlay.play(lesson_settlement_beat(current, xp=30))
+    view._beat_overlay.play(
+        lesson_settlement_beat(
+            current,
+            xp=30,
+            next_title="把 Agent 轨迹接入项目记忆",
+        )
+    )
     view._beat_overlay._animation.stop()
     view._beat_overlay._set_progress(1.0)
     view._beat_overlay._show_continue()
     _capture(view, output / "07-mastery-receipt.png")
+    view.resize(860, 720)
+    _capture(view, output / "07b-mastery-receipt-narrow.png")
     view.close()
 
 

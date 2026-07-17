@@ -2404,8 +2404,20 @@ class _QuestBeatOverlay(QWidget):
             f"QPushButton:hover {{ background-color: {primary}; color: #071014; }}"
             f"QPushButton:focus {{ border: 1px solid {theme.FOCUS_RING}; }}"
         )
+        stage_details = tuple(getattr(beat, "stage_details", ()) or ())
+        stage_summary = ""
+        if len(stage_details) == 3:
+            stage_summary = "；".join(
+                f"{label}：{value}"
+                for label, value in zip(
+                    ("代码证据", "掌握概念", "下一路线"),
+                    stage_details,
+                )
+                if value
+            )
+        accessible_body = f"{beat.body}。{stage_summary}" if stage_summary else beat.body
         self.setAccessibleName(beat.title)
-        self.setAccessibleDescription(beat.body)
+        self.setAccessibleDescription(accessible_body)
         self._continue_button.setText({
             "story_intro": "进入关卡",
             "lesson_complete": "查看下一关",
@@ -2413,7 +2425,7 @@ class _QuestBeatOverlay(QWidget):
         }.get(beat.kind, "继续"))
         self._continue_button.setAccessibleName(self._continue_button.text())
         self._continue_button.setAccessibleDescription(
-            f"{beat.title}。{beat.body}"
+            f"{beat.title}。{accessible_body}"
         )
         self._continue_button.hide()
         self._auto_dismiss_timer.stop()
@@ -2627,13 +2639,14 @@ class _QuestBeatOverlay(QWidget):
         )
         if self._blocking:
             stages = (
-                ("EVIDENCE", "MEMORY", "NEXT ROUTE")
+                ("EVIDENCE", "CONCEPT", "NEXT ROUTE")
                 if self._beat.kind == "lesson_complete"
                 else ("OBSERVE", "PREDICT", "VERIFY")
             )
+            stage_details = tuple(getattr(self._beat, "stage_details", ()) or ())
             stage_left = text_left
             stage_right = panel.right() - 34.0
-            stage_y = panel.bottom() - 108.0
+            stage_y = panel.bottom() - (128.0 if stage_details else 108.0)
             stage_width = (stage_right - stage_left) / 3.0
             for index, label in enumerate(stages):
                 left = stage_left + stage_width * index
@@ -2650,6 +2663,16 @@ class _QuestBeatOverlay(QWidget):
                     Qt.AlignmentFlag.AlignLeft,
                     label,
                 )
+                if index < len(stage_details) and stage_details[index]:
+                    painter.setFont(_ui_font(11, QFont.Weight.DemiBold))
+                    painter.setPen(QColor(222, 230, 232, int(225 * fade)))
+                    painter.drawText(
+                        QRectF(left, stage_y + 31.0, stage_width - 22.0, 36.0),
+                        Qt.AlignmentFlag.AlignLeft
+                        | Qt.AlignmentFlag.AlignTop
+                        | Qt.TextFlag.TextWrapAnywhere,
+                        stage_details[index],
+                    )
         line_x = panel.left() + width * min(1.0, p / 0.72)
         line_start = text_left if self._blocking else panel.left() + panel.width() * 0.12
         route_line = QLinearGradient(
@@ -4517,6 +4540,7 @@ class CurriculumView(QWidget):
                 completed_spec,
                 xp=30,
                 course_complete=course_complete,
+                next_title=next_spec.title if next_spec is not None else "",
             ),
         )
 

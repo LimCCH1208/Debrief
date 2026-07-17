@@ -1472,6 +1472,7 @@ def test_lesson_complete_beat_keeps_explicit_next_quest_action(monkeypatch) -> N
         QuestBeat(
             "lesson_complete", "MISSION COMPLETE", "关卡完成",
             "证据已归档，下一关已经解锁。", "bright", 1200,
+            ("app.py:L2", "await", "验证任务恢复顺序"),
         ),
     )
     QTest.qWait(820)
@@ -1481,5 +1482,11 @@ def test_lesson_complete_beat_keeps_explicit_next_quest_action(monkeypatch) -> N
     assert overlay.is_blocking_beat()
     assert overlay._continue_button.isVisible()
     assert overlay._continue_button.text() == "查看下一关"
+    assert overlay.accessibleDescription().endswith(
+        "代码证据：app.py:L2；掌握概念：await；下一路线：验证任务恢复顺序"
+    )
+    assert "下一路线：验证任务恢复顺序" in (
+        overlay._continue_button.accessibleDescription()
+    )
     overlay.dismiss()
     host.close()

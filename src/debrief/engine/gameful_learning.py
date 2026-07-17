@@ -77,6 +77,7 @@ class QuestBeat:
     body: str
     tone: str
     duration_ms: int
+    stage_details: tuple[str, str, str] = ()
 
 
 def daily_quest_signal(progress: dict | None = None) -> DailyQuestSignal:
@@ -487,23 +488,37 @@ def lesson_settlement_beat(
     *,
     xp: int = 0,
     course_complete: bool = False,
+    next_title: str = "",
 ) -> QuestBeat:
     title = str(getattr(lesson, "title", "") or "当前关卡")
     refs = list(getattr(lesson, "user_code_refs", []) or [])
     concepts = [str(value) for value in (getattr(lesson, "concept_refs", []) or []) if value]
     proof = f"{len(refs)} 处项目证据" if refs else "本关练习证据"
     learned = " / ".join(concepts[:2]) or "当前代码行为"
+    evidence_detail = proof
+    if refs:
+        first_ref = refs[0]
+        source_file = str(getattr(first_ref, "file", "") or "")
+        source_name = re.split(r"[\\/]", source_file)[-1] or "项目代码"
+        lines = list(getattr(first_ref, "lines", []) or [])
+        line_label = f":L{max(1, int(lines[0]))}" if lines else ""
+        evidence_detail = f"{source_name}{line_label}"
+    next_detail = (
+        "整条课程已完成"
+        if course_complete
+        else (str(next_title).strip() or "下一关已解锁")
+    )
     if course_complete:
         body = f"你已经用{proof}掌握「{learned}」。整条课程路径完成。"
         headline = "路线完整闭环"
     else:
-        body = f"你已经用{proof}掌握「{learned}」；「{title}」已归档，下一关已经解锁。"
+        body = f"你已经用{proof}掌握「{learned}」；「{title}」已归档。"
         headline = "关卡完成"
     if xp:
         body = f"{body}  +{max(0, int(xp))} XP"
     return QuestBeat(
         "lesson_complete", "MISSION COMPLETE", headline, body,
-        "bright", 2400,
+        "bright", 2400, (evidence_detail, learned, next_detail),
     )
 
 
