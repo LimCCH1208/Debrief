@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import os
 import tempfile
 from pathlib import Path
@@ -314,7 +315,11 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
     from debrief.data.config_store import ConfigManager
     from debrief.data.db import DB
     from debrief.engine import curriculum_planner
-    from debrief.engine.gameful_learning import checkpoint_progress, current_quest_brief
+    from debrief.engine.gameful_learning import (
+        checkpoint_progress,
+        current_quest_brief,
+        transfer_checkpoint_evidence,
+    )
     from debrief.ui.main_window import MainWindow
     from debrief.ui.onboarding_overlay import OnboardingOverlay, has_seen
 
@@ -370,19 +375,16 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
         widget._submit_btn.click()
         app.processEvents()
 
-    with (
-        patch.dict(
-            os.environ,
-            {
-                "APPDATA": str(ui_data_root / "appdata"),
-                "DEBRIEF_DATA_DIR": str(ui_data_root),
-                "DEBRIEF_LLM_RETRY_BASE_SECONDS": "0.01",
-            },
-        ),
-        tempfile.TemporaryDirectory(prefix="debrief-live-ui-") as project_dir,
+    with patch.dict(
+        os.environ,
+        {
+            "APPDATA": str(ui_data_root / "appdata"),
+            "DEBRIEF_DATA_DIR": str(ui_data_root),
+            "DEBRIEF_LLM_RETRY_BASE_SECONDS": "0.01",
+        },
     ):
-        project = Path(project_dir) / "async-lab"
-        project.mkdir()
+        project = ui_data_root / "fixture-project" / "async-lab"
+        project.mkdir(parents=True, exist_ok=True)
         (project / "app.py").write_text(
             "async def build_route(agent, project):\n"
             "    trace = await agent.read_history(project)\n"
@@ -495,6 +497,13 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
             )
 
             detail = window._curriculum.details[first_id]
+            if [exercise.checkpoint_role for exercise in detail.exercises[:2]] != [
+                "understanding",
+                "transfer",
+            ]:
+                raise RuntimeError(
+                    "UI quest did not preserve understanding and transfer checkpoint roles"
+                )
             first_widget = window._curriculum_view._lesson_page._exercise_widgets[0]
             network_answer = f"{detail.exercises[0].expected_output}。"
             _arm_qa_relay_failures(api_base, count=3)
@@ -587,6 +596,12 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                 ),
                 "UI quest did not clear the repair route or enable settlement",
             )
+            progress = checkpoint_progress(detail.exercises)
+            transfer_cue = transfer_checkpoint_evidence(detail.exercises)
+            if not progress.transfer_required or not progress.transfer_verified:
+                raise RuntimeError("UI quest completed without verified transfer evidence")
+            if not transfer_cue:
+                raise RuntimeError("UI quest did not retain the verified transfer scenario")
             window._curriculum_view._lesson_page._action_dock._next_btn.click()
             wait_until(
                 lambda: (
@@ -596,6 +611,17 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                 ),
                 "UI quest did not expose its visible settlement beat",
             )
+            settlement = window._curriculum_view._beat_overlay._beat
+            if settlement is None or settlement.stage_labels != (
+                "EVIDENCE",
+                "TRANSFER",
+                "NEXT ROUTE",
+            ):
+                raise RuntimeError("UI quest settlement did not render a transfer receipt")
+            if settlement.stage_details[1] != f"已通过 · {transfer_cue}":
+                raise RuntimeError("UI quest transfer receipt did not name its verified scenario")
+            if "迁移验证" not in window._curriculum_view._beat_overlay.accessibleDescription():
+                raise RuntimeError("UI quest transfer receipt was missing from accessibility output")
             capture(window, "04-settlement.png")
 
             states = {
@@ -796,6 +822,40 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                 ),
                 "restarted UI could not continue into the next quest",
             )
+            resumed_second_state = str(
+                (reopened.get_learning_node_state(project_id, second_id) or {}).get("state")
+                or ""
+            )
+            if resumed_second_state not in {"available", "observing", "predicting"}:
+                raise RuntimeError("next quest became unavailable after opening its mission")
+            report_value = os.environ.get("DEBRIEF_QA_JOURNEY_REPORT", "").strip()
+            if report_value:
+                report_path = Path(report_value).expanduser()
+                report_path.parent.mkdir(parents=True, exist_ok=True)
+                report_path.write_text(
+                    json.dumps(
+                        {
+                            "schema": 1,
+                            "project_id": project_id,
+                            "project_path": str(project),
+                            "first_lesson_id": first_id,
+                            "second_lesson_id": second_id,
+                            "first_lesson_state": "archived",
+                            "second_lesson_state": resumed_second_state,
+                            "transfer_required": True,
+                            "transfer_verified": True,
+                            "transfer_scenario": transfer_cue,
+                            "settlement_stage_labels": list(settlement.stage_labels),
+                            "xp": int(restart_window._total_xp or 0),
+                            "same_process_restart_verified": True,
+                            "separate_process_restart_verified": False,
+                        },
+                        ensure_ascii=False,
+                        indent=2,
+                    )
+                    + "\n",
+                    encoding="utf-8",
+                )
         finally:
             if restart_window is not None:
                 restart_window.shutdown_startup_workers(wait_ms=30000)
@@ -803,6 +863,188 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
                     restart_window.close()
                 app.processEvents()
             reopened.close()
+
+
+def run_packaged_live_model_resume_smoke() -> int:
+    """Reopen the persisted quest in a second frozen process."""
+    import time
+    from unittest.mock import patch
+
+    from PySide6.QtCore import QCoreApplication, QEvent
+    from PySide6.QtGui import QFont
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.data.config_store import ConfigManager
+    from debrief.data.db import DB
+    from debrief.engine import curriculum_planner
+    from debrief.engine.gameful_learning import current_quest_brief
+    from debrief.ui.main_window import MainWindow
+    from debrief.ui.onboarding_overlay import OnboardingOverlay
+
+    data_root_value = os.environ.get("DEBRIEF_DATA_DIR", "").strip()
+    report_value = os.environ.get("DEBRIEF_QA_JOURNEY_REPORT", "").strip()
+    if not data_root_value or not report_value:
+        raise RuntimeError("resume smoke requires DEBRIEF_DATA_DIR and journey report")
+    data_root = Path(data_root_value).expanduser()
+    ui_data_root = data_root / "ui-flow"
+    report_path = Path(report_value).expanduser()
+    report = json.loads(report_path.read_text(encoding="utf-8"))
+    if report.get("schema") != 1 or not report.get("transfer_verified"):
+        raise RuntimeError("resume smoke received an incomplete quest journey report")
+
+    screenshot_value = os.environ.get("DEBRIEF_QA_SCREENSHOT_DIR", "").strip()
+    screenshot_root = Path(screenshot_value).expanduser() if screenshot_value else None
+    if screenshot_root is not None:
+        screenshot_root.mkdir(parents=True, exist_ok=True)
+
+    app = QApplication.instance() or QApplication([])
+    app.setFont(QFont("PingFang SC", 10))
+
+    def wait_until(predicate, message: str, *, timeout_seconds: float = 30.0) -> None:
+        deadline = time.monotonic() + timeout_seconds
+        while time.monotonic() < deadline:
+            app.processEvents()
+            QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+            if predicate():
+                return
+            time.sleep(0.01)
+        raise RuntimeError(message)
+
+    def capture(window: MainWindow, name: str) -> None:
+        if screenshot_root is None:
+            return
+        app.processEvents()
+        if not window.grab().save(str(screenshot_root / name)):
+            raise RuntimeError(f"failed to capture resumed UI quest evidence: {name}")
+
+    with patch.dict(
+        os.environ,
+        {
+            "APPDATA": str(ui_data_root / "appdata"),
+            "DEBRIEF_DATA_DIR": str(ui_data_root),
+            "DEBRIEF_LLM_RETRY_BASE_SECONDS": "0.01",
+        },
+    ):
+        project_id = int(report["project_id"])
+        project = Path(str(report["project_path"]))
+        first_id = str(report["first_lesson_id"])
+        second_id = str(report["second_lesson_id"])
+        if not (project / "app.py").is_file():
+            raise RuntimeError("resume smoke lost its persisted project fixture")
+
+        config = ConfigManager(ui_data_root / "config.json", secret_store=None)
+        db = DB(ui_data_root / "temp" / "debrief.db")
+        window = None
+        original_refresh = MainWindow._refresh_agents
+        MainWindow._refresh_agents = lambda self: None
+        try:
+            window = MainWindow(config, db)
+        except BaseException:
+            db.close()
+            raise
+        finally:
+            MainWindow._refresh_agents = original_refresh
+        try:
+            window._project_root = project
+            window._project_id = project_id
+            window._concepts = db.list_concepts(project_id)
+            window._curriculum = None
+            window.resize(1280, 820)
+            window.show()
+            window._curriculum_ctrl.show_curriculum()
+            wait_until(
+                lambda: (
+                    window._curriculum is not None
+                    and window._curriculum_view._body_stack.currentWidget()
+                    is window._curriculum_view._map_scroll
+                ),
+                "separate process did not restore the course map",
+            )
+            restored = curriculum_planner.load_curriculum(project_id)
+            states = {
+                str(row.get("lesson_id") or ""): row
+                for row in db.list_learning_node_states(project_id)
+            }
+            if restored is None or restored.skeleton[0].status != "completed":
+                raise RuntimeError("separate process lost the completed first quest")
+            if states.get(first_id, {}).get("state") != "archived":
+                raise RuntimeError("separate process lost the archived first quest")
+            second_state = str(states.get(second_id, {}).get("state") or "")
+            if second_state != str(report.get("second_lesson_state") or ""):
+                raise RuntimeError("separate process restored a different next-quest state")
+            if second_state not in {"available", "observing", "predicting"}:
+                raise RuntimeError("separate process lost the unlocked next quest")
+            if any(
+                overlay.isVisible()
+                for overlay in window._curriculum_view.findChildren(OnboardingOverlay)
+            ):
+                raise RuntimeError("separate process repeated completed onboarding")
+            nodes = window._curriculum_view._quest_map._nodes
+            if nodes.get(first_id) is None or nodes[first_id]._state != "archived":
+                raise RuntimeError("separate process did not render the archived quest")
+            if nodes.get(second_id) is None or not nodes[second_id].isEnabled():
+                raise RuntimeError("separate process did not render an actionable next quest")
+            if any(nodes[spec.id].isEnabled() for spec in restored.skeleton[2:]):
+                raise RuntimeError("separate process unlocked later quests out of order")
+            route = current_quest_brief(restored.skeleton, states)
+            if route is None or route.lesson_id != second_id:
+                raise RuntimeError("separate process did not restore the next route")
+            if int(window._total_xp or 0) != int(report.get("xp") or 0):
+                raise RuntimeError("separate process did not restore the earned XP")
+            capture(window, "08-process-restarted-course-map.png")
+
+            nodes[second_id].click()
+            wait_until(
+                lambda: (
+                    window._curriculum_view._beat_overlay.is_blocking_beat()
+                    and window._curriculum_view._beat_overlay._continue_button.isVisible()
+                ),
+                "separate process could not open the next quest",
+            )
+            capture(window, "09-process-restarted-next-quest.png")
+            window._curriculum_view._beat_overlay._continue_button.click()
+            wait_until(
+                lambda: (
+                    window._curriculum_view._active_lesson_id == second_id
+                    and len(window._curriculum_view._lesson_page._exercise_widgets) >= 2
+                ),
+                "separate process could not enter the next quest lesson",
+            )
+            next_detail = window._curriculum.details[second_id]
+            if [exercise.checkpoint_role for exercise in next_detail.exercises[:2]] != [
+                "understanding",
+                "transfer",
+            ]:
+                raise RuntimeError("restored next quest lost its checkpoint contract")
+            capture(window, "10-process-restarted-next-lesson.png")
+            wait_until(
+                lambda: all(
+                    not worker.isRunning() for worker in window._lesson_workers.values()
+                ),
+                "separate-process lesson prefetch did not settle",
+            )
+            if not window.shutdown_startup_workers(wait_ms=30000):
+                raise RuntimeError("separate-process workers did not stop cleanly")
+
+            report["separate_process_restart_verified"] = True
+            report["next_quest_entered"] = True
+            report["next_quest_checkpoint_roles"] = [
+                exercise.checkpoint_role for exercise in next_detail.exercises[:2]
+            ]
+            report_path.write_text(
+                json.dumps(report, ensure_ascii=False, indent=2) + "\n",
+                encoding="utf-8",
+            )
+        finally:
+            if window is not None:
+                window.shutdown_startup_workers(wait_ms=30000)
+                if window.isVisible():
+                    window.close()
+                app.processEvents()
+            db.close()
+
+    print("live model separate-process resume smoke passed")
+    return 0
 
 
 def run_packaged_live_model_flow_smoke() -> int:

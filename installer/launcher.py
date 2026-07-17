@@ -76,6 +76,9 @@ def _safe_main() -> int:
         if len(sys.argv) == 2 and sys.argv[1] == "--live-model-flow-smoke":
             from debrief.core.live_model_flow_smoke import run_packaged_live_model_flow_smoke
             return run_packaged_live_model_flow_smoke()
+        if len(sys.argv) == 2 and sys.argv[1] == "--live-model-flow-resume-smoke":
+            from debrief.core.live_model_flow_smoke import run_packaged_live_model_resume_smoke
+            return run_packaged_live_model_resume_smoke()
         from debrief.__main__ import main
         return main()
     except SystemExit:

@@ -2640,7 +2640,7 @@ class _QuestBeatOverlay(QWidget):
         body_top = panel.top() + (157 if self._blocking else 91)
         body_height = 78.0 if self._blocking else 50.0
         if self._blocking:
-            stage_y = panel.bottom() - (128.0 if stage_details else 108.0)
+            stage_y = panel.bottom() - (142.0 if stage_details else 108.0)
             body_height = max(78.0, stage_y - body_top - 14.0)
         body_font_size = (
             13 if self._blocking and width < 800
@@ -2667,7 +2667,7 @@ class _QuestBeatOverlay(QWidget):
             )
             stage_left = text_left
             stage_right = panel.right() - 34.0
-            stage_y = panel.bottom() - (128.0 if stage_details else 108.0)
+            stage_y = panel.bottom() - (142.0 if stage_details else 108.0)
             stage_width = (stage_right - stage_left) / 3.0
             for index, label in enumerate(stages):
                 left = stage_left + stage_width * index
@@ -2706,7 +2706,7 @@ class _QuestBeatOverlay(QWidget):
                             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop
                         )
                     painter.drawText(
-                        QRectF(left, stage_y + 31.0, stage_width - 22.0, 46.0),
+                        QRectF(left, stage_y + 31.0, stage_width - 22.0, 60.0),
                         detail_flags,
                         detail_text,
                     )

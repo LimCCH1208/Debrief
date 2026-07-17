@@ -14,6 +14,9 @@ READY_FILE="$TMP_ROOT/ready.json"
 REQUEST_LOG="$TMP_ROOT/requests.jsonl"
 RELAY_LOG="$TMP_ROOT/relay.log"
 FAILURE_FILE="$TMP_ROOT/fail-next-chat.txt"
+SCREENSHOT_DIR="$TMP_ROOT/screenshots"
+JOURNEY_REPORT="$TMP_ROOT/journey.json"
+AUDIT_DIR="${DEBRIEF_QA_AUDIT_DIR:-}"
 API_KEY="sk-debrief-local-qa"
 RELAY_PID=""
 
@@ -53,13 +56,31 @@ PORT="$(.venv/bin/python -c 'import json,sys; print(json.load(open(sys.argv[1]))
 DEBRIEF_QA_RELAY_BASE="http://127.0.0.1:$PORT/v1" \
 DEBRIEF_QA_RELAY_KEY="$API_KEY" \
 DEBRIEF_QA_FAILURE_FILE="$FAILURE_FILE" \
+DEBRIEF_QA_SCREENSHOT_DIR="$SCREENSHOT_DIR" \
+DEBRIEF_QA_JOURNEY_REPORT="$JOURNEY_REPORT" \
 DEBRIEF_DATA_DIR="$TMP_ROOT/data" \
 DEBRIEF_REDUCE_MOTION=1 \
 QT_QPA_PLATFORM=offscreen \
 LITELLM_LOCAL_MODEL_COST_MAP=True \
 "$APP" --live-model-flow-smoke
 
-.venv/bin/python - "$REQUEST_LOG" <<'PY'
+[[ -s "$JOURNEY_REPORT" ]] || {
+  printf 'live model flow smoke error: quest journey report was not written\n' >&2
+  exit 1
+}
+
+DEBRIEF_QA_RELAY_BASE="http://127.0.0.1:$PORT/v1" \
+DEBRIEF_QA_RELAY_KEY="$API_KEY" \
+DEBRIEF_QA_FAILURE_FILE="$FAILURE_FILE" \
+DEBRIEF_QA_SCREENSHOT_DIR="$SCREENSHOT_DIR" \
+DEBRIEF_QA_JOURNEY_REPORT="$JOURNEY_REPORT" \
+DEBRIEF_DATA_DIR="$TMP_ROOT/data" \
+DEBRIEF_REDUCE_MOTION=1 \
+QT_QPA_PLATFORM=offscreen \
+LITELLM_LOCAL_MODEL_COST_MAP=True \
+"$APP" --live-model-flow-resume-smoke
+
+.venv/bin/python - "$REQUEST_LOG" "$JOURNEY_REPORT" "$SCREENSHOT_DIR" <<'PY'
 import json
 import sys
 from pathlib import Path
@@ -85,5 +106,39 @@ if not successful_repairs:
     raise SystemExit("live model flow smoke did not request an adaptive repair exercise")
 if not any(row.get("runtime_evidence") for row in successful_repairs):
     raise SystemExit("adaptive repair request did not carry sandbox runtime evidence")
+report = json.loads(Path(sys.argv[2]).read_text(encoding="utf-8"))
+if report.get("settlement_stage_labels") != ["EVIDENCE", "TRANSFER", "NEXT ROUTE"]:
+    raise SystemExit("live model flow did not preserve a transfer receipt")
+if not report.get("transfer_verified") or not report.get("transfer_scenario"):
+    raise SystemExit("live model flow did not persist verified transfer evidence")
+if not report.get("same_process_restart_verified"):
+    raise SystemExit("live model flow did not verify same-process window recovery")
+if not report.get("separate_process_restart_verified"):
+    raise SystemExit("live model flow did not verify a separate-process restart")
+if not report.get("next_quest_entered"):
+    raise SystemExit("live model flow did not enter the unlocked next quest")
+if report.get("next_quest_checkpoint_roles") != ["understanding", "transfer"]:
+    raise SystemExit("unlocked next quest did not preserve its checkpoint contract")
+screenshots = Path(sys.argv[3])
+expected = {
+    "01-course-map.png",
+    "03-repair-route.png",
+    "04-settlement.png",
+    "08-process-restarted-course-map.png",
+    "09-process-restarted-next-quest.png",
+    "10-process-restarted-next-lesson.png",
+}
+missing = sorted(name for name in expected if not (screenshots / name).is_file())
+if missing:
+    raise SystemExit(f"live model flow missed screenshot evidence: {missing}")
 print("live model relay evidence passed")
 PY
+
+if [[ -n "$AUDIT_DIR" ]]; then
+  rm -rf "$AUDIT_DIR"
+  mkdir -p "$AUDIT_DIR"
+  cp "$JOURNEY_REPORT" "$AUDIT_DIR/journey.json"
+  cp "$REQUEST_LOG" "$AUDIT_DIR/requests.jsonl"
+  cp "$RELAY_LOG" "$AUDIT_DIR/relay.log"
+  cp -R "$SCREENSHOT_DIR" "$AUDIT_DIR/screenshots"
+fi

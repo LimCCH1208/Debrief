@@ -87,6 +87,7 @@ def test_macos_build_smoke_launches_the_frozen_bundle() -> None:
     assert 'sys.argv[1] == "--quest-flow-smoke"' in launcher
     assert 'sys.argv[1] == "--product-flow-smoke"' in launcher
     assert 'sys.argv[1] == "--live-model-flow-smoke"' in launcher
+    assert 'sys.argv[1] == "--live-model-flow-resume-smoke"' in launcher
     assert 'scripts/run-live-model-flow-smoke.sh "$APP_EXECUTABLE"' in build_script
     assert "check-new-macos-crashes.py" in build_script
     assert "--process debrief-exercise-worker" in build_script

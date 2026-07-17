@@ -10,6 +10,7 @@ from debrief.core.live_model_flow_smoke import (
     _exercise_live_model_flow,
     _exercise_live_model_ui_quest,
     _qa_relay_base,
+    run_packaged_live_model_resume_smoke,
 )
 from tools.qa_openai_relay import QAOpenAIHandler, _RequestLog, _response_for_payload
 
@@ -53,6 +54,8 @@ def test_live_model_smoke_uses_real_discovery_sse_course_and_grading(
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     monkeypatch.setenv("DEBRIEF_REDUCE_MOTION", "1")
     monkeypatch.setenv("DEBRIEF_QA_FAILURE_FILE", str(failure_file))
+    journey_report = tmp_path / "journey.json"
+    monkeypatch.setenv("DEBRIEF_QA_JOURNEY_REPORT", str(journey_report))
     try:
         import asyncio
 
@@ -66,6 +69,7 @@ def test_live_model_smoke_uses_real_discovery_sse_course_and_grading(
             f"http://127.0.0.1:{server.server_address[1]}/v1",
             api_key,
         )
+        assert run_packaged_live_model_resume_smoke() == 0
     finally:
         server.shutdown()
         server.server_close()
@@ -85,3 +89,14 @@ def test_live_model_smoke_uses_real_discovery_sse_course_and_grading(
     ]
     assert repair_posts
     assert any(row.get("runtime_evidence") for row in repair_posts)
+    journey = json.loads(journey_report.read_text(encoding="utf-8"))
+    assert journey["settlement_stage_labels"] == [
+        "EVIDENCE",
+        "TRANSFER",
+        "NEXT ROUTE",
+    ]
+    assert journey["transfer_verified"] is True
+    assert journey["same_process_restart_verified"] is True
+    assert journey["separate_process_restart_verified"] is True
+    assert journey["next_quest_entered"] is True
+    assert journey["next_quest_checkpoint_roles"] == ["understanding", "transfer"]
