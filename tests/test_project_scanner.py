@@ -95,6 +95,62 @@ def test_multilanguage_code_files_exclude_vendor_copies(tmp_path) -> None:
     assert project_scanner.first_code_file(project) == app
 
 
+def test_first_code_file_prefers_declared_python_console_entry(tmp_path) -> None:
+    project = tmp_path / "project"
+    entry = project / "src" / "opencocoon" / "cli.py"
+    extension = project / "Resources" / "background.js"
+    entry.parent.mkdir(parents=True)
+    extension.parent.mkdir()
+    entry.write_text("def main():\n    return 0\n", encoding="utf-8")
+    extension.write_text('"use strict";\n', encoding="utf-8")
+    (project / "pyproject.toml").write_text(
+        """
+[project]
+name = "opencocoon"
+version = "0.1.0"
+
+[project.scripts]
+opencocoon = "opencocoon.cli:main"
+""".strip(),
+        encoding="utf-8",
+    )
+
+    assert project_scanner.first_code_file(project) == entry
+
+
+def test_first_code_file_ignores_invalid_declared_module(tmp_path) -> None:
+    project = tmp_path / "project"
+    project.mkdir()
+    fallback = project / "app.py"
+    fallback.write_text("value = 1\n", encoding="utf-8")
+    (project / "pyproject.toml").write_text(
+        """
+[project]
+name = "invalid-entry"
+version = "0.1.0"
+
+[project.scripts]
+invalid = "../outside:main"
+""".strip(),
+        encoding="utf-8",
+    )
+
+    assert project_scanner.first_code_file(project) == fallback
+
+
+def test_first_code_file_falls_back_for_non_table_project_metadata(tmp_path) -> None:
+    project = tmp_path / "project"
+    project.mkdir()
+    fallback = project / "main.py"
+    fallback.write_text("value = 1\n", encoding="utf-8")
+    (project / "pyproject.toml").write_text(
+        'project = "not-a-table"\n',
+        encoding="utf-8",
+    )
+
+    assert project_scanner.first_code_file(project) == fallback
+
+
 def test_git_projects_follow_repository_ignore_rules(monkeypatch, tmp_path) -> None:
     project = tmp_path / "project"
     project.mkdir()

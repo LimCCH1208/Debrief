@@ -4,6 +4,7 @@ from __future__ import annotations
 import os
 import shutil
 import subprocess
+import tomllib
 from pathlib import Path
 
 IGNORED_PROJECT_DIRECTORY_NAMES = frozenset({
@@ -245,8 +246,57 @@ def list_code_files(root: Path) -> list[Path]:
     return list(_iter_code_files(root))
 
 
+def _declared_python_entry_files(root: Path):
+    """Yield PEP 621 console entry modules without scanning the project tree."""
+    pyproject = root / "pyproject.toml"
+    if not is_safe_project_file(root, pyproject):
+        return
+    try:
+        metadata = tomllib.loads(pyproject.read_text(encoding="utf-8"))
+    except (OSError, TypeError, tomllib.TOMLDecodeError):
+        return
+    project = metadata.get("project")
+    if not isinstance(project, dict):
+        return
+    scripts = project.get("scripts", {})
+    if not isinstance(scripts, dict):
+        return
+
+    seen: set[Path] = set()
+    for target in scripts.values():
+        if not isinstance(target, str):
+            continue
+        module = target.partition(":")[0].strip()
+        parts = module.split(".")
+        if not parts or any(not part.isidentifier() for part in parts):
+            continue
+        relative = Path(*parts).with_suffix(".py")
+        for candidate in (root / "src" / relative, root / relative):
+            if candidate not in seen:
+                seen.add(candidate)
+                yield candidate
+
+
+_CONVENTIONAL_ENTRY_FILES = (
+    "main.py", "app.py", "run.py", "cli.py", "__main__.py",
+    "src/main.py", "src/app.py", "src/run.py", "src/cli.py", "src/__main__.py",
+    "index.ts", "index.js", "main.ts", "main.js",
+    "src/index.ts", "src/index.js", "src/main.ts", "src/main.js",
+    "main.go", "src/main.rs", "main.swift",
+)
+
+
+def _project_entry_files(root: Path):
+    yield from _declared_python_entry_files(root)
+    for relative in _CONVENTIONAL_ENTRY_FILES:
+        yield root / relative
+
+
 def first_code_file(root: Path) -> Path | None:
-    """Prefer executable source over project documentation for the first evidence."""
+    """Prefer a declared project entry before the first traversed source file."""
+    for child in _project_entry_files(root):
+        if is_programming_project_file(child) and is_safe_project_file(root, child):
+            return child
     for child in _iter_project_files(root):
         if not is_programming_project_file(child):
             continue

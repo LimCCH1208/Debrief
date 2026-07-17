@@ -351,6 +351,47 @@ def test_code_panel_opens_typescript_with_language_highlighting(monkeypatch, tmp
         panel.close()
 
 
+def test_code_panel_opens_declared_entry_before_extension_source(
+    monkeypatch, tmp_path
+) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from debrief.ui.code_panel import CodePanel
+
+    project = tmp_path / "project"
+    entry = project / "src" / "sample" / "cli.py"
+    extension = project / "Resources" / "background.js"
+    entry.parent.mkdir(parents=True)
+    extension.parent.mkdir()
+    entry.write_text("def main():\n    return 0\n", encoding="utf-8")
+    extension.write_text('"use strict";\n', encoding="utf-8")
+    (project / "pyproject.toml").write_text(
+        """
+[project]
+name = "sample"
+version = "0.1.0"
+
+[project.scripts]
+sample = "sample.cli:main"
+""".strip(),
+        encoding="utf-8",
+    )
+
+    app = QApplication.instance() or QApplication([])
+    panel = CodePanel()
+    panel.set_project(project)
+    panel.show()
+    app.processEvents()
+
+    try:
+        assert panel.current_file_rel() == "src/sample/cli.py"
+        assert panel._tree.currentIndex().data() == "cli.py"
+        assert "def main" in panel._code.toPlainText()
+    finally:
+        panel.close()
+
+
 def test_code_panel_opens_selected_file_from_keyboard(monkeypatch, tmp_path) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtCore import Qt

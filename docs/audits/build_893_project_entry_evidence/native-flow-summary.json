@@ -1,0 +1,16 @@
+{
+  "app": "/Applications/debrief.app",
+  "architecture": "arm64",
+  "build": "893",
+  "agent": "Codex",
+  "project": "opencocoon",
+  "course_quest_count": 14,
+  "first_quest": "从 Python 项目入口读懂执行顺序",
+  "declared_entry": "opencocoon.cli:main",
+  "opened_evidence": "src/opencocoon/cli.py",
+  "unexpected_previous_evidence_absent": "Resources/background.js",
+  "file_tree_visible": true,
+  "code_reader_visible": true,
+  "line_replay_visible": true,
+  "normal_quit": true
+}
