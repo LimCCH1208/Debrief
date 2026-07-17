@@ -46,8 +46,10 @@ async def _exercise_live_model_flow(api_base: str, api_key: str) -> None:
         grade_exercise,
         lesson_detail_quality_issues,
         load_curriculum,
+        record_runtime_evidence,
         save_curriculum,
     )
+    from debrief.engine.exercise_sandbox import run_exercise_code
     from debrief.engine.gameful_learning import (
         checkpoint_progress,
         current_quest_brief,
@@ -150,6 +152,17 @@ async def _exercise_live_model_flow(api_base: str, api_key: str) -> None:
         missed.user_answer = wrong_answer
         missed.grade = wrong_grade
         missed.feedback = wrong_feedback
+        runtime = run_exercise_code(missed.code, timeout=5.0)
+        record_runtime_evidence(
+            missed,
+            stdout=runtime.stdout,
+            stderr=runtime.stderr,
+            exit_code=runtime.exit_code,
+            elapsed_ms=runtime.elapsed_ms,
+        )
+        if missed.runtime_status != "passed" or missed.runtime_stdout != missed.expected_output:
+            db.close()
+            raise RuntimeError("live model flow did not capture the checkpoint's real stdout")
 
         repair = await generate_retry_exercise(
             router,
@@ -531,19 +544,28 @@ def _exercise_live_model_ui_quest(api_base: str, api_key: str) -> None:
             wrong_answer = "A" if missed.expected_output.strip().upper() != "A" else "B"
             submit(second_widget, wrong_answer)
             wait_until(
-                lambda: missed.grade == "wrong",
-                "UI quest did not apply the deliberate wrong grade",
+                lambda: (
+                    missed.grade == "wrong"
+                    and missed.runtime_status == "passed"
+                    and second_widget._execution_theatre._trace is not None
+                    and second_widget._execution_theatre._trace.runtime_status == "passed"
+                ),
+                "UI quest did not join the wrong grade with its sandbox receipt",
             )
             missed_trace = second_widget._execution_theatre._trace
             if (
                 missed_trace is None
                 or missed_trace.grade != "wrong"
                 or missed_trace.prediction != wrong_answer
-                or "课程证据指向" not in missed_trace.divergence
+                or missed_trace.runtime_status != "passed"
+                or missed_trace.validated_result != missed.expected_output
+                or "第 1 行第 1 个字符开始不同" not in missed_trace.divergence
             ):
                 raise RuntimeError(
-                    "UI quest did not bind the wrong grade to a repair divergence"
+                    "UI quest did not bind real stdout to the repair divergence"
                 )
+            if missed.runtime_status != "passed" or missed.runtime_stdout != missed.expected_output:
+                raise RuntimeError("UI quest did not persist the sandbox runtime receipt")
             wait_until(
                 lambda: (
                     len(detail.exercises) >= 3

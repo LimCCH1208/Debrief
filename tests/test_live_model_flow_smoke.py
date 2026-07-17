@@ -79,3 +79,9 @@ def test_live_model_smoke_uses_real_discovery_sse_course_and_grading(
     assert all(row["stream"] is True and row["message_count"] >= 1 for row in posts)
     assert sum(row.get("status") == 503 for row in posts) == 6
     assert any(row.get("status") == 200 for row in posts)
+    repair_posts = [
+        row for row in posts
+        if row.get("retry_request") and row.get("status") == 200
+    ]
+    assert repair_posts
+    assert any(row.get("runtime_evidence") for row in repair_posts)

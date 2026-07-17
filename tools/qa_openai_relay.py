@@ -124,18 +124,13 @@ LESSON_RESPONSE = {
             "explanation": "先找到入口，才能确定第一步；再沿代码顺序向下追踪，所以完整判断是程序从入口开始并按顺序执行指令。容易出错的地方是只说“程序会运行”，却没有交代起点和顺序。",
         },
         {
-            "type": "mcq",
-            "intro": "一个项目依次执行“读取设置”和“显示首页”。下面哪个判断最准确？",
-            "code": "",
-            "options": [
-                "A. 两步一定同时发生",
-                "B. 先读取设置，再用设置显示首页",
-                "C. 先显示首页，再决定是否读取设置",
-                "D. 顺序不影响最终结果",
-            ],
-            "expected_output": "B",
-            "hint": "看第二步是否需要第一步产生的结果。",
-            "explanation": "先执行读取设置，设置结果才会准备好；再显示首页，首页才能使用这些设置，所以 B 正确。其他选项忽略了依赖顺序，这是初学者最容易漏掉的线索。",
+            "type": "predict_output",
+            "intro": "下面两步按什么顺序出现在标准输出里？",
+            "code": "print('读取设置')\nprint('显示首页')",
+            "options": [],
+            "expected_output": "读取设置\n显示首页",
+            "hint": "代码从上到下执行，每次 print 单独输出一行。",
+            "explanation": "第一行先输出读取设置，第二行再输出显示首页，所以标准输出保持相同顺序。常见错误是跳过第一行，或把两次输出写到同一行。",
         },
     ],
 }
@@ -569,6 +564,11 @@ class QAOpenAIHandler(BaseHTTPRequestHandler):
             return
 
         messages = payload.get("messages") if isinstance(payload, dict) else []
+        prompt = _message_text(payload) if isinstance(payload, dict) else ""
+        retry_request = (
+            "重出一道同型不同考点" in prompt
+            or "【低挫败支持档位" in prompt
+        )
         with self.server.failure_lock:
             failure_file = getattr(self.server, "failure_control_file", None)
             try:
@@ -586,6 +586,8 @@ class QAOpenAIHandler(BaseHTTPRequestHandler):
                 "stream": bool(payload.get("stream")),
                 "message_count": len(messages) if isinstance(messages, list) else 0,
                 "status": 503 if should_fail else 200,
+                "retry_request": retry_request,
+                "runtime_evidence": "来源：debrief 本地安全沙箱" in prompt,
             }
         )
         if should_fail:

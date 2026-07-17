@@ -77,5 +77,13 @@ if any(row.get("stream") is not True or int(row.get("message_count") or 0) < 1 f
     raise SystemExit("live model flow smoke did not exercise SSE messages")
 if sum(row.get("status") == 503 for row in posts) != 6:
     raise SystemExit("live model flow smoke did not exhaust both visible retry paths")
+successful_repairs = [
+    row for row in posts
+    if row.get("retry_request") and row.get("status") == 200
+]
+if not successful_repairs:
+    raise SystemExit("live model flow smoke did not request an adaptive repair exercise")
+if not any(row.get("runtime_evidence") for row in successful_repairs):
+    raise SystemExit("adaptive repair request did not carry sandbox runtime evidence")
 print("live model relay evidence passed")
 PY
